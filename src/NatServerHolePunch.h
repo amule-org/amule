@@ -717,8 +717,8 @@ constexpr std::uint16_t kPortSweepMinPort = 1024;
 constexpr std::uint16_t kPortSweepMaxPort = 65'535;
 // How late a step can leave; the punch timer runs only while a schedule owes something.
 constexpr std::uint64_t kPunchTimerPeriodMs = 25;
-// After we dial the peer's address, or ask its buddy again, its answer must find the endpoint it
-// comes from still the last one we sent to: the steps wait this long.
+// After we send to a port of the peer's address, its answer must find that port still the last one
+// we sent to: the schedules there send to no other port for this long.
 constexpr std::uint64_t kPunchHoldMs = 1'000;
 constexpr std::size_t kMaxPunchSchedules = 32;
 
@@ -813,17 +813,17 @@ public:
 		}
 		// An all-zero hash names no peer, as in DialBackSchedule: no hello could match it.
 		const bool named = peerHash && *peerHash != Hash{};
-		Entry entry{ peerIP, udpPort, now, path, named ? peerHash : std::nullopt, {} };
+		Entry entry{ peerIP, udpPort, now, path, named ? peerHash : std::nullopt, {}, {} };
 		entry.sweep = inheritedSweep ? Sweep::Inherited : Sweep::Undecided;
 		for (std::uint64_t at = 0; at < kSteadyPunchWindowMs; at += kSteadyPunchIntervalMs) {
-			entry.due.push_back({ now + at, PunchDue::Endpoint, udpPort });
+			entry.due.push_back({ now + at, PunchDue::Endpoint, udpPort, false });
 		}
 		std::vector<std::uint16_t> tried{ udpPort };
 		std::uint64_t at = now + kPortSweepOffsetMs;
 		// The endpoint first, so the step's port is the last one sent to while it waits.
 		const auto step = [&](PunchDue::Kind kind, std::uint16_t port) {
-			entry.due.push_back({ at, PunchDue::Endpoint, udpPort });
-			entry.due.push_back({ at, kind, port });
+			entry.due.push_back({ at, PunchDue::Endpoint, udpPort, true });
+			entry.due.push_back({ at, kind, port, true });
 			tried.push_back(port);
 			at += kPortSweepStepMs;
 		};
@@ -833,6 +833,7 @@ public:
 		for (const std::uint16_t port : knownPorts) {
 			if (port != 0 && untried(port)) {
 				step(PunchDue::KnownPort, port);
+				entry.knownPorts.push_back(port);
 			}
 		}
 		std::vector<std::uint16_t> swept = SweptPorts(udpPort);
@@ -842,14 +843,14 @@ public:
 			swept.end());
 		// A sweep with no port left would only spend its budget.
 		if (!swept.empty()) {
-			entry.due.push_back({ at, PunchDue::SweepStart, 0 });
+			entry.due.push_back({ at, PunchDue::SweepStart, 0, true });
 			for (const std::uint16_t port : swept) {
 				step(PunchDue::SweepPort, port);
 			}
 		}
 		// The given endpoint last, so its port is the one left open after the schedule.
 		if (at > now + kPortSweepOffsetMs) {
-			entry.due.push_back({ at, PunchDue::Endpoint, udpPort });
+			entry.due.push_back({ at, PunchDue::Endpoint, udpPort, true });
 		}
 		m_entries.push_back(std::move(entry));
 	}
@@ -862,37 +863,46 @@ public:
 			       entry.sweep == Sweep::Admitted;
 		});
 	}
-	//! Holds the steps owed to @a peerIP for @a holdMs, so what we just sent there stays the last
-	//! port it got from us while its answer comes back. The steady punches go on: they go to the
-	//! endpoint a dial in that window goes to. @a punchEndpoint: punch each schedule's endpoint now,
-	//! first.
-	void Hold(const IPv4 &peerIP, std::uint64_t now, std::uint64_t holdMs, bool punchEndpoint)
+	//! We just sent to @a peerIP:@a port. When that is a schedule's endpoint or known port, no
+	//! schedule at the address sends to another port for @a holdMs, so the answer finds it still the
+	//! last one we sent to. @a punch: punch @a port now, first, when it is a schedule's endpoint.
+	void Hold(const IPv4 &peerIP, std::uint16_t port, std::uint64_t now, std::uint64_t holdMs, bool punch)
 	{
+		const bool scheduled =
+			std::any_of(m_entries.begin(), m_entries.end(), [&](const Entry &entry) {
+				return entry.peerIP == peerIP &&
+				       (entry.udpPort == port || std::find(entry.knownPorts.begin(),
+									 entry.knownPorts.end(),
+									 port) != entry.knownPorts.end());
+			});
+		if (!scheduled) {
+			return;
+		}
 		for (Entry &entry : m_entries) {
 			if (entry.peerIP != peerIP) {
 				continue;
 			}
-			// Steps start at kPortSweepOffsetMs and only ever move later, so this tells them from
-			// the steady punches. The next one moves to the end of the hold, the rest keep their
-			// spacing after it.
-			const std::uint64_t stepsFrom = entry.startedAt + kPortSweepOffsetMs;
+			// The steady punches go to the schedule's endpoint: they wait only when that is
+			// another port. The next held item moves to the end of the hold, the rest keep
+			// their spacing after it.
+			const bool own = entry.udpPort == port;
+			const auto held = [own](const Item &item) { return item.step || !own; };
 			std::uint64_t next = UINT64_MAX;
 			for (const Item &item : entry.due) {
-				if (item.at >= stepsFrom) {
+				if (held(item)) {
 					next = std::min(next, item.at);
 				}
 			}
 			if (next < now + holdMs) {
 				const std::uint64_t delay = now + holdMs - next;
 				for (Item &item : entry.due) {
-					if (item.at >= stepsFrom) {
+					if (held(item)) {
 						item.at += delay;
 					}
 				}
 			}
-			if (punchEndpoint) {
-				entry.due.insert(
-					entry.due.begin(), { now, PunchDue::Endpoint, entry.udpPort });
+			if (punch && own) {
+				entry.due.insert(entry.due.begin(), { now, PunchDue::Endpoint, port, false });
 			}
 		}
 	}
@@ -1006,6 +1016,8 @@ private:
 		std::uint64_t at;
 		PunchDue::Kind kind;
 		std::uint16_t port;
+		//! Part of the steps, not a steady punch.
+		bool step;
 	};
 	enum class Sweep
 	{
@@ -1023,6 +1035,8 @@ private:
 		RendezvousPath path;
 		std::optional<Hash> peerHash;
 		std::vector<Item> due;
+		//! The known ports it has steps for, whether sent yet or not.
+		std::vector<std::uint16_t> knownPorts;
 		Sweep sweep = Sweep::Undecided;
 	};
 	void Evict(std::uint64_t now)

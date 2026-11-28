@@ -1694,7 +1694,7 @@ TEST(NatServerHolePunch, AHoldKeepsTheStepsBackWithTheEndpointLast)
 	// Up to the second step: its port, 3'999, is the last one sent.
 	ASSERT_TRUE(TakeDue(schedules, kPortSweepOffsetMs + kPortSweepStepMs).back().port == 3'999);
 	const std::uint64_t now = kPortSweepOffsetMs + kPortSweepStepMs + 50;
-	schedules.Hold(peer, now, kPunchHoldMs, true);
+	schedules.Hold(peer, 4'000, now, kPunchHoldMs, true);
 	// The endpoint now, then nothing for the hold, then the third step as it was.
 	const std::vector<PunchDue> held = TakeDue(schedules, now);
 	ASSERT_EQUALS((std::size_t)1, held.size());
@@ -1707,7 +1707,7 @@ TEST(NatServerHolePunch, AHoldKeepsTheStepsBackWithTheEndpointLast)
 
 	// Without the endpoint punch, what the caller just sent stays the last one: nothing goes now.
 	const std::uint64_t later = now + kPunchHoldMs + 10;
-	schedules.Hold(peer, later, kPunchHoldMs, false);
+	schedules.Hold(peer, 4'000, later, kPunchHoldMs, false);
 	ASSERT_TRUE(TakeDue(schedules, later + kPunchHoldMs - 1).empty());
 	ASSERT_EQUALS((std::size_t)2, TakeDue(schedules, later + kPunchHoldMs).size());
 }
@@ -1719,7 +1719,7 @@ TEST(NatServerHolePunch, AHoldInTheSteadyPunchesKeepsThemAndMovesOnlyTheSteps)
 	schedules.Start(peer, 4'000, 0, RendezvousPath::ServerPunch);
 	TakeDue(schedules, 0);
 	// A dial at 50 ms goes to the endpoint the steady punches go to, so they go on.
-	schedules.Hold(peer, 50, kPunchHoldMs, false);
+	schedules.Hold(peer, 4'000, 50, kPunchHoldMs, false);
 	for (std::uint64_t at = kSteadyPunchIntervalMs; at < kSteadyPunchWindowMs;
 		at += kSteadyPunchIntervalMs) {
 		const std::vector<PunchDue> steady = TakeDue(schedules, at);
@@ -1729,6 +1729,53 @@ TEST(NatServerHolePunch, AHoldInTheSteadyPunchesKeepsThemAndMovesOnlyTheSteps)
 	// The sweep starts when the hold ends, not at 0.5 s.
 	ASSERT_TRUE(TakeDue(schedules, 50 + kPunchHoldMs - 1).empty());
 	ASSERT_TRUE(TakeDue(schedules, 50 + kPunchHoldMs)[0].kind == PunchDue::SweepStart);
+}
+
+TEST(NatServerHolePunch, AHoldOfAKnownPortHoldsTheSteadyPunchesToo)
+{
+	PunchScheduleSet schedules;
+	const IPv4 peer{ { 192, 0, 2, 11 } };
+	schedules.Start(peer, 4'000, 0, RendezvousPath::KadRequester, std::nullopt, { 4'100 });
+	TakeDue(schedules, 0);
+	// A dial to the earlier port at 50 ms: a punch to the endpoint would close it.
+	schedules.Hold(peer, 4'100, 50, kPunchHoldMs, false);
+	ASSERT_TRUE(TakeDue(schedules, 50 + kPunchHoldMs - 1).empty());
+	const std::vector<PunchDue> resumed = TakeDue(schedules, 50 + kPunchHoldMs);
+	ASSERT_EQUALS((std::size_t)1, resumed.size());
+	ASSERT_TRUE(resumed[0].kind == PunchDue::Endpoint && resumed[0].port == 4'000);
+	ASSERT_EQUALS(50 + kPunchHoldMs + kSteadyPunchIntervalMs, schedules.NextDueAt());
+}
+
+TEST(NatServerHolePunch, AHoldOfANeighboursEndpointHoldsOurSteadyPunches)
+{
+	PunchScheduleSet schedules;
+	const IPv4 shared{ { 192, 0, 2, 12 } };
+	schedules.Start(shared, 4'000, 0, RendezvousPath::KadRequester);
+	schedules.Start(shared, 5'000, 0, RendezvousPath::ServerPunch);
+	TakeDue(schedules, 0);
+	schedules.Hold(shared, 5'000, 50, kPunchHoldMs, false);
+	// The neighbour's steady punches go to the port just dialled; ours wait.
+	const std::vector<PunchDue> steady = TakeDue(schedules, kSteadyPunchIntervalMs);
+	ASSERT_EQUALS((std::size_t)1, steady.size());
+	ASSERT_TRUE(steady[0].port == 5'000);
+	const std::vector<PunchDue> ours = TakeDue(schedules, 50 + kPunchHoldMs);
+	ASSERT_TRUE(
+		std::any_of(ours.begin(), ours.end(), [](const PunchDue &due) { return due.port == 4'000; }));
+}
+
+TEST(NatServerHolePunch, ASendToAPortNoScheduleNamesHoldsNothing)
+{
+	PunchScheduleSet schedules;
+	const IPv4 peer{ { 192, 0, 2, 13 } };
+	schedules.Start(peer, 4'000, 0, RendezvousPath::ServerPunch);
+	TakeDue(schedules, 0);
+	// 4'001 is only a swept port: traffic there is not this schedule's dial.
+	schedules.Hold(peer, 4'001, 50, kPunchHoldMs, true);
+	// No punch now, the steady punches go on, and the sweep starts on time.
+	ASSERT_TRUE(TakeDue(schedules, 50).empty());
+	ASSERT_EQUALS(
+		(std::size_t)4, TakeDue(schedules, kSteadyPunchWindowMs - kSteadyPunchIntervalMs).size());
+	ASSERT_TRUE(TakeDue(schedules, kPortSweepOffsetMs)[0].kind == PunchDue::SweepStart);
 }
 
 TEST(NatServerHolePunch, AReplacingScheduleSweepsOnTheAdmissionItTakesOverOnce)

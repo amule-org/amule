@@ -552,13 +552,16 @@ tick), so an idle schedule costs no wakeups.
   reachable for a peer that sweeps us the same way. A punch from the step's port ends the schedule,
   and that port is dialled, as above. The schedule's last punch goes to the given endpoint, so its
   port is the one left open after it;
-- hold: when our Kad rendezvous asks the source's buddy again (at 5 and 10 s), the schedule punches
-  the given endpoint and holds its steps for 1 s (`kPunchHoldMs`), so the source's next punch finds
-  that endpoint open. A punch dial holds them the same way without the punch, again with each
-  packet it sends to that address: a fallback dial, each CAPS while it waits for an answer (up to
-  1.5 s, `kQuicCapsHoldoffDeadlineMs`), the QUIC dial and the uTP fallback
-  (`QuicCapsHoldoffCallbacks()`). So the dial's port stays the open one until its answer can come
-  back. The steady punches go on during a hold: they go to the endpoint the dial goes to;
+- hold: each datagram we send to a schedule's endpoint, or to one of its known ports, holds every
+  schedule at that address for 1 s (`kPunchHoldMs`): none sends to another port until then, so the
+  port we sent to stays the open one while its answer comes back. The steady punches of the
+  schedule whose endpoint it is go on, since they go to the same port; the others' wait too. This
+  covers each packet of a punch dial, retransmits included, such as libutp's SYN retransmit 3 s
+  after the SYN: each CAPS, QUIC datagram and uTP datagram (`SendQuicCapsRequest()`,
+  `SendQuicFrame()`, `SendUtpDatagram()`). A datagram to a port no schedule there names holds
+  nothing. When our Kad rendezvous asks the source's buddy again (at 5 and 10 s), the schedule
+  punches the given endpoint and holds the same way, so the source's next punch finds that endpoint
+  open;
 - known ports first: ports of the same address that earlier Kad records of the source named
   (`SKadRendezvousTarget::FormerPortsAtAddress()`) are the first steps, newest first, and spend no
   sweep budget: they are not a scan. Endpoints at another address keep a schedule of their own. An

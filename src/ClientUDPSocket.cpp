@@ -351,12 +351,23 @@ bool CClientUDPSocket::SendQuicCapsRequest(const std::array<uint8_t, 16> &peer,
 		false,
 		0);
 	m_capsRequestLedger.Add(peer, ipv4, udpPort, fileHash, ::GetTickCount64());
+#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+	HoldLowIdHolePunches(ipv4, udpPort, ::GetTickCount64(), false);
+#endif
 	return true;
 }
 
 bool CClientUDPSocket::SendQuicFrame(const uint8_t *payload, size_t length, uint32_t ip, uint16_t port)
 {
-	return m_keyFrames.SendDatagram(payload, length, ip, port, ::GetTickCount64());
+	const uint64_t now = ::GetTickCount64();
+	const bool sent = m_keyFrames.SendDatagram(payload, length, ip, port, now);
+#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+	// Each datagram holds the punch steps there, a retransmitted Initial as well.
+	if (sent) {
+		HoldLowIdHolePunches(ip, port, now, false);
+	}
+#endif
+	return sent;
 }
 
 NatKeyFrame::Callbacks CClientUDPSocket::KeyFrameCallbacks()
@@ -447,36 +458,22 @@ CQuicCapsHoldoffs<CClientRef>::SCallbacks CClientUDPSocket::QuicCapsHoldoffCallb
 		[this](const std::array<uint8_t, 16> &peer, uint64_t nowMs) {
 			return m_capabilityCache.Lookup(peer, nowMs).state;
 		},
-		// Each packet a punch dial sends while it waits for CAPS, dials QUIC or falls back to uTP
-		// holds the punch schedule's steps again, so behind a NAT that keeps one port per address
-		// the dial's port is still the open one when its answer comes.
 		[this](const Target &target) {
 			SendQuicCapsRequest(target.peer, target.ipv4, target.udpPort, target.fileHash);
-			HoldLowIdHolePunches(target.ipv4, ::GetTickCount64(), false);
 		},
 		[this](const Target &target, CClientRef &owner, uint64_t nowMs) {
-			const bool started = target.ipv4 != 0 && target.udpPort != 0 && Ok() &&
-					     m_quic.Dial(CNetworkAddress::FromIPv4NetworkOrder(target.ipv4),
-						     target.udpPort,
-						     target.peer,
-						     nowMs,
-						     owner.GetClientChecked());
-			if (started) {
-				HoldLowIdHolePunches(target.ipv4, nowMs, false);
-			}
-			return started;
+			return target.ipv4 != 0 && target.udpPort != 0 && Ok() &&
+			       m_quic.Dial(CNetworkAddress::FromIPv4NetworkOrder(target.ipv4),
+				       target.udpPort,
+				       target.peer,
+				       nowMs,
+				       owner.GetClientChecked());
 		},
 		[this](const Target &target, CClientRef &owner, uint64_t nowMs) {
 			m_capabilityCache.RememberFailure(target.peer, nowMs, 30000);
 			owner.GetClientChecked()->QuicDialFailed();
-			HoldLowIdHolePunches(target.ipv4, nowMs, false);
 		},
-		[this](CClientRef &owner) {
-			CUpDownClient *client = owner.GetClientChecked();
-			const uint32 ip = client->GetConnectIP();
-			client->QuicDialFailed();
-			HoldLowIdHolePunches(ip, ::GetTickCount64(), false);
-		} };
+		[](CClientRef &owner) { owner.GetClientChecked()->QuicDialFailed(); } };
 }
 #endif
 
@@ -639,6 +636,10 @@ void CClientUDPSocket::SendUtpDatagram(const uint8_t *payload,
 	//
 	// Not counted as overhead: the client socket counts the stream bytes, as for TCP.
 	QueueUtpDatagram<CPacket>(*this, payload, length, ip, port, encrypt, userHash);
+#ifdef ENABLE_NATT_SERVER_COORDINATION
+	// Each datagram holds the punch steps there, a SYN retransmit 3 s on as well.
+	HoldLowIdHolePunches(ip, port, ::GetTickCount64(), false);
+#endif
 }
 
 void CClientUDPSocket::SendUtpKeyFrame(uint32_t ip, uint16_t port, const uint8_t *peerHash)
@@ -1410,12 +1411,15 @@ void CClientUDPSocket::TickPunchFine()
 	SendDueLowIdHolePunches(::GetTickCount64());
 }
 
-void CClientUDPSocket::HoldLowIdHolePunches(uint32 ip, uint64 now, bool punchEndpoint)
+void CClientUDPSocket::HoldLowIdHolePunches(uint32 ip, uint16 port, uint64 now, bool punch)
 {
 	NatServerHolePunch::IPv4 peerIP{};
 	PokeUInt32(peerIP.data(), ip);
-	m_lowIdHolePunchSchedules.Hold(peerIP, now, NatServerHolePunch::kPunchHoldMs, punchEndpoint);
-	SendDueLowIdHolePunches(now);
+	m_lowIdHolePunchSchedules.Hold(peerIP, port, now, NatServerHolePunch::kPunchHoldMs, punch);
+	// Only the punch is new. A hold moves the rest later, and the punch timer finds that itself.
+	if (punch) {
+		SendDueLowIdHolePunches(now);
+	}
 }
 
 void CClientUDPSocket::SchedulePunchFineTick(uint64 nextDueAt, uint64 now)
@@ -1515,7 +1519,7 @@ void CClientUDPSocket::TickKadRendezvous(uint64 now)
 			if (action.repeat) {
 				// The source punches again once the buddy relays this: its endpoint must be
 				// the last port we sent to when that punch comes.
-				HoldLowIdHolePunches(target.ip, now, true);
+				HoldLowIdHolePunches(target.ip, target.udpPort, now, true);
 			}
 			break;
 		}
@@ -1529,9 +1533,6 @@ void CClientUDPSocket::TickKadRendezvous(uint64 now)
 				NatServerHolePunch::VouchedPeer{ target.hash, std::nullopt },
 				true);
 			++theApp->clientlist->GetBuddyStats().own.requestedRendezvous.fallbackDials;
-			// The dial's first packet is the last thing sent to that address for now; each
-			// later one holds the steps again (QuicCapsHoldoffCallbacks()).
-			HoldLowIdHolePunches(target.ip, now, false);
 			break;
 		case NatRendezvous::SKadRendezvousAction::Expired:
 			AddDebugLogLineN(logClientUDP,
