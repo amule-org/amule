@@ -47,8 +47,10 @@ enum
 	ID_REMOTE_RECONNECT_TIMER,
 	// Polls the hashing queue while the startup splash is up
 	ID_SPLASH_POLL_TIMER,
-	// QUIC's fine tick (CQuicFineTick)
-	ID_QUIC_TIMER_EVENT
+	// QUIC's fine tick (CFineTick)
+	ID_QUIC_TIMER_EVENT,
+	// The punch schedule's fine tick (CFineTick)
+	ID_PUNCH_TIMER_EVENT
 };
 
 #endif // EVENTHANDLERS_H

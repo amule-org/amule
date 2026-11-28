@@ -699,33 +699,38 @@ private:
 	std::vector<Entry> m_entries;
 };
 
-// Server punch schedule. Every punch a server path sends (the 0x61, the cross-server 0xA7 answer
-// and the keepalive wake) goes to the endpoint the server gave at 0, 0.5, 1 and 2 s, the wake's
-// 0x9F offsets plus one. Lugdunum's CCallbackRendezvous keeps its own 3 s resends on a different
-// server family, so the two never run for one peer.
-constexpr std::array<std::uint64_t, 4> kServerPunchOffsetsMs{ 0, 500, 1'000, 2'000 };
+// Punch schedule. Every path punches the endpoint it was given every 100 ms for 0.5 s, so the
+// peer's first punch, about one round trip after ours, meets an open mapping.
+constexpr std::uint64_t kSteadyPunchIntervalMs = 100;
+constexpr std::uint64_t kSteadyPunchWindowMs = 500;
+// Some mobile NATs keep one port per remote address: after we send to another port of the peer's
+// address, they drop what the peer sends from the first. So the ports after the given one are
+// tried one at a time, each last for a step, long enough for the peer's punch to arrive through
+// it; each step also punches the given endpoint again, for a peer that sweeps us the same way.
+constexpr std::uint64_t kPortSweepOffsetMs = 500;
+constexpr std::uint64_t kPortSweepStepMs = 175;
 // 16 is eMuleAI's window: it covers a NAT that maps the port statically a few ports up, while a
 // NAT that picks a random port per destination is not reachable by scanning at all.
 constexpr std::uint16_t kPortSweepHalfWidth = 16;
 // Below 1024 no client listens, and 65535 is the last port there is.
 constexpr std::uint16_t kPortSweepMinPort = 1024;
 constexpr std::uint16_t kPortSweepMaxPort = 65'535;
-// The sweep goes out with the burst's second punch, once the endpoint has had 0.5 s to answer.
-constexpr std::uint64_t kPortSweepOffsetMs = 500;
+// How late a step can leave; the punch timer runs only while a schedule owes something.
+constexpr std::uint64_t kPunchTimerPeriodMs = 25;
 constexpr std::size_t kMaxPunchSchedules = 32;
 
-// The ports one sweep tries: the window around the given one, that one itself excepted because the
-// schedule already punches it, clipped to the ports that exist.
+// The ports one sweep tries, nearest first (given + 1, given - 1, given + 2, ...): a NAT that
+// shifts a mapping mostly takes one of the next few ports. The given port is the schedule's own,
+// and ports outside 1024-65535 are skipped.
 inline std::vector<std::uint16_t> SweptPorts(std::uint16_t udpPort)
 {
 	std::vector<std::uint16_t> ports;
-	const int first = std::max<int>(udpPort - kPortSweepHalfWidth, kPortSweepMinPort);
-	const int last = std::min<int>(udpPort + kPortSweepHalfWidth, kPortSweepMaxPort);
-	for (int port = first; port <= last; ++port) {
-		if (port == udpPort) {
-			continue;
+	for (int offset = 1; offset <= kPortSweepHalfWidth; ++offset) {
+		for (const int port : { udpPort + offset, udpPort - offset }) {
+			if (port >= kPortSweepMinPort && port <= kPortSweepMaxPort) {
+				ports.push_back(static_cast<std::uint16_t>(port));
+			}
 		}
-		ports.push_back(static_cast<std::uint16_t>(port));
 	}
 	return ports;
 }
@@ -748,17 +753,25 @@ constexpr bool IsServerPath(RendezvousPath path) noexcept
 	return path != RendezvousPath::KadBuddy && path != RendezvousPath::KadRequester;
 }
 
-// One punch the schedule still owes.
+// One punch the schedule still owes, or the start of its sweep.
 struct PunchDue
 {
 	enum Kind
 	{
+		//! The schedule's own endpoint.
 		Endpoint,
-		Sweep
+		//! A port an earlier record of the peer named. Not a scan, so no sweep budget applies.
+		KnownPort,
+		//! Sends nothing: the sweep's budget is asked here, once, before its first port.
+		SweepStart,
+		SweepPort
 	};
 	Kind kind = Endpoint;
 	IPv4 peerIP{};
+	//! The schedule's endpoint, which keys it.
 	std::uint16_t udpPort = 0;
+	//! Where this punch goes; 0 for SweepStart.
+	std::uint16_t port = 0;
 	// The path that started the schedule, so each path's sweeps spend a budget of their own.
 	RendezvousPath path = RendezvousPath::ServerPunch;
 };
@@ -771,12 +784,14 @@ class PunchScheduleSet
 public:
 	// Keyed by address and port: two LowID peers can share one public address behind a carrier NAT,
 	// and restarting one must not drop the other's remaining punches. The hash the rendezvous
-	// vouched for lets the peer's hello find its schedule.
+	// vouched for lets the peer's hello find its schedule. @a knownPorts, ports of the same address
+	// that earlier records named, are tried first after the steady punches, a step each.
 	void Start(const IPv4 &peerIP,
 		std::uint16_t udpPort,
 		std::uint64_t now,
 		RendezvousPath path,
-		const std::optional<Hash> &peerHash = std::nullopt)
+		const std::optional<Hash> &peerHash = std::nullopt,
+		const std::vector<std::uint16_t> &knownPorts = {})
 	{
 		Evict(now);
 		m_entries.erase(std::remove_if(m_entries.begin(),
@@ -791,11 +806,74 @@ public:
 		// An all-zero hash names no peer, as in DialBackSchedule: no hello could match it.
 		const bool named = peerHash && *peerHash != Hash{};
 		Entry entry{ peerIP, udpPort, now, path, named ? peerHash : std::nullopt, {} };
-		for (const std::uint64_t offset : kServerPunchOffsetsMs) {
-			entry.due.push_back({ now + offset, PunchDue::Endpoint });
+		for (std::uint64_t at = 0; at < kSteadyPunchWindowMs; at += kSteadyPunchIntervalMs) {
+			entry.due.push_back({ now + at, PunchDue::Endpoint, udpPort });
 		}
-		entry.due.push_back({ now + kPortSweepOffsetMs, PunchDue::Sweep });
+		std::vector<std::uint16_t> tried{ udpPort };
+		std::uint64_t at = now + kPortSweepOffsetMs;
+		// The endpoint first, so the step's port is the last one sent to while it waits.
+		const auto step = [&](PunchDue::Kind kind, std::uint16_t port) {
+			entry.due.push_back({ at, PunchDue::Endpoint, udpPort });
+			entry.due.push_back({ at, kind, port });
+			tried.push_back(port);
+			at += kPortSweepStepMs;
+		};
+		const auto untried = [&tried](std::uint16_t port) {
+			return std::find(tried.begin(), tried.end(), port) == tried.end();
+		};
+		for (const std::uint16_t port : knownPorts) {
+			if (port != 0 && untried(port)) {
+				step(PunchDue::KnownPort, port);
+			}
+		}
+		std::vector<std::uint16_t> swept = SweptPorts(udpPort);
+		swept.erase(std::remove_if(swept.begin(),
+				    swept.end(),
+				    [&](std::uint16_t port) { return !untried(port); }),
+			swept.end());
+		// A sweep with no port left would only spend its budget.
+		if (!swept.empty()) {
+			entry.due.push_back({ at, PunchDue::SweepStart, 0 });
+			for (const std::uint16_t port : swept) {
+				step(PunchDue::SweepPort, port);
+			}
+		}
 		m_entries.push_back(std::move(entry));
+	}
+	//! The sweep's budget refused it: the endpoint's punches go on, its ports do not.
+	void DropSweep(const IPv4 &peerIP, std::uint16_t udpPort)
+	{
+		for (Entry &entry : m_entries) {
+			if (entry.peerIP == peerIP && entry.udpPort == udpPort) {
+				entry.due.erase(std::remove_if(entry.due.begin(),
+							entry.due.end(),
+							[](const Item &item) {
+								return item.kind == PunchDue::SweepPort;
+							}),
+					entry.due.end());
+			}
+		}
+	}
+	//! Ends the schedule of exactly this endpoint, nothing else at the address.
+	void DropEndpoint(const IPv4 &peerIP, std::uint16_t udpPort)
+	{
+		m_entries.erase(std::remove_if(m_entries.begin(),
+					m_entries.end(),
+					[&](const Entry &entry) {
+						return entry.peerIP == peerIP && entry.udpPort == udpPort;
+					}),
+			m_entries.end());
+	}
+	//! When the next punch is owed, UINT64_MAX when none is.
+	std::uint64_t NextDueAt() const
+	{
+		std::uint64_t next = UINT64_MAX;
+		for (const Entry &entry : m_entries) {
+			for (const Item &item : entry.due) {
+				next = std::min(next, item.at);
+			}
+		}
+		return next;
 	}
 	// A punch from the schedule's own port is the peer's. From any other port it may be a neighbour
 	// behind the same address, so only a lone schedule there ends.
@@ -828,8 +906,8 @@ public:
 			m_entries.erase(lone);
 		}
 	}
-	// Everything due now, the endpoint's own punches before the sweep they share a moment with; each
-	// is returned once.
+	// Everything due now, in the order it was scheduled, each once: a late tick still sends a step's
+	// port after its endpoint punch.
 	std::vector<PunchDue> TakeDue(std::uint64_t now)
 	{
 		Evict(now);
@@ -839,7 +917,8 @@ public:
 				entry.due.end(),
 				[now](const Item &item) { return now >= item.at; });
 			for (auto item = entry.due.begin(); item != firstPending; ++item) {
-				due.push_back({ item->kind, entry.peerIP, entry.udpPort, entry.path });
+				due.push_back(
+					{ item->kind, entry.peerIP, entry.udpPort, item->port, entry.path });
 			}
 			entry.due.erase(entry.due.begin(), firstPending);
 		}
@@ -864,6 +943,7 @@ private:
 	{
 		std::uint64_t at;
 		PunchDue::Kind kind;
+		std::uint16_t port;
 	};
 	struct Entry
 	{

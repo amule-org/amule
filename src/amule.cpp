@@ -2539,6 +2539,15 @@ void CamuleApp::OnQuicTimer(CTimerEvent &WXUNUSED(evt))
 #endif
 }
 
+void CamuleApp::OnPunchTimer(CTimerEvent &WXUNUSED(evt))
+{
+#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+	if (IsRunning() && clientudp) {
+		clientudp->TickPunchFine();
+	}
+#endif
+}
+
 void CamuleApp::OnCoreTimer(CTimerEvent &WXUNUSED(evt))
 {
 	// Former TimerProc section

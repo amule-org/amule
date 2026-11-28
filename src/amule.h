@@ -567,6 +567,8 @@ protected:
 	void OnCoreTimer(CTimerEvent &evt);
 	//! The fine tick for QUIC's timers (CClientUDPSocket::TickQuicFine()).
 	void OnQuicTimer(CTimerEvent &evt);
+	//! The fine tick for the punch schedule (CClientUDPSocket::TickPunchFine()).
+	void OnPunchTimer(CTimerEvent &evt);
 
 	void OnFinishedHashing(CHashingEvent &evt);
 	void OnHashingDrained(wxThreadEvent &evt);

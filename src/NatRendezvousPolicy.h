@@ -254,6 +254,19 @@ struct SKadRendezvousTarget
 			       return endpoint.ip == atIP;
 		       });
 	}
+	//! The ports earlier records named at the target's own address, newest first. They share its
+	//! punch schedule: a NAT that keeps one port per remote address would let separate schedules
+	//! close each other.
+	std::vector<std::uint16_t> FormerPortsAtAddress() const
+	{
+		std::vector<std::uint16_t> ports;
+		for (const SKadEndpoint &endpoint : former) {
+			if (endpoint.ip == ip && endpoint.port != 0) {
+				ports.push_back(endpoint.port);
+			}
+		}
+		return ports;
+	}
 };
 
 struct SKadRendezvousAction

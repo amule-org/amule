@@ -512,6 +512,10 @@ CClientUDPSocket::CClientUDPSocket(const amuleIPV4Address &address, const CProxy
 #ifdef AMULE_UTP_TRANSPORT
 , m_utp(CreateUtpLibrary(), *this)
 #endif
+#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+, m_punchFineTick(CORE_TIMER_PERIOD)
+, m_punchFineTimer(theApp, ID_PUNCH_TIMER_EVENT)
+#endif
 #ifdef AMULE_QUIC_TRANSPORT
 , m_quicCredentials(CreateProductionQuicCredentials())
 , m_quicSink(std::make_shared<CQuicUdpSink>(*this))
@@ -713,15 +717,15 @@ void CClientUDPSocket::TickQuicFine()
 void CClientUDPSocket::ScheduleQuicFineTick(uint64_t nowMs)
 {
 	switch (m_quicFineTick.Update(m_quic.NextExpiryMs(), nowMs)) {
-	case CQuicFineTick::EAction::Start:
-		if (!m_quicFineTimer.Start(static_cast<int>(CQuicFineTick::kPeriodMs))) {
+	case CFineTick::EAction::Start:
+		if (!m_quicFineTimer.Start(static_cast<int>(kQuicFineTickMs))) {
 			m_quicFineTick.StartFailed(nowMs);
 		}
 		break;
-	case CQuicFineTick::EAction::Stop:
+	case CFineTick::EAction::Stop:
 		m_quicFineTimer.Stop();
 		break;
-	case CQuicFineTick::EAction::None:
+	case CFineTick::EAction::None:
 		break;
 	}
 }
@@ -1324,13 +1328,14 @@ void CClientUDPSocket::StartLowIdHolePunchSchedule(const NatServerHolePunch::IPv
 	uint16 udpPort,
 	uint64 now,
 	NatServerHolePunch::RendezvousPath path,
-	const std::optional<NatServerHolePunch::Hash> &peerHash)
+	const std::optional<NatServerHolePunch::Hash> &peerHash,
+	const std::vector<uint16> &knownPorts)
 {
 	// Every path checks its target first; this is the backstop for the next one.
 	if (udpPort == 0 || !IsRendezvousPeerAllowed(PeekUInt32(peerIP.data()))) {
 		return;
 	}
-	m_lowIdHolePunchSchedules.Start(peerIP, udpPort, now, path, peerHash);
+	m_lowIdHolePunchSchedules.Start(peerIP, udpPort, now, path, peerHash, knownPorts);
 	// The first punch is due now, so it leaves with this tick rather than the next one.
 	SendDueLowIdHolePunches(now);
 }
@@ -1338,6 +1343,8 @@ void CClientUDPSocket::StartLowIdHolePunchSchedule(const NatServerHolePunch::IPv
 void CClientUDPSocket::SendDueLowIdHolePunches(uint64 now)
 {
 	if (!Ok()) {
+		// Nothing can leave, so the punch timer need not run for it; the core tick retries.
+		SchedulePunchFineTick(UINT64_MAX, now);
 		return;
 	}
 	const auto punch = [this](const NatServerHolePunch::IPv4 &peerIP, uint16 udpPort) {
@@ -1346,33 +1353,58 @@ void CClientUDPSocket::SendDueLowIdHolePunches(uint64 now)
 		SendPacket(packet, PeekUInt32(peerIP.data()), udpPort, false, nullptr, false, 0);
 	};
 	for (const NatServerHolePunch::PunchDue &due : m_lowIdHolePunchSchedules.TakeDue(now)) {
-		if (due.kind == NatServerHolePunch::PunchDue::Endpoint) {
-			punch(due.peerIP, due.udpPort);
-			continue;
+		switch (due.kind) {
+		case NatServerHolePunch::PunchDue::Endpoint:
+		case NatServerHolePunch::PunchDue::KnownPort:
+		case NatServerHolePunch::PunchDue::SweepPort:
+			punch(due.peerIP, due.port);
+			break;
+		case NatServerHolePunch::PunchDue::SweepStart: {
+			// One sweep per destination address every five minutes, ten a minute overall, for
+			// each of three budgets: the server paths, the Kad buddy's served side and our own
+			// Kad rendezvous.
+			NatServerHolePunch::SweepBudget &budget = NatServerHolePunch::SweepBudgetFor(due.path,
+				m_lowIdHolePunchSweeps,
+				m_kadBuddyHolePunchSweeps,
+				m_kadRequesterHolePunchSweeps);
+			const wxString peer = Uint32toStringIP(PeekUInt32(due.peerIP.data()));
+			if (budget.Admit(due.peerIP, now)) {
+				AddDebugLogLineN(logClientUDP,
+					CFormat("Punch sweep to %s around %u: one port every %u ms, nearest "
+						"first") %
+						peer % due.udpPort %
+						static_cast<unsigned>(NatServerHolePunch::kPortSweepStepMs));
+			} else {
+				m_lowIdHolePunchSchedules.DropSweep(due.peerIP, due.udpPort);
+				AddDebugLogLineN(logClientUDP,
+					"Punch sweep to " + peer + " refused by the sweep budget");
+			}
+			break;
 		}
-		// One sweep per destination address every five minutes, ten a minute overall, for each of
-		// three budgets: the server paths, the Kad buddy's served side and our own Kad rendezvous.
-		NatServerHolePunch::SweepBudget &budget = NatServerHolePunch::SweepBudgetFor(due.path,
-			m_lowIdHolePunchSweeps,
-			m_kadBuddyHolePunchSweeps,
-			m_kadRequesterHolePunchSweeps);
-		if (!budget.Admit(due.peerIP, now)) {
-			AddDebugLogLineN(logClientUDP,
-				CFormat("Punch sweep to %s refused by the sweep budget") %
-					Uint32toStringIP(PeekUInt32(due.peerIP.data())));
-			continue;
 		}
-		const std::vector<uint16> ports = NatServerHolePunch::SweptPorts(due.udpPort);
-		if (!ports.empty()) {
-			AddDebugLogLineN(logClientUDP,
-				CFormat("Punch sweep to %s: %u ports %u-%u around %u") %
-					Uint32toStringIP(PeekUInt32(due.peerIP.data())) %
-					static_cast<unsigned>(ports.size()) % ports.front() % ports.back() %
-					due.udpPort);
+	}
+	SchedulePunchFineTick(m_lowIdHolePunchSchedules.NextDueAt(), now);
+}
+
+void CClientUDPSocket::TickPunchFine()
+{
+	wxASSERT(wxIsMainThread());
+	SendDueLowIdHolePunches(::GetTickCount64());
+}
+
+void CClientUDPSocket::SchedulePunchFineTick(uint64 nextDueAt, uint64 now)
+{
+	switch (m_punchFineTick.Update(nextDueAt, now)) {
+	case CFineTick::EAction::Start:
+		if (!m_punchFineTimer.Start(static_cast<int>(NatServerHolePunch::kPunchTimerPeriodMs))) {
+			m_punchFineTick.StartFailed(now);
 		}
-		for (const uint16 port : ports) {
-			punch(due.peerIP, port);
-		}
+		break;
+	case CFineTick::EAction::Stop:
+		m_punchFineTimer.Stop();
+		break;
+	case CFineTick::EAction::None:
+		break;
 	}
 }
 
@@ -1388,14 +1420,24 @@ bool CClientUDPSocket::StartKadRendezvous(const NatRendezvous::SKadRendezvousTar
 	ExpectNatTPeer(target.ip, target.udpPort, &target.hash);
 	NatServerHolePunch::IPv4 peerIP{};
 	PokeUInt32(peerIP.data(), target.ip);
-	StartLowIdHolePunchSchedule(
-		peerIP, target.udpPort, now, NatServerHolePunch::RendezvousPath::KadRequester, target.hash);
 	// The source punches from where it is now, and our NAT drops it from a port we never sent to.
+	// Earlier ports at its address are tried in its schedule; one at another address gets its own.
 	for (const NatRendezvous::SKadEndpoint &former : target.former) {
 		if (former.port == 0 || !IsRendezvousPeerAllowed(former.ip)) {
 			continue;
 		}
 		ExpectNatTPeer(former.ip, former.port, &target.hash);
+	}
+	StartLowIdHolePunchSchedule(peerIP,
+		target.udpPort,
+		now,
+		NatServerHolePunch::RendezvousPath::KadRequester,
+		target.hash,
+		target.FormerPortsAtAddress());
+	for (const NatRendezvous::SKadEndpoint &former : target.former) {
+		if (former.port == 0 || former.ip == target.ip || !IsRendezvousPeerAllowed(former.ip)) {
+			continue;
+		}
 		NatServerHolePunch::IPv4 formerIP{};
 		PokeUInt32(formerIP.data(), former.ip);
 		StartLowIdHolePunchSchedule(formerIP,
@@ -1488,8 +1530,18 @@ void CClientUDPSocket::HandleEndpointHint(uint32 ip, uint16 port, const uint8_t 
 	ExpectNatTPeer(target->ip, target->udpPort, &target->hash);
 	NatServerHolePunch::IPv4 peerIP{};
 	PokeUInt32(peerIP.data(), target->ip);
-	StartLowIdHolePunchSchedule(
-		peerIP, target->udpPort, now, NatServerHolePunch::RendezvousPath::KadRequester, target->hash);
+	// One schedule per address for the source: the ports its records named move into the hinted
+	// endpoint's, tried after it.
+	const std::vector<uint16> formerPorts = target->FormerPortsAtAddress();
+	for (const uint16 port : formerPorts) {
+		m_lowIdHolePunchSchedules.DropEndpoint(peerIP, port);
+	}
+	StartLowIdHolePunchSchedule(peerIP,
+		target->udpPort,
+		now,
+		NatServerHolePunch::RendezvousPath::KadRequester,
+		target->hash,
+		formerPorts);
 }
 
 void CClientUDPSocket::ResetLowIdHolePunchSchedules()
@@ -1855,8 +1907,8 @@ bool CClientUDPSocket::AnswerWakeWithKeepalive(const LugdunumNatTraversal::Forwa
 	StartLowIdHolePunchSchedule(
 		targetIP, target.udpPort, now, NatServerHolePunch::RendezvousPath::ServerPunch, vouched);
 	AddDebugLogLineN(logClientUDP,
-		CFormat("Wake keepalive for requester %u: OP_HOLEPUNCH at 0, 0.5, 1 "
-			"and 2 s to %s") %
+		CFormat("Wake keepalive for requester %u: OP_HOLEPUNCH every 100 ms, then the port "
+			"sweep, to %s") %
 			callback.requesterId % Uint32_16toStringIP_Port(target.ip, target.udpPort));
 	return true;
 }
@@ -1887,6 +1939,11 @@ bool CClientUDPSocket::DialLugdunumNatCallbackPeer(const LugdunumNatTraversal::F
 		return false;
 	}
 	ExpectNatTPeer(target.ip, target.udpPort, callback.hasObfuscation ? &callback.userHash : nullptr);
+	// A wake that no 0x61 answered may still be punching this endpoint. Lugdunum's resends take
+	// over, so the two never run for one peer.
+	NatServerHolePunch::IPv4 targetIP{};
+	PokeUInt32(targetIP.data(), target.ip);
+	m_lowIdHolePunchSchedules.DropEndpoint(targetIP, target.udpPort);
 
 	CUpDownClient *client = new CUpDownClient(
 		0, target.provisionalUserId, server->GetIP(), server->GetPort(), nullptr, true, false);
