@@ -133,7 +133,8 @@ public:
 		uint64 now,
 		NatServerHolePunch::RendezvousPath path,
 		const std::optional<NatServerHolePunch::Hash> &peerHash,
-		const std::vector<uint16> &knownPorts = {});
+		const std::vector<uint16> &knownPorts = {},
+		bool inheritedSweep = false);
 	//! The punch schedule's own tick, every kPunchTimerPeriodMs while a punch is owed sooner than
 	//! the next core tick.
 	void TickPunchFine();

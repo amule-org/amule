@@ -279,6 +279,8 @@ struct SKadRendezvousAction
 	};
 	EKind kind;
 	SKadRendezvousTarget target;
+	//! A Send after the attempt's first one.
+	bool repeat = false;
 };
 
 // Our rendezvous requests in flight. The target's first punch is what we dial; a verified hello
@@ -322,8 +324,9 @@ public:
 				const std::size_t sendsDue = std::min<std::size_t>(
 					kRequesterSends, elapsed / kRequesterSendIntervalMs + 1);
 				if (sendsDue > it->sends) {
+					due.push_back(
+						{ SKadRendezvousAction::Send, it->target, it->sends > 0 });
 					it->sends = sendsDue;
-					due.push_back({ SKadRendezvousAction::Send, it->target });
 				}
 				const auto next = it->NextUndialled();
 				if (next && now >= it->nextFallbackAt) {

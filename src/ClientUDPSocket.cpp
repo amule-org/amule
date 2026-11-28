@@ -1329,13 +1329,14 @@ void CClientUDPSocket::StartLowIdHolePunchSchedule(const NatServerHolePunch::IPv
 	uint64 now,
 	NatServerHolePunch::RendezvousPath path,
 	const std::optional<NatServerHolePunch::Hash> &peerHash,
-	const std::vector<uint16> &knownPorts)
+	const std::vector<uint16> &knownPorts,
+	bool inheritedSweep)
 {
 	// Every path checks its target first; this is the backstop for the next one.
 	if (udpPort == 0 || !IsRendezvousPeerAllowed(PeekUInt32(peerIP.data()))) {
 		return;
 	}
-	m_lowIdHolePunchSchedules.Start(peerIP, udpPort, now, path, peerHash, knownPorts);
+	m_lowIdHolePunchSchedules.Start(peerIP, udpPort, now, path, peerHash, knownPorts, inheritedSweep);
 	// The first punch is due now, so it leaves with this tick rather than the next one.
 	SendDueLowIdHolePunches(now);
 }
@@ -1352,7 +1353,18 @@ void CClientUDPSocket::SendDueLowIdHolePunches(uint64 now)
 		theStats::AddUpOverheadOther(packet->GetPacketSize());
 		SendPacket(packet, PeekUInt32(peerIP.data()), udpPort, false, nullptr, false, 0);
 	};
-	for (const NatServerHolePunch::PunchDue &due : m_lowIdHolePunchSchedules.TakeDue(now)) {
+	// One sweep per destination address every five minutes, ten a minute overall, for each of three
+	// budgets: the server paths, the Kad buddy's served side and our own Kad rendezvous. Asked
+	// before any of the sweep's ports leaves.
+	const auto admit = [this, now](const NatServerHolePunch::IPv4 &peerIP,
+				   NatServerHolePunch::RendezvousPath path) {
+		return NatServerHolePunch::SweepBudgetFor(path,
+			m_lowIdHolePunchSweeps,
+			m_kadBuddyHolePunchSweeps,
+			m_kadRequesterHolePunchSweeps)
+			.Admit(peerIP, now);
+	};
+	for (const NatServerHolePunch::PunchDue &due : m_lowIdHolePunchSchedules.TakeDue(now, admit)) {
 		switch (due.kind) {
 		case NatServerHolePunch::PunchDue::Endpoint:
 		case NatServerHolePunch::PunchDue::KnownPort:
@@ -1360,22 +1372,14 @@ void CClientUDPSocket::SendDueLowIdHolePunches(uint64 now)
 			punch(due.peerIP, due.port);
 			break;
 		case NatServerHolePunch::PunchDue::SweepStart: {
-			// One sweep per destination address every five minutes, ten a minute overall, for
-			// each of three budgets: the server paths, the Kad buddy's served side and our own
-			// Kad rendezvous.
-			NatServerHolePunch::SweepBudget &budget = NatServerHolePunch::SweepBudgetFor(due.path,
-				m_lowIdHolePunchSweeps,
-				m_kadBuddyHolePunchSweeps,
-				m_kadRequesterHolePunchSweeps);
 			const wxString peer = Uint32toStringIP(PeekUInt32(due.peerIP.data()));
-			if (budget.Admit(due.peerIP, now)) {
+			if (due.admitted) {
 				AddDebugLogLineN(logClientUDP,
 					CFormat("Punch sweep to %s around %u: one port every %u ms, nearest "
 						"first") %
 						peer % due.udpPort %
 						static_cast<unsigned>(NatServerHolePunch::kPortSweepStepMs));
 			} else {
-				m_lowIdHolePunchSchedules.DropSweep(due.peerIP, due.udpPort);
 				AddDebugLogLineN(logClientUDP,
 					"Punch sweep to " + peer + " refused by the sweep budget");
 			}
@@ -1486,6 +1490,15 @@ void CClientUDPSocket::TickKadRendezvous(uint64 now)
 			theStats::AddUpOverheadOther(packet->GetPacketSize());
 			SendPacket(packet, target.buddyIP, target.buddyPort, false, nullptr, true, 0);
 			++theApp->clientlist->GetBuddyStats().own.requestedRendezvous.sent;
+			if (action.repeat) {
+				// The source punches again once the buddy relays this: its endpoint must be
+				// the last port we sent to when that punch comes.
+				NatServerHolePunch::IPv4 peerIP{};
+				PokeUInt32(peerIP.data(), target.ip);
+				m_lowIdHolePunchSchedules.Hold(
+					peerIP, now, NatServerHolePunch::kPunchHoldMs, true);
+				SendDueLowIdHolePunches(now);
+			}
 			break;
 		}
 		case NatRendezvous::SKadRendezvousAction::FallbackDial:
@@ -1498,6 +1511,15 @@ void CClientUDPSocket::TickKadRendezvous(uint64 now)
 				NatServerHolePunch::VouchedPeer{ target.hash, std::nullopt },
 				true);
 			++theApp->clientlist->GetBuddyStats().own.requestedRendezvous.fallbackDials;
+			{
+				// The dial is the last thing sent to that address until its answer can come
+				// back.
+				NatServerHolePunch::IPv4 peerIP{};
+				PokeUInt32(peerIP.data(), target.ip);
+				m_lowIdHolePunchSchedules.Hold(
+					peerIP, now, NatServerHolePunch::kPunchHoldMs, false);
+				SchedulePunchFineTick(m_lowIdHolePunchSchedules.NextDueAt(), now);
+			}
 			break;
 		case NatRendezvous::SKadRendezvousAction::Expired:
 			AddDebugLogLineN(logClientUDP,
@@ -1531,9 +1553,12 @@ void CClientUDPSocket::HandleEndpointHint(uint32 ip, uint16 port, const uint8_t 
 	NatServerHolePunch::IPv4 peerIP{};
 	PokeUInt32(peerIP.data(), target->ip);
 	// One schedule per address for the source: the ports its records named move into the hinted
-	// endpoint's, tried after it.
+	// endpoint's, tried after it. A sweep already admitted for one of them carries over, once, so
+	// more hints buy no more sweeps of one address.
 	const std::vector<uint16> formerPorts = target->FormerPortsAtAddress();
+	bool inheritedSweep = false;
 	for (const uint16 port : formerPorts) {
+		inheritedSweep = inheritedSweep || m_lowIdHolePunchSchedules.TransferableSweep(peerIP, port);
 		m_lowIdHolePunchSchedules.DropEndpoint(peerIP, port);
 	}
 	StartLowIdHolePunchSchedule(peerIP,
@@ -1541,7 +1566,8 @@ void CClientUDPSocket::HandleEndpointHint(uint32 ip, uint16 port, const uint8_t 
 		now,
 		NatServerHolePunch::RendezvousPath::KadRequester,
 		target->hash,
-		formerPorts);
+		formerPorts,
+		inheritedSweep);
 }
 
 void CClientUDPSocket::ResetLowIdHolePunchSchedules()

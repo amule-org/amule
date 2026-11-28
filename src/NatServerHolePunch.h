@@ -717,6 +717,9 @@ constexpr std::uint16_t kPortSweepMinPort = 1024;
 constexpr std::uint16_t kPortSweepMaxPort = 65'535;
 // How late a step can leave; the punch timer runs only while a schedule owes something.
 constexpr std::uint64_t kPunchTimerPeriodMs = 25;
+// After we dial the peer's address, or ask its buddy again, its answer must find the endpoint it
+// comes from still the last one we sent to: the steps wait this long.
+constexpr std::uint64_t kPunchHoldMs = 1'000;
 constexpr std::size_t kMaxPunchSchedules = 32;
 
 // The ports one sweep tries, nearest first (given + 1, given - 1, given + 2, ...): a NAT that
@@ -774,6 +777,8 @@ struct PunchDue
 	std::uint16_t port = 0;
 	// The path that started the schedule, so each path's sweeps spend a budget of their own.
 	RendezvousPath path = RendezvousPath::ServerPunch;
+	//! For SweepStart: the budget took the sweep. A refused one returns none of its ports.
+	bool admitted = true;
 };
 
 // The punches owed to each peer endpoint. One schedule per address and port, restarted by a second
@@ -786,12 +791,15 @@ public:
 	// and restarting one must not drop the other's remaining punches. The hash the rendezvous
 	// vouched for lets the peer's hello find its schedule. @a knownPorts, ports of the same address
 	// that earlier records named, are tried first after the steady punches, a step each.
+	// @a inheritedSweep: the schedule this one replaces had its sweep admitted (TransferableSweep()),
+	// so this one sweeps without asking the budget again.
 	void Start(const IPv4 &peerIP,
 		std::uint16_t udpPort,
 		std::uint64_t now,
 		RendezvousPath path,
 		const std::optional<Hash> &peerHash = std::nullopt,
-		const std::vector<std::uint16_t> &knownPorts = {})
+		const std::vector<std::uint16_t> &knownPorts = {},
+		bool inheritedSweep = false)
 	{
 		Evict(now);
 		m_entries.erase(std::remove_if(m_entries.begin(),
@@ -806,6 +814,7 @@ public:
 		// An all-zero hash names no peer, as in DialBackSchedule: no hello could match it.
 		const bool named = peerHash && *peerHash != Hash{};
 		Entry entry{ peerIP, udpPort, now, path, named ? peerHash : std::nullopt, {} };
+		entry.sweep = inheritedSweep ? Sweep::Inherited : Sweep::Undecided;
 		for (std::uint64_t at = 0; at < kSteadyPunchWindowMs; at += kSteadyPunchIntervalMs) {
 			entry.due.push_back({ now + at, PunchDue::Endpoint, udpPort });
 		}
@@ -838,19 +847,42 @@ public:
 				step(PunchDue::SweepPort, port);
 			}
 		}
+		// The given endpoint last, so its port is the one left open after the schedule.
+		if (at > now + kPortSweepOffsetMs) {
+			entry.due.push_back({ at, PunchDue::Endpoint, udpPort });
+		}
 		m_entries.push_back(std::move(entry));
 	}
-	//! The sweep's budget refused it: the endpoint's punches go on, its ports do not.
-	void DropSweep(const IPv4 &peerIP, std::uint16_t udpPort)
+	//! The schedule of this endpoint had its own sweep admitted, so a schedule that replaces it may
+	//! sweep on that admission, once: an inherited one is not passed on again.
+	bool TransferableSweep(const IPv4 &peerIP, std::uint16_t udpPort) const
+	{
+		return std::any_of(m_entries.begin(), m_entries.end(), [&](const Entry &entry) {
+			return entry.peerIP == peerIP && entry.udpPort == udpPort &&
+			       entry.sweep == Sweep::Admitted;
+		});
+	}
+	//! Holds the steps owed to @a peerIP for @a holdMs, so what we just sent there stays the last
+	//! port it got from us while its answer comes back. @a punchEndpoint: punch each schedule's
+	//! endpoint now, first.
+	void Hold(const IPv4 &peerIP, std::uint64_t now, std::uint64_t holdMs, bool punchEndpoint)
 	{
 		for (Entry &entry : m_entries) {
-			if (entry.peerIP == peerIP && entry.udpPort == udpPort) {
-				entry.due.erase(std::remove_if(entry.due.begin(),
-							entry.due.end(),
-							[](const Item &item) {
-								return item.kind == PunchDue::SweepPort;
-							}),
-					entry.due.end());
+			if (entry.peerIP != peerIP || entry.due.empty()) {
+				continue;
+			}
+			// The next step moves to the end of the hold, and the rest keep their spacing after
+			// it.
+			const std::uint64_t next = entry.due.front().at;
+			if (next < now + holdMs) {
+				const std::uint64_t delay = now + holdMs - next;
+				for (Item &item : entry.due) {
+					item.at += delay;
+				}
+			}
+			if (punchEndpoint) {
+				entry.due.insert(
+					entry.due.begin(), { now, PunchDue::Endpoint, entry.udpPort });
 			}
 		}
 	}
@@ -907,8 +939,9 @@ public:
 		}
 	}
 	// Everything due now, in the order it was scheduled, each once: a late tick still sends a step's
-	// port after its endpoint punch.
-	std::vector<PunchDue> TakeDue(std::uint64_t now)
+	// port after its endpoint punch. @a admit(peerIP, path) is the sweep budget, asked once per
+	// schedule when its sweep starts; a refusal drops the sweep's ports, this batch's included.
+	template <typename Admit> std::vector<PunchDue> TakeDue(std::uint64_t now, Admit &&admit)
 	{
 		Evict(now);
 		std::vector<PunchDue> due;
@@ -917,16 +950,40 @@ public:
 				entry.due.end(),
 				[now](const Item &item) { return now >= item.at; });
 			for (auto item = entry.due.begin(); item != firstPending; ++item) {
-				due.push_back(
-					{ item->kind, entry.peerIP, entry.udpPort, item->port, entry.path });
+				if (item->kind == PunchDue::SweepStart && entry.sweep == Sweep::Undecided) {
+					entry.sweep = admit(entry.peerIP, entry.path) ? Sweep::Admitted
+										      : Sweep::Refused;
+				}
+				if (item->kind == PunchDue::SweepPort && entry.sweep == Sweep::Refused) {
+					continue;
+				}
+				due.push_back({ item->kind,
+					entry.peerIP,
+					entry.udpPort,
+					item->port,
+					entry.path,
+					entry.sweep != Sweep::Refused });
 			}
 			entry.due.erase(entry.due.begin(), firstPending);
+			if (entry.sweep == Sweep::Refused) {
+				entry.due.erase(std::remove_if(entry.due.begin(),
+							entry.due.end(),
+							[](const Item &item) {
+								return item.kind == PunchDue::SweepPort;
+							}),
+					entry.due.end());
+			}
 		}
 		m_entries.erase(std::remove_if(m_entries.begin(),
 					m_entries.end(),
 					[](const Entry &entry) { return entry.due.empty(); }),
 			m_entries.end());
 		return due;
+	}
+	//! TakeDue() with every sweep admitted.
+	std::vector<PunchDue> TakeDue(std::uint64_t now)
+	{
+		return TakeDue(now, [](const IPv4 &, RendezvousPath) { return true; });
 	}
 	// A server login ends its own paths' schedules; a Kad buddy's keep running.
 	void ClearServerPaths()
@@ -945,6 +1002,14 @@ private:
 		PunchDue::Kind kind;
 		std::uint16_t port;
 	};
+	enum class Sweep
+	{
+		Undecided,
+		Admitted,
+		Refused,
+		//! Admitted for the schedule this one replaced; not passed on again.
+		Inherited
+	};
 	struct Entry
 	{
 		IPv4 peerIP;
@@ -953,6 +1018,7 @@ private:
 		RendezvousPath path;
 		std::optional<Hash> peerHash;
 		std::vector<Item> due;
+		Sweep sweep = Sweep::Undecided;
 	};
 	void Evict(std::uint64_t now)
 	{

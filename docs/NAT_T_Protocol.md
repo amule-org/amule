@@ -544,18 +544,24 @@ tick), so an idle schedule costs no wakeups.
   Dropping it changes nothing about what the peer may make us do: a punch from another port still
   redials there, as above;
 - one port at a time: some mobile NATs keep one port per remote address, the last one sent to, and
-  drop what the peer sends from any other. A live check behind one (2026-11-28) got none of 20
-  replies from a port once one packet had gone to the next port, and all 20 once the first port
-  was sent to again. So from 0.5 s, with nothing yet arrived from that address, the schedule tries
-  one port per step of 175 ms (`kPortSweepStepMs`): it punches the given endpoint, then the step's
-  port, last, so that port is the open one until the next step. The given endpoint's punch in each
-  step keeps us reachable for a peer that sweeps us the same way. A punch from the step's port
-  ends the schedule, and that port is dialled, as above;
+  drop what the peer sends from any other. A live check behind one got none of 20 replies from a
+  port once one packet had gone to the next port, and all 20 once the first port was sent to
+  again. So from 0.5 s, with nothing yet arrived from that address, the schedule tries one port per
+  step of 175 ms (`kPortSweepStepMs`): it punches the given endpoint, then the step's port, last, so
+  that port is the open one until the next step. The given endpoint's punch in each step keeps us
+  reachable for a peer that sweeps us the same way. A punch from the step's port ends the schedule,
+  and that port is dialled, as above. The schedule's last punch goes to the given endpoint, so its
+  port is the one left open after it;
+- hold: when our Kad rendezvous asks the source's buddy again (at 5 and 10 s), the schedule punches
+  the given endpoint and holds its steps for 1 s (`kPunchHoldMs`), so the source's next punch finds
+  that endpoint open. A fallback dial holds them the same way without the punch, so the dial is the
+  last thing sent to that address while its answer comes back;
 - known ports first: ports of the same address that earlier Kad records of the source named
   (`SKadRendezvousTarget::FormerPortsAtAddress()`) are the first steps, newest first, and spend no
   sweep budget: they are not a scan. Endpoints at another address keep a schedule of their own. An
   endpoint hint that moves the source drops the schedules of its earlier ports at that address
-  and starts the hinted endpoint's with them;
+  and starts the hinted endpoint's with them. When one of those had its sweep admitted, the hinted
+  schedule sweeps on that admission, once, so more hints buy no more sweeps of one address;
 - sweep: then each port in `given - 16` to `given + 16`, nearest first (`given + 1`, `given - 1`,
   `given + 2`, ...), without the given port and the known ones, clipped to 1024-65535
   (`NatServerHolePunch::SweptPorts()`). 16 is eMuleAI's window: it covers a NAT that maps the port
@@ -563,11 +569,14 @@ tick), so an idle schedule costs no wakeups.
   by scanning at all. The whole window takes 5.6 s; the same live check found a port 3 away in about
   1 s and one 8 away in 2.4 s. It happens once per schedule;
 - sweep budget (`NatServerHolePunch::SweepBudget`): one sweep per destination address every five
-  minutes, since a scan aims at one address and that is what stops it, plus ten a minute overall,
-  asked once when the sweep starts. A refused sweep spends neither budget, and the schedule then
-  punches only the given endpoint, once a step. The punches stay under the existing 20-per-minute
-  `ActionRateLimiter` on schedule starts, so one schedule is at most about 70 datagrams over 6 s and
-  the whole feature stays bounded whatever the server says;
+  minutes, since a scan aims at one address and that is what stops it, plus ten a minute overall.
+  It is asked once when the sweep starts, before any of its ports leaves
+  (`PunchScheduleSet::TakeDue()`). A refused sweep spends neither budget, and the schedule then
+  punches only the given endpoint, once a step. Schedules start under each path's own limit: the
+  server paths under the 20-per-minute `ActionRateLimiter`, the Kad buddy's under
+  `CServedRendezvousGate`, and our own rendezvous under `CKadRendezvousRequests` (one attempt per
+  source, then its cooldown). One schedule is at most about 70 datagrams over 6 s, so the whole
+  feature stays bounded whatever a server or a buddy says;
 - with `ENABLE_NATT_SERVER_COORDINATION` or `LowIdHolePunch` off, none of this runs and every path
   behaves exactly as it did before.
 
