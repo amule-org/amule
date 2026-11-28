@@ -289,6 +289,9 @@ private:
 	NatRendezvous::CServedRendezvousGate m_servedRendezvous;
 	// The rendezvous we ask for ourselves, through the buddy of a firewalled Kad source.
 	NatRendezvous::CKadRendezvousRequests m_kadRendezvousRequests;
+	//! Holds the steps of the punch schedules at @a ip for kPunchHoldMs after we sent there.
+	//! @a punchEndpoint: punch their endpoints now, first.
+	void HoldLowIdHolePunches(uint32 ip, uint64 now, bool punchEndpoint);
 	//! Starts or stops the punch timer for the next punch owed, at @a nextDueAt.
 	void SchedulePunchFineTick(uint64 nextDueAt, uint64 now);
 	CFineTick m_punchFineTick;

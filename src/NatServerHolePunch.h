@@ -863,21 +863,31 @@ public:
 		});
 	}
 	//! Holds the steps owed to @a peerIP for @a holdMs, so what we just sent there stays the last
-	//! port it got from us while its answer comes back. @a punchEndpoint: punch each schedule's
-	//! endpoint now, first.
+	//! port it got from us while its answer comes back. The steady punches go on: they go to the
+	//! endpoint a dial in that window goes to. @a punchEndpoint: punch each schedule's endpoint now,
+	//! first.
 	void Hold(const IPv4 &peerIP, std::uint64_t now, std::uint64_t holdMs, bool punchEndpoint)
 	{
 		for (Entry &entry : m_entries) {
-			if (entry.peerIP != peerIP || entry.due.empty()) {
+			if (entry.peerIP != peerIP) {
 				continue;
 			}
-			// The next step moves to the end of the hold, and the rest keep their spacing after
-			// it.
-			const std::uint64_t next = entry.due.front().at;
+			// Steps start at kPortSweepOffsetMs and only ever move later, so this tells them from
+			// the steady punches. The next one moves to the end of the hold, the rest keep their
+			// spacing after it.
+			const std::uint64_t stepsFrom = entry.startedAt + kPortSweepOffsetMs;
+			std::uint64_t next = UINT64_MAX;
+			for (const Item &item : entry.due) {
+				if (item.at >= stepsFrom) {
+					next = std::min(next, item.at);
+				}
+			}
 			if (next < now + holdMs) {
 				const std::uint64_t delay = now + holdMs - next;
 				for (Item &item : entry.due) {
-					item.at += delay;
+					if (item.at >= stepsFrom) {
+						item.at += delay;
+					}
 				}
 			}
 			if (punchEndpoint) {
@@ -979,11 +989,6 @@ public:
 					[](const Entry &entry) { return entry.due.empty(); }),
 			m_entries.end());
 		return due;
-	}
-	//! TakeDue() with every sweep admitted.
-	std::vector<PunchDue> TakeDue(std::uint64_t now)
-	{
-		return TakeDue(now, [](const IPv4 &, RendezvousPath) { return true; });
 	}
 	// A server login ends its own paths' schedules; a Kad buddy's keep running.
 	void ClearServerPaths()

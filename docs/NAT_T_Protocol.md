@@ -554,14 +554,19 @@ tick), so an idle schedule costs no wakeups.
   port is the one left open after it;
 - hold: when our Kad rendezvous asks the source's buddy again (at 5 and 10 s), the schedule punches
   the given endpoint and holds its steps for 1 s (`kPunchHoldMs`), so the source's next punch finds
-  that endpoint open. A fallback dial holds them the same way without the punch, so the dial is the
-  last thing sent to that address while its answer comes back;
+  that endpoint open. A punch dial holds them the same way without the punch, again with each
+  packet it sends to that address: a fallback dial, each CAPS while it waits for an answer (up to
+  1.5 s, `kQuicCapsHoldoffDeadlineMs`), the QUIC dial and the uTP fallback
+  (`QuicCapsHoldoffCallbacks()`). So the dial's port stays the open one until its answer can come
+  back. The steady punches go on during a hold: they go to the endpoint the dial goes to;
 - known ports first: ports of the same address that earlier Kad records of the source named
   (`SKadRendezvousTarget::FormerPortsAtAddress()`) are the first steps, newest first, and spend no
   sweep budget: they are not a scan. Endpoints at another address keep a schedule of their own. An
   endpoint hint that moves the source drops the schedules of its earlier ports at that address
-  and starts the hinted endpoint's with them. When one of those had its sweep admitted, the hinted
-  schedule sweeps on that admission, once, so more hints buy no more sweeps of one address;
+  and starts the hinted endpoint's with them. When one of those is still running and had its sweep
+  admitted, the hinted schedule sweeps on that admission, once, so more hints buy no more sweeps of
+  one address. A hint after the earlier schedule ended asks the budget, which refuses a second sweep
+  of the address within five minutes;
 - sweep: then each port in `given - 16` to `given + 16`, nearest first (`given + 1`, `given - 1`,
   `given + 2`, ...), without the given port and the known ones, clipped to 1024-65535
   (`NatServerHolePunch::SweptPorts()`). 16 is eMuleAI's window: it covers a NAT that maps the port
@@ -575,8 +580,8 @@ tick), so an idle schedule costs no wakeups.
   punches only the given endpoint, once a step. Schedules start under each path's own limit: the
   server paths under the 20-per-minute `ActionRateLimiter`, the Kad buddy's under
   `CServedRendezvousGate`, and our own rendezvous under `CKadRendezvousRequests` (one attempt per
-  source, then its cooldown). One schedule is at most about 70 datagrams over 6 s, so the whole
-  feature stays bounded whatever a server or a buddy says;
+  source, then its cooldown). One schedule is at most about 80 datagrams, the holds only making it
+  last longer, so the whole feature stays bounded whatever a server or a buddy says;
 - with `ENABLE_NATT_SERVER_COORDINATION` or `LowIdHolePunch` off, none of this runs and every path
   behaves exactly as it did before.
 

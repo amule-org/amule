@@ -31,6 +31,15 @@
 using namespace muleunit;
 using namespace NatServerHolePunch;
 
+namespace
+{
+// Every sweep admitted: production code passes its budget, so only the tests skip it.
+std::vector<PunchDue> TakeDue(PunchScheduleSet &schedules, std::uint64_t now)
+{
+	return schedules.TakeDue(now, [](const IPv4 &, RendezvousPath) { return true; });
+}
+} // namespace
+
 DECLARE_SIMPLE(NatServerHolePunch)
 
 TEST(NatServerHolePunch, BuildsExactPayloadsAndParsesFields)
@@ -1285,7 +1294,7 @@ TEST(NatServerHolePunch, EachPunchDueNamesThePathThatStartedItsSchedule)
 	schedules.Start(server, 4'662, 1'000, RendezvousPath::ServerPunch);
 	schedules.Start(buddy, 4'662, 1'000, RendezvousPath::KadBuddy);
 	// Five steady punches, the sweep's start and its first step each.
-	const std::vector<PunchDue> due = schedules.TakeDue(1'500);
+	const std::vector<PunchDue> due = TakeDue(schedules, 1'500);
 	ASSERT_EQUALS((std::size_t)16, due.size());
 	for (const PunchDue &one : due) {
 		const RendezvousPath expected =
@@ -1329,33 +1338,33 @@ TEST(NatServerHolePunch, TheEndpointIsPunchedEvery100msThenTheSweepTakesOnePortP
 	const IPv4 peer{ { 192, 0, 2, 1 } };
 	schedules.Start(peer, 4'662, 1'000, RendezvousPath::ServerPunch);
 	for (std::uint64_t at = 1'000; at < 1'500; at += kSteadyPunchIntervalMs) {
-		ASSERT_TRUE(schedules.TakeDue(at - 1).empty());
-		const std::vector<PunchDue> steady = schedules.TakeDue(at);
+		ASSERT_TRUE(TakeDue(schedules, at - 1).empty());
+		const std::vector<PunchDue> steady = TakeDue(schedules, at);
 		ASSERT_EQUALS((std::size_t)1, steady.size());
 		ASSERT_TRUE(steady[0].kind == PunchDue::Endpoint && steady[0].port == 4'662);
 	}
-	ASSERT_TRUE(schedules.TakeDue(1'499).empty());
+	ASSERT_TRUE(TakeDue(schedules, 1'499).empty());
 	// The sweep's start, then its first step: the endpoint, then the step's port, sent last so it
 	// is the one open until the next step.
-	const std::vector<PunchDue> first = schedules.TakeDue(1'500);
+	const std::vector<PunchDue> first = TakeDue(schedules, 1'500);
 	ASSERT_EQUALS((std::size_t)3, first.size());
 	ASSERT_TRUE(first[0].kind == PunchDue::SweepStart && first[0].udpPort == 4'662);
 	ASSERT_TRUE(first[1].kind == PunchDue::Endpoint && first[1].port == 4'662);
 	ASSERT_TRUE(first[2].kind == PunchDue::SweepPort && first[2].port == 4'663);
 	ASSERT_TRUE(first[2].peerIP == peer && first[2].udpPort == 4'662);
-	ASSERT_TRUE(schedules.TakeDue(1'500 + kPortSweepStepMs - 1).empty());
-	const std::vector<PunchDue> second = schedules.TakeDue(1'500 + kPortSweepStepMs);
+	ASSERT_TRUE(TakeDue(schedules, 1'500 + kPortSweepStepMs - 1).empty());
+	const std::vector<PunchDue> second = TakeDue(schedules, 1'500 + kPortSweepStepMs);
 	ASSERT_EQUALS((std::size_t)2, second.size());
 	ASSERT_TRUE(second[0].kind == PunchDue::Endpoint && second[0].port == 4'662);
 	ASSERT_TRUE(second[1].kind == PunchDue::SweepPort && second[1].port == 4'661);
 	// 32 ports, the last one 31 steps after the first: steps 3 to 31 come before it.
 	const std::uint64_t last = 1'500 + 31 * kPortSweepStepMs;
-	ASSERT_EQUALS((std::size_t)58, schedules.TakeDue(last - 1).size());
-	const std::vector<PunchDue> lastStep = schedules.TakeDue(last);
+	ASSERT_EQUALS((std::size_t)58, TakeDue(schedules, last - 1).size());
+	const std::vector<PunchDue> lastStep = TakeDue(schedules, last);
 	ASSERT_EQUALS((std::size_t)2, lastStep.size());
 	ASSERT_TRUE(lastStep[1].port == 4'662 - kPortSweepHalfWidth);
 	// The schedule ends on the endpoint, so its port is the one left open.
-	const std::vector<PunchDue> end = schedules.TakeDue(last + kPortSweepStepMs);
+	const std::vector<PunchDue> end = TakeDue(schedules, last + kPortSweepStepMs);
 	ASSERT_EQUALS((std::size_t)1, end.size());
 	ASSERT_TRUE(end[0].kind == PunchDue::Endpoint && end[0].port == 4'662);
 	ASSERT_EQUALS((std::size_t)0, schedules.Size());
@@ -1366,7 +1375,7 @@ TEST(NatServerHolePunch, ALateTickSendsEverythingOwedInOrder)
 	PunchScheduleSet schedules;
 	const IPv4 peer{ { 198, 51, 100, 7 } };
 	schedules.Start(peer, 4'000, 0, RendezvousPath::ServerPunch);
-	const std::vector<PunchDue> owed = schedules.TakeDue(10'000);
+	const std::vector<PunchDue> owed = TakeDue(schedules, 10'000);
 	// Five steady punches, the sweep's start, 32 steps of two and the closing punch.
 	ASSERT_EQUALS((std::size_t)71, owed.size());
 	for (std::size_t i = 0; i < 5; ++i) {
@@ -1388,15 +1397,15 @@ TEST(NatServerHolePunch, TwoPeersBehindOneAddressKeepTheirOwnSchedules)
 	PunchScheduleSet schedules;
 	const IPv4 shared{ { 192, 0, 2, 9 } };
 	schedules.Start(shared, 4'000, 1'000, RendezvousPath::ServerPunch);
-	ASSERT_EQUALS((std::size_t)1, schedules.TakeDue(1'000).size());
+	ASSERT_EQUALS((std::size_t)1, TakeDue(schedules, 1'000).size());
 	schedules.Start(shared, 5'000, 1'050, RendezvousPath::ServerPunch);
 	ASSERT_EQUALS((std::size_t)2, schedules.Size());
 	// The later peer's own first punch, owed from its own start.
-	const std::vector<PunchDue> later = schedules.TakeDue(1'050);
+	const std::vector<PunchDue> later = TakeDue(schedules, 1'050);
 	ASSERT_EQUALS((std::size_t)1, later.size());
 	ASSERT_TRUE(later[0].udpPort == 5'000 && later[0].port == 5'000);
 	// Each keeps its own steps: the first peer's 1.1 s punch, not the second's.
-	const std::vector<PunchDue> next = schedules.TakeDue(1'100);
+	const std::vector<PunchDue> next = TakeDue(schedules, 1'100);
 	ASSERT_EQUALS((std::size_t)1, next.size());
 	ASSERT_TRUE(next[0].udpPort == 4'000);
 
@@ -1511,7 +1520,7 @@ TEST(NatServerHolePunch, APunchOrAHelloFromThePeerEndsItsSchedule)
 
 	schedules.Cancel(peer, 4'662);
 	ASSERT_EQUALS((std::size_t)1, schedules.Size());
-	const std::vector<PunchDue> owed = schedules.TakeDue(0);
+	const std::vector<PunchDue> owed = TakeDue(schedules, 0);
 	ASSERT_EQUALS((std::size_t)1, owed.size());
 	ASSERT_TRUE(owed[0].peerIP == other);
 	// A lone schedule that vouched for no hash ends with any hello from its address.
@@ -1540,7 +1549,7 @@ TEST(NatServerHolePunch, AHelloEndsOnlyItsOwnPeersSchedule)
 
 	schedules.CancelPeer(shared, q);
 	ASSERT_EQUALS((std::size_t)1, schedules.Size());
-	const std::vector<PunchDue> owed = schedules.TakeDue(0);
+	const std::vector<PunchDue> owed = TakeDue(schedules, 0);
 	ASSERT_EQUALS((std::size_t)1, owed.size());
 	ASSERT_TRUE(owed[0].udpPort == 4'000);
 	// The schedule left names P, so a hello from anyone else does not end it, even alone.
@@ -1560,7 +1569,7 @@ TEST(NatServerHolePunch, AScheduleExpiresWithTheExpectedEndpoint)
 	PunchScheduleSet schedules;
 	schedules.Start({ { 192, 0, 2, 1 } }, 4'662, 0, RendezvousPath::ServerPunch);
 	// A tick that never came leaves nothing to punch 30 s later.
-	ASSERT_TRUE(schedules.TakeDue(kExpectedEndpointTtlMs).empty());
+	ASSERT_TRUE(TakeDue(schedules, kExpectedEndpointTtlMs).empty());
 	ASSERT_EQUALS((std::size_t)0, schedules.Size());
 }
 
@@ -1574,7 +1583,7 @@ TEST(NatServerHolePunch, PunchSchedulesStayBoundedByEvictingTheOldest)
 	// The hundredth address stands and the first one went.
 	const IPv4 newest{ { 10, 0, 0, 99 } };
 	const IPv4 oldest{ { 10, 0, 0, 0 } };
-	const std::vector<PunchDue> owed = schedules.TakeDue(2'000);
+	const std::vector<PunchDue> owed = TakeDue(schedules, 2'000);
 	ASSERT_TRUE(owed.back().peerIP == newest);
 	ASSERT_FALSE(std::any_of(
 		owed.begin(), owed.end(), [&oldest](const PunchDue &due) { return due.peerIP == oldest; }));
@@ -1621,7 +1630,7 @@ TEST(NatServerHolePunch, PortsEarlierRecordsNamedComeFirstAndAreNotSweptAgain)
 		RendezvousPath::KadRequester,
 		std::nullopt,
 		{ 4'100, 4'000, 4'100, 0, 4'002 });
-	const std::vector<PunchDue> owed = schedules.TakeDue(10'000);
+	const std::vector<PunchDue> owed = TakeDue(schedules, 10'000);
 	ASSERT_TRUE(owed[5].kind == PunchDue::Endpoint && owed[6].kind == PunchDue::KnownPort);
 	ASSERT_TRUE(owed[6].port == 4'100);
 	ASSERT_TRUE(owed[8].kind == PunchDue::KnownPort && owed[8].port == 4'002);
@@ -1683,15 +1692,15 @@ TEST(NatServerHolePunch, AHoldKeepsTheStepsBackWithTheEndpointLast)
 	const IPv4 peer{ { 192, 0, 2, 8 } };
 	schedules.Start(peer, 4'000, 0, RendezvousPath::KadRequester);
 	// Up to the second step: its port, 3'999, is the last one sent.
-	ASSERT_TRUE(schedules.TakeDue(kPortSweepOffsetMs + kPortSweepStepMs).back().port == 3'999);
+	ASSERT_TRUE(TakeDue(schedules, kPortSweepOffsetMs + kPortSweepStepMs).back().port == 3'999);
 	const std::uint64_t now = kPortSweepOffsetMs + kPortSweepStepMs + 50;
 	schedules.Hold(peer, now, kPunchHoldMs, true);
 	// The endpoint now, then nothing for the hold, then the third step as it was.
-	const std::vector<PunchDue> held = schedules.TakeDue(now);
+	const std::vector<PunchDue> held = TakeDue(schedules, now);
 	ASSERT_EQUALS((std::size_t)1, held.size());
 	ASSERT_TRUE(held[0].kind == PunchDue::Endpoint && held[0].port == 4'000);
-	ASSERT_TRUE(schedules.TakeDue(now + kPunchHoldMs - 1).empty());
-	const std::vector<PunchDue> resumed = schedules.TakeDue(now + kPunchHoldMs);
+	ASSERT_TRUE(TakeDue(schedules, now + kPunchHoldMs - 1).empty());
+	const std::vector<PunchDue> resumed = TakeDue(schedules, now + kPunchHoldMs);
 	ASSERT_EQUALS((std::size_t)2, resumed.size());
 	ASSERT_TRUE(resumed[1].kind == PunchDue::SweepPort && resumed[1].port == 4'002);
 	ASSERT_EQUALS(now + kPunchHoldMs + kPortSweepStepMs, schedules.NextDueAt());
@@ -1699,8 +1708,27 @@ TEST(NatServerHolePunch, AHoldKeepsTheStepsBackWithTheEndpointLast)
 	// Without the endpoint punch, what the caller just sent stays the last one: nothing goes now.
 	const std::uint64_t later = now + kPunchHoldMs + 10;
 	schedules.Hold(peer, later, kPunchHoldMs, false);
-	ASSERT_TRUE(schedules.TakeDue(later + kPunchHoldMs - 1).empty());
-	ASSERT_EQUALS((std::size_t)2, schedules.TakeDue(later + kPunchHoldMs).size());
+	ASSERT_TRUE(TakeDue(schedules, later + kPunchHoldMs - 1).empty());
+	ASSERT_EQUALS((std::size_t)2, TakeDue(schedules, later + kPunchHoldMs).size());
+}
+
+TEST(NatServerHolePunch, AHoldInTheSteadyPunchesKeepsThemAndMovesOnlyTheSteps)
+{
+	PunchScheduleSet schedules;
+	const IPv4 peer{ { 192, 0, 2, 10 } };
+	schedules.Start(peer, 4'000, 0, RendezvousPath::ServerPunch);
+	TakeDue(schedules, 0);
+	// A dial at 50 ms goes to the endpoint the steady punches go to, so they go on.
+	schedules.Hold(peer, 50, kPunchHoldMs, false);
+	for (std::uint64_t at = kSteadyPunchIntervalMs; at < kSteadyPunchWindowMs;
+		at += kSteadyPunchIntervalMs) {
+		const std::vector<PunchDue> steady = TakeDue(schedules, at);
+		ASSERT_EQUALS((std::size_t)1, steady.size());
+		ASSERT_TRUE(steady[0].kind == PunchDue::Endpoint);
+	}
+	// The sweep starts when the hold ends, not at 0.5 s.
+	ASSERT_TRUE(TakeDue(schedules, 50 + kPunchHoldMs - 1).empty());
+	ASSERT_TRUE(TakeDue(schedules, 50 + kPunchHoldMs)[0].kind == PunchDue::SweepStart);
 }
 
 TEST(NatServerHolePunch, AReplacingScheduleSweepsOnTheAdmissionItTakesOverOnce)
@@ -1710,7 +1738,7 @@ TEST(NatServerHolePunch, AReplacingScheduleSweepsOnTheAdmissionItTakesOverOnce)
 	const IPv4 peer{ { 192, 0, 2, 9 } };
 	schedules.Start(peer, 4'000, 0, RendezvousPath::KadRequester);
 	ASSERT_FALSE(schedules.TransferableSweep(peer, 4'000));
-	schedules.TakeDue(kPortSweepOffsetMs);
+	TakeDue(schedules, kPortSweepOffsetMs);
 	ASSERT_TRUE(schedules.TransferableSweep(peer, 4'000));
 
 	// The hinted endpoint's schedule sweeps without asking the budget again.
@@ -1724,7 +1752,7 @@ TEST(NatServerHolePunch, AReplacingScheduleSweepsOnTheAdmissionItTakesOverOnce)
 
 	// Taken over once: a schedule that replaces that one asks the budget itself.
 	schedules.Start(peer, 7'000, 30'000, RendezvousPath::KadRequester, std::nullopt, {}, true);
-	schedules.TakeDue(30'000 + kPortSweepOffsetMs);
+	TakeDue(schedules, 30'000 + kPortSweepOffsetMs);
 	ASSERT_FALSE(schedules.TransferableSweep(peer, 7'000));
 }
 
@@ -1739,7 +1767,7 @@ TEST(NatServerHolePunch, DroppingAnEndpointLeavesTheOtherSchedulesAtTheAddress)
 	schedules.Start(shared, 5'000, 0, RendezvousPath::KadRequester);
 	schedules.DropEndpoint(shared, 4'000);
 	ASSERT_EQUALS((std::size_t)1, schedules.Size());
-	ASSERT_TRUE(schedules.TakeDue(0)[0].udpPort == 5'000);
+	ASSERT_TRUE(TakeDue(schedules, 0)[0].udpPort == 5'000);
 }
 
 TEST(NatServerHolePunch, TheNextDueTimeDrivesThePunchTimer)
@@ -1748,9 +1776,9 @@ TEST(NatServerHolePunch, TheNextDueTimeDrivesThePunchTimer)
 	ASSERT_EQUALS((std::uint64_t)UINT64_MAX, schedules.NextDueAt());
 	schedules.Start({ { 192, 0, 2, 6 } }, 4'000, 1'000, RendezvousPath::ServerPunch);
 	ASSERT_EQUALS((std::uint64_t)1'000, schedules.NextDueAt());
-	schedules.TakeDue(1'000);
+	TakeDue(schedules, 1'000);
 	ASSERT_EQUALS((std::uint64_t)1'100, schedules.NextDueAt());
-	schedules.TakeDue(60'000);
+	TakeDue(schedules, 60'000);
 	ASSERT_EQUALS((std::uint64_t)UINT64_MAX, schedules.NextDueAt());
 }
 
@@ -1894,9 +1922,9 @@ TEST(NatServerHolePunch, AServerLoginEndsTheServerSchedulesButNotTheKadBuddys)
 	schedules.ClearServerPaths();
 	ASSERT_EQUALS((std::size_t)1, schedules.Size());
 	// The schedule left is the Kad peer's, with all its punches and its sweep.
-	const std::vector<PunchDue> first = schedules.TakeDue(0);
+	const std::vector<PunchDue> first = TakeDue(schedules, 0);
 	ASSERT_EQUALS((std::size_t)1, first.size());
 	ASSERT_TRUE(first[0].peerIP == kad);
-	ASSERT_EQUALS((std::size_t)70, schedules.TakeDue(10'000).size());
+	ASSERT_EQUALS((std::size_t)70, TakeDue(schedules, 10'000).size());
 	ASSERT_EQUALS((std::size_t)0, schedules.Size());
 }
