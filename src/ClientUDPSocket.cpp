@@ -1895,10 +1895,7 @@ void CClientUDPSocket::TickLugdunumCallbackRendezvous()
 {
 	for (const LugdunumNatTraversal::CallbackRendezvousAction &action :
 		m_lugdunumCallbackRendezvous.Tick(::GetTickCount64())) {
-		if (action.requestReverseCallback) {
-			SendLugdunumNatCallbackRequest(action.key);
-		}
-		if (action.sendKeepalive && Ok()) {
+		if (Ok()) {
 			CPacket *punch = new CPacket(OP_HOLEPUNCH, 0, OP_EMULEPROT);
 			theStats::AddUpOverheadOther(punch->GetPacketSize());
 			SendPacket(punch, action.ip, action.udpPort, false, nullptr, false, 0);
@@ -2015,8 +2012,8 @@ bool CClientUDPSocket::DialLugdunumNatCallbackPeer(const LugdunumNatTraversal::F
 	CClientRef ref{ client CLIENT_DEBUGSTRING("Lugdunum callback dial") };
 	client->SetUDPPort(target.udpPort);
 	client->MarkLowIdHolePunchDial();
-	client->MarkLugdunumCallbackDial(failureKey);
 	const bool ownRequest = m_requestedCallbackTargets.Take(callback.requesterId, ::GetTickCount64());
+	client->MarkLugdunumCallbackDial(failureKey, ownRequest);
 	if (!ownRequest) {
 		client->NoteCallbackAnswer(EConnectionOpener::AnswerLugdunumCallback);
 	}
@@ -2039,9 +2036,15 @@ bool CClientUDPSocket::DialLugdunumNatCallbackPeer(const LugdunumNatTraversal::F
 			if (CUpDownClient *checked = ref.GetClientChecked()) {
 				checked->Safe_Delete();
 			}
-		});
+		},
+		ownRequest);
 	if (started) {
 		m_lugdunumCallbackRendezvous.Start(failureKey, target.ip, target.udpPort, ::GetTickCount64());
+		// After the dial, so our NAT already maps towards the requester when the server hands
+		// it our endpoint. Our first dial rarely gets through a NAT, so waiting gains nothing.
+		if (LugdunumNatTraversal::ShouldRequestReverseCallback(callback.requesterId, ownRequest)) {
+			SendLugdunumNatCallbackRequest(failureKey);
+		}
 	}
 	return started;
 }

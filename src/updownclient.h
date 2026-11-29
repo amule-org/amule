@@ -499,10 +499,13 @@ public:
 		m_kadRendezvousDial = false;
 		return wasDial;
 	}
-	void MarkLugdunumCallbackDial(const LugdunumNatTraversal::CallbackFailureKey &failureKey)
+	//! @a answersOwnRequest: the forward is the reverse of our own request for this peer.
+	void MarkLugdunumCallbackDial(
+		const LugdunumNatTraversal::CallbackFailureKey &failureKey, bool answersOwnRequest)
 	{
 		m_lugdunumCallbackDial = true;
 		m_lugdunumCallbackFailureKey = failureKey;
+		m_lugdunumCallbackAnswersOwnRequest = answersOwnRequest;
 	}
 	bool IsLugdunumCallbackDial() const { return m_lugdunumCallbackDial; }
 	const LugdunumNatTraversal::CallbackFailureKey &GetLugdunumCallbackFailureKey() const
@@ -513,15 +516,16 @@ public:
 	{
 		m_lugdunumCallbackDial = false;
 		m_lugdunumCallbackFailureKey = {};
+		m_lugdunumCallbackAnswersOwnRequest = false;
 	}
 	bool TakeLugdunumCallbackRequestOnFailure(
-		uint32 &requesterId, LugdunumNatTraversal::CallbackFailureKey &failureKey)
+		LugdunumNatTraversal::CallbackFailureKey &failureKey, bool &answersOwnRequest)
 	{
 		if (!m_lugdunumCallbackDial) {
 			return false;
 		}
 		failureKey = m_lugdunumCallbackFailureKey;
-		requesterId = failureKey.requesterId;
+		answersOwnRequest = m_lugdunumCallbackAnswersOwnRequest;
 		CompleteLugdunumCallbackDial();
 		return true;
 	}
@@ -530,6 +534,7 @@ private:
 	bool m_lowIdHolePunchDial = false;
 	bool m_kadRendezvousDial = false;
 	bool m_lugdunumCallbackDial = false;
+	bool m_lugdunumCallbackAnswersOwnRequest = false;
 	LugdunumNatTraversal::CallbackFailureKey m_lugdunumCallbackFailureKey{};
 #endif
 
