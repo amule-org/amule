@@ -21,9 +21,10 @@
 // Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301, USA
 //
 // The NAT callback of Lugdunum's eserver, which ed2k-server runs too (eMule wiki, "NatT protocol", section
-// "eServer (Lugdunum)"). Wire codecs plus the pure request/routing decisions; the opt-in login bit, the 0xA6
-// send and the 0xA7/0x37 receive live in ServerConnect.cpp, BaseClient.cpp, ClientUDPSocket.cpp and
-// ServerSocket.cpp, all under ENABLE_NATT_SERVER_COORDINATION. See docs/NAT_T_Protocol.md.
+// "eServer (Lugdunum)"), and its cross-server form (ed2k-server 0.9.86). Wire codecs plus the pure
+// request/routing decisions; the opt-in login bit, the 0xA6 send and the 0xA7/0x37 receive live in
+// ServerConnect.cpp, BaseClient.cpp, ClientUDPSocket.cpp and ServerSocket.cpp, all under
+// ENABLE_NATT_SERVER_COORDINATION. See docs/NAT_T_Protocol.md.
 #ifndef AMULE_NAT_CALLBACK_H
 #define AMULE_NAT_CALLBACK_H
 
@@ -31,15 +32,20 @@
 
 #include "ArchSpecific.h"
 #include "NetworkFunctions.h"                        // Needed for IsLowID
+#include "NatPunch.h"                                // Needed for the rendezvous outcome bounds
 #include "ServerIdChange.h"                          // Needed for IdChangeFields
+#include "UploadCallbackPolicy.h"                    // Needed for the shared target budget
 #include "UdpObfuscationPolicy.h"                    // Needed for ServerWayUdpReady, AwaitsServerKey
 #include "include/protocol/ed2k/Client2Server/TCP.h" // Needed for SRV_TCPFLG_NAT_CALLBACK
+#include "include/protocol/ed2k/Client2Server/UDP.h" // Needed for SRV_UDPFLG_FOREIGN_NAT_CALLBACK
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <optional>
+#include <deque>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -457,6 +463,507 @@ bool RunCallbackDialApplication(const CallbackFailureKey &key,
 	std::forward<RemoveTemporaryClient>(removeTemporaryClient)();
 	return false;
 }
+
+// What we know of a source's server, to ask it for a cross-server NAT callback (ed2k-server 0.9.86).
+struct ForeignServerFacts
+{
+	bool inServerList = false;
+	std::uint32_t udpFlags = 0;
+	std::uint32_t serverKeyUdp = 0;
+	bool supportsObfuscationUdp = false;
+	bool cryptLayerUdpEnabled = false;
+};
+
+// Whether one of these login attempts, a map of server sockets, is to the server at ip:port. That
+// server is ours before IsLocalServer() knows it, so it takes no cross-server request.
+template <typename Attempts, typename ServerOf>
+bool IsLoginAttemptTo(const Attempts &attempts, ServerOf serverOf, std::uint32_t ip, std::uint16_t port)
+{
+	for (const auto &attempt : attempts) {
+		const auto *server = attempt.second != nullptr ? serverOf(*attempt.second) : nullptr;
+		if (server != nullptr && server->GetIP() == ip && server->GetPort() == port) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// A source's server address is learnt from a peer, so only a server in our own list is asked. The
+// request is server-key obfuscated, so it also needs that server's UDP key for our address.
+inline bool ServerTakesForeignCallback(const ForeignServerFacts &facts)
+{
+	return facts.inServerList && (facts.udpFlags & SRV_UDPFLG_FOREIGN_NAT_CALLBACK) != 0 &&
+	       ServerWayUdpReady(
+		       facts.cryptLayerUdpEnabled, facts.serverKeyUdp, facts.supportsObfuscationUdp);
+}
+
+// The server would take a cross-server request once its missing UDP key is recovered.
+inline bool ForeignCallbackServerAwaitsKey(const ForeignServerFacts &facts)
+{
+	return AwaitsServerKey(facts, ServerTakesForeignCallback);
+}
+
+// Targets we sent a NAT callback request for. A callback naming one as its requester is the
+// reverse of our own request, whose attempt is already counted. Every one within the window is: a
+// target may send its reverse again, as eMuleQt does every 5 s and an aMule target that dials again
+// on our copy does.
+class RequestedCallbackTargets
+{
+public:
+	void Note(std::uint32_t targetId, std::uint64_t now)
+	{
+		Evict(now);
+		const auto same = Find(targetId);
+		if (same != m_entries.end()) {
+			same->notedAt = now;
+			same->answered = false;
+			return;
+		}
+		if (m_entries.size() >= NatPunch::kMaxPendingRendezvous) {
+			m_entries.erase(m_entries.begin());
+		}
+		m_entries.push_back({ targetId, now });
+	}
+	//! A callback from @a targetId is the reverse of our request: true for each one in the window.
+	bool Take(std::uint32_t targetId, std::uint64_t now)
+	{
+		Evict(now);
+		const auto match = Find(targetId);
+		if (match == m_entries.end()) {
+			return false;
+		}
+		match->answered = true;
+		return true;
+	}
+	//! No reverse forward from @a targetId has answered our latest request for it yet.
+	bool Awaits(std::uint32_t targetId, std::uint64_t now) const
+	{
+		return std::any_of(m_entries.begin(), m_entries.end(), [targetId, now](const Entry &entry) {
+			return entry.targetId == targetId && !entry.answered && !Expired(entry, now);
+		});
+	}
+	std::size_t Size() const { return m_entries.size(); }
+
+private:
+	struct Entry
+	{
+		std::uint32_t targetId;
+		std::uint64_t notedAt;
+		bool answered = false;
+	};
+	static bool Expired(const Entry &entry, std::uint64_t now)
+	{
+		return now >= entry.notedAt && now - entry.notedAt >= NatPunch::kRendezvousOutcomeTtlMs;
+	}
+	std::vector<Entry>::iterator Find(std::uint32_t targetId)
+	{
+		return std::find_if(m_entries.begin(), m_entries.end(), [targetId](const Entry &entry) {
+			return entry.targetId == targetId;
+		});
+	}
+	void Evict(std::uint64_t now)
+	{
+		const auto firstLive = std::remove_if(m_entries.begin(),
+			m_entries.end(),
+			[now](const Entry &entry) { return Expired(entry, now); });
+		m_entries.erase(firstLive, m_entries.end());
+	}
+	std::vector<Entry> m_entries;
+};
+
+// Lugdunum answers no request with a failure, and the request is one UDP datagram. So one that
+// brought neither the source's hello nor its reverse forward this long after it went out is taken
+// as lost and sent again, as eMuleQt does. The copies also keep the reverse on the quick UDP 0xA7,
+// which a server sends only while our last 0xA6 is recent: 15 to 23 s on eserver 17.15.
+constexpr std::uint64_t kCallbackResendAfterMs = 5'000;
+constexpr unsigned kMaxCallbackResends = 4;
+// Every 0xA6 to our server shares one MakeNatCallbackRequestPacer(). Our own requests leave this many
+// slots to the reverse callbacks, which a requester's short UDP window waits on.
+constexpr std::uint32_t kNatCallbackReverseReserve = 1;
+// A copy leaves one more, so a held-back request to a source not asked yet goes first.
+constexpr std::uint32_t kNatCallbackResendReserve = kNatCallbackReverseReserve + 1;
+
+// A NAT callback we requested for one source: the target dials us, so the requester sees the
+// success only as that source's hello. Kept on the source, which the hello attaches to.
+class PendingCallbackRequest
+{
+public:
+	void NoteSent(std::uint64_t now)
+	{
+		m_sentAt = now;
+		m_resends = 0;
+	}
+	//! The last copy went out kCallbackResendAfterMs ago, with no hello since, and copies are left.
+	bool ResendDue(std::uint64_t now) const
+	{
+		return m_sentAt && m_resends < kMaxCallbackResends && now >= *m_sentAt &&
+		       now - *m_sentAt >= kCallbackResendAfterMs;
+	}
+	void NoteResent(std::uint64_t now)
+	{
+		m_sentAt = now;
+		++m_resends;
+	}
+	// True once for a hello within the window of the last copy.
+	bool TakeAnswered(std::uint64_t now)
+	{
+		const std::optional<std::uint64_t> sentAt = std::exchange(m_sentAt, std::nullopt);
+		return sentAt && now >= *sentAt && now - *sentAt < NatPunch::kRendezvousOutcomeTtlMs;
+	}
+
+private:
+	std::optional<std::uint64_t> m_sentAt;
+	unsigned m_resends = 0;
+};
+
+// Cross-server NAT callback (ed2k-server 0.9.86): a client asks the server of a LowID source on
+// another server to wake that source, which then punches towards us and waits to be dialled.
+
+// OP_NAT_CALLBACKREQUEST to a foreign server: <target_id 4><0 4><crypt 1>. Requester ID 0 marks it
+// foreign; crypt is our (CT_SERVER_FLAGS >> 9) & 7.
+inline std::array<std::uint8_t, 9> BuildForeignCallbackRequest(std::uint32_t targetId, std::uint8_t crypt)
+{
+	std::array<std::uint8_t, 9> bytes{};
+	PokeUInt32(bytes.data(), targetId);
+	bytes[8] = crypt;
+	return bytes;
+}
+
+struct ForeignCallbackAnswer
+{
+	std::uint32_t targetIp = 0;
+	std::uint16_t targetUdpPort = 0;
+	std::uint32_t targetId = 0;
+	std::uint8_t crypt = 0;
+	Hash targetHash{};
+};
+
+// The server's 0xA7 answer is a forward with its obfuscation part: <target_ip 4><target_udp_port 2>
+// <target_id 4><crypt 1><hash 16>. It always carries the hash, so any other length is not an answer
+// to our request.
+inline std::optional<ForeignCallbackAnswer> ParseForeignCallbackAnswer(
+	const std::uint8_t *data, std::size_t size)
+{
+	if (data == nullptr || size != 27) {
+		return std::nullopt;
+	}
+	const NatCallback::ForwardedCallback forward = NatCallback::ParseForwardedCallback(data, size);
+	return ForeignCallbackAnswer{ forward.seenIp,
+		forward.seenUdpPort,
+		forward.requesterId,
+		forward.obfuscationSettings,
+		forward.userHash };
+}
+
+struct ForeignRequestFacts
+{
+	std::uint32_t sourceId = 0;
+	bool sourceServerIsOurs = false;
+	bool serverTakesForeignCallback = false;
+	// We announce the wake keepalive (ShouldAnnounceWakeKeepalive()).
+	bool wakeKeepaliveAnnounced = false;
+	std::uint16_t ourUdpPort = 0;
+	bool weSupportCryptLayer = false;
+	bool weRequireCryptLayer = false;
+	bool sourceSupportsCryptLayer = false;
+	bool sourceRequiresCryptLayer = false;
+};
+
+// A LowID source on another server that takes the request, and odd: on both server families only a
+// client that set 0x1000, which a cross-server wake needs, is odd. Our own ID does not matter: the
+// server answers the address the request came from.
+inline bool ShouldRequestForeignCallback(const ForeignRequestFacts &facts)
+{
+	// The server answers nothing when one side requires the crypt layer and the other lacks it.
+	const bool cryptMismatch = (facts.weRequireCryptLayer && !facts.sourceSupportsCryptLayer) ||
+				   (facts.sourceRequiresCryptLayer && !facts.weSupportCryptLayer);
+	return facts.wakeKeepaliveAnnounced && !facts.sourceServerIsOurs &&
+	       facts.serverTakesForeignCallback && facts.ourUdpPort != 0 && !cryptMismatch &&
+	       IsLowID(facts.sourceId) && (facts.sourceId & 1) != 0;
+}
+
+// Each server allows a burst of 10, then 1/s per source IP, and 60 targets per IP in 10 min; we stay
+// below that on each server we ask.
+constexpr std::uint32_t kForeignRequestBurst = 5;
+constexpr std::uint64_t kForeignRequestRefillMs = 2'000;
+
+// Requests to one server: a burst, then one per refill; kForeignRequestBurst and
+// kForeignRequestRefillMs by default.
+class ServerRequestPacer
+{
+public:
+	ServerRequestPacer() = default;
+	ServerRequestPacer(std::uint32_t burst, std::uint64_t refillMs)
+	: m_burst(burst)
+	, m_refillMs(refillMs)
+	, m_tokens(burst)
+	{
+	}
+	//! Takes a slot, and leaves @a keep for requests that must not wait.
+	bool TryTake(std::uint64_t now, std::uint32_t keep = 0)
+	{
+		if (!Ready(now, keep)) {
+			return false;
+		}
+		--m_tokens;
+		return true;
+	}
+	//! TryTake() would take a slot; none is taken.
+	bool Ready(std::uint64_t now, std::uint32_t keep = 0)
+	{
+		Refill(now);
+		return m_tokens > keep;
+	}
+
+private:
+	void Refill(std::uint64_t now)
+	{
+		if (!m_started) {
+			m_started = true;
+			m_refilledAt = now;
+			return;
+		}
+		if (now < m_refilledAt) {
+			return;
+		}
+		const std::uint64_t earned = (now - m_refilledAt) / m_refillMs;
+		if (earned == 0) {
+			return;
+		}
+		m_tokens = static_cast<std::uint32_t>(std::min<std::uint64_t>(m_burst, m_tokens + earned));
+		m_refilledAt += earned * m_refillMs;
+	}
+
+	std::uint32_t m_burst = kForeignRequestBurst;
+	std::uint64_t m_refillMs = kForeignRequestRefillMs;
+	bool m_started = false;
+	std::uint32_t m_tokens = kForeignRequestBurst;
+	std::uint64_t m_refilledAt = 0;
+};
+
+// Every server counts a requester's 0xA6: ed2k-server and JEmuleServer allow a burst of 10, then
+// one a second, eNode-go 60, then one a second. eserver 17.15 forwarded 40 at once and 5 a second.
+// One below the smallest burst leaves room for jitter.
+constexpr std::uint32_t kNatCallbackRequestBurst = 9;
+constexpr std::uint64_t kNatCallbackRequestRefillMs = 1'000;
+static_assert(kNatCallbackResendReserve < kNatCallbackRequestBurst, "a copy can go at all");
+inline ServerRequestPacer MakeNatCallbackRequestPacer()
+{
+	return { kNatCallbackRequestBurst, kNatCallbackRequestRefillMs };
+}
+
+constexpr std::size_t kForeignTargetsPerWindow = 30;
+constexpr std::uint64_t kForeignTargetWindowMs = 600'000;
+// The server answers within 3 s and resends at +1.2 s and +3 s.
+constexpr std::uint64_t kForeignRequestTimeoutMs = 30'000;
+// How often a request waiting for a server's missing UDP key checks for it: each check looks the
+// server up in the list, as a cross-server retry does.
+constexpr std::uint64_t kAwaitedServerKeyCheckMs = kForeignRequestTimeoutMs;
+// An answered request's key outlives the +3 s resend, so the copies decrypt and are dropped here.
+constexpr std::uint64_t kForeignAnswerResendMs = 5'000;
+// A target that never answered (Lugdunum-only, gone) is not asked again for a while, so source
+// re-asks do not use up the server's per-IP target budget.
+constexpr std::uint64_t kForeignTargetCooldownMs = 600'000;
+constexpr std::size_t kMaxForeignPending = 32;
+constexpr std::size_t kMaxForeignServers = 64;
+constexpr std::size_t kMaxForeignCooldowns = 256;
+
+// Cross-server requests in flight, their per-server limits, and the cooldown of unanswered targets.
+class ForeignCallbackRequests
+{
+public:
+	struct Pending
+	{
+		std::uint16_t sourceTcpPort = 0;
+	};
+
+	// True when the request may go out now; it is then pending for its answer.
+	bool TryStart(std::uint32_t serverIp,
+		std::uint32_t serverKeyUdp,
+		std::uint32_t targetId,
+		std::uint16_t sourceTcpPort,
+		std::optional<Hash> knownHash,
+		std::uint64_t now,
+		unsigned maxTargets = kForeignTargetsPerWindow)
+	{
+		Expire(now);
+		if (FindPending(serverIp, targetId) != m_pending.end() ||
+			IsCoolingDown(serverIp, targetId, now) || m_pending.size() >= kMaxForeignPending) {
+			return false;
+		}
+		ServerBudget &budget = BudgetFor(serverIp, now);
+		PruneTargets(budget, now);
+		const bool knownTarget = std::any_of(budget.targets.begin(),
+			budget.targets.end(),
+			[targetId](const TargetSeen &seen) { return seen.targetId == targetId; });
+		if ((!knownTarget && budget.targets.size() >= maxTargets) || !budget.pacer.TryTake(now)) {
+			return false;
+		}
+		if (!knownTarget) {
+			budget.targets.push_back({ targetId, now });
+		}
+		m_pending.push_back({ serverIp, serverKeyUdp, targetId, sourceTcpPort, knownHash, now });
+		return true;
+	}
+
+	// The pending request an answer completes, taken once: a resent copy finds nothing. An answer
+	// whose hash differs from the source's known one is dropped and the request stays pending. The
+	// target then cools down, so a dial that fails is not asked again on the next retry.
+	std::optional<Pending> TakeAnswer(
+		std::uint32_t serverIp, std::uint32_t targetId, const Hash &targetHash, std::uint64_t now)
+	{
+		Expire(now);
+		const auto match = FindPending(serverIp, targetId);
+		if (match == m_pending.end() || (match->knownHash && *match->knownHash != targetHash)) {
+			return std::nullopt;
+		}
+		const Pending taken{ match->sourceTcpPort };
+		AddCooldown(serverIp, targetId, now + kForeignTargetCooldownMs);
+		if (m_answeredKeys.size() >= kMaxForeignPending) {
+			m_answeredKeys.pop_front();
+		}
+		m_answeredKeys.push_back({ serverIp, match->serverKeyUdp, now + kForeignAnswerResendMs });
+		m_pending.erase(match);
+		return taken;
+	}
+
+	// Whether TakeAnswer() would take this answer, without taking it.
+	bool AnswersPending(
+		std::uint32_t serverIp, std::uint32_t targetId, const Hash &targetHash, std::uint64_t now)
+	{
+		Expire(now);
+		const auto match = FindPending(serverIp, targetId);
+		return match != m_pending.end() && (!match->knownHash || *match->knownHash == targetHash);
+	}
+
+	// The UDP keys our pending or just-answered requests to that server IP were sent with, each
+	// once. Two listed servers can share an IP with different ports, and so different keys.
+	std::vector<std::uint32_t> PendingKeysFrom(std::uint32_t serverIp, std::uint64_t now)
+	{
+		Expire(now);
+		std::vector<std::uint32_t> keys;
+		const auto add = [&keys, serverIp](std::uint32_t ip, std::uint32_t key) {
+			if (ip == serverIp && std::find(keys.begin(), keys.end(), key) == keys.end()) {
+				keys.push_back(key);
+			}
+		};
+		for (const PendingEntry &entry : m_pending) {
+			add(entry.serverIp, entry.serverKeyUdp);
+		}
+		for (const AnsweredKey &answered : m_answeredKeys) {
+			add(answered.serverIp, answered.serverKeyUdp);
+		}
+		return keys;
+	}
+
+private:
+	struct PendingEntry
+	{
+		std::uint32_t serverIp;
+		std::uint32_t serverKeyUdp;
+		std::uint32_t targetId;
+		std::uint16_t sourceTcpPort;
+		std::optional<Hash> knownHash;
+		std::uint64_t sentAt;
+	};
+	struct TargetSeen
+	{
+		std::uint32_t targetId;
+		std::uint64_t at;
+	};
+	struct ServerBudget
+	{
+		std::uint32_t serverIp;
+		ServerRequestPacer pacer;
+		std::deque<TargetSeen> targets;
+	};
+	struct Cooldown
+	{
+		std::uint32_t serverIp;
+		std::uint32_t targetId;
+		std::uint64_t until;
+	};
+	struct AnsweredKey
+	{
+		std::uint32_t serverIp;
+		std::uint32_t serverKeyUdp;
+		std::uint64_t until;
+	};
+
+	std::vector<PendingEntry>::iterator FindPending(std::uint32_t serverIp, std::uint32_t targetId)
+	{
+		return std::find_if(
+			m_pending.begin(), m_pending.end(), [serverIp, targetId](const PendingEntry &entry) {
+				return entry.serverIp == serverIp && entry.targetId == targetId;
+			});
+	}
+
+	bool IsCoolingDown(std::uint32_t serverIp, std::uint32_t targetId, std::uint64_t now) const
+	{
+		return std::any_of(m_cooldowns.begin(), m_cooldowns.end(), [&](const Cooldown &cooldown) {
+			return cooldown.serverIp == serverIp && cooldown.targetId == targetId &&
+			       now < cooldown.until;
+		});
+	}
+
+	// Unanswered requests expire into a cooldown for their target.
+	void Expire(std::uint64_t now)
+	{
+		m_cooldowns.erase(std::remove_if(m_cooldowns.begin(),
+					  m_cooldowns.end(),
+					  [now](const Cooldown &cooldown) { return now >= cooldown.until; }),
+			m_cooldowns.end());
+		while (!m_answeredKeys.empty() && now >= m_answeredKeys.front().until) {
+			m_answeredKeys.pop_front();
+		}
+		for (auto it = m_pending.begin(); it != m_pending.end();) {
+			if (now >= it->sentAt && now - it->sentAt >= kForeignRequestTimeoutMs) {
+				AddCooldown(it->serverIp,
+					it->targetId,
+					it->sentAt + kForeignRequestTimeoutMs + kForeignTargetCooldownMs);
+				it = m_pending.erase(it);
+			} else {
+				++it;
+			}
+		}
+	}
+
+	void AddCooldown(std::uint32_t serverIp, std::uint32_t targetId, std::uint64_t until)
+	{
+		if (m_cooldowns.size() >= kMaxForeignCooldowns) {
+			m_cooldowns.pop_front();
+		}
+		m_cooldowns.push_back({ serverIp, targetId, until });
+	}
+
+	ServerBudget &BudgetFor(std::uint32_t serverIp, std::uint64_t now)
+	{
+		const auto found = std::find_if(m_budgets.begin(),
+			m_budgets.end(),
+			[serverIp](const ServerBudget &budget) { return budget.serverIp == serverIp; });
+		if (found != m_budgets.end()) {
+			return *found;
+		}
+		if (m_budgets.size() >= kMaxForeignServers) {
+			m_budgets.pop_front();
+		}
+		m_budgets.push_back({ serverIp, {}, {} });
+		return m_budgets.back();
+	}
+
+	static void PruneTargets(ServerBudget &budget, std::uint64_t now)
+	{
+		while (!budget.targets.empty() && now >= budget.targets.front().at &&
+			now - budget.targets.front().at >= kForeignTargetWindowMs) {
+			budget.targets.pop_front();
+		}
+	}
+
+	std::vector<PendingEntry> m_pending;
+	std::deque<ServerBudget> m_budgets;
+	std::deque<Cooldown> m_cooldowns;
+	std::deque<AnsweredKey> m_answeredKeys;
+};
 
 } // namespace NatCallback
 

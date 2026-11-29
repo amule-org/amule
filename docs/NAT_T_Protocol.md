@@ -597,11 +597,11 @@ tick), so an idle schedule costs no wakeups.
   of the address within five minutes;
 - sweep: then each port in `given - 16` to `given + 16`, nearest first (`given + 1`, `given - 1`,
   `given + 2`, ...), without the given port and the known ones, clipped to 1024-65535
-  (`NatServerHolePunch::SweptPorts()`). 16 is eMuleAI's window: it covers a NAT that maps the port
+  (`NatPunch::SweptPorts()`). 16 is eMuleAI's window: it covers a NAT that maps the port
   statically a few ports up, while a NAT that picks a random port per destination cannot be reached
   by scanning at all. The whole window takes 5.6 s; the same live check found a port 3 away in about
   1 s and one 8 away in 2.4 s. It happens once per schedule;
-- sweep budget (`NatServerHolePunch::SweepBudget`): one sweep per destination address every five
+- sweep budget (`NatPunch::SweepBudget`): one sweep per destination address every five
   minutes, since a scan aims at one address and that is what stops it, plus ten a minute overall. It
   is asked once when the sweep starts, before any of its ports leaves
   (`PunchScheduleSet::TakeDue()`). A refused sweep spends neither budget, and the schedule then
@@ -676,7 +676,7 @@ without `ENABLE_NATT_SERVER_COORDINATION`, nothing changes.
 
 - which server: only one that is in our own server list, sets `0x100000`
   (`SRV_UDPFLG_FOREIGN_NAT_CALLBACK`) in the UDP flags of its status reply and gave us its UDP key
-  for our address (`NatServerHolePunch::ServerTakesForeignCallback()`,
+  for our address (`NatCallback::ServerTakesForeignCallback()`,
   `CServerConnect::ForeignCallbackServer()`). A server address learnt from a peer is never asked;
 - keeping sources: while we are firewalled, a LowID source of such a server survives
   `CPartFile::CanAddSource()`, from source exchange or from another server's answer
@@ -692,7 +692,7 @@ without `ENABLE_NATT_SERVER_COORDINATION`, nothing changes.
   none is sent to a server we are still logging in to. Per server we send a burst of 5, then one
   every 2 s, and at most 30 different targets in 10 minutes, below the server's own
   limits. A request waits 30 s for its answer; a target that never answers is not asked again for
-  10 minutes (`NatServerHolePunch::ForeignCallbackRequests`);
+  10 minutes (`NatCallback::ForeignCallbackRequests`);
 - requester, answer: the server's `0xA7` (`OP_NAT_CALLBACKREQUESTED_UDP`) is accepted only from that
   server's IP, decrypted with its key, exactly 27 bytes (`<target_ip 4><target_udp_port 2><target_id
   4><crypt 1><hash 16>`), for a pending target, and with the hash source exchange gave us for the
@@ -802,7 +802,7 @@ runtime setting below:
   download queue's `DS_LOWTOLOWIP` pass, checking at most once per 30 s per source, sends that
   request once when the key arrives;
 - pacing: every `0xA6` (`OP_NAT_CALLBACKREQUEST`) to our server shares one pacer, reset at each
-  login (`CServerConnect::NatCallbackRequestPacer()`, `NatServerHolePunch::MakeNatCallbackRequestPacer()`:
+  login (`CServerConnect::NatCallbackRequestPacer()`, `NatCallback::MakeNatCallbackRequestPacer()`:
   a burst of 9, then one a second): our requests, their copies below, and the reverse callbacks we
   send as a target. A server counts every `0xA6` a client sends, across all its targets, and drops
   the ones over its limit with no answer: ed2k-server and JEmuleServer take a burst of 10, then one
@@ -819,7 +819,7 @@ runtime setting below:
   (`OP_LOWID_HOLEPUNCH_FAIL`), and the request is a single UDP datagram. So a request that brought
   neither the source's hello nor its reverse forward 5 s after it went out is taken as lost, and the
   download queue's `DS_LOWTOLOWIP` pass sends it again, every 5 s, at most four times
-  (`NatServerHolePunch::PendingCallbackRequest`,
+  (`NatCallback::PendingCallbackRequest`,
   `CUpDownClient::ResendNatCallbackRequest()`). eMuleQt resends the same way, every 5 s,
   until the reverse forward comes. The copies also keep the server's quick path open: a server
   forwards the target's reverse to us as a UDP `0xA7` (`OP_NAT_CALLBACKREQUESTED_UDP`) only while
@@ -840,7 +840,7 @@ runtime setting below:
   towards the requester when the requester's dial comes. Behind most NATs the target's first dial
   cannot get in, so a wait before the request (3 s in earlier versions) only loses time. No reverse
   is asked for a forward with requester ID 0, or for a forward that answers our own request
-  (`NatServerHolePunch::RequestedCallbackTargets`). Every forward from that target within 60 s of
+  (`NatCallback::RequestedCallbackTargets`). Every forward from that target within 60 s of
   our latest request does, since a target may send its reverse again: eMuleQt does every 5 s, and an
   aMule target does on a copy of our request. Its requester is the target we asked about, which has
   our endpoint, so a reverse of the reverse would only make it dial again
@@ -969,7 +969,7 @@ stable `key`.
   fallback dial under the NAT callback, as does a cross-server request: on the requester the attempt is the
   request and the success that source's hello, on the target the wake and the requester's hello. A
   success is a stream to or from that peer, on either side, whose hello is processed within 60 s
-  (`NatServerHolePunch::RendezvousOutcomes`, at most 64 pending). In every uTP build it holds
+  (`NatPunch::RendezvousOutcomes`, at most 64 pending). In every uTP build it holds
   `natt_utp_stream_moves`: connected uTP streams that followed their peer to a new source port,
   counted once per move libutp accepted. A refused or rate-limited move, and the port a handshake
   settles on, are not counted.

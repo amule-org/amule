@@ -132,11 +132,11 @@ public:
 		return m_lowIdHolePunchPendingRequests;
 	}
 	NatServerHolePunch::DialBackSchedule &LowIdHolePunchDialBacks() { return m_lowIdHolePunchDialBacks; }
-	NatServerHolePunch::RecentDuplicates<NatServerHolePunch::Hash> &LowIdHolePunchDuplicates()
+	NatPunch::RecentDuplicates<NatPunch::Hash> &LowIdHolePunchDuplicates()
 	{
 		return m_lowIdHolePunchDuplicates;
 	}
-	NatServerHolePunch::ActionRateLimiter &RendezvousActionLimiter() { return m_rendezvousActionLimiter; }
+	NatPunch::ActionRateLimiter &RendezvousActionLimiter() { return m_rendezvousActionLimiter; }
 	NatServerHolePunch::ExpectedEndpointRegistry &LowIdHolePunchExpectedEndpoints()
 	{
 		return m_lowIdHolePunchExpectedEndpoints;
@@ -148,17 +148,14 @@ public:
 	bool IsLoggingInTo(uint32 dwIP, uint16 nPort) const;
 	//! The listed server at that TCP address, when it is not ours, nor one we are logging in to, and
 	//! takes a cross-server NAT callback request from us
-	//! (NatServerHolePunch::ServerTakesForeignCallback()). A server that
+	//! (NatCallback::ServerTakesForeignCallback()). A server that
 	//! lacks only its UDP key is not returned, but its key is recovered for a later request. The
 	//! LowID source check calls it too, so a source from such a server, dropped until the key
 	//! exists, also brings that server's status ping forward.
 	CServer *ForeignCallbackServer(uint32 serverIp, uint16 serverPort);
 	//! Paces every OP_NAT_CALLBACKREQUEST to this server: our requests, their copies and our reverse
 	//! callbacks. A server counts them per requester, across all targets.
-	NatServerHolePunch::ServerRequestPacer &NatCallbackRequestPacer()
-	{
-		return m_natCallbackRequestPacer;
-	}
+	NatCallback::ServerRequestPacer &NatCallbackRequestPacer() { return m_natCallbackRequestPacer; }
 	//! We announced the wake keepalive at login and this server waits for it, having also
 	//! answered our NAT callback opt-in, whose 0x37 it wakes a target with.
 	bool IsWakeKeepaliveActive();
@@ -240,13 +237,13 @@ private:
 #ifdef ENABLE_NATT_SERVER_COORDINATION
 	NatServerHolePunch::PendingRequestSet m_lowIdHolePunchPendingRequests;
 	NatServerHolePunch::DialBackSchedule m_lowIdHolePunchDialBacks;
-	NatServerHolePunch::RecentDuplicates<NatServerHolePunch::Hash> m_lowIdHolePunchDuplicates;
-	NatServerHolePunch::ActionRateLimiter m_rendezvousActionLimiter;
+	NatPunch::RecentDuplicates<NatPunch::Hash> m_lowIdHolePunchDuplicates;
+	NatPunch::ActionRateLimiter m_rendezvousActionLimiter;
 	NatServerHolePunch::ExpectedEndpointRegistry m_lowIdHolePunchExpectedEndpoints;
 	NatServerHolePunch::PendingWakeSet<NatCallback::ForwardedCallback> m_pendingWakes;
 	NatServerHolePunch::KeepaliveBurst m_holePunchKeepaliveBurst;
-	NatServerHolePunch::ServerRequestPacer m_natCallbackRequestPacer =
-		NatServerHolePunch::MakeNatCallbackRequestPacer();
+	NatCallback::ServerRequestPacer m_natCallbackRequestPacer =
+		NatCallback::MakeNatCallbackRequestPacer();
 	bool m_holePunchKeepaliveAwaitsServerKey = false;
 	uint64 m_nextAwaitedServerKeyCheck = 0;
 	//! Sends the keepalive again, obfuscated, once the server's missing UDP key arrives.

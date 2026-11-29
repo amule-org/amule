@@ -103,7 +103,7 @@ void HandleLowIdHolePunchInfo(
 	const bool requester = info.peerId.has_value() &&
 			       serverconnect->LowIdHolePunchPendingRequests().Take(*info.peerId, now);
 	theApp->clientudp->NoteRendezvousAttempt(
-		NatServerHolePunch::RendezvousPath::ServerPunch, peerIP, &info.userHash);
+		NatPunch::RendezvousPath::ServerPunch, peerIP, &info.userHash);
 	// A 0x61 without the field means the server has no fresh view of our UDP, not an unchanged one.
 	uint32 ownUdpIP = 0;
 	if (info.ownUdpIP) {
@@ -112,7 +112,7 @@ void HandleLowIdHolePunchInfo(
 	}
 	theApp->clientudp->NoteServerSeenUdpIP(ownUdpIP);
 	theApp->clientudp->NoteServerSeenUdpPort(ownUdpIP != 0 ? info.ownUdpPort : 0, now);
-	const NatServerHolePunch::VouchedPeer peer{ info.userHash, info.peerCrypt };
+	const NatPunch::VouchedPeer peer{ info.userHash, info.peerCrypt };
 	serverconnect->LowIdHolePunchExpectedEndpoints().Register(
 		info.peerIP, info.udpPort, info.tcpPort, now, peer);
 	theApp->clientudp->ExpectNatTPeer(peerIP, info.udpPort, &info.userHash);
@@ -122,7 +122,7 @@ void HandleLowIdHolePunchInfo(
 	theApp->clientudp->StartPunchSchedule(info.peerIP,
 		info.udpPort,
 		now,
-		NatServerHolePunch::RendezvousPath::ServerPunch,
+		NatPunch::RendezvousPath::ServerPunch,
 		info.userHash,
 		{},
 		theApp->clientudp->TransferableLowIdHolePunchSweep(info.peerIP, info.udpPort));
@@ -772,7 +772,7 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 #endif
 #ifdef ENABLE_NATT_SERVER_COORDINATION
 					else if (tag.GetNameID() == ST_NATT_TOKEN && tag.IsHash()) {
-						NatServerHolePunch::Hash token{};
+						NatPunch::Hash token{};
 						std::copy_n(
 							tag.GetHash().GetHash(), token.size(), token.begin());
 						if (m_nattSessionToken != token) {

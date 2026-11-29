@@ -2078,7 +2078,7 @@ bool CUpDownClient::TrySendKadBuddyRendezvous()
 bool CUpDownClient::TrySendNatCallbackRequest()
 {
 	const NatCallback::ERequestSend sent =
-		SendNatCallbackRequest(GetUserIDHybrid(), NatServerHolePunch::kNatCallbackReverseReserve);
+		SendNatCallbackRequest(GetUserIDHybrid(), NatCallback::kNatCallbackReverseReserve);
 	// RetryLowIdHolePunchRequest() sends a held-back request with the next free slot.
 	m_natCallbackHeldBack = sent == NatCallback::ERequestSend::Paced;
 #ifdef AMULE_UTP_TRANSPORT
@@ -2196,7 +2196,7 @@ CServer *CUpDownClient::ForeignNatCallbackServer() const
 		return nullptr;
 	}
 	CServer *server = connect->ForeignCallbackServer(GetServerIP(), GetServerPort());
-	NatServerHolePunch::ForeignRequestFacts facts;
+	NatCallback::ForeignRequestFacts facts;
 	facts.sourceId = GetUserIDHybrid();
 	facts.sourceServerIsOurs = connect->IsLocalServer(GetServerIP(), GetServerPort());
 	facts.serverTakesForeignCallback = server != nullptr;
@@ -2207,7 +2207,7 @@ CServer *CUpDownClient::ForeignNatCallbackServer() const
 	facts.weRequireCryptLayer = thePrefs::IsClientCryptLayerRequired();
 	facts.sourceSupportsCryptLayer = SupportsCryptLayer();
 	facts.sourceRequiresCryptLayer = RequiresCryptLayer();
-	return NatServerHolePunch::ShouldRequestForeignCallback(facts) ? server : nullptr;
+	return NatCallback::ShouldRequestForeignCallback(facts) ? server : nullptr;
 #endif
 }
 
@@ -2224,9 +2224,9 @@ bool CUpDownClient::TrySendForeignNatCallbackRequest(unsigned maxTargets)
 	const uint8_t ourCrypt = static_cast<uint8_t>((thePrefs::IsClientCryptLayerSupported() ? 0x01 : 0) |
 						      (thePrefs::IsClientCryptLayerRequested() ? 0x02 : 0) |
 						      (thePrefs::IsClientCryptLayerRequired() ? 0x04 : 0));
-	std::optional<NatServerHolePunch::Hash> knownHash;
+	std::optional<NatPunch::Hash> knownHash;
 	if (HasValidHash()) {
-		NatServerHolePunch::Hash hash{};
+		NatPunch::Hash hash{};
 		std::copy_n(GetUserHash().GetHash(), hash.size(), hash.begin());
 		knownHash = hash;
 	}
@@ -2251,19 +2251,19 @@ void CUpDownClient::RetryLowIdHolePunchRequest()
 	// once per request timeout: each try looks the source's server up in the list.
 	const uint64 now = ::GetTickCount64();
 	if (now >= m_nextForeignNatCallbackRetry) {
-		m_nextForeignNatCallbackRetry = now + NatServerHolePunch::kForeignRequestTimeoutMs;
+		m_nextForeignNatCallbackRetry = now + NatCallback::kForeignRequestTimeoutMs;
 		if (TrySendForeignNatCallbackRequest()) {
 			NoteContactStep(EContactRouteReport::ForeignNatCallback);
 			return;
 		}
 	}
 	if (m_natCallbackAwaitsServerKey && now >= m_nextAwaitedServerKeyCheck) {
-		m_nextAwaitedServerKeyCheck = now + NatServerHolePunch::kAwaitedServerKeyCheckMs;
+		m_nextAwaitedServerKeyCheck = now + NatCallback::kAwaitedServerKeyCheckMs;
 		RetryNatCallbackAwaitingServerKey();
 	}
 	if (m_natCallbackHeldBack) {
 		// The step's answer window starts when the request goes out, not when it was held back.
-		if (NatCallbackRequestSlotReady(now, NatServerHolePunch::kNatCallbackReverseReserve) &&
+		if (NatCallbackRequestSlotReady(now, NatCallback::kNatCallbackReverseReserve) &&
 			TrySendNatCallbackRequest()) {
 			NoteContactStep(EContactRouteReport::NatCallback);
 			return;
@@ -2352,11 +2352,11 @@ bool CUpDownClient::ResendNatCallbackRequest(uint64 now)
 	// The reverse forward proves the request arrived, whether or not the dial it starts works.
 	if (!m_natCallbackRequest.ResendDue(now) || theApp->clientudp == nullptr ||
 		!theApp->clientudp->AwaitsReverseNatCallback(GetUserIDHybrid()) ||
-		!NatCallbackRequestSlotReady(now, NatServerHolePunch::kNatCallbackResendReserve)) {
+		!NatCallbackRequestSlotReady(now, NatCallback::kNatCallbackResendReserve)) {
 		return false;
 	}
 	const NatCallback::ERequestSend sent =
-		SendNatCallbackRequest(GetUserIDHybrid(), NatServerHolePunch::kNatCallbackResendReserve);
+		SendNatCallbackRequest(GetUserIDHybrid(), NatCallback::kNatCallbackResendReserve);
 	if (sent == NatCallback::ERequestSend::Paced) {
 		return false;
 	}
@@ -2374,10 +2374,9 @@ bool CUpDownClient::ResendNatCallbackRequest(uint64 now)
 	return true;
 }
 
-static_assert(kNatStepAnswerWindowMs == NatServerHolePunch::kRendezvousOutcomeTtlMs,
+static_assert(kNatStepAnswerWindowMs == NatPunch::kRendezvousOutcomeTtlMs,
 	"a NAT-T step explains a connection for as long as its rendezvous does");
-static_assert(NatServerHolePunch::kCallbackResendAfterMs * NatServerHolePunch::kMaxCallbackResends <
-		      kNatStepAnswerWindowMs,
+static_assert(NatCallback::kCallbackResendAfterMs * NatCallback::kMaxCallbackResends < kNatStepAnswerWindowMs,
 	"every copy of a NAT callback request goes out within the step's answer window");
 #endif
 #endif

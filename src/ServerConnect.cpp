@@ -881,14 +881,14 @@ void CServerConnect::ResetLowIdHolePunchState()
 #endif
 	m_pendingWakes = NatServerHolePunch::PendingWakeSet<NatCallback::ForwardedCallback>();
 	m_holePunchKeepaliveBurst = NatServerHolePunch::KeepaliveBurst();
-	m_natCallbackRequestPacer = NatServerHolePunch::MakeNatCallbackRequestPacer();
+	m_natCallbackRequestPacer = NatCallback::MakeNatCallbackRequestPacer();
 	m_holePunchKeepaliveAwaitsServerKey = false;
 	m_nextAwaitedServerKeyCheck = 0;
 }
 
 bool CServerConnect::IsLoggingInTo(uint32 dwIP, uint16 nPort) const
 {
-	return NatServerHolePunch::IsLoginAttemptTo(
+	return NatCallback::IsLoginAttemptTo(
 		connectionattemps,
 		[](const CServerSocket &socket) { return socket.cur_server; },
 		dwIP,
@@ -907,16 +907,16 @@ CServer *CServerConnect::ForeignCallbackServer(uint32 serverIp, uint16 serverPor
 	if (server == nullptr) {
 		return nullptr;
 	}
-	NatServerHolePunch::ForeignServerFacts facts;
+	NatCallback::ForeignServerFacts facts;
 	facts.inServerList = true;
 	facts.udpFlags = server->GetUDPFlags();
 	facts.serverKeyUdp = server->GetServerKeyUDP();
 	facts.supportsObfuscationUdp = server->SupportsObfuscationUDP();
 	facts.cryptLayerUdpEnabled = thePrefs::IsServerCryptLayerUDPEnabled();
-	if (NatServerHolePunch::ForeignCallbackServerAwaitsKey(facts)) {
+	if (NatCallback::ForeignCallbackServerAwaitsKey(facts)) {
 		theApp->serverlist->RecoverServerKeyUDP(server);
 	}
-	return NatServerHolePunch::ServerTakesForeignCallback(facts) ? server : nullptr;
+	return NatCallback::ServerTakesForeignCallback(facts) ? server : nullptr;
 }
 
 bool CServerConnect::IsWakeKeepaliveActive()
@@ -942,7 +942,7 @@ void CServerConnect::ProcessPunchesAndWakes()
 		TrySendLowIdHolePunchKeepalive();
 	}
 	if (m_holePunchKeepaliveAwaitsServerKey && now >= m_nextAwaitedServerKeyCheck) {
-		m_nextAwaitedServerKeyCheck = now + NatServerHolePunch::kAwaitedServerKeyCheckMs;
+		m_nextAwaitedServerKeyCheck = now + NatCallback::kAwaitedServerKeyCheckMs;
 		RetryKeepaliveAwaitingServerKey();
 	}
 	for (const NatCallback::ForwardedCallback &unanswered : m_pendingWakes.TakeExpired(now)) {
@@ -962,7 +962,7 @@ namespace
 // By the vouched hash when there is one: two peers behind one NAT can share an IP and a listen port.
 bool DialBackPeerConnected(uint32 ip, const NatServerHolePunch::DialBackSchedule::Entry &due)
 {
-	if (due.peer.userHash == NatServerHolePunch::Hash{}) {
+	if (due.peer.userHash == NatPunch::Hash{}) {
 		const CUpDownClient *arrived = theApp->clientlist->FindClientByIP(ip, due.tcpPort);
 		return arrived != nullptr && arrived->IsConnected();
 	}
@@ -1018,9 +1018,9 @@ void CServerConnect::TrySendLowIdHolePunchKeepalive()
 		return;
 	}
 
-	NatServerHolePunch::Hash ownHash{};
+	NatPunch::Hash ownHash{};
 	std::copy_n(thePrefs::GetUserHash().GetHash(), ownHash.size(), ownHash.begin());
-	const std::optional<NatServerHolePunch::Hash> &sessionToken = connectedsocket->GetNattSessionToken();
+	const std::optional<NatPunch::Hash> &sessionToken = connectedsocket->GetNattSessionToken();
 	const bool keepaliveProof = sessionToken && connectedsocket->UsesNattKeepaliveProof();
 	const std::vector<std::uint8_t> payload =
 		keepaliveProof ? NatServerHolePunch::BuildKeepaliveProof(
