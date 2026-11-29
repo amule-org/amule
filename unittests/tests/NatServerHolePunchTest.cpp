@@ -1819,7 +1819,7 @@ TEST(NatServerHolePunch, ADialInThroughThePortOpenBeforeALateTickEndsTheSchedule
 	const IPv4 peer{ { 192, 0, 2, 16 } };
 	schedules.Start(peer, 4'000, 0, RendezvousPath::ServerPunch);
 	TakeDue(schedules, kPortSweepOffsetMs);
-	// Two steps late: 3'999 and 4'002 go out together, so 3'999 was never open.
+	// One step late: 3'999 and 4'002 go out together, so 3'999 was never open.
 	TakeDue(schedules, kPortSweepOffsetMs + 2 * kPortSweepStepMs);
 	schedules.CancelDialIn(peer, 3'999);
 	ASSERT_EQUALS((std::size_t)1, schedules.Size());
