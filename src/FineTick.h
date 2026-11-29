@@ -21,20 +21,21 @@
 // Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
 //
 
-#ifndef QUICFINETICK_H
-#define QUICFINETICK_H
+#ifndef FINETICK_H
+#define FINETICK_H
 
 #include <cstdint>
 
 /**
- * Decides when ngtcp2's timers need a tick finer than the core timer.
+ * Decides when work with deadlines closer than the core timer needs a tick of its own.
  *
- * Pacing, ACK delay and loss recovery all have deadlines of a few milliseconds, and the core
- * timer ticks only every 100 ms (GUI) or 300 ms (daemon). The fine tick runs while some
- * connection has a deadline within one core tick, and stops a full core tick after the last
- * one, so an idle connection costs no wakeups and a short lull does not restart a timer thread.
+ * The core timer ticks only every 100 ms (GUI) or 300 ms (daemon). QUIC's pacing, ACK delay and
+ * loss recovery have deadlines of a few milliseconds, and the punch schedule steps every 100 to
+ * 175 ms. The fine tick runs while a deadline falls within one core tick, and stops a full core
+ * tick after the last one, so idle work costs no wakeups and a short lull does not restart a
+ * timer thread. Each user picks its own period.
  */
-class CQuicFineTick
+class CFineTick
 {
 public:
 	enum class EAction
@@ -44,15 +45,12 @@ public:
 		Stop
 	};
 
-	//! Also how late a paced packet can leave.
-	static constexpr uint64_t kPeriodMs = 5;
-
-	explicit CQuicFineTick(uint64_t horizonMs)
+	explicit CFineTick(uint64_t horizonMs)
 	: m_horizonMs(horizonMs)
 	{
 	}
 
-	//! @p nextExpiryMs: the earliest deadline of any connection, UINT64_MAX for none.
+	//! @p nextExpiryMs: the earliest deadline, UINT64_MAX for none.
 	EAction Update(uint64_t nextExpiryMs, uint64_t nowMs)
 	{
 		if (!m_running && nowMs < m_retryAfterMs) {
@@ -75,8 +73,8 @@ public:
 
 	bool IsRunning() const { return m_running; }
 
-	//! The timer could not start: the core tick serves every connection, and the next start is
-	//! tried one core tick later, not on every datagram.
+	//! The timer could not start: the core tick serves the work, and the next start is tried one
+	//! core tick later, not on every call.
 	void StartFailed(uint64_t nowMs)
 	{
 		m_running = false;

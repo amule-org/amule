@@ -254,6 +254,19 @@ struct SKadRendezvousTarget
 			       return endpoint.ip == atIP;
 		       });
 	}
+	//! The ports earlier records named at the target's own address, newest first. They share its
+	//! punch schedule: a NAT that keeps one port per remote address would let separate schedules
+	//! close each other.
+	std::vector<std::uint16_t> FormerPortsAtAddress() const
+	{
+		std::vector<std::uint16_t> ports;
+		for (const SKadEndpoint &endpoint : former) {
+			if (endpoint.ip == ip && endpoint.port != 0) {
+				ports.push_back(endpoint.port);
+			}
+		}
+		return ports;
+	}
 };
 
 struct SKadRendezvousAction
@@ -266,6 +279,8 @@ struct SKadRendezvousAction
 	};
 	EKind kind;
 	SKadRendezvousTarget target;
+	//! A Send after the attempt's first one.
+	bool repeat = false;
 };
 
 // Our rendezvous requests in flight. The target's first punch is what we dial; a verified hello
@@ -309,8 +324,9 @@ public:
 				const std::size_t sendsDue = std::min<std::size_t>(
 					kRequesterSends, elapsed / kRequesterSendIntervalMs + 1);
 				if (sendsDue > it->sends) {
+					due.push_back(
+						{ SKadRendezvousAction::Send, it->target, it->sends > 0 });
 					it->sends = sendsDue;
-					due.push_back({ SKadRendezvousAction::Send, it->target });
 				}
 				const auto next = it->NextUndialled();
 				if (next && now >= it->nextFallbackAt) {

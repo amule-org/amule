@@ -576,3 +576,30 @@ TEST(NatRendezvousPolicy, APunchEndsTheFallbackDials)
 	ASSERT_TRUE(FallbackDial(requests.TakeDue(9000)) == nullptr);
 	ASSERT_TRUE(FallbackDial(requests.TakeDue(14000)) == nullptr);
 }
+
+TEST(NatRendezvousPolicy, FormerPortsAtTheTargetsAddressShareItsPunchSchedule)
+{
+	NatRendezvous::SKadRendezvousTarget target = Target(1);
+	const std::uint32_t other = target.ip + 1;
+	target.former = { { target.ip, 4'002 }, { other, 4'003 }, { target.ip, 0 }, { target.ip, 4'004 } };
+	const std::vector<std::uint16_t> ports = target.FormerPortsAtAddress();
+	ASSERT_EQUALS((std::size_t)2, ports.size());
+	ASSERT_EQUALS((std::uint32_t)4'002, (std::uint32_t)ports[0]);
+	ASSERT_EQUALS((std::uint32_t)4'004, (std::uint32_t)ports[1]);
+}
+
+TEST(NatRendezvousPolicy, OnlyTheSendsAfterTheFirstAreRepeats)
+{
+	Requests requests;
+	ASSERT_TRUE(requests.Start(Target(1), 1000));
+	const auto first = requests.TakeDue(1000);
+	ASSERT_EQUALS((std::size_t)1, first.size());
+	ASSERT_TRUE(first[0].kind == NatRendezvous::SKadRendezvousAction::Send && !first[0].repeat);
+	bool repeated = false;
+	for (const auto &action : requests.TakeDue(1000 + NatRendezvous::kRequesterSendIntervalMs)) {
+		if (action.kind == NatRendezvous::SKadRendezvousAction::Send) {
+			repeated = action.repeat;
+		}
+	}
+	ASSERT_TRUE(repeated);
+}

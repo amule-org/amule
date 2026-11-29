@@ -518,39 +518,79 @@ without `ENABLE_UTP`, since every rendezvous ends in a uTP dial:
 
 ### Punch schedule and port sweep
 
-Every punch a server path sends goes out more than once: to the endpoint the server named at 0, 0.5,
-1 and 2 s: the wake's `0x9F` (`OP_NATT_KEEPALIVE`) offsets, 0, 0.5 and 1 s, plus one more at 2 s. It
-applies to the `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) above, to the cross-server `0xA7`
-(`OP_NAT_CALLBACKREQUESTED_UDP`) answer and to the extension wake, which each sent a single
-`OP_HOLEPUNCH` before. The wire format is unchanged: an empty `0xA1` (`OP_HOLEPUNCH`) under `0xC5`
-(`OP_EMULEPROT`) to the given UDP port. The due punches are sent from `CamuleApp::OnCoreTimer`
-(`CClientUDPSocket::StartLowIdHolePunchSchedule()` sends the first, `SendDueLowIdHolePunches()` the
-rest), so no thread is added.
+Every punch a path sends goes out more than once, to the endpoint it was given: every 100 ms for
+the first 0.5 s, so the peer's first punch, about one round trip after ours, meets an open mapping.
+It applies to the `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) above, to the cross-server `0xA7`
+(`OP_NAT_CALLBACKREQUESTED_UDP`) answer, to the extension wake and to both sides of a
+[Kad buddy rendezvous](#kad-buddy-rendezvous). The wire format is unchanged: an empty `0xA1`
+(`OP_HOLEPUNCH`) under `0xC5` (`OP_EMULEPROT`) to the given UDP port.
+`CClientUDPSocket::StartLowIdHolePunchSchedule()` sends the first; `SendDueLowIdHolePunches()` sends
+the rest from the core timer and from a punch timer (`ID_PUNCH_TIMER_EVENT`, every 25 ms). The punch
+timer runs only while a punch is owed sooner than the next core tick (`CFineTick`, as QUIC's fine
+tick), so an idle schedule costs no wakeups.
 
 - one schedule per peer address and port: a second `0x61` for the same address and port restarts it
   rather than adding another. Lugdunum's path keeps its own resends (`CCallbackRendezvous`, every
   3 s for 60 s), on a Lugdunum server and on an ed2k-server that runs Lugdunum's callback. The two
-  never overlap for one peer: a contact sends either `0x60` or a Lugdunum request, and the extension
-  wake falls back to the Lugdunum dial only after 5 s, when its last punch, at 2 s, has gone;
+  never run for one peer: a contact sends either `0x60` or a Lugdunum request, and when an
+  extension wake falls back to the Lugdunum dial after 5 s, the dial ends the wake's schedule for
+  that endpoint;
 - stop early: a schedule is dropped when a punch arrives from its address and port, or from any
-  port of an address that has only this schedule (`CClientUDPSocket::HandleLowIdHolePunch()`).
+  port of an address that has only this schedule (`CClientUDPSocket::HandleLowIdHolePunch()`). A
+  uTP stream we accept, a QUIC CAPS request we answer or a QUIC handshake packet ends it when it
+  comes from the schedule's endpoint, one of its known ports, its current step's port or the one
+  open before it (`PunchScheduleSet::CancelDialIn()`): the peer may have come through a swept
+  port, which a later step would close, and we may read its packet only after the punch timer
+  sent the next steps. From any other port of the address it ends nothing, unlike a punch: an
+  incoming stream is much more often another user behind the same address.
   It is also dropped when the peer's hello arrives on a uTP or QUIC stream
   (`NoteRendezvousHello()`), which ends the schedules that vouched for the hello's hash, or else a
   lone schedule of that address that vouched for none. Last, it expires with the expected endpoint
   it was derived from, 30 s after the `0x61` (`NatServerHolePunch::kExpectedEndpointTtlMs`).
   Dropping it changes nothing about what the peer may make us do: a punch from another port still
   redials there, as above;
-- sweep: at 0.5 s, with nothing yet arrived from that address, one punch to each port in
-  `given - 16` to `given + 16` without the given one, which the schedule already punches, clipped
-  to 1024-65535
+- one port at a time: some mobile NATs keep one port per remote address, the last one sent to, and
+  drop what the peer sends from any other. A live check behind one got none of 20 replies from a
+  port once one packet had gone to the next port, and all 20 once the first port was sent to
+  again. So from 0.5 s, with nothing yet arrived from that address, the schedule tries one port per
+  step of 175 ms (`kPortSweepStepMs`): it punches the given endpoint, then the step's port, last, so
+  that port is the open one until the next step. The given endpoint's punch in each step keeps us
+  reachable for a peer that sweeps us the same way. A punch from the step's port ends the schedule,
+  and that port is dialled, as above. The schedule's last punch goes to the given endpoint, so its
+  port is the one left open after it;
+- hold: each datagram we send to a schedule's endpoint, or to one of its known ports, holds every
+  schedule at that address for 1 s (`kPunchHoldMs`): none sends to another port until then, so the
+  port we sent to stays the open one while its answer comes back. The steady punches of the
+  schedule whose endpoint it is go on, since they go to the same port; the others' wait too. This
+  covers each packet of a punch dial, retransmits included, such as libutp's SYN retransmit 3 s
+  after the SYN: each CAPS, QUIC datagram and uTP datagram (`SendQuicCapsRequest()`,
+  `SendQuicFrame()`, `SendUtpDatagram()`). A datagram to a port no schedule there names holds
+  nothing. When our Kad rendezvous asks the source's buddy again (at 5 and 10 s), the schedule
+  punches the given endpoint and holds the same way, so the source's next punch finds that endpoint
+  open;
+- known ports first: ports of the same address that earlier Kad records of the source named
+  (`SKadRendezvousTarget::FormerPortsAtAddress()`) are the first steps, newest first, and spend no
+  sweep budget: they are not a scan. Endpoints at another address keep a schedule of their own. An
+  endpoint hint that moves the source drops the schedules of its earlier ports at that address
+  and starts the hinted endpoint's with them. When one of those is still running and had its sweep
+  admitted, the hinted schedule sweeps on that admission, once, so more hints buy no more sweeps of
+  one address. A hint after the earlier schedule ended asks the budget, which refuses a second sweep
+  of the address within five minutes;
+- sweep: then each port in `given - 16` to `given + 16`, nearest first (`given + 1`, `given - 1`,
+  `given + 2`, ...), without the given port and the known ones, clipped to 1024-65535
   (`NatServerHolePunch::SweptPorts()`). 16 is eMuleAI's window: it covers a NAT that maps the port
-  statically a few ports up, while a NAT that picks a random port per destination cannot be
-  reached by scanning at all. It happens once per `0x61`, the first one included;
+  statically a few ports up, while a NAT that picks a random port per destination cannot be reached
+  by scanning at all. The whole window takes 5.6 s; the same live check found a port 3 away in about
+  1 s and one 8 away in 2.4 s. It happens once per schedule;
 - sweep budget (`NatServerHolePunch::SweepBudget`): one sweep per destination address every five
-  minutes, since a scan aims at one address and that is what stops it, plus ten a minute overall. A
-  refused sweep spends neither budget. The four punches to the given endpoint stay under the
-  existing 20-per-minute `ActionRateLimiter`, so one sweep is at most 32 datagrams and the whole
-  feature stays bounded whatever the server says;
+  minutes, since a scan aims at one address and that is what stops it, plus ten a minute overall.
+  It is asked once when the sweep starts, before any of its ports leaves
+  (`PunchScheduleSet::TakeDue()`). A refused sweep spends neither budget, and the schedule then
+  punches only the given endpoint, once a step. Schedules start under each path's own limit: the
+  server paths under the 20-per-minute `ActionRateLimiter`, the Kad buddy's under
+  `CServedRendezvousGate`, and our own rendezvous under `CKadRendezvousRequests` (one attempt per
+  source, then its cooldown). One schedule is at most about 80 datagrams, the holds only making it
+  last longer, so the whole feature stays bounded whatever a server or a buddy says;
 - with `ENABLE_NATT_SERVER_COORDINATION` or `LowIdHolePunch` off, none of this runs and every path
   behaves exactly as it did before.
 
@@ -1037,7 +1077,9 @@ says. Before this, a firewalled aMule did not try such a source at all.
   endpoint taken last can be a stale one, and a punch from the source's real
   port is then dropped by our NAT. The source keeps up to three endpoints that
   earlier records named. A rendezvous expects and punches each of them as well,
-  and a punch from any of them is the source's.
+  and a punch from any of them is the source's. Those at the source's address
+  are steps of its own punch schedule, not schedules of their own (see
+  [Punch schedule and port sweep](#punch-schedule-and-port-sweep)).
 - **Buddy ID.** The request carries the buddy ID as eMule's requester sends
   it: `TAG_BUDDYHASH` read into a `CUInt128` and written as its
   `ToByteArray()`, the form eMule, eMuleAI and eMuleQt buddies compare with, and

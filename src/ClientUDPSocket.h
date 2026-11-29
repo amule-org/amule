@@ -68,7 +68,10 @@ class CServer;
 #include "QuicStreamAcceptor.h"
 #include "QuicCapsRequestLedger.h"
 #include "QuicCapabilityCache.h"
-#include "QuicFineTick.h"
+#endif
+#if defined(AMULE_QUIC_TRANSPORT) || \
+	(defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT))
+#include "FineTick.h"
 #include "Timer.h"
 #endif
 #if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT) && defined(AMULE_QUIC_TRANSPORT)
@@ -121,15 +124,20 @@ public:
 		uint16 udpPort,
 		const NatServerHolePunch::VouchedPeer &peer,
 		bool kadRendezvous = false);
-	//! Starts the punch schedule for one peer and sends what is already due: the punch to the
-	//! endpoint a 0x61, a cross-server 0xA7 answer or a keepalive wake named, then its repeats at
-	//! 0.5, 1 and 2 s, with the port sweep at 0.5 s. @a peerHash, when the rendezvous vouched for
-	//! one, lets the peer's hello end the schedule.
+	//! Starts the punch schedule for one peer and sends what is already due: the endpoint a 0x61, a
+	//! cross-server 0xA7 answer, a keepalive wake or a Kad rendezvous named, every 100 ms for 0.5 s,
+	//! then @a knownPorts and the port sweep one port per step (PunchScheduleSet). @a peerHash, when
+	//! the rendezvous vouched for one, lets the peer's hello end the schedule.
 	void StartLowIdHolePunchSchedule(const NatServerHolePunch::IPv4 &peerIP,
 		uint16 udpPort,
 		uint64 now,
 		NatServerHolePunch::RendezvousPath path,
-		const std::optional<NatServerHolePunch::Hash> &peerHash);
+		const std::optional<NatServerHolePunch::Hash> &peerHash,
+		const std::vector<uint16> &knownPorts = {},
+		bool inheritedSweep = false);
+	//! The punch schedule's own tick, every kPunchTimerPeriodMs while a punch is owed sooner than
+	//! the next core tick.
+	void TickPunchFine();
 	//! Starts the requester side of a Kad buddy rendezvous for @a target: expects and punches its
 	//! Kad endpoint, then asks its buddy (0x94 carrying 0xA0) now and twice more, 5 s apart. False
 	//! when the target is not allowed, or an attempt, a cooldown or a no-rendezvous mark holds it.
@@ -164,6 +172,9 @@ public:
 	//! Statistics: a verified hello on a stream to or from a rendezvous peer, on either side.
 	//! Returns whether it completed a rendezvous, which was then counted.
 	bool NoteRendezvousHello(uint32 ip, const std::array<std::uint8_t, 16> &peerHash);
+	//! A uTP stream, a QUIC CAPS request we answer or a QUIC handshake from @a ip:@a port reached
+	//! us: PunchScheduleSet::CancelDialIn().
+	void NoteRendezvousDialIn(uint32 ip, uint16 port);
 	//! Asks a LowID source's own server, not ours, to wake it (ed2k-server 0.9.86). False when our
 	//! per-server limit, a pending request or the target's cooldown holds it back.
 	bool SendForeignNatCallbackRequest(CServer *server,
@@ -217,8 +228,8 @@ public:
 	//! datagram. Without this a connection that stops receiving ACKs would never retransmit
 	//! and never time out.
 	void TickQuic();
-	//! The ngtcp2 part of TickQuic(), every CQuicFineTick::kPeriodMs while a connection has a
-	//! deadline sooner than the next core tick.
+	//! The ngtcp2 part of TickQuic(), every kQuicFineTickMs while a connection has a deadline
+	//! sooner than the next core tick.
 	void TickQuicFine();
 	//! Sends one QUIC datagram, obfuscated with the peer's hash when it is known. A long header
 	//! is preceded by our key frame, so the peer can obfuscate its replies the same way.
@@ -281,6 +292,12 @@ private:
 	NatRendezvous::CServedRendezvousGate m_servedRendezvous;
 	// The rendezvous we ask for ourselves, through the buddy of a firewalled Kad source.
 	NatRendezvous::CKadRendezvousRequests m_kadRendezvousRequests;
+	//! We sent to @a ip:@a port: PunchScheduleSet::Hold() for kPunchHoldMs.
+	void HoldLowIdHolePunches(uint32 ip, uint16 port, uint64 now, bool punch);
+	//! Starts or stops the punch timer for the next punch owed, at @a nextDueAt.
+	void SchedulePunchFineTick(uint64 nextDueAt, uint64 now);
+	CFineTick m_punchFineTick;
+	CTimer m_punchFineTimer;
 #endif
 #endif
 #ifdef AMULE_QUIC_TRANSPORT
@@ -304,7 +321,9 @@ private:
 #endif
 	//! Starts or stops the fine tick for the connections' earliest deadline.
 	void ScheduleQuicFineTick(uint64_t nowMs);
-	CQuicFineTick m_quicFineTick;
+	//! Also how late a paced packet can leave.
+	static constexpr uint64_t kQuicFineTickMs = 5;
+	CFineTick m_quicFineTick;
 	CTimer m_quicFineTimer;
 #endif
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)

@@ -23,7 +23,7 @@
 
 #include <muleunit/test.h>
 #include <QuicContext.h>
-#include <QuicFineTick.h>
+#include <FineTick.h>
 #include <QuicCapabilityCache.h>
 #include <NetworkAddress.h>
 
@@ -419,53 +419,53 @@ TEST(QuicContext, NextExpiryIsTheEarliestDeadlineOfTheOpenConnections)
 
 TEST(QuicContext, FineTickStartsOnlyForADeadlineWithinOneCoreTick)
 {
-	CQuicFineTick tick(300);
-	ASSERT_TRUE(tick.Update(UINT64_MAX, 1000) == CQuicFineTick::EAction::None);
-	ASSERT_TRUE(tick.Update(1301, 1000) == CQuicFineTick::EAction::None);
+	CFineTick tick(300);
+	ASSERT_TRUE(tick.Update(UINT64_MAX, 1000) == CFineTick::EAction::None);
+	ASSERT_TRUE(tick.Update(1301, 1000) == CFineTick::EAction::None);
 	ASSERT_TRUE(!tick.IsRunning());
-	ASSERT_TRUE(tick.Update(1300, 1000) == CQuicFineTick::EAction::Start);
+	ASSERT_TRUE(tick.Update(1300, 1000) == CFineTick::EAction::Start);
 	ASSERT_TRUE(tick.IsRunning());
 }
 
 TEST(QuicContext, FineTickTreatsAPastDeadlineAsDue)
 {
-	CQuicFineTick tick(300);
-	ASSERT_TRUE(tick.Update(0, 1000) == CQuicFineTick::EAction::Start);
+	CFineTick tick(300);
+	ASSERT_TRUE(tick.Update(0, 1000) == CFineTick::EAction::Start);
 }
 
 TEST(QuicContext, FineTickStartsOnceWhileDeadlinesKeepComing)
 {
-	CQuicFineTick tick(300);
-	ASSERT_TRUE(tick.Update(1005, 1000) == CQuicFineTick::EAction::Start);
-	for (uint64_t now = 1005; now < 3000; now += CQuicFineTick::kPeriodMs) {
-		ASSERT_TRUE(tick.Update(now + 25, now) == CQuicFineTick::EAction::None);
+	CFineTick tick(300);
+	ASSERT_TRUE(tick.Update(1005, 1000) == CFineTick::EAction::Start);
+	for (uint64_t now = 1005; now < 3000; now += 5) {
+		ASSERT_TRUE(tick.Update(now + 25, now) == CFineTick::EAction::None);
 	}
 	ASSERT_TRUE(tick.IsRunning());
 }
 
 TEST(QuicContext, FineTickStopsOneCoreTickAfterTheLastDeadline)
 {
-	CQuicFineTick tick(300);
-	ASSERT_TRUE(tick.Update(1005, 1000) == CQuicFineTick::EAction::Start);
+	CFineTick tick(300);
+	ASSERT_TRUE(tick.Update(1005, 1000) == CFineTick::EAction::Start);
 	// A connection that went idle: its next deadline is its idle timeout.
-	ASSERT_TRUE(tick.Update(31000, 1100) == CQuicFineTick::EAction::None);
-	ASSERT_TRUE(tick.Update(31000, 1299) == CQuicFineTick::EAction::None);
-	ASSERT_TRUE(tick.Update(31000, 1300) == CQuicFineTick::EAction::Stop);
+	ASSERT_TRUE(tick.Update(31000, 1100) == CFineTick::EAction::None);
+	ASSERT_TRUE(tick.Update(31000, 1299) == CFineTick::EAction::None);
+	ASSERT_TRUE(tick.Update(31000, 1300) == CFineTick::EAction::Stop);
 	ASSERT_TRUE(!tick.IsRunning());
-	ASSERT_TRUE(tick.Update(31000, 1400) == CQuicFineTick::EAction::None);
-	ASSERT_TRUE(tick.Update(1405, 1400) == CQuicFineTick::EAction::Start);
+	ASSERT_TRUE(tick.Update(31000, 1400) == CFineTick::EAction::None);
+	ASSERT_TRUE(tick.Update(1405, 1400) == CFineTick::EAction::Start);
 }
 
 TEST(QuicContext, FineTickRetriesAFailedStartOnlyAfterOneCoreTick)
 {
-	CQuicFineTick tick(300);
-	ASSERT_TRUE(tick.Update(1005, 1000) == CQuicFineTick::EAction::Start);
+	CFineTick tick(300);
+	ASSERT_TRUE(tick.Update(1005, 1000) == CFineTick::EAction::Start);
 	tick.StartFailed(1000);
 	ASSERT_TRUE(!tick.IsRunning());
 	// Each datagram asks again; a failing thread creation must not be retried for every one.
-	ASSERT_TRUE(tick.Update(1010, 1005) == CQuicFineTick::EAction::None);
-	ASSERT_TRUE(tick.Update(1300, 1299) == CQuicFineTick::EAction::None);
-	ASSERT_TRUE(tick.Update(1305, 1300) == CQuicFineTick::EAction::Start);
+	ASSERT_TRUE(tick.Update(1010, 1005) == CFineTick::EAction::None);
+	ASSERT_TRUE(tick.Update(1300, 1299) == CFineTick::EAction::None);
+	ASSERT_TRUE(tick.Update(1305, 1300) == CFineTick::EAction::Start);
 }
 
 TEST(QuicContext, DestructionClosesOwnedConnections)
