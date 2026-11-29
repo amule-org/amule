@@ -381,7 +381,7 @@ private:
 	bool AnswerWakeWithKeepalive(const NatCallback::ForwardedCallback &callback);
 	//! A forward for @a key while its rendezvous runs: the reverse callback goes again, if any.
 	void RepeatReverseNatCallback(const NatCallback::CallbackFailureKey &key);
-	void TickNatCallbackCallbackRendezvous();
+	void TickNatCallbackRendezvous();
 #endif
 #endif
 

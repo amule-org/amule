@@ -500,8 +500,7 @@ public:
 		return wasDial;
 	}
 	//! @a answersOwnRequest: the forward is the reverse of our own request for this peer.
-	void MarkNatCallbackCallbackDial(
-		const NatCallback::CallbackFailureKey &failureKey, bool answersOwnRequest)
+	void MarkNatCallbackDial(const NatCallback::CallbackFailureKey &failureKey, bool answersOwnRequest)
 	{
 		m_natCallbackDial = true;
 		m_natCallbackFailureKey = failureKey;

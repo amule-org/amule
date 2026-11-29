@@ -611,7 +611,7 @@ void CClientUDPSocket::TickUtp()
 {
 	wxASSERT(wxIsMainThread());
 #ifdef ENABLE_NATT_SERVER_COORDINATION
-	TickNatCallbackCallbackRendezvous();
+	TickNatCallbackRendezvous();
 	TickKadRendezvous(::GetTickCount64());
 #endif
 	m_utp.Tick();
@@ -1898,7 +1898,7 @@ NatCallback::ERequestSend CClientUDPSocket::SendNatCallbackRequest(const NatCall
 	return ERequestSend::Sent;
 }
 
-void CClientUDPSocket::TickNatCallbackCallbackRendezvous()
+void CClientUDPSocket::TickNatCallbackRendezvous()
 {
 	// A reverse the pacer held back goes with the next free slot; a ready pacer is checked first,
 	// so a waiting reverse looks no server up.
@@ -2048,7 +2048,7 @@ bool CClientUDPSocket::DialNatCallbackPeer(const NatCallback::ForwardedCallback 
 	client->SetUDPPort(target.udpPort);
 	client->MarkRendezvousDial();
 	const bool ownRequest = m_requestedCallbackTargets.Take(callback.requesterId, ::GetTickCount64());
-	client->MarkNatCallbackCallbackDial(failureKey, ownRequest);
+	client->MarkNatCallbackDial(failureKey, ownRequest);
 	if (!ownRequest) {
 		client->NoteCallbackAnswer(EConnectionOpener::AnswerNatCallback);
 	}
