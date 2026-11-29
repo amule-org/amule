@@ -2131,8 +2131,9 @@ msgid "a server hole punch"
 msgstr "una perforación de NAT a través del servidor"
 
 #: src/DataToText.cpp
-msgid "a Lugdunum callback"
-msgstr "una devolución de llamada de Lugdunum"
+#, fuzzy
+msgid "a NAT callback"
+msgstr "una devolución de llamada directa"
 
 #: src/DataToText.cpp
 #, c-format
@@ -2178,8 +2179,9 @@ msgid "Server hole punch"
 msgstr "Perforación de NAT a través del servidor"
 
 #: src/DataToText.cpp
-msgid "Lugdunum callback"
-msgstr "Devolución de llamada de Lugdunum"
+#, fuzzy
+msgid "NAT callback"
+msgstr "Devolución de llamada del servidor"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
@@ -2194,8 +2196,9 @@ msgid "Answered direct UDP callback"
 msgstr "Devolución de llamada UDP directa respondida"
 
 #: src/DataToText.cpp
-msgid "Answered Lugdunum callback"
-msgstr "Devolución de llamada de Lugdunum respondida"
+#, fuzzy
+msgid "Answered NAT callback"
+msgstr "Devolución de llamada del servidor respondida"
 
 #: src/DataToText.cpp
 msgid "Kad buddy rendezvous"
@@ -10726,6 +10729,15 @@ msgstr "No se ha podido comparar la contraseña ECPassword heredada con ECPasswo
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "Migrando la clave heredada ECPassword modificada tras degradar la versión; el verificador anterior ya no se utilizará para autenticar esta sesión."
+
+#~ msgid "a Lugdunum callback"
+#~ msgstr "una devolución de llamada de Lugdunum"
+
+#~ msgid "Lugdunum callback"
+#~ msgstr "Devolución de llamada de Lugdunum"
+
+#~ msgid "Answered Lugdunum callback"
+#~ msgstr "Devolución de llamada de Lugdunum respondida"
 
 #~ msgid ""
 #~ "\n"

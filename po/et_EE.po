@@ -2135,7 +2135,7 @@ msgstr "Raisatud Servereid (pakette): %s"
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "a Lugdunum callback"
+msgid "a NAT callback"
 msgstr "%s uuendamine õnnestus"
 
 #: src/DataToText.cpp
@@ -2189,8 +2189,8 @@ msgstr "Raisatud Servereid (pakette): %s"
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "Lugdunum callback"
-msgstr "%s uuendamine õnnestus"
+msgid "NAT callback"
+msgstr "Serveri nimi"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
@@ -2206,7 +2206,7 @@ msgstr ""
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "Answered Lugdunum callback"
+msgid "Answered NAT callback"
 msgstr "%s uuendamine õnnestus"
 
 #: src/DataToText.cpp
@@ -10796,6 +10796,14 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#, fuzzy
+#~ msgid "a Lugdunum callback"
+#~ msgstr "%s uuendamine õnnestus"
+
+#, fuzzy
+#~ msgid "Lugdunum callback"
+#~ msgstr "%s uuendamine õnnestus"
 
 #~ msgid ""
 #~ "\n"

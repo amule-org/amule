@@ -2157,7 +2157,7 @@ msgstr "Server-Overhead (Pakete): %s"
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "a Lugdunum callback"
+msgid "a NAT callback"
 msgstr "%s erfolgreich aktualisiert."
 
 #: src/DataToText.cpp
@@ -2211,8 +2211,8 @@ msgstr "Server-Overhead (Pakete): %s"
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "Lugdunum callback"
-msgstr "%s erfolgreich aktualisiert."
+msgid "NAT callback"
+msgstr "Servername"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
@@ -2228,7 +2228,7 @@ msgstr ""
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "Answered Lugdunum callback"
+msgid "Answered NAT callback"
 msgstr "%s erfolgreich aktualisiert."
 
 #: src/DataToText.cpp
@@ -10898,6 +10898,14 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#, fuzzy
+#~ msgid "a Lugdunum callback"
+#~ msgstr "%s erfolgreich aktualisiert."
+
+#, fuzzy
+#~ msgid "Lugdunum callback"
+#~ msgstr "%s erfolgreich aktualisiert."
 
 #~ msgid ""
 #~ "\n"

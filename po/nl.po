@@ -2123,8 +2123,9 @@ msgid "a server hole punch"
 msgstr "een serverperforator"
 
 #: src/DataToText.cpp
-msgid "a Lugdunum callback"
-msgstr "een Lugdunum-terugroep"
+#, fuzzy
+msgid "a NAT callback"
+msgstr "een directe terugroep"
 
 #: src/DataToText.cpp
 #, c-format
@@ -2170,8 +2171,9 @@ msgid "Server hole punch"
 msgstr "Serverperforator"
 
 #: src/DataToText.cpp
-msgid "Lugdunum callback"
-msgstr "Lugdunum-terugroep"
+#, fuzzy
+msgid "NAT callback"
+msgstr "Terugroep"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
@@ -2186,8 +2188,9 @@ msgid "Answered direct UDP callback"
 msgstr "Beantwoorde directe UDP-terugroep"
 
 #: src/DataToText.cpp
-msgid "Answered Lugdunum callback"
-msgstr "Beantwoorde Lugdunum-terugroep"
+#, fuzzy
+msgid "Answered NAT callback"
+msgstr "Beantwoorde server-terugroep"
 
 #: src/DataToText.cpp
 msgid "Kad buddy rendezvous"
@@ -10722,6 +10725,15 @@ msgstr "Kon verouderde ECPassword niet vergelijken met ECPasswordVerifier. Exter
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "Migreren van een vernaderde ECPassword na downgrade. De vorige verificatie authenticeert deze uitvoer niet meer."
 
+#~ msgid "a Lugdunum callback"
+#~ msgstr "een Lugdunum-terugroep"
+
+#~ msgid "Lugdunum callback"
+#~ msgstr "Lugdunum-terugroep"
+
+#~ msgid "Answered Lugdunum callback"
+#~ msgstr "Beantwoorde Lugdunum-terugroep"
+
 #~ msgid ""
 #~ "\n"
 #~ "EC configuration"
@@ -11073,9 +11085,6 @@ msgstr "Migreren van een vernaderde ECPassword na downgrade. De vorige verificat
 
 #~ msgid "Firewall check 2"
 #~ msgstr "Firewall controle 2"
-
-#~ msgid "Callback"
-#~ msgstr "Terugroep"
 
 #, c-format
 #~ msgid "Keys valid: %s"

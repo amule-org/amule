@@ -2131,8 +2131,9 @@ msgid "a server hole punch"
 msgstr "um hole punch via servidor"
 
 #: src/DataToText.cpp
-msgid "a Lugdunum callback"
-msgstr "um callback Lugdunum"
+#, fuzzy
+msgid "a NAT callback"
+msgstr "um callback direto"
 
 #: src/DataToText.cpp
 #, c-format
@@ -2178,8 +2179,9 @@ msgid "Server hole punch"
 msgstr "Hole punch via servidor"
 
 #: src/DataToText.cpp
-msgid "Lugdunum callback"
-msgstr "Callback Lugdunum"
+#, fuzzy
+msgid "NAT callback"
+msgstr "Callback"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
@@ -2194,8 +2196,9 @@ msgid "Answered direct UDP callback"
 msgstr "Callback UDP direto atendido"
 
 #: src/DataToText.cpp
-msgid "Answered Lugdunum callback"
-msgstr "Callback Lugdunum atendido"
+#, fuzzy
+msgid "Answered NAT callback"
+msgstr "Callback do servidor atendido"
 
 #: src/DataToText.cpp
 msgid "Kad buddy rendezvous"
@@ -10724,6 +10727,15 @@ msgstr "Não foi possível comparar o ECPassword legado com o ECPasswordVerifier
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "Migrando um ECPassword legado alterado após um downgrade; o verificador anterior não autentica mais esta sessão."
 
+#~ msgid "a Lugdunum callback"
+#~ msgstr "um callback Lugdunum"
+
+#~ msgid "Lugdunum callback"
+#~ msgstr "Callback Lugdunum"
+
+#~ msgid "Answered Lugdunum callback"
+#~ msgstr "Callback Lugdunum atendido"
+
 #~ msgid ""
 #~ "\n"
 #~ "EC configuration"
@@ -11075,9 +11087,6 @@ msgstr "Migrando um ECPassword legado alterado após um downgrade; o verificador
 
 #~ msgid "Firewall check 2"
 #~ msgstr "Verificação de firewall 2"
-
-#~ msgid "Callback"
-#~ msgstr "Callback"
 
 #, c-format
 #~ msgid "Keys valid: %s"

@@ -2136,7 +2136,7 @@ msgstr "서버 추가자원 (패킷): %s"
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "a Lugdunum callback"
+msgid "a NAT callback"
 msgstr "%s 갱신에 성공했습니다"
 
 #: src/DataToText.cpp
@@ -2190,8 +2190,8 @@ msgstr "서버 추가자원 (패킷): %s"
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "Lugdunum callback"
-msgstr "%s 갱신에 성공했습니다"
+msgid "NAT callback"
+msgstr "서버 이름"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
@@ -2207,7 +2207,7 @@ msgstr ""
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "Answered Lugdunum callback"
+msgid "Answered NAT callback"
 msgstr "%s 갱신에 성공했습니다"
 
 #: src/DataToText.cpp
@@ -10800,6 +10800,14 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#, fuzzy
+#~ msgid "a Lugdunum callback"
+#~ msgstr "%s 갱신에 성공했습니다"
+
+#, fuzzy
+#~ msgid "Lugdunum callback"
+#~ msgstr "%s 갱신에 성공했습니다"
 
 #~ msgid ""
 #~ "\n"

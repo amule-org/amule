@@ -2139,7 +2139,7 @@ msgstr "Adițional server (pachete): %s"
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "a Lugdunum callback"
+msgid "a NAT callback"
 msgstr "Actualizat cu succes %s"
 
 #: src/DataToText.cpp
@@ -2193,8 +2193,8 @@ msgstr "Adițional server (pachete): %s"
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "Lugdunum callback"
-msgstr "Actualizat cu succes %s"
+msgid "NAT callback"
+msgstr "Nume server"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
@@ -2210,7 +2210,7 @@ msgstr ""
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "Answered Lugdunum callback"
+msgid "Answered NAT callback"
 msgstr "Actualizat cu succes %s"
 
 #: src/DataToText.cpp
@@ -10862,6 +10862,14 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#, fuzzy
+#~ msgid "a Lugdunum callback"
+#~ msgstr "Actualizat cu succes %s"
+
+#, fuzzy
+#~ msgid "Lugdunum callback"
+#~ msgstr "Actualizat cu succes %s"
 
 #~ msgid ""
 #~ "\n"

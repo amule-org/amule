@@ -2158,7 +2158,7 @@ msgstr "Presežek strežnikov (paketov): %s"
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "a Lugdunum callback"
+msgid "a NAT callback"
 msgstr "%s je bila uspešno posodobljena"
 
 #: src/DataToText.cpp
@@ -2212,8 +2212,8 @@ msgstr "Presežek strežnikov (paketov): %s"
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "Lugdunum callback"
-msgstr "%s je bila uspešno posodobljena"
+msgid "NAT callback"
+msgstr "Ime strežnika"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
@@ -2229,7 +2229,7 @@ msgstr ""
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "Answered Lugdunum callback"
+msgid "Answered NAT callback"
 msgstr "%s je bila uspešno posodobljena"
 
 #: src/DataToText.cpp
@@ -10910,6 +10910,14 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#, fuzzy
+#~ msgid "a Lugdunum callback"
+#~ msgstr "%s je bila uspešno posodobljena"
+
+#, fuzzy
+#~ msgid "Lugdunum callback"
+#~ msgstr "%s je bila uspešno posodobljena"
 
 #~ msgid ""
 #~ "\n"
