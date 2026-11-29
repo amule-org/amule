@@ -521,7 +521,8 @@ without `ENABLE_UTP`, since every rendezvous ends in a uTP dial:
 Every punch a path sends goes out more than once, to the endpoint it was given: every 100 ms for
 the first 0.5 s, so the peer's first punch, about one round trip after ours, meets an open mapping.
 It applies to the `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) above, to the cross-server `0xA7`
-(`OP_NAT_CALLBACKREQUESTED_UDP`) answer, to the extension wake and to both sides of a
+(`OP_NAT_CALLBACKREQUESTED_UDP`) answer, to the extension wake, and to both sides of a
+[Lugdunum NAT callback](#lugdunum-nat-callback-eserver-1715) and of a
 [Kad buddy rendezvous](#kad-buddy-rendezvous). The wire format is unchanged: an empty `0xA1`
 (`OP_HOLEPUNCH`) under `0xC5` (`OP_EMULEPROT`) to the given UDP port.
 `CClientUDPSocket::StartLowIdHolePunchSchedule()` sends the first; `SendDueLowIdHolePunches()` sends
@@ -530,11 +531,19 @@ timer runs only while a punch is owed sooner than the next core tick (`CFineTick
 tick), so an idle schedule costs no wakeups.
 
 - one schedule per peer address and port: a second `0x61` for the same address and port restarts it
-  rather than adding another. Lugdunum's path keeps its own resends (`CCallbackRendezvous`, every
-  3 s for 60 s), on a Lugdunum server and on an ed2k-server that runs Lugdunum's callback. The two
-  never run for one peer: a contact sends either `0x60` or a Lugdunum request, and when an
-  extension wake falls back to the Lugdunum dial after 5 s, the dial ends the wake's schedule for
-  that endpoint;
+  rather than adding another. A Lugdunum callback dial, on a Lugdunum server and on an ed2k-server
+  that runs Lugdunum's callback, starts its schedule just before it dials. When an extension wake
+  falls back to the Lugdunum dial after 5 s, or a second forward makes us dial again, the dial's
+  schedule replaces the one running for that endpoint, so the two never run for one peer. When
+  that one had its sweep admitted, the dial's schedule sweeps on that admission, once
+  (`PunchScheduleSet::TransferableSweep()`): the requester learns our endpoint only from the
+  reverse this dial sends, so the earlier sweep ran before it could punch. A dial after the
+  earlier schedule ended asks the sweep budget below, which refuses a second sweep of the address
+  within five minutes. The Lugdunum rendezvous also sends a keepalive punch to the endpoint every
+  3 s for 60 s (`CCallbackRendezvous`), since the peer's dial can come later than the schedule
+  lasts. It skips a keepalive while the endpoint's schedule runs (`PunchScheduleSet::Runs()`):
+  every step punches the endpoint already, and a keepalive in the middle of a step would make the
+  endpoint, not the step's port, the last one sent to;
 - stop early: a schedule is dropped when a punch arrives from its address and port, or from any
   port of an address that has only this schedule (`CClientUDPSocket::HandleLowIdHolePunch()`). A
   uTP stream we accept, a QUIC CAPS request we answer or a QUIC handshake packet ends it when it
@@ -587,12 +596,14 @@ tick), so an idle schedule costs no wakeups.
   It is asked once when the sweep starts, before any of its ports leaves
   (`PunchScheduleSet::TakeDue()`). A refused sweep spends neither budget, and the schedule then
   punches only the given endpoint, once a step. Schedules start under each path's own limit: the
-  server paths under the 20-per-minute `ActionRateLimiter`, the Kad buddy's under
+  server paths under the 20-per-minute `ActionRateLimiter`, the Lugdunum callback under its own 20
+  dials a minute per server (`ForwardedCallbackActionGuard`), the Kad buddy's under
   `CServedRendezvousGate`, and our own rendezvous under `CKadRendezvousRequests` (one attempt per
   source, then its cooldown). One schedule is at most about 80 datagrams, the holds only making it
   last longer, so the whole feature stays bounded whatever a server or a buddy says;
-- with `ENABLE_NATT_SERVER_COORDINATION` or `LowIdHolePunch` off, none of this runs and every path
-  behaves exactly as it did before.
+- with `ENABLE_NATT_SERVER_COORDINATION` off, none of this runs and every path behaves exactly as it
+  did before. With `LowIdHolePunch` off the ed2k-server paths do not run it, and a Lugdunum callback
+  runs it only with `LugdunumNatCallback` on.
 
 ### Hole-punch extension (ed2k-server 0.9.85)
 
@@ -792,10 +803,15 @@ runtime setting below:
   (`NatServerHolePunch::RequestedCallbackTargets`): its requester is the target we asked about,
   which has our endpoint already, and a reverse of the reverse would only make it dial again
   (`LugdunumNatTraversal::ShouldRequestReverseCallback()`). A dial that fails asks for the reverse
-  by the same rule, and only when its rendezvous no longer runs. The rendezvous
-  (`LugdunumNatTraversal::CCallbackRendezvous`) sends an empty `0xA1` (`OP_HOLEPUNCH`) to the
-  peer's endpoint every 3 s, until the peer's hello or for 60 s, so the peer's dial still finds
-  the mapping open when it comes later;
+  by the same rule, and only when its rendezvous no longer runs;
+- punches: just before either side dials, it punches the forwarded endpoint on the
+  [punch schedule](#punch-schedule-and-port-sweep) (`RendezvousPath::LugdunumCallback`, with the
+  forwarded hash when the forward carries one): every 100 ms for 0.5 s, then the port sweep under
+  the server paths' sweep budget. Both sides punch, the target on the forward and the requester on
+  the reverse forward, as on the ed2k-server punch. The rendezvous
+  (`LugdunumNatTraversal::CCallbackRendezvous`) then keeps the mapping open for the peer's dial with
+  an empty `0xA1` (`OP_HOLEPUNCH`) every 3 s, until the peer's hello or for 60 s, skipped while the
+  schedule still runs;
 - after the stream's `OP_HELLO` identifies a known source, `ClientList.cpp` attaches the temporary socket to that verified peer. A SYN-time winner token is one-shot and authorizes the incoming socket only for the peer whose outgoing attempt it matched;
 - incoming-SYN arbitration in `UtpStreamAcceptor.cpp`: a SYN that matches an outgoing dial but not as one clear candidate (ambiguous, without a client token, for a peer already connected, or with no outgoing transport) is rejected and the outgoing connection kept. Without an external UDP port the incoming socket is accepted and `OP_HELLO` decides, since a configured port does not prove the NAT's mapping (`CanRejectIncomingUtpSynForSimultaneousOpen()`). The external port is Kad's verified one, else the one our server saw in a 36-byte `0x61` in the last 5 minutes; the next login forgets it. eMuleAI's `GetBestExternalUdpPort()` falls back the same way, to the port its eServer buddy saw. The server's port is not used when our NAT maps a port per destination; Kad's still is. Otherwise the observed remote IPv4/port is compared with the local public IPv4 and that port: the smaller endpoint tuple keeps its outgoing connection and rejects the incoming socket; the larger tuple keeps incoming. If endpoints are unavailable or equal, compare hashes only when both are valid; otherwise keep outgoing. A local outgoing-client token identifies the candidate through the dial and adapter but is never peer identity. The accepted winner carries that token until verified `OP_HELLO`; only then is the matching outgoing attempt retired, outside the libutp callback. If HELLO cannot be matched to the candidate, retain the outgoing attempt and apply the ordinary fail-closed source-socket policy. When an incoming winner replaces a connected download socket, its lost file request is sent again once after connection establishment;
 - callback actions share a server-scoped guard across TCP `0x37` and UDP `0xA7`: an identical routing tuple is suppressed for 10 seconds (up to 256 entries), and at most 20 callback dials start per minute. Failed callback dials are separately remembered for 10 minutes by server, requester (endpoint-only for requester ID zero), and observed endpoint. A changed endpoint can retry immediately after the duplicate window, and a successful verified HELLO clears the matching failure record; the source remains eligible for a later callback after cooldown;

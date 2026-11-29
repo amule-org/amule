@@ -912,6 +912,13 @@ public:
 					}),
 			m_entries.end());
 	}
+	//! The schedule of exactly this endpoint still owes punches.
+	bool Runs(const IPv4 &peerIP, std::uint16_t udpPort) const
+	{
+		return std::any_of(m_entries.begin(), m_entries.end(), [&](const Entry &entry) {
+			return entry.peerIP == peerIP && entry.udpPort == udpPort;
+		});
+	}
 	//! When the next punch is owed, UINT64_MAX when none is.
 	std::uint64_t NextDueAt() const
 	{

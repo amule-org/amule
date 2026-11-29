@@ -384,6 +384,14 @@ public:
 
 	std::vector<CallbackRendezvousAction> Tick(std::uint64_t nowMs)
 	{
+		return Tick(nowMs, [](std::uint32_t, std::uint16_t) { return false; });
+	}
+	// @a scheduled(ip, udpPort): a punch schedule still punches that endpoint, so its keepalive is
+	// skipped. Each step of a schedule punches the endpoint and then the step's port, which must
+	// stay the last one sent to until the next step.
+	template <typename Scheduled>
+	std::vector<CallbackRendezvousAction> Tick(std::uint64_t nowMs, Scheduled &&scheduled)
+	{
 		std::vector<CallbackRendezvousAction> actions;
 		for (auto entry = m_pending.begin(); entry != m_pending.end();) {
 			Pending &pending = entry->second;
@@ -392,7 +400,9 @@ public:
 				continue;
 			}
 			if (nowMs >= pending.nextKeepaliveAtMs) {
-				actions.push_back({ entry->first, pending.ip, pending.udpPort });
+				if (!scheduled(pending.ip, pending.udpPort)) {
+					actions.push_back({ entry->first, pending.ip, pending.udpPort });
+				}
 				pending.nextKeepaliveAtMs = nowMs + KeepaliveIntervalMs;
 			}
 			++entry;

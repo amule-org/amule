@@ -52,6 +52,29 @@ TEST(LugdunumNatTraversal, KeepsCallbackPinholeOpen)
 	ASSERT_TRUE(rendezvous.Tick(9100).empty());
 }
 
+TEST(LugdunumNatTraversal, TheKeepaliveSkipsAnEndpointAPunchScheduleStillPunches)
+{
+	CCallbackRendezvous rendezvous;
+	const CallbackFailureKey key{ 1, 2, 3, 0x0100007F, 4672 };
+	ASSERT_TRUE(rendezvous.Start(key, 0x0100007F, 4672, 0));
+	std::uint32_t askedIp = 0;
+	std::uint16_t askedPort = 0;
+	const auto scheduled = [&](std::uint32_t ip, std::uint16_t udpPort) {
+		askedIp = ip;
+		askedPort = udpPort;
+		return true;
+	};
+	const auto unscheduled = [](std::uint32_t, std::uint16_t) { return false; };
+
+	ASSERT_TRUE(rendezvous.Tick(3000, scheduled).empty());
+	ASSERT_EQUALS((std::uint32_t)0x0100007F, askedIp);
+	ASSERT_EQUALS((std::uint16_t)4672, askedPort);
+	// The skipped keepalive is not owed later: the next one keeps its 3 s spacing.
+	ASSERT_TRUE(rendezvous.Tick(5999, unscheduled).empty());
+	ASSERT_EQUALS(1, (int)rendezvous.Tick(6000, unscheduled).size());
+	ASSERT_TRUE(rendezvous.IsActive(key));
+}
+
 TEST(LugdunumNatTraversal, CallbackRendezvousExpiresAfterItsLifetime)
 {
 	CCallbackRendezvous rendezvous;

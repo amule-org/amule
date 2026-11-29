@@ -1881,6 +1881,67 @@ TEST(NatServerHolePunch, DroppingAnEndpointLeavesTheOtherSchedulesAtTheAddress)
 	ASSERT_TRUE(TakeDue(schedules, 0)[0].udpPort == 5'000);
 }
 
+// The Lugdunum keepalive asks this, so it never lands in the middle of a step.
+TEST(NatServerHolePunch, AScheduleRunsUntilItsLastPunch)
+{
+	PunchScheduleSet schedules;
+	const IPv4 peer{ { 192, 0, 2, 4 } };
+	schedules.Start(peer, 4'662, 0, RendezvousPath::LugdunumCallback);
+	ASSERT_TRUE(schedules.Runs(peer, 4'662));
+	ASSERT_FALSE(schedules.Runs(peer, 4'663));
+	ASSERT_FALSE(schedules.Runs({ { 192, 0, 2, 5 } }, 4'662));
+	ASSERT_FALSE(TakeDue(schedules, 10'000).empty());
+	ASSERT_FALSE(schedules.Runs(peer, 4'662));
+
+	schedules.Start(peer, 4'662, 20'000, RendezvousPath::LugdunumCallback);
+	schedules.DropEndpoint(peer, 4'662);
+	ASSERT_FALSE(schedules.Runs(peer, 4'662));
+}
+
+// A Lugdunum dial 5 s into a wake's sweep: the requester could punch only after the dial's
+// reverse, so the dial sweeps on the wake's admission.
+TEST(NatServerHolePunch, ALugdunumDialSweepsOnTheAdmissionOfTheScheduleItReplaces)
+{
+	const auto refuse = [](const IPv4 &, RendezvousPath) { return false; };
+	const auto sweptPorts = [](const std::vector<PunchDue> &owed) {
+		return std::count_if(owed.begin(), owed.end(), [](const PunchDue &due) {
+			return due.kind == PunchDue::SweepPort;
+		});
+	};
+	PunchScheduleSet schedules;
+	const IPv4 peer{ { 192, 0, 2, 6 } };
+	schedules.Start(peer, 4'662, 0, RendezvousPath::ServerPunch);
+	TakeDue(schedules, kPortSweepOffsetMs);
+	schedules.Start(peer,
+		4'662,
+		5'000,
+		RendezvousPath::LugdunumCallback,
+		std::nullopt,
+		{},
+		schedules.TransferableSweep(peer, 4'662));
+	ASSERT_EQUALS((long)(2 * kPortSweepHalfWidth), (long)sweptPorts(schedules.TakeDue(15'000, refuse)));
+
+	// Passed on no further: a dial that replaces the inheriting schedule asks the budget itself.
+	schedules.Start(peer, 4'662, 20'000, RendezvousPath::ServerPunch);
+	TakeDue(schedules, 20'000 + kPortSweepOffsetMs);
+	schedules.Start(peer,
+		4'662,
+		21'000,
+		RendezvousPath::LugdunumCallback,
+		std::nullopt,
+		{},
+		schedules.TransferableSweep(peer, 4'662));
+	ASSERT_FALSE(schedules.TransferableSweep(peer, 4'662));
+	schedules.Start(peer,
+		4'662,
+		21'100,
+		RendezvousPath::LugdunumCallback,
+		std::nullopt,
+		{},
+		schedules.TransferableSweep(peer, 4'662));
+	ASSERT_EQUALS(0L, (long)sweptPorts(schedules.TakeDue(35'000, refuse)));
+}
+
 TEST(NatServerHolePunch, TheNextDueTimeDrivesThePunchTimer)
 {
 	PunchScheduleSet schedules;

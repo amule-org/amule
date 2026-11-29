@@ -1893,8 +1893,13 @@ void CClientUDPSocket::SendLugdunumNatCallbackRequest(const LugdunumNatTraversal
 
 void CClientUDPSocket::TickLugdunumCallbackRendezvous()
 {
+	const auto scheduled = [this](uint32 ip, uint16 udpPort) {
+		NatServerHolePunch::IPv4 peerIP{};
+		PokeUInt32(peerIP.data(), ip);
+		return m_lowIdHolePunchSchedules.Runs(peerIP, udpPort);
+	};
 	for (const LugdunumNatTraversal::CallbackRendezvousAction &action :
-		m_lugdunumCallbackRendezvous.Tick(::GetTickCount64())) {
+		m_lugdunumCallbackRendezvous.Tick(::GetTickCount64(), scheduled)) {
 		if (Ok()) {
 			CPacket *punch = new CPacket(OP_HOLEPUNCH, 0, OP_EMULEPROT);
 			theStats::AddUpOverheadOther(punch->GetPacketSize());
@@ -1993,11 +1998,22 @@ bool CClientUDPSocket::DialLugdunumNatCallbackPeer(const LugdunumNatTraversal::F
 		return false;
 	}
 	ExpectNatTPeer(target.ip, target.udpPort, callback.hasObfuscation ? &callback.userHash : nullptr);
-	// A wake that no 0x61 answered may still be punching this endpoint. Lugdunum's resends take
-	// over, so the two never run for one peer.
+	// Punched before the dial, as on the other paths. This replaces the schedule of a wake that no
+	// 0x61 answered, or of an earlier dial, so the two never run for one peer. Its admitted sweep
+	// carries over: it ran before the requester had our endpoint, which this dial's reverse brings.
 	NatServerHolePunch::IPv4 targetIP{};
 	PokeUInt32(targetIP.data(), target.ip);
-	m_lowIdHolePunchSchedules.DropEndpoint(targetIP, target.udpPort);
+	std::optional<NatServerHolePunch::Hash> vouched;
+	if (callback.hasObfuscation) {
+		vouched = callback.userHash;
+	}
+	StartLowIdHolePunchSchedule(targetIP,
+		target.udpPort,
+		::GetTickCount64(),
+		NatServerHolePunch::RendezvousPath::LugdunumCallback,
+		vouched,
+		{},
+		m_lowIdHolePunchSchedules.TransferableSweep(targetIP, target.udpPort));
 
 	CUpDownClient *client = new CUpDownClient(
 		0, target.provisionalUserId, server->GetIP(), server->GetPort(), nullptr, true, false);
