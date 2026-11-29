@@ -2125,8 +2125,9 @@ msgid "a server hole punch"
 msgstr "una perforació de NAT amb servidor"
 
 #: src/DataToText.cpp
-msgid "a Lugdunum callback"
-msgstr "una retrotrucada de Lugdunum"
+#, fuzzy
+msgid "a NAT callback"
+msgstr "una retrotrucada directa"
 
 #: src/DataToText.cpp
 #, c-format
@@ -2172,8 +2173,9 @@ msgid "Server hole punch"
 msgstr "Perforació de NAT amb servidor"
 
 #: src/DataToText.cpp
-msgid "Lugdunum callback"
-msgstr "Retrotrucada de Lugdunum"
+#, fuzzy
+msgid "NAT callback"
+msgstr "Retrotrucada del servidor"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
@@ -2188,8 +2190,9 @@ msgid "Answered direct UDP callback"
 msgstr "Retrotrucada UDP directa contestada"
 
 #: src/DataToText.cpp
-msgid "Answered Lugdunum callback"
-msgstr "Retrotrucada de Lugdunum contestada"
+#, fuzzy
+msgid "Answered NAT callback"
+msgstr "Retrotrucada del servidor contestada"
 
 #: src/DataToText.cpp
 msgid "Kad buddy rendezvous"
@@ -10716,6 +10719,15 @@ msgstr "No s'ha pogut comparar l'ECPassword antic amb l'ECPasswordVerifier; es r
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "S'està migrant un ECPassword antic modificat després de tornar a una versió anterior; el verificador anterior ja no autentica aquesta execució."
+
+#~ msgid "a Lugdunum callback"
+#~ msgstr "una retrotrucada de Lugdunum"
+
+#~ msgid "Lugdunum callback"
+#~ msgstr "Retrotrucada de Lugdunum"
+
+#~ msgid "Answered Lugdunum callback"
+#~ msgstr "Retrotrucada de Lugdunum contestada"
 
 #~ msgid ""
 #~ "\n"

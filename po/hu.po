@@ -2130,7 +2130,7 @@ msgstr "Kiszolgáló többletterhelése (csomagok): %s"
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "a Lugdunum callback"
+msgid "a NAT callback"
 msgstr "%s frissítése sikerrel járt."
 
 #: src/DataToText.cpp
@@ -2184,8 +2184,8 @@ msgstr "Kiszolgáló többletterhelése (csomagok): %s"
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "Lugdunum callback"
-msgstr "%s frissítése sikerrel járt."
+msgid "NAT callback"
+msgstr "Kiszolgáló neve"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
@@ -2201,7 +2201,7 @@ msgstr ""
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "Answered Lugdunum callback"
+msgid "Answered NAT callback"
 msgstr "%s frissítése sikerrel járt."
 
 #: src/DataToText.cpp
@@ -10762,6 +10762,14 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#, fuzzy
+#~ msgid "a Lugdunum callback"
+#~ msgstr "%s frissítése sikerrel járt."
+
+#, fuzzy
+#~ msgid "Lugdunum callback"
+#~ msgstr "%s frissítése sikerrel járt."
 
 #~ msgid ""
 #~ "\n"

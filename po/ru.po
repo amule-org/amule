@@ -2144,8 +2144,9 @@ msgid "a server hole punch"
 msgstr "прокол через сервер"
 
 #: src/DataToText.cpp
-msgid "a Lugdunum callback"
-msgstr "обратный вызов Lugdunum"
+#, fuzzy
+msgid "a NAT callback"
+msgstr "прямой обратный вызов"
 
 #: src/DataToText.cpp
 #, c-format
@@ -2191,8 +2192,9 @@ msgid "Server hole punch"
 msgstr "Прокол через сервер"
 
 #: src/DataToText.cpp
-msgid "Lugdunum callback"
-msgstr "Обратный вызов Lugdunum"
+#, fuzzy
+msgid "NAT callback"
+msgstr "Обратный вызов"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
@@ -2207,8 +2209,9 @@ msgid "Answered direct UDP callback"
 msgstr "Отвеченный прямой обратный вызов UDP"
 
 #: src/DataToText.cpp
-msgid "Answered Lugdunum callback"
-msgstr "Отвеченный обратный вызов Lugdunum"
+#, fuzzy
+msgid "Answered NAT callback"
+msgstr "Отвеченный обратный вызов сервера"
 
 #: src/DataToText.cpp
 msgid "Kad buddy rendezvous"
@@ -10803,6 +10806,15 @@ msgstr "Не удалось сравнить устаревший ECPassword с 
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "Выполняется миграция изменённого устаревшего ECPassword после отката версии; предыдущий верификатор больше не действует в этом запуске."
 
+#~ msgid "a Lugdunum callback"
+#~ msgstr "обратный вызов Lugdunum"
+
+#~ msgid "Lugdunum callback"
+#~ msgstr "Обратный вызов Lugdunum"
+
+#~ msgid "Answered Lugdunum callback"
+#~ msgstr "Отвеченный обратный вызов Lugdunum"
+
 #~ msgid ""
 #~ "\n"
 #~ "EC configuration"
@@ -11157,9 +11169,6 @@ msgstr "Выполняется миграция изменённого уста�
 
 #~ msgid "Firewall check 2"
 #~ msgstr "Проверка брандмауэра 2"
-
-#~ msgid "Callback"
-#~ msgstr "Обратный вызов"
 
 #, c-format
 #~ msgid "Keys valid: %s"

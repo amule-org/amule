@@ -2136,7 +2136,7 @@ msgstr "Επιβάρυνση διακομιστή (Πακέτα): %s"
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "a Lugdunum callback"
+msgid "a NAT callback"
 msgstr "Το %s ενημερώθηκε με επιτυχία"
 
 #: src/DataToText.cpp
@@ -2190,8 +2190,8 @@ msgstr "Επιβάρυνση διακομιστή (Πακέτα): %s"
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "Lugdunum callback"
-msgstr "Το %s ενημερώθηκε με επιτυχία"
+msgid "NAT callback"
+msgstr "Όνομα διακομιστή"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
@@ -2207,7 +2207,7 @@ msgstr ""
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "Answered Lugdunum callback"
+msgid "Answered NAT callback"
 msgstr "Το %s ενημερώθηκε με επιτυχία"
 
 #: src/DataToText.cpp
@@ -10813,6 +10813,14 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#, fuzzy
+#~ msgid "a Lugdunum callback"
+#~ msgstr "Το %s ενημερώθηκε με επιτυχία"
+
+#, fuzzy
+#~ msgid "Lugdunum callback"
+#~ msgstr "Το %s ενημερώθηκε με επιτυχία"
 
 #~ msgid ""
 #~ "\n"

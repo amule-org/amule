@@ -2123,7 +2123,7 @@ msgstr "サーバのオーバヘッド（パケット数）： %s"
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "a Lugdunum callback"
+msgid "a NAT callback"
 msgstr "%s を正常に更新しました"
 
 #: src/DataToText.cpp
@@ -2177,8 +2177,8 @@ msgstr "サーバのオーバヘッド（パケット数）： %s"
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "Lugdunum callback"
-msgstr "%s を正常に更新しました"
+msgid "NAT callback"
+msgstr "サーバ名"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
@@ -2194,7 +2194,7 @@ msgstr ""
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "Answered Lugdunum callback"
+msgid "Answered NAT callback"
 msgstr "%s を正常に更新しました"
 
 #: src/DataToText.cpp
@@ -10749,6 +10749,14 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#, fuzzy
+#~ msgid "a Lugdunum callback"
+#~ msgstr "%s を正常に更新しました"
+
+#, fuzzy
+#~ msgid "Lugdunum callback"
+#~ msgstr "%s を正常に更新しました"
 
 #~ msgid ""
 #~ "\n"

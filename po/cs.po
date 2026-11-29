@@ -2133,8 +2133,9 @@ msgid "a server hole punch"
 msgstr "hole punch serveru"
 
 #: src/DataToText.cpp
-msgid "a Lugdunum callback"
-msgstr "zpětné volání Lugdunum"
+#, fuzzy
+msgid "a NAT callback"
+msgstr "přímé volání zpět"
 
 #: src/DataToText.cpp
 #, c-format
@@ -2180,8 +2181,9 @@ msgid "Server hole punch"
 msgstr "Hole punch serveru"
 
 #: src/DataToText.cpp
-msgid "Lugdunum callback"
-msgstr "Zpětné volání Lugdunum"
+#, fuzzy
+msgid "NAT callback"
+msgstr "Zpětné volání serveru"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
@@ -2196,8 +2198,9 @@ msgid "Answered direct UDP callback"
 msgstr "Odpovězeno na přímé zpětné volání UDP"
 
 #: src/DataToText.cpp
-msgid "Answered Lugdunum callback"
-msgstr "Odpovězeno na zpětné volání Lugdunum"
+#, fuzzy
+msgid "Answered NAT callback"
+msgstr "Odpovězeno na zpětné volání serveru"
 
 #: src/DataToText.cpp
 msgid "Kad buddy rendezvous"
@@ -10766,6 +10769,15 @@ msgstr "Nelze porovnat zastaralé ECPassword s ECPasswordVerifier; odmítám ext
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "Migrace změněného zastaralého ECPassword po přechodu na starší verzi; předchozí ověřovač již tuto relaci neověřuje."
+
+#~ msgid "a Lugdunum callback"
+#~ msgstr "zpětné volání Lugdunum"
+
+#~ msgid "Lugdunum callback"
+#~ msgstr "Zpětné volání Lugdunum"
+
+#~ msgid "Answered Lugdunum callback"
+#~ msgstr "Odpovězeno na zpětné volání Lugdunum"
 
 #~ msgid ""
 #~ "\n"

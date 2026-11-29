@@ -2116,8 +2116,9 @@ msgid "a server hole punch"
 msgstr "伺服器協助打洞"
 
 #: src/DataToText.cpp
-msgid "a Lugdunum callback"
-msgstr "Lugdunum 回呼"
+#, fuzzy
+msgid "a NAT callback"
+msgstr "直接回呼"
 
 #: src/DataToText.cpp
 #, c-format
@@ -2163,8 +2164,9 @@ msgid "Server hole punch"
 msgstr "伺服器協助打洞"
 
 #: src/DataToText.cpp
-msgid "Lugdunum callback"
-msgstr "Lugdunum 回呼"
+#, fuzzy
+msgid "NAT callback"
+msgstr "伺服器回呼"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
@@ -2179,8 +2181,9 @@ msgid "Answered direct UDP callback"
 msgstr "回應 UDP 直接回呼"
 
 #: src/DataToText.cpp
-msgid "Answered Lugdunum callback"
-msgstr "回應 Lugdunum 回呼"
+#, fuzzy
+msgid "Answered NAT callback"
+msgstr "回應伺服器回呼"
 
 #: src/DataToText.cpp
 msgid "Kad buddy rendezvous"
@@ -10669,6 +10672,15 @@ msgstr "無法比對舊版 ECPassword 和 ECPasswordVerifier，已拒絕外部�
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "降版後的舊版 ECPassword 已變更，正在移轉。本次執行無法再使用先前的驗證資料通過驗證。"
+
+#~ msgid "a Lugdunum callback"
+#~ msgstr "Lugdunum 回呼"
+
+#~ msgid "Lugdunum callback"
+#~ msgstr "Lugdunum 回呼"
+
+#~ msgid "Answered Lugdunum callback"
+#~ msgstr "回應 Lugdunum 回呼"
 
 #~ msgid ""
 #~ "\n"

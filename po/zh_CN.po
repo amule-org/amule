@@ -2125,8 +2125,9 @@ msgid "a server hole punch"
 msgstr "服务器打洞"
 
 #: src/DataToText.cpp
-msgid "a Lugdunum callback"
-msgstr "Lugdunum 回馈"
+#, fuzzy
+msgid "a NAT callback"
+msgstr "直接回馈"
 
 #: src/DataToText.cpp
 #, c-format
@@ -2172,8 +2173,9 @@ msgid "Server hole punch"
 msgstr "服务器打洞"
 
 #: src/DataToText.cpp
-msgid "Lugdunum callback"
-msgstr "Lugdunum 回馈"
+#, fuzzy
+msgid "NAT callback"
+msgstr "回馈"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
@@ -2188,8 +2190,9 @@ msgid "Answered direct UDP callback"
 msgstr "回应了直接 UDP 回馈"
 
 #: src/DataToText.cpp
-msgid "Answered Lugdunum callback"
-msgstr "回应了 Lugdunum 回馈"
+#, fuzzy
+msgid "Answered NAT callback"
+msgstr "回应了服务器回馈"
 
 #: src/DataToText.cpp
 msgid "Kad buddy rendezvous"
@@ -10714,6 +10717,15 @@ msgstr "无法将旧的 ECPassword 和 ECPasswordVerifier 进行比较；拒绝�
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "降级后迁移已更改的旧的 ECPassword；之前的验证器不再对本次运行进行身份认证。"
 
+#~ msgid "a Lugdunum callback"
+#~ msgstr "Lugdunum 回馈"
+
+#~ msgid "Lugdunum callback"
+#~ msgstr "Lugdunum 回馈"
+
+#~ msgid "Answered Lugdunum callback"
+#~ msgstr "回应了 Lugdunum 回馈"
+
 #~ msgid ""
 #~ "\n"
 #~ "EC configuration"
@@ -11065,9 +11077,6 @@ msgstr "降级后迁移已更改的旧的 ECPassword；之前的验证器不再�
 
 #~ msgid "Firewall check 2"
 #~ msgstr "防火墙检查 2"
-
-#~ msgid "Callback"
-#~ msgstr "回馈"
 
 #, c-format
 #~ msgid "Keys valid: %s"

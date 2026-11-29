@@ -2136,7 +2136,7 @@ msgstr "Dataoverskot på tenar (pakkar): %s"
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "a Lugdunum callback"
+msgid "a NAT callback"
 msgstr "Oppdaterte %s"
 
 #: src/DataToText.cpp
@@ -2190,8 +2190,8 @@ msgstr "Dataoverskot på tenar (pakkar): %s"
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "Lugdunum callback"
-msgstr "Oppdaterte %s"
+msgid "NAT callback"
+msgstr "Tenarnamn"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
@@ -2207,7 +2207,7 @@ msgstr ""
 
 #: src/DataToText.cpp
 #, fuzzy
-msgid "Answered Lugdunum callback"
+msgid "Answered NAT callback"
 msgstr "Oppdaterte %s"
 
 #: src/DataToText.cpp
@@ -10811,6 +10811,14 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#, fuzzy
+#~ msgid "a Lugdunum callback"
+#~ msgstr "Oppdaterte %s"
+
+#, fuzzy
+#~ msgid "Lugdunum callback"
+#~ msgstr "Oppdaterte %s"
 
 #~ msgid ""
 #~ "\n"
