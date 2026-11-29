@@ -65,9 +65,7 @@
 #include "NatRendezvousPolicy.h"      // Needed for SKadEndpoint
 #ifdef ENABLE_NATT_SERVER_COORDINATION
 #include "NatServerHolePunch.h" // Needed for callback request policy
-#if defined(AMULE_UTP_TRANSPORT)
 #include "LugdunumNatTraversal.h"
-#endif
 #endif
 #include "SessionTrafficStats.h" // Needed for AMULE_SESSION_TRAFFIC_STATS
 
@@ -251,9 +249,9 @@ public:
 	void QuicDialFailed();
 	bool Connect();
 #ifdef ENABLE_NATT_SERVER_COORDINATION
-	//! Sends a reciprocal request for a callback-provided peer ID after its dial fails. Returns
-	//! whether the request went out.
-	bool TrySendLugdunumNatCallbackRequest(uint32 targetId) const;
+	//! Sends OP_NAT_CALLBACKREQUEST for @a targetId through the server's pacer, leaving
+	//! NatServerHolePunch::kLugdunumReverseReserve slots to reverse callbacks.
+	LugdunumNatTraversal::ERequestSend SendLugdunumNatCallbackRequest(uint32 targetId) const;
 #endif
 #if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
 	//! Dials uTP for a temporary client at the server-announced endpoint. Do not mutate any
@@ -434,9 +432,9 @@ private:
 	SStoredSourceRoute CurrentStoredRoute() const;
 #ifdef ENABLE_NATT_SERVER_COORDINATION
 	//! Sends OP_NAT_CALLBACKREQUEST to this LowID peer when the Lugdunum preconditions hold.
-	//! Returns whether the request went out; a request held for the server's UDP key is not a
-	//! send. Called from TryToContact's LowID->LowID decline (a DS_LOWTOLOWIP source is not
-	//! asked again) and from the upload callback.
+	//! Returns whether the request went out; a request held for the server's UDP key or by its
+	//! pacer is not a send. Called from TryToContact's LowID->LowID decline and from the upload
+	//! callback.
 	bool TrySendLugdunumNatCallbackRequest();
 	//! Sends OP_LOWID_HOLEPUNCH_REQUEST (ed2k-server) to this LowID peer when its
 	//! preconditions hold. Tried before the Lugdunum callback on a server that runs both.
@@ -444,6 +442,8 @@ private:
 	//! whether the request went out; a busy server slot is not a send.
 	bool TrySendLowIdHolePunchRequest();
 	bool m_lowIdHolePunchRequested = false;
+	//! The server's pacer held back our Lugdunum request; it goes with the next free slot.
+	bool m_lugdunumCallbackHeldBack = false;
 	//! Asks this source's buddy for a rendezvous (0x94 carrying 0xA0) and punches the source's Kad
 	//! endpoint, when it is a LowID Kad source with a buddy and nothing else can reach it. True when
 	//! an attempt started. Called last from TryToContact's LowID->LowID decline.
@@ -465,7 +465,7 @@ private:
 	//! Whether the Lugdunum request was held back only by the server's missing UDP key; that key
 	//! is then being recovered. Sent once from RetryLowIdHolePunchRequest() when it arrives.
 	bool AwaitServerKeyForLugdunumCallback();
-	void RetryLugdunumCallbackAwaitingServerKey(uint64 now);
+	void RetryLugdunumCallbackAwaitingServerKey();
 	//! Sends the Lugdunum request again when PendingCallbackRequest::ResendDue() and no reverse
 	//! forward came. Whether a copy went out.
 	bool ResendLugdunumNatCallbackRequest(uint64 now);

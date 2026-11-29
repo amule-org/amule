@@ -881,7 +881,7 @@ void CServerConnect::ResetLowIdHolePunchState()
 #endif
 	m_pendingWakes = NatServerHolePunch::PendingWakeSet<LugdunumNatTraversal::ForwardedCallback>();
 	m_holePunchKeepaliveBurst = NatServerHolePunch::KeepaliveBurst();
-	m_lugdunumCallbackRetryPacer = NatServerHolePunch::ServerRequestPacer();
+	m_lugdunumRequestPacer = NatServerHolePunch::ServerRequestPacer();
 	m_holePunchKeepaliveAwaitsServerKey = false;
 	m_nextAwaitedServerKeyCheck = 0;
 }

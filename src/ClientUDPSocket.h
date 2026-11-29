@@ -171,6 +171,10 @@ public:
 	void NoteLugdunumCallbackRequested(uint32 targetId);
 	//! No reverse forward from @a targetId has answered our latest request for it yet.
 	bool AwaitsLugdunumReverseCallback(uint32 targetId) const;
+	//! Sends our endpoint back to @a key's requester, a reverse OP_NAT_CALLBACKREQUEST, through the
+	//! server's pacer and ahead of our own requests.
+	LugdunumNatTraversal::ERequestSend SendLugdunumNatCallbackRequest(
+		const LugdunumNatTraversal::CallbackFailureKey &key);
 	//! Statistics: a verified hello on a stream to or from a rendezvous peer, on either side.
 	//! Returns whether it completed a rendezvous, which was then counted.
 	bool NoteRendezvousHello(uint32 ip, const std::array<std::uint8_t, 16> &peerHash);
@@ -369,7 +373,6 @@ private:
 	bool TryProcessForeignNatCallback(uint32 ip, uint8_t *buffer, size_t length);
 	void HandleLowIdHolePunch(uint32 host, uint16 port);
 	bool AnswerWakeWithKeepalive(const LugdunumNatTraversal::ForwardedCallback &callback);
-	void SendLugdunumNatCallbackRequest(const LugdunumNatTraversal::CallbackFailureKey &key);
 	void TickLugdunumCallbackRendezvous();
 #endif
 #endif

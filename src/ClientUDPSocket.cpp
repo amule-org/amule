@@ -1860,19 +1860,21 @@ bool CClientUDPSocket::NoteRendezvousHello(uint32 ip, const std::array<std::uint
 	return true;
 }
 
-void CClientUDPSocket::SendLugdunumNatCallbackRequest(const LugdunumNatTraversal::CallbackFailureKey &key)
+LugdunumNatTraversal::ERequestSend CClientUDPSocket::SendLugdunumNatCallbackRequest(
+	const LugdunumNatTraversal::CallbackFailureKey &key)
 {
+	using LugdunumNatTraversal::ERequestSend;
 	if (theApp->serverconnect == nullptr || !Ok()) {
-		return;
+		return ERequestSend::NotSent;
 	}
 	CServer *server = theApp->serverconnect->GetCurrentServer();
 	if (server == nullptr) {
-		return;
+		return ERequestSend::NotSent;
 	}
 	CServer *serverListEntry =
 		theApp->serverlist->GetServerByAddress(server->GetAddress(), server->GetPort());
 	if (serverListEntry == nullptr) {
-		return;
+		return ERequestSend::NotSent;
 	}
 	const LugdunumNatTraversal::CallbackRequestFacts facts{ theApp->serverconnect->GetClientID(),
 		key.requesterId,
@@ -1883,21 +1885,41 @@ void CClientUDPSocket::SendLugdunumNatCallbackRequest(const LugdunumNatTraversal
 		serverListEntry->SupportsObfuscationUDP(),
 		thePrefs::IsLugdunumNatCallbackEnabled() };
 	if (!LugdunumNatTraversal::ShouldRequestLugdunumNatCallback(facts)) {
-		return;
+		return ERequestSend::NotSent;
+	}
+	// A reverse may take the slots our own requests leave free.
+	if (!theApp->serverconnect->LugdunumRequestPacer().TryTake(::GetTickCount64())) {
+		return ERequestSend::Paced;
 	}
 	const LugdunumNatTraversal::CallbackRequest request{ key.requesterId,
 		theApp->serverconnect->GetClientID() };
 	const auto payload = LugdunumNatTraversal::BuildCallbackRequest(request);
 	CMemFile data(payload.data(), payload.size());
 	CPacket *packet = new CPacket(data, OP_EDONKEYPROT, OP_NAT_CALLBACKREQUEST);
+	AddDebugLogLineN(logClientUDP,
+		CFormat("Client UDP socket: reverse OP_NAT_CALLBACKREQUEST for requester %u") %
+			key.requesterId);
 	theStats::AddUpOverheadOther(SendServerWayObfuscated(packet,
 		server->GetIP(),
 		serverListEntry->GetObfuscationPortUDP(),
 		serverListEntry->GetServerKeyUDP()));
+	return ERequestSend::Sent;
 }
 
 void CClientUDPSocket::TickLugdunumCallbackRendezvous()
 {
+	// A reverse the pacer held back goes with the next free slot; a ready pacer is checked first,
+	// so a waiting reverse looks no server up.
+	CServerConnect *connect = theApp->serverconnect;
+	for (const LugdunumNatTraversal::CallbackFailureKey &key :
+		m_lugdunumCallbackRendezvous.OwedReverses()) {
+		if (connect == nullptr || !connect->LugdunumRequestPacer().Ready(::GetTickCount64())) {
+			break;
+		}
+		if (SendLugdunumNatCallbackRequest(key) != LugdunumNatTraversal::ERequestSend::Paced) {
+			m_lugdunumCallbackRendezvous.SettleReverse(key);
+		}
+	}
 	const auto scheduled = [this](uint32 ip, uint16 udpPort) {
 		NatServerHolePunch::IPv4 peerIP{};
 		PokeUInt32(peerIP.data(), ip);
@@ -2050,9 +2072,7 @@ bool CClientUDPSocket::DialLugdunumNatCallbackPeer(const LugdunumNatTraversal::F
 		[this](const LugdunumNatTraversal::CallbackFailureKey &key) {
 			RecordLugdunumNatCallbackFailure(key);
 		},
-		[client](std::uint32_t requesterId) {
-			client->TrySendLugdunumNatCallbackRequest(requesterId);
-		},
+		[this, &failureKey](std::uint32_t) { SendLugdunumNatCallbackRequest(failureKey); },
 		[&ref]() {
 			if (CUpDownClient *checked = ref.GetClientChecked()) {
 				checked->Safe_Delete();
@@ -2063,8 +2083,10 @@ bool CClientUDPSocket::DialLugdunumNatCallbackPeer(const LugdunumNatTraversal::F
 		m_lugdunumCallbackRendezvous.Start(failureKey, target.ip, target.udpPort, ::GetTickCount64());
 		// After the dial, so our NAT already maps towards the requester when the server hands
 		// it our endpoint. Our first dial rarely gets through a NAT, so waiting gains nothing.
-		if (LugdunumNatTraversal::ShouldRequestReverseCallback(callback.requesterId, ownRequest)) {
-			SendLugdunumNatCallbackRequest(failureKey);
+		if (LugdunumNatTraversal::ShouldRequestReverseCallback(callback.requesterId, ownRequest) &&
+			SendLugdunumNatCallbackRequest(failureKey) ==
+				LugdunumNatTraversal::ERequestSend::Paced) {
+			m_lugdunumCallbackRendezvous.OweReverse(failureKey);
 		}
 	}
 	return started;

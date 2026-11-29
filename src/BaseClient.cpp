@@ -2077,27 +2077,34 @@ bool CUpDownClient::TrySendKadBuddyRendezvous()
 
 bool CUpDownClient::TrySendLugdunumNatCallbackRequest()
 {
+	const LugdunumNatTraversal::ERequestSend sent = SendLugdunumNatCallbackRequest(GetUserIDHybrid());
+	// RetryLowIdHolePunchRequest() sends a held-back request with the next free slot.
+	m_lugdunumCallbackHeldBack = sent == LugdunumNatTraversal::ERequestSend::Paced;
 #ifdef AMULE_UTP_TRANSPORT
 	m_lugdunumCallbackAwaitsServerKey = false;
-	if (!TrySendLugdunumNatCallbackRequest(GetUserIDHybrid())) {
-		m_lugdunumCallbackAwaitsServerKey = AwaitServerKeyForLugdunumCallback();
+	if (sent != LugdunumNatTraversal::ERequestSend::Sent) {
+		if (sent == LugdunumNatTraversal::ERequestSend::NotSent) {
+			m_lugdunumCallbackAwaitsServerKey = AwaitServerKeyForLugdunumCallback();
+		}
 		return false;
 	}
 	// The source's target dials us: the attempt is the request, its success that source's hello.
 	theStats::AddLugdunumCallbackAttempt();
 	m_lugdunumCallbackRequest.NoteSent(::GetTickCount64());
 	theApp->clientudp->NoteLugdunumCallbackRequested(GetUserIDHybrid());
-	return true;
-#else
-	return TrySendLugdunumNatCallbackRequest(GetUserIDHybrid());
 #endif
+	return sent == LugdunumNatTraversal::ERequestSend::Sent;
 }
 
-bool CUpDownClient::TrySendLugdunumNatCallbackRequest(uint32 targetId) const
+LugdunumNatTraversal::ERequestSend CUpDownClient::SendLugdunumNatCallbackRequest(uint32 targetId) const
 {
 	const std::optional<LugdunumCallbackRoute> route = BuildLugdunumCallbackRoute(*this, targetId);
 	if (!route || !LugdunumNatTraversal::ShouldRequestLugdunumNatCallback(route->facts)) {
-		return false;
+		return LugdunumNatTraversal::ERequestSend::NotSent;
+	}
+	if (!theApp->serverconnect->LugdunumRequestPacer().TryTake(
+		    ::GetTickCount64(), NatServerHolePunch::kLugdunumReverseReserve)) {
+		return LugdunumNatTraversal::ERequestSend::Paced;
 	}
 	CServer *server = route->server;
 	CServer *serverListEntry = route->serverListEntry;
@@ -2114,11 +2121,19 @@ bool CUpDownClient::TrySendLugdunumNatCallbackRequest(uint32 targetId) const
 		server->GetIP(),
 		serverListEntry->GetObfuscationPortUDP(),
 		serverListEntry->GetServerKeyUDP()));
-	return true;
+	return LugdunumNatTraversal::ERequestSend::Sent;
 }
 
 namespace
 {
+// Asked before a retry, so a request the pacer holds back looks no server up until a slot frees.
+bool LugdunumRequestSlotReady(uint64 now)
+{
+	CServerConnect *connect = theApp->serverconnect;
+	const std::uint32_t reserve = NatServerHolePunch::kLugdunumReverseReserve;
+	return connect != nullptr && connect->LugdunumRequestPacer().Ready(now, reserve);
+}
+
 NatServerHolePunch::RequestFacts BuildLowIdHolePunchRequestFacts(const CUpDownClient &client)
 {
 	NatServerHolePunch::RequestFacts facts;
@@ -2245,10 +2260,16 @@ void CUpDownClient::RetryLowIdHolePunchRequest()
 	}
 	if (m_lugdunumCallbackAwaitsServerKey && now >= m_nextAwaitedServerKeyCheck) {
 		m_nextAwaitedServerKeyCheck = now + NatServerHolePunch::kAwaitedServerKeyCheckMs;
-		RetryLugdunumCallbackAwaitingServerKey(now);
+		RetryLugdunumCallbackAwaitingServerKey();
 	}
-	if (m_lastContactRoute == EContactRouteReport::LugdunumCallback &&
-		ResendLugdunumNatCallbackRequest(now)) {
+	if (m_lugdunumCallbackHeldBack) {
+		// The step's answer window starts when the request goes out, not when it was held back.
+		if (LugdunumRequestSlotReady(now) && TrySendLugdunumNatCallbackRequest()) {
+			NoteContactStep(EContactRouteReport::LugdunumCallback);
+			return;
+		}
+	} else if (m_lastContactRoute == EContactRouteReport::LugdunumCallback &&
+		   ResendLugdunumNatCallbackRequest(now)) {
 		return;
 	}
 	if (!m_lowIdHolePunchRequested && TrySendLowIdHolePunchRequest()) {
@@ -2257,8 +2278,8 @@ void CUpDownClient::RetryLowIdHolePunchRequest()
 		return;
 	}
 	if (m_holePunchFallback.IsDue(now)) {
-		const bool requested =
-			TrySendLugdunumNatCallbackRequest() || m_lugdunumCallbackAwaitsServerKey;
+		const bool requested = TrySendLugdunumNatCallbackRequest() ||
+				       m_lugdunumCallbackAwaitsServerKey || m_lugdunumCallbackHeldBack;
 		m_holePunchFallback.OnFallback(requested, now);
 		if (requested) {
 			NoteContactStep(EContactRouteReport::LugdunumCallback);
@@ -2316,16 +2337,13 @@ bool CUpDownClient::AwaitServerKeyForLugdunumCallback()
 	return true;
 }
 
-void CUpDownClient::RetryLugdunumCallbackAwaitingServerKey(uint64 now)
+void CUpDownClient::RetryLugdunumCallbackAwaitingServerKey()
 {
 	if (AwaitServerKeyForLugdunumCallback()) {
 		return;
 	}
-	// Every waiting source can send once the key arrives, so they go out at the server's pace.
-	if (theApp->serverconnect != nullptr && !theApp->serverconnect->TakeLugdunumCallbackRetrySlot(now)) {
-		return;
-	}
-	// The step's answer window starts when the request goes out, not when it was deferred.
+	// Every waiting source can send once the key arrives; the pacer holds back the ones over its
+	// pace. The step's answer window starts when the request goes out, not when it was deferred.
 	if (TrySendLugdunumNatCallbackRequest()) {
 		NoteContactStep(EContactRouteReport::LugdunumCallback);
 	}
@@ -2335,15 +2353,17 @@ bool CUpDownClient::ResendLugdunumNatCallbackRequest(uint64 now)
 {
 	// The reverse forward proves the request arrived, whether or not the dial it starts works.
 	if (!m_lugdunumCallbackRequest.ResendDue(now) || theApp->clientudp == nullptr ||
-		!theApp->clientudp->AwaitsLugdunumReverseCallback(GetUserIDHybrid())) {
+		!theApp->clientudp->AwaitsLugdunumReverseCallback(GetUserIDHybrid()) ||
+		!LugdunumRequestSlotReady(now)) {
 		return false;
 	}
-	if (theApp->serverconnect != nullptr && !theApp->serverconnect->TakeLugdunumCallbackRetrySlot(now)) {
+	const LugdunumNatTraversal::ERequestSend sent = SendLugdunumNatCallbackRequest(GetUserIDHybrid());
+	if (sent == LugdunumNatTraversal::ERequestSend::Paced) {
 		return false;
 	}
 	// Spent even when the copy cannot go out, so a source that cannot send stops trying.
 	m_lugdunumCallbackRequest.NoteResent(now);
-	if (!TrySendLugdunumNatCallbackRequest(GetUserIDHybrid())) {
+	if (sent != LugdunumNatTraversal::ERequestSend::Sent) {
 		return false;
 	}
 	// The same attempt, so not counted again; a reverse forward after the copy is still ours.
@@ -2366,7 +2386,7 @@ static_assert(NatServerHolePunch::kCallbackResendAfterMs * NatServerHolePunch::k
 void CUpDownClient::StartLowToLowContact()
 {
 #ifdef ENABLE_NATT_SERVER_COORDINATION
-	// Sent once per source: a DS_LOWTOLOWIP source is not asked again.
+	// Started once per source; RetryLowIdHolePunchRequest() sends what is held back or lost.
 	if (TrySendForeignNatCallbackRequest()) {
 		// The source is on another server, which wakes it for us.
 		NoteContactStep(EContactRouteReport::ForeignNatCallback);
@@ -2375,7 +2395,7 @@ void CUpDownClient::StartLowToLowContact()
 			m_lowIdHolePunchRequested = true;
 			NoteContactStep(EContactRouteReport::ServerHolePunch);
 		}
-	} else if (TrySendLugdunumNatCallbackRequest()) {
+	} else if (TrySendLugdunumNatCallbackRequest() || m_lugdunumCallbackHeldBack) {
 		NoteContactStep(EContactRouteReport::LugdunumCallback);
 	} else if (TrySendKadBuddyRendezvous()) {
 		NoteContactStep(EContactRouteReport::KadBuddy);
@@ -3359,6 +3379,7 @@ void CUpDownClient::ConnectionEstablished()
 	m_chainStart.Reset();
 #if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
 	m_holePunchFallback.Reset();
+	m_lugdunumCallbackHeldBack = false;
 #endif
 
 #ifdef __DEBUG__

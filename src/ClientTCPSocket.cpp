@@ -378,11 +378,11 @@ void CClientTCPSocket::Disconnect(const wxString &strReason)
 						theApp->clientudp->RecordLugdunumNatCallbackFailure(key);
 					}
 				},
-				[this, &failureKey](uint32 requester) {
-					if (theApp->clientudp == nullptr ||
+				[&failureKey](uint32) {
+					if (theApp->clientudp != nullptr &&
 						!theApp->clientudp->IsLugdunumCallbackRendezvousActive(
 							failureKey)) {
-						m_client->TrySendLugdunumNatCallbackRequest(requester);
+						theApp->clientudp->SendLugdunumNatCallbackRequest(failureKey);
 					}
 				},
 				answersOwnRequest);

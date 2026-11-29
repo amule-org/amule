@@ -61,6 +61,16 @@ struct CallbackRequest
 	std::uint32_t requesterId;
 };
 
+// What became of an OP_NAT_CALLBACKREQUEST we tried to send.
+enum class ERequestSend
+{
+	Sent,
+	//! The server's pacer had no slot: it can go with the next free one.
+	Paced,
+	//! ShouldRequestLugdunumNatCallback() refused it.
+	NotSent
+};
+
 // OP_NAT_CALLBACKREQUEST (0xA6) payload: Target ID, Requester ID, each a 4-byte little-endian
 // eD2k uint32. Sent from BaseClient.cpp under ENABLE_NATT_SERVER_COORDINATION (S6.3).
 inline std::array<std::uint8_t, 8> BuildCallbackRequest(const CallbackRequest &request)
@@ -381,6 +391,31 @@ public:
 
 	bool Complete(const CallbackFailureKey &key) { return m_pending.erase(key) != 0; }
 	bool IsActive(const CallbackFailureKey &key) const { return m_pending.find(key) != m_pending.end(); }
+	//! The pacer held back the reverse callback of @a key; it goes with a later free slot.
+	void OweReverse(const CallbackFailureKey &key)
+	{
+		const auto entry = m_pending.find(key);
+		if (entry != m_pending.end()) {
+			entry->second.reverseOwed = true;
+		}
+	}
+	void SettleReverse(const CallbackFailureKey &key)
+	{
+		const auto entry = m_pending.find(key);
+		if (entry != m_pending.end()) {
+			entry->second.reverseOwed = false;
+		}
+	}
+	std::vector<CallbackFailureKey> OwedReverses() const
+	{
+		std::vector<CallbackFailureKey> owed;
+		for (const auto &[key, pending] : m_pending) {
+			if (pending.reverseOwed) {
+				owed.push_back(key);
+			}
+		}
+		return owed;
+	}
 
 	std::vector<CallbackRendezvousAction> Tick(std::uint64_t nowMs)
 	{
@@ -417,6 +452,7 @@ private:
 		std::uint16_t udpPort;
 		std::uint64_t startedAtMs;
 		std::uint64_t nextKeepaliveAtMs = startedAtMs + KeepaliveIntervalMs;
+		bool reverseOwed = false;
 	};
 
 	std::map<CallbackFailureKey, Pending> m_pending;

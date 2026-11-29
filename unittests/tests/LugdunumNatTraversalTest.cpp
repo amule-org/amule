@@ -75,6 +75,33 @@ TEST(LugdunumNatTraversal, TheKeepaliveSkipsAnEndpointAPunchScheduleStillPunches
 	ASSERT_TRUE(rendezvous.IsActive(key));
 }
 
+TEST(LugdunumNatTraversal, AReverseThePacerHeldBackStaysOwedUntilSettled)
+{
+	CCallbackRendezvous rendezvous;
+	const CallbackFailureKey key{ 1, 2, 3, 0x0100007F, 4672 };
+	const CallbackFailureKey other{ 1, 2, 5, 0x0200007F, 4672 };
+	ASSERT_TRUE(rendezvous.Start(key, 0x0100007F, 4672, 0));
+	ASSERT_TRUE(rendezvous.Start(other, 0x0200007F, 4672, 0));
+	ASSERT_TRUE(rendezvous.OwedReverses().empty());
+
+	rendezvous.OweReverse(key);
+	// Owed only for a rendezvous that runs.
+	rendezvous.OweReverse(CallbackFailureKey{ 1, 2, 7, 0x0300007F, 4672 });
+	std::vector<CallbackFailureKey> owed = rendezvous.OwedReverses();
+	ASSERT_EQUALS(1, (int)owed.size());
+	ASSERT_TRUE(owed[0] == key);
+	rendezvous.SettleReverse(key);
+	ASSERT_TRUE(rendezvous.OwedReverses().empty());
+
+	// A hello or the end of the rendezvous ends the debt too.
+	rendezvous.OweReverse(key);
+	ASSERT_TRUE(rendezvous.Complete(key));
+	rendezvous.OweReverse(other);
+	ASSERT_EQUALS(1, (int)rendezvous.OwedReverses().size());
+	ASSERT_TRUE(rendezvous.Tick(CCallbackRendezvous::LifetimeMs).empty());
+	ASSERT_TRUE(rendezvous.OwedReverses().empty());
+}
+
 TEST(LugdunumNatTraversal, CallbackRendezvousExpiresAfterItsLifetime)
 {
 	CCallbackRendezvous rendezvous;

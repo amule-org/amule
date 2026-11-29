@@ -1476,6 +1476,10 @@ private:
 // which a server sends only while our last 0xA6 is recent: 15 to 23 s on eserver 17.15.
 constexpr std::uint64_t kCallbackResendAfterMs = 5'000;
 constexpr unsigned kMaxCallbackResends = 4;
+// Every 0xA6 to our server shares one ServerRequestPacer, which servers' per-requester limits
+// allow. Our own requests leave this many slots to the reverse callbacks, which a requester's
+// short UDP window waits on.
+constexpr std::uint32_t kLugdunumReverseReserve = 1;
 
 // A Lugdunum callback we requested for one source: the target dials us, so the requester sees the
 // success only as that source's hello. Kept on the source, which the hello attaches to.
@@ -1585,14 +1589,20 @@ constexpr std::uint64_t kForeignRequestRefillMs = 2'000;
 class ServerRequestPacer
 {
 public:
-	bool TryTake(std::uint64_t now)
+	//! Takes a slot, and leaves @a keep for requests that must not wait.
+	bool TryTake(std::uint64_t now, std::uint32_t keep = 0)
 	{
-		Refill(now);
-		if (m_tokens == 0) {
+		if (!Ready(now, keep)) {
 			return false;
 		}
 		--m_tokens;
 		return true;
+	}
+	//! TryTake() would take a slot; none is taken.
+	bool Ready(std::uint64_t now, std::uint32_t keep = 0)
+	{
+		Refill(now);
+		return m_tokens > keep;
 	}
 
 private:

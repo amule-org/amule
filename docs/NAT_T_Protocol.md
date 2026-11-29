@@ -787,13 +787,20 @@ runtime setting below:
   encrypted "the server way" (`CEncryptedDatagramSocket::EncryptSendServer`), to the server's
   `GetObfuscationPortUDP()`. It is hooked at the LowID-to-LowID decline in `TryToContact()`, so
   it is sent once per source: a `DS_LOWTOLOWIP` source is not asked again, apart from the copies
-  of a lost request below. Requests are not paced across sources; NeoMule does not pace them
-  either (each waits 3 s for a ping first). The one exception is a request held back only by the
-  missing server UDP key: the source is marked, the key recovered (see
-  [Missing server UDP key](#missing-server-udp-key)), and the download queue's `DS_LOWTOLOWIP`
-  pass, checking at most once per 30 s per source, sends that request once when the key arrives,
-  paced like cross-server requests (a burst of 5, then one every 2 s) since every waiting source
-  becomes sendable at once;
+  of a lost request below. A request held back only by the missing server UDP key: the source is
+  marked, the key recovered (see [Missing server UDP key](#missing-server-udp-key)), and the
+  download queue's `DS_LOWTOLOWIP` pass, checking at most once per 30 s per source, sends that
+  request once when the key arrives;
+- pacing: every `0xA6` (`OP_NAT_CALLBACKREQUEST`) to our server shares one pacer, reset at each
+  login (`CServerConnect::LugdunumRequestPacer()`, a `NatServerHolePunch::ServerRequestPacer`: a
+  burst of 5, then one every 2 s): our requests, their copies below, and the reverse callbacks we
+  send as a target. A server counts every `0xA6` a client sends, across all its targets, and drops
+  the ones over its limit with no answer: ed2k-server and JEmuleServer take a burst of 10, then
+  one a second, eNode-go 60 a minute; eserver's limit is not known. Our own requests and copies
+  leave the last slot to a reverse callback (`kLugdunumReverseReserve`), since a requester's short
+  UDP window waits on it. A request the pacer holds back counts as the contact's Lugdunum step and
+  goes from the `DS_LOWTOLOWIP` pass with the next free slot; a reverse it holds back goes from
+  the rendezvous tick. Either asks the pacer first, so it looks no server up while it waits;
 - resending a lost request: Lugdunum answers a request with no failure, unlike ed2k-server's `0x62`
   (`OP_LOWID_HOLEPUNCH_FAIL`), and the request is a single UDP datagram. So a request that brought
   neither the source's hello nor its reverse forward 5 s after it went out is taken as lost, and
@@ -823,7 +830,8 @@ runtime setting below:
   an aMule target does when it dials again on a copy of our request. Its requester is the target
   we asked about, which has our endpoint, so a reverse of the reverse would only make it dial again
   (`LugdunumNatTraversal::ShouldRequestReverseCallback()`). A dial that fails asks for the reverse
-  by the same rule, and only when its rendezvous no longer runs;
+  by the same rule, and only when its rendezvous no longer runs. Every reverse goes through the
+  pacer above, ahead of our own requests (`CClientUDPSocket::SendLugdunumNatCallbackRequest()`);
 - punches: just before either side dials, it punches the forwarded endpoint on the
   [punch schedule](#punch-schedule-and-port-sweep) (`RendezvousPath::LugdunumCallback`, with the
   forwarded hash when the forward carries one): every 100 ms for 0.5 s, then the port sweep under

@@ -1337,6 +1337,32 @@ TEST(NatServerHolePunch, ServerRequestPacerAllowsABurstThenOnePerRefill)
 	ASSERT_FALSE(pacer.TryTake(later));
 }
 
+// Our own Lugdunum requests leave the last slot to a reverse callback.
+TEST(NatServerHolePunch, ServerRequestPacerKeepsItsReserveForReverseCallbacks)
+{
+	const std::uint32_t reserve = kLugdunumReverseReserve;
+	ServerRequestPacer pacer;
+	// Asking takes nothing.
+	for (int asked = 0; asked < 10; ++asked) {
+		ASSERT_TRUE(pacer.Ready(1'000, reserve));
+	}
+	for (std::uint32_t sent = 0; sent < kForeignRequestBurst - reserve; ++sent) {
+		ASSERT_TRUE(pacer.TryTake(1'000, reserve));
+	}
+	ASSERT_FALSE(pacer.Ready(1'000, reserve));
+	ASSERT_FALSE(pacer.TryTake(1'000, reserve));
+	ASSERT_TRUE(pacer.Ready(1'000));
+	ASSERT_TRUE(pacer.TryTake(1'000));
+	ASSERT_FALSE(pacer.TryTake(1'000));
+
+	// One refill goes to the reserve, the next to our own requests.
+	ASSERT_FALSE(pacer.TryTake(1'000 + kForeignRequestRefillMs, reserve));
+	ASSERT_TRUE(pacer.Ready(1'000 + kForeignRequestRefillMs));
+	ASSERT_TRUE(pacer.TryTake(1'000 + 2 * kForeignRequestRefillMs, reserve));
+	ASSERT_FALSE(pacer.TryTake(1'000 + 2 * kForeignRequestRefillMs, reserve));
+	ASSERT_TRUE(pacer.TryTake(1'000 + 2 * kForeignRequestRefillMs));
+}
+
 TEST(NatServerHolePunch, EachPunchDueNamesThePathThatStartedItsSchedule)
 {
 	PunchScheduleSet schedules;
