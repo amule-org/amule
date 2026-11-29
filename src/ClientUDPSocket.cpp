@@ -2033,9 +2033,12 @@ bool CClientUDPSocket::DialNatCallbackPeer(const NatCallback::ForwardedCallback 
 	const NatCallback::EForwardedCallbackAction action = NatCallback::ChooseForwardedCallbackAction(
 		m_natCallbackRendezvous.IsActive(failureKey), IsNatCallbackCoolingDown(failureKey));
 	const std::uint64_t now = ::GetTickCount64();
+	// Only a dial spends the shared budget. A repeat starts no punch and no dial: it sends our 0xA6
+	// again, which the request pacer limits, and its rendezvous spent an action on its dial.
 	if (action == NatCallback::EForwardedCallbackAction::Ignore ||
 		m_natCallbackDuplicates.Seen(failureKey, now) ||
-		!connect->RendezvousActionLimiter().Admit(now)) {
+		(action == NatCallback::EForwardedCallbackAction::Dial &&
+			!connect->RendezvousActionLimiter().Admit(now))) {
 		return false;
 	}
 	m_natCallbackDuplicates.Record(failureKey, now);
