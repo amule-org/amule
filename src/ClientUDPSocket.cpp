@@ -1641,31 +1641,57 @@ uint32 CClientUDPSocket::SendServerWayObfuscated(
 #endif
 
 #if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+namespace
+{
+// What a rendezvous vouched for. The hash lets the dial use CAPS and QUIC
+// (TryServerVouchedLowIdUtpDial()); the crypt options let it be obfuscated from its first frame,
+// and a peer that requires obfuscation accept it. Set before AddClient(), so the client list indexes
+// the hash at once, as for OP_DIRECTCALLBACKREQ.
+void SetVouchedIdentity(
+	CUpDownClient &client, const NatServerHolePunch::Hash &hash, std::optional<std::uint8_t> cryptOptions)
+{
+	client.SetUserHash(CMD4Hash(hash.data()));
+	if (cryptOptions) {
+		client.SetConnectOptions(*cryptOptions, true, false);
+	}
+}
+
+//! A temporary dial client whose dial could not start.
+void DeleteTemporaryClient(CClientRef &ref)
+{
+	if (CUpDownClient *client = ref.GetClientChecked()) {
+		client->Safe_Delete();
+	}
+}
+} // namespace
+
+bool CClientUDPSocket::CanPunchRendezvous(uint32 ip)
+{
+	return Ok() && m_utp.IsAvailable() && IsRendezvousPeerAllowed(ip);
+}
+
+bool CClientUDPSocket::CanDialRendezvous(uint32 ip)
+{
+	return CanPunchRendezvous(ip) && !theApp->listensocket->TooManySockets();
+}
+
 bool CClientUDPSocket::DialRendezvousPeer(uint32 ip,
 	uint16 tcpPort,
 	uint16 udpPort,
 	const NatServerHolePunch::VouchedPeer &peer,
 	bool kadRendezvous)
 {
-	if (tcpPort == 0 || udpPort == 0 || !Ok() || !m_utp.IsAvailable() || !IsRendezvousPeerAllowed(ip) ||
-		theApp->listensocket->TooManySockets()) {
+	if (tcpPort == 0 || udpPort == 0 || !CanDialRendezvous(ip)) {
 		return false;
 	}
 	// This temporary client is not a download source. OP_HELLO, not server-supplied
 	// INFO fields, decides which existing LowID source the new stream belongs to.
 	CUpDownClient *client = new CUpDownClient(tcpPort, HybridIDOfIPv4(ip), 0, 0, nullptr, false, false);
-	// The server-vouched punch dial needs HasValidHash() for the CAPS probe and the QUIC
-	// selection in TryServerVouchedLowIdUtpDial(); set it before AddClient() so the client
-	// list indexes it immediately, matching the OP_DIRECTCALLBACKREQ pattern. An all-zero hash
-	// (a dial with no 0x61 in hand) is not a real one: skip the call rather than running the
-	// hash-list/chat-adoption machinery in SetUserHash() for nothing.
+	// An all-zero hash (a dial with no 0x61 in hand) is not a real one: skip it rather than running
+	// the hash-list/chat-adoption machinery in SetUserHash() for nothing. The crypt options come from
+	// a 30-byte 0x61.
 	if (peer.userHash != NatServerHolePunch::Hash{}) {
-		client->SetUserHash(CMD4Hash(peer.userHash.data()));
-		// The peer's crypt options from a 30-byte 0x61 let the dial be obfuscated from its SYN,
-		// and let a peer that requires obfuscation accept it.
-		if (peer.cryptOptions) {
-			client->SetConnectOptions(*peer.cryptOptions, true, false);
-		}
+		SetVouchedIdentity(*client, peer.userHash, peer.cryptOptions);
 	}
 	theApp->clientlist->AddClient(client);
 	CClientRef ref{ client CLIENT_DEBUGSTRING("Rendezvous dial") };
@@ -1673,9 +1699,7 @@ bool CClientUDPSocket::DialRendezvousPeer(uint32 ip,
 	client->MarkRendezvousDial(kadRendezvous);
 	const bool started = client->TryServerVouchedLowIdUtpDial();
 	if (!started) {
-		if (CUpDownClient *checked = ref.GetClientChecked()) {
-			checked->Safe_Delete();
-		}
+		DeleteTemporaryClient(ref);
 	}
 	return started;
 }
@@ -1957,7 +1981,7 @@ bool CClientUDPSocket::AnswerWakeWithKeepalive(const NatCallback::ForwardedCallb
 	if (server == nullptr ||
 		!NatCallback::ShouldDialForwardedCallback(
 			callback, server->IsNatCallbackActive(), thePrefs::IsNatCallbackEnabled()) ||
-		!Ok() || !m_utp.IsAvailable() || !IsRendezvousPeerAllowed(callback.seenIp)) {
+		!CanPunchRendezvous(callback.seenIp)) {
 		return false;
 	}
 	// A wake already waiting for this requester's 0x61 gets its 0x9F burst again, since the 0x9F is
@@ -2006,8 +2030,7 @@ bool CClientUDPSocket::DialNatCallbackPeer(const NatCallback::ForwardedCallback 
 	}
 	if (!NatCallback::ShouldDialForwardedCallback(
 		    callback, server->IsNatCallbackActive(), thePrefs::IsNatCallbackEnabled()) ||
-		!Ok() || !m_utp.IsAvailable() || !IsRendezvousPeerAllowed(callback.seenIp) ||
-		theApp->listensocket->TooManySockets()) {
+		!CanDialRendezvous(callback.seenIp)) {
 		return false;
 	}
 
@@ -2053,8 +2076,7 @@ bool CClientUDPSocket::DialNatCallbackPeer(const NatCallback::ForwardedCallback 
 	// Only the 27-byte forward carries a hash; a shorter one leaves the client HasValidHash()
 	// false, same as before, so CAPS/QUIC stay gated on an actually-known identity.
 	if (callback.hasObfuscation) {
-		client->SetUserHash(CMD4Hash(callback.userHash.data()));
-		client->SetConnectOptions(callback.obfuscationSettings, true, false);
+		SetVouchedIdentity(*client, callback.userHash, callback.obfuscationSettings);
 	}
 	theApp->clientlist->AddClient(client);
 	CClientRef ref{ client CLIENT_DEBUGSTRING("NAT callback dial") };
@@ -2084,11 +2106,7 @@ bool CClientUDPSocket::DialNatCallbackPeer(const NatCallback::ForwardedCallback 
 				m_natCallbackRendezvous.OweReverse(failureKey);
 			}
 		},
-		[&ref]() {
-			if (CUpDownClient *checked = ref.GetClientChecked()) {
-				checked->Safe_Delete();
-			}
-		},
+		[&ref]() { DeleteTemporaryClient(ref); },
 		ownRequest);
 	if (started) {
 		m_natCallbackRendezvous.Start(failureKey, target.ip, target.udpPort, ::GetTickCount64());

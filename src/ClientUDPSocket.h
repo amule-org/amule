@@ -379,6 +379,10 @@ private:
 	bool TryProcessForeignNatCallback(uint32 ip, uint8_t *buffer, size_t length);
 	void HandleHolePunch(uint32 host, uint16 port);
 	bool AnswerWakeWithKeepalive(const NatCallback::ForwardedCallback &callback);
+	//! Whether a rendezvous can punch @a ip now: the socket and uTP are up, and @a ip is an address
+	//! we may contact. A dial also needs room for its socket (CanDialRendezvous()).
+	bool CanPunchRendezvous(uint32 ip);
+	bool CanDialRendezvous(uint32 ip);
 	//! A forward for @a key while its rendezvous runs: the reverse callback goes again, if any.
 	void RepeatReverseNatCallback(const NatCallback::CallbackFailureKey &key);
 	void TickNatCallbackRendezvous();
