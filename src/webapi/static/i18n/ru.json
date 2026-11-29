@@ -1110,5 +1110,9 @@
   "prefs_opt_ipv6_advertising_always": "Всегда",
   "prefs_opt_ipv6_advertising_never": "Никогда",
   "prefs_field_connection_ip_versions": "Семейства адресов",
-  "prefs_field_connection_ipv6_advertising": "Объявлять мой адрес IPv6"
+  "prefs_field_connection_ipv6_advertising": "Объявлять мой адрес IPv6",
+  "downloads_peer_route_dial_ipv6": "прямое соединение IPv6",
+  "downloads_peer_route_kad_buddy_rendezvous": "рандеву с другом Kad",
+  "downloads_peer_conn_kad_buddy_rendezvous": "Рандеву с другом Kad",
+  "downloads_peer_conn_answered_kad_buddy_rendezvous": "Отвеченное рандеву с другом Kad"
 }

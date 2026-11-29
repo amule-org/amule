@@ -2086,6 +2086,11 @@ msgstr "Rezultati pretrage"
 
 #: src/DataToText.cpp
 #, fuzzy
+msgid "a direct IPv6 connection"
+msgstr "Aktivne veze"
+
+#: src/DataToText.cpp
+#, fuzzy
 msgid "a direct connection"
 msgstr "Aktivne veze"
 
@@ -2097,6 +2102,10 @@ msgstr ""
 #, fuzzy
 msgid "our server"
 msgstr "Odstrani servera"
+
+#: src/DataToText.cpp
+msgid "a Kad buddy rendezvous"
+msgstr ""
 
 #: src/DataToText.cpp
 msgid "the Kad buddy"
@@ -2180,6 +2189,14 @@ msgstr ""
 
 #: src/DataToText.cpp
 msgid "Answered Lugdunum callback"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Kad buddy rendezvous"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Answered Kad buddy rendezvous"
 msgstr ""
 
 #: src/DataToText.cpp

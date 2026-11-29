@@ -11,7 +11,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: es\n"
 "POT-Creation-Date: 2026-11-26 09:43+0100\n"
-"PO-Revision-Date: 2026-11-20 09:13+0000\n"
+"PO-Revision-Date: 2026-11-29 19:37+0000\n"
 "Last-Translator: Francisco José Juan Quintanilla <frnjjq@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Spanish <https://hosted.weblate.org/projects/amule/application-man-pages/es/>\n"
 "Language: es\n"
@@ -60,10 +60,8 @@ msgstr "NOMBRE"
 
 #. type: Plain text
 #: amule.1.in
-#, fuzzy
-#| msgid "amule - the all-platform eMule p2p client"
 msgid "amule - the all-platform P2P client for the eD2k and Kad networks"
-msgstr "amule - cliente p2p multiplataforma basado en eMule"
+msgstr "amule - el cliente P2P multiplataforma para las redes eD2k y Kad"
 
 #. type: SH
 #: amule.1.in amulecmd.1.in amuled.1.in amulegui.1.in ed2k.1.in
@@ -897,10 +895,8 @@ msgstr "Demonio aMule"
 
 #. type: Plain text
 #: amuled.1.in
-#, fuzzy
-#| msgid "amuled - the all-platform eMule p2p client - daemonized version"
 msgid "amuled - the all-platform P2P client for the eD2k and Kad networks - daemonized version"
-msgstr "amuled - el cliente p2p eMule multi-plataforma - versión en segundo plano"
+msgstr "amuled - el cliente P2P multiplataforma para las redes eD2k y Kad - versión demonio"
 
 #. type: Plain text
 #: amuled.1.in ../../src/utils/cas/docs/cas.1.in

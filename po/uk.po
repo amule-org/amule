@@ -2113,6 +2113,11 @@ msgstr "Здобутки пошуку"
 
 #: src/DataToText.cpp
 #, fuzzy
+msgid "a direct IPv6 connection"
+msgstr "Чинні з'єднання"
+
+#: src/DataToText.cpp
+#, fuzzy
 msgid "a direct connection"
 msgstr "Чинні з'єднання"
 
@@ -2124,6 +2129,10 @@ msgstr ""
 #, fuzzy
 msgid "our server"
 msgstr "Видалити сервер"
+
+#: src/DataToText.cpp
+msgid "a Kad buddy rendezvous"
+msgstr ""
 
 #: src/DataToText.cpp
 #, fuzzy
@@ -2215,6 +2224,14 @@ msgstr ""
 #, fuzzy
 msgid "Answered Lugdunum callback"
 msgstr "Успішно оновлено %s"
+
+#: src/DataToText.cpp
+msgid "Kad buddy rendezvous"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Answered Kad buddy rendezvous"
+msgstr ""
 
 #: src/DataToText.cpp
 #, fuzzy

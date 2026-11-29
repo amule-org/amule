@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-11-26 09:07+0000\n"
+"PO-Revision-Date: 2026-11-29 11:54+0000\n"
 "Last-Translator: Hosted Weblate user 54392 <hamburger2048@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/projects/amule/amule-application/zh_Hans/>\n"
 "Language: zh_CN\n"
@@ -2093,6 +2093,10 @@ msgid "Search Result"
 msgstr "搜索结果"
 
 #: src/DataToText.cpp
+msgid "a direct IPv6 connection"
+msgstr "IPv6 直连"
+
+#: src/DataToText.cpp
 msgid "a direct connection"
 msgstr "直接连接"
 
@@ -2103,6 +2107,10 @@ msgstr "直接回馈"
 #: src/DataToText.cpp
 msgid "our server"
 msgstr "我们的服务器"
+
+#: src/DataToText.cpp
+msgid "a Kad buddy rendezvous"
+msgstr "Kad 搭档密会"
 
 #: src/DataToText.cpp
 msgid "the Kad buddy"
@@ -2182,6 +2190,14 @@ msgstr "回应了直接 UDP 回馈"
 #: src/DataToText.cpp
 msgid "Answered Lugdunum callback"
 msgstr "回应了 Lugdunum 回馈"
+
+#: src/DataToText.cpp
+msgid "Kad buddy rendezvous"
+msgstr "Kad 搭档密会"
+
+#: src/DataToText.cpp
+msgid "Answered Kad buddy rendezvous"
+msgstr "回应了 Kad 搭档密会"
 
 #: src/DataToText.cpp
 msgid "proxy"
@@ -8710,12 +8726,12 @@ msgstr[1] "发现了 %u 个新的共享文件"
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Your %zu shared files need %u Kad source publish slots, but /eMule/KadMaxSourcePublishes in amule.conf allows %u. Some files will be republished late."
-msgstr ""
+msgstr "你的 %zu 共享文件需要 %u 个 Kad 源发布插槽，但 amule.conf 中的 /eMule/KadMaxSourcePublishes 只允许 %u 个。一些文件重新发布的时间会比预期来得晚。"
 
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Your %zu Kad keywords need %u keyword publish slots, but /eMule/KadMaxKeywordPublishes in amule.conf allows %u. Some keywords will be republished late."
-msgstr ""
+msgstr "你的 %zu Kad 关键词需要 %u 个关键词发布插槽，但 amule.conf 中的 /eMule/KadMaxKeywordPublishes 只允许 %u 个。一些关键词重新发布的时间会比预期来得晚。"
 
 #: src/SharedFileList.cpp
 #, c-format

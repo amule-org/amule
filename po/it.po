@@ -22,7 +22,7 @@ msgstr ""
 "Project-Id-Version: aMule 2.3.3\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-11-26 00:06+0000\n"
+"PO-Revision-Date: 2026-11-29 11:54+0000\n"
 "Last-Translator: Got3nks <got3nks@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Italian <https://hosted.weblate.org/projects/amule/amule-application/it/>\n"
 "Language: it\n"
@@ -2103,6 +2103,10 @@ msgid "Search Result"
 msgstr "Risultato della ricerca"
 
 #: src/DataToText.cpp
+msgid "a direct IPv6 connection"
+msgstr "una connessione diretta IPv6"
+
+#: src/DataToText.cpp
 msgid "a direct connection"
 msgstr "una connessione diretta"
 
@@ -2113,6 +2117,10 @@ msgstr "una callback diretta"
 #: src/DataToText.cpp
 msgid "our server"
 msgstr "il nostro server"
+
+#: src/DataToText.cpp
+msgid "a Kad buddy rendezvous"
+msgstr "un rendezvous con l'amico Kad"
 
 #: src/DataToText.cpp
 msgid "the Kad buddy"
@@ -2194,6 +2202,14 @@ msgstr "Risposta a callback UDP diretta"
 #: src/DataToText.cpp
 msgid "Answered Lugdunum callback"
 msgstr "Risposta a callback Lugdunum"
+
+#: src/DataToText.cpp
+msgid "Kad buddy rendezvous"
+msgstr "Rendezvous con l’amico Kad"
+
+#: src/DataToText.cpp
+msgid "Answered Kad buddy rendezvous"
+msgstr "Risposta a rendezvous con l’amico Kad"
 
 #: src/DataToText.cpp
 msgid "proxy"
@@ -8723,12 +8739,12 @@ msgstr[1] "Rilevati %u nuovi file condivisi"
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Your %zu shared files need %u Kad source publish slots, but /eMule/KadMaxSourcePublishes in amule.conf allows %u. Some files will be republished late."
-msgstr ""
+msgstr "I tuoi %zu file condivisi necessitano di %u slot di pubblicazione sorgente Kad, ma /eMule/KadMaxSourcePublishes in amule.conf ne consente %u. Alcuni file verranno ripubblicati tardivamente."
 
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Your %zu Kad keywords need %u keyword publish slots, but /eMule/KadMaxKeywordPublishes in amule.conf allows %u. Some keywords will be republished late."
-msgstr ""
+msgstr "Le tue %zu parole chiave Kad necessitano di %u slot di pubblicazione per le parole chiave, ma /eMule/KadMaxKeywordPublishes in amule.conf ne consente %u. Alcune parole chiave verranno ripubblicate tardivamente."
 
 #: src/SharedFileList.cpp
 #, c-format

@@ -2090,6 +2090,11 @@ msgid "Search Result"
 msgstr "Zoekresultaat"
 
 #: src/DataToText.cpp
+#, fuzzy
+msgid "a direct IPv6 connection"
+msgstr "een directe verbinding"
+
+#: src/DataToText.cpp
 msgid "a direct connection"
 msgstr "een directe verbinding"
 
@@ -2100,6 +2105,10 @@ msgstr "een directe terugroep"
 #: src/DataToText.cpp
 msgid "our server"
 msgstr "onze server"
+
+#: src/DataToText.cpp
+msgid "a Kad buddy rendezvous"
+msgstr ""
 
 #: src/DataToText.cpp
 msgid "the Kad buddy"
@@ -2179,6 +2188,15 @@ msgstr "Beantwoorde directe UDP-terugroep"
 #: src/DataToText.cpp
 msgid "Answered Lugdunum callback"
 msgstr "Beantwoorde Lugdunum-terugroep"
+
+#: src/DataToText.cpp
+msgid "Kad buddy rendezvous"
+msgstr ""
+
+#: src/DataToText.cpp
+#, fuzzy
+msgid "Answered Kad buddy rendezvous"
+msgstr "Beantwoorde Kad-buddy-terugroep"
 
 #: src/DataToText.cpp
 msgid "proxy"

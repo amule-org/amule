@@ -15,7 +15,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-11-26 00:06+0000\n"
+"PO-Revision-Date: 2026-11-29 11:54+0000\n"
 "Last-Translator: Andrei Stepanov <adem@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Russian <https://hosted.weblate.org/projects/amule/amule-application/ru/>\n"
 "Language: ru\n"
@@ -2112,6 +2112,10 @@ msgid "Search Result"
 msgstr "Результаты поиска"
 
 #: src/DataToText.cpp
+msgid "a direct IPv6 connection"
+msgstr "прямое соединение IPv6"
+
+#: src/DataToText.cpp
 msgid "a direct connection"
 msgstr "прямое соединение"
 
@@ -2122,6 +2126,10 @@ msgstr "прямой обратный вызов"
 #: src/DataToText.cpp
 msgid "our server"
 msgstr "наш сервер"
+
+#: src/DataToText.cpp
+msgid "a Kad buddy rendezvous"
+msgstr "рандеву с другом Kad"
 
 #: src/DataToText.cpp
 msgid "the Kad buddy"
@@ -2201,6 +2209,14 @@ msgstr "Отвеченный прямой обратный вызов UDP"
 #: src/DataToText.cpp
 msgid "Answered Lugdunum callback"
 msgstr "Отвеченный обратный вызов Lugdunum"
+
+#: src/DataToText.cpp
+msgid "Kad buddy rendezvous"
+msgstr "Рандеву с другом Kad"
+
+#: src/DataToText.cpp
+msgid "Answered Kad buddy rendezvous"
+msgstr "Отвеченное рандеву с другом Kad"
 
 #: src/DataToText.cpp
 msgid "proxy"
@@ -8784,12 +8800,12 @@ msgstr[2] "Обнаружено %u новых публикуемых файло�
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Your %zu shared files need %u Kad source publish slots, but /eMule/KadMaxSourcePublishes in amule.conf allows %u. Some files will be republished late."
-msgstr ""
+msgstr "Для ваших %zu публикуемых файлов требуется %u слотов публикации источников Kad, но параметр /eMule/KadMaxSourcePublishes в amule.conf допускает %u. Некоторые файлы будут опубликованы с опозданием."
 
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Your %zu Kad keywords need %u keyword publish slots, but /eMule/KadMaxKeywordPublishes in amule.conf allows %u. Some keywords will be republished late."
-msgstr ""
+msgstr "Для ваших %zu ключевых слов Kad требуется %u слотов публикации ключевых слов, но параметр /eMule/KadMaxKeywordPublishes в amule.conf допускает %u. Некоторые ключевые слова будут опубликованы с опозданием."
 
 #: src/SharedFileList.cpp
 #, c-format
