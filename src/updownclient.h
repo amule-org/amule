@@ -466,6 +466,9 @@ private:
 	//! is then being recovered. Sent once from RetryLowIdHolePunchRequest() when it arrives.
 	bool AwaitServerKeyForLugdunumCallback();
 	void RetryLugdunumCallbackAwaitingServerKey(uint64 now);
+	//! Sends the Lugdunum request again when PendingCallbackRequest::ResendDue() and no reverse
+	//! forward came. Whether a copy went out.
+	bool ResendLugdunumNatCallbackRequest(uint64 now);
 	bool m_lugdunumCallbackAwaitsServerKey = false;
 	uint64 m_nextAwaitedServerKeyCheck = 0;
 

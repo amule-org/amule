@@ -1404,7 +1404,9 @@ inline EConnectionOpener AcceptedRendezvousOpener(std::optional<RendezvousPath> 
 	return EConnectionOpener::AcceptedRendezvous;
 }
 // Targets we sent a Lugdunum callback request for. A callback naming one as its requester is the
-// reverse of our own request, whose attempt is already counted.
+// reverse of our own request, whose attempt is already counted. Every one within the window is: a
+// target may send its reverse again, as eMuleQt does every 5 s and an aMule target that dials again
+// on our copy does.
 class RequestedCallbackTargets
 {
 public:
@@ -1414,6 +1416,7 @@ public:
 		const auto same = Find(targetId);
 		if (same != m_entries.end()) {
 			same->notedAt = now;
+			same->answered = false;
 			return;
 		}
 		if (m_entries.size() >= kMaxPendingRendezvous) {
@@ -1421,6 +1424,7 @@ public:
 		}
 		m_entries.push_back({ targetId, now });
 	}
+	//! A callback from @a targetId is the reverse of our request: true for each one in the window.
 	bool Take(std::uint32_t targetId, std::uint64_t now)
 	{
 		Evict(now);
@@ -1428,8 +1432,15 @@ public:
 		if (match == m_entries.end()) {
 			return false;
 		}
-		m_entries.erase(match);
+		match->answered = true;
 		return true;
+	}
+	//! No reverse forward from @a targetId has answered our latest request for it yet.
+	bool Awaits(std::uint32_t targetId, std::uint64_t now) const
+	{
+		return std::any_of(m_entries.begin(), m_entries.end(), [targetId, now](const Entry &entry) {
+			return entry.targetId == targetId && !entry.answered && !Expired(entry, now);
+		});
 	}
 	std::size_t Size() const { return m_entries.size(); }
 
@@ -1438,7 +1449,12 @@ private:
 	{
 		std::uint32_t targetId;
 		std::uint64_t notedAt;
+		bool answered = false;
 	};
+	static bool Expired(const Entry &entry, std::uint64_t now)
+	{
+		return now >= entry.notedAt && now - entry.notedAt >= kRendezvousOutcomeTtlMs;
+	}
 	std::vector<Entry>::iterator Find(std::uint32_t targetId)
 	{
 		return std::find_if(m_entries.begin(), m_entries.end(), [targetId](const Entry &entry) {
@@ -1447,21 +1463,42 @@ private:
 	}
 	void Evict(std::uint64_t now)
 	{
-		const auto firstLive =
-			std::remove_if(m_entries.begin(), m_entries.end(), [now](const Entry &entry) {
-				return now >= entry.notedAt && now - entry.notedAt >= kRendezvousOutcomeTtlMs;
-			});
+		const auto firstLive = std::remove_if(m_entries.begin(),
+			m_entries.end(),
+			[now](const Entry &entry) { return Expired(entry, now); });
 		m_entries.erase(firstLive, m_entries.end());
 	}
 	std::vector<Entry> m_entries;
 };
+// Lugdunum answers no request with a failure, and the request is one UDP datagram. So one that
+// brought neither the source's hello nor its reverse forward this long after it went out is taken
+// as lost and sent again, as eMuleQt does. The copies also keep the reverse on the quick UDP 0xA7,
+// which a server sends only while our last 0xA6 is recent: 15 to 23 s on eserver 17.15.
+constexpr std::uint64_t kCallbackResendAfterMs = 5'000;
+constexpr unsigned kMaxCallbackResends = 4;
+
 // A Lugdunum callback we requested for one source: the target dials us, so the requester sees the
 // success only as that source's hello. Kept on the source, which the hello attaches to.
 class PendingCallbackRequest
 {
 public:
-	void NoteSent(std::uint64_t now) { m_sentAt = now; }
-	// True once for a hello within the window of the last request.
+	void NoteSent(std::uint64_t now)
+	{
+		m_sentAt = now;
+		m_resends = 0;
+	}
+	//! The last copy went out kCallbackResendAfterMs ago, with no hello since, and copies are left.
+	bool ResendDue(std::uint64_t now) const
+	{
+		return m_sentAt && m_resends < kMaxCallbackResends && now >= *m_sentAt &&
+		       now - *m_sentAt >= kCallbackResendAfterMs;
+	}
+	void NoteResent(std::uint64_t now)
+	{
+		m_sentAt = now;
+		++m_resends;
+	}
+	// True once for a hello within the window of the last copy.
 	bool TakeAnswered(std::uint64_t now)
 	{
 		const std::optional<std::uint64_t> sentAt = std::exchange(m_sentAt, std::nullopt);
@@ -1470,6 +1507,7 @@ public:
 
 private:
 	std::optional<std::uint64_t> m_sentAt;
+	unsigned m_resends = 0;
 };
 
 // Cross-server NAT callback (ed2k-server 0.9.86): a client asks the server of a LowID source on

@@ -1720,6 +1720,11 @@ void CClientUDPSocket::NoteLugdunumCallbackRequested(uint32 targetId)
 	m_requestedCallbackTargets.Note(targetId, ::GetTickCount64());
 }
 
+bool CClientUDPSocket::AwaitsLugdunumReverseCallback(uint32 targetId) const
+{
+	return m_requestedCallbackTargets.Awaits(targetId, ::GetTickCount64());
+}
+
 bool CClientUDPSocket::SendForeignNatCallbackRequest(CServer *server,
 	uint32 targetId,
 	uint8_t ourCrypt,

@@ -907,14 +907,65 @@ TEST(NatServerHolePunch, ACallbackRequestIsAnsweredOnceWithinItsWindow)
 	ASSERT_FALSE(request.TakeAnswered(1000 + kRendezvousOutcomeTtlMs));
 }
 
+TEST(NatServerHolePunch, AnUnansweredCallbackRequestIsSentAgainEvery5sFourTimesAtMost)
+{
+	PendingCallbackRequest request;
+	ASSERT_FALSE(request.ResendDue(kCallbackResendAfterMs));
+	request.NoteSent(100);
+	ASSERT_EQUALS((std::uint64_t)5'000, kCallbackResendAfterMs);
+	ASSERT_EQUALS(4u, kMaxCallbackResends);
+	std::uint64_t last = 100;
+	for (unsigned copy = 0; copy < kMaxCallbackResends; ++copy) {
+		// Each copy waits as long again, from the one before.
+		ASSERT_FALSE(request.ResendDue(last + kCallbackResendAfterMs - 1));
+		ASSERT_TRUE(request.ResendDue(last + kCallbackResendAfterMs));
+		last += kCallbackResendAfterMs;
+		request.NoteResent(last);
+	}
+	ASSERT_EQUALS((std::uint64_t)20'100, last);
+	ASSERT_FALSE(request.ResendDue(1'000'000));
+	// A new request starts its own copies.
+	request.NoteSent(2'000'000);
+	ASSERT_TRUE(request.ResendDue(2'000'000 + kCallbackResendAfterMs));
+}
+
+TEST(NatServerHolePunch, TheSourcesHelloEndsTheResends)
+{
+	PendingCallbackRequest request;
+	request.NoteSent(0);
+	request.NoteResent(kCallbackResendAfterMs);
+	// The answer window runs from the last copy.
+	ASSERT_TRUE(request.TakeAnswered(kCallbackResendAfterMs + kRendezvousOutcomeTtlMs - 1));
+	ASSERT_FALSE(request.ResendDue(kCallbackResendAfterMs * 3));
+}
+
+TEST(NatServerHolePunch, AReverseForwardEndsTheWaitForIt)
+{
+	RequestedCallbackTargets targets;
+	ASSERT_FALSE(targets.Awaits(7, 0));
+	targets.Note(7, 0);
+	ASSERT_TRUE(targets.Awaits(7, 10));
+	ASSERT_FALSE(targets.Awaits(8, 10));
+	ASSERT_TRUE(targets.Take(7, 10));
+	ASSERT_FALSE(targets.Awaits(7, 10));
+	// A new request waits for its own reverse.
+	targets.Note(7, 20);
+	ASSERT_TRUE(targets.Awaits(7, 30));
+	targets.Note(9, 0);
+	ASSERT_TRUE(targets.Awaits(9, kRendezvousOutcomeTtlMs - 1));
+	ASSERT_FALSE(targets.Awaits(9, kRendezvousOutcomeTtlMs));
+}
+
 TEST(NatServerHolePunch, ACallbackFromATargetWeAskedAboutIsTheReverseOfOurRequest)
 {
 	RequestedCallbackTargets targets;
 	targets.Note(7, 0);
 	ASSERT_FALSE(targets.Take(8, 10));
 	ASSERT_TRUE(targets.Take(7, 10));
-	// Taken once: a second callback from it is a new rendezvous.
-	ASSERT_FALSE(targets.Take(7, 20));
+	// The target sends its reverse again: that copy is ours too, not a new requester's.
+	ASSERT_TRUE(targets.Take(7, 5'000));
+	ASSERT_FALSE(targets.Awaits(7, 5'000));
+	ASSERT_FALSE(targets.Take(7, kRendezvousOutcomeTtlMs));
 }
 
 TEST(NatServerHolePunch, ARequestedTargetExpires)

@@ -786,13 +786,31 @@ runtime setting below:
   SupportsObfuscationUDP()`), `BaseClient.cpp` sends one request from the client UDP socket,
   encrypted "the server way" (`CEncryptedDatagramSocket::EncryptSendServer`), to the server's
   `GetObfuscationPortUDP()`. It is hooked at the LowID-to-LowID decline in `TryToContact()`, so
-  it is sent at most once per source: a `DS_LOWTOLOWIP` source is not asked again. Requests are
-  not paced across sources; NeoMule does not pace them either (each waits 3 s for a ping first).
-  The one exception is a request held back only by the missing server UDP key: the source is
-  marked, the key recovered (see [Missing server UDP key](#missing-server-udp-key)), and the
-  download queue's `DS_LOWTOLOWIP` pass, checking at most once per 30 s per source, sends that
-  request once when the key arrives, paced like cross-server requests (a burst of 5, then one
-  every 2 s) since every waiting source becomes sendable at once;
+  it is sent once per source: a `DS_LOWTOLOWIP` source is not asked again, apart from the copies
+  of a lost request below. Requests are not paced across sources; NeoMule does not pace them
+  either (each waits 3 s for a ping first). The one exception is a request held back only by the
+  missing server UDP key: the source is marked, the key recovered (see
+  [Missing server UDP key](#missing-server-udp-key)), and the download queue's `DS_LOWTOLOWIP`
+  pass, checking at most once per 30 s per source, sends that request once when the key arrives,
+  paced like cross-server requests (a burst of 5, then one every 2 s) since every waiting source
+  becomes sendable at once;
+- resending a lost request: Lugdunum answers a request with no failure, unlike ed2k-server's `0x62`
+  (`OP_LOWID_HOLEPUNCH_FAIL`), and the request is a single UDP datagram. So a request that brought
+  neither the source's hello nor its reverse forward 5 s after it went out is taken as lost, and
+  the download queue's `DS_LOWTOLOWIP` pass sends it again, every 5 s, at most four times
+  (`NatServerHolePunch::PendingCallbackRequest`,
+  `CUpDownClient::ResendLugdunumNatCallbackRequest()`). eMuleQt resends the same way, every 5 s,
+  until the reverse forward comes. The copies also keep the server's quick path open: a server
+  forwards the target's reverse to us as a UDP `0xA7` (`OP_NAT_CALLBACKREQUESTED_UDP`) only while
+  our last `0xA6` (`OP_NAT_CALLBACKREQUEST`) is recent (20 s on ed2k-server and JEmuleServer, 19 s
+  on eNode-go; eNode-go's notes measured 15 to 23 s on eserver 17.15), and otherwise as a TCP
+  `0x37` (`OP_NAT_CALLBACKREQUESTED`). eserver can also hold its `0x37` to the target for up to
+  12 s. An aMule target drops a copy that comes within 10 s of the one it acted on (its
+  duplicate window, below), and acts on a later one, which also sends its reverse again. A reverse
+  forward we dial proves the request arrived, so it ends the copies whether or not that dial works
+  (`RequestedCallbackTargets::Awaits()`). The copies count no new attempt, and each restarts the
+  step's 60 s answer window. The target's 10-minute failure cooldown below is unchanged: a target
+  whose dial to us failed drops the copies too;
 - receiving `0xA7` server-way on the client UDP socket: `ClientUDPSocket.cpp` tries a pending crypt-ping challenge first and then the established server key (`ServerUdpReceiveKeys()` in `UdpObfuscationPolicy.h`, which `CServerUDPSocket::OnPacketReceived` uses too), and dispatches only after successful decryption; `0x37` on the server TCP link uses the same callback action. With the runtime opt-in and uTP build gate, either opcode starts a temporary dial to the observed IP/UDP port, except on a server where the hole-punch extension is active: there a `0x37`, and a `0xA7` with requester ID 0, are a wake (see [Hole-punch extension](#hole-punch-extension-ed2k-server-0985)). The dial uses QUIC when the forward carries a user hash and [Sender behavior](#sender-behavior) allows it, otherwise uTP. The requester ID is a routing hint; a forwarded hash is the expected identity for CAPS/QUIC, while `OP_HELLO` still decides which source the stream attaches to. A zero requester ID still permits this dial but forbids another callback request after failure;
 - reverse callback: right after that dial goes out, the target sends its own `0xA6`
   (`OP_NAT_CALLBACKREQUEST`) naming the requester, so the server forwards the target's endpoint to
@@ -800,8 +818,10 @@ runtime setting below:
   towards the requester when the requester's dial comes. Behind most NATs the target's first dial
   cannot get in, so a wait before the request (3 s in earlier versions) only loses time. No reverse
   is asked for a forward with requester ID 0, or for a forward that answers our own request
-  (`NatServerHolePunch::RequestedCallbackTargets`): its requester is the target we asked about,
-  which has our endpoint already, and a reverse of the reverse would only make it dial again
+  (`NatServerHolePunch::RequestedCallbackTargets`). Every forward from that target within 60 s of
+  our latest request does, since a target may send its reverse again: eMuleQt does every 5 s, and
+  an aMule target does when it dials again on a copy of our request. Its requester is the target
+  we asked about, which has our endpoint, so a reverse of the reverse would only make it dial again
   (`LugdunumNatTraversal::ShouldRequestReverseCallback()`). A dial that fails asks for the reverse
   by the same rule, and only when its rendezvous no longer runs;
 - punches: just before either side dials, it punches the forwarded endpoint on the

@@ -169,6 +169,8 @@ public:
 		bool countAttempt = true);
 	//! Statistics: we sent a Lugdunum callback request for this target, which counted the attempt.
 	void NoteLugdunumCallbackRequested(uint32 targetId);
+	//! No reverse forward from @a targetId has answered our latest request for it yet.
+	bool AwaitsLugdunumReverseCallback(uint32 targetId) const;
 	//! Statistics: a verified hello on a stream to or from a rendezvous peer, on either side.
 	//! Returns whether it completed a rendezvous, which was then counted.
 	bool NoteRendezvousHello(uint32 ip, const std::array<std::uint8_t, 16> &peerHash);

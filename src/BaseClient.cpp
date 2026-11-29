@@ -2247,6 +2247,10 @@ void CUpDownClient::RetryLowIdHolePunchRequest()
 		m_nextAwaitedServerKeyCheck = now + NatServerHolePunch::kAwaitedServerKeyCheckMs;
 		RetryLugdunumCallbackAwaitingServerKey(now);
 	}
+	if (m_lastContactRoute == EContactRouteReport::LugdunumCallback &&
+		ResendLugdunumNatCallbackRequest(now)) {
+		return;
+	}
 	if (!m_lowIdHolePunchRequested && TrySendLowIdHolePunchRequest()) {
 		m_lowIdHolePunchRequested = true;
 		NoteContactStep(EContactRouteReport::ServerHolePunch);
@@ -2327,8 +2331,35 @@ void CUpDownClient::RetryLugdunumCallbackAwaitingServerKey(uint64 now)
 	}
 }
 
+bool CUpDownClient::ResendLugdunumNatCallbackRequest(uint64 now)
+{
+	// The reverse forward proves the request arrived, whether or not the dial it starts works.
+	if (!m_lugdunumCallbackRequest.ResendDue(now) || theApp->clientudp == nullptr ||
+		!theApp->clientudp->AwaitsLugdunumReverseCallback(GetUserIDHybrid())) {
+		return false;
+	}
+	if (theApp->serverconnect != nullptr && !theApp->serverconnect->TakeLugdunumCallbackRetrySlot(now)) {
+		return false;
+	}
+	// Spent even when the copy cannot go out, so a source that cannot send stops trying.
+	m_lugdunumCallbackRequest.NoteResent(now);
+	if (!TrySendLugdunumNatCallbackRequest(GetUserIDHybrid())) {
+		return false;
+	}
+	// The same attempt, so not counted again; a reverse forward after the copy is still ours.
+	theApp->clientudp->NoteLugdunumCallbackRequested(GetUserIDHybrid());
+	NoteContactStep(EContactRouteReport::LugdunumCallback);
+	AddDebugLogLineN(logClient,
+		CFormat("No answer to the Lugdunum callback request for source %u: sent it again") %
+			GetUserIDHybrid());
+	return true;
+}
+
 static_assert(kNatStepAnswerWindowMs == NatServerHolePunch::kRendezvousOutcomeTtlMs,
 	"a NAT-T step explains a connection for as long as its rendezvous does");
+static_assert(NatServerHolePunch::kCallbackResendAfterMs * NatServerHolePunch::kMaxCallbackResends <
+		      kNatStepAnswerWindowMs,
+	"every copy of a Lugdunum request goes out within the step's answer window");
 #endif
 #endif
 
