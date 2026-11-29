@@ -565,7 +565,7 @@ tick), so an idle schedule costs no wakeups.
   It is also dropped when the peer's hello arrives on a uTP or QUIC stream
   (`NoteRendezvousHello()`), which ends the schedules that vouched for the hello's hash, or else a
   lone schedule of that address that vouched for none. Last, it expires with the expected endpoint
-  it was derived from, 30 s after the `0x61` (`NatServerHolePunch::kExpectedEndpointTtlMs`).
+  it was derived from, 30 s after the `0x61` (`NatPunch::kExpectedEndpointTtlMs`).
   Dropping it changes nothing about what the peer may make us do: a punch from another port still
   redials there, as above;
 - one port at a time: some mobile NATs keep one port per remote address, the last one sent to, and

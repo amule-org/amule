@@ -23,7 +23,9 @@
 
 #include <muleunit/test.h>
 
+#include "NatCallback.h"
 #include "NatServerHolePunch.h"
+#include "UploadCallbackPolicy.h" // Needed for kUploadCallbackForeignTargetShare
 
 #include <algorithm>
 #include <map>

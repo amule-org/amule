@@ -29,8 +29,6 @@
 #ifdef ENABLE_NAT_TRAVERSAL
 #include "ArchSpecific.h"
 #include "NatPunch.h"
-#include "NatCallback.h"          // Needed for ParseForwardedCallback
-#include "SourceRoutePolicy.h"    // Needed for EConnectionOpener
 #include "NetworkFunctions.h"     // Needed for IsLowID
 #include "UdpObfuscationPolicy.h" // Needed for ServerWayUdpReady, AwaitsServerKey
 #include "include/protocol/Protocols.h"

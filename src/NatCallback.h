@@ -34,7 +34,6 @@
 #include "NetworkFunctions.h"                        // Needed for IsLowID
 #include "NatPunch.h"                                // Needed for the rendezvous outcome bounds
 #include "ServerIdChange.h"                          // Needed for IdChangeFields
-#include "UploadCallbackPolicy.h"                    // Needed for the shared target budget
 #include "UdpObfuscationPolicy.h"                    // Needed for ServerWayUdpReady, AwaitsServerKey
 #include "include/protocol/ed2k/Client2Server/TCP.h" // Needed for SRV_TCPFLG_NAT_CALLBACK
 #include "include/protocol/ed2k/Client2Server/UDP.h" // Needed for SRV_UDPFLG_FOREIGN_NAT_CALLBACK

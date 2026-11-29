@@ -64,7 +64,7 @@
 #include "KadBuddyIdLayout.h"         // Needed for IsKadCallbackRetryDue
 #include "NatRendezvousPolicy.h"      // Needed for SKadEndpoint
 #ifdef ENABLE_NAT_TRAVERSAL
-#include "NatServerHolePunch.h" // Needed for callback request policy
+#include "NatServerHolePunch.h" // Needed for HolePunchFallback
 #include "NatCallback.h"
 #endif
 #include "SessionTrafficStats.h" // Needed for AMULE_SESSION_TRAFFIC_STATS

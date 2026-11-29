@@ -47,7 +47,7 @@ class CServer;
 #if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 #include "NatCallback.h"
 #include "NatRendezvousPolicy.h" // Needed for CServedRendezvousGate
-#include "NatServerHolePunch.h"  // Needed for VouchedPeer
+#include "NatPunch.h"            // Needed for VouchedPeer, RendezvousPath
 #endif
 
 #ifdef AMULE_UTP_TRANSPORT
