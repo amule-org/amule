@@ -123,6 +123,13 @@ that hash is not all zero.
 selects the frame. The constants are defined in
 [`src/include/protocol/Protocols.h`](../src/include/protocol/Protocols.h).
 
+A uTP frame (`0x00`, `OP_NATT_FRAME_UTP`) or QUIC frame (`0x01`, `OP_NATT_FRAME_QUIC`) carries
+at most 1222 bytes. With the envelope and the 8-byte obfuscation header, the UDP payload then
+fits the IPv6 minimum link, 1232 bytes. aMule asks its QUIC peer for the same with the
+`max_udp_payload_size` transport parameter. aMule's UDP socket sets no DF, so Path MTU Discovery
+would accept a larger size whose packets pass only by fragmenting, and a path that drops some
+fragments, as some mobile networks do, would then lose that share of every packet.
+
 ## EAQC payload layout
 
 All offsets below are relative to the first byte after the type byte. Integers

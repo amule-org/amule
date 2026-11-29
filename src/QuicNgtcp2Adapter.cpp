@@ -70,7 +70,11 @@ bool ParseInitialMetadata(const uint8_t *data, size_t length, CQuicInitialMetada
 	return true;
 }
 
-constexpr size_t kMaxUdpPayload = 1452;
+// The largest QUIC datagram we send, and the largest we ask the peer to send. With the 2-byte
+// envelope and the 8-byte obfuscation header it fits the IPv6 minimum link (1280 - 40 - 8 = 1232
+// bytes of UDP), as uTP's does (UtpUdpMtu()). Our UDP socket sets no DF, so PMTUD's probes pass by
+// fragmenting, and a path that then drops some fragments loses that share of every larger packet.
+constexpr size_t kMaxUdpPayload = 1222;
 constexpr int kMaxFlushPacketsPerCall = 16;
 // Without these, handle_expiry() never ends a connection on its own, and a peer that goes
 // silent would hold its admission slot permanently.
@@ -1478,9 +1482,11 @@ private:
 	{
 		ngtcp2_settings settings = {};
 		ngtcp2_settings_default(&settings);
-		// Flush() writes into a kMaxUdpPayload-sized stack buffer; keep ngtcp2 from ever trying
-		// to hand it back a larger packet, which PMTUD could otherwise grow towards over time.
+		// Every packet at kMaxUdpPayload, the size of Flush()'s stack buffer. Without the shaping
+		// flag ngtcp2 sends 1200 until PMTUD finds more, and there is nothing above it to find.
 		settings.max_tx_udp_payload_size = kMaxUdpPayload;
+		settings.no_tx_udp_payload_size_shaping = 1;
+		settings.no_pmtud = 1;
 		settings.max_stream_window = CQuicSocketTransport::kMaxReadWindow;
 		settings.max_window = CQuicSocketTransport::kMaxReadWindow;
 		// ngtcp2_settings_default() leaves this at UINT64_MAX (no timeout): the deadline is
