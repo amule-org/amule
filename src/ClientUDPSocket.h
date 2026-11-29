@@ -173,7 +173,7 @@ public:
 	//! Returns whether it completed a rendezvous, which was then counted.
 	bool NoteRendezvousHello(uint32 ip, const std::array<std::uint8_t, 16> &peerHash);
 	//! A uTP stream, a QUIC CAPS request we answer or a QUIC handshake from @a ip:@a port reached
-	//! us: it ends the punch schedule there as a punch from that port does.
+	//! us: PunchScheduleSet::CancelDialIn().
 	void NoteRendezvousDialIn(uint32 ip, uint16 port);
 	//! Asks a LowID source's own server, not ours, to wake it (ed2k-server 0.9.86). False when our
 	//! per-server limit, a pending request or the target's cooldown holds it back.

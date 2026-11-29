@@ -868,13 +868,9 @@ public:
 	//! last one we sent to. @a punch: punch @a port now, first, when it is a schedule's endpoint.
 	void Hold(const IPv4 &peerIP, std::uint16_t port, std::uint64_t now, std::uint64_t holdMs, bool punch)
 	{
-		const bool scheduled =
-			std::any_of(m_entries.begin(), m_entries.end(), [&](const Entry &entry) {
-				return entry.peerIP == peerIP &&
-				       (entry.udpPort == port || std::find(entry.knownPorts.begin(),
-									 entry.knownPorts.end(),
-									 port) != entry.knownPorts.end());
-			});
+		const bool scheduled = std::any_of(m_entries.begin(),
+			m_entries.end(),
+			[&](const Entry &entry) { return entry.peerIP == peerIP && Names(entry, port); });
 		if (!scheduled) {
 			return;
 		}
@@ -941,6 +937,20 @@ public:
 			m_entries.erase(match);
 		}
 	}
+	//! A uTP stream or a QUIC handshake from @a peerIP:@a port reached us. It ends the schedules
+	//! that name that port, or whose last punch went there: the peer may have come through it, and
+	//! the next step would close it. Unlike a punch in Cancel(), any other port ends nothing: an
+	//! incoming stream is much more often another user behind the same address.
+	void CancelDialIn(const IPv4 &peerIP, std::uint16_t port)
+	{
+		m_entries.erase(std::remove_if(m_entries.begin(),
+					m_entries.end(),
+					[&](const Entry &entry) {
+						return entry.peerIP == peerIP &&
+						       (Names(entry, port) || entry.lastPort == port);
+					}),
+			m_entries.end());
+	}
 	// A hello names its peer, so it ends that peer's schedules at the address. Without one that
 	// carries its hash, it ends only a lone schedule that vouched for no hash.
 	void CancelPeer(const IPv4 &peerIP, const Hash &peerHash)
@@ -983,6 +993,9 @@ public:
 					item->port,
 					entry.path,
 					entry.sweep != Sweep::Refused });
+				if (item->kind != PunchDue::SweepStart) {
+					entry.lastPort = item->port;
+				}
 			}
 			entry.due.erase(entry.due.begin(), firstPending);
 			if (entry.sweep == Sweep::Refused) {
@@ -1038,7 +1051,17 @@ private:
 		//! The known ports it has steps for, whether sent yet or not.
 		std::vector<std::uint16_t> knownPorts;
 		Sweep sweep = Sweep::Undecided;
+		//! Where its last punch went: behind a NAT that keeps one port per address, the only
+		//! other port the peer can reach us from.
+		std::uint16_t lastPort = 0;
 	};
+	//! Its endpoint or one of its known ports.
+	static bool Names(const Entry &entry, std::uint16_t port)
+	{
+		return entry.udpPort == port ||
+		       std::find(entry.knownPorts.begin(), entry.knownPorts.end(), port) !=
+			       entry.knownPorts.end();
+	}
 	void Evict(std::uint64_t now)
 	{
 		m_entries.erase(std::remove_if(m_entries.begin(),

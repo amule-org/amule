@@ -537,9 +537,11 @@ tick), so an idle schedule costs no wakeups.
   that endpoint;
 - stop early: a schedule is dropped when a punch arrives from its address and port, or from any
   port of an address that has only this schedule (`CClientUDPSocket::HandleLowIdHolePunch()`). A
-  uTP stream we accept, a QUIC CAPS request we answer or a QUIC handshake packet from that address
-  ends it the same way (`NoteRendezvousDialIn()`): it may have come through on a swept port, which
-  the next step would close.
+  uTP stream we accept, a QUIC CAPS request we answer or a QUIC handshake packet ends it when it
+  comes from the schedule's endpoint, one of its known ports, or the port its last punch went to
+  (`PunchScheduleSet::CancelDialIn()`): the peer may have come through a swept port, which the next
+  step would close. From any other port of the address it ends nothing, unlike a punch: an
+  incoming stream is much more often another user behind the same address.
   It is also dropped when the peer's hello arrives on a uTP or QUIC stream
   (`NoteRendezvousHello()`), which ends the schedules that vouched for the hello's hash, or else a
   lone schedule of that address that vouched for none. Last, it expires with the expected endpoint

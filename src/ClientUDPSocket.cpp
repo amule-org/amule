@@ -1820,9 +1820,7 @@ void CClientUDPSocket::NoteRendezvousDialIn(uint32 ip, uint16 port)
 {
 	NatServerHolePunch::IPv4 source{};
 	PokeUInt32(source.data(), ip);
-	// It may have come through on a swept port, which the next step would close: a send there
-	// holds nothing.
-	m_lowIdHolePunchSchedules.Cancel(source, port);
+	m_lowIdHolePunchSchedules.CancelDialIn(source, port);
 }
 
 bool CClientUDPSocket::NoteRendezvousHello(uint32 ip, const std::array<std::uint8_t, 16> &peerHash)

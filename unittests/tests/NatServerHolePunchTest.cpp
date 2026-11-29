@@ -1778,6 +1778,41 @@ TEST(NatServerHolePunch, ASendToAPortNoScheduleNamesHoldsNothing)
 	ASSERT_TRUE(TakeDue(schedules, kPortSweepOffsetMs)[0].kind == PunchDue::SweepStart);
 }
 
+TEST(NatServerHolePunch, ADialInEndsOnlyTheScheduleItCameThrough)
+{
+	PunchScheduleSet schedules;
+	const IPv4 peer{ { 192, 0, 2, 14 } };
+	schedules.Start(peer, 4'000, 0, RendezvousPath::KadRequester, std::nullopt, { 4'100 });
+	// Up to the sweep's first step, after the known port's: its port, 4'001, was punched last.
+	TakeDue(schedules, kPortSweepOffsetMs + kPortSweepStepMs);
+	// Unlike a punch, a stream from another port of the address ends nothing.
+	schedules.CancelDialIn(peer, 5'000);
+	ASSERT_EQUALS((std::size_t)1, schedules.Size());
+	schedules.CancelDialIn(peer, 4'001);
+	ASSERT_EQUALS((std::size_t)0, schedules.Size());
+
+	// Its endpoint and its known ports end it at any time.
+	schedules.Start(peer, 4'000, 0, RendezvousPath::KadRequester, std::nullopt, { 4'100 });
+	schedules.CancelDialIn(peer, 4'100);
+	ASSERT_EQUALS((std::size_t)0, schedules.Size());
+	schedules.Start(peer, 4'000, 0, RendezvousPath::KadRequester, std::nullopt, { 4'100 });
+	schedules.CancelDialIn(peer, 4'000);
+	ASSERT_EQUALS((std::size_t)0, schedules.Size());
+}
+
+TEST(NatServerHolePunch, ADialInFromAPortSweptEarlierEndsNothing)
+{
+	PunchScheduleSet schedules;
+	const IPv4 peer{ { 192, 0, 2, 15 } };
+	schedules.Start(peer, 4'000, 0, RendezvousPath::ServerPunch);
+	// Two steps: 4'001, then 3'999, punched last.
+	TakeDue(schedules, kPortSweepOffsetMs + kPortSweepStepMs);
+	schedules.CancelDialIn(peer, 4'001);
+	ASSERT_EQUALS((std::size_t)1, schedules.Size());
+	schedules.CancelDialIn(peer, 3'999);
+	ASSERT_EQUALS((std::size_t)0, schedules.Size());
+}
+
 TEST(NatServerHolePunch, AReplacingScheduleSweepsOnTheAdmissionItTakesOverOnce)
 {
 	const auto refuse = [](const IPv4 &, RendezvousPath) { return false; };
