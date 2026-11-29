@@ -125,6 +125,15 @@ TEST(LugdunumNatTraversal, OnlyAForwardFromAnotherRequesterAsksForTheReverse)
 	ASSERT_FALSE(ShouldRequestReverseCallback(0x12345679, true));
 }
 
+TEST(LugdunumNatTraversal, AForwardForARunningRendezvousRepeatsTheReverseWithoutADial)
+{
+	ASSERT_TRUE(ChooseForwardedCallbackAction(false, false) == EForwardedCallbackAction::Dial);
+	ASSERT_TRUE(ChooseForwardedCallbackAction(true, false) == EForwardedCallbackAction::RepeatReverse);
+	// Its dial failed, but the requester still has not reached us.
+	ASSERT_TRUE(ChooseForwardedCallbackAction(true, true) == EForwardedCallbackAction::RepeatReverse);
+	ASSERT_TRUE(ChooseForwardedCallbackAction(false, true) == EForwardedCallbackAction::Ignore);
+}
+
 TEST(LugdunumNatTraversal, AFailedDialAnsweringOurOwnRequestAsksNoReverse)
 {
 	const CallbackFailureKey key{ 0x0A000001, 4661, 0x12345679, 0xC0000201, 4662 };

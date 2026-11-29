@@ -158,6 +158,8 @@ public:
 	//! Forgets the punches the server paths owe; the sweep budget is kept, so a server cannot buy
 	//! more sweeps by dropping us.
 	void ResetLowIdHolePunchSchedules();
+	//! Dials the forwarded endpoint, unless ChooseForwardedCallbackAction() says otherwise.
+	//! Returns whether a dial started.
 	bool DialLugdunumNatCallbackPeer(const LugdunumNatTraversal::ForwardedCallback &callback);
 	//! A TCP 0x37 forward: a wake answered with our keepalive when ShouldAnswerWakeWithKeepalive()
 	//! says so, anywhere else Lugdunum's callback, dialled at once.
@@ -378,6 +380,8 @@ private:
 	bool TryProcessForeignNatCallback(uint32 ip, uint8_t *buffer, size_t length);
 	void HandleLowIdHolePunch(uint32 host, uint16 port);
 	bool AnswerWakeWithKeepalive(const LugdunumNatTraversal::ForwardedCallback &callback);
+	//! A forward for @a key while its rendezvous runs: the reverse callback goes again, if any.
+	void RepeatLugdunumReverseCallback(const LugdunumNatTraversal::CallbackFailureKey &key);
 	void TickLugdunumCallbackRendezvous();
 #endif
 #endif

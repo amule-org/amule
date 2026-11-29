@@ -2020,11 +2020,19 @@ bool CClientUDPSocket::DialLugdunumNatCallbackPeer(const LugdunumNatTraversal::F
 	const LugdunumNatTraversal::CallbackFailureKey failureKey{
 		server->GetIP(), server->GetPort(), callback.requesterId, target.ip, target.udpPort
 	};
-	if (IsLugdunumNatCallbackCoolingDown(failureKey) ||
+	const LugdunumNatTraversal::EForwardedCallbackAction action =
+		LugdunumNatTraversal::ChooseForwardedCallbackAction(
+			m_lugdunumCallbackRendezvous.IsActive(failureKey),
+			IsLugdunumNatCallbackCoolingDown(failureKey));
+	if (action == LugdunumNatTraversal::EForwardedCallbackAction::Ignore ||
 		!m_lugdunumCallbackActions.Admit(failureKey, ::GetTickCount64())) {
 		return false;
 	}
 	ExpectNatTPeer(target.ip, target.udpPort, callback.hasObfuscation ? &callback.userHash : nullptr);
+	if (action == LugdunumNatTraversal::EForwardedCallbackAction::RepeatReverse) {
+		RepeatLugdunumReverseCallback(failureKey);
+		return false;
+	}
 	// Punched before the dial, as on the other paths. This replaces the schedule of a wake that no
 	// 0x61 answered, or of an earlier dial, so the two never run for one peer. Its admitted sweep
 	// carries over: it ran before the requester had our endpoint, which this dial's reverse brings.
@@ -2090,6 +2098,23 @@ bool CClientUDPSocket::DialLugdunumNatCallbackPeer(const LugdunumNatTraversal::F
 		}
 	}
 	return started;
+}
+
+void CClientUDPSocket::RepeatLugdunumReverseCallback(const LugdunumNatTraversal::CallbackFailureKey &key)
+{
+	const bool ownRequest = m_requestedCallbackTargets.Take(key.requesterId, ::GetTickCount64());
+	if (!LugdunumNatTraversal::ShouldRequestReverseCallback(key.requesterId, ownRequest)) {
+		return;
+	}
+	AddDebugLogLineN(logClientUDP,
+		CFormat("Lugdunum forward from requester %u while our rendezvous with it runs: no second "
+			"dial, the reverse goes again") %
+			key.requesterId);
+	if (SendLugdunumNatCallbackRequest(key) == LugdunumNatTraversal::ERequestSend::Paced) {
+		m_lugdunumCallbackRendezvous.OweReverse(key);
+	} else {
+		m_lugdunumCallbackRendezvous.SettleReverse(key);
+	}
 }
 
 void CClientUDPSocket::HandleLowIdHolePunch(uint32 host, uint16 port)

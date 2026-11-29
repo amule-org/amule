@@ -465,6 +465,25 @@ inline bool ShouldDialForwardedCallback(
 	       callback.seenUdpPort != 0;
 }
 
+enum class EForwardedCallbackAction
+{
+	Dial,
+	//! No dial: the reverse callback goes again, and the rendezvous punches on.
+	RepeatReverse,
+	Ignore
+};
+
+// A rendezvous that still runs has its dial in flight, or punches waiting for the requester's: a
+// second dial to that endpoint would make the requester's SYN ambiguous, which is refused. Its
+// requester asking again means our reverse was lost, so it goes again, failure cooldown or not.
+inline EForwardedCallbackAction ChooseForwardedCallbackAction(bool rendezvousRuns, bool coolingDown)
+{
+	if (rendezvousRuns) {
+		return EForwardedCallbackAction::RepeatReverse;
+	}
+	return coolingDown ? EForwardedCallbackAction::Ignore : EForwardedCallbackAction::Dial;
+}
+
 // A failed dial asks for the reverse callback when ShouldRequestReverseCallback() allows it.
 template <typename RecordFailure, typename RequestCallback>
 bool HandleCallbackDialFailure(const CallbackFailureKey &key,
