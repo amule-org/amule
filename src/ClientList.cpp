@@ -45,7 +45,7 @@
 #include <algorithm>
 #include <cstring>
 #if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
-#include "LugdunumNatTraversal.h" // Needed for verified callback failure clearing
+#include "NatCallback.h" // Needed for verified callback failure clearing
 #endif
 #include "DownloadQueue.h"  // Needed for CDownloadQueue
 #include "UploadQueue.h"    // Needed for CUploadQueue
@@ -471,25 +471,23 @@ bool CClientList::AttachToAlreadyKnown(
 			outgoingSynCandidate != tocheck) {
 			bool candidateMatchesHello = false;
 #if defined(ENABLE_NATT_SERVER_COORDINATION)
-			if (outgoingSynCandidate->IsLugdunumCallbackDial()) {
-				const LugdunumNatTraversal::CallbackFailureKey failureKey =
-					outgoingSynCandidate->GetLugdunumCallbackFailureKey();
-				candidateMatchesHello =
-					LugdunumNatTraversal::ShouldClearCallbackFailureAfterHello(
-						failureKey, found_client->GetUserIDHybrid());
+			if (outgoingSynCandidate->IsNatCallbackDial()) {
+				const NatCallback::CallbackFailureKey failureKey =
+					outgoingSynCandidate->GetNatCallbackFailureKey();
+				candidateMatchesHello = NatCallback::ShouldClearCallbackFailureAfterHello(
+					failureKey, found_client->GetUserIDHybrid());
 				if (candidateMatchesHello) {
-					LugdunumNatTraversal::ClearCallbackFailureAfterHello(failureKey,
+					NatCallback::ClearCallbackFailureAfterHello(failureKey,
 						found_client->GetUserIDHybrid(),
-						[this](const LugdunumNatTraversal::CallbackFailureKey &key) {
+						[this](const NatCallback::CallbackFailureKey &key) {
 							if (theApp->clientudp != nullptr) {
-								theApp->clientudp
-									->ClearLugdunumNatCallbackFailure(
-										key);
+								theApp->clientudp->ClearNatCallbackFailure(
+									key);
 							}
 						});
-					LugdunumNatTraversal::CallbackFailureKey ignoredKey{};
+					NatCallback::CallbackFailureKey ignoredKey{};
 					bool ignoredOwnRequest = false;
-					outgoingSynCandidate->TakeLugdunumCallbackRequestOnFailure(
+					outgoingSynCandidate->TakeNatCallbackRequestOnFailure(
 						ignoredKey, ignoredOwnRequest);
 				}
 			}

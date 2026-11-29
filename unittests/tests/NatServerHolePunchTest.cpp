@@ -148,7 +148,7 @@ TEST(NatServerHolePunch, PreservesUnknownReasonsAndOpcodeNamespaces)
 }
 
 // ed2k-server 0.9.84 announces OP_LOWID_HOLEPUNCH_REQUEST with 0x20000 and always sets it
-// (flags 0x205DD). Lugdunum's 0x1000 and the IPv6 bits must not be read as that support.
+// (flags 0x205DD). The NAT callback's 0x1000 and the IPv6 bits must not be read as that support.
 TEST(NatServerHolePunch, OnlyAServerWithTheHolePunchFlagAcceptsRequests)
 {
 	ASSERT_TRUE(ServerAcceptsHolePunchRequest(0x000205DDu));
@@ -648,7 +648,7 @@ TEST(NatServerHolePunch, OnlyAServerWithThePunchWakeFlagWaitsForTheWakeKeepalive
 
 TEST(NatServerHolePunch, AnEnodeServerWaitsForTheWakeKeepaliveInItsUdpWordOnly)
 {
-	// eNode-go: Lugdunum's callback in both words, the extension in the UDP word only.
+	// eNode-go: the NAT callback in both words, the extension in the UDP word only.
 	ASSERT_TRUE(ServerWaitsForWakeKeepalive(0x1000, 0x1000 | 0x100000));
 	// Lugdunum's UDP word has no 0x100000.
 	ASSERT_FALSE(ServerWaitsForWakeKeepalive(0x1000, 0x17FB));
@@ -657,7 +657,7 @@ TEST(NatServerHolePunch, AnEnodeServerWaitsForTheWakeKeepaliveInItsUdpWordOnly)
 TEST(NatServerHolePunch, AnnouncesTheWakeKeepaliveOnlyWithBothServerPathsAndUtp)
 {
 	ASSERT_TRUE(ShouldAnnounceWakeKeepalive(true, true, true));
-	// The extension wakes the target with Lugdunum's 0x37, which only that path serves.
+	// The extension wakes the target with the NAT callback's 0x37, which only that path serves.
 	ASSERT_FALSE(ShouldAnnounceWakeKeepalive(true, false, true));
 	ASSERT_FALSE(ShouldAnnounceWakeKeepalive(false, true, true));
 	ASSERT_FALSE(ShouldAnnounceWakeKeepalive(true, true, false));
@@ -736,7 +736,7 @@ TEST(NatServerHolePunch, OnlyAServerThatRunsTheLowIdPunchWakesWithARequesterId)
 	ASSERT_TRUE(ShouldAnswerWakeWithKeepalive(true, 0, false));
 	// ed2k-server: a 0x37 with a requester ID can be a 0x60 wake, so it waits for the 0x61.
 	ASSERT_TRUE(ShouldAnswerWakeWithKeepalive(true, 6204633, true));
-	// eNode-go runs no 0x60: the same 0x37 is a Lugdunum callback, dialled at once.
+	// eNode-go runs no 0x60: the same 0x37 is a NAT callback, dialled at once.
 	ASSERT_FALSE(ShouldAnswerWakeWithKeepalive(true, 6204633, false));
 	// Without an active wake keepalive every 0x37 is dialled.
 	ASSERT_FALSE(ShouldAnswerWakeWithKeepalive(false, 0, true));
@@ -808,7 +808,7 @@ TEST(NatServerHolePunch, EachRendezvousCountsOneAttemptPerPathAndPeer)
 	// A resend or a second notice for the same peer is the same rendezvous.
 	ASSERT_FALSE(outcomes.NoteAttempt(RendezvousPath::ServerPunch, 1, FilledHash(1), 10));
 	ASSERT_TRUE(outcomes.NoteAttempt(RendezvousPath::ServerPunch, 2, FilledHash(2), 10));
-	ASSERT_TRUE(outcomes.NoteAttempt(RendezvousPath::LugdunumCallback, 1, std::nullopt, 10));
+	ASSERT_TRUE(outcomes.NoteAttempt(RendezvousPath::NatCallback, 1, std::nullopt, 10));
 }
 
 TEST(NatServerHolePunch, AHelloFromTheRendezvousPeerIsOneSuccessOnItsPath)
@@ -835,8 +835,8 @@ TEST(NatServerHolePunch, AHelloWithAnotherHashIsNotTheRendezvousPeer)
 TEST(NatServerHolePunch, ARendezvousWithoutAHashMatchesByAddress)
 {
 	RendezvousOutcomes outcomes;
-	outcomes.NoteAttempt(RendezvousPath::LugdunumCallback, 1, std::nullopt, 0);
-	ASSERT_TRUE(outcomes.TakeSuccess(1, FilledHash(7), 10) == RendezvousPath::LugdunumCallback);
+	outcomes.NoteAttempt(RendezvousPath::NatCallback, 1, std::nullopt, 0);
+	ASSERT_TRUE(outcomes.TakeSuccess(1, FilledHash(7), 10) == RendezvousPath::NatCallback);
 }
 
 TEST(NatServerHolePunch, AnUnansweredRendezvousExpires)
@@ -858,8 +858,8 @@ TEST(NatServerHolePunch, AnAcceptedStreamIsNamedByItsLatestRendezvous)
 	ASSERT_TRUE(opener(1, 0) == EConnectionOpener::AcceptedRendezvous);
 	outcomes.NoteAttempt(RendezvousPath::KadBuddy, 1, FilledHash(1), 0);
 	ASSERT_TRUE(opener(1, 10) == EConnectionOpener::AcceptedKadRendezvous);
-	outcomes.NoteAttempt(RendezvousPath::LugdunumCallback, 1, std::nullopt, 20);
-	ASSERT_TRUE(opener(1, 30) == EConnectionOpener::AcceptedLugdunumRendezvous);
+	outcomes.NoteAttempt(RendezvousPath::NatCallback, 1, std::nullopt, 20);
+	ASSERT_TRUE(opener(1, 30) == EConnectionOpener::AcceptedNatCallbackRendezvous);
 	outcomes.NoteAttempt(RendezvousPath::ServerPunch, 2, FilledHash(2), 20);
 	ASSERT_TRUE(opener(2, 30) == EConnectionOpener::AcceptedRendezvous);
 	// Once the rendezvous is over, it no longer explains a stream.
@@ -889,10 +889,10 @@ TEST(NatServerHolePunch, TwoPeersBehindOneAddressAreTwoRendezvous)
 TEST(NatServerHolePunch, AHelloPrefersTheRendezvousThatNamedItsHash)
 {
 	RendezvousOutcomes outcomes;
-	outcomes.NoteAttempt(RendezvousPath::LugdunumCallback, 1, std::nullopt, 0);
+	outcomes.NoteAttempt(RendezvousPath::NatCallback, 1, std::nullopt, 0);
 	outcomes.NoteAttempt(RendezvousPath::ServerPunch, 1, FilledHash(2), 0);
 	ASSERT_TRUE(outcomes.TakeSuccess(1, FilledHash(2), 10) == RendezvousPath::ServerPunch);
-	ASSERT_TRUE(outcomes.TakeSuccess(1, FilledHash(3), 10) == RendezvousPath::LugdunumCallback);
+	ASSERT_TRUE(outcomes.TakeSuccess(1, FilledHash(3), 10) == RendezvousPath::NatCallback);
 }
 
 TEST(NatServerHolePunch, ACallbackRequestIsAnsweredOnceWithinItsWindow)
@@ -1337,16 +1337,16 @@ TEST(NatServerHolePunch, ServerRequestPacerAllowsABurstThenOnePerRefill)
 	ASSERT_FALSE(pacer.TryTake(later));
 }
 
-// Our own Lugdunum requests leave the last slot to a reverse callback.
+// Our own NAT callback requests leave the last slot to a reverse callback.
 TEST(NatServerHolePunch, ServerRequestPacerKeepsItsReserveForReverseCallbacks)
 {
-	const std::uint32_t reserve = kLugdunumReverseReserve;
-	ServerRequestPacer pacer = MakeLugdunumRequestPacer();
+	const std::uint32_t reserve = kNatCallbackReverseReserve;
+	ServerRequestPacer pacer = MakeNatCallbackRequestPacer();
 	// Asking takes nothing.
 	for (int asked = 0; asked < 10; ++asked) {
 		ASSERT_TRUE(pacer.Ready(1'000, reserve));
 	}
-	for (std::uint32_t sent = 0; sent < kLugdunumRequestBurst - reserve; ++sent) {
+	for (std::uint32_t sent = 0; sent < kNatCallbackRequestBurst - reserve; ++sent) {
 		ASSERT_TRUE(pacer.TryTake(1'000, reserve));
 	}
 	ASSERT_FALSE(pacer.Ready(1'000, reserve));
@@ -1356,37 +1356,37 @@ TEST(NatServerHolePunch, ServerRequestPacerKeepsItsReserveForReverseCallbacks)
 	ASSERT_FALSE(pacer.TryTake(1'000));
 
 	// One refill goes to the reserve, the next to our own requests.
-	ASSERT_FALSE(pacer.TryTake(1'000 + kLugdunumRequestRefillMs, reserve));
-	ASSERT_TRUE(pacer.Ready(1'000 + kLugdunumRequestRefillMs));
-	ASSERT_TRUE(pacer.TryTake(1'000 + 2 * kLugdunumRequestRefillMs, reserve));
-	ASSERT_FALSE(pacer.TryTake(1'000 + 2 * kLugdunumRequestRefillMs, reserve));
-	ASSERT_TRUE(pacer.TryTake(1'000 + 2 * kLugdunumRequestRefillMs));
+	ASSERT_FALSE(pacer.TryTake(1'000 + kNatCallbackRequestRefillMs, reserve));
+	ASSERT_TRUE(pacer.Ready(1'000 + kNatCallbackRequestRefillMs));
+	ASSERT_TRUE(pacer.TryTake(1'000 + 2 * kNatCallbackRequestRefillMs, reserve));
+	ASSERT_FALSE(pacer.TryTake(1'000 + 2 * kNatCallbackRequestRefillMs, reserve));
+	ASSERT_TRUE(pacer.TryTake(1'000 + 2 * kNatCallbackRequestRefillMs));
 }
 
 // A copy leaves one more slot than a first request, so a source not asked yet goes first.
 TEST(NatServerHolePunch, ServerRequestPacerServesFirstRequestsBeforeCopies)
 {
-	ServerRequestPacer pacer = MakeLugdunumRequestPacer();
-	while (pacer.TryTake(1'000, kLugdunumReverseReserve)) {
+	ServerRequestPacer pacer = MakeNatCallbackRequestPacer();
+	while (pacer.TryTake(1'000, kNatCallbackReverseReserve)) {
 	}
-	std::uint64_t now = 1'000 + kLugdunumRequestRefillMs;
-	ASSERT_FALSE(pacer.Ready(now, kLugdunumResendReserve));
-	ASSERT_TRUE(pacer.TryTake(now, kLugdunumReverseReserve));
+	std::uint64_t now = 1'000 + kNatCallbackRequestRefillMs;
+	ASSERT_FALSE(pacer.Ready(now, kNatCallbackResendReserve));
+	ASSERT_TRUE(pacer.TryTake(now, kNatCallbackReverseReserve));
 
 	// With no first request waiting, the second refill lets the copy go.
-	now += kLugdunumRequestRefillMs;
-	ASSERT_FALSE(pacer.Ready(now, kLugdunumResendReserve));
-	now += kLugdunumRequestRefillMs;
-	ASSERT_TRUE(pacer.TryTake(now, kLugdunumResendReserve));
-	ASSERT_FALSE(pacer.Ready(now, kLugdunumResendReserve));
-	ASSERT_TRUE(pacer.Ready(now, kLugdunumReverseReserve));
+	now += kNatCallbackRequestRefillMs;
+	ASSERT_FALSE(pacer.Ready(now, kNatCallbackResendReserve));
+	now += kNatCallbackRequestRefillMs;
+	ASSERT_TRUE(pacer.TryTake(now, kNatCallbackResendReserve));
+	ASSERT_FALSE(pacer.Ready(now, kNatCallbackResendReserve));
+	ASSERT_TRUE(pacer.Ready(now, kNatCallbackReverseReserve));
 }
 
 // ed2k-server's and JEmuleServer's bucket per requester: a burst of 10, then one a second. Taking
 // every slot, our pace leaves it a request to spare, for jitter.
-TEST(NatServerHolePunch, LugdunumRequestPacerStaysWithinTheStrictestServerLimit)
+TEST(NatServerHolePunch, NatCallbackRequestPacerStaysWithinTheStrictestServerLimit)
 {
-	ServerRequestPacer pacer = MakeLugdunumRequestPacer();
+	ServerRequestPacer pacer = MakeNatCallbackRequestPacer();
 	// In thousandths of a request, refilled each millisecond.
 	std::uint64_t serverLevel = 10'000;
 	unsigned sent = 0;
@@ -1400,7 +1400,7 @@ TEST(NatServerHolePunch, LugdunumRequestPacerStaysWithinTheStrictestServerLimit)
 			++sent;
 		}
 	}
-	ASSERT_EQUALS(kLugdunumRequestBurst + 59, sent);
+	ASSERT_EQUALS(kNatCallbackRequestBurst + 59, sent);
 }
 
 TEST(NatServerHolePunch, EachPunchDueNamesThePathThatStartedItsSchedule)
@@ -1431,7 +1431,7 @@ TEST(NatServerHolePunch, SeparateSweepBudgetsDoNotSpendEachOther)
 	}
 	const IPv4 next{ { 203, 0, 113, 1 } };
 	ASSERT_FALSE(SweepBudgetFor(RendezvousPath::KadBuddy, server, kad, requester).Admit(next, 1'001));
-	for (const RendezvousPath path : { RendezvousPath::ServerPunch, RendezvousPath::LugdunumCallback }) {
+	for (const RendezvousPath path : { RendezvousPath::ServerPunch, RendezvousPath::NatCallback }) {
 		ASSERT_TRUE(&SweepBudgetFor(path, server, kad, requester) == &server);
 	}
 	ASSERT_TRUE(&SweepBudgetFor(RendezvousPath::KadRequester, server, kad, requester) == &requester);
@@ -1998,26 +1998,26 @@ TEST(NatServerHolePunch, DroppingAnEndpointLeavesTheOtherSchedulesAtTheAddress)
 	ASSERT_TRUE(TakeDue(schedules, 0)[0].udpPort == 5'000);
 }
 
-// The Lugdunum keepalive asks this, so it never lands in the middle of a step.
+// The NAT callback keepalive asks this, so it never lands in the middle of a step.
 TEST(NatServerHolePunch, AScheduleRunsUntilItsLastPunch)
 {
 	PunchScheduleSet schedules;
 	const IPv4 peer{ { 192, 0, 2, 4 } };
-	schedules.Start(peer, 4'662, 0, RendezvousPath::LugdunumCallback);
+	schedules.Start(peer, 4'662, 0, RendezvousPath::NatCallback);
 	ASSERT_TRUE(schedules.Runs(peer, 4'662));
 	ASSERT_FALSE(schedules.Runs(peer, 4'663));
 	ASSERT_FALSE(schedules.Runs({ { 192, 0, 2, 5 } }, 4'662));
 	ASSERT_FALSE(TakeDue(schedules, 10'000).empty());
 	ASSERT_FALSE(schedules.Runs(peer, 4'662));
 
-	schedules.Start(peer, 4'662, 20'000, RendezvousPath::LugdunumCallback);
+	schedules.Start(peer, 4'662, 20'000, RendezvousPath::NatCallback);
 	schedules.DropEndpoint(peer, 4'662);
 	ASSERT_FALSE(schedules.Runs(peer, 4'662));
 }
 
-// A Lugdunum dial 5 s into a wake's sweep: the requester could punch only after the dial's
+// A NAT callback dial 5 s into a wake's sweep: the requester could punch only after the dial's
 // reverse, so the dial sweeps on the wake's admission.
-TEST(NatServerHolePunch, ALugdunumDialSweepsOnTheAdmissionOfTheScheduleItReplaces)
+TEST(NatServerHolePunch, ANatCallbackDialSweepsOnTheAdmissionOfTheScheduleItReplaces)
 {
 	const auto refuse = [](const IPv4 &, RendezvousPath) { return false; };
 	const auto sweptPorts = [](const std::vector<PunchDue> &owed) {
@@ -2032,7 +2032,7 @@ TEST(NatServerHolePunch, ALugdunumDialSweepsOnTheAdmissionOfTheScheduleItReplace
 	schedules.Start(peer,
 		4'662,
 		5'000,
-		RendezvousPath::LugdunumCallback,
+		RendezvousPath::NatCallback,
 		std::nullopt,
 		{},
 		schedules.TransferableSweep(peer, 4'662));
@@ -2044,7 +2044,7 @@ TEST(NatServerHolePunch, ALugdunumDialSweepsOnTheAdmissionOfTheScheduleItReplace
 	schedules.Start(peer,
 		4'662,
 		21'000,
-		RendezvousPath::LugdunumCallback,
+		RendezvousPath::NatCallback,
 		std::nullopt,
 		{},
 		schedules.TransferableSweep(peer, 4'662));
@@ -2052,7 +2052,7 @@ TEST(NatServerHolePunch, ALugdunumDialSweepsOnTheAdmissionOfTheScheduleItReplace
 	schedules.Start(peer,
 		4'662,
 		21'100,
-		RendezvousPath::LugdunumCallback,
+		RendezvousPath::NatCallback,
 		std::nullopt,
 		{},
 		schedules.TransferableSweep(peer, 4'662));
@@ -2106,21 +2106,20 @@ TEST(NatServerHolePunch, ARefusedSweepSpendsNeitherBudget)
 	ASSERT_FALSE(budget.Admit({ { 10, 0, 1, 200 } }, 20));
 }
 
-TEST(NatServerHolePunch, AFailedHolePunchFallsBackToTheLugdunumCallbackOnce)
+TEST(NatServerHolePunch, AFailedHolePunchFallsBackToTheNatCallbackOnce)
 {
 	using NatServerHolePunch::kHolePunchFallbackMs;
-	using NatServerHolePunch::ShouldFallBackToLugdunumCallback;
+	using NatServerHolePunch::ShouldFallBackToNatCallback;
 	const std::uint64_t sentAt = 1'000'000;
-	ASSERT_FALSE(
-		ShouldFallBackToLugdunumCallback(true, false, sentAt, sentAt + kHolePunchFallbackMs - 1));
-	ASSERT_TRUE(ShouldFallBackToLugdunumCallback(true, false, sentAt, sentAt + kHolePunchFallbackMs));
-	ASSERT_FALSE(ShouldFallBackToLugdunumCallback(true, true, sentAt, sentAt + kHolePunchFallbackMs));
-	ASSERT_FALSE(ShouldFallBackToLugdunumCallback(false, false, sentAt, sentAt + kHolePunchFallbackMs));
+	ASSERT_FALSE(ShouldFallBackToNatCallback(true, false, sentAt, sentAt + kHolePunchFallbackMs - 1));
+	ASSERT_TRUE(ShouldFallBackToNatCallback(true, false, sentAt, sentAt + kHolePunchFallbackMs));
+	ASSERT_FALSE(ShouldFallBackToNatCallback(true, true, sentAt, sentAt + kHolePunchFallbackMs));
+	ASSERT_FALSE(ShouldFallBackToNatCallback(false, false, sentAt, sentAt + kHolePunchFallbackMs));
 	// A clock before the send, as after a wrap, waits rather than firing.
-	ASSERT_FALSE(ShouldFallBackToLugdunumCallback(true, false, sentAt, sentAt - 1));
+	ASSERT_FALSE(ShouldFallBackToNatCallback(true, false, sentAt, sentAt - 1));
 }
 
-TEST(NatServerHolePunch, TheLugdunumFallbackIsReArmedByANewPunch)
+TEST(NatServerHolePunch, TheNatCallbackFallbackIsReArmedByANewPunch)
 {
 	HolePunchFallback fallback;
 	ASSERT_FALSE(fallback.IsDue(1'000'000));
@@ -2203,10 +2202,10 @@ TEST(NatServerHolePunch, AServerLoginEndsTheServerSchedulesButNotTheKadBuddys)
 {
 	PunchScheduleSet schedules;
 	const IPv4 server{ { 192, 0, 2, 1 } };
-	const IPv4 lugdunum{ { 192, 0, 2, 2 } };
+	const IPv4 callback{ { 192, 0, 2, 2 } };
 	const IPv4 kad{ { 192, 0, 2, 3 } };
 	schedules.Start(server, 4'662, 0, RendezvousPath::ServerPunch);
-	schedules.Start(lugdunum, 4'662, 0, RendezvousPath::LugdunumCallback);
+	schedules.Start(callback, 4'662, 0, RendezvousPath::NatCallback);
 	schedules.Start(kad, 4'662, 0, RendezvousPath::KadBuddy);
 	schedules.ClearServerPaths();
 	ASSERT_EQUALS((std::size_t)1, schedules.Size());

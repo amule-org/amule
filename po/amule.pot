@@ -2057,7 +2057,7 @@ msgid "a server hole punch"
 msgstr ""
 
 #: src/DataToText.cpp
-msgid "a Lugdunum callback"
+msgid "a NAT callback"
 msgstr ""
 
 #: src/DataToText.cpp
@@ -2104,7 +2104,7 @@ msgid "Server hole punch"
 msgstr ""
 
 #: src/DataToText.cpp
-msgid "Lugdunum callback"
+msgid "NAT callback"
 msgstr ""
 
 #: src/DataToText.cpp
@@ -2120,7 +2120,7 @@ msgid "Answered direct UDP callback"
 msgstr ""
 
 #: src/DataToText.cpp
-msgid "Answered Lugdunum callback"
+msgid "Answered NAT callback"
 msgstr ""
 
 #: src/DataToText.cpp

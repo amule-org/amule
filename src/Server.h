@@ -181,12 +181,9 @@ public:
 		return (GetTCPFlags() & SRV_TCPFLG_TCPOBFUSCATION) != 0;
 	} // mapped to TCPFLAG_TCPOBFU
 #ifdef ENABLE_NATT_SERVER_COORDINATION
-	// Lugdunum's NAT callback (eserver 17.15+). The bit alone is not proof: other servers use 0x1000
-	// unofficially in their flags.
-	bool SupportsLugdunumNatCallback() const
-	{
-		return (GetTCPFlags() & SRV_TCPFLG_LUGDUNUM_CALLBACK) != 0;
-	}
+	// The NAT callback flag (Lugdunum's eserver 17.15+). The bit alone is not proof: other servers use
+	// 0x1000 unofficially in their flags.
+	bool AnnouncesNatCallback() const { return (GetTCPFlags() & SRV_TCPFLG_NAT_CALLBACK) != 0; }
 	// ed2k-server's LowID hole punch (OP_LOWID_HOLEPUNCH_REQUEST).
 	bool SupportsLowIdHolePunch() const
 	{
@@ -200,8 +197,8 @@ public:
 	}
 	// This session's OP_IDCHANGE came in the 24-byte form that answers our opt-in. Kept apart from
 	// GetSeenTcpPort(), which may legitimately be 0.
-	bool IsLugdunumNatCallbackActive() const { return m_bLugdunumNatCallbackActive; }
-	void SetLugdunumNatCallbackActive(bool active) { m_bLugdunumNatCallbackActive = active; }
+	bool IsNatCallbackActive() const { return m_bNatCallbackActive; }
+	void SetNatCallbackActive(bool active) { m_bNatCallbackActive = active; }
 	// OP_IDCHANGE's optional 6th field, for this session only (0 when absent): on a LowID, our TCP
 	// port as the server sees it, NAT-mapped; on a HighID, our own listening port.
 	uint16 GetSeenTcpPort() const { return m_nSeenTcpPort; }
@@ -285,7 +282,7 @@ private:
 #endif
 #ifdef ENABLE_NATT_SERVER_COORDINATION
 	uint16 m_nSeenTcpPort = 0;
-	bool m_bLugdunumNatCallbackActive = false;
+	bool m_bNatCallbackActive = false;
 #endif
 
 	time_t m_dwRealLastPingedTime;

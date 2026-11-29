@@ -65,7 +65,7 @@
 #include "NatRendezvousPolicy.h"      // Needed for SKadEndpoint
 #ifdef ENABLE_NATT_SERVER_COORDINATION
 #include "NatServerHolePunch.h" // Needed for callback request policy
-#include "LugdunumNatTraversal.h"
+#include "NatCallback.h"
 #endif
 #include "SessionTrafficStats.h" // Needed for AMULE_SESSION_TRAFFIC_STATS
 
@@ -251,8 +251,7 @@ public:
 #ifdef ENABLE_NATT_SERVER_COORDINATION
 	//! Sends OP_NAT_CALLBACKREQUEST for @a targetId through the server's pacer, leaving it
 	//! @a keep slots.
-	LugdunumNatTraversal::ERequestSend SendLugdunumNatCallbackRequest(
-		uint32 targetId, std::uint32_t keep) const;
+	NatCallback::ERequestSend SendNatCallbackRequest(uint32 targetId, std::uint32_t keep) const;
 #endif
 #if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
 	//! Dials uTP for a temporary client at the server-announced endpoint. Do not mutate any
@@ -432,19 +431,19 @@ private:
 	bool RestoreChainStart();
 	SStoredSourceRoute CurrentStoredRoute() const;
 #ifdef ENABLE_NATT_SERVER_COORDINATION
-	//! Sends OP_NAT_CALLBACKREQUEST to this LowID peer when the Lugdunum preconditions hold.
+	//! Sends OP_NAT_CALLBACKREQUEST to this LowID peer when the NAT callback's preconditions hold.
 	//! Returns whether the request went out; a request held for the server's UDP key or by its
 	//! pacer is not a send. Called from TryToContact's LowID->LowID decline and from the upload
 	//! callback.
-	bool TrySendLugdunumNatCallbackRequest();
+	bool TrySendNatCallbackRequest();
 	//! Sends OP_LOWID_HOLEPUNCH_REQUEST (ed2k-server) to this LowID peer when its
-	//! preconditions hold. Tried before the Lugdunum callback on a server that runs both.
+	//! preconditions hold. Tried before the NAT callback on a server that runs both.
 	//! Called from TryToContact's LowID->LowID decline and from the upload callback. Returns
 	//! whether the request went out; a busy server slot is not a send.
 	bool TrySendLowIdHolePunchRequest();
 	bool m_lowIdHolePunchRequested = false;
-	//! The server's pacer held back our Lugdunum request; it goes with the next free slot.
-	bool m_lugdunumCallbackHeldBack = false;
+	//! The server's pacer held back our NAT callback request; it goes with the next free slot.
+	bool m_natCallbackHeldBack = false;
 	//! Asks this source's buddy for a rendezvous (0x94 carrying 0xA0) and punches the source's Kad
 	//! endpoint, when it is a LowID Kad source with a buddy and nothing else can reach it. True when
 	//! an attempt started. Called last from TryToContact's LowID->LowID decline.
@@ -461,24 +460,21 @@ private:
 #endif
 #if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
 	// The source's own target dials us, so our request's success is that source's hello.
-	NatServerHolePunch::PendingCallbackRequest m_lugdunumCallbackRequest;
+	NatServerHolePunch::PendingCallbackRequest m_natCallbackRequest;
 	uint64 m_nextForeignNatCallbackRetry = 0;
-	//! Whether the Lugdunum request was held back only by the server's missing UDP key; that key
+	//! Whether the NAT callback request was held back only by the server's missing UDP key; that key
 	//! is then being recovered. Sent once from RetryLowIdHolePunchRequest() when it arrives.
-	bool AwaitServerKeyForLugdunumCallback();
-	void RetryLugdunumCallbackAwaitingServerKey();
-	//! Sends the Lugdunum request again when PendingCallbackRequest::ResendDue() and no reverse
+	bool AwaitServerKeyForNatCallback();
+	void RetryNatCallbackAwaitingServerKey();
+	//! Sends the NAT callback request again when PendingCallbackRequest::ResendDue() and no reverse
 	//! forward came. Whether a copy went out.
-	bool ResendLugdunumNatCallbackRequest(uint64 now);
-	bool m_lugdunumCallbackAwaitsServerKey = false;
+	bool ResendNatCallbackRequest(uint64 now);
+	bool m_natCallbackAwaitsServerKey = false;
 	uint64 m_nextAwaitedServerKeyCheck = 0;
 
 public:
 	//! True once for a hello within the window of the last callback request for this source.
-	bool TakeLugdunumCallbackAnswered()
-	{
-		return m_lugdunumCallbackRequest.TakeAnswered(::GetTickCount64());
-	}
+	bool TakeNatCallbackAnswered() { return m_natCallbackRequest.TakeAnswered(::GetTickCount64()); }
 	//! Asks again for a DS_LOWTOLOWIP source whose request was never sent because the server
 	//! slot was busy or its UDP key was missing.
 	void RetryLowIdHolePunchRequest();
@@ -489,57 +485,56 @@ public:
 	//! A temporary client dialled on a server-announced endpoint. It becomes a download
 	//! source only through the client list match of its hello answer. @a kadRendezvous: the
 	//! endpoint came from a rendezvous we asked a Kad source's buddy for.
-	void MarkLowIdHolePunchDial(bool kadRendezvous = false)
+	void MarkRendezvousDial(bool kadRendezvous = false)
 	{
-		m_lowIdHolePunchDial = true;
+		m_rendezvousDial = true;
 		m_kadRendezvousDial = kadRendezvous;
 	}
-	bool IsLowIdHolePunchDial() const { return m_lowIdHolePunchDial; }
+	bool IsRendezvousDial() const { return m_rendezvousDial; }
 	bool IsKadRendezvousDial() const { return m_kadRendezvousDial; }
-	bool TakeLowIdHolePunchDial()
+	bool TakeRendezvousDial()
 	{
-		const bool wasDial = m_lowIdHolePunchDial;
-		m_lowIdHolePunchDial = false;
+		const bool wasDial = m_rendezvousDial;
+		m_rendezvousDial = false;
 		m_kadRendezvousDial = false;
 		return wasDial;
 	}
 	//! @a answersOwnRequest: the forward is the reverse of our own request for this peer.
-	void MarkLugdunumCallbackDial(
-		const LugdunumNatTraversal::CallbackFailureKey &failureKey, bool answersOwnRequest)
+	void MarkNatCallbackDial(const NatCallback::CallbackFailureKey &failureKey, bool answersOwnRequest)
 	{
-		m_lugdunumCallbackDial = true;
-		m_lugdunumCallbackFailureKey = failureKey;
-		m_lugdunumCallbackAnswersOwnRequest = answersOwnRequest;
+		m_natCallbackDial = true;
+		m_natCallbackFailureKey = failureKey;
+		m_natCallbackAnswersOwnRequest = answersOwnRequest;
 	}
-	bool IsLugdunumCallbackDial() const { return m_lugdunumCallbackDial; }
-	const LugdunumNatTraversal::CallbackFailureKey &GetLugdunumCallbackFailureKey() const
+	bool IsNatCallbackDial() const { return m_natCallbackDial; }
+	const NatCallback::CallbackFailureKey &GetNatCallbackFailureKey() const
 	{
-		return m_lugdunumCallbackFailureKey;
+		return m_natCallbackFailureKey;
 	}
-	void CompleteLugdunumCallbackDial()
+	void CompleteNatCallbackDial()
 	{
-		m_lugdunumCallbackDial = false;
-		m_lugdunumCallbackFailureKey = {};
-		m_lugdunumCallbackAnswersOwnRequest = false;
+		m_natCallbackDial = false;
+		m_natCallbackFailureKey = {};
+		m_natCallbackAnswersOwnRequest = false;
 	}
-	bool TakeLugdunumCallbackRequestOnFailure(
-		LugdunumNatTraversal::CallbackFailureKey &failureKey, bool &answersOwnRequest)
+	bool TakeNatCallbackRequestOnFailure(
+		NatCallback::CallbackFailureKey &failureKey, bool &answersOwnRequest)
 	{
-		if (!m_lugdunumCallbackDial) {
+		if (!m_natCallbackDial) {
 			return false;
 		}
-		failureKey = m_lugdunumCallbackFailureKey;
-		answersOwnRequest = m_lugdunumCallbackAnswersOwnRequest;
-		CompleteLugdunumCallbackDial();
+		failureKey = m_natCallbackFailureKey;
+		answersOwnRequest = m_natCallbackAnswersOwnRequest;
+		CompleteNatCallbackDial();
 		return true;
 	}
 
 private:
-	bool m_lowIdHolePunchDial = false;
+	bool m_rendezvousDial = false;
 	bool m_kadRendezvousDial = false;
-	bool m_lugdunumCallbackDial = false;
-	bool m_lugdunumCallbackAnswersOwnRequest = false;
-	LugdunumNatTraversal::CallbackFailureKey m_lugdunumCallbackFailureKey{};
+	bool m_natCallbackDial = false;
+	bool m_natCallbackAnswersOwnRequest = false;
+	NatCallback::CallbackFailureKey m_natCallbackFailureKey{};
 #endif
 
 public:

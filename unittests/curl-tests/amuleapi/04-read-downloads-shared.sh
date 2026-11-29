@@ -708,7 +708,7 @@ fi
 # --- 11. contact_route says how a source is being reached, and the four route
 # flags are always present booleans. Reads only, appended at the end for the
 # same reason as 8.
-ROUTE_TOKENS='["dial","direct_udp_callback","server_callback","kad_buddy","foreign_nat_callback","server_hole_punch","lugdunum_callback"]'
+ROUTE_TOKENS='["dial","direct_udp_callback","server_callback","kad_buddy","foreign_nat_callback","server_hole_punch","nat_callback"]'
 _curl -H "Authorization: Bearer $TOKEN" "$API/clients"
 if [ "$(echo "$CURL_BODY" | jq -r '.clients | length')" != "0" ]; then
 	_assert_json_eq "[.clients[].contact_route | select(. != null)] - $ROUTE_TOKENS | length" 0 \
@@ -759,7 +759,7 @@ fi
 # a documented token or null, with connection_transport set exactly when it is,
 # and the two connection flags always present booleans. Reads only, appended at
 # the end for the same reason as 8.
-CONNECTION_TOKENS='["dial","inbound","server_callback","kad_buddy_callback","direct_udp_callback","foreign_nat_callback","server_hole_punch","lugdunum_callback","answered_server_callback","answered_kad_buddy_callback","answered_direct_udp_callback","answered_lugdunum_callback","kad_buddy_rendezvous","answered_kad_buddy_rendezvous"]'
+CONNECTION_TOKENS='["dial","inbound","server_callback","kad_buddy_callback","direct_udp_callback","foreign_nat_callback","server_hole_punch","nat_callback","answered_server_callback","answered_kad_buddy_callback","answered_direct_udp_callback","answered_nat_callback","kad_buddy_rendezvous","answered_kad_buddy_rendezvous"]'
 _curl -H "Authorization: Bearer $TOKEN" "$API/clients"
 if [ "$(echo "$CURL_BODY" | jq -r '.clients | length')" != "0" ]; then
 	_assert_json_eq "[.clients[].connection_route | select(. != null)] - $CONNECTION_TOKENS | length" 0 \

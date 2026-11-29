@@ -650,13 +650,13 @@ target_include_directories (NatRendezvousProtocolTest PRIVATE
 )
 target_link_libraries (NatRendezvousProtocolTest muleunit ${Boost_LIBRARIES})
 
-# Lugdunum NAT callback codecs and the OP_IDCHANGE fields, without the application.
-add_executable (LugdunumNatTraversalTest LugdunumNatTraversalTest.cpp)
-target_include_directories (LugdunumNatTraversalTest PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/include ${CMAKE_BINARY_DIR})
-target_compile_features (LugdunumNatTraversalTest PRIVATE cxx_std_17)
-target_compile_definitions (LugdunumNatTraversalTest PRIVATE ENABLE_NATT_SERVER_COORDINATION)
-target_link_libraries (LugdunumNatTraversalTest muleunit mulecommon)
-add_test (NAME LugdunumNatTraversalTest COMMAND LugdunumNatTraversalTest)
+# NAT callback codecs and the OP_IDCHANGE fields, without the application.
+add_executable (NatCallbackTest NatCallbackTest.cpp)
+target_include_directories (NatCallbackTest PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/include ${CMAKE_BINARY_DIR})
+target_compile_features (NatCallbackTest PRIVATE cxx_std_17)
+target_compile_definitions (NatCallbackTest PRIVATE ENABLE_NATT_SERVER_COORDINATION)
+target_link_libraries (NatCallbackTest muleunit mulecommon)
+add_test (NAME NatCallbackTest COMMAND NatCallbackTest)
 
 # When a missing server UDP key brings that server's status ping forward.
 add_executable (ServerKeyRecoveryTest ServerKeyRecoveryTest.cpp)

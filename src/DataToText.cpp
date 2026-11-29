@@ -246,8 +246,8 @@ wxString ContactRouteToText(unsigned int route, bool lowToLow, bool overIPv6)
 		return wxTRANSLATE("the source's own server");
 	case EContactRouteReport::ServerHolePunch:
 		return wxTRANSLATE("a server hole punch");
-	case EContactRouteReport::LugdunumCallback:
-		return wxTRANSLATE("a Lugdunum callback");
+	case EContactRouteReport::NatCallback:
+		return wxTRANSLATE("a NAT callback");
 	case EContactRouteReport::None:
 		break;
 	}
@@ -300,8 +300,8 @@ wxString ConnectionRouteToText(unsigned int packed)
 	case EConnectionRoute::ServerHolePunch:
 		route = _("Server hole punch");
 		break;
-	case EConnectionRoute::LugdunumCallback:
-		route = _("Lugdunum callback");
+	case EConnectionRoute::NatCallback:
+		route = _("NAT callback");
 		break;
 	case EConnectionRoute::AnsweredServerCallback:
 		route = _("Answered server callback");
@@ -312,8 +312,8 @@ wxString ConnectionRouteToText(unsigned int packed)
 	case EConnectionRoute::AnsweredDirectCallback:
 		route = _("Answered direct UDP callback");
 		break;
-	case EConnectionRoute::AnsweredLugdunumCallback:
-		route = _("Answered Lugdunum callback");
+	case EConnectionRoute::AnsweredNatCallback:
+		route = _("Answered NAT callback");
 		break;
 	case EConnectionRoute::KadBuddyRendezvous:
 		route = _("Kad buddy rendezvous");

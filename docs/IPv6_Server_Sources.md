@@ -64,7 +64,7 @@ which a sentinel source record (below) is expected, and it identifies our own
 record.
 
 No `CT_SERVER_FLAGS` bit is set. `0x1000`, once specified for this, is
-Lugdunum's NAT callback capability: Lugdunum answers a client that sets it
+the NAT callback capability: Lugdunum answers a client that sets it
 with an odd LowID, a longer `OP_IDCHANGE` and callback notices, and NeoLoader
 reads it the same way. emule-qt withdrew it from the IPv6 extension for that
 reason.
@@ -199,7 +199,7 @@ them: it tells the source to dial the requester's IPv6. ed2k-server (from 0.9.90
   `<target LowID 4><reason 1>`, as `OP_LOWID_HOLEPUNCH_FAIL` (`0x62`) does. aMule ends the
   request for that target, whatever else is out. A request with no answer ends after 10 s
   (`kIPv6CallbackAnswerMs` in `src/ServerIPv6Callback.h`). Either way the source goes on to the
-  other LowID-to-LowID steps, the server hole punch and the Lugdunum callback, in builds that have
+  other LowID-to-LowID steps, the server hole punch and the NAT callback, in builds that have
   them. A connection that comes later is still used. Some reasons also change what aMule asks
   next:
   - `1` (not offered), `2` (we are HighID) and `3` (our IPv6 is not verified): no request until

@@ -125,5 +125,5 @@ TEST(UploadCallbackPolicy, OnlyTheDirectAndKadBuddyRoutesLeaveThePeerUnspent)
 	ASSERT_FALSE(UploadCallbackSpendsPeer(EContactRouteReport::KadBuddy));
 	ASSERT_TRUE(UploadCallbackSpendsPeer(EContactRouteReport::ForeignNatCallback));
 	ASSERT_TRUE(UploadCallbackSpendsPeer(EContactRouteReport::ServerHolePunch));
-	ASSERT_TRUE(UploadCallbackSpendsPeer(EContactRouteReport::LugdunumCallback));
+	ASSERT_TRUE(UploadCallbackSpendsPeer(EContactRouteReport::NatCallback));
 }

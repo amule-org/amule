@@ -140,8 +140,8 @@ std::string ContactRouteName(std::uint8_t packed)
 		return "foreign_nat_callback";
 	case EContactRouteReport::ServerHolePunch:
 		return "server_hole_punch";
-	case EContactRouteReport::LugdunumCallback:
-		return "lugdunum_callback";
+	case EContactRouteReport::NatCallback:
+		return "nat_callback";
 	case EContactRouteReport::None:
 		break;
 	}
@@ -167,16 +167,16 @@ std::string ConnectionRouteName(std::uint8_t packed)
 		return "foreign_nat_callback";
 	case EConnectionRoute::ServerHolePunch:
 		return "server_hole_punch";
-	case EConnectionRoute::LugdunumCallback:
-		return "lugdunum_callback";
+	case EConnectionRoute::NatCallback:
+		return "nat_callback";
 	case EConnectionRoute::AnsweredServerCallback:
 		return "answered_server_callback";
 	case EConnectionRoute::AnsweredKadCallback:
 		return "answered_kad_buddy_callback";
 	case EConnectionRoute::AnsweredDirectCallback:
 		return "answered_direct_udp_callback";
-	case EConnectionRoute::AnsweredLugdunumCallback:
-		return "answered_lugdunum_callback";
+	case EConnectionRoute::AnsweredNatCallback:
+		return "answered_nat_callback";
 	case EConnectionRoute::KadBuddyRendezvous:
 		return "kad_buddy_rendezvous";
 	case EConnectionRoute::AnsweredKadBuddyRendezvous:

@@ -329,10 +329,10 @@ void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 
 		uint32 dwNatTraversalFlags = 0;
 #ifdef ENABLE_NATT_SERVER_COORDINATION
-		// Opt in to Lugdunum's NAT callback: behind both the build switch and the runtime
+		// Opt in to the NAT callback: behind both the build switch and the runtime
 		// setting, so ENABLE_ALL_EXPERIMENTAL alone cannot enrol a build on a live server.
-		if (thePrefs::IsLugdunumNatCallbackEnabled()) {
-			dwNatTraversalFlags = SRVCAP_LUGDUNUM_CALLBACK;
+		if (thePrefs::IsNatCallbackEnabled()) {
+			dwNatTraversalFlags = SRVCAP_NAT_CALLBACK;
 		}
 #ifdef AMULE_UTP_TRANSPORT
 		const bool holePunchUtpAvailable = true;
@@ -341,7 +341,7 @@ void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 #endif
 		m_announcedWakeKeepalive =
 			NatServerHolePunch::ShouldAnnounceWakeKeepalive(thePrefs::IsLowIdHolePunchEnabled(),
-				thePrefs::IsLugdunumNatCallbackEnabled(),
+				thePrefs::IsNatCallbackEnabled(),
 				holePunchUtpAvailable);
 		if (m_announcedWakeKeepalive) {
 			dwNatTraversalFlags |= SRVCAP_WAKE_KEEPALIVE;
@@ -874,14 +874,14 @@ void CServerConnect::ResetLowIdHolePunchState()
 	m_lowIdHolePunchExpectedEndpoints = NatServerHolePunch::ExpectedEndpointRegistry();
 #ifdef AMULE_UTP_TRANSPORT
 	if (theApp->clientudp != nullptr) {
-		theApp->clientudp->ResetLowIdHolePunchSchedules();
+		theApp->clientudp->ResetServerPunchSchedules();
 		theApp->clientudp->NoteServerSeenUdpIP(0);
 		theApp->clientudp->NoteServerSeenUdpPort(0, 0);
 	}
 #endif
-	m_pendingWakes = NatServerHolePunch::PendingWakeSet<LugdunumNatTraversal::ForwardedCallback>();
+	m_pendingWakes = NatServerHolePunch::PendingWakeSet<NatCallback::ForwardedCallback>();
 	m_holePunchKeepaliveBurst = NatServerHolePunch::KeepaliveBurst();
-	m_lugdunumRequestPacer = NatServerHolePunch::MakeLugdunumRequestPacer();
+	m_natCallbackRequestPacer = NatServerHolePunch::MakeNatCallbackRequestPacer();
 	m_holePunchKeepaliveAwaitsServerKey = false;
 	m_nextAwaitedServerKeyCheck = 0;
 }
@@ -923,7 +923,7 @@ bool CServerConnect::IsWakeKeepaliveActive()
 {
 	CServer *server = GetCurrentServer();
 	return m_announcedWakeKeepalive && IsConnected() && server != nullptr &&
-	       server->WaitsForWakeKeepalive() && server->IsLugdunumNatCallbackActive();
+	       server->WaitsForWakeKeepalive() && server->IsNatCallbackActive();
 }
 
 void CServerConnect::StartWakeKeepalives()
@@ -936,7 +936,7 @@ void CServerConnect::ProcessPunchesAndWakes()
 {
 	const std::uint64_t now = ::GetTickCount64();
 	if (theApp->clientudp != nullptr) {
-		theApp->clientudp->SendDueLowIdHolePunches(now);
+		theApp->clientudp->SendDuePunches(now);
 	}
 	for (std::size_t due = m_holePunchKeepaliveBurst.TakeDue(now); due > 0; --due) {
 		TrySendLowIdHolePunchKeepalive();
@@ -945,14 +945,14 @@ void CServerConnect::ProcessPunchesAndWakes()
 		m_nextAwaitedServerKeyCheck = now + NatServerHolePunch::kAwaitedServerKeyCheckMs;
 		RetryKeepaliveAwaitingServerKey();
 	}
-	for (const LugdunumNatTraversal::ForwardedCallback &unanswered : m_pendingWakes.TakeExpired(now)) {
-		// No 0x61 followed: a Lugdunum 0xA6 woke us, so dial as Lugdunum's callback does.
+	for (const NatCallback::ForwardedCallback &unanswered : m_pendingWakes.TakeExpired(now)) {
+		// No 0x61 followed: a NAT callback 0xA6 woke us, so dial as the NAT callback does.
 		AddDebugLogLineN(logServer,
 			CFormat("No OP_LOWID_HOLEPUNCH_INFO for wake from requester %u; dialling the "
-				"Lugdunum way") %
+				"NAT callback way") %
 				unanswered.requesterId);
 		if (theApp->clientudp != nullptr) {
-			theApp->clientudp->DialLugdunumNatCallbackPeer(unanswered);
+			theApp->clientudp->DialNatCallbackPeer(unanswered);
 		}
 	}
 }
@@ -984,8 +984,8 @@ void CServerConnect::ProcessLowIdHolePunchDialBacks()
 		if (DialBackPeerConnected(ip, due)) {
 			continue;
 		}
-		if (m_lowIdHolePunchActionLimiter.Admit(now)) {
-			theApp->clientudp->DialLowIdHolePunchPeer(ip, due.tcpPort, due.udpPort, due.peer);
+		if (m_rendezvousActionLimiter.Admit(now)) {
+			theApp->clientudp->DialRendezvousPeer(ip, due.tcpPort, due.udpPort, due.peer);
 		}
 	}
 }

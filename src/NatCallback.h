@@ -20,19 +20,19 @@
 // along with this program; if not, write to the Free Software
 // Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301, USA
 //
-// Lugdunum's NAT callback (eMule wiki, "NatT protocol", section "eServer (Lugdunum)"). Wire
-// codecs plus the pure request/routing decisions; the opt-in login bit, the 0xA6 send and the
-// 0xA7/0x37 receive live in ServerConnect.cpp, BaseClient.cpp, ClientUDPSocket.cpp and
+// The NAT callback of Lugdunum's eserver, which ed2k-server runs too (eMule wiki, "NatT protocol", section
+// "eServer (Lugdunum)"). Wire codecs plus the pure request/routing decisions; the opt-in login bit, the 0xA6
+// send and the 0xA7/0x37 receive live in ServerConnect.cpp, BaseClient.cpp, ClientUDPSocket.cpp and
 // ServerSocket.cpp, all under ENABLE_NATT_SERVER_COORDINATION. See docs/NAT_T_Protocol.md.
-#ifndef AMULE_LUGDUNUM_NAT_TRAVERSAL_H
-#define AMULE_LUGDUNUM_NAT_TRAVERSAL_H
+#ifndef AMULE_NAT_CALLBACK_H
+#define AMULE_NAT_CALLBACK_H
 
 #ifdef ENABLE_NATT_SERVER_COORDINATION
 
 #include "ArchSpecific.h"
 #include "NetworkFunctions.h"                // Needed for IsLowID
 #include "ServerIdChange.h"                  // Needed for IdChangeFields
-#include <protocol/ed2k/Client2Server/TCP.h> // Needed for SRV_TCPFLG_LUGDUNUM_CALLBACK
+#include <protocol/ed2k/Client2Server/TCP.h> // Needed for SRV_TCPFLG_NAT_CALLBACK
 
 #include <algorithm>
 #include <array>
@@ -43,7 +43,7 @@
 #include <utility>
 #include <vector>
 
-namespace LugdunumNatTraversal
+namespace NatCallback
 {
 using Hash = std::array<std::uint8_t, 16>;
 
@@ -51,8 +51,7 @@ using Hash = std::array<std::uint8_t, 16>;
 // answering our opt-in and the server's 0x1000 TCP flag are present.
 inline bool IsNatCallbackActive(const IdChangeFields &fields)
 {
-	return fields.hasYourPort && fields.hasTcpFlags &&
-	       (fields.tcpFlags & SRV_TCPFLG_LUGDUNUM_CALLBACK) != 0;
+	return fields.hasYourPort && fields.hasTcpFlags && (fields.tcpFlags & SRV_TCPFLG_NAT_CALLBACK) != 0;
 }
 
 struct CallbackRequest
@@ -67,7 +66,7 @@ enum class ERequestSend
 	Sent,
 	//! The server's pacer had no slot: it can go with the next free one.
 	Paced,
-	//! ShouldRequestLugdunumNatCallback() refused it.
+	//! ShouldRequestNatCallback() refused it.
 	NotSent
 };
 
@@ -92,7 +91,7 @@ struct CallbackRequestFacts
 	bool serverCryptLayerUdpEnabled = false;
 	std::uint32_t serverKeyUdp = 0;
 	bool serverSupportsObfuscationUdp = false;
-	// thePrefs::IsLugdunumNatCallbackEnabled() (amule.conf's LugdunumNatCallback, off by default):
+	// thePrefs::IsNatCallbackEnabled() (amule.conf's NatCallback, off by default):
 	// a build-time switch is not an opt-in to live traffic on its own.
 	bool settingEnabled = false;
 };
@@ -100,7 +99,7 @@ struct CallbackRequestFacts
 // Whether to send OP_NAT_CALLBACKREQUEST for a LowID source: both ends must be LowID on the same,
 // callback-capable server, the server-way crypto preconditions must hold (S6.3), and the runtime
 // setting must be on.
-inline bool ShouldRequestLugdunumNatCallback(const CallbackRequestFacts &facts)
+inline bool ShouldRequestNatCallback(const CallbackRequestFacts &facts)
 {
 	if (!facts.settingEnabled || !facts.sameServer || !facts.serverCallbackCapable) {
 		return false;
@@ -119,11 +118,11 @@ inline bool ShouldRequestLugdunumNatCallback(const CallbackRequestFacts &facts)
 
 // The request was held back only because the server's UDP key is missing, so it is owed once the
 // key is recovered.
-inline bool LugdunumNatCallbackAwaitsServerKey(const CallbackRequestFacts &facts)
+inline bool NatCallbackAwaitsServerKey(const CallbackRequestFacts &facts)
 {
 	CallbackRequestFacts keyed = facts;
 	keyed.serverKeyUdp = 1;
-	return facts.serverKeyUdp == 0 && ShouldRequestLugdunumNatCallback(keyed);
+	return facts.serverKeyUdp == 0 && ShouldRequestNatCallback(keyed);
 }
 
 struct ServerWayDatagramFacts
@@ -146,7 +145,7 @@ struct LowIdServerSourceFacts
 	bool sourceServerIsOurCurrentServer = false;
 	bool weAreLowId = false;
 	bool serverCallbackCapable = false;
-	// thePrefs::IsLugdunumNatCallbackEnabled() (amule.conf's LugdunumNatCallback, off by default):
+	// thePrefs::IsNatCallbackEnabled() (amule.conf's NatCallback, off by default):
 	// with the setting off, a kept source could never be answered.
 	bool settingEnabled = false;
 };
@@ -521,8 +520,8 @@ bool RunCallbackDialApplication(const CallbackFailureKey &key,
 	return false;
 }
 
-} // namespace LugdunumNatTraversal
+} // namespace NatCallback
 
 #endif // ENABLE_NATT_SERVER_COORDINATION
 
-#endif // AMULE_LUGDUNUM_NAT_TRAVERSAL_H
+#endif // AMULE_NAT_CALLBACK_H

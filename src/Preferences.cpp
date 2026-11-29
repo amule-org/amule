@@ -295,7 +295,7 @@ uint8 CPreferences::s_byCryptTCPPaddingLength;
 bool CPreferences::s_QuicNatTEnabled;
 #endif
 #ifdef ENABLE_NATT_SERVER_COORDINATION
-bool CPreferences::s_LugdunumNatCallbackEnabled;
+bool CPreferences::s_NatCallbackEnabled;
 bool CPreferences::s_LowIdHolePunchEnabled;
 #endif
 bool CPreferences::s_KadBuddyPointerEnabled;
@@ -1546,12 +1546,12 @@ void CPreferences::BuildItemList(const wxString &appdir)
 #endif
 
 #ifdef ENABLE_NATT_SERVER_COORDINATION
-	// Runtime opt-in for Lugdunum's NAT callback: off by default, so turning on
+	// Runtime opt-in for the NAT callback: off by default, so turning on
 	// ENABLE_NATT_SERVER_COORDINATION (e.g. via ENABLE_ALL_EXPERIMENTAL in CI/tester builds) does
 	// not by itself enrol on a live server. No widget: flip it in amule.conf for a live run.
-	s_MiscList.push_back(new Cfg_Bool("/eMule/LugdunumNatCallback", s_LugdunumNatCallbackEnabled, false));
+	s_MiscList.push_back(new Cfg_Bool("/eMule/NatCallback", s_NatCallbackEnabled, false));
 	// Same rationale, for ed2k-server's LowID hole punch: off by default, independent of
-	// the Lugdunum setting -- a server speaks one protocol or the other, never both.
+	// the NAT callback setting, since ed2k-server runs both.
 	s_MiscList.push_back(new Cfg_Bool("/eMule/LowIdHolePunch", s_LowIdHolePunchEnabled, false));
 #endif
 	// Temporary off switch for our Kad buddy pointer (#2513), no widget; see

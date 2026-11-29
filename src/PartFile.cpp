@@ -100,8 +100,8 @@
 #include "kademlia/kademlia/Entry.h"   // Needed for Kademlia::CEntry (Kad notes)
 #include "kademlia/kademlia/Indexed.h" // Needed for CKadEntryPtrList
 #ifdef ENABLE_NATT_SERVER_COORDINATION
-#include "LugdunumNatTraversal.h" // Needed for ShouldKeepLowIdServerSource
-#include "NatServerHolePunch.h"   // Needed for ShouldKeepLowIdServerSource
+#include "NatCallback.h"        // Needed for ShouldKeepLowIdServerSource
+#include "NatServerHolePunch.h" // Needed for ShouldKeepLowIdServerSource
 #endif
 
 // How long a source may hold a hashset request before another source is asked.
@@ -2006,20 +2006,19 @@ bool ShouldKeepNatTraversalSource([[maybe_unused]] uint32 serverip,
 #endif
 #ifdef ENABLE_NATT_SERVER_COORDINATION
 	// Logged out, only a cross-server request can still reach the source.
-	// A server is either Lugdunum or ed2k-server: each keeps a LowID source it would
-	// otherwise call back / hole-punch, so the two checks are independent and only one can apply
-	// to a given current server.
+	// The NAT callback and ed2k-server's hole punch each keep a LowID source they can reach, so
+	// the two checks are independent: ed2k-server runs both.
 	const CServer *current = theApp->serverconnect->GetCurrentServer();
 	const bool originIsLocalServer = origin == SF_LOCAL_SERVER;
 	const bool sourceServerIsOurCurrentServer =
 		current != nullptr && current->GetIP() == serverip && current->GetPort() == serverport;
 
-	LugdunumNatTraversal::LowIdServerSourceFacts lugdunumFacts;
-	lugdunumFacts.originIsLocalServer = originIsLocalServer;
-	lugdunumFacts.sourceServerIsOurCurrentServer = sourceServerIsOurCurrentServer;
-	lugdunumFacts.weAreLowId = weAreLowId;
-	lugdunumFacts.serverCallbackCapable = current != nullptr && current->IsLugdunumNatCallbackActive();
-	lugdunumFacts.settingEnabled = thePrefs::IsLugdunumNatCallbackEnabled();
+	NatCallback::LowIdServerSourceFacts natCallbackFacts;
+	natCallbackFacts.originIsLocalServer = originIsLocalServer;
+	natCallbackFacts.sourceServerIsOurCurrentServer = sourceServerIsOurCurrentServer;
+	natCallbackFacts.weAreLowId = weAreLowId;
+	natCallbackFacts.serverCallbackCapable = current != nullptr && current->IsNatCallbackActive();
+	natCallbackFacts.settingEnabled = thePrefs::IsNatCallbackEnabled();
 
 #ifdef AMULE_UTP_TRANSPORT
 	const bool utpAvailable = true;
@@ -2033,12 +2032,12 @@ bool ShouldKeepNatTraversalSource([[maybe_unused]] uint32 serverip,
 	holePunchFacts.serverAnnouncesHolePunch = current != nullptr && current->SupportsLowIdHolePunch();
 	holePunchFacts.settingEnabled = thePrefs::IsLowIdHolePunchEnabled();
 	holePunchFacts.wakeKeepaliveAnnounced = NatServerHolePunch::ShouldAnnounceWakeKeepalive(
-		thePrefs::IsLowIdHolePunchEnabled(), thePrefs::IsLugdunumNatCallbackEnabled(), utpAvailable);
+		thePrefs::IsLowIdHolePunchEnabled(), thePrefs::IsNatCallbackEnabled(), utpAvailable);
 	holePunchFacts.sourceServerTakesForeignCallback =
 		!sourceServerIsOurCurrentServer && holePunchFacts.wakeKeepaliveAnnounced &&
 		theApp->serverconnect->ForeignCallbackServer(serverip, serverport) != nullptr;
 
-	return LugdunumNatTraversal::ShouldKeepLowIdServerSource(lugdunumFacts) ||
+	return NatCallback::ShouldKeepLowIdServerSource(natCallbackFacts) ||
 	       NatServerHolePunch::ShouldKeepLowIdServerSource(holePunchFacts);
 #else
 	return false;

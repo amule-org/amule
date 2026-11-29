@@ -2409,11 +2409,11 @@ TEST(Refresher, ConnectionRouteNameMapsEveryRoute)
 		{ EConnectionRoute::DirectUdpCallback, "direct_udp_callback" },
 		{ EConnectionRoute::ForeignNatCallback, "foreign_nat_callback" },
 		{ EConnectionRoute::ServerHolePunch, "server_hole_punch" },
-		{ EConnectionRoute::LugdunumCallback, "lugdunum_callback" },
+		{ EConnectionRoute::NatCallback, "nat_callback" },
 		{ EConnectionRoute::AnsweredServerCallback, "answered_server_callback" },
 		{ EConnectionRoute::AnsweredKadCallback, "answered_kad_buddy_callback" },
 		{ EConnectionRoute::AnsweredDirectCallback, "answered_direct_udp_callback" },
-		{ EConnectionRoute::AnsweredLugdunumCallback, "answered_lugdunum_callback" },
+		{ EConnectionRoute::AnsweredNatCallback, "answered_nat_callback" },
 		{ EConnectionRoute::KadBuddyRendezvous, "kad_buddy_rendezvous" },
 		{ EConnectionRoute::AnsweredKadBuddyRendezvous, "answered_kad_buddy_rendezvous" },
 	};

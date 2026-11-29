@@ -304,8 +304,8 @@ CStatTreeItemCounter *CStatistics::s_lowIdToLowIdUpload;
 CStatTreeItemCounter *CStatistics::s_lowIdToLowIdDownload;
 CStatTreeItemNativeCounter *CStatistics::s_serverHolePunchAttempts;
 CStatTreeItemNativeCounter *CStatistics::s_serverHolePunchSuccesses;
-CStatTreeItemNativeCounter *CStatistics::s_lugdunumCallbackAttempts;
-CStatTreeItemNativeCounter *CStatistics::s_lugdunumCallbackSuccesses;
+CStatTreeItemNativeCounter *CStatistics::s_natCallbackAttempts;
+CStatTreeItemNativeCounter *CStatistics::s_natCallbackSuccesses;
 #endif
 #ifdef AMULE_UTP_TRANSPORT
 CStatTreeItemNativeCounter *CStatistics::s_utpStreamMoves;
@@ -1141,10 +1141,10 @@ void CStatistics::InitStatsTree()
 		tmpRoot2->AddChild(new CStatTreeItemNativeCounter("Server Hole Punches: %s")));
 	s_serverHolePunchSuccesses = static_cast<CStatTreeItemNativeCounter *>(
 		tmpRoot2->AddChild(new CStatTreeItemNativeCounter("Successful Server Hole Punches: %s")));
-	s_lugdunumCallbackAttempts = static_cast<CStatTreeItemNativeCounter *>(
-		tmpRoot2->AddChild(new CStatTreeItemNativeCounter("Lugdunum Callbacks: %s")));
-	s_lugdunumCallbackSuccesses = static_cast<CStatTreeItemNativeCounter *>(
-		tmpRoot2->AddChild(new CStatTreeItemNativeCounter("Successful Lugdunum Callbacks: %s")));
+	s_natCallbackAttempts = static_cast<CStatTreeItemNativeCounter *>(
+		tmpRoot2->AddChild(new CStatTreeItemNativeCounter("NAT Callbacks: %s")));
+	s_natCallbackSuccesses = static_cast<CStatTreeItemNativeCounter *>(
+		tmpRoot2->AddChild(new CStatTreeItemNativeCounter("Successful NAT Callbacks: %s")));
 #endif
 #ifdef AMULE_UTP_TRANSPORT
 	s_utpStreamMoves = static_cast<CStatTreeItemNativeCounter *>(
@@ -1354,8 +1354,8 @@ void CStatistics::InitStatsTree()
 	s_lowIdToLowIdDownload->SetKey("download_lowid_to_lowid_data");
 	s_serverHolePunchAttempts->SetKey("natt_server_punch_attempts");
 	s_serverHolePunchSuccesses->SetKey("natt_server_punch_successes");
-	s_lugdunumCallbackAttempts->SetKey("natt_lugdunum_callback_attempts");
-	s_lugdunumCallbackSuccesses->SetKey("natt_lugdunum_callback_successes");
+	s_natCallbackAttempts->SetKey("natt_callback_attempts");
+	s_natCallbackSuccesses->SetKey("natt_callback_successes");
 #endif
 #ifdef AMULE_UTP_TRANSPORT
 	s_utpStreamMoves->SetKey("natt_utp_stream_moves");

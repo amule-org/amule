@@ -39,14 +39,14 @@ TEST(KadFirewallCheckPolicy, AConnectionTheNodeOpenedProvesNothing)
 {
 	ASSERT_FALSE(ProvesTcpPortReachable(EConnectionOpener::Accepted, false));
 	ASSERT_FALSE(ProvesTcpPortReachable(EConnectionOpener::AcceptedRendezvous, false));
-	ASSERT_FALSE(ProvesTcpPortReachable(EConnectionOpener::AcceptedLugdunumRendezvous, false));
+	ASSERT_FALSE(ProvesTcpPortReachable(EConnectionOpener::AcceptedNatCallbackRendezvous, false));
 	ASSERT_FALSE(ProvesTcpPortReachable(EConnectionOpener::AcceptedKadRendezvous, false));
 }
 
 TEST(KadFirewallCheckPolicy, DialsThroughAPunchedMappingProveNothing)
 {
 	ASSERT_FALSE(ProvesTcpPortReachable(EConnectionOpener::HolePunchDial, false));
-	ASSERT_FALSE(ProvesTcpPortReachable(EConnectionOpener::LugdunumCallbackDial, false));
+	ASSERT_FALSE(ProvesTcpPortReachable(EConnectionOpener::NatCallbackDial, false));
 	ASSERT_FALSE(ProvesTcpPortReachable(EConnectionOpener::KadRendezvousDial, false));
 }
 
@@ -55,7 +55,7 @@ TEST(KadFirewallCheckPolicy, CallbackAnswersAreRefused)
 	ASSERT_FALSE(ProvesTcpPortReachable(EConnectionOpener::AnswerServerCallback, false));
 	ASSERT_FALSE(ProvesTcpPortReachable(EConnectionOpener::AnswerKadCallback, false));
 	ASSERT_FALSE(ProvesTcpPortReachable(EConnectionOpener::AnswerDirectCallback, false));
-	ASSERT_FALSE(ProvesTcpPortReachable(EConnectionOpener::AnswerLugdunumCallback, false));
+	ASSERT_FALSE(ProvesTcpPortReachable(EConnectionOpener::AnswerNatCallback, false));
 }
 
 TEST(KadFirewallCheckPolicy, AStreamTransportDoesNotProveTheTcpPort)
@@ -72,17 +72,17 @@ TEST(KadFirewallCheckPolicy, AnAckOverOurOwnConnectionProvesNothing)
 {
 	ASSERT_FALSE(ProvesOwnTcpPortReachable(EConnectionOpener::Dial, false));
 	ASSERT_FALSE(ProvesOwnTcpPortReachable(EConnectionOpener::HolePunchDial, false));
-	ASSERT_FALSE(ProvesOwnTcpPortReachable(EConnectionOpener::LugdunumCallbackDial, false));
+	ASSERT_FALSE(ProvesOwnTcpPortReachable(EConnectionOpener::NatCallbackDial, false));
 	ASSERT_FALSE(ProvesOwnTcpPortReachable(EConnectionOpener::AnswerServerCallback, false));
 	ASSERT_FALSE(ProvesOwnTcpPortReachable(EConnectionOpener::AnswerKadCallback, false));
 	ASSERT_FALSE(ProvesOwnTcpPortReachable(EConnectionOpener::AnswerDirectCallback, false));
-	ASSERT_FALSE(ProvesOwnTcpPortReachable(EConnectionOpener::AnswerLugdunumCallback, false));
+	ASSERT_FALSE(ProvesOwnTcpPortReachable(EConnectionOpener::AnswerNatCallback, false));
 }
 
 TEST(KadFirewallCheckPolicy, AnAckAfterARendezvousProvesNothing)
 {
 	ASSERT_FALSE(ProvesOwnTcpPortReachable(EConnectionOpener::AcceptedRendezvous, false));
-	ASSERT_FALSE(ProvesOwnTcpPortReachable(EConnectionOpener::AcceptedLugdunumRendezvous, false));
+	ASSERT_FALSE(ProvesOwnTcpPortReachable(EConnectionOpener::AcceptedNatCallbackRendezvous, false));
 }
 
 TEST(KadFirewallCheckPolicy, AnAckOverAStreamTransportDoesNotProveOurTcpPort)
