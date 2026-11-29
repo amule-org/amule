@@ -135,6 +135,11 @@ public:
 		const std::optional<NatServerHolePunch::Hash> &peerHash,
 		const std::vector<uint16> &knownPorts = {},
 		bool inheritedSweep = false);
+	//! PunchScheduleSet::TransferableSweep() of this endpoint's schedule, for a path that replaces it.
+	bool TransferableLowIdHolePunchSweep(const NatServerHolePunch::IPv4 &peerIP, uint16 udpPort) const
+	{
+		return m_lowIdHolePunchSchedules.TransferableSweep(peerIP, udpPort);
+	}
 	//! The punch schedule's own tick, every kPunchTimerPeriodMs while a punch is owed sooner than
 	//! the next core tick.
 	void TickPunchFine();
@@ -153,6 +158,8 @@ public:
 	//! Forgets the punches the server paths owe; the sweep budget is kept, so a server cannot buy
 	//! more sweeps by dropping us.
 	void ResetLowIdHolePunchSchedules();
+	//! Dials the forwarded endpoint, unless ChooseForwardedCallbackAction() says otherwise.
+	//! Returns whether a dial started.
 	bool DialLugdunumNatCallbackPeer(const LugdunumNatTraversal::ForwardedCallback &callback);
 	//! A TCP 0x37 forward: a wake answered with our keepalive when ShouldAnswerWakeWithKeepalive()
 	//! says so, anywhere else Lugdunum's callback, dialled at once.
@@ -169,6 +176,12 @@ public:
 		bool countAttempt = true);
 	//! Statistics: we sent a Lugdunum callback request for this target, which counted the attempt.
 	void NoteLugdunumCallbackRequested(uint32 targetId);
+	//! No reverse forward from @a targetId has answered our latest request for it yet.
+	bool AwaitsLugdunumReverseCallback(uint32 targetId) const;
+	//! Sends our endpoint back to @a key's requester, a reverse OP_NAT_CALLBACKREQUEST, through the
+	//! server's pacer and ahead of our own requests.
+	LugdunumNatTraversal::ERequestSend SendLugdunumNatCallbackRequest(
+		const LugdunumNatTraversal::CallbackFailureKey &key);
 	//! Statistics: a verified hello on a stream to or from a rendezvous peer, on either side.
 	//! Returns whether it completed a rendezvous, which was then counted.
 	bool NoteRendezvousHello(uint32 ip, const std::array<std::uint8_t, 16> &peerHash);
@@ -367,7 +380,8 @@ private:
 	bool TryProcessForeignNatCallback(uint32 ip, uint8_t *buffer, size_t length);
 	void HandleLowIdHolePunch(uint32 host, uint16 port);
 	bool AnswerWakeWithKeepalive(const LugdunumNatTraversal::ForwardedCallback &callback);
-	void SendLugdunumNatCallbackRequest(const LugdunumNatTraversal::CallbackFailureKey &key);
+	//! A forward for @a key while its rendezvous runs: the reverse callback goes again, if any.
+	void RepeatLugdunumReverseCallback(const LugdunumNatTraversal::CallbackFailureKey &key);
 	void TickLugdunumCallbackRendezvous();
 #endif
 #endif

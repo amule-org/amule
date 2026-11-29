@@ -368,9 +368,9 @@ void CClientTCPSocket::Disconnect(const wxString &strReason)
 	byConnected = ES_DISCONNECTED;
 	if (m_client) {
 #if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
-		uint32 requesterId = 0;
 		LugdunumNatTraversal::CallbackFailureKey failureKey{};
-		if (m_client->TakeLugdunumCallbackRequestOnFailure(requesterId, failureKey)) {
+		bool answersOwnRequest = false;
+		if (m_client->TakeLugdunumCallbackRequestOnFailure(failureKey, answersOwnRequest)) {
 			LugdunumNatTraversal::HandleCallbackDialFailure(
 				failureKey,
 				[this](const LugdunumNatTraversal::CallbackFailureKey &key) {
@@ -378,13 +378,14 @@ void CClientTCPSocket::Disconnect(const wxString &strReason)
 						theApp->clientudp->RecordLugdunumNatCallbackFailure(key);
 					}
 				},
-				[this, &failureKey](uint32 requester) {
-					if (theApp->clientudp == nullptr ||
+				[&failureKey](uint32) {
+					if (theApp->clientudp != nullptr &&
 						!theApp->clientudp->IsLugdunumCallbackRendezvousActive(
 							failureKey)) {
-						m_client->TrySendLugdunumNatCallbackRequest(requester);
+						theApp->clientudp->SendLugdunumNatCallbackRequest(failureKey);
 					}
-				});
+				},
+				answersOwnRequest);
 		}
 #endif
 		if (m_client->Disconnected(strReason, true)) {

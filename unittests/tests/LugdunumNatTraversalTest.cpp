@@ -32,7 +32,7 @@ using namespace LugdunumNatTraversal;
 
 DECLARE_SIMPLE(LugdunumNatTraversal)
 
-TEST(LugdunumNatTraversal, KeepsCallbackPinholeOpenAndRequestsReverseEarly)
+TEST(LugdunumNatTraversal, KeepsCallbackPinholeOpen)
 {
 	CCallbackRendezvous rendezvous;
 	const CallbackFailureKey key{ 1, 2, 3, 0x0100007F, 4672 };
@@ -41,31 +41,117 @@ TEST(LugdunumNatTraversal, KeepsCallbackPinholeOpenAndRequestsReverseEarly)
 	ASSERT_TRUE(rendezvous.Tick(3099).empty());
 	const std::vector<CallbackRendezvousAction> first = rendezvous.Tick(3100);
 	ASSERT_EQUALS(1, (int)first.size());
-	ASSERT_TRUE(first[0].sendKeepalive);
-	ASSERT_TRUE(first[0].requestReverseCallback);
 	ASSERT_TRUE(first[0].key == key);
+	ASSERT_EQUALS((std::uint32_t)0x0100007F, first[0].ip);
+	ASSERT_EQUALS((std::uint16_t)4672, first[0].udpPort);
 
 	ASSERT_TRUE(rendezvous.Tick(6099).empty());
-	const std::vector<CallbackRendezvousAction> second = rendezvous.Tick(6100);
-	ASSERT_EQUALS(1, (int)second.size());
-	ASSERT_TRUE(second[0].sendKeepalive);
-	ASSERT_FALSE(second[0].requestReverseCallback);
+	ASSERT_EQUALS(1, (int)rendezvous.Tick(6100).size());
 
 	ASSERT_TRUE(rendezvous.Complete(key));
 	ASSERT_TRUE(rendezvous.Tick(9100).empty());
 }
 
-TEST(LugdunumNatTraversal, ReverseCallbackNeverRequestsAnotherReverseAndRendezvousExpires)
+TEST(LugdunumNatTraversal, TheKeepaliveSkipsAnEndpointAPunchScheduleStillPunches)
+{
+	CCallbackRendezvous rendezvous;
+	const CallbackFailureKey key{ 1, 2, 3, 0x0100007F, 4672 };
+	ASSERT_TRUE(rendezvous.Start(key, 0x0100007F, 4672, 0));
+	std::uint32_t askedIp = 0;
+	std::uint16_t askedPort = 0;
+	const auto scheduled = [&](std::uint32_t ip, std::uint16_t udpPort) {
+		askedIp = ip;
+		askedPort = udpPort;
+		return true;
+	};
+	const auto unscheduled = [](std::uint32_t, std::uint16_t) { return false; };
+
+	ASSERT_TRUE(rendezvous.Tick(3000, scheduled).empty());
+	ASSERT_EQUALS((std::uint32_t)0x0100007F, askedIp);
+	ASSERT_EQUALS((std::uint16_t)4672, askedPort);
+	// The skipped keepalive is not owed later: the next one keeps its 3 s spacing.
+	ASSERT_TRUE(rendezvous.Tick(5999, unscheduled).empty());
+	ASSERT_EQUALS(1, (int)rendezvous.Tick(6000, unscheduled).size());
+	ASSERT_TRUE(rendezvous.IsActive(key));
+}
+
+TEST(LugdunumNatTraversal, AReverseThePacerHeldBackStaysOwedUntilSettled)
+{
+	CCallbackRendezvous rendezvous;
+	const CallbackFailureKey key{ 1, 2, 3, 0x0100007F, 4672 };
+	const CallbackFailureKey other{ 1, 2, 5, 0x0200007F, 4672 };
+	ASSERT_TRUE(rendezvous.Start(key, 0x0100007F, 4672, 0));
+	ASSERT_TRUE(rendezvous.Start(other, 0x0200007F, 4672, 0));
+	ASSERT_TRUE(rendezvous.OwedReverses().empty());
+
+	rendezvous.OweReverse(key);
+	// Owed only for a rendezvous that runs.
+	rendezvous.OweReverse(CallbackFailureKey{ 1, 2, 7, 0x0300007F, 4672 });
+	std::vector<CallbackFailureKey> owed = rendezvous.OwedReverses();
+	ASSERT_EQUALS(1, (int)owed.size());
+	ASSERT_TRUE(owed[0] == key);
+	rendezvous.SettleReverse(key);
+	ASSERT_TRUE(rendezvous.OwedReverses().empty());
+
+	// A hello or the end of the rendezvous ends the debt too.
+	rendezvous.OweReverse(key);
+	ASSERT_TRUE(rendezvous.Complete(key));
+	rendezvous.OweReverse(other);
+	ASSERT_EQUALS(1, (int)rendezvous.OwedReverses().size());
+	ASSERT_TRUE(rendezvous.Tick(CCallbackRendezvous::LifetimeMs).empty());
+	ASSERT_TRUE(rendezvous.OwedReverses().empty());
+}
+
+TEST(LugdunumNatTraversal, CallbackRendezvousExpiresAfterItsLifetime)
 {
 	CCallbackRendezvous rendezvous;
 	const CallbackFailureKey reverseKey{ 1, 2, 0, 0x0100007F, 4672 };
 	ASSERT_TRUE(rendezvous.Start(reverseKey, 0x0100007F, 4672, 0));
 
-	const std::vector<CallbackRendezvousAction> action = rendezvous.Tick(3000);
-	ASSERT_EQUALS(1, (int)action.size());
-	ASSERT_TRUE(action[0].sendKeepalive);
-	ASSERT_FALSE(action[0].requestReverseCallback);
-	ASSERT_TRUE(rendezvous.Tick(60000).empty());
+	ASSERT_EQUALS(1, (int)rendezvous.Tick(3000).size());
+	ASSERT_TRUE(rendezvous.IsActive(reverseKey));
+	ASSERT_TRUE(rendezvous.Tick(CCallbackRendezvous::LifetimeMs).empty());
+	ASSERT_FALSE(rendezvous.IsActive(reverseKey));
+}
+
+TEST(LugdunumNatTraversal, OnlyAForwardFromAnotherRequesterAsksForTheReverse)
+{
+	// Asked for at once after the dial, by the target of someone else's request.
+	ASSERT_TRUE(ShouldRequestReverseCallback(0x12345679, false));
+	// A reverse callback names no requester to send ours to.
+	ASSERT_FALSE(ShouldRequestReverseCallback(0, false));
+	// The reverse of our own request: a reverse of the reverse would only make the target dial
+	// again.
+	ASSERT_FALSE(ShouldRequestReverseCallback(0x12345679, true));
+}
+
+TEST(LugdunumNatTraversal, AForwardForARunningRendezvousRepeatsTheReverseWithoutADial)
+{
+	ASSERT_TRUE(ChooseForwardedCallbackAction(false, false) == EForwardedCallbackAction::Dial);
+	ASSERT_TRUE(ChooseForwardedCallbackAction(true, false) == EForwardedCallbackAction::RepeatReverse);
+	// Its dial failed, but the requester still has not reached us.
+	ASSERT_TRUE(ChooseForwardedCallbackAction(true, true) == EForwardedCallbackAction::RepeatReverse);
+	ASSERT_TRUE(ChooseForwardedCallbackAction(false, true) == EForwardedCallbackAction::Ignore);
+}
+
+TEST(LugdunumNatTraversal, AFailedDialAnsweringOurOwnRequestAsksNoReverse)
+{
+	const CallbackFailureKey key{ 0x0A000001, 4661, 0x12345679, 0xC0000201, 4662 };
+	int recordedFailures = 0;
+	int callbackRequests = 0;
+	const auto recordFailure = [&](const CallbackFailureKey &) { ++recordedFailures; };
+	const auto requestCallback = [&](std::uint32_t) { ++callbackRequests; };
+
+	ASSERT_FALSE(HandleCallbackDialFailure(key, recordFailure, requestCallback, true));
+	ASSERT_EQUALS(1, recordedFailures);
+	ASSERT_EQUALS(0, callbackRequests);
+
+	int removedClients = 0;
+	ASSERT_FALSE(RunCallbackDialApplication(
+		key, [] { return false; }, recordFailure, requestCallback, [&] { ++removedClients; }, true));
+	ASSERT_EQUALS(2, recordedFailures);
+	ASSERT_EQUALS(0, callbackRequests);
+	ASSERT_EQUALS(1, removedClients);
 }
 
 TEST(LugdunumNatTraversal, ParsesLiveIdChangeVectors)
@@ -487,11 +573,11 @@ TEST(LugdunumNatTraversal, ReverseCallbackStillDialsButCannotStartReciprocalRequ
 	callback.requesterId = 0;
 
 	ASSERT_TRUE(ShouldDialForwardedCallback(callback, true, true));
-	ASSERT_FALSE(ShouldSendCallbackRequestAfterFailure(callback.requesterId));
+	ASSERT_FALSE(ShouldRequestReverseCallback(callback.requesterId, false));
 
 	callback.requesterId = 0x12345678;
 	ASSERT_TRUE(ShouldDialForwardedCallback(callback, true, true));
-	ASSERT_TRUE(ShouldSendCallbackRequestAfterFailure(callback.requesterId));
+	ASSERT_TRUE(ShouldRequestReverseCallback(callback.requesterId, false));
 
 	ASSERT_FALSE(ShouldDialForwardedCallback(callback, false, true));
 	ASSERT_FALSE(ShouldDialForwardedCallback(callback, true, false));

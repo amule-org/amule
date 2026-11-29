@@ -156,9 +156,9 @@ public:
 	//! LowID source check calls it too, so a source from such a server, dropped until the key
 	//! exists, also brings that server's status ping forward.
 	CServer *ForeignCallbackServer(uint32 serverIp, uint16 serverPort);
-	//! Paces the Lugdunum requests that waited for the server's UDP key, which all become
-	//! sendable when it arrives.
-	bool TakeLugdunumCallbackRetrySlot(uint64 now) { return m_lugdunumCallbackRetryPacer.TryTake(now); }
+	//! Paces every OP_NAT_CALLBACKREQUEST to this server: our requests, their copies and our reverse
+	//! callbacks. A server counts them per requester, across all targets.
+	NatServerHolePunch::ServerRequestPacer &LugdunumRequestPacer() { return m_lugdunumRequestPacer; }
 	//! We announced the wake keepalive at login and this server waits for it, having also
 	//! answered our Lugdunum opt-in, whose 0x37 it wakes a target with.
 	bool IsWakeKeepaliveActive();
@@ -245,7 +245,8 @@ private:
 	NatServerHolePunch::ExpectedEndpointRegistry m_lowIdHolePunchExpectedEndpoints;
 	NatServerHolePunch::PendingWakeSet<LugdunumNatTraversal::ForwardedCallback> m_pendingWakes;
 	NatServerHolePunch::KeepaliveBurst m_holePunchKeepaliveBurst;
-	NatServerHolePunch::ServerRequestPacer m_lugdunumCallbackRetryPacer;
+	NatServerHolePunch::ServerRequestPacer m_lugdunumRequestPacer =
+		NatServerHolePunch::MakeLugdunumRequestPacer();
 	bool m_holePunchKeepaliveAwaitsServerKey = false;
 	uint64 m_nextAwaitedServerKeyCheck = 0;
 	//! Sends the keepalive again, obfuscated, once the server's missing UDP key arrives.

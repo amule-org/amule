@@ -912,6 +912,13 @@ public:
 					}),
 			m_entries.end());
 	}
+	//! The schedule of exactly this endpoint still owes punches.
+	bool Runs(const IPv4 &peerIP, std::uint16_t udpPort) const
+	{
+		return std::any_of(m_entries.begin(), m_entries.end(), [&](const Entry &entry) {
+			return entry.peerIP == peerIP && entry.udpPort == udpPort;
+		});
+	}
 	//! When the next punch is owed, UINT64_MAX when none is.
 	std::uint64_t NextDueAt() const
 	{
@@ -1397,7 +1404,9 @@ inline EConnectionOpener AcceptedRendezvousOpener(std::optional<RendezvousPath> 
 	return EConnectionOpener::AcceptedRendezvous;
 }
 // Targets we sent a Lugdunum callback request for. A callback naming one as its requester is the
-// reverse of our own request, whose attempt is already counted.
+// reverse of our own request, whose attempt is already counted. Every one within the window is: a
+// target may send its reverse again, as eMuleQt does every 5 s and an aMule target that dials again
+// on our copy does.
 class RequestedCallbackTargets
 {
 public:
@@ -1407,6 +1416,7 @@ public:
 		const auto same = Find(targetId);
 		if (same != m_entries.end()) {
 			same->notedAt = now;
+			same->answered = false;
 			return;
 		}
 		if (m_entries.size() >= kMaxPendingRendezvous) {
@@ -1414,6 +1424,7 @@ public:
 		}
 		m_entries.push_back({ targetId, now });
 	}
+	//! A callback from @a targetId is the reverse of our request: true for each one in the window.
 	bool Take(std::uint32_t targetId, std::uint64_t now)
 	{
 		Evict(now);
@@ -1421,8 +1432,15 @@ public:
 		if (match == m_entries.end()) {
 			return false;
 		}
-		m_entries.erase(match);
+		match->answered = true;
 		return true;
+	}
+	//! No reverse forward from @a targetId has answered our latest request for it yet.
+	bool Awaits(std::uint32_t targetId, std::uint64_t now) const
+	{
+		return std::any_of(m_entries.begin(), m_entries.end(), [targetId, now](const Entry &entry) {
+			return entry.targetId == targetId && !entry.answered && !Expired(entry, now);
+		});
 	}
 	std::size_t Size() const { return m_entries.size(); }
 
@@ -1431,7 +1449,12 @@ private:
 	{
 		std::uint32_t targetId;
 		std::uint64_t notedAt;
+		bool answered = false;
 	};
+	static bool Expired(const Entry &entry, std::uint64_t now)
+	{
+		return now >= entry.notedAt && now - entry.notedAt >= kRendezvousOutcomeTtlMs;
+	}
 	std::vector<Entry>::iterator Find(std::uint32_t targetId)
 	{
 		return std::find_if(m_entries.begin(), m_entries.end(), [targetId](const Entry &entry) {
@@ -1440,21 +1463,47 @@ private:
 	}
 	void Evict(std::uint64_t now)
 	{
-		const auto firstLive =
-			std::remove_if(m_entries.begin(), m_entries.end(), [now](const Entry &entry) {
-				return now >= entry.notedAt && now - entry.notedAt >= kRendezvousOutcomeTtlMs;
-			});
+		const auto firstLive = std::remove_if(m_entries.begin(),
+			m_entries.end(),
+			[now](const Entry &entry) { return Expired(entry, now); });
 		m_entries.erase(firstLive, m_entries.end());
 	}
 	std::vector<Entry> m_entries;
 };
+// Lugdunum answers no request with a failure, and the request is one UDP datagram. So one that
+// brought neither the source's hello nor its reverse forward this long after it went out is taken
+// as lost and sent again, as eMuleQt does. The copies also keep the reverse on the quick UDP 0xA7,
+// which a server sends only while our last 0xA6 is recent: 15 to 23 s on eserver 17.15.
+constexpr std::uint64_t kCallbackResendAfterMs = 5'000;
+constexpr unsigned kMaxCallbackResends = 4;
+// Every 0xA6 to our server shares one MakeLugdunumRequestPacer(). Our own requests leave this many
+// slots to the reverse callbacks, which a requester's short UDP window waits on.
+constexpr std::uint32_t kLugdunumReverseReserve = 1;
+// A copy leaves one more, so a held-back request to a source not asked yet goes first.
+constexpr std::uint32_t kLugdunumResendReserve = kLugdunumReverseReserve + 1;
+
 // A Lugdunum callback we requested for one source: the target dials us, so the requester sees the
 // success only as that source's hello. Kept on the source, which the hello attaches to.
 class PendingCallbackRequest
 {
 public:
-	void NoteSent(std::uint64_t now) { m_sentAt = now; }
-	// True once for a hello within the window of the last request.
+	void NoteSent(std::uint64_t now)
+	{
+		m_sentAt = now;
+		m_resends = 0;
+	}
+	//! The last copy went out kCallbackResendAfterMs ago, with no hello since, and copies are left.
+	bool ResendDue(std::uint64_t now) const
+	{
+		return m_sentAt && m_resends < kMaxCallbackResends && now >= *m_sentAt &&
+		       now - *m_sentAt >= kCallbackResendAfterMs;
+	}
+	void NoteResent(std::uint64_t now)
+	{
+		m_sentAt = now;
+		++m_resends;
+	}
+	// True once for a hello within the window of the last copy.
 	bool TakeAnswered(std::uint64_t now)
 	{
 		const std::optional<std::uint64_t> sentAt = std::exchange(m_sentAt, std::nullopt);
@@ -1463,6 +1512,7 @@ public:
 
 private:
 	std::optional<std::uint64_t> m_sentAt;
+	unsigned m_resends = 0;
 };
 
 // Cross-server NAT callback (ed2k-server 0.9.86): a client asks the server of a LowID source on
@@ -1536,18 +1586,32 @@ inline bool ShouldRequestForeignCallback(const ForeignRequestFacts &facts)
 constexpr std::uint32_t kForeignRequestBurst = 5;
 constexpr std::uint64_t kForeignRequestRefillMs = 2'000;
 
-// Requests to one server: a burst of kForeignRequestBurst, then one per kForeignRequestRefillMs.
+// Requests to one server: a burst, then one per refill; kForeignRequestBurst and
+// kForeignRequestRefillMs by default.
 class ServerRequestPacer
 {
 public:
-	bool TryTake(std::uint64_t now)
+	ServerRequestPacer() = default;
+	ServerRequestPacer(std::uint32_t burst, std::uint64_t refillMs)
+	: m_burst(burst)
+	, m_refillMs(refillMs)
+	, m_tokens(burst)
 	{
-		Refill(now);
-		if (m_tokens == 0) {
+	}
+	//! Takes a slot, and leaves @a keep for requests that must not wait.
+	bool TryTake(std::uint64_t now, std::uint32_t keep = 0)
+	{
+		if (!Ready(now, keep)) {
 			return false;
 		}
 		--m_tokens;
 		return true;
+	}
+	//! TryTake() would take a slot; none is taken.
+	bool Ready(std::uint64_t now, std::uint32_t keep = 0)
+	{
+		Refill(now);
+		return m_tokens > keep;
 	}
 
 private:
@@ -1561,19 +1625,30 @@ private:
 		if (now < m_refilledAt) {
 			return;
 		}
-		const std::uint64_t earned = (now - m_refilledAt) / kForeignRequestRefillMs;
+		const std::uint64_t earned = (now - m_refilledAt) / m_refillMs;
 		if (earned == 0) {
 			return;
 		}
-		m_tokens = static_cast<std::uint32_t>(
-			std::min<std::uint64_t>(kForeignRequestBurst, m_tokens + earned));
-		m_refilledAt += earned * kForeignRequestRefillMs;
+		m_tokens = static_cast<std::uint32_t>(std::min<std::uint64_t>(m_burst, m_tokens + earned));
+		m_refilledAt += earned * m_refillMs;
 	}
 
+	std::uint32_t m_burst = kForeignRequestBurst;
+	std::uint64_t m_refillMs = kForeignRequestRefillMs;
 	bool m_started = false;
 	std::uint32_t m_tokens = kForeignRequestBurst;
 	std::uint64_t m_refilledAt = 0;
 };
+// Every server counts a requester's 0xA6: ed2k-server and JEmuleServer allow a burst of 10, then
+// one a second, eNode-go 60, then one a second. eserver 17.15 forwarded 40 at once and 5 a second.
+// One below the smallest burst leaves room for jitter.
+constexpr std::uint32_t kLugdunumRequestBurst = 9;
+constexpr std::uint64_t kLugdunumRequestRefillMs = 1'000;
+static_assert(kLugdunumResendReserve < kLugdunumRequestBurst, "a copy can go at all");
+inline ServerRequestPacer MakeLugdunumRequestPacer()
+{
+	return { kLugdunumRequestBurst, kLugdunumRequestRefillMs };
+}
 constexpr std::size_t kForeignTargetsPerWindow = 30;
 constexpr std::uint64_t kForeignTargetWindowMs = 600'000;
 // The server answers within 3 s and resends at +1.2 s and +3 s.

@@ -907,14 +907,65 @@ TEST(NatServerHolePunch, ACallbackRequestIsAnsweredOnceWithinItsWindow)
 	ASSERT_FALSE(request.TakeAnswered(1000 + kRendezvousOutcomeTtlMs));
 }
 
+TEST(NatServerHolePunch, AnUnansweredCallbackRequestIsSentAgainEvery5sFourTimesAtMost)
+{
+	PendingCallbackRequest request;
+	ASSERT_FALSE(request.ResendDue(kCallbackResendAfterMs));
+	request.NoteSent(100);
+	ASSERT_EQUALS((std::uint64_t)5'000, kCallbackResendAfterMs);
+	ASSERT_EQUALS(4u, kMaxCallbackResends);
+	std::uint64_t last = 100;
+	for (unsigned copy = 0; copy < kMaxCallbackResends; ++copy) {
+		// Each copy waits as long again, from the one before.
+		ASSERT_FALSE(request.ResendDue(last + kCallbackResendAfterMs - 1));
+		ASSERT_TRUE(request.ResendDue(last + kCallbackResendAfterMs));
+		last += kCallbackResendAfterMs;
+		request.NoteResent(last);
+	}
+	ASSERT_EQUALS((std::uint64_t)20'100, last);
+	ASSERT_FALSE(request.ResendDue(1'000'000));
+	// A new request starts its own copies.
+	request.NoteSent(2'000'000);
+	ASSERT_TRUE(request.ResendDue(2'000'000 + kCallbackResendAfterMs));
+}
+
+TEST(NatServerHolePunch, TheSourcesHelloEndsTheResends)
+{
+	PendingCallbackRequest request;
+	request.NoteSent(0);
+	request.NoteResent(kCallbackResendAfterMs);
+	// The answer window runs from the last copy.
+	ASSERT_TRUE(request.TakeAnswered(kCallbackResendAfterMs + kRendezvousOutcomeTtlMs - 1));
+	ASSERT_FALSE(request.ResendDue(kCallbackResendAfterMs * 3));
+}
+
+TEST(NatServerHolePunch, AReverseForwardEndsTheWaitForIt)
+{
+	RequestedCallbackTargets targets;
+	ASSERT_FALSE(targets.Awaits(7, 0));
+	targets.Note(7, 0);
+	ASSERT_TRUE(targets.Awaits(7, 10));
+	ASSERT_FALSE(targets.Awaits(8, 10));
+	ASSERT_TRUE(targets.Take(7, 10));
+	ASSERT_FALSE(targets.Awaits(7, 10));
+	// A new request waits for its own reverse.
+	targets.Note(7, 20);
+	ASSERT_TRUE(targets.Awaits(7, 30));
+	targets.Note(9, 0);
+	ASSERT_TRUE(targets.Awaits(9, kRendezvousOutcomeTtlMs - 1));
+	ASSERT_FALSE(targets.Awaits(9, kRendezvousOutcomeTtlMs));
+}
+
 TEST(NatServerHolePunch, ACallbackFromATargetWeAskedAboutIsTheReverseOfOurRequest)
 {
 	RequestedCallbackTargets targets;
 	targets.Note(7, 0);
 	ASSERT_FALSE(targets.Take(8, 10));
 	ASSERT_TRUE(targets.Take(7, 10));
-	// Taken once: a second callback from it is a new rendezvous.
-	ASSERT_FALSE(targets.Take(7, 20));
+	// The target sends its reverse again: that copy is ours too, not a new requester's.
+	ASSERT_TRUE(targets.Take(7, 5'000));
+	ASSERT_FALSE(targets.Awaits(7, 5'000));
+	ASSERT_FALSE(targets.Take(7, kRendezvousOutcomeTtlMs));
 }
 
 TEST(NatServerHolePunch, ARequestedTargetExpires)
@@ -1284,6 +1335,72 @@ TEST(NatServerHolePunch, ServerRequestPacerAllowsABurstThenOnePerRefill)
 		ASSERT_TRUE(pacer.TryTake(later));
 	}
 	ASSERT_FALSE(pacer.TryTake(later));
+}
+
+// Our own Lugdunum requests leave the last slot to a reverse callback.
+TEST(NatServerHolePunch, ServerRequestPacerKeepsItsReserveForReverseCallbacks)
+{
+	const std::uint32_t reserve = kLugdunumReverseReserve;
+	ServerRequestPacer pacer = MakeLugdunumRequestPacer();
+	// Asking takes nothing.
+	for (int asked = 0; asked < 10; ++asked) {
+		ASSERT_TRUE(pacer.Ready(1'000, reserve));
+	}
+	for (std::uint32_t sent = 0; sent < kLugdunumRequestBurst - reserve; ++sent) {
+		ASSERT_TRUE(pacer.TryTake(1'000, reserve));
+	}
+	ASSERT_FALSE(pacer.Ready(1'000, reserve));
+	ASSERT_FALSE(pacer.TryTake(1'000, reserve));
+	ASSERT_TRUE(pacer.Ready(1'000));
+	ASSERT_TRUE(pacer.TryTake(1'000));
+	ASSERT_FALSE(pacer.TryTake(1'000));
+
+	// One refill goes to the reserve, the next to our own requests.
+	ASSERT_FALSE(pacer.TryTake(1'000 + kLugdunumRequestRefillMs, reserve));
+	ASSERT_TRUE(pacer.Ready(1'000 + kLugdunumRequestRefillMs));
+	ASSERT_TRUE(pacer.TryTake(1'000 + 2 * kLugdunumRequestRefillMs, reserve));
+	ASSERT_FALSE(pacer.TryTake(1'000 + 2 * kLugdunumRequestRefillMs, reserve));
+	ASSERT_TRUE(pacer.TryTake(1'000 + 2 * kLugdunumRequestRefillMs));
+}
+
+// A copy leaves one more slot than a first request, so a source not asked yet goes first.
+TEST(NatServerHolePunch, ServerRequestPacerServesFirstRequestsBeforeCopies)
+{
+	ServerRequestPacer pacer = MakeLugdunumRequestPacer();
+	while (pacer.TryTake(1'000, kLugdunumReverseReserve)) {
+	}
+	std::uint64_t now = 1'000 + kLugdunumRequestRefillMs;
+	ASSERT_FALSE(pacer.Ready(now, kLugdunumResendReserve));
+	ASSERT_TRUE(pacer.TryTake(now, kLugdunumReverseReserve));
+
+	// With no first request waiting, the second refill lets the copy go.
+	now += kLugdunumRequestRefillMs;
+	ASSERT_FALSE(pacer.Ready(now, kLugdunumResendReserve));
+	now += kLugdunumRequestRefillMs;
+	ASSERT_TRUE(pacer.TryTake(now, kLugdunumResendReserve));
+	ASSERT_FALSE(pacer.Ready(now, kLugdunumResendReserve));
+	ASSERT_TRUE(pacer.Ready(now, kLugdunumReverseReserve));
+}
+
+// ed2k-server's and JEmuleServer's bucket per requester: a burst of 10, then one a second. Taking
+// every slot, our pace leaves it a request to spare, for jitter.
+TEST(NatServerHolePunch, LugdunumRequestPacerStaysWithinTheStrictestServerLimit)
+{
+	ServerRequestPacer pacer = MakeLugdunumRequestPacer();
+	// In thousandths of a request, refilled each millisecond.
+	std::uint64_t serverLevel = 10'000;
+	unsigned sent = 0;
+	for (std::uint64_t now = 1'000; now < 61'000; now += 10) {
+		if (now > 1'000) {
+			serverLevel = std::min<std::uint64_t>(10'000, serverLevel + 10);
+		}
+		while (pacer.TryTake(now)) {
+			ASSERT_TRUE(serverLevel >= 2'000);
+			serverLevel -= 1'000;
+			++sent;
+		}
+	}
+	ASSERT_EQUALS(kLugdunumRequestBurst + 59, sent);
 }
 
 TEST(NatServerHolePunch, EachPunchDueNamesThePathThatStartedItsSchedule)
@@ -1879,6 +1996,67 @@ TEST(NatServerHolePunch, DroppingAnEndpointLeavesTheOtherSchedulesAtTheAddress)
 	schedules.DropEndpoint(shared, 4'000);
 	ASSERT_EQUALS((std::size_t)1, schedules.Size());
 	ASSERT_TRUE(TakeDue(schedules, 0)[0].udpPort == 5'000);
+}
+
+// The Lugdunum keepalive asks this, so it never lands in the middle of a step.
+TEST(NatServerHolePunch, AScheduleRunsUntilItsLastPunch)
+{
+	PunchScheduleSet schedules;
+	const IPv4 peer{ { 192, 0, 2, 4 } };
+	schedules.Start(peer, 4'662, 0, RendezvousPath::LugdunumCallback);
+	ASSERT_TRUE(schedules.Runs(peer, 4'662));
+	ASSERT_FALSE(schedules.Runs(peer, 4'663));
+	ASSERT_FALSE(schedules.Runs({ { 192, 0, 2, 5 } }, 4'662));
+	ASSERT_FALSE(TakeDue(schedules, 10'000).empty());
+	ASSERT_FALSE(schedules.Runs(peer, 4'662));
+
+	schedules.Start(peer, 4'662, 20'000, RendezvousPath::LugdunumCallback);
+	schedules.DropEndpoint(peer, 4'662);
+	ASSERT_FALSE(schedules.Runs(peer, 4'662));
+}
+
+// A Lugdunum dial 5 s into a wake's sweep: the requester could punch only after the dial's
+// reverse, so the dial sweeps on the wake's admission.
+TEST(NatServerHolePunch, ALugdunumDialSweepsOnTheAdmissionOfTheScheduleItReplaces)
+{
+	const auto refuse = [](const IPv4 &, RendezvousPath) { return false; };
+	const auto sweptPorts = [](const std::vector<PunchDue> &owed) {
+		return std::count_if(owed.begin(), owed.end(), [](const PunchDue &due) {
+			return due.kind == PunchDue::SweepPort;
+		});
+	};
+	PunchScheduleSet schedules;
+	const IPv4 peer{ { 192, 0, 2, 6 } };
+	schedules.Start(peer, 4'662, 0, RendezvousPath::ServerPunch);
+	TakeDue(schedules, kPortSweepOffsetMs);
+	schedules.Start(peer,
+		4'662,
+		5'000,
+		RendezvousPath::LugdunumCallback,
+		std::nullopt,
+		{},
+		schedules.TransferableSweep(peer, 4'662));
+	ASSERT_EQUALS((long)(2 * kPortSweepHalfWidth), (long)sweptPorts(schedules.TakeDue(15'000, refuse)));
+
+	// Passed on no further: a dial that replaces the inheriting schedule asks the budget itself.
+	schedules.Start(peer, 4'662, 20'000, RendezvousPath::ServerPunch);
+	TakeDue(schedules, 20'000 + kPortSweepOffsetMs);
+	schedules.Start(peer,
+		4'662,
+		21'000,
+		RendezvousPath::LugdunumCallback,
+		std::nullopt,
+		{},
+		schedules.TransferableSweep(peer, 4'662));
+	ASSERT_FALSE(schedules.TransferableSweep(peer, 4'662));
+	schedules.Start(peer,
+		4'662,
+		21'100,
+		RendezvousPath::LugdunumCallback,
+		std::nullopt,
+		{},
+		schedules.TransferableSweep(peer, 4'662));
+	ASSERT_EQUALS(0L, (long)sweptPorts(schedules.TakeDue(35'000, refuse)));
 }
 
 TEST(NatServerHolePunch, TheNextDueTimeDrivesThePunchTimer)

@@ -487,10 +487,10 @@ bool CClientList::AttachToAlreadyKnown(
 										key);
 							}
 						});
-					uint32 requesterId = 0;
 					LugdunumNatTraversal::CallbackFailureKey ignoredKey{};
+					bool ignoredOwnRequest = false;
 					outgoingSynCandidate->TakeLugdunumCallbackRequestOnFailure(
-						requesterId, ignoredKey);
+						ignoredKey, ignoredOwnRequest);
 				}
 			}
 #endif

@@ -61,6 +61,16 @@ struct CallbackRequest
 	std::uint32_t requesterId;
 };
 
+// What became of an OP_NAT_CALLBACKREQUEST we tried to send.
+enum class ERequestSend
+{
+	Sent,
+	//! The server's pacer had no slot: it can go with the next free one.
+	Paced,
+	//! ShouldRequestLugdunumNatCallback() refused it.
+	NotSent
+};
+
 // OP_NAT_CALLBACKREQUEST (0xA6) payload: Target ID, Requester ID, each a 4-byte little-endian
 // eD2k uint32. Sent from BaseClient.cpp under ENABLE_NATT_SERVER_COORDINATION (S6.3).
 inline std::array<std::uint8_t, 8> BuildCallbackRequest(const CallbackRequest &request)
@@ -342,23 +352,28 @@ private:
 	std::map<CallbackFailureKey, std::uint64_t> m_failures;
 };
 
-// Main-thread callback rendezvous state. The initial uTP SYN opens the pinhole; after three
-// seconds without a stream, request the reciprocal callback and send a small peer datagram every
-// three seconds so a port-restricted NAT still admits the delayed reciprocal SYN. State ends on a
-// verified HELLO or after one minute, whichever comes first.
+// Main-thread callback rendezvous state. The punch schedule, and the dial when it starts, open the
+// pinhole; a small peer datagram every three seconds keeps it open, so a port-restricted NAT still
+// admits the requester's dial, which comes only after the reverse callback reaches it. State ends
+// on our dial's verified HELLO or after one minute; one whose dial could not start runs the minute.
 struct CallbackRendezvousAction
 {
 	CallbackFailureKey key;
 	std::uint32_t ip = 0;
 	std::uint16_t udpPort = 0;
-	bool requestReverseCallback = false;
-	bool sendKeepalive = false;
 };
+
+// Whether a callback dial asks the server to forward our endpoint back to its requester. Not for
+// a reverse callback (requester ID 0), and not for a forward that answers our own request: its
+// requester is the target we asked about, which has our endpoint already.
+inline bool ShouldRequestReverseCallback(std::uint32_t requesterId, bool answersOwnRequest)
+{
+	return requesterId != 0 && !answersOwnRequest;
+}
 
 class CCallbackRendezvous
 {
 public:
-	static constexpr std::uint64_t ReverseAfterMs = 3'000;
 	static constexpr std::uint64_t KeepaliveIntervalMs = 3'000;
 	static constexpr std::uint64_t LifetimeMs = 60'000;
 	static constexpr std::size_t MaxPending = 20;
@@ -376,8 +391,41 @@ public:
 
 	bool Complete(const CallbackFailureKey &key) { return m_pending.erase(key) != 0; }
 	bool IsActive(const CallbackFailureKey &key) const { return m_pending.find(key) != m_pending.end(); }
+	//! The pacer held back the reverse callback of @a key; it goes with a later free slot.
+	void OweReverse(const CallbackFailureKey &key)
+	{
+		const auto entry = m_pending.find(key);
+		if (entry != m_pending.end()) {
+			entry->second.reverseOwed = true;
+		}
+	}
+	void SettleReverse(const CallbackFailureKey &key)
+	{
+		const auto entry = m_pending.find(key);
+		if (entry != m_pending.end()) {
+			entry->second.reverseOwed = false;
+		}
+	}
+	std::vector<CallbackFailureKey> OwedReverses() const
+	{
+		std::vector<CallbackFailureKey> owed;
+		for (const auto &[key, pending] : m_pending) {
+			if (pending.reverseOwed) {
+				owed.push_back(key);
+			}
+		}
+		return owed;
+	}
 
 	std::vector<CallbackRendezvousAction> Tick(std::uint64_t nowMs)
+	{
+		return Tick(nowMs, [](std::uint32_t, std::uint16_t) { return false; });
+	}
+	// @a scheduled(ip, udpPort): a punch schedule still punches that endpoint, so its keepalive is
+	// skipped. Each step of a schedule punches the endpoint and then the step's port, which must
+	// stay the last one sent to until the next step.
+	template <typename Scheduled>
+	std::vector<CallbackRendezvousAction> Tick(std::uint64_t nowMs, Scheduled &&scheduled)
 	{
 		std::vector<CallbackRendezvousAction> actions;
 		for (auto entry = m_pending.begin(); entry != m_pending.end();) {
@@ -386,20 +434,11 @@ public:
 				entry = m_pending.erase(entry);
 				continue;
 			}
-			const bool dueForKeepalive = nowMs >= pending.nextKeepaliveAtMs;
-			const bool dueForReverse = !pending.reverseRequested &&
-						   nowMs >= pending.startedAtMs &&
-						   nowMs - pending.startedAtMs >= ReverseAfterMs;
-			if (dueForKeepalive || dueForReverse) {
-				actions.push_back({ entry->first,
-					pending.ip,
-					pending.udpPort,
-					dueForReverse && entry->first.requesterId != 0,
-					dueForKeepalive });
-				pending.reverseRequested = pending.reverseRequested || dueForReverse;
-				if (dueForKeepalive) {
-					pending.nextKeepaliveAtMs = nowMs + KeepaliveIntervalMs;
+			if (nowMs >= pending.nextKeepaliveAtMs) {
+				if (!scheduled(pending.ip, pending.udpPort)) {
+					actions.push_back({ entry->first, pending.ip, pending.udpPort });
 				}
+				pending.nextKeepaliveAtMs = nowMs + KeepaliveIntervalMs;
 			}
 			++entry;
 		}
@@ -413,7 +452,7 @@ private:
 		std::uint16_t udpPort;
 		std::uint64_t startedAtMs;
 		std::uint64_t nextKeepaliveAtMs = startedAtMs + KeepaliveIntervalMs;
-		bool reverseRequested = false;
+		bool reverseOwed = false;
 	};
 
 	std::map<CallbackFailureKey, Pending> m_pending;
@@ -426,18 +465,34 @@ inline bool ShouldDialForwardedCallback(
 	       callback.seenUdpPort != 0;
 }
 
-// A zero requester ID is a reverse callback: act on it, but never request a callback back on failure.
-inline bool ShouldSendCallbackRequestAfterFailure(std::uint32_t requesterId)
+enum class EForwardedCallbackAction
 {
-	return requesterId != 0;
+	Dial,
+	//! No dial: the reverse callback goes again, and the rendezvous punches on.
+	RepeatReverse,
+	Ignore
+};
+
+// A rendezvous that still runs has its dial in flight, or punches waiting for the requester's: a
+// second dial to that endpoint would make the requester's SYN ambiguous, which is refused. Its
+// requester asking again means our reverse was lost, so it goes again, failure cooldown or not.
+inline EForwardedCallbackAction ChooseForwardedCallbackAction(bool rendezvousRuns, bool coolingDown)
+{
+	if (rendezvousRuns) {
+		return EForwardedCallbackAction::RepeatReverse;
+	}
+	return coolingDown ? EForwardedCallbackAction::Ignore : EForwardedCallbackAction::Dial;
 }
 
+// A failed dial asks for the reverse callback when ShouldRequestReverseCallback() allows it.
 template <typename RecordFailure, typename RequestCallback>
-bool HandleCallbackDialFailure(
-	const CallbackFailureKey &key, RecordFailure &&recordFailure, RequestCallback &&requestCallback)
+bool HandleCallbackDialFailure(const CallbackFailureKey &key,
+	RecordFailure &&recordFailure,
+	RequestCallback &&requestCallback,
+	bool answersOwnRequest = false)
 {
 	std::forward<RecordFailure>(recordFailure)(key);
-	if (!ShouldSendCallbackRequestAfterFailure(key.requesterId)) {
+	if (!ShouldRequestReverseCallback(key.requesterId, answersOwnRequest)) {
 		return false;
 	}
 	std::forward<RequestCallback>(requestCallback)(key.requesterId);
@@ -452,14 +507,16 @@ bool RunCallbackDialApplication(const CallbackFailureKey &key,
 	StartDial &&startDial,
 	RecordFailure &&recordFailure,
 	RequestCallback &&requestCallback,
-	RemoveTemporaryClient &&removeTemporaryClient)
+	RemoveTemporaryClient &&removeTemporaryClient,
+	bool answersOwnRequest = false)
 {
 	if (std::forward<StartDial>(startDial)()) {
 		return true;
 	}
 	HandleCallbackDialFailure(key,
 		std::forward<RecordFailure>(recordFailure),
-		std::forward<RequestCallback>(requestCallback));
+		std::forward<RequestCallback>(requestCallback),
+		answersOwnRequest);
 	std::forward<RemoveTemporaryClient>(removeTemporaryClient)();
 	return false;
 }

@@ -521,7 +521,8 @@ without `ENABLE_UTP`, since every rendezvous ends in a uTP dial:
 Every punch a path sends goes out more than once, to the endpoint it was given: every 100 ms for
 the first 0.5 s, so the peer's first punch, about one round trip after ours, meets an open mapping.
 It applies to the `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) above, to the cross-server `0xA7`
-(`OP_NAT_CALLBACKREQUESTED_UDP`) answer, to the extension wake and to both sides of a
+(`OP_NAT_CALLBACKREQUESTED_UDP`) answer, to the extension wake, and to both sides of a
+[Lugdunum NAT callback](#lugdunum-nat-callback-eserver-1715) and of a
 [Kad buddy rendezvous](#kad-buddy-rendezvous). The wire format is unchanged: an empty `0xA1`
 (`OP_HOLEPUNCH`) under `0xC5` (`OP_EMULEPROT`) to the given UDP port.
 `CClientUDPSocket::StartLowIdHolePunchSchedule()` sends the first; `SendDueLowIdHolePunches()` sends
@@ -530,11 +531,22 @@ timer runs only while a punch is owed sooner than the next core tick (`CFineTick
 tick), so an idle schedule costs no wakeups.
 
 - one schedule per peer address and port: a second `0x61` for the same address and port restarts it
-  rather than adding another. Lugdunum's path keeps its own resends (`CCallbackRendezvous`, every
-  3 s for 60 s), on a Lugdunum server and on an ed2k-server that runs Lugdunum's callback. The two
-  never run for one peer: a contact sends either `0x60` or a Lugdunum request, and when an
-  extension wake falls back to the Lugdunum dial after 5 s, the dial ends the wake's schedule for
-  that endpoint;
+  rather than adding another. A `0x61` that replaces a schedule at that endpoint after its sweep was
+  admitted, usually an extension wake's when the first `0x9F` (`OP_NATT_KEEPALIVE`) was lost, sweeps
+  on that admission, once (`PunchScheduleSet::TransferableSweep()`): the server releases the
+  requester's `0x61` only after our `0x9F`, so the wake swept before the requester could punch, and
+  a second `0x61` restarts both sides together. A Lugdunum callback dial, on a Lugdunum server and
+  on an ed2k-server that runs Lugdunum's callback, starts its schedule just before it dials. When an
+  extension wake falls back to the Lugdunum dial after 5 s, the dial's schedule replaces the wake's
+  for that endpoint, so the two never run for one peer. When the wake had its sweep admitted, the
+  dial's schedule sweeps on that admission, once (`PunchScheduleSet::TransferableSweep()`): the
+  requester learns our endpoint only from the reverse this dial sends, so the earlier sweep ran
+  before it could punch. A dial after the earlier schedule ended asks the sweep budget below, which
+  refuses a second sweep of the address within five minutes. The Lugdunum rendezvous also sends a
+  keepalive punch to the endpoint every 3 s for 60 s (`CCallbackRendezvous`), since the peer's dial
+  can come later than the schedule lasts. It skips a keepalive while the endpoint's schedule runs
+  (`PunchScheduleSet::Runs()`): every step punches the endpoint already, and a keepalive in the
+  middle of a step would make the endpoint, not the step's port, the last one sent to;
 - stop early: a schedule is dropped when a punch arrives from its address and port, or from any
   port of an address that has only this schedule (`CClientUDPSocket::HandleLowIdHolePunch()`). A
   uTP stream we accept, a QUIC CAPS request we answer or a QUIC handshake packet ends it when it
@@ -587,12 +599,14 @@ tick), so an idle schedule costs no wakeups.
   It is asked once when the sweep starts, before any of its ports leaves
   (`PunchScheduleSet::TakeDue()`). A refused sweep spends neither budget, and the schedule then
   punches only the given endpoint, once a step. Schedules start under each path's own limit: the
-  server paths under the 20-per-minute `ActionRateLimiter`, the Kad buddy's under
+  server paths under the 20-per-minute `ActionRateLimiter`, the Lugdunum callback under its own 20
+  dials a minute per server (`ForwardedCallbackActionGuard`), the Kad buddy's under
   `CServedRendezvousGate`, and our own rendezvous under `CKadRendezvousRequests` (one attempt per
   source, then its cooldown). One schedule is at most about 80 datagrams, the holds only making it
   last longer, so the whole feature stays bounded whatever a server or a buddy says;
-- with `ENABLE_NATT_SERVER_COORDINATION` or `LowIdHolePunch` off, none of this runs and every path
-  behaves exactly as it did before.
+- with `ENABLE_NATT_SERVER_COORDINATION` off, none of this runs and every path behaves exactly as it
+  did before. With `LowIdHolePunch` off the ed2k-server paths do not run it, and a Lugdunum callback
+  runs it only with `LugdunumNatCallback` on.
 
 ### Hole-punch extension (ed2k-server 0.9.85)
 
@@ -775,17 +789,69 @@ runtime setting below:
   SupportsObfuscationUDP()`), `BaseClient.cpp` sends one request from the client UDP socket,
   encrypted "the server way" (`CEncryptedDatagramSocket::EncryptSendServer`), to the server's
   `GetObfuscationPortUDP()`. It is hooked at the LowID-to-LowID decline in `TryToContact()`, so
-  it is sent at most once per source: a `DS_LOWTOLOWIP` source is not asked again. Requests are
-  not paced across sources; NeoMule does not pace them either (each waits 3 s for a ping first).
-  The one exception is a request held back only by the missing server UDP key: the source is
+  it is sent once per source: a `DS_LOWTOLOWIP` source is not asked again, apart from the copies
+  of a lost request below. A request held back only by the missing server UDP key: the source is
   marked, the key recovered (see [Missing server UDP key](#missing-server-udp-key)), and the
   download queue's `DS_LOWTOLOWIP` pass, checking at most once per 30 s per source, sends that
-  request once when the key arrives, paced like cross-server requests (a burst of 5, then one
-  every 2 s) since every waiting source becomes sendable at once;
+  request once when the key arrives;
+- pacing: every `0xA6` (`OP_NAT_CALLBACKREQUEST`) to our server shares one pacer, reset at each
+  login (`CServerConnect::LugdunumRequestPacer()`, `NatServerHolePunch::MakeLugdunumRequestPacer()`:
+  a burst of 9, then one a second): our requests, their copies below, and the reverse callbacks we
+  send as a target. A server counts every `0xA6` a client sends, across all its targets, and drops
+  the ones over its limit with no answer: ed2k-server and JEmuleServer take a burst of 10, then one
+  a second, eNode-go a burst of 60, then one a second. JEmuleServer also forwards a burst of 20,
+  then one a second, to one target. eserver 17.15 showed no limit: it forwarded 40 at once, 5 a
+  second for 30 s, and 2 a second to one target for a minute. The burst is one below the smallest,
+  for jitter. Our own requests leave the last slot to a reverse callback
+  (`kLugdunumReverseReserve`), since a requester's short UDP window waits on it. Copies leave one
+  more (`kLugdunumResendReserve`), so a request held back for a source not asked yet goes first. A
+  request the pacer holds back counts as the contact's Lugdunum step and goes from the
+  `DS_LOWTOLOWIP` pass with the next free slot; a reverse it holds back goes from the rendezvous
+  tick. Either asks the pacer first, so it looks no server up while it waits;
+- resending a lost request: Lugdunum answers a request with no failure, unlike ed2k-server's `0x62`
+  (`OP_LOWID_HOLEPUNCH_FAIL`), and the request is a single UDP datagram. So a request that brought
+  neither the source's hello nor its reverse forward 5 s after it went out is taken as lost, and the
+  download queue's `DS_LOWTOLOWIP` pass sends it again, every 5 s, at most four times
+  (`NatServerHolePunch::PendingCallbackRequest`,
+  `CUpDownClient::ResendLugdunumNatCallbackRequest()`). eMuleQt resends the same way, every 5 s,
+  until the reverse forward comes. The copies also keep the server's quick path open: a server
+  forwards the target's reverse to us as a UDP `0xA7` (`OP_NAT_CALLBACKREQUESTED_UDP`) only while
+  our last `0xA6` (`OP_NAT_CALLBACKREQUEST`) is recent (20 s on ed2k-server and JEmuleServer, 19 s
+  on eNode-go; eNode-go's notes measured 15 to 23 s on eserver 17.15), and otherwise as a TCP `0x37`
+  (`OP_NAT_CALLBACKREQUESTED`). eserver sends each client its queued TCP packets together, every 13
+  to 16 s, so its `0x37` reaches the target up to 16 s after the request. An aMule target drops a
+  copy that comes within 10 s of the one it acted on (its duplicate window, below). For a later one
+  it sends its reverse again, and dials only when its rendezvous with us no longer runs. A reverse
+  forward we dial proves the request arrived, so it ends the copies whether or not that dial works
+  (`RequestedCallbackTargets::Awaits()`). The copies count no new attempt, and each restarts the
+  step's 60 s answer window. A target whose dial to us failed still sends its reverse again while
+  that rendezvous runs; after it, the target's 10-minute failure cooldown below drops the copies;
 - receiving `0xA7` server-way on the client UDP socket: `ClientUDPSocket.cpp` tries a pending crypt-ping challenge first and then the established server key (`ServerUdpReceiveKeys()` in `UdpObfuscationPolicy.h`, which `CServerUDPSocket::OnPacketReceived` uses too), and dispatches only after successful decryption; `0x37` on the server TCP link uses the same callback action. With the runtime opt-in and uTP build gate, either opcode starts a temporary dial to the observed IP/UDP port, except on a server where the hole-punch extension is active: there a `0x37`, and a `0xA7` with requester ID 0, are a wake (see [Hole-punch extension](#hole-punch-extension-ed2k-server-0985)). The dial uses QUIC when the forward carries a user hash and [Sender behavior](#sender-behavior) allows it, otherwise uTP. The requester ID is a routing hint; a forwarded hash is the expected identity for CAPS/QUIC, while `OP_HELLO` still decides which source the stream attaches to. A zero requester ID still permits this dial but forbids another callback request after failure;
+- reverse callback: right after that dial goes out, the target sends its own `0xA6`
+  (`OP_NAT_CALLBACKREQUEST`) naming the requester, so the server forwards the target's endpoint to
+  the requester, which then dials it too. The dial goes first, so the target's NAT already maps
+  towards the requester when the requester's dial comes. Behind most NATs the target's first dial
+  cannot get in, so a wait before the request (3 s in earlier versions) only loses time. No reverse
+  is asked for a forward with requester ID 0, or for a forward that answers our own request
+  (`NatServerHolePunch::RequestedCallbackTargets`). Every forward from that target within 60 s of
+  our latest request does, since a target may send its reverse again: eMuleQt does every 5 s, and an
+  aMule target does on a copy of our request. Its requester is the target we asked about, which has
+  our endpoint, so a reverse of the reverse would only make it dial again
+  (`LugdunumNatTraversal::ShouldRequestReverseCallback()`). A dial that fails asks for the reverse
+  by the same rule: at once when it cannot start, which also starts the rendezvous, and otherwise
+  only when its rendezvous no longer runs. Every reverse goes through the pacer above, ahead of our
+  own requests (`CClientUDPSocket::SendLugdunumNatCallbackRequest()`);
+- punches: just before either side dials, it punches the forwarded endpoint on the
+  [punch schedule](#punch-schedule-and-port-sweep) (`RendezvousPath::LugdunumCallback`, with the
+  forwarded hash when the forward carries one): every 100 ms for 0.5 s, then the port sweep under
+  the server paths' sweep budget. Both sides punch, the target on the forward and the requester on
+  the reverse forward, as on the ed2k-server punch. The rendezvous
+  (`LugdunumNatTraversal::CCallbackRendezvous`) then keeps the mapping open for the peer's dial with
+  an empty `0xA1` (`OP_HOLEPUNCH`) every 3 s, until the peer's hello or for 60 s, skipped while the
+  schedule still runs;
 - after the stream's `OP_HELLO` identifies a known source, `ClientList.cpp` attaches the temporary socket to that verified peer. A SYN-time winner token is one-shot and authorizes the incoming socket only for the peer whose outgoing attempt it matched;
 - incoming-SYN arbitration in `UtpStreamAcceptor.cpp`: a SYN that matches an outgoing dial but not as one clear candidate (ambiguous, without a client token, for a peer already connected, or with no outgoing transport) is rejected and the outgoing connection kept. Without an external UDP port the incoming socket is accepted and `OP_HELLO` decides, since a configured port does not prove the NAT's mapping (`CanRejectIncomingUtpSynForSimultaneousOpen()`). The external port is Kad's verified one, else the one our server saw in a 36-byte `0x61` in the last 5 minutes; the next login forgets it. eMuleAI's `GetBestExternalUdpPort()` falls back the same way, to the port its eServer buddy saw. The server's port is not used when our NAT maps a port per destination; Kad's still is. Otherwise the observed remote IPv4/port is compared with the local public IPv4 and that port: the smaller endpoint tuple keeps its outgoing connection and rejects the incoming socket; the larger tuple keeps incoming. If endpoints are unavailable or equal, compare hashes only when both are valid; otherwise keep outgoing. A local outgoing-client token identifies the candidate through the dial and adapter but is never peer identity. The accepted winner carries that token until verified `OP_HELLO`; only then is the matching outgoing attempt retired, outside the libutp callback. If HELLO cannot be matched to the candidate, retain the outgoing attempt and apply the ordinary fail-closed source-socket policy. When an incoming winner replaces a connected download socket, its lost file request is sent again once after connection establishment;
-- callback actions share a server-scoped guard across TCP `0x37` and UDP `0xA7`: an identical routing tuple is suppressed for 10 seconds (up to 256 entries), and at most 20 callback dials start per minute. Failed callback dials are separately remembered for 10 minutes by server, requester (endpoint-only for requester ID zero), and observed endpoint. A changed endpoint can retry immediately after the duplicate window, and a successful verified HELLO clears the matching failure record; the source remains eligible for a later callback after cooldown;
+- callback actions share a server-scoped guard across TCP `0x37` and UDP `0xA7`: an identical routing tuple is suppressed for 10 seconds (up to 256 entries), and at most 20 callback dials start per minute. Failed callback dials are separately remembered for 10 minutes by server, requester (endpoint-only for requester ID zero), and observed endpoint. A forward for a tuple whose rendezvous still runs starts no dial, cooldown or not: a second dial to one endpoint makes the requester's SYN ambiguous, which the incoming-SYN arbitration above refuses. It sends the reverse callback again instead (`LugdunumNatTraversal::ChooseForwardedCallbackAction()`). A changed endpoint can retry immediately after the duplicate window, and a successful verified HELLO clears the matching failure record; the source remains eligible for a later callback after cooldown;
 - NAT source-port remapping is limited to one live expected outgoing callback/punch peer on the same IPv4 address and within ±512 ports, with the existing 30-second expectation lifetime. The adapter gives upstream libutp the original handshake tuple and redirects that socket's sends to the observed source port; it updates adapter transport state only after the frame is claimed. Incoming SYNs keep normal admission so the tie-break still runs. For a handshake remap the reply must also acknowledge the SYN that candidate sent: `utp_process_udp()` answers 1 for every non-SYN frame it is given -- processed, stale or unmatched alike -- so its return value is not evidence. Established traffic is therefore not bound to its exact tuple: the only connected stream on that address, whether we dialled it or the peer opened it, may follow a source-port change within ±512 ports of the port we hold, once per ten seconds, keeping the socket's original tuple translated both ways for the socket's life so that its sends follow the move. Because libutp cannot re-key a live socket and answers 1 regardless, the adapter decides before handing the frame over, from the header alone: the peer's own `connection_id` (learned from frames on that socket's tuple), an `ack_nr` from one below the peer's last acknowledgement - a keepalive sends exactly that - up to the last sequence number we sent (tracked per destination, since `UTP_SENDTO` carries no socket), a `seq_nr` within 1024 of the peer's last one in either direction, and never a reset or a SYN. Zero apart is admitted on purpose: an ack-only `ST_STATE` carries the number the peer's next data frame will use, so a stream that only downloads never advances its `seq_nr`, and a keepalive repeats both numbers. Behind is admitted as well, because the frame that recovers a stalled bulk transfer is exactly the peer's resend of its OLDEST unacked packet, which sits behind the highest number we have seen; libutp measures the same distance against the packet it expects next and accepts it (`utp_internal.cpp:1894-1907`). Both ranges are compared modulo 2^16, so a stream can still move while its numbers wrap. What stops a replay from dragging a stream back to a port it left is the abandoned-port refusal - itself limited to the same ten seconds - and the one-move-per-stream limit, not the sequence window. A frame that a candidate could own but that does not prove itself is dropped rather than passed on, because libutp would answer an unmatched non-SYN with an RST to that source, which is the reflection the ingress gate exists to prevent; that includes a reply the gate admitted because a handshake expected it, which then fails to acknowledge our SYN. The new pair is installed before the frame is handed to libutp, as the handshake path does, because libutp sends frames of its own while it handles that frame and without the pair they leave for the port the peer has already abandoned; a move libutp still refuses restores the previous pair, so a stream is never left without one. A quiet stream would otherwise never move at all: a receiver whose NAT dropped the incoming data has nothing to acknowledge, so it stays silent until its 29 s keepalive while the sender gives up around 16.5 s. So when a connected stream received `ST_DATA` within the last 15 s but not in the last 3 s, has not sent `ST_DATA` in the last 3 s (the uploader keeps its own mapping alive and stays quiet), and has not been probed in the last 3 s, `CheckTimeouts()` grows its receive buffer by one and calls `utp_read_drained()`: a larger window makes libutp schedule an ack (`utp_internal.cpp:3232-3239`) that `utp_issue_deferred_acks()` then sends through the new mapping. That ack is what tells the peer where the stream went. The last sequence number recorded for a destination only ever advances, since a resend carries an older number and an ack above it must still be admitted. The client UDP socket admits such a frame only when exactly one connected stream on that address is in range and the frame is not a SYN. Two or more connected streams on that address, a change outside the window, an unproven peer header, or a refused rate limit still lose the stream;
 - pure callback codecs and shared failure policy live in `src/LugdunumNatTraversal.h`; endpoint, candidate, tie-break, and attachment decisions live in `src/UtpDialPolicy.h`.
 
