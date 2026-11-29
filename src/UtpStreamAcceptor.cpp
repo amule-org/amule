@@ -183,6 +183,11 @@ bool CUtpStreamAcceptor::AcceptStream(std::unique_ptr<IStreamTransport> &transpo
 		socket->Safe_Delete();
 		return false;
 	}
+#ifdef ENABLE_NATT_SERVER_COORDINATION
+	if (theApp->clientudp != nullptr) {
+		theApp->clientudp->NoteRendezvousDialIn(ip, port);
+	}
+#endif
 	AddDebugLogLineN(logClient, CFormat("Accepted uTP stream from %s:%u") % Uint32toStringIP(ip) % port);
 	return true;
 }

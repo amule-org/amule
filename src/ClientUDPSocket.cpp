@@ -333,6 +333,7 @@ bool CClientUDPSocket::SendQuicCapsRequest(const std::array<uint8_t, 16> &peer,
 	uint16_t udpPort,
 	const std::array<uint8_t, 16> &fileHash)
 {
+	wxASSERT(wxIsMainThread());
 	const auto zero = std::array<uint8_t, 16>{};
 	if (!QuicNatTEnabled() || peer == zero || ipv4 == 0 || udpPort == 0 || !Ok())
 		return false;
@@ -359,6 +360,7 @@ bool CClientUDPSocket::SendQuicCapsRequest(const std::array<uint8_t, 16> &peer,
 
 bool CClientUDPSocket::SendQuicFrame(const uint8_t *payload, size_t length, uint32_t ip, uint16_t port)
 {
+	wxASSERT(wxIsMainThread());
 	const uint64_t now = ::GetTickCount64();
 	const bool sent = m_keyFrames.SendDatagram(payload, length, ip, port, now);
 #if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
@@ -1092,6 +1094,11 @@ void CClientUDPSocket::ProcessReservedProt2Frame(
 			    CNetworkAddress::FromIPv4NetworkOrderOrAbsent(ip),
 			    port,
 			    ::GetTickCount64())) {
+#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+			if (NatKeyFrame::IsQuicLongHeader(classified.payload, classified.payloadLength)) {
+				NoteRendezvousDialIn(ip, port);
+			}
+#endif
 			// While it runs, the fine tick checks every deadline itself.
 			if (!m_quicFineTick.IsRunning()) {
 				ScheduleQuicFineTick(::GetTickCount64());
@@ -1136,6 +1143,10 @@ void CClientUDPSocket::ProcessReservedProt2Frame(
 		if (!m_capsAckLimiter.Admit(address, now)) {
 			break;
 		}
+#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+		// Its Initial follows from the same port.
+		NoteRendezvousDialIn(ip, port);
+#endif
 		const auto ack = QuicNatt::EncodeEaqcFrame(
 			QuicLocalCapabilityOptions(), localHash, request.senderUserHash, request.fileHash);
 		auto response = std::make_unique<CPacket>(
@@ -1803,6 +1814,15 @@ bool CClientUDPSocket::TryProcessForeignNatCallback(uint32 ip, uint8_t *buffer, 
 		static_cast<std::uint8_t>(answer->crypt & 0x07) };
 	DialLowIdHolePunchPeer(answer->targetIp, pending->sourceTcpPort, answer->targetUdpPort, peer);
 	return true;
+}
+
+void CClientUDPSocket::NoteRendezvousDialIn(uint32 ip, uint16 port)
+{
+	NatServerHolePunch::IPv4 source{};
+	PokeUInt32(source.data(), ip);
+	// It may have come through on a swept port, which the next step would close: a send there
+	// holds nothing.
+	m_lowIdHolePunchSchedules.Cancel(source, port);
 }
 
 bool CClientUDPSocket::NoteRendezvousHello(uint32 ip, const std::array<std::uint8_t, 16> &peerHash)
