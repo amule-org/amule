@@ -352,10 +352,10 @@ private:
 	std::map<CallbackFailureKey, std::uint64_t> m_failures;
 };
 
-// Main-thread callback rendezvous state. The initial dial opens the pinhole; a small peer datagram
-// every three seconds keeps it open, so a port-restricted NAT still admits the requester's dial,
-// which comes only after the reverse callback reaches it. State ends on a verified HELLO or after
-// one minute, whichever comes first.
+// Main-thread callback rendezvous state. The punch schedule, and the dial when it starts, open the
+// pinhole; a small peer datagram every three seconds keeps it open, so a port-restricted NAT still
+// admits the requester's dial, which comes only after the reverse callback reaches it. State ends
+// on our dial's verified HELLO or after one minute; one whose dial could not start runs the minute.
 struct CallbackRendezvousAction
 {
 	CallbackFailureKey key;
