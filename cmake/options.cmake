@@ -292,11 +292,20 @@ option (ENABLE_IPV6 "enable experimental native IPv6 TCP admission" OFF)
 # runtime setting. Needs ENABLE_UTP.
 #
 # 3.2.0 called it ENABLE_NATT_SERVER_COORDINATION. A build directory or script
-# that still sets the old name keeps its choice, once.
-if (DEFINED ENABLE_NATT_SERVER_COORDINATION AND NOT DEFINED ENABLE_NAT_TRAVERSAL)
-	message (DEPRECATION "ENABLE_NATT_SERVER_COORDINATION is now ENABLE_NAT_TRAVERSAL")
-	set (ENABLE_NAT_TRAVERSAL ${ENABLE_NATT_SERVER_COORDINATION} CACHE BOOL
-		"enable experimental NAT traversal between LowID peers (needs ENABLE_UTP)")
+# that still sets the old name keeps its choice the first time; once the new name
+# is cached, an old value that differs is ignored with a warning. The old entry
+# is removed either way, so it cannot be changed later to no effect.
+if (DEFINED ENABLE_NATT_SERVER_COORDINATION)
+	if (NOT DEFINED ENABLE_NAT_TRAVERSAL)
+		message (DEPRECATION "ENABLE_NATT_SERVER_COORDINATION is now ENABLE_NAT_TRAVERSAL")
+		set (ENABLE_NAT_TRAVERSAL ${ENABLE_NATT_SERVER_COORDINATION} CACHE BOOL
+			"enable experimental NAT traversal between LowID peers (needs ENABLE_UTP)")
+	elseif ((ENABLE_NATT_SERVER_COORDINATION AND NOT ENABLE_NAT_TRAVERSAL) OR
+		(NOT ENABLE_NATT_SERVER_COORDINATION AND ENABLE_NAT_TRAVERSAL))
+		message (WARNING "ENABLE_NATT_SERVER_COORDINATION=${ENABLE_NATT_SERVER_COORDINATION} is ignored: "
+			"ENABLE_NAT_TRAVERSAL=${ENABLE_NAT_TRAVERSAL} is already set. Set ENABLE_NAT_TRAVERSAL instead.")
+	endif()
+	unset (ENABLE_NATT_SERVER_COORDINATION CACHE)
 endif()
 option (ENABLE_NAT_TRAVERSAL "enable experimental NAT traversal between LowID peers (needs ENABLE_UTP)" OFF)
 
