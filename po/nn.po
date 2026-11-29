@@ -2098,6 +2098,11 @@ msgstr "Søkjeresultat"
 
 #: src/DataToText.cpp
 #, fuzzy
+msgid "a direct IPv6 connection"
+msgstr "Aktive koplingar"
+
+#: src/DataToText.cpp
+#, fuzzy
 msgid "a direct connection"
 msgstr "Aktive koplingar"
 
@@ -2109,6 +2114,10 @@ msgstr ""
 #, fuzzy
 msgid "our server"
 msgstr "Ta bort tenar"
+
+#: src/DataToText.cpp
+msgid "a Kad buddy rendezvous"
+msgstr ""
 
 #: src/DataToText.cpp
 #, fuzzy
@@ -2200,6 +2209,14 @@ msgstr ""
 #, fuzzy
 msgid "Answered Lugdunum callback"
 msgstr "Oppdaterte %s"
+
+#: src/DataToText.cpp
+msgid "Kad buddy rendezvous"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Answered Kad buddy rendezvous"
+msgstr ""
 
 #: src/DataToText.cpp
 #, fuzzy

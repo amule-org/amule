@@ -1110,5 +1110,9 @@
   "prefs_opt_ipv6_advertising_always": "Siempre",
   "prefs_opt_ipv6_advertising_never": "Nunca",
   "prefs_field_connection_ip_versions": "Familias de direcciones",
-  "prefs_field_connection_ipv6_advertising": "Anunciar mi dirección IPv6"
+  "prefs_field_connection_ipv6_advertising": "Anunciar mi dirección IPv6",
+  "downloads_peer_route_dial_ipv6": "una conexión IPv6 directa",
+  "downloads_peer_route_kad_buddy_rendezvous": "un encuentro a través de un compañero de Kad",
+  "downloads_peer_conn_kad_buddy_rendezvous": "Encuentro mediante un compañero de Kad",
+  "downloads_peer_conn_answered_kad_buddy_rendezvous": "Encuentro mediante un compañero de Kad respondido"
 }

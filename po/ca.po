@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-11-26 09:05+0000\n"
+"PO-Revision-Date: 2026-11-29 11:54+0000\n"
 "Last-Translator: Kisnov <kisnov@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Catalan <https://hosted.weblate.org/projects/amule/amule-application/ca/>\n"
 "Language: ca\n"
@@ -2093,6 +2093,10 @@ msgid "Search Result"
 msgstr "Resultat de la cerca"
 
 #: src/DataToText.cpp
+msgid "a direct IPv6 connection"
+msgstr "una connexió IPv6 directa"
+
+#: src/DataToText.cpp
 msgid "a direct connection"
 msgstr "una connexió directa"
 
@@ -2103,6 +2107,10 @@ msgstr "una retrotrucada directa"
 #: src/DataToText.cpp
 msgid "our server"
 msgstr "el nostre servidor"
+
+#: src/DataToText.cpp
+msgid "a Kad buddy rendezvous"
+msgstr "una trobada mitjançant l'amic de Kad"
 
 #: src/DataToText.cpp
 msgid "the Kad buddy"
@@ -2182,6 +2190,14 @@ msgstr "Retrotrucada UDP directa contestada"
 #: src/DataToText.cpp
 msgid "Answered Lugdunum callback"
 msgstr "Retrotrucada de Lugdunum contestada"
+
+#: src/DataToText.cpp
+msgid "Kad buddy rendezvous"
+msgstr "Trobada mitjançant l'amic de Kad"
+
+#: src/DataToText.cpp
+msgid "Answered Kad buddy rendezvous"
+msgstr "Trobada mitjançant l'amic de Kad contestada"
 
 #: src/DataToText.cpp
 msgid "proxy"
@@ -8710,12 +8726,12 @@ msgstr[1] "S'han descobert %u fitxers compartits nous"
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Your %zu shared files need %u Kad source publish slots, but /eMule/KadMaxSourcePublishes in amule.conf allows %u. Some files will be republished late."
-msgstr ""
+msgstr "Els vostres %zu fitxers compartits necessiten %u espais de publicació de fonts a Kad, però /eMule/KadMaxSourcePublishes a amule.conf només en permet %u. Alguns fitxers es tornaran a publicar amb retard."
 
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Your %zu Kad keywords need %u keyword publish slots, but /eMule/KadMaxKeywordPublishes in amule.conf allows %u. Some keywords will be republished late."
-msgstr ""
+msgstr "Les vostres %zu paraules clau de Kad necessiten %u espais de publicació de paraules clau, però /eMule/KadMaxKeywordPublishes a amule.conf només en permet %u. Algunes paraules clau es tornaran a publicar amb retard."
 
 #: src/SharedFileList.cpp
 #, c-format

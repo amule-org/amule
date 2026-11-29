@@ -2100,6 +2100,11 @@ msgid "Search Result"
 msgstr "Výsledek hledání"
 
 #: src/DataToText.cpp
+#, fuzzy
+msgid "a direct IPv6 connection"
+msgstr "přímé spojení"
+
+#: src/DataToText.cpp
 msgid "a direct connection"
 msgstr "přímé spojení"
 
@@ -2110,6 +2115,10 @@ msgstr "přímé volání zpět"
 #: src/DataToText.cpp
 msgid "our server"
 msgstr "náš server"
+
+#: src/DataToText.cpp
+msgid "a Kad buddy rendezvous"
+msgstr ""
 
 #: src/DataToText.cpp
 msgid "the Kad buddy"
@@ -2189,6 +2198,15 @@ msgstr "Odpovězeno na přímé zpětné volání UDP"
 #: src/DataToText.cpp
 msgid "Answered Lugdunum callback"
 msgstr "Odpovězeno na zpětné volání Lugdunum"
+
+#: src/DataToText.cpp
+msgid "Kad buddy rendezvous"
+msgstr ""
+
+#: src/DataToText.cpp
+#, fuzzy
+msgid "Answered Kad buddy rendezvous"
+msgstr "Odpovězeno na zpětné volání kamaráda z Kad"
 
 #: src/DataToText.cpp
 msgid "proxy"

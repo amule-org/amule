@@ -2119,6 +2119,11 @@ msgstr "Suchresultate:"
 
 #: src/DataToText.cpp
 #, fuzzy
+msgid "a direct IPv6 connection"
+msgstr "Aktive Verbindungen"
+
+#: src/DataToText.cpp
+#, fuzzy
 msgid "a direct connection"
 msgstr "Aktive Verbindungen"
 
@@ -2130,6 +2135,10 @@ msgstr ""
 #, fuzzy
 msgid "our server"
 msgstr "Entferne Server"
+
+#: src/DataToText.cpp
+msgid "a Kad buddy rendezvous"
+msgstr ""
 
 #: src/DataToText.cpp
 #, fuzzy
@@ -2221,6 +2230,14 @@ msgstr ""
 #, fuzzy
 msgid "Answered Lugdunum callback"
 msgstr "%s erfolgreich aktualisiert."
+
+#: src/DataToText.cpp
+msgid "Kad buddy rendezvous"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Answered Kad buddy rendezvous"
+msgstr ""
 
 #: src/DataToText.cpp
 #, fuzzy

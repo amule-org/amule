@@ -2083,6 +2083,11 @@ msgid "Search Result"
 msgstr "搜尋結果"
 
 #: src/DataToText.cpp
+#, fuzzy
+msgid "a direct IPv6 connection"
+msgstr "直接連線"
+
+#: src/DataToText.cpp
 msgid "a direct connection"
 msgstr "直接連線"
 
@@ -2093,6 +2098,10 @@ msgstr "直接回呼"
 #: src/DataToText.cpp
 msgid "our server"
 msgstr "目前連線的伺服器"
+
+#: src/DataToText.cpp
+msgid "a Kad buddy rendezvous"
+msgstr ""
 
 #: src/DataToText.cpp
 msgid "the Kad buddy"
@@ -2172,6 +2181,15 @@ msgstr "回應 UDP 直接回呼"
 #: src/DataToText.cpp
 msgid "Answered Lugdunum callback"
 msgstr "回應 Lugdunum 回呼"
+
+#: src/DataToText.cpp
+msgid "Kad buddy rendezvous"
+msgstr ""
+
+#: src/DataToText.cpp
+#, fuzzy
+msgid "Answered Kad buddy rendezvous"
+msgstr "回應 Kad 夥伴回呼"
 
 #: src/DataToText.cpp
 msgid "proxy"

@@ -2098,6 +2098,11 @@ msgstr "Αποτέλεσμα Αναζήτησης"
 
 #: src/DataToText.cpp
 #, fuzzy
+msgid "a direct IPv6 connection"
+msgstr "Ενεργές συνδέσεις"
+
+#: src/DataToText.cpp
+#, fuzzy
 msgid "a direct connection"
 msgstr "Ενεργές συνδέσεις"
 
@@ -2109,6 +2114,10 @@ msgstr ""
 #, fuzzy
 msgid "our server"
 msgstr "Αφαίρεση διακομιστή"
+
+#: src/DataToText.cpp
+msgid "a Kad buddy rendezvous"
+msgstr ""
 
 #: src/DataToText.cpp
 #, fuzzy
@@ -2200,6 +2209,14 @@ msgstr ""
 #, fuzzy
 msgid "Answered Lugdunum callback"
 msgstr "Το %s ενημερώθηκε με επιτυχία"
+
+#: src/DataToText.cpp
+msgid "Kad buddy rendezvous"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Answered Kad buddy rendezvous"
+msgstr ""
 
 #: src/DataToText.cpp
 #, fuzzy

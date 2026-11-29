@@ -20,8 +20,8 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-11-22 13:57+0000\n"
-"Last-Translator: Martín Müller <slack0@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-11-29 19:37+0000\n"
+"Last-Translator: Francisco José Juan Quintanilla <frnjjq@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Spanish <https://hosted.weblate.org/projects/amule/amule-application/es/>\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
@@ -2099,6 +2099,10 @@ msgid "Search Result"
 msgstr "Resultado de la búsqueda"
 
 #: src/DataToText.cpp
+msgid "a direct IPv6 connection"
+msgstr "una conexión IPv6 directa"
+
+#: src/DataToText.cpp
 msgid "a direct connection"
 msgstr "una conexión directa"
 
@@ -2109,6 +2113,10 @@ msgstr "una devolución de llamada directa"
 #: src/DataToText.cpp
 msgid "our server"
 msgstr "nuestro servidor"
+
+#: src/DataToText.cpp
+msgid "a Kad buddy rendezvous"
+msgstr "un encuentro a través de un compañero de Kad"
 
 #: src/DataToText.cpp
 msgid "the Kad buddy"
@@ -2188,6 +2196,14 @@ msgstr "Devolución de llamada UDP directa respondida"
 #: src/DataToText.cpp
 msgid "Answered Lugdunum callback"
 msgstr "Devolución de llamada de Lugdunum respondida"
+
+#: src/DataToText.cpp
+msgid "Kad buddy rendezvous"
+msgstr "Encuentro mediante un compañero de Kad"
+
+#: src/DataToText.cpp
+msgid "Answered Kad buddy rendezvous"
+msgstr "Encuentro mediante un compañero de Kad respondido"
 
 #: src/DataToText.cpp
 msgid "proxy"
@@ -4330,7 +4346,7 @@ msgstr "Error creando socket UDP %s %d : %s"
 #: src/LibSocketAsio.cpp
 #, c-format
 msgid "net.core.rmem_max limits the UDP receive buffer to %d bytes, so bursts of uTP and QUIC data can be lost. To avoid that, run as root, on the host if aMule runs in a container: %s"
-msgstr ""
+msgstr "net.core.rmem_max limita el búfer de recepción UDP a %d bytes, por lo que pueden perderse ráfagas de datos uTP y QUIC. Para evitarlo, ejecute como root, en el anfitrión si aMule se ejecuta en un contenedor: %s"
 
 #: src/LibSocketAsio.cpp
 #, c-format
@@ -8720,12 +8736,12 @@ msgstr[1] "Descubiertos %u nuevos archivos compartidos"
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Your %zu shared files need %u Kad source publish slots, but /eMule/KadMaxSourcePublishes in amule.conf allows %u. Some files will be republished late."
-msgstr ""
+msgstr "Sus %zu archivos compartidos necesitan %u ranuras de publicación de fuentes en Kad, pero /eMule/KadMaxSourcePublishes en amule.conf permite %u. Algunos archivos se volverán a publicar tarde."
 
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Your %zu Kad keywords need %u keyword publish slots, but /eMule/KadMaxKeywordPublishes in amule.conf allows %u. Some keywords will be republished late."
-msgstr ""
+msgstr "Sus %zu palabras clave de Kad necesitan %u ranuras de publicación de palabras clave, pero /eMule/KadMaxKeywordPublishes en amule.conf permite %u. Algunas palabras clave se volverán a publicar tarde."
 
 #: src/SharedFileList.cpp
 #, c-format
