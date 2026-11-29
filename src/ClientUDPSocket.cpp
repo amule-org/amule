@@ -2018,10 +2018,13 @@ bool CClientUDPSocket::DialNatCallbackPeer(const NatCallback::ForwardedCallback 
 	};
 	const NatCallback::EForwardedCallbackAction action = NatCallback::ChooseForwardedCallbackAction(
 		m_natCallbackRendezvous.IsActive(failureKey), IsNatCallbackCoolingDown(failureKey));
+	const std::uint64_t now = ::GetTickCount64();
 	if (action == NatCallback::EForwardedCallbackAction::Ignore ||
-		!m_natCallbackActions.Admit(failureKey, ::GetTickCount64())) {
+		m_natCallbackDuplicates.Seen(failureKey, now) ||
+		!connect->RendezvousActionLimiter().Admit(now)) {
 		return false;
 	}
+	m_natCallbackDuplicates.Record(failureKey, now);
 	ExpectNatTPeer(target.ip, target.udpPort, callback.hasObfuscation ? &callback.userHash : nullptr);
 	if (action == NatCallback::EForwardedCallbackAction::RepeatReverse) {
 		RepeatReverseNatCallback(failureKey);

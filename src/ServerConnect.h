@@ -132,7 +132,7 @@ public:
 		return m_lowIdHolePunchPendingRequests;
 	}
 	NatServerHolePunch::DialBackSchedule &LowIdHolePunchDialBacks() { return m_lowIdHolePunchDialBacks; }
-	NatServerHolePunch::DuplicateInfoSuppressor &LowIdHolePunchDuplicates()
+	NatServerHolePunch::RecentDuplicates<NatServerHolePunch::Hash> &LowIdHolePunchDuplicates()
 	{
 		return m_lowIdHolePunchDuplicates;
 	}
@@ -240,7 +240,7 @@ private:
 #ifdef ENABLE_NATT_SERVER_COORDINATION
 	NatServerHolePunch::PendingRequestSet m_lowIdHolePunchPendingRequests;
 	NatServerHolePunch::DialBackSchedule m_lowIdHolePunchDialBacks;
-	NatServerHolePunch::DuplicateInfoSuppressor m_lowIdHolePunchDuplicates;
+	NatServerHolePunch::RecentDuplicates<NatServerHolePunch::Hash> m_lowIdHolePunchDuplicates;
 	NatServerHolePunch::ActionRateLimiter m_rendezvousActionLimiter;
 	NatServerHolePunch::ExpectedEndpointRegistry m_lowIdHolePunchExpectedEndpoints;
 	NatServerHolePunch::PendingWakeSet<NatCallback::ForwardedCallback> m_pendingWakes;

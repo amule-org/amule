@@ -418,20 +418,36 @@ TEST(NatServerHolePunch, ADialBackKeepsItsVouchedPeer)
 
 TEST(NatServerHolePunch, DuplicateInfoAndActionCapBoundServerDirectedTraffic)
 {
-	DuplicateInfoSuppressor duplicates;
+	RecentDuplicates<Hash> duplicates;
 	const Hash hash{ { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 } };
 	ASSERT_FALSE(duplicates.Seen(hash, 0));
 	// Not recorded yet, as when the action cap refused it: the resend is still new.
 	ASSERT_FALSE(duplicates.Seen(hash, 1));
 	duplicates.Record(hash, 1);
-	ASSERT_TRUE(duplicates.Seen(hash, kDuplicateInfoWindowMs));
-	ASSERT_FALSE(duplicates.Seen(hash, 1 + kDuplicateInfoWindowMs));
+	ASSERT_TRUE(duplicates.Seen(hash, kDuplicateWindowMs));
+	ASSERT_FALSE(duplicates.Seen(hash, 1 + kDuplicateWindowMs));
 	ActionRateLimiter actions;
 	for (std::size_t i = 0; i < kMaxActionsPerWindow; ++i) {
 		ASSERT_TRUE(actions.Admit(0));
 	}
 	ASSERT_FALSE(actions.Admit(kActionWindowMs - 1));
 	ASSERT_TRUE(actions.Admit(kActionWindowMs));
+}
+
+TEST(NatServerHolePunch, ANatCallbackForwardIsADuplicateOnlyWithTheSameRoutingTuple)
+{
+	RecentDuplicates<NatCallback::CallbackFailureKey> duplicates;
+	const NatCallback::CallbackFailureKey key{ 0x0A000001, 4661, 0x12345678, 0xC0000201, 4662 };
+	duplicates.Record(key, 100);
+	// The same forward by TCP 0x37 and by UDP 0xA7.
+	ASSERT_TRUE(duplicates.Seen(key, 100 + kDuplicateWindowMs - 1));
+	ASSERT_FALSE(duplicates.Seen(key, 100 + kDuplicateWindowMs));
+	NatCallback::CallbackFailureKey other = key;
+	other.requesterId = 0x12345679;
+	ASSERT_FALSE(duplicates.Seen(other, 200));
+	other = key;
+	other.endpointUdpPort = 4663;
+	ASSERT_FALSE(duplicates.Seen(other, 200));
 }
 
 TEST(NatServerHolePunch, ExpectsOnlyRegisteredPunchAddressesWithinTtl)

@@ -285,7 +285,7 @@ private:
 	NatKeyFrame::CSendGate m_utpKeyFrameGate{ 256, NatKeyFrame::kKeyFrameIntervalMs };
 #ifdef ENABLE_NATT_SERVER_COORDINATION
 	NatCallback::CallbackFailureMemory m_natCallbackFailures;
-	NatCallback::ForwardedCallbackActionGuard m_natCallbackActions;
+	NatServerHolePunch::RecentDuplicates<NatCallback::CallbackFailureKey> m_natCallbackDuplicates;
 	NatCallback::CCallbackRendezvous m_natCallbackRendezvous;
 	NatServerHolePunch::RendezvousOutcomes m_rendezvousOutcomes;
 	//! The punches owed to each peer address, cancelled by a punch from it or by our dial

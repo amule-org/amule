@@ -437,49 +437,51 @@ private:
 	std::vector<Entry> m_pending;
 };
 
-// ed2k-server resends 0x61 on purpose, up to three times per side. 10 s spans
-// that burst without silently dropping a later, independent rendezvous for the same peer.
-constexpr std::uint64_t kDuplicateInfoWindowMs = 10'000;
+// ed2k-server resends 0x61 on purpose, up to three times per side, and a server may forward one NAT
+// callback both by TCP and by UDP. 10 s spans that without dropping a later, independent rendezvous
+// with the same peer.
+constexpr std::uint64_t kDuplicateWindowMs = 10'000;
 // Mirrors CRequesterLimiter's cap (NatRendezvousPolicy.h): bounds memory from a server that
 // never repeats, not just a well-behaved one.
 constexpr std::size_t kMaxTrackedDuplicates = 256;
 
-// Suppresses a repeated 0x61 for the same peer: keyed by user hash, which every 0x61 carries
-// regardless of role, unlike the target ID which only the requester side always has.
-class DuplicateInfoSuppressor
+// Suppresses a repeated rendezvous. A 0x61 is keyed by the peer's user hash, which every 0x61
+// carries regardless of role, unlike the target ID which only the requester side always has; a NAT
+// callback forward by its routing tuple (NatCallback::CallbackFailureKey).
+template <typename Key> class RecentDuplicates
 {
 public:
-	// Split from Record() so a 0x61 the action cap refuses is not recorded: the server's resend
-	// must still be handled.
-	bool Seen(const Hash &peerHash, std::uint64_t now)
+	// Split from Record() so a rendezvous the action cap refuses is not recorded: the server's
+	// resend must still be handled.
+	bool Seen(const Key &key, std::uint64_t now)
 	{
 		Evict(now);
-		return std::any_of(m_seen.begin(), m_seen.end(), [&peerHash](const Entry &entry) {
-			return entry.peerHash == peerHash;
+		return std::any_of(m_seen.begin(), m_seen.end(), [&key](const Entry &entry) {
+			return entry.key == key;
 		});
 	}
-	void Record(const Hash &peerHash, std::uint64_t now)
+	void Record(const Key &key, std::uint64_t now)
 	{
-		if (Seen(peerHash, now)) {
+		if (Seen(key, now)) {
 			return;
 		}
 		if (m_seen.size() >= kMaxTrackedDuplicates) {
 			m_seen.erase(m_seen.begin());
 		}
-		m_seen.push_back({ peerHash, now });
+		m_seen.push_back({ key, now });
 	}
 
 private:
 	struct Entry
 	{
-		Hash peerHash;
+		Key key;
 		std::uint64_t seenAt;
 	};
 	void Evict(std::uint64_t now)
 	{
 		const auto firstLive =
 			std::remove_if(m_seen.begin(), m_seen.end(), [now](const Entry &entry) {
-				return now >= entry.seenAt && now - entry.seenAt >= kDuplicateInfoWindowMs;
+				return now >= entry.seenAt && now - entry.seenAt >= kDuplicateWindowMs;
 			});
 		m_seen.erase(firstLive, m_seen.end());
 	}
@@ -491,8 +493,9 @@ private:
 constexpr std::uint64_t kActionWindowMs = 60'000;
 constexpr std::size_t kMaxActionsPerWindow = 20;
 
-// Shared by both dials (requester role) and punches (target role) triggered by 0x61: one global
-// budget, since both are the same risk -- the server choosing our next action.
+// One budget for every punch and dial a rendezvous orders: a 0x61, a wake, a NAT callback forward,
+// a cross-server answer and a punch we answer. They are the same risk: someone else chooses our
+// next action.
 class ActionRateLimiter
 {
 public:
