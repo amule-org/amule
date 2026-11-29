@@ -26,6 +26,7 @@
 
 #ifdef ENABLE_NATT_SERVER_COORDINATION
 #include "ArchSpecific.h"
+#include "NatCallback.h"          // Needed for ParseForwardedCallback
 #include "SourceRoutePolicy.h"    // Needed for EConnectionOpener
 #include "UploadCallbackPolicy.h" // Needed for the shared target budget
 #include "NetworkFunctions.h"     // Needed for IsLowID
@@ -1534,21 +1535,21 @@ struct ForeignCallbackAnswer
 	Hash targetHash{};
 };
 
-// The server's 0xA7 answer: <target_ip 4><target_udp_port 2><target_id 4><crypt 1><hash 16>. It
-// always carries the hash, so any other length is not an answer to our request.
+// The server's 0xA7 answer is a forward with its obfuscation part: <target_ip 4><target_udp_port 2>
+// <target_id 4><crypt 1><hash 16>. It always carries the hash, so any other length is not an answer
+// to our request.
 inline std::optional<ForeignCallbackAnswer> ParseForeignCallbackAnswer(
 	const std::uint8_t *data, std::size_t size)
 {
 	if (data == nullptr || size != 27) {
 		return std::nullopt;
 	}
-	ForeignCallbackAnswer answer;
-	answer.targetIp = PeekUInt32(data);
-	answer.targetUdpPort = PeekUInt16(data + 4);
-	answer.targetId = PeekUInt32(data + 6);
-	answer.crypt = data[10];
-	std::copy_n(data + 11, answer.targetHash.size(), answer.targetHash.begin());
-	return answer;
+	const NatCallback::ForwardedCallback forward = NatCallback::ParseForwardedCallback(data, size);
+	return ForeignCallbackAnswer{ forward.seenIp,
+		forward.seenUdpPort,
+		forward.requesterId,
+		forward.obfuscationSettings,
+		forward.userHash };
 }
 
 struct ForeignRequestFacts

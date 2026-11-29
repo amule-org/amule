@@ -30,10 +30,10 @@
 #ifdef ENABLE_NATT_SERVER_COORDINATION
 
 #include "ArchSpecific.h"
-#include "NetworkFunctions.h"                // Needed for IsLowID
-#include "ServerIdChange.h"                  // Needed for IdChangeFields
-#include "UdpObfuscationPolicy.h"            // Needed for ServerWayUdpReady, AwaitsServerKey
-#include <protocol/ed2k/Client2Server/TCP.h> // Needed for SRV_TCPFLG_NAT_CALLBACK
+#include "NetworkFunctions.h"                        // Needed for IsLowID
+#include "ServerIdChange.h"                          // Needed for IdChangeFields
+#include "UdpObfuscationPolicy.h"                    // Needed for ServerWayUdpReady, AwaitsServerKey
+#include "include/protocol/ed2k/Client2Server/TCP.h" // Needed for SRV_TCPFLG_NAT_CALLBACK
 
 #include <algorithm>
 #include <array>

@@ -907,6 +907,42 @@ void CClientUDPSocket::OnPacketReceived(
 }
 
 #ifdef ENABLE_NATT_SERVER_COORDINATION
+namespace
+{
+//! The body of a 0xA7 (OP_NAT_CALLBACKREQUESTED_UDP); null for another opcode.
+struct SServerWayCallback
+{
+	const uint8_t *data = nullptr;
+	size_t size = 0;
+};
+
+// A server-way datagram, decrypted in place with the first of @a keys that works. Nothing when none
+// does: it is not from that server and goes on to the client path. Once one does it is the server's,
+// never a client's, so another opcode is logged and dropped.
+template <typename Keys>
+std::optional<SServerWayCallback> DecryptServerWayCallback(
+	uint32 ip, uint8_t *buffer, size_t length, const Keys &keys)
+{
+	uint8_t *decrypted = buffer;
+	const int decryptedLen =
+		DecryptWithServerUdpKeys(keys, static_cast<int>(length), [&](std::uint32_t key) {
+			return CEncryptedDatagramSocket::DecryptReceivedServer(
+				buffer, static_cast<int>(length), &decrypted, key, ip);
+		});
+	// Every non-decrypting path returns the input length unchanged; a decrypt strips the header.
+	if (decryptedLen >= static_cast<int>(length) || decrypted == nullptr || decryptedLen < 2) {
+		return std::nullopt;
+	}
+	if (decrypted[0] != OP_EDONKEYPROT || decrypted[1] != OP_NAT_CALLBACKREQUESTED_UDP) {
+		AddDebugLogLineN(logClientUDP,
+			CFormat("Unexpected server UDP packet 0x%02x/0x%02x from %s on the client socket") %
+				decrypted[0] % decrypted[1] % Uint32toStringIP(ip));
+		return SServerWayCallback{};
+	}
+	return SServerWayCallback{ decrypted + 2, static_cast<size_t>(decryptedLen - 2) };
+}
+} // namespace
+
 bool CClientUDPSocket::TryProcessServerWayNatCallback(uint32 ip, uint8_t *buffer, size_t length)
 {
 	if (theApp->serverconnect == nullptr) {
@@ -928,29 +964,17 @@ bool CClientUDPSocket::TryProcessServerWayNatCallback(uint32 ip, uint8_t *buffer
 		return false;
 	}
 
-	const ServerUdpKeyCandidates keys = ServerUdpReceiveKeys(serverListEntry->GetCryptPingReplyPending(),
-		serverListEntry->GetChallenge(),
-		serverListEntry->GetServerKeyUDP());
-	uint8_t *decrypted = buffer;
-	const int decryptedLen =
-		DecryptWithServerUdpKeys(keys, static_cast<int>(length), [&](std::uint32_t key) {
-			return CEncryptedDatagramSocket::DecryptReceivedServer(
-				buffer, static_cast<int>(length), &decrypted, key, ip);
-		});
-	// Every non-decrypting path returns the input length unchanged; a decrypt strips the header.
-	if (decryptedLen >= static_cast<int>(length) || decrypted == nullptr || decryptedLen < 2) {
-		return false;
+	const std::optional<SServerWayCallback> body = DecryptServerWayCallback(ip,
+		buffer,
+		length,
+		ServerUdpReceiveKeys(serverListEntry->GetCryptPingReplyPending(),
+			serverListEntry->GetChallenge(),
+			serverListEntry->GetServerKeyUDP()));
+	if (!body || body->data == nullptr) {
+		return body.has_value();
 	}
-	// Decrypted in place and authenticated as our server's: never hand it to the client path.
-	if (decrypted[0] != OP_EDONKEYPROT || decrypted[1] != OP_NAT_CALLBACKREQUESTED_UDP) {
-		AddDebugLogLineN(logClientUDP,
-			CFormat("Unexpected server UDP packet 0x%02x/0x%02x on the client socket") %
-				decrypted[0] % decrypted[1]);
-		return true;
-	}
-
 	const NatCallback::ForwardedCallback callback =
-		NatCallback::ParseForwardedCallback(decrypted + 2, decryptedLen - 2);
+		NatCallback::ParseForwardedCallback(body->data, body->size);
 	NatCallback::DispatchForwardedCallback(
 		callback, [this](const NatCallback::ForwardedCallback &forwarded) {
 			NatCallback::LogForwardedCallback(
@@ -1751,28 +1775,14 @@ bool CClientUDPSocket::SendForeignNatCallbackRequest(CServer *server,
 bool CClientUDPSocket::TryProcessForeignNatCallback(uint32 ip, uint8_t *buffer, size_t length)
 {
 	const std::uint64_t now = ::GetTickCount64();
-	// Decrypted with the key the request was sent with: a failed attempt leaves the buffer as it was.
-	uint8_t *decrypted = buffer;
-	int decryptedLen = static_cast<int>(length);
-	for (const std::uint32_t key : m_foreignCallbacks.PendingKeysFrom(ip, now)) {
-		decryptedLen = CEncryptedDatagramSocket::DecryptReceivedServer(
-			buffer, static_cast<int>(length), &decrypted, key, ip);
-		// Every non-decrypting path returns the input length unchanged; a decrypt strips the header.
-		if (decryptedLen < static_cast<int>(length)) {
-			break;
-		}
-	}
-	if (decryptedLen >= static_cast<int>(length) || decrypted == nullptr || decryptedLen < 2) {
-		return false;
-	}
-	if (decrypted[0] != OP_EDONKEYPROT || decrypted[1] != OP_NAT_CALLBACKREQUESTED_UDP) {
-		AddDebugLogLineN(logClientUDP,
-			CFormat("Unexpected server UDP packet 0x%02x/0x%02x from %s on the client socket") %
-				decrypted[0] % decrypted[1] % Uint32toStringIP(ip));
-		return true;
+	// Decrypted with the key each request was sent with.
+	const std::optional<SServerWayCallback> body =
+		DecryptServerWayCallback(ip, buffer, length, m_foreignCallbacks.PendingKeysFrom(ip, now));
+	if (!body || body->data == nullptr) {
+		return body.has_value();
 	}
 	const std::optional<NatServerHolePunch::ForeignCallbackAnswer> answer =
-		NatServerHolePunch::ParseForeignCallbackAnswer(decrypted + 2, decryptedLen - 2);
+		NatServerHolePunch::ParseForeignCallbackAnswer(body->data, body->size);
 	if (!answer || !m_foreignCallbacks.AnswersPending(ip, answer->targetId, answer->targetHash, now)) {
 		AddDebugLogLineN(logClientUDP,
 			CFormat("Dropped a cross-server 0xA7 from %s: no pending request") %
