@@ -1476,9 +1476,8 @@ private:
 // which a server sends only while our last 0xA6 is recent: 15 to 23 s on eserver 17.15.
 constexpr std::uint64_t kCallbackResendAfterMs = 5'000;
 constexpr unsigned kMaxCallbackResends = 4;
-// Every 0xA6 to our server shares one ServerRequestPacer, which servers' per-requester limits
-// allow. Our own requests leave this many slots to the reverse callbacks, which a requester's
-// short UDP window waits on.
+// Every 0xA6 to our server shares one MakeLugdunumRequestPacer(). Our own requests leave this many
+// slots to the reverse callbacks, which a requester's short UDP window waits on.
 constexpr std::uint32_t kLugdunumReverseReserve = 1;
 // A copy leaves one more, so a held-back request to a source not asked yet goes first.
 constexpr std::uint32_t kLugdunumResendReserve = kLugdunumReverseReserve + 1;
@@ -1587,10 +1586,18 @@ inline bool ShouldRequestForeignCallback(const ForeignRequestFacts &facts)
 constexpr std::uint32_t kForeignRequestBurst = 5;
 constexpr std::uint64_t kForeignRequestRefillMs = 2'000;
 
-// Requests to one server: a burst of kForeignRequestBurst, then one per kForeignRequestRefillMs.
+// Requests to one server: a burst, then one per refill; kForeignRequestBurst and
+// kForeignRequestRefillMs by default.
 class ServerRequestPacer
 {
 public:
+	ServerRequestPacer() = default;
+	ServerRequestPacer(std::uint32_t burst, std::uint64_t refillMs)
+	: m_burst(burst)
+	, m_refillMs(refillMs)
+	, m_tokens(burst)
+	{
+	}
 	//! Takes a slot, and leaves @a keep for requests that must not wait.
 	bool TryTake(std::uint64_t now, std::uint32_t keep = 0)
 	{
@@ -1618,19 +1625,30 @@ private:
 		if (now < m_refilledAt) {
 			return;
 		}
-		const std::uint64_t earned = (now - m_refilledAt) / kForeignRequestRefillMs;
+		const std::uint64_t earned = (now - m_refilledAt) / m_refillMs;
 		if (earned == 0) {
 			return;
 		}
-		m_tokens = static_cast<std::uint32_t>(
-			std::min<std::uint64_t>(kForeignRequestBurst, m_tokens + earned));
-		m_refilledAt += earned * kForeignRequestRefillMs;
+		m_tokens = static_cast<std::uint32_t>(std::min<std::uint64_t>(m_burst, m_tokens + earned));
+		m_refilledAt += earned * m_refillMs;
 	}
 
+	std::uint32_t m_burst = kForeignRequestBurst;
+	std::uint64_t m_refillMs = kForeignRequestRefillMs;
 	bool m_started = false;
 	std::uint32_t m_tokens = kForeignRequestBurst;
 	std::uint64_t m_refilledAt = 0;
 };
+// Every server counts a requester's 0xA6: ed2k-server and JEmuleServer allow a burst of 10, then
+// one a second, eNode-go 60, then one a second. eserver 17.15 forwarded 40 at once and 5 a second.
+// One below the smallest burst leaves room for jitter.
+constexpr std::uint32_t kLugdunumRequestBurst = 9;
+constexpr std::uint64_t kLugdunumRequestRefillMs = 1'000;
+static_assert(kLugdunumResendReserve < kLugdunumRequestBurst, "a copy can go at all");
+inline ServerRequestPacer MakeLugdunumRequestPacer()
+{
+	return { kLugdunumRequestBurst, kLugdunumRequestRefillMs };
+}
 constexpr std::size_t kForeignTargetsPerWindow = 30;
 constexpr std::uint64_t kForeignTargetWindowMs = 600'000;
 // The server answers within 3 s and resends at +1.2 s and +3 s.

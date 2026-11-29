@@ -796,30 +796,34 @@ runtime setting below:
   download queue's `DS_LOWTOLOWIP` pass, checking at most once per 30 s per source, sends that
   request once when the key arrives;
 - pacing: every `0xA6` (`OP_NAT_CALLBACKREQUEST`) to our server shares one pacer, reset at each
-  login (`CServerConnect::LugdunumRequestPacer()`, a `NatServerHolePunch::ServerRequestPacer`: a
-  burst of 5, then one every 2 s): our requests, their copies below, and the reverse callbacks we
+  login (`CServerConnect::LugdunumRequestPacer()`, `NatServerHolePunch::MakeLugdunumRequestPacer()`:
+  a burst of 9, then one a second): our requests, their copies below, and the reverse callbacks we
   send as a target. A server counts every `0xA6` a client sends, across all its targets, and drops
-  the ones over its limit with no answer: ed2k-server and JEmuleServer take a burst of 10, then
-  one a second, eNode-go 60 a minute; eserver's limit is not known. Our own requests leave the
-  last slot to a reverse callback (`kLugdunumReverseReserve`), since a requester's short UDP window
-  waits on it. Copies leave one more (`kLugdunumResendReserve`), so a request held back for a
-  source not asked yet goes first. A request the pacer holds back counts as the contact's Lugdunum
-  step and goes from the `DS_LOWTOLOWIP` pass with the next free slot; a reverse it holds back goes
-  from the rendezvous tick. Either asks the pacer first, so it looks no server up while it waits;
+  the ones over its limit with no answer: ed2k-server and JEmuleServer take a burst of 10, then one
+  a second, eNode-go a burst of 60, then one a second. JEmuleServer also forwards a burst of 20,
+  then one a second, to one target. eserver 17.15 showed no limit: it forwarded 40 at once, 5 a
+  second for 30 s, and 2 a second to one target for a minute. The burst is one below the smallest,
+  for jitter. Our own requests leave the last slot to a reverse callback
+  (`kLugdunumReverseReserve`), since a requester's short UDP window waits on it. Copies leave one
+  more (`kLugdunumResendReserve`), so a request held back for a source not asked yet goes first. A
+  request the pacer holds back counts as the contact's Lugdunum step and goes from the
+  `DS_LOWTOLOWIP` pass with the next free slot; a reverse it holds back goes from the rendezvous
+  tick. Either asks the pacer first, so it looks no server up while it waits;
 - resending a lost request: Lugdunum answers a request with no failure, unlike ed2k-server's `0x62`
   (`OP_LOWID_HOLEPUNCH_FAIL`), and the request is a single UDP datagram. So a request that brought
-  neither the source's hello nor its reverse forward 5 s after it went out is taken as lost, and
-  the download queue's `DS_LOWTOLOWIP` pass sends it again, every 5 s, at most four times
+  neither the source's hello nor its reverse forward 5 s after it went out is taken as lost, and the
+  download queue's `DS_LOWTOLOWIP` pass sends it again, every 5 s, at most four times
   (`NatServerHolePunch::PendingCallbackRequest`,
   `CUpDownClient::ResendLugdunumNatCallbackRequest()`). eMuleQt resends the same way, every 5 s,
   until the reverse forward comes. The copies also keep the server's quick path open: a server
   forwards the target's reverse to us as a UDP `0xA7` (`OP_NAT_CALLBACKREQUESTED_UDP`) only while
   our last `0xA6` (`OP_NAT_CALLBACKREQUEST`) is recent (20 s on ed2k-server and JEmuleServer, 19 s
-  on eNode-go; eNode-go's notes measured 15 to 23 s on eserver 17.15), and otherwise as a TCP
-  `0x37` (`OP_NAT_CALLBACKREQUESTED`). eserver can also hold its `0x37` to the target for up to
-  12 s. An aMule target drops a copy that comes within 10 s of the one it acted on (its
-  duplicate window, below), and acts on a later one, which also sends its reverse again. A reverse
-  forward we dial proves the request arrived, so it ends the copies whether or not that dial works
+  on eNode-go; eNode-go's notes measured 15 to 23 s on eserver 17.15), and otherwise as a TCP `0x37`
+  (`OP_NAT_CALLBACKREQUESTED`). eserver sends each client its queued TCP packets together, every 13
+  to 16 s, so its `0x37` reaches the target up to 16 s after the request. An aMule target drops a
+  copy that comes within 10 s of the one it acted on (its duplicate window, below), and acts on a
+  later one, which also sends its reverse again. A reverse forward we dial proves the request
+  arrived, so it ends the copies whether or not that dial works
   (`RequestedCallbackTargets::Awaits()`). The copies count no new attempt, and each restarts the
   step's 60 s answer window. The target's 10-minute failure cooldown below is unchanged: a target
   whose dial to us failed drops the copies too;

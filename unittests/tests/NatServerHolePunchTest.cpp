@@ -1341,12 +1341,12 @@ TEST(NatServerHolePunch, ServerRequestPacerAllowsABurstThenOnePerRefill)
 TEST(NatServerHolePunch, ServerRequestPacerKeepsItsReserveForReverseCallbacks)
 {
 	const std::uint32_t reserve = kLugdunumReverseReserve;
-	ServerRequestPacer pacer;
+	ServerRequestPacer pacer = MakeLugdunumRequestPacer();
 	// Asking takes nothing.
 	for (int asked = 0; asked < 10; ++asked) {
 		ASSERT_TRUE(pacer.Ready(1'000, reserve));
 	}
-	for (std::uint32_t sent = 0; sent < kForeignRequestBurst - reserve; ++sent) {
+	for (std::uint32_t sent = 0; sent < kLugdunumRequestBurst - reserve; ++sent) {
 		ASSERT_TRUE(pacer.TryTake(1'000, reserve));
 	}
 	ASSERT_FALSE(pacer.Ready(1'000, reserve));
@@ -1356,30 +1356,51 @@ TEST(NatServerHolePunch, ServerRequestPacerKeepsItsReserveForReverseCallbacks)
 	ASSERT_FALSE(pacer.TryTake(1'000));
 
 	// One refill goes to the reserve, the next to our own requests.
-	ASSERT_FALSE(pacer.TryTake(1'000 + kForeignRequestRefillMs, reserve));
-	ASSERT_TRUE(pacer.Ready(1'000 + kForeignRequestRefillMs));
-	ASSERT_TRUE(pacer.TryTake(1'000 + 2 * kForeignRequestRefillMs, reserve));
-	ASSERT_FALSE(pacer.TryTake(1'000 + 2 * kForeignRequestRefillMs, reserve));
-	ASSERT_TRUE(pacer.TryTake(1'000 + 2 * kForeignRequestRefillMs));
+	ASSERT_FALSE(pacer.TryTake(1'000 + kLugdunumRequestRefillMs, reserve));
+	ASSERT_TRUE(pacer.Ready(1'000 + kLugdunumRequestRefillMs));
+	ASSERT_TRUE(pacer.TryTake(1'000 + 2 * kLugdunumRequestRefillMs, reserve));
+	ASSERT_FALSE(pacer.TryTake(1'000 + 2 * kLugdunumRequestRefillMs, reserve));
+	ASSERT_TRUE(pacer.TryTake(1'000 + 2 * kLugdunumRequestRefillMs));
 }
 
 // A copy leaves one more slot than a first request, so a source not asked yet goes first.
 TEST(NatServerHolePunch, ServerRequestPacerServesFirstRequestsBeforeCopies)
 {
-	ServerRequestPacer pacer;
+	ServerRequestPacer pacer = MakeLugdunumRequestPacer();
 	while (pacer.TryTake(1'000, kLugdunumReverseReserve)) {
 	}
-	std::uint64_t now = 1'000 + kForeignRequestRefillMs;
+	std::uint64_t now = 1'000 + kLugdunumRequestRefillMs;
 	ASSERT_FALSE(pacer.Ready(now, kLugdunumResendReserve));
 	ASSERT_TRUE(pacer.TryTake(now, kLugdunumReverseReserve));
 
 	// With no first request waiting, the second refill lets the copy go.
-	now += kForeignRequestRefillMs;
+	now += kLugdunumRequestRefillMs;
 	ASSERT_FALSE(pacer.Ready(now, kLugdunumResendReserve));
-	now += kForeignRequestRefillMs;
+	now += kLugdunumRequestRefillMs;
 	ASSERT_TRUE(pacer.TryTake(now, kLugdunumResendReserve));
 	ASSERT_FALSE(pacer.Ready(now, kLugdunumResendReserve));
 	ASSERT_TRUE(pacer.Ready(now, kLugdunumReverseReserve));
+}
+
+// ed2k-server's and JEmuleServer's bucket per requester: a burst of 10, then one a second. Taking
+// every slot, our pace leaves it a request to spare, for jitter.
+TEST(NatServerHolePunch, LugdunumRequestPacerStaysWithinTheStrictestServerLimit)
+{
+	ServerRequestPacer pacer = MakeLugdunumRequestPacer();
+	// In thousandths of a request, refilled each millisecond.
+	std::uint64_t serverLevel = 10'000;
+	unsigned sent = 0;
+	for (std::uint64_t now = 1'000; now < 61'000; now += 10) {
+		if (now > 1'000) {
+			serverLevel = std::min<std::uint64_t>(10'000, serverLevel + 10);
+		}
+		while (pacer.TryTake(now)) {
+			ASSERT_TRUE(serverLevel >= 2'000);
+			serverLevel -= 1'000;
+			++sent;
+		}
+	}
+	ASSERT_EQUALS(kLugdunumRequestBurst + 59, sent);
 }
 
 TEST(NatServerHolePunch, EachPunchDueNamesThePathThatStartedItsSchedule)

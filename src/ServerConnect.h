@@ -245,7 +245,8 @@ private:
 	NatServerHolePunch::ExpectedEndpointRegistry m_lowIdHolePunchExpectedEndpoints;
 	NatServerHolePunch::PendingWakeSet<LugdunumNatTraversal::ForwardedCallback> m_pendingWakes;
 	NatServerHolePunch::KeepaliveBurst m_holePunchKeepaliveBurst;
-	NatServerHolePunch::ServerRequestPacer m_lugdunumRequestPacer;
+	NatServerHolePunch::ServerRequestPacer m_lugdunumRequestPacer =
+		NatServerHolePunch::MakeLugdunumRequestPacer();
 	bool m_holePunchKeepaliveAwaitsServerKey = false;
 	uint64 m_nextAwaitedServerKeyCheck = 0;
 	//! Sends the keepalive again, obfuscated, once the server's missing UDP key arrives.
