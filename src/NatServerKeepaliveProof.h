@@ -27,7 +27,7 @@
 
 #include "NatServerHolePunch.h"
 
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -46,6 +46,6 @@ std::vector<std::uint8_t> BuildKeepaliveProof(
 
 } // namespace NatServerHolePunch
 
-#endif // ENABLE_NATT_SERVER_COORDINATION
+#endif // ENABLE_NAT_TRAVERSAL
 #endif // NATSERVERKEEPALIVEPROOF_H
 // File_checked_for_headers

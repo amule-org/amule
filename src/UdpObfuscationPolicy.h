@@ -128,6 +128,29 @@ inline EUdpSendForm DecideUdpSendForm(bool encrypt, bool requireObfuscation, boo
 	return requireObfuscation ? EUdpSendForm::Drop : EUdpSendForm::Plain;
 }
 
+/**
+ * Whether a server takes our datagram obfuscated the server way: the crypt layer is on, and the
+ * server supports it and gave us its UDP key. CServerUDPSocket::SendPacket() asks the same.
+ */
+constexpr bool ServerWayUdpReady(
+	bool cryptLayerUdpEnabled, std::uint32_t serverKeyUdp, bool serverSupportsObfuscationUdp) noexcept
+{
+	return cryptLayerUdpEnabled && serverKeyUdp != 0 && serverSupportsObfuscationUdp;
+}
+
+/**
+ * Whether @a decide refuses @a facts only for want of the server's UDP key, so what it decides is
+ * owed once the key is recovered. @a facts names the key serverKeyUdp.
+ */
+template <typename Facts, typename Decide> bool AwaitsServerKey(Facts facts, Decide decide)
+{
+	if (facts.serverKeyUdp != 0) {
+		return false;
+	}
+	facts.serverKeyUdp = 1;
+	return decide(facts);
+}
+
 struct ServerUdpKeyCandidates
 {
 	std::array<std::uint32_t, 2> keys{};
@@ -161,6 +184,19 @@ int DecryptWithServerUdpKeys(const ServerUdpKeyCandidates &candidates, int bufLe
 {
 	for (std::size_t index = 0; index != candidates.count; ++index) {
 		const int result = decrypt(candidates.keys[index]);
+		if (result < bufLen) {
+			return result;
+		}
+	}
+	return bufLen;
+}
+
+//! The same for any list of keys, such as those of the cross-server requests still pending.
+template <typename Keys, typename Decrypt>
+int DecryptWithServerUdpKeys(const Keys &keys, int bufLen, Decrypt decrypt)
+{
+	for (const std::uint32_t key : keys) {
+		const int result = decrypt(key);
 		if (result < bufLen) {
 			return result;
 		}

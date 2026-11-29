@@ -44,10 +44,10 @@ class CServer;
 #include <memory>
 #include <cstdint>
 
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 #include "NatCallback.h"
 #include "NatRendezvousPolicy.h" // Needed for CServedRendezvousGate
-#include "NatServerHolePunch.h"  // Needed for VouchedPeer
+#include "NatPunch.h"            // Needed for VouchedPeer, RendezvousPath
 #endif
 
 #ifdef AMULE_UTP_TRANSPORT
@@ -69,16 +69,15 @@ class CServer;
 #include "QuicCapsRequestLedger.h"
 #include "QuicCapabilityCache.h"
 #endif
-#if defined(AMULE_QUIC_TRANSPORT) || \
-	(defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT))
+#if defined(AMULE_QUIC_TRANSPORT) || (defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT))
 #include "FineTick.h"
 #include "Timer.h"
 #endif
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT) && defined(AMULE_QUIC_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT) && defined(AMULE_QUIC_TRANSPORT)
 #include "ClientRef.h" // Needed for a safe CAPS-holdoff owner reference
 #include <vector>
 #endif
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 namespace NatCallback
 {
 struct ForwardedCallback;
@@ -117,26 +116,26 @@ public:
 	bool IsExpectedUtpPeer(uint32_t ip, uint16_t port) const;
 	//! Who opened a stream accepted from @a ip, an expected peer: the latest rendezvous with it.
 	EConnectionOpener RendezvousStreamOpener(uint32_t ip) const;
-#if defined(ENABLE_NATT_SERVER_COORDINATION)
+#if defined(ENABLE_NAT_TRAVERSAL)
 	//! @a kadRendezvous: the endpoint came from a rendezvous we asked a Kad source's buddy for.
 	bool DialRendezvousPeer(uint32 ip,
 		uint16 tcpPort,
 		uint16 udpPort,
-		const NatServerHolePunch::VouchedPeer &peer,
+		const NatPunch::VouchedPeer &peer,
 		bool kadRendezvous = false);
 	//! Starts the punch schedule for one peer and sends what is already due: the endpoint a 0x61, a
 	//! cross-server 0xA7 answer, a keepalive wake or a Kad rendezvous named, every 100 ms for 0.5 s,
 	//! then @a knownPorts and the port sweep one port per step (PunchScheduleSet). @a peerHash, when
 	//! the rendezvous vouched for one, lets the peer's hello end the schedule.
-	void StartPunchSchedule(const NatServerHolePunch::IPv4 &peerIP,
+	void StartPunchSchedule(const NatPunch::IPv4 &peerIP,
 		uint16 udpPort,
 		uint64 now,
-		NatServerHolePunch::RendezvousPath path,
-		const std::optional<NatServerHolePunch::Hash> &peerHash,
+		NatPunch::RendezvousPath path,
+		const std::optional<NatPunch::Hash> &peerHash,
 		const std::vector<uint16> &knownPorts = {},
 		bool inheritedSweep = false);
 	//! PunchScheduleSet::TransferableSweep() of this endpoint's schedule, for a path that replaces it.
-	bool TransferableLowIdHolePunchSweep(const NatServerHolePunch::IPv4 &peerIP, uint16 udpPort) const
+	bool TransferableLowIdHolePunchSweep(const NatPunch::IPv4 &peerIP, uint16 udpPort) const
 	{
 		return m_punchSchedules.TransferableSweep(peerIP, udpPort);
 	}
@@ -170,7 +169,7 @@ public:
 	bool IsNatCallbackRendezvousActive(const NatCallback::CallbackFailureKey &key) const;
 	void CompleteNatCallbackRendezvous(const NatCallback::CallbackFailureKey &key);
 	//! Statistics: a server-coordinated rendezvous we act on, counted once per peer.
-	void NoteRendezvousAttempt(NatServerHolePunch::RendezvousPath path,
+	void NoteRendezvousAttempt(NatPunch::RendezvousPath path,
 		uint32 ip,
 		const std::array<std::uint8_t, 16> *peerHash,
 		bool countAttempt = true);
@@ -193,8 +192,8 @@ public:
 		uint32 targetId,
 		uint8_t ourCrypt,
 		uint16 sourceTcpPort,
-		const std::optional<NatServerHolePunch::Hash> &knownHash,
-		unsigned maxTargets = NatServerHolePunch::kForeignTargetsPerWindow);
+		const std::optional<NatPunch::Hash> &knownHash,
+		unsigned maxTargets = NatCallback::kForeignTargetsPerWindow);
 #endif
 #endif
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
@@ -227,7 +226,7 @@ public:
 	bool HasQuicPeerKey(uint32_t ip, uint16_t port);
 #endif
 #endif
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	//! Whether a rendezvous may punch or dial this IPv4: what a server or peer names is checked
 	//! like any contact, against the LAN, the IP filter and our bans.
 	static bool IsRendezvousPeerAllowed(uint32 ip);
@@ -283,23 +282,23 @@ private:
 	NatKeyFrame::CExpectedPeers m_utpExpectedPeers{ 256, NatKeyFrame::kExpectedPeerTtlMs };
 	NatKeyFrame::CHeldKeys m_utpHeldKeys{ 256, NatKeyFrame::kHeldKeyTtlMs };
 	NatKeyFrame::CSendGate m_utpKeyFrameGate{ 256, NatKeyFrame::kKeyFrameIntervalMs };
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	NatCallback::CallbackFailureMemory m_natCallbackFailures;
-	NatCallback::ForwardedCallbackActionGuard m_natCallbackActions;
+	NatPunch::RecentDuplicates<NatCallback::CallbackFailureKey> m_natCallbackDuplicates;
 	NatCallback::CCallbackRendezvous m_natCallbackRendezvous;
-	NatServerHolePunch::RendezvousOutcomes m_rendezvousOutcomes;
+	NatPunch::RendezvousOutcomes m_rendezvousOutcomes;
 	//! The punches owed to each peer address, cancelled by a punch from it or by our dial
 	//! connecting.
-	NatServerHolePunch::PunchScheduleSet m_punchSchedules;
+	NatPunch::PunchScheduleSet m_punchSchedules;
 	// Not reset with the session: a server must not be able to buy more sweeps by dropping us.
-	NatServerHolePunch::SweepBudget m_punchSweeps;
+	NatPunch::SweepBudget m_punchSweeps;
 	// The Kad buddy's sweeps spend a budget of their own: a rendezvous a buddy relays can be forged,
 	// and must not use up the sweeps the server paths are owed.
-	NatServerHolePunch::SweepBudget m_kadBuddyHolePunchSweeps;
+	NatPunch::SweepBudget m_kadBuddyHolePunchSweeps;
 	// Our own rendezvous through a source's buddy: kept apart from the forged-prone served side.
-	NatServerHolePunch::SweepBudget m_kadRequesterHolePunchSweeps;
-	NatServerHolePunch::RequestedCallbackTargets m_requestedCallbackTargets;
-	NatServerHolePunch::ForeignCallbackRequests m_foreignCallbacks;
+	NatPunch::SweepBudget m_kadRequesterHolePunchSweeps;
+	NatCallback::RequestedCallbackTargets m_requestedCallbackTargets;
+	NatCallback::ForeignCallbackRequests m_foreignCallbacks;
 	// The Kad buddy's rendezvous limits, apart from the server paths' action budget.
 	NatRendezvous::CServedRendezvousGate m_servedRendezvous;
 	// The rendezvous we ask for ourselves, through the buddy of a firewalled Kad source.
@@ -325,7 +324,7 @@ private:
 	CQuicCapsRequestLedger m_capsRequestLedger{ 256 };
 	CQuicCapabilityCache m_capabilityCache{ 256 };
 	NatKeyFrame::CKeyFrameService m_keyFrames{ KeyFrameCallbacks() };
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	// Punch-dial temporary clients drop their last CClientRef once the dial starts and have no
 	// socket until the handoff; the holdoff's reference is the only thing keeping them alive.
 	CQuicCapsHoldoffs<CClientRef> m_quicCapsHoldoffs;
@@ -367,7 +366,7 @@ private:
 		const CNetworkAddress &address, uint16 port, uint8_t *buffer, size_t length) override;
 	void ProcessPacket(
 		uint8_t *packet, int16 size, int8 opcode, uint32 host, uint16 port, bool obfuscated);
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	//! The forwarded NAT callback (0xA7), server-way encrypted on this client socket
 	//! (S6.4). Returns true -- and has already logged -- only once the datagram actually
 	//! decrypted server-way and carried OP_NAT_CALLBACKREQUESTED_UDP; otherwise \p buffer is left
@@ -379,6 +378,10 @@ private:
 	bool TryProcessForeignNatCallback(uint32 ip, uint8_t *buffer, size_t length);
 	void HandleHolePunch(uint32 host, uint16 port);
 	bool AnswerWakeWithKeepalive(const NatCallback::ForwardedCallback &callback);
+	//! Whether a rendezvous can punch @a ip now: the socket and uTP are up, and @a ip is an address
+	//! we may contact. A dial also needs room for its socket (CanDialRendezvous()).
+	bool CanPunchRendezvous(uint32 ip);
+	bool CanDialRendezvous(uint32 ip);
 	//! A forward for @a key while its rendezvous runs: the reverse callback goes again, if any.
 	void RepeatReverseNatCallback(const NatCallback::CallbackFailureKey &key);
 	void TickNatCallbackRendezvous();

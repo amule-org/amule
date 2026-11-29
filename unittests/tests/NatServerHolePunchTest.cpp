@@ -23,13 +23,16 @@
 
 #include <muleunit/test.h>
 
+#include "NatCallback.h"
 #include "NatServerHolePunch.h"
+#include "UploadCallbackPolicy.h" // Needed for kUploadCallbackForeignTargetShare
 
 #include <algorithm>
 #include <map>
 
 using namespace muleunit;
 using namespace NatServerHolePunch;
+using namespace NatPunch;
 
 namespace
 {
@@ -327,7 +330,7 @@ TEST(NatServerHolePunch, ReadsOurOwnUdpEndpointOnlyFromAnInfoOf36BytesOrMore)
 	const auto withOwn = ParseInfo(bytes.data(), 36);
 	ASSERT_TRUE(withOwn.has_value());
 	ASSERT_TRUE(withOwn->ownUdpIP.has_value());
-	const NatServerHolePunch::IPv4 expected{ { 9, 8, 7, 6 } };
+	const NatPunch::IPv4 expected{ { 9, 8, 7, 6 } };
 	ASSERT_TRUE(*withOwn->ownUdpIP == expected);
 	ASSERT_EQUALS(0x1234, static_cast<int>(withOwn->ownUdpPort));
 	ASSERT_EQUALS(0x03, static_cast<int>(*withOwn->peerCrypt));
@@ -418,20 +421,36 @@ TEST(NatServerHolePunch, ADialBackKeepsItsVouchedPeer)
 
 TEST(NatServerHolePunch, DuplicateInfoAndActionCapBoundServerDirectedTraffic)
 {
-	DuplicateInfoSuppressor duplicates;
+	RecentDuplicates<Hash> duplicates;
 	const Hash hash{ { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 } };
 	ASSERT_FALSE(duplicates.Seen(hash, 0));
 	// Not recorded yet, as when the action cap refused it: the resend is still new.
 	ASSERT_FALSE(duplicates.Seen(hash, 1));
 	duplicates.Record(hash, 1);
-	ASSERT_TRUE(duplicates.Seen(hash, kDuplicateInfoWindowMs));
-	ASSERT_FALSE(duplicates.Seen(hash, 1 + kDuplicateInfoWindowMs));
+	ASSERT_TRUE(duplicates.Seen(hash, kDuplicateWindowMs));
+	ASSERT_FALSE(duplicates.Seen(hash, 1 + kDuplicateWindowMs));
 	ActionRateLimiter actions;
 	for (std::size_t i = 0; i < kMaxActionsPerWindow; ++i) {
 		ASSERT_TRUE(actions.Admit(0));
 	}
 	ASSERT_FALSE(actions.Admit(kActionWindowMs - 1));
 	ASSERT_TRUE(actions.Admit(kActionWindowMs));
+}
+
+TEST(NatServerHolePunch, ANatCallbackForwardIsADuplicateOnlyWithTheSameRoutingTuple)
+{
+	RecentDuplicates<NatCallback::CallbackFailureKey> duplicates;
+	const NatCallback::CallbackFailureKey key{ 0x0A000001, 4661, 0x12345678, 0xC0000201, 4662 };
+	duplicates.Record(key, 100);
+	// The same forward by TCP 0x37 and by UDP 0xA7.
+	ASSERT_TRUE(duplicates.Seen(key, 100 + kDuplicateWindowMs - 1));
+	ASSERT_FALSE(duplicates.Seen(key, 100 + kDuplicateWindowMs));
+	NatCallback::CallbackFailureKey other = key;
+	other.requesterId = 0x12345679;
+	ASSERT_FALSE(duplicates.Seen(other, 200));
+	other = key;
+	other.endpointUdpPort = 4663;
+	ASSERT_FALSE(duplicates.Seen(other, 200));
 }
 
 TEST(NatServerHolePunch, ExpectsOnlyRegisteredPunchAddressesWithinTtl)
@@ -593,49 +612,49 @@ TEST(NatServerHolePunch, AServerWeAreLoggingInToIsNotAskedAcrossServers)
 	FakeServerSocket unresolved{ nullptr };
 	std::map<std::uint64_t, FakeServerSocket *> attempts;
 	const auto serverOf = [](const FakeServerSocket &socket) { return socket.cur_server; };
-	ASSERT_FALSE(IsLoginAttemptTo(attempts, serverOf, target.ip, target.port));
+	ASSERT_FALSE(NatCallback::IsLoginAttemptTo(attempts, serverOf, target.ip, target.port));
 
 	attempts[1] = &toOther;
 	attempts[2] = &unresolved;
 	attempts[3] = nullptr;
-	ASSERT_FALSE(IsLoginAttemptTo(attempts, serverOf, target.ip, target.port));
+	ASSERT_FALSE(NatCallback::IsLoginAttemptTo(attempts, serverOf, target.ip, target.port));
 	// The same address on another port is another server.
-	ASSERT_FALSE(IsLoginAttemptTo(attempts, serverOf, other.ip, 4242));
+	ASSERT_FALSE(NatCallback::IsLoginAttemptTo(attempts, serverOf, other.ip, 4242));
 
 	attempts[4] = &toTarget;
-	ASSERT_TRUE(IsLoginAttemptTo(attempts, serverOf, target.ip, target.port));
+	ASSERT_TRUE(NatCallback::IsLoginAttemptTo(attempts, serverOf, target.ip, target.port));
 }
 
 TEST(NatServerHolePunch, AServerTakesCrossServerRequestsOnlyWithItsFlagAndAKey)
 {
-	ForeignServerFacts facts;
+	NatCallback::ForeignServerFacts facts;
 	facts.inServerList = true;
 	facts.udpFlags = 0x100000 | 0x200;
 	facts.serverKeyUdp = 42;
 	facts.supportsObfuscationUdp = true;
 	facts.cryptLayerUdpEnabled = true;
-	ASSERT_TRUE(ServerTakesForeignCallback(facts));
+	ASSERT_TRUE(NatCallback::ServerTakesForeignCallback(facts));
 
 	// A source's server address is learnt from a peer: only one we list ourselves is asked.
-	ForeignServerFacts notListed = facts;
+	NatCallback::ForeignServerFacts notListed = facts;
 	notListed.inServerList = false;
-	ASSERT_FALSE(ServerTakesForeignCallback(notListed));
+	ASSERT_FALSE(NatCallback::ServerTakesForeignCallback(notListed));
 
-	ForeignServerFacts noFlag = facts;
+	NatCallback::ForeignServerFacts noFlag = facts;
 	noFlag.udpFlags = 0x200;
-	ASSERT_FALSE(ServerTakesForeignCallback(noFlag));
+	ASSERT_FALSE(NatCallback::ServerTakesForeignCallback(noFlag));
 
-	ForeignServerFacts noKey = facts;
+	NatCallback::ForeignServerFacts noKey = facts;
 	noKey.serverKeyUdp = 0;
-	ASSERT_FALSE(ServerTakesForeignCallback(noKey));
+	ASSERT_FALSE(NatCallback::ServerTakesForeignCallback(noKey));
 
-	ForeignServerFacts noObfuscation = facts;
+	NatCallback::ForeignServerFacts noObfuscation = facts;
 	noObfuscation.supportsObfuscationUdp = false;
-	ASSERT_FALSE(ServerTakesForeignCallback(noObfuscation));
+	ASSERT_FALSE(NatCallback::ServerTakesForeignCallback(noObfuscation));
 
-	ForeignServerFacts cryptOff = facts;
+	NatCallback::ForeignServerFacts cryptOff = facts;
 	cryptOff.cryptLayerUdpEnabled = false;
-	ASSERT_FALSE(ServerTakesForeignCallback(cryptOff));
+	ASSERT_FALSE(NatCallback::ServerTakesForeignCallback(cryptOff));
 }
 
 TEST(NatServerHolePunch, OnlyAServerWithThePunchWakeFlagWaitsForTheWakeKeepalive)
@@ -897,7 +916,7 @@ TEST(NatServerHolePunch, AHelloPrefersTheRendezvousThatNamedItsHash)
 
 TEST(NatServerHolePunch, ACallbackRequestIsAnsweredOnceWithinItsWindow)
 {
-	PendingCallbackRequest request;
+	NatCallback::PendingCallbackRequest request;
 	ASSERT_FALSE(request.TakeAnswered(0));
 	request.NoteSent(100);
 	ASSERT_TRUE(request.TakeAnswered(100 + kRendezvousOutcomeTtlMs - 1));
@@ -909,39 +928,39 @@ TEST(NatServerHolePunch, ACallbackRequestIsAnsweredOnceWithinItsWindow)
 
 TEST(NatServerHolePunch, AnUnansweredCallbackRequestIsSentAgainEvery5sFourTimesAtMost)
 {
-	PendingCallbackRequest request;
-	ASSERT_FALSE(request.ResendDue(kCallbackResendAfterMs));
+	NatCallback::PendingCallbackRequest request;
+	ASSERT_FALSE(request.ResendDue(NatCallback::kCallbackResendAfterMs));
 	request.NoteSent(100);
-	ASSERT_EQUALS((std::uint64_t)5'000, kCallbackResendAfterMs);
-	ASSERT_EQUALS(4u, kMaxCallbackResends);
+	ASSERT_EQUALS((std::uint64_t)5'000, NatCallback::kCallbackResendAfterMs);
+	ASSERT_EQUALS(4u, NatCallback::kMaxCallbackResends);
 	std::uint64_t last = 100;
-	for (unsigned copy = 0; copy < kMaxCallbackResends; ++copy) {
+	for (unsigned copy = 0; copy < NatCallback::kMaxCallbackResends; ++copy) {
 		// Each copy waits as long again, from the one before.
-		ASSERT_FALSE(request.ResendDue(last + kCallbackResendAfterMs - 1));
-		ASSERT_TRUE(request.ResendDue(last + kCallbackResendAfterMs));
-		last += kCallbackResendAfterMs;
+		ASSERT_FALSE(request.ResendDue(last + NatCallback::kCallbackResendAfterMs - 1));
+		ASSERT_TRUE(request.ResendDue(last + NatCallback::kCallbackResendAfterMs));
+		last += NatCallback::kCallbackResendAfterMs;
 		request.NoteResent(last);
 	}
 	ASSERT_EQUALS((std::uint64_t)20'100, last);
 	ASSERT_FALSE(request.ResendDue(1'000'000));
 	// A new request starts its own copies.
 	request.NoteSent(2'000'000);
-	ASSERT_TRUE(request.ResendDue(2'000'000 + kCallbackResendAfterMs));
+	ASSERT_TRUE(request.ResendDue(2'000'000 + NatCallback::kCallbackResendAfterMs));
 }
 
 TEST(NatServerHolePunch, TheSourcesHelloEndsTheResends)
 {
-	PendingCallbackRequest request;
+	NatCallback::PendingCallbackRequest request;
 	request.NoteSent(0);
-	request.NoteResent(kCallbackResendAfterMs);
+	request.NoteResent(NatCallback::kCallbackResendAfterMs);
 	// The answer window runs from the last copy.
-	ASSERT_TRUE(request.TakeAnswered(kCallbackResendAfterMs + kRendezvousOutcomeTtlMs - 1));
-	ASSERT_FALSE(request.ResendDue(kCallbackResendAfterMs * 3));
+	ASSERT_TRUE(request.TakeAnswered(NatCallback::kCallbackResendAfterMs + kRendezvousOutcomeTtlMs - 1));
+	ASSERT_FALSE(request.ResendDue(NatCallback::kCallbackResendAfterMs * 3));
 }
 
 TEST(NatServerHolePunch, AReverseForwardEndsTheWaitForIt)
 {
-	RequestedCallbackTargets targets;
+	NatCallback::RequestedCallbackTargets targets;
 	ASSERT_FALSE(targets.Awaits(7, 0));
 	targets.Note(7, 0);
 	ASSERT_TRUE(targets.Awaits(7, 10));
@@ -958,7 +977,7 @@ TEST(NatServerHolePunch, AReverseForwardEndsTheWaitForIt)
 
 TEST(NatServerHolePunch, ACallbackFromATargetWeAskedAboutIsTheReverseOfOurRequest)
 {
-	RequestedCallbackTargets targets;
+	NatCallback::RequestedCallbackTargets targets;
 	targets.Note(7, 0);
 	ASSERT_FALSE(targets.Take(8, 10));
 	ASSERT_TRUE(targets.Take(7, 10));
@@ -970,14 +989,14 @@ TEST(NatServerHolePunch, ACallbackFromATargetWeAskedAboutIsTheReverseOfOurReques
 
 TEST(NatServerHolePunch, ARequestedTargetExpires)
 {
-	RequestedCallbackTargets targets;
+	NatCallback::RequestedCallbackTargets targets;
 	targets.Note(7, 0);
 	ASSERT_FALSE(targets.Take(7, kRendezvousOutcomeTtlMs));
 }
 
 TEST(NatServerHolePunch, RequestedTargetsStayBounded)
 {
-	RequestedCallbackTargets targets;
+	NatCallback::RequestedCallbackTargets targets;
 	for (std::uint32_t id = 1; id <= 1000; ++id) {
 		targets.Note(id, 0);
 	}
@@ -1000,7 +1019,7 @@ Hash ForeignHash(std::uint8_t value)
 
 TEST(NatServerHolePunch, BuildsTheCrossServerRequestWithRequesterIdZero)
 {
-	const auto bytes = BuildForeignCallbackRequest(0x01020305, 0x03);
+	const auto bytes = NatCallback::BuildForeignCallbackRequest(0x01020305, 0x03);
 	ASSERT_EQUALS(9, static_cast<int>(bytes.size()));
 	ASSERT_EQUALS(0x05, static_cast<int>(bytes[0]));
 	ASSERT_EQUALS(0x01, static_cast<int>(bytes[3]));
@@ -1019,7 +1038,7 @@ TEST(NatServerHolePunch, ParsesOnlyAnAnswerOfExactly27Bytes)
 	bytes[10] = 0x81;
 	std::fill(bytes.begin() + 11, bytes.begin() + 27, 0x44);
 
-	const auto answer = ParseForeignCallbackAnswer(bytes.data(), 27);
+	const auto answer = NatCallback::ParseForeignCallbackAnswer(bytes.data(), 27);
 	ASSERT_TRUE(answer.has_value());
 	ASSERT_EQUALS((std::uint32_t)0x0B000001, answer->targetIp);
 	ASSERT_EQUALS((std::uint16_t)4672, answer->targetUdpPort);
@@ -1027,49 +1046,49 @@ TEST(NatServerHolePunch, ParsesOnlyAnAnswerOfExactly27Bytes)
 	ASSERT_EQUALS(0x81, static_cast<int>(answer->crypt));
 	ASSERT_TRUE(answer->targetHash == ForeignHash(0x44));
 
-	ASSERT_FALSE(ParseForeignCallbackAnswer(bytes.data(), 26).has_value());
-	ASSERT_FALSE(ParseForeignCallbackAnswer(bytes.data(), 28).has_value());
-	ASSERT_FALSE(ParseForeignCallbackAnswer(nullptr, 27).has_value());
+	ASSERT_FALSE(NatCallback::ParseForeignCallbackAnswer(bytes.data(), 26).has_value());
+	ASSERT_FALSE(NatCallback::ParseForeignCallbackAnswer(bytes.data(), 28).has_value());
+	ASSERT_FALSE(NatCallback::ParseForeignCallbackAnswer(nullptr, 27).has_value());
 }
 
 TEST(NatServerHolePunch, RequestsACrossServerCallbackOnlyForAnOddLowIdOnAServerThatTakesIt)
 {
-	ForeignRequestFacts facts;
+	NatCallback::ForeignRequestFacts facts;
 	facts.sourceId = 201;
 	facts.sourceServerIsOurs = false;
 	facts.serverTakesForeignCallback = true;
 	facts.wakeKeepaliveAnnounced = true;
 	facts.ourUdpPort = 4672;
-	ASSERT_TRUE(ShouldRequestForeignCallback(facts));
+	ASSERT_TRUE(NatCallback::ShouldRequestForeignCallback(facts));
 
-	ForeignRequestFacts settingOff = facts;
+	NatCallback::ForeignRequestFacts settingOff = facts;
 	settingOff.wakeKeepaliveAnnounced = false;
-	ASSERT_FALSE(ShouldRequestForeignCallback(settingOff));
+	ASSERT_FALSE(NatCallback::ShouldRequestForeignCallback(settingOff));
 
-	ForeignRequestFacts sameServer = facts;
+	NatCallback::ForeignRequestFacts sameServer = facts;
 	sameServer.sourceServerIsOurs = true;
-	ASSERT_FALSE(ShouldRequestForeignCallback(sameServer));
+	ASSERT_FALSE(NatCallback::ShouldRequestForeignCallback(sameServer));
 
-	ForeignRequestFacts serverDoesNotTakeIt = facts;
+	NatCallback::ForeignRequestFacts serverDoesNotTakeIt = facts;
 	serverDoesNotTakeIt.serverTakesForeignCallback = false;
-	ASSERT_FALSE(ShouldRequestForeignCallback(serverDoesNotTakeIt));
+	ASSERT_FALSE(NatCallback::ShouldRequestForeignCallback(serverDoesNotTakeIt));
 
-	ForeignRequestFacts evenTarget = facts;
+	NatCallback::ForeignRequestFacts evenTarget = facts;
 	evenTarget.sourceId = 200;
-	ASSERT_FALSE(ShouldRequestForeignCallback(evenTarget));
+	ASSERT_FALSE(NatCallback::ShouldRequestForeignCallback(evenTarget));
 
-	ForeignRequestFacts highIdSource = facts;
+	NatCallback::ForeignRequestFacts highIdSource = facts;
 	highIdSource.sourceId = 20000001;
-	ASSERT_FALSE(ShouldRequestForeignCallback(highIdSource));
+	ASSERT_FALSE(NatCallback::ShouldRequestForeignCallback(highIdSource));
 
-	ForeignRequestFacts noUdpPort = facts;
+	NatCallback::ForeignRequestFacts noUdpPort = facts;
 	noUdpPort.ourUdpPort = 0;
-	ASSERT_FALSE(ShouldRequestForeignCallback(noUdpPort));
+	ASSERT_FALSE(NatCallback::ShouldRequestForeignCallback(noUdpPort));
 }
 
 TEST(NatServerHolePunch, ACrossServerAnswerIsTakenOnceForItsPendingTarget)
 {
-	ForeignCallbackRequests requests;
+	NatCallback::ForeignCallbackRequests requests;
 	ASSERT_TRUE(requests.TryStart(kForeignServer, 42, 201, 4662, std::nullopt, 0));
 	// The same target is not asked twice while its answer is pending.
 	ASSERT_FALSE(requests.TryStart(kForeignServer, 42, 201, 4662, std::nullopt, 10));
@@ -1085,7 +1104,7 @@ TEST(NatServerHolePunch, ACrossServerAnswerIsTakenOnceForItsPendingTarget)
 
 TEST(NatServerHolePunch, ACrossServerAnswerMustCarryTheSourceHashWhenWeKnowIt)
 {
-	ForeignCallbackRequests requests;
+	NatCallback::ForeignCallbackRequests requests;
 	ASSERT_TRUE(requests.TryStart(kForeignServer, 42, 201, 4662, ForeignHash(7), 0));
 	ASSERT_FALSE(requests.TakeAnswer(kForeignServer, 201, ForeignHash(8), 100).has_value());
 	ASSERT_TRUE(requests.TakeAnswer(kForeignServer, 201, ForeignHash(7), 200).has_value());
@@ -1093,48 +1112,49 @@ TEST(NatServerHolePunch, ACrossServerAnswerMustCarryTheSourceHashWhenWeKnowIt)
 
 TEST(NatServerHolePunch, AnUnansweredCrossServerTargetCoolsDown)
 {
-	ForeignCallbackRequests requests;
+	NatCallback::ForeignCallbackRequests requests;
 	ASSERT_TRUE(requests.TryStart(kForeignServer, 42, 201, 4662, std::nullopt, 0));
-	const std::uint64_t timedOut = kForeignRequestTimeoutMs;
+	const std::uint64_t timedOut = NatCallback::kForeignRequestTimeoutMs;
 	ASSERT_FALSE(requests.TakeAnswer(kForeignServer, 201, ForeignHash(1), timedOut).has_value());
-	ASSERT_FALSE(
-		requests.TryStart(kForeignServer, 42, 201, 4662, std::nullopt, kForeignRequestTimeoutMs + 1));
+	ASSERT_FALSE(requests.TryStart(
+		kForeignServer, 42, 201, 4662, std::nullopt, NatCallback::kForeignRequestTimeoutMs + 1));
 	ASSERT_FALSE(requests.TryStart(kForeignServer,
 		42,
 		201,
 		4662,
 		std::nullopt,
-		kForeignRequestTimeoutMs + kForeignTargetCooldownMs - 1));
+		NatCallback::kForeignRequestTimeoutMs + NatCallback::kForeignTargetCooldownMs - 1));
 	ASSERT_TRUE(requests.TryStart(kForeignServer,
 		42,
 		201,
 		4662,
 		std::nullopt,
-		kForeignRequestTimeoutMs + kForeignTargetCooldownMs));
+		NatCallback::kForeignRequestTimeoutMs + NatCallback::kForeignTargetCooldownMs));
 }
 
 TEST(NatServerHolePunch, CrossServerRequestsStayBelowTheServerRateLimit)
 {
-	ForeignCallbackRequests requests;
-	for (std::uint32_t target = 1; target <= kForeignRequestBurst; ++target) {
+	NatCallback::ForeignCallbackRequests requests;
+	for (std::uint32_t target = 1; target <= NatCallback::kForeignRequestBurst; ++target) {
 		ASSERT_TRUE(requests.TryStart(kForeignServer, 42, 2 * target + 1, 4662, std::nullopt, 0));
 	}
 	ASSERT_FALSE(requests.TryStart(kForeignServer, 42, 1001, 4662, std::nullopt, 0));
 	// The limit is per server.
 	ASSERT_TRUE(requests.TryStart(kOtherServer, 42, 1001, 4662, std::nullopt, 0));
-	ASSERT_FALSE(
-		requests.TryStart(kForeignServer, 42, 1001, 4662, std::nullopt, kForeignRequestRefillMs - 1));
-	ASSERT_TRUE(requests.TryStart(kForeignServer, 42, 1001, 4662, std::nullopt, kForeignRequestRefillMs));
+	ASSERT_FALSE(requests.TryStart(
+		kForeignServer, 42, 1001, 4662, std::nullopt, NatCallback::kForeignRequestRefillMs - 1));
+	ASSERT_TRUE(requests.TryStart(
+		kForeignServer, 42, 1001, 4662, std::nullopt, NatCallback::kForeignRequestRefillMs));
 }
 
 TEST(NatServerHolePunch, CrossServerTargetsPerServerStayBelowTheServerWindow)
 {
-	ForeignCallbackRequests requests;
+	NatCallback::ForeignCallbackRequests requests;
 	std::uint64_t now = 0;
-	for (std::uint32_t target = 0; target < kForeignTargetsPerWindow; ++target) {
+	for (std::uint32_t target = 0; target < NatCallback::kForeignTargetsPerWindow; ++target) {
 		ASSERT_TRUE(requests.TryStart(kForeignServer, 42, 2 * target + 1, 4662, std::nullopt, now));
 		requests.TakeAnswer(kForeignServer, 2 * target + 1, ForeignHash(1), now);
-		now += kForeignRequestRefillMs;
+		now += NatCallback::kForeignRequestRefillMs;
 	}
 	ASSERT_FALSE(requests.TryStart(kForeignServer, 42, 9001, 4662, std::nullopt, now));
 	ASSERT_TRUE(requests.TryStart(kForeignServer,
@@ -1142,12 +1162,12 @@ TEST(NatServerHolePunch, CrossServerTargetsPerServerStayBelowTheServerWindow)
 		9001,
 		4662,
 		std::nullopt,
-		kForeignTargetWindowMs + kForeignRequestRefillMs));
+		NatCallback::kForeignTargetWindowMs + NatCallback::kForeignRequestRefillMs));
 }
 
 TEST(NatServerHolePunch, CrossServerTargetLimitCanBeSharedWithUploads)
 {
-	ForeignCallbackRequests limited;
+	NatCallback::ForeignCallbackRequests limited;
 	std::uint64_t now = 0;
 	for (std::uint32_t target = 1; target <= kUploadCallbackForeignTargetShare; ++target) {
 		ASSERT_TRUE(limited.TryStart(kForeignServer,
@@ -1157,16 +1177,16 @@ TEST(NatServerHolePunch, CrossServerTargetLimitCanBeSharedWithUploads)
 			std::nullopt,
 			now,
 			kUploadCallbackForeignTargetShare));
-		now += kForeignRequestRefillMs;
+		now += NatCallback::kForeignRequestRefillMs;
 	}
 	ASSERT_FALSE(limited.TryStart(
 		kForeignServer, 42, 16, 4662, std::nullopt, now, kUploadCallbackForeignTargetShare));
 
-	ForeignCallbackRequests defaultLimit;
+	NatCallback::ForeignCallbackRequests defaultLimit;
 	now = 0;
-	for (std::uint32_t target = 1; target <= kForeignTargetsPerWindow; ++target) {
+	for (std::uint32_t target = 1; target <= NatCallback::kForeignTargetsPerWindow; ++target) {
 		ASSERT_TRUE(defaultLimit.TryStart(kForeignServer, 42, target, 4662, std::nullopt, now));
-		now += kForeignRequestRefillMs;
+		now += NatCallback::kForeignRequestRefillMs;
 	}
 	ASSERT_FALSE(defaultLimit.TryStart(kForeignServer, 42, 31, 4662, std::nullopt, now));
 }
@@ -1174,7 +1194,7 @@ TEST(NatServerHolePunch, CrossServerTargetLimitCanBeSharedWithUploads)
 TEST(NatServerHolePunch, ACrossServerAnswerIsDecryptedWithTheKeyItsRequestWasSentWith)
 {
 	// Two listed servers can share an IP with different ports, and so different UDP keys.
-	ForeignCallbackRequests requests;
+	NatCallback::ForeignCallbackRequests requests;
 	ASSERT_TRUE(requests.TryStart(kForeignServer, 42, 201, 4662, std::nullopt, 0));
 	ASSERT_TRUE(requests.TryStart(kForeignServer, 43, 203, 4662, std::nullopt, 0));
 	const std::vector<std::uint32_t> keys = requests.PendingKeysFrom(kForeignServer, 10);
@@ -1187,14 +1207,15 @@ TEST(NatServerHolePunch, ACrossServerAnswerIsDecryptedWithTheKeyItsRequestWasSen
 	ASSERT_EQUALS(2, static_cast<int>(requests.PendingKeysFrom(kForeignServer, 20).size()));
 	ASSERT_EQUALS(1,
 		static_cast<int>(
-			requests.PendingKeysFrom(kForeignServer, 20 + kForeignAnswerResendMs).size()));
+			requests.PendingKeysFrom(kForeignServer, 20 + NatCallback::kForeignAnswerResendMs)
+				.size()));
 }
 
 TEST(NatServerHolePunch, AnAnsweredRequestKeepsItsKeyForTheServerResends)
 {
 	// The server resends its answer at +1.2 s and +3 s: the copies must still decrypt, then find
 	// nothing to take, rather than reach the client path as an unknown packet.
-	ForeignCallbackRequests requests;
+	NatCallback::ForeignCallbackRequests requests;
 	ASSERT_TRUE(requests.TryStart(kForeignServer, 42, 201, 4662, std::nullopt, 0));
 	ASSERT_TRUE(requests.TakeAnswer(kForeignServer, 201, ForeignHash(1), 100).has_value());
 	const std::vector<std::uint32_t> keys = requests.PendingKeysFrom(kForeignServer, 3100);
@@ -1202,56 +1223,61 @@ TEST(NatServerHolePunch, AnAnsweredRequestKeepsItsKeyForTheServerResends)
 	ASSERT_EQUALS(42u, keys.front());
 	ASSERT_FALSE(requests.AnswersPending(kForeignServer, 201, ForeignHash(1), 3100));
 	ASSERT_FALSE(requests.TakeAnswer(kForeignServer, 201, ForeignHash(1), 3100).has_value());
-	ASSERT_TRUE(requests.PendingKeysFrom(kForeignServer, 100 + kForeignAnswerResendMs).empty());
+	ASSERT_TRUE(
+		requests.PendingKeysFrom(kForeignServer, 100 + NatCallback::kForeignAnswerResendMs).empty());
 }
 
 TEST(NatServerHolePunch, NoCrossServerRequestWhenOneSideRequiresTheCryptLayerTheOtherLacks)
 {
 	// The server sends nothing then, so the request would only spend its budget.
-	ForeignRequestFacts facts;
+	NatCallback::ForeignRequestFacts facts;
 	facts.sourceId = 201;
 	facts.serverTakesForeignCallback = true;
 	facts.wakeKeepaliveAnnounced = true;
 	facts.ourUdpPort = 4672;
-	ASSERT_TRUE(ShouldRequestForeignCallback(facts));
+	ASSERT_TRUE(NatCallback::ShouldRequestForeignCallback(facts));
 
-	ForeignRequestFacts weRequire = facts;
+	NatCallback::ForeignRequestFacts weRequire = facts;
 	weRequire.weSupportCryptLayer = true;
 	weRequire.weRequireCryptLayer = true;
-	ASSERT_FALSE(ShouldRequestForeignCallback(weRequire));
+	ASSERT_FALSE(NatCallback::ShouldRequestForeignCallback(weRequire));
 	weRequire.sourceSupportsCryptLayer = true;
-	ASSERT_TRUE(ShouldRequestForeignCallback(weRequire));
+	ASSERT_TRUE(NatCallback::ShouldRequestForeignCallback(weRequire));
 
-	ForeignRequestFacts sourceRequires = facts;
+	NatCallback::ForeignRequestFacts sourceRequires = facts;
 	sourceRequires.sourceSupportsCryptLayer = true;
 	sourceRequires.sourceRequiresCryptLayer = true;
-	ASSERT_FALSE(ShouldRequestForeignCallback(sourceRequires));
+	ASSERT_FALSE(NatCallback::ShouldRequestForeignCallback(sourceRequires));
 	sourceRequires.weSupportCryptLayer = true;
-	ASSERT_TRUE(ShouldRequestForeignCallback(sourceRequires));
+	ASSERT_TRUE(NatCallback::ShouldRequestForeignCallback(sourceRequires));
 
-	ForeignRequestFacts bothRequire = facts;
+	NatCallback::ForeignRequestFacts bothRequire = facts;
 	bothRequire.weSupportCryptLayer = bothRequire.weRequireCryptLayer = true;
 	bothRequire.sourceSupportsCryptLayer = bothRequire.sourceRequiresCryptLayer = true;
-	ASSERT_TRUE(ShouldRequestForeignCallback(bothRequire));
+	ASSERT_TRUE(NatCallback::ShouldRequestForeignCallback(bothRequire));
 }
 
 TEST(NatServerHolePunch, AnAnsweredCrossServerTargetCoolsDownToo)
 {
 	// A dial that fails after the answer must not ask again on the next retry.
-	ForeignCallbackRequests requests;
+	NatCallback::ForeignCallbackRequests requests;
 	ASSERT_TRUE(requests.TryStart(kForeignServer, 42, 201, 4662, std::nullopt, 0));
 	ASSERT_TRUE(requests.TakeAnswer(kForeignServer, 201, ForeignHash(1), 100).has_value());
 	ASSERT_FALSE(requests.TryStart(kForeignServer, 42, 201, 4662, std::nullopt, 101));
-	ASSERT_FALSE(requests.TryStart(
-		kForeignServer, 42, 201, 4662, std::nullopt, 100 + kForeignTargetCooldownMs - 1));
+	ASSERT_FALSE(requests.TryStart(kForeignServer,
+		42,
+		201,
+		4662,
+		std::nullopt,
+		100 + NatCallback::kForeignTargetCooldownMs - 1));
 	ASSERT_TRUE(requests.TryStart(
-		kForeignServer, 42, 201, 4662, std::nullopt, 100 + kForeignTargetCooldownMs));
+		kForeignServer, 42, 201, 4662, std::nullopt, 100 + NatCallback::kForeignTargetCooldownMs));
 }
 
 TEST(NatServerHolePunch, ACrossServerAnswerCanBeCheckedWithoutTakingIt)
 {
 	// Checked before the action limit, so a refusal there leaves the request for the server's resend.
-	ForeignCallbackRequests requests;
+	NatCallback::ForeignCallbackRequests requests;
 	ASSERT_TRUE(requests.TryStart(kForeignServer, 42, 201, 4662, ForeignHash(7), 0));
 	ASSERT_FALSE(requests.AnswersPending(kForeignServer, 201, ForeignHash(8), 10));
 	ASSERT_FALSE(requests.AnswersPending(kForeignServer, 203, ForeignHash(7), 10));
@@ -1263,33 +1289,33 @@ TEST(NatServerHolePunch, ACrossServerAnswerCanBeCheckedWithoutTakingIt)
 
 TEST(NatServerHolePunch, AListedFlaggedServerWithoutAKeyNeedsOnlyItsKey)
 {
-	ForeignServerFacts facts;
+	NatCallback::ForeignServerFacts facts;
 	facts.inServerList = true;
 	facts.udpFlags = 0x100000;
 	facts.serverKeyUdp = 0;
 	facts.supportsObfuscationUdp = true;
 	facts.cryptLayerUdpEnabled = true;
-	ASSERT_TRUE(ForeignCallbackServerAwaitsKey(facts));
+	ASSERT_TRUE(NatCallback::ForeignCallbackServerAwaitsKey(facts));
 
-	ForeignServerFacts keyed = facts;
+	NatCallback::ForeignServerFacts keyed = facts;
 	keyed.serverKeyUdp = 42;
-	ASSERT_FALSE(ForeignCallbackServerAwaitsKey(keyed));
+	ASSERT_FALSE(NatCallback::ForeignCallbackServerAwaitsKey(keyed));
 
-	ForeignServerFacts noFlag = facts;
+	NatCallback::ForeignServerFacts noFlag = facts;
 	noFlag.udpFlags = 0;
-	ASSERT_FALSE(ForeignCallbackServerAwaitsKey(noFlag));
+	ASSERT_FALSE(NatCallback::ForeignCallbackServerAwaitsKey(noFlag));
 
-	ForeignServerFacts notListed = facts;
+	NatCallback::ForeignServerFacts notListed = facts;
 	notListed.inServerList = false;
-	ASSERT_FALSE(ForeignCallbackServerAwaitsKey(notListed));
+	ASSERT_FALSE(NatCallback::ForeignCallbackServerAwaitsKey(notListed));
 
-	ForeignServerFacts noObfuscation = facts;
+	NatCallback::ForeignServerFacts noObfuscation = facts;
 	noObfuscation.supportsObfuscationUdp = false;
-	ASSERT_FALSE(ForeignCallbackServerAwaitsKey(noObfuscation));
+	ASSERT_FALSE(NatCallback::ForeignCallbackServerAwaitsKey(noObfuscation));
 
-	ForeignServerFacts cryptOff = facts;
+	NatCallback::ForeignServerFacts cryptOff = facts;
 	cryptOff.cryptLayerUdpEnabled = false;
-	ASSERT_FALSE(ForeignCallbackServerAwaitsKey(cryptOff));
+	ASSERT_FALSE(NatCallback::ForeignCallbackServerAwaitsKey(cryptOff));
 }
 
 TEST(NatServerHolePunch, AWakeKeepaliveWithoutTheKeyAwaitsIt)
@@ -1320,18 +1346,18 @@ TEST(NatServerHolePunch, AWakeKeepaliveWithoutTheKeyAwaitsIt)
 
 TEST(NatServerHolePunch, ServerRequestPacerAllowsABurstThenOnePerRefill)
 {
-	ServerRequestPacer pacer;
-	for (std::uint32_t sent = 0; sent < kForeignRequestBurst; ++sent) {
+	NatCallback::ServerRequestPacer pacer;
+	for (std::uint32_t sent = 0; sent < NatCallback::kForeignRequestBurst; ++sent) {
 		ASSERT_TRUE(pacer.TryTake(1'000));
 	}
 	ASSERT_FALSE(pacer.TryTake(1'000));
-	ASSERT_FALSE(pacer.TryTake(1'000 + kForeignRequestRefillMs - 1));
-	ASSERT_TRUE(pacer.TryTake(1'000 + kForeignRequestRefillMs));
-	ASSERT_FALSE(pacer.TryTake(1'000 + kForeignRequestRefillMs));
+	ASSERT_FALSE(pacer.TryTake(1'000 + NatCallback::kForeignRequestRefillMs - 1));
+	ASSERT_TRUE(pacer.TryTake(1'000 + NatCallback::kForeignRequestRefillMs));
+	ASSERT_FALSE(pacer.TryTake(1'000 + NatCallback::kForeignRequestRefillMs));
 
 	// A long idle refills only up to the burst.
-	const std::uint64_t later = 1'000 + 100 * kForeignRequestRefillMs;
-	for (std::uint32_t sent = 0; sent < kForeignRequestBurst; ++sent) {
+	const std::uint64_t later = 1'000 + 100 * NatCallback::kForeignRequestRefillMs;
+	for (std::uint32_t sent = 0; sent < NatCallback::kForeignRequestBurst; ++sent) {
 		ASSERT_TRUE(pacer.TryTake(later));
 	}
 	ASSERT_FALSE(pacer.TryTake(later));
@@ -1340,13 +1366,13 @@ TEST(NatServerHolePunch, ServerRequestPacerAllowsABurstThenOnePerRefill)
 // Our own NAT callback requests leave the last slot to a reverse callback.
 TEST(NatServerHolePunch, ServerRequestPacerKeepsItsReserveForReverseCallbacks)
 {
-	const std::uint32_t reserve = kNatCallbackReverseReserve;
-	ServerRequestPacer pacer = MakeNatCallbackRequestPacer();
+	const std::uint32_t reserve = NatCallback::kNatCallbackReverseReserve;
+	NatCallback::ServerRequestPacer pacer = NatCallback::MakeNatCallbackRequestPacer();
 	// Asking takes nothing.
 	for (int asked = 0; asked < 10; ++asked) {
 		ASSERT_TRUE(pacer.Ready(1'000, reserve));
 	}
-	for (std::uint32_t sent = 0; sent < kNatCallbackRequestBurst - reserve; ++sent) {
+	for (std::uint32_t sent = 0; sent < NatCallback::kNatCallbackRequestBurst - reserve; ++sent) {
 		ASSERT_TRUE(pacer.TryTake(1'000, reserve));
 	}
 	ASSERT_FALSE(pacer.Ready(1'000, reserve));
@@ -1356,37 +1382,37 @@ TEST(NatServerHolePunch, ServerRequestPacerKeepsItsReserveForReverseCallbacks)
 	ASSERT_FALSE(pacer.TryTake(1'000));
 
 	// One refill goes to the reserve, the next to our own requests.
-	ASSERT_FALSE(pacer.TryTake(1'000 + kNatCallbackRequestRefillMs, reserve));
-	ASSERT_TRUE(pacer.Ready(1'000 + kNatCallbackRequestRefillMs));
-	ASSERT_TRUE(pacer.TryTake(1'000 + 2 * kNatCallbackRequestRefillMs, reserve));
-	ASSERT_FALSE(pacer.TryTake(1'000 + 2 * kNatCallbackRequestRefillMs, reserve));
-	ASSERT_TRUE(pacer.TryTake(1'000 + 2 * kNatCallbackRequestRefillMs));
+	ASSERT_FALSE(pacer.TryTake(1'000 + NatCallback::kNatCallbackRequestRefillMs, reserve));
+	ASSERT_TRUE(pacer.Ready(1'000 + NatCallback::kNatCallbackRequestRefillMs));
+	ASSERT_TRUE(pacer.TryTake(1'000 + 2 * NatCallback::kNatCallbackRequestRefillMs, reserve));
+	ASSERT_FALSE(pacer.TryTake(1'000 + 2 * NatCallback::kNatCallbackRequestRefillMs, reserve));
+	ASSERT_TRUE(pacer.TryTake(1'000 + 2 * NatCallback::kNatCallbackRequestRefillMs));
 }
 
 // A copy leaves one more slot than a first request, so a source not asked yet goes first.
 TEST(NatServerHolePunch, ServerRequestPacerServesFirstRequestsBeforeCopies)
 {
-	ServerRequestPacer pacer = MakeNatCallbackRequestPacer();
-	while (pacer.TryTake(1'000, kNatCallbackReverseReserve)) {
+	NatCallback::ServerRequestPacer pacer = NatCallback::MakeNatCallbackRequestPacer();
+	while (pacer.TryTake(1'000, NatCallback::kNatCallbackReverseReserve)) {
 	}
-	std::uint64_t now = 1'000 + kNatCallbackRequestRefillMs;
-	ASSERT_FALSE(pacer.Ready(now, kNatCallbackResendReserve));
-	ASSERT_TRUE(pacer.TryTake(now, kNatCallbackReverseReserve));
+	std::uint64_t now = 1'000 + NatCallback::kNatCallbackRequestRefillMs;
+	ASSERT_FALSE(pacer.Ready(now, NatCallback::kNatCallbackResendReserve));
+	ASSERT_TRUE(pacer.TryTake(now, NatCallback::kNatCallbackReverseReserve));
 
 	// With no first request waiting, the second refill lets the copy go.
-	now += kNatCallbackRequestRefillMs;
-	ASSERT_FALSE(pacer.Ready(now, kNatCallbackResendReserve));
-	now += kNatCallbackRequestRefillMs;
-	ASSERT_TRUE(pacer.TryTake(now, kNatCallbackResendReserve));
-	ASSERT_FALSE(pacer.Ready(now, kNatCallbackResendReserve));
-	ASSERT_TRUE(pacer.Ready(now, kNatCallbackReverseReserve));
+	now += NatCallback::kNatCallbackRequestRefillMs;
+	ASSERT_FALSE(pacer.Ready(now, NatCallback::kNatCallbackResendReserve));
+	now += NatCallback::kNatCallbackRequestRefillMs;
+	ASSERT_TRUE(pacer.TryTake(now, NatCallback::kNatCallbackResendReserve));
+	ASSERT_FALSE(pacer.Ready(now, NatCallback::kNatCallbackResendReserve));
+	ASSERT_TRUE(pacer.Ready(now, NatCallback::kNatCallbackReverseReserve));
 }
 
 // ed2k-server's and JEmuleServer's bucket per requester: a burst of 10, then one a second. Taking
 // every slot, our pace leaves it a request to spare, for jitter.
 TEST(NatServerHolePunch, NatCallbackRequestPacerStaysWithinTheStrictestServerLimit)
 {
-	ServerRequestPacer pacer = MakeNatCallbackRequestPacer();
+	NatCallback::ServerRequestPacer pacer = NatCallback::MakeNatCallbackRequestPacer();
 	// In thousandths of a request, refilled each millisecond.
 	std::uint64_t serverLevel = 10'000;
 	unsigned sent = 0;
@@ -1400,7 +1426,7 @@ TEST(NatServerHolePunch, NatCallbackRequestPacerStaysWithinTheStrictestServerLim
 			++sent;
 		}
 	}
-	ASSERT_EQUALS(kNatCallbackRequestBurst + 59, sent);
+	ASSERT_EQUALS(NatCallback::kNatCallbackRequestBurst + 59, sent);
 }
 
 TEST(NatServerHolePunch, EachPunchDueNamesThePathThatStartedItsSchedule)

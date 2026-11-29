@@ -116,7 +116,7 @@ enum ServerCapabilites
 	SRVCAP_REQUESTCRYPT = 0x0400,
 	SRVCAP_REQUIRECRYPT = 0x0800,
 	// NAT callback opt-in: the server then hands out odd LowIDs and forwards
-	// callbacks. Sent only under ENABLE_NATT_SERVER_COORDINATION; see docs/NAT_T_Protocol.md.
+	// callbacks. Sent only under ENABLE_NAT_TRAVERSAL; see docs/NAT_T_Protocol.md.
 	SRVCAP_NAT_CALLBACK = 0x1000,
 	// We answer a 0x37 wake with a 0x9F burst (ed2k-server's hole-punch extension); always sent
 	// together with SRVCAP_NAT_CALLBACK.

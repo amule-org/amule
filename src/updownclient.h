@@ -63,8 +63,8 @@
 #include "kademlia/utils/KadUDPKey.h" // Needed for CKadUDPKey
 #include "KadBuddyIdLayout.h"         // Needed for IsKadCallbackRetryDue
 #include "NatRendezvousPolicy.h"      // Needed for SKadEndpoint
-#ifdef ENABLE_NATT_SERVER_COORDINATION
-#include "NatServerHolePunch.h" // Needed for callback request policy
+#ifdef ENABLE_NAT_TRAVERSAL
+#include "NatServerHolePunch.h" // Needed for HolePunchFallback
 #include "NatCallback.h"
 #endif
 #include "SessionTrafficStats.h" // Needed for AMULE_SESSION_TRAFFIC_STATS
@@ -248,12 +248,12 @@ public:
 	//! Called when an in-flight QUIC dial fails; resumes the normal policy without another QUIC probe.
 	void QuicDialFailed();
 	bool Connect();
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	//! Sends OP_NAT_CALLBACKREQUEST for @a targetId through the server's pacer, leaving it
 	//! @a keep slots.
 	NatCallback::ERequestSend SendNatCallbackRequest(uint32 targetId, std::uint32_t keep) const;
 #endif
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	//! Dials uTP for a temporary client at the server-announced endpoint. Do not mutate any
 	//! download source: OP_HELLO establishes identity before the client list attaches it.
 	bool TryServerVouchedLowIdUtpDial();
@@ -430,7 +430,7 @@ private:
 	//! Gives back the saved routes, if the chain saved any.
 	bool RestoreChainStart();
 	SStoredSourceRoute CurrentStoredRoute() const;
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	//! Sends OP_NAT_CALLBACKREQUEST to this LowID peer when the NAT callback's preconditions hold.
 	//! Returns whether the request went out; a request held for the server's UDP key or by its
 	//! pacer is not a send. Called from TryToContact's LowID->LowID decline and from the upload
@@ -455,12 +455,11 @@ private:
 	CServer *ForeignNatCallbackServer() const;
 	//! Sends the cross-server OP_NAT_CALLBACKREQUEST to ForeignNatCallbackServer(). Returns whether
 	//! the request went out; the request limits can hold it back.
-	bool TrySendForeignNatCallbackRequest(
-		unsigned maxTargets = NatServerHolePunch::kForeignTargetsPerWindow);
+	bool TrySendForeignNatCallbackRequest(unsigned maxTargets = NatCallback::kForeignTargetsPerWindow);
 #endif
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	// The source's own target dials us, so our request's success is that source's hello.
-	NatServerHolePunch::PendingCallbackRequest m_natCallbackRequest;
+	NatCallback::PendingCallbackRequest m_natCallbackRequest;
 	uint64 m_nextForeignNatCallbackRetry = 0;
 	//! Whether the NAT callback request was held back only by the server's missing UDP key; that key
 	//! is then being recovered. Sent once from RetryLowIdHolePunchRequest() when it arrives.

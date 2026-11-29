@@ -294,7 +294,7 @@ uint8 CPreferences::s_byCryptTCPPaddingLength;
 #ifdef AMULE_QUIC_TRANSPORT
 bool CPreferences::s_QuicNatTEnabled;
 #endif
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 bool CPreferences::s_NatCallbackEnabled;
 bool CPreferences::s_LowIdHolePunchEnabled;
 #endif
@@ -1545,9 +1545,9 @@ void CPreferences::BuildItemList(const wxString &appdir)
 	s_MiscList.push_back(new Cfg_Bool("/eMule/QuicNatT", s_QuicNatTEnabled, false));
 #endif
 
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	// Runtime opt-in for the NAT callback: off by default, so turning on
-	// ENABLE_NATT_SERVER_COORDINATION (e.g. via ENABLE_ALL_EXPERIMENTAL in CI/tester builds) does
+	// ENABLE_NAT_TRAVERSAL (e.g. via ENABLE_ALL_EXPERIMENTAL in CI/tester builds) does
 	// not by itself enrol on a live server. No widget: flip it in amule.conf for a live run.
 	s_MiscList.push_back(new Cfg_Bool("/eMule/NatCallback", s_NatCallbackEnabled, false));
 	// Same rationale, for ed2k-server's LowID hole punch: off by default, independent of

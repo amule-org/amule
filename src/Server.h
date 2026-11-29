@@ -36,7 +36,7 @@
 #include "ServerIPv6Update.h" // Needed for ServerAcceptsIPv6Updates
 #include "ServerIPv6Verdict.h"
 #endif
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 #include "NatServerHolePunch.h" // Needed for ServerAcceptsHolePunchRequest
 #endif
 
@@ -180,7 +180,7 @@ public:
 	{
 		return (GetTCPFlags() & SRV_TCPFLG_TCPOBFUSCATION) != 0;
 	} // mapped to TCPFLAG_TCPOBFU
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	// The NAT callback flag (Lugdunum's eserver 17.15+). The bit alone is not proof: other servers use
 	// 0x1000 unofficially in their flags.
 	bool AnnouncesNatCallback() const { return (GetTCPFlags() & SRV_TCPFLG_NAT_CALLBACK) != 0; }
@@ -280,7 +280,7 @@ private:
 	bool m_ipv6CallbackOffered = false;
 	CNetworkAddress m_ipv6VerdictAddress;
 #endif
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	uint16 m_nSeenTcpPort = 0;
 	bool m_bNatCallbackActive = false;
 #endif

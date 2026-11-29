@@ -28,7 +28,7 @@
 #ifndef AMULE_NAT_CALLBACK_LOG_H
 #define AMULE_NAT_CALLBACK_LOG_H
 
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 
 #include "NatCallback.h"
 #include "Logger.h"
@@ -49,6 +49,6 @@ inline void LogForwardedCallback(DebugType logType, const char *context, const F
 
 } // namespace NatCallback
 
-#endif // ENABLE_NATT_SERVER_COORDINATION
+#endif // ENABLE_NAT_TRAVERSAL
 
 #endif // AMULE_NAT_CALLBACK_LOG_H

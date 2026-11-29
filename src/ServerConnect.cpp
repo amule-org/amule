@@ -54,7 +54,7 @@
 #include "ServerLoginIPv6.h"  // Needed for DecideServerLoginIPv6
 #include "ServerIPv6Update.h" // Needed for DecideServerIPv6Update
 #endif
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 #include "NatServerHolePunch.h"              // Needed for BuildUdpPortsLoginValue, ShouldSendKeepalive
 #include "NatServerKeepaliveProof.h"         // Needed for BuildKeepaliveProof
 #include "NetworkFunctions.h"                // Needed for Uint32_16toStringIP_Port
@@ -284,7 +284,7 @@ void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 		}
 		sender->SetLoginIPv6(ipv6Login.advertise ? ipv6Login.address : CNetworkAddress::Absent());
 #endif
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 		// Opt in to ed2k-server's LowID hole punch: advertises our UDP port so another LowID
 		// client's OP_LOWID_HOLEPUNCH_REQUEST can target us, even if we never send one ourselves.
 #ifdef AMULE_UTP_TRANSPORT
@@ -328,7 +328,7 @@ void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 		}
 
 		uint32 dwNatTraversalFlags = 0;
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 		// Opt in to the NAT callback: behind both the build switch and the runtime
 		// setting, so ENABLE_ALL_EXPERIMENTAL alone cannot enrol a build on a live server.
 		if (thePrefs::IsNatCallbackEnabled()) {
@@ -370,7 +370,7 @@ void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 			tagIPv6.WriteTagToFile(&data, utf8strNone, false);
 		}
 #endif
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 		if (NatServerHolePunch::ShouldAdvertiseUdpPorts(
 			    thePrefs::IsLowIdHolePunchEnabled(), lowIdHolePunchUtpAvailable)) {
 			// CT_EMULE_UDPPORTS (0xF9): high 16 bits Kad UDP port, low 16 bits client UDP port.
@@ -407,7 +407,7 @@ void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 			    sender->cur_server->GetListName() % sender->cur_server->GetFullIP() %
 			    sender->GetConnectPort());
 		connectedsocket = sender;
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 		// Target IDs belong to this server session; a reconnect starts with no pending punch.
 		ResetLowIdHolePunchState();
 		// Send the first keepalive right away instead of waiting for the 60 s timer in
@@ -866,7 +866,7 @@ bool CServerConnect::IsConnectedObfuscated() const
 	return connectedsocket != NULL && connectedsocket->IsObfusicating();
 }
 
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 void CServerConnect::ResetLowIdHolePunchState()
 {
 	m_lowIdHolePunchPendingRequests = NatServerHolePunch::PendingRequestSet();
@@ -881,14 +881,14 @@ void CServerConnect::ResetLowIdHolePunchState()
 #endif
 	m_pendingWakes = NatServerHolePunch::PendingWakeSet<NatCallback::ForwardedCallback>();
 	m_holePunchKeepaliveBurst = NatServerHolePunch::KeepaliveBurst();
-	m_natCallbackRequestPacer = NatServerHolePunch::MakeNatCallbackRequestPacer();
+	m_natCallbackRequestPacer = NatCallback::MakeNatCallbackRequestPacer();
 	m_holePunchKeepaliveAwaitsServerKey = false;
 	m_nextAwaitedServerKeyCheck = 0;
 }
 
 bool CServerConnect::IsLoggingInTo(uint32 dwIP, uint16 nPort) const
 {
-	return NatServerHolePunch::IsLoginAttemptTo(
+	return NatCallback::IsLoginAttemptTo(
 		connectionattemps,
 		[](const CServerSocket &socket) { return socket.cur_server; },
 		dwIP,
@@ -907,16 +907,16 @@ CServer *CServerConnect::ForeignCallbackServer(uint32 serverIp, uint16 serverPor
 	if (server == nullptr) {
 		return nullptr;
 	}
-	NatServerHolePunch::ForeignServerFacts facts;
+	NatCallback::ForeignServerFacts facts;
 	facts.inServerList = true;
 	facts.udpFlags = server->GetUDPFlags();
 	facts.serverKeyUdp = server->GetServerKeyUDP();
 	facts.supportsObfuscationUdp = server->SupportsObfuscationUDP();
 	facts.cryptLayerUdpEnabled = thePrefs::IsServerCryptLayerUDPEnabled();
-	if (NatServerHolePunch::ForeignCallbackServerAwaitsKey(facts)) {
+	if (NatCallback::ForeignCallbackServerAwaitsKey(facts)) {
 		theApp->serverlist->RecoverServerKeyUDP(server);
 	}
-	return NatServerHolePunch::ServerTakesForeignCallback(facts) ? server : nullptr;
+	return NatCallback::ServerTakesForeignCallback(facts) ? server : nullptr;
 }
 
 bool CServerConnect::IsWakeKeepaliveActive()
@@ -942,7 +942,7 @@ void CServerConnect::ProcessPunchesAndWakes()
 		TrySendLowIdHolePunchKeepalive();
 	}
 	if (m_holePunchKeepaliveAwaitsServerKey && now >= m_nextAwaitedServerKeyCheck) {
-		m_nextAwaitedServerKeyCheck = now + NatServerHolePunch::kAwaitedServerKeyCheckMs;
+		m_nextAwaitedServerKeyCheck = now + NatCallback::kAwaitedServerKeyCheckMs;
 		RetryKeepaliveAwaitingServerKey();
 	}
 	for (const NatCallback::ForwardedCallback &unanswered : m_pendingWakes.TakeExpired(now)) {
@@ -962,7 +962,7 @@ namespace
 // By the vouched hash when there is one: two peers behind one NAT can share an IP and a listen port.
 bool DialBackPeerConnected(uint32 ip, const NatServerHolePunch::DialBackSchedule::Entry &due)
 {
-	if (due.peer.userHash == NatServerHolePunch::Hash{}) {
+	if (due.peer.userHash == NatPunch::Hash{}) {
 		const CUpDownClient *arrived = theApp->clientlist->FindClientByIP(ip, due.tcpPort);
 		return arrived != nullptr && arrived->IsConnected();
 	}
@@ -1018,9 +1018,9 @@ void CServerConnect::TrySendLowIdHolePunchKeepalive()
 		return;
 	}
 
-	NatServerHolePunch::Hash ownHash{};
+	NatPunch::Hash ownHash{};
 	std::copy_n(thePrefs::GetUserHash().GetHash(), ownHash.size(), ownHash.begin());
-	const std::optional<NatServerHolePunch::Hash> &sessionToken = connectedsocket->GetNattSessionToken();
+	const std::optional<NatPunch::Hash> &sessionToken = connectedsocket->GetNattSessionToken();
 	const bool keepaliveProof = sessionToken && connectedsocket->UsesNattKeepaliveProof();
 	const std::vector<std::uint8_t> payload =
 		keepaliveProof ? NatServerHolePunch::BuildKeepaliveProof(

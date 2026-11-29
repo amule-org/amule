@@ -88,12 +88,9 @@ public:
 	// The port ConnectToServer() dialed: the obfuscation port, or GetConnPort(), which can be an
 	// aux port rather than the advertised one.
 	uint16 GetConnectPort() const { return m_connectPort; }
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	// This login's ST_NATT_TOKEN, the key of the keepalive proof. It never goes on UDP.
-	const std::optional<NatServerHolePunch::Hash> &GetNattSessionToken() const
-	{
-		return m_nattSessionToken;
-	}
+	const std::optional<NatPunch::Hash> &GetNattSessionToken() const { return m_nattSessionToken; }
 	// Set by ST_NATT_PROOF: each OP_NATT_KEEPALIVE then proves the token instead.
 	bool UsesNattKeepaliveProof() const { return m_nattKeepaliveProof; }
 	// The server takes a proof only with a counter above the last it accepted in this login.
@@ -166,8 +163,8 @@ private:
 	COfferFilesConnectionPolicy m_offerFilesPolicy;
 	COfferFilesPublication m_offerFilesPublication;
 	uint16 m_connectPort = 0;
-#ifdef ENABLE_NATT_SERVER_COORDINATION
-	std::optional<NatServerHolePunch::Hash> m_nattSessionToken;
+#ifdef ENABLE_NAT_TRAVERSAL
+	std::optional<NatPunch::Hash> m_nattSessionToken;
 	bool m_nattKeepaliveProof = false;
 	uint32 m_nattKeepaliveCounter = 0;
 #endif

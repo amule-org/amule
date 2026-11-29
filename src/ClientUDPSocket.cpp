@@ -70,10 +70,10 @@
 #include "QuicCapsRequestLedger.h"
 #include "QuicCapabilityCache.h"
 #endif
-#if defined(AMULE_QUIC_TRANSPORT) || defined(ENABLE_NATT_SERVER_COORDINATION)
+#if defined(AMULE_QUIC_TRANSPORT) || defined(ENABLE_NAT_TRAVERSAL)
 #include "IPFilter.h" // Needed for IsFiltered
 #endif
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 #include "NatCallback.h"          // Needed for IsServerWayDatagramFromOurServer, ParseForwardedCallback
 #include "NatCallbackLog.h"       // Needed for LogForwardedCallback
 #include "ServerConnect.h"        // Needed for CServerConnect
@@ -308,7 +308,7 @@ bool QuicNatTEnabled()
 {
 	// QUIC NAT-T has its own amule.conf opt-in and must not inherit the legacy
 	// server-coordinated NAT settings. A QUIC-only build only accepts: every QUIC
-	// dial needs ENABLE_NATT_SERVER_COORDINATION and ENABLE_UTP.
+	// dial needs ENABLE_NAT_TRAVERSAL and ENABLE_UTP.
 	return thePrefs::IsQuicNatTEnabled();
 }
 
@@ -352,7 +352,7 @@ bool CClientUDPSocket::SendQuicCapsRequest(const std::array<uint8_t, 16> &peer,
 		false,
 		0);
 	m_capsRequestLedger.Add(peer, ipv4, udpPort, fileHash, ::GetTickCount64());
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	HoldPunches(ipv4, udpPort, ::GetTickCount64(), false);
 #endif
 	return true;
@@ -363,7 +363,7 @@ bool CClientUDPSocket::SendQuicFrame(const uint8_t *payload, size_t length, uint
 	wxASSERT(wxIsMainThread());
 	const uint64_t now = ::GetTickCount64();
 	const bool sent = m_keyFrames.SendDatagram(payload, length, ip, port, now);
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	// Each datagram holds the punch steps there, a retransmitted Initial as well.
 	if (sent) {
 		HoldPunches(ip, port, now, false);
@@ -432,7 +432,7 @@ bool CClientUDPSocket::TryQuicDial(const std::array<uint8_t, 16> &peer,
 	const auto result = m_capabilityCache.Lookup(peer, now);
 	if (result.state == QuicCapabilityState::Unknown) {
 		SendQuicCapsRequest(peer, ipv4, udpPort, fileHash);
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 		// Only server-vouched LowID dials pass an owner, and only they have a uTP fallback to hold.
 		if (owner != nullptr) {
 			m_quicCapsHoldoffs.Add({ peer, ipv4, udpPort, fileHash },
@@ -452,7 +452,7 @@ bool CClientUDPSocket::TryQuicDial(const std::array<uint8_t, 16> &peer,
 	return false;
 }
 
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 CQuicCapsHoldoffs<CClientRef>::SCallbacks CClientUDPSocket::QuicCapsHoldoffCallbacks()
 {
 	using Target = CQuicCapsHoldoffs<CClientRef>::STarget;
@@ -525,7 +525,7 @@ CClientUDPSocket::CClientUDPSocket(const amuleIPV4Address &address, const CProxy
 #ifdef AMULE_UTP_TRANSPORT
 , m_utp(CreateUtpLibrary(), *this)
 #endif
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 , m_punchFineTick(CORE_TIMER_PERIOD)
 , m_punchFineTimer(theApp, ID_PUNCH_TIMER_EVENT)
 #endif
@@ -560,7 +560,7 @@ CClientUDPSocket::CClientUDPSocket(const amuleIPV4Address &address, const CProxy
 			  owner->QuicDialFailed();
 	  }))
 , m_quic(m_quicFactory.get())
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 , m_quicCapsHoldoffs(QuicCapsHoldoffCallbacks())
 #endif
 , m_quicFineTick(CORE_TIMER_PERIOD)
@@ -610,7 +610,7 @@ CClientUDPSocket::~CClientUDPSocket()
 void CClientUDPSocket::TickUtp()
 {
 	wxASSERT(wxIsMainThread());
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	TickNatCallbackRendezvous();
 	TickKadRendezvous(::GetTickCount64());
 #endif
@@ -638,7 +638,7 @@ void CClientUDPSocket::SendUtpDatagram(const uint8_t *payload,
 	//
 	// Not counted as overhead: the client socket counts the stream bytes, as for TCP.
 	QueueUtpDatagram<CPacket>(*this, payload, length, ip, port, encrypt, userHash);
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	// Each datagram holds the punch steps there, a SYN retransmit 3 s on as well.
 	HoldPunches(ip, port, ::GetTickCount64(), false);
 #endif
@@ -665,9 +665,8 @@ bool CClientUDPSocket::IsExpectedUtpPeer(uint32_t ip, uint16_t port) const
 
 EConnectionOpener CClientUDPSocket::RendezvousStreamOpener([[maybe_unused]] uint32_t ip) const
 {
-#ifdef ENABLE_NATT_SERVER_COORDINATION
-	return NatServerHolePunch::AcceptedRendezvousOpener(
-		m_rendezvousOutcomes.LatestPath(ip, ::GetTickCount64()));
+#ifdef ENABLE_NAT_TRAVERSAL
+	return NatPunch::AcceptedRendezvousOpener(m_rendezvousOutcomes.LatestPath(ip, ::GetTickCount64()));
 #else
 	return EConnectionOpener::AcceptedRendezvous;
 #endif
@@ -717,7 +716,7 @@ void CClientUDPSocket::TickQuic()
 	wxASSERT(wxIsMainThread());
 	const uint64_t nowMs = ::GetTickCount64();
 	m_quic.Tick(nowMs);
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	m_quicCapsHoldoffs.Service(nowMs);
 #endif
 	ScheduleQuicFineTick(nowMs);
@@ -774,7 +773,7 @@ void CClientUDPSocket::OnPacketReceived(
 		return;
 	}
 
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	if (TryProcessServerWayNatCallback(ip, buffer, length)) {
 		return;
 	}
@@ -906,7 +905,43 @@ void CClientUDPSocket::OnPacketReceived(
 	}
 }
 
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
+namespace
+{
+//! The body of a 0xA7 (OP_NAT_CALLBACKREQUESTED_UDP); null for another opcode.
+struct SServerWayCallback
+{
+	const uint8_t *data = nullptr;
+	size_t size = 0;
+};
+
+// A server-way datagram, decrypted in place with the first of @a keys that works. Nothing when none
+// does: it is not from that server and goes on to the client path. Once one does it is the server's,
+// never a client's, so another opcode is logged and dropped.
+template <typename Keys>
+std::optional<SServerWayCallback> DecryptServerWayCallback(
+	uint32 ip, uint8_t *buffer, size_t length, const Keys &keys)
+{
+	uint8_t *decrypted = buffer;
+	const int decryptedLen =
+		DecryptWithServerUdpKeys(keys, static_cast<int>(length), [&](std::uint32_t key) {
+			return CEncryptedDatagramSocket::DecryptReceivedServer(
+				buffer, static_cast<int>(length), &decrypted, key, ip);
+		});
+	// Every non-decrypting path returns the input length unchanged; a decrypt strips the header.
+	if (decryptedLen >= static_cast<int>(length) || decrypted == nullptr || decryptedLen < 2) {
+		return std::nullopt;
+	}
+	if (decrypted[0] != OP_EDONKEYPROT || decrypted[1] != OP_NAT_CALLBACKREQUESTED_UDP) {
+		AddDebugLogLineN(logClientUDP,
+			CFormat("Unexpected server UDP packet 0x%02x/0x%02x from %s on the client socket") %
+				decrypted[0] % decrypted[1] % Uint32toStringIP(ip));
+		return SServerWayCallback{};
+	}
+	return SServerWayCallback{ decrypted + 2, static_cast<size_t>(decryptedLen - 2) };
+}
+} // namespace
+
 bool CClientUDPSocket::TryProcessServerWayNatCallback(uint32 ip, uint8_t *buffer, size_t length)
 {
 	if (theApp->serverconnect == nullptr) {
@@ -928,29 +963,17 @@ bool CClientUDPSocket::TryProcessServerWayNatCallback(uint32 ip, uint8_t *buffer
 		return false;
 	}
 
-	const ServerUdpKeyCandidates keys = ServerUdpReceiveKeys(serverListEntry->GetCryptPingReplyPending(),
-		serverListEntry->GetChallenge(),
-		serverListEntry->GetServerKeyUDP());
-	uint8_t *decrypted = buffer;
-	const int decryptedLen =
-		DecryptWithServerUdpKeys(keys, static_cast<int>(length), [&](std::uint32_t key) {
-			return CEncryptedDatagramSocket::DecryptReceivedServer(
-				buffer, static_cast<int>(length), &decrypted, key, ip);
-		});
-	// Every non-decrypting path returns the input length unchanged; a decrypt strips the header.
-	if (decryptedLen >= static_cast<int>(length) || decrypted == nullptr || decryptedLen < 2) {
-		return false;
+	const std::optional<SServerWayCallback> body = DecryptServerWayCallback(ip,
+		buffer,
+		length,
+		ServerUdpReceiveKeys(serverListEntry->GetCryptPingReplyPending(),
+			serverListEntry->GetChallenge(),
+			serverListEntry->GetServerKeyUDP()));
+	if (!body || body->data == nullptr) {
+		return body.has_value();
 	}
-	// Decrypted in place and authenticated as our server's: never hand it to the client path.
-	if (decrypted[0] != OP_EDONKEYPROT || decrypted[1] != OP_NAT_CALLBACKREQUESTED_UDP) {
-		AddDebugLogLineN(logClientUDP,
-			CFormat("Unexpected server UDP packet 0x%02x/0x%02x on the client socket") %
-				decrypted[0] % decrypted[1]);
-		return true;
-	}
-
 	const NatCallback::ForwardedCallback callback =
-		NatCallback::ParseForwardedCallback(decrypted + 2, decryptedLen - 2);
+		NatCallback::ParseForwardedCallback(body->data, body->size);
 	NatCallback::DispatchForwardedCallback(
 		callback, [this](const NatCallback::ForwardedCallback &forwarded) {
 			NatCallback::LogForwardedCallback(
@@ -1092,7 +1115,7 @@ void CClientUDPSocket::ProcessReservedProt2Frame(
 			    CNetworkAddress::FromIPv4NetworkOrderOrAbsent(ip),
 			    port,
 			    ::GetTickCount64())) {
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 			if (NatKeyFrame::IsQuicLongHeader(classified.payload, classified.payloadLength)) {
 				NoteRendezvousDialIn(ip, port);
 			}
@@ -1141,7 +1164,7 @@ void CClientUDPSocket::ProcessReservedProt2Frame(
 		if (!m_capsAckLimiter.Admit(address, now)) {
 			break;
 		}
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 		// Its Initial follows from the same port.
 		NoteRendezvousDialIn(ip, port);
 #endif
@@ -1232,7 +1255,7 @@ void CClientUDPSocket::ProcessReservedProt2Frame(
 
 uint8_t CClientUDPSocket::ServedNatTTransports()
 {
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 #ifdef AMULE_QUIC_TRANSPORT
 	const bool quicEnabled = thePrefs::IsQuicNatTEnabled();
 #else
@@ -1296,7 +1319,7 @@ void CClientUDPSocket::HandleForwardedRendezvous(uint32 ip, uint16 udpPort, cons
 	case NatRendezvous::EServedRendezvous::Punch:
 		break;
 	}
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	if (!IsRendezvousPeerAllowed(ip)) {
 		AddDebugLogLineN(logKadBuddy, "Ignored a rendezvous for " + requester + ": not allowed");
 		return;
@@ -1327,19 +1350,19 @@ void CClientUDPSocket::HandleForwardedRendezvous(uint32 ip, uint16 udpPort, cons
 		buddy->SendBuddyRefresh();
 	}
 	const std::array<std::uint8_t, 16> &requesterHash = decision.request.requesterHash;
-	NoteRendezvousAttempt(NatServerHolePunch::RendezvousPath::KadBuddy, ip, &requesterHash);
+	NoteRendezvousAttempt(NatPunch::RendezvousPath::KadBuddy, ip, &requesterHash);
 	// Recorded before the punch: we answer the requester's CAPS only from an expected peer. No
 	// server vouches for the hash; the requester's hello decides which client the stream is.
 	ExpectNatTPeer(ip, udpPort, &requesterHash);
-	NatServerHolePunch::IPv4 peerIP{};
+	NatPunch::IPv4 peerIP{};
 	PokeUInt32(peerIP.data(), ip);
-	StartPunchSchedule(peerIP, udpPort, now, NatServerHolePunch::RendezvousPath::KadBuddy, requesterHash);
+	StartPunchSchedule(peerIP, udpPort, now, NatPunch::RendezvousPath::KadBuddy, requesterHash);
 #else
 	wxFAIL_MSG("A rendezvous was accepted with no NAT-T transport built in");
 #endif
 }
 
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 bool CClientUDPSocket::IsRendezvousPeerAllowed(uint32 ip)
 {
 	return IsGoodIP(ip, thePrefs::FilterLanIPs()) && !theApp->ipfilter->IsFiltered(ip) &&
@@ -1347,11 +1370,11 @@ bool CClientUDPSocket::IsRendezvousPeerAllowed(uint32 ip)
 }
 
 #ifdef AMULE_UTP_TRANSPORT
-void CClientUDPSocket::StartPunchSchedule(const NatServerHolePunch::IPv4 &peerIP,
+void CClientUDPSocket::StartPunchSchedule(const NatPunch::IPv4 &peerIP,
 	uint16 udpPort,
 	uint64 now,
-	NatServerHolePunch::RendezvousPath path,
-	const std::optional<NatServerHolePunch::Hash> &peerHash,
+	NatPunch::RendezvousPath path,
+	const std::optional<NatPunch::Hash> &peerHash,
 	const std::vector<uint16> &knownPorts,
 	bool inheritedSweep)
 {
@@ -1371,7 +1394,7 @@ void CClientUDPSocket::SendDuePunches(uint64 now)
 		SchedulePunchFineTick(UINT64_MAX, now);
 		return;
 	}
-	const auto punch = [this](const NatServerHolePunch::IPv4 &peerIP, uint16 udpPort) {
+	const auto punch = [this](const NatPunch::IPv4 &peerIP, uint16 udpPort) {
 		CPacket *packet = new CPacket(OP_HOLEPUNCH, 0, OP_EMULEPROT);
 		theStats::AddUpOverheadOther(packet->GetPacketSize());
 		SendPacket(packet, PeekUInt32(peerIP.data()), udpPort, false, nullptr, false, 0);
@@ -1379,27 +1402,26 @@ void CClientUDPSocket::SendDuePunches(uint64 now)
 	// One sweep per destination address every five minutes, ten a minute overall, for each of three
 	// budgets: the server paths, the Kad buddy's served side and our own Kad rendezvous. Asked
 	// before any of the sweep's ports leaves.
-	const auto admit = [this, now](const NatServerHolePunch::IPv4 &peerIP,
-				   NatServerHolePunch::RendezvousPath path) {
-		return NatServerHolePunch::SweepBudgetFor(
+	const auto admit = [this, now](const NatPunch::IPv4 &peerIP, NatPunch::RendezvousPath path) {
+		return NatPunch::SweepBudgetFor(
 			path, m_punchSweeps, m_kadBuddyHolePunchSweeps, m_kadRequesterHolePunchSweeps)
 			.Admit(peerIP, now);
 	};
-	for (const NatServerHolePunch::PunchDue &due : m_punchSchedules.TakeDue(now, admit)) {
+	for (const NatPunch::PunchDue &due : m_punchSchedules.TakeDue(now, admit)) {
 		switch (due.kind) {
-		case NatServerHolePunch::PunchDue::Endpoint:
-		case NatServerHolePunch::PunchDue::KnownPort:
-		case NatServerHolePunch::PunchDue::SweepPort:
+		case NatPunch::PunchDue::Endpoint:
+		case NatPunch::PunchDue::KnownPort:
+		case NatPunch::PunchDue::SweepPort:
 			punch(due.peerIP, due.port);
 			break;
-		case NatServerHolePunch::PunchDue::SweepStart: {
+		case NatPunch::PunchDue::SweepStart: {
 			const wxString peer = Uint32toStringIP(PeekUInt32(due.peerIP.data()));
 			if (due.admitted) {
 				AddDebugLogLineN(logClientUDP,
 					CFormat("Punch sweep to %s around %u: one port every %u ms, nearest "
 						"first") %
 						peer % due.udpPort %
-						static_cast<unsigned>(NatServerHolePunch::kPortSweepStepMs));
+						static_cast<unsigned>(NatPunch::kPortSweepStepMs));
 			} else {
 				AddDebugLogLineN(logClientUDP,
 					"Punch sweep to " + peer + " refused by the sweep budget");
@@ -1419,9 +1441,9 @@ void CClientUDPSocket::TickPunchFine()
 
 void CClientUDPSocket::HoldPunches(uint32 ip, uint16 port, uint64 now, bool punch)
 {
-	NatServerHolePunch::IPv4 peerIP{};
+	NatPunch::IPv4 peerIP{};
 	PokeUInt32(peerIP.data(), ip);
-	m_punchSchedules.Hold(peerIP, port, now, NatServerHolePunch::kPunchHoldMs, punch);
+	m_punchSchedules.Hold(peerIP, port, now, NatPunch::kPunchHoldMs, punch);
 	// Only the punch is new. A hold moves the rest later, and the punch timer finds that itself.
 	if (punch) {
 		SendDuePunches(now);
@@ -1432,7 +1454,7 @@ void CClientUDPSocket::SchedulePunchFineTick(uint64 nextDueAt, uint64 now)
 {
 	switch (m_punchFineTick.Update(nextDueAt, now)) {
 	case CFineTick::EAction::Start:
-		if (!m_punchFineTimer.Start(static_cast<int>(NatServerHolePunch::kPunchTimerPeriodMs))) {
+		if (!m_punchFineTimer.Start(static_cast<int>(NatPunch::kPunchTimerPeriodMs))) {
 			m_punchFineTick.StartFailed(now);
 		}
 		break;
@@ -1454,7 +1476,7 @@ bool CClientUDPSocket::StartKadRendezvous(const NatRendezvous::SKadRendezvousTar
 	// Recorded before the punch, as on every path: we answer the target's CAPS only from an
 	// expected peer, and the hash lets its hello find this attempt.
 	ExpectNatTPeer(target.ip, target.udpPort, &target.hash);
-	NatServerHolePunch::IPv4 peerIP{};
+	NatPunch::IPv4 peerIP{};
 	PokeUInt32(peerIP.data(), target.ip);
 	// The source punches from where it is now, and our NAT drops it from a port we never sent to.
 	// Earlier ports at its address are tried in its schedule; one at another address gets its own.
@@ -1467,20 +1489,17 @@ bool CClientUDPSocket::StartKadRendezvous(const NatRendezvous::SKadRendezvousTar
 	StartPunchSchedule(peerIP,
 		target.udpPort,
 		now,
-		NatServerHolePunch::RendezvousPath::KadRequester,
+		NatPunch::RendezvousPath::KadRequester,
 		target.hash,
 		target.FormerPortsAtAddress());
 	for (const NatRendezvous::SKadEndpoint &former : target.former) {
 		if (former.port == 0 || former.ip == target.ip || !IsRendezvousPeerAllowed(former.ip)) {
 			continue;
 		}
-		NatServerHolePunch::IPv4 formerIP{};
+		NatPunch::IPv4 formerIP{};
 		PokeUInt32(formerIP.data(), former.ip);
-		StartPunchSchedule(formerIP,
-			former.port,
-			now,
-			NatServerHolePunch::RendezvousPath::KadRequester,
-			target.hash);
+		StartPunchSchedule(
+			formerIP, former.port, now, NatPunch::RendezvousPath::KadRequester, target.hash);
 	}
 	if (!target.former.empty()) {
 		AddDebugLogLineN(logClientUDP,
@@ -1536,7 +1555,7 @@ void CClientUDPSocket::TickKadRendezvous(uint64 now)
 			DialRendezvousPeer(target.ip,
 				target.tcpPort,
 				target.udpPort,
-				NatServerHolePunch::VouchedPeer{ target.hash, std::nullopt },
+				NatPunch::VouchedPeer{ target.hash, std::nullopt },
 				true);
 			++theApp->clientlist->GetBuddyStats().own.requestedRendezvous.fallbackDials;
 			break;
@@ -1569,7 +1588,7 @@ void CClientUDPSocket::HandleEndpointHint(uint32 ip, uint16 port, const uint8_t 
 		CFormat("Endpoint hint from the buddy at %s: the source is at %s, punching it") % from %
 			Uint32_16toStringIP_Port(target->ip, target->udpPort));
 	ExpectNatTPeer(target->ip, target->udpPort, &target->hash);
-	NatServerHolePunch::IPv4 peerIP{};
+	NatPunch::IPv4 peerIP{};
 	PokeUInt32(peerIP.data(), target->ip);
 	// One schedule per address for the source: the ports its records named move into the hinted
 	// endpoint's, tried after it. A sweep already admitted for one of them carries over, once, so
@@ -1583,7 +1602,7 @@ void CClientUDPSocket::HandleEndpointHint(uint32 ip, uint16 port, const uint8_t 
 	StartPunchSchedule(peerIP,
 		target->udpPort,
 		now,
-		NatServerHolePunch::RendezvousPath::KadRequester,
+		NatPunch::RendezvousPath::KadRequester,
 		target->hash,
 		formerPorts,
 		inheritedSweep);
@@ -1616,32 +1635,55 @@ uint32 CClientUDPSocket::SendServerWayObfuscated(
 }
 #endif
 
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
-bool CClientUDPSocket::DialRendezvousPeer(uint32 ip,
-	uint16 tcpPort,
-	uint16 udpPort,
-	const NatServerHolePunch::VouchedPeer &peer,
-	bool kadRendezvous)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+namespace
 {
-	if (tcpPort == 0 || udpPort == 0 || !Ok() || !m_utp.IsAvailable() || !IsRendezvousPeerAllowed(ip) ||
-		theApp->listensocket->TooManySockets()) {
+// What a rendezvous vouched for. The hash lets the dial use CAPS and QUIC
+// (TryServerVouchedLowIdUtpDial()); the crypt options let it be obfuscated from its first frame,
+// and a peer that requires obfuscation accept it. Set before AddClient(), so the client list indexes
+// the hash at once, as for OP_DIRECTCALLBACKREQ.
+void SetVouchedIdentity(
+	CUpDownClient &client, const NatPunch::Hash &hash, std::optional<std::uint8_t> cryptOptions)
+{
+	client.SetUserHash(CMD4Hash(hash.data()));
+	if (cryptOptions) {
+		client.SetConnectOptions(*cryptOptions, true, false);
+	}
+}
+
+//! A temporary dial client whose dial could not start.
+void DeleteTemporaryClient(CClientRef &ref)
+{
+	if (CUpDownClient *client = ref.GetClientChecked()) {
+		client->Safe_Delete();
+	}
+}
+} // namespace
+
+bool CClientUDPSocket::CanPunchRendezvous(uint32 ip)
+{
+	return Ok() && m_utp.IsAvailable() && IsRendezvousPeerAllowed(ip);
+}
+
+bool CClientUDPSocket::CanDialRendezvous(uint32 ip)
+{
+	return CanPunchRendezvous(ip) && !theApp->listensocket->TooManySockets();
+}
+
+bool CClientUDPSocket::DialRendezvousPeer(
+	uint32 ip, uint16 tcpPort, uint16 udpPort, const NatPunch::VouchedPeer &peer, bool kadRendezvous)
+{
+	if (tcpPort == 0 || udpPort == 0 || !CanDialRendezvous(ip)) {
 		return false;
 	}
 	// This temporary client is not a download source. OP_HELLO, not server-supplied
 	// INFO fields, decides which existing LowID source the new stream belongs to.
 	CUpDownClient *client = new CUpDownClient(tcpPort, HybridIDOfIPv4(ip), 0, 0, nullptr, false, false);
-	// The server-vouched punch dial needs HasValidHash() for the CAPS probe and the QUIC
-	// selection in TryServerVouchedLowIdUtpDial(); set it before AddClient() so the client
-	// list indexes it immediately, matching the OP_DIRECTCALLBACKREQ pattern. An all-zero hash
-	// (a dial with no 0x61 in hand) is not a real one: skip the call rather than running the
-	// hash-list/chat-adoption machinery in SetUserHash() for nothing.
-	if (peer.userHash != NatServerHolePunch::Hash{}) {
-		client->SetUserHash(CMD4Hash(peer.userHash.data()));
-		// The peer's crypt options from a 30-byte 0x61 let the dial be obfuscated from its SYN,
-		// and let a peer that requires obfuscation accept it.
-		if (peer.cryptOptions) {
-			client->SetConnectOptions(*peer.cryptOptions, true, false);
-		}
+	// An all-zero hash (a dial with no 0x61 in hand) is not a real one: skip it rather than running
+	// the hash-list/chat-adoption machinery in SetUserHash() for nothing. The crypt options come from
+	// a 30-byte 0x61.
+	if (peer.userHash != NatPunch::Hash{}) {
+		SetVouchedIdentity(*client, peer.userHash, peer.cryptOptions);
 	}
 	theApp->clientlist->AddClient(client);
 	CClientRef ref{ client CLIENT_DEBUGSTRING("Rendezvous dial") };
@@ -1649,9 +1691,7 @@ bool CClientUDPSocket::DialRendezvousPeer(uint32 ip,
 	client->MarkRendezvousDial(kadRendezvous);
 	const bool started = client->TryServerVouchedLowIdUtpDial();
 	if (!started) {
-		if (CUpDownClient *checked = ref.GetClientChecked()) {
-			checked->Safe_Delete();
-		}
+		DeleteTemporaryClient(ref);
 	}
 	return started;
 }
@@ -1681,12 +1721,12 @@ void CClientUDPSocket::CompleteNatCallbackRendezvous(const NatCallback::Callback
 	m_natCallbackRendezvous.Complete(key);
 }
 
-void CClientUDPSocket::NoteRendezvousAttempt(NatServerHolePunch::RendezvousPath path,
+void CClientUDPSocket::NoteRendezvousAttempt(NatPunch::RendezvousPath path,
 	uint32 ip,
 	const std::array<std::uint8_t, 16> *peerHash,
 	bool countAttempt)
 {
-	std::optional<NatServerHolePunch::Hash> hash;
+	std::optional<NatPunch::Hash> hash;
 	if (peerHash != nullptr) {
 		hash = *peerHash;
 	}
@@ -1694,16 +1734,16 @@ void CClientUDPSocket::NoteRendezvousAttempt(NatServerHolePunch::RendezvousPath 
 		return;
 	}
 	switch (path) {
-	case NatServerHolePunch::RendezvousPath::ServerPunch:
+	case NatPunch::RendezvousPath::ServerPunch:
 		theStats::AddServerHolePunchAttempt();
 		break;
-	case NatServerHolePunch::RendezvousPath::NatCallback:
+	case NatPunch::RendezvousPath::NatCallback:
 		theStats::AddNatCallbackAttempt();
 		break;
-	case NatServerHolePunch::RendezvousPath::KadBuddy:
+	case NatPunch::RendezvousPath::KadBuddy:
 		// Counted as buddy.own.rendezvous.accepted by the handler, which also counts the drops.
 		break;
-	case NatServerHolePunch::RendezvousPath::KadRequester:
+	case NatPunch::RendezvousPath::KadRequester:
 		// Counted as buddy.own.requested_rendezvous by StartKadRendezvous(); never noted here.
 		break;
 	}
@@ -1723,7 +1763,7 @@ bool CClientUDPSocket::SendForeignNatCallbackRequest(CServer *server,
 	uint32 targetId,
 	uint8_t ourCrypt,
 	uint16 sourceTcpPort,
-	const std::optional<NatServerHolePunch::Hash> &knownHash,
+	const std::optional<NatPunch::Hash> &knownHash,
 	unsigned maxTargets)
 {
 	if (server == nullptr || !Ok() ||
@@ -1736,7 +1776,7 @@ bool CClientUDPSocket::SendForeignNatCallbackRequest(CServer *server,
 			maxTargets)) {
 		return false;
 	}
-	const auto payload = NatServerHolePunch::BuildForeignCallbackRequest(targetId, ourCrypt);
+	const auto payload = NatCallback::BuildForeignCallbackRequest(targetId, ourCrypt);
 	CMemFile data(payload.data(), payload.size());
 	CPacket *packet = new CPacket(data, OP_EDONKEYPROT, OP_NAT_CALLBACKREQUEST);
 	AddDebugLogLineN(logClientUDP,
@@ -1751,28 +1791,14 @@ bool CClientUDPSocket::SendForeignNatCallbackRequest(CServer *server,
 bool CClientUDPSocket::TryProcessForeignNatCallback(uint32 ip, uint8_t *buffer, size_t length)
 {
 	const std::uint64_t now = ::GetTickCount64();
-	// Decrypted with the key the request was sent with: a failed attempt leaves the buffer as it was.
-	uint8_t *decrypted = buffer;
-	int decryptedLen = static_cast<int>(length);
-	for (const std::uint32_t key : m_foreignCallbacks.PendingKeysFrom(ip, now)) {
-		decryptedLen = CEncryptedDatagramSocket::DecryptReceivedServer(
-			buffer, static_cast<int>(length), &decrypted, key, ip);
-		// Every non-decrypting path returns the input length unchanged; a decrypt strips the header.
-		if (decryptedLen < static_cast<int>(length)) {
-			break;
-		}
+	// Decrypted with the key each request was sent with.
+	const std::optional<SServerWayCallback> body =
+		DecryptServerWayCallback(ip, buffer, length, m_foreignCallbacks.PendingKeysFrom(ip, now));
+	if (!body || body->data == nullptr) {
+		return body.has_value();
 	}
-	if (decryptedLen >= static_cast<int>(length) || decrypted == nullptr || decryptedLen < 2) {
-		return false;
-	}
-	if (decrypted[0] != OP_EDONKEYPROT || decrypted[1] != OP_NAT_CALLBACKREQUESTED_UDP) {
-		AddDebugLogLineN(logClientUDP,
-			CFormat("Unexpected server UDP packet 0x%02x/0x%02x from %s on the client socket") %
-				decrypted[0] % decrypted[1] % Uint32toStringIP(ip));
-		return true;
-	}
-	const std::optional<NatServerHolePunch::ForeignCallbackAnswer> answer =
-		NatServerHolePunch::ParseForeignCallbackAnswer(decrypted + 2, decryptedLen - 2);
+	const std::optional<NatCallback::ForeignCallbackAnswer> answer =
+		NatCallback::ParseForeignCallbackAnswer(body->data, body->size);
 	if (!answer || !m_foreignCallbacks.AnswersPending(ip, answer->targetId, answer->targetHash, now)) {
 		AddDebugLogLineN(logClientUDP,
 			CFormat("Dropped a cross-server 0xA7 from %s: no pending request") %
@@ -1792,7 +1818,7 @@ bool CClientUDPSocket::TryProcessForeignNatCallback(uint32 ip, uint8_t *buffer, 
 	if (connect == nullptr || !connect->RendezvousActionLimiter().Admit(now)) {
 		return true;
 	}
-	const std::optional<NatServerHolePunch::ForeignCallbackRequests::Pending> pending =
+	const std::optional<NatCallback::ForeignCallbackRequests::Pending> pending =
 		m_foreignCallbacks.TakeAnswer(ip, answer->targetId, answer->targetHash, now);
 	if (!pending) {
 		return true;
@@ -1802,14 +1828,14 @@ bool CClientUDPSocket::TryProcessForeignNatCallback(uint32 ip, uint8_t *buffer, 
 			answer->targetId % Uint32_16toStringIP_Port(answer->targetIp, answer->targetUdpPort));
 	// Both sides punch; the requester holds the target's hash, so it dials, obfuscated from the start.
 	ExpectNatTPeer(answer->targetIp, answer->targetUdpPort, &answer->targetHash);
-	NatServerHolePunch::IPv4 targetIP{};
+	NatPunch::IPv4 targetIP{};
 	PokeUInt32(targetIP.data(), answer->targetIp);
 	StartPunchSchedule(targetIP,
 		answer->targetUdpPort,
 		now,
-		NatServerHolePunch::RendezvousPath::NatCallback,
+		NatPunch::RendezvousPath::NatCallback,
 		answer->targetHash);
-	const NatServerHolePunch::VouchedPeer peer{ answer->targetHash,
+	const NatPunch::VouchedPeer peer{ answer->targetHash,
 		static_cast<std::uint8_t>(answer->crypt & 0x07) };
 	DialRendezvousPeer(answer->targetIp, pending->sourceTcpPort, answer->targetUdpPort, peer);
 	return true;
@@ -1817,7 +1843,7 @@ bool CClientUDPSocket::TryProcessForeignNatCallback(uint32 ip, uint8_t *buffer, 
 
 void CClientUDPSocket::NoteRendezvousDialIn(uint32 ip, uint16 port)
 {
-	NatServerHolePunch::IPv4 source{};
+	NatPunch::IPv4 source{};
 	PokeUInt32(source.data(), ip);
 	m_punchSchedules.CancelDialIn(source, port);
 }
@@ -1825,29 +1851,29 @@ void CClientUDPSocket::NoteRendezvousDialIn(uint32 ip, uint16 port)
 bool CClientUDPSocket::NoteRendezvousHello(uint32 ip, const std::array<std::uint8_t, 16> &peerHash)
 {
 	// The peer is connected, so its punches have nothing left to reach.
-	NatServerHolePunch::IPv4 peer{};
+	NatPunch::IPv4 peer{};
 	PokeUInt32(peer.data(), ip);
 	m_punchSchedules.CancelPeer(peer, peerHash);
 	if (m_kadRendezvousRequests.Complete(ip, peerHash)) {
 		++theApp->clientlist->GetBuddyStats().own.requestedRendezvous.connected;
 		return true;
 	}
-	const std::optional<NatServerHolePunch::RendezvousPath> path =
+	const std::optional<NatPunch::RendezvousPath> path =
 		m_rendezvousOutcomes.TakeSuccess(ip, peerHash, ::GetTickCount64());
 	if (!path) {
 		return false;
 	}
 	switch (*path) {
-	case NatServerHolePunch::RendezvousPath::ServerPunch:
+	case NatPunch::RendezvousPath::ServerPunch:
 		theStats::AddServerHolePunchSuccess();
 		break;
-	case NatServerHolePunch::RendezvousPath::NatCallback:
+	case NatPunch::RendezvousPath::NatCallback:
 		theStats::AddNatCallbackSuccess();
 		break;
-	case NatServerHolePunch::RendezvousPath::KadBuddy:
+	case NatPunch::RendezvousPath::KadBuddy:
 		++theApp->clientlist->GetBuddyStats().own.rendezvous.connected;
 		break;
-	case NatServerHolePunch::RendezvousPath::KadRequester:
+	case NatPunch::RendezvousPath::KadRequester:
 		// Ended by m_kadRendezvousRequests.Complete() above; never noted as an outcome.
 		break;
 	}
@@ -1912,7 +1938,7 @@ void CClientUDPSocket::TickNatCallbackRendezvous()
 		}
 	}
 	const auto scheduled = [this](uint32 ip, uint16 udpPort) {
-		NatServerHolePunch::IPv4 peerIP{};
+		NatPunch::IPv4 peerIP{};
 		PokeUInt32(peerIP.data(), ip);
 		return m_punchSchedules.Runs(peerIP, udpPort);
 	};
@@ -1947,7 +1973,7 @@ bool CClientUDPSocket::AnswerWakeWithKeepalive(const NatCallback::ForwardedCallb
 	if (server == nullptr ||
 		!NatCallback::ShouldDialForwardedCallback(
 			callback, server->IsNatCallbackActive(), thePrefs::IsNatCallbackEnabled()) ||
-		!Ok() || !m_utp.IsAvailable() || !IsRendezvousPeerAllowed(callback.seenIp)) {
+		!CanPunchRendezvous(callback.seenIp)) {
 		return false;
 	}
 	// A wake already waiting for this requester's 0x61 gets its 0x9F burst again, since the 0x9F is
@@ -1969,17 +1995,16 @@ bool CClientUDPSocket::AnswerWakeWithKeepalive(const NatCallback::ForwardedCallb
 	if (callback.requesterId == 0) {
 		// A cross-server requester dials us and no 0x61 follows: its hello is this rendezvous's
 		// success.
-		NoteRendezvousAttempt(NatServerHolePunch::RendezvousPath::NatCallback, target.ip, nullptr);
+		NoteRendezvousAttempt(NatPunch::RendezvousPath::NatCallback, target.ip, nullptr);
 	}
 	connect->StartWakeKeepalives();
-	NatServerHolePunch::IPv4 targetIP{};
+	NatPunch::IPv4 targetIP{};
 	PokeUInt32(targetIP.data(), target.ip);
-	std::optional<NatServerHolePunch::Hash> vouched;
+	std::optional<NatPunch::Hash> vouched;
 	if (callback.hasObfuscation) {
 		vouched = callback.userHash;
 	}
-	StartPunchSchedule(
-		targetIP, target.udpPort, now, NatServerHolePunch::RendezvousPath::ServerPunch, vouched);
+	StartPunchSchedule(targetIP, target.udpPort, now, NatPunch::RendezvousPath::ServerPunch, vouched);
 	AddDebugLogLineN(logClientUDP,
 		CFormat("Wake keepalive for requester %u: OP_HOLEPUNCH every 100 ms, then the port "
 			"sweep, to %s") %
@@ -1996,8 +2021,7 @@ bool CClientUDPSocket::DialNatCallbackPeer(const NatCallback::ForwardedCallback 
 	}
 	if (!NatCallback::ShouldDialForwardedCallback(
 		    callback, server->IsNatCallbackActive(), thePrefs::IsNatCallbackEnabled()) ||
-		!Ok() || !m_utp.IsAvailable() || !IsRendezvousPeerAllowed(callback.seenIp) ||
-		theApp->listensocket->TooManySockets()) {
+		!CanDialRendezvous(callback.seenIp)) {
 		return false;
 	}
 
@@ -2008,10 +2032,16 @@ bool CClientUDPSocket::DialNatCallbackPeer(const NatCallback::ForwardedCallback 
 	};
 	const NatCallback::EForwardedCallbackAction action = NatCallback::ChooseForwardedCallbackAction(
 		m_natCallbackRendezvous.IsActive(failureKey), IsNatCallbackCoolingDown(failureKey));
+	const std::uint64_t now = ::GetTickCount64();
+	// Only a dial spends the shared budget. A repeat starts no punch and no dial: it sends our 0xA6
+	// again, which the request pacer limits, and its rendezvous spent an action on its dial.
 	if (action == NatCallback::EForwardedCallbackAction::Ignore ||
-		!m_natCallbackActions.Admit(failureKey, ::GetTickCount64())) {
+		m_natCallbackDuplicates.Seen(failureKey, now) ||
+		(action == NatCallback::EForwardedCallbackAction::Dial &&
+			!connect->RendezvousActionLimiter().Admit(now))) {
 		return false;
 	}
+	m_natCallbackDuplicates.Record(failureKey, now);
 	ExpectNatTPeer(target.ip, target.udpPort, callback.hasObfuscation ? &callback.userHash : nullptr);
 	if (action == NatCallback::EForwardedCallbackAction::RepeatReverse) {
 		RepeatReverseNatCallback(failureKey);
@@ -2020,16 +2050,16 @@ bool CClientUDPSocket::DialNatCallbackPeer(const NatCallback::ForwardedCallback 
 	// Punched before the dial, as on the other paths. This replaces the schedule of a wake that no
 	// 0x61 answered, so the two never run for one peer. Its admitted sweep carries over: it ran
 	// before the requester had our endpoint, which this dial's reverse brings.
-	NatServerHolePunch::IPv4 targetIP{};
+	NatPunch::IPv4 targetIP{};
 	PokeUInt32(targetIP.data(), target.ip);
-	std::optional<NatServerHolePunch::Hash> vouched;
+	std::optional<NatPunch::Hash> vouched;
 	if (callback.hasObfuscation) {
 		vouched = callback.userHash;
 	}
 	StartPunchSchedule(targetIP,
 		target.udpPort,
 		::GetTickCount64(),
-		NatServerHolePunch::RendezvousPath::NatCallback,
+		NatPunch::RendezvousPath::NatCallback,
 		vouched,
 		{},
 		m_punchSchedules.TransferableSweep(targetIP, target.udpPort));
@@ -2040,8 +2070,7 @@ bool CClientUDPSocket::DialNatCallbackPeer(const NatCallback::ForwardedCallback 
 	// Only the 27-byte forward carries a hash; a shorter one leaves the client HasValidHash()
 	// false, same as before, so CAPS/QUIC stay gated on an actually-known identity.
 	if (callback.hasObfuscation) {
-		client->SetUserHash(CMD4Hash(callback.userHash.data()));
-		client->SetConnectOptions(callback.obfuscationSettings, true, false);
+		SetVouchedIdentity(*client, callback.userHash, callback.obfuscationSettings);
 	}
 	theApp->clientlist->AddClient(client);
 	CClientRef ref{ client CLIENT_DEBUGSTRING("NAT callback dial") };
@@ -2054,7 +2083,7 @@ bool CClientUDPSocket::DialNatCallbackPeer(const NatCallback::ForwardedCallback 
 	}
 	// A reverse callback for our own request still records the rendezvous, for its success, but
 	// the request already counted the attempt.
-	NoteRendezvousAttempt(NatServerHolePunch::RendezvousPath::NatCallback,
+	NoteRendezvousAttempt(NatPunch::RendezvousPath::NatCallback,
 		target.ip,
 		callback.hasObfuscation ? &callback.userHash : nullptr,
 		!ownRequest);
@@ -2071,11 +2100,7 @@ bool CClientUDPSocket::DialNatCallbackPeer(const NatCallback::ForwardedCallback 
 				m_natCallbackRendezvous.OweReverse(failureKey);
 			}
 		},
-		[&ref]() {
-			if (CUpDownClient *checked = ref.GetClientChecked()) {
-				checked->Safe_Delete();
-			}
-		},
+		[&ref]() { DeleteTemporaryClient(ref); },
 		ownRequest);
 	if (started) {
 		m_natCallbackRendezvous.Start(failureKey, target.ip, target.udpPort, ::GetTickCount64());
@@ -2108,7 +2133,7 @@ void CClientUDPSocket::RepeatReverseNatCallback(const NatCallback::CallbackFailu
 
 void CClientUDPSocket::HandleHolePunch(uint32 host, uint16 port)
 {
-	NatServerHolePunch::IPv4 source{};
+	NatPunch::IPv4 source{};
 	PokeUInt32(source.data(), host);
 	// A punch from the peer is what its schedule was for, whatever path started it.
 	m_punchSchedules.Cancel(source, port);
@@ -2120,7 +2145,7 @@ void CClientUDPSocket::HandleHolePunch(uint32 host, uint16 port)
 		DialRendezvousPeer(host,
 			target->tcpPort,
 			port,
-			NatServerHolePunch::VouchedPeer{ target->hash, std::nullopt },
+			NatPunch::VouchedPeer{ target->hash, std::nullopt },
 			true);
 		++theApp->clientlist->GetBuddyStats().own.requestedRendezvous.punched;
 		return;
@@ -2164,7 +2189,7 @@ void CClientUDPSocket::ProcessPacket(
 		HandleSourceEcho(packet, size, host, port, obfuscated);
 		break;
 #endif
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	case OP_HOLEPUNCH:
 		theStats::AddDownOverheadOther(size);
 		if (size == 0) {
@@ -2428,7 +2453,7 @@ void CClientUDPSocket::ProcessPacket(
 		AddDebugLogLineN(logClientUDP, "Client UDP socket: OP_FILENOTFOUND");
 		theStats::AddDownOverheadFileRequest(size);
 		CUpDownClient *sender = theApp->downloadqueue->GetDownloadClientByIP_UDP(host, port);
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 		// A target that read our 0xA0 as a reask for a zero file hash does not speak the
 		// rendezvous. The source is not dead: leave it, and never ask it this way again. A known
 		// source at exactly this endpoint is the target only with the attempt's hash: a target

@@ -415,8 +415,9 @@ void CServerUDPSocket::SendPacket(
 	item.port = host->GetPort() + port_offset;
 
 	// We might need to encrypt the packet for this server.
-	if (!rawpacket && thePrefs::IsServerCryptLayerUDPEnabled() && host->GetServerKeyUDP() != 0 &&
-		host->SupportsObfuscationUDP()) {
+	if (!rawpacket && ServerWayUdpReady(thePrefs::IsServerCryptLayerUDPEnabled(),
+				  host->GetServerKeyUDP(),
+				  host->SupportsObfuscationUDP())) {
 		uint16 uRawPacketSize = packet->GetPacketSize() + 2;
 		uint8_t *pRawPacket = new uint8_t[uRawPacketSize];
 		memcpy(pRawPacket, packet->GetUDPHeader(), 2);

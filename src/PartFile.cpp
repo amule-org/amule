@@ -99,7 +99,7 @@
 #include "kademlia/kademlia/Search.h"
 #include "kademlia/kademlia/Entry.h"   // Needed for Kademlia::CEntry (Kad notes)
 #include "kademlia/kademlia/Indexed.h" // Needed for CKadEntryPtrList
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 #include "NatCallback.h"        // Needed for ShouldKeepLowIdServerSource
 #include "NatServerHolePunch.h" // Needed for ShouldKeepLowIdServerSource
 #endif
@@ -1707,7 +1707,7 @@ uint32 CPartFile::Process(uint8 m_icounter)
 				break;
 			}
 			case DS_LOWTOLOWIP: {
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 				cur_src->RetryLowIdHolePunchRequest();
 #endif
 #ifdef ENABLE_IPV6
@@ -1987,7 +1987,7 @@ bool ShouldKeepNatTraversalSource([[maybe_unused]] uint32 serverip,
 	[[maybe_unused]] uint16 serverport,
 	[[maybe_unused]] unsigned origin)
 {
-#if defined(ENABLE_IPV6) || defined(ENABLE_NATT_SERVER_COORDINATION)
+#if defined(ENABLE_IPV6) || defined(ENABLE_NAT_TRAVERSAL)
 	if (theApp->serverconnect == nullptr) {
 		return false;
 	}
@@ -2004,7 +2004,7 @@ bool ShouldKeepNatTraversalSource([[maybe_unused]] uint32 serverip,
 		return true;
 	}
 #endif
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	// Logged out, only a cross-server request can still reach the source.
 	// The NAT callback and ed2k-server's hole punch each keep a LowID source they can reach, so
 	// the two checks are independent: ed2k-server runs both.
