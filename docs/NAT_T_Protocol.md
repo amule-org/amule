@@ -800,11 +800,12 @@ runtime setting below:
   burst of 5, then one every 2 s): our requests, their copies below, and the reverse callbacks we
   send as a target. A server counts every `0xA6` a client sends, across all its targets, and drops
   the ones over its limit with no answer: ed2k-server and JEmuleServer take a burst of 10, then
-  one a second, eNode-go 60 a minute; eserver's limit is not known. Our own requests and copies
-  leave the last slot to a reverse callback (`kLugdunumReverseReserve`), since a requester's short
-  UDP window waits on it. A request the pacer holds back counts as the contact's Lugdunum step and
-  goes from the `DS_LOWTOLOWIP` pass with the next free slot; a reverse it holds back goes from
-  the rendezvous tick. Either asks the pacer first, so it looks no server up while it waits;
+  one a second, eNode-go 60 a minute; eserver's limit is not known. Our own requests leave the
+  last slot to a reverse callback (`kLugdunumReverseReserve`), since a requester's short UDP window
+  waits on it. Copies leave one more (`kLugdunumResendReserve`), so a request held back for a
+  source not asked yet goes first. A request the pacer holds back counts as the contact's Lugdunum
+  step and goes from the `DS_LOWTOLOWIP` pass with the next free slot; a reverse it holds back goes
+  from the rendezvous tick. Either asks the pacer first, so it looks no server up while it waits;
 - resending a lost request: Lugdunum answers a request with no failure, unlike ed2k-server's `0x62`
   (`OP_LOWID_HOLEPUNCH_FAIL`), and the request is a single UDP datagram. So a request that brought
   neither the source's hello nor its reverse forward 5 s after it went out is taken as lost, and

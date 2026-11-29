@@ -249,9 +249,10 @@ public:
 	void QuicDialFailed();
 	bool Connect();
 #ifdef ENABLE_NATT_SERVER_COORDINATION
-	//! Sends OP_NAT_CALLBACKREQUEST for @a targetId through the server's pacer, leaving
-	//! NatServerHolePunch::kLugdunumReverseReserve slots to reverse callbacks.
-	LugdunumNatTraversal::ERequestSend SendLugdunumNatCallbackRequest(uint32 targetId) const;
+	//! Sends OP_NAT_CALLBACKREQUEST for @a targetId through the server's pacer, leaving it
+	//! @a keep slots.
+	LugdunumNatTraversal::ERequestSend SendLugdunumNatCallbackRequest(
+		uint32 targetId, std::uint32_t keep) const;
 #endif
 #if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
 	//! Dials uTP for a temporary client at the server-announced endpoint. Do not mutate any

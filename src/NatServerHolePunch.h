@@ -1480,6 +1480,8 @@ constexpr unsigned kMaxCallbackResends = 4;
 // allow. Our own requests leave this many slots to the reverse callbacks, which a requester's
 // short UDP window waits on.
 constexpr std::uint32_t kLugdunumReverseReserve = 1;
+// A copy leaves one more, so a held-back request to a source not asked yet goes first.
+constexpr std::uint32_t kLugdunumResendReserve = kLugdunumReverseReserve + 1;
 
 // A Lugdunum callback we requested for one source: the target dials us, so the requester sees the
 // success only as that source's hello. Kept on the source, which the hello attaches to.

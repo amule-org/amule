@@ -1363,6 +1363,25 @@ TEST(NatServerHolePunch, ServerRequestPacerKeepsItsReserveForReverseCallbacks)
 	ASSERT_TRUE(pacer.TryTake(1'000 + 2 * kForeignRequestRefillMs));
 }
 
+// A copy leaves one more slot than a first request, so a source not asked yet goes first.
+TEST(NatServerHolePunch, ServerRequestPacerServesFirstRequestsBeforeCopies)
+{
+	ServerRequestPacer pacer;
+	while (pacer.TryTake(1'000, kLugdunumReverseReserve)) {
+	}
+	std::uint64_t now = 1'000 + kForeignRequestRefillMs;
+	ASSERT_FALSE(pacer.Ready(now, kLugdunumResendReserve));
+	ASSERT_TRUE(pacer.TryTake(now, kLugdunumReverseReserve));
+
+	// With no first request waiting, the second refill lets the copy go.
+	now += kForeignRequestRefillMs;
+	ASSERT_FALSE(pacer.Ready(now, kLugdunumResendReserve));
+	now += kForeignRequestRefillMs;
+	ASSERT_TRUE(pacer.TryTake(now, kLugdunumResendReserve));
+	ASSERT_FALSE(pacer.Ready(now, kLugdunumResendReserve));
+	ASSERT_TRUE(pacer.Ready(now, kLugdunumReverseReserve));
+}
+
 TEST(NatServerHolePunch, EachPunchDueNamesThePathThatStartedItsSchedule)
 {
 	PunchScheduleSet schedules;
