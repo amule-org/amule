@@ -1800,16 +1800,28 @@ TEST(NatServerHolePunch, ADialInEndsOnlyTheScheduleItCameThrough)
 	ASSERT_EQUALS((std::size_t)0, schedules.Size());
 }
 
-TEST(NatServerHolePunch, ADialInFromAPortSweptEarlierEndsNothing)
+TEST(NatServerHolePunch, ADialInThroughThePreviousStepEndsTheSchedule)
 {
 	PunchScheduleSet schedules;
 	const IPv4 peer{ { 192, 0, 2, 15 } };
 	schedules.Start(peer, 4'000, 0, RendezvousPath::ServerPunch);
-	// Two steps: 4'001, then 3'999, punched last.
+	// Its packet passed our NAT on 4'001, and the punch timer sent the next step, 3'999, before
+	// we read it.
 	TakeDue(schedules, kPortSweepOffsetMs + kPortSweepStepMs);
 	schedules.CancelDialIn(peer, 4'001);
+	ASSERT_EQUALS((std::size_t)0, schedules.Size());
+}
+
+TEST(NatServerHolePunch, ADialInFromAPortSweptEarlierEndsNothing)
+{
+	PunchScheduleSet schedules;
+	const IPv4 peer{ { 192, 0, 2, 16 } };
+	schedules.Start(peer, 4'000, 0, RendezvousPath::ServerPunch);
+	// Three steps: 4'001, 3'999, then 4'002.
+	TakeDue(schedules, kPortSweepOffsetMs + 2 * kPortSweepStepMs);
+	schedules.CancelDialIn(peer, 4'001);
 	ASSERT_EQUALS((std::size_t)1, schedules.Size());
-	schedules.CancelDialIn(peer, 3'999);
+	schedules.CancelDialIn(peer, 4'002);
 	ASSERT_EQUALS((std::size_t)0, schedules.Size());
 }
 

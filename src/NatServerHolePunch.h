@@ -937,17 +937,19 @@ public:
 			m_entries.erase(match);
 		}
 	}
-	//! A uTP stream or a QUIC handshake from @a peerIP:@a port reached us. It ends the schedules
-	//! that name that port, or whose last punch went there: the peer may have come through it, and
-	//! the next step would close it. Unlike a punch in Cancel(), any other port ends nothing: an
-	//! incoming stream is much more often another user behind the same address.
+	//! A uTP stream, a QUIC CAPS request we answer or a QUIC handshake from @a peerIP:@a port
+	//! reached us. It ends the schedules that name that port, or whose last two steps went there:
+	//! the peer may have come through it, and a later step would close it. Unlike a punch in
+	//! Cancel(), any other port ends nothing: an incoming stream is much more often another user
+	//! behind the same address.
 	void CancelDialIn(const IPv4 &peerIP, std::uint16_t port)
 	{
 		m_entries.erase(std::remove_if(m_entries.begin(),
 					m_entries.end(),
 					[&](const Entry &entry) {
 						return entry.peerIP == peerIP &&
-						       (Names(entry, port) || entry.lastPort == port);
+						       (Names(entry, port) || entry.stepPorts[0] == port ||
+							       entry.stepPorts[1] == port);
 					}),
 			m_entries.end());
 	}
@@ -993,8 +995,8 @@ public:
 					item->port,
 					entry.path,
 					entry.sweep != Sweep::Refused });
-				if (item->kind != PunchDue::SweepStart) {
-					entry.lastPort = item->port;
+				if (item->kind == PunchDue::KnownPort || item->kind == PunchDue::SweepPort) {
+					entry.stepPorts = { item->port, entry.stepPorts[0] };
 				}
 			}
 			entry.due.erase(entry.due.begin(), firstPending);
@@ -1051,9 +1053,10 @@ private:
 		//! The known ports it has steps for, whether sent yet or not.
 		std::vector<std::uint16_t> knownPorts;
 		Sweep sweep = Sweep::Undecided;
-		//! Where its last punch went: behind a NAT that keeps one port per address, the only
-		//! other port the peer can reach us from.
-		std::uint16_t lastPort = 0;
+		//! The ports of its last two steps, newest first. Behind a NAT that keeps one port per
+		//! address, the peer reaches us from the newest, or from the one before when its packet
+		//! passed our NAT just before the punch timer sent the next step.
+		std::array<std::uint16_t, 2> stepPorts{};
 	};
 	//! Its endpoint or one of its known ports.
 	static bool Names(const Entry &entry, std::uint16_t port)
