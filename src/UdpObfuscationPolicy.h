@@ -155,9 +155,6 @@ struct ServerUdpKeyCandidates
 {
 	std::array<std::uint32_t, 2> keys{};
 	std::size_t count = 0;
-
-	const std::uint32_t *begin() const { return keys.data(); }
-	const std::uint32_t *end() const { return keys.data() + count; }
 };
 
 /**
@@ -179,9 +176,22 @@ inline ServerUdpKeyCandidates ServerUdpReceiveKeys(
 }
 
 /**
- * The result of the first of @a keys that decrypts, or bufLen when none does. decrypt(key) must
- * return bufLen and leave the buffer unchanged when it fails, as DecryptReceivedServer() does.
+ * The result of the first key that decrypts, or bufLen when none does. decrypt(key) must return
+ * bufLen and leave the buffer unchanged when it fails, as DecryptReceivedServer() does.
  */
+template <typename Decrypt>
+int DecryptWithServerUdpKeys(const ServerUdpKeyCandidates &candidates, int bufLen, Decrypt decrypt)
+{
+	for (std::size_t index = 0; index != candidates.count; ++index) {
+		const int result = decrypt(candidates.keys[index]);
+		if (result < bufLen) {
+			return result;
+		}
+	}
+	return bufLen;
+}
+
+//! The same for any list of keys, such as those of the cross-server requests still pending.
 template <typename Keys, typename Decrypt>
 int DecryptWithServerUdpKeys(const Keys &keys, int bufLen, Decrypt decrypt)
 {
