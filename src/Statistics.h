@@ -468,7 +468,7 @@ public:
 	static void AddSessionTrafficUpload(bool lowIdToLowId, bool ipv6, uint32 bytes);
 	static void AddSessionTrafficDownload(bool lowIdToLowId, bool ipv6, uint32 bytes);
 #endif
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	// Server-coordinated rendezvous we acted on, and those that reached a verified hello.
 	static void AddServerHolePunchAttempt() { ++(*s_serverHolePunchAttempts); }
 	static void AddServerHolePunchSuccess() { ++(*s_serverHolePunchSuccesses); }
@@ -726,7 +726,7 @@ private:
 	static std::vector<CStatTreeItemSimple *> s_kadBuddyRows;
 
 	// NAT traversal and IPv6 traffic
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	static CStatTreeItemCounter *s_lowIdToLowIdUpload;
 	static CStatTreeItemCounter *s_lowIdToLowIdDownload;
 	static CStatTreeItemNativeCounter *s_serverHolePunchAttempts;

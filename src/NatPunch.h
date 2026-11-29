@@ -26,7 +26,7 @@
 #ifndef AMULE_NAT_PUNCH_H
 #define AMULE_NAT_PUNCH_H
 
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 
 #include "ArchSpecific.h"
 #include "SourceRoutePolicy.h" // Needed for EConnectionOpener
@@ -721,6 +721,6 @@ inline EConnectionOpener AcceptedRendezvousOpener(std::optional<RendezvousPath> 
 
 } // namespace NatPunch
 
-#endif // ENABLE_NATT_SERVER_COORDINATION
+#endif // ENABLE_NAT_TRAVERSAL
 
 #endif // AMULE_NAT_PUNCH_H

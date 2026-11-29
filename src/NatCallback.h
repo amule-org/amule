@@ -24,11 +24,11 @@
 // "eServer (Lugdunum)"), and its cross-server form (ed2k-server 0.9.86). Wire codecs plus the pure
 // request/routing decisions; the opt-in login bit, the 0xA6 send and the 0xA7/0x37 receive live in
 // ServerConnect.cpp, BaseClient.cpp, ClientUDPSocket.cpp and ServerSocket.cpp, all under
-// ENABLE_NATT_SERVER_COORDINATION. See docs/NAT_T_Protocol.md.
+// ENABLE_NAT_TRAVERSAL. See docs/NAT_T_Protocol.md.
 #ifndef AMULE_NAT_CALLBACK_H
 #define AMULE_NAT_CALLBACK_H
 
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 
 #include "ArchSpecific.h"
 #include "NetworkFunctions.h"                        // Needed for IsLowID
@@ -78,7 +78,7 @@ enum class ERequestSend
 };
 
 // OP_NAT_CALLBACKREQUEST (0xA6) payload: Target ID, Requester ID, each a 4-byte little-endian
-// eD2k uint32. Sent from BaseClient.cpp under ENABLE_NATT_SERVER_COORDINATION (S6.3).
+// eD2k uint32. Sent from BaseClient.cpp under ENABLE_NAT_TRAVERSAL (S6.3).
 inline std::array<std::uint8_t, 8> BuildCallbackRequest(const CallbackRequest &request)
 {
 	std::array<std::uint8_t, 8> bytes{};
@@ -967,6 +967,6 @@ private:
 
 } // namespace NatCallback
 
-#endif // ENABLE_NATT_SERVER_COORDINATION
+#endif // ENABLE_NAT_TRAVERSAL
 
 #endif // AMULE_NAT_CALLBACK_H

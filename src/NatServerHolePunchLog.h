@@ -27,7 +27,7 @@
 #ifndef AMULE_NAT_SERVER_HOLE_PUNCH_LOG_H
 #define AMULE_NAT_SERVER_HOLE_PUNCH_LOG_H
 
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 
 #include "NatServerHolePunch.h"
 #include "Logger.h"
@@ -60,6 +60,6 @@ inline void LogFailure(DebugType logType, const Failure &failure)
 
 } // namespace NatServerHolePunch
 
-#endif // ENABLE_NATT_SERVER_COORDINATION
+#endif // ENABLE_NAT_TRAVERSAL
 
 #endif // AMULE_NAT_SERVER_HOLE_PUNCH_LOG_H

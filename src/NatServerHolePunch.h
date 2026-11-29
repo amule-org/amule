@@ -26,7 +26,7 @@
 #ifndef AMULE_NAT_SERVER_HOLE_PUNCH_H
 #define AMULE_NAT_SERVER_HOLE_PUNCH_H
 
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 #include "ArchSpecific.h"
 #include "NatPunch.h"
 #include "NatCallback.h"          // Needed for ParseForwardedCallback
@@ -713,5 +713,5 @@ private:
 };
 
 } // namespace NatServerHolePunch
-#endif // ENABLE_NATT_SERVER_COORDINATION
+#endif // ENABLE_NAT_TRAVERSAL
 #endif // AMULE_NAT_SERVER_HOLE_PUNCH_H

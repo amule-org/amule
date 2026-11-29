@@ -44,7 +44,7 @@ class CServer;
 #include <memory>
 #include <cstdint>
 
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 #include "NatCallback.h"
 #include "NatRendezvousPolicy.h" // Needed for CServedRendezvousGate
 #include "NatServerHolePunch.h"  // Needed for VouchedPeer
@@ -69,16 +69,15 @@ class CServer;
 #include "QuicCapsRequestLedger.h"
 #include "QuicCapabilityCache.h"
 #endif
-#if defined(AMULE_QUIC_TRANSPORT) || \
-	(defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT))
+#if defined(AMULE_QUIC_TRANSPORT) || (defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT))
 #include "FineTick.h"
 #include "Timer.h"
 #endif
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT) && defined(AMULE_QUIC_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT) && defined(AMULE_QUIC_TRANSPORT)
 #include "ClientRef.h" // Needed for a safe CAPS-holdoff owner reference
 #include <vector>
 #endif
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 namespace NatCallback
 {
 struct ForwardedCallback;
@@ -117,7 +116,7 @@ public:
 	bool IsExpectedUtpPeer(uint32_t ip, uint16_t port) const;
 	//! Who opened a stream accepted from @a ip, an expected peer: the latest rendezvous with it.
 	EConnectionOpener RendezvousStreamOpener(uint32_t ip) const;
-#if defined(ENABLE_NATT_SERVER_COORDINATION)
+#if defined(ENABLE_NAT_TRAVERSAL)
 	//! @a kadRendezvous: the endpoint came from a rendezvous we asked a Kad source's buddy for.
 	bool DialRendezvousPeer(uint32 ip,
 		uint16 tcpPort,
@@ -227,7 +226,7 @@ public:
 	bool HasQuicPeerKey(uint32_t ip, uint16_t port);
 #endif
 #endif
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	//! Whether a rendezvous may punch or dial this IPv4: what a server or peer names is checked
 	//! like any contact, against the LAN, the IP filter and our bans.
 	static bool IsRendezvousPeerAllowed(uint32 ip);
@@ -283,7 +282,7 @@ private:
 	NatKeyFrame::CExpectedPeers m_utpExpectedPeers{ 256, NatKeyFrame::kExpectedPeerTtlMs };
 	NatKeyFrame::CHeldKeys m_utpHeldKeys{ 256, NatKeyFrame::kHeldKeyTtlMs };
 	NatKeyFrame::CSendGate m_utpKeyFrameGate{ 256, NatKeyFrame::kKeyFrameIntervalMs };
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	NatCallback::CallbackFailureMemory m_natCallbackFailures;
 	NatPunch::RecentDuplicates<NatCallback::CallbackFailureKey> m_natCallbackDuplicates;
 	NatCallback::CCallbackRendezvous m_natCallbackRendezvous;
@@ -325,7 +324,7 @@ private:
 	CQuicCapsRequestLedger m_capsRequestLedger{ 256 };
 	CQuicCapabilityCache m_capabilityCache{ 256 };
 	NatKeyFrame::CKeyFrameService m_keyFrames{ KeyFrameCallbacks() };
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	// Punch-dial temporary clients drop their last CClientRef once the dial starts and have no
 	// socket until the handoff; the holdoff's reference is the only thing keeping them alive.
 	CQuicCapsHoldoffs<CClientRef> m_quicCapsHoldoffs;
@@ -367,7 +366,7 @@ private:
 		const CNetworkAddress &address, uint16 port, uint8_t *buffer, size_t length) override;
 	void ProcessPacket(
 		uint8_t *packet, int16 size, int8 opcode, uint32 host, uint16 port, bool obfuscated);
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	//! The forwarded NAT callback (0xA7), server-way encrypted on this client socket
 	//! (S6.4). Returns true -- and has already logged -- only once the datagram actually
 	//! decrypted server-way and carried OP_NAT_CALLBACKREQUESTED_UDP; otherwise \p buffer is left

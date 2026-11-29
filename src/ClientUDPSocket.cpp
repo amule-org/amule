@@ -70,10 +70,10 @@
 #include "QuicCapsRequestLedger.h"
 #include "QuicCapabilityCache.h"
 #endif
-#if defined(AMULE_QUIC_TRANSPORT) || defined(ENABLE_NATT_SERVER_COORDINATION)
+#if defined(AMULE_QUIC_TRANSPORT) || defined(ENABLE_NAT_TRAVERSAL)
 #include "IPFilter.h" // Needed for IsFiltered
 #endif
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 #include "NatCallback.h"          // Needed for IsServerWayDatagramFromOurServer, ParseForwardedCallback
 #include "NatCallbackLog.h"       // Needed for LogForwardedCallback
 #include "ServerConnect.h"        // Needed for CServerConnect
@@ -308,7 +308,7 @@ bool QuicNatTEnabled()
 {
 	// QUIC NAT-T has its own amule.conf opt-in and must not inherit the legacy
 	// server-coordinated NAT settings. A QUIC-only build only accepts: every QUIC
-	// dial needs ENABLE_NATT_SERVER_COORDINATION and ENABLE_UTP.
+	// dial needs ENABLE_NAT_TRAVERSAL and ENABLE_UTP.
 	return thePrefs::IsQuicNatTEnabled();
 }
 
@@ -352,7 +352,7 @@ bool CClientUDPSocket::SendQuicCapsRequest(const std::array<uint8_t, 16> &peer,
 		false,
 		0);
 	m_capsRequestLedger.Add(peer, ipv4, udpPort, fileHash, ::GetTickCount64());
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	HoldPunches(ipv4, udpPort, ::GetTickCount64(), false);
 #endif
 	return true;
@@ -363,7 +363,7 @@ bool CClientUDPSocket::SendQuicFrame(const uint8_t *payload, size_t length, uint
 	wxASSERT(wxIsMainThread());
 	const uint64_t now = ::GetTickCount64();
 	const bool sent = m_keyFrames.SendDatagram(payload, length, ip, port, now);
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	// Each datagram holds the punch steps there, a retransmitted Initial as well.
 	if (sent) {
 		HoldPunches(ip, port, now, false);
@@ -432,7 +432,7 @@ bool CClientUDPSocket::TryQuicDial(const std::array<uint8_t, 16> &peer,
 	const auto result = m_capabilityCache.Lookup(peer, now);
 	if (result.state == QuicCapabilityState::Unknown) {
 		SendQuicCapsRequest(peer, ipv4, udpPort, fileHash);
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 		// Only server-vouched LowID dials pass an owner, and only they have a uTP fallback to hold.
 		if (owner != nullptr) {
 			m_quicCapsHoldoffs.Add({ peer, ipv4, udpPort, fileHash },
@@ -452,7 +452,7 @@ bool CClientUDPSocket::TryQuicDial(const std::array<uint8_t, 16> &peer,
 	return false;
 }
 
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 CQuicCapsHoldoffs<CClientRef>::SCallbacks CClientUDPSocket::QuicCapsHoldoffCallbacks()
 {
 	using Target = CQuicCapsHoldoffs<CClientRef>::STarget;
@@ -525,7 +525,7 @@ CClientUDPSocket::CClientUDPSocket(const amuleIPV4Address &address, const CProxy
 #ifdef AMULE_UTP_TRANSPORT
 , m_utp(CreateUtpLibrary(), *this)
 #endif
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 , m_punchFineTick(CORE_TIMER_PERIOD)
 , m_punchFineTimer(theApp, ID_PUNCH_TIMER_EVENT)
 #endif
@@ -560,7 +560,7 @@ CClientUDPSocket::CClientUDPSocket(const amuleIPV4Address &address, const CProxy
 			  owner->QuicDialFailed();
 	  }))
 , m_quic(m_quicFactory.get())
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 , m_quicCapsHoldoffs(QuicCapsHoldoffCallbacks())
 #endif
 , m_quicFineTick(CORE_TIMER_PERIOD)
@@ -610,7 +610,7 @@ CClientUDPSocket::~CClientUDPSocket()
 void CClientUDPSocket::TickUtp()
 {
 	wxASSERT(wxIsMainThread());
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	TickNatCallbackRendezvous();
 	TickKadRendezvous(::GetTickCount64());
 #endif
@@ -638,7 +638,7 @@ void CClientUDPSocket::SendUtpDatagram(const uint8_t *payload,
 	//
 	// Not counted as overhead: the client socket counts the stream bytes, as for TCP.
 	QueueUtpDatagram<CPacket>(*this, payload, length, ip, port, encrypt, userHash);
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	// Each datagram holds the punch steps there, a SYN retransmit 3 s on as well.
 	HoldPunches(ip, port, ::GetTickCount64(), false);
 #endif
@@ -665,7 +665,7 @@ bool CClientUDPSocket::IsExpectedUtpPeer(uint32_t ip, uint16_t port) const
 
 EConnectionOpener CClientUDPSocket::RendezvousStreamOpener([[maybe_unused]] uint32_t ip) const
 {
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	return NatPunch::AcceptedRendezvousOpener(m_rendezvousOutcomes.LatestPath(ip, ::GetTickCount64()));
 #else
 	return EConnectionOpener::AcceptedRendezvous;
@@ -716,7 +716,7 @@ void CClientUDPSocket::TickQuic()
 	wxASSERT(wxIsMainThread());
 	const uint64_t nowMs = ::GetTickCount64();
 	m_quic.Tick(nowMs);
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	m_quicCapsHoldoffs.Service(nowMs);
 #endif
 	ScheduleQuicFineTick(nowMs);
@@ -773,7 +773,7 @@ void CClientUDPSocket::OnPacketReceived(
 		return;
 	}
 
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	if (TryProcessServerWayNatCallback(ip, buffer, length)) {
 		return;
 	}
@@ -905,7 +905,7 @@ void CClientUDPSocket::OnPacketReceived(
 	}
 }
 
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 namespace
 {
 //! The body of a 0xA7 (OP_NAT_CALLBACKREQUESTED_UDP); null for another opcode.
@@ -1115,7 +1115,7 @@ void CClientUDPSocket::ProcessReservedProt2Frame(
 			    CNetworkAddress::FromIPv4NetworkOrderOrAbsent(ip),
 			    port,
 			    ::GetTickCount64())) {
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 			if (NatKeyFrame::IsQuicLongHeader(classified.payload, classified.payloadLength)) {
 				NoteRendezvousDialIn(ip, port);
 			}
@@ -1164,7 +1164,7 @@ void CClientUDPSocket::ProcessReservedProt2Frame(
 		if (!m_capsAckLimiter.Admit(address, now)) {
 			break;
 		}
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 		// Its Initial follows from the same port.
 		NoteRendezvousDialIn(ip, port);
 #endif
@@ -1255,7 +1255,7 @@ void CClientUDPSocket::ProcessReservedProt2Frame(
 
 uint8_t CClientUDPSocket::ServedNatTTransports()
 {
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 #ifdef AMULE_QUIC_TRANSPORT
 	const bool quicEnabled = thePrefs::IsQuicNatTEnabled();
 #else
@@ -1319,7 +1319,7 @@ void CClientUDPSocket::HandleForwardedRendezvous(uint32 ip, uint16 udpPort, cons
 	case NatRendezvous::EServedRendezvous::Punch:
 		break;
 	}
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	if (!IsRendezvousPeerAllowed(ip)) {
 		AddDebugLogLineN(logKadBuddy, "Ignored a rendezvous for " + requester + ": not allowed");
 		return;
@@ -1362,7 +1362,7 @@ void CClientUDPSocket::HandleForwardedRendezvous(uint32 ip, uint16 udpPort, cons
 #endif
 }
 
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 bool CClientUDPSocket::IsRendezvousPeerAllowed(uint32 ip)
 {
 	return IsGoodIP(ip, thePrefs::FilterLanIPs()) && !theApp->ipfilter->IsFiltered(ip) &&
@@ -1635,7 +1635,7 @@ uint32 CClientUDPSocket::SendServerWayObfuscated(
 }
 #endif
 
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 namespace
 {
 // What a rendezvous vouched for. The hash lets the dial use CAPS and QUIC
@@ -2186,7 +2186,7 @@ void CClientUDPSocket::ProcessPacket(
 		HandleSourceEcho(packet, size, host, port, obfuscated);
 		break;
 #endif
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	case OP_HOLEPUNCH:
 		theStats::AddDownOverheadOther(size);
 		if (size == 0) {
@@ -2450,7 +2450,7 @@ void CClientUDPSocket::ProcessPacket(
 		AddDebugLogLineN(logClientUDP, "Client UDP socket: OP_FILENOTFOUND");
 		theStats::AddDownOverheadFileRequest(size);
 		CUpDownClient *sender = theApp->downloadqueue->GetDownloadClientByIP_UDP(host, port);
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 		// A target that read our 0xA0 as a reask for a zero file hash does not speak the
 		// rendezvous. The source is not dead: leave it, and never ask it this way again. A known
 		// source at exactly this endpoint is the target only with the attempt's hash: a target

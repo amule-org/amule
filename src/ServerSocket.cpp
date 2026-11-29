@@ -56,7 +56,7 @@
 
 #include <optional>
 #include <vector>
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 #include "NatCallback.h"           // Needed for IsNatCallbackActive
 #include "NatCallbackLog.h"        // Needed for LogForwardedCallback
 #include "NatServerHolePunch.h"    // Needed for ParseInfo, ParseFailure
@@ -71,7 +71,7 @@
 #endif
 #include <boost/system/error_code.hpp>
 
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 namespace
 {
 void HandleLowIdHolePunchInfo(
@@ -474,7 +474,7 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 						"OP_IDCHANGE: server speaks the IPv6 source extension");
 				}
 #endif
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 				if (cur_server->AnnouncesNatCallback()) {
 					AddDebugLogLineN(logServer,
 						"OP_IDCHANGE: server flags include the NAT callback "
@@ -531,7 +531,7 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 				}
 			}
 
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 			if (cur_server != nullptr) {
 				const uint16 seenTcpPort =
 					idChange.hasYourPort ? static_cast<uint16>(idChange.yourPort) : 0;
@@ -722,7 +722,7 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 				/*uint16 nServerPort = */ data.ReadUInt16();
 
 				uint32 nTags = data.ReadUInt32();
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 				bool nattKeepaliveChanged = false;
 				const bool waitedForWakeKeepalive = cur_server->WaitsForWakeKeepalive();
 #endif
@@ -770,7 +770,7 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 								CNetworkAddress::Absent()));
 					}
 #endif
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 					else if (tag.GetNameID() == ST_NATT_TOKEN && tag.IsHash()) {
 						NatPunch::Hash token{};
 						std::copy_n(
@@ -806,7 +806,7 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 					TrySendIPv6CallbackOptIn();
 				}
 #endif
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 				if (!waitedForWakeKeepalive && cur_server->WaitsForWakeKeepalive()) {
 					AddDebugLogLineN(logServer,
 						"OP_SERVERIDENT: server waits for our wake keepalive");
@@ -994,7 +994,7 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 			theApp->clientlist->ServerCallbackRefused();
 			break;
 		}
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 		case OP_NAT_CALLBACKREQUESTED: {
 			AddDebugLogLineN(logServer, "Server: OP_NAT_CALLBACKREQUESTED");
 			theStats::AddDownOverheadServer(size);

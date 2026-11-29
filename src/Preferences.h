@@ -916,7 +916,7 @@ public:
 	static bool IsQuicNatTEnabled() { return s_QuicNatTEnabled; }
 #endif
 
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	// Runtime opt-in for the NAT callback: gates the login opt-in, the
 	// OP_NAT_CALLBACKREQUEST send and keeping LowID server sources. amule.conf-only, off by
 	// default -- no widget, no EC tag.
@@ -1303,7 +1303,7 @@ protected:
 #ifdef AMULE_QUIC_TRANSPORT
 	static bool s_QuicNatTEnabled;
 #endif
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	static bool s_NatCallbackEnabled;
 	static bool s_LowIdHolePunchEnabled;
 #endif

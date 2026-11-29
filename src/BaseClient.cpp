@@ -119,7 +119,7 @@
 #include "SourceRetryPolicy.h"   // Needed for KeepOnDisconnect
 #include "SourceRoutePolicy.h"   // Needed for NextSourceRoute
 #include "ExtSourceExchange.h"   // Needed for ExtSX::SRecord
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 #include "NatCallback.h"        // Needed for ShouldRequestNatCallback
 #include "NatServerHolePunch.h" // Needed for ShouldRequestLowIdHolePunch
 #endif
@@ -1771,7 +1771,7 @@ void CUpDownClient::QuicDialFailed()
 {
 	// Temporary clients created for server-vouched LowID rendezvous have no TCP fallback:
 	// continue through the existing uTP path, with QUIC suppressed.
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	if ((IsRendezvousDial() || IsNatCallbackDial()) && !HasBeenDeleted()) {
 #ifdef AMULE_QUIC_TRANSPORT
 		m_skipQuicDial = true;
@@ -2008,7 +2008,7 @@ EContactResult CUpDownClient::CheckContactPreconditions()
 	return EContactResult::Contacting;
 }
 
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 namespace
 {
 struct NatCallbackRoute
@@ -2048,7 +2048,7 @@ std::optional<NatCallbackRoute> BuildNatCallbackRoute(const CUpDownClient &clien
 
 bool CUpDownClient::TrySendKadBuddyRendezvous()
 {
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	if (m_reqfile == nullptr || !HasLowID() || !HasValidHash() || !HasValidBuddyID() ||
 		GetBuddyIP() == 0 || GetBuddyPort() == 0 || GetKadSourceIP() == 0 || GetKadPort() == 0 ||
 		GetUserPort() == 0 || !Kademlia::CKademlia::IsConnected() || theApp->clientudp == nullptr ||
@@ -2383,7 +2383,7 @@ static_assert(NatCallback::kCallbackResendAfterMs * NatCallback::kMaxCallbackRes
 
 void CUpDownClient::StartLowToLowContact()
 {
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	// Started once per source; RetryLowIdHolePunchRequest() sends what is held back or lost.
 	if (TrySendForeignNatCallbackRequest()) {
 		// The source is on another server, which wakes it for us.
@@ -2404,7 +2404,7 @@ void CUpDownClient::StartLowToLowContact()
 
 bool CUpDownClient::LowToLowAnswerAwaited() const
 {
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	// The Kad rendezvous needs neither server path.
 	if (thePrefs::IsLowIdHolePunchEnabled() || thePrefs::IsNatCallbackEnabled() ||
 		m_lastContactRoute == EContactRouteReport::KadBuddy) {
@@ -2596,7 +2596,7 @@ SSourceRouteFacts CUpDownClient::SourceRouteFacts(bool callbackOnly) const
 	if (theApp->serverconnect != nullptr) {
 		facts.onOurServer = theApp->serverconnect->IsLocalServer(m_dwServerIP, m_nServerPort);
 		facts.canTakeCallback = theApp->CanDoCallback(GetServerIP(), GetServerPort());
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 		// A server list lookup, needed only for a LowID.
 		facts.foreignNatCallback = callbackOnly && ForeignNatCallbackServer() != nullptr;
 #endif
@@ -3104,7 +3104,7 @@ EContactResult CUpDownClient::TryToContact(bool bIgnoreMaxCon)
 				if (GetDownloadState() == DS_WAITCALLBACK) {
 					contacted = StartKadBuddyCallback();
 				}
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 			} else if (route == ESourceRoute::ForeignNatCallback &&
 				   GetDownloadState() == DS_WAITCALLBACK) {
 				// Its own server can wake it for us, whatever our ID.
@@ -3154,7 +3154,7 @@ EContactResult CUpDownClient::TryToContact(bool bIgnoreMaxCon)
 	return EContactResult::Contacting;
 }
 
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 bool CUpDownClient::TryServerVouchedLowIdUtpDial()
 {
 	if (m_socket != nullptr && m_socket->IsOk()) {
@@ -3319,7 +3319,7 @@ bool CUpDownClient::IsContactAttemptEnded() const
 	facts.uploadState = GetUploadState();
 	facts.attempt = m_lastContactRoute;
 	facts.stepAgeMs = now >= m_contactStepAt ? now - m_contactStepAt : 0;
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	facts.punchRefused = m_holePunchFallback.PunchRefused();
 #endif
 	return !ContactAttemptAwaited(facts);
@@ -3328,7 +3328,7 @@ bool CUpDownClient::IsContactAttemptEnded() const
 EConnectionOpener CUpDownClient::TakeConnectionOpener()
 {
 	const EConnectionOpener answer = std::exchange(m_answerOpener, EConnectionOpener::Dial);
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	return ResolveConnectionOpener(
 		answer, IsNatCallbackDial(), IsRendezvousDial(), IsKadRendezvousDial());
 #else
@@ -3375,7 +3375,7 @@ void CUpDownClient::ConnectionEstablished()
 	m_failedSourceRoutes = 0;
 	m_refreshedSourceRoutes = 0;
 	m_chainStart.Reset();
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	m_holePunchFallback.Reset();
 	m_natCallbackHeldBack = false;
 #endif

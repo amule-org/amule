@@ -622,7 +622,7 @@ add_test (NAME EncryptionRequirementTest COMMAND EncryptionRequirementTest)
 add_executable (NatServerHolePunchTest NatServerHolePunchTest.cpp)
 target_include_directories (NatServerHolePunchTest PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_BINARY_DIR})
 target_compile_features (NatServerHolePunchTest PRIVATE cxx_std_17)
-target_compile_definitions (NatServerHolePunchTest PRIVATE ENABLE_NATT_SERVER_COORDINATION)
+target_compile_definitions (NatServerHolePunchTest PRIVATE ENABLE_NAT_TRAVERSAL)
 target_link_libraries (NatServerHolePunchTest muleunit mulecommon)
 add_test (NAME NatServerHolePunchTest COMMAND NatServerHolePunchTest)
 
@@ -633,7 +633,7 @@ add_executable (NatServerKeepaliveProofTest
 target_include_directories (NatServerKeepaliveProofTest PRIVATE
 	${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/include)
 target_compile_features (NatServerKeepaliveProofTest PRIVATE cxx_std_17)
-target_compile_definitions (NatServerKeepaliveProofTest PRIVATE ENABLE_NATT_SERVER_COORDINATION)
+target_compile_definitions (NatServerKeepaliveProofTest PRIVATE ENABLE_NAT_TRAVERSAL)
 target_link_libraries (NatServerKeepaliveProofTest muleunit mulecommon CRYPTOPP::CRYPTOPP)
 add_test (NAME NatServerKeepaliveProofTest COMMAND NatServerKeepaliveProofTest)
 
@@ -654,7 +654,7 @@ target_link_libraries (NatRendezvousProtocolTest muleunit ${Boost_LIBRARIES})
 add_executable (NatCallbackTest NatCallbackTest.cpp)
 target_include_directories (NatCallbackTest PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/include ${CMAKE_BINARY_DIR})
 target_compile_features (NatCallbackTest PRIVATE cxx_std_17)
-target_compile_definitions (NatCallbackTest PRIVATE ENABLE_NATT_SERVER_COORDINATION)
+target_compile_definitions (NatCallbackTest PRIVATE ENABLE_NAT_TRAVERSAL)
 target_link_libraries (NatCallbackTest muleunit mulecommon)
 add_test (NAME NatCallbackTest COMMAND NatCallbackTest)
 
@@ -3510,7 +3510,7 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 		)
 		set_tests_properties (KadBuddyLifecycleIntegrationTest PROPERTIES LABELS "integration")
 		# The requester side needs the punch schedule and a NAT-T transport to declare.
-		if (ENABLE_NATT_SERVER_COORDINATION AND ENABLE_UTP)
+		if (ENABLE_NAT_TRAVERSAL AND ENABLE_UTP)
 			add_test (NAME KadRendezvousRequesterIntegrationTest
 				COMMAND ${Python3_EXECUTABLE}
 					${CMAKE_CURRENT_SOURCE_DIR}/KadRendezvousRequesterIntegrationTest.py
@@ -3691,7 +3691,7 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				${CMAKE_CURRENT_SOURCE_DIR}/ServerCallbackFailIntegrationTest.py $<TARGET_FILE:amuled>
 		)
 		set_tests_properties (ServerCallbackFailIntegrationTest PROPERTIES LABELS "integration")
-		if (ENABLE_NATT_SERVER_COORDINATION AND ENABLE_UTP)
+		if (ENABLE_NAT_TRAVERSAL AND ENABLE_UTP)
 			add_test (NAME LowIdHolePunchFailIntegrationTest
 				COMMAND ${Python3_EXECUTABLE}
 					${CMAKE_CURRENT_SOURCE_DIR}/LowIdHolePunchFailIntegrationTest.py $<TARGET_FILE:amuled>

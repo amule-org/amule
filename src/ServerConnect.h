@@ -36,13 +36,13 @@
 
 #include "amuleIPV4Address.h" // Needed for amuleIPV4Address
 #include "Timer.h"            // Needed for CTimer
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 #include "NatServerHolePunch.h" // Needed for the 0x61 policy state
 #include "NatCallback.h"        // Needed for ForwardedCallback in the pending wakes
 #endif
 
 #include <map> // Needed for std::map
-#if defined(ENABLE_IPV6) || defined(ENABLE_NATT_SERVER_COORDINATION)
+#if defined(ENABLE_IPV6) || defined(ENABLE_NAT_TRAVERSAL)
 #include <optional> // Needed for std::optional
 #endif
 
@@ -120,7 +120,7 @@ public:
 	bool AwaitingTestFromIP(uint32 ip);
 	bool IsConnectedObfuscated() const;
 
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	//! Sends OP_NATT_KEEPALIVE from the client UDP socket when connected to a server that
 	//! announced SRV_TCPFLG_LOWID_HOLEPUNCH and the runtime setting is on. Called every ~60 s
 	//! from CamuleApp::OnCoreTimer -- no new thread.
@@ -234,7 +234,7 @@ private:
 
 	ServerSocketMap connectionattemps;
 
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	NatServerHolePunch::PendingRequestSet m_lowIdHolePunchPendingRequests;
 	NatServerHolePunch::DialBackSchedule m_lowIdHolePunchDialBacks;
 	NatPunch::RecentDuplicates<NatPunch::Hash> m_lowIdHolePunchDuplicates;

@@ -122,7 +122,7 @@ bool CUploadQueue::TryStartUploadCallback(
 		AddDebugLogLineN(
 			logLocalClient, "Started Kad buddy upload callback to " + client->GetFullIP());
 	} else {
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 		// Each route reports whether it actually sent: with no route, or with the NAT-T
 		// settings off, the peer must not be marked spent nor fill the in-flight ceiling.
 		if (client->TrySendForeignNatCallbackRequest(kUploadCallbackForeignTargetShare)) {

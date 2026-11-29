@@ -2541,7 +2541,7 @@ void CamuleApp::OnQuicTimer(CTimerEvent &WXUNUSED(evt))
 
 void CamuleApp::OnPunchTimer(CTimerEvent &WXUNUSED(evt))
 {
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	if (IsRunning() && clientudp) {
 		clientudp->TickPunchFine();
 	}
@@ -2634,7 +2634,7 @@ void CamuleApp::OnCoreTimer(CTimerEvent &WXUNUSED(evt))
 	// tell the static analyser that the Kad recovery's clientudp->Close() further down can
 	// be reached with a null pointer.
 	clientudp->TickUtp();
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	serverconnect->ProcessPunchesAndWakes();
 #endif
 #endif
@@ -2676,7 +2676,7 @@ void CamuleApp::OnCoreTimer(CTimerEvent &WXUNUSED(evt))
 		}
 		clientcredits->Process();
 		clientlist->Process();
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 		serverconnect->ProcessLowIdHolePunchDialBacks();
 #endif
 
@@ -2724,7 +2724,7 @@ void CamuleApp::OnCoreTimer(CTimerEvent &WXUNUSED(evt))
 		listensocket->Process();
 	}
 
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 	// ed2k-server's LowID hole punch keepalive: roughly every 60 s, no new thread.
 	static uint64 msPrevNatKeepalive;
 	if (msCur - msPrevNatKeepalive >= 60 * 1000) {

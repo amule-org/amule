@@ -26,7 +26,7 @@
 
 #include <algorithm>
 
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 #include "NatCallback.h" // callback failure policy
 #endif
 
@@ -87,7 +87,7 @@ CClientTCPSocket::CClientTCPSocket(
 		m_remoteip = 0;
 	}
 	m_remoteAddress = CNetworkAddress::FromIPv4NetworkOrderOrAbsent(m_remoteip);
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	if (in_client != nullptr && in_client->IsRendezvousDial()) {
 		// Server-vouched dials carry a route address separately from peer identity until hello.
 		// The route, not the identity: the hole-punch dial sets no user address before then.
@@ -164,7 +164,7 @@ void CClientTCPSocket::NoteHelloForStatistics()
 	const bool weAreLowId = theApp->serverconnect != nullptr && theApp->serverconnect->IsConnected() &&
 				theApp->serverconnect->IsLowID();
 	m_client->NoteSessionTraffic(weAreLowId && m_client->HasLowID(), GetRemoteAddress().IsIPv6());
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	// A rendezvous ends on a uTP or QUIC stream, opened by either side.
 	if (HasTransport() && theApp->clientudp != nullptr) {
 		std::array<std::uint8_t, 16> peerHash{};
@@ -367,7 +367,7 @@ void CClientTCPSocket::Disconnect(const wxString &strReason)
 {
 	byConnected = ES_DISCONNECTED;
 	if (m_client) {
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 		NatCallback::CallbackFailureKey failureKey{};
 		bool answersOwnRequest = false;
 		if (m_client->TakeNatCallbackRequestOnFailure(failureKey, answersOwnRequest)) {
@@ -440,7 +440,7 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 			logRemoteClient, "Remote Client: OP_HELLOANSWER from " + m_client->GetFullIP());
 		theStats::AddDownOverheadOther(size);
 		m_client->ProcessHelloAnswer(buffer, size);
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 		if (m_client->IsNatCallbackDial()) {
 			const NatCallback::CallbackFailureKey failureKey =
 				m_client->GetNatCallbackFailureKey();
@@ -566,7 +566,7 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 			return false;
 		}
 
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 		if (m_client->IsNatCallbackDial()) {
 			const NatCallback::CallbackFailureKey failureKey =
 				m_client->GetNatCallbackFailureKey();

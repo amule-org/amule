@@ -77,7 +77,7 @@ enum ReservedProt2FrameTypes
 	OP_NATT_FRAME_KEY = 0xFF
 };
 
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 // These opcodes belong to different transport namespaces, not Protocols or
 // ReservedProt2FrameTypes. In particular UDP 0xB3 is NOT a TCP buddy request.
 namespace NatServerTcp

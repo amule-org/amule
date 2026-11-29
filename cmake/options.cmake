@@ -286,10 +286,19 @@ option (ENABLE_UTP "enable experimental uTP: datagram framing, inbound streams a
 # AddressFamilies setting controls at runtime.
 option (ENABLE_IPV6 "enable experimental native IPv6 TCP admission" OFF)
 
-# Server-coordinated NAT-T: the login flags, keepalives, punches and callbacks
-# that let two LowID peers connect over uTP. Each path also has a runtime
-# setting. Needs ENABLE_UTP.
-option (ENABLE_NATT_SERVER_COORDINATION "enable experimental server-coordinated NAT traversal (needs ENABLE_UTP)" OFF)
+# NAT traversal between two LowID peers, over uTP: the punches and dials of
+# ed2k-server's hole punch, the NAT callback and the Kad buddy rendezvous, and
+# the login flags and keepalives the server paths need. Each path also has a
+# runtime setting. Needs ENABLE_UTP.
+#
+# 3.2.0 called it ENABLE_NATT_SERVER_COORDINATION. A build directory or script
+# that still sets the old name keeps its choice, once.
+if (DEFINED ENABLE_NATT_SERVER_COORDINATION AND NOT DEFINED ENABLE_NAT_TRAVERSAL)
+	message (DEPRECATION "ENABLE_NATT_SERVER_COORDINATION is now ENABLE_NAT_TRAVERSAL")
+	set (ENABLE_NAT_TRAVERSAL ${ENABLE_NATT_SERVER_COORDINATION} CACHE BOOL
+		"enable experimental NAT traversal between LowID peers (needs ENABLE_UTP)")
+endif()
+option (ENABLE_NAT_TRAVERSAL "enable experimental NAT traversal between LowID peers (needs ENABLE_UTP)" OFF)
 
 # Master switch for the in-app "check for a new aMule version" feature: the
 # startup notification, the "Check for new version at startup" preference, and
@@ -333,7 +342,7 @@ option (ENABLE_KAD_NODE_PROTECTION "enable the local Kad node-protection heurist
 # the latter would sweep in ENABLE_UPNP, ENABLE_NLS and the rest, which are
 # ordinary build options rather than unfinished features.
 set (AMULE_EXPERIMENTAL_OPTIONS
-	ENABLE_NATT_SERVER_COORDINATION
+	ENABLE_NAT_TRAVERSAL
 	ENABLE_IPV6
 	ENABLE_KAD_NODE_PROTECTION
 	ENABLE_UTP
@@ -380,13 +389,13 @@ foreach (experimental_option IN LISTS AMULE_EXPERIMENTAL_OPTIONS)
 	endif()
 endforeach()
 
-# Every server-coordinated rendezvous ends in a uTP dial, so without uTP the
-# login would announce NAT traversal that no path can serve.
-if (ENABLE_NATT_SERVER_COORDINATION AND NOT ENABLE_UTP)
+# Every rendezvous ends in a uTP dial, so without uTP the login would announce
+# NAT traversal that no path can serve.
+if (ENABLE_NAT_TRAVERSAL AND NOT ENABLE_UTP)
 	message (FATAL_ERROR
-		"ENABLE_NATT_SERVER_COORDINATION=YES needs ENABLE_UTP=YES, because every "
+		"ENABLE_NAT_TRAVERSAL=YES needs ENABLE_UTP=YES, because every "
 		"NAT traversal path connects over uTP. Turn ENABLE_UTP on, or set "
-		"ENABLE_NATT_SERVER_COORDINATION=NO.")
+		"ENABLE_NAT_TRAVERSAL=NO.")
 endif()
 
 option(ENABLE_MEDIA_PROBE "Build the bundled media metadata helper" ON)

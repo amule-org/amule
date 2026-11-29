@@ -44,7 +44,7 @@
 #include "KadFirewallCheckPolicy.h" // Needed for ProvesTcpPortReachable
 #include <algorithm>
 #include <cstring>
-#if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 #include "NatCallback.h" // Needed for verified callback failure clearing
 #endif
 #include "DownloadQueue.h"  // Needed for CDownloadQueue
@@ -470,7 +470,7 @@ bool CClientList::AttachToAlreadyKnown(
 		if (outgoingSynCandidate != nullptr && outgoingSynCandidate != found_client &&
 			outgoingSynCandidate != tocheck) {
 			bool candidateMatchesHello = false;
-#if defined(ENABLE_NATT_SERVER_COORDINATION)
+#if defined(ENABLE_NAT_TRAVERSAL)
 			if (outgoingSynCandidate->IsNatCallbackDial()) {
 				const NatCallback::CallbackFailureKey failureKey =
 					outgoingSynCandidate->GetNatCallbackFailureKey();

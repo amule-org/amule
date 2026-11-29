@@ -54,7 +54,7 @@
 #include "ServerLoginIPv6.h"  // Needed for DecideServerLoginIPv6
 #include "ServerIPv6Update.h" // Needed for DecideServerIPv6Update
 #endif
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 #include "NatServerHolePunch.h"              // Needed for BuildUdpPortsLoginValue, ShouldSendKeepalive
 #include "NatServerKeepaliveProof.h"         // Needed for BuildKeepaliveProof
 #include "NetworkFunctions.h"                // Needed for Uint32_16toStringIP_Port
@@ -284,7 +284,7 @@ void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 		}
 		sender->SetLoginIPv6(ipv6Login.advertise ? ipv6Login.address : CNetworkAddress::Absent());
 #endif
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 		// Opt in to ed2k-server's LowID hole punch: advertises our UDP port so another LowID
 		// client's OP_LOWID_HOLEPUNCH_REQUEST can target us, even if we never send one ourselves.
 #ifdef AMULE_UTP_TRANSPORT
@@ -328,7 +328,7 @@ void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 		}
 
 		uint32 dwNatTraversalFlags = 0;
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 		// Opt in to the NAT callback: behind both the build switch and the runtime
 		// setting, so ENABLE_ALL_EXPERIMENTAL alone cannot enrol a build on a live server.
 		if (thePrefs::IsNatCallbackEnabled()) {
@@ -370,7 +370,7 @@ void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 			tagIPv6.WriteTagToFile(&data, utf8strNone, false);
 		}
 #endif
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 		if (NatServerHolePunch::ShouldAdvertiseUdpPorts(
 			    thePrefs::IsLowIdHolePunchEnabled(), lowIdHolePunchUtpAvailable)) {
 			// CT_EMULE_UDPPORTS (0xF9): high 16 bits Kad UDP port, low 16 bits client UDP port.
@@ -407,7 +407,7 @@ void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 			    sender->cur_server->GetListName() % sender->cur_server->GetFullIP() %
 			    sender->GetConnectPort());
 		connectedsocket = sender;
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 		// Target IDs belong to this server session; a reconnect starts with no pending punch.
 		ResetLowIdHolePunchState();
 		// Send the first keepalive right away instead of waiting for the 60 s timer in
@@ -866,7 +866,7 @@ bool CServerConnect::IsConnectedObfuscated() const
 	return connectedsocket != NULL && connectedsocket->IsObfusicating();
 }
 
-#ifdef ENABLE_NATT_SERVER_COORDINATION
+#ifdef ENABLE_NAT_TRAVERSAL
 void CServerConnect::ResetLowIdHolePunchState()
 {
 	m_lowIdHolePunchPendingRequests = NatServerHolePunch::PendingRequestSet();
