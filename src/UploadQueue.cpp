@@ -129,8 +129,8 @@ bool CUploadQueue::TryStartUploadCallback(
 			route = EContactRouteReport::ForeignNatCallback;
 		} else if (client->TrySendLowIdHolePunchRequest()) {
 			route = EContactRouteReport::ServerHolePunch;
-		} else if (client->TrySendLugdunumNatCallbackRequest()) {
-			route = EContactRouteReport::LugdunumCallback;
+		} else if (client->TrySendNatCallbackRequest()) {
+			route = EContactRouteReport::NatCallback;
 		} else {
 			return false;
 		}

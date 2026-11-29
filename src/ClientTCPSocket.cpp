@@ -27,7 +27,7 @@
 #include <algorithm>
 
 #ifdef ENABLE_NATT_SERVER_COORDINATION
-#include "LugdunumNatTraversal.h" // callback failure policy
+#include "NatCallback.h" // callback failure policy
 #endif
 
 #include "BrowseManager.h"
@@ -171,9 +171,9 @@ void CClientTCPSocket::NoteHelloForStatistics()
 		std::copy_n(m_client->GetUserHash().GetHash(), peerHash.size(), peerHash.begin());
 		const bool completedRendezvous =
 			theApp->clientudp->NoteRendezvousHello(m_client->GetIP(), peerHash);
-		// The source we requested a Lugdunum callback for reached us; counted once per hello.
-		if (m_client->TakeLugdunumCallbackAnswered() && !completedRendezvous) {
-			theStats::AddLugdunumCallbackSuccess();
+		// The source we requested a NAT callback for reached us; counted once per hello.
+		if (m_client->TakeNatCallbackAnswered() && !completedRendezvous) {
+			theStats::AddNatCallbackSuccess();
 		}
 	}
 #endif
@@ -368,21 +368,21 @@ void CClientTCPSocket::Disconnect(const wxString &strReason)
 	byConnected = ES_DISCONNECTED;
 	if (m_client) {
 #if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
-		LugdunumNatTraversal::CallbackFailureKey failureKey{};
+		NatCallback::CallbackFailureKey failureKey{};
 		bool answersOwnRequest = false;
-		if (m_client->TakeLugdunumCallbackRequestOnFailure(failureKey, answersOwnRequest)) {
-			LugdunumNatTraversal::HandleCallbackDialFailure(
+		if (m_client->TakeNatCallbackRequestOnFailure(failureKey, answersOwnRequest)) {
+			NatCallback::HandleCallbackDialFailure(
 				failureKey,
-				[this](const LugdunumNatTraversal::CallbackFailureKey &key) {
+				[this](const NatCallback::CallbackFailureKey &key) {
 					if (theApp->clientudp != nullptr) {
-						theApp->clientudp->RecordLugdunumNatCallbackFailure(key);
+						theApp->clientudp->RecordNatCallbackFailure(key);
 					}
 				},
 				[&failureKey](uint32) {
 					if (theApp->clientudp != nullptr &&
-						!theApp->clientudp->IsLugdunumCallbackRendezvousActive(
+						!theApp->clientudp->IsNatCallbackRendezvousActive(
 							failureKey)) {
-						theApp->clientudp->SendLugdunumNatCallbackRequest(failureKey);
+						theApp->clientudp->SendNatCallbackRequest(failureKey);
 					}
 				},
 				answersOwnRequest);
@@ -441,19 +441,19 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 		theStats::AddDownOverheadOther(size);
 		m_client->ProcessHelloAnswer(buffer, size);
 #if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
-		if (m_client->IsLugdunumCallbackDial()) {
-			const LugdunumNatTraversal::CallbackFailureKey failureKey =
-				m_client->GetLugdunumCallbackFailureKey();
-			LugdunumNatTraversal::ClearCallbackFailureAfterHello(failureKey,
+		if (m_client->IsNatCallbackDial()) {
+			const NatCallback::CallbackFailureKey failureKey =
+				m_client->GetNatCallbackFailureKey();
+			NatCallback::ClearCallbackFailureAfterHello(failureKey,
 				m_client->GetUserIDHybrid(),
-				[this](const LugdunumNatTraversal::CallbackFailureKey &key) {
+				[this](const NatCallback::CallbackFailureKey &key) {
 					if (theApp->clientudp != nullptr) {
-						theApp->clientudp->ClearLugdunumNatCallbackFailure(key);
+						theApp->clientudp->ClearNatCallbackFailure(key);
 					}
 				});
-			m_client->CompleteLugdunumCallbackDial();
+			m_client->CompleteNatCallbackDial();
 			if (theApp->clientudp != nullptr) {
-				theApp->clientudp->CompleteLugdunumCallbackRendezvous(failureKey);
+				theApp->clientudp->CompleteNatCallbackRendezvous(failureKey);
 			}
 		}
 		// The answer establishes identity for this server-vouched temporary dial: attach it to
@@ -567,19 +567,19 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 		}
 
 #if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
-		if (m_client->IsLugdunumCallbackDial()) {
-			const LugdunumNatTraversal::CallbackFailureKey failureKey =
-				m_client->GetLugdunumCallbackFailureKey();
-			LugdunumNatTraversal::ClearCallbackFailureAfterHello(failureKey,
+		if (m_client->IsNatCallbackDial()) {
+			const NatCallback::CallbackFailureKey failureKey =
+				m_client->GetNatCallbackFailureKey();
+			NatCallback::ClearCallbackFailureAfterHello(failureKey,
 				m_client->GetUserIDHybrid(),
-				[this](const LugdunumNatTraversal::CallbackFailureKey &key) {
+				[this](const NatCallback::CallbackFailureKey &key) {
 					if (theApp->clientudp != nullptr) {
-						theApp->clientudp->ClearLugdunumNatCallbackFailure(key);
+						theApp->clientudp->ClearNatCallbackFailure(key);
 					}
 				});
-			m_client->CompleteLugdunumCallbackDial();
+			m_client->CompleteNatCallbackDial();
 			if (theApp->clientudp != nullptr) {
-				theApp->clientudp->CompleteLugdunumCallbackRendezvous(failureKey);
+				theApp->clientudp->CompleteNatCallbackRendezvous(failureKey);
 			}
 		}
 #endif

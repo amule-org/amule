@@ -472,8 +472,8 @@ public:
 	// Server-coordinated rendezvous we acted on, and those that reached a verified hello.
 	static void AddServerHolePunchAttempt() { ++(*s_serverHolePunchAttempts); }
 	static void AddServerHolePunchSuccess() { ++(*s_serverHolePunchSuccesses); }
-	static void AddLugdunumCallbackAttempt() { ++(*s_lugdunumCallbackAttempts); }
-	static void AddLugdunumCallbackSuccess() { ++(*s_lugdunumCallbackSuccesses); }
+	static void AddNatCallbackAttempt() { ++(*s_natCallbackAttempts); }
+	static void AddNatCallbackSuccess() { ++(*s_natCallbackSuccesses); }
 #endif
 #ifdef AMULE_UTP_TRANSPORT
 	// A connected uTP stream that followed its peer's NAT to a new source port.
@@ -731,8 +731,8 @@ private:
 	static CStatTreeItemCounter *s_lowIdToLowIdDownload;
 	static CStatTreeItemNativeCounter *s_serverHolePunchAttempts;
 	static CStatTreeItemNativeCounter *s_serverHolePunchSuccesses;
-	static CStatTreeItemNativeCounter *s_lugdunumCallbackAttempts;
-	static CStatTreeItemNativeCounter *s_lugdunumCallbackSuccesses;
+	static CStatTreeItemNativeCounter *s_natCallbackAttempts;
+	static CStatTreeItemNativeCounter *s_natCallbackSuccesses;
 #endif
 #ifdef AMULE_UTP_TRANSPORT
 	static CStatTreeItemNativeCounter *s_utpStreamMoves;

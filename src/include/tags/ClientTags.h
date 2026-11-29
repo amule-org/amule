@@ -115,11 +115,11 @@ enum ServerCapabilites
 	SRVCAP_SUPPORTCRYPT = 0x0200,
 	SRVCAP_REQUESTCRYPT = 0x0400,
 	SRVCAP_REQUIRECRYPT = 0x0800,
-	// Lugdunum's NAT callback opt-in: Lugdunum then hands out odd LowIDs and forwards
+	// NAT callback opt-in: the server then hands out odd LowIDs and forwards
 	// callbacks. Sent only under ENABLE_NATT_SERVER_COORDINATION; see docs/NAT_T_Protocol.md.
-	SRVCAP_LUGDUNUM_CALLBACK = 0x1000,
+	SRVCAP_NAT_CALLBACK = 0x1000,
 	// We answer a 0x37 wake with a 0x9F burst (ed2k-server's hole-punch extension); always sent
-	// together with SRVCAP_LUGDUNUM_CALLBACK.
+	// together with SRVCAP_NAT_CALLBACK.
 	SRVCAP_WAKE_KEEPALIVE = 0x100000
 };
 

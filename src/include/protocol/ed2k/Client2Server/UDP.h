@@ -45,7 +45,7 @@ enum OP_ClientToServerUDP
 	OP_SERVER_DESC_REQ = 0xA2,  // (null)
 	OP_SERVER_DESC_RES = 0xA3,  // <name_len 2><name name_len><desc_len 2 desc_en>
 	OP_SERVER_LIST_REQ2 = 0xA4, // (null)
-	// Lugdunum NAT callback (see LugdunumNatTraversal.h). Both travel on the client UDP socket.
+	// NAT callback (see NatCallback.h). Both travel on the client UDP socket.
 	OP_NAT_CALLBACKREQUEST = 0xA6,      // <Target ID 4><Requester ID 4> client->server
 	OP_NAT_CALLBACKREQUESTED_UDP = 0xA7 // <Seen IP 4><Seen UDP Port 2><Requester ID 4>[<obfuscation 17>]
 };

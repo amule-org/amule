@@ -917,10 +917,10 @@ public:
 #endif
 
 #ifdef ENABLE_NATT_SERVER_COORDINATION
-	// Runtime opt-in for Lugdunum's NAT callback: gates the login opt-in, the
+	// Runtime opt-in for the NAT callback: gates the login opt-in, the
 	// OP_NAT_CALLBACKREQUEST send and keeping LowID server sources. amule.conf-only, off by
 	// default -- no widget, no EC tag.
-	static bool IsLugdunumNatCallbackEnabled() { return s_LugdunumNatCallbackEnabled; }
+	static bool IsNatCallbackEnabled() { return s_NatCallbackEnabled; }
 	// Runtime opt-in for ed2k-server's LowID hole punch: gates the CT_EMULE_UDPPORTS login tag,
 	// the OP_NATT_KEEPALIVE send, the OP_LOWID_HOLEPUNCH_REQUEST send and keeping LowID
 	// server sources from such a server. amule.conf-only, off by default -- no widget, no EC tag.
@@ -1304,7 +1304,7 @@ protected:
 	static bool s_QuicNatTEnabled;
 #endif
 #ifdef ENABLE_NATT_SERVER_COORDINATION
-	static bool s_LugdunumNatCallbackEnabled;
+	static bool s_NatCallbackEnabled;
 	static bool s_LowIdHolePunchEnabled;
 #endif
 	static bool s_KadBuddyPointerEnabled;

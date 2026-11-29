@@ -57,11 +57,11 @@
 #include <optional>
 #include <vector>
 #ifdef ENABLE_NATT_SERVER_COORDINATION
-#include "LugdunumNatTraversal.h"   // Needed for IsNatCallbackActive
-#include "LugdunumNatCallbackLog.h" // Needed for LogForwardedCallback
-#include "NatServerHolePunch.h"     // Needed for ParseInfo, ParseFailure
-#include "NatServerHolePunchLog.h"  // Needed for LogInfo, LogFailure
-#include "ClientUDPSocket.h"        // Needed for DialLowIdHolePunchPeer
+#include "NatCallback.h"           // Needed for IsNatCallbackActive
+#include "NatCallbackLog.h"        // Needed for LogForwardedCallback
+#include "NatServerHolePunch.h"    // Needed for ParseInfo, ParseFailure
+#include "NatServerHolePunchLog.h" // Needed for LogInfo, LogFailure
+#include "ClientUDPSocket.h"       // Needed for DialLowIdHolePunchPeer
 #endif
 #ifdef ENABLE_IPV6
 #include "AdvertisedIPv6.h"         // Needed for AdvertisedIPv6ForPeers
@@ -84,7 +84,7 @@ void HandleLowIdHolePunchInfo(
 	}
 	if (info.peerId.has_value()) {
 		// The 0x61 a wake was waiting for, even one the guards below keep us from acting on: the
-		// requester already has its 0x61, so the wake's Lugdunum fallback must not dial it.
+		// requester already has its 0x61, so the wake's NAT callback fallback must not dial it.
 		serverconnect->PendingWakes().Resolve(*info.peerId);
 	}
 	const uint32 peerIP = PeekUInt32(info.peerIP.data());
@@ -475,9 +475,9 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 				}
 #endif
 #ifdef ENABLE_NATT_SERVER_COORDINATION
-				if (cur_server->SupportsLugdunumNatCallback()) {
+				if (cur_server->AnnouncesNatCallback()) {
 					AddDebugLogLineN(logServer,
-						"OP_IDCHANGE: server flags include Lugdunum's NAT callback "
+						"OP_IDCHANGE: server flags include the NAT callback "
 						"bit");
 				}
 				if (cur_server->SupportsLowIdHolePunch()) {
@@ -536,8 +536,7 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 				const uint16 seenTcpPort =
 					idChange.hasYourPort ? static_cast<uint16>(idChange.yourPort) : 0;
 				cur_server->SetSeenTcpPort(seenTcpPort);
-				cur_server->SetLugdunumNatCallbackActive(
-					LugdunumNatTraversal::IsNatCallbackActive(idChange));
+				cur_server->SetNatCallbackActive(NatCallback::IsNatCallbackActive(idChange));
 				if (idChange.hasYourPort) {
 					AddDebugLogLineN(logServer,
 						CFormat("OP_IDCHANGE: server sees our TCP port as %u") %
@@ -1001,11 +1000,11 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 			theStats::AddDownOverheadServer(size);
 			// Shares the parser and the dispatch with the UDP 0xA7 path
 			// (ClientUDPSocket.cpp), as NeoMule does.
-			const LugdunumNatTraversal::ForwardedCallback callback =
-				LugdunumNatTraversal::ParseForwardedCallback(packet, size);
-			LugdunumNatTraversal::DispatchForwardedCallback(
-				callback, [&](const LugdunumNatTraversal::ForwardedCallback &forwarded) {
-					LugdunumNatTraversal::LogForwardedCallback(
+			const NatCallback::ForwardedCallback callback =
+				NatCallback::ParseForwardedCallback(packet, size);
+			NatCallback::DispatchForwardedCallback(
+				callback, [&](const NatCallback::ForwardedCallback &forwarded) {
+					NatCallback::LogForwardedCallback(
 						logServer, "OP_NAT_CALLBACKREQUESTED", forwarded);
 #ifdef AMULE_UTP_TRANSPORT
 					if (theApp->clientudp != nullptr) {

@@ -71,7 +71,7 @@ inline const char *SourceRouteName(ESourceRoute route)
  *
  * The first values are ESourceRoute's, one for one. The two NAT-T steps below them are not routes
  * NextSourceRoute() picks: while we are LowID and the source is too, the hole punch and the
- * Lugdunum callback are driven by the NAT-T code, which asks the source's server rather than
+ * NAT callback are driven by the NAT-T code, which asks the source's server rather than
  * choosing among this source's own routes. They stay out of ESourceRoute so they never enter the
  * failed-route mask or the chain.
  */
@@ -85,8 +85,8 @@ enum class EContactRouteReport : std::uint8_t
 	ForeignNatCallback = 5,
 	//! Our server punches a hole to the source's server.
 	ServerHolePunch = 6,
-	//! The source's own server wakes it, on a Lugdunum extension.
-	LugdunumCallback = 7,
+	//! The source's own server wakes it with our NAT callback request.
+	NatCallback = 7,
 };
 
 inline EContactRouteReport ReportedRoute(ESourceRoute route)
@@ -110,7 +110,7 @@ constexpr std::uint8_t ContactRouteEndedBit = 0x80;
 inline std::uint8_t PackContactRoute(
 	EContactRouteReport route, bool unproven, bool identityFromFallback, bool overIPv6, bool ended)
 {
-	static_assert(static_cast<unsigned>(EContactRouteReport::LugdunumCallback) <= ContactRouteMask,
+	static_assert(static_cast<unsigned>(EContactRouteReport::NatCallback) <= ContactRouteMask,
 		"every route must fit in the low nibble");
 	return static_cast<std::uint8_t>(
 		static_cast<std::uint8_t>(route) | (unproven ? ContactRouteUnprovenBit : 0) |
@@ -122,7 +122,7 @@ inline std::uint8_t PackContactRoute(
 inline EContactRouteReport UnpackContactRoute(std::uint8_t packed)
 {
 	const std::uint8_t route = packed & ContactRouteMask;
-	return route <= static_cast<std::uint8_t>(EContactRouteReport::LugdunumCallback)
+	return route <= static_cast<std::uint8_t>(EContactRouteReport::NatCallback)
 		       ? static_cast<EContactRouteReport>(route)
 		       : EContactRouteReport::None;
 }
@@ -166,14 +166,14 @@ enum class EConnectionRoute : std::uint8_t
 	DirectUdpCallback = 5,
 	ForeignNatCallback = 6,
 	ServerHolePunch = 7,
-	LugdunumCallback = 8,
+	NatCallback = 8,
 	//! We dialled the peer because our server asked us to.
 	AnsweredServerCallback = 9,
 	//! We dialled the peer because its request reached us through our Kad buddy.
 	AnsweredKadCallback = 10,
 	AnsweredDirectCallback = 11,
-	//! We dialled the peer because our server forwarded its Lugdunum callback request.
-	AnsweredLugdunumCallback = 12,
+	//! We dialled the peer because our server forwarded its NAT callback request.
+	AnsweredNatCallback = 12,
 	//! A rendezvous we asked the peer's Kad buddy for, whichever side dialled.
 	KadBuddyRendezvous = 13,
 	//! The peer dialled us after our Kad buddy forwarded its rendezvous.
@@ -196,12 +196,12 @@ enum class EConnectionOpener : std::uint8_t
 	AnswerKadCallback,
 	AnswerDirectCallback,
 	HolePunchDial,
-	LugdunumCallbackDial,
-	AnswerLugdunumCallback,
+	NatCallbackDial,
+	AnswerNatCallback,
 	//! Accepted from a peer a server punch announced.
 	AcceptedRendezvous,
-	//! Accepted from a peer a Lugdunum callback announced.
-	AcceptedLugdunumRendezvous,
+	//! Accepted from a peer a NAT callback announced.
+	AcceptedNatCallbackRendezvous,
 	//! A hole-punch dial on a rendezvous we asked a Kad source's buddy for.
 	KadRendezvousDial,
 	//! Accepted from a peer whose rendezvous our Kad buddy forwarded.
@@ -214,13 +214,13 @@ enum class EConnectionOpener : std::uint8_t
  * hole-punch dial.
  */
 inline EConnectionOpener ResolveConnectionOpener(
-	EConnectionOpener answer, bool lugdunumCallbackDial, bool holePunchDial, bool kadRendezvousDial)
+	EConnectionOpener answer, bool natCallbackDial, bool holePunchDial, bool kadRendezvousDial)
 {
 	if (answer != EConnectionOpener::Dial) {
 		return answer;
 	}
-	if (lugdunumCallbackDial) {
-		return EConnectionOpener::LugdunumCallbackDial;
+	if (natCallbackDial) {
+		return EConnectionOpener::NatCallbackDial;
 	}
 	if (!holePunchDial) {
 		return EConnectionOpener::Dial;
@@ -237,8 +237,7 @@ constexpr std::uint64_t kKadRendezvousAttemptMs = 45'000;
 inline bool IsServerNatStep(EContactRouteReport route)
 {
 	return route == EContactRouteReport::ForeignNatCallback ||
-	       route == EContactRouteReport::ServerHolePunch ||
-	       route == EContactRouteReport::LugdunumCallback;
+	       route == EContactRouteReport::ServerHolePunch || route == EContactRouteReport::NatCallback;
 }
 
 //! Whether the last step of a LowID-to-LowID wait is still in its window: a server step's answer
@@ -279,7 +278,7 @@ inline bool MayRetryKadRendezvous(const SKadRendezvousRetryFacts &facts)
 		return !facts.serverCallbackPending;
 	case EContactRouteReport::ForeignNatCallback:
 	case EContactRouteReport::ServerHolePunch:
-	case EContactRouteReport::LugdunumCallback:
+	case EContactRouteReport::NatCallback:
 		return facts.natStepOver;
 	default:
 		return false;
@@ -385,8 +384,8 @@ inline std::optional<EConnectionRoute> OwnNatStep(const SConnectionRouteFacts &f
 		return EConnectionRoute::ForeignNatCallback;
 	case EContactRouteReport::ServerHolePunch:
 		return EConnectionRoute::ServerHolePunch;
-	case EContactRouteReport::LugdunumCallback:
-		return EConnectionRoute::LugdunumCallback;
+	case EContactRouteReport::NatCallback:
+		return EConnectionRoute::NatCallback;
 	case EContactRouteReport::KadBuddy:
 		// The rendezvous: the buddy's callback needs us reachable, so no punched path answers it.
 		return EConnectionRoute::KadBuddyRendezvous;
@@ -407,15 +406,15 @@ inline EConnectionRoute DecideConnectionRoute(const SConnectionRouteFacts &facts
 		return EConnectionRoute::AnsweredKadCallback;
 	case EConnectionOpener::AnswerDirectCallback:
 		return EConnectionRoute::AnsweredDirectCallback;
-	case EConnectionOpener::AnswerLugdunumCallback:
-		return EConnectionRoute::AnsweredLugdunumCallback;
+	case EConnectionOpener::AnswerNatCallback:
+		return EConnectionRoute::AnsweredNatCallback;
 	case EConnectionOpener::HolePunchDial:
 	case EConnectionOpener::AcceptedRendezvous:
 		return OwnNatStep(facts).value_or(EConnectionRoute::ServerHolePunch);
-	case EConnectionOpener::LugdunumCallbackDial:
-		return OwnNatStep(facts).value_or(EConnectionRoute::LugdunumCallback);
-	case EConnectionOpener::AcceptedLugdunumRendezvous:
-		return OwnNatStep(facts).value_or(EConnectionRoute::AnsweredLugdunumCallback);
+	case EConnectionOpener::NatCallbackDial:
+		return OwnNatStep(facts).value_or(EConnectionRoute::NatCallback);
+	case EConnectionOpener::AcceptedNatCallbackRendezvous:
+		return OwnNatStep(facts).value_or(EConnectionRoute::AnsweredNatCallback);
 	case EConnectionOpener::KadRendezvousDial:
 		// Only our own rendezvous request leads to this dial.
 		return EConnectionRoute::KadBuddyRendezvous;
@@ -439,8 +438,8 @@ inline EConnectionRoute DecideConnectionRoute(const SConnectionRouteFacts &facts
 		return EConnectionRoute::ForeignNatCallback;
 	case EContactRouteReport::ServerHolePunch:
 		return EConnectionRoute::ServerHolePunch;
-	case EContactRouteReport::LugdunumCallback:
-		return EConnectionRoute::LugdunumCallback;
+	case EContactRouteReport::NatCallback:
+		return EConnectionRoute::NatCallback;
 	case EContactRouteReport::Dial:
 	case EContactRouteReport::None:
 		break;

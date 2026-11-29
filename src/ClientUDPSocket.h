@@ -45,7 +45,7 @@ class CServer;
 #include <cstdint>
 
 #if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
-#include "LugdunumNatTraversal.h"
+#include "NatCallback.h"
 #include "NatRendezvousPolicy.h" // Needed for CServedRendezvousGate
 #include "NatServerHolePunch.h"  // Needed for VouchedPeer
 #endif
@@ -79,7 +79,7 @@ class CServer;
 #include <vector>
 #endif
 #ifdef ENABLE_NATT_SERVER_COORDINATION
-namespace LugdunumNatTraversal
+namespace NatCallback
 {
 struct ForwardedCallback;
 }
@@ -160,28 +160,27 @@ public:
 	void ResetLowIdHolePunchSchedules();
 	//! Dials the forwarded endpoint, unless ChooseForwardedCallbackAction() says otherwise.
 	//! Returns whether a dial started.
-	bool DialLugdunumNatCallbackPeer(const LugdunumNatTraversal::ForwardedCallback &callback);
+	bool DialNatCallbackPeer(const NatCallback::ForwardedCallback &callback);
 	//! A TCP 0x37 forward: a wake answered with our keepalive when ShouldAnswerWakeWithKeepalive()
-	//! says so, anywhere else Lugdunum's callback, dialled at once.
-	void HandleForwardedCallback(const LugdunumNatTraversal::ForwardedCallback &callback);
-	bool IsLugdunumNatCallbackCoolingDown(const LugdunumNatTraversal::CallbackFailureKey &key);
-	void RecordLugdunumNatCallbackFailure(const LugdunumNatTraversal::CallbackFailureKey &key);
-	void ClearLugdunumNatCallbackFailure(const LugdunumNatTraversal::CallbackFailureKey &key);
-	bool IsLugdunumCallbackRendezvousActive(const LugdunumNatTraversal::CallbackFailureKey &key) const;
-	void CompleteLugdunumCallbackRendezvous(const LugdunumNatTraversal::CallbackFailureKey &key);
+	//! says so, anywhere else the NAT callback, dialled at once.
+	void HandleForwardedCallback(const NatCallback::ForwardedCallback &callback);
+	bool IsNatCallbackCoolingDown(const NatCallback::CallbackFailureKey &key);
+	void RecordNatCallbackFailure(const NatCallback::CallbackFailureKey &key);
+	void ClearNatCallbackFailure(const NatCallback::CallbackFailureKey &key);
+	bool IsNatCallbackRendezvousActive(const NatCallback::CallbackFailureKey &key) const;
+	void CompleteNatCallbackRendezvous(const NatCallback::CallbackFailureKey &key);
 	//! Statistics: a server-coordinated rendezvous we act on, counted once per peer.
 	void NoteRendezvousAttempt(NatServerHolePunch::RendezvousPath path,
 		uint32 ip,
 		const std::array<std::uint8_t, 16> *peerHash,
 		bool countAttempt = true);
-	//! Statistics: we sent a Lugdunum callback request for this target, which counted the attempt.
-	void NoteLugdunumCallbackRequested(uint32 targetId);
+	//! Statistics: we sent a NAT callback request for this target, which counted the attempt.
+	void NoteNatCallbackRequested(uint32 targetId);
 	//! No reverse forward from @a targetId has answered our latest request for it yet.
-	bool AwaitsLugdunumReverseCallback(uint32 targetId) const;
+	bool AwaitsReverseNatCallback(uint32 targetId) const;
 	//! Sends our endpoint back to @a key's requester, a reverse OP_NAT_CALLBACKREQUEST, through the
 	//! server's pacer and ahead of our own requests.
-	LugdunumNatTraversal::ERequestSend SendLugdunumNatCallbackRequest(
-		const LugdunumNatTraversal::CallbackFailureKey &key);
+	NatCallback::ERequestSend SendNatCallbackRequest(const NatCallback::CallbackFailureKey &key);
 	//! Statistics: a verified hello on a stream to or from a rendezvous peer, on either side.
 	//! Returns whether it completed a rendezvous, which was then counted.
 	bool NoteRendezvousHello(uint32 ip, const std::array<std::uint8_t, 16> &peerHash);
@@ -285,9 +284,9 @@ private:
 	NatKeyFrame::CHeldKeys m_utpHeldKeys{ 256, NatKeyFrame::kHeldKeyTtlMs };
 	NatKeyFrame::CSendGate m_utpKeyFrameGate{ 256, NatKeyFrame::kKeyFrameIntervalMs };
 #ifdef ENABLE_NATT_SERVER_COORDINATION
-	LugdunumNatTraversal::CallbackFailureMemory m_lugdunumCallbackFailures;
-	LugdunumNatTraversal::ForwardedCallbackActionGuard m_lugdunumCallbackActions;
-	LugdunumNatTraversal::CCallbackRendezvous m_lugdunumCallbackRendezvous;
+	NatCallback::CallbackFailureMemory m_natCallbackFailures;
+	NatCallback::ForwardedCallbackActionGuard m_natCallbackActions;
+	NatCallback::CCallbackRendezvous m_natCallbackRendezvous;
 	NatServerHolePunch::RendezvousOutcomes m_rendezvousOutcomes;
 	//! The punches owed to each peer address, cancelled by a punch from it or by our dial
 	//! connecting.
@@ -369,7 +368,7 @@ private:
 	void ProcessPacket(
 		uint8_t *packet, int16 size, int8 opcode, uint32 host, uint16 port, bool obfuscated);
 #ifdef ENABLE_NATT_SERVER_COORDINATION
-	//! Lugdunum's forwarded NAT callback (0xA7), server-way encrypted on this client socket
+	//! The forwarded NAT callback (0xA7), server-way encrypted on this client socket
 	//! (S6.4). Returns true -- and has already logged -- only once the datagram actually
 	//! decrypted server-way and carried OP_NAT_CALLBACKREQUESTED_UDP; otherwise \p buffer is left
 	//! untouched for the normal client-way path below.
@@ -379,10 +378,10 @@ private:
 	//! server's key, whether or not it matched a pending request.
 	bool TryProcessForeignNatCallback(uint32 ip, uint8_t *buffer, size_t length);
 	void HandleLowIdHolePunch(uint32 host, uint16 port);
-	bool AnswerWakeWithKeepalive(const LugdunumNatTraversal::ForwardedCallback &callback);
+	bool AnswerWakeWithKeepalive(const NatCallback::ForwardedCallback &callback);
 	//! A forward for @a key while its rendezvous runs: the reverse callback goes again, if any.
-	void RepeatLugdunumReverseCallback(const LugdunumNatTraversal::CallbackFailureKey &key);
-	void TickLugdunumCallbackRendezvous();
+	void RepeatReverseNatCallback(const NatCallback::CallbackFailureKey &key);
+	void TickNatCallbackCallbackRendezvous();
 #endif
 #endif
 

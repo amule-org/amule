@@ -23,16 +23,16 @@
 
 #include <muleunit/test.h>
 
-#include "LugdunumNatTraversal.h"
+#include "NatCallback.h"
 
 #include <algorithm>
 
 using namespace muleunit;
-using namespace LugdunumNatTraversal;
+using namespace NatCallback;
 
-DECLARE_SIMPLE(LugdunumNatTraversal)
+DECLARE_SIMPLE(NatCallback)
 
-TEST(LugdunumNatTraversal, KeepsCallbackPinholeOpen)
+TEST(NatCallback, KeepsCallbackPinholeOpen)
 {
 	CCallbackRendezvous rendezvous;
 	const CallbackFailureKey key{ 1, 2, 3, 0x0100007F, 4672 };
@@ -52,7 +52,7 @@ TEST(LugdunumNatTraversal, KeepsCallbackPinholeOpen)
 	ASSERT_TRUE(rendezvous.Tick(9100).empty());
 }
 
-TEST(LugdunumNatTraversal, TheKeepaliveSkipsAnEndpointAPunchScheduleStillPunches)
+TEST(NatCallback, TheKeepaliveSkipsAnEndpointAPunchScheduleStillPunches)
 {
 	CCallbackRendezvous rendezvous;
 	const CallbackFailureKey key{ 1, 2, 3, 0x0100007F, 4672 };
@@ -75,7 +75,7 @@ TEST(LugdunumNatTraversal, TheKeepaliveSkipsAnEndpointAPunchScheduleStillPunches
 	ASSERT_TRUE(rendezvous.IsActive(key));
 }
 
-TEST(LugdunumNatTraversal, AReverseThePacerHeldBackStaysOwedUntilSettled)
+TEST(NatCallback, AReverseThePacerHeldBackStaysOwedUntilSettled)
 {
 	CCallbackRendezvous rendezvous;
 	const CallbackFailureKey key{ 1, 2, 3, 0x0100007F, 4672 };
@@ -102,7 +102,7 @@ TEST(LugdunumNatTraversal, AReverseThePacerHeldBackStaysOwedUntilSettled)
 	ASSERT_TRUE(rendezvous.OwedReverses().empty());
 }
 
-TEST(LugdunumNatTraversal, CallbackRendezvousExpiresAfterItsLifetime)
+TEST(NatCallback, CallbackRendezvousExpiresAfterItsLifetime)
 {
 	CCallbackRendezvous rendezvous;
 	const CallbackFailureKey reverseKey{ 1, 2, 0, 0x0100007F, 4672 };
@@ -114,7 +114,7 @@ TEST(LugdunumNatTraversal, CallbackRendezvousExpiresAfterItsLifetime)
 	ASSERT_FALSE(rendezvous.IsActive(reverseKey));
 }
 
-TEST(LugdunumNatTraversal, OnlyAForwardFromAnotherRequesterAsksForTheReverse)
+TEST(NatCallback, OnlyAForwardFromAnotherRequesterAsksForTheReverse)
 {
 	// Asked for at once after the dial, by the target of someone else's request.
 	ASSERT_TRUE(ShouldRequestReverseCallback(0x12345679, false));
@@ -125,7 +125,7 @@ TEST(LugdunumNatTraversal, OnlyAForwardFromAnotherRequesterAsksForTheReverse)
 	ASSERT_FALSE(ShouldRequestReverseCallback(0x12345679, true));
 }
 
-TEST(LugdunumNatTraversal, AForwardForARunningRendezvousRepeatsTheReverseWithoutADial)
+TEST(NatCallback, AForwardForARunningRendezvousRepeatsTheReverseWithoutADial)
 {
 	ASSERT_TRUE(ChooseForwardedCallbackAction(false, false) == EForwardedCallbackAction::Dial);
 	ASSERT_TRUE(ChooseForwardedCallbackAction(true, false) == EForwardedCallbackAction::RepeatReverse);
@@ -134,7 +134,7 @@ TEST(LugdunumNatTraversal, AForwardForARunningRendezvousRepeatsTheReverseWithout
 	ASSERT_TRUE(ChooseForwardedCallbackAction(false, true) == EForwardedCallbackAction::Ignore);
 }
 
-TEST(LugdunumNatTraversal, AFailedDialAnsweringOurOwnRequestAsksNoReverse)
+TEST(NatCallback, AFailedDialAnsweringOurOwnRequestAsksNoReverse)
 {
 	const CallbackFailureKey key{ 0x0A000001, 4661, 0x12345679, 0xC0000201, 4662 };
 	int recordedFailures = 0;
@@ -154,7 +154,7 @@ TEST(LugdunumNatTraversal, AFailedDialAnsweringOurOwnRequestAsksNoReverse)
 	ASSERT_EQUALS(1, removedClients);
 }
 
-TEST(LugdunumNatTraversal, ParsesLiveIdChangeVectors)
+TEST(NatCallback, ParsesLiveIdChangeVectors)
 {
 	// Mazinga, without 0x1000 (S3): id, flags, aux (server) port and reported IP, but no
 	// obfuscation port.
@@ -257,7 +257,7 @@ TEST(LugdunumNatTraversal, ParsesLiveIdChangeVectors)
 }
 
 // Active needs both the 24-byte form and the 0x1000 flag; they arrive in the same packet.
-TEST(LugdunumNatTraversal, CallbackIsActiveOnlyWithTheLongFormAndTheFlag)
+TEST(NatCallback, CallbackIsActiveOnlyWithTheLongFormAndTheFlag)
 {
 	const std::array<std::uint8_t, 24> mazingaB{ { 0x37,
 		0x6b,
@@ -309,7 +309,7 @@ TEST(LugdunumNatTraversal, CallbackIsActiveOnlyWithTheLongFormAndTheFlag)
 		ParseIdChangeFields(longFormWithoutFlag.data(), longFormWithoutFlag.size())));
 }
 
-TEST(LugdunumNatTraversal, HandlesIdChangeBoundarySizesAndLeavesExistingFieldsUnchanged)
+TEST(NatCallback, HandlesIdChangeBoundarySizesAndLeavesExistingFieldsUnchanged)
 {
 	const std::array<std::uint8_t, 24> full{ { 0x37,
 		0x6b,
@@ -364,7 +364,7 @@ TEST(LugdunumNatTraversal, HandlesIdChangeBoundarySizesAndLeavesExistingFieldsUn
 	ASSERT_EQUALS((std::uint32_t)0, at16.obfuscationPortTcp);
 }
 
-TEST(LugdunumNatTraversal, BuildsCallbackRequestPayload)
+TEST(NatCallback, BuildsCallbackRequestPayload)
 {
 	const CallbackRequest request{ 0x12345678, 0x9ABCDEF0 };
 	const std::array<std::uint8_t, 8> expected{ { 0x78, 0x56, 0x34, 0x12, 0xF0, 0xDE, 0xBC, 0x9A } };
@@ -377,7 +377,7 @@ TEST(LugdunumNatTraversal, BuildsCallbackRequestPayload)
 	ASSERT_TRUE(BuildCallbackRequest(zeroRequester) == expectedZero);
 }
 
-TEST(LugdunumNatTraversal, ParsesForwardedCallbackWithAndWithoutObfuscation)
+TEST(NatCallback, ParsesForwardedCallbackWithAndWithoutObfuscation)
 {
 	// 10 bytes: no obfuscation part. Requester ID 0 (may legitimately be unset).
 	const std::array<std::uint8_t, 10> bare{
@@ -442,50 +442,50 @@ CallbackRequestFacts ReadyCallbackFacts()
 }
 } // namespace
 
-TEST(LugdunumNatTraversal, RequestsCallbackOnlyWhenEveryPreconditionHolds)
+TEST(NatCallback, RequestsCallbackOnlyWhenEveryPreconditionHolds)
 {
 	const CallbackRequestFacts facts = ReadyCallbackFacts();
-	ASSERT_TRUE(ShouldRequestLugdunumNatCallback(facts));
+	ASSERT_TRUE(ShouldRequestNatCallback(facts));
 
-	// The runtime setting (amule.conf's LugdunumNatCallback) defaults to off and overrides every
+	// The runtime setting (amule.conf's NatCallback) defaults to off and overrides every
 	// other precondition.
 	CallbackRequestFacts settingOff = facts;
 	settingOff.settingEnabled = false;
-	ASSERT_FALSE(ShouldRequestLugdunumNatCallback(settingOff));
+	ASSERT_FALSE(ShouldRequestNatCallback(settingOff));
 
 	// Either side being HighID means no callback is needed/possible this way.
 	CallbackRequestFacts highIdSource = facts;
 	highIdSource.sourceId = 20000000;
-	ASSERT_FALSE(ShouldRequestLugdunumNatCallback(highIdSource));
+	ASSERT_FALSE(ShouldRequestNatCallback(highIdSource));
 
 	CallbackRequestFacts highIdUs = facts;
 	highIdUs.ourId = 20000000;
-	ASSERT_FALSE(ShouldRequestLugdunumNatCallback(highIdUs));
+	ASSERT_FALSE(ShouldRequestNatCallback(highIdUs));
 
 	// Different server, or a server that never answered the opt-in: no send.
 	CallbackRequestFacts differentServer = facts;
 	differentServer.sameServer = false;
-	ASSERT_FALSE(ShouldRequestLugdunumNatCallback(differentServer));
+	ASSERT_FALSE(ShouldRequestNatCallback(differentServer));
 
 	CallbackRequestFacts notCapable = facts;
 	notCapable.serverCallbackCapable = false;
-	ASSERT_FALSE(ShouldRequestLugdunumNatCallback(notCapable));
+	ASSERT_FALSE(ShouldRequestNatCallback(notCapable));
 
 	// Each server-way crypto precondition is independently required (S5).
 	CallbackRequestFacts noCryptLayer = facts;
 	noCryptLayer.serverCryptLayerUdpEnabled = false;
-	ASSERT_FALSE(ShouldRequestLugdunumNatCallback(noCryptLayer));
+	ASSERT_FALSE(ShouldRequestNatCallback(noCryptLayer));
 
 	CallbackRequestFacts noServerKey = facts;
 	noServerKey.serverKeyUdp = 0;
-	ASSERT_FALSE(ShouldRequestLugdunumNatCallback(noServerKey));
+	ASSERT_FALSE(ShouldRequestNatCallback(noServerKey));
 
 	CallbackRequestFacts noObfuscation = facts;
 	noObfuscation.serverSupportsObfuscationUdp = false;
-	ASSERT_FALSE(ShouldRequestLugdunumNatCallback(noObfuscation));
+	ASSERT_FALSE(ShouldRequestNatCallback(noObfuscation));
 }
 
-TEST(LugdunumNatTraversal, NeverRequestsACallbackForAnEvenLowIdTarget)
+TEST(NatCallback, NeverRequestsACallbackForAnEvenLowIdTarget)
 {
 	CallbackRequestFacts facts;
 	facts.ourId = 101;
@@ -496,15 +496,15 @@ TEST(LugdunumNatTraversal, NeverRequestsACallbackForAnEvenLowIdTarget)
 	facts.serverKeyUdp = 42;
 	facts.serverSupportsObfuscationUdp = true;
 	facts.settingEnabled = true;
-	ASSERT_TRUE(ShouldRequestLugdunumNatCallback(facts));
+	ASSERT_TRUE(ShouldRequestNatCallback(facts));
 
 	// An even LowID means "not capable" on Lugdunum and on ed2k-server alike.
 	CallbackRequestFacts evenTarget = facts;
 	evenTarget.sourceId = 200;
-	ASSERT_FALSE(ShouldRequestLugdunumNatCallback(evenTarget));
+	ASSERT_FALSE(ShouldRequestNatCallback(evenTarget));
 }
 
-TEST(LugdunumNatTraversal, RecognisesServerWayDatagramsOnlyFromACapableCurrentServer)
+TEST(NatCallback, RecognisesServerWayDatagramsOnlyFromACapableCurrentServer)
 {
 	ServerWayDatagramFacts facts;
 	facts.sourceIp = 0x0100007F; // matches
@@ -525,7 +525,7 @@ TEST(LugdunumNatTraversal, RecognisesServerWayDatagramsOnlyFromACapableCurrentSe
 	ASSERT_FALSE(IsServerWayDatagramFromOurServer(notCapable));
 }
 
-TEST(LugdunumNatTraversal, KeepsLowIdServerSourcesOnlyFromOurOwnCapableServer)
+TEST(NatCallback, KeepsLowIdServerSourcesOnlyFromOurOwnCapableServer)
 {
 	LowIdServerSourceFacts facts;
 	facts.originIsLocalServer = true;
@@ -535,7 +535,7 @@ TEST(LugdunumNatTraversal, KeepsLowIdServerSourcesOnlyFromOurOwnCapableServer)
 	facts.settingEnabled = true;
 	ASSERT_TRUE(ShouldKeepLowIdServerSource(facts));
 
-	// The runtime setting (amule.conf's LugdunumNatCallback) defaults to off: with it off, a kept
+	// The runtime setting (amule.conf's NatCallback) defaults to off: with it off, a kept
 	// source could never be answered.
 	LowIdServerSourceFacts settingOff = facts;
 	settingOff.settingEnabled = false;
@@ -564,7 +564,7 @@ TEST(LugdunumNatTraversal, KeepsLowIdServerSourcesOnlyFromOurOwnCapableServer)
 	ASSERT_FALSE(ShouldKeepLowIdServerSource(notCapable));
 }
 
-TEST(LugdunumNatTraversal, ReverseCallbackStillDialsButCannotStartReciprocalRequest)
+TEST(NatCallback, ReverseCallbackStillDialsButCannotStartReciprocalRequest)
 {
 	ForwardedCallback callback;
 	callback.ok = true;
@@ -585,7 +585,7 @@ TEST(LugdunumNatTraversal, ReverseCallbackStillDialsButCannotStartReciprocalRequ
 	ASSERT_FALSE(ShouldDialForwardedCallback(callback, true, true));
 }
 
-TEST(LugdunumNatTraversal, CallbackDialKeepsObservedEndpointOutOfPeerId)
+TEST(NatCallback, CallbackDialKeepsObservedEndpointOutOfPeerId)
 {
 	ForwardedCallback callback;
 	callback.ok = true;
@@ -601,7 +601,7 @@ TEST(LugdunumNatTraversal, CallbackDialKeepsObservedEndpointOutOfPeerId)
 	ASSERT_EQUALS(callback.seenUdpPort, target.udpPort);
 }
 
-TEST(LugdunumNatTraversal, CallbackFailureCooldownExpiresAfterTenMinutesAndEndpointChangesBypass)
+TEST(NatCallback, CallbackFailureCooldownExpiresAfterTenMinutesAndEndpointChangesBypass)
 {
 	CallbackFailureMemory failures;
 	const CallbackFailureKey key{ 0x0A000001, 4661, 0x12345678, 0xC0000201, 4662 };
@@ -621,7 +621,7 @@ TEST(LugdunumNatTraversal, CallbackFailureCooldownExpiresAfterTenMinutesAndEndpo
 	ASSERT_FALSE(failures.IsCoolingDown(otherServer, failedAt + 1));
 }
 
-TEST(LugdunumNatTraversal, SuccessfulCallbackHelloClearsOnlyTheMatchingPeerFailure)
+TEST(NatCallback, SuccessfulCallbackHelloClearsOnlyTheMatchingPeerFailure)
 {
 	CallbackFailureMemory failures;
 	const CallbackFailureKey key{ 0x0A000001, 4661, 0x12345678, 0xC0000201, 4662 };
@@ -647,7 +647,7 @@ TEST(LugdunumNatTraversal, SuccessfulCallbackHelloClearsOnlyTheMatchingPeerFailu
 	ASSERT_TRUE(ClearCallbackFailureAfterHello(reverseCallback, 0x87654321, [](const auto &) {}));
 }
 
-TEST(LugdunumNatTraversal, ReverseCallbackFailureMemoryFallsBackToObservedEndpoint)
+TEST(NatCallback, ReverseCallbackFailureMemoryFallsBackToObservedEndpoint)
 {
 	CallbackFailureMemory failures;
 	const CallbackFailureKey key{ 0x0A000001, 4661, 0, 0xC0000201, 4662 };
@@ -659,7 +659,7 @@ TEST(LugdunumNatTraversal, ReverseCallbackFailureMemoryFallsBackToObservedEndpoi
 	ASSERT_FALSE(failures.IsCoolingDown(changedEndpoint, 101));
 }
 
-TEST(LugdunumNatTraversal, DispatchAndFailureActionsUseInjectedOperations)
+TEST(NatCallback, DispatchAndFailureActionsUseInjectedOperations)
 {
 	ForwardedCallback tcpCallback;
 	tcpCallback.ok = true;
@@ -710,7 +710,7 @@ TEST(LugdunumNatTraversal, DispatchAndFailureActionsUseInjectedOperations)
 	ASSERT_EQUALS(requesterKey.requesterId, requestedId);
 }
 
-TEST(LugdunumNatTraversal, FailedCallbackAttemptKeepsSourceRetryableThroughApplicationSeam)
+TEST(NatCallback, FailedCallbackAttemptKeepsSourceRetryableThroughApplicationSeam)
 {
 	const CallbackFailureKey key{ 0x0A000001, 4661, 0x12345678, 0xC0000201, 4662 };
 	CallbackFailureMemory failures;
@@ -766,7 +766,7 @@ TEST(LugdunumNatTraversal, FailedCallbackAttemptKeepsSourceRetryableThroughAppli
 	ASSERT_EQUALS(2, callbackRequests);
 }
 
-TEST(LugdunumNatTraversal, ForwardedCallbackGuardDeduplicatesAndBoundsActions)
+TEST(NatCallback, ForwardedCallbackGuardDeduplicatesAndBoundsActions)
 {
 	ForwardedCallbackActionGuard guard;
 	const CallbackFailureKey key{ 0x0A000001, 4661, 0x12345678, 0xC0000201, 4662 };
@@ -786,33 +786,33 @@ TEST(LugdunumNatTraversal, ForwardedCallbackGuardDeduplicatesAndBoundsActions)
 	ASSERT_TRUE(guard.Admit(distinct, 100 + ForwardedCallbackActionGuard::ActionWindowMs));
 }
 
-TEST(LugdunumNatTraversal, ACallbackHeldBackOnlyByTheMissingKeyAwaitsIt)
+TEST(NatCallback, ACallbackHeldBackOnlyByTheMissingKeyAwaitsIt)
 {
 	CallbackRequestFacts facts = ReadyCallbackFacts();
 	facts.serverKeyUdp = 0;
-	ASSERT_TRUE(LugdunumNatCallbackAwaitsServerKey(facts));
+	ASSERT_TRUE(NatCallbackAwaitsServerKey(facts));
 
 	CallbackRequestFacts keyed = facts;
 	keyed.serverKeyUdp = 42;
-	ASSERT_FALSE(LugdunumNatCallbackAwaitsServerKey(keyed));
+	ASSERT_FALSE(NatCallbackAwaitsServerKey(keyed));
 
 	CallbackRequestFacts settingOff = facts;
 	settingOff.settingEnabled = false;
-	ASSERT_FALSE(LugdunumNatCallbackAwaitsServerKey(settingOff));
+	ASSERT_FALSE(NatCallbackAwaitsServerKey(settingOff));
 
 	CallbackRequestFacts otherServer = facts;
 	otherServer.sameServer = false;
-	ASSERT_FALSE(LugdunumNatCallbackAwaitsServerKey(otherServer));
+	ASSERT_FALSE(NatCallbackAwaitsServerKey(otherServer));
 
 	CallbackRequestFacts evenSource = facts;
 	evenSource.sourceId = 200;
-	ASSERT_FALSE(LugdunumNatCallbackAwaitsServerKey(evenSource));
+	ASSERT_FALSE(NatCallbackAwaitsServerKey(evenSource));
 
 	CallbackRequestFacts cryptOff = facts;
 	cryptOff.serverCryptLayerUdpEnabled = false;
-	ASSERT_FALSE(LugdunumNatCallbackAwaitsServerKey(cryptOff));
+	ASSERT_FALSE(NatCallbackAwaitsServerKey(cryptOff));
 
 	CallbackRequestFacts noObfuscation = facts;
 	noObfuscation.serverSupportsObfuscationUdp = false;
-	ASSERT_FALSE(LugdunumNatCallbackAwaitsServerKey(noObfuscation));
+	ASSERT_FALSE(NatCallbackAwaitsServerKey(noObfuscation));
 }

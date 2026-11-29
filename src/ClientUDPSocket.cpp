@@ -74,15 +74,15 @@
 #include "IPFilter.h" // Needed for IsFiltered
 #endif
 #ifdef ENABLE_NATT_SERVER_COORDINATION
-#include "LugdunumNatTraversal.h"   // Needed for IsServerWayDatagramFromOurServer, ParseForwardedCallback
-#include "LugdunumNatCallbackLog.h" // Needed for LogForwardedCallback
-#include "ServerConnect.h"          // Needed for CServerConnect
-#include "Server.h"                 // Needed for CServer, and transitively OP_NAT_CALLBACKREQUESTED_UDP
-#include "ServerList.h"             // Needed for theApp->serverlist->GetServerByAddress
-#include "NatServerHolePunch.h"     // Needed for expected punch endpoints
-#include "ClientRef.h"              // Needed for a safe temporary dial client
-#include "ListenSocket.h"           // Needed for TooManySockets
-#include "UdpObfuscationPolicy.h"   // Needed for ServerUdpReceiveKeys
+#include "NatCallback.h"          // Needed for IsServerWayDatagramFromOurServer, ParseForwardedCallback
+#include "NatCallbackLog.h"       // Needed for LogForwardedCallback
+#include "ServerConnect.h"        // Needed for CServerConnect
+#include "Server.h"               // Needed for CServer, and transitively OP_NAT_CALLBACKREQUESTED_UDP
+#include "ServerList.h"           // Needed for theApp->serverlist->GetServerByAddress
+#include "NatServerHolePunch.h"   // Needed for expected punch endpoints
+#include "ClientRef.h"            // Needed for a safe temporary dial client
+#include "ListenSocket.h"         // Needed for TooManySockets
+#include "UdpObfuscationPolicy.h" // Needed for ServerUdpReceiveKeys
 #endif
 
 //
@@ -611,7 +611,7 @@ void CClientUDPSocket::TickUtp()
 {
 	wxASSERT(wxIsMainThread());
 #ifdef ENABLE_NATT_SERVER_COORDINATION
-	TickLugdunumCallbackRendezvous();
+	TickNatCallbackCallbackRendezvous();
 	TickKadRendezvous(::GetTickCount64());
 #endif
 	m_utp.Tick();
@@ -917,10 +917,8 @@ bool CClientUDPSocket::TryProcessServerWayNatCallback(uint32 ip, uint8_t *buffer
 		return false;
 	}
 	// Before the server-list lookup, which scans the list: this runs for every client datagram.
-	const LugdunumNatTraversal::ServerWayDatagramFacts facts{
-		ip, server->GetIP(), server->IsLugdunumNatCallbackActive()
-	};
-	if (!LugdunumNatTraversal::IsServerWayDatagramFromOurServer(facts)) {
+	const NatCallback::ServerWayDatagramFacts facts{ ip, server->GetIP(), server->IsNatCallbackActive() };
+	if (!NatCallback::IsServerWayDatagramFromOurServer(facts)) {
 		return false;
 	}
 	// The server UDP fields are updated on the server-list entry, not on cur_server's snapshot.
@@ -951,11 +949,11 @@ bool CClientUDPSocket::TryProcessServerWayNatCallback(uint32 ip, uint8_t *buffer
 		return true;
 	}
 
-	const LugdunumNatTraversal::ForwardedCallback callback =
-		LugdunumNatTraversal::ParseForwardedCallback(decrypted + 2, decryptedLen - 2);
-	LugdunumNatTraversal::DispatchForwardedCallback(
-		callback, [this](const LugdunumNatTraversal::ForwardedCallback &forwarded) {
-			LugdunumNatTraversal::LogForwardedCallback(
+	const NatCallback::ForwardedCallback callback =
+		NatCallback::ParseForwardedCallback(decrypted + 2, decryptedLen - 2);
+	NatCallback::DispatchForwardedCallback(
+		callback, [this](const NatCallback::ForwardedCallback &forwarded) {
+			NatCallback::LogForwardedCallback(
 				logClientUDP, "OP_NAT_CALLBACKREQUESTED_UDP", forwarded);
 #ifdef AMULE_UTP_TRANSPORT
 			// Requester ID 0 means a cross-server wake on a wake-keepalive server, sent by UDP
@@ -965,7 +963,7 @@ bool CClientUDPSocket::TryProcessServerWayNatCallback(uint32 ip, uint8_t *buffer
 				theApp->serverconnect->IsWakeKeepaliveActive()) {
 				AnswerWakeWithKeepalive(forwarded);
 			} else {
-				DialLugdunumNatCallbackPeer(forwarded);
+				DialNatCallbackPeer(forwarded);
 			}
 #endif
 		});
@@ -1661,30 +1659,29 @@ bool CClientUDPSocket::DialLowIdHolePunchPeer(uint32 ip,
 	return started;
 }
 
-bool CClientUDPSocket::IsLugdunumNatCallbackCoolingDown(const LugdunumNatTraversal::CallbackFailureKey &key)
+bool CClientUDPSocket::IsNatCallbackCoolingDown(const NatCallback::CallbackFailureKey &key)
 {
-	return m_lugdunumCallbackFailures.IsCoolingDown(key, ::GetTickCount64());
+	return m_natCallbackFailures.IsCoolingDown(key, ::GetTickCount64());
 }
 
-void CClientUDPSocket::RecordLugdunumNatCallbackFailure(const LugdunumNatTraversal::CallbackFailureKey &key)
+void CClientUDPSocket::RecordNatCallbackFailure(const NatCallback::CallbackFailureKey &key)
 {
-	m_lugdunumCallbackFailures.RecordFailure(key, ::GetTickCount64());
+	m_natCallbackFailures.RecordFailure(key, ::GetTickCount64());
 }
 
-void CClientUDPSocket::ClearLugdunumNatCallbackFailure(const LugdunumNatTraversal::CallbackFailureKey &key)
+void CClientUDPSocket::ClearNatCallbackFailure(const NatCallback::CallbackFailureKey &key)
 {
-	m_lugdunumCallbackFailures.Clear(key);
+	m_natCallbackFailures.Clear(key);
 }
 
-bool CClientUDPSocket::IsLugdunumCallbackRendezvousActive(
-	const LugdunumNatTraversal::CallbackFailureKey &key) const
+bool CClientUDPSocket::IsNatCallbackRendezvousActive(const NatCallback::CallbackFailureKey &key) const
 {
-	return m_lugdunumCallbackRendezvous.IsActive(key);
+	return m_natCallbackRendezvous.IsActive(key);
 }
 
-void CClientUDPSocket::CompleteLugdunumCallbackRendezvous(const LugdunumNatTraversal::CallbackFailureKey &key)
+void CClientUDPSocket::CompleteNatCallbackRendezvous(const NatCallback::CallbackFailureKey &key)
 {
-	m_lugdunumCallbackRendezvous.Complete(key);
+	m_natCallbackRendezvous.Complete(key);
 }
 
 void CClientUDPSocket::NoteRendezvousAttempt(NatServerHolePunch::RendezvousPath path,
@@ -1703,8 +1700,8 @@ void CClientUDPSocket::NoteRendezvousAttempt(NatServerHolePunch::RendezvousPath 
 	case NatServerHolePunch::RendezvousPath::ServerPunch:
 		theStats::AddServerHolePunchAttempt();
 		break;
-	case NatServerHolePunch::RendezvousPath::LugdunumCallback:
-		theStats::AddLugdunumCallbackAttempt();
+	case NatServerHolePunch::RendezvousPath::NatCallback:
+		theStats::AddNatCallbackAttempt();
 		break;
 	case NatServerHolePunch::RendezvousPath::KadBuddy:
 		// Counted as buddy.own.rendezvous.accepted by the handler, which also counts the drops.
@@ -1715,12 +1712,12 @@ void CClientUDPSocket::NoteRendezvousAttempt(NatServerHolePunch::RendezvousPath 
 	}
 }
 
-void CClientUDPSocket::NoteLugdunumCallbackRequested(uint32 targetId)
+void CClientUDPSocket::NoteNatCallbackRequested(uint32 targetId)
 {
 	m_requestedCallbackTargets.Note(targetId, ::GetTickCount64());
 }
 
-bool CClientUDPSocket::AwaitsLugdunumReverseCallback(uint32 targetId) const
+bool CClientUDPSocket::AwaitsReverseNatCallback(uint32 targetId) const
 {
 	return m_requestedCallbackTargets.Awaits(targetId, ::GetTickCount64());
 }
@@ -1813,7 +1810,7 @@ bool CClientUDPSocket::TryProcessForeignNatCallback(uint32 ip, uint8_t *buffer, 
 	StartLowIdHolePunchSchedule(targetIP,
 		answer->targetUdpPort,
 		now,
-		NatServerHolePunch::RendezvousPath::LugdunumCallback,
+		NatServerHolePunch::RendezvousPath::NatCallback,
 		answer->targetHash);
 	const NatServerHolePunch::VouchedPeer peer{ answer->targetHash,
 		static_cast<std::uint8_t>(answer->crypt & 0x07) };
@@ -1847,8 +1844,8 @@ bool CClientUDPSocket::NoteRendezvousHello(uint32 ip, const std::array<std::uint
 	case NatServerHolePunch::RendezvousPath::ServerPunch:
 		theStats::AddServerHolePunchSuccess();
 		break;
-	case NatServerHolePunch::RendezvousPath::LugdunumCallback:
-		theStats::AddLugdunumCallbackSuccess();
+	case NatServerHolePunch::RendezvousPath::NatCallback:
+		theStats::AddNatCallbackSuccess();
 		break;
 	case NatServerHolePunch::RendezvousPath::KadBuddy:
 		++theApp->clientlist->GetBuddyStats().own.rendezvous.connected;
@@ -1860,10 +1857,9 @@ bool CClientUDPSocket::NoteRendezvousHello(uint32 ip, const std::array<std::uint
 	return true;
 }
 
-LugdunumNatTraversal::ERequestSend CClientUDPSocket::SendLugdunumNatCallbackRequest(
-	const LugdunumNatTraversal::CallbackFailureKey &key)
+NatCallback::ERequestSend CClientUDPSocket::SendNatCallbackRequest(const NatCallback::CallbackFailureKey &key)
 {
-	using LugdunumNatTraversal::ERequestSend;
+	using NatCallback::ERequestSend;
 	if (theApp->serverconnect == nullptr || !Ok()) {
 		return ERequestSend::NotSent;
 	}
@@ -1876,24 +1872,23 @@ LugdunumNatTraversal::ERequestSend CClientUDPSocket::SendLugdunumNatCallbackRequ
 	if (serverListEntry == nullptr) {
 		return ERequestSend::NotSent;
 	}
-	const LugdunumNatTraversal::CallbackRequestFacts facts{ theApp->serverconnect->GetClientID(),
+	const NatCallback::CallbackRequestFacts facts{ theApp->serverconnect->GetClientID(),
 		key.requesterId,
 		server->GetIP() == key.serverIp && server->GetPort() == key.serverPort,
-		server->IsLugdunumNatCallbackActive(),
+		server->IsNatCallbackActive(),
 		thePrefs::IsServerCryptLayerUDPEnabled(),
 		serverListEntry->GetServerKeyUDP(),
 		serverListEntry->SupportsObfuscationUDP(),
-		thePrefs::IsLugdunumNatCallbackEnabled() };
-	if (!LugdunumNatTraversal::ShouldRequestLugdunumNatCallback(facts)) {
+		thePrefs::IsNatCallbackEnabled() };
+	if (!NatCallback::ShouldRequestNatCallback(facts)) {
 		return ERequestSend::NotSent;
 	}
 	// A reverse may take the slots our own requests leave free.
-	if (!theApp->serverconnect->LugdunumRequestPacer().TryTake(::GetTickCount64())) {
+	if (!theApp->serverconnect->NatCallbackRequestPacer().TryTake(::GetTickCount64())) {
 		return ERequestSend::Paced;
 	}
-	const LugdunumNatTraversal::CallbackRequest request{ key.requesterId,
-		theApp->serverconnect->GetClientID() };
-	const auto payload = LugdunumNatTraversal::BuildCallbackRequest(request);
+	const NatCallback::CallbackRequest request{ key.requesterId, theApp->serverconnect->GetClientID() };
+	const auto payload = NatCallback::BuildCallbackRequest(request);
 	CMemFile data(payload.data(), payload.size());
 	CPacket *packet = new CPacket(data, OP_EDONKEYPROT, OP_NAT_CALLBACKREQUEST);
 	AddDebugLogLineN(logClientUDP,
@@ -1906,18 +1901,17 @@ LugdunumNatTraversal::ERequestSend CClientUDPSocket::SendLugdunumNatCallbackRequ
 	return ERequestSend::Sent;
 }
 
-void CClientUDPSocket::TickLugdunumCallbackRendezvous()
+void CClientUDPSocket::TickNatCallbackCallbackRendezvous()
 {
 	// A reverse the pacer held back goes with the next free slot; a ready pacer is checked first,
 	// so a waiting reverse looks no server up.
 	CServerConnect *connect = theApp->serverconnect;
-	for (const LugdunumNatTraversal::CallbackFailureKey &key :
-		m_lugdunumCallbackRendezvous.OwedReverses()) {
-		if (connect == nullptr || !connect->LugdunumRequestPacer().Ready(::GetTickCount64())) {
+	for (const NatCallback::CallbackFailureKey &key : m_natCallbackRendezvous.OwedReverses()) {
+		if (connect == nullptr || !connect->NatCallbackRequestPacer().Ready(::GetTickCount64())) {
 			break;
 		}
-		if (SendLugdunumNatCallbackRequest(key) != LugdunumNatTraversal::ERequestSend::Paced) {
-			m_lugdunumCallbackRendezvous.SettleReverse(key);
+		if (SendNatCallbackRequest(key) != NatCallback::ERequestSend::Paced) {
+			m_natCallbackRendezvous.SettleReverse(key);
 		}
 	}
 	const auto scheduled = [this](uint32 ip, uint16 udpPort) {
@@ -1925,8 +1919,8 @@ void CClientUDPSocket::TickLugdunumCallbackRendezvous()
 		PokeUInt32(peerIP.data(), ip);
 		return m_lowIdHolePunchSchedules.Runs(peerIP, udpPort);
 	};
-	for (const LugdunumNatTraversal::CallbackRendezvousAction &action :
-		m_lugdunumCallbackRendezvous.Tick(::GetTickCount64(), scheduled)) {
+	for (const NatCallback::CallbackRendezvousAction &action :
+		m_natCallbackRendezvous.Tick(::GetTickCount64(), scheduled)) {
 		if (Ok()) {
 			CPacket *punch = new CPacket(OP_HOLEPUNCH, 0, OP_EMULEPROT);
 			theStats::AddUpOverheadOther(punch->GetPacketSize());
@@ -1935,7 +1929,7 @@ void CClientUDPSocket::TickLugdunumCallbackRendezvous()
 	}
 }
 
-void CClientUDPSocket::HandleForwardedCallback(const LugdunumNatTraversal::ForwardedCallback &callback)
+void CClientUDPSocket::HandleForwardedCallback(const NatCallback::ForwardedCallback &callback)
 {
 	CServerConnect *connect = theApp->serverconnect;
 	const CServer *server = connect != nullptr ? connect->GetCurrentServer() : nullptr;
@@ -1945,18 +1939,17 @@ void CClientUDPSocket::HandleForwardedCallback(const LugdunumNatTraversal::Forwa
 			server->SupportsLowIdHolePunch())) {
 		AnswerWakeWithKeepalive(callback);
 	} else {
-		DialLugdunumNatCallbackPeer(callback);
+		DialNatCallbackPeer(callback);
 	}
 }
 
-bool CClientUDPSocket::AnswerWakeWithKeepalive(const LugdunumNatTraversal::ForwardedCallback &callback)
+bool CClientUDPSocket::AnswerWakeWithKeepalive(const NatCallback::ForwardedCallback &callback)
 {
 	CServerConnect *connect = theApp->serverconnect;
 	CServer *server = connect->GetCurrentServer();
 	if (server == nullptr ||
-		!LugdunumNatTraversal::ShouldDialForwardedCallback(callback,
-			server->IsLugdunumNatCallbackActive(),
-			thePrefs::IsLugdunumNatCallbackEnabled()) ||
+		!NatCallback::ShouldDialForwardedCallback(
+			callback, server->IsNatCallbackActive(), thePrefs::IsNatCallbackEnabled()) ||
 		!Ok() || !m_utp.IsAvailable() || !IsRendezvousPeerAllowed(callback.seenIp)) {
 		return false;
 	}
@@ -1971,8 +1964,7 @@ bool CClientUDPSocket::AnswerWakeWithKeepalive(const LugdunumNatTraversal::Forwa
 	if (!connect->LowIdHolePunchActionLimiter().Admit(now)) {
 		return false;
 	}
-	const LugdunumNatTraversal::CallbackDialTarget target =
-		LugdunumNatTraversal::BuildCallbackDialTarget(callback);
+	const NatCallback::CallbackDialTarget target = NatCallback::BuildCallbackDialTarget(callback);
 	ExpectNatTPeer(target.ip, target.udpPort, callback.hasObfuscation ? &callback.userHash : nullptr);
 	// Punch now and refresh our port; the dial waits for the 0x61's role, as on any wake-keepalive
 	// server, and no reverse callback is needed when the 0x61 gives both sides the endpoints.
@@ -1980,8 +1972,7 @@ bool CClientUDPSocket::AnswerWakeWithKeepalive(const LugdunumNatTraversal::Forwa
 	if (callback.requesterId == 0) {
 		// A cross-server requester dials us and no 0x61 follows: its hello is this rendezvous's
 		// success.
-		NoteRendezvousAttempt(
-			NatServerHolePunch::RendezvousPath::LugdunumCallback, target.ip, nullptr);
+		NoteRendezvousAttempt(NatServerHolePunch::RendezvousPath::NatCallback, target.ip, nullptr);
 	}
 	connect->StartWakeKeepalives();
 	NatServerHolePunch::IPv4 targetIP{};
@@ -1999,38 +1990,34 @@ bool CClientUDPSocket::AnswerWakeWithKeepalive(const LugdunumNatTraversal::Forwa
 	return true;
 }
 
-bool CClientUDPSocket::DialLugdunumNatCallbackPeer(const LugdunumNatTraversal::ForwardedCallback &callback)
+bool CClientUDPSocket::DialNatCallbackPeer(const NatCallback::ForwardedCallback &callback)
 {
 	CServerConnect *connect = theApp->serverconnect;
 	CServer *server = connect != nullptr ? connect->GetCurrentServer() : nullptr;
 	if (server == nullptr || !connect->IsConnected()) {
 		return false;
 	}
-	if (!LugdunumNatTraversal::ShouldDialForwardedCallback(callback,
-		    server->IsLugdunumNatCallbackActive(),
-		    thePrefs::IsLugdunumNatCallbackEnabled()) ||
+	if (!NatCallback::ShouldDialForwardedCallback(
+		    callback, server->IsNatCallbackActive(), thePrefs::IsNatCallbackEnabled()) ||
 		!Ok() || !m_utp.IsAvailable() || !IsRendezvousPeerAllowed(callback.seenIp) ||
 		theApp->listensocket->TooManySockets()) {
 		return false;
 	}
 
 	// The forwarded endpoint is a route hint, not an identity; OP_HELLO supplies the peer ID.
-	const LugdunumNatTraversal::CallbackDialTarget target =
-		LugdunumNatTraversal::BuildCallbackDialTarget(callback);
-	const LugdunumNatTraversal::CallbackFailureKey failureKey{
+	const NatCallback::CallbackDialTarget target = NatCallback::BuildCallbackDialTarget(callback);
+	const NatCallback::CallbackFailureKey failureKey{
 		server->GetIP(), server->GetPort(), callback.requesterId, target.ip, target.udpPort
 	};
-	const LugdunumNatTraversal::EForwardedCallbackAction action =
-		LugdunumNatTraversal::ChooseForwardedCallbackAction(
-			m_lugdunumCallbackRendezvous.IsActive(failureKey),
-			IsLugdunumNatCallbackCoolingDown(failureKey));
-	if (action == LugdunumNatTraversal::EForwardedCallbackAction::Ignore ||
-		!m_lugdunumCallbackActions.Admit(failureKey, ::GetTickCount64())) {
+	const NatCallback::EForwardedCallbackAction action = NatCallback::ChooseForwardedCallbackAction(
+		m_natCallbackRendezvous.IsActive(failureKey), IsNatCallbackCoolingDown(failureKey));
+	if (action == NatCallback::EForwardedCallbackAction::Ignore ||
+		!m_natCallbackActions.Admit(failureKey, ::GetTickCount64())) {
 		return false;
 	}
 	ExpectNatTPeer(target.ip, target.udpPort, callback.hasObfuscation ? &callback.userHash : nullptr);
-	if (action == LugdunumNatTraversal::EForwardedCallbackAction::RepeatReverse) {
-		RepeatLugdunumReverseCallback(failureKey);
+	if (action == NatCallback::EForwardedCallbackAction::RepeatReverse) {
+		RepeatReverseNatCallback(failureKey);
 		return false;
 	}
 	// Punched before the dial, as on the other paths. This replaces the schedule of a wake that no
@@ -2045,7 +2032,7 @@ bool CClientUDPSocket::DialLugdunumNatCallbackPeer(const LugdunumNatTraversal::F
 	StartLowIdHolePunchSchedule(targetIP,
 		target.udpPort,
 		::GetTickCount64(),
-		NatServerHolePunch::RendezvousPath::LugdunumCallback,
+		NatServerHolePunch::RendezvousPath::NatCallback,
 		vouched,
 		{},
 		m_lowIdHolePunchSchedules.TransferableSweep(targetIP, target.udpPort));
@@ -2060,34 +2047,31 @@ bool CClientUDPSocket::DialLugdunumNatCallbackPeer(const LugdunumNatTraversal::F
 		client->SetConnectOptions(callback.obfuscationSettings, true, false);
 	}
 	theApp->clientlist->AddClient(client);
-	CClientRef ref{ client CLIENT_DEBUGSTRING("Lugdunum callback dial") };
+	CClientRef ref{ client CLIENT_DEBUGSTRING("NAT callback dial") };
 	client->SetUDPPort(target.udpPort);
 	client->MarkLowIdHolePunchDial();
 	const bool ownRequest = m_requestedCallbackTargets.Take(callback.requesterId, ::GetTickCount64());
-	client->MarkLugdunumCallbackDial(failureKey, ownRequest);
+	client->MarkNatCallbackCallbackDial(failureKey, ownRequest);
 	if (!ownRequest) {
-		client->NoteCallbackAnswer(EConnectionOpener::AnswerLugdunumCallback);
+		client->NoteCallbackAnswer(EConnectionOpener::AnswerNatCallback);
 	}
 	// A reverse callback for our own request still records the rendezvous, for its success, but
 	// the request already counted the attempt.
-	NoteRendezvousAttempt(NatServerHolePunch::RendezvousPath::LugdunumCallback,
+	NoteRendezvousAttempt(NatServerHolePunch::RendezvousPath::NatCallback,
 		target.ip,
 		callback.hasObfuscation ? &callback.userHash : nullptr,
 		!ownRequest);
-	const bool started = LugdunumNatTraversal::RunCallbackDialApplication(
+	const bool started = NatCallback::RunCallbackDialApplication(
 		failureKey,
 		[client]() { return client->TryServerVouchedLowIdUtpDial(); },
-		[this](const LugdunumNatTraversal::CallbackFailureKey &key) {
-			RecordLugdunumNatCallbackFailure(key);
-		},
+		[this](const NatCallback::CallbackFailureKey &key) { RecordNatCallbackFailure(key); },
 		[this, &failureKey, &target](std::uint32_t) {
 			// The requester's dial is now the only one. The rendezvous keeps our mapping open for
 			// it, owes a reverse the pacer holds back, and sends it again on a copy.
-			m_lugdunumCallbackRendezvous.Start(
+			m_natCallbackRendezvous.Start(
 				failureKey, target.ip, target.udpPort, ::GetTickCount64());
-			if (SendLugdunumNatCallbackRequest(failureKey) ==
-				LugdunumNatTraversal::ERequestSend::Paced) {
-				m_lugdunumCallbackRendezvous.OweReverse(failureKey);
+			if (SendNatCallbackRequest(failureKey) == NatCallback::ERequestSend::Paced) {
+				m_natCallbackRendezvous.OweReverse(failureKey);
 			}
 		},
 		[&ref]() {
@@ -2097,32 +2081,31 @@ bool CClientUDPSocket::DialLugdunumNatCallbackPeer(const LugdunumNatTraversal::F
 		},
 		ownRequest);
 	if (started) {
-		m_lugdunumCallbackRendezvous.Start(failureKey, target.ip, target.udpPort, ::GetTickCount64());
+		m_natCallbackRendezvous.Start(failureKey, target.ip, target.udpPort, ::GetTickCount64());
 		// After the dial, so our NAT already maps towards the requester when the server hands
 		// it our endpoint. Our first dial rarely gets through a NAT, so waiting gains nothing.
-		if (LugdunumNatTraversal::ShouldRequestReverseCallback(callback.requesterId, ownRequest) &&
-			SendLugdunumNatCallbackRequest(failureKey) ==
-				LugdunumNatTraversal::ERequestSend::Paced) {
-			m_lugdunumCallbackRendezvous.OweReverse(failureKey);
+		if (NatCallback::ShouldRequestReverseCallback(callback.requesterId, ownRequest) &&
+			SendNatCallbackRequest(failureKey) == NatCallback::ERequestSend::Paced) {
+			m_natCallbackRendezvous.OweReverse(failureKey);
 		}
 	}
 	return started;
 }
 
-void CClientUDPSocket::RepeatLugdunumReverseCallback(const LugdunumNatTraversal::CallbackFailureKey &key)
+void CClientUDPSocket::RepeatReverseNatCallback(const NatCallback::CallbackFailureKey &key)
 {
 	const bool ownRequest = m_requestedCallbackTargets.Take(key.requesterId, ::GetTickCount64());
-	if (!LugdunumNatTraversal::ShouldRequestReverseCallback(key.requesterId, ownRequest)) {
+	if (!NatCallback::ShouldRequestReverseCallback(key.requesterId, ownRequest)) {
 		return;
 	}
 	AddDebugLogLineN(logClientUDP,
-		CFormat("Lugdunum forward from requester %u while our rendezvous with it runs: no second "
+		CFormat("NAT callback forward from requester %u while our rendezvous with it runs: no second "
 			"dial, the reverse goes again") %
 			key.requesterId);
-	if (SendLugdunumNatCallbackRequest(key) == LugdunumNatTraversal::ERequestSend::Paced) {
-		m_lugdunumCallbackRendezvous.OweReverse(key);
+	if (SendNatCallbackRequest(key) == NatCallback::ERequestSend::Paced) {
+		m_natCallbackRendezvous.OweReverse(key);
 	} else {
-		m_lugdunumCallbackRendezvous.SettleReverse(key);
+		m_natCallbackRendezvous.SettleReverse(key);
 	}
 }
 

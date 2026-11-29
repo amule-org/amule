@@ -37,8 +37,8 @@
 #include "amuleIPV4Address.h" // Needed for amuleIPV4Address
 #include "Timer.h"            // Needed for CTimer
 #ifdef ENABLE_NATT_SERVER_COORDINATION
-#include "NatServerHolePunch.h"   // Needed for the 0x61 policy state
-#include "LugdunumNatTraversal.h" // Needed for ForwardedCallback in the pending wakes
+#include "NatServerHolePunch.h" // Needed for the 0x61 policy state
+#include "NatCallback.h"        // Needed for ForwardedCallback in the pending wakes
 #endif
 
 #include <map> // Needed for std::map
@@ -158,12 +158,15 @@ public:
 	CServer *ForeignCallbackServer(uint32 serverIp, uint16 serverPort);
 	//! Paces every OP_NAT_CALLBACKREQUEST to this server: our requests, their copies and our reverse
 	//! callbacks. A server counts them per requester, across all targets.
-	NatServerHolePunch::ServerRequestPacer &LugdunumRequestPacer() { return m_lugdunumRequestPacer; }
+	NatServerHolePunch::ServerRequestPacer &NatCallbackRequestPacer()
+	{
+		return m_natCallbackRequestPacer;
+	}
 	//! We announced the wake keepalive at login and this server waits for it, having also
-	//! answered our Lugdunum opt-in, whose 0x37 it wakes a target with.
+	//! answered our NAT callback opt-in, whose 0x37 it wakes a target with.
 	bool IsWakeKeepaliveActive();
 	//! 0x37 wakes answered with our keepalive, each waiting for the 0x61 that names its requester.
-	NatServerHolePunch::PendingWakeSet<LugdunumNatTraversal::ForwardedCallback> &PendingWakes()
+	NatServerHolePunch::PendingWakeSet<NatCallback::ForwardedCallback> &PendingWakes()
 	{
 		return m_pendingWakes;
 	}
@@ -173,7 +176,7 @@ public:
 	//! Dials back each punched peer whose delay ran out without a stream from it. Called about
 	//! once a second from CamuleApp::OnCoreTimer.
 	void ProcessLowIdHolePunchDialBacks();
-	//! Sends the due wake keepalives, and dials the Lugdunum way for each wake no 0x61 answered.
+	//! Sends the due wake keepalives, and dials the NAT callback way for each wake no 0x61 answered.
 	//! Called from every CamuleApp::OnCoreTimer tick, which the 0.5 s burst needs.
 	void ProcessPunchesAndWakes();
 #endif
@@ -243,10 +246,10 @@ private:
 	NatServerHolePunch::DuplicateInfoSuppressor m_lowIdHolePunchDuplicates;
 	NatServerHolePunch::ActionRateLimiter m_lowIdHolePunchActionLimiter;
 	NatServerHolePunch::ExpectedEndpointRegistry m_lowIdHolePunchExpectedEndpoints;
-	NatServerHolePunch::PendingWakeSet<LugdunumNatTraversal::ForwardedCallback> m_pendingWakes;
+	NatServerHolePunch::PendingWakeSet<NatCallback::ForwardedCallback> m_pendingWakes;
 	NatServerHolePunch::KeepaliveBurst m_holePunchKeepaliveBurst;
-	NatServerHolePunch::ServerRequestPacer m_lugdunumRequestPacer =
-		NatServerHolePunch::MakeLugdunumRequestPacer();
+	NatServerHolePunch::ServerRequestPacer m_natCallbackRequestPacer =
+		NatServerHolePunch::MakeNatCallbackRequestPacer();
 	bool m_holePunchKeepaliveAwaitsServerKey = false;
 	uint64 m_nextAwaitedServerKeyCheck = 0;
 	//! Sends the keepalive again, obfuscated, once the server's missing UDP key arrives.

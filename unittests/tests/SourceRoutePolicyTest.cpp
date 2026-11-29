@@ -426,7 +426,7 @@ TEST(SourceRoutePolicy, AContactRouteSurvivesItsPacking)
 		     EContactRouteReport::KadBuddy,
 		     EContactRouteReport::ForeignNatCallback,
 		     EContactRouteReport::ServerHolePunch,
-		     EContactRouteReport::LugdunumCallback }) {
+		     EContactRouteReport::NatCallback }) {
 		for (int flags = 0; flags < 16; ++flags) {
 			const bool unproven = (flags & 1) != 0;
 			const bool fallback = (flags & 2) != 0;
@@ -496,8 +496,8 @@ TEST(SourceRoutePolicy, AConnectionRouteFollowsWhoOpenedIt)
 		{ EConnectionOpener::AnswerKadCallback, EConnectionRoute::AnsweredKadCallback },
 		{ EConnectionOpener::AnswerDirectCallback, EConnectionRoute::AnsweredDirectCallback },
 		{ EConnectionOpener::HolePunchDial, EConnectionRoute::ServerHolePunch },
-		{ EConnectionOpener::LugdunumCallbackDial, EConnectionRoute::LugdunumCallback },
-		{ EConnectionOpener::AnswerLugdunumCallback, EConnectionRoute::AnsweredLugdunumCallback },
+		{ EConnectionOpener::NatCallbackDial, EConnectionRoute::NatCallback },
+		{ EConnectionOpener::AnswerNatCallback, EConnectionRoute::AnsweredNatCallback },
 		{ EConnectionOpener::KadRendezvousDial, EConnectionRoute::KadBuddyRendezvous },
 	};
 	for (const auto &entry : opened) {
@@ -512,7 +512,7 @@ TEST(SourceRoutePolicy, AConnectionRouteFollowsWhoOpenedIt)
 		{ EContactRouteReport::DirectUdpCallback, EConnectionRoute::DirectUdpCallback },
 		{ EContactRouteReport::ForeignNatCallback, EConnectionRoute::ForeignNatCallback },
 		{ EContactRouteReport::ServerHolePunch, EConnectionRoute::ServerHolePunch },
-		{ EContactRouteReport::LugdunumCallback, EConnectionRoute::LugdunumCallback },
+		{ EContactRouteReport::NatCallback, EConnectionRoute::NatCallback },
 		// Our dial was in flight, but the peer reached us first.
 		{ EContactRouteReport::Dial, EConnectionRoute::Inbound },
 		{ EContactRouteReport::None, EConnectionRoute::Inbound },
@@ -524,8 +524,8 @@ TEST(SourceRoutePolicy, AConnectionRouteFollowsWhoOpenedIt)
 
 	// A stream from a peer a rendezvous announced is that NAT-T meeting, named by our own step.
 	facts.opener = EConnectionOpener::AcceptedRendezvous;
-	facts.attempt = EContactRouteReport::LugdunumCallback;
-	ASSERT_TRUE(DecideConnectionRoute(facts) == EConnectionRoute::LugdunumCallback);
+	facts.attempt = EContactRouteReport::NatCallback;
+	ASSERT_TRUE(DecideConnectionRoute(facts) == EConnectionRoute::NatCallback);
 	facts.attempt = EContactRouteReport::ForeignNatCallback;
 	ASSERT_TRUE(DecideConnectionRoute(facts) == EConnectionRoute::ForeignNatCallback);
 	facts.attempt = EContactRouteReport::ServerHolePunch;
@@ -533,15 +533,15 @@ TEST(SourceRoutePolicy, AConnectionRouteFollowsWhoOpenedIt)
 	// The source of our Kad rendezvous dialled us on the punched path.
 	facts.attempt = EContactRouteReport::KadBuddy;
 	ASSERT_TRUE(DecideConnectionRoute(facts) == EConnectionRoute::KadBuddyRendezvous);
-	// Without a step of ours, we answered the peer's hole punch or Lugdunum callback.
+	// Without a step of ours, we answered the peer's hole punch or NAT callback.
 	facts.contactInFlight = false;
 	facts.attempt = EContactRouteReport::None;
 	ASSERT_TRUE(DecideConnectionRoute(facts) == EConnectionRoute::ServerHolePunch);
-	facts.opener = EConnectionOpener::AcceptedLugdunumRendezvous;
-	ASSERT_TRUE(DecideConnectionRoute(facts) == EConnectionRoute::AnsweredLugdunumCallback);
+	facts.opener = EConnectionOpener::AcceptedNatCallbackRendezvous;
+	ASSERT_TRUE(DecideConnectionRoute(facts) == EConnectionRoute::AnsweredNatCallback);
 	facts.contactInFlight = true;
-	facts.attempt = EContactRouteReport::LugdunumCallback;
-	ASSERT_TRUE(DecideConnectionRoute(facts) == EConnectionRoute::LugdunumCallback);
+	facts.attempt = EContactRouteReport::NatCallback;
+	ASSERT_TRUE(DecideConnectionRoute(facts) == EConnectionRoute::NatCallback);
 	// Our dial on a path our cross-server request opened is that request.
 	facts.opener = EConnectionOpener::HolePunchDial;
 	facts.attempt = EContactRouteReport::ForeignNatCallback;
@@ -571,11 +571,11 @@ TEST(SourceRoutePolicy, AnAnsweredCallbackNamesTheSocket)
 		    EConnectionOpener::Dial);
 	ASSERT_TRUE(ResolveConnectionOpener(EConnectionOpener::Dial, false, true, false) ==
 		    EConnectionOpener::HolePunchDial);
-	// A Lugdunum dial is a hole-punch dial too; the Lugdunum flag is the more specific one.
+	// A NAT callback dial is a hole-punch dial too; the NAT callback flag is the more specific one.
 	ASSERT_TRUE(ResolveConnectionOpener(EConnectionOpener::Dial, true, true, false) ==
-		    EConnectionOpener::LugdunumCallbackDial);
-	ASSERT_TRUE(ResolveConnectionOpener(EConnectionOpener::AnswerLugdunumCallback, true, true, false) ==
-		    EConnectionOpener::AnswerLugdunumCallback);
+		    EConnectionOpener::NatCallbackDial);
+	ASSERT_TRUE(ResolveConnectionOpener(EConnectionOpener::AnswerNatCallback, true, true, false) ==
+		    EConnectionOpener::AnswerNatCallback);
 	ASSERT_TRUE(ResolveConnectionOpener(EConnectionOpener::AnswerServerCallback, false, false, false) ==
 		    EConnectionOpener::AnswerServerCallback);
 	// The Kad rendezvous names a hole-punch dial, and nothing else.
@@ -607,7 +607,7 @@ TEST(SourceRoutePolicy, AContactIsInFlightOnlyWhileOursIsAwaited)
 	}
 	for (EContactRouteReport step : { EContactRouteReport::ForeignNatCallback,
 		     EContactRouteReport::ServerHolePunch,
-		     EContactRouteReport::LugdunumCallback }) {
+		     EContactRouteReport::NatCallback }) {
 		ASSERT_TRUE(inFlight(DS_LOWTOLOWIP, US_NONE, step) == step);
 		// The step was answered or lost long ago: the state outlives it while we stay LowID.
 		ASSERT_FALSE(inFlight(DS_LOWTOLOWIP, US_NONE, step, kNatStepAnswerWindowMs).has_value());
@@ -664,13 +664,13 @@ TEST(SourceRoutePolicy, AnAttemptIsAwaitedOnlyWhileItCanBeAnswered)
 	}
 	for (EContactRouteReport step : { EContactRouteReport::ForeignNatCallback,
 		     EContactRouteReport::ServerHolePunch,
-		     EContactRouteReport::LugdunumCallback }) {
+		     EContactRouteReport::NatCallback }) {
 		ASSERT_TRUE(awaited(DS_LOWTOLOWIP, step, kNatStepAnswerWindowMs - 1));
 		ASSERT_FALSE(awaited(DS_LOWTOLOWIP, step, kNatStepAnswerWindowMs));
 	}
 	// A refused punch ends at once; the refusal says nothing about the other steps.
 	ASSERT_FALSE(awaited(DS_LOWTOLOWIP, EContactRouteReport::ServerHolePunch, 0, true));
-	ASSERT_TRUE(awaited(DS_LOWTOLOWIP, EContactRouteReport::LugdunumCallback, 0, true));
+	ASSERT_TRUE(awaited(DS_LOWTOLOWIP, EContactRouteReport::NatCallback, 0, true));
 	ASSERT_TRUE(awaited(DS_LOWTOLOWIP, EContactRouteReport::KadBuddy, kKadRendezvousAttemptMs - 1));
 	ASSERT_FALSE(awaited(DS_LOWTOLOWIP, EContactRouteReport::KadBuddy, kKadRendezvousAttemptMs));
 	// An IPv6 callback that went unanswered sent the source back to the wait.
@@ -776,7 +776,7 @@ TEST(SourceRoutePolicy, KadRendezvousRetryWaitsOnlyForAServerPathAtWork)
 	ASSERT_FALSE(may(EContactRouteReport::ServerCallback, true));
 	for (const EContactRouteReport step : { EContactRouteReport::ForeignNatCallback,
 		     EContactRouteReport::ServerHolePunch,
-		     EContactRouteReport::LugdunumCallback }) {
+		     EContactRouteReport::NatCallback }) {
 		// Until nothing can answer it: its window passed, or the server refused the punch.
 		ASSERT_FALSE(may(step));
 		ASSERT_TRUE(may(step, false, false, true));
@@ -785,7 +785,7 @@ TEST(SourceRoutePolicy, KadRendezvousRetryWaitsOnlyForAServerPathAtWork)
 	for (const EContactRouteReport route : { EContactRouteReport::None,
 		     EContactRouteReport::KadBuddy,
 		     EContactRouteReport::ServerCallback,
-		     EContactRouteReport::LugdunumCallback }) {
+		     EContactRouteReport::NatCallback }) {
 		ASSERT_FALSE(may(route, false, true, true));
 	}
 	// Only the NAT-T steps of a source waiting LowID-to-LowID.

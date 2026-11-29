@@ -332,9 +332,9 @@ constexpr std::size_t kMaxPendingRequests = 8;
 // kPendingRequestTimeoutMs, or a dial that never completed its uTP handshake. A 0x62 fails it at once.
 constexpr std::uint64_t kHolePunchFallbackMs = 60'000;
 
-// ed2k-server runs Lugdunum's callback beside its hole punch, and the two can succeed on different
+// ed2k-server runs the NAT callback beside its hole punch, and the two can succeed on different
 // NATs: the callback has the source dial us. So each failed hole punch moves on to it once.
-inline bool ShouldFallBackToLugdunumCallback(
+inline bool ShouldFallBackToNatCallback(
 	bool holePunchSent, bool fallbackTried, std::uint64_t sentAt, std::uint64_t now)
 {
 	return holePunchSent && !fallbackTried && now >= sentAt && now - sentAt >= kHolePunchFallbackMs;
@@ -364,8 +364,7 @@ public:
 	void Reset() { *this = HolePunchFallback(); }
 	bool IsDue(std::uint64_t now) const
 	{
-		return (m_refused && !m_tried) ||
-		       ShouldFallBackToLugdunumCallback(m_sent, m_tried, m_sentAt, now);
+		return (m_refused && !m_tried) || ShouldFallBackToNatCallback(m_sent, m_tried, m_sentAt, now);
 	}
 	//! @a requested: the callback request went out, or waits for the server's UDP key.
 	void OnFallback(bool requested, std::uint64_t now)
@@ -738,13 +737,13 @@ inline std::vector<std::uint16_t> SweptPorts(std::uint16_t udpPort)
 	return ports;
 }
 
-// The path a rendezvous took. The extension counts as the ed2k-server punch, and its Lugdunum
-// fallback dial as Lugdunum's callback; the Kad buddy relays a rendezvous with no server involved.
+// The path a rendezvous took. The extension counts as the ed2k-server punch, and its NAT
+// callback fallback dial as the NAT callback; the Kad buddy relays a rendezvous with no server involved.
 // KadRequester is the rendezvous we ask a Kad source's buddy for.
 enum class RendezvousPath
 {
 	ServerPunch,
-	LugdunumCallback,
+	NatCallback,
 	KadBuddy,
 	KadRequester
 };
@@ -1164,21 +1163,20 @@ inline SweepBudget &SweepBudgetFor(
 	return serverPaths;
 }
 
-// Wake keepalive (ed2k-server's hole-punch extension). The server wakes the target with Lugdunum's 0x37 and
-// waits for its fresh 0x9F before it hands out the target's port: in a 30-byte 0x61 after a 0x60 (ed2k-server
-// 0.9.85), or in a 0xA7 to a requester on another server. ed2k-server sets 0x100000 in both flag words;
-// eNode-go sets it only in the UDP word and runs no 0x60.
+// Wake keepalive (ed2k-server's hole-punch extension). The server wakes the target with the NAT callback's
+// 0x37 and waits for its fresh 0x9F before it hands out the target's port: in a 30-byte 0x61 after a 0x60
+// (ed2k-server 0.9.85), or in a 0xA7 to a requester on another server. ed2k-server sets 0x100000 in both flag
+// words; eNode-go sets it only in the UDP word and runs no 0x60.
 inline bool ServerWaitsForWakeKeepalive(std::uint32_t tcpFlags, std::uint32_t udpFlags)
 {
 	return (tcpFlags & SRV_TCPFLG_PUNCH_WAKE) != 0 || (udpFlags & SRV_UDPFLG_FOREIGN_NAT_CALLBACK) != 0;
 }
 
-// The wake keepalive needs Lugdunum's opt-in too: its 0x1000 enrols us for 0x37 forwards, which only
-// the Lugdunum path serves.
-inline bool ShouldAnnounceWakeKeepalive(
-	bool holePunchEnabled, bool lugdunumCallbackEnabled, bool utpAvailable)
+// The wake keepalive needs the NAT callback's opt-in too: its 0x1000 enrols us for 0x37 forwards, which
+// only the NAT callback path serves.
+inline bool ShouldAnnounceWakeKeepalive(bool holePunchEnabled, bool natCallbackEnabled, bool utpAvailable)
 {
-	return holePunchEnabled && lugdunumCallbackEnabled && utpAvailable;
+	return holePunchEnabled && natCallbackEnabled && utpAvailable;
 }
 
 struct KeepaliveCryptFacts
@@ -1238,14 +1236,14 @@ private:
 	std::vector<std::uint64_t> m_dueAt;
 };
 
-// A 0x37 on a server that runs 0x60 may also come from a Lugdunum 0xA6, which no 0x61 follows. The
+// A 0x37 on a server that runs 0x60 may also come from a NAT callback 0xA6, which no 0x61 follows. The
 // server sends 0x61 within 3 s of the wake (resends at +1.2 s and +3 s); 5 s covers that.
 constexpr std::uint64_t kWakeInfoTimeoutMs = 5'000;
 constexpr std::size_t kMaxPendingWakes = 16;
 
 // Whether a TCP 0x37 is a wake to answer with our 0x9F. Requester ID 0 is a cross-server wake on
 // every wake-keepalive server. Any other ID can be a 0x60 wake only on a server that runs 0x60; on
-// eNode-go it is a plain Lugdunum callback, dialled at once.
+// eNode-go it is a plain NAT callback, dialled at once.
 inline bool ShouldAnswerWakeWithKeepalive(
 	bool wakeKeepaliveActive, std::uint32_t requesterId, bool serverAcceptsHolePunchRequest)
 {
@@ -1395,15 +1393,15 @@ private:
 // an outcome: our step in flight names it.
 inline EConnectionOpener AcceptedRendezvousOpener(std::optional<RendezvousPath> path)
 {
-	if (path == RendezvousPath::LugdunumCallback) {
-		return EConnectionOpener::AcceptedLugdunumRendezvous;
+	if (path == RendezvousPath::NatCallback) {
+		return EConnectionOpener::AcceptedNatCallbackRendezvous;
 	}
 	if (path == RendezvousPath::KadBuddy) {
 		return EConnectionOpener::AcceptedKadRendezvous;
 	}
 	return EConnectionOpener::AcceptedRendezvous;
 }
-// Targets we sent a Lugdunum callback request for. A callback naming one as its requester is the
+// Targets we sent a NAT callback request for. A callback naming one as its requester is the
 // reverse of our own request, whose attempt is already counted. Every one within the window is: a
 // target may send its reverse again, as eMuleQt does every 5 s and an aMule target that dials again
 // on our copy does.
@@ -1476,13 +1474,13 @@ private:
 // which a server sends only while our last 0xA6 is recent: 15 to 23 s on eserver 17.15.
 constexpr std::uint64_t kCallbackResendAfterMs = 5'000;
 constexpr unsigned kMaxCallbackResends = 4;
-// Every 0xA6 to our server shares one MakeLugdunumRequestPacer(). Our own requests leave this many
+// Every 0xA6 to our server shares one MakeNatCallbackRequestPacer(). Our own requests leave this many
 // slots to the reverse callbacks, which a requester's short UDP window waits on.
-constexpr std::uint32_t kLugdunumReverseReserve = 1;
+constexpr std::uint32_t kNatCallbackReverseReserve = 1;
 // A copy leaves one more, so a held-back request to a source not asked yet goes first.
-constexpr std::uint32_t kLugdunumResendReserve = kLugdunumReverseReserve + 1;
+constexpr std::uint32_t kNatCallbackResendReserve = kNatCallbackReverseReserve + 1;
 
-// A Lugdunum callback we requested for one source: the target dials us, so the requester sees the
+// A NAT callback we requested for one source: the target dials us, so the requester sees the
 // success only as that source's hello. Kept on the source, which the hello attaches to.
 class PendingCallbackRequest
 {
@@ -1642,12 +1640,12 @@ private:
 // Every server counts a requester's 0xA6: ed2k-server and JEmuleServer allow a burst of 10, then
 // one a second, eNode-go 60, then one a second. eserver 17.15 forwarded 40 at once and 5 a second.
 // One below the smallest burst leaves room for jitter.
-constexpr std::uint32_t kLugdunumRequestBurst = 9;
-constexpr std::uint64_t kLugdunumRequestRefillMs = 1'000;
-static_assert(kLugdunumResendReserve < kLugdunumRequestBurst, "a copy can go at all");
-inline ServerRequestPacer MakeLugdunumRequestPacer()
+constexpr std::uint32_t kNatCallbackRequestBurst = 9;
+constexpr std::uint64_t kNatCallbackRequestRefillMs = 1'000;
+static_assert(kNatCallbackResendReserve < kNatCallbackRequestBurst, "a copy can go at all");
+inline ServerRequestPacer MakeNatCallbackRequestPacer()
 {
-	return { kLugdunumRequestBurst, kLugdunumRequestRefillMs };
+	return { kNatCallbackRequestBurst, kNatCallbackRequestRefillMs };
 }
 constexpr std::size_t kForeignTargetsPerWindow = 30;
 constexpr std::uint64_t kForeignTargetWindowMs = 600'000;

@@ -4,9 +4,9 @@
 """A hole punch our server refuses moves its source to the next LowID-to-LowID step at once.
 
 A fake ed2k-server gives the daemon a LowID, announces the LowID hole punch (0x20000) and
-Lugdunum's callback (0x1000, 24-byte OP_IDCHANGE), and answers each source request with LowID
+the NAT callback (0x1000, 24-byte OP_IDCHANGE), and answers each source request with LowID
 sources, so the daemon sends OP_LOWID_HOLEPUNCH_REQUEST for each. An OP_LOWID_HOLEPUNCH_FAIL for
-one source moves that source on to the Lugdunum callback at once; it waits for the server's UDP
+one source moves that source on to the NAT callback at once; it waits for the server's UDP
 key, which this server never gives. A repeated refusal and one for a target we never asked about
 change nothing. The other source moves on only when its punch times out.
 """
@@ -32,7 +32,7 @@ OP_SERVERIDENT = 0x41
 OP_FOUNDSOURCES = 0x42
 OP_LOWID_HOLEPUNCH_REQUEST = 0x60
 OP_LOWID_HOLEPUNCH_FAIL = 0x62
-SRV_TCPFLG_LUGDUNUM_CALLBACK = 0x1000
+SRV_TCPFLG_NAT_CALLBACK = 0x1000
 SRV_TCPFLG_LOWID_HOLEPUNCH = 0x20000
 SRV_UDPFLG_UDPOBFUSCATION = 0x200
 ST_SERVERNAME = 0x01
@@ -42,7 +42,7 @@ OUR_LOWID = 0x101
 FAIL_TARGET_NO_UDP = 4
 # kHolePunchFallbackMs
 FALLBACK_S = 60
-# Lugdunum's callback is asked only for an odd LowID.
+# The NAT callback is asked only for an odd LowID.
 REFUSED = 0x10101
 WAITING = 0x20203
 NEVER_ASKED = 0x30305
@@ -82,7 +82,7 @@ class FakeServer:
                 body = exact(self.peer, length)
                 opcode, body = body[0], body[1:]
                 if opcode == OP_LOGINREQUEST:
-                    flags = SRV_TCPFLG_LOWID_HOLEPUNCH | SRV_TCPFLG_LUGDUNUM_CALLBACK
+                    flags = SRV_TCPFLG_LOWID_HOLEPUNCH | SRV_TCPFLG_NAT_CALLBACK
                     # ID, flags, aux port, reported IP, obfuscation port, the port we see.
                     self.peer.sendall(packet(OP_IDCHANGE, struct.pack('<6I', OUR_LOWID, flags, 0, 0, 0, 4662)))
                     tags = [string_tag(ST_SERVERNAME, b'Hole punch fixture'),
@@ -117,7 +117,7 @@ def run(binary):
             (root / name).mkdir()
         ports = free_ports(3, udp_indices=(2,), peer_index=1)
         write_amule_conf(root, ports[0], Port=ports[1], UDPPort=ports[2], ConnectToED2K=1,
-                         FilterLanIPs=0, LowIdHolePunch=1, LugdunumNatCallback=1,
+                         FilterLanIPs=0, LowIdHolePunch=1, NatCallback=1,
                          VerboseDebug=1, VerboseDebugLogfile=1,
                          sections={'Debug': {'Cat_ED2k Client': 1, 'Cat_Servers': 1}})
         server = FakeServer()
@@ -127,7 +127,7 @@ def run(binary):
             return log.read_text(errors='replace').count(text)
 
         def moved_on(target):
-            return logged(f'Hole punch to source {target} failed, trying the Lugdunum callback')
+            return logged(f'Hole punch to source {target} failed, trying the NAT callback')
 
         def unmatched(target):
             return logged(f'OP_LOWID_HOLEPUNCH_FAIL for source {target}, which no request of ours waits for')

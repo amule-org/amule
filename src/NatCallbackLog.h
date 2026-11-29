@@ -23,20 +23,20 @@
 
 // Shared logging for a parsed OP_NAT_CALLBACKREQUESTED{,_UDP}: ServerSocket.cpp (TCP 0x37) and
 // ClientUDPSocket.cpp (UDP 0xA7) both route through this one handler, mirroring NeoMule's
-// ServerSocket.cpp/ClientUDPSocket.cpp split. Separate from LugdunumNatTraversal.h because it
+// ServerSocket.cpp/ClientUDPSocket.cpp split. Separate from NatCallback.h because it
 // pulls in Logger.h/Format.h, which that header deliberately stays free of for cheap unit testing.
-#ifndef AMULE_LUGDUNUM_NAT_CALLBACK_LOG_H
-#define AMULE_LUGDUNUM_NAT_CALLBACK_LOG_H
+#ifndef AMULE_NAT_CALLBACK_LOG_H
+#define AMULE_NAT_CALLBACK_LOG_H
 
 #ifdef ENABLE_NATT_SERVER_COORDINATION
 
-#include "LugdunumNatTraversal.h"
+#include "NatCallback.h"
 #include "Logger.h"
 #include "NetworkFunctions.h" // Needed for Uint32toStringIP
 
 #include <common/Format.h> // Needed for CFormat
 
-namespace LugdunumNatTraversal
+namespace NatCallback
 {
 
 // Logs the three forwarded-callback fields and nothing else: there is no reply and no punch.
@@ -47,8 +47,8 @@ inline void LogForwardedCallback(DebugType logType, const char *context, const F
 			Uint32toStringIP(callback.seenIp) % callback.seenUdpPort % callback.requesterId);
 }
 
-} // namespace LugdunumNatTraversal
+} // namespace NatCallback
 
 #endif // ENABLE_NATT_SERVER_COORDINATION
 
-#endif // AMULE_LUGDUNUM_NAT_CALLBACK_LOG_H
+#endif // AMULE_NAT_CALLBACK_LOG_H
