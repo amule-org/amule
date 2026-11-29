@@ -208,3 +208,53 @@ TEST(UdpObfuscationPolicy, ADatagramNoKeyDecryptsKeepsItsLength)
 	ASSERT_EQUALS(kDatagramLen, Receive(ServerUdpKeyCandidates{}, kServerKey, tried));
 	ASSERT_TRUE(tried.empty());
 }
+
+TEST(UdpObfuscationPolicy, AListOfKeysIsTriedInOrderAsTheCandidatesAre)
+{
+	// The keys of the cross-server requests still waiting for their answer.
+	const std::vector<std::uint32_t> keys{ 7, kServerKey, 9 };
+	std::vector<std::uint32_t> tried;
+	const int result = DecryptWithServerUdpKeys(keys, kDatagramLen, [&](std::uint32_t key) {
+		tried.push_back(key);
+		return key == kServerKey ? kDatagramLen - kHeaderLen : kDatagramLen;
+	});
+	ASSERT_EQUALS(kDatagramLen - kHeaderLen, result);
+	ASSERT_TRUE(tried == (std::vector<std::uint32_t>{ 7, kServerKey }));
+}
+
+TEST(UdpObfuscationPolicy, TheServerWayNeedsTheCryptLayerTheKeyAndTheServersSupport)
+{
+	ASSERT_TRUE(ServerWayUdpReady(true, kServerKey, true));
+	ASSERT_FALSE(ServerWayUdpReady(false, kServerKey, true));
+	ASSERT_FALSE(ServerWayUdpReady(true, 0, true));
+	ASSERT_FALSE(ServerWayUdpReady(true, kServerKey, false));
+}
+
+namespace
+{
+struct KeyFacts
+{
+	bool cryptLayerUdpEnabled = true;
+	std::uint32_t serverKeyUdp = 0;
+	bool serverSupportsObfuscationUdp = true;
+};
+
+bool Sends(const KeyFacts &facts)
+{
+	return ServerWayUdpReady(
+		facts.cryptLayerUdpEnabled, facts.serverKeyUdp, facts.serverSupportsObfuscationUdp);
+}
+} // namespace
+
+TEST(UdpObfuscationPolicy, OnlyAMissingKeyMakesADecisionAwaitTheKey)
+{
+	KeyFacts facts;
+	ASSERT_TRUE(AwaitsServerKey(facts, Sends));
+	// With the key in hand nothing is owed: the decision is made now.
+	facts.serverKeyUdp = kServerKey;
+	ASSERT_FALSE(AwaitsServerKey(facts, Sends));
+	// Refused for another reason, the key would not change it.
+	facts.serverKeyUdp = 0;
+	facts.serverSupportsObfuscationUdp = false;
+	ASSERT_FALSE(AwaitsServerKey(facts, Sends));
+}

@@ -29,6 +29,7 @@
 #include "SourceRoutePolicy.h"    // Needed for EConnectionOpener
 #include "UploadCallbackPolicy.h" // Needed for the shared target budget
 #include "NetworkFunctions.h"     // Needed for IsLowID
+#include "UdpObfuscationPolicy.h" // Needed for ServerWayUdpReady, AwaitsServerKey
 #include "include/protocol/Protocols.h"
 #include "include/protocol/ed2k/Client2Server/TCP.h" // Needed for SRV_TCPFLG_LOWID_HOLEPUNCH
 #include "include/protocol/ed2k/Client2Server/UDP.h" // Needed for SRV_UDPFLG_FOREIGN_NAT_CALLBACK
@@ -295,15 +296,14 @@ bool IsLoginAttemptTo(const Attempts &attempts, ServerOf serverOf, std::uint32_t
 inline bool ServerTakesForeignCallback(const ForeignServerFacts &facts)
 {
 	return facts.inServerList && (facts.udpFlags & SRV_UDPFLG_FOREIGN_NAT_CALLBACK) != 0 &&
-	       facts.serverKeyUdp != 0 && facts.supportsObfuscationUdp && facts.cryptLayerUdpEnabled;
+	       ServerWayUdpReady(
+		       facts.cryptLayerUdpEnabled, facts.serverKeyUdp, facts.supportsObfuscationUdp);
 }
 
 // The server would take a cross-server request once its missing UDP key is recovered.
 inline bool ForeignCallbackServerAwaitsKey(const ForeignServerFacts &facts)
 {
-	ForeignServerFacts keyed = facts;
-	keyed.serverKeyUdp = 1;
-	return facts.serverKeyUdp == 0 && ServerTakesForeignCallback(keyed);
+	return AwaitsServerKey(facts, ServerTakesForeignCallback);
 }
 
 // Whether a LowID source survives CanAddSource's LowID-while-firewalled drop. Since ed2k-server
@@ -1194,16 +1194,15 @@ struct KeepaliveCryptFacts
 // only plain ones.
 inline bool ShouldObfuscateKeepalive(const KeepaliveCryptFacts &facts)
 {
-	return !facts.keepaliveProof && facts.wakeKeepaliveActive && facts.cryptLayerUdpEnabled &&
-	       facts.serverKeyUdp != 0 && facts.serverSupportsObfuscationUdp;
+	return !facts.keepaliveProof && facts.wakeKeepaliveActive &&
+	       ServerWayUdpReady(
+		       facts.cryptLayerUdpEnabled, facts.serverKeyUdp, facts.serverSupportsObfuscationUdp);
 }
 
 // A keepalive that went plain only for want of the key is sent again, obfuscated, once it arrives.
 inline bool KeepaliveAwaitsServerKey(const KeepaliveCryptFacts &facts)
 {
-	KeepaliveCryptFacts keyed = facts;
-	keyed.serverKeyUdp = 1;
-	return facts.serverKeyUdp == 0 && ShouldObfuscateKeepalive(keyed);
+	return AwaitsServerKey(facts, ShouldObfuscateKeepalive);
 }
 
 // A woken target sends 0x9F at 0, 0.5 and 1 s: the server takes the first that arrives.

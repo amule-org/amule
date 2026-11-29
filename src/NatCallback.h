@@ -32,6 +32,7 @@
 #include "ArchSpecific.h"
 #include "NetworkFunctions.h"                // Needed for IsLowID
 #include "ServerIdChange.h"                  // Needed for IdChangeFields
+#include "UdpObfuscationPolicy.h"            // Needed for ServerWayUdpReady, AwaitsServerKey
 #include <protocol/ed2k/Client2Server/TCP.h> // Needed for SRV_TCPFLG_NAT_CALLBACK
 
 #include <algorithm>
@@ -112,17 +113,15 @@ inline bool ShouldRequestNatCallback(const CallbackRequestFacts &facts)
 	if ((facts.sourceId & 1) == 0) {
 		return false;
 	}
-	return facts.serverCryptLayerUdpEnabled && facts.serverKeyUdp != 0 &&
-	       facts.serverSupportsObfuscationUdp;
+	return ServerWayUdpReady(
+		facts.serverCryptLayerUdpEnabled, facts.serverKeyUdp, facts.serverSupportsObfuscationUdp);
 }
 
 // The request was held back only because the server's UDP key is missing, so it is owed once the
 // key is recovered.
 inline bool NatCallbackAwaitsServerKey(const CallbackRequestFacts &facts)
 {
-	CallbackRequestFacts keyed = facts;
-	keyed.serverKeyUdp = 1;
-	return facts.serverKeyUdp == 0 && ShouldRequestNatCallback(keyed);
+	return AwaitsServerKey(facts, ShouldRequestNatCallback);
 }
 
 struct ServerWayDatagramFacts
