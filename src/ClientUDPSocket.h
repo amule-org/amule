@@ -135,6 +135,11 @@ public:
 		const std::optional<NatServerHolePunch::Hash> &peerHash,
 		const std::vector<uint16> &knownPorts = {},
 		bool inheritedSweep = false);
+	//! PunchScheduleSet::TransferableSweep() of this endpoint's schedule, for a path that replaces it.
+	bool TransferableLowIdHolePunchSweep(const NatServerHolePunch::IPv4 &peerIP, uint16 udpPort) const
+	{
+		return m_lowIdHolePunchSchedules.TransferableSweep(peerIP, udpPort);
+	}
 	//! The punch schedule's own tick, every kPunchTimerPeriodMs while a punch is owed sooner than
 	//! the next core tick.
 	void TickPunchFine();
