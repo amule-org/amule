@@ -372,6 +372,11 @@ public:
 	}
 
 	bool HandshakeConfirmed() const { return m_handshakeConfirmed; }
+	//! The max_udp_payload_size transport parameter the server sent.
+	uint64_t PeerMaxUdpPayload() const
+	{
+		return ngtcp2_conn_get_remote_transport_params(m_conn)->max_udp_payload_size;
+	}
 	//! True once a CONNECTION_CLOSE from the server has been read.
 	bool Draining() const { return ngtcp2_conn_in_draining_period(m_conn) != 0; }
 	const std::vector<uint8_t> &Received() const { return m_received; }
@@ -1237,6 +1242,50 @@ TEST(QuicNgtcp2Handshake, FlushesAtOneTimestampSendABurstNotOnePacket)
 	}
 	// The initial congestion window alone admits about ten full packets.
 	ASSERT_TRUE(sink->sent.size() >= 5);
+}
+
+TEST(QuicNgtcp2Handshake, DatagramsBothWaysFitTheIpv6MinimumLink)
+{
+	// A mobile path dropped 12.5% of 1452-byte datagrams for good: our UDP socket sets no DF, so
+	// PMTUD's probes got through by fragmenting. With the 2-byte envelope and the 8-byte
+	// obfuscation header, a datagram must fit 1280 - 40 - 8 bytes of UDP.
+	constexpr size_t kBudget = 1280 - 40 - 8 - 2 - 8;
+	CQuicEphemeralCredentials credentials;
+	CQuicTlsPolicy policy{ &credentials };
+	uint64_t nowMs = 0;
+	auto sink = std::make_shared<CollectingSink>();
+	auto engine = CreateProductionQuicNgtcp2Engine();
+	CQuicNgtcp2Factory factory(policy, sink, engine, kTestServerIdentity, [&nowMs] { return nowMs; });
+	AcceptingAcceptor acceptor;
+	factory.SetAcceptor(&acceptor);
+
+	CTestQuicClient client;
+	ASSERT_TRUE(client.Init());
+	std::unique_ptr<IQuicConnection> connection;
+	ASSERT_TRUE(DriveHandshake(client, factory, *sink, connection, nowMs));
+	ASSERT_TRUE(ExchangeEaqn1Proof(client, connection, *sink, nowMs));
+	ASSERT_TRUE(acceptor.accepted != nullptr);
+	// The peer is told to send no more either.
+	ASSERT_EQUALS(static_cast<uint64_t>(kBudget), client.PeerMaxUdpPayload());
+
+	sink->sent.clear();
+	const std::vector<uint8_t> data(32 * 1024, 0x5a);
+	ASSERT_EQUALS(static_cast<uint32_t>(data.size()),
+		acceptor.accepted->Write(data.data(), static_cast<uint32_t>(data.size())));
+	for (int round = 0; round < 64; ++round) {
+		const size_t before = sink->sent.size();
+		acceptor.accepted->Flush();
+		if (sink->sent.size() == before) {
+			break;
+		}
+	}
+	ASSERT_TRUE(!sink->sent.empty());
+	size_t largest = 0;
+	for (const auto &datagram : sink->sent) {
+		largest = std::max(largest, datagram.size());
+	}
+	// A full packet takes the whole budget, from the first one on.
+	ASSERT_EQUALS(kBudget, largest);
 }
 
 TEST(QuicNgtcp2Handshake, NextExpiryIsDueWhileABurstIsOpenAndSetWhileDataIsInFlight)
