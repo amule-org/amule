@@ -1772,7 +1772,7 @@ void CUpDownClient::QuicDialFailed()
 	// Temporary clients created for server-vouched LowID rendezvous have no TCP fallback:
 	// continue through the existing uTP path, with QUIC suppressed.
 #if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
-	if ((IsLowIdHolePunchDial() || IsNatCallbackDial()) && !HasBeenDeleted()) {
+	if ((IsRendezvousDial() || IsNatCallbackDial()) && !HasBeenDeleted()) {
 #ifdef AMULE_QUIC_TRANSPORT
 		m_skipQuicDial = true;
 #endif
@@ -3331,7 +3331,7 @@ EConnectionOpener CUpDownClient::TakeConnectionOpener()
 	const EConnectionOpener answer = std::exchange(m_answerOpener, EConnectionOpener::Dial);
 #if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
 	return ResolveConnectionOpener(
-		answer, IsNatCallbackDial(), IsLowIdHolePunchDial(), IsKadRendezvousDial());
+		answer, IsNatCallbackDial(), IsRendezvousDial(), IsKadRendezvousDial());
 #else
 	return ResolveConnectionOpener(answer, false, false, false);
 #endif

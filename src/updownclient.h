@@ -485,17 +485,17 @@ public:
 	//! A temporary client dialled on a server-announced endpoint. It becomes a download
 	//! source only through the client list match of its hello answer. @a kadRendezvous: the
 	//! endpoint came from a rendezvous we asked a Kad source's buddy for.
-	void MarkLowIdHolePunchDial(bool kadRendezvous = false)
+	void MarkRendezvousDial(bool kadRendezvous = false)
 	{
-		m_lowIdHolePunchDial = true;
+		m_rendezvousDial = true;
 		m_kadRendezvousDial = kadRendezvous;
 	}
-	bool IsLowIdHolePunchDial() const { return m_lowIdHolePunchDial; }
+	bool IsRendezvousDial() const { return m_rendezvousDial; }
 	bool IsKadRendezvousDial() const { return m_kadRendezvousDial; }
-	bool TakeLowIdHolePunchDial()
+	bool TakeRendezvousDial()
 	{
-		const bool wasDial = m_lowIdHolePunchDial;
-		m_lowIdHolePunchDial = false;
+		const bool wasDial = m_rendezvousDial;
+		m_rendezvousDial = false;
 		m_kadRendezvousDial = false;
 		return wasDial;
 	}
@@ -531,7 +531,7 @@ public:
 	}
 
 private:
-	bool m_lowIdHolePunchDial = false;
+	bool m_rendezvousDial = false;
 	bool m_kadRendezvousDial = false;
 	bool m_natCallbackDial = false;
 	bool m_natCallbackAnswersOwnRequest = false;

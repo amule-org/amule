@@ -136,10 +136,7 @@ public:
 	{
 		return m_lowIdHolePunchDuplicates;
 	}
-	NatServerHolePunch::ActionRateLimiter &LowIdHolePunchActionLimiter()
-	{
-		return m_lowIdHolePunchActionLimiter;
-	}
+	NatServerHolePunch::ActionRateLimiter &RendezvousActionLimiter() { return m_rendezvousActionLimiter; }
 	NatServerHolePunch::ExpectedEndpointRegistry &LowIdHolePunchExpectedEndpoints()
 	{
 		return m_lowIdHolePunchExpectedEndpoints;
@@ -244,7 +241,7 @@ private:
 	NatServerHolePunch::PendingRequestSet m_lowIdHolePunchPendingRequests;
 	NatServerHolePunch::DialBackSchedule m_lowIdHolePunchDialBacks;
 	NatServerHolePunch::DuplicateInfoSuppressor m_lowIdHolePunchDuplicates;
-	NatServerHolePunch::ActionRateLimiter m_lowIdHolePunchActionLimiter;
+	NatServerHolePunch::ActionRateLimiter m_rendezvousActionLimiter;
 	NatServerHolePunch::ExpectedEndpointRegistry m_lowIdHolePunchExpectedEndpoints;
 	NatServerHolePunch::PendingWakeSet<NatCallback::ForwardedCallback> m_pendingWakes;
 	NatServerHolePunch::KeepaliveBurst m_holePunchKeepaliveBurst;

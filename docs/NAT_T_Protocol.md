@@ -532,7 +532,7 @@ It applies to the `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) above, to the cross-server 
 [NAT callback](#nat-callback-eserver-1715) and of a
 [Kad buddy rendezvous](#kad-buddy-rendezvous). The wire format is unchanged: an empty `0xA1`
 (`OP_HOLEPUNCH`) under `0xC5` (`OP_EMULEPROT`) to the given UDP port.
-`CClientUDPSocket::StartLowIdHolePunchSchedule()` sends the first; `SendDueLowIdHolePunches()` sends
+`CClientUDPSocket::StartPunchSchedule()` sends the first; `SendDuePunches()` sends
 the rest from the core timer and from a punch timer (`ID_PUNCH_TIMER_EVENT`, every 25 ms). The punch
 timer runs only while a punch is owed sooner than the next core tick (`CFineTick`, as QUIC's fine
 tick), so an idle schedule costs no wakeups.
@@ -555,7 +555,7 @@ tick), so an idle schedule costs no wakeups.
   (`PunchScheduleSet::Runs()`): every step punches the endpoint already, and a keepalive in the
   middle of a step would make the endpoint, not the step's port, the last one sent to;
 - stop early: a schedule is dropped when a punch arrives from its address and port, or from any
-  port of an address that has only this schedule (`CClientUDPSocket::HandleLowIdHolePunch()`). A
+  port of an address that has only this schedule (`CClientUDPSocket::HandleHolePunch()`). A
   uTP stream we accept, a QUIC CAPS request we answer or a QUIC handshake packet ends it when it
   comes from the schedule's endpoint, one of its known ports, its current step's port or the one
   open before it (`PunchScheduleSet::CancelDialIn()`): the peer may have come through a swept

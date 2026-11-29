@@ -874,7 +874,7 @@ void CServerConnect::ResetLowIdHolePunchState()
 	m_lowIdHolePunchExpectedEndpoints = NatServerHolePunch::ExpectedEndpointRegistry();
 #ifdef AMULE_UTP_TRANSPORT
 	if (theApp->clientudp != nullptr) {
-		theApp->clientudp->ResetLowIdHolePunchSchedules();
+		theApp->clientudp->ResetServerPunchSchedules();
 		theApp->clientudp->NoteServerSeenUdpIP(0);
 		theApp->clientudp->NoteServerSeenUdpPort(0, 0);
 	}
@@ -936,7 +936,7 @@ void CServerConnect::ProcessPunchesAndWakes()
 {
 	const std::uint64_t now = ::GetTickCount64();
 	if (theApp->clientudp != nullptr) {
-		theApp->clientudp->SendDueLowIdHolePunches(now);
+		theApp->clientudp->SendDuePunches(now);
 	}
 	for (std::size_t due = m_holePunchKeepaliveBurst.TakeDue(now); due > 0; --due) {
 		TrySendLowIdHolePunchKeepalive();
@@ -984,8 +984,8 @@ void CServerConnect::ProcessLowIdHolePunchDialBacks()
 		if (DialBackPeerConnected(ip, due)) {
 			continue;
 		}
-		if (m_lowIdHolePunchActionLimiter.Admit(now)) {
-			theApp->clientudp->DialLowIdHolePunchPeer(ip, due.tcpPort, due.udpPort, due.peer);
+		if (m_rendezvousActionLimiter.Admit(now)) {
+			theApp->clientudp->DialRendezvousPeer(ip, due.tcpPort, due.udpPort, due.peer);
 		}
 	}
 }

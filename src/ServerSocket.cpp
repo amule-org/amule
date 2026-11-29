@@ -61,7 +61,7 @@
 #include "NatCallbackLog.h"        // Needed for LogForwardedCallback
 #include "NatServerHolePunch.h"    // Needed for ParseInfo, ParseFailure
 #include "NatServerHolePunchLog.h" // Needed for LogInfo, LogFailure
-#include "ClientUDPSocket.h"       // Needed for DialLowIdHolePunchPeer
+#include "ClientUDPSocket.h"       // Needed for DialRendezvousPeer
 #endif
 #ifdef ENABLE_IPV6
 #include "AdvertisedIPv6.h"         // Needed for AdvertisedIPv6ForPeers
@@ -94,7 +94,7 @@ void HandleLowIdHolePunchInfo(
 		return;
 	}
 	if (serverconnect->LowIdHolePunchDuplicates().Seen(info.userHash, now) ||
-		!serverconnect->LowIdHolePunchActionLimiter().Admit(now)) {
+		!serverconnect->RendezvousActionLimiter().Admit(now)) {
 		return;
 	}
 	serverconnect->LowIdHolePunchDuplicates().Record(info.userHash, now);
@@ -119,7 +119,7 @@ void HandleLowIdHolePunchInfo(
 	// The punches and the port sweep that follows are driven from the punch timer. A schedule it
 	// replaces, usually a wake's, swept before the requester had our endpoint, which comes with its
 	// 0x61, so that admitted sweep carries over, once.
-	theApp->clientudp->StartLowIdHolePunchSchedule(info.peerIP,
+	theApp->clientudp->StartPunchSchedule(info.peerIP,
 		info.udpPort,
 		now,
 		NatServerHolePunch::RendezvousPath::ServerPunch,
@@ -130,7 +130,7 @@ void HandleLowIdHolePunchInfo(
 		CFormat("Client UDP socket: OP_HOLEPUNCH every 100 ms, then the port sweep, to %s") %
 			Uint32_16toStringIP_Port(peerIP, info.udpPort));
 	if (requester) {
-		if (theApp->clientudp->DialLowIdHolePunchPeer(peerIP, info.tcpPort, info.udpPort, peer)) {
+		if (theApp->clientudp->DialRendezvousPeer(peerIP, info.tcpPort, info.udpPort, peer)) {
 			serverconnect->LowIdHolePunchExpectedEndpoints().NoteDialled(
 				info.peerIP, info.udpPort);
 		}

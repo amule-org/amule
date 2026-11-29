@@ -88,7 +88,7 @@ CClientTCPSocket::CClientTCPSocket(
 	}
 	m_remoteAddress = CNetworkAddress::FromIPv4NetworkOrderOrAbsent(m_remoteip);
 #if defined(ENABLE_NATT_SERVER_COORDINATION) && defined(AMULE_UTP_TRANSPORT)
-	if (in_client != nullptr && in_client->IsLowIdHolePunchDial()) {
+	if (in_client != nullptr && in_client->IsRendezvousDial()) {
 		// Server-vouched dials carry a route address separately from peer identity until hello.
 		// The route, not the identity: the hole-punch dial sets no user address before then.
 		m_remoteAddress = in_client->GetConnectAddress().Unmapped();
@@ -459,7 +459,7 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 		// The answer establishes identity for this server-vouched temporary dial: attach it to
 		// an already-known peer, as an incoming hello does, so any pending source request follows
 		// the verified peer onto this stream.
-		if (m_client->TakeLowIdHolePunchDial()) {
+		if (m_client->TakeRendezvousDial()) {
 			CUpDownClient *const dialled = m_client;
 			bool senderDiscarded = false;
 			if (theApp->clientlist->AttachToAlreadyKnown(

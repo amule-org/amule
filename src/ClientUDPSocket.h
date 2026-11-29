@@ -119,7 +119,7 @@ public:
 	EConnectionOpener RendezvousStreamOpener(uint32_t ip) const;
 #if defined(ENABLE_NATT_SERVER_COORDINATION)
 	//! @a kadRendezvous: the endpoint came from a rendezvous we asked a Kad source's buddy for.
-	bool DialLowIdHolePunchPeer(uint32 ip,
+	bool DialRendezvousPeer(uint32 ip,
 		uint16 tcpPort,
 		uint16 udpPort,
 		const NatServerHolePunch::VouchedPeer &peer,
@@ -128,7 +128,7 @@ public:
 	//! cross-server 0xA7 answer, a keepalive wake or a Kad rendezvous named, every 100 ms for 0.5 s,
 	//! then @a knownPorts and the port sweep one port per step (PunchScheduleSet). @a peerHash, when
 	//! the rendezvous vouched for one, lets the peer's hello end the schedule.
-	void StartLowIdHolePunchSchedule(const NatServerHolePunch::IPv4 &peerIP,
+	void StartPunchSchedule(const NatServerHolePunch::IPv4 &peerIP,
 		uint16 udpPort,
 		uint64 now,
 		NatServerHolePunch::RendezvousPath path,
@@ -138,7 +138,7 @@ public:
 	//! PunchScheduleSet::TransferableSweep() of this endpoint's schedule, for a path that replaces it.
 	bool TransferableLowIdHolePunchSweep(const NatServerHolePunch::IPv4 &peerIP, uint16 udpPort) const
 	{
-		return m_lowIdHolePunchSchedules.TransferableSweep(peerIP, udpPort);
+		return m_punchSchedules.TransferableSweep(peerIP, udpPort);
 	}
 	//! The punch schedule's own tick, every kPunchTimerPeriodMs while a punch is owed sooner than
 	//! the next core tick.
@@ -154,10 +154,10 @@ public:
 	//! target's endpoint moves to the hinted one, which we expect and punch (emule-qt#281).
 	void HandleEndpointHint(uint32 ip, uint16 port, const uint8_t *data, size_t size);
 	//! Sends the punches and sweeps that have come due. Called from every OnCoreTimer tick.
-	void SendDueLowIdHolePunches(uint64 now);
+	void SendDuePunches(uint64 now);
 	//! Forgets the punches the server paths owe; the sweep budget is kept, so a server cannot buy
 	//! more sweeps by dropping us.
-	void ResetLowIdHolePunchSchedules();
+	void ResetServerPunchSchedules();
 	//! Dials the forwarded endpoint, unless ChooseForwardedCallbackAction() says otherwise.
 	//! Returns whether a dial started.
 	bool DialNatCallbackPeer(const NatCallback::ForwardedCallback &callback);
@@ -290,9 +290,9 @@ private:
 	NatServerHolePunch::RendezvousOutcomes m_rendezvousOutcomes;
 	//! The punches owed to each peer address, cancelled by a punch from it or by our dial
 	//! connecting.
-	NatServerHolePunch::PunchScheduleSet m_lowIdHolePunchSchedules;
+	NatServerHolePunch::PunchScheduleSet m_punchSchedules;
 	// Not reset with the session: a server must not be able to buy more sweeps by dropping us.
-	NatServerHolePunch::SweepBudget m_lowIdHolePunchSweeps;
+	NatServerHolePunch::SweepBudget m_punchSweeps;
 	// The Kad buddy's sweeps spend a budget of their own: a rendezvous a buddy relays can be forged,
 	// and must not use up the sweeps the server paths are owed.
 	NatServerHolePunch::SweepBudget m_kadBuddyHolePunchSweeps;
@@ -305,7 +305,7 @@ private:
 	// The rendezvous we ask for ourselves, through the buddy of a firewalled Kad source.
 	NatRendezvous::CKadRendezvousRequests m_kadRendezvousRequests;
 	//! We sent to @a ip:@a port: PunchScheduleSet::Hold() for kPunchHoldMs.
-	void HoldLowIdHolePunches(uint32 ip, uint16 port, uint64 now, bool punch);
+	void HoldPunches(uint32 ip, uint16 port, uint64 now, bool punch);
 	//! Starts or stops the punch timer for the next punch owed, at @a nextDueAt.
 	void SchedulePunchFineTick(uint64 nextDueAt, uint64 now);
 	CFineTick m_punchFineTick;
@@ -377,7 +377,7 @@ private:
 	//! A foreign server's 0xA7 answer to our cross-server request: true once it decrypted with that
 	//! server's key, whether or not it matched a pending request.
 	bool TryProcessForeignNatCallback(uint32 ip, uint8_t *buffer, size_t length);
-	void HandleLowIdHolePunch(uint32 host, uint16 port);
+	void HandleHolePunch(uint32 host, uint16 port);
 	bool AnswerWakeWithKeepalive(const NatCallback::ForwardedCallback &callback);
 	//! A forward for @a key while its rendezvous runs: the reverse callback goes again, if any.
 	void RepeatReverseNatCallback(const NatCallback::CallbackFailureKey &key);
