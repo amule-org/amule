@@ -537,17 +537,16 @@ tick), so an idle schedule costs no wakeups.
   requester's `0x61` only after our `0x9F`, so the wake swept before the requester could punch, and
   a second `0x61` restarts both sides together. A Lugdunum callback dial, on a Lugdunum server and
   on an ed2k-server that runs Lugdunum's callback, starts its schedule just before it dials. When an
-  extension wake falls back to the Lugdunum dial after 5 s, or a second forward makes us dial again,
-  the dial's schedule replaces the one running for that endpoint, so the two never run for one peer.
-  When that one had its sweep admitted, the dial's schedule sweeps on that admission, once
-  (`PunchScheduleSet::TransferableSweep()`): the requester learns our endpoint only from the reverse
-  this dial sends, so the earlier sweep ran before it could punch. A dial after the earlier schedule
-  ended asks the sweep budget below, which refuses a second sweep of the address within five
-  minutes. The Lugdunum rendezvous also sends a keepalive punch to the endpoint every 3 s for 60 s
-  (`CCallbackRendezvous`), since the peer's dial can come later than the schedule lasts. It skips a
-  keepalive while the endpoint's schedule runs (`PunchScheduleSet::Runs()`): every step punches the
-  endpoint already, and a keepalive in the middle of a step would make the endpoint, not the step's
-  port, the last one sent to;
+  extension wake falls back to the Lugdunum dial after 5 s, the dial's schedule replaces the wake's
+  for that endpoint, so the two never run for one peer. When the wake had its sweep admitted, the
+  dial's schedule sweeps on that admission, once (`PunchScheduleSet::TransferableSweep()`): the
+  requester learns our endpoint only from the reverse this dial sends, so the earlier sweep ran
+  before it could punch. A dial after the earlier schedule ended asks the sweep budget below, which
+  refuses a second sweep of the address within five minutes. The Lugdunum rendezvous also sends a
+  keepalive punch to the endpoint every 3 s for 60 s (`CCallbackRendezvous`), since the peer's dial
+  can come later than the schedule lasts. It skips a keepalive while the endpoint's schedule runs
+  (`PunchScheduleSet::Runs()`): every step punches the endpoint already, and a keepalive in the
+  middle of a step would make the endpoint, not the step's port, the last one sent to;
 - stop early: a schedule is dropped when a punch arrives from its address and port, or from any
   port of an address that has only this schedule (`CClientUDPSocket::HandleLowIdHolePunch()`). A
   uTP stream we accept, a QUIC CAPS request we answer or a QUIC handshake packet ends it when it
@@ -839,8 +838,9 @@ runtime setting below:
   aMule target does on a copy of our request. Its requester is the target we asked about, which has
   our endpoint, so a reverse of the reverse would only make it dial again
   (`LugdunumNatTraversal::ShouldRequestReverseCallback()`). A dial that fails asks for the reverse
-  by the same rule, and only when its rendezvous no longer runs. Every reverse goes through the
-  pacer above, ahead of our own requests (`CClientUDPSocket::SendLugdunumNatCallbackRequest()`);
+  by the same rule: at once when it cannot start, which also starts the rendezvous, and otherwise
+  only when its rendezvous no longer runs. Every reverse goes through the pacer above, ahead of our
+  own requests (`CClientUDPSocket::SendLugdunumNatCallbackRequest()`);
 - punches: just before either side dials, it punches the forwarded endpoint on the
   [punch schedule](#punch-schedule-and-port-sweep) (`RendezvousPath::LugdunumCallback`, with the
   forwarded hash when the forward carries one): every 100 ms for 0.5 s, then the port sweep under

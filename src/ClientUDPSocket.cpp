@@ -2034,8 +2034,8 @@ bool CClientUDPSocket::DialLugdunumNatCallbackPeer(const LugdunumNatTraversal::F
 		return false;
 	}
 	// Punched before the dial, as on the other paths. This replaces the schedule of a wake that no
-	// 0x61 answered, or of an earlier dial, so the two never run for one peer. Its admitted sweep
-	// carries over: it ran before the requester had our endpoint, which this dial's reverse brings.
+	// 0x61 answered, so the two never run for one peer. Its admitted sweep carries over: it ran
+	// before the requester had our endpoint, which this dial's reverse brings.
 	NatServerHolePunch::IPv4 targetIP{};
 	PokeUInt32(targetIP.data(), target.ip);
 	std::optional<NatServerHolePunch::Hash> vouched;
@@ -2080,7 +2080,16 @@ bool CClientUDPSocket::DialLugdunumNatCallbackPeer(const LugdunumNatTraversal::F
 		[this](const LugdunumNatTraversal::CallbackFailureKey &key) {
 			RecordLugdunumNatCallbackFailure(key);
 		},
-		[this, &failureKey](std::uint32_t) { SendLugdunumNatCallbackRequest(failureKey); },
+		[this, &failureKey, &target](std::uint32_t) {
+			// The requester's dial is now the only one. The rendezvous keeps our mapping open for
+			// it, owes a reverse the pacer holds back, and sends it again on a copy.
+			m_lugdunumCallbackRendezvous.Start(
+				failureKey, target.ip, target.udpPort, ::GetTickCount64());
+			if (SendLugdunumNatCallbackRequest(failureKey) ==
+				LugdunumNatTraversal::ERequestSend::Paced) {
+				m_lugdunumCallbackRendezvous.OweReverse(failureKey);
+			}
+		},
 		[&ref]() {
 			if (CUpDownClient *checked = ref.GetClientChecked()) {
 				checked->Safe_Delete();
