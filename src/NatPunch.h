@@ -198,20 +198,47 @@ inline std::vector<std::uint16_t> SweptPorts(std::uint16_t udpPort)
 
 // The path a rendezvous took. The extension counts as the ed2k-server punch, and its NAT
 // callback fallback dial as the NAT callback; the Kad buddy relays a rendezvous with no server involved.
-// KadRequester is the rendezvous we ask a Kad source's buddy for.
+// KadRequester is the rendezvous we ask a Kad source's buddy for. DirectUdp is an
+// OP_DIRECTCALLBACKREQ (0x95) with a NAT-T bit that we serve: the sender's endpoint is its packet
+// source, with no server or buddy involved.
 enum class RendezvousPath
 {
 	ServerPunch,
 	NatCallback,
 	KadBuddy,
-	KadRequester
+	KadRequester,
+	DirectUdp
 };
 
-// Only the Kad paths outlive a server session: a server reconnect must not drop what a Kad
-// rendezvous is still punching.
+// Only the server paths end with a server session: a server reconnect must not drop what a Kad
+// rendezvous or a direct request is still punching.
 constexpr bool IsServerPath(RendezvousPath path) noexcept
 {
-	return path != RendezvousPath::KadBuddy && path != RendezvousPath::KadRequester;
+	switch (path) {
+	case RendezvousPath::ServerPunch:
+	case RendezvousPath::NatCallback:
+		return true;
+	case RendezvousPath::KadBuddy:
+	case RendezvousPath::KadRequester:
+	case RendezvousPath::DirectUdp:
+		return false;
+	}
+	return true;
+}
+
+// A direct request came from the mapping its sender dials us from: there is no port to guess.
+constexpr bool SweepsPorts(RendezvousPath path) noexcept
+{
+	switch (path) {
+	case RendezvousPath::ServerPunch:
+	case RendezvousPath::NatCallback:
+	case RendezvousPath::KadBuddy:
+	case RendezvousPath::KadRequester:
+		return true;
+	case RendezvousPath::DirectUdp:
+		return false;
+	}
+	return true;
 }
 
 // One punch the schedule still owes, or the start of its sweep.
@@ -300,7 +327,7 @@ public:
 				    [&](std::uint16_t port) { return !untried(port); }),
 			swept.end());
 		// A sweep with no port left would only spend its budget.
-		if (!swept.empty()) {
+		if (SweepsPorts(path) && !swept.empty()) {
 			entry.due.push_back({ at, PunchDue::SweepStart, 0, true });
 			for (const std::uint16_t port : swept) {
 				step(PunchDue::SweepPort, port);
@@ -609,14 +636,19 @@ private:
 };
 
 // The server paths share one sweep budget; the Kad buddy path, whose requester sources can be
-// forged, spends its own, and so do the rendezvous we ask for ourselves.
+// forged, spends its own, and so do the rendezvous we ask for ourselves. A direct request sweeps no
+// port (SweepsPorts()), so its budget is never asked.
 inline SweepBudget &SweepBudgetFor(
 	RendezvousPath path, SweepBudget &serverPaths, SweepBudget &kadBuddy, SweepBudget &kadRequester)
 {
-	if (path == RendezvousPath::KadBuddy) {
+	switch (path) {
+	case RendezvousPath::ServerPunch:
+	case RendezvousPath::NatCallback:
+		return serverPaths;
+	case RendezvousPath::KadBuddy:
+	case RendezvousPath::DirectUdp:
 		return kadBuddy;
-	}
-	if (path == RendezvousPath::KadRequester) {
+	case RendezvousPath::KadRequester:
 		return kadRequester;
 	}
 	return serverPaths;
@@ -707,14 +739,22 @@ private:
 
 // Who opened a stream accepted from an expected peer, by its latest live rendezvous. A server
 // punch reads as AcceptedRendezvous, and so does our own Kad rendezvous, which is never noted as
-// an outcome: our step in flight names it.
+// an outcome: our step in flight names it. So does a served direct request, until a route of its
+// own exists.
 inline EConnectionOpener AcceptedRendezvousOpener(std::optional<RendezvousPath> path)
 {
-	if (path == RendezvousPath::NatCallback) {
-		return EConnectionOpener::AcceptedNatCallbackRendezvous;
+	if (!path) {
+		return EConnectionOpener::AcceptedRendezvous;
 	}
-	if (path == RendezvousPath::KadBuddy) {
+	switch (*path) {
+	case RendezvousPath::NatCallback:
+		return EConnectionOpener::AcceptedNatCallbackRendezvous;
+	case RendezvousPath::KadBuddy:
 		return EConnectionOpener::AcceptedKadRendezvous;
+	case RendezvousPath::ServerPunch:
+	case RendezvousPath::KadRequester:
+	case RendezvousPath::DirectUdp:
+		return EConnectionOpener::AcceptedRendezvous;
 	}
 	return EConnectionOpener::AcceptedRendezvous;
 }

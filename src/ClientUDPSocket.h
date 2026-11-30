@@ -35,6 +35,7 @@
 class CUpDownClient;
 class CServer;
 
+#include "DirectNatTPolicy.h" // Needed for SServedStats
 #include "MuleUDPSocket.h"
 #include "NatRendezvousProtocol.h"  // Needed for CSentEndpointHints
 #include "ReservedProtocolFrames.h" // Needed for CFrameLogThrottle
@@ -104,6 +105,14 @@ public:
 	//! coordination, uTP, or while the socket is closed or uTP is unavailable; QUIC also needs QUIC
 	//! NAT-T turned on.
 	uint8_t ServedNatTTransports();
+	//! An OP_DIRECTCALLBACKREQ (0x95) from @a ip, @a udpPort whose options byte names the NAT-T
+	//! transports in @a sharedTransports that we serve: no TCP dial-back. Counted under
+	//! natt.direct.served in every build; only a build with the punch schedule acts on it: it
+	//! expects the sender and punches its packet source, and the sender dials.
+	//! @a userHash points at the 16 bytes the sender claims.
+	void HandleDirectNatTCallback(
+		uint32 ip, uint16 udpPort, const uint8_t *userHash, uint8_t sharedTransports);
+	const DirectNatT::SServedStats &DirectServedStats() const { return m_directServedStats; }
 	//! A refresh moved @a served's UDP port: requesters we hinted it to in the last 3 s get the new
 	//! one (ModderMule/emule-qt#281).
 	void ResendMovedEndpointHints(const CUpDownClient &served);
@@ -301,6 +310,9 @@ private:
 	NatCallback::ForeignCallbackRequests m_foreignCallbacks;
 	// The Kad buddy's rendezvous limits, apart from the server paths' action budget.
 	NatRendezvous::CServedRendezvousGate m_servedRendezvous;
+	// The served OP_DIRECTCALLBACKREQ: 20 punch schedules a minute. The stock per-IP limit
+	// (CClientList::AllowCallbackRequest) already stops repeats.
+	NatPunch::ActionRateLimiter m_directRendezvousBudget;
 	// The rendezvous we ask for ourselves, through the buddy of a firewalled Kad source.
 	NatRendezvous::CKadRendezvousRequests m_kadRendezvousRequests;
 	//! We sent to @a ip:@a port: PunchScheduleSet::Hold() for kPunchHoldMs.
@@ -366,6 +378,7 @@ private:
 		const CNetworkAddress &address, uint16 port, uint8_t *buffer, size_t length) override;
 	void ProcessPacket(
 		uint8_t *packet, int16 size, int8 opcode, uint32 host, uint16 port, bool obfuscated);
+	DirectNatT::SServedStats m_directServedStats;
 #ifdef ENABLE_NAT_TRAVERSAL
 	//! The forwarded NAT callback (0xA7), server-way encrypted on this client socket
 	//! (S6.4). Returns true -- and has already logged -- only once the datagram actually

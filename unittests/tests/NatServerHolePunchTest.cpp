@@ -1465,6 +1465,58 @@ TEST(NatServerHolePunch, SeparateSweepBudgetsDoNotSpendEachOther)
 	ASSERT_TRUE(SweepBudgetFor(RendezvousPath::ServerPunch, server, kad, requester).Admit(next, 1'001));
 }
 
+// A direct request came from the mapping its sender dials us from: its schedule punches that one
+// endpoint and sweeps no port, so a forged request costs the victim only those punches.
+TEST(NatServerHolePunch, ADirectUdpScheduleHoldsOnlyItsEndpointPunches)
+{
+	ASSERT_FALSE(SweepsPorts(RendezvousPath::DirectUdp));
+	for (const RendezvousPath path : { RendezvousPath::ServerPunch,
+		     RendezvousPath::NatCallback,
+		     RendezvousPath::KadBuddy,
+		     RendezvousPath::KadRequester }) {
+		ASSERT_TRUE(SweepsPorts(path));
+	}
+	PunchScheduleSet schedules;
+	const IPv4 peer{ { 192, 0, 2, 4 } };
+	schedules.Start(peer, 4'672, 0, RendezvousPath::DirectUdp);
+	std::size_t punches = 0;
+	for (std::uint64_t at = 0; at <= kExpectedEndpointTtlMs; at += kSteadyPunchIntervalMs) {
+		for (const PunchDue &one : TakeDue(schedules, at)) {
+			ASSERT_TRUE(one.kind == PunchDue::Endpoint);
+			ASSERT_EQUALS(4'672, one.udpPort);
+			++punches;
+		}
+	}
+	ASSERT_EQUALS(kSteadyPunchWindowMs / kSteadyPunchIntervalMs, punches);
+}
+
+// A served direct request outlives a server session, like the Kad paths.
+TEST(NatServerHolePunch, AServerLoginKeepsTheDirectUdpSchedule)
+{
+	PunchScheduleSet schedules;
+	schedules.Start({ { 192, 0, 2, 1 } }, 4'662, 0, RendezvousPath::ServerPunch);
+	schedules.Start({ { 192, 0, 2, 4 } }, 4'672, 0, RendezvousPath::DirectUdp);
+	ASSERT_FALSE(IsServerPath(RendezvousPath::DirectUdp));
+	schedules.ClearServerPaths();
+	ASSERT_EQUALS((std::size_t)1, schedules.Size());
+	const std::vector<PunchDue> due = TakeDue(schedules, 0);
+	ASSERT_FALSE(due.empty());
+	for (const PunchDue &one : due) {
+		ASSERT_TRUE(one.path == RendezvousPath::DirectUdp);
+	}
+}
+
+// A hello from a direct request's sender completes that path, and its stream reads as an accepted
+// rendezvous: no server named it.
+TEST(NatServerHolePunch, ADirectUdpRendezvousIsCompletedByItsPeersHello)
+{
+	RendezvousOutcomes outcomes;
+	ASSERT_TRUE(outcomes.NoteAttempt(RendezvousPath::DirectUdp, 7, FilledHash(7), 0));
+	ASSERT_TRUE(AcceptedRendezvousOpener(outcomes.LatestPath(7, 10)) ==
+		    EConnectionOpener::AcceptedRendezvous);
+	ASSERT_TRUE(outcomes.TakeSuccess(7, FilledHash(7), 20) == RendezvousPath::DirectUdp);
+}
+
 // Our own Kad rendezvous outlive a server session too: a server login must not drop their punches.
 TEST(NatServerHolePunch, AServerLoginKeepsOurKadRendezvousSchedule)
 {

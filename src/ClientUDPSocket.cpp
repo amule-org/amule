@@ -1293,6 +1293,42 @@ void CClientUDPSocket::ResendMovedEndpointHints(const CUpDownClient &served)
 	}
 }
 
+void CClientUDPSocket::HandleDirectNatTCallback([[maybe_unused]] uint32 ip,
+	[[maybe_unused]] uint16 udpPort,
+	[[maybe_unused]] const uint8_t *userHash,
+	[[maybe_unused]] uint8_t sharedTransports)
+{
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+	const wxString sender = Uint32_16toStringIP_Port(ip, udpPort);
+	if (udpPort == 0 || !IsRendezvousPeerAllowed(ip)) {
+		AddDebugLogLineN(
+			logClientUDP, "Ignored a direct NAT-T request from " + sender + ": not allowed");
+		return;
+	}
+	const uint64 now = ::GetTickCount64();
+	if (!m_directRendezvousBudget.Admit(now)) {
+		AddDebugLogLineN(logClientUDP,
+			"Direct NAT-T request from " + sender + " held back by the global limit");
+		return;
+	}
+	++m_directServedStats.accepted;
+	AddDebugLogLineN(logClientUDP,
+		CFormat("Direct NAT-T request: punching %s, NAT-T 0x%02x; the requester dials") % sender %
+			sharedTransports);
+	std::array<std::uint8_t, 16> requesterHash;
+	std::copy_n(userHash, requesterHash.size(), requesterHash.begin());
+	NoteRendezvousAttempt(NatPunch::RendezvousPath::DirectUdp, ip, &requesterHash);
+	// Recorded before the punch: we answer the sender's CAPS and admit its stream from an expected
+	// endpoint. The hash is the sender's claim; its hello decides which client the stream is.
+	ExpectNatTPeer(ip, udpPort, &requesterHash);
+	NatPunch::IPv4 peerIP{};
+	PokeUInt32(peerIP.data(), ip);
+	StartPunchSchedule(peerIP, udpPort, now, NatPunch::RendezvousPath::DirectUdp, requesterHash);
+#else
+	wxFAIL_MSG("A direct NAT-T request was accepted with no NAT-T transport built in");
+#endif
+}
+
 void CClientUDPSocket::HandleForwardedRendezvous(uint32 ip, uint16 udpPort, const uint8_t *body, size_t size)
 {
 	Kademlia::CBuddyStats::Own::Rendezvous &counts = theApp->clientlist->GetBuddyStats().own.rendezvous;
@@ -1399,9 +1435,9 @@ void CClientUDPSocket::SendDuePunches(uint64 now)
 		theStats::AddUpOverheadOther(packet->GetPacketSize());
 		SendPacket(packet, PeekUInt32(peerIP.data()), udpPort, false, nullptr, false, 0);
 	};
-	// One sweep per destination address every five minutes, ten a minute overall, for each of three
-	// budgets: the server paths, the Kad buddy's served side and our own Kad rendezvous. Asked
-	// before any of the sweep's ports leaves.
+	// One sweep per destination address every five minutes, ten a minute overall, for each of four
+	// budgets: the server paths, the Kad buddy's served side, our own Kad rendezvous and the direct
+	// requests we serve. Asked before any of the sweep's ports leaves.
 	const auto admit = [this, now](const NatPunch::IPv4 &peerIP, NatPunch::RendezvousPath path) {
 		return NatPunch::SweepBudgetFor(
 			path, m_punchSweeps, m_kadBuddyHolePunchSweeps, m_kadRequesterHolePunchSweeps)
@@ -1746,6 +1782,9 @@ void CClientUDPSocket::NoteRendezvousAttempt(NatPunch::RendezvousPath path,
 	case NatPunch::RendezvousPath::KadRequester:
 		// Counted as buddy.own.requested_rendezvous by StartKadRendezvous(); never noted here.
 		break;
+	case NatPunch::RendezvousPath::DirectUdp:
+		// Counted as natt.direct.served.accepted by the handler, which also counts the drops.
+		break;
 	}
 }
 
@@ -1875,6 +1914,9 @@ bool CClientUDPSocket::NoteRendezvousHello(uint32 ip, const std::array<std::uint
 		break;
 	case NatPunch::RendezvousPath::KadRequester:
 		// Ended by m_kadRendezvousRequests.Complete() above; never noted as an outcome.
+		break;
+	case NatPunch::RendezvousPath::DirectUdp:
+		++m_directServedStats.connected;
 		break;
 	}
 	return true;
@@ -2487,7 +2529,9 @@ void CClientUDPSocket::ProcessPacket(
 			break;
 		}
 		// do we accept callbackrequests at all?
-		if (Kademlia::CKademlia::IsRunning() && Kademlia::CKademlia::IsFirewalled()) {
+		const bool firewalled =
+			Kademlia::CKademlia::IsRunning() && Kademlia::CKademlia::IsFirewalled();
+		if (firewalled) {
 			theApp->clientlist->AddTrackCallbackRequests(host);
 			// Short requests consume the same per-address cooldown as parser failures.
 			// Layout is TCP port (2) + user hash (16) + connect options (1).
@@ -2503,6 +2547,16 @@ void CClientUDPSocket::ProcessPacket(
 			uint16_t remoteTCPPort = data.ReadUInt16();
 			CMD4Hash userHash(data.ReadHash());
 			uint8_t connectOptions = data.ReadUInt8();
+			// A NAT-T bit we serve asks for a punch, not a TCP dial-back; otherwise the request
+			// is handled as it always was.
+			const DirectNatT::SDirectCallbackDecision direct =
+				DirectNatT::DecideDirectCallback(connectOptions, ServedNatTTransports());
+			DirectNatT::NoteDecision(m_directServedStats, direct);
+			if (direct.outcome == DirectNatT::EDirectCallback::DirectNatT) {
+				HandleDirectNatTCallback(
+					host, port, userHash.GetHash(), direct.sharedTransports);
+				break;
+			}
 			CUpDownClient *requester = NULL;
 			CClientList::SourceList clients = theApp->clientlist->GetClientsByHash(userHash);
 			for (CClientList::SourceList::iterator it = clients.begin(); it != clients.end();

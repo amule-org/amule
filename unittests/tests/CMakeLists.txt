@@ -592,6 +592,12 @@ target_include_directories (NatRendezvousPolicyTest PRIVATE
 )
 target_link_libraries (NatRendezvousPolicyTest muleunit ${Boost_LIBRARIES})
 
+# The served side of the direct NAT-T path to a Kad type 6 source: the 0x95 decision and the CAPS rule.
+add_executable (DirectNatTPolicyTest DirectNatTPolicyTest.cpp)
+add_test (NAME DirectNatTPolicyTest COMMAND DirectNatTPolicyTest)
+target_include_directories (DirectNatTPolicyTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries (DirectNatTPolicyTest muleunit mulecommon)
+
 add_executable (NatKeyFrameTest NatKeyFrameTest.cpp)
 target_include_directories (NatKeyFrameTest PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_BINARY_DIR})
 target_compile_features (NatKeyFrameTest PRIVATE cxx_std_17)

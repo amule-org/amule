@@ -2791,6 +2791,9 @@ Standalone view of the Kad subtree from `/status`, plus the detail fields the st
       "rendezvous": { "received": 0, "malformed": 0, "no_shared_transport": 0, "accepted": 0, "connected": 0 },
       "requested_rendezvous": { "started": 0, "sent": 0, "punched": 0, "fallback_dials": 0, "connected": 0, "timed_out": 0, "no_rendezvous": 0 }
     }
+  },
+  "natt": {
+    "direct": { "served": { "received": 0, "no_shared_transport": 0, "accepted": 0, "connected": 0 } }
   }
 }
 ```
@@ -2828,6 +2831,8 @@ Standalone view of the Kad subtree from `/status`, plus the detail fields the st
 | `buddy.own.received_callback_count` / `.received_reask_count` | int | Callbacks and reasks this node's buddy relayed to it. |
 | `buddy.own.rendezvous` | object | NAT-T rendezvous requests (`0xA0`) this node's buddy forwarded to it; a forwarded rendezvous, including one for an IPv6 requester, is not counted as a reask. `received` ends as `malformed` (not a well-formed `0xA0`, or no usable requester endpoint), `no_shared_transport` (the requester declared no NAT-T transport this build has: `0x80` uTP, `0x40` QUIC), `accepted`, or is ignored without a counter of its own: the requester's address is banned, filtered by the IP filter, or on the LAN while LAN addresses are filtered (the default), or the rendezvous limits hold it back: a repeat to the same endpoint within 20 s joins the attempt in flight, a requester address may start one every 5 s, and all requesters together 20 a minute. On `accepted` this node punches the endpoint its buddy saw and waits for the requester to dial; `connected` counts the ones whose requester then completed a verified hello. Since 3.3; all `0` from an older daemon. |
 | `buddy.own.requested_rendezvous` | object | NAT-T rendezvous this node asked a firewalled Kad source's buddy for, when it is firewalled itself and no server path reaches that source. `started` ends as `connected` (the source completed a verified hello), `timed_out` (no hello within 45 s; that source is asked this way again only after 10 minutes), or `no_rendezvous` (the source answered `OP_FILENOTFOUND`, so it does not speak the rendezvous; it is kept as a source and never asked this way again). `sent` counts each request to the buddy, up to three per attempt; `punched` the attempts the source punched back, which this node then dials; `fallback_dials` each dial without a punch: after 3 s the hinted endpoint, then the record's, then the ones earlier records named, 5 s apart, each once, so one attempt can count up to five. Since 3.3; all `0` from an older daemon. |
+| `natt` | object \| null | NAT-T counts that belong to no buddy. `null` from a daemon too old to report them. |
+| `natt.direct.served` | object | `OP_DIRECTCALLBACKREQ` (`0x95`) requests this node served that carried a NAT-T bit, while firewalled. `received` counts the ones that passed the stock limit (one request per IP every 3 minutes) and ends as `no_shared_transport` (none of the declared transports is one this node serves; the request is then answered as before, with a TCP dial-back), `accepted` (this node punches the sender and the sender dials, with no TCP dial-back), or is ignored without a counter of its own: the sender is banned, filtered by the IP filter, or on a filtered LAN, or the limit of 20 a minute for all senders together holds it back; `connected` counts accepted ones whose sender completed a verified hello. A request with no NAT-T bit is not counted. Since 3.3; all `0` from an older daemon. |
 
 ---
 
@@ -3751,6 +3756,7 @@ Each scrape reads a compact snapshot that amuleapi publishes after a successful 
 | `amule_kad_buddy_own_received_total` | counter, `kind="callback\|reask"` | Packets this node's buddy relayed to it |
 | `amule_kad_buddy_own_rendezvous_total` | counter, `result="received\|malformed\|no_shared_transport\|accepted\|connected"` | Rendezvous this node's buddy forwarded to it, as `buddy.own.rendezvous` |
 | `amule_kad_buddy_own_requested_rendezvous_total` | counter, `result="started\|sent\|punched\|fallback_dials\|connected\|timed_out\|no_rendezvous"` | Rendezvous this node asked a Kad source's buddy for, as `buddy.own.requested_rendezvous` |
+| `amule_natt_direct_served_total` | counter, `result="received\|no_shared_transport\|accepted\|connected"` | Direct NAT-T requests (`0x95` with a NAT-T bit) this node served, as `natt.direct.served` |
 | `amule_kad_buddy_own_seconds_total` | counter, `state="needed\|missing\|connected"` | Time a buddy was needed, the part of it without one, and the time with one |
 
 The `kad_buddy` counters come from the daemon whatever the Kad state, and reset when it restarts. They describe both roles: an open node serves firewalled nodes, and a firewalled node needs a buddy of its own, so on a given node one side usually stays at zero.
