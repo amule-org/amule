@@ -767,6 +767,13 @@ void CKnownFileList::PruneDuplicates(const std::unordered_set<CKnownFile *> &inU
 	}
 
 	// Pass 4: per-hash cap on whatever duplicate survivors remain.
+	// The sort key is copied out: on libc++, sorting the list iterators themselves
+	// trips a clang-analyzer use-after-move false positive.
+	struct Prunable
+	{
+		time_t mtime;
+		KnownFileList::iterator it;
+	};
 	size_t droppedDupCap = 0;
 	for (std::map<CMD4Hash, std::vector<KnownFileList::iterator>>::iterator bucket = survivors.begin();
 		bucket != survivors.end();
@@ -778,11 +785,11 @@ void CKnownFileList::PruneDuplicates(const std::unordered_set<CKnownFile *> &inU
 
 		// Partition out protected entries first, so the cap counts only the
 		// prunable remainder and protected records do not crowd out survivors.
-		std::vector<KnownFileList::iterator> prunable;
+		std::vector<Prunable> prunable;
 		prunable.reserve(iters.size());
-		for (size_t i = 0; i < iters.size(); ++i) {
-			if (!isProtected(*iters[i])) {
-				prunable.push_back(iters[i]);
+		for (const KnownFileList::iterator &it : iters) {
+			if (!isProtected(*it)) {
+				prunable.push_back({ (*it)->GetLastChangeDatetime(), it });
 			}
 		}
 		if (prunable.size() <= KNOWN_DUPLICATE_HASH_CAP) {
@@ -791,15 +798,13 @@ void CKnownFileList::PruneDuplicates(const std::unordered_set<CKnownFile *> &inU
 
 		// Newest mtime survives the cap: older mtimes for the same hash are
 		// unlikely to match again, mtime being monotone-forward in practice.
-		std::sort(prunable.begin(),
-			prunable.end(),
-			[](const KnownFileList::iterator &a, const KnownFileList::iterator &b) {
-				return (*a)->GetLastChangeDatetime() > (*b)->GetLastChangeDatetime();
-			});
+		std::sort(prunable.begin(), prunable.end(), [](const Prunable &a, const Prunable &b) {
+			return a.mtime > b.mtime;
+		});
 		for (size_t i = KNOWN_DUPLICATE_HASH_CAP; i < prunable.size(); ++i) {
-			CKnownFile *dead = *prunable[i];
+			CKnownFile *dead = *prunable[i].it;
 			EraseFromSizeMap(m_duplicateSizeMap, dead);
-			m_duplicateFileList.erase(prunable[i]);
+			m_duplicateFileList.erase(prunable[i].it);
 			Notify_KnownFileBeingDestroyed(dead);
 			delete dead;
 			++droppedDupCap;
