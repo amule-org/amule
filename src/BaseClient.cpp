@@ -2965,6 +2965,13 @@ EContactResult CUpDownClient::TryToContact(bool bIgnoreMaxCon)
 		SetKadState(KS_CONNECTING_FWCHECK_UDP);
 	}
 
+	// A live socket is used as it is: each route below opens a new one. For a LowID peer we cannot
+	// call back, that is a new 0x60, and its 0x61 is dropped as a duplicate within 10 s of the last.
+	if (m_socket && m_socket->IsConnected()) {
+		ConnectionEstablished();
+		return EContactResult::Contacting;
+	}
+
 	if (HasLowID() && !dialIPv6) {
 		if (!theApp->CanDoCallback(GetServerIP(), GetServerPort())) {
 			// We cannot do a callback!
@@ -3034,8 +3041,7 @@ EContactResult CUpDownClient::TryToContact(bool bIgnoreMaxCon)
 
 	// With no other route left, the source is asked again when the peer takes a request from us
 	// again, rather than given up.
-	if (choice.directHeld && route == ESourceRoute::None && GetUploadState() != US_CONNECTING &&
-		!(m_socket && m_socket->IsConnected())) {
+	if (choice.directHeld && route == ESourceRoute::None && GetUploadState() != US_CONNECTING) {
 		if (GetDownloadState() == DS_CONNECTING) {
 			m_bReaskPending = true;
 			SetDownloadState(DS_ONQUEUE);
@@ -3046,16 +3052,11 @@ EContactResult CUpDownClient::TryToContact(bool bIgnoreMaxCon)
 		return EContactResult::Declined;
 	}
 
-	if (!m_socket || !m_socket->IsConnected()) {
-		if (m_socket) {
-			m_socket->Safe_Delete();
-		}
-		m_answerOpener = answer;
-		m_socket = new CClientTCPSocket(this, thePrefs::GetProxyData());
-	} else {
-		ConnectionEstablished();
-		return EContactResult::Contacting;
+	if (m_socket) {
+		m_socket->Safe_Delete();
 	}
+	m_answerOpener = answer;
+	m_socket = new CClientTCPSocket(this, thePrefs::GetProxyData());
 
 	if (route == ESourceRoute::DirectUdpCallback) {
 		if (m_dwDirectCallbackTimeout != 0) {
