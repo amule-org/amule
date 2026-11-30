@@ -26,7 +26,8 @@
 
 #ifndef AMULE_DAEMON
 
-#include "config.h" // Needed for ENABLE_UPNP
+#include "config.h"                          // Needed for the ENABLE_* defines ECForwardingCapabilities reads
+#include <ec/cpp/ECForwardingCapabilities.h> // Needed for UpnpAvailable and PcpAvailable
 
 #include <wx/wizard.h>
 #include <wx/sizer.h>
@@ -194,9 +195,7 @@ private:
 	wxCheckBox *m_kadCtrl = NULL;
 	wxSpinCtrl *m_tcpPortCtrl = NULL;
 	wxSpinCtrl *m_udpPortCtrl = NULL;
-#ifdef ENABLE_UPNP
 	wxCheckBox *m_upnpCtrl = NULL;
-#endif
 	wxCheckBox *m_serverMetCtrl = NULL;
 	wxCheckBox *m_nodesDatCtrl = NULL;
 	wxCheckBox *m_autoUpdateServerCtrl = nullptr;
@@ -365,20 +364,21 @@ wxWizardPageSimple *CFirstRunWizard::BuildNetworkPage()
 
 	sizer->Add(grid, 0, static_cast<int>(wxEXPAND) | wxBOTTOM, 12);
 
-#ifdef ENABLE_UPNP
-	sizer->Add(new wxStaticLine(page), 0, static_cast<int>(wxEXPAND) | wxBOTTOM, 8);
-	m_upnpCtrl = new wxCheckBox(page, wxID_ANY, _("Enable UPnP for router port forwarding"));
-	m_upnpCtrl->SetValue(true);
-	sizer->Add(m_upnpCtrl, 0, wxBOTTOM, 4);
-	sizer->Add(new wxStaticText(page,
-			   wxID_ANY,
-			   _("Lets aMule ask your router to forward the ports above so other\n"
-			     "peers can reach you (a \"HighID\"). Turn off if your router\n"
-			     "doesn't support UPnP or you forward ports manually.")),
-		0,
-		wxLEFT,
-		20);
-#endif
+	if (ECForwardingCapabilities::UpnpAvailable() || ECForwardingCapabilities::PcpAvailable()) {
+		sizer->Add(new wxStaticLine(page), 0, static_cast<int>(wxEXPAND) | wxBOTTOM, 8);
+		m_upnpCtrl = new wxCheckBox(page, wxID_ANY, _("Open ports on the router (UPnP, PCP)"));
+		m_upnpCtrl->SetValue(true);
+		sizer->Add(m_upnpCtrl, 0, wxBOTTOM, 4);
+		sizer->Add(new wxStaticText(page,
+				   wxID_ANY,
+				   _("Lets aMule ask your router to forward the ports above and to\n"
+				     "open the TCP port in its IPv6 firewall, so other peers can\n"
+				     "reach you (a \"HighID\"). Turn off if your router supports\n"
+				     "neither UPnP nor PCP, or you set up the router yourself.")),
+			0,
+			wxLEFT,
+			20);
+	}
 
 	page->SetSizer(sizer);
 	return page;
@@ -652,9 +652,9 @@ void CFirstRunWizard::Apply(FirstRunWizard::Result &res)
 	thePrefs::SetNetworkKademlia(m_kadCtrl->GetValue());
 	thePrefs::SetPort((uint16)m_tcpPortCtrl->GetValue());
 	thePrefs::SetUDPPort((uint16)m_udpPortCtrl->GetValue());
-#ifdef ENABLE_UPNP
-	thePrefs::SetUPnPEnabled(m_upnpCtrl->GetValue());
-#endif
+	if (m_upnpCtrl) {
+		thePrefs::SetUPnPEnabled(m_upnpCtrl->GetValue());
+	}
 
 	// Recurring server-list auto-update (see BuildBootstrapPage). Off by default
 	// in preferences; the wizard offers it opted-in.

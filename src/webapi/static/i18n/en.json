@@ -951,7 +951,7 @@
   "prefs_field_connection_udp_server_port": "UDP port for server requests (TCP+3)",
   "prefs_field_connection_udp_port": "Extended UDP port (Kad / global search)",
   "prefs_field_connection_extended_udp_port_enabled": "Enable Extended UDP port (Kad / global search)",
-  "prefs_field_connection_upnp_enabled": "Enable UPnP for router port forwarding",
+  "prefs_field_connection_upnp_enabled": "Open ports on the router (UPnP, PCP)",
   "prefs_field_connection_upnp_control_point_port": "UPnP TCP Port (Optional)",
   "prefs_field_connection_ip_versions": "Address families",
   "prefs_field_connection_ipv6_advertising": "Advertise my IPv6 address",
