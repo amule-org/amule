@@ -121,10 +121,18 @@ SUtpIncomingSynDecision CUtpStreamAcceptor::DecideIncomingSyn(
 		return {};
 	}
 	const bool keepIncoming = *order == EUtpSimultaneousOpenDecision::KeepIncoming;
-	AddDebugLogLineN(logClient,
-		CFormat("Simultaneous uTP open with %s: our UDP port %u, keeping the %s stream") %
-			Uint32_16toStringIP_Port(ip, port) % facts.externalUdpPort %
-			(keepIncoming ? "incoming" : "outgoing"));
+	if (facts.externalUdpPort != 0) {
+		AddDebugLogLineN(logClient,
+			CFormat("Simultaneous uTP open with %s: our UDP port %u, keeping the %s stream") %
+				Uint32_16toStringIP_Port(ip, port) % facts.externalUdpPort %
+				(keepIncoming ? "incoming" : "outgoing"));
+	} else {
+		AddDebugLogLineN(logClient,
+			CFormat("Simultaneous uTP open with %s: our address orders it, keeping the %s "
+				"stream") %
+				Uint32_16toStringIP_Port(ip, port) %
+				(keepIncoming ? "incoming" : "outgoing"));
+	}
 	if (keepIncoming) {
 		return { EUtpIncomingSynDisposition::AcceptKeepIncoming, candidate.clientToken };
 	}

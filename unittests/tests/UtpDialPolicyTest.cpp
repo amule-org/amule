@@ -135,15 +135,6 @@ TEST(UtpDialPolicy, EndpointFactoryUsesEd2kNetworkOrder)
 	ASSERT_FALSE(MakeUtpEndpointFromNetworkOrder(0x010200C0, 0).has_value());
 }
 
-TEST(UtpDialPolicy, LocalEndpointUsesBestAvailableUdpPort)
-{
-	const std::uint32_t publicIp = 0x010200C0;
-	ASSERT_EQUALS((int)4777, (int)MakeLocalUtpEndpoint(publicIp, 4777, 4662, 4661)->port);
-	ASSERT_EQUALS((int)4662, (int)MakeLocalUtpEndpoint(publicIp, 0, 4662, 4661)->port);
-	ASSERT_EQUALS((int)4661, (int)MakeLocalUtpEndpoint(publicIp, 0, 0, 4661)->port);
-	ASSERT_FALSE(MakeLocalUtpEndpoint(0, 4777, 4662, 4661).has_value());
-}
-
 TEST(UtpDialPolicy, RejectsIncomingSynOnlyWhenExternalUdpPortIsKnown)
 {
 	ASSERT_TRUE(CanRejectIncomingUtpSynForSimultaneousOpen(4672));

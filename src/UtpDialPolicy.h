@@ -228,14 +228,6 @@ inline std::optional<SUtpEndpoint> MakeUtpEndpointFromNetworkOrder(std::uint32_t
 	return SUtpEndpoint{ UtpOrderAddress(ip), port };
 }
 
-inline std::optional<SUtpEndpoint> MakeLocalUtpEndpoint(
-	std::uint32_t publicIp, std::uint16_t externalUdpPort, std::uint16_t udpPort, std::uint16_t tcpPort)
-{
-	const std::uint16_t bestUdpPort =
-		externalUdpPort != 0 ? externalUdpPort : (udpPort != 0 ? udpPort : tcpPort);
-	return MakeUtpEndpointFromNetworkOrder(publicIp, bestUdpPort);
-}
-
 // What Kad and our server, the two observers of our UDP port, say about our NAT.
 enum class EUdpMappingEvidence
 {
