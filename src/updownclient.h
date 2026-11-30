@@ -260,9 +260,12 @@ public:
 #endif
 	void ConnectionEstablished();
 #ifdef AMULE_UTP_TRANSPORT
-	//! The uTP tie-break kept a different stream than the one that carried our file request;
-	//! ConnectionEstablished() asks again on the kept one.
-	void NoteFileRequestLostToSocketSwap() { m_fileRequestLostToSocketSwap = true; }
+	//! Whether a uTP tie-break that moves this client to another stream loses a request or a
+	//! transfer that went out on the stream given up.
+	bool HasRequestOnSocket() const;
+	//! The uTP tie-break moved this client to another stream: a transfer on the one given up
+	//! ends, and ConnectionEstablished() asks for the file again on the kept one.
+	void NoteFileRequestLostToSocketSwap();
 #endif
 	const wxString &GetUserName() const { return m_Username; }
 	// Only use this when you know the real IP or when your clearing it.

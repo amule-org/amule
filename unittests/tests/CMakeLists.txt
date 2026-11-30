@@ -3708,6 +3708,20 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					${CMAKE_CURRENT_SOURCE_DIR}/LowIdHolePunchFailIntegrationTest.py $<TARGET_FILE:amuled>
 			)
 			set_tests_properties (LowIdHolePunchFailIntegrationTest PROPERTIES LABELS "integration")
+			# Two daemons on a private IPv4 of this host; it skips without one.
+			set (crossed_dial_transports utp)
+			if (ENABLE_QUIC)
+				list (APPEND crossed_dial_transports quic)
+			endif ()
+			foreach (transport IN LISTS crossed_dial_transports)
+				add_test (NAME CrossedDialIntegrationTest-${transport}
+					COMMAND ${Python3_EXECUTABLE}
+						${CMAKE_CURRENT_SOURCE_DIR}/CrossedDialIntegrationTest.py
+						$<TARGET_FILE:amuled> ${transport}
+				)
+				set_tests_properties (CrossedDialIntegrationTest-${transport}
+					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
+			endforeach ()
 		endif ()
 		if (ENABLE_IPV6)
 			add_test (NAME ServerIPv6CallbackIntegrationTest

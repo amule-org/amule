@@ -98,6 +98,10 @@ public:
 	}
 	uint32_t TakeUtpIncomingSynWinner() { return m_utpIncomingSynWinner.Take(); }
 	void ClearUtpIncomingSynWinner() { m_utpIncomingSynWinner.Clear(); }
+	//! Leaves the stream the hello tie-break gave up: detached, deaf, and closed only after
+	//! kUtpTieBreakLoserGraceMs. Its peer may still hold a client on it, and a close reaching
+	//! the peer before the hello on the stream kept would cost the peer that source.
+	void AbandonAfterTieBreak();
 #endif
 
 	bool CheckTimeOut();
@@ -161,6 +165,7 @@ private:
 #endif
 #ifdef AMULE_UTP_TRANSPORT
 	SUtpIncomingSynWinner m_utpIncomingSynWinner;
+	uint64 m_abandonedAt = 0;
 #endif
 
 	bool ProcessPacket(const uint8_t *packet, uint32 size, uint8 opcode);

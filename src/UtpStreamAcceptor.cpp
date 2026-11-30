@@ -90,39 +90,49 @@ SUtpIncomingSynDecision CUtpStreamAcceptor::DecideIncomingSyn(
 		return { EUtpIncomingSynDisposition::RejectKeepOutgoing, 0 };
 	}
 
-	const uint16_t externalUdpPort =
-		theApp->clientudp != nullptr ? theApp->clientudp->ExternalUdpPortForPeers(::GetTickCount64())
-					     : 0;
-	if (!CanRejectIncomingUtpSynForSimultaneousOpen(externalUdpPort)) {
-		AddDebugLogLineN(logClient,
-			CFormat("Simultaneous uTP open with %s: our external UDP port is unknown, the hello "
-				"decides") %
-				Uint32_16toStringIP_Port(ip, port));
-		return { EUtpIncomingSynDisposition::AcceptKeepIncoming, candidate.clientToken };
-	}
-	// The peer orders by our SYN's source address, which is our UDP address, not our login one.
-	const uint32_t localIp = NatSourceEcho::LocalUdpIP(
+	SUtpSynTieBreakFacts facts;
+	facts.externalUdpPort = theApp->clientudp != nullptr
+					? theApp->clientudp->ExternalUdpPortForPeers(::GetTickCount64())
+					: 0;
+	// The peer orders by our SYN's source address, which is our UDP address, not our login one. A
+	// per-destination exit NAT could show the peer another address than Kad or the server sees, but
+	// requiring the peer's echo would not help: an echo equal to our login address keeps no key IP,
+	// so the usual single exit would never order by address.
+	facts.localIp = NatSourceEcho::LocalUdpIP(
 		theApp->clientudp != nullptr ? theApp->clientudp->NatKeyIPFor(ip) : 0,
 		wxUINT32_SWAP_ALWAYS(Kademlia::CKademlia::GetIPAddress()),
 		theApp->GetPublicIP(true));
-	const std::optional<SUtpEndpoint> localEndpoint =
-		MakeLocalUtpEndpoint(localIp, externalUdpPort, thePrefs::GetUDPPort(), thePrefs::GetPort());
-	const std::optional<SUtpEndpoint> remoteEndpoint = MakeUtpEndpointFromNetworkOrder(ip, port);
-
-	const uint8_t *localHash = thePrefs::GetUserHash().GetHash();
-	const bool localHashValid =
-		localHash != nullptr &&
-		std::any_of(localHash, localHash + 16, [](uint8_t byte) { return byte != 0; });
-	const bool peerHashValid = peer->HasValidHash();
-	const uint8_t *peerHash = peerHashValid ? peer->GetUserHash().GetHash() : nullptr;
-	const bool keepIncoming =
-		DecideUtpSimultaneousOpen(
-			localEndpoint, remoteEndpoint, localHash, localHashValid, peerHash, peerHashValid) ==
-		EUtpSimultaneousOpenDecision::KeepIncoming;
-	AddDebugLogLineN(logClient,
-		CFormat("Simultaneous uTP open with %s: our UDP port %u, keeping the %s stream") %
-			Uint32_16toStringIP_Port(ip, port) % externalUdpPort %
-			(keepIncoming ? "incoming" : "outgoing"));
+	facts.remoteIp = ip;
+	facts.remotePort = port;
+	facts.localHash = thePrefs::GetUserHash().GetHash();
+	facts.localHashValid =
+		facts.localHash != nullptr &&
+		std::any_of(facts.localHash, facts.localHash + 16, [](uint8_t byte) { return byte != 0; });
+	facts.peerHashValid = peer->HasValidHash();
+	facts.peerHash = facts.peerHashValid ? peer->GetUserHash().GetHash() : nullptr;
+	const std::optional<EUtpSimultaneousOpenDecision> order = DecideUtpSynTieBreak(facts);
+	if (!order) {
+		AddDebugLogLineN(logClient,
+			CFormat("Simultaneous uTP open with %s: our UDP endpoint cannot order it, the hello "
+				"decides") %
+				Uint32_16toStringIP_Port(ip, port));
+		// No winner: a peer that cannot order either takes this branch too, and two incoming
+		// winners keep two streams.
+		return {};
+	}
+	const bool keepIncoming = *order == EUtpSimultaneousOpenDecision::KeepIncoming;
+	if (facts.externalUdpPort != 0) {
+		AddDebugLogLineN(logClient,
+			CFormat("Simultaneous uTP open with %s: our UDP port %u, keeping the %s stream") %
+				Uint32_16toStringIP_Port(ip, port) % facts.externalUdpPort %
+				(keepIncoming ? "incoming" : "outgoing"));
+	} else {
+		AddDebugLogLineN(logClient,
+			CFormat("Simultaneous uTP open with %s: our address orders it, keeping the %s "
+				"stream") %
+				Uint32_16toStringIP_Port(ip, port) %
+				(keepIncoming ? "incoming" : "outgoing"));
+	}
 	if (keepIncoming) {
 		return { EUtpIncomingSynDisposition::AcceptKeepIncoming, candidate.clientToken };
 	}

@@ -25,7 +25,9 @@
 #include <muleunit/test.h>
 #include "UtpDialPolicy.h"
 
+#include <array>
 #include <optional>
+#include <utility>
 #include <vector>
 
 using namespace muleunit;
@@ -133,19 +135,134 @@ TEST(UtpDialPolicy, EndpointFactoryUsesEd2kNetworkOrder)
 	ASSERT_FALSE(MakeUtpEndpointFromNetworkOrder(0x010200C0, 0).has_value());
 }
 
-TEST(UtpDialPolicy, LocalEndpointUsesBestAvailableUdpPort)
-{
-	const std::uint32_t publicIp = 0x010200C0;
-	ASSERT_EQUALS((int)4777, (int)MakeLocalUtpEndpoint(publicIp, 4777, 4662, 4661)->port);
-	ASSERT_EQUALS((int)4662, (int)MakeLocalUtpEndpoint(publicIp, 0, 4662, 4661)->port);
-	ASSERT_EQUALS((int)4661, (int)MakeLocalUtpEndpoint(publicIp, 0, 0, 4661)->port);
-	ASSERT_FALSE(MakeLocalUtpEndpoint(0, 4777, 4662, 4661).has_value());
-}
-
 TEST(UtpDialPolicy, RejectsIncomingSynOnlyWhenExternalUdpPortIsKnown)
 {
 	ASSERT_TRUE(CanRejectIncomingUtpSynForSimultaneousOpen(4672));
 	ASSERT_FALSE(CanRejectIncomingUtpSynForSimultaneousOpen(0));
+}
+
+namespace
+{
+// One end of two crossing uTP dials: the address and port its peer sees, and what it knows of them.
+struct SCrossingSide
+{
+	std::uint32_t ip;
+	std::uint16_t port;
+	bool knowsIp;
+	bool knowsPort;
+	std::array<uint8_t, 16> hash;
+};
+
+enum class ECrossingDial
+{
+	None,
+	A,
+	B
+};
+
+std::optional<EUtpSimultaneousOpenDecision> SettleAtSyn(const SCrossingSide &self, const SCrossingSide &peer)
+{
+	SUtpSynTieBreakFacts facts;
+	facts.localIp = self.knowsIp ? self.ip : 0;
+	facts.externalUdpPort = self.knowsPort ? self.port : 0;
+	facts.remoteIp = peer.ip;
+	facts.remotePort = peer.port;
+	facts.localHash = self.hash.data();
+	facts.localHashValid = true;
+	facts.peerHash = peer.hash.data();
+	facts.peerHashValid = true;
+	return DecideUtpSynTieBreak(facts);
+}
+
+// The dial a side keeps: a side that keeps its outgoing dial refuses the peer's SYN, one that keeps
+// the incoming dial marks it the winner, and one that cannot order leaves both to the hello.
+ECrossingDial Kept(const std::optional<EUtpSimultaneousOpenDecision> &atSyn,
+	bool ownDialLives,
+	bool peerDialLives,
+	const SCrossingSide &self,
+	const SCrossingSide &peer,
+	ECrossingDial own,
+	ECrossingDial theirs)
+{
+	if (!ownDialLives || !peerDialLives) {
+		return ownDialLives ? own : (peerDialLives ? theirs : ECrossingDial::None);
+	}
+	if (atSyn == EUtpSimultaneousOpenDecision::KeepIncoming) {
+		return theirs;
+	}
+	// Our hello answer meets the peer's dial, which its hello attached first.
+	return DecideUtpHelloAttachment(false, true, true, true, self.hash.data(), peer.hash.data()).keepFound
+		       ? theirs
+		       : own;
+}
+
+std::pair<ECrossingDial, ECrossingDial> Cross(const SCrossingSide &a, const SCrossingSide &b)
+{
+	const std::optional<EUtpSimultaneousOpenDecision> atA = SettleAtSyn(a, b);
+	const std::optional<EUtpSimultaneousOpenDecision> atB = SettleAtSyn(b, a);
+	const bool aDialLives = atB != EUtpSimultaneousOpenDecision::KeepOutgoing;
+	const bool bDialLives = atA != EUtpSimultaneousOpenDecision::KeepOutgoing;
+	return { Kept(atA, aDialLives, bDialLives, a, b, ECrossingDial::A, ECrossingDial::B),
+		Kept(atB, bDialLives, aDialLives, b, a, ECrossingDial::B, ECrossingDial::A) };
+}
+
+// Every hash order, with A's address lower or higher than B's.
+void CheckOneSideKnowsItsPort(std::uint32_t aIp, std::uint32_t bIp)
+{
+	const std::array<uint8_t, 16> low{ 0x10 };
+	const std::array<uint8_t, 16> high{ 0x20 };
+	for (const bool aHashLower : { true, false }) {
+		const SCrossingSide a{ aIp, 4672, true, false, aHashLower ? low : high };
+		const SCrossingSide b{ bIp, 51000, true, true, aHashLower ? high : low };
+		const auto kept = Cross(a, b);
+		ASSERT_TRUE(kept.first != ECrossingDial::None);
+		ASSERT_TRUE(kept.first == kept.second);
+		const auto mirrored = Cross(b, a);
+		ASSERT_TRUE(mirrored.first != ECrossingDial::None);
+		ASSERT_TRUE(mirrored.first == mirrored.second);
+	}
+}
+} // namespace
+
+// 192.0.2.1 and 198.51.100.1, network order.
+TEST(UtpDialPolicy, ASideWithoutItsPortOrdersByAddressAsThePeerDoes)
+{
+	CheckOneSideKnowsItsPort(0x010200c0, 0x016433c6);
+}
+
+TEST(UtpDialPolicy, ASideWithoutItsPortAndTheHigherAddressStillAgrees)
+{
+	CheckOneSideKnowsItsPort(0x016433c6, 0x010200c0);
+}
+
+TEST(UtpDialPolicy, EqualAddressesWithoutOurPortLeaveItToTheHello)
+{
+	const std::array<uint8_t, 16> low{ 0x10 };
+	const std::array<uint8_t, 16> high{ 0x20 };
+	for (const bool aHashLower : { true, false }) {
+		const SCrossingSide a{ 0x010200c0, 4672, true, false, aHashLower ? low : high };
+		const SCrossingSide b{ 0x010200c0, 4673, true, false, aHashLower ? high : low };
+		ASSERT_FALSE(SettleAtSyn(a, b).has_value());
+		ASSERT_FALSE(SettleAtSyn(b, a).has_value());
+		const auto kept = Cross(a, b);
+		ASSERT_TRUE(kept.first != ECrossingDial::None);
+		ASSERT_TRUE(kept.first == kept.second);
+	}
+}
+
+TEST(UtpDialPolicy, AnUnknownAddressLeavesItToTheHello)
+{
+	const std::array<uint8_t, 16> low{ 0x10 };
+	const std::array<uint8_t, 16> high{ 0x20 };
+	for (const bool aHashLower : { true, false }) {
+		const SCrossingSide a{ 0x010200c0, 4672, false, false, aHashLower ? low : high };
+		const SCrossingSide b{ 0x016433c6, 4673, false, false, aHashLower ? high : low };
+		ASSERT_FALSE(SettleAtSyn(a, b).has_value());
+		ASSERT_FALSE(SettleAtSyn(b, a).has_value());
+		const auto kept = Cross(a, b);
+		ASSERT_TRUE(kept.first != ECrossingDial::None);
+		ASSERT_TRUE(kept.first == kept.second);
+	}
 }
 
 TEST(UtpDialPolicy, TwoObserversTellHowOurNatMapsUdp)

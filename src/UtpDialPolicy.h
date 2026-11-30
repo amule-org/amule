@@ -108,6 +108,10 @@ private:
 	std::uint32_t m_peerToken = 0;
 };
 
+// How long the stream a hello tie-break gave up stays open, deaf. Its peer moves off it when the
+// hello or answer on the stream kept arrives, about a round trip later; one or two lost frames fit.
+constexpr std::uint64_t kUtpTieBreakLoserGraceMs = 5'000;
+
 struct SUtpHelloAttachmentDecision
 {
 	bool keepFound = false;
@@ -137,7 +141,7 @@ inline SUtpHelloAttachmentDecision DecideUtpHelloAttachment(bool incomingSynWinn
 
 template <typename NoteFileRequestLost, typename CloseFoundSocket, typename AttachIncomingSocket>
 inline bool ApplyUtpHelloSocketSwap(const SUtpHelloAttachmentDecision &decision,
-	bool downloadConnected,
+	bool requestOnSocket,
 	NoteFileRequestLost &&noteFileRequestLost,
 	CloseFoundSocket &&closeFoundSocket,
 	AttachIncomingSocket &&attachIncomingSocket)
@@ -145,7 +149,7 @@ inline bool ApplyUtpHelloSocketSwap(const SUtpHelloAttachmentDecision &decision,
 	if (decision.keepFound || !decision.socketSwap) {
 		return false;
 	}
-	if (downloadConnected) {
+	if (requestOnSocket) {
 		noteFileRequestLost();
 	}
 	closeFoundSocket();
@@ -166,7 +170,7 @@ inline SUtpHelloAttachmentResult AttachUtpSocketAfterVerifiedHello(bool winnerMa
 	bool hashesValid,
 	const uint8_t *localHash,
 	const uint8_t *peerHash,
-	bool downloadConnected,
+	bool requestOnSocket,
 	NoteFileRequestLost &&noteFileRequestLost,
 	CloseFoundSocket &&closeFoundSocket,
 	AttachIncomingSocket &&attachIncomingSocket)
@@ -174,27 +178,27 @@ inline SUtpHelloAttachmentResult AttachUtpSocketAfterVerifiedHello(bool winnerMa
 	const SUtpHelloAttachmentDecision decision = DecideUtpHelloAttachment(
 		winnerMatchesVerifiedPeer, foundInbound, foundConnected, hashesValid, localHash, peerHash);
 	const bool socketAttached = ApplyUtpHelloSocketSwap(decision,
-		downloadConnected,
+		requestOnSocket,
 		std::forward<NoteFileRequestLost>(noteFileRequestLost),
 		std::forward<CloseFoundSocket>(closeFoundSocket),
 		std::forward<AttachIncomingSocket>(attachIncomingSocket));
 	return { decision, socketAttached };
 }
 
-inline bool ConsumeUtpFileRequestRetry(bool &fileRequestLost, bool downloadConnected)
+inline bool ConsumeUtpFileRequestRetry(bool &fileRequestLost, bool downloadAsking)
 {
 	if (!fileRequestLost) {
 		return false;
 	}
 	fileRequestLost = false;
-	return downloadConnected;
+	return downloadAsking;
 }
 
 template <typename SendFileRequest>
 inline bool RetryFileRequestAfterUtpSocketSwap(
-	bool &fileRequestLost, bool downloadConnected, SendFileRequest &&sendFileRequest)
+	bool &fileRequestLost, bool downloadAsking, SendFileRequest &&sendFileRequest)
 {
-	if (!ConsumeUtpFileRequestRetry(fileRequestLost, downloadConnected)) {
+	if (!ConsumeUtpFileRequestRetry(fileRequestLost, downloadAsking)) {
 		return false;
 	}
 	sendFileRequest();
@@ -207,24 +211,21 @@ struct SUtpEndpoint
 	uint16_t port;
 };
 
+//! A network-order IPv4 as the bytes a simultaneous open compares.
+inline std::array<uint8_t, 4> UtpOrderAddress(std::uint32_t ip)
+{
+	return { static_cast<uint8_t>(ip),
+		static_cast<uint8_t>(ip >> 8),
+		static_cast<uint8_t>(ip >> 16),
+		static_cast<uint8_t>(ip >> 24) };
+}
+
 inline std::optional<SUtpEndpoint> MakeUtpEndpointFromNetworkOrder(std::uint32_t ip, std::uint16_t port)
 {
 	if (ip == 0 || port == 0) {
 		return std::nullopt;
 	}
-	return SUtpEndpoint{ { static_cast<uint8_t>(ip),
-				     static_cast<uint8_t>(ip >> 8),
-				     static_cast<uint8_t>(ip >> 16),
-				     static_cast<uint8_t>(ip >> 24) },
-		port };
-}
-
-inline std::optional<SUtpEndpoint> MakeLocalUtpEndpoint(
-	std::uint32_t publicIp, std::uint16_t externalUdpPort, std::uint16_t udpPort, std::uint16_t tcpPort)
-{
-	const std::uint16_t bestUdpPort =
-		externalUdpPort != 0 ? externalUdpPort : (udpPort != 0 ? udpPort : tcpPort);
-	return MakeUtpEndpointFromNetworkOrder(publicIp, bestUdpPort);
+	return SUtpEndpoint{ UtpOrderAddress(ip), port };
 }
 
 // What Kad and our server, the two observers of our UDP port, say about our NAT.
@@ -284,9 +285,8 @@ private:
 };
 
 // A configured UDP port is not evidence of a NAT's public mapping. Before Kad or our server has
-// seen our external UDP port, rejecting an incoming simultaneous-open SYN risks both peers retaining
-// their outgoing dials based on different local tuples. Accept it and let OP_HELLO make the final
-// identity and winner decision instead.
+// seen our external UDP port, ordering by port risks both peers retaining their outgoing dials based
+// on different local tuples; only differing addresses order then (DecideUtpSynTieBreak()).
 inline bool CanRejectIncomingUtpSynForSimultaneousOpen(std::uint16_t externalUdpPort)
 {
 	return externalUdpPort != 0;
@@ -332,6 +332,43 @@ inline EUtpSimultaneousOpenDecision DecideUtpSimultaneousOpen(
 		}
 	}
 	return EUtpSimultaneousOpenDecision::KeepOutgoing;
+}
+
+struct SUtpSynTieBreakFacts
+{
+	//! Our address as the peer orders it (NatSourceEcho::LocalUdpIP()), network order, or 0.
+	std::uint32_t localIp = 0;
+	std::uint16_t externalUdpPort = 0;
+	std::uint32_t remoteIp = 0;
+	std::uint16_t remotePort = 0;
+	const uint8_t *localHash = nullptr;
+	bool localHashValid = false;
+	const uint8_t *peerHash = nullptr;
+	bool peerHashValid = false;
+};
+
+//! How an incoming SYN that crosses our own dial is settled at the SYN, as the peer settles it:
+//! address, then port, then hash. Without our external port only differing addresses order it, as
+//! a peer that knows its port orders them first. Equal addresses would need the port, and an
+//! unknown address orders nothing: then nullopt, and the hello decides.
+inline std::optional<EUtpSimultaneousOpenDecision> DecideUtpSynTieBreak(const SUtpSynTieBreakFacts &facts)
+{
+	const std::optional<SUtpEndpoint> remote =
+		MakeUtpEndpointFromNetworkOrder(facts.remoteIp, facts.remotePort);
+	if (CanRejectIncomingUtpSynForSimultaneousOpen(facts.externalUdpPort)) {
+		return DecideUtpSimultaneousOpen(
+			MakeUtpEndpointFromNetworkOrder(facts.localIp, facts.externalUdpPort),
+			remote,
+			facts.localHash,
+			facts.localHashValid,
+			facts.peerHash,
+			facts.peerHashValid);
+	}
+	if (facts.localIp == 0 || !remote || facts.localIp == facts.remoteIp) {
+		return std::nullopt;
+	}
+	return UtpOrderAddress(facts.localIp) < remote->address ? EUtpSimultaneousOpenDecision::KeepOutgoing
+								: EUtpSimultaneousOpenDecision::KeepIncoming;
 }
 
 constexpr std::uint64_t kUtpPortRemapExpectedPeerTtlMs = 30'000;

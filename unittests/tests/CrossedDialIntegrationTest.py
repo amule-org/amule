@@ -1,0 +1,436 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 aMule Team
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Two LowID daemons punched to each other by their server keep one stream between them.
+
+Two real daemons log in to a fake ed2k-server that gives both a LowID, announces the hole punch
+(0x20000) and lists each as the other's source, with its user hash as ed2k-server does. Each shares
+a file and downloads the other's, so each asks the server to punch the other
+(OP_LOWID_HOLEPUNCH_REQUEST, 0x60). The server answers only once both requests are in, with one
+OP_LOWID_HOLEPUNCH_INFO (0x61) to each: both are requesters, so both dial and two streams cross.
+CClientList::AttachToAlreadyKnown() then has to keep the same stream on both sides.
+
+Three cases:
+- simultaneous: both 0x61s at once. The SYNs usually cross while both handshakes are open, and each
+  side's hello answer decides; a few ms apart, the first hello may decide alone.
+- idle: the second 0x61 once both files went over the first stream, to the daemon with the larger
+  user hash. The first dialler keeps its stream when the second one's hello comes.
+- mid_transfer: the second 0x61 while the files are on their way, to the daemon with the smaller
+  user hash. Both sides move to the second stream, and both transfers start over on it.
+
+In each, a side logs at most one tie-break and, when both do, they keep the same stream. Each side
+ends with one connected, identified client for the other on its only client socket, over the
+transport expected, and every file arrives.
+
+The second argument picks the transport: utp, or quic with QUIC NAT-T on in both daemons. A QUIC
+dial waits for the peer's CAPS answer, which the peer gives only once a 0x61 named the dialler. So
+over quic, simultaneous crosses two QUIC streams, while in idle and mid_transfer the first dial
+gives up on QUIC and goes over uTP, and the second one is QUIC: a uTP and a QUIC stream cross.
+
+The daemons listen on a private non-loopback IPv4: a rendezvous never dials a loopback address.
+"""
+import contextlib
+import os
+from pathlib import Path
+import socket
+import struct
+import sys
+import tempfile
+import threading
+import time
+
+from AllSearchIntegrationTest import (C, exact, free_ports, integer, retry_port_collisions,
+                                      running_daemon, string, wait_for)
+from DaemonConfig import write_amule_conf
+from KadSourceBuddyIdIntegrationTest import private_address
+from OfferFilesInteropPeer import login_tags
+from ShareWatcherMoveIntegrationTest import wait_shared
+
+OP_LOGINREQUEST = 0x01
+OP_GETSOURCES = 0x19
+OP_GETSOURCES_OBFU = 0x23
+OP_IDCHANGE = 0x40
+OP_FOUNDSOURCES = 0x42
+OP_FOUNDSOURCES_OBFU = 0x44
+OP_LOWID_HOLEPUNCH_REQUEST = 0x60
+OP_LOWID_HOLEPUNCH_INFO = 0x61
+SRV_TCPFLG_TCPOBFUSCATION = 0x400
+SRV_TCPFLG_LOWID_HOLEPUNCH = 0x20000
+CT_SERVER_FLAGS = b'\x20'
+CT_EMULE_UDPPORTS = b'\xf9'
+LOWIDS = (0x1001, 0x1003)
+IS_IDENTIFIED = 2
+# EC_TAG_CLIENT_CONNECTION_ROUTE: EConnectionTransport in bits 4-5.
+TRANSPORTS = {'utp': 1, 'quic': 2}
+ACCEPTED = {'utp': 'uTP', 'quic': 'QUIC'}
+STABLE_S = 1
+TIE_BREAK = 'Hello tie-break with '
+# Odd sizes under one part, so no hashset is asked for. In mid_transfer, an upload limit (KB/s) keeps
+# them on their way for some 2 s, so the second dial comes during the transfer.
+CASES = {
+    'simultaneous': {'sizes': (300_007, 200_003), 'second': 0.0, 'first': None, 'max_upload': 0},
+    'idle': {'sizes': (300_007, 200_003), 'second': 'received', 'first': 'smaller', 'max_upload': 0},
+    'mid_transfer': {'sizes': (5_000_011, 4_000_007), 'second': 0.3, 'first': 'larger', 'max_upload': 2000},
+}
+# Past kQuicCapsHoldoffDeadlineMs: the first dial gave up on QUIC, and its uTP transfer still runs.
+QUIC_CASES = {'mid_transfer': {'second': 2.0}}
+
+
+def plan(case, transport):
+    """The case's setup, with the transports of the first and the second dial."""
+    setup = dict(CASES[case])
+    if transport == 'quic':
+        setup.update(QUIC_CASES.get(case, {}))
+    setup['dials'] = ('quic', 'quic') if transport == 'quic' and case == 'simultaneous' else (
+        'utp', transport)
+    # Both sides move to the second stream only in mid_transfer.
+    setup['kept'] = setup['dials'][1] if case == 'mid_transfer' else setup['dials'][0]
+    return setup
+
+
+def packet(opcode, body=b''):
+    return struct.pack('<BIB', 0xe3, len(body) + 1, opcode) + body
+
+
+class Session:
+    """One daemon's login, as the server saw it."""
+
+    def __init__(self, sock, lowid, body):
+        self.sock = sock
+        self.ip = sock.getpeername()[0]
+        self.lowid = lowid
+        self.hash = body[:16]
+        self.tcp_port = struct.unpack_from('<H', body, 20)[0]
+        fields = login_tags(body)
+        self.udp_port = fields.get(CT_EMULE_UDPPORTS, 0) & 0xffff
+        self.crypt = (fields[CT_SERVER_FLAGS] >> 9) & 7
+        self.send_lock = threading.Lock()
+
+    def send(self, opcode, body=b''):
+        with self.send_lock:
+            self.sock.sendall(packet(opcode, body))
+
+
+class PunchServer:
+    """Gives each daemon a LowID and the other as the source of every file, and punches them.
+
+    The 0x61s wait until both daemons asked for each other. With first 'smaller' or 'larger', the
+    daemon with that user hash gets the first one. The second waits for second, an Event, when one
+    is given, else for second seconds. They are 36 bytes, as ed2k-server sends them with the
+    recipient's own UDP endpoint.
+    """
+
+    def __init__(self, address, lowids, first=None, second=0.0):
+        self.lowids = lowids
+        self.first = first
+        self.second = second
+        self.sock = socket.socket()
+        self.sock.bind((address, 0))
+        self.sock.listen(2)
+        self.port = self.sock.getsockname()[1]
+        self.sessions = {}
+        self.requests = set()
+        self.lock = threading.Lock()
+        self.logged_in = threading.Condition(self.lock)
+        threading.Thread(target=self.accept, daemon=True).start()
+
+    def accept(self):
+        try:
+            while True:
+                peer, _ = self.sock.accept()
+                threading.Thread(target=self.serve, args=(peer,), daemon=True).start()
+        except OSError:
+            pass
+
+    def serve(self, peer):
+        session = None
+        try:
+            while True:
+                _, length = struct.unpack('<BI', exact(peer, 5))
+                body = exact(peer, length)
+                opcode, body = body[0], body[1:]
+                if opcode == OP_LOGINREQUEST:
+                    tcp_port = struct.unpack_from('<H', body, 20)[0]
+                    session = Session(peer, self.lowids[tcp_port], body)
+                    ip = int.from_bytes(socket.inet_aton(session.ip), 'little')
+                    # ID, flags, aux port, reported IP, obfuscation port, the port we see.
+                    flags = SRV_TCPFLG_TCPOBFUSCATION | SRV_TCPFLG_LOWID_HOLEPUNCH
+                    session.send(OP_IDCHANGE, struct.pack('<6I', session.lowid, flags, 0, ip, 0, tcp_port))
+                    with self.lock:
+                        self.sessions[session.lowid] = session
+                        self.logged_in.notify_all()
+                elif opcode == OP_GETSOURCES_OBFU:
+                    # The crypt options, with 0x80 for the user hash after them.
+                    other = self.other(session)
+                    session.send(OP_FOUNDSOURCES_OBFU, body[:16] + b'\x01' + struct.pack(
+                        '<IHB', other.lowid, other.tcp_port, other.crypt | 0x80) + other.hash)
+                elif opcode == OP_GETSOURCES:
+                    other = self.other(session)
+                    session.send(OP_FOUNDSOURCES, body[:16] + b'\x01' + struct.pack('<IH', other.lowid, other.tcp_port))
+                elif opcode == OP_LOWID_HOLEPUNCH_REQUEST:
+                    self.punch(session, *struct.unpack_from('<IH', body))
+        except (EOFError, OSError):
+            pass
+
+    def other(self, session):
+        with self.lock:
+            return next(s for s in self.sessions.values() if s is not session)
+
+    def punch(self, requester, target_id, udp_port):
+        with self.lock:
+            requester.udp_port = udp_port
+            self.requests.add((requester.lowid, target_id))
+            if (target_id, requester.lowid) not in self.requests:
+                return
+            pair = sorted(self.sessions.values(), key=lambda s: s.hash)
+        first, second = pair[::-1] if self.first == 'larger' else pair
+        first.send(OP_LOWID_HOLEPUNCH_INFO, self.info(second, first))
+        if self.second == 0:
+            second.send(OP_LOWID_HOLEPUNCH_INFO, self.info(first, second))
+        else:
+            threading.Thread(target=self.send_second, args=(first, second), daemon=True).start()
+
+    def send_second(self, first, second):
+        if isinstance(self.second, threading.Event):
+            self.second.wait()
+        else:
+            time.sleep(self.second)
+        second.send(OP_LOWID_HOLEPUNCH_INFO, self.info(first, second))
+
+    @staticmethod
+    def info(peer, recipient):
+        # Role 0, then the peer's server ID and crypt options, then the recipient's UDP endpoint.
+        return (socket.inet_aton(peer.ip) + struct.pack('<HH', peer.tcp_port, peer.udp_port)
+                + peer.hash + b'\0' + struct.pack('<I', peer.lowid) + bytes([peer.crypt])
+                + socket.inet_aton(recipient.ip) + struct.pack('<H', recipient.udp_port))
+
+    def wait_logins(self, timeout):
+        with self.lock:
+            return self.logged_in.wait_for(lambda: len(self.sessions) == len(LOWIDS), timeout)
+
+    def close(self):
+        self.sock.close()
+        for session in list(self.sessions.values()):
+            session.sock.close()
+
+
+def merge_clients(ec, cache):
+    """Each client in the daemon's list, ECID -> {EC tag: value}, merged into cache.
+
+    An update lists every client but only the fields that changed since this connection's last.
+    """
+    opcode, tags = ec.call_list(C['EC_OP_GET_UPDATE'], [
+        integer(C['EC_TAG_DETAIL_LEVEL'], C['EC_DETAIL_INC_UPDATE'])])
+    assert opcode == C['EC_OP_SHARED_FILES'], opcode
+    listed = set()
+    for name, _, children in tags:
+        if name == C['EC_TAG_CLIENT']:
+            for _, client_id, fields in children:
+                listed.add(client_id)
+                cache.setdefault(client_id, {}).update({key: value for key, value, _ in fields})
+    for gone in cache.keys() - listed:
+        del cache[gone]
+    return cache
+
+
+def number(fields, name):
+    return int.from_bytes(fields.get(C[name], b''), 'big')
+
+
+class Node:
+    """One daemon: its directory, ports and the file it shares."""
+
+    def __init__(self, root, address, size, transport, max_upload):
+        self.root = Path(root)
+        for name in ('Incoming', 'Temp'):
+            (self.root / name).mkdir(parents=True)
+        self.ports = free_ports(3, udp_indices=(2,), peer_index=1)
+        self.name = f'{self.root.name}.bin'
+        self.data = os.urandom(size)
+        (self.root / 'Incoming' / self.name).write_bytes(self.data)
+        # A vouched dial tries QUIC first when it is on, and uTP otherwise.
+        write_amule_conf(self.root, self.ports[0], Address=address, Port=self.ports[1],
+                         UDPPort=self.ports[2], ConnectToED2K=1, FilterLanIPs=0, LowIdHolePunch=1,
+                         QuicNatT=int(transport == 'quic'), MaxUpload=max_upload,
+                         VerboseDebug=1, VerboseDebugLogfile=1,
+                         sections={'Debug': {'Cat_ED2k Client': 1, 'Cat_Servers': 1,
+                                             'Cat_ClientUDPSocket': 1,
+                                             'Cat_Local Client Protocol': 1,
+                                             'Cat_Remote Client Protocol': 1}})
+        self.proc = self.ec = self.hash = self.user_hash = None
+        self.cache = {}
+
+    def log(self):
+        path = self.root / 'logfile'
+        return path.read_text(errors='replace') if path.exists() else ''
+
+    def download(self, other):
+        link = f'ed2k://|file|{other.name}|{len(other.data)}|{other.hash.hex()}|/'
+        assert self.ec.call(C['EC_OP_ADD_LINK'], [string(C['EC_TAG_STRING'], link)])[0] == C['EC_OP_NOOP']
+
+    def received(self, other):
+        path = self.root / 'Incoming' / other.name
+        return path.exists() and path.read_bytes() == other.data
+
+    def peer_clients(self, other):
+        return [fields for fields in merge_clients(self.ec, self.cache).values()
+                if fields.get(C['EC_TAG_CLIENT_HASH']) == other.user_hash]
+
+    def sockets(self):
+        opcode, tags = self.ec.call(C['EC_OP_STAT_REQ'])
+        assert opcode == C['EC_OP_STATS'], opcode
+        return tags[C['EC_TAG_STATS_ACTIVE_CONNECTIONS']][0]
+
+    def settled(self, other, transport):
+        """True once this daemon holds one connected, identified client for other over transport,
+        on its only client socket."""
+        found = self.peer_clients(other)
+        if len(found) != 1:
+            return False
+        fields = found[0]
+        return (number(fields, 'EC_TAG_CLIENT_CONNECTED') == 1
+                and number(fields, 'EC_TAG_CLIENT_IDENT_STATE') == IS_IDENTIFIED
+                and (number(fields, 'EC_TAG_CLIENT_CONNECTION_ROUTE') >> 4) & 3 == TRANSPORTS[transport]
+                and self.sockets() == 1)
+
+
+def streams(node):
+    """What node's log says about the streams to the other daemon and the tie-break between them."""
+    lines = node.log().splitlines()
+    tie_breaks = [n for n, line in enumerate(lines) if TIE_BREAK in line]
+    parts = [n for n, line in enumerate(lines) if 'Remote Client: OP_SENDINGPART from ' in line]
+    return {
+        'dialled': sum('Local Client: OP_HELLO to ' in line for line in lines),
+        'accepted': {name: sum(f'Accepted {label} stream from ' in line for line in lines)
+                     for name, label in ACCEPTED.items()},
+        'syns_crossed': sum('Simultaneous uTP open with ' in line for line in lines),
+        'kept': [lines[n].rsplit(' ', 2)[-2] for n in tie_breaks],
+        'parts_around_tie_break': (sum(n < tie_breaks[0] for n in parts),
+                                   sum(n > tie_breaks[0] for n in parts)) if tie_breaks else None,
+    }
+
+
+def exchange(a, b, timeout):
+    """Each daemon downloads the other's file; returns the seconds it took."""
+    started = time.monotonic()
+    for node, other in ((a, b), (b, a)):
+        node.download(other)
+    for node, other in ((a, b), (b, a)):
+        wait_for(node.proc, f'{node.root.name} to receive {other.name}',
+                 lambda n=node, o=other: n.received(o), timeout)
+    return round(time.monotonic() - started, 2)
+
+
+def wait_streams(a, b, timeout):
+    for node in (a, b):
+        wait_for(node.proc, lambda n=node: f'{n.root.name} to dial and take a stream: {streams(n)}',
+                 lambda n=node: streams(n)['dialled'] and sum(streams(n)['accepted'].values()), timeout)
+
+
+def wait_settled(a, b, transport):
+    for node, other in ((a, b), (b, a)):
+        wait_for(node.proc, lambda n=node, o=other: f'{n.root.name} to hold one {transport} client and '
+                 f'one socket for the other: {n.peer_clients(o)}, {n.sockets()} sockets',
+                 lambda n=node, o=other: n.settled(o, transport), 20)
+    deadline = time.monotonic() + STABLE_S
+    while time.monotonic() < deadline:
+        for node, other in ((a, b), (b, a)):
+            assert node.settled(other, transport), (f'{node.root.name} lost the stream it kept: '
+                                         f'{node.peer_clients(other)}, {node.sockets()} sockets')
+        time.sleep(0.2)
+
+
+def check_tie_break(case, setup, early, result):
+    a, b = result['a'], result['b']
+    for side in (a, b):
+        assert side['dialled'] == 1 and sum(side['accepted'].values()) == 1, result
+        assert len(side['kept']) <= 1, result
+    # Each side took the other's dial.
+    first, second = setup['dials']
+    late = b if early is a else a
+    if case != 'simultaneous':
+        assert early['accepted'][second] == 1 and late['accepted'][first] == 1, result
+    else:
+        assert a['accepted'][first] == 1 and b['accepted'][first] == 1, result
+    # Both sides keep the same stream: what one opened, the other took.
+    if a['kept'] and b['kept']:
+        assert {a['kept'][0], b['kept'][0]} == {'incoming', 'outgoing'}, result
+    assert a['kept'] or b['kept'], result
+    if case == 'mid_transfer':
+        # Both moved while parts were coming in, and parts came in on the stream kept.
+        assert a['kept'] and b['kept'], result
+        for side in (a, b):
+            before, after = side['parts_around_tie_break']
+            assert before and after, result
+
+
+def run(binary, case='simultaneous', transport='utp', timeout=90, keep=None):
+    address = private_address()
+    if address is None:
+        print('SKIP: no private non-loopback IPv4 for the two daemons')
+        sys.exit(77)
+    began = time.monotonic()
+    setup = plan(case, transport)
+    result = {'case': case, 'transport': transport}
+    with tempfile.TemporaryDirectory(prefix='amule-crossed-dial-') as directory, contextlib.ExitStack() as stack:
+        nodes = [Node(Path(directory) / name, address, size, transport, setup['max_upload'])
+                 for name, size in zip(('a', 'b'), setup['sizes'], strict=True)]
+        a, b = nodes
+        gate = threading.Event() if setup['second'] == 'received' else None
+        server = PunchServer(address, dict(zip((a.ports[1], b.ports[1]), LOWIDS, strict=True)),
+                             setup['first'], gate or setup['second'])
+        stack.callback(server.close)
+        try:
+            for node in nodes:
+                node.proc, node.ec = stack.enter_context(running_daemon(binary, node.root, node.ports))
+            for node in nodes:
+                node.hash = wait_shared(node.proc, node.ec, [node.name], 60)[node.name]
+                assert node.ec.call(C['EC_OP_SERVER_ADD'], [
+                    string(C['EC_TAG_SERVER_ADDRESS'], f'{address}:{server.port}')])[0] == C['EC_OP_NOOP']
+                assert node.ec.call(C['EC_OP_SERVER_CONNECT'])[0] == C['EC_OP_NOOP']
+            assert server.wait_logins(30), 'the daemons did not both log in'
+            for node, lowid in zip(nodes, LOWIDS, strict=True):
+                node.user_hash = server.sessions[lowid].hash
+            result['transfer_s'] = exchange(a, b, timeout)
+            if gate is not None:
+                gate.set()
+            wait_streams(a, b, timeout)
+            wait_settled(a, b, setup['kept'])
+            result.update(a=streams(a), b=streams(b))
+            early = 'a' if (a.user_hash < b.user_hash) == (setup['first'] == 'smaller') else 'b'
+            check_tie_break(case, setup, result[early], result)
+        except BaseException:
+            if a.user_hash and b.user_hash:
+                result.update(a=streams(a), b=streams(b))
+                for node, other in ((a, b), (b, a)):
+                    with contextlib.suppress(Exception):
+                        result[node.root.name]['clients'] = [
+                            {name: number(fields, f'EC_TAG_CLIENT_{name}') for name in
+                             ('DOWNLOAD_STATE', 'UPLOAD_STATE', 'CONNECTED', 'IDENT_STATE')}
+                            for fields in node.peer_clients(other)]
+                        result[node.root.name]['sockets'] = node.sockets()
+            print(result, file=sys.stderr)
+            for node in nodes:
+                print(f'--- {node.root.name} log tail', file=sys.stderr)
+                print(node.log()[-12000:], file=sys.stderr)
+            raise
+        finally:
+            if keep is not None:
+                for node in nodes:
+                    for name in ('logfile', 'console.log'):
+                        if (node.root / name).exists():
+                            Path(keep, f'{node.root.name}.{name}').write_bytes((node.root / name).read_bytes())
+    result['total_s'] = round(time.monotonic() - began, 2)
+    return result
+
+
+def main():
+    if len(sys.argv) != 3 or sys.argv[2] not in TRANSPORTS:
+        sys.exit(f'usage: {sys.argv[0]} AMULED utp|quic')
+    for case in CASES:
+        print(retry_port_collisions(run, sys.argv[1], case, sys.argv[2]))
+    print(f'PASS: crossed {sys.argv[2]} dials settle on one stream on both sides, and every file arrives')
+
+
+if __name__ == '__main__':
+    main()
