@@ -427,8 +427,8 @@ void CClientTCPSocket::Safe_Delete()
 void CClientTCPSocket::AbandonAfterTieBreak()
 {
 	if (m_client) {
-		m_client->SetSocket(NULL);
-		m_client = NULL;
+		m_client->SetSocket(nullptr);
+		m_client = nullptr;
 	}
 	theApp->uploadBandwidthThrottler->RemoveFromAllQueues(this);
 	m_abandonedAt = ::GetTickCount64();

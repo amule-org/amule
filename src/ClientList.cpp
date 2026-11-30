@@ -500,6 +500,10 @@ bool CClientList::AttachToAlreadyKnown(
 						16) == 0;
 			}
 			if (candidateMatchesHello) {
+				// The peer may hold its client on our dial: see AbandonAfterTieBreak().
+				if (CClientTCPSocket *dial = outgoingSynCandidate->GetSocket()) {
+					dial->AbandonAfterTieBreak();
+				}
 				outgoingSynCandidate->Safe_Delete();
 			}
 		}
@@ -561,9 +565,8 @@ bool CClientList::AttachToAlreadyKnown(
 				if (foundSocket->HasTransport() && sender->HasTransport() &&
 					foundSocket->IsTransportInbound() != sender->IsTransportInbound()) {
 					const bool foundInbound = foundSocket->IsTransportInbound();
-					// The stream given up may carry the peer's client: closing it
-					// at once could reach the peer before the hello on the stream
-					// kept, so it is abandoned.
+					// The stream given up may carry the peer's client, so it is
+					// abandoned, not closed: see AbandonAfterTieBreak().
 					const SUtpHelloAttachmentResult attachment =
 						AttachUtpSocketAfterVerifiedHello(
 							incomingSynWinner,
@@ -590,15 +593,9 @@ bool CClientList::AttachToAlreadyKnown(
 						// `client` aliases sender->m_client, so the survivor
 						// must not be written back: ~CClientTCPSocket() would
 						// then strip found_client of the socket just kept.
-						// Both leave that member null, and the caller is told
-						// to stop touching the socket. A stream that only
-						// brought the peer's hello carries nothing of the
-						// peer's but its dial, so it closes at once.
-						if (sender->IsTransportInbound()) {
-							sender->Safe_Delete();
-						} else {
-							sender->AbandonAfterTieBreak();
-						}
+						// AbandonAfterTieBreak() leaves that member null, and
+						// the caller is told to stop touching the socket.
+						sender->AbandonAfterTieBreak();
 						tocheck->Safe_Delete();
 						if (senderDiscarded != nullptr) {
 							*senderDiscarded = true;
