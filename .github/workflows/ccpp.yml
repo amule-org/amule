@@ -174,12 +174,15 @@ jobs:
       matrix:
         build_type: [Debug, Release]
         # Release builds without libbfd, as Debian and the Flatpak do, so the addr2line
-        # backtrace path is tested too. Debug keeps libbfd.
+        # backtrace path is tested too. Debug keeps libbfd. Debug also runs the uTP
+        # transport tests under ThreadSanitizer: only that run catches a missing lock.
         include:
           - build_type: Debug
             bfd: YES
+            tsan: YES
           - build_type: Release
             bfd: NO
+            tsan: NO
     steps:
       - uses: actions/checkout@v7
       - name: restore ccache
@@ -210,7 +213,8 @@ jobs:
             -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
             ${{ env.cmake_common_config_flags }} \
             ${{ env.cmake_ubuntu_config_flags }} \
-            -DENABLE_BFD=${{ matrix.bfd }}
+            -DENABLE_BFD=${{ matrix.bfd }} \
+            -DENABLE_TSAN_TESTS=${{ matrix.tsan }}
       - name: zero ccache stats
         run: |
           ccache --zero-stats
