@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-11-29 11:54+0000\n"
+"PO-Revision-Date: 2026-11-30 06:07+0000\n"
 "Last-Translator: Kisnov <kisnov@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Catalan <https://hosted.weblate.org/projects/amule/amule-application/ca/>\n"
 "Language: ca\n"
@@ -2125,9 +2125,8 @@ msgid "a server hole punch"
 msgstr "una perforació de NAT amb servidor"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "a NAT callback"
-msgstr "una retrotrucada directa"
+msgstr "una retrotrucada NAT"
 
 #: src/DataToText.cpp
 #, c-format
@@ -2173,9 +2172,8 @@ msgid "Server hole punch"
 msgstr "Perforació de NAT amb servidor"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "NAT callback"
-msgstr "Retrotrucada del servidor"
+msgstr "Retrotrucada NAT"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
@@ -2190,9 +2188,8 @@ msgid "Answered direct UDP callback"
 msgstr "Retrotrucada UDP directa contestada"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Answered NAT callback"
-msgstr "Retrotrucada del servidor contestada"
+msgstr "Retrotrucada NAT contestada"
 
 #: src/DataToText.cpp
 msgid "Kad buddy rendezvous"

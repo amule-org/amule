@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-11-29 11:54+0000\n"
+"PO-Revision-Date: 2026-11-30 06:07+0000\n"
 "Last-Translator: Hosted Weblate user 54392 <hamburger2048@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/projects/amule/amule-application/zh_Hans/>\n"
 "Language: zh_CN\n"
@@ -2125,9 +2125,8 @@ msgid "a server hole punch"
 msgstr "服务器打洞"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "a NAT callback"
-msgstr "直接回馈"
+msgstr "NAT 回馈"
 
 #: src/DataToText.cpp
 #, c-format
@@ -2173,9 +2172,8 @@ msgid "Server hole punch"
 msgstr "服务器打洞"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "NAT callback"
-msgstr "回馈"
+msgstr "NAT 回馈"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
@@ -2190,9 +2188,8 @@ msgid "Answered direct UDP callback"
 msgstr "回应了直接 UDP 回馈"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Answered NAT callback"
-msgstr "回应了服务器回馈"
+msgstr "回应了 NAT 回馈"
 
 #: src/DataToText.cpp
 msgid "Kad buddy rendezvous"

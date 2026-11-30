@@ -1111,5 +1111,8 @@
   "downloads_peer_route_dial_ipv6": "una connexió IPv6 directa",
   "downloads_peer_route_kad_buddy_rendezvous": "una trobada mitjançant l'amic de Kad",
   "downloads_peer_conn_kad_buddy_rendezvous": "Trobada mitjançant l'amic de Kad",
-  "downloads_peer_conn_answered_kad_buddy_rendezvous": "Trobada mitjançant l'amic de Kad contestada"
+  "downloads_peer_conn_answered_kad_buddy_rendezvous": "Trobada mitjançant l'amic de Kad contestada",
+  "downloads_peer_route_nat_callback": "una retrotrucada NAT",
+  "downloads_peer_conn_nat_callback": "Retrotrucada NAT",
+  "downloads_peer_conn_answered_nat_callback": "Retrotrucada NAT contestada"
 }
