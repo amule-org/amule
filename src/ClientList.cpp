@@ -560,29 +560,45 @@ bool CClientList::AttachToAlreadyKnown(
 #ifdef AMULE_UTP_TRANSPORT
 				if (foundSocket->HasTransport() && sender->HasTransport() &&
 					foundSocket->IsTransportInbound() != sender->IsTransportInbound()) {
+					const bool foundInbound = foundSocket->IsTransportInbound();
+					// The stream given up may carry the peer's client: closing it
+					// at once could reach the peer before the hello on the stream
+					// kept, so it is abandoned.
 					const SUtpHelloAttachmentResult attachment =
 						AttachUtpSocketAfterVerifiedHello(
 							incomingSynWinner,
-							foundSocket->IsTransportInbound(),
+							foundInbound,
 							foundSocket->GetTransport()->IsConnected(),
 							found_client->HasValidHash() &&
 								tocheck->HasValidHash(),
 							thePrefs::GetUserHash().GetHash(),
 							tocheck->GetUserHash().GetHash(),
-							found_client->GetDownloadState() == DS_CONNECTED,
+							found_client->HasRequestOnSocket(),
 							[&]() {
 								found_client
 									->NoteFileRequestLostToSocketSwap();
 							},
-							[&]() { foundSocket->Safe_Delete(); },
+							[&]() { foundSocket->AbandonAfterTieBreak(); },
 							[&]() { found_client->SetSocket(sender); });
+					AddDebugLogLineN(logClient,
+						CFormat("Hello tie-break with %s: kept the %s stream") %
+							tocheck->GetFullIP() %
+							(attachment.decision.keepFound == foundInbound
+									? "incoming"
+									: "outgoing"));
 					if (attachment.decision.keepFound) {
 						// `client` aliases sender->m_client, so the survivor
 						// must not be written back: ~CClientTCPSocket() would
 						// then strip found_client of the socket just kept.
-						// Safe_Delete() leaves that member null, and the
-						// caller is told to stop touching the socket.
-						sender->Safe_Delete();
+						// Both leave that member null, and the caller is told
+						// to stop touching the socket. A stream that only
+						// brought the peer's hello carries nothing of the
+						// peer's but its dial, so it closes at once.
+						if (sender->IsTransportInbound()) {
+							sender->Safe_Delete();
+						} else {
+							sender->AbandonAfterTieBreak();
+						}
 						tocheck->Safe_Delete();
 						if (senderDiscarded != nullptr) {
 							*senderDiscarded = true;

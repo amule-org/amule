@@ -108,6 +108,10 @@ private:
 	std::uint32_t m_peerToken = 0;
 };
 
+// How long the stream a hello tie-break gave up stays open, deaf. Its peer moves off it when the
+// hello or answer on the stream kept arrives, about a round trip later; one or two lost frames fit.
+constexpr std::uint64_t kUtpTieBreakLoserGraceMs = 5'000;
+
 struct SUtpHelloAttachmentDecision
 {
 	bool keepFound = false;
@@ -137,7 +141,7 @@ inline SUtpHelloAttachmentDecision DecideUtpHelloAttachment(bool incomingSynWinn
 
 template <typename NoteFileRequestLost, typename CloseFoundSocket, typename AttachIncomingSocket>
 inline bool ApplyUtpHelloSocketSwap(const SUtpHelloAttachmentDecision &decision,
-	bool downloadConnected,
+	bool requestOnSocket,
 	NoteFileRequestLost &&noteFileRequestLost,
 	CloseFoundSocket &&closeFoundSocket,
 	AttachIncomingSocket &&attachIncomingSocket)
@@ -145,7 +149,7 @@ inline bool ApplyUtpHelloSocketSwap(const SUtpHelloAttachmentDecision &decision,
 	if (decision.keepFound || !decision.socketSwap) {
 		return false;
 	}
-	if (downloadConnected) {
+	if (requestOnSocket) {
 		noteFileRequestLost();
 	}
 	closeFoundSocket();
@@ -166,7 +170,7 @@ inline SUtpHelloAttachmentResult AttachUtpSocketAfterVerifiedHello(bool winnerMa
 	bool hashesValid,
 	const uint8_t *localHash,
 	const uint8_t *peerHash,
-	bool downloadConnected,
+	bool requestOnSocket,
 	NoteFileRequestLost &&noteFileRequestLost,
 	CloseFoundSocket &&closeFoundSocket,
 	AttachIncomingSocket &&attachIncomingSocket)
@@ -174,27 +178,27 @@ inline SUtpHelloAttachmentResult AttachUtpSocketAfterVerifiedHello(bool winnerMa
 	const SUtpHelloAttachmentDecision decision = DecideUtpHelloAttachment(
 		winnerMatchesVerifiedPeer, foundInbound, foundConnected, hashesValid, localHash, peerHash);
 	const bool socketAttached = ApplyUtpHelloSocketSwap(decision,
-		downloadConnected,
+		requestOnSocket,
 		std::forward<NoteFileRequestLost>(noteFileRequestLost),
 		std::forward<CloseFoundSocket>(closeFoundSocket),
 		std::forward<AttachIncomingSocket>(attachIncomingSocket));
 	return { decision, socketAttached };
 }
 
-inline bool ConsumeUtpFileRequestRetry(bool &fileRequestLost, bool downloadConnected)
+inline bool ConsumeUtpFileRequestRetry(bool &fileRequestLost, bool downloadAsking)
 {
 	if (!fileRequestLost) {
 		return false;
 	}
 	fileRequestLost = false;
-	return downloadConnected;
+	return downloadAsking;
 }
 
 template <typename SendFileRequest>
 inline bool RetryFileRequestAfterUtpSocketSwap(
-	bool &fileRequestLost, bool downloadConnected, SendFileRequest &&sendFileRequest)
+	bool &fileRequestLost, bool downloadAsking, SendFileRequest &&sendFileRequest)
 {
-	if (!ConsumeUtpFileRequestRetry(fileRequestLost, downloadConnected)) {
+	if (!ConsumeUtpFileRequestRetry(fileRequestLost, downloadAsking)) {
 		return false;
 	}
 	sendFileRequest();

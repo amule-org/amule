@@ -3336,6 +3336,28 @@ EConnectionOpener CUpDownClient::TakeConnectionOpener()
 #endif
 }
 
+#ifdef AMULE_UTP_TRANSPORT
+bool CUpDownClient::HasRequestOnSocket() const
+{
+	const uint8 state = GetDownloadState();
+	return state == DS_CONNECTED || state == DS_ONQUEUE || state == DS_DOWNLOADING ||
+	       GetUploadState() == US_UPLOADING;
+}
+
+void CUpDownClient::NoteFileRequestLostToSocketSwap()
+{
+	// The pending blocks went out on the stream given up, and the upload slot's socket with it:
+	// both transfers start over on the stream kept, as after a reconnect.
+	if (GetDownloadState() == DS_DOWNLOADING) {
+		SetDownloadState(DS_ONQUEUE);
+	}
+	if (GetUploadState() == US_UPLOADING) {
+		theApp->uploadqueue->RemoveFromUploadQueue(this, "uTP stream swap");
+	}
+	m_fileRequestLostToSocketSwap = true;
+}
+#endif
+
 void CUpDownClient::ConnectionEstablished()
 {
 	// Kry - First thing, check if this client was just used to retrieve info. That is some
@@ -3492,8 +3514,12 @@ void CUpDownClient::ConnectionEstablished()
 	}
 #ifdef AMULE_UTP_TRANSPORT
 	RetryFileRequestAfterUtpSocketSwap(m_fileRequestLostToSocketSwap,
-		GetDownloadState() == DS_CONNECTED,
-		[&]() { SendFileRequest(); });
+		m_reqfile != nullptr &&
+			(GetDownloadState() == DS_CONNECTED || GetDownloadState() == DS_ONQUEUE),
+		[&]() {
+			SetDownloadState(DS_CONNECTED);
+			SendFileRequest();
+		});
 #endif
 	switch (GetUploadState()) {
 	case US_CONNECTING:

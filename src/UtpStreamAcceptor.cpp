@@ -98,7 +98,8 @@ SUtpIncomingSynDecision CUtpStreamAcceptor::DecideIncomingSyn(
 			CFormat("Simultaneous uTP open with %s: our external UDP port is unknown, the hello "
 				"decides") %
 				Uint32_16toStringIP_Port(ip, port));
-		return { EUtpIncomingSynDisposition::AcceptKeepIncoming, candidate.clientToken };
+		// No winner: the peer takes this branch too, and two incoming winners keep two streams.
+		return {};
 	}
 	// The peer orders by our SYN's source address, which is our UDP address, not our login one.
 	const uint32_t localIp = NatSourceEcho::LocalUdpIP(

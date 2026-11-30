@@ -66,6 +66,7 @@
 #include "ListenSocket.h"               // Needed for CListenSocket
 #include "GuiEvents.h"                  // Needed for Notify_*
 #include "Proxy.h"                      // Needed for CProxyData
+#include "UploadBandwidthThrottler.h"   // Needed for UploadBandwidthThrottler
 
 // #define __PACKET_RECV_DUMP__
 
@@ -310,6 +311,13 @@ bool CClientTCPSocket::CheckTimeOut()
 {
 	uint64 uTimeout = GetTimeOut();
 #ifdef AMULE_UTP_TRANSPORT
+	if (m_abandonedAt != 0) {
+		if (::GetTickCount64() - m_abandonedAt > kUtpTieBreakLoserGraceMs) {
+			Disconnect("Lost the uTP hello tie-break");
+			return true;
+		}
+		return false;
+	}
 	if (HasTransport() && !GetTransport()->IsConnected()) {
 		// Ends an accepted stream whose peer never sends data, and an unanswered
 		// rendezvous dial, sooner. The half-open expiry runs only on a new SYN.
@@ -414,6 +422,18 @@ void CClientTCPSocket::Safe_Delete()
 	byConnected = ES_DISCONNECTED;
 	Destroy();
 }
+
+#ifdef AMULE_UTP_TRANSPORT
+void CClientTCPSocket::AbandonAfterTieBreak()
+{
+	if (m_client) {
+		m_client->SetSocket(NULL);
+		m_client = NULL;
+	}
+	theApp->uploadBandwidthThrottler->RemoveFromAllQueues(this);
+	m_abandonedAt = ::GetTickCount64();
+}
+#endif
 
 void CClientTCPSocket::Safe_Delete_Client()
 {
@@ -2335,6 +2355,13 @@ bool CClientTCPSocket::PacketReceived(CPacket *packet)
 {
 	bool bResult = false;
 	uint32 uRawSize = packet->GetPacketSize();
+#ifdef AMULE_UTP_TRANSPORT
+	if (m_abandonedAt != 0) {
+		// Whatever the peer still sends here, it sends again on the stream kept.
+		theStats::AddDownOverheadOther(uRawSize);
+		return true;
+	}
+#endif
 
 	AddDebugLogLineN(logRemoteClient,
 		CFormat("Packet with protocol %x, opcode %x, size %u received from %s") %
