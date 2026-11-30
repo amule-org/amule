@@ -493,8 +493,10 @@ without `ENABLE_UTP`, since every rendezvous ends in a uTP dial:
   another port is the peer's NAT moving the port, and matches only an IP with one expected
   endpoint. A peer we already dialled needs nothing more when the punch comes from the port we
   dialled, and a dial to its **source** UDP port when it comes from another, which is the NAT's
-  real mapping. A peer we did not dial is dialled back after 3 s, only if that peer has not
-  connected by then, which normally leaves a single connection. The dial-back and that check go
+  real mapping. A peer we did not dial is dialled back after 5 s, only if that peer has not
+  connected by then, which normally leaves a single connection. The 5 s wait out the peer's
+  resend of a first packet our NAT dropped before our punch opened it: a uTP SYN at 3 s, a QUIC
+  Initial at about 1 s and 3 s. The dial-back and that check go
   by the hash the `0x61` vouched for, since two peers behind one IP can also share a TCP port, so
   a newer punch from the same peer replaces its dial-back. The ordinary uTP connection
   and `OP_HELLO` perform the rest; `ShouldKeepFoundUtp()` remains the collision backstop, and when it swaps

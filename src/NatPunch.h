@@ -654,7 +654,7 @@ inline SweepBudget &SweepBudgetFor(
 	return serverPaths;
 }
 
-// Covers the 30 s punch window, the 3 s dial back and the stream's handshake.
+// Covers the 30 s punch window, the 5 s dial back and the stream's handshake.
 constexpr std::uint64_t kRendezvousOutcomeTtlMs = 60'000;
 constexpr std::size_t kMaxPendingRendezvous = 64;
 
