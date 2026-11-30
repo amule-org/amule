@@ -74,10 +74,11 @@ Micro Transport Protocol (uTP) library, vendored for the forthcoming uTP
 transport. License: MIT.
 
 Upstream: <https://github.com/transmission/libutp> — version 3.4, pinned at
-commit `490874c44a2ecf914404b0a20e043c9755fff47b`, vendored verbatim at
-[`src/extern/libutp/`](../src/extern/libutp/). Full license text in
-[`src/extern/libutp/LICENSE`](../src/extern/libutp/LICENSE); the pin, the list
-of vendored files and how to verify them against upstream are recorded in
+commit `490874c44a2ecf914404b0a20e043c9755fff47b`, vendored at
+[`src/extern/libutp/`](../src/extern/libutp/) with one local patch. Full license
+text in [`src/extern/libutp/LICENSE`](../src/extern/libutp/LICENSE); the pin, the
+list of vendored files, the local patches and how to verify them against
+upstream are recorded in
 [`src/extern/libutp/AMULE_PROVENANCE.md`](../src/extern/libutp/AMULE_PROVENANCE.md).
 
 > Copyright (c) 2010-2013 BitTorrent, Inc.

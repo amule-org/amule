@@ -57,9 +57,6 @@
 
 #define PACKET_SIZE 1435
 
-// this is the minimum max_window value. It can never drop below this
-#define MIN_WINDOW_SIZE 10
-
 // if we receive 4 or more duplicate acks, we resend the packet
 // that hasn't been acked yet
 #define DUPLICATE_ACKS_BEFORE_RESEND 3
@@ -607,8 +604,8 @@ struct UTPSocket {
 			// TCP uses 0.5
 			max_window = (size_t)(max_window * .5);
 			last_rwin_decay = current_ms;
-			if (max_window < MIN_WINDOW_SIZE)
-				max_window = MIN_WINDOW_SIZE;
+			if (max_window < get_packet_size())
+				max_window = get_packet_size();
 			slow_start = false;
 			ssthresh = max_window;
 		}
@@ -1693,7 +1690,8 @@ void UTPSocket::apply_ccontrol(size_t bytes_acked, uint32 actual_delay, int64 mi
 		scaled_gain = 0;
 	}
 
-	size_t ledbat_cwnd = (max_window + scaled_gain < MIN_WINDOW_SIZE) ? MIN_WINDOW_SIZE : (size_t)(max_window + scaled_gain);
+	const size_t min_window = get_packet_size();
+	size_t ledbat_cwnd = (max_window + scaled_gain < min_window) ? min_window : (size_t)(max_window + scaled_gain);
 
 	if (slow_start) {
 		size_t ss_cwnd = (size_t)(max_window + window_factor*get_packet_size());
@@ -1714,7 +1712,7 @@ void UTPSocket::apply_ccontrol(size_t bytes_acked, uint32 actual_delay, int64 mi
 
 	// make sure that the congestion window is below max
 	// make sure that we don't shrink our window too small
-	max_window = clamp<size_t>(max_window, MIN_WINDOW_SIZE, opt_sndbuf);
+	max_window = clamp<size_t>(max_window, min_window, opt_sndbuf);
 
 	// used in parse_log.py
 	log(UTP_LOG_NORMAL, "actual_delay:%u our_delay:%d their_delay:%u off_target:%d max_window:%u "
