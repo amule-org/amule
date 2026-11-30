@@ -1157,15 +1157,11 @@ void CClientUDPSocket::ProcessReservedProt2Frame(
 		}
 		const auto address = CNetworkAddress::FromIPv4NetworkOrderOrAbsent(ip);
 		const auto now = ::GetTickCount64();
-		if (theApp->ipfilter->IsFiltered(ip) || !m_capsAckLimiter.Admit(address, now)) {
+		// The ACK carries our user hash: only a peer a rendezvous announced may learn it.
+		if (!m_keyFrames.IsExpectedPeer(ip, port, now) || theApp->ipfilter->IsFiltered(ip)) {
 			break;
 		}
-		// The ACK carries our user hash: only a peer a rendezvous announced may learn it, or any
-		// peer while we publish type 6, whose record names that hash already. Asked after the
-		// limiter, so a flood of unannounced CAPS does not run the publish facts for each one.
-		if (!m_keyFrames.IsExpectedPeer(ip, port, now) &&
-			!DirectNatT::AnswersCapsFromUnannouncedPeer(
-				CSharedFileList::CurrentKadPublishFacts())) {
+		if (!m_capsAckLimiter.Admit(address, now)) {
 			break;
 		}
 #if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
@@ -1309,21 +1305,8 @@ void CClientUDPSocket::HandleDirectNatTCallback([[maybe_unused]] uint32 ip,
 			logClientUDP, "Ignored a direct NAT-T request from " + sender + ": not allowed");
 		return;
 	}
-	const PeerAddressing::UdpEndpoint observed{ CNetworkAddress::FromIPv4NetworkOrderOrAbsent(ip),
-		udpPort };
 	const uint64 now = ::GetTickCount64();
-	switch (m_servedDirectRendezvous.Admit(observed, now)) {
-	case NatRendezvous::EServedAdmission::Start:
-		break;
-	case NatRendezvous::EServedAdmission::Join:
-		AddDebugLogLineN(
-			logClientUDP, "Direct NAT-T request from " + sender + " joins the one in flight");
-		return;
-	case NatRendezvous::EServedAdmission::RequesterLimited:
-		AddDebugLogLineN(logClientUDP,
-			"Direct NAT-T request from " + sender + " held back by its address limit");
-		return;
-	case NatRendezvous::EServedAdmission::OverGlobalLimit:
+	if (!m_directRendezvousBudget.Admit(now)) {
 		AddDebugLogLineN(logClientUDP,
 			"Direct NAT-T request from " + sender + " held back by the global limit");
 		return;
@@ -1456,11 +1439,8 @@ void CClientUDPSocket::SendDuePunches(uint64 now)
 	// budgets: the server paths, the Kad buddy's served side, our own Kad rendezvous and the direct
 	// requests we serve. Asked before any of the sweep's ports leaves.
 	const auto admit = [this, now](const NatPunch::IPv4 &peerIP, NatPunch::RendezvousPath path) {
-		return NatPunch::SweepBudgetFor(path,
-			m_punchSweeps,
-			m_kadBuddyHolePunchSweeps,
-			m_kadRequesterHolePunchSweeps,
-			m_directUdpHolePunchSweeps)
+		return NatPunch::SweepBudgetFor(
+			path, m_punchSweeps, m_kadBuddyHolePunchSweeps, m_kadRequesterHolePunchSweeps)
 			.Admit(peerIP, now);
 	};
 	for (const NatPunch::PunchDue &due : m_punchSchedules.TakeDue(now, admit)) {
@@ -2569,8 +2549,8 @@ void CClientUDPSocket::ProcessPacket(
 			uint8_t connectOptions = data.ReadUInt8();
 			// A NAT-T bit we serve asks for a punch, not a TCP dial-back; otherwise the request
 			// is handled as it always was.
-			const DirectNatT::SDirectCallbackDecision direct = DirectNatT::DecideDirectCallback(
-				connectOptions, ServedNatTTransports(), firewalled);
+			const DirectNatT::SDirectCallbackDecision direct =
+				DirectNatT::DecideDirectCallback(connectOptions, ServedNatTTransports());
 			DirectNatT::NoteDecision(m_directServedStats, direct);
 			if (direct.outcome == DirectNatT::EDirectCallback::DirectNatT) {
 				HandleDirectNatTCallback(

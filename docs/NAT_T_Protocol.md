@@ -171,7 +171,7 @@ For CAPS, the receiver:
 1. requires the exact 54-byte payload length;
 2. validates the `EAQC` magic and version `1`;
 3. accepts an all-zero expected peer hash or requires an exact recipient-hash match;
-4. requires the source not to be blocked by the IP filter, and to be a peer that a rendezvous announced in the last 30 seconds (a NAT may have moved its port), because the ACK carries aMule's user hash. An unannounced peer is answered too while we would publish a type 6 Kad source record, that is, while we are firewalled and our UDP check has verified UDP open (the same facts as the publisher's `DecideKadSourcePublish()`, `DirectCallback`): the record already names our hash;
+4. requires the source to be a peer that a rendezvous announced in the last 30 seconds (a NAT may have moved its port), and not blocked by the IP filter, because the ACK carries aMule's user hash;
 5. rate-limits an otherwise valid response by the observed source-address scope;
 6. sends one 54-byte CAPS_ACK when admitted.
 
@@ -1092,7 +1092,7 @@ reask.
   because an eMuleAI buddy forwards without it. An eMuleQt requester names only
   QUIC, so only a QUIC build with QUIC NAT-T turned on serves it. The `0x51`
   (`KADEMLIA_FINDBUDDY_REQ`) and the hello declare exactly the transports this
-  handler arms, from one helper: uTP only with server coordination and uTP
+  handler arms, from one helper: uTP only with `ENABLE_NAT_TRAVERSAL` and uTP
   available, QUIC also with QUIC NAT-T on.
 - **Endpoint.** It punches only the endpoint the buddy saw. When the source an
   eMuleAI buddy saw is not public, that buddy writes the requester's
@@ -1217,40 +1217,41 @@ A firewalled node whose UDP check has passed publishes a type 6 Kad source recor
 a requester that finds it asks for a direct UDP callback with `OP_DIRECTCALLBACKREQ` (`0x95`,
 `<tcp port 2><user hash 16><connect options 1>`) sent to the source's Kad endpoint. Stock eMule answers
 with a TCP dial-back to the requester, which a firewalled requester cannot accept. eMuleQt
-(`docs/protocol/natt-rendezvous.md`, "Direct UDP") and eMuleAI set a NAT-T bit in the options byte, `0x40`
-(QUIC) or `0x80` (uTP), to say "punch and take my NAT-T stream instead"; the same bits our records declare in
-`TAG_ENCRYPTION` (see [Availability and discovery](#availability-and-discovery)).
+(`docs/protocol/natt-rendezvous.md`, "Direct UDP") sets a NAT-T bit in the options byte, `0x40` (QUIC), to
+say "punch and take my NAT-T stream instead"; `0x80` (uTP) is read the same way. These are the bits our
+records declare in `TAG_ENCRYPTION` (see [Availability and discovery](#availability-and-discovery)).
+eMuleAI sets no NAT-T bit in this request: a firewalled eMuleAI dials a type 6 source directly, over QUIC
+when the record declares it, else over uTP on its next attempt after its CAPS goes unanswered.
 
 ### Served node
 
 - **Decision.** The request is handled as a direct NAT-T request when we are firewalled with Kad running and
-  its options byte shares a NAT-T bit with `ServedNatTTransports()` (uTP with server coordination and uTP
+  its options byte shares a NAT-T bit with `ServedNatTTransports()` (uTP with `ENABLE_NAT_TRAVERSAL` and uTP
   available, QUIC also with QUIC NAT-T on). `DecideDirectCallback()` in
-  [`src/DirectNatTPolicy.h`](../src/DirectNatTPolicy.h) takes the options byte, the served transports and
-  whether we are firewalled. A request with no NAT-T bit, one whose bits we do not serve, or one that arrives
-  while we are not firewalled is handled byte for byte as before: the TCP dial-back, or ignored.
-- **Limits.** The stock limit stays first: one request per IP every 3 minutes
-  (`CClientList::AllowCallbackRequest()`). A direct NAT-T request then passes a `CServedRendezvousGate` of its
-  own, with the limits of the forwarded rendezvous: an attempt for the same endpoint within 20 s joins the
-  one in flight, a source address may start one every 5 s, and all senders together 20 a minute. The sender's
-  endpoint is the packet's source address, which can be forged, so its port sweeps spend a budget of their
-  own too, apart from the server paths', the Kad buddy's and our own requests'. The sender must also be
-  allowed as a rendezvous peer: not banned, not filtered by the IP filter, not on a filtered LAN.
+  [`src/DirectNatTPolicy.h`](../src/DirectNatTPolicy.h) takes the options byte and the served transports; it
+  is asked only while we take direct callbacks at all. A request with no NAT-T bit, one whose bits we do not
+  serve, or one that arrives while we are not firewalled is handled byte for byte as before: the TCP
+  dial-back, or ignored.
+- **Limits.** The stock limit comes first: one request per IP every 3 minutes
+  (`CClientList::AllowCallbackRequest()`), which also stops a requester's repeats. The sender must then be
+  allowed as a rendezvous peer: not banned, not filtered by the IP filter, not on a filtered LAN. Last, all
+  senders together may start 20 punch schedules a minute.
 - **Action.** No TCP dial-back. It records the sender with `ExpectNatTPeer()` first, so we answer its CAPS and
-  admit its stream, then starts the punch schedule and port sweep on `RendezvousPath::DirectUdp`. A server
-  login does not end that schedule. The user hash in the request is the sender's claim and is passed as the
-  Kad buddy path passes the requester's; its hello decides which client the stream is. The sender dials: a
-  QUIC dial when CAPS confirms it, else uTP.
-- **CAPS.** A CAPS from a peer that no rendezvous announced is also answered while we would publish type 6
-  (see [Receiver behavior](#receiver-behavior)), within the same response limiter and IP filter. That lets
-  eMuleAI use QUIC instead of falling back to uTP.
+  admit its stream, then starts the punch schedule on `RendezvousPath::DirectUdp`. The request came straight
+  from the sender, so its source port is already the mapping the sender dials us from: the schedule punches
+  that endpoint and sweeps no port (`SweepsPorts()`), so a forged request costs its victim only those punches.
+  A server login does not end that schedule. The user hash in the request is the sender's claim and is passed
+  as the Kad buddy path passes the requester's; its hello decides which client the stream is. The sender
+  dials: eMuleQt over QUIC 1 s after it has our endpoint, with or without a CAPS_ACK.
+- **CAPS.** Unchanged: a CAPS is answered only from a peer a rendezvous announced, here the sender this path
+  expects (see [Receiver behavior](#receiver-behavior)).
 - **Statistics.** `natt.direct.served` counts `received` (a request that passed the stock limit and declared a
   NAT-T bit while we are firewalled), which ends as `no_shared_transport`, `accepted`, or ignored (a sender
-  that is not allowed, or held back by the gate), and `connected` when
-  the sender's verified hello completes an accepted one. The counters are reported in every build, and read
-  zero without the transports built in. They travel in the Kad buddy EC tag
-  (`EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_*`), in `GET /api/v1/kad` as `natt.direct.served`, and in `/metrics` as
-  `amule_natt_direct_served_total`. The requester side of the path is not part of this change.
+  that is not allowed, or held back by the 20-a-minute limit), and `connected` when the sender's verified
+  hello completes an accepted one. The counters are reported in every build, and read zero without the
+  transports built in. They travel in the Kad buddy EC tag (`EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_*`), in
+  `GET /api/v1/kad` as `natt.direct.served`, and in `/metrics` as `amule_natt_direct_served_total`. The
+  requester side of the path is not part of this change.
 - **Build.** The action needs `ENABLE_NAT_TRAVERSAL` and uTP, as the punch schedule does; the QUIC
   parts also `AMULE_QUIC_TRANSPORT`. Without them a request that declares NAT-T bits is counted and handled
   as before.

@@ -21,7 +21,6 @@
 #ifndef DIRECT_NATT_POLICY_H
 #define DIRECT_NATT_POLICY_H
 
-#include "KadPublishPolicy.h"     // Needed for DecideKadSourcePublish
 #include "KadServedBuddyPolicy.h" // Needed for NatTConnectOptions
 
 #include <cstdint>
@@ -30,13 +29,15 @@
  * The served side of the direct NAT-T path to a Kad type 6 source (#1177). A requester that finds
  * our type 6 record sends OP_DIRECTCALLBACKREQ (0x95) to our Kad endpoint. Stock eMule answers with
  * a TCP dial-back, which a firewalled requester cannot take; one that sets a NAT-T bit in the
- * options byte asks for a punch and a NAT-T stream instead (eMuleQt "Direct UDP", eMuleAI).
+ * options byte asks for a punch and a NAT-T stream instead (eMuleQt "Direct UDP"). eMuleAI sets no
+ * NAT-T bit in this request: a firewalled eMuleAI dials a type 6 source directly, over QUIC when the
+ * record declares it, else over uTP on its next attempt after its CAPS goes unanswered.
  */
 namespace DirectNatT
 {
 enum class EDirectCallback
 {
-	Stock,             // No NAT-T bit, or we are not firewalled: the request is handled as before.
+	Stock,             // No NAT-T bit: the request is handled as before.
 	NoSharedTransport, // It declared NAT-T bits, none of them one we serve: handled as before.
 	DirectNatT         // Expect the sender, punch it and wait for its stream; no TCP dial-back.
 };
@@ -47,13 +48,12 @@ struct SDirectCallbackDecision
 	std::uint8_t sharedTransports = 0;
 };
 
-// @a firewalled is whether we take direct callbacks at all (Kad running and firewalled): the
-// stock handler ignores the request otherwise, and so does this path.
+// Asked only while we take direct callbacks at all (Kad running and firewalled).
 inline SDirectCallbackDecision DecideDirectCallback(
-	std::uint8_t connectOptions, std::uint8_t servedTransports, bool firewalled) noexcept
+	std::uint8_t connectOptions, std::uint8_t servedTransports) noexcept
 {
 	const std::uint8_t declared = connectOptions & Kademlia::NatTConnectOptions;
-	if (!firewalled || declared == 0) {
+	if (declared == 0) {
 		return {};
 	}
 	const std::uint8_t shared = declared & servedTransports & Kademlia::NatTConnectOptions;
@@ -63,8 +63,9 @@ inline SDirectCallbackDecision DecideDirectCallback(
 	return { EDirectCallback::DirectNatT, shared };
 }
 
-// natt.direct.served. received ends as noSharedTransport, accepted, or held back by the stock
-// per-IP limit or the gate; connected counts accepted ones whose sender completed a verified hello.
+// natt.direct.served. received ends as noSharedTransport, accepted, or ignored: the sender is not
+// allowed, or the budget holds it back. connected counts accepted ones whose sender completed a
+// verified hello.
 struct SServedStats
 {
 	std::uint64_t received = 0;
@@ -89,12 +90,6 @@ inline void NoteDecision(SServedStats &stats, const SDirectCallbackDecision &dec
 	}
 }
 
-// A CAPS from a peer no rendezvous announced is answered while we would publish type 6, with the
-// same facts the publisher uses: the ACK carries our user hash, which that record already names.
-inline bool AnswersCapsFromUnannouncedPeer(const SKadPublishFacts &facts)
-{
-	return DecideKadSourcePublish(facts) == EKadSourcePublish::DirectCallback;
-}
 } // namespace DirectNatT
 
 #endif // DIRECT_NATT_POLICY_H

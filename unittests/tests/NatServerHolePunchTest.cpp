@@ -1451,33 +1451,43 @@ TEST(NatServerHolePunch, SeparateSweepBudgetsDoNotSpendEachOther)
 	SweepBudget server;
 	SweepBudget kad;
 	SweepBudget requester;
-	SweepBudget direct;
 	for (std::uint8_t i = 0; i < kMaxSweepsPerWindow; ++i) {
-		ASSERT_TRUE(SweepBudgetFor(RendezvousPath::KadBuddy, server, kad, requester, direct)
+		ASSERT_TRUE(SweepBudgetFor(RendezvousPath::KadBuddy, server, kad, requester)
 				    .Admit(IPv4{ { 198, 51, 100, i } }, 1'000));
 	}
 	const IPv4 next{ { 203, 0, 113, 1 } };
-	ASSERT_FALSE(
-		SweepBudgetFor(RendezvousPath::KadBuddy, server, kad, requester, direct).Admit(next, 1'001));
+	ASSERT_FALSE(SweepBudgetFor(RendezvousPath::KadBuddy, server, kad, requester).Admit(next, 1'001));
 	for (const RendezvousPath path : { RendezvousPath::ServerPunch, RendezvousPath::NatCallback }) {
-		ASSERT_TRUE(&SweepBudgetFor(path, server, kad, requester, direct) == &server);
+		ASSERT_TRUE(&SweepBudgetFor(path, server, kad, requester) == &server);
 	}
-	ASSERT_TRUE(
-		&SweepBudgetFor(RendezvousPath::KadRequester, server, kad, requester, direct) == &requester);
-	ASSERT_TRUE(SweepBudgetFor(RendezvousPath::KadRequester, server, kad, requester, direct)
-			    .Admit(next, 1'001));
-	ASSERT_TRUE(SweepBudgetFor(RendezvousPath::ServerPunch, server, kad, requester, direct)
-			    .Admit(next, 1'001));
-	// The direct request's sender endpoint is forgeable too: it spends a budget of its own.
-	ASSERT_TRUE(&SweepBudgetFor(RendezvousPath::DirectUdp, server, kad, requester, direct) == &direct);
-	for (std::uint8_t i = 0; i < kMaxSweepsPerWindow; ++i) {
-		ASSERT_TRUE(SweepBudgetFor(RendezvousPath::DirectUdp, server, kad, requester, direct)
-				    .Admit(IPv4{ { 198, 51, 101, i } }, 2'000));
+	ASSERT_TRUE(&SweepBudgetFor(RendezvousPath::KadRequester, server, kad, requester) == &requester);
+	ASSERT_TRUE(SweepBudgetFor(RendezvousPath::KadRequester, server, kad, requester).Admit(next, 1'001));
+	ASSERT_TRUE(SweepBudgetFor(RendezvousPath::ServerPunch, server, kad, requester).Admit(next, 1'001));
+}
+
+// A direct request came from the mapping its sender dials us from: its schedule punches that one
+// endpoint and sweeps no port, so a forged request costs the victim only those punches.
+TEST(NatServerHolePunch, ADirectUdpScheduleHoldsOnlyItsEndpointPunches)
+{
+	ASSERT_FALSE(SweepsPorts(RendezvousPath::DirectUdp));
+	for (const RendezvousPath path : { RendezvousPath::ServerPunch,
+		     RendezvousPath::NatCallback,
+		     RendezvousPath::KadBuddy,
+		     RendezvousPath::KadRequester }) {
+		ASSERT_TRUE(SweepsPorts(path));
 	}
-	ASSERT_FALSE(SweepBudgetFor(RendezvousPath::DirectUdp, server, kad, requester, direct)
-			     .Admit(IPv4{ { 198, 51, 102, 1 } }, 2'001));
-	ASSERT_TRUE(SweepBudgetFor(RendezvousPath::ServerPunch, server, kad, requester, direct)
-			    .Admit(IPv4{ { 198, 51, 102, 1 } }, 2'001));
+	PunchScheduleSet schedules;
+	const IPv4 peer{ { 192, 0, 2, 4 } };
+	schedules.Start(peer, 4'672, 0, RendezvousPath::DirectUdp);
+	std::size_t punches = 0;
+	for (std::uint64_t at = 0; at <= kExpectedEndpointTtlMs; at += kSteadyPunchIntervalMs) {
+		for (const PunchDue &one : TakeDue(schedules, at)) {
+			ASSERT_TRUE(one.kind == PunchDue::Endpoint);
+			ASSERT_EQUALS(4'672, one.udpPort);
+			++punches;
+		}
+	}
+	ASSERT_EQUALS(kSteadyPunchWindowMs / kSteadyPunchIntervalMs, punches);
 }
 
 // A served direct request outlives a server session, like the Kad paths.

@@ -306,14 +306,13 @@ private:
 	NatPunch::SweepBudget m_kadBuddyHolePunchSweeps;
 	// Our own rendezvous through a source's buddy: kept apart from the forged-prone served side.
 	NatPunch::SweepBudget m_kadRequesterHolePunchSweeps;
-	// A served 0x95's sender endpoint is its packet source, which can be forged like a buddy's.
-	NatPunch::SweepBudget m_directUdpHolePunchSweeps;
 	NatCallback::RequestedCallbackTargets m_requestedCallbackTargets;
 	NatCallback::ForeignCallbackRequests m_foreignCallbacks;
 	// The Kad buddy's rendezvous limits, apart from the server paths' action budget.
 	NatRendezvous::CServedRendezvousGate m_servedRendezvous;
-	// The served 0x95's own limits, next to the stock per-IP one (CClientList::AllowCallbackRequest).
-	NatRendezvous::CServedRendezvousGate m_servedDirectRendezvous;
+	// The served OP_DIRECTCALLBACKREQ: 20 punch schedules a minute. The stock per-IP limit
+	// (CClientList::AllowCallbackRequest) already stops repeats.
+	NatPunch::ActionRateLimiter m_directRendezvousBudget;
 	// The rendezvous we ask for ourselves, through the buddy of a firewalled Kad source.
 	NatRendezvous::CKadRendezvousRequests m_kadRendezvousRequests;
 	//! We sent to @a ip:@a port: PunchScheduleSet::Hold() for kPunchHoldMs.

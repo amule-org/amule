@@ -226,6 +226,21 @@ constexpr bool IsServerPath(RendezvousPath path) noexcept
 	return true;
 }
 
+// A direct request came from the mapping its sender dials us from: there is no port to guess.
+constexpr bool SweepsPorts(RendezvousPath path) noexcept
+{
+	switch (path) {
+	case RendezvousPath::ServerPunch:
+	case RendezvousPath::NatCallback:
+	case RendezvousPath::KadBuddy:
+	case RendezvousPath::KadRequester:
+		return true;
+	case RendezvousPath::DirectUdp:
+		return false;
+	}
+	return true;
+}
+
 // One punch the schedule still owes, or the start of its sweep.
 struct PunchDue
 {
@@ -312,7 +327,7 @@ public:
 				    [&](std::uint16_t port) { return !untried(port); }),
 			swept.end());
 		// A sweep with no port left would only spend its budget.
-		if (!swept.empty()) {
+		if (SweepsPorts(path) && !swept.empty()) {
 			entry.due.push_back({ at, PunchDue::SweepStart, 0, true });
 			for (const std::uint16_t port : swept) {
 				step(PunchDue::SweepPort, port);
@@ -621,24 +636,20 @@ private:
 };
 
 // The server paths share one sweep budget; the Kad buddy path, whose requester sources can be
-// forged, spends its own, and so do the rendezvous we ask for ourselves and the direct requests we
-// serve, whose sender endpoint is as forgeable as a buddy's.
-inline SweepBudget &SweepBudgetFor(RendezvousPath path,
-	SweepBudget &serverPaths,
-	SweepBudget &kadBuddy,
-	SweepBudget &kadRequester,
-	SweepBudget &directUdp)
+// forged, spends its own, and so do the rendezvous we ask for ourselves. A direct request sweeps no
+// port (SweepsPorts()), so its budget is never asked.
+inline SweepBudget &SweepBudgetFor(
+	RendezvousPath path, SweepBudget &serverPaths, SweepBudget &kadBuddy, SweepBudget &kadRequester)
 {
 	switch (path) {
 	case RendezvousPath::ServerPunch:
 	case RendezvousPath::NatCallback:
 		return serverPaths;
 	case RendezvousPath::KadBuddy:
+	case RendezvousPath::DirectUdp:
 		return kadBuddy;
 	case RendezvousPath::KadRequester:
 		return kadRequester;
-	case RendezvousPath::DirectUdp:
-		return directUdp;
 	}
 	return serverPaths;
 }
