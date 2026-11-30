@@ -206,6 +206,8 @@ enum class EConnectionOpener : std::uint8_t
 	KadRendezvousDial,
 	//! Accepted from a peer whose rendezvous our Kad buddy forwarded.
 	AcceptedKadRendezvous,
+	//! Accepted from a peer whose direct NAT-T request (OP_DIRECTCALLBACKREQ) we served.
+	AcceptedDirectRendezvous,
 };
 
 /**
@@ -420,6 +422,8 @@ inline EConnectionRoute DecideConnectionRoute(const SConnectionRouteFacts &facts
 		return EConnectionRoute::KadBuddyRendezvous;
 	case EConnectionOpener::AcceptedKadRendezvous:
 		return OwnNatStep(facts).value_or(EConnectionRoute::AnsweredKadBuddyRendezvous);
+	case EConnectionOpener::AcceptedDirectRendezvous:
+		return OwnNatStep(facts).value_or(EConnectionRoute::AnsweredDirectCallback);
 	case EConnectionOpener::Accepted:
 		break;
 	}

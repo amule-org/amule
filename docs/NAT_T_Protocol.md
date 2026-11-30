@@ -1245,6 +1245,8 @@ when the record declares it, else over uTP on its next attempt after its CAPS go
   dials: eMuleQt over QUIC 1 s after it has our endpoint, with or without a CAPS_ACK.
 - **CAPS.** Unchanged: a CAPS is answered only from a peer a rendezvous announced, here the sender this path
   expects (see [Receiver behavior](#receiver-behavior)).
+- **Connection route.** The sender's stream is reported as `answered_direct_udp_callback` (route `11`), with
+  its uTP or QUIC transport, unless a NAT-T step of ours to the same peer is out: that step names it.
 - **Statistics.** `natt.direct.served` counts `received` (a request that passed the stock limit and declared a
   NAT-T bit while we are firewalled), which ends as `no_shared_transport`, `accepted`, or ignored (a sender
   that is not allowed, or held back by the 20-a-minute limit), and `connected` when the sender's verified

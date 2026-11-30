@@ -1506,14 +1506,14 @@ TEST(NatServerHolePunch, AServerLoginKeepsTheDirectUdpSchedule)
 	}
 }
 
-// A hello from a direct request's sender completes that path, and its stream reads as an accepted
-// rendezvous: no server named it.
+// A hello from a direct request's sender completes that path, and its stream reads as the answer to
+// that request, not as a server hole punch.
 TEST(NatServerHolePunch, ADirectUdpRendezvousIsCompletedByItsPeersHello)
 {
 	RendezvousOutcomes outcomes;
 	ASSERT_TRUE(outcomes.NoteAttempt(RendezvousPath::DirectUdp, 7, FilledHash(7), 0));
 	ASSERT_TRUE(AcceptedRendezvousOpener(outcomes.LatestPath(7, 10)) ==
-		    EConnectionOpener::AcceptedRendezvous);
+		    EConnectionOpener::AcceptedDirectRendezvous);
 	ASSERT_TRUE(outcomes.TakeSuccess(7, FilledHash(7), 20) == RendezvousPath::DirectUdp);
 }
 
