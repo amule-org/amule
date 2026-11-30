@@ -516,8 +516,10 @@ private:
 };
 
 // The side that did not request the punch dials back only when the peer's own stream has not
-// arrived by then, which normally leaves a single connection.
-constexpr std::uint64_t kDialBackDelayMs = 3'000;
+// arrived by then, which normally leaves a single connection. Our NAT often drops the peer's
+// first packet, sent before our punch opened it, so wait out its resend: libutp resends a SYN
+// at 3 s, ngtcp2 an Initial at about 1 s and 3 s.
+constexpr std::uint64_t kDialBackDelayMs = 5'000;
 constexpr std::size_t kMaxDialBacks = 16;
 
 class DialBackSchedule
