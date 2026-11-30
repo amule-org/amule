@@ -770,7 +770,7 @@ wxString get_backtrace(unsigned n)
 	int count = 0;
 	while (it != frames.end()) {
 		if (count >= n) {
-			backtrace << (*it).instruction() << " : " << (*it).function() << std::endl;
+			backtrace << (*it).instruction() << " : " << (*it).function() << '\n';
 			++it;
 		}
 

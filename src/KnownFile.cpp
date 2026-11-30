@@ -1008,9 +1008,8 @@ void CKnownFile::CreateHashFromInput(
 	if (pShaHashOut != NULL) {
 		if (nIACHPos > 0) {
 			pShaHashOut->SetBlockHash(nIACHPos, posCurrentEMBlock, pHashAlg.get());
-			posCurrentEMBlock += nIACHPos;
 		}
-		wxASSERT(posCurrentEMBlock == Length);
+		wxASSERT(posCurrentEMBlock + nIACHPos == Length);
 		wxCHECK2(pShaHashOut->ReCalculateHash(pHashAlg.get(), false), );
 	}
 
