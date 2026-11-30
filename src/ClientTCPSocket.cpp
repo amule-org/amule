@@ -334,14 +334,42 @@ bool CClientTCPSocket::CheckTimeOut()
 		}
 	}
 
-	uint64 now = ::GetTickCount64();
-	if (now - timeout_timer > uTimeout) {
+	// The timer first: a reset on the throttler thread after reading the clock would wrap.
+	const uint64 timerStart = timeout_timer;
+	const uint64 now = std::max<uint64>(::GetTickCount64(), timerStart);
+	TrackUploadSendQueue(timerStart, now);
+	if (now - LastUploadDrain(timerStart) > uTimeout) {
 		timeout_timer = now;
 		Disconnect("Timeout");
 		return true;
 	}
 
 	return false;
+}
+
+// A slow peer can take minutes to drain a send buffer that Linux sized to megabytes, and we
+// can't write until it drains, so a shrinking kernel queue counts as activity too.
+void CClientTCPSocket::TrackUploadSendQueue(uint64 timerStart, uint64 now)
+{
+	uint64 queued = 0;
+	if (!m_client || m_client->GetUploadState() != US_UPLOADING || !GetQueuedSendBytes(queued)) {
+		m_drainTracked = false;
+		return;
+	}
+	if (!m_drainTracked || m_drainTimer != timerStart) {
+		// A write or a packet reset the timer: start over from it.
+		m_drainTracked = true;
+		m_drainTimer = timerStart;
+		m_lastDrain = timerStart;
+	} else if (queued < m_drainQueued) {
+		m_lastDrain = now;
+	}
+	m_drainQueued = queued;
+}
+
+uint64 CClientTCPSocket::LastUploadDrain(uint64 timerStart) const
+{
+	return m_drainTracked && m_drainTimer == timerStart ? m_lastDrain : timerStart;
 }
 
 void CClientTCPSocket::SetClient(CUpDownClient *pClient)
