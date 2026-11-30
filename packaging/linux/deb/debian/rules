@@ -102,6 +102,8 @@ execute_after_dh_auto_install:
 # INSTALL.md is about building from source.
 execute_before_dh_install:
 	cd debian/tmp/usr/share/doc/amule && rm -f CHANGELOG.md INSTALL.md LICENSE.md
+	# Releases before 3.3.0 have no media probe.
+	mkdir -p debian/tmp/usr/libexec/amule
 
 override_dh_installchangelogs:
 	dh_installchangelogs docs/CHANGELOG.md
