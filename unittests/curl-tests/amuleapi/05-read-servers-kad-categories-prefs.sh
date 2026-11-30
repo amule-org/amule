@@ -185,6 +185,11 @@ _assert_json_eq '[.buddy.own | paths(scalars) | join(".")] | join(" ")' \
 	'/kad.buddy.own has every counter'
 _assert_json_eq '[.buddy.serving, .buddy.own | .. | scalars | type] | unique | join(",")' number \
 	'/kad.buddy counters are numbers'
+_assert_json_eq '[.natt.direct.served | paths(scalars) | join(".")] | join(" ")' \
+	'received no_shared_transport accepted connected' \
+	'/kad.natt.direct.served has every counter'
+_assert_json_eq '[.natt.direct.served | .. | scalars | type] | unique | join(",")' number \
+	'/kad.natt.direct.served counters are numbers'
 
 # --- 3. /categories -----------------------------------------------
 _curl "$API/categories"

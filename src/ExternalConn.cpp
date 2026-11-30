@@ -59,6 +59,7 @@
 #include "ClientVersionString.h"
 #include "MuleVersion.h" // Needed for GetShortMuleVersion()
 #include "ClientList.h"
+#include "ClientUDPSocket.h" // Needed for DirectServedStats
 #include "ChatSessionStore.h"
 #include "kademlia/utils/LookupDiagnosticsEC.h"
 #include "ClientCreditsList.h" // Needed for CClientCreditsList
@@ -1494,6 +1495,14 @@ static CECEmptyTag MakeKadBuddyTag()
 		EC_TAG_KAD_BUDDY_OWN_REQUESTED_RENDEZVOUS_TIMED_OUT, own.requestedRendezvous.timedOut));
 	tag.AddTag(CECTag(EC_TAG_KAD_BUDDY_OWN_REQUESTED_RENDEZVOUS_NO_RENDEZVOUS,
 		own.requestedRendezvous.noRendezvous));
+	if (theApp->clientudp != nullptr) {
+		const DirectNatT::SServedStats &direct = theApp->clientudp->DirectServedStats();
+		tag.AddTag(CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_RECEIVED, direct.received));
+		tag.AddTag(CECTag(
+			EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_NO_SHARED_TRANSPORT, direct.noSharedTransport));
+		tag.AddTag(CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_ACCEPTED, direct.accepted));
+		tag.AddTag(CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_CONNECTED, direct.connected));
+	}
 	tag.AddTag(CECTag(EC_TAG_KAD_BUDDY_OWN_NEEDED_SECONDS, own.neededMs / 1000));
 	tag.AddTag(CECTag(EC_TAG_KAD_BUDDY_OWN_MISSING_SECONDS, own.withoutBuddyMs / 1000));
 	return tag;

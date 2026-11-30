@@ -726,6 +726,15 @@ struct KadBuddyOwnSnapshot
 	} requested_rendezvous;
 };
 
+// natt.direct.served: OP_DIRECTCALLBACKREQ with a NAT-T bit this node serves.
+struct NattDirectServedSnapshot
+{
+	std::uint64_t received = 0;
+	std::uint64_t no_shared_transport = 0;
+	std::uint64_t accepted = 0;
+	std::uint64_t connected = 0;
+};
+
 struct KadSnapshot
 {
 	std::string state; // "disabled" | "connecting" | "connected"
@@ -784,6 +793,7 @@ struct KadSnapshot
 	// Shipped whatever the Kad state, since amuleapi asks for them. An older daemon does not.
 	KadBuddyServingSnapshot buddy_serving;
 	KadBuddyOwnSnapshot buddy_own;
+	NattDirectServedSnapshot natt_direct_served;
 	bool has_buddy_counters = false;
 };
 

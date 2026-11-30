@@ -1747,6 +1747,11 @@ void ParseKadFromPacket(const CECPacket *resp, KadSnapshot &out)
 		own.requested_rendezvous.timed_out = get(EC_TAG_KAD_BUDDY_OWN_REQUESTED_RENDEZVOUS_TIMED_OUT);
 		own.requested_rendezvous.no_rendezvous =
 			get(EC_TAG_KAD_BUDDY_OWN_REQUESTED_RENDEZVOUS_NO_RENDEZVOUS);
+		out.natt_direct_served.received = get(EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_RECEIVED);
+		out.natt_direct_served.no_shared_transport =
+			get(EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_NO_SHARED_TRANSPORT);
+		out.natt_direct_served.accepted = get(EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_ACCEPTED);
+		out.natt_direct_served.connected = get(EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_CONNECTED);
 		out.has_buddy_counters = true;
 	}
 }

@@ -198,20 +198,32 @@ inline std::vector<std::uint16_t> SweptPorts(std::uint16_t udpPort)
 
 // The path a rendezvous took. The extension counts as the ed2k-server punch, and its NAT
 // callback fallback dial as the NAT callback; the Kad buddy relays a rendezvous with no server involved.
-// KadRequester is the rendezvous we ask a Kad source's buddy for.
+// KadRequester is the rendezvous we ask a Kad source's buddy for. DirectUdp is an
+// OP_DIRECTCALLBACKREQ (0x95) with a NAT-T bit that we serve: the sender's endpoint is its packet
+// source, with no server or buddy involved.
 enum class RendezvousPath
 {
 	ServerPunch,
 	NatCallback,
 	KadBuddy,
-	KadRequester
+	KadRequester,
+	DirectUdp
 };
 
-// Only the Kad paths outlive a server session: a server reconnect must not drop what a Kad
-// rendezvous is still punching.
+// Only the server paths end with a server session: a server reconnect must not drop what a Kad
+// rendezvous or a direct request is still punching.
 constexpr bool IsServerPath(RendezvousPath path) noexcept
 {
-	return path != RendezvousPath::KadBuddy && path != RendezvousPath::KadRequester;
+	switch (path) {
+	case RendezvousPath::ServerPunch:
+	case RendezvousPath::NatCallback:
+		return true;
+	case RendezvousPath::KadBuddy:
+	case RendezvousPath::KadRequester:
+	case RendezvousPath::DirectUdp:
+		return false;
+	}
+	return true;
 }
 
 // One punch the schedule still owes, or the start of its sweep.
@@ -609,15 +621,24 @@ private:
 };
 
 // The server paths share one sweep budget; the Kad buddy path, whose requester sources can be
-// forged, spends its own, and so do the rendezvous we ask for ourselves.
-inline SweepBudget &SweepBudgetFor(
-	RendezvousPath path, SweepBudget &serverPaths, SweepBudget &kadBuddy, SweepBudget &kadRequester)
+// forged, spends its own, and so do the rendezvous we ask for ourselves and the direct requests we
+// serve, whose sender endpoint is as forgeable as a buddy's.
+inline SweepBudget &SweepBudgetFor(RendezvousPath path,
+	SweepBudget &serverPaths,
+	SweepBudget &kadBuddy,
+	SweepBudget &kadRequester,
+	SweepBudget &directUdp)
 {
-	if (path == RendezvousPath::KadBuddy) {
+	switch (path) {
+	case RendezvousPath::ServerPunch:
+	case RendezvousPath::NatCallback:
+		return serverPaths;
+	case RendezvousPath::KadBuddy:
 		return kadBuddy;
-	}
-	if (path == RendezvousPath::KadRequester) {
+	case RendezvousPath::KadRequester:
 		return kadRequester;
+	case RendezvousPath::DirectUdp:
+		return directUdp;
 	}
 	return serverPaths;
 }
@@ -707,14 +728,22 @@ private:
 
 // Who opened a stream accepted from an expected peer, by its latest live rendezvous. A server
 // punch reads as AcceptedRendezvous, and so does our own Kad rendezvous, which is never noted as
-// an outcome: our step in flight names it.
+// an outcome: our step in flight names it. So does a served direct request, until a route of its
+// own exists.
 inline EConnectionOpener AcceptedRendezvousOpener(std::optional<RendezvousPath> path)
 {
-	if (path == RendezvousPath::NatCallback) {
-		return EConnectionOpener::AcceptedNatCallbackRendezvous;
+	if (!path) {
+		return EConnectionOpener::AcceptedRendezvous;
 	}
-	if (path == RendezvousPath::KadBuddy) {
+	switch (*path) {
+	case RendezvousPath::NatCallback:
+		return EConnectionOpener::AcceptedNatCallbackRendezvous;
+	case RendezvousPath::KadBuddy:
 		return EConnectionOpener::AcceptedKadRendezvous;
+	case RendezvousPath::ServerPunch:
+	case RendezvousPath::KadRequester:
+	case RendezvousPath::DirectUdp:
+		return EConnectionOpener::AcceptedRendezvous;
 	}
 	return EConnectionOpener::AcceptedRendezvous;
 }

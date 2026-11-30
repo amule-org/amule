@@ -166,6 +166,10 @@ TEST(Metrics, KadBuddyCountersNeedTheirSnapshotFlags)
 	s.kad.buddy_serving.peak_relayed_bytes_per_minute = 4500;
 	s.kad.buddy_own.missing_seconds = 30;
 	s.kad.buddy_own.held_search_count = 6;
+	s.kad.natt_direct_served.received = 9;
+	s.kad.natt_direct_served.no_shared_transport = 2;
+	s.kad.natt_direct_served.accepted = 5;
+	s.kad.natt_direct_served.connected = 4;
 	text = SerializeMetrics(s, "test");
 	ASSERT_TRUE(text.find("amule_kad_buddies_served 1\n") != std::string::npos);
 	ASSERT_TRUE(text.find("amule_kad_buddies_served_limit 1\n") != std::string::npos);
@@ -187,6 +191,15 @@ TEST(Metrics, KadBuddyCountersNeedTheirSnapshotFlags)
 		text.find("amule_kad_buddy_own_seconds_total{state=\"missing\"} 30\n") != std::string::npos);
 	ASSERT_TRUE(text.find("# TYPE amule_kad_buddy_searches_held_total counter\n") != std::string::npos);
 	ASSERT_TRUE(text.find("amule_kad_buddy_searches_held_total 6\n") != std::string::npos);
+	ASSERT_TRUE(text.find("# TYPE amule_natt_direct_served_total counter\n") != std::string::npos);
+	ASSERT_TRUE(
+		text.find("amule_natt_direct_served_total{result=\"received\"} 9\n") != std::string::npos);
+	ASSERT_TRUE(text.find("amule_natt_direct_served_total{result=\"no_shared_transport\"} 2\n") !=
+		    std::string::npos);
+	ASSERT_TRUE(
+		text.find("amule_natt_direct_served_total{result=\"accepted\"} 5\n") != std::string::npos);
+	ASSERT_TRUE(
+		text.find("amule_natt_direct_served_total{result=\"connected\"} 4\n") != std::string::npos);
 }
 
 TEST(Metrics, ConnectedNetworkGatesExposeRealZeroValues)

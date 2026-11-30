@@ -3680,6 +3680,11 @@ TEST(Refresher, KadBuddyCountersAreParsedFromTheirContainer)
 	buddy.AddTag(CECTag(EC_TAG_KAD_BUDDY_OWN_CONNECTED, static_cast<std::uint32_t>(5)));
 	buddy.AddTag(CECTag(EC_TAG_KAD_BUDDY_OWN_MISSING_SECONDS, static_cast<std::uint32_t>(60)));
 	buddy.AddTag(CECTag(EC_TAG_KAD_BUDDY_OWN_SEARCHES_HELD, static_cast<std::uint32_t>(12)));
+	buddy.AddTag(CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_RECEIVED, static_cast<std::uint32_t>(13)));
+	buddy.AddTag(CECTag(
+		EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_NO_SHARED_TRANSPORT, static_cast<std::uint32_t>(14)));
+	buddy.AddTag(CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_ACCEPTED, static_cast<std::uint32_t>(15)));
+	buddy.AddTag(CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_CONNECTED, static_cast<std::uint32_t>(16)));
 	resp.AddTag(buddy);
 
 	KadSnapshot out;
@@ -3703,6 +3708,10 @@ TEST(Refresher, KadBuddyCountersAreParsedFromTheirContainer)
 	ASSERT_EQUALS(std::uint64_t(5), out.buddy_own.buddies.started);
 	ASSERT_EQUALS(std::uint64_t(60), out.buddy_own.missing_seconds);
 	ASSERT_EQUALS(std::uint64_t(12), out.buddy_own.held_search_count);
+	ASSERT_EQUALS(std::uint64_t(13), out.natt_direct_served.received);
+	ASSERT_EQUALS(std::uint64_t(14), out.natt_direct_served.no_shared_transport);
+	ASSERT_EQUALS(std::uint64_t(15), out.natt_direct_served.accepted);
+	ASSERT_EQUALS(std::uint64_t(16), out.natt_direct_served.connected);
 	// A counter the daemon did not send reads as zero, not as garbage.
 	ASSERT_EQUALS(std::uint64_t(0), out.buddy_own.search_count);
 }

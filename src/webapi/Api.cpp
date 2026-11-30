@@ -7172,6 +7172,33 @@ void WriteKadBuddyCounters(CJsonWriter &w, const webapi::KadSnapshot &k)
 	}
 }
 
+// natt.direct.served; null from a daemon that does not report counters.
+void WriteNattCounters(CJsonWriter &w, const webapi::KadSnapshot &k)
+{
+	w.Key("natt");
+	if (!k.has_buddy_counters) {
+		w.ValueNull();
+		return;
+	}
+	const webapi::NattDirectServedSnapshot &s = k.natt_direct_served;
+	const auto count = [&w](const char *key, std::uint64_t value) {
+		w.Key(key);
+		w.ValueUInt(value);
+	};
+	w.BeginObject();
+	w.Key("direct");
+	w.BeginObject();
+	w.Key("served");
+	w.BeginObject();
+	count("received", s.received);
+	count("no_shared_transport", s.no_shared_transport);
+	count("accepted", s.accepted);
+	count("connected", s.connected);
+	w.EndObject();
+	w.EndObject();
+	w.EndObject();
+}
+
 } // namespace
 
 CHttpServer::Response CApiDispatcher::HandleKad(const CHttpServer::Request &req)
@@ -7232,6 +7259,7 @@ CHttpServer::Response CApiDispatcher::HandleKad(const CHttpServer::Request &req)
 	WriteUIntOrNull(w, "served_limit", k.has_served, k.served_limit);
 	WriteKadBuddyCounters(w, k);
 	w.EndObject();
+	WriteNattCounters(w, k);
 	w.EndObject();
 	FinalizeJsonBody(w, r);
 	return r;

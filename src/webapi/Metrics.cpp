@@ -366,6 +366,16 @@ std::string SerializeMetrics(const MetricsSnapshot &snapshot, const std::string 
 		w.Sample("kad_buddy_own_requested_rendezvous_total",
 			o.requested_rendezvous.no_rendezvous,
 			"{result=\"no_rendezvous\"}");
+		const auto &d = k.natt_direct_served;
+		w.Family("natt_direct_served_total",
+			"Direct NAT-T requests (OP_DIRECTCALLBACKREQ with a NAT-T bit) this node served.",
+			"counter");
+		w.Sample("natt_direct_served_total", d.received, "{result=\"received\"}");
+		w.Sample("natt_direct_served_total",
+			d.no_shared_transport,
+			"{result=\"no_shared_transport\"}");
+		w.Sample("natt_direct_served_total", d.accepted, "{result=\"accepted\"}");
+		w.Sample("natt_direct_served_total", d.connected, "{result=\"connected\"}");
 		w.Family("kad_buddy_own_seconds_total",
 			"Time a buddy was needed, missing while needed, or connected.",
 			"counter");
