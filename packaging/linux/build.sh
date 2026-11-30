@@ -388,6 +388,9 @@ build_deb() {
     # build takes its version from ClientVersion.h; a nightly appends
     # +git<date>.<commit count>.<sha>, which sorts above that release and
     # below the next one. The count keeps two nightlies of one day in order.
+    # DEB_SOURCE_REF picks the source to package, so a tag that predates
+    # these packaging files can still be built.
+    local ref="${DEB_SOURCE_REF:-HEAD}"
     local suite="${1:-}" channel="${2:-release}" arch="${3:-}"
     local image tag platform=() personality=() cross=()
     case "${suite}" in
@@ -400,9 +403,9 @@ build_deb() {
         *) echo "fatal: unsupported suite '${suite}' (choose debian12|debian13|ubuntu22.04|ubuntu24.04|ubuntu26.04|ubuntu26.10)" >&2; exit 1 ;;
     esac
 
-    local header="${REPO_ROOT}/src/include/common/ClientVersion.h"
-    local upstream
-    upstream="$(sed -n 's/^#define VERSION_MJR \([0-9]*\)$/\1/p' "${header}").$(sed -n 's/^#define VERSION_MIN \([0-9]*\)$/\1/p' "${header}").$(sed -n 's/^#define VERSION_UPDATE \([0-9]*\)$/\1/p' "${header}")"
+    local header upstream
+    header="$(git -C "${REPO_ROOT}" show "${ref}:src/include/common/ClientVersion.h")"
+    upstream="$(sed -n 's/^#define VERSION_MJR \([0-9]*\)$/\1/p' <<< "${header}").$(sed -n 's/^#define VERSION_MIN \([0-9]*\)$/\1/p' <<< "${header}").$(sed -n 's/^#define VERSION_UPDATE \([0-9]*\)$/\1/p' <<< "${header}")"
     case "${channel}" in
         release) ;;
         nightly)
@@ -410,9 +413,9 @@ build_deb() {
                 echo "fatal: nightly versions count commits; fetch the full history first" >&2
                 exit 1
             fi
-            upstream+="+git$(git -C "${REPO_ROOT}" log -1 --format=%cd --date=format:%Y%m%d)"
-            upstream+=".$(git -C "${REPO_ROOT}" rev-list --count HEAD)"
-            upstream+=".$(git -C "${REPO_ROOT}" rev-parse --short=9 HEAD)"
+            upstream+="+git$(git -C "${REPO_ROOT}" log -1 --format=%cd --date=format:%Y%m%d "${ref}")"
+            upstream+=".$(git -C "${REPO_ROOT}" rev-list --count "${ref}")"
+            upstream+=".$(git -C "${REPO_ROOT}" rev-parse --short=9 "${ref}")"
             ;;
         *) echo "fatal: unsupported channel '${channel}' (choose release|nightly)" >&2; exit 1 ;;
     esac
@@ -436,7 +439,7 @@ build_deb() {
     # git's own gzip is deterministic, so every suite gets a byte-identical
     # orig tarball and the repo pool can share one copy.
     git -C "${REPO_ROOT}" archive --format=tar.gz --prefix="amule-${upstream}/" \
-        -o "${work}/amule_${upstream}.orig.tar.gz" HEAD
+        -o "${work}/amule_${upstream}.orig.tar.gz" "${ref}"
     # The pinned wx goes in as a second orig tarball, so the source package
     # holds the complete source of the binaries.
     local wx_tarball="${REPO_ROOT}/dist/deb/wxWidgets-${WX_VERSION}.tar.bz2"
