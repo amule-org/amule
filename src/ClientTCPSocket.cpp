@@ -347,13 +347,8 @@ bool CClientTCPSocket::CheckTimeOut()
 	return false;
 }
 
-// The timer only counts our own writes and the peer's packets. An upload socket can have most of
-// a megabyte waiting in the kernel's send buffer, which Linux sizes on its own, and a slow peer
-// may need minutes to take it: we cannot write again until a large part of it has drained, so the
-// socket timed out while the peer was still receiving. eMule resets its timer whenever Winsock
-// reports send space, with a much smaller buffer. Here a shrinking kernel queue counts as activity
-// too, so an upload socket times out after the timeout passes with no write, no packet and no
-// drain. The queue is read on each timeout check (every 5 s) while the socket uploads.
+// A slow peer can take minutes to drain a send buffer that Linux sized to megabytes, and we
+// can't write until it drains, so a shrinking kernel queue counts as activity too.
 void CClientTCPSocket::TrackUploadSendQueue(uint64 timerStart, uint64 now)
 {
 	uint64 queued = 0;
@@ -374,7 +369,7 @@ void CClientTCPSocket::TrackUploadSendQueue(uint64 timerStart, uint64 now)
 
 uint64 CClientTCPSocket::LastUploadDrain(uint64 timerStart) const
 {
-	return m_drainTracked && m_drainTimer == timerStart ? std::max(m_lastDrain, timerStart) : timerStart;
+	return m_drainTracked && m_drainTimer == timerStart ? m_lastDrain : timerStart;
 }
 
 void CClientTCPSocket::SetClient(CUpDownClient *pClient)

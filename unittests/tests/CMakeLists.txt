@@ -4396,8 +4396,8 @@ foreach (ec_wire_test IN ITEMS
 	TinyBlockPacketIntegrationTest
 	UnwritableTagIntegrationTest
 	UpdateUrlPrivacyTest
-	UploadRefillCompressedIntegrationTest
 	UploadDrainTimeoutIntegrationTest
+	UploadRefillCompressedIntegrationTest
 	UploadRefillIntegrationTest
 	UploadSlotLogStateIntegrationTest
 	UploadSlotScopeIntegrationTest
@@ -4430,6 +4430,7 @@ foreach (long_test IN ITEMS
 	OfferFilesLiveLimitsTest:80
 	UploadRead-diagnostics-off:77
 	LowIdHolePunchFailIntegrationTest:75
+	UploadDrainTimeoutIntegrationTest:72
 	ServerCallbackFailIntegrationTest:70
 	UploadRead-diagnostics:61
 )
