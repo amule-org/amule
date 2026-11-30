@@ -73,10 +73,11 @@ list above. To drop one, remove it from the same places.
 
 ## Publishing
 
-`.github/workflows/deb.yml` uploads the packages to Cloudsmith, which builds,
-signs and serves the APT index. A published GitHub Release goes to
-`amule-org/amule`. The nightly schedule goes to `amule-org/amule-nightly`,
-whose retention rule deletes old snapshots. The upload uses the
-`CLOUDSMITH_API_KEY` secret, the API key of a Cloudsmith service account
-with write access to both repositories; without it, the workflow only
-builds.
+`.github/workflows/deb.yml` uploads the packages to Cloudsmith, which
+builds, signs and serves the APT index. A published GitHub Release goes to
+`amule-org/amule`. The nightly schedule goes to `amule-org/amule-nightly`.
+After each upload, `prune-cloudsmith.py` deletes all but the newest 14
+builds, because Cloudsmith's retention rules need a paid plan. The upload
+uses the `CLOUDSMITH_API_KEY` secret, the API key of a Cloudsmith service
+account with write access to both repositories; without it, the workflow
+only builds.
