@@ -4,6 +4,7 @@
 
 #include <muleunit/test.h>
 #include <ClientCredits.h>
+#include <Constants.h>
 #include <GetTickCount.h>
 
 using namespace muleunit;
@@ -174,4 +175,16 @@ TEST(ClientCredits, ModIdentityRefreshesAndClearsWithThePeer)
 	credits.UpdateMeta("peer", 0, 4662, 4672, 0, 0, "", 0, 0, false);
 	ASSERT_TRUE(credits.GetMeta().modVersion.IsEmpty());
 	ASSERT_EQUALS(1u, credits.GetMeta().sessions);
+}
+
+TEST(ClientCredits, OriginSurvivesAConnectionThatIsNotASource)
+{
+	CClientCredits credits(SecureRecord());
+	credits.UpdateMeta("peer", 0, 4662, 4672, 0, 0, "", SF_KADEMLIA, 0, true);
+	// The peer comes back only to download from us.
+	credits.UpdateMeta("peer", 0, 4662, 4672, 0, 0, "", SF_NONE, 0, true);
+	ASSERT_EQUALS(static_cast<uint8>(SF_KADEMLIA), credits.GetMeta().sourceFrom);
+	// A real origin still replaces the saved one.
+	credits.UpdateMeta("peer", 0, 4662, 4672, 0, 0, "", SF_PASSIVE, 0, false);
+	ASSERT_EQUALS(static_cast<uint8>(SF_PASSIVE), credits.GetMeta().sourceFrom);
 }

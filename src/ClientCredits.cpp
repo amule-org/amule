@@ -24,6 +24,7 @@
 //
 
 #include "ClientCredits.h" // Interface declarations
+#include "Constants.h"     // Needed for SF_NONE
 #include "PeerAddressing.h"
 
 #include <cmath>
@@ -199,7 +200,10 @@ void CClientCredits::UpdateMeta(const wxString &name,
 	m_meta.version = version;
 	m_meta.clientSoft = clientSoft;
 	m_meta.modVersion = modVersion;
-	m_meta.sourceFrom = sourceFrom;
+	// SF_NONE only says the peer is not our source this time, not how we found it before.
+	if (sourceFrom != SF_NONE) {
+		m_meta.sourceFrom = sourceFrom;
+	}
 	m_meta.obfuscation = obfuscation;
 }
 

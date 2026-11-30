@@ -1606,7 +1606,7 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 | `country_code` | ISO 3166-1 alpha-2, lowercase, resolved by the daemon's GeoIP. `null` when GeoIP is off or the address does not resolve. Artwork: [`GET /flags/{code}.png`](#get-flagscodepng). |
 | `software`, `software_version` | Same tokens and bare version `GET /clients` uses. `null` together. |
 | `client_mod_name` | Self-declared mod identity, as on `GET /clients`; `null` if not recorded. Older history records gain it when the peer is encountered again. |
-| `source_origin` | How the client was first found — `local_server`, `remote_server`, `kad`, `source_exchange`, … |
+| `source_origin` | How the client was last found as a source: `local_server`, `remote_server`, `kad`, `source_exchange`, … A later connection in which the client is not our source keeps this value. `unknown` when no source origin was recorded. |
 | `obfuscation_state` | Protocol-obfuscation state as of the last session. |
 | `uploaded_bytes_total`, `downloaded_bytes_total` | Lifetime bytes, from the credit record. Always present. |
 | `credit_ratio` | The credit modifier the core computes from those totals, the same key and the same value [`GET /clients`](#get-apiv1clients) carries. `null` on a daemon that does not send it. Never re-derive it from the two totals above. |

@@ -30,6 +30,7 @@
 
 #include "amule.h"            // Needed for theApp
 #include "ClientList.h"       // Needed for CClientList::GetClientsByHash
+#include "Constants.h"        // Needed for SF_NONE
 #include "DataToText.h"       // Needed for GetSoftName, OriginToText
 #include "OtherFunctions.h"   // Needed for CastItoXBytes, Uint32toStringIP
 #include "NetworkFunctions.h" // Needed for AddressWithPort
@@ -200,12 +201,16 @@ void CClientHistoryListCtrl::ReconcileLive(const std::unordered_map<CMD4Hash, Li
 		// has none, and an empty one must not overwrite a stored name. Beyond that the test
 		// covers every field the body copies -- the badges move while the name and address
 		// stay put, so a narrower test would freeze them.
+		//
+		// The origin follows the core's record: a peer that is not our source now keeps the
+		// origin it was saved with.
+		const uint8 sourceFrom =
+			entry.second.sourceFrom != SF_NONE ? entry.second.sourceFrom : row.sourceFrom;
 		if (!entry.second.name.IsEmpty() &&
 			(row.name != entry.second.name || row.version != entry.second.version ||
 				row.modVersion != entry.second.modVersion || row.ip != entry.second.ip ||
 				row.ipv6 != entry.second.ipv6 || row.port != entry.second.port ||
-				row.clientSoft != entry.second.clientSoft ||
-				row.sourceFrom != entry.second.sourceFrom ||
+				row.clientSoft != entry.second.clientSoft || row.sourceFrom != sourceFrom ||
 				row.nameCell != entry.second.nameCell)) {
 			row.name = entry.second.name;
 			row.version = entry.second.version;
@@ -214,7 +219,7 @@ void CClientHistoryListCtrl::ReconcileLive(const std::unordered_map<CMD4Hash, Li
 			row.ipv6 = entry.second.ipv6;
 			row.port = entry.second.port;
 			row.clientSoft = entry.second.clientSoft;
-			row.sourceFrom = entry.second.sourceFrom;
+			row.sourceFrom = sourceFrom;
 			row.nameCell = entry.second.nameCell;
 			row.identityKnown = true;
 			changed = true;

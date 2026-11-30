@@ -1876,3 +1876,43 @@ TEST(State, KnownClientModFollowsLiveIdentityAndSurvivesDisconnect)
 		ASSERT_TRUE(known[0].client_mod_name.empty());
 	});
 }
+
+TEST(State, KnownClientKeepsItsOriginWhileNotASource)
+{
+	CState state;
+	KnownClientSnapshot stored = StoredKnownClient();
+	stored.source_origin = "kad";
+	state.SetKnownClients({ stored });
+	PutPreHelloClient(state, true);
+	state.MutateClients([](std::map<std::uint32_t, ClientSnapshot> &clients) {
+		clients[30].client_name = "downloader";
+		clients[30].source_origin = "unknown";
+	});
+	state.ReconcileKnownClients();
+	state.WithKnownClients([](const std::vector<KnownClientSnapshot> &known) {
+		ASSERT_EQUALS(std::string("kad"), known[0].source_origin);
+	});
+	state.MutateClients([](std::map<std::uint32_t, ClientSnapshot> &clients) {
+		clients[30].source_origin = "passive";
+	});
+	state.ReconcileKnownClients();
+	state.WithKnownClients([](const std::vector<KnownClientSnapshot> &known) {
+		ASSERT_EQUALS(std::string("passive"), known[0].source_origin);
+	});
+}
+
+TEST(State, NewKnownClientThatIsNotASourceReadsUnknown)
+{
+	CState state;
+	state.SetKnownClients({});
+	PutPreHelloClient(state, true);
+	state.MutateClients([](std::map<std::uint32_t, ClientSnapshot> &clients) {
+		clients[30].client_name = "downloader";
+		clients[30].source_origin = "unknown";
+	});
+	state.ReconcileKnownClients();
+	state.WithKnownClients([](const std::vector<KnownClientSnapshot> &known) {
+		ASSERT_EQUALS(static_cast<size_t>(1), known.size());
+		ASSERT_EQUALS(std::string("unknown"), known[0].source_origin);
+	});
+}
