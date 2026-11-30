@@ -555,7 +555,12 @@ TEST(SourceRoutePolicy, AConnectionRouteFollowsWhoOpenedIt)
 	facts.contactInFlight = false;
 	facts.attempt = EContactRouteReport::None;
 	ASSERT_TRUE(DecideConnectionRoute(facts) == EConnectionRoute::AnsweredKadBuddyRendezvous);
+	// The sender of a direct NAT-T request we served, unless a server step of ours to it is out.
+	facts.opener = EConnectionOpener::AcceptedDirectRendezvous;
+	ASSERT_TRUE(DecideConnectionRoute(facts) == EConnectionRoute::AnsweredDirectCallback);
 	facts.contactInFlight = true;
+	facts.attempt = EContactRouteReport::ServerHolePunch;
+	ASSERT_TRUE(DecideConnectionRoute(facts) == EConnectionRoute::ServerHolePunch);
 	facts.opener = EConnectionOpener::Accepted;
 
 	// A callback we asked for long ago does not explain a peer that dials us now.

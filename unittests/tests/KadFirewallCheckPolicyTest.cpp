@@ -41,6 +41,7 @@ TEST(KadFirewallCheckPolicy, AConnectionTheNodeOpenedProvesNothing)
 	ASSERT_FALSE(ProvesTcpPortReachable(EConnectionOpener::AcceptedRendezvous, false));
 	ASSERT_FALSE(ProvesTcpPortReachable(EConnectionOpener::AcceptedNatCallbackRendezvous, false));
 	ASSERT_FALSE(ProvesTcpPortReachable(EConnectionOpener::AcceptedKadRendezvous, false));
+	ASSERT_FALSE(ProvesTcpPortReachable(EConnectionOpener::AcceptedDirectRendezvous, false));
 }
 
 TEST(KadFirewallCheckPolicy, DialsThroughAPunchedMappingProveNothing)

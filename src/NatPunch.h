@@ -739,8 +739,7 @@ private:
 
 // Who opened a stream accepted from an expected peer, by its latest live rendezvous. A server
 // punch reads as AcceptedRendezvous, and so does our own Kad rendezvous, which is never noted as
-// an outcome: our step in flight names it. So does a served direct request, until a route of its
-// own exists.
+// an outcome: our step in flight names it.
 inline EConnectionOpener AcceptedRendezvousOpener(std::optional<RendezvousPath> path)
 {
 	if (!path) {
@@ -751,9 +750,10 @@ inline EConnectionOpener AcceptedRendezvousOpener(std::optional<RendezvousPath> 
 		return EConnectionOpener::AcceptedNatCallbackRendezvous;
 	case RendezvousPath::KadBuddy:
 		return EConnectionOpener::AcceptedKadRendezvous;
+	case RendezvousPath::DirectUdp:
+		return EConnectionOpener::AcceptedDirectRendezvous;
 	case RendezvousPath::ServerPunch:
 	case RendezvousPath::KadRequester:
-	case RendezvousPath::DirectUdp:
 		return EConnectionOpener::AcceptedRendezvous;
 	}
 	return EConnectionOpener::AcceptedRendezvous;
