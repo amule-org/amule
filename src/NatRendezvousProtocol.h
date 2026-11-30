@@ -18,6 +18,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <optional>
 #include <vector>
 
@@ -343,7 +344,7 @@ public:
 				     }),
 			m_sent.end());
 		if (m_sent.size() >= kMaxSentEndpointHints) {
-			m_sent.erase(m_sent.begin());
+			m_sent.pop_front();
 		}
 		m_sent.push_back({ requesterIP, requesterPort, hint, now });
 	}
@@ -371,7 +372,7 @@ private:
 			m_sent.end());
 	}
 
-	std::vector<Sent> m_sent;
+	std::deque<Sent> m_sent;
 };
 
 // What a requester sends its target's buddy as OP_REASKCALLBACKUDP. The tail is always written,
