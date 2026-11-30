@@ -190,9 +190,7 @@ int NextKey(Kademlia::CKadPublishOrder<int> &order, uint32_t now, SFakeFiles &fi
 
 TEST(KadCallbackPolicy, AWaitingFileIsCheckedFirstOnTheNextTick)
 {
-	SFakeFiles files;
-	files.shared = { { 1, true, false }, { 2, true, false } };
-	files.cursor = { 2 };
+	SFakeFiles files{ { { 1, true, false }, { 2, true, false } }, { 2 } };
 	std::map<int, uint32_t> waits = { { 1, 1000 } };
 	// File 1's seeds take stores again: it goes before the cursor's file 2.
 	ASSERT_EQUALS(1, NextKey(waits, 1010, files));
@@ -201,9 +199,7 @@ TEST(KadCallbackPolicy, AWaitingFileIsCheckedFirstOnTheNextTick)
 
 TEST(KadCallbackPolicy, AWaitingFileNoLongerSharedIsDropped)
 {
-	SFakeFiles files;
-	files.shared = { { 2, true, false } };
-	files.cursor = { 2 };
+	SFakeFiles files{ { { 2, true, false } }, { 2 } };
 	std::map<int, uint32_t> waits = { { 1, 1000 } };
 	ASSERT_EQUALS(2, NextKey(waits, 1010, files));
 	ASSERT_TRUE(waits.empty());
@@ -211,9 +207,7 @@ TEST(KadCallbackPolicy, AWaitingFileNoLongerSharedIsDropped)
 
 TEST(KadCallbackPolicy, TheCursorStepsOverAWaitingFile)
 {
-	SFakeFiles files;
-	files.shared = { { 1, true, true }, { 2, true, false } };
-	files.cursor = { 1, 2 };
+	SFakeFiles files{ { { 1, true, true }, { 2, true, false } }, { 1, 2 } };
 	std::map<int, uint32_t> waits = { { 1, 1000 } };
 	ASSERT_EQUALS(2, NextKey(waits, 1010, files));
 	ASSERT_EQUALS(1u, waits.size());
@@ -223,9 +217,7 @@ TEST(KadCallbackPolicy, TheCursorStepsOverAWaitingFile)
 
 TEST(KadCallbackPolicy, AWaitCountsOnce)
 {
-	SFakeFiles files;
-	files.shared = { { 1, true, true } };
-	files.cursor = { 1, 1 };
+	SFakeFiles files{ { { 1, true, true } }, { 1, 1 } };
 	std::map<int, uint32_t> waits;
 	ASSERT_EQUALS(0, NextKey(waits, 1000, files));
 	ASSERT_EQUALS(1000u, waits[1]);
@@ -294,23 +286,20 @@ int NextKeyword(SFakeKeywords &keywords, size_t maxChecks = 100)
 
 TEST(KadCallbackPolicy, AKeywordPublishPassesOverKeywordsNotDue)
 {
-	SFakeKeywords keywords;
-	keywords.list = { { 1, false, true }, { 2, false, true }, { 3, true, true } };
+	SFakeKeywords keywords{ { { 1, false, true }, { 2, false, true }, { 3, true, true } } };
 	ASSERT_EQUALS(3, NextKeyword(keywords));
 }
 
 // A lookup for it is running, its nodes reported high load, or it has no complete files.
 TEST(KadCallbackPolicy, AKeywordPublishPassesOverDueKeywordsThatCannotStart)
 {
-	SFakeKeywords keywords;
-	keywords.list = { { 1, true, false }, { 2, true, true } };
+	SFakeKeywords keywords{ { { 1, true, false }, { 2, true, true } } };
 	ASSERT_EQUALS(2, NextKeyword(keywords));
 }
 
 TEST(KadCallbackPolicy, AKeywordPublishStartsOnePerTickAndResumesAfterIt)
 {
-	SFakeKeywords keywords;
-	keywords.list = { { 1, true, true }, { 2, true, true }, { 3, false, true } };
+	SFakeKeywords keywords{ { { 1, true, true }, { 2, true, true }, { 3, false, true } } };
 	ASSERT_EQUALS(1, NextKeyword(keywords));
 	ASSERT_EQUALS(1, keywords.started);
 	ASSERT_EQUALS(2, NextKeyword(keywords));
@@ -319,17 +308,15 @@ TEST(KadCallbackPolicy, AKeywordPublishStartsOnePerTickAndResumesAfterIt)
 
 TEST(KadCallbackPolicy, AKeywordPublishChecksAtMostMaxChecks)
 {
-	SFakeKeywords keywords;
-	keywords.list = { { 1, false, true }, { 2, false, true }, { 3, true, true } };
+	SFakeKeywords keywords{ { { 1, false, true }, { 2, false, true }, { 3, true, true } } };
 	ASSERT_EQUALS(0, NextKeyword(keywords, 2));
 	ASSERT_EQUALS(3, NextKeyword(keywords, 2)); // The next tick goes on from keyword 3.
 }
 
 TEST(KadCallbackPolicy, ADueRepublishGoesBeforeAFirstPublish)
 {
-	SFakeFiles files;
-	files.shared = { { 1, true, false, 0 }, { 2, true, false, 950 }, { 3, true, false, 900 } };
-	files.cursor = { 1, 2, 3 };
+	SFakeFiles files{ { { 1, true, false, 0 }, { 2, true, false, 950 }, { 3, true, false, 900 } },
+		{ 1, 2, 3 } };
 	Kademlia::CKadPublishOrder<int> order;
 	order.Add(950, 2);
 	order.Add(900, 3);
@@ -341,8 +328,7 @@ TEST(KadCallbackPolicy, ADueRepublishGoesBeforeAFirstPublish)
 
 TEST(KadCallbackPolicy, AnOrderEntryForAFileRepublishedSinceIsSkipped)
 {
-	SFakeFiles files;
-	files.shared = { { 2, false, false, 5000 } };
+	SFakeFiles files{ { { 2, false, false, 5000 } } };
 	Kademlia::CKadPublishOrder<int> order;
 	order.Add(900, 2);
 	ASSERT_EQUALS(0, NextKey(order, 1000, files));
@@ -350,9 +336,7 @@ TEST(KadCallbackPolicy, AnOrderEntryForAFileRepublishedSinceIsSkipped)
 
 TEST(KadCallbackPolicy, AnOrderEntryForAFileNoLongerSharedIsSkipped)
 {
-	SFakeFiles files;
-	files.shared = { { 2, true, false, 900 } };
-	files.cursor = { 2 };
+	SFakeFiles files{ { { 2, true, false, 900 } }, { 2 } };
 	Kademlia::CKadPublishOrder<int> order;
 	order.Add(800, 1);
 	ASSERT_EQUALS(2, NextKey(order, 1000, files));
@@ -361,9 +345,7 @@ TEST(KadCallbackPolicy, AnOrderEntryForAFileNoLongerSharedIsSkipped)
 // A route change makes a file due before its publish time; only the cursor finds it.
 TEST(KadCallbackPolicy, AFileDueEarlyIsFoundByTheCursor)
 {
-	SFakeFiles files;
-	files.shared = { { 5, true, false, 50000 } };
-	files.cursor = { 5 };
+	SFakeFiles files{ { { 5, true, false, 50000 } }, { 5 } };
 	Kademlia::CKadPublishOrder<int> order;
 	order.Add(50000, 5);
 	ASSERT_EQUALS(5, NextKey(order, 1000, files));
@@ -371,8 +353,7 @@ TEST(KadCallbackPolicy, AFileDueEarlyIsFoundByTheCursor)
 
 TEST(KadCallbackPolicy, ADueFileFromTheOrderWaitsForItsSeeds)
 {
-	SFakeFiles files;
-	files.shared = { { 2, true, true, 900 } };
+	SFakeFiles files{ { { 2, true, true, 900 } } };
 	Kademlia::CKadPublishOrder<int> order;
 	order.Add(900, 2);
 	std::map<int, uint32_t> waits;
@@ -435,8 +416,7 @@ int NextKeyword(Kademlia::CKadPublishOrder<int> &order, SFakeKeywords &keywords)
 
 TEST(KadCallbackPolicy, ADueKeywordRepublishGoesBeforeAFirstPublish)
 {
-	SFakeKeywords keywords;
-	keywords.list = { { 1, true, true, 0 }, { 2, true, true, 950 }, { 3, true, true, 900 } };
+	SFakeKeywords keywords{ { { 1, true, true, 0 }, { 2, true, true, 950 }, { 3, true, true, 900 } } };
 	Kademlia::CKadPublishOrder<int> order;
 	order.Add(950, 2);
 	order.Add(900, 3);
@@ -447,8 +427,7 @@ TEST(KadCallbackPolicy, ADueKeywordRepublishGoesBeforeAFirstPublish)
 
 TEST(KadCallbackPolicy, AnOrderEntryForAKeywordRepublishedSinceIsSkipped)
 {
-	SFakeKeywords keywords;
-	keywords.list = { { 2, false, true, 5000 } };
+	SFakeKeywords keywords{ { { 2, false, true, 5000 } } };
 	Kademlia::CKadPublishOrder<int> order;
 	order.Add(900, 2);
 	ASSERT_EQUALS(0, NextKeyword(order, keywords));
@@ -457,8 +436,7 @@ TEST(KadCallbackPolicy, AnOrderEntryForAKeywordRepublishedSinceIsSkipped)
 // Its nodes reported high load: it leaves the order, and the cursor tries it again.
 TEST(KadCallbackPolicy, AKeywordThatFailsToStartIsRetriedByTheCursor)
 {
-	SFakeKeywords keywords;
-	keywords.list = { { 2, true, false, 900 } };
+	SFakeKeywords keywords{ { { 2, true, false, 900 } } };
 	Kademlia::CKadPublishOrder<int> order;
 	order.Add(900, 2);
 	ASSERT_EQUALS(0, NextKeyword(order, keywords));

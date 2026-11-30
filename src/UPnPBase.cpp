@@ -56,6 +56,7 @@
 #include <boost/asio.hpp>
 #include <boost/beast/core.hpp>
 #include <boost/beast/http.hpp>
+#include <charconv>
 #include "CCtypeAsciiScope.h" // Needed to pin LC_CTYPE = C around the
 			      // ASCII-only tolower() comparisons below
 			      // (Turkish-i: tolower('I') = U+0131 under
@@ -365,27 +366,18 @@ static int SendBoundSoapAction(const std::string &url,
 		return UPNP_E_SOCKET_BIND;
 	}
 
+	// Only reached for an IPv6-literal control URL: there is no name to resolve.
+	const boost::asio::ip::address_v6 remoteAddress =
+		boost::asio::ip::make_address_v6(controlURL.host, error);
+	unsigned short remotePort = 0;
+	const char *portEnd = controlURL.port.data() + controlURL.port.size();
+	const auto parsedPort = std::from_chars(controlURL.port.data(), portEnd, remotePort);
+	if (error || parsedPort.ec != std::errc() || parsedPort.ptr != portEnd) {
+		return UPNP_E_SOCKET_CONNECT;
+	}
+	const boost::asio::ip::tcp::endpoint remoteEndpoint(remoteAddress, remotePort);
+
 	boost::asio::io_context context;
-	boost::asio::ip::tcp::resolver resolver(context);
-	const boost::asio::ip::tcp::resolver::results_type endpoints =
-		resolver.resolve(controlURL.host, controlURL.port, error);
-	if (error) {
-		return UPNP_E_SOCKET_CONNECT;
-	}
-
-	boost::asio::ip::tcp::endpoint remoteEndpoint;
-	bool hasIPv6Endpoint = false;
-	for (const auto &endpoint : endpoints) {
-		if (endpoint.endpoint().address().is_v6()) {
-			remoteEndpoint = endpoint.endpoint();
-			hasIPv6Endpoint = true;
-			break;
-		}
-	}
-	if (!hasIPv6Endpoint) {
-		return UPNP_E_SOCKET_CONNECT;
-	}
-
 	boost::beast::tcp_stream stream(context);
 	stream.socket().open(boost::asio::ip::tcp::v6(), error);
 	if (error) {
