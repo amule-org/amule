@@ -19,7 +19,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-11-26 00:06+0000\n"
+"PO-Revision-Date: 2026-11-30 06:07+0000\n"
 "Last-Translator: Marcelo Roberto Jimenez <mrjimenez@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Portuguese (Brazil) <https://hosted.weblate.org/projects/amule/amule-application/pt_BR/>\n"
 "Language: pt_BR\n"
@@ -2098,9 +2098,8 @@ msgid "Search Result"
 msgstr "Resultado da Busca"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "a direct IPv6 connection"
-msgstr "uma conexão direta"
+msgstr "uma conexão IPv6 direta"
 
 #: src/DataToText.cpp
 msgid "a direct connection"
@@ -2116,7 +2115,7 @@ msgstr "nosso servidor"
 
 #: src/DataToText.cpp
 msgid "a Kad buddy rendezvous"
-msgstr ""
+msgstr "um rendezvous via amigo do Kad"
 
 #: src/DataToText.cpp
 msgid "the Kad buddy"
@@ -2131,9 +2130,8 @@ msgid "a server hole punch"
 msgstr "um hole punch via servidor"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "a NAT callback"
-msgstr "um callback direto"
+msgstr "um callback NAT"
 
 #: src/DataToText.cpp
 #, c-format
@@ -2179,9 +2177,8 @@ msgid "Server hole punch"
 msgstr "Hole punch via servidor"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "NAT callback"
-msgstr "Callback"
+msgstr "Callback NAT"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
@@ -2196,18 +2193,16 @@ msgid "Answered direct UDP callback"
 msgstr "Callback UDP direto atendido"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Answered NAT callback"
-msgstr "Callback do servidor atendido"
+msgstr "Callback NAT atendido"
 
 #: src/DataToText.cpp
 msgid "Kad buddy rendezvous"
-msgstr ""
+msgstr "Rendezvous via amigo do Kad"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Answered Kad buddy rendezvous"
-msgstr "Callback do amigo do Kad atendido"
+msgstr "Rendezvous via amigo do Kad atendido"
 
 #: src/DataToText.cpp
 msgid "proxy"
@@ -8736,12 +8731,12 @@ msgstr[1] "Encontrados %u novos arquivos compartilhados"
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Your %zu shared files need %u Kad source publish slots, but /eMule/KadMaxSourcePublishes in amule.conf allows %u. Some files will be republished late."
-msgstr ""
+msgstr "Seus %zu arquivos compartilhados precisam de %u slots de publicação de fontes no Kad, mas /eMule/KadMaxSourcePublishes no amule.conf permite %u. Alguns arquivos serão republicados com atraso."
 
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Your %zu Kad keywords need %u keyword publish slots, but /eMule/KadMaxKeywordPublishes in amule.conf allows %u. Some keywords will be republished late."
-msgstr ""
+msgstr "Suas %zu palavras-chave do Kad precisam de %u slots de publicação de palavras-chave, mas /eMule/KadMaxKeywordPublishes no amule.conf permite %u. Algumas palavras-chave serão republicadas com atraso."
 
 #: src/SharedFileList.cpp
 #, c-format

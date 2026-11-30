@@ -1107,5 +1107,12 @@
   "prefs_opt_ipv6_advertising_always": "Sempre",
   "prefs_opt_ipv6_advertising_never": "Nunca",
   "prefs_field_connection_ip_versions": "Famílias de endereços",
-  "prefs_field_connection_ipv6_advertising": "Anunciar meu endereço IPv6"
+  "prefs_field_connection_ipv6_advertising": "Anunciar meu endereço IPv6",
+  "downloads_peer_route_dial_ipv6": "uma conexão IPv6 direta",
+  "downloads_peer_route_kad_buddy_rendezvous": "um rendezvous via amigo do Kad",
+  "downloads_peer_route_nat_callback": "um callback NAT",
+  "downloads_peer_conn_nat_callback": "Callback NAT",
+  "downloads_peer_conn_answered_nat_callback": "Callback NAT atendido",
+  "downloads_peer_conn_kad_buddy_rendezvous": "Rendezvous via amigo do Kad",
+  "downloads_peer_conn_answered_kad_buddy_rendezvous": "Rendezvous via amigo do Kad atendido"
 }
