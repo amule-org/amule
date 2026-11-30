@@ -811,7 +811,10 @@ void CState::ReconcileKnownClientsLocked()
 		k.software = c.software;
 		k.software_version = c.software_version;
 		k.client_mod_name = c.client_mod_name;
-		k.source_origin = c.source_origin;
+		// As the core saves it: a client that is not our source now ("unknown") keeps the
+		// origin it was saved with.
+		if (c.source_origin != "unknown" || k.source_origin.empty())
+			k.source_origin = c.source_origin;
 		k.obfuscation_state = c.obfuscation_state;
 	}
 

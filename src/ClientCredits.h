@@ -73,7 +73,7 @@ public:
 	uint16 kadPort;
 	uint32 version;    //!< numeric client version, rendered as a string
 	uint8 clientSoft;  //!< eMule / aMule / MLDonkey / ...
-	uint8 sourceFrom;  //!< server, kad, passive, incoming
+	uint8 sourceFrom;  //!< last ESourceFrom other than SF_NONE
 	uint8 obfuscation; //!< obfuscation support/status
 
 	ClientMetaStruct()
