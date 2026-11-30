@@ -3,22 +3,30 @@ name: Debian packages
 # Builds every suite and arch and uploads the .debs to Cloudsmith: a
 # published GitHub Release goes to the release repository, the nightly
 # schedule and a manual run to the nightly one. Releases start as drafts, so
-# the tag push is too early.
+# the tag push is too early. A manual run with a tag builds that release with
+# this branch's packaging and sends it to the release repository.
 on:
   schedule:
     - cron: '0 3 * * *'
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish (empty for a nightly)
+        default: ''
 
 permissions:
   contents: read
 
 env:
-  CHANNEL: ${{ github.event_name == 'release' && 'release' || 'nightly' }}
+  CHANNEL: ${{ (github.event_name == 'release' || inputs.tag) && 'release' || 'nightly' }}
+  DEB_SOURCE_REF: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || 'HEAD' }}
+  # Cloudsmith's retention rules need a paid plan.
+  NIGHTLY_BUILDS_KEPT: 14
 
 concurrency:
-  group: deb-${{ github.ref }}
+  group: deb-${{ github.ref }}-${{ inputs.tag }}
   cancel-in-progress: true
 
 jobs:
@@ -88,6 +96,8 @@ jobs:
 
   publish:
     needs: deb
+    # An old tag may not build on every suite: publish the ones that did.
+    if: ${{ !cancelled() && (needs.deb.result == 'success' || inputs.tag) }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -106,3 +116,6 @@ jobs:
           fi
           pipx install cloudsmith-cli
           packaging/linux/deb/publish-cloudsmith.sh "${REPO}" dist/deb-publish
+          if [ "${CHANNEL}" = nightly ]; then
+              packaging/linux/deb/prune-cloudsmith.py "${REPO}" "${NIGHTLY_BUILDS_KEPT}"
+          fi
