@@ -921,9 +921,7 @@ void CServerList::ObserverAdded(ObserverType *o)
 {
 	CObservableQueue<CServer *>::ObserverAdded(o);
 
-	EventType::ValueList ilist;
-	ilist.reserve(m_servers.size());
-	ilist.assign(m_servers.begin(), m_servers.end());
+	EventType::ValueList ilist(m_servers.begin(), m_servers.end());
 
 	NotifyObservers(EventType(EventType::INITIAL, &ilist), o);
 }
@@ -955,10 +953,7 @@ uint32 CServerList::GetAvgFile() const
 
 std::vector<const CServer *> CServerList::CopySnapshot() const
 {
-	std::vector<const CServer *> result;
-	result.reserve(m_servers.size());
-	result.assign(m_servers.begin(), m_servers.end());
-	return result;
+	return std::vector<const CServer *>(m_servers.begin(), m_servers.end());
 }
 
 void CServerList::FilterServers()

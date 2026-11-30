@@ -79,7 +79,7 @@ public:
 			return;
 		}
 		if (m_seen.size() >= kMaxTrackedDuplicates) {
-			m_seen.erase(m_seen.begin());
+			m_seen.pop_front();
 		}
 		m_seen.push_back({ key, now });
 	}
@@ -98,7 +98,7 @@ private:
 			});
 		m_seen.erase(firstLive, m_seen.end());
 	}
-	std::vector<Entry> m_seen;
+	std::deque<Entry> m_seen;
 };
 
 // A server can point us at any IP; cap server-directed punches and dials. 20/minute
