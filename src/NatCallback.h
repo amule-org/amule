@@ -97,17 +97,13 @@ struct CallbackRequestFacts
 	bool serverCryptLayerUdpEnabled = false;
 	std::uint32_t serverKeyUdp = 0;
 	bool serverSupportsObfuscationUdp = false;
-	// thePrefs::IsNatCallbackEnabled() (amule.conf's NatCallback, off by default):
-	// a build-time switch is not an opt-in to live traffic on its own.
-	bool settingEnabled = false;
 };
 
 // Whether to send OP_NAT_CALLBACKREQUEST for a LowID source: both ends must be LowID on the same,
-// callback-capable server, the server-way crypto preconditions must hold (S6.3), and the runtime
-// setting must be on.
+// callback-capable server, and the server-way crypto preconditions must hold (S6.3).
 inline bool ShouldRequestNatCallback(const CallbackRequestFacts &facts)
 {
-	if (!facts.settingEnabled || !facts.sameServer || !facts.serverCallbackCapable) {
+	if (!facts.sameServer || !facts.serverCallbackCapable) {
 		return false;
 	}
 	if (!IsLowID(facts.ourId) || !IsLowID(facts.sourceId)) {
@@ -149,18 +145,14 @@ struct LowIdServerSourceFacts
 	bool sourceServerIsOurCurrentServer = false;
 	bool weAreLowId = false;
 	bool serverCallbackCapable = false;
-	// thePrefs::IsNatCallbackEnabled() (amule.conf's NatCallback, off by default):
-	// with the setting off, a kept source could never be answered.
-	bool settingEnabled = false;
 };
 
 // Whether a LowID server source survives CanAddSource's LowID-while-firewalled drop. Such a server
-// only sends them to a client whose opt-in it answered (NeoMule's CanLow2Low, made per server), and
-// only when the runtime setting is on.
+// only sends them to a client whose opt-in it answered (NeoMule's CanLow2Low, made per server).
 inline bool ShouldKeepLowIdServerSource(const LowIdServerSourceFacts &facts)
 {
-	return facts.settingEnabled && facts.originIsLocalServer && facts.sourceServerIsOurCurrentServer &&
-	       facts.weAreLowId && facts.serverCallbackCapable;
+	return facts.originIsLocalServer && facts.sourceServerIsOurCurrentServer && facts.weAreLowId &&
+	       facts.serverCallbackCapable;
 }
 
 struct ForwardedCallback
@@ -400,11 +392,9 @@ private:
 	std::map<CallbackFailureKey, Pending> m_pending;
 };
 
-inline bool ShouldDialForwardedCallback(
-	const ForwardedCallback &callback, bool serverCallbackActive, bool settingEnabled)
+inline bool ShouldDialForwardedCallback(const ForwardedCallback &callback, bool serverCallbackActive)
 {
-	return callback.ok && serverCallbackActive && settingEnabled && callback.seenIp != 0 &&
-	       callback.seenUdpPort != 0;
+	return callback.ok && serverCallbackActive && callback.seenIp != 0 && callback.seenUdpPort != 0;
 }
 
 enum class EForwardedCallbackAction
@@ -659,8 +649,6 @@ struct ForeignRequestFacts
 	std::uint32_t sourceId = 0;
 	bool sourceServerIsOurs = false;
 	bool serverTakesForeignCallback = false;
-	// We announce the wake keepalive (ShouldAnnounceWakeKeepalive()).
-	bool wakeKeepaliveAnnounced = false;
 	std::uint16_t ourUdpPort = 0;
 	bool weSupportCryptLayer = false;
 	bool weRequireCryptLayer = false;
@@ -676,9 +664,8 @@ inline bool ShouldRequestForeignCallback(const ForeignRequestFacts &facts)
 	// The server answers nothing when one side requires the crypt layer and the other lacks it.
 	const bool cryptMismatch = (facts.weRequireCryptLayer && !facts.sourceSupportsCryptLayer) ||
 				   (facts.sourceRequiresCryptLayer && !facts.weSupportCryptLayer);
-	return facts.wakeKeepaliveAnnounced && !facts.sourceServerIsOurs &&
-	       facts.serverTakesForeignCallback && facts.ourUdpPort != 0 && !cryptMismatch &&
-	       IsLowID(facts.sourceId) && (facts.sourceId & 1) != 0;
+	return !facts.sourceServerIsOurs && facts.serverTakesForeignCallback && facts.ourUdpPort != 0 &&
+	       !cryptMismatch && IsLowID(facts.sourceId) && (facts.sourceId & 1) != 0;
 }
 
 // Each server allows a burst of 10, then 1/s per source IP, and 60 targets per IP in 10 min; we stay

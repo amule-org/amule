@@ -437,7 +437,6 @@ CallbackRequestFacts ReadyCallbackFacts()
 	facts.serverCryptLayerUdpEnabled = true;
 	facts.serverKeyUdp = 42;
 	facts.serverSupportsObfuscationUdp = true;
-	facts.settingEnabled = true;
 	return facts;
 }
 } // namespace
@@ -446,12 +445,6 @@ TEST(NatCallback, RequestsCallbackOnlyWhenEveryPreconditionHolds)
 {
 	const CallbackRequestFacts facts = ReadyCallbackFacts();
 	ASSERT_TRUE(ShouldRequestNatCallback(facts));
-
-	// The runtime setting (amule.conf's NatCallback) defaults to off and overrides every
-	// other precondition.
-	CallbackRequestFacts settingOff = facts;
-	settingOff.settingEnabled = false;
-	ASSERT_FALSE(ShouldRequestNatCallback(settingOff));
 
 	// Either side being HighID means no callback is needed/possible this way.
 	CallbackRequestFacts highIdSource = facts;
@@ -495,7 +488,6 @@ TEST(NatCallback, NeverRequestsACallbackForAnEvenLowIdTarget)
 	facts.serverCryptLayerUdpEnabled = true;
 	facts.serverKeyUdp = 42;
 	facts.serverSupportsObfuscationUdp = true;
-	facts.settingEnabled = true;
 	ASSERT_TRUE(ShouldRequestNatCallback(facts));
 
 	// An even LowID means "not capable" on Lugdunum and on ed2k-server alike.
@@ -532,14 +524,7 @@ TEST(NatCallback, KeepsLowIdServerSourcesOnlyFromOurOwnCapableServer)
 	facts.sourceServerIsOurCurrentServer = true;
 	facts.weAreLowId = true;
 	facts.serverCallbackCapable = true;
-	facts.settingEnabled = true;
 	ASSERT_TRUE(ShouldKeepLowIdServerSource(facts));
-
-	// The runtime setting (amule.conf's NatCallback) defaults to off: with it off, a kept
-	// source could never be answered.
-	LowIdServerSourceFacts settingOff = facts;
-	settingOff.settingEnabled = false;
-	ASSERT_FALSE(ShouldKeepLowIdServerSource(settingOff));
 
 	// A source-exchange or Kad-sourced record is never kept this way, even with identical
 	// server/capability facts: the server only forwards LowID sources it is prepared to call
@@ -572,17 +557,16 @@ TEST(NatCallback, ReverseCallbackStillDialsButCannotStartReciprocalRequest)
 	callback.seenUdpPort = 4662;
 	callback.requesterId = 0;
 
-	ASSERT_TRUE(ShouldDialForwardedCallback(callback, true, true));
+	ASSERT_TRUE(ShouldDialForwardedCallback(callback, true));
 	ASSERT_FALSE(ShouldRequestReverseCallback(callback.requesterId, false));
 
 	callback.requesterId = 0x12345678;
-	ASSERT_TRUE(ShouldDialForwardedCallback(callback, true, true));
+	ASSERT_TRUE(ShouldDialForwardedCallback(callback, true));
 	ASSERT_TRUE(ShouldRequestReverseCallback(callback.requesterId, false));
 
-	ASSERT_FALSE(ShouldDialForwardedCallback(callback, false, true));
-	ASSERT_FALSE(ShouldDialForwardedCallback(callback, true, false));
+	ASSERT_FALSE(ShouldDialForwardedCallback(callback, false));
 	callback.seenUdpPort = 0;
-	ASSERT_FALSE(ShouldDialForwardedCallback(callback, true, true));
+	ASSERT_FALSE(ShouldDialForwardedCallback(callback, true));
 }
 
 TEST(NatCallback, CallbackDialKeepsObservedEndpointOutOfPeerId)
@@ -775,10 +759,6 @@ TEST(NatCallback, ACallbackHeldBackOnlyByTheMissingKeyAwaitsIt)
 	CallbackRequestFacts keyed = facts;
 	keyed.serverKeyUdp = 42;
 	ASSERT_FALSE(NatCallbackAwaitsServerKey(keyed));
-
-	CallbackRequestFacts settingOff = facts;
-	settingOff.settingEnabled = false;
-	ASSERT_FALSE(NatCallbackAwaitsServerKey(settingOff));
 
 	CallbackRequestFacts otherServer = facts;
 	otherServer.sameServer = false;

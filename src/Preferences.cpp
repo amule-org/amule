@@ -291,12 +291,8 @@ bool CPreferences::s_bCryptLayerRequested;
 bool CPreferences::s_IsClientCryptLayerRequired;
 uint32 CPreferences::s_dwKadUDPKey;
 uint8 CPreferences::s_byCryptTCPPaddingLength;
-#ifdef AMULE_QUIC_TRANSPORT
-bool CPreferences::s_QuicNatTEnabled;
-#endif
 #ifdef ENABLE_NAT_TRAVERSAL
-bool CPreferences::s_NatCallbackEnabled;
-bool CPreferences::s_LowIdHolePunchEnabled;
+uint8 CPreferences::s_natTPreferredTransport;
 #endif
 bool CPreferences::s_KadBuddyPointerEnabled;
 uint32 CPreferences::s_kadMaxSourcePublishes;
@@ -1539,20 +1535,9 @@ void CPreferences::BuildItemList(const wxString &appdir)
 	s_MiscList.push_back(MkCfg_Int("/Obfuscation/CryptoKadUDPKey", s_dwKadUDPKey, GetRandomUint32()));
 #endif
 
-#ifdef AMULE_QUIC_TRANSPORT
-	// Runtime opt-in for QUIC NAT traversal. Keep this independent from the
-	// server-coordinated NAT settings so QUIC-only builds can opt in explicitly.
-	s_MiscList.push_back(new Cfg_Bool("/eMule/QuicNatT", s_QuicNatTEnabled, false));
-#endif
-
 #ifdef ENABLE_NAT_TRAVERSAL
-	// Runtime opt-in for the NAT callback: off by default, so turning on
-	// ENABLE_NAT_TRAVERSAL (e.g. via ENABLE_ALL_EXPERIMENTAL in CI/tester builds) does
-	// not by itself enrol on a live server. No widget: flip it in amule.conf for a live run.
-	s_MiscList.push_back(new Cfg_Bool("/eMule/NatCallback", s_NatCallbackEnabled, false));
-	// Same rationale, for ed2k-server's LowID hole punch: off by default, independent of
-	// the NAT callback setting, since ed2k-server runs both.
-	s_MiscList.push_back(new Cfg_Bool("/eMule/LowIdHolePunch", s_LowIdHolePunchEnabled, false));
+	// 0: QUIC first, 1: uTP first. Either way the other one is tried when the first fails.
+	s_MiscList.push_back(MkCfg_Int("/eMule/NatTPreferredTransport", s_natTPreferredTransport, 0));
 #endif
 	// Temporary off switch for our Kad buddy pointer (#2513), no widget; see
 	// IsKadBuddyPointerEnabled().

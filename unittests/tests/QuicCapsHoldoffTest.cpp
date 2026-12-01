@@ -111,6 +111,7 @@ struct Fake
 	std::vector<int> dialed;
 	std::vector<int> failed;
 	std::vector<int> utp;
+	std::vector<int> moved;
 	CQuicCapsHoldoffs<int> holdoffs{ { [this](int &owner) { return alive.count(owner) != 0; },
 		[this](const std::array<uint8_t, 16> &, uint64_t) { return state; },
 		[this](const CQuicCapsHoldoffs<int>::STarget &) { ++capsSent; },
@@ -121,7 +122,8 @@ struct Fake
 		[this](const CQuicCapsHoldoffs<int>::STarget &, int &owner, uint64_t) {
 			failed.push_back(owner);
 		},
-		[this](int &owner) { utp.push_back(owner); } } };
+		[this](int &owner) { utp.push_back(owner); },
+		[this](int &owner) { moved.push_back(owner); } } };
 
 	Fake() { holdoffs.Add({ {}, 1, 2, {} }, 1000, 1); }
 };
@@ -207,4 +209,104 @@ TEST(QuicCapsHoldoffs, AFallbackCanAddAHoldoff)
 	holdoffs.Service(1100);
 	ASSERT_EQUALS(2, fallbacks);
 	ASSERT_TRUE(holdoffs.Empty());
+}
+
+// A CAPS query sent while our uTP SYN is out.
+DECLARE_SIMPLE(QuicCapsWatch)
+
+TEST(QuicCapsWatch, AnAnswerWithQuicButNoUtpMovesTheDialToQuic)
+{
+	const auto decision =
+		DecideQuicCapsWatch({ QuicCapabilityState::Compatible, QuicNatt::EAQC_CAP_QUIC }, 1, 200);
+	ASSERT_TRUE(decision.moveToQuic);
+	ASSERT_TRUE(decision.done);
+	ASSERT_FALSE(decision.resend);
+}
+
+TEST(QuicCapsWatch, AnyOtherAnswerLeavesTheUtpDialAlone)
+{
+	const uint8_t both = QuicNatt::EAQC_CAP_QUIC | QuicNatt::EAQC_CAP_UTP;
+	auto decision = DecideQuicCapsWatch({ QuicCapabilityState::Compatible, both }, 1, 200);
+	ASSERT_TRUE(decision.done);
+	ASSERT_FALSE(decision.moveToQuic);
+
+	decision = DecideQuicCapsWatch({ QuicCapabilityState::Incompatible, QuicNatt::EAQC_CAP_UTP }, 1, 200);
+	ASSERT_TRUE(decision.done);
+	ASSERT_FALSE(decision.moveToQuic);
+
+	decision = DecideQuicCapsWatch({ QuicCapabilityState::Cooldown, 0 }, 1, 200);
+	ASSERT_TRUE(decision.done);
+	ASSERT_FALSE(decision.moveToQuic);
+}
+
+TEST(QuicCapsWatch, NoAnswerResendsLikeTheHoldoffThenEndsAtTheDeadline)
+{
+	auto decision = DecideQuicCapsWatch({}, 1, 499);
+	ASSERT_FALSE(decision.resend || decision.done);
+	decision = DecideQuicCapsWatch({}, 1, 500);
+	ASSERT_TRUE(decision.resend);
+	decision = DecideQuicCapsWatch({}, 3, 1499);
+	ASSERT_FALSE(decision.resend || decision.done);
+	decision = DecideQuicCapsWatch({}, 3, 1500);
+	ASSERT_TRUE(decision.done);
+	ASSERT_FALSE(decision.moveToQuic);
+}
+
+namespace
+{
+struct WatchFake
+{
+	std::set<int> alive{ 1 };
+	QuicCapabilityResult result;
+	int capsSent = 0;
+	std::vector<int> moved;
+	// The holdoff's own outcomes: a watched dial must never get one.
+	int holdoffOutcomes = 0;
+	CQuicCapsHoldoffs<int> watches{ { [this](int &owner) { return alive.count(owner) != 0; },
+		[this](const std::array<uint8_t, 16> &, uint64_t) { return result; },
+		[this](const CQuicCapsHoldoffs<int>::STarget &) { ++capsSent; },
+		[this](const CQuicCapsHoldoffs<int>::STarget &, int &, uint64_t) {
+			++holdoffOutcomes;
+			return false;
+		},
+		[this](const CQuicCapsHoldoffs<int>::STarget &, int &, uint64_t) { ++holdoffOutcomes; },
+		[this](int &) { ++holdoffOutcomes; },
+		[this](int &owner) { moved.push_back(owner); } } };
+
+	WatchFake() { watches.Watch({ {}, 1, 2, {} }, 1000, 1); }
+};
+} // namespace
+
+TEST(QuicCapsWatch, MovesTheDialOnceWhenTheAnswerLacksUtp)
+{
+	WatchFake f;
+	f.watches.Service(1100);
+	f.result = { QuicCapabilityState::Compatible, QuicNatt::EAQC_CAP_QUIC };
+	f.watches.Service(1200);
+	f.watches.Service(1300);
+	ASSERT_EQUALS(1, static_cast<int>(f.moved.size()));
+	ASSERT_EQUALS(0, f.holdoffOutcomes);
+	ASSERT_TRUE(f.watches.Empty());
+}
+
+TEST(QuicCapsWatch, ResendsTwiceThenDropsTheWatchWithoutMoving)
+{
+	WatchFake f;
+	for (uint64_t now = 1000; now <= 2600; now += 100) {
+		f.watches.Service(now);
+	}
+	ASSERT_EQUALS(2, f.capsSent);
+	ASSERT_TRUE(f.moved.empty());
+	ASSERT_EQUALS(0, f.holdoffOutcomes);
+	ASSERT_TRUE(f.watches.Empty());
+}
+
+TEST(QuicCapsWatch, DropsAWatchWhoseOwnerIsGone)
+{
+	WatchFake f;
+	f.alive.clear();
+	f.result = { QuicCapabilityState::Compatible, QuicNatt::EAQC_CAP_QUIC };
+	f.watches.Service(1200);
+	ASSERT_TRUE(f.moved.empty());
+	ASSERT_TRUE(f.watches.Empty());
 }

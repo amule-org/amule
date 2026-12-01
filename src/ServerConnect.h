@@ -122,7 +122,7 @@ public:
 
 #ifdef ENABLE_NAT_TRAVERSAL
 	//! Sends OP_NATT_KEEPALIVE from the client UDP socket when connected to a server that
-	//! announced SRV_TCPFLG_LOWID_HOLEPUNCH and the runtime setting is on. Called every ~60 s
+	//! announced SRV_TCPFLG_LOWID_HOLEPUNCH. Called every ~60 s
 	//! from CamuleApp::OnCoreTimer -- no new thread.
 	void TrySendLowIdHolePunchKeepalive();
 

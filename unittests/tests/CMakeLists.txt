@@ -598,6 +598,12 @@ add_test (NAME DirectNatTPolicyTest COMMAND DirectNatTPolicyTest)
 target_include_directories (DirectNatTPolicyTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries (DirectNatTPolicyTest muleunit mulecommon)
 
+# Which transport a NAT-T rendezvous dial tries next.
+add_executable (NatTTransportPolicyTest NatTTransportPolicyTest.cpp)
+add_test (NAME NatTTransportPolicyTest COMMAND NatTTransportPolicyTest)
+target_include_directories (NatTTransportPolicyTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries (NatTTransportPolicyTest muleunit mulecommon)
+
 add_executable (NatKeyFrameTest NatKeyFrameTest.cpp)
 target_include_directories (NatKeyFrameTest PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_BINARY_DIR})
 target_compile_features (NatKeyFrameTest PRIVATE cxx_std_17)
@@ -3719,9 +3725,25 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 						${CMAKE_CURRENT_SOURCE_DIR}/CrossedDialIntegrationTest.py
 						$<TARGET_FILE:amuled> ${transport}
 				)
+				# A daemon waiting on a server punch dials any punch from the shared private IPv4,
+				# and every punch sweeps nearby ports: these tests run one at a time.
 				set_tests_properties (CrossedDialIntegrationTest-${transport}
-					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
+					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
+						RESOURCE_LOCK private_ipv4_server_punch)
 			endforeach ()
+			# A dial that fails over one transport goes on over the other; needs both.
+			if (ENABLE_QUIC)
+				foreach (fallback quic_to_utp utp_to_quic caps_moves_to_quic)
+					add_test (NAME NatTFallbackIntegrationTest-${fallback}
+						COMMAND ${Python3_EXECUTABLE}
+							${CMAKE_CURRENT_SOURCE_DIR}/NatTFallbackIntegrationTest.py
+							$<TARGET_FILE:amuled> ${fallback}
+					)
+					set_tests_properties (NatTFallbackIntegrationTest-${fallback}
+						PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
+							RESOURCE_LOCK private_ipv4_server_punch)
+				endforeach ()
+			endif ()
 		endif ()
 		if (ENABLE_IPV6)
 			add_test (NAME ServerIPv6CallbackIntegrationTest
@@ -4459,6 +4481,23 @@ foreach (long_test IN ITEMS
 	list (GET long_test 1 long_test_seconds)
 	if (TEST ${long_test_name})
 		set_tests_properties (${long_test_name} PROPERTIES COST ${long_test_seconds})
+	endif ()
+endforeach ()
+# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 188 s
+# in all, so each one's COST is the time left in that chain from its start: the chain starts first
+# and ends before the longest test above.
+foreach (chain_test IN ITEMS
+	CrossedDialIntegrationTest-utp:188
+	CrossedDialIntegrationTest-quic:122
+	NatTFallbackIntegrationTest-utp_to_quic:56
+	NatTFallbackIntegrationTest-quic_to_utp:26
+	NatTFallbackIntegrationTest-caps_moves_to_quic:8
+)
+	string (REPLACE ":" ";" chain_test "${chain_test}")
+	list (GET chain_test 0 chain_test_name)
+	list (GET chain_test 1 chain_test_seconds)
+	if (TEST ${chain_test_name})
+		set_tests_properties (${chain_test_name} PROPERTIES COST ${chain_test_seconds})
 	endif ()
 endforeach ()
 

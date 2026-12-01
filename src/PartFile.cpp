@@ -2005,6 +2005,14 @@ bool ShouldKeepNatTraversalSource([[maybe_unused]] uint32 serverip,
 	}
 #endif
 #ifdef ENABLE_NAT_TRAVERSAL
+#ifdef AMULE_UTP_TRANSPORT
+	const bool utpAvailable = true;
+#else
+	const bool utpAvailable = false;
+#endif
+	if (!NatServerHolePunch::OffersNatTraversal(utpAvailable, thePrefs::GetEffectiveUDPPort())) {
+		return false;
+	}
 	// Logged out, only a cross-server request can still reach the source.
 	// The NAT callback and ed2k-server's hole punch each keep a LowID source they can reach, so
 	// the two checks are independent: ed2k-server runs both.
@@ -2018,21 +2026,13 @@ bool ShouldKeepNatTraversalSource([[maybe_unused]] uint32 serverip,
 	natCallbackFacts.sourceServerIsOurCurrentServer = sourceServerIsOurCurrentServer;
 	natCallbackFacts.weAreLowId = weAreLowId;
 	natCallbackFacts.serverCallbackCapable = current != nullptr && current->IsNatCallbackActive();
-	natCallbackFacts.settingEnabled = thePrefs::IsNatCallbackEnabled();
 
-#ifdef AMULE_UTP_TRANSPORT
-	const bool utpAvailable = true;
-#else
-	const bool utpAvailable = false;
-#endif
 	NatServerHolePunch::LowIdServerSourceFacts holePunchFacts;
 	holePunchFacts.originIsLocalServer = originIsLocalServer;
 	holePunchFacts.sourceServerIsOurCurrentServer = sourceServerIsOurCurrentServer;
 	holePunchFacts.weAreLowId = weAreLowId;
 	holePunchFacts.serverAnnouncesHolePunch = current != nullptr && current->SupportsLowIdHolePunch();
-	holePunchFacts.settingEnabled = thePrefs::IsLowIdHolePunchEnabled();
-	holePunchFacts.wakeKeepaliveAnnounced = NatServerHolePunch::ShouldAnnounceWakeKeepalive(
-		thePrefs::IsLowIdHolePunchEnabled(), thePrefs::IsNatCallbackEnabled(), utpAvailable);
+	holePunchFacts.wakeKeepaliveAnnounced = true;
 	holePunchFacts.sourceServerTakesForeignCallback =
 		!sourceServerIsOurCurrentServer && holePunchFacts.wakeKeepaliveAnnounced &&
 		theApp->serverconnect->ForeignCallbackServer(serverip, serverport) != nullptr;

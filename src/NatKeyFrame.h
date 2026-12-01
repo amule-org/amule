@@ -537,8 +537,6 @@ inline SendPlan PlanDatagram(CPeerKeyCache &keys,
 
 enum class KeyFrameResult
 {
-	//! The runtime opt-in is off: a datagram nobody asked for changes nothing.
-	Disabled,
 	Malformed,
 	//! No rendezvous told us this endpoint would contact us.
 	Unexpected,
@@ -549,8 +547,6 @@ enum class KeyFrameResult
 
 struct Callbacks
 {
-	//! The runtime opt-in for QUIC NAT-T.
-	std::function<bool()> enabled;
 	//! Whether a datagram to this IPv4 may be obfuscated: the user allows the layer, and we have
 	//! an IP of ours for the key, from the server or Kad, or from a verified stream to that peer.
 	std::function<bool(std::uint32_t ip)> obfuscationOn;
@@ -618,9 +614,6 @@ public:
 		std::uint16_t port,
 		std::uint64_t nowMs)
 	{
-		if (!m_callbacks.enabled()) {
-			return KeyFrameResult::Disabled;
-		}
 		const std::optional<Hash> hash = ParsePayload(payload, length);
 		if (!hash) {
 			return KeyFrameResult::Malformed;

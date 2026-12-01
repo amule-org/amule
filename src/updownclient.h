@@ -254,9 +254,17 @@ public:
 	NatCallback::ERequestSend SendNatCallbackRequest(uint32 targetId, std::uint32_t keep) const;
 #endif
 #if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
-	//! Dials uTP for a temporary client at the server-announced endpoint. Do not mutate any
-	//! download source: OP_HELLO establishes identity before the client list attaches it.
+	//! Dials the next NAT-T transport, uTP or QUIC, for a temporary client at the server-announced
+	//! endpoint. Do not mutate any download source: OP_HELLO establishes identity before the
+	//! client list attaches it.
 	bool TryServerVouchedLowIdUtpDial();
+	//! The uTP SYN of this rendezvous dial, on @a socket, was never answered. True when the dial
+	//! goes on over QUIC.
+	bool UtpDialFailed(CClientTCPSocket *socket);
+	//! A CAPS answer shows that the peer has QUIC but no uTP: drops our unanswered uTP dial for QUIC.
+	void MoveUtpDialToQuic();
+	//! Records a failed NAT callback dial: its cooldown, and the reverse request it owes.
+	void RecordNatCallbackDialFailure();
 #endif
 	void ConnectionEstablished();
 #ifdef AMULE_UTP_TRANSPORT
@@ -1431,6 +1439,18 @@ private:
 #endif
 #ifdef AMULE_QUIC_TRANSPORT
 	bool m_skipQuicDial = false;
+#endif
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+	bool StartNatTUtpDial();
+#ifdef AMULE_QUIC_TRANSPORT
+	bool StartNatTQuicDial();
+	//! Asks the peer for CAPS while our uTP SYN is out.
+	void WatchCapsDuringUtpDial();
+#endif
+	//! A rendezvous dial with no transport left.
+	void EndNatTDial(const wxString &reason);
+	bool m_natTUtpTried = false;
+	bool m_natTQuicTried = false;
 #endif
 	uint64 m_lastPacedRequest; // last OP_STARTUPLOADREQ, OP_REASKFILEPING or OP_AICHREQUEST sent
 	unsigned m_requestScore;   // what those requests score in the source's CheckForAggressive()

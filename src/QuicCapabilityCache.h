@@ -191,7 +191,29 @@ inline QuicCapsHoldoffDecision DecideQuicCapsHoldoff(
 	return { resend, false, false };
 }
 
-//! Peers whose transport choice waits for a CAPS answer. Owner keeps the dialling client alive.
+// A CAPS query sent alongside a uTP dial. An answer that names QUIC but not uTP shows a peer that
+// will never answer our SYN; any other answer, or none by the deadline, leaves the uTP dial alone.
+struct QuicCapsWatchDecision
+{
+	bool resend = false;
+	bool moveToQuic = false;
+	bool done = false;
+};
+
+inline QuicCapsWatchDecision DecideQuicCapsWatch(
+	const QuicCapabilityResult &result, int probesSent, uint64_t elapsedMs)
+{
+	if (result.state == QuicCapabilityState::Compatible)
+		return { false, (result.options & QuicNatt::EAQC_CAP_UTP) == 0, true };
+	if (result.state != QuicCapabilityState::Unknown || elapsedMs >= kQuicCapsHoldoffDeadlineMs)
+		return { false, false, true };
+	const bool resend = probesSent < kQuicCapsHoldoffMaxProbes &&
+			    elapsedMs >= static_cast<uint64_t>(probesSent) * kQuicCapsHoldoffResendIntervalMs;
+	return { resend, false, false };
+}
+
+//! Peers whose transport choice waits for a CAPS answer, and uTP dials that asked for one on the
+//! side. Owner keeps the dialling client alive.
 template <typename Owner> class CQuicCapsHoldoffs
 {
 public:
@@ -206,12 +228,14 @@ public:
 	struct SCallbacks
 	{
 		std::function<bool(Owner &)> isAlive;
-		std::function<QuicCapabilityState(const std::array<uint8_t, 16> &, uint64_t)> lookup;
+		std::function<QuicCapabilityResult(const std::array<uint8_t, 16> &, uint64_t)> lookup;
 		std::function<void(const STarget &)> sendCaps;
 		//! False when the dial did not start.
 		std::function<bool(const STarget &, Owner &, uint64_t)> dialQuic;
 		std::function<void(const STarget &, Owner &, uint64_t)> quicDialFailed;
 		std::function<void(Owner &)> fallBackToUtp;
+		//! A watched uTP dial's peer answered with QUIC but no uTP.
+		std::function<void(Owner &)> moveToQuic;
 	};
 
 	explicit CQuicCapsHoldoffs(SCallbacks callbacks)
@@ -222,7 +246,13 @@ public:
 	//! Call after sending the first CAPS.
 	void Add(const STarget &target, uint64_t nowMs, Owner owner)
 	{
-		m_entries.push_back(SEntry{ target, nowMs, 1, std::move(owner) });
+		m_entries.push_back(SEntry{ target, nowMs, 1, std::move(owner), false });
+	}
+
+	//! As Add(), for a uTP dial already out: the answer only decides whether it moves to QUIC.
+	void Watch(const STarget &target, uint64_t nowMs, Owner owner)
+	{
+		m_entries.push_back(SEntry{ target, nowMs, 1, std::move(owner), true });
 	}
 
 	bool Empty() const { return m_entries.empty(); }
@@ -236,8 +266,12 @@ public:
 				RemoveAt(i);
 				continue;
 			}
+			if (entry.watch) {
+				ServiceWatch(i, nowMs);
+				continue;
+			}
 			const auto decision =
-				DecideQuicCapsHoldoff(m_callbacks.lookup(entry.target.peer, nowMs),
+				DecideQuicCapsHoldoff(m_callbacks.lookup(entry.target.peer, nowMs).state,
 					entry.probesSent,
 					nowMs - entry.startedAt);
 			if (decision.resend) {
@@ -268,7 +302,33 @@ private:
 		uint64_t startedAt;
 		int probesSent;
 		Owner owner;
+		bool watch;
 	};
+
+	//! Advances i past the entry unless it is removed.
+	void ServiceWatch(std::size_t &i, uint64_t nowMs)
+	{
+		SEntry &entry = m_entries[i];
+		const auto decision = DecideQuicCapsWatch(m_callbacks.lookup(entry.target.peer, nowMs),
+			entry.probesSent,
+			nowMs - entry.startedAt);
+		if (decision.resend) {
+			++entry.probesSent;
+			const STarget target = entry.target;
+			++i;
+			m_callbacks.sendCaps(target);
+			return;
+		}
+		if (!decision.done) {
+			++i;
+			return;
+		}
+		SEntry finished = std::move(entry);
+		RemoveAt(i);
+		if (decision.moveToQuic) {
+			m_callbacks.moveToQuic(finished.owner);
+		}
+	}
 
 	void RemoveAt(std::size_t i) { m_entries.erase(m_entries.begin() + static_cast<std::ptrdiff_t>(i)); }
 

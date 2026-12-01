@@ -217,7 +217,6 @@ inline std::uint32_t BuildUdpPortsLoginValue(std::uint16_t kadUdpPort, std::uint
 
 struct KeepaliveFacts
 {
-	bool settingEnabled = false;
 	bool connected = false;
 	bool serverAnnouncesHolePunch = false;
 	bool weAreLowId = false;
@@ -229,20 +228,21 @@ struct KeepaliveFacts
 	bool wakeKeepaliveActive = false;
 };
 
-// Whether to send OP_NATT_KEEPALIVE now: connected to a server that announced
-// SRV_TCPFLG_LOWID_HOLEPUNCH or waits for our wake keepalive, with the runtime setting on, while we are
-// LowID with UDP enabled and the build can act on it.
-inline bool ShouldSendKeepalive(const KeepaliveFacts &facts)
+// Whether our login offers NAT traversal: the CT_EMULE_UDPPORTS tag, the NAT callback's opt-in and
+// the wake keepalive. Every rendezvous ends in a dial from our UDP socket, so a build that cannot
+// dial, or has UDP off, would only be sent LowID sources it cannot reach.
+inline bool OffersNatTraversal(bool utpBuilt, std::uint16_t udpPort) noexcept
 {
-	return facts.settingEnabled && facts.connected &&
-	       (facts.serverAnnouncesHolePunch || facts.wakeKeepaliveActive) && facts.weAreLowId &&
-	       facts.udpPort != 0 && facts.utpAvailable;
+	return utpBuilt && udpPort != 0;
 }
 
-// Do not enrol a build that cannot serve the uTP connection after the punch.
-inline bool ShouldAdvertiseUdpPorts(bool settingEnabled, bool utpAvailable) noexcept
+// Whether to send OP_NATT_KEEPALIVE now: connected to a server that announced
+// SRV_TCPFLG_LOWID_HOLEPUNCH or waits for our wake keepalive, while we are LowID with UDP enabled
+// and the build can act on it.
+inline bool ShouldSendKeepalive(const KeepaliveFacts &facts)
 {
-	return settingEnabled && utpAvailable;
+	return facts.connected && (facts.serverAnnouncesHolePunch || facts.wakeKeepaliveActive) &&
+	       facts.weAreLowId && facts.udpPort != 0 && facts.utpAvailable;
 }
 
 struct RequestFacts
@@ -251,19 +251,18 @@ struct RequestFacts
 	std::uint32_t sourceId = 0;
 	bool sameServer = false;
 	bool serverAnnouncesHolePunch = false;
-	bool settingEnabled = false;
 	std::uint16_t ourUdpPort = 0;
 	// See KeepaliveFacts::utpAvailable.
 	bool utpAvailable = false;
 };
 
 // Whether to send OP_LOWID_HOLEPUNCH_REQUEST for a LowID source: both ends must be LowID on the
-// same, hole-punch-capable server, the runtime setting must be on, our UDP port
-// must be enabled, and the build must be able to act on the server's word.
+// same, hole-punch-capable server, our UDP port must be enabled, and the build must be able to act
+// on the server's word.
 inline bool ShouldRequestLowIdHolePunch(const RequestFacts &facts)
 {
-	if (!facts.settingEnabled || !facts.sameServer || !facts.serverAnnouncesHolePunch ||
-		facts.ourUdpPort == 0 || !facts.utpAvailable) {
+	if (!facts.sameServer || !facts.serverAnnouncesHolePunch || facts.ourUdpPort == 0 ||
+		!facts.utpAvailable) {
 		return false;
 	}
 	return IsLowID(facts.ourId) && IsLowID(facts.sourceId);
@@ -275,8 +274,7 @@ struct LowIdServerSourceFacts
 	bool sourceServerIsOurCurrentServer = false;
 	bool weAreLowId = false;
 	bool serverAnnouncesHolePunch = false;
-	bool settingEnabled = false;
-	// We announce the wake keepalive (ShouldAnnounceWakeKeepalive()).
+	// We announce the wake keepalive (OffersNatTraversal()).
 	bool wakeKeepaliveAnnounced = false;
 	// The source's server is not ours but takes a cross-server request (ServerTakesForeignCallback()).
 	bool sourceServerTakesForeignCallback = false;
@@ -284,15 +282,14 @@ struct LowIdServerSourceFacts
 
 // Whether a LowID source survives CanAddSource's LowID-while-firewalled drop. Since ed2k-server
 // 0.9.86 (ed2k-server#49) a LowID requester with NAT traversal gets only LowID sources that have it
-// too, and aMule qualifies through the UDP port it sends at login while LowIdHolePunch is on. Kept
+// too, and aMule qualifies through the UDP port it sends at login. Kept
 // are sources from our own hole-punch-capable server while we are LowID there, and sources of another
 // server that takes a cross-server request, which we can ask while we announce the wake keepalive,
 // with or without a session of our own.
 inline bool ShouldKeepLowIdServerSource(const LowIdServerSourceFacts &facts)
 {
 	if (facts.sourceServerIsOurCurrentServer) {
-		return facts.weAreLowId && facts.settingEnabled && facts.originIsLocalServer &&
-		       facts.serverAnnouncesHolePunch;
+		return facts.weAreLowId && facts.originIsLocalServer && facts.serverAnnouncesHolePunch;
 	}
 	return facts.wakeKeepaliveAnnounced && facts.sourceServerTakesForeignCallback;
 }
@@ -576,13 +573,6 @@ private:
 inline bool ServerWaitsForWakeKeepalive(std::uint32_t tcpFlags, std::uint32_t udpFlags)
 {
 	return (tcpFlags & SRV_TCPFLG_PUNCH_WAKE) != 0 || (udpFlags & SRV_UDPFLG_FOREIGN_NAT_CALLBACK) != 0;
-}
-
-// The wake keepalive needs the NAT callback's opt-in too: its 0x1000 enrols us for 0x37 forwards, which
-// only the NAT callback path serves.
-inline bool ShouldAnnounceWakeKeepalive(bool holePunchEnabled, bool natCallbackEnabled, bool utpAvailable)
-{
-	return holePunchEnabled && natCallbackEnabled && utpAvailable;
 }
 
 struct KeepaliveCryptFacts
