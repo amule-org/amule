@@ -429,8 +429,8 @@ are built (**experimental**, off by default; default and `ENABLE_IPV6` builds ar
 It has no runtime switch. Configure refuses `ENABLE_NAT_TRAVERSAL`
 without `ENABLE_UTP`, since every rendezvous ends in a uTP dial:
 
-- what it runs: the `0xF9` login tag, the `0x9F` keepalive, sending `0x60` and keeping LowID
-  sources. ed2k-server also runs the NAT callback (`lugdunum_natt`, on by default since 0.9.85),
+- what it runs, with UDP on (`NatServerHolePunch::OffersNatTraversal()`): the `0xF9` login tag,
+  the `0x9F` keepalive, sending `0x60` and keeping LowID sources. ed2k-server also runs the NAT callback (`lugdunum_natt`, on by default since 0.9.85),
   so one server can offer both. For a declined LowID-to-LowID contact, `TryToContact()` sends one request per source: the
   cross-server `0xA6` when the source is on another server that takes it, else `0x60` when
   `NatServerHolePunch::ShouldRequestLowIdHolePunch()` allows it, else the NAT callback request;
@@ -654,8 +654,8 @@ so aMule also reads the UDP word from `0x92` (`ST_UDPFLAGS`) in `OP_SERVERIDENT`
 ed2k-server and eNode-go send.
 
 - announcing: `CT_SERVER_FLAGS` carries `0x100000` (`SRVCAP_WAKE_KEEPALIVE`), always with
-  the NAT callback's `0x1000` (`SRVCAP_NAT_CALLBACK`), when uTP is built. The server wakes such
-  a target
+  the NAT callback's `0x1000` (`SRVCAP_NAT_CALLBACK`), when uTP is built and UDP is on. The server
+  wakes such a target
   with the NAT callback's `0x37` (`OP_NAT_CALLBACKREQUESTED`), which only the NAT callback path serves. The
   session uses the extension when the server also set `0x100000` in either word
   (`SRV_TCPFLG_PUNCH_WAKE` or `SRV_UDPFLG_FOREIGN_NAT_CALLBACK`) and answered our
@@ -692,7 +692,7 @@ ed2k-server and eNode-go send.
 Two LowIDs on different servers meet through the target's own server, without a registry
 (andrey23127/ed2k-server#40). The source's server address and LowID come with the source, from
 source exchange or a server's source answer. Everything below needs the hole-punch extension's
-announce condition (uTP built); without it, or without `ENABLE_NAT_TRAVERSAL`, nothing
+announce condition (uTP built, UDP on); without it, or without `ENABLE_NAT_TRAVERSAL`, nothing
 changes.
 
 - which server: only one that is in our own server list, sets `0x100000`
@@ -790,7 +790,8 @@ default; default and `ENABLE_IPV6` builds are unaffected), which needs `ENABLE_U
 (`AMULE_UTP_TRANSPORT` in the `amule` and `amuled` targets) to dial a forwarded callback. It has
 no runtime switch:
 
-- what it runs: the login opt-in, sending `OP_NAT_CALLBACKREQUEST` and keeping LowID sources.
+- what it runs, with UDP on: the login opt-in, sending `OP_NAT_CALLBACKREQUEST` and keeping LowID
+  sources.
   `0x37` only arrives after opting in. A server-way `0xA7` is decrypted only when the current
   server's callback is active and the datagram comes from that server;
 - login opt-in: `CT_SERVER_FLAGS` ORs in `SRVCAP_NAT_CALLBACK` (`ServerConnect.cpp`);

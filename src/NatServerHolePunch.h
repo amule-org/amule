@@ -228,6 +228,14 @@ struct KeepaliveFacts
 	bool wakeKeepaliveActive = false;
 };
 
+// Whether our login offers NAT traversal: the CT_EMULE_UDPPORTS tag, the NAT callback's opt-in and
+// the wake keepalive. Every rendezvous ends in a dial from our UDP socket, so a build that cannot
+// dial, or has UDP off, would only be sent LowID sources it cannot reach.
+inline bool OffersNatTraversal(bool utpBuilt, std::uint16_t udpPort) noexcept
+{
+	return utpBuilt && udpPort != 0;
+}
+
 // Whether to send OP_NATT_KEEPALIVE now: connected to a server that announced
 // SRV_TCPFLG_LOWID_HOLEPUNCH or waits for our wake keepalive, while we are LowID with UDP enabled
 // and the build can act on it.

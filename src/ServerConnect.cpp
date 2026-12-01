@@ -285,15 +285,15 @@ void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 		sender->SetLoginIPv6(ipv6Login.advertise ? ipv6Login.address : CNetworkAddress::Absent());
 #endif
 #ifdef ENABLE_NAT_TRAVERSAL
+#ifdef AMULE_UTP_TRANSPORT
+		const bool natTraversalOffered =
+			NatServerHolePunch::OffersNatTraversal(true, thePrefs::GetEffectiveUDPPort());
+#else
+		const bool natTraversalOffered = false;
+#endif
 		// Opt in to ed2k-server's LowID hole punch: advertises our UDP port so another LowID
 		// client's OP_LOWID_HOLEPUNCH_REQUEST can target us, even if we never send one ourselves.
-#ifdef AMULE_UTP_TRANSPORT
-		const bool lowIdHolePunchUtpAvailable = true;
-#else
-		const bool lowIdHolePunchUtpAvailable = false;
-#endif
-		// Do not enrol a build that cannot serve the uTP connection after the punch.
-		if (lowIdHolePunchUtpAvailable) {
+		if (natTraversalOffered) {
 			tagcount++;
 		}
 #endif
@@ -329,17 +329,11 @@ void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 
 		uint32 dwNatTraversalFlags = 0;
 #ifdef ENABLE_NAT_TRAVERSAL
-		// Opt in to the NAT callback.
-		dwNatTraversalFlags = SRVCAP_NAT_CALLBACK;
-		// The wake keepalive's 0x1000 enrols us for 0x37 forwards, which only the NAT callback path
-		// serves, and the punch that follows needs uTP.
-#ifdef AMULE_UTP_TRANSPORT
-		m_announcedWakeKeepalive = true;
-#else
-		m_announcedWakeKeepalive = false;
-#endif
-		if (m_announcedWakeKeepalive) {
-			dwNatTraversalFlags |= SRVCAP_WAKE_KEEPALIVE;
+		// Opt in to the NAT callback, and to the wake keepalive, whose 0x1000 enrols us for 0x37
+		// forwards that only the NAT callback path serves.
+		m_announcedWakeKeepalive = natTraversalOffered;
+		if (natTraversalOffered) {
+			dwNatTraversalFlags = SRVCAP_NAT_CALLBACK | SRVCAP_WAKE_KEEPALIVE;
 		}
 #endif
 
@@ -366,7 +360,7 @@ void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 		}
 #endif
 #ifdef ENABLE_NAT_TRAVERSAL
-		if (lowIdHolePunchUtpAvailable) {
+		if (natTraversalOffered) {
 			// CT_EMULE_UDPPORTS (0xF9): high 16 bits Kad UDP port, low 16 bits client UDP port.
 			// aMule shares one UDP socket for both.
 			const uint16 udpPort = thePrefs::GetEffectiveUDPPort();

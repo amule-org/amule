@@ -27,7 +27,8 @@
 #include <algorithm>
 
 #ifdef ENABLE_NAT_TRAVERSAL
-#include "NatCallback.h" // callback failure policy
+#include "NatCallback.h"         // callback failure policy
+#include "NatTTransportPolicy.h" // Needed for NatTTransport::IsUnansweredUtpDial
 #endif
 
 #include "BrowseManager.h"
@@ -405,7 +406,9 @@ void CClientTCPSocket::Disconnect(const wxString &strReason)
 	if (m_client) {
 #if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 		// A rendezvous dial whose uTP SYN was never answered goes on over QUIC before it fails.
-		if (HasUtpTransport() && !m_streamConnected && m_client->UtpDialFailed(this)) {
+		if (NatTTransport::IsUnansweredUtpDial(
+			    HasUtpTransport(), IsUtpInbound(), m_streamConnected) &&
+			m_client->UtpDialFailed(this)) {
 			m_client = nullptr;
 			Safe_Delete();
 			return;

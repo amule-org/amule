@@ -172,6 +172,15 @@ TEST(NatServerHolePunch, BuildsTheUdpPortsLoginValueFromBothPorts)
 	ASSERT_EQUALS((std::uint32_t)0x00005678, BuildUdpPortsLoginValue(0, 0x5678));
 }
 
+// The login offers NAT traversal only when a punch can end in our dial: with UDP off, a server would
+// send LowID sources no request of ours can reach.
+TEST(NatServerHolePunch, OffersNatTraversalOnlyWithADialAndUdp)
+{
+	ASSERT_TRUE(OffersNatTraversal(true, 4672));
+	ASSERT_FALSE(OffersNatTraversal(true, 0));
+	ASSERT_FALSE(OffersNatTraversal(false, 4672));
+}
+
 TEST(NatServerHolePunch, SendsKeepaliveOnlyWhileConnectedToACapableServer)
 {
 	KeepaliveFacts facts;

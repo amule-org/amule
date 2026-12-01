@@ -1777,6 +1777,10 @@ void CUpDownClient::QuicDialFailed()
 #ifdef AMULE_QUIC_TRANSPORT
 		m_natTQuicTried = true;
 #endif
+		// A refused hand-off: another stream reached this client first, and it stays.
+		if (m_socket != nullptr && m_socket->IsOk()) {
+			return;
+		}
 		if (!TryServerVouchedLowIdUtpDial()) {
 			EndNatTDial("NAT-T dial failed over every transport");
 		}
@@ -3174,7 +3178,7 @@ NatTTransport::SDialFacts MakeNatTDialFacts(const CUpDownClient &client, bool ut
 	NatTTransport::SDialFacts facts;
 	facts.preferUtp = thePrefs::IsUtpPreferredForNatT();
 	IUtpContext *utp = theApp->clientudp->GetUtpContext();
-	facts.utpBuilt = utp != nullptr && utp->IsAvailable();
+	facts.utpUsable = utp != nullptr && utp->IsAvailable();
 	facts.utpTried = utpTried;
 	facts.quicTried = quicTried;
 	if (!client.HasValidHash()) {
@@ -3187,7 +3191,7 @@ NatTTransport::SDialFacts MakeNatTDialFacts(const CUpDownClient &client, bool ut
 	NatTTransport::TakeDeclared(facts, declared);
 #ifdef AMULE_QUIC_TRANSPORT
 	// QUIC proves the peer by its hash, so only a dial that knows it can use QUIC.
-	facts.quicBuilt = client.GetConnectIP() != 0 && client.GetUDPPort() != 0;
+	facts.quicUsable = client.GetConnectIP() != 0 && client.GetUDPPort() != 0;
 	const QuicCapabilityResult caps = theApp->clientudp->KnownQuicCaps(PeerHashOf(client));
 	if (caps.state == QuicCapabilityState::Compatible ||
 		caps.state == QuicCapabilityState::Incompatible) {
@@ -3230,7 +3234,7 @@ bool CUpDownClient::TryServerVouchedLowIdUtpDial()
 			if (StartNatTUtpDial()) {
 #ifdef AMULE_QUIC_TRANSPORT
 				// A peer that turns out to have QUIC and no uTP will never answer the SYN.
-				if (facts.quicBuilt && !facts.quicTried &&
+				if (facts.quicUsable && !facts.quicTried &&
 					facts.peerQuic == NatTTransport::EKnown::Unknown) {
 					WatchCapsDuringUtpDial();
 				}
@@ -3331,8 +3335,11 @@ void CUpDownClient::MoveUtpDialToQuic()
 	if (!(IsRendezvousDial() || IsNatCallbackDial()) || HasBeenDeleted() || m_natTQuicTried) {
 		return;
 	}
-	// A stream that connected keeps the dial; one dial at a time, so the unanswered one goes first.
-	if (m_socket == nullptr || !m_socket->HasUtpTransport() || m_socket->HasStreamConnected()) {
+	// A stream that connected, or one the peer opened, keeps the client; one dial at a time, so
+	// the unanswered one goes first.
+	if (m_socket == nullptr || !NatTTransport::IsUnansweredUtpDial(m_socket->HasUtpTransport(),
+					   m_socket->IsUtpInbound(),
+					   m_socket->HasStreamConnected())) {
 		return;
 	}
 	AddDebugLogLineN(logClientUDP,

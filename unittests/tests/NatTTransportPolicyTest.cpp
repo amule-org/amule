@@ -36,8 +36,8 @@ SDialFacts BothBuilt(bool preferUtp)
 {
 	SDialFacts facts;
 	facts.preferUtp = preferUtp;
-	facts.utpBuilt = true;
-	facts.quicBuilt = true;
+	facts.utpUsable = true;
+	facts.quicUsable = true;
 	return facts;
 }
 
@@ -111,7 +111,7 @@ TEST(NatTTransportPolicy, ACapsAnswerOverridesDeclaredBits)
 TEST(NatTTransportPolicy, ABuildWithOneTransportDialsOnlyThatOne)
 {
 	SDialFacts utpOnlyBuild;
-	utpOnlyBuild.utpBuilt = true;
+	utpOnlyBuild.utpUsable = true;
 	ASSERT_TRUE(Is(NextTransport(utpOnlyBuild), ETransport::Utp));
 	utpOnlyBuild.utpTried = true;
 	ASSERT_FALSE(NextTransport(utpOnlyBuild).has_value());
@@ -119,6 +119,16 @@ TEST(NatTTransportPolicy, ABuildWithOneTransportDialsOnlyThatOne)
 	// Preferring uTP in a build without it still dials QUIC.
 	SDialFacts quicOnlyBuild;
 	quicOnlyBuild.preferUtp = true;
-	quicOnlyBuild.quicBuilt = true;
+	quicOnlyBuild.quicUsable = true;
 	ASSERT_TRUE(Is(NextTransport(quicOnlyBuild), ETransport::Quic));
+}
+
+// Only our own unanswered uTP dial moves on to QUIC: a stream the peer opened never gets a connect
+// event, and must not count as one.
+TEST(NatTTransportPolicy, OnlyOurOwnUnansweredUtpDialMovesOn)
+{
+	ASSERT_TRUE(IsUnansweredUtpDial(true, false, false));
+	ASSERT_FALSE(IsUnansweredUtpDial(true, false, true));
+	ASSERT_FALSE(IsUnansweredUtpDial(true, true, false));
+	ASSERT_FALSE(IsUnansweredUtpDial(false, false, false));
 }

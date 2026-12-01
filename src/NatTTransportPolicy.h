@@ -47,8 +47,9 @@ enum class EKnown : std::uint8_t
 struct SDialFacts
 {
 	bool preferUtp = false;
-	bool utpBuilt = false;
-	bool quicBuilt = false;
+	// Built in, and usable for this dial: uTP available, QUIC with the peer's hash and endpoint.
+	bool utpUsable = false;
+	bool quicUsable = false;
 	EKnown peerUtp = EKnown::Unknown;
 	EKnown peerQuic = EKnown::Unknown;
 	bool utpTried = false;
@@ -85,8 +86,8 @@ inline std::optional<ETransport> NextTransport(const SDialFacts &facts) noexcept
 		std::swap(first, second);
 	}
 	const auto usable = [&facts](ETransport transport) {
-		return transport == ETransport::Utp ? facts.utpBuilt && !facts.utpTried
-						    : facts.quicBuilt && !facts.quicTried;
+		return transport == ETransport::Utp ? facts.utpUsable && !facts.utpTried
+						    : facts.quicUsable && !facts.quicTried;
 	};
 	if (usable(first)) {
 		return first;
@@ -95,6 +96,13 @@ inline std::optional<ETransport> NextTransport(const SDialFacts &facts) noexcept
 		return second;
 	}
 	return std::nullopt;
+}
+
+// Our own uTP dial whose SYN was never answered. An accepted stream never connects the way a dial
+// does, so it never counts.
+inline bool IsUnansweredUtpDial(bool utp, bool inbound, bool connected) noexcept
+{
+	return utp && !inbound && !connected;
 }
 
 } // namespace NatTTransport
