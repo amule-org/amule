@@ -1,5 +1,5 @@
 # Builds a pinned ngtcp2 with its GnuTLS crypto backend and installs it into
-# /usr/local, for jobs that configure with ENABLE_QUIC (ENABLE_ALL_EXPERIMENTAL).
+# /usr/local, for jobs that configure with ENABLE_QUIC.
 #
 # Ubuntu 24.04 only packages ngtcp2 0.12.x, and cmake/ngtcp2.cmake needs the
 # 1.x API. Needs libgnutls28-dev installed and a CMake >= 3.20 on PATH (the

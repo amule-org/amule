@@ -44,7 +44,7 @@
 #include "KadFirewallCheckPolicy.h" // Needed for ProvesTcpPortReachable
 #include <algorithm>
 #include <cstring>
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 #include "NatCallback.h" // Needed for verified callback failure clearing
 #endif
 #include "DownloadQueue.h"  // Needed for CDownloadQueue
@@ -432,7 +432,7 @@ bool CClientList::AttachToAlreadyKnown(
 	CUpDownClient *tocheck = (*client);
 
 	CUpDownClient *found_client = FindMatchingClient(tocheck, matchOthersOnly ? tocheck : nullptr);
-#ifdef AMULE_UTP_TRANSPORT
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 	const uint32_t incomingSynWinnerToken = sender != nullptr ? sender->TakeUtpIncomingSynWinner() : 0;
 	CUpDownClient *outgoingSynCandidate =
 		incomingSynWinnerToken != 0 ? FindClientByECID(incomingSynWinnerToken) : nullptr;
@@ -466,7 +466,7 @@ bool CClientList::AttachToAlreadyKnown(
 	}
 
 	if (found_client != NULL) {
-#ifdef AMULE_UTP_TRANSPORT
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 		if (outgoingSynCandidate != nullptr && outgoingSynCandidate != found_client &&
 			outgoingSynCandidate != tocheck) {
 			bool candidateMatchesHello = false;
@@ -561,7 +561,7 @@ bool CClientList::AttachToAlreadyKnown(
 					return false;
 				}
 				CClientTCPSocket *foundSocket = found_client->GetSocket();
-#ifdef AMULE_UTP_TRANSPORT
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 				if (foundSocket->HasTransport() && sender->HasTransport() &&
 					foundSocket->IsTransportInbound() != sender->IsTransportInbound()) {
 					const bool foundInbound = foundSocket->IsTransportInbound();
@@ -609,7 +609,7 @@ bool CClientList::AttachToAlreadyKnown(
 					foundSocket->Safe_Delete();
 				}
 			}
-#ifdef AMULE_UTP_TRANSPORT
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 			if (!socketAttachedBySwap) {
 				found_client->SetSocket(sender);
 			}

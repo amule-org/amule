@@ -41,15 +41,11 @@ bool CQuicStreamAcceptor::AcceptStream(
 {
 	// Each fact only once the ones before it pass: during shutdown the listener may be gone.
 	const bool running = theApp->IsRunning();
-#ifdef AMULE_UTP_TRANSPORT
 	// As in the uTP acceptor: a stream from a peer a rendezvous announced is that NAT-T meeting,
 	// and the limit on new connections per five seconds does not hold it back.
 	const uint32_t ip = address.ToIPv4NetworkOrderOrZero();
 	const bool rendezvous = running && ip != 0 && theApp->clientudp != nullptr &&
-				theApp->clientudp->IsExpectedUtpPeer(ip, port);
-#else
-	const bool rendezvous = false;
-#endif
+				theApp->clientudp->IsExpectedNatTPeer(ip, port);
 	const bool tooManySockets = running && theApp->listensocket->TooManySockets(rendezvous);
 	const bool hasAddress = address.IsPresent();
 	const bool checkAddress = running && !tooManySockets && hasAddress;
@@ -77,11 +73,9 @@ bool CQuicStreamAcceptor::AcceptStream(
 	}
 
 	auto *socket = new CClientTCPSocket();
-#ifdef AMULE_UTP_TRANSPORT
 	if (rendezvous) {
 		socket->MarkRendezvousStream(theApp->clientudp->RendezvousStreamOpener(ip));
 	}
-#endif
 	// AttachTransport() installs the event sink before it takes ownership, so an early
 	// callback always has somewhere to deliver.
 	socket->AttachTransport(std::move(transport));

@@ -3539,7 +3539,7 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 		)
 		set_tests_properties (KadBuddyLifecycleIntegrationTest PROPERTIES LABELS "integration")
 		# The requester side needs the punch schedule and a NAT-T transport to declare.
-		if (ENABLE_NAT_TRAVERSAL AND ENABLE_UTP)
+		if (ENABLE_NAT_TRAVERSAL)
 			add_test (NAME KadRendezvousRequesterIntegrationTest
 				COMMAND ${Python3_EXECUTABLE}
 					${CMAKE_CURRENT_SOURCE_DIR}/KadRendezvousRequesterIntegrationTest.py
@@ -3720,22 +3720,30 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				${CMAKE_CURRENT_SOURCE_DIR}/ServerCallbackFailIntegrationTest.py $<TARGET_FILE:amuled>
 		)
 		set_tests_properties (ServerCallbackFailIntegrationTest PROPERTIES LABELS "integration")
-		if (ENABLE_NAT_TRAVERSAL AND ENABLE_UTP)
+		if (ENABLE_NAT_TRAVERSAL)
 			add_test (NAME LowIdHolePunchFailIntegrationTest
 				COMMAND ${Python3_EXECUTABLE}
 					${CMAKE_CURRENT_SOURCE_DIR}/LowIdHolePunchFailIntegrationTest.py $<TARGET_FILE:amuled>
 			)
 			set_tests_properties (LowIdHolePunchFailIntegrationTest PROPERTIES LABELS "integration")
 			# Two daemons on a private IPv4 of this host; it skips without one.
-			set (crossed_dial_transports utp)
+			set (crossed_dial_transports)
+			if (ENABLE_UTP)
+				list (APPEND crossed_dial_transports utp)
+			endif ()
 			if (ENABLE_QUIC)
 				list (APPEND crossed_dial_transports quic)
 			endif ()
 			foreach (transport IN LISTS crossed_dial_transports)
+				set (crossed_dial_args ${transport})
+				# Without uTP, a QUIC dial that gets no CAPS answer goes on over QUIC.
+				if (transport STREQUAL "quic" AND NOT ENABLE_UTP)
+					list (APPEND crossed_dial_args --quic-only)
+				endif ()
 				add_test (NAME CrossedDialIntegrationTest-${transport}
 					COMMAND ${Python3_EXECUTABLE}
 						${CMAKE_CURRENT_SOURCE_DIR}/CrossedDialIntegrationTest.py
-						$<TARGET_FILE:amuled> ${transport}
+						$<TARGET_FILE:amuled> ${crossed_dial_args}
 				)
 				# A daemon waiting on a server punch dials any punch from the shared private IPv4,
 				# and every punch sweeps nearby ports: these tests run one at a time.
@@ -3744,7 +3752,7 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 						RESOURCE_LOCK private_ipv4_server_punch)
 			endforeach ()
 			# A dial that fails over one transport goes on over the other; needs both.
-			if (ENABLE_QUIC)
+			if (ENABLE_UTP AND ENABLE_QUIC)
 				foreach (fallback quic_to_utp utp_to_quic caps_moves_to_quic)
 					add_test (NAME NatTFallbackIntegrationTest-${fallback}
 						COMMAND ${Python3_EXECUTABLE}

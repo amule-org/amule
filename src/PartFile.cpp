@@ -1707,7 +1707,7 @@ uint32 CPartFile::Process(uint8 m_icounter)
 				break;
 			}
 			case DS_LOWTOLOWIP: {
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 				cur_src->RetryLowIdHolePunchRequest();
 #endif
 #ifdef ENABLE_IPV6
@@ -2005,12 +2005,12 @@ bool ShouldKeepNatTraversalSource([[maybe_unused]] uint32 serverip,
 	}
 #endif
 #ifdef ENABLE_NAT_TRAVERSAL
-#ifdef AMULE_UTP_TRANSPORT
-	const bool utpAvailable = true;
+#ifdef AMULE_NAT_TRAVERSAL
+	const bool canDial = true;
 #else
-	const bool utpAvailable = false;
+	const bool canDial = false;
 #endif
-	if (!NatServerHolePunch::OffersNatTraversal(utpAvailable, thePrefs::GetEffectiveUDPPort())) {
+	if (!NatServerHolePunch::OffersNatTraversal(canDial, thePrefs::GetEffectiveUDPPort())) {
 		return false;
 	}
 	// Logged out, only a cross-server request can still reach the source.

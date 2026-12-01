@@ -299,7 +299,7 @@ if (DEFINED ENABLE_NATT_SERVER_COORDINATION)
 	if (NOT DEFINED ENABLE_NAT_TRAVERSAL)
 		message (DEPRECATION "ENABLE_NATT_SERVER_COORDINATION is now ENABLE_NAT_TRAVERSAL")
 		set (ENABLE_NAT_TRAVERSAL ${ENABLE_NATT_SERVER_COORDINATION} CACHE BOOL
-			"enable experimental NAT traversal between LowID peers (needs ENABLE_UTP)")
+			"enable experimental NAT traversal between LowID peers (needs ENABLE_UTP or ENABLE_QUIC)")
 	elseif ((ENABLE_NATT_SERVER_COORDINATION AND NOT ENABLE_NAT_TRAVERSAL) OR
 		(NOT ENABLE_NATT_SERVER_COORDINATION AND ENABLE_NAT_TRAVERSAL))
 		message (WARNING "ENABLE_NATT_SERVER_COORDINATION=${ENABLE_NATT_SERVER_COORDINATION} is ignored: "
@@ -307,7 +307,7 @@ if (DEFINED ENABLE_NATT_SERVER_COORDINATION)
 	endif()
 	unset (ENABLE_NATT_SERVER_COORDINATION CACHE)
 endif()
-option (ENABLE_NAT_TRAVERSAL "enable experimental NAT traversal between LowID peers (needs ENABLE_UTP)" OFF)
+option (ENABLE_NAT_TRAVERSAL "enable experimental NAT traversal between LowID peers (needs ENABLE_UTP or ENABLE_QUIC)" OFF)
 
 # Master switch for the in-app "check for a new aMule version" feature: the
 # startup notification, the "Check for new version at startup" preference, and
@@ -398,12 +398,12 @@ foreach (experimental_option IN LISTS AMULE_EXPERIMENTAL_OPTIONS)
 	endif()
 endforeach()
 
-# Every rendezvous ends in a uTP dial, so without uTP the login would announce
+# Every rendezvous ends in a uTP or QUIC dial, so without either the login would announce
 # NAT traversal that no path can serve.
-if (ENABLE_NAT_TRAVERSAL AND NOT ENABLE_UTP)
+if (ENABLE_NAT_TRAVERSAL AND NOT (ENABLE_UTP OR ENABLE_QUIC))
 	message (FATAL_ERROR
-		"ENABLE_NAT_TRAVERSAL=YES needs ENABLE_UTP=YES, because every "
-		"NAT traversal path connects over uTP. Turn ENABLE_UTP on, or set "
+		"ENABLE_NAT_TRAVERSAL=YES needs ENABLE_UTP=YES or ENABLE_QUIC=YES, because every "
+		"NAT traversal path connects over uTP or QUIC. Turn one of them on, or set "
 		"ENABLE_NAT_TRAVERSAL=NO.")
 endif()
 

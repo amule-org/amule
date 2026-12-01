@@ -188,12 +188,12 @@ TEST(NatServerHolePunch, SendsKeepaliveOnlyWhileConnectedToACapableServer)
 	facts.serverAnnouncesHolePunch = true;
 	facts.weAreLowId = true;
 	facts.udpPort = 4672;
-	facts.utpAvailable = true;
+	facts.canDial = true;
 	ASSERT_TRUE(ShouldSendKeepalive(facts));
 
-	KeepaliveFacts withoutUtp = facts;
-	withoutUtp.utpAvailable = false;
-	ASSERT_FALSE(ShouldSendKeepalive(withoutUtp));
+	KeepaliveFacts cannotDial = facts;
+	cannotDial.canDial = false;
+	ASSERT_FALSE(ShouldSendKeepalive(cannotDial));
 
 	KeepaliveFacts notConnected = facts;
 	notConnected.connected = false;
@@ -229,12 +229,12 @@ TEST(NatServerHolePunch, RequestsHolePunchOnlyWhenEveryPreconditionHolds)
 	facts.sameServer = true;
 	facts.serverAnnouncesHolePunch = true;
 	facts.ourUdpPort = 4672;
-	facts.utpAvailable = true;
+	facts.canDial = true;
 	ASSERT_TRUE(ShouldRequestLowIdHolePunch(facts));
 
-	RequestFacts withoutUtp = facts;
-	withoutUtp.utpAvailable = false;
-	ASSERT_FALSE(ShouldRequestLowIdHolePunch(withoutUtp));
+	RequestFacts cannotDial = facts;
+	cannotDial.canDial = false;
+	ASSERT_FALSE(ShouldRequestLowIdHolePunch(cannotDial));
 
 	// GetEffectiveUDPPort() returns 0 while UDP is disabled: ed2k-server would refuse a
 	// target with no known UDP port.
@@ -556,9 +556,9 @@ TEST(NatServerHolePunch, KeepsALowIdSourceOfAnotherServerThatTakesCrossServerReq
 	// From source exchange or another server's answer: neither origin nor server is ours.
 	ASSERT_TRUE(ShouldKeepLowIdServerSource(facts));
 
-	LowIdServerSourceFacts withoutUtp = facts;
-	withoutUtp.wakeKeepaliveAnnounced = false;
-	ASSERT_FALSE(ShouldKeepLowIdServerSource(withoutUtp));
+	LowIdServerSourceFacts notAnnounced = facts;
+	notAnnounced.wakeKeepaliveAnnounced = false;
+	ASSERT_FALSE(ShouldKeepLowIdServerSource(notAnnounced));
 
 	LowIdServerSourceFacts serverDoesNotTakeThem = facts;
 	serverDoesNotTakeThem.sourceServerTakesForeignCallback = false;

@@ -101,8 +101,8 @@
 #include "ChatState.h"             // Needed for ChatStateAfterFailedConnect
 #include "ContactDialPolicy.h"     // Needed for DecideContactRoute
 #include "EncryptionRequirement.h" // Needed for CryptSettingsForbidDial
-#ifdef AMULE_UTP_TRANSPORT
-#include "UtpDialPolicy.h" // Needed for file-request recovery after a uTP socket swap
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
+#include "UtpDialPolicy.h" // Needed for file-request recovery after a stream swap
 #endif
 #include "Logger.h"
 #include "DataToText.h"      // Needed for GetSoftName()
@@ -1773,7 +1773,7 @@ void CUpDownClient::QuicDialFailed()
 {
 	// Temporary clients created for server-vouched LowID rendezvous have no TCP fallback: the dial
 	// goes on over uTP if that is still untried, or ends.
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 	if ((IsRendezvousDial() || IsNatCallbackDial()) && !HasBeenDeleted()) {
 #ifdef AMULE_QUIC_TRANSPORT
 		m_natTQuicTried = true;
@@ -1782,7 +1782,7 @@ void CUpDownClient::QuicDialFailed()
 		if (m_socket != nullptr && m_socket->IsOk()) {
 			return;
 		}
-		if (!TryServerVouchedLowIdUtpDial()) {
+		if (!TryNatTDial()) {
 			EndNatTDial("NAT-T dial failed over every transport");
 		}
 		return;
@@ -2052,7 +2052,7 @@ std::optional<NatCallbackRoute> BuildNatCallbackRoute(const CUpDownClient &clien
 
 bool CUpDownClient::TrySendKadBuddyRendezvous()
 {
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 	if (m_reqfile == nullptr || !HasLowID() || !HasValidHash() || !HasValidBuddyID() ||
 		GetBuddyIP() == 0 || GetBuddyPort() == 0 || GetKadSourceIP() == 0 || GetKadPort() == 0 ||
 		GetUserPort() == 0 || !Kademlia::CKademlia::IsConnected() || theApp->clientudp == nullptr ||
@@ -2081,7 +2081,7 @@ bool CUpDownClient::TrySendKadBuddyRendezvous()
 
 bool CUpDownClient::TrySendDirectNatTRequest()
 {
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 	if (m_reqfile == nullptr || !HasLowID() || !HasValidHash() || !SupportsDirectUDPCallback() ||
 		GetBuddyIP() != 0 || GetConnectIP() == 0 || GetKadPort() == 0 || GetUserPort() == 0 ||
 		thePrefs::GetEffectiveUDPPort() == 0 || !Kademlia::CKademlia::IsConnected() ||
@@ -2115,7 +2115,7 @@ bool CUpDownClient::TrySendNatCallbackRequest()
 		SendNatCallbackRequest(GetUserIDHybrid(), NatCallback::kNatCallbackReverseReserve);
 	// RetryLowIdHolePunchRequest() sends a held-back request with the next free slot.
 	m_natCallbackHeldBack = sent == NatCallback::ERequestSend::Paced;
-#ifdef AMULE_UTP_TRANSPORT
+#ifdef AMULE_NAT_TRAVERSAL
 	m_natCallbackAwaitsServerKey = false;
 	if (sent != NatCallback::ERequestSend::Sent) {
 		if (sent == NatCallback::ERequestSend::NotSent) {
@@ -2182,8 +2182,8 @@ NatServerHolePunch::RequestFacts BuildLowIdHolePunchRequestFacts(const CUpDownCl
 	facts.sameServer = theApp->serverconnect->IsLocalServer(client.GetServerIP(), client.GetServerPort());
 	facts.serverAnnouncesHolePunch = server->SupportsLowIdHolePunch();
 	facts.ourUdpPort = thePrefs::GetEffectiveUDPPort();
-#ifdef AMULE_UTP_TRANSPORT
-	facts.utpAvailable = true;
+#ifdef AMULE_NAT_TRAVERSAL
+	facts.canDial = true;
 #endif
 	return facts;
 }
@@ -2220,7 +2220,7 @@ bool CUpDownClient::TrySendLowIdHolePunchRequest()
 
 CServer *CUpDownClient::ForeignNatCallbackServer() const
 {
-#ifndef AMULE_UTP_TRANSPORT
+#ifndef AMULE_NAT_TRAVERSAL
 	return nullptr;
 #else
 	// No session of ours is needed: the server answers the address the request came from.
@@ -2244,7 +2244,7 @@ CServer *CUpDownClient::ForeignNatCallbackServer() const
 
 bool CUpDownClient::TrySendForeignNatCallbackRequest(unsigned maxTargets)
 {
-#ifndef AMULE_UTP_TRANSPORT
+#ifndef AMULE_NAT_TRAVERSAL
 	return false;
 #else
 	CServer *server = ForeignNatCallbackServer();
@@ -2272,7 +2272,7 @@ bool CUpDownClient::TrySendForeignNatCallbackRequest(unsigned maxTargets)
 #endif
 }
 
-#ifdef AMULE_UTP_TRANSPORT
+#ifdef AMULE_NAT_TRAVERSAL
 void CUpDownClient::RetryLowIdHolePunchRequest()
 {
 	if (GetDownloadState() != DS_LOWTOLOWIP) {
@@ -2442,7 +2442,7 @@ void CUpDownClient::StartLowToLowContact()
 
 bool CUpDownClient::LowToLowAnswerAwaited() const
 {
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 	return true;
 #else
 #ifdef ENABLE_IPV6
@@ -3187,7 +3187,7 @@ EContactResult CUpDownClient::TryToContact(bool bIgnoreMaxCon)
 	return EContactResult::Contacting;
 }
 
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 namespace
 {
 std::array<uint8_t, 16> PeerHashOf(const CUpDownClient &client)
@@ -3212,8 +3212,10 @@ NatTTransport::SDialFacts MakeNatTDialFacts(const CUpDownClient &client, bool ut
 {
 	NatTTransport::SDialFacts facts;
 	facts.preferUtp = thePrefs::IsUtpPreferredForNatT();
+#ifdef AMULE_UTP_TRANSPORT
 	IUtpContext *utp = theApp->clientudp->GetUtpContext();
 	facts.utpUsable = utp != nullptr && utp->IsAvailable();
+#endif
 	facts.utpTried = utpTried;
 	facts.quicTried = quicTried;
 	if (!client.HasValidHash()) {
@@ -3244,7 +3246,7 @@ const char *NatTTransportName(NatTTransport::ETransport transport)
 }
 } // namespace
 
-bool CUpDownClient::TryServerVouchedLowIdUtpDial()
+bool CUpDownClient::TryNatTDial()
 {
 	if (m_socket != nullptr && m_socket->IsOk()) {
 		return false;
@@ -3265,6 +3267,7 @@ bool CUpDownClient::TryServerVouchedLowIdUtpDial()
 				Uint32_16toStringIP_Port(GetConnectIP(), GetUDPPort()) %
 				NatTTransportName(*next));
 		if (*next == NatTTransport::ETransport::Utp) {
+#ifdef AMULE_UTP_TRANSPORT
 			m_natTUtpTried = true;
 			if (StartNatTUtpDial()) {
 #ifdef AMULE_QUIC_TRANSPORT
@@ -3277,6 +3280,10 @@ bool CUpDownClient::TryServerVouchedLowIdUtpDial()
 				return true;
 			}
 			continue;
+#else
+			// Not reached: uTP is never usable without it.
+			return false;
+#endif
 		}
 #ifdef AMULE_QUIC_TRANSPORT
 		m_natTQuicTried = true;
@@ -3291,6 +3298,17 @@ bool CUpDownClient::TryServerVouchedLowIdUtpDial()
 	}
 }
 
+bool CUpDownClient::HasNatTUtpFallback() const
+{
+#ifdef AMULE_UTP_TRANSPORT
+	IUtpContext *utp = theApp->clientudp->GetUtpContext();
+	return !m_natTUtpTried && utp != nullptr && utp->IsAvailable();
+#else
+	return false;
+#endif
+}
+
+#ifdef AMULE_UTP_TRANSPORT
 bool CUpDownClient::StartNatTUtpDial()
 {
 	IUtpContext *utp = theApp->clientudp->GetUtpContext();
@@ -3331,6 +3349,8 @@ bool CUpDownClient::StartNatTUtpDial()
 	return true;
 }
 
+#endif
+
 #ifdef AMULE_QUIC_TRANSPORT
 bool CUpDownClient::StartNatTQuicDial()
 {
@@ -3338,13 +3358,16 @@ bool CUpDownClient::StartNatTQuicDial()
 		PeerHashOf(*this), GetConnectIP(), GetUDPPort(), RequestedFileHashOf(*this), this);
 }
 
+#ifdef AMULE_UTP_TRANSPORT
 void CUpDownClient::WatchCapsDuringUtpDial()
 {
 	theApp->clientudp->WatchQuicCapsDuringUtpDial(
 		PeerHashOf(*this), GetConnectIP(), GetUDPPort(), RequestedFileHashOf(*this), this);
 }
 #endif
+#endif
 
+#ifdef AMULE_UTP_TRANSPORT
 bool CUpDownClient::UtpDialFailed(CClientTCPSocket *socket)
 {
 #ifdef AMULE_QUIC_TRANSPORT
@@ -3354,7 +3377,7 @@ bool CUpDownClient::UtpDialFailed(CClientTCPSocket *socket)
 	}
 	// The failed socket deletes itself; the dial goes on without it.
 	m_socket = nullptr;
-	if (TryServerVouchedLowIdUtpDial()) {
+	if (TryNatTDial()) {
 		return true;
 	}
 	m_socket = socket;
@@ -3382,11 +3405,12 @@ void CUpDownClient::MoveUtpDialToQuic()
 			Uint32_16toStringIP_Port(GetConnectIP(), GetUDPPort()));
 	m_socket->Safe_Delete();
 	m_socket = nullptr;
-	if (!TryServerVouchedLowIdUtpDial()) {
+	if (!TryNatTDial()) {
 		EndNatTDial("NAT-T dial failed over every transport");
 	}
 #endif
 }
+#endif
 
 void CUpDownClient::RecordNatCallbackDialFailure()
 {
@@ -3529,7 +3553,7 @@ bool CUpDownClient::IsContactAttemptEnded() const
 EConnectionOpener CUpDownClient::TakeConnectionOpener()
 {
 	const EConnectionOpener answer = std::exchange(m_answerOpener, EConnectionOpener::Dial);
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 	return ResolveConnectionOpener(
 		answer, IsNatCallbackDial(), IsRendezvousDial(), IsKadRendezvousDial());
 #else
@@ -3537,7 +3561,7 @@ EConnectionOpener CUpDownClient::TakeConnectionOpener()
 #endif
 }
 
-#ifdef AMULE_UTP_TRANSPORT
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 bool CUpDownClient::HasRequestOnSocket() const
 {
 	const uint8 state = GetDownloadState();
@@ -3598,7 +3622,7 @@ void CUpDownClient::ConnectionEstablished()
 	m_failedSourceRoutes = 0;
 	m_refreshedSourceRoutes = 0;
 	m_chainStart.Reset();
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 	m_holePunchFallback.Reset();
 	m_natCallbackHeldBack = false;
 #endif
@@ -3713,7 +3737,7 @@ void CUpDownClient::ConnectionEstablished()
 			SendFileRequest();
 		}
 	}
-#ifdef AMULE_UTP_TRANSPORT
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 	RetryFileRequestAfterUtpSocketSwap(m_fileRequestLostToSocketSwap,
 		m_reqfile != nullptr &&
 			(GetDownloadState() == DS_CONNECTED || GetDownloadState() == DS_ONQUEUE),

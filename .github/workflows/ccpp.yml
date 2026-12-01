@@ -176,13 +176,16 @@ jobs:
         # Release builds without libbfd, as Debian and the Flatpak do, so the addr2line
         # backtrace path is tested too. Debug keeps libbfd. Debug also runs the uTP
         # transport tests under ThreadSanitizer: only that run catches a missing lock.
+        # Debug also builds NAT traversal over QUIC alone, which no other job does.
         include:
           - build_type: Debug
             bfd: YES
             tsan: YES
+            extra_config_flags: -DENABLE_NAT_TRAVERSAL=YES -DENABLE_QUIC=YES
           - build_type: Release
             bfd: NO
             tsan: NO
+            extra_config_flags: ""
     steps:
       - uses: actions/checkout@v7
       - name: restore ccache
@@ -203,6 +206,8 @@ jobs:
           # Exercise grouped numbers and decimal commas in the calculator tests.
           sudo localedef -i en_US -f UTF-8 en_US.UTF-8
           sudo localedef -i it_IT -f UTF-8 it_IT.UTF-8
+      - uses: ./.github/actions/ngtcp2
+        if: matrix.build_type == 'Debug'
       # It seems to run faster without this, but we have to manually list the
       # dependencies abobe.
       #  run: |
@@ -214,7 +219,8 @@ jobs:
             ${{ env.cmake_common_config_flags }} \
             ${{ env.cmake_ubuntu_config_flags }} \
             -DENABLE_BFD=${{ matrix.bfd }} \
-            -DENABLE_TSAN_TESTS=${{ matrix.tsan }}
+            -DENABLE_TSAN_TESTS=${{ matrix.tsan }} \
+            ${{ matrix.extra_config_flags }}
       - name: zero ccache stats
         run: |
           ccache --zero-stats
@@ -247,6 +253,13 @@ jobs:
           cat "$(command -v node)" > /dev/null
           xvfb-run -a ctest ${{ env.ctest_flags }} --timeout 10 -LE '^(slow|integration|reverify)$' &&
           xvfb-run -a ctest ${{ env.ctest_flags }} --timeout 60 -L '^slow$'
+      # The experimental job runs every daemon test. These are the ones whose path depends on
+      # the transports built, here over QUIC alone.
+      - name: run NAT-T integration tests over QUIC alone
+        if: matrix.build_type == 'Debug'
+        run: >-
+          ctest ${{ env.ctest_flags }} --timeout 300 --no-tests=error --parallel 12 -L '^integration$'
+          -R '^(CrossedDialIntegrationTest-quic|KadRendezvousRequesterIntegrationTest|LowIdHolePunchFailIntegrationTest)$'
       # amuleapi_curl_smoke drives these two against a live daemon rather than
       # compiling its own copy, with the media helper amuled finds beside itself.
       # Release only: the smoke times SSE windows, and a Debug daemon makes those flaky.
@@ -281,8 +294,9 @@ jobs:
           retention-days: 1
 
   # The gate-off build is what every other job already covers, because every
-  # experimental switch defaults to OFF. This job is the other half: one Linux
-  # build per switch with it ON, so the code behind it cannot rot unnoticed.
+  # experimental switch defaults to OFF (Ubuntu Debug turns on NAT traversal over QUIC
+  # alone). This job is the other half: one Linux build per switch with it ON, so the
+  # code behind it cannot rot unnoticed.
   #
   # One job for the whole set rather than one per switch. It asks for the set
   # through ENABLE_ALL_EXPERIMENTAL, so CI cost stays flat as switches are

@@ -89,7 +89,7 @@ CClientTCPSocket::CClientTCPSocket(
 		m_remoteip = 0;
 	}
 	m_remoteAddress = CNetworkAddress::FromIPv4NetworkOrderOrAbsent(m_remoteip);
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 	if (in_client != nullptr && in_client->IsRendezvousDial()) {
 		// Server-vouched dials carry a route address separately from peer identity until hello.
 		// The route, not the identity: the hole-punch dial sets no user address before then.
@@ -166,7 +166,7 @@ void CClientTCPSocket::NoteHelloForStatistics()
 	const bool weAreLowId = theApp->serverconnect != nullptr && theApp->serverconnect->IsConnected() &&
 				theApp->serverconnect->IsLowID();
 	m_client->NoteSessionTraffic(weAreLowId && m_client->HasLowID(), GetRemoteAddress().IsIPv6());
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 	// A rendezvous ends on a uTP or QUIC stream, opened by either side.
 	if (HasTransport() && theApp->clientudp != nullptr) {
 		std::array<std::uint8_t, 16> peerHash{};
@@ -311,10 +311,10 @@ void CClientTCPSocket::ResetTimeOutTimer()
 bool CClientTCPSocket::CheckTimeOut()
 {
 	uint64 uTimeout = GetTimeOut();
-#ifdef AMULE_UTP_TRANSPORT
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 	if (m_abandonedAt != 0) {
 		if (::GetTickCount64() - m_abandonedAt > kUtpTieBreakLoserGraceMs) {
-			Disconnect("Lost the uTP hello tie-break");
+			Disconnect("Lost the hello tie-break");
 			return true;
 		}
 		return false;
@@ -404,7 +404,8 @@ void CClientTCPSocket::Disconnect(const wxString &strReason)
 {
 	byConnected = ES_DISCONNECTED;
 	if (m_client) {
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
+#ifdef AMULE_UTP_TRANSPORT
 		// A rendezvous dial whose uTP SYN was never answered goes on over QUIC before it fails.
 		if (NatTTransport::IsUnansweredUtpDial(
 			    HasUtpTransport(), IsUtpInbound(), m_streamConnected) &&
@@ -413,6 +414,7 @@ void CClientTCPSocket::Disconnect(const wxString &strReason)
 			Safe_Delete();
 			return;
 		}
+#endif
 		m_client->RecordNatCallbackDialFailure();
 #endif
 		if (m_client->Disconnected(strReason, true)) {
@@ -442,7 +444,7 @@ void CClientTCPSocket::Safe_Delete()
 	Destroy();
 }
 
-#ifdef AMULE_UTP_TRANSPORT
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 void CClientTCPSocket::AbandonAfterTieBreak()
 {
 	if (m_client) {
@@ -479,7 +481,7 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 			logRemoteClient, "Remote Client: OP_HELLOANSWER from " + m_client->GetFullIP());
 		theStats::AddDownOverheadOther(size);
 		m_client->ProcessHelloAnswer(buffer, size);
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 		if (m_client->IsNatCallbackDial()) {
 			const NatCallback::CallbackFailureKey failureKey =
 				m_client->GetNatCallbackFailureKey();
@@ -605,7 +607,7 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 			return false;
 		}
 
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 		if (m_client->IsNatCallbackDial()) {
 			const NatCallback::CallbackFailureKey failureKey =
 				m_client->GetNatCallbackFailureKey();
@@ -2379,7 +2381,7 @@ bool CClientTCPSocket::PacketReceived(CPacket *packet)
 {
 	bool bResult = false;
 	uint32 uRawSize = packet->GetPacketSize();
-#ifdef AMULE_UTP_TRANSPORT
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 	if (m_abandonedAt != 0) {
 		// Whatever the peer still sends here, it sends again on the stream kept.
 		theStats::AddDownOverheadOther(uRawSize);

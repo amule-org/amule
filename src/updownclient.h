@@ -26,8 +26,9 @@
 #ifndef UPDOWNCLIENT_H
 #define UPDOWNCLIENT_H
 
-// AMULE_UTP_TRANSPORT and AMULE_QUIC_TRANSPORT change this header and are defined only for
-// amule and amuled. A shared library unit would see another layout than the binary it links into.
+// AMULE_UTP_TRANSPORT, AMULE_QUIC_TRANSPORT and AMULE_NAT_TRAVERSAL change this header and are
+// defined only for amule and amuled. A shared library unit would see another layout than the
+// binary it links into.
 #ifdef AMULE_LIBRARY_UNIT
 #error "updownclient.h depends on the amule/amuled transport defines; compile this unit in those targets"
 #endif
@@ -253,25 +254,29 @@ public:
 	//! @a keep slots.
 	NatCallback::ERequestSend SendNatCallbackRequest(uint32 targetId, std::uint32_t keep) const;
 #endif
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 	//! Dials the next NAT-T transport, uTP or QUIC, for a temporary client at the server-announced
 	//! endpoint. Do not mutate any download source: OP_HELLO establishes identity before the
 	//! client list attaches it.
-	bool TryServerVouchedLowIdUtpDial();
+	bool TryNatTDial();
+	//! Whether this rendezvous dial can still go over uTP.
+	bool HasNatTUtpFallback() const;
+#ifdef AMULE_UTP_TRANSPORT
 	//! The uTP SYN of this rendezvous dial, on @a socket, was never answered. True when the dial
 	//! goes on over QUIC.
 	bool UtpDialFailed(CClientTCPSocket *socket);
 	//! A CAPS answer shows that the peer has QUIC but no uTP: drops our unanswered uTP dial for QUIC.
 	void MoveUtpDialToQuic();
+#endif
 	//! Records a failed NAT callback dial: its cooldown, and the reverse request it owes.
 	void RecordNatCallbackDialFailure();
 #endif
 	void ConnectionEstablished();
-#ifdef AMULE_UTP_TRANSPORT
-	//! Whether a uTP tie-break that moves this client to another stream loses a request or a
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
+	//! Whether a hello tie-break that moves this client to another stream loses a request or a
 	//! transfer that went out on the stream given up.
 	bool HasRequestOnSocket() const;
-	//! The uTP tie-break moved this client to another stream: a transfer on the one given up
+	//! The hello tie-break moved this client to another stream: a transfer on the one given up
 	//! ends, and ConnectionEstablished() asks for the file again on the kept one.
 	void NoteFileRequestLostToSocketSwap();
 #endif
@@ -471,7 +476,7 @@ private:
 	//! the request went out; the request limits can hold it back.
 	bool TrySendForeignNatCallbackRequest(unsigned maxTargets = NatCallback::kForeignTargetsPerWindow);
 #endif
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 	// The source's own target dials us, so our request's success is that source's hello.
 	NatCallback::PendingCallbackRequest m_natCallbackRequest;
 	uint64 m_nextForeignNatCallbackRetry = 0;
@@ -1437,18 +1442,22 @@ private:
 	uint8 m_nDownloadState;
 	uint16 m_nPartCount;
 	uint64 m_dwLastAskedTime;
-#ifdef AMULE_UTP_TRANSPORT
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 	bool m_fileRequestLostToSocketSwap = false;
 #endif
 #ifdef AMULE_QUIC_TRANSPORT
 	bool m_skipQuicDial = false;
 #endif
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
+#ifdef AMULE_UTP_TRANSPORT
 	bool StartNatTUtpDial();
+#endif
 #ifdef AMULE_QUIC_TRANSPORT
 	bool StartNatTQuicDial();
+#ifdef AMULE_UTP_TRANSPORT
 	//! Asks the peer for CAPS while our uTP SYN is out.
 	void WatchCapsDuringUtpDial();
+#endif
 #endif
 	//! A rendezvous dial with no transport left.
 	void EndNatTDial(const wxString &reason);

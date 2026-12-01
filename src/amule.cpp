@@ -2541,7 +2541,7 @@ void CamuleApp::OnQuicTimer(CTimerEvent &WXUNUSED(evt))
 
 void CamuleApp::OnPunchTimer(CTimerEvent &WXUNUSED(evt))
 {
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 	if (IsRunning() && clientudp) {
 		clientudp->TickPunchFine();
 	}
@@ -2628,15 +2628,18 @@ void CamuleApp::OnCoreTimer(CTimerEvent &WXUNUSED(evt))
 		StartAmuleApi(false);
 	}
 
-#ifdef AMULE_UTP_TRANSPORT
-	// Unguarded like the queues below: ReinitializeNetwork() always constructs clientudp,
+	// clientudp is unguarded like the queues below: ReinitializeNetwork() always constructs it,
 	// disabled UDP included -- it simply leaves it unopened. A null check here would also
 	// tell the static analyser that the Kad recovery's clientudp->Close() further down can
 	// be reached with a null pointer.
-	clientudp->TickUtp();
-#ifdef ENABLE_NAT_TRAVERSAL
-	serverconnect->ProcessPunchesAndWakes();
+#ifdef AMULE_NAT_TRAVERSAL
+	clientudp->TickNatT();
 #endif
+#ifdef AMULE_UTP_TRANSPORT
+	clientudp->TickUtp();
+#endif
+#ifdef AMULE_NAT_TRAVERSAL
+	serverconnect->ProcessPunchesAndWakes();
 #endif
 #ifdef AMULE_QUIC_TRANSPORT
 	clientudp->TickQuic();
@@ -2676,7 +2679,7 @@ void CamuleApp::OnCoreTimer(CTimerEvent &WXUNUSED(evt))
 		}
 		clientcredits->Process();
 		clientlist->Process();
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 		serverconnect->ProcessLowIdHolePunchDialBacks();
 #endif
 

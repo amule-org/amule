@@ -37,7 +37,7 @@ namespace ECNatTCapabilities
 
 inline bool UtpAvailable()
 {
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT) && !defined(CLIENT_GUI)
+#if defined(AMULE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	return true;
 #else
 	return false;
@@ -46,7 +46,7 @@ inline bool UtpAvailable()
 
 inline bool QuicAvailable()
 {
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_QUIC_TRANSPORT) && !defined(CLIENT_GUI)
+#if defined(AMULE_NAT_TRAVERSAL) && defined(AMULE_QUIC_TRANSPORT)
 	return true;
 #else
 	return false;

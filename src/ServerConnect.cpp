@@ -285,7 +285,7 @@ void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 		sender->SetLoginIPv6(ipv6Login.advertise ? ipv6Login.address : CNetworkAddress::Absent());
 #endif
 #ifdef ENABLE_NAT_TRAVERSAL
-#ifdef AMULE_UTP_TRANSPORT
+#ifdef AMULE_NAT_TRAVERSAL
 		const bool natTraversalOffered =
 			NatServerHolePunch::OffersNatTraversal(true, thePrefs::GetEffectiveUDPPort());
 #else
@@ -860,11 +860,13 @@ void CServerConnect::ResetLowIdHolePunchState()
 	m_lowIdHolePunchPendingRequests = NatServerHolePunch::PendingRequestSet();
 	m_lowIdHolePunchDialBacks = NatServerHolePunch::DialBackSchedule();
 	m_lowIdHolePunchExpectedEndpoints = NatServerHolePunch::ExpectedEndpointRegistry();
-#ifdef AMULE_UTP_TRANSPORT
+#ifdef AMULE_NAT_TRAVERSAL
 	if (theApp->clientudp != nullptr) {
 		theApp->clientudp->ResetServerPunchSchedules();
 		theApp->clientudp->NoteServerSeenUdpIP(0);
+#ifdef AMULE_UTP_TRANSPORT
 		theApp->clientudp->NoteServerSeenUdpPort(0, 0);
+#endif
 	}
 #endif
 	m_pendingWakes = NatServerHolePunch::PendingWakeSet<NatCallback::ForwardedCallback>();
@@ -919,7 +921,7 @@ void CServerConnect::StartWakeKeepalives()
 	m_holePunchKeepaliveBurst.Start(::GetTickCount64());
 }
 
-#ifdef AMULE_UTP_TRANSPORT
+#ifdef AMULE_NAT_TRAVERSAL
 void CServerConnect::ProcessPunchesAndWakes()
 {
 	const std::uint64_t now = ::GetTickCount64();
@@ -990,16 +992,16 @@ void CServerConnect::TrySendLowIdHolePunchKeepalive()
 	if (server == nullptr) {
 		return;
 	}
-#ifdef AMULE_UTP_TRANSPORT
-	const bool lowIdHolePunchUtpAvailable = true;
+#ifdef AMULE_NAT_TRAVERSAL
+	const bool canDial = true;
 #else
-	const bool lowIdHolePunchUtpAvailable = false;
+	const bool canDial = false;
 #endif
 	const NatServerHolePunch::KeepaliveFacts facts{ IsConnected(),
 		server->SupportsLowIdHolePunch(),
 		::IsLowID(GetClientID()),
 		thePrefs::GetEffectiveUDPPort(),
-		lowIdHolePunchUtpAvailable,
+		canDial,
 		IsWakeKeepaliveActive() };
 	if (!NatServerHolePunch::ShouldSendKeepalive(facts)) {
 		return;
