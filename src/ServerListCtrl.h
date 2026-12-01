@@ -151,7 +151,7 @@ private:
 	/// Server removal.
 	void OnRemoveServers(wxCommandEvent &event);
 
-	/// Delete key removes the selected servers; see CMuleDataViewCtrl::OnListKey.
+	/// Delete or Backspace removes the selected servers; see CMuleDataViewCtrl::OnListKey.
 	bool OnListKey(wxKeyEvent &event) override;
 
 	/// Render at this window's current DPI; unknown codes use the shared placeholder.

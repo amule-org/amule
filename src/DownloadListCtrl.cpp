@@ -41,6 +41,7 @@
 #include "FileRenameDialog.h" // Needed for AskNewFileName
 #include "FileLaunch.h"       // Needed for FileLaunch::Open / Reveal
 #include "GuiEvents.h"        // Needed for CoreNotify_*, Notify_DownloadCtrlDoItemSelectionChanged
+#include "ListRemoveKey.h"    // Needed for IsListRemoveKey
 #include "Logger.h"
 #include "MuleBarRenderer.h" // Needed for CBarFillSpec, CBarFillSpan, CMuleBarRenderer
 #include "PartBarLegendUI.h" // Needed for partbar::SourceAvailabilityColour, ToMuleColour
@@ -863,13 +864,12 @@ void CDownloadListCtrl::ShowFileDetailDialog(long row)
 
 bool CDownloadListCtrl::OnListKey(wxKeyEvent &event)
 {
-	switch (event.GetKeyCode()) {
-	case WXK_NUMPAD_DELETE:
-	case WXK_DELETE: {
+	if (IsListRemoveKey(event.GetKeyCode())) {
 		wxCommandEvent evt;
 		OnCancelFile(evt);
 		return true;
 	}
+	switch (event.GetKeyCode()) {
 	case WXK_F2: {
 		const std::vector<wxUIntPtr> selected = GetSelectedItemData();
 		if (selected.size() == 1) {

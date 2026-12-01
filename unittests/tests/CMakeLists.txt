@@ -4008,6 +4008,12 @@ add_test (NAME AppBundleTest COMMAND AppBundleTest)
 target_include_directories (AppBundleTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries (AppBundleTest muleunit mulecommon wxWidgets::BASE)
 
+# Backspace is the main delete key on macOS; the lists must take it like Delete.
+add_executable (ListRemoveKeyTest ListRemoveKeyTest.cpp)
+add_test (NAME ListRemoveKeyTest COMMAND ListRemoveKeyTest)
+target_include_directories (ListRemoveKeyTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries (ListRemoveKeyTest muleunit mulecommon wxWidgets::BASE)
+
 # Event values are untrusted: verify they cannot become additional arguments or
 # shell syntax when passed as positional parameters to a configured shell.
 add_executable (UserEventCommandTest

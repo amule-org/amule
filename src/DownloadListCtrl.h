@@ -178,7 +178,7 @@ private:
 	/// Sets the "Total queue size:" label to the combined size of the shown files.
 	void SetTotalSize(uint64 total);
 
-	/// Delete/F2 key handling; see CMuleDataViewCtrl::OnListKey.
+	/// Delete, Backspace and F2 key handling; see CMuleDataViewCtrl::OnListKey.
 	bool OnListKey(wxKeyEvent &event) override;
 
 	// Event-handlers for files
