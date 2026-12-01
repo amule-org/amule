@@ -457,7 +457,9 @@ without `ENABLE_UTP`, since every rendezvous ends in a uTP dial:
   (`NatServerHolePunch::ShouldRequestLowIdHolePunch()`), at most once per source, and only when
   `thePrefs::GetEffectiveUDPPort()` is nonzero. Up to 8 requests may be pending per server, one
   per target ID; each expires after 30 s or is released by a `0x62` for its target ID. A source
-  whose request found no room is asked again from the download queue's `DS_LOWTOLOWIP` pass;
+  whose request found no room is asked again from the download queue's `DS_LOWTOLOWIP` pass. A
+  source we still hold a connected stream to is asked over that stream and gets no `0x60`, whose
+  `0x61` would be dropped as a duplicate within 10 s of the last;
 - keeping LowID sources: since 0.9.86 ed2k-server sends LowID sources only to a LowID requester with
   NAT traversal (a UDP port in `0xF9`, or `0x1000` or `0x100000` in `CT_SERVER_FLAGS`), and only
   sources that have it too. aMule qualifies through the `0xF9` it sends while `LowIdHolePunch` is

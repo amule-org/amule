@@ -5,27 +5,30 @@
 
 Two real daemons log in to a fake ed2k-server that gives both a LowID, announces the hole punch
 (0x20000) and lists each as the other's source, with its user hash as ed2k-server does. Each shares
-a file and downloads the other's, so each asks the server to punch the other
+two files and downloads the other's first one, so each asks the server to punch the other
 (OP_LOWID_HOLEPUNCH_REQUEST, 0x60). The server answers only once both requests are in, with one
 OP_LOWID_HOLEPUNCH_INFO (0x61) to each: both are requesters, so both dial and two streams cross.
 CClientList::AttachToAlreadyKnown() then has to keep the same stream on both sides.
 
-Three cases:
+Four cases:
 - simultaneous: both 0x61s at once. The SYNs usually cross while both handshakes are open, and each
   side's hello answer decides; a few ms apart, the first hello may decide alone.
 - idle: the second 0x61 once both files went over the first stream, to the daemon with the larger
   user hash. The first dialler keeps its stream when the second one's hello comes.
 - mid_transfer: the second 0x61 while the files are on their way, to the daemon with the smaller
   user hash. Both sides move to the second stream, and both transfers start over on it.
+- second_file: only b downloads, so one stream opens. Once a's first file came over it, b downloads
+  a's second file, which must take the same stream: no new 0x60, no new dial.
 
-In each, a side logs at most one tie-break and, when both do, they keep the same stream. Each side
-ends with one connected, identified client for the other on its only client socket, over the
-transport expected, and every file arrives.
+In the first three, a side logs at most one tie-break and, when both do, they keep the same stream.
+In all four, each side ends with one connected, identified client for the other on its only client
+socket, over the transport expected, and every file arrives.
 
 The second argument picks the transport: utp, or quic with QUIC NAT-T on in both daemons. A QUIC
 dial waits for the peer's CAPS answer, which the peer gives only once a 0x61 named the dialler. So
-over quic, simultaneous crosses two QUIC streams, while in idle and mid_transfer the first dial
-gives up on QUIC and goes over uTP, and the second one is QUIC: a uTP and a QUIC stream cross.
+over quic, simultaneous crosses two QUIC streams and second_file opens one, while in idle and
+mid_transfer the first dial gives up on QUIC and goes over uTP, and the second one is QUIC: a uTP
+and a QUIC stream cross.
 
 The daemons listen on a private non-loopback IPv4: a rendezvous never dials a loopback address.
 """
@@ -71,6 +74,8 @@ CASES = {
     'simultaneous': {'sizes': (300_007, 200_003), 'second': 0.0, 'first': None, 'max_upload': 0},
     'idle': {'sizes': (300_007, 200_003), 'second': 'received', 'first': 'smaller', 'max_upload': 0},
     'mid_transfer': {'sizes': (5_000_011, 4_000_007), 'second': 0.3, 'first': 'larger', 'max_upload': 2000},
+    'second_file': {'sizes': (300_007, 200_003), 'second': 0.0, 'first': None, 'max_upload': 0,
+                    'one_way': True},
 }
 # Past kQuicCapsHoldoffDeadlineMs: the first dial gave up on QUIC, and its uTP transfer still runs.
 QUIC_CASES = {'mid_transfer': {'second': 2.0}}
@@ -79,10 +84,11 @@ QUIC_CASES = {'mid_transfer': {'second': 2.0}}
 def plan(case, transport):
     """The case's setup, with the transports of the first and the second dial."""
     setup = dict(CASES[case])
+    setup.setdefault('one_way', False)
     if transport == 'quic':
         setup.update(QUIC_CASES.get(case, {}))
-    setup['dials'] = ('quic', 'quic') if transport == 'quic' and case == 'simultaneous' else (
-        'utp', transport)
+    both_quic = transport == 'quic' and case in ('simultaneous', 'second_file')
+    setup['dials'] = ('quic', 'quic') if both_quic else ('utp', transport)
     # Both sides move to the second stream only in mid_transfer.
     setup['kept'] = setup['dials'][1] if case == 'mid_transfer' else setup['dials'][0]
     return setup
@@ -114,16 +120,19 @@ class Session:
 class PunchServer:
     """Gives each daemon a LowID and the other as the source of every file, and punches them.
 
-    The 0x61s wait until both daemons asked for each other. With first 'smaller' or 'larger', the
-    daemon with that user hash gets the first one. The second waits for second, an Event, when one
-    is given, else for second seconds. They are 36 bytes, as ed2k-server sends them with the
-    recipient's own UDP endpoint.
+    The 0x61s wait until both daemons asked for each other, unless one_way, which answers each 0x60
+    at once, to its requester and its target. With first 'smaller' or 'larger', the daemon with that
+    user hash gets the first one. The second waits for second, an Event, when one is given, else for
+    second seconds. They are 36 bytes, as ed2k-server sends them with the recipient's own UDP
+    endpoint.
     """
 
-    def __init__(self, address, lowids, first=None, second=0.0):
+    def __init__(self, address, lowids, first=None, second=0.0, one_way=False):
         self.lowids = lowids
         self.first = first
         self.second = second
+        self.one_way = one_way
+        self.punch_requests = 0
         self.sock = socket.socket()
         self.sock.bind((address, 0))
         self.sock.listen(2)
@@ -179,7 +188,13 @@ class PunchServer:
     def punch(self, requester, target_id, udp_port):
         with self.lock:
             requester.udp_port = udp_port
+            self.punch_requests += 1
             self.requests.add((requester.lowid, target_id))
+            if self.one_way:
+                target = self.sessions[target_id]
+                requester.send(OP_LOWID_HOLEPUNCH_INFO, self.info(target, requester))
+                target.send(OP_LOWID_HOLEPUNCH_INFO, self.info(requester, target))
+                return
             if (target_id, requester.lowid) not in self.requests:
                 return
             pair = sorted(self.sessions.values(), key=lambda s: s.hash)
@@ -238,16 +253,17 @@ def number(fields, name):
 
 
 class Node:
-    """One daemon: its directory, ports and the file it shares."""
+    """One daemon: its directory, ports and the files it shares, (name, data)."""
 
     def __init__(self, root, address, size, transport, max_upload):
         self.root = Path(root)
         for name in ('Incoming', 'Temp'):
             (self.root / name).mkdir(parents=True)
         self.ports = free_ports(3, udp_indices=(2,), peer_index=1)
-        self.name = f'{self.root.name}.bin'
-        self.data = os.urandom(size)
-        (self.root / 'Incoming' / self.name).write_bytes(self.data)
+        # The second is smaller than the first, and odd, so the two never share a hash.
+        self.files = [(f'{self.root.name}{n}.bin', os.urandom(size // (n + 1) | 1)) for n in range(2)]
+        for name, data in self.files:
+            (self.root / 'Incoming' / name).write_bytes(data)
         # A vouched dial tries QUIC first when it is on, and uTP otherwise.
         write_amule_conf(self.root, self.ports[0], Address=address, Port=self.ports[1],
                          UDPPort=self.ports[2], ConnectToED2K=1, FilterLanIPs=0, LowIdHolePunch=1,
@@ -257,20 +273,22 @@ class Node:
                                              'Cat_ClientUDPSocket': 1,
                                              'Cat_Local Client Protocol': 1,
                                              'Cat_Remote Client Protocol': 1}})
-        self.proc = self.ec = self.hash = self.user_hash = None
+        self.proc = self.ec = self.hashes = self.user_hash = None
         self.cache = {}
 
     def log(self):
         path = self.root / 'logfile'
         return path.read_text(errors='replace') if path.exists() else ''
 
-    def download(self, other):
-        link = f'ed2k://|file|{other.name}|{len(other.data)}|{other.hash.hex()}|/'
+    def download(self, other, index=0):
+        name, data = other.files[index]
+        link = f'ed2k://|file|{name}|{len(data)}|{other.hashes[name].hex()}|/'
         assert self.ec.call(C['EC_OP_ADD_LINK'], [string(C['EC_TAG_STRING'], link)])[0] == C['EC_OP_NOOP']
 
-    def received(self, other):
-        path = self.root / 'Incoming' / other.name
-        return path.exists() and path.read_bytes() == other.data
+    def received(self, other, index=0):
+        name, data = other.files[index]
+        path = self.root / 'Incoming' / name
+        return path.exists() and path.read_bytes() == data
 
     def peer_clients(self, other):
         return [fields for fields in merge_clients(self.ec, self.cache).values()
@@ -316,7 +334,7 @@ def exchange(a, b, timeout):
     for node, other in ((a, b), (b, a)):
         node.download(other)
     for node, other in ((a, b), (b, a)):
-        wait_for(node.proc, f'{node.root.name} to receive {other.name}',
+        wait_for(node.proc, f'{node.root.name} to receive {other.files[0][0]}',
                  lambda n=node, o=other: n.received(o), timeout)
     return round(time.monotonic() - started, 2)
 
@@ -364,6 +382,28 @@ def check_tie_break(case, setup, early, result):
             assert before and after, result
 
 
+def second_file(server, a, b, setup, timeout):
+    """b downloads a's first file over the one stream it dials, then a's second over that stream."""
+    started = time.monotonic()
+    b.download(a)
+    wait_for(b.proc, f'b to receive {a.files[0][0]}', lambda: b.received(a), timeout)
+    first = time.monotonic()
+    before = {'a': streams(a), 'b': streams(b), 'requests': server.punch_requests}
+    b.download(a, 1)
+    wait_for(b.proc, f'b to receive {a.files[1][0]}', lambda: b.received(a, 1), timeout)
+    result = {'first_s': round(first - started, 2), 'second_s': round(time.monotonic() - first, 2)}
+    wait_settled(a, b, setup['kept'])
+    result.update(a=streams(a), b=streams(b))
+    # One 0x60, b's dial and a's accept, and no tie-break, before the second file and after it.
+    after = {'a': result['a'], 'b': result['b'], 'requests': server.punch_requests}
+    assert before == after, (before, after)
+    assert after['requests'] == 1, after
+    assert after['b']['dialled'] == 1 and sum(after['b']['accepted'].values()) == 0, after
+    assert after['a']['dialled'] == 0 and after['a']['accepted'][setup['kept']] == 1, after
+    assert not after['a']['kept'] and not after['b']['kept'], after
+    return result
+
+
 def run(binary, case='simultaneous', transport='utp', timeout=90, keep=None):
     address = private_address()
     if address is None:
@@ -378,27 +418,30 @@ def run(binary, case='simultaneous', transport='utp', timeout=90, keep=None):
         a, b = nodes
         gate = threading.Event() if setup['second'] == 'received' else None
         server = PunchServer(address, dict(zip((a.ports[1], b.ports[1]), LOWIDS, strict=True)),
-                             setup['first'], gate or setup['second'])
+                             setup['first'], gate or setup['second'], setup['one_way'])
         stack.callback(server.close)
         try:
             for node in nodes:
                 node.proc, node.ec = stack.enter_context(running_daemon(binary, node.root, node.ports))
             for node in nodes:
-                node.hash = wait_shared(node.proc, node.ec, [node.name], 60)[node.name]
+                node.hashes = wait_shared(node.proc, node.ec, [name for name, _ in node.files], 60)
                 assert node.ec.call(C['EC_OP_SERVER_ADD'], [
                     string(C['EC_TAG_SERVER_ADDRESS'], f'{address}:{server.port}')])[0] == C['EC_OP_NOOP']
                 assert node.ec.call(C['EC_OP_SERVER_CONNECT'])[0] == C['EC_OP_NOOP']
             assert server.wait_logins(30), 'the daemons did not both log in'
             for node, lowid in zip(nodes, LOWIDS, strict=True):
                 node.user_hash = server.sessions[lowid].hash
-            result['transfer_s'] = exchange(a, b, timeout)
-            if gate is not None:
-                gate.set()
-            wait_streams(a, b, timeout)
-            wait_settled(a, b, setup['kept'])
-            result.update(a=streams(a), b=streams(b))
-            early = 'a' if (a.user_hash < b.user_hash) == (setup['first'] == 'smaller') else 'b'
-            check_tie_break(case, setup, result[early], result)
+            if setup['one_way']:
+                result.update(second_file(server, a, b, setup, timeout))
+            else:
+                result['transfer_s'] = exchange(a, b, timeout)
+                if gate is not None:
+                    gate.set()
+                wait_streams(a, b, timeout)
+                wait_settled(a, b, setup['kept'])
+                result.update(a=streams(a), b=streams(b))
+                early = 'a' if (a.user_hash < b.user_hash) == (setup['first'] == 'smaller') else 'b'
+                check_tie_break(case, setup, result[early], result)
         except BaseException:
             if a.user_hash and b.user_hash:
                 result.update(a=streams(a), b=streams(b))
