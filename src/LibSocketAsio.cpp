@@ -1888,9 +1888,7 @@ public:
 			post(m_strand, [self]() { self->StartAccept(); });
 			AddDebugLogLineF(logAsio, "AcceptWith: ok, getting another socket in background");
 		} else {
-			// we got another socket right away
-			// it is already true, but this improves readability
-			m_socketAvailable.store(true, std::memory_order_release);
+			// we got another socket right away; m_socketAvailable stays true
 			AddDebugLogLineF(logAsio, "AcceptWith: ok, another socket is available");
 			// aMule actually doesn't need a notification as it polls the listen socket.
 			CLibSocketServer *w = m_libSocketServer.load(std::memory_order_acquire);
