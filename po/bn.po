@@ -5500,6 +5500,18 @@ msgid "Never"
 msgstr "কখনো না"
 
 #: src/muuli_wdr.cpp
+msgid "NAT traversal"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+msgid "Preferred transport:"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+msgid "The other transport is tried when the first one fails."
+msgstr ""
+
+#: src/muuli_wdr.cpp
 msgid "Remove dead server after"
 msgstr "এর পরে মৃত সার্ভার সরান"
 
