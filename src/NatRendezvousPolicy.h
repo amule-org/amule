@@ -189,6 +189,10 @@ constexpr std::uint64_t kRequesterFallbackDialMs = 3 * 1000;
 // Without a punch, each known endpoint is dialled in turn, this long apart: the hinted one first,
 // then the record's, then the ones earlier records named.
 constexpr std::uint64_t kRequesterFallbackStepMs = 5 * 1000;
+// A type 6 source is asked directly, as eMuleQt's DirectUdpNatPath does: three requests 2 s apart,
+// and a dial to its Kad endpoint after 1 s. Attempt, cooldown and slots are the buddy path's.
+constexpr std::uint64_t kDirectRequesterSendIntervalMs = 2 * 1000;
+constexpr std::uint64_t kDirectRequesterFallbackDialMs = 1 * 1000;
 constexpr std::uint64_t kRequesterAttemptMs = 45 * 1000;
 constexpr std::uint64_t kRequesterCooldownMs = 10 * 60 * 1000;
 // A full set refuses a new attempt rather than drop one whose expiry would start its cooldown.
@@ -241,6 +245,21 @@ struct SKadRendezvousTarget
 	KadRendezvousHash fileHash{};
 	// Endpoints earlier records named: punched too, and a punch from one is the target's.
 	std::vector<SKadEndpoint> former{};
+	// A type 6 source asked with OP_DIRECTCALLBACKREQ: no buddy, every send goes to the target.
+	bool direct = false;
+	// The NAT-T bits (0x80 uTP, 0x40 QUIC) that direct request declares: the ones we share.
+	std::uint8_t sharedTransports = 0;
+	// The direct request goes out obfuscated, keyed with the target's hash.
+	bool obfuscate = false;
+
+	std::uint64_t SendIntervalMs() const
+	{
+		return direct ? kDirectRequesterSendIntervalMs : kRequesterSendIntervalMs;
+	}
+	std::uint64_t FallbackDialMs() const
+	{
+		return direct ? kDirectRequesterFallbackDialMs : kRequesterFallbackDialMs;
+	}
 
 	bool Names(std::uint32_t atIP, std::uint16_t atPort) const
 	{
@@ -303,7 +322,7 @@ public:
 		SAttempt attempt;
 		attempt.target = target;
 		attempt.startedAt = now;
-		attempt.nextFallbackAt = now + kRequesterFallbackDialMs;
+		attempt.nextFallbackAt = now + target.FallbackDialMs();
 		m_attempts.push_back(attempt);
 		return true;
 	}
@@ -322,7 +341,7 @@ public:
 			}
 			if (!it->punched) {
 				const std::size_t sendsDue = std::min<std::size_t>(
-					kRequesterSends, elapsed / kRequesterSendIntervalMs + 1);
+					kRequesterSends, elapsed / it->target.SendIntervalMs() + 1);
 				if (sendsDue > it->sends) {
 					due.push_back(
 						{ SKadRendezvousAction::Send, it->target, it->sends > 0 });
@@ -379,7 +398,8 @@ public:
 	{
 		const auto match =
 			std::find_if(m_attempts.begin(), m_attempts.end(), [&](const SAttempt &attempt) {
-				return attempt.target.hash == hash && attempt.target.buddyIP == buddyIP &&
+				return !attempt.target.direct && attempt.target.hash == hash &&
+				       attempt.target.buddyIP == buddyIP &&
 				       attempt.target.buddyPort == buddyPort &&
 				       attempt.target.buddyID == buddyID &&
 				       attempt.target.fileHash == fileHash;
@@ -395,21 +415,24 @@ public:
 		target.udpPort = hinted.port;
 		// The hinted endpoint is the next fallback dial, at once once the first is due.
 		match->nextFallbackAt = std::max(
-			match->startedAt + kRequesterFallbackDialMs, std::min(match->nextFallbackAt, now));
+			match->startedAt + target.FallbackDialMs(), std::min(match->nextFallbackAt, now));
 		return target;
 	}
 
-	bool Complete(std::uint32_t ip, const KadRendezvousHash &hash)
+	//! The target of the attempt a verified hello from @a ip ends, so the caller counts it under
+	//! the path it took; nullopt when none is in flight.
+	std::optional<SKadRendezvousTarget> Complete(std::uint32_t ip, const KadRendezvousHash &hash)
 	{
 		const auto match =
 			std::find_if(m_attempts.begin(), m_attempts.end(), [&](const SAttempt &attempt) {
 				return attempt.target.AtAddress(ip) && attempt.target.hash == hash;
 			});
 		if (match == m_attempts.end()) {
-			return false;
+			return std::nullopt;
 		}
+		const SKadRendezvousTarget target = match->target;
 		m_attempts.erase(match);
-		return true;
+		return target;
 	}
 
 	// An OP_FILENOTFOUND from an attempt's target: it read our 0xA0 as a reask. Nullopt when no
@@ -421,7 +444,9 @@ public:
 		const std::optional<KadRendezvousHash> &knownSender = std::nullopt)
 	{
 		const auto match = Find(ip, port);
-		if (match == m_attempts.end() || (knownSender && *knownSender != match->target.hash)) {
+		// Only the buddy path sends a reask that this answers.
+		if (match == m_attempts.end() || match->target.direct ||
+			(knownSender && *knownSender != match->target.hash)) {
 			return std::nullopt;
 		}
 		const SKadRendezvousTarget target = match->target;

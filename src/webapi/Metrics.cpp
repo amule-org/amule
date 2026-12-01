@@ -376,6 +376,19 @@ std::string SerializeMetrics(const MetricsSnapshot &snapshot, const std::string 
 			"{result=\"no_shared_transport\"}");
 		w.Sample("natt_direct_served_total", d.accepted, "{result=\"accepted\"}");
 		w.Sample("natt_direct_served_total", d.connected, "{result=\"connected\"}");
+		const auto &r = k.natt_direct_requested;
+		w.Family("natt_direct_requested_total",
+			"Direct NAT-T requests we sent Kad type 6 sources, by how each attempt went.",
+			"counter");
+		w.Sample("natt_direct_requested_total", r.started, "{result=\"started\"}");
+		w.Sample("natt_direct_requested_total", r.punched, "{result=\"punched\"}");
+		w.Sample("natt_direct_requested_total", r.fallback_dials, "{result=\"fallback_dials\"}");
+		w.Sample("natt_direct_requested_total", r.connected, "{result=\"connected\"}");
+		w.Sample("natt_direct_requested_total", r.timed_out, "{result=\"timed_out\"}");
+		w.Family("natt_direct_requests_sent_total",
+			"OP_DIRECTCALLBACKREQ datagrams sent for those attempts, up to three each.",
+			"counter");
+		w.Sample("natt_direct_requests_sent_total", r.sent, "");
 		w.Family("kad_buddy_own_seconds_total",
 			"Time a buddy was needed, missing while needed, or connected.",
 			"counter");

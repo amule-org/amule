@@ -142,6 +142,8 @@ std::string ContactRouteName(std::uint8_t packed)
 		return "server_hole_punch";
 	case EContactRouteReport::NatCallback:
 		return "nat_callback";
+	case EContactRouteReport::DirectNatT:
+		return "direct_natt";
 	case EContactRouteReport::None:
 		break;
 	}
@@ -1752,6 +1754,13 @@ void ParseKadFromPacket(const CECPacket *resp, KadSnapshot &out)
 			get(EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_NO_SHARED_TRANSPORT);
 		out.natt_direct_served.accepted = get(EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_ACCEPTED);
 		out.natt_direct_served.connected = get(EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_CONNECTED);
+		out.natt_direct_requested.started = get(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_STARTED);
+		out.natt_direct_requested.sent = get(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_SENT);
+		out.natt_direct_requested.punched = get(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_PUNCHED);
+		out.natt_direct_requested.fallback_dials =
+			get(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_FALLBACK_DIALS);
+		out.natt_direct_requested.connected = get(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_CONNECTED);
+		out.natt_direct_requested.timed_out = get(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_TIMED_OUT);
 		out.has_buddy_counters = true;
 	}
 }

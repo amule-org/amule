@@ -1543,9 +1543,31 @@ bool CClientUDPSocket::StartKadRendezvous(const NatRendezvous::SKadRendezvousTar
 				Uint32_16toStringIP_Port(target.ip, target.udpPort) %
 				static_cast<unsigned>(target.former.size()));
 	}
-	++theApp->clientlist->GetBuddyStats().own.requestedRendezvous.started;
+	if (target.direct) {
+		++m_directRequestedStats.started;
+	} else {
+		++theApp->clientlist->GetBuddyStats().own.requestedRendezvous.started;
+	}
 	TickKadRendezvous(now);
 	return true;
+}
+
+void CClientUDPSocket::SendDirectNatTRequest(const NatRendezvous::SKadRendezvousTarget &target)
+{
+	// The stock OP_DIRECTCALLBACKREQ layout; the shared NAT-T bits ask for a punch, not a TCP
+	// dial-back (eMuleQt "Direct UDP").
+	CMemFile data;
+	data.WriteUInt16(thePrefs::GetPort());
+	data.WriteHash(thePrefs::GetUserHash());
+	data.WriteUInt8(DirectNatT::DirectRequestOptions(
+		Kademlia::CPrefs::GetMyConnectOptions(true, false), target.sharedTransports));
+	AddDebugLogLineN(logClientUDP,
+		CFormat("Client UDP socket: send OP_DIRECTCALLBACKREQ with NAT-T 0x%02x to %s") %
+			target.sharedTransports % Uint32_16toStringIP_Port(target.ip, target.udpPort));
+	CPacket *packet = new CPacket(data, OP_EMULEPROT, OP_DIRECTCALLBACKREQ);
+	theStats::AddUpOverheadOther(packet->GetPacketSize());
+	SendPacket(packet, target.ip, target.udpPort, target.obfuscate, target.hash.data(), false, 0);
+	++m_directRequestedStats.sent;
 }
 
 void CClientUDPSocket::TickKadRendezvous(uint64 now)
@@ -1554,6 +1576,13 @@ void CClientUDPSocket::TickKadRendezvous(uint64 now)
 		const NatRendezvous::SKadRendezvousTarget &target = action.target;
 		switch (action.kind) {
 		case NatRendezvous::SKadRendezvousAction::Send: {
+			if (target.direct) {
+				SendDirectNatTRequest(target);
+				if (action.repeat) {
+					HoldPunches(target.ip, target.udpPort, now, true);
+				}
+				break;
+			}
 			const uint8_t localTransports = ServedNatTTransports();
 			const std::vector<std::uint8_t> envelope = NatRendezvous::BuildRendezvousEnvelope(
 				target.buddyID,
@@ -1593,13 +1622,21 @@ void CClientUDPSocket::TickKadRendezvous(uint64 now)
 				target.udpPort,
 				NatPunch::VouchedPeer{ target.hash, std::nullopt },
 				true);
-			++theApp->clientlist->GetBuddyStats().own.requestedRendezvous.fallbackDials;
+			if (target.direct) {
+				++m_directRequestedStats.fallbackDials;
+			} else {
+				++theApp->clientlist->GetBuddyStats().own.requestedRendezvous.fallbackDials;
+			}
 			break;
 		case NatRendezvous::SKadRendezvousAction::Expired:
 			AddDebugLogLineN(logClientUDP,
 				"Rendezvous for " + Uint32_16toStringIP_Port(target.ip, target.udpPort) +
 					" timed out");
-			++theApp->clientlist->GetBuddyStats().own.requestedRendezvous.timedOut;
+			if (target.direct) {
+				++m_directRequestedStats.timedOut;
+			} else {
+				++theApp->clientlist->GetBuddyStats().own.requestedRendezvous.timedOut;
+			}
 			break;
 		}
 	}
@@ -1893,8 +1930,12 @@ bool CClientUDPSocket::NoteRendezvousHello(uint32 ip, const std::array<std::uint
 	NatPunch::IPv4 peer{};
 	PokeUInt32(peer.data(), ip);
 	m_punchSchedules.CancelPeer(peer, peerHash);
-	if (m_kadRendezvousRequests.Complete(ip, peerHash)) {
-		++theApp->clientlist->GetBuddyStats().own.requestedRendezvous.connected;
+	if (const auto done = m_kadRendezvousRequests.Complete(ip, peerHash)) {
+		if (done->direct) {
+			++m_directRequestedStats.connected;
+		} else {
+			++theApp->clientlist->GetBuddyStats().own.requestedRendezvous.connected;
+		}
 		return true;
 	}
 	const std::optional<NatPunch::RendezvousPath> path =
@@ -2189,7 +2230,11 @@ void CClientUDPSocket::HandleHolePunch(uint32 host, uint16 port)
 			port,
 			NatPunch::VouchedPeer{ target->hash, std::nullopt },
 			true);
-		++theApp->clientlist->GetBuddyStats().own.requestedRendezvous.punched;
+		if (target->direct) {
+			++m_directRequestedStats.punched;
+		} else {
+			++theApp->clientlist->GetBuddyStats().own.requestedRendezvous.punched;
+		}
 		return;
 	}
 	CServerConnect *connect = theApp->serverconnect;

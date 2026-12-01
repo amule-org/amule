@@ -2398,6 +2398,18 @@ TEST(Refresher, ClientDetailFieldsDecode)
 	ASSERT_TRUE(!it3->second.has_credit_ratio);
 }
 
+// The direct request to a type 6 source has a contact route token of its own.
+TEST(Refresher, ContactRouteNameNamesTheDirectNatTRequest)
+{
+	ASSERT_EQUALS(std::string("direct_natt"),
+		webapi::ContactRouteName(
+			PackContactRoute(EContactRouteReport::DirectNatT, false, false, false, false)));
+	ASSERT_EQUALS(std::string("kad_buddy"),
+		webapi::ContactRouteName(
+			PackContactRoute(EContactRouteReport::KadBuddy, false, false, false, false)));
+	ASSERT_TRUE(webapi::ContactRouteName(0).empty());
+}
+
 // Every connection route has its own token, and one this build does not know reads as none.
 TEST(Refresher, ConnectionRouteNameMapsEveryRoute)
 {
@@ -3685,6 +3697,15 @@ TEST(Refresher, KadBuddyCountersAreParsedFromTheirContainer)
 		EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_NO_SHARED_TRANSPORT, static_cast<std::uint32_t>(14)));
 	buddy.AddTag(CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_ACCEPTED, static_cast<std::uint32_t>(15)));
 	buddy.AddTag(CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_CONNECTED, static_cast<std::uint32_t>(16)));
+	buddy.AddTag(CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_STARTED, static_cast<std::uint32_t>(17)));
+	buddy.AddTag(CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_SENT, static_cast<std::uint32_t>(18)));
+	buddy.AddTag(CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_PUNCHED, static_cast<std::uint32_t>(19)));
+	buddy.AddTag(CECTag(
+		EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_FALLBACK_DIALS, static_cast<std::uint32_t>(20)));
+	buddy.AddTag(
+		CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_CONNECTED, static_cast<std::uint32_t>(21)));
+	buddy.AddTag(
+		CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_TIMED_OUT, static_cast<std::uint32_t>(22)));
 	resp.AddTag(buddy);
 
 	KadSnapshot out;
@@ -3712,6 +3733,12 @@ TEST(Refresher, KadBuddyCountersAreParsedFromTheirContainer)
 	ASSERT_EQUALS(std::uint64_t(14), out.natt_direct_served.no_shared_transport);
 	ASSERT_EQUALS(std::uint64_t(15), out.natt_direct_served.accepted);
 	ASSERT_EQUALS(std::uint64_t(16), out.natt_direct_served.connected);
+	ASSERT_EQUALS(std::uint64_t(17), out.natt_direct_requested.started);
+	ASSERT_EQUALS(std::uint64_t(18), out.natt_direct_requested.sent);
+	ASSERT_EQUALS(std::uint64_t(19), out.natt_direct_requested.punched);
+	ASSERT_EQUALS(std::uint64_t(20), out.natt_direct_requested.fallback_dials);
+	ASSERT_EQUALS(std::uint64_t(21), out.natt_direct_requested.connected);
+	ASSERT_EQUALS(std::uint64_t(22), out.natt_direct_requested.timed_out);
 	// A counter the daemon did not send reads as zero, not as garbage.
 	ASSERT_EQUALS(std::uint64_t(0), out.buddy_own.search_count);
 }

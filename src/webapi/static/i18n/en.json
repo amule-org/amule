@@ -809,6 +809,7 @@
   "downloads_peer_route_foreign_nat_callback": "the source's own server",
   "downloads_peer_route_server_hole_punch": "a server hole punch",
   "downloads_peer_route_nat_callback": "a NAT callback",
+  "downloads_peer_route_direct_natt": "a direct NAT-T request",
   "downloads_peer_conn_dial": "Direct",
   "downloads_peer_conn_inbound": "Incoming",
   "downloads_peer_conn_server_callback": "Server callback",

@@ -96,3 +96,29 @@ TEST(DirectNatTPolicy, TheCountersFollowTheDecision)
 	ASSERT_EQUALS(0, stats.accepted);
 	ASSERT_EQUALS(0, stats.connected);
 }
+
+// A firewalled requester keeps a type 6 record only when the source declares a NAT-T transport we
+// serve: the stock direct callback would make it dial our TCP, which nothing reaches.
+TEST(DirectNatTPolicy, AFirewalledRequesterKeepsAType6SourceOnlyWithASharedTransport)
+{
+	const uint8_t callback = 0x08;
+	ASSERT_TRUE(KeepsType6WhileFirewalled(callback | kQuic, kUtp | kQuic));
+	ASSERT_TRUE(KeepsType6WhileFirewalled(0x03 | callback | kUtp, kUtp));
+	ASSERT_FALSE(KeepsType6WhileFirewalled(callback | kUtp, kQuic));
+	ASSERT_FALSE(KeepsType6WhileFirewalled(callback, kUtp | kQuic));
+	ASSERT_FALSE(KeepsType6WhileFirewalled(callback | kQuic, 0));
+	// No direct callback flag: not a usable type 6 record at all.
+	ASSERT_FALSE(KeepsType6WhileFirewalled(kUtp | kQuic, kUtp | kQuic));
+}
+
+// Our OP_DIRECTCALLBACKREQ declares only the transports we share with the source, next to our
+// crypt bits: the source arms exactly what it reads there.
+TEST(DirectNatTPolicy, OurDirectRequestDeclaresTheSharedTransports)
+{
+	ASSERT_EQUALS(0x40, SharedDirectTransports(0x08 | kQuic, kUtp | kQuic));
+	ASSERT_EQUALS(0xC0, SharedDirectTransports(kUtp | kQuic | 0x0B, kUtp | kQuic));
+	ASSERT_EQUALS(0x00, SharedDirectTransports(kUtp, kQuic));
+	ASSERT_EQUALS(0x0B | 0x40, DirectRequestOptions(0x0B, 0x40));
+	// Only the transport bits are taken from the shared set.
+	ASSERT_EQUALS(0x03 | 0x80, DirectRequestOptions(0x03, 0x80 | 0x0C));
+}

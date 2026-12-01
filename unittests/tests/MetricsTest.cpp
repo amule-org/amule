@@ -170,6 +170,12 @@ TEST(Metrics, KadBuddyCountersNeedTheirSnapshotFlags)
 	s.kad.natt_direct_served.no_shared_transport = 2;
 	s.kad.natt_direct_served.accepted = 5;
 	s.kad.natt_direct_served.connected = 4;
+	s.kad.natt_direct_requested.started = 8;
+	s.kad.natt_direct_requested.sent = 21;
+	s.kad.natt_direct_requested.punched = 6;
+	s.kad.natt_direct_requested.fallback_dials = 3;
+	s.kad.natt_direct_requested.connected = 5;
+	s.kad.natt_direct_requested.timed_out = 2;
 	text = SerializeMetrics(s, "test");
 	ASSERT_TRUE(text.find("amule_kad_buddies_served 1\n") != std::string::npos);
 	ASSERT_TRUE(text.find("amule_kad_buddies_served_limit 1\n") != std::string::npos);
@@ -200,6 +206,16 @@ TEST(Metrics, KadBuddyCountersNeedTheirSnapshotFlags)
 		text.find("amule_natt_direct_served_total{result=\"accepted\"} 5\n") != std::string::npos);
 	ASSERT_TRUE(
 		text.find("amule_natt_direct_served_total{result=\"connected\"} 4\n") != std::string::npos);
+	ASSERT_TRUE(text.find("# TYPE amule_natt_direct_requested_total counter\n") != std::string::npos);
+	for (const char *sample : { "{result=\"started\"} 8\n",
+		     "{result=\"punched\"} 6\n",
+		     "{result=\"fallback_dials\"} 3\n",
+		     "{result=\"connected\"} 5\n",
+		     "{result=\"timed_out\"} 2\n" }) {
+		ASSERT_TRUE(text.find(std::string("amule_natt_direct_requested_total") + sample) !=
+			    std::string::npos);
+	}
+	ASSERT_TRUE(text.find("amule_natt_direct_requests_sent_total 21\n") != std::string::npos);
 }
 
 TEST(Metrics, ConnectedNetworkGatesExposeRealZeroValues)

@@ -7172,7 +7172,7 @@ void WriteKadBuddyCounters(CJsonWriter &w, const webapi::KadSnapshot &k)
 	}
 }
 
-// natt.direct.served; null from a daemon that does not report counters.
+// natt.direct.served and natt.direct.requested; null from a daemon that does not report counters.
 void WriteNattCounters(CJsonWriter &w, const webapi::KadSnapshot &k)
 {
 	w.Key("natt");
@@ -7194,6 +7194,16 @@ void WriteNattCounters(CJsonWriter &w, const webapi::KadSnapshot &k)
 	count("no_shared_transport", s.no_shared_transport);
 	count("accepted", s.accepted);
 	count("connected", s.connected);
+	w.EndObject();
+	const webapi::NattDirectRequestedSnapshot &r = k.natt_direct_requested;
+	w.Key("requested");
+	w.BeginObject();
+	count("started", r.started);
+	count("sent", r.sent);
+	count("punched", r.punched);
+	count("fallback_dials", r.fallback_dials);
+	count("connected", r.connected);
+	count("timed_out", r.timed_out);
 	w.EndObject();
 	w.EndObject();
 	w.EndObject();

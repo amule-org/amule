@@ -1502,6 +1502,14 @@ static CECEmptyTag MakeKadBuddyTag()
 			EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_NO_SHARED_TRANSPORT, direct.noSharedTransport));
 		tag.AddTag(CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_ACCEPTED, direct.accepted));
 		tag.AddTag(CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_CONNECTED, direct.connected));
+		const DirectNatT::SRequestedStats &requested = theApp->clientudp->DirectRequestedStats();
+		tag.AddTag(CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_STARTED, requested.started));
+		tag.AddTag(CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_SENT, requested.sent));
+		tag.AddTag(CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_PUNCHED, requested.punched));
+		tag.AddTag(CECTag(
+			EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_FALLBACK_DIALS, requested.fallbackDials));
+		tag.AddTag(CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_CONNECTED, requested.connected));
+		tag.AddTag(CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_TIMED_OUT, requested.timedOut));
 	}
 	tag.AddTag(CECTag(EC_TAG_KAD_BUDDY_OWN_NEEDED_SECONDS, own.neededMs / 1000));
 	tag.AddTag(CECTag(EC_TAG_KAD_BUDDY_OWN_MISSING_SECONDS, own.withoutBuddyMs / 1000));
