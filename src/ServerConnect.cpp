@@ -292,8 +292,8 @@ void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 #else
 		const bool lowIdHolePunchUtpAvailable = false;
 #endif
-		if (NatServerHolePunch::ShouldAdvertiseUdpPorts(
-			    thePrefs::IsLowIdHolePunchEnabled(), lowIdHolePunchUtpAvailable)) {
+		// Do not enrol a build that cannot serve the uTP connection after the punch.
+		if (lowIdHolePunchUtpAvailable) {
 			tagcount++;
 		}
 #endif
@@ -329,20 +329,15 @@ void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 
 		uint32 dwNatTraversalFlags = 0;
 #ifdef ENABLE_NAT_TRAVERSAL
-		// Opt in to the NAT callback: behind both the build switch and the runtime
-		// setting, so ENABLE_ALL_EXPERIMENTAL alone cannot enrol a build on a live server.
-		if (thePrefs::IsNatCallbackEnabled()) {
-			dwNatTraversalFlags = SRVCAP_NAT_CALLBACK;
-		}
+		// Opt in to the NAT callback.
+		dwNatTraversalFlags = SRVCAP_NAT_CALLBACK;
+		// The wake keepalive's 0x1000 enrols us for 0x37 forwards, which only the NAT callback path
+		// serves, and the punch that follows needs uTP.
 #ifdef AMULE_UTP_TRANSPORT
-		const bool holePunchUtpAvailable = true;
+		m_announcedWakeKeepalive = true;
 #else
-		const bool holePunchUtpAvailable = false;
+		m_announcedWakeKeepalive = false;
 #endif
-		m_announcedWakeKeepalive =
-			NatServerHolePunch::ShouldAnnounceWakeKeepalive(thePrefs::IsLowIdHolePunchEnabled(),
-				thePrefs::IsNatCallbackEnabled(),
-				holePunchUtpAvailable);
 		if (m_announcedWakeKeepalive) {
 			dwNatTraversalFlags |= SRVCAP_WAKE_KEEPALIVE;
 		}
@@ -371,8 +366,7 @@ void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 		}
 #endif
 #ifdef ENABLE_NAT_TRAVERSAL
-		if (NatServerHolePunch::ShouldAdvertiseUdpPorts(
-			    thePrefs::IsLowIdHolePunchEnabled(), lowIdHolePunchUtpAvailable)) {
+		if (lowIdHolePunchUtpAvailable) {
 			// CT_EMULE_UDPPORTS (0xF9): high 16 bits Kad UDP port, low 16 bits client UDP port.
 			// aMule shares one UDP socket for both.
 			const uint16 udpPort = thePrefs::GetEffectiveUDPPort();
@@ -1007,8 +1001,7 @@ void CServerConnect::TrySendLowIdHolePunchKeepalive()
 #else
 	const bool lowIdHolePunchUtpAvailable = false;
 #endif
-	const NatServerHolePunch::KeepaliveFacts facts{ thePrefs::IsLowIdHolePunchEnabled(),
-		IsConnected(),
+	const NatServerHolePunch::KeepaliveFacts facts{ IsConnected(),
 		server->SupportsLowIdHolePunch(),
 		::IsLowID(GetClientID()),
 		thePrefs::GetEffectiveUDPPort(),

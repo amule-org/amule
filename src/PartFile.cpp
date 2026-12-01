@@ -2018,7 +2018,6 @@ bool ShouldKeepNatTraversalSource([[maybe_unused]] uint32 serverip,
 	natCallbackFacts.sourceServerIsOurCurrentServer = sourceServerIsOurCurrentServer;
 	natCallbackFacts.weAreLowId = weAreLowId;
 	natCallbackFacts.serverCallbackCapable = current != nullptr && current->IsNatCallbackActive();
-	natCallbackFacts.settingEnabled = thePrefs::IsNatCallbackEnabled();
 
 #ifdef AMULE_UTP_TRANSPORT
 	const bool utpAvailable = true;
@@ -2030,9 +2029,7 @@ bool ShouldKeepNatTraversalSource([[maybe_unused]] uint32 serverip,
 	holePunchFacts.sourceServerIsOurCurrentServer = sourceServerIsOurCurrentServer;
 	holePunchFacts.weAreLowId = weAreLowId;
 	holePunchFacts.serverAnnouncesHolePunch = current != nullptr && current->SupportsLowIdHolePunch();
-	holePunchFacts.settingEnabled = thePrefs::IsLowIdHolePunchEnabled();
-	holePunchFacts.wakeKeepaliveAnnounced = NatServerHolePunch::ShouldAnnounceWakeKeepalive(
-		thePrefs::IsLowIdHolePunchEnabled(), thePrefs::IsNatCallbackEnabled(), utpAvailable);
+	holePunchFacts.wakeKeepaliveAnnounced = utpAvailable;
 	holePunchFacts.sourceServerTakesForeignCallback =
 		!sourceServerIsOurCurrentServer && holePunchFacts.wakeKeepaliveAnnounced &&
 		theApp->serverconnect->ForeignCallbackServer(serverip, serverport) != nullptr;

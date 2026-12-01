@@ -88,6 +88,8 @@ public:
 	//! Hands this peer's obfuscation preference and hash to an attached stream.
 	void ApplyUtpCryptParameters();
 	bool HasUtpTransport() const { return HasTransport() && GetTransport()->IsUtp(); }
+	//! The stream got as far as connecting: a dial's SYN was answered.
+	bool HasStreamConnected() const { return m_streamConnected; }
 	bool IsUtpInbound() const;
 	//! uTP or QUIC.
 	bool IsTransportInbound() const { return HasTransport() && GetTransport()->IsInbound(); }
@@ -166,6 +168,7 @@ private:
 #ifdef AMULE_UTP_TRANSPORT
 	SUtpIncomingSynWinner m_utpIncomingSynWinner;
 	uint64 m_abandonedAt = 0;
+	bool m_streamConnected = false;
 #endif
 
 	bool ProcessPacket(const uint8_t *packet, uint32 size, uint8 opcode);

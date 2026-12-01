@@ -117,8 +117,7 @@ def run(binary):
             (root / name).mkdir()
         ports = free_ports(3, udp_indices=(2,), peer_index=1)
         write_amule_conf(root, ports[0], Port=ports[1], UDPPort=ports[2], ConnectToED2K=1,
-                         FilterLanIPs=0, LowIdHolePunch=1, NatCallback=1,
-                         VerboseDebug=1, VerboseDebugLogfile=1,
+                         FilterLanIPs=0, VerboseDebug=1, VerboseDebugLogfile=1,
                          sections={'Debug': {'Cat_ED2k Client': 1, 'Cat_Servers': 1}})
         server = FakeServer()
         log = root / 'logfile'

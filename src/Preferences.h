@@ -909,22 +909,9 @@ public:
 	static uint32 GetKadUDPKey() { return s_dwKadUDPKey; }
 	static uint8 GetCryptTCPPaddingLength() { return s_byCryptTCPPaddingLength; }
 
-#ifdef AMULE_QUIC_TRANSPORT
-	// Runtime opt-in for QUIC NAT traversal: gates QUIC NAT-T probes, dials,
-	// capability advertisements and answers. amule.conf-only, off by default --
-	// no widget, no EC tag. Independent from the legacy server-coordinated NAT settings.
-	static bool IsQuicNatTEnabled() { return s_QuicNatTEnabled; }
-#endif
-
 #ifdef ENABLE_NAT_TRAVERSAL
-	// Runtime opt-in for the NAT callback: gates the login opt-in, the
-	// OP_NAT_CALLBACKREQUEST send and keeping LowID server sources. amule.conf-only, off by
-	// default -- no widget, no EC tag.
-	static bool IsNatCallbackEnabled() { return s_NatCallbackEnabled; }
-	// Runtime opt-in for ed2k-server's LowID hole punch: gates the CT_EMULE_UDPPORTS login tag,
-	// the OP_NATT_KEEPALIVE send, the OP_LOWID_HOLEPUNCH_REQUEST send and keeping LowID
-	// server sources from such a server. amule.conf-only, off by default -- no widget, no EC tag.
-	static bool IsLowIdHolePunchEnabled() { return s_LowIdHolePunchEnabled; }
+	// Which NAT-T transport a rendezvous dial tries first (NatTPreferredTransport, 1 = uTP).
+	static bool IsUtpPreferredForNatT() { return s_natTPreferredTransport == 1; }
 #endif
 	// Our Kad buddy pointer (#2513): the pointer record and the `bpv` marker on our type 3/5
 	// records. amule.conf-only, on by default -- no widget, no EC tag. Temporary: the key goes
@@ -1300,12 +1287,8 @@ protected:
 	static bool s_bCryptLayerRequested;
 	static uint32 s_dwKadUDPKey;
 	static uint8 s_byCryptTCPPaddingLength;
-#ifdef AMULE_QUIC_TRANSPORT
-	static bool s_QuicNatTEnabled;
-#endif
 #ifdef ENABLE_NAT_TRAVERSAL
-	static bool s_NatCallbackEnabled;
-	static bool s_LowIdHolePunchEnabled;
+	static uint8 s_natTPreferredTransport;
 #endif
 	static bool s_KadBuddyPointerEnabled;
 	static uint32 s_kadMaxSourcePublishes;

@@ -172,10 +172,9 @@ TEST(NatServerHolePunch, BuildsTheUdpPortsLoginValueFromBothPorts)
 	ASSERT_EQUALS((std::uint32_t)0x00005678, BuildUdpPortsLoginValue(0, 0x5678));
 }
 
-TEST(NatServerHolePunch, SendsKeepaliveOnlyWhileConnectedToACapableServerWithTheSettingOn)
+TEST(NatServerHolePunch, SendsKeepaliveOnlyWhileConnectedToACapableServer)
 {
 	KeepaliveFacts facts;
-	facts.settingEnabled = true;
 	facts.connected = true;
 	facts.serverAnnouncesHolePunch = true;
 	facts.weAreLowId = true;
@@ -186,10 +185,6 @@ TEST(NatServerHolePunch, SendsKeepaliveOnlyWhileConnectedToACapableServerWithThe
 	KeepaliveFacts withoutUtp = facts;
 	withoutUtp.utpAvailable = false;
 	ASSERT_FALSE(ShouldSendKeepalive(withoutUtp));
-
-	KeepaliveFacts settingOff = facts;
-	settingOff.settingEnabled = false;
-	ASSERT_FALSE(ShouldSendKeepalive(settingOff));
 
 	KeepaliveFacts notConnected = facts;
 	notConnected.connected = false;
@@ -224,7 +219,6 @@ TEST(NatServerHolePunch, RequestsHolePunchOnlyWhenEveryPreconditionHolds)
 	facts.sourceId = 200; // LowID
 	facts.sameServer = true;
 	facts.serverAnnouncesHolePunch = true;
-	facts.settingEnabled = true;
 	facts.ourUdpPort = 4672;
 	facts.utpAvailable = true;
 	ASSERT_TRUE(ShouldRequestLowIdHolePunch(facts));
@@ -238,10 +232,6 @@ TEST(NatServerHolePunch, RequestsHolePunchOnlyWhenEveryPreconditionHolds)
 	RequestFacts udpDisabled = facts;
 	udpDisabled.ourUdpPort = 0;
 	ASSERT_FALSE(ShouldRequestLowIdHolePunch(udpDisabled));
-
-	RequestFacts settingOff = facts;
-	settingOff.settingEnabled = false;
-	ASSERT_FALSE(ShouldRequestLowIdHolePunch(settingOff));
 
 	RequestFacts differentServer = facts;
 	differentServer.sameServer = false;
@@ -258,13 +248,6 @@ TEST(NatServerHolePunch, RequestsHolePunchOnlyWhenEveryPreconditionHolds)
 	RequestFacts highIdUs = facts;
 	highIdUs.ourId = 20000000;
 	ASSERT_FALSE(ShouldRequestLowIdHolePunch(highIdUs));
-}
-
-TEST(NatServerHolePunch, OnlyAdvertisesUdpPortsWhenUtpCanServeThePunch)
-{
-	ASSERT_TRUE(ShouldAdvertiseUdpPorts(true, true));
-	ASSERT_FALSE(ShouldAdvertiseUdpPorts(true, false));
-	ASSERT_FALSE(ShouldAdvertiseUdpPorts(false, true));
 }
 
 TEST(NatServerHolePunch, ReadsThePeerIdOnlyFromAnInfoOf29BytesOrMore)
@@ -536,12 +519,7 @@ TEST(NatServerHolePunch, KeepsLowIdServerSourcesOnlyFromOurOwnCapableServer)
 	facts.sourceServerIsOurCurrentServer = true;
 	facts.weAreLowId = true;
 	facts.serverAnnouncesHolePunch = true;
-	facts.settingEnabled = true;
 	ASSERT_TRUE(ShouldKeepLowIdServerSource(facts));
-
-	LowIdServerSourceFacts settingOff = facts;
-	settingOff.settingEnabled = false;
-	ASSERT_FALSE(ShouldKeepLowIdServerSource(settingOff));
 
 	LowIdServerSourceFacts notLocalServer = facts;
 	notLocalServer.originIsLocalServer = false;
@@ -569,9 +547,9 @@ TEST(NatServerHolePunch, KeepsALowIdSourceOfAnotherServerThatTakesCrossServerReq
 	// From source exchange or another server's answer: neither origin nor server is ours.
 	ASSERT_TRUE(ShouldKeepLowIdServerSource(facts));
 
-	LowIdServerSourceFacts settingOff = facts;
-	settingOff.wakeKeepaliveAnnounced = false;
-	ASSERT_FALSE(ShouldKeepLowIdServerSource(settingOff));
+	LowIdServerSourceFacts withoutUtp = facts;
+	withoutUtp.wakeKeepaliveAnnounced = false;
+	ASSERT_FALSE(ShouldKeepLowIdServerSource(withoutUtp));
 
 	LowIdServerSourceFacts serverDoesNotTakeThem = facts;
 	serverDoesNotTakeThem.sourceServerTakesForeignCallback = false;
@@ -671,15 +649,6 @@ TEST(NatServerHolePunch, AnEnodeServerWaitsForTheWakeKeepaliveInItsUdpWordOnly)
 	ASSERT_TRUE(ServerWaitsForWakeKeepalive(0x1000, 0x1000 | 0x100000));
 	// Lugdunum's UDP word has no 0x100000.
 	ASSERT_FALSE(ServerWaitsForWakeKeepalive(0x1000, 0x17FB));
-}
-
-TEST(NatServerHolePunch, AnnouncesTheWakeKeepaliveOnlyWithBothServerPathsAndUtp)
-{
-	ASSERT_TRUE(ShouldAnnounceWakeKeepalive(true, true, true));
-	// The extension wakes the target with the NAT callback's 0x37, which only that path serves.
-	ASSERT_FALSE(ShouldAnnounceWakeKeepalive(true, false, true));
-	ASSERT_FALSE(ShouldAnnounceWakeKeepalive(false, true, true));
-	ASSERT_FALSE(ShouldAnnounceWakeKeepalive(true, true, false));
 }
 
 TEST(NatServerHolePunch, ObfuscatesTheKeepaliveOnlyWithAWakeKeepaliveAndAUdpKey)
@@ -1057,13 +1026,8 @@ TEST(NatServerHolePunch, RequestsACrossServerCallbackOnlyForAnOddLowIdOnAServerT
 	facts.sourceId = 201;
 	facts.sourceServerIsOurs = false;
 	facts.serverTakesForeignCallback = true;
-	facts.wakeKeepaliveAnnounced = true;
 	facts.ourUdpPort = 4672;
 	ASSERT_TRUE(NatCallback::ShouldRequestForeignCallback(facts));
-
-	NatCallback::ForeignRequestFacts settingOff = facts;
-	settingOff.wakeKeepaliveAnnounced = false;
-	ASSERT_FALSE(NatCallback::ShouldRequestForeignCallback(settingOff));
 
 	NatCallback::ForeignRequestFacts sameServer = facts;
 	sameServer.sourceServerIsOurs = true;
@@ -1233,7 +1197,6 @@ TEST(NatServerHolePunch, NoCrossServerRequestWhenOneSideRequiresTheCryptLayerThe
 	NatCallback::ForeignRequestFacts facts;
 	facts.sourceId = 201;
 	facts.serverTakesForeignCallback = true;
-	facts.wakeKeepaliveAnnounced = true;
 	facts.ourUdpPort = 4672;
 	ASSERT_TRUE(NatCallback::ShouldRequestForeignCallback(facts));
 
