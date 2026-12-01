@@ -58,6 +58,11 @@ WX_CONFIGURE = \
 	--without-opengl \
 	--without-sdl
 
+# ngtcp2 is built static, so no package has to ship it; GnuTLS comes from the suite.
+NGTCP2_BUILD = $(CURDIR)/obj-ngtcp2
+NGTCP2_STAGE = $(CURDIR)/debian/ngtcp2-stage
+export PKG_CONFIG_PATH := $(NGTCP2_STAGE)/lib/$(DEB_HOST_MULTIARCH)/pkgconfig$(if $(PKG_CONFIG_PATH),:$(PKG_CONFIG_PATH))
+
 %:
 	dh $@ --buildsystem=cmake+ninja
 
@@ -66,6 +71,17 @@ execute_before_dh_auto_configure:
 	cd $(WX_BUILD) && $(CURDIR)/wxwidgets/configure $(WX_CONFIGURE)
 	$(MAKE) -C $(WX_BUILD) -j$(or $(DEB_BUILD_OPTION_PARALLEL),1)
 	$(MAKE) -C $(WX_BUILD) install DESTDIR=$(WX_STAGE)
+	# dh_auto_configure passes the cross toolchain; the later prefix overrides /usr.
+	dh_auto_configure --buildsystem=cmake+ninja --sourcedirectory=ngtcp2 --builddirectory=$(NGTCP2_BUILD) -- \
+		-DCMAKE_INSTALL_PREFIX=$(NGTCP2_STAGE) \
+		-DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+		-DENABLE_SHARED_LIB=OFF \
+		-DENABLE_STATIC_LIB=ON \
+		-DENABLE_GNUTLS=ON \
+		-DENABLE_OPENSSL=OFF \
+		-DBUILD_TESTING=OFF
+	dh_auto_build --buildsystem=cmake+ninja --sourcedirectory=ngtcp2 --builddirectory=$(NGTCP2_BUILD)
+	cmake --install $(NGTCP2_BUILD)
 
 # ENABLE_BFD is off because libbfd has no stable ABI: the backtrace falls back to addr2line.
 # The version check is off because apt delivers the updates.
@@ -89,6 +105,9 @@ override_dh_auto_configure:
 		-DENABLE_IP2COUNTRY=YES \
 		-DENABLE_BFD=NO \
 		-DENABLE_VERSION_CHECK=NO \
+		-DENABLE_UTP=YES \
+		-DENABLE_QUIC=YES \
+		-DENABLE_NAT_TRAVERSAL=YES \
 		-DBUILD_TESTING=$(TESTING)
 
 override_dh_auto_test:
@@ -116,4 +135,4 @@ override_dh_shlibdeps:
 	dh_shlibdeps -l$(CURDIR)/debian/amule-common$(WX_LIBDIR)
 
 execute_after_dh_auto_clean:
-	rm -rf $(WX_BUILD) $(WX_STAGE)
+	rm -rf $(WX_BUILD) $(WX_STAGE) $(NGTCP2_BUILD) $(NGTCP2_STAGE)

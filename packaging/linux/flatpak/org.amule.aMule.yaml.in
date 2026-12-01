@@ -355,6 +355,23 @@ modules:
         url: ${WX_TARBALL_URL}
         sha256: ${WX_SHA256}
 
+  # QUIC's library. Static, so only aMule's binaries carry it; GnuTLS is the runtime's.
+  - name: ngtcp2
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DENABLE_GNUTLS=ON
+      - -DENABLE_OPENSSL=OFF
+      - -DENABLE_SHARED_LIB=OFF
+      - -DBUILD_TESTING=OFF
+      - -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+      - -DCMAKE_INSTALL_LIBDIR=lib
+    post-install:
+      - install -Dm644 -t /app/share/licenses/ngtcp2 COPYING
+    sources:
+      - type: archive
+        url: ${NGTCP2_LATEST_TARBALL_URL}
+        sha256: ${NGTCP2_LATEST_SHA256}
+
   - name: amule
     buildsystem: cmake-ninja
     config-opts:
@@ -386,6 +403,9 @@ modules:
       - -DENABLE_NLS=YES
       - -DENABLE_UPNP=YES
       - -DENABLE_IP2COUNTRY=YES
+      - -DENABLE_UTP=YES
+      - -DENABLE_QUIC=YES
+      - -DENABLE_NAT_TRAVERSAL=YES
     # Standalone rendering follows AMULE_REVISION from versions.env upstream.
     # build.sh flatpak overrides these two fields with the local repository URL
     # and exact HEAD commit, so CI packages the revision being tested.

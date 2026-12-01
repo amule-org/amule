@@ -3,13 +3,17 @@
 Native `.deb` packages for an APT repository. Supported suites: Debian 12
 and 13, Ubuntu 22.04, 24.04, 26.04 and 26.10.
 
-The packages use each suite's own libraries, except wxWidgets. The distro
+The packages use each suite's own libraries, except wxWidgets and ngtcp2. The distro
 wx is too old on some suites, or built without `wxWebRequest`, so every
 suite gets the wx pinned in `../versions.env`. It is built as a private
 shared library in `/usr/lib/<triplet>/amule/`, and the aMule binaries find
 it through their RUNPATH. It uses the system libpng, libjpeg, zlib and
 PCRE2, so their security updates still apply. wx's own translations come
 from the distro's `wx3.2-i18n`, where the suite has it.
+
+QUIC needs ngtcp2 1.x with its GnuTLS crypto library, which the older suites
+lack, so every suite gets the ngtcp2 pinned in `../versions.env`
+(`NGTCP2_LATEST_*`), linked statically. GnuTLS is the suite's.
 
 ```sh
 packaging/linux/build.sh deb debian13            # release
@@ -18,7 +22,7 @@ packaging/linux/build.sh deb debian13 nightly    # snapshot of HEAD
 
 The build runs in the suite's Docker image for the host architecture. The
 source package and the `.deb` files land in `dist/deb/<suite>/out/`. The
-wx tarball is the source package's second orig tarball.
+wx and ngtcp2 tarballs are the source package's other orig tarballs.
 
 ## Packages
 

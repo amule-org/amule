@@ -130,6 +130,9 @@ build_appimage() {
         --build-arg "APPINDICATOR_VERSION=${APPINDICATOR_VERSION}" \
         --build-arg "APPINDICATOR_TARBALL_URL=${APPINDICATOR_TARBALL_URL}" \
         --build-arg "APPINDICATOR_SHA256=${APPINDICATOR_SHA256}" \
+        --build-arg "NGTCP2_VERSION=${NGTCP2_LATEST_VERSION}" \
+        --build-arg "NGTCP2_TARBALL_URL=${NGTCP2_LATEST_TARBALL_URL}" \
+        --build-arg "NGTCP2_SHA256=${NGTCP2_LATEST_SHA256}" \
         -t "${image_tag}" \
         "${cache_args[@]}" \
         --load \
@@ -321,6 +324,14 @@ build_static() {
         --build-arg "APPINDICATOR_VERSION=${APPINDICATOR_VERSION}" \
         --build-arg "APPINDICATOR_TARBALL_URL=${APPINDICATOR_TARBALL_URL}" \
         --build-arg "APPINDICATOR_SHA256=${APPINDICATOR_SHA256}" \
+        --build-arg "GMP_TARBALL_URL=${GMP_TARBALL_URL}" \
+        --build-arg "GMP_SHA256=${GMP_SHA256}" \
+        --build-arg "NETTLE_TARBALL_URL=${NETTLE_TARBALL_URL}" \
+        --build-arg "NETTLE_SHA256=${NETTLE_SHA256}" \
+        --build-arg "GNUTLS_TARBALL_URL=${GNUTLS_TARBALL_URL}" \
+        --build-arg "GNUTLS_SHA256=${GNUTLS_SHA256}" \
+        --build-arg "NGTCP2_TARBALL_URL=${NGTCP2_LATEST_TARBALL_URL}" \
+        --build-arg "NGTCP2_SHA256=${NGTCP2_LATEST_SHA256}" \
         "${cache_args[@]}" \
         --output "type=local,dest=${outdir}" \
         "${REPO_ROOT}"
@@ -440,19 +451,12 @@ build_deb() {
     # orig tarball and the repo pool can share one copy.
     git -C "${REPO_ROOT}" archive --format=tar.gz --prefix="amule-${upstream}/" \
         -o "${work}/amule_${upstream}.orig.tar.gz" "${ref}"
-    # The pinned wx goes in as a second orig tarball, so the source package
-    # holds the complete source of the binaries.
-    local wx_tarball="${REPO_ROOT}/dist/deb/wxWidgets-${WX_VERSION}.tar.bz2"
-    if [ ! -f "${wx_tarball}" ]; then
-        curl -fsSL -o "${wx_tarball}.part" "${WX_TARBALL_URL}"
-        mv "${wx_tarball}.part" "${wx_tarball}"
-    fi
-    if ! echo "${WX_SHA256}  ${wx_tarball}" | sha256sum -c - >/dev/null 2>&1 \
-        && ! echo "${WX_SHA256}  ${wx_tarball}" | shasum -a 256 -c - >/dev/null 2>&1; then
-        echo "fatal: ${wx_tarball} does not match WX_SHA256" >&2
-        exit 1
-    fi
-    cp "${wx_tarball}" "${work}/amule_${upstream}.orig-wxwidgets.tar.bz2"
+    # The pinned wx and ngtcp2 go in as more orig tarballs, so the source
+    # package holds the complete source of the binaries.
+    fetch_orig "${WX_TARBALL_URL}" "${WX_SHA256}" "wxWidgets-${WX_VERSION}.tar.bz2" \
+        "${work}/amule_${upstream}.orig-wxwidgets.tar.bz2"
+    fetch_orig "${NGTCP2_LATEST_TARBALL_URL}" "${NGTCP2_LATEST_SHA256}" \
+        "ngtcp2-${NGTCP2_LATEST_VERSION}.tar.xz" "${work}/amule_${upstream}.orig-ngtcp2.tar.xz"
     cp -r "${SCRIPT_DIR}/deb/debian" "${work}/debian"
 
     echo "==> Building amule ${version} in ${image}${arch:+ (${arch})}"
@@ -465,6 +469,22 @@ build_deb() {
         "${image}" ${personality[@]+"${personality[@]}"} /build-in-container.sh "${version}"
 
     echo "==> Packages in ${work}/out"
+}
+
+# Downloads a pinned tarball into dist/deb once, checks its sha256 and copies it to <dest>.
+fetch_orig() {
+    local url="$1" sha="$2" name="$3" dest="$4"
+    local tarball="${REPO_ROOT}/dist/deb/${name}"
+    if [ ! -f "${tarball}" ]; then
+        curl -fsSL -o "${tarball}.part" "${url}"
+        mv "${tarball}.part" "${tarball}"
+    fi
+    if ! echo "${sha}  ${tarball}" | sha256sum -c - >/dev/null 2>&1 \
+        && ! echo "${sha}  ${tarball}" | shasum -a 256 -c - >/dev/null 2>&1; then
+        echo "fatal: ${tarball} does not match its pinned sha256" >&2
+        exit 1
+    fi
+    cp "${tarball}" "${dest}"
 }
 
 setup_cross_arch() {

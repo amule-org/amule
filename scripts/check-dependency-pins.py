@@ -24,10 +24,14 @@ PINS = {
     "APPINDICATOR": ("AyatanaIndicators/libayatana-appindicator", DOTTED),
     "LIBGD": ("libgd/libgd", "gd-" + DOTTED),
     "BOOST": ("boostorg/boost", "boost-" + DOTTED),
+    "NGTCP2_LATEST": ("ngtcp2/ngtcp2", "v" + DOTTED),
 }
 
 # Built only by CI jobs, so no bundle ships them.
-NOT_BUNDLED = {"NGTCP2", "NGTCP2_LATEST"}
+NOT_BUNDLED = {"NGTCP2"}
+
+# Hosted off GitHub, so their releases are checked by hand.
+NOT_ON_GITHUB = {"GMP", "NETTLE", "GNUTLS"}
 
 
 def version_key(version):
@@ -38,9 +42,9 @@ def read_pins(text):
     """Return {prefix: version}; fail on a tarball pin this script doesn't know."""
     versions = dict(re.findall(r"^([A-Z0-9_]+)_VERSION=(\S+)$", text, re.M))
     tarballs = set(re.findall(r"^([A-Z0-9_]+)_TARBALL_URL=", text, re.M))
-    unknown = sorted(tarballs - PINS.keys() - NOT_BUNDLED)
+    unknown = sorted(tarballs - PINS.keys() - NOT_BUNDLED - NOT_ON_GITHUB)
     if unknown:
-        raise ValueError(f"add to PINS or NOT_BUNDLED: {', '.join(unknown)}")
+        raise ValueError(f"add to PINS, NOT_BUNDLED or NOT_ON_GITHUB: {', '.join(unknown)}")
     missing = sorted(PINS.keys() - versions.keys())
     if missing:
         raise ValueError(f"not found in versions.env: {', '.join(missing)}")

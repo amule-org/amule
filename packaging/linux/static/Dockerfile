@@ -32,9 +32,17 @@ ARG CRYPTOPP_TAG_SUFFIX
 ARG LIBUPNP_VERSION
 ARG LIBUPNP_TARBALL_URL
 ARG LIBUPNP_SHA256
+ARG GMP_TARBALL_URL
+ARG GMP_SHA256
+ARG NETTLE_TARBALL_URL
+ARG NETTLE_SHA256
+ARG GNUTLS_TARBALL_URL
+ARG GNUTLS_SHA256
+ARG NGTCP2_TARBALL_URL
+ARG NGTCP2_SHA256
 
 RUN apk add --no-cache \
-        build-base cmake git python3 pkgconf wget \
+        build-base cmake git python3 pkgconf wget m4 xz \
         autoconf automake libtool \
         linux-headers \
         boost-dev \
@@ -96,6 +104,42 @@ RUN wget -qO /tmp/libupnp.tar.gz "${LIBUPNP_TARBALL_URL}" \
  && cmake --build build -j"$(nproc)" && cmake --install build \
  && rm -rf /usr/local/lib/cmake/UPNP /usr/local/lib/cmake/IXML
 
+# --- GnuTLS for QUIC (static; Alpine has no static GnuTLS) ---
+# GMP, then Nettle on it, then GnuTLS with its own libtasn1 and the static
+# libidn2/libunistring above. No p11-kit, TPM or compression: QUIC needs none.
+RUN wget -qO /tmp/gmp.tar.xz "${GMP_TARBALL_URL}" \
+ && echo "${GMP_SHA256}  /tmp/gmp.tar.xz" | sha256sum -c - \
+ && mkdir -p /tmp/gmp && tar -xf /tmp/gmp.tar.xz -C /tmp/gmp --strip-components=1 \
+ && cd /tmp/gmp && ./configure --prefix=/usr/local --enable-static --disable-shared \
+ && make -j"$(nproc)" && make install
+RUN wget -qO /tmp/nettle.tar.gz "${NETTLE_TARBALL_URL}" \
+ && echo "${NETTLE_SHA256}  /tmp/nettle.tar.gz" | sha256sum -c - \
+ && mkdir -p /tmp/nettle && tar -xf /tmp/nettle.tar.gz -C /tmp/nettle --strip-components=1 \
+ && cd /tmp/nettle && ./configure --prefix=/usr/local --libdir=/usr/local/lib \
+        --enable-static --disable-shared --disable-documentation --disable-openssl \
+        CPPFLAGS=-I/usr/local/include LDFLAGS=-L/usr/local/lib \
+ && make -j"$(nproc)" && make install
+RUN wget -qO /tmp/gnutls.tar.xz "${GNUTLS_TARBALL_URL}" \
+ && echo "${GNUTLS_SHA256}  /tmp/gnutls.tar.xz" | sha256sum -c - \
+ && mkdir -p /tmp/gnutls && tar -xf /tmp/gnutls.tar.xz -C /tmp/gnutls --strip-components=1 \
+ && cd /tmp/gnutls && PKG_CONFIG_PATH=/usr/local/lib/pkgconfig ./configure --prefix=/usr/local \
+        --enable-static --disable-shared --with-included-libtasn1 \
+        --without-p11-kit --without-tpm --without-tpm2 \
+        --without-zlib --without-brotli --without-zstd \
+        --disable-tools --disable-doc --disable-tests --disable-cxx --disable-nls \
+        --disable-libdane --disable-guile \
+ && make -j"$(nproc)" && make install
+
+# --- ngtcp2 for QUIC (static, GnuTLS crypto library) ---
+RUN wget -qO /tmp/ngtcp2.tar.xz "${NGTCP2_TARBALL_URL}" \
+ && echo "${NGTCP2_SHA256}  /tmp/ngtcp2.tar.xz" | sha256sum -c - \
+ && mkdir -p /tmp/ngtcp2 && tar -xf /tmp/ngtcp2.tar.xz -C /tmp/ngtcp2 --strip-components=1 \
+ && PKG_CONFIG_PATH=/usr/local/lib/pkgconfig cmake -S /tmp/ngtcp2 -B /tmp/ngtcp2/build \
+        -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/usr/local \
+        -DENABLE_GNUTLS=ON -DENABLE_OPENSSL=OFF -DENABLE_SHARED_LIB=OFF -DBUILD_TESTING=OFF \
+        -DCMAKE_INSTALL_PREFIX=/usr/local -DCMAKE_INSTALL_LIBDIR=lib \
+ && cmake --build /tmp/ngtcp2/build -j"$(nproc)" && cmake --install /tmp/ngtcp2/build
+
 # Force static resolution for deps that ship BOTH .so and .a. CMake's
 # find_library prefers the .so dev symlink and hands its ABSOLUTE path to the
 # linker, which -static then rejects ("attempted static link of dynamic
@@ -127,12 +171,15 @@ RUN export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:/usr/lib/pkgconfig \
         -DENABLE_BFD=ON \
         -DENABLE_NLS=ON \
         -DENABLE_VERSION_CHECK=OFF \
+        -DENABLE_UTP=ON \
+        -DENABLE_QUIC=ON \
+        -DENABLE_NAT_TRAVERSAL=ON \
         -DwxWidgets_USE_STATIC=ON \
         -DwxWidgets_CONFIG_EXECUTABLE=/usr/local/bin/wx-config \
         -DZLIB_USE_STATIC_LIBS=ON \
         -DCMAKE_DISABLE_FIND_PACKAGE_CURL=ON \
         -DCMAKE_EXE_LINKER_FLAGS="-static -static-libgcc -static-libstdc++" \
-        -DCMAKE_CXX_STANDARD_LIBRARIES="$(pkg-config --static --libs libcurl)" \
+        -DCMAKE_CXX_STANDARD_LIBRARIES="$(pkg-config --static --libs libcurl gnutls)" \
  && cmake --build build-static -j"$(nproc)" \
  && mkdir -p /out \
  && for b in amuled amulecmd amuleapi amule-media-probe; do \
@@ -151,10 +198,15 @@ RUN for b in amuled amulecmd amuleapi amule-media-probe; do \
 # from source above keep their own files. Alpine packages ship no license
 # texts, so list each one's version, SPDX license and upstream instead.
 RUN mkdir -p /out/licenses/cryptopp /out/licenses/wxwidgets /out/licenses/libupnp \
+        /out/licenses/gmp /out/licenses/nettle /out/licenses/gnutls /out/licenses/ngtcp2 \
  && cp /tmp/cryptopp/License.txt /out/licenses/cryptopp/ \
  && cp /tmp/wx/docs/licence.txt /tmp/wx/docs/licendoc.txt /tmp/wx/docs/lgpl.txt \
         /tmp/wx/docs/gpl.txt /tmp/wx/docs/preamble.txt /out/licenses/wxwidgets/ \
  && cp /tmp/libupnp/COPYING /out/licenses/libupnp/ \
+ && cp /tmp/gmp/COPYING* /out/licenses/gmp/ \
+ && cp /tmp/nettle/COPYING* /out/licenses/nettle/ \
+ && cp /tmp/gnutls/LICENSE /tmp/gnutls/COPYING* /out/licenses/gnutls/ \
+ && cp /tmp/ngtcp2/COPYING /out/licenses/ngtcp2/ \
  && for p in musl-dev libstdc++-dev libgcc zlib-static curl-static openssl-libs-static \
         nghttp2-static brotli-static c-ares-static zstd-static libidn2-static \
         libunistring-static libpsl-static binutils-dev libmaxminddb-static \
