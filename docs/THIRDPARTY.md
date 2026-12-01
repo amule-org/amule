@@ -168,10 +168,10 @@ Where the Linux packages take them from:
   runtime's; neither bundles these libraries.
 - The AppImage bundles Ubuntu 22.04's shared libraries, with each package's
   copyright file.
-- The static tarball links GnuTLS, Nettle and GMP built from the upstream
-  tarballs pinned in `packaging/linux/versions.env`, with GnuTLS's own copy of
-  libtasn1, Alpine's libidn2 and libunistring, and no p11-kit. Their licence
-  texts are in its `licenses/` folder.
+- The static tarball links GnuTLS, Nettle, GMP and libtasn1 built from the
+  upstream tarballs pinned in `packaging/linux/versions.env`, Alpine's libidn2
+  and libunistring, and no p11-kit. Their licence texts are in its `licenses/`
+  folder.
 
 aMule does not host the sources of these libraries. They are available from
 the upstream projects and from the distributions the packages are built from.

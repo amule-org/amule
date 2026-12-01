@@ -36,6 +36,8 @@ ARG GMP_TARBALL_URL
 ARG GMP_SHA256
 ARG NETTLE_TARBALL_URL
 ARG NETTLE_SHA256
+ARG LIBTASN1_TARBALL_URL
+ARG LIBTASN1_SHA256
 ARG GNUTLS_TARBALL_URL
 ARG GNUTLS_SHA256
 ARG NGTCP2_TARBALL_URL
@@ -105,8 +107,8 @@ RUN wget -qO /tmp/libupnp.tar.gz "${LIBUPNP_TARBALL_URL}" \
  && rm -rf /usr/local/lib/cmake/UPNP /usr/local/lib/cmake/IXML
 
 # --- GnuTLS for QUIC (static; Alpine has no static GnuTLS) ---
-# GMP, then Nettle on it, then GnuTLS with its own libtasn1 and the static
-# libidn2/libunistring above. No p11-kit, TPM or compression: QUIC needs none.
+# GMP, Nettle on it, libtasn1, then GnuTLS with the static libidn2 and
+# libunistring above. No p11-kit, TPM or compression: QUIC needs none.
 RUN wget -qO /tmp/gmp.tar.xz "${GMP_TARBALL_URL}" \
  && echo "${GMP_SHA256}  /tmp/gmp.tar.xz" | sha256sum -c - \
  && mkdir -p /tmp/gmp && tar -xf /tmp/gmp.tar.xz -C /tmp/gmp --strip-components=1 \
@@ -119,15 +121,20 @@ RUN wget -qO /tmp/nettle.tar.gz "${NETTLE_TARBALL_URL}" \
         --enable-static --disable-shared --disable-documentation --disable-openssl \
         CPPFLAGS=-I/usr/local/include LDFLAGS=-L/usr/local/lib \
  && make -j"$(nproc)" && make install
+RUN wget -qO /tmp/libtasn1.tar.gz "${LIBTASN1_TARBALL_URL}" \
+ && echo "${LIBTASN1_SHA256}  /tmp/libtasn1.tar.gz" | sha256sum -c - \
+ && mkdir -p /tmp/libtasn1 && tar -xf /tmp/libtasn1.tar.gz -C /tmp/libtasn1 --strip-components=1 \
+ && cd /tmp/libtasn1 && ./configure --prefix=/usr/local --enable-static --disable-shared --disable-doc \
+ && make -j"$(nproc)" && make install
 RUN wget -qO /tmp/gnutls.tar.xz "${GNUTLS_TARBALL_URL}" \
  && echo "${GNUTLS_SHA256}  /tmp/gnutls.tar.xz" | sha256sum -c - \
  && mkdir -p /tmp/gnutls && tar -xf /tmp/gnutls.tar.xz -C /tmp/gnutls --strip-components=1 \
  && cd /tmp/gnutls && PKG_CONFIG_PATH=/usr/local/lib/pkgconfig ./configure --prefix=/usr/local \
-        --enable-static --disable-shared --with-included-libtasn1 \
+        --enable-static --disable-shared \
         --without-p11-kit --without-tpm --without-tpm2 \
         --without-zlib --without-brotli --without-zstd \
         --disable-tools --disable-doc --disable-tests --disable-cxx --disable-nls \
-        --disable-libdane --disable-guile \
+        --disable-libdane \
  && make -j"$(nproc)" && make install
 
 # --- ngtcp2 for QUIC (static, GnuTLS crypto library) ---
@@ -198,13 +205,15 @@ RUN for b in amuled amulecmd amuleapi amule-media-probe; do \
 # from source above keep their own files. Alpine packages ship no license
 # texts, so list each one's version, SPDX license and upstream instead.
 RUN mkdir -p /out/licenses/cryptopp /out/licenses/wxwidgets /out/licenses/libupnp \
-        /out/licenses/gmp /out/licenses/nettle /out/licenses/gnutls /out/licenses/ngtcp2 \
+        /out/licenses/gmp /out/licenses/nettle /out/licenses/libtasn1 /out/licenses/gnutls \
+        /out/licenses/ngtcp2 \
  && cp /tmp/cryptopp/License.txt /out/licenses/cryptopp/ \
  && cp /tmp/wx/docs/licence.txt /tmp/wx/docs/licendoc.txt /tmp/wx/docs/lgpl.txt \
         /tmp/wx/docs/gpl.txt /tmp/wx/docs/preamble.txt /out/licenses/wxwidgets/ \
  && cp /tmp/libupnp/COPYING /out/licenses/libupnp/ \
  && cp /tmp/gmp/COPYING* /out/licenses/gmp/ \
  && cp /tmp/nettle/COPYING* /out/licenses/nettle/ \
+ && cp /tmp/libtasn1/COPYING* /out/licenses/libtasn1/ \
  && cp /tmp/gnutls/LICENSE /tmp/gnutls/COPYING* /out/licenses/gnutls/ \
  && cp /tmp/ngtcp2/COPYING /out/licenses/ngtcp2/ \
  && for p in musl-dev libstdc++-dev libgcc zlib-static curl-static openssl-libs-static \

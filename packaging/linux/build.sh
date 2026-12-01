@@ -328,6 +328,8 @@ build_static() {
         --build-arg "GMP_SHA256=${GMP_SHA256}" \
         --build-arg "NETTLE_TARBALL_URL=${NETTLE_TARBALL_URL}" \
         --build-arg "NETTLE_SHA256=${NETTLE_SHA256}" \
+        --build-arg "LIBTASN1_TARBALL_URL=${LIBTASN1_TARBALL_URL}" \
+        --build-arg "LIBTASN1_SHA256=${LIBTASN1_SHA256}" \
         --build-arg "GNUTLS_TARBALL_URL=${GNUTLS_TARBALL_URL}" \
         --build-arg "GNUTLS_SHA256=${GNUTLS_SHA256}" \
         --build-arg "NGTCP2_TARBALL_URL=${NGTCP2_LATEST_TARBALL_URL}" \

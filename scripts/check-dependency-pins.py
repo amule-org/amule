@@ -31,7 +31,7 @@ PINS = {
 NOT_BUNDLED = {"NGTCP2"}
 
 # Hosted off GitHub, so their releases are checked by hand.
-NOT_ON_GITHUB = {"GMP", "NETTLE", "GNUTLS"}
+NOT_ON_GITHUB = {"GMP", "NETTLE", "LIBTASN1", "GNUTLS"}
 
 
 def version_key(version):
