@@ -726,6 +726,17 @@ struct KadBuddyOwnSnapshot
 	} requested_rendezvous;
 };
 
+// natt.direct.requested: our own direct requests to Kad type 6 sources.
+struct NattDirectRequestedSnapshot
+{
+	std::uint64_t started = 0;
+	std::uint64_t sent = 0;
+	std::uint64_t punched = 0;
+	std::uint64_t fallback_dials = 0;
+	std::uint64_t connected = 0;
+	std::uint64_t timed_out = 0;
+};
+
 // natt.direct.served: OP_DIRECTCALLBACKREQ with a NAT-T bit this node serves.
 struct NattDirectServedSnapshot
 {
@@ -794,6 +805,7 @@ struct KadSnapshot
 	KadBuddyServingSnapshot buddy_serving;
 	KadBuddyOwnSnapshot buddy_own;
 	NattDirectServedSnapshot natt_direct_served;
+	NattDirectRequestedSnapshot natt_direct_requested;
 	bool has_buddy_counters = false;
 };
 

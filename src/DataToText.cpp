@@ -248,6 +248,8 @@ wxString ContactRouteToText(unsigned int route, bool lowToLow, bool overIPv6)
 		return wxTRANSLATE("a server hole punch");
 	case EContactRouteReport::NatCallback:
 		return wxTRANSLATE("a NAT callback");
+	case EContactRouteReport::DirectNatT:
+		return wxTRANSLATE("a direct NAT-T request");
 	case EContactRouteReport::None:
 		break;
 	}

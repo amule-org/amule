@@ -195,6 +195,118 @@ TEST(NatRendezvousPolicy, RequesterSendsThreeTimesFiveSecondsApart)
 	ASSERT_EQUALS(0u, CountOf(requests.TakeDue(16000), Action::Send));
 }
 
+// A type 6 source is asked directly, as eMuleQt does: up to three OP_DIRECTCALLBACKREQ 2 s apart
+// to the source itself, and a dial to its Kad endpoint after 1 s without a punch.
+NatRendezvous::SKadRendezvousTarget DirectTarget(std::uint8_t hash, std::uint32_t ip = kTargetIP)
+{
+	NatRendezvous::SKadRendezvousTarget target{ ip, kTargetPort, HashOf(hash), 0, 0 };
+	target.direct = true;
+	target.sharedTransports = 0x40;
+	return target;
+}
+
+TEST(NatRendezvousPolicy, ADirectRequestGoesOutThreeTimesTwoSecondsApart)
+{
+	Requests requests;
+	ASSERT_TRUE(requests.Start(DirectTarget(1), 1000));
+
+	const auto first = requests.TakeDue(1000);
+	ASSERT_EQUALS(1u, CountOf(first, Action::Send));
+	ASSERT_TRUE(first.front().target.direct);
+	ASSERT_EQUALS(0u, CountOf(requests.TakeDue(2999), Action::Send));
+	ASSERT_EQUALS(1u, CountOf(requests.TakeDue(3000), Action::Send));
+	ASSERT_EQUALS(1u, CountOf(requests.TakeDue(5000), Action::Send));
+	ASSERT_EQUALS(0u, CountOf(requests.TakeDue(7000), Action::Send));
+}
+
+TEST(NatRendezvousPolicy, ADirectRequestDialsTheSourceAfterOneSecondWithoutAPunch)
+{
+	Requests requests;
+	ASSERT_TRUE(requests.Start(DirectTarget(1), 1000));
+	requests.TakeDue(1000);
+
+	ASSERT_EQUALS(0u, CountOf(requests.TakeDue(1999), Action::FallbackDial));
+	const auto due = requests.TakeDue(2000);
+	ASSERT_EQUALS(1u, CountOf(due, Action::FallbackDial));
+	// The buddy path keeps its own 3 s.
+	Requests buddy;
+	ASSERT_TRUE(buddy.Start(Target(2), 1000));
+	buddy.TakeDue(1000);
+	ASSERT_EQUALS(0u, CountOf(buddy.TakeDue(2000), Action::FallbackDial));
+}
+
+// Both are requester attempts with the same cost, so they share the 32 slots and the cooldown.
+TEST(NatRendezvousPolicy, DirectAndBuddyAttemptsShareTheSlots)
+{
+	Requests requests;
+	for (std::uint8_t i = 0; i < NatRendezvous::kMaxRequesterAttempts; ++i) {
+		const auto target = (i % 2) ? DirectTarget(i, kTargetIP + i) : Target(i, kTargetIP + i);
+		ASSERT_TRUE(requests.Start(target, 1000));
+	}
+	ASSERT_FALSE(requests.Start(DirectTarget(200, kTargetIP + 200), 1000));
+	ASSERT_FALSE(requests.Start(Target(201, kTargetIP + 201), 1000));
+}
+
+// An OP_FILENOTFOUND answers a reask, which only the buddy path sends: a direct attempt is not
+// ended by one, and the source is not marked as unable to rendezvous.
+TEST(NatRendezvousPolicy, AFileNotFoundDoesNotEndADirectAttempt)
+{
+	Requests requests;
+	ASSERT_TRUE(requests.Start(DirectTarget(1), 1000));
+	ASSERT_FALSE(requests.NoRendezvous(kTargetIP, kTargetPort).has_value());
+	ASSERT_TRUE(requests.Complete(kTargetIP, HashOf(1)).has_value());
+}
+
+// An endpoint hint comes from the buddy we asked, so it never moves a direct attempt, which has none.
+TEST(NatRendezvousPolicy, AnEndpointHintNeverMovesADirectAttempt)
+{
+	Requests requests;
+	ASSERT_TRUE(requests.Start(DirectTarget(1), 1000));
+	const NatRendezvous::SKadEndpoint hinted{ kTargetIP + 9, 5000 };
+	ASSERT_FALSE(requests.TakeEndpointHint(0, 0, {}, HashOf(1), {}, hinted, 1100).has_value());
+}
+
+// The first punch of an attempt is counted even when we already dialled that endpoint: with the
+// dial at 1 s, a lost first request makes the source punch only after the second one.
+TEST(NatRendezvousPolicy, TheFirstPunchOfAnAttemptIsNotedEvenAfterTheDial)
+{
+	Requests requests;
+	ASSERT_TRUE(requests.Start(DirectTarget(1), 1000));
+	requests.TakeDue(1000);
+	ASSERT_EQUALS(1u, CountOf(requests.TakeDue(2000), Action::FallbackDial));
+
+	NatRendezvous::SKadRendezvousPunch first;
+	ASSERT_FALSE(requests.TakePunch(kTargetIP, kTargetPort, 3100, &first).has_value());
+	ASSERT_TRUE(first.first);
+	ASSERT_TRUE(first.direct);
+
+	NatRendezvous::SKadRendezvousPunch again;
+	ASSERT_FALSE(requests.TakePunch(kTargetIP, kTargetPort, 3200, &again).has_value());
+	ASSERT_FALSE(again.first);
+
+	// A buddy attempt's first punch, which we dial, is noted as the buddy path's.
+	ASSERT_TRUE(requests.Start(Target(2, kTargetIP + 1), 4000));
+	NatRendezvous::SKadRendezvousPunch buddy;
+	ASSERT_TRUE(requests.TakePunch(kTargetIP + 1, kTargetPort, 4100, &buddy).has_value());
+	ASSERT_TRUE(buddy.first);
+	ASSERT_FALSE(buddy.direct);
+}
+
+// The caller counts a completed attempt under the path it took.
+TEST(NatRendezvousPolicy, CompletingAnAttemptNamesItsTarget)
+{
+	Requests requests;
+	ASSERT_TRUE(requests.Start(DirectTarget(1), 1000));
+	ASSERT_TRUE(requests.Start(Target(2, kTargetIP + 1), 1000));
+	const auto direct = requests.Complete(kTargetIP, HashOf(1));
+	ASSERT_TRUE(direct.has_value());
+	ASSERT_TRUE(direct->direct);
+	const auto buddy = requests.Complete(kTargetIP + 1, HashOf(2));
+	ASSERT_TRUE(buddy.has_value());
+	ASSERT_FALSE(buddy->direct);
+	ASSERT_FALSE(requests.Complete(kTargetIP, HashOf(1)).has_value());
+}
+
 TEST(NatRendezvousPolicy, RequesterDialsTheKadEndpointOnceWithoutAPunch)
 {
 	Requests requests;

@@ -426,7 +426,8 @@ TEST(SourceRoutePolicy, AContactRouteSurvivesItsPacking)
 		     EContactRouteReport::KadBuddy,
 		     EContactRouteReport::ForeignNatCallback,
 		     EContactRouteReport::ServerHolePunch,
-		     EContactRouteReport::NatCallback }) {
+		     EContactRouteReport::NatCallback,
+		     EContactRouteReport::DirectNatT }) {
 		for (int flags = 0; flags < 16; ++flags) {
 			const bool unproven = (flags & 1) != 0;
 			const bool fallback = (flags & 2) != 0;
@@ -777,6 +778,9 @@ TEST(SourceRoutePolicy, KadRendezvousRetryWaitsOnlyForAServerPathAtWork)
 	};
 	ASSERT_TRUE(may(EContactRouteReport::None));
 	ASSERT_TRUE(may(EContactRouteReport::KadBuddy));
+	// The direct request to a type 6 source is the same kind of step: asked again once it allows.
+	ASSERT_TRUE(may(EContactRouteReport::DirectNatT));
+	ASSERT_FALSE(may(EContactRouteReport::DirectNatT, false, true));
 	ASSERT_TRUE(may(EContactRouteReport::ServerCallback));
 	ASSERT_FALSE(may(EContactRouteReport::ServerCallback, true));
 	for (const EContactRouteReport step : { EContactRouteReport::ForeignNatCallback,
@@ -796,4 +800,50 @@ TEST(SourceRoutePolicy, KadRendezvousRetryWaitsOnlyForAServerPathAtWork)
 	// Only the NAT-T steps of a source waiting LowID-to-LowID.
 	ASSERT_FALSE(may(EContactRouteReport::Dial, false, false, true));
 	ASSERT_FALSE(may(EContactRouteReport::DirectUdpCallback, false, false, true));
+}
+
+// A direct request to a type 6 source waits as long as the Kad rendezvous attempt it shares.
+TEST(SourceRoutePolicy, ADirectNatTStepLastsAsLongAsAKadRendezvous)
+{
+	ASSERT_TRUE(LowToLowStepInWindow(EContactRouteReport::DirectNatT, kKadRendezvousAttemptMs - 1));
+	ASSERT_FALSE(LowToLowStepInWindow(EContactRouteReport::DirectNatT, kKadRendezvousAttemptMs));
+	ASSERT_TRUE(LowToLowStepInWindow(EContactRouteReport::KadBuddy, kKadRendezvousAttemptMs - 1));
+}
+
+// A connection our direct request to a type 6 source led to reads as the direct callback it asked
+// for, as the served side reports it (#2679): its uTP or QUIC transport tells it from the stock TCP
+// dial-back. Our dial on its punch, its dial on our punch, or its plain dial back.
+TEST(SourceRoutePolicy, ADirectNatTConnectionIsNamedAfterIt)
+{
+	SConnectionRouteFacts facts;
+	facts.contactInFlight = true;
+	facts.attempt = EContactRouteReport::DirectNatT;
+	facts.opener = EConnectionOpener::KadRendezvousDial;
+	ASSERT_TRUE(DecideConnectionRoute(facts) == EConnectionRoute::DirectUdpCallback);
+	facts.opener = EConnectionOpener::AcceptedRendezvous;
+	ASSERT_TRUE(DecideConnectionRoute(facts) == EConnectionRoute::DirectUdpCallback);
+	facts.opener = EConnectionOpener::Accepted;
+	ASSERT_TRUE(DecideConnectionRoute(facts) == EConnectionRoute::DirectUdpCallback);
+	// Our dial on a Kad buddy rendezvous stays that.
+	facts.attempt = EContactRouteReport::KadBuddy;
+	facts.opener = EConnectionOpener::KadRendezvousDial;
+	ASSERT_TRUE(DecideConnectionRoute(facts) == EConnectionRoute::KadBuddyRendezvous);
+}
+
+// Our own Kad requests wait for the source's hello without a server path: the buddy rendezvous and
+// the direct request to a type 6 source. Its hello then asks for the file even with both server
+// paths turned off.
+TEST(SourceRoutePolicy, OnlyOurKadRequestsAreKadRequesterSteps)
+{
+	ASSERT_TRUE(IsKadRequesterStep(EContactRouteReport::KadBuddy));
+	ASSERT_TRUE(IsKadRequesterStep(EContactRouteReport::DirectNatT));
+	for (EContactRouteReport route : { EContactRouteReport::None,
+		     EContactRouteReport::Dial,
+		     EContactRouteReport::DirectUdpCallback,
+		     EContactRouteReport::ServerCallback,
+		     EContactRouteReport::ForeignNatCallback,
+		     EContactRouteReport::ServerHolePunch,
+		     EContactRouteReport::NatCallback }) {
+		ASSERT_FALSE(IsKadRequesterStep(route));
+	}
 }

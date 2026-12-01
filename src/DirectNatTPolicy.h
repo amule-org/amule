@@ -74,6 +74,19 @@ struct SServedStats
 	std::uint64_t connected = 0;
 };
 
+// natt.direct.requested: our own direct requests to type 6 sources. started ends as connected (a
+// verified hello) or timed_out; sent counts each request, punched the attempts the source punched
+// back, fallback_dials each dial without a punch.
+struct SRequestedStats
+{
+	std::uint64_t started = 0;
+	std::uint64_t sent = 0;
+	std::uint64_t punched = 0;
+	std::uint64_t fallbackDials = 0;
+	std::uint64_t connected = 0;
+	std::uint64_t timedOut = 0;
+};
+
 // Counts a request that declared NAT-T bits; a stock one is not part of this path.
 inline void NoteDecision(SServedStats &stats, const SDirectCallbackDecision &decision) noexcept
 {
@@ -88,6 +101,26 @@ inline void NoteDecision(SServedStats &stats, const SDirectCallbackDecision &dec
 		++stats.received;
 		return;
 	}
+}
+
+// The NAT-T transports a type 6 source declares (@a sourceOptions, its record's connect options)
+// that we serve: what our OP_DIRECTCALLBACKREQ asks it to arm.
+inline std::uint8_t SharedDirectTransports(std::uint8_t sourceOptions, std::uint8_t servedTransports) noexcept
+{
+	return static_cast<std::uint8_t>(sourceOptions & servedTransports & Kademlia::NatTConnectOptions);
+}
+
+// Whether a firewalled requester keeps a type 6 record: it must take direct callbacks (0x08) and
+// share a NAT-T transport with us. The stock direct callback would dial our TCP, which nothing reaches.
+inline bool KeepsType6WhileFirewalled(std::uint8_t sourceOptions, std::uint8_t servedTransports) noexcept
+{
+	return (sourceOptions & 0x08) != 0 && SharedDirectTransports(sourceOptions, servedTransports) != 0;
+}
+
+// The options byte of our OP_DIRECTCALLBACKREQ: our crypt bits and the shared transports.
+inline std::uint8_t DirectRequestOptions(std::uint8_t myCryptOptions, std::uint8_t sharedTransports) noexcept
+{
+	return static_cast<std::uint8_t>(myCryptOptions | (sharedTransports & Kademlia::NatTConnectOptions));
 }
 
 } // namespace DirectNatT

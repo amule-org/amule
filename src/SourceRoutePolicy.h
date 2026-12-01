@@ -87,6 +87,8 @@ enum class EContactRouteReport : std::uint8_t
 	ServerHolePunch = 6,
 	//! The source's own server wakes it with our NAT callback request.
 	NatCallback = 7,
+	//! We ask a type 6 source directly to punch us and take our NAT-T stream.
+	DirectNatT = 8,
 };
 
 inline EContactRouteReport ReportedRoute(ESourceRoute route)
@@ -110,7 +112,7 @@ constexpr std::uint8_t ContactRouteEndedBit = 0x80;
 inline std::uint8_t PackContactRoute(
 	EContactRouteReport route, bool unproven, bool identityFromFallback, bool overIPv6, bool ended)
 {
-	static_assert(static_cast<unsigned>(EContactRouteReport::NatCallback) <= ContactRouteMask,
+	static_assert(static_cast<unsigned>(EContactRouteReport::DirectNatT) <= ContactRouteMask,
 		"every route must fit in the low nibble");
 	return static_cast<std::uint8_t>(
 		static_cast<std::uint8_t>(route) | (unproven ? ContactRouteUnprovenBit : 0) |
@@ -122,7 +124,7 @@ inline std::uint8_t PackContactRoute(
 inline EContactRouteReport UnpackContactRoute(std::uint8_t packed)
 {
 	const std::uint8_t route = packed & ContactRouteMask;
-	return route <= static_cast<std::uint8_t>(EContactRouteReport::NatCallback)
+	return route <= static_cast<std::uint8_t>(EContactRouteReport::DirectNatT)
 		       ? static_cast<EContactRouteReport>(route)
 		       : EContactRouteReport::None;
 }
@@ -242,11 +244,18 @@ inline bool IsServerNatStep(EContactRouteReport route)
 	       route == EContactRouteReport::ServerHolePunch || route == EContactRouteReport::NatCallback;
 }
 
+//! Our own Kad requests, which wait for the source's hello with no server path: the rendezvous
+//! through its buddy, and the direct request to a type 6 source.
+inline bool IsKadRequesterStep(EContactRouteReport route)
+{
+	return route == EContactRouteReport::KadBuddy || route == EContactRouteReport::DirectNatT;
+}
+
 //! Whether the last step of a LowID-to-LowID wait is still in its window: a server step's answer
 //! window, or the attempt of a Kad rendezvous.
 inline bool LowToLowStepInWindow(EContactRouteReport step, std::uint64_t ageMs)
 {
-	if (step == EContactRouteReport::KadBuddy) {
+	if (IsKadRequesterStep(step)) {
 		return ageMs < kKadRendezvousAttemptMs;
 	}
 	return IsServerNatStep(step) && ageMs < kNatStepAnswerWindowMs;
@@ -275,6 +284,7 @@ inline bool MayRetryKadRendezvous(const SKadRendezvousRetryFacts &facts)
 	switch (facts.lastRoute) {
 	case EContactRouteReport::None:
 	case EContactRouteReport::KadBuddy:
+	case EContactRouteReport::DirectNatT:
 		return true;
 	case EContactRouteReport::ServerCallback:
 		return !facts.serverCallbackPending;
@@ -391,6 +401,9 @@ inline std::optional<EConnectionRoute> OwnNatStep(const SConnectionRouteFacts &f
 	case EContactRouteReport::KadBuddy:
 		// The rendezvous: the buddy's callback needs us reachable, so no punched path answers it.
 		return EConnectionRoute::KadBuddyRendezvous;
+	case EContactRouteReport::DirectNatT:
+		// No route of its own: over uTP or QUIC it reads apart from the stock TCP dial-back.
+		return EConnectionRoute::DirectUdpCallback;
 	default:
 		return std::nullopt;
 	}
@@ -418,8 +431,10 @@ inline EConnectionRoute DecideConnectionRoute(const SConnectionRouteFacts &facts
 	case EConnectionOpener::AcceptedNatCallbackRendezvous:
 		return OwnNatStep(facts).value_or(EConnectionRoute::AnsweredNatCallback);
 	case EConnectionOpener::KadRendezvousDial:
-		// Only our own rendezvous request leads to this dial.
-		return EConnectionRoute::KadBuddyRendezvous;
+		// Only our own requests lead to this dial: the buddy rendezvous, or the direct request.
+		return facts.contactInFlight && facts.attempt == EContactRouteReport::DirectNatT
+			       ? EConnectionRoute::DirectUdpCallback
+			       : EConnectionRoute::KadBuddyRendezvous;
 	case EConnectionOpener::AcceptedKadRendezvous:
 		return OwnNatStep(facts).value_or(EConnectionRoute::AnsweredKadBuddyRendezvous);
 	case EConnectionOpener::AcceptedDirectRendezvous:
@@ -444,6 +459,9 @@ inline EConnectionRoute DecideConnectionRoute(const SConnectionRouteFacts &facts
 		return EConnectionRoute::ServerHolePunch;
 	case EContactRouteReport::NatCallback:
 		return EConnectionRoute::NatCallback;
+	case EContactRouteReport::DirectNatT:
+		// No route of its own: over uTP or QUIC it reads apart from the stock TCP dial-back.
+		return EConnectionRoute::DirectUdpCallback;
 	case EContactRouteReport::Dial:
 	case EContactRouteReport::None:
 		break;

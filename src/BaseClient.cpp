@@ -88,6 +88,7 @@
 #include "FriendList.h"      // Needed for CFriendList
 #include "Statistics.h"      // Needed for theStats
 #include "ClientUDPSocket.h"
+#include "DirectNatTPolicy.h"    // Needed for SharedDirectTransports
 #include "NatTTransportPolicy.h" // Needed for NatTTransport::NextTransport
 #include "AddressFamilyPolicy.h" // Needed for AddressFamilyPolicy::Permits
 #ifdef ENABLE_IPV6
@@ -2078,6 +2079,36 @@ bool CUpDownClient::TrySendKadBuddyRendezvous()
 #endif
 }
 
+bool CUpDownClient::TrySendDirectNatTRequest()
+{
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+	if (m_reqfile == nullptr || !HasLowID() || !HasValidHash() || !SupportsDirectUDPCallback() ||
+		GetBuddyIP() != 0 || GetConnectIP() == 0 || GetKadPort() == 0 || GetUserPort() == 0 ||
+		thePrefs::GetEffectiveUDPPort() == 0 || !Kademlia::CKademlia::IsConnected() ||
+		theApp->clientudp == nullptr) {
+		return false;
+	}
+	const uint8_t shared = DirectNatT::SharedDirectTransports(
+		GetDeclaredNatTTransports(), theApp->clientudp->ServedNatTTransports());
+	if (shared == 0) {
+		return false;
+	}
+	NatRendezvous::SKadRendezvousTarget target{ GetConnectIP(), GetKadPort(), {}, 0, 0, GetUserPort() };
+	std::copy_n(GetUserHash().GetHash(), target.hash.size(), target.hash.begin());
+	target.direct = true;
+	target.sharedTransports = shared;
+	target.obfuscate = ShouldReceiveCryptUDPPackets();
+	for (const NatRendezvous::SKadEndpoint &former : m_formerKadEndpoints) {
+		if (!target.Names(former.ip, former.port)) {
+			target.former.push_back(former);
+		}
+	}
+	return theApp->clientudp->StartKadRendezvous(target);
+#else
+	return false;
+#endif
+}
+
 bool CUpDownClient::TrySendNatCallbackRequest()
 {
 	const NatCallback::ERequestSend sent =
@@ -2302,8 +2333,13 @@ void CUpDownClient::RetryLowIdHolePunchRequest()
 	kadFacts.natStepOver = (now >= m_contactStepAt && now - m_contactStepAt >= kNatStepAnswerWindowMs) ||
 			       (m_lastContactRoute == EContactRouteReport::ServerHolePunch &&
 				       m_holePunchFallback.PunchRefused());
-	if (MayRetryKadRendezvous(kadFacts) && TrySendKadBuddyRendezvous()) {
-		NoteContactStep(EContactRouteReport::KadBuddy);
+	if (MayRetryKadRendezvous(kadFacts)) {
+		// A type 6 source has no buddy, so at most one of the two applies to a source.
+		if (TrySendKadBuddyRendezvous()) {
+			NoteContactStep(EContactRouteReport::KadBuddy);
+		} else if (TrySendDirectNatTRequest()) {
+			NoteContactStep(EContactRouteReport::DirectNatT);
+		}
 	}
 }
 
@@ -2397,6 +2433,8 @@ void CUpDownClient::StartLowToLowContact()
 		NoteContactStep(EContactRouteReport::NatCallback);
 	} else if (TrySendKadBuddyRendezvous()) {
 		NoteContactStep(EContactRouteReport::KadBuddy);
+	} else if (TrySendDirectNatTRequest()) {
+		NoteContactStep(EContactRouteReport::DirectNatT);
 	}
 #endif
 	SetDownloadState(DS_LOWTOLOWIP);
@@ -2462,10 +2500,7 @@ bool CUpDownClient::TrySendIPv6CallbackRequest(bool fromLowToLowWait)
 bool CUpDownClient::RetryIPv6CallbackRequest()
 {
 	const uint64 now = ::GetTickCount64();
-	const bool natStepOut = m_lastContactRoute == EContactRouteReport::ForeignNatCallback ||
-				m_lastContactRoute == EContactRouteReport::ServerHolePunch ||
-				m_lastContactRoute == EContactRouteReport::NatCallback ||
-				m_lastContactRoute == EContactRouteReport::KadBuddy;
+	const bool natStepOut = IsServerNatStep(m_lastContactRoute) || IsKadRequesterStep(m_lastContactRoute);
 	if (GetUploadState() != US_CONNECTING &&
 		IsIPv6CallbackRetryDue(now,
 			m_nextIPv6CallbackTry,

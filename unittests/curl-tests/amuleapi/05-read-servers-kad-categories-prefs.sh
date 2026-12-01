@@ -190,6 +190,11 @@ _assert_json_eq '[.natt.direct.served | paths(scalars) | join(".")] | join(" ")'
 	'/kad.natt.direct.served has every counter'
 _assert_json_eq '[.natt.direct.served | .. | scalars | type] | unique | join(",")' number \
 	'/kad.natt.direct.served counters are numbers'
+_assert_json_eq '[.natt.direct.requested | paths(scalars) | join(".")] | join(" ")' \
+	'started sent punched fallback_dials connected timed_out' \
+	'/kad.natt.direct.requested has every counter'
+_assert_json_eq '[.natt.direct.requested | .. | scalars | type] | unique | join(",")' number \
+	'/kad.natt.direct.requested counters are numbers'
 
 # --- 3. /categories -----------------------------------------------
 _curl "$API/categories"

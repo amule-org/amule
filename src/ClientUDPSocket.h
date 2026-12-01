@@ -113,6 +113,7 @@ public:
 	void HandleDirectNatTCallback(
 		uint32 ip, uint16 udpPort, const uint8_t *userHash, uint8_t sharedTransports);
 	const DirectNatT::SServedStats &DirectServedStats() const { return m_directServedStats; }
+	const DirectNatT::SRequestedStats &DirectRequestedStats() const { return m_directRequestedStats; }
 	//! A refresh moved @a served's UDP port: requesters we hinted it to in the last 3 s get the new
 	//! one (ModderMule/emule-qt#281).
 	void ResendMovedEndpointHints(const CUpDownClient &served);
@@ -155,6 +156,8 @@ public:
 	//! Kad endpoint, then asks its buddy (0x94 carrying 0xA0) now and twice more, 5 s apart. False
 	//! when the target is not allowed, or an attempt, a cooldown or a no-rendezvous mark holds it.
 	bool StartKadRendezvous(const NatRendezvous::SKadRendezvousTarget &target);
+	//! One OP_DIRECTCALLBACKREQ to a type 6 source of a direct attempt, with the shared NAT-T bits.
+	void SendDirectNatTRequest(const NatRendezvous::SKadRendezvousTarget &target);
 	//! Sends what the requester attempts owe: the repeats of the ask, the one dial of the target's
 	//! Kad endpoint when no punch came, and the end of an attempt that took too long.
 	void TickKadRendezvous(uint64 now);
@@ -389,6 +392,7 @@ private:
 	void ProcessPacket(
 		uint8_t *packet, int16 size, int8 opcode, uint32 host, uint16 port, bool obfuscated);
 	DirectNatT::SServedStats m_directServedStats;
+	DirectNatT::SRequestedStats m_directRequestedStats;
 #ifdef ENABLE_NAT_TRAVERSAL
 	//! The forwarded NAT callback (0xA7), server-way encrypted on this client socket
 	//! (S6.4). Returns true -- and has already logged -- only once the datagram actually

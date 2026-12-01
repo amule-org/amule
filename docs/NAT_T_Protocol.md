@@ -1270,8 +1270,42 @@ when the record declares it, else over uTP on its next attempt after its CAPS go
   that is not allowed, or held back by the 20-a-minute limit), and `connected` when the sender's verified
   hello completes an accepted one. The counters are reported in every build, and read zero without the
   transports built in. They travel in the Kad buddy EC tag (`EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_*`), in
-  `GET /api/v1/kad` as `natt.direct.served`, and in `/metrics` as `amule_natt_direct_served_total`. The
-  requester side of the path is not part of this change.
+  `GET /api/v1/kad` as `natt.direct.served`, and in `/metrics` as `amule_natt_direct_served_total`.
 - **Build.** The action needs `ENABLE_NAT_TRAVERSAL` and uTP, as the punch schedule does; the QUIC
   parts also `AMULE_QUIC_TRANSPORT`. Without them a request that declares NAT-T bits is counted and handled
   as before.
+
+### Requester
+
+- **Keeping the source.** While we are firewalled, a type 6 record was dropped: the stock direct callback
+  makes the source dial our TCP, which nothing reaches. It is now kept when it has the direct callback flag
+  (`0x08`) and its connect options declare a NAT-T transport we serve (`KeepsType6WhileFirewalled()` in
+  [`src/DirectNatTPolicy.h`](../src/DirectNatTPolicy.h)); without one it is dropped as before.
+- **When.** Last in the LowID-to-LowID steps of `StartLowToLowContact()`, after the server paths and the Kad
+  buddy rendezvous, and again from the `DS_LOWTOLOWIP` retry under the same `MayRetryKadRendezvous()` rule,
+  where `DirectNatT` is a step like `KadBuddy`. A type 6 source has no buddy, so the two never apply to one
+  source.
+- **Request.** `OP_DIRECTCALLBACKREQ` (`0x95`) in its stock layout, `<tcp port 2><our user hash 16><connect
+  options 1>`, to the source's Kad endpoint, obfuscated when the source takes obfuscated UDP. The options
+  byte is our crypt bits and only the NAT-T transports both sides share (`DirectRequestOptions()`), so the
+  source arms exactly what it reads there. Up to three requests 2 s apart, as eMuleQt sends them.
+- **Punch and dial.** Before the first request the source is expected as a NAT-T peer and punched at its Kad
+  endpoint and the endpoints earlier records named, as for the buddy rendezvous. Its first punch is what we
+  dial; without one, its Kad endpoint is dialled after 1 s, then the earlier endpoints 5 s apart. The dial
+  follows the [sender behavior](#sender-behavior): the preferred transport first, the other one if it fails.
+- **Attempts.** The attempt is tracked with the buddy rendezvous requests (`CKadRendezvousRequests`): the
+  same 32 slots, the 45 s attempt, the 10-minute cooldown after one times out, and the verified hello that
+  completes it. Only the sends, which go to the source rather than a buddy, and the 2 s and 1 s timings differ.
+- **Route.** The source list reports the step as `EContactRouteReport::DirectNatT` ("a direct NAT-T
+  request"; `direct_natt` in amuleapi). The connection it leads to has no route of its own: as on the
+  served side, it reads as `DirectUdpCallback`, and its uTP or QUIC transport tells it from the stock TCP
+  dial-back.
+- **Statistics.** `natt.direct.requested` counts `started`, which ends as `connected` or `timed_out`, `sent`
+  (each request), `punched` (the attempts the source punched back, counted on the first punch even when
+  the 1 s dial already went to that endpoint) and `fallback_dials`. They travel in the Kad buddy EC tag
+  (`EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_*`), in `GET /api/v1/kad` as `natt.direct.requested`, and in
+  `/metrics` as `amule_natt_direct_requested_total` and `amule_natt_direct_requests_sent_total`.
+- **A source that does not serve the request.** A stock eMule or an older aMule is never asked: its type 6
+  record declares no NAT-T bit, so it is dropped. eMuleAI 1.6 is: its type 6 records declare its NAT-T
+  bits, but its `OP_DIRECTCALLBACKREQ` handler does not act on them and dials our TCP port, which fails
+  while we are firewalled. Our dial to its open UDP port after 1 s is what reaches it.

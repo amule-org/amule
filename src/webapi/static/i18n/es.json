@@ -1110,6 +1110,7 @@
   "prefs_field_connection_ipv6_advertising": "Anunciar mi dirección IPv6",
   "downloads_peer_route_dial_ipv6": "una conexión IPv6 directa",
   "downloads_peer_route_kad_buddy_rendezvous": "un encuentro a través de un compañero de Kad",
+  "downloads_peer_route_direct_natt": "una petición NAT-T directa",
   "downloads_peer_conn_kad_buddy_rendezvous": "Encuentro mediante un compañero de Kad",
   "downloads_peer_conn_answered_kad_buddy_rendezvous": "Encuentro mediante un compañero de Kad respondido"
 }

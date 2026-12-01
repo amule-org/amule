@@ -26,6 +26,7 @@
 #include "DownloadQueue.h" // Interface declarations
 #include "DiskSpaceResumeBudget.h"
 #include "KadPointerPolicy.h" // Needed for KAD_POINTER_VERSION
+#include "DirectNatTPolicy.h" // Needed for KeepsType6WhileFirewalled
 
 #include <protocol/Protocols.h>
 #include <algorithm> // Needed for std::find
@@ -36,20 +37,21 @@
 
 #include <wx/utils.h>
 
-#include "Server.h"         // Needed for CServer
-#include "Packet.h"         // Needed for CPacket
-#include "MemFile.h"        // Needed for CMemFile
-#include "ClientList.h"     // Needed for CClientList
-#include "updownclient.h"   // Needed for CUpDownClient
-#include "ServerList.h"     // Needed for CServerList
-#include "ServerConnect.h"  // Needed for CServerConnect
-#include "ED2KLink.h"       // Needed for CED2KFileLink
-#include "SearchList.h"     // Needed for CSearchFile
-#include "SharedFileList.h" // Needed for CSharedFileList
-#include "PartFile.h"       // Needed for CPartFile
-#include "Preferences.h"    // Needed for thePrefs
-#include "amule.h"          // Needed for theApp
-#include "AsyncDNS.h"       // Needed for CAsyncDNS
+#include "Server.h"          // Needed for CServer
+#include "Packet.h"          // Needed for CPacket
+#include "MemFile.h"         // Needed for CMemFile
+#include "ClientList.h"      // Needed for CClientList
+#include "ClientUDPSocket.h" // Needed for ServedNatTTransports
+#include "updownclient.h"    // Needed for CUpDownClient
+#include "ServerList.h"      // Needed for CServerList
+#include "ServerConnect.h"   // Needed for CServerConnect
+#include "ED2KLink.h"        // Needed for CED2KFileLink
+#include "SearchList.h"      // Needed for CSearchFile
+#include "SharedFileList.h"  // Needed for CSharedFileList
+#include "PartFile.h"        // Needed for CPartFile
+#include "Preferences.h"     // Needed for thePrefs
+#include "amule.h"           // Needed for theApp
+#include "AsyncDNS.h"        // Needed for CAsyncDNS
 #include "DownloadBandwidthThrottler.h"
 #include "Statistics.h"      // Needed for theStats
 #include "FreeSpaceThread.h" // Needed for CFreeSpaceThread
@@ -1830,8 +1832,11 @@ void CDownloadQueue::KademliaSearchFile(uint32_t searchID,
 	}
 	case 6: {
 		// firewalled source which supports direct UDP callback
-		// if we are firewalled ourself, the source is useless to us
-		if (theApp->IsFirewalled()) {
+		// While we are firewalled too, the stock callback would dial our TCP: the source is kept
+		// only when it declares a NAT-T transport we serve, and asked directly over it.
+		if (theApp->IsFirewalled() &&
+			!DirectNatT::KeepsType6WhileFirewalled(byCryptOptions,
+				theApp->clientudp ? theApp->clientudp->ServedNatTTransports() : 0)) {
 			break;
 		}
 
