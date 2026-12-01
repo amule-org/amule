@@ -1291,8 +1291,8 @@ when the record declares it, else over uTP on its next attempt after its CAPS go
   source arms exactly what it reads there. Up to three requests 2 s apart, as eMuleQt sends them.
 - **Punch and dial.** Before the first request the source is expected as a NAT-T peer and punched at its Kad
   endpoint and the endpoints earlier records named, as for the buddy rendezvous. Its first punch is what we
-  dial; without one, its Kad endpoint is dialled after 1 s, then the earlier endpoints 5 s apart. The dial is
-  QUIC when CAPS confirms it, else uTP.
+  dial; without one, its Kad endpoint is dialled after 1 s, then the earlier endpoints 5 s apart. The dial
+  follows the [sender behavior](#sender-behavior): the preferred transport first, the other one if it fails.
 - **Attempts.** The attempt is tracked with the buddy rendezvous requests (`CKadRendezvousRequests`): the
   same 32 slots, the 45 s attempt, the 10-minute cooldown after one times out, and the verified hello that
   completes it. Only the sends, which go to the source rather than a buddy, and the 2 s and 1 s timings differ.
