@@ -28,7 +28,8 @@ import { clearPrefs, GRAPH_RANGES, loadGraphInterval, saveGraphInterval } from "
 // Flags: readonly (shown disabled, never sent), hidden (loaded but never shown or
 // sent: a bool capability flag that gates others, or data another field reads),
 // gatedBy (disabled when values[k] === false; skipped on
-// save only when k is a hidden capability flag),
+// save only when k is a hidden capability flag), gatedByAny (the same, but only
+// when every listed k is false),
 // password (write-only, only sent when non-empty), adminOnly (a credential the
 // API does not return to guests, so a guest is not shown the row), scale (int shown/edited
 // in value/scale units, e.g.
@@ -103,7 +104,8 @@ const TABS = [
         derived: (v, cat) => (parseInt(v[cat + ".tcp_port"], 10) || 0) + 3 },
       { key: "extended_udp_port_enabled", type: "bool" },
       { key: "udp_port", type: "int", min: 0, max: 65535, sub: true, gatedBy: "extended_udp_port_enabled" },
-      { key: "upnp_enabled", type: "bool", gatedBy: "upnp_supported" },
+      // PCP comes with IPv6 support, so either capability can open ports.
+      { key: "upnp_enabled", type: "bool", gatedByAny: ["upnp_supported", "ipv6_supported"] },
       { key: "upnp_control_point_port", type: "int", min: 0, max: 65535, sub: true, gatedBy: ["upnp_supported", "upnp_enabled"] },
       { key: "upnp_supported", type: "bool", hidden: true },
     ] },
@@ -594,6 +596,7 @@ export default function Preferences({ isGuest }) {
   // license only when source === "maxmind"); disabled otherwise.
   const isGated = (cat, f) =>
     asArr(f.gatedBy).some((k) => values[cat + "." + k] === false) ||
+    (f.gatedByAny && asArr(f.gatedByAny).every((k) => values[cat + "." + k] === false)) ||
     asArr(f.gatedByNot).some((k) => values[cat + "." + k] === true) ||
     (f.gatedByEq && values[cat + "." + f.gatedByEq.key] !== f.gatedByEq.value);
 
@@ -725,6 +728,7 @@ export default function Preferences({ isGuest }) {
           const cat = catOf(tab, f);
           if (f.type === "button" || f.hidden || f.readonly) continue;
           if (asArr(f.gatedBy).some((k) => CAPS.has(cat + "." + k) && values[cat + "." + k] === false)) continue;
+          if (f.gatedByAny && asArr(f.gatedByAny).every((k) => CAPS.has(cat + "." + k) && values[cat + "." + k] === false)) continue;
           const val = values[cat + "." + f.key];
           if (f.changedOnly && sameValue(val, savedChangedOnly[cat + "." + f.key])) continue;
           // Not sent to this session: sending "" would wipe the stored value.
