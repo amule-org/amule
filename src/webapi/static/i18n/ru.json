@@ -19,7 +19,7 @@
   "client_detail_country": "Страна",
   "prefs_webui_reset": "Сбросить настройки веб-интерфейса",
   "prefs_field_security_ipfilter_min_access_level": "Уровень фильтрации (0–255)",
-  "prefs_field_connection_upnp_enabled": "Включить UPnP для проброса портов в маршрутизаторе",
+  "prefs_field_connection_upnp_enabled": "Открыть порты на роутере (UPnP, PCP)",
   "prefs_field_files_on_finished_start_next_alphabetically": "В алфавитном порядке",
   "downloads_peer_ident_not_available": "Недоступно",
   "downloads_peer_state_unknown": "Неизвестно",
@@ -1114,5 +1114,9 @@
   "downloads_peer_conn_answered_kad_buddy_rendezvous": "Отвеченное рандеву с другом Kad",
   "downloads_peer_route_nat_callback": "обратный вызов через NAT",
   "downloads_peer_conn_nat_callback": "Обратный вызов через NAT",
-  "downloads_peer_conn_answered_nat_callback": "Отвеченный обратный вызов через NAT"
+  "downloads_peer_conn_answered_nat_callback": "Отвеченный обратный вызов через NAT",
+  "downloads_peer_route_direct_natt": "прямой запрос NAT-T",
+  "prefs_group_natt": "Прохождение NAT",
+  "prefs_natt_hint": "Если первый не сработает, используется другой транспорт.",
+  "prefs_field_connection_natt_preferred_transport": "Предпочитаемый транспорт"
 }

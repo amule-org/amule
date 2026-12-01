@@ -22,7 +22,7 @@ msgstr ""
 "Project-Id-Version: aMule 2.3.3\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-11-29 11:54+0000\n"
+"PO-Revision-Date: 2026-12-01 15:29+0000\n"
 "Last-Translator: Got3nks <got3nks@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Italian <https://hosted.weblate.org/projects/amule/amule-application/it/>\n"
 "Language: it\n"
@@ -2136,9 +2136,12 @@ msgid "a server hole punch"
 msgstr "un hole punch del server"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "a NAT callback"
-msgstr "una callback diretta"
+msgstr "una callback NAT"
+
+#: src/DataToText.cpp
+msgid "a direct NAT-T request"
+msgstr ""
 
 #: src/DataToText.cpp
 #, c-format
@@ -2185,9 +2188,8 @@ msgid "Server hole punch"
 msgstr "Hole punch del server"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "NAT callback"
-msgstr "Callback del server"
+msgstr "Callback NAT"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
@@ -2202,9 +2204,8 @@ msgid "Answered direct UDP callback"
 msgstr "Risposta a callback UDP diretta"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Answered NAT callback"
-msgstr "Risposta a callback del server"
+msgstr "Risposta a callback NAT"
 
 #: src/DataToText.cpp
 msgid "Kad buddy rendezvous"
@@ -3406,19 +3407,19 @@ msgstr "Porta UDP estesa (Kad / ricerca globale) "
 
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
 msgid "Open ports on the router (UPnP, PCP)"
-msgstr ""
+msgstr "Apri le porte sul router (UPnP, PCP)"
 
 #: src/FirstRunWizard.cpp
-#, fuzzy
 msgid ""
 "Lets aMule ask your router to forward the ports above and to\n"
 "open the TCP port in its IPv6 firewall, so other peers can\n"
 "reach you (a \"HighID\"). Turn off if your router supports\n"
 "neither UPnP nor PCP, or you set up the router yourself."
 msgstr ""
-"Permette ad aMule di chiedere al router di inoltrare le porte qui sopra così che\n"
-"gli altri utenti possano raggiungerti (un \"ID alto\"). Disattivalo se il router\n"
-"non supporta UPnP o se inoltri le porte manualmente."
+"Permette ad aMule di chiedere al router di inoltrare le porte qui sopra e di\n"
+"aprire la porta TCP nel suo firewall IPv6, così che gli altri utenti possano\n"
+"raggiungerti (un \"ID alto\"). Disattivalo se il router non supporta né UPnP né\n"
+"PCP, o se configuri il router manualmente."
 
 #: src/FirstRunWizard.cpp
 msgid "Bootstrap files"
@@ -5412,7 +5413,7 @@ msgstr "Questa porta UDP è utilizzata per le richieste estese eD2k e per la ret
 
 #: src/muuli_wdr.cpp
 msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP port in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
-msgstr ""
+msgstr "Chiede al router di inoltrare le porte IPv4 con UPnP e di aprire la porta TCP nel suo firewall IPv6 con UPnP o PCP. Gli altri utenti possono così connettersi a te."
 
 #: src/muuli_wdr.cpp
 msgid "UPnP TCP Port (Optional):"
@@ -5491,17 +5492,16 @@ msgid "Never"
 msgstr "Mai"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "NAT traversal"
-msgstr "Attraversamento NAT (uTP)"
+msgstr "Attraversamento NAT"
 
 #: src/muuli_wdr.cpp
 msgid "Preferred transport:"
-msgstr ""
+msgstr "Trasporto preferito:"
 
 #: src/muuli_wdr.cpp
 msgid "The other transport is tried when the first one fails."
-msgstr ""
+msgstr "L'altro trasporto viene provato se il primo fallisce."
 
 #: src/muuli_wdr.cpp
 msgid "Remove dead server after"

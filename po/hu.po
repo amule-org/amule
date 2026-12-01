@@ -2134,6 +2134,10 @@ msgid "a NAT callback"
 msgstr "%s frissítése sikerrel járt."
 
 #: src/DataToText.cpp
+msgid "a direct NAT-T request"
+msgstr ""
+
+#: src/DataToText.cpp
 #, fuzzy, c-format
 msgid "Connecting via %s, on a fallback route"
 msgstr "Kapcsolódás a kiszolgálón keresztül"

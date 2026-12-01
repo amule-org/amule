@@ -2126,6 +2126,10 @@ msgid "a NAT callback"
 msgstr "Ime servera"
 
 #: src/DataToText.cpp
+msgid "a direct NAT-T request"
+msgstr ""
+
+#: src/DataToText.cpp
 #, fuzzy, c-format
 msgid "Connecting via %s, on a fallback route"
 msgstr "Spaja preko servera"
