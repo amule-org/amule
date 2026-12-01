@@ -274,7 +274,7 @@ struct LowIdServerSourceFacts
 	bool sourceServerIsOurCurrentServer = false;
 	bool weAreLowId = false;
 	bool serverAnnouncesHolePunch = false;
-	// We announce the wake keepalive: the build has uTP.
+	// We announce the wake keepalive (OffersNatTraversal()).
 	bool wakeKeepaliveAnnounced = false;
 	// The source's server is not ours but takes a cross-server request (ServerTakesForeignCallback()).
 	bool sourceServerTakesForeignCallback = false;
