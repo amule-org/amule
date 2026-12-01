@@ -39,8 +39,9 @@
 #include "SearchDlg.h"          // Needed for CSearchDlg (View Files browse tab)
 #include "muuli_wdr.h"
 #include "SafeFile.h"
-#include "FriendList.h" // Needed for the friends list
-#include "Logger.h"     // Needed for AddLogLineC
+#include "FriendList.h"    // Needed for the friends list
+#include "ListRemoveKey.h" // Needed for IsListRemoveKey
+#include "Logger.h"        // Needed for AddLogLineC
 
 wxBEGIN_EVENT_TABLE(CFriendListCtrl, CMuleVirtualDataViewCtrl)
 	EVT_DATAVIEW_ITEM_CONTEXT_MENU(wxID_ANY, CFriendListCtrl::OnItemRightClicked)
@@ -304,9 +305,9 @@ void CFriendListCtrl::OnSetFriendslot(wxCommandEvent &event)
 
 bool CFriendListCtrl::OnListKey(wxKeyEvent &event)
 {
-	// Delete removes the selected friends; everything else belongs to the
+	// Delete or Backspace removes the selected friends; everything else belongs to the
 	// control's own navigation.
-	if ((event.GetKeyCode() == WXK_DELETE) || (event.GetKeyCode() == WXK_NUMPAD_DELETE)) {
+	if (IsListRemoveKey(event.GetKeyCode())) {
 		if (ItemDataCount()) {
 			wxCommandEvent evt;
 			evt.SetId(MP_REMOVEFRIEND);

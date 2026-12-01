@@ -304,14 +304,6 @@ namespace
 {
 std::array<uint8_t, 16> QuicLocalIdentityFromUserHash();
 
-bool QuicNatTEnabled()
-{
-	// QUIC NAT-T has its own amule.conf opt-in and must not inherit the legacy
-	// server-coordinated NAT settings. A QUIC-only build only accepts: every QUIC
-	// dial needs ENABLE_NAT_TRAVERSAL and ENABLE_UTP.
-	return thePrefs::IsQuicNatTEnabled();
-}
-
 uint8_t QuicLocalCapabilityOptions()
 {
 	return static_cast<uint8_t>(QuicNatt::EAQC_CAP_QUIC |
@@ -335,7 +327,7 @@ bool CClientUDPSocket::SendQuicCapsRequest(const std::array<uint8_t, 16> &peer,
 {
 	wxASSERT(wxIsMainThread());
 	const auto zero = std::array<uint8_t, 16>{};
-	if (!QuicNatTEnabled() || peer == zero || ipv4 == 0 || udpPort == 0 || !Ok())
+	if (peer == zero || ipv4 == 0 || udpPort == 0 || !Ok())
 		return false;
 	const auto frame = QuicNatt::EncodeEaqcFrame(
 		QuicLocalCapabilityOptions(), QuicLocalIdentityFromUserHash(), peer, fileHash);
@@ -375,7 +367,6 @@ bool CClientUDPSocket::SendQuicFrame(const uint8_t *payload, size_t length, uint
 NatKeyFrame::Callbacks CClientUDPSocket::KeyFrameCallbacks()
 {
 	NatKeyFrame::Callbacks callbacks;
-	callbacks.enabled = [] { return QuicNatTEnabled(); };
 	callbacks.obfuscationOn = [this](uint32_t ip) { return NatTObfuscationAvailable(ip); };
 	callbacks.sendKeyFrame = [this](uint32_t ip, uint16_t port, const NatKeyFrame::Hash &key) -> bool {
 		return SendNatKeyFrame(ip, port, key);
@@ -413,11 +404,15 @@ void CClientUDPSocket::HandleNatKeyFrame(const uint8_t *payload, size_t length, 
 					m_truncatedFrameLog.TakeSuppressedCount());
 		}
 		break;
-	case NatKeyFrame::KeyFrameResult::Disabled:
 	case NatKeyFrame::KeyFrameResult::Unexpected:
 	case NatKeyFrame::KeyFrameResult::Held:
 		break;
 	}
+}
+
+QuicCapabilityResult CClientUDPSocket::KnownQuicCaps(const std::array<uint8_t, 16> &peer)
+{
+	return m_capabilityCache.Lookup(peer, ::GetTickCount64());
 }
 
 bool CClientUDPSocket::TryQuicDial(const std::array<uint8_t, 16> &peer,
@@ -426,8 +421,6 @@ bool CClientUDPSocket::TryQuicDial(const std::array<uint8_t, 16> &peer,
 	const std::array<uint8_t, 16> &fileHash,
 	CUpDownClient *owner)
 {
-	if (!QuicNatTEnabled())
-		return false;
 	const uint64_t now = ::GetTickCount64();
 	const auto result = m_capabilityCache.Lookup(peer, now);
 	if (result.state == QuicCapabilityState::Unknown) {
@@ -458,7 +451,7 @@ CQuicCapsHoldoffs<CClientRef>::SCallbacks CClientUDPSocket::QuicCapsHoldoffCallb
 	using Target = CQuicCapsHoldoffs<CClientRef>::STarget;
 	return { [](CClientRef &owner) { return owner.GetClientChecked() != nullptr; },
 		[this](const std::array<uint8_t, 16> &peer, uint64_t nowMs) {
-			return m_capabilityCache.Lookup(peer, nowMs).state;
+			return m_capabilityCache.Lookup(peer, nowMs);
 		},
 		[this](const Target &target) {
 			SendQuicCapsRequest(target.peer, target.ipv4, target.udpPort, target.fileHash);
@@ -475,7 +468,21 @@ CQuicCapsHoldoffs<CClientRef>::SCallbacks CClientUDPSocket::QuicCapsHoldoffCallb
 			m_capabilityCache.RememberFailure(target.peer, nowMs, 30000);
 			owner.GetClientChecked()->QuicDialFailed();
 		},
-		[](CClientRef &owner) { owner.GetClientChecked()->QuicDialFailed(); } };
+		[](CClientRef &owner) { owner.GetClientChecked()->QuicDialFailed(); },
+		[](CClientRef &owner) { owner.GetClientChecked()->MoveUtpDialToQuic(); } };
+}
+
+void CClientUDPSocket::WatchQuicCapsDuringUtpDial(const std::array<uint8_t, 16> &peer,
+	uint32_t ipv4,
+	uint16_t udpPort,
+	const std::array<uint8_t, 16> &fileHash,
+	CUpDownClient *owner)
+{
+	if (SendQuicCapsRequest(peer, ipv4, udpPort, fileHash)) {
+		m_quicCapsHoldoffs.Watch({ peer, ipv4, udpPort, fileHash },
+			::GetTickCount64(),
+			CCLIENTREF(owner, "CClientUDPSocket::quicCapsWatch"));
+	}
 }
 #endif
 
@@ -1105,8 +1112,6 @@ void CClientUDPSocket::ProcessReservedProt2Frame(
 
 	case OP_NATT_FRAME_QUIC:
 #ifdef AMULE_QUIC_TRANSPORT
-		if (!QuicNatTEnabled())
-			break;
 		// Here, not at the stream: a filtered host must not get a TLS handshake first.
 		if (theApp->ipfilter->IsFiltered(ip))
 			break;
@@ -1147,8 +1152,6 @@ void CClientUDPSocket::ProcessReservedProt2Frame(
 	case OP_NATT_FRAME_CAPS:
 #ifdef AMULE_QUIC_TRANSPORT
 	{
-		if (!QuicNatTEnabled())
-			break;
 		QuicNatt::EaqcFrame request{};
 		const auto localHash = QuicLocalIdentityFromUserHash();
 		if (!QuicNatt::DecodeEaqcFrame(
@@ -1199,8 +1202,6 @@ void CClientUDPSocket::ProcessReservedProt2Frame(
 	case OP_NATT_FRAME_CAPS_ACK:
 #ifdef AMULE_QUIC_TRANSPORT
 	{
-		if (!QuicNatTEnabled())
-			break;
 		QuicNatt::EaqcFrame ack{};
 		const auto now = ::GetTickCount64();
 		if (!QuicNatt::DecodeEaqcFrame(classified.payload,
@@ -1257,14 +1258,14 @@ uint8_t CClientUDPSocket::ServedNatTTransports()
 {
 #if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 #ifdef AMULE_QUIC_TRANSPORT
-	const bool quicEnabled = thePrefs::IsQuicNatTEnabled();
+	const bool quicBuilt = true;
 #else
-	const bool quicEnabled = false;
+	const bool quicBuilt = false;
 #endif
 	if (!Ok()) {
 		return 0;
 	}
-	return Kademlia::NatTConnectOptionsFor(m_utp.IsAvailable(), quicEnabled);
+	return Kademlia::NatTConnectOptionsFor(m_utp.IsAvailable(), quicBuilt);
 #else
 	return 0;
 #endif
@@ -1984,8 +1985,7 @@ NatCallback::ERequestSend CClientUDPSocket::SendNatCallbackRequest(const NatCall
 		server->IsNatCallbackActive(),
 		thePrefs::IsServerCryptLayerUDPEnabled(),
 		serverListEntry->GetServerKeyUDP(),
-		serverListEntry->SupportsObfuscationUDP(),
-		thePrefs::IsNatCallbackEnabled() };
+		serverListEntry->SupportsObfuscationUDP() };
 	if (!NatCallback::ShouldRequestNatCallback(facts)) {
 		return ERequestSend::NotSent;
 	}
@@ -2054,8 +2054,7 @@ bool CClientUDPSocket::AnswerWakeWithKeepalive(const NatCallback::ForwardedCallb
 	CServerConnect *connect = theApp->serverconnect;
 	CServer *server = connect->GetCurrentServer();
 	if (server == nullptr ||
-		!NatCallback::ShouldDialForwardedCallback(
-			callback, server->IsNatCallbackActive(), thePrefs::IsNatCallbackEnabled()) ||
+		!NatCallback::ShouldDialForwardedCallback(callback, server->IsNatCallbackActive()) ||
 		!CanPunchRendezvous(callback.seenIp)) {
 		return false;
 	}
@@ -2102,8 +2101,7 @@ bool CClientUDPSocket::DialNatCallbackPeer(const NatCallback::ForwardedCallback 
 	if (server == nullptr || !connect->IsConnected()) {
 		return false;
 	}
-	if (!NatCallback::ShouldDialForwardedCallback(
-		    callback, server->IsNatCallbackActive(), thePrefs::IsNatCallbackEnabled()) ||
+	if (!NatCallback::ShouldDialForwardedCallback(callback, server->IsNatCallbackActive()) ||
 		!CanDialRendezvous(callback.seenIp)) {
 		return false;
 	}
@@ -2246,8 +2244,7 @@ void CClientUDPSocket::HandleHolePunch(uint32 host, uint16 port)
 	if (connect == nullptr) {
 		return;
 	}
-	if (!connect->IsConnected() || !thePrefs::IsLowIdHolePunchEnabled() ||
-		thePrefs::GetEffectiveUDPPort() == 0) {
+	if (!connect->IsConnected() || thePrefs::GetEffectiveUDPPort() == 0) {
 		return;
 	}
 	CServer *server = connect->GetCurrentServer();

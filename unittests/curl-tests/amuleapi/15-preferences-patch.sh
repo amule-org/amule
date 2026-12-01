@@ -35,6 +35,7 @@ PORT_HOLDER_PID=
 # Set while the debug settings are changed, so an early exit restores them.
 DEBUG_RESTORE=
 IPV6_RESTORE=
+NATT_RESTORE=
 _cleanup() {
 	if [ -n "$PORT_HOLDER_PID" ]; then
 		kill "$PORT_HOLDER_PID" 2>/dev/null || true
@@ -48,6 +49,10 @@ _cleanup() {
 	if [ -n "$IPV6_RESTORE" ]; then
 		curl -s -o /dev/null --max-time 10 -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" \
 			-H "Content-Type: application/json" -d "$IPV6_RESTORE" "$API/preferences"
+	fi
+	if [ -n "$NATT_RESTORE" ]; then
+		curl -s -o /dev/null --max-time 10 -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" \
+			-H "Content-Type: application/json" -d "$NATT_RESTORE" "$API/preferences"
 	fi
 }
 _on_exit _cleanup
@@ -1130,6 +1135,44 @@ else
 		-d '{"connection":{"ip_versions":null,"ipv6_advertising":null}}' "$API/preferences"
 	_assert_status 200 'PATCH the nulls back unchanged -> 200 (read-modify-write)'
 	_assert_json_eq '.connection.ip_versions' null 'ip_versions still null'
+fi
+
+# --- NAT traversal: transport round trip with support, null and 409 without. ---
+_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/preferences"
+_assert_json_eq '(.connection.natt_supported|type)' boolean 'connection.natt_supported is boolean'
+_assert_json_eq '(.connection.natt_utp_supported|type)' boolean 'connection.natt_utp_supported is boolean'
+_assert_json_eq '(.connection.natt_quic_supported|type)' boolean 'connection.natt_quic_supported is boolean'
+if [ "$(printf '%s' "$CURL_BODY" | jq -r '.connection.natt_supported')" = "true" ]; then
+	_assert_json_eq '.connection.natt_preferred_transport | . == "quic" or . == "utp"' true 'connection.natt_preferred_transport is a known value'
+	_assert_json_eq '.connection.natt_utp_supported or .connection.natt_quic_supported' true 'a NAT-T daemon has a transport'
+	NATT_RESTORE=$(printf '%s' "$CURL_BODY" | jq -c '{connection:{natt_preferred_transport:.connection.natt_preferred_transport}}')
+	_curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+		-d '{"connection":{"natt_preferred_transport":"utp","natt_supported":false}}' "$API/preferences"
+	_assert_status 200 'PATCH natt_preferred_transport=utp (+ ignored natt_supported) -> 200'
+	_assert_json_eq '.connection.natt_preferred_transport' utp 'natt_preferred_transport echoed in the PATCH reply'
+	_assert_json_eq '.connection.natt_supported' true 'natt_supported read-only (ignored on PATCH)'
+	_curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+		-d '{"connection":{"natt_preferred_transport":"quic"}}' "$API/preferences"
+	_assert_status 200 'PATCH natt_preferred_transport=quic -> 200'
+	_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/preferences"
+	_assert_json_eq '.connection.natt_preferred_transport' quic 'natt_preferred_transport persisted (no stale GET)'
+	_curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+		-d '{"connection":{"natt_preferred_transport":"tcp"}}' "$API/preferences"
+	_assert_status 400 'PATCH an unknown natt_preferred_transport value -> 400'
+	_curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+		-d "$NATT_RESTORE" "$API/preferences"
+	_assert_status 200 'restored the NAT-T transport'
+	NATT_RESTORE=
+else
+	_assert_json_eq '.connection.natt_preferred_transport' null 'connection.natt_preferred_transport is null without support'
+	_assert_json_eq '.connection.natt_utp_supported or .connection.natt_quic_supported' false 'no transport without NAT-T'
+	_curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+		-d '{"connection":{"natt_preferred_transport":"utp"}}' "$API/preferences"
+	_assert_status 409 'PATCH natt_preferred_transport without support -> 409'
+	_assert_json_eq '.error.code' option_not_supported 'the 409 says option_not_supported'
+	_curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+		-d '{"connection":{"natt_preferred_transport":null}}' "$API/preferences"
+	_assert_status 200 'PATCH the null back unchanged -> 200 (read-modify-write)'
 fi
 
 # --- Summary. -----------------------------------------------------

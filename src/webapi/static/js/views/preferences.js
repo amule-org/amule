@@ -24,7 +24,8 @@ import { getTheme, setTheme } from "../theme.js";
 import { clearPrefs, GRAPH_RANGES, loadGraphInterval, saveGraphInterval } from "../store.js";
 
 // Field types: text (default), int, bool, select, password, server_sources,
-// checklist (a string array, one checkbox per name in the sibling `optionsKey`).
+// checklist (a string array, one checkbox per name in the sibling `optionsKey`),
+// radio (one of `options`; an option with its own `gatedBy` is disabled while that flag is false).
 // Flags: readonly (shown disabled, never sent), hidden (loaded but never shown or
 // sent: a bool capability flag that gates others, or data another field reads),
 // gatedBy (disabled when values[k] === false; skipped on
@@ -63,6 +64,11 @@ const IPV6_ADVERTISING = [
   { value: "when_verified", labelKey: "prefs_opt_ipv6_advertising_when_verified" },
   { value: "always", labelKey: "prefs_opt_ipv6_advertising_always" },
   { value: "never", labelKey: "prefs_opt_ipv6_advertising_never" },
+];
+// Transport names read the same in every language.
+const NATT_TRANSPORTS = [
+  { value: "quic", label: "QUIC", gatedBy: "natt_quic_supported" },
+  { value: "utp", label: "uTP", gatedBy: "natt_utp_supported" },
 ];
 const GEOIP_SOURCES = [
   { value: "dbip", labelKey: "prefs_opt_source_dbip" },
@@ -130,6 +136,14 @@ const TABS = [
       { key: "ip_versions", type: "select", options: IP_VERSIONS, gatedBy: "ipv6_supported" },
       { key: "ipv6_advertising", type: "select", options: IPV6_ADVERTISING, gatedBy: "ipv6_supported",
         gatedByEq: { key: "ip_versions", value: "ipv4_and_ipv6" } },
+    ] },
+    // Hidden like the desktop's NAT traversal box when the daemon has none.
+    { legendKey: "prefs_group_natt", noteKey: "prefs_natt_hint",
+      hideWhen: (v) => v["connection.natt_supported"] === false, fields: [
+      { key: "natt_supported", type: "bool", hidden: true },
+      { key: "natt_utp_supported", type: "bool", hidden: true },
+      { key: "natt_quic_supported", type: "bool", hidden: true },
+      { key: "natt_preferred_transport", type: "radio", options: NATT_TRANSPORTS, gatedBy: "natt_supported" },
     ] },
   ] },
   { id: "directories", labelKey: "prefs_directories", cat: "directories", groups: [
@@ -662,6 +676,22 @@ export default function Preferences({ isGuest }) {
           </select>
         </div>`;
     }
+    if (f.type === "radio") {
+      return html`
+        <div class=${"field" + subCls} role="radiogroup" aria-label=${label}>
+          <label>${label}</label>
+          <div class="field-inline">
+            ${f.options.map((o) => {
+              const optId = id + "." + o.value;
+              const off = disabled || (o.gatedBy != null && values[cat + "." + o.gatedBy] === false);
+              return html`
+                <input type="radio" id=${optId} name=${id} checked=${val === o.value} disabled=${off}
+                       onChange=${() => setVal(id, o.value)} />
+                <label for=${optId}>${o.label || t(o.labelKey)}</label>`;
+            })}
+          </div>
+        </div>`;
+    }
     if (f.type === "server_sources") {
       const unsaved = (val || "") !== savedSources;
       return html`
@@ -744,6 +774,9 @@ export default function Preferences({ isGuest }) {
             // while disabled; while enabled, send it so the 400 says why.
             if ((val == null || val === "") && isGated(cat, f)) continue;
             out = val == null ? "" : val;
+          } else if (f.type === "radio") {
+            if (val == null) continue;
+            out = val;
           } else if (f.type === "bool") {
             out = !!val;
           } else if (f.type === "checklist") {

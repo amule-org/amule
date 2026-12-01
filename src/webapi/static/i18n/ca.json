@@ -40,7 +40,7 @@
   "prefs_webui_reset": "Restableix la configuració de la interfície web",
   "pieces_complete": "Complet",
   "prefs_field_security_ipfilter_min_access_level": "Nivell de filtratge (0-255)",
-  "prefs_field_connection_upnp_enabled": "Activa UPnP per l'encaminament de ports",
+  "prefs_field_connection_upnp_enabled": "Obre els ports a l'encaminador (UPnP, PCP)",
   "shared_requested": "Peticions",
   "prefs_field_files_on_finished_start_next_alphabetically": "En ordre alfabètic",
   "common_err_method_not_allowed": "Mètode no permès.",

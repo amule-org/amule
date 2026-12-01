@@ -77,9 +77,8 @@ namespace
 void HandleLowIdHolePunchInfo(
 	CServerConnect *serverconnect, const NatServerHolePunch::Info &info, std::uint64_t now)
 {
-	if (!thePrefs::IsLowIdHolePunchEnabled() || theApp->clientudp == nullptr ||
-		!theApp->clientudp->Ok() || thePrefs::GetEffectiveUDPPort() == 0 || info.udpPort == 0 ||
-		info.tcpPort == 0) {
+	if (theApp->clientudp == nullptr || !theApp->clientudp->Ok() ||
+		thePrefs::GetEffectiveUDPPort() == 0 || info.udpPort == 0 || info.tcpPort == 0) {
 		return;
 	}
 	if (info.peerId.has_value()) {

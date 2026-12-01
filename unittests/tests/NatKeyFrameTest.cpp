@@ -305,7 +305,6 @@ namespace
 //! A service wired to fakes that record what it would have sent.
 struct Rig
 {
-	bool enabled = true;
 	bool obfuscation = true;
 	//! Nonzero: obfuscation is on only toward this IPv4, as for a verified stream while we know no IP.
 	std::uint32_t obfuscatedOnlyFor = 0;
@@ -323,7 +322,6 @@ struct Rig
 	Callbacks MakeCallbacks()
 	{
 		Callbacks callbacks;
-		callbacks.enabled = [this] { return enabled; };
 		callbacks.obfuscationOn = [this](std::uint32_t ip) {
 			return obfuscation && (obfuscatedOnlyFor == 0 || ip == obfuscatedOnlyFor);
 		};
@@ -347,18 +345,6 @@ struct Rig
 const std::uint8_t kLongHeader[] = { 0xC3, 0, 0, 0 };
 const std::uint8_t kShortHeader[] = { 0x43, 0, 0, 0 };
 } // namespace
-
-TEST(NatKeyFrame, AKeyFrameIsIgnoredWhileQuicNatTIsOff)
-{
-	Rig rig;
-	rig.enabled = false;
-	rig.service.ExpectPeer(1, 1, 0);
-	const Hash hash = MakeHash(5);
-	ASSERT_TRUE(rig.service.OnKeyFrame(hash.data(), hash.size(), 1, 1, 1) == KeyFrameResult::Disabled);
-	rig.enabled = true;
-	rig.service.SendDatagram(kShortHeader, sizeof(kShortHeader), 1, 1, 2);
-	ASSERT_FALSE(rig.datagramKeys.back().has_value());
-}
 
 TEST(NatKeyFrame, AKeyFrameFromAnUnexpectedEndpointIsIgnored)
 {

@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-11-30 06:07+0000\n"
+"PO-Revision-Date: 2026-12-01 09:26+0000\n"
 "Last-Translator: Kisnov <kisnov@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Catalan <https://hosted.weblate.org/projects/amule/amule-application/ca/>\n"
 "Language: ca\n"
@@ -3390,18 +3390,20 @@ msgid "Extended UDP port (Kad / global search) "
 msgstr "Port UDP extès (Kad / cerca global) "
 
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
-msgid "Enable UPnP for router port forwarding"
-msgstr "Activa UPnP per a la redirecció de ports a l'encaminador"
+msgid "Open ports on the router (UPnP, PCP)"
+msgstr "Obre els ports a l'encaminador (UPnP, PCP)"
 
 #: src/FirstRunWizard.cpp
 msgid ""
-"Lets aMule ask your router to forward the ports above so other\n"
-"peers can reach you (a \"HighID\"). Turn off if your router\n"
-"doesn't support UPnP or you forward ports manually."
+"Lets aMule ask your router to forward the ports above and to\n"
+"open the TCP port in its IPv6 firewall, so other peers can\n"
+"reach you (a \"HighID\"). Turn off if your router supports\n"
+"neither UPnP nor PCP, or you set up the router yourself."
 msgstr ""
-"Permet a l'aMule demanar al vostre encaminador reenviar els ports de dalt\n"
-"perquè altres parells arribin a vosaltres (una \"ID Alta\"). Desactiveu-ho si el\n"
-"vostre encaminador no admet UPnP o si reenvieu els ports manualment."
+"Permet a l'aMule demanar al vostre encaminador que reenviï els ports de dalt i\n"
+"que obri el port TCP al seu tallafocs IPv6, perquè altres parells\n"
+"us puguin trobar (una «ID alta»). Desactiveu-ho si el vostre encaminador\n"
+"no admet ni UPnP ni PCP, o si l'heu configurat vosaltres mateixos."
 
 #: src/FirstRunWizard.cpp
 msgid "Bootstrap files"
@@ -5392,6 +5394,10 @@ msgstr "4665"
 #: src/muuli_wdr.cpp
 msgid "This UDP port is used for extended eD2k requests and Kad network"
 msgstr "Aquest port UDP és utilitzat per sol·licituds eD2k i Kad exteses"
+
+#: src/muuli_wdr.cpp
+msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP port in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
+msgstr "Demana a l'encaminador que reenviï els ports IPv4 amb UPnP i que obri el port TCP al seu tallafocs IPv6 amb UPnP o PCP. Així, altres parells es podran connectar amb vosaltres."
 
 #: src/muuli_wdr.cpp
 msgid "UPnP TCP Port (Optional):"
@@ -10716,6 +10722,9 @@ msgstr "No s'ha pogut comparar l'ECPassword antic amb l'ECPasswordVerifier; es r
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "S'està migrant un ECPassword antic modificat després de tornar a una versió anterior; el verificador anterior ja no autentica aquesta execució."
+
+#~ msgid "Enable UPnP for router port forwarding"
+#~ msgstr "Activa UPnP per a la redirecció de ports a l'encaminador"
 
 #~ msgid "a Lugdunum callback"
 #~ msgstr "una retrotrucada de Lugdunum"

@@ -255,7 +255,7 @@ def number(fields, name):
 class Node:
     """One daemon: its directory, ports and the files it shares, (name, data)."""
 
-    def __init__(self, root, address, size, transport, max_upload):
+    def __init__(self, root, address, size, transport, max_upload, sections=None):
         self.root = Path(root)
         for name in ('Incoming', 'Temp'):
             (self.root / name).mkdir(parents=True)
@@ -264,15 +264,16 @@ class Node:
         self.files = [(f'{self.root.name}{n}.bin', os.urandom(size // (n + 1) | 1)) for n in range(2)]
         for name, data in self.files:
             (self.root / 'Incoming' / name).write_bytes(data)
-        # A vouched dial tries QUIC first when it is on, and uTP otherwise.
+        # A vouched dial tries the preferred transport first.
         write_amule_conf(self.root, self.ports[0], Address=address, Port=self.ports[1],
-                         UDPPort=self.ports[2], ConnectToED2K=1, FilterLanIPs=0, LowIdHolePunch=1,
-                         QuicNatT=int(transport == 'quic'), MaxUpload=max_upload,
+                         UDPPort=self.ports[2], ConnectToED2K=1, FilterLanIPs=0,
+                         NatTPreferredTransport=int(transport == 'utp'), MaxUpload=max_upload,
                          VerboseDebug=1, VerboseDebugLogfile=1,
                          sections={'Debug': {'Cat_ED2k Client': 1, 'Cat_Servers': 1,
                                              'Cat_ClientUDPSocket': 1,
                                              'Cat_Local Client Protocol': 1,
-                                             'Cat_Remote Client Protocol': 1}})
+                                             'Cat_Remote Client Protocol': 1},
+                                   **(sections or {})})
         self.proc = self.ec = self.hashes = self.user_hash = None
         self.cache = {}
 
@@ -404,6 +405,27 @@ def second_file(server, a, b, setup, timeout):
     return result
 
 
+def log_in(binary, nodes, server, address, stack):
+    """Starts the daemons, waits until they share their files, and logs both in to server."""
+    for node in nodes:
+        node.proc, node.ec = stack.enter_context(running_daemon(binary, node.root, node.ports))
+    for node in nodes:
+        node.hashes = wait_shared(node.proc, node.ec, [name for name, _ in node.files], 60)
+        assert node.ec.call(C['EC_OP_SERVER_ADD'], [
+            string(C['EC_TAG_SERVER_ADDRESS'], f'{address}:{server.port}')])[0] == C['EC_OP_NOOP']
+        assert node.ec.call(C['EC_OP_SERVER_CONNECT'])[0] == C['EC_OP_NOOP']
+    assert server.wait_logins(30), 'the daemons did not both log in'
+    for node, lowid in zip(nodes, LOWIDS, strict=True):
+        node.user_hash = server.sessions[lowid].hash
+
+
+def print_failure(result, nodes):
+    print(result, file=sys.stderr)
+    for node in nodes:
+        print(f'--- {node.root.name} log tail', file=sys.stderr)
+        print(node.log()[-12000:], file=sys.stderr)
+
+
 def run(binary, case='simultaneous', transport='utp', timeout=90, keep=None):
     address = private_address()
     if address is None:
@@ -421,16 +443,7 @@ def run(binary, case='simultaneous', transport='utp', timeout=90, keep=None):
                              setup['first'], gate or setup['second'], setup['one_way'])
         stack.callback(server.close)
         try:
-            for node in nodes:
-                node.proc, node.ec = stack.enter_context(running_daemon(binary, node.root, node.ports))
-            for node in nodes:
-                node.hashes = wait_shared(node.proc, node.ec, [name for name, _ in node.files], 60)
-                assert node.ec.call(C['EC_OP_SERVER_ADD'], [
-                    string(C['EC_TAG_SERVER_ADDRESS'], f'{address}:{server.port}')])[0] == C['EC_OP_NOOP']
-                assert node.ec.call(C['EC_OP_SERVER_CONNECT'])[0] == C['EC_OP_NOOP']
-            assert server.wait_logins(30), 'the daemons did not both log in'
-            for node, lowid in zip(nodes, LOWIDS, strict=True):
-                node.user_hash = server.sessions[lowid].hash
+            log_in(binary, nodes, server, address, stack)
             if setup['one_way']:
                 result.update(second_file(server, a, b, setup, timeout))
             else:
@@ -452,10 +465,7 @@ def run(binary, case='simultaneous', transport='utp', timeout=90, keep=None):
                              ('DOWNLOAD_STATE', 'UPLOAD_STATE', 'CONNECTED', 'IDENT_STATE')}
                             for fields in node.peer_clients(other)]
                         result[node.root.name]['sockets'] = node.sockets()
-            print(result, file=sys.stderr)
-            for node in nodes:
-                print(f'--- {node.root.name} log tail', file=sys.stderr)
-                print(node.log()[-12000:], file=sys.stderr)
+            print_failure(result, nodes)
             raise
         finally:
             if keep is not None:

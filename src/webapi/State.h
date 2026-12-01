@@ -1201,6 +1201,12 @@ struct PreferencesSnapshot
 	bool ipv6_supported = false;
 	std::string ip_versions;
 	std::string ipv6_advertising;
+	// NAT traversal. natt_supported: the daemon reports the transport preference, which only an
+	// ENABLE_NAT_TRAVERSAL daemon does; the two transports it can dial are read-only capabilities.
+	bool natt_supported = false;
+	bool natt_utp_supported = false;
+	bool natt_quic_supported = false;
+	std::string natt_preferred_transport;
 
 	// --- Extended EC-carried categories -----------------
 	// Every field below maps 1:1 to an EC tag the daemon already serializes in

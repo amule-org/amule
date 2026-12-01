@@ -27,7 +27,8 @@
 #include <algorithm>
 
 #ifdef ENABLE_NAT_TRAVERSAL
-#include "NatCallback.h" // callback failure policy
+#include "NatCallback.h"         // callback failure policy
+#include "NatTTransportPolicy.h" // Needed for NatTTransport::IsUnansweredUtpDial
 #endif
 
 #include "BrowseManager.h"
@@ -404,25 +405,15 @@ void CClientTCPSocket::Disconnect(const wxString &strReason)
 	byConnected = ES_DISCONNECTED;
 	if (m_client) {
 #if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
-		NatCallback::CallbackFailureKey failureKey{};
-		bool answersOwnRequest = false;
-		if (m_client->TakeNatCallbackRequestOnFailure(failureKey, answersOwnRequest)) {
-			NatCallback::HandleCallbackDialFailure(
-				failureKey,
-				[this](const NatCallback::CallbackFailureKey &key) {
-					if (theApp->clientudp != nullptr) {
-						theApp->clientudp->RecordNatCallbackFailure(key);
-					}
-				},
-				[&failureKey](uint32) {
-					if (theApp->clientudp != nullptr &&
-						!theApp->clientudp->IsNatCallbackRendezvousActive(
-							failureKey)) {
-						theApp->clientudp->SendNatCallbackRequest(failureKey);
-					}
-				},
-				answersOwnRequest);
+		// A rendezvous dial whose uTP SYN was never answered goes on over QUIC before it fails.
+		if (NatTTransport::IsUnansweredUtpDial(
+			    HasUtpTransport(), IsUtpInbound(), m_streamConnected) &&
+			m_client->UtpDialFailed(this)) {
+			m_client = nullptr;
+			Safe_Delete();
+			return;
 		}
+		m_client->RecordNatCallbackDialFailure();
 #endif
 		if (m_client->Disconnected(strReason, true)) {
 			// Safe_Delete() can be reached from Disconnected(), or anything else
@@ -2289,7 +2280,12 @@ void CClientTCPSocket::OnConnect(int nErrorCode)
 {
 	if (nErrorCode) {
 		OnError(nErrorCode);
-	} else if (!m_client) {
+		return;
+	}
+#ifdef AMULE_UTP_TRANSPORT
+	m_streamConnected = true;
+#endif
+	if (!m_client) {
 		AddDebugLogLineN(logClient, "Couldn't send hello packet (Client deleted!)");
 	} else if (!m_client->SendHelloPacket()) {
 		AddDebugLogLineN(

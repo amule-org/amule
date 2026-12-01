@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-11-30 06:07+0000\n"
+"PO-Revision-Date: 2026-12-01 00:28+0000\n"
 "Last-Translator: Hosted Weblate user 54392 <hamburger2048@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/projects/amule/amule-application/zh_Hans/>\n"
 "Language: zh_CN\n"
@@ -3390,18 +3390,20 @@ msgid "Extended UDP port (Kad / global search) "
 msgstr "扩展 UDP 端口 (Kad/全局搜索) "
 
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
-msgid "Enable UPnP for router port forwarding"
-msgstr "启用 UPnP 以用于路由器端口转发"
+msgid "Open ports on the router (UPnP, PCP)"
+msgstr "在路由器上打开端口 (UPnP, PCP)"
 
 #: src/FirstRunWizard.cpp
 msgid ""
-"Lets aMule ask your router to forward the ports above so other\n"
-"peers can reach you (a \"HighID\"). Turn off if your router\n"
-"doesn't support UPnP or you forward ports manually."
+"Lets aMule ask your router to forward the ports above and to\n"
+"open the TCP port in its IPv6 firewall, so other peers can\n"
+"reach you (a \"HighID\"). Turn off if your router supports\n"
+"neither UPnP nor PCP, or you set up the router yourself."
 msgstr ""
-"让 aMule 请求你的路由器转发上方的这些端口，以便其他\n"
-"对等方可以和你连上 ( \"HighID\")。如果你的\n"
-"路由器不支持 UPnP 或者你手动转发端口，请关闭该选项。"
+"让 aMule 请求路由器转发上方这些端口，并在其 IPv6 防火墙中打开该 TCP 端口\n"
+"以便其他对等方可以连上你( \"HighID\")。\n"
+"如果路由器不支持 UPnP 和 PCP，或者你自己设置路由器，\n"
+"请关闭该选项。"
 
 #: src/FirstRunWizard.cpp
 msgid "Bootstrap files"
@@ -5392,6 +5394,10 @@ msgstr "4665"
 #: src/muuli_wdr.cpp
 msgid "This UDP port is used for extended eD2k requests and Kad network"
 msgstr "此 UDP 端口用于扩展 eD2k 请求和 Kad 网络"
+
+#: src/muuli_wdr.cpp
+msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP port in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
+msgstr "请求路由器用 UPnP 转发 IPv4 端口，并通过 UPnP 或 PCP 在其 IPv6 防火墙中打开 TCP 端口。其他对等方随后可连上你。"
 
 #: src/muuli_wdr.cpp
 msgid "UPnP TCP Port (Optional):"
@@ -10713,6 +10719,9 @@ msgstr "无法将旧的 ECPassword 和 ECPasswordVerifier 进行比较；拒绝�
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "降级后迁移已更改的旧的 ECPassword；之前的验证器不再对本次运行进行身份认证。"
+
+#~ msgid "Enable UPnP for router port forwarding"
+#~ msgstr "启用 UPnP 以用于路由器端口转发"
 
 #~ msgid "a Lugdunum callback"
 #~ msgstr "Lugdunum 回馈"

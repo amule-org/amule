@@ -29,6 +29,15 @@ forwarding preference when either capability is true. Older daemons omit
 the PCP tag; clients must interpret absence as unsupported and retain the
 legacy UPnP capability behavior.
 
+### General preference NAT-T transports
+
+Newer daemons also send `EC_TAG_GENERAL_NATT_UTP_AVAILABLE` (`0x120b`) and
+`EC_TAG_GENERAL_NATT_QUIC_AVAILABLE` (`0x120c`), booleans that say which
+transports the core's NAT traversal can dial. Clients disable a transport
+the core lacks in the transport preference
+(`EC_TAG_CONN_NATT_PREFERRED_TRANSPORT`, below), and hide the preference
+when both are false. Older daemons omit them; absence means unavailable.
+
 ### Section 1.1 — Transmission layer
 
 The transmission layer holds only transport information. Every packet
@@ -688,6 +697,7 @@ itself only once no route holds messages.
 | `EC_TAG_CONN_ADDRESS_FAMILIES`     | `0x131A` | `uint32` | `AddressFamilies` setting: `0` = IPv4 only, `1` = IPv4 and IPv6 |
 | `EC_TAG_CONN_ADVERTISE_IPV6`       | `0x131B` | `bool`   | Legacy view of `AdvertiseIPv6Mode`: `true` only for `1` (always) |
 | `EC_TAG_CONN_ADVERTISE_IPV6_MODE`  | `0x131C` | `uint32` | `AdvertiseIPv6Mode`: `0` when verified, `1` always, `2` never. Authoritative when present; the boolean above is the fallback an older peer understands |
+| `EC_TAG_CONN_NATT_PREFERRED_TRANSPORT` | `0x131D` | `uint8` | `NatTPreferredTransport`: `0` tries QUIC first, `1` uTP; the other transport follows when the first fails |
 
 > **Note**: `EC_TAG_CONN_MAX_DL`, `EC_TAG_CONN_MAX_UL`, and
 > `EC_TAG_CONN_SLOT_ALLOCATION` were widened from `uint16` to `uint32`
@@ -701,6 +711,11 @@ itself only once no route holds messages.
 > daemon or one without `ENABLE_IPV6`, a third state distinct from `0`.
 > amulegui then hides both controls and does not send either tag on
 > `EC_OP_SET_PREFERENCES`.
+
+> **Note**: only a core built with `ENABLE_NAT_TRAVERSAL` emits
+> `EC_TAG_CONN_NATT_PREFERRED_TRANSPORT`. amulegui sends it back only to a
+> daemon that reports a NAT-T transport, and a core applies any value other
+> than `1` as `0`.
 
 ### Peer vendor capabilities (`EC_TAG_CLIENT_MOD_CAPABILITIES = 0x0633`)
 

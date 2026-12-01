@@ -270,6 +270,16 @@ public:
 		uint16_t udpPort,
 		const std::array<uint8_t, 16> &fileHash,
 		CUpDownClient *owner = nullptr);
+	//! The CAPS answer we hold from @a peer, if any.
+	QuicCapabilityResult KnownQuicCaps(const std::array<uint8_t, 16> &peer);
+#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+	//! Sends CAPS while @a owner's uTP SYN is out; an answer without uTP moves its dial to QUIC.
+	void WatchQuicCapsDuringUtpDial(const std::array<uint8_t, 16> &peer,
+		uint32_t ipv4,
+		uint16_t udpPort,
+		const std::array<uint8_t, 16> &fileHash,
+		CUpDownClient *owner);
+#endif
 #endif
 
 protected:

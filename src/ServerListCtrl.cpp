@@ -45,6 +45,7 @@
 #include "ServerList.h"    // Needed for CServerList
 #include "ServerConnect.h" // Needed for CServerConnect
 #include "Server.h"        // Needed for CServer and SRV_PR_*
+#include "ListRemoveKey.h" // Needed for IsListRemoveKey
 #include "Logger.h"
 #include <common/Format.h> // Needed for CFormat
 
@@ -768,9 +769,9 @@ void CServerListCtrl::OnRemoveServers(wxCommandEvent &event)
 
 bool CServerListCtrl::OnListKey(wxKeyEvent &event)
 {
-	// Delete removes the selected servers; everything else belongs to the
+	// Delete or Backspace removes the selected servers; everything else belongs to the
 	// control's own navigation.
-	if ((event.GetKeyCode() == WXK_DELETE) || (event.GetKeyCode() == WXK_NUMPAD_DELETE)) {
+	if (IsListRemoveKey(event.GetKeyCode())) {
 		wxCommandEvent evt;
 		evt.SetId(MP_REMOVE);
 		OnRemoveServers(evt);
