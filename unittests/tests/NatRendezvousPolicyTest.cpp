@@ -266,6 +266,32 @@ TEST(NatRendezvousPolicy, AnEndpointHintNeverMovesADirectAttempt)
 	ASSERT_FALSE(requests.TakeEndpointHint(0, 0, {}, HashOf(1), {}, hinted, 1100).has_value());
 }
 
+// The first punch of an attempt is counted even when we already dialled that endpoint: with the
+// dial at 1 s, a lost first request makes the source punch only after the second one.
+TEST(NatRendezvousPolicy, TheFirstPunchOfAnAttemptIsNotedEvenAfterTheDial)
+{
+	Requests requests;
+	ASSERT_TRUE(requests.Start(DirectTarget(1), 1000));
+	requests.TakeDue(1000);
+	ASSERT_EQUALS(1u, CountOf(requests.TakeDue(2000), Action::FallbackDial));
+
+	NatRendezvous::SKadRendezvousPunch first;
+	ASSERT_FALSE(requests.TakePunch(kTargetIP, kTargetPort, 3100, &first).has_value());
+	ASSERT_TRUE(first.first);
+	ASSERT_TRUE(first.direct);
+
+	NatRendezvous::SKadRendezvousPunch again;
+	ASSERT_FALSE(requests.TakePunch(kTargetIP, kTargetPort, 3200, &again).has_value());
+	ASSERT_FALSE(again.first);
+
+	// A buddy attempt's first punch, which we dial, is noted as the buddy path's.
+	ASSERT_TRUE(requests.Start(Target(2, kTargetIP + 1), 4000));
+	NatRendezvous::SKadRendezvousPunch buddy;
+	ASSERT_TRUE(requests.TakePunch(kTargetIP + 1, kTargetPort, 4100, &buddy).has_value());
+	ASSERT_TRUE(buddy.first);
+	ASSERT_FALSE(buddy.direct);
+}
+
 // The caller counts a completed attempt under the path it took.
 TEST(NatRendezvousPolicy, CompletingAnAttemptNamesItsTarget)
 {

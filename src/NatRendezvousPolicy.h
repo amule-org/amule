@@ -302,6 +302,14 @@ struct SKadRendezvousAction
 	bool repeat = false;
 };
 
+// What a punch meant to an attempt, for the counters: its first punch counts as punched whether
+// or not it leads to a dial, under the path the attempt took.
+struct SKadRendezvousPunch
+{
+	bool first = false;
+	bool direct = false;
+};
+
 // Our rendezvous requests in flight. The target's first punch is what we dial; a verified hello
 // ends the attempt, and one that times out keeps that source from this path for a while. A target
 // that answers OP_FILENOTFOUND does not speak the rendezvous and is never asked again.
@@ -366,11 +374,19 @@ public:
 	// the target's; from another it may be a neighbour behind the same address, so only a lone
 	// attempt there takes it. Any punch ends the sends and the fallback dials, but an endpoint a
 	// fallback already dialled is not dialled again: only a punch from another endpoint is.
-	std::optional<SKadRendezvousTarget> TakePunch(std::uint32_t ip, std::uint16_t port, std::uint64_t now)
+	// @a note, when given, tells the attempt's first punch apart.
+	std::optional<SKadRendezvousTarget> TakePunch(
+		std::uint32_t ip, std::uint16_t port, std::uint64_t now, SKadRendezvousPunch *note = nullptr)
 	{
 		const auto match = Find(ip, port);
-		if (match == m_attempts.end() || match->punchDialled ||
-			now - match->startedAt >= kRequesterAttemptMs) {
+		if (match == m_attempts.end() || now - match->startedAt >= kRequesterAttemptMs) {
+			return std::nullopt;
+		}
+		if (note != nullptr) {
+			note->first = !match->punched;
+			note->direct = match->target.direct;
+		}
+		if (match->punchDialled) {
 			return std::nullopt;
 		}
 		match->punched = true;

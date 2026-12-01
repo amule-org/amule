@@ -1291,8 +1291,11 @@ when the record declares it, else over uTP on its next attempt after its CAPS go
   served side, it reads as `DirectUdpCallback`, and its uTP or QUIC transport tells it from the stock TCP
   dial-back.
 - **Statistics.** `natt.direct.requested` counts `started`, which ends as `connected` or `timed_out`, `sent`
-  (each request), `punched` and `fallback_dials`. They travel in the Kad buddy EC tag
+  (each request), `punched` (the attempts the source punched back, counted on the first punch even when
+  the 1 s dial already went to that endpoint) and `fallback_dials`. They travel in the Kad buddy EC tag
   (`EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_*`), in `GET /api/v1/kad` as `natt.direct.requested`, and in
   `/metrics` as `amule_natt_direct_requested_total` and `amule_natt_direct_requests_sent_total`.
-- **A stock source.** A stock eMule or an older aMule reads our request as a plain direct callback and dials
-  our TCP port, which fails while we are firewalled. It costs one SYN; nothing handles it.
+- **A source that does not serve the request.** A stock eMule or an older aMule is never asked: its type 6
+  record declares no NAT-T bit, so it is dropped. eMuleAI 1.6 is: its type 6 records declare its NAT-T
+  bits, but its `OP_DIRECTCALLBACKREQ` handler does not act on them and dials our TCP port, which fails
+  while we are firewalled. Our dial to its open UDP port after 1 s is what reaches it.

@@ -2221,7 +2221,17 @@ void CClientUDPSocket::HandleHolePunch(uint32 host, uint16 port)
 	// A punch from the peer is what its schedule was for, whatever path started it.
 	m_punchSchedules.Cancel(source, port);
 	// A Kad rendezvous we asked for needs no server: the target's punch is the dial's cue.
-	if (const auto target = m_kadRendezvousRequests.TakePunch(host, port, ::GetTickCount64())) {
+	NatRendezvous::SKadRendezvousPunch punch;
+	const auto target = m_kadRendezvousRequests.TakePunch(host, port, ::GetTickCount64(), &punch);
+	// Counted on the attempt's first punch, even when a fallback already dialled that endpoint.
+	if (punch.first) {
+		if (punch.direct) {
+			++m_directRequestedStats.punched;
+		} else {
+			++theApp->clientlist->GetBuddyStats().own.requestedRendezvous.punched;
+		}
+	}
+	if (target) {
 		AddDebugLogLineN(logClientUDP,
 			"OP_HOLEPUNCH from " + Uint32_16toStringIP_Port(host, port) +
 				" answers our rendezvous; dialling");
@@ -2230,11 +2240,6 @@ void CClientUDPSocket::HandleHolePunch(uint32 host, uint16 port)
 			port,
 			NatPunch::VouchedPeer{ target->hash, std::nullopt },
 			true);
-		if (target->direct) {
-			++m_directRequestedStats.punched;
-		} else {
-			++theApp->clientlist->GetBuddyStats().own.requestedRendezvous.punched;
-		}
 		return;
 	}
 	CServerConnect *connect = theApp->serverconnect;
