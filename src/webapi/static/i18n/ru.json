@@ -1111,5 +1111,8 @@
   "downloads_peer_route_dial_ipv6": "прямое соединение IPv6",
   "downloads_peer_route_kad_buddy_rendezvous": "рандеву с другом Kad",
   "downloads_peer_conn_kad_buddy_rendezvous": "Рандеву с другом Kad",
-  "downloads_peer_conn_answered_kad_buddy_rendezvous": "Отвеченное рандеву с другом Kad"
+  "downloads_peer_conn_answered_kad_buddy_rendezvous": "Отвеченное рандеву с другом Kad",
+  "downloads_peer_route_nat_callback": "обратный вызов через NAT",
+  "downloads_peer_conn_nat_callback": "Обратный вызов через NAT",
+  "downloads_peer_conn_answered_nat_callback": "Отвеченный обратный вызов через NAT"
 }

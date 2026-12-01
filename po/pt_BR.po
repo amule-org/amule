@@ -3395,14 +3395,16 @@ msgid "Extended UDP port (Kad / global search) "
 msgstr "Porta UDP estendida (Kad / busca global) "
 
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
-msgid "Enable UPnP for router port forwarding"
-msgstr "Habilitar UPnP para redirecionamento de porta do roteador"
+msgid "Open ports on the router (UPnP, PCP)"
+msgstr ""
 
 #: src/FirstRunWizard.cpp
+#, fuzzy
 msgid ""
-"Lets aMule ask your router to forward the ports above so other\n"
-"peers can reach you (a \"HighID\"). Turn off if your router\n"
-"doesn't support UPnP or you forward ports manually."
+"Lets aMule ask your router to forward the ports above and to\n"
+"open the TCP port in its IPv6 firewall, so other peers can\n"
+"reach you (a \"HighID\"). Turn off if your router supports\n"
+"neither UPnP nor PCP, or you set up the router yourself."
 msgstr ""
 "Permite ao aMule pedir a seu roteador que encaminhe as portas acima de modo que outros\n"
 "pares possam chegar até você (um \"HighID\"). Desligue se seu roteador\n"
@@ -5397,6 +5399,10 @@ msgstr "4665"
 #: src/muuli_wdr.cpp
 msgid "This UDP port is used for extended eD2k requests and Kad network"
 msgstr "Essa porta UDP é usada para requisições eD2k estendidas e rede Kad"
+
+#: src/muuli_wdr.cpp
+msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP port in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "UPnP TCP Port (Optional):"
@@ -10721,6 +10727,9 @@ msgstr "Não foi possível comparar o ECPassword legado com o ECPasswordVerifier
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "Migrando um ECPassword legado alterado após um downgrade; o verificador anterior não autentica mais esta sessão."
+
+#~ msgid "Enable UPnP for router port forwarding"
+#~ msgstr "Habilitar UPnP para redirecionamento de porta do roteador"
 
 #~ msgid "a Lugdunum callback"
 #~ msgstr "um callback Lugdunum"
