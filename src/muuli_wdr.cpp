@@ -1755,6 +1755,24 @@ wxSizer *PreferencesConnectionTab( wxWindow *parent, bool call_fit, bool set_siz
     item0->Add( addressFamilySizer, wxSizerFlags().Expand().CenterVertical().Border(wxTOP, 5) );
 #endif
 
+    // PrefsUnifiedDlg hides it for a core without NAT traversal.
+    wxStaticBox *natTraversalBox = new wxStaticBox( parent, IDC_NATTBOX, _("NAT traversal") );
+    wxStaticBoxSizer *natTraversalSizer = new wxStaticBoxSizer( natTraversalBox, wxVERTICAL );
+
+    wxBoxSizer *natTransportRow = new wxBoxSizer( wxHORIZONTAL );
+    natTransportRow->Add( new wxStaticText( parent, -1, _("Preferred transport:") ), wxSizerFlags().CenterVertical() );
+    wxRadioButton *preferQuic = new wxRadioButton( parent, IDC_NATT_PREFER_QUIC, wxT("QUIC"), wxDefaultPosition, wxDefaultSize, wxRB_GROUP );
+    preferQuic->SetValue( TRUE );
+    natTransportRow->Add( preferQuic, wxSizerFlags().CenterVertical().Border(wxLEFT, 5) );
+    wxRadioButton *preferUtp = new wxRadioButton( parent, IDC_NATT_PREFER_UTP, wxT("uTP"), wxDefaultPosition, wxDefaultSize, 0 );
+    natTransportRow->Add( preferUtp, wxSizerFlags().CenterVertical().Border(wxLEFT, 5) );
+    natTraversalSizer->Add( natTransportRow, wxSizerFlags().CenterVertical().Border(wxLEFT|wxRIGHT|wxTOP, 5) );
+
+    wxStaticText *natTransportNote = new wxStaticText( parent, -1, _("The other transport is tried when the first one fails."), wxDefaultPosition, wxDefaultSize, 0 );
+    natTraversalSizer->Add( natTransportNote, wxSizerFlags().CenterVertical().Border(wxLEFT|wxRIGHT|wxBOTTOM, 5) );
+
+    item0->Add( natTraversalSizer, wxSizerFlags().Expand().CenterVertical().Border(wxTOP, 5) );
+
     if (set_sizer)
     {
         parent->SetSizer( item0 );

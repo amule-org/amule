@@ -97,6 +97,7 @@
 #include "UserEvents.h"
 #include "PlatformSpecific.h"                // Needed for PLATFORMSPECIFIC_CAN_PREVENT_SLEEP_MODE
 #include <ec/cpp/ECForwardingCapabilities.h> // Needed for forwarding capability availability
+#include <ec/cpp/ECNatTCapabilities.h>       // Needed for NAT-T transport availability
 #if defined(ENABLE_IPV6) && !defined(CLIENT_GUI)
 #include "AdvertisedIPv6.h" // Needed for AdvertisedIPv6ForPeers
 #endif
@@ -1514,6 +1515,26 @@ bool PrefsUnifiedDlg::TransferToWindow()
 	UpdateAddressFamiliesControls();
 #endif
 
+	// NAT traversal: shown for a core that has it, with a transport it lacks disabled.
+#ifdef CLIENT_GUI
+	const bool natTUtp = thePrefs::GetNatTUtpAvailable();
+	const bool natTQuic = thePrefs::GetNatTQuicAvailable();
+#else
+	const bool natTUtp = ECNatTCapabilities::UtpAvailable();
+	const bool natTQuic = ECNatTCapabilities::QuicAvailable();
+#endif
+	if (wxWindow *box = FindWindow(IDC_NATTBOX)) {
+		// The section's heading after ConvertGroupBoxes, as for IPv6 above.
+		if (wxSizer *boxSizer = box->GetContainingSizer()) {
+			boxSizer->ShowItems(natTUtp || natTQuic);
+			RefreshPreferencesPage(box);
+		}
+	}
+	FindWindow(IDC_NATT_PREFER_QUIC)->Enable(natTQuic);
+	FindWindow(IDC_NATT_PREFER_UTP)->Enable(natTUtp);
+	CastChild(IDC_NATT_PREFER_QUIC, wxRadioButton)->SetValue(!thePrefs::IsUtpPreferredForNatT());
+	CastChild(IDC_NATT_PREFER_UTP, wxRadioButton)->SetValue(thePrefs::IsUtpPreferredForNatT());
+
 	// Set debugging toggles
 	wxCheckListBox *list = CastChild(ID_DEBUGCATS, wxCheckListBox);
 	unsigned int row = 0;
@@ -1621,6 +1642,8 @@ bool PrefsUnifiedDlg::TransferFromWindow()
 		CastChild(IDC_SHOWRATEONTITLE, wxCheckBox)->GetValue()
 			? (CastChild(IDC_RATESBEFORETITLE, wxRadioButton)->GetValue() ? 2 : 1)
 			: 0);
+	thePrefs::SetNatTPreferredTransport(
+		CastChild(IDC_NATT_PREFER_UTP, wxRadioButton)->GetValue() ? 1 : 0);
 
 #ifdef CLIENT_GUI
 #ifdef GEOIP_GUI

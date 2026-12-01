@@ -103,6 +103,11 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/amule-artwork-browser/node_modules
         run: node unittests/browser-tests/chat-captcha.cjs
+      - name: Check the WebUI NAT-T transport preference
+        env:
+          NODE_PATH: ${{ runner.temp }}/amule-artwork-browser/node_modules
+          AMULE_BROWSER_OUTPUT: ${{ runner.temp }}/amule-artwork-screenshots
+        run: node unittests/browser-tests/natt-transport.cjs
       - uses: actions/upload-artifact@v7
         if: always()
         with:

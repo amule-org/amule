@@ -653,6 +653,8 @@ EC_TAG_SELECT_PREFS                       0x1000
 		EC_TAG_GENERAL_VERSION_CHECK_TIMESTAMP    0x1208
 		EC_TAG_GENERAL_UPNP_AVAILABLE             0x1209
 		EC_TAG_GENERAL_PCP_AVAILABLE              0x120A
+		EC_TAG_GENERAL_NATT_UTP_AVAILABLE         0x120B
+		EC_TAG_GENERAL_NATT_QUIC_AVAILABLE        0x120C
 
 	EC_TAG_PREFS_CONNECTIONS                  0x1300
 		EC_TAG_CONN_DL_CAP                        0x1301
@@ -685,6 +687,8 @@ EC_TAG_SELECT_PREFS                       0x1000
 		EC_TAG_CONN_ADVERTISE_IPV6                0x131B
 ## The three-valued advertising mode; ADVERTISE_IPV6 is its legacy boolean view.
 		EC_TAG_CONN_ADVERTISE_IPV6_MODE           0x131C
+## Emitted only by ENABLE_NAT_TRAVERSAL cores: 0 tries QUIC first, 1 uTP.
+		EC_TAG_CONN_NATT_PREFERRED_TRANSPORT      0x131D
 
 	EC_TAG_PREFS_MESSAGEFILTER                0x1400
 		EC_TAG_MSGFILTER_ENABLED                  0x1401

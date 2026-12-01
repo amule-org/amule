@@ -81,6 +81,18 @@ target_include_directories (ECPcpCapabilityTest PRIVATE
 target_link_libraries (ECPcpCapabilityTest muleunit ec mulecommon)
 add_test (NAME ECPcpCapabilityTest COMMAND ECPcpCapabilityTest)
 
+# The NAT-T transport capability tags, against the real ec library, as above.
+add_executable (ECNatTCapabilityTest ECNatTCapabilityTest.cpp
+	${CMAKE_SOURCE_DIR}/src/LoggerConsole.cpp
+)
+target_include_directories (ECNatTCapabilityTest PRIVATE
+	${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/include
+	${CMAKE_SOURCE_DIR}/src/libs ${CMAKE_BINARY_DIR}/src/libs
+	${CMAKE_BINARY_DIR}/src/libs/ec/cpp
+)
+target_link_libraries (ECNatTCapabilityTest muleunit ec mulecommon)
+add_test (NAME ECNatTCapabilityTest COMMAND ECNatTCapabilityTest)
+
 # The PCP application target gate: the same condition RequestIPv6Pinholes applies.
 add_muleunit_test (PCPApplicationPolicyTest)
 add_muleunit_test (PCPProtocolTest ${CMAKE_SOURCE_DIR}/src/PCPProtocol.cpp)

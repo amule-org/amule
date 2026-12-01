@@ -449,6 +449,10 @@ wxSizer *PreferencesaMuleTweaksTab(wxWindow *parent, bool call_fit = TRUE, bool 
 #define IDC_ADDRESSFAMILIESBOX 10521
 #define IDC_ADDRESSFAMILIES 10522
 #define IDC_ADVERTISEIPV6MODE 10523
+// Connection tab, hidden when the core has no NAT traversal.
+#define IDC_NATTBOX 10545
+#define IDC_NATT_PREFER_QUIC 10546
+#define IDC_NATT_PREFER_UTP 10547
 #define IDC_SHOWVERSIONONTITLE 10202
 #define IDC_SHOWRATEONTITLE 10203
 #define IDC_RATESBEFORETITLE 10204
