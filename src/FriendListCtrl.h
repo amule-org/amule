@@ -62,7 +62,7 @@ protected:
 	bool IsLiveSortColumn() const override { return true; }
 
 	/**
-	 * Delete removes the selected friends; see CMuleDataViewCtrl::OnListKey.
+	 * Delete or Backspace removes the selected friends; see CMuleDataViewCtrl::OnListKey.
 	 */
 	bool OnListKey(wxKeyEvent &event) override;
 
