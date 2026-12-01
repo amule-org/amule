@@ -1787,7 +1787,6 @@ public:
 	, m_families(families)
 	{
 		m_ok = false;
-		m_socketAvailable = false;
 	}
 
 	~CAsioSocketServerImpl() {}
@@ -1858,7 +1857,7 @@ public:
 
 	bool AcceptWith(CLibSocket &socket)
 	{
-		if (!m_socketAvailable) {
+		if (!m_socketAvailable.load(std::memory_order_acquire)) {
 			AddDebugLogLineF(logAsio, "AcceptWith: nothing there");
 			return false;
 		}
@@ -1883,14 +1882,15 @@ public:
 			if (m_currentSocket->GetAsioSocket().is_open()) {
 				m_currentSocket.reset();
 			}
-			m_socketAvailable = false;
+			m_socketAvailable.store(false, std::memory_order_release);
 			// start getting another one
 			auto self = shared_from_this();
 			post(m_strand, [self]() { self->StartAccept(); });
 			AddDebugLogLineF(logAsio, "AcceptWith: ok, getting another socket in background");
 		} else {
 			// we got another socket right away
-			m_socketAvailable = true; // it is already true, but this improves readability
+			// it is already true, but this improves readability
+			m_socketAvailable.store(true, std::memory_order_release);
 			AddDebugLogLineF(logAsio, "AcceptWith: ok, another socket is available");
 			// aMule actually doesn't need a notification as it polls the listen socket.
 			CLibSocketServer *w = m_libSocketServer.load(std::memory_order_acquire);
@@ -1902,7 +1902,7 @@ public:
 		return true;
 	}
 
-	bool SocketAvailable() const { return m_socketAvailable; }
+	bool SocketAvailable() const { return m_socketAvailable.load(std::memory_order_acquire); }
 
 private:
 	std::shared_ptr<CAsioSocketImpl> NewAcceptSocket()
@@ -2007,7 +2007,7 @@ private:
 				AddDebugLogLineN(logAsio,
 					CFormat("HandleAccept received a connection from %s:%d") %
 						m_currentSocket->GetIP() % m_currentSocket->GetPort());
-				m_socketAvailable = true;
+				m_socketAvailable.store(true, std::memory_order_release);
 				CLibSocketServer *w = m_libSocketServer.load(std::memory_order_acquire);
 				if (w) {
 					CoreNotify_ServerTCPAccept(w);
@@ -2037,8 +2037,9 @@ private:
 	// The last socket that connected to us
 	std::shared_ptr<CAsioSocketImpl> m_currentSocket;
 	std::atomic<size_t> m_nextAcceptContext{ 0 };
-	// Is there a socket available?
-	bool m_socketAvailable;
+	// Is there a socket available? Set by HandleAccept() on an Asio thread and read by the main
+	// thread, which then takes m_currentSocket; release/acquire publishes that accepted socket.
+	std::atomic<bool> m_socketAvailable{ false };
 	io_context::strand m_strand; // handle synchronisation in io_service thread pool
 	// Bind address. Stored so Init() can run after construction (the shared-from-this contract
 	// needs make_shared to complete before any async ops start).
