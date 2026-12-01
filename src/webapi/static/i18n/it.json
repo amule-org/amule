@@ -894,7 +894,7 @@
   "prefs_field_connection_udp_server_port": "Porta UDP per le richieste al server (TCP+3)",
   "prefs_field_connection_udp_port": "Porta UDP estesa (Kad / ricerca globale)",
   "prefs_field_connection_extended_udp_port_enabled": "Abilita porta UDP estesa (Kad / ricerca globale)",
-  "prefs_field_connection_upnp_enabled": "Abilita UPnP per il port forwarding del router",
+  "prefs_field_connection_upnp_enabled": "Apri le porte sul router (UPnP, PCP)",
   "prefs_field_connection_upnp_control_point_port": "Porta TCP per UPnP (Facoltativa)",
   "prefs_field_connection_bind_address": "Associa l'indirizzo locale all'IP (lascia vuoto per qualsiasi)",
   "prefs_field_connection_bind_interface": "Associa all'interfaccia di rete (vuoto per qualsiasi)",
@@ -1111,5 +1111,11 @@
   "downloads_peer_route_dial_ipv6": "una connessione diretta IPv6",
   "downloads_peer_route_kad_buddy_rendezvous": "un rendezvous con l'amico Kad",
   "downloads_peer_conn_kad_buddy_rendezvous": "Rendezvous con l’amico Kad",
-  "downloads_peer_conn_answered_kad_buddy_rendezvous": "Risposta a rendezvous con l’amico Kad"
+  "downloads_peer_conn_answered_kad_buddy_rendezvous": "Risposta a rendezvous con l’amico Kad",
+  "downloads_peer_route_nat_callback": "una callback NAT",
+  "downloads_peer_conn_nat_callback": "Callback NAT",
+  "downloads_peer_conn_answered_nat_callback": "Risposta a callback NAT",
+  "prefs_group_natt": "Attraversamento NAT",
+  "prefs_natt_hint": "L'altro trasporto viene provato se il primo fallisce.",
+  "prefs_field_connection_natt_preferred_transport": "Trasporto preferito"
 }

@@ -2140,6 +2140,10 @@ msgid "a NAT callback"
 msgstr "%s 갱신에 성공했습니다"
 
 #: src/DataToText.cpp
+msgid "a direct NAT-T request"
+msgstr ""
+
+#: src/DataToText.cpp
 #, fuzzy, c-format
 msgid "Connecting via %s, on a fallback route"
 msgstr "서버를 경유하여 연결중"

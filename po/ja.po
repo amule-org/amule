@@ -2127,6 +2127,10 @@ msgid "a NAT callback"
 msgstr "%s を正常に更新しました"
 
 #: src/DataToText.cpp
+msgid "a direct NAT-T request"
+msgstr ""
+
+#: src/DataToText.cpp
 #, fuzzy, c-format
 msgid "Connecting via %s, on a fallback route"
 msgstr "サーバ経由に接続中"
