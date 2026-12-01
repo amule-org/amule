@@ -189,8 +189,11 @@ in [`src/NatRendezvousPolicy.h`](../src/NatRendezvousPolicy.h).
 ## Sender behavior
 
 A rendezvous dial tries one transport, and the other one when the first fails; each at most
-once. The `amule.conf` key `/eMule/NatTPreferredTransport` (NAT-T builds only, no widget yet)
-gives the order: 0, the default, tries QUIC first, 1 tries uTP first. What aMule knows of the
+once. The `amule.conf` key `/eMule/NatTPreferredTransport` (NAT-T builds only) gives the order:
+0, the default, tries QUIC first, 1 tries uTP first. It is "Preferred transport" in the NAT
+traversal box of the Connection preferences in aMule and aMuleGUI, and
+`connection.natt_preferred_transport` in amuleapi; a transport the core cannot dial is shown
+disabled there (`EC_TAG_GENERAL_NATT_UTP_AVAILABLE`, `EC_TAG_GENERAL_NATT_QUIC_AVAILABLE`). What aMule knows of the
 peer can swap the two, but never drops one, since it can be stale: the NAT-T bits any client
 with the peer's hash declared, `0x80` (eMuleAI's `CONNECT_OPT_NAT_TRAVERSAL_UTP`) and `0x40`
 (eMuleAI's `CONNECT_OPT_NAT_TRAVERSAL_QUIC`), then a cached CAPS answer, which is newer. A peer

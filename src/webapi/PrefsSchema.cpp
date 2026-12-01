@@ -45,6 +45,8 @@ const char *const kIp2CountrySources[] = { "dbip", "maxmind", "custom", nullptr 
 // The stored AddressFamilies values and EIPv6AdvertisingMode.
 const char *const kIpVersions[] = { "ipv4_only", "ipv4_and_ipv6", nullptr };
 const char *const kIPv6Advertising[] = { "when_verified", "always", "never", nullptr };
+// NatTPreferredTransport.
+const char *const kNatTTransports[] = { "quic", "utp", nullptr };
 
 // Everything from here to the matching `clang-format on` is a data table, not code, and is kept
 // one row per field so it reads as a specification. ColumnLimit is 110 and the longest row is
@@ -190,6 +192,11 @@ const PrefField kSchema[] = {
 	PREF_BOOL("connection", "ipv6_supported", EC_TAG_CONN_ADVERTISE_IPV6_MODE, PrefEnc::Presence, false, PrefAccess::ReadOnly, ipv6_supported),
 	PREF_ENUM_GATED_NULL("connection", "ip_versions", EC_TAG_CONN_ADDRESS_FAMILIES, kIpVersions, PrefAccess::ReadWrite, ip_versions, "ipv6_supported"),
 	PREF_ENUM_GATED_NULL("connection", "ipv6_advertising", EC_TAG_CONN_ADVERTISE_IPV6_MODE, kIPv6Advertising, PrefAccess::ReadWrite, ipv6_advertising, "ipv6_supported"),
+	// Presence of the transport tag, which only a NAT-T daemon sends.
+	PREF_BOOL("connection", "natt_supported", EC_TAG_CONN_NATT_PREFERRED_TRANSPORT, PrefEnc::Presence, false, PrefAccess::ReadOnly, natt_supported),
+	PREF_BOOL_INGROUP("connection", "natt_utp_supported", EC_TAG_GENERAL_NATT_UTP_AVAILABLE, PrefEnc::Value, PrefAccess::ReadOnly, natt_utp_supported, EC_TAG_PREFS_GENERAL),
+	PREF_BOOL_INGROUP("connection", "natt_quic_supported", EC_TAG_GENERAL_NATT_QUIC_AVAILABLE, PrefEnc::Value, PrefAccess::ReadOnly, natt_quic_supported, EC_TAG_PREFS_GENERAL),
+	PREF_ENUM_GATED_NULL("connection", "natt_preferred_transport", EC_TAG_CONN_NATT_PREFERRED_TRANSPORT, kNatTTransports, PrefAccess::ReadWrite, natt_preferred_transport, "natt_supported"),
 	PREF_PASSWD_PLAIN("connection", "proxy_password", EC_TAG_PROXY_PASSWORD),
 
 	// [directories]

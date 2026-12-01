@@ -26,6 +26,7 @@
 #include <ec/cpp/ECTag.h>                    // Needed for CECTag
 #include <ec/cpp/ECSpecialTags.h>            // Needed for special EC tag creator classes
 #include <ec/cpp/ECForwardingCapabilities.h> // Needed for forwarding capability emit/apply
+#include <ec/cpp/ECNatTCapabilities.h>       // Needed for NAT-T transport capability emit/apply
 
 #include "config.h" // Needed for ENABLE_VERSION_CHECK
 #include "Logger.h" // for AddLogLineC on the refusal paths
@@ -239,6 +240,7 @@ CEC_Prefs_Packet::CEC_Prefs_Packet(
 		// old daemon predating the tag (absent). Distinct tags keep UPnP-specific controls
 		// separate from the generic forwarding capability.
 		ECForwardingCapabilities::AddCapabilityTags(user_prefs);
+		ECNatTCapabilities::AddCapabilityTags(user_prefs);
 		AddTag(user_prefs);
 	}
 
@@ -306,6 +308,16 @@ CEC_Prefs_Packet::CEC_Prefs_Packet(
 		connPrefs.AddTag(CECTag(EC_TAG_CONN_ADVERTISE_IPV6_MODE,
 			static_cast<uint32>(thePrefs::GetAdvertiseIPv6Mode())));
 #endif
+#endif
+#ifdef CLIENT_GUI
+		// Never sent to a daemon without NAT traversal, which has nothing to apply it to.
+		if (thePrefs::GetNatTUtpAvailable() || thePrefs::GetNatTQuicAvailable()) {
+			connPrefs.AddTag(CECTag(
+				EC_TAG_CONN_NATT_PREFERRED_TRANSPORT, thePrefs::GetNatTPreferredTransport()));
+		}
+#elif defined(ENABLE_NAT_TRAVERSAL)
+		connPrefs.AddTag(
+			CECTag(EC_TAG_CONN_NATT_PREFERRED_TRANSPORT, thePrefs::GetNatTPreferredTransport()));
 #endif
 		AddTag(connPrefs);
 	}
@@ -805,6 +817,8 @@ bool CEC_Prefs_Packet::Apply(wxArrayString *refusedDirs) const
 		// UPnP-specific controls gate on it alone.
 		ECForwardingCapabilities::ApplyCapabilityTags(
 			*thisTab, thePrefs::SetUPnPAvailable, thePrefs::SetPCPAvailable);
+		ECNatTCapabilities::ApplyCapabilityTags(
+			*thisTab, thePrefs::SetNatTUtpAvailable, thePrefs::SetNatTQuicAvailable);
 #endif
 	}
 
@@ -917,6 +931,9 @@ bool CEC_Prefs_Packet::Apply(wxArrayString *refusedDirs) const
 					booleanTag != nullptr && booleanTag->GetInt() != 0));
 		}
 #endif
+		if ((oneTag = thisTab->GetTagByName(EC_TAG_CONN_NATT_PREFERRED_TRANSPORT)) != nullptr) {
+			thePrefs::SetNatTPreferredTransport(static_cast<uint8>(oneTag->GetInt()));
+		}
 	}
 
 	if ((thisTab = GetTagByName(EC_TAG_PREFS_MESSAGEFILTER)) != NULL) {

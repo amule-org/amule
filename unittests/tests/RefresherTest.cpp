@@ -2719,6 +2719,46 @@ TEST(Refresher, PreferencesIPv6SettingsDecode)
 	ASSERT_TRUE(PrefGateOpen(ConnectionPrefRow("upnp_enabled"), p));
 }
 
+// The transport preference, gated on its own tag, and the two transports from the general group.
+TEST(Refresher, PreferencesNatTSettingsDecode)
+{
+	PreferencesSnapshot p;
+	{
+		CECPacket resp(EC_OP_SET_PREFERENCES);
+		CECEmptyTag general(EC_TAG_PREFS_GENERAL);
+		general.AddTag(CECTag(EC_TAG_GENERAL_NATT_UTP_AVAILABLE, true));
+		general.AddTag(CECTag(EC_TAG_GENERAL_NATT_QUIC_AVAILABLE, false));
+		resp.AddTag(general);
+		CECEmptyTag conn(EC_TAG_PREFS_CONNECTIONS);
+		conn.AddTag(CECTag(EC_TAG_CONN_NATT_PREFERRED_TRANSPORT, static_cast<std::uint8_t>(1)));
+		resp.AddTag(conn);
+		std::vector<CategorySnapshot> cats;
+		ParsePreferencesFromPacket(&resp, p, cats);
+	}
+	ASSERT_TRUE(p.natt_supported);
+	ASSERT_TRUE(p.natt_utp_supported);
+	ASSERT_TRUE(!p.natt_quic_supported);
+	ASSERT_EQUALS(std::string("utp"), p.natt_preferred_transport);
+	ASSERT_TRUE(PrefGateOpen(ConnectionPrefRow("natt_preferred_transport"), p));
+
+	// Out of range reads as the daemon's fallback, QUIC first.
+	{
+		CECEmptyTag conn(EC_TAG_PREFS_CONNECTIONS);
+		conn.AddTag(CECTag(EC_TAG_CONN_NATT_PREFERRED_TRANSPORT, static_cast<std::uint8_t>(5)));
+		ParseConnection(conn, p);
+	}
+	ASSERT_EQUALS(std::string("quic"), p.natt_preferred_transport);
+
+	// A daemon without NAT traversal sends no transport tag.
+	{
+		CECEmptyTag conn(EC_TAG_PREFS_CONNECTIONS);
+		conn.AddTag(CECTag(EC_TAG_CONN_UPNP_ENABLED, true));
+		ParseConnection(conn, p);
+	}
+	ASSERT_TRUE(!p.natt_supported);
+	ASSERT_TRUE(!PrefGateOpen(ConnectionPrefRow("natt_preferred_transport"), p));
+}
+
 TEST(Refresher, PreferencesLineCapacitiesDecode)
 {
 	CECPacket resp(EC_OP_SET_PREFERENCES);
@@ -2935,9 +2975,9 @@ TEST(Refresher, PrefsSchemaIsWellFormed)
 			++emitted;
 	}
 
-	// The documented payload is 150 fields. A row added or dropped without
+	// The documented payload is 154 fields. A row added or dropped without
 	// updating docs/api/REFERENCE.md should trip this.
-	ASSERT_EQUALS(static_cast<std::size_t>(150), emitted);
+	ASSERT_EQUALS(static_cast<std::size_t>(154), emitted);
 }
 
 // The schema's irregularities are enumerated rather than merely counted: each is deliberate and
@@ -2958,7 +2998,9 @@ TEST(Refresher, PrefsSchemaIrregularitiesStayContained)
 		}
 		if (f.read_group != 0) {
 			++foreign_group;
-			ASSERT_EQUALS(std::string("upnp_supported"), std::string(f.key));
+			const std::string key(f.key);
+			ASSERT_TRUE(key == "upnp_supported" || key == "natt_utp_supported" ||
+				    key == "natt_quic_supported");
 		}
 		// Kept only because /api/v1/ is frozen; nothing else may join them.
 		if (f.access == PrefAccess::Retired) {
@@ -2981,6 +3023,7 @@ TEST(Refresher, PrefsSchemaIrregularitiesStayContained)
 			++null_gated;
 			const std::string id = std::string(f.category) + "." + f.key;
 			ASSERT_TRUE(id == "connection.ip_versions" || id == "connection.ipv6_advertising" ||
+				    id == "connection.natt_preferred_transport" ||
 				    id == "advanced.write_buffer_limit_mebibytes" ||
 				    id == "advanced.kad_max_served_buddies" ||
 				    id == "advanced.debug_categories" ||
@@ -2989,10 +3032,10 @@ TEST(Refresher, PrefsSchemaIrregularitiesStayContained)
 		}
 	}
 	ASSERT_EQUALS(static_cast<std::size_t>(2), inverted);
-	ASSERT_EQUALS(static_cast<std::size_t>(1), foreign_group);
+	ASSERT_EQUALS(static_cast<std::size_t>(3), foreign_group);
 	ASSERT_EQUALS(static_cast<std::size_t>(8), retired);
 	ASSERT_EQUALS(static_cast<std::size_t>(7), admin_read);
-	ASSERT_EQUALS(static_cast<std::size_t>(6), null_gated);
+	ASSERT_EQUALS(static_cast<std::size_t>(7), null_gated);
 
 	// One category is gated on a tag proving the daemon has it. That tag must be one of the
 	// category's own value-encoded rows: a presence-encoded one is absent whenever it is false,

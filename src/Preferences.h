@@ -556,6 +556,11 @@ public:
 	static bool GetPCPAvailable() { return s_PCPAvailable; }
 	static void SetPCPAvailable(bool val) { s_PCPAvailable = val; }
 	static bool CanForwardPorts() { return s_UPnPAvailable || s_PCPAvailable; }
+	// The connected daemon's NAT-T transports; neither means it has no NAT traversal.
+	static bool GetNatTUtpAvailable() { return s_natTUtpAvailable; }
+	static void SetNatTUtpAvailable(bool val) { s_natTUtpAvailable = val; }
+	static bool GetNatTQuicAvailable() { return s_natTQuicAvailable; }
+	static void SetNatTQuicAvailable(bool val) { s_natTQuicAvailable = val; }
 	static bool IsManualHighPrio() { return s_bmanualhighprio; }
 	static void SetManualHighPrio(bool val) { s_bmanualhighprio = val; }
 	void LoadCats();
@@ -909,10 +914,10 @@ public:
 	static uint32 GetKadUDPKey() { return s_dwKadUDPKey; }
 	static uint8 GetCryptTCPPaddingLength() { return s_byCryptTCPPaddingLength; }
 
-#ifdef ENABLE_NAT_TRAVERSAL
-	// Which NAT-T transport a rendezvous dial tries first (NatTPreferredTransport, 1 = uTP).
+	// Which NAT-T transport a rendezvous dial tries first (NatTPreferredTransport): 0 QUIC, 1 uTP.
+	static uint8 GetNatTPreferredTransport() { return s_natTPreferredTransport; }
+	static void SetNatTPreferredTransport(uint8 val) { s_natTPreferredTransport = val == 1 ? 1 : 0; }
 	static bool IsUtpPreferredForNatT() { return s_natTPreferredTransport == 1; }
-#endif
 	// Our Kad buddy pointer (#2513): the pointer record and the `bpv` marker on our type 3/5
 	// records. amule.conf-only, on by default -- no widget, no EC tag. Temporary: the key goes
 	// once pointer hits are non-trivial on a live node. Storers keep the #2540 rule regardless.
@@ -1072,6 +1077,8 @@ protected:
 	static uint16 s_UPnPTCPPort;
 	static bool s_UPnPAvailable;
 	static bool s_PCPAvailable;
+	static bool s_natTUtpAvailable;
+	static bool s_natTQuicAvailable;
 
 	////////////// PROXY
 	static CProxyData s_ProxyData;
@@ -1287,9 +1294,7 @@ protected:
 	static bool s_bCryptLayerRequested;
 	static uint32 s_dwKadUDPKey;
 	static uint8 s_byCryptTCPPaddingLength;
-#ifdef ENABLE_NAT_TRAVERSAL
 	static uint8 s_natTPreferredTransport;
-#endif
 	static bool s_KadBuddyPointerEnabled;
 	static uint32 s_kadMaxSourcePublishes;
 	static uint32 s_kadMaxKeywordPublishes;

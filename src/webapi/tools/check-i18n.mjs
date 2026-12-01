@@ -120,7 +120,7 @@ const table = (name) => {
 };
 const { TABS } = new Function(
   [table("PROXY_TYPES"), table("SEE_SHARES"), table("IP_VERSIONS"), table("IPV6_ADVERTISING"),
-   table("GEOIP_SOURCES"), table("TABS"),
+   table("NATT_TRANSPORTS"), table("GEOIP_SOURCES"), table("TABS"),
    "return { TABS };"].join("\n"),
 )();
 
@@ -138,6 +138,8 @@ for (const tab of TABS) {
       const key = f.labelKey || "prefs_field_" + cat.replace(/\./g, "_") + "_" + f.key;
       if (!(key in en)) missingLabels.push(key);
       for (const o of f.options || []) {
+        // A literal label, such as a transport name, reads the same in every language.
+        if (o.label) continue;
         if (!(o.labelKey in en)) missingLabels.push(o.labelKey);
       }
       // Action buttons carry their own toast key and, when they show one, a

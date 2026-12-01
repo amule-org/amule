@@ -3206,6 +3206,7 @@ void ParsePreferencesFromPacket(
 	// The daemon's own fallback for an out-of-range value.
 	out_prefs.ip_versions = "ipv4_only";
 	out_prefs.ipv6_advertising = "when_verified";
+	out_prefs.natt_preferred_transport = "quic";
 
 	// Each prefs sub-section is one top-level CECEmptyTag with named child
 	// fields; the table says which section every field lives in.

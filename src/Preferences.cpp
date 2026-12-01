@@ -128,6 +128,8 @@ bool CPreferences::s_UPnPECEnabled;
 uint16 CPreferences::s_UPnPTCPPort;
 bool CPreferences::s_UPnPAvailable = false;
 bool CPreferences::s_PCPAvailable = false;
+bool CPreferences::s_natTUtpAvailable = false;
+bool CPreferences::s_natTQuicAvailable = false;
 bool CPreferences::s_autoserverlist;
 bool CPreferences::s_deadserver;
 CPath CPreferences::s_incomingdir;
@@ -291,9 +293,7 @@ bool CPreferences::s_bCryptLayerRequested;
 bool CPreferences::s_IsClientCryptLayerRequired;
 uint32 CPreferences::s_dwKadUDPKey;
 uint8 CPreferences::s_byCryptTCPPaddingLength;
-#ifdef ENABLE_NAT_TRAVERSAL
-uint8 CPreferences::s_natTPreferredTransport;
-#endif
+uint8 CPreferences::s_natTPreferredTransport = 0;
 bool CPreferences::s_KadBuddyPointerEnabled;
 uint32 CPreferences::s_kadMaxSourcePublishes;
 uint32 CPreferences::s_kadMaxKeywordPublishes;
