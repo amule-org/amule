@@ -3437,14 +3437,16 @@ msgid "Extended UDP port (Kad / global search) "
 msgstr "Porto UDP ampliado (Kad / busca global) "
 
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
-msgid "Enable UPnP for router port forwarding"
-msgstr "Activar UPnP para configurar os portos no encamiñador"
+msgid "Open ports on the router (UPnP, PCP)"
+msgstr ""
 
 #: src/FirstRunWizard.cpp
+#, fuzzy
 msgid ""
-"Lets aMule ask your router to forward the ports above so other\n"
-"peers can reach you (a \"HighID\"). Turn off if your router\n"
-"doesn't support UPnP or you forward ports manually."
+"Lets aMule ask your router to forward the ports above and to\n"
+"open the TCP port in its IPv6 firewall, so other peers can\n"
+"reach you (a \"HighID\"). Turn off if your router supports\n"
+"neither UPnP nor PCP, or you set up the router yourself."
 msgstr ""
 "Permite que aMule pida ao seu router que reencamiñe os portos anteriores para que outros\n"
 "usuarios poidan contactar con vostede (un «HighID»). Desactíveo se o seu router\n"
@@ -5471,6 +5473,10 @@ msgstr "4665"
 #: src/muuli_wdr.cpp
 msgid "This UDP port is used for extended eD2k requests and Kad network"
 msgstr "Este porto UDP úsase para peticións eD2k ampliadas e para a rede Kad"
+
+#: src/muuli_wdr.cpp
+msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP port in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "UPnP TCP Port (Optional):"
@@ -10819,6 +10825,9 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#~ msgid "Enable UPnP for router port forwarding"
+#~ msgstr "Activar UPnP para configurar os portos no encamiñador"
 
 #, fuzzy
 #~ msgid "a Lugdunum callback"
