@@ -162,8 +162,9 @@ private:
 
 // Pure CAPS resend/resolve policy for a peer whose capability was still Unknown when a
 // server-vouched LowID dial started: resends CAPS up to twice more and holds the transport
-// choice for the same timeout as eMuleAI's DIRECT_NATT_CAPS_LEGACY_TIMEOUT_MS before giving up
-// on QUIC. Pure inputs/outputs only: the caller owns the clock, the socket, and the client
+// choice for the same timeout as eMuleAI's DIRECT_NATT_CAPS_LEGACY_TIMEOUT_MS. With no answer by
+// then it gives up on QUIC for uTP, unless no uTP dial is left: then it dials QUIC anyway, as
+// eMuleQt does. Pure inputs/outputs only: the caller owns the clock, the socket, and the client
 // reference.
 constexpr uint64_t kQuicCapsHoldoffDeadlineMs = 1500;
 constexpr uint64_t kQuicCapsHoldoffResendIntervalMs = 500;
@@ -177,13 +178,14 @@ struct QuicCapsHoldoffDecision
 };
 
 inline QuicCapsHoldoffDecision DecideQuicCapsHoldoff(
-	QuicCapabilityState state, int probesSent, uint64_t elapsedMs)
+	QuicCapabilityState state, int probesSent, uint64_t elapsedMs, bool utpLeft)
 {
 	if (state == QuicCapabilityState::Compatible)
 		return { false, true, false };
-	if (state == QuicCapabilityState::Incompatible || state == QuicCapabilityState::Cooldown ||
-		elapsedMs >= kQuicCapsHoldoffDeadlineMs)
+	if (state == QuicCapabilityState::Incompatible || state == QuicCapabilityState::Cooldown)
 		return { false, false, true };
+	if (elapsedMs >= kQuicCapsHoldoffDeadlineMs)
+		return { false, !utpLeft, utpLeft };
 	// Still Unknown and within the deadline: resend once per 500 ms window, up to three
 	// probes total (the first one is already sent before the holdoff is registered).
 	const bool resend = probesSent < kQuicCapsHoldoffMaxProbes &&
@@ -243,16 +245,16 @@ public:
 	{
 	}
 
-	//! Call after sending the first CAPS.
-	void Add(const STarget &target, uint64_t nowMs, Owner owner)
+	//! Call after sending the first CAPS. @a utpLeft: the dial can still go over uTP.
+	void Add(const STarget &target, uint64_t nowMs, Owner owner, bool utpLeft)
 	{
-		m_entries.push_back(SEntry{ target, nowMs, 1, std::move(owner), false });
+		m_entries.push_back(SEntry{ target, nowMs, 1, std::move(owner), false, utpLeft });
 	}
 
 	//! As Add(), for a uTP dial already out: the answer only decides whether it moves to QUIC.
 	void Watch(const STarget &target, uint64_t nowMs, Owner owner)
 	{
-		m_entries.push_back(SEntry{ target, nowMs, 1, std::move(owner), true });
+		m_entries.push_back(SEntry{ target, nowMs, 1, std::move(owner), true, true });
 	}
 
 	bool Empty() const { return m_entries.empty(); }
@@ -273,7 +275,8 @@ public:
 			const auto decision =
 				DecideQuicCapsHoldoff(m_callbacks.lookup(entry.target.peer, nowMs).state,
 					entry.probesSent,
-					nowMs - entry.startedAt);
+					nowMs - entry.startedAt,
+					entry.utpLeft);
 			if (decision.resend) {
 				++entry.probesSent;
 				const STarget target = entry.target;
@@ -303,6 +306,7 @@ private:
 		int probesSent;
 		Owner owner;
 		bool watch;
+		bool utpLeft;
 	};
 
 	//! Advances i past the entry unless it is removed.

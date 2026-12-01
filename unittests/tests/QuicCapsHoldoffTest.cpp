@@ -33,18 +33,18 @@ DECLARE_SIMPLE(QuicCapsHoldoff)
 
 TEST(QuicCapsHoldoff, CompatibleResolvesQuicRegardlessOfTimingOrProbeCount)
 {
-	auto decision = DecideQuicCapsHoldoff(QuicCapabilityState::Compatible, 1, 0);
+	auto decision = DecideQuicCapsHoldoff(QuicCapabilityState::Compatible, 1, 0, true);
 	ASSERT_TRUE(decision.resolveQuic);
 	ASSERT_FALSE(decision.resolveUtp);
 	ASSERT_FALSE(decision.resend);
 
-	decision = DecideQuicCapsHoldoff(QuicCapabilityState::Compatible, 3, 10000);
+	decision = DecideQuicCapsHoldoff(QuicCapabilityState::Compatible, 3, 10000, true);
 	ASSERT_TRUE(decision.resolveQuic);
 }
 
 TEST(QuicCapsHoldoff, IncompatibleResolvesUtpImmediately)
 {
-	const auto decision = DecideQuicCapsHoldoff(QuicCapabilityState::Incompatible, 1, 0);
+	const auto decision = DecideQuicCapsHoldoff(QuicCapabilityState::Incompatible, 1, 0, true);
 	ASSERT_TRUE(decision.resolveUtp);
 	ASSERT_FALSE(decision.resolveQuic);
 	ASSERT_FALSE(decision.resend);
@@ -52,13 +52,13 @@ TEST(QuicCapsHoldoff, IncompatibleResolvesUtpImmediately)
 
 TEST(QuicCapsHoldoff, CooldownResolvesUtpImmediately)
 {
-	const auto decision = DecideQuicCapsHoldoff(QuicCapabilityState::Cooldown, 1, 0);
+	const auto decision = DecideQuicCapsHoldoff(QuicCapabilityState::Cooldown, 1, 0, true);
 	ASSERT_TRUE(decision.resolveUtp);
 }
 
 TEST(QuicCapsHoldoff, UnknownWaitsBeforeTheFirstResendWindow)
 {
-	const auto decision = DecideQuicCapsHoldoff(QuicCapabilityState::Unknown, 1, 499);
+	const auto decision = DecideQuicCapsHoldoff(QuicCapabilityState::Unknown, 1, 499, true);
 	ASSERT_FALSE(decision.resend);
 	ASSERT_FALSE(decision.resolveQuic);
 	ASSERT_FALSE(decision.resolveUtp);
@@ -68,15 +68,15 @@ TEST(QuicCapsHoldoff, UnknownResendsAtEachFiveHundredMsWindowUpToThreeProbesTota
 {
 	// Probe 1 was already sent when the holdoff was registered; the tick loop only ever
 	// sees probesSent >= 1, and must produce exactly two more resends (probes 2 and 3).
-	auto decision = DecideQuicCapsHoldoff(QuicCapabilityState::Unknown, 1, 500);
+	auto decision = DecideQuicCapsHoldoff(QuicCapabilityState::Unknown, 1, 500, true);
 	ASSERT_TRUE(decision.resend);
 
-	decision = DecideQuicCapsHoldoff(QuicCapabilityState::Unknown, 2, 1000);
+	decision = DecideQuicCapsHoldoff(QuicCapabilityState::Unknown, 2, 1000, true);
 	ASSERT_TRUE(decision.resend);
 
 	// A third probe is never sent: three total (one initial plus these two) is the eMuleAI
 	// schedule being mirrored.
-	decision = DecideQuicCapsHoldoff(QuicCapabilityState::Unknown, 3, 1200);
+	decision = DecideQuicCapsHoldoff(QuicCapabilityState::Unknown, 3, 1200, true);
 	ASSERT_FALSE(decision.resend);
 	ASSERT_FALSE(decision.resolveQuic);
 	ASSERT_FALSE(decision.resolveUtp);
@@ -84,17 +84,35 @@ TEST(QuicCapsHoldoff, UnknownResendsAtEachFiveHundredMsWindowUpToThreeProbesTota
 
 TEST(QuicCapsHoldoff, UnknownResolvesUtpAtAndAfterTheDeadline)
 {
-	auto decision = DecideQuicCapsHoldoff(QuicCapabilityState::Unknown, 3, 1500);
+	auto decision = DecideQuicCapsHoldoff(QuicCapabilityState::Unknown, 3, 1500, true);
 	ASSERT_TRUE(decision.resolveUtp);
 	ASSERT_FALSE(decision.resend);
 
-	decision = DecideQuicCapsHoldoff(QuicCapabilityState::Unknown, 1, 5000);
+	decision = DecideQuicCapsHoldoff(QuicCapabilityState::Unknown, 1, 5000, true);
+	ASSERT_TRUE(decision.resolveUtp);
+}
+
+// eMuleQt dials QUIC with or without a CAPS answer. With no uTP dial left, so do we.
+TEST(QuicCapsHoldoff, UnknownDialsQuicAtTheDeadlineWhenNoUtpIsLeft)
+{
+	auto decision = DecideQuicCapsHoldoff(QuicCapabilityState::Unknown, 3, 1500, false);
+	ASSERT_TRUE(decision.resolveQuic);
+	ASSERT_FALSE(decision.resolveUtp);
+
+	decision = DecideQuicCapsHoldoff(QuicCapabilityState::Unknown, 3, 1499, false);
+	ASSERT_FALSE(decision.resolveQuic);
+	ASSERT_FALSE(decision.resolveUtp);
+
+	// An answer without QUIC, or a recent QUIC failure, still gives up on QUIC.
+	decision = DecideQuicCapsHoldoff(QuicCapabilityState::Incompatible, 1, 0, false);
+	ASSERT_TRUE(decision.resolveUtp);
+	decision = DecideQuicCapsHoldoff(QuicCapabilityState::Cooldown, 1, 0, false);
 	ASSERT_TRUE(decision.resolveUtp);
 }
 
 TEST(QuicCapsHoldoff, UnknownJustBeforeTheDeadlineStillWaits)
 {
-	const auto decision = DecideQuicCapsHoldoff(QuicCapabilityState::Unknown, 3, 1499);
+	const auto decision = DecideQuicCapsHoldoff(QuicCapabilityState::Unknown, 3, 1499, true);
 	ASSERT_FALSE(decision.resend);
 	ASSERT_FALSE(decision.resolveQuic);
 	ASSERT_FALSE(decision.resolveUtp);
@@ -125,7 +143,7 @@ struct Fake
 		[this](int &owner) { utp.push_back(owner); },
 		[this](int &owner) { moved.push_back(owner); } } };
 
-	Fake() { holdoffs.Add({ {}, 1, 2, {} }, 1000, 1); }
+	explicit Fake(bool utpLeft = true) { holdoffs.Add({ {}, 1, 2, {} }, 1000, 1, utpLeft); }
 };
 } // namespace
 
@@ -154,6 +172,21 @@ TEST(QuicCapsHoldoffs, ResendsTwiceThenFallsBackToUtpAtTheDeadline)
 	ASSERT_EQUALS(1, static_cast<int>(f.utp.size()));
 	ASSERT_TRUE(f.holdoffs.Empty());
 	ASSERT_TRUE(f.dialed.empty());
+}
+
+TEST(QuicCapsHoldoffs, NoAnswerDialsQuicAtTheDeadlineWhenNoUtpIsLeft)
+{
+	Fake f(false);
+	for (uint64_t now = 1000; now < 2500; now += 100) {
+		f.holdoffs.Service(now);
+	}
+	ASSERT_EQUALS(2, f.capsSent);
+	ASSERT_TRUE(f.dialed.empty());
+
+	f.holdoffs.Service(2500);
+	ASSERT_EQUALS(1, static_cast<int>(f.dialed.size()));
+	ASSERT_TRUE(f.utp.empty() && f.failed.empty());
+	ASSERT_TRUE(f.holdoffs.Empty());
 }
 
 TEST(QuicCapsHoldoffs, CompatibleAnswerDialsQuicOnce)
@@ -200,11 +233,11 @@ TEST(QuicCapsHoldoffs, AFallbackCanAddAHoldoff)
 		[](const CQuicCapsHoldoffs<int>::STarget &, int &, uint64_t) {},
 		[&](int &) {
 			if (fallbacks++ == 0) {
-				self->Add({ {}, 1, 2, {} }, 1100, 2);
+				self->Add({ {}, 1, 2, {} }, 1100, 2, true);
 			}
 		} } };
 	self = &holdoffs;
-	holdoffs.Add({ {}, 1, 2, {} }, 1000, 1);
+	holdoffs.Add({ {}, 1, 2, {} }, 1000, 1, true);
 
 	holdoffs.Service(1100);
 	ASSERT_EQUALS(2, fallbacks);

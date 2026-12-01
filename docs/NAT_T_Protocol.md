@@ -69,8 +69,8 @@ The exchange is compile-time gated by `ENABLE_QUIC`, which defines
 `AMULE_QUIC_TRANSPORT` for the core targets. It is experimental, and a QUIC build
 has no runtime switch for it. A build without QUIC support drops CAPS without
 responding and logs the throttled unsupported-frame event. The outbound CAPS and
-QUIC dial also need `ENABLE_NAT_TRAVERSAL` and `ENABLE_UTP`, which provide the
-rendezvous they run on.
+QUIC dial also need `ENABLE_NAT_TRAVERSAL`, which provides the rendezvous they
+run on.
 
 While we are firewalled, the hello's `CT_MOD_MISCOPTIONS` declares the
 transports we serve: bit 4 (`0x10`, `MOD_MISCOPT_NAT_TRAVERSAL_QUIC`) for QUIC
@@ -205,13 +205,17 @@ other, gets the other one first (`NatTTransport::NextTransport()` in
 endpoint, aMule looks the peer up in its capability cache:
 
 1. **Compatible:** dial QUIC at once.
-2. **Incompatible or cooling down:** dial uTP.
+2. **Incompatible or cooling down:** dial uTP if a uTP dial is left, else the
+   dial ends.
 3. **Unknown:** send CAPS and hold the dial for the answer. CAPS is sent at
-   most three times, 500 ms apart. A compatible answer dials QUIC; an
-   incompatible answer, or no answer within 1.5 s, dials uTP.
+   most three times, 500 ms apart. A compatible answer dials QUIC, and an
+   incompatible one goes on as in step 2. With no answer within 1.5 s, the
+   dial goes on over uTP or, when no uTP dial is left (a build without uTP,
+   or uTP already tried), over QUIC anyway, as eMuleQt does.
 
 If a QUIC dial cannot start, or ends before its stream opens (the handshake gives up after
-10 s), the peer gets a 30-second cooldown and the dial goes on over uTP.
+10 s), the peer gets a 30-second cooldown, and the dial goes on over uTP if a uTP dial is left,
+else it ends.
 
 **uTP first.** aMule dials uTP and, when the peer's QUIC support is unknown, sends CAPS on the
 same schedule while the SYN is out. An answer that names QUIC but not uTP shows a peer that will
@@ -239,7 +243,7 @@ matching ACK consumes it. The request ledger and the capability cache each
 hold at most 256 entries. The file hash is informational: it is echoed and
 recorded, but it does not choose roles.
 
-The dial path is `CUpDownClient::TryServerVouchedLowIdUtpDial()` in
+The dial path is `CUpDownClient::TryNatTDial()` in
 [`src/BaseClient.cpp`](../src/BaseClient.cpp), with the cache and hold-off
 policy in [`src/QuicCapabilityCache.h`](../src/QuicCapabilityCache.h) and the
 ledger in [`src/QuicCapsRequestLedger.h`](../src/QuicCapsRequestLedger.h).
@@ -359,7 +363,8 @@ HighID aMule is called back over TCP.
 
 This exchange only negotiates capability information. It does not by itself
 establish a QUIC connection: aMule dials QUIC only on a server-vouched LowID
-rendezvous, after a compatible answer.
+rendezvous, after a compatible answer, or with no answer when no uTP dial is
+left.
 
 The [Kad buddy rendezvous](#kad-buddy-rendezvous) is tested live: eMuleAI 1.6.0
 and eMuleQt 0.7.41, as requesters on a mobile network, download from a
@@ -427,10 +432,12 @@ protocol"; ed2k-server README "Implementing a compatible client", 0.9.84 `39b9d8
 announces support with `OP_IDCHANGE` TCP flag `0x20000` (`SRV_TCPFLG_LOWID_HOLEPUNCH`), and always
 sets it.
 
-aMule implements this only when both `ENABLE_NAT_TRAVERSAL` and `ENABLE_UTP`
-are built (**experimental**, off by default; default and `ENABLE_IPV6` builds are unaffected).
-It has no runtime switch. Configure refuses `ENABLE_NAT_TRAVERSAL`
-without `ENABLE_UTP`, since every rendezvous ends in a uTP dial:
+aMule implements this only when `ENABLE_NAT_TRAVERSAL` is built (**experimental**, off by default;
+default and `ENABLE_IPV6` builds are unaffected). It has no runtime switch. Configure refuses
+`ENABLE_NAT_TRAVERSAL` without `ENABLE_UTP` or `ENABLE_QUIC`, since every rendezvous ends in a uTP
+or QUIC dial. A build with QUIC alone reaches only peers with QUIC: eMuleQt, and eMuleAI and aMule
+built with it. A peer with uTP alone shares no transport with it, and its uTP frames are logged and
+dropped:
 
 - what it runs, with UDP on (`NatServerHolePunch::OffersNatTraversal()`): the `0xF9` login tag,
   the `0x9F` keepalive, sending `0x60` and keeping LowID sources. ed2k-server also runs the NAT callback (`lugdunum_natt`, on by default since 0.9.85),
@@ -656,13 +663,12 @@ so aMule takes the bit from either word
 so aMule also reads the UDP word from `0x92` (`ST_UDPFLAGS`) in `OP_SERVERIDENT`, which
 ed2k-server and eNode-go send.
 
-- announcing: `CT_SERVER_FLAGS` carries `0x100000` (`SRVCAP_WAKE_KEEPALIVE`), always with
-  the NAT callback's `0x1000` (`SRVCAP_NAT_CALLBACK`), when uTP is built and UDP is on. The server
-  wakes such a target
-  with the NAT callback's `0x37` (`OP_NAT_CALLBACKREQUESTED`), which only the NAT callback path serves. The
-  session uses the extension when the server also set `0x100000` in either word
-  (`SRV_TCPFLG_PUNCH_WAKE` or `SRV_UDPFLG_FOREIGN_NAT_CALLBACK`) and answered our
-  `0x1000` (`SRVCAP_NAT_CALLBACK`) opt-in
+- announcing: `CT_SERVER_FLAGS` carries `0x100000` (`SRVCAP_WAKE_KEEPALIVE`), always with the NAT
+  callback's `0x1000` (`SRVCAP_NAT_CALLBACK`), when NAT traversal is built and UDP is on. The
+  server wakes such a target with the NAT callback's `0x37` (`OP_NAT_CALLBACKREQUESTED`), which
+  only the NAT callback path serves. The session uses the extension when the server also set
+  `0x100000` in either word (`SRV_TCPFLG_PUNCH_WAKE` or `SRV_UDPFLG_FOREIGN_NAT_CALLBACK`) and
+  answered our `0x1000` (`SRVCAP_NAT_CALLBACK`) opt-in
   (`CServerConnect::IsWakeKeepaliveActive()`);
 - `0x9F`: on such a server every `0x9F`, the standing keepalive included, is obfuscated the
   server way once its UDP key is known, and sent to its obfuscation UDP port from the client UDP
@@ -695,8 +701,8 @@ ed2k-server and eNode-go send.
 Two LowIDs on different servers meet through the target's own server, without a registry
 (andrey23127/ed2k-server#40). The source's server address and LowID come with the source, from
 source exchange or a server's source answer. Everything below needs the hole-punch extension's
-announce condition (uTP built, UDP on); without it, or without `ENABLE_NAT_TRAVERSAL`, nothing
-changes.
+announce condition (NAT traversal built, UDP on); without it, or without
+`ENABLE_NAT_TRAVERSAL`, nothing changes.
 
 - which server: only one that is in our own server list, sets `0x100000`
   (`SRV_UDPFLG_FOREIGN_NAT_CALLBACK`) in the UDP flags of its status reply and gave us its UDP key
@@ -717,15 +723,15 @@ changes.
   every 2 s, and at most 30 different targets in 10 minutes, below the server's own
   limits. A request waits 30 s for its answer; a target that never answers is not asked again for
   10 minutes (`NatCallback::ForeignCallbackRequests`);
-- requester, answer: the server's `0xA7` (`OP_NAT_CALLBACKREQUESTED_UDP`) is accepted only from that
-  server's IP, decrypted with its key, exactly 27 bytes (`<target_ip 4><target_udp_port 2><target_id
-  4><crypt 1><hash 16>`), for a pending target, and with the hash source exchange gave us for the
-  source when it did. Only the first copy is used; the server resends it at +1.2 s and +3 s. The
-  target endpoint is a foreign server's word, so it is checked against the LAN, IP-filter and ban
-  policies first: a target that fails them gets no punch and no dial, and its request expires
-  unanswered. The requester punches (on the [schedule above](#punch-schedule-and-port-sweep)) and
-  dials, as on the server punch: QUIC first, uTP as the fallback, keyed with the target's hash and
-  crypt options;
+- requester, answer: the server's `0xA7` (`OP_NAT_CALLBACKREQUESTED_UDP`) is accepted only from
+  that server's IP, decrypted with its key, exactly 27 bytes (`<target_ip 4><target_udp_port
+  2><target_id 4><crypt 1><hash 16>`), for a pending target, and with the hash source exchange
+  gave us for the source when it did. Only the first copy is used; the server resends it at +1.2
+  s and +3 s. The target endpoint is a foreign server's word, so it is checked against the LAN,
+  IP-filter and ban policies first: a target that fails them gets no punch and no dial, and its
+  request expires unanswered. The requester punches (on the [schedule
+  above](#punch-schedule-and-port-sweep)) and dials, as on the server punch: the preferred
+  transport first, the other one as the fallback, keyed with the target's hash and crypt options;
 - target: on a `0x100000` server, a `0x37` (`OP_NAT_CALLBACKREQUESTED`) with requester ID 0, or a
   `0xA7` with requester ID 0 when we sent an `0xA6` ourselves less than 20 s before, comes from a
   client logged in elsewhere. No `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) follows it: the target punches
@@ -789,8 +795,8 @@ and eNode uses that bit for meta search; aMule does not define it.
 For a LowID, "your port" is our TCP port as the server sees it, after any NAT.
 
 The NAT callback remains gated by `ENABLE_NAT_TRAVERSAL` (**experimental**, off by
-default; default and `ENABLE_IPV6` builds are unaffected), which needs `ENABLE_UTP`
-(`AMULE_UTP_TRANSPORT` in the `amule` and `amuled` targets) to dial a forwarded callback. It has
+default; default and `ENABLE_IPV6` builds are unaffected), which needs `ENABLE_UTP` or `ENABLE_QUIC`
+(`AMULE_NAT_TRAVERSAL` in the `amule` and `amuled` targets) to dial a forwarded callback. It has
 no runtime switch:
 
 - what it runs, with UDP on: the login opt-in, sending `OP_NAT_CALLBACKREQUEST` and keeping LowID
@@ -979,21 +985,21 @@ LowID-to-LowID session and how much data such sessions carry. The nodes travel i
 tree like any other, so amulegui and amuleapi show them without new EC tags; each has a
 stable `key`.
 
-- **NAT Traversal (Session)** (`nat_traversal`, under Diagnostics, English only), in uTP builds. With
-  `ENABLE_NAT_TRAVERSAL` it holds attempts and successes for the ed2k-server punch
-  (`natt_server_punch_attempts`, `natt_server_punch_successes`) and the NAT callback
-  (`natt_callback_attempts`, `natt_callback_successes`). An attempt is each
-  rendezvous we act on, counted once per peer: a `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) we punch for, or
-  a NAT callback we dial. The extension counts under the ed2k-server punch, and its 5 s
-  fallback dial under the NAT callback, as does a cross-server request: on the requester the attempt is the
-  request and the success that source's hello, on the target the wake and the requester's hello. A
-  success is a stream to or from that peer, on either side, whose hello is processed within 60 s
-  (`NatPunch::RendezvousOutcomes`, at most 64 pending). In every uTP build it holds
+- **NAT Traversal (Session)** (`nat_traversal`, under Diagnostics, English only), in builds with
+  uTP or NAT traversal. With `ENABLE_NAT_TRAVERSAL` it holds attempts and successes for the
+  ed2k-server punch (`natt_server_punch_attempts`, `natt_server_punch_successes`) and the NAT
+  callback (`natt_callback_attempts`, `natt_callback_successes`). An attempt is each rendezvous
+  we act on, counted once per peer: a `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) we punch for, or a NAT
+  callback we dial. The extension counts under the ed2k-server punch, and its 5 s fallback dial
+  under the NAT callback, as does a cross-server request: on the requester the attempt is the
+  request and the success that source's hello, on the target the wake and the requester's hello.
+  A success is a stream to or from that peer, on either side, whose hello is processed within 60
+  s (`NatPunch::RendezvousOutcomes`, at most 64 pending). In every uTP build it holds
   `natt_utp_stream_moves`: connected uTP streams that followed their peer to a new source port,
   counted once per move libutp accepted. A refused or rate-limited move, and the port a handshake
   settles on, are not counted.
 - **LowID to LowID Data (Session)** (`upload_lowid_to_lowid_data`,
-  `download_lowid_to_lowid_data`), in builds with `ENABLE_NAT_TRAVERSAL` and uTP:
+  `download_lowid_to_lowid_data`), in builds with `ENABLE_NAT_TRAVERSAL`:
   payload exchanged with a LowID peer while we are LowID on a server, which only NAT traversal
   connects.
 - **IPv6 Data (Session)** (`upload_ipv6_data`, `download_ipv6_data`), in `ENABLE_IPV6` builds:
@@ -1108,10 +1114,10 @@ reask.
   transport, it arms every one both sides declared and lets the requester pick.
   With none in common it drops the `0xA0`, even after the buddy's check,
   because an eMuleAI buddy forwards without it. An eMuleQt requester names only
-  QUIC, so only a QUIC build with QUIC NAT-T turned on serves it. The `0x51`
-  (`KADEMLIA_FINDBUDDY_REQ`) and the hello declare exactly the transports this
-  handler arms, from one helper: uTP only with `ENABLE_NAT_TRAVERSAL` and uTP
-  available, QUIC also with QUIC NAT-T on.
+  QUIC, so only a QUIC build serves it. The `0x51` (`KADEMLIA_FINDBUDDY_REQ`)
+  and the hello declare exactly the transports this handler arms, from one
+  helper (`ServedNatTTransports()`): with `ENABLE_NAT_TRAVERSAL`, uTP while it
+  is available, and QUIC when it is built.
 - **Endpoint.** It punches only the endpoint the buddy saw. When the source an
   eMuleAI buddy saw is not public, that buddy writes the requester's
   self-reported endpoint in its place (the `forwardIP` fallback in eMuleAI's
@@ -1141,9 +1147,9 @@ reask.
   when the requester's verified hello completes it. The Kad buddy path counts
   apart from the ed2k-server punch and the NAT callback. Each outcome is
   logged under Kad buddy.
-- **Build.** The action needs `ENABLE_NAT_TRAVERSAL` and uTP, as the
-  punch schedule does. Without them the `0xA0` is still recognised and counted,
-  and dropped as having no shared transport.
+- **Build.** The action needs `ENABLE_NAT_TRAVERSAL`, as the punch schedule
+  does. Without it the `0xA0` is still recognised and counted, and dropped as
+  having no shared transport.
 
 ### Requester
 
@@ -1226,8 +1232,8 @@ says. Before this, a firewalled aMule did not try such a source at all.
   (each `0x94`), `punched`, `fallback_dials` (each dial without a punch, up to
   five per attempt), and how attempts end: `connected`, `timed_out` or
   `no_rendezvous`. Each step is logged under client UDP.
-- **Build.** As the served side: `ENABLE_NAT_TRAVERSAL` and uTP, and
-  a node that serves no NAT-T transport does not ask.
+- **Build.** As the served side: `ENABLE_NAT_TRAVERSAL`, and a node that serves
+  no NAT-T transport does not ask.
 
 ## Direct NAT-T path (Kad type 6)
 
@@ -1244,8 +1250,8 @@ when the record declares it, else over uTP on its next attempt after its CAPS go
 ### Served node
 
 - **Decision.** The request is handled as a direct NAT-T request when we are firewalled with Kad running and
-  its options byte shares a NAT-T bit with `ServedNatTTransports()` (uTP with `ENABLE_NAT_TRAVERSAL` and uTP
-  available, QUIC also with QUIC NAT-T on). `DecideDirectCallback()` in
+  its options byte shares a NAT-T bit with `ServedNatTTransports()` (with `ENABLE_NAT_TRAVERSAL`, uTP while
+  it is available, and QUIC when it is built). `DecideDirectCallback()` in
   [`src/DirectNatTPolicy.h`](../src/DirectNatTPolicy.h) takes the options byte and the served transports; it
   is asked only while we take direct callbacks at all. A request with no NAT-T bit, one whose bits we do not
   serve, or one that arrives while we are not firewalled is handled byte for byte as before: the TCP
@@ -1271,9 +1277,9 @@ when the record declares it, else over uTP on its next attempt after its CAPS go
   hello completes an accepted one. The counters are reported in every build, and read zero without the
   transports built in. They travel in the Kad buddy EC tag (`EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_*`), in
   `GET /api/v1/kad` as `natt.direct.served`, and in `/metrics` as `amule_natt_direct_served_total`.
-- **Build.** The action needs `ENABLE_NAT_TRAVERSAL` and uTP, as the punch schedule does; the QUIC
-  parts also `AMULE_QUIC_TRANSPORT`. Without them a request that declares NAT-T bits is counted and handled
-  as before.
+- **Build.** The action needs `ENABLE_NAT_TRAVERSAL`, as the punch schedule does; the QUIC parts
+  also `AMULE_QUIC_TRANSPORT`. Without them a request that declares NAT-T bits is counted and
+  handled as before.
 
 ### Requester
 

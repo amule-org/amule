@@ -166,7 +166,7 @@ def check_envelope(body, udp_port):
     assert body[32] == OP_RENDEZVOUS, ('opcode', body[32])
     assert body[33:49] != bytes(16), 'no requester hash'
     options = body[49]
-    assert options & NATT_UTP, ('uTP not declared', hex(options))
+    assert options & (NATT_UTP | NATT_QUIC), ('no NAT-T transport declared', hex(options))
     assert options & ENDPOINT_HINT_BIT, ('no endpoint hint asked for', hex(options))
     assert body[50:66] == bytes.fromhex(FILE_HASH), ('file hash', body[50:66].hex())
     port, hint = struct.unpack('<HB', body[70:73])

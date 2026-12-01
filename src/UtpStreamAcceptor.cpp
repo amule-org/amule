@@ -47,7 +47,7 @@ EUtpAdmission Admission(uint32_t ip, uint16_t port, std::size_t halfOpen)
 {
 	// A SYN we asked a server or peer for is not one a flood of forged SYNs may crowd out.
 	const bool rendezvous =
-		theApp->clientudp != nullptr && theApp->clientudp->IsExpectedUtpPeer(ip, port);
+		theApp->clientudp != nullptr && theApp->clientudp->IsExpectedNatTPeer(ip, port);
 	return DecideUtpAdmission(theApp->IsRunning(),
 		theApp->listensocket->TooManySockets(rendezvous),
 		rendezvous ? 0 : halfOpen,
@@ -181,7 +181,7 @@ bool CUtpStreamAcceptor::AcceptStream(std::unique_ptr<IStreamTransport> &transpo
 	if (synDecision.disposition == EUtpIncomingSynDisposition::AcceptKeepIncoming) {
 		socket->SetUtpIncomingSynWinner(synDecision.candidateToken);
 	}
-	if (theApp->clientudp != nullptr && theApp->clientudp->IsExpectedUtpPeer(ip, port)) {
+	if (theApp->clientudp != nullptr && theApp->clientudp->IsExpectedNatTPeer(ip, port)) {
 		socket->MarkRendezvousStream(theApp->clientudp->RendezvousStreamOpener(ip));
 	}
 	// AttachTransport() installs the event sink before it takes ownership, so

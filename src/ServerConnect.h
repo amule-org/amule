@@ -28,8 +28,9 @@
 #ifndef SERVERCONNECT_H
 #define SERVERCONNECT_H
 
-// AMULE_UTP_TRANSPORT and AMULE_QUIC_TRANSPORT change this header and are defined only for
-// amule and amuled. A shared library unit would see another layout than the binary it links into.
+// AMULE_UTP_TRANSPORT, AMULE_QUIC_TRANSPORT and AMULE_NAT_TRAVERSAL change this header and are
+// defined only for amule and amuled. A shared library unit would see another layout than the
+// binary it links into.
 #ifdef AMULE_LIBRARY_UNIT
 #error "ServerConnect.h depends on the amule/amuled transport defines; compile this unit in those targets"
 #endif
@@ -166,7 +167,7 @@ public:
 	}
 	//! A woken target sends 0x9F at 0, 0.5 and 1 s so the server learns its current UDP port.
 	void StartWakeKeepalives();
-#ifdef AMULE_UTP_TRANSPORT
+#ifdef AMULE_NAT_TRAVERSAL
 	//! Dials back each punched peer whose delay ran out without a stream from it. Called about
 	//! once a second from CamuleApp::OnCoreTimer.
 	void ProcessLowIdHolePunchDialBacks();

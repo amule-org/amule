@@ -28,7 +28,8 @@ The second argument picks the transport: utp, or quic with QUIC NAT-T on in both
 dial waits for the peer's CAPS answer, which the peer gives only once a 0x61 named the dialler. So
 over quic, simultaneous crosses two QUIC streams and second_file opens one, while in idle and
 mid_transfer the first dial gives up on QUIC and goes over uTP, and the second one is QUIC: a uTP
-and a QUIC stream cross.
+and a QUIC stream cross. With --quic-only, for a build without uTP, that first dial goes on over
+QUIC with no answer, so two QUIC streams cross in every case.
 
 The daemons listen on a private non-loopback IPv4: a rendezvous never dials a loopback address.
 """
@@ -81,13 +82,13 @@ CASES = {
 QUIC_CASES = {'mid_transfer': {'second': 2.0}}
 
 
-def plan(case, transport):
+def plan(case, transport, quic_only=False):
     """The case's setup, with the transports of the first and the second dial."""
     setup = dict(CASES[case])
     setup.setdefault('one_way', False)
     if transport == 'quic':
         setup.update(QUIC_CASES.get(case, {}))
-    both_quic = transport == 'quic' and case in ('simultaneous', 'second_file')
+    both_quic = transport == 'quic' and (quic_only or case in ('simultaneous', 'second_file'))
     setup['dials'] = ('quic', 'quic') if both_quic else ('utp', transport)
     # Both sides move to the second stream only in mid_transfer.
     setup['kept'] = setup['dials'][1] if case == 'mid_transfer' else setup['dials'][0]
@@ -426,13 +427,13 @@ def print_failure(result, nodes):
         print(node.log()[-12000:], file=sys.stderr)
 
 
-def run(binary, case='simultaneous', transport='utp', timeout=90, keep=None):
+def run(binary, case='simultaneous', transport='utp', timeout=90, keep=None, quic_only=False):
     address = private_address()
     if address is None:
         print('SKIP: no private non-loopback IPv4 for the two daemons')
         sys.exit(77)
     began = time.monotonic()
-    setup = plan(case, transport)
+    setup = plan(case, transport, quic_only)
     result = {'case': case, 'transport': transport}
     with tempfile.TemporaryDirectory(prefix='amule-crossed-dial-') as directory, contextlib.ExitStack() as stack:
         nodes = [Node(Path(directory) / name, address, size, transport, setup['max_upload'])
@@ -478,10 +479,11 @@ def run(binary, case='simultaneous', transport='utp', timeout=90, keep=None):
 
 
 def main():
-    if len(sys.argv) != 3 or sys.argv[2] not in TRANSPORTS:
-        sys.exit(f'usage: {sys.argv[0]} AMULED utp|quic')
+    quic_only = sys.argv[3:] == ['--quic-only']
+    if len(sys.argv) not in (3, 4) or sys.argv[2] not in TRANSPORTS or (len(sys.argv) == 4 and not quic_only):
+        sys.exit(f'usage: {sys.argv[0]} AMULED utp|quic [--quic-only]')
     for case in CASES:
-        print(retry_port_collisions(run, sys.argv[1], case, sys.argv[2]))
+        print(retry_port_collisions(run, sys.argv[1], case, sys.argv[2], 90, None, quic_only))
     print(f'PASS: crossed {sys.argv[2]} dials settle on one stream on both sides, and every file arrives')
 
 

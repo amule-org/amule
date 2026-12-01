@@ -26,8 +26,9 @@
 #ifndef CLIENTUDPSOCKET_H
 #define CLIENTUDPSOCKET_H
 
-// AMULE_UTP_TRANSPORT and AMULE_QUIC_TRANSPORT change this header and are defined only for
-// amule and amuled. A shared library unit would see another layout than the binary it links into.
+// AMULE_UTP_TRANSPORT, AMULE_QUIC_TRANSPORT and AMULE_NAT_TRAVERSAL change this header and are
+// defined only for amule and amuled. A shared library unit would see another layout than the
+// binary it links into.
 #ifdef AMULE_LIBRARY_UNIT
 #error "ClientUDPSocket.h depends on the amule/amuled transport defines; compile this unit in those targets"
 #endif
@@ -45,7 +46,7 @@ class CServer;
 #include <memory>
 #include <cstdint>
 
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 #include "NatCallback.h"
 #include "NatRendezvousPolicy.h" // Needed for CServedRendezvousGate
 #include "NatPunch.h"            // Needed for VouchedPeer, RendezvousPath
@@ -70,11 +71,11 @@ class CServer;
 #include "QuicCapsRequestLedger.h"
 #include "QuicCapabilityCache.h"
 #endif
-#if defined(AMULE_QUIC_TRANSPORT) || (defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT))
+#if defined(AMULE_QUIC_TRANSPORT) || defined(AMULE_NAT_TRAVERSAL)
 #include "FineTick.h"
 #include "Timer.h"
 #endif
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT) && defined(AMULE_QUIC_TRANSPORT)
+#if defined(AMULE_NAT_TRAVERSAL) && defined(AMULE_QUIC_TRANSPORT)
 #include "ClientRef.h" // Needed for a safe CAPS-holdoff owner reference
 #include <vector>
 #endif
@@ -101,9 +102,8 @@ public:
 	void HandleForwardedRendezvous(uint32 ip, uint16 udpPort, const uint8_t *body, size_t size);
 	//! The NAT-T transport bits (0x80 uTP, 0x40 QUIC) this node serves a forwarded rendezvous with.
 	//! Our 0x51 (KADEMLIA_FINDBUDDY_REQ) declares exactly these and HandleForwardedRendezvous()
-	//! arms exactly these, so we never claim a transport the handler would drop. 0 without server
-	//! coordination, uTP, or while the socket is closed or uTP is unavailable; QUIC also needs QUIC
-	//! NAT-T turned on.
+	//! arms exactly these, so we never claim a transport the handler would drop. 0 without NAT
+	//! traversal or while the socket is closed; uTP only while it is available.
 	uint8_t ServedNatTTransports();
 	//! An OP_DIRECTCALLBACKREQ (0x95) from @a ip, @a udpPort whose options byte names the NAT-T
 	//! transports in @a sharedTransports that we serve: no TCP dial-back. Counted under
@@ -122,11 +122,8 @@ public:
 	void Close() override;
 	void TickUtp();
 	IUtpContext *GetUtpContext() { return &m_utp; }
-	//! Whether a rendezvous announced this endpoint in the last 30 s, so its SYN is one we asked for.
-	bool IsExpectedUtpPeer(uint32_t ip, uint16_t port) const;
-	//! Who opened a stream accepted from @a ip, an expected peer: the latest rendezvous with it.
-	EConnectionOpener RendezvousStreamOpener(uint32_t ip) const;
-#if defined(ENABLE_NAT_TRAVERSAL)
+#endif
+#ifdef AMULE_NAT_TRAVERSAL
 	//! @a kadRendezvous: the endpoint came from a rendezvous we asked a Kad source's buddy for.
 	bool DialRendezvousPeer(uint32 ip,
 		uint16 tcpPort,
@@ -152,6 +149,9 @@ public:
 	//! The punch schedule's own tick, every kPunchTimerPeriodMs while a punch is owed sooner than
 	//! the next core tick.
 	void TickPunchFine();
+	//! Sends and expires our NAT callback and Kad rendezvous requests. Called from every
+	//! CamuleApp::OnCoreTimer tick.
+	void TickNatT();
 	//! Starts the requester side of a Kad buddy rendezvous for @a target: expects and punches its
 	//! Kad endpoint, then asks its buddy (0x94 carrying 0xA0) now and twice more, 5 s apart. False
 	//! when the target is not allowed, or an attempt, a cooldown or a no-rendezvous mark holds it.
@@ -207,13 +207,17 @@ public:
 		const std::optional<NatPunch::Hash> &knownHash,
 		unsigned maxTargets = NatCallback::kForeignTargetsPerWindow);
 #endif
-#endif
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 	//! A rendezvous says this peer is about to contact us from this UDP endpoint; only such an
 	//! endpoint may announce a QUIC key frame, or be answered with ours. When supplied, its
 	//! server-vouched hash is authoritative.
 	void ExpectNatTPeer(
 		uint32_t ip, uint16_t udpPort, const std::array<uint8_t, 16> *vouchedHash = nullptr);
+	//! Whether a rendezvous announced this endpoint in the last 30 s, so its stream is one we
+	//! asked for.
+	bool IsExpectedNatTPeer(uint32_t ip, uint16_t port) const;
+	//! Who opened a stream accepted from @a ip, an expected peer: the latest rendezvous with it.
+	EConnectionOpener RendezvousStreamOpener(uint32_t ip) const;
 	//! The server saw our UDP at @a ip (a 36-byte 0x61): the key IP toward peers punched in this
 	//! login. 0 forgets it.
 	void NoteServerSeenUdpIP(uint32_t ip) { m_serverSeenUdpIP = ip; }
@@ -272,7 +276,7 @@ public:
 		CUpDownClient *owner = nullptr);
 	//! The CAPS answer we hold from @a peer, if any.
 	QuicCapabilityResult KnownQuicCaps(const std::array<uint8_t, 16> &peer);
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#if defined(AMULE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	//! Sends CAPS while @a owner's uTP SYN is out; an answer without uTP moves its dial to QUIC.
 	void WatchQuicCapsDuringUtpDial(const std::array<uint8_t, 16> &peer,
 		uint32_t ipv4,
@@ -304,7 +308,8 @@ private:
 	NatKeyFrame::CExpectedPeers m_utpExpectedPeers{ 256, NatKeyFrame::kExpectedPeerTtlMs };
 	NatKeyFrame::CHeldKeys m_utpHeldKeys{ 256, NatKeyFrame::kHeldKeyTtlMs };
 	NatKeyFrame::CSendGate m_utpKeyFrameGate{ 256, NatKeyFrame::kKeyFrameIntervalMs };
-#ifdef ENABLE_NAT_TRAVERSAL
+#endif
+#ifdef AMULE_NAT_TRAVERSAL
 	NatCallback::CallbackFailureMemory m_natCallbackFailures;
 	NatPunch::RecentDuplicates<NatCallback::CallbackFailureKey> m_natCallbackDuplicates;
 	NatCallback::CCallbackRendezvous m_natCallbackRendezvous;
@@ -335,7 +340,6 @@ private:
 	CFineTick m_punchFineTick;
 	CTimer m_punchFineTimer;
 #endif
-#endif
 #ifdef AMULE_QUIC_TRANSPORT
 	// Declaration order is construction order: each of these is built from the ones before it,
 	// so none may move above whichever it depends on.
@@ -349,7 +353,7 @@ private:
 	CQuicCapsRequestLedger m_capsRequestLedger{ 256 };
 	CQuicCapabilityCache m_capabilityCache{ 256 };
 	NatKeyFrame::CKeyFrameService m_keyFrames{ KeyFrameCallbacks() };
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 	// Punch-dial temporary clients drop their last CClientRef once the dial starts and have no
 	// socket until the handoff; the holdoff's reference is the only thing keeping them alive.
 	CQuicCapsHoldoffs<CClientRef> m_quicCapsHoldoffs;
@@ -399,14 +403,14 @@ private:
 	//! decrypted server-way and carried OP_NAT_CALLBACKREQUESTED_UDP; otherwise \p buffer is left
 	//! untouched for the normal client-way path below.
 	bool TryProcessServerWayNatCallback(uint32 ip, uint8_t *buffer, size_t length);
-#ifdef AMULE_UTP_TRANSPORT
+#ifdef AMULE_NAT_TRAVERSAL
 	//! A foreign server's 0xA7 answer to our cross-server request: true once it decrypted with that
 	//! server's key, whether or not it matched a pending request.
 	bool TryProcessForeignNatCallback(uint32 ip, uint8_t *buffer, size_t length);
 	void HandleHolePunch(uint32 host, uint16 port);
 	bool AnswerWakeWithKeepalive(const NatCallback::ForwardedCallback &callback);
-	//! Whether a rendezvous can punch @a ip now: the socket and uTP are up, and @a ip is an address
-	//! we may contact. A dial also needs room for its socket (CanDialRendezvous()).
+	//! Whether a rendezvous can punch @a ip now: the socket is up, and @a ip is an address we may
+	//! contact. A dial also needs room for its socket (CanDialRendezvous()).
 	bool CanPunchRendezvous(uint32 ip);
 	bool CanDialRendezvous(uint32 ip);
 	//! A forward for @a key while its rendezvous runs: the reverse callback goes again, if any.
