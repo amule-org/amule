@@ -568,6 +568,10 @@ It applies to the `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) above, to the cross-server 
 [NAT callback](#nat-callback-eserver-1715) and of a
 [Kad buddy rendezvous](#kad-buddy-rendezvous). The wire format is unchanged: an empty `0xA1`
 (`OP_HOLEPUNCH`) under `0xC5` (`OP_EMULEPROT`) to the given UDP port.
+`CClientUDPSocket::StartPunchSchedule()` sends the first; `SendDuePunches()` sends
+the rest from the core timer and from a punch timer (`ID_PUNCH_TIMER_EVENT`, every 25 ms). The punch
+timer runs only while a punch is owed sooner than the next core tick (`CFineTick`, as QUIC's fine
+tick), so an idle schedule costs no wakeups.
 
 A punch is obfuscated as any client UDP packet is, with the peer's user hash, when the rendezvous
 names the peer, its crypt options say it supports obfuscation (`0x01`), and aMule has a key IP toward
@@ -577,10 +581,6 @@ the cross-server `0xA7` answer, the forwarded NAT callback, the `0xA0` a buddy f
 plain. Under "require obfuscation", no schedule starts for a peer that does not support obfuscation,
 and a punch that cannot be obfuscated is dropped. eMuleAI and eMuleQt decrypt a datagram before they
 read its opcode, so both take an obfuscated punch.
-`CClientUDPSocket::StartPunchSchedule()` sends the first; `SendDuePunches()` sends
-the rest from the core timer and from a punch timer (`ID_PUNCH_TIMER_EVENT`, every 25 ms). The punch
-timer runs only while a punch is owed sooner than the next core tick (`CFineTick`, as QUIC's fine
-tick), so an idle schedule costs no wakeups.
 
 - one schedule per peer address and port: a second `0x61` for the same address and port restarts it
   rather than adding another. A `0x61` that replaces a schedule at that endpoint after its sweep was

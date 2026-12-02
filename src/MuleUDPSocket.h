@@ -141,6 +141,7 @@ public:
 	/**
 	 * Queues a uTP or QUIC datagram, taking ownership either way. Its stream bytes were charged to
 	 * the upload throttler when the client socket wrote them, so sending it charges nothing again.
+	 * False, and dropped, when @a requireObfuscation holds and it has no key.
 	 */
 	bool TrySendTransportPacket(CPacket *packet,
 		uint32 IP,
@@ -200,6 +201,8 @@ private:
 	 */
 	void CreateSocket();
 
+	//! Deletes @a packet, which "require" keeps from leaving plain; false.
+	bool DiscardUnobfuscatable(CPacket *packet, uint32 IP, uint16 port);
 	bool QueuePacket(CPacket *packet,
 		uint32 IP,
 		uint16 port,

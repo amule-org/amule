@@ -230,7 +230,8 @@ constexpr std::uint8_t kNatTTransports = 0x80 | kNatTQuic;
 // A requester's 0xA0 asks the buddy for a 0xAA (endpoint hint) with this bit.
 constexpr std::uint8_t kEndpointHintBit = 0x20;
 
-// OP_NATT_ENDPOINT_HINT (0xAA), eMuleAI's, sent plain over UDP from the buddy to the requester:
+// OP_NATT_ENDPOINT_HINT (0xAA), eMuleAI's, sent over UDP from the buddy to the requester, plain or
+// keyed with the requester's hash (CClientUDPSocket::SendEndpointHint()):
 // <version 1><target hash 16><buddy ID 16><file hash 16><IPv4 4><UDP port 2 LE><connect options 1>.
 // eMuleAI drops any other size or version, and an address that is not public.
 constexpr std::uint8_t kEndpointHintVersion = 1;
