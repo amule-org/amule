@@ -236,6 +236,16 @@ TEST(AdvertisedIPv6, NothingIsAdvertisedWithoutAChoice)
 	ASSERT_FALSE(DecideAdvertisedIPv6(facts).has_value());
 }
 
+TEST(AdvertisedIPv6, TheLocalIPv6IsUsableOnlyBehindTheWildcardListener)
+{
+	const std::optional<CNetworkAddress> choice = CNetworkAddress::IPv6FromOctets(Global(0x0a));
+	const std::optional<CNetworkAddress> usable = UsableLocalIPv6(choice, true);
+	ASSERT_TRUE(usable.has_value() && *usable == *choice);
+	// A configured IPv4 /eMule/Address keeps the listener, and every outgoing ed2k socket, on IPv4.
+	ASSERT_FALSE(UsableLocalIPv6(choice, false).has_value());
+	ASSERT_FALSE(UsableLocalIPv6(std::nullopt, true).has_value());
+}
+
 TEST(AdvertisedIPv6, NothingIsAdvertisedWhenPeersContradictThePrefix)
 {
 	SAdvertisedIPv6Facts facts = AdvertisableFacts();
