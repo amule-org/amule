@@ -152,7 +152,7 @@ export default function Shared({ isGuest }) {
     { always: true, cls: "check", width: "40px",
       label: checkCell(allSelected, toggleAll, t("shared_select_all")),
       cell: (s) => checkCell(selection.has(s.hash), (v) => toggleRow(s.hash, v)) },
-    { key: "name", always: true, label: t("shared_name"), cls: "name", sortable: true,
+    { key: "name", always: true, label: t("shared_name"), cls: "name", wrap: true, sortable: true,
       sortVal: (s) => (s.name || "").toLowerCase(),
       cell: (s) => html`<span title=${s.name}>${s.name}</span>` },
     { key: "size", label: t("shared_size"), num: true, width: "110px", sortable: true,

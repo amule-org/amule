@@ -21,6 +21,12 @@ import { t } from "./i18n.js";
 // select ≈ 35px) so the browser never grows a row past it — a row taller than
 // ROW_HEIGHT would desync the scroll math. Retune if a view adds taller cells.
 export const ROW_HEIGHT = 38;
+// On phones a column flagged `wrap` (file names) shows up to two lines instead
+// of one ellipsised line, so its table's rows grow to fit them. Keep in sync
+// with the `td.wrap` rule in app.css (2 x 1.3 line-height + 4px padding each
+// side, plus the 1px row border, fits in 48px).
+export const WRAP_ROW_HEIGHT = 48;
+const NARROW_QUERY = "(max-width: 860px)"; // app.css's phone breakpoint
 const OVERSCAN = 8; // rows rendered above/below the viewport to hide scroll seams
 // Minimum width for a flexible (no explicit width) column, matching the old
 // non-virtual `.name { min-width: 220px }`. Feeds the table's computed min-width
@@ -63,7 +69,21 @@ export function textMatcher(query) {
   return (s) => { const n = fold(s); return tokens.every((tok) => n.includes(tok)); };
 }
 
-const colClass = (c) => [c.num ? "num" : "", c.cls || ""].filter(Boolean).join(" ");
+const colClass = (c) => [c.num ? "num" : "", c.wrap ? "wrap" : "", c.cls || ""].filter(Boolean).join(" ");
+
+// True while the viewport matches `query`, updating as it changes (rotating a
+// phone, resizing a window).
+function useMediaQuery(query) {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const onChange = () => setMatches(mq.matches);
+    onChange();
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [query]);
+  return matches;
+}
 
 // Per-table UI prefs (sort direction + hidden columns + resized widths)
 // persisted as one object under "amule.table.<storageKey>". `defaults` =
@@ -141,6 +161,10 @@ export function VirtualTable({
   columns, rows, rowKey, rowClass, sortKey, sortDir, onSort, empty, onRowClick,
   rowHeight = ROW_HEIGHT, maxHeight = "70vh", widths = {}, onResize,
 }) {
+  // Two-line names on phones need taller rows; every row still has the same
+  // height, so the scroll math below is unchanged.
+  const narrow = useMediaQuery(NARROW_QUERY);
+  if (narrow && columns.some((c) => c.wrap)) rowHeight = Math.max(rowHeight, WRAP_ROW_HEIGHT);
   const ref = useRef(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewH, setViewH] = useState(0);
