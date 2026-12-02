@@ -102,7 +102,7 @@ upstream are recorded in
 > THE SOFTWARE.
 
 The snapshot carries the one local patch above. It is built only with
-`-DENABLE_UTP=YES`, which is OFF by default; the Linux packages turn it on. With
+`-DENABLE_UTP=YES`, which is OFF by default; every package turns it on. With
 that switch on, `amule` and `amuled` link it. A build without the switch neither
 compiles nor ships it, so this notice applies only to binaries built with it on.
 
@@ -137,8 +137,9 @@ Upstream: <https://github.com/ngtcp2/ngtcp2>.
 > WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ngtcp2 is not vendored; it is located at build time through pkg-config. The
-Linux packages link the version pinned in `packaging/linux/versions.env`
-(`NGTCP2_LATEST_*`) statically and ship this notice. A build without
+Linux and macOS packages link the version pinned in
+`packaging/linux/versions.env` (`NGTCP2_LATEST_*`) statically, and the Windows
+packages ship MSYS2's DLLs. Each ships this notice. A build without
 `-DENABLE_QUIC=YES` (OFF by default) neither compiles nor ships it.
 
 ## GnuTLS, Nettle, GMP (QUIC builds only)
@@ -162,7 +163,7 @@ Upstream: <https://www.gnutls.org/>, <https://www.lysator.liu.se/~nisse/nettle/>
 aMule is GPL-2.0-or-later. Under LGPL-2.1 §3, GnuTLS may be used under
 the GPL. Nettle and GMP offer a GPL-2.0-or-later option.
 
-Where the Linux packages take them from:
+Where the packages take them from:
 
 - The `.deb` packages link each suite's own GnuTLS, and the Flatpak the GNOME
   runtime's; neither bundles these libraries.
@@ -172,6 +173,11 @@ Where the Linux packages take them from:
   upstream tarballs pinned in `packaging/linux/versions.env`, Alpine's libidn2
   and libunistring, and no p11-kit. Their licence texts are in its `licenses/`
   folder.
+- The macOS app bundles Homebrew's shared libraries, with the licence files
+  of each keg in `Contents/Resources/licenses/`.
+- The Windows packages bundle MSYS2's DLLs, with each package's licence files
+  in `licenses/`. MSYS2's GnuTLS package ships none, so its texts come from
+  `packaging/licenses/gnutls`.
 
 aMule does not host the sources of these libraries. They are available from
 the upstream projects and from the distributions the packages are built from.
