@@ -55,13 +55,6 @@ class CTimerWnd;
 class CClientTCPSocket : public CEMSocket
 {
 public:
-	enum class AdmissionTransport
-	{
-		TCP,
-		UTP,
-		QUIC
-	};
-
 	//! When the socket counts against the connections-per-five-seconds limit.
 	enum class ConnectionCount
 	{
@@ -77,7 +70,9 @@ public:
 
 	void Disconnect(const wxString &strReason);
 
-	bool InitNetworkData(AdmissionTransport transport);
+	//! Records the accepted peer's address; false when the socket layer gave none. Whether to take the
+	//! stream is CListenSocket::AdmitInbound()'s decision.
+	bool InitNetworkData();
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 	//! Once a hello has crossed an obfuscated uTP or QUIC stream, its frames keep the key IP that
 	//! carried it, while we know no IP of ours.

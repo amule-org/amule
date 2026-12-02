@@ -50,47 +50,7 @@ public:
 		uint16_t port) = 0;
 };
 
-//! Why an offered QUIC stream was, or was not, taken.
-enum class EQuicAdmission
-{
-	Admit,
-	ShuttingDown,
-	TooManySockets,
-	NoAddress,
-	Filtered,
-	Banned
-};
-
-/**
- * The admission decision, separated from gathering the facts it needs.
- *
- * DecideUtpAdmission() less its half-open budget, which counts streams before their first data: a
- * QUIC stream is offered at its first data. As for uTP, the caller passes a rendezvous peer's limit
- * without the five-second interval. No exception while connecting to a server: that one is the TCP
- * listener's, for the server's TCP callback test.
- */
-constexpr EQuicAdmission DecideQuicAdmission(
-	bool running, bool tooManySockets, bool hasAddress, bool filtered, bool banned)
-{
-	if (!running) {
-		return EQuicAdmission::ShuttingDown;
-	}
-	if (tooManySockets) {
-		return EQuicAdmission::TooManySockets;
-	}
-	if (!hasAddress) {
-		return EQuicAdmission::NoAddress;
-	}
-	if (filtered) {
-		return EQuicAdmission::Filtered;
-	}
-	if (banned) {
-		return EQuicAdmission::Banned;
-	}
-	return EQuicAdmission::Admit;
-}
-
-//! Gathers those facts from the application and acts on the decision.
+//! Takes inbound QUIC streams by CListenSocket::AdmitInbound(), as TCP and uTP are taken.
 class CQuicStreamAcceptor : public IQuicStreamAcceptor
 {
 public:

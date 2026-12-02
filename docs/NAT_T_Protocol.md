@@ -249,6 +249,40 @@ The dial path is `CUpDownClient::TryNatTDial()` in
 policy in [`src/QuicCapabilityCache.h`](../src/QuicCapabilityCache.h) and the
 ledger in [`src/QuicCapsRequestLedger.h`](../src/QuicCapsRequestLedger.h).
 
+## Who may open a uTP or QUIC stream
+
+uTP and QUIC exist here only for NAT traversal: a HighID peer is dialled over TCP, by
+aMule, eMuleQt and eMuleAI alike. So an inbound uTP SYN or QUIC Initial is taken only from
+a peer we expect:
+
+- an IP a rendezvous named in the last 3 minutes, from any port. Every path records its peer
+  with `ExpectNatTPeer()`: the `0x61` (`OP_LOWID_HOLEPUNCH_INFO`), the cross-server `0xA7`
+  (`OP_NAT_CALLBACKREQUESTED_UDP`) answer, the forwarded NAT callback, the Kad buddy
+  rendezvous on both sides, and the `0x95` (`OP_DIRECTCALLBACKREQ`) of a direct request. Any
+  port, because the peer's NAT may give it another one toward us, and several peers may
+  share a carrier NAT's address; the hello still decides who the peer is. Three minutes,
+  because eMuleAI gives up on QUIC after 45 s, then dials uTP about every 21 s, and QUIC
+  again after about 165 s;
+- anyone, for 30 s after each NAT callback request we send a server (`0xA6`,
+  `OP_NAT_CALLBACKREQUEST`): its target dials us before we are told who it is, since the server
+  tells only the target and we learn of it from the target's reverse request, or not at all, from a
+  cross-server target that speaks only the Lugdunum callback;
+- anyone, while our type 6 record declares NAT-T transports (`InvitesDirectNatTDial()` in
+  [`src/KadPublishPolicy.h`](../src/KadPublishPolicy.h)): a firewalled eMuleAI dials such a
+  source directly, with no `0x95` first.
+
+Anything else is dropped without an answer: no uTP reset, which eMuleAI would answer with
+another dial at once, and no QUIC Retry. Each SYN or Initial is judged on its own, so a
+resend that arrives after the rendezvous's notice is taken.
+
+Past that gate, TCP, uTP and QUIC streams meet the same limits, in one decision
+(`DecideStreamAdmission()` in [`src/StreamAdmission.h`](../src/StreamAdmission.h), with its
+facts gathered by `CListenSocket::AdmitInbound()`): the connection limit and the new
+connections per five seconds (a stream a rendezvous asked for is held to the first only),
+an address the transport can carry, the IP filter and the ban list. Each transport adds
+what its handshake needs: TCP's kernel backlog, at most 8 uTP streams that have not sent
+data yet (a SYN proves no address), and QUIC's address proof and limits below.
+
 ## Inbound QUIC admission
 
 aMule proves the address of a QUIC dialler before it keeps any state for the
@@ -354,7 +388,8 @@ The decisions are in [`src/NatKeyFrame.h`](../src/NatKeyFrame.h), driven from
 aMule dials a HighID peer over TCP, also when the peer sets the NAT traversal bit of
 `CT_MOD_MISCOPTIONS`. A HighID peer accepts TCP, and on the same path TCP is much faster than uTP.
 aMule dials uTP and QUIC only for a LowID rendezvous: a server-vouched dial or a callback.
-aMule still accepts incoming uTP streams.
+It takes an incoming uTP or QUIC stream only from a peer it expects (see
+[Who may open a uTP or QUIC stream](#who-may-open-a-utp-or-quic-stream)).
 
 eMuleAI dials a HighID peer over TCP, bit or not, except when it answers a Kad callback
 (`OP_CALLBACK`) for a peer it already knows: then it tries the transport that peer's hello declared

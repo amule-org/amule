@@ -30,6 +30,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -134,6 +135,10 @@ public:
 	: m_factory(factory)
 	{
 	}
+	//! Who may open a new connection, asked for each Initial that matches none: before any Retry or
+	//! limit is spent on it, so a refused sender gets no reply and leaves no state. Unset admits all.
+	using InboundGate = std::function<bool(const CNetworkAddress &, uint16_t)>;
+	void SetInboundGate(InboundGate gate) { m_inboundGate = std::move(gate); }
 	~CQuicContext();
 	CQuicContext(const CQuicContext &) = delete;
 	CQuicContext &operator=(const CQuicContext &) = delete;
@@ -182,6 +187,7 @@ private:
 	bool IsTableFull();
 
 	IQuicConnectionFactory *m_factory;
+	InboundGate m_inboundGate;
 	ConnectionMap m_connections;
 	NatRendezvous::CRequesterLimiter m_newConnectionLimiter{ kNewConnectionIntervalMs, kMaxConnections };
 };

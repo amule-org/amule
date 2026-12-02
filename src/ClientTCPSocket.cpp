@@ -247,7 +247,7 @@ bool CClientTCPSocket::IsUtpInbound() const
 }
 #endif
 
-bool CClientTCPSocket::InitNetworkData(AdmissionTransport transport)
+bool CClientTCPSocket::InitNetworkData()
 {
 	wxASSERT(!m_remoteip);
 	wxASSERT(!m_client);
@@ -256,43 +256,10 @@ bool CClientTCPSocket::InitNetworkData(AdmissionTransport transport)
 
 	// An accept that produced no address at all is a socket-layer bug, not a peer we
 	// are declining: it was a wxCHECK before native IPv6 made a non-IPv4 address
-	// ordinary. Keep it loud in a debug build, and out of the refusals below, which
+	// ordinary. Keep it loud in a debug build, and out of the admission refusals, which
 	// would otherwise report it as the wrong thing entirely.
 	MULE_CHECK(m_remoteAddress.IsPresent(), false);
-
-	if (transport == AdmissionTransport::UTP && !PeerAddressing::CanAdmitUtpPeer(m_remoteAddress)) {
-		AddDebugLogLineN(logClient,
-			"Denied uTP connection from " + GetPeer() + " (uTP requires an IPv4 address)");
-		return false;
-	}
-	if (transport == AdmissionTransport::QUIC && !PeerAddressing::CanAdmitQuicPeer(m_remoteAddress)) {
-		AddDebugLogLineN(logClient,
-			"Denied QUIC connection from " + GetPeer() + " (QUIC requires an IPv4 address)");
-		return false;
-	}
-#ifndef ENABLE_IPV6
-	if (transport == AdmissionTransport::TCP && m_remoteAddress.IsIPv6()) {
-		AddDebugLogLineN(
-			logClient, "Denied connection from " + GetPeer() + " (IPv6 admission is disabled)");
-		return false;
-	}
-#endif
-	if (!PeerAddressing::CanAdmitTcpPeer(m_remoteAddress)) {
-		AddDebugLogLineN(logClient,
-			"Denied connection from " + GetPeer() + " (address unavailable or unspecified)");
-		return false;
-	}
-
-	if (theApp->ipfilter->IsFiltered(m_remoteAddress)) {
-		AddDebugLogLineN(logClient, "Denied connection from " + GetPeer() + " (Filtered IP)");
-		return false;
-	} else if (theApp->clientlist->IsBannedClient(m_remoteAddress)) {
-		AddDebugLogLineN(logClient, "Denied connection from " + GetPeer() + " (Banned IP)");
-		return false;
-	} else {
-		AddDebugLogLineN(logClient, "Accepted connection from " + GetPeer());
-		return true;
-	}
+	return true;
 }
 
 bool CClientTCPSocket::IsDownloadThrottled() const

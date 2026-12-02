@@ -779,8 +779,9 @@ add_test (NAME QuicSocketTransportTest COMMAND QuicSocketTransportTest)
 target_include_directories (QuicSocketTransportTest PRIVATE ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/include)
 target_link_libraries (QuicSocketTransportTest muleunit mulecommon ${Boost_LIBRARIES})
 
-# The QUIC admission decision only, as UtpAdmissionTest. Free of ngtcp2, so it runs in every build.
-add_muleunit_test (QuicAdmissionTest)
+# The one inbound-stream admission decision for TCP, uTP and QUIC. It needs no transport, so it runs in
+# every build.
+add_muleunit_test (StreamAdmissionTest)
 
 # One libutp socket behind IStreamTransport: the partial write whose refused
 # tail must stay queued, and the close that must happen exactly once. The
@@ -935,19 +936,6 @@ if (ENABLE_UTP)
 	)
 	target_link_libraries (UtpLibraryAdapterTest muleunit Utp::Utp ${Boost_LIBRARIES} CRYPTOPP::CRYPTOPP)
 	add_test (NAME UtpLibraryAdapterTest COMMAND UtpLibraryAdapterTest)
-
-	# The admission decision only. Gathering its inputs needs the application;
-	# deciding on them does not, which is why they are separated.
-	add_executable (UtpAdmissionTest
-		UtpAdmissionTest.cpp
-	)
-	target_include_directories (UtpAdmissionTest PRIVATE
-		${CMAKE_BINARY_DIR}
-		${CMAKE_SOURCE_DIR}/src
-		${CMAKE_SOURCE_DIR}/src/include
-	)
-	target_link_libraries (UtpAdmissionTest muleunit)
-	add_test (NAME UtpAdmissionTest COMMAND UtpAdmissionTest)
 endif()
 
 add_executable (CTagTest
@@ -3735,15 +3723,10 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				list (APPEND crossed_dial_transports quic)
 			endif ()
 			foreach (transport IN LISTS crossed_dial_transports)
-				set (crossed_dial_args ${transport})
-				# Without uTP, a QUIC dial that gets no CAPS answer goes on over QUIC.
-				if (transport STREQUAL "quic" AND NOT ENABLE_UTP)
-					list (APPEND crossed_dial_args --quic-only)
-				endif ()
 				add_test (NAME CrossedDialIntegrationTest-${transport}
 					COMMAND ${Python3_EXECUTABLE}
 						${CMAKE_CURRENT_SOURCE_DIR}/CrossedDialIntegrationTest.py
-						$<TARGET_FILE:amuled> ${crossed_dial_args}
+						$<TARGET_FILE:amuled> ${transport}
 				)
 				# A daemon waiting on a server punch dials any punch from the shared private IPv4,
 				# and every punch sweeps nearby ports: these tests run one at a time.
@@ -3775,6 +3758,17 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
 						RESOURCE_LOCK private_ipv4_server_punch)
 			endforeach ()
+			# Probes both transports, so it needs both.
+			if (ENABLE_UTP AND ENABLE_QUIC)
+				add_test (NAME NatTAdmissionIntegrationTest
+					COMMAND ${Python3_EXECUTABLE}
+						${CMAKE_CURRENT_SOURCE_DIR}/NatTAdmissionIntegrationTest.py
+						$<TARGET_FILE:amuled>
+				)
+				set_tests_properties (NatTAdmissionIntegrationTest
+					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
+						RESOURCE_LOCK private_ipv4_server_punch)
+			endif ()
 		endif ()
 		if (ENABLE_IPV6)
 			add_test (NAME ServerIPv6CallbackIntegrationTest
@@ -4514,17 +4508,17 @@ foreach (long_test IN ITEMS
 		set_tests_properties (${long_test_name} PROPERTIES COST ${long_test_seconds})
 	endif ()
 endforeach ()
-# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 220 s
-# in all, so each one's COST is the time left in that chain from its start: the chain starts first
-# and ends before the longest test above.
+# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 280 s
+# in all, so each one's COST is the time left in that chain from its start: the chain starts first.
 foreach (chain_test IN ITEMS
-	CrossedDialIntegrationTest-utp:220
-	CrossedDialIntegrationTest-quic:154
-	NatTFallbackIntegrationTest-utp_to_quic:88
-	NatTFallbackIntegrationTest-quic_to_utp:58
-	NatTFallbackIntegrationTest-caps_moves_to_quic:40
-	NatTObfuscationIntegrationTest-supported:32
-	NatTObfuscationIntegrationTest-supported_required:21
+	CrossedDialIntegrationTest-utp:278
+	CrossedDialIntegrationTest-quic:191
+	NatTFallbackIntegrationTest-utp_to_quic:103
+	NatTFallbackIntegrationTest-quic_to_utp:74
+	NatTFallbackIntegrationTest-caps_moves_to_quic:56
+	NatTObfuscationIntegrationTest-supported:48
+	NatTObfuscationIntegrationTest-supported_required:37
+	NatTAdmissionIntegrationTest:26
 	NatTObfuscationIntegrationTest-unsupported:10
 	NatTObfuscationIntegrationTest-unsupported_required:5
 )

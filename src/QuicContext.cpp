@@ -208,8 +208,11 @@ bool CQuicContext::ProcessDatagram(
 		}
 		return accepted;
 	}
+	if (!initial || !m_factory || (m_inboundGate && !m_inboundGate(address, port))) {
+		return false;
+	}
 	// Room first: a Retry is wasted if the Initial with its token is then refused.
-	if (!initial || !m_factory || !HasRoomFor(address)) {
+	if (!HasRoomFor(address)) {
 		return false;
 	}
 	switch (m_factory->ValidateInitialAddress(payload, length, address, port, nowMs)) {

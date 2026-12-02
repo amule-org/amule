@@ -13,23 +13,25 @@ CClientList::AttachToAlreadyKnown() then has to keep the same stream on both sid
 Four cases:
 - simultaneous: both 0x61s at once. The SYNs usually cross while both handshakes are open, and each
   side's hello answer decides; a few ms apart, the first hello may decide alone.
-- idle: the second 0x61 once both files went over the first stream, to the daemon with the larger
-  user hash. The first dialler keeps its stream when the second one's hello comes.
-- mid_transfer: the second 0x61 while the files are on their way, to the daemon with the smaller
-  user hash. Both sides move to the second stream, and both transfers start over on it.
+- idle: the second daemon's own 0x61 once both files went over the first stream, to the daemon with
+  the larger user hash. The first dialler keeps its stream when the second one's hello comes.
+- mid_transfer: the second daemon's own 0x61 while the files are on their way, to the daemon with
+  the smaller user hash. Both sides move to the second stream, and both transfers start over on it.
 - second_file: only b downloads, so one stream opens. Once a's first file came over it, b downloads
   a's second file, which must take the same stream: no new 0x60, no new dial.
+
+In idle and mid_transfer the server names the first dialler to the second daemon at once, as a real
+server sends both sides a 0x61: a 25-byte one, with no peer ID, which leaves the second daemon the
+target, so it takes the stream and does not dial. Its own 0x61 comes after the 10 s in which a 0x61
+for the same peer is taken as a duplicate.
 
 In the first three, a side logs at most one tie-break and, when both do, they keep the same stream.
 In all four, each side ends with one connected, identified client for the other on its only client
 socket, over the transport expected, and every file arrives.
 
-The second argument picks the transport: utp, or quic with QUIC NAT-T on in both daemons. A QUIC
-dial waits for the peer's CAPS answer, which the peer gives only once a 0x61 named the dialler. So
-over quic, simultaneous crosses two QUIC streams and second_file opens one, while in idle and
-mid_transfer the first dial gives up on QUIC and goes over uTP, and the second one is QUIC: a uTP
-and a QUIC stream cross. With --quic-only, for a build without uTP, that first dial goes on over
-QUIC with no answer, so two QUIC streams cross in every case.
+The second argument picks the transport: utp, or quic with QUIC NAT-T on in both daemons. Every dial
+goes over it: each peer was named to the other first, so it answers the dialler's CAPS and takes its
+stream.
 
 The daemons listen on a private non-loopback IPv4: a rendezvous never dials a loopback address.
 """
@@ -70,28 +72,24 @@ ACCEPTED = {'utp': 'uTP', 'quic': 'QUIC'}
 STABLE_S = 1
 TIE_BREAK = 'Hello tie-break with '
 # Odd sizes under one part, so no hashset is asked for. In mid_transfer, an upload limit (KB/s) keeps
-# them on their way for some 2 s, so the second dial comes during the transfer.
+# them on their way for some 20 s, so the second dial comes during the transfer.
 CASES = {
     'simultaneous': {'sizes': (300_007, 200_003), 'second': 0.0, 'first': None, 'max_upload': 0},
     'idle': {'sizes': (300_007, 200_003), 'second': 'received', 'first': 'smaller', 'max_upload': 0},
-    'mid_transfer': {'sizes': (5_000_011, 4_000_007), 'second': 0.3, 'first': 'larger', 'max_upload': 2000},
+    'mid_transfer': {'sizes': (5_000_011, 4_000_007), 'second': 0.3, 'first': 'larger', 'max_upload': 250},
     'second_file': {'sizes': (300_007, 200_003), 'second': 0.0, 'first': None, 'max_upload': 0,
                     'one_way': True},
 }
-# Past kQuicCapsHoldoffDeadlineMs: the first dial gave up on QUIC, and its uTP transfer still runs.
-QUIC_CASES = {'mid_transfer': {'second': 2.0}}
+# The daemon takes a second 0x61 for the same peer within kDuplicateWindowMs as a duplicate.
+DUPLICATE_WINDOW_S = 10.5
 
 
-def plan(case, transport, quic_only=False):
+def plan(case, transport):
     """The case's setup, with the transports of the first and the second dial."""
     setup = dict(CASES[case])
     setup.setdefault('one_way', False)
-    if transport == 'quic':
-        setup.update(QUIC_CASES.get(case, {}))
-    both_quic = transport == 'quic' and (quic_only or case in ('simultaneous', 'second_file'))
-    setup['dials'] = ('quic', 'quic') if both_quic else ('utp', transport)
-    # Both sides move to the second stream only in mid_transfer.
-    setup['kept'] = setup['dials'][1] if case == 'mid_transfer' else setup['dials'][0]
+    setup['dials'] = (transport, transport)
+    setup['kept'] = transport
     return setup
 
 
@@ -204,13 +202,17 @@ class PunchServer:
         if self.second == 0:
             second.send(OP_LOWID_HOLEPUNCH_INFO, self.info(first, second))
         else:
-            threading.Thread(target=self.send_second, args=(first, second), daemon=True).start()
+            # Its 25 bytes stop before the peer ID, so the second daemon stays the target.
+            second.send(OP_LOWID_HOLEPUNCH_INFO, self.info(first, second)[:25])
+            threading.Thread(target=self.send_second, args=(first, second, time.monotonic()),
+                             daemon=True).start()
 
-    def send_second(self, first, second):
+    def send_second(self, first, second, named_at):
         if isinstance(self.second, threading.Event):
             self.second.wait()
         else:
             time.sleep(self.second)
+        time.sleep(max(0.0, named_at + DUPLICATE_WINDOW_S - time.monotonic()))
         second.send(OP_LOWID_HOLEPUNCH_INFO, self.info(first, second))
 
     @staticmethod
@@ -427,13 +429,13 @@ def print_failure(result, nodes):
         print(node.log()[-12000:], file=sys.stderr)
 
 
-def run(binary, case='simultaneous', transport='utp', timeout=90, keep=None, quic_only=False):
+def run(binary, case='simultaneous', transport='utp', timeout=90, keep=None):
     address = private_address()
     if address is None:
         print('SKIP: no private non-loopback IPv4 for the two daemons')
         sys.exit(77)
     began = time.monotonic()
-    setup = plan(case, transport, quic_only)
+    setup = plan(case, transport)
     result = {'case': case, 'transport': transport}
     with tempfile.TemporaryDirectory(prefix='amule-crossed-dial-') as directory, contextlib.ExitStack() as stack:
         nodes = [Node(Path(directory) / name, address, size, transport, setup['max_upload'])
@@ -479,11 +481,10 @@ def run(binary, case='simultaneous', transport='utp', timeout=90, keep=None, qui
 
 
 def main():
-    quic_only = sys.argv[3:] == ['--quic-only']
-    if len(sys.argv) not in (3, 4) or sys.argv[2] not in TRANSPORTS or (len(sys.argv) == 4 and not quic_only):
-        sys.exit(f'usage: {sys.argv[0]} AMULED utp|quic [--quic-only]')
+    if len(sys.argv) != 3 or sys.argv[2] not in TRANSPORTS:
+        sys.exit(f'usage: {sys.argv[0]} AMULED utp|quic')
     for case in CASES:
-        print(retry_port_collisions(run, sys.argv[1], case, sys.argv[2], 90, None, quic_only))
+        print(retry_port_collisions(run, sys.argv[1], case, sys.argv[2], 90, None))
     print(f'PASS: crossed {sys.argv[2]} dials settle on one stream on both sides, and every file arrives')
 
 

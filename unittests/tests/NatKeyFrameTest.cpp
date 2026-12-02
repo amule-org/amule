@@ -138,6 +138,37 @@ TEST(NatKeyFrame, AZeroCapacityCacheLearnsNothing)
 	ASSERT_FALSE(cache.Lookup(1, 1, 0).has_value());
 }
 
+TEST(NatKeyFrame, ANamedIPMayDialFromAnyPortForTheWholeWindow)
+{
+	CNatTDialPeers peers(8, kNatTDialWindowMs);
+	peers.Note(0x01020304, 1000);
+	ASSERT_TRUE(peers.Admits(0x01020304, 1000));
+	ASSERT_TRUE(peers.Admits(0x01020304, 1000 + kNatTDialWindowMs - 1));
+	ASSERT_FALSE(peers.Admits(0x01020304, 1000 + kNatTDialWindowMs));
+	ASSERT_FALSE(peers.Admits(0x01020305, 1000));
+}
+
+TEST(NatKeyFrame, ANewRendezvousRestartsTheDialWindow)
+{
+	CNatTDialPeers peers(8, kNatTDialWindowMs);
+	peers.Note(0x01020304, 0);
+	peers.Note(0x01020304, kNatTDialWindowMs - 1);
+	ASSERT_TRUE(peers.Admits(0x01020304, kNatTDialWindowMs + 1000));
+}
+
+TEST(NatKeyFrame, TheDialRecordNeverGrowsPastItsCapacity)
+{
+	CNatTDialPeers peers(4, kNatTDialWindowMs);
+	for (std::uint32_t ip = 1; ip <= 100; ++ip) {
+		peers.Note(ip, ip);
+	}
+	ASSERT_EQUALS(static_cast<std::size_t>(4), peers.Size());
+	ASSERT_TRUE(peers.Admits(100, 100));
+	ASSERT_FALSE(peers.Admits(1, 100));
+	peers.Note(0, 200);
+	ASSERT_FALSE(peers.Admits(0, 200));
+}
+
 TEST(NatKeyFrame, SendGateAllowsOnePerEndpointPerWindow)
 {
 	CSendGate gate(8, 10000);

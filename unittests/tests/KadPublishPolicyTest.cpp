@@ -77,6 +77,21 @@ TEST(KadPublishPolicy, AFirewalledNodeWithOnlyADirectCallbackPublishes)
 	ASSERT_TRUE(PublishesToKad(facts));
 }
 
+TEST(KadPublishPolicy, OnlyATypeSixRecordWithNatTBitsInvitesADirectDial)
+{
+	SKadPublishFacts facts = Firewalled();
+	facts.directCallback = true;
+	ASSERT_TRUE(InvitesDirectNatTDial(facts, Kademlia::NatTConnectOptions));
+	// It declares no transport we could be dialled over.
+	ASSERT_FALSE(InvitesDirectNatTDial(facts, 0));
+	// A buddy record's bits are a hint for the rendezvous, which announces the peer itself.
+	facts.directCallback = false;
+	facts.hasBuddy = true;
+	ASSERT_FALSE(InvitesDirectNatTDial(facts, Kademlia::NatTConnectOptions));
+	// A HighID is dialled over TCP.
+	ASSERT_FALSE(InvitesDirectNatTDial(SKadPublishFacts{}, Kademlia::NatTConnectOptions));
+}
+
 TEST(KadPublishPolicy, OnlyANodeWithNoRouteBackStaysOffKad)
 {
 	SKadPublishFacts open;

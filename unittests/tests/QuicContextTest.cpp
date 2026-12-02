@@ -246,6 +246,34 @@ TEST(QuicContext, InitialCreatesOwnedConnection)
 	ASSERT_EQUALS(1u, factory.created[0]->calls);
 }
 
+TEST(QuicContext, AnInitialTheGateRefusesCostsNoRetryAndNoState)
+{
+	FakeFactory factory;
+	factory.alwaysCreate = true;
+	CQuicContext context(&factory);
+	bool admit = false;
+	unsigned asked = 0;
+	context.SetInboundGate([&](const CNetworkAddress &address, uint16_t port) {
+		++asked;
+		return admit && address == kPeer && port == 4662;
+	});
+	auto payload = Initial(0x22);
+	ASSERT_FALSE(context.ProcessDatagram(payload.data(), payload.size(), kPeer, 4662, 0));
+	ASSERT_EQUALS(1u, asked);
+	ASSERT_EQUALS(0u, factory.validations);
+	ASSERT_EQUALS(0u, factory.calls);
+	ASSERT_EQUALS(static_cast<size_t>(0), context.ConnectionCount());
+	// A resend of the same Initial is judged again, so it gets in once a rendezvous names the sender.
+	admit = true;
+	ASSERT_TRUE(context.ProcessDatagram(payload.data(), payload.size(), kPeer, 4662, 1000));
+	ASSERT_EQUALS(1u, factory.calls);
+	// The gate is asked only for a new connection.
+	admit = false;
+	auto packet = ShortPacket();
+	ASSERT_TRUE(context.ProcessDatagram(packet.data(), packet.size(), kPeer, 4662, 2000));
+	ASSERT_EQUALS(2u, asked);
+}
+
 TEST(QuicContext, SubsequentPacketRoutesToOwnedEndpoint)
 {
 	FakeFactory factory;
