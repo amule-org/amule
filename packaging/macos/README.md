@@ -15,11 +15,14 @@ packaging/macos/build.sh
 
 The host needs:
 - macOS 11+ with Xcode Command Line Tools
-- Homebrew with: `cmake`, `wxwidgets`, `cryptopp`, `libupnp`, `gd`, `gettext`, `boost`, `dylibbundler`, `libmaxminddb`
+- Homebrew with: `cmake`, `wxwidgets`, `cryptopp`, `libupnp`, `gd`, `gettext`, `boost`, `dylibbundler`, `libmaxminddb`, `gnutls`
 - `hdiutil` (built into every macOS)
 
 `packaging/macos/build.sh` sources `packaging/macos/versions.env` for the
 deployment target and arch list, then drives cmake + dylibbundler + hdiutil.
+It first builds the ngtcp2 pinned as `NGTCP2_LATEST` in
+`packaging/linux/versions.env`, static and against Homebrew's GnuTLS, since
+Homebrew's `libngtcp2` has only the OpenSSL crypto library.
 
 ## What the recipe does
 

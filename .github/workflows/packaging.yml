@@ -378,8 +378,9 @@ jobs:
     env:
       # What the .app build needs from Homebrew. On x86_64 the keg cache is
       # limited to these and their dependency closure.
-      # freetype, jpeg-turbo and libpng are for the libgd built below.
-      BREW_DEPS: cmake wxwidgets cryptopp libupnp freetype jpeg-turbo libpng gettext boost dylibbundler libmaxminddb
+      # freetype, jpeg-turbo and libpng are for the libgd built below; gnutls is
+      # for the ngtcp2 that build.sh builds.
+      BREW_DEPS: cmake wxwidgets cryptopp libupnp freetype jpeg-turbo libpng gettext boost dylibbundler libmaxminddb gnutls
     steps:
       - uses: actions/checkout@v7
         with:
@@ -878,6 +879,7 @@ jobs:
             ${{ matrix.pkg_prefix }}-libmaxminddb
             ${{ matrix.pkg_prefix }}-libpng
             ${{ matrix.pkg_prefix }}-make
+            ${{ matrix.pkg_prefix }}-ngtcp2
             ${{ matrix.pkg_prefix }}-ninja
             ${{ matrix.pkg_prefix }}-pkgconf
             ${{ matrix.pkg_prefix }}-python
