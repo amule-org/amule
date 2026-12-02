@@ -46,7 +46,6 @@ if (BUILD_WEBSERVER)
 endif()
 option (BUILD_WXCAS "compile aMule GUI Statistics")
 option (BUILD_TESTING "Build unit tests" OFF)
-option (ENABLE_QUIC "compile QUIC transport support" OFF)
 option (USE_SYSTEM_PICOJSON "Use system-installed picojson instead of bundled copy" OFF)
 
 if (PREFIX)
@@ -278,18 +277,22 @@ if (NEED_LIB_MULEAPPCOMMON)
 	option (ENABLE_UPNP "enable UPnP support in aMule" ON)
 endif()
 
-# Experimental IPv4 uTP in amule/amuled only: datagram framing, inbound streams
-# and outbound dials, and the transport NAT traversal connects over.
-option (ENABLE_UTP "enable experimental uTP: datagram framing, inbound streams and outbound dialing" OFF)
+# IPv4 uTP in amule/amuled only: datagram framing, inbound streams and outbound
+# dials, and one of the two transports NAT traversal connects over.
+option (ENABLE_UTP "enable uTP: datagram framing, inbound streams and outbound dialing" ON)
+
+# QUIC in amule/amuled only, the other NAT traversal transport. Needs ngtcp2 1.x
+# with its GnuTLS crypto library; cmake/ngtcp2.cmake fails configure without it.
+option (ENABLE_QUIC "compile QUIC transport support (needs ngtcp2 and GnuTLS)" ON)
 
 # IPv6 TCP admission is intentionally separate from listener activation, which the
 # AddressFamilies setting controls at runtime.
 option (ENABLE_IPV6 "enable experimental native IPv6 TCP admission" OFF)
 
-# NAT traversal between two LowID peers, over uTP: the punches and dials of
-# ed2k-server's hole punch, the NAT callback and the Kad buddy rendezvous, and
-# the login flags and keepalives the server paths need. Each path also has a
-# runtime setting. Needs ENABLE_UTP.
+# NAT traversal between two LowID peers, over uTP or QUIC: the punches and dials
+# of ed2k-server's hole punch, the NAT callback and the Kad buddy rendezvous, and
+# the login flags and keepalives the server paths need. Needs ENABLE_UTP or
+# ENABLE_QUIC.
 #
 # 3.2.0 called it ENABLE_NATT_SERVER_COORDINATION. A build directory or script
 # that still sets the old name keeps its choice the first time; once the new name
@@ -299,7 +302,7 @@ if (DEFINED ENABLE_NATT_SERVER_COORDINATION)
 	if (NOT DEFINED ENABLE_NAT_TRAVERSAL)
 		message (DEPRECATION "ENABLE_NATT_SERVER_COORDINATION is now ENABLE_NAT_TRAVERSAL")
 		set (ENABLE_NAT_TRAVERSAL ${ENABLE_NATT_SERVER_COORDINATION} CACHE BOOL
-			"enable experimental NAT traversal between LowID peers (needs ENABLE_UTP or ENABLE_QUIC)")
+			"enable NAT traversal between LowID peers (needs ENABLE_UTP or ENABLE_QUIC)")
 	elseif ((ENABLE_NATT_SERVER_COORDINATION AND NOT ENABLE_NAT_TRAVERSAL) OR
 		(NOT ENABLE_NATT_SERVER_COORDINATION AND ENABLE_NAT_TRAVERSAL))
 		message (WARNING "ENABLE_NATT_SERVER_COORDINATION=${ENABLE_NATT_SERVER_COORDINATION} is ignored: "
@@ -307,7 +310,7 @@ if (DEFINED ENABLE_NATT_SERVER_COORDINATION)
 	endif()
 	unset (ENABLE_NATT_SERVER_COORDINATION CACHE)
 endif()
-option (ENABLE_NAT_TRAVERSAL "enable experimental NAT traversal between LowID peers (needs ENABLE_UTP or ENABLE_QUIC)" OFF)
+option (ENABLE_NAT_TRAVERSAL "enable NAT traversal between LowID peers (needs ENABLE_UTP or ENABLE_QUIC)" ON)
 
 # Master switch for the in-app "check for a new aMule version" feature: the
 # startup notification, the "Check for new version at startup" preference, and
@@ -351,27 +354,11 @@ option (ENABLE_KAD_NODE_PROTECTION "enable the local Kad node-protection heurist
 # the latter would sweep in ENABLE_UPNP, ENABLE_NLS and the rest, which are
 # ordinary build options rather than unfinished features.
 set (AMULE_EXPERIMENTAL_OPTIONS
-	ENABLE_NAT_TRAVERSAL
 	ENABLE_IPV6
 	ENABLE_KAD_NODE_PROTECTION
-	ENABLE_UTP
-	ENABLE_QUIC
 )
 
 option (ENABLE_ALL_EXPERIMENTAL "turn on every switch in AMULE_EXPERIMENTAL_OPTIONS at once" OFF)
-
-# QUIC compiles only into amule and amuled. Checked here rather than next to its
-# option(), because BUILD_EVERYTHING turns BUILD_DAEMON on above.
-set (experimental_options_without_target)
-if (NOT (BUILD_MONOLITHIC OR BUILD_DAEMON))
-	if (ENABLE_QUIC)
-		message (FATAL_ERROR
-			"ENABLE_QUIC=YES needs BUILD_MONOLITHIC=YES or BUILD_DAEMON=YES, "
-			"because QUIC is compiled only into amule and amuled. Turn one of "
-			"them on, or set ENABLE_QUIC=NO.")
-	endif()
-	list (APPEND experimental_options_without_target ENABLE_QUIC)
-endif()
 
 foreach (experimental_option IN LISTS AMULE_EXPERIMENTAL_OPTIONS)
 	# ENABLE_ALL_EXPERIMENTAL wins over an individual switch: option() leaves
@@ -382,12 +369,7 @@ foreach (experimental_option IN LISTS AMULE_EXPERIMENTAL_OPTIONS)
 	#
 	# Nothing here writes the cache, so enabling the set for one configure
 	# does not leave the individual switches ON for later ones.
-	if (ENABLE_ALL_EXPERIMENTAL AND experimental_option IN_LIST experimental_options_without_target)
-		# Not requested by name, and turning it on would only add a required
-		# dependency for code no target compiles. An explicit request for the
-		# switch already failed above.
-		message (STATUS "ENABLE_ALL_EXPERIMENTAL: ${experimental_option} stays OFF, no target in this build uses it")
-	elseif (${experimental_option} OR ENABLE_ALL_EXPERIMENTAL)
+	if (${experimental_option} OR ENABLE_ALL_EXPERIMENTAL)
 		# The variable is set as well as the definition added, because a
 		# switch may gate more than preprocessor state: ENABLE_KAD_NODE_PROTECTION
 		# also selects source files in cmake/source-vars.cmake, and an if()
@@ -406,6 +388,21 @@ if (ENABLE_NAT_TRAVERSAL AND NOT (ENABLE_UTP OR ENABLE_QUIC))
 		"NAT traversal path connects over uTP or QUIC. Turn one of them on, or set "
 		"ENABLE_NAT_TRAVERSAL=NO.")
 endif()
+
+# QUIC compiles only into amule and amuled, so a build with neither, such as a remote
+# GUI build, needs no ngtcp2. Checked here rather than next to its option(), because
+# BUILD_EVERYTHING turns BUILD_DAEMON on above. NAT traversal stays on: the EC code
+# the remote GUI and amulecmd share reads its tags.
+if (ENABLE_QUIC AND NOT (BUILD_MONOLITHIC OR BUILD_DAEMON))
+	message (STATUS "ENABLE_QUIC stays OFF: no target in this build uses it")
+	set (ENABLE_QUIC OFF)
+endif()
+
+foreach (transport_option ENABLE_UTP ENABLE_QUIC ENABLE_NAT_TRAVERSAL)
+	if (${transport_option})
+		add_compile_definitions (${transport_option})
+	endif()
+endforeach()
 
 option(ENABLE_MEDIA_PROBE "Build the bundled media metadata helper" ON)
 # The helper is internal, not a command: installs keep it out of PATH in libexec, and the core

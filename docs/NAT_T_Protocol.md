@@ -1,7 +1,7 @@
 # NAT-T UDP EAQC CAPS/CAPS_ACK
 
-This document specifies aMule's experimental capability exchange for the eMuleAI
-NAT-T UDP path. A QUIC build answers a valid CAPS with a CAPS_ACK,
+This document specifies aMule's capability exchange for the eMuleAI NAT-T UDP
+path. A QUIC build answers a valid CAPS with a CAPS_ACK,
 subject to the rate limit below. It sends CAPS itself, and dials QUIC, only on a
 NAT-T rendezvous (an ed2k-server hole punch, a NAT callback or a Kad rendezvous;
 see the sections below), where QUIC and uTP are each other's fallback
@@ -65,9 +65,9 @@ the obfuscation UDP port it advertises.
 
 ## Availability and discovery
 
-The exchange is compile-time gated by `ENABLE_QUIC`, which defines
-`AMULE_QUIC_TRANSPORT` for the core targets. It is experimental, and a QUIC build
-has no runtime switch for it. A build without QUIC support drops CAPS without
+The exchange is compile-time gated by `ENABLE_QUIC`, on by default, which defines
+`AMULE_QUIC_TRANSPORT` for the core targets. A QUIC build has no runtime switch
+for it. A build without QUIC support drops CAPS without
 responding and logs the throttled unsupported-frame event. The outbound CAPS and
 QUIC dial also need `ENABLE_NAT_TRAVERSAL`, which provides the rendezvous they
 run on.
@@ -382,9 +382,9 @@ This is a manual runbook, not a fully scripted recipe. The lab setup for
 resolving or seeding the peer and suppressing its usable Kad buddy remains
 unresolved and must be confirmed on the actual eMuleAI installation.
 
-1. **Build the aMule target.** Configure CMake with `-DENABLE_QUIC=ON` (add
-   `-DENABLE_UTP=ON` for the uTP capability bit), and confirm that the target
-   under test uses the resulting QUIC-enabled core.
+1. **Build the aMule target.** A default build has QUIC, and uTP for the uTP
+   capability bit. Confirm that the target under test uses the resulting
+   QUIC-enabled core.
    That build only shows that the build path was exercised; it is not
    interoperation evidence by itself.
 2. **Confirm the eMuleAI side.** Its documented defaults are
@@ -432,8 +432,8 @@ protocol"; ed2k-server README "Implementing a compatible client", 0.9.84 `39b9d8
 announces support with `OP_IDCHANGE` TCP flag `0x20000` (`SRV_TCPFLG_LOWID_HOLEPUNCH`), and always
 sets it.
 
-aMule implements this only when `ENABLE_NAT_TRAVERSAL` is built (**experimental**, off by default;
-default and `ENABLE_IPV6` builds are unaffected). It has no runtime switch. Configure refuses
+aMule implements this only when `ENABLE_NAT_TRAVERSAL` is built, as it is by default. It has no
+runtime switch. Configure refuses
 `ENABLE_NAT_TRAVERSAL` without `ENABLE_UTP` or `ENABLE_QUIC`, since every rendezvous ends in a uTP
 or QUIC dial. A build with QUIC alone reaches only peers with QUIC: eMuleQt, and eMuleAI and aMule
 built with it. A peer with uTP alone shares no transport with it, and its uTP frames are logged and
@@ -794,8 +794,7 @@ and eNode uses that bit for meta search; aMule does not define it.
 `<ID 4><flags 4><server TCP port 4><reported IP 4><obfuscation TCP port 4><your port 4>`.
 For a LowID, "your port" is our TCP port as the server sees it, after any NAT.
 
-The NAT callback remains gated by `ENABLE_NAT_TRAVERSAL` (**experimental**, off by
-default; default and `ENABLE_IPV6` builds are unaffected), which needs `ENABLE_UTP` or `ENABLE_QUIC`
+The NAT callback is gated by `ENABLE_NAT_TRAVERSAL`, on by default, which needs `ENABLE_UTP` or `ENABLE_QUIC`
 (`AMULE_NAT_TRAVERSAL` in the `amule` and `amuled` targets) to dial a forwarded callback. It has
 no runtime switch:
 
@@ -887,7 +886,7 @@ no runtime switch:
 - NAT source-port remapping is limited to one live expected outgoing callback/punch peer on the same IPv4 address and within ±512 ports, with the existing 30-second expectation lifetime. The adapter gives upstream libutp the original handshake tuple and redirects that socket's sends to the observed source port; it updates adapter transport state only after the frame is claimed. Incoming SYNs keep normal admission so the tie-break still runs. For a handshake remap the reply must also acknowledge the SYN that candidate sent: `utp_process_udp()` answers 1 for every non-SYN frame it is given -- processed, stale or unmatched alike -- so its return value is not evidence. Established traffic is therefore not bound to its exact tuple: the only connected stream on that address, whether we dialled it or the peer opened it, may follow a source-port change within ±512 ports of the port we hold, once per ten seconds, keeping the socket's original tuple translated both ways for the socket's life so that its sends follow the move. Because libutp cannot re-key a live socket and answers 1 regardless, the adapter decides before handing the frame over, from the header alone: the peer's own `connection_id` (learned from frames on that socket's tuple), an `ack_nr` from one below the peer's last acknowledgement - a keepalive sends exactly that - up to the last sequence number we sent (tracked per destination, since `UTP_SENDTO` carries no socket), a `seq_nr` within 1024 of the peer's last one in either direction, and never a reset or a SYN. Zero apart is admitted on purpose: an ack-only `ST_STATE` carries the number the peer's next data frame will use, so a stream that only downloads never advances its `seq_nr`, and a keepalive repeats both numbers. Behind is admitted as well, because the frame that recovers a stalled bulk transfer is exactly the peer's resend of its OLDEST unacked packet, which sits behind the highest number we have seen; libutp measures the same distance against the packet it expects next and accepts it (`utp_internal.cpp:1894-1907`). Both ranges are compared modulo 2^16, so a stream can still move while its numbers wrap. What stops a replay from dragging a stream back to a port it left is the abandoned-port refusal - itself limited to the same ten seconds - and the one-move-per-stream limit, not the sequence window. A frame that a candidate could own but that does not prove itself is dropped rather than passed on, because libutp would answer an unmatched non-SYN with an RST to that source, which is the reflection the ingress gate exists to prevent; that includes a reply the gate admitted because a handshake expected it, which then fails to acknowledge our SYN. The new pair is installed before the frame is handed to libutp, as the handshake path does, because libutp sends frames of its own while it handles that frame and without the pair they leave for the port the peer has already abandoned; a move libutp still refuses restores the previous pair, so a stream is never left without one. A quiet stream would otherwise never move at all: a receiver whose NAT dropped the incoming data has nothing to acknowledge, so it stays silent until its 29 s keepalive while the sender gives up around 16.5 s. So when a connected stream received `ST_DATA` within the last 15 s but not in the last 3 s, has not sent `ST_DATA` in the last 3 s (the uploader keeps its own mapping alive and stays quiet), and has not been probed in the last 3 s, `CheckTimeouts()` grows its receive buffer by one and calls `utp_read_drained()`: a larger window makes libutp schedule an ack (`utp_internal.cpp:3232-3239`) that `utp_issue_deferred_acks()` then sends through the new mapping. That ack is what tells the peer where the stream went. The last sequence number recorded for a destination only ever advances, since a resend carries an older number and an ack above it must still be admitted. The client UDP socket admits such a frame only when exactly one connected stream on that address is in range and the frame is not a SYN. Two or more connected streams on that address, a change outside the window, an unproven peer header, or a refused rate limit still lose the stream;
 - pure callback codecs and shared failure policy live in `src/NatCallback.h`; endpoint, candidate, tie-break, and attachment decisions live in `src/UtpDialPolicy.h`.
 
-`ENABLE_NAT_TRAVERSAL` remains off by default. This experimental behavior has deterministic policy and adapter coverage but has not been live-network validated.
+`ENABLE_NAT_TRAVERSAL` is on by default. The policy and the adapter have deterministic test coverage.
 
 **Live validation** (PR #2002, got3nks): on eMule Sunrise (`17.15 (lugdunum)`), an opted-in
 LowID sharing a file and an opted-in LowID requester on the same server, both behind one public
