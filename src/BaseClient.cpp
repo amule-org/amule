@@ -2068,6 +2068,7 @@ bool CUpDownClient::TrySendKadBuddyRendezvous()
 	// rendezvous publishes the eMule layout, and an unanswered callback can leave the flag set.
 	std::copy_n(GetBuddyID(), target.buddyID.size(), target.buddyID.begin());
 	std::copy_n(m_reqfile->GetFileHash().GetHash(), target.fileHash.size(), target.fileHash.begin());
+	target.cryptOptions = GetCryptOptions();
 	for (const NatRendezvous::SKadEndpoint &former : m_formerKadEndpoints) {
 		if (!target.Names(former.ip, former.port)) {
 			target.former.push_back(former);
@@ -2098,6 +2099,7 @@ bool CUpDownClient::TrySendDirectNatTRequest()
 	target.direct = true;
 	target.sharedTransports = shared;
 	target.obfuscate = ShouldReceiveCryptUDPPackets();
+	target.cryptOptions = GetCryptOptions();
 	for (const NatRendezvous::SKadEndpoint &former : m_formerKadEndpoints) {
 		if (!target.Names(former.ip, former.port)) {
 			target.former.push_back(former);

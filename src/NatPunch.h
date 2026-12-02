@@ -29,7 +29,8 @@
 #ifdef ENABLE_NAT_TRAVERSAL
 
 #include "ArchSpecific.h"
-#include "SourceRoutePolicy.h" // Needed for EConnectionOpener
+#include "SourceRoutePolicy.h"    // Needed for EConnectionOpener
+#include "UdpObfuscationPolicy.h" // Needed for ClientCryptHash
 
 #include <algorithm>
 #include <array>
@@ -133,11 +134,14 @@ private:
 	std::deque<std::uint64_t> m_events;
 };
 
-// What a 0x61 told us about the peer, so a dial to it can be obfuscated from its first frame.
+// What a rendezvous told us about the peer, so a dial or a punch to it can be obfuscated from its
+// first frame.
 struct VouchedPeer
 {
 	Hash userHash{};
 	std::optional<std::uint8_t> cryptOptions;
+
+	std::optional<Hash> CryptHash() const { return ClientCryptHash(userHash, cryptOptions.value_or(0)); }
 };
 
 // The one entry for this address, or end() when it has none or several. A NAT may move a peer's
@@ -264,6 +268,8 @@ struct PunchDue
 	RendezvousPath path = RendezvousPath::ServerPunch;
 	//! For SweepStart: the budget took the sweep. A refused one returns none of its ports.
 	bool admitted = true;
+	//! The peer's hash when it takes obfuscated punches; none sends them plain.
+	std::optional<Hash> cryptHash;
 };
 
 // The punches owed to each peer endpoint. One schedule per address and port, restarted by a second
@@ -277,14 +283,16 @@ public:
 	// vouched for lets the peer's hello find its schedule. @a knownPorts, ports of the same address
 	// that earlier records named, are tried first after the steady punches, a step each.
 	// @a inheritedSweep: the schedule this one replaces had its sweep admitted (TransferableSweep()),
-	// so this one sweeps without asking the budget again.
+	// so this one sweeps without asking the budget again. @a cryptHash keys the punches
+	// (PunchDue::cryptHash).
 	void Start(const IPv4 &peerIP,
 		std::uint16_t udpPort,
 		std::uint64_t now,
 		RendezvousPath path,
 		const std::optional<Hash> &peerHash = std::nullopt,
 		const std::vector<std::uint16_t> &knownPorts = {},
-		bool inheritedSweep = false)
+		bool inheritedSweep = false,
+		const std::optional<Hash> &cryptHash = std::nullopt)
 	{
 		Evict(now);
 		m_entries.erase(std::remove_if(m_entries.begin(),
@@ -300,6 +308,7 @@ public:
 		const bool named = peerHash && *peerHash != Hash{};
 		Entry entry{ peerIP, udpPort, now, path, named ? peerHash : std::nullopt, {}, {} };
 		entry.sweep = inheritedSweep ? Sweep::Inherited : Sweep::Undecided;
+		entry.cryptHash = cryptHash;
 		for (std::uint64_t at = 0; at < kSteadyPunchWindowMs; at += kSteadyPunchIntervalMs) {
 			entry.due.push_back({ now + at, PunchDue::Endpoint, udpPort, false });
 		}
@@ -487,7 +496,8 @@ public:
 					entry.udpPort,
 					item->port,
 					entry.path,
-					entry.sweep != Sweep::Refused });
+					entry.sweep != Sweep::Refused,
+					entry.cryptHash });
 				if (item->kind == PunchDue::KnownPort || item->kind == PunchDue::SweepPort) {
 					newest = item->port;
 				}
@@ -554,6 +564,8 @@ private:
 		//! when we read its packet only after the next batch. A port in the middle of a late batch
 		//! was never open.
 		std::array<std::uint16_t, 2> stepPorts{};
+		//! PunchDue::cryptHash.
+		std::optional<Hash> cryptHash;
 	};
 	//! Its endpoint or one of its known ports.
 	static bool Names(const Entry &entry, std::uint16_t port)

@@ -114,6 +114,27 @@ TEST(NatCallback, CallbackRendezvousExpiresAfterItsLifetime)
 	ASSERT_FALSE(rendezvous.IsActive(reverseKey));
 }
 
+TEST(NatCallback, ARendezvousKeepalivePunchCarriesTheRequesterCryptHash)
+{
+	CCallbackRendezvous rendezvous;
+	const CallbackFailureKey keyed{ 1, 2, 3, 0x0100007F, 4672 };
+	const CallbackFailureKey plain{ 1, 2, 4, 0x0200007F, 4672 };
+	ForwardedCallback callback;
+	callback.hasObfuscation = true;
+	callback.obfuscationSettings = 0x01;
+	callback.userHash[0] = 0x42;
+	ASSERT_TRUE(rendezvous.Start(keyed, 0x0100007F, 4672, 0, callback.Peer().CryptHash()));
+	callback.obfuscationSettings = 0;
+	ASSERT_TRUE(rendezvous.Start(plain, 0x0200007F, 4672, 0, callback.Peer().CryptHash()));
+	const auto actions = rendezvous.Tick(3000);
+	ASSERT_EQUALS(2, (int)actions.size());
+	for (const CallbackRendezvousAction &action : actions) {
+		ASSERT_TRUE(action.cryptHash == (action.ip == keyed.endpointIp
+								? std::optional<Hash>(callback.userHash)
+								: std::nullopt));
+	}
+}
+
 TEST(NatCallback, OnlyAForwardFromAnotherRequesterAsksForTheReverse)
 {
 	// Asked for at once after the dial, by the target of someone else's request.

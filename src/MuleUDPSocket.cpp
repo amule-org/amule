@@ -270,29 +270,54 @@ bool CMuleUDPSocket::TrySendPacket(CPacket *packet,
 		false);
 }
 
-bool CMuleUDPSocket::TrySendObfuscatedPacket(
-	CPacket *packet, uint32 IP, uint16 port, const uint8 *targetClientHash)
+bool CMuleUDPSocket::DiscardUnobfuscatable(CPacket *packet, uint32 IP, uint16 port)
 {
-	wxCHECK_MSG(packet, false, "Invalid packet.");
-	if (targetClientHash == nullptr ||
-		DecideUdpSendForm(thePrefs::IsClientCryptLayerSupported(), true, false, ClientKeyIP(IP)) !=
-			EUdpSendForm::Obfuscated) {
-		AddDebugLogLineN(logMuleUDP,
-			(m_name + ": Packet discarded, it cannot be obfuscated (")
-				<< Uint32_16toStringIP_Port(IP, port) << "): " << packet->GetPacketSize()
-				<< "b");
-		delete packet;
-		return false;
-	}
-	return QueuePacket(packet, IP, port, true, targetClientHash, false, 0, true, false);
+	AddDebugLogLineN(logMuleUDP,
+		(m_name + ": Packet discarded, it cannot be obfuscated (")
+			<< Uint32_16toStringIP_Port(IP, port) << "): " << packet->GetPacketSize() << "b");
+	delete packet;
+	return false;
 }
 
-bool CMuleUDPSocket::TrySendTransportPacket(
+bool CMuleUDPSocket::TrySendClientPacket(
+	CPacket *packet, uint32 IP, uint16 port, const uint8 *targetClientHash, bool requireObfuscation)
+{
+	wxCHECK_MSG(packet, false, "Invalid packet.");
+	const bool encrypt = targetClientHash != nullptr;
+	if (requireObfuscation && DecideUdpSendForm(encrypt && thePrefs::IsClientCryptLayerSupported(),
+					  true,
+					  false,
+					  ClientKeyIP(IP)) != EUdpSendForm::Obfuscated) {
+		return DiscardUnobfuscatable(packet, IP, port);
+	}
+	return QueuePacket(packet, IP, port, encrypt, targetClientHash, false, 0, requireObfuscation, false);
+}
+
+bool CMuleUDPSocket::TrySendTransportPacket(CPacket *packet,
+	uint32 IP,
+	uint16 port,
+	bool bEncrypt,
+	const uint8 *targetClientHash,
+	bool requireObfuscation)
+{
+	wxCHECK_MSG(packet, false, "Invalid packet.");
+	// A keyless QUIC datagram: refused now, so its connection fails rather than times out.
+	if (requireObfuscation && !bEncrypt) {
+		return DiscardUnobfuscatable(packet, IP, port);
+	}
+	return QueuePacket(packet, IP, port, bEncrypt, targetClientHash, false, 0, requireObfuscation, true);
+}
+
+void CMuleUDPSocket::SendTransportPacket(
 	CPacket *packet, uint32 IP, uint16 port, bool bEncrypt, const uint8 *targetClientHash)
 {
-	const bool requireEncrypt = TransportFrameRequiresObfuscation(
-		bEncrypt, targetClientHash != nullptr, thePrefs::IsClientCryptLayerRequired());
-	return QueuePacket(packet, IP, port, bEncrypt, targetClientHash, false, 0, requireEncrypt, true);
+	(void)TrySendTransportPacket(packet,
+		IP,
+		port,
+		bEncrypt,
+		targetClientHash,
+		TransportFrameRequiresObfuscation(
+			bEncrypt, targetClientHash != nullptr, thePrefs::IsClientCryptLayerRequired()));
 }
 
 bool CMuleUDPSocket::QueuePacket(CPacket *packet,

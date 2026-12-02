@@ -125,7 +125,7 @@ void HandleLowIdHolePunchInfo(
 		info.udpPort,
 		now,
 		NatPunch::RendezvousPath::ServerPunch,
-		info.userHash,
+		peer,
 		{},
 		theApp->clientudp->TransferableLowIdHolePunchSweep(info.peerIP, info.udpPort));
 	AddDebugLogLineN(logServer,

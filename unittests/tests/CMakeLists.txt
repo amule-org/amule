@@ -3764,6 +3764,17 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 							RESOURCE_LOCK private_ipv4_server_punch)
 				endforeach ()
 			endif ()
+			foreach (natt_obfuscation
+				supported unsupported unsupported_required supported_required)
+				add_test (NAME NatTObfuscationIntegrationTest-${natt_obfuscation}
+					COMMAND ${Python3_EXECUTABLE}
+						${CMAKE_CURRENT_SOURCE_DIR}/NatTObfuscationIntegrationTest.py
+						$<TARGET_FILE:amuled> ${natt_obfuscation}
+				)
+				set_tests_properties (NatTObfuscationIntegrationTest-${natt_obfuscation}
+					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
+						RESOURCE_LOCK private_ipv4_server_punch)
+			endforeach ()
 		endif ()
 		if (ENABLE_IPV6)
 			add_test (NAME ServerIPv6CallbackIntegrationTest
@@ -4503,15 +4514,19 @@ foreach (long_test IN ITEMS
 		set_tests_properties (${long_test_name} PROPERTIES COST ${long_test_seconds})
 	endif ()
 endforeach ()
-# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 188 s
+# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 220 s
 # in all, so each one's COST is the time left in that chain from its start: the chain starts first
 # and ends before the longest test above.
 foreach (chain_test IN ITEMS
-	CrossedDialIntegrationTest-utp:188
-	CrossedDialIntegrationTest-quic:122
-	NatTFallbackIntegrationTest-utp_to_quic:56
-	NatTFallbackIntegrationTest-quic_to_utp:26
-	NatTFallbackIntegrationTest-caps_moves_to_quic:8
+	CrossedDialIntegrationTest-utp:220
+	CrossedDialIntegrationTest-quic:154
+	NatTFallbackIntegrationTest-utp_to_quic:88
+	NatTFallbackIntegrationTest-quic_to_utp:58
+	NatTFallbackIntegrationTest-caps_moves_to_quic:40
+	NatTObfuscationIntegrationTest-supported:32
+	NatTObfuscationIntegrationTest-supported_required:21
+	NatTObfuscationIntegrationTest-unsupported:10
+	NatTObfuscationIntegrationTest-unsupported_required:5
 )
 	string (REPLACE ":" ";" chain_test "${chain_test}")
 	list (GET chain_test 0 chain_test_name)

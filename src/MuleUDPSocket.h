@@ -124,21 +124,34 @@ public:
 		bool bKad,
 		uint32 nReceiverVerifyKey);
 	/**
-	 * Queues a client packet that must never leave plain, taking ownership either way. False when
-	 * it cannot be obfuscated now; dropped at send time if obfuscation lapses before then.
+	 * Queues a client packet, taking ownership either way: obfuscated for @a targetClientHash when
+	 * we can key it, else plain, or dropped if @a requireObfuscation. False when dropped now; one
+	 * that must be obfuscated is also dropped at send time if obfuscation lapses before then.
 	 */
-	bool TrySendObfuscatedPacket(CPacket *packet, uint32 IP, uint16 port, const uint8 *targetClientHash);
+	bool TrySendClientPacket(CPacket *packet,
+		uint32 IP,
+		uint16 port,
+		const uint8 *targetClientHash,
+		bool requireObfuscation);
+	//! A client packet that must never leave plain.
+	bool TrySendObfuscatedPacket(CPacket *packet, uint32 IP, uint16 port, const uint8 *targetClientHash)
+	{
+		return TrySendClientPacket(packet, IP, port, targetClientHash, true);
+	}
 	/**
 	 * Queues a uTP or QUIC datagram, taking ownership either way. Its stream bytes were charged to
 	 * the upload throttler when the client socket wrote them, so sending it charges nothing again.
+	 * False, and dropped, when @a requireObfuscation holds and it has no key.
 	 */
-	bool TrySendTransportPacket(
-		CPacket *packet, uint32 IP, uint16 port, bool bEncrypt, const uint8 *targetClientHash);
+	bool TrySendTransportPacket(CPacket *packet,
+		uint32 IP,
+		uint16 port,
+		bool bEncrypt,
+		const uint8 *targetClientHash,
+		bool requireObfuscation);
+	//! A uTP datagram: "require" holds for a stream that started obfuscated.
 	void SendTransportPacket(
-		CPacket *packet, uint32 IP, uint16 port, bool bEncrypt, const uint8 *targetClientHash)
-	{
-		(void)TrySendTransportPacket(packet, IP, port, bEncrypt, targetClientHash);
-	}
+		CPacket *packet, uint32 IP, uint16 port, bool bEncrypt, const uint8 *targetClientHash);
 
 	/**
 	 * True if the socket is Ok. @see wxSocketBase::Ok
@@ -188,6 +201,8 @@ private:
 	 */
 	void CreateSocket();
 
+	//! Deletes @a packet, which "require" keeps from leaving plain; false.
+	bool DiscardUnobfuscatable(CPacket *packet, uint32 IP, uint16 port);
 	bool QueuePacket(CPacket *packet,
 		uint32 IP,
 		uint16 port,
