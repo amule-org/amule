@@ -16,6 +16,10 @@ says so.
 With `1`, aMule also dials native IPv6 peers. That includes Kad sources that are firewalled on
 IPv4 and publish an IPv6 address (eMuleAI's `ip6` tag), when we are firewalled too.
 
+"Bind local address to IP" (`Address` in `amule.conf`) set to an IPv4 address keeps aMule on IPv4
+whatever `AddressFamilies` says: the listener stays on that address, and aMule neither dials IPv6
+peers nor takes IPv6-only sources.
+
 ## Advertising our address to peers
 
 `AdvertiseIPv6Mode`, in the same tab (amuleapi: `connection.ipv6_advertising`), tells peers our

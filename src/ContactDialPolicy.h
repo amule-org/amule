@@ -86,9 +86,10 @@ inline bool IsUnansweredAdvertisedDial(
 }
 
 /**
- * Returns a peer's advertised IPv6 as the TCP target only when this node is explicitly configured
- * for dual stack and has selected a global local IPv6. The local address proves that an IPv6 source
- * route exists; it is not the peer target. Otherwise the existing target stays intact.
+ * Returns a peer's advertised IPv6 as the TCP target only when this node runs dual stack and has a
+ * usable global local IPv6 (SelectedLocalIPv6(), none while bound to an IPv4 address). The local
+ * address proves that an IPv6 source route exists; it is not the peer target. Otherwise the
+ * existing target stays intact.
  *
  * It replaces an IPv4 identity, and also the native IPv6 a peer last connected from: that is
  * usually a temporary address, which expires within a day, while the advertised one is the stable

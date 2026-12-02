@@ -234,6 +234,18 @@ inline std::optional<CNetworkAddress> ServerAddressToSend(
 	return facts.choice;
 }
 
+/**
+ * The chosen local IPv6, while our ed2k sockets can use it.
+ *
+ * Only the IPv6 wildcard listener counts. A configured IPv4 /eMule/Address binds every outgoing ed2k
+ * socket to IPv4 and keeps the listener there, so no IPv6 dial could leave.
+ */
+inline std::optional<CNetworkAddress> UsableLocalIPv6(
+	const std::optional<CNetworkAddress> &choice, bool listenerAcceptsIPv6)
+{
+	return listenerAcceptsIPv6 ? choice : std::nullopt;
+}
+
 #ifdef ENABLE_IPV6
 /**
  * The IPv6 address our hellos carry right now, or none.
@@ -249,7 +261,8 @@ std::optional<CNetworkAddress> AdvertisedIPv6ForPeers();
 SAdvertisedIPv6Facts CurrentAdvertisedIPv6Facts();
 
 /**
- * The stable globally routable local IPv6 selected from the current interfaces, or none.
+ * The stable globally routable local IPv6 selected from the current interfaces, or none, and none
+ * while the ed2k listener is not the IPv6 wildcard (UsableLocalIPv6()).
  *
  * Unlike AdvertisedIPv6ForPeers(), this does not assert inbound reachability or opt the address
  * into hello advertisement. It is only evidence that an outbound IPv6 source route exists.

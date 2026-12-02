@@ -1981,9 +1981,17 @@ void RefreshLocalPublicIPv6Addresses()
 }
 
 #ifdef ENABLE_IPV6
+// Only the IPv6 wildcard accepts on whatever address we advertise. An empty host means the
+// listener is down; a concrete IPv6 bind (a configured /eMule/Address) accepts on that one
+// address only, which need not be the one chosen from the interfaces.
+static bool ListenerAcceptsIPv6()
+{
+	return theApp->listensocket && theApp->listensocket->BoundHost() == "[::]";
+}
+
 std::optional<CNetworkAddress> SelectedLocalIPv6()
 {
-	return s_advertisedIPv6Choice;
+	return UsableLocalIPv6(s_advertisedIPv6Choice, ListenerAcceptsIPv6());
 }
 
 SAdvertisedIPv6Facts CurrentAdvertisedIPv6Facts()
@@ -2009,10 +2017,7 @@ SAdvertisedIPv6Facts CurrentAdvertisedIPv6Facts()
 	facts.ipv6Built = true;
 	facts.familyPermitted = AddressFamilyPolicy::PermitsIPv6();
 	facts.proxyEnabled = thePrefs::GetProxyData()->m_proxyEnable;
-	// Only the IPv6 wildcard accepts on whatever address we advertise. An empty host means the
-	// listener is down; a concrete IPv6 bind (a configured /eMule/Address) accepts on that one
-	// address only, which need not be the one chosen from the interfaces.
-	facts.listenerAcceptsIPv6 = theApp->listensocket && theApp->listensocket->BoundHost() == "[::]";
+	facts.listenerAcceptsIPv6 = ListenerAcceptsIPv6();
 	return facts;
 }
 
