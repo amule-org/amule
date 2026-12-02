@@ -1,15 +1,14 @@
 # Makes the vendored libutp available as Utp::Utp.
 #
-# Included only when ENABLE_UTP is on. amule and amuled link it for the
-# experimental uTP transport.
+# Included only when ENABLE_UTP is on. amule and amuled link it for the uTP
+# transport.
 #
-# ENABLE_UTP gates whether the target exists at all, so a default build has no
-# libutp in its graph and nothing to skip. The library is therefore built as
-# part of `all` whenever the switch is on -- deliberately, since ENABLE_UTP is
-# in AMULE_EXPERIMENTAL_OPTIONS and that is what gives the vendored snapshot CI
-# coverage. Adding EXCLUDE_FROM_ALL here would be a second lock on a door the
-# option has already locked, and its only effect would be to leave the snapshot
-# compiled by no job.
+# ENABLE_UTP gates whether the target exists at all, so a build with it off has
+# no libutp in its graph and nothing to skip. The library is therefore built as
+# part of `all` whenever the switch is on -- deliberately, since that is what
+# gives the vendored snapshot CI coverage. Adding EXCLUDE_FROM_ALL here would be
+# a second lock on a door the option has already locked, and its only effect
+# would be to leave the snapshot compiled by no job.
 
 set (AMULE_LIBUTP_DIR "${CMAKE_SOURCE_DIR}/src/extern/libutp")
 

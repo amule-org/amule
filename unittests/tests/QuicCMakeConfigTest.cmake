@@ -1,14 +1,20 @@
 cmake_minimum_required(VERSION 3.10)
 
 # Standalone option-logic test: configures a stub project that includes only
-# cmake/options.cmake. No host toolchain or third-party libraries are required.
+# cmake/options.cmake, and cmake/ngtcp2.cmake for the last case. No host
+# toolchain or third-party libraries are required.
 #
 # Checks:
-#   1. ENABLE_QUIC defaults to OFF, and is listed in AMULE_EXPERIMENTAL_OPTIONS.
-#   2. Requesting ENABLE_QUIC=ON without a core executable fails configure.
+#   1. ENABLE_UTP, ENABLE_QUIC and ENABLE_NAT_TRAVERSAL default to ON, and none
+#      is in AMULE_EXPERIMENTAL_OPTIONS.
+#   2. Without a core executable, QUIC stays off with a notice and the other two
+#      stay on.
 #   3. ENABLE_ALL_EXPERIMENTAL without a core executable configures, with QUIC
-#      off and every other experimental switch on.
-#   4. ENABLE_QUIC=ON is accepted when BUILD_EVERYTHING supplies amuled.
+#      off and every experimental switch on.
+#   4. QUIC stays on when BUILD_EVERYTHING supplies amuled.
+#   5. NAT traversal with both transports off fails configure and names the way out.
+#   6. ENABLE_QUIC=NO alone configures, with uTP carrying NAT traversal.
+#   7. QUIC without ngtcp2 fails configure and names ENABLE_QUIC=NO.
 
 if (NOT DEFINED AMULE_SOURCE_DIR OR NOT DEFINED TEST_BINARY_DIR)
 	message(FATAL_ERROR "AMULE_SOURCE_DIR and TEST_BINARY_DIR are required")
@@ -24,6 +30,9 @@ file(WRITE "${_stub_dir}/CMakeLists.txt" [=[
 cmake_minimum_required(VERSION 3.10)
 project(QuicOptionStub LANGUAGES NONE)
 include("${AMULE_SOURCE_DIR}/cmake/options.cmake")
+if (PROBE_NGTCP2 AND ENABLE_QUIC)
+	include("${AMULE_SOURCE_DIR}/cmake/ngtcp2.cmake")
+endif()
 get_directory_property(_defs COMPILE_DEFINITIONS)
 file(WRITE "${CMAKE_BINARY_DIR}/probe.cmake"
 	"set(probe_ENABLE_QUIC [==[${ENABLE_QUIC}]==])\n"
@@ -32,13 +41,19 @@ file(WRITE "${CMAKE_BINARY_DIR}/probe.cmake"
 ]=])
 
 set (_work_dir "${TEST_BINARY_DIR}/quic-option-work")
+set (_transports ENABLE_UTP ENABLE_QUIC ENABLE_NAT_TRAVERSAL)
 
 # Configures the stub in a fresh build directory with the given -D arguments.
+# _env, when set, holds `cmake -E env` arguments to run the configure under.
 # Sets _r, _o and _e, and on success the probe_* variables.
 macro(configure_stub)
 	file(REMOVE_RECURSE "${_work_dir}")
+	set (_launcher)
+	if (_env)
+		set (_launcher "${CMAKE_COMMAND}" -E env ${_env})
+	endif()
 	execute_process(
-		COMMAND "${CMAKE_COMMAND}"
+		COMMAND ${_launcher} "${CMAKE_COMMAND}"
 			"-DAMULE_SOURCE_DIR=${AMULE_SOURCE_DIR}"
 			${ARGN}
 			-S "${_stub_dir}" -B "${_work_dir}"
@@ -55,41 +70,49 @@ macro(configure_stub)
 endmacro()
 
 # ------------------------------------------------------------------
-# Case 1: default (no explicit ENABLE_QUIC) → must be OFF
+# Case 1: default → all three on, defined, and not experimental
 # ------------------------------------------------------------------
 configure_stub(-DBUILD_MONOLITHIC=ON -DBUILD_DAEMON=OFF)
 if (NOT _r EQUAL 0)
 	message(FATAL_ERROR "Stub configure (default) failed:\n${_o}\n${_e}")
 endif()
 file(READ "${_work_dir}/CMakeCache.txt" _cache)
-if (NOT _cache MATCHES "ENABLE_QUIC:BOOL=OFF")
-	message(FATAL_ERROR "Default configuration did not set ENABLE_QUIC=OFF")
-endif()
 if (NOT _cache MATCHES "ENABLE_ALL_EXPERIMENTAL:BOOL=OFF")
 	message(FATAL_ERROR "Default configuration did not set ENABLE_ALL_EXPERIMENTAL=OFF")
 endif()
-if ("ENABLE_QUIC" IN_LIST probe_defs)
-	message(FATAL_ERROR "Default configuration defined ENABLE_QUIC")
-endif()
-if (NOT "ENABLE_QUIC" IN_LIST probe_experimental)
-	message(FATAL_ERROR "ENABLE_QUIC is not in AMULE_EXPERIMENTAL_OPTIONS")
-endif()
+foreach (_option IN LISTS _transports)
+	if (NOT _cache MATCHES "${_option}:BOOL=ON")
+		message(FATAL_ERROR "Default configuration did not set ${_option}=ON")
+	endif()
+	if (NOT _option IN_LIST probe_defs)
+		message(FATAL_ERROR "Default configuration did not define ${_option}")
+	endif()
+	if (_option IN_LIST probe_experimental)
+		message(FATAL_ERROR "${_option} is still in AMULE_EXPERIMENTAL_OPTIONS")
+	endif()
+endforeach()
 
 # ------------------------------------------------------------------
-# Case 2: ENABLE_QUIC=ON without core (no BUILD_MONOLITHIC, no BUILD_DAEMON)
-#         → configure must fail, not turn QUIC off
+# Case 2: default without core (no BUILD_MONOLITHIC, no BUILD_DAEMON)
+#         → configures, QUIC off with a notice, uTP and NAT traversal on
 # ------------------------------------------------------------------
-configure_stub(-DBUILD_MONOLITHIC=OFF -DBUILD_DAEMON=OFF -DENABLE_QUIC=ON)
-if (_r EQUAL 0)
-	message(FATAL_ERROR "No-core configuration with ENABLE_QUIC=ON did not fail:\n${_o}\n${_e}")
+configure_stub(-DBUILD_MONOLITHIC=OFF -DBUILD_DAEMON=OFF)
+if (NOT _r EQUAL 0)
+	message(FATAL_ERROR "No-core configuration failed:\n${_o}\n${_e}")
 endif()
-if (NOT _e MATCHES "ENABLE_QUIC=YES needs BUILD_MONOLITHIC=YES or BUILD_DAEMON=YES")
-	message(FATAL_ERROR "No-core configuration with ENABLE_QUIC=ON failed for another reason:\n${_o}\n${_e}")
+if (probe_ENABLE_QUIC OR "ENABLE_QUIC" IN_LIST probe_defs)
+	message(FATAL_ERROR "No-core configuration kept QUIC on")
+endif()
+if (NOT _o MATCHES "ENABLE_QUIC stays OFF")
+	message(FATAL_ERROR "No-core configuration left QUIC off without a notice:\n${_o}")
+endif()
+if (NOT "ENABLE_UTP" IN_LIST probe_defs OR NOT "ENABLE_NAT_TRAVERSAL" IN_LIST probe_defs)
+	message(FATAL_ERROR "No-core configuration turned uTP or NAT traversal off")
 endif()
 
 # ------------------------------------------------------------------
 # Case 3: ENABLE_ALL_EXPERIMENTAL without core
-#         → configures, QUIC stays off with a notice, the rest are on
+#         → configures, QUIC off, every experimental switch on
 # ------------------------------------------------------------------
 configure_stub(-DBUILD_MONOLITHIC=OFF -DBUILD_DAEMON=OFF -DENABLE_ALL_EXPERIMENTAL=ON)
 if (NOT _r EQUAL 0)
@@ -98,25 +121,67 @@ endif()
 if (probe_ENABLE_QUIC OR "ENABLE_QUIC" IN_LIST probe_defs)
 	message(FATAL_ERROR "ENABLE_ALL_EXPERIMENTAL turned QUIC on in a no-core configuration")
 endif()
-if (NOT _o MATCHES "ENABLE_QUIC stays OFF")
-	message(FATAL_ERROR "ENABLE_ALL_EXPERIMENTAL left QUIC off without a notice:\n${_o}")
-endif()
 foreach (_option IN LISTS probe_experimental)
-	if (NOT _option STREQUAL "ENABLE_QUIC" AND NOT _option IN_LIST probe_defs)
+	if (NOT _option IN_LIST probe_defs)
 		message(FATAL_ERROR "ENABLE_ALL_EXPERIMENTAL did not turn ${_option} on in a no-core configuration")
 	endif()
 endforeach()
 
 # ------------------------------------------------------------------
-# Case 4: ENABLE_QUIC=ON with BUILD_EVERYTHING and BUILD_MONOLITHIC=OFF
+# Case 4: BUILD_EVERYTHING with BUILD_MONOLITHIC=OFF
 #         → BUILD_EVERYTHING turns amuled on, so QUIC must stay on
 # ------------------------------------------------------------------
-configure_stub(-DBUILD_EVERYTHING=ON -DBUILD_MONOLITHIC=OFF -DENABLE_QUIC=ON)
+configure_stub(-DBUILD_EVERYTHING=ON -DBUILD_MONOLITHIC=OFF)
 if (NOT _r EQUAL 0)
-	message(FATAL_ERROR "BUILD_EVERYTHING configuration with ENABLE_QUIC=ON failed:\n${_o}\n${_e}")
+	message(FATAL_ERROR "BUILD_EVERYTHING configuration failed:\n${_o}\n${_e}")
 endif()
 if (NOT probe_ENABLE_QUIC OR NOT "ENABLE_QUIC" IN_LIST probe_defs)
 	message(FATAL_ERROR "BUILD_EVERYTHING configuration did not keep ENABLE_QUIC on")
+endif()
+
+# ------------------------------------------------------------------
+# Case 5: both transports off with NAT traversal left on → fails, names the way out
+# ------------------------------------------------------------------
+configure_stub(-DBUILD_MONOLITHIC=ON -DENABLE_UTP=NO -DENABLE_QUIC=NO)
+if (_r EQUAL 0)
+	message(FATAL_ERROR "NAT traversal without a transport did not fail:\n${_o}\n${_e}")
+endif()
+if (NOT _e MATCHES "ENABLE_NAT_TRAVERSAL=NO")
+	message(FATAL_ERROR "NAT traversal without a transport failed without its hint:\n${_o}\n${_e}")
+endif()
+
+# ------------------------------------------------------------------
+# Case 6: QUIC turned off alone → configures, uTP and NAT traversal on
+# ------------------------------------------------------------------
+configure_stub(-DBUILD_MONOLITHIC=ON -DENABLE_QUIC=NO)
+if (NOT _r EQUAL 0)
+	message(FATAL_ERROR "ENABLE_QUIC=NO configuration failed:\n${_o}\n${_e}")
+endif()
+if ("ENABLE_QUIC" IN_LIST probe_defs OR NOT "ENABLE_UTP" IN_LIST probe_defs
+	OR NOT "ENABLE_NAT_TRAVERSAL" IN_LIST probe_defs)
+	message(FATAL_ERROR "ENABLE_QUIC=NO configuration defined [${probe_defs}]")
+endif()
+
+# ------------------------------------------------------------------
+# Case 7: QUIC with no ngtcp2 in sight → fails, names ENABLE_QUIC=NO.
+# An empty PKG_CONFIG_LIBDIR replaces pkg-config's default search path.
+# ------------------------------------------------------------------
+find_program(_pkg_config NAMES pkg-config pkgconf)
+if (_pkg_config)
+	set (_empty_pc_dir "${TEST_BINARY_DIR}/quic-option-no-pc")
+	file(MAKE_DIRECTORY "${_empty_pc_dir}")
+	set (_env --unset=PKG_CONFIG_PATH --unset=CMAKE_PREFIX_PATH "PKG_CONFIG_LIBDIR=${_empty_pc_dir}")
+	configure_stub(-DBUILD_MONOLITHIC=ON -DPROBE_NGTCP2=ON "-DPKG_CONFIG_EXECUTABLE=${_pkg_config}")
+	unset(_env)
+	if (_r EQUAL 0)
+		message(FATAL_ERROR "QUIC without ngtcp2 did not fail:\n${_o}\n${_e}")
+	endif()
+	if (NOT _e MATCHES "-DENABLE_QUIC=NO")
+		message(FATAL_ERROR "QUIC without ngtcp2 failed without its hint:\n${_o}\n${_e}")
+	endif()
+	file(REMOVE_RECURSE "${_empty_pc_dir}")
+else()
+	message(STATUS "No pkg-config: skipped the missing-ngtcp2 case")
 endif()
 
 # ------------------------------------------------------------------

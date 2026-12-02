@@ -101,15 +101,15 @@ upstream are recorded in
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 > THE SOFTWARE.
 
-The snapshot carries the one local patch above. It is built only with
-`-DENABLE_UTP=YES`, which is OFF by default; every package turns it on. With
-that switch on, `amule` and `amuled` link it. A build without the switch neither
-compiles nor ships it, so this notice applies only to binaries built with it on.
+The snapshot carries the one local patch above. It is built with
+`-DENABLE_UTP=YES`, the default, and then `amule` and `amuled` link it. A build
+with `-DENABLE_UTP=NO` neither compiles nor ships it, so this notice applies only
+to binaries built with the switch on.
 
 ## ngtcp2
 
 QUIC transport library, linked from the system when aMule is built with
-`-DENABLE_QUIC=YES`. License: MIT.
+`-DENABLE_QUIC=YES`, the default. License: MIT.
 
 Upstream: <https://github.com/ngtcp2/ngtcp2>.
 
@@ -139,8 +139,8 @@ Upstream: <https://github.com/ngtcp2/ngtcp2>.
 ngtcp2 is not vendored; it is located at build time through pkg-config. The
 Linux and macOS packages link the version pinned in
 `packaging/linux/versions.env` (`NGTCP2_LATEST_*`) statically, and the Windows
-packages ship MSYS2's DLLs. Each ships this notice. A build without
-`-DENABLE_QUIC=YES` (OFF by default) neither compiles nor ships it.
+packages ship MSYS2's DLLs. Each ships this notice. A build with
+`-DENABLE_QUIC=NO` neither compiles nor ships it.
 
 ## GnuTLS, Nettle, GMP (QUIC builds only)
 
@@ -186,8 +186,8 @@ For comparison, eMuleAI's `Licenses/THIRD-PARTY-NOTICES.txt` lists ngtcp2
 under MIT, GnuTLS under LGPL-2.1-or-later, and Nettle and GMP with their
 GPL-2.0-or-later option.
 
-A default build (`-DENABLE_QUIC` is OFF) does not link any of these
-libraries, and this section does not apply to it.
+A build with `-DENABLE_QUIC=NO` does not link any of these libraries, and
+this section does not apply to it.
 
 ## Desktop menu icons — Bootstrap Icons
 
