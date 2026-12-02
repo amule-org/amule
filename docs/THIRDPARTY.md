@@ -2,13 +2,12 @@
 
 aMule binary distributions (AppImage, Flatpak, Linux static tarball, macOS
 bundle, Windows installer and zip) include code, artwork and data from third
-parties under their own licenses. Permissive
-components (MIT, BSD) require copyright-notice reproduction. LGPL components
-require shipping the licence text and publishing the exact sources of the
-bundled versions, whether the build links them statically or dynamically.
-This file reproduces the copyright notice and license terms for each, as
-required by their respective binary-distribution clauses. aMule's
-own code is under GPLv2-or-later — see [LICENSE.md](../LICENSE.md).
+parties under their own licenses. Permissive components (MIT, BSD) require
+copyright-notice reproduction. For LGPL components, the packages ship the
+licence texts. aMule does not host their sources; they are available from the
+upstream projects and from the distributions the packages are built from.
+This file reproduces the copyright notice and license terms for each. aMule's
+own code is under GPLv2-or-later: see [LICENSE.md](../LICENSE.md).
 
 ## picojson
 
