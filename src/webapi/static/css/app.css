@@ -1108,6 +1108,8 @@ table.data.virtual td.name .name-pick-label { display: none; }
      opens the native picker. Two 1.25 lines + padding + border fit the 48px row. */
   table.data.virtual td.wrap .name-pick {
     position: relative; padding: 1px 24px 1px 6px;
+    /* a one-line name keeps the 28px of the select it replaces */
+    display: flex; align-items: center; min-height: 28px;
     border: 1px solid var(--border); border-radius: var(--radius);
     background: var(--surface); color: var(--text); font-size: 13px;
   }
