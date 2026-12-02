@@ -101,10 +101,10 @@ upstream are recorded in
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 > THE SOFTWARE.
 
-The snapshot carries no local patches. It is built only with
-`-DENABLE_UTP=YES`, which is OFF by default. With that switch on, `amule` and
-`amuled` link it. A default build neither compiles nor ships it, so this notice
-applies only to binaries built with the switch on.
+The snapshot carries the one local patch above. It is built only with
+`-DENABLE_UTP=YES`, which is OFF by default; the Linux packages turn it on. With
+that switch on, `amule` and `amuled` link it. A build without the switch neither
+compiles nor ships it, so this notice applies only to binaries built with it on.
 
 ## ngtcp2
 
@@ -136,33 +136,45 @@ Upstream: <https://github.com/ngtcp2/ngtcp2>.
 > OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 > WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-ngtcp2 is not vendored; it is located at build time through pkg-config. A
-default build (`-DENABLE_QUIC` is OFF) neither compiles nor ships it, so this
-notice applies only to binaries built with `-DENABLE_QUIC=YES`.
+ngtcp2 is not vendored; it is located at build time through pkg-config. The
+Linux packages link the version pinned in `packaging/linux/versions.env`
+(`NGTCP2_LATEST_*`) statically and ship this notice. A build without
+`-DENABLE_QUIC=YES` (OFF by default) neither compiles nor ships it.
 
 ## GnuTLS, Nettle, GMP (QUIC builds only)
 
 When `-DENABLE_QUIC=YES`, aMule links `ngtcp2_crypto_gnutls`, which pulls
-in GnuTLS and its dependencies Nettle and GMP.
+in GnuTLS and its dependencies Nettle and GMP, and through GnuTLS libtasn1,
+libidn2, libunistring and, where GnuTLS was built with it, p11-kit.
 
 | Library | Licence options |
 |---------|----------------|
 | GnuTLS  | LGPL-2.1-or-later (§3 also permits use under GPL) |
 | Nettle  | LGPL-3.0-or-later or GPL-2.0-or-later (dual) |
 | GMP     | LGPL-3.0-or-later or GPL-2.0-or-later (dual) |
+| libtasn1 | LGPL-2.1-or-later |
+| libidn2, libunistring | LGPL-3.0-or-later or GPL-2.0-or-later (dual) |
+| p11-kit | BSD-3-Clause |
 
 Upstream: <https://www.gnutls.org/>, <https://www.lysator.liu.se/~nisse/nettle/>,
 <https://gmplib.org/>.
 
 aMule is GPL-2.0-or-later. Under LGPL-2.1 §3, GnuTLS may be used under
-the GPL. Nettle and GMP offer a GPL-2.0-or-later option. A packaged build
-that enables QUIC may therefore link these libraries statically under the
-GPL, provided it:
+the GPL. Nettle and GMP offer a GPL-2.0-or-later option.
 
-1. Ships the licence texts for GnuTLS, Nettle, and GMP.
-2. Publishes the exact source tarballs of the bundled versions (whether
-   the build is static or dynamic, and whether the libraries are modified
-   or not).
+Where the Linux packages take them from:
+
+- The `.deb` packages link each suite's own GnuTLS, and the Flatpak the GNOME
+  runtime's; neither bundles these libraries.
+- The AppImage bundles Ubuntu 22.04's shared libraries, with each package's
+  copyright file.
+- The static tarball links GnuTLS, Nettle, GMP and libtasn1 built from the
+  upstream tarballs pinned in `packaging/linux/versions.env`, Alpine's libidn2
+  and libunistring, and no p11-kit. Their licence texts are in its `licenses/`
+  folder.
+
+aMule does not host the sources of these libraries. They are available from
+the upstream projects and from the distributions the packages are built from.
 
 For comparison, eMuleAI's `Licenses/THIRD-PARTY-NOTICES.txt` lists ngtcp2
 under MIT, GnuTLS under LGPL-2.1-or-later, and Nettle and GMP with their

@@ -51,11 +51,12 @@ EOF
     cross=(-a "${CROSS_ARCH}")
 fi
 build="/build/amule-${upstream}"
-mkdir -p "${build}/wxwidgets"
+mkdir -p "${build}/wxwidgets" "${build}/ngtcp2"
 cp /work/amule_"${upstream}".orig*.tar.* /build/
 tar -xzf "/build/amule_${upstream}.orig.tar.gz" -C "${build}" --strip-components=1
-# dpkg-source unpacks the wxwidgets component tarball the same way.
+# dpkg-source unpacks the component tarballs the same way.
 tar -xjf "/build/amule_${upstream}.orig-wxwidgets.tar.bz2" -C "${build}/wxwidgets" --strip-components=1
+tar -xJf "/build/amule_${upstream}.orig-ngtcp2.tar.xz" -C "${build}/ngtcp2" --strip-components=1
 cp -r /work/debian "${build}/debian"
 
 maintainer="$(sed -n 's/^Maintainer: //p' "${build}/debian/control")"

@@ -19,6 +19,10 @@ Files: src/extern/libutp/*
 Copyright: 2010-2013 BitTorrent, Inc.
 License: MIT
 
+Files: ngtcp2/*
+Copyright: 2016 ngtcp2 contributors
+License: MIT
+
 Files: src/icons/vendor/bootstrap-icons/*
 Copyright: 2019-2024 The Bootstrap Authors
 License: MIT
