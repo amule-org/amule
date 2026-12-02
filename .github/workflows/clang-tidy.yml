@@ -112,7 +112,8 @@ env:
     -DENABLE_ALL_EXPERIMENTAL=YES \
     -DENABLE_UTP=YES \
     -DENABLE_QUIC=YES \
-    -DENABLE_NAT_TRAVERSAL=YES
+    -DENABLE_NAT_TRAVERSAL=YES \
+    -DENABLE_IPV6=YES
 
 jobs:
   # Whole-tree Tier-1 gate: the bug-oriented checks in .clang-tidy must report

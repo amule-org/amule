@@ -176,18 +176,18 @@ jobs:
         # Release builds without libbfd, as Debian and the Flatpak do, so the addr2line
         # backtrace path is tested too. Debug keeps libbfd. Debug also runs the uTP
         # transport tests under ThreadSanitizer: only that run catches a missing lock.
-        # Both name their transport switches, so a change of CMake default changes
-        # neither: Debug builds NAT traversal over QUIC alone, which no other job
-        # does, and Release builds no transport.
+        # Both name their transport and IPv6 switches, so a change of CMake default
+        # changes neither: Debug builds NAT traversal over QUIC alone, which no other
+        # job does, and Release builds no transport. Neither builds IPv6.
         include:
           - build_type: Debug
             bfd: YES
             tsan: YES
-            extra_config_flags: -DENABLE_UTP=NO -DENABLE_QUIC=YES -DENABLE_NAT_TRAVERSAL=YES
+            extra_config_flags: -DENABLE_UTP=NO -DENABLE_QUIC=YES -DENABLE_NAT_TRAVERSAL=YES -DENABLE_IPV6=NO
           - build_type: Release
             bfd: NO
             tsan: NO
-            extra_config_flags: -DENABLE_UTP=NO -DENABLE_QUIC=NO -DENABLE_NAT_TRAVERSAL=NO
+            extra_config_flags: -DENABLE_UTP=NO -DENABLE_QUIC=NO -DENABLE_NAT_TRAVERSAL=NO -DENABLE_IPV6=NO
     steps:
       - uses: actions/checkout@v7
       - name: restore ccache
@@ -298,8 +298,8 @@ jobs:
   # The gate-off build is what every other job already covers, because every
   # experimental switch defaults to OFF. This job is the other half: one Linux build
   # with every switch ON, so the code behind them cannot rot unnoticed. It also names
-  # uTP, QUIC and NAT traversal, which are on by default, so it builds every
-  # transport together.
+  # uTP, QUIC, NAT traversal and IPv6, which are on by default, so it builds every
+  # network feature together.
   #
   # One job for the whole set rather than one per switch. It asks for the set
   # through ENABLE_ALL_EXPERIMENTAL, so CI cost stays flat as switches are
@@ -358,7 +358,7 @@ jobs:
             ${{ env.cmake_common_config_flags }} \
             ${{ env.cmake_ubuntu_config_flags }} \
             -DENABLE_ALL_EXPERIMENTAL=YES \
-            -DENABLE_UTP=YES -DENABLE_QUIC=YES -DENABLE_NAT_TRAVERSAL=YES
+            -DENABLE_UTP=YES -DENABLE_QUIC=YES -DENABLE_NAT_TRAVERSAL=YES -DENABLE_IPV6=YES
       - name: zero ccache stats
         run: |
           ccache --zero-stats
@@ -429,7 +429,7 @@ jobs:
             -DBUILD_TESTING=YES \
             -DENABLE_INTEGRATION_TESTS=YES \
             -DENABLE_ALL_EXPERIMENTAL=YES \
-            -DENABLE_UTP=YES -DENABLE_QUIC=YES -DENABLE_NAT_TRAVERSAL=YES \
+            -DENABLE_UTP=YES -DENABLE_QUIC=YES -DENABLE_NAT_TRAVERSAL=YES -DENABLE_IPV6=YES \
             ${{ env.cmake_ubuntu_config_flags }}
 
   # The amuleapi curl-smoke matrix, which nothing else in CI runs. Every other
@@ -645,12 +645,13 @@ jobs:
       - name: create build system
         run: |
           # No transport: Homebrew's ngtcp2 has only the OpenSSL crypto library, and the
-          # macOS packaging job builds all three.
+          # macOS packaging job builds all three. IPv6 needs no library, and its macOS
+          # interface and route code is built nowhere else in CI.
           cmake \
             -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
             ${{ env.cmake_common_config_flags }} \
             ${{ env.cmake_macos_config_flags }} \
-            -DENABLE_UTP=NO -DENABLE_QUIC=NO -DENABLE_NAT_TRAVERSAL=NO \
+            -DENABLE_UTP=NO -DENABLE_QUIC=NO -DENABLE_NAT_TRAVERSAL=NO -DENABLE_IPV6=YES \
             -DPython3_EXECUTABLE="$EC_TEST_PYTHON"
       - name: zero ccache stats
         run: |
@@ -713,12 +714,13 @@ jobs:
         # else builds the QUIC sources and their tests on Windows. ngtcp2 comes from
         # MSYS2 here, not from the source build pinned for the Linux jobs. Both
         # legs install it, so they share one package list, and both name the three
-        # switches, so a change of CMake default changes neither.
+        # switches, so a change of CMake default changes neither. IPv6 rides on the
+        # Debug leg too: the Windows packages build it, and nothing else in CI does.
         include:
           - build_type: Debug
-            extra_config_flags: -DENABLE_UTP=YES -DENABLE_QUIC=YES -DENABLE_NAT_TRAVERSAL=YES
+            extra_config_flags: -DENABLE_UTP=YES -DENABLE_QUIC=YES -DENABLE_NAT_TRAVERSAL=YES -DENABLE_IPV6=YES
           - build_type: Release
-            extra_config_flags: -DENABLE_UTP=NO -DENABLE_QUIC=NO -DENABLE_NAT_TRAVERSAL=NO
+            extra_config_flags: -DENABLE_UTP=NO -DENABLE_QUIC=NO -DENABLE_NAT_TRAVERSAL=NO -DENABLE_IPV6=NO
     defaults:
       run:
         shell: msys2 {0}

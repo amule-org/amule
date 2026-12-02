@@ -1565,8 +1565,9 @@ void CPreferences::BuildItemList(const wxString &appdir)
 
 #ifdef ENABLE_IPV6
 	// AddressFamilies is read only in CamuleApp::OnInit, hence the restart note on its control.
+	// Dual stack by default; a host without IPv6 falls back to the IPv4 listener.
 	NewCfgItem(IDC_ADDRESSFAMILIES,
-		(new Cfg_AddressFamilies("/eMule/AddressFamilies", s_addressFamiliesSetting, 0)));
+		(new Cfg_AddressFamilies("/eMule/AddressFamilies", s_addressFamiliesSetting, 1)));
 	NewCfgItem(IDC_ADVERTISEIPV6MODE, MkCfg_Int("/eMule/AdvertiseIPv6Mode", s_advertiseIPv6Mode, 0));
 #endif
 

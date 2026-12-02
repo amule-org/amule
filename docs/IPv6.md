@@ -1,15 +1,17 @@
 # IPv6
 
-Native IPv6 is **experimental**. It needs a build with `ENABLE_IPV6` (off by default; see
-[INSTALL.md](INSTALL.md)). A build without it uses IPv4 only. The server side, advertising our
+Native IPv6 needs a build with `ENABLE_IPV6`, which is on by default (see
+[INSTALL.md](INSTALL.md)). A build with `-DENABLE_IPV6=NO` uses IPv4 only. The server side, advertising our
 address at login and receiving IPv6 sources, is in
 [IPv6_Server_Sources.md](IPv6_Server_Sources.md).
 
 ## Listener and outbound dials
 
-`AddressFamilies` selects the ed2k TCP listener: `1` is a dual-stack listener. It is in the
-Connection preferences tab (aMule, amulegui and the Web UI), in amuleapi as
-`connection.ip_versions`, or in `amule.conf`, and it takes effect only after a restart.
+`AddressFamilies` selects the ed2k TCP listener: `1`, the default, is a dual-stack listener, and
+`0` is IPv4 only. It is in the Connection preferences tab (aMule, amulegui and the Web UI), in
+amuleapi as `connection.ip_versions`, or in `amule.conf`, and it takes effect only after a
+restart. When the host cannot open an IPv6 socket, the listener falls back to IPv4 and the log
+says so.
 
 With `1`, aMule also dials native IPv6 peers. That includes Kad sources that are firewalled on
 IPv4 and publish an IPv6 address (eMuleAI's `ip6` tag), when we are firewalled too.
