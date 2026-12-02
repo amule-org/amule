@@ -166,6 +166,7 @@ Common `-D` options (`YES` / `NO` unless noted otherwise):
 | `ENABLE_UTP`             | YES     | IPv4 uTP in `amule` and `amuled`: datagram framing, inbound streams, and dialing a peer that advertises uTP. With `ENABLE_NAT_TRAVERSAL`, it also dials forwarded NAT callbacks; `OP_HELLO` remains the peer-identity authority |
 | `ENABLE_QUIC`            | YES     | the QUIC transport in `amule` and `amuled` ([docs/NAT_T_Protocol.md](NAT_T_Protocol.md)). Needs ngtcp2 with its GnuTLS crypto library ([Requirements](#requirements)): without them, configure fails and names `-DENABLE_QUIC=NO`. A build without `amule` and `amuled` leaves it off |
 | `ENABLE_NAT_TRAVERSAL`   | YES     | NAT traversal between two LowID clients, over uTP or QUIC: ed2k-server's hole punch, the NAT callback and the Kad buddy rendezvous. Called `ENABLE_NATT_SERVER_COORDINATION` in 3.2.0; the old name still works once, with a deprecation notice. Needs `ENABLE_UTP` or `ENABLE_QUIC`; configure fails without both. With QUIC alone it reaches only peers with QUIC: eMuleQt, and eMuleAI and aMule built with it. With both, a dial tries QUIC first and then uTP, or uTP first with the Connection preference "Preferred transport" (`NatTPreferredTransport=1` in `amule.conf`). See [docs/NAT_T_Protocol.md](NAT_T_Protocol.md). |
+| `ENABLE_IPV6`            | YES     | native IPv6: a dual-stack ed2k TCP listener, outbound IPv6 dials, and our IPv6 address advertised to peers and servers. The listener is dual stack by default and falls back to IPv4 where IPv6 is unavailable. Settings: [docs/IPv6.md](IPv6.md); server sources: [docs/IPv6_Server_Sources.md](IPv6_Server_Sources.md) |
 | `ENABLE_MMAP`            | YES     | compile the mmap file-I/O path where the platform has it. Its use is a runtime preference, off by default. Set `NO` to leave the code out, for example in sanitizer builds |
 | `ENABLE_BFD`             | YES     | resolve backtrace symbols in-process with libbfd. With `NO`, crash backtraces use `backtrace_symbols()` and an external `addr2line` |
 | `TRANSLATED_MANPAGES`    | YES     | render and install translated manpages with `po4a` at build time. Needs `ENABLE_NLS`; skipped with a notice when `po4a` is not found |
@@ -189,9 +190,8 @@ These switches are `OFF` by default and compile in unfinished work.
 
 | Option                            | Effect |
 | --------------------------------- | ------ |
-| `ENABLE_IPV6`                     | **Experimental.** Native IPv6: a dual-stack ed2k TCP listener, outbound IPv6 dials, and our IPv6 address advertised to peers and servers. Settings: [docs/IPv6.md](IPv6.md); server sources: [docs/IPv6_Server_Sources.md](IPv6_Server_Sources.md). |
 | `ENABLE_KAD_NODE_PROTECTION`      | local Kad node-protection heuristics: adaptive request timeouts and Kad identity checks. No wire-protocol change |
-| `ENABLE_ALL_EXPERIMENTAL`         | both switches above |
+| `ENABLE_ALL_EXPERIMENTAL`         | the switch above |
 
 For the full list:
 

@@ -286,8 +286,8 @@ option (ENABLE_UTP "enable uTP: datagram framing, inbound streams and outbound d
 option (ENABLE_QUIC "compile QUIC transport support (needs ngtcp2 and GnuTLS)" ON)
 
 # IPv6 TCP admission is intentionally separate from listener activation, which the
-# AddressFamilies setting controls at runtime.
-option (ENABLE_IPV6 "enable experimental native IPv6 TCP admission" OFF)
+# AddressFamilies setting controls at runtime (dual stack by default).
+option (ENABLE_IPV6 "enable native IPv6: dual-stack ed2k TCP, IPv6 dials and our IPv6 address advertised" ON)
 
 # NAT traversal between two LowID peers, over uTP or QUIC: the punches and dials
 # of ed2k-server's hole punch, the NAT callback and the Kad buddy rendezvous, and
@@ -354,7 +354,6 @@ option (ENABLE_KAD_NODE_PROTECTION "enable the local Kad node-protection heurist
 # the latter would sweep in ENABLE_UPNP, ENABLE_NLS and the rest, which are
 # ordinary build options rather than unfinished features.
 set (AMULE_EXPERIMENTAL_OPTIONS
-	ENABLE_IPV6
 	ENABLE_KAD_NODE_PROTECTION
 )
 
@@ -398,9 +397,9 @@ if (ENABLE_QUIC AND NOT (BUILD_MONOLITHIC OR BUILD_DAEMON))
 	set (ENABLE_QUIC OFF)
 endif()
 
-foreach (transport_option ENABLE_UTP ENABLE_QUIC ENABLE_NAT_TRAVERSAL)
-	if (${transport_option})
-		add_compile_definitions (${transport_option})
+foreach (network_option ENABLE_UTP ENABLE_QUIC ENABLE_NAT_TRAVERSAL ENABLE_IPV6)
+	if (${network_option})
+		add_compile_definitions (${network_option})
 	endif()
 endforeach()
 

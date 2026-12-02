@@ -5,8 +5,8 @@ cmake_minimum_required(VERSION 3.10)
 # toolchain or third-party libraries are required.
 #
 # Checks:
-#   1. ENABLE_UTP, ENABLE_QUIC and ENABLE_NAT_TRAVERSAL default to ON, and none
-#      is in AMULE_EXPERIMENTAL_OPTIONS.
+#   1. ENABLE_UTP, ENABLE_QUIC, ENABLE_NAT_TRAVERSAL and ENABLE_IPV6 default to
+#      ON, and none is in AMULE_EXPERIMENTAL_OPTIONS.
 #   2. Without a core executable, QUIC stays off with a notice and the other two
 #      stay on.
 #   3. ENABLE_ALL_EXPERIMENTAL without a core executable configures, with QUIC
@@ -41,7 +41,7 @@ file(WRITE "${CMAKE_BINARY_DIR}/probe.cmake"
 ]=])
 
 set (_work_dir "${TEST_BINARY_DIR}/quic-option-work")
-set (_transports ENABLE_UTP ENABLE_QUIC ENABLE_NAT_TRAVERSAL)
+set (_default_on ENABLE_UTP ENABLE_QUIC ENABLE_NAT_TRAVERSAL ENABLE_IPV6)
 
 # Configures the stub in a fresh build directory with the given -D arguments.
 # _env, when set, holds `cmake -E env` arguments to run the configure under.
@@ -70,7 +70,7 @@ macro(configure_stub)
 endmacro()
 
 # ------------------------------------------------------------------
-# Case 1: default → all three on, defined, and not experimental
+# Case 1: default → all four on, defined, and not experimental
 # ------------------------------------------------------------------
 configure_stub(-DBUILD_MONOLITHIC=ON -DBUILD_DAEMON=OFF)
 if (NOT _r EQUAL 0)
@@ -80,7 +80,7 @@ file(READ "${_work_dir}/CMakeCache.txt" _cache)
 if (NOT _cache MATCHES "ENABLE_ALL_EXPERIMENTAL:BOOL=OFF")
 	message(FATAL_ERROR "Default configuration did not set ENABLE_ALL_EXPERIMENTAL=OFF")
 endif()
-foreach (_option IN LISTS _transports)
+foreach (_option IN LISTS _default_on)
 	if (NOT _cache MATCHES "${_option}:BOOL=ON")
 		message(FATAL_ERROR "Default configuration did not set ${_option}=ON")
 	endif()
