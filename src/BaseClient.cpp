@@ -2157,6 +2157,7 @@ NatCallback::ERequestSend CUpDownClient::SendNatCallbackRequest(uint32 targetId,
 		server->GetIP(),
 		serverListEntry->GetObfuscationPortUDP(),
 		serverListEntry->GetServerKeyUDP()));
+	theApp->clientudp->AwaitNatCallbackDial();
 	return NatCallback::ERequestSend::Sent;
 }
 

@@ -28,11 +28,14 @@
 #ifndef LISTENSOCKET_H
 #define LISTENSOCKET_H
 
-#include "Proxy.h" // Needed for CProxyData, CSocketServerProxy
+#include "Proxy.h"                  // Needed for CProxyData, CSocketServerProxy
+#include "ReservedProtocolFrames.h" // Needed for CFrameLogThrottle
+#include "StreamAdmission.h"        // Needed for EStreamAdmission
 
 #include <set>
 
 class CClientTCPSocket;
+class CNetworkAddress;
 
 // CListenSocket command target
 class CListenSocket : public CSocketServerProxy
@@ -49,6 +52,17 @@ public:
 	uint32 GetOpenSockets() { return socket_list.size(); }
 	void KillAllSockets();
 	bool TooManySockets(bool bIgnoreInterval = false);
+	/**
+	 * Whether an inbound stream may be taken, by the same rules over every transport
+	 * (DecideStreamAdmission()); a refusal is logged here. @a dial: a uTP SYN or a QUIC Initial,
+	 * before the stream exists, the only stage that asks who may dial; its refusals are logged at
+	 * most once a minute. @a halfOpen: uTP streams waiting for their first data.
+	 */
+	EStreamAdmission AdmitInbound(EStreamTransport transport,
+		const CNetworkAddress &address,
+		uint16 port,
+		bool dial,
+		std::size_t halfOpen = 0);
 	bool IsValidSocket(CClientTCPSocket *totest);
 	void AddConnection();
 	void RecalculateStats();
@@ -71,6 +85,7 @@ private:
 	uint16 m_ConnectionStates[3];
 	uint32 totalconnectionchecks;
 	float averageconnections;
+	CFrameLogThrottle m_refusedDialLog{ 60 * 1000 };
 };
 
 #endif // LISTENSOCKET_H

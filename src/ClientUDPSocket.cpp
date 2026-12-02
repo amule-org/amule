@@ -33,7 +33,8 @@
 #include <protocol/ed2k/Client2Client/UDP.h>
 #include <protocol/kad2/Client2Client/UDP.h>
 #include <common/EventIDs.h>
-#include <common/Format.h> // Needed for CFormat
+#include <common/Format.h>          // Needed for CFormat
+#include <protocol/kad/Constants.h> // Needed for KADEMLIAREPUBLISHTIMES
 
 #include "Preferences.h"          // Needed for CPreferences
 #include "PartFile.h"             // Needed for CPartFile
@@ -60,6 +61,7 @@
 #include "UtpStreamAcceptor.h"
 #endif
 #include "NatRendezvousProtocol.h" // Needed for ParseRendezvousEnvelope, BuildForwardedRendezvous
+#include "ListenSocket.h"          // Needed for AdmitInbound, TooManySockets
 #include "UdpObfuscationPolicy.h"  // Needed for ClientCryptHash, ServerUdpReceiveKeys
 #include "NetworkFunctions.h"      // Needed for IsGoodIP, IsHintableServedIP
 #ifdef AMULE_QUIC_TRANSPORT
@@ -82,7 +84,6 @@
 #include "ServerList.h"         // Needed for theApp->serverlist->GetServerByAddress
 #include "NatServerHolePunch.h" // Needed for expected punch endpoints
 #include "ClientRef.h"          // Needed for a safe temporary dial client
-#include "ListenSocket.h"       // Needed for TooManySockets
 #endif
 
 //
@@ -145,6 +146,7 @@ void CClientUDPSocket::ExpectNatTPeer(
 	m_keyFrames.ExpectPeer(ip, udpPort, now, hash);
 #endif
 	m_punchedPeers.Punched(ip, udpPort, hash, now);
+	m_natTDialPeers.Note(ip, now);
 	if (m_serverSeenUdpIP != 0) {
 		std::lock_guard<std::mutex> lock(m_natKeyIPsMutex);
 		m_natKeyIPs.Set(ip, m_serverSeenUdpIP, LoginIP(), NatSourceEcho::CKeyIps::From::Server, now);
@@ -158,6 +160,25 @@ bool CClientUDPSocket::IsExpectedNatTPeer(uint32_t ip, uint16_t port) const
 #else
 	return m_keyFrames.IsExpectedPeer(ip, port, ::GetTickCount64());
 #endif
+}
+
+bool CClientUDPSocket::AdmitsNatTDial(uint32_t ip)
+{
+	const uint64_t now = ::GetTickCount64();
+	if (m_natTDialPeers.Admits(ip, now) || now < m_natCallbackDialUntil ||
+		now < m_directNatTInvitedUntil) {
+		return true;
+	}
+	// Type 6 now: a record from before a restart may be stored, and our next store may be hours away.
+	const EKadSourcePublish mode = DecideKadSourcePublish(CSharedFileList::CurrentKadIPv4PublishFacts());
+	return InvitesDirectNatTDial(mode, KadSourceConnectOptions(mode, 0, ServedNatTTransports()));
+}
+
+void CClientUDPSocket::MarkRendezvousStream(CClientTCPSocket &socket, uint32_t ip, uint16_t port) const
+{
+	if (IsExpectedNatTPeer(ip, port)) {
+		socket.MarkRendezvousStream(RendezvousStreamOpener(ip));
+	}
 }
 
 EConnectionOpener CClientUDPSocket::RendezvousStreamOpener([[maybe_unused]] uint32_t ip) const
@@ -608,6 +629,26 @@ CClientUDPSocket::CClientUDPSocket(const amuleIPV4Address &address, const CProxy
 #endif
 #ifdef AMULE_QUIC_TRANSPORT
 	m_quicFactory->SetAcceptor(&m_quicAcceptor);
+	m_quic.SetInboundGate([](const CNetworkAddress &address, uint16_t port) {
+		return theApp->listensocket != nullptr &&
+		       theApp->listensocket->AdmitInbound(EStreamTransport::QUIC, address, port, true) ==
+			       EStreamAdmission::Admit;
+	});
+#endif
+}
+
+void CClientUDPSocket::AwaitNatCallbackDial()
+{
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
+	m_natCallbackDialUntil = ::GetTickCount64() + NatKeyFrame::kNatCallbackDialWaitMs;
+#endif
+}
+
+void CClientUDPSocket::NoteDirectNatTInvitation()
+{
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
+	// Our record outlives the state that published it: its storers keep it until they expire it.
+	m_directNatTInvitedUntil = ::GetTickCount64() + SEC2MS(static_cast<uint64_t>(KADEMLIAREPUBLISHTIMES));
 #endif
 }
 
@@ -1118,9 +1159,6 @@ void CClientUDPSocket::ProcessReservedProt2Frame(
 
 	case OP_NATT_FRAME_QUIC:
 #ifdef AMULE_QUIC_TRANSPORT
-		// Here, not at the stream: a filtered host must not get a TLS handshake first.
-		if (theApp->ipfilter->IsFiltered(ip))
-			break;
 		if (m_quic.ProcessDatagram(classified.payload,
 			    classified.payloadLength,
 			    CNetworkAddress::FromIPv4NetworkOrderOrAbsent(ip),
@@ -1909,6 +1947,7 @@ bool CClientUDPSocket::SendForeignNatCallbackRequest(CServer *server,
 			Uint32_16toStringIP_Port(server->GetIP(), server->GetObfuscationPortUDP()));
 	theStats::AddUpOverheadOther(SendServerWayObfuscated(
 		packet, server->GetIP(), server->GetObfuscationPortUDP(), server->GetServerKeyUDP()));
+	AwaitNatCallbackDial();
 	return true;
 }
 

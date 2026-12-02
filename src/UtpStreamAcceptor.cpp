@@ -41,33 +41,13 @@
 
 #ifdef AMULE_UTP_TRANSPORT
 
-namespace
-{
-EUtpAdmission Admission(uint32_t ip, uint16_t port, std::size_t halfOpen)
-{
-	// A SYN we asked a server or peer for is not one a flood of forged SYNs may crowd out.
-	const bool rendezvous =
-		theApp->clientudp != nullptr && theApp->clientudp->IsExpectedNatTPeer(ip, port);
-	return DecideUtpAdmission(theApp->IsRunning(),
-		theApp->listensocket->TooManySockets(rendezvous),
-		rendezvous ? 0 : halfOpen,
-		ip,
-		ip != 0 && theApp->ipfilter->IsFiltered(ip),
-		ip != 0 && theApp->clientlist->IsBannedClient(ip));
-}
-} // namespace
-
 bool CUtpStreamAcceptor::AdmitsSyn(uint32_t ip, uint16_t port, std::size_t halfOpen)
 {
-	const EUtpAdmission decision = Admission(ip, port, halfOpen);
-	if (decision == EUtpAdmission::TooManyHalfOpen) {
-		AddDebugLogLineN(logClient,
-			CFormat("Refused uTP SYN from %s:%u: %u streams already wait for their peer's data") %
-				Uint32toStringIP(ip) % port % halfOpen);
-	}
-	// Every other refusal is logged where the stream is offered, which a refused SYN no longer
-	// reaches; the reason is the same.
-	return decision == EUtpAdmission::Admit;
+	return theApp->listensocket->AdmitInbound(EStreamTransport::UTP,
+		       CNetworkAddress::FromIPv4NetworkOrderOrAbsent(ip),
+		       port,
+		       true,
+		       halfOpen) == EStreamAdmission::Admit;
 }
 
 SUtpIncomingSynDecision CUtpStreamAcceptor::DecideIncomingSyn(
@@ -153,26 +133,9 @@ bool CUtpStreamAcceptor::AcceptStream(std::unique_ptr<IStreamTransport> &transpo
 	// Refusals come before ownership moves: destroying a transport closes its
 	// socket, and the adapter closes a refused one too.
 	// The half-open budget was spent at the SYN, which counted this stream.
-	const EUtpAdmission decision = Admission(ip, port, 0);
-
-	switch (decision) {
-	case EUtpAdmission::Admit:
-		break;
-	case EUtpAdmission::TooManySockets:
-	case EUtpAdmission::TooManyHalfOpen:
-		// Per stream: a uTP SYN arrives alone, with no accept burst to fold.
-		theStats::AddMaxConnectionLimitReached();
-		return false;
-	case EUtpAdmission::Filtered:
-		AddDebugLogLineN(logClient,
-			CFormat("Denied uTP stream from %s:%u (Filtered IP)") % Uint32toStringIP(ip) % port);
-		return false;
-	case EUtpAdmission::Banned:
-		AddDebugLogLineN(logClient,
-			CFormat("Denied uTP stream from %s:%u (Banned IP)") % Uint32toStringIP(ip) % port);
-		return false;
-	case EUtpAdmission::ShuttingDown:
-	case EUtpAdmission::NoAddress:
+	if (theApp->listensocket->AdmitInbound(
+		    EStreamTransport::UTP, CNetworkAddress::FromIPv4NetworkOrderOrAbsent(ip), port, false) !=
+		EStreamAdmission::Admit) {
 		return false;
 	}
 
@@ -181,15 +144,13 @@ bool CUtpStreamAcceptor::AcceptStream(std::unique_ptr<IStreamTransport> &transpo
 	if (synDecision.disposition == EUtpIncomingSynDisposition::AcceptKeepIncoming) {
 		socket->SetUtpIncomingSynWinner(synDecision.candidateToken);
 	}
-	if (theApp->clientudp != nullptr && theApp->clientudp->IsExpectedNatTPeer(ip, port)) {
-		socket->MarkRendezvousStream(theApp->clientudp->RendezvousStreamOpener(ip));
-	}
+	theApp->clientudp->MarkRendezvousStream(*socket, ip, port);
 	// AttachTransport() installs the event sink before it takes ownership, so
 	// an early callback always has somewhere to deliver.
 	socket->AttachTransport(std::move(transport));
 	// Records m_remoteip; its checks were made above. Refusal still has to delete
 	// the socket, as CListenSocket::OnAccept does, or it stays with no address.
-	if (!socket->InitNetworkData(CClientTCPSocket::AdmissionTransport::UTP)) {
+	if (!socket->InitNetworkData()) {
 		socket->Safe_Delete();
 		return false;
 	}
@@ -198,7 +159,6 @@ bool CUtpStreamAcceptor::AcceptStream(std::unique_ptr<IStreamTransport> &transpo
 		theApp->clientudp->NoteRendezvousDialIn(ip, port);
 	}
 #endif
-	AddDebugLogLineN(logClient, CFormat("Accepted uTP stream from %s:%u") % Uint32toStringIP(ip) % port);
 	return true;
 }
 

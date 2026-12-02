@@ -85,6 +85,7 @@ namespace NatCallback
 struct ForwardedCallback;
 }
 #endif
+class CClientTCPSocket;
 
 class CClientUDPSocket : public CMuleUDPSocket
 #ifdef AMULE_UTP_TRANSPORT
@@ -95,6 +96,12 @@ class CClientUDPSocket : public CMuleUDPSocket
 public:
 	CClientUDPSocket(const amuleIPV4Address &address, const CProxyData *ProxyData = NULL);
 	bool Rebind(const amuleIPV4Address &address);
+	//! We sent a server a NAT callback request (0xA6): its target dials us, perhaps before we are
+	//! told who it is, so AdmitsNatTDial() takes any dial for a while.
+	void AwaitNatCallbackDial();
+	//! We sent a Kad node a type 6 record that invites a direct uTP or QUIC dial
+	//! (InvitesDirectNatTDial()): AdmitsNatTDial() takes any dial for as long as the node keeps it.
+	void NoteDirectNatTInvitation();
 	//! A 0xA0 (rendezvous) our own Kad buddy forwarded in OP_REASKCALLBACKTCP, from the requester
 	//! the buddy saw at @a ip (network order) and @a udpPort. @a body starts at the all-zero file
 	//! hash. Counted under buddy.own.rendezvous in every build; only a build with the punch schedule
@@ -221,8 +228,15 @@ public:
 	//! Whether a rendezvous announced this endpoint in the last 30 s, so its stream is one we
 	//! asked for.
 	bool IsExpectedNatTPeer(uint32_t ip, uint16_t port) const;
+	//! Who may open a uTP or QUIC stream to us: an IP a rendezvous named in the last 3 min, at any
+	//! port; anyone while our own NAT callback request waits for its dial (AwaitNatCallbackDial());
+	//! anyone while we are type 6 with NAT-T bits (InvitesDirectNatTDial()), and while such a record
+	//! of ours may still be stored (NoteDirectNatTInvitation()).
+	bool AdmitsNatTDial(uint32_t ip);
 	//! Who opened a stream accepted from @a ip, an expected peer: the latest rendezvous with it.
 	EConnectionOpener RendezvousStreamOpener(uint32_t ip) const;
+	//! Marks an accepted uTP or QUIC stream as its rendezvous's own, when one announced the endpoint.
+	void MarkRendezvousStream(CClientTCPSocket &socket, uint32_t ip, uint16_t port) const;
 	//! The server saw our UDP at @a ip (a 36-byte 0x61): the key IP toward peers punched in this
 	//! login. 0 forgets it.
 	void NoteServerSeenUdpIP(uint32_t ip) { m_serverSeenUdpIP = ip; }
@@ -388,6 +402,9 @@ private:
 	NatSourceEcho::CKeyIps m_natKeyIPs{ NatSourceEcho::kMaxKeyIps, NatSourceEcho::kKeyIpIdleMs };
 	CVerifiedStreamKeyIPs m_streamKeyIPs; // Under m_natKeyIPsMutex.
 	uint32_t m_serverSeenUdpIP = 0;
+	NatKeyFrame::CNatTDialPeers m_natTDialPeers{ 256, NatKeyFrame::kNatTDialWindowMs };
+	uint64_t m_natCallbackDialUntil = 0;
+	uint64_t m_directNatTInvitedUntil = 0;
 #ifdef AMULE_UTP_TRANSPORT
 	ServerSeenUdpPort m_serverSeenUdpPort;
 #endif

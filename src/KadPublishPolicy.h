@@ -103,6 +103,17 @@ inline uint8_t KadSourceConnectOptions(
 		myConnectOptions | (firewalledIPv4 ? (servedNatT & Kademlia::NatTConnectOptions) : 0));
 }
 
+/**
+ * Whether a source record invites a firewalled peer to dial us over uTP or QUIC without asking first: a
+ * type 6 record whose connect options declare NAT-T transports. eMuleAI dials such a source directly;
+ * eMuleQt sends a 0x95 (OP_DIRECTCALLBACKREQ) first.
+ */
+inline bool InvitesDirectNatTDial(EKadSourcePublish mode, uint8_t connectOptions) noexcept
+{
+	return mode == EKadSourcePublish::DirectCallback &&
+	       (connectOptions & Kademlia::NatTConnectOptions) != 0;
+}
+
 //! The FT_SOURCETYPE value a publish of this kind carries. 2 is unusable: older clients misread it.
 inline uint8_t KadSourceTypeFor(EKadSourcePublish mode, bool largeFile) noexcept
 {
