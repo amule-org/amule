@@ -406,69 +406,44 @@ HighID aMule is called back over TCP.
 
 ## Scope and interoperability status
 
-This exchange only negotiates capability information. It does not by itself
-establish a QUIC connection: aMule dials QUIC only on a server-vouched LowID
-rendezvous, after a compatible answer, or with no answer when no uTP dial is
-left.
+The CAPS exchange only negotiates capability. It does not by itself establish
+a QUIC connection: aMule dials QUIC only after a rendezvous (a server hole
+punch or NAT callback, a [Kad buddy rendezvous](#kad-buddy-rendezvous), or a
+direct NAT-T request to a [type 6 source](#direct-nat-t-path-kad-type-6)),
+after a compatible answer, or with no answer when no uTP dial is left.
 
-The [Kad buddy rendezvous](#kad-buddy-rendezvous) is tested live: eMuleAI 1.6.0
-and eMuleQt 0.7.41, as requesters on a mobile network, download from a
-firewalled aMule behind a home NAT over QUIC, and eMuleAI also over uTP. Both
-follow aMule's QUIC Retry.
+The Kad buddy rendezvous is tested live: eMuleAI 1.6.0 and eMuleQt 0.7.41, as
+requesters on a mobile network, download from a firewalled aMule behind a home
+NAT over QUIC, and eMuleAI also over uTP. Both follow aMule's QUIC Retry.
 
-The direct path is not tested live against eMuleAI yet, in either direction.
-For eMuleAI to dial aMule, it needs aMule's UDP endpoint, aMule must have a
-LowID, and eMuleAI must itself be firewalled and lack a usable Kad buddy for
-this peer, so it selects direct NAT traversal instead of rendezvous. aMule
-dials a type 6 eMuleAI as described in
+The direct path is not tested live against eMuleAI or eMuleQt yet, in either
+direction. Both directions are described in
 [Direct NAT-T path](#direct-nat-t-path-kad-type-6).
 
-## Manual interoperability runbook
+## Live check of the direct path
 
-This is a manual runbook, not a fully scripted recipe. The lab setup for
-resolving or seeding the peer and suppressing its usable Kad buddy remains
-unresolved and must be confirmed on the actual eMuleAI installation.
+Each direction needs a firewalled requester and a firewalled source whose UDP
+check has passed, with Kad running, so that the source publishes a type 6
+record and has no Kad buddy, and no server path between them.
 
-1. **Build the aMule target.** A default build has QUIC, and uTP for the uTP
-   capability bit. Confirm that the target under test uses the resulting
-   QUIC-enabled core.
-   That build only shows that the build path was exercised; it is not
-   interoperation evidence by itself.
-2. **Confirm the eMuleAI side.** Its documented defaults are
-   `EnableNatTraversal=1` and `NatTraversalProtocolMode=0` (prefer QUIC).
-   `LogNatTraversalEvents=1` enables NAT-T event logging when available. Do
-   not treat changing those settings as an aMule-repository procedure. Record
-   both peers' actual UDP endpoints, and ensure eMuleAI knows the aMule
-   endpoint.
-3. **Check the topology before starting.** Confirm all of the following:
-   - aMule is LowID;
-   - eMuleAI is locally firewalled;
-   - the eMuleAI peer has no usable Kad buddy for this peer, so it selects
-     direct traversal;
-   - the peer/source identity and aMule UDP endpoint are known and reachable
-     to the extent required by the test installation.
+1. **eMuleAI requests, aMule is the type 6 source.** eMuleAI sends no `0x95`
+   (`OP_DIRECTCALLBACKREQ`): it sends a CAPS, which aMule leaves unanswered
+   because no rendezvous announced eMuleAI (see
+   [Receiver behavior](#receiver-behavior)), and then dials over QUIC when the
+   record declares it, else over uTP. aMule takes the dial while its record
+   invites it (see
+   [Who may open a uTP or QUIC stream](#who-may-open-a-utp-or-quic-stream)).
+   Pass: aMule logs `Accepted QUIC stream from` (or uTP) for eMuleAI's address,
+   the hello completes, and the download finishes.
+2. **aMule requests, eMuleAI or eMuleQt is the type 6 source.** aMule sends
+   `0x95` (`OP_DIRECTCALLBACKREQ`) with the NAT-T transports both sides share
+   and dials the endpoint the source punches from. Pass:
+   `natt.direct.requested` counts the attempt as `connected`, the source list
+   shows the `direct_natt` step, and the download finishes.
 
-   There is no verified command or API here for manually seeding the peer or
-   forcing the no-buddy condition. Do not substitute random port forwarding;
-   resolve those lab-specific conditions on the real installation first.
-4. **Capture the exchange and result.** On eMuleAI, look for the exact event
-   sequence `[NAT-T][CAPS] Sent CAPS`, then `[NAT-T][CAPS] Direct caps confirmed quic=... utp=...`.
-   There is no unprompted eMuleAI ACK. On aMule, capture evidence that it
-   received CAPS and emitted a 54-byte `OP_NATT_FRAME_CAPS_ACK`, then accepted
-   the QUIC frame and completed TLS/EAQN1. Record timestamps, endpoint
-   addresses, packet lengths, and the connection/test result. No live run has
-   yet produced this evidence.
-
-### Blockers and pass criteria
-
-A CAPS_ACK only negotiates capability; it does not create a NAT pinhole,
-perform rendezvous or hole punching, or make a connection. On eMuleAI's
-direct NAT-T path aMule has no outbound role. File-hash role gating is not
-implemented: the file hash is echoed but not used to choose roles, so on that
-path an eMuleAI uploader still gets QUIC advertised and waits for a dial that
-never comes. Do not claim PASS unless a real packet trace and the
-corresponding connection/test logs show the CAPS exchange followed by the
-QUIC/TLS/EAQN1 result.
+eMuleAI's defaults are `EnableNatTraversal=1` and `NatTraversalProtocolMode=0`
+(QUIC first); `LogNatTraversalEvents=1` logs its NAT-T events. Record both
+peers' UDP endpoints, timestamps and a packet capture with each result.
 
 ## ed2k-server LowID hole punch
 
