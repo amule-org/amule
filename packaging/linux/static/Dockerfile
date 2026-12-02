@@ -109,6 +109,8 @@ RUN wget -qO /tmp/libupnp.tar.gz "${LIBUPNP_TARBALL_URL}" \
 # --- GnuTLS for QUIC (static; Alpine has no static GnuTLS) ---
 # GMP, Nettle on it, libtasn1, then GnuTLS with the static libidn2 and
 # libunistring above. No p11-kit, TPM or compression: QUIC needs none.
+# GnuTLS's own AES assembly defines the same symbols as the static libcrypto
+# that libcurl links, so it is off; Nettle's fat build still uses the CPU's AES.
 RUN wget -qO /tmp/gmp.tar.xz "${GMP_TARBALL_URL}" \
  && echo "${GMP_SHA256}  /tmp/gmp.tar.xz" | sha256sum -c - \
  && mkdir -p /tmp/gmp && tar -xf /tmp/gmp.tar.xz -C /tmp/gmp --strip-components=1 \
@@ -134,7 +136,7 @@ RUN wget -qO /tmp/gnutls.tar.xz "${GNUTLS_TARBALL_URL}" \
         --without-p11-kit --without-tpm --without-tpm2 \
         --without-zlib --without-brotli --without-zstd \
         --disable-tools --disable-doc --disable-tests --disable-cxx --disable-nls \
-        --disable-libdane \
+        --disable-libdane --disable-hardware-acceleration \
  && make -j"$(nproc)" && make install
 
 # --- ngtcp2 for QUIC (static, GnuTLS crypto library) ---
@@ -214,7 +216,7 @@ RUN mkdir -p /out/licenses/cryptopp /out/licenses/wxwidgets /out/licenses/libupn
  && cp /tmp/gmp/COPYING* /out/licenses/gmp/ \
  && cp /tmp/nettle/COPYING* /out/licenses/nettle/ \
  && cp /tmp/libtasn1/COPYING* /out/licenses/libtasn1/ \
- && cp /tmp/gnutls/LICENSE /tmp/gnutls/COPYING* /out/licenses/gnutls/ \
+ && cp /tmp/gnutls/COPYING* /out/licenses/gnutls/ \
  && cp /tmp/ngtcp2/COPYING /out/licenses/ngtcp2/ \
  && for p in musl-dev libstdc++-dev libgcc zlib-static curl-static openssl-libs-static \
         nghttp2-static brotli-static c-ares-static zstd-static libidn2-static \
