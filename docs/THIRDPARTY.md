@@ -176,8 +176,8 @@ Where the packages take them from:
 - The macOS app bundles Homebrew's shared libraries, with the licence files
   of each keg in `Contents/Resources/licenses/`.
 - The Windows packages bundle MSYS2's DLLs, with each package's licence files
-  in `licenses/`. MSYS2's GnuTLS package ships none, so its texts come from
-  `packaging/licenses/gnutls`.
+  in `licenses/`. MSYS2's GnuTLS, Nettle, GMP and p11-kit packages ship none,
+  so their texts come from `packaging/licenses/`.
 
 aMule does not host the sources of these libraries. They are available from
 the upstream projects and from the distributions the packages are built from.
