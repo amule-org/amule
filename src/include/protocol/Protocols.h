@@ -79,7 +79,7 @@ enum ReservedProt2FrameTypes
 
 #ifdef ENABLE_NAT_TRAVERSAL
 // These opcodes belong to different transport namespaces, not Protocols or
-// ReservedProt2FrameTypes. In particular UDP 0xB3 is NOT a TCP buddy request.
+// ReservedProt2FrameTypes.
 namespace NatServerTcp
 {
 enum Opcode
@@ -94,13 +94,6 @@ namespace NatServerUdp
 enum Opcode
 {
 	OP_NATT_KEEPALIVE = 0x9F
-};
-}
-namespace NatPeerUdp
-{
-enum Opcode
-{
-	OP_NATT_HOLEPUNCH = 0xB3
 };
 }
 #endif

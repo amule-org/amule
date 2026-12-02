@@ -145,7 +145,6 @@ TEST(NatServerHolePunch, PreservesUnknownReasonsAndOpcodeNamespaces)
 	}
 	ASSERT_TRUE(IsServerTcpOpcode(0x60));
 	ASSERT_TRUE(IsServerUdpOpcode(0x9F));
-	ASSERT_TRUE(IsPeerUdpOpcode(0xB3));
 	ASSERT_FALSE(IsServerUdpOpcode(0xE3));
 	ASSERT_FALSE(IsServerTcpOpcode(0xB3));
 }

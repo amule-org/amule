@@ -99,11 +99,6 @@ inline bool IsServerUdpOpcode(std::uint8_t opcode)
 	return opcode == NatServerUdp::OP_NATT_KEEPALIVE;
 }
 
-inline bool IsPeerUdpOpcode(std::uint8_t opcode)
-{
-	return opcode == NatPeerUdp::OP_NATT_HOLEPUNCH;
-}
-
 namespace Detail
 {
 inline void WriteLE(std::uint8_t *out, std::uint32_t value, std::size_t count)

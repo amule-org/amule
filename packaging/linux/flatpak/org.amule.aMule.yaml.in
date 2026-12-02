@@ -406,6 +406,7 @@ modules:
       - -DENABLE_UTP=YES
       - -DENABLE_QUIC=YES
       - -DENABLE_NAT_TRAVERSAL=YES
+      - -DENABLE_IPV6=YES
     # Standalone rendering follows AMULE_REVISION from versions.env upstream.
     # build.sh flatpak overrides these two fields with the local repository URL
     # and exact HEAD commit, so CI packages the revision being tested.

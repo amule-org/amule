@@ -108,6 +108,7 @@ override_dh_auto_configure:
 		-DENABLE_UTP=YES \
 		-DENABLE_QUIC=YES \
 		-DENABLE_NAT_TRAVERSAL=YES \
+		-DENABLE_IPV6=YES \
 		-DBUILD_TESTING=$(TESTING)
 
 override_dh_auto_test:

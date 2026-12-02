@@ -298,8 +298,8 @@ jobs:
   # The gate-off build is what every other job already covers, because every
   # experimental switch defaults to OFF. This job is the other half: one Linux build
   # with every switch ON, so the code behind them cannot rot unnoticed. It also names
-  # uTP, QUIC, NAT traversal and IPv6, which are on by default, so it builds every
-  # network feature together.
+  # uTP, QUIC, NAT traversal and IPv6: every job builds them by default, and naming
+  # them keeps this job on the full set if a default changes.
   #
   # One job for the whole set rather than one per switch. It asks for the set
   # through ENABLE_ALL_EXPERIMENTAL, so CI cost stays flat as switches are

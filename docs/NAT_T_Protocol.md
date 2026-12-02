@@ -5,13 +5,12 @@ path. A QUIC build answers a valid CAPS with a CAPS_ACK,
 subject to the rate limit below. It sends CAPS itself, and dials QUIC, only on a
 NAT-T rendezvous (an ed2k-server hole punch, a NAT callback or a Kad rendezvous;
 see the sections below), where QUIC and uTP are each other's fallback
-([Sender behavior](#sender-behavior)). On eMuleAI's own
-direct NAT-T path aMule only responds: eMuleAI dials aMule's inbound QUIC
-endpoint when it is the downloader, but as the uploader it opens a passive
-endpoint and waits for a dial that aMule does not make on that path. The
-exchange does not change the normal eD2k handshake. The QUIC dial has been
-tested live between two aMule nodes, and against eMuleQt 0.7.38 in a NAT lab;
-it has not yet been live-tested against eMuleAI 1.6.
+([Sender behavior](#sender-behavior)). On eMuleAI's own direct NAT-T path,
+eMuleAI dials aMule's inbound QUIC endpoint when it is the downloader, and
+aMule dials a type 6 eMuleAI as it dials any type 6 source
+([Direct NAT-T path](#direct-nat-t-path-kad-type-6)). The exchange does not
+change the normal eD2k handshake. The QUIC dial has been tested live against
+aMule, eMuleQt and eMuleAI 1.6.
 
 ## Wire values
 
@@ -374,10 +373,12 @@ and eMuleQt 0.7.41, as requesters on a mobile network, download from a
 firewalled aMule behind a home NAT over QUIC, and eMuleAI also over uTP. Both
 follow aMule's QUIC Retry.
 
-The direct path is not tested live yet. It needs eMuleAI to know aMule's UDP
-endpoint, aMule to have a LowID, and eMuleAI itself to be firewalled. eMuleAI
-must also lack a usable Kad buddy for this peer so it selects direct NAT
-traversal instead of rendezvous.
+The direct path is not tested live against eMuleAI yet, in either direction.
+For eMuleAI to dial aMule, it needs aMule's UDP endpoint, aMule must have a
+LowID, and eMuleAI must itself be firewalled and lack a usable Kad buddy for
+this peer, so it selects direct NAT traversal instead of rendezvous. aMule
+dials a type 6 eMuleAI as described in
+[Direct NAT-T path](#direct-nat-t-path-kad-type-6).
 
 ## Manual interoperability runbook
 
@@ -1034,8 +1035,8 @@ carried in `OP_REASKCALLBACKUDP` (`0x94`), to the node it serves.
 
 - **Declared transports.** A node declares its NAT-T transports in the 35th
   byte of its `0x51` (`KADEMLIA_FINDBUDDY_REQ`): connect options with `0x80`
-  for uTP and `0x40` for QUIC. aMule sends it with the transports it can use,
-  uTP when built in and QUIC when built in and enabled. The requester declares
+  for uTP and `0x40` for QUIC. aMule sends it with the transports it can use:
+  uTP and QUIC when built in. The requester declares
   its own in the connect options of the `0xA0`, or names one in the last byte
   of its 7-byte tail: `1` uTP, `2` QUIC. eMuleAI sets the bits; eMuleQt sets
   none and names QUIC in the tail. Up to v0.7.41 it sends the tail only when it

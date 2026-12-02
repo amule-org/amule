@@ -52,7 +52,8 @@ cmake -B "${BUILD_DIR}" -S "${REPO}" -G Ninja \
     -DENABLE_IP2COUNTRY=YES \
     -DENABLE_UTP=YES \
     -DENABLE_QUIC=YES \
-    -DENABLE_NAT_TRAVERSAL=YES
+    -DENABLE_NAT_TRAVERSAL=YES \
+    -DENABLE_IPV6=YES
 
 cmake --build "${BUILD_DIR}" -j"$(nproc)"
 
