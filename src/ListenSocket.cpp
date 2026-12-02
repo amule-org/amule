@@ -273,7 +273,9 @@ EStreamAdmission CListenSocket::AdmitInbound(EStreamTransport transport,
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 		const uint32_t ip = address.ToIPv4NetworkOrderOrZero();
 		CClientUDPSocket *udp = theApp->clientudp;
-		facts.natTDialAllowed = facts.running && udp != nullptr && udp->AdmitsNatTDial(ip);
+		// Only at the dial: a stream exists only because its SYN or Initial passed, and a QUIC
+		// handshake may end after the window that admitted its Initial has closed.
+		facts.natTDialAllowed = facts.running && udp != nullptr && (!dial || udp->AdmitsNatTDial(ip));
 		rendezvous = facts.natTDialAllowed && udp->IsExpectedNatTPeer(ip, port);
 #else
 		facts.natTDialAllowed = false;

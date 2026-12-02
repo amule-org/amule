@@ -263,10 +263,12 @@ a peer we expect:
   share a carrier NAT's address; the hello still decides who the peer is. Three minutes,
   because eMuleAI gives up on QUIC after 45 s, then dials uTP about every 21 s, and QUIC
   again after about 165 s;
-- anyone, for 30 s after each NAT callback request we send a server (`0xA6`,
-  `OP_NAT_CALLBACKREQUEST`): its target dials us before we are told who it is, since the server
-  tells only the target and we learn of it from the target's reverse request, or not at all, from a
-  cross-server target that speaks only the Lugdunum callback;
+- anyone, for 30 s after each NAT callback request, `0xA6` (`OP_NAT_CALLBACKREQUEST`), we send a
+  server: its target dials us before we are told who it is, since the server tells only the target
+  and we learn of it from the target's reverse request, or not at all, from a cross-server target
+  that speaks only the Lugdunum callback. Each copy starts the 30 s again: a request to our own
+  server goes up to five times, 5 s apart, so it keeps the window open up to 50 s. A LowID node that
+  keeps asking for NAT callbacks takes any dial while it does; a HighID node never asks;
 - anyone, while our type 6 record declares NAT-T transports (`InvitesDirectNatTDial()` in
   [`src/KadPublishPolicy.h`](../src/KadPublishPolicy.h)): a firewalled eMuleAI dials such a
   source directly, with no `0x95` first.

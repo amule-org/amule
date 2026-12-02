@@ -55,8 +55,8 @@ public:
 	/**
 	 * Whether an inbound stream may be taken, by the same rules over every transport
 	 * (DecideStreamAdmission()); a refusal is logged here. @a dial: a uTP SYN or a QUIC Initial,
-	 * before the stream exists, whose refusals are logged at most once a minute. @a halfOpen: uTP
-	 * streams waiting for their first data.
+	 * before the stream exists, the only stage that asks who may dial; its refusals are logged at
+	 * most once a minute. @a halfOpen: uTP streams waiting for their first data.
 	 */
 	EStreamAdmission AdmitInbound(EStreamTransport transport,
 		const CNetworkAddress &address,

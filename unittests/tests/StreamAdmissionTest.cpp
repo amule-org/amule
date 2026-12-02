@@ -78,7 +78,8 @@ TEST(StreamAdmission, DecisionTable)
 		facts.usableAddress = false;
 		facts.filtered = true;
 		facts.banned = true;
-		rows.push_back({ "shutdown outranks every other reason", facts, EStreamAdmission::ShuttingDown });
+		rows.push_back(
+			{ "shutdown outranks every other reason", facts, EStreamAdmission::ShuttingDown });
 	}
 	{
 		// A dial no rendezvous asked for spends no limit, and counts in no limit's statistics.
@@ -87,7 +88,8 @@ TEST(StreamAdmission, DecisionTable)
 		facts.tooManySockets = true;
 		facts.halfOpen = kMaxHalfOpenUtpStreams;
 		facts.filtered = true;
-		rows.push_back({ "a stranger's dial outranks the limits", facts, EStreamAdmission::NotNatTPeer });
+		rows.push_back(
+			{ "a stranger's dial outranks the limits", facts, EStreamAdmission::NotNatTPeer });
 	}
 	{
 		SStreamAdmissionFacts facts;
@@ -111,7 +113,8 @@ TEST(StreamAdmission, DecisionTable)
 		SStreamAdmissionFacts facts;
 		facts.usableAddress = false;
 		facts.filtered = true;
-		rows.push_back({ "an address the transport cannot carry", facts, EStreamAdmission::NoAddress });
+		rows.push_back(
+			{ "an address the transport cannot carry", facts, EStreamAdmission::NoAddress });
 	}
 	{
 		// The reason reaches the log, so the order is observable.
