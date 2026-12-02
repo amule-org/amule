@@ -230,9 +230,9 @@ public:
 	bool IsExpectedNatTPeer(uint32_t ip, uint16_t port) const;
 	//! Who may open a uTP or QUIC stream to us: an IP a rendezvous named in the last 3 min, at any
 	//! port; anyone while our own NAT callback request waits for its dial (AwaitNatCallbackDial());
-	//! anyone while a type 6 record of ours that invites a dial may still be stored
-	//! (NoteDirectNatTInvitation()).
-	bool AdmitsNatTDial(uint32_t ip) const;
+	//! anyone while we are type 6 with NAT-T bits (InvitesDirectNatTDial()), and while such a record
+	//! of ours may still be stored (NoteDirectNatTInvitation()).
+	bool AdmitsNatTDial(uint32_t ip);
 	//! Who opened a stream accepted from @a ip, an expected peer: the latest rendezvous with it.
 	EConnectionOpener RendezvousStreamOpener(uint32_t ip) const;
 	//! Marks an accepted uTP or QUIC stream as its rendezvous's own, when one announced the endpoint.

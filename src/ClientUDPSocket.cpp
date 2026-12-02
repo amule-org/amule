@@ -162,11 +162,16 @@ bool CClientUDPSocket::IsExpectedNatTPeer(uint32_t ip, uint16_t port) const
 #endif
 }
 
-bool CClientUDPSocket::AdmitsNatTDial(uint32_t ip) const
+bool CClientUDPSocket::AdmitsNatTDial(uint32_t ip)
 {
 	const uint64_t now = ::GetTickCount64();
-	return m_natTDialPeers.Admits(ip, now) || now < m_natCallbackDialUntil ||
-	       now < m_directNatTInvitedUntil;
+	if (m_natTDialPeers.Admits(ip, now) || now < m_natCallbackDialUntil ||
+		now < m_directNatTInvitedUntil) {
+		return true;
+	}
+	// Type 6 now: a record from before a restart may be stored, and our next store may be hours away.
+	const EKadSourcePublish mode = DecideKadSourcePublish(CSharedFileList::CurrentKadIPv4PublishFacts());
+	return InvitesDirectNatTDial(mode, KadSourceConnectOptions(mode, 0, ServedNatTTransports()));
 }
 
 void CClientUDPSocket::MarkRendezvousStream(CClientTCPSocket &socket, uint32_t ip, uint16_t port) const
@@ -641,8 +646,10 @@ void CClientUDPSocket::AwaitNatCallbackDial()
 
 void CClientUDPSocket::NoteDirectNatTInvitation()
 {
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 	// Our record outlives the state that published it: its storers keep it until they expire it.
 	m_directNatTInvitedUntil = ::GetTickCount64() + SEC2MS(static_cast<uint64_t>(KADEMLIAREPUBLISHTIMES));
+#endif
 }
 
 bool CClientUDPSocket::Rebind(const amuleIPV4Address &address)

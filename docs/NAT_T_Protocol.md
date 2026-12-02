@@ -270,12 +270,14 @@ a peer we expect:
   30 s again: a request to our own server goes up to five times, 5 s apart, so it keeps
   the window open up to 50 s. A LowID node that keeps asking for NAT callbacks takes any
   dial while it does; a HighID node never asks;
-- anyone, while a type 6 record we published with NAT-T transports may still be stored
-  (`InvitesDirectNatTDial()` in [`src/KadPublishPolicy.h`](../src/KadPublishPolicy.h)): a
-  firewalled eMuleAI dials such a source directly, with no `0x95` (`OP_DIRECTCALLBACKREQ`)
-  first. The nodes that store the record keep it 5 h (`KADEMLIAREPUBLISHTIMES`), whatever
-  we become, so the invitation lasts up to 5 h after we leave type 6: after we turn
-  HighID, or after Kad stops or our UDP check expires while UDP is still open.
+- anyone, while we are type 6 with NAT-T transports, and while a type 6 record we sent
+  with them may still be stored (`InvitesDirectNatTDial()` in
+  [`src/KadPublishPolicy.h`](../src/KadPublishPolicy.h)): a firewalled eMuleAI dials such
+  a source directly, with no `0x95` (`OP_DIRECTCALLBACKREQ`) first. The nodes that store
+  the record keep it 5 h (`KADEMLIAREPUBLISHTIMES`), whatever we become, so the invitation
+  lasts up to 5 h after we leave type 6: after we turn HighID, or after Kad stops or our
+  UDP check expires while UDP is still open. A restart forgets the records sent before it,
+  so after one we take these dials only while we are type 6.
 
 Anything else is dropped without an answer: no uTP reset, which eMuleAI would answer with
 another dial at once, and no QUIC Retry. Each SYN or Initial is judged on its own, so a
