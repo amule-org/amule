@@ -13,7 +13,7 @@
 #define AMULE_SESSION_TRAFFIC_STATS_H
 
 // The statistics tree splits payload by session only in builds that have a figure to fill: IPv6
-// data, or LowID to LowID data, which needs server-coordinated NAT traversal over uTP.
+// data, or LowID to LowID data, which needs NAT traversal over uTP or QUIC.
 #if defined(ENABLE_IPV6) || defined(AMULE_NAT_TRAVERSAL)
 #define AMULE_SESSION_TRAFFIC_STATS
 #endif

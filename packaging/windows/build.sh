@@ -166,7 +166,8 @@ build() {
         -DENABLE_IP2COUNTRY=YES \
         -DENABLE_UTP=YES \
         -DENABLE_QUIC=YES \
-        -DENABLE_NAT_TRAVERSAL=YES
+        -DENABLE_NAT_TRAVERSAL=YES \
+        -DENABLE_IPV6=YES
 
     echo "==> Building"
     cmake --build "${BUILD_DIR}" -j"$(nproc)"

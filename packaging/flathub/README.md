@@ -41,8 +41,8 @@ and localised:
 
 Every other module is identical between the two files (they were already
 archive + sha256 pinned), with one exception until the next tag bump: the
-template has an `ngtcp2` module and turns `ENABLE_UTP`, `ENABLE_QUIC` and
-`ENABLE_NAT_TRAVERSAL` on. aMule 3.2.0, which this manifest builds, does not
+template has an `ngtcp2` module and turns `ENABLE_UTP`, `ENABLE_QUIC`,
+`ENABLE_NAT_TRAVERSAL` and `ENABLE_IPV6` on. aMule 3.2.0, which this manifest builds, does not
 ship them, so the tag bump that does adds the module and the flags here.
 
 ## Submission flow

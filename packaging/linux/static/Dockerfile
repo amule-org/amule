@@ -183,6 +183,7 @@ RUN export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:/usr/lib/pkgconfig \
         -DENABLE_UTP=ON \
         -DENABLE_QUIC=ON \
         -DENABLE_NAT_TRAVERSAL=ON \
+        -DENABLE_IPV6=ON \
         -DwxWidgets_USE_STATIC=ON \
         -DwxWidgets_CONFIG_EXECUTABLE=/usr/local/bin/wx-config \
         -DZLIB_USE_STATIC_LIBS=ON \
