@@ -99,6 +99,9 @@ public:
 	//! We sent a server a NAT callback request (0xA6): its target dials us, perhaps before we are
 	//! told who it is, so AdmitsNatTDial() takes any dial for a while.
 	void AwaitNatCallbackDial();
+	//! We sent a Kad node a type 6 record that invites a direct uTP or QUIC dial
+	//! (InvitesDirectNatTDial()): AdmitsNatTDial() takes any dial for as long as the node keeps it.
+	void NoteDirectNatTInvitation();
 	//! A 0xA0 (rendezvous) our own Kad buddy forwarded in OP_REASKCALLBACKTCP, from the requester
 	//! the buddy saw at @a ip (network order) and @a udpPort. @a body starts at the all-zero file
 	//! hash. Counted under buddy.own.rendezvous in every build; only a build with the punch schedule
@@ -227,8 +230,9 @@ public:
 	bool IsExpectedNatTPeer(uint32_t ip, uint16_t port) const;
 	//! Who may open a uTP or QUIC stream to us: an IP a rendezvous named in the last 3 min, at any
 	//! port; anyone while our own NAT callback request waits for its dial (AwaitNatCallbackDial());
-	//! anyone while our type 6 record invites a dial without asking (InvitesDirectNatTDial()).
-	bool AdmitsNatTDial(uint32_t ip);
+	//! anyone while a type 6 record of ours that invites a dial may still be stored
+	//! (NoteDirectNatTInvitation()).
+	bool AdmitsNatTDial(uint32_t ip) const;
 	//! Who opened a stream accepted from @a ip, an expected peer: the latest rendezvous with it.
 	EConnectionOpener RendezvousStreamOpener(uint32_t ip) const;
 	//! Marks an accepted uTP or QUIC stream as its rendezvous's own, when one announced the endpoint.
@@ -400,6 +404,7 @@ private:
 	uint32_t m_serverSeenUdpIP = 0;
 	NatKeyFrame::CNatTDialPeers m_natTDialPeers{ 256, NatKeyFrame::kNatTDialWindowMs };
 	uint64_t m_natCallbackDialUntil = 0;
+	uint64_t m_directNatTInvitedUntil = 0;
 #ifdef AMULE_UTP_TRANSPORT
 	ServerSeenUdpPort m_serverSeenUdpPort;
 #endif

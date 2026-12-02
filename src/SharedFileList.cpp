@@ -1959,21 +1959,15 @@ void CSharedFileList::ProcessED2K(bool acceleratedOnly)
 	}
 }
 
-SKadPublishFacts CSharedFileList::CurrentKadIPv4PublishFacts()
+SKadPublishFacts CSharedFileList::CurrentKadPublishFacts()
 {
 	SKadPublishFacts facts;
 	facts.firewalled = theApp->IsFirewalled();
-	facts.directCallback = facts.firewalled && Kademlia::CKademlia::IsRunning() &&
-			       Kademlia::DirectCallbackAvailable(facts.firewalled,
-				       Kademlia::CUDPFirewallTester::IsFirewalledUDP(true),
-				       Kademlia::CUDPFirewallTester::IsVerified());
-	return facts;
-}
-
-SKadPublishFacts CSharedFileList::CurrentKadPublishFacts()
-{
-	SKadPublishFacts facts = CurrentKadIPv4PublishFacts();
 	if (facts.firewalled) {
+		facts.directCallback = Kademlia::CKademlia::IsRunning() &&
+				       Kademlia::DirectCallbackAvailable(facts.firewalled,
+					       Kademlia::CUDPFirewallTester::IsFirewalledUDP(true),
+					       Kademlia::CUDPFirewallTester::IsVerified());
 		facts.hasBuddy = theApp->clientlist->GetBuddyStatus() == Connected &&
 				 theApp->clientlist->GetBuddy() != nullptr;
 #ifdef ENABLE_IPV6

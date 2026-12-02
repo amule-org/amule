@@ -33,7 +33,8 @@
 #include <protocol/ed2k/Client2Client/UDP.h>
 #include <protocol/kad2/Client2Client/UDP.h>
 #include <common/EventIDs.h>
-#include <common/Format.h> // Needed for CFormat
+#include <common/Format.h>          // Needed for CFormat
+#include <protocol/kad/Constants.h> // Needed for KADEMLIAREPUBLISHTIMES
 
 #include "Preferences.h"          // Needed for CPreferences
 #include "PartFile.h"             // Needed for CPartFile
@@ -161,11 +162,11 @@ bool CClientUDPSocket::IsExpectedNatTPeer(uint32_t ip, uint16_t port) const
 #endif
 }
 
-bool CClientUDPSocket::AdmitsNatTDial(uint32_t ip)
+bool CClientUDPSocket::AdmitsNatTDial(uint32_t ip) const
 {
 	const uint64_t now = ::GetTickCount64();
 	return m_natTDialPeers.Admits(ip, now) || now < m_natCallbackDialUntil ||
-	       InvitesDirectNatTDial(CSharedFileList::CurrentKadIPv4PublishFacts(), ServedNatTTransports());
+	       now < m_directNatTInvitedUntil;
 }
 
 void CClientUDPSocket::MarkRendezvousStream(CClientTCPSocket &socket, uint32_t ip, uint16_t port) const
@@ -636,6 +637,12 @@ void CClientUDPSocket::AwaitNatCallbackDial()
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 	m_natCallbackDialUntil = ::GetTickCount64() + NatKeyFrame::kNatCallbackDialWaitMs;
 #endif
+}
+
+void CClientUDPSocket::NoteDirectNatTInvitation()
+{
+	// Our record outlives the state that published it: its storers keep it until they expire it.
+	m_directNatTInvitedUntil = ::GetTickCount64() + SEC2MS(static_cast<uint64_t>(KADEMLIAREPUBLISHTIMES));
 }
 
 bool CClientUDPSocket::Rebind(const amuleIPV4Address &address)

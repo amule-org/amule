@@ -205,8 +205,6 @@ public:
 	void SaveKeywordPublishTimes();
 	//! The publish gate, PublishSrc() and StorePacket() all decide from these facts.
 	static SKadPublishFacts CurrentKadPublishFacts();
-	//! Firewalled and direct callback only: cheap, and enough to decide type 6.
-	static SKadPublishFacts CurrentKadIPv4PublishFacts();
 	//! How a source published now reaches us; only a buddy publish names a buddy.
 	struct SKadSourceRoute
 	{

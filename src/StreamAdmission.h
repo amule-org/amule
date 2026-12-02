@@ -53,8 +53,8 @@ constexpr std::size_t kMaxHalfOpenUtpStreams = 8;
 struct SStreamAdmissionFacts
 {
 	bool running = true;
-	//! For a uTP SYN or QUIC Initial: a rendezvous announced the sender, or our type 6 record invites
-	//! its dial. True for the stream its dial opened, and for TCP, whose listener HighID peers reach.
+	//! For a uTP SYN or QUIC Initial: a rendezvous announced the sender, or a type 6 record of ours may
+	//! still invite its dial. True for the stream its dial opened, and for TCP, which HighID peers reach.
 	bool natTDialAllowed = true;
 	bool tooManySockets = false;
 	//! uTP streams waiting for their first data; 0 where nothing is held before it.
