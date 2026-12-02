@@ -1418,6 +1418,33 @@ TEST(NatServerHolePunch, EachPunchDueNamesThePathThatStartedItsSchedule)
 	}
 }
 
+TEST(NatServerHolePunch, EachPunchDueCarriesTheCryptHashItsScheduleStartedWith)
+{
+	PunchScheduleSet schedules;
+	const IPv4 keyed{ { 192, 0, 2, 1 } };
+	const IPv4 plain{ { 192, 0, 2, 2 } };
+	Hash hash{};
+	hash[0] = 0x42;
+	schedules.Start(keyed, 4'662, 1'000, RendezvousPath::ServerPunch, hash, {}, false, hash);
+	schedules.Start(plain, 4'662, 1'000, RendezvousPath::ServerPunch, hash);
+	const std::vector<PunchDue> due = TakeDue(schedules, 1'500);
+	ASSERT_FALSE(due.empty());
+	for (const PunchDue &one : due) {
+		ASSERT_TRUE(
+			one.cryptHash == (one.peerIP == keyed ? std::optional<Hash>(hash) : std::nullopt));
+	}
+}
+
+TEST(NatServerHolePunch, AVouchedPeerKeysPacketsOnlyWithItsCryptSupportBit)
+{
+	Hash hash{};
+	hash[15] = 1;
+	ASSERT_TRUE((VouchedPeer{ hash, 0x01 }.CryptHash() == hash));
+	ASSERT_FALSE((VouchedPeer{ hash, 0x06 }.CryptHash().has_value()));
+	ASSERT_FALSE((VouchedPeer{ hash, std::nullopt }.CryptHash().has_value()));
+	ASSERT_FALSE((VouchedPeer{ Hash{}, 0x01 }.CryptHash().has_value()));
+}
+
 TEST(NatServerHolePunch, SeparateSweepBudgetsDoNotSpendEachOther)
 {
 	SweepBudget server;

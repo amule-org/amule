@@ -16,6 +16,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <optional>
 
 enum class EUdpSendForm
 {
@@ -43,6 +44,19 @@ inline bool ObfuscateQueuedPacket(bool requested,
 		return false;
 	}
 	return kad || clientCryptLayerSupported;
+}
+
+/**
+ * The hash that keys client UDP to a peer: its user hash when its crypt options, as eD2k and Kad carry
+ * them, have the support bit (0x01). None sends plain.
+ */
+inline std::optional<std::array<std::uint8_t, 16>> ClientCryptHash(
+	const std::array<std::uint8_t, 16> &userHash, std::uint8_t cryptOptions)
+{
+	if ((cryptOptions & 0x01) == 0 || userHash == std::array<std::uint8_t, 16>{}) {
+		return std::nullopt;
+	}
+	return userHash;
 }
 
 /**
@@ -106,9 +120,10 @@ private:
 };
 
 /**
- * Whether a transport frame (uTP, or QUIC with a key) must leave obfuscated. As the RC4 layer does on
- * TCP, "require" holds for the whole stream: a frame with no key IP, neither its stream's
- * (CVerifiedStreamKeyIPs) nor ours, is dropped, and the transport sends it again later, never plain.
+ * Whether a uTP frame must leave obfuscated. As the RC4 layer does on TCP, "require" holds for the
+ * whole stream: a frame with no key IP, neither its stream's (CVerifiedStreamKeyIPs) nor ours, is
+ * dropped, and the transport sends it again later, never plain. A QUIC datagram is never plain under
+ * "require", with or without a key.
  */
 inline bool TransportFrameRequiresObfuscation(bool encrypt, bool haveCryptTarget, bool cryptLayerRequired)
 {

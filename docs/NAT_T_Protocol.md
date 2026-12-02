@@ -116,8 +116,10 @@ A CAPS or CAPS_ACK datagram is:
 The type byte is `0x02` (`OP_NATT_FRAME_CAPS`) for CAPS and `0x03`
 (`OP_NATT_FRAME_CAPS_ACK`) for CAPS_ACK. The EAQC payload is exactly 54 bytes.
 CAPS is obfuscated with the dialled peer's hash and CAPS_ACK with the sender
-hash from CAPS, when the sender has a public IP, UDP obfuscation is enabled and
-that hash is not all zero.
+hash from CAPS, when the sender has a key IP toward the peer (see
+[Split TCP and UDP exit](#split-tcp-and-udp-exit)), UDP obfuscation is enabled
+and that hash is not all zero. Otherwise it goes plain, except under "require
+obfuscation", where it is not sent.
 `0xB2` is a reserved UDP protocol byte, not an eD2k opcode; the type byte
 selects the frame. The constants are defined in
 [`src/include/protocol/Protocols.h`](../src/include/protocol/Protocols.h).
@@ -296,7 +298,8 @@ What aMule does with it, in QUIC builds:
   packet is preceded by aMule's own key frame, at most one per endpoint every 10 s. aMule sends its
   key frame only where it can itself be obfuscated; eMuleAI
   also sends it in the clear when it has no key, which exposes the sender's user hash to anyone on the
-  path. With either prerequisite unavailable, datagrams go plain and no key frame is sent.
+  path. With either prerequisite unavailable, datagrams go plain and no key frame is sent. Under
+  "require obfuscation", a datagram that cannot be obfuscated is dropped instead, never sent plain.
 - **Receiving.** A key frame is honoured only from an endpoint a rendezvous announced (the
   ed2k-server `0x61` (`OP_LOWID_HOLEPUNCH_INFO`), the cross-server `0xA7` answer or the
   forwarded NAT callback) in the last 30 s, and only when that rendezvous did not provide a peer hash.
@@ -313,8 +316,8 @@ What aMule does with it, in QUIC builds:
 
 The datagram's own TLS 1.3 protection does not depend on this layer. It only hides the Initial and its
 ALPN from the path. eMuleAI does not require it: its QUIC receiver drops a frame only when no session
-matches. CAPS and CAPS_ACK are obfuscated with the recipient hash when the public-IP and obfuscation
-prerequisites are met.
+matches. CAPS and CAPS_ACK are obfuscated with the recipient hash under the same prerequisites (see
+[Datagram envelope](#datagram-envelope)).
 
 In uTP builds, key frames shorten the plaintext start of a uTP stream. A stream used to send its SYN,
 SYN-ACK, hello and early STATEs in the clear, because its crypt parameters were set only at the hello.
@@ -565,6 +568,15 @@ It applies to the `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) above, to the cross-server 
 [NAT callback](#nat-callback-eserver-1715) and of a
 [Kad buddy rendezvous](#kad-buddy-rendezvous). The wire format is unchanged: an empty `0xA1`
 (`OP_HOLEPUNCH`) under `0xC5` (`OP_EMULEPROT`) to the given UDP port.
+
+A punch is obfuscated as any client UDP packet is, with the peer's user hash, when the rendezvous
+names the peer, its crypt options say it supports obfuscation (`0x01`), and aMule has a key IP toward
+it (see [Split TCP and UDP exit](#split-tcp-and-udp-exit)). The crypt options come from the `0x61`,
+the cross-server `0xA7` answer, the forwarded NAT callback, the `0xA0` a buddy forwards, the `0x95`
+(`OP_DIRECTCALLBACKREQ`) of a direct request, or the Kad source we ask for. Otherwise the punch goes
+plain. Under "require obfuscation", no schedule starts for a peer that does not support obfuscation,
+and a punch that cannot be obfuscated is dropped. eMuleAI and eMuleQt decrypt a datagram before they
+read its opcode, so both take an obfuscated punch.
 `CClientUDPSocket::StartPunchSchedule()` sends the first; `SendDuePunches()` sends
 the rest from the core timer and from a punch timer (`ID_PUNCH_TIMER_EVENT`, every 25 ms). The punch
 timer runs only while a punch is owed sooner than the next core tick (`CFineTick`, as QUIC's fine
@@ -1052,8 +1064,11 @@ carried in `OP_REASKCALLBACKUDP` (`0x94`), to the node it serves.
   (`CONNECT_OPT_NATT_ENDPOINT_HINT`) in the connect options of its `0xA0`. Once
   the `0xA0` is forwarded, the buddy sends the requester `OP_NATT_ENDPOINT_HINT`
   (`0xAA`, 56 bytes: `<version 1><target hash 16><buddy ID 16><file hash 16>
-  <IPv4 4><UDP port 2><connect options 1>`) and one `OP_HOLEPUNCH` (`0xA1`),
-  plain, as eMuleAI and eMuleQt do. The endpoint is the served node's IPv4 with
+  <IPv4 4><UDP port 2><connect options 1>`) and one `OP_HOLEPUNCH` (`0xA1`).
+  Both are obfuscated with the requester's hash when its `0xA0` connect options
+  have `0x01` and aMule has a key IP toward it; otherwise they go plain, as
+  eMuleAI and eMuleQt send theirs, and under "require obfuscation" they are not
+  sent. The endpoint is the served node's IPv4 with
   the UDP port its `0x51` or its last refresh came from: a NAT keeps that
   outside port for every destination, and the hello's Kad port is the inside
   one, so it is only the fallback. The options are the node's crypt bits and the
@@ -1192,7 +1207,8 @@ says. Before this, a firewalled aMule did not try such a source at all.
   our public IPv4 or zeros while we do not know it, so the extension block of
   ModderMule/emule-qt#265 can follow it; the hint is 2 (QUIC) when we serve
   QUIC, else 1 (uTP). It is sent up to three times, 5 s apart, until the source
-  punches back.
+  punches back. It stays plain under "require obfuscation" too: the Kad record
+  names the buddy's ID, not the user hash that would key it.
 - **Dial.** On the source's first punch it dials the endpoint the punch came
   from, through the dial the server paths use (QUIC when CAPS confirms it, else
   uTP). Without a punch within 3 s it dials the source's endpoints itself, as

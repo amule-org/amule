@@ -66,6 +66,17 @@ TEST(UdpObfuscationPolicy, APacketWithNoKeyMaterialIsSentPlain)
 	ASSERT_FALSE(ObfuscateQueuedPacket(false, true, true, kReceiverKey, true));
 }
 
+TEST(UdpObfuscationPolicy, APeerHashKeysOnlyAPeerThatSupportsTheCryptLayer)
+{
+	std::array<std::uint8_t, 16> hash{};
+	ASSERT_FALSE(ClientCryptHash(hash, 0x01).has_value());
+	hash[15] = 1;
+	ASSERT_TRUE(ClientCryptHash(hash, 0x01) == hash);
+	ASSERT_TRUE(ClientCryptHash(hash, 0x07) == hash);
+	ASSERT_FALSE(ClientCryptHash(hash, 0x00).has_value());
+	ASSERT_FALSE(ClientCryptHash(hash, 0x06).has_value());
+}
+
 TEST(UdpObfuscationPolicy, TheClientKeyTakesThePerPeerKeyIPFirst)
 {
 	ASSERT_EQUALS(kKeyIP, ClientUdpKeyIP(kKeyIP, kPublicIP));

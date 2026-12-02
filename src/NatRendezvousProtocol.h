@@ -327,12 +327,15 @@ public:
 		std::uint16_t requesterPort;
 		EndpointHint hint;
 		std::uint64_t at;
+		//! The requester's hash when it takes obfuscated packets.
+		std::optional<UserHash> requesterCryptHash;
 	};
 
 	void Record(std::uint32_t requesterIP,
 		std::uint16_t requesterPort,
 		const EndpointHint &hint,
-		std::uint64_t now)
+		std::uint64_t now,
+		const std::optional<UserHash> &requesterCryptHash = std::nullopt)
 	{
 		Prune(now);
 		m_sent.erase(std::remove_if(m_sent.begin(),
@@ -346,7 +349,7 @@ public:
 		if (m_sent.size() >= kMaxSentEndpointHints) {
 			m_sent.pop_front();
 		}
-		m_sent.push_back({ requesterIP, requesterPort, hint, now });
+		m_sent.push_back({ requesterIP, requesterPort, hint, now, requesterCryptHash });
 	}
 
 	//! The hints for @a target still in the window whose port was not @a udpPort, now at it.

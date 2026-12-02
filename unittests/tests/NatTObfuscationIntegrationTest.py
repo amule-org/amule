@@ -11,7 +11,7 @@ cases, by the crypt options the 0x61 gives the peer and by whether the daemon re
 
 - peer supports, daemon supports: every punch is obfuscated.
 - peer does not: the punches are plain.
-- peer does not, daemon requires: no punch leaves.
+- peer does not, daemon requires: no punch leaves, and the daemon logs why.
 - peer supports, daemon requires: every punch is obfuscated.
 
 A peer that supports obfuscation then punches back, obfuscated and keyed with the daemon's hash.
@@ -135,6 +135,9 @@ def drive(binary, address, case):
         time.sleep(COLLECT_S)
         punches = peer.punches()
         result = {'case': case, 'punches': punches, 'forms': sorted(set(punches))}
+        if setup['punches'] is None:
+            # The 0x61 was read, and its schedule refused.
+            result['refused'] = f'No punches to {address}:{peer.udp_port}' in node.log()
         if setup['peer_crypt']:
             # Keyed with our address, which the daemon reads as the source.
             sent = len(peer.received)
@@ -153,7 +156,7 @@ def drive(binary, address, case):
 
 def check(setup, result):
     if setup['punches'] is None:
-        return not result['punches']
+        return not result['punches'] and result['refused']
     if result['forms'] != [setup['punches']]:
         return False
     if 'answered' not in result:

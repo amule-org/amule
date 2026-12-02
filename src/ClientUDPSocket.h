@@ -109,9 +109,12 @@ public:
 	//! transports in @a sharedTransports that we serve: no TCP dial-back. Counted under
 	//! natt.direct.served in every build; only a build with the punch schedule acts on it: it
 	//! expects the sender and punches its packet source, and the sender dials.
-	//! @a userHash points at the 16 bytes the sender claims.
-	void HandleDirectNatTCallback(
-		uint32 ip, uint16 udpPort, const uint8_t *userHash, uint8_t sharedTransports);
+	//! @a userHash points at the 16 bytes the sender claims; @a connectOptions is its options byte.
+	void HandleDirectNatTCallback(uint32 ip,
+		uint16 udpPort,
+		const uint8_t *userHash,
+		uint8_t connectOptions,
+		uint8_t sharedTransports);
 	const DirectNatT::SServedStats &DirectServedStats() const { return m_directServedStats; }
 	const DirectNatT::SRequestedStats &DirectRequestedStats() const { return m_directRequestedStats; }
 	//! A refresh moved @a served's UDP port: requesters we hinted it to in the last 3 s get the new
@@ -132,13 +135,15 @@ public:
 		bool kadRendezvous = false);
 	//! Starts the punch schedule for one peer and sends what is already due: the endpoint a 0x61, a
 	//! cross-server 0xA7 answer, a keepalive wake or a Kad rendezvous named, every 100 ms for 0.5 s,
-	//! then @a knownPorts and the port sweep one port per step (PunchScheduleSet). @a peerHash, when
-	//! the rendezvous vouched for one, lets the peer's hello end the schedule.
+	//! then @a knownPorts and the port sweep one port per step (PunchScheduleSet). The hash of
+	//! @a peer, when the rendezvous named one, lets the peer's hello end the schedule; its crypt
+	//! options decide how the punches leave (SendNatTPacket()). None starts under "require" when
+	//! they cannot be obfuscated.
 	void StartPunchSchedule(const NatPunch::IPv4 &peerIP,
 		uint16 udpPort,
 		uint64 now,
 		NatPunch::RendezvousPath path,
-		const std::optional<NatPunch::Hash> &peerHash,
+		const NatPunch::VouchedPeer &peer,
 		const std::vector<uint16> &knownPorts = {},
 		bool inheritedSweep = false);
 	//! PunchScheduleSet::TransferableSweep() of this endpoint's schedule, for a path that replaces it.
@@ -447,8 +452,21 @@ private:
 	// throttle would let a flood of one hide the other entirely.
 	CFrameLogThrottle m_utpMalformedFrameLog{ 60 * 1000 };
 
-	//! As a buddy: sends @a hint to the requester, plain as eMuleAI and eMuleQt send theirs.
-	void SendEndpointHint(uint32 ip, uint16 port, const NatRendezvous::EndpointHint &hint);
+	/**
+	 * A NAT-T packet to a peer, taking ownership: obfuscated with @a cryptHash, the peer's user hash
+	 * (ClientCryptHash()), when we can key it, else plain, and dropped under "require". False when
+	 * dropped now.
+	 */
+	bool SendNatTPacket(CPacket *packet,
+		uint32 ip,
+		uint16 port,
+		const std::optional<NatRendezvous::UserHash> &cryptHash);
+	void SendHolePunch(uint32 ip, uint16 port, const std::optional<NatRendezvous::UserHash> &cryptHash);
+	//! As a buddy: sends @a hint to the requester, keyed with @a requesterCryptHash.
+	void SendEndpointHint(uint32 ip,
+		uint16 port,
+		const NatRendezvous::EndpointHint &hint,
+		const std::optional<NatRendezvous::UserHash> &requesterCryptHash);
 	NatRendezvous::CSentEndpointHints m_sentEndpointHints;
 };
 
