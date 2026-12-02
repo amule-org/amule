@@ -479,6 +479,10 @@ public:
 	// A connected uTP stream that followed its peer's NAT to a new source port.
 	static void AddUtpStreamMove() { ++(*s_utpStreamMoves); }
 #endif
+#ifdef AMULE_QUIC_TRANSPORT
+	// A QUIC connection that followed its peer's NAT to a new source port.
+	static void AddQuicConnectionMove() { ++(*s_quicConnectionMoves); }
+#endif
 #ifdef ENABLE_IPV6
 	static void AddIPv6Event(EIPv6Event event) { ++(*s_ipv6Events[static_cast<std::size_t>(event)]); }
 #endif
@@ -736,6 +740,9 @@ private:
 #endif
 #ifdef AMULE_UTP_TRANSPORT
 	static CStatTreeItemNativeCounter *s_utpStreamMoves;
+#endif
+#ifdef AMULE_QUIC_TRANSPORT
+	static CStatTreeItemNativeCounter *s_quicConnectionMoves;
 #endif
 #ifdef ENABLE_IPV6
 	static CStatTreeItemCounter *s_ipv6Upload;

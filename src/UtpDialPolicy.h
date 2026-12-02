@@ -25,6 +25,8 @@
 #ifndef UTP_DIAL_POLICY_H
 #define UTP_DIAL_POLICY_H
 
+#include "NatPortMove.h" // Needed for CNatPortMoveLimiter
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -502,89 +504,6 @@ std::optional<std::size_t> FindUniqueUtpRepointCandidate(
 	return match;
 }
 
-/**
- * Bounds how often a stream may follow a NAT source-port change: one move per stream per ten seconds.
- * A stream keeps its slot for that window, so the fixed table is also the bound on how many streams
- * can move at once: a peer replaying source ports can neither grow it nor evict a live record, and a
- * full table refuses, which keeps the failure closed. Time is injected, so the bound is testable.
- */
-class UtpPortRepointLimiter
-{
-public:
-	static constexpr std::size_t MovesPerStream = 1;
-	static constexpr std::uint64_t WindowMs = 10'000;
-	static constexpr std::size_t MaxStreams = 16;
-
-	//! Records this stream's attempt and returns true, or returns false and records nothing.
-	bool TryAdmit(std::uint64_t streamId, std::uint64_t nowMs)
-	{
-		ExpireStreams(nowMs);
-		SStreamMoves *stream = FindStream(streamId);
-		if (stream == nullptr) {
-			stream = ReserveStream(streamId, nowMs);
-			if (stream == nullptr) {
-				return false;
-			}
-		}
-		if (stream->moves >= MovesPerStream) {
-			return false;
-		}
-		++stream->moves;
-		return true;
-	}
-
-private:
-	struct SStreamMoves
-	{
-		std::uint64_t id = 0;
-		std::uint64_t windowStart = 0;
-		std::size_t moves = 0;
-		bool used = false;
-	};
-
-	SStreamMoves *FindStream(std::uint64_t streamId)
-	{
-		for (auto &stream : m_streams) {
-			if (stream.used && stream.id == streamId) {
-				return &stream;
-			}
-		}
-		return nullptr;
-	}
-
-	//! A free slot for a stream that has not moved inside the window, or none at all.
-	SStreamMoves *ReserveStream(std::uint64_t streamId, std::uint64_t nowMs)
-	{
-		for (auto &stream : m_streams) {
-			if (stream.used) {
-				continue;
-			}
-			stream = SStreamMoves{};
-			stream.used = true;
-			stream.id = streamId;
-			stream.windowStart = nowMs;
-			return &stream;
-		}
-		return nullptr;
-	}
-
-	void ExpireStreams(std::uint64_t nowMs)
-	{
-		for (auto &stream : m_streams) {
-			if (stream.used && IsExpired(stream.windowStart, nowMs)) {
-				stream = SStreamMoves{};
-			}
-		}
-	}
-
-	static bool IsExpired(std::uint64_t sinceMs, std::uint64_t nowMs)
-	{
-		return nowMs >= sinceMs && nowMs - sinceMs >= WindowMs;
-	}
-
-	std::array<SStreamMoves, MaxStreams> m_streams{};
-};
-
 //! How far a frame's sequence number may sit from the peer's last one, in either direction, and still
 //! be that stream's. Mirrors libutp's own receive bound (REORDER_BUFFER_MAX_SIZE, utp_internal.cpp:55,
 //! enforced at :1894-1907): anything further apart is not a packet this connection could have in
@@ -688,7 +607,7 @@ inline bool IsUtpAbandonedPort(std::uint16_t observedPort,
 	if (abandonedPort == 0 || observedPort != abandonedPort) {
 		return false;
 	}
-	return nowMs < abandonedAtMs || nowMs - abandonedAtMs < UtpPortRepointLimiter::WindowMs;
+	return nowMs < abandonedAtMs || nowMs - abandonedAtMs < CNatPortMoveLimiter::WindowMs;
 }
 
 //! The base uTP header fields a move decision needs, read off the wire by ReadUtpWireHeader()

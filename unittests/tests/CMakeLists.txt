@@ -3769,6 +3769,18 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
 						RESOURCE_LOCK private_ipv4_server_punch)
 			endif ()
+			if (ENABLE_QUIC)
+				foreach (rebinding uploader_moves downloader_moves)
+					add_test (NAME QuicRebindingIntegrationTest-${rebinding}
+						COMMAND ${Python3_EXECUTABLE}
+							${CMAKE_CURRENT_SOURCE_DIR}/QuicRebindingIntegrationTest.py
+							$<TARGET_FILE:amuled> ${rebinding}
+					)
+					set_tests_properties (QuicRebindingIntegrationTest-${rebinding}
+						PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
+							RESOURCE_LOCK private_ipv4_server_punch)
+				endforeach ()
+			endif ()
 		endif ()
 		if (ENABLE_IPV6)
 			add_test (NAME ServerIPv6CallbackIntegrationTest
@@ -4508,11 +4520,13 @@ foreach (long_test IN ITEMS
 		set_tests_properties (${long_test_name} PROPERTIES COST ${long_test_seconds})
 	endif ()
 endforeach ()
-# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 280 s
+# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 325 s
 # in all, so each one's COST is the time left in that chain from its start: the chain starts first.
 foreach (chain_test IN ITEMS
-	CrossedDialIntegrationTest-utp:278
-	CrossedDialIntegrationTest-quic:191
+	CrossedDialIntegrationTest-utp:326
+	CrossedDialIntegrationTest-quic:238
+	QuicRebindingIntegrationTest-uploader_moves:151
+	QuicRebindingIntegrationTest-downloader_moves:127
 	NatTFallbackIntegrationTest-utp_to_quic:103
 	NatTFallbackIntegrationTest-quic_to_utp:74
 	NatTFallbackIntegrationTest-caps_moves_to_quic:56

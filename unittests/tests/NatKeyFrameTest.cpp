@@ -138,6 +138,21 @@ TEST(NatKeyFrame, AZeroCapacityCacheLearnsNothing)
 	ASSERT_FALSE(cache.Lookup(1, 1, 0).has_value());
 }
 
+TEST(NatKeyFrame, AFollowedPeerKeepsItsHashAndItsAuthorityOnTheNewPort)
+{
+	CPeerKeyCache cache(8, kPeerKeyIdleMs);
+	cache.LearnVouched(0x01020304, 4662, MakeHash(1), 0);
+	ASSERT_TRUE(cache.Follow(0x01020304, 4662, 5000, 100));
+	const auto followed = cache.Lookup(0x01020304, 5000, 100);
+	ASSERT_TRUE(followed.has_value() && *followed == MakeHash(1));
+	// Still server-vouched there: a key frame cannot replace it.
+	ASSERT_FALSE(cache.LearnAnnounced(0x01020304, 5000, MakeHash(2), 200));
+	// Nothing to follow from an unknown or an expired endpoint.
+	ASSERT_FALSE(cache.Follow(0x01020304, 4663, 6000, 200));
+	ASSERT_FALSE(cache.Follow(0x01020304, 4662, 6000, 100 + kPeerKeyIdleMs));
+	ASSERT_FALSE(cache.Lookup(0x01020304, 6000, 100 + kPeerKeyIdleMs).has_value());
+}
+
 TEST(NatKeyFrame, ANamedIPMayDialFromAnyPortForTheWholeWindow)
 {
 	CNatTDialPeers peers(8, kNatTDialWindowMs);

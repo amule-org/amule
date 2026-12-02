@@ -71,6 +71,11 @@ struct FakeConnection : IQuicConnection
 		return accepted;
 	}
 
+	EQuicReadProof proof = EQuicReadProof::None;
+	EQuicReadProof LastReadProof() const override { return proof; }
+	uint16_t movedTo = 0;
+	void MoveTo(const CNetworkAddress &, uint16_t port) override { movedTo = port; }
+
 	bool IsClosed() const override { return closed; }
 
 	std::vector<std::string> issuedCids;
@@ -717,4 +722,176 @@ TEST(QuicContext, FullTableRefusesOutboundBeforeCreatingHandshake)
 	ASSERT_TRUE(!context.Dial(PeerNumber(CQuicContext::kMaxConnections + 1), 4662, kPeerIdentity, 0));
 	ASSERT_EQUALS(0u, factory.outboundCalls);
 	ASSERT_EQUALS(CQuicContext::kMaxConnections, context.ConnectionCount());
+}
+
+namespace
+{
+struct SMove
+{
+	uint16_t oldPort;
+	uint16_t newPort;
+	EQuicReadProof proof;
+};
+
+//! A connection from kPeer:@p port that issued the one-byte connection ID @p cid, opened at @p nowMs.
+FakeConnection *OpenWithCid(
+	FakeFactory &factory, CQuicContext &context, uint8_t cid, uint16_t port, uint64_t nowMs)
+{
+	auto connection = std::make_unique<FakeConnection>();
+	connection->issuedCids = { std::string(1, static_cast<char>(cid)) };
+	factory.next = std::move(connection);
+	auto initial = Initial(cid);
+	if (!context.ProcessDatagram(initial.data(), initial.size(), kPeer, port, nowMs)) {
+		return nullptr;
+	}
+	return factory.created.back();
+}
+
+std::vector<uint8_t> ShortPacketFor(uint8_t cid)
+{
+	return { 0x40, cid, 0x99 };
+}
+
+bool Send(CQuicContext &context,
+	const std::vector<uint8_t> &packet,
+	uint16_t port,
+	uint64_t nowMs,
+	const CNetworkAddress &from = kPeer)
+{
+	return context.ProcessDatagram(packet.data(), packet.size(), from, port, nowMs);
+}
+} // namespace
+
+TEST(QuicContext, MoveDecisionTable)
+{
+	SQuicMoveFacts facts;
+	ASSERT_TRUE(DecideQuicMove(facts) == EQuicMove::Unproven);
+	facts.proof = EQuicReadProof::Progress;
+	ASSERT_TRUE(DecideQuicMove(facts) == EQuicMove::Move);
+	// A datagram that only decrypted may be a replay.
+	facts.proof = EQuicReadProof::Authenticated;
+	facts.sinceOldPortHeardMs = kQuicSilentPortMs - 1;
+	ASSERT_TRUE(DecideQuicMove(facts) == EQuicMove::OldPortHeard);
+	facts.sinceOldPortHeardMs = kQuicSilentPortMs;
+	ASSERT_TRUE(DecideQuicMove(facts) == EQuicMove::Move);
+	// Silence never stands in for proof.
+	facts.proof = EQuicReadProof::None;
+	ASSERT_TRUE(DecideQuicMove(facts) == EQuicMove::Unproven);
+}
+
+TEST(QuicContext, AConnectionFollowsItsPeerToANewPortOnFreshData)
+{
+	FakeFactory factory;
+	CQuicContext context(&factory);
+	std::vector<SMove> moves;
+	context.SetMoveObserver([&](const CNetworkAddress &address,
+					uint16_t oldPort,
+					uint16_t newPort,
+					EQuicReadProof proof) {
+		ASSERT_TRUE(address == kPeer);
+		moves.push_back({ oldPort, newPort, proof });
+	});
+	FakeConnection *connection = OpenWithCid(factory, context, 0x5a, 4662, 0);
+	ASSERT_TRUE(connection != nullptr);
+	connection->proof = EQuicReadProof::Progress;
+
+	ASSERT_TRUE(Send(context, ShortPacketFor(0x5a), 5000, 100));
+	ASSERT_EQUALS(2u, connection->calls);
+	ASSERT_EQUALS(5000, connection->movedTo);
+	ASSERT_EQUALS(static_cast<size_t>(1), moves.size());
+	ASSERT_EQUALS(4662, moves[0].oldPort);
+	ASSERT_EQUALS(5000, moves[0].newPort);
+	ASSERT_TRUE(moves[0].proof == EQuicReadProof::Progress);
+	// The new port is its endpoint now.
+	ASSERT_TRUE(Send(context, ShortPacketFor(0x5a), 5000, 200));
+	ASSERT_EQUALS(3u, connection->calls);
+	// A late datagram from the port it left still reaches it, and does not move it back.
+	ASSERT_TRUE(Send(context, ShortPacketFor(0x5a), 4662, 300));
+	ASSERT_EQUALS(4u, connection->calls);
+	ASSERT_EQUALS(5000, connection->movedTo);
+	ASSERT_EQUALS(static_cast<size_t>(1), moves.size());
+	ASSERT_EQUALS(static_cast<size_t>(1), context.ConnectionCount());
+}
+
+TEST(QuicContext, AnAuthenticatedDatagramMovesAConnectionOnlyOnceTheOldPortIsSilent)
+{
+	FakeFactory factory;
+	CQuicContext context(&factory);
+	FakeConnection *connection = OpenWithCid(factory, context, 0x5a, 4662, 0);
+	ASSERT_TRUE(connection != nullptr);
+	connection->proof = EQuicReadProof::Authenticated;
+
+	ASSERT_TRUE(Send(context, ShortPacketFor(0x5a), 5000, 1000));
+	ASSERT_EQUALS(0, connection->movedTo);
+	// The peer is still heard on its old port.
+	ASSERT_TRUE(Send(context, ShortPacketFor(0x5a), 4662, 2000));
+	ASSERT_TRUE(Send(context, ShortPacketFor(0x5a), 5000, 2000 + kQuicSilentPortMs - 1));
+	ASSERT_EQUALS(0, connection->movedTo);
+	ASSERT_TRUE(Send(context, ShortPacketFor(0x5a), 5000, 2000 + kQuicSilentPortMs));
+	ASSERT_EQUALS(5000, connection->movedTo);
+	ASSERT_EQUALS(5u, connection->calls);
+}
+
+TEST(QuicContext, AnUnprovenDatagramNeverMovesAConnection)
+{
+	FakeFactory factory;
+	CQuicContext context(&factory);
+	FakeConnection *connection = OpenWithCid(factory, context, 0x5a, 4662, 0);
+	ASSERT_TRUE(connection != nullptr);
+	// Read, as a datagram from its endpoint would be, but it decrypted nothing.
+	ASSERT_TRUE(Send(context, ShortPacketFor(0x5a), 5000, 10 * CNatPortMoveLimiter::WindowMs));
+	ASSERT_EQUALS(2u, connection->calls);
+	ASSERT_EQUALS(0, connection->movedTo);
+}
+
+TEST(QuicContext, AConnectionMovesAtMostOncePerInterval)
+{
+	FakeFactory factory;
+	CQuicContext context(&factory);
+	FakeConnection *connection = OpenWithCid(factory, context, 0x5a, 4662, 0);
+	ASSERT_TRUE(connection != nullptr);
+	connection->proof = EQuicReadProof::Progress;
+	ASSERT_TRUE(Send(context, ShortPacketFor(0x5a), 5000, 100));
+	ASSERT_EQUALS(5000, connection->movedTo);
+	ASSERT_TRUE(Send(context, ShortPacketFor(0x5a), 6000, 100 + CNatPortMoveLimiter::WindowMs - 1));
+	ASSERT_EQUALS(5000, connection->movedTo);
+	ASSERT_TRUE(Send(context, ShortPacketFor(0x5a), 6000, 100 + CNatPortMoveLimiter::WindowMs));
+	ASSERT_EQUALS(6000, connection->movedTo);
+}
+
+TEST(QuicContext, AnotherIpOrALongHeaderIsNeverFollowed)
+{
+	FakeFactory factory;
+	CQuicContext context(&factory);
+	FakeConnection *connection = OpenWithCid(factory, context, 0x5a, 4662, 0);
+	ASSERT_TRUE(connection != nullptr);
+	connection->proof = EQuicReadProof::Progress;
+	// Following another IP could aim our traffic at a third party.
+	ASSERT_TRUE(!Send(context, ShortPacketFor(0x5a), 5000, 100, PeerNumber(1)));
+	// A Handshake packet: a connection moves only once its handshake is done.
+	const std::vector<uint8_t> handshake = { 0xe0, 0x00, 0x00, 0x00, 0x01, 0x01, 0x5a, 0x00 };
+	ASSERT_TRUE(!Send(context, handshake, 5000, 100));
+	ASSERT_EQUALS(1u, connection->calls);
+	ASSERT_EQUALS(0, connection->movedTo);
+}
+
+TEST(QuicContext, AMovedPeerOutranksTheSoleConnectionAlreadyOnItsNewPort)
+{
+	FakeFactory factory;
+	CQuicContext context(&factory);
+	FakeConnection *moving = OpenWithCid(factory, context, 0x5a, 4662, 0);
+	FakeConnection *resident =
+		OpenWithCid(factory, context, 0x6b, 5000, CQuicContext::kNewConnectionIntervalMs);
+	ASSERT_TRUE(moving != nullptr && resident != nullptr);
+	moving->proof = EQuicReadProof::Progress;
+	const uint64_t nowMs = 2 * CQuicContext::kNewConnectionIntervalMs;
+	ASSERT_TRUE(Send(context, ShortPacketFor(0x5a), 5000, nowMs));
+	ASSERT_EQUALS(2u, moving->calls);
+	ASSERT_EQUALS(1u, resident->calls);
+	ASSERT_EQUALS(5000, moving->movedTo);
+	// Both on one endpoint now, each found by its own connection ID.
+	ASSERT_TRUE(Send(context, ShortPacketFor(0x6b), 5000, nowMs));
+	ASSERT_EQUALS(2u, resident->calls);
+	ASSERT_TRUE(Send(context, ShortPacketFor(0x5a), 5000, nowMs));
+	ASSERT_EQUALS(3u, moving->calls);
 }

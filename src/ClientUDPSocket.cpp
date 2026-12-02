@@ -634,6 +634,19 @@ CClientUDPSocket::CClientUDPSocket(const amuleIPV4Address &address, const CProxy
 		       theApp->listensocket->AdmitInbound(EStreamTransport::QUIC, address, port, true) ==
 			       EStreamAdmission::Admit;
 	});
+	m_quic.SetMoveObserver([this](const CNetworkAddress &address,
+				       uint16_t oldPort,
+				       uint16_t newPort,
+				       EQuicReadProof proof) {
+		// Our datagrams to the new port must stay obfuscated, or "require" drops them.
+		m_keyFrames.FollowPeer(
+			address.ToIPv4NetworkOrderOrZero(), oldPort, newPort, ::GetTickCount64());
+		theStats::AddQuicConnectionMove();
+		AddDebugLogLineN(logClient,
+			CFormat("QUIC: moved the connection to %s from port %u to port %u (%s)") %
+				address.ToWxString() % oldPort % newPort %
+				(proof == EQuicReadProof::Progress ? "new data" : "old port silent"));
+	});
 #endif
 }
 
