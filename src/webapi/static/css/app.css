@@ -381,6 +381,8 @@ table.data.virtual td .name-cell .name-text { min-width: 0; overflow: hidden; te
 /* Search hit advertised under several filenames: the picker replaces the name
    text, so it takes the column's whole width. */
 table.data.virtual td.name .name-select { width: 100%; max-width: 100%; }
+/* two-line stand-in for the select's text, shown only on phones (see below) */
+table.data.virtual td.name .name-pick-label { display: none; }
 
 /* --- progress bar (flat, accent-filled) --- */
 .progress {
@@ -1094,11 +1096,32 @@ table.data.virtual td.name .name-select { width: 100%; max-width: 100%; }
   /* File names get up to two lines instead of one: a phone's name column is
      too narrow for one line to tell similar names apart. VirtualTable grows
      these tables' rows to WRAP_ROW_HEIGHT (table.js) to fit them. */
-  table.data.virtual td.wrap > span {
+  table.data.virtual td.wrap > span,
+  table.data.virtual td.wrap .name-pick-label {
     display: -webkit-box; -webkit-box-orient: vertical;
     -webkit-line-clamp: 2; line-clamp: 2;
     overflow: hidden; white-space: normal; overflow-wrap: anywhere; line-height: 1.3;
   }
+  /* A search hit with alternate names: a native <select> can't wrap, so the
+     picked name shows as a two-line label drawn like the select (border,
+     background, chevron), and the select covers it, invisible, so a tap still
+     opens the native picker. Two 1.25 lines + padding + border fit the 48px row. */
+  table.data.virtual td.wrap .name-pick {
+    position: relative; padding: 1px 24px 1px 6px;
+    border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--surface); color: var(--text); font-size: 13px;
+  }
+  table.data.virtual td.wrap .name-pick-label { line-height: 1.25; }
+  table.data.virtual td.wrap .name-pick::after {
+    content: ""; position: absolute; right: 8px; top: 50%; width: 10px; height: 6px;
+    transform: translateY(-50%); background: currentColor; pointer-events: none;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  table.data.virtual td.wrap .name-pick .name-select {
+    position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0;
+  }
+  table.data.virtual td.wrap .name-pick:focus-within { outline: 2px solid var(--accent); outline-offset: -1px; }
 }
 @media (max-width: 600px) {
   .view { padding: 10px; }
