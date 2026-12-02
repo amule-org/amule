@@ -220,7 +220,8 @@ public:
 #ifdef AMULE_UTP_TRANSPORT
 	//! Our UDP port as the server saw it in that 0x61, logged against Kad's; 0 forgets it.
 	void NoteServerSeenUdpPort(uint16_t port, uint64_t now);
-	//! Our UDP port as a peer should see it, for the simultaneous-open tie-break; 0 when unknown.
+	//! Our UDP port as a peer should see it, for the simultaneous-open tie-break and the port a Kad
+	//! rendezvous names; 0 when unknown.
 	uint16_t ExternalUdpPortForPeers(uint64_t now) const;
 #endif
 	//! The IPv4 @a peerIp sees our UDP at, when it differs from our public IP; else 0.

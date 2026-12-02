@@ -1597,7 +1597,8 @@ void CClientUDPSocket::TickKadRendezvous(uint64 now)
 					Kademlia::CPrefs::GetMyConnectOptions(), localTransports),
 				target.fileHash,
 				theApp->GetPublicIP(),
-				thePrefs::GetEffectiveUDPPort(),
+				NatRendezvous::RequesterUdpPort(
+					ExternalUdpPortForPeers(now), thePrefs::GetEffectiveUDPPort()),
 				NatRendezvous::RequesterTransportHint(localTransports));
 			CMemFile data(envelope.data(), envelope.size());
 			CPacket *packet = new CPacket(data, OP_EMULEPROT, OP_REASKCALLBACKUDP);
