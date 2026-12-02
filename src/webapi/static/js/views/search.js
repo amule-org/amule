@@ -256,7 +256,7 @@ function ResultsPane({ tab, categories }) {
     { always: true, cls: "check", width: "40px",
       label: checkCell(allSelected, toggleAll, t("search_select_all")),
       cell: (r) => checkCell(ui.selection.has(r.hash), (v) => toggleRow(r.hash, v)) },
-    { key: "name", always: true, label: t("search_name"), cls: "name", sortable: true,
+    { key: "name", always: true, label: t("search_name"), cls: "name", wrap: true, sortable: true,
       sortVal: (r) => (r.name || "").toLowerCase(),
       // already_downloaded is signalled by the row background (.row-have), not a badge.
       // A hit advertised under several filenames picks one here, and that is
@@ -266,7 +266,7 @@ function ResultsPane({ tab, categories }) {
         // (CSearchFile::UpdateParent), so one child always repeats the parent's
         // name; the default option below already IS that name.
         const kids = (r.alternate_names || []).filter((c) => c.name !== r.name);
-        if (!kids.length) return r.name;
+        if (!kids.length) return html`<span title=${r.name}>${r.name}</span>`;
         return html`
           <select class="input input-sm name-select" name="alt_name" title=${t("search_alt_names_title")}
                   value=${ui.rowEcid[r.hash] || ""}

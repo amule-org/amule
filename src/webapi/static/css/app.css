@@ -1090,6 +1090,15 @@ table.data.virtual td.name .name-select { width: 100%; max-width: 100%; }
   }
   /* roomier tap targets in the column picker on touch screens */
   .col-picker-item { min-height: 40px; padding: 8px 10px; font-size: 14px; }
+
+  /* File names get up to two lines instead of one: a phone's name column is
+     too narrow for one line to tell similar names apart. VirtualTable grows
+     these tables' rows to WRAP_ROW_HEIGHT (table.js) to fit them. */
+  table.data.virtual td.wrap > span {
+    display: -webkit-box; -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2; line-clamp: 2;
+    overflow: hidden; white-space: normal; overflow-wrap: anywhere; line-height: 1.3;
+  }
 }
 @media (max-width: 600px) {
   .view { padding: 10px; }

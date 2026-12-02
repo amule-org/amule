@@ -86,7 +86,7 @@ export const COLS = [
   // How the current or last connection came about, the desktop's Connection column.
   { key: "connection", th: "downloads_peer_col_connection", width: "190px", sortable: true,
     sortVal: (c) => connectionLabel(c).toLowerCase(), cell: (c) => connectionLabel(c) },
-  { key: "file", th: "downloads_peer_col_file", cls: "name", sortable: true,
+  { key: "file", th: "downloads_peer_col_file", cls: "name", wrap: true, sortable: true,
     sortVal: (c) => fileNameOf(c).toLowerCase(),
     // A4AF row: the peer-advertised name belongs to the other file it is parked
     // on, so the desktop blanks it (the A4AF badge is in the "avail" cell).
