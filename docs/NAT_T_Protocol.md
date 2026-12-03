@@ -800,7 +800,9 @@ announce condition (NAT traversal built, UDP on); without it, or without
   none is sent to a server we are still logging in to. Per server we send a burst of 5, then one
   every 2 s, and at most 30 different targets in 10 minutes, below the server's own
   limits. A request waits 30 s for its answer; a target that never answers is not asked again for
-  10 minutes (`NatCallback::ForeignCallbackRequests`);
+  10 minutes (`NatCallback::ForeignCallbackRequests`). When we can take a callback
+  (`CanDoCallback()`: a HighID, or an open Kad), `TryToContact()` sends it too, once no Kad buddy
+  route is left (`NextSourceRoute()`);
 - requester, answer: the server's `0xA7` (`OP_NAT_CALLBACKREQUESTED_UDP`) is accepted only from
   that server's IP, decrypted with its key, exactly 27 bytes (`<target_ip 4><target_udp_port
   2><target_id 4><crypt 1><hash 16>`), for a pending target, and with the hash source exchange
@@ -820,7 +822,15 @@ announce condition (NAT traversal built, UDP on); without it, or without
   side by its crypt options from source exchange), since the server answers nothing then, and
   without the server's UDP key for our current IP (`CServer::GetServerKeyUDP()` is 0 once our public
   IP changed). Such a server's key is then recovered (see [Missing server UDP
-  key](#missing-server-udp-key)), and the retry below sends the request once it arrives;
+  key](#missing-server-udp-key)), and the request goes after the key arrives: from the retry below
+  when we cannot take a callback, else at the source's next reask, which keeps the source
+  meanwhile;
+- unknown crypt options: a server's UDP source answer (`0x9B`, `OP_GLOBFOUNDSOURCES`) gives no
+  crypt options and no user hash. Under "require obfuscation" such a LowID source is kept as long as
+  this request can reach it (`CUpDownClient::AwaitsCryptFromCrossServerAnswer()`), also while that
+  server's UDP key is missing: it waits for the key, as above. The request is then sent: the server
+  answers only if the source can obfuscate, and its `0xA7` brings the crypt options and the hash the
+  dial is keyed with. Any other source without them is still dropped;
 - retries: a request the rate cap or a cooldown held back is asked again from the download
   queue's `DS_LOWTOLOWIP` pass, at most once per 30 s per source. A target whose answer was taken
   also cools down for 10 minutes, so a dial that fails is not asked again at once. An answer the

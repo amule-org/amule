@@ -105,3 +105,36 @@ TEST(EncryptionRequirement, ConnectOptionsGiveThePeersCryptBits)
 	ASSERT_FALSE(CryptSettingsForbidDial(WithPeerConnectOptions(plain, 0)));
 	ASSERT_TRUE(CryptSettingsForbidDial(WithPeerConnectOptions(plain, kCryptSupported | kCryptRequired)));
 }
+
+TEST(EncryptionRequirement, UnderRequireASourceNeedsTheCryptLayerAndAHash)
+{
+	using namespace EncryptionRequirement;
+	DialFacts f = RequireFacts();
+	// No crypt options, no hash, as a server's UDP source answer (0x9B) gives it.
+	ASSERT_TRUE(SourceCryptRulesOut(f, false, false));
+	// The crypt layer without a hash: the obfuscated dial needs the hash.
+	f.peerSupports = true;
+	ASSERT_TRUE(SourceCryptRulesOut(f, false, false));
+	ASSERT_FALSE(SourceCryptRulesOut(f, true, false));
+}
+
+TEST(EncryptionRequirement, UnderRequireASourceACrossServerAnswerCanTellIsKept)
+{
+	using namespace EncryptionRequirement;
+	// The 0xA7 brings its crypt options and hash, and comes only if it can obfuscate.
+	ASSERT_FALSE(SourceCryptRulesOut(RequireFacts(), false, true));
+}
+
+TEST(EncryptionRequirement, WithoutRequireOnlyASourceThatRequiresUsIsOutOfReach)
+{
+	using namespace EncryptionRequirement;
+	DialFacts plain;
+	ASSERT_FALSE(SourceCryptRulesOut(plain, false, false));
+	plain.peerSupports = true;
+	plain.peerRequires = true;
+	ASSERT_TRUE(SourceCryptRulesOut(plain, true, false));
+	plain.weSupport = true;
+	ASSERT_FALSE(SourceCryptRulesOut(plain, true, false));
+	// It requires the crypt layer, and we have no hash to key the dial with.
+	ASSERT_TRUE(SourceCryptRulesOut(plain, false, false));
+}

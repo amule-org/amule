@@ -1880,6 +1880,26 @@ bool CUpDownClient::CryptSettingsForbidDial(uint8_t connectOptions)
 		EncryptionRequirement::WithPeerConnectOptions(OurDialFacts(), connectOptions));
 }
 
+bool CUpDownClient::CryptSettingsRuleOutSource() const
+{
+	EncryptionRequirement::DialFacts facts = OurDialFacts();
+	facts.peerSupports = SupportsCryptLayer();
+	facts.peerRequires = RequiresCryptLayer();
+	return EncryptionRequirement::SourceCryptRulesOut(
+		facts, HasValidHash(), AwaitsCryptFromCrossServerAnswer());
+}
+
+bool CUpDownClient::AwaitsCryptFromCrossServerAnswer() const
+{
+#ifdef ENABLE_NAT_TRAVERSAL
+	// A missing key is recovered, and the request goes once it exists, as without "require".
+	bool awaitsKey = false;
+	return CryptOptionsUnknown() && (ForeignNatCallbackServer(&awaitsKey) != nullptr || awaitsKey);
+#else
+	return false;
+#endif
+}
+
 bool CUpDownClient::IsRedialAllowed() const
 {
 	// Every refusal CheckContactPreconditions() makes, asked without acting on the
@@ -1949,7 +1969,9 @@ bool CUpDownClient::IsCallableIPv6Contact() const
 // call sites: it can delete `this`.
 EContactResult CUpDownClient::CheckContactPreconditions()
 {
-	if (CryptSettingsForbidDial()) {
+	// A source whose crypt options only a cross-server answer brings is not dialled here: that
+	// answer's dial is keyed with its hash and crypt options. A redial stays refused.
+	if (CryptSettingsForbidDial() && !AwaitsCryptFromCrossServerAnswer()) {
 		if (Disconnected("CryptLayer-Settings (Obfuscation) incompatible")) {
 			Safe_Delete();
 			return EContactResult::ClientDeleted;
@@ -2233,8 +2255,11 @@ bool CUpDownClient::TrySendLowIdHolePunchRequest()
 	return true;
 }
 
-CServer *CUpDownClient::ForeignNatCallbackServer() const
+CServer *CUpDownClient::ForeignNatCallbackServer(bool *awaitsKey) const
 {
+	if (awaitsKey != nullptr) {
+		*awaitsKey = false;
+	}
 #ifndef AMULE_NAT_TRAVERSAL
 	return nullptr;
 #else
@@ -2243,18 +2268,31 @@ CServer *CUpDownClient::ForeignNatCallbackServer() const
 	if (connect == nullptr || theApp->clientudp == nullptr) {
 		return nullptr;
 	}
-	CServer *server = connect->ForeignCallbackServer(GetServerIP(), GetServerPort());
+	bool keyMissing = false;
+	CServer *server = connect->ForeignCallbackServer(GetServerIP(), GetServerPort(), &keyMissing);
 	NatCallback::ForeignRequestFacts facts;
 	facts.sourceId = GetUserIDHybrid();
 	facts.sourceServerIsOurs = connect->IsLocalServer(GetServerIP(), GetServerPort());
-	facts.serverTakesForeignCallback = server != nullptr;
+	facts.serverTakesForeignCallback = server != nullptr || keyMissing;
 	facts.ourUdpPort = thePrefs::GetEffectiveUDPPort();
 	facts.weSupportCryptLayer = thePrefs::IsClientCryptLayerSupported();
 	facts.weRequireCryptLayer = thePrefs::IsClientCryptLayerRequired();
 	facts.sourceSupportsCryptLayer = SupportsCryptLayer();
 	facts.sourceRequiresCryptLayer = RequiresCryptLayer();
-	return NatCallback::ShouldRequestForeignCallback(facts) ? server : nullptr;
+	facts.sourceCryptUnknown = CryptOptionsUnknown();
+	if (!NatCallback::ShouldRequestForeignCallback(facts)) {
+		return nullptr;
+	}
+	if (awaitsKey != nullptr) {
+		*awaitsKey = server == nullptr;
+	}
+	return server;
 #endif
+}
+
+bool CUpDownClient::CryptOptionsUnknown() const
+{
+	return GetSourceFrom() == SF_REMOTE_SERVER && !HasValidHash();
 }
 
 bool CUpDownClient::TrySendForeignNatCallbackRequest(unsigned maxTargets)
@@ -2666,8 +2704,11 @@ SSourceRouteFacts CUpDownClient::SourceRouteFacts(bool callbackOnly) const
 		facts.onOurServer = theApp->serverconnect->IsLocalServer(m_dwServerIP, m_nServerPort);
 		facts.canTakeCallback = theApp->CanDoCallback(GetServerIP(), GetServerPort());
 #ifdef ENABLE_NAT_TRAVERSAL
-		// A server list lookup, needed only for a LowID.
-		facts.foreignNatCallback = callbackOnly && ForeignNatCallbackServer() != nullptr;
+		// A server list lookup, needed only for a LowID. A server that lacks only its UDP key
+		// takes the request once the key is recovered; until then the contact waits for reask.
+		bool awaitsKey = false;
+		facts.foreignNatCallback =
+			callbackOnly && (ForeignNatCallbackServer(&awaitsKey) != nullptr || awaitsKey);
 #endif
 	}
 	facts.failed = m_failedSourceRoutes;
@@ -3182,7 +3223,8 @@ EContactResult CUpDownClient::TryToContact(bool bIgnoreMaxCon)
 					StartSourceRoute(route);
 					return EContactResult::Contacting;
 				}
-				// Held back by the request limits: asked again on reask.
+				// Held back by the request limits or the server's missing UDP key: asked
+				// again on reask.
 				m_bReaskPending = true;
 				SetDownloadState(DS_ONQUEUE);
 				return EContactResult::Declined;

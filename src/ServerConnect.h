@@ -153,8 +153,9 @@ public:
 	//! (NatCallback::ServerTakesForeignCallback()). A server that
 	//! lacks only its UDP key is not returned, but its key is recovered for a later request. The
 	//! LowID source check calls it too, so a source from such a server, dropped until the key
-	//! exists, also brings that server's status ping forward.
-	CServer *ForeignCallbackServer(uint32 serverIp, uint16 serverPort);
+	//! exists, also brings that server's status ping forward. @a awaitsKey, when given, tells a server
+	//! that would take the request once that key exists.
+	CServer *ForeignCallbackServer(uint32 serverIp, uint16 serverPort, bool *awaitsKey = nullptr);
 	//! Paces every OP_NAT_CALLBACKREQUEST to this server: our requests, their copies and our reverse
 	//! callbacks. A server counts them per requester, across all targets.
 	NatCallback::ServerRequestPacer &NatCallbackRequestPacer() { return m_natCallbackRequestPacer; }
