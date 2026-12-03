@@ -29,6 +29,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
@@ -380,6 +381,7 @@ private:
 		unsigned int lease;
 		std::string uniqueId; // Empty until a gateway accepted the pinhole.
 		std::chrono::steady_clock::time_point expiry;
+		unsigned int refusals = 0; // In a row, for the retry delay.
 	};
 	std::map<std::string, SIPv6Pinhole> m_IPv6Pinholes;
 	// The TCP pinhole the node wants. Its own mutex, so the main thread never waits for a SOAP
@@ -402,6 +404,13 @@ private:
 	std::atomic<int> m_registering;
 	std::atomic<unsigned int> m_IPv6PinholeOpenings{ 0 };
 	std::atomic<bool> m_IPv6PinholeHeld{ false };
+	std::atomic<unsigned int> m_IPv6PinholeLosses{ 0 };
+	std::atomic<bool> m_renewIPv6PinholesNow{ false };
+	std::atomic<bool> m_gatewayEventPending{ false };
+	std::atomic<std::uint64_t> m_gatewayEventMs{ 0 };
+	// The last value of each port sharing variable, keyed by subscription and name.
+	std::map<std::string, std::string> m_gatewayEventValues;
+	CUPnPMutex m_gatewayEventValuesMutex;
 	std::chrono::steady_clock::time_point m_searchDeadline;
 
 public:
@@ -430,6 +439,14 @@ public:
 	unsigned int IPv6PinholeOpenings() const { return m_IPv6PinholeOpenings.load(); }
 	//! Whether a gateway currently holds one of our pinholes, as of the last SOAP exchange.
 	bool HoldsIPv6Pinhole() const { return m_IPv6PinholeHeld.load(); }
+	//! How many held pinholes the gateway refused both a renewal and a new request for. Read by
+	//! the main thread.
+	unsigned int IPv6PinholeLosses() const { return m_IPv6PinholeLosses.load(); }
+	//! The next RenewExpiringIPv6Pinholes() renews every pinhole and retries refused ones now.
+	void RenewIPv6PinholesNow() { m_renewIPv6PinholesNow = true; }
+	//! True once after a burst of gateway events has settled. The gateway sends no event for a
+	//! closed pinhole, but turning port sharing off or on changes its port mappings.
+	bool TakeSettledGatewayChange();
 	//! Hand the pinhole over to PCP: the next renewal pass forgets it without DeletePinhole.
 	void ReleaseIPv6Pinholes();
 	//! Record an inbound pinhole request and immediately try to send it. Recording comes first:

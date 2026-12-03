@@ -750,18 +750,53 @@ void CServerConnect::UpdateAdvertisedIPv6(const std::optional<CNetworkAddress> &
 		return;
 	}
 
-	CMemFile data;
-	data.Write(decision.payload, sizeof(decision.payload));
-	CPacket *packet = new CPacket(data, OP_EDONKEYPROT, OP_IPV6_UPDATE);
-	theStats::AddUpOverheadServer(packet->GetPacketSize());
-	AddDebugLogLineN(logServer, "Client: OP_IPV6_UPDATE");
-	SendPacket(packet, true, connectedsocket);
+	SendIPv6Update(decision);
 
 	connectedsocket->SetLoginIPv6(advertised.value_or(CNetworkAddress::Absent()));
 	// Any update answers the pinhole: a new address gets its own dial.
 	connectedsocket->SetIPv6ReprobeWanted(false);
 	// After the update: an address that follows a withdrawal needs a new opt-in.
 	connectedsocket->TrySendIPv6CallbackOptIn();
+}
+
+void CServerConnect::SendIPv6Update(const SServerIPv6UpdateDecision &decision)
+{
+	CMemFile data;
+	data.Write(decision.payload, sizeof(decision.payload));
+	CPacket *packet = new CPacket(data, OP_EDONKEYPROT, OP_IPV6_UPDATE);
+	theStats::AddUpOverheadServer(packet->GetPacketSize());
+	AddDebugLogLineN(logServer, "Client: OP_IPV6_UPDATE");
+	SendPacket(packet, true, connectedsocket);
+}
+
+void CServerConnect::NoteIPv6PinholeLost()
+{
+	CServer *server = GetCurrentServer();
+	if (!server || !connectedsocket) {
+		return;
+	}
+	const CNetworkAddress sent = connectedsocket->GetLoginIPv6();
+	if (!ShouldReprobeAfterPinholeLoss(server->SupportsIPv6Updates(),
+		    server->SupportsIPv6Probe(),
+		    server->GetIPv6Verdict(),
+		    server->GetIPv6VerdictAddress(),
+		    sent)) {
+		return;
+	}
+	AddLogLineN(CFormat("Asking the server to test %s again: our IPv6 pinhole was closed") %
+		    sent.ToWxString());
+	SendIPv6Update(SServerIPv6UpdateDecision{});
+	SServerIPv6UpdateDecision resend;
+	resend.send = true;
+	sent.ToIPv6Bytes(resend.payload);
+	SendIPv6Update(resend);
+	// The withdrawal dropped our callback opt-in on the server.
+	connectedsocket->SetLoginIPv6(CNetworkAddress::Absent());
+	connectedsocket->SetLoginIPv6(sent);
+	connectedsocket->SetIPv6ReprobeWanted(false);
+	connectedsocket->TrySendIPv6CallbackOptIn();
+	// Not advertised to peers until the new verdict arrives.
+	server->SetIPv6Verdict(EServerIPv6Verdict::Probing, sent);
 }
 
 void CServerConnect::NoteIPv6PinholeOpened()

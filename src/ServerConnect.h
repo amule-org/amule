@@ -54,6 +54,7 @@ class CPacket;
 class CServerUDPSocket;
 #ifdef ENABLE_IPV6
 class CNetworkAddress;
+struct SServerIPv6UpdateDecision;
 #endif
 
 #define CS_FATALERROR -5
@@ -213,6 +214,9 @@ public:
 	//! A gateway opened an inbound IPv6 pinhole. If the server's dial-back of our address already
 	//! failed, the next UpdateAdvertisedIPv6() sends the same address again so that it dials once more.
 	void NoteIPv6PinholeOpened();
+	//! A gateway closed our pinhole. If the server verified our address, withdraw and resend it so
+	//! that it dials again.
+	void NoteIPv6PinholeLost();
 #endif
 
 private:
@@ -251,6 +255,9 @@ private:
 	void RetryKeepaliveAwaitingServerKey();
 	// Fixed at login, so a setting changed mid-session cannot claim what the server was not told.
 	bool m_announcedWakeKeepalive = false;
+#endif
+#ifdef ENABLE_IPV6
+	void SendIPv6Update(const SServerIPv6UpdateDecision &decision);
 #endif
 };
 
