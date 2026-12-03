@@ -4440,7 +4440,7 @@ bool CPartFile::HasOurAICHHash(const CUpDownClient *src) const
 
 void CPartFile::RequestAICHRecovery(uint16 nPart)
 {
-
+	wxASSERT(nPart < GetPartCount());
 	if (!m_pAICHHashSet->HasValidMasterHash() || (m_pAICHHashSet->GetStatus() != AICH_TRUSTED &&
 							     m_pAICHHashSet->GetStatus() != AICH_VERIFIED)) {
 		AddDebugLogLineN(logAICHRecovery,
@@ -4462,7 +4462,6 @@ void CPartFile::RequestAICHRecovery(uint16 nPart)
 		return;
 	}
 
-	wxASSERT(nPart < GetPartCount());
 	// Ask a random source that has our AICH master hash, a HighID one if possible. If none may
 	// be asked yet (see FitsRequestBudget) or each has a request pending, the part waits for
 	// Process() to retry it.
@@ -4508,7 +4507,7 @@ void CPartFile::RequestAICHRecovery(uint16 nPart)
 
 void CPartFile::AICHRecoveryDataAvailable(uint16 nPart)
 {
-	if (GetPartCount() < nPart) {
+	if (nPart >= GetPartCount()) {
 		wxFAIL;
 		return;
 	}
