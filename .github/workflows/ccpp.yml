@@ -384,13 +384,13 @@ jobs:
           cat "$(command -v node)" > /dev/null
           xvfb-run -a ctest ${{ env.ctest_flags }} --timeout 10 -LE '^(slow|integration|reverify)$' &&
           xvfb-run -a ctest ${{ env.ctest_flags }} --timeout 60 -L '^slow$'
-      # The daemon tests behave the same on every Ubuntu build, so they run once:
-      # here, with asserts and every experimental feature compiled in. They mostly wait on
+      # The daemon tests run here, with every experimental feature compiled in, on both legs:
+      # Debug adds asserts and the pinned ngtcp2, Release has the latest ngtcp2, which the
+      # Linux packages bundle. QUIC timing differs between ngtcp2 releases. They mostly wait on
       # daemon timers, so they run in parallel; each picks its own free ports and temp dirs.
       # They use about 6% of one CPU each, so 12 fit on 4 vCPUs. The step then takes about as
       # long as its longest test (COST in unittests/tests/CMakeLists.txt starts that one first).
       - name: run integration tests
-        if: matrix.build_type == 'Debug'
         run: ctest ${{ env.ctest_flags }} --timeout 300 --no-tests=error --parallel 12 -L '^integration$'
       - name: run shared-file reverify integration test
         if: matrix.build_type == 'Debug'
