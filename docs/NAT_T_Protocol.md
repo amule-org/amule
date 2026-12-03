@@ -318,6 +318,39 @@ after its first datagram, or after 60 seconds of silence.
 The admission policy is in [`src/QuicContext.cpp`](../src/QuicContext.cpp),
 and the Retry in [`src/QuicNgtcp2Adapter.cpp`](../src/QuicNgtcp2Adapter.cpp).
 
+## A QUIC connection follows its peer to a new port
+
+A NAT may give a peer a new port in the middle of a connection, for example once
+a quiet mapping has expired. ngtcp2 never sees a peer address here (every read
+passes it a zero path), so `CQuicContext` decides, as the uTP adapter does for a
+uTP stream:
+
+- A short-header datagram that matches no connection at its endpoint goes to the
+  connection on another port of the same IP that issued its destination
+  connection ID. That connection reads it whether or not it moves, and sends
+  what the read releases only once it has: its reply then reaches the new port.
+- The connection moves to the new port only when the datagram proves itself
+  (`DecideQuicMove()` in [`src/QuicContext.h`](../src/QuicContext.h)): it
+  carried new stream data or acknowledged new data, which ngtcp2 reports only
+  for a packet it did not drop as a duplicate; or it decrypted and the old port
+  has been silent for 3 seconds. A datagram that only decrypts may be a replay:
+  ngtcp2 decrypts a packet before it drops a duplicate.
+- At most one move every 10 seconds, so a late datagram from the port the peer
+  left does not move it back: the limit uTP streams have too
+  (`CNatPortMoveLimiter` in [`src/NatPortMove.h`](../src/NatPortMove.h)).
+- Never to another IP: an on-path sender could then aim our traffic at a third
+  party. A peer whose NAT changes its public IP loses the connection.
+- The move takes the peer's obfuscation key to the new port
+  (`CKeyFrameService::FollowPeer()`), so our datagrams there stay obfuscated.
+
+Each connection sends a PING after 15 seconds with nothing sent or received. It
+keeps a quiet path's NAT mapping alive, and a downloader whose NAT moved, and
+which so hears nothing, tells the uploader where it went.
+
+Only the side that follows needs this: aMule follows a peer of any kind whose
+NAT moves. When our own NAT moves, the peer must follow us; eMuleAI does not.
+Each move is logged and counted in `natt_quic_connection_moves`.
+
 ## Key frame (QUIC and uTP datagram obfuscation)
 
 A key frame tells the receiver which user hash to obfuscate its datagrams to the sender with:
@@ -1016,7 +1049,7 @@ tree like any other, so amulegui and amuleapi show them without new EC tags; eac
 stable `key`.
 
 - **NAT Traversal (Session)** (`nat_traversal`, under Diagnostics, English only), in builds with
-  uTP or NAT traversal. With `ENABLE_NAT_TRAVERSAL` it holds attempts and successes for the
+  uTP, QUIC or NAT traversal. With `ENABLE_NAT_TRAVERSAL` it holds attempts and successes for the
   ed2k-server punch (`natt_server_punch_attempts`, `natt_server_punch_successes`) and the NAT
   callback (`natt_callback_attempts`, `natt_callback_successes`). An attempt is each rendezvous
   we act on, counted once per peer: a `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) we punch for, or a NAT
@@ -1027,7 +1060,10 @@ stable `key`.
   s (`NatPunch::RendezvousOutcomes`, at most 64 pending). In every uTP build it holds
   `natt_utp_stream_moves`: connected uTP streams that followed their peer to a new source port,
   counted once per move libutp accepted. A refused or rate-limited move, and the port a handshake
-  settles on, are not counted.
+  settles on, are not counted. In every QUIC build it holds `natt_quic_connection_moves`: QUIC
+  connections that followed their peer to a new source port (see
+  [A QUIC connection follows its peer to a new port](#a-quic-connection-follows-its-peer-to-a-new-port)),
+  once per move.
 - **LowID to LowID Data (Session)** (`upload_lowid_to_lowid_data`,
   `download_lowid_to_lowid_data`), in builds with `ENABLE_NAT_TRAVERSAL`:
   payload exchanged with a LowID peer while we are LowID on a server, which only NAT traversal

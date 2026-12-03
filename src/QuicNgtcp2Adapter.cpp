@@ -80,6 +80,10 @@ constexpr int kMaxFlushPacketsPerCall = 16;
 // silent would hold its admission slot permanently.
 constexpr uint64_t kHandshakeTimeoutMs = 10000; // 10s: generous even over a slow real path.
 constexpr uint64_t kIdleTimeoutMs = 60000;      // 60s of silence after that is a dead peer.
+// A PING after this long with nothing sent or received keeps a quiet path's NAT mapping, and tells
+// the peer which port a moved mapping gave us (CQuicContext follows it). No more often than RFC 8085
+// section 3.1.1 allows.
+constexpr uint64_t kKeepAliveMs = 15000;
 // Peer PINGs reset the idle timer, so it alone cannot reclaim a slot.
 constexpr uint64_t kStreamOfferTimeoutMs = 20000; // From the first datagram to the proven stream.
 constexpr uint64_t kClosedStreamLingerMs = 10000; // From our FIN or reset to the peer's.
@@ -122,6 +126,29 @@ void InitZeroPath(ngtcp2_path_storage &path)
 		reinterpret_cast<ngtcp2_sockaddr *>(&addr),
 		sizeof(addr),
 		nullptr);
+}
+
+// ngtcp2 decrypts a packet before it drops a duplicate, so a success proves only that the packet
+// is the peer's, not that it is new. The callback has no connection argument; a read is
+// synchronous, so Read() takes the count for its own connection.
+thread_local unsigned t_decryptedPackets = 0;
+
+int CountingDecrypt(uint8_t *dest,
+	const ngtcp2_crypto_aead *aead,
+	const ngtcp2_crypto_aead_ctx *aeadCtx,
+	const uint8_t *ciphertext,
+	size_t ciphertextLength,
+	const uint8_t *nonce,
+	size_t nonceLength,
+	const uint8_t *aad,
+	size_t aadLength)
+{
+	const int rv = ngtcp2_crypto_decrypt_cb(
+		dest, aead, aeadCtx, ciphertext, ciphertextLength, nonce, nonceLength, aad, aadLength);
+	if (rv == 0) {
+		++t_decryptedPackets;
+	}
+	return rv;
 }
 
 bool AssignCid(ngtcp2_cid &cid, const std::string &value)
@@ -311,11 +338,24 @@ public:
 
 	bool ProcessDatagram(const uint8_t *data, size_t length, uint64_t nowMs) override
 	{
+		return ReadDatagram(data, length, nowMs) && CompleteDatagram(nowMs);
+	}
+
+	bool ReadDatagram(const uint8_t *data, size_t length, uint64_t nowMs) override
+	{
 		if (m_closed || data == nullptr || length == 0)
 			return false;
 		NoteTime(nowMs);
 		if (!m_engine->Read(m_handle, data, length, nowMs)) {
 			Close();
+			return false;
+		}
+		return true;
+	}
+
+	bool CompleteDatagram(uint64_t nowMs) override
+	{
+		if (m_closed) {
 			return false;
 		}
 		if (!m_engine->Flush(m_handle, *m_sink, m_address, m_port, nowMs)) {
@@ -339,6 +379,21 @@ public:
 	}
 
 	std::string GetIssuedConnectionId() const override { return m_closed ? std::string() : m_issuedCid; }
+
+	EQuicReadProof LastReadProof() const override
+	{
+		return m_closed ? EQuicReadProof::None : m_engine->LastReadProof(m_handle);
+	}
+
+	void MoveTo(const CNetworkAddress &address, uint16_t port) override
+	{
+		m_address = address;
+		m_port = port;
+		// A later hello looks the peer's key up by this port (PinVerifiedStreamKeyIP()).
+		if (m_attachedTransport != nullptr) {
+			m_attachedTransport->MovePeerPort(port);
+		}
+	}
 
 	std::vector<uint8_t> DrainStreamData() override
 	{
@@ -688,7 +743,7 @@ private:
 	std::shared_ptr<IQuicNgtcp2Engine> m_engine;
 	std::shared_ptr<IQuicDatagramSink> m_sink;
 	IQuicNgtcp2Engine::Handle m_handle;
-	const CNetworkAddress m_address;
+	CNetworkAddress m_address;
 	uint16_t m_port;
 	std::string m_issuedCid;
 	IQuicStreamAcceptor *m_acceptor;
@@ -814,6 +869,7 @@ public:
 		if (it == engine->m_connections.end()) {
 			return 0;
 		}
+		++it->second.progress;
 		if (it->second.streamId < 0 && ngtcp2_conn_is_server(conn)) {
 			it->second.streamId = streamId;
 		}
@@ -902,7 +958,11 @@ public:
 	{
 		auto *engine = static_cast<CProductionNgtcp2Engine *>(userData);
 		auto it = engine->m_connections.find(conn);
-		if (it == engine->m_connections.end() || it->second.streamId != streamId) {
+		if (it == engine->m_connections.end()) {
+			return 0;
+		}
+		++it->second.progress;
+		if (it->second.streamId != streamId) {
 			return 0;
 		}
 		ConnectionInfo &info = it->second;
@@ -1111,12 +1171,28 @@ public:
 		// packet correctly: both endpoints of the path are left zero on every call, so ngtcp2
 		// never observes a path change and never attempts connection migration. The actual
 		// peer address this connection talks to is CQuicNgtcp2Connection's own m_address/m_port,
-		// used when flushing output -- not anything ngtcp2 derives from this path.
+		// used when flushing output -- not anything ngtcp2 derives from this path. CQuicContext
+		// moves it to the port a peer's NAT moved to (DecideQuicMove()).
+		const uint64_t progressBefore = it->second.progress;
+		t_decryptedPackets = 0;
 		const int rv = ngtcp2_conn_read_pkt(it->second.conn, &path.path, nullptr, data, length, ts);
 		if (rv != 0) {
 			it->second.closeError = rv;
 		}
+		EQuicReadProof proof = EQuicReadProof::None;
+		if (rv == 0 && it->second.progress != progressBefore) {
+			proof = EQuicReadProof::Progress;
+		} else if (rv == 0 && t_decryptedPackets != 0) {
+			proof = EQuicReadProof::Authenticated;
+		}
+		it->second.lastReadProof = proof;
 		return rv == 0;
+	}
+
+	EQuicReadProof LastReadProof(Handle handle) const override
+	{
+		auto it = m_connections.find(handle);
+		return it != m_connections.end() ? it->second.lastReadProof : EQuicReadProof::None;
 	}
 
 	bool Flush(Handle handle,
@@ -1440,6 +1516,10 @@ private:
 		bool streamEnded = false;
 		//! The fatal ngtcp2 error from Read() or Tick(), or 0; EndConnection() reports it.
 		int closeError = 0;
+		//! Counts stream data received and data acknowledged: ngtcp2 reports either only for a
+		//! packet it did not drop as a duplicate.
+		uint64_t progress = 0;
+		EQuicReadProof lastReadProof = EQuicReadProof::None;
 		//! CloseStreamGracefully() asked for a FIN that writev_stream() could not fit into a
 		//! packet right then (pacing/congestion: ngtcp2 does not record the FIN internally unless
 		//! the frame actually got serialized, so a blocked attempt is not retried on its own).
@@ -1462,7 +1542,7 @@ private:
 		ngtcp2_callbacks callbacks = {};
 		callbacks.recv_crypto_data = ngtcp2_crypto_recv_crypto_data_cb;
 		callbacks.encrypt = ngtcp2_crypto_encrypt_cb;
-		callbacks.decrypt = ngtcp2_crypto_decrypt_cb;
+		callbacks.decrypt = CountingDecrypt;
 		callbacks.hp_mask = ngtcp2_crypto_hp_mask_cb;
 		callbacks.rand = Ngtcp2Random;
 		callbacks.get_new_connection_id = Ngtcp2NewConnectionId;
@@ -1503,6 +1583,7 @@ private:
 		ngtcp2_conn *conn, const ngtcp2_cid &scid, std::unique_ptr<IQuicNgtcp2TlsSession> tlsSession)
 	{
 		ngtcp2_conn_set_tls_native_handle(conn, tlsSession->NativeGnuTlsSession());
+		ngtcp2_conn_set_keep_alive_timeout(conn, NanosecondsFromMs(kKeepAliveMs));
 
 		Handle handle = conn;
 		ConnectionInfo info;

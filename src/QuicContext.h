@@ -24,6 +24,7 @@
 #ifndef QUIC_CONTEXT_H
 #define QUIC_CONTEXT_H
 
+#include "NatPortMove.h" // Needed for CNatPortMoveLimiter
 #include "NatRendezvousPolicy.h"
 #include "NetworkAddress.h"
 
@@ -37,6 +38,47 @@
 #include <tuple>
 #include <vector>
 
+//! What the last datagram a connection read proves about its sender.
+enum class EQuicReadProof
+{
+	None,          //!< Nothing decrypted: anyone could have sent it.
+	Authenticated, //!< It decrypted, but may be a replay: ngtcp2 drops a duplicate after decrypting it.
+	Progress,      //!< It carried new stream data or acknowledged new data: fresh, from the peer.
+};
+
+/**
+ * Whether a connection follows its peer to the new port a datagram came from, on the peer's IP: its
+ * NAT gave it another mapping. Only a datagram that proves itself moves it; one that only decrypted
+ * could be a replay, so it moves the connection only once the old port has been silent for
+ * kQuicSilentPortMs. Another IP is not followed: an on-path sender could then aim our traffic at a
+ * third party. CNatPortMoveLimiter, shared with uTP, then allows one move per ten seconds.
+ */
+enum class EQuicMove
+{
+	Move,
+	Unproven,
+	OldPortHeard,
+};
+
+constexpr uint64_t kQuicSilentPortMs = 3000;
+
+struct SQuicMoveFacts
+{
+	EQuicReadProof proof = EQuicReadProof::None;
+	uint64_t sinceOldPortHeardMs = 0;
+};
+
+constexpr EQuicMove DecideQuicMove(const SQuicMoveFacts &facts)
+{
+	if (facts.proof == EQuicReadProof::None) {
+		return EQuicMove::Unproven;
+	}
+	if (facts.proof == EQuicReadProof::Progress || facts.sinceOldPortHeardMs >= kQuicSilentPortMs) {
+		return EQuicMove::Move;
+	}
+	return EQuicMove::OldPortHeard;
+}
+
 class IQuicConnection
 {
 public:
@@ -44,6 +86,22 @@ public:
 	//! @p nowMs is a monotonic millisecond tick, the same one CQuicContext::ProcessDatagram()
 	//! received -- the only clock reading taken for this datagram.
 	virtual bool ProcessDatagram(const uint8_t *, size_t, uint64_t nowMs) = 0;
+	//! ProcessDatagram() in two steps, for a caller that acts on LastReadProof() before anything is
+	//! sent: ReadDatagram() reads, CompleteDatagram() sends what the read owes and carries on. By
+	//! default the first step does it all.
+	virtual bool ReadDatagram(const uint8_t *data, size_t length, uint64_t nowMs)
+	{
+		return ProcessDatagram(data, length, nowMs);
+	}
+	virtual bool CompleteDatagram(uint64_t nowMs)
+	{
+		(void)nowMs;
+		return true;
+	}
+	//! What the datagram the last read proves. None by default.
+	virtual EQuicReadProof LastReadProof() const { return EQuicReadProof::None; }
+	//! Sends to @p port from now on: the peer's NAT moved it there. A no-op by default.
+	virtual void MoveTo(const CNetworkAddress &, uint16_t port) { (void)port; }
 	virtual bool IsClosed() const = 0;
 	virtual void Close() = 0;
 	//! Closes during context teardown without invoking owner/fallback callbacks.
@@ -139,6 +197,10 @@ public:
 	//! limit is spent on it, so a refused sender gets no reply and leaves no state. Unset admits all.
 	using InboundGate = std::function<bool(const CNetworkAddress &, uint16_t)>;
 	void SetInboundGate(InboundGate gate) { m_inboundGate = std::move(gate); }
+	//! Told when a connection follows its peer from @p oldPort to @p newPort (DecideQuicMove()).
+	using MoveObserver = std::function<void(
+		const CNetworkAddress &, uint16_t oldPort, uint16_t newPort, EQuicReadProof)>;
+	void SetMoveObserver(MoveObserver observer) { m_moveObserver = std::move(observer); }
 	~CQuicContext();
 	CQuicContext(const CQuicContext &) = delete;
 	CQuicContext &operator=(const CQuicContext &) = delete;
@@ -175,20 +237,45 @@ private:
 			return std::tie(address, port, cid) < std::tie(other.address, other.port, other.cid);
 		}
 	};
-	using ConnectionMap = std::map<SConnectionKey, std::unique_ptr<IQuicConnection>>;
+	struct SConnectionEntry
+	{
+		SConnectionEntry(std::unique_ptr<IQuicConnection> c, uint64_t nowMs)
+		: connection(std::move(c))
+		, heardMs(nowMs)
+		{
+		}
+		IQuicConnection *operator->() const { return connection.get(); }
+		std::unique_ptr<IQuicConnection> connection;
+		//! When a datagram from the endpoint in the key was last accepted.
+		uint64_t heardMs;
+	};
+	using ConnectionMap = std::map<SConnectionKey, SConnectionEntry>;
 
 	static bool ClassifyInitial(const uint8_t *, size_t, std::string &);
 	ConnectionMap::iterator FindSoleEndpointConnection(const CNetworkAddress &, uint16_t);
 	ConnectionMap::iterator FindInitialConnection(const CNetworkAddress &, uint16_t, const std::string &);
 	ConnectionMap::iterator FindNonInitialConnection(
 		const CNetworkAddress &, uint16_t, const uint8_t *, size_t);
+	bool ProcessAtEndpoint(ConnectionMap::iterator, const uint8_t *, size_t, uint64_t nowMs);
+	//! A connection with the same peer IP, on another port, that issued the destination connection
+	//! ID of this short-header datagram.
+	ConnectionMap::iterator FindMovedPeerConnection(
+		const CNetworkAddress &, uint16_t, const uint8_t *, size_t);
+	bool ProcessForMovedPeer(ConnectionMap::iterator,
+		const uint8_t *,
+		size_t,
+		const CNetworkAddress &,
+		uint16_t,
+		uint64_t nowMs);
 	bool HasRoomFor(const CNetworkAddress &);
 	void EraseClosedConnections();
 	bool IsTableFull();
 
 	IQuicConnectionFactory *m_factory;
 	InboundGate m_inboundGate;
+	MoveObserver m_moveObserver;
 	ConnectionMap m_connections;
+	CNatPortMoveLimiter m_moveLimiter;
 	NatRendezvous::CRequesterLimiter m_newConnectionLimiter{ kNewConnectionIntervalMs, kMaxConnections };
 };
 

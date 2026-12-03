@@ -1212,7 +1212,7 @@ private:
 	std::map<utp_socket *, std::pair<Endpoint, Endpoint>> m_socketRemaps;
 	std::uint64_t m_nowMs = 0;
 	//! Bounds how often a connected stream may follow a NAT source-port change.
-	UtpPortRepointLimiter m_repointLimiter;
+	CNatPortMoveLimiter m_repointLimiter;
 	//! What each stream's peer last told us: its connection id and sequence numbers, learned from
 	//! frames on that socket's own tuple. lastSentSequenceNumber is filled from m_sentTo when a move
 	//! is decided, not stored here.

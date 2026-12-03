@@ -181,6 +181,18 @@ public:
 
 	void Forget(std::uint32_t ip, std::uint16_t port) { m_entries.erase(Detail::EndpointKey(ip, port)); }
 
+	//! The peer at @a ip moved from @a oldPort to @a newPort: its live hash, with its authority,
+	//! keys the new endpoint too. False when no live hash was known.
+	bool Follow(std::uint32_t ip, std::uint16_t oldPort, std::uint16_t newPort, std::uint64_t nowMs)
+	{
+		const auto found = m_entries.find(Detail::EndpointKey(ip, oldPort));
+		if (found == m_entries.end() || Detail::Elapsed(nowMs, found->second.stamp, m_idleMs)) {
+			return false;
+		}
+		const Entry entry = found->second;
+		return Store(ip, newPort, entry.hash, nowMs, entry.source);
+	}
+
 	std::size_t Size() const { return m_entries.size(); }
 
 private:
@@ -641,6 +653,12 @@ public:
 	bool IsExpectedPeer(std::uint32_t ip, std::uint16_t port, std::uint64_t nowMs) const
 	{
 		return m_expected.IsExpectedAllowingMovedPort(ip, port, nowMs);
+	}
+
+	//! A QUIC connection followed its peer to a new port: datagrams there use the same key.
+	bool FollowPeer(std::uint32_t ip, std::uint16_t oldPort, std::uint16_t newPort, std::uint64_t nowMs)
+	{
+		return m_keys.Follow(ip, oldPort, newPort, nowMs);
 	}
 
 	//! Whether our datagrams to this endpoint are keyed on a peer hash, so obfuscated.

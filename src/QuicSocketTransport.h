@@ -87,6 +87,8 @@ public:
 	int LastError() const override;
 	CNetworkAddress GetPeerAddress() const override { return m_peer; }
 	uint16_t GetPeerPort() const override { return m_port; }
+	//! The peer's NAT moved it to @p port (CQuicContext follows it).
+	void MovePeerPort(uint16_t port) { m_port = port; }
 	void MarkConnected();
 	size_t OnPayload(const uint8_t *, size_t);
 	void OnWritable();
@@ -135,7 +137,7 @@ private:
 	std::recursive_mutex m_raiseMutex;
 	IQuicStreamOperations::Handle m_handle;
 	const CNetworkAddress m_peer;
-	const uint16_t m_port;
+	uint16_t m_port;
 	const bool m_inbound;
 	IStreamTransportEvents *m_events;
 	static constexpr size_t kWriteBound = 256 * 1024;

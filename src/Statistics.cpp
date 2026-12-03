@@ -310,6 +310,9 @@ CStatTreeItemNativeCounter *CStatistics::s_natCallbackSuccesses;
 #ifdef AMULE_UTP_TRANSPORT
 CStatTreeItemNativeCounter *CStatistics::s_utpStreamMoves;
 #endif
+#ifdef AMULE_QUIC_TRANSPORT
+CStatTreeItemNativeCounter *CStatistics::s_quicConnectionMoves;
+#endif
 #ifdef ENABLE_IPV6
 CStatTreeItemCounter *CStatistics::s_ipv6Upload;
 CStatTreeItemCounter *CStatistics::s_ipv6Download;
@@ -1132,7 +1135,7 @@ void CStatistics::InitStatsTree()
 		}
 	}
 
-#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_NAT_TRAVERSAL)
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT) || defined(AMULE_NAT_TRAVERSAL)
 	tmpRoot2 = diagnostics->AddChild(
 		(new CStatTreeItemBase("NAT Traversal (Session)"))->SetKey("nat_traversal"));
 #endif
@@ -1149,6 +1152,10 @@ void CStatistics::InitStatsTree()
 #ifdef AMULE_UTP_TRANSPORT
 	s_utpStreamMoves = static_cast<CStatTreeItemNativeCounter *>(
 		tmpRoot2->AddChild(new CStatTreeItemNativeCounter("uTP Streams Moved to a New Port: %s")));
+#endif
+#ifdef AMULE_QUIC_TRANSPORT
+	s_quicConnectionMoves = static_cast<CStatTreeItemNativeCounter *>(tmpRoot2->AddChild(
+		new CStatTreeItemNativeCounter("QUIC Connections Moved to a New Port: %s")));
 #endif
 
 #ifdef ENABLE_IPV6
@@ -1359,6 +1366,9 @@ void CStatistics::InitStatsTree()
 #endif
 #ifdef AMULE_UTP_TRANSPORT
 	s_utpStreamMoves->SetKey("natt_utp_stream_moves");
+#endif
+#ifdef AMULE_QUIC_TRANSPORT
+	s_quicConnectionMoves->SetKey("natt_quic_connection_moves");
 #endif
 #ifdef ENABLE_IPV6
 	s_ipv6Upload->SetKey("upload_ipv6_data");
