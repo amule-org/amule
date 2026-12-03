@@ -4508,7 +4508,7 @@ void CPartFile::RequestAICHRecovery(uint16 nPart)
 
 void CPartFile::AICHRecoveryDataAvailable(uint16 nPart)
 {
-	if (GetPartCount() < nPart) {
+	if (nPart >= GetPartCount()) {
 		wxFAIL;
 		return;
 	}
