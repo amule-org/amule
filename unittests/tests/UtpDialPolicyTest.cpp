@@ -595,6 +595,17 @@ TEST(UtpDialPolicy, RepointLimiterFailsClosedWhenItsTableIsFull)
 	ASSERT_TRUE(limiter.TryAdmit(100, 1'000 + CNatPortMoveLimiter::WindowMs));
 }
 
+TEST(UtpDialPolicy, ARandomValueNeverGivesASeedOf65535)
+{
+	ASSERT_EQUALS(0xfffeu, UtpAvoidSeed65535(0xffff));
+	ASSERT_EQUALS(0x1234fffeu, UtpAvoidSeed65535(0x1234ffff));
+	ASSERT_EQUALS(0xfffffffeu, UtpAvoidSeed65535(0xffffffff));
+	// Every other value is passed through untouched.
+	ASSERT_EQUALS(0u, UtpAvoidSeed65535(0));
+	ASSERT_EQUALS(0xfffeu, UtpAvoidSeed65535(0xfffe));
+	ASSERT_EQUALS(0xffff0000u, UtpAvoidSeed65535(0xffff0000));
+}
+
 TEST(UtpDialPolicy, MoveNeedsThePeersConnectionIdAndAWitnessedStream)
 {
 	// A stream whose peer said connId 0x1234, seq 100, ack 98, and to which we last sent seq 104.

@@ -610,6 +610,14 @@ inline bool IsUtpAbandonedPort(std::uint16_t observedPort,
 	return nowMs < abandonedAtMs || nowMs - abandonedAtMs < CNatPortMoveLimiter::WindowMs;
 }
 
+//! A value for libutp's random callback whose low 16 bits are never 0xffff. libutp takes a dial's
+//! connection ID seed from those bits, and a libutp peer keys a seed of 65535 under 65536
+//! (utp_internal.cpp:2978), which no 16-bit frame matches: it resets the stream after the handshake.
+inline std::uint32_t UtpAvoidSeed65535(std::uint32_t value)
+{
+	return (value & 0xffff) == 0xffff ? value ^ 1 : value;
+}
+
 //! The base uTP header fields a move decision needs, read off the wire by ReadUtpWireHeader()
 //! (src/UtpContext.h); the layout is PacketFormatV1 (utp_internal.cpp:113-136).
 struct SUtpMoveHeader
