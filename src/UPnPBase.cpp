@@ -1221,10 +1221,16 @@ bool CUPnPControlPoint::SendAddPinhole(SIPv6Pinhole &pinhole)
 	argval[5].SetArgument("LeaseTime");
 	argval[5].SetValue(Numeric(pinhole.lease));
 
+	// Any path that re-adds a pinhole we held - a renewal, a replay after the router came back -
+	// and is refused has lost it.
+	const bool held = !pinhole.uniqueId.empty();
 	std::string uniqueId;
 	if (!ExecuteOnIPv6FirewallService("AddPinhole", argval, pinhole.client, "UniqueID", &uniqueId) ||
 		uniqueId.empty()) {
 		pinhole.uniqueId.clear();
+		if (held) {
+			++m_IPv6PinholeLosses;
+		}
 		const auto retryDelay =
 			std::chrono::seconds(IPv6PinholeRetryDelay(++pinhole.refusals, pinhole.lease));
 		pinhole.expiry = std::chrono::steady_clock::now() + retryDelay;
@@ -1405,10 +1411,7 @@ void CUPnPControlPoint::RenewExpiringIPv6Pinholes(const std::string &currentClie
 		// falls back to asking again, instead of retrying an update forever. Some gateways refuse
 		// every UpdatePinhole and take a repeated AddPinhole as the renewal.
 		if (!SendUpdatePinhole(pinhole)) {
-			pinhole.uniqueId.clear();
-			if (!SendAddPinhole(pinhole)) {
-				++m_IPv6PinholeLosses;
-			}
+			SendAddPinhole(pinhole);
 		}
 	}
 	// Derived from the map, so a close, a failed renewal or a failed re-add clears it too.
