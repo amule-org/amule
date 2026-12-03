@@ -4567,24 +4567,26 @@ foreach (long_test IN ITEMS
 		set_tests_properties (${long_test_name} PROPERTIES COST ${long_test_seconds})
 	endif ()
 endforeach ()
-# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 415 s
+# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 455 s
 # in all, so each one's COST is the time left in that chain from its start: the chain starts first.
 foreach (chain_test IN ITEMS
-	CrossedDialIntegrationTest-utp:414
-	CrossedDialIntegrationTest-quic:326
-	CrossedDialIntegrationTest-mixed:239
-	QuicRebindingIntegrationTest-uploader_moves:166
-	QuicRebindingIntegrationTest-downloader_moves:142
-	NatTFallbackIntegrationTest-utp_to_quic:118
-	NatTFallbackIntegrationTest-quic_to_utp:88
-	NatTFallbackIntegrationTest-caps_moves_to_quic:70
-	NatTObfuscationIntegrationTest-supported:62
-	NatTObfuscationIntegrationTest-supported_required:51
-	NatTAdmissionIntegrationTest:40
-	NatCallbackIntegrationTest-tcp:24
-	NatCallbackIntegrationTest-udp:17
-	NatTObfuscationIntegrationTest-unsupported:10
-	NatTObfuscationIntegrationTest-unsupported_required:5
+	CrossedDialIntegrationTest-utp:456
+	CrossedDialIntegrationTest-quic:368
+	CrossedDialIntegrationTest-mixed:281
+	QuicRebindingIntegrationTest-uploader_moves:208
+	QuicRebindingIntegrationTest-downloader_moves:184
+	NatTKeepaliveObfuscationIntegrationTest-required:160
+	NatTFallbackIntegrationTest-utp_to_quic:129
+	NatTFallbackIntegrationTest-quic_to_utp:99
+	NatTFallbackIntegrationTest-caps_moves_to_quic:81
+	NatTObfuscationIntegrationTest-supported:73
+	NatTObfuscationIntegrationTest-supported_required:62
+	NatTAdmissionIntegrationTest:51
+	NatCallbackIntegrationTest-tcp:35
+	NatCallbackIntegrationTest-udp:28
+	NatTObfuscationIntegrationTest-unsupported:21
+	NatTObfuscationIntegrationTest-unsupported_required:13
+	NatTKeepaliveObfuscationIntegrationTest-supported:5
 )
 	string (REPLACE ":" ";" chain_test "${chain_test}")
 	list (GET chain_test 0 chain_test_name)

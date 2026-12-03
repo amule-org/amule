@@ -40,7 +40,7 @@ from CrossedDialIntegrationTest import Node, OP_LOWID_HOLEPUNCH_INFO, STATUS_POR
 from DownloadDisplayRatesIntegrationTest import hello
 from Ed2kObfuscation import ServerStream, decode, encode
 from KadSourceBuddyIdIntegrationTest import private_address
-from UtpWire import ST_DATA, ST_FIN, ST_RESET, ST_STATE, framed, parse, utp_packet, utp_syn
+from UtpWire import ST_DATA, ST_FIN, ST_RESET, ST_STATE, ack_of, framed, parse, utp_packet, utp_syn
 
 PUNCH = bytes([0xC5, 0xA1])
 CRYPT_SUPPORTED = 0x01
@@ -70,7 +70,18 @@ CASES = {
 }
 
 
-class ObfuscatedPunchServer(PunchServer):
+class ObfuscatedLogin:
+    """Takes the login over an obfuscated TCP stream, as "require obfuscation" sends it."""
+
+    def serve(self, peer):
+        try:
+            stream = ServerStream.accept(peer)
+        except (EOFError, OSError):
+            return
+        super().serve(stream)
+
+
+class ObfuscatedPunchServer(ObfuscatedLogin, PunchServer):
     """Takes obfuscated logins, and records the plain OP_NATT_KEEPALIVEs at its TCP port + 4."""
 
     def __init__(self, address, lowids):
@@ -96,13 +107,6 @@ class ObfuscatedPunchServer(PunchServer):
         super().close()
         with contextlib.suppress(OSError):
             self.status.close()
-
-    def serve(self, peer):
-        try:
-            stream = ServerStream.accept(peer)
-        except (EOFError, OSError):
-            return
-        super().serve(stream)
 
 
 class Peer:
@@ -185,7 +189,7 @@ def plain_stream(peer, address, udp_port):
     body = hello(b'peer', peer.ip, peer.tcp_port, user_hash=peer.hash)
     frame = struct.pack('<BIB', OP_EDONKEYPROT, len(body) + 1, OP_HELLO) + body
     start = len(peer.received)
-    peer.sock.sendto(framed(utp_packet(ST_DATA, connection + 1, 2, syn_ack[0][2], frame)),
+    peer.sock.sendto(framed(utp_packet(ST_DATA, connection + 1, 2, ack_of(syn_ack[0][2]), frame)),
                      (address, udp_port))
     deadline = time.monotonic() + STREAM_WAIT_S
     while time.monotonic() < deadline:
@@ -227,8 +231,6 @@ def drive(binary, address, case, utp):
         result['plain_keepalives'] = len(server.plain_keepalives)
         if utp and not setup['peer_crypt']:
             result['stream'] = plain_stream(peer, address, node.ports[2])
-            result['stream_log'] = [line for line in node.log().splitlines()
-                                    if 'Disconnecting client' in line or 'ncrypt' in line][-4:]
         if setup['peer_crypt']:
             # Keyed with our address, which the daemon reads as the source.
             sent = len(peer.received)

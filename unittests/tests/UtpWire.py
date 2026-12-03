@@ -31,5 +31,16 @@ def parse(datagram):
     """(type, connection id, seq, ack, payload) of a framed uTP packet, else None."""
     if len(datagram) < 2 + HEADER.size or datagram[0] != NATT_FRAME or datagram[1] != FRAME_UTP:
         return None
-    type_version, _, connection_id, _, _, _, seq, ack = HEADER.unpack_from(datagram, 2)
-    return type_version >> 4, connection_id, seq, ack, datagram[2 + HEADER.size:]
+    type_version, extension, connection_id, _, _, _, seq, ack = HEADER.unpack_from(datagram, 2)
+    offset = 2 + HEADER.size
+    # Each extension: <next extension><length><data>.
+    while extension and offset + 2 <= len(datagram):
+        extension, length = datagram[offset], datagram[offset + 1]
+        offset += 2 + length
+    return type_version >> 4, connection_id, seq, ack, datagram[offset:]
+
+
+def ack_of(seq):
+    """What acknowledges a packet carrying seq. A STATE carries the seq its sender sends next, so
+    the SYN-ACK is answered with its seq - 1: libutp drops a packet that acks what it never sent."""
+    return (seq - 1) & 0xFFFF

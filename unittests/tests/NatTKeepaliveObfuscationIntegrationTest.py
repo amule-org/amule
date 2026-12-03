@@ -31,7 +31,7 @@ from CrossedDialIntegrationTest import (OBFUSCATED_PORT_OFFSET, SRV_TCPFLG_LOWID
 from KadSourceBuddyIdIntegrationTest import private_address
 from NatCallbackIntegrationTest import SRV_TCPFLG_NAT_CALLBACK, NatCallbackServer
 from NatTObfuscationIntegrationTest import (LOWID, OP_EDONKEYPROT, OP_NATT_KEEPALIVE, TAGTYPE_UINT32,
-                                            log_in, wait_log, write_server_met)
+                                            ObfuscatedLogin, log_in, wait_log, write_server_met)
 
 CASES = ('supported', 'required')
 SRV_TCPFLG_PUNCH_WAKE = 0x100000
@@ -48,7 +48,7 @@ OWED_KEEPALIVE_S = 40.0
 NOT_SENT = 'not sent, it cannot be obfuscated'
 
 
-class KeepaliveServer(NatCallbackServer):
+class KeepaliveServer(ObfuscatedLogin, NatCallbackServer):
     """Waits for the wake keepalive, holds its UDP key back, and records each 0x9F."""
 
     ID_FLAGS = (SRV_TCPFLG_TCPOBFUSCATION | SRV_TCPFLG_LOWID_HOLEPUNCH | SRV_TCPFLG_NAT_CALLBACK |

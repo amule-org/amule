@@ -406,7 +406,8 @@ The same prerequisites apply, and aMule's own key frame never leaves in the clea
   from that endpoint. A live server-vouched hash for the endpoint outranks it, and conflicting vouchers
   key nothing. With a key, the SYN-ACK (which libutp sends before the stream is accepted) and every frame
   until the hello are obfuscated with it. A key never makes the stream count as obfuscated for
-  "require obfuscation": that still depends on how the peer's SYN arrived.
+  "require obfuscation": that still depends on how the peer's SYN arrived. Under "require obfuscation"
+  a stream whose SYN arrived plain is refused at its hello, as a plain TCP connection is.
 - **Answering.** A plain SYN from an endpoint a rendezvous announced, with a key, is preceded by aMule's
   key frame (once per endpoint every 10 s), so a dialler that did not know aMule's hash can switch.
 - **Switching.** A key frame from the peer of a plain dial still in its handshake keys that dial's later
