@@ -497,9 +497,13 @@ dropped:
 
 - what it runs, with UDP on (`NatServerHolePunch::OffersNatTraversal()`): the `0xF9` login tag,
   the `0x9F` keepalive, sending `0x60` and keeping LowID sources. ed2k-server also runs the NAT callback (`lugdunum_natt`, on by default since 0.9.85),
-  so one server can offer both. For a declined LowID-to-LowID contact, `TryToContact()` sends one request per source: the
+  so one server can offer both. For a declined LowID-to-LowID contact, `TryToContact()` sends one request per round: the
   cross-server `0xA6` when the source is on another server that takes it, else `0x60` when
-  `NatServerHolePunch::ShouldRequestLowIdHolePunch()` allows it, else the NAT callback request;
+  `NatServerHolePunch::ShouldRequestLowIdHolePunch()` allows it, else the NAT callback request.
+  A round starts with the source's TCP ask. While no round reaches the source, the download
+  queue's `DS_LOWTOLOWIP` pass starts the next one after the reask time, doubled for each further
+  round, up to 4 hours (`SourceRetryPolicy::LowToLowRoundDelay()`), once no step is awaited. A
+  connection resets the count;
 - login opt-in: `0xF9` (`CT_EMULE_UDPPORTS`), value `(kadUDPPort << 16) | clientUDPPort`
   (`ServerConnect.cpp`). aMule shares one UDP socket for Kad and the client protocol, so both
   halves carry `thePrefs::GetEffectiveUDPPort()`. Sent even when we never send `0x60`
@@ -535,7 +539,7 @@ dropped:
 - sending `0x60`: where a LowID-to-LowID contact is declined in `TryToContact()`, next to
   `TrySendNatCallbackRequest()`, `CUpDownClient::TrySendLowIdHolePunchRequest()` sends
   `<target_id 4><our_udp_port 2>` over the server TCP link
-  (`NatServerHolePunch::ShouldRequestLowIdHolePunch()`), at most once per source, and only when
+  (`NatServerHolePunch::ShouldRequestLowIdHolePunch()`), at most once per round, and only when
   `thePrefs::GetEffectiveUDPPort()` is nonzero. Up to 8 requests may be pending per server, one
   per target ID; each expires after 30 s or is released by a `0x62` for its target ID. A source
   whose request found no room is asked again from the download queue's `DS_LOWTOLOWIP` pass. A
@@ -892,11 +896,11 @@ no runtime switch:
   SupportsObfuscationUDP()`), `BaseClient.cpp` sends one request from the client UDP socket,
   encrypted "the server way" (`CEncryptedDatagramSocket::EncryptSendServer`), to the server's
   `GetObfuscationPortUDP()`. It is hooked at the LowID-to-LowID decline in `TryToContact()`, so
-  it is sent once per source: a `DS_LOWTOLOWIP` source is not asked again, apart from the copies
-  of a lost request below. A request held back only by the missing server UDP key: the source is
-  marked, the key recovered (see [Missing server UDP key](#missing-server-udp-key)), and the
-  download queue's `DS_LOWTOLOWIP` pass, checking at most once per 30 s per source, sends that
-  request once when the key arrives;
+  it is sent once per round (see [ed2k-server LowID hole punch](#ed2k-server-lowid-hole-punch)),
+  apart from the copies of a lost request below. A request held back only by the missing server
+  UDP key: the source is marked, the key recovered (see [Missing server UDP
+  key](#missing-server-udp-key)), and the download queue's `DS_LOWTOLOWIP` pass, checking at most
+  once per 30 s per source, sends that request once when the key arrives;
 - pacing: every `0xA6` (`OP_NAT_CALLBACKREQUEST`) to our server shares one pacer, reset at each
   login (`CServerConnect::NatCallbackRequestPacer()`, `NatCallback::MakeNatCallbackRequestPacer()`:
   a burst of 9, then one a second): our requests, their copies below, and the reverse callbacks we

@@ -91,3 +91,20 @@ TEST(SourceRetryPolicy, SourceWaitingForItsAskSurvivesDisconnect)
 		ASSERT_FALSE(KeepOnDisconnect(state, true));
 	}
 }
+TEST(SourceRetryPolicy, LowToLowRoundsBackOffUpToFourHours)
+{
+	for (const uint64_t reask : { 15 * 60000, 29 * 60000, 60 * 60000 }) {
+		// Before any round, and after the first, the next comes one reask later.
+		ASSERT_EQUALS(reask, LowToLowRoundDelay(reask, 0));
+		ASSERT_EQUALS(reask, LowToLowRoundDelay(reask, 1));
+		ASSERT_EQUALS(std::min(reask * 2, kMaxLowToLowRoundDelay), LowToLowRoundDelay(reask, 2));
+		ASSERT_EQUALS(std::min(reask * 4, kMaxLowToLowRoundDelay), LowToLowRoundDelay(reask, 3));
+		// Capped, also after more rounds than a shift can take.
+		for (const unsigned rounds : { 6U, 10U, 64U, ~0U }) {
+			ASSERT_EQUALS(kMaxLowToLowRoundDelay, LowToLowRoundDelay(reask, rounds));
+		}
+	}
+	// The default reask: 15, 30, 60, 120 minutes, then every 4 hours.
+	ASSERT_EQUALS(uint64_t{ 120 * 60000 }, LowToLowRoundDelay(15 * 60000, 4));
+	ASSERT_EQUALS(uint64_t{ 240 * 60000 }, LowToLowRoundDelay(15 * 60000, 5));
+}

@@ -2346,6 +2346,18 @@ void CUpDownClient::RetryLowIdHolePunchRequest()
 	}
 }
 
+bool CUpDownClient::IsLowToLowRoundDue(uint64 now) const
+{
+	// A step still awaited, such as a Kad rendezvous this round retried, gets its answer first.
+	if (m_lastContactRoute != EContactRouteReport::None && !IsContactAttemptEnded()) {
+		return false;
+	}
+	// The round started with the TCP ask, which set m_dwLastAskedTime.
+	return SourceRetryPolicy::IsDue(now,
+		m_dwLastAskedTime,
+		SourceRetryPolicy::LowToLowRoundDelay(thePrefs::GetSourceReaskTime(), m_lowToLowRounds));
+}
+
 void CUpDownClient::LowIdHolePunchRefused()
 {
 	// The same LowID on another server is another client.
@@ -2423,7 +2435,11 @@ static_assert(NatCallback::kCallbackResendAfterMs * NatCallback::kMaxCallbackRes
 void CUpDownClient::StartLowToLowContact()
 {
 #ifdef ENABLE_NAT_TRAVERSAL
-	// Started once per source; RetryLowIdHolePunchRequest() sends what is held back or lost.
+	// Once per round; RetryLowIdHolePunchRequest() sends what is held back or lost.
+	m_lowIdHolePunchRequested = false;
+#ifdef AMULE_NAT_TRAVERSAL
+	++m_lowToLowRounds;
+#endif
 	if (TrySendForeignNatCallbackRequest()) {
 		// The source is on another server, which wakes it for us.
 		NoteContactStep(EContactRouteReport::ForeignNatCallback);
@@ -3628,6 +3644,7 @@ void CUpDownClient::ConnectionEstablished()
 #ifdef AMULE_NAT_TRAVERSAL
 	m_holePunchFallback.Reset();
 	m_natCallbackHeldBack = false;
+	m_lowToLowRounds = 0;
 #endif
 
 #ifdef __DEBUG__

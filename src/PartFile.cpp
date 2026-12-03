@@ -1726,6 +1726,13 @@ uint32 CPartFile::Process(uint8 m_icounter)
 						lastpurgetime = dwCurTick;
 						break;
 					}
+#ifdef AMULE_NAT_TRAVERSAL
+					// A round that reached nobody is not the last: a punch can fail once
+					// and work later. The next round starts with a TCP ask.
+					if (theApp->IsConnected() && cur_src->IsLowToLowRoundDue(dwCurTick)) {
+						cur_src->AskForDownload();
+					}
+#endif
 				} else {
 					cur_src->SetDownloadState(DS_ONQUEUE);
 				}
