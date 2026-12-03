@@ -29,9 +29,12 @@ In the first three, a side logs at most one tie-break and, when both do, they ke
 In all four, each side ends with one connected, identified client for the other on its only client
 socket, over the transport expected, and every file arrives.
 
-The second argument picks the transport: utp, or quic with QUIC NAT-T on in both daemons. Every dial
-goes over it: each peer was named to the other first, so it answers the dialler's CAPS and takes its
-stream.
+The second argument picks the transports: utp, or quic with QUIC NAT-T on in both daemons, and every
+dial goes over it: each peer was named to the other first, so it answers the dialler's CAPS and takes
+its stream. Or mixed: a prefers QUIC and b uTP, so each dials its own, and a QUIC and a uTP stream
+cross (all cases but second_file). Idle keeps the first dialler's transport and mid_transfer the
+second's; simultaneous may keep either, since a dial still in its handshake loses to the stream that
+already brought a hello, but both sides keep the same one.
 
 The daemons listen on a private non-loopback IPv4: a rendezvous never dials a loopback address.
 """
@@ -68,6 +71,8 @@ LOWIDS = (0x1001, 0x1003)
 IS_IDENTIFIED = 2
 # EC_TAG_CLIENT_CONNECTION_ROUTE: EConnectionTransport in bits 4-5.
 TRANSPORTS = {'utp': 1, 'quic': 2}
+# Each mode's preferred transport for daemons a and b.
+PREFERENCES = {'utp': ('utp', 'utp'), 'quic': ('quic', 'quic'), 'mixed': ('quic', 'utp')}
 ACCEPTED = {'utp': 'uTP', 'quic': 'QUIC'}
 STABLE_S = 1
 TIE_BREAK = 'Hello tie-break with '
@@ -84,13 +89,25 @@ CASES = {
 DUPLICATE_WINDOW_S = 10.5
 
 
-def plan(case, transport):
-    """The case's setup, with the transports of the first and the second dial."""
+def plan(case):
     setup = dict(CASES[case])
     setup.setdefault('one_way', False)
-    setup['dials'] = (transport, transport)
-    setup['kept'] = transport
     return setup
+
+
+def plan_dials(case, setup, prefs, early):
+    """The transports of the first and the second dial, and of the stream both sides keep (None: either,
+    the same on both), once the user hashes say which daemon dials first."""
+    late = 'b' if early == 'a' else 'a'
+    first, second = setup['dials'] = (prefs[early], prefs[late])
+    if case == 'second_file':
+        setup['kept'] = prefs['b']
+    elif case == 'mid_transfer':
+        setup['kept'] = second
+    elif case == 'idle' or first == second:
+        setup['kept'] = first
+    else:
+        setup['kept'] = None
 
 
 def packet(opcode, body=b''):
@@ -125,6 +142,9 @@ class PunchServer:
     second seconds. They are 36 bytes, as ed2k-server sends them with the recipient's own UDP
     endpoint.
     """
+
+    # OP_IDCHANGE's TCP flags.
+    ID_FLAGS = SRV_TCPFLG_TCPOBFUSCATION | SRV_TCPFLG_LOWID_HOLEPUNCH
 
     def __init__(self, address, lowids, first=None, second=0.0, one_way=False):
         self.lowids = lowids
@@ -162,8 +182,7 @@ class PunchServer:
                     session = Session(peer, self.lowids[tcp_port], body)
                     ip = int.from_bytes(socket.inet_aton(session.ip), 'little')
                     # ID, flags, aux port, reported IP, obfuscation port, the port we see.
-                    flags = SRV_TCPFLG_TCPOBFUSCATION | SRV_TCPFLG_LOWID_HOLEPUNCH
-                    session.send(OP_IDCHANGE, struct.pack('<6I', session.lowid, flags, 0, ip, 0, tcp_port))
+                    session.send(OP_IDCHANGE, struct.pack('<6I', session.lowid, self.ID_FLAGS, 0, ip, 0, tcp_port))
                     with self.lock:
                         self.sessions[session.lowid] = session
                         self.logged_in.notify_all()
@@ -304,16 +323,22 @@ class Node:
         return tags[C['EC_TAG_STATS_ACTIVE_CONNECTIONS']][0]
 
     def settled(self, other, transport):
-        """True once this daemon holds one connected, identified client for other over transport,
-        on its only client socket."""
+        """True once this daemon holds one connected, identified client for other over transport (any
+        when None), on its only client socket."""
         found = self.peer_clients(other)
         if len(found) != 1:
             return False
         fields = found[0]
         return (number(fields, 'EC_TAG_CLIENT_CONNECTED') == 1
                 and number(fields, 'EC_TAG_CLIENT_IDENT_STATE') == IS_IDENTIFIED
-                and (number(fields, 'EC_TAG_CLIENT_CONNECTION_ROUTE') >> 4) & 3 == TRANSPORTS[transport]
+                and (transport is None or self.transport_to(other) == transport)
                 and self.sockets() == 1)
+
+    def transport_to(self, other):
+        """The transport of this daemon's connection to other, or None."""
+        found = self.peer_clients(other)
+        bits = (number(found[0], 'EC_TAG_CLIENT_CONNECTION_ROUTE') >> 4) & 3 if len(found) == 1 else 0
+        return next((name for name, value in TRANSPORTS.items() if value == bits), None)
 
 
 def streams(node):
@@ -350,16 +375,20 @@ def wait_streams(a, b, timeout):
 
 
 def wait_settled(a, b, transport):
+    """Both sides settle on one stream over transport, or over one transport the two agree on when
+    None, and stay there; returns that transport."""
     for node, other in ((a, b), (b, a)):
-        wait_for(node.proc, lambda n=node, o=other: f'{n.root.name} to hold one {transport} client and '
-                 f'one socket for the other: {n.peer_clients(o)}, {n.sockets()} sockets',
+        wait_for(node.proc, lambda n=node, o=other: f'{n.root.name} to hold one {transport or "NAT-T"} '
+                 f'client and one socket for the other: {n.peer_clients(o)}, {n.sockets()} sockets',
                  lambda n=node, o=other: n.settled(o, transport), 20)
+    kept = transport or a.transport_to(b)
     deadline = time.monotonic() + STABLE_S
     while time.monotonic() < deadline:
         for node, other in ((a, b), (b, a)):
-            assert node.settled(other, transport), (f'{node.root.name} lost the stream it kept: '
+            assert node.settled(other, kept), (f'{node.root.name} lost the {kept} stream both kept: '
                                          f'{node.peer_clients(other)}, {node.sockets()} sockets')
         time.sleep(0.2)
+    return kept
 
 
 def check_tie_break(case, setup, early, result):
@@ -370,10 +399,7 @@ def check_tie_break(case, setup, early, result):
     # Each side took the other's dial.
     first, second = setup['dials']
     late = b if early is a else a
-    if case != 'simultaneous':
-        assert early['accepted'][second] == 1 and late['accepted'][first] == 1, result
-    else:
-        assert a['accepted'][first] == 1 and b['accepted'][first] == 1, result
+    assert early['accepted'][second] == 1 and late['accepted'][first] == 1, result
     # Both sides keep the same stream: what one opened, the other took.
     if a['kept'] and b['kept']:
         assert {a['kept'][0], b['kept'][0]} == {'incoming', 'outgoing'}, result
@@ -429,16 +455,17 @@ def print_failure(result, nodes):
         print(node.log()[-12000:], file=sys.stderr)
 
 
-def run(binary, case='simultaneous', transport='utp', timeout=90, keep=None):
+def run(binary, case='simultaneous', mode='utp', timeout=90, keep=None):
     address = private_address()
     if address is None:
         print('SKIP: no private non-loopback IPv4 for the two daemons')
         sys.exit(77)
     began = time.monotonic()
-    setup = plan(case, transport)
-    result = {'case': case, 'transport': transport}
+    setup = plan(case)
+    prefs = dict(zip(('a', 'b'), PREFERENCES[mode], strict=True))
+    result = {'case': case, 'mode': mode}
     with tempfile.TemporaryDirectory(prefix='amule-crossed-dial-') as directory, contextlib.ExitStack() as stack:
-        nodes = [Node(Path(directory) / name, address, size, transport, setup['max_upload'])
+        nodes = [Node(Path(directory) / name, address, size, prefs[name], setup['max_upload'])
                  for name, size in zip(('a', 'b'), setup['sizes'], strict=True)]
         a, b = nodes
         gate = threading.Event() if setup['second'] == 'received' else None
@@ -447,6 +474,9 @@ def run(binary, case='simultaneous', transport='utp', timeout=90, keep=None):
         stack.callback(server.close)
         try:
             log_in(binary, nodes, server, address, stack)
+            early = 'a' if (a.user_hash < b.user_hash) == (setup['first'] == 'smaller') else 'b'
+            plan_dials(case, setup, prefs, early)
+            result.update(dials=setup['dials'], expected_kept=setup['kept'])
             if setup['one_way']:
                 result.update(second_file(server, a, b, setup, timeout))
             else:
@@ -454,9 +484,8 @@ def run(binary, case='simultaneous', transport='utp', timeout=90, keep=None):
                 if gate is not None:
                     gate.set()
                 wait_streams(a, b, timeout)
-                wait_settled(a, b, setup['kept'])
+                result['kept'] = wait_settled(a, b, setup['kept'])
                 result.update(a=streams(a), b=streams(b))
-                early = 'a' if (a.user_hash < b.user_hash) == (setup['first'] == 'smaller') else 'b'
                 check_tie_break(case, setup, result[early], result)
         except BaseException:
             if a.user_hash and b.user_hash:
@@ -481,11 +510,13 @@ def run(binary, case='simultaneous', transport='utp', timeout=90, keep=None):
 
 
 def main():
-    if len(sys.argv) != 3 or sys.argv[2] not in TRANSPORTS:
-        sys.exit(f'usage: {sys.argv[0]} AMULED utp|quic')
-    for case in CASES:
-        print(retry_port_collisions(run, sys.argv[1], case, sys.argv[2], 90, None))
-    print(f'PASS: crossed {sys.argv[2]} dials settle on one stream on both sides, and every file arrives')
+    if len(sys.argv) != 3 or sys.argv[2] not in PREFERENCES:
+        sys.exit(f'usage: {sys.argv[0]} AMULED {"|".join(PREFERENCES)}')
+    mode = sys.argv[2]
+    # second_file opens one stream: no transports to mix.
+    for case in (c for c in CASES if mode != 'mixed' or c != 'second_file'):
+        print(retry_port_collisions(run, sys.argv[1], case, mode, 90, None))
+    print(f'PASS: crossed {mode} dials settle on one stream on both sides, and every file arrives')
 
 
 if __name__ == '__main__':

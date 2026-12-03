@@ -6,7 +6,9 @@ it, and the server side of the TCP handshake in src/EncryptedStreamSocket.cpp.
 
 A client datagram is <marker 1><random key part 2>, then RC4 over <magic 4><pad length 1><padding>
 <payload>. Its key is the MD5 of the receiver's user hash, the sender's key IPv4, 91 and the random
-part, and skips RC4's usual 1024-byte discard.
+part, and skips RC4's usual 1024-byte discard. A datagram between a client and a server has the same
+form, keyed with the MD5 of a 32-bit base key, 0x6B (client to server) or 0xA5 (server to client),
+and the random part.
 """
 import hashlib
 import os
@@ -15,6 +17,9 @@ import struct
 
 MAGICVALUE_UDP = 91
 MAGICVALUE_UDP_SYNC_CLIENT = 0x395F2EC1
+MAGICVALUE_UDP_SYNC_SERVER = 0x13EF24D5
+MAGICVALUE_UDP_SERVERCLIENT = 0xA5
+MAGICVALUE_UDP_CLIENTSERVER = 0x6B
 MAGICVALUE_REQUESTER = 34
 MAGICVALUE_SERVER = 203
 MAGICVALUE_SYNC = 0x835E6FC4
@@ -82,6 +87,37 @@ def encode(payload, receiver_hash, key_ip):
     body = struct.pack('<IB', MAGICVALUE_UDP_SYNC_CLIENT, 0) + payload
     return bytes([marker]) + random_part + RC4(_key(receiver_hash, key_ip, random_part)).crypt(body)
 
+
+
+def _server_key(base_key, magic, random_part):
+    return hashlib.md5(struct.pack('<I', base_key) + bytes([magic]) + random_part).digest()
+
+
+def decode_from_client(datagram, base_key):
+    """A client's datagram to a server, keyed with the server's UDP key: its payload, or None."""
+    if len(datagram) <= 8 or datagram[0] == OP_EDONKEYPROT:
+        return None
+    key = _server_key(base_key, MAGICVALUE_UDP_CLIENTSERVER, datagram[1:3])
+    clear = RC4(key).crypt(datagram[3:])
+    if struct.unpack_from('<I', clear)[0] != MAGICVALUE_UDP_SYNC_SERVER:
+        return None
+    padding = clear[4]
+    if len(clear) <= 5 + padding:
+        return None
+    return clear[5 + padding:]
+
+
+def encode_to_client(payload, base_key):
+    """payload from a server to a client, keyed with base_key: the server's UDP key, or the challenge
+    of the obfuscated status request it answers."""
+    while True:
+        marker = os.urandom(1)[0]
+        if marker != OP_EDONKEYPROT:
+            break
+    random_part = os.urandom(2)
+    body = struct.pack('<IB', MAGICVALUE_UDP_SYNC_SERVER, 0) + payload
+    return (bytes([marker]) + random_part +
+            RC4(_server_key(base_key, MAGICVALUE_UDP_SERVERCLIENT, random_part)).crypt(body))
 
 def _exact(sock, n):
     data = b''
