@@ -50,9 +50,10 @@
 #include "PublicIPv6Corroboration.h" // Needed for RefreshLocalPublicIPv6Addresses
 #include <common/Format.h>
 #ifdef ENABLE_IPV6
-#include "AdvertisedIPv6.h"   // Needed for AdvertisedIPv6ForPeers
-#include "ServerLoginIPv6.h"  // Needed for DecideServerLoginIPv6
-#include "ServerIPv6Update.h" // Needed for DecideServerIPv6Update
+#include "AdvertisedIPv6.h"        // Needed for AdvertisedIPv6ForPeers
+#include "ServerLoginIPv6.h"       // Needed for DecideServerLoginIPv6
+#include "ServerIPv6Update.h"      // Needed for DecideServerIPv6Update
+#include "IPv6ReachabilityProof.h" // Needed for IPv6ReachabilityProof
 #endif
 #ifdef ENABLE_NAT_TRAVERSAL
 #include "NatServerHolePunch.h"              // Needed for BuildUdpPortsLoginValue, ShouldSendKeepalive
@@ -785,7 +786,9 @@ void CServerConnect::NoteIPv6PinholeLost()
 	}
 	AddLogLineN(CFormat("Asking the server to test %s again: our IPv6 pinhole was closed") %
 		    sent.ToWxString());
-	SendIPv6Update(SServerIPv6UpdateDecision{});
+	SServerIPv6UpdateDecision withdrawal;
+	withdrawal.send = true;
+	SendIPv6Update(withdrawal);
 	SServerIPv6UpdateDecision resend;
 	resend.send = true;
 	sent.ToIPv6Bytes(resend.payload);
@@ -795,8 +798,10 @@ void CServerConnect::NoteIPv6PinholeLost()
 	connectedsocket->SetLoginIPv6(sent);
 	connectedsocket->SetIPv6ReprobeWanted(false);
 	connectedsocket->TrySendIPv6CallbackOptIn();
-	// Not advertised to peers until the new verdict arrives.
+	// Not advertised to peers until the new verdict arrives. An inbound hello came through the
+	// pinhole that just closed, so it no longer vouches for the address.
 	server->SetIPv6Verdict(EServerIPv6Verdict::Probing, sent);
+	IPv6ReachabilityProof().Clear();
 }
 
 void CServerConnect::NoteIPv6PinholeOpened()

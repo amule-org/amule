@@ -43,9 +43,11 @@ TEST(IPv6PinholePolicy, RetryDelayDoublesUpToTenMinutes)
 
 TEST(IPv6PinholePolicy, GatewayChangeSettlesAfterQuiet)
 {
-	ASSERT_FALSE(IsGatewayChangeSettled(false, 0, 60000));
-	ASSERT_FALSE(IsGatewayChangeSettled(true, 10000, 10000 + kGatewayEventQuietMs - 1));
-	ASSERT_TRUE(IsGatewayChangeSettled(true, 10000, 10000 + kGatewayEventQuietMs));
+	ASSERT_FALSE(IsGatewayChangeSettled(0, 60000));
+	ASSERT_FALSE(IsGatewayChangeSettled(10000, 10000 + kGatewayEventQuietMs - 1));
+	ASSERT_TRUE(IsGatewayChangeSettled(10000, 10000 + kGatewayEventQuietMs));
+	// An event that lands after the clock was read is not settled.
+	ASSERT_FALSE(IsGatewayChangeSettled(10001, 10000));
 }
 
 TEST(IPv6PinholePolicy, OnlyPortSharingVariablesCount)

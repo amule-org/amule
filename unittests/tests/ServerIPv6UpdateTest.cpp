@@ -178,6 +178,7 @@ TEST(ServerIPv6Update, LostPinholeReprobesAVerifiedAddress)
 	ASSERT_TRUE(
 		ShouldReprobeAfterPinholeLoss(true, true, EServerIPv6Verdict::Verified, address, address));
 }
+
 TEST(ServerIPv6Update, LostPinholeLeavesOtherVerdicts)
 {
 	const CNetworkAddress address = MakeAddress(0x88);
@@ -189,6 +190,7 @@ TEST(ServerIPv6Update, LostPinholeLeavesOtherVerdicts)
 	ASSERT_FALSE(
 		ShouldReprobeAfterPinholeLoss(true, true, EServerIPv6Verdict::Unknown, address, address));
 }
+
 TEST(ServerIPv6Update, LostPinholeNeedsTheVerifiedAddressSent)
 {
 	const CNetworkAddress address = MakeAddress(0x88);

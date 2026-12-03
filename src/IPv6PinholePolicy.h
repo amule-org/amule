@@ -52,9 +52,10 @@ inline bool IsGatewayPortSharingVariable(const std::string &name)
 //! this long.
 constexpr std::uint64_t kGatewayEventQuietMs = 5000;
 
-inline bool IsGatewayChangeSettled(bool pending, std::uint64_t lastEventMs, std::uint64_t nowMs)
+//! @param lastEventMs When the last change arrived; 0 when none is pending.
+inline bool IsGatewayChangeSettled(std::uint64_t lastEventMs, std::uint64_t nowMs)
 {
-	return pending && nowMs - lastEventMs >= kGatewayEventQuietMs;
+	return lastEventMs != 0 && nowMs >= lastEventMs && nowMs - lastEventMs >= kGatewayEventQuietMs;
 }
 
 #endif // IPV6_PINHOLE_POLICY_H

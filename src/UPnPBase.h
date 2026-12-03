@@ -288,6 +288,7 @@ public:
 	void SetTimeout(int t) { m_timeout = t; }
 	int *GetTimeoutAddr() { return &m_timeout; }
 	char *GetSID() { return m_SID; }
+	const char *GetSID() const { return m_SID; }
 	void SetSID(const char *s) { memcpy(m_SID, s, sizeof(Upnp_SID)); }
 	const std::string &GetKey() const { return m_serviceId; }
 	bool IsSubscribed() const { return m_SCPD.get() != NULL; }
@@ -406,11 +407,13 @@ private:
 	std::atomic<bool> m_IPv6PinholeHeld{ false };
 	std::atomic<unsigned int> m_IPv6PinholeLosses{ 0 };
 	std::atomic<bool> m_renewIPv6PinholesNow{ false };
-	std::atomic<bool> m_gatewayEventPending{ false };
+	// When the last port sharing change arrived; 0 when none is pending.
 	std::atomic<std::uint64_t> m_gatewayEventMs{ 0 };
-	// The last value of each port sharing variable, keyed by subscription and name.
-	std::map<std::string, std::string> m_gatewayEventValues;
+	// The last value of each port sharing variable, by subscription ID and name. A new subscription
+	// starts empty, so its first event counts as a change: a rebooted gateway lost our pinhole.
+	std::map<std::string, std::map<std::string, std::string>> m_gatewayEventValues;
 	CUPnPMutex m_gatewayEventValuesMutex;
+	void ForgetGatewayEventValues(const std::string &sid);
 	std::chrono::steady_clock::time_point m_searchDeadline;
 
 public:

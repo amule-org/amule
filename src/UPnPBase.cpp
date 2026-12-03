@@ -1771,6 +1771,7 @@ int CUPnPControlPoint::Callback(Upnp_EventType EventType, void *Event, void * /*
 			if (it != upnpCP->m_ServiceMap.end()) {
 				CUPnPService &service = *(it->second);
 				service.SetTimeout(TimeOut);
+				upnpCP->ForgetGatewayEventValues(service.GetSID());
 				service.SetSID(newSID);
 				msg2 << "Re-subscribed to EventURL '" <<
 #if UPNP_VERSION >= 10800
@@ -1906,7 +1907,7 @@ void CUPnPControlPoint::OnEventReceived(
 			msg << "\n        " << childTag << "='" << childValue << "'";
 			if (IsGatewayPortSharingVariable(childTag)) {
 				CUPnPMutexLocker lock(m_gatewayEventValuesMutex);
-				std::string &last = m_gatewayEventValues[Sid + "/" + std::string(childTag)];
+				std::string &last = m_gatewayEventValues[Sid][childTag];
 				changed = changed || last != childValue;
 				last = childValue;
 			}
@@ -1917,18 +1918,22 @@ void CUPnPControlPoint::OnEventReceived(
 	}
 	AddDebugLogLineC(logUPnP, msg);
 	if (changed) {
-		m_gatewayEventMs = SteadyMillis();
-		m_gatewayEventPending = true;
+		m_gatewayEventMs = std::max<std::uint64_t>(SteadyMillis(), 1);
 	}
 }
 
 bool CUPnPControlPoint::TakeSettledGatewayChange()
 {
-	if (!IsGatewayChangeSettled(m_gatewayEventPending.load(), m_gatewayEventMs.load(), SteadyMillis())) {
-		return false;
-	}
-	m_gatewayEventPending = false;
-	return true;
+	std::uint64_t last = m_gatewayEventMs.load();
+	const std::uint64_t now = SteadyMillis();
+	// A change that arrives meanwhile replaces the timestamp, so it stays pending.
+	return IsGatewayChangeSettled(last, now) && m_gatewayEventMs.compare_exchange_strong(last, 0);
+}
+
+void CUPnPControlPoint::ForgetGatewayEventValues(const std::string &sid)
+{
+	CUPnPMutexLocker lock(m_gatewayEventValuesMutex);
+	m_gatewayEventValues.erase(sid);
 }
 
 void CUPnPControlPoint::AddRootDevice(
@@ -1972,6 +1977,7 @@ void CUPnPControlPoint::RemoveRootDevice(const char *udn)
 
 void CUPnPControlPoint::ForgetService(const CUPnPService *service)
 {
+	ForgetGatewayEventValues(service->GetSID());
 	CUPnPMutexLocker lock(m_ServiceMapMutex);
 	for (ServiceMap::iterator it = m_ServiceMap.begin(); it != m_ServiceMap.end();) {
 		if (it->second == service) {
@@ -2085,6 +2091,7 @@ void CUPnPControlPoint::Unsubscribe(CUPnPService &service)
 		}
 		m_ServiceMap.erase(it);
 	}
+	ForgetGatewayEventValues(service.GetSID());
 	UpnpUnSubscribe(m_UPnPClientHandle, service.GetSID());
 }
 
