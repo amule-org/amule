@@ -37,7 +37,8 @@ constexpr time_t BuddySearchRetrySeconds = 10 * 60;
 
 // Under "require obfuscation" a buddy is of use only for the NAT-T rendezvous it relays: the 0xA0
 // names the requester's user hash and crypt options, so we can answer it obfuscated. A classic
-// callback (OP_CALLBACK) names no caller, and CryptSettingsForbidDial() refuses its plain dial.
+// callback (OP_CALLBACK) carries the caller's address but not its user hash, so only a plain dial
+// can answer it, and CryptSettingsForbidDial() refuses that.
 // Stock eMule skips the search under "require" for that reason.
 inline bool MaySearchBuddy(bool cryptRequired, bool servesNatT)
 {
