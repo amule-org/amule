@@ -617,3 +617,67 @@ TEST(CPath, CanonicalForContainmentStripsTrailingSeparator)
 	ASSERT_EQUALS(sep, CPath(sep).CanonicalForContainment().GetRaw());
 #endif
 }
+
+DECLARE_SIMPLE(CDirKeySet)
+
+TEST(CDirKeySet, ContainsMatchesIsSameDir)
+{
+	// The shared-dir watcher swapped an IsSameDir() scan for this lookup.
+	const wxString paths[] = {
+		"/root",
+		"/root/",
+		"/home",
+		"/home/amule",
+		"/home/amule/",
+		"/home/./amule",
+		"/home/other/../amule",
+		"/home/amulf",
+		"/Home/AMule",
+		"/HOME/AMULE/",
+	};
+	const std::vector<CPath> members = { Norm("/root/"), Norm("/home/amule") };
+	CDirKeySet set;
+	set.Assign(members);
+
+	for (const wxString &path : paths) {
+		const CPath query = Norm(path);
+		bool listed = false;
+		for (const CPath &member : members) {
+			listed = listed || member.IsSameDir(query);
+		}
+		ASSERT_EQUALS(listed, set.Contains(query));
+	}
+}
+
+TEST(CDirKeySet, CountsDuplicates)
+{
+	CDirKeySet set;
+	set.Assign({ Norm("/home/amule"), Norm("/home/amule/") });
+
+	set.Remove(Norm("/home/amule/"));
+	ASSERT_TRUE(set.Contains(Norm("/home/amule")));
+	set.Remove(Norm("/home/./amule"));
+	ASSERT_FALSE(set.Contains(Norm("/home/amule")));
+
+	// Removing an absent directory leaves no count behind.
+	set.Remove(Norm("/home/amule"));
+	set.Add(Norm("/home/amule"));
+	ASSERT_TRUE(set.Contains(Norm("/home/amule/")));
+	set.Remove(Norm("/home/amule"));
+	ASSERT_FALSE(set.Contains(Norm("/home/amule")));
+
+	set.Add(Norm("/home/amule"));
+	set.Assign({});
+	ASSERT_FALSE(set.Contains(Norm("/home/amule")));
+}
+
+TEST(CDirKeySet, IgnoresInvalidPaths)
+{
+	CDirKeySet set;
+	set.Add(CPath());
+	ASSERT_FALSE(set.Contains(CPath()));
+
+	set.Add(Norm("/home"));
+	set.Remove(CPath());
+	ASSERT_TRUE(set.Contains(Norm("/home")));
+}

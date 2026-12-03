@@ -28,6 +28,9 @@
 #include "../../Types.h"
 #include "Format.h"
 
+#include <unordered_map>
+#include <vector>
+
 /**
  * Wraps a path/filename much as wxFileName does, but also handles "broken"
  * filenames: they print meaningfully while the real file stays reachable.
@@ -250,6 +253,24 @@ inline int CmpAny(const CPath &ArgA, const CPath &ArgB)
 {
 	return ArgA.m_printable.CmpNoCase(ArgB.m_printable);
 }
+
+/**
+ * Directories matched as IsSameDir() matches them, within GetDirKey()'s limits,
+ * with one GetDirKey() per query instead of one per member. Counts duplicates,
+ * so removing one spelling of a directory listed twice keeps it. Invalid paths
+ * are ignored.
+ */
+class CDirKeySet
+{
+public:
+	void Assign(const std::vector<CPath> &dirs);
+	void Add(const CPath &dir);
+	void Remove(const CPath &dir);
+	bool Contains(const CPath &dir) const;
+
+private:
+	std::unordered_map<wxString, unsigned> m_counts;
+};
 
 /**
  * Strips all path separators from one end of a path. Type must be leading

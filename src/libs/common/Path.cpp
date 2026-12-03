@@ -501,6 +501,38 @@ bool CPath::IsSameDir(const CPath &other) const
 	return ::IsSameAs(a, b);
 }
 
+void CDirKeySet::Assign(const std::vector<CPath> &dirs)
+{
+	m_counts.clear();
+	m_counts.reserve(dirs.size());
+	for (const CPath &dir : dirs) {
+		Add(dir);
+	}
+}
+
+void CDirKeySet::Add(const CPath &dir)
+{
+	if (dir.IsOk()) {
+		++m_counts[dir.GetDirKey()];
+	}
+}
+
+void CDirKeySet::Remove(const CPath &dir)
+{
+	if (!dir.IsOk()) {
+		return;
+	}
+	const auto it = m_counts.find(dir.GetDirKey());
+	if (it != m_counts.end() && --it->second == 0) {
+		m_counts.erase(it);
+	}
+}
+
+bool CDirKeySet::Contains(const CPath &dir) const
+{
+	return dir.IsOk() && m_counts.count(dir.GetDirKey()) != 0;
+}
+
 CPath CPath::JoinPaths(const CPath &other) const
 {
 	if (!IsOk()) {

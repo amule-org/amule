@@ -62,6 +62,9 @@ public:
 	// newly-added ones start.
 	void Refresh();
 
+	// For a shareddir_list rebuilt while events can still arrive.
+	void InvalidateSharedDirKeys() { m_sharedDirKeysValid = false; }
+
 	// Event-type flags accumulated for one pending path between fs-watcher delivery and
 	// debounce flush. Stored as ints so wxFSW_EVENT_* need not be exposed to includers.
 	struct PendingPathEvents
@@ -105,7 +108,8 @@ private:
 
 	// Is `path` in the runtime shared set? Distinguishes a dir event from a
 	// file event once the path is gone from disk.
-	bool IsInSharedSet(const wxString &path) const;
+	bool IsInSharedSet(const wxString &path);
+	const CDirKeySet &SharedDirKeys();
 	// Is the file at `filePath` inside an excluded folder of a recursive share?
 	bool IsInExcludedFolder(const wxString &filePath) const;
 
@@ -180,6 +184,11 @@ private:
 	unsigned m_coldDiscoveredDirs = 0;
 	// macOS: recursive roots whose symlink-resolved form differs, as FSEvents reports them.
 	std::vector<CPath> m_resolvedRecursiveRoots;
+	// shareddir_list, indexed for the per-event lookups. Rebuilt on first use after Enable(),
+	// Refresh() or InvalidateSharedDirKeys(); a reload calls the last as soon as it has rebuilt the
+	// list, since events are handled during its walk. The watcher's own edits keep it in step.
+	CDirKeySet m_sharedDirKeys;
+	bool m_sharedDirKeysValid = false;
 #ifdef __APPLE__
 	wxTimer m_macPumpTimer;
 #endif

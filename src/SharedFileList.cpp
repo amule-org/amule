@@ -517,6 +517,10 @@ void CSharedFileList::FindSharedFiles(const ReloadYieldCb &yieldCb, bool &aborte
 	// Reading the folder trees can take as long as the walk, so the caller is given its turn there too.
 	theApp->glob_prefs->ReloadSharedFolders(
 		yieldCb ? std::function<void()>([&yieldCb] { yieldCb(0); }) : nullptr);
+	// The watcher can run in the walk's yields, and Refresh() comes only after the walk.
+	if (m_dirWatcher) {
+		m_dirWatcher->InvalidateSharedDirKeys();
+	}
 
 	{
 		wxMutexLocker lock(list_mut);
