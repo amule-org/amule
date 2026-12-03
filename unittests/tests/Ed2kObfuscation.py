@@ -88,7 +88,6 @@ def encode(payload, receiver_hash, key_ip):
     return bytes([marker]) + random_part + RC4(_key(receiver_hash, key_ip, random_part)).crypt(body)
 
 
-
 def _server_key(base_key, magic, random_part):
     return hashlib.md5(struct.pack('<I', base_key) + bytes([magic]) + random_part).digest()
 
@@ -118,6 +117,7 @@ def encode_to_client(payload, base_key):
     body = struct.pack('<IB', MAGICVALUE_UDP_SYNC_SERVER, 0) + payload
     return (bytes([marker]) + random_part +
             RC4(_server_key(base_key, MAGICVALUE_UDP_SERVERCLIENT, random_part)).crypt(body))
+
 
 def _exact(sock, n):
     data = b''
