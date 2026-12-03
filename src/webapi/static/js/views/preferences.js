@@ -240,8 +240,10 @@ const TABS = [
     ] },
     { legendKey: "prefs_group_obfuscation", fields: [
       { key: "protocol_obfuscation_enabled", type: "bool" },
-      { key: "obfuscation_requested", type: "bool", sub: true, gatedBy: "protocol_obfuscation_enabled" },
-      // As in the desktop dialog: the core ignores "required" while outgoing obfuscation is off.
+      // As in the desktop dialog, each box locks the other: the core ignores "required" while
+      // outgoing obfuscation is off.
+      { key: "obfuscation_requested", type: "bool", sub: true, gatedBy: "protocol_obfuscation_enabled",
+        gatedByNot: "obfuscation_required" },
       { key: "obfuscation_required", type: "bool", sub: true,
         gatedBy: ["protocol_obfuscation_enabled", "obfuscation_requested"],
         confirmKey: "prefs_obfuscation_required_confirm" },
