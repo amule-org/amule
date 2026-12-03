@@ -2607,8 +2607,8 @@ void PrefsUnifiedDlg::OnCheckBoxChange(wxCommandEvent &event)
 		break;
 
 	case IDC_ENFORCE_PO_INCOMING:
-		// Asked only when the user turns it on: the dialog's own refresh passes the saved value.
-		if (value && !thePrefs::IsClientCryptLayerRequired() &&
+		// Asked only on a click: the events SendCheckBoxEvent() sends at open carry no object.
+		if (value && event.GetEventObject() != nullptr &&
 			wxMessageBox(
 				_("With this option, aMule connects only to peers and servers that support "
 				  "protocol obfuscation. You lose:\n\n"

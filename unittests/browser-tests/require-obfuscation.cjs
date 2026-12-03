@@ -1,6 +1,7 @@
 // Run with Node and Playwright installed: node unittests/browser-tests/require-obfuscation.cjs
 // "Accept only obfuscated connections" asks before it is turned on and says what it costs: Cancel
-// leaves it off, Yes turns it on and Apply sends it. Turning it off asks nothing.
+// leaves it off, Yes turns it on and Apply sends it. Turning it off asks nothing. With outgoing
+// obfuscation off the box is disabled, as in the desktop dialog.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -66,6 +67,13 @@ run(async () => {
   assert.equal(await modal.count(), 0);
   assert.equal(await required.isChecked(), false);
   console.log('PASS: turning it off asks nothing');
+
+  security.obfuscation_requested = false;
+  await page.reload();
+  await page.locator('#view .prefs-panel').waitFor();
+  await page.getByRole('tab', { name: 'Security', exact: true }).click();
+  assert.ok(await required.isDisabled());
+  console.log('PASS: with outgoing obfuscation off the box is disabled');
 
   assert.deepEqual(errors, []);
 });
