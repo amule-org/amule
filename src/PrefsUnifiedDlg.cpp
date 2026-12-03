@@ -2607,6 +2607,25 @@ void PrefsUnifiedDlg::OnCheckBoxChange(wxCommandEvent &event)
 		break;
 
 	case IDC_ENFORCE_PO_INCOMING:
+		// Asked only when the user turns it on: the dialog's own refresh passes the saved value.
+		if (value && !thePrefs::IsClientCryptLayerRequired() &&
+			wxMessageBox(
+				_("With this option, aMule connects only to peers and servers that support "
+				  "protocol obfuscation. You lose:\n\n"
+				  "- every peer that cannot obfuscate, in both directions;\n"
+				  "- sources whose obfuscation support aMule cannot learn, such as "
+				  "sources found on other servers;\n"
+				  "- servers that do not support obfuscation;\n"
+				  "- if both your TCP and UDP ports are firewalled: aMule looks for no Kad "
+				  "buddy, so peers cannot reach you through Kad over IPv4;\n"
+				  "- NAT traversal with peers and servers that cannot obfuscate.\n\n"
+				  "Downloads can get slower, most of all with a LowID. Turn it on?"),
+				_("Accept only obfuscated connections?"),
+				wxYES_NO | wxICON_WARNING,
+				this) != wxYES) {
+			CastChild(IDC_ENFORCE_PO_INCOMING, wxCheckBox)->SetValue(false);
+			value = false;
+		}
 		FindWindow(IDC_ENABLE_PO_OUTGOING)->Enable(!value);
 		break;
 
