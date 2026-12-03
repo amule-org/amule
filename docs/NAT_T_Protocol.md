@@ -327,7 +327,8 @@ uTP stream:
 
 - A short-header datagram that matches no connection at its endpoint goes to the
   connection on another port of the same IP that issued its destination
-  connection ID. That connection reads it whether or not it moves.
+  connection ID. That connection reads it whether or not it moves, and sends
+  what the read releases only once it has: its reply then reaches the new port.
 - The connection moves to the new port only when the datagram proves itself
   (`DecideQuicMove()` in [`src/QuicContext.h`](../src/QuicContext.h)): it
   carried new stream data or acknowledged new data, which ngtcp2 reports only

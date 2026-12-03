@@ -338,11 +338,24 @@ public:
 
 	bool ProcessDatagram(const uint8_t *data, size_t length, uint64_t nowMs) override
 	{
+		return ReadDatagram(data, length, nowMs) && CompleteDatagram(nowMs);
+	}
+
+	bool ReadDatagram(const uint8_t *data, size_t length, uint64_t nowMs) override
+	{
 		if (m_closed || data == nullptr || length == 0)
 			return false;
 		NoteTime(nowMs);
 		if (!m_engine->Read(m_handle, data, length, nowMs)) {
 			Close();
+			return false;
+		}
+		return true;
+	}
+
+	bool CompleteDatagram(uint64_t nowMs) override
+	{
+		if (m_closed) {
 			return false;
 		}
 		if (!m_engine->Flush(m_handle, *m_sink, m_address, m_port, nowMs)) {

@@ -181,29 +181,35 @@ bool CQuicContext::ProcessForMovedPeer(ConnectionMap::iterator entry,
 	uint64_t nowMs)
 {
 	const uint64_t oldPortHeardMs = entry->second.heardMs;
-	const bool accepted = entry->second->ProcessDatagram(payload, length, nowMs);
-	if (!accepted || entry->second->IsClosed()) {
+	// Read, move, then send: the reply to this datagram, and whatever data it releases, must go to
+	// the port the peer moved to, with its key, not to the mapping its NAT dropped.
+	const bool read = entry->second->ReadDatagram(payload, length, nowMs);
+	if (!read || entry->second->IsClosed()) {
 		entry->second->Close();
 		m_connections.erase(entry);
-		return accepted;
+		return read;
 	}
 	SQuicMoveFacts facts;
 	facts.proof = entry->second->LastReadProof();
 	facts.sinceOldPortHeardMs = nowMs > oldPortHeardMs ? nowMs - oldPortHeardMs : 0;
 	const auto connectionKey = reinterpret_cast<std::uintptr_t>(entry->second.connection.get());
-	if (DecideQuicMove(facts) != EQuicMove::Move || !m_moveLimiter.TryAdmit(connectionKey, nowMs)) {
-		return true;
+	if (DecideQuicMove(facts) == EQuicMove::Move && m_moveLimiter.TryAdmit(connectionKey, nowMs)) {
+		const uint16_t oldPort = entry->first.port;
+		auto node = m_connections.extract(entry);
+		node.key().port = port;
+		node.mapped().heardMs = nowMs;
+		node.mapped()->MoveTo(address, port);
+		entry = m_connections.insert(std::move(node)).position;
+		if (m_moveObserver) {
+			m_moveObserver(address, oldPort, port, facts.proof);
+		}
 	}
-	const uint16_t oldPort = entry->first.port;
-	auto node = m_connections.extract(entry);
-	node.key().port = port;
-	node.mapped().heardMs = nowMs;
-	node.mapped()->MoveTo(address, port);
-	m_connections.insert(std::move(node));
-	if (m_moveObserver) {
-		m_moveObserver(address, oldPort, port, facts.proof);
+	const bool completed = entry->second->CompleteDatagram(nowMs);
+	if (!completed || entry->second->IsClosed()) {
+		entry->second->Close();
+		m_connections.erase(entry);
 	}
-	return true;
+	return completed;
 }
 
 void CQuicContext::EraseClosedConnections()

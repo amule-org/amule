@@ -86,7 +86,19 @@ public:
 	//! @p nowMs is a monotonic millisecond tick, the same one CQuicContext::ProcessDatagram()
 	//! received -- the only clock reading taken for this datagram.
 	virtual bool ProcessDatagram(const uint8_t *, size_t, uint64_t nowMs) = 0;
-	//! What the datagram the last ProcessDatagram() read proves. None by default.
+	//! ProcessDatagram() in two steps, for a caller that acts on LastReadProof() before anything is
+	//! sent: ReadDatagram() reads, CompleteDatagram() sends what the read owes and carries on. By
+	//! default the first step does it all.
+	virtual bool ReadDatagram(const uint8_t *data, size_t length, uint64_t nowMs)
+	{
+		return ProcessDatagram(data, length, nowMs);
+	}
+	virtual bool CompleteDatagram(uint64_t nowMs)
+	{
+		(void)nowMs;
+		return true;
+	}
+	//! What the datagram the last read proves. None by default.
 	virtual EQuicReadProof LastReadProof() const { return EQuicReadProof::None; }
 	//! Sends to @p port from now on: the peer's NAT moved it there. A no-op by default.
 	virtual void MoveTo(const CNetworkAddress &, uint16_t port) { (void)port; }

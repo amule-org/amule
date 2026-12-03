@@ -71,10 +71,28 @@ struct FakeConnection : IQuicConnection
 		return accepted;
 	}
 
+	//! The two-step path's calls, in order: r(ead), m(ove), c(omplete), and o for the observer.
+	std::string order;
+	bool ReadDatagram(const uint8_t *, size_t, uint64_t) override
+	{
+		++calls;
+		order += 'r';
+		return accepted;
+	}
+	bool CompleteDatagram(uint64_t) override
+	{
+		order += 'c';
+		return true;
+	}
+
 	EQuicReadProof proof = EQuicReadProof::None;
 	EQuicReadProof LastReadProof() const override { return proof; }
 	uint16_t movedTo = 0;
-	void MoveTo(const CNetworkAddress &, uint16_t port) override { movedTo = port; }
+	void MoveTo(const CNetworkAddress &, uint16_t port) override
+	{
+		movedTo = port;
+		order += 'm';
+	}
 
 	bool IsClosed() const override { return closed; }
 
@@ -894,4 +912,23 @@ TEST(QuicContext, AMovedPeerOutranksTheSoleConnectionAlreadyOnItsNewPort)
 	ASSERT_EQUALS(2u, resident->calls);
 	ASSERT_TRUE(Send(context, ShortPacketFor(0x5a), 5000, nowMs));
 	ASSERT_EQUALS(3u, moving->calls);
+}
+
+TEST(QuicContext, ADatagramThatMovesAConnectionIsAnsweredAtTheNewPort)
+{
+	FakeFactory factory;
+	CQuicContext context(&factory);
+	FakeConnection *connection = OpenWithCid(factory, context, 0x5a, 4662, 0);
+	ASSERT_TRUE(connection != nullptr);
+	context.SetMoveObserver([&](const CNetworkAddress &, uint16_t, uint16_t, EQuicReadProof) {
+		connection->order += 'o';
+	});
+	connection->proof = EQuicReadProof::Progress;
+	// Its reply, and the key it is obfuscated with, follow the move: nothing is sent before it.
+	ASSERT_TRUE(Send(context, ShortPacketFor(0x5a), 5000, 100));
+	ASSERT_EQUALS(std::string("rmoc"), connection->order);
+	// One that does not move it is still read and answered.
+	connection->order.clear();
+	ASSERT_TRUE(Send(context, ShortPacketFor(0x5a), 4662, 200));
+	ASSERT_EQUALS(std::string("rc"), connection->order);
 }
