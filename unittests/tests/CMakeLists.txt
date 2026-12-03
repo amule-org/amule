@@ -3722,6 +3722,10 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			if (ENABLE_QUIC)
 				list (APPEND crossed_dial_transports quic)
 			endif ()
+			# One side prefers QUIC, the other uTP: a QUIC and a uTP stream cross.
+			if (ENABLE_UTP AND ENABLE_QUIC)
+				list (APPEND crossed_dial_transports mixed)
+			endif ()
 			foreach (transport IN LISTS crossed_dial_transports)
 				add_test (NAME CrossedDialIntegrationTest-${transport}
 					COMMAND ${Python3_EXECUTABLE}
@@ -3769,6 +3773,17 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
 						RESOURCE_LOCK private_ipv4_server_punch)
 			endif ()
+			# A forwarded NAT callback makes its target dial the requester.
+			foreach (delivery tcp udp)
+				add_test (NAME NatCallbackIntegrationTest-${delivery}
+					COMMAND ${Python3_EXECUTABLE}
+						${CMAKE_CURRENT_SOURCE_DIR}/NatCallbackIntegrationTest.py
+						$<TARGET_FILE:amuled> ${delivery}
+				)
+				set_tests_properties (NatCallbackIntegrationTest-${delivery}
+					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
+						RESOURCE_LOCK private_ipv4_server_punch)
+			endforeach ()
 			if (ENABLE_QUIC)
 				foreach (rebinding uploader_moves downloader_moves)
 					add_test (NAME QuicRebindingIntegrationTest-${rebinding}
@@ -4520,19 +4535,22 @@ foreach (long_test IN ITEMS
 		set_tests_properties (${long_test_name} PROPERTIES COST ${long_test_seconds})
 	endif ()
 endforeach ()
-# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 325 s
+# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 415 s
 # in all, so each one's COST is the time left in that chain from its start: the chain starts first.
 foreach (chain_test IN ITEMS
-	CrossedDialIntegrationTest-utp:326
-	CrossedDialIntegrationTest-quic:238
-	QuicRebindingIntegrationTest-uploader_moves:151
-	QuicRebindingIntegrationTest-downloader_moves:127
-	NatTFallbackIntegrationTest-utp_to_quic:103
-	NatTFallbackIntegrationTest-quic_to_utp:74
-	NatTFallbackIntegrationTest-caps_moves_to_quic:56
-	NatTObfuscationIntegrationTest-supported:48
-	NatTObfuscationIntegrationTest-supported_required:37
-	NatTAdmissionIntegrationTest:26
+	CrossedDialIntegrationTest-utp:414
+	CrossedDialIntegrationTest-quic:326
+	CrossedDialIntegrationTest-mixed:239
+	QuicRebindingIntegrationTest-uploader_moves:166
+	QuicRebindingIntegrationTest-downloader_moves:142
+	NatTFallbackIntegrationTest-utp_to_quic:118
+	NatTFallbackIntegrationTest-quic_to_utp:88
+	NatTFallbackIntegrationTest-caps_moves_to_quic:70
+	NatTObfuscationIntegrationTest-supported:62
+	NatTObfuscationIntegrationTest-supported_required:51
+	NatTAdmissionIntegrationTest:40
+	NatCallbackIntegrationTest-tcp:24
+	NatCallbackIntegrationTest-udp:17
 	NatTObfuscationIntegrationTest-unsupported:10
 	NatTObfuscationIntegrationTest-unsupported_required:5
 )
