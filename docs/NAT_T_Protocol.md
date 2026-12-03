@@ -1170,6 +1170,16 @@ carried in `OP_REASKCALLBACKUDP` (`0x94`), to the node it serves.
 - **Interop.** An eMuleAI buddy forwards without this check. A drop on our side
   only stops a rendezvous that would fail anyway: the requester sees a timeout
   in both cases, because the `0xB2` frames have no failure frame.
+- **Under "require obfuscation".** Stock eMule, and aMule before, look for no
+  buddy then: a classic callback (`OP_CALLBACK`) names no caller, so its dial
+  could go only plain. aMule looks for one while it serves a NAT-T transport
+  (`Kademlia::MaySearchBuddy()`): the `0xA0` names the requester's user hash and
+  crypt options, so the punch, the CAPS and the stream go obfuscated. Any buddy
+  forwards it, since stock eMule and aMule 2.3.3 copy a `0x94`
+  (`OP_REASKCALLBACKUDP`) after the buddy ID unchanged. A classic callback stays
+  refused (`CryptSettingsForbidDial()`), unless the caller is a client we already
+  know at that address with its crypt support. An offer from a node we could
+  reach only plain is not taken; the next offer is.
 
 ### Served node
 

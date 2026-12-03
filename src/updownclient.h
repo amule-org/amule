@@ -393,6 +393,8 @@ public:
 	EContactResult CheckContactPreconditions();
 	//! Whether our obfuscation settings and this client's rule out dialling it.
 	bool CryptSettingsForbidDial() const;
+	//! The same for a peer known only by its connect options, such as a Kad buddy offer.
+	static bool CryptSettingsForbidDial(uint8_t connectOptions);
 	//! The address the security checks below are made against.
 	CNetworkAddress ContactAddress() const;
 	//! Whether a socket whose stream died may be dialled again over TCP: every refusal

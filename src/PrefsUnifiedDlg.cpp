@@ -2616,8 +2616,8 @@ void PrefsUnifiedDlg::OnCheckBoxChange(wxCommandEvent &event)
 				  "- sources whose obfuscation support aMule cannot learn, such as "
 				  "sources found on other servers;\n"
 				  "- servers that do not support obfuscation;\n"
-				  "- if both your TCP and UDP ports are firewalled: aMule looks for no Kad "
-				  "buddy, so peers cannot reach you through Kad over IPv4;\n"
+				  "- if both your TCP and UDP ports are firewalled: peers without NAT "
+				  "traversal cannot reach you through Kad over IPv4;\n"
 				  "- NAT traversal with peers and servers that cannot obfuscate.\n\n"
 				  "Downloads can get slower, most of all with a LowID. Turn it on?"),
 				_("Accept only obfuscated connections?"),
