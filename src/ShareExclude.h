@@ -94,6 +94,10 @@ RecursiveCoverage GetRecursiveCoverage(
 // listed it.
 PathList UncoveredDirs(const CShareExcludeFilter &filter, const PathList &roots, const PathList &dirs);
 
+// The entries of `dirs` with no ancestor in `dirs`, in order and without repeats. Trailing
+// separators are ignored.
+PathList TopLevelDirs(const PathList &dirs);
+
 // Appends `root` and every descendant directory to `out`, hidden ones included, matching the
 // runtime watcher's AddTree(). A subfolder
 // `filter` matches is skipped with its subtree and reported to `onExcluded`, if set. `seen`

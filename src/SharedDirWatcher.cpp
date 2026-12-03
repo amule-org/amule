@@ -41,6 +41,7 @@
 #include "amule.h"
 #include "Logger.h"
 #include "Preferences.h"
+#include "ShareExclude.h"
 #include "SharedFileList.h"
 
 namespace
@@ -52,24 +53,6 @@ namespace
 // bulk Reload() because incremental state cannot be trusted.
 constexpr int kWatchMask = wxFSW_EVENT_CREATE | wxFSW_EVENT_DELETE | wxFSW_EVENT_RENAME | wxFSW_EVENT_MODIFY |
 			   wxFSW_EVENT_WARNING | wxFSW_EVENT_ERROR;
-
-#ifdef __WXOSX__
-// Returns true if `inner` is a strict descendant of `outer` -- inside `outer`'s subtree, not
-// equal to it. Used on macOS to skip shareddir_list entries whose ancestor is also in the
-// list: wx FSEvents rejects overlapping tree watches by silently returning false from a
-// second AddTree() on a path already covered by an earlier stream.
-bool IsStrictlyInside(const CPath &inner, const CPath &outer)
-{
-	if (!inner.IsOk() || !outer.IsOk() || inner.IsSameDir(outer)) {
-		return false;
-	}
-	wxString a = outer.GetRaw();
-	if (a.empty() || a.Last() != wxFILE_SEP_PATH) {
-		a += wxFILE_SEP_PATH;
-	}
-	return inner.GetRaw().StartsWith(a);
-}
-#endif
 
 } // namespace
 
@@ -306,19 +289,8 @@ void CSharedDirWatcher::RegisterAllPaths()
 	// AddTree() is recursive, so an entry whose ancestor is also in shareddir_list would create
 	// overlapping streams; wx FSEvents rejects the second AddTree() on the inner path. Pre-prune
 	// descendants here so we only AddTree() each top-level entry.
-	for (size_t i = 0; i < shared.size(); ++i) {
-		const CPath &p = shared[i];
-		if (!p.IsOk() || !p.DirExists()) {
-			continue;
-		}
-		bool covered_by_ancestor = false;
-		for (size_t j = 0; j < shared.size(); ++j) {
-			if (i != j && IsStrictlyInside(p, shared[j])) {
-				covered_by_ancestor = true;
-				break;
-			}
-		}
-		if (covered_by_ancestor) {
+	for (const CPath &p : ShareExclude::TopLevelDirs(shared)) {
+		if (!p.DirExists()) {
 			continue;
 		}
 		wxFileName fn = wxFileName::DirName(p.GetRaw());

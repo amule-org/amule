@@ -17,12 +17,14 @@
 #include "ShareExclude.h"
 
 #include <wx/filename.h>
+#include <wx/hashmap.h>
 #include <wx/regex.h>
 #include <wx/tokenzr.h>
 
 #include <common/FileFunctions.h> // ListSubdirectories
 
 #include <set>
+#include <unordered_set>
 
 CShareExcludeFilter::CShareExcludeFilter()
 : m_regex(nullptr)
@@ -158,6 +160,47 @@ PathList UncoveredDirs(const CShareExcludeFilter &filter, const PathList &roots,
 	for (const CPath &dir : dirs) {
 		if (dir.IsOk() && GetRecursiveCoverage(filter, roots, dir) == RecursiveCoverage::None &&
 			seen.insert(dir.GetRaw()).second) {
+			out.push_back(dir);
+		}
+	}
+	return out;
+}
+
+namespace
+{
+
+// One trailing separator, so a prefix match ends on a path component.
+wxString DirPrefix(const CPath &dir)
+{
+	return StripSeparators(dir.GetRaw(), wxString::trailing) + wxFileName::GetPathSeparator();
+}
+
+using StringSet = std::unordered_set<wxString, wxStringHash, wxStringEqual>;
+
+} // namespace
+
+PathList TopLevelDirs(const PathList &dirs)
+{
+	StringSet all;
+	for (const CPath &dir : dirs) {
+		if (dir.IsOk()) {
+			all.insert(DirPrefix(dir));
+		}
+	}
+	const wxChar sep = wxFileName::GetPathSeparator();
+	PathList out;
+	StringSet kept;
+	for (const CPath &dir : dirs) {
+		if (!dir.IsOk()) {
+			continue;
+		}
+		const wxString prefix = DirPrefix(dir);
+		// Every shorter prefix that ends in a separator names an ancestor.
+		bool covered = false;
+		for (size_t i = 0; i + 1 < prefix.length() && !covered; ++i) {
+			covered = prefix[i] == sep && all.count(prefix.Left(i + 1)) != 0;
+		}
+		if (!covered && kept.insert(prefix).second) {
 			out.push_back(dir);
 		}
 	}
