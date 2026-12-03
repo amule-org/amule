@@ -534,11 +534,34 @@ function Ed2kInfoPanel() {
         statRow("networks_ed2k_id", connected ? String(ed2k.user_id || 0) : "—"),
         statRow("networks_ed2k_ip_port", ipPort),
       ], "networks_ed2k_group_identity")}
+      ${ipv6Section(status && status.ipv6)}
       ${Section([
         statRow("networks_ed2k_users", connected ? formatInt(net.user_count) : "—"),
         statRow("networks_ed2k_files", connected ? formatInt(net.file_count) : "—"),
       ], "networks_ed2k_group_network")}
     </div>`;
+}
+
+const IPV6_CHIP = {
+  verified_by_server: "ok",
+  verified_by_inbound_connection: "ok",
+  always: "ok",
+  waiting_for_probe: "warn",
+  unverified: "warn",
+  always_probe_failed: "warn",
+  probe_failed: "bad",
+  contradicted: "bad",
+};
+
+// Shown while disconnected too, like the desktop: Kad and peers still get the address.
+function ipv6Section(ipv6) {
+  if (!ipv6) return null;
+  const state = t(ipv6.state ? "networks_ipv6_state_" + ipv6.state : "networks_ipv6_state_unknown");
+  return Section([
+    statRow("networks_ipv6_public_ip", ipv6.public_ip || "—"),
+    statRow("networks_ipv6_status", html`
+      <span class=${"status-chip " + (IPV6_CHIP[ipv6.state] || "off")}>${state}</span>`),
+  ], "networks_ed2k_group_ipv6");
 }
 
 // Live counters ride the SSE status event; the detail-only fields (node id,

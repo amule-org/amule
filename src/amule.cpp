@@ -2013,12 +2013,21 @@ SAdvertisedIPv6Facts CurrentAdvertisedIPv6Facts()
 		verdictIsAboutChoice && server->GetIPv6Verdict() == EServerIPv6Verdict::Verified;
 	facts.serverProbeFailed =
 		verdictIsAboutChoice && server->GetIPv6Verdict() == EServerIPv6Verdict::Failed;
+	facts.serverProbes = server != nullptr && server->SupportsIPv6Probe();
 	facts.provedByInboundHello = IPv6ReachabilityProof().IsProven(::GetTickCount64());
 	facts.ipv6Built = true;
 	facts.familyPermitted = AddressFamilyPolicy::PermitsIPv6();
 	facts.proxyEnabled = thePrefs::GetProxyData()->m_proxyEnable;
 	facts.listenerAcceptsIPv6 = ListenerAcceptsIPv6();
 	return facts;
+}
+
+bool CamuleApp::GetIPv6Advertising(uint8 &state, wxString &publicIP) const
+{
+	const SAdvertisedIPv6Facts facts = CurrentAdvertisedIPv6Facts();
+	state = static_cast<uint8>(DescribeAdvertisedIPv6(facts));
+	publicIP = facts.choice ? facts.choice->ToWxString() : wxString();
+	return true;
 }
 
 std::optional<CNetworkAddress> AdvertisedIPv6ForPeers()
@@ -2066,11 +2075,24 @@ std::optional<CNetworkAddress> AdvertisedIPv6ForPeers()
 	if (theApp->serverconnect) {
 		// One send per refresh: the address a probing server has to test, or what the peers
 		// decision allows. UpdateAdvertisedIPv6() sends only when the address changed.
-		CServer *const server = theApp->serverconnect->GetCurrentServer();
-		theApp->serverconnect->UpdateAdvertisedIPv6(
-			ServerAddressToSend(facts, server != nullptr && server->SupportsIPv6Probe()));
+		theApp->serverconnect->UpdateAdvertisedIPv6(ServerAddressToSend(facts));
+	}
+
+	// The ED2K Info rows show both.
+	static std::optional<EIPv6AdvertisingState> shownState;
+	static std::optional<CNetworkAddress> shownChoice;
+	const EIPv6AdvertisingState state = DescribeAdvertisedIPv6(facts);
+	if (state != shownState || facts.choice != shownChoice) {
+		shownState = state;
+		shownChoice = facts.choice;
+		Notify_ServerUpdateED2KInfo();
 	}
 	return advertised;
+}
+#else
+bool CamuleApp::GetIPv6Advertising(uint8 &, wxString &) const
+{
+	return false;
 }
 #endif
 

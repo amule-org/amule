@@ -27,7 +27,8 @@
 #include "DataToText.h"
 #include "Constants.h"
 #include "SourceRoutePolicy.h" // Needed for EContactRouteReport
-#include <common/Format.h>     // Needed for CFormat
+#include "IPv6AdvertisingState.h"
+#include <common/Format.h> // Needed for CFormat
 #include <protocol/ed2k/ClientSoftware.h>
 
 wxString PriorityToStr(int priority, bool isAuto)
@@ -368,5 +369,43 @@ wxString GetConversionState(unsigned int state)
 	default:
 		return "?";
 	}
+}
+
+wxString IPv6AdvertisingStateToText(unsigned int state)
+{
+	if (!IsKnownIPv6AdvertisingState(state)) {
+		return _("Unknown");
+	}
+	switch (static_cast<EIPv6AdvertisingState>(state)) {
+	case EIPv6AdvertisingState::IPv4Only:
+		return _("Off: IPv4 only");
+	case EIPv6AdvertisingState::ProxyEnabled:
+		return _("Off: a proxy is in use");
+	case EIPv6AdvertisingState::ListenerIPv4Only:
+		return _("Off: the listener does not accept IPv6");
+	case EIPv6AdvertisingState::NoGlobalIP:
+		return _("No global IPv6 address");
+	case EIPv6AdvertisingState::Never:
+		return _("Not advertised: set to Never");
+	case EIPv6AdvertisingState::Contradicted:
+		return _("Not advertised: peers see us from another prefix");
+	case EIPv6AdvertisingState::ProbeFailed:
+		return _("Not advertised: the server could not reach this address");
+	case EIPv6AdvertisingState::VerifiedByServer:
+		return _("Advertised: verified by the server");
+	case EIPv6AdvertisingState::VerifiedByInboundConnection:
+		return _("Advertised: verified by an incoming connection");
+	case EIPv6AdvertisingState::WaitingForProbe:
+		return _("Waiting for the server's probe");
+	case EIPv6AdvertisingState::Unverified:
+		return _("Not advertised: not verified yet");
+	case EIPv6AdvertisingState::AlwaysProbeFailed:
+		return _("Advertised (Always), but the server could not reach it");
+	case EIPv6AdvertisingState::Always:
+		return _("Advertised: set to Always");
+	case EIPv6AdvertisingState::Count:
+		break;
+	}
+	return _("Unknown");
 }
 // File_checked_for_headers

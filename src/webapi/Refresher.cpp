@@ -299,6 +299,11 @@ void ParseStatusFromPacket(const CECPacket *resp, StatusSnapshot &out)
 				out.kad_connected_since = kadSince;
 			}
 		}
+		out.ipv6_reported = conn->GetIPv6State(out.ipv6_state);
+		wxString ipv6PublicIP;
+		if (out.ipv6_reported && conn->GetIPv6PublicIP(ipv6PublicIP)) {
+			out.ipv6_public_ip = std::string(ipv6PublicIP.utf8_str());
+		}
 	}
 
 	if (const CECTag *t = resp->GetTagByName(EC_TAG_STATS_DL_SPEED)) {

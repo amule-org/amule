@@ -48,7 +48,7 @@
 #include <common/StringFunctions.h> // Needed for RestoreEncodedPipes
 #include "OtherFunctions.h"
 #include "Constants.h"   // Needed for Priority Levels
-#include "DataToText.h"  // Needed for PriorityToStr
+#include "DataToText.h"  // Needed for PriorityToStr, IPv6AdvertisingStateToText
 #include "MuleVersion.h" // Needed for GetMuleVersion()
 
 //-------------------------------------------------------------------
@@ -1068,6 +1068,19 @@ void CamulecmdApp::Process_Answer_v2(const CECPacket *response)
 				s << _("Not running");
 			}
 			s << '\n';
+			uint8 ipv6State = 0;
+			if (connState->GetIPv6State(ipv6State)) {
+				wxString ipv6PublicIP;
+				connState->GetIPv6PublicIP(ipv6PublicIP);
+				s << _("IPv6") << ": ";
+				if (!ipv6PublicIP.empty()) {
+					s << ipv6PublicIP << " (" << IPv6AdvertisingStateToText(ipv6State)
+					  << ')';
+				} else {
+					s << IPv6AdvertisingStateToText(ipv6State);
+				}
+				s << '\n';
+			}
 		}
 		const CECTag *tmpTag;
 		if ((tmpTag = response->GetTagByName(EC_TAG_STATS_DL_SPEED)) != 0) {

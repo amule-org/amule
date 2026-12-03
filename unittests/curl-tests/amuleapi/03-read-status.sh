@@ -141,6 +141,21 @@ _assert_json_eq '.disk.incoming_free_bytes | type | . == "number" or . == "null"
 _assert_json_eq '[.disk[]] | map(select(. == 18446744073709551615)) | length == 0' true \
 	'disk figures never report the unsigned free-space sentinel'
 
+# ipv6 subtree: null from a daemon built without IPv6, otherwise an object whose
+# `advertised` follows from `state`. The state depends on the host's network.
+_assert_json_eq '.ipv6 | type | . == "object" or . == "null"' true \
+	'ipv6 is an object or null'
+_assert_json_eq '.ipv6 == null or ((.ipv6 | keys) == ["advertised", "public_ip", "state"])' true \
+	'ipv6 carries exactly state, advertised and public_ip'
+_assert_json_eq '.ipv6 == null or (.ipv6.state | test("^(ipv4_only|proxy_enabled|listener_ipv4_only|no_global_ip|never|contradicted|probe_failed|verified_by_server|verified_by_inbound_connection|waiting_for_probe|unverified|always_probe_failed|always)$"))' \
+	true 'ipv6.state is a known enum value'
+_assert_json_eq '.ipv6 == null or (.ipv6.advertised == (.ipv6.state | test("^(verified_by_server|verified_by_inbound_connection|always_probe_failed|always)$")))' \
+	true 'ipv6.advertised is true exactly for the advertised states'
+_assert_json_eq '.ipv6 == null or (.ipv6.public_ip | type | . == "string" or . == "null")' true \
+	'ipv6.public_ip is a string or null'
+_assert_json_eq '.ipv6 == null or ((.ipv6.state != "no_global_ip" or .ipv6.public_ip == null) and ((.ipv6.advertised | not) or .ipv6.public_ip != null))' \
+	true 'ipv6.public_ip is null without a global address and set while advertised'
+
 # These spellings are not part of the surface; assert they are absent from the
 # whole body rather than merely unused by the assertions above.
 _assert_json_eq '[paths | join(".")] | map(select(test("low_id|upload_queue_length|total_source_count"))) | length == 0' \

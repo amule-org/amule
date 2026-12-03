@@ -613,8 +613,8 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 			// UpdateAdvertisedIPv6() needs it.
 			if (cur_server->SupportsIPv6Updates()) {
 				AddDebugLogLineN(logServer, "OP_IDCHANGE: server accepts OP_IPV6_UPDATE");
-				serverconnect->UpdateAdvertisedIPv6(ServerAddressToSend(
-					CurrentAdvertisedIPv6Facts(), cur_server->SupportsIPv6Probe()));
+				serverconnect->UpdateAdvertisedIPv6(
+					ServerAddressToSend(CurrentAdvertisedIPv6Facts()));
 			}
 #endif
 

@@ -299,6 +299,10 @@ EC_TAG_SRP_M2                             0x0033
 EC_TAG_AUTH_FAIL_REASON                   0x0034
 ## Seconds, only with EC_AUTH_FAIL_RATE_LIMITED. An unsigned integer of variable width.
 EC_TAG_AUTH_RETRY_AFTER                   0x0036
+## Optional children of EC_TAG_CONNSTATE, from ENABLE_IPV6 cores only. STATE is a uint8
+## EIPv6AdvertisingState; PUBLIC_IP is our chosen IPv6 as a string, empty when there is none.
+EC_TAG_IPV6_STATE                         0x0037
+EC_TAG_IPV6_PUBLIC_IP                     0x0038
 
 
 EC_TAG_CLIENT_NAME                        0x0100

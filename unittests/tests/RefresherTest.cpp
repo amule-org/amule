@@ -3951,6 +3951,34 @@ TEST(Refresher, StatusDisconnectedIsNotReportedAsLowId)
 	ASSERT_TRUE(out.ed2k_public_ip.empty());
 }
 
+TEST(Refresher, StatusIPv6StateDecodesWhileDisconnected)
+{
+	CECPacket resp(EC_OP_STATS);
+	CECTag conn = MakeConnState(0);
+	conn.AddTag(CECTag(EC_TAG_IPV6_STATE, static_cast<std::uint8_t>(9)));
+	conn.AddTag(CECTag(EC_TAG_IPV6_PUBLIC_IP, "2001:db8::1"));
+	resp.AddTag(conn);
+
+	StatusSnapshot out;
+	ParseStatusFromPacket(&resp, out);
+
+	ASSERT_TRUE(out.ipv6_reported);
+	ASSERT_EQUALS(9, static_cast<int>(out.ipv6_state));
+	ASSERT_EQUALS(std::string("2001:db8::1"), out.ipv6_public_ip);
+}
+
+TEST(Refresher, StatusWithoutIPv6TagsIsNotReported)
+{
+	CECPacket resp(EC_OP_STATS);
+	resp.AddTag(MakeConnState(0x01));
+
+	StatusSnapshot out;
+	ParseStatusFromPacket(&resp, out);
+
+	ASSERT_FALSE(out.ipv6_reported);
+	ASSERT_TRUE(out.ipv6_public_ip.empty());
+}
+
 TEST(Refresher, StatusOverheadAndFreeSpaceTagsDecode)
 {
 	CECPacket resp(EC_OP_STATS);

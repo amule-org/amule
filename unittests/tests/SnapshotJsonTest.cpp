@@ -24,6 +24,7 @@
 
 #include <muleunit/test.h>
 
+#include "IPv6AdvertisingState.h"
 #include "SnapshotJson.h"
 #include "State.h"
 
@@ -50,6 +51,7 @@ TEST(SnapshotJson, DisconnectedDashboardContract)
 			"count\":null}},"
 			"\"kad\":{\"state\":\"disabled\",\"firewalled_tcp\":null,\"connected_since_at\":0,"
 			"\"network\":{\"user_count\":null,\"file_count\":null,\"node_count\":null}},"
+			"\"ipv6\":null,"
 			"\"speeds\":{\"download_speed_bytes_per_second\":0,\"upload_speed_bytes_per_second\":"
 			"0,"
 			"\"download_overhead_bytes_per_second\":0,\"upload_overhead_bytes_per_second\":0},"
@@ -78,6 +80,9 @@ TEST(SnapshotJson, ConnectedDashboardContract)
 	s.has_kad_firewalled_tcp = true;
 	s.kad_firewalled_tcp = false;
 	s.kad_connected_since = 1700000002;
+	s.ipv6_reported = true;
+	s.ipv6_state = static_cast<std::uint8_t>(EIPv6AdvertisingState::VerifiedByServer);
+	s.ipv6_public_ip = "2001:db8::1";
 	s.download_bytes_per_second = 1234;
 	s.upload_bytes_per_second = 5678;
 	s.download_overhead_bytes_per_second = 90;
@@ -105,12 +110,52 @@ TEST(SnapshotJson, ConnectedDashboardContract)
 			"\"kad\":{\"state\":\"connected\",\"firewalled_tcp\":false,\"connected_since_at\":"
 			"1700000002,"
 			"\"network\":{\"user_count\":303,\"file_count\":404,\"node_count\":505}},"
+			"\"ipv6\":{\"state\":\"verified_by_server\",\"advertised\":true,"
+			"\"public_ip\":\"2001:db8::1\"},"
 			"\"speeds\":{\"download_speed_bytes_per_second\":1234,\"upload_speed_bytes_per_"
 			"second\":5678,"
 			"\"download_overhead_bytes_per_second\":90,\"upload_overhead_bytes_per_second\":12},"
 			"\"disk\":{\"temp_free_bytes\":0,\"incoming_free_bytes\":48318382080},"
 			"\"queue\":{\"waiting_upload_client_count\":42,\"download_source_count\":43}}"),
 		w.GetBuffer());
+}
+
+namespace
+{
+std::string IPv6Object(bool reported, std::uint8_t state, const std::string &publicIP)
+{
+	CState::DashboardSnapshot dashboard;
+	dashboard.status.ipv6_reported = reported;
+	dashboard.status.ipv6_state = state;
+	dashboard.status.ipv6_public_ip = publicIP;
+	CJsonWriter w;
+	WriteStatusObject(w, dashboard);
+	const std::string body = w.GetBuffer();
+	const std::size_t from = body.find("\"ipv6\":");
+	const std::size_t to = body.find(",\"speeds\":");
+	return from == std::string::npos || to == std::string::npos ? body : body.substr(from, to - from);
+}
+} // namespace
+
+TEST(SnapshotJson, IPv6StateDecidesAdvertised)
+{
+	ASSERT_EQUALS(std::string("\"ipv6\":{\"state\":\"waiting_for_probe\",\"advertised\":false,"
+				  "\"public_ip\":\"2001:db8::1\"}"),
+		IPv6Object(true,
+			static_cast<std::uint8_t>(EIPv6AdvertisingState::WaitingForProbe),
+			"2001:db8::1"));
+	ASSERT_EQUALS(std::string("\"ipv6\":{\"state\":\"no_global_ip\",\"advertised\":false,"
+				  "\"public_ip\":null}"),
+		IPv6Object(true, static_cast<std::uint8_t>(EIPv6AdvertisingState::NoGlobalIP), ""));
+	// Without the state, a stale address is not shown either.
+	ASSERT_EQUALS(std::string("\"ipv6\":null"), IPv6Object(false, 0, "2001:db8::1"));
+}
+
+TEST(SnapshotJson, UnknownIPv6StateIsNotGuessed)
+{
+	ASSERT_EQUALS(std::string("\"ipv6\":{\"state\":null,\"advertised\":null,"
+				  "\"public_ip\":\"2001:db8::1\"}"),
+		IPv6Object(true, 0xFE, "2001:db8::1"));
 }
 
 TEST(SnapshotJson, UnknownFlagsHideStaleMeasurements)
