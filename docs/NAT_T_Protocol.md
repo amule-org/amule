@@ -820,7 +820,8 @@ announce condition (NAT traversal built, UDP on); without it, or without
   side by its crypt options from source exchange), since the server answers nothing then, and
   without the server's UDP key for our current IP (`CServer::GetServerKeyUDP()` is 0 once our public
   IP changed). Such a server's key is then recovered (see [Missing server UDP
-  key](#missing-server-udp-key)), and the retry below sends the request once it arrives;
+  key](#missing-server-udp-key)), and the request goes once it arrives: as a LowID through the
+  retry below, as a HighID at the source's next reask, the contact waiting meanwhile;
 - unknown crypt options: a server's UDP source answer (`0x9B`, `OP_GLOBFOUNDSOURCES`) gives no
   crypt options and no user hash. Under "require obfuscation" such a LowID source is kept as long as
   this request can reach it (`CUpDownClient::AwaitsCryptFromCrossServerAnswer()`), also while that

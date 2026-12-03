@@ -2704,8 +2704,11 @@ SSourceRouteFacts CUpDownClient::SourceRouteFacts(bool callbackOnly) const
 		facts.onOurServer = theApp->serverconnect->IsLocalServer(m_dwServerIP, m_nServerPort);
 		facts.canTakeCallback = theApp->CanDoCallback(GetServerIP(), GetServerPort());
 #ifdef ENABLE_NAT_TRAVERSAL
-		// A server list lookup, needed only for a LowID.
-		facts.foreignNatCallback = callbackOnly && ForeignNatCallbackServer() != nullptr;
+		// A server list lookup, needed only for a LowID. A server that lacks only its UDP key
+		// takes the request once the key is recovered; until then the contact waits for reask.
+		bool awaitsKey = false;
+		facts.foreignNatCallback =
+			callbackOnly && (ForeignNatCallbackServer(&awaitsKey) != nullptr || awaitsKey);
 #endif
 	}
 	facts.failed = m_failedSourceRoutes;
@@ -3220,7 +3223,8 @@ EContactResult CUpDownClient::TryToContact(bool bIgnoreMaxCon)
 					StartSourceRoute(route);
 					return EContactResult::Contacting;
 				}
-				// Held back by the request limits: asked again on reask.
+				// Held back by the request limits or the server's missing UDP key: asked
+				// again on reask.
 				m_bReaskPending = true;
 				SetDownloadState(DS_ONQUEUE);
 				return EContactResult::Declined;
