@@ -117,8 +117,9 @@ def check_probe(binary, cmd):
         for name in ('Incoming', 'Temp'):
             (root / name).mkdir()
         ports = free_ports(3, udp_indices=(2,), peer_index=1)
-        # No Address gives the dual-stack listener.
-        write_amule_conf(root, ports[0], Port=ports[1], UDPPort=ports[2], Address=None, ConnectToED2K=1)
+        # No Address gives the dual-stack listener. The fake server is on loopback, a LAN address.
+        write_amule_conf(root, ports[0], Port=ports[1], UDPPort=ports[2], Address=None, ConnectToED2K=1,
+                         FilterLanIPs=0)
         server = ProbingServer()
         with running_daemon(binary, root, ports) as (proc, ec):
             state, address = ipv6(ec)
