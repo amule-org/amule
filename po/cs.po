@@ -2251,6 +2251,60 @@ msgstr "Stahování již probíhá"
 msgid "Unknown or bad tempfile format."
 msgstr "Neznámý nebo neplatný formát dočasného souboru."
 
+#: src/DataToText.cpp
+#, fuzzy
+msgid "Off: IPv4 only"
+msgstr "Pouze IPv4"
+
+#: src/DataToText.cpp
+msgid "Off: a proxy is in use"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Off: the listener does not accept IPv6"
+msgstr ""
+
+#: src/DataToText.cpp
+#, fuzzy
+msgid "No global IPv6 address"
+msgstr "IP adresa:"
+
+#: src/DataToText.cpp
+msgid "Not advertised: set to Never"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Not advertised: peers see us from another prefix"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Not advertised: the server could not reach this address"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised: verified by the server"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised: verified by an incoming connection"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Waiting for the server's probe"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Not advertised: not verified yet"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised (Always), but the server could not reach it"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised: set to Always"
+msgstr ""
+
 #: src/DirectoryTreeCtrl.cpp
 msgid "This directory is part of a recursive share. To remove it, un-share or modify the recursive share root above it."
 msgstr "Tento adresář je součástí rekurzivního/víceúrovňového sdílení. Pro odebrání zrušte jeho sdílení, nebo upravte nadřazený kořenový adresář sdílení."
@@ -3598,7 +3652,7 @@ msgstr "Ve frontě: %u"
 msgid "Uploading"
 msgstr "Odesílání"
 
-#: src/GenericClientListCtrl.cpp
+#: src/GenericClientListCtrl.cpp src/ServerWnd.cpp
 msgid "None"
 msgstr "Nic"
 
@@ -5461,7 +5515,7 @@ msgstr "Automaticky se připojit při spuštění"
 msgid "Reconnect on loss"
 msgstr "Znovu se připojit po ztrátě připojení"
 
-#: src/muuli_wdr.cpp src/PeerCapabilities.h
+#: src/muuli_wdr.cpp src/PeerCapabilities.h src/TextClient.cpp
 msgid "IPv6"
 msgstr "IPv6"
 
@@ -8568,6 +8622,16 @@ msgstr "Typ připojení:"
 #: src/ServerWnd.cpp
 msgid "Connected since:"
 msgstr "Připojeno od:"
+
+#: src/ServerWnd.cpp
+#, fuzzy
+msgid "IPv6 address:"
+msgstr "IP adresa:"
+
+#: src/ServerWnd.cpp
+#, fuzzy
+msgid "IPv6 status:"
+msgstr "Stav:"
 
 #: src/ServerWnd.cpp
 msgid "Kademlia Status:"

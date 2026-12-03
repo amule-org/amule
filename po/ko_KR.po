@@ -2264,6 +2264,59 @@ msgstr "이미 내려받는중"
 msgid "Unknown or bad tempfile format."
 msgstr "알수없거나 나쁜 임시 파일 형식입니다."
 
+#: src/DataToText.cpp
+msgid "Off: IPv4 only"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Off: a proxy is in use"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Off: the listener does not accept IPv6"
+msgstr ""
+
+#: src/DataToText.cpp
+#, fuzzy
+msgid "No global IPv6 address"
+msgstr "IP 주소:"
+
+#: src/DataToText.cpp
+msgid "Not advertised: set to Never"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Not advertised: peers see us from another prefix"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Not advertised: the server could not reach this address"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised: verified by the server"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised: verified by an incoming connection"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Waiting for the server's probe"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Not advertised: not verified yet"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised (Always), but the server could not reach it"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised: set to Always"
+msgstr ""
+
 #: src/DirectoryTreeCtrl.cpp
 msgid "This directory is part of a recursive share. To remove it, un-share or modify the recursive share root above it."
 msgstr ""
@@ -3623,7 +3676,7 @@ msgstr "대기열: %u"
 msgid "Uploading"
 msgstr "올려주는 중"
 
-#: src/GenericClientListCtrl.cpp
+#: src/GenericClientListCtrl.cpp src/ServerWnd.cpp
 msgid "None"
 msgstr "없음"
 
@@ -5508,7 +5561,7 @@ msgstr "시작시 자동연결"
 msgid "Reconnect on loss"
 msgstr "끊겼을시 재연결"
 
-#: src/muuli_wdr.cpp src/PeerCapabilities.h
+#: src/muuli_wdr.cpp src/PeerCapabilities.h src/TextClient.cpp
 msgid "IPv6"
 msgstr ""
 
@@ -8621,6 +8674,16 @@ msgstr "연결 유형:"
 #: src/ServerWnd.cpp
 msgid "Connected since:"
 msgstr "연결 시작:"
+
+#: src/ServerWnd.cpp
+#, fuzzy
+msgid "IPv6 address:"
+msgstr "IP 주소:"
+
+#: src/ServerWnd.cpp
+#, fuzzy
+msgid "IPv6 status:"
+msgstr "상태:"
 
 #: src/ServerWnd.cpp
 msgid "Kademlia Status:"

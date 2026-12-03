@@ -2249,6 +2249,60 @@ msgstr "Já baixando"
 msgid "Unknown or bad tempfile format."
 msgstr "Formato de arquivo temporário desconhecido ou inválido."
 
+#: src/DataToText.cpp
+#, fuzzy
+msgid "Off: IPv4 only"
+msgstr "Somente IPv4"
+
+#: src/DataToText.cpp
+msgid "Off: a proxy is in use"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Off: the listener does not accept IPv6"
+msgstr ""
+
+#: src/DataToText.cpp
+#, fuzzy
+msgid "No global IPv6 address"
+msgstr "Endereço IP:"
+
+#: src/DataToText.cpp
+msgid "Not advertised: set to Never"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Not advertised: peers see us from another prefix"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Not advertised: the server could not reach this address"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised: verified by the server"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised: verified by an incoming connection"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Waiting for the server's probe"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Not advertised: not verified yet"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised (Always), but the server could not reach it"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised: set to Always"
+msgstr ""
+
 #: src/DirectoryTreeCtrl.cpp
 msgid "This directory is part of a recursive share. To remove it, un-share or modify the recursive share root above it."
 msgstr "Este diretório faz parte de um compartilhamento recursivo. Para removê-lo, deixe de compartilhar ou modifique a raiz do compartilhamento recursivo acima dele."
@@ -3594,7 +3648,7 @@ msgstr "Na fila: %u"
 msgid "Uploading"
 msgstr "Enviando"
 
-#: src/GenericClientListCtrl.cpp
+#: src/GenericClientListCtrl.cpp src/ServerWnd.cpp
 msgid "None"
 msgstr "Nenhum"
 
@@ -5448,7 +5502,7 @@ msgstr "Auto-conectar ao iniciar"
 msgid "Reconnect on loss"
 msgstr "Reconectar ao ser desconectado"
 
-#: src/muuli_wdr.cpp src/PeerCapabilities.h
+#: src/muuli_wdr.cpp src/PeerCapabilities.h src/TextClient.cpp
 msgid "IPv6"
 msgstr "IPv6"
 
@@ -8539,6 +8593,16 @@ msgstr "Tipo de Conexão:"
 #: src/ServerWnd.cpp
 msgid "Connected since:"
 msgstr "Conectado desde:"
+
+#: src/ServerWnd.cpp
+#, fuzzy
+msgid "IPv6 address:"
+msgstr "Endereço IP:"
+
+#: src/ServerWnd.cpp
+#, fuzzy
+msgid "IPv6 status:"
+msgstr "Status:"
 
 #: src/ServerWnd.cpp
 msgid "Kademlia Status:"

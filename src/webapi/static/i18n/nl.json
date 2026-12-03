@@ -634,7 +634,7 @@
   "downloads_confirm_cancel_selected_other": "Annuleer {n} geselecteerde downloads?",
   "prefs_field_connection_udp_server_port": "UDP-poort voor serververzoeken (TCP+3)",
   "prefs_field_servers_dead_server_retry_count": "Probeert opnieuw voordat een server dood is",
-  "prefs_field_connection_upnp_enabled": "Schakel UPnP voor router portforwarding in",
+  "prefs_field_connection_upnp_enabled": "Open poorten op de router (UPnP, PCP)",
   "prefs_field_connection_max_upload_kibibytes_per_second": "Max upload (KiB/s, 0 = ongelimiteerd)",
   "prefs_field_directories_rescan_on_startup": "Gedeelde mappen automatisch opnieuw scannen op wijzigingen",
   "prefs_field_files_add_new_downloads_paused": "Voeg bestanden aan downloads toe in pauze-modus",
@@ -1097,5 +1097,15 @@
   "prefs_opt_ipv6_advertising_always": "Altijd",
   "prefs_opt_ipv6_advertising_never": "Nooit",
   "prefs_field_connection_ip_versions": "Adresfamilies",
-  "prefs_field_connection_ipv6_advertising": "Adverteer met mijn IPv6-adres"
+  "prefs_field_connection_ipv6_advertising": "Adverteer met mijn IPv6-adres",
+  "downloads_peer_route_kad_buddy_rendezvous": "een ontmoeting met een Kad-buddy",
+  "downloads_peer_route_nat_callback": "een NAT-terugroep",
+  "downloads_peer_route_direct_natt": "een direct NAT-T verzoek",
+  "downloads_peer_conn_nat_callback": "NAT-terugroep",
+  "downloads_peer_conn_answered_nat_callback": "Beantwoorde NAT-terugroep",
+  "downloads_peer_conn_kad_buddy_rendezvous": "Ontmoeting met Kad-buddy",
+  "downloads_peer_conn_answered_kad_buddy_rendezvous": "Beantwoorde ontmoeting met Kad-buddy",
+  "prefs_group_natt": "NAT-transversal",
+  "prefs_natt_hint": "Het andere transport wordt geprobeerd wanneer de eerste mislukt.",
+  "prefs_field_connection_natt_preferred_transport": "Voorkeurstransport"
 }
