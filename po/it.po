@@ -22,7 +22,7 @@ msgstr ""
 "Project-Id-Version: aMule 2.3.3\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-03 00:57+0000\n"
+"PO-Revision-Date: 2026-12-03 18:09+0000\n"
 "Last-Translator: Got3nks <got3nks@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Italian <https://hosted.weblate.org/projects/amule/amule-application/it/>\n"
 "Language: it\n"
@@ -2257,58 +2257,56 @@ msgid "Unknown or bad tempfile format."
 msgstr "Formato del file temp sconosciuto o errato."
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Off: IPv4 only"
-msgstr "Solo IPv4"
+msgstr "Disattivato: solo IPv4"
 
 #: src/DataToText.cpp
 msgid "Off: a proxy is in use"
-msgstr ""
+msgstr "Disattivato: è in uso un proxy"
 
 #: src/DataToText.cpp
 msgid "Off: the listener does not accept IPv6"
-msgstr ""
+msgstr "Disattivato: il listener non accetta IPv6"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "No global IPv6 address"
-msgstr "Indirizzo IP:"
+msgstr "Nessun indirizzo IPv6 globale"
 
 #: src/DataToText.cpp
 msgid "Not advertised: set to Never"
-msgstr ""
+msgstr "Non pubblicato: impostato su Mai"
 
 #: src/DataToText.cpp
 msgid "Not advertised: peers see us from another prefix"
-msgstr ""
+msgstr "Non pubblicato: gli altri utenti ci vedono da un altro prefisso"
 
 #: src/DataToText.cpp
 msgid "Not advertised: the server could not reach this address"
-msgstr ""
+msgstr "Non pubblicato: il server non ha raggiunto questo indirizzo"
 
 #: src/DataToText.cpp
 msgid "Advertised: verified by the server"
-msgstr ""
+msgstr "Pubblicato: verificato dal server"
 
 #: src/DataToText.cpp
 msgid "Advertised: verified by an incoming connection"
-msgstr ""
+msgstr "Pubblicato: verificato da una connessione in entrata"
 
 #: src/DataToText.cpp
 msgid "Waiting for the server's probe"
-msgstr ""
+msgstr "In attesa della verifica del server"
 
 #: src/DataToText.cpp
 msgid "Not advertised: not verified yet"
-msgstr ""
+msgstr "Non pubblicato: non ancora verificato"
 
 #: src/DataToText.cpp
 msgid "Advertised (Always), but the server could not reach it"
-msgstr ""
+msgstr "Pubblicato (Sempre), ma il server non lo ha raggiunto"
 
 #: src/DataToText.cpp
 msgid "Advertised: set to Always"
-msgstr ""
+msgstr "Pubblicato: impostato su Sempre"
 
 #: src/DirectoryTreeCtrl.cpp
 msgid "This directory is part of a recursive share. To remove it, un-share or modify the recursive share root above it."
@@ -7643,6 +7641,24 @@ msgstr ""
 "Fai clic sul pulsante \"Modifica fonti...\" accanto a questa casella per aggiungerne uno."
 
 #: src/PrefsUnifiedDlg.cpp
+msgid ""
+"With this option, aMule connects only to peers and servers that support protocol obfuscation. You lose:\n"
+"\n"
+"- every peer that cannot obfuscate, in both directions;\n"
+"- sources whose obfuscation support aMule cannot learn, such as sources found on other servers;\n"
+"- servers that do not support obfuscation;\n"
+"- if both your TCP and UDP ports are firewalled: aMule looks for no Kad buddy, so peers cannot reach you through Kad over IPv4;\n"
+"- NAT traversal with peers and servers that cannot obfuscate.\n"
+"\n"
+"Downloads can get slower, most of all with a LowID. Turn it on?"
+msgstr ""
+
+#: src/PrefsUnifiedDlg.cpp
+#, fuzzy
+msgid "Accept only obfuscated connections?"
+msgstr "Accetta solo connessioni offuscate"
+
+#: src/PrefsUnifiedDlg.cpp
 msgid "Temporary files"
 msgstr "File temporanei"
 
@@ -8603,14 +8619,12 @@ msgid "Connected since:"
 msgstr "Connesso dal:"
 
 #: src/ServerWnd.cpp
-#, fuzzy
 msgid "IPv6 address:"
-msgstr "Indirizzo IP:"
+msgstr "Indirizzo IPv6:"
 
 #: src/ServerWnd.cpp
-#, fuzzy
 msgid "IPv6 status:"
-msgstr "Stato:"
+msgstr "Stato IPv6:"
 
 #: src/ServerWnd.cpp
 msgid "Kademlia Status:"
