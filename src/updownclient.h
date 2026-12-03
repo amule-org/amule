@@ -395,6 +395,11 @@ public:
 	bool CryptSettingsForbidDial() const;
 	//! The same for a peer known only by its connect options, such as a Kad buddy offer.
 	static bool CryptSettingsForbidDial(uint8_t connectOptions);
+	//! Whether our obfuscation settings and this source's rule it out as a download source.
+	bool CryptSettingsRuleOutSource() const;
+	//! Its crypt options are unknown and a cross-server request can ask for it: the server's answer
+	//! (0xA7) brings them with the user hash, and comes only if the source can obfuscate.
+	bool AwaitsCryptFromCrossServerAnswer() const;
 	//! The address the security checks below are made against.
 	CNetworkAddress ContactAddress() const;
 	//! Whether a socket whose stream died may be dialled again over TCP: every refusal
@@ -475,6 +480,9 @@ private:
 	//! (ed2k-server 0.9.86), else null; always null without uTP, which the dial after the answer
 	//! needs.
 	CServer *ForeignNatCallbackServer() const;
+	//! A source from a server's UDP source answer (0x9B), which carries no crypt options, before a
+	//! hello brings its user hash.
+	bool CryptOptionsUnknown() const;
 	//! Sends the cross-server OP_NAT_CALLBACKREQUEST to ForeignNatCallbackServer(). Returns whether
 	//! the request went out; the request limits can hold it back.
 	bool TrySendForeignNatCallbackRequest(unsigned maxTargets = NatCallback::kForeignTargetsPerWindow);

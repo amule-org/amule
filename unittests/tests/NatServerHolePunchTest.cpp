@@ -1092,6 +1092,29 @@ TEST(NatServerHolePunch, RequestsACrossServerCallbackOnlyForAnOddLowIdOnAServerT
 	ASSERT_FALSE(NatCallback::ShouldRequestForeignCallback(noUdpPort));
 }
 
+TEST(NatServerHolePunch, UnderRequireASourceWithUnknownCryptOptionsIsStillAsked)
+{
+	NatCallback::ForeignRequestFacts facts;
+	facts.sourceId = 201;
+	facts.serverTakesForeignCallback = true;
+	facts.ourUdpPort = 4672;
+	facts.weSupportCryptLayer = true;
+	facts.weRequireCryptLayer = true;
+	// Known to lack the crypt layer: the server would answer nothing.
+	ASSERT_FALSE(NatCallback::ShouldRequestForeignCallback(facts));
+	// From a server's UDP source answer (0x9B), with no crypt options: the server's answer decides.
+	facts.sourceCryptUnknown = true;
+	ASSERT_TRUE(NatCallback::ShouldRequestForeignCallback(facts));
+	// A source that requires the crypt layer still needs ours.
+	NatCallback::ForeignRequestFacts weLackIt;
+	weLackIt.sourceId = 201;
+	weLackIt.serverTakesForeignCallback = true;
+	weLackIt.ourUdpPort = 4672;
+	weLackIt.sourceSupportsCryptLayer = true;
+	weLackIt.sourceRequiresCryptLayer = true;
+	ASSERT_FALSE(NatCallback::ShouldRequestForeignCallback(weLackIt));
+}
+
 TEST(NatServerHolePunch, ACrossServerAnswerIsTakenOnceForItsPendingTarget)
 {
 	NatCallback::ForeignCallbackRequests requests;

@@ -821,6 +821,11 @@ announce condition (NAT traversal built, UDP on); without it, or without
   without the server's UDP key for our current IP (`CServer::GetServerKeyUDP()` is 0 once our public
   IP changed). Such a server's key is then recovered (see [Missing server UDP
   key](#missing-server-udp-key)), and the retry below sends the request once it arrives;
+- unknown crypt options: a server's UDP source answer (`0x9B`, `OP_GLOBFOUNDSOURCES`) gives no
+  crypt options and no user hash. Under "require obfuscation" such a LowID source is kept as long as
+  this request can reach it (`CUpDownClient::AwaitsCryptFromCrossServerAnswer()`), and the request
+  is sent: the server answers only if the source can obfuscate, and its `0xA7` brings the crypt
+  options and the hash the dial is keyed with. Any other source without them is still dropped;
 - retries: a request the rate cap or a cooldown held back is asked again from the download
   queue's `DS_LOWTOLOWIP` pass, at most once per 30 s per source. A target whose answer was taken
   also cools down for 10 minutes, so a dial that fails is not asked again at once. An answer the

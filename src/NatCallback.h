@@ -672,6 +672,8 @@ struct ForeignRequestFacts
 	bool weRequireCryptLayer = false;
 	bool sourceSupportsCryptLayer = false;
 	bool sourceRequiresCryptLayer = false;
+	//! Its crypt options are unknown, as for a source from a server's UDP source answer (0x9B).
+	bool sourceCryptUnknown = false;
 };
 
 // A LowID source on another server that takes the request, and odd: on both server families only a
@@ -679,9 +681,11 @@ struct ForeignRequestFacts
 // server answers the address the request came from.
 inline bool ShouldRequestForeignCallback(const ForeignRequestFacts &facts)
 {
-	// The server answers nothing when one side requires the crypt layer and the other lacks it.
-	const bool cryptMismatch = (facts.weRequireCryptLayer && !facts.sourceSupportsCryptLayer) ||
-				   (facts.sourceRequiresCryptLayer && !facts.weSupportCryptLayer);
+	// The server answers nothing when one side requires the crypt layer and the other lacks it. With
+	// the source's crypt options unknown, its answer (0xA7) is the verdict and brings them.
+	const bool cryptMismatch =
+		(facts.weRequireCryptLayer && !facts.sourceSupportsCryptLayer && !facts.sourceCryptUnknown) ||
+		(facts.sourceRequiresCryptLayer && !facts.weSupportCryptLayer);
 	return !facts.sourceServerIsOurs && facts.serverTakesForeignCallback && facts.ourUdpPort != 0 &&
 	       !cryptMismatch && IsLowID(facts.sourceId) && (facts.sourceId & 1) != 0;
 }

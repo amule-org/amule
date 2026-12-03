@@ -1880,6 +1880,24 @@ bool CUpDownClient::CryptSettingsForbidDial(uint8_t connectOptions)
 		EncryptionRequirement::WithPeerConnectOptions(OurDialFacts(), connectOptions));
 }
 
+bool CUpDownClient::CryptSettingsRuleOutSource() const
+{
+	EncryptionRequirement::DialFacts facts = OurDialFacts();
+	facts.peerSupports = SupportsCryptLayer();
+	facts.peerRequires = RequiresCryptLayer();
+	return EncryptionRequirement::SourceCryptRulesOut(
+		facts, HasValidHash(), AwaitsCryptFromCrossServerAnswer());
+}
+
+bool CUpDownClient::AwaitsCryptFromCrossServerAnswer() const
+{
+#ifdef ENABLE_NAT_TRAVERSAL
+	return CryptOptionsUnknown() && ForeignNatCallbackServer() != nullptr;
+#else
+	return false;
+#endif
+}
+
 bool CUpDownClient::IsRedialAllowed() const
 {
 	// Every refusal CheckContactPreconditions() makes, asked without acting on the
@@ -1949,7 +1967,9 @@ bool CUpDownClient::IsCallableIPv6Contact() const
 // call sites: it can delete `this`.
 EContactResult CUpDownClient::CheckContactPreconditions()
 {
-	if (CryptSettingsForbidDial()) {
+	// A source whose crypt options only a cross-server answer brings is not dialled here: that
+	// answer's dial is keyed with its hash and crypt options. A redial stays refused.
+	if (CryptSettingsForbidDial() && !AwaitsCryptFromCrossServerAnswer()) {
 		if (Disconnected("CryptLayer-Settings (Obfuscation) incompatible")) {
 			Safe_Delete();
 			return EContactResult::ClientDeleted;
@@ -2253,8 +2273,14 @@ CServer *CUpDownClient::ForeignNatCallbackServer() const
 	facts.weRequireCryptLayer = thePrefs::IsClientCryptLayerRequired();
 	facts.sourceSupportsCryptLayer = SupportsCryptLayer();
 	facts.sourceRequiresCryptLayer = RequiresCryptLayer();
+	facts.sourceCryptUnknown = CryptOptionsUnknown();
 	return NatCallback::ShouldRequestForeignCallback(facts) ? server : nullptr;
 #endif
+}
+
+bool CUpDownClient::CryptOptionsUnknown() const
+{
+	return GetSourceFrom() == SF_REMOTE_SERVER && !HasValidHash();
 }
 
 bool CUpDownClient::TrySendForeignNatCallbackRequest(unsigned maxTargets)

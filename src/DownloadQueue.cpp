@@ -679,12 +679,7 @@ void CDownloadQueue::CheckAndAddSource(CPartFile *sender, CUpDownClient *source)
 		return;
 	}
 
-	// Filter sources which are incompatible with our encryption setting (one requires it, and the other
-	// one doesn't supports it)
-	if ((source->RequiresCryptLayer() &&
-		    (!thePrefs::IsClientCryptLayerSupported() || !source->HasValidHash())) ||
-		(thePrefs::IsClientCryptLayerRequired() &&
-			(!source->SupportsCryptLayer() || !source->HasValidHash()))) {
+	if (source->CryptSettingsRuleOutSource()) {
 		LogDroppedSource(source, sender, "encryption settings do not match");
 		source->Safe_Delete();
 		return;
@@ -784,12 +779,7 @@ void CDownloadQueue::CheckAndAddKnownSource(CPartFile *sender, CUpDownClient *so
 		}
 	}
 
-	// Filter sources which are incompatible with our encryption setting (one requires it, and the other
-	// one doesn't supports it)
-	if ((source->RequiresCryptLayer() &&
-		    (!thePrefs::IsClientCryptLayerSupported() || !source->HasValidHash())) ||
-		(thePrefs::IsClientCryptLayerRequired() &&
-			(!source->SupportsCryptLayer() || !source->HasValidHash()))) {
+	if (source->CryptSettingsRuleOutSource()) {
 		LogDroppedSource(source, sender, "encryption settings do not match");
 		return;
 	}
