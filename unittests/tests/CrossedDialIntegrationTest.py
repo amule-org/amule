@@ -39,6 +39,7 @@ already brought a hello, but both sides keep the same one.
 The daemons listen on a private non-loopback IPv4: a rendezvous never dials a loopback address.
 """
 import contextlib
+import errno
 import os
 from pathlib import Path
 import socket
@@ -48,8 +49,8 @@ import tempfile
 import threading
 import time
 
-from AllSearchIntegrationTest import (C, exact, free_ports, integer, retry_port_collisions,
-                                      running_daemon, string, wait_for)
+from AllSearchIntegrationTest import (C, PortCollision, exact, free_ports, integer,
+                                      retry_port_collisions, running_daemon, string, wait_for)
 from DaemonConfig import write_amule_conf
 from KadSourceBuddyIdIntegrationTest import private_address
 from OfferFilesInteropPeer import login_tags
@@ -65,6 +66,9 @@ OP_LOWID_HOLEPUNCH_REQUEST = 0x60
 OP_LOWID_HOLEPUNCH_INFO = 0x61
 SRV_TCPFLG_TCPOBFUSCATION = 0x400
 SRV_TCPFLG_LOWID_HOLEPUNCH = 0x20000
+# A client sends a status request to the server's TCP port + 4, an obfuscated one to + 12.
+STATUS_PORT_OFFSET = 4
+OBFUSCATED_PORT_OFFSET = 12
 CT_SERVER_FLAGS = b'\x20'
 CT_EMULE_UDPPORTS = b'\xf9'
 LOWIDS = (0x1001, 0x1003)
@@ -161,6 +165,19 @@ class PunchServer:
         self.lock = threading.Lock()
         self.logged_in = threading.Condition(self.lock)
         threading.Thread(target=self.accept, daemon=True).start()
+
+    @staticmethod
+    def bind_udp(address, port):
+        """A UDP socket at one of the server's fixed offsets from its TCP port."""
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            sock.bind((address, port))
+        except OSError as error:
+            sock.close()
+            if error.errno == errno.EADDRINUSE:
+                raise PortCollision(f'server UDP port {port}') from error
+            raise
+        return sock
 
     def accept(self):
         try:

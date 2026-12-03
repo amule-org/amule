@@ -3759,12 +3759,17 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 							RESOURCE_LOCK private_ipv4_server_punch)
 				endforeach ()
 			endif ()
+			# With uTP, a peer that does not obfuscate also opens a plain uTP stream.
+			set (natt_obfuscation_utp)
+			if (ENABLE_UTP)
+				set (natt_obfuscation_utp utp)
+			endif ()
 			foreach (natt_obfuscation
 				supported unsupported unsupported_required supported_required)
 				add_test (NAME NatTObfuscationIntegrationTest-${natt_obfuscation}
 					COMMAND ${Python3_EXECUTABLE}
 						${CMAKE_CURRENT_SOURCE_DIR}/NatTObfuscationIntegrationTest.py
-						$<TARGET_FILE:amuled> ${natt_obfuscation}
+						$<TARGET_FILE:amuled> ${natt_obfuscation} ${natt_obfuscation_utp}
 				)
 				set_tests_properties (NatTObfuscationIntegrationTest-${natt_obfuscation}
 					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
@@ -3781,6 +3786,17 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
 						RESOURCE_LOCK private_ipv4_server_punch)
 			endif ()
+			# Under "require obfuscation" no 0x9F goes plain, and an owed one goes once the key arrives.
+			foreach (keepalive supported required)
+				add_test (NAME NatTKeepaliveObfuscationIntegrationTest-${keepalive}
+					COMMAND ${Python3_EXECUTABLE}
+						${CMAKE_CURRENT_SOURCE_DIR}/NatTKeepaliveObfuscationIntegrationTest.py
+						$<TARGET_FILE:amuled> ${keepalive}
+				)
+				set_tests_properties (NatTKeepaliveObfuscationIntegrationTest-${keepalive}
+					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
+						RESOURCE_LOCK private_ipv4_server_punch)
+			endforeach ()
 			# A forwarded NAT callback makes its target dial the requester.
 			foreach (delivery tcp udp)
 				add_test (NAME NatCallbackIntegrationTest-${delivery}

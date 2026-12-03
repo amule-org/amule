@@ -577,15 +577,19 @@ struct KeepaliveCryptFacts
 	std::uint32_t serverKeyUdp = 0;
 	bool serverSupportsObfuscationUdp = false;
 	bool keepaliveProof = false;
+	// "Require obfuscation": a 0x9F that cannot be obfuscated is not sent.
+	bool obfuscationRequired = false;
 };
 
 // A wake-keepalive server ignores a session's plain 0x9F once it has sent an obfuscated one, so a
 // 0x9F is obfuscated once the key exists: that also keeps the token off the path. A proof needs
-// neither, and stays plain so no key derived from our address can fail it. An older server reads
-// only plain ones.
+// neither, and stays plain so no key derived from our address can fail it, unless obfuscation is
+// required. An older server reads only plain ones; a proof server is never older.
 inline bool ShouldObfuscateKeepalive(const KeepaliveCryptFacts &facts)
 {
-	return !facts.keepaliveProof && facts.wakeKeepaliveActive &&
+	const bool proofStaysPlain = facts.keepaliveProof && !facts.obfuscationRequired;
+	const bool serverReadsIt = facts.wakeKeepaliveActive || facts.keepaliveProof;
+	return !proofStaysPlain && serverReadsIt &&
 	       ServerWayUdpReady(
 		       facts.cryptLayerUdpEnabled, facts.serverKeyUdp, facts.serverSupportsObfuscationUdp);
 }

@@ -526,7 +526,8 @@ dropped:
   (`NatServerHolePunch::BuildKeepaliveProof()`). The counter starts at 1 and rises with each `0x9F`
   of the login; the server takes only a counter above the last it accepted, from any address, so a
   client whose UDP leaves from another public IP still works. The token never goes on UDP: a proof
-  `0x9F` is always plain to TCP port + 4 and needs no server UDP key. Without the proof tag the
+  `0x9F` is plain to TCP port + 4 and needs no server UDP key, except under "require obfuscation"
+  (below). Without the proof tag the
   `0x9F` is the user hash alone, which the server takes only from the session's own address. 0.9.87
   also took `<user hash 16><token 16>` from any address; aMule does not send that form, because
   anyone on the path can read the token and move the session's endpoint for the whole login;
@@ -737,10 +738,14 @@ ed2k-server and eNode-go send.
 - `0x9F`: on such a server every `0x9F`, the standing keepalive included, is obfuscated the
   server way once its UDP key is known, and sent to its obfuscation UDP port from the client UDP
   socket. The server ignores a session's plain `0x9F` after its first obfuscated one, unless it
-  carries a valid proof. Without the key it stays plain, a proof `0x9F` is always plain, and an
+  carries a valid proof. Without the key it stays plain, a proof `0x9F` is plain, and an
   older server always gets it plain
   (`NatServerHolePunch::ShouldObfuscateKeepalive()`); the key is then recovered and the `0x9F`
   sent again, obfuscated, when it arrives (see [Missing server UDP key](#missing-server-udp-key)).
+  Under "require obfuscation" no `0x9F` goes plain: a proof is obfuscated too once the key is
+  known (the server's key follows the address our UDP leaves from, so a split TCP and UDP exit
+  still decodes), and one that cannot be obfuscated is not sent. One that waits only for the key
+  goes when it arrives; an older server, or one without UDP obfuscation, gets none.
   One `0x9F` goes with each `0x60`;
 - woken by `0x37`: send `0x9F` at 0, 0.5 and 1 s and `OP_HOLEPUNCH` to the requester's endpoint on
   the [schedule above](#punch-schedule-and-port-sweep), with no dial and no reverse callback. The

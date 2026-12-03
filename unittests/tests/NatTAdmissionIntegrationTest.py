@@ -22,20 +22,12 @@ from AllSearchIntegrationTest import retry_port_collisions
 from CrossedDialIntegrationTest import Node, OP_LOWID_HOLEPUNCH_INFO, PunchServer
 from KadSourceBuddyIdIntegrationTest import private_address
 from NatTObfuscationIntegrationTest import LOWID, ObfuscatedPunchServer, Peer, log_in, write_server_met
+from UtpWire import FRAME_QUIC, FRAME_UTP, NATT_FRAME, ST_STATE, utp_syn
 
-NATT_FRAME = 0xB2
-FRAME_UTP, FRAME_QUIC = 0x00, 0x01
-UTP_SYN, UTP_STATE = 4, 2
 STRANGER = '127.0.0.1'
 # Each probe is sent a few times, as a real dialler resends it.
 PROBE_SENDS, PROBE_INTERVAL = 3, 0.5
 ANSWER_WAIT = 2.0
-
-
-def utp_syn():
-    # <type 4 << 4 | version 1><extension><connection id><timestamp><timestamp diff><window><seq><ack>
-    return struct.pack('>BBHIIIHH', UTP_SYN << 4 | 1, 0, int.from_bytes(os.urandom(2), 'big'),
-                       int(time.monotonic() * 1e6) & 0xFFFFFFFF, 0, 1 << 20, 1, 0)
 
 
 def quic_initial():
@@ -51,7 +43,7 @@ def answers(peer):
     for _form, payload in peer.received:
         if not payload or len(payload) < 3 or payload[0] != NATT_FRAME:
             continue
-        if payload[1] == FRAME_UTP and payload[2] >> 4 == UTP_STATE:
+        if payload[1] == FRAME_UTP and payload[2] >> 4 == ST_STATE:
             seen.add('utp')
         elif payload[1] == FRAME_QUIC and payload[2] & 0xF0 == 0xF0:
             seen.add('quic')

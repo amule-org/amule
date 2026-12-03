@@ -16,7 +16,6 @@ b dials a over its preferred transport, QUIC, and sends its own 0xA6 back, which
 to a: the reverse callback. a takes b's dial, as one its own request invited, and the file arrives.
 """
 import contextlib
-import errno
 from pathlib import Path
 import socket
 import struct
@@ -25,7 +24,8 @@ import tempfile
 import threading
 
 from AllSearchIntegrationTest import PortCollision, retry_port_collisions, wait_for
-from CrossedDialIntegrationTest import LOWIDS, SRV_TCPFLG_TCPOBFUSCATION, Node, PunchServer, log_in, print_failure
+from CrossedDialIntegrationTest import (LOWIDS, OBFUSCATED_PORT_OFFSET, SRV_TCPFLG_TCPOBFUSCATION,
+                                        STATUS_PORT_OFFSET, Node, PunchServer, log_in, print_failure)
 from Ed2kObfuscation import decode_from_client, encode_to_client
 from KadSourceBuddyIdIntegrationTest import private_address
 
@@ -39,9 +39,6 @@ OP_GLOBSERVSTATRES = 0x97
 OP_NAT_CALLBACKREQUEST = 0xA6
 OP_NAT_CALLBACKREQUESTED_UDP = 0xA7
 SERVER_UDP_KEY = 0x5EEDC0DE
-# A client sends a status request to the server's TCP port + 4, an obfuscated one to + 12.
-STATUS_PORT_OFFSET = 4
-OBFUSCATED_PORT_OFFSET = 12
 
 
 class NatCallbackServer(PunchServer):
@@ -62,18 +59,6 @@ class NatCallbackServer(PunchServer):
         for sock in (self.status, self.obfuscated):
             threading.Thread(target=self.serve_udp, args=(sock,), daemon=True).start()
 
-    @staticmethod
-    def bind_udp(address, port):
-        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        try:
-            sock.bind((address, port))
-        except OSError as error:
-            sock.close()
-            if error.errno == errno.EADDRINUSE:
-                raise PortCollision(f'server UDP port {port}') from error
-            raise
-        return sock
-
     def status_answer(self, challenge):
         # Users, files, max users, soft and hard file limits, UDP flags, LowID users, then the
         # obfuscation ports and the UDP key (src/ServerUDPSocket.cpp, OP_GLOBSERVSTATRES).
@@ -89,7 +74,10 @@ class NatCallbackServer(PunchServer):
                 return
             if sock is self.status:
                 if datagram[:2] == bytes([OP_EDONKEYPROT, OP_GLOBSERVSTATREQ]) and len(datagram) >= 6:
-                    sock.sendto(self.status_answer(struct.unpack_from('<I', datagram, 2)[0]), sender)
+                    self.answer_status(sock, self.status_answer(struct.unpack_from('<I', datagram, 2)[0]),
+                                       sender)
+                else:
+                    self.received('plain', datagram, sender)
                 continue
             payload = decode_from_client(datagram, SERVER_UDP_KEY)
             if payload is None:
@@ -97,9 +85,18 @@ class NatCallbackServer(PunchServer):
                 # keyed with that challenge.
                 if len(datagram) >= 4:
                     challenge = struct.unpack_from('<I', datagram)[0]
-                    sock.sendto(encode_to_client(self.status_answer(challenge), challenge), sender)
-            elif payload[:2] == bytes([OP_EDONKEYPROT, OP_NAT_CALLBACKREQUEST]) and len(payload) >= 10:
-                self.forward(*struct.unpack_from('<II', payload, 2), sender)
+                    self.answer_status(sock, encode_to_client(self.status_answer(challenge), challenge),
+                                       sender)
+            else:
+                self.received('obfuscated', payload, sender)
+
+    def answer_status(self, sock, answer, sender):
+        sock.sendto(answer, sender)
+
+    def received(self, form, payload, sender):
+        if form == 'obfuscated' and payload[:2] == bytes([OP_EDONKEYPROT, OP_NAT_CALLBACKREQUEST]) \
+                and len(payload) >= 10:
+            self.forward(*struct.unpack_from('<II', payload, 2), sender)
 
     def forward(self, target_id, requester_id, sender):
         with self.lock:
