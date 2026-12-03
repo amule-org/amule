@@ -1972,11 +1972,16 @@ void RefreshLocalPublicIPv6Addresses()
 #ifdef ENABLE_IPV6
 	const std::optional<CNetworkAddress> choice =
 		ChooseAdvertisedIPv6(interfaces, thePrefs::GetNetworkInterface());
-	if (choice != s_advertisedIPv6Choice) {
+	const bool changed = choice != s_advertisedIPv6Choice;
+	if (changed) {
 		ObservedPublicIPv6().ForgetVerdicts();
 		IPv6ReachabilityProof().Clear();
 	}
 	s_advertisedIPv6Choice = choice;
+	// The pinhole names the address: move it now, before a server probes the new one.
+	if (changed && theApp) {
+		theApp->RequestIPv6Pinholes();
+	}
 #endif
 }
 
@@ -2539,6 +2544,16 @@ void CamuleApp::RequestIPv6Pinholes()
 #endif
 }
 
+void CamuleApp::RenewIPv6PinholesNow()
+{
+#if defined(ENABLE_UPNP) && defined(ENABLE_IPV6)
+	if (m_upnp) {
+		m_upnp->RenewIPv6PinholesNow();
+		RequestIPv6Pinholes();
+	}
+#endif
+}
+
 #ifdef ENABLE_IPV6
 // A pinhole that opened after the server's dial-back failed is of no use until it dials again,
 // whichever protocol opened it.
@@ -2572,7 +2587,10 @@ void CamuleApp::CheckIPv6PinholeSignals()
 			requestNow = true;
 		}
 		const unsigned int openings = m_upnp->IPv6PinholeOpenings();
-		if (openings != m_IPv6PinholeOpeningsSeen) {
+		// Held during a login: its probe may have run before the pinhole opened, and only a
+		// connected session can be asked to test again.
+		const bool loggingIn = serverconnect && serverconnect->IsConnecting();
+		if (openings != m_IPv6PinholeOpeningsSeen && !loggingIn) {
 			m_IPv6PinholeOpeningsSeen = openings;
 			NoteIPv6PinholeOpened();
 		}

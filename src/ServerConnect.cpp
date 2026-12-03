@@ -260,6 +260,8 @@ void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 		// reached through it will start telling us what address they see, and their claims
 		// are only believed against the set published here.
 		RefreshLocalPublicIPv6Addresses();
+		// A router reboot drops this connection and forgets our pinhole, without an event.
+		theApp->RenewIPv6PinholesNow();
 
 		CServer *update = theApp->serverlist->GetServerByAddress(
 			sender->cur_server->GetAddress(), sender->cur_server->GetPort());

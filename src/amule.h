@@ -496,6 +496,8 @@ public:
 	//! Open the node's inbound IPv6 TCP pinhole through PCP or the gateway's IGD2 firewall
 	//! service, with one owner at a time. A no-op without an IPv6 listener.
 	void RequestIPv6Pinholes();
+	//! Renew the IGD2 pinholes now rather than at half the lease.
+	void RenewIPv6PinholesNow();
 	//! Act on pinhole changes made off the main thread: run on every core tick, so a server probe
 	//! follows them at once.
 	void CheckIPv6PinholeSignals();
