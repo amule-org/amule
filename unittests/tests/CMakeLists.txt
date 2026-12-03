@@ -2294,6 +2294,9 @@ target_link_libraries (ThreadSchedulerTest
 	mulecommon
 )
 
+# No thread wakes the main loop once it exits.
+add_muleunit_test (MainLoopWakeGateTest)
+
 add_executable (SharedFileVerifyScheduleTest SharedFileVerifyScheduleTest.cpp)
 add_test (NAME SharedFileVerifyScheduleTest COMMAND SharedFileVerifyScheduleTest)
 target_include_directories (SharedFileVerifyScheduleTest PRIVATE ${CMAKE_SOURCE_DIR}/src)

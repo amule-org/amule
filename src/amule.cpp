@@ -33,6 +33,7 @@
 #include <cstring>
 #include <set> // Needed for std::set (OnVerifyLocalDataFinished)
 #include <stdexcept>
+#include <wx/evtloop.h>
 #include <wx/process.h>
 #include <wx/sstream.h>
 #include "config.h" // Needed for HAVE_GETRLIMIT, HAVE_SETRLIMIT,
@@ -340,6 +341,20 @@ void CamuleApp::EnableIP2Country(bool startup, bool showProgress)
 #else
 void CamuleApp::EnableIP2Country(bool, bool) {}
 #endif
+
+void CamuleApp::OnEventLoopExit(wxEventLoopBase *loop)
+{
+	// wx deletes the main loop after this, while other threads still queue events.
+	if (loop->IsMain()) {
+		m_mainLoopWake.Close();
+	}
+	AMULE_APP_BASE::OnEventLoopExit(loop);
+}
+
+void CamuleApp::WakeUpIdle()
+{
+	m_mainLoopWake.Wake([this] { AMULE_APP_BASE::WakeUpIdle(); });
+}
 
 int CamuleApp::OnExit()
 {

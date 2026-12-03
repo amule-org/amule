@@ -39,6 +39,7 @@
 #include <wx/timer.h>    // Needed for wxTimer (startup splash poll)
 
 #include "AmuleApiRestart.h"
+#include "MainLoopWakeGate.h"
 
 #include "Types.h"    // Needed for int32, uint16 and uint64
 #include <functional> // Needed for std::function (DeferShutDownToOuterLoop)
@@ -375,6 +376,8 @@ public:
 
 	bool OnInit() override;
 	int OnExit() override;
+	void OnEventLoopExit(wxEventLoopBase *loop) override;
+	void WakeUpIdle() override;
 #if wxUSE_ON_FATAL_EXCEPTION
 	void OnFatalException() override;
 #endif
@@ -704,6 +707,8 @@ private:
 	// GetKadConnectedSince() accessors above.
 	wxDateTime m_ed2kConnectedSince;
 	wxDateTime m_kadConnectedSince;
+
+	CMainLoopWakeGate m_mainLoopWake;
 };
 
 #ifndef AMULE_DAEMON
