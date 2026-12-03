@@ -1892,7 +1892,9 @@ bool CUpDownClient::CryptSettingsRuleOutSource() const
 bool CUpDownClient::AwaitsCryptFromCrossServerAnswer() const
 {
 #ifdef ENABLE_NAT_TRAVERSAL
-	return CryptOptionsUnknown() && ForeignNatCallbackServer() != nullptr;
+	// A missing key is recovered, and the request goes once it exists, as without "require".
+	bool awaitsKey = false;
+	return CryptOptionsUnknown() && (ForeignNatCallbackServer(&awaitsKey) != nullptr || awaitsKey);
 #else
 	return false;
 #endif
@@ -2253,8 +2255,11 @@ bool CUpDownClient::TrySendLowIdHolePunchRequest()
 	return true;
 }
 
-CServer *CUpDownClient::ForeignNatCallbackServer() const
+CServer *CUpDownClient::ForeignNatCallbackServer(bool *awaitsKey) const
 {
+	if (awaitsKey != nullptr) {
+		*awaitsKey = false;
+	}
 #ifndef AMULE_NAT_TRAVERSAL
 	return nullptr;
 #else
@@ -2263,18 +2268,25 @@ CServer *CUpDownClient::ForeignNatCallbackServer() const
 	if (connect == nullptr || theApp->clientudp == nullptr) {
 		return nullptr;
 	}
-	CServer *server = connect->ForeignCallbackServer(GetServerIP(), GetServerPort());
+	bool keyMissing = false;
+	CServer *server = connect->ForeignCallbackServer(GetServerIP(), GetServerPort(), &keyMissing);
 	NatCallback::ForeignRequestFacts facts;
 	facts.sourceId = GetUserIDHybrid();
 	facts.sourceServerIsOurs = connect->IsLocalServer(GetServerIP(), GetServerPort());
-	facts.serverTakesForeignCallback = server != nullptr;
+	facts.serverTakesForeignCallback = server != nullptr || keyMissing;
 	facts.ourUdpPort = thePrefs::GetEffectiveUDPPort();
 	facts.weSupportCryptLayer = thePrefs::IsClientCryptLayerSupported();
 	facts.weRequireCryptLayer = thePrefs::IsClientCryptLayerRequired();
 	facts.sourceSupportsCryptLayer = SupportsCryptLayer();
 	facts.sourceRequiresCryptLayer = RequiresCryptLayer();
 	facts.sourceCryptUnknown = CryptOptionsUnknown();
-	return NatCallback::ShouldRequestForeignCallback(facts) ? server : nullptr;
+	if (!NatCallback::ShouldRequestForeignCallback(facts)) {
+		return nullptr;
+	}
+	if (awaitsKey != nullptr) {
+		*awaitsKey = server == nullptr;
+	}
+	return server;
 #endif
 }
 

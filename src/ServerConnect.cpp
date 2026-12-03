@@ -924,8 +924,11 @@ bool CServerConnect::IsLoggingInTo(uint32 dwIP, uint16 nPort) const
 		nPort);
 }
 
-CServer *CServerConnect::ForeignCallbackServer(uint32 serverIp, uint16 serverPort)
+CServer *CServerConnect::ForeignCallbackServer(uint32 serverIp, uint16 serverPort, bool *awaitsKey)
 {
+	if (awaitsKey != nullptr) {
+		*awaitsKey = false;
+	}
 	// Asked from Disconnected() at shutdown too, after the server list is gone. A login still in
 	// progress is to our own server, which IsLocalServer() does not know yet.
 	if (theApp->serverlist == nullptr || IsLocalServer(serverIp, serverPort) ||
@@ -944,6 +947,9 @@ CServer *CServerConnect::ForeignCallbackServer(uint32 serverIp, uint16 serverPor
 	facts.cryptLayerUdpEnabled = thePrefs::IsServerCryptLayerUDPEnabled();
 	if (NatCallback::ForeignCallbackServerAwaitsKey(facts)) {
 		theApp->serverlist->RecoverServerKeyUDP(server);
+		if (awaitsKey != nullptr) {
+			*awaitsKey = true;
+		}
 	}
 	return NatCallback::ServerTakesForeignCallback(facts) ? server : nullptr;
 }
