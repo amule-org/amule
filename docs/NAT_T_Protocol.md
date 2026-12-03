@@ -749,8 +749,7 @@ ed2k-server and eNode-go send.
   address our status ping leaves from (the server UDP socket), and the `0x9F` leaves from the
   client UDP socket. So a split TCP and UDP exit still decodes, as long as both UDP sockets leave
   from one address. Where they do not, the proof is unreadable, the server drops it, and nothing
-  replaces it.
-  One `0x9F` goes with each `0x60`;
+  replaces it. One `0x9F` goes with each `0x60`;
 - woken by `0x37`: send `0x9F` at 0, 0.5 and 1 s and `OP_HOLEPUNCH` to the requester's endpoint on
   the [schedule above](#punch-schedule-and-port-sweep), with no dial and no reverse callback. The
   `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) that follows (30 bytes, with `peer_crypt`) decides who dials,
