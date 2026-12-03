@@ -1065,7 +1065,8 @@ void CServerConnect::TrySendLowIdHolePunchKeepalive()
 		thePrefs::IsServerCryptLayerUDPEnabled(),
 		serverListEntry != nullptr ? serverListEntry->GetServerKeyUDP() : 0,
 		serverListEntry != nullptr && serverListEntry->SupportsObfuscationUDP(),
-		keepaliveProof };
+		keepaliveProof,
+		thePrefs::IsClientCryptLayerRequired() };
 	m_holePunchKeepaliveAwaitsServerKey = NatServerHolePunch::KeepaliveAwaitsServerKey(cryptFacts);
 	if (m_holePunchKeepaliveAwaitsServerKey) {
 		theApp->serverlist->RecoverServerKeyUDP(serverListEntry);
@@ -1077,6 +1078,14 @@ void CServerConnect::TrySendLowIdHolePunchKeepalive()
 				Uint32_16toStringIP_Port(server->GetIP(), obfuscationPort));
 		theStats::AddUpOverheadServer(theApp->clientudp->SendServerWayObfuscated(
 			packet, server->GetIP(), obfuscationPort, cryptFacts.serverKeyUdp));
+		return;
+	}
+	if (cryptFacts.obfuscationRequired) {
+		// One that awaits only the key goes once it arrives (RetryKeepaliveAwaitingServerKey()).
+		AddDebugLogLineN(logServer,
+			CFormat("Client UDP socket: OP_NATT_KEEPALIVE%s not sent, it cannot be obfuscated") %
+				form);
+		delete packet;
 		return;
 	}
 

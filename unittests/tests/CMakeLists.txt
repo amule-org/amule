@@ -3759,12 +3759,17 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 							RESOURCE_LOCK private_ipv4_server_punch)
 				endforeach ()
 			endif ()
+			# With uTP, a peer that does not obfuscate also opens a plain uTP stream.
+			set (natt_obfuscation_utp)
+			if (ENABLE_UTP)
+				set (natt_obfuscation_utp utp)
+			endif ()
 			foreach (natt_obfuscation
 				supported unsupported unsupported_required supported_required)
 				add_test (NAME NatTObfuscationIntegrationTest-${natt_obfuscation}
 					COMMAND ${Python3_EXECUTABLE}
 						${CMAKE_CURRENT_SOURCE_DIR}/NatTObfuscationIntegrationTest.py
-						$<TARGET_FILE:amuled> ${natt_obfuscation}
+						$<TARGET_FILE:amuled> ${natt_obfuscation} ${natt_obfuscation_utp}
 				)
 				set_tests_properties (NatTObfuscationIntegrationTest-${natt_obfuscation}
 					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
@@ -3781,6 +3786,17 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
 						RESOURCE_LOCK private_ipv4_server_punch)
 			endif ()
+			# Under "require obfuscation" no 0x9F goes plain, and an owed one goes once the key arrives.
+			foreach (keepalive supported required)
+				add_test (NAME NatTKeepaliveObfuscationIntegrationTest-${keepalive}
+					COMMAND ${Python3_EXECUTABLE}
+						${CMAKE_CURRENT_SOURCE_DIR}/NatTKeepaliveObfuscationIntegrationTest.py
+						$<TARGET_FILE:amuled> ${keepalive}
+				)
+				set_tests_properties (NatTKeepaliveObfuscationIntegrationTest-${keepalive}
+					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
+						RESOURCE_LOCK private_ipv4_server_punch)
+			endforeach ()
 			# A forwarded NAT callback makes its target dial the requester.
 			foreach (delivery tcp udp)
 				add_test (NAME NatCallbackIntegrationTest-${delivery}
@@ -4551,24 +4567,26 @@ foreach (long_test IN ITEMS
 		set_tests_properties (${long_test_name} PROPERTIES COST ${long_test_seconds})
 	endif ()
 endforeach ()
-# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 415 s
+# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 460 s
 # in all, so each one's COST is the time left in that chain from its start: the chain starts first.
 foreach (chain_test IN ITEMS
-	CrossedDialIntegrationTest-utp:414
-	CrossedDialIntegrationTest-quic:326
-	CrossedDialIntegrationTest-mixed:239
-	QuicRebindingIntegrationTest-uploader_moves:166
-	QuicRebindingIntegrationTest-downloader_moves:142
-	NatTFallbackIntegrationTest-utp_to_quic:118
-	NatTFallbackIntegrationTest-quic_to_utp:88
-	NatTFallbackIntegrationTest-caps_moves_to_quic:70
-	NatTObfuscationIntegrationTest-supported:62
-	NatTObfuscationIntegrationTest-supported_required:51
-	NatTAdmissionIntegrationTest:40
-	NatCallbackIntegrationTest-tcp:24
-	NatCallbackIntegrationTest-udp:17
-	NatTObfuscationIntegrationTest-unsupported:10
-	NatTObfuscationIntegrationTest-unsupported_required:5
+	CrossedDialIntegrationTest-utp:462
+	CrossedDialIntegrationTest-quic:374
+	CrossedDialIntegrationTest-mixed:286
+	QuicRebindingIntegrationTest-uploader_moves:213
+	QuicRebindingIntegrationTest-downloader_moves:189
+	NatTKeepaliveObfuscationIntegrationTest-required:155
+	NatTFallbackIntegrationTest-utp_to_quic:124
+	NatTFallbackIntegrationTest-quic_to_utp:94
+	NatTFallbackIntegrationTest-caps_moves_to_quic:76
+	NatTObfuscationIntegrationTest-supported:68
+	NatTObfuscationIntegrationTest-supported_required:57
+	NatTAdmissionIntegrationTest:46
+	NatCallbackIntegrationTest-tcp:30
+	NatCallbackIntegrationTest-udp:23
+	NatTObfuscationIntegrationTest-unsupported:15
+	NatTObfuscationIntegrationTest-unsupported_required:10
+	NatTKeepaliveObfuscationIntegrationTest-supported:5
 )
 	string (REPLACE ":" ";" chain_test "${chain_test}")
 	list (GET chain_test 0 chain_test_name)

@@ -406,7 +406,8 @@ The same prerequisites apply, and aMule's own key frame never leaves in the clea
   from that endpoint. A live server-vouched hash for the endpoint outranks it, and conflicting vouchers
   key nothing. With a key, the SYN-ACK (which libutp sends before the stream is accepted) and every frame
   until the hello are obfuscated with it. A key never makes the stream count as obfuscated for
-  "require obfuscation": that still depends on how the peer's SYN arrived.
+  "require obfuscation": that still depends on how the peer's SYN arrived. Under "require obfuscation"
+  a stream whose SYN arrived plain is refused at its hello, as a plain TCP connection is.
 - **Answering.** A plain SYN from an endpoint a rendezvous announced, with a key, is preceded by aMule's
   key frame (once per endpoint every 10 s), so a dialler that did not know aMule's hash can switch.
 - **Switching.** A key frame from the peer of a plain dial still in its handshake keys that dial's later
@@ -526,7 +527,8 @@ dropped:
   (`NatServerHolePunch::BuildKeepaliveProof()`). The counter starts at 1 and rises with each `0x9F`
   of the login; the server takes only a counter above the last it accepted, from any address, so a
   client whose UDP leaves from another public IP still works. The token never goes on UDP: a proof
-  `0x9F` is always plain to TCP port + 4 and needs no server UDP key. Without the proof tag the
+  `0x9F` is plain to TCP port + 4 and needs no server UDP key, except under "require obfuscation"
+  (see [Hole-punch extension](#hole-punch-extension-ed2k-server-0985)). Without the proof tag the
   `0x9F` is the user hash alone, which the server takes only from the session's own address. 0.9.87
   also took `<user hash 16><token 16>` from any address; aMule does not send that form, because
   anyone on the path can read the token and move the session's endpoint for the whole login;
@@ -737,11 +739,17 @@ ed2k-server and eNode-go send.
 - `0x9F`: on such a server every `0x9F`, the standing keepalive included, is obfuscated the
   server way once its UDP key is known, and sent to its obfuscation UDP port from the client UDP
   socket. The server ignores a session's plain `0x9F` after its first obfuscated one, unless it
-  carries a valid proof. Without the key it stays plain, a proof `0x9F` is always plain, and an
+  carries a valid proof. Without the key it stays plain, a proof `0x9F` is plain, and an
   older server always gets it plain
   (`NatServerHolePunch::ShouldObfuscateKeepalive()`); the key is then recovered and the `0x9F`
   sent again, obfuscated, when it arrives (see [Missing server UDP key](#missing-server-udp-key)).
-  One `0x9F` goes with each `0x60`;
+  Under "require obfuscation" no `0x9F` goes plain: a proof is obfuscated too once the key is
+  known, and one that cannot be obfuscated is not sent. One that waits only for the key goes when
+  it arrives; an older server, or one without UDP obfuscation, gets none. The server keys by the
+  address our status ping leaves from (the server UDP socket), and the `0x9F` leaves from the
+  client UDP socket. So a split TCP and UDP exit still decodes, as long as both UDP sockets leave
+  from one address. Where they do not, the proof is unreadable, the server drops it, and nothing
+  replaces it. One `0x9F` goes with each `0x60`;
 - woken by `0x37`: send `0x9F` at 0, 0.5 and 1 s and `OP_HOLEPUNCH` to the requester's endpoint on
   the [schedule above](#punch-schedule-and-port-sweep), with no dial and no reverse callback. The
   `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) that follows (30 bytes, with `peer_crypt`) decides who dials,

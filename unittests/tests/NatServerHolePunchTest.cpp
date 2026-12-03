@@ -700,6 +700,40 @@ TEST(NatServerHolePunch, AProofKeepaliveStaysPlainAndAwaitsNoKey)
 	ASSERT_FALSE(KeepaliveAwaitsServerKey(noKey));
 }
 
+TEST(NatServerHolePunch, UnderRequireTheKeepaliveIsObfuscatedOrWaitsForTheKey)
+{
+	KeepaliveCryptFacts facts;
+	facts.wakeKeepaliveActive = true;
+	facts.cryptLayerUdpEnabled = true;
+	facts.serverKeyUdp = 42;
+	facts.serverSupportsObfuscationUdp = true;
+	facts.obfuscationRequired = true;
+	ASSERT_TRUE(ShouldObfuscateKeepalive(facts));
+
+	// A proof goes obfuscated too, also to a proof server that has no wake keepalive on.
+	KeepaliveCryptFacts proof = facts;
+	proof.keepaliveProof = true;
+	ASSERT_TRUE(ShouldObfuscateKeepalive(proof));
+	proof.wakeKeepaliveActive = false;
+	ASSERT_TRUE(ShouldObfuscateKeepalive(proof));
+
+	// Without the key none goes, and the key is recovered so the next one can.
+	KeepaliveCryptFacts noKey = facts;
+	noKey.serverKeyUdp = 0;
+	ASSERT_FALSE(ShouldObfuscateKeepalive(noKey));
+	ASSERT_TRUE(KeepaliveAwaitsServerKey(noKey));
+	proof.serverKeyUdp = 0;
+	ASSERT_TRUE(KeepaliveAwaitsServerKey(proof));
+
+	// An older server, or one without UDP obfuscation, never gets one, and no key changes that.
+	KeepaliveCryptFacts older = noKey;
+	older.wakeKeepaliveActive = false;
+	ASSERT_FALSE(KeepaliveAwaitsServerKey(older));
+	KeepaliveCryptFacts noServerObfuscation = noKey;
+	noServerObfuscation.serverSupportsObfuscationUdp = false;
+	ASSERT_FALSE(KeepaliveAwaitsServerKey(noServerObfuscation));
+}
+
 TEST(NatServerHolePunch, AWakeSendsThreeKeepalivesHalfASecondApart)
 {
 	KeepaliveBurst burst;
