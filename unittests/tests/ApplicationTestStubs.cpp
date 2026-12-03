@@ -33,6 +33,10 @@ int CamuleApp::OnExit()
 {
 	UnexpectedApplicationCall("CamuleApp::OnExit");
 }
+void CamuleApp::OnEventLoopExit(wxEventLoopBase *)
+{
+	UnexpectedApplicationCall("CamuleApp::OnEventLoopExit");
+}
 #if wxUSE_ON_FATAL_EXCEPTION
 void CamuleApp::OnFatalException()
 {
