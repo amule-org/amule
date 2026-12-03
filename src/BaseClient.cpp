@@ -2346,6 +2346,14 @@ void CUpDownClient::RetryLowIdHolePunchRequest()
 	}
 }
 
+bool CUpDownClient::IsLowToLowRoundDue(uint64 now) const
+{
+	// A step still awaited, such as a Kad rendezvous this round retried, gets its answer first.
+	const bool stepAwaited = m_lastContactRoute != EContactRouteReport::None && !IsContactAttemptEnded();
+	return SourceRetryPolicy::IsLowToLowRoundDue(
+		stepAwaited, now, m_lowToLowRoundStart, thePrefs::GetSourceReaskTime(), m_lowToLowRounds);
+}
+
 void CUpDownClient::LowIdHolePunchRefused()
 {
 	// The same LowID on another server is another client.
@@ -2423,7 +2431,14 @@ static_assert(NatCallback::kCallbackResendAfterMs * NatCallback::kMaxCallbackRes
 void CUpDownClient::StartLowToLowContact()
 {
 #ifdef ENABLE_NAT_TRAVERSAL
-	// Started once per source; RetryLowIdHolePunchRequest() sends what is held back or lost.
+	// Once per round; RetryLowIdHolePunchRequest() sends what is held back or lost.
+	m_lowIdHolePunchRequested = false;
+#ifdef AMULE_NAT_TRAVERSAL
+	++m_lowToLowRounds;
+	// AskForDownload() and the IPv6 callback sent first both set m_dwLastAskedTime to this round's
+	// ask. Copied, since the IPv6 retry from the wait moves it.
+	m_lowToLowRoundStart = m_dwLastAskedTime;
+#endif
 	if (TrySendForeignNatCallbackRequest()) {
 		// The source is on another server, which wakes it for us.
 		NoteContactStep(EContactRouteReport::ForeignNatCallback);
@@ -2527,6 +2542,13 @@ void CUpDownClient::IPv6CallbackFailed(const wxString &why)
 		CFormat("IPv6 callback to source %u %s, going on LowID-to-LowID") % m_nUserIDHybrid % why);
 	if (m_ipv6CallbackFromWait) {
 		SetDownloadState(DS_LOWTOLOWIP);
+#ifdef AMULE_NAT_TRAVERSAL
+		// This retry then stands for the round's IPv6 step: the NAT-T steps follow, with no
+		// second IPv6 request from the round's own TryToContact().
+		if (IsLowToLowRoundDue(::GetTickCount64())) {
+			StartLowToLowContact();
+		}
+#endif
 	} else {
 		StartLowToLowContact();
 	}
@@ -3628,6 +3650,7 @@ void CUpDownClient::ConnectionEstablished()
 #ifdef AMULE_NAT_TRAVERSAL
 	m_holePunchFallback.Reset();
 	m_natCallbackHeldBack = false;
+	m_lowToLowRounds = 0;
 #endif
 
 #ifdef __DEBUG__

@@ -218,7 +218,9 @@ them: it tells the source to dial the requester's IPv6. ed2k-server (from 0.9.90
 - **Sources:** while the callback can work (offered, and our IPv6 reached or still being tested),
   a LowID source of our own server is kept, not dropped as unreachable. A source that waits
   LowID-to-LowID is asked again at most once per source reask interval. So a source found before
-  the dial-back's verdict gets the callback once the verdict arrives.
+  the dial-back's verdict gets the callback once the verdict arrives. When such a request fails
+  while that source's next NAT-T round is due, the round's NAT-T steps follow at once, with no
+  second request (see [NAT_T_Protocol.md](NAT_T_Protocol.md#ed2k-server-lowid-hole-punch)).
 
 ## Scope
 

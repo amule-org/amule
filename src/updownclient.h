@@ -457,6 +457,7 @@ private:
 	//! Called from TryToContact's LowID->LowID decline and from the upload callback. Returns
 	//! whether the request went out; a busy server slot is not a send.
 	bool TrySendLowIdHolePunchRequest();
+	//! This round's 0x60 went out. Each round clears it, so a later round's held-back 0x60 is retried.
 	bool m_lowIdHolePunchRequested = false;
 	//! The server's pacer held back our NAT callback request; it goes with the next free slot.
 	bool m_natCallbackHeldBack = false;
@@ -480,6 +481,10 @@ private:
 	// The source's own target dials us, so our request's success is that source's hello.
 	NatCallback::PendingCallbackRequest m_natCallbackRequest;
 	uint64 m_nextForeignNatCallbackRetry = 0;
+	//! LowID-to-LowID rounds started since our last connection with this client.
+	unsigned m_lowToLowRounds = 0;
+	//! When the last LowID-to-LowID round started: its TCP ask, or its IPv6 callback.
+	uint64 m_lowToLowRoundStart = 0;
 	//! Whether the NAT callback request was held back only by the server's missing UDP key; that key
 	//! is then being recovered. Sent once from RetryLowIdHolePunchRequest() when it arrives.
 	bool AwaitServerKeyForNatCallback();
@@ -496,6 +501,9 @@ public:
 	//! Asks again for a DS_LOWTOLOWIP source whose request was never sent because the server
 	//! slot was busy or its UDP key was missing.
 	void RetryLowIdHolePunchRequest();
+	//! LowToLowRoundDelay() has passed since this DS_LOWTOLOWIP source's last round started, and
+	//! no step is awaited.
+	bool IsLowToLowRoundDue(uint64 now) const;
 	//! Our server refused a 0x60 for this client's ID (0x62). An upload callback on that punch
 	//! frees its in-flight place, and a source that waits on it takes its next LowID-to-LowID
 	//! step now.
