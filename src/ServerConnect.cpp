@@ -50,10 +50,9 @@
 #include "PublicIPv6Corroboration.h" // Needed for RefreshLocalPublicIPv6Addresses
 #include <common/Format.h>
 #ifdef ENABLE_IPV6
-#include "AdvertisedIPv6.h"        // Needed for AdvertisedIPv6ForPeers
-#include "ServerLoginIPv6.h"       // Needed for DecideServerLoginIPv6
-#include "ServerIPv6Update.h"      // Needed for DecideServerIPv6Update
-#include "IPv6ReachabilityProof.h" // Needed for IPv6ReachabilityProof
+#include "AdvertisedIPv6.h"   // Needed for AdvertisedIPv6ForPeers
+#include "ServerLoginIPv6.h"  // Needed for DecideServerLoginIPv6
+#include "ServerIPv6Update.h" // Needed for DecideServerIPv6Update
 #endif
 #ifdef ENABLE_NAT_TRAVERSAL
 #include "NatServerHolePunch.h"              // Needed for BuildUdpPortsLoginValue, ShouldSendKeepalive
@@ -800,10 +799,8 @@ void CServerConnect::NoteIPv6PinholeLost()
 	connectedsocket->SetLoginIPv6(sent);
 	connectedsocket->SetIPv6ReprobeWanted(false);
 	connectedsocket->TrySendIPv6CallbackOptIn();
-	// Not advertised to peers until the new verdict arrives. An inbound hello came through the
-	// pinhole that just closed, so it no longer vouches for the address.
+	// Not advertised to peers until the new verdict arrives.
 	server->SetIPv6Verdict(EServerIPv6Verdict::Probing, sent);
-	IPv6ReachabilityProof().Clear();
 }
 
 void CServerConnect::NoteIPv6PinholeOpened()

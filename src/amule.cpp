@@ -2597,10 +2597,12 @@ void CamuleApp::CheckIPv6PinholeSignals()
 		const unsigned int losses = m_upnp->IPv6PinholeLosses();
 		if (losses != m_IPv6PinholeLossesSeen) {
 			m_IPv6PinholeLossesSeen = losses;
+			// The proof came through the pinhole that closed, whatever the server can do now.
+			IPv6ReachabilityProof().Clear();
 			if (serverconnect) {
 				serverconnect->NoteIPv6PinholeLost();
-				AdvertisedIPv6ForPeers();
 			}
+			AdvertisedIPv6ForPeers();
 		}
 	}
 #endif
