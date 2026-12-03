@@ -2294,6 +2294,16 @@ target_link_libraries (ThreadSchedulerTest
 	mulecommon
 )
 
+# A timer queues no event once the main loop exits.
+add_executable (TimerTest
+	TimerTest.cpp
+	${CMAKE_SOURCE_DIR}/src/Timer.cpp
+	${CMAKE_SOURCE_DIR}/src/GetTickCount.cpp
+)
+add_test (NAME TimerTest COMMAND TimerTest)
+target_include_directories (TimerTest PRIVATE ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/include)
+target_link_libraries (TimerTest muleunit mulecommon)
+
 add_executable (SharedFileVerifyScheduleTest SharedFileVerifyScheduleTest.cpp)
 add_test (NAME SharedFileVerifyScheduleTest COMMAND SharedFileVerifyScheduleTest)
 target_include_directories (SharedFileVerifyScheduleTest PRIVATE ${CMAKE_SOURCE_DIR}/src)

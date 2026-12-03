@@ -26,6 +26,15 @@
 #include "GetTickCount.h" // Needed for GetTickCount
 #include "MuleThread.h"   // Needed for CMuleThread
 
+#include <mutex>
+
+namespace
+{
+// Held while an event is queued, so none is in flight once StopAllEvents() returns.
+std::mutex s_eventLock;
+bool s_eventsStopped = false;
+} // namespace
+
 //////////////////////// Timer Thread ////////////////////
 
 class CTimerThread : public CMuleThread
@@ -65,6 +74,10 @@ public:
 				// Increment for one event only, so no events can be lost.
 				lastEvent += m_period;
 
+				std::lock_guard<std::mutex> lock(s_eventLock);
+				if (s_eventsStopped) {
+					break;
+				}
 				wxQueueEvent(m_owner, (evt).Clone());
 			} else {
 				break;
@@ -137,6 +150,12 @@ void CTimer::Stop()
 		delete m_thread;
 		m_thread = NULL;
 	}
+}
+
+void CTimer::StopAllEvents()
+{
+	std::lock_guard<std::mutex> lock(s_eventLock);
+	s_eventsStopped = true;
 }
 
 wxDEFINE_EVENT(MULE_EVT_TIMER, wxEvent);

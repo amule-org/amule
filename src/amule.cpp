@@ -33,6 +33,7 @@
 #include <cstring>
 #include <set> // Needed for std::set (OnVerifyLocalDataFinished)
 #include <stdexcept>
+#include <wx/evtloop.h>
 #include <wx/process.h>
 #include <wx/sstream.h>
 #include "config.h" // Needed for HAVE_GETRLIMIT, HAVE_SETRLIMIT,
@@ -124,6 +125,7 @@
 #include "ExternalCommand.h"            // Windows child-process argument quoting
 #include "TerminationProcessAmuleApi.h" // Needed for CTerminationProcessAmuleApi
 #include "ThreadTasks.h"
+#include "Timer.h"
 #include "ThreadScheduler.h"     // Needed for CThreadScheduler, the pinhole renewal task
 #include "UploadQueue.h"         // Needed for CUploadQueue
 #include "PartFileWriteThread.h" // Needed for CPartFileWriteThread
@@ -340,6 +342,15 @@ void CamuleApp::EnableIP2Country(bool startup, bool showProgress)
 #else
 void CamuleApp::EnableIP2Country(bool, bool) {}
 #endif
+
+void CamuleApp::OnEventLoopExit(wxEventLoopBase *loop)
+{
+	// wx deletes the main loop after this; a timer event queued later would wake a freed loop.
+	if (loop->IsMain()) {
+		CTimer::StopAllEvents();
+	}
+	AMULE_APP_BASE::OnEventLoopExit(loop);
+}
 
 int CamuleApp::OnExit()
 {

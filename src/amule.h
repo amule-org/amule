@@ -375,6 +375,7 @@ public:
 
 	bool OnInit() override;
 	int OnExit() override;
+	void OnEventLoopExit(wxEventLoopBase *loop) override;
 #if wxUSE_ON_FATAL_EXCEPTION
 	void OnFatalException() override;
 #endif

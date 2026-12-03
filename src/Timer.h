@@ -58,6 +58,13 @@ public:
 	 */
 	void Stop();
 
+	/**
+	 * Stops every timer, running or started later, from queueing events. Call it before the
+	 * main event loop is deleted: queueing an event wakes the loop, and wx reads the loop
+	 * pointer without a lock.
+	 */
+	static void StopAllEvents();
+
 private:
 	CTimerThread *m_thread;
 	wxEvtHandler *m_owner;
