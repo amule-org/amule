@@ -2258,6 +2258,59 @@ msgstr "Letöltés alatt"
 msgid "Unknown or bad tempfile format."
 msgstr "Ismeretlen vagy rossz ideiglenes-fájl formátum."
 
+#: src/DataToText.cpp
+msgid "Off: IPv4 only"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Off: a proxy is in use"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Off: the listener does not accept IPv6"
+msgstr ""
+
+#: src/DataToText.cpp
+#, fuzzy
+msgid "No global IPv6 address"
+msgstr "IP-cím:"
+
+#: src/DataToText.cpp
+msgid "Not advertised: set to Never"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Not advertised: peers see us from another prefix"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Not advertised: the server could not reach this address"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised: verified by the server"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised: verified by an incoming connection"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Waiting for the server's probe"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Not advertised: not verified yet"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised (Always), but the server could not reach it"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised: set to Always"
+msgstr ""
+
 #: src/DirectoryTreeCtrl.cpp
 msgid "This directory is part of a recursive share. To remove it, un-share or modify the recursive share root above it."
 msgstr ""
@@ -3614,7 +3667,7 @@ msgstr "Várólistán: %u"
 msgid "Uploading"
 msgstr "Feltöltés alatt"
 
-#: src/GenericClientListCtrl.cpp
+#: src/GenericClientListCtrl.cpp src/ServerWnd.cpp
 msgid "None"
 msgstr "Egyik sem"
 
@@ -5492,7 +5545,7 @@ msgstr "Automatikus kapcsolódás induláskor"
 msgid "Reconnect on loss"
 msgstr "Kapcsolódás megismétlése megszakadt kapcsolat esetén"
 
-#: src/muuli_wdr.cpp src/PeerCapabilities.h
+#: src/muuli_wdr.cpp src/PeerCapabilities.h src/TextClient.cpp
 msgid "IPv6"
 msgstr ""
 
@@ -8593,6 +8646,16 @@ msgstr "Kapcsolat típusa:"
 #: src/ServerWnd.cpp
 msgid "Connected since:"
 msgstr "Csatlakozva ekkortól:"
+
+#: src/ServerWnd.cpp
+#, fuzzy
+msgid "IPv6 address:"
+msgstr "IP-cím:"
+
+#: src/ServerWnd.cpp
+#, fuzzy
+msgid "IPv6 status:"
+msgstr "Állapot:"
 
 #: src/ServerWnd.cpp
 msgid "Kademlia Status:"

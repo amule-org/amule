@@ -2263,6 +2263,59 @@ msgstr "Juba tõmbad"
 msgid "Unknown or bad tempfile format."
 msgstr "Tundmatu või paha tempfaili formaat."
 
+#: src/DataToText.cpp
+msgid "Off: IPv4 only"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Off: a proxy is in use"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Off: the listener does not accept IPv6"
+msgstr ""
+
+#: src/DataToText.cpp
+#, fuzzy
+msgid "No global IPv6 address"
+msgstr "IP aadress:"
+
+#: src/DataToText.cpp
+msgid "Not advertised: set to Never"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Not advertised: peers see us from another prefix"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Not advertised: the server could not reach this address"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised: verified by the server"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised: verified by an incoming connection"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Waiting for the server's probe"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Not advertised: not verified yet"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised (Always), but the server could not reach it"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised: set to Always"
+msgstr ""
+
 #: src/DirectoryTreeCtrl.cpp
 msgid "This directory is part of a recursive share. To remove it, un-share or modify the recursive share root above it."
 msgstr ""
@@ -3621,7 +3674,7 @@ msgstr "Järjekorras: %u"
 msgid "Uploading"
 msgstr "Saadan"
 
-#: src/GenericClientListCtrl.cpp
+#: src/GenericClientListCtrl.cpp src/ServerWnd.cpp
 msgid "None"
 msgstr "Mitte keegi"
 
@@ -5506,7 +5559,7 @@ msgstr "Automaatne ühendumine käivitumisel"
 msgid "Reconnect on loss"
 msgstr "Ühenduse kadumisel taasta ühendus"
 
-#: src/muuli_wdr.cpp src/PeerCapabilities.h
+#: src/muuli_wdr.cpp src/PeerCapabilities.h src/TextClient.cpp
 msgid "IPv6"
 msgstr ""
 
@@ -8622,6 +8675,16 @@ msgstr "Ühenduse tüüp:"
 #: src/ServerWnd.cpp
 msgid "Connected since:"
 msgstr "Ühendatud alates:"
+
+#: src/ServerWnd.cpp
+#, fuzzy
+msgid "IPv6 address:"
+msgstr "IP aadress:"
+
+#: src/ServerWnd.cpp
+#, fuzzy
+msgid "IPv6 status:"
+msgstr "Olek:"
 
 #: src/ServerWnd.cpp
 msgid "Kademlia Status:"
