@@ -855,15 +855,15 @@ address is chosen even when it is not advertised. The text is the RFC 5952 form,
 | 1 | A proxy is in use | No |
 | 2 | The listener does not accept IPv6 | No |
 | 3 | No global IPv6 address | No |
-| 4 | `AdvertiseIPv6Mode` is never | No |
+| 4 | `AdvertiseIPv6Mode` is `2` (Never) | No |
 | 5 | Peers see us arrive from a prefix we do not hold | No |
 | 6 | The server's dial-back probe failed | No |
 | 7 | The server's dial-back probe reached us | Yes |
 | 8 | A peer outside our /48 connected in the last 24 h | Yes |
 | 9 | The server announces the probe and has not answered | No |
 | 10 | Not verified yet | No |
-| 11 | `AdvertiseIPv6Mode` is always, and the probe failed | Yes |
-| 12 | `AdvertiseIPv6Mode` is always | Yes |
+| 11 | `AdvertiseIPv6Mode` is `1` (Always), and the probe failed | Yes |
+| 12 | `AdvertiseIPv6Mode` is `1` (Always) | Yes |
 
 New values are added at the end. A frontend shows a value it does not know as unknown.
 
