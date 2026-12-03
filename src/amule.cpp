@@ -125,7 +125,6 @@
 #include "ExternalCommand.h"            // Windows child-process argument quoting
 #include "TerminationProcessAmuleApi.h" // Needed for CTerminationProcessAmuleApi
 #include "ThreadTasks.h"
-#include "Timer.h"
 #include "ThreadScheduler.h"     // Needed for CThreadScheduler, the pinhole renewal task
 #include "UploadQueue.h"         // Needed for CUploadQueue
 #include "PartFileWriteThread.h" // Needed for CPartFileWriteThread
@@ -345,11 +344,16 @@ void CamuleApp::EnableIP2Country(bool, bool) {}
 
 void CamuleApp::OnEventLoopExit(wxEventLoopBase *loop)
 {
-	// wx deletes the main loop after this; a timer event queued later would wake a freed loop.
+	// wx deletes the main loop after this, while other threads still queue events.
 	if (loop->IsMain()) {
-		CTimer::StopAllEvents();
+		m_mainLoopWake.Close();
 	}
 	AMULE_APP_BASE::OnEventLoopExit(loop);
+}
+
+void CamuleApp::WakeUpIdle()
+{
+	m_mainLoopWake.Wake([this] { AMULE_APP_BASE::WakeUpIdle(); });
 }
 
 int CamuleApp::OnExit()

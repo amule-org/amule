@@ -37,6 +37,11 @@ void CamuleApp::OnEventLoopExit(wxEventLoopBase *)
 {
 	UnexpectedApplicationCall("CamuleApp::OnEventLoopExit");
 }
+// wx calls this for each queued event.
+void CamuleApp::WakeUpIdle()
+{
+	AMULE_APP_BASE::WakeUpIdle();
+}
 #if wxUSE_ON_FATAL_EXCEPTION
 void CamuleApp::OnFatalException()
 {
