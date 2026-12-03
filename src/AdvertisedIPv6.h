@@ -25,6 +25,7 @@
 #ifndef ADVERTISED_IPV6_H
 #define ADVERTISED_IPV6_H
 
+#include "IPv6AdvertisingState.h"
 #include "NetworkAddress.h"
 #include "NetworkInterfaces.h"
 #include "PeerAddressing.h" // Needed for IsUsableTagIdentity
@@ -145,6 +146,7 @@ struct SAdvertisedIPv6Facts
 	EIPv6AdvertisingMode mode = EIPv6AdvertisingMode::Verified; // User's IPv6 advertising preference
 	bool serverVerified = false;    // Server's dial-back probe reached us and reported us reachable
 	bool serverProbeFailed = false; // Server probed and could not reach us
+	bool serverProbes = false;      // The connected server announces the dial-back probe
 	// A completed hello reached the chosen address from outside our /48.
 	bool provedByInboundHello = false;
 	bool ipv6Built = false;
@@ -220,10 +222,9 @@ inline bool ShouldRepublishKadSources(
  * here; everything else that protects the address is. Any other server receives exactly what peers
  * would, which may be nothing until the address is proved.
  */
-inline std::optional<CNetworkAddress> ServerAddressToSend(
-	const SAdvertisedIPv6Facts &facts, bool serverProbes)
+inline std::optional<CNetworkAddress> ServerAddressToSend(const SAdvertisedIPv6Facts &facts)
 {
-	if (!serverProbes) {
+	if (!facts.serverProbes) {
 		return DecideAdvertisedIPv6(facts);
 	}
 	const bool permitted = facts.ipv6Built && facts.familyPermitted && !facts.proxyEnabled;
@@ -232,6 +233,45 @@ inline std::optional<CNetworkAddress> ServerAddressToSend(
 		return std::nullopt;
 	}
 	return facts.choice;
+}
+
+/**
+ * Why DecideAdvertisedIPv6() does or does not advertise, for display.
+ *
+ * The first reason that withdraws the address wins, in the decision's own order.
+ */
+inline EIPv6AdvertisingState DescribeAdvertisedIPv6(const SAdvertisedIPv6Facts &facts)
+{
+	using State = EIPv6AdvertisingState;
+	if (!facts.ipv6Built || !facts.familyPermitted) {
+		return State::IPv4Only;
+	}
+	if (facts.proxyEnabled) {
+		return State::ProxyEnabled;
+	}
+	if (!facts.listenerAcceptsIPv6) {
+		return State::ListenerIPv4Only;
+	}
+	if (!facts.choice) {
+		return State::NoGlobalIP;
+	}
+	if (facts.mode == EIPv6AdvertisingMode::Never) {
+		return State::Never;
+	}
+	if (facts.contradicted) {
+		return State::Contradicted;
+	}
+	if (facts.mode == EIPv6AdvertisingMode::Always) {
+		return facts.serverProbeFailed ? State::AlwaysProbeFailed : State::Always;
+	}
+	if (IsIPv6DeclaredReachable(facts)) {
+		return facts.serverVerified ? State::VerifiedByServer : State::VerifiedByInboundConnection;
+	}
+	if (facts.serverProbeFailed) {
+		return State::ProbeFailed;
+	}
+	// A probing server receives the address through ServerAddressToSend() and answers later.
+	return facts.serverProbes ? State::WaitingForProbe : State::Unverified;
 }
 
 /**

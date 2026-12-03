@@ -202,6 +202,12 @@ CEC_ConnState_Tag::CEC_ConnState_Tag(EC_DETAIL_LEVEL detail_level)
 	if (theApp->IsConnectedKad() && theApp->GetKadConnectedSince().IsValid()) {
 		AddTag(CECTag(EC_TAG_KAD_CONNECTED_SINCE, (uint32)theApp->GetKadConnectedSince().GetTicks()));
 	}
+	uint8 ipv6State = 0;
+	wxString ipv6PublicIP;
+	if (theApp->GetIPv6Advertising(ipv6State, ipv6PublicIP)) {
+		AddTag(CECTag(EC_TAG_IPV6_STATE, ipv6State));
+		AddTag(CECTag(EC_TAG_IPV6_PUBLIC_IP, ipv6PublicIP));
+	}
 }
 
 CEC_PartFile_Tag::CEC_PartFile_Tag(const CPartFile *file, EC_DETAIL_LEVEL detail_level, CValueMap *valuemap)

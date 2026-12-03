@@ -533,6 +533,10 @@ public:
 	const wxDateTime &GetED2KConnectedSince() const { return m_ed2kConnectedSince; }
 	const wxDateTime &GetKadConnectedSince() const { return m_kadConnectedSince; }
 
+	// Why our IPv6 is or is not advertised (an EIPv6AdvertisingState) and the address chosen,
+	// empty when none. False in a build without IPv6.
+	bool GetIPv6Advertising(uint8 &state, wxString &publicIP) const;
+
 	void StartKad();
 	void StopKad();
 	bool UPnPDiscoveryPending() const;

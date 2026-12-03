@@ -1491,6 +1491,12 @@ struct StatusSnapshot
 	std::uint64_t ed2k_connected_since = 0;
 	std::uint64_t kad_connected_since = 0;
 
+	// From EC_TAG_CONNSTATE's optional EC_TAG_IPV6_* sub-tags, which an older core or one
+	// built without IPv6 does not send. ipv6_state is an EIPv6AdvertisingState.
+	bool ipv6_reported = false;
+	std::uint8_t ipv6_state = 0;
+	std::string ipv6_public_ip;
+
 	// Bytes per second (NOT kB) so the field name matches the wire
 	// units throughout. Clients that want kB/s do the divide.
 	std::uint64_t download_bytes_per_second = 0;

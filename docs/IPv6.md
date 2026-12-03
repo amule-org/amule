@@ -41,6 +41,39 @@ the interface that IPv6 traffic leaves through, when that interface has a stable
 In every mode, advertising stops for up to a day when several unrelated peers see us arriving from
 a prefix this host does not hold (IPv6 NAT) and none has confirmed ours.
 
+## Checking the advertising state
+
+"When verified" advertises the address once one of these has proved it:
+
+- An ed2k server that announces the dial-back probe connects to the address and reports that it
+  reached it.
+- A peer outside our /48 connects to the address. This proof lasts 24 h. A peer can only learn
+  the address once we advertise it, so in practice this follows a server probe or "Always".
+
+A failed server probe stops advertising until the server probes again. Kad does not check the
+address. It only publishes the address that we advertise.
+
+The "ED2K Info" tab below the server list in aMule and amulegui shows the chosen address and the
+state, also while ed2k is disconnected. amulecmd shows them in `status`, the Web UI in the ED2K info
+panel, and amuleapi in the `ipv6` object of `GET /api/v1/status`. The states, in the order aMule
+checks them:
+
+| State | Advertised | Meaning |
+| --- | --- | --- |
+| Off: IPv4 only | No | `AddressFamilies` is `0`. |
+| Off: a proxy is in use | No | The proxy carries IPv4 only. |
+| Off: the listener does not accept IPv6 | No | "Bind local address to IP" is an IPv4 address, or the host could not open an IPv6 socket. |
+| No global IPv6 address | No | No interface has a global IPv6 address. |
+| Not advertised: set to Never | No | `AdvertiseIPv6Mode` is `2`. |
+| Not advertised: peers see us from another prefix | No | The IPv6 NAT check above stopped advertising. |
+| Advertised (Always), but the server could not reach it | Yes | `AdvertiseIPv6Mode` is `1`, and the server's probe failed. Open the ed2k TCP port for IPv6. |
+| Advertised: set to Always | Yes | `AdvertiseIPv6Mode` is `1`. |
+| Not advertised: the server could not reach this address | No | The server's probe failed. Open the ed2k TCP port for IPv6. |
+| Advertised: verified by the server | Yes | The server's probe reached the address. |
+| Advertised: verified by an incoming connection | Yes | A peer outside our /48 connected in the last 24 h. |
+| Waiting for the server's probe | No | The server announces the probe and has not answered yet. |
+| Not advertised: not verified yet | No | No server that probes is connected, and no peer has connected over IPv6. |
+
 aMule, amulegui and the Web UI show a peer's IPv6 address when it has no IPv4 one, in the client
 details and in the address column of the client lists. amuleapi has the peer's IPv6 address in the
 `ipv6` field of the client objects.

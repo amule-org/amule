@@ -481,9 +481,14 @@ add_test (NAME IPv6PinholePolicyTest COMMAND IPv6PinholePolicyTest)
 target_include_directories (IPv6PinholePolicyTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries (IPv6PinholePolicyTest muleunit mulecommon)
 
-add_executable (AdvertisedIPv6Test AdvertisedIPv6Test.cpp)
+add_executable (AdvertisedIPv6Test AdvertisedIPv6Test.cpp ${CMAKE_SOURCE_DIR}/src/DataToText.cpp)
 add_test (NAME AdvertisedIPv6Test COMMAND AdvertisedIPv6Test)
-target_include_directories (AdvertisedIPv6Test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_include_directories (AdvertisedIPv6Test PRIVATE
+	${CMAKE_BINARY_DIR}
+	${CMAKE_SOURCE_DIR}/src
+	${CMAKE_SOURCE_DIR}/src/include
+	${CMAKE_SOURCE_DIR}/src/libs
+)
 target_link_libraries (AdvertisedIPv6Test muleunit mulecommon)
 
 add_muleunit_test (IPv6ReachabilityProofTest)
@@ -2492,7 +2497,7 @@ add_executable (SnapshotJsonTest
 	SnapshotJsonTest.cpp
 	${CMAKE_SOURCE_DIR}/src/webapi/SnapshotJson.cpp
 )
-target_include_directories (SnapshotJsonTest PRIVATE ${CMAKE_SOURCE_DIR}/src/webapi)
+target_include_directories (SnapshotJsonTest PRIVATE ${CMAKE_SOURCE_DIR}/src/webapi ${CMAKE_SOURCE_DIR}/src)
 add_test (NAME SnapshotJsonTest COMMAND SnapshotJsonTest)
 target_link_libraries (SnapshotJsonTest muleunit webcommon wxWidgets::BASE)
 
@@ -3788,6 +3793,13 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					${CMAKE_CURRENT_SOURCE_DIR}/ServerIPv6CallbackIntegrationTest.py $<TARGET_FILE:amuled>
 			)
 			set_tests_properties (ServerIPv6CallbackIntegrationTest PROPERTIES LABELS "integration")
+			set (ipv6_state_command ${Python3_EXECUTABLE}
+				${CMAKE_CURRENT_SOURCE_DIR}/IPv6AdvertisingStateIntegrationTest.py $<TARGET_FILE:amuled>)
+			if (BUILD_AMULECMD)
+				list (APPEND ipv6_state_command --amulecmd $<TARGET_FILE:amulecmd>)
+			endif ()
+			add_test (NAME IPv6AdvertisingStateIntegrationTest COMMAND ${ipv6_state_command})
+			set_tests_properties (IPv6AdvertisingStateIntegrationTest PROPERTIES LABELS "integration")
 		endif ()
 		# The ed2k helper writes ED2KLinks too; checked when it is built.
 		set (ED2K_HELPER "")
@@ -4426,6 +4438,7 @@ foreach (ec_wire_test IN ITEMS
 	HashsetAnswerIntegrationTest
 	HelloAnswerIdChangeIntegrationTest
 	IntegrationFixtureUnitTest
+	IPv6AdvertisingStateIntegrationTest
 	KadBuddyLifecycleIntegrationTest
 	KadDistributionECTest
 	KadRendezvousRequesterIntegrationTest

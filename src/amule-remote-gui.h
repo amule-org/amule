@@ -1165,6 +1165,12 @@ public:
 	// EC_TAG_CONNSTATE's optional sub-tags in CServerConnectRem::HandlePacket.
 	const wxDateTime &GetED2KConnectedSince() const { return m_ed2kConnectedSince; }
 	const wxDateTime &GetKadConnectedSince() const { return m_kadConnectedSince; }
+	bool GetIPv6Advertising(uint8 &state, wxString &publicIP) const
+	{
+		state = m_ipv6State;
+		publicIP = m_ipv6PublicIP;
+		return m_ipv6Reported;
+	}
 
 	bool IsKadRunning() const
 	{
@@ -1215,6 +1221,10 @@ public:
 	// GetED2KConnectedSince()/GetKadConnectedSince() accessors above.
 	wxDateTime m_ed2kConnectedSince;
 	wxDateTime m_kadConnectedSince;
+	// Set by CServerConnectRem::HandlePacket(); see GetIPv6Advertising().
+	bool m_ipv6Reported = false;
+	uint8 m_ipv6State = 0;
+	wxString m_ipv6PublicIP;
 
 	wxLocale m_locale;
 	// This KnownFile collects all currently uploading clients for display in the upload list control

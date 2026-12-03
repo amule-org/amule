@@ -346,6 +346,9 @@ public:
 	{
 		return AssignIfExist(EC_TAG_KAD_CONNECTED_SINCE, target);
 	}
+	// Both absent from an older core or one built without IPv6.
+	bool GetIPv6State(uint8 &target) const { return AssignIfExist(EC_TAG_IPV6_STATE, target); }
+	bool GetIPv6PublicIP(wxString &target) const { return AssignIfExist(EC_TAG_IPV6_PUBLIC_IP, target); }
 };
 
 class CEC_SharedFile_Tag : public CECTag

@@ -47,6 +47,7 @@
 
 #include "ClientList.h"
 #include "OtherFunctions.h" // Needed for FormatLocalDateTime
+#include "DataToText.h"     // Needed for IPv6AdvertisingStateToText
 
 wxBEGIN_EVENT_TABLE(CServerWnd, wxPanel)
 	EVT_BUTTON(ID_ADDTOLIST, CServerWnd::OnBnClickedAddserver)
@@ -265,35 +266,48 @@ void CServerWnd::UpdateED2KInfo()
 	wxListCtrl *ED2KInfoList = CastChild(ID_ED2KINFO, wxListCtrl);
 
 	ED2KInfoList->DeleteAllItems();
-	InfoInsertRow(ED2KInfoList, 0, _("eD2k Status:"));
+	long row = 0;
+	InfoInsertRow(ED2KInfoList, row, _("eD2k Status:"));
 
 	if (theApp->IsConnectedED2K()) {
-		InfoSetValue(ED2KInfoList, 0, _("Connected"));
+		InfoSetValue(ED2KInfoList, row++, _("Connected"));
 
-		InfoInsertRow(ED2KInfoList, 1, _("IP:Port"));
+		InfoInsertRow(ED2KInfoList, row, _("IP:Port"));
 		InfoSetValue(ED2KInfoList,
-			1,
+			row++,
 			theApp->serverconnect->IsLowID()
 				? wxString(_("Server"))
 				: Uint32_16toStringIP_Port(theApp->GetED2KID(), thePrefs::GetPort()));
 
-		InfoInsertRow(ED2KInfoList, 2, _("ID"));
+		InfoInsertRow(ED2KInfoList, row, _("ID"));
 		// No need to test the server connect, it's already true
-		InfoSetValue(ED2KInfoList, 2, CFormat("%u") % theApp->GetED2KID());
+		InfoSetValue(ED2KInfoList, row++, CFormat("%u") % theApp->GetED2KID());
 
 		// This row used to be inserted with an empty label and just "LowID" /
 		// "HighID" in column 1, leaving a value with no key.
-		InfoInsertRow(ED2KInfoList, 3, _("Connection Type:"));
-		InfoSetValue(ED2KInfoList, 3, theApp->serverconnect->IsLowID() ? _("LowID") : _("HighID"));
+		InfoInsertRow(ED2KInfoList, row, _("Connection Type:"));
+		InfoSetValue(
+			ED2KInfoList, row++, theApp->serverconnect->IsLowID() ? _("LowID") : _("HighID"));
 
 		// Carried over EC as EC_TAG_CONNSTATE's optional ED2K_CONNECTED_SINCE
 		// sub-tag, so this reads the same on amulegui as locally.
 		if (theApp->GetED2KConnectedSince().IsValid()) {
-			InfoInsertRow(ED2KInfoList, 4, _("Connected since:"));
-			InfoSetValue(ED2KInfoList, 4, FormatLocalDateTime(theApp->GetED2KConnectedSince()));
+			InfoInsertRow(ED2KInfoList, row, _("Connected since:"));
+			InfoSetValue(
+				ED2KInfoList, row++, FormatLocalDateTime(theApp->GetED2KConnectedSince()));
 		}
 	} else {
-		InfoSetValue(ED2KInfoList, 0, _("Not Connected"));
+		InfoSetValue(ED2KInfoList, row++, _("Not Connected"));
+	}
+
+	// Shown while disconnected too: Kad and peers still receive the address.
+	uint8 ipv6State = 0;
+	wxString ipv6PublicIP;
+	if (theApp->GetIPv6Advertising(ipv6State, ipv6PublicIP)) {
+		InfoInsertRow(ED2KInfoList, row, _("IPv6 address:"));
+		InfoSetValue(ED2KInfoList, row++, ipv6PublicIP.empty() ? wxString(_("None")) : ipv6PublicIP);
+		InfoInsertRow(ED2KInfoList, row, _("IPv6 status:"));
+		InfoSetValue(ED2KInfoList, row++, IPv6AdvertisingStateToText(ipv6State));
 	}
 
 	FitInfoListColumns(ED2KInfoList);
