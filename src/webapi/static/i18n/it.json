@@ -1118,5 +1118,22 @@
   "prefs_group_natt": "Attraversamento NAT",
   "prefs_natt_hint": "L'altro trasporto viene provato se il primo fallisce.",
   "prefs_field_connection_natt_preferred_transport": "Trasporto preferito",
-  "downloads_peer_route_direct_natt": "una richiesta NAT-T diretta"
+  "downloads_peer_route_direct_natt": "una richiesta NAT-T diretta",
+  "networks_ed2k_group_ipv6": "IPv6",
+  "networks_ipv6_public_ip": "Il tuo IPv6",
+  "networks_ipv6_status": "Stato",
+  "networks_ipv6_state_ipv4_only": "Disattivato: solo IPv4",
+  "networks_ipv6_state_proxy_enabled": "Disattivato: è in uso un proxy",
+  "networks_ipv6_state_listener_ipv4_only": "Disattivato: il listener non accetta IPv6",
+  "networks_ipv6_state_no_global_ip": "Nessun indirizzo IPv6 globale",
+  "networks_ipv6_state_never": "Non pubblicato: impostato su Mai",
+  "networks_ipv6_state_contradicted": "Non pubblicato: gli altri utenti ci vedono da un altro prefisso",
+  "networks_ipv6_state_probe_failed": "Non pubblicato: il server non ha raggiunto questo indirizzo",
+  "networks_ipv6_state_verified_by_server": "Pubblicato: verificato dal server",
+  "networks_ipv6_state_verified_by_inbound_connection": "Pubblicato: verificato da una connessione in entrata",
+  "networks_ipv6_state_waiting_for_probe": "In attesa della verifica del server",
+  "networks_ipv6_state_unverified": "Non pubblicato: non ancora verificato",
+  "networks_ipv6_state_always_probe_failed": "Pubblicato (Sempre), ma il server non lo ha raggiunto",
+  "networks_ipv6_state_always": "Pubblicato: impostato su Sempre",
+  "networks_ipv6_state_unknown": "Sconosciuto"
 }

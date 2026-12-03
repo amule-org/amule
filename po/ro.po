@@ -7737,6 +7737,24 @@ msgstr ""
 "Apăsați butonul \"List\" cu această căsuță pentru a introduce o adresă URL."
 
 #: src/PrefsUnifiedDlg.cpp
+msgid ""
+"With this option, aMule connects only to peers and servers that support protocol obfuscation. You lose:\n"
+"\n"
+"- every peer that cannot obfuscate, in both directions;\n"
+"- sources whose obfuscation support aMule cannot learn, such as sources found on other servers;\n"
+"- servers that do not support obfuscation;\n"
+"- if both your TCP and UDP ports are firewalled: aMule looks for no Kad buddy, so peers cannot reach you through Kad over IPv4;\n"
+"- NAT traversal with peers and servers that cannot obfuscate.\n"
+"\n"
+"Downloads can get slower, most of all with a LowID. Turn it on?"
+msgstr ""
+
+#: src/PrefsUnifiedDlg.cpp
+#, fuzzy
+msgid "Accept only obfuscated connections?"
+msgstr "Acceptă numai conexiuni disimulate"
+
+#: src/PrefsUnifiedDlg.cpp
 msgid "Temporary files"
 msgstr "Fișiere temporare"
 
