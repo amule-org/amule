@@ -1987,11 +1987,16 @@ void RefreshLocalPublicIPv6Addresses()
 #ifdef ENABLE_IPV6
 	const std::optional<CNetworkAddress> choice =
 		ChooseAdvertisedIPv6(interfaces, thePrefs::GetNetworkInterface());
-	if (choice != s_advertisedIPv6Choice) {
+	const bool changed = choice != s_advertisedIPv6Choice;
+	if (changed) {
 		ObservedPublicIPv6().ForgetVerdicts();
 		IPv6ReachabilityProof().Clear();
 	}
 	s_advertisedIPv6Choice = choice;
+	// The pinhole names the address: move it now, before a server probes the new one.
+	if (changed && theApp) {
+		theApp->RequestIPv6Pinholes();
+	}
 #endif
 }
 
@@ -2517,19 +2522,6 @@ void CamuleApp::RequestIPv6Pinholes()
 #endif
 	const pcp::PinholeRoute route = pcp::DecidePinholeRoute(target.has_value(), owners);
 
-	// A pinhole that opened after the server's dial-back failed is of no use until it dials again,
-	// whichever protocol opened it.
-	const auto notePinholeOpened = [this] {
-		if (serverconnect) {
-			serverconnect->NoteIPv6PinholeOpened();
-			AdvertisedIPv6ForPeers();
-		}
-	};
-	if (owners.pcpLease && !m_pcpLeaseSeen) {
-		notePinholeOpened();
-	}
-	m_pcpLeaseSeen = owners.pcpLease;
-
 	if (m_pcpManager) {
 		switch (route) {
 		case pcp::PinholeRoute::Close:
@@ -2560,15 +2552,78 @@ void CamuleApp::RequestIPv6Pinholes()
 		// An empty target closes the IGD2 pinhole.
 		m_upnp->SetIPv6PinholeTarget(client, thePrefs::GetPort(), kIPv6PinholeLeaseSeconds);
 	}
-	const unsigned int openings = m_upnp->IPv6PinholeOpenings();
-	if (openings != m_IPv6PinholeOpeningsSeen) {
-		m_IPv6PinholeOpeningsSeen = openings;
-		notePinholeOpened();
-	}
 	// Queued, not run: the pass sends SOAP and holds the service map mutex, and a slow gateway must
 	// not stall the main loop.
 	CThreadScheduler::AddTaskIfNoneOfType(new CIPv6PinholeRenewalTask(m_upnp, client));
 #endif
+#endif
+}
+
+void CamuleApp::RenewIPv6PinholesNow()
+{
+#if defined(ENABLE_UPNP) && defined(ENABLE_IPV6)
+	if (m_upnp) {
+		m_upnp->RenewIPv6PinholesNow();
+		RequestIPv6Pinholes();
+	}
+#endif
+}
+
+#ifdef ENABLE_IPV6
+// A pinhole that opened after the server's dial-back failed is of no use until it dials again,
+// whichever protocol opened it.
+void CamuleApp::NoteIPv6PinholeOpened()
+{
+	if (serverconnect) {
+		serverconnect->NoteIPv6PinholeOpened();
+		AdvertisedIPv6ForPeers();
+	}
+}
+#endif
+
+void CamuleApp::CheckIPv6PinholeSignals()
+{
+#ifdef ENABLE_IPV6
+	bool requestNow = false;
+	if (m_pcpManager) {
+		const pcp::LeaseSnapshot lease = m_pcpManager->LeaseState();
+		if (lease.active && !m_pcpLeaseSeen) {
+			NoteIPv6PinholeOpened();
+		}
+		// A PCP refusal hands the pinhole to IGD2, which should not wait for the next pass.
+		requestNow = lease.active != m_pcpLeaseSeen || lease.failed != m_pcpFailedSeen;
+		m_pcpLeaseSeen = lease.active;
+		m_pcpFailedSeen = lease.failed;
+	}
+#ifdef ENABLE_UPNP
+	if (m_upnp) {
+		if (m_upnp->TakeSettledGatewayChange()) {
+			m_upnp->RenewIPv6PinholesNow();
+			requestNow = true;
+		}
+		const unsigned int openings = m_upnp->IPv6PinholeOpenings();
+		// Held during a login: its probe may have run before the pinhole opened, and only a
+		// connected session can be asked to test again.
+		const bool loggingIn = serverconnect && serverconnect->IsConnecting();
+		if (openings != m_IPv6PinholeOpeningsSeen && !loggingIn) {
+			m_IPv6PinholeOpeningsSeen = openings;
+			NoteIPv6PinholeOpened();
+		}
+		const unsigned int losses = m_upnp->IPv6PinholeLosses();
+		if (losses != m_IPv6PinholeLossesSeen) {
+			m_IPv6PinholeLossesSeen = losses;
+			// The proof came through the pinhole that closed, whatever the server can do now.
+			IPv6ReachabilityProof().Clear();
+			if (serverconnect) {
+				serverconnect->NoteIPv6PinholeLost();
+			}
+			AdvertisedIPv6ForPeers();
+		}
+	}
+#endif
+	if (requestNow) {
+		RequestIPv6Pinholes();
+	}
 #endif
 }
 
@@ -2605,6 +2660,7 @@ void CamuleApp::OnCoreTimer(CTimerEvent &WXUNUSED(evt))
 		msPrevPinhole = msCur;
 		RequestIPv6Pinholes();
 	}
+	CheckIPv6PinholeSignals();
 
 	if (!IsRunning()) {
 		return;

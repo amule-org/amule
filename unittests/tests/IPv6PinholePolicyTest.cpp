@@ -29,3 +29,32 @@ TEST(IPv6PinholePolicy, ReplacesWhenAddressChanges)
 	ASSERT_FALSE(IsIPv6PinholeStale("2001:db8::1", "2001:db8::1"));
 	ASSERT_TRUE(IsIPv6PinholeStale("2001:db8::2", "2001:db8::1"));
 }
+
+TEST(IPv6PinholePolicy, RetryDelayDoublesUpToTenMinutes)
+{
+	ASSERT_EQUALS(60U, IPv6PinholeRetryDelay(1, 3600));
+	ASSERT_EQUALS(120U, IPv6PinholeRetryDelay(2, 3600));
+	ASSERT_EQUALS(480U, IPv6PinholeRetryDelay(4, 3600));
+	ASSERT_EQUALS(600U, IPv6PinholeRetryDelay(5, 3600));
+	ASSERT_EQUALS(600U, IPv6PinholeRetryDelay(1000, 3600));
+	// A lease shorter than two minutes still waits, but never past its half.
+	ASSERT_EQUALS(30U, IPv6PinholeRetryDelay(1, 60));
+}
+
+TEST(IPv6PinholePolicy, GatewayChangeSettlesAfterQuiet)
+{
+	ASSERT_FALSE(IsGatewayChangeSettled(0, 60000));
+	ASSERT_FALSE(IsGatewayChangeSettled(10000, 10000 + kGatewayEventQuietMs - 1));
+	ASSERT_TRUE(IsGatewayChangeSettled(10000, 10000 + kGatewayEventQuietMs));
+	// An event that lands after the clock was read is not settled.
+	ASSERT_FALSE(IsGatewayChangeSettled(10001, 10000));
+}
+
+TEST(IPv6PinholePolicy, OnlyPortSharingVariablesCount)
+{
+	ASSERT_TRUE(IsGatewayPortSharingVariable("PortMappingNumberOfEntries"));
+	ASSERT_TRUE(IsGatewayPortSharingVariable("FirewallEnabled"));
+	ASSERT_TRUE(IsGatewayPortSharingVariable("InboundPinholeAllowed"));
+	ASSERT_FALSE(IsGatewayPortSharingVariable("SystemUpdateID"));
+	ASSERT_FALSE(IsGatewayPortSharingVariable("ExternalIPAddress"));
+}

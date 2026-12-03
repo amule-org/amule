@@ -491,17 +491,25 @@ public:
 	CAsioService *m_AsioService;
 #ifdef ENABLE_IPV6
 	pcp::PCPManager *m_pcpManager = nullptr;
-	// LeaseState().active at the last RequestIPv6Pinholes() pass.
+	// LeaseState() at the last CheckIPv6PinholeSignals().
 	bool m_pcpLeaseSeen = false;
+	bool m_pcpFailedSeen = false;
+	void NoteIPv6PinholeOpened();
 #endif
 	//! Open the node's inbound IPv6 TCP pinhole through PCP or the gateway's IGD2 firewall
 	//! service, with one owner at a time. A no-op without an IPv6 listener.
 	void RequestIPv6Pinholes();
+	//! Renew the IGD2 pinholes now rather than at half the lease.
+	void RenewIPv6PinholesNow();
+	//! Act on pinhole changes made off the main thread: run on every core tick, so a server probe
+	//! follows them at once.
+	void CheckIPv6PinholeSignals();
 #ifdef ENABLE_UPNP
 	CUPnPControlPoint *m_upnp;
 #ifdef ENABLE_IPV6
-	// IPv6PinholeOpenings() at the last RequestIPv6Pinholes() pass.
+	// IPv6PinholeOpenings() and IPv6PinholeLosses() at the last CheckIPv6PinholeSignals().
 	unsigned int m_IPv6PinholeOpeningsSeen = 0;
+	unsigned int m_IPv6PinholeLossesSeen = 0;
 #endif
 	std::vector<CUPnPPortMapping> m_upnpMappings;
 	// Build the port mappings from the current preferences and start the UPnP
