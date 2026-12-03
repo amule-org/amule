@@ -65,8 +65,8 @@ public:
 
 // The subdirectory names CDirIterator(dir) lists for Dir, hidden ones and symlinks to folders
 // included, without its stat() per entry: that cost one stat per file just to skip the file.
-// `onEntries`, if set, is called every few entries, so a caller can keep answering while a huge folder is
-// read.
+// `onEntries`, if set, is called every few entries, so a caller can keep answering while a huge
+// folder is read.
 std::vector<CPath> ListSubdirectories(const CPath &dir, const std::function<void()> &onEntries = nullptr);
 
 //! Filetypes understood by UnpackArchive
