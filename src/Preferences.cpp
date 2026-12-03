@@ -2771,10 +2771,12 @@ void CPreferences::ReloadSharedFolders(const std::function<void()> &onDirectory)
 	PathList expansion;
 	m_expandedFolderNames.Clear();
 	m_expandedFolderNamesTruncated = false;
-	for (size_t i = 0; i < shareddir_recursive_list.size(); ++i) {
+	// A yield in the walk can run an EC request that replaces shareddir_recursive_list.
+	const PathList roots = shareddir_recursive_list;
+	for (const CPath &root : roots) {
 		ShareExclude::ExpandRecursiveRoot(
 			s_ShareExcludeFilter,
-			shareddir_recursive_list[i],
+			root,
 			expansion,
 			m_expandedFolderNames,
 			kMaxExpandedFolderNamesTracked,

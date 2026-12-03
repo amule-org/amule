@@ -529,8 +529,9 @@ void CSharedFileList::FindSharedFiles(const ReloadYieldCb &yieldCb, bool &aborte
 		// again, with nothing logged at any level.
 		//
 		// Same locked scope on purpose: this puts the index under the invariant the map already
-		// has -- neither may be observed between here and the end of the walk, which is the rule
-		// that already forbids pumping the event loop during a walk.
+		// has -- neither is cleared without the other. The daemon pumps the event loop during a
+		// walk (see KeepDaemonAnswering), so a request that arrives meanwhile can see both
+		// half-built, and a reload it asks for runs after the walk.
 		m_pathIndex.clear();
 		m_excludedNames.Clear();
 		m_excludedNamesTruncated = false;
@@ -657,6 +658,12 @@ unsigned CSharedFileList::AddFilesFromDirectory(const CPath &directory,
 #else
 	constexpr size_t kYieldEvery = 256;
 #endif
+
+	// Folders without files count too, or a run of them never yields.
+	if (yieldCb && !yieldCb(scanned)) {
+		aborted = true;
+		return 0;
+	}
 
 	CDirIterator SharedDir(directory);
 	if (!SharedDir.IsOpened()) {
@@ -1886,8 +1893,10 @@ bool CSharedFileList::SendListToServer()
 #ifdef AMULE_DAEMON
 // The daemon has no window to keep alive, but its control channel has to stay answered while the
 // shared files are walked: amuleapi and amulecmd give up on a daemon that is silent for 30 s, and a
-// walk over a large share list takes longer than that. The lists are only ever touched under
-// list_mut, and a request that arrives mid-walk is left standing for the next one (see Reload()).
+// walk over a large share list takes longer than that. A request that arrives during a yield runs
+// at once, so the shared-folder lists in CPreferences can change under the walk (the expansion
+// therefore works on a copy), and the file lists can be seen half-built; a reload such a request
+// asks for is left standing and runs after the walk (see Reload()).
 static bool KeepDaemonAnswering(size_t /*filesScanned*/)
 {
 	if (theApp->IsOnShutDown()) {
