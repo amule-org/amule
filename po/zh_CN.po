@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-01 00:28+0000\n"
+"PO-Revision-Date: 2026-12-03 00:57+0000\n"
 "Last-Translator: Hosted Weblate user 54392 <hamburger2048@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/projects/amule/amule-application/zh_Hans/>\n"
 "Language: zh_CN\n"
@@ -24,7 +24,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 
 #: src/AboutDialog.cpp
 msgid "About aMule"
@@ -2130,7 +2130,7 @@ msgstr "NAT 回馈"
 
 #: src/DataToText.cpp
 msgid "a direct NAT-T request"
-msgstr ""
+msgstr "直接的 NAT-T 请求"
 
 #: src/DataToText.cpp
 #, c-format
@@ -5480,17 +5480,16 @@ msgid "Never"
 msgstr "从不"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "NAT traversal"
-msgstr "NAT穿透（uTP）"
+msgstr "NAT 穿透"
 
 #: src/muuli_wdr.cpp
 msgid "Preferred transport:"
-msgstr ""
+msgstr "首选传输："
 
 #: src/muuli_wdr.cpp
 msgid "The other transport is tried when the first one fails."
-msgstr ""
+msgstr "第一种传输方式失败时会尝试其他传输方式。"
 
 #: src/muuli_wdr.cpp
 msgid "Remove dead server after"

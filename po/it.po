@@ -22,7 +22,7 @@ msgstr ""
 "Project-Id-Version: aMule 2.3.3\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-01 15:29+0000\n"
+"PO-Revision-Date: 2026-12-03 00:57+0000\n"
 "Last-Translator: Got3nks <got3nks@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Italian <https://hosted.weblate.org/projects/amule/amule-application/it/>\n"
 "Language: it\n"
@@ -30,7 +30,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 
 #: src/AboutDialog.cpp
 msgid "About aMule"
@@ -2141,7 +2141,7 @@ msgstr "una callback NAT"
 
 #: src/DataToText.cpp
 msgid "a direct NAT-T request"
-msgstr ""
+msgstr "una richiesta NAT-T diretta"
 
 #: src/DataToText.cpp
 #, c-format

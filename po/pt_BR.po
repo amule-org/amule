@@ -19,7 +19,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-11-30 06:07+0000\n"
+"PO-Revision-Date: 2026-12-03 00:57+0000\n"
 "Last-Translator: Marcelo Roberto Jimenez <mrjimenez@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Portuguese (Brazil) <https://hosted.weblate.org/projects/amule/amule-application/pt_BR/>\n"
 "Language: pt_BR\n"
@@ -27,7 +27,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n > 1;\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 "X-Poedit-SourceCharset: UTF-8\n"
 
 #: src/AboutDialog.cpp
@@ -2135,7 +2135,7 @@ msgstr "um callback NAT"
 
 #: src/DataToText.cpp
 msgid "a direct NAT-T request"
-msgstr ""
+msgstr "um pedido NAT-T direto"
 
 #: src/DataToText.cpp
 #, c-format
@@ -3400,19 +3400,19 @@ msgstr "Porta UDP estendida (Kad / busca global) "
 
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
 msgid "Open ports on the router (UPnP, PCP)"
-msgstr ""
+msgstr "Abrir portas no roteador (UPnP, PCP)"
 
 #: src/FirstRunWizard.cpp
-#, fuzzy
 msgid ""
 "Lets aMule ask your router to forward the ports above and to\n"
 "open the TCP port in its IPv6 firewall, so other peers can\n"
 "reach you (a \"HighID\"). Turn off if your router supports\n"
 "neither UPnP nor PCP, or you set up the router yourself."
 msgstr ""
-"Permite ao aMule pedir a seu roteador que encaminhe as portas acima de modo que outros\n"
-"pares possam chegar até você (um \"HighID\"). Desligue se seu roteador\n"
-"não suporta UPnP ou se você encaminhar as portas manualmente."
+"Permite ao aMule pedir a seu roteador que encaminhe as portas acima e\n"
+"abra a porta TCP no firewall IPv6 dele, de modo que outros pares\n"
+"possam chegar até você (um \"HighID\"). Desligue se seu roteador não\n"
+"suporta nem UPnP nem PCP, ou se você mesmo configurar o roteador."
 
 #: src/FirstRunWizard.cpp
 msgid "Bootstrap files"
@@ -5406,7 +5406,7 @@ msgstr "Essa porta UDP é usada para requisições eD2k estendidas e rede Kad"
 
 #: src/muuli_wdr.cpp
 msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP port in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
-msgstr ""
+msgstr "Pede ao roteador que encaminhe as portas IPv4 via UPnP e que abra a porta TCP no firewall IPv6 dele via UPnP ou PCP. Assim, outros pares podem se conectar a você."
 
 #: src/muuli_wdr.cpp
 msgid "UPnP TCP Port (Optional):"
@@ -5485,17 +5485,16 @@ msgid "Never"
 msgstr "Nunca"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "NAT traversal"
-msgstr "Travessia de NAT (uTP)"
+msgstr "Travessia de NAT"
 
 #: src/muuli_wdr.cpp
 msgid "Preferred transport:"
-msgstr ""
+msgstr "Transporte preferido:"
 
 #: src/muuli_wdr.cpp
 msgid "The other transport is tried when the first one fails."
-msgstr ""
+msgstr "O outro transporte é tentado quando o primeiro falha."
 
 #: src/muuli_wdr.cpp
 msgid "Remove dead server after"

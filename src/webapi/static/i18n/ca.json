@@ -1114,5 +1114,9 @@
   "downloads_peer_conn_answered_kad_buddy_rendezvous": "Trobada mitjançant l'amic de Kad contestada",
   "downloads_peer_route_nat_callback": "una retrotrucada NAT",
   "downloads_peer_conn_nat_callback": "Retrotrucada NAT",
-  "downloads_peer_conn_answered_nat_callback": "Retrotrucada NAT contestada"
+  "downloads_peer_conn_answered_nat_callback": "Retrotrucada NAT contestada",
+  "prefs_group_natt": "Travessia de NAT",
+  "prefs_natt_hint": "Quan el primer falla, es prova l'altre transport.",
+  "prefs_field_connection_natt_preferred_transport": "Transport preferit",
+  "downloads_peer_route_direct_natt": "una sol·licitud NAT-T directa"
 }

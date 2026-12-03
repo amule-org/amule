@@ -1117,5 +1117,6 @@
   "downloads_peer_conn_answered_nat_callback": "Risposta a callback NAT",
   "prefs_group_natt": "Attraversamento NAT",
   "prefs_natt_hint": "L'altro trasporto viene provato se il primo fallisce.",
-  "prefs_field_connection_natt_preferred_transport": "Trasporto preferito"
+  "prefs_field_connection_natt_preferred_transport": "Trasporto preferito",
+  "downloads_peer_route_direct_natt": "una richiesta NAT-T diretta"
 }
