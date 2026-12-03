@@ -688,7 +688,8 @@ inline EUtpMoveVerdict DecideUtpMove(const SUtpMoveHeader &header, const SUtpPee
 	if (header.type == kUtpTypeReset || header.type == kUtpTypeSyn) {
 		return EUtpMoveVerdict::Refuse;
 	}
-	if (!facts.known || header.connectionId == 0 || header.connectionId != facts.connectionId) {
+	// 0 is a real id: a stream we dial with libutp's 16-bit seed of 0 reads it on every frame.
+	if (!facts.known || header.connectionId != facts.connectionId) {
 		return EUtpMoveVerdict::Refuse;
 	}
 	// From one below the peer's last ack (a keepalive sends exactly that: :835) up to the last number

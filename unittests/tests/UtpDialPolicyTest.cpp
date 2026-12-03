@@ -608,6 +608,11 @@ TEST(UtpDialPolicy, MoveNeedsThePeersConnectionIdAndAWitnessedStream)
 	wrongConnection.connectionId = 0;
 	ASSERT_TRUE(DecideUtpMove(wrongConnection, facts) == EUtpMoveVerdict::Refuse);
 
+	// 0 is a real id (a stream we dial with a seed of 0), so a stream that uses it still moves.
+	const SUtpPeerStreamFacts zeroFacts{ true, 0, 100, 98, 104 };
+	const SUtpMoveHeader zeroMatching{ kUtpTypeState, 0, 101, 100 };
+	ASSERT_TRUE(DecideUtpMove(zeroMatching, zeroFacts) == EUtpMoveVerdict::Move);
+
 	// Nothing witnessed on the stream means nothing to hold the frame to.
 	SUtpPeerStreamFacts unknown = facts;
 	unknown.known = false;
