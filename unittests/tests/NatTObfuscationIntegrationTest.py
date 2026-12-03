@@ -22,8 +22,8 @@ The server takes no wake keepalive, so the daemon can obfuscate no OP_NATT_KEEPA
 the one it sends at login reaches the server's TCP port + 4 plain, or under "require" not at all.
 
 With uTP built (a third argument, utp), a peer that does not obfuscate then opens a uTP stream to
-the daemon in the clear and sends a plain OP_HELLO. The daemon answers it, but under "require" refuses the stream at that hello, as it refuses
-a plain TCP connection.
+the daemon in the clear and sends a plain OP_HELLO. The daemon answers it, but under "require"
+refuses the stream at that hello, as it refuses a plain TCP connection.
 """
 import contextlib
 import os
@@ -196,7 +196,8 @@ def plain_stream(peer, address, udp_port):
         for kind, _connection, _seq, _ack, payload in wait_utp(peer, start, connection, 0.2):
             if kind in (ST_FIN, ST_RESET):
                 return 'closed'
-            if kind == ST_DATA and payload[:1] == bytes([OP_EDONKEYPROT]) and payload[5:6] == bytes([OP_HELLOANSWER]):
+            if kind == ST_DATA and payload[:1] == bytes([OP_EDONKEYPROT]) \
+                    and payload[5:6] == bytes([OP_HELLOANSWER]):
                 return 'answered'
     return 'no answer'
 

@@ -9,7 +9,8 @@ keepalive. Its OP_SERVERIDENT carries a session token (ST_NATT_TOKEN) and ST_NAT
 seconds after that ident, so the daemon has no key for its first 0x9Fs. It records every 0x9F:
 plain at its TCP port + 4, or obfuscated the server way at + 12.
 
-- supported: the 0x9Fs go plain, the proof among them, and a proof stays plain once the key is known.
+- supported: the 0x9Fs go plain, the proof among them. Once the daemon has the key, a second ident
+  with a new token makes it send a fresh proof at once, and that proof is plain too.
 - required: none goes plain. Once the key arrives, the proof goes obfuscated: the daemon checks for
   an owed 0x9F every 30 s.
 """
@@ -45,6 +46,8 @@ PROOF_SIZE = 36
 KEY_HOLD_S = 2.0
 # The daemon looks for an owed 0x9F every 30 s (kAwaitedServerKeyCheckMs), and some margin.
 OWED_KEEPALIVE_S = 40.0
+# Time for the daemon to show it has the key, and to send the fresh proof a new token asks for.
+STEP_S = 5.0
 NOT_SENT = 'not sent, it cannot be obfuscated'
 
 
@@ -57,6 +60,9 @@ class KeepaliveServer(ObfuscatedLogin, NatCallbackServer):
     def __init__(self, address, lowids):
         self.keepalives = []  # (form, payload)
         self.key_released = threading.Event()
+        # Set by the first datagram the daemon obfuscates with the key, OP_SERVER_DESC_REQ (0xA2),
+        # which it sends as soon as it stores the key.
+        self.key_known = threading.Event()
         super().__init__(address, lowids, 'tcp')
 
     def answer_status(self, sock, answer, sender):
@@ -67,6 +73,8 @@ class KeepaliveServer(ObfuscatedLogin, NatCallbackServer):
         threading.Thread(target=send, daemon=True).start()
 
     def received(self, form, payload, sender):
+        if form == 'obfuscated':
+            self.key_known.set()
         if payload[:2] == bytes([OP_EDONKEYPROT, OP_NATT_KEEPALIVE]):
             self.keepalives.append((form, payload[2:]))
         else:
@@ -103,24 +111,35 @@ def drive(binary, address, case):
         time.sleep(KEY_HOLD_S)
         server.key_released.set()
 
-        def proofs(form):
-            return [p for f, p in server.keepalives if f == form and is_proof(p, session.hash, token)]
+        def proofs(form, of=token):
+            return [p for f, p in server.keepalives if f == form and is_proof(p, session.hash, of)]
 
-        deadline = time.monotonic() + (OWED_KEEPALIVE_S if required else KEY_HOLD_S)
-        while time.monotonic() < deadline and not (required and proofs('obfuscated')):
-            time.sleep(0.5)
+        def wait(done, seconds):
+            deadline = time.monotonic() + seconds
+            while time.monotonic() < deadline and not done():
+                time.sleep(0.2)
+
+        fresh = os.urandom(16)
+        if required:
+            wait(lambda: proofs('obfuscated'), OWED_KEEPALIVE_S)
+        elif server.key_known.wait(STEP_S):
+            session.send(OP_SERVERIDENT, server_ident(address, server.port, fresh))
+            wait(lambda: proofs('plain', fresh), STEP_S)
         result = {
             'case': case,
             'forms': [(form, len(payload)) for form, payload in server.keepalives],
             'plain_proofs': len(proofs('plain')),
             'obfuscated_proofs': len(proofs('obfuscated')),
+            'key_known': server.key_known.is_set(),
+            'fresh_plain_proofs': len(proofs('plain', fresh)),
             'not_sent_logged': wait_log(node, NOT_SENT, 0),
         }
         if required:
             ok = (result['obfuscated_proofs'] > 0 and result['not_sent_logged'] and
                   all(form == 'obfuscated' for form, _ in result['forms']))
         else:
-            ok = result['plain_proofs'] > 0 and all(form == 'plain' for form, _ in result['forms'])
+            ok = (result['plain_proofs'] > 0 and result['key_known'] and result['fresh_plain_proofs'] > 0
+                  and all(form == 'plain' for form, _ in result['forms']))
         if not ok:
             print(result, file=sys.stderr)
             print(node.log()[-6000:], file=sys.stderr)
