@@ -688,7 +688,7 @@ inline EUtpMoveVerdict DecideUtpMove(const SUtpMoveHeader &header, const SUtpPee
 	if (header.type == kUtpTypeReset || header.type == kUtpTypeSyn) {
 		return EUtpMoveVerdict::Refuse;
 	}
-	// 0 is a real id: libutp's 16-bit seed can be 0, and a seed of 65535 plus one wraps to it.
+	// 0 is a real id: a stream we dial with libutp's 16-bit seed of 0 reads it on every frame.
 	if (!facts.known || header.connectionId != facts.connectionId) {
 		return EUtpMoveVerdict::Refuse;
 	}

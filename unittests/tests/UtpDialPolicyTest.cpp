@@ -608,7 +608,7 @@ TEST(UtpDialPolicy, MoveNeedsThePeersConnectionIdAndAWitnessedStream)
 	wrongConnection.connectionId = 0;
 	ASSERT_TRUE(DecideUtpMove(wrongConnection, facts) == EUtpMoveVerdict::Refuse);
 
-	// 0 is a real id (libutp's seed can be 0, or wrap to it), so a stream that uses it still moves.
+	// 0 is a real id (a stream we dial with a seed of 0), so a stream that uses it still moves.
 	const SUtpPeerStreamFacts zeroFacts{ true, 0, 100, 98, 104 };
 	const SUtpMoveHeader zeroMatching{ kUtpTypeState, 0, 101, 100 };
 	ASSERT_TRUE(DecideUtpMove(zeroMatching, zeroFacts) == EUtpMoveVerdict::Move);
