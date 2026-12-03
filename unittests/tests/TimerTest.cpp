@@ -25,6 +25,7 @@
 #include <muleunit/test.h>
 
 #include "Timer.h"
+#include <atomic>
 #include <wx/utils.h>
 
 using namespace muleunit;
@@ -33,12 +34,25 @@ DECLARE_SIMPLE(Timer)
 
 namespace
 {
-bool WaitForPendingEvents(wxEvtHandler &owner)
+// Counts what a timer queues. Timer threads call QueueEvent() under the timer's lock.
+class CCountingHandler : public wxEvtHandler
 {
-	for (int i = 0; i < 200 && !owner.HasPendingEvents(); ++i) {
+public:
+	void QueueEvent(wxEvent *event) override
+	{
+		delete event;
+		++m_queued;
+	}
+
+	std::atomic<int> m_queued{ 0 };
+};
+
+bool WaitForEvent(const CCountingHandler &owner)
+{
+	for (int i = 0; i < 200 && owner.m_queued == 0; ++i) {
 		wxMilliSleep(10);
 	}
-	return owner.HasPendingEvents();
+	return owner.m_queued > 0;
 }
 } // namespace
 
@@ -46,18 +60,18 @@ bool WaitForPendingEvents(wxEvtHandler &owner)
 // wakes.
 TEST(Timer, StopAllEventsEndsQueueing)
 {
-	wxEvtHandler owner;
+	CCountingHandler owner;
 	CTimer running(&owner, 1);
 	ASSERT_TRUE(running.Start(1));
-	ASSERT_TRUE(WaitForPendingEvents(owner));
+	ASSERT_TRUE(WaitForEvent(owner));
 
 	CTimer::StopAllEvents();
-	owner.DeletePendingEvents();
+	const int queued = owner.m_queued;
 	CTimer late(&owner, 2);
 	late.Start(1);
 	wxMilliSleep(50);
 
-	ASSERT_FALSE(owner.HasPendingEvents());
+	ASSERT_EQUALS(queued, owner.m_queued.load());
 	ASSERT_FALSE(running.IsRunning());
 	ASSERT_FALSE(late.IsRunning());
 }
