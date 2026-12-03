@@ -4567,25 +4567,25 @@ foreach (long_test IN ITEMS
 		set_tests_properties (${long_test_name} PROPERTIES COST ${long_test_seconds})
 	endif ()
 endforeach ()
-# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 455 s
+# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 460 s
 # in all, so each one's COST is the time left in that chain from its start: the chain starts first.
 foreach (chain_test IN ITEMS
-	CrossedDialIntegrationTest-utp:456
-	CrossedDialIntegrationTest-quic:368
-	CrossedDialIntegrationTest-mixed:281
-	QuicRebindingIntegrationTest-uploader_moves:208
-	QuicRebindingIntegrationTest-downloader_moves:184
-	NatTKeepaliveObfuscationIntegrationTest-required:160
-	NatTFallbackIntegrationTest-utp_to_quic:129
-	NatTFallbackIntegrationTest-quic_to_utp:99
-	NatTFallbackIntegrationTest-caps_moves_to_quic:81
-	NatTObfuscationIntegrationTest-supported:73
-	NatTObfuscationIntegrationTest-supported_required:62
-	NatTAdmissionIntegrationTest:51
-	NatCallbackIntegrationTest-tcp:35
-	NatCallbackIntegrationTest-udp:28
-	NatTObfuscationIntegrationTest-unsupported:21
-	NatTObfuscationIntegrationTest-unsupported_required:13
+	CrossedDialIntegrationTest-utp:462
+	CrossedDialIntegrationTest-quic:374
+	CrossedDialIntegrationTest-mixed:286
+	QuicRebindingIntegrationTest-uploader_moves:213
+	QuicRebindingIntegrationTest-downloader_moves:189
+	NatTKeepaliveObfuscationIntegrationTest-required:155
+	NatTFallbackIntegrationTest-utp_to_quic:124
+	NatTFallbackIntegrationTest-quic_to_utp:94
+	NatTFallbackIntegrationTest-caps_moves_to_quic:76
+	NatTObfuscationIntegrationTest-supported:68
+	NatTObfuscationIntegrationTest-supported_required:57
+	NatTAdmissionIntegrationTest:46
+	NatCallbackIntegrationTest-tcp:30
+	NatCallbackIntegrationTest-udp:23
+	NatTObfuscationIntegrationTest-unsupported:15
+	NatTObfuscationIntegrationTest-unsupported_required:10
 	NatTKeepaliveObfuscationIntegrationTest-supported:5
 )
 	string (REPLACE ":" ";" chain_test "${chain_test}")
