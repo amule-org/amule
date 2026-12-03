@@ -1855,17 +1855,29 @@ CNetworkAddress CUpDownClient::ContactAddress() const
 		GetUserAddress(), GetDialAddress(), HasLowID(), wxUINT32_SWAP_ALWAYS(m_nUserIDHybrid));
 }
 
-bool CUpDownClient::CryptSettingsForbidDial() const
+static EncryptionRequirement::DialFacts OurDialFacts()
 {
 	EncryptionRequirement::DialFacts facts;
 	facts.weSupport = thePrefs::IsClientCryptLayerSupported();
 	facts.weRequire = thePrefs::IsClientCryptLayerRequired();
 	facts.weRequireStrict = thePrefs::IsClientCryptLayerRequiredStrict();
+	return facts;
+}
+
+bool CUpDownClient::CryptSettingsForbidDial() const
+{
+	EncryptionRequirement::DialFacts facts = OurDialFacts();
 	facts.peerSupports = SupportsCryptLayer();
 	facts.peerRequires = RequiresCryptLayer();
 	facts.isUdpFirewallCheck =
 		GetKadState() == KS_QUEUED_FWCHECK_UDP || GetKadState() == KS_CONNECTING_FWCHECK_UDP;
 	return EncryptionRequirement::CryptSettingsForbidDial(facts);
+}
+
+bool CUpDownClient::CryptSettingsForbidDial(uint8_t connectOptions)
+{
+	return EncryptionRequirement::CryptSettingsForbidDial(
+		EncryptionRequirement::WithPeerConnectOptions(OurDialFacts(), connectOptions));
 }
 
 bool CUpDownClient::IsRedialAllowed() const
@@ -5943,9 +5955,9 @@ void CUpDownClient::ProcessFirewallCheckUDPRequest(CMemFile *data)
 
 void CUpDownClient::SetConnectOptions(uint8_t options, bool encryption, bool callback)
 {
-	SetCryptLayerSupport((options & 0x01) != 0 && encryption);
-	SetCryptLayerRequest((options & 0x02) != 0 && encryption);
-	SetCryptLayerRequires((options & 0x04) != 0 && encryption);
+	SetCryptLayerSupport((options & EncryptionRequirement::kCryptSupported) != 0 && encryption);
+	SetCryptLayerRequest((options & EncryptionRequirement::kCryptRequested) != 0 && encryption);
+	SetCryptLayerRequires((options & EncryptionRequirement::kCryptRequired) != 0 && encryption);
 	SetDirectUDPCallbackSupport((options & 0x08) != 0 && callback);
 }
 

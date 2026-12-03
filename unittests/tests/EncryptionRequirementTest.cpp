@@ -89,3 +89,19 @@ TEST(EncryptionRequirement, PeerRequiringCryptNeedsOurSupport)
 	f.weSupport = true;
 	ASSERT_FALSE(CryptSettingsForbidDial(f));
 }
+
+TEST(EncryptionRequirement, ConnectOptionsGiveThePeersCryptBits)
+{
+	using namespace EncryptionRequirement;
+	// A Kad buddy offer: no options at all (Kad 1), the crypt layer, or the crypt layer required.
+	ASSERT_TRUE(CryptSettingsForbidDial(WithPeerConnectOptions(RequireFacts(), 0)));
+	ASSERT_FALSE(CryptSettingsForbidDial(WithPeerConnectOptions(RequireFacts(), kCryptSupported)));
+	ASSERT_FALSE(CryptSettingsForbidDial(
+		WithPeerConnectOptions(RequireFacts(), kCryptSupported | kCryptRequested | kCryptRequired)));
+	// The NAT-T bits are not crypt bits.
+	ASSERT_TRUE(CryptSettingsForbidDial(WithPeerConnectOptions(RequireFacts(), 0x80 | 0x40)));
+	// Without "require", only a peer that requires the crypt layer we lack is out of reach.
+	DialFacts plain;
+	ASSERT_FALSE(CryptSettingsForbidDial(WithPeerConnectOptions(plain, 0)));
+	ASSERT_TRUE(CryptSettingsForbidDial(WithPeerConnectOptions(plain, kCryptSupported | kCryptRequired)));
+}

@@ -24,8 +24,16 @@
 #ifndef AMULE_ENCRYPTION_REQUIREMENT_H
 #define AMULE_ENCRYPTION_REQUIREMENT_H
 
+#include <cstdint>
+
 namespace EncryptionRequirement
 {
+//! The crypt bits of a peer's connect options, as its hello, a Kad buddy offer or a source record
+//! carries them.
+constexpr std::uint8_t kCryptSupported = 0x01;
+constexpr std::uint8_t kCryptRequested = 0x02;
+constexpr std::uint8_t kCryptRequired = 0x04;
+
 /**
  * Whether an inbound connection that opened with a plain ed2k header must be refused while
  * "require encryption" is on.
@@ -62,6 +70,14 @@ constexpr bool CryptSettingsForbidDial(const DialFacts &f)
 	return (f.peerRequires && !f.weSupport) ||
 	       (f.weRequire && !f.peerSupports &&
 		       MustRefusePlainConnection(f.weRequireStrict, false, f.isUdpFirewallCheck));
+}
+
+//! @a ours with the peer's crypt bits taken from its connect options.
+constexpr DialFacts WithPeerConnectOptions(DialFacts ours, std::uint8_t options)
+{
+	ours.peerSupports = (options & kCryptSupported) != 0;
+	ours.peerRequires = (options & kCryptRequired) != 0;
+	return ours;
 }
 } // namespace EncryptionRequirement
 

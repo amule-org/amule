@@ -1046,7 +1046,7 @@
   "prefs_field_security_protocol_obfuscation_enabled": "Support Protocol Obfuscation",
   "prefs_field_security_obfuscation_requested": "Use obfuscation for outgoing connections",
   "prefs_field_security_obfuscation_required": "Accept only obfuscated connections",
-  "prefs_obfuscation_required_confirm": "With this option, aMule connects only to peers and servers that support protocol obfuscation. You lose:\n\n- every peer that cannot obfuscate, in both directions;\n- sources whose obfuscation support aMule cannot learn, such as sources found on other servers;\n- servers that do not support obfuscation;\n- if both your TCP and UDP ports are firewalled: aMule looks for no Kad buddy, so peers cannot reach you through Kad over IPv4;\n- NAT traversal with peers and servers that cannot obfuscate.\n\nDownloads can get slower, most of all with a LowID. Turn it on?",
+  "prefs_obfuscation_required_confirm": "With this option, aMule connects only to peers and servers that support protocol obfuscation. You lose:\n\n- every peer that cannot obfuscate, in both directions;\n- sources whose obfuscation support aMule cannot learn, such as sources found on other servers;\n- servers that do not support obfuscation;\n- if both your TCP and UDP ports are firewalled: only peers with NAT traversal can reach you through Kad over IPv4, and none if this aMule has no NAT traversal;\n- NAT traversal with peers and servers that cannot obfuscate.\n\nDownloads can get slower, most of all with a LowID. Turn it on?",
   "prefs_field_security_ipfilter_clients_enabled": "Filter clients",
   "prefs_field_security_ipfilter_servers_enabled": "Filter servers",
   "prefs_field_security_ipfilter_reload": "Reload list",

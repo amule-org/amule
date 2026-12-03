@@ -25,7 +25,7 @@
 
 #include "ClientList.h"           // Interface declarations.
 #include "ClientMatchPolicy.h"    // Needed for IsOtherPeerAtSameEndpoint
-#include "KadBuddySearchPolicy.h" // Needed for BuddySearchTarget
+#include "KadBuddySearchPolicy.h" // Needed for BuddySearchTarget and MaySearchBuddy
 #include "KadCallbackPolicy.h"
 #include "KadServedBuddyPolicy.h" // Needed for the served-buddy limits
 
@@ -973,12 +973,11 @@ void CClientList::Process()
 		if (Kademlia::NeedsBuddy(Kademlia::CKademlia::IsFirewalled(),
 			    udpFirewalled,
 			    Kademlia::CUDPFirewallTester::IsVerified())) {
-			// Kad buddies do not work with RequireCrypt, so it is disabled here. Buddy
-			// connections themselves have supported obfuscation since eMule 0.49a, but
-			// callback requests do not, so we could not answer one under RequireCrypt.
 			Kademlia::CPrefs *kadPrefs = Kademlia::CKademlia::GetPrefs();
 			if (m_nBuddyStatus == Disconnected && kadPrefs->IsFindBuddyDue() &&
-				!thePrefs::IsClientCryptLayerRequired()) {
+				Kademlia::MaySearchBuddy(thePrefs::IsClientCryptLayerRequired(),
+					theApp->clientudp != nullptr &&
+						theApp->clientudp->ServedNatTTransports() != 0)) {
 				if (theApp->sharedfiles->GetFileCount() == 0) {
 					// With nothing shared, no one calls us back. The search stays due
 					// until a file is shared, also if Kad connects before hashing ends.
@@ -1683,6 +1682,15 @@ void CClientList::RequestBuddy(
 	uint32_t nContactIP = wxUINT32_SWAP_ALWAYS(contact->GetIPAddress());
 	// Don't connect to ourself
 	if (theApp->GetPublicIP() == nContactIP && thePrefs::GetPort() == contact->GetTCPPort()) {
+		return;
+	}
+	// A buddy we could reach only plain would be refused at the dial, so the next offer goes
+	// first. Under "require obfuscation" that is a node without the crypt layer, or a Kad 1 node,
+	// whose offer has no connect options.
+	if (CUpDownClient::CryptSettingsForbidDial(connectOptions)) {
+		AddDebugLogLineN(logKadBuddy,
+			"Buddy offer from " + Uint32toStringIP(nContactIP) +
+				" refused: our crypt settings and its own rule out the connection");
 		return;
 	}
 

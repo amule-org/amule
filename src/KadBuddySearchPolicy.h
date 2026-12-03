@@ -35,6 +35,16 @@ namespace Kademlia
 // The wait before a firewalled node searches for a buddy again. Stock eMule waits 20 minutes.
 constexpr time_t BuddySearchRetrySeconds = 10 * 60;
 
+// Under "require obfuscation" a buddy is of use only for the NAT-T rendezvous it relays: the 0xA0
+// names the requester's user hash and crypt options, so we can answer it obfuscated. A classic
+// callback (OP_CALLBACK) carries the caller's address but not its user hash, so only a plain dial
+// can answer it, and CryptSettingsForbidDial() refuses that.
+// Stock eMule skips the search under "require" for that reason.
+inline bool MaySearchBuddy(bool cryptRequired, bool servesNatT)
+{
+	return !cryptRequired || servesNatT;
+}
+
 // The BuddyID a firewalled node announces in KADEMLIA_FINDBUDDY_REQ and publishes in
 // TAG_BUDDYHASH. A buddy offer must echo it, whatever target the search looked up.
 inline CUInt128 OwnBuddyID(const CUInt128 &kadID)
