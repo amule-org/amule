@@ -514,7 +514,9 @@ void CSharedFileList::FindSharedFiles(const ReloadYieldCb &yieldCb, bool &aborte
 	theStats::ClearSharedFilesInfo();
 
 	// Reload the shared-folder lists
-	theApp->glob_prefs->ReloadSharedFolders();
+	// Reading the folder trees can take as long as the walk, so the caller is given its turn there too.
+	theApp->glob_prefs->ReloadSharedFolders(
+		yieldCb ? std::function<void()>([&yieldCb] { yieldCb(0); }) : nullptr);
 
 	{
 		wxMutexLocker lock(list_mut);
@@ -648,7 +650,13 @@ unsigned CSharedFileList::AddFilesFromDirectory(const CPath &directory,
 	// Yield to the caller every kYieldEvery files so the UI stays responsive on big shared
 	// trees. 256 balances progress-bar responsiveness (~4 updates/s on a 1 ms-per-file
 	// machine) against the overhead of the callback itself.
+#ifdef AMULE_DAEMON
+	// The daemon pumps its event loop here to keep answering its control channel, and a client
+	// needs several round trips just to log in, so it is yielded to much more often.
+	constexpr size_t kYieldEvery = 16;
+#else
 	constexpr size_t kYieldEvery = 256;
+#endif
 
 	CDirIterator SharedDir(directory);
 	if (!SharedDir.IsOpened()) {
@@ -1875,6 +1883,21 @@ bool CSharedFileList::SendListToServer()
 	return false;
 }
 
+#ifdef AMULE_DAEMON
+// The daemon has no window to keep alive, but its control channel has to stay answered while the
+// shared files are walked: amuleapi and amulecmd give up on a daemon that is silent for 30 s, and a
+// walk over a large share list takes longer than that. The lists are only ever touched under
+// list_mut, and a request that arrives mid-walk is left standing for the next one (see Reload()).
+static bool KeepDaemonAnswering(size_t /*filesScanned*/)
+{
+	if (theApp->IsOnShutDown()) {
+		return false;
+	}
+	wxTheApp->Yield(true);
+	return !theApp->IsOnShutDown();
+}
+#endif
+
 void CSharedFileList::Process()
 {
 	// Deferred reloads requested by callers on the core event loop (EC handlers, the watcher's
@@ -1882,7 +1905,11 @@ void CSharedFileList::Process()
 	// check means a request that arrives mid-walk stays pending and runs on a later tick
 	// instead of re-entering.
 	if (m_reloadLatch.ShouldStartFromTick(reloading)) {
+#ifdef AMULE_DAEMON
+		Reload(KeepDaemonAnswering);
+#else
 		Reload();
+#endif
 	}
 
 	// Flushed after the drain above, so that when a reload runs on this tick its count is

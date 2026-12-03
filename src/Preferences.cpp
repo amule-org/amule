@@ -2758,7 +2758,7 @@ bool CPreferences::IsRemoteDirChangeAllowed(const CPath &dir) const
 	return false;
 }
 
-void CPreferences::ReloadSharedFolders()
+void CPreferences::ReloadSharedFolders(const std::function<void()> &onDirectory)
 {
 #ifndef CLIENT_GUI
 	shareddir_list.clear();
@@ -2772,7 +2772,8 @@ void CPreferences::ReloadSharedFolders()
 	m_expandedFolderNames.Clear();
 	m_expandedFolderNamesTruncated = false;
 	for (size_t i = 0; i < shareddir_recursive_list.size(); ++i) {
-		ShareExclude::ExpandRecursiveRoot(s_ShareExcludeFilter,
+		ShareExclude::ExpandRecursiveRoot(
+			s_ShareExcludeFilter,
 			shareddir_recursive_list[i],
 			expansion,
 			m_expandedFolderNames,
@@ -2781,7 +2782,8 @@ void CPreferences::ReloadSharedFolders()
 			[](const CPath &dir) {
 				AddDebugLogLineN(
 					logKnownFiles, CFormat("Excluded from shares by filter: %s") % dir);
-			});
+			},
+			onDirectory);
 	}
 
 	// Final in-memory list: union of explicit and the recursive expansion, deduped on the raw

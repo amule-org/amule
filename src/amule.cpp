@@ -2647,6 +2647,18 @@ void CamuleApp::OnPunchTimer(CTimerEvent &WXUNUSED(evt))
 
 void CamuleApp::OnCoreTimer(CTimerEvent &WXUNUSED(evt))
 {
+	// A walk of the shared files lets the daemon answer its control channel meanwhile, which can
+	// deliver the next tick before this one has finished. The tick is not re-entrant: skip it.
+	static bool inTick = false;
+	if (inTick) {
+		return;
+	}
+	struct TickGuard
+	{
+		TickGuard() { inTick = true; }
+		~TickGuard() { inTick = false; }
+	} tickGuard;
+
 	// Former TimerProc section
 	static uint64 msPrev1, msPrev5, msPrevSave, msPrevHist, msPrevOS, msPrevKnownMet, msPrevIfaces;
 	uint64 msCur = theStats::GetUptimeMillis();

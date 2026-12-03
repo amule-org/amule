@@ -170,13 +170,17 @@ void ExpandRecursiveRoot(const CShareExcludeFilter &filter,
 	wxArrayString &seen,
 	size_t seenCap,
 	bool &seenTruncated,
-	const std::function<void(const CPath &)> &onExcluded)
+	const std::function<void(const CPath &)> &onExcluded,
+	const std::function<void()> &onDirectory)
 {
 	if (!root.IsOk() || !root.DirExists()) {
 		return;
 	}
+	if (onDirectory) {
+		onDirectory();
+	}
 	out.push_back(root);
-	for (const CPath &sub : ListSubdirectories(root)) {
+	for (const CPath &sub : ListSubdirectories(root, onDirectory)) {
 		const wxString name = sub.GetPrintable();
 		if (seen.GetCount() < seenCap) {
 			seen.Add(name);
@@ -189,8 +193,14 @@ void ExpandRecursiveRoot(const CShareExcludeFilter &filter,
 			}
 			continue;
 		}
-		ExpandRecursiveRoot(
-			filter, root.JoinPaths(sub), out, seen, seenCap, seenTruncated, onExcluded);
+		ExpandRecursiveRoot(filter,
+			root.JoinPaths(sub),
+			out,
+			seen,
+			seenCap,
+			seenTruncated,
+			onExcluded,
+			onDirectory);
 	}
 }
 
