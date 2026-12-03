@@ -108,6 +108,11 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/amule-artwork-browser/node_modules
           AMULE_BROWSER_OUTPUT: ${{ runner.temp }}/amule-artwork-screenshots
         run: node unittests/browser-tests/natt-transport.cjs
+      - name: Check the WebUI warning before obfuscation is required
+        env:
+          NODE_PATH: ${{ runner.temp }}/amule-artwork-browser/node_modules
+          AMULE_BROWSER_OUTPUT: ${{ runner.temp }}/amule-artwork-screenshots
+        run: node unittests/browser-tests/require-obfuscation.cjs
       - uses: actions/upload-artifact@v7
         if: always()
         with:

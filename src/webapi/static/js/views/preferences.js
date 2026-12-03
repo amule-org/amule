@@ -42,6 +42,8 @@ import { clearPrefs, GRAPH_RANGES, loadGraphInterval, saveGraphInterval } from "
 // value to send, rendered as a standalone button and never part of the PATCH.
 // changedOnly: sent only when it differs from the daemon's last known value, so
 // an Apply cannot undo another client's change.
+// confirmKey (bool): a dictionary key whose message the user confirms before the
+// checkbox is checked; Cancel leaves it unchecked.
 // A tab or group `hideWhen(values)` omits it entirely when it returns true.
 const PROXY_TYPES = [
   { value: "socks5", labelKey: "prefs_opt_proxy_socks5" },
@@ -238,8 +240,13 @@ const TABS = [
     ] },
     { legendKey: "prefs_group_obfuscation", fields: [
       { key: "protocol_obfuscation_enabled", type: "bool" },
-      { key: "obfuscation_requested", type: "bool", sub: true, gatedBy: "protocol_obfuscation_enabled" },
-      { key: "obfuscation_required", type: "bool", sub: true, gatedBy: "protocol_obfuscation_enabled" },
+      // As in the desktop dialog, each box locks the other: the core ignores "required" while
+      // outgoing obfuscation is off.
+      { key: "obfuscation_requested", type: "bool", sub: true, gatedBy: "protocol_obfuscation_enabled",
+        gatedByNot: "obfuscation_required" },
+      { key: "obfuscation_required", type: "bool", sub: true,
+        gatedBy: ["protocol_obfuscation_enabled", "obfuscation_requested"],
+        confirmKey: "prefs_obfuscation_required_confirm" },
     ] },
     { legendKey: "prefs_group_ipfilter", fields: [
       { key: "ipfilter_clients_enabled", type: "bool" },
@@ -645,7 +652,14 @@ export default function Preferences({ isGuest }) {
         <div class=${"field field-inline" + subCls}>
           <input type="checkbox" id=${id} checked=${checked} disabled=${disabled}
                  title=${f.titleKey ? t(f.titleKey) : null}
-                 onChange=${(e) => setVal(id, f.invert ? !e.target.checked : e.target.checked)} />
+                 onChange=${async (e) => {
+                   const on = e.target.checked;
+                   if (on && f.confirmKey && !(await confirmDialog(t(f.confirmKey)))) {
+                     e.target.checked = false;
+                     return;
+                   }
+                   setVal(id, f.invert ? !on : on);
+                 }} />
           <label for=${id} title=${f.titleKey ? t(f.titleKey) : undefined}>${label}</label>
         </div>`;
     }
