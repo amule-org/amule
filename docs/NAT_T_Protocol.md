@@ -503,7 +503,9 @@ dropped:
   A round starts with the source's TCP ask. While no round reaches the source, the download
   queue's `DS_LOWTOLOWIP` pass starts the next one after the reask time, doubled for each further
   round, up to 4 hours (`SourceRetryPolicy::LowToLowRoundDelay()`), once no step is awaited. A
-  connection resets the count;
+  connection resets the count. The IPv6 callback has its own retry from that wait, once per
+  reask ([IPv6_Server_Sources.md](IPv6_Server_Sources.md)); when it fails while a round is due, it
+  stands for the round's IPv6 step, and the NAT-T steps follow at once;
 - login opt-in: `0xF9` (`CT_EMULE_UDPPORTS`), value `(kadUDPPort << 16) | clientUDPPort`
   (`ServerConnect.cpp`). aMule shares one UDP socket for Kad and the client protocol, so both
   halves carry `thePrefs::GetEffectiveUDPPort()`. Sent even when we never send `0x60`

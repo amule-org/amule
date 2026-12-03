@@ -108,3 +108,24 @@ TEST(SourceRetryPolicy, LowToLowRoundsBackOffUpToFourHours)
 	ASSERT_EQUALS(uint64_t{ 120 * 60000 }, LowToLowRoundDelay(15 * 60000, 4));
 	ASSERT_EQUALS(uint64_t{ 240 * 60000 }, LowToLowRoundDelay(15 * 60000, 5));
 }
+TEST(SourceRetryPolicy, LowToLowRoundWaitsForItsStepAndItsDelay)
+{
+	const uint64_t reask = 15 * 60000;
+	for (const uint64_t start : { uint64_t{ 1 }, uint64_t{ 1 } << 32 }) {
+		for (const unsigned rounds : { 1U, 2U, 5U }) {
+			const uint64_t due = start + LowToLowRoundDelay(reask, rounds);
+			// A step still awaited holds the round back, however late.
+			ASSERT_FALSE(IsLowToLowRoundDue(true, due + 1, start, reask, rounds));
+			const uint64_t late = due + kMaxLowToLowRoundDelay;
+			ASSERT_FALSE(IsLowToLowRoundDue(true, late, start, reask, rounds));
+			// Once it ended, the round waits its delay from the last round's start.
+			ASSERT_FALSE(IsLowToLowRoundDue(false, start, start, reask, rounds));
+			ASSERT_FALSE(IsLowToLowRoundDue(false, due - 1, start, reask, rounds));
+			ASSERT_FALSE(IsLowToLowRoundDue(false, due, start, reask, rounds));
+			ASSERT_TRUE(IsLowToLowRoundDue(false, due + 1, start, reask, rounds));
+		}
+	}
+	// A later round waits longer from the same start.
+	ASSERT_TRUE(IsLowToLowRoundDue(false, 1 + reask + 1, 1, reask, 1));
+	ASSERT_FALSE(IsLowToLowRoundDue(false, 1 + reask + 1, 1, reask, 2));
+}

@@ -49,6 +49,14 @@ inline uint64_t LowToLowRoundDelay(uint64_t reask, unsigned rounds)
 	return std::min(reask << doublings, kMaxLowToLowRoundDelay);
 }
 
+// Whether a source that waits LowID-to-LowID starts its next round: no step of ours is still
+// awaited, and LowToLowRoundDelay() has passed since the last round started.
+inline bool IsLowToLowRoundDue(
+	bool stepAwaited, uint64_t now, uint64_t roundStart, uint64_t reask, unsigned rounds)
+{
+	return !stepAwaited && IsDue(now, roundStart, LowToLowRoundDelay(reask, rounds));
+}
+
 inline uint64_t DeadSourceDelay(bool global, bool lowID)
 {
 	return static_cast<uint64_t>((global ? 30 : 45) + (lowID ? 15 : 0)) * 60000;

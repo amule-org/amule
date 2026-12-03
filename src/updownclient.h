@@ -483,6 +483,8 @@ private:
 	uint64 m_nextForeignNatCallbackRetry = 0;
 	//! LowID-to-LowID rounds started since our last connection with this client.
 	unsigned m_lowToLowRounds = 0;
+	//! When the last LowID-to-LowID round started: its TCP ask, or its IPv6 callback.
+	uint64 m_lowToLowRoundStart = 0;
 	//! Whether the NAT callback request was held back only by the server's missing UDP key; that key
 	//! is then being recovered. Sent once from RetryLowIdHolePunchRequest() when it arrives.
 	bool AwaitServerKeyForNatCallback();

@@ -2349,13 +2349,9 @@ void CUpDownClient::RetryLowIdHolePunchRequest()
 bool CUpDownClient::IsLowToLowRoundDue(uint64 now) const
 {
 	// A step still awaited, such as a Kad rendezvous this round retried, gets its answer first.
-	if (m_lastContactRoute != EContactRouteReport::None && !IsContactAttemptEnded()) {
-		return false;
-	}
-	// The round started with the TCP ask, which set m_dwLastAskedTime.
-	return SourceRetryPolicy::IsDue(now,
-		m_dwLastAskedTime,
-		SourceRetryPolicy::LowToLowRoundDelay(thePrefs::GetSourceReaskTime(), m_lowToLowRounds));
+	const bool stepAwaited = m_lastContactRoute != EContactRouteReport::None && !IsContactAttemptEnded();
+	return SourceRetryPolicy::IsLowToLowRoundDue(
+		stepAwaited, now, m_lowToLowRoundStart, thePrefs::GetSourceReaskTime(), m_lowToLowRounds);
 }
 
 void CUpDownClient::LowIdHolePunchRefused()
@@ -2439,6 +2435,9 @@ void CUpDownClient::StartLowToLowContact()
 	m_lowIdHolePunchRequested = false;
 #ifdef AMULE_NAT_TRAVERSAL
 	++m_lowToLowRounds;
+	// AskForDownload() and the IPv6 callback sent first both set m_dwLastAskedTime to this round's
+	// ask. Copied, since the IPv6 retry from the wait moves it.
+	m_lowToLowRoundStart = m_dwLastAskedTime;
 #endif
 	if (TrySendForeignNatCallbackRequest()) {
 		// The source is on another server, which wakes it for us.
@@ -2543,6 +2542,13 @@ void CUpDownClient::IPv6CallbackFailed(const wxString &why)
 		CFormat("IPv6 callback to source %u %s, going on LowID-to-LowID") % m_nUserIDHybrid % why);
 	if (m_ipv6CallbackFromWait) {
 		SetDownloadState(DS_LOWTOLOWIP);
+#ifdef AMULE_NAT_TRAVERSAL
+		// This retry then stands for the round's IPv6 step: the NAT-T steps follow, with no
+		// second IPv6 request from the round's own TryToContact().
+		if (IsLowToLowRoundDue(::GetTickCount64())) {
+			StartLowToLowContact();
+		}
+#endif
 	} else {
 		StartLowToLowContact();
 	}
