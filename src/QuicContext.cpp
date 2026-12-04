@@ -268,6 +268,13 @@ bool CQuicContext::Dial(const CNetworkAddress &address,
 	return inserted.second;
 }
 
+bool CQuicContext::HasDialFor(const CUpDownClient *owner) const
+{
+	return std::any_of(m_connections.begin(), m_connections.end(), [owner](const auto &entry) {
+		return !entry.second->IsClosed() && entry.second->IsDialFor(owner);
+	});
+}
+
 bool CQuicContext::ProcessDatagram(
 	const uint8_t *payload, size_t length, const CNetworkAddress &address, uint16_t port, uint64_t nowMs)
 {

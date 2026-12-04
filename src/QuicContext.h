@@ -79,6 +79,8 @@ constexpr EQuicMove DecideQuicMove(const SQuicMoveFacts &facts)
 	return EQuicMove::OldPortHeard;
 }
 
+class CUpDownClient;
+
 class IQuicConnection
 {
 public:
@@ -127,9 +129,9 @@ public:
 	//! When Tick() next has work: an ngtcp2 timer, a pacing burst to close or an owed flush.
 	//! UINT64_MAX for none, a past time for now. Its scale is Tick()'s @p nowMs.
 	virtual uint64_t NextExpiryMs() const { return UINT64_MAX; }
+	//! True while this is our dial for a live @p owner and no stream has been handed off yet.
+	virtual bool IsDialFor(const CUpDownClient *) { return false; }
 };
-
-class CUpDownClient;
 
 //! What a new connection's first Initial proves about its source (RFC 9000 section 8.1).
 enum class EQuicInitialAddress
@@ -225,6 +227,8 @@ public:
 	//! The earliest NextExpiryMs() of any open connection, UINT64_MAX for none.
 	uint64_t NextExpiryMs() const;
 	size_t ConnectionCount() const { return m_connections.size(); }
+	//! An open connection is still dialling for @p owner (IQuicConnection::IsDialFor()).
+	bool HasDialFor(const CUpDownClient *owner) const;
 
 private:
 	struct SConnectionKey

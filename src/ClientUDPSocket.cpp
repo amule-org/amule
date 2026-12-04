@@ -452,6 +452,19 @@ QuicCapabilityResult CClientUDPSocket::KnownQuicCaps(const std::array<uint8_t, 1
 	return m_capabilityCache.Lookup(peer, ::GetTickCount64());
 }
 
+bool CClientUDPSocket::IsQuicDialPending(const CUpDownClient *client) const
+{
+	if (m_quic.HasDialFor(client)) {
+		return true;
+	}
+#ifdef AMULE_NAT_TRAVERSAL
+	return m_quicCapsHoldoffs.Holds(
+		[client](const CClientRef &owner) { return owner.GetClient() == client; });
+#else
+	return false;
+#endif
+}
+
 bool CClientUDPSocket::TryQuicDial(const std::array<uint8_t, 16> &peer,
 	uint32_t ipv4,
 	uint16_t udpPort,

@@ -126,6 +126,9 @@ struct FakeConnection : IQuicConnection
 	uint64_t nextExpiry = UINT64_MAX;
 	uint64_t NextExpiryMs() const override { return nextExpiry; }
 
+	const CUpDownClient *dialOwner = nullptr;
+	bool IsDialFor(const CUpDownClient *owner) override { return owner != nullptr && owner == dialOwner; }
+
 	void Close() override
 	{
 		closeCalled = true;
@@ -231,6 +234,26 @@ TEST(QuicContext, OutboundDialCreatesOwnedConnection)
 		ASSERT_EQUALS((int)kPeerIdentity[i], (int)factory.lastExpectedIdentity[i]);
 	}
 	ASSERT_EQUALS(1u, context.ConnectionCount());
+}
+
+TEST(QuicContext, HasDialForOnlyWhileTheOwnersConnectionIsOpen)
+{
+	const auto *owner = reinterpret_cast<const CUpDownClient *>(static_cast<uintptr_t>(1));
+	const auto *other = reinterpret_cast<const CUpDownClient *>(static_cast<uintptr_t>(2));
+	FakeFactory factory;
+	factory.next = std::make_unique<FakeConnection>();
+	factory.next->dialOwner = owner;
+	CQuicContext context(&factory);
+	ASSERT_FALSE(context.HasDialFor(owner));
+
+	ASSERT_TRUE(context.Dial(kPeer, 4672, kPeerIdentity, 0));
+	ASSERT_TRUE(context.HasDialFor(owner));
+	ASSERT_FALSE(context.HasDialFor(other));
+
+	// Closed, not yet erased by Tick().
+	factory.created.front()->closed = true;
+	ASSERT_EQUALS(1u, context.ConnectionCount());
+	ASSERT_FALSE(context.HasDialFor(owner));
 }
 
 TEST(QuicContext, DeclinesUntilConnectionOwnerExists)

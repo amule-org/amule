@@ -714,6 +714,18 @@ bool ConnectionProvesTcpPort(const CUpDownClient *client)
 	const CClientTCPSocket *socket = client->GetSocket();
 	return socket != nullptr && ProvesTcpPortReachable(socket->Opener(), socket->HasTransport());
 }
+
+//! A QUIC dial gets its socket only when it hands off its stream, so until then only the dial uses
+//! its client.
+bool IsQuicDialPending(const CUpDownClient *client)
+{
+#ifdef AMULE_QUIC_TRANSPORT
+	return theApp->clientudp != nullptr && theApp->clientudp->IsQuicDialPending(client);
+#else
+	(void)client;
+	return false;
+#endif
+}
 } // namespace
 
 void CClientList::Process()
@@ -1919,20 +1931,14 @@ void CClientList::CleanUpClientList()
 			if (pCurClient->GetSourceFrom() == SF_SOURCE_SEEDS &&
 				cur_tick - theStats::GetStartTime() < MIN2MS(10))
 				continue;
-#ifdef AMULE_NAT_TRAVERSAL
-			// A temporary NAT-T dial client has no socket during a QUIC handshake or CAPS wait.
-			// Its dial deletes it when no transport is left.
-			if (pCurClient->IsRendezvousDial() || pCurClient->IsNatCallbackDial()) {
-				continue;
-			}
-#endif
 			// A source keeps its request file while it waits in DS_NONE for its next ask.
 			if ((pCurClient->GetUploadState() == US_NONE ||
 				    (pCurClient->GetUploadState() == US_BANNED && !pCurClient->IsBanned())) &&
 				pCurClient->GetDownloadState() == DS_NONE &&
 				pCurClient->GetRequestFile() == nullptr &&
 				pCurClient->GetChatState() == MS_NONE &&
-				pCurClient->GetKadState() == KS_NONE && pCurClient->GetSocket() == NULL) {
+				pCurClient->GetKadState() == KS_NONE && pCurClient->GetSocket() == nullptr &&
+				!IsQuicDialPending(pCurClient)) {
 				DEBUG_ONLY(cDeleted++;)
 				pCurClient->Disconnected("Removed during ClientList cleanup.");
 				pCurClient->Safe_Delete();
@@ -1969,6 +1975,10 @@ void CClientList::CleanUpClientList()
 				if (!(pCurClient->GetSocket() == NULL)) {
 					AddDebugLogLineN(logProxy,
 						CFormat("Debug: Not deleted client %p: has socket") %
+							static_cast<void *>(pCurClient));
+				} else if (IsQuicDialPending(pCurClient)) {
+					AddDebugLogLineN(logProxy,
+						CFormat("Debug: Not deleted client %p: dialling QUIC") %
 							static_cast<void *>(pCurClient));
 				}
 				AddDebugLogLineN(logProxy,

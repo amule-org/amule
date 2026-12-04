@@ -26,6 +26,7 @@
 
 #include "QuicNattProtocol.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -258,6 +259,14 @@ public:
 	}
 
 	bool Empty() const { return m_entries.empty(); }
+
+	//! A dial or a watch waits on a CAPS answer for an owner @a match accepts.
+	template <typename Match> bool Holds(Match match) const
+	{
+		return std::any_of(m_entries.begin(), m_entries.end(), [&match](const SEntry &entry) {
+			return match(entry.owner);
+		});
+	}
 
 	void Service(uint64_t nowMs)
 	{
