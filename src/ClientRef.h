@@ -45,6 +45,8 @@ class CMD4Hash;
 #define DEBUG_ZOMBIE_CLIENTS
 #endif
 
+// Give a CClientRef variable built from CCLIENTREF braces: without the debug tag,
+// "CClientRef r(CCLIENTREF(x, ...));" is "CClientRef r(CClientRef(x));", a function declaration.
 #ifdef DEBUG_ZOMBIE_CLIENTS
 #define LINKED_FROM , wxString from
 #define CLIENT_DEBUGSTRING(a) , a
