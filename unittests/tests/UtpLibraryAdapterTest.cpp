@@ -1861,6 +1861,63 @@ TEST(UtpLibraryAdapter, OnlyAResetThatAnswersOurLastSendEndsTheStream)
 	Teardown(loop);
 }
 
+TEST(UtpLibraryAdapter, EachStreamToOnePeerEndsAtTheResetOfItsOwnFrame)
+{
+	// A simultaneous open leaves two of our streams on one peer endpoint: our dial, and the peer's
+	// dial that we accepted. Each numbers its frames from its own random start. A restarted peer
+	// resets each frame and echoes its number, and each reset must end its own stream however far
+	// apart the two numbers are. Most attempts put them more than a reset span apart.
+	for (int attempt = 0; attempt < 32; ++attempt) {
+		SLoopback loop;
+		g_loop = &loop;
+		CServerSink sink;
+		CFakeAcceptor acceptor;
+		acceptor.synDecision = { EUtpIncomingSynDisposition::AcceptKeepIncoming, 0 };
+		loop.server = CreateUtpLibrary();
+		ASSERT_TRUE(loop.server->Create(sink));
+		loop.server->SetAcceptor(&acceptor);
+		StartClient(loop);
+		utp_socket *peerDial = loop.clientSocket;
+		std::unique_ptr<IStreamTransport> dial;
+		const SUtpDialOptions options{ true, loop.nowMs, 91 };
+		ASSERT_TRUE(loop.server->Dial(kPeerIp, kPeerPort, false, nullptr, options, dial));
+		Pump(loop);
+		std::unique_ptr<IStreamTransport> kept = std::move(acceptor.accepted);
+		ASSERT_TRUE(kept != nullptr);
+		ASSERT_TRUE(dial->IsConnected());
+		// An accepted stream is connected by its peer's first data.
+		uint8_t byte = 0x44;
+		utp_iovec vector{ &byte, 1 };
+		ASSERT_EQUALS(1, (int)utp_writev(peerDial, &vector, 1));
+		Pump(loop);
+		ASSERT_TRUE(kept->IsConnected());
+
+		utp_destroy(loop.client);
+		ConfigureClient(loop);
+		ASSERT_EQUALS(1, (int)dial->Write(&byte, 1));
+		dial->Flush();
+		ASSERT_EQUALS((int)kUtpTypeData, sink.lastPayload[0] >> 4);
+		const uint16_t dialSeq = FrameNumbers(sink.lastPayload).seqNr;
+		ASSERT_EQUALS(1, (int)kept->Write(&byte, 1));
+		kept->Flush();
+		ASSERT_EQUALS((int)kUtpTypeData, sink.lastPayload[0] >> 4);
+		const uint16_t keptSeq = FrameNumbers(sink.lastPayload).seqNr;
+		const bool apart = UtpSeqDistance(dialSeq, keptSeq) >= kUtpResetAckSpan;
+		if (apart) {
+			Pump(loop);
+			ASSERT_FALSE(dial->IsConnected());
+			ASSERT_FALSE(kept->IsConnected());
+		}
+		kept.reset();
+		dial.reset();
+		Teardown(loop);
+		if (apart) {
+			return;
+		}
+	}
+	FAIL_M("no attempt put the two streams a reset span apart");
+}
+
 TEST(UtpLibraryAdapter, AFrameAboveTheMtuNeverReachesLibutp)
 {
 	SLoopback loop;
