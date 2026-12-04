@@ -143,9 +143,6 @@ private:
 	// layers are not is still fully covered.
 	void WalkForUnknownSubdirs(const CPath &root, std::set<wxString> &known, std::vector<CPath> &out);
 
-	// Detach m_watcher and destroy it from the pending-event queue; see Disable().
-	void DetachWatcher();
-
 	// Destroy the watchers Disable() detached. Queued with CallAfter() so the delete lands
 	// between dispatches; also called by the destructor for whatever the queue never reached.
 	void ReapPendingWatchers();
@@ -204,7 +201,7 @@ private:
 	// list, since events are handled during its walk. The watcher's own edits keep it in step.
 	CDirKeySet m_sharedDirKeys;
 	bool m_sharedDirKeysValid = false;
-	// Set by an unmount: the next Refresh() replaces the watcher instead of removing its watches.
+	// Set by an unmount: the next Refresh() removes the watches with no owner; see Refresh().
 	bool m_watchesLost = false;
 	std::vector<CPath> m_missingRoots;
 	wxTimer m_missingRootTimer;

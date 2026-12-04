@@ -229,16 +229,11 @@ void CSharedDirWatcher::Disable()
 	// Drop the owner as part of the detach: a detached watcher outlives the call, and
 	// SetOwner(nullptr) points its owner back at itself, where nothing is bound, so everything
 	// it still emits goes nowhere.
-	DetachWatcher();
-	AddDebugLogLineN(logKnownFiles, "Shared-dir watcher disabled");
-}
-
-void CSharedDirWatcher::DetachWatcher()
-{
 	m_watcher->SetOwner(nullptr);
 	m_pendingDelete.push_back(m_watcher);
-	m_watcher = nullptr;
+	m_watcher = NULL;
 	CallAfter(&CSharedDirWatcher::ReapPendingWatchers);
+	AddDebugLogLineN(logKnownFiles, "Shared-dir watcher disabled");
 }
 
 void CSharedDirWatcher::Refresh()
@@ -251,11 +246,12 @@ void CSharedDirWatcher::Refresh()
 	// the current (possibly updated) shareddir_list. This is simpler than diffing old vs new
 	// path sets and is cheap given the typical list size (low hundreds at most).
 	if (m_watchesLost) {
-		// The kernel already dropped an unmounted volume's watches. Removing them would fail with
-		// a warning each, read as an overflow; a new watcher has none to remove.
+		// The kernel already dropped an unmounted volume's watches. wx warns about each one it
+		// fails to remove, from inside RemoveAll(), and OnFileSystemEvent() would read that as an
+		// overflow: with no owner the warnings go nowhere.
 		m_watchesLost = false;
-		DetachWatcher();
-		m_watcher = new wxFileSystemWatcher();
+		m_watcher->SetOwner(nullptr);
+		m_watcher->RemoveAll();
 		m_watcher->SetOwner(this);
 	} else {
 		m_watcher->RemoveAll();
@@ -280,8 +276,12 @@ void CSharedDirWatcher::RegisterAllPaths()
 
 	m_missingRoots.clear();
 	m_missingRootTimer.Stop();
-	const auto noteIfMissing = [this](const CPath &root) {
-		if (root.IsOk() && !root.DirExists()) {
+	// The loops below skip these: each stat of a folder on an offline network share blocks for
+	// its timeout.
+	std::set<wxString> missing;
+	const auto noteIfMissing = [this, &missing](const CPath &root) {
+		if (root.IsOk() && missing.count(root.GetRaw()) == 0 && !root.DirExists()) {
+			missing.insert(root.GetRaw());
 			NoteMissingRoot(root);
 		}
 	};
@@ -353,7 +353,7 @@ void CSharedDirWatcher::RegisterAllPaths()
 	// overlapping streams; wx FSEvents rejects the second AddTree() on the inner path. Pre-prune
 	// descendants here so we only AddTree() each top-level entry.
 	for (const CPath &p : ShareExclude::TopLevelDirs(shared)) {
-		if (!p.DirExists()) {
+		if (missing.count(p.GetRaw()) != 0 || !p.DirExists()) {
 			continue;
 		}
 		wxFileName fn = wxFileName::DirName(p.GetRaw());
@@ -376,7 +376,7 @@ void CSharedDirWatcher::RegisterAllPaths()
 	unsigned aliased = 0;
 	for (size_t i = 0; i < shared.size(); ++i) {
 		const CPath &p = shared[i];
-		if (!p.IsOk() || !p.DirExists()) {
+		if (!p.IsOk() || missing.count(p.GetRaw()) != 0 || !p.DirExists()) {
 			continue;
 		}
 #ifndef __WXMSW__
@@ -751,7 +751,11 @@ void CSharedDirWatcher::OnMissingRootTimer(wxTimerEvent &WXUNUSED(event))
 
 void CSharedDirWatcher::OnMissingRootBack(const wxString &root)
 {
-	if (!m_watcher || m_missingRoots.empty()) {
+	// A check that started before a reload can report a folder that reload already watches.
+	const bool listed = std::any_of(m_missingRoots.begin(),
+		m_missingRoots.end(),
+		[&root](const CPath &dir) { return dir.GetRaw() == root; });
+	if (!m_watcher || !listed) {
 		return;
 	}
 	AddDebugLogLineN(logKnownFiles,
