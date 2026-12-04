@@ -468,7 +468,8 @@ void CSharedDirWatcher::OnFileSystemEvent(wxFileSystemWatcherEvent &event)
 
 	// inotify sends this for every watch on an unmounted filesystem, whatever the mask, then
 	// drops them all: the files would stay listed and a remount would go unseen. A reload unshares
-	// them and puts the vanished roots on the missing list. wx has no such event on Windows.
+	// them and puts the vanished roots on the missing list. wx declares it only for inotify and
+	// FSEvents.
 #if defined(wxHAS_INOTIFY) || defined(wxHAVE_FSEVENTS_FILE_NOTIFICATIONS)
 	if (changeType & wxFSW_EVENT_UNMOUNT) {
 		m_watchesLost = true;
