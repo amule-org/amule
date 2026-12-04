@@ -2395,6 +2395,10 @@ target_link_libraries (FatalAbortBacktraceTest
 	muleunit
 	mulecommon
 )
+# The build types known to carry debug info, which a backtrace needs to print a line.
+target_compile_definitions (FatalAbortBacktraceTest PRIVATE
+	$<$<OR:$<CONFIG:Debug>,$<CONFIG:RelWithDebInfo>>:MULE_TEST_HAS_DEBUG_INFO>
+)
 
 add_executable (StaticFsTest
 	StaticFsTest.cpp

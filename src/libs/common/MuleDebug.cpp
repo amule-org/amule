@@ -444,6 +444,17 @@ static wxString demangle(const wxString &function)
 #endif
 }
 
+#ifdef HAVE_EXECINFO
+// addr2line prints "??:0" or "file:?", and bfd ":0" for a symbol without debug info.
+static bool HasLineNumber(const wxString &location)
+{
+	const wxString file = location.BeforeLast(':');
+	unsigned long line = 0;
+	return !file.IsEmpty() && file != "??" && location.AfterLast(':').BeforeFirst(' ').ToULong(&line) &&
+	       line != 0;
+}
+#endif
+
 // Print a stack backtrace if available
 wxString get_backtrace(unsigned n)
 {
@@ -529,6 +540,8 @@ wxString get_backtrace(unsigned n)
 	// free()'s void* is the documented idiom.
 	// NOLINTNEXTLINE(bugprone-multi-level-implicit-pointer-conversion)
 	free(bt_strings);
+	// Each offset is into the function named here, or else into the module. bfd may rename a frame.
+	const std::vector<wxString> symbolName = funcname;
 
 	/* Get line numbers from addresses */
 	wxArrayString out;
@@ -639,21 +652,20 @@ wxString get_backtrace(unsigned n)
 			trace += btLine + rawline[i] + "\n";
 			continue;
 		}
-		const bool namedBySymbols = !funcname[i].IsEmpty();
 		/* If we have no function name, use the result from addr2line */
-		if (!namedBySymbols) {
+		if (funcname[i].IsEmpty()) {
 			funcname[i] = hasLineNumberInfo ? out[2 * i] : wxString("??");
 		}
 		/* If addr2line did not find a line number, use bt_string */
-		if (!hasLineNumberInfo || out[2 * i + 1].Mid(0, 2) == "??") {
+		if (!hasLineNumberInfo || !HasLineNumber(out[2 * i + 1])) {
 			// The offset, into the function or else the module, is what resolves the frame later;
 			// the runtime address only matches a core of this run.
-			if (namedBySymbols) {
+			if (!symbolName[i].IsEmpty() && funcname[i] == symbolName[i]) {
 				btLine << funcname[i] << offset[i] << " in " << libname[i];
 			} else {
 				btLine << funcname[i] << " in " << libname[i];
 				if (!offset[i].IsEmpty()) {
-					btLine << "(" << offset[i] << ")";
+					btLine << "(" << symbolName[i] << offset[i] << ")";
 				}
 			}
 			btLine << "[" << address[i] << "]";
