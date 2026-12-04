@@ -20,11 +20,11 @@ Seven cases, by what starts the dial and which stream brings the peer's OP_HELLO
   the dial to the peer.
 - syn_winner_hash: as syn_winner, but the requester ID is the peer's LowID while its OP_HELLO names
   its address. Only the hello's user hash ties the dial to the peer.
+- quic_dial: as hole_punch, but the daemon prefers QUIC, and the peer's OP_HELLO names its UDP port.
+  The peer answers the daemon's CAPS with QUIC and uTP, then ignores the QUIC dial.
 
 The chat client has neither the peer's hash nor its LowID: in the syn_winner cases, only the hello
 itself can show that the dial was to that peer.
-- quic_dial: as hole_punch, but the daemon prefers QUIC, and the peer's OP_HELLO names its UDP port.
-  The peer answers the daemon's CAPS with QUIC and uTP, then ignores the QUIC dial.
 
 In hole_punch and hello_on_dial we chat with the peer, so its client stays when the peer resets the
 stream. The next chat dials the peer's TCP port. That is an ordinary dial: the Connection column
@@ -315,7 +315,9 @@ def quic_timeout(node, peer, stream, quic_start, result):
     assert stream.wait_packet(OP_MESSAGE, STEP_S), 'no OP_MESSAGE over the stream'
     stream.send(ST_RESET)
     wait('the stream to close', lambda: clients(node, peer) and not connected(node, peer))
-    later = peer.main.wait(lambda p: p[0] == ST_SYN, quic_start + QUIC_HANDSHAKE_S - time.monotonic())
+    # wait() looks at every packet so far: after a slow setup, the floor still runs that check.
+    remaining = max(quic_start + QUIC_HANDSHAKE_S - time.monotonic(), STEP_S)
+    later = peer.main.wait(lambda p: p[0] == ST_SYN, remaining)
     result['quic_last_s'] = round(peer.main.frames_of(FRAME_QUIC)[-1][0] - quic_start, 2)
     result['dials'] = dials(node, peer)
     assert not later and result['dials'] == 1, result
