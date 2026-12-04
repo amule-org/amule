@@ -469,24 +469,25 @@ bool CClientList::AttachToAlreadyKnown(
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 		if (outgoingSynCandidate != nullptr && outgoingSynCandidate != found_client &&
 			outgoingSynCandidate != tocheck) {
+			// Matched against the hello, which tocheck holds: found_client has not read it yet.
 			bool candidateMatchesHello = false;
 #ifdef AMULE_NAT_TRAVERSAL
 			candidateMatchesHello = outgoingSynCandidate->IsNatCallbackDial() &&
 						NatCallback::ShouldClearCallbackFailureAfterHello(
 							outgoingSynCandidate->GetNatCallbackFailureKey(),
-							found_client->GetUserIDHybrid());
+							tocheck->GetUserIDHybrid());
 #endif
 			if (!candidateMatchesHello && outgoingSynCandidate->HasValidHash() &&
-				found_client->HasValidHash()) {
+				tocheck->HasValidHash()) {
 				candidateMatchesHello =
 					std::memcmp(outgoingSynCandidate->GetUserHash().GetHash(),
-						found_client->GetUserHash().GetHash(),
+						tocheck->GetUserHash().GetHash(),
 						16) == 0;
 			}
 			if (candidateMatchesHello) {
 #ifdef AMULE_NAT_TRAVERSAL
 				// The hello ends that dial as it would on the dial's own stream.
-				outgoingSynCandidate->EndNatTDialOnHello(found_client->GetUserIDHybrid());
+				outgoingSynCandidate->EndNatTDialOnHello(tocheck->GetUserIDHybrid());
 #endif
 				// The peer may hold its client on our dial: see AbandonAfterTieBreak().
 				if (CClientTCPSocket *dial = outgoingSynCandidate->GetSocket()) {

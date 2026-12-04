@@ -4,26 +4,35 @@
 """A hello ends a NAT-T dial: the client that holds the stream is an ordinary one from then on.
 
 A fake ed2k-server gives one daemon a LowID and names a scripted peer to it, which the daemon dials.
-Five cases, by what starts the dial and which stream brings the peer's OP_HELLO:
+Seven cases, by what starts the dial and which stream brings the peer's OP_HELLO:
 
 - hole_punch: a 0x61 (OP_LOWID_HOLEPUNCH_INFO), and the peer's punch back. The daemon dials over
   uTP. The peer leaves the dial's SYN unanswered and opens its own uTP stream from another UDP port.
   The dial is still in its handshake, so its client takes the peer's stream.
 - hello_on_dial: as hole_punch, but the peer accepts the dial and sends OP_HELLO on it.
 - nat_callback: a 0x37 (OP_NAT_CALLBACKREQUESTED), and the peer's own stream as in hole_punch.
-- syn_winner: a 0x37 with no requester ID. The peer sends its own SYN from the port the daemon
-  dials. The server gave the daemon a public IP above the peer's, so the daemon keeps the peer's
-  stream. We chatted with the peer's address before, so its OP_HELLO goes to that chat client, and
-  the daemon deletes the dial's client.
+- syn_winner: a 0x37 (OP_NAT_CALLBACKREQUESTED) with no requester ID. The peer sends its own SYN
+  from the port the daemon dials. The server gave the daemon a public IP above the peer's, so the
+  daemon keeps the peer's stream. We chatted with the peer's address before, so its OP_HELLO goes
+  to that chat client, and the daemon deletes the dial's client.
+- syn_winner_requester: as syn_winner, but the requester ID is the peer's LowID, which its OP_HELLO
+  names too, and the 0x37 (OP_NAT_CALLBACKREQUESTED) carries no user hash. Only the hello's ID ties
+  the dial to the peer.
+- syn_winner_hash: as syn_winner, but the requester ID is the peer's LowID while its OP_HELLO names
+  its address. Only the hello's user hash ties the dial to the peer.
+
+The chat client has neither the peer's hash nor its LowID: in the syn_winner cases, only the hello
+itself can show that the dial was to that peer.
 - quic_dial: as hole_punch, but the daemon prefers QUIC, and the peer's OP_HELLO names its UDP port.
   The peer answers the daemon's CAPS with QUIC and uTP, then ignores the QUIC dial.
 
 In hole_punch and hello_on_dial we chat with the peer, so its client stays when the peer resets the
 stream. The next chat dials the peer's TCP port. That is an ordinary dial: the Connection column
-must show route 1 (Dial), not 7 (ServerHolePunch). In nat_callback and syn_winner the peer closes
-the stream. That is no failed callback, and no rendezvous runs on: a second 0x37 from the same
-requester, after the duplicate window, makes the daemon dial the peer again. In quic_dial the QUIC dial times out after
-the reset. The hello ended that dial, so the daemon must not go on with it over uTP.
+must show route 1 (Dial), not 7 (ServerHolePunch). In the NAT callback cases the peer closes the
+stream. That is no failed callback, and no rendezvous runs on: after the duplicate window, a second
+0x37 (OP_NAT_CALLBACKREQUESTED) from the same requester makes the daemon dial the peer again. In
+quic_dial the QUIC dial times out after the reset. The hello ended that dial, so the daemon must
+not go on with it over uTP.
 """
 import contextlib
 import ipaddress
@@ -48,7 +57,9 @@ from NatTFallbackIntegrationTest import CAP_UTP, CAPS, CAPS_ACK, CAPS_MAGIC, OBF
 from UtpWire import (FRAME_QUIC, NATT_FRAME, ST_DATA, ST_FIN, ST_RESET, ST_STATE, ST_SYN, ack_of, framed,
                      parse, utp_packet, utp_syn)
 
-CASES = ('hole_punch', 'hello_on_dial', 'nat_callback', 'syn_winner', 'quic_dial')
+CASES = ('hole_punch', 'hello_on_dial', 'nat_callback', 'syn_winner', 'syn_winner_requester',
+         'syn_winner_hash', 'quic_dial')
+NAT_CALLBACK_CASES = ('nat_callback', 'syn_winner', 'syn_winner_requester', 'syn_winner_hash')
 CAP_QUIC = 0x40
 LOWID = 0x1001
 PEER_LOWID = 0x1003
@@ -181,9 +192,14 @@ class Peer:
         self.lowid = PEER_LOWID
         self.crypt = 0
         self.announce_udp = False
+        self.announce_lowid = False
 
     def hello(self):
-        return hello(b'peer', self.ip, self.tcp_port, user_hash=self.hash,
+        # The hello's ID field: a LowID, or the IP for a HighID.
+        user_id = self.ip
+        if self.announce_lowid:
+            user_id = socket.inet_ntoa(struct.pack('<I', self.lowid))
+        return hello(b'peer', user_id, self.tcp_port, user_hash=self.hash,
                      udp_port=self.udp_port if self.announce_udp else None)
 
     def close(self):
@@ -235,9 +251,12 @@ def wait(what, check, seconds=STEP_S):
         time.sleep(0.1)
 
 
-def forward(session, peer, requester):
-    session.send(OP_NAT_CALLBACKREQUESTED, socket.inet_aton(peer.ip) +
-                 struct.pack('<HI', peer.udp_port, requester) + bytes([peer.crypt]) + peer.hash)
+def forward(session, peer, requester, with_hash):
+    """A 0x37 (OP_NAT_CALLBACKREQUESTED): 27 bytes with the crypt options and hash, else 10."""
+    body = socket.inet_aton(peer.ip) + struct.pack('<HI', peer.udp_port, requester)
+    if with_hash:
+        body += bytes([peer.crypt]) + peer.hash
+    session.send(OP_NAT_CALLBACKREQUESTED, body)
 
 
 def answer_caps(peer, daemon):
@@ -277,13 +296,13 @@ def redial_over_tcp(node, peer, stream, result):
 
 def redial_after_forward(node, peer, session, stream, forwarded, syn, result):
     """Closes the stream. A second forward after the duplicate window must make another dial."""
-    # Not a reset: in syn_winner the abandoned dial's SYN to the same port can make the daemon
-    # refuse one as forged.
+    # Not a reset: in the syn_winner cases the abandoned dial's SYN to the same port can make the
+    # daemon refuse one as forged.
     stream.send(ST_FIN)
     wait('the stream to close', lambda: not connected(node, peer))
     time.sleep(max(0.0, forwarded + DUPLICATE_WINDOW_S - time.monotonic()))
     start = len(peer.main.packets)
-    forward(session, peer, result['requester'])
+    forward(session, peer, result['requester'], result['forward_hash'])
     again = peer.main.wait(lambda p: p[0] == ST_SYN and p[1] != syn[1], STEP_S, start)
     result['dials'] = dials(node, peer)
     result['repeats'] = node.log().count('while our rendezvous with it runs')
@@ -314,7 +333,7 @@ def drive(binary, address, case):
         stack.callback(server.close)
         peer = Peer(address)
         stack.callback(peer.close)
-        if case == 'syn_winner':
+        if case.startswith('syn_winner'):
             # The SYN tie-break needs our address to differ from the peer's.
             server.public_ip = above(address)
             # A TCP port where nothing listens.
@@ -332,13 +351,15 @@ def drive(binary, address, case):
                 session = server.sessions[LOWID]
             session.udp_port = session.udp_port or node.ports[2]
             daemon = (address, node.ports[2])
-            if case in ('nat_callback', 'syn_winner'):
-                if case == 'syn_winner':
+            if case in NAT_CALLBACK_CASES:
+                if case.startswith('syn_winner'):
                     chat_by_address(node, peer)
+                peer.announce_lowid = case == 'syn_winner_requester'
                 # The hello's user ID clears a callback's failure only if the requester had it.
-                result['requester'] = peer.lowid if case == 'nat_callback' else 0
+                result['requester'] = 0 if case == 'syn_winner' else peer.lowid
+                result['forward_hash'] = case != 'syn_winner_requester'
                 forwarded = time.monotonic()
-                forward(session, peer, result['requester'])
+                forward(session, peer, result['requester'], result['forward_hash'])
             else:
                 session.send(OP_LOWID_HOLEPUNCH_INFO, PunchServer.info(peer, session))
                 time.sleep(1.0)
@@ -353,18 +374,18 @@ def drive(binary, address, case):
                 assert syn, 'the daemon did not dial the peer'
             if case == 'hello_on_dial':
                 stream = Stream.accept(peer.main, daemon, syn)
-            elif case == 'syn_winner':
+            elif case.startswith('syn_winner'):
                 stream = Stream.open(peer.main, daemon)
             else:
                 stream = Stream.open(peer.own, daemon)
             stream.send(ST_DATA, packet(OP_HELLO, peer.hello()))
             assert stream.wait_packet(OP_HELLOANSWER, STEP_S), 'no OP_HELLOANSWER'
             wait('one connected client for the peer', lambda: len(connected(node, peer)) == 1)
-            if case == 'syn_winner':
+            if case.startswith('syn_winner'):
                 kept = f'Simultaneous uTP open with {peer.ip}:{peer.udp_port}: '
                 assert any(kept in line and 'keeping the incoming stream' in line
                            for line in node.log().splitlines()), 'the daemon did not keep our SYN'
-            if case in ('nat_callback', 'syn_winner'):
+            if case in NAT_CALLBACK_CASES:
                 redial_after_forward(node, peer, session, stream, forwarded, syn, result)
             elif case == 'quic_dial':
                 quic_timeout(node, peer, stream, quic_start, result)
