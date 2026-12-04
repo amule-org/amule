@@ -8540,6 +8540,10 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/SharedDirWatcher.cpp
+msgid "Shared-dir watcher: a shared volume was unmounted, rescanning shares"
+msgstr ""
+
+#: src/SharedDirWatcher.cpp
 msgid "Shared-dir watcher: events dropped by backend, forcing a full shared-files reload to resync"
 msgstr ""
 

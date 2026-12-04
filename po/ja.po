@@ -8782,6 +8782,10 @@ msgid_plural "Shared-dir watcher: %u new subdirectories found since last run, re
 msgstr[0] ""
 
 #: src/SharedDirWatcher.cpp
+msgid "Shared-dir watcher: a shared volume was unmounted, rescanning shares"
+msgstr ""
+
+#: src/SharedDirWatcher.cpp
 msgid "Shared-dir watcher: events dropped by backend, forcing a full shared-files reload to resync"
 msgstr ""
 

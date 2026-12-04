@@ -8789,6 +8789,11 @@ msgstr[0] "Paylaşılan dizin izleyici: son çalıştırılmadan beri %u yeni al
 msgstr[1] "Paylaşılan dizin izleyici: son çalıştırılmadan beri %u yeni alt dizin bulundu, paylaşımlar tekrar taranıyor"
 
 #: src/SharedDirWatcher.cpp
+#, fuzzy
+msgid "Shared-dir watcher: a shared volume was unmounted, rescanning shares"
+msgstr "Paylaşılan dizin izleyici: son çalıştırılmadan beri %u yeni alt dizin bulundu, paylaşımlar tekrar taranıyor"
+
+#: src/SharedDirWatcher.cpp
 msgid "Shared-dir watcher: events dropped by backend, forcing a full shared-files reload to resync"
 msgstr "Paylaşılan dizin izleyici: arka uç tarafından atlanan olaylar mevcut ve bu, eşleşmeyi tekrar sağlamak için paylaşılan dosyaların tamamen yeniden yüklenmesini zorluyor"
 

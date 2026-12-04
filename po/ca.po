@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-03 00:57+0000\n"
+"PO-Revision-Date: 2026-12-04 16:00+0000\n"
 "Last-Translator: Kisnov <kisnov@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Catalan <https://hosted.weblate.org/projects/amule/amule-application/ca/>\n"
 "Language: ca\n"
@@ -2245,58 +2245,56 @@ msgid "Unknown or bad tempfile format."
 msgstr "Format de fitxer temporal desconegut o defectuós."
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Off: IPv4 only"
-msgstr "Només IPv4"
+msgstr "Desactivat: només IPv4"
 
 #: src/DataToText.cpp
 msgid "Off: a proxy is in use"
-msgstr ""
+msgstr "Desactivat: s'utilitza un servidor intermediari"
 
 #: src/DataToText.cpp
 msgid "Off: the listener does not accept IPv6"
-msgstr ""
+msgstr "Desactivat: el sòcol d'escolta no accepta IPv6"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "No global IPv6 address"
-msgstr "Adreça IP:"
+msgstr "No hi ha cap adreça IPv6 global"
 
 #: src/DataToText.cpp
 msgid "Not advertised: set to Never"
-msgstr ""
+msgstr "No anunciada: l'opció és «Mai»"
 
 #: src/DataToText.cpp
 msgid "Not advertised: peers see us from another prefix"
-msgstr ""
+msgstr "No anunciada: els clients ens veuen des d'un altre prefix"
 
 #: src/DataToText.cpp
 msgid "Not advertised: the server could not reach this address"
-msgstr ""
+msgstr "No anunciada: el servidor no ha pogut arribar a aquesta adreça"
 
 #: src/DataToText.cpp
 msgid "Advertised: verified by the server"
-msgstr ""
+msgstr "Anunciada: verificada pel servidor"
 
 #: src/DataToText.cpp
 msgid "Advertised: verified by an incoming connection"
-msgstr ""
+msgstr "Anunciada: verificada per una connexió entrant"
 
 #: src/DataToText.cpp
 msgid "Waiting for the server's probe"
-msgstr ""
+msgstr "S'està esperant la comprovació del servidor"
 
 #: src/DataToText.cpp
 msgid "Not advertised: not verified yet"
-msgstr ""
+msgstr "No anunciada: encara no s'ha verificat"
 
 #: src/DataToText.cpp
 msgid "Advertised (Always), but the server could not reach it"
-msgstr ""
+msgstr "Anunciada («Sempre»), però el servidor no hi ha pogut arribar"
 
 #: src/DataToText.cpp
 msgid "Advertised: set to Always"
-msgstr ""
+msgstr "Anunciada: l'opció és «Sempre»"
 
 #: src/DirectoryTreeCtrl.cpp
 msgid "This directory is part of a recursive share. To remove it, un-share or modify the recursive share root above it."
@@ -7642,11 +7640,19 @@ msgid ""
 "\n"
 "Downloads can get slower, most of all with a LowID. Turn it on?"
 msgstr ""
+"Amb aquesta opció, l'aMule només es connecta a clients i servidors que admeten l'ofuscació del protocol. Perdreu:\n"
+"\n"
+"- tots els clients que no poden ofuscar, en totes dues direccions;\n"
+"- les fonts de les quals l'aMule no pot saber si admeten l'ofuscació, com ara les fonts trobades en altres servidors;\n"
+"- els servidors que no admeten l'ofuscació;\n"
+"- si teniu tant el port TCP com l'UDP darrere d'un tallafoc: només us podran arribar a través de Kad per IPv4 els clients amb travessament de NAT, i cap si aquest aMule no té travessament de NAT;\n"
+"- el travessament de NAT amb clients i servidors que no poden ofuscar.\n"
+"\n"
+"Les baixades poden anar més lentes, sobretot amb ID Baixa. Voleu activar-la?"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Accept only obfuscated connections?"
-msgstr "Accepta únicament les connexions ofuscades"
+msgstr "Voleu acceptar únicament les connexions ofuscades?"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Temporary files"
@@ -8608,14 +8614,12 @@ msgid "Connected since:"
 msgstr "Connectat des de:"
 
 #: src/ServerWnd.cpp
-#, fuzzy
 msgid "IPv6 address:"
-msgstr "Adreça IP:"
+msgstr "Adreça IPv6:"
 
 #: src/ServerWnd.cpp
-#, fuzzy
 msgid "IPv6 status:"
-msgstr "Estat:"
+msgstr "Estat d'IPv6:"
 
 #: src/ServerWnd.cpp
 msgid "Kademlia Status:"
@@ -8732,6 +8736,11 @@ msgid "Shared-dir watcher: %u new subdirectory found since last run, rescanning 
 msgid_plural "Shared-dir watcher: %u new subdirectories found since last run, rescanning shares"
 msgstr[0] "Vigilant de directoris compartits: s'ha trobat %u subdirectori nou des de l'última execució; es tornen a examinar les comparticions"
 msgstr[1] "Vigilant de directoris compartits: s'han trobat %u subdirectoris nous des de l'última execució; es tornen a examinar les comparticions"
+
+#: src/SharedDirWatcher.cpp
+#, fuzzy
+msgid "Shared-dir watcher: a shared volume was unmounted, rescanning shares"
+msgstr "Vigilant de directoris compartits: s'ha trobat %u subdirectori nou des de l'última execució; es tornen a examinar les comparticions"
 
 #: src/SharedDirWatcher.cpp
 msgid "Shared-dir watcher: events dropped by backend, forcing a full shared-files reload to resync"

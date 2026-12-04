@@ -8906,6 +8906,11 @@ msgstr[0] "Überwachung freigegebener Verzeichnisse: %u neues Unterverzeichnis s
 msgstr[1] "Überwachung freigegebener Verzeichnisse: %u neue Unterverzeichnisse seit dem letzten Durchlauf gefunden, Freigaben werden erneut durchsucht"
 
 #: src/SharedDirWatcher.cpp
+#, fuzzy
+msgid "Shared-dir watcher: a shared volume was unmounted, rescanning shares"
+msgstr "Überwachung freigegebener Verzeichnisse: %u neues Unterverzeichnis seit dem letzten Durchlauf gefunden, Freigaben werden erneut durchsucht"
+
+#: src/SharedDirWatcher.cpp
 msgid "Shared-dir watcher: events dropped by backend, forcing a full shared-files reload to resync"
 msgstr "Überwachung freigegebener Verzeichnisse: Ereignisse gingen im Backend verloren, vollständiges Neuladen der freigegebenen Dateien zur erneuten Synchronisierung wird erzwungen"
 

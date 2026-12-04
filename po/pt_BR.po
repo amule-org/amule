@@ -8739,6 +8739,11 @@ msgstr[0] "Monitor de diretórios compartilhados: %u novo subdiretório encontra
 msgstr[1] "Monitor de diretórios compartilhados: %u novos subdiretórios encontrados desde a última execução; reexaminando os compartilhamentos"
 
 #: src/SharedDirWatcher.cpp
+#, fuzzy
+msgid "Shared-dir watcher: a shared volume was unmounted, rescanning shares"
+msgstr "Monitor de diretórios compartilhados: %u novo subdiretório encontrado desde a última execução; reexaminando os compartilhamentos"
+
+#: src/SharedDirWatcher.cpp
 msgid "Shared-dir watcher: events dropped by backend, forcing a full shared-files reload to resync"
 msgstr "Monitor de diretórios compartilhados: eventos descartados pelo backend; forçando um recarregamento completo dos arquivos compartilhados para ressincronizar"
 
