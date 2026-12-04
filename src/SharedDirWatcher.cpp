@@ -468,7 +468,8 @@ void CSharedDirWatcher::OnFileSystemEvent(wxFileSystemWatcherEvent &event)
 
 	// inotify sends this for every watch on an unmounted filesystem, whatever the mask, then
 	// drops them all: the files would stay listed and a remount would go unseen. A reload unshares
-	// them and puts the vanished roots on the missing list.
+	// them and puts the vanished roots on the missing list. wx has no such event on Windows.
+#if defined(wxHAS_INOTIFY) || defined(wxHAVE_FSEVENTS_FILE_NOTIFICATIONS)
 	if (changeType & wxFSW_EVENT_UNMOUNT) {
 		m_watchesLost = true;
 		if (m_resyncReason != ResyncDroppedEvents) {
@@ -477,6 +478,7 @@ void CSharedDirWatcher::OnFileSystemEvent(wxFileSystemWatcherEvent &event)
 		ScheduleProcessing();
 		return;
 	}
+#endif
 
 	// Auto-share new subdirectories under a recursive share root. A user who shared /Music with
 	// all its subfolders gets new subdirs of /Music without revisiting the prefs dialog. A
