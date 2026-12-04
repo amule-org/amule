@@ -1150,6 +1150,17 @@ void CClientUDPSocket::ProcessReservedProt2Frame(
 				    synReply.key ? synReply.key->data() : nullptr)) {
 				return;
 			}
+			// The adapter refused it: a reset that answers no frame of ours, or a frame a
+			// handshake or a moved stream could own that did not prove itself.
+			if (m_utpUnprovenFrameLog.ShouldLog(::GetTickCount64())) {
+				AddDebugLogLineN(logClientUDP,
+					CFormat("Dropping uTP frame from %s:%u: it does not prove it is "
+						"for one of our streams (%u further occurrences "
+						"suppressed)") %
+						Uint32toStringIP(ip) % port %
+						m_utpUnprovenFrameLog.TakeSuppressedCount());
+			}
+			break;
 		} else if (kind == EUtpFrameKind::Existing) {
 			// The genuinely unmatched case, which used to leave as an RST with no
 			// line anywhere because libutp had already reported it handled.
@@ -1162,12 +1173,12 @@ void CClientUDPSocket::ProcessReservedProt2Frame(
 			}
 			break;
 		}
-		// Reached only for a frame libutp would not even look at: shorter than a uTP
-		// header, or a version it does not implement.
+		// Reached only for a frame ClassifyUtpFrame() calls malformed: shorter than a uTP
+		// header, longer than kMaxUtpFrameBytes, or a version libutp does not implement.
 		if (m_utpMalformedFrameLog.ShouldLog(::GetTickCount64())) {
 			AddDebugLogLineN(logClientUDP,
-				CFormat("Dropping malformed uTP frame from %s:%u: too short or an "
-					"unsupported version (%u further occurrences suppressed)") %
+				CFormat("Dropping malformed uTP frame from %s:%u: too short, too long or "
+					"an unsupported version (%u further occurrences suppressed)") %
 					Uint32toStringIP(ip) % port %
 					m_utpMalformedFrameLog.TakeSuppressedCount());
 		}

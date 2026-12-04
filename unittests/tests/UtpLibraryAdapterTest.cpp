@@ -1861,6 +1861,172 @@ TEST(UtpLibraryAdapter, OnlyAResetThatAnswersOurLastSendEndsTheStream)
 	Teardown(loop);
 }
 
+TEST(UtpLibraryAdapter, EachStreamToOnePeerEndsAtTheResetOfItsOwnFrame)
+{
+	// A simultaneous open leaves two of our streams on one peer endpoint: our dial, and the peer's
+	// dial that we accepted. Each numbers its frames from its own random start. A restarted peer
+	// resets each frame and echoes its number, and each reset must end its own stream however far
+	// apart the two numbers are. Most attempts put them more than a reset span apart.
+	for (int attempt = 0; attempt < 32; ++attempt) {
+		SLoopback loop;
+		g_loop = &loop;
+		CServerSink sink;
+		CFakeAcceptor acceptor;
+		acceptor.synDecision = { EUtpIncomingSynDisposition::AcceptKeepIncoming, 0 };
+		loop.server = CreateUtpLibrary();
+		ASSERT_TRUE(loop.server->Create(sink));
+		loop.server->SetAcceptor(&acceptor);
+		StartClient(loop);
+		utp_socket *peerDial = loop.clientSocket;
+		std::unique_ptr<IStreamTransport> dial;
+		const SUtpDialOptions options{ true, loop.nowMs, 91 };
+		ASSERT_TRUE(loop.server->Dial(kPeerIp, kPeerPort, false, nullptr, options, dial));
+		Pump(loop);
+		std::unique_ptr<IStreamTransport> kept = std::move(acceptor.accepted);
+		ASSERT_TRUE(kept != nullptr);
+		ASSERT_TRUE(dial->IsConnected());
+		// An accepted stream is connected by its peer's first data.
+		uint8_t byte = 0x44;
+		utp_iovec vector{ &byte, 1 };
+		ASSERT_EQUALS(1, (int)utp_writev(peerDial, &vector, 1));
+		Pump(loop);
+		ASSERT_TRUE(kept->IsConnected());
+
+		utp_destroy(loop.client);
+		ConfigureClient(loop);
+		ASSERT_EQUALS(1, (int)dial->Write(&byte, 1));
+		dial->Flush();
+		ASSERT_EQUALS((int)kUtpTypeData, sink.lastPayload[0] >> 4);
+		const SFrameNumbers dialFrame = FrameNumbers(sink.lastPayload);
+		ASSERT_EQUALS(1, (int)kept->Write(&byte, 1));
+		kept->Flush();
+		ASSERT_EQUALS((int)kUtpTypeData, sink.lastPayload[0] >> 4);
+		const SFrameNumbers keptFrame = FrameNumbers(sink.lastPayload);
+		const bool apart = UtpSeqDistance(dialFrame.seqNr, keptFrame.seqNr) >= kUtpResetAckSpan;
+		if (apart) {
+			// libutp ends the stream a reset names, so the dial's send must not prove one that
+			// names the accepted stream.
+			const std::vector<uint8_t> crossed =
+				UtpFrame(kUtpTypeReset, keptFrame.connectionId, 1, dialFrame.seqNr);
+			loop.server->ProcessDatagram(
+				crossed.data(), crossed.size(), kPeerIp, kPeerPort, loop.nowMs);
+			ASSERT_TRUE(kept->IsConnected());
+			// Nor may an ack that answers neither stream prove anything.
+			uint16_t stray = static_cast<uint16_t>(dialFrame.seqNr + 0x4000);
+			if (static_cast<uint16_t>(keptFrame.seqNr - stray) < kUtpResetAckSpan) {
+				stray = static_cast<uint16_t>(stray + 0x4000);
+			}
+			for (const uint16_t named : { dialFrame.connectionId, keptFrame.connectionId }) {
+				const std::vector<uint8_t> forged = UtpFrame(kUtpTypeReset, named, 1, stray);
+				loop.server->ProcessDatagram(
+					forged.data(), forged.size(), kPeerIp, kPeerPort, loop.nowMs);
+			}
+			ASSERT_TRUE(dial->IsConnected());
+			ASSERT_TRUE(kept->IsConnected());
+
+			Pump(loop);
+			ASSERT_FALSE(dial->IsConnected());
+			ASSERT_FALSE(kept->IsConnected());
+		}
+		kept.reset();
+		dial.reset();
+		Teardown(loop);
+		if (apart) {
+			return;
+		}
+	}
+	FAIL_M("no attempt put the two streams a reset span apart");
+}
+
+TEST(UtpLibraryAdapter, ARefusedStreamLeavesTheSynRecordOfADialToTheSamePeer)
+{
+	// The peer's own SYN from the endpoint we dial is refused while our dial is in its handshake.
+	// The dial still needs the record of its SYN there: a reply from the port the peer's NAT moved
+	// to must acknowledge it.
+	SLoopback loop;
+	g_loop = &loop;
+	CServerSink sink;
+	CFakeAcceptor acceptor;
+	acceptor.admit = false;
+	loop.server = CreateUtpLibrary();
+	ASSERT_TRUE(loop.server->Create(sink));
+	loop.server->SetAcceptor(&acceptor);
+	StartClientAcceptor(loop);
+	std::unique_ptr<IStreamTransport> transport;
+	const SUtpDialOptions options{ true, loop.nowMs };
+	ASSERT_TRUE(loop.server->Dial(kPeerIp, kPeerPort, false, nullptr, options, transport));
+
+	const std::vector<uint8_t> syn = UtpFrame(kUtpTypeSyn, 0x4242, 1, 0);
+	loop.server->ProcessDatagram(syn.data(), syn.size(), kPeerIp, kPeerPort, loop.nowMs);
+	ASSERT_EQUALS(1, acceptor.offers);
+	ASSERT_TRUE(acceptor.accepted == nullptr);
+	// The refused stream's SYN-ACK goes nowhere.
+	loop.toClient.pop_back();
+
+	Pump(loop, 64, kPeerPort + kUtpPortRemapWindow);
+	ASSERT_TRUE(transport->IsConnected());
+	ASSERT_TRUE(loop.server->HasRegisteredPeer(kPeerIp, kPeerPort + kUtpPortRemapWindow));
+	transport.reset();
+	Teardown(loop);
+}
+
+TEST(UtpLibraryAdapter, AStreamMovesOnlyOnAnAckOfItsOwnSends)
+{
+	// A dial to the same peer numbers its frames from its own random start. A frame from a new port
+	// that acknowledges the dial's number, which the stream never sent, must not move the stream.
+	for (int attempt = 0; attempt < 32; ++attempt) {
+		SLoopback loop;
+		g_loop = &loop;
+		CServerSink sink;
+		CFakeAcceptor acceptor;
+		loop.server = CreateUtpLibrary();
+		ASSERT_TRUE(loop.server->Create(sink));
+		loop.server->SetAcceptor(&acceptor);
+		StartClient(loop);
+		Pump(loop);
+		std::unique_ptr<IStreamTransport> kept = std::move(acceptor.accepted);
+		ASSERT_TRUE(kept != nullptr);
+		ExchangeOneFrameEachWay(loop, *kept, 0x66);
+		ASSERT_TRUE(kept->IsConnected());
+		const uint16_t keptSeq = FrameNumbers(sink.lastPayload).seqNr;
+		const SFrameNumbers theirs = FrameNumbers(loop.lastClientDatagram);
+
+		// No handshake remap, so a frame from another port can only be the stream's.
+		std::unique_ptr<IStreamTransport> dial;
+		const SUtpDialOptions options{ false, loop.nowMs };
+		ASSERT_TRUE(loop.server->Dial(kPeerIp, kPeerPort, false, nullptr, options, dial));
+		const uint16_t dialSeq = FrameNumbers(loop.toClient.back()).seqNr;
+		loop.toClient.pop_back();
+		const auto ahead = static_cast<uint16_t>(dialSeq - keptSeq);
+		const bool usable = ahead != 0 && ahead <= 30'000;
+		if (usable) {
+			const uint16_t movedPort = kPeerPort + 100;
+			const std::vector<uint8_t> forged =
+				UtpFrame(kUtpTypeState, theirs.connectionId, theirs.seqNr, dialSeq);
+			loop.server->ProcessDatagram(
+				forged.data(), forged.size(), kPeerIp, movedPort, loop.nowMs);
+			ASSERT_EQUALS(0, (int)sink.streamMoves);
+			ASSERT_EQUALS((int)kPeerPort, (int)kept->GetPeerPort());
+
+			// The peer's own frame from that port still moves it.
+			loop.clientSourcePort = movedPort;
+			const uint8_t payload = 0x67;
+			utp_iovec vector{ const_cast<uint8_t *>(&payload), 1 };
+			ASSERT_EQUALS(1, (int)utp_writev(loop.clientSocket, &vector, 1));
+			Pump(loop);
+			ASSERT_EQUALS(1, (int)sink.streamMoves);
+			ASSERT_EQUALS((int)movedPort, (int)kept->GetPeerPort());
+		}
+		kept.reset();
+		dial.reset();
+		Teardown(loop);
+		if (usable) {
+			return;
+		}
+	}
+	FAIL_M("no attempt put the dial ahead of the stream");
+}
+
 TEST(UtpLibraryAdapter, AFrameAboveTheMtuNeverReachesLibutp)
 {
 	SLoopback loop;
