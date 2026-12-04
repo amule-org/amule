@@ -193,9 +193,36 @@ def run_renamed_tree(binary, root):
         wait_shared(proc, ec, ['new.bin'], 60)
 
 
+def run_missing_root(binary, root):
+    """A shared folder missing at start, or renamed away and back, is shared once it is there.
+
+    Nothing reports a missing folder's return; the watcher checks for it every 30 s.
+    """
+    incoming, music = root / 'Incoming', root / 'music'
+    incoming.mkdir()
+    (root / 'shareddir-recursive.dat').write_text(f'{music}\n')
+    port, peer_port = free_ports(2)
+    write_amule_conf(root, port, Port=peer_port, UDPEnable=0, IncomingDir=incoming,
+                     AutoRescanSharedDirs=1)
+    with running_daemon(binary, root, (port, peer_port)) as (proc, ec):
+        (music / 'album').mkdir(parents=True)
+        (music / 'album' / 'first.bin').write_bytes(os.urandom(100_000))
+        wait_shared(proc, ec, ['first.bin'], 90)
+
+        os.replace(music, root / 'away')
+        # Written in the same watcher window, so once it is shared that window has been applied.
+        (incoming / 'barrier.bin').write_bytes(os.urandom(50_000))
+        wait_shared(proc, ec, ['barrier.bin'], 60)
+        assert 'first.bin' not in shared(ec), 'first.bin still shared after its folder was renamed'
+
+        os.replace(root / 'away', music)
+        (music / 'album' / 'second.bin').write_bytes(os.urandom(100_000))
+        wait_shared(proc, ec, ['first.bin', 'second.bin'], 90)
+
+
 def main():
     binary = str(Path(sys.argv[1]).resolve())
-    for test in (run, run_into_tree, run_recreated_dir, run_renamed_tree):
+    for test in (run, run_into_tree, run_recreated_dir, run_renamed_tree, run_missing_root):
         def attempt(test=test):
             with tempfile.TemporaryDirectory(prefix='amule-share-watcher-') as scratch:
                 # Resolved: macOS FSEvents reports /private/var for /var.

@@ -21,6 +21,7 @@
 #include <wx/timer.h>
 #include <wx/fswatcher.h>
 
+#include <memory>
 #include <set>
 #include <unordered_map>
 #include <vector>
@@ -106,6 +107,15 @@ private:
 	// runtime shared set and its watch. Never touches the user's explicit/recursive config.
 	void HandleDirRemoved(const wxString &path);
 
+	// Shared roots and Incoming folders that do not exist get no watch, and nothing reports
+	// their return: a drive or network share mounted after aMule starts, a root renamed away
+	// and back. These keep them on a list that a thread checks every 30 s; one that is back
+	// gets a reload.
+	void NoteMissingRoot(const CPath &root);
+	bool IsConfiguredRoot(const CPath &dir) const;
+	void OnMissingRootTimer(wxTimerEvent &event);
+	void OnMissingRootBack(const wxString &root);
+
 	// Is `path` in the runtime shared set? Distinguishes a dir event from a
 	// file event once the path is gone from disk.
 	bool IsInSharedSet(const wxString &path);
@@ -132,6 +142,9 @@ private:
 	// through known subdirs, so a tree whose top layer is in shareddir_list but whose deeper
 	// layers are not is still fully covered.
 	void WalkForUnknownSubdirs(const CPath &root, std::set<wxString> &known, std::vector<CPath> &out);
+
+	// Detach m_watcher and destroy it from the pending-event queue; see Disable().
+	void DetachWatcher();
 
 	// Destroy the watchers Disable() detached. Queued with CallAfter() so the delete lands
 	// between dispatches; also called by the destructor for whatever the queue never reached.
@@ -178,6 +191,8 @@ private:
 		ResyncDroppedEvents,
 		//! New subdirs found at startup; nothing failed.
 		ResyncColdDiscovery,
+		//! A watched volume was unmounted; the kernel dropped its watches.
+		ResyncUnmount,
 	};
 	ResyncReason m_resyncReason = ResyncNone;
 	//! Subdirectory count for the ResyncColdDiscovery message.
@@ -189,6 +204,13 @@ private:
 	// list, since events are handled during its walk. The watcher's own edits keep it in step.
 	CDirKeySet m_sharedDirKeys;
 	bool m_sharedDirKeysValid = false;
+	// Set by an unmount: the next Refresh() replaces the watcher instead of removing its watches.
+	bool m_watchesLost = false;
+	std::vector<CPath> m_missingRoots;
+	wxTimer m_missingRootTimer;
+	// Shared with the check thread, which can outlive this object while blocked on a dead mount.
+	struct RootCheck;
+	std::shared_ptr<RootCheck> m_rootCheck;
 #ifdef __APPLE__
 	wxTimer m_macPumpTimer;
 #endif

@@ -19,7 +19,10 @@
 #include <algorithm>
 #include <cstdlib> // realpath, free
 #include <map>
+#include <mutex>
 #include <set>
+#include <system_error>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -64,8 +67,12 @@ constexpr int kWatchMask = wxFSW_EVENT_CREATE | wxFSW_EVENT_DELETE | wxFSW_EVENT
 // Mac the user-perceived latency is bounded by FSEvents, not by this timer.
 static constexpr int kDebounceMs = 5000;
 
+// A missing root that comes back is reloaded within this time.
+static constexpr int kMissingRootCheckMs = 30000;
+
 // Timer IDs are wx-local; use ones not clashing with the prefs dialog.
 static const int ID_FSWATCHER_DEBOUNCE = wxID_HIGHEST + 8231;
+static const int ID_FSWATCHER_MISSING_ROOTS = wxID_HIGHEST + 8233;
 #ifdef __APPLE__
 static const int ID_FSWATCHER_MAC_PUMP = wxID_HIGHEST + 8232;
 
@@ -78,23 +85,39 @@ static constexpr int kMacPumpMs = 200;
 BEGIN_EVENT_TABLE(CSharedDirWatcher, wxEvtHandler)
 EVT_FSWATCHER(wxID_ANY, CSharedDirWatcher::OnFileSystemEvent)
 EVT_TIMER(ID_FSWATCHER_DEBOUNCE, CSharedDirWatcher::OnDebounceTimer)
+EVT_TIMER(ID_FSWATCHER_MISSING_ROOTS, CSharedDirWatcher::OnMissingRootTimer)
 #ifdef __APPLE__
 EVT_TIMER(ID_FSWATCHER_MAC_PUMP, CSharedDirWatcher::OnMacRunLoopPump)
 #endif
 END_EVENT_TABLE()
 
+// The check thread reads and writes these only under the lock.
+struct CSharedDirWatcher::RootCheck
+{
+	std::mutex lock;
+	CSharedDirWatcher *owner;
+	bool running = false;
+};
+
 CSharedDirWatcher::CSharedDirWatcher(CSharedFileList *parent)
 : m_parent(parent)
 , m_watcher(NULL)
 , m_debounceTimer(this, ID_FSWATCHER_DEBOUNCE)
+, m_missingRootTimer(this, ID_FSWATCHER_MISSING_ROOTS)
+, m_rootCheck(std::make_shared<RootCheck>())
 #ifdef __APPLE__
 , m_macPumpTimer(this, ID_FSWATCHER_MAC_PUMP)
 #endif
 {
+	m_rootCheck->owner = this;
 }
 
 CSharedDirWatcher::~CSharedDirWatcher()
 {
+	{
+		std::lock_guard<std::mutex> lock(m_rootCheck->lock);
+		m_rootCheck->owner = nullptr;
+	}
 	StopTimers();
 	// Synchronous here, unlike Disable(): a CallAfter queued on a handler that is being
 	// destroyed is purged along with it, so a deferred delete would never run -- leaking the
@@ -163,6 +186,9 @@ void CSharedDirWatcher::StopTimers()
 	if (m_debounceTimer.IsRunning()) {
 		m_debounceTimer.Stop();
 	}
+	if (m_missingRootTimer.IsRunning()) {
+		m_missingRootTimer.Stop();
+	}
 #ifdef __APPLE__
 	if (m_macPumpTimer.IsRunning()) {
 		m_macPumpTimer.Stop();
@@ -203,11 +229,16 @@ void CSharedDirWatcher::Disable()
 	// Drop the owner as part of the detach: a detached watcher outlives the call, and
 	// SetOwner(nullptr) points its owner back at itself, where nothing is bound, so everything
 	// it still emits goes nowhere.
+	DetachWatcher();
+	AddDebugLogLineN(logKnownFiles, "Shared-dir watcher disabled");
+}
+
+void CSharedDirWatcher::DetachWatcher()
+{
 	m_watcher->SetOwner(nullptr);
 	m_pendingDelete.push_back(m_watcher);
-	m_watcher = NULL;
+	m_watcher = nullptr;
 	CallAfter(&CSharedDirWatcher::ReapPendingWatchers);
-	AddDebugLogLineN(logKnownFiles, "Shared-dir watcher disabled");
 }
 
 void CSharedDirWatcher::Refresh()
@@ -219,7 +250,16 @@ void CSharedDirWatcher::Refresh()
 	// wxFileSystemWatcher::RemoveAll() drops every registration; we then re-Add everything from
 	// the current (possibly updated) shareddir_list. This is simpler than diffing old vs new
 	// path sets and is cheap given the typical list size (low hundreds at most).
-	m_watcher->RemoveAll();
+	if (m_watchesLost) {
+		// The kernel already dropped an unmounted volume's watches. Removing them would fail with
+		// a warning each, read as an overflow; a new watcher has none to remove.
+		m_watchesLost = false;
+		DetachWatcher();
+		m_watcher = new wxFileSystemWatcher();
+		m_watcher->SetOwner(this);
+	} else {
+		m_watcher->RemoveAll();
+	}
 	RegisterAllPaths();
 	// Cold-discovery is one-shot at Enable() only. Re-running it from Refresh() risks adding
 	// duplicate entries when a runtime RegisterNewSubdirectory wrote a path in one canonical
@@ -237,6 +277,24 @@ void CSharedDirWatcher::RegisterAllPaths()
 	// copied into Incoming manually (or by another tool) is only picked up the next time some
 	// unrelated CREATE event fires elsewhere in the shared tree (#741).
 	thePrefs::PathList shared = theApp->glob_prefs->shareddir_list;
+
+	m_missingRoots.clear();
+	m_missingRootTimer.Stop();
+	const auto noteIfMissing = [this](const CPath &root) {
+		if (root.IsOk() && !root.DirExists()) {
+			NoteMissingRoot(root);
+		}
+	};
+	noteIfMissing(thePrefs::GetIncomingDir());
+	for (unsigned int i = 1; i < theApp->glob_prefs->GetCatCount(); ++i) {
+		noteIfMissing(theApp->glob_prefs->GetCatPath(i));
+	}
+	for (const CPath &root : theApp->glob_prefs->shareddir_explicit_list) {
+		noteIfMissing(root);
+	}
+	for (const CPath &root : theApp->glob_prefs->shareddir_recursive_list) {
+		noteIfMissing(root);
+	}
 
 	auto append_unique = [&](const CPath &extra) {
 		if (!extra.IsOk()) {
@@ -408,6 +466,18 @@ void CSharedDirWatcher::OnFileSystemEvent(wxFileSystemWatcherEvent &event)
 		return;
 	}
 
+	// inotify sends this for every watch on an unmounted filesystem, whatever the mask, then
+	// drops them all: the files would stay listed and a remount would go unseen. A reload unshares
+	// them and puts the vanished roots on the missing list.
+	if (changeType & wxFSW_EVENT_UNMOUNT) {
+		m_watchesLost = true;
+		if (m_resyncReason != ResyncDroppedEvents) {
+			m_resyncReason = ResyncUnmount;
+		}
+		ScheduleProcessing();
+		return;
+	}
+
 	// Auto-share new subdirectories under a recursive share root. A user who shared /Music with
 	// all its subfolders gets new subdirs of /Music without revisiting the prefs dialog. A
 	// folder-only share never gains subdirs; RegisterNewSubdirectory checks this.
@@ -560,6 +630,9 @@ void CSharedDirWatcher::HandleDirRemoved(const wxString &path)
 	const CPath listed = *it;
 	m_sharedDirKeys.Remove(listed);
 	shared.erase(it);
+	if (IsConfiguredRoot(listed)) {
+		NoteMissingRoot(listed);
+	}
 	AddDebugLogLineN(logKnownFiles,
 		CFormat("Shared-dir watcher: dropped '%s' from shared set (directory removed)") % path);
 	// Its listed subdirs went with it, but Windows can skip their events on a nested delete, and
@@ -603,6 +676,87 @@ void CSharedDirWatcher::HandleDirRemoved(const wxString &path)
 		}
 	}
 #endif
+}
+
+void CSharedDirWatcher::NoteMissingRoot(const CPath &root)
+{
+	// Raw strings, not IsSameDir(): on Windows that resolves the path, which can block for the
+	// network timeout on a share whose server is off.
+	const wxString raw = root.GetRaw();
+	for (const CPath &known : m_missingRoots) {
+		if (known.GetRaw() == raw) {
+			return;
+		}
+	}
+	m_missingRoots.push_back(root);
+	AddDebugLogLineN(logKnownFiles, CFormat("Shared-dir watcher: shared folder '%s' is missing") % raw);
+	if (!m_missingRootTimer.IsRunning()) {
+		m_missingRootTimer.Start(kMissingRootCheckMs, wxTIMER_CONTINUOUS);
+	}
+}
+
+bool CSharedDirWatcher::IsConfiguredRoot(const CPath &dir) const
+{
+	const wxString raw = StripSeparators(dir.GetRaw(), wxString::trailing);
+	for (const auto *roots : { &theApp->glob_prefs->shareddir_explicit_list,
+		     &theApp->glob_prefs->shareddir_recursive_list }) {
+		for (const CPath &root : *roots) {
+			if (StripSeparators(root.GetRaw(), wxString::trailing) == raw) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+void CSharedDirWatcher::OnMissingRootTimer(wxTimerEvent &WXUNUSED(event))
+{
+	std::lock_guard<std::mutex> lock(m_rootCheck->lock);
+	// One check at a time: a stat on a network share whose server is off blocks for its
+	// timeout, and on a hard mount until the server returns.
+	if (m_rootCheck->running || m_missingRoots.empty()) {
+		return;
+	}
+	std::vector<wxString> paths;
+	for (const CPath &root : m_missingRoots) {
+		paths.emplace_back(root.GetRaw());
+	}
+	try {
+		std::thread([check = m_rootCheck, paths = std::move(paths)] {
+			wxString back;
+			for (const wxString &path : paths) {
+				if (CPath::DirExists(path)) {
+					back = path;
+					break;
+				}
+			}
+			std::lock_guard<std::mutex> lock(check->lock);
+			check->running = false;
+			// CallAfter() may be called from any thread; a call still queued when the owner is
+			// destroyed is dropped with it.
+			if (!back.IsEmpty() && check->owner) {
+				check->owner->CallAfter(&CSharedDirWatcher::OnMissingRootBack, back);
+			}
+		}).detach();
+		m_rootCheck->running = true;
+	} catch (const std::system_error &error) {
+		AddDebugLogLineN(logKnownFiles,
+			CFormat("Shared-dir watcher: cannot start the missing-folder check: %s") %
+				wxString::FromUTF8(error.what()));
+	}
+}
+
+void CSharedDirWatcher::OnMissingRootBack(const wxString &root)
+{
+	if (!m_watcher || m_missingRoots.empty()) {
+		return;
+	}
+	AddDebugLogLineN(logKnownFiles,
+		CFormat("Shared-dir watcher: shared folder '%s' is back, reloading shares") % root);
+	// The reload's Refresh() watches it and lists whatever is still missing.
+	m_missingRoots.clear();
+	m_missingRootTimer.Stop();
+	m_parent->RequestReload();
 }
 
 void CSharedDirWatcher::ScanNewSubdirRace(const CPath &parent)
@@ -778,6 +932,9 @@ void CSharedDirWatcher::FlushPendingEvents()
 					    "since last run, rescanning shares",
 					    m_coldDiscoveredDirs)) %
 				    m_coldDiscoveredDirs);
+		} else if (m_resyncReason == ResyncUnmount) {
+			AddLogLineN(
+				_("Shared-dir watcher: a shared volume was unmounted, rescanning shares"));
 		} else {
 			AddLogLineC(_("Shared-dir watcher: events dropped by backend, "
 				      "forcing a full shared-files reload to resync"));
