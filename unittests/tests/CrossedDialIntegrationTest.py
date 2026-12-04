@@ -197,7 +197,7 @@ class PunchServer:
                 if opcode == OP_LOGINREQUEST:
                     tcp_port = struct.unpack_from('<H', body, 20)[0]
                     session = Session(peer, self.lowids[tcp_port], body)
-                    ip = int.from_bytes(socket.inet_aton(session.ip), 'little')
+                    ip = int.from_bytes(socket.inet_aton(self.reported_ip(session)), 'little')
                     # ID, flags, aux port, reported IP, obfuscation port, the port we see.
                     session.send(OP_IDCHANGE, struct.pack('<6I', session.lowid, self.ID_FLAGS, 0, ip, 0, tcp_port))
                     with self.lock:
@@ -215,6 +215,10 @@ class PunchServer:
                     self.punch(session, *struct.unpack_from('<IH', body))
         except (EOFError, OSError):
             pass
+
+    def reported_ip(self, session):
+        """The IP that OP_IDCHANGE gives the daemon."""
+        return session.ip
 
     def other(self, session):
         with self.lock:

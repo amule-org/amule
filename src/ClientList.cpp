@@ -45,7 +45,7 @@
 #include <algorithm>
 #include <cstring>
 #ifdef AMULE_NAT_TRAVERSAL
-#include "NatCallback.h" // Needed for verified callback failure clearing
+#include "NatCallback.h" // Needed for ShouldClearCallbackFailureAfterHello
 #endif
 #include "DownloadQueue.h"  // Needed for CDownloadQueue
 #include "UploadQueue.h"    // Needed for CUploadQueue
@@ -469,37 +469,26 @@ bool CClientList::AttachToAlreadyKnown(
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 		if (outgoingSynCandidate != nullptr && outgoingSynCandidate != found_client &&
 			outgoingSynCandidate != tocheck) {
+			// Matched against the hello, which tocheck holds: found_client has not read it yet.
 			bool candidateMatchesHello = false;
-#if defined(ENABLE_NAT_TRAVERSAL)
-			if (outgoingSynCandidate->IsNatCallbackDial()) {
-				const NatCallback::CallbackFailureKey failureKey =
-					outgoingSynCandidate->GetNatCallbackFailureKey();
-				candidateMatchesHello = NatCallback::ShouldClearCallbackFailureAfterHello(
-					failureKey, found_client->GetUserIDHybrid());
-				if (candidateMatchesHello) {
-					NatCallback::ClearCallbackFailureAfterHello(failureKey,
-						found_client->GetUserIDHybrid(),
-						[this](const NatCallback::CallbackFailureKey &key) {
-							if (theApp->clientudp != nullptr) {
-								theApp->clientudp->ClearNatCallbackFailure(
-									key);
-							}
-						});
-					NatCallback::CallbackFailureKey ignoredKey{};
-					bool ignoredOwnRequest = false;
-					outgoingSynCandidate->TakeNatCallbackRequestOnFailure(
-						ignoredKey, ignoredOwnRequest);
-				}
-			}
+#ifdef AMULE_NAT_TRAVERSAL
+			candidateMatchesHello = outgoingSynCandidate->IsNatCallbackDial() &&
+						NatCallback::ShouldClearCallbackFailureAfterHello(
+							outgoingSynCandidate->GetNatCallbackFailureKey(),
+							tocheck->GetUserIDHybrid());
 #endif
 			if (!candidateMatchesHello && outgoingSynCandidate->HasValidHash() &&
-				found_client->HasValidHash()) {
+				tocheck->HasValidHash()) {
 				candidateMatchesHello =
 					std::memcmp(outgoingSynCandidate->GetUserHash().GetHash(),
-						found_client->GetUserHash().GetHash(),
+						tocheck->GetUserHash().GetHash(),
 						16) == 0;
 			}
 			if (candidateMatchesHello) {
+#ifdef AMULE_NAT_TRAVERSAL
+				// The hello ends that dial as it would on the dial's own stream.
+				outgoingSynCandidate->EndNatTDialOnHello(tocheck->GetUserIDHybrid());
+#endif
 				// The peer may hold its client on our dial: see AbandonAfterTieBreak().
 				if (CClientTCPSocket *dial = outgoingSynCandidate->GetSocket()) {
 					dial->AbandonAfterTieBreak();
