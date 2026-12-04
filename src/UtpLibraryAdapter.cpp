@@ -282,10 +282,7 @@ public:
 		// handshake or a stream on a nearby port would let one forged SYN from that port claim it.
 		const bool fromRegisteredEndpoint = m_socketsAtEndpoint.count(observed) != 0;
 		if (header.has_value() && header->type == kUtpTypeReset) {
-			const auto sent = m_sentTo.find(observed);
-			unproven = sent == m_sentTo.end() ||
-				   !IsPlausibleUtpReset(
-					   *header, sent->second.hasSent, sent->second.lastSequenceNumber);
+			unproven = !AnswersOurSend(observed, *header);
 		}
 		const auto translation = m_remapInputs.find(observed);
 		if (translation != m_remapInputs.end()) {
@@ -462,8 +459,6 @@ private:
 	//! there, which the reply has to acknowledge.
 	struct SSentToEndpoint
 	{
-		bool hasSent = false;
-		std::uint16_t lastSequenceNumber = 0;
 		bool hasSyn = false;
 		std::uint16_t synSequenceNumber = 0;
 		//! Set when we sent ST_DATA there, which is what marks this side as the uploader for the
@@ -488,6 +483,8 @@ private:
 	//! stream came from.
 	struct SPeerStreamState : SUtpPeerStreamFacts
 	{
+		//! Whether lastSentSequenceNumber holds a frame this socket sent.
+		bool hasSent = false;
 		std::uint16_t abandonedPort = 0;
 		std::uint64_t abandonedAtMs = 0;
 		//! Whether this stream has received ST_DATA, when, and when it was last probed.
@@ -680,28 +677,33 @@ private:
 			std::chrono::duration_cast<std::chrono::milliseconds>(sinceEpoch).count());
 	}
 
-	//! Remembers what we last put on the wire to one destination. UTP_SENDTO carries no socket
-	//! (utp_call_sendto(ctx, NULL, ...), utp_internal.cpp:709), so the destination is the only key
-	//! available; a move requires exactly one connected stream on that address, which makes it
-	//! unambiguous.
-	void NoteSentHeader(uint32_t ip, uint16_t port, const uint8_t *payload, size_t length)
+	//! Remembers what we last put on the wire. The last number is kept per socket: two streams to one
+	//! peer, as a simultaneous open leaves, number their frames from unrelated starts. The rest is
+	//! kept per destination.
+	void NoteSentHeader(
+		utp_socket *socket, uint32_t ip, uint16_t port, const uint8_t *payload, size_t length)
 	{
 		const std::optional<SUtpMoveHeader> header = ReadUtpWireHeader(payload, length);
 		if (!header.has_value() || header->type == kUtpTypeReset) {
 			return;
 		}
+		if (socket != nullptr) {
+			SPeerStreamState &state = m_peerStreams[socket];
+			// Only forwards: a resend carries an older number, and letting it lower the mark
+			// would refuse the ack that actually arrives for the newer frame.
+			if (!state.hasSent ||
+				IsUtpSeqAhead(header->sequenceNumber, state.lastSentSequenceNumber)) {
+				state.lastSentSequenceNumber = header->sequenceNumber;
+			}
+			state.hasSent = true;
+		}
 		const Endpoint destination{ ip, port };
 		if (m_sentTo.find(destination) == m_sentTo.end() && m_sentTo.size() >= kMaxSentEndpoints) {
-			// Forgetting a destination only ever refuses a move, so the oldest-by-address goes.
+			// Forgetting a destination only ever refuses a remap or a probe, so the
+			// oldest-by-address goes.
 			m_sentTo.erase(m_sentTo.begin());
 		}
 		SSentToEndpoint &sent = m_sentTo[destination];
-		// Only forwards: a resend carries an older number, and letting it lower the mark would refuse
-		// the ack that actually arrives for the newer frame.
-		if (!sent.hasSent || IsUtpSeqAhead(header->sequenceNumber, sent.lastSequenceNumber)) {
-			sent.lastSequenceNumber = header->sequenceNumber;
-		}
-		sent.hasSent = true;
 		if (header->type == kUtpTypeData) {
 			sent.sentData = true;
 			sent.lastDataMs = NowMs();
@@ -766,26 +768,32 @@ private:
 		}
 	}
 
-	//! What the move decision may rely on for this socket, complete or not at all: a missing send
-	//! record or a stream we never saw a frame on both refuse the move.
+	//! What the move decision may rely on for this socket, complete or not at all: a stream that sent
+	//! nothing or that we never saw a frame on refuses the move.
 	SUtpPeerStreamFacts MoveFactsFor(utp_socket *socket) const
 	{
-		SUtpPeerStreamFacts facts;
 		const auto state = m_peerStreams.find(socket);
-		const auto endpoint = m_endpoints.find(socket);
-		if (state == m_peerStreams.end() || endpoint == m_endpoints.end() || !state->second.known) {
-			return facts;
+		if (state == m_peerStreams.end() || !state->second.known || !state->second.hasSent) {
+			return {};
 		}
-		const auto sent = m_sentTo.find(endpoint->second);
-		if (sent == m_sentTo.end() || !sent->second.hasSent) {
-			return facts;
+		return static_cast<const SUtpPeerStreamFacts &>(state->second);
+	}
+
+	//! Whether a reset answers a frame that one of our sockets on its source endpoint sent. Each
+	//! socket is checked against its own last number, so a dial and a stream on one peer cannot
+	//! refuse each other's reset.
+	bool AnswersOurSend(const Endpoint &source, const SUtpMoveHeader &reset) const
+	{
+		const auto at = m_socketsAtEndpoint.find(source);
+		if (at == m_socketsAtEndpoint.end()) {
+			return false;
 		}
-		facts.known = true;
-		facts.connectionId = state->second.connectionId;
-		facts.peerSequenceNumber = state->second.peerSequenceNumber;
-		facts.peerAcknowledgeNumber = state->second.peerAcknowledgeNumber;
-		facts.lastSentSequenceNumber = sent->second.lastSequenceNumber;
-		return facts;
+		return std::any_of(at->second.begin(), at->second.end(), [&](utp_socket *socket) {
+			const auto state = m_peerStreams.find(socket);
+			return state != m_peerStreams.end() &&
+			       IsPlausibleUtpReset(
+				       reset, state->second.hasSent, state->second.lastSentSequenceNumber);
+		});
 	}
 
 	//! Whether this frame acknowledges the SYN this candidate sent. The acceptor copies the SYN's
@@ -900,7 +908,7 @@ private:
 			userHash = self.m_ingressKey;
 		}
 		// After the translation, so the record follows where the packet actually went.
-		self.NoteSentHeader(ip, port, args->buf, args->len);
+		self.NoteSentHeader(socket, ip, port, args->buf, args->len);
 		self.m_sink->SendUtpDatagram(args->buf, args->len, ip, port, encrypt, userHash);
 		return 0;
 	}
@@ -1216,16 +1224,13 @@ private:
 	std::uint64_t m_nowMs = 0;
 	//! Bounds how often a connected stream may follow a NAT source-port change.
 	CNatPortMoveLimiter m_repointLimiter;
-	//! What each stream's peer last told us: its connection id and sequence numbers, learned from
-	//! frames on that socket's own tuple. lastSentSequenceNumber is filled from m_sentTo when a move
-	//! is decided, not stored here.
+	//! What each stream's peer last told us, its connection id and sequence numbers, learned from
+	//! frames on that socket's own tuple; and the last number the socket itself sent.
 	std::map<utp_socket *, SPeerStreamState> m_peerStreams;
 	//! Which sockets hold an endpoint, so a claimed frame is attributed without scanning every
 	//! stream. Bounded by the live sockets and pruned wherever m_endpoints is.
 	std::map<Endpoint, std::vector<utp_socket *>> m_socketsAtEndpoint;
-	//! What we last sent to one destination. UTP_SENDTO has no socket (utp_internal.cpp:709), so this
-	//! is keyed by where the packet went; a move requires exactly one connected stream on that
-	//! address.
+	//! The SYN and the data we last sent to one destination, keyed by where the packet went.
 	std::map<Endpoint, SSentToEndpoint> m_sentTo;
 	static constexpr std::size_t kMaxSentEndpoints = 512;
 	// Sockets refused before a transport existed, closed once libutp has

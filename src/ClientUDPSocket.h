@@ -470,6 +470,8 @@ private:
 	// a peer we have no socket for are different problems, and sharing a
 	// throttle would let a flood of one hide the other entirely.
 	CFrameLogThrottle m_utpMalformedFrameLog{ 60 * 1000 };
+	// Frames the uTP adapter refused as unproven, such as a reset that answers nothing we sent.
+	CFrameLogThrottle m_utpUnprovenFrameLog{ 60 * 1000 };
 
 	/**
 	 * A NAT-T packet to a peer, taking ownership: obfuscated with @a cryptHash, the peer's user hash
