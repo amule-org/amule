@@ -16,7 +16,9 @@
 
 #include "SharedDirWatcher.h"
 
+#include <algorithm>
 #include <cstdlib> // realpath, free
+#include <map>
 #include <set>
 #include <utility>
 #include <vector>
@@ -115,6 +117,8 @@ CSharedDirWatcher::~CSharedDirWatcher()
 
 void CSharedDirWatcher::Enable()
 {
+	// Before the early return: an EC prefs apply rewrites shareddir_list, then calls this.
+	m_sharedDirKeysValid = false;
 	if (m_watcher) {
 		return;
 	}
@@ -208,6 +212,7 @@ void CSharedDirWatcher::Disable()
 
 void CSharedDirWatcher::Refresh()
 {
+	m_sharedDirKeysValid = false;
 	if (!m_watcher) {
 		return;
 	}
@@ -465,14 +470,12 @@ void CSharedDirWatcher::RegisterNewSubdirectory(const wxString &path)
 
 	// Skip if already on the list (defensive -- duplicate inotify
 	// events for the same mkdir are possible).
-	thePrefs::PathList &shared = theApp->glob_prefs->shareddir_list;
-	for (size_t i = 0; i < shared.size(); ++i) {
-		if (shared[i].IsSameDir(p)) {
-			return;
-		}
+	if (SharedDirKeys().Contains(p)) {
+		return;
 	}
 
-	shared.push_back(p);
+	theApp->glob_prefs->shareddir_list.push_back(p);
+	m_sharedDirKeys.Add(p);
 
 #ifndef __WXOSX__
 	// Linux/BSD/Windows: explicitly register the new subdir so events for its own contents are
@@ -514,19 +517,18 @@ bool CSharedDirWatcher::IsInExcludedFolder(const wxString &filePath) const
 		       CPreferences::IsInExcludedFolder(m_resolvedRecursiveRoots, dir));
 }
 
-bool CSharedDirWatcher::IsInSharedSet(const wxString &path) const
+const CDirKeySet &CSharedDirWatcher::SharedDirKeys()
 {
-	CPath p(path);
-	if (!p.IsOk()) {
-		return false;
+	if (!m_sharedDirKeysValid) {
+		m_sharedDirKeys.Assign(theApp->glob_prefs->shareddir_list);
+		m_sharedDirKeysValid = true;
 	}
-	const thePrefs::PathList &shared = theApp->glob_prefs->shareddir_list;
-	for (size_t i = 0; i < shared.size(); ++i) {
-		if (shared[i].IsSameDir(p)) {
-			return true;
-		}
-	}
-	return false;
+	return m_sharedDirKeys;
+}
+
+bool CSharedDirWatcher::IsInSharedSet(const wxString &path)
+{
+	return SharedDirKeys().Contains(CPath(path));
 }
 
 void CSharedDirWatcher::HandleDirRemoved(const wxString &path)
@@ -537,35 +539,67 @@ void CSharedDirWatcher::HandleDirRemoved(const wxString &path)
 	// Drop it from the runtime union so scans stop chasing a dead path. Leave the user's
 	// explicit/recursive config alone -- the union is recomputed from it on reload anyway.
 	const CPath gone(path);
-	if (!gone.IsOk()) {
+	if (!SharedDirKeys().Contains(gone)) {
 		return;
 	}
 	thePrefs::PathList &shared = theApp->glob_prefs->shareddir_list;
-	auto it = shared.begin();
-	while (it != shared.end() && !it->IsSameDir(gone)) {
-		++it;
+	// The event usually names the directory as listed, give or take a trailing separator (FSEvents
+	// adds one); IsSameDir() would normalise every entry.
+	const wxString raw = StripSeparators(gone.GetRaw(), wxString::trailing);
+	auto it = std::find_if(shared.begin(), shared.end(), [&raw](const CPath &dir) {
+		return StripSeparators(dir.GetRaw(), wxString::trailing) == raw;
+	});
+	if (it == shared.end()) {
+		it = std::find_if(shared.begin(), shared.end(), [&gone](const CPath &dir) {
+			return dir.IsSameDir(gone);
+		});
 	}
 	if (it == shared.end()) {
 		return;
 	}
+	const CPath listed = *it;
+	m_sharedDirKeys.Remove(listed);
 	shared.erase(it);
 	AddDebugLogLineN(logKnownFiles,
 		CFormat("Shared-dir watcher: dropped '%s' from shared set (directory removed)") % path);
+	// Its listed subdirs went with it, but Windows can skip their events on a nested delete, and
+	// a rename sends none. Left listed, a subdir made again at its path looks known and gets no
+	// watch. Left watched (inotify, after a rename), the moved subdir cannot be watched at its
+	// new path.
+	const std::vector<CPath> subdirs = m_sharedDirKeys.EraseSubdirs(shared, gone);
+	for (const CPath &dir : subdirs) {
+		AddDebugLogLineN(logKnownFiles,
+			CFormat("Shared-dir watcher: dropped '%s' from shared set (directory removed)") %
+				dir.GetRaw());
+	}
 
 #ifndef __WXOSX__
-	// Remove its per-subdir watch (macOS covers the whole tree via FSEvents). Only if wx still
-	// tracks it: when a directory vanishes the OS drops the inotify watch on its own (a
-	// cross-filesystem move is a delete, firing IN_IGNORED), so the path is no longer in the
-	// watcher's map. Calling Remove() on an untracked path trips wx's `it != m_watches.end()`
-	// assertion and aborts amuled (issue #458). A same-filesystem rename keeps the inode watch
-	// under the old key, so the guarded Remove() still cleans that up. GetWatchedPaths() reports
-	// the exact key Remove() looks up.
+	// Remove the per-subdir watches of it and its subdirs (macOS covers the whole tree via
+	// FSEvents). Only where wx still tracks one: when a directory vanishes the OS drops the
+	// inotify watch on its own (a cross-filesystem move is a delete, firing IN_IGNORED), so the
+	// path is no longer in the watcher's map. Calling Remove() on an untracked path trips wx's
+	// `it != m_watches.end()` assertion and aborts amuled (issue #458). A same-filesystem rename
+	// keeps the inode watch under the old key, so the guarded Remove() still cleans that up.
+	// GetWatchedPaths() reports wx's keys, GetAbsolutePath() of each path added. The folder was
+	// added as listed, which the event may spell differently, so both are tried.
 	if (m_watcher) {
-		const wxFileName dir = wxFileName::DirName(path);
+		std::map<wxString, wxFileName> dirs;
+		const auto addDir = [&dirs](const wxString &raw) {
+			const wxFileName dir = wxFileName::DirName(raw);
+			dirs.emplace(dir.GetAbsolutePath(), dir);
+		};
+		addDir(path);
+		addDir(listed.GetRaw());
+		for (const CPath &sub : subdirs) {
+			addDir(sub.GetRaw());
+		}
 		wxArrayString watched;
 		m_watcher->GetWatchedPaths(&watched);
-		if (watched.Index(dir.GetFullPath()) != wxNOT_FOUND) {
-			m_watcher->Remove(dir);
+		for (const wxString &key : watched) {
+			const auto found = dirs.find(key);
+			if (found != dirs.end()) {
+				m_watcher->Remove(found->second);
+			}
 		}
 	}
 #endif
@@ -669,6 +703,7 @@ void CSharedDirWatcher::ColdDiscoverSubdirs()
 		AddDebugLogLineN(logKnownFiles,
 			CFormat("Shared-dir watcher: cold-discovered subdir %s") % sub.GetRaw());
 	}
+	m_sharedDirKeysValid = false;
 
 	AddDebugLogLineN(logKnownFiles,
 		CFormat("Shared-dir watcher: cold discovery added %u subdir(s)") %
