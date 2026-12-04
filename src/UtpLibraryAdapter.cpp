@@ -483,8 +483,11 @@ private:
 	//! stream came from.
 	struct SPeerStreamState : SUtpPeerStreamFacts
 	{
-		//! Whether lastSentSequenceNumber holds a frame this socket sent.
+		//! Whether this socket has sent a frame, which sets lastSentSequenceNumber and both ids.
 		bool hasSent = false;
+		//! The connection ids libutp gave this socket, so a reset can be matched to it.
+		std::uint16_t ownReceiveId = 0;
+		std::uint16_t ownSendId = 0;
 		std::uint16_t abandonedPort = 0;
 		std::uint64_t abandonedAtMs = 0;
 		//! Whether this stream has received ST_DATA, when, and when it was last probed.
@@ -689,6 +692,17 @@ private:
 		}
 		if (socket != nullptr) {
 			SPeerStreamState &state = m_peerStreams[socket];
+			const auto connectionId = static_cast<std::uint16_t>(header->connectionId);
+			// A dial's first frame is its SYN, which carries the id it receives on; it sends with
+			// the next one (utp_internal.cpp:2737, :2775). An accepted socket's first frame is
+			// its SYN-ACK, with the id it sends with; it receives on the next one (:2978).
+			if (header->type == kUtpTypeSyn) {
+				state.ownReceiveId = connectionId;
+				state.ownSendId = static_cast<std::uint16_t>(connectionId + 1);
+			} else if (!state.hasSent) {
+				state.ownSendId = connectionId;
+				state.ownReceiveId = static_cast<std::uint16_t>(connectionId + 1);
+			}
 			// Only forwards: a resend carries an older number, and letting it lower the mark
 			// would refuse the ack that actually arrives for the newer frame.
 			if (!state.hasSent ||
@@ -779,21 +793,30 @@ private:
 		return static_cast<const SUtpPeerStreamFacts &>(state->second);
 	}
 
-	//! Whether a reset answers a frame that one of our sockets on its source endpoint sent. Each
-	//! socket is checked against its own last number, so a dial and a stream on one peer cannot
-	//! refuse each other's reset.
+	//! Whether a reset answers a frame of the socket it names. libutp applies a reset to the socket
+	//! that receives on its connection id, else to the one that sends with it (LookupAdjacent(),
+	//! utp_internal.cpp:2807-2823), so its ack is checked against that socket's own last number.
 	bool AnswersOurSend(const Endpoint &source, const SUtpMoveHeader &reset) const
 	{
 		const auto at = m_socketsAtEndpoint.find(source);
 		if (at == m_socketsAtEndpoint.end()) {
 			return false;
 		}
-		return std::any_of(at->second.begin(), at->second.end(), [&](utp_socket *socket) {
+		const SPeerStreamState *named = nullptr;
+		for (utp_socket *socket : at->second) {
 			const auto state = m_peerStreams.find(socket);
-			return state != m_peerStreams.end() &&
-			       IsPlausibleUtpReset(
-				       reset, state->second.hasSent, state->second.lastSentSequenceNumber);
-		});
+			if (state == m_peerStreams.end() || !state->second.hasSent) {
+				continue;
+			}
+			if (state->second.ownReceiveId == reset.connectionId) {
+				named = &state->second;
+				break;
+			}
+			if (named == nullptr && state->second.ownSendId == reset.connectionId) {
+				named = &state->second;
+			}
+		}
+		return named != nullptr && IsPlausibleUtpReset(reset, true, named->lastSentSequenceNumber);
 	}
 
 	//! Whether this frame acknowledges the SYN this candidate sent. The acceptor copies the SYN's
@@ -1194,8 +1217,11 @@ private:
 		if (found == m_endpoints.end()) {
 			return;
 		}
-		m_sentTo.erase(found->second);
 		UnindexSocket(socket, found->second);
+		// The record belongs to the destination: another socket there still uses it.
+		if (m_socketsAtEndpoint.count(found->second) == 0) {
+			m_sentTo.erase(found->second);
+		}
 		m_peers.Remove(found->second.first, found->second.second);
 		m_endpoints.erase(found);
 	}
