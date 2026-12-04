@@ -246,7 +246,7 @@ public:
 	/// As TryToContact, reduced to the historical answer: false means the client was deleted
 	/// (or Connect() declined to start) and must not be touched again.
 	bool TryToConnect(bool bIgnoreMaxCon = false);
-	//! Called when an in-flight QUIC dial fails; resumes the normal policy without another QUIC probe.
+	//! An in-flight QUIC dial failed. Only a NAT-T dial uses QUIC: it goes on over uTP, or ends.
 	void QuicDialFailed();
 	bool Connect();
 #ifdef ENABLE_NAT_TRAVERSAL
@@ -268,8 +268,12 @@ public:
 	//! A CAPS answer shows that the peer has QUIC but no uTP: drops our unanswered uTP dial for QUIC.
 	void MoveUtpDialToQuic();
 #endif
-	//! Records a failed NAT callback dial: its cooldown, and the reverse request it owes.
-	void RecordNatCallbackDialFailure();
+	//! A hello, with @a helloUserId, ends this client's NAT-T dial: the client is an ordinary one
+	//! from then on. Whether it was a rendezvous dial.
+	bool EndNatTDialOnHello(uint32 helloUserId);
+	//! The NAT-T dial failed. A NAT callback dial records its cooldown and the reverse request it
+	//! owes.
+	void EndNatTDialOnFailure();
 #endif
 	void ConnectionEstablished();
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
@@ -1464,9 +1468,6 @@ private:
 	uint64 m_dwLastAskedTime;
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 	bool m_fileRequestLostToSocketSwap = false;
-#endif
-#ifdef AMULE_QUIC_TRANSPORT
-	bool m_skipQuicDial = false;
 #endif
 #ifdef AMULE_NAT_TRAVERSAL
 #ifdef AMULE_UTP_TRANSPORT

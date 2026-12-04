@@ -596,7 +596,9 @@ dropped:
   upload slot to that peer too), and the file request is sent again on the kept stream from
   `DS_CONNECTED` and `DS_ONQUEUE`. The hash order decides only between two connected streams: a
   dial still in its handshake loses to the stream that brought the `OP_HELLO`, since the peer may
-  never answer it (eMuleQt has no uTP). No TCP fallback is available between two LowID peers;
+  never answer it (eMuleQt has no uTP). Whichever stream brings it, that hello ends the dial, as
+  an `OP_HELLOANSWER` on our own stream does: the client is an ordinary one from then on, and a NAT
+  callback's rendezvous is complete. No TCP fallback is available between two LowID peers;
 - a failed punch: ed2k-server also runs the NAT callback, which can work where the punch does
   not, since the source dials us. So a source moves on to the
   [NAT callback](#nat-callback-eserver-1715) once per punch

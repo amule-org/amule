@@ -1771,33 +1771,21 @@ bool CUpDownClient::Disconnected(const wxString &strReason, bool bFromSocket)
 
 void CUpDownClient::QuicDialFailed()
 {
-	// Temporary clients created for server-vouched LowID rendezvous have no TCP fallback: the dial
-	// goes on over uTP if that is still untried, or ends.
 #ifdef AMULE_NAT_TRAVERSAL
-	if ((IsRendezvousDial() || IsNatCallbackDial()) && !HasBeenDeleted()) {
-#ifdef AMULE_QUIC_TRANSPORT
-		m_natTQuicTried = true;
-#endif
-		// A refused hand-off: another stream reached this client first, and it stays.
-		if (m_socket != nullptr && m_socket->IsOk()) {
-			return;
-		}
-		if (!TryNatTDial()) {
-			EndNatTDial("NAT-T dial failed over every transport");
-		}
+	// A hello on another stream ended the dial (EndNatTDialOnHello()). A refused hand-off means
+	// that stream still holds this client.
+	if (HasBeenDeleted() || !(IsRendezvousDial() || IsNatCallbackDial()) ||
+		(m_socket != nullptr && m_socket->IsOk())) {
 		return;
 	}
-#endif
-
-	// QUIC is opportunistic. The failure callback is delivered by the UDP event loop, so resume
-	// the ordinary contact policy here. Consume the QUIC choice before re-entry: otherwise the
-	// fallback can immediately select the same failed transport again.
+	// Temporary clients created for server-vouched LowID rendezvous have no TCP fallback: the dial
+	// goes on over uTP if that is still untried, or ends.
 #ifdef AMULE_QUIC_TRANSPORT
-	m_skipQuicDial = true;
+	m_natTQuicTried = true;
 #endif
-	TryToContact(true);
-#ifdef AMULE_QUIC_TRANSPORT
-	m_skipQuicDial = false;
+	if (!TryNatTDial()) {
+		EndNatTDial("NAT-T dial failed over every transport");
+	}
 #endif
 }
 
@@ -3332,7 +3320,7 @@ bool CUpDownClient::TryNatTDial()
 	}
 	for (;;) {
 #ifdef AMULE_QUIC_TRANSPORT
-		const bool quicTried = m_natTQuicTried || m_skipQuicDial;
+		const bool quicTried = m_natTQuicTried;
 #else
 		const bool quicTried = true;
 #endif
@@ -3491,8 +3479,28 @@ void CUpDownClient::MoveUtpDialToQuic()
 }
 #endif
 
-void CUpDownClient::RecordNatCallbackDialFailure()
+bool CUpDownClient::EndNatTDialOnHello(uint32 helloUserId)
 {
+	if (IsNatCallbackDial()) {
+		const NatCallback::CallbackFailureKey failureKey = GetNatCallbackFailureKey();
+		NatCallback::ClearCallbackFailureAfterHello(
+			failureKey, helloUserId, [](const NatCallback::CallbackFailureKey &key) {
+				if (theApp->clientudp != nullptr) {
+					theApp->clientudp->ClearNatCallbackFailure(key);
+				}
+			});
+		CompleteNatCallbackDial();
+		if (theApp->clientudp != nullptr) {
+			theApp->clientudp->CompleteNatCallbackRendezvous(failureKey);
+		}
+	}
+	return TakeRendezvousDial();
+}
+
+void CUpDownClient::EndNatTDialOnFailure()
+{
+	// A dial client that a source list merge made a source outlives its dial.
+	TakeRendezvousDial();
 	NatCallback::CallbackFailureKey failureKey{};
 	bool answersOwnRequest = false;
 	if (!TakeNatCallbackRequestOnFailure(failureKey, answersOwnRequest)) {
@@ -3516,7 +3524,7 @@ void CUpDownClient::RecordNatCallbackDialFailure()
 
 void CUpDownClient::EndNatTDial(const wxString &reason)
 {
-	RecordNatCallbackDialFailure();
+	EndNatTDialOnFailure();
 	if (Disconnected(reason)) {
 		Safe_Delete();
 	}
