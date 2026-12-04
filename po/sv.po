@@ -8790,6 +8790,11 @@ msgstr[0] "Övervakare av delade mappar: %u ny underkatalog hittades sedan senas
 msgstr[1] "Övervakare av delade mappar: %u nya underkataloger hittades sedan senaste körningen; läser om delningar"
 
 #: src/SharedDirWatcher.cpp
+#, fuzzy
+msgid "Shared-dir watcher: a shared volume was unmounted, rescanning shares"
+msgstr "Övervakare av delade mappar: %u ny underkatalog hittades sedan senaste körningen; läser om delningar"
+
+#: src/SharedDirWatcher.cpp
 msgid "Shared-dir watcher: events dropped by backend, forcing a full shared-files reload to resync"
 msgstr ""
 

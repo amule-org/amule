@@ -8769,6 +8769,11 @@ msgstr[1] "Sledovač sdílené složky: %u nové podsložky nalezeny od posledn�
 msgstr[2] "Sledovač sdílené složky: %u nových podsložek nalezeno od posledního procházení, znovu prohledávám sdílení"
 
 #: src/SharedDirWatcher.cpp
+#, fuzzy
+msgid "Shared-dir watcher: a shared volume was unmounted, rescanning shares"
+msgstr "Sledovač sdílené složky: %u nová podsložka nalezena od posledního procházení, znovu prohledávám sdílení"
+
+#: src/SharedDirWatcher.cpp
 msgid "Shared-dir watcher: events dropped by backend, forcing a full shared-files reload to resync"
 msgstr "Sledovač sdílené složky: události zahozeny backendem, vynucuji celkové opětovné načtení sdílených souborů kvůli synchronizaci"
 

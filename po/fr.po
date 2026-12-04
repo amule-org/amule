@@ -8798,6 +8798,11 @@ msgstr[0] "Observateur de répertoire partagé : %u nouveau sous-répertoire tr
 msgstr[1] "Observateur de répertoire partagé : %u nouveaux sous-répertoires trouvés depuis la dernière exécution, nouvelle analyse des partages"
 
 #: src/SharedDirWatcher.cpp
+#, fuzzy
+msgid "Shared-dir watcher: a shared volume was unmounted, rescanning shares"
+msgstr "Observateur de répertoire partagé : %u nouveau sous-répertoire trouvé depuis la dernière exécution, nouvelle analyse des partages"
+
+#: src/SharedDirWatcher.cpp
 msgid "Shared-dir watcher: events dropped by backend, forcing a full shared-files reload to resync"
 msgstr "Observateur de répertoire partagé : des événements ont été perdus par le backend, ce qui force un rechargement complet des fichiers partagés pour resynchroniser"
 

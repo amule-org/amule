@@ -8801,6 +8801,11 @@ msgstr[1] "Наблюдатель общих папок: найдены %u но�
 msgstr[2] "Наблюдатель общих папок: найдено %u новых подпапок с момента последнего запуска, повторное сканирование"
 
 #: src/SharedDirWatcher.cpp
+#, fuzzy
+msgid "Shared-dir watcher: a shared volume was unmounted, rescanning shares"
+msgstr "Наблюдатель общих папок: найдена %u новая подпапка с момента последнего запуска, повторное сканирование"
+
+#: src/SharedDirWatcher.cpp
 msgid "Shared-dir watcher: events dropped by backend, forcing a full shared-files reload to resync"
 msgstr "Наблюдатель общих папок: бэкенд потерял события, принудительная полная переподгрузка общих файлов для синхронизации"
 

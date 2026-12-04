@@ -8704,6 +8704,11 @@ msgid_plural "Shared-dir watcher: %u new subdirectories found since last run, re
 msgstr[0] "分享資料夾監控：發現上次執行後新增的 %u 個子資料夾，正在重新掃描分享資料夾"
 
 #: src/SharedDirWatcher.cpp
+#, fuzzy
+msgid "Shared-dir watcher: a shared volume was unmounted, rescanning shares"
+msgstr "分享資料夾監控：發現上次執行後新增的 %u 個子資料夾，正在重新掃描分享資料夾"
+
+#: src/SharedDirWatcher.cpp
 msgid "Shared-dir watcher: events dropped by backend, forcing a full shared-files reload to resync"
 msgstr "分享資料夾監控：監控後端遺漏了事件，將重新載入所有分享檔案以重新同步"
 

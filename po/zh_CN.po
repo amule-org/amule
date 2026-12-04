@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-03 00:57+0000\n"
+"PO-Revision-Date: 2026-12-04 16:00+0000\n"
 "Last-Translator: Hosted Weblate user 54392 <hamburger2048@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/projects/amule/amule-application/zh_Hans/>\n"
 "Language: zh_CN\n"
@@ -2245,58 +2245,56 @@ msgid "Unknown or bad tempfile format."
 msgstr "未知或错误的临时文件格式。"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Off: IPv4 only"
-msgstr "仅 IPv4"
+msgstr "关：仅 IPv4"
 
 #: src/DataToText.cpp
 msgid "Off: a proxy is in use"
-msgstr ""
+msgstr "关：正在使用代理"
 
 #: src/DataToText.cpp
 msgid "Off: the listener does not accept IPv6"
-msgstr ""
+msgstr "关：监听程序不接受 IPv6"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "No global IPv6 address"
-msgstr "IP 地址:"
+msgstr "无全局 IPv6 地址"
 
 #: src/DataToText.cpp
 msgid "Not advertised: set to Never"
-msgstr ""
+msgstr "未通告：设为从不"
 
 #: src/DataToText.cpp
 msgid "Not advertised: peers see us from another prefix"
-msgstr ""
+msgstr "未通告：对等方从别的前缀看到我们"
 
 #: src/DataToText.cpp
 msgid "Not advertised: the server could not reach this address"
-msgstr ""
+msgstr "未通告：服务器连不上这个地址"
 
 #: src/DataToText.cpp
 msgid "Advertised: verified by the server"
-msgstr ""
+msgstr "已通告：由服务器验证"
 
 #: src/DataToText.cpp
 msgid "Advertised: verified by an incoming connection"
-msgstr ""
+msgstr "已通告：由传入连接验证"
 
 #: src/DataToText.cpp
 msgid "Waiting for the server's probe"
-msgstr ""
+msgstr "正等待服务器的探测"
 
 #: src/DataToText.cpp
 msgid "Not advertised: not verified yet"
-msgstr ""
+msgstr "未通告：尚未验证"
 
 #: src/DataToText.cpp
 msgid "Advertised (Always), but the server could not reach it"
-msgstr ""
+msgstr "已通告（始终），但服务器连不上它"
 
 #: src/DataToText.cpp
 msgid "Advertised: set to Always"
-msgstr ""
+msgstr "已通告：设为始终"
 
 #: src/DirectoryTreeCtrl.cpp
 msgid "This directory is part of a recursive share. To remove it, un-share or modify the recursive share root above it."
@@ -7642,11 +7640,19 @@ msgid ""
 "\n"
 "Downloads can get slower, most of all with a LowID. Turn it on?"
 msgstr ""
+"启用这个选项后，aMule 只连接到支持协议混淆的对等方和服务器。你会失去：\n"
+"\n"
+"- 传入和传出两个方向上每一个无法混淆流量的对等方;\n"
+"- aMule 无法学习混淆支持的来源，比如在其他服务器上发现的来源;\n"
+"- 不支持混淆的服务器;\n"
+"- 如果你的 TCP 和 UDP 端口都在防火墙后面：只有支持 NAT 穿越的对等方可以经 Kad over IPv4 连上你，如果这个 aMule 没有 NAT 穿越那么没有对等方能连上。\n"
+"- 无法混淆流量的对等方和服务器进行的 NAT 穿越\n"
+"\n"
+"下载速度可能变慢，最重要的是 LowID。要打开吗？"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Accept only obfuscated connections?"
-msgstr "仅接受模糊协议连接"
+msgstr "仅接受混淆连接？"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Temporary files"
@@ -8608,14 +8614,12 @@ msgid "Connected since:"
 msgstr "连接起始自："
 
 #: src/ServerWnd.cpp
-#, fuzzy
 msgid "IPv6 address:"
-msgstr "IP 地址:"
+msgstr "IPv6 地址："
 
 #: src/ServerWnd.cpp
-#, fuzzy
 msgid "IPv6 status:"
-msgstr "状态:"
+msgstr "IPv6 状态："
 
 #: src/ServerWnd.cpp
 msgid "Kademlia Status:"
@@ -8732,6 +8736,11 @@ msgid "Shared-dir watcher: %u new subdirectory found since last run, rescanning 
 msgid_plural "Shared-dir watcher: %u new subdirectories found since last run, rescanning shares"
 msgstr[0] "共享目录监视：上次运行以来找到了 %u 个新的子目录，正重新扫描分享"
 msgstr[1] "共享目录监视：上次运行以来找到了 %u 个新的子目录，正重新扫描分享"
+
+#: src/SharedDirWatcher.cpp
+#, fuzzy
+msgid "Shared-dir watcher: a shared volume was unmounted, rescanning shares"
+msgstr "共享目录监视：上次运行以来找到了 %u 个新的子目录，正重新扫描分享"
 
 #: src/SharedDirWatcher.cpp
 msgid "Shared-dir watcher: events dropped by backend, forcing a full shared-files reload to resync"

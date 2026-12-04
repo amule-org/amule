@@ -13,7 +13,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-03 11:51+0000\n"
+"PO-Revision-Date: 2026-12-04 16:00+0000\n"
 "Last-Translator: Watchman89 <watchman89@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Dutch <https://hosted.weblate.org/projects/amule/amule-application/nl/>\n"
 "Language: nl\n"
@@ -2243,9 +2243,8 @@ msgid "Unknown or bad tempfile format."
 msgstr "Onbekend of fout tempbestand formaat."
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Off: IPv4 only"
-msgstr "Alleen IPv4"
+msgstr "Uit: Alleen IPv4"
 
 #: src/DataToText.cpp
 msgid "Off: a proxy is in use"
@@ -2256,9 +2255,8 @@ msgid "Off: the listener does not accept IPv6"
 msgstr ""
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "No global IPv6 address"
-msgstr "IP-adres:"
+msgstr "Geen globaal IPv6-adres"
 
 #: src/DataToText.cpp
 msgid "Not advertised: set to Never"
@@ -8608,14 +8606,12 @@ msgid "Connected since:"
 msgstr "Verbonden sinds:"
 
 #: src/ServerWnd.cpp
-#, fuzzy
 msgid "IPv6 address:"
-msgstr "IP-adres:"
+msgstr "IPv6-adres:"
 
 #: src/ServerWnd.cpp
-#, fuzzy
 msgid "IPv6 status:"
-msgstr "Status:"
+msgstr "IPv6-status:"
 
 #: src/ServerWnd.cpp
 msgid "Kademlia Status:"
@@ -8732,6 +8728,11 @@ msgid "Shared-dir watcher: %u new subdirectory found since last run, rescanning 
 msgid_plural "Shared-dir watcher: %u new subdirectories found since last run, rescanning shares"
 msgstr[0] "Gedeelde-map wachter: %u nieuwe submap gevonden sinds laatste uitvoering, deelmappen worden opnieuw gescand"
 msgstr[1] "Gedeelde-map wachter: %u nieuwe submappen gevonden sinds laatste uitvoering, deelmappen worden opnieuw gescand"
+
+#: src/SharedDirWatcher.cpp
+#, fuzzy
+msgid "Shared-dir watcher: a shared volume was unmounted, rescanning shares"
+msgstr "Gedeelde-map wachter: %u nieuwe submap gevonden sinds laatste uitvoering, deelmappen worden opnieuw gescand"
 
 #: src/SharedDirWatcher.cpp
 msgid "Shared-dir watcher: events dropped by backend, forcing a full shared-files reload to resync"

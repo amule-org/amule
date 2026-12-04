@@ -22,7 +22,7 @@ msgstr ""
 "Project-Id-Version: aMule 2.3.3\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-03 18:09+0000\n"
+"PO-Revision-Date: 2026-12-04 16:00+0000\n"
 "Last-Translator: Got3nks <got3nks@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Italian <https://hosted.weblate.org/projects/amule/amule-application/it/>\n"
 "Language: it\n"
@@ -7652,11 +7652,19 @@ msgid ""
 "\n"
 "Downloads can get slower, most of all with a LowID. Turn it on?"
 msgstr ""
+"Con questa opzione aMule si collega solo ai peer e ai server che supportano l'offuscamento del protocollo. Perdi:\n"
+"\n"
+"- ogni peer che non può offuscare, in entrambe le direzioni;\n"
+"- le fonti di cui aMule non può conoscere il supporto all'offuscamento, come le fonti trovate su altri server;\n"
+"- i server che non supportano l'offuscamento;\n"
+"- se le tue porte TCP e UDP sono entrambe dietro un firewall: solo i peer con attraversamento NAT possono raggiungerti tramite Kad su IPv4, e nessuno se questo aMule non ha l'attraversamento NAT;\n"
+"- l'attraversamento NAT con i peer e i server che non possono offuscare.\n"
+"\n"
+"I download possono diventare più lenti, soprattutto con un ID basso. Attivarla?"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Accept only obfuscated connections?"
-msgstr "Accetta solo connessioni offuscate"
+msgstr "Accettare solo connessioni offuscate?"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Temporary files"
@@ -8741,6 +8749,11 @@ msgid "Shared-dir watcher: %u new subdirectory found since last run, rescanning 
 msgid_plural "Shared-dir watcher: %u new subdirectories found since last run, rescanning shares"
 msgstr[0] "Monitoraggio cartelle condivise: rilevata %u nuova sottocartella dall'ultima esecuzione, nuova scansione delle condivisioni"
 msgstr[1] "Monitoraggio cartelle condivise: rilevate %u nuove sottocartelle dall'ultima esecuzione, nuova scansione delle condivisioni"
+
+#: src/SharedDirWatcher.cpp
+#, fuzzy
+msgid "Shared-dir watcher: a shared volume was unmounted, rescanning shares"
+msgstr "Monitoraggio cartelle condivise: rilevata %u nuova sottocartella dall'ultima esecuzione, nuova scansione delle condivisioni"
 
 #: src/SharedDirWatcher.cpp
 msgid "Shared-dir watcher: events dropped by backend, forcing a full shared-files reload to resync"
