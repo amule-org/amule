@@ -1919,6 +1919,13 @@ void CClientList::CleanUpClientList()
 			if (pCurClient->GetSourceFrom() == SF_SOURCE_SEEDS &&
 				cur_tick - theStats::GetStartTime() < MIN2MS(10))
 				continue;
+#ifdef AMULE_NAT_TRAVERSAL
+			// A temporary NAT-T dial client has no socket during a QUIC handshake or CAPS wait.
+			// Its dial deletes it when no transport is left.
+			if (pCurClient->IsRendezvousDial() || pCurClient->IsNatCallbackDial()) {
+				continue;
+			}
+#endif
 			// A source keeps its request file while it waits in DS_NONE for its next ask.
 			if ((pCurClient->GetUploadState() == US_NONE ||
 				    (pCurClient->GetUploadState() == US_BANNED && !pCurClient->IsBanned())) &&
