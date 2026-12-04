@@ -713,7 +713,8 @@ void CSharedDirWatcher::OnMissingRootTimer(wxTimerEvent &WXUNUSED(event))
 {
 	std::lock_guard<std::mutex> lock(m_rootCheck->lock);
 	// One check at a time: a stat on a network share whose server is off blocks for its
-	// timeout, and on a hard mount until the server returns.
+	// timeout, and on a hard mount until the server returns. Nothing can cancel it, so such a
+	// check also holds up process exit; the main thread never waits for it.
 	if (m_rootCheck->running || m_missingRoots.empty()) {
 		return;
 	}
