@@ -3808,6 +3808,19 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
 						RESOURCE_LOCK private_ipv4_server_punch)
 			endforeach ()
+			# A hello ends a NAT-T dial, whichever stream brings it.
+			if (ENABLE_UTP)
+				foreach (dial_end hole_punch hello_on_dial nat_callback)
+					add_test (NAME NatTDialEndIntegrationTest-${dial_end}
+						COMMAND ${Python3_EXECUTABLE}
+							${CMAKE_CURRENT_SOURCE_DIR}/NatTDialEndIntegrationTest.py
+							$<TARGET_FILE:amuled> ${dial_end}
+					)
+					set_tests_properties (NatTDialEndIntegrationTest-${dial_end}
+						PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
+							RESOURCE_LOCK private_ipv4_server_punch)
+				endforeach ()
+			endif ()
 			if (ENABLE_QUIC)
 				foreach (rebinding uploader_moves downloader_moves)
 					add_test (NAME QuicRebindingIntegrationTest-${rebinding}
@@ -4567,9 +4580,12 @@ foreach (long_test IN ITEMS
 		set_tests_properties (${long_test_name} PROPERTIES COST ${long_test_seconds})
 	endif ()
 endforeach ()
-# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 460 s
+# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 490 s
 # in all, so each one's COST is the time left in that chain from its start: the chain starts first.
 foreach (chain_test IN ITEMS
+	NatTDialEndIntegrationTest-nat_callback:488
+	NatTDialEndIntegrationTest-hello_on_dial:477
+	NatTDialEndIntegrationTest-hole_punch:469
 	CrossedDialIntegrationTest-utp:462
 	CrossedDialIntegrationTest-quic:374
 	CrossedDialIntegrationTest-mixed:286

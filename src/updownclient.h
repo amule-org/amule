@@ -268,8 +268,12 @@ public:
 	//! A CAPS answer shows that the peer has QUIC but no uTP: drops our unanswered uTP dial for QUIC.
 	void MoveUtpDialToQuic();
 #endif
-	//! Records a failed NAT callback dial: its cooldown, and the reverse request it owes.
-	void RecordNatCallbackDialFailure();
+	//! A hello on a stream this client holds ends its NAT-T dial, and the client is an ordinary one
+	//! from then on. Whether it was a rendezvous dial.
+	bool EndNatTDialOnHello();
+	//! The NAT-T dial failed. A NAT callback dial records its cooldown and the reverse request it
+	//! owes.
+	void EndNatTDialOnFailure();
 #endif
 	void ConnectionEstablished();
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)

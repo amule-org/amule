@@ -27,7 +27,6 @@
 #include <algorithm>
 
 #ifdef ENABLE_NAT_TRAVERSAL
-#include "NatCallback.h"         // callback failure policy
 #include "NatTTransportPolicy.h" // Needed for NatTTransport::IsUnansweredUtpDial
 #endif
 
@@ -382,7 +381,7 @@ void CClientTCPSocket::Disconnect(const wxString &strReason)
 			return;
 		}
 #endif
-		m_client->RecordNatCallbackDialFailure();
+		m_client->EndNatTDialOnFailure();
 #endif
 		if (m_client->Disconnected(strReason, true)) {
 			// Safe_Delete() can be reached from Disconnected(), or anything else
@@ -449,25 +448,10 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 		theStats::AddDownOverheadOther(size);
 		m_client->ProcessHelloAnswer(buffer, size);
 #ifdef AMULE_NAT_TRAVERSAL
-		if (m_client->IsNatCallbackDial()) {
-			const NatCallback::CallbackFailureKey failureKey =
-				m_client->GetNatCallbackFailureKey();
-			NatCallback::ClearCallbackFailureAfterHello(failureKey,
-				m_client->GetUserIDHybrid(),
-				[this](const NatCallback::CallbackFailureKey &key) {
-					if (theApp->clientudp != nullptr) {
-						theApp->clientudp->ClearNatCallbackFailure(key);
-					}
-				});
-			m_client->CompleteNatCallbackDial();
-			if (theApp->clientudp != nullptr) {
-				theApp->clientudp->CompleteNatCallbackRendezvous(failureKey);
-			}
-		}
 		// The answer establishes identity for this server-vouched temporary dial: attach it to
 		// an already-known peer, as an incoming hello does, so any pending source request follows
 		// the verified peer onto this stream.
-		if (m_client->TakeRendezvousDial()) {
+		if (m_client->EndNatTDialOnHello()) {
 			CUpDownClient *const dialled = m_client;
 			bool senderDiscarded = false;
 			if (theApp->clientlist->AttachToAlreadyKnown(
@@ -477,6 +461,8 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 				}
 				if (m_client != dialled) {
 					m_client->ProcessHelloAnswer(buffer, size);
+					// Maybe another of our dials to this peer: this stream ends it.
+					m_client->EndNatTDialOnHello();
 				}
 			}
 		}
@@ -575,21 +561,8 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 		}
 
 #ifdef AMULE_NAT_TRAVERSAL
-		if (m_client->IsNatCallbackDial()) {
-			const NatCallback::CallbackFailureKey failureKey =
-				m_client->GetNatCallbackFailureKey();
-			NatCallback::ClearCallbackFailureAfterHello(failureKey,
-				m_client->GetUserIDHybrid(),
-				[this](const NatCallback::CallbackFailureKey &key) {
-					if (theApp->clientudp != nullptr) {
-						theApp->clientudp->ClearNatCallbackFailure(key);
-					}
-				});
-			m_client->CompleteNatCallbackDial();
-			if (theApp->clientudp != nullptr) {
-				theApp->clientudp->CompleteNatCallbackRendezvous(failureKey);
-			}
-		}
+		// A hello on our dial's own stream ends the dial, as OP_HELLOANSWER does.
+		m_client->EndNatTDialOnHello();
 #endif
 		wxASSERT(m_client);
 
@@ -604,6 +577,11 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 				return false;
 			}
 			bIsMuleHello = m_client->ProcessHelloPacket(buffer, size);
+#ifdef AMULE_NAT_TRAVERSAL
+			// It may be our dial to this peer, still in its handshake: the peer's own stream
+			// reached us first, and ends that dial.
+			m_client->EndNatTDialOnHello();
+#endif
 		} else {
 			theApp->clientlist->AddClient(m_client);
 			m_client->SetCommentDirty();
