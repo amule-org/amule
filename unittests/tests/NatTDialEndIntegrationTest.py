@@ -54,7 +54,7 @@ from KadSourceBuddyIdIntegrationTest import private_address
 from NatCallbackIntegrationTest import OP_NAT_CALLBACKREQUESTED, NatCallbackServer
 from DotZeroPeerIntegrationTest import gui_id
 from NatTFallbackIntegrationTest import CAP_UTP, CAPS, CAPS_ACK, CAPS_MAGIC, OBFUSCATION_OFF
-from UtpWire import (FRAME_QUIC, NATT_FRAME, ST_DATA, ST_FIN, ST_RESET, ST_STATE, ST_SYN, ack_of, framed,
+from UtpWire import (FRAME_QUIC, NATT_FRAME, ST_DATA, ST_RESET, ST_STATE, ST_SYN, ack_of, framed,
                      parse, utp_packet, utp_syn)
 
 CASES = ('hole_punch', 'hello_on_dial', 'nat_callback', 'syn_winner', 'syn_winner_requester',
@@ -296,9 +296,7 @@ def redial_over_tcp(node, peer, stream, result):
 
 def redial_after_forward(node, peer, session, stream, forwarded, syn, result):
     """Closes the stream. A second forward after the duplicate window must make another dial."""
-    # Not a reset: in the syn_winner cases the abandoned dial's SYN to the same port can make the
-    # daemon refuse one as forged.
-    stream.send(ST_FIN)
+    stream.send(ST_RESET)
     wait('the stream to close', lambda: not connected(node, peer))
     time.sleep(max(0.0, forwarded + DUPLICATE_WINDOW_S - time.monotonic()))
     start = len(peer.main.packets)
