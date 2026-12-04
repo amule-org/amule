@@ -445,7 +445,7 @@ static wxString demangle(const wxString &function)
 }
 
 #ifdef HAVE_EXECINFO
-// addr2line prints "??:0" or "file:?", and bfd ":0" for a symbol without debug info.
+// addr2line prints "??:0" or "file:?", and bfd ":0" or "file:0", for a symbol without debug info.
 static bool HasLineNumber(const wxString &location)
 {
 	const wxString file = location.BeforeLast(':');

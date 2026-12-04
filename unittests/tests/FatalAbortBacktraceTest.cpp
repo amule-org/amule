@@ -552,17 +552,20 @@ struct RemoveTheCopyOnExit
 };
 
 // False when strip is missing or fails.
-bool StripTheCopy(const char *what)
+bool StripTheCopy(std::vector<std::string> args)
 {
 	posix_spawn_file_actions_t actions;
 	posix_spawn_file_actions_init(&actions);
 	posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
-	std::string path = s_childCopy;
-	std::string option = what;
-	char strip[] = "strip";
-	char *const argv[] = { strip, &option[0], &path[0], nullptr };
+	args.insert(args.begin(), "strip");
+	args.push_back(s_childCopy);
+	std::vector<char *> argv;
+	for (std::string &arg : args) {
+		argv.push_back(&arg[0]);
+	}
+	argv.push_back(nullptr);
 	pid_t pid = 0;
-	const int rc = posix_spawnp(&pid, "strip", &actions, nullptr, argv, environ);
+	const int rc = posix_spawnp(&pid, "strip", &actions, nullptr, argv.data(), environ);
 	posix_spawn_file_actions_destroy(&actions);
 	if (rc != 0) {
 		return false;
@@ -986,7 +989,7 @@ TEST(FatalAbortBacktrace, AStrippedBinaryStillGivesRawFrames)
 	RemoveTheCopyOnExit removeTheCopy;
 	ASSERT_TRUE(copied);
 	// A host can have the bfd headers without strip.
-	if (!StripTheCopy("--strip-all")) {
+	if (!StripTheCopy({ "--strip-all" })) {
 		return;
 	}
 	ASSERT_EQUALS(0, chmod(s_childCopy.c_str(), 0755));
@@ -1039,7 +1042,8 @@ TEST(FatalAbortBacktrace, AFrameWithoutALineKeepsItsOffset)
 	const bool copied = CopyThisBinary(".nodebuginfo.");
 	RemoveTheCopyOnExit removeTheCopy;
 	ASSERT_TRUE(copied);
-	if (!StripTheCopy("--strip-debug")) {
+	// A Release build keeps its file symbols, so addr2line names the file but no line.
+	if (!StripTheCopy({ "--strip-debug", "--keep-file-symbols" })) {
 		return;
 	}
 	ASSERT_EQUALS(0, chmod(s_childCopy.c_str(), 0755));
