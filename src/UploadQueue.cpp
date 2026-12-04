@@ -157,6 +157,8 @@ void CUploadQueue::SortGetBestClient(CClientRef *bestClient)
 		// clear dead clients
 		if (tick - cur_client->GetLastUpRequest() > MAX_PURGEQUEUETIME ||
 			!theApp->sharedfiles->GetFileByID(cur_client->GetUploadFileID())) {
+			const CClientRef keepAlive(
+				CCLIENTREF(cur_client, "CUploadQueue::SortGetBestClient purge"));
 			cur_client->ClearWaitStartTime();
 			RemoveFromWaitingQueue(it2);
 			if (!cur_client->GetSocket()) {
@@ -406,6 +408,7 @@ void CUploadQueue::Process()
 		// It seems chatting or friend slots can get stuck at times in upload.. This needs looked
 		// into..
 		if (!cur_client->GetSocket()) {
+			const CClientRef keepAlive(CCLIENTREF(cur_client, "CUploadQueue::Process no socket"));
 			RemoveFromUploadQueue(cur_client, "no socket");
 			if (cur_client->Disconnected(_T("CUploadQueue::Process"))) {
 				cur_client->Safe_Delete();
@@ -604,6 +607,7 @@ bool CUploadQueue::TryTakeLowIdAlternationSlot(CUpDownClient *client)
 		return false;
 	}
 	client->m_bAddNextConnect = false;
+	const CClientRef keepAlive(CCLIENTREF(client, "CUploadQueue::TryTakeLowIdAlternationSlot"));
 	RemoveFromWaitingQueue(client);
 	AddUpNextClient(client);
 	lastupslotHighID = false; // LowID alternate
@@ -769,6 +773,8 @@ void CUploadQueue::AddClientToQueue(CUpDownClient *client)
 
 bool CUploadQueue::RemoveFromUploadQueue(CUpDownClient *client, const wxString &reason)
 {
+	// The list entry can be the last reference, and the client is used after the erase.
+	const CClientRef keepAlive(CCLIENTREF(client, "CUploadQueue::RemoveFromUploadQueue"));
 	// Guard the find+erase against concurrent iteration by the disk I/O thread.
 	bool found = false;
 	{
@@ -807,6 +813,7 @@ bool CUploadQueue::RemoveFromUploadQueue(CUpDownClient *client, const wxString &
 
 void CUploadQueue::RequeueUnreachable(CUpDownClient *client)
 {
+	const CClientRef keepAlive(CCLIENTREF(client, "CUploadQueue::RequeueUnreachable keep"));
 	RemoveFromUploadQueue(client, "unreachable");
 	if (!IsOnUploadQueue(client)) {
 		m_waitinglist.emplace_back(client CLIENT_DEBUGSTRING("CUploadQueue::RequeueUnreachable"));
@@ -889,6 +896,7 @@ uint16 CUploadQueue::SuspendUpload(const CMD4Hash &filehash, bool terminate)
 		CUpDownClient *potential = it++->GetClient();
 		// check if the client is uploading the file we need to suspend
 		if (potential->GetUploadFileID() == filehash) {
+			const CClientRef keepAlive(CCLIENTREF(potential, "CUploadQueue::SuspendUpload keep"));
 			RemoveFromUploadQueue(potential, "suspended");
 			// if suspend isn't permanent add it to the waiting queue
 			if (terminate) {
@@ -929,7 +937,9 @@ bool CUploadQueue::RemoveFromWaitingQueue(CUpDownClient *client)
 
 void CUploadQueue::RemoveFromWaitingQueue(CClientRefList::iterator pos)
 {
-	CUpDownClient *todelete = pos->GetClient();
+	// The list entry can be the last reference, and the client is used after the erase.
+	const CClientRef keepAlive(CCLIENTREF(pos->GetClient(), "CUploadQueue::RemoveFromWaitingQueue"));
+	CUpDownClient *todelete = keepAlive.GetClient();
 	m_waitinglist.erase(pos);
 	theStats::RemoveWaitingClient();
 	// A ban stays on the address for its full time; leaving the queue does not lift it.
