@@ -3810,7 +3810,12 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			endforeach ()
 			# A hello ends a NAT-T dial, whichever stream brings it.
 			if (ENABLE_UTP)
-				foreach (dial_end hole_punch hello_on_dial nat_callback)
+				set (dial_ends hole_punch hello_on_dial nat_callback syn_winner)
+				# Its QUIC dial would go on over uTP.
+				if (ENABLE_QUIC)
+					list (APPEND dial_ends quic_dial)
+				endif ()
+				foreach (dial_end ${dial_ends})
 					add_test (NAME NatTDialEndIntegrationTest-${dial_end}
 						COMMAND ${Python3_EXECUTABLE}
 							${CMAKE_CURRENT_SOURCE_DIR}/NatTDialEndIntegrationTest.py
@@ -4580,9 +4585,11 @@ foreach (long_test IN ITEMS
 		set_tests_properties (${long_test_name} PROPERTIES COST ${long_test_seconds})
 	endif ()
 endforeach ()
-# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 490 s
+# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 520 s
 # in all, so each one's COST is the time left in that chain from its start: the chain starts first.
 foreach (chain_test IN ITEMS
+	NatTDialEndIntegrationTest-quic_dial:521
+	NatTDialEndIntegrationTest-syn_winner:499
 	NatTDialEndIntegrationTest-nat_callback:488
 	NatTDialEndIntegrationTest-hello_on_dial:477
 	NatTDialEndIntegrationTest-hole_punch:469

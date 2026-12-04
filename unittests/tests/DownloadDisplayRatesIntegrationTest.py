@@ -42,11 +42,14 @@ def local_ipv4(*, private_only=False):
     raise AssertionError('the download fixture requires a local non-loopback IPv4 address')
 
 
-def hello(name, address, port, *, user_hash=None, version=None, mod=None):
+def hello(name, address, port, *, user_hash=None, version=None, mod=None, udp_port=None):
     """OP_HELLO payload; optional version is the packed CT_EMULE_VERSION value."""
     tags = [b'\x02\x01\x00\x01' + struct.pack('<H', len(name)) + name]
     if version is not None:
         tags.append(b'\x03\x01\x00\xfb' + struct.pack('<I', version))
+    if udp_port is not None:
+        # 0xF9 (CT_EMULE_UDPPORTS): the Kad port, 0 here, then the UDP port.
+        tags.append(b'\x03\x01\x00\xf9' + struct.pack('<I', udp_port))
     if mod is not None:
         tags.append(b'\x02\x01\x00\x55' + struct.pack('<H', len(mod)) + mod)
     identity = hashlib.md5(name).digest() if user_hash is None else user_hash

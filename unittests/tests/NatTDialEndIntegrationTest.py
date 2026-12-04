@@ -3,21 +3,30 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """A hello ends a NAT-T dial: the client that holds the stream is an ordinary one from then on.
 
-A fake ed2k-server gives one daemon a LowID and names a scripted peer to it, which the daemon dials
-over uTP. Three cases, by what starts the dial and which stream brings the peer's OP_HELLO:
+A fake ed2k-server gives one daemon a LowID and names a scripted peer to it, which the daemon dials.
+Five cases, by what starts the dial and which stream brings the peer's OP_HELLO:
 
-- hole_punch: an OP_LOWID_HOLEPUNCH_INFO (0x61), and the peer's punch back. The peer leaves the
-  dial's SYN unanswered and opens its own uTP stream from another UDP port. The dial is still in its
-  handshake, so its client takes the peer's stream.
+- hole_punch: a 0x61 (OP_LOWID_HOLEPUNCH_INFO), and the peer's punch back. The daemon dials over
+  uTP. The peer leaves the dial's SYN unanswered and opens its own uTP stream from another UDP port.
+  The dial is still in its handshake, so its client takes the peer's stream.
 - hello_on_dial: as hole_punch, but the peer accepts the dial and sends OP_HELLO on it.
-- nat_callback: an OP_NAT_CALLBACKREQUESTED (0x37), and the peer's own stream as in hole_punch.
+- nat_callback: a 0x37 (OP_NAT_CALLBACKREQUESTED), and the peer's own stream as in hole_punch.
+- syn_winner: a 0x37 with no requester ID. The peer sends its own SYN from the port the daemon
+  dials. The server gave the daemon a public IP above the peer's, so the daemon keeps the peer's
+  stream. We chatted with the peer's address before, so its OP_HELLO goes to that chat client, and
+  the daemon deletes the dial's client.
+- quic_dial: as hole_punch, but the daemon prefers QUIC, and the peer's OP_HELLO names its UDP port.
+  The peer answers the daemon's CAPS with QUIC and uTP, then ignores the QUIC dial.
 
-In the hole punch cases we chat with the peer, so its client stays when the peer resets the stream.
-The next chat dials the peer's TCP port. That is an ordinary dial: the Connection column must show
-Dial (1), not ServerHolePunch (7). In nat_callback the reset is no failed callback: a second 0x37
-from the same requester, after the duplicate window, makes the daemon dial the peer again.
+In hole_punch and hello_on_dial we chat with the peer, so its client stays when the peer resets the
+stream. The next chat dials the peer's TCP port. That is an ordinary dial: the Connection column
+must show route 1 (Dial), not 7 (ServerHolePunch). In nat_callback and syn_winner the peer closes
+the stream. That is no failed callback, and no rendezvous runs on: a second 0x37 from the same
+requester, after the duplicate window, makes the daemon dial the peer again. In quic_dial the QUIC dial times out after
+the reset. The hello ended that dial, so the daemon must not go on with it over uTP.
 """
 import contextlib
+import ipaddress
 import os
 from pathlib import Path
 import socket
@@ -34,10 +43,13 @@ from CrossedDialIntegrationTest import (DUPLICATE_WINDOW_S, OP_LOWID_HOLEPUNCH_I
 from DownloadDisplayRatesIntegrationTest import hello
 from KadSourceBuddyIdIntegrationTest import private_address
 from NatCallbackIntegrationTest import OP_NAT_CALLBACKREQUESTED, NatCallbackServer
-from NatTFallbackIntegrationTest import OBFUSCATION_OFF
-from UtpWire import ST_DATA, ST_RESET, ST_STATE, ST_SYN, ack_of, framed, parse, utp_packet, utp_syn
+from DotZeroPeerIntegrationTest import gui_id
+from NatTFallbackIntegrationTest import CAP_UTP, CAPS, CAPS_ACK, CAPS_MAGIC, OBFUSCATION_OFF
+from UtpWire import (FRAME_QUIC, NATT_FRAME, ST_DATA, ST_FIN, ST_RESET, ST_STATE, ST_SYN, ack_of, framed,
+                     parse, utp_packet, utp_syn)
 
-CASES = ('hole_punch', 'hello_on_dial', 'nat_callback')
+CASES = ('hole_punch', 'hello_on_dial', 'nat_callback', 'syn_winner', 'quic_dial')
+CAP_QUIC = 0x40
 LOWID = 0x1001
 PEER_LOWID = 0x1003
 PUNCH = bytes([0xC5, 0xA1])
@@ -48,30 +60,44 @@ ROUTE_DIAL = 1
 # kDialBackDelayMs, and some margin.
 DIAL_S = 10
 STEP_S = 5
+# kHandshakeTimeoutMs, and some margin.
+QUIC_HANDSHAKE_S = 14
 
 
 class Server(NatCallbackServer):
     """Runs the hole punch as well as the NAT callback."""
 
     ID_FLAGS = NatCallbackServer.ID_FLAGS | SRV_TCPFLG_LOWID_HOLEPUNCH
+    public_ip = None
+
+    def reported_ip(self, session):
+        return self.public_ip or session.ip
 
 
 class Endpoint:
-    """A UDP socket of the scripted peer, and the uTP packets that reach it."""
+    """A UDP socket of the scripted peer, and the NAT-T frames and uTP packets that reach it."""
 
     def __init__(self, address):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind((address, 0))
         self.port = self.sock.getsockname()[1]
+        self.frames = []
         self.packets = []
         threading.Thread(target=self.listen, daemon=True).start()
 
     def listen(self):
         with contextlib.suppress(OSError):
             while True:
-                found = parse(self.sock.recvfrom(65536)[0])
+                datagram = self.sock.recvfrom(65536)[0]
+                if len(datagram) >= 2 and datagram[0] == NATT_FRAME:
+                    self.frames.append((time.monotonic(), datagram))
+                found = parse(datagram)
                 if found:
                     self.packets.append(found)
+
+    def frames_of(self, kind):
+        """(arrival, datagram) of each NAT-T frame of this type."""
+        return [(at, datagram) for at, datagram in self.frames if datagram[1] == kind]
 
     def wait(self, check, seconds, start=0):
         deadline = time.monotonic() + seconds
@@ -154,9 +180,11 @@ class Peer:
         self.hash = os.urandom(16)
         self.lowid = PEER_LOWID
         self.crypt = 0
+        self.announce_udp = False
 
     def hello(self):
-        return hello(b'peer', self.ip, self.tcp_port, user_hash=self.hash)
+        return hello(b'peer', self.ip, self.tcp_port, user_hash=self.hash,
+                     udp_port=self.udp_port if self.announce_udp else None)
 
     def close(self):
         for sock in (self.main.sock, self.own.sock, self.listener):
@@ -182,6 +210,24 @@ def chat(node, peer, text):
                                                string(C['EC_TAG_CHAT'], text)])[0] == C['EC_OP_NOOP']
 
 
+def chat_by_address(node, peer):
+    """A chat to the peer's TCP port. Nothing listens there, but the daemon keeps a chat client."""
+    assert node.ec.call(C['EC_OP_CHAT_SEND'], [
+        tag(C['EC_TAG_CHAT_CLIENT_ID'], struct.pack('!Q', gui_id(peer.ip, peer.tcp_port)), 5),
+        string(C['EC_TAG_CHAT'], 'by address')])[0] == C['EC_OP_NOOP']
+    wait('the chat client', lambda: any(
+        number(fields, 'EC_TAG_CLIENT_USER_PORT') == peer.tcp_port
+        for fields in merge_clients(node.ec, node.cache).values()))
+
+
+def above(address):
+    """An IPv4 above address, not a .0 or .255."""
+    candidate = ipaddress.IPv4Address(address) + 1
+    while candidate.packed[3] in (0, 255):
+        candidate += 1
+    return str(candidate)
+
+
 def wait(what, check, seconds=STEP_S):
     deadline = time.monotonic() + seconds
     while not check():
@@ -189,13 +235,24 @@ def wait(what, check, seconds=STEP_S):
         time.sleep(0.1)
 
 
-def forward(session, peer):
+def forward(session, peer, requester):
     session.send(OP_NAT_CALLBACKREQUESTED, socket.inet_aton(peer.ip) +
-                 struct.pack('<HI', peer.udp_port, peer.lowid) + bytes([peer.crypt]) + peer.hash)
+                 struct.pack('<HI', peer.udp_port, requester) + bytes([peer.crypt]) + peer.hash)
+
+
+def answer_caps(peer, daemon):
+    """Answers the daemon's CAPS with QUIC and uTP. Returns when the QUIC dial starts."""
+    wait('a CAPS', lambda: peer.main.frames_of(CAPS), DIAL_S)
+    request = peer.main.frames_of(CAPS)[0][1][2:]
+    # EAQC, version 1, options, then the sender's user hash, the expected one and a file hash.
+    answer = CAPS_MAGIC + bytes([1, CAP_QUIC | CAP_UTP]) + peer.hash + request[6:22] + request[38:54]
+    peer.main.sock.sendto(bytes([NATT_FRAME, CAPS_ACK]) + answer, daemon)
+    wait('the QUIC dial', lambda: peer.main.frames_of(FRAME_QUIC))
+    return peer.main.frames_of(FRAME_QUIC)[0][0]
 
 
 def dials(node, peer):
-    return node.log().count(f'NAT-T dial to {peer.ip}:{peer.udp_port} ')
+    return node.log().count(f'NAT-T dial to {peer.ip}:')
 
 
 def redial_over_tcp(node, peer, stream, result):
@@ -218,15 +275,53 @@ def redial_over_tcp(node, peer, stream, result):
         assert result['tcp_route'] == ROUTE_DIAL, result
 
 
+def redial_after_forward(node, peer, session, stream, forwarded, syn, result):
+    """Closes the stream. A second forward after the duplicate window must make another dial."""
+    # Not a reset: in syn_winner the abandoned dial's SYN to the same port can make the daemon
+    # refuse one as forged.
+    stream.send(ST_FIN)
+    wait('the stream to close', lambda: not connected(node, peer))
+    time.sleep(max(0.0, forwarded + DUPLICATE_WINDOW_S - time.monotonic()))
+    start = len(peer.main.packets)
+    forward(session, peer, result['requester'])
+    again = peer.main.wait(lambda p: p[0] == ST_SYN and p[1] != syn[1], STEP_S, start)
+    result['dials'] = dials(node, peer)
+    result['repeats'] = node.log().count('while our rendezvous with it runs')
+    assert again and result['dials'] == 2, result
+
+
+def quic_timeout(node, peer, stream, quic_start, result):
+    """Resets the stream, then waits out the QUIC dial: no uTP dial may follow it."""
+    chat(node, peer, 'over the stream')
+    assert stream.wait_packet(OP_MESSAGE, STEP_S), 'no OP_MESSAGE over the stream'
+    stream.send(ST_RESET)
+    wait('the stream to close', lambda: clients(node, peer) and not connected(node, peer))
+    later = peer.main.wait(lambda p: p[0] == ST_SYN, quic_start + QUIC_HANDSHAKE_S - time.monotonic())
+    result['quic_last_s'] = round(peer.main.frames_of(FRAME_QUIC)[-1][0] - quic_start, 2)
+    result['dials'] = dials(node, peer)
+    assert not later and result['dials'] == 1, result
+    # The QUIC dial ended in that time.
+    assert result['quic_last_s'] < QUIC_HANDSHAKE_S - 2, result
+
+
 def drive(binary, address, case):
     result = {'case': case}
     with tempfile.TemporaryDirectory(prefix='amule-natt-dial-end-') as directory, \
             contextlib.ExitStack() as stack:
-        node = Node(Path(directory) / 'a', address, 1001, 'utp', 0, OBFUSCATION_OFF)
+        transport = 'quic' if case == 'quic_dial' else 'utp'
+        node = Node(Path(directory) / 'a', address, 1001, transport, 0, OBFUSCATION_OFF)
         server = Server(address, {node.ports[1]: LOWID}, 'tcp')
         stack.callback(server.close)
         peer = Peer(address)
         stack.callback(peer.close)
+        if case == 'syn_winner':
+            # The SYN tie-break needs our address to differ from the peer's.
+            server.public_ip = above(address)
+            # A TCP port where nothing listens.
+            closed = socket.socket()
+            stack.callback(closed.close)
+            closed.bind((address, 0))
+            peer.tcp_port = closed.getsockname()[1]
         try:
             node.proc, node.ec = stack.enter_context(running_daemon(binary, node.root, node.ports))
             assert node.ec.call(C['EC_OP_SERVER_ADD'], [
@@ -237,33 +332,44 @@ def drive(binary, address, case):
                 session = server.sessions[LOWID]
             session.udp_port = session.udp_port or node.ports[2]
             daemon = (address, node.ports[2])
-            if case == 'nat_callback':
+            if case in ('nat_callback', 'syn_winner'):
+                if case == 'syn_winner':
+                    chat_by_address(node, peer)
+                # The hello's user ID clears a callback's failure only if the requester had it.
+                result['requester'] = peer.lowid if case == 'nat_callback' else 0
                 forwarded = time.monotonic()
-                forward(session, peer)
+                forward(session, peer, result['requester'])
             else:
                 session.send(OP_LOWID_HOLEPUNCH_INFO, PunchServer.info(peer, session))
                 time.sleep(1.0)
                 peer.main.sock.sendto(PUNCH, daemon)
-            syn = peer.main.wait(lambda p: p[0] == ST_SYN, DIAL_S)
-            assert syn, 'the daemon did not dial the peer'
+            if case == 'quic_dial':
+                # So that a uTP dial after the QUIC one would reach the peer.
+                peer.announce_udp = True
+                quic_start = answer_caps(peer, daemon)
+                syn = None
+            else:
+                syn = peer.main.wait(lambda p: p[0] == ST_SYN, DIAL_S)
+                assert syn, 'the daemon did not dial the peer'
             if case == 'hello_on_dial':
                 stream = Stream.accept(peer.main, daemon, syn)
+            elif case == 'syn_winner':
+                stream = Stream.open(peer.main, daemon)
             else:
                 stream = Stream.open(peer.own, daemon)
             stream.send(ST_DATA, packet(OP_HELLO, peer.hello()))
             assert stream.wait_packet(OP_HELLOANSWER, STEP_S), 'no OP_HELLOANSWER'
             wait('one connected client for the peer', lambda: len(connected(node, peer)) == 1)
-            if case != 'nat_callback':
+            if case == 'syn_winner':
+                kept = f'Simultaneous uTP open with {peer.ip}:{peer.udp_port}: '
+                assert any(kept in line and 'keeping the incoming stream' in line
+                           for line in node.log().splitlines()), 'the daemon did not keep our SYN'
+            if case in ('nat_callback', 'syn_winner'):
+                redial_after_forward(node, peer, session, stream, forwarded, syn, result)
+            elif case == 'quic_dial':
+                quic_timeout(node, peer, stream, quic_start, result)
+            else:
                 redial_over_tcp(node, peer, stream, result)
-                return result
-            stream.send(ST_RESET)
-            wait('the stream to close', lambda: not connected(node, peer))
-            time.sleep(max(0.0, forwarded + DUPLICATE_WINDOW_S - time.monotonic()))
-            start = len(peer.main.packets)
-            forward(session, peer)
-            again = peer.main.wait(lambda p: p[0] == ST_SYN and p[1] != syn[1], STEP_S, start)
-            result['dials'] = dials(node, peer)
-            assert again, result
             return result
         except BaseException:
             print_failure(result, [node])
