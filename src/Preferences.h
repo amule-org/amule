@@ -180,7 +180,8 @@ public:
 	// union of the explicit list and the recursive expansion, and save both files. A legacy
 	// shareddir.dat is migrated when neither file exists yet, and otherwise ignored; either
 	// way it is removed.
-	void ReloadSharedFolders();
+	// `onDirectory`, if set, is called for each folder the expansion visits.
+	void ReloadSharedFolders(const std::function<void()> &onDirectory = nullptr);
 	// The two files as saved, with no tree walk and nothing written: until ReloadSharedFolders()
 	// runs, shareddir_list holds the explicit folders and the recursive roots.
 	void LoadSavedSharedFolders();
