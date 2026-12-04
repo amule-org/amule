@@ -715,8 +715,8 @@ bool ConnectionProvesTcpPort(const CUpDownClient *client)
 	return socket != nullptr && ProvesTcpPortReachable(socket->Opener(), socket->HasTransport());
 }
 
-//! A QUIC dial gets its socket only when it hands off its stream, so until then only the dial uses
-//! its client.
+//! A QUIC dial and a CAPS wait can hold a client with no socket: a QUIC dial gets one only at its
+//! stream hand-off.
 bool IsQuicDialPending(const CUpDownClient *client)
 {
 #ifdef AMULE_QUIC_TRANSPORT
@@ -1978,7 +1978,7 @@ void CClientList::CleanUpClientList()
 							static_cast<void *>(pCurClient));
 				} else if (IsQuicDialPending(pCurClient)) {
 					AddDebugLogLineN(logProxy,
-						CFormat("Debug: Not deleted client %p: dialling QUIC") %
+						CFormat("Debug: Not deleted client %p: QUIC dial pending") %
 							static_cast<void *>(pCurClient));
 				}
 				AddDebugLogLineN(logProxy,

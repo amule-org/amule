@@ -295,7 +295,7 @@ public:
 		CUpDownClient *owner = nullptr);
 	//! The CAPS answer we hold from @a peer, if any.
 	QuicCapabilityResult KnownQuicCaps(const std::array<uint8_t, 16> &peer);
-	//! @a client's QUIC dial or CAPS wait is still open, so it has no socket yet.
+	//! @a client has a QUIC dial that has not handed off its stream, or waits on a CAPS answer.
 	bool IsQuicDialPending(const CUpDownClient *client) const;
 #if defined(AMULE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	//! Sends CAPS while @a owner's uTP SYN is out; an answer without uTP moves its dial to QUIC.

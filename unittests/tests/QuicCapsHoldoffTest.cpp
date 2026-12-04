@@ -160,10 +160,13 @@ TEST(QuicCapsHoldoffs, HoldsAnOwnerUntilItsEntryIsResolved)
 	ASSERT_TRUE(f.holdoffs.Holds(isOwner(3)));
 	ASSERT_FALSE(f.holdoffs.Holds(isOwner(2)));
 
+	f.alive.insert(3);
 	f.state = QuicCapabilityState::Compatible;
 	f.holdoffs.Service(1100);
 	ASSERT_EQUALS(1, static_cast<int>(f.dialed.size()));
+	ASSERT_EQUALS(1, static_cast<int>(f.moved.size()));
 	ASSERT_FALSE(f.holdoffs.Holds(isOwner(1)));
+	ASSERT_FALSE(f.holdoffs.Holds(isOwner(3)));
 }
 
 TEST(QuicCapsHoldoffs, DropsAnEntryWhoseOwnerIsGone)
