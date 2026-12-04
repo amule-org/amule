@@ -671,6 +671,57 @@ TEST(CDirKeySet, CountsDuplicates)
 	ASSERT_FALSE(set.Contains(Norm("/home/amule")));
 }
 
+/** The raw paths, joined, for one comparison. */
+wxString Raws(const std::vector<CPath> &dirs)
+{
+	wxString out;
+	for (const CPath &dir : dirs) {
+		out += dir.GetRaw() + "|";
+	}
+	return out;
+}
+
+TEST(CDirKeySet, EraseSubdirsTakesWhatIsInside)
+{
+	std::vector<CPath> dirs = {
+		Norm("/home/amule"),
+		Norm("/home/amule/a"),
+		Norm("/home/amule/"),
+		Norm("/home/amulex"),
+		Norm("/home/amulex/a"),
+		Norm("/home/amule/a/b/"),
+		Norm("/home/amule/../amulex/b"),
+		Norm("/home/other/../amule/c"),
+		Norm("/HOME/AMULE/D"),
+		Norm("/home"),
+	};
+	CDirKeySet set;
+	set.Assign(dirs);
+	const wxString erased = Raws(set.EraseSubdirs(dirs, Norm("/home/amule/")));
+
+	std::vector<CPath> inside = {
+		Norm("/home/amule/a"), Norm("/home/amule/a/b/"), Norm("/home/other/../amule/c")
+	};
+	std::vector<CPath> outside = { Norm("/home/amule"),
+		Norm("/home/amule/"),
+		Norm("/home/amulex"),
+		Norm("/home/amulex/a"),
+		Norm("/home/amule/../amulex/b") };
+	// Inside too where case does not count.
+	const bool caseCounts = !Norm("/HOME").IsSameDir(Norm("/home"));
+	(caseCounts ? outside : inside).push_back(Norm("/HOME/AMULE/D"));
+	outside.push_back(Norm("/home"));
+	ASSERT_EQUALS(Raws(inside), erased);
+	ASSERT_EQUALS(Raws(outside), Raws(dirs));
+
+	// The set follows the list.
+	ASSERT_TRUE(set.Contains(Norm("/home/amule")));
+	ASSERT_FALSE(set.Contains(Norm("/home/amule/a")));
+	ASSERT_FALSE(set.Contains(Norm("/home/amule/c")));
+	ASSERT_TRUE(set.Contains(Norm("/home/amulex/a")));
+	ASSERT_TRUE(set.EraseSubdirs(dirs, Norm("/home/amule")).empty());
+}
+
 TEST(CDirKeySet, IgnoresInvalidPaths)
 {
 	CDirKeySet set;

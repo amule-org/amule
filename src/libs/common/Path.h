@@ -28,7 +28,7 @@
 #include "../../Types.h"
 #include "Format.h"
 
-#include <unordered_map>
+#include <map>
 #include <vector>
 
 /**
@@ -267,9 +267,16 @@ public:
 	void Add(const CPath &dir);
 	void Remove(const CPath &dir);
 	bool Contains(const CPath &dir) const;
+	// Erases from dirs, the list this set counts, every entry strictly inside parent, and
+	// returns those entries.
+	std::vector<CPath> EraseSubdirs(std::vector<CPath> &dirs, const CPath &parent);
 
 private:
-	std::unordered_map<wxString, unsigned> m_counts;
+	bool HasKeyStartingWith(const wxString &prefix) const;
+	void RemoveKey(const wxString &key);
+
+	// Ordered, so the keys inside a directory form one range.
+	std::map<wxString, unsigned> m_counts;
 };
 
 /**

@@ -504,7 +504,6 @@ bool CPath::IsSameDir(const CPath &other) const
 void CDirKeySet::Assign(const std::vector<CPath> &dirs)
 {
 	m_counts.clear();
-	m_counts.reserve(dirs.size());
 	for (const CPath &dir : dirs) {
 		Add(dir);
 	}
@@ -519,10 +518,14 @@ void CDirKeySet::Add(const CPath &dir)
 
 void CDirKeySet::Remove(const CPath &dir)
 {
-	if (!dir.IsOk()) {
-		return;
+	if (dir.IsOk()) {
+		RemoveKey(dir.GetDirKey());
 	}
-	const auto it = m_counts.find(dir.GetDirKey());
+}
+
+void CDirKeySet::RemoveKey(const wxString &key)
+{
+	const auto it = m_counts.find(key);
 	if (it != m_counts.end() && --it->second == 0) {
 		m_counts.erase(it);
 	}
@@ -531,6 +534,45 @@ void CDirKeySet::Remove(const CPath &dir)
 bool CDirKeySet::Contains(const CPath &dir) const
 {
 	return dir.IsOk() && m_counts.count(dir.GetDirKey()) != 0;
+}
+
+bool CDirKeySet::HasKeyStartingWith(const wxString &prefix) const
+{
+	const auto it = m_counts.lower_bound(prefix);
+	return it != m_counts.end() && it->first.StartsWith(prefix);
+}
+
+std::vector<CPath> CDirKeySet::EraseSubdirs(std::vector<CPath> &dirs, const CPath &parent)
+{
+	std::vector<CPath> erased;
+	if (!parent.IsOk()) {
+		return erased;
+	}
+	wxString keyPrefix = parent.GetDirKey();
+	if (!keyPrefix.EndsWith(wxFILE_SEP_PATH)) {
+		keyPrefix += wxFILE_SEP_PATH;
+	}
+	const wxString rawPrefix = StripSeparators(parent.GetRaw(), wxString::trailing) + wxFILE_SEP_PATH;
+	// Subdirs usually carry the parent's spelling. Only if that pass leaves some is every entry keyed.
+	for (const bool rawFirst : { true, false }) {
+		if (!HasKeyStartingWith(keyPrefix)) {
+			break;
+		}
+		const auto kept = std::remove_if(dirs.begin(), dirs.end(), [&](const CPath &dir) {
+			if ((rawFirst && !dir.GetRaw().StartsWith(rawPrefix)) || !dir.IsOk()) {
+				return false;
+			}
+			const wxString key = dir.GetDirKey();
+			if (!key.StartsWith(keyPrefix)) {
+				return false;
+			}
+			RemoveKey(key);
+			erased.push_back(dir);
+			return true;
+		});
+		dirs.erase(kept, dirs.end());
+	}
+	return erased;
 }
 
 CPath CPath::JoinPaths(const CPath &other) const
