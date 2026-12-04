@@ -403,12 +403,12 @@ void CUploadQueue::Process()
 	CClientRefList::iterator it = m_uploadinglist.begin();
 	while (it != m_uploadinglist.end()) {
 		// Get the client. Note! Also updates pos as a side effect.
-		CUpDownClient *cur_client = it++->GetClient();
+		const CClientRef keepAlive(CCLIENTREF(it++->GetClient(), "CUploadQueue::Process"));
+		CUpDownClient *cur_client = keepAlive.GetClient();
 
 		// It seems chatting or friend slots can get stuck at times in upload.. This needs looked
 		// into..
 		if (!cur_client->GetSocket()) {
-			const CClientRef keepAlive(CCLIENTREF(cur_client, "CUploadQueue::Process no socket"));
 			RemoveFromUploadQueue(cur_client, "no socket");
 			if (cur_client->Disconnected(_T("CUploadQueue::Process"))) {
 				cur_client->Safe_Delete();
@@ -939,13 +939,13 @@ void CUploadQueue::RemoveFromWaitingQueue(CClientRefList::iterator pos)
 {
 	// The list entry can be the last reference, and the client is used after the erase.
 	const CClientRef keepAlive(CCLIENTREF(pos->GetClient(), "CUploadQueue::RemoveFromWaitingQueue"));
-	CUpDownClient *todelete = keepAlive.GetClient();
+	CUpDownClient *client = keepAlive.GetClient();
 	m_waitinglist.erase(pos);
 	theStats::RemoveWaitingClient();
 	// A ban stays on the address for its full time; leaving the queue does not lift it.
-	todelete->SetUploadState(US_NONE);
-	todelete->ClearScore();
-	todelete->SetUploadQueueWaitingPosition(0);
+	client->SetUploadState(US_NONE);
+	client->ClearScore();
+	client->SetUploadQueueWaitingPosition(0);
 }
 
 #if EXTENDED_UPLOADQUEUE
