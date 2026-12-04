@@ -130,6 +130,93 @@ TEST(ShareExclude, UncoveredDirsKeepsWhatNoRootCovers)
 	ASSERT_EQUALS(5u, ShareExclude::UncoveredDirs(filter, PathList(), dirs).size());
 }
 
+TEST(ShareExclude, TopLevelDirsDropsNestedEntries)
+{
+	const CPath root("/share");
+	const CPath child = root.JoinPaths(CPath("a"));
+	const CPath other("/other");
+	PathList dirs;
+	// Descendants listed before their ancestors.
+	dirs.push_back(child.JoinPaths(CPath("b")));
+	dirs.push_back(child);
+	dirs.push_back(root);
+	dirs.push_back(other);
+	dirs.emplace_back();
+
+	const PathList top = ShareExclude::TopLevelDirs(dirs);
+	ASSERT_EQUALS(2u, top.size());
+	ASSERT_TRUE(root.GetRaw() == top[0].GetRaw());
+	ASSERT_TRUE(other.GetRaw() == top[1].GetRaw());
+}
+
+TEST(ShareExclude, TopLevelDirsMatchesWholeComponents)
+{
+	// "b c" sorts between "b" and "b/c", and "bb" shares the prefix "b".
+	const CPath root("/share");
+	const CPath b = root.JoinPaths(CPath("b"));
+	const CPath bSpace = root.JoinPaths(CPath("b c"));
+	const CPath bb = root.JoinPaths(CPath("bb"));
+	PathList dirs;
+	dirs.push_back(bSpace);
+	dirs.push_back(b.JoinPaths(CPath("c")));
+	dirs.push_back(bb);
+	dirs.push_back(b);
+
+	const PathList top = ShareExclude::TopLevelDirs(dirs);
+	ASSERT_EQUALS(3u, top.size());
+	ASSERT_TRUE(bSpace.GetRaw() == top[0].GetRaw());
+	ASSERT_TRUE(bb.GetRaw() == top[1].GetRaw());
+	ASSERT_TRUE(b.GetRaw() == top[2].GetRaw());
+}
+
+TEST(ShareExclude, TopLevelDirsIgnoresTrailingSeparators)
+{
+	const wxString sep(wxFileName::GetPathSeparator());
+	const CPath root("/share");
+	const CPath rootSlash(root.GetRaw() + sep);
+	const CPath childSlash(root.JoinPaths(CPath("a")).GetRaw() + sep + sep);
+	PathList dirs;
+	dirs.push_back(childSlash);
+	dirs.push_back(rootSlash);
+	dirs.push_back(root);
+
+	// One directory, so the first spelling stays and covers the child.
+	const PathList top = ShareExclude::TopLevelDirs(dirs);
+	ASSERT_EQUALS(1u, top.size());
+	ASSERT_TRUE(rootSlash.GetRaw() == top[0].GetRaw());
+}
+
+TEST(ShareExclude, TopLevelDirsKeepsRepeatsOnce)
+{
+	const CPath root("/share");
+	const CPath other("/other");
+	PathList dirs;
+	dirs.push_back(root);
+	dirs.push_back(other);
+	dirs.push_back(root);
+	dirs.push_back(root.JoinPaths(CPath("a")));
+	dirs.push_back(other);
+
+	// A path is not its own ancestor, so a repeat never drops the entry.
+	const PathList top = ShareExclude::TopLevelDirs(dirs);
+	ASSERT_EQUALS(2u, top.size());
+	ASSERT_TRUE(root.GetRaw() == top[0].GetRaw());
+	ASSERT_TRUE(other.GetRaw() == top[1].GetRaw());
+}
+
+TEST(ShareExclude, TopLevelDirsFilesystemRootCoversAll)
+{
+	const wxString sep(wxFileName::GetPathSeparator());
+	const CPath fsRoot(sep);
+	PathList dirs;
+	dirs.push_back(fsRoot.JoinPaths(CPath("share")));
+	dirs.push_back(fsRoot);
+
+	const PathList top = ShareExclude::TopLevelDirs(dirs);
+	ASSERT_EQUALS(1u, top.size());
+	ASSERT_TRUE(fsRoot.GetRaw() == top[0].GetRaw());
+}
+
 TEST(ShareExclude, NestedRootCoversWhatItsParentExcludes)
 {
 	CShareExcludeFilter filter;
