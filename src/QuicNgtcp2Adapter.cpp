@@ -373,6 +373,12 @@ public:
 
 	bool IsClosed() const override { return m_closed; }
 
+	bool IsDialFor(const CUpDownClient *owner) override
+	{
+		return !m_closed && !m_streamOffered && owner != nullptr &&
+		       m_ownerRef.GetClientChecked() == owner;
+	}
+
 	bool OwnsConnectionId(const std::string &cid) const override
 	{
 		return !m_closed && m_engine->OwnsConnectionId(m_handle, cid);

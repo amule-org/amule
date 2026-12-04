@@ -385,6 +385,64 @@ TEST(QuicNgtcp2Adapter, OutboundOwnerHandoffAttachesTransport)
 	ASSERT_EQUALS(1u, handoffCount);
 }
 
+// The client list keeps a socketless client only while this holds.
+TEST(QuicNgtcp2Adapter, IsDialForEndsAtHandoff)
+{
+	Session s;
+	Credentials c;
+	Verifier v;
+	auto sink = std::make_shared<Sink>();
+	auto engine = std::make_shared<Engine>();
+	std::unique_ptr<IStreamTransport> handedOff;
+	CQuicNgtcp2Factory factory(Policy(s, c, v),
+		sink,
+		engine,
+		kTestIdentity,
+		nullptr,
+		[&](CUpDownClient *, std::unique_ptr<IStreamTransport> transport) {
+			auto *raw = static_cast<CQuicSocketTransport *>(transport.get());
+			handedOff = std::move(transport);
+			return raw;
+		});
+	auto *owner = reinterpret_cast<CUpDownClient *>(static_cast<uintptr_t>(1));
+	auto *other = reinterpret_cast<CUpDownClient *>(static_cast<uintptr_t>(2));
+	auto connection = factory.CreateOutboundForClient(kPeer, 4672, kTestPeerIdentity, 0, owner);
+	ASSERT_TRUE(connection != nullptr);
+	ASSERT_TRUE(connection->IsDialFor(owner));
+	ASSERT_FALSE(connection->IsDialFor(other));
+	ASSERT_FALSE(connection->IsDialFor(nullptr));
+
+	engine->hasOpenStream = true;
+	const auto matchingProof = QuicNatt::BuildEaqn1Proof(kTestPeerIdentity, &kTestIdentity);
+	engine->streamData.assign(matchingProof.begin(), matchingProof.end());
+	ASSERT_TRUE(connection->ProcessDatagram(Initial().data(), Initial().size(), 0));
+	ASSERT_TRUE(handedOff != nullptr);
+	ASSERT_FALSE(connection->IsDialFor(owner));
+	QuicClientRefTestForget(owner);
+}
+
+TEST(QuicNgtcp2Adapter, IsDialForEndsWithTheOwnerOrTheConnection)
+{
+	Session s;
+	Credentials c;
+	Verifier v;
+	auto sink = std::make_shared<Sink>();
+	auto engine = std::make_shared<Engine>();
+	CQuicNgtcp2Factory factory(Policy(s, c, v), sink, engine, kTestIdentity);
+	auto *owner = reinterpret_cast<CUpDownClient *>(static_cast<uintptr_t>(1));
+	auto forgotten = factory.CreateOutboundForClient(kPeer, 4672, kTestPeerIdentity, 0, owner);
+	auto closed = factory.CreateOutboundForClient(kPeer, 4673, kTestPeerIdentity, 0, owner);
+	ASSERT_TRUE(forgotten != nullptr && closed != nullptr);
+	ASSERT_TRUE(closed->IsDialFor(owner));
+
+	closed->Close();
+	ASSERT_FALSE(closed->IsDialFor(owner));
+
+	ASSERT_TRUE(forgotten->IsDialFor(owner));
+	QuicClientRefTestForget(owner);
+	ASSERT_FALSE(forgotten->IsDialFor(owner));
+}
+
 TEST(QuicNgtcp2Adapter, LateReadFailureAfterOwnerDeletionDoesNotInvokeDialFailure)
 {
 	Session s;

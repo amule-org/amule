@@ -714,6 +714,18 @@ bool ConnectionProvesTcpPort(const CUpDownClient *client)
 	const CClientTCPSocket *socket = client->GetSocket();
 	return socket != nullptr && ProvesTcpPortReachable(socket->Opener(), socket->HasTransport());
 }
+
+//! A QUIC dial and a CAPS wait can hold a client with no socket: a QUIC dial gets one only at its
+//! stream hand-off.
+bool IsQuicDialPending(const CUpDownClient *client)
+{
+#ifdef AMULE_QUIC_TRANSPORT
+	return theApp->clientudp != nullptr && theApp->clientudp->IsQuicDialPending(client);
+#else
+	(void)client;
+	return false;
+#endif
+}
 } // namespace
 
 void CClientList::Process()
@@ -1925,7 +1937,8 @@ void CClientList::CleanUpClientList()
 				pCurClient->GetDownloadState() == DS_NONE &&
 				pCurClient->GetRequestFile() == nullptr &&
 				pCurClient->GetChatState() == MS_NONE &&
-				pCurClient->GetKadState() == KS_NONE && pCurClient->GetSocket() == NULL) {
+				pCurClient->GetKadState() == KS_NONE && pCurClient->GetSocket() == nullptr &&
+				!IsQuicDialPending(pCurClient)) {
 				DEBUG_ONLY(cDeleted++;)
 				pCurClient->Disconnected("Removed during ClientList cleanup.");
 				pCurClient->Safe_Delete();
@@ -1962,6 +1975,10 @@ void CClientList::CleanUpClientList()
 				if (!(pCurClient->GetSocket() == NULL)) {
 					AddDebugLogLineN(logProxy,
 						CFormat("Debug: Not deleted client %p: has socket") %
+							static_cast<void *>(pCurClient));
+				} else if (IsQuicDialPending(pCurClient)) {
+					AddDebugLogLineN(logProxy,
+						CFormat("Debug: Not deleted client %p: QUIC dial pending") %
 							static_cast<void *>(pCurClient));
 				}
 				AddDebugLogLineN(logProxy,
