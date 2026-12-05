@@ -635,7 +635,8 @@ bool NamesLibraryFramesDemangled(const std::string &stderrText)
 	return named >= 2 && !Contains(stderrText, "(_Z") && !Contains(stderrText, "] _Z");
 }
 
-// How many lines show the frame of xsputn() followed by `where`.
+// How many lines show the frame of xsputn() followed by `where`. Start `where` at " in ": LTO adds
+// " [clone .lto_priv.0]" after the arguments.
 int CountStreamBufFrames(const std::string &stderrText, const std::string &where)
 {
 	int found = 0;
@@ -1051,7 +1052,7 @@ TEST(FatalAbortBacktrace, AFrameWithoutALineKeepsItsOffset)
 	const ChildResult r = RunInChild(ChildExecCopy);
 	AssertCleanChildExit(r);
 	ASSERT_FALSE(Contains(r.stderr_text, " in :"));
-	const std::string where = ") in " + s_childCopy + (ThisBinaryIsPie() ? "(+0x" : "[0x");
+	const std::string where = " in " + s_childCopy + (ThisBinaryIsPie() ? "(+0x" : "[0x");
 	ASSERT_TRUE(CountStreamBufFrames(r.stderr_text, where) >= 2);
 }
 
@@ -1065,7 +1066,7 @@ TEST(FatalAbortBacktrace, AFrameWithALineNamesIt)
 
 	const ChildResult r = RunInChild(ChildExecCopy);
 	AssertCleanChildExit(r);
-	ASSERT_TRUE(CountStreamBufFrames(r.stderr_text, ") in FatalAbortBacktraceTest.cpp:") >= 2);
+	ASSERT_TRUE(CountStreamBufFrames(r.stderr_text, " in FatalAbortBacktraceTest.cpp:") >= 2);
 }
 #endif
 
