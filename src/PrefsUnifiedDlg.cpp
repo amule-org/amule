@@ -524,17 +524,6 @@ static std::vector<int> OfferedDebugCategories()
 	return offered;
 }
 
-static void SendCheckBoxEvent(wxWindow *parent, int id)
-{
-	wxCheckBox *widget = CastByID(id, parent, wxCheckBox);
-	wxCHECK_RET(widget, "Invalid widget in CreateEvent");
-
-	wxCommandEvent evt(wxEVT_CHECKBOX, id);
-	evt.SetInt(widget->IsChecked() ? 1 : 0);
-
-	parent->GetEventHandler()->ProcessEvent(evt);
-}
-
 /** Represents one config tab. */
 struct PrefsPage
 {
@@ -1450,10 +1439,11 @@ bool PrefsUnifiedDlg::TransferToWindow()
 	}
 #endif
 
-	// Protocol obfuscation
-	::SendCheckBoxEvent(this, IDC_SUPPORT_PO);
-	::SendCheckBoxEvent(this, IDC_ENABLE_PO_OUTGOING);
-	::SendCheckBoxEvent(this, IDC_ENFORCE_PO_INCOMING);
+	// Protocol obfuscation: show the flags in effect. EC, amuleapi or a hand edit can store
+	// "outgoing" without "support", or "required" without "outgoing", which the core ignores.
+	CastChild(IDC_ENABLE_PO_OUTGOING, wxCheckBox)->SetValue(thePrefs::IsClientCryptLayerRequested());
+	CastChild(IDC_ENFORCE_PO_INCOMING, wxCheckBox)->SetValue(thePrefs::IsClientCryptLayerRequired());
+	UpdateObfuscationControls();
 
 #ifndef GEOIP_GUI
 	// The country-flags checkbox and the rest of the IP2Country controls only live in the
@@ -1727,6 +1717,16 @@ void PrefsUnifiedDlg::OnFilterSummaryChange(wxCommandEvent &event)
 {
 	UpdateFilterSummary();
 	event.Skip();
+}
+
+void PrefsUnifiedDlg::UpdateObfuscationControls()
+{
+	const bool support = CastChild(IDC_SUPPORT_PO, wxCheckBox)->IsChecked();
+	const bool outgoing = CastChild(IDC_ENABLE_PO_OUTGOING, wxCheckBox)->IsChecked();
+	const bool required = CastChild(IDC_ENFORCE_PO_INCOMING, wxCheckBox)->IsChecked();
+	FindWindow(IDC_SUPPORT_PO)->Enable(!outgoing);
+	FindWindow(IDC_ENABLE_PO_OUTGOING)->Enable(support && !required);
+	FindWindow(IDC_ENFORCE_PO_INCOMING)->Enable(outgoing);
 }
 
 #ifdef ENABLE_IPV6
@@ -2607,8 +2607,7 @@ void PrefsUnifiedDlg::OnCheckBoxChange(wxCommandEvent &event)
 		break;
 
 	case IDC_ENFORCE_PO_INCOMING:
-		// Asked only on a click: the events SendCheckBoxEvent() sends at open carry no object.
-		if (value && event.GetEventObject() != nullptr &&
+		if (value &&
 			wxMessageBox(
 				_("With this option, aMule connects only to peers and servers that support "
 				  "protocol obfuscation. You lose:\n\n"
@@ -2625,18 +2624,13 @@ void PrefsUnifiedDlg::OnCheckBoxChange(wxCommandEvent &event)
 				wxYES_NO | wxICON_WARNING,
 				this) != wxYES) {
 			CastChild(IDC_ENFORCE_PO_INCOMING, wxCheckBox)->SetValue(false);
-			value = false;
 		}
-		FindWindow(IDC_ENABLE_PO_OUTGOING)->Enable(!value);
+		UpdateObfuscationControls();
 		break;
 
 	case IDC_ENABLE_PO_OUTGOING:
-		FindWindow(IDC_SUPPORT_PO)->Enable(!value);
-		FindWindow(IDC_ENFORCE_PO_INCOMING)->Enable(value);
-		break;
-
 	case IDC_SUPPORT_PO:
-		FindWindow(IDC_ENABLE_PO_OUTGOING)->Enable(value);
+		UpdateObfuscationControls();
 		break;
 
 	case IDC_SHOWRATEONTITLE:
