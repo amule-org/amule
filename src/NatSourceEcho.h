@@ -32,6 +32,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <utility>
 
 /**
  * The ed2k client UDP key mixes in the sender's public IPv4, and the receiver takes that IPv4 from
@@ -253,6 +254,79 @@ private:
 		std::uint32_t loginIp;
 		std::uint64_t stamp;
 		From from;
+	};
+
+	std::size_t m_capacity;
+	std::uint64_t m_idleMs;
+	std::map<std::uint32_t, Entry> m_entries;
+};
+
+/**
+ * The other way round: the IPv4 a requester named for itself in its rendezvous, by the IPv4 its
+ * datagrams come from. A peer that still holds the public IPv4 of its previous network keys with
+ * it, so its datagrams fail every key, and eMuleAI ignores our source echo.
+ */
+class CSenderKeyIps
+{
+public:
+	CSenderKeyIps(std::size_t capacity, std::uint64_t idleMs)
+	: m_capacity(capacity)
+	, m_idleMs(idleMs)
+	{
+	}
+
+	//! A named IP equal to the source, or 0, removes the entry: the default key is right.
+	void Set(std::uint32_t sourceIp, std::uint32_t namedIp, std::uint64_t nowMs)
+	{
+		auto existing = m_entries.find(sourceIp);
+		if (namedIp == 0 || namedIp == sourceIp) {
+			if (existing != m_entries.end()) {
+				m_entries.erase(existing);
+			}
+			return;
+		}
+		if (m_capacity == 0) {
+			return;
+		}
+		if (existing == m_entries.end()) {
+			NatKeyFrame::Detail::MakeRoom(m_entries, m_capacity, nowMs, m_idleMs);
+		}
+		m_entries[sourceIp] = Entry{ namedIp, nowMs, false };
+	}
+
+	std::optional<std::uint32_t> Lookup(std::uint32_t sourceIp, std::uint64_t nowMs)
+	{
+		auto found = m_entries.find(sourceIp);
+		if (found == m_entries.end()) {
+			return std::nullopt;
+		}
+		if (NatKeyFrame::Detail::Elapsed(nowMs, found->second.stamp, m_idleMs)) {
+			m_entries.erase(found);
+			return std::nullopt;
+		}
+		return found->second.keyIp;
+	}
+
+	//! A datagram decoded with the named IP: it extends the entry's life, since the peer keys
+	//! every datagram of a transfer with it. True for the first one.
+	bool Decoded(std::uint32_t sourceIp, std::uint64_t nowMs)
+	{
+		auto found = m_entries.find(sourceIp);
+		if (found == m_entries.end()) {
+			return false;
+		}
+		found->second.stamp = nowMs;
+		return !std::exchange(found->second.decoded, true);
+	}
+
+	std::size_t Size() const { return m_entries.size(); }
+
+private:
+	struct Entry
+	{
+		std::uint32_t keyIp;
+		std::uint64_t stamp;
+		bool decoded;
 	};
 
 	std::size_t m_capacity;

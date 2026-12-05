@@ -102,7 +102,8 @@ int CEncryptedDatagramSocket::DecryptReceivedClient(uint8_t *bufIn,
 	uint8_t **bufOut,
 	uint32_t ip,
 	uint32_t *receiverVerifyKey,
-	uint32_t *senderVerifyKey)
+	uint32_t *senderVerifyKey,
+	bool ed2kKeyOnly)
 {
 	int result = bufLen;
 	*bufOut = bufIn;
@@ -137,8 +138,8 @@ int CEncryptedDatagramSocket::DecryptReceivedClient(uint8_t *bufIn,
 	// indicator since old clients have it set random see the header for marker bits explanation
 	uint8_t currentTry = ((bufIn[0] & 0x03) == 3) ? 1 : (bufIn[0] & 0x03);
 	uint8_t tries;
-	if (Kademlia::CKademlia::GetPrefs() == NULL) {
-		// if kad never run, no point in checking anything except for ed2k encryption
+	if (ed2kKeyOnly || Kademlia::CKademlia::GetPrefs() == nullptr) {
+		// asked for, or kad never run: no point in checking anything except for ed2k encryption
 		tries = 1;
 		currentTry = 1;
 	} else {

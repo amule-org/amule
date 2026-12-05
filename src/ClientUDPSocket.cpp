@@ -316,6 +316,46 @@ void CClientUDPSocket::MaybeSendSourceEcho(
 	}
 }
 
+int CClientUDPSocket::DecryptWithNamedKeyIP(uint32_t ip,
+	uint8_t *buffer,
+	size_t length,
+	uint8_t **decrypted,
+	uint32_t *receiverVerifyKey,
+	uint32_t *senderVerifyKey)
+{
+	const uint64_t now = ::GetTickCount64();
+	std::optional<uint32_t> namedIP;
+	{
+		std::lock_guard<std::mutex> lock(m_natKeyIPsMutex);
+		namedIP = m_senderKeyIPs.Lookup(ip, now);
+	}
+	if (!namedIP) {
+		return static_cast<int>(length);
+	}
+	// Only the ed2k key mixes in the sender's own IPv4. A failed try leaves the buffer as it was.
+	const int packetLen = CEncryptedDatagramSocket::DecryptReceivedClient(buffer,
+		static_cast<int>(length),
+		decrypted,
+		*namedIP,
+		receiverVerifyKey,
+		senderVerifyKey,
+		true);
+	if (*decrypted == buffer) {
+		return packetLen;
+	}
+	bool first;
+	{
+		std::lock_guard<std::mutex> lock(m_natKeyIPsMutex);
+		first = m_senderKeyIPs.Decoded(ip, now);
+	}
+	if (first) {
+		AddDebugLogLineN(logClientUDP,
+			CFormat("Decoded a datagram from %s with the IP %s it named in its rendezvous") %
+				Uint32toStringIP(ip) % Uint32toStringIP(*namedIP));
+	}
+	return packetLen;
+}
+
 void CClientUDPSocket::HandleSourceEcho(
 	const uint8_t *payload, size_t length, uint32_t ip, uint16_t port, bool obfuscated)
 {
@@ -866,6 +906,12 @@ void CClientUDPSocket::OnPacketReceived(
 	uint32_t senderVerifyKey;
 	int packetLen = CEncryptedDatagramSocket::DecryptReceivedClient(
 		buffer, length, &decryptedBuffer, ip, &receiverVerifyKey, &senderVerifyKey);
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
+	if (NatSourceEcho::FailedEveryKey(buffer[0], length, decryptedBuffer != buffer)) {
+		packetLen = DecryptWithNamedKeyIP(
+			ip, buffer, length, &decryptedBuffer, &receiverVerifyKey, &senderVerifyKey);
+	}
+#endif
 
 	uint8_t protocol = decryptedBuffer[0];
 	uint8_t opcode = decryptedBuffer[1];
@@ -1496,6 +1542,12 @@ void CClientUDPSocket::HandleForwardedRendezvous(uint32 ip, uint16 udpPort, cons
 	// Recorded before the punch: we answer the requester's CAPS only from an expected peer. No
 	// server vouches for the hash; the requester's hello decides which client the stream is.
 	ExpectNatTPeer(ip, udpPort, &requesterHash);
+	if (decision.request.requesterHint) {
+		// eMuleAI names Kad's IP here and, with no server, keys its datagrams with it, stale or not.
+		std::lock_guard<std::mutex> lock(m_natKeyIPsMutex);
+		m_senderKeyIPs.Set(
+			ip, decision.request.requesterHint->address.ToIPv4NetworkOrderOrZero(), now);
+	}
 	NatPunch::IPv4 peerIP{};
 	PokeUInt32(peerIP.data(), ip);
 	StartPunchSchedule(peerIP,
