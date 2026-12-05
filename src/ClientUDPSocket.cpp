@@ -52,7 +52,6 @@
 #include "Logger.h"
 #include "kademlia/kademlia/Kademlia.h"
 #include "kademlia/kademlia/Prefs.h"
-#include "kademlia/kademlia/UDPFirewallTester.h"
 #include "kademlia/utils/KadUDPKey.h"
 #include <zlib.h>
 #include "EncryptedDatagramSocket.h"
@@ -233,13 +232,11 @@ uint32_t CClientUDPSocket::IdentUdpIP() const
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_NAT_TRAVERSAL)
 namespace
 {
-uint16_t VerifiedKadUdpPort()
+// Kad's port only while contacts confirm it: our NAT may have moved it since.
+uint16_t VerifiedKadUdpPort(uint64_t now)
 {
-	if (!Kademlia::CKademlia::IsConnected() || !Kademlia::CKademlia::GetPrefs()->GetUseExternKadPort() ||
-		!Kademlia::CUDPFirewallTester::IsVerified()) {
-		return 0;
-	}
-	return Kademlia::CKademlia::GetPrefs()->GetExternalKadPort();
+	const Kademlia::CPrefs *prefs = Kademlia::CKademlia::GetPrefs();
+	return prefs != nullptr && prefs->IsExternKadPortFresh(now) ? prefs->GetVerifiedExternKadPort() : 0;
 }
 
 bool KadUdpPortsDisagree()
@@ -255,7 +252,7 @@ void CClientUDPSocket::NoteServerSeenUdpPort(uint16_t port, uint64_t now)
 	if (port == 0) {
 		return;
 	}
-	const uint16_t kadPort = VerifiedKadUdpPort();
+	const uint16_t kadPort = VerifiedKadUdpPort(now);
 	const bool kadPortsDisagree = KadUdpPortsDisagree();
 	switch (CompareUdpPortObservers(kadPort, port, kadPortsDisagree)) {
 	case EUdpMappingEvidence::Unknown:
@@ -283,7 +280,7 @@ void CClientUDPSocket::NoteServerSeenUdpPort(uint16_t port, uint64_t now)
 
 uint16_t CClientUDPSocket::ExternalUdpPortForPeers(uint64_t now) const
 {
-	const uint16_t kadPort = VerifiedKadUdpPort();
+	const uint16_t kadPort = VerifiedKadUdpPort(now);
 	const uint16_t serverSeenPort = m_serverSeenUdpPort.Current(now);
 	return ::ExternalUdpPortForPeers(kadPort,
 		serverSeenPort,

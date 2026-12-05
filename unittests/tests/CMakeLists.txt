@@ -372,6 +372,15 @@ target_include_directories (KadPublicIPVoteTest PRIVATE
 )
 target_link_libraries (KadPublicIPVoteTest muleunit mulecommon)
 
+# Our outside Kad UDP port: measured by two equal answers, then checked by each answer.
+add_executable (KadExternPortTest KadExternPortTest.cpp)
+add_test (NAME KadExternPortTest COMMAND KadExternPortTest)
+target_include_directories (KadExternPortTest PRIVATE
+	${CMAKE_SOURCE_DIR}/src
+	${CMAKE_SOURCE_DIR}/src/include
+)
+target_link_libraries (KadExternPortTest muleunit mulecommon)
+
 # Production UDP verification queries with a deterministic clock.
 add_executable (KadUDPFirewallIntegrationTest
 	KadUDPFirewallIntegrationTest.cpp

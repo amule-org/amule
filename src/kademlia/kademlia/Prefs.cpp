@@ -52,12 +52,11 @@ there client on the eMule forum..
 #include "../../Logger.h"
 #include "../../ArchSpecific.h"
 #include "../../RandomFunctions.h" // Needed for GetRandomUint128()
+#include "../../GetTickCount.h"
 
 ////////////////////////////////////////
 using namespace Kademlia;
 ////////////////////////////////////////
-
-#define EXTERNAL_PORT_ASKIPS 3
 
 CPrefs::CPrefs()
 {
@@ -88,7 +87,7 @@ void CPrefs::Init(const wxString &filename)
 	m_kademliaUsers = 0;
 	m_kademliaFiles = 0;
 	m_filename = filename;
-	m_externKadPort = 0;
+	m_externKadPort = CExternKadPort();
 	m_useExternKadPort = true;
 	m_statsUDPOpenNodes = 0;
 	m_statsUDPFirewalledNodes = 0;
@@ -96,8 +95,6 @@ void CPrefs::Init(const wxString &filename)
 	m_statsTCPFirewalledNodes = 0;
 	m_statsKadV8LastChecked = 0;
 	m_statsKadV8Ratio = 0;
-	m_externPortIPs.reserve(EXTERNAL_PORT_ASKIPS);
-	m_externPorts.reserve(EXTERNAL_PORT_ASKIPS);
 	ReadFile();
 }
 
@@ -257,54 +254,46 @@ float CPrefs::StatsGetKadV8Ratio()
 	return m_statsKadV8Ratio;
 }
 
+uint16_t CPrefs::GetVerifiedExternKadPort() const
+{
+	if (!HasHadContact() || !GetUseExternKadPort() || !CUDPFirewallTester::IsVerified()) {
+		return 0;
+	}
+	return m_externKadPort.Get();
+}
+
 void CPrefs::SetExternKadPort(uint16_t port, uint32_t fromIP)
 {
-	if (FindExternKadPort(false)) {
-		for (unsigned i = 0; i < m_externPortIPs.size(); i++) {
-			if (m_externPortIPs[i] == fromIP) {
-				return;
-			}
-		}
-		m_externPortIPs.push_back(fromIP);
+	// Outside a measurement an answer only checks the port we use.
+	if (!FindExternKadPort(false) && !GetUseExternKadPort()) {
+		return;
+	}
+	const uint16_t before = m_externKadPort.Get();
+	const CExternKadPort::EAnswer answer = m_externKadPort.Answer(port, fromIP, ::GetTickCount64());
+	using EAnswer = CExternKadPort::EAnswer;
+	if (answer == EAnswer::Pending || answer == EAnswer::Agreed || answer == EAnswer::Unreliable) {
 		AddDebugLogLineN(logKadPrefs,
 			CFormat("Received possible external Kad port %u from %s") % port %
 				KadIPToString(fromIP));
-		// if 2 out of 3 tries result in the same external port it's fine, otherwise consider it
-		// unreliable
-		for (unsigned i = 0; i < m_externPorts.size(); i++) {
-			if (m_externPorts[i] == port) {
-				m_externKadPort = port;
-				AddDebugLogLineN(logKadPrefs, CFormat("Set external Kad port to %u") % port);
-				while (m_externPortIPs.size() < EXTERNAL_PORT_ASKIPS) {
-					// add empty entries so we know the check has finished even if we
-					// asked less than max IPs
-					m_externPortIPs.push_back(0);
-				}
-				return;
-			}
-		}
-		m_externPorts.push_back(port);
-		if (!FindExternKadPort(false)) {
-			AddDebugLogLineN(logKadPrefs,
-				"Our external port seems unreliable, not using it for firewallchecks");
-			m_externKadPort = 0;
-		}
 	}
-}
-
-bool CPrefs::ExternKadPortsDisagree() const
-{
-	return m_externKadPort == 0 && m_externPortIPs.size() >= EXTERNAL_PORT_ASKIPS &&
-	       m_externPorts.size() > 1;
+	if (answer == EAnswer::Agreed) {
+		AddDebugLogLineN(logKadPrefs, CFormat("Set external Kad port to %u") % port);
+	} else if (answer == EAnswer::Unreliable) {
+		AddDebugLogLineN(
+			logKadPrefs, "Our external port seems unreliable, not using it for firewallchecks");
+	} else if (answer == EAnswer::Moved) {
+		AddDebugLogLineN(logKadPrefs,
+			CFormat("%s saw our external Kad port as %u, not %u: our NAT moved it, measuring "
+				"again") %
+				KadIPToString(fromIP) % port % before);
+	}
 }
 
 bool CPrefs::FindExternKadPort(bool reset)
 {
-	if (!reset) {
-		return m_externPortIPs.size() < EXTERNAL_PORT_ASKIPS && !CKademlia::IsRunningInLANMode();
-	} else {
-		m_externPortIPs.clear();
-		m_externPorts.clear();
+	if (reset) {
+		m_externKadPort.StartMeasuring();
 		return true;
 	}
+	return m_externKadPort.Measuring() && !CKademlia::IsRunningInLANMode();
 }

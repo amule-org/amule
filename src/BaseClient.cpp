@@ -1342,13 +1342,9 @@ void CUpDownClient::SendHelloTypePacket(CMemFile *data)
 	uint32 kadUDPPort = 0;
 
 	if (Kademlia::CKademlia::IsConnected()) {
-		if (Kademlia::CKademlia::GetPrefs()->GetExternalKadPort() != 0 &&
-			Kademlia::CKademlia::GetPrefs()->GetUseExternKadPort() &&
-			Kademlia::CUDPFirewallTester::IsVerified()) {
-			kadUDPPort = Kademlia::CKademlia::GetPrefs()->GetExternalKadPort();
-		} else {
-			kadUDPPort = Kademlia::CKademlia::GetPrefs()->GetInternKadPort();
-		}
+		const uint16 verifiedPort = Kademlia::CKademlia::GetPrefs()->GetVerifiedExternKadPort();
+		kadUDPPort = verifiedPort != 0 ? verifiedPort
+					       : Kademlia::CKademlia::GetPrefs()->GetInternKadPort();
 	}
 
 	CTagVarInt tagUdpPorts(
