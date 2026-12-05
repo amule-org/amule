@@ -19,7 +19,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-03 00:57+0000\n"
+"PO-Revision-Date: 2026-12-05 11:47+0000\n"
 "Last-Translator: Marcelo Roberto Jimenez <mrjimenez@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Portuguese (Brazil) <https://hosted.weblate.org/projects/amule/amule-application/pt_BR/>\n"
 "Language: pt_BR\n"
@@ -27,7 +27,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n > 1;\n"
-"X-Generator: Weblate 2026.12.1.dev0\n"
+"X-Generator: Weblate 2026.12.2.dev0\n"
 "X-Poedit-SourceCharset: UTF-8\n"
 
 #: src/AboutDialog.cpp
@@ -2250,58 +2250,56 @@ msgid "Unknown or bad tempfile format."
 msgstr "Formato de arquivo temporário desconhecido ou inválido."
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Off: IPv4 only"
-msgstr "Somente IPv4"
+msgstr "Desativado: somente IPv4"
 
 #: src/DataToText.cpp
 msgid "Off: a proxy is in use"
-msgstr ""
+msgstr "Desativado: um proxy está em uso"
 
 #: src/DataToText.cpp
 msgid "Off: the listener does not accept IPv6"
-msgstr ""
+msgstr "Desativado: o listener não aceita IPv6"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "No global IPv6 address"
-msgstr "Endereço IP:"
+msgstr "Nenhum endereço IPv6 global"
 
 #: src/DataToText.cpp
 msgid "Not advertised: set to Never"
-msgstr ""
+msgstr "Não anunciado: definido como Nunca"
 
 #: src/DataToText.cpp
 msgid "Not advertised: peers see us from another prefix"
-msgstr ""
+msgstr "Não anunciado: os outros clientes nos veem a partir de outro prefixo"
 
 #: src/DataToText.cpp
 msgid "Not advertised: the server could not reach this address"
-msgstr ""
+msgstr "Não anunciado: o servidor não conseguiu alcançar este endereço"
 
 #: src/DataToText.cpp
 msgid "Advertised: verified by the server"
-msgstr ""
+msgstr "Anunciado: verificado pelo servidor"
 
 #: src/DataToText.cpp
 msgid "Advertised: verified by an incoming connection"
-msgstr ""
+msgstr "Anunciado: verificado por uma conexão recebida"
 
 #: src/DataToText.cpp
 msgid "Waiting for the server's probe"
-msgstr ""
+msgstr "Aguardando a sondagem do servidor"
 
 #: src/DataToText.cpp
 msgid "Not advertised: not verified yet"
-msgstr ""
+msgstr "Não anunciado: ainda não verificado"
 
 #: src/DataToText.cpp
 msgid "Advertised (Always), but the server could not reach it"
-msgstr ""
+msgstr "Anunciado (Sempre), mas o servidor não conseguiu alcançá-lo"
 
 #: src/DataToText.cpp
 msgid "Advertised: set to Always"
-msgstr ""
+msgstr "Anunciado: definido como Sempre"
 
 #: src/DirectoryTreeCtrl.cpp
 msgid "This directory is part of a recursive share. To remove it, un-share or modify the recursive share root above it."
@@ -7647,11 +7645,19 @@ msgid ""
 "\n"
 "Downloads can get slower, most of all with a LowID. Turn it on?"
 msgstr ""
+"Com esta opção, o aMule se conecta somente a outros clientes e servidores que suportam ofuscação de protocolo. Você perde:\n"
+"\n"
+"- todos os outros clientes que não conseguem ofuscar, nas duas direções;\n"
+"- fontes cujo suporte a ofuscação o aMule não consegue descobrir, como fontes encontradas em outros servidores;\n"
+"- servidores que não suportam ofuscação;\n"
+"- se as suas portas TCP e UDP estiverem ambas sob firewall: só outros clientes com travessia de NAT conseguem alcançar você pelo Kad via IPv4, e nenhum se este aMule não tiver travessia de NAT;\n"
+"- a travessia de NAT com outros clientes e servidores que não conseguem ofuscar.\n"
+"\n"
+"Os downloads podem ficar mais lentos, sobretudo com LowID. Ativar?"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Accept only obfuscated connections?"
-msgstr "Aceitar somente conexões ofuscadas"
+msgstr "Aceitar somente conexões ofuscadas?"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Temporary files"
@@ -8613,14 +8619,12 @@ msgid "Connected since:"
 msgstr "Conectado desde:"
 
 #: src/ServerWnd.cpp
-#, fuzzy
 msgid "IPv6 address:"
-msgstr "Endereço IP:"
+msgstr "Endereço IPv6:"
 
 #: src/ServerWnd.cpp
-#, fuzzy
 msgid "IPv6 status:"
-msgstr "Status:"
+msgstr "Status do IPv6:"
 
 #: src/ServerWnd.cpp
 msgid "Kademlia Status:"
@@ -8739,9 +8743,8 @@ msgstr[0] "Monitor de diretórios compartilhados: %u novo subdiretório encontra
 msgstr[1] "Monitor de diretórios compartilhados: %u novos subdiretórios encontrados desde a última execução; reexaminando os compartilhamentos"
 
 #: src/SharedDirWatcher.cpp
-#, fuzzy
 msgid "Shared-dir watcher: a shared volume was unmounted, rescanning shares"
-msgstr "Monitor de diretórios compartilhados: %u novo subdiretório encontrado desde a última execução; reexaminando os compartilhamentos"
+msgstr "Monitor de diretórios compartilhados: um volume compartilhado foi desmontado; reexaminando os compartilhamentos"
 
 #: src/SharedDirWatcher.cpp
 msgid "Shared-dir watcher: events dropped by backend, forcing a full shared-files reload to resync"
