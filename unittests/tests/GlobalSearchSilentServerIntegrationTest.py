@@ -90,7 +90,8 @@ def run(binary):
                 assert logged_in.wait(30), 'the daemon did not log in'
                 for port in asked:
                     assert add(f'localhost:{port}') == C['EC_OP_NOOP']
-                sid = ec.start(QUERY.decode(), kind=C['EC_SEARCH_GLOBAL'])
+                # The daemon refuses an eD2k search until it has read OP_IDCHANGE.
+                sid = ec.start(QUERY.decode(), kind=C['EC_SEARCH_GLOBAL'], wait=True)
                 assert searched.wait(5), 'the connected server got no search request'
                 deadline = time.monotonic() + 30
                 while not any(asked.values()):
