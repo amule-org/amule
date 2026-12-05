@@ -903,9 +903,7 @@ void CServerConnect::ResetLowIdHolePunchState()
 	if (theApp->clientudp != nullptr) {
 		theApp->clientudp->ResetServerPunchSchedules();
 		theApp->clientudp->NoteServerSeenUdpIP(0);
-#ifdef AMULE_UTP_TRANSPORT
 		theApp->clientudp->NoteServerSeenUdpPort(0, 0);
-#endif
 	}
 #endif
 	m_pendingWakes = NatServerHolePunch::PendingWakeSet<NatCallback::ForwardedCallback>();

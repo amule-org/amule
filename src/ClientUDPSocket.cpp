@@ -230,7 +230,7 @@ uint32_t CClientUDPSocket::IdentUdpIP() const
 		login);
 }
 
-#ifdef AMULE_UTP_TRANSPORT
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_NAT_TRAVERSAL)
 namespace
 {
 uint16_t VerifiedKadUdpPort()
