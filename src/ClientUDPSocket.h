@@ -54,8 +54,10 @@ class CServer;
 
 #ifdef AMULE_UTP_TRANSPORT
 #include "UtpContext.h"
-#include "UtpDialPolicy.h" // Needed for ServerSeenUdpPort
 #include "UtpStreamAcceptor.h"
+#endif
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_NAT_TRAVERSAL)
+#include "UtpDialPolicy.h" // Needed for ServerSeenUdpPort
 #endif
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 #include "NatKeyFrame.h"
@@ -240,10 +242,11 @@ public:
 	//! The server saw our UDP at @a ip (a 36-byte 0x61): the key IP toward peers punched in this
 	//! login. 0 forgets it.
 	void NoteServerSeenUdpIP(uint32_t ip) { m_serverSeenUdpIP = ip; }
-#ifdef AMULE_UTP_TRANSPORT
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_NAT_TRAVERSAL)
 	//! Our UDP port as the server saw it in that 0x61, logged against Kad's; 0 forgets it.
 	void NoteServerSeenUdpPort(uint16_t port, uint64_t now);
-	//! Our UDP port as a peer should see it, for the simultaneous-open tie-break; 0 when unknown.
+	//! Our UDP port as a peer should see it, for the simultaneous-open tie-break and the port a Kad
+	//! rendezvous names; 0 when unknown.
 	uint16_t ExternalUdpPortForPeers(uint64_t now) const;
 #endif
 	//! The IPv4 @a peerIp sees our UDP at, when it differs from our public IP; else 0.
@@ -407,7 +410,7 @@ private:
 	NatKeyFrame::CNatTDialPeers m_natTDialPeers{ 256, NatKeyFrame::kNatTDialWindowMs };
 	uint64_t m_natCallbackDialUntil = 0;
 	uint64_t m_directNatTInvitedUntil = 0;
-#ifdef AMULE_UTP_TRANSPORT
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_NAT_TRAVERSAL)
 	ServerSeenUdpPort m_serverSeenUdpPort;
 #endif
 #endif

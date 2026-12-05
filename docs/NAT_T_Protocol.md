@@ -1299,9 +1299,18 @@ says. Before this, a firewalled aMule did not try such a source at all.
   which asks the buddy for an endpoint hint. The tail is always written, with
   our public IPv4 or zeros while we do not know it, so the extension block of
   ModderMule/emule-qt#265 can follow it; the hint is 2 (QUIC) when we serve
-  QUIC, else 1 (uTP). It is sent up to three times, 5 s apart, until the source
-  punches back. It stays plain under "require obfuscation" too: the Kad record
-  names the buddy's ID, not the user hash that would key it.
+  QUIC, else 1 (uTP). The UDP port is the one peers see us from
+  (`ExternalUdpPortForPeers()`: Kad's verified port, else our server's view),
+  else the configured one. When Kad's nodes saw different ports, our NAT maps
+  a port per destination and we name the configured one, even if our server
+  saw a port. eMuleAI punches and sweeps the endpoint we name as well as the
+  one its buddy saw: a configured port our NAT does not use makes it send last
+  to the wrong port, which shuts us out behind a NAT that admits only the last
+  port it sent to
+  ([Punch schedule and port sweep](#punch-schedule-and-port-sweep)). It is
+  sent up to three times, 5 s apart, until the source punches back. It stays
+  plain under "require obfuscation" too: the Kad record names the buddy's ID,
+  not the user hash that would key it.
 - **Dial.** On the source's first punch it dials the endpoint the punch came
   from, through the dial the server paths use (QUIC when CAPS confirms it, else
   uTP). Without a punch within 3 s it dials the source's endpoints itself, as

@@ -230,7 +230,7 @@ uint32_t CClientUDPSocket::IdentUdpIP() const
 		login);
 }
 
-#ifdef AMULE_UTP_TRANSPORT
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_NAT_TRAVERSAL)
 namespace
 {
 uint16_t VerifiedKadUdpPort()
@@ -1712,7 +1712,8 @@ void CClientUDPSocket::TickKadRendezvous(uint64 now)
 					Kademlia::CPrefs::GetMyConnectOptions(), localTransports),
 				target.fileHash,
 				theApp->GetPublicIP(),
-				thePrefs::GetEffectiveUDPPort(),
+				NatRendezvous::RequesterUdpPort(
+					ExternalUdpPortForPeers(now), thePrefs::GetEffectiveUDPPort()),
 				NatRendezvous::RequesterTransportHint(localTransports));
 			CMemFile data(envelope.data(), envelope.size());
 			CPacket *packet = new CPacket(data, OP_EMULEPROT, OP_REASKCALLBACKUDP);

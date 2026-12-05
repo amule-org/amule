@@ -646,6 +646,18 @@ TEST(NatRendezvousProtocol, RequesterHintIsQuicWhenWeServeQuicElseUtp)
 	ASSERT_EQUALS(std::uint8_t(1), NatRendezvous::RequesterTransportHint(0x80));
 }
 
+TEST(NatRendezvousProtocol, RequesterNamesItsOutsidePortWhenItKnowsOne)
+{
+	// The port a peer sees us from, so eMuleAI's punches to our named port go where its buddy
+	// saw us, not to a port our NAT does not use.
+	ASSERT_EQUALS(std::uint16_t(51000), NatRendezvous::RequesterUdpPort(51000, 4672));
+	ASSERT_EQUALS(std::uint16_t(4672), NatRendezvous::RequesterUdpPort(4672, 4672));
+	// Unknown: the configured port, as before.
+	ASSERT_EQUALS(std::uint16_t(4672), NatRendezvous::RequesterUdpPort(0, 4672));
+	// UDP off: nothing to name.
+	ASSERT_EQUALS(std::uint16_t(0), NatRendezvous::RequesterUdpPort(0, 0));
+}
+
 // 1.2.3.4 in aMule's byte order, first octet lowest.
 constexpr std::uint32_t kPublicIPv4 = 0x04030201;
 

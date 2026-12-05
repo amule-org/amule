@@ -110,10 +110,8 @@ void HandleLowIdHolePunchInfo(
 		ownUdpIP = IsGoodIP(seen, true) ? seen : 0;
 	}
 	theApp->clientudp->NoteServerSeenUdpIP(ownUdpIP);
-#ifdef AMULE_UTP_TRANSPORT
-	// Only uTP's simultaneous-open tie-break needs our port as the server saw it.
+	// For uTP's simultaneous-open tie-break and the port a Kad rendezvous names.
 	theApp->clientudp->NoteServerSeenUdpPort(ownUdpIP != 0 ? info.ownUdpPort : 0, now);
-#endif
 	const NatPunch::VouchedPeer peer{ info.userHash, info.peerCrypt };
 	serverconnect->LowIdHolePunchExpectedEndpoints().Register(
 		info.peerIP, info.udpPort, info.tcpPort, now, peer);

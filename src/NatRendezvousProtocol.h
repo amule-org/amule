@@ -412,6 +412,16 @@ inline std::uint8_t RequesterConnectOptions(std::uint8_t myConnectOptions, std::
 	return std::uint8_t(myConnectOptions | (localNatT & kNatTTransports) | kEndpointHintBit);
 }
 
+// The UDP port we name in the rendezvous: the one peers see us from when Kad or our server told
+// us, else the configured one. When Kad's nodes saw different ports, our NAT maps a port per
+// destination and the outside port is 0, even if our server saw one. eMuleAI punches and sweeps
+// the endpoint we name too, after the one its buddy saw; behind a NAT that admits only the last
+// port it sent to, a named port our NAT does not use leaves the wrong port open.
+inline std::uint16_t RequesterUdpPort(std::uint16_t outsidePort, std::uint16_t configuredPort) noexcept
+{
+	return outsidePort != 0 ? outsidePort : configuredPort;
+}
+
 // The transport we will dial first: QUIC when we serve it, else uTP.
 inline std::uint8_t RequesterTransportHint(std::uint8_t localNatT) noexcept
 {
