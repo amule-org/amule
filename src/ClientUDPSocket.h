@@ -406,6 +406,15 @@ private:
 	std::mutex m_natKeyIPsMutex;
 	NatSourceEcho::CKeyIps m_natKeyIPs{ NatSourceEcho::kMaxKeyIps, NatSourceEcho::kKeyIpIdleMs };
 	CVerifiedStreamKeyIPs m_streamKeyIPs; // Under m_natKeyIPsMutex.
+	NatSourceEcho::CSenderKeyIps m_senderKeyIPs{ NatSourceEcho::kMaxKeyIps,
+		NatSourceEcho::kKeyIpIdleMs }; // Under m_natKeyIPsMutex.
+	//! Decodes a datagram that failed every key with the IPv4 its sender named in a rendezvous.
+	int DecryptWithNamedKeyIP(uint32_t ip,
+		uint8_t *buffer,
+		size_t length,
+		uint8_t **decrypted,
+		uint32_t *receiverVerifyKey,
+		uint32_t *senderVerifyKey);
 	uint32_t m_serverSeenUdpIP = 0;
 	NatKeyFrame::CNatTDialPeers m_natTDialPeers{ 256, NatKeyFrame::kNatTDialWindowMs };
 	uint64_t m_natCallbackDialUntil = 0;

@@ -1029,7 +1029,12 @@ for all the other ports of its IP, which a moved port matches. The split side ta
 moved port: the echo sets the key IP for the whole IP, which a neighbour behind the same carrier NAT
 must not be able to do. So when the echoing side's NAT moves its port, the echo is lost and only
 the server field can help. A client that does not know `0xAB` drops it, so a mixed pair works as
-before. A NAT that gives each
+before. eMuleAI 1.6 is one: it keys with its own public IPv4, which without a server is Kad's, and
+after a move to another network Kad can still hold the old one. A served node therefore keeps the
+IPv4 a requester names for itself in the tail of a forwarded `0xA0` (`OP_RENDEZVOUS`) when it
+differs from the requester's source (`NatSourceEcho::CSenderKeyIps`, at most 256, each until an
+hour without a datagram it decoded). A datagram from that source that fails every key is tried once
+more with the ed2k key, with the named IPv4 as the sender's. A NAT that gives each
 destination another public IPv4 is not covered: the punch is matched by IP, so it fails before
 obfuscation matters.
 

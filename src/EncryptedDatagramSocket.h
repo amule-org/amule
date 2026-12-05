@@ -39,12 +39,14 @@ public:
 	virtual ~CEncryptedDatagramSocket();
 
 	// TODO: Make protected once the UDP socket is again its own class.
+	//! ed2kKeyOnly skips the Kad keys: the ed2k key is the one a sender derives from its own IPv4.
 	static int DecryptReceivedClient(uint8_t *bufIn,
 		int bufLen,
 		uint8_t **bufOut,
 		uint32_t ip,
 		uint32_t *receiverVerifyKey,
-		uint32_t *senderVerifyKey);
+		uint32_t *senderVerifyKey,
+		bool ed2kKeyOnly = false);
 	static int EncryptSendClient(uint8_t **buf,
 		int bufLen,
 		const uint8_t *clientHashOrKadID,

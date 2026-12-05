@@ -270,3 +270,57 @@ TEST(NatSourceEcho, StaysWithinItsCapacity)
 	ASSERT_FALSE(keys.Lookup(Ip(198, 51, 100, 1), kLogin, 3).has_value());
 	ASSERT_TRUE(keys.Lookup(Ip(198, 51, 100, 3), kLogin, 3).has_value());
 }
+
+TEST(NatSourceEcho, KeepsANamedIpOnlyWhenItDiffersFromTheSource)
+{
+	CSenderKeyIps named(4, 1000);
+	named.Set(kPeer, kPeer, 0);
+	ASSERT_FALSE(named.Lookup(kPeer, 0).has_value());
+	named.Set(kPeer, kUdp, 0);
+	ASSERT_EQUALS(kUdp, *named.Lookup(kPeer, 0));
+	// A later rendezvous that names the source, or no IPv4, means the default key works again.
+	named.Set(kPeer, kPeer, 10);
+	ASSERT_FALSE(named.Lookup(kPeer, 10).has_value());
+	named.Set(kPeer, kUdp, 20);
+	named.Set(kPeer, 0, 30);
+	ASSERT_EQUALS(0, static_cast<int>(named.Size()));
+}
+
+// A transfer keys every datagram with the named IP, so each decode keeps it; a lookup alone does
+// not, or junk from the source would.
+TEST(NatSourceEcho, ANamedIpEndsAfterItsIdleTimeAndADecodeExtendsIt)
+{
+	CSenderKeyIps named(4, 1000);
+	named.Set(kPeer, kUdp, 0);
+	ASSERT_TRUE(named.Lookup(kPeer, 900).has_value());
+	ASSERT_FALSE(named.Lookup(kPeer, 1000).has_value());
+	named.Set(kPeer, kUdp, 0);
+	ASSERT_TRUE(named.Lookup(kPeer, 900).has_value());
+	named.Decoded(kPeer, 900);
+	ASSERT_TRUE(named.Lookup(kPeer, 1800).has_value());
+	ASSERT_FALSE(named.Lookup(kPeer, 1900).has_value());
+	ASSERT_EQUALS(0, static_cast<int>(named.Size()));
+}
+
+TEST(NatSourceEcho, OnlyTheFirstDecodeWithANamedIpCounts)
+{
+	CSenderKeyIps named(4, 1000);
+	ASSERT_FALSE(named.Decoded(kPeer, 0));
+	named.Set(kPeer, kUdp, 0);
+	ASSERT_TRUE(named.Decoded(kPeer, 1));
+	ASSERT_FALSE(named.Decoded(kPeer, 2));
+	// A new rendezvous starts over.
+	named.Set(kPeer, kUdp, 3);
+	ASSERT_TRUE(named.Decoded(kPeer, 4));
+}
+
+TEST(NatSourceEcho, NamedIpsStayWithinTheirCapacity)
+{
+	CSenderKeyIps named(2, 1000);
+	named.Set(Ip(198, 51, 100, 1), kUdp, 0);
+	named.Set(Ip(198, 51, 100, 2), kUdp, 1);
+	named.Set(Ip(198, 51, 100, 3), kUdp, 2);
+	ASSERT_EQUALS(2, static_cast<int>(named.Size()));
+	ASSERT_FALSE(named.Lookup(Ip(198, 51, 100, 1), 3).has_value());
+	ASSERT_TRUE(named.Lookup(Ip(198, 51, 100, 3), 3).has_value());
+}
