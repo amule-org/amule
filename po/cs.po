@@ -11,7 +11,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-01 21:29+0000\n"
+"PO-Revision-Date: 2026-12-05 11:47+0000\n"
 "Last-Translator: mslr8 <hosted.weblate.org.poncho089@passmail.net>\n"
 "Language-Team: Czech <https://hosted.weblate.org/projects/amule/amule-application/cs/>\n"
 "Language: cs\n"
@@ -19,7 +19,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=((n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2);\n"
-"X-Generator: Weblate 2026.12.1.dev0\n"
+"X-Generator: Weblate 2026.12.2.dev0\n"
 "X-Poedit-SourceCharset: UTF-8\n"
 
 #: src/AboutDialog.cpp
@@ -2252,58 +2252,56 @@ msgid "Unknown or bad tempfile format."
 msgstr "Neznámý nebo neplatný formát dočasného souboru."
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Off: IPv4 only"
-msgstr "Pouze IPv4"
+msgstr "Vypnuto: jen IPv4"
 
 #: src/DataToText.cpp
 msgid "Off: a proxy is in use"
-msgstr ""
+msgstr "Vypnuto: je používána proxy"
 
 #: src/DataToText.cpp
 msgid "Off: the listener does not accept IPv6"
-msgstr ""
+msgstr "Vypnuto: naslouchač nepřijímá IPv6"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "No global IPv6 address"
-msgstr "IP adresa:"
+msgstr "Žádná globální IPv6 adresa"
 
 #: src/DataToText.cpp
 msgid "Not advertised: set to Never"
-msgstr ""
+msgstr "Není inzerováno: nastaveno na Nikdy"
 
 #: src/DataToText.cpp
 msgid "Not advertised: peers see us from another prefix"
-msgstr ""
+msgstr "Není inzerováno: peeři nás vidí z jiného prefixu"
 
 #: src/DataToText.cpp
 msgid "Not advertised: the server could not reach this address"
-msgstr ""
+msgstr "Není inzerováno: server nemohl dosáhnout této adresy"
 
 #: src/DataToText.cpp
 msgid "Advertised: verified by the server"
-msgstr ""
+msgstr "Inzerováno: ověřeno serverem"
 
 #: src/DataToText.cpp
 msgid "Advertised: verified by an incoming connection"
-msgstr ""
+msgstr "Inzerováno: ověřeno příchozím spojením"
 
 #: src/DataToText.cpp
 msgid "Waiting for the server's probe"
-msgstr ""
+msgstr "Čeká se na probe serveru"
 
 #: src/DataToText.cpp
 msgid "Not advertised: not verified yet"
-msgstr ""
+msgstr "Není inzerováno: zatím neověřeno"
 
 #: src/DataToText.cpp
 msgid "Advertised (Always), but the server could not reach it"
-msgstr ""
+msgstr "Inzerováno (vždy), ale server nemohl dosáhnout"
 
 #: src/DataToText.cpp
 msgid "Advertised: set to Always"
-msgstr ""
+msgstr "Inzerováno: nastaveno na Vždy"
 
 #: src/DirectoryTreeCtrl.cpp
 msgid "This directory is part of a recursive share. To remove it, un-share or modify the recursive share root above it."
@@ -7665,11 +7663,19 @@ msgid ""
 "\n"
 "Downloads can get slower, most of all with a LowID. Turn it on?"
 msgstr ""
+"S touto volbou se aMule připojuje pouze k peerům a serverům, které podporují zamaskování protokolu. Ztratíte:\n"
+"\n"
+"- každého peera, který nemůže zamaskovat, v obou směrech;\n"
+"- zdroje, jejichž podporu zamaskování aMule nembude moci určit, jako jsou zdroje nalezené na jiných serverech;\n"
+"- servery, které nepodporují zamaskování;\n"
+"- pokud oba vaše TCP a UDP porty jsou za firewallem: budou se k vám moci připojit jen peeři s NAT traversal skrze Kad a IPv4, pokud ale tento aMule nemá NAT traversal, tak žádní;\n"
+"- NAT traversal s peery a servery, které nemohou zamaskovávat.\n"
+"\n"
+"Stahování mohou být pomalejší, většina s LowID. Přejete si to přesto zapnout?"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Accept only obfuscated connections?"
-msgstr "Přijímat pouze zamaskovaná připojení"
+msgstr "Přijímat pouze zamaskovaná připojení?"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Temporary files"
@@ -8642,14 +8648,12 @@ msgid "Connected since:"
 msgstr "Připojeno od:"
 
 #: src/ServerWnd.cpp
-#, fuzzy
 msgid "IPv6 address:"
-msgstr "IP adresa:"
+msgstr "IPv6 adresa:"
 
 #: src/ServerWnd.cpp
-#, fuzzy
 msgid "IPv6 status:"
-msgstr "Stav:"
+msgstr "IPv6 stav:"
 
 #: src/ServerWnd.cpp
 msgid "Kademlia Status:"
@@ -8769,9 +8773,8 @@ msgstr[1] "Sledovač sdílené složky: %u nové podsložky nalezeny od posledn�
 msgstr[2] "Sledovač sdílené složky: %u nových podsložek nalezeno od posledního procházení, znovu prohledávám sdílení"
 
 #: src/SharedDirWatcher.cpp
-#, fuzzy
 msgid "Shared-dir watcher: a shared volume was unmounted, rescanning shares"
-msgstr "Sledovač sdílené složky: %u nová podsložka nalezena od posledního procházení, znovu prohledávám sdílení"
+msgstr "Sledovač sdílené složky: sdílená jednotka byla odebrána, opětovné skenování sdílení"
 
 #: src/SharedDirWatcher.cpp
 msgid "Shared-dir watcher: events dropped by backend, forcing a full shared-files reload to resync"

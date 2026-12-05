@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-11-19 11:57+0000\n"
+"PO-Revision-Date: 2026-12-05 11:47+0000\n"
 "Last-Translator: Lee Vincent <leevincent@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Traditional Han script) <https://hosted.weblate.org/projects/amule/amule-application/zh_Hant/>\n"
 "Language: zh_TW\n"
@@ -24,7 +24,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2026.12.2.dev0\n"
 "X-Poedit-SourceCharset: utf-8\n"
 
 #: src/AboutDialog.cpp
@@ -2083,9 +2083,8 @@ msgid "Search Result"
 msgstr "搜尋結果"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "a direct IPv6 connection"
-msgstr "直接連線"
+msgstr "IPv6 直接連線"
 
 #: src/DataToText.cpp
 msgid "a direct connection"
@@ -2101,7 +2100,7 @@ msgstr "目前連線的伺服器"
 
 #: src/DataToText.cpp
 msgid "a Kad buddy rendezvous"
-msgstr ""
+msgstr "Kad 夥伴協調連線"
 
 #: src/DataToText.cpp
 msgid "the Kad buddy"
@@ -2116,13 +2115,12 @@ msgid "a server hole punch"
 msgstr "伺服器協助打洞"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "a NAT callback"
-msgstr "直接回呼"
+msgstr "NAT 回呼"
 
 #: src/DataToText.cpp
 msgid "a direct NAT-T request"
-msgstr ""
+msgstr "直接 NAT-T 要求"
 
 #: src/DataToText.cpp
 #, c-format
@@ -2168,9 +2166,8 @@ msgid "Server hole punch"
 msgstr "伺服器協助打洞"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "NAT callback"
-msgstr "伺服器回呼"
+msgstr "NAT 回呼"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
@@ -2185,18 +2182,16 @@ msgid "Answered direct UDP callback"
 msgstr "回應 UDP 直接回呼"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Answered NAT callback"
-msgstr "回應伺服器回呼"
+msgstr "回應 NAT 回呼"
 
 #: src/DataToText.cpp
 msgid "Kad buddy rendezvous"
-msgstr ""
+msgstr "Kad 夥伴協調連線"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Answered Kad buddy rendezvous"
-msgstr "回應 Kad 夥伴回呼"
+msgstr "回應 Kad 夥伴轉送的連線協調要求"
 
 #: src/DataToText.cpp
 msgid "proxy"
@@ -2240,58 +2235,56 @@ msgid "Unknown or bad tempfile format."
 msgstr "不明或錯誤的暫存檔格式。"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Off: IPv4 only"
-msgstr "僅 IPv4"
+msgstr "已關閉：僅 IPv4"
 
 #: src/DataToText.cpp
 msgid "Off: a proxy is in use"
-msgstr ""
+msgstr "已關閉：正在使用 Proxy"
 
 #: src/DataToText.cpp
 msgid "Off: the listener does not accept IPv6"
-msgstr ""
+msgstr "已關閉：監聽端不接受 IPv6 連線"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "No global IPv6 address"
-msgstr "IP 位址："
+msgstr "沒有全域 IPv6 位址"
 
 #: src/DataToText.cpp
 msgid "Not advertised: set to Never"
-msgstr ""
+msgstr "未公布：設為「從不」"
 
 #: src/DataToText.cpp
 msgid "Not advertised: peers see us from another prefix"
-msgstr ""
+msgstr "未公布：對等端看到的本機位址使用不同的網路前綴"
 
 #: src/DataToText.cpp
 msgid "Not advertised: the server could not reach this address"
-msgstr ""
+msgstr "未公布：伺服器無法連到這個位址"
 
 #: src/DataToText.cpp
 msgid "Advertised: verified by the server"
-msgstr ""
+msgstr "已公布：通過伺服器驗證"
 
 #: src/DataToText.cpp
 msgid "Advertised: verified by an incoming connection"
-msgstr ""
+msgstr "已公布：已透過對方主動發起的連線驗證"
 
 #: src/DataToText.cpp
 msgid "Waiting for the server's probe"
-msgstr ""
+msgstr "等待伺服器探測"
 
 #: src/DataToText.cpp
 msgid "Not advertised: not verified yet"
-msgstr ""
+msgstr "未公布：尚未驗證"
 
 #: src/DataToText.cpp
 msgid "Advertised (Always), but the server could not reach it"
-msgstr ""
+msgstr "已公布 (一律公布)，但伺服器無法連到這個位址"
 
 #: src/DataToText.cpp
 msgid "Advertised: set to Always"
-msgstr ""
+msgstr "已公布：設為「一律公布」"
 
 #: src/DirectoryTreeCtrl.cpp
 msgid "This directory is part of a recursive share. To remove it, un-share or modify the recursive share root above it."
@@ -3442,19 +3435,19 @@ msgstr "擴充 UDP 連接埠 (Kad／全域搜尋) "
 
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
 msgid "Open ports on the router (UPnP, PCP)"
-msgstr ""
+msgstr "在路由器上開放連接埠 (UPnP、PCP)"
 
 #: src/FirstRunWizard.cpp
-#, fuzzy
 msgid ""
 "Lets aMule ask your router to forward the ports above and to\n"
 "open the TCP port in its IPv6 firewall, so other peers can\n"
 "reach you (a \"HighID\"). Turn off if your router supports\n"
 "neither UPnP nor PCP, or you set up the router yourself."
 msgstr ""
-"允許 aMule 要求路由器轉送上述連接埠，讓其他對等端\n"
-"能連到您 (取得 HighID)。如果路由器不支援 UPnP，\n"
-"或您已手動設定連接埠轉送，請關閉這個選項。"
+"aMule 會請路由器轉送上述連接埠，並在其 IPv6 防火牆開放\n"
+"TCP 連接埠，讓其他對等端能連到您 (取得 HighID)。\n"
+"如果路由器既不支援 UPnP，也不支援 PCP，\n"
+"或您會自行設定路由器，請關閉這個選項。"
 
 #: src/FirstRunWizard.cpp
 msgid "Bootstrap files"
@@ -3974,14 +3967,12 @@ msgid "UDP firewall check"
 msgstr "檢查 UDP 防火牆"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "Publish buddy pointer"
-msgstr "發布註記"
+msgstr "發布 Kad 夥伴索引"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "Find buddy pointer"
-msgstr "發布註記"
+msgstr "查詢 Kad 夥伴索引"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 #, c-format
@@ -4386,7 +4377,7 @@ msgstr "無法在 %s 的連接埠 %d 建立 UDP 通訊端：%s"
 #: src/LibSocketAsio.cpp
 #, c-format
 msgid "net.core.rmem_max limits the UDP receive buffer to %d bytes, so bursts of uTP and QUIC data can be lost. To avoid that, run as root, on the host if aMule runs in a container: %s"
-msgstr ""
+msgstr "net.core.rmem_max 將 UDP 接收緩衝區限制為 %d 位元組。短時間內湧入大量 uTP 和 QUIC 資料時，可能會遺失部分資料。若要避免這個問題，請以 root 身分執行以下指令；如果 aMule 在容器內執行，請在主機上執行：%s"
 
 #: src/LibSocketAsio.cpp
 #, c-format
@@ -5441,7 +5432,7 @@ msgstr "這個 UDP 埠用於 eD2k 擴充要求與 Kad 網路"
 
 #: src/muuli_wdr.cpp
 msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP port in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
-msgstr ""
+msgstr "透過 UPnP 請路由器轉送 IPv4 的連接埠，並透過 UPnP 或 PCP 在路由器的 IPv6 防火牆開放 TCP 連接埠。這樣其他對等端就能連到您。"
 
 #: src/muuli_wdr.cpp
 msgid "UPnP TCP Port (Optional):"
@@ -5520,17 +5511,16 @@ msgid "Never"
 msgstr "從不"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "NAT traversal"
-msgstr "NAT 穿透 (uTP)"
+msgstr "NAT 穿透"
 
 #: src/muuli_wdr.cpp
 msgid "Preferred transport:"
-msgstr ""
+msgstr "優先使用的傳輸協定："
 
 #: src/muuli_wdr.cpp
 msgid "The other transport is tried when the first one fails."
-msgstr ""
+msgstr "如果用第一種協定連不上，就會改試另一種。"
 
 #: src/muuli_wdr.cpp
 msgid "Remove dead server after"
@@ -7624,11 +7614,19 @@ msgid ""
 "\n"
 "Downloads can get slower, most of all with a LowID. Turn it on?"
 msgstr ""
+"啟用後，aMule 只會與支援協定混淆的對等端和伺服器連線，並會受到以下限制：\n"
+"\n"
+"- 不支援協定混淆的對等端，無論由哪一方發起，都無法建立連線。\n"
+"- 若 aMule 無法得知某個來源是否支援協定混淆，就會略過該來源，例如從其他伺服器找到的來源。\n"
+"- 無法連到不支援協定混淆的伺服器。\n"
+"- 如果您的 TCP 和 UDP 連接埠都遭防火牆封鎖，只有支援 NAT 穿透的對等端能透過 IPv4 的 Kad 網路連到您。如果這個 aMule 不支援 NAT 穿透，就沒有對等端能經由這條路徑連到您。\n"
+"- 無法與不支援協定混淆的對等端或伺服器使用 NAT 穿透。\n"
+"\n"
+"下載速度可能變慢，尤其是在 LowID 的情況下。要啟用嗎？"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Accept only obfuscated connections?"
-msgstr "只接受使用協定混淆的連線"
+msgstr "只接受使用協定混淆的連線嗎？"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Temporary files"
@@ -8579,14 +8577,12 @@ msgid "Connected since:"
 msgstr "連線起始時間："
 
 #: src/ServerWnd.cpp
-#, fuzzy
 msgid "IPv6 address:"
-msgstr "IP 位址："
+msgstr "IPv6 位址："
 
 #: src/ServerWnd.cpp
-#, fuzzy
 msgid "IPv6 status:"
-msgstr "狀態："
+msgstr "IPv6 狀態："
 
 #: src/ServerWnd.cpp
 msgid "Kademlia Status:"
@@ -8704,9 +8700,8 @@ msgid_plural "Shared-dir watcher: %u new subdirectories found since last run, re
 msgstr[0] "分享資料夾監控：發現上次執行後新增的 %u 個子資料夾，正在重新掃描分享資料夾"
 
 #: src/SharedDirWatcher.cpp
-#, fuzzy
 msgid "Shared-dir watcher: a shared volume was unmounted, rescanning shares"
-msgstr "分享資料夾監控：發現上次執行後新增的 %u 個子資料夾，正在重新掃描分享資料夾"
+msgstr "分享資料夾監控：存放分享資料夾的磁碟區已卸載，正在重新掃描分享資料夾"
 
 #: src/SharedDirWatcher.cpp
 msgid "Shared-dir watcher: events dropped by backend, forcing a full shared-files reload to resync"
@@ -8799,12 +8794,12 @@ msgstr[0] "找到 %u 個新的分享檔案"
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Your %zu shared files need %u Kad source publish slots, but /eMule/KadMaxSourcePublishes in amule.conf allows %u. Some files will be republished late."
-msgstr ""
+msgstr "您的 %zu 個分享檔案需要 %u 個 Kad 來源發布名額，但 amule.conf 的 /eMule/KadMaxSourcePublishes 只允許 %u 個。部分檔案會延後重新發布。"
 
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Your %zu Kad keywords need %u keyword publish slots, but /eMule/KadMaxKeywordPublishes in amule.conf allows %u. Some keywords will be republished late."
-msgstr ""
+msgstr "您的 %zu 個 Kad 關鍵字需要 %u 個關鍵字發布名額，但 amule.conf 的 /eMule/KadMaxKeywordPublishes 只允許 %u 個。部分關鍵字會延後重新發布。"
 
 #: src/SharedFileList.cpp
 #, c-format
