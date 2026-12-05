@@ -13,7 +13,7 @@ For building from source, see [INSTALL.md](INSTALL.md).
 
 - [Linux](#linux)
   - [Debian and Ubuntu (APT repository)](#debian-and-ubuntu-apt-repository)
-  - [AppImage (recommended)](#appimage-recommended)
+  - [AppImage](#appimage)
   - [Flatpak](#flatpak)
   - [Static binaries (headless)](#static-binaries-headless)
   - [Distro packages (older release)](#distro-packages-older-release)
@@ -34,13 +34,46 @@ For building from source, see [INSTALL.md](INSTALL.md).
 
 ## Linux
 
+Pick the package for your system:
+
+| Your system | Package |
+|---|---|
+| Debian, Ubuntu, Raspberry Pi OS (64-bit), or a distro based on them | [APT repository](#debian-and-ubuntu-apt-repository): `apt upgrade` keeps aMule current |
+| Any other distro with a desktop | [AppImage](#appimage): one file, no install |
+| Any distro, with aMule in a sandbox | [Flatpak](#flatpak) |
+| A NAS, a server or a container | [Static binaries](#static-binaries-headless): daemon, command line and Web UI |
+
 ### Debian and Ubuntu (APT repository)
 
 Our APT repository has aMule for Debian 12 and 13 and Ubuntu 22.04,
-24.04, 26.04 and 26.10. `apt upgrade` then keeps aMule current, and
-the packages replace the older aMule from your distro.
+24.04, 26.04 and 26.10. Raspberry Pi OS (64-bit) uses the Debian
+packages; the 32-bit edition is not supported. `apt upgrade` then
+keeps aMule current, and the packages replace the older aMule from
+your distro.
 
-1. Add the repository (once):
+1. Add the repository (once). This script from our host, Cloudsmith,
+   adds the repository key and source, then runs `apt-get update`:
+
+   ```sh
+   curl -1sLf 'https://dl.cloudsmith.io/public/amule-org/amule/setup.deb.sh' | sudo -E bash
+   ```
+
+   On a distro based on Ubuntu, such as Linux Mint or Pop!_OS, give
+   the script the Ubuntu release that yours is based on:
+
+   ```sh
+   . /etc/os-release
+   curl -1sLf 'https://dl.cloudsmith.io/public/amule-org/amule/setup.deb.sh' | sudo -E distro=ubuntu codename=$UBUNTU_CODENAME bash
+   ```
+
+   On LMDE, write `distro=debian codename=$DEBIAN_CODENAME`. If
+   `curl` is missing, install it first: `sudo apt install curl`.
+
+   <details>
+   <summary>Add the repository without the script</summary>
+
+   Use these commands or the script, not both: the two give the key
+   different names, and `apt update` then stops with an error.
 
    ```sh
    sudo install -d /etc/apt/keyrings
@@ -50,12 +83,25 @@ the packages replace the older aMule from your distro.
    sudo apt update
    ```
 
-   If `curl` is missing, install it first: `sudo apt install curl`.
-   On a distro based on Ubuntu, such as Linux Mint or Pop!_OS, write
-   `ubuntu $UBUNTU_CODENAME` instead of `$ID $VERSION_CODENAME`. On
-   LMDE, write `debian $DEBIAN_CODENAME`.
+   On a distro based on Ubuntu, write `ubuntu $UBUNTU_CODENAME`
+   instead of `$ID $VERSION_CODENAME`. On LMDE, write
+   `debian $DEBIAN_CODENAME`.
 
-2. Install the packages you need:
+   </details>
+
+2. Check that apt takes aMule from our repository:
+
+   ```sh
+   apt policy amule
+   ```
+
+   The candidate must be a 3.x version from `dl.cloudsmith.io`. If it
+   is 2.3.3 from your distro, our repository has no packages for the
+   release that step 1 found. On a distro based on Ubuntu or Debian,
+   do step 1 again and give the release as shown there. On any other
+   system, use the [AppImage](#appimage).
+
+3. Install the packages you need:
 
    ```sh
    sudo apt install amule            # desktop client
@@ -70,17 +116,18 @@ the packages replace the older aMule from your distro.
    | `amule-utils-gui` | `amulegui` (remote control), `alc`, `wxcas` |
 
 **Nightly builds:** for testers, a nightly repository has a build of
-the latest development code, kept for 14 days. Use the same commands
-with `amule-nightly` in place of `amule` in both URLs and in the two
-file names. A nightly is newer than the release it follows, so with
-both repositories apt installs the newest of the two.
+the latest development code, kept for 14 days. Run the same script
+from `amule-nightly` in place of `amule`. Without the script, write
+`amule-nightly` in place of `amule` in both URLs and in the two file
+names. A nightly is newer than the release it follows, so with both
+repositories apt installs the newest of the two.
 
 The packages include no system service: start `amuled` as your own
 user, as shown in [Linux APT packages](#linux-apt-packages).
 
 [![OSS hosting by Cloudsmith](https://img.shields.io/badge/OSS%20hosting%20by-cloudsmith-blue?logo=cloudsmith&style=flat-square)](https://cloudsmith.com)
 
-### AppImage (recommended)
+### AppImage
 
 A single self-contained binary that runs on any modern distro
 (glibc ≥ 2.35). Both `x64` and `arm64` builds are published.
