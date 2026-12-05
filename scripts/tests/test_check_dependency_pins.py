@@ -39,6 +39,7 @@ class NewestReleaseTest(unittest.TestCase):
             "APPINDICATOR": "0.6.0",
             "LIBGD": "gd-2.3.3",
             "BOOST": "boost-1.87.0",
+            "NGTCP2_LATEST": "v1.25.0",
         }
         self.assertEqual(set(samples), set(pins_check.PINS))
         for name, tag in samples.items():

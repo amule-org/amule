@@ -2255,6 +2255,10 @@ void CServerConnectRem::HandlePacket(const CECPacket *packet)
 		theApp->glob_prefs->UpdateNetworks(ed2kEnabled, kadEnabled);
 	}
 
+	theApp->m_ipv6Reported = tag->GetIPv6State(theApp->m_ipv6State);
+	theApp->m_ipv6PublicIP.clear();
+	tag->GetIPv6PublicIP(theApp->m_ipv6PublicIP);
+
 	theApp->m_ConnState = 0;
 	CServer *server;
 	m_ID = tag->GetEd2kId();

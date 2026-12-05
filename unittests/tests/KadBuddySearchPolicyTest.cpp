@@ -74,3 +74,13 @@ TEST(KadBuddySearchPolicy, LosingABuddyStartsANewHunt)
 	hunt.BuddyLost();
 	ASSERT_TRUE(hunt.IsFirstSearch());
 }
+
+TEST(KadBuddySearchPolicy, UnderRequireOnlyANatTNodeSearches)
+{
+	ASSERT_TRUE(MaySearchBuddy(false, false));
+	ASSERT_TRUE(MaySearchBuddy(false, true));
+	// The buddy would relay only classic callbacks, whose dial "require" refuses.
+	ASSERT_FALSE(MaySearchBuddy(true, false));
+	// It also relays the NAT-T rendezvous, which names the requester.
+	ASSERT_TRUE(MaySearchBuddy(true, true));
+}

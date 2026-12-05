@@ -124,6 +124,8 @@ public:
 	//! True once the stream we write on is open: the peer's on an accepted connection, our own
 	//! on a dial. The point at which a connection has something worth handing to the rest of aMule.
 	virtual bool HasOpenStream(Handle) const = 0;
+	//! What the datagram the last Read() of this handle took proves. None by default.
+	virtual EQuicReadProof LastReadProof(Handle) const { return EQuicReadProof::None; }
 	//! Opens the single local bidirectional stream used by an outbound authenticated dial.
 	//! Inbound connections never call this operation; their peer stream remains the admission trigger.
 	virtual bool OpenLocalBidiStream(Handle) = 0;

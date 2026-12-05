@@ -39,6 +39,7 @@
 #include <wx/timer.h>    // Needed for wxTimer (startup splash poll)
 
 #include "AmuleApiRestart.h"
+#include "MainLoopWakeGate.h"
 
 #include "Types.h"    // Needed for int32, uint16 and uint64
 #include <functional> // Needed for std::function (DeferShutDownToOuterLoop)
@@ -375,6 +376,8 @@ public:
 
 	bool OnInit() override;
 	int OnExit() override;
+	void OnEventLoopExit(wxEventLoopBase *loop) override;
+	void WakeUpIdle() override;
 #if wxUSE_ON_FATAL_EXCEPTION
 	void OnFatalException() override;
 #endif
@@ -488,17 +491,25 @@ public:
 	CAsioService *m_AsioService;
 #ifdef ENABLE_IPV6
 	pcp::PCPManager *m_pcpManager = nullptr;
-	// LeaseState().active at the last RequestIPv6Pinholes() pass.
+	// LeaseState() at the last CheckIPv6PinholeSignals().
 	bool m_pcpLeaseSeen = false;
+	bool m_pcpFailedSeen = false;
+	void NoteIPv6PinholeOpened();
 #endif
 	//! Open the node's inbound IPv6 TCP pinhole through PCP or the gateway's IGD2 firewall
 	//! service, with one owner at a time. A no-op without an IPv6 listener.
 	void RequestIPv6Pinholes();
+	//! Renew the IGD2 pinholes now rather than at half the lease.
+	void RenewIPv6PinholesNow();
+	//! Act on pinhole changes made off the main thread: run on every core tick, so a server probe
+	//! follows them at once.
+	void CheckIPv6PinholeSignals();
 #ifdef ENABLE_UPNP
 	CUPnPControlPoint *m_upnp;
 #ifdef ENABLE_IPV6
-	// IPv6PinholeOpenings() at the last RequestIPv6Pinholes() pass.
+	// IPv6PinholeOpenings() and IPv6PinholeLosses() at the last CheckIPv6PinholeSignals().
 	unsigned int m_IPv6PinholeOpeningsSeen = 0;
+	unsigned int m_IPv6PinholeLossesSeen = 0;
 #endif
 	std::vector<CUPnPPortMapping> m_upnpMappings;
 	// Build the port mappings from the current preferences and start the UPnP
@@ -532,6 +543,10 @@ public:
 	// Info panes' "Connected since" row; not wired over EC, so amulegui lacks it.
 	const wxDateTime &GetED2KConnectedSince() const { return m_ed2kConnectedSince; }
 	const wxDateTime &GetKadConnectedSince() const { return m_kadConnectedSince; }
+
+	// Why our IPv6 is or is not advertised (an EIPv6AdvertisingState) and the address chosen,
+	// empty when none. False in a build without IPv6.
+	bool GetIPv6Advertising(uint8 &state, wxString &publicIP) const;
 
 	void StartKad();
 	void StopKad();
@@ -700,6 +715,8 @@ private:
 	// GetKadConnectedSince() accessors above.
 	wxDateTime m_ed2kConnectedSince;
 	wxDateTime m_kadConnectedSince;
+
+	CMainLoopWakeGate m_mainLoopWake;
 };
 
 #ifndef AMULE_DAEMON

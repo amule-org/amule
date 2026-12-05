@@ -91,3 +91,41 @@ TEST(SourceRetryPolicy, SourceWaitingForItsAskSurvivesDisconnect)
 		ASSERT_FALSE(KeepOnDisconnect(state, true));
 	}
 }
+TEST(SourceRetryPolicy, LowToLowRoundsBackOffUpToFourHours)
+{
+	for (const uint64_t reask : { 15 * 60000, 29 * 60000, 60 * 60000 }) {
+		// Before any round, and after the first, the next comes one reask later.
+		ASSERT_EQUALS(reask, LowToLowRoundDelay(reask, 0));
+		ASSERT_EQUALS(reask, LowToLowRoundDelay(reask, 1));
+		ASSERT_EQUALS(std::min(reask * 2, kMaxLowToLowRoundDelay), LowToLowRoundDelay(reask, 2));
+		ASSERT_EQUALS(std::min(reask * 4, kMaxLowToLowRoundDelay), LowToLowRoundDelay(reask, 3));
+		// Capped, also after more rounds than a shift can take.
+		for (const unsigned rounds : { 6U, 10U, 64U, ~0U }) {
+			ASSERT_EQUALS(kMaxLowToLowRoundDelay, LowToLowRoundDelay(reask, rounds));
+		}
+	}
+	// The default reask: 15, 30, 60, 120 minutes, then every 4 hours.
+	ASSERT_EQUALS(uint64_t{ 120 * 60000 }, LowToLowRoundDelay(15 * 60000, 4));
+	ASSERT_EQUALS(uint64_t{ 240 * 60000 }, LowToLowRoundDelay(15 * 60000, 5));
+}
+TEST(SourceRetryPolicy, LowToLowRoundWaitsForItsStepAndItsDelay)
+{
+	const uint64_t reask = 15 * 60000;
+	for (const uint64_t start : { uint64_t{ 1 }, uint64_t{ 1 } << 32 }) {
+		for (const unsigned rounds : { 1U, 2U, 5U }) {
+			const uint64_t due = start + LowToLowRoundDelay(reask, rounds);
+			// A step still awaited holds the round back, however late.
+			ASSERT_FALSE(IsLowToLowRoundDue(true, due + 1, start, reask, rounds));
+			const uint64_t late = due + kMaxLowToLowRoundDelay;
+			ASSERT_FALSE(IsLowToLowRoundDue(true, late, start, reask, rounds));
+			// Once it ended, the round waits its delay from the last round's start.
+			ASSERT_FALSE(IsLowToLowRoundDue(false, start, start, reask, rounds));
+			ASSERT_FALSE(IsLowToLowRoundDue(false, due - 1, start, reask, rounds));
+			ASSERT_FALSE(IsLowToLowRoundDue(false, due, start, reask, rounds));
+			ASSERT_TRUE(IsLowToLowRoundDue(false, due + 1, start, reask, rounds));
+		}
+	}
+	// A later round waits longer from the same start.
+	ASSERT_TRUE(IsLowToLowRoundDue(false, 1 + reask + 1, 1, reask, 1));
+	ASSERT_FALSE(IsLowToLowRoundDue(false, 1 + reask + 1, 1, reask, 2));
+}

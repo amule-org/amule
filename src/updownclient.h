@@ -26,8 +26,9 @@
 #ifndef UPDOWNCLIENT_H
 #define UPDOWNCLIENT_H
 
-// AMULE_UTP_TRANSPORT and AMULE_QUIC_TRANSPORT change this header and are defined only for
-// amule and amuled. A shared library unit would see another layout than the binary it links into.
+// AMULE_UTP_TRANSPORT, AMULE_QUIC_TRANSPORT and AMULE_NAT_TRAVERSAL change this header and are
+// defined only for amule and amuled. A shared library unit would see another layout than the
+// binary it links into.
 #ifdef AMULE_LIBRARY_UNIT
 #error "updownclient.h depends on the amule/amuled transport defines; compile this unit in those targets"
 #endif
@@ -245,7 +246,7 @@ public:
 	/// As TryToContact, reduced to the historical answer: false means the client was deleted
 	/// (or Connect() declined to start) and must not be touched again.
 	bool TryToConnect(bool bIgnoreMaxCon = false);
-	//! Called when an in-flight QUIC dial fails; resumes the normal policy without another QUIC probe.
+	//! An in-flight QUIC dial failed. Only a NAT-T dial uses QUIC: it goes on over uTP, or ends.
 	void QuicDialFailed();
 	bool Connect();
 #ifdef ENABLE_NAT_TRAVERSAL
@@ -253,25 +254,33 @@ public:
 	//! @a keep slots.
 	NatCallback::ERequestSend SendNatCallbackRequest(uint32 targetId, std::uint32_t keep) const;
 #endif
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 	//! Dials the next NAT-T transport, uTP or QUIC, for a temporary client at the server-announced
 	//! endpoint. Do not mutate any download source: OP_HELLO establishes identity before the
 	//! client list attaches it.
-	bool TryServerVouchedLowIdUtpDial();
+	bool TryNatTDial();
+	//! Whether this rendezvous dial can still go over uTP.
+	bool HasNatTUtpFallback() const;
+#ifdef AMULE_UTP_TRANSPORT
 	//! The uTP SYN of this rendezvous dial, on @a socket, was never answered. True when the dial
 	//! goes on over QUIC.
 	bool UtpDialFailed(CClientTCPSocket *socket);
 	//! A CAPS answer shows that the peer has QUIC but no uTP: drops our unanswered uTP dial for QUIC.
 	void MoveUtpDialToQuic();
-	//! Records a failed NAT callback dial: its cooldown, and the reverse request it owes.
-	void RecordNatCallbackDialFailure();
+#endif
+	//! A hello, with @a helloUserId, ends this client's NAT-T dial: the client is an ordinary one
+	//! from then on. Whether it was a rendezvous dial.
+	bool EndNatTDialOnHello(uint32 helloUserId);
+	//! The NAT-T dial failed. A NAT callback dial records its cooldown and the reverse request it
+	//! owes.
+	void EndNatTDialOnFailure();
 #endif
 	void ConnectionEstablished();
-#ifdef AMULE_UTP_TRANSPORT
-	//! Whether a uTP tie-break that moves this client to another stream loses a request or a
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
+	//! Whether a hello tie-break that moves this client to another stream loses a request or a
 	//! transfer that went out on the stream given up.
 	bool HasRequestOnSocket() const;
-	//! The uTP tie-break moved this client to another stream: a transfer on the one given up
+	//! The hello tie-break moved this client to another stream: a transfer on the one given up
 	//! ends, and ConnectionEstablished() asks for the file again on the kept one.
 	void NoteFileRequestLostToSocketSwap();
 #endif
@@ -388,6 +397,10 @@ public:
 	EContactResult CheckContactPreconditions();
 	//! Whether our obfuscation settings and this client's rule out dialling it.
 	bool CryptSettingsForbidDial() const;
+	//! The same for a peer known only by its connect options, such as a Kad buddy offer.
+	static bool CryptSettingsForbidDial(uint8_t connectOptions);
+	//! Whether our obfuscation settings and this source's rule it out as a download source.
+	bool CryptSettingsRuleOutSource() const;
 	//! The address the security checks below are made against.
 	CNetworkAddress ContactAddress() const;
 	//! Whether a socket whose stream died may be dialled again over TCP: every refusal
@@ -441,6 +454,10 @@ private:
 	//! Gives back the saved routes, if the chain saved any.
 	bool RestoreChainStart();
 	SStoredSourceRoute CurrentStoredRoute() const;
+	//! Its crypt options are unknown (CryptOptionsUnknown()) and a cross-server request can ask for
+	//! it, now or once its server's UDP key exists: the answer (0xA7) brings them with the user hash,
+	//! and comes only if the source can obfuscate. False without NAT traversal.
+	bool AwaitsCryptFromCrossServerAnswer() const;
 #ifdef ENABLE_NAT_TRAVERSAL
 	//! Sends OP_NAT_CALLBACKREQUEST to this LowID peer when the NAT callback's preconditions hold.
 	//! Returns whether the request went out; a request held for the server's UDP key or by its
@@ -452,6 +469,7 @@ private:
 	//! Called from TryToContact's LowID->LowID decline and from the upload callback. Returns
 	//! whether the request went out; a busy server slot is not a send.
 	bool TrySendLowIdHolePunchRequest();
+	//! This round's 0x60 went out. Each round clears it, so a later round's held-back 0x60 is retried.
 	bool m_lowIdHolePunchRequested = false;
 	//! The server's pacer held back our NAT callback request; it goes with the next free slot.
 	bool m_natCallbackHeldBack = false;
@@ -465,16 +483,24 @@ private:
 	NatServerHolePunch::HolePunchFallback m_holePunchFallback;
 	//! The server of this LowID source when it is not ours and would wake the source for us
 	//! (ed2k-server 0.9.86), else null; always null without uTP, which the dial after the answer
-	//! needs.
-	CServer *ForeignNatCallbackServer() const;
+	//! needs. @a awaitsKey, when given, tells a server that would wake the source once its missing
+	//! UDP key exists.
+	CServer *ForeignNatCallbackServer(bool *awaitsKey = nullptr) const;
+	//! A source from a server's UDP source answer (0x9B), which carries no crypt options, before a
+	//! hello brings its user hash.
+	bool CryptOptionsUnknown() const;
 	//! Sends the cross-server OP_NAT_CALLBACKREQUEST to ForeignNatCallbackServer(). Returns whether
 	//! the request went out; the request limits can hold it back.
 	bool TrySendForeignNatCallbackRequest(unsigned maxTargets = NatCallback::kForeignTargetsPerWindow);
 #endif
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 	// The source's own target dials us, so our request's success is that source's hello.
 	NatCallback::PendingCallbackRequest m_natCallbackRequest;
 	uint64 m_nextForeignNatCallbackRetry = 0;
+	//! LowID-to-LowID rounds started since our last connection with this client.
+	unsigned m_lowToLowRounds = 0;
+	//! When the last LowID-to-LowID round started: its TCP ask, or its IPv6 callback.
+	uint64 m_lowToLowRoundStart = 0;
 	//! Whether the NAT callback request was held back only by the server's missing UDP key; that key
 	//! is then being recovered. Sent once from RetryLowIdHolePunchRequest() when it arrives.
 	bool AwaitServerKeyForNatCallback();
@@ -491,6 +517,9 @@ public:
 	//! Asks again for a DS_LOWTOLOWIP source whose request was never sent because the server
 	//! slot was busy or its UDP key was missing.
 	void RetryLowIdHolePunchRequest();
+	//! LowToLowRoundDelay() has passed since this DS_LOWTOLOWIP source's last round started, and
+	//! no step is awaited.
+	bool IsLowToLowRoundDue(uint64 now) const;
 	//! Our server refused a 0x60 for this client's ID (0x62). An upload callback on that punch
 	//! frees its in-flight place, and a source that waits on it takes its next LowID-to-LowID
 	//! step now.
@@ -1437,18 +1466,19 @@ private:
 	uint8 m_nDownloadState;
 	uint16 m_nPartCount;
 	uint64 m_dwLastAskedTime;
-#ifdef AMULE_UTP_TRANSPORT
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 	bool m_fileRequestLostToSocketSwap = false;
 #endif
-#ifdef AMULE_QUIC_TRANSPORT
-	bool m_skipQuicDial = false;
-#endif
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
+#ifdef AMULE_UTP_TRANSPORT
 	bool StartNatTUtpDial();
+#endif
 #ifdef AMULE_QUIC_TRANSPORT
 	bool StartNatTQuicDial();
+#ifdef AMULE_UTP_TRANSPORT
 	//! Asks the peer for CAPS while our uTP SYN is out.
 	void WatchCapsDuringUtpDial();
+#endif
 #endif
 	//! A rendezvous dial with no transport left.
 	void EndNatTDial(const wxString &reason);

@@ -71,7 +71,7 @@
 #endif
 #include <boost/system/error_code.hpp>
 
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 namespace
 {
 void HandleLowIdHolePunchInfo(
@@ -110,7 +110,10 @@ void HandleLowIdHolePunchInfo(
 		ownUdpIP = IsGoodIP(seen, true) ? seen : 0;
 	}
 	theApp->clientudp->NoteServerSeenUdpIP(ownUdpIP);
+#ifdef AMULE_UTP_TRANSPORT
+	// Only uTP's simultaneous-open tie-break needs our port as the server saw it.
 	theApp->clientudp->NoteServerSeenUdpPort(ownUdpIP != 0 ? info.ownUdpPort : 0, now);
+#endif
 	const NatPunch::VouchedPeer peer{ info.userHash, info.peerCrypt };
 	serverconnect->LowIdHolePunchExpectedEndpoints().Register(
 		info.peerIP, info.udpPort, info.tcpPort, now, peer);
@@ -122,7 +125,7 @@ void HandleLowIdHolePunchInfo(
 		info.udpPort,
 		now,
 		NatPunch::RendezvousPath::ServerPunch,
-		info.userHash,
+		peer,
 		{},
 		theApp->clientudp->TransferableLowIdHolePunchSweep(info.peerIP, info.udpPort));
 	AddDebugLogLineN(logServer,
@@ -610,8 +613,8 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 			// UpdateAdvertisedIPv6() needs it.
 			if (cur_server->SupportsIPv6Updates()) {
 				AddDebugLogLineN(logServer, "OP_IDCHANGE: server accepts OP_IPV6_UPDATE");
-				serverconnect->UpdateAdvertisedIPv6(ServerAddressToSend(
-					CurrentAdvertisedIPv6Facts(), cur_server->SupportsIPv6Probe()));
+				serverconnect->UpdateAdvertisedIPv6(
+					ServerAddressToSend(CurrentAdvertisedIPv6Facts()));
 			}
 #endif
 
@@ -1005,7 +1008,7 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 				callback, [&](const NatCallback::ForwardedCallback &forwarded) {
 					NatCallback::LogForwardedCallback(
 						logServer, "OP_NAT_CALLBACKREQUESTED", forwarded);
-#ifdef AMULE_UTP_TRANSPORT
+#ifdef AMULE_NAT_TRAVERSAL
 					if (theApp->clientudp != nullptr) {
 						theApp->clientudp->HandleForwardedCallback(forwarded);
 					}
@@ -1020,7 +1023,7 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 				NatServerHolePunch::ParseInfo(packet, size);
 			if (info.has_value()) {
 				NatServerHolePunch::LogInfo(logServer, *info);
-#ifdef AMULE_UTP_TRANSPORT
+#ifdef AMULE_NAT_TRAVERSAL
 				if (cur_server != nullptr && cur_server->SupportsLowIdHolePunch() &&
 					serverconnect->IsConnected()) {
 					HandleLowIdHolePunchInfo(serverconnect, *info, ::GetTickCount64());
@@ -1036,7 +1039,7 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 				NatServerHolePunch::ParseFailure(packet, size);
 			if (failure.has_value()) {
 				NatServerHolePunch::LogFailure(logServer, *failure);
-#ifdef AMULE_UTP_TRANSPORT
+#ifdef AMULE_NAT_TRAVERSAL
 				HandleLowIdHolePunchFailure(serverconnect, *failure, ::GetTickCount64());
 #endif
 			}

@@ -145,7 +145,6 @@ TEST(NatServerHolePunch, PreservesUnknownReasonsAndOpcodeNamespaces)
 	}
 	ASSERT_TRUE(IsServerTcpOpcode(0x60));
 	ASSERT_TRUE(IsServerUdpOpcode(0x9F));
-	ASSERT_TRUE(IsPeerUdpOpcode(0xB3));
 	ASSERT_FALSE(IsServerUdpOpcode(0xE3));
 	ASSERT_FALSE(IsServerTcpOpcode(0xB3));
 }
@@ -188,12 +187,12 @@ TEST(NatServerHolePunch, SendsKeepaliveOnlyWhileConnectedToACapableServer)
 	facts.serverAnnouncesHolePunch = true;
 	facts.weAreLowId = true;
 	facts.udpPort = 4672;
-	facts.utpAvailable = true;
+	facts.canDial = true;
 	ASSERT_TRUE(ShouldSendKeepalive(facts));
 
-	KeepaliveFacts withoutUtp = facts;
-	withoutUtp.utpAvailable = false;
-	ASSERT_FALSE(ShouldSendKeepalive(withoutUtp));
+	KeepaliveFacts cannotDial = facts;
+	cannotDial.canDial = false;
+	ASSERT_FALSE(ShouldSendKeepalive(cannotDial));
 
 	KeepaliveFacts notConnected = facts;
 	notConnected.connected = false;
@@ -229,12 +228,12 @@ TEST(NatServerHolePunch, RequestsHolePunchOnlyWhenEveryPreconditionHolds)
 	facts.sameServer = true;
 	facts.serverAnnouncesHolePunch = true;
 	facts.ourUdpPort = 4672;
-	facts.utpAvailable = true;
+	facts.canDial = true;
 	ASSERT_TRUE(ShouldRequestLowIdHolePunch(facts));
 
-	RequestFacts withoutUtp = facts;
-	withoutUtp.utpAvailable = false;
-	ASSERT_FALSE(ShouldRequestLowIdHolePunch(withoutUtp));
+	RequestFacts cannotDial = facts;
+	cannotDial.canDial = false;
+	ASSERT_FALSE(ShouldRequestLowIdHolePunch(cannotDial));
 
 	// GetEffectiveUDPPort() returns 0 while UDP is disabled: ed2k-server would refuse a
 	// target with no known UDP port.
@@ -556,9 +555,9 @@ TEST(NatServerHolePunch, KeepsALowIdSourceOfAnotherServerThatTakesCrossServerReq
 	// From source exchange or another server's answer: neither origin nor server is ours.
 	ASSERT_TRUE(ShouldKeepLowIdServerSource(facts));
 
-	LowIdServerSourceFacts withoutUtp = facts;
-	withoutUtp.wakeKeepaliveAnnounced = false;
-	ASSERT_FALSE(ShouldKeepLowIdServerSource(withoutUtp));
+	LowIdServerSourceFacts notAnnounced = facts;
+	notAnnounced.wakeKeepaliveAnnounced = false;
+	ASSERT_FALSE(ShouldKeepLowIdServerSource(notAnnounced));
 
 	LowIdServerSourceFacts serverDoesNotTakeThem = facts;
 	serverDoesNotTakeThem.sourceServerTakesForeignCallback = false;
@@ -699,6 +698,40 @@ TEST(NatServerHolePunch, AProofKeepaliveStaysPlainAndAwaitsNoKey)
 	KeepaliveCryptFacts noKey = facts;
 	noKey.serverKeyUdp = 0;
 	ASSERT_FALSE(KeepaliveAwaitsServerKey(noKey));
+}
+
+TEST(NatServerHolePunch, UnderRequireTheKeepaliveIsObfuscatedOrWaitsForTheKey)
+{
+	KeepaliveCryptFacts facts;
+	facts.wakeKeepaliveActive = true;
+	facts.cryptLayerUdpEnabled = true;
+	facts.serverKeyUdp = 42;
+	facts.serverSupportsObfuscationUdp = true;
+	facts.obfuscationRequired = true;
+	ASSERT_TRUE(ShouldObfuscateKeepalive(facts));
+
+	// A proof goes obfuscated too, also to a proof server that has no wake keepalive on.
+	KeepaliveCryptFacts proof = facts;
+	proof.keepaliveProof = true;
+	ASSERT_TRUE(ShouldObfuscateKeepalive(proof));
+	proof.wakeKeepaliveActive = false;
+	ASSERT_TRUE(ShouldObfuscateKeepalive(proof));
+
+	// Without the key none goes, and the key is recovered so the next one can.
+	KeepaliveCryptFacts noKey = facts;
+	noKey.serverKeyUdp = 0;
+	ASSERT_FALSE(ShouldObfuscateKeepalive(noKey));
+	ASSERT_TRUE(KeepaliveAwaitsServerKey(noKey));
+	proof.serverKeyUdp = 0;
+	ASSERT_TRUE(KeepaliveAwaitsServerKey(proof));
+
+	// An older server, or one without UDP obfuscation, never gets one, and no key changes that.
+	KeepaliveCryptFacts older = noKey;
+	older.wakeKeepaliveActive = false;
+	ASSERT_FALSE(KeepaliveAwaitsServerKey(older));
+	KeepaliveCryptFacts noServerObfuscation = noKey;
+	noServerObfuscation.serverSupportsObfuscationUdp = false;
+	ASSERT_FALSE(KeepaliveAwaitsServerKey(noServerObfuscation));
 }
 
 TEST(NatServerHolePunch, AWakeSendsThreeKeepalivesHalfASecondApart)
@@ -1059,6 +1092,29 @@ TEST(NatServerHolePunch, RequestsACrossServerCallbackOnlyForAnOddLowIdOnAServerT
 	ASSERT_FALSE(NatCallback::ShouldRequestForeignCallback(noUdpPort));
 }
 
+TEST(NatServerHolePunch, UnderRequireASourceWithUnknownCryptOptionsIsStillAsked)
+{
+	NatCallback::ForeignRequestFacts facts;
+	facts.sourceId = 201;
+	facts.serverTakesForeignCallback = true;
+	facts.ourUdpPort = 4672;
+	facts.weSupportCryptLayer = true;
+	facts.weRequireCryptLayer = true;
+	// Known to lack the crypt layer: the server would answer nothing.
+	ASSERT_FALSE(NatCallback::ShouldRequestForeignCallback(facts));
+	// From a server's UDP source answer (0x9B), with no crypt options: the server's answer decides.
+	facts.sourceCryptUnknown = true;
+	ASSERT_TRUE(NatCallback::ShouldRequestForeignCallback(facts));
+	// A source that requires the crypt layer still needs ours.
+	NatCallback::ForeignRequestFacts weLackIt;
+	weLackIt.sourceId = 201;
+	weLackIt.serverTakesForeignCallback = true;
+	weLackIt.ourUdpPort = 4672;
+	weLackIt.sourceSupportsCryptLayer = true;
+	weLackIt.sourceRequiresCryptLayer = true;
+	ASSERT_FALSE(NatCallback::ShouldRequestForeignCallback(weLackIt));
+}
+
 TEST(NatServerHolePunch, ACrossServerAnswerIsTakenOnceForItsPendingTarget)
 {
 	NatCallback::ForeignCallbackRequests requests;
@@ -1416,6 +1472,33 @@ TEST(NatServerHolePunch, EachPunchDueNamesThePathThatStartedItsSchedule)
 			one.peerIP == buddy ? RendezvousPath::KadBuddy : RendezvousPath::ServerPunch;
 		ASSERT_TRUE(one.path == expected);
 	}
+}
+
+TEST(NatServerHolePunch, EachPunchDueCarriesTheCryptHashItsScheduleStartedWith)
+{
+	PunchScheduleSet schedules;
+	const IPv4 keyed{ { 192, 0, 2, 1 } };
+	const IPv4 plain{ { 192, 0, 2, 2 } };
+	Hash hash{};
+	hash[0] = 0x42;
+	schedules.Start(keyed, 4'662, 1'000, RendezvousPath::ServerPunch, hash, {}, false, hash);
+	schedules.Start(plain, 4'662, 1'000, RendezvousPath::ServerPunch, hash);
+	const std::vector<PunchDue> due = TakeDue(schedules, 1'500);
+	ASSERT_FALSE(due.empty());
+	for (const PunchDue &one : due) {
+		ASSERT_TRUE(
+			one.cryptHash == (one.peerIP == keyed ? std::optional<Hash>(hash) : std::nullopt));
+	}
+}
+
+TEST(NatServerHolePunch, AVouchedPeerKeysPacketsOnlyWithItsCryptSupportBit)
+{
+	Hash hash{};
+	hash[15] = 1;
+	ASSERT_TRUE((VouchedPeer{ hash, 0x01 }.CryptHash() == hash));
+	ASSERT_FALSE((VouchedPeer{ hash, 0x06 }.CryptHash().has_value()));
+	ASSERT_FALSE((VouchedPeer{ hash, std::nullopt }.CryptHash().has_value()));
+	ASSERT_FALSE((VouchedPeer{ Hash{}, 0x01 }.CryptHash().has_value()));
 }
 
 TEST(NatServerHolePunch, SeparateSweepBudgetsDoNotSpendEachOther)

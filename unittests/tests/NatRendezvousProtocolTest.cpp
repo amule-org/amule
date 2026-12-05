@@ -713,7 +713,7 @@ TEST(NatRendezvousProtocol, AMovedPortIsHintedAgainWithinThreeSeconds)
 	NatRendezvous::CSentEndpointHints sent;
 	const auto hint = *NatRendezvous::MakeServedEndpointHint(
 		Filled(0x11), BuddyId(0x44), Filled(0x22), kPublicIPv4, true, 5000, 0, 0, 0);
-	sent.Record(0x0D0C0B0A, 4662, hint, 1000);
+	sent.Record(0x0D0C0B0A, 4662, hint, 1000, Filled(0x55));
 	ASSERT_TRUE(sent.TakeMoved(Filled(0x11), 5000, 1500).empty());
 	ASSERT_TRUE(sent.TakeMoved(Filled(0x33), 6000, 1500).empty());
 	const auto moved = sent.TakeMoved(Filled(0x11), 6000, 2000);
@@ -721,6 +721,8 @@ TEST(NatRendezvousProtocol, AMovedPortIsHintedAgainWithinThreeSeconds)
 	ASSERT_EQUALS(std::uint32_t(0x0D0C0B0A), moved[0].requesterIP);
 	ASSERT_EQUALS(std::uint16_t(4662), moved[0].requesterPort);
 	ASSERT_EQUALS(std::uint16_t(6000), moved[0].hint.udpPort);
+	// Resent keyed as the first one was.
+	ASSERT_TRUE(moved[0].requesterCryptHash == Filled(0x55));
 	// Already sent at that port.
 	ASSERT_TRUE(sent.TakeMoved(Filled(0x11), 6000, 2500).empty());
 	// The window counts from the first hint.

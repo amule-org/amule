@@ -35,7 +35,7 @@
 #endif
 
 #include "EMSocket.h" // Needed for CEMSocket
-#ifdef AMULE_UTP_TRANSPORT
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 #include "UtpDialPolicy.h" // Needed for the incoming SYN winner token
 #endif
 #include "SessionTrafficStats.h" // Needed for AMULE_SESSION_TRAFFIC_STATS
@@ -55,13 +55,6 @@ class CTimerWnd;
 class CClientTCPSocket : public CEMSocket
 {
 public:
-	enum class AdmissionTransport
-	{
-		TCP,
-		UTP,
-		QUIC
-	};
-
 	//! When the socket counts against the connections-per-five-seconds limit.
 	enum class ConnectionCount
 	{
@@ -77,7 +70,9 @@ public:
 
 	void Disconnect(const wxString &strReason);
 
-	bool InitNetworkData(AdmissionTransport transport);
+	//! Records the accepted peer's address; false when the socket layer gave none. Whether to take the
+	//! stream is CListenSocket::AdmitInbound()'s decision.
+	bool InitNetworkData();
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 	//! Once a hello has crossed an obfuscated uTP or QUIC stream, its frames keep the key IP that
 	//! carried it, while we know no IP of ours.
@@ -91,6 +86,8 @@ public:
 	//! The stream got as far as connecting: a dial's SYN was answered.
 	bool HasStreamConnected() const { return m_streamConnected; }
 	bool IsUtpInbound() const;
+#endif
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 	//! uTP or QUIC.
 	bool IsTransportInbound() const { return HasTransport() && GetTransport()->IsInbound(); }
 	void SetUtpIncomingSynWinner(uint32_t peerToken) { m_utpIncomingSynWinner.Select(peerToken); }
@@ -165,9 +162,11 @@ private:
 	//! A hello was processed: classify the session's traffic and complete a rendezvous with it.
 	void NoteHelloForStatistics();
 #endif
-#ifdef AMULE_UTP_TRANSPORT
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 	SUtpIncomingSynWinner m_utpIncomingSynWinner;
 	uint64 m_abandonedAt = 0;
+#endif
+#ifdef AMULE_UTP_TRANSPORT
 	bool m_streamConnected = false;
 #endif
 

@@ -2,13 +2,12 @@
 
 aMule binary distributions (AppImage, Flatpak, Linux static tarball, macOS
 bundle, Windows installer and zip) include code, artwork and data from third
-parties under their own licenses. Permissive
-components (MIT, BSD) require copyright-notice reproduction. LGPL components
-require shipping the licence text and publishing the exact sources of the
-bundled versions, whether the build links them statically or dynamically.
-This file reproduces the copyright notice and license terms for each, as
-required by their respective binary-distribution clauses. aMule's
-own code is under GPLv2-or-later — see [LICENSE.md](../LICENSE.md).
+parties under their own licenses. Permissive components (MIT, BSD) require
+copyright-notice reproduction. For LGPL components, the packages ship the
+licence texts. aMule does not host their sources; they are available from the
+upstream projects and from the distributions the packages are built from.
+This file reproduces the copyright notice and license terms for each. aMule's
+own code is under GPLv2-or-later: see [LICENSE.md](../LICENSE.md).
 
 ## picojson
 
@@ -101,15 +100,15 @@ upstream are recorded in
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 > THE SOFTWARE.
 
-The snapshot carries no local patches. It is built only with
-`-DENABLE_UTP=YES`, which is OFF by default. With that switch on, `amule` and
-`amuled` link it. A default build neither compiles nor ships it, so this notice
-applies only to binaries built with the switch on.
+The snapshot carries the one local patch above. It is built with
+`-DENABLE_UTP=YES`, the default, and then `amule` and `amuled` link it. A build
+with `-DENABLE_UTP=NO` neither compiles nor ships it, so this notice applies only
+to binaries built with the switch on.
 
 ## ngtcp2
 
 QUIC transport library, linked from the system when aMule is built with
-`-DENABLE_QUIC=YES`. License: MIT.
+`-DENABLE_QUIC=YES`, the default. License: MIT.
 
 Upstream: <https://github.com/ngtcp2/ngtcp2>.
 
@@ -136,40 +135,58 @@ Upstream: <https://github.com/ngtcp2/ngtcp2>.
 > OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 > WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-ngtcp2 is not vendored; it is located at build time through pkg-config. A
-default build (`-DENABLE_QUIC` is OFF) neither compiles nor ships it, so this
-notice applies only to binaries built with `-DENABLE_QUIC=YES`.
+ngtcp2 is not vendored; it is located at build time through pkg-config. The
+Linux and macOS packages link the version pinned in
+`packaging/linux/versions.env` (`NGTCP2_LATEST_*`) statically, and the Windows
+packages ship MSYS2's DLLs. Each ships this notice. A build with
+`-DENABLE_QUIC=NO` neither compiles nor ships it.
 
 ## GnuTLS, Nettle, GMP (QUIC builds only)
 
 When `-DENABLE_QUIC=YES`, aMule links `ngtcp2_crypto_gnutls`, which pulls
-in GnuTLS and its dependencies Nettle and GMP.
+in GnuTLS and its dependencies Nettle and GMP, and through GnuTLS libtasn1,
+libidn2, libunistring and, where GnuTLS was built with it, p11-kit.
 
 | Library | Licence options |
 |---------|----------------|
 | GnuTLS  | LGPL-2.1-or-later (§3 also permits use under GPL) |
 | Nettle  | LGPL-3.0-or-later or GPL-2.0-or-later (dual) |
 | GMP     | LGPL-3.0-or-later or GPL-2.0-or-later (dual) |
+| libtasn1 | LGPL-2.1-or-later |
+| libidn2, libunistring | LGPL-3.0-or-later or GPL-2.0-or-later (dual) |
+| p11-kit | BSD-3-Clause |
 
 Upstream: <https://www.gnutls.org/>, <https://www.lysator.liu.se/~nisse/nettle/>,
 <https://gmplib.org/>.
 
 aMule is GPL-2.0-or-later. Under LGPL-2.1 §3, GnuTLS may be used under
-the GPL. Nettle and GMP offer a GPL-2.0-or-later option. A packaged build
-that enables QUIC may therefore link these libraries statically under the
-GPL, provided it:
+the GPL. Nettle and GMP offer a GPL-2.0-or-later option.
 
-1. Ships the licence texts for GnuTLS, Nettle, and GMP.
-2. Publishes the exact source tarballs of the bundled versions (whether
-   the build is static or dynamic, and whether the libraries are modified
-   or not).
+Where the packages take them from:
+
+- The `.deb` packages link each suite's own GnuTLS, and the Flatpak the GNOME
+  runtime's; neither bundles these libraries.
+- The AppImage bundles Ubuntu 22.04's shared libraries, with each package's
+  copyright file.
+- The static tarball links GnuTLS, Nettle, GMP and libtasn1 built from the
+  upstream tarballs pinned in `packaging/linux/versions.env`, Alpine's libidn2
+  and libunistring, and no p11-kit. Their licence texts are in its `licenses/`
+  folder.
+- The macOS app bundles Homebrew's shared libraries, with the licence files
+  of each keg in `Contents/Resources/licenses/`.
+- The Windows packages bundle MSYS2's DLLs, with each package's licence files
+  in `licenses/`. MSYS2's GnuTLS, Nettle, GMP and p11-kit packages ship none,
+  so their texts come from `packaging/licenses/`.
+
+aMule does not host the sources of these libraries. They are available from
+the upstream projects and from the distributions the packages are built from.
 
 For comparison, eMuleAI's `Licenses/THIRD-PARTY-NOTICES.txt` lists ngtcp2
 under MIT, GnuTLS under LGPL-2.1-or-later, and Nettle and GMP with their
 GPL-2.0-or-later option.
 
-A default build (`-DENABLE_QUIC` is OFF) does not link any of these
-libraries, and this section does not apply to it.
+A build with `-DENABLE_QUIC=NO` does not link any of these libraries, and
+this section does not apply to it.
 
 ## Desktop menu icons — Bootstrap Icons
 

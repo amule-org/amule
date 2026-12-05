@@ -164,6 +164,13 @@ struct ForwardedCallback
 	bool hasObfuscation = false;
 	std::uint8_t obfuscationSettings = 0;
 	Hash userHash{};
+
+	//! The requester as its obfuscation part names it; unnamed without one.
+	NatPunch::VouchedPeer Peer() const
+	{
+		return hasObfuscation ? NatPunch::VouchedPeer{ userHash, obfuscationSettings }
+				      : NatPunch::VouchedPeer{};
+	}
 };
 
 // OP_NAT_CALLBACKREQUESTED{,_UDP} (0x37 / 0xA7) forwarded payload: Seen IP (4), Seen Client UDP
@@ -295,6 +302,8 @@ struct CallbackRendezvousAction
 	CallbackFailureKey key;
 	std::uint32_t ip = 0;
 	std::uint16_t udpPort = 0;
+	//! NatPunch::PunchDue::cryptHash.
+	std::optional<Hash> cryptHash;
 };
 
 // Whether a callback dial asks the server to forward our endpoint back to its requester. Not for
@@ -312,14 +321,19 @@ public:
 	static constexpr std::uint64_t LifetimeMs = 60'000;
 	static constexpr std::size_t MaxPending = 20;
 
-	bool Start(
-		const CallbackFailureKey &key, std::uint32_t ip, std::uint16_t udpPort, std::uint64_t nowMs)
+	bool Start(const CallbackFailureKey &key,
+		std::uint32_t ip,
+		std::uint16_t udpPort,
+		std::uint64_t nowMs,
+		const std::optional<Hash> &cryptHash = std::nullopt)
 	{
 		if (ip == 0 || udpPort == 0 || m_pending.find(key) != m_pending.end() ||
 			m_pending.size() >= MaxPending) {
 			return false;
 		}
-		m_pending.emplace(key, Pending{ ip, udpPort, nowMs });
+		Pending pending{ ip, udpPort, nowMs };
+		pending.cryptHash = cryptHash;
+		m_pending.emplace(key, pending);
 		return true;
 	}
 
@@ -370,7 +384,10 @@ public:
 			}
 			if (nowMs >= pending.nextKeepaliveAtMs) {
 				if (!scheduled(pending.ip, pending.udpPort)) {
-					actions.push_back({ entry->first, pending.ip, pending.udpPort });
+					actions.push_back({ entry->first,
+						pending.ip,
+						pending.udpPort,
+						pending.cryptHash });
 				}
 				pending.nextKeepaliveAtMs = nowMs + KeepaliveIntervalMs;
 			}
@@ -387,6 +404,7 @@ private:
 		std::uint64_t startedAtMs;
 		std::uint64_t nextKeepaliveAtMs = startedAtMs + KeepaliveIntervalMs;
 		bool reverseOwed = false;
+		std::optional<Hash> cryptHash;
 	};
 
 	std::map<CallbackFailureKey, Pending> m_pending;
@@ -654,6 +672,8 @@ struct ForeignRequestFacts
 	bool weRequireCryptLayer = false;
 	bool sourceSupportsCryptLayer = false;
 	bool sourceRequiresCryptLayer = false;
+	//! Its crypt options are unknown, as for a source from a server's UDP source answer (0x9B).
+	bool sourceCryptUnknown = false;
 };
 
 // A LowID source on another server that takes the request, and odd: on both server families only a
@@ -661,9 +681,11 @@ struct ForeignRequestFacts
 // server answers the address the request came from.
 inline bool ShouldRequestForeignCallback(const ForeignRequestFacts &facts)
 {
-	// The server answers nothing when one side requires the crypt layer and the other lacks it.
-	const bool cryptMismatch = (facts.weRequireCryptLayer && !facts.sourceSupportsCryptLayer) ||
-				   (facts.sourceRequiresCryptLayer && !facts.weSupportCryptLayer);
+	// The server answers nothing when one side requires the crypt layer and the other lacks it. With
+	// the source's crypt options unknown, its answer (0xA7) is the verdict and brings them.
+	const bool cryptMismatch =
+		(facts.weRequireCryptLayer && !facts.sourceSupportsCryptLayer && !facts.sourceCryptUnknown) ||
+		(facts.sourceRequiresCryptLayer && !facts.weSupportCryptLayer);
 	return !facts.sourceServerIsOurs && facts.serverTakesForeignCallback && facts.ourUdpPort != 0 &&
 	       !cryptMismatch && IsLowID(facts.sourceId) && (facts.sourceId & 1) != 0;
 }

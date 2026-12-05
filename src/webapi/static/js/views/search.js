@@ -256,7 +256,7 @@ function ResultsPane({ tab, categories }) {
     { always: true, cls: "check", width: "40px",
       label: checkCell(allSelected, toggleAll, t("search_select_all")),
       cell: (r) => checkCell(ui.selection.has(r.hash), (v) => toggleRow(r.hash, v)) },
-    { key: "name", always: true, label: t("search_name"), cls: "name", sortable: true,
+    { key: "name", always: true, label: t("search_name"), cls: "name", wrap: true, sortable: true,
       sortVal: (r) => (r.name || "").toLowerCase(),
       // already_downloaded is signalled by the row background (.row-have), not a badge.
       // A hit advertised under several filenames picks one here, and that is
@@ -266,14 +266,22 @@ function ResultsPane({ tab, categories }) {
         // (CSearchFile::UpdateParent), so one child always repeats the parent's
         // name; the default option below already IS that name.
         const kids = (r.alternate_names || []).filter((c) => c.name !== r.name);
-        if (!kids.length) return r.name;
+        if (!kids.length) return html`<span title=${r.name}>${r.name}</span>`;
+        // A native <select> only ever shows one line, so on phones (app.css)
+        // the picked name is drawn as a two-line label and the select sits
+        // over it, transparent, still opening the native picker on tap.
+        const ecid = String(ui.rowEcid[r.hash] || "");
+        const picked = (ecid && kids.find((c) => String(c.ecid) === ecid)) || null;
         return html`
-          <select class="input input-sm name-select" name="alt_name" title=${t("search_alt_names_title")}
-                  value=${ui.rowEcid[r.hash] || ""}
-                  onChange=${(e) => setUi({ rowEcid: { ...ui.rowEcid, [r.hash]: e.target.value } })}>
-            <option value="">${r.name}</option>
-            ${kids.map((c) => html`<option value=${c.ecid}>${c.name}</option>`)}
-          </select>`;
+          <div class="name-pick">
+            <span class="name-pick-label" aria-hidden="true">${picked ? picked.name : r.name}</span>
+            <select class="input input-sm name-select" name="alt_name" title=${t("search_alt_names_title")}
+                    value=${ecid}
+                    onChange=${(e) => setUi({ rowEcid: { ...ui.rowEcid, [r.hash]: e.target.value } })}>
+              <option value="">${r.name}</option>
+              ${kids.map((c) => html`<option value=${c.ecid}>${c.name}</option>`)}
+            </select>
+          </div>`;
       } },
     { key: "size", label: t("search_size"), num: true, width: "110px", sortable: true,
       sortVal: (r) => r.size_bytes || 0, cell: (r) => formatBytes(r.size_bytes) },

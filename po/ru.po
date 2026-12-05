@@ -15,7 +15,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-01 00:07+0000\n"
+"PO-Revision-Date: 2026-12-01 21:29+0000\n"
 "Last-Translator: Andrei Stepanov <adem@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Russian <https://hosted.weblate.org/projects/amule/amule-application/ru/>\n"
 "Language: ru\n"
@@ -23,7 +23,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 "X-Poedit-SourceCharset: UTF-8\n"
 
 #: src/AboutDialog.cpp
@@ -2148,6 +2148,10 @@ msgid "a NAT callback"
 msgstr "обратный вызов через NAT"
 
 #: src/DataToText.cpp
+msgid "a direct NAT-T request"
+msgstr "прямой запрос NAT-T"
+
+#: src/DataToText.cpp
 #, c-format
 msgid "Connecting via %s, on a fallback route"
 msgstr "Соединение через %s, по резервному маршруту"
@@ -2259,6 +2263,60 @@ msgstr "Уже загружается"
 #: src/DataToText.cpp
 msgid "Unknown or bad tempfile format."
 msgstr "Неизвестный или нарушенный формат временного файла."
+
+#: src/DataToText.cpp
+#, fuzzy
+msgid "Off: IPv4 only"
+msgstr "Только IPv4"
+
+#: src/DataToText.cpp
+msgid "Off: a proxy is in use"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Off: the listener does not accept IPv6"
+msgstr ""
+
+#: src/DataToText.cpp
+#, fuzzy
+msgid "No global IPv6 address"
+msgstr "Адрес IP:"
+
+#: src/DataToText.cpp
+msgid "Not advertised: set to Never"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Not advertised: peers see us from another prefix"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Not advertised: the server could not reach this address"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised: verified by the server"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised: verified by an incoming connection"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Waiting for the server's probe"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Not advertised: not verified yet"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised (Always), but the server could not reach it"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised: set to Always"
+msgstr ""
 
 #: src/DirectoryTreeCtrl.cpp
 msgid "This directory is part of a recursive share. To remove it, un-share or modify the recursive share root above it."
@@ -3414,19 +3472,19 @@ msgstr "Расширенный порт UDP (Kad / глобальный поис
 
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
 msgid "Open ports on the router (UPnP, PCP)"
-msgstr ""
+msgstr "Открыть порты на роутере (UPnP, PCP)"
 
 #: src/FirstRunWizard.cpp
-#, fuzzy
 msgid ""
 "Lets aMule ask your router to forward the ports above and to\n"
 "open the TCP port in its IPv6 firewall, so other peers can\n"
 "reach you (a \"HighID\"). Turn off if your router supports\n"
 "neither UPnP nor PCP, or you set up the router yourself."
 msgstr ""
-"Позволяет aMule запросить у роутера проброс указанных портов, чтобы\n"
-"другие пиры могли до вас достучаться («Высокий ИД»). Отключите, если\n"
-"роутер не поддерживает UPnP или вы настраиваете порты вручную."
+"Позволяет aMule запросить у роутера проброс указанных выше портов и\n"
+"открытие TCP-порта в его брандмауэре IPv6, чтобы другие узлы могли\n"
+"до вас достучаться («высокий ID»). Отключите, если роутер не поддерживает\n"
+"ни UPnP, ни PCP, или вы настраиваете роутер сами."
 
 #: src/FirstRunWizard.cpp
 msgid "Bootstrap files"
@@ -3608,7 +3666,7 @@ msgstr "В очереди: %u"
 msgid "Uploading"
 msgstr "Отдаётся"
 
-#: src/GenericClientListCtrl.cpp
+#: src/GenericClientListCtrl.cpp src/ServerWnd.cpp
 msgid "None"
 msgstr "Нет"
 
@@ -5434,7 +5492,7 @@ msgstr "Этот порт UDP используется для расширенн
 
 #: src/muuli_wdr.cpp
 msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP port in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
-msgstr ""
+msgstr "Запрашивает у роутера проброс портов IPv4 по UPnP и открытие TCP-порта в его брандмауэре IPv6 по UPnP или PCP. После этого другие узлы смогут к вам подключиться."
 
 #: src/muuli_wdr.cpp
 msgid "UPnP TCP Port (Optional):"
@@ -5476,7 +5534,7 @@ msgstr "Автоподключение при запуске"
 msgid "Reconnect on loss"
 msgstr "Переподключать при обрыве связи"
 
-#: src/muuli_wdr.cpp src/PeerCapabilities.h
+#: src/muuli_wdr.cpp src/PeerCapabilities.h src/TextClient.cpp
 msgid "IPv6"
 msgstr "IPv6"
 
@@ -5513,17 +5571,16 @@ msgid "Never"
 msgstr "Никогда"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "NAT traversal"
-msgstr "Обход NAT (uTP)"
+msgstr "Прохождение NAT"
 
 #: src/muuli_wdr.cpp
 msgid "Preferred transport:"
-msgstr ""
+msgstr "Предпочитаемый транспорт:"
 
 #: src/muuli_wdr.cpp
 msgid "The other transport is tried when the first one fails."
-msgstr ""
+msgstr "Если первый не сработает, используется другой транспорт."
 
 #: src/muuli_wdr.cpp
 msgid "Remove dead server after"
@@ -7625,6 +7682,24 @@ msgstr ""
 "Нажмите кнопку «Изменить источники…» рядом с этим флажком, чтобы добавить его."
 
 #: src/PrefsUnifiedDlg.cpp
+msgid ""
+"With this option, aMule connects only to peers and servers that support protocol obfuscation. You lose:\n"
+"\n"
+"- every peer that cannot obfuscate, in both directions;\n"
+"- sources whose obfuscation support aMule cannot learn, such as sources found on other servers;\n"
+"- servers that do not support obfuscation;\n"
+"- if both your TCP and UDP ports are firewalled: only peers with NAT traversal can reach you through Kad over IPv4, and none if this aMule has no NAT traversal;\n"
+"- NAT traversal with peers and servers that cannot obfuscate.\n"
+"\n"
+"Downloads can get slower, most of all with a LowID. Turn it on?"
+msgstr ""
+
+#: src/PrefsUnifiedDlg.cpp
+#, fuzzy
+msgid "Accept only obfuscated connections?"
+msgstr "Принимать только замаскированные соединения"
+
+#: src/PrefsUnifiedDlg.cpp
 msgid "Temporary files"
 msgstr "Временные файлы"
 
@@ -8599,6 +8674,16 @@ msgid "Connected since:"
 msgstr "Подключён с:"
 
 #: src/ServerWnd.cpp
+#, fuzzy
+msgid "IPv6 address:"
+msgstr "Адрес IP:"
+
+#: src/ServerWnd.cpp
+#, fuzzy
+msgid "IPv6 status:"
+msgstr "Статус:"
+
+#: src/ServerWnd.cpp
 msgid "Kademlia Status:"
 msgstr "Статус Kademlia:"
 
@@ -8714,6 +8799,11 @@ msgid_plural "Shared-dir watcher: %u new subdirectories found since last run, re
 msgstr[0] "Наблюдатель общих папок: найдена %u новая подпапка с момента последнего запуска, повторное сканирование"
 msgstr[1] "Наблюдатель общих папок: найдены %u новые подпапки с момента последнего запуска, повторное сканирование"
 msgstr[2] "Наблюдатель общих папок: найдено %u новых подпапок с момента последнего запуска, повторное сканирование"
+
+#: src/SharedDirWatcher.cpp
+#, fuzzy
+msgid "Shared-dir watcher: a shared volume was unmounted, rescanning shares"
+msgstr "Наблюдатель общих папок: найдена %u новая подпапка с момента последнего запуска, повторное сканирование"
 
 #: src/SharedDirWatcher.cpp
 msgid "Shared-dir watcher: events dropped by backend, forcing a full shared-files reload to resync"

@@ -83,7 +83,7 @@ CPath CDirIterator::GetNextFile()
 	return CPath(fileName);
 }
 
-std::vector<CPath> ListSubdirectories(const CPath &dir)
+std::vector<CPath> ListSubdirectories(const CPath &dir, const std::function<void()> &onEntries)
 {
 	std::vector<CPath> subdirs;
 #if !defined(__WINDOWS__) && defined(DT_DIR)
@@ -96,7 +96,11 @@ std::vector<CPath> ListSubdirectories(const CPath &dir)
 		return subdirs;
 	}
 	const std::string prefix = std::string(base.data()) + '/';
+	unsigned entries = 0;
 	for (const dirent *entry = readdir(handle); entry != nullptr; entry = readdir(handle)) {
+		if (onEntries && ++entries % 16 == 0) {
+			onEntries();
+		}
 		const char *name = entry->d_name;
 		if (name[0] == '.' && (name[1] == '\0' || (name[1] == '.' && name[2] == '\0'))) {
 			continue;

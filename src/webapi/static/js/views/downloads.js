@@ -178,7 +178,7 @@ export default function Downloads({ isGuest }) {
     { always: true, cls: "check", width: "40px",
       label: checkCell(allSelected, toggleAll, t("downloads_select_all")),
       cell: (d) => checkCell(selection.has(d.hash), (v) => toggleRow(d.hash, v)) },
-    { key: "name", always: true, label: t("downloads_name"), cls: "name", sortable: true,
+    { key: "name", always: true, label: t("downloads_name"), cls: "name", wrap: true, sortable: true,
       sortVal: (d) => (d.name || "").toLowerCase(),
       cell: (d) => html`<span title=${d.name}>${d.name}</span>` },
     { key: "size", label: t("downloads_size"), num: true, width: "110px", sortable: true,

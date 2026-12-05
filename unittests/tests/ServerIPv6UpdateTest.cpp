@@ -171,3 +171,35 @@ TEST(ServerIPv6Update, RepeatNeedsAProbingServerThatTakesUpdates)
 	ASSERT_FALSE(Reprobe(true, EServerIPv6Verdict::Failed, address, address, address, false, true));
 	ASSERT_FALSE(Reprobe(true, EServerIPv6Verdict::Failed, address, address, address, true, false));
 }
+
+TEST(ServerIPv6Update, LostPinholeReprobesAVerifiedAddress)
+{
+	const CNetworkAddress address = MakeAddress(0x88);
+	ASSERT_TRUE(
+		ShouldReprobeAfterPinholeLoss(true, true, EServerIPv6Verdict::Verified, address, address));
+}
+
+TEST(ServerIPv6Update, LostPinholeLeavesOtherVerdicts)
+{
+	const CNetworkAddress address = MakeAddress(0x88);
+	ASSERT_FALSE(ShouldReprobeAfterPinholeLoss(true, true, EServerIPv6Verdict::Failed, address, address));
+	ASSERT_FALSE(
+		ShouldReprobeAfterPinholeLoss(true, true, EServerIPv6Verdict::Probing, address, address));
+	ASSERT_FALSE(
+		ShouldReprobeAfterPinholeLoss(true, true, EServerIPv6Verdict::Trusted, address, address));
+	ASSERT_FALSE(
+		ShouldReprobeAfterPinholeLoss(true, true, EServerIPv6Verdict::Unknown, address, address));
+}
+
+TEST(ServerIPv6Update, LostPinholeNeedsTheVerifiedAddressSent)
+{
+	const CNetworkAddress address = MakeAddress(0x88);
+	const CNetworkAddress other = MakeAddress(0x99);
+	ASSERT_FALSE(ShouldReprobeAfterPinholeLoss(true, true, EServerIPv6Verdict::Verified, other, address));
+	ASSERT_FALSE(ShouldReprobeAfterPinholeLoss(
+		true, true, EServerIPv6Verdict::Verified, address, CNetworkAddress::Absent()));
+	ASSERT_FALSE(
+		ShouldReprobeAfterPinholeLoss(false, true, EServerIPv6Verdict::Verified, address, address));
+	ASSERT_FALSE(
+		ShouldReprobeAfterPinholeLoss(true, false, EServerIPv6Verdict::Verified, address, address));
+}

@@ -33,8 +33,9 @@
 /**
  * Address-family decisions derived from configuration and target addresses.
  *
- * IPv4-only is the default. Dual stack requires an explicit SetConfigured() call; providing this
- * policy does not enable IPv6 or change existing sockets.
+ * IPv4-only until SetConfigured() is called; the core calls it at startup with the AddressFamilies
+ * setting, dual stack by default. Providing this policy does not enable IPv6 or change existing
+ * sockets.
  *
  * Kademlia remains IPv4: its wire format carries 32-bit addresses and its routing table keys on
  * them. A socket-family policy cannot widen that format.

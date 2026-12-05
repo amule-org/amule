@@ -15,6 +15,9 @@ ARG LIBUPNP_SHA256
 ARG APPINDICATOR_VERSION
 ARG APPINDICATOR_TARBALL_URL
 ARG APPINDICATOR_SHA256
+ARG NGTCP2_VERSION
+ARG NGTCP2_TARBALL_URL
+ARG NGTCP2_SHA256
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV TZ=Etc/UTC
@@ -50,6 +53,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         # ancient 1.8.x line. The pinned 22.x is built from source below.
         # libcurl: backend for wxWebRequest, which aMule's HTTP path requires.
         libcurl4-openssl-dev \
+        # GnuTLS: ngtcp2's crypto library for QUIC. linuxdeploy bundles it.
+        libgnutls28-dev \
+        xz-utils \
         # GTK3 dev headers (linker target for wx) + Wayland/X11 client headers
         libgtk-3-dev \
         libwayland-dev \
@@ -124,6 +130,18 @@ RUN wget -qO /tmp/libupnp.tar.gz "${LIBUPNP_TARBALL_URL}" \
     && install -Dm644 -t /usr/local/share/licenses/libupnp /tmp/libupnp/COPYING \
     && ldconfig \
     && rm -rf /tmp/libupnp /tmp/libupnp.tar.gz
+
+# ngtcp2 for QUIC, static so it links into aMule. Its crypto library is Ubuntu's GnuTLS.
+RUN wget -qO /tmp/ngtcp2.tar.xz "${NGTCP2_TARBALL_URL}" \
+    && echo "${NGTCP2_SHA256}  /tmp/ngtcp2.tar.xz" | sha256sum -c - \
+    && mkdir -p /tmp/ngtcp2 && tar -xf /tmp/ngtcp2.tar.xz -C /tmp/ngtcp2 --strip-components=1 \
+    && cmake -S /tmp/ngtcp2 -B /tmp/ngtcp2/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+        -DENABLE_GNUTLS=ON -DENABLE_OPENSSL=OFF -DENABLE_SHARED_LIB=OFF -DBUILD_TESTING=OFF \
+        -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+        -DCMAKE_INSTALL_PREFIX=/usr/local -DCMAKE_INSTALL_LIBDIR=lib \
+    && cmake --build /tmp/ngtcp2/build && cmake --install /tmp/ngtcp2/build \
+    && install -Dm644 -t /usr/local/share/licenses/ngtcp2 /tmp/ngtcp2/COPYING \
+    && rm -rf /tmp/ngtcp2 /tmp/ngtcp2.tar.xz
 
 # wxWidgets from source. --disable-shared so wx links statically into
 # aMule, sidestepping the wxGTK-SONAME-mismatch problem AppImage users

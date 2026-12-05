@@ -27,7 +27,6 @@
 #include <algorithm>
 
 #ifdef ENABLE_NAT_TRAVERSAL
-#include "NatCallback.h"         // callback failure policy
 #include "NatTTransportPolicy.h" // Needed for NatTTransport::IsUnansweredUtpDial
 #endif
 
@@ -89,7 +88,7 @@ CClientTCPSocket::CClientTCPSocket(
 		m_remoteip = 0;
 	}
 	m_remoteAddress = CNetworkAddress::FromIPv4NetworkOrderOrAbsent(m_remoteip);
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 	if (in_client != nullptr && in_client->IsRendezvousDial()) {
 		// Server-vouched dials carry a route address separately from peer identity until hello.
 		// The route, not the identity: the hole-punch dial sets no user address before then.
@@ -166,7 +165,7 @@ void CClientTCPSocket::NoteHelloForStatistics()
 	const bool weAreLowId = theApp->serverconnect != nullptr && theApp->serverconnect->IsConnected() &&
 				theApp->serverconnect->IsLowID();
 	m_client->NoteSessionTraffic(weAreLowId && m_client->HasLowID(), GetRemoteAddress().IsIPv6());
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 	// A rendezvous ends on a uTP or QUIC stream, opened by either side.
 	if (HasTransport() && theApp->clientudp != nullptr) {
 		std::array<std::uint8_t, 16> peerHash{};
@@ -247,7 +246,7 @@ bool CClientTCPSocket::IsUtpInbound() const
 }
 #endif
 
-bool CClientTCPSocket::InitNetworkData(AdmissionTransport transport)
+bool CClientTCPSocket::InitNetworkData()
 {
 	wxASSERT(!m_remoteip);
 	wxASSERT(!m_client);
@@ -256,43 +255,10 @@ bool CClientTCPSocket::InitNetworkData(AdmissionTransport transport)
 
 	// An accept that produced no address at all is a socket-layer bug, not a peer we
 	// are declining: it was a wxCHECK before native IPv6 made a non-IPv4 address
-	// ordinary. Keep it loud in a debug build, and out of the refusals below, which
+	// ordinary. Keep it loud in a debug build, and out of the admission refusals, which
 	// would otherwise report it as the wrong thing entirely.
 	MULE_CHECK(m_remoteAddress.IsPresent(), false);
-
-	if (transport == AdmissionTransport::UTP && !PeerAddressing::CanAdmitUtpPeer(m_remoteAddress)) {
-		AddDebugLogLineN(logClient,
-			"Denied uTP connection from " + GetPeer() + " (uTP requires an IPv4 address)");
-		return false;
-	}
-	if (transport == AdmissionTransport::QUIC && !PeerAddressing::CanAdmitQuicPeer(m_remoteAddress)) {
-		AddDebugLogLineN(logClient,
-			"Denied QUIC connection from " + GetPeer() + " (QUIC requires an IPv4 address)");
-		return false;
-	}
-#ifndef ENABLE_IPV6
-	if (transport == AdmissionTransport::TCP && m_remoteAddress.IsIPv6()) {
-		AddDebugLogLineN(
-			logClient, "Denied connection from " + GetPeer() + " (IPv6 admission is disabled)");
-		return false;
-	}
-#endif
-	if (!PeerAddressing::CanAdmitTcpPeer(m_remoteAddress)) {
-		AddDebugLogLineN(logClient,
-			"Denied connection from " + GetPeer() + " (address unavailable or unspecified)");
-		return false;
-	}
-
-	if (theApp->ipfilter->IsFiltered(m_remoteAddress)) {
-		AddDebugLogLineN(logClient, "Denied connection from " + GetPeer() + " (Filtered IP)");
-		return false;
-	} else if (theApp->clientlist->IsBannedClient(m_remoteAddress)) {
-		AddDebugLogLineN(logClient, "Denied connection from " + GetPeer() + " (Banned IP)");
-		return false;
-	} else {
-		AddDebugLogLineN(logClient, "Accepted connection from " + GetPeer());
-		return true;
-	}
+	return true;
 }
 
 bool CClientTCPSocket::IsDownloadThrottled() const
@@ -311,10 +277,10 @@ void CClientTCPSocket::ResetTimeOutTimer()
 bool CClientTCPSocket::CheckTimeOut()
 {
 	uint64 uTimeout = GetTimeOut();
-#ifdef AMULE_UTP_TRANSPORT
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 	if (m_abandonedAt != 0) {
 		if (::GetTickCount64() - m_abandonedAt > kUtpTieBreakLoserGraceMs) {
-			Disconnect("Lost the uTP hello tie-break");
+			Disconnect("Lost the hello tie-break");
 			return true;
 		}
 		return false;
@@ -404,7 +370,8 @@ void CClientTCPSocket::Disconnect(const wxString &strReason)
 {
 	byConnected = ES_DISCONNECTED;
 	if (m_client) {
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
+#ifdef AMULE_UTP_TRANSPORT
 		// A rendezvous dial whose uTP SYN was never answered goes on over QUIC before it fails.
 		if (NatTTransport::IsUnansweredUtpDial(
 			    HasUtpTransport(), IsUtpInbound(), m_streamConnected) &&
@@ -413,7 +380,8 @@ void CClientTCPSocket::Disconnect(const wxString &strReason)
 			Safe_Delete();
 			return;
 		}
-		m_client->RecordNatCallbackDialFailure();
+#endif
+		m_client->EndNatTDialOnFailure();
 #endif
 		if (m_client->Disconnected(strReason, true)) {
 			// Safe_Delete() can be reached from Disconnected(), or anything else
@@ -442,7 +410,7 @@ void CClientTCPSocket::Safe_Delete()
 	Destroy();
 }
 
-#ifdef AMULE_UTP_TRANSPORT
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 void CClientTCPSocket::AbandonAfterTieBreak()
 {
 	if (m_client) {
@@ -479,26 +447,11 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 			logRemoteClient, "Remote Client: OP_HELLOANSWER from " + m_client->GetFullIP());
 		theStats::AddDownOverheadOther(size);
 		m_client->ProcessHelloAnswer(buffer, size);
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
-		if (m_client->IsNatCallbackDial()) {
-			const NatCallback::CallbackFailureKey failureKey =
-				m_client->GetNatCallbackFailureKey();
-			NatCallback::ClearCallbackFailureAfterHello(failureKey,
-				m_client->GetUserIDHybrid(),
-				[this](const NatCallback::CallbackFailureKey &key) {
-					if (theApp->clientudp != nullptr) {
-						theApp->clientudp->ClearNatCallbackFailure(key);
-					}
-				});
-			m_client->CompleteNatCallbackDial();
-			if (theApp->clientudp != nullptr) {
-				theApp->clientudp->CompleteNatCallbackRendezvous(failureKey);
-			}
-		}
+#ifdef AMULE_NAT_TRAVERSAL
 		// The answer establishes identity for this server-vouched temporary dial: attach it to
 		// an already-known peer, as an incoming hello does, so any pending source request follows
 		// the verified peer onto this stream.
-		if (m_client->TakeRendezvousDial()) {
+		if (m_client->EndNatTDialOnHello(m_client->GetUserIDHybrid())) {
 			CUpDownClient *const dialled = m_client;
 			bool senderDiscarded = false;
 			if (theApp->clientlist->AttachToAlreadyKnown(
@@ -508,6 +461,8 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 				}
 				if (m_client != dialled) {
 					m_client->ProcessHelloAnswer(buffer, size);
+					// Maybe another of our dials to this peer: this stream ends it.
+					m_client->EndNatTDialOnHello(m_client->GetUserIDHybrid());
 				}
 			}
 		}
@@ -605,22 +560,9 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 			return false;
 		}
 
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
-		if (m_client->IsNatCallbackDial()) {
-			const NatCallback::CallbackFailureKey failureKey =
-				m_client->GetNatCallbackFailureKey();
-			NatCallback::ClearCallbackFailureAfterHello(failureKey,
-				m_client->GetUserIDHybrid(),
-				[this](const NatCallback::CallbackFailureKey &key) {
-					if (theApp->clientudp != nullptr) {
-						theApp->clientudp->ClearNatCallbackFailure(key);
-					}
-				});
-			m_client->CompleteNatCallbackDial();
-			if (theApp->clientudp != nullptr) {
-				theApp->clientudp->CompleteNatCallbackRendezvous(failureKey);
-			}
-		}
+#ifdef AMULE_NAT_TRAVERSAL
+		// A hello on our dial's own stream ends the dial, as OP_HELLOANSWER does.
+		m_client->EndNatTDialOnHello(m_client->GetUserIDHybrid());
 #endif
 		wxASSERT(m_client);
 
@@ -635,6 +577,11 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 				return false;
 			}
 			bIsMuleHello = m_client->ProcessHelloPacket(buffer, size);
+#ifdef AMULE_NAT_TRAVERSAL
+			// It may be our dial to this peer, still in its handshake: the peer's own stream
+			// reached us first, and ends that dial.
+			m_client->EndNatTDialOnHello(m_client->GetUserIDHybrid());
+#endif
 		} else {
 			theApp->clientlist->AddClient(m_client);
 			m_client->SetCommentDirty();
@@ -2379,7 +2326,7 @@ bool CClientTCPSocket::PacketReceived(CPacket *packet)
 {
 	bool bResult = false;
 	uint32 uRawSize = packet->GetPacketSize();
-#ifdef AMULE_UTP_TRANSPORT
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 	if (m_abandonedAt != 0) {
 		// Whatever the peer still sends here, it sends again on the stream kept.
 		theStats::AddDownOverheadOther(uRawSize);

@@ -299,7 +299,7 @@ std::vector<uint64> KadBuddyRowValues(const CClientList &clients)
 } // namespace
 
 // NAT traversal and IPv6 traffic
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 CStatTreeItemCounter *CStatistics::s_lowIdToLowIdUpload;
 CStatTreeItemCounter *CStatistics::s_lowIdToLowIdDownload;
 CStatTreeItemNativeCounter *CStatistics::s_serverHolePunchAttempts;
@@ -309,6 +309,9 @@ CStatTreeItemNativeCounter *CStatistics::s_natCallbackSuccesses;
 #endif
 #ifdef AMULE_UTP_TRANSPORT
 CStatTreeItemNativeCounter *CStatistics::s_utpStreamMoves;
+#endif
+#ifdef AMULE_QUIC_TRANSPORT
+CStatTreeItemNativeCounter *CStatistics::s_quicConnectionMoves;
 #endif
 #ifdef ENABLE_IPV6
 CStatTreeItemCounter *CStatistics::s_ipv6Upload;
@@ -905,7 +908,7 @@ void CStatistics::InitStatsTree()
 	s_cryptUpOverhead = static_cast<CStatTreeItemCounter *>(
 		tmpRoot2->AddChild(new CStatTreeItemCounter(wxTRANSLATE("Crypt overhead (UDP): %s"))));
 	s_cryptUpOverhead->SetDisplayMode(dmBytes);
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 	s_lowIdToLowIdUpload = static_cast<CStatTreeItemCounter *>(tmpRoot2->AddChild(
 		new CStatTreeItemCounter(wxTRANSLATE("LowID to LowID Data (Session): %s"))));
 	s_lowIdToLowIdUpload->SetDisplayMode(dmBytes);
@@ -954,7 +957,7 @@ void CStatistics::InitStatsTree()
 	s_cryptDownOverhead = static_cast<CStatTreeItemCounter *>(
 		tmpRoot2->AddChild(new CStatTreeItemCounter(wxTRANSLATE("Crypt overhead (UDP): %s"))));
 	s_cryptDownOverhead->SetDisplayMode(dmBytes);
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 	s_lowIdToLowIdDownload = static_cast<CStatTreeItemCounter *>(tmpRoot2->AddChild(
 		new CStatTreeItemCounter(wxTRANSLATE("LowID to LowID Data (Session): %s"))));
 	s_lowIdToLowIdDownload->SetDisplayMode(dmBytes);
@@ -1132,11 +1135,11 @@ void CStatistics::InitStatsTree()
 		}
 	}
 
-#ifdef AMULE_UTP_TRANSPORT
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT) || defined(AMULE_NAT_TRAVERSAL)
 	tmpRoot2 = diagnostics->AddChild(
 		(new CStatTreeItemBase("NAT Traversal (Session)"))->SetKey("nat_traversal"));
 #endif
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 	s_serverHolePunchAttempts = static_cast<CStatTreeItemNativeCounter *>(
 		tmpRoot2->AddChild(new CStatTreeItemNativeCounter("Server Hole Punches: %s")));
 	s_serverHolePunchSuccesses = static_cast<CStatTreeItemNativeCounter *>(
@@ -1149,6 +1152,10 @@ void CStatistics::InitStatsTree()
 #ifdef AMULE_UTP_TRANSPORT
 	s_utpStreamMoves = static_cast<CStatTreeItemNativeCounter *>(
 		tmpRoot2->AddChild(new CStatTreeItemNativeCounter("uTP Streams Moved to a New Port: %s")));
+#endif
+#ifdef AMULE_QUIC_TRANSPORT
+	s_quicConnectionMoves = static_cast<CStatTreeItemNativeCounter *>(tmpRoot2->AddChild(
+		new CStatTreeItemNativeCounter("QUIC Connections Moved to a New Port: %s")));
 #endif
 
 #ifdef ENABLE_IPV6
@@ -1349,7 +1356,7 @@ void CStatistics::InitStatsTree()
 #ifdef ENABLE_KAD_NODE_PROTECTION
 	s_kadBanned->SetKey("clients_kad_banned");
 #endif
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 	s_lowIdToLowIdUpload->SetKey("upload_lowid_to_lowid_data");
 	s_lowIdToLowIdDownload->SetKey("download_lowid_to_lowid_data");
 	s_serverHolePunchAttempts->SetKey("natt_server_punch_attempts");
@@ -1359,6 +1366,9 @@ void CStatistics::InitStatsTree()
 #endif
 #ifdef AMULE_UTP_TRANSPORT
 	s_utpStreamMoves->SetKey("natt_utp_stream_moves");
+#endif
+#ifdef AMULE_QUIC_TRANSPORT
+	s_quicConnectionMoves->SetKey("natt_quic_connection_moves");
 #endif
 #ifdef ENABLE_IPV6
 	s_ipv6Upload->SetKey("upload_ipv6_data");
@@ -1497,7 +1507,7 @@ void CStatistics::AddUploadToSoft(uint8 SoftType, uint32 bytes)
 void CStatistics::AddSessionTrafficUpload(
 	[[maybe_unused]] bool lowIdToLowId, [[maybe_unused]] bool ipv6, [[maybe_unused]] uint32 bytes)
 {
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 	if (lowIdToLowId) {
 		(*s_lowIdToLowIdUpload) += bytes;
 	}
@@ -1512,7 +1522,7 @@ void CStatistics::AddSessionTrafficUpload(
 void CStatistics::AddSessionTrafficDownload(
 	[[maybe_unused]] bool lowIdToLowId, [[maybe_unused]] bool ipv6, [[maybe_unused]] uint32 bytes)
 {
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 	if (lowIdToLowId) {
 		(*s_lowIdToLowIdDownload) += bytes;
 	}

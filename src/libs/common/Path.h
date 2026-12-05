@@ -28,6 +28,9 @@
 #include "../../Types.h"
 #include "Format.h"
 
+#include <map>
+#include <vector>
+
 /**
  * Wraps a path/filename much as wxFileName does, but also handles "broken"
  * filenames: they print meaningfully while the real file stays reachable.
@@ -250,6 +253,31 @@ inline int CmpAny(const CPath &ArgA, const CPath &ArgB)
 {
 	return ArgA.m_printable.CmpNoCase(ArgB.m_printable);
 }
+
+/**
+ * Directories matched as IsSameDir() matches them, within GetDirKey()'s limits,
+ * with one GetDirKey() per query instead of one per member. Counts duplicates,
+ * so removing one spelling of a directory listed twice keeps it. Invalid paths
+ * are ignored.
+ */
+class CDirKeySet
+{
+public:
+	void Assign(const std::vector<CPath> &dirs);
+	void Add(const CPath &dir);
+	void Remove(const CPath &dir);
+	bool Contains(const CPath &dir) const;
+	// Erases from dirs, the list this set counts, every entry strictly inside parent, and
+	// returns those entries.
+	std::vector<CPath> EraseSubdirs(std::vector<CPath> &dirs, const CPath &parent);
+
+private:
+	bool HasKeyStartingWith(const wxString &prefix) const;
+	void RemoveKey(const wxString &key);
+
+	// Ordered, so the keys inside a directory form one range.
+	std::map<wxString, unsigned> m_counts;
+};
 
 /**
  * Strips all path separators from one end of a path. Type must be leading

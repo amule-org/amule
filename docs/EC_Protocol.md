@@ -838,6 +838,35 @@ An empty string means the client has no IPv6 address, so a frontend
 learns when the address goes. A reply without the tag means an older
 daemon.
 
+### Our IPv6 advertising state
+
+| Tag | Code | Type | Meaning |
+| --- | ---- | ---- | ------- |
+| `EC_TAG_IPV6_STATE` | `0x0037` | `uint8` | Why our IPv6 address is or is not advertised |
+| `EC_TAG_IPV6_PUBLIC_IP` | `0x0038` | `string` | The global IPv6 address chosen from our interfaces, empty when there is none |
+
+Children of `EC_TAG_CONNSTATE`, sent whether or not ed2k is connected. Only a core built with
+`ENABLE_IPV6` sends them, so a reply without them means an older daemon or one without IPv6. The
+address is chosen even when it is not advertised. The text is the RFC 5952 form, with no brackets.
+
+| Value | Meaning | Advertised |
+| --- | --- | --- |
+| 0 | IPv4 only (`AddressFamilies` is `0`) | No |
+| 1 | A proxy is in use | No |
+| 2 | The listener does not accept IPv6 | No |
+| 3 | No global IPv6 address | No |
+| 4 | `AdvertiseIPv6Mode` is `2` (Never) | No |
+| 5 | Peers see us arrive from a prefix we do not hold | No |
+| 6 | The server's dial-back probe failed | No |
+| 7 | The server's dial-back probe reached us | Yes |
+| 8 | A peer outside our /48 connected in the last 24 h | Yes |
+| 9 | The server announces the probe and has not answered | No |
+| 10 | Not verified yet | No |
+| 11 | `AdvertiseIPv6Mode` is `1` (Always), and the probe failed | Yes |
+| 12 | `AdvertiseIPv6Mode` is `1` (Always) | Yes |
+
+New values are added at the end. A frontend shows a value it does not know as unknown.
+
 ### Combined network searches
 
 `EC_SEARCH_ALL` (`5`) starts a global eD2k search and a Kad keyword search

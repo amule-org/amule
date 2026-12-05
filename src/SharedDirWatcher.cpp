@@ -16,8 +16,13 @@
 
 #include "SharedDirWatcher.h"
 
+#include <algorithm>
 #include <cstdlib> // realpath, free
+#include <map>
+#include <mutex>
 #include <set>
+#include <system_error>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -41,6 +46,7 @@
 #include "amule.h"
 #include "Logger.h"
 #include "Preferences.h"
+#include "ShareExclude.h"
 #include "SharedFileList.h"
 
 namespace
@@ -53,24 +59,6 @@ namespace
 constexpr int kWatchMask = wxFSW_EVENT_CREATE | wxFSW_EVENT_DELETE | wxFSW_EVENT_RENAME | wxFSW_EVENT_MODIFY |
 			   wxFSW_EVENT_WARNING | wxFSW_EVENT_ERROR;
 
-#ifdef __WXOSX__
-// Returns true if `inner` is a strict descendant of `outer` -- inside `outer`'s subtree, not
-// equal to it. Used on macOS to skip shareddir_list entries whose ancestor is also in the
-// list: wx FSEvents rejects overlapping tree watches by silently returning false from a
-// second AddTree() on a path already covered by an earlier stream.
-bool IsStrictlyInside(const CPath &inner, const CPath &outer)
-{
-	if (!inner.IsOk() || !outer.IsOk() || inner.IsSameDir(outer)) {
-		return false;
-	}
-	wxString a = outer.GetRaw();
-	if (a.empty() || a.Last() != wxFILE_SEP_PATH) {
-		a += wxFILE_SEP_PATH;
-	}
-	return inner.GetRaw().StartsWith(a);
-}
-#endif
-
 } // namespace
 
 // Coalesce a burst of FS events into one Reload. 5 s is long enough to merge the thousands
@@ -79,8 +67,12 @@ bool IsStrictlyInside(const CPath &inner, const CPath &outer)
 // Mac the user-perceived latency is bounded by FSEvents, not by this timer.
 static constexpr int kDebounceMs = 5000;
 
+// A missing root that comes back is reloaded within this time.
+static constexpr int kMissingRootCheckMs = 30000;
+
 // Timer IDs are wx-local; use ones not clashing with the prefs dialog.
 static const int ID_FSWATCHER_DEBOUNCE = wxID_HIGHEST + 8231;
+static const int ID_FSWATCHER_MISSING_ROOTS = wxID_HIGHEST + 8233;
 #ifdef __APPLE__
 static const int ID_FSWATCHER_MAC_PUMP = wxID_HIGHEST + 8232;
 
@@ -93,23 +85,39 @@ static constexpr int kMacPumpMs = 200;
 BEGIN_EVENT_TABLE(CSharedDirWatcher, wxEvtHandler)
 EVT_FSWATCHER(wxID_ANY, CSharedDirWatcher::OnFileSystemEvent)
 EVT_TIMER(ID_FSWATCHER_DEBOUNCE, CSharedDirWatcher::OnDebounceTimer)
+EVT_TIMER(ID_FSWATCHER_MISSING_ROOTS, CSharedDirWatcher::OnMissingRootTimer)
 #ifdef __APPLE__
 EVT_TIMER(ID_FSWATCHER_MAC_PUMP, CSharedDirWatcher::OnMacRunLoopPump)
 #endif
 END_EVENT_TABLE()
 
+// The check thread reads and writes these only under the lock.
+struct CSharedDirWatcher::RootCheck
+{
+	std::mutex lock;
+	CSharedDirWatcher *owner;
+	bool running = false;
+};
+
 CSharedDirWatcher::CSharedDirWatcher(CSharedFileList *parent)
 : m_parent(parent)
 , m_watcher(NULL)
 , m_debounceTimer(this, ID_FSWATCHER_DEBOUNCE)
+, m_missingRootTimer(this, ID_FSWATCHER_MISSING_ROOTS)
+, m_rootCheck(std::make_shared<RootCheck>())
 #ifdef __APPLE__
 , m_macPumpTimer(this, ID_FSWATCHER_MAC_PUMP)
 #endif
 {
+	m_rootCheck->owner = this;
 }
 
 CSharedDirWatcher::~CSharedDirWatcher()
 {
+	{
+		std::lock_guard<std::mutex> lock(m_rootCheck->lock);
+		m_rootCheck->owner = nullptr;
+	}
 	StopTimers();
 	// Synchronous here, unlike Disable(): a CallAfter queued on a handler that is being
 	// destroyed is purged along with it, so a deferred delete would never run -- leaking the
@@ -132,6 +140,8 @@ CSharedDirWatcher::~CSharedDirWatcher()
 
 void CSharedDirWatcher::Enable()
 {
+	// Before the early return: an EC prefs apply rewrites shareddir_list, then calls this.
+	m_sharedDirKeysValid = false;
 	if (m_watcher) {
 		return;
 	}
@@ -175,6 +185,9 @@ void CSharedDirWatcher::StopTimers()
 {
 	if (m_debounceTimer.IsRunning()) {
 		m_debounceTimer.Stop();
+	}
+	if (m_missingRootTimer.IsRunning()) {
+		m_missingRootTimer.Stop();
 	}
 #ifdef __APPLE__
 	if (m_macPumpTimer.IsRunning()) {
@@ -225,13 +238,24 @@ void CSharedDirWatcher::Disable()
 
 void CSharedDirWatcher::Refresh()
 {
+	m_sharedDirKeysValid = false;
 	if (!m_watcher) {
 		return;
 	}
 	// wxFileSystemWatcher::RemoveAll() drops every registration; we then re-Add everything from
 	// the current (possibly updated) shareddir_list. This is simpler than diffing old vs new
 	// path sets and is cheap given the typical list size (low hundreds at most).
-	m_watcher->RemoveAll();
+	if (m_watchesLost) {
+		// The kernel already dropped an unmounted volume's watches. wx warns about each one it
+		// fails to remove, from inside RemoveAll(), and OnFileSystemEvent() would read that as an
+		// overflow: with no owner the warnings go nowhere.
+		m_watchesLost = false;
+		m_watcher->SetOwner(nullptr);
+		m_watcher->RemoveAll();
+		m_watcher->SetOwner(this);
+	} else {
+		m_watcher->RemoveAll();
+	}
 	RegisterAllPaths();
 	// Cold-discovery is one-shot at Enable() only. Re-running it from Refresh() risks adding
 	// duplicate entries when a runtime RegisterNewSubdirectory wrote a path in one canonical
@@ -249,6 +273,28 @@ void CSharedDirWatcher::RegisterAllPaths()
 	// copied into Incoming manually (or by another tool) is only picked up the next time some
 	// unrelated CREATE event fires elsewhere in the shared tree (#741).
 	thePrefs::PathList shared = theApp->glob_prefs->shareddir_list;
+
+	m_missingRoots.clear();
+	m_missingRootTimer.Stop();
+	// The loops below skip these: each stat of a folder on an offline network share blocks for
+	// its timeout.
+	std::set<wxString> missing;
+	const auto noteIfMissing = [this, &missing](const CPath &root) {
+		if (root.IsOk() && missing.count(root.GetRaw()) == 0 && !root.DirExists()) {
+			missing.insert(root.GetRaw());
+			NoteMissingRoot(root);
+		}
+	};
+	noteIfMissing(thePrefs::GetIncomingDir());
+	for (unsigned int i = 1; i < theApp->glob_prefs->GetCatCount(); ++i) {
+		noteIfMissing(theApp->glob_prefs->GetCatPath(i));
+	}
+	for (const CPath &root : theApp->glob_prefs->shareddir_explicit_list) {
+		noteIfMissing(root);
+	}
+	for (const CPath &root : theApp->glob_prefs->shareddir_recursive_list) {
+		noteIfMissing(root);
+	}
 
 	auto append_unique = [&](const CPath &extra) {
 		if (!extra.IsOk()) {
@@ -306,19 +352,8 @@ void CSharedDirWatcher::RegisterAllPaths()
 	// AddTree() is recursive, so an entry whose ancestor is also in shareddir_list would create
 	// overlapping streams; wx FSEvents rejects the second AddTree() on the inner path. Pre-prune
 	// descendants here so we only AddTree() each top-level entry.
-	for (size_t i = 0; i < shared.size(); ++i) {
-		const CPath &p = shared[i];
-		if (!p.IsOk() || !p.DirExists()) {
-			continue;
-		}
-		bool covered_by_ancestor = false;
-		for (size_t j = 0; j < shared.size(); ++j) {
-			if (i != j && IsStrictlyInside(p, shared[j])) {
-				covered_by_ancestor = true;
-				break;
-			}
-		}
-		if (covered_by_ancestor) {
+	for (const CPath &p : ShareExclude::TopLevelDirs(shared)) {
+		if (missing.count(p.GetRaw()) != 0 || !p.DirExists()) {
 			continue;
 		}
 		wxFileName fn = wxFileName::DirName(p.GetRaw());
@@ -341,7 +376,7 @@ void CSharedDirWatcher::RegisterAllPaths()
 	unsigned aliased = 0;
 	for (size_t i = 0; i < shared.size(); ++i) {
 		const CPath &p = shared[i];
-		if (!p.IsOk() || !p.DirExists()) {
+		if (!p.IsOk() || missing.count(p.GetRaw()) != 0 || !p.DirExists()) {
 			continue;
 		}
 #ifndef __WXMSW__
@@ -431,6 +466,21 @@ void CSharedDirWatcher::OnFileSystemEvent(wxFileSystemWatcherEvent &event)
 		return;
 	}
 
+	// inotify sends this for every watch on an unmounted filesystem, whatever the mask, then
+	// drops them all: the files would stay listed and a remount would go unseen. A reload unshares
+	// them and puts the vanished roots on the missing list. wx declares it only for inotify and
+	// FSEvents.
+#if defined(wxHAS_INOTIFY) || defined(wxHAVE_FSEVENTS_FILE_NOTIFICATIONS)
+	if (changeType & wxFSW_EVENT_UNMOUNT) {
+		m_watchesLost = true;
+		if (m_resyncReason != ResyncDroppedEvents) {
+			m_resyncReason = ResyncUnmount;
+		}
+		ScheduleProcessing();
+		return;
+	}
+#endif
+
 	// Auto-share new subdirectories under a recursive share root. A user who shared /Music with
 	// all its subfolders gets new subdirs of /Music without revisiting the prefs dialog. A
 	// folder-only share never gains subdirs; RegisterNewSubdirectory checks this.
@@ -493,14 +543,12 @@ void CSharedDirWatcher::RegisterNewSubdirectory(const wxString &path)
 
 	// Skip if already on the list (defensive -- duplicate inotify
 	// events for the same mkdir are possible).
-	thePrefs::PathList &shared = theApp->glob_prefs->shareddir_list;
-	for (size_t i = 0; i < shared.size(); ++i) {
-		if (shared[i].IsSameDir(p)) {
-			return;
-		}
+	if (SharedDirKeys().Contains(p)) {
+		return;
 	}
 
-	shared.push_back(p);
+	theApp->glob_prefs->shareddir_list.push_back(p);
+	m_sharedDirKeys.Add(p);
 
 #ifndef __WXOSX__
 	// Linux/BSD/Windows: explicitly register the new subdir so events for its own contents are
@@ -542,19 +590,18 @@ bool CSharedDirWatcher::IsInExcludedFolder(const wxString &filePath) const
 		       CPreferences::IsInExcludedFolder(m_resolvedRecursiveRoots, dir));
 }
 
-bool CSharedDirWatcher::IsInSharedSet(const wxString &path) const
+const CDirKeySet &CSharedDirWatcher::SharedDirKeys()
 {
-	CPath p(path);
-	if (!p.IsOk()) {
-		return false;
+	if (!m_sharedDirKeysValid) {
+		m_sharedDirKeys.Assign(theApp->glob_prefs->shareddir_list);
+		m_sharedDirKeysValid = true;
 	}
-	const thePrefs::PathList &shared = theApp->glob_prefs->shareddir_list;
-	for (size_t i = 0; i < shared.size(); ++i) {
-		if (shared[i].IsSameDir(p)) {
-			return true;
-		}
-	}
-	return false;
+	return m_sharedDirKeys;
+}
+
+bool CSharedDirWatcher::IsInSharedSet(const wxString &path)
+{
+	return SharedDirKeys().Contains(CPath(path));
 }
 
 void CSharedDirWatcher::HandleDirRemoved(const wxString &path)
@@ -565,38 +612,159 @@ void CSharedDirWatcher::HandleDirRemoved(const wxString &path)
 	// Drop it from the runtime union so scans stop chasing a dead path. Leave the user's
 	// explicit/recursive config alone -- the union is recomputed from it on reload anyway.
 	const CPath gone(path);
-	if (!gone.IsOk()) {
+	if (!SharedDirKeys().Contains(gone)) {
 		return;
 	}
 	thePrefs::PathList &shared = theApp->glob_prefs->shareddir_list;
-	auto it = shared.begin();
-	while (it != shared.end() && !it->IsSameDir(gone)) {
-		++it;
+	// The event usually names the directory as listed, give or take a trailing separator (FSEvents
+	// adds one); IsSameDir() would normalise every entry.
+	const wxString raw = StripSeparators(gone.GetRaw(), wxString::trailing);
+	auto it = std::find_if(shared.begin(), shared.end(), [&raw](const CPath &dir) {
+		return StripSeparators(dir.GetRaw(), wxString::trailing) == raw;
+	});
+	if (it == shared.end()) {
+		it = std::find_if(shared.begin(), shared.end(), [&gone](const CPath &dir) {
+			return dir.IsSameDir(gone);
+		});
 	}
 	if (it == shared.end()) {
 		return;
 	}
+	const CPath listed = *it;
+	m_sharedDirKeys.Remove(listed);
 	shared.erase(it);
+	if (IsConfiguredRoot(listed)) {
+		NoteMissingRoot(listed);
+	}
 	AddDebugLogLineN(logKnownFiles,
 		CFormat("Shared-dir watcher: dropped '%s' from shared set (directory removed)") % path);
+	// Its listed subdirs went with it, but Windows can skip their events on a nested delete, and
+	// a rename sends none. Left listed, a subdir made again at its path looks known and gets no
+	// watch. Left watched (inotify, after a rename), the moved subdir cannot be watched at its
+	// new path.
+	const std::vector<CPath> subdirs = m_sharedDirKeys.EraseSubdirs(shared, gone);
+	for (const CPath &dir : subdirs) {
+		AddDebugLogLineN(logKnownFiles,
+			CFormat("Shared-dir watcher: dropped '%s' from shared set (directory removed)") %
+				dir.GetRaw());
+	}
 
 #ifndef __WXOSX__
-	// Remove its per-subdir watch (macOS covers the whole tree via FSEvents). Only if wx still
-	// tracks it: when a directory vanishes the OS drops the inotify watch on its own (a
-	// cross-filesystem move is a delete, firing IN_IGNORED), so the path is no longer in the
-	// watcher's map. Calling Remove() on an untracked path trips wx's `it != m_watches.end()`
-	// assertion and aborts amuled (issue #458). A same-filesystem rename keeps the inode watch
-	// under the old key, so the guarded Remove() still cleans that up. GetWatchedPaths() reports
-	// the exact key Remove() looks up.
+	// Remove the per-subdir watches of it and its subdirs (macOS covers the whole tree via
+	// FSEvents). Only where wx still tracks one: when a directory vanishes the OS drops the
+	// inotify watch on its own (a cross-filesystem move is a delete, firing IN_IGNORED), so the
+	// path is no longer in the watcher's map. Calling Remove() on an untracked path trips wx's
+	// `it != m_watches.end()` assertion and aborts amuled (issue #458). A same-filesystem rename
+	// keeps the inode watch under the old key, so the guarded Remove() still cleans that up.
+	// GetWatchedPaths() reports wx's keys, GetAbsolutePath() of each path added. The folder was
+	// added as listed, which the event may spell differently, so both are tried.
 	if (m_watcher) {
-		const wxFileName dir = wxFileName::DirName(path);
+		std::map<wxString, wxFileName> dirs;
+		const auto addDir = [&dirs](const wxString &raw) {
+			const wxFileName dir = wxFileName::DirName(raw);
+			dirs.emplace(dir.GetAbsolutePath(), dir);
+		};
+		addDir(path);
+		addDir(listed.GetRaw());
+		for (const CPath &sub : subdirs) {
+			addDir(sub.GetRaw());
+		}
 		wxArrayString watched;
 		m_watcher->GetWatchedPaths(&watched);
-		if (watched.Index(dir.GetFullPath()) != wxNOT_FOUND) {
-			m_watcher->Remove(dir);
+		for (const wxString &key : watched) {
+			const auto found = dirs.find(key);
+			if (found != dirs.end()) {
+				m_watcher->Remove(found->second);
+			}
 		}
 	}
 #endif
+}
+
+void CSharedDirWatcher::NoteMissingRoot(const CPath &root)
+{
+	// Raw strings, not IsSameDir(): on Windows that resolves the path, which can block for the
+	// network timeout on a share whose server is off.
+	const wxString raw = root.GetRaw();
+	for (const CPath &known : m_missingRoots) {
+		if (known.GetRaw() == raw) {
+			return;
+		}
+	}
+	m_missingRoots.push_back(root);
+	AddDebugLogLineN(logKnownFiles, CFormat("Shared-dir watcher: shared folder '%s' is missing") % raw);
+	if (!m_missingRootTimer.IsRunning()) {
+		m_missingRootTimer.Start(kMissingRootCheckMs, wxTIMER_CONTINUOUS);
+	}
+}
+
+bool CSharedDirWatcher::IsConfiguredRoot(const CPath &dir) const
+{
+	const wxString raw = StripSeparators(dir.GetRaw(), wxString::trailing);
+	for (const auto *roots : { &theApp->glob_prefs->shareddir_explicit_list,
+		     &theApp->glob_prefs->shareddir_recursive_list }) {
+		for (const CPath &root : *roots) {
+			if (StripSeparators(root.GetRaw(), wxString::trailing) == raw) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+void CSharedDirWatcher::OnMissingRootTimer(wxTimerEvent &WXUNUSED(event))
+{
+	std::lock_guard<std::mutex> lock(m_rootCheck->lock);
+	// One check at a time: a stat on a network share whose server is off blocks for its
+	// timeout, and on a hard mount until the server returns. Nothing can cancel it, so such a
+	// check also holds up process exit; the main thread never waits for it.
+	if (m_rootCheck->running || m_missingRoots.empty()) {
+		return;
+	}
+	std::vector<wxString> paths;
+	for (const CPath &root : m_missingRoots) {
+		paths.emplace_back(root.GetRaw());
+	}
+	try {
+		std::thread([check = m_rootCheck, paths = std::move(paths)] {
+			wxString back;
+			for (const wxString &path : paths) {
+				if (CPath::DirExists(path)) {
+					back = path;
+					break;
+				}
+			}
+			std::lock_guard<std::mutex> lock(check->lock);
+			check->running = false;
+			// CallAfter() may be called from any thread; a call still queued when the owner is
+			// destroyed is dropped with it.
+			if (!back.IsEmpty() && check->owner) {
+				check->owner->CallAfter(&CSharedDirWatcher::OnMissingRootBack, back);
+			}
+		}).detach();
+		m_rootCheck->running = true;
+	} catch (const std::system_error &error) {
+		AddDebugLogLineN(logKnownFiles,
+			CFormat("Shared-dir watcher: cannot start the missing-folder check: %s") %
+				wxString::FromUTF8(error.what()));
+	}
+}
+
+void CSharedDirWatcher::OnMissingRootBack(const wxString &root)
+{
+	// A check that started before a reload can report a folder that reload already watches.
+	const bool listed = std::any_of(m_missingRoots.begin(),
+		m_missingRoots.end(),
+		[&root](const CPath &dir) { return dir.GetRaw() == root; });
+	if (!m_watcher || !listed) {
+		return;
+	}
+	AddDebugLogLineN(logKnownFiles,
+		CFormat("Shared-dir watcher: shared folder '%s' is back, reloading shares") % root);
+	// The reload's Refresh() watches it and lists whatever is still missing.
+	m_missingRoots.clear();
+	m_missingRootTimer.Stop();
+	m_parent->RequestReload();
 }
 
 void CSharedDirWatcher::ScanNewSubdirRace(const CPath &parent)
@@ -697,6 +865,7 @@ void CSharedDirWatcher::ColdDiscoverSubdirs()
 		AddDebugLogLineN(logKnownFiles,
 			CFormat("Shared-dir watcher: cold-discovered subdir %s") % sub.GetRaw());
 	}
+	m_sharedDirKeysValid = false;
 
 	AddDebugLogLineN(logKnownFiles,
 		CFormat("Shared-dir watcher: cold discovery added %u subdir(s)") %
@@ -771,6 +940,9 @@ void CSharedDirWatcher::FlushPendingEvents()
 					    "since last run, rescanning shares",
 					    m_coldDiscoveredDirs)) %
 				    m_coldDiscoveredDirs);
+		} else if (m_resyncReason == ResyncUnmount) {
+			AddLogLineN(
+				_("Shared-dir watcher: a shared volume was unmounted, rescanning shares"));
 		} else {
 			AddLogLineC(_("Shared-dir watcher: events dropped by backend, "
 				      "forcing a full shared-files reload to resync"));

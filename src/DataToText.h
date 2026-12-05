@@ -86,5 +86,8 @@ wxString ConnectionRouteToText(unsigned int packed);
 /// @return The textual representation of a partfile conversion state.
 wxString GetConversionState(unsigned int state);
 
+//! An EIPv6AdvertisingState, already translated; "Unknown" for a value this build does not know.
+wxString IPv6AdvertisingStateToText(unsigned int state);
+
 #endif /* DATATOTEXT_H */
 // File_checked_for_headers

@@ -56,6 +56,7 @@ env:
     libboost-dev \
     libcrypto++-dev \
     libgd-dev \
+    libgnutls28-dev \
     libglib2.0-dev \
     libmaxminddb-dev \
     libreadline-dev \
@@ -124,7 +125,7 @@ jobs:
           config='^\.github/workflows/codeql\.yml$'
           entries=()
           has '^\.github/' && entries+=('{"language":"actions","build-mode":"none"}')
-          has "^(src/|cmake/|CMakeLists\.txt\$|config\.h\.cm\$|unittests/|\.github/actions/apt-install/)|$config" &&
+          has "^(src/|cmake/|CMakeLists\.txt\$|config\.h\.cm\$|unittests/|\.github/actions/(apt-install|ngtcp2)/)|$config" &&
             entries+=('{"language":"c-cpp","build-mode":"manual"}')
           has "\.py\$|$config" && entries+=('{"language":"python","build-mode":"none"}')
           matrix="{\"include\":[$(IFS=,; echo "${entries[*]}")]}"
@@ -174,6 +175,9 @@ jobs:
         uses: ./.github/actions/apt-install
         with:
           packages: ${{ env.cmake_ubuntu_deps }}
+      # The default build has QUIC, and Ubuntu 24.04 packages only ngtcp2 0.12.
+      - uses: ./.github/actions/ngtcp2
+        if: matrix.build-mode == 'manual'
 
       # Initializes the CodeQL tools for scanning.
       - name: Initialize CodeQL

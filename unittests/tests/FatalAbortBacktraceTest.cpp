@@ -552,17 +552,20 @@ struct RemoveTheCopyOnExit
 };
 
 // False when strip is missing or fails.
-bool StripTheCopy()
+bool StripTheCopy(std::vector<std::string> args)
 {
 	posix_spawn_file_actions_t actions;
 	posix_spawn_file_actions_init(&actions);
 	posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
-	std::string path = s_childCopy;
-	char strip[] = "strip";
-	char stripAll[] = "--strip-all";
-	char *const argv[] = { strip, stripAll, &path[0], nullptr };
+	args.insert(args.begin(), "strip");
+	args.push_back(s_childCopy);
+	std::vector<char *> argv;
+	for (std::string &arg : args) {
+		argv.push_back(&arg[0]);
+	}
+	argv.push_back(nullptr);
 	pid_t pid = 0;
-	const int rc = posix_spawnp(&pid, "strip", &actions, nullptr, argv, environ);
+	const int rc = posix_spawnp(&pid, "strip", &actions, nullptr, argv.data(), environ);
 	posix_spawn_file_actions_destroy(&actions);
 	if (rc != 0) {
 		return false;
@@ -630,6 +633,19 @@ bool NamesLibraryFramesDemangled(const std::string &stderrText)
 		}
 	}
 	return named >= 2 && !Contains(stderrText, "(_Z") && !Contains(stderrText, "] _Z");
+}
+
+// How many lines show the frame of xsputn() followed by `where`.
+int CountStreamBufFrames(const std::string &stderrText, const std::string &where)
+{
+	int found = 0;
+	for (const std::string &line : SplitLines(stderrText)) {
+		if (Contains(line, "] (anonymous namespace)::ReportingStreamBuf::xsputn(") &&
+			Contains(line, where.c_str())) {
+			++found;
+		}
+	}
+	return found;
 }
 
 // How many lines name `what` and run longer than `length` characters.
@@ -973,7 +989,7 @@ TEST(FatalAbortBacktrace, AStrippedBinaryStillGivesRawFrames)
 	RemoveTheCopyOnExit removeTheCopy;
 	ASSERT_TRUE(copied);
 	// A host can have the bfd headers without strip.
-	if (!StripTheCopy()) {
+	if (!StripTheCopy({ "--strip-all" })) {
 		return;
 	}
 	ASSERT_EQUALS(0, chmod(s_childCopy.c_str(), 0755));
@@ -1018,6 +1034,40 @@ TEST(FatalAbortBacktrace, AFrameEndingInANoreturnCallNamesItsOwnFunction)
 	ASSERT_TRUE(
 		CountOccurrences(r.stderr_text, "] (anonymous namespace)::ReportingStreamBuf::xsputn(") >= 2);
 }
+
+// Symbols without debug info, as in a Release build: the frame has a name but no line, so it must
+// say where it is in the module. Only a PIE binary has the offset.
+TEST(FatalAbortBacktrace, AFrameWithoutALineKeepsItsOffset)
+{
+	const bool copied = CopyThisBinary(".nodebuginfo.");
+	RemoveTheCopyOnExit removeTheCopy;
+	ASSERT_TRUE(copied);
+	// A Release build keeps its file symbols, so addr2line names the file but no line.
+	if (!StripTheCopy({ "--strip-debug", "--keep-file-symbols" })) {
+		return;
+	}
+	ASSERT_EQUALS(0, chmod(s_childCopy.c_str(), 0755));
+
+	const ChildResult r = RunInChild(ChildExecCopy);
+	AssertCleanChildExit(r);
+	ASSERT_FALSE(Contains(r.stderr_text, " in :"));
+	const std::string where = ") in " + s_childCopy + (ThisBinaryIsPie() ? "(+0x" : "[0x");
+	ASSERT_TRUE(CountStreamBufFrames(r.stderr_text, where) >= 2);
+}
+
+#ifdef MULE_TEST_HAS_DEBUG_INFO
+TEST(FatalAbortBacktrace, AFrameWithALineNamesIt)
+{
+	const bool copied = CopyThisBinary(".debuginfo.");
+	RemoveTheCopyOnExit removeTheCopy;
+	ASSERT_TRUE(copied);
+	ASSERT_EQUALS(0, chmod(s_childCopy.c_str(), 0755));
+
+	const ChildResult r = RunInChild(ChildExecCopy);
+	AssertCleanChildExit(r);
+	ASSERT_TRUE(CountStreamBufFrames(r.stderr_text, ") in FatalAbortBacktraceTest.cpp:") >= 2);
+}
+#endif
 
 #ifndef HAVE_BFD
 // A name longer than one fgets() read must not shift the name of every later frame.

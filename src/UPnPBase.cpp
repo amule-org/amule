@@ -49,7 +49,7 @@
 #endif /* UPNP_MAJOR_VERSION == 17 */
 
 #include "UPnPBase.h"
-#include "IPv6PinholePolicy.h"  // Needed for ShouldRenewIPv6Pinhole
+#include "IPv6PinholePolicy.h"  // Needed for ShouldRenewIPv6Pinhole, IPv6PinholeRetryDelay
 #include "UPnPLocationPolicy.h" // Needed for IsIPv6Location
 
 #include <algorithm> // For transform()
@@ -1152,6 +1152,13 @@ template <typename T> static std::string Numeric(T value)
 	return text.str();
 }
 
+static std::uint64_t SteadyMillis()
+{
+	return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+		std::chrono::steady_clock::now().time_since_epoch())
+						  .count());
+}
+
 std::string CUPnPControlPoint::PinholeKey(int protocol, unsigned short port)
 {
 	std::ostringstream key;
@@ -1214,14 +1221,22 @@ bool CUPnPControlPoint::SendAddPinhole(SIPv6Pinhole &pinhole)
 	argval[5].SetArgument("LeaseTime");
 	argval[5].SetValue(Numeric(pinhole.lease));
 
+	// Any path that re-adds a pinhole we held - a renewal, a replay after the router came back -
+	// and is refused has lost it.
+	const bool held = !pinhole.uniqueId.empty();
 	std::string uniqueId;
 	if (!ExecuteOnIPv6FirewallService("AddPinhole", argval, pinhole.client, "UniqueID", &uniqueId) ||
 		uniqueId.empty()) {
 		pinhole.uniqueId.clear();
-		const auto retryDelay = std::chrono::seconds(pinhole.lease / 2);
+		if (held) {
+			++m_IPv6PinholeLosses;
+		}
+		const auto retryDelay =
+			std::chrono::seconds(IPv6PinholeRetryDelay(++pinhole.refusals, pinhole.lease));
 		pinhole.expiry = std::chrono::steady_clock::now() + retryDelay;
 		return false;
 	}
+	pinhole.refusals = 0;
 	pinhole.uniqueId = uniqueId;
 	++m_IPv6PinholeOpenings;
 	pinhole.expiry = std::chrono::steady_clock::now() + std::chrono::seconds(pinhole.lease);
@@ -1350,6 +1365,7 @@ void CUPnPControlPoint::DeleteIPv6Pinholes()
 void CUPnPControlPoint::RenewExpiringIPv6Pinholes(const std::string &currentClient)
 {
 	CUPnPMutexLocker lock(m_ServiceMapMutex);
+	const bool renewNow = m_renewIPv6PinholesNow.exchange(false);
 	std::optional<SIPv6PinholeTarget> target;
 	{
 		// Read under the service map lock: DeleteIPv6Pinholes() clears the target before it takes
@@ -1375,7 +1391,7 @@ void CUPnPControlPoint::RenewExpiringIPv6Pinholes(const std::string &currentClie
 			continue;
 		}
 		if (pinhole.uniqueId.empty()) {
-			if (now >= pinhole.expiry) {
+			if (renewNow || now >= pinhole.expiry) {
 				SendAddPinhole(pinhole);
 			}
 			continue;
@@ -1386,13 +1402,15 @@ void CUPnPControlPoint::RenewExpiringIPv6Pinholes(const std::string &currentClie
 		const unsigned int margin = pinhole.lease / 2;
 		const unsigned int remaining =
 			(left.count() > 0) ? static_cast<unsigned int>(left.count()) : 0;
-		if (!ShouldRenewIPv6Pinhole(remaining, margin)) {
+		// Granted in this pass: nothing to check yet.
+		const bool justGranted = remaining + 5 >= pinhole.lease;
+		if (renewNow ? justGranted : !ShouldRenewIPv6Pinhole(remaining, margin)) {
 			continue;
 		}
 		// A renewal that the gateway cannot grant - a rebooted router has forgotten the UniqueID -
-		// falls back to asking again, instead of retrying an update forever.
+		// falls back to asking again, instead of retrying an update forever. Some gateways refuse
+		// every UpdatePinhole and take a repeated AddPinhole as the renewal.
 		if (!SendUpdatePinhole(pinhole)) {
-			pinhole.uniqueId.clear();
 			SendAddPinhole(pinhole);
 		}
 	}
@@ -1756,6 +1774,7 @@ int CUPnPControlPoint::Callback(Upnp_EventType EventType, void *Event, void * /*
 			if (it != upnpCP->m_ServiceMap.end()) {
 				CUPnPService &service = *(it->second);
 				service.SetTimeout(TimeOut);
+				upnpCP->ForgetGatewayEventValues(service.GetSID());
 				service.SetSID(newSID);
 				msg2 << "Re-subscribed to EventURL '" <<
 #if UPNP_VERSION >= 10800
@@ -1882,18 +1901,42 @@ void CUPnPControlPoint::OnEventReceived(
 	    << "\n    Property list:";
 	IXML_Element *root = IXML::Document::GetRootElement(ChangedVariablesDoc);
 	IXML_Element *child = IXML::Element::GetFirstChild(root);
+	bool changed = false;
 	if (child) {
 		while (child) {
 			IXML_Element *child2 = IXML::Element::GetFirstChild(child);
 			const DOMString childTag = IXML::Element::GetTag(child2);
 			std::string childValue = IXML::Element::GetTextValue(child2);
 			msg << "\n        " << childTag << "='" << childValue << "'";
+			if (IsGatewayPortSharingVariable(childTag)) {
+				CUPnPMutexLocker lock(m_gatewayEventValuesMutex);
+				std::string &last = m_gatewayEventValues[Sid][childTag];
+				changed = changed || last != childValue;
+				last = childValue;
+			}
 			child = IXML::Element::GetNextSibling(child);
 		}
 	} else {
 		msg << "\n    Empty property list.";
 	}
 	AddDebugLogLineC(logUPnP, msg);
+	if (changed) {
+		m_gatewayEventMs = std::max<std::uint64_t>(SteadyMillis(), 1);
+	}
+}
+
+bool CUPnPControlPoint::TakeSettledGatewayChange()
+{
+	std::uint64_t last = m_gatewayEventMs.load();
+	const std::uint64_t now = SteadyMillis();
+	// A change that arrives meanwhile replaces the timestamp, so it stays pending.
+	return IsGatewayChangeSettled(last, now) && m_gatewayEventMs.compare_exchange_strong(last, 0);
+}
+
+void CUPnPControlPoint::ForgetGatewayEventValues(const std::string &sid)
+{
+	CUPnPMutexLocker lock(m_gatewayEventValuesMutex);
+	m_gatewayEventValues.erase(sid);
 }
 
 void CUPnPControlPoint::AddRootDevice(
@@ -1937,6 +1980,7 @@ void CUPnPControlPoint::RemoveRootDevice(const char *udn)
 
 void CUPnPControlPoint::ForgetService(const CUPnPService *service)
 {
+	ForgetGatewayEventValues(service->GetSID());
 	CUPnPMutexLocker lock(m_ServiceMapMutex);
 	for (ServiceMap::iterator it = m_ServiceMap.begin(); it != m_ServiceMap.end();) {
 		if (it->second == service) {
@@ -2050,6 +2094,7 @@ void CUPnPControlPoint::Unsubscribe(CUPnPService &service)
 		}
 		m_ServiceMap.erase(it);
 	}
+	ForgetGatewayEventValues(service.GetSID());
 	UpnpUnSubscribe(m_UPnPClientHandle, service.GetSID());
 }
 

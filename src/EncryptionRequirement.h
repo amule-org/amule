@@ -24,8 +24,16 @@
 #ifndef AMULE_ENCRYPTION_REQUIREMENT_H
 #define AMULE_ENCRYPTION_REQUIREMENT_H
 
+#include <cstdint>
+
 namespace EncryptionRequirement
 {
+//! The crypt bits of a peer's connect options, as its hello, a Kad buddy offer or a source record
+//! carries them.
+constexpr std::uint8_t kCryptSupported = 0x01;
+constexpr std::uint8_t kCryptRequested = 0x02;
+constexpr std::uint8_t kCryptRequired = 0x04;
+
 /**
  * Whether an inbound connection that opened with a plain ed2k header must be refused while
  * "require encryption" is on.
@@ -62,6 +70,30 @@ constexpr bool CryptSettingsForbidDial(const DialFacts &f)
 	return (f.peerRequires && !f.weSupport) ||
 	       (f.weRequire && !f.peerSupports &&
 		       MustRefusePlainConnection(f.weRequireStrict, false, f.isUdpFirewallCheck));
+}
+
+/**
+ * Whether a download source is out of reach with these crypt settings: one side requires the crypt
+ * layer and the other lacks it, or the obfuscated dial would need a user hash we do not have.
+ *
+ * @a cryptOnlyFromCrossServerAnswer: the source's crypt options are unknown, and a cross-server
+ * answer (0xA7) can bring them with its user hash. It is kept and asked through its server, which
+ * answers only a source that can obfuscate.
+ */
+constexpr bool SourceCryptRulesOut(
+	const DialFacts &f, bool sourceHasHash, bool cryptOnlyFromCrossServerAnswer)
+{
+	const bool mismatch = (f.peerRequires && (!f.weSupport || !sourceHasHash)) ||
+			      (f.weRequire && (!f.peerSupports || !sourceHasHash));
+	return mismatch && !cryptOnlyFromCrossServerAnswer;
+}
+
+//! @a ours with the peer's crypt bits taken from its connect options.
+constexpr DialFacts WithPeerConnectOptions(DialFacts ours, std::uint8_t options)
+{
+	ours.peerSupports = (options & kCryptSupported) != 0;
+	ours.peerRequires = (options & kCryptRequired) != 0;
+	return ours;
 }
 } // namespace EncryptionRequirement
 

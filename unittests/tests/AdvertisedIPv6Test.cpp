@@ -23,9 +23,11 @@
 //
 
 #include <functional>
+#include <string>
 
 #include <muleunit/test.h>
 #include "AdvertisedIPv6.h"
+#include "DataToText.h"
 #include "IPv6ChangeNotification.h"
 
 using namespace muleunit;
@@ -236,6 +238,16 @@ TEST(AdvertisedIPv6, NothingIsAdvertisedWithoutAChoice)
 	ASSERT_FALSE(DecideAdvertisedIPv6(facts).has_value());
 }
 
+TEST(AdvertisedIPv6, TheLocalIPv6IsUsableOnlyBehindTheWildcardListener)
+{
+	const std::optional<CNetworkAddress> choice = CNetworkAddress::IPv6FromOctets(Global(0x0a));
+	const std::optional<CNetworkAddress> usable = UsableLocalIPv6(choice, true);
+	ASSERT_TRUE(usable.has_value() && *usable == *choice);
+	// A configured IPv4 /eMule/Address keeps the listener, and every outgoing ed2k socket, on IPv4.
+	ASSERT_FALSE(UsableLocalIPv6(choice, false).has_value());
+	ASSERT_FALSE(UsableLocalIPv6(std::nullopt, true).has_value());
+}
+
 TEST(AdvertisedIPv6, NothingIsAdvertisedWhenPeersContradictThePrefix)
 {
 	SAdvertisedIPv6Facts facts = AdvertisableFacts();
@@ -400,10 +412,9 @@ TEST(AdvertisedIPv6, AServerThatDoesNotProbeGetsWhatPeersWouldTell)
 
 	const SAdvertisedIPv6Facts facts[] = { unproved, verified, proved };
 	for (const SAdvertisedIPv6Facts &each : facts) {
-		ASSERT_EQUALS(
-			DecideAdvertisedIPv6(each).has_value(), ServerAddressToSend(each, false).has_value());
+		ASSERT_EQUALS(DecideAdvertisedIPv6(each).has_value(), ServerAddressToSend(each).has_value());
 		if (DecideAdvertisedIPv6(each).has_value()) {
-			ASSERT_TRUE(*ServerAddressToSend(each, false) == *each.choice);
+			ASSERT_TRUE(*ServerAddressToSend(each) == *each.choice);
 		}
 	}
 }
@@ -414,9 +425,10 @@ TEST(AdvertisedIPv6, AProbingServerGetsTheAddressBeforeItIsProved)
 	// which is why reachability is not required here while every protection still is.
 	SAdvertisedIPv6Facts facts = AdvertisableFacts();
 	facts.mode = EIPv6AdvertisingMode::Verified;
+	facts.serverProbes = true;
 	ASSERT_FALSE(DecideAdvertisedIPv6(facts).has_value());
-	ASSERT_TRUE(ServerAddressToSend(facts, true).has_value());
-	ASSERT_TRUE(*ServerAddressToSend(facts, true) == *facts.choice);
+	ASSERT_TRUE(ServerAddressToSend(facts).has_value());
+	ASSERT_TRUE(*ServerAddressToSend(facts) == *facts.choice);
 
 	// Each protection closes the way on its own.
 	const std::function<void(SAdvertisedIPv6Facts &)> gates[] = {
@@ -431,6 +443,133 @@ TEST(AdvertisedIPv6, AProbingServerGetsTheAddressBeforeItIsProved)
 	for (const auto &gate : gates) {
 		SAdvertisedIPv6Facts closed = facts;
 		gate(closed);
-		ASSERT_FALSE(ServerAddressToSend(closed, true).has_value());
+		ASSERT_FALSE(ServerAddressToSend(closed).has_value());
 	}
+}
+
+namespace
+{
+EIPv6AdvertisingState VerifiedStateWith(const std::function<void(SAdvertisedIPv6Facts &)> &change)
+{
+	SAdvertisedIPv6Facts facts = AdvertisableFacts();
+	facts.mode = EIPv6AdvertisingMode::Verified;
+	change(facts);
+	return DescribeAdvertisedIPv6(facts);
+}
+} // namespace
+
+// The display must never claim an address is advertised when the decision withholds it.
+TEST(AdvertisedIPv6, TheStateAgreesWithTheDecisionForEveryFact)
+{
+	const EIPv6AdvertisingMode modes[] = {
+		EIPv6AdvertisingMode::Verified, EIPv6AdvertisingMode::Always, EIPv6AdvertisingMode::Never
+	};
+	for (const EIPv6AdvertisingMode mode : modes) {
+		for (unsigned bits = 0; bits < (1u << 10); ++bits) {
+			SAdvertisedIPv6Facts facts;
+			facts.mode = mode;
+			if (bits & (1u << 0)) {
+				facts.choice = CNetworkAddress::IPv6FromOctets(Global(0x0a));
+			}
+			facts.contradicted = (bits & (1u << 1)) != 0;
+			facts.serverVerified = (bits & (1u << 2)) != 0;
+			facts.serverProbeFailed = (bits & (1u << 3)) != 0;
+			facts.serverProbes = (bits & (1u << 4)) != 0;
+			facts.provedByInboundHello = (bits & (1u << 5)) != 0;
+			facts.ipv6Built = (bits & (1u << 6)) != 0;
+			facts.familyPermitted = (bits & (1u << 7)) != 0;
+			facts.proxyEnabled = (bits & (1u << 8)) != 0;
+			facts.listenerAcceptsIPv6 = (bits & (1u << 9)) != 0;
+			ASSERT_EQUALS(DecideAdvertisedIPv6(facts).has_value(),
+				IsIPv6AdvertisingStateAdvertised(DescribeAdvertisedIPv6(facts)));
+		}
+	}
+}
+
+TEST(AdvertisedIPv6, TheStateNamesTheFirstGateThatCloses)
+{
+	SAdvertisedIPv6Facts facts = AdvertisableFacts();
+	facts.choice.reset();
+	facts.listenerAcceptsIPv6 = false;
+	facts.proxyEnabled = true;
+	facts.familyPermitted = false;
+	ASSERT_TRUE(DescribeAdvertisedIPv6(facts) == EIPv6AdvertisingState::IPv4Only);
+	facts.familyPermitted = true;
+	ASSERT_TRUE(DescribeAdvertisedIPv6(facts) == EIPv6AdvertisingState::ProxyEnabled);
+	facts.proxyEnabled = false;
+	ASSERT_TRUE(DescribeAdvertisedIPv6(facts) == EIPv6AdvertisingState::ListenerIPv4Only);
+	facts.listenerAcceptsIPv6 = true;
+	ASSERT_TRUE(DescribeAdvertisedIPv6(facts) == EIPv6AdvertisingState::NoGlobalIP);
+
+	SAdvertisedIPv6Facts unbuilt = AdvertisableFacts();
+	unbuilt.ipv6Built = false;
+	ASSERT_TRUE(DescribeAdvertisedIPv6(unbuilt) == EIPv6AdvertisingState::IPv4Only);
+}
+
+TEST(AdvertisedIPv6, TheStateReportsTheUserModes)
+{
+	SAdvertisedIPv6Facts facts = AdvertisableFacts();
+	facts.mode = EIPv6AdvertisingMode::Never;
+	facts.contradicted = true;
+	ASSERT_TRUE(DescribeAdvertisedIPv6(facts) == EIPv6AdvertisingState::Never);
+
+	facts.mode = EIPv6AdvertisingMode::Always;
+	ASSERT_TRUE(DescribeAdvertisedIPv6(facts) == EIPv6AdvertisingState::Contradicted);
+	facts.contradicted = false;
+	ASSERT_TRUE(DescribeAdvertisedIPv6(facts) == EIPv6AdvertisingState::Always);
+	facts.serverProbeFailed = true;
+	ASSERT_TRUE(DescribeAdvertisedIPv6(facts) == EIPv6AdvertisingState::AlwaysProbeFailed);
+}
+
+TEST(AdvertisedIPv6, TheStateReportsTheEvidenceWhenVerified)
+{
+	using State = EIPv6AdvertisingState;
+	ASSERT_TRUE(VerifiedStateWith([](SAdvertisedIPv6Facts &) {}) == State::Unverified);
+	ASSERT_TRUE(VerifiedStateWith([](SAdvertisedIPv6Facts &f) { f.serverProbes = true; }) ==
+		    State::WaitingForProbe);
+	ASSERT_TRUE(VerifiedStateWith([](SAdvertisedIPv6Facts &f) {
+		f.serverVerified = true;
+		f.provedByInboundHello = true;
+	}) == State::VerifiedByServer);
+	ASSERT_TRUE(VerifiedStateWith([](SAdvertisedIPv6Facts &f) { f.provedByInboundHello = true; }) ==
+		    State::VerifiedByInboundConnection);
+	ASSERT_TRUE(VerifiedStateWith([](SAdvertisedIPv6Facts &f) {
+		f.serverProbeFailed = true;
+		f.provedByInboundHello = true;
+		f.serverProbes = true;
+	}) == State::ProbeFailed);
+	ASSERT_TRUE(VerifiedStateWith([](SAdvertisedIPv6Facts &f) {
+		f.serverVerified = true;
+		f.contradicted = true;
+	}) == State::Contradicted);
+}
+
+TEST(AdvertisedIPv6, EveryStateHasItsOwnToken)
+{
+	const std::size_t count = static_cast<std::size_t>(EIPv6AdvertisingState::Count);
+	for (std::size_t i = 0; i < count; ++i) {
+		ASSERT_TRUE(IsKnownIPv6AdvertisingState(i));
+		ASSERT_TRUE(IPv6AdvertisingStateToken(i) != nullptr);
+		for (std::size_t j = 0; j < i; ++j) {
+			ASSERT_TRUE(
+				std::string(IPv6AdvertisingStateToken(i)) != IPv6AdvertisingStateToken(j));
+		}
+	}
+	// A newer core may send a state this build does not know.
+	ASSERT_FALSE(IsKnownIPv6AdvertisingState(count));
+	ASSERT_TRUE(IPv6AdvertisingStateToken(count) == nullptr);
+	ASSERT_TRUE(IPv6AdvertisingStateToken(0xFF) == nullptr);
+}
+
+TEST(AdvertisedIPv6, EveryStateHasItsOwnText)
+{
+	const unsigned count = static_cast<unsigned>(EIPv6AdvertisingState::Count);
+	const wxString unknown = IPv6AdvertisingStateToText(count);
+	for (unsigned i = 0; i < count; ++i) {
+		ASSERT_TRUE(IPv6AdvertisingStateToText(i) != unknown);
+		for (unsigned j = 0; j < i; ++j) {
+			ASSERT_TRUE(IPv6AdvertisingStateToText(i) != IPv6AdvertisingStateToText(j));
+		}
+	}
+	ASSERT_TRUE(IPv6AdvertisingStateToText(0xFF) == unknown);
 }

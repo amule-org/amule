@@ -48,6 +48,12 @@ constexpr std::size_t kHashBytes = 16;
 constexpr std::uint64_t kPeerKeyIdleMs = 120000;
 //! Expected endpoints authorize unauthenticated key-frame announcements for 30 s.
 constexpr std::uint64_t kExpectedPeerTtlMs = 30000;
+//! A rendezvous lets its peer open a uTP or QUIC stream to us for 3 min: eMuleAI gives up on QUIC
+//! after 45 s, then dials uTP about every 21 s, and QUIC again after about 165 s.
+constexpr std::uint64_t kNatTDialWindowMs = 180000;
+//! Our own NAT callback request lets anyone dial us for 30 s: its target dials before we are told
+//! who it is, or, a cross-server target with only the Lugdunum callback, without our being told.
+constexpr std::uint64_t kNatCallbackDialWaitMs = 30000;
 //! At most one key frame per endpoint every 10 s.
 constexpr std::uint64_t kKeyFrameIntervalMs = 10000;
 using Hash = std::array<std::uint8_t, kHashBytes>;
@@ -175,6 +181,18 @@ public:
 
 	void Forget(std::uint32_t ip, std::uint16_t port) { m_entries.erase(Detail::EndpointKey(ip, port)); }
 
+	//! The peer at @a ip moved from @a oldPort to @a newPort: its live hash, with its authority,
+	//! keys the new endpoint too. False when no live hash was known.
+	bool Follow(std::uint32_t ip, std::uint16_t oldPort, std::uint16_t newPort, std::uint64_t nowMs)
+	{
+		const auto found = m_entries.find(Detail::EndpointKey(ip, oldPort));
+		if (found == m_entries.end() || Detail::Elapsed(nowMs, found->second.stamp, m_idleMs)) {
+			return false;
+		}
+		const Entry entry = found->second;
+		return Store(ip, newPort, entry.hash, nowMs, entry.source);
+	}
+
 	std::size_t Size() const { return m_entries.size(); }
 
 private:
@@ -252,6 +270,49 @@ private:
 	std::size_t m_capacity;
 	std::uint64_t m_windowMs;
 	std::map<std::uint64_t, Entry> m_entries;
+};
+
+/**
+ * The IPs a rendezvous named, at any port: who may open a uTP or QUIC stream to us. The peer's NAT may
+ * give it another port toward us, and several peers may share a carrier NAT's address; the hello
+ * still decides who the peer is.
+ */
+class CNatTDialPeers
+{
+public:
+	CNatTDialPeers(std::size_t capacity, std::uint64_t windowMs)
+	: m_capacity(capacity)
+	, m_windowMs(windowMs)
+	{
+	}
+
+	void Note(std::uint32_t ip, std::uint64_t nowMs)
+	{
+		if (m_capacity == 0 || ip == 0) {
+			return;
+		}
+		if (m_entries.find(ip) == m_entries.end()) {
+			Detail::MakeRoom(m_entries, m_capacity, nowMs, m_windowMs);
+		}
+		m_entries[ip] = Entry{ nowMs };
+	}
+
+	bool Admits(std::uint32_t ip, std::uint64_t nowMs) const
+	{
+		const auto found = m_entries.find(ip);
+		return found != m_entries.end() && !Detail::Elapsed(nowMs, found->second.stamp, m_windowMs);
+	}
+
+	std::size_t Size() const { return m_entries.size(); }
+
+private:
+	struct Entry
+	{
+		std::uint64_t stamp;
+	};
+	std::map<std::uint32_t, Entry> m_entries;
+	std::size_t m_capacity;
+	std::uint64_t m_windowMs;
 };
 
 //! Endpoints a rendezvous told us a peer will contact us from. Only these may announce a key.
@@ -592,6 +653,12 @@ public:
 	bool IsExpectedPeer(std::uint32_t ip, std::uint16_t port, std::uint64_t nowMs) const
 	{
 		return m_expected.IsExpectedAllowingMovedPort(ip, port, nowMs);
+	}
+
+	//! A QUIC connection followed its peer to a new port: datagrams there use the same key.
+	bool FollowPeer(std::uint32_t ip, std::uint16_t oldPort, std::uint16_t newPort, std::uint64_t nowMs)
+	{
+		return m_keys.Follow(ip, oldPort, newPort, nowMs);
 	}
 
 	//! Whether our datagrams to this endpoint are keyed on a peer hash, so obfuscated.

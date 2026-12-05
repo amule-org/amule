@@ -1,7 +1,7 @@
 # eD2k server login and source-exchange IPv6 extension
 
-This document specifies aMule's experimental support for the eD2k server-side
-IPv6 extension agreed between eMuleQt, eNode-go and this project: advertising a
+This document specifies aMule's support for the eD2k server-side IPv6
+extension agreed between eMuleQt, eNode-go and this project: advertising a
 client's IPv6 address at login, and receiving IPv6 sources in
 `OP_FOUNDSOURCES` / `OP_FOUNDSOURCES_OBFU`. It also covers the IPv6 server
 callback, an ed2k-server proposal (below). It does not cover connecting to a
@@ -11,10 +11,10 @@ server over an IPv6 transport, which is out of scope, nor `OP_SERVERIDENT`'s
 
 ## Availability
 
-The exchange is compile-time gated by `ENABLE_IPV6`. A build without it sends
-and parses exactly what it always has: four login tags, no `CT_MOD_IP_V6`, and
-`OP_FOUNDSOURCES` / `_OBFU` source ids are never treated as anything but an
-ordinary userid.
+The exchange is compile-time gated by `ENABLE_IPV6`, on by default. A build
+without it sends and parses exactly what it always has: four login tags, no
+`CT_MOD_IP_V6`, and `OP_FOUNDSOURCES` / `_OBFU` source ids are never treated as
+anything but an ordinary userid.
 
 ## The dial-back probe and its verdict
 
@@ -218,7 +218,9 @@ them: it tells the source to dial the requester's IPv6. ed2k-server (from 0.9.90
 - **Sources:** while the callback can work (offered, and our IPv6 reached or still being tested),
   a LowID source of our own server is kept, not dropped as unreachable. A source that waits
   LowID-to-LowID is asked again at most once per source reask interval. So a source found before
-  the dial-back's verdict gets the callback once the verdict arrives.
+  the dial-back's verdict gets the callback once the verdict arrives. When such a request fails
+  while that source's next NAT-T round is due, the round's NAT-T steps follow at once, with no
+  second request (see [NAT_T_Protocol.md](NAT_T_Protocol.md#ed2k-server-lowid-hole-punch)).
 
 ## Scope
 

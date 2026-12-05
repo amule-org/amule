@@ -251,6 +251,8 @@ struct SKadRendezvousTarget
 	std::uint8_t sharedTransports = 0;
 	// The direct request goes out obfuscated, keyed with the target's hash.
 	bool obfuscate = false;
+	// The target's crypt options: whether our punches to it are obfuscated (ClientCryptHash()).
+	std::uint8_t cryptOptions = 0;
 
 	std::uint64_t SendIntervalMs() const
 	{

@@ -1707,7 +1707,7 @@ uint32 CPartFile::Process(uint8 m_icounter)
 				break;
 			}
 			case DS_LOWTOLOWIP: {
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 				cur_src->RetryLowIdHolePunchRequest();
 #endif
 #ifdef ENABLE_IPV6
@@ -1726,6 +1726,13 @@ uint32 CPartFile::Process(uint8 m_icounter)
 						lastpurgetime = dwCurTick;
 						break;
 					}
+#ifdef AMULE_NAT_TRAVERSAL
+					// A round that reached nobody is not the last: a punch can fail once
+					// and work later. The next round starts with a TCP ask.
+					if (theApp->IsConnected() && cur_src->IsLowToLowRoundDue(dwCurTick)) {
+						cur_src->AskForDownload();
+					}
+#endif
 				} else {
 					cur_src->SetDownloadState(DS_ONQUEUE);
 				}
@@ -2005,12 +2012,12 @@ bool ShouldKeepNatTraversalSource([[maybe_unused]] uint32 serverip,
 	}
 #endif
 #ifdef ENABLE_NAT_TRAVERSAL
-#ifdef AMULE_UTP_TRANSPORT
-	const bool utpAvailable = true;
+#ifdef AMULE_NAT_TRAVERSAL
+	const bool canDial = true;
 #else
-	const bool utpAvailable = false;
+	const bool canDial = false;
 #endif
-	if (!NatServerHolePunch::OffersNatTraversal(utpAvailable, thePrefs::GetEffectiveUDPPort())) {
+	if (!NatServerHolePunch::OffersNatTraversal(canDial, thePrefs::GetEffectiveUDPPort())) {
 		return false;
 	}
 	// Logged out, only a cross-server request can still reach the source.
@@ -4440,7 +4447,7 @@ bool CPartFile::HasOurAICHHash(const CUpDownClient *src) const
 
 void CPartFile::RequestAICHRecovery(uint16 nPart)
 {
-
+	wxASSERT(nPart < GetPartCount());
 	if (!m_pAICHHashSet->HasValidMasterHash() || (m_pAICHHashSet->GetStatus() != AICH_TRUSTED &&
 							     m_pAICHHashSet->GetStatus() != AICH_VERIFIED)) {
 		AddDebugLogLineN(logAICHRecovery,
@@ -4462,7 +4469,6 @@ void CPartFile::RequestAICHRecovery(uint16 nPart)
 		return;
 	}
 
-	wxASSERT(nPart < GetPartCount());
 	// Ask a random source that has our AICH master hash, a HighID one if possible. If none may
 	// be asked yet (see FitsRequestBudget) or each has a request pending, the part waits for
 	// Process() to retry it.
@@ -4508,7 +4514,7 @@ void CPartFile::RequestAICHRecovery(uint16 nPart)
 
 void CPartFile::AICHRecoveryDataAvailable(uint16 nPart)
 {
-	if (GetPartCount() < nPart) {
+	if (nPart >= GetPartCount()) {
 		wxFAIL;
 		return;
 	}

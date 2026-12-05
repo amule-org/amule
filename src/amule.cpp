@@ -33,6 +33,7 @@
 #include <cstring>
 #include <set> // Needed for std::set (OnVerifyLocalDataFinished)
 #include <stdexcept>
+#include <wx/evtloop.h>
 #include <wx/process.h>
 #include <wx/sstream.h>
 #include "config.h" // Needed for HAVE_GETRLIMIT, HAVE_SETRLIMIT,
@@ -340,6 +341,20 @@ void CamuleApp::EnableIP2Country(bool startup, bool showProgress)
 #else
 void CamuleApp::EnableIP2Country(bool, bool) {}
 #endif
+
+void CamuleApp::OnEventLoopExit(wxEventLoopBase *loop)
+{
+	// wx deletes the main loop after this, while other threads still queue events.
+	if (loop->IsMain()) {
+		m_mainLoopWake.Close();
+	}
+	AMULE_APP_BASE::OnEventLoopExit(loop);
+}
+
+void CamuleApp::WakeUpIdle()
+{
+	m_mainLoopWake.Wake([this] { AMULE_APP_BASE::WakeUpIdle(); });
+}
 
 int CamuleApp::OnExit()
 {
@@ -1972,18 +1987,31 @@ void RefreshLocalPublicIPv6Addresses()
 #ifdef ENABLE_IPV6
 	const std::optional<CNetworkAddress> choice =
 		ChooseAdvertisedIPv6(interfaces, thePrefs::GetNetworkInterface());
-	if (choice != s_advertisedIPv6Choice) {
+	const bool changed = choice != s_advertisedIPv6Choice;
+	if (changed) {
 		ObservedPublicIPv6().ForgetVerdicts();
 		IPv6ReachabilityProof().Clear();
 	}
 	s_advertisedIPv6Choice = choice;
+	// The pinhole names the address: move it now, before a server probes the new one.
+	if (changed && theApp) {
+		theApp->RequestIPv6Pinholes();
+	}
 #endif
 }
 
 #ifdef ENABLE_IPV6
+// Only the IPv6 wildcard accepts on whatever address we advertise. An empty host means the
+// listener is down; a concrete IPv6 bind (a configured /eMule/Address) accepts on that one
+// address only, which need not be the one chosen from the interfaces.
+static bool ListenerAcceptsIPv6()
+{
+	return theApp->listensocket && theApp->listensocket->BoundHost() == "[::]";
+}
+
 std::optional<CNetworkAddress> SelectedLocalIPv6()
 {
-	return s_advertisedIPv6Choice;
+	return UsableLocalIPv6(s_advertisedIPv6Choice, ListenerAcceptsIPv6());
 }
 
 SAdvertisedIPv6Facts CurrentAdvertisedIPv6Facts()
@@ -2005,15 +2033,21 @@ SAdvertisedIPv6Facts CurrentAdvertisedIPv6Facts()
 		verdictIsAboutChoice && server->GetIPv6Verdict() == EServerIPv6Verdict::Verified;
 	facts.serverProbeFailed =
 		verdictIsAboutChoice && server->GetIPv6Verdict() == EServerIPv6Verdict::Failed;
+	facts.serverProbes = server != nullptr && server->SupportsIPv6Probe();
 	facts.provedByInboundHello = IPv6ReachabilityProof().IsProven(::GetTickCount64());
 	facts.ipv6Built = true;
 	facts.familyPermitted = AddressFamilyPolicy::PermitsIPv6();
 	facts.proxyEnabled = thePrefs::GetProxyData()->m_proxyEnable;
-	// Only the IPv6 wildcard accepts on whatever address we advertise. An empty host means the
-	// listener is down; a concrete IPv6 bind (a configured /eMule/Address) accepts on that one
-	// address only, which need not be the one chosen from the interfaces.
-	facts.listenerAcceptsIPv6 = theApp->listensocket && theApp->listensocket->BoundHost() == "[::]";
+	facts.listenerAcceptsIPv6 = ListenerAcceptsIPv6();
 	return facts;
+}
+
+bool CamuleApp::GetIPv6Advertising(uint8 &state, wxString &publicIP) const
+{
+	const SAdvertisedIPv6Facts facts = CurrentAdvertisedIPv6Facts();
+	state = static_cast<uint8>(DescribeAdvertisedIPv6(facts));
+	publicIP = facts.choice ? facts.choice->ToWxString() : wxString();
+	return true;
 }
 
 std::optional<CNetworkAddress> AdvertisedIPv6ForPeers()
@@ -2061,11 +2095,24 @@ std::optional<CNetworkAddress> AdvertisedIPv6ForPeers()
 	if (theApp->serverconnect) {
 		// One send per refresh: the address a probing server has to test, or what the peers
 		// decision allows. UpdateAdvertisedIPv6() sends only when the address changed.
-		CServer *const server = theApp->serverconnect->GetCurrentServer();
-		theApp->serverconnect->UpdateAdvertisedIPv6(
-			ServerAddressToSend(facts, server != nullptr && server->SupportsIPv6Probe()));
+		theApp->serverconnect->UpdateAdvertisedIPv6(ServerAddressToSend(facts));
+	}
+
+	// The ED2K Info rows show both.
+	static std::optional<EIPv6AdvertisingState> shownState;
+	static std::optional<CNetworkAddress> shownChoice;
+	const EIPv6AdvertisingState state = DescribeAdvertisedIPv6(facts);
+	if (state != shownState || facts.choice != shownChoice) {
+		shownState = state;
+		shownChoice = facts.choice;
+		Notify_ServerUpdateED2KInfo();
 	}
 	return advertised;
+}
+#else
+bool CamuleApp::GetIPv6Advertising(uint8 &, wxString &) const
+{
+	return false;
 }
 #endif
 
@@ -2475,19 +2522,6 @@ void CamuleApp::RequestIPv6Pinholes()
 #endif
 	const pcp::PinholeRoute route = pcp::DecidePinholeRoute(target.has_value(), owners);
 
-	// A pinhole that opened after the server's dial-back failed is of no use until it dials again,
-	// whichever protocol opened it.
-	const auto notePinholeOpened = [this] {
-		if (serverconnect) {
-			serverconnect->NoteIPv6PinholeOpened();
-			AdvertisedIPv6ForPeers();
-		}
-	};
-	if (owners.pcpLease && !m_pcpLeaseSeen) {
-		notePinholeOpened();
-	}
-	m_pcpLeaseSeen = owners.pcpLease;
-
 	if (m_pcpManager) {
 		switch (route) {
 		case pcp::PinholeRoute::Close:
@@ -2518,15 +2552,78 @@ void CamuleApp::RequestIPv6Pinholes()
 		// An empty target closes the IGD2 pinhole.
 		m_upnp->SetIPv6PinholeTarget(client, thePrefs::GetPort(), kIPv6PinholeLeaseSeconds);
 	}
-	const unsigned int openings = m_upnp->IPv6PinholeOpenings();
-	if (openings != m_IPv6PinholeOpeningsSeen) {
-		m_IPv6PinholeOpeningsSeen = openings;
-		notePinholeOpened();
-	}
 	// Queued, not run: the pass sends SOAP and holds the service map mutex, and a slow gateway must
 	// not stall the main loop.
 	CThreadScheduler::AddTaskIfNoneOfType(new CIPv6PinholeRenewalTask(m_upnp, client));
 #endif
+#endif
+}
+
+void CamuleApp::RenewIPv6PinholesNow()
+{
+#if defined(ENABLE_UPNP) && defined(ENABLE_IPV6)
+	if (m_upnp) {
+		m_upnp->RenewIPv6PinholesNow();
+		RequestIPv6Pinholes();
+	}
+#endif
+}
+
+#ifdef ENABLE_IPV6
+// A pinhole that opened after the server's dial-back failed is of no use until it dials again,
+// whichever protocol opened it.
+void CamuleApp::NoteIPv6PinholeOpened()
+{
+	if (serverconnect) {
+		serverconnect->NoteIPv6PinholeOpened();
+		AdvertisedIPv6ForPeers();
+	}
+}
+#endif
+
+void CamuleApp::CheckIPv6PinholeSignals()
+{
+#ifdef ENABLE_IPV6
+	bool requestNow = false;
+	if (m_pcpManager) {
+		const pcp::LeaseSnapshot lease = m_pcpManager->LeaseState();
+		if (lease.active && !m_pcpLeaseSeen) {
+			NoteIPv6PinholeOpened();
+		}
+		// A PCP refusal hands the pinhole to IGD2, which should not wait for the next pass.
+		requestNow = lease.active != m_pcpLeaseSeen || lease.failed != m_pcpFailedSeen;
+		m_pcpLeaseSeen = lease.active;
+		m_pcpFailedSeen = lease.failed;
+	}
+#ifdef ENABLE_UPNP
+	if (m_upnp) {
+		if (m_upnp->TakeSettledGatewayChange()) {
+			m_upnp->RenewIPv6PinholesNow();
+			requestNow = true;
+		}
+		const unsigned int openings = m_upnp->IPv6PinholeOpenings();
+		// Held during a login: its probe may have run before the pinhole opened, and only a
+		// connected session can be asked to test again.
+		const bool loggingIn = serverconnect && serverconnect->IsConnecting();
+		if (openings != m_IPv6PinholeOpeningsSeen && !loggingIn) {
+			m_IPv6PinholeOpeningsSeen = openings;
+			NoteIPv6PinholeOpened();
+		}
+		const unsigned int losses = m_upnp->IPv6PinholeLosses();
+		if (losses != m_IPv6PinholeLossesSeen) {
+			m_IPv6PinholeLossesSeen = losses;
+			// The proof came through the pinhole that closed, whatever the server can do now.
+			IPv6ReachabilityProof().Clear();
+			if (serverconnect) {
+				serverconnect->NoteIPv6PinholeLost();
+			}
+			AdvertisedIPv6ForPeers();
+		}
+	}
+#endif
+	if (requestNow) {
+		RequestIPv6Pinholes();
+	}
 #endif
 }
 
@@ -2541,7 +2638,7 @@ void CamuleApp::OnQuicTimer(CTimerEvent &WXUNUSED(evt))
 
 void CamuleApp::OnPunchTimer(CTimerEvent &WXUNUSED(evt))
 {
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 	if (IsRunning() && clientudp) {
 		clientudp->TickPunchFine();
 	}
@@ -2550,6 +2647,18 @@ void CamuleApp::OnPunchTimer(CTimerEvent &WXUNUSED(evt))
 
 void CamuleApp::OnCoreTimer(CTimerEvent &WXUNUSED(evt))
 {
+	// A walk of the shared files lets the daemon answer its control channel meanwhile, which can
+	// deliver the next tick before this one has finished. The tick is not re-entrant: skip it.
+	static bool inTick = false;
+	if (inTick) {
+		return;
+	}
+	struct TickGuard
+	{
+		TickGuard() { inTick = true; }
+		~TickGuard() { inTick = false; }
+	} tickGuard;
+
 	// Former TimerProc section
 	static uint64 msPrev1, msPrev5, msPrevSave, msPrevHist, msPrevOS, msPrevKnownMet, msPrevIfaces;
 	uint64 msCur = theStats::GetUptimeMillis();
@@ -2563,6 +2672,7 @@ void CamuleApp::OnCoreTimer(CTimerEvent &WXUNUSED(evt))
 		msPrevPinhole = msCur;
 		RequestIPv6Pinholes();
 	}
+	CheckIPv6PinholeSignals();
 
 	if (!IsRunning()) {
 		return;
@@ -2628,15 +2738,18 @@ void CamuleApp::OnCoreTimer(CTimerEvent &WXUNUSED(evt))
 		StartAmuleApi(false);
 	}
 
-#ifdef AMULE_UTP_TRANSPORT
-	// Unguarded like the queues below: ReinitializeNetwork() always constructs clientudp,
+	// clientudp is unguarded like the queues below: ReinitializeNetwork() always constructs it,
 	// disabled UDP included -- it simply leaves it unopened. A null check here would also
 	// tell the static analyser that the Kad recovery's clientudp->Close() further down can
 	// be reached with a null pointer.
-	clientudp->TickUtp();
-#ifdef ENABLE_NAT_TRAVERSAL
-	serverconnect->ProcessPunchesAndWakes();
+#ifdef AMULE_NAT_TRAVERSAL
+	clientudp->TickNatT();
 #endif
+#ifdef AMULE_UTP_TRANSPORT
+	clientudp->TickUtp();
+#endif
+#ifdef AMULE_NAT_TRAVERSAL
+	serverconnect->ProcessPunchesAndWakes();
 #endif
 #ifdef AMULE_QUIC_TRANSPORT
 	clientudp->TickQuic();
@@ -2676,7 +2789,7 @@ void CamuleApp::OnCoreTimer(CTimerEvent &WXUNUSED(evt))
 		}
 		clientcredits->Process();
 		clientlist->Process();
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
+#ifdef AMULE_NAT_TRAVERSAL
 		serverconnect->ProcessLowIdHolePunchDialBacks();
 #endif
 

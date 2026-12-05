@@ -89,4 +89,19 @@ inline bool ShouldRepeatIPv6ForReprobe(bool pinholeOpened,
 	       verdictAddress == *advertised;
 }
 
+//! Whether to withdraw the address and send it again after our pinhole was lost. A probing server
+//! keeps a passed verdict for an address it is sent again; only one that follows a withdrawal is
+//! dialled anew.
+//!
+//! @param sent The address this connection last sent; Absent after a withdrawal.
+inline bool ShouldReprobeAfterPinholeLoss(bool serverAcceptsUpdates,
+	bool serverProbes,
+	EServerIPv6Verdict verdict,
+	const CNetworkAddress &verdictAddress,
+	const CNetworkAddress &sent)
+{
+	return serverAcceptsUpdates && serverProbes && sent.IsPresent() &&
+	       verdict == EServerIPv6Verdict::Verified && verdictAddress == sent;
+}
+
 #endif // SERVER_IPV6_UPDATE_H

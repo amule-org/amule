@@ -128,9 +128,88 @@ CQuicContext::ConnectionMap::iterator CQuicContext::FindNonInitialConnection(
 			return entry;
 		}
 	}
-	// No connection at this endpoint discloses a usable CID: fall back to the endpoint, which
-	// is only unambiguous when exactly one connection is there.
-	return FindSoleEndpointConnection(address, port);
+	// No connection at this endpoint discloses a usable CID. ProcessDatagram() falls back to
+	// the endpoint, unambiguous only when exactly one connection is there, once no connection
+	// on another port of this IP claims the CID.
+	return m_connections.end();
+}
+
+bool CQuicContext::ProcessAtEndpoint(
+	ConnectionMap::iterator entry, const uint8_t *payload, size_t length, uint64_t nowMs)
+{
+	const bool accepted = entry->second->ProcessDatagram(payload, length, nowMs);
+	if (!accepted || entry->second->IsClosed()) {
+		entry->second->Close();
+		m_connections.erase(entry);
+	} else if (entry->second->LastReadProof() != EQuicReadProof::None) {
+		entry->second.heardMs = nowMs;
+	}
+	return accepted;
+}
+
+CQuicContext::ConnectionMap::iterator CQuicContext::FindMovedPeerConnection(
+	const CNetworkAddress &address, uint16_t port, const uint8_t *payload, size_t length)
+{
+	// A short header only: a connection moves once its handshake is done. Its destination
+	// connection ID follows the first byte, as long as the one this connection issued.
+	if (length < 2 || (payload[0] & 0x80) != 0) {
+		return m_connections.end();
+	}
+	for (auto entry = m_connections.lower_bound(SConnectionKey{ address, 0, std::string() });
+		entry != m_connections.end() && entry->first.address == address;
+		++entry) {
+		if (entry->first.port == port) {
+			continue;
+		}
+		const std::string issuedCid = entry->second->GetIssuedConnectionId();
+		if (issuedCid.empty() || length < 1 + issuedCid.size()) {
+			continue;
+		}
+		const std::string candidate(reinterpret_cast<const char *>(payload + 1), issuedCid.size());
+		if (entry->second->OwnsConnectionId(candidate)) {
+			return entry;
+		}
+	}
+	return m_connections.end();
+}
+
+bool CQuicContext::ProcessForMovedPeer(ConnectionMap::iterator entry,
+	const uint8_t *payload,
+	size_t length,
+	const CNetworkAddress &address,
+	uint16_t port,
+	uint64_t nowMs)
+{
+	const uint64_t oldPortHeardMs = entry->second.heardMs;
+	// Read, move, then send: the reply to this datagram, and whatever data it releases, must go to
+	// the port the peer moved to, with its key, not to the mapping its NAT dropped.
+	const bool read = entry->second->ReadDatagram(payload, length, nowMs);
+	if (!read || entry->second->IsClosed()) {
+		entry->second->Close();
+		m_connections.erase(entry);
+		return read;
+	}
+	SQuicMoveFacts facts;
+	facts.proof = entry->second->LastReadProof();
+	facts.sinceOldPortHeardMs = nowMs > oldPortHeardMs ? nowMs - oldPortHeardMs : 0;
+	const auto connectionKey = reinterpret_cast<std::uintptr_t>(entry->second.connection.get());
+	if (DecideQuicMove(facts) == EQuicMove::Move && m_moveLimiter.TryAdmit(connectionKey, nowMs)) {
+		const uint16_t oldPort = entry->first.port;
+		auto node = m_connections.extract(entry);
+		node.key().port = port;
+		node.mapped().heardMs = nowMs;
+		node.mapped()->MoveTo(address, port);
+		entry = m_connections.insert(std::move(node)).position;
+		if (m_moveObserver) {
+			m_moveObserver(address, oldPort, port, facts.proof);
+		}
+	}
+	const bool completed = entry->second->CompleteDatagram(nowMs);
+	if (!completed || entry->second->IsClosed()) {
+		entry->second->Close();
+		m_connections.erase(entry);
+	}
+	return completed;
 }
 
 void CQuicContext::EraseClosedConnections()
@@ -184,9 +263,16 @@ bool CQuicContext::Dial(const CNetworkAddress &address,
 		return false;
 	}
 	const std::string cid = connection->GetIssuedConnectionId();
-	const auto inserted =
-		m_connections.emplace(SConnectionKey{ address, port, cid }, std::move(connection));
+	const auto inserted = m_connections.emplace(
+		SConnectionKey{ address, port, cid }, SConnectionEntry(std::move(connection), nowMs));
 	return inserted.second;
+}
+
+bool CQuicContext::HasDialFor(const CUpDownClient *owner) const
+{
+	return std::any_of(m_connections.begin(), m_connections.end(), [owner](const auto &entry) {
+		return !entry.second->IsClosed() && entry.second->IsDialFor(owner);
+	});
 }
 
 bool CQuicContext::ProcessDatagram(
@@ -201,15 +287,24 @@ bool CQuicContext::ProcessDatagram(
 	auto existing = initial ? FindInitialConnection(address, port, cid)
 				: FindNonInitialConnection(address, port, payload, length);
 	if (existing != m_connections.end()) {
-		const bool accepted = existing->second->ProcessDatagram(payload, length, nowMs);
-		if (!accepted || existing->second->IsClosed()) {
-			existing->second->Close();
-			m_connections.erase(existing);
+		return ProcessAtEndpoint(existing, payload, length, nowMs);
+	}
+	if (!initial) {
+		const auto moved = FindMovedPeerConnection(address, port, payload, length);
+		if (moved != m_connections.end()) {
+			return ProcessForMovedPeer(moved, payload, length, address, port, nowMs);
 		}
-		return accepted;
+		existing = FindSoleEndpointConnection(address, port);
+		if (existing != m_connections.end()) {
+			return ProcessAtEndpoint(existing, payload, length, nowMs);
+		}
+		return false;
+	}
+	if (!m_factory || (m_inboundGate && !m_inboundGate(address, port))) {
+		return false;
 	}
 	// Room first: a Retry is wasted if the Initial with its token is then refused.
-	if (!initial || !m_factory || !HasRoomFor(address)) {
+	if (!HasRoomFor(address)) {
 		return false;
 	}
 	switch (m_factory->ValidateInitialAddress(payload, length, address, port, nowMs)) {
@@ -234,7 +329,8 @@ bool CQuicContext::ProcessDatagram(
 		connection->Close();
 		return accepted;
 	}
-	m_connections.emplace(SConnectionKey{ address, port, cid }, std::move(connection));
+	m_connections.emplace(
+		SConnectionKey{ address, port, cid }, SConnectionEntry(std::move(connection), nowMs));
 	return true;
 }
 

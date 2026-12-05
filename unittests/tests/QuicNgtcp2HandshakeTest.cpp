@@ -144,9 +144,11 @@ std::string ExtractInitialDcid(const std::vector<uint8_t> &datagram)
 struct CollectingSink : IQuicDatagramSink
 {
 	std::vector<std::vector<uint8_t>> sent;
-	bool SendDatagram(const uint8_t *p, size_t n, const CNetworkAddress &, uint16_t) override
+	std::vector<uint16_t> ports;
+	bool SendDatagram(const uint8_t *p, size_t n, const CNetworkAddress &, uint16_t port) override
 	{
 		sent.emplace_back(p, p + n);
+		ports.push_back(port);
 		return true;
 	}
 };
@@ -1848,4 +1850,128 @@ TEST(QuicNgtcp2Handshake, AnExpiredRetryTokenEndsTheDialAtOnce)
 	rig.ToClient();
 	ASSERT_EQUALS(0u, rig.clientContext.ConnectionCount());
 	ASSERT_EQUALS(1u, rig.dialFailures);
+}
+
+// What a read proves decides whether a connection follows its peer to a new port (DecideQuicMove()):
+// fresh data or a fresh acknowledgement proves a new packet, a replay only decrypts, garbage proves
+// nothing. Real engines on both sides, as the dial above.
+TEST(QuicNgtcp2Handshake, AReadProvesFreshDataButNotAReplayAndAMovedConnectionSendsToItsNewPort)
+{
+	uint64_t nowMs = 0;
+	CQuicEphemeralCredentials serverCredentials;
+	ASSERT_TRUE(serverCredentials.NativeGnuTlsCredentials() != nullptr);
+	CQuicTlsPolicy serverPolicy{ &serverCredentials };
+	auto serverSink = std::make_shared<CollectingSink>();
+	auto serverEngine = CreateProductionQuicNgtcp2Engine();
+	CQuicNgtcp2Factory serverFactory(
+		serverPolicy, serverSink, serverEngine, kTestServerIdentity, [&nowMs] { return nowMs; });
+	AcceptingAcceptor serverAcceptor;
+	serverFactory.SetAcceptor(&serverAcceptor);
+
+	CQuicTlsPolicy clientPolicy{ nullptr };
+	auto clientSink = std::make_shared<CollectingSink>();
+	auto clientEngine = CreateProductionQuicNgtcp2Engine();
+	std::unique_ptr<IStreamTransport> handedOff;
+	CQuicSocketTransport *handedOffRaw = nullptr;
+	CQuicNgtcp2Factory clientFactory(
+		clientPolicy,
+		clientSink,
+		clientEngine,
+		kTestClientIdentity,
+		[&nowMs] { return nowMs; },
+		[&](CUpDownClient *, std::unique_ptr<IStreamTransport> transport) {
+			handedOffRaw = static_cast<CQuicSocketTransport *>(transport.get());
+			handedOff = std::move(transport);
+			return handedOffRaw;
+		});
+	auto *owner = reinterpret_cast<CUpDownClient *>(static_cast<uintptr_t>(1));
+	std::unique_ptr<IQuicConnection> clientConnection =
+		clientFactory.CreateOutboundForClient(kPeer, 4672, kTestServerIdentity, nowMs, owner);
+	ASSERT_TRUE(clientConnection != nullptr);
+
+	std::unique_ptr<IQuicConnection> serverConnection;
+	constexpr int kMaxRounds = 40;
+	for (int round = 0; round < kMaxRounds && !handedOff; ++round, nowMs += 10) {
+		clientConnection->Tick(nowMs);
+		for (const auto &datagram : clientSink->sent) {
+			if (!serverConnection) {
+				const std::string dcid = ExtractInitialDcid(datagram);
+				ASSERT_TRUE(!dcid.empty());
+				serverConnection = serverFactory.CreateInbound(
+					datagram.data(), datagram.size(), kPeer, 4672, dcid, nowMs);
+				ASSERT_TRUE(serverConnection != nullptr);
+			}
+			ASSERT_TRUE(
+				serverConnection->ProcessDatagram(datagram.data(), datagram.size(), nowMs));
+		}
+		clientSink->sent.clear();
+		if (serverConnection) {
+			for (const auto &datagram : serverSink->sent) {
+				ASSERT_TRUE(clientConnection->ProcessDatagram(
+					datagram.data(), datagram.size(), nowMs));
+			}
+			serverSink->sent.clear();
+		}
+	}
+	ASSERT_TRUE(handedOff != nullptr);
+	ASSERT_TRUE(serverAcceptor.accepted != nullptr);
+	serverSink->ports.clear();
+
+	// Fresh stream data proves a new packet from the peer.
+	const std::vector<uint8_t> clientToServer{ 'h', 'i' };
+	ASSERT_EQUALS(static_cast<uint32_t>(clientToServer.size()),
+		handedOffRaw->Write(clientToServer.data(), static_cast<uint32_t>(clientToServer.size())));
+	handedOffRaw->Flush();
+	ASSERT_TRUE(!clientSink->sent.empty());
+	const std::vector<uint8_t> fresh = clientSink->sent.back();
+	clientSink->sent.clear();
+	ASSERT_TRUE(serverConnection->ProcessDatagram(fresh.data(), fresh.size(), nowMs));
+	ASSERT_TRUE(serverConnection->LastReadProof() == EQuicReadProof::Progress);
+
+	// The same packet again decrypts, and ngtcp2 then drops it as a duplicate.
+	ASSERT_TRUE(serverConnection->ProcessDatagram(fresh.data(), fresh.size(), nowMs));
+	ASSERT_TRUE(serverConnection->LastReadProof() == EQuicReadProof::Authenticated);
+
+	// The server's connection ID, but nothing that decrypts.
+	const std::string serverCid = serverConnection->GetIssuedConnectionId();
+	ASSERT_TRUE(!serverCid.empty());
+	std::vector<uint8_t> garbage{ 0x40 };
+	garbage.insert(garbage.end(), serverCid.begin(), serverCid.end());
+	garbage.resize(garbage.size() + 40, 0x5a);
+	ASSERT_TRUE(serverConnection->ProcessDatagram(garbage.data(), garbage.size(), nowMs));
+	ASSERT_TRUE(serverConnection->LastReadProof() == EQuicReadProof::None);
+	ASSERT_TRUE(!serverConnection->IsClosed());
+
+	// The peer's NAT moved it: from now on the server sends to the new port, and its stream
+	// reports that port.
+	serverSink->sent.clear();
+	serverSink->ports.clear();
+	serverConnection->MoveTo(kPeer, 5000);
+	IStreamTransport *serverTransport = serverAcceptor.accepted.get();
+	ASSERT_EQUALS(5000, serverTransport->GetPeerPort());
+	const std::vector<uint8_t> serverToClient{ 'o', 'k' };
+	ASSERT_EQUALS(static_cast<uint32_t>(serverToClient.size()),
+		serverTransport->Write(serverToClient.data(), static_cast<uint32_t>(serverToClient.size())));
+	serverTransport->Flush();
+	ASSERT_TRUE(!serverSink->ports.empty());
+	for (uint16_t port : serverSink->ports) {
+		ASSERT_EQUALS(5000, port);
+	}
+	for (const auto &datagram : serverSink->sent) {
+		ASSERT_TRUE(clientConnection->ProcessDatagram(datagram.data(), datagram.size(), nowMs));
+	}
+	serverSink->sent.clear();
+
+	// A fresh acknowledgement of the server's data proves a new packet too.
+	nowMs += 100;
+	clientConnection->Tick(nowMs);
+	ASSERT_TRUE(!clientSink->sent.empty());
+	bool acknowledged = false;
+	for (const auto &datagram : clientSink->sent) {
+		ASSERT_TRUE(serverConnection->ProcessDatagram(datagram.data(), datagram.size(), nowMs));
+		acknowledged |= serverConnection->LastReadProof() == EQuicReadProof::Progress;
+	}
+	ASSERT_TRUE(acknowledged);
+
+	QuicClientRefTestForget(owner);
 }

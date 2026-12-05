@@ -1565,8 +1565,9 @@ void CPreferences::BuildItemList(const wxString &appdir)
 
 #ifdef ENABLE_IPV6
 	// AddressFamilies is read only in CamuleApp::OnInit, hence the restart note on its control.
+	// Dual stack by default; a host without IPv6 falls back to the IPv4 listener.
 	NewCfgItem(IDC_ADDRESSFAMILIES,
-		(new Cfg_AddressFamilies("/eMule/AddressFamilies", s_addressFamiliesSetting, 0)));
+		(new Cfg_AddressFamilies("/eMule/AddressFamilies", s_addressFamiliesSetting, 1)));
 	NewCfgItem(IDC_ADVERTISEIPV6MODE, MkCfg_Int("/eMule/AdvertiseIPv6Mode", s_advertiseIPv6Mode, 0));
 #endif
 
@@ -2757,7 +2758,7 @@ bool CPreferences::IsRemoteDirChangeAllowed(const CPath &dir) const
 	return false;
 }
 
-void CPreferences::ReloadSharedFolders()
+void CPreferences::ReloadSharedFolders(const std::function<void()> &onDirectory)
 {
 #ifndef CLIENT_GUI
 	shareddir_list.clear();
@@ -2770,9 +2771,12 @@ void CPreferences::ReloadSharedFolders()
 	PathList expansion;
 	m_expandedFolderNames.Clear();
 	m_expandedFolderNamesTruncated = false;
-	for (size_t i = 0; i < shareddir_recursive_list.size(); ++i) {
-		ShareExclude::ExpandRecursiveRoot(s_ShareExcludeFilter,
-			shareddir_recursive_list[i],
+	// A yield in the walk can run an EC request that replaces shareddir_recursive_list.
+	const PathList roots = shareddir_recursive_list;
+	for (const CPath &root : roots) {
+		ShareExclude::ExpandRecursiveRoot(
+			s_ShareExcludeFilter,
+			root,
 			expansion,
 			m_expandedFolderNames,
 			kMaxExpandedFolderNamesTracked,
@@ -2780,7 +2784,8 @@ void CPreferences::ReloadSharedFolders()
 			[](const CPath &dir) {
 				AddDebugLogLineN(
 					logKnownFiles, CFormat("Excluded from shares by filter: %s") % dir);
-			});
+			},
+			onDirectory);
 	}
 
 	// Final in-memory list: union of explicit and the recursive expansion, deduped on the raw

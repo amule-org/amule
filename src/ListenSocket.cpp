@@ -28,11 +28,16 @@
 #include <common/EventIDs.h>
 
 #include "ClientTCPSocket.h" // Needed for CClientRequestSocket
+#include "ClientList.h"      // Needed for IsBannedClient
+#include "ClientUDPSocket.h" // Needed for AdmitsNatTDial, IsExpectedNatTPeer
+#include "IPFilter.h"        // Needed for IsFiltered
 #include "Logger.h"          // Needed for AddLogLineM
+#include "PeerAddressing.h"  // Needed for CanAdmitTcpPeer
 #include "Statistics.h"      // Needed for theStats
 #include "Preferences.h"     // Needed for CPreferences
 #include "amule.h"           // Needed for theApp
 #include "ServerConnect.h"   // Needed for CServerConnect
+#include <common/Format.h>   // Needed for CFormat
 
 // CListenSocket
 //
@@ -93,9 +98,11 @@ void CListenSocket::OnAccept()
 				newclient->Safe_Delete();
 				m_pending = false;
 			} else {
-				if (!newclient->InitNetworkData(CClientTCPSocket::AdmissionTransport::TCP)) {
-					// IP or port were not returned correctly
-					// from the accepted address, or filtered.
+				if (!newclient->InitNetworkData() ||
+					AdmitInbound(EStreamTransport::TCP,
+						newclient->GetRemoteAddress(),
+						0,
+						false) != EStreamAdmission::Admit) {
 					newclient->Safe_Delete();
 				}
 			}
@@ -192,6 +199,127 @@ bool CListenSocket::TooManySockets(bool bIgnoreInterval)
 	} else {
 		return false;
 	}
+}
+
+namespace
+{
+const char *TransportName(EStreamTransport transport)
+{
+	switch (transport) {
+	case EStreamTransport::UTP:
+		return "uTP";
+	case EStreamTransport::QUIC:
+		return "QUIC";
+	case EStreamTransport::TCP:
+		break;
+	}
+	return "TCP";
+}
+
+bool IsUsableAddress(EStreamTransport transport, const CNetworkAddress &address)
+{
+	switch (transport) {
+	case EStreamTransport::UTP:
+		return PeerAddressing::CanAdmitUtpPeer(address);
+	case EStreamTransport::QUIC:
+		return PeerAddressing::CanAdmitQuicPeer(address);
+	case EStreamTransport::TCP:
+		break;
+	}
+#ifndef ENABLE_IPV6
+	if (address.IsIPv6()) {
+		return false;
+	}
+#endif
+	return PeerAddressing::CanAdmitTcpPeer(address);
+}
+
+const char *RefusalReason(EStreamAdmission decision)
+{
+	switch (decision) {
+	case EStreamAdmission::NotNatTPeer:
+		return "no rendezvous named it";
+	case EStreamAdmission::TooManySockets:
+		return "too many connections";
+	case EStreamAdmission::TooManyHalfOpen:
+		return "too many streams wait for their first data";
+	case EStreamAdmission::NoAddress:
+		return "unusable address";
+	case EStreamAdmission::Filtered:
+		return "Filtered IP";
+	case EStreamAdmission::Banned:
+		return "Banned IP";
+	case EStreamAdmission::Admit:
+	case EStreamAdmission::ShuttingDown:
+		break;
+	}
+	return "";
+}
+} // namespace
+
+EStreamAdmission CListenSocket::AdmitInbound(EStreamTransport transport,
+	const CNetworkAddress &address,
+	uint16 port,
+	bool dial,
+	std::size_t halfOpen)
+{
+	SStreamAdmissionFacts facts;
+	facts.running = theApp->IsRunning();
+	// TCP's limits were applied before the accept, with their exception while we connect to a
+	// server (OnAccept()). A uTP or QUIC stream a rendezvous asked for is not one a flood may crowd
+	// out: no five-second interval, no half-open budget.
+	if (transport != EStreamTransport::TCP) {
+		bool rendezvous = false;
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
+		const uint32_t ip = address.ToIPv4NetworkOrderOrZero();
+		CClientUDPSocket *udp = theApp->clientudp;
+		// Only at the dial: a stream exists only because its SYN or Initial passed, and a QUIC
+		// handshake may end after the window that admitted its Initial has closed.
+		facts.natTDialAllowed = facts.running && udp != nullptr && (!dial || udp->AdmitsNatTDial(ip));
+		rendezvous = facts.natTDialAllowed && udp->IsExpectedNatTPeer(ip, port);
+#else
+		facts.natTDialAllowed = false;
+#endif
+		facts.tooManySockets = facts.natTDialAllowed && TooManySockets(rendezvous);
+		facts.halfOpen = rendezvous ? 0 : halfOpen;
+	}
+	facts.usableAddress = IsUsableAddress(transport, address);
+	// Each lookup only once the facts before it pass, in the order the decision reads them.
+	const bool lookUp = facts.running && facts.natTDialAllowed && !facts.tooManySockets &&
+			    facts.halfOpen < kMaxHalfOpenUtpStreams && facts.usableAddress;
+	facts.filtered = lookUp && theApp->ipfilter->IsFiltered(address);
+	facts.banned = lookUp && !facts.filtered && theApp->clientlist->IsBannedClient(address);
+
+	const EStreamAdmission decision = DecideStreamAdmission(facts);
+	if (decision == EStreamAdmission::ShuttingDown || (dial && decision == EStreamAdmission::Admit)) {
+		return decision;
+	}
+	const wxString peer =
+		port != 0 ? wxString(CFormat("%s:%u") % address.ToWxString() % port) : address.ToWxString();
+	if (decision == EStreamAdmission::Admit) {
+		AddDebugLogLineN(
+			logClient, CFormat("Accepted %s stream from %s") % TransportName(transport) % peer);
+		return decision;
+	}
+	if (dial) {
+		// A sender resends its SYN or Initial until it gives up: one line a minute is enough.
+		if (m_refusedDialLog.ShouldLog(::GetTickCount64())) {
+			AddDebugLogLineN(logClient,
+				CFormat("Refused %s dial from %s (%s; %u further refusals suppressed)") %
+					TransportName(transport) % peer % RefusalReason(decision) %
+					m_refusedDialLog.TakeSuppressedCount());
+		}
+		return decision;
+	}
+	if (decision == EStreamAdmission::TooManySockets) {
+		// Per stream: a uTP or QUIC stream arrives alone, with no accept burst to fold.
+		theStats::AddMaxConnectionLimitReached();
+	} else {
+		AddDebugLogLineN(logClient,
+			CFormat("Denied %s stream from %s (%s)") % TransportName(transport) % peer %
+				RefusalReason(decision));
+	}
+	return decision;
 }
 
 bool CListenSocket::IsValidSocket(CClientTCPSocket *totest)

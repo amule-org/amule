@@ -565,11 +565,11 @@ TEST(UtpDialPolicy, RepointNeedsExactlyOneConnectedStreamOnThatAddress)
 
 TEST(UtpDialPolicy, RepointLimiterAllowsOneMovePerStreamPerWindow)
 {
-	UtpPortRepointLimiter limiter;
+	CNatPortMoveLimiter limiter;
 	constexpr std::uint64_t stream = 7;
 	ASSERT_TRUE(limiter.TryAdmit(stream, 1'000));
 	ASSERT_FALSE(limiter.TryAdmit(stream, 1'000));
-	ASSERT_FALSE(limiter.TryAdmit(stream, 1'000 + UtpPortRepointLimiter::WindowMs - 1));
+	ASSERT_FALSE(limiter.TryAdmit(stream, 1'000 + CNatPortMoveLimiter::WindowMs - 1));
 
 	// The budget is per stream: another one still has its own.
 	ASSERT_TRUE(limiter.TryAdmit(8, 1'000));
@@ -577,22 +577,33 @@ TEST(UtpDialPolicy, RepointLimiterAllowsOneMovePerStreamPerWindow)
 
 TEST(UtpDialPolicy, RepointLimiterRefillsOnceTheWindowPasses)
 {
-	UtpPortRepointLimiter limiter;
+	CNatPortMoveLimiter limiter;
 	constexpr std::uint64_t stream = 3;
 	ASSERT_TRUE(limiter.TryAdmit(stream, 1'000));
-	ASSERT_FALSE(limiter.TryAdmit(stream, 1'000 + UtpPortRepointLimiter::WindowMs - 1));
-	ASSERT_TRUE(limiter.TryAdmit(stream, 1'000 + UtpPortRepointLimiter::WindowMs));
+	ASSERT_FALSE(limiter.TryAdmit(stream, 1'000 + CNatPortMoveLimiter::WindowMs - 1));
+	ASSERT_TRUE(limiter.TryAdmit(stream, 1'000 + CNatPortMoveLimiter::WindowMs));
 }
 
 TEST(UtpDialPolicy, RepointLimiterFailsClosedWhenItsTableIsFull)
 {
-	UtpPortRepointLimiter limiter;
-	for (std::uint64_t stream = 0; stream < UtpPortRepointLimiter::MaxStreams; ++stream) {
+	CNatPortMoveLimiter limiter;
+	for (std::uint64_t stream = 0; stream < CNatPortMoveLimiter::MaxStreams; ++stream) {
 		ASSERT_TRUE(limiter.TryAdmit(stream, 1'000));
 	}
 	// A stream with budget left is still refused: a live record is never evicted for it.
 	ASSERT_FALSE(limiter.TryAdmit(100, 1'000));
-	ASSERT_TRUE(limiter.TryAdmit(100, 1'000 + UtpPortRepointLimiter::WindowMs));
+	ASSERT_TRUE(limiter.TryAdmit(100, 1'000 + CNatPortMoveLimiter::WindowMs));
+}
+
+TEST(UtpDialPolicy, ARandomValueNeverGivesASeedOf65535)
+{
+	ASSERT_EQUALS(0xfffeu, UtpAvoidSeed65535(0xffff));
+	ASSERT_EQUALS(0x1234fffeu, UtpAvoidSeed65535(0x1234ffff));
+	ASSERT_EQUALS(0xfffffffeu, UtpAvoidSeed65535(0xffffffff));
+	// Every other value is passed through untouched.
+	ASSERT_EQUALS(0u, UtpAvoidSeed65535(0));
+	ASSERT_EQUALS(0xfffeu, UtpAvoidSeed65535(0xfffe));
+	ASSERT_EQUALS(0xffff0000u, UtpAvoidSeed65535(0xffff0000));
 }
 
 TEST(UtpDialPolicy, MoveNeedsThePeersConnectionIdAndAWitnessedStream)
@@ -607,6 +618,11 @@ TEST(UtpDialPolicy, MoveNeedsThePeersConnectionIdAndAWitnessedStream)
 	ASSERT_TRUE(DecideUtpMove(wrongConnection, facts) == EUtpMoveVerdict::Refuse);
 	wrongConnection.connectionId = 0;
 	ASSERT_TRUE(DecideUtpMove(wrongConnection, facts) == EUtpMoveVerdict::Refuse);
+
+	// 0 is a real id (a stream we dial with a seed of 0), so a stream that uses it still moves.
+	const SUtpPeerStreamFacts zeroFacts{ true, 0, 100, 98, 104 };
+	const SUtpMoveHeader zeroMatching{ kUtpTypeState, 0, 101, 100 };
+	ASSERT_TRUE(DecideUtpMove(zeroMatching, zeroFacts) == EUtpMoveVerdict::Move);
 
 	// Nothing witnessed on the stream means nothing to hold the frame to.
 	SUtpPeerStreamFacts unknown = facts;
@@ -704,11 +720,11 @@ TEST(UtpDialPolicy, AMoveNeverReturnsToThePortTheStreamLeftUntilThatRefusalExpir
 	const std::uint64_t nowMs = 1'000;
 	ASSERT_FALSE(IsUtpAbandonedPort(4672, 0, 0, nowMs));
 	ASSERT_TRUE(IsUtpAbandonedPort(4672, 4672, nowMs, nowMs));
-	ASSERT_TRUE(IsUtpAbandonedPort(4672, 4672, nowMs, nowMs + UtpPortRepointLimiter::WindowMs - 1));
+	ASSERT_TRUE(IsUtpAbandonedPort(4672, 4672, nowMs, nowMs + CNatPortMoveLimiter::WindowMs - 1));
 	ASSERT_FALSE(IsUtpAbandonedPort(4673, 4672, nowMs, nowMs));
 
 	// A port-preserving NAT can hand the old port back, so the refusal ends with the move window.
-	ASSERT_FALSE(IsUtpAbandonedPort(4672, 4672, nowMs, nowMs + UtpPortRepointLimiter::WindowMs));
+	ASSERT_FALSE(IsUtpAbandonedPort(4672, 4672, nowMs, nowMs + CNatPortMoveLimiter::WindowMs));
 }
 
 TEST(UtpDialPolicy, AResendNeverLowersTheLastSentNumber)

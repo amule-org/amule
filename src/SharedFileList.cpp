@@ -514,7 +514,13 @@ void CSharedFileList::FindSharedFiles(const ReloadYieldCb &yieldCb, bool &aborte
 	theStats::ClearSharedFilesInfo();
 
 	// Reload the shared-folder lists
-	theApp->glob_prefs->ReloadSharedFolders();
+	// Reading the folder trees can take as long as the walk, so the caller is given its turn there too.
+	theApp->glob_prefs->ReloadSharedFolders(
+		yieldCb ? std::function<void()>([&yieldCb] { yieldCb(0); }) : nullptr);
+	// The watcher can run in the walk's yields, and Refresh() comes only after the walk.
+	if (m_dirWatcher) {
+		m_dirWatcher->InvalidateSharedDirKeys();
+	}
 
 	{
 		wxMutexLocker lock(list_mut);
@@ -527,8 +533,9 @@ void CSharedFileList::FindSharedFiles(const ReloadYieldCb &yieldCb, bool &aborte
 		// again, with nothing logged at any level.
 		//
 		// Same locked scope on purpose: this puts the index under the invariant the map already
-		// has -- neither may be observed between here and the end of the walk, which is the rule
-		// that already forbids pumping the event loop during a walk.
+		// has -- neither is cleared without the other. The daemon pumps the event loop during a
+		// walk (see KeepDaemonAnswering), so a request that arrives meanwhile can see both
+		// half-built, and a reload it asks for runs after the walk.
 		m_pathIndex.clear();
 		m_excludedNames.Clear();
 		m_excludedNamesTruncated = false;
@@ -648,7 +655,19 @@ unsigned CSharedFileList::AddFilesFromDirectory(const CPath &directory,
 	// Yield to the caller every kYieldEvery files so the UI stays responsive on big shared
 	// trees. 256 balances progress-bar responsiveness (~4 updates/s on a 1 ms-per-file
 	// machine) against the overhead of the callback itself.
+#ifdef AMULE_DAEMON
+	// The daemon pumps its event loop here to keep answering its control channel, and a client
+	// needs several round trips just to log in, so it is yielded to much more often.
+	constexpr size_t kYieldEvery = 16;
+#else
 	constexpr size_t kYieldEvery = 256;
+#endif
+
+	// Folders without files count too, or a run of them never yields.
+	if (yieldCb && !yieldCb(scanned)) {
+		aborted = true;
+		return 0;
+	}
 
 	CDirIterator SharedDir(directory);
 	if (!SharedDir.IsOpened()) {
@@ -1875,6 +1894,23 @@ bool CSharedFileList::SendListToServer()
 	return false;
 }
 
+#ifdef AMULE_DAEMON
+// The daemon has no window to keep alive, but its control channel has to stay answered while the
+// shared files are walked: amuleapi and amulecmd give up on a daemon that is silent for 30 s, and a
+// walk over a large share list takes longer than that. A request that arrives during a yield runs
+// at once, so the shared-folder lists in CPreferences can change under the walk (the expansion
+// therefore works on a copy), and the file lists can be seen half-built; a reload such a request
+// asks for is left standing and runs after the walk (see Reload()).
+static bool KeepDaemonAnswering(size_t /*filesScanned*/)
+{
+	if (theApp->IsOnShutDown()) {
+		return false;
+	}
+	wxTheApp->Yield(true);
+	return !theApp->IsOnShutDown();
+}
+#endif
+
 void CSharedFileList::Process()
 {
 	// Deferred reloads requested by callers on the core event loop (EC handlers, the watcher's
@@ -1882,7 +1918,11 @@ void CSharedFileList::Process()
 	// check means a request that arrives mid-walk stays pending and runs on a later tick
 	// instead of re-entering.
 	if (m_reloadLatch.ShouldStartFromTick(reloading)) {
+#ifdef AMULE_DAEMON
+		Reload(KeepDaemonAnswering);
+#else
 		Reload();
+#endif
 	}
 
 	// Flushed after the drain above, so that when a reload runs on this tick its count is
@@ -1959,15 +1999,21 @@ void CSharedFileList::ProcessED2K(bool acceleratedOnly)
 	}
 }
 
-SKadPublishFacts CSharedFileList::CurrentKadPublishFacts()
+SKadPublishFacts CSharedFileList::CurrentKadIPv4PublishFacts()
 {
 	SKadPublishFacts facts;
 	facts.firewalled = theApp->IsFirewalled();
+	facts.directCallback = facts.firewalled && Kademlia::CKademlia::IsRunning() &&
+			       Kademlia::DirectCallbackAvailable(facts.firewalled,
+				       Kademlia::CUDPFirewallTester::IsFirewalledUDP(true),
+				       Kademlia::CUDPFirewallTester::IsVerified());
+	return facts;
+}
+
+SKadPublishFacts CSharedFileList::CurrentKadPublishFacts()
+{
+	SKadPublishFacts facts = CurrentKadIPv4PublishFacts();
 	if (facts.firewalled) {
-		facts.directCallback = Kademlia::CKademlia::IsRunning() &&
-				       Kademlia::DirectCallbackAvailable(facts.firewalled,
-					       Kademlia::CUDPFirewallTester::IsFirewalledUDP(true),
-					       Kademlia::CUDPFirewallTester::IsVerified());
 		facts.hasBuddy = theApp->clientlist->GetBuddyStatus() == Connected &&
 				 theApp->clientlist->GetBuddy() != nullptr;
 #ifdef ENABLE_IPV6

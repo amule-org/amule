@@ -481,9 +481,14 @@ add_test (NAME IPv6PinholePolicyTest COMMAND IPv6PinholePolicyTest)
 target_include_directories (IPv6PinholePolicyTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries (IPv6PinholePolicyTest muleunit mulecommon)
 
-add_executable (AdvertisedIPv6Test AdvertisedIPv6Test.cpp)
+add_executable (AdvertisedIPv6Test AdvertisedIPv6Test.cpp ${CMAKE_SOURCE_DIR}/src/DataToText.cpp)
 add_test (NAME AdvertisedIPv6Test COMMAND AdvertisedIPv6Test)
-target_include_directories (AdvertisedIPv6Test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_include_directories (AdvertisedIPv6Test PRIVATE
+	${CMAKE_BINARY_DIR}
+	${CMAKE_SOURCE_DIR}/src
+	${CMAKE_SOURCE_DIR}/src/include
+	${CMAKE_SOURCE_DIR}/src/libs
+)
 target_link_libraries (AdvertisedIPv6Test muleunit mulecommon)
 
 add_muleunit_test (IPv6ReachabilityProofTest)
@@ -779,8 +784,9 @@ add_test (NAME QuicSocketTransportTest COMMAND QuicSocketTransportTest)
 target_include_directories (QuicSocketTransportTest PRIVATE ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/include)
 target_link_libraries (QuicSocketTransportTest muleunit mulecommon ${Boost_LIBRARIES})
 
-# The QUIC admission decision only, as UtpAdmissionTest. Free of ngtcp2, so it runs in every build.
-add_muleunit_test (QuicAdmissionTest)
+# The one inbound-stream admission decision for TCP, uTP and QUIC. It needs no transport, so it runs in
+# every build.
+add_muleunit_test (StreamAdmissionTest)
 
 # One libutp socket behind IStreamTransport: the partial write whose refused
 # tail must stay queued, and the close that must happen exactly once. The
@@ -935,19 +941,6 @@ if (ENABLE_UTP)
 	)
 	target_link_libraries (UtpLibraryAdapterTest muleunit Utp::Utp ${Boost_LIBRARIES} CRYPTOPP::CRYPTOPP)
 	add_test (NAME UtpLibraryAdapterTest COMMAND UtpLibraryAdapterTest)
-
-	# The admission decision only. Gathering its inputs needs the application;
-	# deciding on them does not, which is why they are separated.
-	add_executable (UtpAdmissionTest
-		UtpAdmissionTest.cpp
-	)
-	target_include_directories (UtpAdmissionTest PRIVATE
-		${CMAKE_BINARY_DIR}
-		${CMAKE_SOURCE_DIR}/src
-		${CMAKE_SOURCE_DIR}/src/include
-	)
-	target_link_libraries (UtpAdmissionTest muleunit)
-	add_test (NAME UtpAdmissionTest COMMAND UtpAdmissionTest)
 endif()
 
 add_executable (CTagTest
@@ -2301,6 +2294,9 @@ target_link_libraries (ThreadSchedulerTest
 	mulecommon
 )
 
+# No thread wakes the main loop once it exits.
+add_muleunit_test (MainLoopWakeGateTest)
+
 add_executable (SharedFileVerifyScheduleTest SharedFileVerifyScheduleTest.cpp)
 add_test (NAME SharedFileVerifyScheduleTest COMMAND SharedFileVerifyScheduleTest)
 target_include_directories (SharedFileVerifyScheduleTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
@@ -2398,6 +2394,10 @@ add_test (NAME FatalAbortBacktraceTest COMMAND FatalAbortBacktraceTest)
 target_link_libraries (FatalAbortBacktraceTest
 	muleunit
 	mulecommon
+)
+# The build types known to carry debug info, which a backtrace needs to print a line.
+target_compile_definitions (FatalAbortBacktraceTest PRIVATE
+	$<$<OR:$<CONFIG:Debug>,$<CONFIG:RelWithDebInfo>>:MULE_TEST_HAS_DEBUG_INFO>
 )
 
 add_executable (StaticFsTest
@@ -2504,7 +2504,7 @@ add_executable (SnapshotJsonTest
 	SnapshotJsonTest.cpp
 	${CMAKE_SOURCE_DIR}/src/webapi/SnapshotJson.cpp
 )
-target_include_directories (SnapshotJsonTest PRIVATE ${CMAKE_SOURCE_DIR}/src/webapi)
+target_include_directories (SnapshotJsonTest PRIVATE ${CMAKE_SOURCE_DIR}/src/webapi ${CMAKE_SOURCE_DIR}/src)
 add_test (NAME SnapshotJsonTest COMMAND SnapshotJsonTest)
 target_link_libraries (SnapshotJsonTest muleunit webcommon wxWidgets::BASE)
 
@@ -3539,7 +3539,7 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 		)
 		set_tests_properties (KadBuddyLifecycleIntegrationTest PROPERTIES LABELS "integration")
 		# The requester side needs the punch schedule and a NAT-T transport to declare.
-		if (ENABLE_NAT_TRAVERSAL AND ENABLE_UTP)
+		if (ENABLE_NAT_TRAVERSAL)
 			add_test (NAME KadRendezvousRequesterIntegrationTest
 				COMMAND ${Python3_EXECUTABLE}
 					${CMAKE_CURRENT_SOURCE_DIR}/KadRendezvousRequesterIntegrationTest.py
@@ -3720,16 +3720,23 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				${CMAKE_CURRENT_SOURCE_DIR}/ServerCallbackFailIntegrationTest.py $<TARGET_FILE:amuled>
 		)
 		set_tests_properties (ServerCallbackFailIntegrationTest PROPERTIES LABELS "integration")
-		if (ENABLE_NAT_TRAVERSAL AND ENABLE_UTP)
+		if (ENABLE_NAT_TRAVERSAL)
 			add_test (NAME LowIdHolePunchFailIntegrationTest
 				COMMAND ${Python3_EXECUTABLE}
 					${CMAKE_CURRENT_SOURCE_DIR}/LowIdHolePunchFailIntegrationTest.py $<TARGET_FILE:amuled>
 			)
 			set_tests_properties (LowIdHolePunchFailIntegrationTest PROPERTIES LABELS "integration")
 			# Two daemons on a private IPv4 of this host; it skips without one.
-			set (crossed_dial_transports utp)
+			set (crossed_dial_transports)
+			if (ENABLE_UTP)
+				list (APPEND crossed_dial_transports utp)
+			endif ()
 			if (ENABLE_QUIC)
 				list (APPEND crossed_dial_transports quic)
+			endif ()
+			# One side prefers QUIC, the other uTP: a QUIC and a uTP stream cross.
+			if (ENABLE_UTP AND ENABLE_QUIC)
+				list (APPEND crossed_dial_transports mixed)
 			endif ()
 			foreach (transport IN LISTS crossed_dial_transports)
 				add_test (NAME CrossedDialIntegrationTest-${transport}
@@ -3744,7 +3751,7 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 						RESOURCE_LOCK private_ipv4_server_punch)
 			endforeach ()
 			# A dial that fails over one transport goes on over the other; needs both.
-			if (ENABLE_QUIC)
+			if (ENABLE_UTP AND ENABLE_QUIC)
 				foreach (fallback quic_to_utp utp_to_quic caps_moves_to_quic)
 					add_test (NAME NatTFallbackIntegrationTest-${fallback}
 						COMMAND ${Python3_EXECUTABLE}
@@ -3756,6 +3763,86 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 							RESOURCE_LOCK private_ipv4_server_punch)
 				endforeach ()
 			endif ()
+			# With uTP, a peer that does not obfuscate also opens a plain uTP stream.
+			set (natt_obfuscation_utp)
+			if (ENABLE_UTP)
+				set (natt_obfuscation_utp utp)
+			endif ()
+			foreach (natt_obfuscation
+				supported unsupported unsupported_required supported_required)
+				add_test (NAME NatTObfuscationIntegrationTest-${natt_obfuscation}
+					COMMAND ${Python3_EXECUTABLE}
+						${CMAKE_CURRENT_SOURCE_DIR}/NatTObfuscationIntegrationTest.py
+						$<TARGET_FILE:amuled> ${natt_obfuscation} ${natt_obfuscation_utp}
+				)
+				set_tests_properties (NatTObfuscationIntegrationTest-${natt_obfuscation}
+					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
+						RESOURCE_LOCK private_ipv4_server_punch)
+			endforeach ()
+			# Probes both transports, so it needs both.
+			if (ENABLE_UTP AND ENABLE_QUIC)
+				add_test (NAME NatTAdmissionIntegrationTest
+					COMMAND ${Python3_EXECUTABLE}
+						${CMAKE_CURRENT_SOURCE_DIR}/NatTAdmissionIntegrationTest.py
+						$<TARGET_FILE:amuled>
+				)
+				set_tests_properties (NatTAdmissionIntegrationTest
+					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
+						RESOURCE_LOCK private_ipv4_server_punch)
+			endif ()
+			# Under "require obfuscation" no 0x9F goes plain, and an owed one goes once the key arrives.
+			foreach (keepalive supported required)
+				add_test (NAME NatTKeepaliveObfuscationIntegrationTest-${keepalive}
+					COMMAND ${Python3_EXECUTABLE}
+						${CMAKE_CURRENT_SOURCE_DIR}/NatTKeepaliveObfuscationIntegrationTest.py
+						$<TARGET_FILE:amuled> ${keepalive}
+				)
+				set_tests_properties (NatTKeepaliveObfuscationIntegrationTest-${keepalive}
+					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
+						RESOURCE_LOCK private_ipv4_server_punch)
+			endforeach ()
+			# A forwarded NAT callback makes its target dial the requester.
+			foreach (delivery tcp udp)
+				add_test (NAME NatCallbackIntegrationTest-${delivery}
+					COMMAND ${Python3_EXECUTABLE}
+						${CMAKE_CURRENT_SOURCE_DIR}/NatCallbackIntegrationTest.py
+						$<TARGET_FILE:amuled> ${delivery}
+				)
+				set_tests_properties (NatCallbackIntegrationTest-${delivery}
+					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
+						RESOURCE_LOCK private_ipv4_server_punch)
+			endforeach ()
+			# A hello ends a NAT-T dial, whichever stream brings it.
+			if (ENABLE_UTP)
+				set (dial_ends
+					hole_punch hello_on_dial nat_callback syn_winner syn_winner_requester syn_winner_hash)
+				# Its QUIC dial would go on over uTP.
+				if (ENABLE_QUIC)
+					list (APPEND dial_ends quic_dial)
+				endif ()
+				foreach (dial_end ${dial_ends})
+					add_test (NAME NatTDialEndIntegrationTest-${dial_end}
+						COMMAND ${Python3_EXECUTABLE}
+							${CMAKE_CURRENT_SOURCE_DIR}/NatTDialEndIntegrationTest.py
+							$<TARGET_FILE:amuled> ${dial_end}
+					)
+					set_tests_properties (NatTDialEndIntegrationTest-${dial_end}
+						PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
+							RESOURCE_LOCK private_ipv4_server_punch)
+				endforeach ()
+			endif ()
+			if (ENABLE_QUIC)
+				foreach (rebinding uploader_moves downloader_moves)
+					add_test (NAME QuicRebindingIntegrationTest-${rebinding}
+						COMMAND ${Python3_EXECUTABLE}
+							${CMAKE_CURRENT_SOURCE_DIR}/QuicRebindingIntegrationTest.py
+							$<TARGET_FILE:amuled> ${rebinding}
+					)
+					set_tests_properties (QuicRebindingIntegrationTest-${rebinding}
+						PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
+							RESOURCE_LOCK private_ipv4_server_punch)
+				endforeach ()
+			endif ()
 		endif ()
 		if (ENABLE_IPV6)
 			add_test (NAME ServerIPv6CallbackIntegrationTest
@@ -3763,6 +3850,13 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					${CMAKE_CURRENT_SOURCE_DIR}/ServerIPv6CallbackIntegrationTest.py $<TARGET_FILE:amuled>
 			)
 			set_tests_properties (ServerIPv6CallbackIntegrationTest PROPERTIES LABELS "integration")
+			set (ipv6_state_command ${Python3_EXECUTABLE}
+				${CMAKE_CURRENT_SOURCE_DIR}/IPv6AdvertisingStateIntegrationTest.py $<TARGET_FILE:amuled>)
+			if (BUILD_AMULECMD)
+				list (APPEND ipv6_state_command --amulecmd $<TARGET_FILE:amulecmd>)
+			endif ()
+			add_test (NAME IPv6AdvertisingStateIntegrationTest COMMAND ${ipv6_state_command})
+			set_tests_properties (IPv6AdvertisingStateIntegrationTest PROPERTIES LABELS "integration")
 		endif ()
 		# The ed2k helper writes ED2KLinks too; checked when it is built.
 		set (ED2K_HELPER "")
@@ -4401,6 +4495,7 @@ foreach (ec_wire_test IN ITEMS
 	HashsetAnswerIntegrationTest
 	HelloAnswerIdChangeIntegrationTest
 	IntegrationFixtureUnitTest
+	IPv6AdvertisingStateIntegrationTest
 	KadBuddyLifecycleIntegrationTest
 	KadDistributionECTest
 	KadRendezvousRequesterIntegrationTest
@@ -4495,15 +4590,33 @@ foreach (long_test IN ITEMS
 		set_tests_properties (${long_test_name} PROPERTIES COST ${long_test_seconds})
 	endif ()
 endforeach ()
-# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 188 s
-# in all, so each one's COST is the time left in that chain from its start: the chain starts first
-# and ends before the longest test above.
+# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 545 s
+# in all, so each one's COST is the time left in that chain from its start: the chain starts first.
 foreach (chain_test IN ITEMS
-	CrossedDialIntegrationTest-utp:188
-	CrossedDialIntegrationTest-quic:122
-	NatTFallbackIntegrationTest-utp_to_quic:56
-	NatTFallbackIntegrationTest-quic_to_utp:26
-	NatTFallbackIntegrationTest-caps_moves_to_quic:8
+	NatTDialEndIntegrationTest-syn_winner_hash:543
+	NatTDialEndIntegrationTest-syn_winner_requester:532
+	NatTDialEndIntegrationTest-quic_dial:521
+	NatTDialEndIntegrationTest-syn_winner:499
+	NatTDialEndIntegrationTest-nat_callback:488
+	NatTDialEndIntegrationTest-hello_on_dial:477
+	NatTDialEndIntegrationTest-hole_punch:469
+	CrossedDialIntegrationTest-utp:462
+	CrossedDialIntegrationTest-quic:374
+	CrossedDialIntegrationTest-mixed:286
+	QuicRebindingIntegrationTest-uploader_moves:213
+	QuicRebindingIntegrationTest-downloader_moves:189
+	NatTKeepaliveObfuscationIntegrationTest-required:155
+	NatTFallbackIntegrationTest-utp_to_quic:124
+	NatTFallbackIntegrationTest-quic_to_utp:94
+	NatTFallbackIntegrationTest-caps_moves_to_quic:76
+	NatTObfuscationIntegrationTest-supported:68
+	NatTObfuscationIntegrationTest-supported_required:57
+	NatTAdmissionIntegrationTest:46
+	NatCallbackIntegrationTest-tcp:30
+	NatCallbackIntegrationTest-udp:23
+	NatTObfuscationIntegrationTest-unsupported:15
+	NatTObfuscationIntegrationTest-unsupported_required:10
+	NatTKeepaliveObfuscationIntegrationTest-supported:5
 )
 	string (REPLACE ":" ";" chain_test "${chain_test}")
 	list (GET chain_test 0 chain_test_name)

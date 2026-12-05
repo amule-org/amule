@@ -554,7 +554,7 @@
   "client_detail_country": "País",
   "prefs_webui_reset": "Redefinir as configurações da Web UI",
   "prefs_field_security_ipfilter_min_access_level": "Nível de filtragem (0-255)",
-  "prefs_field_connection_upnp_enabled": "Habilitar UPnP para redirecionamento de portas no roteador",
+  "prefs_field_connection_upnp_enabled": "Abrir portas no roteador (UPnP, PCP)",
   "prefs_field_files_on_finished_start_next_alphabetically": "Em ordem alfabética",
   "downloads_peer_ident_not_available": "Não disponível",
   "downloads_peer_state_unknown": "Desconhecido",
@@ -1114,5 +1114,9 @@
   "downloads_peer_conn_nat_callback": "Callback NAT",
   "downloads_peer_conn_answered_nat_callback": "Callback NAT atendido",
   "downloads_peer_conn_kad_buddy_rendezvous": "Rendezvous via amigo do Kad",
-  "downloads_peer_conn_answered_kad_buddy_rendezvous": "Rendezvous via amigo do Kad atendido"
+  "downloads_peer_conn_answered_kad_buddy_rendezvous": "Rendezvous via amigo do Kad atendido",
+  "downloads_peer_route_direct_natt": "um pedido NAT-T direto",
+  "prefs_group_natt": "Travessia de NAT",
+  "prefs_natt_hint": "O outro transporte é tentado quando o primeiro falha.",
+  "prefs_field_connection_natt_preferred_transport": "Transporte preferido"
 }

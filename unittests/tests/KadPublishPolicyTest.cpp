@@ -77,6 +77,21 @@ TEST(KadPublishPolicy, AFirewalledNodeWithOnlyADirectCallbackPublishes)
 	ASSERT_TRUE(PublishesToKad(facts));
 }
 
+TEST(KadPublishPolicy, OnlyATypeSixRecordWithNatTBitsInvitesADirectDial)
+{
+	const uint8_t natT =
+		KadSourceConnectOptions(EKadSourcePublish::DirectCallback, 0, Kademlia::NatTConnectOptions);
+	ASSERT_TRUE(InvitesDirectNatTDial(EKadSourcePublish::DirectCallback, natT));
+	// It declares no transport we could be dialled over.
+	ASSERT_FALSE(InvitesDirectNatTDial(EKadSourcePublish::DirectCallback,
+		KadSourceConnectOptions(EKadSourcePublish::DirectCallback, 0, 0)));
+	// A buddy record's bits are a hint for the rendezvous, which announces the peer itself.
+	ASSERT_FALSE(InvitesDirectNatTDial(EKadSourcePublish::Buddy, natT));
+	// A HighID is dialled over TCP, and only type 6 asks a firewalled peer to dial us directly.
+	ASSERT_FALSE(InvitesDirectNatTDial(EKadSourcePublish::HighID, natT));
+	ASSERT_FALSE(InvitesDirectNatTDial(EKadSourcePublish::IPv6Only, natT));
+}
+
 TEST(KadPublishPolicy, OnlyANodeWithNoRouteBackStaysOffKad)
 {
 	SKadPublishFacts open;

@@ -28,8 +28,9 @@
 #ifndef SERVERCONNECT_H
 #define SERVERCONNECT_H
 
-// AMULE_UTP_TRANSPORT and AMULE_QUIC_TRANSPORT change this header and are defined only for
-// amule and amuled. A shared library unit would see another layout than the binary it links into.
+// AMULE_UTP_TRANSPORT, AMULE_QUIC_TRANSPORT and AMULE_NAT_TRAVERSAL change this header and are
+// defined only for amule and amuled. A shared library unit would see another layout than the
+// binary it links into.
 #ifdef AMULE_LIBRARY_UNIT
 #error "ServerConnect.h depends on the amule/amuled transport defines; compile this unit in those targets"
 #endif
@@ -53,6 +54,7 @@ class CPacket;
 class CServerUDPSocket;
 #ifdef ENABLE_IPV6
 class CNetworkAddress;
+struct SServerIPv6UpdateDecision;
 #endif
 
 #define CS_FATALERROR -5
@@ -151,8 +153,9 @@ public:
 	//! (NatCallback::ServerTakesForeignCallback()). A server that
 	//! lacks only its UDP key is not returned, but its key is recovered for a later request. The
 	//! LowID source check calls it too, so a source from such a server, dropped until the key
-	//! exists, also brings that server's status ping forward.
-	CServer *ForeignCallbackServer(uint32 serverIp, uint16 serverPort);
+	//! exists, also brings that server's status ping forward. @a awaitsKey, when given, tells a server
+	//! that would take the request once that key exists.
+	CServer *ForeignCallbackServer(uint32 serverIp, uint16 serverPort, bool *awaitsKey = nullptr);
 	//! Paces every OP_NAT_CALLBACKREQUEST to this server: our requests, their copies and our reverse
 	//! callbacks. A server counts them per requester, across all targets.
 	NatCallback::ServerRequestPacer &NatCallbackRequestPacer() { return m_natCallbackRequestPacer; }
@@ -166,7 +169,7 @@ public:
 	}
 	//! A woken target sends 0x9F at 0, 0.5 and 1 s so the server learns its current UDP port.
 	void StartWakeKeepalives();
-#ifdef AMULE_UTP_TRANSPORT
+#ifdef AMULE_NAT_TRAVERSAL
 	//! Dials back each punched peer whose delay ran out without a stream from it. Called about
 	//! once a second from CamuleApp::OnCoreTimer.
 	void ProcessLowIdHolePunchDialBacks();
@@ -212,6 +215,9 @@ public:
 	//! A gateway opened an inbound IPv6 pinhole. If the server's dial-back of our address already
 	//! failed, the next UpdateAdvertisedIPv6() sends the same address again so that it dials once more.
 	void NoteIPv6PinholeOpened();
+	//! A gateway closed our pinhole. If the server verified our address, withdraw and resend it so
+	//! that it dials again.
+	void NoteIPv6PinholeLost();
 #endif
 
 private:
@@ -250,6 +256,9 @@ private:
 	void RetryKeepaliveAwaitingServerKey();
 	// Fixed at login, so a setting changed mid-session cannot claim what the server was not told.
 	bool m_announcedWakeKeepalive = false;
+#endif
+#ifdef ENABLE_IPV6
+	void SendIPv6Update(const SServerIPv6UpdateDecision &decision);
 #endif
 };
 

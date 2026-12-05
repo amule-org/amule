@@ -67,14 +67,14 @@ there client on the eMule forum..
 #endif
 #include "../../SharedFileList.h"
 #include "../../Statistics.h"       // Needed for theStats
-#include "../../KadPublishPolicy.h" // Needed for DecideKadSourcePublish, KadSourceTypeFor
+#include "../../KadPublishPolicy.h" // Needed for DecideKadSourcePublish, InvitesDirectNatTDial
 #include "../../DownloadQueue.h"
 #include "../../PartFile.h"
 #include "../../SHAHashSet.h" // Needed for CAICHHash on Kad keyword storage
 #include "../../SearchList.h"
 #include "../../MemFile.h"
 #include "../../ClientList.h"
-#include "../../ClientUDPSocket.h" // Needed for ServedNatTTransports
+#include "../../ClientUDPSocket.h" // Needed for ServedNatTTransports, NoteDirectNatTInvitation
 #include "../../updownclient.h"
 #include "../../PeerCapabilities.h" // Needed for DecodeIPv6HexTag
 #include "../../Logger.h"
@@ -1214,10 +1214,10 @@ void CSearch::StorePacket()
 				}
 			}
 
-			taglist.push_back(new CTagInt8(TAG_ENCRYPTION,
-				KadSourceConnectOptions(publishAs,
-					CPrefs::GetMyConnectOptions(true, true),
-					theApp->clientudp ? theApp->clientudp->ServedNatTTransports() : 0)));
+			const uint8_t connectOptions = KadSourceConnectOptions(publishAs,
+				CPrefs::GetMyConnectOptions(true, true),
+				theApp->clientudp ? theApp->clientudp->ServedNatTTransports() : 0);
+			taglist.push_back(new CTagInt8(TAG_ENCRYPTION, connectOptions));
 #ifdef ENABLE_IPV6
 			if (const std::optional<CNetworkAddress> ipv6 = AdvertisedIPv6ForPeers()) {
 				uint8_t bytes[16];
@@ -1231,6 +1231,9 @@ void CSearch::StorePacket()
 				    *from, m_target, id, taglist)) {
 				m_lookupTrace.ItemRequest({ from->GetIPAddress(), from->GetUDPPort() });
 				theStats::AddPublishEvent(EPublishEvent::KadSourceStoreSent);
+				if (theApp->clientudp && InvitesDirectNatTDial(publishAs, connectOptions)) {
+					theApp->clientudp->NoteDirectNatTInvitation();
+				}
 				if (theLogger.IsEnabled(logKadPublish)) {
 					CPublishMetrics::Instance().Queued(
 						from->GetIPAddress(), ::GetTickCount64());

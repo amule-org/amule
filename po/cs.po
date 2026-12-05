@@ -11,7 +11,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-11-27 10:57+0000\n"
+"PO-Revision-Date: 2026-12-01 21:29+0000\n"
 "Last-Translator: mslr8 <hosted.weblate.org.poncho089@passmail.net>\n"
 "Language-Team: Czech <https://hosted.weblate.org/projects/amule/amule-application/cs/>\n"
 "Language: cs\n"
@@ -19,7 +19,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=((n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2);\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 "X-Poedit-SourceCharset: UTF-8\n"
 
 #: src/AboutDialog.cpp
@@ -2100,9 +2100,8 @@ msgid "Search Result"
 msgstr "Výsledek hledání"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "a direct IPv6 connection"
-msgstr "přímé spojení"
+msgstr "přímé spojení IPv6"
 
 #: src/DataToText.cpp
 msgid "a direct connection"
@@ -2118,7 +2117,7 @@ msgstr "náš server"
 
 #: src/DataToText.cpp
 msgid "a Kad buddy rendezvous"
-msgstr ""
+msgstr "setkání s kamarádem přes Kad"
 
 #: src/DataToText.cpp
 msgid "the Kad buddy"
@@ -2133,9 +2132,12 @@ msgid "a server hole punch"
 msgstr "hole punch serveru"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "a NAT callback"
-msgstr "přímé volání zpět"
+msgstr "zpětné volání NAT"
+
+#: src/DataToText.cpp
+msgid "a direct NAT-T request"
+msgstr "přímý požadavek NAT-T"
 
 #: src/DataToText.cpp
 #, c-format
@@ -2181,9 +2183,8 @@ msgid "Server hole punch"
 msgstr "Hole punch serveru"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "NAT callback"
-msgstr "Zpětné volání serveru"
+msgstr "zpětné volání NAT"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
@@ -2198,18 +2199,16 @@ msgid "Answered direct UDP callback"
 msgstr "Odpovězeno na přímé zpětné volání UDP"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Answered NAT callback"
-msgstr "Odpovězeno na zpětné volání serveru"
+msgstr "Zodpovězené zpětné volání NAT"
 
 #: src/DataToText.cpp
 msgid "Kad buddy rendezvous"
-msgstr ""
+msgstr "setkání s kamarádem přes Kad"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Answered Kad buddy rendezvous"
-msgstr "Odpovězeno na zpětné volání kamaráda z Kad"
+msgstr "Zodpovězené setkání s kamarádem z Kad"
 
 #: src/DataToText.cpp
 msgid "proxy"
@@ -2251,6 +2250,60 @@ msgstr "Stahování již probíhá"
 #: src/DataToText.cpp
 msgid "Unknown or bad tempfile format."
 msgstr "Neznámý nebo neplatný formát dočasného souboru."
+
+#: src/DataToText.cpp
+#, fuzzy
+msgid "Off: IPv4 only"
+msgstr "Pouze IPv4"
+
+#: src/DataToText.cpp
+msgid "Off: a proxy is in use"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Off: the listener does not accept IPv6"
+msgstr ""
+
+#: src/DataToText.cpp
+#, fuzzy
+msgid "No global IPv6 address"
+msgstr "IP adresa:"
+
+#: src/DataToText.cpp
+msgid "Not advertised: set to Never"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Not advertised: peers see us from another prefix"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Not advertised: the server could not reach this address"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised: verified by the server"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised: verified by an incoming connection"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Waiting for the server's probe"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Not advertised: not verified yet"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised (Always), but the server could not reach it"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised: set to Always"
+msgstr ""
 
 #: src/DirectoryTreeCtrl.cpp
 msgid "This directory is part of a recursive share. To remove it, un-share or modify the recursive share root above it."
@@ -3405,19 +3458,19 @@ msgstr "Rozšířený port UDP (Kad / globální vyhledávání) "
 
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
 msgid "Open ports on the router (UPnP, PCP)"
-msgstr ""
+msgstr "Otevřené porty na routeru (UPnP, PCP)"
 
 #: src/FirstRunWizard.cpp
-#, fuzzy
 msgid ""
 "Lets aMule ask your router to forward the ports above and to\n"
 "open the TCP port in its IPv6 firewall, so other peers can\n"
 "reach you (a \"HighID\"). Turn off if your router supports\n"
 "neither UPnP nor PCP, or you set up the router yourself."
 msgstr ""
-"Umožní aMule požádat váš router o přesměrování výše uvedených portů, aby se k vám\n"
-"mohli ostatní uživatelé připojit (tzv. \"HighID\"). Vypněte, pokud váš router\n"
-"nepodporuje UPnP nebo porty přesměrováváte ručně."
+"Umožní aMule požádat váš router o přesměrování výše uvedených portů,\n"
+"a o otevření TCP portu v jeho IPv6 firewallu, takže se budou moci ostatní peeři\n"
+"k vám připojit (\"HighID\"). Vypněte toto, pokud váš router nepodporuje\n"
+"UPnP ani PCP, nebo pokud router sami nastavujete."
 
 #: src/FirstRunWizard.cpp
 msgid "Bootstrap files"
@@ -3599,7 +3652,7 @@ msgstr "Ve frontě: %u"
 msgid "Uploading"
 msgstr "Odesílání"
 
-#: src/GenericClientListCtrl.cpp
+#: src/GenericClientListCtrl.cpp src/ServerWnd.cpp
 msgid "None"
 msgstr "Nic"
 
@@ -5420,7 +5473,7 @@ msgstr "Tento port UDP se používá pro rozšířené požadavky eD2k a síť K
 
 #: src/muuli_wdr.cpp
 msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP port in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
-msgstr ""
+msgstr "Požádá router, aby přesměroval porty IPv4 pomocí UPnP a otevřel TCP port v jeho IPv6 firewallu pomocí UPnP nebo PCP. Ostatní peerové se k vám pak budou moci připojit."
 
 #: src/muuli_wdr.cpp
 msgid "UPnP TCP Port (Optional):"
@@ -5462,7 +5515,7 @@ msgstr "Automaticky se připojit při spuštění"
 msgid "Reconnect on loss"
 msgstr "Znovu se připojit po ztrátě připojení"
 
-#: src/muuli_wdr.cpp src/PeerCapabilities.h
+#: src/muuli_wdr.cpp src/PeerCapabilities.h src/TextClient.cpp
 msgid "IPv6"
 msgstr "IPv6"
 
@@ -5499,17 +5552,16 @@ msgid "Never"
 msgstr "Nikdy"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "NAT traversal"
-msgstr "NAT traverzování (uTP)"
+msgstr "NAT traverzování"
 
 #: src/muuli_wdr.cpp
 msgid "Preferred transport:"
-msgstr ""
+msgstr "Upřednostňovaný přenos:"
 
 #: src/muuli_wdr.cpp
 msgid "The other transport is tried when the first one fails."
-msgstr ""
+msgstr "Jiný přenos je zkoušen pokud první selže."
 
 #: src/muuli_wdr.cpp
 msgid "Remove dead server after"
@@ -7602,6 +7654,24 @@ msgstr ""
 "URL zadáte po kliknutím na tlačítko \"Upravit zdroje...\" vedle tohoto zaškrtávacího políčka."
 
 #: src/PrefsUnifiedDlg.cpp
+msgid ""
+"With this option, aMule connects only to peers and servers that support protocol obfuscation. You lose:\n"
+"\n"
+"- every peer that cannot obfuscate, in both directions;\n"
+"- sources whose obfuscation support aMule cannot learn, such as sources found on other servers;\n"
+"- servers that do not support obfuscation;\n"
+"- if both your TCP and UDP ports are firewalled: only peers with NAT traversal can reach you through Kad over IPv4, and none if this aMule has no NAT traversal;\n"
+"- NAT traversal with peers and servers that cannot obfuscate.\n"
+"\n"
+"Downloads can get slower, most of all with a LowID. Turn it on?"
+msgstr ""
+
+#: src/PrefsUnifiedDlg.cpp
+#, fuzzy
+msgid "Accept only obfuscated connections?"
+msgstr "Přijímat pouze zamaskovaná připojení"
+
+#: src/PrefsUnifiedDlg.cpp
 msgid "Temporary files"
 msgstr "Dočasné soubory"
 
@@ -8572,6 +8642,16 @@ msgid "Connected since:"
 msgstr "Připojeno od:"
 
 #: src/ServerWnd.cpp
+#, fuzzy
+msgid "IPv6 address:"
+msgstr "IP adresa:"
+
+#: src/ServerWnd.cpp
+#, fuzzy
+msgid "IPv6 status:"
+msgstr "Stav:"
+
+#: src/ServerWnd.cpp
 msgid "Kademlia Status:"
 msgstr "Stav sítě Kademlia:"
 
@@ -8689,6 +8769,11 @@ msgstr[1] "Sledovač sdílené složky: %u nové podsložky nalezeny od posledn�
 msgstr[2] "Sledovač sdílené složky: %u nových podsložek nalezeno od posledního procházení, znovu prohledávám sdílení"
 
 #: src/SharedDirWatcher.cpp
+#, fuzzy
+msgid "Shared-dir watcher: a shared volume was unmounted, rescanning shares"
+msgstr "Sledovač sdílené složky: %u nová podsložka nalezena od posledního procházení, znovu prohledávám sdílení"
+
+#: src/SharedDirWatcher.cpp
 msgid "Shared-dir watcher: events dropped by backend, forcing a full shared-files reload to resync"
 msgstr "Sledovač sdílené složky: události zahozeny backendem, vynucuji celkové opětovné načtení sdílených souborů kvůli synchronizaci"
 
@@ -8791,12 +8876,12 @@ msgstr[2] "Nalezeno %u nových sdílených souborů"
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Your %zu shared files need %u Kad source publish slots, but /eMule/KadMaxSourcePublishes in amule.conf allows %u. Some files will be republished late."
-msgstr ""
+msgstr "Vašich %zu sdílených souborů potřebuje %u zdrojových slotů Kad pro zveřejnění, ale /eMule/KadMaxSourcePublishes v amule.conf umožňuje %u. Některé soubory budou znovu zveřejněny pozdě."
 
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Your %zu Kad keywords need %u keyword publish slots, but /eMule/KadMaxKeywordPublishes in amule.conf allows %u. Some keywords will be republished late."
-msgstr ""
+msgstr "Vašich %zu klíčových slov Kad potřebuje %u slotů pro zveřejnění klíčových slov, ale /eMule/KadMaxKeywordPublishes v amule.conf umožňuje %u. Některá klíčová slova budou znovu zveřejněna pozdě."
 
 #: src/SharedFileList.cpp
 #, c-format

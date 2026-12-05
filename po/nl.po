@@ -13,7 +13,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-11-27 10:57+0000\n"
+"PO-Revision-Date: 2026-12-04 16:00+0000\n"
 "Last-Translator: Watchman89 <watchman89@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Dutch <https://hosted.weblate.org/projects/amule/amule-application/nl/>\n"
 "Language: nl\n"
@@ -21,7 +21,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 
 #: src/AboutDialog.cpp
 msgid "About aMule"
@@ -2108,7 +2108,7 @@ msgstr "onze server"
 
 #: src/DataToText.cpp
 msgid "a Kad buddy rendezvous"
-msgstr ""
+msgstr "een ontmoeting met een Kad-buddy"
 
 #: src/DataToText.cpp
 msgid "the Kad buddy"
@@ -2123,9 +2123,12 @@ msgid "a server hole punch"
 msgstr "een serverperforator"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "a NAT callback"
-msgstr "een directe terugroep"
+msgstr "een NAT terugroep"
+
+#: src/DataToText.cpp
+msgid "a direct NAT-T request"
+msgstr "een direct NAT-T verzoek"
 
 #: src/DataToText.cpp
 #, c-format
@@ -2171,9 +2174,8 @@ msgid "Server hole punch"
 msgstr "Serverperforator"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "NAT callback"
-msgstr "Terugroep"
+msgstr "NAT-terugroep"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
@@ -2188,18 +2190,16 @@ msgid "Answered direct UDP callback"
 msgstr "Beantwoorde directe UDP-terugroep"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Answered NAT callback"
-msgstr "Beantwoorde server-terugroep"
+msgstr "Beantwoorde NAT-terugroep"
 
 #: src/DataToText.cpp
 msgid "Kad buddy rendezvous"
-msgstr ""
+msgstr "Ontmoeting met Kad-buddy"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Answered Kad buddy rendezvous"
-msgstr "Beantwoorde Kad-buddy-terugroep"
+msgstr "Beantwoorde ontmoeting met Kad-buddy"
 
 #: src/DataToText.cpp
 msgid "proxy"
@@ -2241,6 +2241,58 @@ msgstr "Wordt al gedownload"
 #: src/DataToText.cpp
 msgid "Unknown or bad tempfile format."
 msgstr "Onbekend of fout tempbestand formaat."
+
+#: src/DataToText.cpp
+msgid "Off: IPv4 only"
+msgstr "Uit: Alleen IPv4"
+
+#: src/DataToText.cpp
+msgid "Off: a proxy is in use"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Off: the listener does not accept IPv6"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "No global IPv6 address"
+msgstr "Geen globaal IPv6-adres"
+
+#: src/DataToText.cpp
+msgid "Not advertised: set to Never"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Not advertised: peers see us from another prefix"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Not advertised: the server could not reach this address"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised: verified by the server"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised: verified by an incoming connection"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Waiting for the server's probe"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Not advertised: not verified yet"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised (Always), but the server could not reach it"
+msgstr ""
+
+#: src/DataToText.cpp
+msgid "Advertised: set to Always"
+msgstr ""
 
 #: src/DirectoryTreeCtrl.cpp
 msgid "This directory is part of a recursive share. To remove it, un-share or modify the recursive share root above it."
@@ -3394,19 +3446,19 @@ msgstr "Uitgebreide UDP-poort (Kad / globaal zoeken) "
 
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
 msgid "Open ports on the router (UPnP, PCP)"
-msgstr ""
+msgstr "Open poorten op de router (UPnP, PCP)"
 
 #: src/FirstRunWizard.cpp
-#, fuzzy
 msgid ""
 "Lets aMule ask your router to forward the ports above and to\n"
 "open the TCP port in its IPv6 firewall, so other peers can\n"
 "reach you (a \"HighID\"). Turn off if your router supports\n"
 "neither UPnP nor PCP, or you set up the router yourself."
 msgstr ""
-"Laat aMule uw router vragen om de bovenstaande poorten door te sturen, zodat andere\n"
+"Laat aMule uw router vragen om de bovenstaande poorten door te sturen, en om\n"
+"de TCP-poort in de IPv6-firewall te openen, zodat andere\n"
 "peers u kunnen bereiken (een \"HighID\"). Schakel dit uit als uw router\n"
-"geen UPnP ondersteunt of als u poorten handmatig doorstuurt."
+"geen UPnP of PCP ondersteunt of als u poorten handmatig doorstuurt."
 
 #: src/FirstRunWizard.cpp
 msgid "Bootstrap files"
@@ -3588,7 +3640,7 @@ msgstr "In wachtrij: %u"
 msgid "Uploading"
 msgstr "Uploaden"
 
-#: src/GenericClientListCtrl.cpp
+#: src/GenericClientListCtrl.cpp src/ServerWnd.cpp
 msgid "None"
 msgstr "Geen"
 
@@ -5401,7 +5453,7 @@ msgstr "Deze UDP-poort wordt gebruikt voor uitgebreide eD2k-aanvragen en het Kad
 
 #: src/muuli_wdr.cpp
 msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP port in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
-msgstr ""
+msgstr "Vraagt de router om de IPv4-poorten met UPnP door te sturen en om de TCP-poort in de IPv6-firewall te openen met UPnP of PCP. Andere peers kunnen dan met u verbinden."
 
 #: src/muuli_wdr.cpp
 msgid "UPnP TCP Port (Optional):"
@@ -5443,7 +5495,7 @@ msgstr "Autoverbind bij het opstarten"
 msgid "Reconnect on loss"
 msgstr "Verbind opnieuw bij verbroken verbinding"
 
-#: src/muuli_wdr.cpp src/PeerCapabilities.h
+#: src/muuli_wdr.cpp src/PeerCapabilities.h src/TextClient.cpp
 msgid "IPv6"
 msgstr "IPv6"
 
@@ -5480,17 +5532,16 @@ msgid "Never"
 msgstr "Nooit"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "NAT traversal"
-msgstr "NAT traversal (uTP)"
+msgstr "NAT traversal"
 
 #: src/muuli_wdr.cpp
 msgid "Preferred transport:"
-msgstr ""
+msgstr "Voorkeurstransport:"
 
 #: src/muuli_wdr.cpp
 msgid "The other transport is tried when the first one fails."
-msgstr ""
+msgstr "Het andere transport wordt geprobeerd wanneer de eerste mislukt."
 
 #: src/muuli_wdr.cpp
 msgid "Remove dead server after"
@@ -7578,6 +7629,24 @@ msgstr ""
 "Klik op de knop \"Bronnen bewerken...\" hiernaast om er een in te voeren."
 
 #: src/PrefsUnifiedDlg.cpp
+msgid ""
+"With this option, aMule connects only to peers and servers that support protocol obfuscation. You lose:\n"
+"\n"
+"- every peer that cannot obfuscate, in both directions;\n"
+"- sources whose obfuscation support aMule cannot learn, such as sources found on other servers;\n"
+"- servers that do not support obfuscation;\n"
+"- if both your TCP and UDP ports are firewalled: only peers with NAT traversal can reach you through Kad over IPv4, and none if this aMule has no NAT traversal;\n"
+"- NAT traversal with peers and servers that cannot obfuscate.\n"
+"\n"
+"Downloads can get slower, most of all with a LowID. Turn it on?"
+msgstr ""
+
+#: src/PrefsUnifiedDlg.cpp
+#, fuzzy
+msgid "Accept only obfuscated connections?"
+msgstr "Accepteer alleen geobfusceerde verbindingen"
+
+#: src/PrefsUnifiedDlg.cpp
 msgid "Temporary files"
 msgstr "Tijdelijke bestanden"
 
@@ -8537,6 +8606,14 @@ msgid "Connected since:"
 msgstr "Verbonden sinds:"
 
 #: src/ServerWnd.cpp
+msgid "IPv6 address:"
+msgstr "IPv6-adres:"
+
+#: src/ServerWnd.cpp
+msgid "IPv6 status:"
+msgstr "IPv6-status:"
+
+#: src/ServerWnd.cpp
 msgid "Kademlia Status:"
 msgstr "Kademlia Status:"
 
@@ -8653,6 +8730,11 @@ msgstr[0] "Gedeelde-map wachter: %u nieuwe submap gevonden sinds laatste uitvoer
 msgstr[1] "Gedeelde-map wachter: %u nieuwe submappen gevonden sinds laatste uitvoering, deelmappen worden opnieuw gescand"
 
 #: src/SharedDirWatcher.cpp
+#, fuzzy
+msgid "Shared-dir watcher: a shared volume was unmounted, rescanning shares"
+msgstr "Gedeelde-map wachter: %u nieuwe submap gevonden sinds laatste uitvoering, deelmappen worden opnieuw gescand"
+
+#: src/SharedDirWatcher.cpp
 msgid "Shared-dir watcher: events dropped by backend, forcing a full shared-files reload to resync"
 msgstr "Gedeelde map-wachter: gebeurtenissen zijn door de back-end laten vallen, wat het volledig herladen van de gedeelde bestanden vereist om te hersynchronizeren"
 
@@ -8749,12 +8831,12 @@ msgstr[1] "%u nieuwe gedeelde bestanden ontdekt"
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Your %zu shared files need %u Kad source publish slots, but /eMule/KadMaxSourcePublishes in amule.conf allows %u. Some files will be republished late."
-msgstr ""
+msgstr "Uw %zu gedeelde bestanden vereisen %u Kad bron publicatieslots, maar /eMule/KadMaxSourcePublishes in amule.conf staat %u toe. Sommige bestanden zullen laat opnieuw gepubliceerd worden."
 
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Your %zu Kad keywords need %u keyword publish slots, but /eMule/KadMaxKeywordPublishes in amule.conf allows %u. Some keywords will be republished late."
-msgstr ""
+msgstr "Uw %zu Kad-sleutelwoorden vereisen %u sleutelwoord publicatieslots, maar /eMule/KadMaxKeywordPublishes in amule.conf staat %u toe. Sommige sleutelwoorden zullen laat worden geherpubliceerd."
 
 #: src/SharedFileList.cpp
 #, c-format

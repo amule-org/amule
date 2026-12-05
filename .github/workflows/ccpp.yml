@@ -176,13 +176,18 @@ jobs:
         # Release builds without libbfd, as Debian and the Flatpak do, so the addr2line
         # backtrace path is tested too. Debug keeps libbfd. Debug also runs the uTP
         # transport tests under ThreadSanitizer: only that run catches a missing lock.
+        # Both name their transport and IPv6 switches, so a change of CMake default
+        # changes neither: Debug builds NAT traversal over QUIC alone, which no other
+        # job does, and Release builds no transport. Neither builds IPv6.
         include:
           - build_type: Debug
             bfd: YES
             tsan: YES
+            extra_config_flags: -DENABLE_UTP=NO -DENABLE_QUIC=YES -DENABLE_NAT_TRAVERSAL=YES -DENABLE_IPV6=NO
           - build_type: Release
             bfd: NO
             tsan: NO
+            extra_config_flags: -DENABLE_UTP=NO -DENABLE_QUIC=NO -DENABLE_NAT_TRAVERSAL=NO -DENABLE_IPV6=NO
     steps:
       - uses: actions/checkout@v7
       - name: restore ccache
@@ -203,6 +208,8 @@ jobs:
           # Exercise grouped numbers and decimal commas in the calculator tests.
           sudo localedef -i en_US -f UTF-8 en_US.UTF-8
           sudo localedef -i it_IT -f UTF-8 it_IT.UTF-8
+      - uses: ./.github/actions/ngtcp2
+        if: matrix.build_type == 'Debug'
       # It seems to run faster without this, but we have to manually list the
       # dependencies abobe.
       #  run: |
@@ -214,7 +221,8 @@ jobs:
             ${{ env.cmake_common_config_flags }} \
             ${{ env.cmake_ubuntu_config_flags }} \
             -DENABLE_BFD=${{ matrix.bfd }} \
-            -DENABLE_TSAN_TESTS=${{ matrix.tsan }}
+            -DENABLE_TSAN_TESTS=${{ matrix.tsan }} \
+            ${{ matrix.extra_config_flags }}
       - name: zero ccache stats
         run: |
           ccache --zero-stats
@@ -247,6 +255,13 @@ jobs:
           cat "$(command -v node)" > /dev/null
           xvfb-run -a ctest ${{ env.ctest_flags }} --timeout 10 -LE '^(slow|integration|reverify)$' &&
           xvfb-run -a ctest ${{ env.ctest_flags }} --timeout 60 -L '^slow$'
+      # The experimental job runs every daemon test. These are the ones whose path depends on
+      # the transports built, here over QUIC alone.
+      - name: run NAT-T integration tests over QUIC alone
+        if: matrix.build_type == 'Debug'
+        run: >-
+          ctest ${{ env.ctest_flags }} --timeout 300 --no-tests=error --parallel 12 -L '^integration$'
+          -R '^(CrossedDialIntegrationTest-quic|KadRendezvousRequesterIntegrationTest|LowIdHolePunchFailIntegrationTest)$'
       # amuleapi_curl_smoke drives these two against a live daemon rather than
       # compiling its own copy, with the media helper amuled finds beside itself.
       # Release only: the smoke times SSE windows, and a Debug daemon makes those flaky.
@@ -281,15 +296,16 @@ jobs:
           retention-days: 1
 
   # The gate-off build is what every other job already covers, because every
-  # experimental switch defaults to OFF. This job is the other half: one Linux
-  # build per switch with it ON, so the code behind it cannot rot unnoticed.
+  # experimental switch defaults to OFF. This job is the other half: one Linux build
+  # with every switch ON, so the code behind them cannot rot unnoticed. It also names
+  # uTP, QUIC, NAT traversal and IPv6: every job builds them by default, and naming
+  # them keeps this job on the full set if a default changes.
   #
   # One job for the whole set rather than one per switch. It asks for the set
   # through ENABLE_ALL_EXPERIMENTAL, so CI cost stays flat as switches are
-  # added and no entry here has to be edited: NAT traversal, uTP, QUIC and
-  # IPv6 are all still to come. Enabling everything at once is also what a
-  # user who wants the features actually builds, and it is the only
-  # combination that catches switches which do not compile together.
+  # added and no entry here has to be edited. Enabling everything at once is
+  # also what a user who wants the features actually builds, and it is the
+  # only combination that catches switches which do not compile together.
   #
   # The cost of not building each switch alone: one that compiles only
   # alongside another would pass here and fail for someone enabling just that
@@ -341,7 +357,8 @@ jobs:
             -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
             ${{ env.cmake_common_config_flags }} \
             ${{ env.cmake_ubuntu_config_flags }} \
-            -DENABLE_ALL_EXPERIMENTAL=YES
+            -DENABLE_ALL_EXPERIMENTAL=YES \
+            -DENABLE_UTP=YES -DENABLE_QUIC=YES -DENABLE_NAT_TRAVERSAL=YES -DENABLE_IPV6=YES
       - name: zero ccache stats
         run: |
           ccache --zero-stats
@@ -367,13 +384,13 @@ jobs:
           cat "$(command -v node)" > /dev/null
           xvfb-run -a ctest ${{ env.ctest_flags }} --timeout 10 -LE '^(slow|integration|reverify)$' &&
           xvfb-run -a ctest ${{ env.ctest_flags }} --timeout 60 -L '^slow$'
-      # The daemon tests behave the same on every Ubuntu build, so they run once:
-      # here, with asserts and every experimental feature compiled in. They mostly wait on
+      # The daemon tests run here, with every experimental feature compiled in, on both legs:
+      # Debug adds asserts and the pinned ngtcp2, Release has the latest ngtcp2, which the
+      # Linux packages bundle. QUIC timing differs between ngtcp2 releases. They mostly wait on
       # daemon timers, so they run in parallel; each picks its own free ports and temp dirs.
       # They use about 6% of one CPU each, so 12 fit on 4 vCPUs. The step then takes about as
       # long as its longest test (COST in unittests/tests/CMakeLists.txt starts that one first).
       - name: run integration tests
-        if: matrix.build_type == 'Debug'
         run: ctest ${{ env.ctest_flags }} --timeout 300 --no-tests=error --parallel 12 -L '^integration$'
       - name: run shared-file reverify integration test
         if: matrix.build_type == 'Debug'
@@ -412,6 +429,7 @@ jobs:
             -DBUILD_TESTING=YES \
             -DENABLE_INTEGRATION_TESTS=YES \
             -DENABLE_ALL_EXPERIMENTAL=YES \
+            -DENABLE_UTP=YES -DENABLE_QUIC=YES -DENABLE_NAT_TRAVERSAL=YES -DENABLE_IPV6=YES \
             ${{ env.cmake_ubuntu_config_flags }}
 
   # The amuleapi curl-smoke matrix, which nothing else in CI runs. Every other
@@ -626,10 +644,14 @@ jobs:
           echo "$(brew --prefix gettext)/bin" >> "$GITHUB_PATH"
       - name: create build system
         run: |
+          # No transport: Homebrew's ngtcp2 has only the OpenSSL crypto library, and the
+          # macOS packaging job builds all three. IPv6 needs no library, and its macOS
+          # interface and route code is built nowhere else in CI.
           cmake \
             -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
             ${{ env.cmake_common_config_flags }} \
             ${{ env.cmake_macos_config_flags }} \
+            -DENABLE_UTP=NO -DENABLE_QUIC=NO -DENABLE_NAT_TRAVERSAL=NO -DENABLE_IPV6=YES \
             -DPython3_EXECUTABLE="$EC_TEST_PYTHON"
       - name: zero ccache stats
         run: |
@@ -680,7 +702,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # ENABLE_UTP on one leg only. The vendored libutp compiles
+        # uTP on one leg only. The vendored libutp compiles
         # libutp_inet_ntop.cpp under if(WIN32), and both jobs that set
         # ENABLE_ALL_EXPERIMENTAL run on ubuntu-latest, so that source was
         # built by nothing: a pin bump or an MSYS2 toolchain shift would break
@@ -688,15 +710,17 @@ jobs:
         # there. One leg is enough to compile it, and keeps the cost of a
         # snapshot that does not build on Windows to a single job.
         #
-        # ENABLE_QUIC rides on the same leg for the same reason: nothing else
-        # builds the QUIC sources and their tests on Windows. ngtcp2 comes from
+        # QUIC and NAT traversal ride on the same leg for the same reason: nothing
+        # else builds the QUIC sources and their tests on Windows. ngtcp2 comes from
         # MSYS2 here, not from the source build pinned for the Linux jobs. Both
-        # legs install it, so they share one package list.
+        # legs install it, so they share one package list, and both name the three
+        # switches, so a change of CMake default changes neither. IPv6 rides on the
+        # Debug leg too: the Windows packages build it, and nothing else in CI does.
         include:
           - build_type: Debug
-            extra_config_flags: -DENABLE_UTP=YES -DENABLE_QUIC=YES
+            extra_config_flags: -DENABLE_UTP=YES -DENABLE_QUIC=YES -DENABLE_NAT_TRAVERSAL=YES -DENABLE_IPV6=YES
           - build_type: Release
-            extra_config_flags: ""
+            extra_config_flags: -DENABLE_UTP=NO -DENABLE_QUIC=NO -DENABLE_NAT_TRAVERSAL=NO -DENABLE_IPV6=NO
     defaults:
       run:
         shell: msys2 {0}

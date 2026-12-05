@@ -25,7 +25,7 @@
 
 #include "ClientList.h"           // Interface declarations.
 #include "ClientMatchPolicy.h"    // Needed for IsOtherPeerAtSameEndpoint
-#include "KadBuddySearchPolicy.h" // Needed for BuddySearchTarget
+#include "KadBuddySearchPolicy.h" // Needed for BuddySearchTarget and MaySearchBuddy
 #include "KadCallbackPolicy.h"
 #include "KadServedBuddyPolicy.h" // Needed for the served-buddy limits
 
@@ -44,8 +44,8 @@
 #include "KadFirewallCheckPolicy.h" // Needed for ProvesTcpPortReachable
 #include <algorithm>
 #include <cstring>
-#if defined(ENABLE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
-#include "NatCallback.h" // Needed for verified callback failure clearing
+#ifdef AMULE_NAT_TRAVERSAL
+#include "NatCallback.h" // Needed for ShouldClearCallbackFailureAfterHello
 #endif
 #include "DownloadQueue.h"  // Needed for CDownloadQueue
 #include "UploadQueue.h"    // Needed for CUploadQueue
@@ -432,7 +432,7 @@ bool CClientList::AttachToAlreadyKnown(
 	CUpDownClient *tocheck = (*client);
 
 	CUpDownClient *found_client = FindMatchingClient(tocheck, matchOthersOnly ? tocheck : nullptr);
-#ifdef AMULE_UTP_TRANSPORT
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 	const uint32_t incomingSynWinnerToken = sender != nullptr ? sender->TakeUtpIncomingSynWinner() : 0;
 	CUpDownClient *outgoingSynCandidate =
 		incomingSynWinnerToken != 0 ? FindClientByECID(incomingSynWinnerToken) : nullptr;
@@ -466,40 +466,29 @@ bool CClientList::AttachToAlreadyKnown(
 	}
 
 	if (found_client != NULL) {
-#ifdef AMULE_UTP_TRANSPORT
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 		if (outgoingSynCandidate != nullptr && outgoingSynCandidate != found_client &&
 			outgoingSynCandidate != tocheck) {
+			// Matched against the hello, which tocheck holds: found_client has not read it yet.
 			bool candidateMatchesHello = false;
-#if defined(ENABLE_NAT_TRAVERSAL)
-			if (outgoingSynCandidate->IsNatCallbackDial()) {
-				const NatCallback::CallbackFailureKey failureKey =
-					outgoingSynCandidate->GetNatCallbackFailureKey();
-				candidateMatchesHello = NatCallback::ShouldClearCallbackFailureAfterHello(
-					failureKey, found_client->GetUserIDHybrid());
-				if (candidateMatchesHello) {
-					NatCallback::ClearCallbackFailureAfterHello(failureKey,
-						found_client->GetUserIDHybrid(),
-						[this](const NatCallback::CallbackFailureKey &key) {
-							if (theApp->clientudp != nullptr) {
-								theApp->clientudp->ClearNatCallbackFailure(
-									key);
-							}
-						});
-					NatCallback::CallbackFailureKey ignoredKey{};
-					bool ignoredOwnRequest = false;
-					outgoingSynCandidate->TakeNatCallbackRequestOnFailure(
-						ignoredKey, ignoredOwnRequest);
-				}
-			}
+#ifdef AMULE_NAT_TRAVERSAL
+			candidateMatchesHello = outgoingSynCandidate->IsNatCallbackDial() &&
+						NatCallback::ShouldClearCallbackFailureAfterHello(
+							outgoingSynCandidate->GetNatCallbackFailureKey(),
+							tocheck->GetUserIDHybrid());
 #endif
 			if (!candidateMatchesHello && outgoingSynCandidate->HasValidHash() &&
-				found_client->HasValidHash()) {
+				tocheck->HasValidHash()) {
 				candidateMatchesHello =
 					std::memcmp(outgoingSynCandidate->GetUserHash().GetHash(),
-						found_client->GetUserHash().GetHash(),
+						tocheck->GetUserHash().GetHash(),
 						16) == 0;
 			}
 			if (candidateMatchesHello) {
+#ifdef AMULE_NAT_TRAVERSAL
+				// The hello ends that dial as it would on the dial's own stream.
+				outgoingSynCandidate->EndNatTDialOnHello(tocheck->GetUserIDHybrid());
+#endif
 				// The peer may hold its client on our dial: see AbandonAfterTieBreak().
 				if (CClientTCPSocket *dial = outgoingSynCandidate->GetSocket()) {
 					dial->AbandonAfterTieBreak();
@@ -561,7 +550,7 @@ bool CClientList::AttachToAlreadyKnown(
 					return false;
 				}
 				CClientTCPSocket *foundSocket = found_client->GetSocket();
-#ifdef AMULE_UTP_TRANSPORT
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 				if (foundSocket->HasTransport() && sender->HasTransport() &&
 					foundSocket->IsTransportInbound() != sender->IsTransportInbound()) {
 					const bool foundInbound = foundSocket->IsTransportInbound();
@@ -609,7 +598,7 @@ bool CClientList::AttachToAlreadyKnown(
 					foundSocket->Safe_Delete();
 				}
 			}
-#ifdef AMULE_UTP_TRANSPORT
+#if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 			if (!socketAttachedBySwap) {
 				found_client->SetSocket(sender);
 			}
@@ -713,6 +702,18 @@ bool ConnectionProvesTcpPort(const CUpDownClient *client)
 {
 	const CClientTCPSocket *socket = client->GetSocket();
 	return socket != nullptr && ProvesTcpPortReachable(socket->Opener(), socket->HasTransport());
+}
+
+//! A QUIC dial and a CAPS wait can hold a client with no socket: a QUIC dial gets one only at its
+//! stream hand-off.
+bool IsQuicDialPending(const CUpDownClient *client)
+{
+#ifdef AMULE_QUIC_TRANSPORT
+	return theApp->clientudp != nullptr && theApp->clientudp->IsQuicDialPending(client);
+#else
+	(void)client;
+	return false;
+#endif
 }
 } // namespace
 
@@ -973,12 +974,11 @@ void CClientList::Process()
 		if (Kademlia::NeedsBuddy(Kademlia::CKademlia::IsFirewalled(),
 			    udpFirewalled,
 			    Kademlia::CUDPFirewallTester::IsVerified())) {
-			// Kad buddies do not work with RequireCrypt, so it is disabled here. Buddy
-			// connections themselves have supported obfuscation since eMule 0.49a, but
-			// callback requests do not, so we could not answer one under RequireCrypt.
 			Kademlia::CPrefs *kadPrefs = Kademlia::CKademlia::GetPrefs();
 			if (m_nBuddyStatus == Disconnected && kadPrefs->IsFindBuddyDue() &&
-				!thePrefs::IsClientCryptLayerRequired()) {
+				Kademlia::MaySearchBuddy(thePrefs::IsClientCryptLayerRequired(),
+					theApp->clientudp != nullptr &&
+						theApp->clientudp->ServedNatTTransports() != 0)) {
 				if (theApp->sharedfiles->GetFileCount() == 0) {
 					// With nothing shared, no one calls us back. The search stays due
 					// until a file is shared, also if Kad connects before hashing ends.
@@ -1685,6 +1685,15 @@ void CClientList::RequestBuddy(
 	if (theApp->GetPublicIP() == nContactIP && thePrefs::GetPort() == contact->GetTCPPort()) {
 		return;
 	}
+	// A buddy we could reach only plain would be refused at the dial, so the next offer goes
+	// first. Under "require obfuscation" that is a node without the crypt layer, or a Kad 1 node,
+	// whose offer has no connect options.
+	if (CUpDownClient::CryptSettingsForbidDial(connectOptions)) {
+		AddDebugLogLineN(logKadBuddy,
+			"Buddy offer from " + Uint32toStringIP(nContactIP) +
+				" refused: our crypt settings and its own rule out the connection");
+		return;
+	}
 
 	CUpDownClient *pNewClient = FindClientByIP(nContactIP, contact->GetTCPPort());
 	if (!pNewClient) {
@@ -1917,7 +1926,8 @@ void CClientList::CleanUpClientList()
 				pCurClient->GetDownloadState() == DS_NONE &&
 				pCurClient->GetRequestFile() == nullptr &&
 				pCurClient->GetChatState() == MS_NONE &&
-				pCurClient->GetKadState() == KS_NONE && pCurClient->GetSocket() == NULL) {
+				pCurClient->GetKadState() == KS_NONE && pCurClient->GetSocket() == nullptr &&
+				!IsQuicDialPending(pCurClient)) {
 				DEBUG_ONLY(cDeleted++;)
 				pCurClient->Disconnected("Removed during ClientList cleanup.");
 				pCurClient->Safe_Delete();
@@ -1954,6 +1964,10 @@ void CClientList::CleanUpClientList()
 				if (!(pCurClient->GetSocket() == NULL)) {
 					AddDebugLogLineN(logProxy,
 						CFormat("Debug: Not deleted client %p: has socket") %
+							static_cast<void *>(pCurClient));
+				} else if (IsQuicDialPending(pCurClient)) {
+					AddDebugLogLineN(logProxy,
+						CFormat("Debug: Not deleted client %p: QUIC dial pending") %
 							static_cast<void *>(pCurClient));
 				}
 				AddDebugLogLineN(logProxy,

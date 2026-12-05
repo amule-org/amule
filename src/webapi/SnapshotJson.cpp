@@ -26,6 +26,8 @@
 
 #include <JsonWriter.h>
 
+#include "../IPv6AdvertisingState.h"
+
 namespace webapi
 {
 
@@ -109,6 +111,24 @@ void WriteStatusObject(CJsonWriter &w, const CState::DashboardSnapshot &dashboar
 	// counters describe the same refresher tick as ed2k.* above.
 	WriteKadNetworkObject(w, k);
 	w.EndObject();
+
+	// null from a core that does not report it. A state this build does not know leaves
+	// both state and advertised null rather than guessing.
+	w.Key("ipv6");
+	if (s.ipv6_reported) {
+		const char *const token = IPv6AdvertisingStateToken(s.ipv6_state);
+		w.BeginObject();
+		WriteStringOrNull(w, "state", token != nullptr, token ? token : "");
+		WriteBoolOrNull(w,
+			"advertised",
+			token != nullptr,
+			token != nullptr && IsIPv6AdvertisingStateAdvertised(
+						    static_cast<EIPv6AdvertisingState>(s.ipv6_state)));
+		WriteStringOrNull(w, "public_ip", !s.ipv6_public_ip.empty(), s.ipv6_public_ip);
+		w.EndObject();
+	} else {
+		w.ValueNull();
+	}
 
 	w.Key("speeds");
 	w.BeginObject();

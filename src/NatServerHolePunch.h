@@ -99,11 +99,6 @@ inline bool IsServerUdpOpcode(std::uint8_t opcode)
 	return opcode == NatServerUdp::OP_NATT_KEEPALIVE;
 }
 
-inline bool IsPeerUdpOpcode(std::uint8_t opcode)
-{
-	return opcode == NatPeerUdp::OP_NATT_HOLEPUNCH;
-}
-
 namespace Detail
 {
 inline void WriteLE(std::uint8_t *out, std::uint32_t value, std::size_t count)
@@ -221,8 +216,9 @@ struct KeepaliveFacts
 	bool serverAnnouncesHolePunch = false;
 	bool weAreLowId = false;
 	std::uint16_t udpPort = 0;
-	// Without uTP, advertising support would enrol a client that cannot act on a punch.
-	bool utpAvailable = false;
+	// This target has a NAT-T transport: without one, advertising support would enrol a client
+	// that cannot act on a punch.
+	bool canDial = false;
 	// The wake keepalive is active (CServerConnect::IsWakeKeepaliveActive()). eNode-go waits for
 	// it without SRV_TCPFLG_LOWID_HOLEPUNCH.
 	bool wakeKeepaliveActive = false;
@@ -231,9 +227,9 @@ struct KeepaliveFacts
 // Whether our login offers NAT traversal: the CT_EMULE_UDPPORTS tag, the NAT callback's opt-in and
 // the wake keepalive. Every rendezvous ends in a dial from our UDP socket, so a build that cannot
 // dial, or has UDP off, would only be sent LowID sources it cannot reach.
-inline bool OffersNatTraversal(bool utpBuilt, std::uint16_t udpPort) noexcept
+inline bool OffersNatTraversal(bool canDial, std::uint16_t udpPort) noexcept
 {
-	return utpBuilt && udpPort != 0;
+	return canDial && udpPort != 0;
 }
 
 // Whether to send OP_NATT_KEEPALIVE now: connected to a server that announced
@@ -242,7 +238,7 @@ inline bool OffersNatTraversal(bool utpBuilt, std::uint16_t udpPort) noexcept
 inline bool ShouldSendKeepalive(const KeepaliveFacts &facts)
 {
 	return facts.connected && (facts.serverAnnouncesHolePunch || facts.wakeKeepaliveActive) &&
-	       facts.weAreLowId && facts.udpPort != 0 && facts.utpAvailable;
+	       facts.weAreLowId && facts.udpPort != 0 && facts.canDial;
 }
 
 struct RequestFacts
@@ -252,8 +248,8 @@ struct RequestFacts
 	bool sameServer = false;
 	bool serverAnnouncesHolePunch = false;
 	std::uint16_t ourUdpPort = 0;
-	// See KeepaliveFacts::utpAvailable.
-	bool utpAvailable = false;
+	// See KeepaliveFacts::canDial.
+	bool canDial = false;
 };
 
 // Whether to send OP_LOWID_HOLEPUNCH_REQUEST for a LowID source: both ends must be LowID on the
@@ -261,8 +257,7 @@ struct RequestFacts
 // on the server's word.
 inline bool ShouldRequestLowIdHolePunch(const RequestFacts &facts)
 {
-	if (!facts.sameServer || !facts.serverAnnouncesHolePunch || facts.ourUdpPort == 0 ||
-		!facts.utpAvailable) {
+	if (!facts.sameServer || !facts.serverAnnouncesHolePunch || facts.ourUdpPort == 0 || !facts.canDial) {
 		return false;
 	}
 	return IsLowID(facts.ourId) && IsLowID(facts.sourceId);
@@ -582,15 +577,19 @@ struct KeepaliveCryptFacts
 	std::uint32_t serverKeyUdp = 0;
 	bool serverSupportsObfuscationUdp = false;
 	bool keepaliveProof = false;
+	// "Require obfuscation": a 0x9F that cannot be obfuscated is not sent.
+	bool obfuscationRequired = false;
 };
 
 // A wake-keepalive server ignores a session's plain 0x9F once it has sent an obfuscated one, so a
 // 0x9F is obfuscated once the key exists: that also keeps the token off the path. A proof needs
-// neither, and stays plain so no key derived from our address can fail it. An older server reads
-// only plain ones.
+// neither, and stays plain so no key derived from our address can fail it, unless obfuscation is
+// required. An older server reads only plain ones; a proof server is never older.
 inline bool ShouldObfuscateKeepalive(const KeepaliveCryptFacts &facts)
 {
-	return !facts.keepaliveProof && facts.wakeKeepaliveActive &&
+	const bool proofStaysPlain = facts.keepaliveProof && !facts.obfuscationRequired;
+	const bool serverReadsIt = facts.wakeKeepaliveActive || facts.keepaliveProof;
+	return !proofStaysPlain && serverReadsIt &&
 	       ServerWayUdpReady(
 		       facts.cryptLayerUdpEnabled, facts.serverKeyUdp, facts.serverSupportsObfuscationUdp);
 }

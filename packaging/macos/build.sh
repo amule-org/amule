@@ -49,6 +49,37 @@ require_tool() {
     }
 }
 
+# Homebrew's libngtcp2 has only the OpenSSL crypto library, so QUIC links the
+# NGTCP2_LATEST pin, built static against Homebrew's GnuTLS.
+build_ngtcp2() {
+    # shellcheck disable=SC1091
+    . "${REPO_ROOT}/packaging/linux/versions.env"
+    NGTCP2_PREFIX="${BUILD_DIR}/ngtcp2-${NGTCP2_LATEST_VERSION}"
+    [[ -f "${NGTCP2_PREFIX}/lib/pkgconfig/libngtcp2_crypto_gnutls.pc" ]] && return
+
+    local src="${BUILD_DIR}/ngtcp2-src"
+    rm -rf "${src}"
+    mkdir -p "${src}"
+    curl -fsSL --retry 4 --retry-all-errors -o "${src}.tar.xz" "${NGTCP2_LATEST_TARBALL_URL}"
+    echo "${NGTCP2_LATEST_SHA256}  ${src}.tar.xz" | shasum -a 256 -c -
+    tar -xf "${src}.tar.xz" -C "${src}" --strip-components=1
+    cmake -S "${src}" -B "${src}/build" \
+        -DCMAKE_BUILD_TYPE=Release \
+        "$@" \
+        -DCMAKE_OSX_DEPLOYMENT_TARGET="${MACOS_DEPLOYMENT_TARGET}" \
+        -DCMAKE_PREFIX_PATH="${BREW_PREFIX}" \
+        -DCMAKE_INSTALL_PREFIX="${NGTCP2_PREFIX}" \
+        -DENABLE_GNUTLS=ON \
+        -DENABLE_OPENSSL=OFF \
+        -DENABLE_SHARED_LIB=OFF \
+        -DENABLE_STATIC_LIB=ON \
+        -DBUILD_TESTING=OFF
+    cmake --build "${src}/build" -j"$(sysctl -n hw.ncpu)"
+    cmake --install "${src}/build"
+    mkdir -p "${NGTCP2_PREFIX}/share/licenses/ngtcp2"
+    cp "${src}/COPYING" "${NGTCP2_PREFIX}/share/licenses/ngtcp2/"
+}
+
 build() {
     require_tool cmake "brew install cmake"
     require_tool dylibbundler "brew install dylibbundler"
@@ -72,6 +103,10 @@ build() {
     local arch_arg=()
     [[ -n "${MACOS_ARCHITECTURES}" ]] && arch_arg+=(-DCMAKE_OSX_ARCHITECTURES="${MACOS_ARCHITECTURES}")
 
+    echo "==> Building ngtcp2"
+    build_ngtcp2 ${arch_arg[@]+"${arch_arg[@]}"}
+    export PKG_CONFIG_PATH="${NGTCP2_PREFIX}/lib/pkgconfig:${PKG_CONFIG_PATH}"
+
     echo "==> Configuring cmake (target macOS ${MACOS_DEPLOYMENT_TARGET}${MACOS_ARCHITECTURES:+, archs ${MACOS_ARCHITECTURES}})"
     cmake -B "${BUILD_DIR}" -S "${REPO_ROOT}" \
         -DCMAKE_BUILD_TYPE=Release \
@@ -90,7 +125,11 @@ build() {
         -DBUILD_TESTING=NO \
         -DENABLE_NLS=YES \
         -DENABLE_UPNP=YES \
-        -DENABLE_IP2COUNTRY=YES
+        -DENABLE_IP2COUNTRY=YES \
+        -DENABLE_UTP=YES \
+        -DENABLE_QUIC=YES \
+        -DENABLE_NAT_TRAVERSAL=YES \
+        -DENABLE_IPV6=YES
 
     echo "==> Building"
     cmake --build "${BUILD_DIR}" -j"$(sysctl -n hw.ncpu)"
@@ -171,12 +210,13 @@ bundle_dylibs() {
 
 # Copy the license files Homebrew keeps in each keg root into
 # Contents/Resources/licenses/<formula>: one per bundled dylib, plus the
-# formulae built in statically or header-only.
+# formulae built in statically or header-only, and ngtcp2.
 collect_licenses() {
     local app="$1"
     local dest="${app}/Contents/Resources/licenses"
     rm -rf "${dest}"
-    mkdir -p "${dest}"
+    mkdir -p "${dest}/ngtcp2"
+    cp -f "${NGTCP2_PREFIX}"/share/licenses/ngtcp2/* "${dest}/ngtcp2/"
 
     local formulae=(boost cryptopp) lib keg
     for lib in "${app}"/Contents/libs/*.dylib; do

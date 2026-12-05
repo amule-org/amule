@@ -259,6 +259,8 @@ void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 		// reached through it will start telling us what address they see, and their claims
 		// are only believed against the set published here.
 		RefreshLocalPublicIPv6Addresses();
+		// A router reboot can drop this connection and forget our pinhole without an event.
+		theApp->RenewIPv6PinholesNow();
 
 		CServer *update = theApp->serverlist->GetServerByAddress(
 			sender->cur_server->GetAddress(), sender->cur_server->GetPort());
@@ -285,7 +287,7 @@ void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 		sender->SetLoginIPv6(ipv6Login.advertise ? ipv6Login.address : CNetworkAddress::Absent());
 #endif
 #ifdef ENABLE_NAT_TRAVERSAL
-#ifdef AMULE_UTP_TRANSPORT
+#ifdef AMULE_NAT_TRAVERSAL
 		const bool natTraversalOffered =
 			NatServerHolePunch::OffersNatTraversal(true, thePrefs::GetEffectiveUDPPort());
 #else
@@ -750,18 +752,55 @@ void CServerConnect::UpdateAdvertisedIPv6(const std::optional<CNetworkAddress> &
 		return;
 	}
 
-	CMemFile data;
-	data.Write(decision.payload, sizeof(decision.payload));
-	CPacket *packet = new CPacket(data, OP_EDONKEYPROT, OP_IPV6_UPDATE);
-	theStats::AddUpOverheadServer(packet->GetPacketSize());
-	AddDebugLogLineN(logServer, "Client: OP_IPV6_UPDATE");
-	SendPacket(packet, true, connectedsocket);
+	SendIPv6Update(decision);
 
 	connectedsocket->SetLoginIPv6(advertised.value_or(CNetworkAddress::Absent()));
 	// Any update answers the pinhole: a new address gets its own dial.
 	connectedsocket->SetIPv6ReprobeWanted(false);
 	// After the update: an address that follows a withdrawal needs a new opt-in.
 	connectedsocket->TrySendIPv6CallbackOptIn();
+}
+
+void CServerConnect::SendIPv6Update(const SServerIPv6UpdateDecision &decision)
+{
+	CMemFile data;
+	data.Write(decision.payload, sizeof(decision.payload));
+	CPacket *packet = new CPacket(data, OP_EDONKEYPROT, OP_IPV6_UPDATE);
+	theStats::AddUpOverheadServer(packet->GetPacketSize());
+	AddDebugLogLineN(logServer, "Client: OP_IPV6_UPDATE");
+	SendPacket(packet, true, connectedsocket);
+}
+
+void CServerConnect::NoteIPv6PinholeLost()
+{
+	CServer *server = GetCurrentServer();
+	if (!server || !connectedsocket) {
+		return;
+	}
+	const CNetworkAddress sent = connectedsocket->GetLoginIPv6();
+	if (!ShouldReprobeAfterPinholeLoss(server->SupportsIPv6Updates(),
+		    server->SupportsIPv6Probe(),
+		    server->GetIPv6Verdict(),
+		    server->GetIPv6VerdictAddress(),
+		    sent)) {
+		return;
+	}
+	AddLogLineN(CFormat("Asking the server to test %s again: our IPv6 pinhole was closed") %
+		    sent.ToWxString());
+	SServerIPv6UpdateDecision withdrawal;
+	withdrawal.send = true;
+	SendIPv6Update(withdrawal);
+	SServerIPv6UpdateDecision resend;
+	resend.send = true;
+	sent.ToIPv6Bytes(resend.payload);
+	SendIPv6Update(resend);
+	// The withdrawal dropped our callback opt-in on the server.
+	connectedsocket->SetLoginIPv6(CNetworkAddress::Absent());
+	connectedsocket->SetLoginIPv6(sent);
+	connectedsocket->SetIPv6ReprobeWanted(false);
+	connectedsocket->TrySendIPv6CallbackOptIn();
+	// Not advertised to peers until the new verdict arrives.
+	server->SetIPv6Verdict(EServerIPv6Verdict::Probing, sent);
 }
 
 void CServerConnect::NoteIPv6PinholeOpened()
@@ -860,11 +899,13 @@ void CServerConnect::ResetLowIdHolePunchState()
 	m_lowIdHolePunchPendingRequests = NatServerHolePunch::PendingRequestSet();
 	m_lowIdHolePunchDialBacks = NatServerHolePunch::DialBackSchedule();
 	m_lowIdHolePunchExpectedEndpoints = NatServerHolePunch::ExpectedEndpointRegistry();
-#ifdef AMULE_UTP_TRANSPORT
+#ifdef AMULE_NAT_TRAVERSAL
 	if (theApp->clientudp != nullptr) {
 		theApp->clientudp->ResetServerPunchSchedules();
 		theApp->clientudp->NoteServerSeenUdpIP(0);
+#ifdef AMULE_UTP_TRANSPORT
 		theApp->clientudp->NoteServerSeenUdpPort(0, 0);
+#endif
 	}
 #endif
 	m_pendingWakes = NatServerHolePunch::PendingWakeSet<NatCallback::ForwardedCallback>();
@@ -883,8 +924,11 @@ bool CServerConnect::IsLoggingInTo(uint32 dwIP, uint16 nPort) const
 		nPort);
 }
 
-CServer *CServerConnect::ForeignCallbackServer(uint32 serverIp, uint16 serverPort)
+CServer *CServerConnect::ForeignCallbackServer(uint32 serverIp, uint16 serverPort, bool *awaitsKey)
 {
+	if (awaitsKey != nullptr) {
+		*awaitsKey = false;
+	}
 	// Asked from Disconnected() at shutdown too, after the server list is gone. A login still in
 	// progress is to our own server, which IsLocalServer() does not know yet.
 	if (theApp->serverlist == nullptr || IsLocalServer(serverIp, serverPort) ||
@@ -903,6 +947,9 @@ CServer *CServerConnect::ForeignCallbackServer(uint32 serverIp, uint16 serverPor
 	facts.cryptLayerUdpEnabled = thePrefs::IsServerCryptLayerUDPEnabled();
 	if (NatCallback::ForeignCallbackServerAwaitsKey(facts)) {
 		theApp->serverlist->RecoverServerKeyUDP(server);
+		if (awaitsKey != nullptr) {
+			*awaitsKey = true;
+		}
 	}
 	return NatCallback::ServerTakesForeignCallback(facts) ? server : nullptr;
 }
@@ -919,7 +966,7 @@ void CServerConnect::StartWakeKeepalives()
 	m_holePunchKeepaliveBurst.Start(::GetTickCount64());
 }
 
-#ifdef AMULE_UTP_TRANSPORT
+#ifdef AMULE_NAT_TRAVERSAL
 void CServerConnect::ProcessPunchesAndWakes()
 {
 	const std::uint64_t now = ::GetTickCount64();
@@ -990,16 +1037,16 @@ void CServerConnect::TrySendLowIdHolePunchKeepalive()
 	if (server == nullptr) {
 		return;
 	}
-#ifdef AMULE_UTP_TRANSPORT
-	const bool lowIdHolePunchUtpAvailable = true;
+#ifdef AMULE_NAT_TRAVERSAL
+	const bool canDial = true;
 #else
-	const bool lowIdHolePunchUtpAvailable = false;
+	const bool canDial = false;
 #endif
 	const NatServerHolePunch::KeepaliveFacts facts{ IsConnected(),
 		server->SupportsLowIdHolePunch(),
 		::IsLowID(GetClientID()),
 		thePrefs::GetEffectiveUDPPort(),
-		lowIdHolePunchUtpAvailable,
+		canDial,
 		IsWakeKeepaliveActive() };
 	if (!NatServerHolePunch::ShouldSendKeepalive(facts)) {
 		return;
@@ -1024,7 +1071,8 @@ void CServerConnect::TrySendLowIdHolePunchKeepalive()
 		thePrefs::IsServerCryptLayerUDPEnabled(),
 		serverListEntry != nullptr ? serverListEntry->GetServerKeyUDP() : 0,
 		serverListEntry != nullptr && serverListEntry->SupportsObfuscationUDP(),
-		keepaliveProof };
+		keepaliveProof,
+		thePrefs::IsClientCryptLayerRequired() };
 	m_holePunchKeepaliveAwaitsServerKey = NatServerHolePunch::KeepaliveAwaitsServerKey(cryptFacts);
 	if (m_holePunchKeepaliveAwaitsServerKey) {
 		theApp->serverlist->RecoverServerKeyUDP(serverListEntry);
@@ -1036,6 +1084,14 @@ void CServerConnect::TrySendLowIdHolePunchKeepalive()
 				Uint32_16toStringIP_Port(server->GetIP(), obfuscationPort));
 		theStats::AddUpOverheadServer(theApp->clientudp->SendServerWayObfuscated(
 			packet, server->GetIP(), obfuscationPort, cryptFacts.serverKeyUdp));
+		return;
+	}
+	if (cryptFacts.obfuscationRequired) {
+		// One that awaits only the key goes once it arrives (RetryKeepaliveAwaitingServerKey()).
+		AddDebugLogLineN(logServer,
+			CFormat("Client UDP socket: OP_NATT_KEEPALIVE%s not sent, it cannot be obfuscated") %
+				form);
+		delete packet;
 		return;
 	}
 
