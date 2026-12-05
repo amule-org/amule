@@ -185,6 +185,7 @@ private:
 	static time_t m_bootstrap;
 	static time_t m_consolidate;
 	static time_t m_externPortLookup;
+	static time_t m_externPortKeepAlive;
 	static time_t m_lanModeCheck;
 	static bool m_running;
 	static bool m_lanMode;

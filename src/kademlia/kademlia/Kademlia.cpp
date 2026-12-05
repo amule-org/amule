@@ -78,11 +78,33 @@ time_t CKademlia::m_nextFindBuddy;
 time_t CKademlia::m_bootstrap;
 time_t CKademlia::m_consolidate;
 time_t CKademlia::m_externPortLookup;
+time_t CKademlia::m_externPortKeepAlive;
 time_t CKademlia::m_lanModeCheck = 0;
 bool CKademlia::m_running = false;
 bool CKademlia::m_lanMode = false;
 ContactList CKademlia::s_bootstrapList;
 std::list<uint32_t> CKademlia::m_statsEstUsersProbes;
+
+namespace
+{
+// Its KADEMLIA2_PONG names the port the contact saw us at.
+void RequestExternalPort()
+{
+	CContact *contact = CKademlia::GetRoutingZone()->GetRandomContact(3, 6);
+	if (contact == nullptr) {
+		AddDebugLogLineN(logKadPrefs, "No valid client for requesting external port available");
+		return;
+	}
+	AddDebugLogLineN(
+		logKadPrefs, "Requesting our external port from " + KadIPToString(contact->GetIPAddress()));
+	DebugSend(Kad2Ping, contact->GetIPAddress(), contact->GetUDPPort());
+	CKademlia::GetUDPListener()->SendNullPacket(KADEMLIA2_PING,
+		contact->GetIPAddress(),
+		contact->GetUDPPort(),
+		contact->GetUDPKey(),
+		&contact->GetClientID());
+}
+} // namespace
 
 void CKademlia::Start(CPrefs *prefs)
 {
@@ -113,6 +135,7 @@ void CKademlia::Start(CPrefs *prefs)
 	m_nextFindBuddy = time(NULL) + (MIN2S(5));
 	m_consolidate = time(NULL) + (MIN2S(45));
 	m_externPortLookup = time(NULL);
+	m_externPortKeepAlive = time(nullptr);
 	m_bootstrap = 0;
 	srand((uint32_t)time(NULL));
 	instance = new CKademlia();
@@ -207,26 +230,20 @@ void CKademlia::Process()
 		m_nextFindBuddy = BuddySearchRetrySeconds + now;
 	}
 
-	if (m_externPortLookup <= now && CUDPFirewallTester::IsFWCheckUDPRunning() &&
-		GetPrefs()->FindExternKadPort(false)) {
-		// If our UDP firewallcheck is running and we don't know our external port, we send a request
-		// every 15 seconds
-		CContact *contact = GetRoutingZone()->GetRandomContact(3, 6);
-		if (contact != NULL) {
-			AddDebugLogLineN(logKadPrefs,
-				"Requesting our external port from " +
-					KadIPToString(contact->GetIPAddress()));
-			DebugSend(Kad2Ping, contact->GetIPAddress(), contact->GetUDPPort());
-			GetUDPListener()->SendNullPacket(KADEMLIA2_PING,
-				contact->GetIPAddress(),
-				contact->GetUDPPort(),
-				contact->GetUDPKey(),
-				&contact->GetClientID());
-		} else {
-			AddDebugLogLineN(
-				logKadPrefs, "No valid client for requesting external port available");
-		}
+	const bool measuringExternPort = GetPrefs()->FindExternKadPort(false);
+	if (m_externPortLookup <= now && measuringExternPort &&
+		(CUDPFirewallTester::IsFWCheckUDPRunning() || GetPrefs()->GetVerifiedExternKadPort() != 0)) {
+		// While we measure our external port, for the UDP firewall check or because our NAT
+		// moved it, we send a request every 15 seconds
+		RequestExternalPort();
 		m_externPortLookup = 15 + now;
+	}
+	if (m_externPortKeepAlive <= now && !measuringExternPort &&
+		GetPrefs()->GetVerifiedExternKadPort() != 0) {
+		// A NAT may drop a mapping after 2 minutes of quiet (RFC 4787). A ping a minute keeps
+		// the outside port peers are told, and its pong checks it.
+		RequestExternalPort();
+		m_externPortKeepAlive = MIN2S(1) + now;
 	}
 
 	for (EventMap::const_iterator it = m_events.begin(); it != m_events.end(); ++it) {

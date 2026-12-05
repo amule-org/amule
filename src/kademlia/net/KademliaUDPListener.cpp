@@ -1940,17 +1940,15 @@ void CKademliaUDPListener::Process2Pong(const uint8_t *packetData, uint32_t lenP
 		return; // we do not actually care for its other content
 	}
 
-	if (CKademlia::GetPrefs()->FindExternKadPort(false)) {
-		// The reported port does not always have to be our true external port, especially
-		// if we used our internal port and communicated with the client recently -- some
-		// routers remember that and assign the internal port as source. Not a problem,
-		// since we prefer internal ports anyway. May want reviewing in later versions when
-		// more data is available.
-		CKademlia::GetPrefs()->SetExternKadPort(PeekUInt16(packetData), ip);
-
-		if (CUDPFirewallTester::IsFWCheckUDPRunning()) {
-			CUDPFirewallTester::QueryNextClient();
-		}
+	const bool measuring = CKademlia::GetPrefs()->FindExternKadPort(false);
+	// The reported port does not always have to be our true external port, especially
+	// if we used our internal port and communicated with the client recently -- some
+	// routers remember that and assign the internal port as source. Not a problem,
+	// since we prefer internal ports anyway. May want reviewing in later versions when
+	// more data is available.
+	CKademlia::GetPrefs()->SetExternKadPort(PeekUInt16(packetData), ip);
+	if (measuring && CUDPFirewallTester::IsFWCheckUDPRunning()) {
+		CUDPFirewallTester::QueryNextClient();
 	}
 	theApp->ShowConnectionState();
 }

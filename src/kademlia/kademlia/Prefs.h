@@ -39,13 +39,13 @@ there client on the eMule forum..
 #ifndef PREFS_H
 #define PREFS_H
 
+#include "ExternKadPort.h"   // Needed for CExternKadPort
 #include "FirewallRecheck.h" // Needed for CFirewallRecheck
 #include "PublicIPVote.h"    // Needed for CPublicIPVote
 #include "../utils/UInt128.h"
 #include "../../Preferences.h"
 #include <protocol/kad/Constants.h>
 #include <time.h>
-#include <vector>
 
 ////////////////////////////////////////
 namespace Kademlia
@@ -120,12 +120,17 @@ public:
 	bool GetUseExternKadPort() const;
 	void SetUseExternKadPort(bool val) noexcept { m_useExternKadPort = val; }
 
-	uint16_t GetExternalKadPort() const noexcept { return m_externKadPort; }
+	uint16_t GetExternalKadPort() const noexcept { return m_externKadPort.Get(); }
 	uint16_t GetInternKadPort() const noexcept { return thePrefs::GetUDPPort(); }
+	//! The outside port peers reach us at: Kad has had contact, its UDP check is done, and it
+	//! uses that port. 0 otherwise.
+	uint16_t GetVerifiedExternKadPort() const;
+	//! A contact's KADEMLIA2_PONG: it measures the port, or checks the one we use.
 	void SetExternKadPort(uint16_t port, uint32_t fromIP);
 	bool FindExternKadPort(bool reset = false);
 	//! The nodes asked saw our UDP at different ports, so none was taken.
-	bool ExternKadPortsDisagree() const;
+	bool ExternKadPortsDisagree() const noexcept { return m_externKadPort.PortsDisagree(); }
+	bool IsExternKadPortFresh(uint64_t now) const noexcept { return m_externKadPort.IsFresh(now); }
 
 	static uint8_t GetMyConnectOptions(bool encryption = true, bool callback = true);
 	static uint32_t GetUDPVerifyKey(uint32_t targetIP);
@@ -165,9 +170,7 @@ private:
 	bool m_Publish;
 	bool m_findBuddy;
 	bool m_useExternKadPort;
-	uint16_t m_externKadPort;
-	std::vector<uint32_t> m_externPortIPs;
-	std::vector<uint16_t> m_externPorts;
+	CExternKadPort m_externKadPort;
 
 	// Statistics
 	uint32_t m_statsUDPOpenNodes;

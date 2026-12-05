@@ -1301,7 +1301,12 @@ says. Before this, a firewalled aMule did not try such a source at all.
   ModderMule/emule-qt#265 can follow it; the hint is 2 (QUIC) when we serve
   QUIC, else 1 (uTP). The UDP port is the one peers see us from
   (`ExternalUdpPortForPeers()`: Kad's verified port, else our server's view),
-  else the configured one. When Kad's nodes saw different ports, our NAT maps
+  else the configured one. While Kad uses an outside port, it sends a `0x60`
+  (`KADEMLIA2_PING`) to a random contact every minute: that holds the mapping
+  of a NAT that drops a quiet one after 2 minutes, and the `0x61`
+  (`KADEMLIA2_PONG`) names the port the contact saw. Another port starts a new
+  measurement, and Kad's port counts only for 5 minutes after the last answer
+  that confirmed it. When Kad's nodes saw different ports, our NAT maps
   a port per destination and we name the configured one, even if our server
   saw a port. eMuleAI punches and sweeps the endpoint we name as well as the
   one its buddy saw: a configured port our NAT does not use makes it send last

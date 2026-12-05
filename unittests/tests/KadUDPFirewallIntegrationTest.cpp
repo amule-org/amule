@@ -109,7 +109,9 @@ void CKademlia::Stop()
 CPrefs::CPrefs()
 {
 	m_lastContact = time(nullptr);
-	m_externKadPort = externalPort;
+	// Two contacts agree on it: measured.
+	m_externKadPort.Answer(externalPort, 1, 0);
+	m_externKadPort.Answer(externalPort, 2, 0);
 	m_useExternKadPort = true;
 }
 CPrefs::~CPrefs() = default;
