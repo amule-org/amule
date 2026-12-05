@@ -12,7 +12,7 @@ if (NOT NGTCP2_FOUND)
 	message (FATAL_ERROR
 		"QUIC needs ngtcp2 1.0 or newer with its GnuTLS crypto library "
 		"(libngtcp2_crypto_gnutls), and GnuTLS, found through pkg-config. Install them "
-		"(Debian and Ubuntu: libngtcp2-crypto-gnutls-dev and libgnutls28-dev), or "
+		"(Debian and Ubuntu: libngtcp2-dev, libngtcp2-crypto-gnutls-dev and libgnutls28-dev), or "
 		"configure with -DENABLE_QUIC=NO to build without QUIC.")
 endif()
 

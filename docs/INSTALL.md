@@ -16,10 +16,12 @@ following packages:
 | GnuTLS    | 3.7.2           | for QUIC                          |
 
 QUIC is on by default, so configure fails without ngtcp2 and GnuTLS. Debian 13
-packages them as `libngtcp2-crypto-gnutls-dev` and `libgnutls28-dev`. Ubuntu
-24.04 packages only ngtcp2 0.12: build ngtcp2 from its release tarball, as
-`.github/actions/ngtcp2` does, or configure with `-DENABLE_QUIC=NO` to build
-without QUIC. NAT traversal then runs over uTP alone.
+and Ubuntu 26.04 package them as `libngtcp2-dev`, `libngtcp2-crypto-gnutls-dev`
+and `libgnutls28-dev`. Install all three: the crypto library package does not
+pull in `libngtcp2-dev`. Ubuntu 24.04 packages only ngtcp2 0.12: build ngtcp2
+from its release tarball, as `.github/actions/ngtcp2` does, or configure with
+`-DENABLE_QUIC=NO` to build without QUIC. NAT traversal then runs over uTP
+alone.
 
 To use a separate Boost installation, pass
 `-DBoost_DIR=/path/to/boost/lib/cmake/Boost-<version>`. Use a fresh build
