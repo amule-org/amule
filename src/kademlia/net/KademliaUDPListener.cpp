@@ -1941,11 +1941,9 @@ void CKademliaUDPListener::Process2Pong(const uint8_t *packetData, uint32_t lenP
 	}
 
 	const bool measuring = CKademlia::GetPrefs()->FindExternKadPort(false);
-	// The reported port does not always have to be our true external port, especially
-	// if we used our internal port and communicated with the client recently -- some
-	// routers remember that and assign the internal port as source. Not a problem,
-	// since we prefer internal ports anyway. May want reviewing in later versions when
-	// more data is available.
+	// A contact can see another port than the others: some routers keep the internal port
+	// for a destination they saw recently. Outside a measurement, that answer starts a new
+	// one, and the port changes only when two answers agree.
 	CKademlia::GetPrefs()->SetExternKadPort(PeekUInt16(packetData), ip);
 	if (measuring && CUDPFirewallTester::IsFWCheckUDPRunning()) {
 		CUDPFirewallTester::QueryNextClient();
