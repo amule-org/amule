@@ -293,6 +293,9 @@ TEST(NatSourceEcho, ANamedIpEndsAfterItsIdleTimeAndADecodeExtendsIt)
 	CSenderKeyIps named(4, 1000);
 	named.Set(kPeer, kUdp, 0);
 	ASSERT_TRUE(named.Lookup(kPeer, 900).has_value());
+	ASSERT_FALSE(named.Lookup(kPeer, 1000).has_value());
+	named.Set(kPeer, kUdp, 0);
+	ASSERT_TRUE(named.Lookup(kPeer, 900).has_value());
 	named.Decoded(kPeer, 900);
 	ASSERT_TRUE(named.Lookup(kPeer, 1800).has_value());
 	ASSERT_FALSE(named.Lookup(kPeer, 1900).has_value());
