@@ -764,7 +764,11 @@ void CKeyEntry::ReCalculateTrustValue()
 
 	m_lastTrustValueCalc = ::GetTickCount64();
 	m_trustValue = 0;
-	wxASSERT(!m_publishingIPs->empty());
+	// Nobody currently vouches for the entry, so its trust stays at zero. Such an entry must not
+	// bring the daemon down: it is dropped on load and on expiry, but never assert on one.
+	if (m_publishingIPs->empty()) {
+		return;
+	}
 	for (PublishingIPList::iterator it = m_publishingIPs->begin(); it != m_publishingIPs->end(); ++it) {
 		sPublishingIP curEntry = *it;
 		uint32_t count = 0;

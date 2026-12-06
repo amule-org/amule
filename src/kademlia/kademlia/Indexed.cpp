@@ -309,6 +309,11 @@ void CIndexed::ReadKeywordEntry(CFile &file,
 			tag.release();
 		}
 	}
+	// An earlier session could save an entry whose publishers had all expired; it cannot be
+	// ranked or answered with, so it is not worth keeping.
+	if (entry->m_publishingIPs != nullptr && entry->m_publishingIPs->empty()) {
+		return;
+	}
 	uint8_t load;
 	if (AddKeyword(keyID, sourceID, entry.get(), load)) {
 		entry.release();
@@ -625,6 +630,14 @@ void CIndexed::Expire(time_t tNow)
 					wxFAIL;
 				} else {
 					currName->CleanUpTrackedPublishers(); // intern cleanup
+					// With every publisher expired nothing vouches for the entry any more,
+					// and it must not be written back to disk in that state.
+					if (currName->m_publishingIPs != nullptr && currName->m_publishingIPs->empty()) {
+						k_Removed++;
+						itEntry = currSource->entryList.erase(itEntry);
+						delete currName;
+						continue;
+					}
 				}
 				++itEntry;
 			}

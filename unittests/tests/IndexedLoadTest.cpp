@@ -65,7 +65,29 @@ public:
 		m_publishingIPs->push_back({ 0x01020304, time(nullptr), CKadAICHHashList::INVALID_INDEX });
 		AdjustGlobalPublishTracking(0x01020304, true, "fixture");
 	}
+	void DropPublishers() { m_publishingIPs->clear(); }
+	void ExpirePublishers()
+	{
+		for (auto &publisher : *m_publishingIPs) {
+			publisher.m_lastPublish = time(nullptr) - KADEMLIAREPUBLISHTIMEK - 10;
+		}
+	}
 };
+static void WriteKeywordIndex(const wxString &path, DiskEntry &entry)
+{
+	CFile file(path + "key_index.dat", CFile::write);
+	file.WriteUInt32(4);
+	file.WriteUInt32(time(nullptr) + 3600);
+	file.WriteUInt128(CUInt128(1u));
+	file.WriteUInt32(1);
+	file.WriteUInt128(CUInt128(2u));
+	file.WriteUInt32(1);
+	file.WriteUInt128(CUInt128(3u));
+	file.WriteUInt32(1);
+	file.WriteUInt32(time(nullptr) + 3600);
+	entry.WritePublishTrackingDataToFile(&file, true);
+	entry.WriteTagList(&file);
+}
 TEST(IndexedLoad, KeywordVersionsThreeAndFourRoundTrip)
 {
 	const bool old = CPreferences::GetKadProtocol10();
@@ -111,6 +133,34 @@ TEST(IndexedLoad, KeywordVersionsThreeAndFourRoundTrip)
 		}
 	}
 	CPreferences::SetKadProtocol10(old);
+}
+TEST(IndexedLoad, KeywordEntryWithoutPublishersIsDroppedOnLoad)
+{
+	TempIndex temp;
+	{
+		DiskEntry entry;
+		entry.DropPublishers();
+		WriteKeywordIndex(temp.path, entry);
+	}
+	CIndexed index(temp.path, CUInt128(1u));
+	ASSERT_TRUE(WaitForLoad(index));
+	ASSERT_EQUALS(0u, index.m_totalIndexKeyword);
+	ASSERT_EQUALS(size_t(0), index.GetFileKeyCount());
+}
+TEST(IndexedLoad, ExpiredPublishersRemoveTheKeywordEntry)
+{
+	TempIndex temp;
+	{
+		DiskEntry entry;
+		entry.ExpirePublishers();
+		WriteKeywordIndex(temp.path, entry);
+	}
+	CIndexed index(temp.path, CUInt128(1u));
+	ASSERT_TRUE(WaitForLoad(index));
+	ASSERT_EQUALS(1u, index.m_totalIndexKeyword);
+	index.Expire(time(nullptr));
+	ASSERT_EQUALS(0u, index.m_totalIndexKeyword);
+	ASSERT_EQUALS(size_t(0), index.GetFileKeyCount());
 }
 TEST(IndexedLoad, SourcesAndLoadEntriesAreAdopted)
 {
