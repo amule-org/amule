@@ -4,12 +4,17 @@
 """A hello ends a NAT-T dial: the client that holds the stream is an ordinary one from then on.
 
 A fake ed2k-server gives one daemon a LowID and names a scripted peer to it, which the daemon dials.
-Seven cases, by what starts the dial and which stream brings the peer's OP_HELLO:
+Eight cases, by what starts the dial and which stream brings the peer's OP_HELLO:
 
 - hole_punch: a 0x61 (OP_LOWID_HOLEPUNCH_INFO), and the peer's punch back. The daemon dials over
   uTP. The peer leaves the dial's SYN unanswered and opens its own uTP stream from another UDP port.
   The dial is still in its handshake, so its client takes the peer's stream.
 - hello_on_dial: as hole_punch, but the peer accepts the dial and sends OP_HELLO on it.
+- source_hello_on_dial: the server lists the peer as the LowID source of a file the daemon
+  downloads, and answers the daemon's 0x60 (OP_LOWID_HOLEPUNCH_REQUEST) with the 0x61. The peer
+  accepts the dial and sends OP_HELLO on it first, with its LowID and server, then answers the
+  daemon's hello, as eMuleAI does. The dial's client is listed under the peer's address and hash, so
+  the hello must not match it: the stream goes to the source, which asks for the file on it.
 - nat_callback: a 0x37 (OP_NAT_CALLBACKREQUESTED), and the peer's own stream as in hole_punch.
 - syn_winner: a 0x37 (OP_NAT_CALLBACKREQUESTED) with no requester ID. The peer sends its own SYN
   from the port the daemon dials. The server gave the daemon a public IP above the peer's, so the
@@ -57,8 +62,8 @@ from NatTFallbackIntegrationTest import CAP_UTP, CAPS, CAPS_ACK, CAPS_MAGIC, OBF
 from UtpWire import (FRAME_QUIC, NATT_FRAME, ST_DATA, ST_RESET, ST_STATE, ST_SYN, ack_of, framed,
                      parse, utp_packet, utp_syn)
 
-CASES = ('hole_punch', 'hello_on_dial', 'nat_callback', 'syn_winner', 'syn_winner_requester',
-         'syn_winner_hash', 'quic_dial')
+CASES = ('hole_punch', 'hello_on_dial', 'source_hello_on_dial', 'nat_callback', 'syn_winner',
+         'syn_winner_requester', 'syn_winner_hash', 'quic_dial')
 NAT_CALLBACK_CASES = ('nat_callback', 'syn_winner', 'syn_winner_requester', 'syn_winner_hash')
 CAP_QUIC = 0x40
 LOWID = 0x1001
@@ -67,6 +72,9 @@ PUNCH = bytes([0xC5, 0xA1])
 OP_HELLO = 0x01
 OP_HELLOANSWER = 0x4C
 OP_MESSAGE = 0x4E
+OP_REQUESTFILENAME = 0x58
+# Odd, and under one part.
+SOURCE_SIZE = 300_007
 ROUTE_DIAL = 1
 # kDialBackDelayMs, and some margin.
 DIAL_S = 10
@@ -80,9 +88,26 @@ class Server(NatCallbackServer):
 
     ID_FLAGS = NatCallbackServer.ID_FLAGS | SRV_TCPFLG_LOWID_HOLEPUNCH
     public_ip = None
+    # The scripted peer, when the server lists it as a source.
+    source = None
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.punched = threading.Event()
 
     def reported_ip(self, session):
         return self.public_ip or session.ip
+
+    def other(self, session):
+        return self.source or super().other(session)
+
+    def punch(self, requester, target_id, udp_port):
+        if self.source is None or target_id != self.source.lowid:
+            super().punch(requester, target_id, udp_port)
+            return
+        requester.udp_port = udp_port
+        requester.send(OP_LOWID_HOLEPUNCH_INFO, self.info(self.source, requester))
+        self.punched.set()
 
 
 class Endpoint:
@@ -193,14 +218,20 @@ class Peer:
         self.crypt = 0
         self.announce_udp = False
         self.announce_lowid = False
+        # The server the hello names, (IP, port), or None.
+        self.server = None
 
     def hello(self):
         # The hello's ID field: a LowID, or the IP for a HighID.
         user_id = self.ip
         if self.announce_lowid:
             user_id = socket.inet_ntoa(struct.pack('<I', self.lowid))
-        return hello(b'peer', user_id, self.tcp_port, user_hash=self.hash,
+        body = hello(b'peer', user_id, self.tcp_port, user_hash=self.hash,
                      udp_port=self.udp_port if self.announce_udp else None)
+        if self.server:
+            # It ends with the server's IP and port.
+            body = body[:-6] + socket.inet_aton(self.server[0]) + struct.pack('<H', self.server[1])
+        return body
 
     def close(self):
         for sock in (self.main.sock, self.own.sock, self.listener):
@@ -331,6 +362,9 @@ def drive(binary, address, case):
         node = Node(Path(directory) / 'a', address, 1001, transport, 0, OBFUSCATION_OFF)
         server = Server(address, {node.ports[1]: LOWID}, 'tcp')
         stack.callback(server.close)
+        if case == 'source_hello_on_dial':
+            # The hole punch alone, so the daemon asks the server to punch its LowID source.
+            server.ID_FLAGS = PunchServer.ID_FLAGS
         peer = Peer(address)
         stack.callback(peer.close)
         if case.startswith('syn_winner'):
@@ -351,7 +385,17 @@ def drive(binary, address, case):
                 session = server.sessions[LOWID]
             session.udp_port = session.udp_port or node.ports[2]
             daemon = (address, node.ports[2])
-            if case in NAT_CALLBACK_CASES:
+            if case == 'source_hello_on_dial':
+                peer.announce_lowid = True
+                peer.server = (address, server.port)
+                server.source = peer
+                link = f'ed2k://|file|source.bin|{SOURCE_SIZE}|{os.urandom(16).hex()}|/'
+                assert node.ec.call(C['EC_OP_ADD_LINK'], [
+                    string(C['EC_TAG_STRING'], link)])[0] == C['EC_OP_NOOP']
+                assert server.punched.wait(30), 'no 0x60 (OP_LOWID_HOLEPUNCH_REQUEST)'
+                time.sleep(1.0)
+                peer.main.sock.sendto(PUNCH, daemon)
+            elif case in NAT_CALLBACK_CASES:
                 if case.startswith('syn_winner'):
                     chat_by_address(node, peer)
                 peer.announce_lowid = case == 'syn_winner_requester'
@@ -372,7 +416,7 @@ def drive(binary, address, case):
             else:
                 syn = peer.main.wait(lambda p: p[0] == ST_SYN, DIAL_S)
                 assert syn, 'the daemon did not dial the peer'
-            if case == 'hello_on_dial':
+            if case in ('hello_on_dial', 'source_hello_on_dial'):
                 stream = Stream.accept(peer.main, daemon, syn)
             elif case.startswith('syn_winner'):
                 stream = Stream.open(peer.main, daemon)
@@ -381,6 +425,12 @@ def drive(binary, address, case):
             stream.send(ST_DATA, packet(OP_HELLO, peer.hello()))
             assert stream.wait_packet(OP_HELLOANSWER, STEP_S), 'no OP_HELLOANSWER'
             wait('one connected client for the peer', lambda: len(connected(node, peer)) == 1)
+            if case == 'source_hello_on_dial':
+                stream.send(ST_DATA, packet(OP_HELLOANSWER, peer.hello()[1:]))
+                assert stream.wait_packet(OP_REQUESTFILENAME, STEP_S), 'no file request'
+                result['clients'] = len(clients(node, peer))
+                assert result['clients'] == 1, result
+                return result
             if case.startswith('syn_winner'):
                 kept = f'Simultaneous uTP open with {peer.ip}:{peer.udp_port}: '
                 assert any(kept in line and 'keeping the incoming stream' in line
