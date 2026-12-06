@@ -3824,7 +3824,8 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			# A hello ends a NAT-T dial, whichever stream brings it.
 			if (ENABLE_UTP)
 				set (dial_ends
-					hole_punch hello_on_dial nat_callback syn_winner syn_winner_requester syn_winner_hash)
+					hole_punch hello_on_dial source_hello_on_dial nat_callback syn_winner
+					syn_winner_requester syn_winner_hash)
 				# Its QUIC dial would go on over uTP.
 				if (ENABLE_QUIC)
 					list (APPEND dial_ends quic_dial)
@@ -4599,9 +4600,10 @@ foreach (long_test IN ITEMS
 		set_tests_properties (${long_test_name} PROPERTIES COST ${long_test_seconds})
 	endif ()
 endforeach ()
-# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 545 s
+# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 553 s
 # in all, so each one's COST is the time left in that chain from its start: the chain starts first.
 foreach (chain_test IN ITEMS
+	NatTDialEndIntegrationTest-source_hello_on_dial:551
 	NatTDialEndIntegrationTest-syn_winner_hash:543
 	NatTDialEndIntegrationTest-syn_winner_requester:532
 	NatTDialEndIntegrationTest-quic_dial:521

@@ -560,17 +560,19 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 			return false;
 		}
 
+		bool dialEnded = false;
 #ifdef AMULE_NAT_TRAVERSAL
 		// A hello on our dial's own stream ends the dial, as OP_HELLOANSWER does.
-		m_client->EndNatTDialOnHello(m_client->GetUserIDHybrid());
+		dialEnded = m_client->EndNatTDialOnHello(m_client->GetUserIDHybrid());
 #endif
 		wxASSERT(m_client);
 
 		// If we already know this client the socket is attached to the known one, the new
 		// client is deleted and m_client points at the known one; otherwise the freshly
-		// constructed one is kept.
+		// constructed one is kept. A dial's client is listed under the peer's address and
+		// hash: it must not match itself, or the stream never reaches the source.
 		bool senderDiscarded = false;
-		if (theApp->clientlist->AttachToAlreadyKnown(&m_client, this, &senderDiscarded)) {
+		if (theApp->clientlist->AttachToAlreadyKnown(&m_client, this, &senderDiscarded, dialEnded)) {
 			if (senderDiscarded) {
 				// Simultaneous uTP dials, and the tie-break kept the other
 				// socket. This one is detached and on its way out.
