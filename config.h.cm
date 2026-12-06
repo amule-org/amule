@@ -160,6 +160,9 @@
 /* Define if you have the <unistd.h> header file. */
 #cmakedefine HAVE_UNISTD_H 1
 
+/* Define if you have the `uselocale' function. */
+#cmakedefine HAVE_USELOCALE
+
 /* Name of package */
 #cmakedefine PACKAGE "${PACKAGE}"
 

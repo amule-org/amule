@@ -533,6 +533,10 @@ if ((BUILD_MONOLITHIC OR BUILD_REMOTEGUI) AND CMAKE_SYSTEM_NAME STREQUAL "Linux"
 	endif()
 endif()
 
+# CCtypeAsciiScope switches LC_CTYPE per thread where libc can.
+include (CheckSymbolExists)
+check_symbol_exists (uselocale "locale.h" HAVE_USELOCALE)
+
 configure_file (
 	config.h.cm
 	config.h
