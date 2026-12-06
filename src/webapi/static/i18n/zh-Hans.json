@@ -79,5 +79,10 @@
   "networks_server_remove": "移除",
   "search_empty": "这里啥都没有。",
   "about_website": "网站",
-  "about_daemon_disconnected": "未连接"
+  "about_daemon_disconnected": "未连接",
+  "app_nav_preferences": "偏好设置",
+  "app_menu": "菜单",
+  "app_menu_alert": "菜单，有新的通知",
+  "about_daemon_version": "守护进程版本",
+  "app_nav_stats": "统计数据"
 }
