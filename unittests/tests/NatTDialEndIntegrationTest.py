@@ -11,10 +11,11 @@ Eight cases, by what starts the dial and which stream brings the peer's OP_HELLO
   The dial is still in its handshake, so its client takes the peer's stream.
 - hello_on_dial: as hole_punch, but the peer accepts the dial and sends OP_HELLO on it.
 - source_hello_on_dial: the server lists the peer as the LowID source of a file the daemon
-  downloads, and answers the daemon's 0x60 (OP_LOWID_HOLEPUNCH_REQUEST) with the 0x61. The peer
-  accepts the dial and sends OP_HELLO on it first, with its LowID and server, then answers the
-  daemon's hello, as eMuleAI does. The dial's client is listed under the peer's address and hash, so
-  the hello must not match it: the stream goes to the source, which asks for the file on it.
+  downloads, and answers the daemon's 0x60 (OP_LOWID_HOLEPUNCH_REQUEST) with the 0x61
+  (OP_LOWID_HOLEPUNCH_INFO). The peer accepts the dial and sends OP_HELLO on it first, with its
+  LowID and server, then answers the daemon's hello, as eMuleAI does. The dial's client is listed
+  under the peer's address and hash, so the hello must not match it: the stream goes to the source,
+  which asks for the file on it.
 - nat_callback: a 0x37 (OP_NAT_CALLBACKREQUESTED), and the peer's own stream as in hole_punch.
 - syn_winner: a 0x37 (OP_NAT_CALLBACKREQUESTED) with no requester ID. The peer sends its own SYN
   from the port the daemon dials. The server gave the daemon a public IP above the peer's, so the
@@ -73,7 +74,7 @@ OP_HELLO = 0x01
 OP_HELLOANSWER = 0x4C
 OP_MESSAGE = 0x4E
 OP_REQUESTFILENAME = 0x58
-# Odd, and under one part.
+# Under one part, so no hashset is asked for.
 SOURCE_SIZE = 300_007
 ROUTE_DIAL = 1
 # kDialBackDelayMs, and some margin.
