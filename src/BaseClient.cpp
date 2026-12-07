@@ -2228,14 +2228,14 @@ bool CUpDownClient::TrySendLowIdHolePunchRequest()
 			admitted ? requests.TakeHeldRefusals(now) : requests.TakeRefusalReport(now)) {
 		if (admitted) {
 			AddDebugLogLineN(logServer,
-				CFormat("Server: %u OP_LOWID_HOLEPUNCH_REQUEST held back after the "
-					"last line, at %u a minute") %
+				CFormat("Server: %u tries of OP_LOWID_HOLEPUNCH_REQUEST held back since "
+					"the last line, at %u a minute") %
 					*held %
 					static_cast<unsigned>(NatServerHolePunch::kMaxRequestsPerWindow));
 		} else {
 			AddDebugLogLineN(logServer,
 				CFormat("Server: OP_LOWID_HOLEPUNCH_REQUEST for source %u held back, "
-					"our %u a minute spent (%u since the last line)") %
+					"our %u a minute spent (%u tries since the last line)") %
 					GetUserIDHybrid() %
 					static_cast<unsigned>(NatServerHolePunch::kMaxRequestsPerWindow) %
 					*held);

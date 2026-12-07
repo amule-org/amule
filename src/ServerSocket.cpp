@@ -109,14 +109,12 @@ void HandleLowIdHolePunchInfo(
 			if (admitted) {
 				AddDebugLogLineN(logServer,
 					CFormat("The server action limit dropped %u OP_LOWID_HOLEPUNCH_INFO "
-						"after "
-						"the last line") %
+						"after the last line") %
 						*dropped);
 			} else {
 				AddDebugLogLineN(logServer,
 					CFormat("Dropped OP_LOWID_HOLEPUNCH_INFO for %s: the server action "
-						"limit is "
-						"spent (%u dropped since the last line)") %
+						"limit is spent (%u dropped since the last line)") %
 						Uint32_16toStringIP_Port(peerIP, info.udpPort) % *dropped);
 			}
 		}
