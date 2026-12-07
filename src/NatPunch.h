@@ -107,9 +107,9 @@ private:
 constexpr std::uint64_t kActionWindowMs = 60'000;
 constexpr std::size_t kMaxActionsPerWindow = 20;
 
-// One budget for every punch and dial a rendezvous orders: a 0x61, a wake, a NAT callback forward,
-// a cross-server answer and a punch we answer. They are the same risk: someone else chooses our
-// next action.
+// One budget for every punch and dial a rendezvous orders: a 0x61 we did not ask for, a wake, a NAT
+// callback forward, a cross-server answer and a punch we answer. They are the same risk: someone
+// else chooses our next action. A 0x61 that answers our own 0x60 is bounded by the pending set.
 class ActionRateLimiter
 {
 public:
@@ -123,6 +123,19 @@ public:
 		return true;
 	}
 
+	//! After a refusal: how many to log now, this one included, at most once a window.
+	std::optional<std::uint32_t> TakeRefusalReport(std::uint64_t now)
+	{
+		++m_refused;
+		if (m_reportedAt && now >= *m_reportedAt && now - *m_reportedAt < kActionWindowMs) {
+			return std::nullopt;
+		}
+		m_reportedAt = now;
+		const std::uint32_t refused = m_refused;
+		m_refused = 0;
+		return refused;
+	}
+
 private:
 	void Evict(std::uint64_t now)
 	{
@@ -132,6 +145,8 @@ private:
 		}
 	}
 	std::deque<std::uint64_t> m_events;
+	std::uint32_t m_refused = 0;
+	std::optional<std::uint64_t> m_reportedAt;
 };
 
 // What a rendezvous told us about the peer, so a dial or a punch to it can be obfuscated from its

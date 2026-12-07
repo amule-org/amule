@@ -428,6 +428,16 @@ TEST(NatServerHolePunch, DuplicateInfoAndActionCapBoundServerDirectedTraffic)
 	ASSERT_TRUE(actions.Admit(kActionWindowMs));
 }
 
+// A refusal is logged at most once a window, with the refusals since the last line.
+TEST(NatServerHolePunch, ActionCapRefusalsAreReportedOnceAWindow)
+{
+	ActionRateLimiter actions;
+	ASSERT_EQUALS(std::uint32_t(1), actions.TakeRefusalReport(100).value_or(0));
+	ASSERT_FALSE(actions.TakeRefusalReport(200).has_value());
+	ASSERT_FALSE(actions.TakeRefusalReport(100 + kActionWindowMs - 1).has_value());
+	ASSERT_EQUALS(std::uint32_t(3), actions.TakeRefusalReport(100 + kActionWindowMs).value_or(0));
+}
+
 TEST(NatServerHolePunch, ANatCallbackForwardIsADuplicateOnlyWithTheSameRoutingTuple)
 {
 	RecentDuplicates<NatCallback::CallbackFailureKey> duplicates;

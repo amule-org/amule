@@ -3738,6 +3738,11 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					${CMAKE_CURRENT_SOURCE_DIR}/LowIdHolePunchFailIntegrationTest.py $<TARGET_FILE:amuled>
 			)
 			set_tests_properties (LowIdHolePunchFailIntegrationTest PROPERTIES LABELS "integration")
+			add_test (NAME LowIdHolePunchLimitIntegrationTest
+				COMMAND ${Python3_EXECUTABLE}
+					${CMAKE_CURRENT_SOURCE_DIR}/LowIdHolePunchLimitIntegrationTest.py $<TARGET_FILE:amuled>
+			)
+			set_tests_properties (LowIdHolePunchLimitIntegrationTest PROPERTIES LABELS "integration")
 			# Two daemons on a private IPv4 of this host; it skips without one.
 			set (crossed_dial_transports)
 			if (ENABLE_UTP)
@@ -4528,6 +4533,7 @@ foreach (ec_wire_test IN ITEMS
 	LoggerRuntimeIntegrationTest
 	LoggingFormatIntegrationTest
 	LowIdHolePunchFailIntegrationTest
+	LowIdHolePunchLimitIntegrationTest
 	MediaProbeUnavailableTest
 	MetricsIntegrationTest
 	NetworkPreferencesIntegrationTest

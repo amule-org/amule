@@ -92,15 +92,25 @@ void HandleLowIdHolePunchInfo(
 			CFormat("Ignored OP_LOWID_HOLEPUNCH_INFO endpoint %s") % Uint32toStringIP(peerIP));
 		return;
 	}
-	if (serverconnect->LowIdHolePunchDuplicates().Seen(info.userHash, now) ||
-		!serverconnect->RendezvousActionLimiter().Admit(now)) {
+	if (serverconnect->LowIdHolePunchDuplicates().Seen(info.userHash, now)) {
 		return;
 	}
-	serverconnect->LowIdHolePunchDuplicates().Record(info.userHash, now);
 	// Only a 0x61 naming a peer we asked about makes us its requester; any other, including a
 	// 25-byte one, leaves us the target, who punches and waits for the peer's stream.
 	const bool requester = info.peerId.has_value() &&
 			       serverconnect->LowIdHolePunchPendingRequests().Take(*info.peerId, now);
+	// The pending set already bounds the answers to our own 0x60; only the others spend the budget.
+	NatPunch::ActionRateLimiter &actions = serverconnect->RendezvousActionLimiter();
+	if (!requester && !actions.Admit(now)) {
+		if (const std::optional<std::uint32_t> dropped = actions.TakeRefusalReport(now)) {
+			AddDebugLogLineN(logServer,
+				CFormat("Dropped OP_LOWID_HOLEPUNCH_INFO for %s: the server action limit is "
+					"spent (%u dropped since the last line)") %
+					Uint32_16toStringIP_Port(peerIP, info.udpPort) % *dropped);
+		}
+		return;
+	}
+	serverconnect->LowIdHolePunchDuplicates().Record(info.userHash, now);
 	theApp->clientudp->NoteRendezvousAttempt(
 		NatPunch::RendezvousPath::ServerPunch, peerIP, &info.userHash);
 	// A 0x61 without the field means the server has no fresh view of our UDP, not an unchanged one.

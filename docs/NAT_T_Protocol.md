@@ -576,8 +576,10 @@ dropped:
   accepts it and the uTP dial is obfuscated from its SYN. Never write the `0x61` hash or address
   into a download source. The peer's `OP_HELLO` (or, for a dial of ours, its `OP_HELLOANSWER`)
   establishes identity, and the existing client-list matching attaches the stream to the LowID
-  source. Repeated `0x61` for the same hash are ignored for 10 s and server-directed actions are
-  limited to 20 per minute;
+  source. Repeated `0x61` for the same hash are ignored for 10 s. A `0x61` we did not ask for spends
+  one of the 20 server-directed actions a minute, and the drops past them are logged once a minute.
+  An answer to one of our own `0x60` spends none: the pending set already bounds those, 8 at a time
+  (`kMaxPendingRequests`);
 - receiving `OP_HOLEPUNCH` from a recently expected endpoint: accept it only once. The punch is
   matched by IP and UDP port, since a carrier NAT can put two peers behind one IP. A punch from
   another port is the peer's NAT moving the port, and matches only an IP with one expected
@@ -715,7 +717,7 @@ read its opcode, so both take an obfuscated punch.
   (`PunchScheduleSet::TakeDue()`). A refused sweep spends neither budget, and the schedule then
   punches only the given endpoint, once a step. Schedules start under each path's own limit: the
   server paths, the NAT callback among them, under the 20 actions a minute they share
-  (`ActionRateLimiter`), the Kad buddy's under `CServedRendezvousGate`, and our own rendezvous under
+  (`ActionRateLimiter`), except a `0x61` that answers our own `0x60`, the Kad buddy's under `CServedRendezvousGate`, and our own rendezvous under
   `CKadRendezvousRequests` (one attempt per source, then its cooldown). One schedule is at most
   about 80 datagrams, the holds only making it last longer, so the whole feature stays bounded
   whatever a server or a buddy says;
