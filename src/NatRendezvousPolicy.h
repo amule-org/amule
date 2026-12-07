@@ -473,6 +473,32 @@ public:
 		return target;
 	}
 
+	/**
+	 * A failure frame (OP_NATT_FRAME_FAILED) from @a ip:@a port naming @a id ends the attempt it
+	 * answers, which then cools down as a timed-out one. The buddy we sent the 0xA0 to names our
+	 * buddy ID; the target names its own hash, from any port at its address. Once the target has
+	 * punched, its punch is the better answer and the attempt goes on. Nullopt when none matches.
+	 */
+	std::optional<SKadRendezvousTarget> TakeFailure(
+		std::uint32_t ip, std::uint16_t port, const KadRendezvousHash &id, std::uint64_t now)
+	{
+		const auto match =
+			std::find_if(m_attempts.begin(), m_attempts.end(), [&](const SAttempt &attempt) {
+				const SKadRendezvousTarget &target = attempt.target;
+				const bool fromBuddy = !target.direct && target.buddyIP == ip &&
+						       target.buddyPort == port && target.buddyID == id;
+				const bool fromTarget = target.AtAddress(ip) && target.hash == id;
+				return !attempt.punched && (fromBuddy || fromTarget);
+			});
+		if (match == m_attempts.end() || now - match->startedAt >= kRequesterAttemptMs) {
+			return std::nullopt;
+		}
+		const SKadRendezvousTarget target = match->target;
+		m_attempts.erase(match);
+		Mark(target.hash, now + kRequesterCooldownMs);
+		return target;
+	}
+
 	std::size_t Size() const { return m_attempts.size(); }
 
 private:

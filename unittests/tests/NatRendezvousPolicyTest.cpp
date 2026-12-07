@@ -715,3 +715,43 @@ TEST(NatRendezvousPolicy, OnlyTheSendsAfterTheFirstAreRepeats)
 	}
 	ASSERT_TRUE(repeated);
 }
+
+// A failure frame ends the attempt it answers and cools the target down as a timeout would. The buddy
+// we asked names the buddy ID we sent; the target names its own hash, from any port at its address.
+TEST(NatRendezvousPolicy, AFailureFromTheBuddyOrTheTargetEndsTheAttempt)
+{
+	Requests requests;
+	ASSERT_TRUE(requests.Start(HintedTarget(), 1000));
+	// The buddy ID from another socket, the target's hash from the buddy, another ID from the buddy.
+	ASSERT_FALSE(requests.TakeFailure(kTargetIP, kTargetPort, HashOf(9), 1500).has_value());
+	ASSERT_FALSE(requests.TakeFailure(kBuddyIP, kBuddyPort + 1, HashOf(9), 1500).has_value());
+	ASSERT_FALSE(requests.TakeFailure(kBuddyIP, kBuddyPort, HashOf(8), 1500).has_value());
+
+	const auto ended = requests.TakeFailure(kBuddyIP, kBuddyPort, HashOf(9), 1500);
+	ASSERT_TRUE(ended.has_value());
+	ASSERT_TRUE(ended->hash == HashOf(1));
+	ASSERT_EQUALS(0u, requests.TakeDue(60000).size());
+	ASSERT_FALSE(requests.Start(HintedTarget(), 1500 + NatRendezvous::kRequesterCooldownMs - 1));
+	ASSERT_TRUE(requests.Start(HintedTarget(), 1500 + NatRendezvous::kRequesterCooldownMs));
+
+	Requests direct;
+	ASSERT_TRUE(direct.Start(DirectTarget(1), 1000));
+	ASSERT_FALSE(direct.TakeFailure(kTargetIP, kTargetPort, HashOf(2), 1500).has_value());
+	ASSERT_TRUE(direct.TakeFailure(kTargetIP, kTargetPort + 7, HashOf(1), 1500).has_value());
+}
+
+// A punch is the better answer: a failure after it, or after the attempt's time, changes nothing.
+TEST(NatRendezvousPolicy, AFailureAfterThePunchOrTheTimeoutChangesNothing)
+{
+	Requests requests;
+	ASSERT_TRUE(requests.Start(HintedTarget(), 1000));
+	ASSERT_TRUE(requests.TakePunch(kTargetIP, kTargetPort, 1200).has_value());
+	ASSERT_FALSE(requests.TakeFailure(kBuddyIP, kBuddyPort, HashOf(9), 1500).has_value());
+	ASSERT_FALSE(requests.TakeFailure(kTargetIP, kTargetPort, HashOf(1), 1500).has_value());
+
+	Requests late;
+	ASSERT_TRUE(late.Start(HintedTarget(), 1000));
+	ASSERT_FALSE(
+		late.TakeFailure(kBuddyIP, kBuddyPort, HashOf(9), 1000 + NatRendezvous::kRequesterAttemptMs)
+			.has_value());
+}

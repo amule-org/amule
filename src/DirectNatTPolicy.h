@@ -75,8 +75,8 @@ struct SServedStats
 };
 
 // natt.direct.requested: our own direct requests to type 6 sources. started ends as connected (a
-// verified hello) or timed_out; sent counts each request, punched the attempts the source punched
-// back, fallback_dials each dial without a punch.
+// verified hello), timed_out, or failed (the source sent OP_NATT_FRAME_FAILED); sent counts each
+// request, punched the attempts the source punched back, fallback_dials each dial without a punch.
 struct SRequestedStats
 {
 	std::uint64_t started = 0;
@@ -85,6 +85,7 @@ struct SRequestedStats
 	std::uint64_t fallbackDials = 0;
 	std::uint64_t connected = 0;
 	std::uint64_t timedOut = 0;
+	std::uint64_t failed = 0;
 };
 
 // Counts a request that declared NAT-T bits; a stock one is not part of this path.

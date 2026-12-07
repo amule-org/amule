@@ -3749,6 +3749,9 @@ TEST(Refresher, KadBuddyCountersAreParsedFromTheirContainer)
 		CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_CONNECTED, static_cast<std::uint32_t>(21)));
 	buddy.AddTag(
 		CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_TIMED_OUT, static_cast<std::uint32_t>(22)));
+	buddy.AddTag(CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_FAILED, static_cast<std::uint32_t>(23)));
+	buddy.AddTag(
+		CECTag(EC_TAG_KAD_BUDDY_OWN_REQUESTED_RENDEZVOUS_FAILED, static_cast<std::uint32_t>(24)));
 	resp.AddTag(buddy);
 
 	KadSnapshot out;
@@ -3782,6 +3785,8 @@ TEST(Refresher, KadBuddyCountersAreParsedFromTheirContainer)
 	ASSERT_EQUALS(std::uint64_t(20), out.natt_direct_requested.fallback_dials);
 	ASSERT_EQUALS(std::uint64_t(21), out.natt_direct_requested.connected);
 	ASSERT_EQUALS(std::uint64_t(22), out.natt_direct_requested.timed_out);
+	ASSERT_EQUALS(std::uint64_t(23), out.natt_direct_requested.failed);
+	ASSERT_EQUALS(std::uint64_t(24), out.buddy_own.requested_rendezvous.failed);
 	// A counter the daemon did not send reads as zero, not as garbage.
 	ASSERT_EQUALS(std::uint64_t(0), out.buddy_own.search_count);
 }

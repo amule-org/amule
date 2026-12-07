@@ -178,6 +178,9 @@ public:
 	//! A hint (0xAA) from @a ip, @a port: when it is the buddy of a target we asked for, the
 	//! target's endpoint moves to the hinted one, which we expect and punch (emule-qt#281).
 	void HandleEndpointHint(uint32 ip, uint16 port, const uint8_t *data, size_t size);
+	//! An OP_NATT_FRAME_FAILED from @a ip, @a port: when it answers one of our requester attempts,
+	//! that attempt ends now instead of timing out, and its punches stop.
+	void HandleNatTFailure(const uint8_t *payload, size_t length, uint32 ip, uint16 port);
 	//! Sends the punches and sweeps that have come due. Called from every OnCoreTimer tick.
 	void SendDuePunches(uint64 now);
 	//! Forgets the punches the server paths owe; the sweep budget is kept, so a server cannot buy
@@ -484,6 +487,8 @@ private:
 	CFrameLogThrottle m_utpMalformedFrameLog{ 60 * 1000 };
 	// Frames the uTP adapter refused as unproven, such as a reset that answers nothing we sent.
 	CFrameLogThrottle m_utpUnprovenFrameLog{ 60 * 1000 };
+	// Failure frames that answer no attempt of ours: a forged one costs a line a minute at most.
+	CFrameLogThrottle m_ignoredFailureLog{ 60 * 1000 };
 
 	/**
 	 * A NAT-T packet to a peer, taking ownership: obfuscated with @a cryptHash, the peer's user hash
@@ -501,6 +506,19 @@ private:
 		const NatRendezvous::EndpointHint &hint,
 		const std::optional<NatRendezvous::UserHash> &requesterCryptHash);
 	NatRendezvous::CSentEndpointHints m_sentEndpointHints;
+	//! Tells the requester at @a ip, @a port that its request naming @a id will not be served
+	//! (OP_NATT_FRAME_FAILED), keyed with @a requesterCryptHash. At most one per address every 3 s.
+	void SendNatTFailure(uint32 ip,
+		uint16 port,
+		const NatRendezvous::UserHash &id,
+		NatRendezvous::ENatTFailure reason,
+		const std::optional<NatRendezvous::UserHash> &requesterCryptHash);
+	//! As a buddy: SendNatTFailure() for a 0xA0 we do not forward, naming its serving buddy ID.
+	void SendRendezvousFailure(uint32 ip,
+		uint16 port,
+		const NatRendezvous::RendezvousEnvelope &rendezvous,
+		NatRendezvous::ENatTFailure reason);
+	NatRendezvous::CRequesterLimiter m_natTFailureLimiter;
 };
 
 #endif // CLIENTUDPSOCKET_H

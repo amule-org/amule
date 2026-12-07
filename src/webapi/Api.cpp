@@ -7167,6 +7167,7 @@ void WriteKadBuddyCounters(CJsonWriter &w, const webapi::KadSnapshot &k)
 		count("connected", o.requested_rendezvous.connected);
 		count("timed_out", o.requested_rendezvous.timed_out);
 		count("no_rendezvous", o.requested_rendezvous.no_rendezvous);
+		count("failed", o.requested_rendezvous.failed);
 		w.EndObject();
 		w.EndObject();
 	}
@@ -7204,6 +7205,7 @@ void WriteNattCounters(CJsonWriter &w, const webapi::KadSnapshot &k)
 	count("fallback_dials", r.fallback_dials);
 	count("connected", r.connected);
 	count("timed_out", r.timed_out);
+	count("failed", r.failed);
 	w.EndObject();
 	w.EndObject();
 	w.EndObject();
