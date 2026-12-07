@@ -267,10 +267,10 @@ public:
 	bool HasQuicPeerKey(uint32_t ip, uint16_t port);
 #endif
 #endif
-#ifdef ENABLE_NAT_TRAVERSAL
 	//! Whether a rendezvous may punch or dial this IPv4: what a server or peer names is checked
 	//! like any contact, against the LAN, the IP filter and our bans.
 	static bool IsRendezvousPeerAllowed(uint32 ip);
+#ifdef ENABLE_NAT_TRAVERSAL
 	//! Queues @a packet encrypted the server way, from this socket so the server sees the UDP port
 	//! peers must punch. Takes ownership; returns the bytes queued, for the caller's statistics.
 	uint32 SendServerWayObfuscated(CPacket *packet, uint32 serverIp, uint16 port, uint32 serverKeyUdp);

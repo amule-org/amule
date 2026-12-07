@@ -72,9 +72,7 @@
 #include "QuicCapsRequestLedger.h"
 #include "QuicCapabilityCache.h"
 #endif
-#if defined(AMULE_QUIC_TRANSPORT) || defined(ENABLE_NAT_TRAVERSAL)
 #include "IPFilter.h" // Needed for IsFiltered
-#endif
 #ifdef ENABLE_NAT_TRAVERSAL
 #include "NatCallback.h"        // Needed for IsServerWayDatagramFromOurServer, ParseForwardedCallback
 #include "NatCallbackLog.h"     // Needed for LogForwardedCallback
@@ -1449,7 +1447,7 @@ void CClientUDPSocket::SendNatTFailure(uint32 ip,
 	NatRendezvous::ENatTFailure reason,
 	const std::optional<NatRendezvous::UserHash> &requesterCryptHash)
 {
-	// The request's source can be forged. One frame per address every 3 s, smaller than the request.
+	// The request's source can be forged: one frame per address every 3 s.
 	if (!m_natTFailureLimiter.Admit(
 		    CNetworkAddress::FromIPv4NetworkOrderOrAbsent(ip), ::GetTickCount64())) {
 		return;
@@ -1558,11 +1556,15 @@ void CClientUDPSocket::HandleForwardedRendezvous(uint32 ip, uint16 udpPort, cons
 			CFormat("Dropped a rendezvous for %s: it declared NAT-T 0x%02x, we have 0x%02x") %
 				requester % NatRendezvous::RequesterTransports(decision.request) %
 				localTransports);
-		SendNatTFailure(ip,
-			udpPort,
-			OwnUserHash(),
-			NatRendezvous::ENatTFailure::NoSharedTransport,
-			ClientCryptHash(decision.request.requesterHash, decision.request.connectOptions));
+		// The buddy named this address; nothing from it reached us.
+		if (IsRendezvousPeerAllowed(ip)) {
+			SendNatTFailure(ip,
+				udpPort,
+				OwnUserHash(),
+				NatRendezvous::ENatTFailure::NoSharedTransport,
+				ClientCryptHash(
+					decision.request.requesterHash, decision.request.connectOptions));
+		}
 		return;
 	case NatRendezvous::EServedRendezvous::Punch:
 		break;
@@ -1630,13 +1632,13 @@ void CClientUDPSocket::HandleForwardedRendezvous(uint32 ip, uint16 udpPort, cons
 #endif
 }
 
-#ifdef ENABLE_NAT_TRAVERSAL
 bool CClientUDPSocket::IsRendezvousPeerAllowed(uint32 ip)
 {
 	return IsGoodIP(ip, thePrefs::FilterLanIPs()) && !theApp->ipfilter->IsFiltered(ip) &&
 	       !theApp->clientlist->IsBannedClient(CNetworkAddress::FromIPv4NetworkOrderOrAbsent(ip));
 }
 
+#ifdef ENABLE_NAT_TRAVERSAL
 #ifdef AMULE_NAT_TRAVERSAL
 void CClientUDPSocket::StartPunchSchedule(const NatPunch::IPv4 &peerIP,
 	uint16 udpPort,
@@ -1819,21 +1821,16 @@ void CClientUDPSocket::TickKadRendezvous(uint64 now)
 				break;
 			}
 			const uint8_t localTransports = ServedNatTTransports();
-			const std::vector<std::uint8_t> envelope = NatRendezvous::BuildRendezvousEnvelope(
-				target.buddyID,
-				[] {
-					NatRendezvous::UserHash hash{};
-					std::copy_n(
-						thePrefs::GetUserHash().GetHash(), hash.size(), hash.begin());
-					return hash;
-				}(),
-				NatRendezvous::RequesterConnectOptions(
-					Kademlia::CPrefs::GetMyConnectOptions(), localTransports),
-				target.fileHash,
-				theApp->GetPublicIP(),
-				NatRendezvous::RequesterUdpPort(
-					ExternalUdpPortForPeers(now), thePrefs::GetEffectiveUDPPort()),
-				NatRendezvous::RequesterTransportHint(localTransports));
+			const std::vector<std::uint8_t> envelope =
+				NatRendezvous::BuildRendezvousEnvelope(target.buddyID,
+					OwnUserHash(),
+					NatRendezvous::RequesterConnectOptions(
+						Kademlia::CPrefs::GetMyConnectOptions(), localTransports),
+					target.fileHash,
+					theApp->GetPublicIP(),
+					NatRendezvous::RequesterUdpPort(ExternalUdpPortForPeers(now),
+						thePrefs::GetEffectiveUDPPort()),
+					NatRendezvous::RequesterTransportHint(localTransports));
 			CMemFile data(envelope.data(), envelope.size());
 			CPacket *packet = new CPacket(data, OP_EMULEPROT, OP_REASKCALLBACKUDP);
 			AddDebugLogLineN(logClientUDP,
@@ -1882,9 +1879,11 @@ void CClientUDPSocket::HandleNatTFailure(const uint8_t *payload, size_t length, 
 {
 	const uint64 now = ::GetTickCount64();
 	const auto failure = NatRendezvous::ParseNatTFailure(payload, length);
-	const auto target =
-		failure ? m_kadRendezvousRequests.TakeFailure(ip, port, failure->id, now) : std::nullopt;
-	if (!target) {
+	const bool refused =
+		failure && failure->reason == static_cast<std::uint8_t>(NatRendezvous::ENatTFailure::Refused);
+	const auto taken = failure ? m_kadRendezvousRequests.TakeFailure(ip, port, failure->id, refused, now)
+				   : std::nullopt;
+	if (!taken) {
 		if (m_ignoredFailureLog.ShouldLog(now)) {
 			AddDebugLogLineN(logClientUDP,
 				CFormat("Ignored a NAT-T failure from %s: it matches none of our attempts "
@@ -1894,23 +1893,30 @@ void CClientUDPSocket::HandleNatTFailure(const uint8_t *payload, size_t length, 
 		}
 		return;
 	}
+	const NatRendezvous::SKadRendezvousTarget &target = taken->target;
+	const wxString endpoint = Uint32_16toStringIP_Port(target.ip, target.udpPort);
+	if (!taken->ended) {
+		AddDebugLogLineN(logClientUDP,
+			CFormat("Rendezvous for %s refused for now by %s; the next request tries again") %
+				endpoint % Uint32_16toStringIP_Port(ip, port));
+		return;
+	}
 	// No punch will come, so ours have nothing left to open.
 	const auto cancelPunches = [this, &target](uint32 address) {
 		NatPunch::IPv4 peer{};
 		PokeUInt32(peer.data(), address);
-		m_punchSchedules.CancelPeer(peer, target->hash);
+		m_punchSchedules.CancelPeer(peer, target.hash);
 	};
-	cancelPunches(target->ip);
-	for (const NatRendezvous::SKadEndpoint &former : target->former) {
-		if (former.ip != target->ip) {
+	cancelPunches(target.ip);
+	for (const NatRendezvous::SKadEndpoint &former : target.former) {
+		if (former.ip != target.ip) {
 			cancelPunches(former.ip);
 		}
 	}
 	AddDebugLogLineN(logClientUDP,
-		CFormat("Rendezvous for %s ended by %s: %s") %
-			Uint32_16toStringIP_Port(target->ip, target->udpPort) %
-			Uint32_16toStringIP_Port(ip, port) % NatRendezvous::NatTFailureText(failure->reason));
-	if (target->direct) {
+		CFormat("Rendezvous for %s ended by %s: %s") % endpoint % Uint32_16toStringIP_Port(ip, port) %
+			NatRendezvous::NatTFailureText(failure->reason));
+	if (target.direct) {
 		++m_directRequestedStats.failed;
 	} else {
 		++theApp->clientlist->GetBuddyStats().own.requestedRendezvous.failed;

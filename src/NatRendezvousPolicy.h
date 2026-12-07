@@ -312,6 +312,13 @@ struct SKadRendezvousPunch
 	bool direct = false;
 };
 
+// What a failure frame did to the attempt it answers: ended, or kept for its next request.
+struct SKadRendezvousFailure
+{
+	SKadRendezvousTarget target;
+	bool ended = true;
+};
+
 // Our rendezvous requests in flight. The target's first punch is what we dial; a verified hello
 // ends the attempt, and one that times out keeps that source from this path for a while. A target
 // that answers OP_FILENOTFOUND does not speak the rendezvous and is never asked again.
@@ -478,9 +485,16 @@ public:
 	 * answers, which then cools down as a timed-out one. The buddy we sent the 0xA0 to names our
 	 * buddy ID; the target names its own hash, from any port at its address. Once the target has
 	 * punched, its punch is the better answer and the attempt goes on. Nullopt when none matches.
+	 *
+	 * A @a refused one (reason 2) ends a buddy-path attempt only after its last request: the limit
+	 * that held one back can pass the next. A direct attempt ends at once, since the stock limit
+	 * drops its resends anyway.
 	 */
-	std::optional<SKadRendezvousTarget> TakeFailure(
-		std::uint32_t ip, std::uint16_t port, const KadRendezvousHash &id, std::uint64_t now)
+	std::optional<SKadRendezvousFailure> TakeFailure(std::uint32_t ip,
+		std::uint16_t port,
+		const KadRendezvousHash &id,
+		bool refused,
+		std::uint64_t now)
 	{
 		const auto match =
 			std::find_if(m_attempts.begin(), m_attempts.end(), [&](const SAttempt &attempt) {
@@ -493,10 +507,13 @@ public:
 		if (match == m_attempts.end() || now - match->startedAt >= kRequesterAttemptMs) {
 			return std::nullopt;
 		}
+		if (refused && !match->target.direct && match->sends < kRequesterSends) {
+			return SKadRendezvousFailure{ match->target, false };
+		}
 		const SKadRendezvousTarget target = match->target;
 		m_attempts.erase(match);
 		Mark(target.hash, now + kRequesterCooldownMs);
-		return target;
+		return SKadRendezvousFailure{ target, true };
 	}
 
 	std::size_t Size() const { return m_attempts.size(); }

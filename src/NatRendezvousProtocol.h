@@ -315,9 +315,8 @@ inline std::optional<EndpointHint> MakeServedEndpointHint(const UserHash &target
 }
 
 // 0xB2 frame type 0x04 (OP_NATT_FRAME_FAILED), sent to the requester of a NAT-T request that will
-// not be served: <ID 16><reason 1>. The ID is what the request named: the serving buddy ID of a
-// 0xA0 sent to a buddy, else the user hash of the node it reached. Surplus bytes are ignored, so the
-// payload can grow.
+// not be served: <ID 16><reason 1>. The ID is the serving buddy ID in a buddy's frame, else the
+// sender's own user hash. Surplus bytes are ignored, so the payload can grow.
 constexpr std::size_t kNatTFailureSize = kHashSize + 1;
 
 enum class ENatTFailure : std::uint8_t

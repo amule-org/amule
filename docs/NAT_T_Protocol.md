@@ -1449,19 +1449,23 @@ when the record declares it, else over uTP on its next attempt after its CAPS go
 ## Failure frame
 
 `0x04` (`OP_NATT_FRAME_FAILED`) under `0xB2` (`OP_UDPRESERVEDPROT2`) tells a requester that its NAT-T request
-will not be served, so it stops waiting at once instead of after its 45 s attempt. The type is aMule's. We
-proposed it for the shared frame namespace in eMuleAI/eMuleAI#191 and ModderMule/emule-qt#313.
+will not be served, so it stops waiting instead of running out its 45 s attempt. The type is aMule's. We
+proposed it for the shared frame namespace in eMuleAI/eMuleAI#191 and ModderMule/emule-qt#313, and the value
+can still change if eMuleAI picks another.
 
 - **Payload.** `<ID 16><reason 1>` (`BuildNatTFailure()` in
-  [`src/NatRendezvousProtocol.h`](../src/NatRendezvousProtocol.h)). The ID is what the request named: the
-  serving buddy ID of a `0xA0` (`OP_RENDEZVOUS`) sent to a buddy, else the user hash of the node it reached.
-  Surplus bytes are read past, so the payload can grow; a shorter one or a zero ID is dropped.
+  [`src/NatRendezvousProtocol.h`](../src/NatRendezvousProtocol.h)). The ID is the serving buddy ID in a
+  buddy's frame, and the sender's own user hash in the others. Surplus bytes are read past, so the payload
+  can grow; a shorter one or a zero ID is dropped.
 - **Reasons.** `1` no shared NAT-T transport, `2` refused for now (a limit held the request back), `3` the
-  buddy serves no node with that ID now. A requester ends the attempt for any reason, one it does not know
-  too.
+  buddy serves no node with that ID now. A requester ends the attempt for any reason but `2`, one it does not
+  know too.
 - **Sending.** Keyed with the requester's user hash when its connect options take obfuscation
-  (`SendNatTFailure()`). A request's source can be forged, so at most one frame goes to an address every 3 s,
-  and the frame is smaller than the request.
+  (`SendNatTFailure()`). A request's source can be forged, so at most one frame goes to an address every 3 s.
+  The frame is 19 bytes, 27 obfuscated: smaller than a rendezvous request. A direct request gets one at most
+  every 3 minutes per address, under the stock limit. A served node sends one only to an address a
+  rendezvous may punch (`IsRendezvousPeerAllowed()`): its buddy named that address, and nothing from it has
+  reached us.
 
 | Sender | When | Reason | ID |
 | --- | --- | --- | --- |
@@ -1480,8 +1484,15 @@ rendezvous in flight) gets no frame.
   or from the target's address, naming its user hash. The attempt ends as `failed`, its punches stop, and
   the target cools down for 10 minutes, as after a timeout. Any other failure frame is dropped, with one log
   line a minute.
+- **Refused for now.** The limits behind reason `2` free up as their windows move: one new rendezvous per
+  requester address every 5 s, 20 a minute in all, and the buddy's relay budget. So a buddy-path attempt
+  goes on after a `2` until its last request has gone out, and each request can try again. A direct attempt
+  ends at once, since the stock limit drops its resends.
 - **Delivery.** A buddy's or a type 6 source's frame goes to an endpoint the requester has just sent to, so
   the requester's NAT lets it in. A served node's frame can arrive before the requester's punches open its
   NAT and be lost; the attempt then times out as before.
+- **Build.** Every build sends it as a buddy and as a served node. A build with no NAT-T transport answers
+  each forwarded `0xA0` (`OP_RENDEZVOUS`) with reason `1`. Only a build with `ENABLE_NAT_TRAVERSAL` acts on
+  one.
 - **Compatibility.** eMuleAI 1.6, eMuleQt and older aMule drop a frame type they do not know (here
   `RP2_UNKNOWN_TYPE`), and only peers in a NAT-T request get one.

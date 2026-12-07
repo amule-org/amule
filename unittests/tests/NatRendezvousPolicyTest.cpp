@@ -723,21 +723,22 @@ TEST(NatRendezvousPolicy, AFailureFromTheBuddyOrTheTargetEndsTheAttempt)
 	Requests requests;
 	ASSERT_TRUE(requests.Start(HintedTarget(), 1000));
 	// The buddy ID from another socket, the target's hash from the buddy, another ID from the buddy.
-	ASSERT_FALSE(requests.TakeFailure(kTargetIP, kTargetPort, HashOf(9), 1500).has_value());
-	ASSERT_FALSE(requests.TakeFailure(kBuddyIP, kBuddyPort + 1, HashOf(9), 1500).has_value());
-	ASSERT_FALSE(requests.TakeFailure(kBuddyIP, kBuddyPort, HashOf(8), 1500).has_value());
+	ASSERT_FALSE(requests.TakeFailure(kTargetIP, kTargetPort, HashOf(9), false, 1500).has_value());
+	ASSERT_FALSE(requests.TakeFailure(kBuddyIP, kBuddyPort + 1, HashOf(9), false, 1500).has_value());
+	ASSERT_FALSE(requests.TakeFailure(kBuddyIP, kBuddyPort, HashOf(8), false, 1500).has_value());
 
-	const auto ended = requests.TakeFailure(kBuddyIP, kBuddyPort, HashOf(9), 1500);
+	const auto ended = requests.TakeFailure(kBuddyIP, kBuddyPort, HashOf(9), false, 1500);
 	ASSERT_TRUE(ended.has_value());
-	ASSERT_TRUE(ended->hash == HashOf(1));
+	ASSERT_TRUE(ended->ended);
+	ASSERT_TRUE(ended->target.hash == HashOf(1));
 	ASSERT_EQUALS(0u, requests.TakeDue(60000).size());
 	ASSERT_FALSE(requests.Start(HintedTarget(), 1500 + NatRendezvous::kRequesterCooldownMs - 1));
 	ASSERT_TRUE(requests.Start(HintedTarget(), 1500 + NatRendezvous::kRequesterCooldownMs));
 
 	Requests direct;
 	ASSERT_TRUE(direct.Start(DirectTarget(1), 1000));
-	ASSERT_FALSE(direct.TakeFailure(kTargetIP, kTargetPort, HashOf(2), 1500).has_value());
-	ASSERT_TRUE(direct.TakeFailure(kTargetIP, kTargetPort + 7, HashOf(1), 1500).has_value());
+	ASSERT_FALSE(direct.TakeFailure(kTargetIP, kTargetPort, HashOf(2), false, 1500).has_value());
+	ASSERT_TRUE(direct.TakeFailure(kTargetIP, kTargetPort + 7, HashOf(1), false, 1500).has_value());
 }
 
 // A punch is the better answer: a failure after it, or after the attempt's time, changes nothing.
@@ -746,12 +747,41 @@ TEST(NatRendezvousPolicy, AFailureAfterThePunchOrTheTimeoutChangesNothing)
 	Requests requests;
 	ASSERT_TRUE(requests.Start(HintedTarget(), 1000));
 	ASSERT_TRUE(requests.TakePunch(kTargetIP, kTargetPort, 1200).has_value());
-	ASSERT_FALSE(requests.TakeFailure(kBuddyIP, kBuddyPort, HashOf(9), 1500).has_value());
-	ASSERT_FALSE(requests.TakeFailure(kTargetIP, kTargetPort, HashOf(1), 1500).has_value());
+	ASSERT_FALSE(requests.TakeFailure(kBuddyIP, kBuddyPort, HashOf(9), false, 1500).has_value());
+	ASSERT_FALSE(requests.TakeFailure(kTargetIP, kTargetPort, HashOf(1), false, 1500).has_value());
 
 	Requests late;
 	ASSERT_TRUE(late.Start(HintedTarget(), 1000));
 	ASSERT_FALSE(
-		late.TakeFailure(kBuddyIP, kBuddyPort, HashOf(9), 1000 + NatRendezvous::kRequesterAttemptMs)
+		late.TakeFailure(
+			    kBuddyIP, kBuddyPort, HashOf(9), false, 1000 + NatRendezvous::kRequesterAttemptMs)
 			.has_value());
+}
+
+// A refusal ends a buddy-path attempt only once its last request has gone out: the limit that held
+// one back can pass the next. A direct attempt's resends meet the stock limit, so it ends at once.
+TEST(NatRendezvousPolicy, ARefusalEndsABuddyAttemptOnlyAfterItsLastRequest)
+{
+	Requests requests;
+	ASSERT_TRUE(requests.Start(HintedTarget(), 1000));
+	ASSERT_EQUALS(1u, CountOf(requests.TakeDue(1000), Action::Send));
+	const auto first = requests.TakeFailure(kBuddyIP, kBuddyPort, HashOf(9), true, 1500);
+	ASSERT_TRUE(first.has_value());
+	ASSERT_FALSE(first->ended);
+	ASSERT_EQUALS(1u, CountOf(requests.TakeDue(6000), Action::Send));
+	const auto second = requests.TakeFailure(kTargetIP, kTargetPort, HashOf(1), true, 6500);
+	ASSERT_TRUE(second.has_value());
+	ASSERT_FALSE(second->ended);
+	ASSERT_EQUALS(1u, CountOf(requests.TakeDue(11000), Action::Send));
+	const auto last = requests.TakeFailure(kBuddyIP, kBuddyPort, HashOf(9), true, 11500);
+	ASSERT_TRUE(last.has_value());
+	ASSERT_TRUE(last->ended);
+	ASSERT_FALSE(requests.Start(HintedTarget(), 11500 + NatRendezvous::kRequesterCooldownMs - 1));
+
+	Requests direct;
+	ASSERT_TRUE(direct.Start(DirectTarget(1), 1000));
+	direct.TakeDue(1000);
+	const auto refused = direct.TakeFailure(kTargetIP, kTargetPort, HashOf(1), true, 1500);
+	ASSERT_TRUE(refused.has_value());
+	ASSERT_TRUE(refused->ended);
 }
