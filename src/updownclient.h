@@ -53,7 +53,7 @@
 #include <ec/cpp/ECID.h>      // Needed for CECID
 #include "BitVector.h"        // Needed for BitVector
 #include "ClientRef.h"        // Needed for debug defines
-#include "PeerCapabilities.h" // Needed for CPeerCapabilities, DeclaredNatTTransports
+#include "PeerCapabilities.h" // Needed for CPeerCapabilities, DeclaredNatTTransports, EConnectOptionsOrigin
 #include "ProtocolPeerIdentity.h"
 #include "DeadSourceKey.h"     // Needed for CDeadSourceKey
 #include "StoredSourceRoute.h" // Needed for SStoredSourceRoute

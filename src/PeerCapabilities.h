@@ -247,7 +247,7 @@ constexpr uint32_t LocalAdvertisedModMiscOptions(bool firewalled, uint8_t served
 
 //! Where a connect-options byte about a source comes from. A server's source answer
 //! (OP_FOUNDSOURCES_OBFU) uses bit 7 to say the source's user hash follows, so the byte reads the
-//! same as a Kad record's or a source-exchange answer's only in its crypt and callback bits.
+//! same as a Kad record's or a source-exchange answer's only in its crypt bits.
 enum class EConnectOptionsOrigin
 {
 	ServerSourceRecord,
