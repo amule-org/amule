@@ -4186,6 +4186,11 @@ target_include_directories (BlockReservationTest PRIVATE ${CMAKE_SOURCE_DIR}/src
 target_link_libraries (BlockReservationTest muleunit mulecommon)
 add_test (NAME BlockReservationTest COMMAND BlockReservationTest)
 
+add_executable (PartMetNumbersTest PartMetNumbersTest.cpp)
+target_include_directories (PartMetNumbersTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries (PartMetNumbersTest muleunit mulecommon)
+add_test (NAME PartMetNumbersTest COMMAND PartMetNumbersTest)
+
 add_executable (DiskSpaceResumeBudgetTest DiskSpaceResumeBudgetTest.cpp)
 target_include_directories (DiskSpaceResumeBudgetTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries (DiskSpaceResumeBudgetTest muleunit mulecommon)

@@ -30,6 +30,7 @@
 #include "SourceRetryPolicy.h"   // Needed for source reask eligibility
 #include "RequestPacing.h"       // Needed for UDP_REASK_LEAD
 #include "BlockReservation.h"    // Needed for selecting unreserved block intervals
+#include "PartMetNumbers.h"      // Needed for CPartMetNumbers
 #include "PartFileWriteThread.h" // Needed for PB_READY etc.
 #include "PartMetWriter.h"       // Needed for CPartMetWriter
 #include "PartFileHashThread.h"  // Needed for QueueHashCheck
@@ -45,7 +46,6 @@
 #include <wx/tokenzr.h> // Needed for wxStringTokenizer
 
 #include <algorithm> // Needed for std::count_if
-#include <atomic>
 #include <climits>
 
 #ifndef AMULE_DAEMON
@@ -466,35 +466,28 @@ CPartFile::~CPartFile()
 	wxASSERT(m_A4AFsrclist.empty());
 }
 
-// Where the search for a free .part.met number starts. Starting from 001 costs one stat per
-// download already in the temp folder, so with thousands of downloads each new one is slower than
-// the last. The hint moves past a number when it is given out and back down when a download
-// releases its number. A name that exists is skipped whatever the hint says, so a stale hint
-// costs a number or some time, never a clash.
-static std::atomic<int> s_partMetHint{ 1 };
+static CPartMetNumbers s_partMetNumbers;
+
+static CPath PartMetName(int number)
+{
+	return CPath(CFormat("%03i.part.met") % number);
+}
 
 void CPartFile::ReleasePartMetNumber(const CPath &partMet)
 {
 	long number;
-	if (!partMet.GetFullName().RemoveAllExt().GetRaw().ToLong(&number) || number < 1 ||
-		number > INT_MAX) {
-		return;
-	}
-	int hint = s_partMetHint.load();
-	while (number < hint && !s_partMetHint.compare_exchange_weak(hint, static_cast<int>(number))) {
+	if (partMet.GetFullName().RemoveAllExt().GetRaw().ToLong(&number) && number >= 1 &&
+		number <= INT_MAX) {
+		s_partMetNumbers.Release(static_cast<int>(number));
 	}
 }
 
 void CPartFile::CreatePartFile(bool isImporting)
 {
-	// use lowest free partfilenumber for free file (InterCeptor)
-	int i = s_partMetHint.load() - 1;
-	do {
-		++i;
-		m_partmetfilename = CPath(CFormat("%03i.part.met") % i);
-		m_fullname = thePrefs::GetTempDir().JoinPaths(m_partmetfilename);
-	} while (m_fullname.FileExists());
-	s_partMetHint = i + 1;
+	const int number = s_partMetNumbers.Take(
+		[](int n) { return thePrefs::GetTempDir().JoinPaths(PartMetName(n)).FileExists(); });
+	m_partmetfilename = PartMetName(number);
+	m_fullname = thePrefs::GetTempDir().JoinPaths(m_partmetfilename);
 
 	m_CorruptionBlackBox->SetPartFileInfo(
 		GetFileName().GetPrintable(), m_partmetfilename.RemoveAllExt().GetPrintable());
@@ -2876,7 +2869,6 @@ void CPartFile::Delete()
 	} else {
 		AddDebugLogLineN(logPartFile, "\tRemoved .part.met");
 	}
-	ReleasePartMetNumber(m_partmetfilename);
 
 	// cppcheck-suppress duplicateBranch
 	if (!CPath::RemoveFile(m_PartPath)) {
@@ -2910,6 +2902,9 @@ void CPartFile::Delete()
 			AddDebugLogLineC(logPartFile, CFormat("Failed to delete '%s'") % temporary);
 		}
 	}
+
+	// Only now, or a download created meanwhile could take the number and lose its files above.
+	ReleasePartMetNumber(m_partmetfilename);
 
 	AddDebugLogLineN(logPartFile, "Done");
 
