@@ -576,8 +576,16 @@ dropped:
   accepts it and the uTP dial is obfuscated from its SYN. Never write the `0x61` hash or address
   into a download source. The peer's `OP_HELLO` (or, for a dial of ours, its `OP_HELLOANSWER`)
   establishes identity, and the existing client-list matching attaches the stream to the LowID
-  source. Repeated `0x61` for the same hash are ignored for 10 s and server-directed actions are
-  limited to 20 per minute;
+  source. Repeated `0x61` for the same hash are ignored for 10 s. A `0x61` we did not ask for spends
+  one of the 20 server-directed actions a minute (`ActionRateLimiter`). An answer to one of our own
+  `0x60` spends none: our `0x60` spend a budget of their own as they go out, 60 a minute for every
+  file and the upload queue together (`kMaxRequestsPerWindow`,
+  `CServerConnect::LowIdHolePunchRequestLimiter()`), and a request held back there only waits for a
+  later pass. A server that answers at once gets the next `0x60` at once, so this budget, not the 8
+  requests in flight (`kMaxPendingRequests`), bounds what its answers make us punch and dial. The
+  dropped `0x61` and the held tries of a `0x60` are logged at most once a minute, each line with the
+  count since the line before; the last ones of a burst are counted in a line written with the next
+  one let through;
 - receiving `OP_HOLEPUNCH` from a recently expected endpoint: accept it only once. The punch is
   matched by IP and UDP port, since a carrier NAT can put two peers behind one IP. A punch from
   another port is the peer's NAT moving the port, and matches only an IP with one expected
@@ -715,10 +723,11 @@ read its opcode, so both take an obfuscated punch.
   (`PunchScheduleSet::TakeDue()`). A refused sweep spends neither budget, and the schedule then
   punches only the given endpoint, once a step. Schedules start under each path's own limit: the
   server paths, the NAT callback among them, under the 20 actions a minute they share
-  (`ActionRateLimiter`), the Kad buddy's under `CServedRendezvousGate`, and our own rendezvous under
-  `CKadRendezvousRequests` (one attempt per source, then its cooldown). One schedule is at most
-  about 80 datagrams, the holds only making it last longer, so the whole feature stays bounded
-  whatever a server or a buddy says;
+  (`ActionRateLimiter`; a `0x61` that answers our own `0x60` comes under the 60 a minute those
+  requests spend as they go out), the Kad buddy's under `CServedRendezvousGate`, and our own
+  rendezvous under `CKadRendezvousRequests` (one attempt per source, then its cooldown). One
+  schedule is at most about 80 datagrams, the holds only making it last longer, so the whole feature
+  stays bounded whatever a server or a buddy says;
 - with `ENABLE_NAT_TRAVERSAL` off, none of this runs and every path behaves exactly as it
   did before.
 
