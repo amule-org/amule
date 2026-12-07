@@ -484,10 +484,11 @@ void CPartFile::ReleasePartMetNumber(const CPath &partMet)
 
 void CPartFile::CreatePartFile(bool isImporting)
 {
+	const CPath tempDir = thePrefs::GetTempDir();
 	const int number = s_partMetNumbers.Take(
-		[](int n) { return thePrefs::GetTempDir().JoinPaths(PartMetName(n)).FileExists(); });
+		[&tempDir](int n) { return tempDir.JoinPaths(PartMetName(n)).FileExists(); });
 	m_partmetfilename = PartMetName(number);
-	m_fullname = thePrefs::GetTempDir().JoinPaths(m_partmetfilename);
+	m_fullname = tempDir.JoinPaths(m_partmetfilename);
 
 	m_CorruptionBlackBox->SetPartFileInfo(
 		GetFileName().GetPrintable(), m_partmetfilename.RemoveAllExt().GetPrintable());
