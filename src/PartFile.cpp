@@ -484,6 +484,8 @@ void CPartFile::ReleasePartMetNumber(const CPath &partMet)
 
 void CPartFile::CreatePartFile(bool isImporting)
 {
+	// A snapshot, so the check and both paths use one read of the setting.
+	// NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
 	const CPath tempDir = thePrefs::GetTempDir();
 	const int number = s_partMetNumbers.Take(
 		[&tempDir](int n) { return tempDir.JoinPaths(PartMetName(n)).FileExists(); });
@@ -508,7 +510,7 @@ void CPartFile::CreatePartFile(bool isImporting)
 		SetStatus(PS_ERROR);
 	}
 
-	SetFilePath(thePrefs::GetTempDir());
+	SetFilePath(tempDir);
 
 	if (!isImporting && thePrefs::GetAllocFullFile()) {
 		SetStatus(PS_ALLOCATING);
