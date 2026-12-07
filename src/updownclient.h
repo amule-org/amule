@@ -1270,9 +1270,12 @@ public:
 	//! connect-options bits (0x80 uTP, 0x40 QUIC). Another node's word, not the source's hello,
 	//! so a hint only; every copy of the source adds its own.
 	uint8_t GetDeclaredNatTTransports() const { return m_declaredNatTTransports; }
-	void AddDeclaredNatTTransports(uint8_t connectOptions)
+	//! The connect options a source record names: the crypt bits, the callback bit when @a callback,
+	//! and the NAT-T transports where @a origin declares them (never in a server's record).
+	void SetSourceConnectOptions(uint8_t options, EConnectOptionsOrigin origin, bool callback)
 	{
-		m_declaredNatTTransports |= DeclaredNatTTransports(connectOptions);
+		SetConnectOptions(options, true, callback);
+		m_declaredNatTTransports |= DeclaredNatTTransports(options, origin);
 	}
 	bool ShouldReceiveCryptUDPPackets() const;
 	//! Whether an ed2k stream to this peer should carry obfuscation.

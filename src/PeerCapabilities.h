@@ -245,10 +245,23 @@ constexpr uint32_t LocalAdvertisedModMiscOptions(bool firewalled, uint8_t served
 	       ((natT & 0x40) != 0 ? MOD_MISCOPT_NAT_TRAVERSAL_QUIC : 0u);
 }
 
-//! The NAT-T transports a connect-options byte declares: 0x80 uTP, 0x40 QUIC (eMuleAI).
-constexpr uint8_t DeclaredNatTTransports(uint8_t connectOptions)
+//! Where a connect-options byte about a source comes from. A server's source answer
+//! (OP_FOUNDSOURCES_OBFU) uses bit 7 to say the source's user hash follows, so the byte reads the
+//! same as a Kad record's or a source-exchange answer's only in its crypt and callback bits.
+enum class EConnectOptionsOrigin
 {
-	return static_cast<uint8_t>(connectOptions & Kademlia::NatTConnectOptions);
+	ServerSourceRecord,
+	KadSourceRecord,
+	SourceExchange
+};
+
+//! The NAT-T transports a connect-options byte declares: 0x80 uTP, 0x40 QUIC (eMuleAI), and none in
+//! a server's source record. No default origin, so every caller says which byte it holds.
+constexpr uint8_t DeclaredNatTTransports(uint8_t connectOptions, EConnectOptionsOrigin origin)
+{
+	return origin == EConnectOptionsOrigin::ServerSourceRecord
+		       ? 0
+		       : static_cast<uint8_t>(connectOptions & Kademlia::NatTConnectOptions);
 }
 
 //! Whether source requests and answers with this peer use Extended Source Exchange.

@@ -5044,7 +5044,7 @@ std::vector<CDeadSourceKey> CUpDownClient::DeadSourceKeys() const
 void CUpDownClient::AdoptContactRoutes(const CUpDownClient &duplicate)
 {
 	AdoptKadBuddy(duplicate);
-	AddDeclaredNatTTransports(duplicate.GetDeclaredNatTTransports());
+	m_declaredNatTTransports |= duplicate.GetDeclaredNatTTransports();
 
 	const SStoredSourceRoute incomingRoute = StoredRouteOf(duplicate);
 	SSourceRouteMergeFacts facts;

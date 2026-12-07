@@ -431,8 +431,20 @@ TEST(PeerCapabilities, VendorTagIdsAndKadTagNamesAreExact)
 // eMuleAI's 0x80 (uTP) and 0x40 (QUIC) declare a transport.
 TEST(PeerCapabilities, OnlyTheNatTBitsOfConnectOptionsDeclareATransport)
 {
-	ASSERT_EQUALS(0, (int)DeclaredNatTTransports(0x0F));
-	ASSERT_EQUALS(0x80, (int)DeclaredNatTTransports(0x80 | 0x09));
-	ASSERT_EQUALS(0x40, (int)DeclaredNatTTransports(0x40 | 0x01));
-	ASSERT_EQUALS(0xC0, (int)DeclaredNatTTransports(0xFF));
+	for (const EConnectOptionsOrigin origin :
+		{ EConnectOptionsOrigin::KadSourceRecord, EConnectOptionsOrigin::SourceExchange }) {
+		ASSERT_EQUALS(0, (int)DeclaredNatTTransports(0x0F, origin));
+		ASSERT_EQUALS(0x80, (int)DeclaredNatTTransports(0x80 | 0x09, origin));
+		ASSERT_EQUALS(0x40, (int)DeclaredNatTTransports(0x40 | 0x01, origin));
+		ASSERT_EQUALS(0xC0, (int)DeclaredNatTTransports(0xFF, origin));
+	}
+}
+
+// In a server's source answer (OP_FOUNDSOURCES_OBFU) bit 7 says the source's user hash follows, so
+// the same byte that declares uTP in a Kad record declares nothing there.
+TEST(PeerCapabilities, AServerSourceRecordDeclaresNoTransport)
+{
+	ASSERT_EQUALS(0, (int)DeclaredNatTTransports(0x80 | 0x01, EConnectOptionsOrigin::ServerSourceRecord));
+	ASSERT_EQUALS(0, (int)DeclaredNatTTransports(0xFF, EConnectOptionsOrigin::ServerSourceRecord));
+	ASSERT_EQUALS(0x80, (int)DeclaredNatTTransports(0x80 | 0x01, EConnectOptionsOrigin::KadSourceRecord));
 }

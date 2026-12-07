@@ -2123,7 +2123,9 @@ void CPartFile::AddSources(CMemFile &sources,
 					new CUpDownClient(parsed.record.port, 1, 0, 0, this, false, true);
 				newsource->SetSourceFrom((ESourceFrom)origin);
 				newsource->SetUserAddress(parsed.record.ipv6Address);
-				newsource->SetConnectOptions(parsed.record.cryptOptions, true, false);
+				newsource->SetSourceConnectOptions(parsed.record.cryptOptions,
+					EConnectOptionsOrigin::ServerSourceRecord,
+					false);
 				if (parsed.record.hasUserHash) {
 					newsource->SetUserHash(parsed.record.userHash);
 				}
@@ -2206,7 +2208,8 @@ void CPartFile::AddSources(CMemFile &sources,
 				new CUpDownClient(port, hybridID, serverip, serverport, this, false, true);
 
 			newsource->SetSourceFrom((ESourceFrom)origin);
-			newsource->SetConnectOptions(byCryptOptions, true, false);
+			newsource->SetSourceConnectOptions(
+				byCryptOptions, EConnectOptionsOrigin::ServerSourceRecord, false);
 
 			if (parsed.record.hasUserHash) {
 				newsource->SetUserHash(parsed.record.userHash);
@@ -3533,8 +3536,8 @@ void CPartFile::AddClientSources(CMemFile *sources,
 			}
 
 			if (uPacketSXVersion >= 4) {
-				newsource->SetConnectOptions(byCryptOptions, true, false);
-				newsource->AddDeclaredNatTTransports(byCryptOptions);
+				newsource->SetSourceConnectOptions(
+					byCryptOptions, EConnectOptionsOrigin::SourceExchange, false);
 			}
 
 			newsource->SetSourceFrom((ESourceFrom)nSourceFrom);
@@ -3636,8 +3639,9 @@ bool CPartFile::AddExtendedSource(const ExtSX::SRecord &record, unsigned nSource
 		newsource->SetUserHash(*record.userHash);
 	}
 	if (record.connectOptions) {
-		newsource->SetConnectOptions(*record.connectOptions, true, ExtSX::HasDirectCallback(record));
-		newsource->AddDeclaredNatTTransports(*record.connectOptions);
+		newsource->SetSourceConnectOptions(*record.connectOptions,
+			EConnectOptionsOrigin::SourceExchange,
+			ExtSX::HasDirectCallback(record));
 	}
 	if (lowID) {
 		if (record.callbackIP != 0) {
