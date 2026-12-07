@@ -2822,6 +2822,10 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr ""
 
 #: src/ExternalConn.cpp
+msgid "Too many categories."
+msgstr ""
+
+#: src/ExternalConn.cpp
 msgid "The category folder is outside the allowed remote directories."
 msgstr ""
 
