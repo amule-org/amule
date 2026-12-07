@@ -729,6 +729,11 @@ private:
 	// Kad buddies, in the order of the row table in Statistics.cpp
 	static std::vector<CStatTreeItemSimple *> s_kadBuddyRows;
 
+#ifdef AMULE_NAT_TRAVERSAL
+	// Direct NAT-T rows, in the order of the row table in Statistics.cpp
+	static std::vector<CStatTreeItemSimple *> s_nattDirectRows;
+#endif
+
 	// NAT traversal and IPv6 traffic
 #ifdef AMULE_NAT_TRAVERSAL
 	static CStatTreeItemCounter *s_lowIdToLowIdUpload;

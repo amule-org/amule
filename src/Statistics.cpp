@@ -220,12 +220,15 @@ CStatTreeItemNativeCounter *CStatistics::s_kadBanned;
 #endif
 
 std::vector<CStatTreeItemSimple *> CStatistics::s_kadBuddyRows;
+#ifdef AMULE_NAT_TRAVERSAL
+std::vector<CStatTreeItemSimple *> CStatistics::s_nattDirectRows;
+#endif
 
 namespace
 {
 struct KadBuddyRow
 {
-	bool serving; // Otherwise our own buddy.
+	bool serving; // Kad buddies: serving vs our own. Direct NAT-T rows: served vs requested.
 	const char *key;
 	const char *label;
 	EDisplayMode mode;
@@ -261,10 +264,9 @@ const KadBuddyRow kadBuddyRows[] = {
 	{ false, "kad_buddies_own_reasks", "Reasks Received: %llu", dmDefault },
 };
 
-// The direct NAT-T rows (#2760), under the same guard that gates the rows' counters: the
-// rendezvous counters live in CBuddyStats, the direct-path counters in the client UDP socket.
+// Kad rendezvous rows (#2760), under the guard of their counters.
 #ifdef AMULE_NAT_TRAVERSAL
-const KadBuddyRow kadNattRows[] = {
+const KadBuddyRow kadRendezvousRows[] = {
 	{ false, "kad_buddies_own_rendezvous_received", "Rendezvous Received: %llu", dmDefault },
 	{ false, "kad_buddies_own_rendezvous_malformed", "Rendezvous Malformed: %llu", dmDefault },
 	{ false,
@@ -296,51 +298,36 @@ const KadBuddyRow kadNattRows[] = {
 		dmDefault },
 	{ false,
 		"kad_buddies_own_requested_rendezvous_no_rendezvous",
-		"Requested Rendezvous Unavailable: %llu",
+		"Requested Rendezvous Refused, File Not Found: %llu",
 		dmDefault },
+	{ false,
+		"kad_buddies_own_requested_rendezvous_failed",
+		"Requested Rendezvous Failed: %llu",
+		dmDefault },
+};
+
+// The direct NAT-T rows (#2760), under the guard of their counters: the counters live on the
+// client UDP socket. The flag picks the role node: served (we are the source) or requested
+// (we are the requester).
+const KadBuddyRow nattDirectRows[] = {
+	{ true, "natt_direct_served_received", "Requests Received: %llu", dmDefault },
 	{ true,
-		"kad_buddies_natt_direct_served_received",
-		"Direct NAT-T Requests Received: %llu",
+		"natt_direct_served_no_shared_transport",
+		"Requests Without Shared Transport: %llu",
 		dmDefault },
-	{ true,
-		"kad_buddies_natt_direct_served_no_shared_transport",
-		"Direct NAT-T Requests Without Shared Transport: %llu",
-		dmDefault },
-	{ true,
-		"kad_buddies_natt_direct_served_accepted",
-		"Direct NAT-T Requests Accepted: %llu",
-		dmDefault },
-	{ true,
-		"kad_buddies_natt_direct_served_connected",
-		"Direct NAT-T Requests Connected: %llu",
-		dmDefault },
-	{ true,
-		"kad_buddies_natt_direct_requested_started",
-		"Direct NAT-T Requests Started: %llu",
-		dmDefault },
-	{ true, "kad_buddies_natt_direct_requested_sent", "Direct NAT-T Requests Sent: %llu", dmDefault },
-	{ true,
-		"kad_buddies_natt_direct_requested_punched",
-		"Direct NAT-T Requests Punched Back: %llu",
-		dmDefault },
-	{ true,
-		"kad_buddies_natt_direct_requested_fallback_dials",
-		"Direct NAT-T Requests Fallback Dials: %llu",
-		dmDefault },
-	{ true,
-		"kad_buddies_natt_direct_requested_connected",
-		"Direct NAT-T Requests Connected: %llu",
-		dmDefault },
-	{ true,
-		"kad_buddies_natt_direct_requested_timed_out",
-		"Direct NAT-T Requests Timed Out: %llu",
-		dmDefault },
+	{ true, "natt_direct_served_accepted", "Requests Accepted: %llu", dmDefault },
+	{ true, "natt_direct_served_connected", "Requests Connected: %llu", dmDefault },
+	{ false, "natt_direct_requested_started", "Requests Started: %llu", dmDefault },
+	{ false, "natt_direct_requested_sent", "Requests Sent: %llu", dmDefault },
+	{ false, "natt_direct_requested_punched", "Punched Back: %llu", dmDefault },
+	{ false, "natt_direct_requested_fallback_dials", "Fallback Dials: %llu", dmDefault },
+	{ false, "natt_direct_requested_connected", "Requests Connected: %llu", dmDefault },
+	{ false, "natt_direct_requested_timed_out", "Requests Timed Out: %llu", dmDefault },
+	{ false, "natt_direct_requested_failed", "Requests Failed: %llu", dmDefault },
 };
 #endif // AMULE_NAT_TRAVERSAL
 
-// In the order of kadBuddyRows, then kadNattRows in NAT-traversal builds. The direct NAT-T rows'
-// counters live on the client UDP socket, which every build that defines AMULE_NAT_TRAVERSAL
-// creates; the null guard keeps this total for a socket that is not up yet.
+// In the order of kadBuddyRows, then kadRendezvousRows in NAT-traversal builds.
 std::vector<uint64> KadBuddyRowValues(const CClientList &clients)
 {
 	const Kademlia::CBuddyStats::Serving &s = clients.GetBuddyStats().serving;
@@ -389,31 +376,39 @@ std::vector<uint64> KadBuddyRowValues(const CClientList &clients)
 		o.requestedRendezvous.connected,
 		o.requestedRendezvous.timedOut,
 		o.requestedRendezvous.noRendezvous,
+		o.requestedRendezvous.failed,
 #endif
 	};
-#ifdef AMULE_NAT_TRAVERSAL
-	if (theApp->clientudp != nullptr) {
-		const DirectNatT::SServedStats &served = theApp->clientudp->DirectServedStats();
-		const DirectNatT::SRequestedStats &requested = theApp->clientudp->DirectRequestedStats();
-		values.insert(values.end(),
-			{
-				served.received,
-				served.noSharedTransport,
-				served.accepted,
-				served.connected,
-				requested.started,
-				requested.sent,
-				requested.punched,
-				requested.fallbackDials,
-				requested.connected,
-				requested.timedOut,
-			});
-	} else {
-		values.insert(values.end(), 10, 0);
-	}
-#endif
 	return values;
 }
+
+// The direct NAT-T rows' counters live on the client UDP socket. Default-constructed structs
+// zero the values while the socket is not up yet, so one insert covers both cases and the
+// value count cannot drift from the row count.
+#ifdef AMULE_NAT_TRAVERSAL
+std::vector<uint64> NattDirectRowValues()
+{
+	DirectNatT::SServedStats served{};
+	DirectNatT::SRequestedStats requested{};
+	if (theApp->clientudp != nullptr) {
+		served = theApp->clientudp->DirectServedStats();
+		requested = theApp->clientudp->DirectRequestedStats();
+	}
+	return {
+		served.received,
+		served.noSharedTransport,
+		served.accepted,
+		served.connected,
+		requested.started,
+		requested.sent,
+		requested.punched,
+		requested.fallbackDials,
+		requested.connected,
+		requested.timedOut,
+		requested.failed,
+	};
+}
+#endif
 } // namespace
 
 // NAT traversal and IPv6 traffic
@@ -1206,10 +1201,10 @@ void CStatistics::InitStatsTree()
 		s_kadBuddyRows.push_back(item);
 	}
 #ifdef AMULE_NAT_TRAVERSAL
-	for (const KadBuddyRow &row : kadNattRows) {
+	for (const KadBuddyRow &row : kadRendezvousRows) {
 		auto *item = new CStatTreeItemSimple(row.label, stNone, row.mode);
 		item->SetKey(row.key);
-		(row.serving ? serving : own)->AddChild(item);
+		own->AddChild(item);
 		s_kadBuddyRows.push_back(item);
 	}
 #endif
@@ -1282,6 +1277,21 @@ void CStatistics::InitStatsTree()
 #ifdef AMULE_QUIC_TRANSPORT
 	s_quicConnectionMoves = static_cast<CStatTreeItemNativeCounter *>(tmpRoot2->AddChild(
 		new CStatTreeItemNativeCounter("QUIC Connections Moved to a New Port: %s")));
+#endif
+#ifdef AMULE_NAT_TRAVERSAL
+	// The direct path uses no buddy, so its rows sit here rather than under Kad Buddies; one
+	// node per role, because served and requested counters share every outcome name.
+	CStatTreeItemBase *const directServed = tmpRoot2->AddChild(
+		(new CStatTreeItemBase("Direct NAT-T, Served"))->SetKey("natt_direct_served"));
+	CStatTreeItemBase *const directRequested = tmpRoot2->AddChild(
+		(new CStatTreeItemBase("Direct NAT-T, Requested"))->SetKey("natt_direct_requested"));
+	s_nattDirectRows.clear();
+	for (const KadBuddyRow &row : nattDirectRows) {
+		auto *item = new CStatTreeItemSimple(row.label, stNone, row.mode);
+		item->SetKey(row.key);
+		(row.serving ? directServed : directRequested)->AddChild(item);
+		s_nattDirectRows.push_back(item);
+	}
 #endif
 
 #ifdef ENABLE_IPV6
@@ -1539,6 +1549,13 @@ void CStatistics::UpdateStatsTree()
 	for (std::size_t i = 0; i < s_kadBuddyRows.size() && i < buddyValues.size(); ++i) {
 		s_kadBuddyRows[i]->SetValue(buddyValues[i]);
 	}
+#ifdef AMULE_NAT_TRAVERSAL
+	const std::vector<uint64> directValues = NattDirectRowValues();
+	wxASSERT(directValues.size() == s_nattDirectRows.size());
+	for (std::size_t i = 0; i < s_nattDirectRows.size() && i < directValues.size(); ++i) {
+		s_nattDirectRows[i]->SetValue(directValues[i]);
+	}
+#endif
 	const CSharedFileList::SPublishingState publishing = theApp->sharedfiles->GetPublishingState();
 	const double shared = publishing.shared ? static_cast<double>(publishing.shared) : 1.0;
 	s_kadPublishedNow->SetValue(publishing.kadPublished);
