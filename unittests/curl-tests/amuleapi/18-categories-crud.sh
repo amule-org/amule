@@ -428,5 +428,57 @@ else
 	fi
 fi
 
+# --- 7. The table is full at 256. ---------------------------------
+#
+# A category index is a uint8: 0 is the default and 1..255 are custom ones. A 257th
+# category used to be accepted, numbered 256, and its settings were written over
+# category 0's.
+_list_categories() {
+	_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/categories?limit=500"
+}
+
+_list_categories
+FILL_COUNT=$(printf '%s' "$CURL_BODY" | jq '.categories | length')
+FILL_N=0
+while [ "$FILL_COUNT" -lt 256 ]; do
+	FILL_N=$((FILL_N + 1))
+	FILL_CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+		-H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+		-d "{\"name\":\"18-fill-$FILL_N\"}" "$API/categories")
+	if [ "$FILL_CODE" != 202 ]; then
+		_fail "fill the category table" "POST /categories answered $FILL_CODE before 256 existed"
+		break
+	fi
+	FILL_COUNT=$((FILL_COUNT + 1))
+done
+
+_curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+	-d '{"name":"18-fill-over","comment":"18-over","color":"#112233","priority":"high"}' \
+	"$API/categories"
+_assert_status 400 "POST /categories with 256 categories -> 400"
+
+_list_categories
+_assert_json_eq '.categories | length' 256 'no 257th category was created'
+_assert_json_eq '[.categories[] | select(.name == "18-fill-over")] | length' 0 \
+	'the refused category is not listed'
+
+_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/categories/0"
+_assert_json_eq '.name' Default 'category 0 keeps its name'
+_assert_json_eq '.save_path' "$INCOMING" 'category 0 keeps its save_path'
+# The API reports category 0's name and path itself, so these are the fields that show
+# whether the refused category's settings reached it.
+_assert_json_eq '.comment' '' 'category 0 keeps its comment'
+_assert_json_eq '.color' '#000000' 'category 0 keeps its color'
+
+# Highest index first: a delete renumbers the ones above it.
+_list_categories
+for idx in $(printf '%s' "$CURL_BODY" \
+	| jq -r '[.categories[] | select(.name | startswith("18-fill-")) | .index] | sort | reverse | .[]'); do
+	curl -s -o /dev/null -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$API/categories/$idx"
+done
+_list_categories
+_assert_json_eq '[.categories[] | select(.name | startswith("18-fill-"))] | length' 0 \
+	'cleanup: the filler categories are gone'
+
 # --- Summary. -----------------------------------------------------
 _summary
