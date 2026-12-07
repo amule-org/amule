@@ -53,7 +53,7 @@
 #include <ec/cpp/ECID.h>      // Needed for CECID
 #include "BitVector.h"        // Needed for BitVector
 #include "ClientRef.h"        // Needed for debug defines
-#include "PeerCapabilities.h" // Needed for CPeerCapabilities, DeclaredNatTTransports
+#include "PeerCapabilities.h" // Needed for CPeerCapabilities, DeclaredNatTTransports, EConnectOptionsOrigin
 #include "ProtocolPeerIdentity.h"
 #include "DeadSourceKey.h"     // Needed for CDeadSourceKey
 #include "StoredSourceRoute.h" // Needed for SStoredSourceRoute
@@ -1270,9 +1270,16 @@ public:
 	//! connect-options bits (0x80 uTP, 0x40 QUIC). Another node's word, not the source's hello,
 	//! so a hint only; every copy of the source adds its own.
 	uint8_t GetDeclaredNatTTransports() const { return m_declaredNatTTransports; }
-	void AddDeclaredNatTTransports(uint8_t connectOptions)
+	//! The connect options a source record names: the crypt bits and, except in a server's record,
+	//! the callback bit when @a callback and the NAT-T transports @a origin declares. Returns those
+	//! transports.
+	uint8_t SetSourceConnectOptions(uint8_t options, EConnectOptionsOrigin origin, bool callback)
 	{
-		m_declaredNatTTransports |= DeclaredNatTTransports(connectOptions);
+		const bool server = origin == EConnectOptionsOrigin::ServerSourceRecord;
+		SetConnectOptions(options, true, callback && !server);
+		const uint8_t natT = DeclaredNatTTransports(options, origin);
+		m_declaredNatTTransports |= natT;
+		return natT;
 	}
 	bool ShouldReceiveCryptUDPPackets() const;
 	//! Whether an ed2k stream to this peer should carry obfuscation.

@@ -1678,14 +1678,14 @@ void CDownloadQueue::ObserverAdded(ObserverType *o)
 	NotifyObservers(EventType(EventType::INITIAL, &list), o);
 }
 
-// The NAT-T bits eMuleAI and eMuleQt set in TAG_ENCRYPTION.
-static void TakeDeclaredNatTTransports(CUpDownClient &source, uint8_t connectOptions)
+// TAG_ENCRYPTION: the crypt and callback bits, and the NAT-T bits eMuleAI and eMuleQt set there.
+static void SetKadSourceConnectOptions(CUpDownClient &source, uint8_t connectOptions)
 {
-	const uint8_t natT = DeclaredNatTTransports(connectOptions);
+	const uint8_t natT =
+		source.SetSourceConnectOptions(connectOptions, EConnectOptionsOrigin::KadSourceRecord, true);
 	if (natT == 0) {
 		return;
 	}
-	source.AddDeclaredNatTTransports(natT);
 	const char *names = natT == 0xC0 ? "uTP and QUIC" : natT == 0x80 ? "uTP" : "QUIC";
 	AddDebugLogLineN(logKadSearch,
 		CFormat("Kad source %s declares NAT-T over %s") % source.GetUserHash().Encode() % names);
@@ -1755,8 +1755,7 @@ void CDownloadQueue::KademliaSearchFile(uint32_t searchID,
 		pcontactID->ToByteArray(cID);
 		source->SetUserHash(CMD4Hash(cID));
 		source->SetUserAddress(publishedIPv6);
-		source->SetConnectOptions(byCryptOptions);
-		TakeDeclaredNatTTransports(*source, byCryptOptions);
+		SetKadSourceConnectOptions(*source, byCryptOptions);
 		AddDebugLogLineN(logKadSearch,
 			CFormat("Adding a firewalled source type %d on its IPv6 address [%s]:%u") % type %
 				publishedIPv6.ToWxString() % tcp);
@@ -1868,8 +1867,7 @@ void CDownloadQueue::KademliaSearchFile(uint32_t searchID,
 	}
 
 	if (ctemp) {
-		ctemp->SetConnectOptions(byCryptOptions);
-		TakeDeclaredNatTTransports(*ctemp, byCryptOptions);
+		SetKadSourceConnectOptions(*ctemp, byCryptOptions);
 #ifdef ENABLE_IPV6
 		if (ShouldKeepKadSourceIPv6AsLastResort(facts)) {
 			ctemp->SetLastResortIPv6(publishedIPv6);
