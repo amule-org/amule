@@ -14,8 +14,9 @@ reads as ended over EC once it is over; a source that punches back ends the requ
 fallback dial; a stale record of the source that comes last does not stop the punches to its current
 endpoint, and both endpoints get a fallback dial; a source that answers OP_FILENOTFOUND does not
 speak the rendezvous, and stays a source; a failure frame (0xB2 0x04) from the source naming the
-buddy ID is not taken, and the same frame from the buddy ends the attempt; an endpoint hint (0xAA) from the source's
-buddy is punched and dialled with the record's endpoint, and one from any other socket is not taken
+buddy ID is not taken, a refused one from the buddy keeps the attempt for its next request, and one
+from the buddy that the target is unknown ends it; an endpoint hint (0xAA) from the source's buddy is
+punched and dialled with the record's endpoint, and one from any other socket is not taken
 (ModderMule/emule-qt#281).
 """
 import socket
@@ -64,7 +65,8 @@ OP_FILENOTFOUND = 0x92
 OP_HOLEPUNCH = 0xA1
 OP_RENDEZVOUS = 0xA0
 OP_NATT_ENDPOINT_HINT = 0xAA
-OP_UDPRESERVEDPROT2, OP_NATT_FRAME_FAILED, FAILURE_UNKNOWN_TARGET = 0xB2, 0x04, 3
+OP_UDPRESERVEDPROT2, OP_NATT_FRAME_FAILED = 0xB2, 0x04
+FAILURE_REFUSED, FAILURE_UNKNOWN_TARGET = 2, 3
 NATT_UTP, NATT_QUIC, ENDPOINT_HINT_BIT = 0x80, 0x40, 0x20
 HINT_UTP, HINT_QUIC = 1, 2
 # <buddy id 16><zero 16><0xA0 1><our hash 16><opts 1><file hash 16><our ip 4><udp port 2><hint 1>
@@ -183,9 +185,9 @@ def endpoint_hint(buddy_id, endpoint):
             + socket.inet_aton(endpoint.address) + struct.pack('<HB', endpoint.port, NATT_UTP))
 
 
-def failure_frame(failure_id):
-    """An OP_NATT_FRAME_FAILED naming failure_id: the target is unknown."""
-    return bytes([OP_UDPRESERVEDPROT2, OP_NATT_FRAME_FAILED]) + failure_id + bytes([FAILURE_UNKNOWN_TARGET])
+def failure_frame(failure_id, reason):
+    """An OP_NATT_FRAME_FAILED naming failure_id, for reason."""
+    return bytes([OP_UDPRESERVEDPROT2, OP_NATT_FRAME_FAILED]) + failure_id + bytes([reason])
 
 
 def source_count(ec):
@@ -235,9 +237,10 @@ def check_attempt_ends(proc, ec, sources, first_request):
 
 def drive(binary, address, answer, stale_record=False, hints=None, attempt_end=False):
     """One daemon and one source. answer is None, OP_HOLEPUNCH or OP_FILENOTFOUND: what the source
-    sends the daemon after the first request reaches its buddy; OP_NATT_FRAME_FAILED has the source
-    send a failure frame naming the buddy ID, and the buddy the same frame after the second request. stale_record adds an older record of
-    the source last, at a port well outside the sweep around the current one. hints, a dict, has the
+    sends the daemon after the first request reaches its buddy. OP_NATT_FRAME_FAILED has the source
+    send a failure frame naming the buddy ID and the buddy a refused one, then, after the second
+    request, the buddy one that the target is unknown. stale_record adds an older record of the
+    source last, at a port well outside the sweep around the current one. hints, a dict, has the
     buddy hint the source at a third socket and the source hint another; it gets the punches of each.
     attempt_end follows the contact route over EC until the attempt reads as ended."""
     buddy = Endpoint(address)
@@ -278,12 +281,14 @@ def drive(binary, address, answer, stale_record=False, hints=None, attempt_end=F
                     buddy.sock.sendto(endpoint_hint(buddy_id, hinted), (DAEMON_ADDRESS, udp_port))
                 elif answer == OP_NATT_FRAME_FAILED:
                     buddy_id = buddy.received(OP_REASKCALLBACKUDP)[0][1][:16]
-                    # Only the buddy may name its buddy ID: from the source it matches nothing, and the
-                    # second request shows that the attempt went on.
-                    source.sock.sendto(failure_frame(buddy_id), (DAEMON_ADDRESS, udp_port))
+                    daemon = (DAEMON_ADDRESS, udp_port)
+                    # Only the buddy may name its buddy ID, and a refusal keeps the attempt for its next
+                    # request: the second request shows that neither frame ended it.
+                    source.sock.sendto(failure_frame(buddy_id, FAILURE_UNKNOWN_TARGET), daemon)
+                    buddy.sock.sendto(failure_frame(buddy_id, FAILURE_REFUSED), daemon)
                     wait_for(proc, 'a second rendezvous request',
                              lambda: len(buddy.received(OP_REASKCALLBACKUDP)) >= 2, SEND_INTERVAL + 3)
-                    buddy.sock.sendto(failure_frame(buddy_id), (DAEMON_ADDRESS, udp_port))
+                    buddy.sock.sendto(failure_frame(buddy_id, FAILURE_UNKNOWN_TARGET), daemon)
                 elif answer == OP_FILENOTFOUND:
                     before = source_count(ec)
                     assert before == 1, ('sources before the answer', before)
@@ -374,7 +379,8 @@ def run(binary):
           'with the buddy ID as a stock buddy compares it; a silent source gets three requests and one fallback dial, '
           'and its attempt reads as ended once it is over, '
           'a punch ends the requests, a stale record that comes last does not stop the punches to the current endpoint, '
-          'OP_FILENOTFOUND ends the attempt and keeps the source, the buddy\'s failure frame ends it at once, '
+          'OP_FILENOTFOUND ends the attempt and keeps the source, a refusal keeps it and the buddy\'s '
+          'failure frame ends it, '
           'and a hint from the source\'s buddy is punched')
 
 
