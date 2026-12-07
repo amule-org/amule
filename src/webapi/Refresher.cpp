@@ -1754,6 +1754,7 @@ void ParseKadFromPacket(const CECPacket *resp, KadSnapshot &out)
 		own.requested_rendezvous.timed_out = get(EC_TAG_KAD_BUDDY_OWN_REQUESTED_RENDEZVOUS_TIMED_OUT);
 		own.requested_rendezvous.no_rendezvous =
 			get(EC_TAG_KAD_BUDDY_OWN_REQUESTED_RENDEZVOUS_NO_RENDEZVOUS);
+		own.requested_rendezvous.failed = get(EC_TAG_KAD_BUDDY_OWN_REQUESTED_RENDEZVOUS_FAILED);
 		out.natt_direct_served.received = get(EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_RECEIVED);
 		out.natt_direct_served.no_shared_transport =
 			get(EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_NO_SHARED_TRANSPORT);
@@ -1766,6 +1767,7 @@ void ParseKadFromPacket(const CECPacket *resp, KadSnapshot &out)
 			get(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_FALLBACK_DIALS);
 		out.natt_direct_requested.connected = get(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_CONNECTED);
 		out.natt_direct_requested.timed_out = get(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_TIMED_OUT);
+		out.natt_direct_requested.failed = get(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_FAILED);
 		out.has_buddy_counters = true;
 	}
 }

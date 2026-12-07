@@ -156,7 +156,8 @@ struct CBuddyStats
 			uint64_t connected = 0;
 		} rendezvous;
 		// The rendezvous we asked a firewalled Kad source's buddy for: started ends as connected
-		// (a verified hello), timedOut, or noRendezvous (the source answered OP_FILENOTFOUND).
+		// (a verified hello), timedOut, noRendezvous (the source answered OP_FILENOTFOUND), or
+		// failed (the buddy or the source sent OP_NATT_FRAME_FAILED).
 		// sent counts each 0x94 (up to three per attempt), punched the attempts the source
 		// punched back, fallbackDials each dial without a punch: after 3 s the hinted endpoint,
 		// then the record's, then the former ones, 5 s apart, each once (up to five per attempt).
@@ -169,6 +170,7 @@ struct CBuddyStats
 			uint64_t connected = 0;
 			uint64_t timedOut = 0;
 			uint64_t noRendezvous = 0;
+			uint64_t failed = 0;
 		} requestedRendezvous;
 		uint64_t neededMs = 0;
 		uint64_t withoutBuddyMs = 0;

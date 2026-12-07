@@ -29,8 +29,8 @@
 //
 // CClientUDPSocket needs theApp, so the classification is a free function in a header of its own
 // and the socket does nothing but dispatch on the result. What this covers is therefore the part
-// that decides: truncation, the five registered types, the payload window handed to each handler,
-// and the unknown-type drop. The switch in CClientUDPSocket::ProcessReservedProt2Frame is a five-
+// that decides: truncation, the six registered types, the payload window handed to each handler,
+// and the unknown-type drop. The switch in CClientUDPSocket::ProcessReservedProt2Frame is a six-
 // way jump over the same constants.
 
 #include <muleunit/test.h>
@@ -51,6 +51,7 @@ TEST(ReservedProtocolFrames, FrameTypeValuesAreExact)
 	ASSERT_EQUALS(0x01, (int)OP_NATT_FRAME_QUIC);
 	ASSERT_EQUALS(0x02, (int)OP_NATT_FRAME_CAPS);
 	ASSERT_EQUALS(0x03, (int)OP_NATT_FRAME_CAPS_ACK);
+	ASSERT_EQUALS(0x04, (int)OP_NATT_FRAME_FAILED);
 	ASSERT_EQUALS(0xFF, (int)OP_NATT_FRAME_KEY);
 }
 
@@ -77,13 +78,14 @@ TEST(ReservedProtocolFrames, EmptyFrameIsTruncated)
 // is mandatory.
 TEST(ReservedProtocolFrames, EachKnownTypeIsRecognised)
 {
-	const uint8_t known[5] = { OP_NATT_FRAME_UTP,
+	const uint8_t known[6] = { OP_NATT_FRAME_UTP,
 		OP_NATT_FRAME_QUIC,
 		OP_NATT_FRAME_CAPS,
 		OP_NATT_FRAME_CAPS_ACK,
+		OP_NATT_FRAME_FAILED,
 		OP_NATT_FRAME_KEY };
 
-	for (int i = 0; i < 5; ++i) {
+	for (int i = 0; i < 6; ++i) {
 		const uint8_t buffer[4] = { known[i], 0x11, 0x22, 0x33 };
 
 		SReservedProt2Frame frame = ClassifyReservedProt2Frame(buffer, 4);
@@ -113,8 +115,10 @@ TEST(ReservedProtocolFrames, OnlyABuiltTransportFrameIsLeftOutOfOverhead)
 	ASSERT_TRUE(IsBuiltTransportFrame(quicFrame, false, true));
 	ASSERT_FALSE(IsBuiltTransportFrame(quicFrame, true, false));
 
-	const uint8_t others[3] = { OP_NATT_FRAME_CAPS, OP_NATT_FRAME_CAPS_ACK, OP_NATT_FRAME_KEY };
-	for (int i = 0; i < 3; ++i) {
+	const uint8_t others[4] = {
+		OP_NATT_FRAME_CAPS, OP_NATT_FRAME_CAPS_ACK, OP_NATT_FRAME_FAILED, OP_NATT_FRAME_KEY
+	};
+	for (int i = 0; i < 4; ++i) {
 		ASSERT_FALSE(IsBuiltTransportFrame(ClassifyReservedProt2Frame(&others[i], 1), true, true));
 	}
 	ASSERT_FALSE(IsBuiltTransportFrame(ClassifyReservedProt2Frame(nullptr, 0), true, true));
@@ -122,7 +126,7 @@ TEST(ReservedProtocolFrames, OnlyABuiltTransportFrameIsLeftOutOfOverhead)
 	ASSERT_FALSE(IsBuiltTransportFrame(ClassifyReservedProt2Frame(&unknown, 1), true, true));
 }
 
-// Spec delta, "Frame type the client cannot handle": every type outside the registered five is
+// Spec delta, "Frame type the client cannot handle": every type outside the registered six is
 // dropped. Sweeping the whole byte range keeps a later type addition from silently landing in the
 // wrong branch.
 TEST(ReservedProtocolFrames, EveryUnregisteredTypeIsDropped)
@@ -130,7 +134,7 @@ TEST(ReservedProtocolFrames, EveryUnregisteredTypeIsDropped)
 	for (unsigned type = 0; type <= 0xFF; ++type) {
 		const bool registered = (type == OP_NATT_FRAME_UTP || type == OP_NATT_FRAME_QUIC ||
 					 type == OP_NATT_FRAME_CAPS || type == OP_NATT_FRAME_CAPS_ACK ||
-					 type == OP_NATT_FRAME_KEY);
+					 type == OP_NATT_FRAME_FAILED || type == OP_NATT_FRAME_KEY);
 
 		const uint8_t buffer[2] = { (uint8_t)type, 0x55 };
 		SReservedProt2Frame frame = ClassifyReservedProt2Frame(buffer, 2);

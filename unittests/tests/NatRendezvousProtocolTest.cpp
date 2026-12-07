@@ -772,3 +772,35 @@ TEST(NatRendezvousProtocol, ARequesterReadsTheHintItsBuddyBuilt)
 	other[53] = other[54] = 0;
 	ASSERT_FALSE(NatRendezvous::ParseEndpointHint(other.data(), other.size()).has_value());
 }
+
+// OP_NATT_FRAME_FAILED's payload: <ID 16><reason 1>. Surplus bytes are read past, so it can grow; a
+// shorter one or a zero ID is not one.
+TEST(NatRendezvousProtocol, FailureFrameIsTheIdAndAReason)
+{
+	const NatRendezvous::NatTFailure sent{ Filled(0x11),
+		static_cast<std::uint8_t>(NatRendezvous::ENatTFailure::UnknownTarget) };
+	const auto bytes = NatRendezvous::BuildNatTFailure(sent);
+	ASSERT_EQUALS(static_cast<std::size_t>(17), bytes.size());
+	ASSERT_TRUE(std::equal(bytes.begin(), bytes.begin() + 16, Filled(0x11).begin()));
+	ASSERT_EQUALS(std::uint8_t(3), bytes[16]);
+
+	Bytes longer(bytes.begin(), bytes.end());
+	longer.push_back(0x55);
+	const auto read = NatRendezvous::ParseNatTFailure(longer.data(), longer.size());
+	ASSERT_TRUE(read.has_value());
+	ASSERT_TRUE(read->id == Filled(0x11));
+	ASSERT_EQUALS(std::uint8_t(3), read->reason);
+
+	ASSERT_FALSE(NatRendezvous::ParseNatTFailure(bytes.data(), bytes.size() - 1).has_value());
+	ASSERT_FALSE(NatRendezvous::ParseNatTFailure(nullptr, 0).has_value());
+	auto zero = bytes;
+	std::fill(zero.begin(), zero.begin() + 16, std::uint8_t(0));
+	ASSERT_FALSE(NatRendezvous::ParseNatTFailure(zero.data(), zero.size()).has_value());
+}
+
+TEST(NatRendezvousProtocol, FailureReasonsHaveTheProposedValues)
+{
+	ASSERT_EQUALS(1, static_cast<int>(NatRendezvous::ENatTFailure::NoSharedTransport));
+	ASSERT_EQUALS(2, static_cast<int>(NatRendezvous::ENatTFailure::Refused));
+	ASSERT_EQUALS(3, static_cast<int>(NatRendezvous::ENatTFailure::UnknownTarget));
+}

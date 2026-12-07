@@ -176,6 +176,7 @@ TEST(Metrics, KadBuddyCountersNeedTheirSnapshotFlags)
 	s.kad.natt_direct_requested.fallback_dials = 3;
 	s.kad.natt_direct_requested.connected = 5;
 	s.kad.natt_direct_requested.timed_out = 2;
+	s.kad.natt_direct_requested.failed = 7;
 	text = SerializeMetrics(s, "test");
 	ASSERT_TRUE(text.find("amule_kad_buddies_served 1\n") != std::string::npos);
 	ASSERT_TRUE(text.find("amule_kad_buddies_served_limit 1\n") != std::string::npos);
@@ -211,7 +212,8 @@ TEST(Metrics, KadBuddyCountersNeedTheirSnapshotFlags)
 		     "{result=\"punched\"} 6\n",
 		     "{result=\"fallback_dials\"} 3\n",
 		     "{result=\"connected\"} 5\n",
-		     "{result=\"timed_out\"} 2\n" }) {
+		     "{result=\"timed_out\"} 2\n",
+		     "{result=\"failed\"} 7\n" }) {
 		ASSERT_TRUE(text.find(std::string("amule_natt_direct_requested_total") + sample) !=
 			    std::string::npos);
 	}

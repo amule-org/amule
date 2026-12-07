@@ -27,6 +27,7 @@ with its field.
 | `0x01` | `OP_NATT_FRAME_QUIC` | Frame type after `0xB2` | QUIC datagram |
 | `0x02` | `OP_NATT_FRAME_CAPS` | Frame type after `0xB2` | Capability request |
 | `0x03` | `OP_NATT_FRAME_CAPS_ACK` | Frame type after `0xB2` | Capability answer |
+| `0x04` | `OP_NATT_FRAME_FAILED` | Frame type after `0xB2` | A NAT-T request that will not be served ([Failure frame](#failure-frame)) |
 | `0xFF` | `OP_NATT_FRAME_KEY` | Frame type after `0xB2` | Key frame ([Key frame](#key-frame-quic-and-utp-datagram-obfuscation)) |
 | `0x60` | `OP_LOWID_HOLEPUNCH_REQUEST` | Server TCP, client to server | Ask for a punch to a LowID ([ed2k-server LowID hole punch](#ed2k-server-lowid-hole-punch)) |
 | `0x61` | `OP_LOWID_HOLEPUNCH_INFO` | Server TCP, server to client | The other side's endpoint; 25, 29, 30 or 36 bytes |
@@ -1357,8 +1358,9 @@ says. Before this, a firewalled aMule did not try such a source at all.
   address, answers its own reask and is handled as before.
 - **Statistics.** `buddy.own.requested_rendezvous` counts `started`, `sent`
   (each `0x94`), `punched`, `fallback_dials` (each dial without a punch, up to
-  five per attempt), and how attempts end: `connected`, `timed_out` or
-  `no_rendezvous`. Each step is logged under client UDP.
+  five per attempt), and how attempts end: `connected`, `timed_out`,
+  `no_rendezvous` or `failed` (a [failure frame](#failure-frame)). Each step is
+  logged under client UDP.
 - **Build.** As the served side: `ENABLE_NAT_TRAVERSAL`, and a node that serves
   no NAT-T transport does not ask.
 
@@ -1433,7 +1435,8 @@ when the record declares it, else over uTP on its next attempt after its CAPS go
   request"; `direct_natt` in amuleapi). The connection it leads to has no route of its own: as on the
   served side, it reads as `DirectUdpCallback`, and its uTP or QUIC transport tells it from the stock TCP
   dial-back.
-- **Statistics.** `natt.direct.requested` counts `started`, which ends as `connected` or `timed_out`, `sent`
+- **Statistics.** `natt.direct.requested` counts `started`, which ends as `connected`, `timed_out` or `failed`
+  (a [failure frame](#failure-frame)), `sent`
   (each request), `punched` (the attempts the source punched back, counted on the first punch even when
   the 1 s dial already went to that endpoint) and `fallback_dials`. They travel in the Kad buddy EC tag
   (`EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_*`), in `GET /api/v1/kad` as `natt.direct.requested`, and in
@@ -1442,3 +1445,54 @@ when the record declares it, else over uTP on its next attempt after its CAPS go
   record declares no NAT-T bit, so it is dropped. eMuleAI 1.6 is: its type 6 records declare its NAT-T
   bits, but its `OP_DIRECTCALLBACKREQ` handler does not act on them and dials our TCP port, which fails
   while we are firewalled. Our dial to its open UDP port after 1 s is what reaches it.
+
+## Failure frame
+
+`0x04` (`OP_NATT_FRAME_FAILED`) under `0xB2` (`OP_UDPRESERVEDPROT2`) tells a requester that its NAT-T request
+will not be served, so it stops waiting instead of running out its 45 s attempt. The type is aMule's. We
+asked eMuleAI and eMuleQt to reserve `0x04` for it in the shared frame namespace (eMuleAI/eMuleAI#191,
+ModderMule/emule-qt#313).
+
+- **Payload.** `<ID 16><reason 1>` (`BuildNatTFailure()` in
+  [`src/NatRendezvousProtocol.h`](../src/NatRendezvousProtocol.h)). The ID is the serving buddy ID in a
+  buddy's frame, and the sender's own user hash in the others. Surplus bytes are read past, so the payload
+  can grow; a shorter one or a zero ID is dropped.
+- **Reasons.** `1` no shared NAT-T transport, `2` refused for now (a limit held the request back), `3` the
+  buddy serves no node with that ID now. A requester ends the attempt for any reason but `2`, one it does not
+  know too.
+- **Sending.** Keyed with the requester's user hash when its connect options take obfuscation
+  (`SendNatTFailure()`). A request's source can be forged, so at most one frame goes to an address every 3 s.
+  The frame is 19 bytes, 27 obfuscated: smaller than a rendezvous request. A direct request gets one at most
+  every 3 minutes per address, under the stock limit. A served node sends one only to an address a
+  rendezvous may punch (`IsRendezvousPeerAllowed()`): its buddy named that address, and nothing from it has
+  reached us.
+
+| Sender | When | Reason | ID |
+| --- | --- | --- | --- |
+| Buddy | A `0xA0` names a buddy ID we serve no node for, or whose node has no socket | `3` | Buddy ID |
+| Buddy | The served node declared no transport the requester did | `1` | Buddy ID |
+| Buddy | The relay budget is spent | `2` | Buddy ID |
+| Served node | A forwarded `0xA0` shares no transport with us | `1` | Our user hash |
+| Served node | The per-requester or global rendezvous limit holds it back | `2` | Our user hash |
+| Type 6 source | A direct request over the global limit | `2` | Our user hash |
+
+A request dropped for another reason (a filtered address, a malformed request, a resend that joins the
+rendezvous in flight) gets no frame.
+
+- **Taking.** `CKadRendezvousRequests::TakeFailure()` matches an attempt that is still waiting: not punched,
+  and within its 45 s. The frame must come from the buddy we sent the `0xA0` to, naming the buddy ID we sent,
+  or from the target's address, naming its user hash. The attempt ends as `failed`, its punches stop, and
+  the target cools down for 10 minutes, as after a timeout. Any other failure frame is dropped, with one log
+  line a minute.
+- **Refused for now.** The limits behind reason `2` free up as their windows move: one new rendezvous per
+  requester address every 5 s, 20 a minute in all, and the buddy's relay budget. So a buddy-path attempt
+  goes on after a `2` until its last request has gone out, and each request can try again. A direct attempt
+  ends at once, since the stock limit drops its resends.
+- **Delivery.** A buddy's or a type 6 source's frame goes to an endpoint the requester has just sent to, so
+  the requester's NAT lets it in. A served node's frame can arrive before the requester's punches open its
+  NAT and be lost; the attempt then times out as before.
+- **Build.** Every build sends it as a buddy and as a served node. A build with no NAT-T transport answers
+  each forwarded `0xA0` (`OP_RENDEZVOUS`) with reason `1`. Only a build with `ENABLE_NAT_TRAVERSAL` acts on
+  one.
+- **Compatibility.** eMuleAI 1.6, eMuleQt and older aMule drop a frame type they do not know (here
+  `RP2_UNKNOWN_TYPE`), and only peers in a NAT-T request get one.
