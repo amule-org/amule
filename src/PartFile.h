@@ -205,6 +205,9 @@ public:
 	virtual void UpdatePartsInfo();
 	const CPath &GetPartMetFileName() const { return m_partmetfilename; }
 
+	/// Tells CreatePartFile that the number of this .part.met is free again.
+	static void ReleasePartMetNumber(const CPath &partMet);
+
 	/// Cached partmet basename (filename without the `.met` extension). Used by EC
 	/// GET_SHARED_FILES / GET_UPDATE for a partfile's EC_TAG_KNOWNFILE_FILENAME tag -- that
 	/// path went through `CFormat("%s") % GetPartMetFileName().RemoveExt()` on every call,

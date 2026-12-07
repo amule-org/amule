@@ -45,6 +45,8 @@
 #include <wx/tokenzr.h> // Needed for wxStringTokenizer
 
 #include <algorithm> // Needed for std::count_if
+#include <atomic>
+#include <climits>
 
 #ifndef AMULE_DAEMON
 #include <wx/notifmsg.h> // Needed for wxNotificationMessage
@@ -464,15 +466,35 @@ CPartFile::~CPartFile()
 	wxASSERT(m_A4AFsrclist.empty());
 }
 
+// Where the search for a free .part.met number starts. Starting from 001 costs one stat per
+// download already in the temp folder, so with thousands of downloads each new one is slower than
+// the last. The hint moves past a number when it is given out and back down when a download
+// releases its number. A name that exists is skipped whatever the hint says, so a stale hint
+// costs a number or some time, never a clash.
+static std::atomic<int> s_partMetHint{ 1 };
+
+void CPartFile::ReleasePartMetNumber(const CPath &partMet)
+{
+	long number;
+	if (!partMet.GetFullName().RemoveAllExt().GetRaw().ToLong(&number) || number < 1 ||
+		number > INT_MAX) {
+		return;
+	}
+	int hint = s_partMetHint.load();
+	while (number < hint && !s_partMetHint.compare_exchange_weak(hint, static_cast<int>(number))) {
+	}
+}
+
 void CPartFile::CreatePartFile(bool isImporting)
 {
 	// use lowest free partfilenumber for free file (InterCeptor)
-	int i = 0;
+	int i = s_partMetHint.load() - 1;
 	do {
 		++i;
 		m_partmetfilename = CPath(CFormat("%03i.part.met") % i);
 		m_fullname = thePrefs::GetTempDir().JoinPaths(m_partmetfilename);
 	} while (m_fullname.FileExists());
+	s_partMetHint = i + 1;
 
 	m_CorruptionBlackBox->SetPartFileInfo(
 		GetFileName().GetPrintable(), m_partmetfilename.RemoveAllExt().GetPrintable());
@@ -2854,6 +2876,7 @@ void CPartFile::Delete()
 	} else {
 		AddDebugLogLineN(logPartFile, "\tRemoved .part.met");
 	}
+	ReleasePartMetNumber(m_partmetfilename);
 
 	// cppcheck-suppress duplicateBranch
 	if (!CPath::RemoveFile(m_PartPath)) {
