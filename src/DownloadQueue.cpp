@@ -1681,8 +1681,8 @@ void CDownloadQueue::ObserverAdded(ObserverType *o)
 // TAG_ENCRYPTION: the crypt and callback bits, and the NAT-T bits eMuleAI and eMuleQt set there.
 static void SetKadSourceConnectOptions(CUpDownClient &source, uint8_t connectOptions)
 {
-	source.SetSourceConnectOptions(connectOptions, EConnectOptionsOrigin::KadSourceRecord, true);
-	const uint8_t natT = DeclaredNatTTransports(connectOptions, EConnectOptionsOrigin::KadSourceRecord);
+	const uint8_t natT =
+		source.SetSourceConnectOptions(connectOptions, EConnectOptionsOrigin::KadSourceRecord, true);
 	if (natT == 0) {
 		return;
 	}

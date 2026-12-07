@@ -250,9 +250,9 @@ constexpr uint32_t LocalAdvertisedModMiscOptions(bool firewalled, uint8_t served
 //! same as a Kad record's or a source-exchange answer's only in its crypt bits.
 enum class EConnectOptionsOrigin
 {
-	ServerSourceRecord,
-	KadSourceRecord,
-	SourceExchange
+	ServerSourceRecord, //!< OP_FOUNDSOURCES_OBFU, and an ed2k link's sources, which use its format.
+	KadSourceRecord,    //!< TAG_ENCRYPTION.
+	SourceExchange      //!< SX v4 and ExtSX answers, and part.met.seeds.
 };
 
 //! The NAT-T transports a connect-options byte declares: 0x80 uTP, 0x40 QUIC (eMuleAI), and none in
