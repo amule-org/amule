@@ -2426,10 +2426,68 @@ private:
 
 	// Other functions
 
+	// Returns false, with the socket closed and nulled, when the caller must take the IPv4 path on
+	// m_address: widening is not allowed for the wildcard, the policy keeps it on IPv4, or the
+	// IPv6 socket could not be set up. Mirrors CAsioSocketServerImpl::OpenAndBindIPv6FromPolicy.
+	bool OpenAndBindIPv6FromPolicy()
+	{
+		if (!s_listenerWidening && m_address.GetEndpoint().address().is_unspecified()) {
+			return false;
+		}
+		const AddressFamilyPolicy::UdpBind plan = AddressFamilyPolicy::UdpBindFor(
+			AddressFamilyPolicy::Configured(), m_address.GetEndpoint().address());
+		if (plan.protocol != ip::udp::v6()) {
+			return false;
+		}
+		try {
+			// Open + bind in two steps so the fd can be marked close-on-exec before bind,
+			// matching the IPv4 path and the TCP acceptor path.
+			m_socket = new ip::udp::socket(s_io_service);
+			m_socket->open(plan.protocol);
+			// The plan always sets it for an IPv6 bind: the platform default differs (on for
+			// Windows, off for Linux), and the policy decides which families the socket serves.
+			m_socket->set_option(ip::v6_only(*plan.v6Only));
+			// SO_REUSEADDR for the same reason as the IPv4 path: a post-suspend rebind must
+			// not hit EADDRINUSE while the kernel still considers the previous binding live.
+			m_socket->set_option(socket_base::reuse_address(true));
+			SetReceiveBuffer();
+			error_code ec;
+			m_socket->non_blocking(true, ec);
+			m_canDrain = !ec;
+			SetCloexecOnSocket(m_socket->native_handle());
+			// Same interface pin as the IPv4 path (#173); a failure here is fatal for the IPv6
+			// attempt because the IPv4 bind below is the fallback.
+			if (!SetBoundInterface(m_socket->native_handle(), s_bindToInterface, true)) {
+				throw system_error(error_code(boost::asio::error::no_such_device));
+			}
+			m_socket->bind(ip::udp::endpoint(plan.address, m_address.Service()));
+			AddDebugLogLineN(logAsio,
+				CFormat("Created UDP socket [%s] %d") % plan.address.to_string() %
+					m_address.Service());
+			return true;
+		} catch (const system_error &err) {
+			error_code ignored;
+			m_socket->close(ignored);
+			delete m_socket;
+			m_socket = nullptr;
+			AddDebugLogLineC(logAsio,
+				CFormat("UDP socket could not open the IPv6 bind on [%s], falling back to "
+					"IPv4 - %s") %
+					plan.address.to_string() % err.code().message());
+			return false;
+		}
+	}
+
 	void CreateSocket()
 	{
 		try {
 			delete m_socket;
+			// Dual stack like the TCP listener: widen the IPv4 wildcard per the family policy,
+			// falling back to the IPv4 bind below when the IPv6 socket cannot be set up.
+			if (OpenAndBindIPv6FromPolicy()) {
+				StartBackgroundRead();
+				return;
+			}
 			ip::udp::endpoint endpoint(m_address.GetEndpoint().address(), m_address.Service());
 			// Open + bind in two steps so the fd can be marked close-on-exec before bind,
 			// matching the TCP acceptor path. Single-arg ctor + open() is the documented Asio

@@ -33,6 +33,7 @@
 
 #include "WarningsPush_Asio.h"
 #include <boost/asio/ip/tcp.hpp>
+#include <boost/asio/ip/udp.hpp>
 #include "WarningsPop.h"
 
 /**
@@ -157,12 +158,40 @@ inline boost::asio::ip::address AnyAddress() noexcept
 	return AnyIPv6Address();
 }
 
+/** The family decision behind ListenerBindFor() and UdpBindFor(), independent of the protocol. */
+struct BindPlan
+{
+	bool isV6;
+	boost::asio::ip::address address;
+	//! Always set for an IPv6 bind: the platform default differs (on for Windows, off for Linux).
+	std::optional<bool> v6Only;
+};
+
+// Only the IPv4 wildcard is widened, so a user-configured concrete address is bound as given. A
+// concrete IPv6 address, the IPv6 wildcard included, binds as given with IPV6_V6ONLY set.
+inline BindPlan BindPlanFor(Families families, const boost::asio::ip::address &requested) noexcept
+{
+	if (requested.is_v6()) {
+		return { true, requested, true };
+	}
+	if (requested.is_unspecified()) {
+		switch (families) {
+		case Families::DualStack:
+			return { true, AnyIPv6Address(), false };
+		case Families::IPv6Only:
+			return { true, AnyIPv6Address(), true };
+		case Families::IPv4Only:
+			break;
+		}
+	}
+	return { false, requested, std::nullopt };
+}
+
 /** How a listening socket opens and binds: the protocol, the address, and @c IPV6_V6ONLY. */
 struct ListenerBind
 {
 	boost::asio::ip::tcp protocol;
 	boost::asio::ip::address address;
-	//! Always set for an IPv6 bind: the platform default differs (on for Windows, off for Linux).
 	std::optional<bool> v6Only;
 };
 
@@ -174,20 +203,32 @@ struct ListenerBind
  */
 inline ListenerBind ListenerBindFor(Families families, const boost::asio::ip::address &requested) noexcept
 {
-	if (requested.is_v6()) {
-		return { boost::asio::ip::tcp::v6(), requested, true };
-	}
-	if (requested.is_unspecified()) {
-		switch (families) {
-		case Families::DualStack:
-			return { boost::asio::ip::tcp::v6(), AnyIPv6Address(), false };
-		case Families::IPv6Only:
-			return { boost::asio::ip::tcp::v6(), AnyIPv6Address(), true };
-		case Families::IPv4Only:
-			break;
-		}
-	}
-	return { boost::asio::ip::tcp::v4(), requested, std::nullopt };
+	const BindPlan plan = BindPlanFor(families, requested);
+	return {
+		plan.isV6 ? boost::asio::ip::tcp::v6() : boost::asio::ip::tcp::v4(), plan.address, plan.v6Only
+	};
+}
+
+/** How a UDP socket opens and binds: the protocol, the address, and @c IPV6_V6ONLY. */
+struct UdpBind
+{
+	boost::asio::ip::udp protocol;
+	boost::asio::ip::address address;
+	std::optional<bool> v6Only;
+};
+
+/**
+ * The bind for a UDP socket that follows the configured family set.
+ *
+ * The same rule as ListenerBindFor(): only the IPv4 wildcard is widened. The caller must fall
+ * back to the IPv4 bind if the IPv6 socket cannot be opened or bound.
+ */
+inline UdpBind UdpBindFor(Families families, const boost::asio::ip::address &requested) noexcept
+{
+	const BindPlan plan = BindPlanFor(families, requested);
+	return {
+		plan.isV6 ? boost::asio::ip::udp::v6() : boost::asio::ip::udp::v4(), plan.address, plan.v6Only
+	};
 }
 
 } // namespace AddressFamilyPolicy
