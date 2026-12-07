@@ -1450,8 +1450,8 @@ when the record declares it, else over uTP on its next attempt after its CAPS go
 
 `0x04` (`OP_NATT_FRAME_FAILED`) under `0xB2` (`OP_UDPRESERVEDPROT2`) tells a requester that its NAT-T request
 will not be served, so it stops waiting instead of running out its 45 s attempt. The type is aMule's. We
-proposed it for the shared frame namespace in eMuleAI/eMuleAI#191 and ModderMule/emule-qt#313, and the value
-can still change if eMuleAI picks another.
+asked eMuleAI and eMuleQt to reserve `0x04` for it in the shared frame namespace (eMuleAI/eMuleAI#191,
+ModderMule/emule-qt#313).
 
 - **Payload.** `<ID 16><reason 1>` (`BuildNatTFailure()` in
   [`src/NatRendezvousProtocol.h`](../src/NatRendezvousProtocol.h)). The ID is the serving buddy ID in a
