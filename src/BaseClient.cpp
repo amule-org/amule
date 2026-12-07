@@ -2216,8 +2216,32 @@ bool CUpDownClient::TrySendLowIdHolePunchRequest()
 	if (!NatServerHolePunch::ShouldRequestLowIdHolePunch(facts)) {
 		return false;
 	}
-	if (!theApp->serverconnect->LowIdHolePunchPendingRequests().CanSend(
-		    GetUserIDHybrid(), ::GetTickCount64())) {
+	const uint64 now = ::GetTickCount64();
+	if (!theApp->serverconnect->LowIdHolePunchPendingRequests().CanSend(GetUserIDHybrid(), now)) {
+		return false;
+	}
+	// The 0x61 that answers it skips the shared action budget, so our requests spend their own. A
+	// request held back here is sent again by RetryLowIdHolePunchRequest().
+	NatPunch::ActionRateLimiter &requests = theApp->serverconnect->LowIdHolePunchRequestLimiter();
+	const bool admitted = requests.Admit(now);
+	if (const std::optional<std::uint32_t> held =
+			admitted ? requests.TakeHeldRefusals(now) : requests.TakeRefusalReport(now)) {
+		if (admitted) {
+			AddDebugLogLineN(logServer,
+				CFormat("Server: %u OP_LOWID_HOLEPUNCH_REQUEST held back after the "
+					"last line, at %u a minute") %
+					*held %
+					static_cast<unsigned>(NatServerHolePunch::kMaxRequestsPerWindow));
+		} else {
+			AddDebugLogLineN(logServer,
+				CFormat("Server: OP_LOWID_HOLEPUNCH_REQUEST for source %u held back, "
+					"our %u a minute spent (%u since the last line)") %
+					GetUserIDHybrid() %
+					static_cast<unsigned>(NatServerHolePunch::kMaxRequestsPerWindow) %
+					*held);
+		}
+	}
+	if (!admitted) {
 		return false;
 	}
 

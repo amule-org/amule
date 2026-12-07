@@ -428,7 +428,8 @@ TEST(NatServerHolePunch, DuplicateInfoAndActionCapBoundServerDirectedTraffic)
 	ASSERT_TRUE(actions.Admit(kActionWindowMs));
 }
 
-// A refusal is logged at most once a window, with the refusals since the last line.
+// A refusal is logged at most once a window, with the refusals since the last line. The last ones
+// of a burst go out with the next admitted action a window after that line.
 TEST(NatServerHolePunch, ActionCapRefusalsAreReportedOnceAWindow)
 {
 	ActionRateLimiter actions;
@@ -436,6 +437,24 @@ TEST(NatServerHolePunch, ActionCapRefusalsAreReportedOnceAWindow)
 	ASSERT_FALSE(actions.TakeRefusalReport(200).has_value());
 	ASSERT_FALSE(actions.TakeRefusalReport(100 + kActionWindowMs - 1).has_value());
 	ASSERT_EQUALS(std::uint32_t(3), actions.TakeRefusalReport(100 + kActionWindowMs).value_or(0));
+
+	ASSERT_FALSE(actions.TakeRefusalReport(200 + kActionWindowMs).has_value());
+	ASSERT_FALSE(actions.TakeHeldRefusals(100 + 2 * kActionWindowMs - 1).has_value());
+	ASSERT_EQUALS(std::uint32_t(1), actions.TakeHeldRefusals(100 + 2 * kActionWindowMs).value_or(0));
+	ASSERT_FALSE(actions.TakeHeldRefusals(100 + 4 * kActionWindowMs).has_value());
+}
+
+// The 0x61 that answers our own 0x60 spends no shared action, so the 0x60 spend 60 a minute of
+// their own.
+TEST(NatServerHolePunch, OurOwnRequestsHaveABudgetOfTheirOwn)
+{
+	ASSERT_EQUALS(std::size_t(60), kMaxRequestsPerWindow);
+	ActionRateLimiter requests{ kMaxRequestsPerWindow };
+	for (std::size_t i = 0; i < kMaxRequestsPerWindow; ++i) {
+		ASSERT_TRUE(requests.Admit(0));
+	}
+	ASSERT_FALSE(requests.Admit(kActionWindowMs - 1));
+	ASSERT_TRUE(requests.Admit(kActionWindowMs));
 }
 
 TEST(NatServerHolePunch, ANatCallbackForwardIsADuplicateOnlyWithTheSameRoutingTuple)

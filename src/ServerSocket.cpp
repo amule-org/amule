@@ -99,16 +99,30 @@ void HandleLowIdHolePunchInfo(
 	// 25-byte one, leaves us the target, who punches and waits for the peer's stream.
 	const bool requester = info.peerId.has_value() &&
 			       serverconnect->LowIdHolePunchPendingRequests().Take(*info.peerId, now);
-	// The pending set already bounds the answers to our own 0x60; only the others spend the budget.
-	NatPunch::ActionRateLimiter &actions = serverconnect->RendezvousActionLimiter();
-	if (!requester && !actions.Admit(now)) {
-		if (const std::optional<std::uint32_t> dropped = actions.TakeRefusalReport(now)) {
-			AddDebugLogLineN(logServer,
-				CFormat("Dropped OP_LOWID_HOLEPUNCH_INFO for %s: the server action limit is "
-					"spent (%u dropped since the last line)") %
-					Uint32_16toStringIP_Port(peerIP, info.udpPort) % *dropped);
+	// Our own 0x60 spent their budget as they went out (LowIdHolePunchRequestLimiter()); any other
+	// 0x61 spends the shared one.
+	if (!requester) {
+		NatPunch::ActionRateLimiter &actions = serverconnect->RendezvousActionLimiter();
+		const bool admitted = actions.Admit(now);
+		if (const std::optional<std::uint32_t> dropped =
+				admitted ? actions.TakeHeldRefusals(now) : actions.TakeRefusalReport(now)) {
+			if (admitted) {
+				AddDebugLogLineN(logServer,
+					CFormat("The server action limit dropped %u OP_LOWID_HOLEPUNCH_INFO "
+						"after "
+						"the last line") %
+						*dropped);
+			} else {
+				AddDebugLogLineN(logServer,
+					CFormat("Dropped OP_LOWID_HOLEPUNCH_INFO for %s: the server action "
+						"limit is "
+						"spent (%u dropped since the last line)") %
+						Uint32_16toStringIP_Port(peerIP, info.udpPort) % *dropped);
+			}
 		}
-		return;
+		if (!admitted) {
+			return;
+		}
 	}
 	serverconnect->LowIdHolePunchDuplicates().Record(info.userHash, now);
 	theApp->clientudp->NoteRendezvousAttempt(

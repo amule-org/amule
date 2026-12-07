@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 aMule Team
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""The server's answers to our own hole-punch requests do not spend the punch limit.
+"""Our own hole-punch requests spend a budget of their own, and their answers spend no other.
 
 A fake ed2k-server logs the daemon in as a LowID and first sends 21 OP_LOWID_HOLEPUNCH_INFO (0x61)
 that the daemon did not ask for, so the daemon is their target: the first 20 spend the 20
 server-directed actions of the minute, and the 21st is dropped with one log line. Then it hands out
-8 LowID sources and answers each OP_LOWID_HOLEPUNCH_REQUEST (0x60) with a 0x61 naming that source.
-Every answer is punched, though the limit is still spent.
+61 LowID sources and answers each OP_LOWID_HOLEPUNCH_REQUEST (0x60) at once with a 0x61 naming that
+source. Every answer is punched, though the shared limit is still spent. The daemon sends 60
+requests and holds the 61st back, with a log line, until a minute after the first.
 """
 import os
 from pathlib import Path
@@ -23,12 +24,12 @@ from DaemonConfig import write_amule_conf
 from LowIdHolePunchFailIntegrationTest import FakeServer, packet
 
 OP_LOWID_HOLEPUNCH_INFO = 0x61
-# kMaxActionsPerWindow and its window, and kMaxPendingRequests: the 0x60 in flight at once.
-ACTIONS, WINDOW_S, PENDING = 20, 60, 8
-SOURCES = [0x30101 + 2 * i for i in range(PENDING)]
+# kMaxActionsPerWindow and its window, and kMaxRequestsPerWindow: our own 0x60 a minute.
+ACTIONS, WINDOW_S, REQUESTS = 20, 60, 60
+SOURCES = [0x30101 + 2 * i for i in range(REQUESTS + 1)]
 # TEST-NET-2: good addresses to IsGoodIP() that never answer.
 UNSOLICITED = [f'198.51.100.{1 + i}' for i in range(ACTIONS + 1)]
-ANSWERED = [f'198.51.100.{101 + i}' for i in range(PENDING)]
+ANSWERED = [f'198.51.100.{101 + i}' for i in range(REQUESTS + 1)]
 UDP_PORT = 4672
 
 
@@ -80,29 +81,42 @@ def run(binary):
                          lambda: logged(f'Dropped OP_LOWID_HOLEPUNCH_INFO for {UNSOLICITED[-1]}:{UDP_PORT}') == 1, 10)
                 assert [punched(a) for a in UNSOLICITED] == [1] * ACTIONS + [0], 'the limit is not 20 a minute'
 
-                # Each answer to our own 0x60 is punched while the limit is still spent.
+                # Each answer to our own 0x60 is punched while the shared limit is still spent.
                 file_hash = os.urandom(16)
                 server.sources[file_hash] = SOURCES
                 link = f'ed2k://|file|punch.bin|1048576|{file_hash.hex()}|/'
                 assert ec.call(C['EC_OP_ADD_LINK'], [string(C['EC_TAG_STRING'], link)])[0] == C['EC_OP_NOOP']
-                answered, deadline = set(), filled + WINDOW_S - 10
-                while answered != set(SOURCES):
-                    assert time.monotonic() < deadline, f'requests outside the limit window: {sorted(answered)}'
+                answered, deadline = {}, filled + WINDOW_S - 10
+
+                def answer(target, at):
+                    assert target in SOURCES and target not in answered, ('an unexpected 0x60', target)
+                    answered[target] = at
+                    server.peer.sendall(info(ANSWERED[SOURCES.index(target)], target))
+
+                while len(answered) < REQUESTS:
+                    assert time.monotonic() < deadline, f'{len(answered)} requests within the limit window'
                     try:
-                        target, _ = server.punches.get(timeout=1)
+                        answer(*server.punches.get(timeout=1))
                     except queue.Empty:
                         continue
-                    assert target in SOURCES and target not in answered, ('an unexpected 0x60', target)
-                    answered.add(target)
-                    server.peer.sendall(info(ANSWERED[SOURCES.index(target)], target))
-                wait_log('every answer to be punched', lambda: all(punched(a) == 1 for a in ANSWERED), 10)
+                first = min(answered.values())
+                addresses = [ANSWERED[SOURCES.index(target)] for target in answered]
+                wait_log('every answer to be punched', lambda: all(punched(a) == 1 for a in addresses), 10)
                 assert time.monotonic() - filled < WINDOW_S, 'the answers came after the limit window'
                 assert logged('Dropped OP_LOWID_HOLEPUNCH_INFO') == 1, 'an answer to our own 0x60 was dropped'
+
+                # The 61st request waits for our own limit, a minute after the first.
+                wait_log('the 61st request to be held back', lambda: logged('held back, our 60 a minute spent') > 0, 10)
+                target, at = server.punches.get(timeout=WINDOW_S + 15)
+                assert at - first >= WINDOW_S - 1, f'the 61st request went out {at - first:.1f} s after the first'
+                answer(target, at)
+                wait_log('the 61st answer to be punched', lambda: punched(ANSWERED[SOURCES.index(target)]) == 1, 10)
                 assert proc.poll() is None, 'the daemon exited'
             except BaseException:
                 print(log.read_text(errors='replace')[-8000:], file=sys.stderr)
                 raise
-    print('the 21st unsolicited 0x61 is dropped and logged; every answer to our own 0x60 is punched')
+    print('the 21st unsolicited 0x61 is dropped and logged; every answer to our own 0x60 is punched; '
+          'the 61st 0x60 in a minute waits for the next')
 
 
 if __name__ == '__main__':

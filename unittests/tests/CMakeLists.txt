@@ -4598,6 +4598,7 @@ foreach (long_test IN ITEMS
 	OfferFilesLiveLimitsTest:80
 	UploadRead-diagnostics-off:77
 	LowIdHolePunchFailIntegrationTest:75
+	LowIdHolePunchLimitIntegrationTest:75
 	UploadDrainTimeoutIntegrationTest:72
 	ServerCallbackFailIntegrationTest:70
 	UploadRead-diagnostics:61

@@ -295,6 +295,10 @@ inline bool ShouldKeepLowIdServerSource(const LowIdServerSourceFacts &facts)
 // exactly. A request that never gets one expires after 30 s.
 constexpr std::uint64_t kPendingRequestTimeoutMs = 30'000;
 constexpr std::size_t kMaxPendingRequests = 8;
+// Our own 0x60 a minute (NatPunch::kActionWindowMs). The 0x61 that answers one spends no shared
+// action, and a server that answers at once gets the next 0x60 at once, so this is what bounds the
+// punches and dials a server's answers order. Above the 32 LowID sources of a busy file.
+constexpr std::size_t kMaxRequestsPerWindow = 60;
 
 // A hole punch that leaves its source unconnected this long failed: no 0x61 within
 // kPendingRequestTimeoutMs, or a dial that never completed its uTP handshake. A 0x62 fails it at once.
