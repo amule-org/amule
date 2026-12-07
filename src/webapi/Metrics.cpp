@@ -366,6 +366,9 @@ std::string SerializeMetrics(const MetricsSnapshot &snapshot, const std::string 
 		w.Sample("kad_buddy_own_requested_rendezvous_total",
 			o.requested_rendezvous.no_rendezvous,
 			"{result=\"no_rendezvous\"}");
+		w.Sample("kad_buddy_own_requested_rendezvous_total",
+			o.requested_rendezvous.failed,
+			"{result=\"failed\"}");
 		const auto &d = k.natt_direct_served;
 		w.Family("natt_direct_served_total",
 			"Direct NAT-T requests (OP_DIRECTCALLBACKREQ with a NAT-T bit) this node served.",
@@ -385,6 +388,7 @@ std::string SerializeMetrics(const MetricsSnapshot &snapshot, const std::string 
 		w.Sample("natt_direct_requested_total", r.fallback_dials, "{result=\"fallback_dials\"}");
 		w.Sample("natt_direct_requested_total", r.connected, "{result=\"connected\"}");
 		w.Sample("natt_direct_requested_total", r.timed_out, "{result=\"timed_out\"}");
+		w.Sample("natt_direct_requested_total", r.failed, "{result=\"failed\"}");
 		w.Family("natt_direct_requests_sent_total",
 			"OP_DIRECTCALLBACKREQ datagrams sent for those attempts, up to three each.",
 			"counter");

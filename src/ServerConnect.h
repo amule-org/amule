@@ -139,6 +139,9 @@ public:
 		return m_lowIdHolePunchDuplicates;
 	}
 	NatPunch::ActionRateLimiter &RendezvousActionLimiter() { return m_rendezvousActionLimiter; }
+	//! Our own 0x60, kept across logins like the shared budget: a server cannot buy more by
+	//! dropping us.
+	NatPunch::ActionRateLimiter &LowIdHolePunchRequestLimiter() { return m_lowIdHolePunchRequestLimiter; }
 	NatServerHolePunch::ExpectedEndpointRegistry &LowIdHolePunchExpectedEndpoints()
 	{
 		return m_lowIdHolePunchExpectedEndpoints;
@@ -245,6 +248,9 @@ private:
 	NatServerHolePunch::DialBackSchedule m_lowIdHolePunchDialBacks;
 	NatPunch::RecentDuplicates<NatPunch::Hash> m_lowIdHolePunchDuplicates;
 	NatPunch::ActionRateLimiter m_rendezvousActionLimiter;
+	NatPunch::ActionRateLimiter m_lowIdHolePunchRequestLimiter{
+		NatServerHolePunch::kMaxRequestsPerWindow
+	};
 	NatServerHolePunch::ExpectedEndpointRegistry m_lowIdHolePunchExpectedEndpoints;
 	NatServerHolePunch::PendingWakeSet<NatCallback::ForwardedCallback> m_pendingWakes;
 	NatServerHolePunch::KeepaliveBurst m_holePunchKeepaliveBurst;

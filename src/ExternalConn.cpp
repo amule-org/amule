@@ -1495,6 +1495,7 @@ static CECEmptyTag MakeKadBuddyTag()
 		EC_TAG_KAD_BUDDY_OWN_REQUESTED_RENDEZVOUS_TIMED_OUT, own.requestedRendezvous.timedOut));
 	tag.AddTag(CECTag(EC_TAG_KAD_BUDDY_OWN_REQUESTED_RENDEZVOUS_NO_RENDEZVOUS,
 		own.requestedRendezvous.noRendezvous));
+	tag.AddTag(CECTag(EC_TAG_KAD_BUDDY_OWN_REQUESTED_RENDEZVOUS_FAILED, own.requestedRendezvous.failed));
 	if (theApp->clientudp != nullptr) {
 		const DirectNatT::SServedStats &direct = theApp->clientudp->DirectServedStats();
 		tag.AddTag(CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_SERVED_RECEIVED, direct.received));
@@ -1510,6 +1511,7 @@ static CECEmptyTag MakeKadBuddyTag()
 			EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_FALLBACK_DIALS, requested.fallbackDials));
 		tag.AddTag(CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_CONNECTED, requested.connected));
 		tag.AddTag(CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_TIMED_OUT, requested.timedOut));
+		tag.AddTag(CECTag(EC_TAG_KAD_BUDDY_NATT_DIRECT_REQUESTED_FAILED, requested.failed));
 	}
 	tag.AddTag(CECTag(EC_TAG_KAD_BUDDY_OWN_NEEDED_SECONDS, own.neededMs / 1000));
 	tag.AddTag(CECTag(EC_TAG_KAD_BUDDY_OWN_MISSING_SECONDS, own.withoutBuddyMs / 1000));

@@ -837,6 +837,7 @@ void CCompletionTask::Entry()
 			}
 		}
 	}
+	CPartFile::ReleasePartMetNumber(m_metPath);
 
 	m_newName = newName;
 }

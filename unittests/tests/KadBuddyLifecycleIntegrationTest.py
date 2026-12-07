@@ -37,6 +37,7 @@ OP_REASKCALLBACKTCP = 0x9A
 OP_RENDEZVOUS = 0xA0
 OP_HOLEPUNCH = 0xA1
 OP_NATT_ENDPOINT_HINT = 0xAA
+OP_UDPRESERVEDPROT2, OP_NATT_FRAME_FAILED = 0xB2, 0x04
 ENDPOINT_HINT_BIT = 0x20
 # kEndpointRehintMs: a refresh this long after a hint no longer sends the requester another.
 REHINT_SECONDS = 3
@@ -331,7 +332,8 @@ def endpoint_hint(address, port, transport):
 
 def check_rendezvous_is_checked_and_rebuilt(proc, ec, udp_port, peer_port):
     """A buddy drops a rendezvous whose sides declared transports and share none, and one that does
-    not parse. It relays the others built from the parsed fields, after the endpoint it saw."""
+    not parse. It relays the others built from the parsed fields, after the endpoint it saw. The first
+    drop gets a failure frame; the second, from the same address within 3 s, does not."""
     natt = Requester('127.0.0.80', udp_port, peer_port)
     legacy = Requester('127.0.0.81', udp_port, peer_port, natt=False)
     natt.connect()
@@ -368,6 +370,17 @@ def check_rendezvous_is_checked_and_rebuilt(proc, ec, udp_port, peer_port):
         reask(legacy, rendezvous(requester_hash, NATT_QUIC, file_hash, endpoint_hint('10.0.0.1', 4672, 2)))
         body = wait_packet(legacy.sock, OP_REASKCALLBACKTCP, MARGIN)
         assert body == seen + rendezvous(requester_hash, NATT_QUIC, file_hash, bytes(6) + b'\x02'), body
+
+        # One OP_NATT_FRAME_FAILED, plain (the requester declared no crypt support) and naming the
+        # buddy ID, with reason 1: no shared transport. A reask that does not parse gets none.
+        requester.settimeout(1)
+        frames = []
+        try:
+            while True:
+                frames.append(requester.recv(65535))
+        except TimeoutError:
+            pass
+        assert frames == [bytes([OP_UDPRESERVEDPROT2, OP_NATT_FRAME_FAILED]) + natt.buddy_id + b'\x01'], frames
 
     wait_counter(proc, ec, 'SERVING_REASKS', before['SERVING_REASKS'] + 3)
     counters = buddy_counters(ec)

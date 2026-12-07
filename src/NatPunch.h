@@ -107,20 +107,47 @@ private:
 constexpr std::uint64_t kActionWindowMs = 60'000;
 constexpr std::size_t kMaxActionsPerWindow = 20;
 
-// One budget for every punch and dial a rendezvous orders: a 0x61, a wake, a NAT callback forward,
-// a cross-server answer and a punch we answer. They are the same risk: someone else chooses our
-// next action.
+// One budget for every punch and dial a rendezvous orders: a 0x61 we did not ask for, a wake, a NAT
+// callback forward, a cross-server answer and a punch we answer. They are the same risk: someone
+// else chooses our next action. A 0x61 that answers our own 0x60 is not counted here: our 0x60
+// spend a budget of their own as they go out (CServerConnect::LowIdHolePunchRequestLimiter()).
 class ActionRateLimiter
 {
 public:
+	explicit ActionRateLimiter(std::size_t maxActions = kMaxActionsPerWindow) noexcept
+	: m_maxActions(maxActions)
+	{
+	}
+
 	bool Admit(std::uint64_t now)
 	{
 		Evict(now);
-		if (m_events.size() >= kMaxActionsPerWindow) {
+		if (m_events.size() >= m_maxActions) {
 			return false;
 		}
 		m_events.push_back(now);
 		return true;
+	}
+
+	//! After a refusal: how many to log now, this one included, at most once a window.
+	std::optional<std::uint32_t> TakeRefusalReport(std::uint64_t now)
+	{
+		++m_refused;
+		return TakeHeldRefusals(now);
+	}
+
+	//! The refusals not logged yet, once a window after the last line. Also called after an
+	//! admitted action, so the last refusals of a burst are logged too.
+	std::optional<std::uint32_t> TakeHeldRefusals(std::uint64_t now)
+	{
+		if (m_refused == 0 ||
+			(m_reportedAt && now >= *m_reportedAt && now - *m_reportedAt < kActionWindowMs)) {
+			return std::nullopt;
+		}
+		m_reportedAt = now;
+		const std::uint32_t refused = m_refused;
+		m_refused = 0;
+		return refused;
 	}
 
 private:
@@ -131,7 +158,10 @@ private:
 			m_events.pop_front();
 		}
 	}
+	std::size_t m_maxActions;
 	std::deque<std::uint64_t> m_events;
+	std::uint32_t m_refused = 0;
+	std::optional<std::uint64_t> m_reportedAt;
 };
 
 // What a rendezvous told us about the peer, so a dial or a punch to it can be obfuscated from its

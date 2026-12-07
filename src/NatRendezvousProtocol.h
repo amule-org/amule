@@ -314,6 +314,59 @@ inline std::optional<EndpointHint> MakeServedEndpointHint(const UserHash &target
 		std::uint8_t((cryptOptions & 0x07) | (servedOptions & kNatTTransports)) };
 }
 
+// 0xB2 frame type 0x04 (OP_NATT_FRAME_FAILED), sent to the requester of a NAT-T request that will
+// not be served: <ID 16><reason 1>. The ID is the serving buddy ID in a buddy's frame, else the
+// sender's own user hash. Surplus bytes are ignored, so the payload can grow.
+constexpr std::size_t kNatTFailureSize = kHashSize + 1;
+
+enum class ENatTFailure : std::uint8_t
+{
+	NoSharedTransport = 1, // The two peers share no NAT-T transport.
+	Refused = 2,           // A limit held the request back; a later one may pass.
+	UnknownTarget = 3      // The buddy serves no node with that ID now.
+};
+
+struct NatTFailure
+{
+	UserHash id;
+	std::uint8_t reason; // An ENatTFailure, or one a later version adds.
+};
+
+inline std::array<std::uint8_t, kNatTFailureSize> BuildNatTFailure(const NatTFailure &failure) noexcept
+{
+	std::array<std::uint8_t, kNatTFailureSize> out{};
+	std::copy(failure.id.begin(), failure.id.end(), out.begin());
+	out[kHashSize] = failure.reason;
+	return out;
+}
+
+inline std::optional<NatTFailure> ParseNatTFailure(const std::uint8_t *data, std::size_t size) noexcept
+{
+	if (!data || size < kNatTFailureSize) {
+		return std::nullopt;
+	}
+	NatTFailure failure{};
+	std::copy_n(data, kHashSize, failure.id.begin());
+	failure.reason = data[kHashSize];
+	if (IsZeroHash(failure.id)) {
+		return std::nullopt;
+	}
+	return failure;
+}
+
+inline const char *NatTFailureText(std::uint8_t reason) noexcept
+{
+	switch (static_cast<ENatTFailure>(reason)) {
+	case ENatTFailure::NoSharedTransport:
+		return "no shared NAT-T transport";
+	case ENatTFailure::Refused:
+		return "refused for now";
+	case ENatTFailure::UnknownTarget:
+		return "the buddy does not serve it";
+	}
+	return "an unknown reason";
+}
+
 // How long after a hint a refresh that moves the served node's port sends the requester another.
 constexpr std::uint64_t kEndpointRehintMs = 3000;
 constexpr std::size_t kMaxSentEndpointHints = 64;
