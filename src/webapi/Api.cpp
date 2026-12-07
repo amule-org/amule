@@ -3613,6 +3613,20 @@ bool FilePriorityToCode(const std::string &name, unsigned domain, std::uint8_t &
 	return false;
 }
 
+// Where a level sits in kFilePriorities, which lists them from the lowest up. An unknown
+// name goes last.
+int FilePriorityRank(const std::string &name)
+{
+	int rank = 0;
+	for (const FilePriorityLevel &level : kFilePriorities) {
+		if (name == level.name) {
+			return rank;
+		}
+		++rank;
+	}
+	return rank;
+}
+
 // The rejection names exactly what this domain accepts, built from the table: five
 // sites had their own copy, so a new level would have been announced in some and
 // not others.
@@ -3893,9 +3907,17 @@ CHttpServer::Response CApiDispatcher::HandleDownloads(const CHttpServer::Request
 		// R7: each value is spelled exactly like the response key it orders by,
 		// dotted for a nested one, so a field rename cannot orphan a sort value.
 		{ "size_bytes", SORT_BY(size) },
+		{ "completed_bytes", SORT_BY(download.completed_bytes) },
 		{ "progress.percent", SORT_BY(download.percent) },
 		{ "speed_bytes_per_second", SORT_BY(download.speed_bytes_per_second) },
 		{ "status", SORT_BY(download.status) },
+		{ "priority",
+			[](const auto &a, const auto &b) {
+				return FilePriorityRank(a.download.priority) <
+				       FilePriorityRank(b.download.priority);
+			} },
+		{ "category_index", SORT_BY(download.category) },
+		{ "sources.total", SORT_BY(download.sources_total) },
 	};
 	if (auto r = RequireSnapshot(m_state))
 		return *r;
