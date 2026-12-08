@@ -28,10 +28,10 @@
 #include <ec/cpp/ECForwardingCapabilities.h> // Needed for forwarding capability emit/apply
 #include <ec/cpp/ECNatTCapabilities.h>       // Needed for NAT-T transport capability emit/apply
 
-#include "config.h" // Needed for ENABLE_VERSION_CHECK
+#include "config.h"              // Needed for ENABLE_VERSION_CHECK
 #include "AddressFamilyPolicy.h" // Needed for IsIPv6BindAddress
-#include "Logger.h" // for AddLogLineC on the refusal paths
-#include <common/Format.h> // Needed for CFormat
+#include "Logger.h"              // for AddLogLineC on the refusal paths
+#include <common/Format.h>       // Needed for CFormat
 #include "Preferences.h"
 #include "amule.h"
 #include "IP2Country.h"     // For CIP2Country status (#440 remote GeoIP config)

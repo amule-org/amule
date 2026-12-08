@@ -78,8 +78,8 @@
 #include "kademlia/kademlia/Prefs.h"
 #include "kademlia/kademlia/Search.h" // Needed for CSearch::SavePublishSeeds
 #include "kademlia/kademlia/UDPFirewallTester.h"
+#include "AddressFamilyPolicy.h" // Needed for IsIPv6BindAddress and SetConfigured
 #ifdef ENABLE_IPV6
-#include "AddressFamilyPolicy.h"    // Needed for AddressFamilyPolicy::SetConfigured
 #include "AdvertisedIPv6.h"         // Needed for ChooseAdvertisedIPv6
 #include "IPv6ReachabilityProof.h"  // Needed for clearing inbound proof on address changes
 #include "IPv6ChangeNotification.h" // Needed for ShouldMarkIPv6ChangeNotification
@@ -1793,12 +1793,14 @@ bool CamuleApp::ReinitializeNetwork(wxString *msg)
 		      (unsigned int)(thePrefs::GetPort());
 		ShowAlert(err, _("ERROR"), wxOK | wxICON_ERROR);
 	}
+#ifdef ENABLE_IPV6
 	const wxString &bindAddress = thePrefs::GetAddress();
 	if (AddressFamilyPolicy::PermitsIPv6() && !bindAddress.IsEmpty() && !BindAddressIsIPv6(bindAddress)) {
 		AddLogLineCS(CFormat(_("IPv6 is off: \"Bind local address to IP\" is set to %s. Clear it, "
 				       "or use \"Bind to network interface\" instead, to use IPv6.")) %
 			     bindAddress);
 	}
+#endif
 
 	// Create the UDP socket, used for the extended eMule protocol (queue rating, file reask
 	// ping) and for Kademlia. Default is port 4672.
