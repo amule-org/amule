@@ -32,6 +32,9 @@
 #include <unistd.h> // Do_not_auto_remove (Needed for OpenBSD)
 #endif
 #include <string> // Do_not_auto_remove (g++-4.0.1 except win32)
+#ifdef _WIN32
+#include <windows.h> // Needed for HANDLE and LockFileEx
+#endif
 
 /**
  * An easy way to lock non-critical files used by several applications. The implementation relies on
