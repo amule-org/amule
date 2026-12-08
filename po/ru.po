@@ -15,7 +15,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-01 21:29+0000\n"
+"PO-Revision-Date: 2026-12-08 02:57+0000\n"
 "Last-Translator: Andrei Stepanov <adem@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Russian <https://hosted.weblate.org/projects/amule/amule-application/ru/>\n"
 "Language: ru\n"
@@ -23,7 +23,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
-"X-Generator: Weblate 2026.12.1.dev0\n"
+"X-Generator: Weblate 2026.12.2.dev0\n"
 "X-Poedit-SourceCharset: UTF-8\n"
 
 #: src/AboutDialog.cpp
@@ -2265,58 +2265,56 @@ msgid "Unknown or bad tempfile format."
 msgstr "Неизвестный или нарушенный формат временного файла."
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Off: IPv4 only"
-msgstr "Только IPv4"
+msgstr "Откл.: только IPv4"
 
 #: src/DataToText.cpp
 msgid "Off: a proxy is in use"
-msgstr ""
+msgstr "Откл.: используется прокси"
 
 #: src/DataToText.cpp
 msgid "Off: the listener does not accept IPv6"
-msgstr ""
+msgstr "Откл.: слушатель не принимает IPv6"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "No global IPv6 address"
-msgstr "Адрес IP:"
+msgstr "Нет глобального адреса IPv6"
 
 #: src/DataToText.cpp
 msgid "Not advertised: set to Never"
-msgstr ""
+msgstr "Не объявляется: задано «Никогда»"
 
 #: src/DataToText.cpp
 msgid "Not advertised: peers see us from another prefix"
-msgstr ""
+msgstr "Не объявляется: узлы видят нас из другого префикса"
 
 #: src/DataToText.cpp
 msgid "Not advertised: the server could not reach this address"
-msgstr ""
+msgstr "Не объявляется: сервер не смог достучаться до этого адреса"
 
 #: src/DataToText.cpp
 msgid "Advertised: verified by the server"
-msgstr ""
+msgstr "Объявляется: подтверждено сервером"
 
 #: src/DataToText.cpp
 msgid "Advertised: verified by an incoming connection"
-msgstr ""
+msgstr "Объявляется: подтверждено входящим соединением"
 
 #: src/DataToText.cpp
 msgid "Waiting for the server's probe"
-msgstr ""
+msgstr "Ожидание проверки сервером"
 
 #: src/DataToText.cpp
 msgid "Not advertised: not verified yet"
-msgstr ""
+msgstr "Не объявляется: ещё не подтверждено"
 
 #: src/DataToText.cpp
 msgid "Advertised (Always), but the server could not reach it"
-msgstr ""
+msgstr "Объявляется (всегда), но сервер не смог до него достучаться"
 
 #: src/DataToText.cpp
 msgid "Advertised: set to Always"
-msgstr ""
+msgstr "Объявляется: задано «Всегда»"
 
 #: src/DirectoryTreeCtrl.cpp
 msgid "This directory is part of a recursive share. To remove it, un-share or modify the recursive share root above it."
@@ -7693,11 +7691,19 @@ msgid ""
 "\n"
 "Downloads can get slower, most of all with a LowID. Turn it on?"
 msgstr ""
+"С этим параметром aMule подключается только к узлам и серверам, поддерживающим обфускацию протокола. Вы теряете:\n"
+"\n"
+"- всех узлов, не умеющих обфусцировать, в обоих направлениях;\n"
+"- источники, поддержку обфускации которых aMule не может узнать, например источники, найденные на других серверах;\n"
+"- серверы, не поддерживающие обфускацию;\n"
+"- если и TCP-, и UDP-порты закрыты брандмауэром: до вас через Kad по IPv4 смогут добраться только узлы с прохождением NAT, а если в этой aMule прохождение NAT не работает — вообще никто;\n"
+"- прохождение NAT с узлами и серверами, не умеющими обфусцировать.\n"
+"\n"
+"Скачивание может замедлиться, особенно при низком ID. Включить?"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Accept only obfuscated connections?"
-msgstr "Принимать только замаскированные соединения"
+msgstr "Принимать только обфусцированные соединения?"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Temporary files"
@@ -8674,14 +8680,12 @@ msgid "Connected since:"
 msgstr "Подключён с:"
 
 #: src/ServerWnd.cpp
-#, fuzzy
 msgid "IPv6 address:"
-msgstr "Адрес IP:"
+msgstr "Адрес IPv6:"
 
 #: src/ServerWnd.cpp
-#, fuzzy
 msgid "IPv6 status:"
-msgstr "Статус:"
+msgstr "Статус IPv6:"
 
 #: src/ServerWnd.cpp
 msgid "Kademlia Status:"
@@ -8801,9 +8805,8 @@ msgstr[1] "Наблюдатель общих папок: найдены %u но�
 msgstr[2] "Наблюдатель общих папок: найдено %u новых подпапок с момента последнего запуска, повторное сканирование"
 
 #: src/SharedDirWatcher.cpp
-#, fuzzy
 msgid "Shared-dir watcher: a shared volume was unmounted, rescanning shares"
-msgstr "Наблюдатель общих папок: найдена %u новая подпапка с момента последнего запуска, повторное сканирование"
+msgstr "Наблюдатель публикуемых папок: публикуемый том был отмонтирован, выполняется повторное сканирование"
 
 #: src/SharedDirWatcher.cpp
 msgid "Shared-dir watcher: events dropped by backend, forcing a full shared-files reload to resync"
