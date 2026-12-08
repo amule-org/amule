@@ -54,6 +54,8 @@ fails the build rather than shipping a dynamically-linked binary.
 
 Neither affects the static property:
 
-- **HTTPS needs a CA bundle** present on the host (`/etc/ssl/certs`) for
-  certificate verification — that's data, not a library.
+- **HTTPS needs a CA bundle** on the host for certificate verification:
+  `/etc/ssl/cert.pem`, or else `/etc/ssl/certs/ca-certificates.crt`,
+  `/etc/pki/tls/certs/ca-bundle.crt` or `/etc/ssl/ca-bundle.pem`. That's
+  data, not a library.
 - These are **daemon binaries only**; there is no GUI.
