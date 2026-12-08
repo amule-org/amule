@@ -2343,8 +2343,7 @@ private:
 		ip::udp::endpoint endpoint;
 		if (m_boundIPv6) {
 			endpoint = ip::udp::endpoint(
-				ip::make_address_v6(ip::v4_mapped, target.to_v4()),
-				recdata->ipadr.Service());
+				ip::make_address_v6(ip::v4_mapped, target.to_v4()), recdata->ipadr.Service());
 		} else {
 			endpoint = ip::udp::endpoint(target, recdata->ipadr.Service());
 		}
