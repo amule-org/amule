@@ -1125,8 +1125,8 @@
   "networks_ipv6_state_ipv4_only": "Desactivat: només IPv4",
   "networks_ipv6_state_proxy_enabled": "Desactivat: s'utilitza un servidor intermediari",
   "networks_ipv6_state_listener_ipv4_only": "Desactivat: el sòcol d'escolta no accepta IPv6",
-  "networks_ipv6_state_no_global_ip": "No hi ha cap adreça IPv6 global",
-  "networks_ipv6_state_never": "No anunciada: l'opció és «Mai»",
+  "networks_ipv6_state_no_global_ip": "Sense adreça IPv6 global",
+  "networks_ipv6_state_never": "No anunciada: definit com «Mai»",
   "networks_ipv6_state_contradicted": "No anunciada: els clients ens veuen des d'un altre prefix",
   "networks_ipv6_state_probe_failed": "No anunciada: el servidor no ha pogut arribar a aquesta adreça",
   "networks_ipv6_state_verified_by_server": "Anunciada: verificada pel servidor",
@@ -1134,7 +1134,7 @@
   "networks_ipv6_state_waiting_for_probe": "S'està esperant la comprovació del servidor",
   "networks_ipv6_state_unverified": "No anunciada: encara no s'ha verificat",
   "networks_ipv6_state_always_probe_failed": "Anunciada («Sempre»), però el servidor no hi ha pogut arribar",
-  "networks_ipv6_state_always": "Anunciada: l'opció és «Sempre»",
+  "networks_ipv6_state_always": "Anunciada: definit com «Sempre»",
   "networks_ipv6_state_unknown": "Desconegut",
-  "prefs_obfuscation_required_confirm": "Amb aquesta opció, l'aMule només es connecta a clients i servidors que admeten l'ofuscació del protocol. Perdreu:\n\n- tots els clients que no poden ofuscar, en totes dues direccions;\n- les fonts de les quals l'aMule no pot saber si admeten l'ofuscació, com ara les fonts trobades en altres servidors;\n- els servidors que no admeten l'ofuscació;\n- si teniu tant el port TCP com l'UDP darrere d'un tallafoc: només us podran arribar a través de Kad per IPv4 els clients amb travessament de NAT, i cap si aquest aMule no té travessament de NAT;\n- el travessament de NAT amb clients i servidors que no poden ofuscar.\n\nLes baixades poden anar més lentes, sobretot amb ID Baixa. Voleu activar-la?"
+  "prefs_obfuscation_required_confirm": "Amb aquesta opció, l'aMule només es connecta a clients i servidors que admeten l'ofuscació del protocol. Perdreu:\n\n- tots els clients que no poden ofuscar, en totes dues direccions;\n- les fonts de les quals l'aMule no pot saber si admeten l'ofuscació, com ara les fonts trobades en altres servidors;\n- els servidors que no admeten l'ofuscació;\n- si teniu tant el port TCP com l'UDP darrere d'un tallafoc: només us podran arribar a través de Kad per IPv4 els clients amb travessia de NAT, i cap si aquest aMule no té travessia de NAT;\n- el travessament de NAT amb clients i servidors que no poden ofuscar.\n\nLes baixades poden anar més lentes, sobretot amb ID Baixa. Voleu activar-la?"
 }
