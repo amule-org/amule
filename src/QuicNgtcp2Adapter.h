@@ -106,8 +106,7 @@ public:
 	//! The connection-level flow-control window this handle advertised to the peer at
 	//! creation (ngtcp2_transport_params::initial_max_data). 0 if no connection.
 	virtual uint64_t GetAdvertisedReadWindow(Handle) const = 0;
-	//! Bytes received so far on the stream the peer writes on, and clears them. An accepted
-	//! connection writes back on that stream; a dial writes on its own.
+	//! Bytes received so far on the stream the peer writes on, and clears them.
 	virtual std::vector<uint8_t> DrainStreamData(Handle) = 0;
 	//! Reopens @p bytes of stream- and connection-level flow control, as the application
 	//! drains what DrainStreamData() returned (ngtcp2_conn_extend_max_stream_offset() +
@@ -121,13 +120,12 @@ public:
 	//! When Tick() next has work, in Tick()'s milliseconds: ngtcp2_conn_get_expiry(), or the
 	//! open pacing burst that the next Tick() closes. UINT64_MAX for none.
 	virtual uint64_t NextExpiryMs(Handle) const { return UINT64_MAX; }
-	//! True once the stream we write on is open: the peer's on an accepted connection, our own
-	//! on a dial. The point at which a connection has something worth handing to the rest of aMule.
+	//! True once the stream we write on is open. The point at which a connection has something
+	//! worth handing to the rest of aMule.
 	virtual bool HasOpenStream(Handle) const = 0;
 	//! What the datagram the last Read() of this handle took proves. None by default.
 	virtual EQuicReadProof LastReadProof(Handle) const { return EQuicReadProof::None; }
 	//! Opens the single local bidirectional stream used by an outbound authenticated dial.
-	//! Inbound connections never call this operation; their peer stream remains the admission trigger.
 	virtual bool OpenLocalBidiStream(Handle) = 0;
 	//! From this call on, new stream bytes go straight to @p transport (still non-owning: the
 	//! caller keeps it alive) instead of being buffered for DrainStreamData(). Whatever

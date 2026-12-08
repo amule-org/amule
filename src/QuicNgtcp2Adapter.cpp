@@ -570,7 +570,8 @@ private:
 
 	// The point a connection has something worth handing to the rest of aMule: the stream we
 	// write on has opened -- for a dial once OnExtendMaxLocalStreamsBidi() lets it open, for an
-	// inbound connection once its handshake completes (PickAcceptedWriteStream()).
+	// inbound connection once its handshake completes or, when the dialler allows none, once its
+	// first data arrives (PickAcceptedWriteStream()).
 	// Checked after every successful ProcessDatagram() and from Tick(), since either is a place
 	// a stream can newly open.
 	void OfferStreamIfJustOpened()
@@ -1099,7 +1100,8 @@ public:
 		ngtcp2_callbacks callbacks = MakeCallbacks();
 		callbacks.client_initial = ngtcp2_crypto_client_initial_cb;
 		callbacks.recv_retry = ngtcp2_crypto_recv_retry_cb;
-		// Only the client opens a local stream; see OnExtendMaxLocalStreamsBidi's own comment.
+		// A dial opens its stream here; an accepted connection opens its own in
+		// PickAcceptedWriteStream(). See OnExtendMaxLocalStreamsBidi's own comment.
 		callbacks.extend_max_local_streams_bidi = OnExtendMaxLocalStreamsBidi;
 
 		ngtcp2_settings settings = MakeSettings(nowMs);
@@ -1574,9 +1576,6 @@ private:
 		return handle;
 	}
 
-	//! Closes the open burst once time has moved on. Must run before any ngtcp2 call at @p ts:
-	//! update_pkt_tx_time() takes the burst's own timestamp, and ngtcp2 requires timestamps that
-	//! never go backwards.
 	// See the stream rule above OnHandshakeCompleted().
 	static void PickAcceptedWriteStream(ConnectionInfo &info)
 	{
@@ -1593,6 +1592,9 @@ private:
 		}
 	}
 
+	//! Closes the open burst once time has moved on. Must run before any ngtcp2 call at @p ts:
+	//! update_pkt_tx_time() takes the burst's own timestamp, and ngtcp2 requires timestamps that
+	//! never go backwards.
 	static void CloseBurstBefore(ConnectionInfo &connection, ngtcp2_tstamp ts)
 	{
 		if (connection.burstOpen && ts > connection.burstTs) {

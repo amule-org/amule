@@ -229,10 +229,10 @@ class CTestQuicClient
 {
 public:
 	//! @p allowPeerStream lets the server open one stream of its own, as an aMule dial since #2572,
-	//! eMuleAI and eMuleQt do; without it the client is a dialler that allows none.
+	//! eMuleAI and eMuleQt do; false makes the client a dialler that allows none, as aMule 3.2.0.
 	bool Init(size_t streamWindow = CQuicSocketTransport::kReadWindow,
 		size_t connectionWindow = CQuicSocketTransport::kReadWindow,
-		bool allowPeerStream = false)
+		bool allowPeerStream = true)
 	{
 		EnsureGnuTlsInitialized();
 		if (gnutls_certificate_allocate_credentials(&m_credentials) != GNUTLS_E_SUCCESS) {
@@ -617,12 +617,19 @@ bool ExchangeEaqn1Proof(CTestQuicClient &client,
 			return false;
 		}
 	}
-	for (const auto &datagram : sink.sent) {
-		if (!client.Receive(datagram, nowMs)) {
-			return false;
+	// On its own stream the server's proof can wait for a Tick() (pacing).
+	for (int round = 0; round < 20; ++round, nowMs += 10) {
+		for (const auto &datagram : sink.sent) {
+			if (!client.Receive(datagram, nowMs)) {
+				return false;
+			}
 		}
+		sink.sent.clear();
+		if (client.Received().size() >= QuicNatt::EAQN1_PROOF_SIZE) {
+			break;
+		}
+		connection->Tick(nowMs);
 	}
-	sink.sent.clear();
 	if (client.Received().size() < QuicNatt::EAQN1_PROOF_SIZE) {
 		return false;
 	}
