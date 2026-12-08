@@ -630,9 +630,10 @@ void CIndexed::Expire(time_t tNow)
 					wxFAIL;
 				} else {
 					currName->CleanUpTrackedPublishers(); // intern cleanup
-					// With every publisher expired nothing vouches for the entry any more,
-					// and it must not be written back to disk in that state.
-					if (currName->m_publishingIPs != nullptr && currName->m_publishingIPs->empty()) {
+					// CleanUpTrackedPublishers() reads a later clock than tNow, so it can
+					// drop the last publisher of an entry the lifetime check above kept.
+					if (currName->m_publishingIPs != nullptr &&
+						currName->m_publishingIPs->empty()) {
 						k_Removed++;
 						itEntry = currSource->entryList.erase(itEntry);
 						delete currName;

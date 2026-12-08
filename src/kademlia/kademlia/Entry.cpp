@@ -764,8 +764,7 @@ void CKeyEntry::ReCalculateTrustValue()
 
 	m_lastTrustValueCalc = ::GetTickCount64();
 	m_trustValue = 0;
-	// Nobody currently vouches for the entry, so its trust stays at zero. Such an entry must not
-	// bring the daemon down: it is dropped on load and on expiry, but never assert on one.
+	// Only the loader gets here with no publisher, for an entry it then drops.
 	if (m_publishingIPs->empty()) {
 		return;
 	}
