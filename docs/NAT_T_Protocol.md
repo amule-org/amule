@@ -242,8 +242,9 @@ The TLS handshake is TLS 1.3 with the ALPN `ed2k-ai-natt-quic-v1`. A dial sends
 the server name `amule`; no implementation checks it, and eMuleAI and eMuleQt
 send `emuleai-natt`. Neither side uses TLS 1.3 compatibility mode,
 which RFC 9001 section 8.4 forbids in QUIC, so the ClientHello's
-`legacy_session_id` is empty. aMule's congestion control is BBR, as in eMuleAI
-and eMuleQt.
+`legacy_session_id` is empty. An aMule 3.2.0 dial still sends a 32-byte one, and
+every implementation echoes it, as TLS 1.3 requires. aMule's congestion control
+is BBR, as in eMuleAI and eMuleQt.
 
 Only a dial with a known peer hash can use QUIC. On the ed2k-server punch every
 dial has one, because each `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) carries it: to the

@@ -1548,8 +1548,7 @@ private:
 		settings.no_pmtud = 1;
 		settings.max_stream_window = CQuicSocketTransport::kMaxReadWindow;
 		settings.max_window = CQuicSocketTransport::kMaxReadWindow;
-		// BBR, as eMuleAI and eMuleQt. In the lab at 50 ms with 0.5% loss, CUBIC fell below
-		// 0.5 MB/s and BBR kept about 19 MB/s; with no loss the two were within 8%.
+		// BBR, as eMuleAI and eMuleQt: with random loss, CUBIC's rate falls to almost zero.
 		settings.cc_algo = NGTCP2_CC_ALGO_BBR;
 		// ngtcp2_settings_default() leaves this at UINT64_MAX (no timeout): the deadline is
 		// initial_ts + handshake_timeout, so initial_ts must be this connection's own creation

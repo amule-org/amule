@@ -242,6 +242,7 @@ public:
 		if (gnutls_init(&m_session, GNUTLS_CLIENT) != GNUTLS_E_SUCCESS) {
 			return false;
 		}
+		// GnuTLS's default compat mode and no server name, as an aMule 3.2.0 dial.
 		if (gnutls_priority_set_direct(m_session, "NORMAL:-VERS-ALL:+VERS-TLS1.3", nullptr) !=
 			GNUTLS_E_SUCCESS) {
 			return false;
@@ -1686,6 +1687,10 @@ TEST(QuicNgtcp2Handshake, RealClientReadsAServerThatAnswersOnItsOwnStream)
 		}
 	}
 	ASSERT_TRUE(proofSent);
+	// RFC 9001 section 8.4: a QUIC client must not request TLS 1.3 compatibility mode, so the
+	// dial's ClientHello has an empty legacy_session_id. Its server name is aMule's own.
+	ASSERT_EQUALS(0, g_clientHelloSessionIdLength);
+	ASSERT_EQUALS(std::string(QuicNatt::QUIC_NATT_SERVER_NAME), server.ServerName());
 	ASSERT_TRUE(handedOff != nullptr);
 	ASSERT_TRUE(server.OwnStream() == 1);
 	ASSERT_TRUE(server.ReceivedOn() == 0);
@@ -1757,47 +1762,6 @@ TEST(QuicNgtcp2Handshake, RealClientReadsAServerThatAnswersOnItsOwnStream)
 	clientConnection->Tick(nowMs);
 	ASSERT_TRUE(clientConnection->IsClosed());
 
-	QuicClientRefTestForget(owner);
-}
-
-// RFC 9001 section 8.4: a QUIC client must not request TLS 1.3 compatibility mode, so a dial's
-// ClientHello has an empty legacy_session_id. Its server name is aMule's own.
-TEST(QuicNgtcp2Handshake, ADialSendsAnEmptySessionIdAndTheServerNameAmule)
-{
-	uint64_t nowMs = 0;
-	CQuicTlsPolicy clientPolicy{ nullptr };
-	auto clientSink = std::make_shared<CollectingSink>();
-	const auto clock = [&nowMs] { return nowMs; };
-	CQuicNgtcp2Factory clientFactory(
-		clientPolicy, clientSink, CreateProductionQuicNgtcp2Engine(), kTestClientIdentity, clock);
-	auto *owner = reinterpret_cast<CUpDownClient *>(static_cast<uintptr_t>(1));
-	std::unique_ptr<IQuicConnection> clientConnection =
-		clientFactory.CreateOutboundForClient(kPeer, 4672, kTestServerIdentity, nowMs, owner);
-	ASSERT_TRUE(clientConnection != nullptr);
-
-	CTestOwnStreamServer server;
-	bool accepted = false;
-	for (int round = 0; round < 40 && !server.HandshakeDone(); ++round, nowMs += 10) {
-		clientConnection->Tick(nowMs);
-		for (const auto &datagram : clientSink->sent) {
-			if (accepted) {
-				ASSERT_TRUE(server.Receive(datagram, nowMs));
-			} else {
-				accepted = server.Accept(datagram, nowMs);
-				ASSERT_TRUE(accepted);
-			}
-		}
-		clientSink->sent.clear();
-		for (const auto &datagram : server.Pump(nowMs)) {
-			ASSERT_TRUE(
-				clientConnection->ProcessDatagram(datagram.data(), datagram.size(), nowMs));
-		}
-	}
-	ASSERT_TRUE(server.HandshakeDone());
-	ASSERT_EQUALS(0, g_clientHelloSessionIdLength);
-	ASSERT_TRUE(server.ServerName() == QuicNatt::QUIC_NATT_SERVER_NAME);
-
-	clientConnection.reset();
 	QuicClientRefTestForget(owner);
 }
 
