@@ -2336,7 +2336,18 @@ private:
 
 	void DispatchSendTo(CUDPData *recdata)
 	{
-		ip::udp::endpoint endpoint(recdata->ipadr.GetEndpoint().address(), recdata->ipadr.Service());
+		// The destination is always IPv4 (amuleIPV4Address), but on a dual-stack v6 socket it
+		// must be presented in mapped form: Windows rejects a raw IPv4 endpoint from an
+		// AF_INET6 socket, Linux converts it silently, and the mapped form is what both accept.
+		const ip::address target = recdata->ipadr.GetEndpoint().address();
+		ip::udp::endpoint endpoint;
+		if (m_boundIPv6) {
+			endpoint = ip::udp::endpoint(
+				ip::make_address_v6(ip::v4_mapped, target.to_v4()),
+				recdata->ipadr.Service());
+		} else {
+			endpoint = ip::udp::endpoint(target, recdata->ipadr.Service());
+		}
 
 		AddDebugLogLineF(logAsio,
 			CFormat("UDP DispatchSendTo %d to %s:%d") % recdata->size %
@@ -2482,9 +2493,11 @@ private:
 	{
 		try {
 			delete m_socket;
+			m_boundIPv6 = false;
 			// Dual stack like the TCP listener: widen the IPv4 wildcard per the family policy,
 			// falling back to the IPv4 bind below when the IPv6 socket cannot be set up.
 			if (OpenAndBindIPv6FromPolicy()) {
+				m_boundIPv6 = true;
 				StartBackgroundRead();
 				return;
 			}
@@ -2517,6 +2530,7 @@ private:
 			AddLogLineC(CFormat(_("Error creating UDP socket %s %d : %s")) %
 				    m_address.IPAddress() % m_address.Service() % err.code().message());
 			m_socket = NULL;
+			m_boundIPv6 = false;
 			m_OK = false;
 		}
 	}
@@ -2567,6 +2581,10 @@ private:
 	// strand-side load in Destroy() can both touch it without an external lock.
 	std::atomic<CLibUDPSocket *> m_libSocket;
 	ip::udp::socket *m_socket;
+	// True while the current socket is the IPv6 bind from CreateSocket(): DispatchSendTo must
+	// present IPv4 destinations in mapped form, which a v4 socket rejects and a v6 socket on
+	// Windows requires. Reset by every CreateSocket().
+	bool m_boundIPv6 = false;
 	// const: HandleRead() and HandleSendTo() read it on the ASIO thread
 	CMuleUDPSocket *const m_muleSocket;
 	bool m_OK;
