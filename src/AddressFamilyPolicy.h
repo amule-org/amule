@@ -29,6 +29,7 @@
 
 #include <atomic>
 #include <optional>
+#include <string>
 
 /**
  * Address-family decisions derived from configuration and target addresses.
@@ -176,6 +177,13 @@ inline bool Permits(const CNetworkAddress &target) noexcept
 		return PermitsIPv4();
 	}
 	return PermitsIPv6();
+}
+
+//! Whether a "Bind local address to IP" value is an IPv6 address, which the setting cannot hold.
+//! Every IPv6 address has a colon, and no IPv4 address or host name does.
+inline bool IsIPv6BindAddress(const std::string &text) noexcept
+{
+	return text.find(':') != std::string::npos;
 }
 
 /*

@@ -1416,6 +1416,16 @@ static void SetMutedText( wxWindow *window )
     } );
 }
 
+// Orange text for a warning among the fields: burnt orange on a light background and light orange
+// on a dark one, because plain orange falls short of a readable contrast on white.
+static void SetWarningText( wxWindow *window )
+{
+    FollowSystemColours( window, []( wxWindow *w ) {
+        const bool dark = wxSystemSettings::GetColour( wxSYS_COLOUR_BTNFACE ).GetLuminance() < 0.5;
+        w->SetForegroundColour( dark ? wxColour( 0xFF, 0xB3, 0x40 ) : wxColour( 0xC2, 0x5E, 0x00 ) );
+    } );
+}
+
 wxSizer *PreferencesGeneralTab( wxWindow *parent, bool call_fit, bool set_sizer )
 {
     wxBoxSizer *item0 = new wxBoxSizer( wxVERTICAL );
@@ -1678,8 +1688,11 @@ wxSizer *PreferencesConnectionTab( wxWindow *parent, bool call_fit, bool set_siz
 
     wxStaticText *item26 = new wxStaticText( parent, IDC_ADDRESSTEXT, _("Bind local address to IP (empty for any):"), wxDefaultPosition, wxDefaultSize, 0 );
     item25->Add( item26, wxSizerFlags().CenterVertical().Border(wxRIGHT, 5) );
-    wxTextCtrl *item27 = new wxTextCtrl( parent, IDC_ADDRESS, "", wxDefaultPosition, wxSize(80,-1), 0 );
-    item27->SetToolTip( _("Advanced users only: If you have multiple network interfaces, enter the address of the interface to which aMule should be bound.") );
+    // The setting holds IPv4 only: refuse the characters of an IPv6 address, typed or pasted.
+    wxTextValidator bindAddressValidator( wxFILTER_EXCLUDE_CHAR_LIST );
+    bindAddressValidator.SetCharExcludes( ":[]" );
+    wxTextCtrl *item27 = new wxTextCtrl( parent, IDC_ADDRESS, "", wxDefaultPosition, wxSize(80,-1), 0, bindAddressValidator );
+    item27->SetToolTip( _("Advanced users only: If you have multiple network interfaces, enter the IPv4 address of the interface to which aMule should be bound. IPv6 stays off while an address is set; to keep IPv6, use \"Bind to network interface\" instead.") );
     item25->Add( item27, wxSizerFlags().Expand() );
 
     wxStaticText *item26b = new wxStaticText( parent, IDC_INTERFACETEXT, _("Bind to network interface (empty for any):"), wxDefaultPosition, wxDefaultSize, 0 );
@@ -1734,6 +1747,12 @@ wxSizer *PreferencesConnectionTab( wxWindow *parent, bool call_fit, bool set_siz
 #ifdef ENABLE_IPV6
     wxStaticBox *addressFamilyBox = new wxStaticBox( parent, IDC_ADDRESSFAMILIESBOX, _("IPv6") );
     wxStaticBoxSizer *addressFamilySizer = new wxStaticBoxSizer( addressFamilyBox, wxVERTICAL );
+
+    // PrefsUnifiedDlg shows it while the bind address keeps aMule off IPv6.
+    WrappingStaticText *bindAddressIPv6Note = new WrappingStaticText( parent, IDC_BINDADDRESSIPV6NOTE, wxEmptyString );
+    SetWarningText( bindAddressIPv6Note );
+    bindAddressIPv6Note->Hide();
+    addressFamilySizer->Add( bindAddressIPv6Note, wxSizerFlags().Expand().Border(wxLEFT|wxRIGHT|wxTOP, 5) );
 
     wxBoxSizer *addressFamilyRow = new wxBoxSizer( wxHORIZONTAL );
     addressFamilyRow->Add( new wxStaticText( parent, -1, _("Address families:") ), wxSizerFlags().CenterVertical() );

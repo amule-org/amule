@@ -84,6 +84,9 @@
 #include "ClientList.h"
 #include "DirectoryTreeCtrl.h" // Needed for CDirectoryTreeCtrl
 #include "Preferences.h"
+#ifdef ENABLE_IPV6
+#include "AddressFamilyPolicy.h" // Needed for IsIPv6BindAddress
+#endif
 #include "FilterSelectionSummary.h"
 #include "SharedDirsApplyTask.h" // Recursive-share expansion worker
 #include "muuli_wdr.h"
@@ -455,6 +458,7 @@ wxBEGIN_EVENT_TABLE(PrefsUnifiedDlg, wxDialog)
 #endif
 #ifdef ENABLE_IPV6
 	EVT_CHOICE(IDC_ADDRESSFAMILIES, PrefsUnifiedDlg::OnAddressFamiliesChange)
+	EVT_TEXT(IDC_ADDRESS, PrefsUnifiedDlg::OnAddressFamiliesChange)
 #endif
 	EVT_CHOICE(IDC_COLORSELECTOR, PrefsUnifiedDlg::OnColorCategorySelected)
 	EVT_LISTBOX(ID_PREFSLISTCTRL, PrefsUnifiedDlg::OnPrefsPageChange)
@@ -850,6 +854,16 @@ PrefsUnifiedDlg::PrefsUnifiedDlg(wxWindow *parent)
 				}
 			}
 			list->SetColumnWidth(0, wxLIST_AUTOSIZE);
+#ifdef ENABLE_IPV6
+		} else if (pages[i].m_function == PreferencesConnectionTab) {
+			// The bind-address note wraps to the page, so its height follows the page width.
+			if (auto *note = CastChild(IDC_BINDADDRESSIPV6NOTE, WrappingStaticText)) {
+				note->SetLayoutCallback([note, Widget] {
+					Widget->Layout();
+					RefreshPreferencesPage(note);
+				});
+			}
+#endif
 		} else if (pages[i].m_function == PreferencesServerTab) {
 			m_IndexServerTab = i;
 			m_ServerWidget = Widget;
@@ -1739,10 +1753,42 @@ void PrefsUnifiedDlg::UpdateAddressFamiliesControls()
 {
 	wxChoice *families = CastChild(IDC_ADDRESSFAMILIES, wxChoice);
 	wxWindow *advertise = FindWindow(IDC_ADVERTISEIPV6MODE);
-	if (!families || !advertise) {
+	wxTextCtrl *address = CastChild(IDC_ADDRESS, wxTextCtrl);
+	WrappingStaticText *note = CastChild(IDC_BINDADDRESSIPV6NOTE, WrappingStaticText);
+	if (!families || !advertise || !address || !note) {
 		return;
 	}
-	advertise->Enable(families->GetSelection() == 1);
+	// Any bind address keeps aMule off IPv6 (#2707), so the choices here have no effect.
+	const wxString text = address->GetValue();
+	const bool addressSet = !text.IsEmpty();
+	families->Enable(!addressSet);
+	advertise->Enable(!addressSet && families->GetSelection() == 1);
+
+	wxString label;
+	if (addressSet) {
+		label = AddressFamilyPolicy::IsIPv6BindAddress(std::string(text.utf8_str()))
+				? _("\"Bind local address to IP\" takes an IPv4 address only, so aMule "
+				    "ignores "
+				    "this one and listens on all IPv4 addresses, without IPv6.")
+				: _("IPv6 stays off while \"Bind local address to IP\" is set. To keep IPv6, "
+				    "use "
+				    "\"Bind to network interface\" instead.");
+	}
+#ifdef CLIENT_GUI
+	// The section is hidden for a daemon without the address-families tag.
+	if (!thePrefs::GetAddressFamiliesTagSupported()) {
+		label.clear();
+	}
+#endif
+	const bool show = !label.IsEmpty();
+	if (show) {
+		note->SetWrappedText(label);
+	}
+	if (note->IsShown() != show) {
+		note->Show(show);
+		note->GetParent()->Layout();
+		RefreshPreferencesPage(note);
+	}
 }
 #endif
 
