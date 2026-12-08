@@ -267,8 +267,8 @@ if [ "$COUNT" -gt 0 ]; then
 	fi
 
 	# R7: a sort value is spelled exactly like the response key it orders by,
-	# so a field name can never orphan one. These three match the response
-	# keys; other spellings are rejected rather than silently accepted.
+	# so a field name can never orphan one. These match the response keys;
+	# other spellings are rejected rather than silently accepted.
 	for _sk in size_bytes completed_bytes progress.percent speed_bytes_per_second hash name status \
 		priority category_index sources.total; do
 		_curl -H "Authorization: Bearer $TOKEN" "$API/downloads?sort=$_sk&limit=1"
