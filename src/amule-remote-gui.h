@@ -26,6 +26,7 @@
 #define AMULE_REMOTE_GUI_H
 
 #include "RemoteDownloadEvents.h"
+#include "RemoteGuiTimeouts.h"
 #include "SearchEd2kSlot.h"
 #include "SearchStartRequests.h"
 #include <set>
@@ -942,15 +943,10 @@ public:
 // stopped instead of firing everything that came due while the link was stalled.
 #define EC_POLL_INTERVAL_MS 500
 
-// How long the remote GUI waits for a reply before deciding the EC connection is dead.
-// Generous on purpose: a healthy link answers in single-digit milliseconds, and the poll
-// cycle is ~1 s, so 30 s cannot be reached by a merely busy daemon -- only by one that has
-// stopped answering entirely.
-#define EC_REPLY_TIMEOUT_MS 30000
-
 class CamuleRemoteGuiApp : public wxApp, public CamuleGuiBase, public CamuleAppCommon
 {
 	wxTimer *poll_timer;
+	RemoteGuiTimeouts::Values m_ecTimeouts;
 	// Watchdog on the initial EC connect attempt. Started when the user clicks OK on the
 	// connection dialog; fires if no OnECConnection event has arrived within the timeout, so
 	// a wrong host / firewalled daemon does not leave amulegui "not responding" indefinitely

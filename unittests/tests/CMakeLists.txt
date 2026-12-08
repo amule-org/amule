@@ -122,6 +122,7 @@ endif ()
 
 # Config migration, downgrade compatibility and the shared core sleep policy.
 add_muleunit_test (PowerManagementTest)
+add_muleunit_test (RemoteGuiTimeoutsTest)
 
 # Shared application anchors for headless tests that link production core code.
 function (add_application_test_stubs target)

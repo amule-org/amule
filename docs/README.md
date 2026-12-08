@@ -71,6 +71,24 @@ default filename is `remotelogfile`.
 See [Logging format](LOGGING.md) for the timestamp and severity of each record, and
 for the flags the logfile keeps for remote GUIs.
 
+## Remote GUI timeouts
+
+For a slow core, `amulegui` can use longer EC timeouts. Set these client-only
+values in `remote.conf` in the GUI's configuration directory:
+
+```ini
+[EC]
+ConnectTimeoutSeconds=120
+ReplyTimeoutSeconds=120
+```
+
+The connection timeout applies to initial connections and reconnects; the reply
+timeout applies while requests are pending. Defaults are 15 and 30 seconds,
+respectively. Values must be positive whole seconds no greater than 2147483.
+Invalid values produce a warning in the remote GUI log and use the relevant
+default. Restart `amulegui` after editing. Keep `remote.conf` private: it can
+contain a password credential.
+
 ## Debug logging
 
 Release and Debug builds both support **Preferences → Debugging**. Enable verbose

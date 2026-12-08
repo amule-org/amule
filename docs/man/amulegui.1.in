@@ -108,6 +108,14 @@ with aMule.
 For all options which take a \fI<path>\fR value, if the \fIpath\fR contains no
 directory part (i.e. just a plain filename), then it is considered to be under
 the aMule configuration directory, \fI~/.aMule\fR.
+.SS EC timeouts
+In the \fB[EC]\fR section of \fIremote.conf\fR, \fBConnectTimeoutSeconds\fR
+sets the timeout for initial connections and reconnects, and
+\fBReplyTimeoutSeconds\fR sets the timeout while requests are pending.
+Defaults are 15 and 30 seconds, respectively.
+Values must be positive whole seconds no greater than 2147483.
+Invalid values are logged and use the corresponding default.
+Restart amulegui after editing the configuration.
 .SH FILES
 .TP
 .I ~/.aMule/remote.conf

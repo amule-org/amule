@@ -343,7 +343,7 @@ void CamuleRemoteGuiApp::OnPollTimer(wxTimerEvent &)
 	// sending too -- and recovery would need a reply, which needs a request. Gated on
 	// the fifo so it trips on the real symptom rather than waiting for the queue to fill.
 	if (m_connect->GetReqFifoSize() > 0 &&
-		m_connect->MillisecondsSinceLastReply() > EC_REPLY_TIMEOUT_MS) {
+		m_connect->MillisecondsSinceLastReply() > static_cast<uint64>(m_ecTimeouts.replyMs)) {
 		// Untranslated and debug-level on purpose: the user-facing messaging already comes
 		// from the path this drops into -- OnLost posts "Connection failure" and
 		// BeginReconnect announces the retry, both long translated.
@@ -609,6 +609,13 @@ bool CamuleRemoteGuiApp::OnInit()
 	InitCustomLanguages();
 	InitLocale(m_locale, StrLang2wx(thePrefs::GetLanguageID()));
 
+	std::vector<wxString> invalidTimeouts;
+	m_ecTimeouts = RemoteGuiTimeouts::Load(*wxConfig::Get(), invalidTimeouts);
+	for (const wxString &key : invalidTimeouts) {
+		AddLogLineC(
+			CFormat(_("Invalid timeout setting %s in remote.conf; using the default.")) % key);
+	}
+
 	if (ShowConnectionDialog()) {
 		// The watchdog timer is armed inside ShowConnectionDialog right before
 		// each ConnectToCore call -- the retry loop re-arms it on every attempt.
@@ -670,7 +677,7 @@ bool CamuleRemoteGuiApp::ShowConnectionDialog()
 		// on every retry so each gets the same budget.
 		delete connect_timeout_timer;
 		connect_timeout_timer = new wxTimer(this, ID_REMOTE_CONNECT_TIMEOUT_TIMER);
-		connect_timeout_timer->StartOnce(15000);
+		connect_timeout_timer->StartOnce(m_ecTimeouts.connectMs);
 
 		// Apply the dialog's checkbox states to the EC client before each ConnectToCore
 		// attempt, re-applied per retry so the user can toggle them between attempts.
@@ -1056,7 +1063,7 @@ void CamuleRemoteGuiApp::AttemptReconnect()
 	// Cancelled by OnECConnection when it resolves.
 	delete connect_timeout_timer;
 	connect_timeout_timer = new wxTimer(this, ID_REMOTE_CONNECT_TIMEOUT_TIMER);
-	connect_timeout_timer->StartOnce(15000);
+	connect_timeout_timer->StartOnce(m_ecTimeouts.connectMs);
 
 	if (!m_connect->ConnectToCore(m_ecHost, m_ecPort, m_ecPass, "amule-remote", "0x0001")) {
 		// Couldn't even initiate the connect -- space out the next attempt.
