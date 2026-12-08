@@ -118,7 +118,7 @@ const TABS = [
       { key: "upnp_supported", type: "bool", hidden: true },
     ] },
     { legendKey: "prefs_group_binding", fields: [
-      { key: "bind_address", type: "text" },
+      { key: "bind_address", type: "text", titleKey: "prefs_field_connection_bind_address_help" },
       { key: "bind_interface", type: "text" },
     ] },
     { legendKey: "prefs_group_conn_limits", fields: [

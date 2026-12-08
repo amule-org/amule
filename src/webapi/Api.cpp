@@ -8679,6 +8679,20 @@ CHttpServer::Response CApiDispatcher::HandlePreferencesPatch(const CHttpServer::
 				"the connected daemon does not support that option");
 		}
 
+		// "Bind local address to IP" holds IPv4 only, and every IPv6 address has a colon: refuse
+		// one here rather than let the daemon drop it.
+		if (f.tag == EC_TAG_CONN_BIND_ADDRESS) {
+			const picojson::value &sent = src->find(f.key)->second;
+			if (sent.is<std::string>() &&
+				sent.get<std::string>().find(':') != std::string::npos) {
+				return ErrorResponse(400,
+					"bad_request",
+					"`connection.bind_address` takes an IPv4 address or a host name, not "
+					"an "
+					"IPv6 address");
+			}
+		}
+
 		CECTag &g = group_for(webapi::PrefGroupTagFor(f.category));
 		std::string err;
 		bool ok = true;

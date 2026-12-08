@@ -172,6 +172,13 @@ _curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" \
 	-d '{"connection":{"tcp_port":65534}}' "$API/preferences"
 _assert_status 400 "PATCH tcp_port=65534 → 400 (TCP+3 would overflow)"
 
+# The bind address holds IPv4 only (an IPv4 address or a host name): an IPv6
+# address is refused rather than stored and ignored at the next start.
+_curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" \
+	-H "Content-Type: application/json" \
+	-d '{"connection":{"bind_address":"2001:db8::10"}}' "$API/preferences"
+_assert_status 400 "PATCH bind_address=2001:db8::10 → 400 (IPv4 only)"
+
 # A live socket failure rejects the port update but does not undo other fields
 # in the same preferences PATCH. Use a locally held TCP port; the UDP probe
 # also ensures its TCP+3 server port is available so the request reaches the

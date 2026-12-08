@@ -18,7 +18,11 @@ IPv4 and publish an IPv6 address (eMuleAI's `ip6` tag), when we are firewalled t
 
 "Bind local address to IP" (`Address` in `amule.conf`) set to an IPv4 address keeps aMule on IPv4
 whatever `AddressFamilies` says: the listener stays on that address, and aMule neither dials IPv6
-peers nor takes IPv6-only sources.
+peers nor takes IPv6-only sources. The Connection tab shows a note while both are set, and the log
+says so at startup. The setting takes an IPv4 address or a host name: the preferences and amuleapi
+refuse an IPv6 address. One set in `amule.conf` is ignored, and aMule listens on all IPv4 addresses
+without IPv6. To keep IPv6 and still pin aMule to one network, such as a VPN, use "Bind to network
+interface" instead.
 
 ## Advertising our address to peers
 

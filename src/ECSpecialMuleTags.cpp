@@ -29,7 +29,9 @@
 #include <ec/cpp/ECNatTCapabilities.h>       // Needed for NAT-T transport capability emit/apply
 
 #include "config.h" // Needed for ENABLE_VERSION_CHECK
+#include "AddressFamilyPolicy.h" // Needed for IsIPv6BindAddress
 #include "Logger.h" // for AddLogLineC on the refusal paths
+#include <common/Format.h> // Needed for CFormat
 #include "Preferences.h"
 #include "amule.h"
 #include "IP2Country.h"     // For CIP2Country status (#440 remote GeoIP config)
@@ -859,7 +861,15 @@ bool CEC_Prefs_Packet::Apply(wxArrayString *refusedDirs) const
 		ApplyBoolean(use_tag, thisTab, thePrefs::SetNetworkED2K, EC_TAG_NETWORK_ED2K);
 		ApplyBoolean(use_tag, thisTab, thePrefs::SetNetworkKademlia, EC_TAG_NETWORK_KADEMLIA);
 		if ((oneTag = thisTab->GetTagByName(EC_TAG_CONN_BIND_ADDRESS)) != nullptr) {
-			thePrefs::SetAddress(oneTag->GetStringData());
+			const wxString address = oneTag->GetStringData();
+			if (AddressFamilyPolicy::IsIPv6BindAddress(std::string(address.utf8_str()))) {
+				AddLogLineC(
+					CFormat(_("Ignoring %s for \"Bind local address to IP\": it takes an "
+						  "IPv4 address or a host name, not an IPv6 address.")) %
+					address);
+			} else {
+				thePrefs::SetAddress(address);
+			}
 		}
 		if ((oneTag = thisTab->GetTagByName(EC_TAG_CONN_BIND_INTERFACE)) != nullptr) {
 			thePrefs::SetNetworkInterface(oneTag->GetStringData());

@@ -977,6 +977,7 @@
   "prefs_field_connection_ipv6_advertising": "Advertise my IPv6 address",
   "prefs_field_connection_natt_preferred_transport": "Preferred transport",
   "prefs_field_connection_bind_address": "Bind local address to IP (empty for any)",
+  "prefs_field_connection_bind_address_help": "An IPv4 address or a host name, not an IPv6 address. IPv6 stays off while an address is set; to keep IPv6, use the network interface instead.",
   "prefs_field_connection_bind_interface": "Bind to network interface (empty for any)",
   "prefs_field_connection_max_sources_per_file_count": "Max sources per downloading file",
   "prefs_field_connection_max_connection_count": "Max simultaneous connections",

@@ -205,6 +205,43 @@ TEST(AddressFamilyPolicy, SettingFromChoiceIndexTreatsAnythingButOneAsIPv4Only)
 	ASSERT_EQUALS(0L, AddressFamiliesSettingFromChoiceIndex(99));
 }
 
+TEST(AddressFamilyPolicy, OnlyAColonMarksAnIPv6BindAddress)
+{
+	ASSERT_TRUE(IsIPv6BindAddress("2001:db8::10"));
+	ASSERT_TRUE(IsIPv6BindAddress("::1"));
+	ASSERT_TRUE(IsIPv6BindAddress("[2001:db8::10]"));
+	ASSERT_TRUE(IsIPv6BindAddress("::ffff:192.0.2.10"));
+	ASSERT_FALSE(IsIPv6BindAddress(""));
+	ASSERT_FALSE(IsIPv6BindAddress("192.0.2.10"));
+	ASSERT_FALSE(IsIPv6BindAddress("host.example"));
+}
+
+TEST(AddressFamilyPolicy, NoBindAddressLeavesIPv6Alone)
+{
+	const Families every[] = { Families::IPv4Only, Families::IPv6Only, Families::DualStack };
+	for (const Families families : every) {
+		ASSERT_TRUE(BindAddressEffectFor(families, false, false) == BindAddressEffect::None);
+	}
+}
+
+TEST(AddressFamilyPolicy, AnIPv4BindAddressKeepsIPv6Off)
+{
+	ASSERT_TRUE(BindAddressEffectFor(Families::DualStack, true, false) == BindAddressEffect::KeepsIPv4);
+	ASSERT_TRUE(BindAddressEffectFor(Families::IPv6Only, true, false) == BindAddressEffect::KeepsIPv4);
+	// Nothing to warn about when IPv6 is not configured.
+	ASSERT_TRUE(BindAddressEffectFor(Families::IPv4Only, true, false) == BindAddressEffect::None);
+	ASSERT_TRUE(BindAddressEffectFor(static_cast<Families>(99), true, false) == BindAddressEffect::None);
+}
+
+// The setting holds IPv4 only, so an IPv6 address is ignored whatever the families are.
+TEST(AddressFamilyPolicy, AnIPv6BindAddressIsIgnoredUnderEveryConfiguration)
+{
+	const Families every[] = { Families::IPv4Only, Families::IPv6Only, Families::DualStack };
+	for (const Families families : every) {
+		ASSERT_TRUE(BindAddressEffectFor(families, true, true) == BindAddressEffect::IPv6Ignored);
+	}
+}
+
 TEST(AddressFamilyPolicy, DefaultIsIPv4Only)
 {
 	// Captured before any case ran. If this fails, the widening advertises a
