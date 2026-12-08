@@ -1057,16 +1057,26 @@ Hash ForeignHash(std::uint8_t value)
 }
 } // namespace
 
-TEST(NatServerHolePunch, BuildsTheCrossServerRequestWithRequesterIdZero)
+TEST(NatServerHolePunch, BuildsTheCrossServerRequestWithRequesterIdZeroAndOurHash)
 {
-	const auto bytes = NatCallback::BuildForeignCallbackRequest(0x01020305, 0x03);
-	ASSERT_EQUALS(9, static_cast<int>(bytes.size()));
+	const auto ours = ForeignHash(0x5A);
+	const auto bytes = NatCallback::BuildForeignCallbackRequest(0x01020305, 0x03, ours);
+	ASSERT_EQUALS(25, static_cast<int>(bytes.size()));
 	ASSERT_EQUALS(0x05, static_cast<int>(bytes[0]));
 	ASSERT_EQUALS(0x01, static_cast<int>(bytes[3]));
 	for (int i = 4; i < 8; ++i) {
 		ASSERT_EQUALS(0, static_cast<int>(bytes[i]));
 	}
 	ASSERT_EQUALS(0x03, static_cast<int>(bytes[8]));
+	ASSERT_TRUE(std::equal(ours.begin(), ours.end(), bytes.begin() + 9));
+}
+
+// The hash only keys obfuscated punches, so it is not given away without the crypt layer.
+TEST(NatServerHolePunch, LeavesOurHashOutOfTheCrossServerRequestWithoutTheCryptLayer)
+{
+	const auto bytes = NatCallback::BuildForeignCallbackRequest(0x01020305, 0x00, ForeignHash(0x5A));
+	ASSERT_EQUALS(9, static_cast<int>(bytes.size()));
+	ASSERT_EQUALS(0, static_cast<int>(bytes[8]));
 }
 
 TEST(NatServerHolePunch, ParsesOnlyAnAnswerOfExactly27Bytes)

@@ -2140,7 +2140,7 @@ bool CClientUDPSocket::SendForeignNatCallbackRequest(CServer *server,
 			maxTargets)) {
 		return false;
 	}
-	const auto payload = NatCallback::BuildForeignCallbackRequest(targetId, ourCrypt);
+	const auto payload = NatCallback::BuildForeignCallbackRequest(targetId, ourCrypt, OwnUserHash());
 	CMemFile data(payload.data(), payload.size());
 	CPacket *packet = new CPacket(data, OP_EDONKEYPROT, OP_NAT_CALLBACKREQUEST);
 	AddDebugLogLineN(logClientUDP,
