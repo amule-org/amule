@@ -500,13 +500,13 @@ TEST(ExtSourceExchange, OffersALowIDWithItsServerToANatTPeer)
 
 TEST(ExtSourceExchange, ClassicFormatCarriesALowIDWithItsServerFromVersionThree)
 {
-	ASSERT_TRUE(ExtSX::ShouldOfferClassicLowID(4, true, 0x04030201, 4661));
-	ASSERT_TRUE(ExtSX::ShouldOfferClassicLowID(3, true, 0x04030201, 4661));
+	ASSERT_TRUE(ExtSX::ShouldOfferClassicLowID(0x123456, 4, true, 0x04030201, 4661));
+	ASSERT_TRUE(ExtSX::ShouldOfferClassicLowID(0x123456, 3, true, 0x04030201, 4661));
 	// Version 2 sends IDs as IPs, which a LowID is not.
-	ASSERT_FALSE(ExtSX::ShouldOfferClassicLowID(2, true, 0x04030201, 4661));
-	ASSERT_FALSE(ExtSX::ShouldOfferClassicLowID(4, false, 0x04030201, 4661));
-	ASSERT_FALSE(ExtSX::ShouldOfferClassicLowID(4, true, 0, 4661));
-	ASSERT_FALSE(ExtSX::ShouldOfferClassicLowID(4, true, 0x04030201, 0));
+	ASSERT_FALSE(ExtSX::ShouldOfferClassicLowID(0x123456, 2, true, 0x04030201, 4661));
+	ASSERT_FALSE(ExtSX::ShouldOfferClassicLowID(0x123456, 4, false, 0x04030201, 4661));
+	ASSERT_FALSE(ExtSX::ShouldOfferClassicLowID(0x123456, 4, true, 0, 4661));
+	ASSERT_FALSE(ExtSX::ShouldOfferClassicLowID(0x123456, 4, true, 0x04030201, 0));
 }
 
 TEST(ExtSourceExchange, ANatTPeerGetsTheSourcesDeclaredTransports)
@@ -762,6 +762,8 @@ TEST(ExtSourceExchange, OnlyTheSentinelIsRead)
 	ASSERT_EQUALS(uint32{ 0x0C0B0A09 }, record.serverIP);
 }
 
+namespace
+{
 // A source that reached us over IPv6 has ID 0 and no IPv4 route we can pass on.
 ExtSX::SRecord NoIPv4Source()
 {
@@ -774,6 +776,7 @@ ExtSX::SRecord NoIPv4Source()
 	record.connectOptions = 0x03;
 	return record;
 }
+} // namespace
 
 // A peer without bit 5 gets exactly what eMuleAI writes for such a peer.
 TEST(ExtSourceExchange, SendsASourceWithNoIPv4AsTheSentinel)
@@ -865,6 +868,9 @@ TEST(ExtSourceExchange, NeverOffersIDZero)
 	record.serverPort = 4661;
 	ASSERT_TRUE(ExtSX::ShouldOfferLowID(record, true, true));
 	ASSERT_FALSE(ExtSX::ShouldOfferRecord(record, true, true));
+	// The classic answer to a NAT-T peer, which carries a LowID with its server.
+	ASSERT_TRUE(ExtSX::ShouldOfferClassicLowID(0x123456, 4, true, 0x0C0B0A09, 4661));
+	ASSERT_FALSE(ExtSX::ShouldOfferClassicLowID(0, 4, true, 0x0C0B0A09, 4661));
 }
 
 // A Kad LowID has ID 1 and no server: without a user hash only its buddy ID names it.

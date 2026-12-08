@@ -389,11 +389,11 @@ inline bool ShouldOfferRecord(const SRecord &record, bool peerSkipsUnknownTags, 
 }
 
 //! The classic format carries a LowID only from version 3, whose hybrid IDs keep it apart from an
-//! IP, and only with its server, to a peer that declared NAT-T.
+//! IP, and only with its server, to a peer that declared NAT-T. Never ID 0, as in ShouldOfferRecord().
 inline bool ShouldOfferClassicLowID(
-	uint8_t version, bool peerDeclaresNatT, uint32_t serverIP, uint16_t serverPort)
+	uint32_t hybridID, uint8_t version, bool peerDeclaresNatT, uint32_t serverIP, uint16_t serverPort)
 {
-	return version >= 3 && peerDeclaresNatT && HasServerRoute(serverIP, serverPort);
+	return hybridID != 0 && version >= 3 && peerDeclaresNatT && HasServerRoute(serverIP, serverPort);
 }
 
 //! A source's connect options plus the NAT-T transports its hello declared, for a peer that

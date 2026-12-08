@@ -1085,7 +1085,8 @@ CPacket *CKnownFile::CreateSrcInfoPacket(
 		// server, for a NAT-T peer. A route no hello has proved may lead to another host: it is
 		// not passed on.
 		if ((cur_src->HasLowID() && !packet.IsExtended() &&
-			    !ExtSX::ShouldOfferClassicLowID(packet.GetVersion(),
+			    !ExtSX::ShouldOfferClassicLowID(cur_src->GetUserIDHybrid(),
+				    packet.GetVersion(),
 				    peerDeclaresNatT,
 				    cur_src->GetServerIP(),
 				    cur_src->GetServerPort())) ||

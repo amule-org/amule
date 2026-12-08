@@ -3319,7 +3319,8 @@ CPacket *CPartFile::CreateSrcInfoPacket(
 		// Only the extended format describes every route to a LowID; the classic one only a
 		// server, for a NAT-T peer.
 		if ((cur_src->HasLowID() && !packet.IsExtended() &&
-			    !ExtSX::ShouldOfferClassicLowID(packet.GetVersion(),
+			    !ExtSX::ShouldOfferClassicLowID(cur_src->GetUserIDHybrid(),
+				    packet.GetVersion(),
 				    peerDeclaresNatT,
 				    cur_src->GetServerIP(),
 				    cur_src->GetServerPort())) ||
