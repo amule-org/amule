@@ -39,6 +39,7 @@
 #include <set> // Needed for std::set (m_sharedDirKeys)
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 #include <wx/arrstr.h> // Needed for wxArrayString
 #include <wx/thread.h> // Needed for wxMutex
 
@@ -91,6 +92,15 @@ public:
 	// A plain bool is deliberate: every setter and the reader run on the core event loop. A
 	// caller off that thread is the thing to fix -- do not make this atomic.
 	void RequestReload() { m_reloadLatch.Request(); }
+
+	// A category's folder changed or the category was deleted: share `added` and stop sharing
+	// `removed` (either may be empty) from the next Process() tick, touching only those two
+	// folders instead of walking every shared folder again. `removed` keeps its files when
+	// something else still shares it. Falls back to a full reload when a walk is running,
+	// since that walk may already be past the folders in question.
+	//
+	// Same thread rule as RequestReload(): the core event loop only.
+	void RequestFolderUpdate(const CPath &added, const CPath &removed);
 
 	// True when a RequestReload() is outstanding. GUI callers run the owed walk themselves
 	// behind a progress dialog rather than let it land silently on a tick.
@@ -369,6 +379,23 @@ private:
 	// belonging to the next walk, an aborted walk giving its request back -- live in the latch
 	// so they can be tested standalone.
 	CSharedFilesReloadLatch m_reloadLatch;
+
+	// Folder changes waiting for the next tick, see RequestFolderUpdate(). A full reload takes
+	// them with it, since it reads every folder again.
+	// Raw paths, empty for none, like the paths NotifyPathAdded() takes.
+	struct FolderUpdate
+	{
+		wxString added;
+		wxString removed;
+	};
+	std::vector<FolderUpdate> m_folderUpdates;
+	void ApplyFolderUpdates();
+	//! Starts sharing the files directly in `directory`. Core event thread only.
+	void AddFilesInDirectory(const CPath &directory);
+	//! Stops sharing the files directly in `directory`, not those of its subfolders.
+	size_t RemoveFilesInDirectory(const CPath &directory);
+	//! Forgets what IsShared() and the public folder names derived from the shared folders.
+	void ClearSharedDirCaches();
 
 	// New files discovered since the last Process() tick, counted at the one place discovery is
 	// decided (AddPathToShares' queued branch) so every route is covered without plumbing.
