@@ -310,11 +310,10 @@ public:
 		ngtcp2_settings_default(&settings);
 		ngtcp2_transport_params params = {};
 		ngtcp2_transport_params_default(&params);
-		// ngtcp2_transport_params_default() leaves every flow-control window at 0, meaning this
-		// client would advertise zero willingness to receive anything back on the one stream it
-		// opens -- fine for proving the handshake alone, but WriteStreamData() on the real server
-		// correctly refuses to send a single byte against that. Match CProductionNgtcp2Engine's
-		// own server-side windows (QuicNgtcp2Adapter.cpp) so the reply path has somewhere to land.
+		// ngtcp2_transport_params_default() leaves every flow-control window at 0, so the real
+		// server could send nothing back. Match CProductionNgtcp2Engine's own windows
+		// (QuicNgtcp2Adapter.cpp): the reply lands on the server's stream (_bidi_remote), or on
+		// this client's (_bidi_local) when allowPeerStream is false.
 		params.initial_max_stream_data_bidi_local = streamWindow;
 		params.initial_max_data = connectionWindow;
 		if (allowPeerStream) {
@@ -726,7 +725,7 @@ TEST(QuicNgtcp2Handshake, ARealClientAndTheRealServerEngineCompleteTheHandshake)
 TEST(QuicNgtcp2Handshake, AcceptedStreamHandsOffToARealTransportThatReadsAndWritesThroughIt)
 {
 	// Proves the hand-off CQuicNgtcp2Connection::OfferStreamIfJustOpened() performs once the
-	// peer's stream opens: a real CQuicSocketTransport constructed, offered to the acceptor, and
+	// client's proof arrives: a real CQuicSocketTransport constructed, offered to the acceptor, and
 	// -- once accepted -- every further stream byte delivered to it (AttachTransport()) instead
 	// of DrainStreamData()'s buffer, with writes on the transport reaching the real client the
 	// same way the direct-engine test above proved WriteStream() does.
@@ -751,8 +750,8 @@ TEST(QuicNgtcp2Handshake, AcceptedStreamHandsOffToARealTransportThatReadsAndWrit
 	std::unique_ptr<IQuicConnection> connection;
 	ASSERT_TRUE(DriveHandshake(client, factory, *sink, connection, nowMs));
 	ASSERT_TRUE(connection != nullptr);
-	// No stream has opened yet at this point -- only the handshake has completed -- so the
-	// hand-off cannot have happened before the client sends anything.
+	// Only the handshake has completed, so the hand-off cannot have happened before the client
+	// sends its proof.
 	ASSERT_TRUE(acceptor.accepted == nullptr);
 
 	// The exchange itself completes the hand-off: CQuicNgtcp2Connection::OfferStreamIfJustOpened()
