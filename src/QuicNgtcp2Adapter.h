@@ -134,7 +134,7 @@ public:
 	//! DrainStreamData() had not yet returned is not retroactively delivered -- the caller must
 	//! drain once more immediately before attaching, or accept that race as the hand-off boundary.
 	virtual void AttachTransport(Handle, CQuicSocketTransport *transport) = 0;
-	//! Writes @p data on the peer's stream and, if that produces a packet, sends it through
+	//! Writes @p data on the stream we write on and, if that produces a packet, sends it through
 	//! @p sink immediately -- there is no separate buffering step, since ngtcp2_conn_writev_stream()
 	//! both accepts stream data and may produce output in the same call. Returns the number of
 	//! bytes of @p data actually accepted (matching IQuicStreamOperations::WriteStream()'s
@@ -146,7 +146,7 @@ public:
 		const CNetworkAddress &address,
 		uint16_t port,
 		uint64_t nowMs) = 0;
-	//! Abruptly closes the peer's stream (ngtcp2_conn_shutdown_stream()). This resets the stream
+	//! Abruptly closes the stream we write on (ngtcp2_conn_shutdown_stream()). This resets it
 	//! and discards anything still unacknowledged -- reserved for genuine errors (ConnectionInfo
 	//! itself was already fatal somehow); CloseStreamGracefully() below is the one a clean,
 	//! voluntary close should use instead. IsStreamEnded() is what notices the stream is gone
