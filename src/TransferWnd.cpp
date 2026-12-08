@@ -266,7 +266,7 @@ void CTransferWnd::OnSetCatPriority(wxCommandEvent &event)
 
 void CTransferWnd::OnAddCategory(wxCommandEvent &WXUNUSED(event))
 {
-	if (theApp->glob_prefs->GetCatCount() >= 99) {
+	if (theApp->glob_prefs->GetCatCount() >= CPreferences::MaxCategories) {
 		wxMessageBox(_("Only 99 categories are supported."),
 			_("Too many categories!"),
 			wxOK | wxICON_EXCLAMATION);
