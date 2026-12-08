@@ -228,10 +228,15 @@ and 9 s); `CClientTCPSocket::Disconnect()` hands such a dial on instead of endin
 
 A dial with no transport left ends, and a NAT callback dial records its failure then.
 
-The dial writes its EAQN1 proof and its eD2k data on the stream it opens, and
-reads the first stream the peer sends on. aMule answers on the dialler's
-stream; eMuleAI and eMuleQt answer on a stream of their own, so the dial lets
-the peer open one bidirectional stream.
+Each side writes its EAQN1 proof and then its eD2k data on a stream it opens,
+and reads the first stream the peer sends on, as eMuleAI and eMuleQt do. So a
+dial lets the peer open one bidirectional stream, and an accepted connection
+opens its own once the handshake completes. A dialler that lets the peer open
+none, as aMule 3.2.0 does, gets its answer on its own stream. Both sides send
+their proof first and then check the peer's, so neither waits for the other.
+A dial names the peer it called in its proof; an accepted connection does not
+know its peer yet and leaves that hash zero, which every implementation
+accepts.
 
 Only a dial with a known peer hash can use QUIC. On the ed2k-server punch every
 dial has one, because each `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) carries it: to the

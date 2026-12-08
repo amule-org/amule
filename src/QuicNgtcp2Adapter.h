@@ -106,8 +106,7 @@ public:
 	//! The connection-level flow-control window this handle advertised to the peer at
 	//! creation (ngtcp2_transport_params::initial_max_data). 0 if no connection.
 	virtual uint64_t GetAdvertisedReadWindow(Handle) const = 0;
-	//! Bytes received so far on the stream the peer writes on, and clears them. An accepted
-	//! connection writes back on that stream; a dial writes on its own.
+	//! Bytes received so far on the stream the peer writes on, and clears them.
 	virtual std::vector<uint8_t> DrainStreamData(Handle) = 0;
 	//! Reopens @p bytes of stream- and connection-level flow control, as the application
 	//! drains what DrainStreamData() returned (ngtcp2_conn_extend_max_stream_offset() +
@@ -121,20 +120,19 @@ public:
 	//! When Tick() next has work, in Tick()'s milliseconds: ngtcp2_conn_get_expiry(), or the
 	//! open pacing burst that the next Tick() closes. UINT64_MAX for none.
 	virtual uint64_t NextExpiryMs(Handle) const { return UINT64_MAX; }
-	//! True once the stream we write on is open: the peer's on an accepted connection, our own
-	//! on a dial. The point at which a connection has something worth handing to the rest of aMule.
+	//! True once the stream we write on is open. The point at which a connection has something
+	//! worth handing to the rest of aMule.
 	virtual bool HasOpenStream(Handle) const = 0;
 	//! What the datagram the last Read() of this handle took proves. None by default.
 	virtual EQuicReadProof LastReadProof(Handle) const { return EQuicReadProof::None; }
 	//! Opens the single local bidirectional stream used by an outbound authenticated dial.
-	//! Inbound connections never call this operation; their peer stream remains the admission trigger.
 	virtual bool OpenLocalBidiStream(Handle) = 0;
 	//! From this call on, new stream bytes go straight to @p transport (still non-owning: the
 	//! caller keeps it alive) instead of being buffered for DrainStreamData(). Whatever
 	//! DrainStreamData() had not yet returned is not retroactively delivered -- the caller must
 	//! drain once more immediately before attaching, or accept that race as the hand-off boundary.
 	virtual void AttachTransport(Handle, CQuicSocketTransport *transport) = 0;
-	//! Writes @p data on the peer's stream and, if that produces a packet, sends it through
+	//! Writes @p data on the stream we write on and, if that produces a packet, sends it through
 	//! @p sink immediately -- there is no separate buffering step, since ngtcp2_conn_writev_stream()
 	//! both accepts stream data and may produce output in the same call. Returns the number of
 	//! bytes of @p data actually accepted (matching IQuicStreamOperations::WriteStream()'s
@@ -146,7 +144,7 @@ public:
 		const CNetworkAddress &address,
 		uint16_t port,
 		uint64_t nowMs) = 0;
-	//! Abruptly closes the peer's stream (ngtcp2_conn_shutdown_stream()). This resets the stream
+	//! Abruptly closes the stream we write on (ngtcp2_conn_shutdown_stream()). This resets it
 	//! and discards anything still unacknowledged -- reserved for genuine errors (ConnectionInfo
 	//! itself was already fatal somehow); CloseStreamGracefully() below is the one a clean,
 	//! voluntary close should use instead. IsStreamEnded() is what notices the stream is gone
