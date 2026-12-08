@@ -288,17 +288,21 @@ bool CanBindHttpToInterface()
 }
 
 #if defined(AMULE_HAVE_LIBCURL) && defined(AMULE_HTTP_CURL_BIND)
-// The static Linux release is built on Alpine, whose libcurl looks for the CA bundle at
-// /etc/ssl/cert.pem. Debian, Ubuntu, Fedora and openSUSE keep it elsewhere, and every https
-// download then failed with "error setting certificate file". Without that file, use the first
-// bundle the system has.
+// The static release's libcurl, from Alpine, looks for the CA bundle at /etc/ssl/cert.pem, which
+// Debian, Ubuntu, openSUSE and RHEL 8 do not have. Without it, use the first bundle the system has.
 static void UseSystemCaBundle(CURL *curl)
 {
 	static const char *const bundles[] = {
 		"/etc/ssl/certs/ca-certificates.crt", // Debian, Ubuntu, Gentoo
-		"/etc/pki/tls/certs/ca-bundle.crt",   // Fedora, RHEL
+		"/etc/pki/tls/certs/ca-bundle.crt",   // RHEL 8
 		"/etc/ssl/ca-bundle.pem",             // openSUSE
 	};
+#if wxCHECK_VERSION(3, 3, 0)
+	// wx has already set the user's CURL_CA_BUNDLE or SSL_CERT_FILE on the handle.
+	if (wxGetEnv("CURL_CA_BUNDLE", nullptr) || wxGetEnv("SSL_CERT_FILE", nullptr)) {
+		return;
+	}
+#endif
 	if (wxFileExists("/etc/ssl/cert.pem")) {
 		return;
 	}
