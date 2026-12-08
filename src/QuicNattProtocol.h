@@ -33,6 +33,9 @@ namespace QuicNatt
 {
 
 static constexpr char QUIC_NATT_ALPN[] = "ed2k-ai-natt-quic-v1";
+// The TLS server name a dial sends. No implementation checks it; eMuleAI and eMuleQt send
+// "emuleai-natt".
+static constexpr char QUIC_NATT_SERVER_NAME[] = "amule";
 static constexpr size_t EAQN1_PROOF_SIZE = 37;
 static constexpr size_t EAQC_FRAME_SIZE = 54;
 

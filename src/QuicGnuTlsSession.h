@@ -28,6 +28,10 @@
 
 #include <gnutls/gnutls.h>
 
+//! TLS 1.3 only, for both sides. RFC 9001 section 8.4: a QUIC client must not request TLS 1.3
+//! compatibility mode, so the ClientHello carries an empty legacy_session_id.
+constexpr char kQuicTlsPriority[] = "NORMAL:-VERS-ALL:+VERS-TLS1.3:%DISABLE_TLS13_COMPAT_MODE";
+
 /**
  * Owns a self-signed, ephemeral ECDSA P-256 certificate and key for the QUIC NAT-T TLS server
  * identity. Generated once in memory per process and never persisted to disk or reused across

@@ -238,6 +238,13 @@ A dial names the peer it called in its proof; an accepted connection does not
 know its peer yet and leaves that hash zero, which every implementation
 accepts.
 
+The TLS handshake is TLS 1.3 with the ALPN `ed2k-ai-natt-quic-v1`. A dial sends
+the server name `amule`; no implementation checks it, and eMuleAI and eMuleQt
+send `emuleai-natt`. Neither side uses TLS 1.3 compatibility mode,
+which RFC 9001 section 8.4 forbids in QUIC, so the ClientHello's
+`legacy_session_id` is empty. aMule's congestion control is BBR, as in eMuleAI
+and eMuleQt.
+
 Only a dial with a known peer hash can use QUIC. On the ed2k-server punch every
 dial has one, because each `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) carries it: to the
 requester's dial, and to the target's dial and dial-back, which `OP_HOLEPUNCH`

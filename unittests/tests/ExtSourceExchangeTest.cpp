@@ -675,7 +675,7 @@ TEST(ExtSourceExchange, DecodesAnEmuleQtIPv6OnlyLowID)
 	ASSERT_TRUE(ExtSX::ShouldDialIPv6(record, DialableApp(1)));
 }
 
-// What eMuleAI and njMule send for a peer with no IPv4, and emule-qt when it relays one.
+// What eMuleAI sends for a peer with no IPv4, and emule-qt when it relays one.
 TEST(ExtSourceExchange, DialsTheIPv6OfASentinelRecord)
 {
 	std::vector<uint8> wire = { 0xFF, 0xFF, 0xFF, 0xFF, 0x36, 0x12, 1 };

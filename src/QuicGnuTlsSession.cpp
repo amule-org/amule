@@ -151,8 +151,7 @@ bool CQuicGnuTlsSession::ConfigureTls13Alpn(const IQuicTlsCredentials &credentia
 	if (gnutlsCredentials == nullptr || gnutlsCredentials->NativeGnuTlsCredentials() == nullptr) {
 		return false;
 	}
-	if (gnutls_priority_set_direct(m_session, "NORMAL:-VERS-ALL:+VERS-TLS1.3", nullptr) !=
-		GNUTLS_E_SUCCESS) {
+	if (gnutls_priority_set_direct(m_session, kQuicTlsPriority, nullptr) != GNUTLS_E_SUCCESS) {
 		return false;
 	}
 	if (gnutls_credentials_set(m_session,
