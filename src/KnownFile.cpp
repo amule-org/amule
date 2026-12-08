@@ -1147,8 +1147,7 @@ CPacket *CKnownFile::CreateSrcInfoPacket(
 		if (bNeeded && packet.IsExtended()) {
 			const ExtSX::SRecord record =
 				cur_src->GetExtendedSourceRecord(addressFilter, peerDeclaresNatT);
-			if (cur_src->HasLowID() &&
-				!ExtSX::ShouldOfferLowID(record, peerSkipsUnknownTags, peerDeclaresNatT)) {
+			if (!ExtSX::ShouldOfferRecord(record, peerSkipsUnknownTags, peerDeclaresNatT)) {
 				continue;
 			}
 			packet.AddExtendedSource(record, peerSkipsUnknownTags);

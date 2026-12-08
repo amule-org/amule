@@ -1092,7 +1092,8 @@ public:
 		return !m_kadPointerWaiting && Kademlia::IsKadCallbackRetryDue(now, m_kadCallbackRetryTime);
 	}
 	// This source as an Extended Source Exchange record, sanitized with `filter`. For a peer that
-	// declared NAT-T, its options carry the NAT-T transports this source's hello declared.
+	// declared NAT-T, its options carry the NAT-T transports this source's hello declared. A source
+	// with no IPv4 goes out as the IPv6 sentinel (ExtSX::WriteNoIPv4AsSentinel()).
 	ExtSX::SRecord GetExtendedSourceRecord(
 		const ExtSX::SAddressFilter &filter, bool peerDeclaresNatT) const;
 	// The connect options of this source in a classic source exchange answer, likewise.

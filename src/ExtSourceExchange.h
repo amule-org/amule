@@ -176,6 +176,44 @@ inline SRecord ReadRecord(const CFileDataIO &data)
 	return record;
 }
 
+//! The ID eMuleAI and njMule give a peer with no IPv4 (eMuleAI's "HighID IPv6"). emule-qt passes it
+//! on when it relays such a peer. It is no address: the record's 0xAE is the only route.
+constexpr uint32_t kIPv6SentinelID = 0xFFFFFFFFu;
+
+//! A received sentinel record becomes what emule-qt sends for the same source: LowID 1 with no IPv4
+//! route. Read as a HighID, 255.255.255.255 fails IsGoodIP() and the source is lost. Without a
+//! usable 0xAE it names no route and is dropped.
+inline void ReadSentinelAsIPv6Only(SRecord &record)
+{
+	if (record.hybridID != kIPv6SentinelID) {
+		return;
+	}
+	SRecord ipv6Only;
+	ipv6Only.hybridID = 1;
+	ipv6Only.port = record.port;
+	ipv6Only.ipv6 = record.ipv6;
+	ipv6Only.userHash = record.userHash;
+	ipv6Only.connectOptions = record.connectOptions;
+	record = ipv6Only;
+}
+
+//! A sanitized record of ours with ID 0, a source that reached us over IPv6 and so has no IPv4
+//! identity, goes out as eMuleAI and njMule write one: the sentinel, its own IPv6 in 0xAE and no
+//! IPv4 route. Without its IPv6 it stays as it is.
+inline void WriteNoIPv4AsSentinel(SRecord &record)
+{
+	if (record.hybridID != 0 || !record.ipv6) {
+		return;
+	}
+	SRecord sentinel;
+	sentinel.hybridID = kIPv6SentinelID;
+	sentinel.port = record.port;
+	sentinel.ipv6 = record.ipv6;
+	sentinel.userHash = record.userHash;
+	sentinel.connectOptions = record.connectOptions;
+	record = sentinel;
+}
+
 inline void WriteRecord(CFileDataIO &data, const SRecord &record, bool peerSkipsUnknownTags)
 {
 	std::vector<std::unique_ptr<CTag>> tags;
@@ -335,6 +373,19 @@ inline bool ShouldOfferLowID(const SRecord &record, bool peerSkipsUnknownTags, b
 	// Without the user hash and connect options a peer cannot do the direct callback.
 	return buddyRoute || (peerSkipsUnknownTags && HasDirectCallback(record)) ||
 	       (peerDeclaresNatT && HasServerRoute(record.serverIP, record.serverPort));
+}
+
+//! Whether to send one of our sources, as GetExtendedSourceRecord() built it. A HighID always goes.
+inline bool ShouldOfferRecord(const SRecord &record, bool peerSkipsUnknownTags, bool peerDeclaresNatT)
+{
+	if (record.hybridID == kIPv6SentinelID) {
+		return record.ipv6.has_value();
+	}
+	// No server or Kad gives out ID 0, and CPartFile::CanAddSource() refuses it whatever its route.
+	if (record.hybridID == 0) {
+		return false;
+	}
+	return !IsLowID(record.hybridID) || ShouldOfferLowID(record, peerSkipsUnknownTags, peerDeclaresNatT);
 }
 
 //! The classic format carries a LowID only from version 3, whose hybrid IDs keep it apart from an

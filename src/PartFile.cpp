@@ -3360,8 +3360,7 @@ CPacket *CPartFile::CreateSrcInfoPacket(
 		if (bNeeded && packet.IsExtended()) {
 			const ExtSX::SRecord record =
 				cur_src->GetExtendedSourceRecord(addressFilter, peerDeclaresNatT);
-			if (cur_src->HasLowID() &&
-				!ExtSX::ShouldOfferLowID(record, peerSkipsUnknownTags, peerDeclaresNatT)) {
+			if (!ExtSX::ShouldOfferRecord(record, peerSkipsUnknownTags, peerDeclaresNatT)) {
 				continue;
 			}
 			packet.AddExtendedSource(record, peerSkipsUnknownTags);
@@ -3579,6 +3578,7 @@ void CPartFile::AddExtendedSources(CMemFile &sources, unsigned nSourceFrom)
 		const uint16 count = sources.ReadUInt16();
 		for (uint16 i = 0; i != count; ++i) {
 			ExtSX::SRecord record = ExtSX::ReadRecord(sources);
+			ExtSX::ReadSentinelAsIPv6Only(record);
 			ExtSX::SanitizeRoute(record, addressFilter);
 			if (!AddExtendedSource(record, nSourceFrom)) {
 				break;
