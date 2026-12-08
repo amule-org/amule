@@ -156,16 +156,13 @@ RUN wget -qO /tmp/ngtcp2.tar.xz "${NGTCP2_TARBALL_URL}" \
 # resets it during project()). Dropping just the libX.so dev symlinks — while
 # keeping libX.so.N for dynamic build tools like msgfmt — makes find_library
 # resolve to the static archive. Every lib below has a .a present.
-RUN for l in bfd opcodes ctf sframe zstd z maxminddb intl; do \
+RUN for l in bfd opcodes ctf sframe zstd z maxminddb intl curl; do \
         rm -f "/usr/lib/lib$l.so" "/lib/lib$l.so"; \
     done
 
 # --- aMule (static daemon, full feature set: UPnP + IP2Country + BFD + NLS) ---
 # Built from the repository checkout (the build context), so CI validates the
-# code under review. The only feature dropped is the optional
-# CHTTPDownloadThread CURLOPT tuning (CMAKE_DISABLE_FIND_PACKAGE_CURL) — its
-# config-mode target drags in libcurl.so; downloads still work via wx's own
-# (static) libcurl webrequest backend.
+# code under review.
 COPY . /src
 WORKDIR /src
 RUN export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:/usr/lib/pkgconfig \
@@ -187,7 +184,6 @@ RUN export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:/usr/lib/pkgconfig \
         -DwxWidgets_USE_STATIC=ON \
         -DwxWidgets_CONFIG_EXECUTABLE=/usr/local/bin/wx-config \
         -DZLIB_USE_STATIC_LIBS=ON \
-        -DCMAKE_DISABLE_FIND_PACKAGE_CURL=ON \
         -DCMAKE_EXE_LINKER_FLAGS="-static -static-libgcc -static-libstdc++" \
         -DCMAKE_CXX_STANDARD_LIBRARIES="$(pkg-config --static --libs libcurl gnutls)" \
  && cmake --build build-static -j"$(nproc)" \
