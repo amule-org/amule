@@ -3847,6 +3847,10 @@ CECPacket *CECServerSocket::ProcessRequest2(const CECPacket *request)
 				m_lastEcGenSeen,
 				m_partialUpdateActive,
 				m_lastSentFileIds);
+		} else {
+			response = new CECPacket(EC_OP_FAILED);
+			response->AddTag(CECTag(EC_TAG_STRING,
+				wxTRANSLATE("GET_UPDATE requires incremental detail.")));
 		}
 		break;
 	case EC_OP_GET_ULOAD_QUEUE:
