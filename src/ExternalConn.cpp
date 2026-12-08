@@ -4442,12 +4442,14 @@ CECPacket *CECServerSocket::ProcessRequest2(const CECPacket *request)
 			CEC_Category_Tag tag(
 				*static_cast<const CEC_Category_Tag *>(request->GetFirstTagSafe()));
 			const CPath catPath(tag.Path());
-			if (theApp->glob_prefs->GetCatCount() > 0xFF) {
-				// A category index is a uint8: a 257th one would be numbered 256, which no
-				// download can use, and CreateCategory would then write its settings over
-				// category 0. No EC_TAG_CATEGORY_PATH, as with the refusal below.
+			if (theApp->glob_prefs->GetCatCount() >= CPreferences::MaxCategories) {
+				// Past 255 a category would be numbered 256, which wraps to 0 in
+				// UpdateCategory and lands its settings on the default category. The GUIs
+				// stop earlier, see CPreferences::MaxCategories. No EC_TAG_CATEGORY_PATH,
+				// as with the refusal below.
 				response = new CECPacket(EC_OP_FAILED);
-				response->AddTag(CECTag(EC_TAG_STRING, wxTRANSLATE("Too many categories.")));
+				response->AddTag(CECTag(
+					EC_TAG_STRING, wxTRANSLATE("Only 99 categories are supported.")));
 				break;
 			}
 			if (catPath.IsOk() && !theApp->glob_prefs->IsRemoteDirChangeAllowed(catPath)) {

@@ -2821,8 +2821,8 @@ msgstr ""
 msgid "One or more folders were outside the allowed remote directories and were left unchanged."
 msgstr ""
 
-#: src/ExternalConn.cpp
-msgid "Too many categories."
+#: src/ExternalConn.cpp src/TransferWnd.cpp
+msgid "Only 99 categories are supported."
 msgstr ""
 
 #: src/ExternalConn.cpp
@@ -9810,10 +9810,6 @@ msgstr ""
 
 #: src/TransferWnd.cpp
 msgid "Confirmation Required"
-msgstr ""
-
-#: src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
 msgstr ""
 
 #: src/TransferWnd.cpp

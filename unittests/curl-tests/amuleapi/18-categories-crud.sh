@@ -428,11 +428,11 @@ else
 	fi
 fi
 
-# --- 7. The table is full at 256. ---------------------------------
+# --- 9. The table is full at 99. ----------------------------------
 #
-# A category index is a uint8: 0 is the default and 1..255 are custom ones. A 257th
-# category used to be accepted, numbered 256, and its settings were written over
-# category 0's.
+# The GUIs have menu IDs for 99 categories, the default one included. EC used to accept
+# more, and a 257th was numbered 256, which wraps to 0 in UpdateCategory and put its
+# settings on category 0.
 _list_categories() {
 	_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/categories?limit=500"
 }
@@ -440,13 +440,13 @@ _list_categories() {
 _list_categories
 FILL_COUNT=$(printf '%s' "$CURL_BODY" | jq '.categories | length')
 FILL_N=0
-while [ "$FILL_COUNT" -lt 256 ]; do
+while [ "$FILL_COUNT" -lt 99 ]; do
 	FILL_N=$((FILL_N + 1))
 	FILL_CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
 		-H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
 		-d "{\"name\":\"18-fill-$FILL_N\"}" "$API/categories")
 	if [ "$FILL_CODE" != 202 ]; then
-		_fail "fill the category table" "POST /categories answered $FILL_CODE before 256 existed"
+		_fail "fill the category table" "POST /categories answered $FILL_CODE before 99 existed"
 		break
 	fi
 	FILL_COUNT=$((FILL_COUNT + 1))
@@ -455,10 +455,10 @@ done
 _curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
 	-d '{"name":"18-fill-over","comment":"18-over","color":"#112233","priority":"high"}' \
 	"$API/categories"
-_assert_status 400 "POST /categories with 256 categories -> 400"
+_assert_status 400 "POST /categories with 99 categories -> 400"
 
 _list_categories
-_assert_json_eq '.categories | length' 256 'no 257th category was created'
+_assert_json_eq '.categories | length' 99 'no 100th category was created'
 _assert_json_eq '[.categories[] | select(.name == "18-fill-over")] | length' 0 \
 	'the refused category is not listed'
 
