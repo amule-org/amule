@@ -1604,17 +1604,15 @@ size_t CSharedFileList::RemoveFilesInDirectory(const CPath &directory)
 	std::vector<CKnownFile *> victims;
 	{
 		wxMutexLocker lock(list_mut);
-		for (std::unordered_map<wxString, CKnownFile *>::const_iterator it = m_pathIndex.begin();
-			it != m_pathIndex.end();
-			++it) {
-			if (it->first.StartsWith(prefix) &&
-				it->first.find(sep, prefix.length()) == wxString::npos) {
-				victims.push_back(it->second);
+		for (const auto &entry : m_pathIndex) {
+			if (entry.first.StartsWith(prefix) &&
+				entry.first.find(sep, prefix.length()) == wxString::npos) {
+				victims.push_back(entry.second);
 			}
 		}
 	}
-	for (std::vector<CKnownFile *>::iterator it = victims.begin(); it != victims.end(); ++it) {
-		RemoveFile(*it);
+	for (CKnownFile *victim : victims) {
+		RemoveFile(victim);
 	}
 	return victims.size();
 }
@@ -2080,11 +2078,11 @@ void CSharedFileList::ApplyFolderUpdates()
 	// Folders given up first: a file that exists in an old and in a new folder has to be shared
 	// from the new one, and AddPathToShares() declines it while the old path is still shared.
 	std::set<wxString> seen;
-	for (std::vector<FolderUpdate>::const_iterator it = updates.begin(); it != updates.end(); ++it) {
-		if (it->removed.IsEmpty()) {
+	for (const FolderUpdate &update : updates) {
+		if (update.removed.IsEmpty()) {
 			continue;
 		}
-		const CPath dir(it->removed);
+		const CPath dir(update.removed);
 		if (!seen.insert(dir.GetDirKey()).second) {
 			continue;
 		}
@@ -2103,11 +2101,11 @@ void CSharedFileList::ApplyFolderUpdates()
 	}
 
 	seen.clear();
-	for (std::vector<FolderUpdate>::const_iterator it = updates.begin(); it != updates.end(); ++it) {
-		if (it->added.IsEmpty()) {
+	for (const FolderUpdate &update : updates) {
+		if (update.added.IsEmpty()) {
 			continue;
 		}
-		const CPath dir(it->added);
+		const CPath dir(update.added);
 		// A later change may have taken the folder away again before this tick.
 		if (!seen.insert(dir.GetDirKey()).second || !IsShared(dir)) {
 			continue;
