@@ -332,7 +332,7 @@ std::vector<uint64> KadBuddyRowValues(const CClientList &clients)
 {
 	const Kademlia::CBuddyStats::Serving &s = clients.GetBuddyStats().serving;
 	const Kademlia::CBuddyStats::Own &o = clients.GetBuddyStats().own;
-	std::vector<uint64> values = {
+	return {
 		clients.GetServedBuddyCount(),
 		s.requestsReceived,
 		s.requestsOffered,
@@ -379,12 +379,9 @@ std::vector<uint64> KadBuddyRowValues(const CClientList &clients)
 		o.requestedRendezvous.failed,
 #endif
 	};
-	return values;
 }
 
-// The direct NAT-T rows' counters live on the client UDP socket. Default-constructed structs
-// zero the values while the socket is not up yet, so one insert covers both cases and the
-// value count cannot drift from the row count.
+// The direct NAT-T counters live on the client UDP socket: zero until it is up.
 #ifdef AMULE_NAT_TRAVERSAL
 std::vector<uint64> NattDirectRowValues()
 {
@@ -1279,8 +1276,8 @@ void CStatistics::InitStatsTree()
 		new CStatTreeItemNativeCounter("QUIC Connections Moved to a New Port: %s")));
 #endif
 #ifdef AMULE_NAT_TRAVERSAL
-	// The direct path uses no buddy, so its rows sit here rather than under Kad Buddies; one
-	// node per role, because served and requested counters share every outcome name.
+	// The direct path uses no buddy, so its rows sit here, not under Kad Buddies. One node per
+	// role, since both roles have a "Requests Connected" row.
 	CStatTreeItemBase *const directServed = tmpRoot2->AddChild(
 		(new CStatTreeItemBase("Direct NAT-T, Served"))->SetKey("natt_direct_served"));
 	CStatTreeItemBase *const directRequested = tmpRoot2->AddChild(
