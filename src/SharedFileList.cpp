@@ -471,6 +471,14 @@ void CSharedFileList::EnableDirectoryWatcher(bool enable)
 	}
 }
 
+// Never shared, whatever the folder list says: the user's home folder, the config folder and
+// Temp, which holds the downloads' .part and .part.met files.
+static bool IsReservedDir(const CPath &dir)
+{
+	return CPath(wxGetHomeDir()).IsSameDir(dir) || CPath(thePrefs::GetConfigDir()).IsSameDir(dir) ||
+	       thePrefs::GetTempDir().IsSameDir(dir);
+}
+
 void CSharedFileList::FindSharedFiles(const ReloadYieldCb &yieldCb, bool &aborted)
 {
 	/* Abort loading if we are shutting down. */
@@ -487,31 +495,6 @@ void CSharedFileList::FindSharedFiles(const ReloadYieldCb &yieldCb, bool &aborte
 		m_dirWatcher->InvalidateSharedDirKeys();
 	}
 
-	{
-		wxMutexLocker lock(list_mut);
-		// The previous list stays shared until the walk ends. The daemon answers peers during
-		// the walk (see KeepDaemonAnswering), and a file the walk has not reached yet must not
-		// read as unshared to them. FinishWalk removes what the walk did not find again.
-		m_unconfirmed.clear();
-		for (const auto &entry : m_Files_map) {
-			m_unconfirmed.insert(entry.second);
-		}
-		m_excludedNames.Clear();
-		m_excludedNamesTruncated = false;
-	}
-
-	// All part files are automatically shared.
-	for (uint32 i = 0; i < theApp->downloadqueue->GetFileCount(); ++i) {
-		CPartFile *file = theApp->downloadqueue->GetFileByIndex(i);
-
-		if (file->GetStatus(true) == PS_READY) {
-			AddLogLineNS(
-				CFormat(_("Adding file %s to shares")) % file->GetFullName().GetPrintable());
-			DisplaceUnconfirmed(file);
-			AddFile(file);
-		}
-	}
-
 	// Create a list of all shared paths and weed out duplicates.
 	std::list<CPath> sharedPaths;
 
@@ -526,6 +509,20 @@ void CSharedFileList::FindSharedFiles(const ReloadYieldCb &yieldCb, bool &aborte
 
 	sharedPaths.sort();
 	sharedPaths.unique();
+
+	StartWalk(sharedPaths);
+
+	// All part files are automatically shared.
+	for (uint32 i = 0; i < theApp->downloadqueue->GetFileCount(); ++i) {
+		CPartFile *file = theApp->downloadqueue->GetFileByIndex(i);
+
+		if (file->GetStatus(true) == PS_READY) {
+			AddLogLineNS(
+				CFormat(_("Adding file %s to shares")) % file->GetFullName().GetPrintable());
+			DisplaceUnconfirmed(file);
+			AddFile(file);
+		}
+	}
 
 	filelist->PrepareIndex();
 	// Gathering is done in the foreground and can be slowed down severely by parallel background hashing.
@@ -575,6 +572,53 @@ void CSharedFileList::FindSharedFiles(const ReloadYieldCb &yieldCb, bool &aborte
 	}
 }
 
+void CSharedFileList::StartWalk(const std::list<CPath> &sharedPaths)
+{
+	std::set<wxString> walkedDirKeys;
+	for (const CPath &path : sharedPaths) {
+		if (!IsReservedDir(path)) {
+			walkedDirKeys.insert(path.GetDirKey());
+		}
+	}
+
+	// The previous list stays shared until the walk ends. The daemon answers peers during the
+	// walk (see KeepDaemonAnswering), so a file the walk has not reached yet must not read as
+	// unshared to them, and a file the new settings no longer share must not stay shared.
+	std::vector<CKnownFile *> unshared;
+	{
+		wxMutexLocker lock(list_mut);
+		// One key per folder, not per file.
+		std::unordered_map<wxString, bool> folderWalked;
+		m_unconfirmed.clear();
+		for (const auto &entry : m_Files_map) {
+			CKnownFile *file = entry.second;
+			// The walk shares every part file again.
+			bool keep = file->IsPartFile();
+			if (!keep) {
+				const wxString dir = file->GetFilePath().GetRaw();
+				auto walked = folderWalked.find(dir);
+				if (walked == folderWalked.end()) {
+					const bool inList =
+						walkedDirKeys.count(file->GetFilePath().GetDirKey()) > 0;
+					walked = folderWalked.emplace(dir, inList).first;
+				}
+				keep = walked->second &&
+				       !thePrefs::IsShareExcluded(file->GetFileName().GetPrintable());
+			}
+			if (keep) {
+				m_unconfirmed.insert(file);
+			} else {
+				unshared.push_back(file);
+			}
+		}
+		m_excludedNames.Clear();
+		m_excludedNamesTruncated = false;
+	}
+	for (CKnownFile *file : unshared) {
+		RemoveFile(file);
+	}
+}
+
 // A walk starts from an empty list in effect: the entry it has not found again yet gives way
 // to the copy it finds now, so the first copy found still wins.
 void CSharedFileList::DisplaceUnconfirmed(const CKnownFile *file)
@@ -620,14 +664,6 @@ void CSharedFileList::FinishWalk(bool aborted)
 		m_pathIndex[NormalizePathKey(file->GetFilePath().JoinPaths(file->GetFileName()).GetRaw())] =
 			entry.second;
 	}
-}
-
-// Never shared, whatever the folder list says: the user's home folder, the config folder and
-// Temp, which holds the downloads' .part and .part.met files.
-static bool IsReservedDir(const CPath &dir)
-{
-	return CPath(wxGetHomeDir()).IsSameDir(dir) || CPath(thePrefs::GetConfigDir()).IsSameDir(dir) ||
-	       thePrefs::GetTempDir().IsSameDir(dir);
 }
 
 unsigned CSharedFileList::AddFilesFromDirectory(const CPath &directory,
@@ -786,8 +822,10 @@ CSharedFileList::AddPathResult CSharedFileList::AddPathToShares(
 				sharedCopy = it->second;
 				unconfirmed = m_unconfirmed.count(sharedCopy) > 0;
 			}
-			// Found again where the previous walk shared it.
-			if (unconfirmed && sharedCopy == toadd && toadd->GetFilePath().IsSameDir(directory)) {
+			// Found again at the very path the previous walk stamped on it. Another spelling of
+			// the folder takes the remove-and-add below, which stamps the new one.
+			if (unconfirmed && sharedCopy == toadd &&
+				toadd->GetFilePath().GetRaw() == directory.GetRaw()) {
 				m_unconfirmed.erase(toadd);
 				confirmed = true;
 			}
@@ -1907,8 +1945,9 @@ bool CSharedFileList::SendListToServer()
 // shared files are walked: amuleapi and amulecmd give up on a daemon that is silent for 30 s, and a
 // walk over a large share list takes longer than that. A request that arrives during a yield runs
 // at once, so the shared-folder lists in CPreferences can change under the walk (the expansion
-// therefore works on a copy), and the shared list holds the previous walk's files until this one
-// ends; a reload such a request asks for is left standing and runs after the walk (see Reload()).
+// therefore works on a copy), and the shared list keeps the previous walk's files that are still
+// shared until this one ends; a reload such a request asks for is left standing and runs after the
+// walk (see Reload()).
 static bool KeepDaemonAnswering(size_t /*filesScanned*/)
 {
 	if (theApp->IsOnShutDown()) {

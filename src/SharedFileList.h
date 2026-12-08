@@ -354,12 +354,16 @@ private:
 		size_t &excluded,
 		bool &aborted);
 	void FindSharedFiles(const ReloadYieldCb &yieldCb, bool &aborted);
+	//! Marks the list for a walk over sharedPaths, and removes at once what they no longer
+	//! share. Takes list_mut.
+	void StartWalk(const std::list<CPath> &sharedPaths);
 	//! Removes the entry holding file's hash if the walk has not found it again. Takes list_mut.
 	void DisplaceUnconfirmed(const CKnownFile *file);
 	//! Removes what the walk did not find again, unless it was aborted. Takes list_mut.
 	void FinishWalk(bool aborted);
 	//! Remembers a name the filter rejected, up to kMaxExcludedNamesTracked. Takes list_mut.
 	void RecordExcludedName(const wxString &fileName);
+	// Atomic: AddFile() reads it on the part-file import thread (CPartFileConvert).
 	std::atomic<bool> reloading;
 	// Set by RequestReload(), drained by Process(). Its rules -- coalescing, a mid-walk request
 	// belonging to the next walk, an aborted walk giving its request back -- live in the latch
