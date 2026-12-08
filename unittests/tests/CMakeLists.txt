@@ -3609,6 +3609,11 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				${CMAKE_CURRENT_SOURCE_DIR}/SharedDirFilesIntegrationTest.py $<TARGET_FILE:amuled>
 		)
 		set_tests_properties (SharedDirFilesIntegrationTest PROPERTIES LABELS "integration")
+		add_test (NAME SharedListDuringReloadIntegrationTest
+			COMMAND ${Python3_EXECUTABLE}
+				${CMAKE_CURRENT_SOURCE_DIR}/SharedListDuringReloadIntegrationTest.py $<TARGET_FILE:amuled>
+		)
+		set_tests_properties (SharedListDuringReloadIntegrationTest PROPERTIES LABELS "integration")
 		add_test (NAME ShareWatcherMoveIntegrationTest
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/ShareWatcherMoveIntegrationTest.py $<TARGET_FILE:amuled>
@@ -4561,6 +4566,7 @@ foreach (ec_wire_test IN ITEMS
 	ShareWatcherMoveIntegrationTest
 	SharedDirFilesIntegrationTest
 	SharedFileReverifyIntegrationTest
+	SharedListDuringReloadIntegrationTest
 	SharedMembershipIntegrationTest
 	ShortBlockPacketIntegrationTest
 	StartPausedIntegrationTest

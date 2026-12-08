@@ -56,14 +56,12 @@ wxString SharedFilesScannedMessage(std::size_t filesScanned);
  *
  * **Pumping here is safe.** wxProgressDialog restricts its yield to UI events, so it does not
  * dispatch the queued socket events that carry EC requests (they reach the main loop via
- * CoreNotify_* and wxQueueEvent). A remote client therefore cannot be answered from the
- * transiently-empty share map FindSharedFiles builds through, which is the hazard that rules out
- * pumping the loop generally during a walk.
+ * CoreNotify_* and wxQueueEvent). A remote request therefore cannot run in the middle of the walk.
  *
- * **No cancel button, deliberately.** FindSharedFiles() clears m_Files_map before it starts
- * walking, so an aborted walk leaves a partially populated share list with nothing to roll back to.
- * PrefsUnifiedDlg's shared-directory commit can offer cancel only because it keeps the previous
- * directory list and re-walks against it; none of these callers has such prior state.
+ * **No cancel button, deliberately.** An aborted walk keeps the files it did not reach, so the share
+ * list stays a mix of the old and the new folders. PrefsUnifiedDlg's shared-directory commit can
+ * offer cancel only because it keeps the previous directory list and re-walks against it; none of
+ * these callers has such prior state.
  */
 void ReloadSharedFilesWithProgress(wxWindow *parent);
 
