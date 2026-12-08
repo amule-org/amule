@@ -45,10 +45,10 @@
 #define MULE_HAVE_ABORT_BACKTRACE 1
 #endif
 
-// get_backtrace() resolves frames only on Linux, through bfd or else addr2line. Elsewhere --
-// FreeBSD has execinfo.h in base -- it returns a placeholder, with no frames to check.
-#if defined(MULE_HAVE_ABORT_BACKTRACE) && defined(__linux__)
-#define MULE_HAVE_LINUX_BACKTRACE 1
+// get_backtrace() resolves frames only on Linux and FreeBSD, through bfd or else addr2line.
+// Elsewhere it returns a placeholder, with no frames to check.
+#if defined(MULE_HAVE_ABORT_BACKTRACE) && (defined(__linux__) || defined(__FreeBSD__))
+#define MULE_HAVE_RESOLVED_BACKTRACE 1
 #endif
 
 #ifdef MULE_HAVE_ABORT_BACKTRACE
@@ -67,7 +67,6 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
-#include <climits>
 #include <fstream>
 #include <spawn.h>
 #include <ostream>
@@ -461,10 +460,16 @@ bool Contains(const std::string &haystack, const char *needle)
 	return haystack.find(needle) != std::string::npos;
 }
 
-#ifdef MULE_HAVE_LINUX_BACKTRACE
+#ifdef MULE_HAVE_RESOLVED_BACKTRACE
 // The child is a copy of this binary, exec'd with this variable set. It reports from static
 // initialisation and exits, so get_backtrace() must work before main(), without wx or muleunit.
 const char kBacktraceChildEnv[] = "MULE_TEST_BACKTRACE_CHILD";
+
+#ifdef __FreeBSD__
+// The child's frame in libc++.so, demangled and with its offset. During static initialisation
+// FreeBSD unwinds no further than the first library frame, so it is the last one.
+const char kLibraryFrame[] = "::write(char const*, long)+0x";
+#endif
 
 std::string s_childCopy;
 // The PATH the child runs with, when not this process's own.
@@ -474,17 +479,6 @@ void OnAssertInBacktraceChild(const wxString &, int, const wxString &, const wxS
 {
 	fprintf(stderr, "ASSERT FIRED: %s\n", static_cast<const char *>(cond.utf8_str()));
 	_exit(99);
-}
-
-// The canonical path this process runs from; readlink() needs no read access to the binary.
-std::string ThisBinaryPath()
-{
-	char self[PATH_MAX];
-	const ssize_t len = readlink("/proc/self/exe", self, sizeof(self) - 1);
-	if (len <= 0) {
-		return std::string();
-	}
-	return std::string(self, static_cast<size_t>(len));
 }
 
 // Its name runs past 1100 characters, longer than one fgets() of addr2line's output.
@@ -512,7 +506,7 @@ struct BacktraceChild
 	{
 		// Only the copy the variable names acts, so a variable left set cannot skip the suite.
 		const char *copy = getenv(kBacktraceChildEnv);
-		if (!copy || ThisBinaryPath() != copy) {
+		if (!copy || GetRunningBinaryPath() != copy) {
 			return;
 		}
 		wxSetAssertHandler(OnAssertInBacktraceChild);
@@ -535,7 +529,7 @@ void ChildExecCopy()
 // Next to this binary, as /tmp may be noexec. The tag goes into the copy's name.
 bool CopyThisBinary(const char *tag)
 {
-	const std::string self = ThisBinaryPath();
+	const std::string self = GetRunningBinaryPath();
 	if (self.empty()) {
 		return false;
 	}
@@ -582,7 +576,7 @@ bool StripTheCopy(std::vector<std::string> args)
 // ELF e_type ET_DYN (3), in the byte order of e_ident[EI_DATA] (2 = big-endian).
 bool ThisBinaryIsPie()
 {
-	std::ifstream self("/proc/self/exe", std::ios::binary);
+	std::ifstream self(GetRunningBinaryPath(), std::ios::binary);
 	unsigned char header[18] = {};
 	if (!self.read(reinterpret_cast<char *>(header), sizeof(header)) ||
 		memcmp(header, "\177ELF", 4) != 0) {
@@ -682,7 +676,7 @@ void AssertCleanChildExit(const ChildResult &r)
 	ASSERT_EQUALS(0, r.exit_code);
 	ASSERT_FALSE(Contains(r.stderr_text, "ASSERT FIRED"));
 }
-#endif // MULE_HAVE_LINUX_BACKTRACE
+#endif // MULE_HAVE_RESOLVED_BACKTRACE
 
 } // namespace
 
@@ -961,7 +955,7 @@ TEST(FatalAbortBacktrace, TheTrapSuppressionDoesNotMuteAnAbort)
 	ASSERT_TRUE(Contains(r.stderr_text, "FATAL BACKTRACE FOLLOWS"));
 }
 
-#ifdef MULE_HAVE_LINUX_BACKTRACE
+#ifdef MULE_HAVE_RESOLVED_BACKTRACE
 TEST(FatalAbortBacktrace, AnUnreadableBinaryStillGivesRawFrames)
 {
 	// Root reads an execute-only file regardless, so the case cannot be set up there.
@@ -1017,8 +1011,12 @@ TEST(FatalAbortBacktrace, AnUnresolvedFrameKeepsItsOffset)
 	AssertCleanChildExit(r);
 	// The piece a parser splitting at the path's '(' puts in the function's place.
 	ASSERT_TRUE(ThePathOnlyFollowsIn(r.stderr_text, "name)."));
+#ifdef __FreeBSD__
+	ASSERT_TRUE(CountOccurrences(r.stderr_text, kLibraryFrame) >= 2);
+#else
 	// On every startup stack.
 	ASSERT_TRUE(CountOccurrences(r.stderr_text, "] __libc_start_main+0x") >= 2);
+#endif
 }
 
 // xsputn() ends with a call that never returns, so its return address lies past its last
@@ -1099,11 +1097,18 @@ TEST(FatalAbortBacktrace, AMissingAddr2lineStillGivesRawFrames)
 	const ChildResult r = RunInChild(ChildExecCopy);
 	s_childPath.clear();
 	AssertCleanChildExit(r);
+#ifdef __FreeBSD__
+	// libexecinfo names the frames from the symbol table, so only their lines are missing. libcxxrt
+	// cannot demangle every name, ReportFromALongName's among them.
+	ASSERT_TRUE(CountStreamBufFrames(r.stderr_text, " in " + s_childCopy + "[0x") >= 2);
+	ASSERT_TRUE(CountOccurrences(r.stderr_text, kLibraryFrame) >= 2);
+#else
 	ASSERT_TRUE(HasRawFramesOfTheCopy(r.stderr_text));
 	ASSERT_TRUE(NamesLibraryFramesDemangled(r.stderr_text));
+#endif
 }
 #endif
-#endif // MULE_HAVE_LINUX_BACKTRACE
+#endif // MULE_HAVE_RESOLVED_BACKTRACE
 
 #else /* !MULE_HAVE_ABORT_BACKTRACE */
 

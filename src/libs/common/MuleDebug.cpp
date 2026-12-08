@@ -47,6 +47,10 @@
 #include <sys/stat.h> // Needed for fstat in SameFile
 #include <sys/wait.h> // Needed for WIFEXITED on addr2line's exit status
 #include <unistd.h>   // Needed for dup/dup2 in ReserveCrashFd and write in WriteAll
+#include <climits>    // Needed for PATH_MAX in GetRunningBinaryPath
+#endif
+#ifdef __FreeBSD__
+#include <sys/sysctl.h> // Needed for KERN_PROC_PATHNAME in GetRunningBinaryPath
 #endif
 
 #ifdef HAVE_EXECINFO
@@ -210,6 +214,26 @@ void InstallMuleExceptionHandler()
 // Make it 1 for getting the file path also
 #define TOO_VERBOSE_BACKTRACE 0
 
+std::string GetRunningBinaryPath()
+{
+#if defined(__FreeBSD__)
+	// procfs is not mounted by default.
+	int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_PATHNAME, -1 };
+	char path[PATH_MAX];
+	size_t len = sizeof(path);
+	if (sysctl(mib, 4, path, &len, nullptr, 0) == 0) {
+		return path;
+	}
+#elif defined(__LINUX__)
+	char path[PATH_MAX];
+	const ssize_t len = readlink("/proc/self/exe", path, sizeof(path) - 1);
+	if (len > 0) {
+		return std::string(path, static_cast<size_t>(len));
+	}
+#endif
+	return std::string();
+}
+
 #if wxUSE_STACKWALKER && defined(__WINDOWS__)
 
 // Derived class to define the actions to be done on frame print.
@@ -264,7 +288,7 @@ wxString get_backtrace(unsigned n)
 	return walker.m_trace;
 }
 
-#elif defined(__LINUX__)
+#elif defined(__LINUX__) || defined(__FreeBSD__)
 
 // Do_not_auto_remove -- needed for dl_iterate_phdr on PIE-base lookup
 #include <link.h> // IWYU pragma: keep
@@ -293,6 +317,19 @@ static void init_pie_base()
 		s_pie_base_init = true;
 	}
 }
+
+#if defined(HAVE_BFD) || defined(HAVE_EXECINFO)
+// The file the symbols are read from. On Linux /proc also reaches a binary replaced since it
+// started, and it serves addr2line, a child process, through our pid.
+static std::string SymbolBinaryPath()
+{
+#ifdef __FreeBSD__
+	return GetRunningBinaryPath();
+#else
+	return "/proc/" + std::to_string(getpid()) + "/exe";
+#endif
+}
+#endif
 
 #ifdef HAVE_BFD
 
@@ -359,7 +396,7 @@ static int get_backtrace_symbols(bfd *a_bfd, asymbol ***symbol_list_ptr)
 void init_backtrace_info()
 {
 	bfd_init();
-	s_a_bfd = bfd_openr("/proc/self/exe", NULL);
+	s_a_bfd = bfd_openr(SymbolBinaryPath().c_str(), nullptr);
 
 	if (s_a_bfd == NULL) {
 		fprintf(stderr,
@@ -453,6 +490,37 @@ static bool HasLineNumber(const wxString &location)
 	return !file.IsEmpty() && file != "??" && location.AfterLast(':').BeforeFirst(' ').ToULong(&line) &&
 	       line != 0;
 }
+
+#ifdef __FreeBSD__
+// libexecinfo writes "0xaddress <symbol+0xoffset> at path", and "<???>" for a frame without a
+// symbol. It is rewritten in glibc's "path(symbol+0xoffset) [0xaddress]", for one parser. The
+// frame was looked up a byte back, so its own address and offset are put back.
+static wxString AsGlibcSymbolLine(const wxString &line, const void *frame)
+{
+	const int at = line.Find(" at ");
+	if (at == wxNOT_FOUND) {
+		return line;
+	}
+	wxString symbol = line.Left(at).AfterFirst('<').BeforeLast('>');
+	wxString offset;
+	unsigned long value = 0;
+	const int plus = symbol.Find('+', true);
+	if (plus != wxNOT_FOUND && symbol.Mid(plus + 1).ToULong(&value, 0)) {
+		offset = CFormat("+0x%lx") % (value + 1);
+		symbol.Truncate(plus);
+	}
+	wxString result = line.Mid(at + 4);
+	// Without a module, as for the signal trampoline, the symbol is another object's.
+	if (symbol == "???" || result == "???") {
+		symbol.clear();
+		offset.clear();
+	}
+	result << "(" << symbol << offset << ") ["
+	       << wxString(CFormat("0x%lx") % static_cast<unsigned long>(reinterpret_cast<uintptr_t>(frame)))
+	       << "]";
+	return result;
+}
+#endif
 #endif
 
 // Print a stack backtrace if available
@@ -469,7 +537,22 @@ wxString get_backtrace(unsigned n)
 		return "";
 	}
 
-	if ((bt_strings = backtrace_symbols(bt_array, num_entries)) == NULL) {
+	// backtrace() gives return addresses. A call that ends its function, as a noreturn call can,
+	// returns to the first byte of the next function, so frames are looked up a byte back. A PC a
+	// signal interrupted is exact, and a byte back stays in its function unless it faulted on the
+	// function's first instruction.
+	std::vector<void *> callSite(num_entries);
+	for (int i = 0; i < num_entries; ++i) {
+		callSite[i] = bt_array[i] != nullptr ? static_cast<char *>(bt_array[i]) - 1 : nullptr;
+	}
+
+#ifdef __FreeBSD__
+	// libexecinfo names a frame by the address it is given.
+	bt_strings = backtrace_symbols(callSite.data(), num_entries);
+#else
+	bt_strings = backtrace_symbols(bt_array, num_entries);
+#endif
+	if (bt_strings == nullptr) {
 		fprintf(stderr, "* Could not get symbol names for backtrace\n");
 		return "";
 	}
@@ -479,16 +562,14 @@ wxString get_backtrace(unsigned n)
 	std::vector<wxString> funcname(num_entries);
 	std::vector<wxString> offset(num_entries);
 	std::vector<wxString> address(num_entries);
-	// backtrace() gives return addresses. A call that ends its function, as a noreturn call can,
-	// returns to the first byte of the next function, so frames are looked up a byte back. A PC a
-	// signal interrupted is exact, and a byte back stays in its function unless it faulted on the
-	// function's first instruction.
-	std::vector<unsigned long> callSite(num_entries, 0);
 	wxString AllAddresses;
 
 	for (int i = 0; i < num_entries; ++i) {
 		wxString wxBtString = wxConvLibc.cMB2WX(bt_strings[i]);
 		rawline[i] = wxBtString;
+#ifdef __FreeBSD__
+		wxBtString = AsGlibcSymbolLine(wxBtString, bt_array[i]);
+#endif
 		// glibc writes "path(symbol+0xoffset) [0xaddress]". Search from the end: the path may hold
 		// any of these characters, a mangled symbol none.
 		int posLPar = wxBtString.Find('(', true);
@@ -530,16 +611,25 @@ wxString get_backtrace(unsigned n)
 			len = posRBra - posLBra - 1;
 			address[i] = wxBtString.Mid(posLBra + 1, len);
 			AllAddresses += address[i] + " ";
-			unsigned long pc = 0;
-			if (address[i].ToULong(&pc, 0) && pc != 0) {
-				callSite[i] = pc - 1;
-			}
 		}
 	}
 	// bt_strings is backtrace_symbols()'s char** block; passing it through
 	// free()'s void* is the documented idiom.
 	// NOLINTNEXTLINE(bugprone-multi-level-implicit-pointer-conversion)
 	free(bt_strings);
+#ifdef __FreeBSD__
+	// Without a symbol table libexecinfo names a frame after the nearest exported symbol, however
+	// far. Frame 0 is this function, which aMule does not export: when it is misnamed, so is every
+	// frame of this binary, and those are left to bfd or addr2line.
+	if (num_entries > 0 && !rawline[0].Contains("<_Z13get_backtracej")) {
+		for (int i = 0; i < num_entries; ++i) {
+			if (libname[i] == libname[0]) {
+				funcname[i].clear();
+				offset[i].clear();
+			}
+		}
+	}
+#endif
 	// Each offset is into the function named here, or else into the module. bfd may rename a frame.
 	const std::vector<wxString> symbolName = funcname;
 
@@ -563,7 +653,7 @@ wxString get_backtrace(unsigned n)
 		s_line_number = 0;
 		s_found = false;
 
-		bfd_map_over_sections(s_a_bfd, get_file_line_info, (void *)callSite[i]);
+		bfd_map_over_sections(s_a_bfd, get_file_line_info, callSite[i]);
 
 		if (s_found) {
 			wxString function = wxConvLibc.cMB2WX(s_function_name);
@@ -592,14 +682,23 @@ wxString get_backtrace(unsigned n)
 		init_pie_base();
 		wxString translatedAddresses;
 		for (int i = 0; i < num_entries; ++i) {
-			translatedAddresses +=
-				CFormat("0x%lx ") % static_cast<unsigned long>(callSite[i] - s_pie_base);
+			const intptr_t linkTime = reinterpret_cast<intptr_t>(callSite[i]) - s_pie_base;
+			translatedAddresses += CFormat("0x%lx ") % static_cast<unsigned long>(linkTime);
 		}
 
 		// Its stderr would be ours, which may be a pipe nobody drains: a warning there would
 		// block it, and the report with it.
+		// Quoted for popen()'s shell, as a FreeBSD path may hold any character.
+		wxString binary(wxConvLibc.cMB2WX(SymbolBinaryPath().c_str()));
+		binary.Replace("'", "'\\''");
+#ifdef __FreeBSD__
+		// The base system's elftoolchain addr2line gives wrong lines for clang's C++ debug info.
+		const char *addr2line = "llvm-addr2line";
+#else
+		const char *addr2line = "addr2line";
+#endif
 		wxString command;
-		command << "addr2line -C -f -s -e /proc/" << getpid() << "/exe " << translatedAddresses
+		command << addr2line << " -C -f -s -e '" << binary << "' " << translatedAddresses
 			<< "2>/dev/null";
 		// Even elements of the output are function names, odd ones line numbers.
 
@@ -799,7 +898,7 @@ wxString get_backtrace(unsigned WXUNUSED(n))
 	return "--== no BACKTRACE for your platform ==--\n\n";
 }
 
-#endif /* !__LINUX__ */
+#endif /* !__LINUX__ && !__FreeBSD__ */
 
 void print_backtrace(unsigned n)
 {

@@ -19,7 +19,7 @@ target_include_directories (muleunit
 )
 
 # MuleDebug.cpp and StringFunctions.cpp need CFormat. mulecommon also brings
-# wxWidgets::BASE and BFD.
+# wxWidgets::BASE, BFD and libexecinfo.
 target_link_libraries (muleunit
 	PUBLIC mulecommon
 )
