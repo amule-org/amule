@@ -2409,9 +2409,11 @@ digits is a `400 bad_request`. `priority` accepts the same six levels the catego
 
 **`save_path` is resolved on the daemon's filesystem, not yours,** so it is not checked for existence here. Omit it and the category is created on the incoming directory, which is amuled's own default. Give a path that is within the daemon's [allowed roots](#patch-apiv1preferences) but that amuled cannot use — it does not exist and cannot be created — and the category is still created, on the incoming directory again; that is a success, and [`GET /categories/{index}`](#get-apiv1categoriesindex) reports the path that was actually stored (compare it with what you sent — a `save_path` that comes back different is the daemon saying it could not use yours). Give a path **outside** the allowed roots and the category is **not** created: the request is refused with `403 path_not_allowed`.
 
+amuled holds at most 99 categories, index `0` included. A create past that is refused with `400 amuled_rejected` and nothing is created.
+
 **Response:** `202 Accepted`, no body. `EC_OP_CREATE_CATEGORY` answers success or failure and never returns the index it assigned, so naming the new category here would mean scanning the snapshot for a matching name and guessing when the scan came up short. Re-read [`GET /categories`](#get-apiv1categories) for the assigned index.
 
-**Errors:** `400 bad_request`, `403 path_not_allowed` (`save_path` outside the daemon's allowed roots; nothing is created), `400 amuled_rejected`, `503 ec_unavailable`.
+**Errors:** `400 bad_request`, `403 path_not_allowed` (`save_path` outside the daemon's allowed roots; nothing is created), `400 amuled_rejected` (for example, the category limit is reached), `503 ec_unavailable`.
 
 #### `GET /api/v1/categories/{index}`
 
