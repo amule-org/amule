@@ -5208,6 +5208,7 @@ ExtSX::SRecord CUpDownClient::GetExtendedSourceRecord(
 		}
 	}
 	ExtSX::SanitizeRoute(record, filter);
+	ExtSX::WriteNoIPv4AsSentinel(record);
 	return record;
 }
 
