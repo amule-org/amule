@@ -70,7 +70,8 @@ class Source:
                                 for offset in range(start, end)))
                             self.sent += max(0, end - start)
         except (EOFError, OSError) as error:
-            if not self.stopped.is_set():
+            # amuled drops the source once the file is complete, before moving it.
+            if not self.stopped.is_set() and self.sent < SIZE:
                 self.errors.append(repr(error))
 
 
