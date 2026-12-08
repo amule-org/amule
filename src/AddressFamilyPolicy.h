@@ -186,32 +186,6 @@ inline bool IsIPv6BindAddress(const std::string &text) noexcept
 	return text.find(':') != std::string::npos;
 }
 
-//! What "Bind local address to IP" (/eMule/Address) does to IPv6.
-enum class BindAddressEffect
-{
-	None,       //!< No address, or IPv4 only anyway.
-	KeepsIPv4,  //!< IPv6 is configured but stays off (#2707).
-	IPv6Ignored //!< The setting holds IPv4 only, so aMule binds every IPv4 address instead.
-};
-
-inline BindAddressEffect BindAddressEffectFor(Families families, bool addressSet, bool addressIsIPv6) noexcept
-{
-	if (!addressSet) {
-		return BindAddressEffect::None;
-	}
-	if (addressIsIPv6) {
-		return BindAddressEffect::IPv6Ignored;
-	}
-	switch (families) {
-	case Families::IPv6Only:
-	case Families::DualStack:
-		return BindAddressEffect::KeepsIPv4;
-	case Families::IPv4Only:
-		break;
-	}
-	return BindAddressEffect::None;
-}
-
 /*
  * Socket protocols, resolver-family selection and wildcard addresses live in
  * AddressFamilyPolicyAsio.h, because their return types are Boost.Asio values and naming those

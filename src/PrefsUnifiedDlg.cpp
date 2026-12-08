@@ -85,7 +85,7 @@
 #include "DirectoryTreeCtrl.h" // Needed for CDirectoryTreeCtrl
 #include "Preferences.h"
 #ifdef ENABLE_IPV6
-#include "AddressFamilyPolicy.h" // Needed for BindAddressEffectFor
+#include "AddressFamilyPolicy.h" // Needed for IsIPv6BindAddress
 #endif
 #include "FilterSelectionSummary.h"
 #include "SharedDirsApplyTask.h" // Recursive-share expansion worker
@@ -1753,36 +1753,26 @@ void PrefsUnifiedDlg::UpdateAddressFamiliesControls()
 {
 	wxChoice *families = CastChild(IDC_ADDRESSFAMILIES, wxChoice);
 	wxWindow *advertise = FindWindow(IDC_ADVERTISEIPV6MODE);
-	if (!families || !advertise) {
-		return;
-	}
-	advertise->Enable(families->GetSelection() == 1);
-
-	WrappingStaticText *note = CastChild(IDC_BINDADDRESSIPV6NOTE, WrappingStaticText);
 	wxTextCtrl *address = CastChild(IDC_ADDRESS, wxTextCtrl);
-	if (!note || !address) {
+	WrappingStaticText *note = CastChild(IDC_BINDADDRESSIPV6NOTE, WrappingStaticText);
+	if (!families || !advertise || !address || !note) {
 		return;
 	}
-	using AddressFamilyPolicy::BindAddressEffect;
+	// Any bind address keeps aMule off IPv6 (#2707), so the choices here have no effect.
 	const wxString text = address->GetValue();
-	const AddressFamilyPolicy::Families selected =
-		AddressFamilyPolicy::FamiliesFromSetting(
-			AddressFamilyPolicy::AddressFamiliesSettingFromChoiceIndex(families->GetSelection()))
-			.value_or(AddressFamilyPolicy::Families::IPv4Only);
+	const bool addressSet = !text.IsEmpty();
+	families->Enable(!addressSet);
+	advertise->Enable(!addressSet && families->GetSelection() == 1);
+
 	wxString label;
-	switch (AddressFamilyPolicy::BindAddressEffectFor(selected,
-		!text.IsEmpty(),
-		AddressFamilyPolicy::IsIPv6BindAddress(std::string(text.utf8_str())))) {
-	case BindAddressEffect::KeepsIPv4:
-		label = _("IPv6 stays off while \"Bind local address to IP\" is set. To keep IPv6, use "
-			  "\"Bind to network interface\" instead.");
-		break;
-	case BindAddressEffect::IPv6Ignored:
-		label = _("\"Bind local address to IP\" takes an IPv4 address only, so aMule ignores "
-			  "this one and listens on all IPv4 addresses, without IPv6.");
-		break;
-	case BindAddressEffect::None:
-		break;
+	if (addressSet) {
+		label = AddressFamilyPolicy::IsIPv6BindAddress(std::string(text.utf8_str()))
+				? _("\"Bind local address to IP\" takes an IPv4 address only, so aMule "
+				    "ignores "
+				    "this one and listens on all IPv4 addresses, without IPv6.")
+				: _("IPv6 stays off while \"Bind local address to IP\" is set. To keep IPv6, "
+				    "use "
+				    "\"Bind to network interface\" instead.");
 	}
 #ifdef CLIENT_GUI
 	// The section is hidden for a daemon without the address-families tag.

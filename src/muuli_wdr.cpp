@@ -1748,6 +1748,12 @@ wxSizer *PreferencesConnectionTab( wxWindow *parent, bool call_fit, bool set_siz
     wxStaticBox *addressFamilyBox = new wxStaticBox( parent, IDC_ADDRESSFAMILIESBOX, _("IPv6") );
     wxStaticBoxSizer *addressFamilySizer = new wxStaticBoxSizer( addressFamilyBox, wxVERTICAL );
 
+    // PrefsUnifiedDlg shows it while the bind address keeps aMule off IPv6.
+    WrappingStaticText *bindAddressIPv6Note = new WrappingStaticText( parent, IDC_BINDADDRESSIPV6NOTE, wxEmptyString );
+    SetWarningText( bindAddressIPv6Note );
+    bindAddressIPv6Note->Hide();
+    addressFamilySizer->Add( bindAddressIPv6Note, wxSizerFlags().Expand().Border(wxLEFT|wxRIGHT|wxTOP, 5) );
+
     wxBoxSizer *addressFamilyRow = new wxBoxSizer( wxHORIZONTAL );
     addressFamilyRow->Add( new wxStaticText( parent, -1, _("Address families:") ), wxSizerFlags().CenterVertical() );
     wxString addressFamilyChoices[] = { _("IPv4 only"), _("IPv4 and IPv6") };
@@ -1764,12 +1770,6 @@ wxSizer *PreferencesConnectionTab( wxWindow *parent, bool call_fit, bool set_siz
     wxChoice *advertiseIPv6Choice = new wxChoice( parent, IDC_ADVERTISEIPV6MODE, wxDefaultPosition, wxDefaultSize, 3, advertiseIPv6Choices, 0 );
     advertiseIPv6Row->Add( advertiseIPv6Choice, wxSizerFlags().CenterVertical().Border(wxLEFT, 5) );
     addressFamilySizer->Add( advertiseIPv6Row, wxSizerFlags().CenterVertical().Border(wxLEFT|wxRIGHT|wxBOTTOM, 5) );
-
-    // PrefsUnifiedDlg shows it while the bind address keeps aMule off IPv6.
-    WrappingStaticText *bindAddressIPv6Note = new WrappingStaticText( parent, IDC_BINDADDRESSIPV6NOTE, wxEmptyString );
-    SetWarningText( bindAddressIPv6Note );
-    bindAddressIPv6Note->Hide();
-    addressFamilySizer->Add( bindAddressIPv6Note, wxSizerFlags().Expand().Border(wxLEFT|wxRIGHT|wxBOTTOM, 5) );
 
     item0->Add( addressFamilySizer, wxSizerFlags().Expand().CenterVertical().Border(wxTOP, 5) );
 #endif

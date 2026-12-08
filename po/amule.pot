@@ -7285,11 +7285,11 @@ msgid "Failed to transfer data from Widget to Cfg with the ID %d and key %s"
 msgstr ""
 
 #: src/PrefsUnifiedDlg.cpp
-msgid "IPv6 stays off while \"Bind local address to IP\" is set. To keep IPv6, use \"Bind to network interface\" instead."
+msgid "\"Bind local address to IP\" takes an IPv4 address only, so aMule ignores this one and listens on all IPv4 addresses, without IPv6."
 msgstr ""
 
 #: src/PrefsUnifiedDlg.cpp
-msgid "\"Bind local address to IP\" takes an IPv4 address only, so aMule ignores this one and listens on all IPv4 addresses, without IPv6."
+msgid "IPv6 stays off while \"Bind local address to IP\" is set. To keep IPv6, use \"Bind to network interface\" instead."
 msgstr ""
 
 #: src/PrefsUnifiedDlg.cpp

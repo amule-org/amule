@@ -1793,13 +1793,11 @@ bool CamuleApp::ReinitializeNetwork(wxString *msg)
 		      (unsigned int)(thePrefs::GetPort());
 		ShowAlert(err, _("ERROR"), wxOK | wxICON_ERROR);
 	}
-	if (AddressFamilyPolicy::BindAddressEffectFor(AddressFamilyPolicy::Configured(),
-		    !thePrefs::GetAddress().IsEmpty(),
-		    BindAddressIsIPv6(thePrefs::GetAddress())) ==
-		AddressFamilyPolicy::BindAddressEffect::KeepsIPv4) {
-		AddLogLineC(CFormat(_("IPv6 is off: \"Bind local address to IP\" is set to %s. Clear it, "
-				      "or use \"Bind to network interface\" instead, to use IPv6.")) %
-			    thePrefs::GetAddress());
+	const wxString &bindAddress = thePrefs::GetAddress();
+	if (AddressFamilyPolicy::PermitsIPv6() && !bindAddress.IsEmpty() && !BindAddressIsIPv6(bindAddress)) {
+		AddLogLineCS(CFormat(_("IPv6 is off: \"Bind local address to IP\" is set to %s. Clear it, "
+				       "or use \"Bind to network interface\" instead, to use IPv6.")) %
+			     bindAddress);
 	}
 
 	// Create the UDP socket, used for the extended eMule protocol (queue rating, file reask

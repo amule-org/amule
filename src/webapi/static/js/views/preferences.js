@@ -30,7 +30,8 @@ import { clearPrefs, GRAPH_RANGES, loadGraphInterval, saveGraphInterval } from "
 // sent: a bool capability flag that gates others, or data another field reads),
 // gatedBy (disabled when values[k] === false; skipped on
 // save only when k is a hidden capability flag), gatedByAny (the same, but only
-// when every listed k is false),
+// when every listed k is false), gatedByFilled (disabled while the text field k
+// is not empty),
 // password (write-only, only sent when non-empty), adminOnly (a credential the
 // API does not return to guests, so a guest is not shown the row), scale (int shown/edited
 // in value/scale units, e.g.
@@ -132,12 +133,15 @@ const TABS = [
       { key: "reconnect_on_connection_loss", type: "bool" },
     ] },
     // Hidden like the desktop's IPv6 box when the daemon does not report it.
+    // A bind address keeps the daemon off IPv6, so the group is disabled and says why.
     { legendKey: "prefs_group_ipv6", noteKey: "prefs_ipv6_restart_hint",
+      warnKey: "prefs_ipv6_bind_address_warning", warnWhen: (v) => !!v["connection.bind_address"],
       hideWhen: (v) => v["connection.ipv6_supported"] === false, fields: [
       { key: "ipv6_supported", type: "bool", hidden: true },
-      { key: "ip_versions", type: "select", options: IP_VERSIONS, gatedBy: "ipv6_supported" },
+      { key: "ip_versions", type: "select", options: IP_VERSIONS, gatedBy: "ipv6_supported",
+        gatedByFilled: "bind_address" },
       { key: "ipv6_advertising", type: "select", options: IPV6_ADVERTISING, gatedBy: "ipv6_supported",
-        gatedByEq: { key: "ip_versions", value: "ipv4_and_ipv6" } },
+        gatedByEq: { key: "ip_versions", value: "ipv4_and_ipv6" }, gatedByFilled: "bind_address" },
     ] },
     // Hidden like the desktop's NAT traversal box when the daemon has none.
     { legendKey: "prefs_group_natt", noteKey: "prefs_natt_hint",
@@ -619,7 +623,8 @@ export default function Preferences({ isGuest }) {
     asArr(f.gatedBy).some((k) => values[cat + "." + k] === false) ||
     (f.gatedByAny && asArr(f.gatedByAny).every((k) => values[cat + "." + k] === false)) ||
     asArr(f.gatedByNot).some((k) => values[cat + "." + k] === true) ||
-    (f.gatedByEq && values[cat + "." + f.gatedByEq.key] !== f.gatedByEq.value);
+    (f.gatedByEq && values[cat + "." + f.gatedByEq.key] !== f.gatedByEq.value) ||
+    (f.gatedByFilled && !!values[cat + "." + f.gatedByFilled]);
 
   const buildField = (cat, f) => {
     if (f.hidden || (f.adminOnly && isGuest)) return null;
@@ -872,6 +877,7 @@ export default function Preferences({ isGuest }) {
             : tab.groups.filter((g) => !g.hideWhen || !g.hideWhen(values)).map((grp) => html`
             <fieldset>
               <legend>${t(grp.legendKey)}</legend>
+              ${grp.warnWhen && grp.warnWhen(values) ? html`<p class="hint prefs-warning">${t(grp.warnKey)}</p>` : null}
               ${grp.noteKey ? html`<p class="hint">${t(grp.noteKey)}</p>` : null}
               <div class="form-grid">${grp.fields.map((f) => buildField(catOf(tab, f), f))}</div>
               ${grp.after === "amuleapi_credentials"
