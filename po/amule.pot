@@ -1145,6 +1145,11 @@ msgid "Fatal Error: Failed to create Poll Timer"
 msgstr ""
 
 #: src/amule-remote-gui.cpp
+#, c-format
+msgid "Invalid timeout setting %s in remote.conf; using the default."
+msgstr ""
+
+#: src/amule-remote-gui.cpp
 msgid "Going to event loop..."
 msgstr ""
 

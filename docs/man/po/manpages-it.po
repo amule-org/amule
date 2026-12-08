@@ -8,7 +8,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule SVN\n"
-"POT-Creation-Date: 2026-11-26 09:43+0100\n"
+"POT-Creation-Date: 2026-12-08 10:56+0000\n"
 "PO-Revision-Date: 2026-11-27 10:57+0000\n"
 "Last-Translator: Got3nks <got3nks@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Italian <https://hosted.weblate.org/projects/amule/application-man-pages/it/>\n"
@@ -1156,6 +1156,17 @@ msgstr "Abilita o disabilita l'avvio di amulegui all'accesso dell'utente, poi es
 #: amulegui.1.in
 msgid "Sends an eD2k-link, or every link in an eMule collection file, to the connected core."
 msgstr "Invia al core connesso un collegamento eD2k, o ogni collegamento contenuto in un file collezione eMule."
+
+#. type: SS
+#: amulegui.1.in
+#, no-wrap
+msgid "EC timeouts"
+msgstr ""
+
+#. type: Plain text
+#: amulegui.1.in
+msgid "In the B<[EC]> section of I<remote.conf>, B<ConnectTimeoutSeconds> sets the timeout for initial connections and reconnects, and B<ReplyTimeoutSeconds> sets the timeout while requests are pending.  Defaults are 15 and 30 seconds, respectively.  Values must be positive whole seconds no greater than 2147483.  Invalid values are logged and use the corresponding default.  Restart amulegui after editing the configuration."
+msgstr ""
 
 # type: Plain text
 #. type: TP

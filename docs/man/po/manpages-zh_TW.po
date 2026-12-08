@@ -10,7 +10,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: aMule Manual zh_TW\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-26 09:43+0100\n"
+"POT-Creation-Date: 2026-12-08 10:56+0000\n"
 "PO-Revision-Date: 2026-11-19 11:57+0000\n"
 "Last-Translator: Lee Vincent <leevincent@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Traditional Han script) <https://hosted.weblate.org/projects/amule/application-man-pages/zh_Hant/>\n"
@@ -1015,6 +1015,17 @@ msgstr "啟用或停用使用者登入時自動啟動 amulegui，然後結束程
 #: amulegui.1.in
 msgid "Sends an eD2k-link, or every link in an eMule collection file, to the connected core."
 msgstr "將單一 eD2k 連結或 eMule 集合檔中的所有連結傳給已連線的核心程式。"
+
+#. type: SS
+#: amulegui.1.in
+#, no-wrap
+msgid "EC timeouts"
+msgstr ""
+
+#. type: Plain text
+#: amulegui.1.in
+msgid "In the B<[EC]> section of I<remote.conf>, B<ConnectTimeoutSeconds> sets the timeout for initial connections and reconnects, and B<ReplyTimeoutSeconds> sets the timeout while requests are pending.  Defaults are 15 and 30 seconds, respectively.  Values must be positive whole seconds no greater than 2147483.  Invalid values are logged and use the corresponding default.  Restart amulegui after editing the configuration."
+msgstr ""
 
 #. type: TP
 #: amulegui.1.in
