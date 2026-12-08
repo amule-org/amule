@@ -524,11 +524,6 @@ public:
 	static void AddFilteredServer() { ++(*s_filteredServers); }
 
 	// Shared files
-	static void ClearSharedFilesInfo()
-	{
-		(*s_numberOfShared) = 0;
-		(*s_sizeOfShare) = 0;
-	}
 	static void AddSharedFile(uint64 size)
 	{
 		++(*s_numberOfShared);

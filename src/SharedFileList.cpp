@@ -472,11 +472,17 @@ void CSharedFileList::EnableDirectoryWatcher(bool enable)
 }
 
 // Never shared, whatever the folder list says: the user's home folder, the config folder and
-// Temp, which holds the downloads' .part and .part.met files.
+// Temp, which holds the downloads' .part and .part.met files. Keyed as IsSameDir() compares.
+static std::set<wxString> ReservedDirKeys()
+{
+	return { CPath(wxGetHomeDir()).GetDirKey(),
+		CPath(thePrefs::GetConfigDir()).GetDirKey(),
+		thePrefs::GetTempDir().GetDirKey() };
+}
+
 static bool IsReservedDir(const CPath &dir)
 {
-	return CPath(wxGetHomeDir()).IsSameDir(dir) || CPath(thePrefs::GetConfigDir()).IsSameDir(dir) ||
-	       thePrefs::GetTempDir().IsSameDir(dir);
+	return ReservedDirKeys().count(dir.GetDirKey()) > 0;
 }
 
 void CSharedFileList::FindSharedFiles(const ReloadYieldCb &yieldCb, bool &aborted)
@@ -574,10 +580,12 @@ void CSharedFileList::FindSharedFiles(const ReloadYieldCb &yieldCb, bool &aborte
 
 void CSharedFileList::StartWalk(const std::list<CPath> &sharedPaths)
 {
+	const std::set<wxString> reservedDirKeys = ReservedDirKeys();
 	std::set<wxString> walkedDirKeys;
 	for (const CPath &path : sharedPaths) {
-		if (!IsReservedDir(path)) {
-			walkedDirKeys.insert(path.GetDirKey());
+		const wxString key = path.GetDirKey();
+		if (reservedDirKeys.count(key) == 0) {
+			walkedDirKeys.insert(key);
 		}
 	}
 
@@ -592,7 +600,7 @@ void CSharedFileList::StartWalk(const std::list<CPath> &sharedPaths)
 		m_unconfirmed.clear();
 		for (const auto &entry : m_Files_map) {
 			CKnownFile *file = entry.second;
-			// The walk shares every part file again.
+			// The walk shares the ready part files again, and FinishWalk() removes the others.
 			bool keep = file->IsPartFile();
 			if (!keep) {
 				const wxString dir = file->GetFilePath().GetRaw();
