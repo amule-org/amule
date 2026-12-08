@@ -26,6 +26,7 @@ SCRATCH_DIR=$(_canon "$(mktemp -d -t amuleapi_52_cat_shares.XXXXXX)")
 CAT_PREFIX="52-cat-$$-"
 PROBE=""
 SHARE_ROOT_ADDED=0
+SHARE_K_ADDED=0
 
 _auth() { printf 'Authorization: Bearer %s' "$ADMIN_TOKEN"; }
 
@@ -34,7 +35,7 @@ _auth() { printf 'Authorization: Bearer %s' "$ADMIN_TOKEN"; }
 _cleanup() {
 	local name idx
 	if [ -n "${ADMIN_TOKEN:-}" ]; then
-		for name in A B C D E2 G H; do
+		for name in A B C D E2 G H J; do
 			idx=$(curl -s --max-time 10 -H "$(_auth)" "$API/categories" 2>/dev/null |
 				jq -r --arg n "$CAT_PREFIX$name" '[.categories[] | select(.name == $n)][0].index // empty' 2>/dev/null)
 			[ -n "$idx" ] && curl -s -o /dev/null --max-time 10 -X DELETE -H "$(_auth)" "$API/categories/$idx"
@@ -42,6 +43,10 @@ _cleanup() {
 		if [ "$SHARE_ROOT_ADDED" = 1 ]; then
 			curl -s -o /dev/null --max-time 10 -X DELETE -H "$(_auth)" \
 				"$API/share_directories?path=$(jq -rn --arg p "$SCRATCH_DIR/root" '$p|@uri')"
+		fi
+		if [ "$SHARE_K_ADDED" = 1 ]; then
+			curl -s -o /dev/null --max-time 10 -X DELETE -H "$(_auth)" \
+				"$API/share_directories?path=$(jq -rn --arg p "$SCRATCH_DIR/k" '$p|@uri')"
 		fi
 	fi
 	[ -n "$PROBE" ] && rm -f "$PROBE"
@@ -248,5 +253,33 @@ _cat_delete H "$H_IDX"
 _expect_shared I 0 "deleting the category stops sharing its folder, which nothing else shares"
 _expect_still SUB 2 "the files under the shared root are untouched"
 _expect_no_reload "moving and deleting a category on a folder under a shared root"
+
+# --- 5. The same content in another shared folder takes over. -------------------------------
+# J's folder sorts before K's, so a full walk shares J's copy. When J moves away, only a full
+# walk finds K's copy, so this is the one change here that runs one.
+DIR_J="$SCRATCH_DIR/j"
+DIR_K="$SCRATCH_DIR/k"
+DIR_L="$SCRATCH_DIR/l"
+mkdir -p "$DIR_J" "$DIR_K" "$DIR_L"
+printf 'amuleapi 52 copy %s %s\n' "$$" "$RANDOM$RANDOM" >"$DIR_J/52-COPYJ-$$-1.bin"
+cp "$DIR_J/52-COPYJ-$$-1.bin" "$DIR_K/52-COPYK-$$-1.bin"
+_curl -X POST -H "$(_auth)" -H "Content-Type: application/json" \
+	-d "$(jq -nc --arg p "$DIR_K" '{path: $p, recursive: false}')" "$API/share_directories"
+_assert_status 200 "POST /share_directories (K, a copy of J's file) -> 200"
+SHARE_K_ADDED=1
+_expect_shared COPYK 1 "K's copy is shared"
+_cat_create J "$DIR_J"
+_assert_status 202 "POST /categories (J) -> 202"
+# Give J's copy time to be hashed, then let a full walk share it in place of K's.
+sleep 3
+_curl -X POST -H "$(_auth)" "$API/shared_reload"
+_assert_status 202 "POST /shared_reload (shares J's copy) -> 202"
+_expect_shared COPYJ 1 "the full walk shares the copy it finds first, J's"
+_expect_shared COPYK 0 "and not K's"
+J_IDX=$(_cat_index J)
+[ -n "$J_IDX" ] || _die "category J is not in /categories"
+_cat_move J "$J_IDX" "$DIR_L"
+_expect_shared COPYK 1 "once J's copy leaves, K's copy is shared"
+_expect_still COPYJ 0 "J's copy is not"
 
 _summary

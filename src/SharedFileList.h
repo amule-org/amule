@@ -97,7 +97,8 @@ public:
 	// `removed` (either may be empty) from the next Process() tick, touching only those two
 	// folders instead of walking every shared folder again. `removed` keeps its files when
 	// something else still shares it. Falls back to a full reload when a walk is running,
-	// since that walk may already be past the folders in question.
+	// since that walk may already be past the folders in question, and when a file that stops
+	// being shared has a copy elsewhere, which only a walk finds.
 	//
 	// Same thread rule as RequestReload(): the core event loop only.
 	void RequestFolderUpdate(const CPath &added, const CPath &removed);

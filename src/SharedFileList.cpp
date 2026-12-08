@@ -1611,8 +1611,19 @@ size_t CSharedFileList::RemoveFilesInDirectory(const CPath &directory)
 			}
 		}
 	}
+	bool copyElsewhere = false;
 	for (CKnownFile *victim : victims) {
+		copyElsewhere =
+			copyElsewhere || !filelist->FindOtherCopies(victim->GetFileHash(), victim).empty();
 		RemoveFile(victim);
+	}
+	if (copyElsewhere) {
+		// Only the walk finds a copy of the same content in another shared folder and shares it
+		// in place of the one that left.
+		AddDebugLogLineN(logKnownFiles,
+			"Full reload of the shared files: a file that stopped being shared has a copy "
+			"elsewhere");
+		m_reloadLatch.Request();
 	}
 	return victims.size();
 }
@@ -2042,12 +2053,14 @@ void CSharedFileList::AddFilesInDirectory(const CPath &directory)
 		return;
 	}
 
-	// The same files the full walk looks at. Each goes through NotifyPathAdded(), which skips
-	// what is already shared, queues the hashing of what is new and feeds the summary lines
-	// Process() prints.
+	// The same files the full walk looks at, looked up through the same index: without it each
+	// file costs a pass over every known file. As in FindSharedFiles(), the hashing starts only
+	// once the index is released, since a finished hash leads to a known.met save that prunes it.
 	const CDirIterator::FileType searchFor =
 		thePrefs::ShareHiddenFiles() ? CDirIterator::File : CDirIterator::FileNoHidden;
 	const int extraFlags = thePrefs::FollowSymlinksInShares() ? 0 : wxDIR_NO_FOLLOW;
+	TaskList hashTasks;
+	filelist->PrepareIndex();
 #ifdef AMULE_DAEMON
 	size_t scanned = 0;
 #endif
@@ -2057,10 +2070,19 @@ void CSharedFileList::AddFilesInDirectory(const CPath &directory)
 		// A folder can hold thousands of files, and a client needs several round trips just to
 		// log in, so the daemon keeps answering as the full walk does.
 		if (++scanned % 16 == 0 && !KeepDaemonAnswering(scanned)) {
-			return;
+			break;
 		}
 #endif
-		NotifyPathAdded(directory.JoinPaths(fname).GetRaw(), /*bulkScan=*/true);
+		if (AddPathToShares(directory, fname, hashTasks, /*notifyGuiOnKnownAdd=*/true) ==
+			kAddPathKnown) {
+			++m_attachedKnownFiles;
+		}
+	}
+	filelist->ReleaseIndex();
+	for (CThreadTask *task : hashTasks) {
+		if (CThreadScheduler::AddTask(task)) {
+			++m_discoveredNewFiles;
+		}
 	}
 }
 
