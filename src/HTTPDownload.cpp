@@ -287,6 +287,30 @@ bool CanBindHttpToInterface()
 #endif
 }
 
+#if defined(AMULE_HAVE_LIBCURL) && defined(AMULE_HTTP_CURL_BIND)
+// The static Linux release is built on Alpine, whose libcurl looks for the CA bundle at
+// /etc/ssl/cert.pem. Debian, Ubuntu, Fedora and openSUSE keep it elsewhere, and every https
+// download then failed with "error setting certificate file". Without that file, use the first
+// bundle the system has.
+static void UseSystemCaBundle(CURL *curl)
+{
+	static const char *const bundles[] = {
+		"/etc/ssl/certs/ca-certificates.crt", // Debian, Ubuntu, Gentoo
+		"/etc/pki/tls/certs/ca-bundle.crt",   // Fedora, RHEL
+		"/etc/ssl/ca-bundle.pem",             // openSUSE
+	};
+	if (wxFileExists("/etc/ssl/cert.pem")) {
+		return;
+	}
+	for (const char *bundle : bundles) {
+		if (wxFileExists(bundle)) {
+			curl_easy_setopt(curl, CURLOPT_CAINFO, bundle);
+			return;
+		}
+	}
+}
+#endif
+
 // Tune the libcurl handle backing an HTTP request: CURLOPT_NOSIGNAL so the synchronous-resolver
 // fallback does not raise SIGALRM in this multi-threaded process, CURLOPT_CONNECTTIMEOUT_MS so the
 // connect phase gives up after 30 s instead of the full OS resolver timeout, and
@@ -297,6 +321,7 @@ static void CustomizeCurlRequest(wxWebRequest &request)
 #if defined(AMULE_HAVE_LIBCURL) && defined(AMULE_HTTP_CURL_BIND)
 	if (CURL *curl = static_cast<CURL *>(request.GetNativeHandle())) {
 		curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+		UseSystemCaBundle(curl);
 		curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, 30000L);
 		// Stall guard: abort a transfer that averages under 1 byte/s for 60 s once
 		// connected. CURLOPT_CONNECTTIMEOUT only covers the connect phase, so without this
