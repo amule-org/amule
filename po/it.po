@@ -572,6 +572,11 @@ msgstr "amuleapi verrà riavviato tra %u secondi."
 
 #: src/amule.cpp
 #, c-format
+msgid "Could not bind ports to %s: \"Bind local address to IP\" takes an IPv4 address only. Listening on all IPv4 addresses, without IPv6."
+msgstr ""
+
+#: src/amule.cpp
+#, c-format
 msgid "Could not bind ports to the specified address: %s"
 msgstr "Impossibile aprire le porte sull'indirizzo specificato: %s"
 
@@ -599,6 +604,11 @@ msgstr ""
 "Otterrai un ID basso.\n"
 "\n"
 "Controlla le impostazioni di rete e verifica che la porta sia aperta in ingresso e in uscita."
+
+#: src/amule.cpp
+#, c-format
+msgid "IPv6 is off: \"Bind local address to IP\" is set to %s. Clear it, or use \"Bind to network interface\" instead, to use IPv6."
+msgstr ""
 
 #: src/amule.cpp
 msgid "The P2P TCP port conflicts with the External Connections port. No sockets were changed.\n"
@@ -2595,6 +2605,11 @@ msgid "Cannot save %s; using its migrated password for this run only."
 msgstr "mpossibile salvare %s; la password migrata viene usata solo per questa esecuzione."
 
 #: src/ECSpecialMuleTags.cpp
+#, c-format
+msgid "Ignoring %s for \"Bind local address to IP\": it takes an IPv4 address or a host name, not an IPv6 address."
+msgstr ""
+
+#: src/ECSpecialMuleTags.cpp
 msgid "Refused a remote request to change the online-signature folder: it can only be set in the daemon's own configuration."
 msgstr "Rifiutata una richiesta di modifica della cartella della firma online: questa può solo essere impostata nelle configurazioni del demone stesso."
 
@@ -2904,6 +2919,10 @@ msgstr "La password EC è stata modificata da %s"
 #: src/ExternalConn.cpp
 msgid "One or more folders were outside the allowed remote directories and were left unchanged."
 msgstr "Una o più cartelle si trovavano all'esterno delle directory remote consentite e sono state lasciate invariate."
+
+#: src/ExternalConn.cpp src/TransferWnd.cpp
+msgid "Only 99 categories are supported."
+msgstr "Solo 99 categorie sono accettate."
 
 #: src/ExternalConn.cpp
 msgid "The category folder is outside the allowed remote directories."
@@ -5476,7 +5495,8 @@ msgid "Bind local address to IP (empty for any):"
 msgstr "Lega l'indirizzo locale all'IP (lascia vuoto per qualsiasi):"
 
 #: src/muuli_wdr.cpp
-msgid "Advanced users only: If you have multiple network interfaces, enter the address of the interface to which aMule should be bound."
+#, fuzzy
+msgid "Advanced users only: If you have multiple network interfaces, enter the IPv4 address of the interface to which aMule should be bound. IPv6 stays off while an address is set; to keep IPv6, use \"Bind to network interface\" instead."
 msgstr "Solo per utenti esperti: se hai interfacce di rete multiple, inserisci l'indirizzo dell'interfaccia che aMule dovrà utilizzare."
 
 #: src/muuli_wdr.cpp
@@ -7443,6 +7463,14 @@ msgstr "Impostato nella configurazione del demone (amule.conf); non modificabile
 #, c-format
 msgid "Failed to transfer data from Widget to Cfg with the ID %d and key %s"
 msgstr "Insuccesso nel trasferire dati dal widget al Cfg con ID %d e chiave %s"
+
+#: src/PrefsUnifiedDlg.cpp
+msgid "\"Bind local address to IP\" takes an IPv4 address only, so aMule ignores this one and listens on all IPv4 addresses, without IPv6."
+msgstr ""
+
+#: src/PrefsUnifiedDlg.cpp
+msgid "IPv6 stays off while \"Bind local address to IP\" is set. To keep IPv6, use \"Bind to network interface\" instead."
+msgstr ""
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "No password set."
@@ -10083,10 +10111,6 @@ msgstr "Sei sicuro di voler interrompere e rimuovere tutti i file contenuti in q
 #: src/TransferWnd.cpp
 msgid "Confirmation Required"
 msgstr "Conferma richiesta"
-
-#: src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
-msgstr "Solo 99 categorie sono accettate."
 
 #: src/TransferWnd.cpp
 msgid "Too many categories!"

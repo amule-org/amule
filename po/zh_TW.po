@@ -562,6 +562,11 @@ msgstr "amuleapi 將在 %u 秒後重新啟動。"
 
 #: src/amule.cpp
 #, c-format
+msgid "Could not bind ports to %s: \"Bind local address to IP\" takes an IPv4 address only. Listening on all IPv4 addresses, without IPv6."
+msgstr ""
+
+#: src/amule.cpp
+#, c-format
 msgid "Could not bind ports to the specified address: %s"
 msgstr "無法將連接埠繫結至指定的位址：%s"
 
@@ -589,6 +594,11 @@ msgstr ""
 "這表示您將取得 LowID。\n"
 "\n"
 "請檢查網路，確認此通訊埠允許傳入與傳出流量。"
+
+#: src/amule.cpp
+#, c-format
+msgid "IPv6 is off: \"Bind local address to IP\" is set to %s. Clear it, or use \"Bind to network interface\" instead, to use IPv6."
+msgstr ""
 
 #: src/amule.cpp
 msgid "The P2P TCP port conflicts with the External Connections port. No sockets were changed.\n"
@@ -2571,6 +2581,11 @@ msgid "Cannot save %s; using its migrated password for this run only."
 msgstr "無法儲存 %s，本次執行期間會使用移轉後的密碼。"
 
 #: src/ECSpecialMuleTags.cpp
+#, c-format
+msgid "Ignoring %s for \"Bind local address to IP\": it takes an IPv4 address or a host name, not an IPv6 address."
+msgstr ""
+
+#: src/ECSpecialMuleTags.cpp
 msgid "Refused a remote request to change the online-signature folder: it can only be set in the daemon's own configuration."
 msgstr "已拒絕遠端變更線上簽名資料夾的要求。這項設定只能在背景服務的設定中變更。"
 
@@ -2880,6 +2895,10 @@ msgstr "%s 已變更 EC 密碼"
 #: src/ExternalConn.cpp
 msgid "One or more folders were outside the allowed remote directories and were left unchanged."
 msgstr "有一或多個資料夾超出遠端操作的允許範圍，已保留原設定。"
+
+#: src/ExternalConn.cpp src/TransferWnd.cpp
+msgid "Only 99 categories are supported."
+msgstr "最多只支援 99 個分類。"
 
 #: src/ExternalConn.cpp
 msgid "The category folder is outside the allowed remote directories."
@@ -5443,7 +5462,8 @@ msgid "Bind local address to IP (empty for any):"
 msgstr "繫結本機 IP 位址 (留白表示不限)："
 
 #: src/muuli_wdr.cpp
-msgid "Advanced users only: If you have multiple network interfaces, enter the address of the interface to which aMule should be bound."
+#, fuzzy
+msgid "Advanced users only: If you have multiple network interfaces, enter the IPv4 address of the interface to which aMule should be bound. IPv6 stays off while an address is set; to keep IPv6, use \"Bind to network interface\" instead."
 msgstr "僅供進階使用者：若有多個網路介面，請輸入 aMule 要繫結的介面位址。"
 
 #: src/muuli_wdr.cpp
@@ -7405,6 +7425,14 @@ msgstr "請在背景服務的設定檔 (amule.conf) 中設定，無法從遠端�
 #, c-format
 msgid "Failed to transfer data from Widget to Cfg with the ID %d and key %s"
 msgstr "無法從控制項讀取資料以更新設定 (ID %d，設定鍵 %s)"
+
+#: src/PrefsUnifiedDlg.cpp
+msgid "\"Bind local address to IP\" takes an IPv4 address only, so aMule ignores this one and listens on all IPv4 addresses, without IPv6."
+msgstr ""
+
+#: src/PrefsUnifiedDlg.cpp
+msgid "IPv6 stays off while \"Bind local address to IP\" is set. To keep IPv6, use \"Bind to network interface\" instead."
+msgstr ""
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "No password set."
@@ -10019,10 +10047,6 @@ msgstr "確定要取消此分類的所有下載並刪除檔案嗎？"
 #: src/TransferWnd.cpp
 msgid "Confirmation Required"
 msgstr "需要確認"
-
-#: src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
-msgstr "最多只支援 99 個分類。"
 
 #: src/TransferWnd.cpp
 msgid "Too many categories!"

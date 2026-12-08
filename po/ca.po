@@ -562,6 +562,11 @@ msgstr "amuleapi es reiniciarà d'aquí a %u segons."
 
 #: src/amule.cpp
 #, c-format
+msgid "Could not bind ports to %s: \"Bind local address to IP\" takes an IPv4 address only. Listening on all IPv4 addresses, without IPv6."
+msgstr ""
+
+#: src/amule.cpp
+#, c-format
 msgid "Could not bind ports to the specified address: %s"
 msgstr "No s'han pogut vincular els ports a l'adreça especificada: %s"
 
@@ -589,6 +594,11 @@ msgstr ""
 "Això significa que tindreu ID BAIXA.\n"
 "\n"
 "Comproveu la configuració de la xarxa per a assegurar-vos que el port està obert."
+
+#: src/amule.cpp
+#, c-format
+msgid "IPv6 is off: \"Bind local address to IP\" is set to %s. Clear it, or use \"Bind to network interface\" instead, to use IPv6."
+msgstr ""
 
 #: src/amule.cpp
 msgid "The P2P TCP port conflicts with the External Connections port. No sockets were changed.\n"
@@ -2583,6 +2593,11 @@ msgid "Cannot save %s; using its migrated password for this run only."
 msgstr "No es pot desar %s; la contrasenya migrada s'utilitza només per a aquesta execució."
 
 #: src/ECSpecialMuleTags.cpp
+#, c-format
+msgid "Ignoring %s for \"Bind local address to IP\": it takes an IPv4 address or a host name, not an IPv6 address."
+msgstr ""
+
+#: src/ECSpecialMuleTags.cpp
 msgid "Refused a remote request to change the online-signature folder: it can only be set in the daemon's own configuration."
 msgstr "S'ha rebutjat una sol·licitud remota per canviar la carpeta de la signatura en línia: només es pot definir a la configuració pròpia del dimoni."
 
@@ -2892,6 +2907,10 @@ msgstr "Contrasenya d'EC canviada per %s"
 #: src/ExternalConn.cpp
 msgid "One or more folders were outside the allowed remote directories and were left unchanged."
 msgstr "Una o més carpetes eren fora de les carpetes remotes permeses i s'han deixat sense canvis."
+
+#: src/ExternalConn.cpp src/TransferWnd.cpp
+msgid "Only 99 categories are supported."
+msgstr "Només s'admeten 99 categories."
 
 #: src/ExternalConn.cpp
 msgid "The category folder is outside the allowed remote directories."
@@ -5464,7 +5483,8 @@ msgid "Bind local address to IP (empty for any):"
 msgstr "Vincula l'adreça local a l'IP (buit per qualsevol):"
 
 #: src/muuli_wdr.cpp
-msgid "Advanced users only: If you have multiple network interfaces, enter the address of the interface to which aMule should be bound."
+#, fuzzy
+msgid "Advanced users only: If you have multiple network interfaces, enter the IPv4 address of the interface to which aMule should be bound. IPv6 stays off while an address is set; to keep IPv6, use \"Bind to network interface\" instead."
 msgstr "Només usuaris avançats: Si disposeu de multiples interfícies de xarxa, entreu l'adreça de la interfície a la que l'aMule hauria d'estar vinculada."
 
 #: src/muuli_wdr.cpp
@@ -7431,6 +7451,14 @@ msgstr "Es defineix a la configuració pròpia del dimoni (amule.conf); no es po
 #, c-format
 msgid "Failed to transfer data from Widget to Cfg with the ID %d and key %s"
 msgstr "Fallida en l'enviament de dades del giny al Cfg amb ID %d i clau %s"
+
+#: src/PrefsUnifiedDlg.cpp
+msgid "\"Bind local address to IP\" takes an IPv4 address only, so aMule ignores this one and listens on all IPv4 addresses, without IPv6."
+msgstr ""
+
+#: src/PrefsUnifiedDlg.cpp
+msgid "IPv6 stays off while \"Bind local address to IP\" is set. To keep IPv6, use \"Bind to network interface\" instead."
+msgstr ""
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "No password set."
@@ -10070,10 +10098,6 @@ msgstr "Esteu segur que voleu cancel·lar i esborrar tots els fitxer d'aquesta c
 #: src/TransferWnd.cpp
 msgid "Confirmation Required"
 msgstr "Es Requereix Confirmació"
-
-#: src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
-msgstr "Només s'admeten 99 categories."
 
 #: src/TransferWnd.cpp
 msgid "Too many categories!"
