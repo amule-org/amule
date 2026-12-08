@@ -242,7 +242,7 @@ public:
 		if (gnutls_init(&m_session, GNUTLS_CLIENT) != GNUTLS_E_SUCCESS) {
 			return false;
 		}
-		// GnuTLS's default compat mode and no server name, as an aMule 3.2.0 dial.
+		// GnuTLS's defaults, compat mode and no server name: the server must still take them.
 		if (gnutls_priority_set_direct(m_session, "NORMAL:-VERS-ALL:+VERS-TLS1.3", nullptr) !=
 			GNUTLS_E_SUCCESS) {
 			return false;
