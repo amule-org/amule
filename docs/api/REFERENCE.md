@@ -354,7 +354,7 @@ Rows added or removed *during* a sweep are not missed: both emit an SSE event, s
 
 | Endpoint              | `sort` values |
 |-----------------------|---------------|
-| `GET /downloads`      | **`hash`** (id), `name`, `size_bytes`, `progress.percent`, `speed_bytes_per_second`, `status` |
+| `GET /downloads`      | **`hash`** (id), `name`, `size_bytes`, `completed_bytes`, `progress.percent`, `speed_bytes_per_second`, `status`, `priority` (low to high; an auto file sorts at its current level), `category_index`, `sources.total` |
 | `GET /clients`        | **`ecid`** (id), `name`, `software`, `uploaded_bytes_total`, `downloaded_bytes_total`, `upload_speed_bytes_per_second`, `download_speed_bytes_per_second` |
 | `GET /downloads/{hash}/clients`<br>`GET /shared/{hash}/clients` | same keys as `/clients`, `after` included |
 | `GET /known_clients`  | **`user_hash`** (id), `name`, `software`, `first_seen_at`, `last_seen_at`, `session_count`, `uploaded_bytes_total`, `downloaded_bytes_total` |

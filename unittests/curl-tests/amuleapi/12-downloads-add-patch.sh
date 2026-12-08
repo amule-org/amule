@@ -357,5 +357,35 @@ _assert_json_eq '.category_index' 0 'refused category_index left the download in
 _curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$API/downloads/$CAT_HASH"
 _assert_status 204 "DELETE /downloads/{category fixture} → 204"
 
+# --- sort=priority orders by level, not by name. -------------------
+# A string sort would put high before low.
+PRIO_LOW_HASH="4a2e6c8b0d1f3a5c7e9b2d4f6a8c0e1d"
+PRIO_HIGH_HASH="5b3f7d9c1e2a4b6d8f0c3e5a7b9d1f2e"
+for _h in "$PRIO_LOW_HASH" "$PRIO_HIGH_HASH"; do
+	_curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+		-d "{\"links\":[\"ed2k://|file|amuleapi-regtest-prio-$_h.bin|1048576|$_h|/\"]}" "$API/downloads"
+	_assert_status 202 "POST /downloads (priority fixture) → 202"
+	for _ in $(seq 1 25); do
+		_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/downloads/$_h"
+		[ "$CURL_STATUS" = "200" ] && break
+		sleep 0.2
+	done
+done
+_curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+	-d '{"priority":"low"}' "$API/downloads/$PRIO_LOW_HASH"
+_assert_status 200 "PATCH priority=low (priority fixture) → 200"
+_curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+	-d '{"priority":"high"}' "$API/downloads/$PRIO_HIGH_HASH"
+_assert_status 200 "PATCH priority=high (priority fixture) → 200"
+PRIO_PAIR="[.downloads[].hash | select(. == \"$PRIO_LOW_HASH\" or . == \"$PRIO_HIGH_HASH\")] | join(\",\")"
+_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/downloads?sort=priority&limit=500"
+_assert_json_eq "$PRIO_PAIR" "$PRIO_LOW_HASH,$PRIO_HIGH_HASH" 'sort=priority lists low before high'
+_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/downloads?sort=priority&order=desc&limit=500"
+_assert_json_eq "$PRIO_PAIR" "$PRIO_HIGH_HASH,$PRIO_LOW_HASH" 'sort=priority&order=desc lists high before low'
+for _h in "$PRIO_LOW_HASH" "$PRIO_HIGH_HASH"; do
+	_curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$API/downloads/$_h"
+	_assert_status 204 "DELETE /downloads/{priority fixture} → 204"
+done
+
 # --- Summary. -----------------------------------------------------
 _summary
