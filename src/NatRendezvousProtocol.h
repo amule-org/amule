@@ -59,7 +59,7 @@ struct RendezvousRequest
 	std::optional<RequesterEndpointHint> requesterHint;
 	// Kept when the address before it is unusable, as eMuleAI reads it.
 	std::uint8_t transportHint = 0;
-	// From the extension block. We have no IPv6 UDP to use it; as a buddy we forward it.
+	// From the extension block. A buddy forwards it; a target ignores it, as NAT-T is IPv4 only.
 	std::optional<RequesterEndpointHint> requesterUdp6;
 };
 
