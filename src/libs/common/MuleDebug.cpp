@@ -301,13 +301,10 @@ static bool s_pie_base_init = false;
 
 static int find_pie_base_cb(struct dl_phdr_info *info, size_t /*size*/, void *data)
 {
-	// The main executable is dl_iterate_phdr's first callback and has an empty
-	// dlpi_name. dlpi_addr is the load-time relocation: 0 for ET_EXEC.
-	if (info->dlpi_name == NULL || info->dlpi_name[0] == '\0') {
-		*reinterpret_cast<intptr_t *>(data) = static_cast<intptr_t>(info->dlpi_addr);
-		return 1; // stop iteration
-	}
-	return 0;
+	// The main executable is dl_iterate_phdr's first callback. Its dlpi_name is empty on Linux,
+	// but its path on FreeBSD. dlpi_addr is the load-time relocation: 0 for ET_EXEC.
+	*reinterpret_cast<intptr_t *>(data) = static_cast<intptr_t>(info->dlpi_addr);
+	return 1; // stop iteration
 }
 
 static void init_pie_base()
@@ -620,12 +617,19 @@ wxString get_backtrace(unsigned n)
 #ifdef __FreeBSD__
 	// Without a symbol table libexecinfo names a frame after the nearest exported symbol, however
 	// far. Frame 0 is this function, which aMule does not export: when it is misnamed, so is every
-	// frame of this binary, and those are left to bfd or addr2line.
-	if (num_entries > 0 && !rawline[0].Contains("<_Z13get_backtracej")) {
+	// frame of this binary, and those are left to bfd or addr2line. In a PIE its offsets include
+	// the load base, so this binary's frames get their offset into it, as glibc gives them.
+	init_pie_base();
+	if (num_entries > 0 && (s_pie_base != 0 || !rawline[0].Contains("<_Z13get_backtracej"))) {
 		for (int i = 0; i < num_entries; ++i) {
-			if (libname[i] == libname[0]) {
-				funcname[i].clear();
-				offset[i].clear();
+			if (libname[i] != libname[0]) {
+				continue;
+			}
+			funcname[i].clear();
+			offset[i].clear();
+			if (s_pie_base != 0) {
+				const auto intoBinary = reinterpret_cast<intptr_t>(bt_array[i]) - s_pie_base;
+				offset[i] = CFormat("+0x%lx") % static_cast<unsigned long>(intoBinary);
 			}
 		}
 	}

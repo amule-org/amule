@@ -1041,8 +1041,14 @@ TEST(FatalAbortBacktrace, AFrameWithoutALineKeepsItsOffset)
 	const bool copied = CopyThisBinary(".nodebuginfo.");
 	RemoveTheCopyOnExit removeTheCopy;
 	ASSERT_TRUE(copied);
+#ifdef __FreeBSD__
+	// The base system's strip has no --keep-file-symbols. Without them addr2line names no file.
+	const bool stripped = StripTheCopy({ "--strip-debug" });
+#else
 	// A Release build keeps its file symbols, so addr2line names the file but no line.
-	if (!StripTheCopy({ "--strip-debug", "--keep-file-symbols" })) {
+	const bool stripped = StripTheCopy({ "--strip-debug", "--keep-file-symbols" });
+#endif
+	if (!stripped) {
 		return;
 	}
 	ASSERT_EQUALS(0, chmod(s_childCopy.c_str(), 0755));
@@ -1098,9 +1104,13 @@ TEST(FatalAbortBacktrace, AMissingAddr2lineStillGivesRawFrames)
 	s_childPath.clear();
 	AssertCleanChildExit(r);
 #ifdef __FreeBSD__
-	// libexecinfo names the frames from the symbol table, so only their lines are missing. libcxxrt
-	// cannot demangle every name, ReportFromALongName's among them.
-	ASSERT_TRUE(CountStreamBufFrames(r.stderr_text, " in " + s_childCopy + "[0x") >= 2);
+	// Outside a PIE libexecinfo names the frames from the symbol table, so only their lines are
+	// missing. libcxxrt cannot demangle every name, ReportFromALongName's among them.
+	if (ThisBinaryIsPie()) {
+		ASSERT_TRUE(HasRawFramesOfTheCopy(r.stderr_text));
+	} else {
+		ASSERT_TRUE(CountStreamBufFrames(r.stderr_text, " in " + s_childCopy + "[0x") >= 2);
+	}
 	ASSERT_TRUE(CountOccurrences(r.stderr_text, kLibraryFrame) >= 2);
 #else
 	ASSERT_TRUE(HasRawFramesOfTheCopy(r.stderr_text));
