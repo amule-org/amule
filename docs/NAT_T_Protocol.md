@@ -823,9 +823,12 @@ announce condition (NAT traversal built, UDP on); without it, or without
   server's key is recovered (see [Missing server UDP key](#missing-server-udp-key)), so later
   sources of it are kept;
 - requester: where a LowID-to-LowID contact is declined in `TryToContact()`, an odd LowID source
-  on such a server gets `0xA6` (`OP_NAT_CALLBACKREQUEST`) `<target_id 4><0 4><crypt 1>`, server-key
-  obfuscated, from the client UDP socket to that server's obfuscation UDP port. Requester ID 0
-  marks it foreign; `crypt` is our `(CT_SERVER_FLAGS >> 9) & 7`. The server answers the address the
+  on such a server gets `0xA6` (`OP_NAT_CALLBACKREQUEST`) `<target_id 4><0 4><crypt 1>[<hash 16>]`,
+  server-key obfuscated, from the client UDP socket to that server's obfuscation UDP port. Requester
+  ID 0 marks it foreign; `crypt` is our `(CT_SERVER_FLAGS >> 9) & 7`. Our user hash follows when we
+  support the crypt layer: a server that forwards it in the wake lets a target that requires
+  obfuscation key its punches (proposed in andrey23127/ed2k-server#68, ModderMule/eNode-go#4 and
+  dagga/JEmuleServer#154). Servers that do not read it ignore it. The server answers the address the
   request came from, so we need no session of our own, only its UDP key for our current IP, and
   none is sent to a server we are still logging in to. Per server we send a burst of 5, then one
   every 2 s, and at most 30 different targets in 10 minutes, below the server's own
@@ -846,7 +849,9 @@ announce condition (NAT traversal built, UDP on); without it, or without
   `0xA7` with requester ID 0 when we sent an `0xA6` ourselves less than 20 s before, comes from a
   client logged in elsewhere. No `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) follows it: the target punches
   the requester's endpoint, sends its `0x9F` (`OP_NATT_KEEPALIVE`) burst and waits to be dialled,
-  with no fallback dial of its own. On a server without `0x100000`, requester ID 0 keeps its
+  with no fallback dial of its own. The punches are keyed with the requester's hash when the wake
+  carries one, as a same-server forward does; without it they go plain, and none go under
+  "require". On a server without `0x100000`, requester ID 0 keeps its
   NAT callback meaning, a reverse callback;
 - not sent: when one side requires the crypt layer and the other does not support it (the source's
   side by its crypt options from source exchange), since the server answers nothing then, and
