@@ -479,9 +479,9 @@ template <typename Socket> static void ClaimPort(Socket &socket)
 
 // A UDP socket recreated on its own port (CMuleUDPSocket after a read error, Kad's Close() and
 // Open()) binds while the old socket's close still waits on its strand, and so does a listener
-// restored to its old port after a failed port change. That bind fails without SO_REUSEADDR (every
-// UDP socket, and every socket on Windows), and a failed UDP bind leaves Kad and ed2k UDP down
-// until a restart, so this waits a little for the old socket to go.
+// restored to its old port after a failed port change. That bind fails while the old socket is
+// still open, on every platform, and a failed UDP bind leaves Kad and ed2k UDP down until a
+// restart, so this waits a little for the old socket to go.
 constexpr int kBindInUseAttempts = 20;
 constexpr std::chrono::milliseconds kBindInUseWait{ 10 };
 template <typename Socket, typename Endpoint>

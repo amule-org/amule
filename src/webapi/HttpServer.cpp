@@ -1453,8 +1453,9 @@ public:
 		}
 #ifdef _WIN32
 		// Windows lets any later socket that sets SO_REUSEADDR, from any process, bind a port held
-		// with SO_REUSEADDR and take its connections, logins and tokens included. An exclusive bind
-		// refuses it, and fails itself on a port another program already holds that way.
+		// with SO_REUSEADDR, and it can take its connections, logins and tokens included. An
+		// exclusive bind refuses it, and fails itself on a port another program already holds that
+		// way.
 		BOOL exclusive = TRUE;
 		if (::setsockopt(m_acceptor.native_handle(),
 			    SOL_SOCKET,
