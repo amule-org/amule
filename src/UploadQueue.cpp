@@ -149,6 +149,8 @@ void CUploadQueue::SortGetBestClient(CClientRef *bestClient)
 {
 	uint64 tick = GetTickCount64();
 	m_lastSort = tick;
+	// Deleted after the walk: Safe_Delete() erases waiting-list entries, maybe the next one.
+	std::vector<CClientRef> purged;
 	CClientRefList::iterator it = m_waitinglist.begin();
 	for (; it != m_waitinglist.end();) {
 		CClientRefList::iterator it2 = it++;
@@ -157,16 +159,10 @@ void CUploadQueue::SortGetBestClient(CClientRef *bestClient)
 		// clear dead clients
 		if (tick - cur_client->GetLastUpRequest() > MAX_PURGEQUEUETIME ||
 			!theApp->sharedfiles->GetFileByID(cur_client->GetUploadFileID())) {
-			const CClientRef keepAlive{ CCLIENTREF(
-				cur_client, "CUploadQueue::SortGetBestClient purge") };
+			purged.emplace_back(
+				cur_client CLIENT_DEBUGSTRING("CUploadQueue::SortGetBestClient purge"));
 			cur_client->ClearWaitStartTime();
 			RemoveFromWaitingQueue(it2);
-			if (!cur_client->GetSocket()) {
-				if (cur_client->Disconnected("AddUpNextClient - purged")) {
-					cur_client->Safe_Delete();
-					cur_client = NULL;
-				}
-			}
 			continue;
 		}
 
@@ -188,6 +184,12 @@ void CUploadQueue::SortGetBestClient(CClientRef *bestClient)
 				// no need to check further since list is already sorted
 				break;
 			}
+		}
+	}
+	for (const CClientRef &ref : purged) {
+		CUpDownClient *client = ref.GetClient();
+		if (!client->GetSocket() && client->Disconnected("AddUpNextClient - purged")) {
+			client->Safe_Delete();
 		}
 	}
 
@@ -673,57 +675,54 @@ void CUploadQueue::AddClientToQueue(CUpDownClient *client)
 		client->SetLastUpRequest();
 	}
 
+	// Looked up in the list, not by hash: a client with no valid hash is not in the hash index.
+	if (IsOnUploadQueue(client)) {
+		// Where LowID clients get their upload slot. They cannot be contacted on reaching the
+		// top of the queue, so they are only marked for uploading and get their slot through the
+		// connection they initiate next. No slot is free then, so they are assigned an extra
+		// one, taking the count one over the configured number; no further LowID client gets a
+		// slot until a HighID client has, or a slot really is free.
+		if (TryTakeLowIdAlternationSlot(client)) {
+			return;
+		}
+
+		client->SendRankingInfo();
+		Notify_SharedCtrlRefreshClient(client->ECID(), AVAILABLE_SOURCE);
+		return;
+	}
+
 	CClientList::SourceList found = theApp->clientlist->GetClientsByHash(client->GetUserHash());
 
 	CClientList::SourceList::iterator it = found.begin();
 	while (it != found.end()) {
 		CUpDownClient *cur_client = it++->GetClient();
 
-		if (IsOnUploadQueue(cur_client)) {
-			if (cur_client == client) {
-				// Where LowID clients get their upload slot. They cannot be
-				// contacted on reaching the top of the queue, so they are only
-				// marked for uploading and get their slot through the connection
-				// they initiate next. No slot is free then, so they are assigned an
-				// extra one, taking the count one over the configured number; no
-				// further LowID client gets a slot until a HighID client has, or a
-				// slot really is free.
-				if (TryTakeLowIdAlternationSlot(client)) {
-					return;
+		if (cur_client != client && IsOnUploadQueue(cur_client)) {
+			// Hash-clash, remove unidentified clients (possibly both)
+
+			if (!cur_client->IsIdentified()) {
+				// Cur_client isn't identified, remove it
+				theApp->clientlist->AddTrackClient(cur_client);
+
+				RemoveFromWaitingQueue(cur_client);
+				if (!cur_client->GetSocket()) {
+					if (cur_client->Disconnected("AddClientToQueue - same userhash")) {
+						cur_client->Safe_Delete();
+					}
+				}
+			}
+
+			if (!client->IsIdentified()) {
+				// New client isn't identified, remove it
+				theApp->clientlist->AddTrackClient(client);
+
+				if (!client->GetSocket()) {
+					if (client->Disconnected("AddClientToQueue - same userhash")) {
+						client->Safe_Delete();
+					}
 				}
 
-				client->SendRankingInfo();
-				Notify_SharedCtrlRefreshClient(client->ECID(), AVAILABLE_SOURCE);
 				return;
-			} else {
-				// Hash-clash, remove unidentified clients (possibly both)
-
-				if (!cur_client->IsIdentified()) {
-					// Cur_client isn't identifed, remove it
-					theApp->clientlist->AddTrackClient(cur_client);
-
-					RemoveFromWaitingQueue(cur_client);
-					if (!cur_client->GetSocket()) {
-						if (cur_client->Disconnected(
-							    "AddClientToQueue - same userhash")) {
-							cur_client->Safe_Delete();
-						}
-					}
-				}
-
-				if (!client->IsIdentified()) {
-					// New client isn't identified, remove it
-					theApp->clientlist->AddTrackClient(client);
-
-					if (!client->GetSocket()) {
-						if (client->Disconnected(
-							    "AddClientToQueue - same userhash")) {
-							client->Safe_Delete();
-						}
-					}
-
-					return;
-				}
 			}
 		}
 	}
@@ -903,8 +902,11 @@ uint16 CUploadQueue::SuspendUpload(const CMD4Hash &filehash, bool terminate)
 			if (terminate) {
 				potential->SetUploadState(US_NONE);
 			} else {
-				m_waitinglist.push_back(CCLIENTREF(potential, "CUploadQueue::SuspendUpload"));
-				theStats::AddWaitingClient();
+				if (!IsOnUploadQueue(potential)) {
+					m_waitinglist.emplace_back(
+						potential CLIENT_DEBUGSTRING("CUploadQueue::SuspendUpload"));
+					theStats::AddWaitingClient();
+				}
 				potential->SetUploadState(US_ONUPLOADQUEUE);
 				potential->SendRankingInfo();
 				Notify_SharedCtrlRefreshClient(potential->ECID(), AVAILABLE_SOURCE);
