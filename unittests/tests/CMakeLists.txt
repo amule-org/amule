@@ -3440,6 +3440,11 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					${CMAKE_CURRENT_SOURCE_DIR}/UploadSlotScopeIntegrationTest.py $<TARGET_FILE:amuled>
 			)
 			set_tests_properties (UploadSlotScopeIntegrationTest PROPERTIES LABELS "integration")
+			add_test (NAME UploadQueueReaskIntegrationTest
+				COMMAND ${Python3_EXECUTABLE} -u
+					${CMAKE_CURRENT_SOURCE_DIR}/UploadQueueReaskIntegrationTest.py $<TARGET_FILE:amuled>
+			)
+			set_tests_properties (UploadQueueReaskIntegrationTest PROPERTIES LABELS "integration")
 		endif()
 		add_test (NAME HashsetAnswerIntegrationTest
 			COMMAND ${Python3_EXECUTABLE} -u
@@ -4584,6 +4589,7 @@ foreach (ec_wire_test IN ITEMS
 	UnwritableTagIntegrationTest
 	UpdateUrlPrivacyTest
 	UploadDrainTimeoutIntegrationTest
+	UploadQueueReaskIntegrationTest
 	UploadRefillCompressedIntegrationTest
 	UploadRefillIntegrationTest
 	UploadSlotLogStateIntegrationTest
