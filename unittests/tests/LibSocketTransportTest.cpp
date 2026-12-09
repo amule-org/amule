@@ -1347,4 +1347,69 @@ TEST(LibSocketTransport, UdpBindWideningIsAnExplicitOptIn)
 }
 #endif
 
+// A UDP socket recreated on its own port (CMuleUDPSocket after a read error, Kad's Close() and
+// Open()) binds while the old socket's close still waits on its strand. It must come up anyway:
+// Windows refuses that bind while the old socket is open, so the bind waits for it to go.
+TEST(LibSocketTransport, AUdpSocketRecreatedOnItsOwnPortComesUp)
+{
+	const uint16 port = FreeUdpPort();
+	CLibUDPSocket *recreated = nullptr;
+	bool oldOk = false;
+	{
+		// Workers run the old socket's close, as in aMule.
+		CAsioService service;
+		CLibUDPSocket *old = OpenLoopbackUdp(port);
+		oldOk = old->IsOk();
+		old->Close();
+		old->Destroy();
+		recreated = OpenLoopbackUdp(port);
+		service.Stop();
+	}
+	const bool recreatedOk = recreated->IsOk();
+	CloseUdp(recreated);
+	ASSERT_TRUE(oldOk);
+	ASSERT_TRUE(recreatedOk);
+}
+
+#ifdef __WINDOWS__
+// Winsock lets two sockets that both set SO_REUSEADDR share a port, even across processes, so a
+// second aMule would run on our ports and take part of the traffic. Ours bind exclusively.
+TEST(LibSocketTransport, ASecondUdpSocketCannotTakeABoundPort)
+{
+	const uint16 port = FreeUdpPort();
+	CLibUDPSocket *first = OpenLoopbackUdp(port);
+	CLibUDPSocket *second = OpenLoopbackUdp(port);
+	const bool firstOk = first->IsOk();
+	const bool secondOk = second->IsOk();
+	CloseUdp(second);
+	CloseUdp(first);
+	ASSERT_TRUE(firstOk);
+	ASSERT_FALSE(secondOk);
+}
+
+TEST(LibSocketTransport, ASecondListenerCannotTakeABoundPort)
+{
+	uint16 port = 0;
+	{
+		boost::asio::io_context io;
+		boost::asio::ip::tcp::acceptor probe(io, { boost::asio::ip::address_v4::loopback(), 0 });
+		port = probe.local_endpoint().port();
+	}
+	amuleIPV4Address address;
+	address.Hostname(wxString("127.0.0.1"));
+	address.Service(port);
+	bool firstOk = false;
+	bool secondOk = false;
+	{
+		CLibSocketServer first(address, 0);
+		CLibSocketServer second(address, 0);
+		firstOk = first.IsOk();
+		secondOk = second.IsOk();
+	}
+	DrainSocketContexts();
+	ASSERT_TRUE(firstOk);
+	ASSERT_FALSE(secondOk);
+}
+#endif
+
 // File_checked_for_headers
