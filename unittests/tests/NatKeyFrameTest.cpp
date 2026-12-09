@@ -322,6 +322,22 @@ TEST(NatKeyFrame, AMovedPortMatchesOnlyWhenItsIpHasOneExpectation)
 	ASSERT_FALSE(expected.IsExpectedAllowingMovedPort(1, 3, 1002));
 }
 
+// What an accepted QUIC connection binds to: the hash a rendezvous vouched for, or a conflict.
+TEST(NatKeyFrame, AVouchIsTheRendezvousHashOrAConflict)
+{
+	CExpectedPeers expected(8, 1000);
+	ASSERT_FALSE(expected.VouchAllowingMovedPort(1, 1, 0).hash.has_value());
+	expected.Expect(1, 1, 0, MakeHash(5));
+	const auto moved = expected.VouchAllowingMovedPort(1, 2, 1);
+	ASSERT_TRUE(moved.hash.has_value() && *moved.hash == MakeHash(5));
+	ASSERT_FALSE(moved.conflicted);
+	expected.Expect(1, 1, 2, MakeHash(6));
+	const auto conflict = expected.VouchAllowingMovedPort(1, 1, 3);
+	ASSERT_TRUE(conflict.conflicted);
+	ASSERT_FALSE(conflict.hash.has_value());
+	ASSERT_FALSE(expected.VouchAllowingMovedPort(1, 1, 1003).conflicted);
+}
+
 TEST(NatKeyFrame, AnExpectationLapses)
 {
 	CExpectedPeers expected(8, 1000);
@@ -446,6 +462,19 @@ TEST(NatKeyFrame, AKeyFrameFromAnExpectedEndpointObfuscatesOurReplies)
 	ASSERT_TRUE(*rig.datagramKeys.back() == hash);
 }
 
+TEST(NatKeyFrame, AnInboundVouchIsNeverAKeyFramesHash)
+{
+	Rig rig;
+	rig.service.ExpectPeer(1, 1, 0);
+	const Hash announced = MakeHash(7);
+	ASSERT_TRUE(rig.service.OnKeyFrame(announced.data(), announced.size(), 1, 1, 1) ==
+		    KeyFrameResult::Learned);
+	ASSERT_FALSE(rig.service.InboundVouch(1, 1, 2).hash.has_value());
+	rig.service.ExpectPeer(1, 1, 3, MakeHash(5));
+	const auto vouch = rig.service.InboundVouch(1, 1, 4);
+	ASSERT_TRUE(vouch.hash.has_value() && *vouch.hash == MakeHash(5));
+}
+
 TEST(NatKeyFrame, VouchedRendezvousHashSurvivesConflictingDialledAndAnnouncedHashes)
 {
 	Rig rig;
@@ -464,9 +493,9 @@ TEST(NatKeyFrame, ConflictingLiveVouchersFailClosedUntilTheExpectationExpires)
 	Rig rig;
 	const Hash first = MakeHash(5);
 	const Hash conflicting = MakeHash(9);
-	rig.service.ExpectPeer(1, 1, 0, first);
-	rig.service.ExpectPeer(1, 1, 1, conflicting);
-	rig.service.ExpectPeer(1, 1, 2); // A weaker duplicate cannot clear the collision.
+	ASSERT_FALSE(rig.service.ExpectPeer(1, 1, 0, first));
+	ASSERT_TRUE(rig.service.ExpectPeer(1, 1, 1, conflicting));
+	ASSERT_TRUE(rig.service.ExpectPeer(1, 1, 2)); // A weaker duplicate cannot clear the collision.
 	rig.service.NoteDialled(1, 1, conflicting, 3);
 	ASSERT_TRUE(rig.service.OnKeyFrame(conflicting.data(), conflicting.size(), 1, 1, 4) ==
 		    KeyFrameResult::Held);
@@ -476,7 +505,7 @@ TEST(NatKeyFrame, ConflictingLiveVouchersFailClosedUntilTheExpectationExpires)
 
 	// A new expectation after the 30 s session window establishes a fresh authoritative hash.
 	const std::uint64_t newSession = kExpectedPeerTtlMs + 3;
-	rig.service.ExpectPeer(1, 1, newSession, conflicting);
+	ASSERT_FALSE(rig.service.ExpectPeer(1, 1, newSession, conflicting));
 	ASSERT_TRUE(rig.service.SendDatagram(kLongHeader, sizeof(kLongHeader), 1, 1, newSession + 1));
 	ASSERT_EQUALS(2, static_cast<int>(rig.events.size()));
 	ASSERT_TRUE(rig.events[0] == "keyframe");

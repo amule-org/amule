@@ -194,9 +194,13 @@ TEST(QuicNattProtocol, EaqcCodecValidatesLengthAndIdentity)
 	EaqcFrame decoded{};
 	ASSERT_TRUE(DecodeEaqcFrame(frame.data(), frame.size(), local, decoded));
 	ASSERT_FALSE(DecodeEaqcFrame(frame.data(), frame.size() - 1, local, decoded));
+	// A longer frame is read and its tail ignored, as eMuleAI and eMuleQt do.
 	std::vector<uint8_t> longFrame(frame.begin(), frame.end());
-	longFrame.push_back(0);
-	ASSERT_FALSE(DecodeEaqcFrame(longFrame.data(), longFrame.size(), local, decoded));
+	longFrame.insert(longFrame.end(), 6, 0xAB);
+	decoded = EaqcFrame{};
+	ASSERT_TRUE(DecodeEaqcFrame(longFrame.data(), longFrame.size(), local, decoded));
+	ASSERT_TRUE(decoded.senderUserHash == sender);
+	ASSERT_EQUALS(0x40, decoded.options);
 	auto bad = frame;
 	bad[0] = 0;
 	ASSERT_FALSE(DecodeEaqcFrame(bad.data(), bad.size(), local, decoded));

@@ -114,7 +114,8 @@ A CAPS or CAPS_ACK datagram is:
 ```
 
 The type byte is `0x02` (`OP_NATT_FRAME_CAPS`) for CAPS and `0x03`
-(`OP_NATT_FRAME_CAPS_ACK`) for CAPS_ACK. The EAQC payload is exactly 54 bytes.
+(`OP_NATT_FRAME_CAPS_ACK`) for CAPS_ACK. aMule sends exactly 54 bytes; a
+receiver reads the first 54 and ignores the rest, as eMuleAI and eMuleQt do.
 CAPS is obfuscated with the dialled peer's hash and CAPS_ACK with the sender
 hash from CAPS, when the sender has a key IP toward the peer (see
 [Split TCP and UDP exit](#split-tcp-and-udp-exit)), UDP obfuscation is enabled
@@ -168,7 +169,7 @@ dial that sends CAPS is a temporary rendezvous client with no requested file.
 
 For CAPS, the receiver:
 
-1. requires the exact 54-byte payload length;
+1. requires at least 54 bytes and ignores what follows;
 2. validates the `EAQC` magic and version `1`;
 3. accepts an all-zero expected peer hash or requires an exact recipient-hash match;
 4. requires the source to be a peer that a rendezvous announced in the last 30 seconds (a NAT may have moved its port), and not blocked by the IP filter, because the ACK carries aMule's user hash;
@@ -234,9 +235,14 @@ dial lets the peer open one bidirectional stream, and an accepted connection
 opens its own once the handshake completes. A dialler that lets the peer open
 none, as aMule 3.2.0 does, gets its answer on its own stream. Both sides send
 their proof first and then check the peer's, so neither waits for the other.
-A dial names the peer it called in its proof; an accepted connection does not
-know its peer yet and leaves that hash zero, which every implementation
-accepts.
+A dial names the peer it called in its proof and takes only that peer's proof.
+An accepted connection does the same with the user hash a rendezvous gave for
+that endpoint in the last 30 s (an ed2k server's `0x61`
+(`OP_LOWID_HOLEPUNCH_INFO`), a `0xA7` (`OP_NAT_CALLBACKREQUESTED_UDP`) answer,
+a Kad rendezvous or a NAT callback; never a key frame's), as eMuleQt does.
+With none, it leaves that hash zero, which every implementation accepts, and
+takes any sender's proof. Two rendezvous that vouched different peers for one
+endpoint refuse the connection.
 
 The TLS handshake is TLS 1.3 with the ALPN `ed2k-ai-natt-quic-v1`. A dial sends
 the server name `amule`; no implementation checks it, and eMuleAI and eMuleQt

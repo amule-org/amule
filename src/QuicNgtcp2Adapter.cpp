@@ -376,6 +376,10 @@ public:
 
 	bool IsClosed() const override { return m_closed; }
 
+	//! An inbound connection's peer, as a rendezvous vouched for it: its proof must come from
+	//! that peer, and ours names it. Before the first datagram.
+	void BindToVouchedPeer(const std::array<uint8_t, 16> &peer) { m_vouchedPeer = peer; }
+
 	bool IsDialFor(const CUpDownClient *owner) override
 	{
 		return !m_closed && !m_streamOffered && owner != nullptr &&
@@ -638,13 +642,22 @@ private:
 		raw->MarkConnected();
 	}
 
+	//! The peer we called, or the one a rendezvous vouched for; null if we know neither.
+	const std::array<uint8_t, 16> *ExpectedPeer() const
+	{
+		if (m_hasExpectedPeerIdentity) {
+			return &m_expectedPeerIdentity;
+		}
+		return m_vouchedPeer ? &*m_vouchedPeer : nullptr;
+	}
+
 	//! The EAQN1 exchange (QuicNattProtocol.h): each side writes its proof (EAQN1, its hash, the
 	//! hash it is calling) as the first bytes on the stream it writes on, and checks the peer's
 	//! before the connection counts as made. Both sides lead, as eMuleAI and eMuleQt do: they queue
 	//! their proof once the handshake completes (NgTcp2GnuTlsBridge.cpp OnHandshakeCompleted(),
 	//! QuicNatConnection.cpp openLocalStream()), without waiting for ours. A dial names the peer
-	//! it called; an inbound connection does not know its peer yet and leaves that hash zero, which
-	//! every implementation's check accepts.
+	//! it called, and an inbound connection the peer a rendezvous vouched for (ExpectedPeer());
+	//! with neither, that hash stays zero, which every implementation's check accepts.
 	//!
 	//! Returns true once both sides of the exchange are done and the connection is ready to be
 	//! handed to the acceptor; false to keep waiting, either for ours (m_ourProof) to finish going
@@ -657,8 +670,7 @@ private:
 		// Ours goes out before we read: a side that waits for the other to speak first waits
 		// forever.
 		if (!m_proofInitiated) {
-			const auto proof = QuicNatt::BuildEaqn1Proof(m_localIdentity,
-				m_hasExpectedPeerIdentity ? &m_expectedPeerIdentity : nullptr);
+			const auto proof = QuicNatt::BuildEaqn1Proof(m_localIdentity, ExpectedPeer());
 			m_ourProof.assign(proof.begin(), proof.end());
 			m_proofInitiated = true;
 		}
@@ -689,14 +701,11 @@ private:
 			if (m_proofBuffer.size() < QuicNatt::EAQN1_PROOF_SIZE) {
 				return false;
 			}
-			// An inbound connection checks only that the proof is meant for us; a dial also
-			// checks that it comes from the peer it called.
-			const std::array<uint8_t, 16> *expectedPeerHash =
-				m_hasExpectedPeerIdentity ? &m_expectedPeerIdentity : nullptr;
+			// The proof must be meant for us and, when we know the peer, come from it.
 			if (!QuicNatt::ValidateEaqn1Proof(m_proofBuffer.data(),
 				    m_proofBuffer.size(),
 				    m_localIdentity,
-				    expectedPeerHash)) {
+				    ExpectedPeer())) {
 				Close();
 				return false;
 			}
@@ -732,6 +741,7 @@ private:
 	std::function<uint64_t()> m_transportClock;
 	const bool m_hasExpectedPeerIdentity;
 	const std::array<uint8_t, 16> m_expectedPeerIdentity;
+	std::optional<std::array<uint8_t, 16>> m_vouchedPeer;
 	CClientRef m_ownerRef;
 	CQuicSocketTransport *m_outboundTransport = nullptr;
 	CQuicSocketTransport *m_attachedTransport = nullptr;
@@ -1912,11 +1922,17 @@ std::unique_ptr<IQuicConnection> CQuicNgtcp2Factory::CreateInbound(const uint8_t
 		metadata.destinationCid != cid) {
 		return nullptr;
 	}
+	const SInboundVouch vouch = m_inboundVouch ? m_inboundVouch(address, port) : SInboundVouch{};
+	// Two rendezvous named different peers here: whichever answers, we cannot tell it is the one.
+	// The inbound gate refuses this first; the check covers a factory with no gate.
+	if (vouch.conflicted) {
+		return nullptr;
+	}
 	IQuicNgtcp2Engine::Handle handle = m_engine->CreateServer(m_policy, address, port, metadata, nowMs);
 	if (handle == nullptr)
 		return nullptr;
 	std::string issuedCid = m_engine->GetIssuedConnectionId(handle);
-	return std::make_unique<CQuicNgtcp2Connection>(m_engine,
+	auto connection = std::make_unique<CQuicNgtcp2Connection>(m_engine,
 		m_sink,
 		handle,
 		address,
@@ -1925,6 +1941,10 @@ std::unique_ptr<IQuicConnection> CQuicNgtcp2Factory::CreateInbound(const uint8_t
 		m_acceptor,
 		m_localIdentity,
 		m_transportClock);
+	if (vouch.peer) {
+		connection->BindToVouchedPeer(*vouch.peer);
+	}
+	return connection;
 }
 
 std::unique_ptr<IQuicConnection> CQuicNgtcp2Factory::CreateOutbound(const CNetworkAddress &address,

@@ -925,6 +925,49 @@ TEST(QuicNgtcp2Handshake, ADiallerThatAllowsNoStreamGetsItsAnswerOnItsOwnStream)
 	pair.acceptor.accepted.reset();
 }
 
+// eMuleQt binds an accepted connection to the peer a rendezvous vouched for: our proof names it,
+// and its proof is taken.
+TEST(QuicNgtcp2Handshake, AnAcceptedConnectionNamesTheVouchedPeerAndTakesItsProof)
+{
+	AcceptedPair pair;
+	pair.factory.SetInboundVouch([](const CNetworkAddress &, uint16_t) {
+		return CQuicNgtcp2Factory::SInboundVouch{ kTestClientIdentity, false };
+	});
+	ASSERT_TRUE(pair.Start(true));
+	ASSERT_TRUE(pair.AwaitReceived(QuicNatt::EAQN1_PROOF_SIZE));
+	const std::vector<uint8_t> proof = pair.client.Received();
+	ASSERT_TRUE(std::equal(proof.begin() + 21, proof.begin() + 37, kTestClientIdentity.begin()));
+	ASSERT_TRUE(ExchangeEaqn1Proof(pair.client, pair.connection, *pair.sink, pair.nowMs));
+	ASSERT_TRUE(pair.acceptor.accepted != nullptr);
+	pair.acceptor.accepted.reset();
+}
+
+// A proof from another peer than the vouched one closes the connection before any hand-off.
+TEST(QuicNgtcp2Handshake, AnAcceptedConnectionRefusesAProofFromAnotherPeerThanTheVouchedOne)
+{
+	AcceptedPair pair;
+	std::array<uint8_t, 16> other{};
+	other.fill(0x5A);
+	pair.factory.SetInboundVouch([other](const CNetworkAddress &, uint16_t) {
+		return CQuicNgtcp2Factory::SInboundVouch{ other, false };
+	});
+	ASSERT_TRUE(pair.Start(true));
+	ExchangeEaqn1Proof(pair.client, pair.connection, *pair.sink, pair.nowMs);
+	ASSERT_TRUE(pair.acceptor.accepted == nullptr);
+	ASSERT_TRUE(pair.connection->IsClosed());
+}
+
+// Two rendezvous vouched different peers for the endpoint: no connection.
+TEST(QuicNgtcp2Handshake, AConflictingVouchRefusesTheConnection)
+{
+	AcceptedPair pair;
+	pair.factory.SetInboundVouch([](const CNetworkAddress &, uint16_t) {
+		return CQuicNgtcp2Factory::SInboundVouch{ std::nullopt, true };
+	});
+	ASSERT_FALSE(pair.Start(true));
+	ASSERT_TRUE(pair.connection == nullptr);
+}
+
 TEST(QuicNgtcp2Handshake, LostFirstAttemptIsRetransmittedWithoutCorruptingTheReply)
 {
 	// ngtcp2_conn_writev_stream() documents that the bytes covered by its *pdatalen must stay

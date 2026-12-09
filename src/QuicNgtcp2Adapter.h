@@ -32,6 +32,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -202,6 +203,17 @@ public:
 	//! long as this factory. Null refuses every stream's hand-off, which is the state before an
 	//! acceptor exists -- the connection itself is still admitted and still works.
 	void SetAcceptor(IQuicStreamAcceptor *acceptor);
+	//! What a rendezvous vouched for the peer behind an inbound Initial: its user hash, or two
+	//! vouchers that disagreed.
+	struct SInboundVouch
+	{
+		std::optional<std::array<uint8_t, 16>> peer;
+		bool conflicted = false;
+	};
+	using InboundVouch = std::function<SInboundVouch(const CNetworkAddress &, uint16_t)>;
+	//! A vouched peer must send the proof, and ours names it, as eMuleQt does; a conflict refuses the
+	//! connection. With no vouch, or none set, any sender's proof is taken.
+	void SetInboundVouch(InboundVouch vouch) { m_inboundVouch = std::move(vouch); }
 	EQuicInitialAddress ValidateInitialAddress(
 		const uint8_t *, size_t, const CNetworkAddress &, uint16_t, uint64_t nowMs) override;
 	std::unique_ptr<IQuicConnection> CreateInbound(const uint8_t *,
@@ -229,6 +241,7 @@ private:
 	OutboundHandoff m_outboundHandoff;
 	CQuicDialFailure m_dialFailure;
 	IQuicStreamAcceptor *m_acceptor = nullptr;
+	InboundVouch m_inboundVouch;
 };
 
 //! The real ngtcp2/GnuTLS-backed engine every production connection uses. Tests inject their own
