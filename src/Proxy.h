@@ -536,7 +536,8 @@ public:
 	CDatagramSocketProxy(amuleIPV4Address &address,
 		muleSocketFlags flags,
 		const CProxyData *proxyData,
-		CMuleUDPSocket *handler);
+		CMuleUDPSocket *handler,
+		bool allowIPv6Widening = true);
 
 	/* Destructor */
 	~CDatagramSocketProxy();

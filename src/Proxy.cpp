@@ -1161,8 +1161,9 @@ CSocketServerProxy::CSocketServerProxy(
 CDatagramSocketProxy::CDatagramSocketProxy(amuleIPV4Address &address,
 	muleSocketFlags flags,
 	const CProxyData *proxyData,
-	CMuleUDPSocket *handler)
-: CLibUDPSocket(address, flags, handler)
+	CMuleUDPSocket *handler,
+	bool allowIPv6Widening)
+: CLibUDPSocket(address, flags, handler, allowIPv6Widening)
 , m_proxyTCPSocket(MULE_SOCKET_NOWAIT, proxyData, PROXY_CMD_UDP_ASSOCIATE, this)
 {
 	m_udpSocketOk = false;

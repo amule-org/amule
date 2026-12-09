@@ -58,11 +58,14 @@ public:
 	 * @param id The ID used for events.
 	 * @param address The address the socket will listen on.
 	 * @param ProxyData ProxyData associated with the socket.
+	 * @param allowIPv6Widening Whether the socket opts in to the dual-stack IPv6 wildcard bind;
+	 * false keeps every bind on the requested family (CServerUDPSocket passes false).
 	 */
 	CMuleUDPSocket(const wxString &name,
 		int id,
 		const amuleIPV4Address &address,
-		const CProxyData *ProxyData = NULL);
+		const CProxyData *ProxyData = NULL,
+		bool allowIPv6Widening = true);
 
 	/**
 	 * Safely closes the socket if opened.
@@ -235,6 +238,8 @@ private:
 	amuleIPV4Address m_addr;
 	//! Proxy settings used by the socket ...
 	const CProxyData *m_proxy;
+	//! Whether this socket opts in to the dual-stack IPv6 wildcard bind.
+	bool m_allowIPv6Widening;
 	//! Mutex needed due to the use of the UBT.
 	wxMutex m_mutex;
 	//! The currently opened socket, if any.

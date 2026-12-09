@@ -44,13 +44,17 @@
 #include "UdpObfuscationPolicy.h"
 #include "UdpThrottleCharge.h"
 
-CMuleUDPSocket::CMuleUDPSocket(
-	const wxString &name, int id, const amuleIPV4Address &address, const CProxyData *ProxyData)
+CMuleUDPSocket::CMuleUDPSocket(const wxString &name,
+	int id,
+	const amuleIPV4Address &address,
+	const CProxyData *ProxyData,
+	bool allowIPv6Widening)
 : m_busy(false)
 , m_name(name)
 , m_id(id)
 , m_addr(address)
 , m_proxy(ProxyData)
+, m_allowIPv6Widening(allowIPv6Widening)
 , m_socket(NULL)
 {
 }
@@ -67,7 +71,8 @@ void CMuleUDPSocket::CreateSocket()
 {
 	wxCHECK_RET(!m_socket, "Socket already opened.");
 
-	m_socket = new CEncryptedDatagramSocket(m_addr, MULE_SOCKET_NOWAIT, m_proxy, this);
+	m_socket =
+		new CEncryptedDatagramSocket(m_addr, MULE_SOCKET_NOWAIT, m_proxy, this, m_allowIPv6Widening);
 	m_socket->Notify(true);
 
 	if (!m_socket->IsOk()) {
@@ -106,8 +111,8 @@ bool CMuleUDPSocket::Rebind(const amuleIPV4Address &address)
 	// address as callback data. Prepare the replacement before retiring the
 	// current socket.
 	amuleIPV4Address bindAddress = address;
-	CEncryptedDatagramSocket *replacement =
-		new CEncryptedDatagramSocket(bindAddress, MULE_SOCKET_NOWAIT, m_proxy, this);
+	CEncryptedDatagramSocket *replacement = new CEncryptedDatagramSocket(
+		bindAddress, MULE_SOCKET_NOWAIT, m_proxy, this, m_allowIPv6Widening);
 	replacement->Notify(true);
 	if (!replacement->IsOk()) {
 		replacement->Close();

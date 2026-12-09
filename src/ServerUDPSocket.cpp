@@ -53,8 +53,11 @@
 
 // (TCP+3) UDP socket
 
+// The server socket opts out of the dual-stack bind: ed2k servers are IPv4-only and
+// OnPacketReceived() drops every datagram that does not carry an IPv4 source (via
+// GetIPv4PacketAddress), so an IPv6 port on it buys nothing.
 CServerUDPSocket::CServerUDPSocket(amuleIPV4Address &address, const CProxyData *ProxyData)
-: CMuleUDPSocket("Server UDP-Socket", ID_SERVERUDPSOCKET_EVENT, address, ProxyData)
+: CMuleUDPSocket("Server UDP-Socket", ID_SERVERUDPSOCKET_EVENT, address, ProxyData, false)
 {
 	Open();
 }

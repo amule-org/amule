@@ -35,7 +35,8 @@ public:
 	CEncryptedDatagramSocket(amuleIPV4Address &address,
 		muleSocketFlags flags,
 		const CProxyData *proxyData,
-		CMuleUDPSocket *handler);
+		CMuleUDPSocket *handler,
+		bool allowIPv6Widening = true);
 	virtual ~CEncryptedDatagramSocket();
 
 	// TODO: Make protected once the UDP socket is again its own class.

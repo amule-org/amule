@@ -287,7 +287,10 @@ class CLibUDPSocket
 
 public:
 	// The handler comes in here because the first read is posted before the constructor returns.
-	CLibUDPSocket(amuleIPV4Address &address, int flags, CMuleUDPSocket *handler);
+	// allowIPv6Widening opts this socket in to the dual-stack IPv6 wildcard bind the family
+	// policy would otherwise allow; CServerUDPSocket opts out because ed2k servers are IPv4-only.
+	CLibUDPSocket(
+		amuleIPV4Address &address, int flags, CMuleUDPSocket *handler, bool allowIPv6Widening = true);
 	virtual ~CLibUDPSocket();
 
 	// wx Stuff
