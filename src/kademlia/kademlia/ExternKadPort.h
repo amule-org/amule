@@ -105,7 +105,9 @@ private:
 			m_port = port;
 			m_checkedAt = now;
 			// Ends the measurement even when fewer than three were asked.
-			m_askedIPs.resize(kAskIPs, 0);
+			while (Measuring()) {
+				m_askedIPs.push_back(0);
+			}
 			return EAnswer::Agreed;
 		}
 		m_ports.push_back(port);
