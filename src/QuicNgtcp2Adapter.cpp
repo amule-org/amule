@@ -1849,8 +1849,8 @@ private:
 		return ok;
 	}
 
-	// See kHandshakeResendMs. Each long-header datagram ngtcp2 writes starts a new run, as in
-	// eMuleAI, so the resends last until the handshake timeout.
+	// See kHandshakeResendMs. Each long-header datagram ngtcp2 writes, at about 0, 1, 3 and 7 s,
+	// starts a new run, as in eMuleAI. Nothing goes out from about 6 to 7 s.
 	static void RememberHandshakeDatagram(
 		ConnectionInfo &connection, const uint8_t *data, size_t length, ngtcp2_tstamp ts)
 	{
