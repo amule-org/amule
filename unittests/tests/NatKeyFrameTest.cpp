@@ -493,9 +493,9 @@ TEST(NatKeyFrame, ConflictingLiveVouchersFailClosedUntilTheExpectationExpires)
 	Rig rig;
 	const Hash first = MakeHash(5);
 	const Hash conflicting = MakeHash(9);
-	rig.service.ExpectPeer(1, 1, 0, first);
-	rig.service.ExpectPeer(1, 1, 1, conflicting);
-	rig.service.ExpectPeer(1, 1, 2); // A weaker duplicate cannot clear the collision.
+	ASSERT_FALSE(rig.service.ExpectPeer(1, 1, 0, first));
+	ASSERT_TRUE(rig.service.ExpectPeer(1, 1, 1, conflicting));
+	ASSERT_TRUE(rig.service.ExpectPeer(1, 1, 2)); // A weaker duplicate cannot clear the collision.
 	rig.service.NoteDialled(1, 1, conflicting, 3);
 	ASSERT_TRUE(rig.service.OnKeyFrame(conflicting.data(), conflicting.size(), 1, 1, 4) ==
 		    KeyFrameResult::Held);
@@ -505,7 +505,7 @@ TEST(NatKeyFrame, ConflictingLiveVouchersFailClosedUntilTheExpectationExpires)
 
 	// A new expectation after the 30 s session window establishes a fresh authoritative hash.
 	const std::uint64_t newSession = kExpectedPeerTtlMs + 3;
-	rig.service.ExpectPeer(1, 1, newSession, conflicting);
+	ASSERT_FALSE(rig.service.ExpectPeer(1, 1, newSession, conflicting));
 	ASSERT_TRUE(rig.service.SendDatagram(kLongHeader, sizeof(kLongHeader), 1, 1, newSession + 1));
 	ASSERT_EQUALS(2, static_cast<int>(rig.events.size()));
 	ASSERT_TRUE(rig.events[0] == "keyframe");

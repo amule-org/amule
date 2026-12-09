@@ -1924,7 +1924,7 @@ std::unique_ptr<IQuicConnection> CQuicNgtcp2Factory::CreateInbound(const uint8_t
 	}
 	const SInboundVouch vouch = m_inboundVouch ? m_inboundVouch(address, port) : SInboundVouch{};
 	// Two rendezvous named different peers here: whichever answers, we cannot tell it is the one.
-	// The inbound gate refuses this before the Retry; a conflict can still come between the Initials.
+	// The inbound gate refuses this first; the check covers a factory with no gate.
 	if (vouch.conflicted) {
 		return nullptr;
 	}

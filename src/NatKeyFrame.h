@@ -647,8 +647,9 @@ public:
 	{
 	}
 
-	//! A rendezvous says this peer is about to contact us.
-	void ExpectPeer(std::uint32_t ip,
+	//! A rendezvous says this peer is about to contact us. True when the rendezvous for this
+	//! endpoint named different peers.
+	bool ExpectPeer(std::uint32_t ip,
 		std::uint16_t port,
 		std::uint64_t nowMs,
 		std::optional<Hash> vouchedHash = std::nullopt)
@@ -656,9 +657,12 @@ public:
 		const auto result = m_expected.Expect(ip, port, nowMs, vouchedHash);
 		if (result == CExpectedPeers::Result::ConflictingVoucher) {
 			m_keys.Forget(ip, port);
-		} else if (vouchedHash) {
+			return true;
+		}
+		if (vouchedHash) {
 			m_keys.LearnVouched(ip, port, *vouchedHash, nowMs);
 		}
+		return false;
 	}
 
 	//! A rendezvous announced this endpoint; a NAT may have moved its port.

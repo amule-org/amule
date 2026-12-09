@@ -147,7 +147,11 @@ void CClientUDPSocket::ExpectNatTPeer(
 	m_utpExpectedPeers.Expect(ip, udpPort, now, hash);
 #endif
 #ifdef AMULE_QUIC_TRANSPORT
-	m_keyFrames.ExpectPeer(ip, udpPort, now, hash);
+	if (m_keyFrames.ExpectPeer(ip, udpPort, now, hash)) {
+		AddDebugLogLineN(logClient,
+			CFormat("NAT-T: rendezvous named different peers for %s; QUIC refuses it for 30 s") %
+				Uint32_16toStringIP_Port(ip, udpPort));
+	}
 #endif
 	m_punchedPeers.Punched(ip, udpPort, hash, now);
 	m_natTDialPeers.Note(ip, now);
