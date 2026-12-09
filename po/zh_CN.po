@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-05 11:47+0000\n"
+"PO-Revision-Date: 2026-12-09 05:28+0000\n"
 "Last-Translator: Hosted Weblate user 54392 <hamburger2048@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/projects/amule/amule-application/zh_Hans/>\n"
 "Language: zh_CN\n"
@@ -563,7 +563,7 @@ msgstr "amuleapi 将在 %u 秒内重启。"
 #: src/amule.cpp
 #, c-format
 msgid "Could not bind ports to %s: \"Bind local address to IP\" takes an IPv4 address only. Listening on all IPv4 addresses, without IPv6."
-msgstr ""
+msgstr "无法绑定端口到 %s: \"绑定本地地址到 IP\" 只接受 IPv4 地址。监听全部 IPv4 地址，没有 IPv6。"
 
 #: src/amule.cpp
 #, c-format
@@ -598,7 +598,7 @@ msgstr ""
 #: src/amule.cpp
 #, c-format
 msgid "IPv6 is off: \"Bind local address to IP\" is set to %s. Clear it, or use \"Bind to network interface\" instead, to use IPv6."
-msgstr ""
+msgstr "IPv6 关闭: \"绑定本地地址到 IP\" 被设为 %s。要使用 IPv6，请清除它， 或使用 \"绑定到网络接口\"。"
 
 #: src/amule.cpp
 msgid "The P2P TCP port conflicts with the External Connections port. No sockets were changed.\n"
@@ -2595,7 +2595,7 @@ msgstr "无法保存 %s; 仅本次运行后用其已迁移的密码。"
 #: src/ECSpecialMuleTags.cpp
 #, c-format
 msgid "Ignoring %s for \"Bind local address to IP\": it takes an IPv4 address or a host name, not an IPv6 address."
-msgstr ""
+msgstr "忽略 %s 的 \"绑定本地地址到 IP\"：它接受 IPv4 地址或主机名，不接受 IPv6 地址。"
 
 #: src/ECSpecialMuleTags.cpp
 msgid "Refused a remote request to change the online-signature folder: it can only be set in the daemon's own configuration."
@@ -5483,9 +5483,8 @@ msgid "Bind local address to IP (empty for any):"
 msgstr "为本地地址绑定 IP (全部绑定则留空):"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Advanced users only: If you have multiple network interfaces, enter the IPv4 address of the interface to which aMule should be bound. IPv6 stays off while an address is set; to keep IPv6, use \"Bind to network interface\" instead."
-msgstr "只限高级用户：如果您有多个网络接口，请输入 aMule 将要绑定接口的地址。"
+msgstr "只限高级用户：如果有多个网络接口，请输入 aMule 要绑定接口的 IPv4 地址。IPv4 地址已设好时，IPv6 保持关闭；要保留 IPv6，使用“绑定到网络接口”。"
 
 #: src/muuli_wdr.cpp
 msgid "Bind to network interface (empty for any):"
@@ -7454,11 +7453,11 @@ msgstr "通过ID %d和密匙%s把数据从小插件转移到Cfg失败"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "\"Bind local address to IP\" takes an IPv4 address only, so aMule ignores this one and listens on all IPv4 addresses, without IPv6."
-msgstr ""
+msgstr "\"绑定本地地址到 IP\" 只接受 IPv4 地址，因此 aMule 忽略这个地址并监听全部 IPv4 地址，没有 IPv6。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "IPv6 stays off while \"Bind local address to IP\" is set. To keep IPv6, use \"Bind to network interface\" instead."
-msgstr ""
+msgstr "当已设好 \"绑定本地地址到 IP\" 时，IPv6 保持关闭。要保留 IPv6，使用 \"绑定到网络接口\"。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "No password set."

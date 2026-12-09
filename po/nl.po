@@ -13,7 +13,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-08 02:57+0000\n"
+"PO-Revision-Date: 2026-12-09 03:02+0000\n"
 "Last-Translator: Watchman89 <watchman89@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Dutch <https://hosted.weblate.org/projects/amule/amule-application/nl/>\n"
 "Language: nl\n"
@@ -560,7 +560,7 @@ msgstr "amuleapi zal opnieuw opstarten over %u seconden."
 #: src/amule.cpp
 #, c-format
 msgid "Could not bind ports to %s: \"Bind local address to IP\" takes an IPv4 address only. Listening on all IPv4 addresses, without IPv6."
-msgstr ""
+msgstr "Kon poorten niet koppelen aan %s: \"Koppel lokaal adres aan IP\" neemt alleen IPv4-adressen aan. Aan het luisteren op alle IPv4-adressen zonder IPv6."
 
 #: src/amule.cpp
 #, c-format
@@ -595,7 +595,7 @@ msgstr ""
 #: src/amule.cpp
 #, c-format
 msgid "IPv6 is off: \"Bind local address to IP\" is set to %s. Clear it, or use \"Bind to network interface\" instead, to use IPv6."
-msgstr ""
+msgstr "IPv6 staat uit: \"Koppel lokaal adres aan IP\" is ingesteld op %s. Wis dit of gebruik in plaats daarvan \"Koppel aan netwerkinterface\" om IPv6 te gebruiken."
 
 #: src/amule.cpp
 msgid "The P2P TCP port conflicts with the External Connections port. No sockets were changed.\n"
@@ -2594,7 +2594,7 @@ msgstr "Kan %s niet opslaan. Gemigreerd wachtwoord wordt gebruikt voor alleen de
 #: src/ECSpecialMuleTags.cpp
 #, c-format
 msgid "Ignoring %s for \"Bind local address to IP\": it takes an IPv4 address or a host name, not an IPv6 address."
-msgstr ""
+msgstr "%s wordt genegeerd voor \"Koppel lokaal adres aan IP\": het neemt een IPv4-adres of hostnaam aan, geen IPv6-adres."
 
 #: src/ECSpecialMuleTags.cpp
 msgid "Refused a remote request to change the online-signature folder: it can only be set in the daemon's own configuration."
@@ -2909,7 +2909,7 @@ msgstr "Één of meerdere mappen zijn buiten de toegestane externe mappen en zij
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
 msgid "Only 99 categories are supported."
-msgstr "Enkel 99 categorieën worden ondersteund."
+msgstr "Slechts 99 categorieën worden ondersteund."
 
 #: src/ExternalConn.cpp
 msgid "The category folder is outside the allowed remote directories."
@@ -5483,9 +5483,8 @@ msgid "Bind local address to IP (empty for any):"
 msgstr "Koppel lokaal adres aan IP (laat leeg voor elk):"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Advanced users only: If you have multiple network interfaces, enter the IPv4 address of the interface to which aMule should be bound. IPv6 stays off while an address is set; to keep IPv6, use \"Bind to network interface\" instead."
-msgstr "Enkel voor gevorderde gebruikers: Als u meerdere netwerk-interfaces hebt, voer hier het adres in van de interface waar aMule mee verbonden moet worden."
+msgstr "Alleen voor gevorderde gebruikers: Als u meerdere netwerkinterfaces hebt, voer hier het IPv4-adres in van de interface waar aMule mee verbonden moet worden. IPv6 blijft uitgeschakeld terwijl een adres is ingesteld. Om IPv6 te behouden gebruikt u in plaats hiervan \"Koppelen aan netwerkinterface\"."
 
 #: src/muuli_wdr.cpp
 msgid "Bind to network interface (empty for any):"
@@ -6987,7 +6986,7 @@ msgstr "Data van oud downloadbestand wordt geladen (%u van %u)"
 #: src/PartFileConvert.cpp
 #, c-format
 msgid "Saving data block into new single download file (%u of %u)"
-msgstr "Data-blok wordt bewaard in nieuw enkel downloadbestand (%u van %u)"
+msgstr "Datablok wordt bewaard in nieuw enkel downloadbestand (%u van %u)"
 
 #: src/PartFileConvert.cpp
 msgid "Retrieving source downloadfile information"
@@ -7454,11 +7453,11 @@ msgstr "Overdragen van gegevens van Widget naar Cfg met ID %d en sleutel %s misl
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "\"Bind local address to IP\" takes an IPv4 address only, so aMule ignores this one and listens on all IPv4 addresses, without IPv6."
-msgstr ""
+msgstr "\"Koppel lokaal adres aan IP\" neemt alleen een IPv4-adres aan zodat aMule deze negeert en luistert op alle IPv4-adressen zonder IPv6."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "IPv6 stays off while \"Bind local address to IP\" is set. To keep IPv6, use \"Bind to network interface\" instead."
-msgstr ""
+msgstr "IPv6 blijft uitgeschakeld terwijl \"Koppel lokaal adres aan IP\" is ingesteld. Om IPv6 te behouden gebruikt u in plaats hiervan \"Koppelen aan netwerkinterface\"."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "No password set."

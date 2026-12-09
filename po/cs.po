@@ -11,7 +11,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-05 11:47+0000\n"
+"PO-Revision-Date: 2026-12-09 03:02+0000\n"
 "Last-Translator: mslr8 <hosted.weblate.org.poncho089@passmail.net>\n"
 "Language-Team: Czech <https://hosted.weblate.org/projects/amule/amule-application/cs/>\n"
 "Language: cs\n"
@@ -438,7 +438,7 @@ msgstr "VAROVÁNÍ: vázání na síťové rozhraní '%s' vyžaduje zvýšená o
 #: src/amule.cpp src/LibSocketAsio.cpp
 #, c-format
 msgid "WARNING: could not bind to network interface '%s' - traffic may leave via the default route."
-msgstr "VAROVÁNÍ: nepodařilo se navázat na síťové rozhraní '%s' - provoz může odcházet přes výchozí trasu."
+msgstr "VAROVÁNÍ: nepodařilo se svázat se síťovým rozhraním '%s' - provoz může odcházet přes výchozí trasu."
 
 #: src/amule.cpp
 msgid "Your locale has been changed to System Default due to a configuration change. Sorry."
@@ -560,7 +560,7 @@ msgstr "amuleapi bude restartováno za %u sekund."
 #: src/amule.cpp
 #, c-format
 msgid "Could not bind ports to %s: \"Bind local address to IP\" takes an IPv4 address only. Listening on all IPv4 addresses, without IPv6."
-msgstr ""
+msgstr "Nelze svázat porty s %s: \"Svázat místní adresu s IP\" přijímá pouze adresu IPv4. Naslouchám na všech adresách IPv4, bez IPv6."
 
 #: src/amule.cpp
 #, c-format
@@ -595,7 +595,7 @@ msgstr ""
 #: src/amule.cpp
 #, c-format
 msgid "IPv6 is off: \"Bind local address to IP\" is set to %s. Clear it, or use \"Bind to network interface\" instead, to use IPv6."
-msgstr ""
+msgstr "IPv6 je vypnuto: „Svázat místní adresu s IP“ je nastaveno na %s. Vyčistěte to, nebo místo toho použijte \"svázat se síťovým rozhraním\", pro používání IPv6."
 
 #: src/amule.cpp
 msgid "The P2P TCP port conflicts with the External Connections port. No sockets were changed.\n"
@@ -2604,7 +2604,7 @@ msgstr "Nelze uložit %s; používám jejich migrované heslo pouze pro tento b�
 #: src/ECSpecialMuleTags.cpp
 #, c-format
 msgid "Ignoring %s for \"Bind local address to IP\": it takes an IPv4 address or a host name, not an IPv6 address."
-msgstr ""
+msgstr "Ignorování %s pro \"Svázat místní adresu s IP\": přijímána je adresa IPv4 nebo jméno hostitele, nikoli adresa IPv6."
 
 #: src/ECSpecialMuleTags.cpp
 msgid "Refused a remote request to change the online-signature folder: it can only be set in the daemon's own configuration."
@@ -5501,13 +5501,12 @@ msgid "Bind local address to IP (empty for any):"
 msgstr "Svázat místní adresu s IP (prázdné pro libovolnou):"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Advanced users only: If you have multiple network interfaces, enter the IPv4 address of the interface to which aMule should be bound. IPv6 stays off while an address is set; to keep IPv6, use \"Bind to network interface\" instead."
-msgstr "Pouze pro pokročilé uživatele: Pokud máte více síťových rozhraní, zadejte adresu rozhraní, ke kterému by měl být aMule svázán."
+msgstr "Pouze pro pokročilé uživatele: Pokud máte více síťových rozhraní, zadejte adresu IPv4 rozhraní, ke které by měl být aMule svázán. IPv6 zůstává vypnuto, když je nastavena adresa; pro zachování IPv6 použijte místo toho \"Svázat se síťovým rozhraním\"."
 
 #: src/muuli_wdr.cpp
 msgid "Bind to network interface (empty for any):"
-msgstr "Vázat na síťové rozhraní (prázdné pro libovolné):"
+msgstr "Svázat se síťovým rozhraním (prázdné pro libovolné):"
 
 #: src/muuli_wdr.cpp
 msgid "Advanced users only: pin aMule's peer-to-peer traffic, and its HTTP updates where the platform allows, to one network interface, chosen from the list or typed in by name (e.g. tun0, eth0, en0) or index. Unlike binding to an IP, this stops traffic leaking out via the default route - useful with a VPN. On Linux before kernel 5.7 it needs the CAP_NET_RAW capability."
@@ -7477,11 +7476,11 @@ msgstr "Nepodařilo se přenést data z prvku do Cfg s ID %d a klíčem %s"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "\"Bind local address to IP\" takes an IPv4 address only, so aMule ignores this one and listens on all IPv4 addresses, without IPv6."
-msgstr ""
+msgstr "\"Svázat místní adresu s IP\" přijímá pouze adresy IPv4, takže aMule tuto možnost ignoruje a naslouchá na všech adresách IPv4, nikoli na IPv6."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "IPv6 stays off while \"Bind local address to IP\" is set. To keep IPv6, use \"Bind to network interface\" instead."
-msgstr ""
+msgstr "IPv6 je vypnuto, pokud je nastaveno \"Svázat místní adresu s IP\". Chcete-li zachovat IPv6, použijte místo toho \"Svázat se síťovým rozhraním\"."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "No password set."
