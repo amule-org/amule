@@ -158,6 +158,13 @@ public:
 	 */
 	bool Ok();
 
+	/**
+	 * Host the socket is actually bound to ("[::]" for the dual-stack bind, dotted quad for
+	 * IPv4, empty when the socket is not up); a policy-following bind can use a different
+	 * family than requested.
+	 */
+	wxString BoundHost();
+
 	/** Read buffer size */
 	static const unsigned UDP_BUFFER_SIZE = 16384;
 

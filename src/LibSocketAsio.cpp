@@ -325,7 +325,9 @@ static unsigned int ResolveBindInterfaceIndex(const wxString &ifname)
 //                   kernels, which the caller surfaces rather than pretending traffic is
 //                   contained.
 //   macOS / Darwin: IP_BOUND_IF / IPV6_BOUND_IF, a true constraint.
-//   Windows       : IP_UNICAST_IF / IPV6_UNICAST_IF, a real constraint there.
+//   Windows       : IP_UNICAST_IF / IPV6_UNICAST_IF, a real constraint there. A dual-stack
+//                   socket sets both: its v4-mapped sends are IPv4 traffic and need the
+//                   IPv4 option too, or they can leave through the default route.
 //
 // Returns 0 on success or an errno-style code on failure; sets *notFound when the
 // interface cannot be resolved, which is distinct from a permission error.
@@ -354,6 +356,16 @@ static int ApplyBindToInterface(NativeSocketHandle native, const wxString &ifnam
 			    IPV6_UNICAST_IF,
 			    reinterpret_cast<const char *>(&v),
 			    sizeof(v)) != 0) {
+			return ::WSAGetLastError();
+		}
+		// A dual-stack socket sends IPv4 destinations in v4-mapped form, which is IPv4
+		// traffic: without IP_UNICAST_IF those sends can leave through the default route.
+		DWORD v4 = htonl(idx); // IP_UNICAST_IF wants the index in network byte order
+		if (::setsockopt(native,
+			    IPPROTO_IP,
+			    IP_UNICAST_IF,
+			    reinterpret_cast<const char *>(&v4),
+			    sizeof(v4)) != 0) {
 			return ::WSAGetLastError();
 		}
 	}
@@ -2260,6 +2272,20 @@ public:
 	bool IsOk() const { return m_OK; }
 	int ReceiveBufferBytes() const { return m_receiveBufferBytes; }
 
+	// Snapshotted at bind time, never re-queried: every other access to m_socket belongs to the
+	// strand running s_io_service, and BoundHost() is called from the main thread.
+	wxString BoundHost() const
+	{
+		if (!m_OK || !m_boundEndpoint) {
+			return wxEmptyString;
+		}
+		const ip::address address = m_boundEndpoint->address();
+		if (address.is_v6()) {
+			return CFormat("[%s]") % address.to_string();
+		}
+		return CFormat("%s") % address.to_string();
+	}
+
 	void Close()
 	{
 		if (s_io_service.stopped()) {
@@ -2336,12 +2362,14 @@ private:
 
 	void DispatchSendTo(CUDPData *recdata)
 	{
-		// The destination is always IPv4 (amuleIPV4Address), but on a dual-stack v6 socket it
-		// must be presented in mapped form: Windows rejects a raw IPv4 endpoint from an
-		// AF_INET6 socket, Linux converts it silently, and the mapped form is what both accept.
+		// The destination is IPv4 (amuleIPV4Address), but on a dual-stack v6 socket it must be
+		// presented in mapped form: Linux accepts a raw IPv4 endpoint on an AF_INET6 socket,
+		// while Windows, macOS and the BSDs reject it, and the mapped form is what all accept.
+		// A target that is not IPv4 (CamuleIPV4Endpoint can hold any family) is passed through
+		// as it is: a native IPv6 destination is accepted directly by a v6 socket.
 		const ip::address target = recdata->ipadr.GetEndpoint().address();
 		ip::udp::endpoint endpoint;
-		if (m_boundIPv6) {
+		if (m_boundIPv6 && target.is_v4()) {
 			endpoint = ip::udp::endpoint(
 				ip::make_address_v6(ip::v4_mapped, target.to_v4()), recdata->ipadr.Service());
 		} else {
@@ -2436,9 +2464,11 @@ private:
 
 	// Other functions
 
-	// Returns false, with the socket closed and nulled, when the caller must take the IPv4 path on
-	// m_address: widening is not allowed for the wildcard, the policy keeps it on IPv4, or the
-	// IPv6 socket could not be set up. Mirrors CAsioSocketServerImpl::OpenAndBindIPv6FromPolicy.
+	// Returns false when the caller must take the IPv4 path on m_address: widening is not allowed
+	// for the wildcard, the policy keeps it on IPv4, or the IPv6 socket could not be set up. The
+	// caller nulls m_socket before calling and the failure path closes and nulls it again, so
+	// m_socket is null on every false return. Mirrors
+	// CAsioSocketServerImpl::OpenAndBindIPv6FromPolicy.
 	bool OpenAndBindIPv6FromPolicy()
 	{
 		if (!s_listenerWidening && m_address.GetEndpoint().address().is_unspecified()) {
@@ -2471,6 +2501,7 @@ private:
 				throw system_error(error_code(boost::asio::error::no_such_device));
 			}
 			m_socket->bind(ip::udp::endpoint(plan.address, m_address.Service()));
+			m_boundEndpoint = ip::udp::endpoint(plan.address, m_address.Service());
 			AddDebugLogLineN(logAsio,
 				CFormat("Created UDP socket [%s] %d") % plan.address.to_string() %
 					m_address.Service());
@@ -2492,6 +2523,8 @@ private:
 	{
 		try {
 			delete m_socket;
+			m_socket = nullptr;
+			m_boundEndpoint.reset();
 			m_boundIPv6 = false;
 			// Dual stack like the TCP listener: widen the IPv4 wildcard per the family policy,
 			// falling back to the IPv4 bind below when the IPv6 socket cannot be set up.
@@ -2521,6 +2554,7 @@ private:
 			// through here) to the configured interface (#173).
 			SetBoundInterface(m_socket->native_handle(), s_bindToInterface, false);
 			m_socket->bind(endpoint);
+			m_boundEndpoint = endpoint;
 			AddDebugLogLineN(logAsio,
 				CFormat("Created UDP socket %s %d") % m_address.IPAddress() %
 					m_address.Service());
@@ -2581,9 +2615,13 @@ private:
 	std::atomic<CLibUDPSocket *> m_libSocket;
 	ip::udp::socket *m_socket;
 	// True while the current socket is the IPv6 bind from CreateSocket(): DispatchSendTo must
-	// present IPv4 destinations in mapped form, which a v4 socket rejects and a v6 socket on
-	// Windows requires. Reset by every CreateSocket().
+	// present IPv4 destinations in mapped form, which a v4 socket rejects and the v6 sockets
+	// of Windows, macOS and the BSDs require (Linux accepts the raw form). Reset by every
+	// CreateSocket().
 	bool m_boundIPv6 = false;
+	// What the kernel actually bound, recorded at bind time. BoundHost() reports it from the main
+	// thread, where the live socket object does not belong; empty until a bind succeeds.
+	std::optional<ip::udp::endpoint> m_boundEndpoint;
 	// const: HandleRead() and HandleSendTo() read it on the ASIO thread
 	CMuleUDPSocket *const m_muleSocket;
 	bool m_OK;
@@ -2637,6 +2675,11 @@ CLibUDPSocket::~CLibUDPSocket()
 bool CLibUDPSocket::IsOk() const
 {
 	return m_aSocket->IsOk();
+}
+
+wxString CLibUDPSocket::BoundHost() const
+{
+	return m_aSocket->BoundHost();
 }
 
 int CLibUDPSocket::GetReceiveBufferBytes() const

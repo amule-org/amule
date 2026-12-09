@@ -551,8 +551,8 @@ TEST(AddressFamilyPolicy, DualStackUdpSocketReachesBothLoopbackFamilies)
 		from.address().is_v4() || (from.address().is_v6() && from.address().to_v6().is_v4_mapped()));
 
 	// The reply direction: the dual-stack v6 socket reaches the IPv4 peer through the mapped
-	// form of the destination. A raw IPv4 endpoint is rejected by Windows from an AF_INET6
-	// socket (Linux converts it silently), which is why DispatchSendTo converts.
+	// form of the destination. A raw IPv4 endpoint is rejected by Windows, macOS and the BSDs
+	// from an AF_INET6 socket (Linux converts it silently), which is why DispatchSendTo converts.
 	const boost::asio::ip::address_v4 peer4Addr = boost::asio::ip::make_address_v4("127.0.0.1");
 	listener.send_to(boost::asio::buffer("v4ack"),
 		udp::endpoint(boost::asio::ip::make_address_v6(boost::asio::ip::v4_mapped, peer4Addr),
