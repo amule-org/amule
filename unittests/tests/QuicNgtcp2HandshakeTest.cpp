@@ -242,6 +242,7 @@ public:
 		if (gnutls_init(&m_session, GNUTLS_CLIENT) != GNUTLS_E_SUCCESS) {
 			return false;
 		}
+		// GnuTLS's defaults, compat mode and no server name: the server must still take them.
 		if (gnutls_priority_set_direct(m_session, "NORMAL:-VERS-ALL:+VERS-TLS1.3", nullptr) !=
 			GNUTLS_E_SUCCESS) {
 			return false;
@@ -419,6 +420,21 @@ private:
 	std::vector<uint8_t> m_received;
 };
 
+// The legacy_session_id length of the last ClientHello a CTestOwnStreamServer read, -1 for none.
+int g_clientHelloSessionIdLength = -1;
+
+// GnuTLS passes the message body: legacy_version (2 bytes), random (32), then the session ID's
+// length.
+int RecordClientHello(
+	gnutls_session_t, unsigned htype, unsigned, unsigned incoming, const gnutls_datum_t *msg)
+{
+	if (htype == GNUTLS_HANDSHAKE_CLIENT_HELLO && incoming != 0 && msg != nullptr && msg->size > 34 &&
+		msg->data[0] == 3 && msg->data[1] == 3) {
+		g_clientHelloSessionIdLength = msg->data[34];
+	}
+	return 0;
+}
+
 // A raw ngtcp2 server that answers a dial the way eMuleAI and eMuleQt do: its proof and data go
 // on a stream it opens itself, and it reads the dialler's stream.
 class CTestOwnStreamServer
@@ -437,6 +453,11 @@ public:
 			ngtcp2_crypto_gnutls_configure_server_session(m_tls.NativeGnuTlsSession()) != 0) {
 			return false;
 		}
+		g_clientHelloSessionIdLength = -1;
+		gnutls_handshake_set_hook_function(m_tls.NativeGnuTlsSession(),
+			GNUTLS_HANDSHAKE_CLIENT_HELLO,
+			GNUTLS_HOOK_PRE,
+			RecordClientHello);
 		ngtcp2_cid scid = {};
 		scid.datalen = 8;
 		Ngtcp2Random(scid.data, scid.datalen, nullptr);
@@ -543,6 +564,19 @@ public:
 	}
 
 	bool HandshakeDone() const { return m_handshakeDone; }
+	//! The server name the dialler sent, empty if none.
+	std::string ServerName() const
+	{
+		char name[256] = {};
+		size_t size = sizeof(name) - 1;
+		unsigned type = 0;
+		if (gnutls_server_name_get(m_tls.NativeGnuTlsSession(), name, &size, &type, 0) !=
+				GNUTLS_E_SUCCESS ||
+			type != GNUTLS_NAME_DNS) {
+			return {};
+		}
+		return std::string(name);
+	}
 	int64_t OwnStream() const { return m_streamId; }
 	int64_t ReceivedOn() const { return m_receivedOn; }
 	const std::vector<uint8_t> &Received() const { return m_received; }
@@ -1653,6 +1687,10 @@ TEST(QuicNgtcp2Handshake, RealClientReadsAServerThatAnswersOnItsOwnStream)
 		}
 	}
 	ASSERT_TRUE(proofSent);
+	// RFC 9001 section 8.4: a QUIC client must not request TLS 1.3 compatibility mode, so the
+	// dial's ClientHello has an empty legacy_session_id. Its server name is aMule's own.
+	ASSERT_EQUALS(0, g_clientHelloSessionIdLength);
+	ASSERT_EQUALS(std::string(QuicNatt::QUIC_NATT_SERVER_NAME), server.ServerName());
 	ASSERT_TRUE(handedOff != nullptr);
 	ASSERT_TRUE(server.OwnStream() == 1);
 	ASSERT_TRUE(server.ReceivedOn() == 0);

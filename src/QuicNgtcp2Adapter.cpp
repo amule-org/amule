@@ -269,8 +269,11 @@ public:
 		if (gnutls_init(&m_session, GNUTLS_CLIENT) != GNUTLS_E_SUCCESS) {
 			return false;
 		}
-		if (gnutls_priority_set_direct(m_session, "NORMAL:-VERS-ALL:+VERS-TLS1.3", nullptr) !=
-			GNUTLS_E_SUCCESS) {
+		if (gnutls_priority_set_direct(m_session, kQuicTlsPriority, nullptr) != GNUTLS_E_SUCCESS ||
+			gnutls_server_name_set(m_session,
+				GNUTLS_NAME_DNS,
+				QuicNatt::QUIC_NATT_SERVER_NAME,
+				sizeof(QuicNatt::QUIC_NATT_SERVER_NAME) - 1) != GNUTLS_E_SUCCESS) {
 			return false;
 		}
 		if (gnutls_credentials_set(m_session, GNUTLS_CRD_CERTIFICATE, m_credentials) !=
@@ -1545,6 +1548,8 @@ private:
 		settings.no_pmtud = 1;
 		settings.max_stream_window = CQuicSocketTransport::kMaxReadWindow;
 		settings.max_window = CQuicSocketTransport::kMaxReadWindow;
+		// BBR, as eMuleAI and eMuleQt: with random loss, CUBIC's rate falls to almost zero.
+		settings.cc_algo = NGTCP2_CC_ALGO_BBR;
 		// ngtcp2_settings_default() leaves this at UINT64_MAX (no timeout): the deadline is
 		// initial_ts + handshake_timeout, so initial_ts must be this connection's own creation
 		// time, not whatever ngtcp2_settings_default() left there (0) -- relative to that, a

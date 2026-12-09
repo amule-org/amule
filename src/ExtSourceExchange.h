@@ -176,8 +176,8 @@ inline SRecord ReadRecord(const CFileDataIO &data)
 	return record;
 }
 
-//! The ID eMuleAI and njMule give a peer with no IPv4 (eMuleAI's "HighID IPv6"). emule-qt passes it
-//! on when it relays such a peer. It is no address: the record's 0xAE is the only route.
+//! The ID eMuleAI gives a peer with no IPv4 (its "HighID IPv6"). emule-qt passes it on when it
+//! relays such a peer. It is no address: the record's 0xAE is the only route.
 constexpr uint32_t kIPv6SentinelID = 0xFFFFFFFFu;
 
 //! A received sentinel record becomes what emule-qt sends for the same source: LowID 1 with no IPv4
@@ -198,8 +198,8 @@ inline void ReadSentinelAsIPv6Only(SRecord &record)
 }
 
 //! A sanitized record of ours with ID 0, a source that reached us over IPv6 and so has no IPv4
-//! identity, goes out as eMuleAI and njMule write one: the sentinel, its own IPv6 in 0xAE and no
-//! IPv4 route. Without its IPv6 it stays as it is.
+//! identity, goes out as eMuleAI writes one: the sentinel, its own IPv6 in 0xAE and no IPv4
+//! route. Without its IPv6 it stays as it is.
 inline void WriteNoIPv4AsSentinel(SRecord &record)
 {
 	if (record.hybridID != 0 || !record.ipv6) {
