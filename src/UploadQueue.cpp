@@ -701,7 +701,7 @@ void CUploadQueue::AddClientToQueue(CUpDownClient *client)
 			// Hash-clash, remove unidentified clients (possibly both)
 
 			if (!cur_client->IsIdentified()) {
-				// Cur_client isn't identifed, remove it
+				// Cur_client isn't identified, remove it
 				theApp->clientlist->AddTrackClient(cur_client);
 
 				RemoveFromWaitingQueue(cur_client);
