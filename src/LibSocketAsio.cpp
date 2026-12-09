@@ -45,6 +45,7 @@
 #include <chrono>
 #include <optional>
 #include <thread>
+#include <type_traits>
 #include <vector>
 
 #ifndef _WIN32
@@ -453,11 +454,11 @@ template <typename Handle> static bool SetBoundInterface(Handle native, const wx
 	return false;
 }
 
-// Windows lets a socket bound with SO_REUSEADDR share its port with any later socket that sets it
-// too, from any process, and each then gets part of the traffic: a second aMule would run on our
-// ports. A socket bound with SO_EXCLUSIVEADDRUSE refuses every second bind. Elsewhere
-// SO_REUSEADDR only lets a new socket bind past an old one that is still closing.
-template <typename Socket> static void SetPortReuse(Socket &socket)
+// Windows lets any later socket that sets SO_REUSEADDR, from any process, bind a port held with
+// SO_REUSEADDR, and that socket can then take the port's traffic; SO_EXCLUSIVEADDRUSE refuses it.
+// Linux does the same for UDP, so elsewhere only a TCP listener sets SO_REUSEADDR, to bind past
+// connections in TIME_WAIT.
+template <typename Socket> static void ClaimPort(Socket &socket)
 {
 #ifdef __WINDOWS__
 	BOOL on = TRUE;
@@ -470,15 +471,17 @@ template <typename Socket> static void SetPortReuse(Socket &socket)
 			error_code(::WSAGetLastError(), boost::asio::error::get_system_category()));
 	}
 #else
-	socket.set_option(socket_base::reuse_address(true));
+	if constexpr (std::is_same_v<typename Socket::protocol_type, ip::tcp>) {
+		socket.set_option(socket_base::reuse_address(true));
+	}
 #endif
 }
 
 // A UDP socket recreated on its own port (CMuleUDPSocket after a read error, Kad's Close() and
 // Open()) binds while the old socket's close still waits on its strand, and so does a listener
-// restored to its old port after a failed port change. An exclusive bind (Windows) or a BSD UDP
-// bind fails then, and a failed UDP bind leaves Kad and ed2k UDP down until a restart, so this
-// waits a little for the old socket to go.
+// restored to its old port after a failed port change. That bind fails without SO_REUSEADDR (every
+// UDP socket, and every socket on Windows), and a failed UDP bind leaves Kad and ed2k UDP down
+// until a restart, so this waits a little for the old socket to go.
 constexpr int kBindInUseAttempts = 20;
 constexpr std::chrono::milliseconds kBindInUseWait{ 10 };
 template <typename Socket, typename Endpoint>
@@ -2009,7 +2012,7 @@ private:
 		if (isV6 && !interfaceBound) {
 			throw system_error(error_code(boost::asio::error::no_such_device));
 		}
-		SetPortReuse(*this);
+		ClaimPort(*this);
 		BindWaitingForClosingSocket(*this, endpoint);
 	}
 
@@ -2545,7 +2548,7 @@ private:
 			// The plan always sets it for an IPv6 bind: the platform default differs (on for
 			// Windows, off for Linux), and the policy decides which families the socket serves.
 			m_socket->set_option(ip::v6_only(*plan.v6Only));
-			SetPortReuse(*m_socket);
+			ClaimPort(*m_socket);
 			SetReceiveBuffer();
 			error_code ec;
 			m_socket->non_blocking(true, ec);
@@ -2596,7 +2599,7 @@ private:
 			// idiom for "create without binding".
 			m_socket = new ip::udp::socket(s_io_service);
 			m_socket->open(endpoint.protocol());
-			SetPortReuse(*m_socket);
+			ClaimPort(*m_socket);
 			SetReceiveBuffer();
 			// Only DrainQueued() reads synchronously; the async reads work either way.
 			error_code ec;

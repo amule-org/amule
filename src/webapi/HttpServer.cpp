@@ -1451,11 +1451,27 @@ public:
 			m_error = ec.message();
 			return;
 		}
+#ifdef _WIN32
+		// Windows lets any later socket that sets SO_REUSEADDR, from any process, bind a port held
+		// with SO_REUSEADDR and take its connections, logins and tokens included. An exclusive bind
+		// refuses it, and fails itself on a port another program already holds that way.
+		BOOL exclusive = TRUE;
+		if (::setsockopt(m_acceptor.native_handle(),
+			    SOL_SOCKET,
+			    static_cast<int>(SO_EXCLUSIVEADDRUSE),
+			    reinterpret_cast<const char *>(&exclusive),
+			    sizeof(exclusive)) != 0) {
+			m_error = beast::error_code(::WSAGetLastError(), asio::error::get_system_category())
+					  .message();
+			return;
+		}
+#else
 		m_acceptor.set_option(asio::socket_base::reuse_address(true), ec);
 		if (ec) {
 			m_error = ec.message();
 			return;
 		}
+#endif
 		m_acceptor.bind(endpoint, ec);
 		if (ec) {
 			m_error = ec.message();

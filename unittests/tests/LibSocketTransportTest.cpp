@@ -1349,7 +1349,7 @@ TEST(LibSocketTransport, UdpBindWideningIsAnExplicitOptIn)
 
 // A UDP socket recreated on its own port (CMuleUDPSocket after a read error, Kad's Close() and
 // Open()) binds while the old socket's close still waits on its strand. It must come up anyway:
-// Windows refuses that bind while the old socket is open, so the bind waits for it to go.
+// no UDP bind shares a port held by the old socket, so the bind waits for it to go.
 TEST(LibSocketTransport, AUdpSocketRecreatedOnItsOwnPortComesUp)
 {
 	const uint16 port = FreeUdpPort();
@@ -1371,23 +1371,26 @@ TEST(LibSocketTransport, AUdpSocketRecreatedOnItsOwnPortComesUp)
 	ASSERT_TRUE(recreatedOk);
 }
 
-#ifdef __WINDOWS__
-// Winsock lets two sockets that both set SO_REUSEADDR share a port, even across processes, so a
-// second aMule would run on our ports and take part of the traffic. Ours bind exclusively.
-TEST(LibSocketTransport, ASecondUdpSocketCannotTakeABoundPort)
+// Another program that sets SO_REUSEADDR must not bind our UDP port: Windows, and Linux for UDP,
+// let it bind a port held with SO_REUSEADDR, and it then takes the datagrams.
+TEST(LibSocketTransport, AnotherProgramCannotBindOurUdpPort)
 {
 	const uint16 port = FreeUdpPort();
-	CLibUDPSocket *first = OpenLoopbackUdp(port);
-	CLibUDPSocket *second = OpenLoopbackUdp(port);
-	const bool firstOk = first->IsOk();
-	const bool secondOk = second->IsOk();
-	CloseUdp(second);
-	CloseUdp(first);
-	ASSERT_TRUE(firstOk);
-	ASSERT_FALSE(secondOk);
+	CLibUDPSocket *ours = OpenLoopbackUdp(port);
+	boost::asio::io_context io;
+	boost::asio::ip::udp::socket other(io);
+	other.open(boost::asio::ip::udp::v4());
+	other.set_option(boost::asio::socket_base::reuse_address(true));
+	boost::system::error_code ec;
+	other.bind({ boost::asio::ip::address_v4::loopback(), port }, ec);
+	const bool oursOk = ours->IsOk();
+	CloseUdp(ours);
+	ASSERT_TRUE(oursOk);
+	ASSERT_TRUE((bool)ec);
 }
 
-TEST(LibSocketTransport, ASecondListenerCannotTakeABoundPort)
+// The same for our TCP listener: Windows lets a later SO_REUSEADDR socket bind its port.
+TEST(LibSocketTransport, AnotherProgramCannotBindOurListenerPort)
 {
 	uint16 port = 0;
 	{
@@ -1398,18 +1401,20 @@ TEST(LibSocketTransport, ASecondListenerCannotTakeABoundPort)
 	amuleIPV4Address address;
 	address.Hostname(wxString("127.0.0.1"));
 	address.Service(port);
-	bool firstOk = false;
-	bool secondOk = false;
+	bool oursOk = false;
+	boost::system::error_code ec;
 	{
-		CLibSocketServer first(address, 0);
-		CLibSocketServer second(address, 0);
-		firstOk = first.IsOk();
-		secondOk = second.IsOk();
+		CLibSocketServer ours(address, 0);
+		oursOk = ours.IsOk();
+		boost::asio::io_context io;
+		boost::asio::ip::tcp::acceptor other(io);
+		other.open(boost::asio::ip::tcp::v4());
+		other.set_option(boost::asio::socket_base::reuse_address(true));
+		other.bind({ boost::asio::ip::address_v4::loopback(), port }, ec);
 	}
 	DrainSocketContexts();
-	ASSERT_TRUE(firstOk);
-	ASSERT_FALSE(secondOk);
+	ASSERT_TRUE(oursOk);
+	ASSERT_TRUE((bool)ec);
 }
-#endif
 
 // File_checked_for_headers
