@@ -262,6 +262,7 @@ PHASES=(
 	50-proxy-auth.sh
 	51-file-patch-validation.sh
 	52-category-folder-shares.sh
+	53-downloads-category-filter.sh
 	99-peer-fixture-teardown.sh
 )
 
