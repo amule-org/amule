@@ -87,10 +87,10 @@ constexpr uint64_t kKeepAliveMs = 15000;
 // Peer PINGs reset the idle timer, so it alone cannot reclaim a slot.
 constexpr uint64_t kStreamOfferTimeoutMs = 20000; // From the first datagram to the proven stream.
 constexpr uint64_t kClosedStreamLingerMs = 10000; // From our FIN or reset to the peer's.
-// A dial resends its last long-header datagram every 250 ms, up to 12 times after each one ngtcp2
-// writes, as eMuleAI and eMuleQt do. As eMuleQt, it stops at the first datagram from the peer. The
-// first Initial can reach the peer's NAT before the peer's punch opens it, and ngtcp2's own
-// retransmit waits about 1 s.
+// A dial resends its last long-header datagram every 250 ms, as eMuleAI and eMuleQt do, and up to
+// 12 times after each one ngtcp2 writes, as eMuleAI does. As eMuleQt, it stops at the first
+// datagram from the peer. The first Initial can reach the peer's NAT before the peer's punch opens
+// it, and ngtcp2's own retransmit waits about 1 s.
 constexpr uint64_t kHandshakeResendMs = 250;
 constexpr int kHandshakeResendMax = 12;
 // A client repeats its Initial with the token until its own handshake timeout.

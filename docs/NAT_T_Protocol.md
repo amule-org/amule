@@ -251,9 +251,9 @@ which RFC 9001 section 8.4 forbids in QUIC, so the ClientHello's
 `legacy_session_id` is empty. aMule's congestion control is BBR, as in eMuleAI
 and eMuleQt.
 
-A dial sends its last handshake datagram again every 250 ms, up to 12 times
-after each one the QUIC library writes, as eMuleAI and eMuleQt do. As in
-eMuleQt, it stops at the first datagram from the peer. Its first Initial can
+A dial sends its last handshake datagram again every 250 ms, as eMuleAI and
+eMuleQt do, and up to 12 times after each one the QUIC library writes, as
+eMuleAI does. As in eMuleQt, it stops at the first datagram from the peer. Its first Initial can
 reach the peer's NAT before the peer's punch opens it, and QUIC's own
 retransmit waits about 1 s. When aMule ends its stream, it sends a FIN and
 closes the connection as soon as the peer has acknowledged all it sent, or
