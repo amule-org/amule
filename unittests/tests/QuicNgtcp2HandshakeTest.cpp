@@ -1292,6 +1292,57 @@ TEST(QuicNgtcp2Handshake, CloseFlushesQueuedDataBeforeEndingTheStreamCleanly)
 	ASSERT_TRUE(client.Received() == payload);
 }
 
+// eMuleAI never answers our FIN. Once the peer has acknowledged all we sent, the connection ends
+// with a CONNECTION_CLOSE instead of holding its slot for the whole linger.
+TEST(QuicNgtcp2Handshake, AClosedStreamEndsTheConnectionOnceThePeerAcknowledgesIt)
+{
+	CQuicEphemeralCredentials credentials;
+	ForeignSession session;
+	ForeignVerifier verifier;
+	CQuicTlsPolicy policy{ &credentials };
+
+	uint64_t nowMs = 0; // see the clock comment in AcceptedStreamHandsOffToARealTransport...
+	auto sink = std::make_shared<CollectingSink>();
+	auto engine = CreateProductionQuicNgtcp2Engine();
+	CQuicNgtcp2Factory factory(policy, sink, engine, kTestServerIdentity, [&nowMs] { return nowMs; });
+	AcceptingAcceptor acceptor;
+	factory.SetAcceptor(&acceptor);
+
+	CTestQuicClient client;
+	ASSERT_TRUE(client.Init());
+
+	std::unique_ptr<IQuicConnection> connection;
+	ASSERT_TRUE(DriveHandshake(client, factory, *sink, connection, nowMs));
+	ASSERT_TRUE(ExchangeEaqn1Proof(client, connection, *sink, nowMs));
+	ASSERT_TRUE(acceptor.accepted != nullptr);
+
+	const std::vector<uint8_t> payload{ 'd', 'o', 'n', 'e' };
+	ASSERT_EQUALS(static_cast<uint32_t>(payload.size()),
+		acceptor.accepted->Write(payload.data(), static_cast<uint32_t>(payload.size())));
+	acceptor.accepted->Close();
+
+	// The client reads and acknowledges everything, and never sends a FIN of its own. Its read of
+	// the CONNECTION_CLOSE fails by design (draining), so these reads are not asserted.
+	const uint64_t closedAtMs = nowMs;
+	for (int round = 0; round < 20 && !connection->IsClosed(); ++round, nowMs += 30) {
+		for (const auto &datagram : sink->sent) {
+			client.Receive(datagram, nowMs);
+		}
+		sink->sent.clear();
+		for (const auto &datagram : client.Pump(nowMs)) {
+			connection->ProcessDatagram(datagram.data(), datagram.size(), nowMs);
+		}
+		connection->Tick(nowMs);
+	}
+	ASSERT_TRUE(connection->IsClosed());
+	ASSERT_TRUE(nowMs - closedAtMs < 1000);
+	for (const auto &datagram : sink->sent) {
+		client.Receive(datagram, nowMs);
+	}
+	ASSERT_TRUE(client.Received() == payload);
+	ASSERT_TRUE(client.Draining());
+}
+
 // A single prior write still unacknowledged must not abort the stream over a second write
 // ngtcp2 can split across many packets: only the current packet's worth of room matters, not
 // the whole offered chunk against the remaining budget. Proves a large
@@ -1905,6 +1956,68 @@ bool IsRetryPacket(const std::vector<uint8_t> &datagram)
 bool IsInitialPacket(const std::vector<uint8_t> &datagram)
 {
 	return !datagram.empty() && (datagram[0] & 0xF0) == 0xC0;
+}
+
+// As eMuleAI and eMuleQt: a dial resends its first flight every 250 ms until it hears the peer, so
+// an Initial that hit the peer's still-closed NAT does not wait for ngtcp2's own 1 s retransmit.
+TEST(QuicNgtcp2Handshake, ADialResendsItsFirstFlightUntilItHearsThePeer)
+{
+	uint64_t nowMs = 0;
+	CQuicTlsPolicy clientPolicy{ nullptr };
+	auto clientSink = std::make_shared<CollectingSink>();
+	auto clientEngine = CreateProductionQuicNgtcp2Engine();
+	std::unique_ptr<IStreamTransport> handedOff;
+	CQuicNgtcp2Factory clientFactory(
+		clientPolicy,
+		clientSink,
+		clientEngine,
+		kTestClientIdentity,
+		[&nowMs] { return nowMs; },
+		[&](CUpDownClient *, std::unique_ptr<IStreamTransport> transport) {
+			auto *raw = static_cast<CQuicSocketTransport *>(transport.get());
+			handedOff = std::move(transport);
+			return raw;
+		});
+	auto *owner = reinterpret_cast<CUpDownClient *>(static_cast<uintptr_t>(1));
+	std::unique_ptr<IQuicConnection> dial =
+		clientFactory.CreateOutboundForClient(kPeer, 4672, kTestServerIdentity, nowMs, owner);
+	ASSERT_TRUE(dial != nullptr);
+	dial->Tick(nowMs);
+	ASSERT_EQUALS(1u, clientSink->sent.size());
+	const std::vector<uint8_t> first = clientSink->sent.front();
+	ASSERT_TRUE(IsInitialPacket(first));
+	clientSink->sent.clear();
+
+	// The first Initial is lost. Before ngtcp2's own retransmit (about 1 s), the same bytes go
+	// out again at 250, 500 and 750 ms.
+	for (nowMs = 10; nowMs < 900; nowMs += 10) {
+		ASSERT_TRUE(dial->NextExpiryMs() <= (nowMs / 250 + 1) * 250);
+		dial->Tick(nowMs);
+	}
+	ASSERT_EQUALS(3u, clientSink->sent.size());
+	for (const auto &datagram : clientSink->sent) {
+		ASSERT_TRUE(datagram == first);
+	}
+	clientSink->sent.clear();
+
+	// The last copy gets through, and the peer's answer stops the resends; the handshake goes on.
+	CTestOwnStreamServer server;
+	ASSERT_TRUE(server.Accept(first, nowMs));
+	for (const auto &datagram : server.Pump(nowMs)) {
+		ASSERT_TRUE(dial->ProcessDatagram(datagram.data(), datagram.size(), nowMs));
+	}
+	for (int round = 0; round < 100 && !server.HandshakeDone(); ++round, nowMs += 10) {
+		dial->Tick(nowMs);
+		for (const auto &datagram : clientSink->sent) {
+			ASSERT_FALSE(datagram == first);
+			ASSERT_TRUE(server.Receive(datagram, nowMs));
+		}
+		clientSink->sent.clear();
+		for (const auto &datagram : server.Pump(nowMs)) {
+			ASSERT_TRUE(dial->ProcessDatagram(datagram.data(), datagram.size(), nowMs));
+		}
+	}
+	ASSERT_TRUE(server.HandshakeDone());
 }
 
 //! A real dialler and a real server, each behind its own CQuicContext as in CClientUDPSocket.
