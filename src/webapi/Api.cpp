@@ -3869,6 +3869,11 @@ CHttpServer::Response CApiDispatcher::HandleDownloads(const CHttpServer::Request
 		Completed,
 	};
 	DownloadsFilter filter = DownloadsFilter::Active;
+	// `?category_index=` narrows the list to one category, named like the key every download
+	// reports, as `status` is. 0 is the default category, not "all": leave the parameter out for
+	// that. An index no category has gives an empty list, like any filter that matches nothing.
+	bool by_category = false;
+	std::uint32_t category = 0;
 	{
 		std::string query;
 		const std::size_t q = req.target.find('?');
@@ -3893,6 +3898,13 @@ CHttpServer::Response CApiDispatcher::HandleDownloads(const CHttpServer::Request
 				return ErrorResponse(
 					400, "bad_request", "`status` must be one of active, all, completed");
 			}
+		}
+		std::uint64_t wanted = 0;
+		if (auto err = ParseUintParam(qmap, "category_index", 0, 255, wanted))
+			return *err;
+		if (qmap.count("category_index")) {
+			by_category = true;
+			category = static_cast<std::uint32_t>(wanted);
 		}
 	}
 
@@ -3924,12 +3936,14 @@ CHttpServer::Response CApiDispatcher::HandleDownloads(const CHttpServer::Request
 	// Pointers into the live map rather than copies; see HandleSharedList.
 	CHttpServer::Response resp;
 	// Named captures; see HandleSharedList.
-	m_state.WithFiles([&resp, &params, filter](const webapi::FileMap &files) {
+	m_state.WithFiles([&resp, &params, filter, by_category, category](const webapi::FileMap &files) {
 		std::vector<const webapi::FileSnapshot *> ptrs;
 		ptrs.reserve(files.size());
 		for (const auto &entry : files) {
 			const webapi::FileSnapshot &d = entry.second;
 			if (!d.is_downloading)
+				continue;
+			if (by_category && d.download.category != category)
 				continue;
 			const bool done = d.download.status == "completed";
 			if (filter == DownloadsFilter::Active && done)
