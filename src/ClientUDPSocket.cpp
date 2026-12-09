@@ -689,6 +689,11 @@ CClientUDPSocket::CClientUDPSocket(const amuleIPV4Address &address, const CProxy
 		       theApp->listensocket->AdmitInbound(EStreamTransport::QUIC, address, port, true) ==
 			       EStreamAdmission::Admit;
 	});
+	m_quicFactory->SetInboundVouch([this](const CNetworkAddress &address, uint16_t port) {
+		const auto vouch = m_keyFrames.InboundVouch(
+			address.ToIPv4NetworkOrderOrZero(), port, ::GetTickCount64());
+		return CQuicNgtcp2Factory::SInboundVouch{ vouch.hash, vouch.conflicted };
+	});
 	m_quic.SetMoveObserver([this](const CNetworkAddress &address,
 				       uint16_t oldPort,
 				       uint16_t newPort,

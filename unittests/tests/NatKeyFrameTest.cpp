@@ -322,6 +322,22 @@ TEST(NatKeyFrame, AMovedPortMatchesOnlyWhenItsIpHasOneExpectation)
 	ASSERT_FALSE(expected.IsExpectedAllowingMovedPort(1, 3, 1002));
 }
 
+// What an accepted QUIC connection binds to: the hash a rendezvous vouched for, or a conflict.
+TEST(NatKeyFrame, AVouchIsTheRendezvousHashOrAConflict)
+{
+	CExpectedPeers expected(8, 1000);
+	ASSERT_FALSE(expected.VouchAllowingMovedPort(1, 1, 0).hash.has_value());
+	expected.Expect(1, 1, 0, MakeHash(5));
+	const auto moved = expected.VouchAllowingMovedPort(1, 2, 1);
+	ASSERT_TRUE(moved.hash.has_value() && *moved.hash == MakeHash(5));
+	ASSERT_FALSE(moved.conflicted);
+	expected.Expect(1, 1, 2, MakeHash(6));
+	const auto conflict = expected.VouchAllowingMovedPort(1, 1, 3);
+	ASSERT_TRUE(conflict.conflicted);
+	ASSERT_FALSE(conflict.hash.has_value());
+	ASSERT_FALSE(expected.VouchAllowingMovedPort(1, 1, 1003).conflicted);
+}
+
 TEST(NatKeyFrame, AnExpectationLapses)
 {
 	CExpectedPeers expected(8, 1000);
@@ -444,6 +460,19 @@ TEST(NatKeyFrame, AKeyFrameFromAnExpectedEndpointObfuscatesOurReplies)
 	ASSERT_TRUE(rig.service.OnKeyFrame(hash.data(), hash.size(), 1, 1, 1) == KeyFrameResult::Learned);
 	rig.service.SendDatagram(kShortHeader, sizeof(kShortHeader), 1, 1, 2);
 	ASSERT_TRUE(*rig.datagramKeys.back() == hash);
+}
+
+TEST(NatKeyFrame, AnInboundVouchIsNeverAKeyFramesHash)
+{
+	Rig rig;
+	rig.service.ExpectPeer(1, 1, 0);
+	const Hash announced = MakeHash(7);
+	ASSERT_TRUE(rig.service.OnKeyFrame(announced.data(), announced.size(), 1, 1, 1) ==
+		    KeyFrameResult::Learned);
+	ASSERT_FALSE(rig.service.InboundVouch(1, 1, 2).hash.has_value());
+	rig.service.ExpectPeer(1, 1, 3, MakeHash(5));
+	const auto vouch = rig.service.InboundVouch(1, 1, 4);
+	ASSERT_TRUE(vouch.hash.has_value() && *vouch.hash == MakeHash(5));
 }
 
 TEST(NatKeyFrame, VouchedRendezvousHashSurvivesConflictingDialledAndAnnouncedHashes)

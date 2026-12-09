@@ -399,6 +399,19 @@ public:
 		return FindAllowingMovedPort(ip, port, nowMs) != nullptr;
 	}
 
+	//! What the rendezvous vouched for an endpoint: a hash, nothing, or two vouchers that disagreed.
+	struct SVouch
+	{
+		std::optional<Hash> hash;
+		bool conflicted = false;
+	};
+	//! The port matched as in IsExpectedAllowingMovedPort().
+	SVouch VouchAllowingMovedPort(std::uint32_t ip, std::uint16_t port, std::uint64_t nowMs) const
+	{
+		const Entry *entry = FindAllowingMovedPort(ip, port, nowMs);
+		return entry != nullptr ? SVouch{ entry->vouchedHash, entry->conflicted } : SVouch{};
+	}
+
 	//! As VouchedHash(), with the port matched as in IsExpectedAllowingMovedPort().
 	std::optional<Hash> VouchedHashAllowingMovedPort(
 		std::uint32_t ip, std::uint16_t port, std::uint64_t nowMs) const
@@ -653,6 +666,12 @@ public:
 	bool IsExpectedPeer(std::uint32_t ip, std::uint16_t port, std::uint64_t nowMs) const
 	{
 		return m_expected.IsExpectedAllowingMovedPort(ip, port, nowMs);
+	}
+
+	//! The peer a rendezvous vouched for behind an inbound QUIC Initial; never a key frame's hash.
+	CExpectedPeers::SVouch InboundVouch(std::uint32_t ip, std::uint16_t port, std::uint64_t nowMs) const
+	{
+		return m_expected.VouchAllowingMovedPort(ip, port, nowMs);
 	}
 
 	//! A QUIC connection followed its peer to a new port: datagrams there use the same key.
