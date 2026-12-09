@@ -1593,13 +1593,13 @@ void CSharedFileList::ClearSharedDirCaches()
 
 size_t CSharedFileList::RemoveFilesInDirectory(const CPath &directory)
 {
-	// The key shape NotifyDirRemoved() matches on, but only the files that sit directly in the
-	// folder: a subfolder may be shared by another root.
-	wxString prefix = NormalizePathKey(directory.GetRaw());
+	// Built as JoinPaths() builds the keys, every trailing separator replaced by the native one:
+	// a category folder from the config or the local dialog can end in "//", or in "/" on
+	// Windows. Only the files that sit directly in the folder: a subfolder may be shared by
+	// another root.
 	const wxString sep(wxFileName::GetPathSeparator());
-	if (!prefix.EndsWith(sep)) {
-		prefix += sep;
-	}
+	const wxString prefix =
+		NormalizePathKey(StripSeparators(directory.GetRaw(), wxString::trailing)) + sep;
 
 	std::vector<CKnownFile *> victims;
 	{
