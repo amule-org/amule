@@ -90,8 +90,9 @@
 CEncryptedDatagramSocket::CEncryptedDatagramSocket(amuleIPV4Address &address,
 	muleSocketFlags flags,
 	const CProxyData *proxyData,
-	CMuleUDPSocket *handler)
-: CDatagramSocketProxy(address, flags, proxyData, handler)
+	CMuleUDPSocket *handler,
+	bool allowIPv6Widening)
+: CDatagramSocketProxy(address, flags, proxyData, handler, allowIPv6Widening)
 {
 }
 

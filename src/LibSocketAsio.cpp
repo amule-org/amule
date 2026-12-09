@@ -2215,11 +2215,13 @@ public:
 	CAsioUDPSocketImpl(const amuleIPV4Address &address,
 		int /* flags */,
 		CLibUDPSocket *libSocket,
-		CMuleUDPSocket *muleSocket)
+		CMuleUDPSocket *muleSocket,
+		bool allowIPv6Widening)
 	: m_libSocket(libSocket)
 	, m_muleSocket(muleSocket)
 	, m_strand(s_io_service)
 	, m_address(address)
+	, m_allowIPv6Widening(allowIPv6Widening)
 	{
 		m_socket = NULL;
 		m_readBuffer = new char[CMuleUDPSocket::UDP_BUFFER_SIZE];
@@ -2483,14 +2485,15 @@ private:
 
 	// Other functions
 
-	// Returns false when the caller must take the IPv4 path on m_address: widening is not allowed
-	// for the wildcard, the policy keeps it on IPv4, or the IPv6 socket could not be set up. The
-	// caller nulls m_socket before calling and the failure path closes and nulls it again, so
-	// m_socket is null on every false return. Mirrors
+	// Returns false when the caller must take the IPv4 path on m_address: the socket opted out
+	// of widening, widening is not allowed for the wildcard, the policy keeps it on IPv4, or
+	// the IPv6 socket could not be set up. The caller nulls m_socket before calling and the
+	// failure path closes and nulls it again, so m_socket is null on every false return. Mirrors
 	// CAsioSocketServerImpl::OpenAndBindIPv6FromPolicy.
 	bool OpenAndBindIPv6FromPolicy()
 	{
-		if (!s_listenerWidening && m_address.GetEndpoint().address().is_unspecified()) {
+		if (!m_allowIPv6Widening ||
+			(!s_listenerWidening && m_address.GetEndpoint().address().is_unspecified())) {
 			return false;
 		}
 		const AddressFamilyPolicy::UdpBind plan = AddressFamilyPolicy::UdpBindFor(
@@ -2647,6 +2650,8 @@ private:
 	std::atomic<bool> m_destroying; // set once Destroy() has been called
 	io_context::strand m_strand;    // handle synchronisation in io_service thread pool
 	amuleIPV4Address m_address;
+	// Per-socket opt-in to the dual-stack bind; false keeps every bind on the requested family.
+	bool m_allowIPv6Widening;
 
 	// A limit, not an allocation: room for a burst while the reader is busy. The kernel drops
 	// what does not fit, and uTP halves its window for every loss. Windows defaults to 64 KB.
@@ -2669,13 +2674,14 @@ private:
 
 /** Library UDP socket wrapper */
 
-CLibUDPSocket::CLibUDPSocket(amuleIPV4Address &address, int flags, CMuleUDPSocket *handler)
+CLibUDPSocket::CLibUDPSocket(
+	amuleIPV4Address &address, int flags, CMuleUDPSocket *handler, bool allowIPv6Widening)
 {
 	wxASSERT(handler);
 	// make_shared must run to completion (so a shared_ptr exists to manage the object) before
 	// Init() -- Init triggers async_receive_from whose completion handler captures
 	// shared_from_this(), and that requires a managing shared_ptr to already be in place.
-	m_aSocket = std::make_shared<CAsioUDPSocketImpl>(address, flags, this, handler);
+	m_aSocket = std::make_shared<CAsioUDPSocketImpl>(address, flags, this, handler, allowIPv6Widening);
 	m_aSocket->Init();
 }
 

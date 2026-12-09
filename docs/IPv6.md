@@ -7,22 +7,25 @@ address at login and receiving IPv6 sources, is in
 
 ## Listener and outbound dials
 
-`AddressFamilies` selects the ed2k TCP listener: `1`, the default, is a dual-stack listener, and
-`0` is IPv4 only. It is in the Connection preferences tab (aMule, amulegui and the Web UI), in
-amuleapi as `connection.ip_versions`, or in `amule.conf`, and it takes effect only after a
-restart. When the host cannot open an IPv6 socket, the listener falls back to IPv4 and the log
-says so.
+`AddressFamilies` selects the ed2k TCP listener and the client UDP socket: `1`, the default, makes
+both dual-stack, and `0` keeps them on IPv4. It is in the Connection preferences tab (aMule,
+amulegui and the Web UI), in amuleapi as `connection.ip_versions`, or in `amule.conf`, and it takes
+effect only after a restart. When the host cannot open an IPv6 socket, both fall back to IPv4: the
+log says so for the listener, and the network summary shows the address each socket is bound to.
+For now the client UDP socket drops datagrams from IPv6 peers, and the server UDP socket stays on
+IPv4, since ed2k servers are IPv4 only.
 
 With `1`, aMule also dials native IPv6 peers. That includes Kad sources that are firewalled on
 IPv4 and publish an IPv6 address (eMuleAI's `ip6` tag), when we are firewalled too.
 
 "Bind local address to IP" (`Address` in `amule.conf`) set to an IPv4 address keeps aMule on IPv4
-whatever `AddressFamilies` says: the listener stays on that address, and aMule neither dials IPv6
-peers nor takes IPv6-only sources. While an address is set, the IPv6 choices in the Connection tab
-and the Web UI are disabled under a note that says why, and the log says so at startup. The setting
-takes an IPv4 address or a host name: the preferences and amuleapi refuse an IPv6 address. One set
-in `amule.conf` is ignored, and aMule listens on all IPv4 addresses without IPv6. To keep IPv6 and
-still pin aMule to one network, such as a VPN, use "Bind to network interface" instead.
+whatever `AddressFamilies` says: the listener and the UDP sockets stay on that address, and aMule
+neither dials IPv6 peers nor takes IPv6-only sources. While an address is set, the IPv6 choices in
+the Connection tab and the Web UI are disabled under a note that says why, and the log says so at
+startup. The setting takes an IPv4 address or a host name: the preferences and amuleapi refuse an
+IPv6 address. One set in `amule.conf` is ignored, and aMule listens on all IPv4 addresses without
+IPv6. To keep IPv6 and still pin aMule to one network, such as a VPN, use "Bind to network
+interface" instead.
 
 ## Advertising our address to peers
 

@@ -632,7 +632,9 @@ private:
 #endif
 
 CClientUDPSocket::CClientUDPSocket(const amuleIPV4Address &address, const CProxyData *ProxyData)
-: CMuleUDPSocket("Client UDP-Socket", ID_CLIENTUDPSOCKET_EVENT, address, ProxyData)
+// Explicit opt-in: Kad sends through this socket (CKademliaUDPListener::SendPacket calls
+// TrySendPacket on it), so it must keep widening under the dual-stack family policy.
+: CMuleUDPSocket("Client UDP-Socket", ID_CLIENTUDPSOCKET_EVENT, address, ProxyData, true)
 #ifdef AMULE_UTP_TRANSPORT
 , m_utp(CreateUtpLibrary(), *this)
 #endif
