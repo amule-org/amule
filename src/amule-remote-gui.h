@@ -560,9 +560,14 @@ public:
 	// non-blocking thing RequestReload() exists to provide.
 	void RequestReload() { Reload(); }
 
+	// Remote-side no-op for the daemon's narrow category folder update. Preferences.cpp is
+	// built into the GUI too and calls this; amuled applies the change itself when the category
+	// goes out over EC, and a Reload() here would make it walk every shared folder anyway.
+	void RequestFolderUpdate(const CPath & /* added */, const CPath & /* removed */) {}
+
 	// Always false on the remote side: there is no local walk to owe. When a category change
-	// reaches CPreferencesRem it goes out over EC, and amuled schedules its own reload; the
-	// GUI must not also run or announce one.
+	// reaches CPreferencesRem it goes out over EC, and amuled applies the change itself; the
+	// GUI must not also run or announce a reload.
 	bool IsReloadPending() const { return false; }
 
 	// Remote-side no-op. The actual watcher lives on amuled and is driven there

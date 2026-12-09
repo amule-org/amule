@@ -2394,14 +2394,16 @@ void CPreferences::RemoveCat(size_t index)
 	if (index < m_CatList.size()) {
 		CatList::iterator it = m_CatList.begin() + index;
 
+		const CPath removedPath = (*it)->path;
+
 		delete *it;
 
 		m_CatList.erase(it);
 
-		// Remove the category directory from shares. Scheduled, not inline: this is reached
-		// from the EC_OP_DELETE_CATEGORY handler as well as the GUI, and an inline walk there
-		// blocks the whole EC lane.
-		theApp->sharedfiles->RequestReload();
+		// Remove the category directory from shares, unless something else shares it. Scheduled,
+		// not inline: this is reached from the EC_OP_DELETE_CATEGORY handler as well as the GUI,
+		// and an inline walk there blocks the whole EC lane.
+		theApp->sharedfiles->RequestFolderUpdate(CPath(), removedPath);
 	}
 }
 
@@ -2468,11 +2470,20 @@ bool CPreferences::UpdateCategory(
 		ret = false;
 		// keep path as it was
 	} else if (category->path != path) {
-		// Path changed: reload shared files, adding files in the new path and removing those
-		// from the old. Scheduled for the same reason as the removal above --
+		// Path changed: add files in the new path and remove those from the old, unless
+		// something else shares it. Scheduled for the same reason as the removal above --
 		// EC_OP_UPDATE_CATEGORY reaches here through CEC_Category_Tag::Apply.
+		const CPath oldPath = category->path;
 		category->path = path;
-		theApp->sharedfiles->RequestReload();
+		if (cat == 0) {
+			// The default category is not one of the folders the full walk reads (that is the
+			// incoming folder), so it is left to a full reload, as before.
+			AddDebugLogLineN(logKnownFiles,
+				"Full reload of the shared files: the default category's folder changed");
+			theApp->sharedfiles->RequestReload();
+		} else {
+			theApp->sharedfiles->RequestFolderUpdate(path, oldPath);
+		}
 	}
 	category->title = name;
 	category->comment = comment;

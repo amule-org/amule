@@ -2348,6 +2348,8 @@ Browse a friend's shared files. The friend-addressed twin of [`POST /api/v1/clie
 
 amuled's category system lets users tag downloads with one of N user-defined buckets (separate save directory, separate priority, separate color). Category 0 is the default "Uncategorized" and cannot be deleted.
 
+A category's folder is shared. Creating a category, changing its `save_path` and deleting it therefore change what amuled shares: the files of the new folder are shared, and the files of the old folder stop being shared unless something else still shares that folder (another category, the incoming folder or a shared folder). amuled applies this to those two folders on its next processing tick, so the reply does not wait for it. Some changes read every shared folder again instead, as [`POST /shared_reload`](#post-apiv1shared_reload) does, such as a change to the default category's folder. The files show up in [`GET /shared`](#get-apiv1shared) once they are hashed, as for any new shared file.
+
 #### `GET /api/v1/categories`
 
 **Auth:** `GUEST`
