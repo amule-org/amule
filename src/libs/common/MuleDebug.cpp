@@ -50,6 +50,7 @@
 #include <climits>    // Needed for PATH_MAX in GetRunningBinaryPath
 #endif
 #ifdef __FreeBSD__
+#include <dlfcn.h>      // Needed for dladdr in AsGlibcSymbolLine
 #include <sys/sysctl.h> // Needed for KERN_PROC_PATHNAME in GetRunningBinaryPath
 #endif
 
@@ -512,6 +513,18 @@ static wxString AsGlibcSymbolLine(const wxString &line, const void *frame)
 		symbol.clear();
 		offset.clear();
 	}
+	// In a PIE libexecinfo also looks up other objects' frames in this binary's symbol table, and its
+	// offsets into this binary include the load base. dladdr() names a frame as glibc does, and this
+	// binary's frames get their offset into it.
+	const char *pc = static_cast<const char *>(frame);
+	Dl_info info;
+	if (s_pie_base != 0 && dladdr(pc - 1, &info) != 0) {
+		const bool named =
+			info.dli_sname != nullptr && info.dli_fbase != reinterpret_cast<void *>(s_pie_base);
+		symbol = named ? info.dli_sname : "";
+		const char *from = static_cast<const char *>(named ? info.dli_saddr : info.dli_fbase);
+		offset = CFormat("+0x%lx") % static_cast<unsigned long>(pc - from);
+	}
 	result << "(" << symbol << offset << ") ["
 	       << wxString(CFormat("0x%lx") % static_cast<unsigned long>(reinterpret_cast<uintptr_t>(frame)))
 	       << "]";
@@ -544,6 +557,7 @@ wxString get_backtrace(unsigned n)
 	}
 
 #ifdef __FreeBSD__
+	init_pie_base();
 	// libexecinfo names a frame by the address it is given.
 	bt_strings = backtrace_symbols(callSite.data(), num_entries);
 #else
@@ -617,19 +631,12 @@ wxString get_backtrace(unsigned n)
 #ifdef __FreeBSD__
 	// Without a symbol table libexecinfo names a frame after the nearest exported symbol, however
 	// far. Frame 0 is this function, which aMule does not export: when it is misnamed, so is every
-	// frame of this binary, and those are left to bfd or addr2line. In a PIE its offsets include
-	// the load base, so this binary's frames get their offset into it, as glibc gives them.
-	init_pie_base();
-	if (num_entries > 0 && (s_pie_base != 0 || !rawline[0].Contains("<_Z13get_backtracej"))) {
+	// frame of this binary, and those are left to bfd or addr2line. A PIE's are already unnamed.
+	if (s_pie_base == 0 && num_entries > 0 && !rawline[0].Contains("<_Z13get_backtracej")) {
 		for (int i = 0; i < num_entries; ++i) {
-			if (libname[i] != libname[0]) {
-				continue;
-			}
-			funcname[i].clear();
-			offset[i].clear();
-			if (s_pie_base != 0) {
-				const auto intoBinary = reinterpret_cast<intptr_t>(bt_array[i]) - s_pie_base;
-				offset[i] = CFormat("+0x%lx") % static_cast<unsigned long>(intoBinary);
+			if (libname[i] == libname[0]) {
+				funcname[i].clear();
+				offset[i].clear();
 			}
 		}
 	}
