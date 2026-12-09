@@ -54,6 +54,7 @@
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/ip/tcp.hpp>
 #include <boost/asio/ip/udp.hpp>
+#include <boost/asio/ip/v6_only.hpp> // Needed for the dual-stack probe below
 #include "WarningsPop.h"
 #endif
 
@@ -1122,11 +1123,11 @@ uint16 FreeUdpPort()
 }
 
 //! A UDP socket on loopback. Its handler is never called: these tests count notifications.
-CLibUDPSocket *OpenLoopbackUdp(uint16 port)
+CLibUDPSocket *OpenLoopbackUdp(uint16 port, const wxString &host = "127.0.0.1")
 {
 	alignas(std::max_align_t) static char handler[1];
 	amuleIPV4Address address;
-	address.Hostname(wxString("127.0.0.1"));
+	address.Hostname(host);
 	address.Service(port);
 	return new CLibUDPSocket(address, 0, reinterpret_cast<CMuleUDPSocket *>(handler));
 }
@@ -1190,5 +1191,113 @@ TEST(LibSocketTransport, UdpSocketAsksForMoreReceiveBufferThanTheSystemDefault)
 	ASSERT_TRUE(socket->GetReceiveBufferBytes() > systemDefault.value());
 	CloseUdp(socket);
 }
+
+#ifdef ENABLE_IPV6
+// Drives the socket class itself, not just the plan: AddressFamilyPolicyTest hand-builds the
+// mapped endpoint, so a regression in CreateSocket() or DispatchSendTo() would stay green on
+// Linux, which accepts the raw form. This test sends through the class and reads the reply.
+TEST(LibSocketTransport, DualStackUdpReachesAnIPv4PeerAndReadsThePlainIPv4Reply)
+{
+	// The widening the dual-stack bind needs; listener widening defaults to allowed.
+	CScopedFamilies families(AddressFamilyPolicy::Families::DualStack);
+
+	// A plain IPv4 peer on loopback that answers every datagram.
+	boost::asio::io_context io;
+	boost::asio::ip::udp::socket peer(io, { boost::asio::ip::address_v4::loopback(), 0 });
+	boost::system::error_code ec;
+	peer.non_blocking(true, ec);
+	ASSERT_FALSE((bool)ec);
+	const uint16 peerPort = peer.local_endpoint().port();
+
+	// Environment gate, as the tests above do: a host that cannot bind [::] as a dual-stack
+	// socket cannot exercise the mapped path. Probed with a raw socket so that a production
+	// regression still fails the BoundHost() assert below instead of skipping. The probe must
+	// clear IPV6_V6ONLY before the bind, as the production widened bind does: a host that
+	// defaults v6 sockets to IPv6-only would otherwise pass the gate on an IPv6-only [::]
+	// bind while the real socket below falls back to IPv4.
+	{
+		boost::asio::io_context probeIo;
+		boost::asio::ip::udp::socket probe(probeIo);
+		boost::system::error_code probeEc;
+		probe.open(boost::asio::ip::udp::v6(), probeEc);
+		if (!probeEc) {
+			boost::asio::ip::v6_only dualStack(false);
+			probe.set_option(dualStack, probeEc);
+		}
+		if (!probeEc) {
+			probe.bind(boost::asio::ip::udp::endpoint(boost::asio::ip::address_v6::any(), 0),
+				probeEc);
+		}
+		if (probeEc) {
+			return;
+		}
+	}
+
+	// The IPv4 wildcard under the dual-stack policy: the socket binds [::] and must present
+	// IPv4 destinations in mapped form. The probe above cleared the environment, so a socket
+	// that fails to come up is a regression to report, not a case to skip.
+	CLibUDPSocket *socket = OpenLoopbackUdp(FreeUdpPort(), "0.0.0.0");
+	ASSERT_TRUE(socket->IsOk());
+	ASSERT_TRUE(socket->BoundHost() == wxString("[::]"));
+
+	// Socket -> peer: the mapped destination reaches the IPv4 peer as plain IPv4.
+	amuleIPV4Address target;
+	target.Hostname(wxString("127.0.0.1"));
+	target.Service(peerPort);
+	const char payload[] = "dualstack";
+	ASSERT_EQUALS((uint32)(sizeof(payload) - 1), socket->SendTo(target, payload, sizeof(payload) - 1));
+
+	char received[sizeof(payload)];
+	boost::asio::ip::udp::endpoint from;
+	bool delivered = false;
+	size_t readAtPeer = 0;
+	for (int attempt = 0; attempt < 200 && !delivered; ++attempt) {
+		// restart() first: a stopped context makes poll() a no-op, as in the tests above.
+		s_io_service.restart();
+		s_io_service.poll();
+		const size_t read = peer.receive_from(boost::asio::buffer(received), from, 0, ec);
+		if (!ec) {
+			delivered = true;
+			readAtPeer = read;
+		} else if (ec != boost::asio::error::would_block) {
+			break;
+		}
+		if (!delivered) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(5));
+		}
+	}
+	ASSERT_TRUE(delivered);
+	ASSERT_EQUALS(sizeof(payload) - 1, readAtPeer);
+	ASSERT_EQUALS(0, memcmp(received, payload, sizeof(payload) - 1));
+
+	// Peer -> socket: the reply comes back over IPv4, and the source reads as a plain IPv4
+	// address, not a v4-mapped one. Echo only the payload bytes: received carries the NUL too.
+	peer.send_to(boost::asio::buffer(received, sizeof(payload) - 1),
+		boost::asio::ip::udp::endpoint(boost::asio::ip::make_address_v4("127.0.0.1"), from.port()),
+		0,
+		ec);
+	ASSERT_FALSE((bool)ec);
+
+	bool queued = false;
+	for (int attempt = 0; attempt < 200 && !queued; ++attempt) {
+		s_io_service.restart();
+		s_io_service.poll();
+		queued = socket->HasQueuedDatagram();
+		if (!queued) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(5));
+		}
+	}
+
+	CNetworkAddress source;
+	uint16 sourcePort = 0;
+	char answer[sizeof(payload)];
+	const uint32 read = socket->RecvFrom(source, sourcePort, answer, sizeof(answer));
+	ASSERT_EQUALS((uint32)(sizeof(payload) - 1), read);
+	ASSERT_TRUE(source.IsIPv4());
+	ASSERT_FALSE(source.IsIPv6());
+	ASSERT_EQUALS(0, memcmp(answer, received, sizeof(payload) - 1));
+	CloseUdp(socket);
+}
+#endif
 
 // File_checked_for_headers

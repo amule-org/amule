@@ -295,6 +295,10 @@ public:
 	//! The receive buffer the system granted, in bytes, as asio reports it (on Linux, without
 	//! the kernel's doubling); 0 if unknown.
 	int GetReceiveBufferBytes() const;
+	//! Host the socket is actually bound to ("[::]" for the dual-stack bind, dotted quad for
+	//! IPv4, empty when not up); a policy-following bind can use a different family than
+	//! requested.
+	wxString BoundHost() const;
 	virtual uint32 RecvFrom(CNetworkAddress &addr, uint16 &port, void *buf, uint32 nBytes);
 	//! Whether a received datagram waits for the next RecvFrom().
 	bool HasQueuedDatagram();

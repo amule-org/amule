@@ -412,6 +412,13 @@ bool CMuleUDPSocket::Ok()
 	return m_socket && m_socket->IsOk();
 }
 
+wxString CMuleUDPSocket::BoundHost()
+{
+	wxMutexLocker lock(m_mutex);
+
+	return m_socket ? m_socket->BoundHost() : wxString();
+}
+
 bool CMuleUDPSocket::HasQueuedDatagram()
 {
 	wxMutexLocker lock(m_mutex);

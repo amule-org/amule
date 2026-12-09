@@ -697,6 +697,11 @@ void CServerConnect::InitServerUDPSocket(amuleIPV4Address &address)
 	}
 }
 
+wxString CServerConnect::ServerUDPSocketBoundHost()
+{
+	return serverudpsocket ? serverudpsocket->BoundHost() : wxString();
+}
+
 bool CServerConnect::RebindServerUDPSocket(const amuleIPV4Address &address)
 {
 	return !serverudpsocket || serverudpsocket->Rebind(address);

@@ -94,6 +94,10 @@ public:
 	bool IsUDPSocketAvailable() const { return serverudpsocket != NULL; }
 	// Creteil End
 
+	// Host the server UDP socket is actually bound to ("[::]" for the dual-stack bind);
+	// empty while the lazily created socket does not exist yet.
+	wxString ServerUDPSocketBoundHost();
+
 	bool SendUDPPacket(CPacket *packet,
 		CServer *host,
 		bool delpacket,

@@ -1764,7 +1764,11 @@ bool CamuleApp::ReinitializeNetwork(wxString *msg)
 	myaddr[1] = GetServerUDPAddress();
 	wxString ip = myaddr[1].IPAddress();
 	serverconnect = new CServerConnect(serverlist, myaddr[1]);
-	*msg << CFormat("*** Server UDP socket (TCP+3) at %s:%u\n") % ip %
+	wxString serverUdpHost = serverconnect->ServerUDPSocketBoundHost();
+	if (serverUdpHost.IsEmpty()) {
+		serverUdpHost = ip;
+	}
+	*msg << CFormat("*** Server UDP socket (TCP+3) at %s:%u\n") % serverUdpHost %
 			((unsigned int)thePrefs::GetPort() + 3u);
 
 	// Create the ListenSocket (aMule TCP socket), used for the client port, connections
@@ -1808,7 +1812,11 @@ bool CamuleApp::ReinitializeNetwork(wxString *msg)
 	myaddr[3].Service(thePrefs::GetUDPPort());
 	clientudp = new CClientUDPSocket(myaddr[3], thePrefs::GetProxyData());
 	if (!thePrefs::IsUDPDisabled()) {
-		*msg << CFormat("*** Client UDP socket (extended eMule) at %s:%u") % ip %
+		wxString clientUdpHost = clientudp->BoundHost();
+		if (clientUdpHost.IsEmpty()) {
+			clientUdpHost = ip;
+		}
+		*msg << CFormat("*** Client UDP socket (extended eMule) at %s:%u") % clientUdpHost %
 				thePrefs::GetUDPPort();
 	} else {
 		*msg << "*** Client UDP socket (extended eMule) disabled on preferences";

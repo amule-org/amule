@@ -41,8 +41,10 @@
 
 #include <AddressFamilyPolicyAsio.h>
 
+#include <chrono>
 #include <limits>
 #include <optional>
+#include <thread>
 
 #include "WarningsPush_Asio.h"
 #include <boost/asio/io_context.hpp>
@@ -443,6 +445,165 @@ TEST(AddressFamilyPolicy, DualStackListenerAcceptsAnIPv4LoopbackPeer)
 	const boost::asio::ip::address remote = peer.remote_endpoint(ec).address();
 	ASSERT_FALSE((bool)ec);
 	ASSERT_TRUE(remote.is_v4() || (remote.is_v6() && remote.to_v6().is_v4_mapped()));
+}
+
+// The UDP twin of ListenerBindFor: the same widening rule, with the udp protocol.
+TEST(AddressFamilyPolicy, IPv4OnlyUdpBindsTheIPv4Wildcard)
+{
+	const UdpBind plan = UdpBindFor(Families::IPv4Only, AnyIPv4Address());
+
+	ASSERT_TRUE(plan.protocol == boost::asio::ip::udp::v4());
+	ASSERT_TRUE(plan.address == AnyIPv4Address());
+	ASSERT_FALSE(plan.v6Only.has_value());
+}
+
+TEST(AddressFamilyPolicy, DualStackUdpWidensTheIPv4WildcardToOneDualSocket)
+{
+	const UdpBind plan = UdpBindFor(Families::DualStack, AnyIPv4Address());
+
+	ASSERT_TRUE(plan.protocol == boost::asio::ip::udp::v6());
+	ASSERT_TRUE(plan.address == AnyIPv6Address());
+	ASSERT_TRUE(plan.v6Only.has_value());
+	ASSERT_FALSE(*plan.v6Only);
+}
+
+TEST(AddressFamilyPolicy, IPv6OnlyUdpSetsV6OnlyOnTheIPv6Wildcard)
+{
+	const UdpBind plan = UdpBindFor(Families::IPv6Only, AnyIPv4Address());
+
+	ASSERT_TRUE(plan.protocol == boost::asio::ip::udp::v6());
+	ASSERT_TRUE(plan.address == AnyIPv6Address());
+	ASSERT_TRUE(plan.v6Only.has_value());
+	ASSERT_TRUE(*plan.v6Only);
+}
+
+TEST(AddressFamilyPolicy, UdpKeepsAConcreteIPv4AddressUnderEveryConfiguration)
+{
+	const boost::asio::ip::address concrete = boost::asio::ip::make_address("192.0.2.10");
+	const Families every[] = { Families::IPv4Only, Families::IPv6Only, Families::DualStack };
+	for (const Families families : every) {
+		const UdpBind plan = UdpBindFor(families, concrete);
+		ASSERT_TRUE(plan.protocol == boost::asio::ip::udp::v4());
+		ASSERT_TRUE(plan.address == concrete);
+		ASSERT_FALSE(plan.v6Only.has_value());
+	}
+}
+
+// The same rule for a concrete IPv6 address, with IPV6_V6ONLY set explicitly. Under IPv4Only a v4
+// plan would only send it down the address-family path, which binds the same address anyway.
+TEST(AddressFamilyPolicy, UdpKeepsAConcreteIPv6AddressUnderEveryConfiguration)
+{
+	const boost::asio::ip::address concrete = boost::asio::ip::make_address("2001:db8::10");
+	const Families every[] = { Families::IPv4Only, Families::IPv6Only, Families::DualStack };
+	for (const Families families : every) {
+		const UdpBind plan = UdpBindFor(families, concrete);
+		ASSERT_TRUE(plan.protocol == boost::asio::ip::udp::v6());
+		ASSERT_TRUE(plan.address == concrete);
+		ASSERT_TRUE(plan.v6Only.has_value() && *plan.v6Only);
+	}
+}
+
+TEST(AddressFamilyPolicy, UdpTreatsAnOutOfRangeConfigurationAsIPv4Only)
+{
+	const UdpBind plan = UdpBindFor(static_cast<Families>(99), AnyIPv4Address());
+
+	ASSERT_TRUE(plan.protocol == boost::asio::ip::udp::v4());
+	ASSERT_TRUE(plan.address == AnyIPv4Address());
+	ASSERT_FALSE(plan.v6Only.has_value());
+}
+
+// Pins the UDP plan against a real kernel, the UDP twin of the listener test above: an IPv4
+// loopback peer must reach the dual-stack socket, and the socket must be able to send back to it.
+// A v6 loopback peer must reach it too. Datagram I/O on loopback needs no thread beyond the
+// send/receive pair below.
+TEST(AddressFamilyPolicy, DualStackUdpSocketReachesBothLoopbackFamilies)
+{
+	using boost::asio::ip::udp;
+
+	const UdpBind plan = UdpBindFor(Families::DualStack, AnyIPv4Address());
+	// Checked before the environment early-returns, so a wrong plan cannot pass as "no IPv6".
+	ASSERT_TRUE(plan.protocol == udp::v6());
+	ASSERT_TRUE(plan.v6Only.has_value());
+	ASSERT_FALSE(*plan.v6Only);
+
+	boost::asio::io_context io;
+	udp::socket listener(io);
+	boost::system::error_code ec;
+	// A host without IPv6, or one that refuses dual-stack sockets, is environment, not behavior.
+	listener.open(plan.protocol, ec);
+	if (ec) {
+		return;
+	}
+	listener.set_option(boost::asio::ip::v6_only(*plan.v6Only), ec);
+	if (ec) {
+		return;
+	}
+	listener.bind(udp::endpoint(plan.address, 0), ec);
+	if (ec) {
+		return;
+	}
+	const unsigned short port = listener.local_endpoint().port();
+
+	// The IPv4 direction first: it must work on every environment that reaches this point.
+	udp::socket peer4(io);
+	peer4.open(udp::v4(), ec);
+	ASSERT_FALSE((bool)ec);
+	peer4.send_to(boost::asio::buffer("v4"),
+		udp::endpoint(boost::asio::ip::make_address("127.0.0.1"), port),
+		0,
+		ec);
+	ASSERT_FALSE((bool)ec);
+
+	char buf[16];
+	udp::endpoint from;
+	listener.receive_from(boost::asio::buffer(buf), from, 0, ec);
+	ASSERT_FALSE((bool)ec);
+	ASSERT_TRUE(
+		from.address().is_v4() || (from.address().is_v6() && from.address().to_v6().is_v4_mapped()));
+
+	// The reply direction: the dual-stack v6 socket reaches the IPv4 peer through the mapped
+	// form of the destination. A raw IPv4 endpoint is rejected by Windows, macOS and the BSDs
+	// from an AF_INET6 socket (Linux converts it silently), which is why DispatchSendTo converts.
+	const boost::asio::ip::address_v4 peer4Addr = boost::asio::ip::make_address_v4("127.0.0.1");
+	listener.send_to(boost::asio::buffer("v4ack"),
+		udp::endpoint(boost::asio::ip::make_address_v6(boost::asio::ip::v4_mapped, peer4Addr),
+			peer4.local_endpoint().port()),
+		0,
+		ec);
+	ASSERT_FALSE((bool)ec);
+	udp::endpoint peerFrom;
+	peer4.receive_from(boost::asio::buffer(buf), peerFrom, 0, ec);
+	ASSERT_FALSE((bool)ec);
+
+	// The IPv6 direction: the capability the widening adds. A host that allows the v6 bind but
+	// blocks v6 loopback datagrams is environment, not behavior.
+	udp::socket peer6(io);
+	peer6.open(udp::v6(), ec);
+	if (ec) {
+		return;
+	}
+	peer6.send_to(
+		boost::asio::buffer("v6"), udp::endpoint(boost::asio::ip::make_address("::1"), port), 0, ec);
+	if (ec) {
+		return;
+	}
+	// Non-blocking with a bound: a host that silently drops the v6 loopback datagram after the
+	// send succeeded would otherwise hang the suite instead of early-returning.
+	listener.non_blocking(true, ec);
+	if (ec) {
+		return;
+	}
+	for (int attempt = 0;; ++attempt) {
+		listener.receive_from(boost::asio::buffer(buf), from, 0, ec);
+		if (!ec) {
+			break;
+		}
+		if (ec != boost::asio::error::would_block || attempt >= 100) {
+			return;
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(5));
+	}
+	ASSERT_TRUE(from.address().is_v6());
 }
 
 // File_checked_for_headers
