@@ -366,14 +366,18 @@ static int ApplyBindToInterface(NativeSocketHandle native, const wxString &ifnam
 		// Read the socket's own IPV6_V6ONLY rather than assuming: the IPv6 TCP connect opens
 		// tcp::v6() and never sets the option, and Windows makes that IPv6-only, so the
 		// family default is the thing that decides here.
+		// Fail closed if the probe cannot be read: without knowing the dual-stack
+		// state, skipping the pin could silently reintroduce v4-mapped egress.
 		int v6Only = 0;
 		auto v6OnlyLen = static_cast<socklen_t>(sizeof(v6Only));
 		if (::getsockopt(native,
 			    IPPROTO_IPV6,
 			    IPV6_V6ONLY,
 			    reinterpret_cast<char *>(&v6Only),
-			    &v6OnlyLen) == 0 &&
-			v6Only == 0) {
+			    &v6OnlyLen) != 0) {
+			return ::WSAGetLastError();
+		}
+		if (v6Only == 0) {
 			DWORD v4 = htonl(idx); // IP_UNICAST_IF wants the index in network byte order
 			if (::setsockopt(native,
 				    IPPROTO_IP,
