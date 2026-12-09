@@ -54,6 +54,7 @@
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/ip/tcp.hpp>
 #include <boost/asio/ip/udp.hpp>
+#include <boost/asio/ip/v6_only.hpp> // Needed for the dual-stack probe below
 #include "WarningsPop.h"
 #endif
 
@@ -1208,14 +1209,21 @@ TEST(LibSocketTransport, DualStackUdpReachesAnIPv4PeerAndReadsThePlainIPv4Reply)
 	ASSERT_FALSE((bool)ec);
 	const uint16 peerPort = peer.local_endpoint().port();
 
-	// Environment gate, as the tests above do: a host that cannot bind [::] cannot exercise
-	// the mapped path. Probed with a raw socket so that a production regression still fails
-	// the BoundHost() assert below instead of skipping.
+	// Environment gate, as the tests above do: a host that cannot bind [::] as a dual-stack
+	// socket cannot exercise the mapped path. Probed with a raw socket so that a production
+	// regression still fails the BoundHost() assert below instead of skipping. The probe must
+	// clear IPV6_V6ONLY before the bind, as the production widened bind does: a host that
+	// defaults v6 sockets to IPv6-only would otherwise pass the gate on an IPv6-only [::]
+	// bind while the real socket below falls back to IPv4.
 	{
 		boost::asio::io_context probeIo;
 		boost::asio::ip::udp::socket probe(probeIo);
 		boost::system::error_code probeEc;
 		probe.open(boost::asio::ip::udp::v6(), probeEc);
+		if (!probeEc) {
+			boost::asio::ip::v6_only dualStack(false);
+			probe.set_option(dualStack, probeEc);
+		}
 		if (!probeEc) {
 			probe.bind(boost::asio::ip::udp::endpoint(boost::asio::ip::address_v6::any(), 0),
 				probeEc);
