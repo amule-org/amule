@@ -33,6 +33,9 @@ namespace QuicNatt
 {
 
 static constexpr char QUIC_NATT_ALPN[] = "ed2k-ai-natt-quic-v1";
+// The TLS server name a dial sends. No implementation checks it; eMuleAI and eMuleQt send
+// "emuleai-natt".
+static constexpr char QUIC_NATT_SERVER_NAME[] = "amule";
 static constexpr size_t EAQN1_PROOF_SIZE = 37;
 static constexpr size_t EAQC_FRAME_SIZE = 54;
 
@@ -80,10 +83,12 @@ inline std::array<uint8_t, EAQC_FRAME_SIZE> BuildEaqcCapsAck(const EaqcFrame &re
 	return EncodeEaqcFrame(options, ourUserHash, request.senderUserHash, request.fileHash);
 }
 
+//! Reads the first EAQC_FRAME_SIZE bytes and ignores the rest, as eMuleAI and eMuleQt do: a later
+//! version may append fields.
 inline bool DecodeEaqcFrame(
 	const uint8_t *data, size_t length, const std::array<uint8_t, 16> &ourUserHash, EaqcFrame &frame)
 {
-	if (data == nullptr || length != EAQC_FRAME_SIZE || data[0] != 0x45 || data[1] != 0x41 ||
+	if (data == nullptr || length < EAQC_FRAME_SIZE || data[0] != 0x45 || data[1] != 0x41 ||
 		data[2] != 0x51 || data[3] != 0x43 || data[4] != 1) {
 		return false;
 	}

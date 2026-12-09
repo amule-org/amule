@@ -524,11 +524,6 @@ public:
 	static void AddFilteredServer() { ++(*s_filteredServers); }
 
 	// Shared files
-	static void ClearSharedFilesInfo()
-	{
-		(*s_numberOfShared) = 0;
-		(*s_sizeOfShare) = 0;
-	}
 	static void AddSharedFile(uint64 size)
 	{
 		++(*s_numberOfShared);
@@ -728,6 +723,11 @@ private:
 
 	// Kad buddies, in the order of the row table in Statistics.cpp
 	static std::vector<CStatTreeItemSimple *> s_kadBuddyRows;
+
+#ifdef AMULE_NAT_TRAVERSAL
+	// Direct NAT-T rows, in the order of the row table in Statistics.cpp
+	static std::vector<CStatTreeItemSimple *> s_nattDirectRows;
+#endif
 
 	// NAT traversal and IPv6 traffic
 #ifdef AMULE_NAT_TRAVERSAL

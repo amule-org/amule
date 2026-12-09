@@ -141,6 +141,7 @@ HandshakeResult RunHandshakeAgainstServer(CQuicGnuTlsSession &server, const std:
 	if (gnutls_init(&client.session, GNUTLS_CLIENT | GNUTLS_NONBLOCK) != GNUTLS_E_SUCCESS) {
 		return result;
 	}
+	// GnuTLS's defaults, compat mode and no server name: the server must still take them.
 	gnutls_priority_set_direct(client.session, "NORMAL:-VERS-ALL:+VERS-TLS1.3", nullptr);
 	gnutls_credentials_set(client.session, GNUTLS_CRD_CERTIFICATE, client.credentials);
 	const gnutls_datum_t alpn{ const_cast<unsigned char *>(

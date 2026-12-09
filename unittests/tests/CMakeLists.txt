@@ -3390,7 +3390,9 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				COMMAND ${Python3_EXECUTABLE} -u
 					${CMAKE_CURRENT_SOURCE_DIR}/TinyBlockPacketIntegrationTest.py $<TARGET_FILE:amuled>
 			)
-			set_tests_properties (TinyBlockPacketIntegrationTest PROPERTIES LABELS "integration")
+			# CPU-bound and timed: parallel tests stretched it past its deadline.
+			set_tests_properties (TinyBlockPacketIntegrationTest
+				PROPERTIES LABELS "integration" RUN_SERIAL TRUE)
 			add_test (NAME CallbackCooldownIntegrationTest
 				COMMAND ${Python3_EXECUTABLE} -u
 					${CMAKE_CURRENT_SOURCE_DIR}/CallbackCooldownIntegrationTest.py $<TARGET_FILE:amuled>
@@ -3438,6 +3440,11 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					${CMAKE_CURRENT_SOURCE_DIR}/UploadSlotScopeIntegrationTest.py $<TARGET_FILE:amuled>
 			)
 			set_tests_properties (UploadSlotScopeIntegrationTest PROPERTIES LABELS "integration")
+			add_test (NAME UploadQueueReaskIntegrationTest
+				COMMAND ${Python3_EXECUTABLE} -u
+					${CMAKE_CURRENT_SOURCE_DIR}/UploadQueueReaskIntegrationTest.py $<TARGET_FILE:amuled>
+			)
+			set_tests_properties (UploadQueueReaskIntegrationTest PROPERTIES LABELS "integration")
 		endif()
 		add_test (NAME HashsetAnswerIntegrationTest
 			COMMAND ${Python3_EXECUTABLE} -u
@@ -3609,6 +3616,16 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				${CMAKE_CURRENT_SOURCE_DIR}/SharedDirFilesIntegrationTest.py $<TARGET_FILE:amuled>
 		)
 		set_tests_properties (SharedDirFilesIntegrationTest PROPERTIES LABELS "integration")
+		add_test (NAME SharedListDuringReloadIntegrationTest
+			COMMAND ${Python3_EXECUTABLE}
+				${CMAKE_CURRENT_SOURCE_DIR}/SharedListDuringReloadIntegrationTest.py $<TARGET_FILE:amuled>
+		)
+		set_tests_properties (SharedListDuringReloadIntegrationTest PROPERTIES LABELS "integration")
+		add_test (NAME CategoryFolderSeparatorIntegrationTest
+			COMMAND ${Python3_EXECUTABLE}
+				${CMAKE_CURRENT_SOURCE_DIR}/CategoryFolderSeparatorIntegrationTest.py $<TARGET_FILE:amuled>
+		)
+		set_tests_properties (CategoryFolderSeparatorIntegrationTest PROPERTIES LABELS "integration")
 		add_test (NAME ShareWatcherMoveIntegrationTest
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/ShareWatcherMoveIntegrationTest.py $<TARGET_FILE:amuled>
@@ -4495,6 +4512,7 @@ foreach (ec_wire_test IN ITEMS
 	AmulecmdShutdownTest
 	CallbackCooldownIntegrationTest
 	CancelCompletedIntegrationTest
+	CategoryFolderSeparatorIntegrationTest
 	CategoryTagECTest
 	ChatCaptchaIntegrationTest
 	ChatSpamFilterIntegrationTest
@@ -4561,6 +4579,7 @@ foreach (ec_wire_test IN ITEMS
 	ShareWatcherMoveIntegrationTest
 	SharedDirFilesIntegrationTest
 	SharedFileReverifyIntegrationTest
+	SharedListDuringReloadIntegrationTest
 	SharedMembershipIntegrationTest
 	ShortBlockPacketIntegrationTest
 	StartPausedIntegrationTest
@@ -4570,6 +4589,7 @@ foreach (ec_wire_test IN ITEMS
 	UnwritableTagIntegrationTest
 	UpdateUrlPrivacyTest
 	UploadDrainTimeoutIntegrationTest
+	UploadQueueReaskIntegrationTest
 	UploadRefillCompressedIntegrationTest
 	UploadRefillIntegrationTest
 	UploadSlotLogStateIntegrationTest

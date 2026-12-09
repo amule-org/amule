@@ -112,17 +112,28 @@ jobs:
       - name: Render translated manpages
         run: ./scripts/check-manpages-render.sh
 
-      - name: Regenerate manpages.pot + merge into manpages-*.po
+      - name: Regenerate manpages.pot
         run: ./scripts/update-manpages-po.sh
 
+      # Only the template: pull requests do not commit the language catalogs,
+      # which Weblate merges the template into after the merge.
       - name: Verify no real content drift
         run: |
-          if ! ./scripts/check-po-drift.sh docs/man/po/manpages.pot docs/man/po/manpages-*.po; then
+          if ! ./scripts/check-po-drift.sh docs/man/po/manpages.pot; then
             echo
-            echo "::error::Manpage translation catalogs out of sync with English masters."
-            echo "Run scripts/update-manpages-po.sh locally and commit the result."
+            echo "::error::docs/man/po/manpages.pot out of sync with English masters."
+            echo "Run scripts/update-manpages-po.sh locally and commit docs/man/po/manpages.pot."
             exit 1
           fi
+
+      # Not committed: what Weblate will do after the merge must still work.
+      - name: Merge pot into every catalog, then render and compile it
+        run: |
+          ./scripts/update-manpages-po.sh --all
+          ./scripts/check-manpages-render.sh
+          for po in docs/man/po/manpages-*.po; do
+            msgfmt --check -o /dev/null "$po"
+          done
 
   webapi-dictionaries:
     name: amuleapi Web UI dictionaries

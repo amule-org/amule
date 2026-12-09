@@ -207,6 +207,17 @@ TEST(AddressFamilyPolicy, SettingFromChoiceIndexTreatsAnythingButOneAsIPv4Only)
 	ASSERT_EQUALS(0L, AddressFamiliesSettingFromChoiceIndex(99));
 }
 
+TEST(AddressFamilyPolicy, OnlyAColonMarksAnIPv6BindAddress)
+{
+	ASSERT_TRUE(IsIPv6BindAddress("2001:db8::10"));
+	ASSERT_TRUE(IsIPv6BindAddress("::1"));
+	ASSERT_TRUE(IsIPv6BindAddress("[2001:db8::10]"));
+	ASSERT_TRUE(IsIPv6BindAddress("::ffff:192.0.2.10"));
+	ASSERT_FALSE(IsIPv6BindAddress(""));
+	ASSERT_FALSE(IsIPv6BindAddress("192.0.2.10"));
+	ASSERT_FALSE(IsIPv6BindAddress("host.example"));
+}
+
 TEST(AddressFamilyPolicy, DefaultIsIPv4Only)
 {
 	// Captured before any case ran. If this fails, the widening advertises a

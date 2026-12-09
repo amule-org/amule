@@ -38,6 +38,8 @@
 #include <map>
 #include <set> // Needed for std::set (m_sharedDirKeys)
 #include <unordered_map>
+#include <unordered_set>
+#include <vector>
 #include <wx/arrstr.h> // Needed for wxArrayString
 #include <wx/thread.h> // Needed for wxMutex
 
@@ -90,6 +92,16 @@ public:
 	// A plain bool is deliberate: every setter and the reader run on the core event loop. A
 	// caller off that thread is the thing to fix -- do not make this atomic.
 	void RequestReload() { m_reloadLatch.Request(); }
+
+	// A category's folder changed or the category was deleted: share `added` and stop sharing
+	// `removed` (either may be empty) from the next Process() tick, touching only those two
+	// folders instead of walking every shared folder again. `removed` keeps its files when
+	// something else still shares it. Falls back to a full reload when a walk is running,
+	// since that walk may already be past the folders in question, and when a file that stops
+	// being shared has a copy elsewhere, which only a walk finds.
+	//
+	// Same thread rule as RequestReload(): the core event loop only.
+	void RequestFolderUpdate(const CPath &added, const CPath &removed);
 
 	// True when a RequestReload() is outstanding. GUI callers run the owed walk themselves
 	// behind a progress dialog rather than let it land silently on a tick.
@@ -353,14 +365,38 @@ private:
 		size_t &excluded,
 		bool &aborted);
 	void FindSharedFiles(const ReloadYieldCb &yieldCb, bool &aborted);
+	//! Marks the list for a walk over sharedPaths, and removes at once what they no longer
+	//! share. Takes list_mut.
+	void StartWalk(const std::list<CPath> &sharedPaths);
+	//! Removes the entry holding file's hash if the walk has not found it again. Takes list_mut.
+	void DisplaceUnconfirmed(const CKnownFile *file);
+	//! Removes what the walk did not find again, unless it was aborted. Takes list_mut.
+	void FinishWalk(bool aborted);
 	//! Remembers a name the filter rejected, up to kMaxExcludedNamesTracked. Takes list_mut.
 	void RecordExcludedName(const wxString &fileName);
-	// Atomic: RemoveFile() reads it off the upload worker thread (issue #1028).
+	// Atomic: AddFile() reads it on the part-file import thread (CPartFileConvert).
 	std::atomic<bool> reloading;
 	// Set by RequestReload(), drained by Process(). Its rules -- coalescing, a mid-walk request
 	// belonging to the next walk, an aborted walk giving its request back -- live in the latch
 	// so they can be tested standalone.
 	CSharedFilesReloadLatch m_reloadLatch;
+
+	// Folder changes waiting for the next tick, see RequestFolderUpdate(). A full reload takes
+	// them with it, since it reads every folder again.
+	// Raw paths, empty for none, like the paths NotifyPathAdded() takes.
+	struct FolderUpdate
+	{
+		wxString added;
+		wxString removed;
+	};
+	std::vector<FolderUpdate> m_folderUpdates;
+	void ApplyFolderUpdates();
+	//! Starts sharing the files directly in `directory`. Core event thread only.
+	void AddFilesInDirectory(const CPath &directory);
+	//! Stops sharing the files directly in `directory`, not those of its subfolders.
+	size_t RemoveFilesInDirectory(const CPath &directory);
+	//! Forgets what IsShared() and the public folder names derived from the shared folders.
+	void ClearSharedDirCaches();
 
 	// New files discovered since the last Process() tick, counted at the one place discovery is
 	// decided (AddPathToShares' queued branch) so every route is covered without plumbing.
@@ -412,11 +448,12 @@ private:
 	// read a hit as proof the file is already shared, so an entry that outlives its file makes
 	// the watcher silently refuse to share that path, returning before its first log statement.
 	//
-	// Hence FindSharedFiles clears it in the same locked scope as m_Files_map: the keys a
-	// reload cannot heal are exactly the ones whose files the walk no longer finds (issue
-	// #1028). Both containers are empty from that clear until the walk refills them, and
-	// neither may be observed in between.
+	// Hence every walk rebuilds it from m_Files_map when it ends (issue #1028).
 	std::unordered_map<wxString, CKnownFile *> m_pathIndex;
+	// Entries of the previous walk that the running one has not found again. They stay shared
+	// until it ends, so peers are not told a file is gone while the walk is still on its way to
+	// it. Empty outside a walk. Under list_mut.
+	std::unordered_set<const CKnownFile *> m_unconfirmed;
 
 	// Basenames the walk rejected for the user's exclusion filter, for GetShareCandidateNames().
 	// Filled by the bulk walk only, so it and the "Excluded N files" log line always describe

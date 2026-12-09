@@ -568,6 +568,11 @@ msgstr "amuleapi wird in %u Sekunden neu starten."
 
 #: src/amule.cpp
 #, c-format
+msgid "Could not bind ports to %s: \"Bind local address to IP\" takes an IPv4 address only. Listening on all IPv4 addresses, without IPv6."
+msgstr ""
+
+#: src/amule.cpp
+#, c-format
 msgid "Could not bind ports to the specified address: %s"
 msgstr "Kann Ports nicht mit der festgelegten Adresse verbinden: %s"
 
@@ -595,6 +600,11 @@ msgstr ""
 "Dies bedeutet, dass du eine niedrige ID erhalten wirst.\n"
 "\n"
 "Bitte überprüfe deine Netzwerkeinstellungen, um sicherzugehen, dass der Port für ein- und ausgehenden Traffic geöffnet ist."
+
+#: src/amule.cpp
+#, c-format
+msgid "IPv6 is off: \"Bind local address to IP\" is set to %s. Clear it, or use \"Bind to network interface\" instead, to use IPv6."
+msgstr ""
 
 #: src/amule.cpp
 msgid "The P2P TCP port conflicts with the External Connections port. No sockets were changed.\n"
@@ -2627,6 +2637,11 @@ msgid "Cannot save %s; using its migrated password for this run only."
 msgstr ""
 
 #: src/ECSpecialMuleTags.cpp
+#, c-format
+msgid "Ignoring %s for \"Bind local address to IP\": it takes an IPv4 address or a host name, not an IPv6 address."
+msgstr ""
+
+#: src/ECSpecialMuleTags.cpp
 msgid "Refused a remote request to change the online-signature folder: it can only be set in the daemon's own configuration."
 msgstr ""
 
@@ -2945,6 +2960,10 @@ msgstr ""
 #: src/ExternalConn.cpp
 msgid "One or more folders were outside the allowed remote directories and were left unchanged."
 msgstr ""
+
+#: src/ExternalConn.cpp src/TransferWnd.cpp
+msgid "Only 99 categories are supported."
+msgstr "Es werden nur 99 Kategorien unterstützt."
 
 #: src/ExternalConn.cpp
 msgid "The category folder is outside the allowed remote directories."
@@ -5575,7 +5594,8 @@ msgid "Bind local address to IP (empty for any):"
 msgstr "Verknüpfe lokale Adresse mit IP (Leer für beliebige):"
 
 #: src/muuli_wdr.cpp
-msgid "Advanced users only: If you have multiple network interfaces, enter the address of the interface to which aMule should be bound."
+#, fuzzy
+msgid "Advanced users only: If you have multiple network interfaces, enter the IPv4 address of the interface to which aMule should be bound. IPv6 stays off while an address is set; to keep IPv6, use \"Bind to network interface\" instead."
 msgstr "Nur für fortgeschrittene Benutzer: Wenn es mehrere Netzwerkverbindungen gibt, hier die Adresse der Verbindung, mit der aMule verknüpft werden soll, eingeben."
 
 #: src/muuli_wdr.cpp
@@ -7561,6 +7581,14 @@ msgstr ""
 #, c-format
 msgid "Failed to transfer data from Widget to Cfg with the ID %d and key %s"
 msgstr "Datentransfer von Steuerelement zu Einstellung mit ID %d und Schlüssel %s fehlgeschlagen."
+
+#: src/PrefsUnifiedDlg.cpp
+msgid "\"Bind local address to IP\" takes an IPv4 address only, so aMule ignores this one and listens on all IPv4 addresses, without IPv6."
+msgstr ""
+
+#: src/PrefsUnifiedDlg.cpp
+msgid "IPv6 stays off while \"Bind local address to IP\" is set. To keep IPv6, use \"Bind to network interface\" instead."
+msgstr ""
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "No password set."
@@ -10246,10 +10274,6 @@ msgstr "Wirklich das Herunterladen aller Dateien in dieser Kategorie abbrechen u
 #: src/TransferWnd.cpp
 msgid "Confirmation Required"
 msgstr "Bestätigung erforderlich"
-
-#: src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
-msgstr "Es werden nur 99 Kategorien unterstützt."
 
 #: src/TransferWnd.cpp
 msgid "Too many categories!"

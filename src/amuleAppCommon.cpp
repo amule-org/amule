@@ -791,7 +791,11 @@ bool CamuleAppCommon::InitCommon(int argc, wxChar **argv)
 		// wxCmdLineParser hands back a long; both consumers take an int.
 		const int cat = static_cast<int>(catArg);
 
-		wxTextFile ed2kFile(thePrefs::GetConfigDir() + "ED2KLinks");
+		// A browser starts one process per link. Without the lock, their rewrites of the
+		// file overwrite each other and links drop silently.
+		const wxString linksPath = thePrefs::GetConfigDir() + "ED2KLinks";
+		CFileLock lock((const char *)unicode2char(linksPath));
+		wxTextFile ed2kFile(linksPath);
 		if (!ed2kFile.Exists()) {
 			ed2kFile.Create();
 		}
@@ -931,7 +935,9 @@ bool CamuleAppCommon::InitCommon(int argc, wxChar **argv)
 		// even when links were handed over: it matters most for a file-manager double-click
 		// on a collection, where the links land in the running instance either way but
 		// without this there is no visible response.
-		wxTextFile ed2kFile(thePrefs::GetConfigDir() + "ED2KLinks");
+		const wxString linksPath = thePrefs::GetConfigDir() + "ED2KLinks";
+		CFileLock lock((const char *)unicode2char(linksPath));
+		wxTextFile ed2kFile(linksPath);
 		if (!ed2kFile.Exists()) {
 			ed2kFile.Create();
 		}

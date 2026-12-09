@@ -208,15 +208,16 @@ from the English masters (`docs/man/*.1.in` and
 `src/utils/*/docs/*.1.in`) and `docs/man/po/manpages-LANG.po`, with
 `po4a` (see `TRANSLATED_MANPAGES` above).
 
-After you edit an English master, regenerate the manpage catalogs from
-the top of the source tree, and commit the result:
+After you edit an English master, regenerate the manpage template from
+the top of the source tree:
 
 ```sh
 ./scripts/update-manpages-po.sh
 ```
 
-This rewrites `docs/man/po/manpages.pot` and merges it into every
-`docs/man/po/manpages-LANG.po`.
+This rewrites `docs/man/po/manpages.pot`. Commit it, but not the
+`docs/man/po/manpages-LANG.po` catalogs: Weblate merges the template into
+them. `--all` also merges it into every catalog locally.
 
 ## Links
 

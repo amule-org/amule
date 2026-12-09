@@ -3613,6 +3613,20 @@ bool FilePriorityToCode(const std::string &name, unsigned domain, std::uint8_t &
 	return false;
 }
 
+// Where a level sits in kFilePriorities, which lists them from the lowest up. An unknown
+// name goes last.
+int FilePriorityRank(const std::string &name)
+{
+	int rank = 0;
+	for (const FilePriorityLevel &level : kFilePriorities) {
+		if (name == level.name) {
+			return rank;
+		}
+		++rank;
+	}
+	return rank;
+}
+
 // The rejection names exactly what this domain accepts, built from the table: five
 // sites had their own copy, so a new level would have been announced in some and
 // not others.
@@ -3855,6 +3869,11 @@ CHttpServer::Response CApiDispatcher::HandleDownloads(const CHttpServer::Request
 		Completed,
 	};
 	DownloadsFilter filter = DownloadsFilter::Active;
+	// `?category_index=` narrows the list to one category, named like the key every download
+	// reports, as `status` is. 0 is the default category, not "all": leave the parameter out for
+	// that. An index no category has gives an empty list, like any filter that matches nothing.
+	bool by_category = false;
+	std::uint32_t category = 0;
 	{
 		std::string query;
 		const std::size_t q = req.target.find('?');
@@ -3880,6 +3899,13 @@ CHttpServer::Response CApiDispatcher::HandleDownloads(const CHttpServer::Request
 					400, "bad_request", "`status` must be one of active, all, completed");
 			}
 		}
+		std::uint64_t wanted = 0;
+		if (auto err = ParseUintParam(qmap, "category_index", 0, 255, wanted))
+			return *err;
+		if (qmap.count("category_index")) {
+			by_category = true;
+			category = static_cast<std::uint32_t>(wanted);
+		}
 	}
 
 	ListParams params;
@@ -3893,21 +3919,31 @@ CHttpServer::Response CApiDispatcher::HandleDownloads(const CHttpServer::Request
 		// R7: each value is spelled exactly like the response key it orders by,
 		// dotted for a nested one, so a field rename cannot orphan a sort value.
 		{ "size_bytes", SORT_BY(size) },
+		{ "completed_bytes", SORT_BY(download.completed_bytes) },
 		{ "progress.percent", SORT_BY(download.percent) },
 		{ "speed_bytes_per_second", SORT_BY(download.speed_bytes_per_second) },
 		{ "status", SORT_BY(download.status) },
+		{ "priority",
+			[](const auto &a, const auto &b) {
+				return FilePriorityRank(a.download.priority) <
+				       FilePriorityRank(b.download.priority);
+			} },
+		{ "category_index", SORT_BY(download.category) },
+		{ "sources.total", SORT_BY(download.sources_total) },
 	};
 	if (auto r = RequireSnapshot(m_state))
 		return *r;
 	// Pointers into the live map rather than copies; see HandleSharedList.
 	CHttpServer::Response resp;
 	// Named captures; see HandleSharedList.
-	m_state.WithFiles([&resp, &params, filter](const webapi::FileMap &files) {
+	m_state.WithFiles([&resp, &params, filter, by_category, category](const webapi::FileMap &files) {
 		std::vector<const webapi::FileSnapshot *> ptrs;
 		ptrs.reserve(files.size());
 		for (const auto &entry : files) {
 			const webapi::FileSnapshot &d = entry.second;
 			if (!d.is_downloading)
+				continue;
+			if (by_category && d.download.category != category)
 				continue;
 			const bool done = d.download.status == "completed";
 			if (filter == DownloadsFilter::Active && done)
@@ -8655,6 +8691,20 @@ CHttpServer::Response CApiDispatcher::HandlePreferencesPatch(const CHttpServer::
 			return ErrorResponse(409,
 				"option_not_supported",
 				"the connected daemon does not support that option");
+		}
+
+		// "Bind local address to IP" holds IPv4 only, and every IPv6 address has a colon: refuse
+		// one here rather than let the daemon drop it.
+		if (f.tag == EC_TAG_CONN_BIND_ADDRESS) {
+			const picojson::value &sent = src->find(f.key)->second;
+			if (sent.is<std::string>() &&
+				sent.get<std::string>().find(':') != std::string::npos) {
+				return ErrorResponse(400,
+					"bad_request",
+					"`connection.bind_address` takes an IPv4 address or a host name, not "
+					"an "
+					"IPv6 address");
+			}
 		}
 
 		CECTag &g = group_for(webapi::PrefGroupTagFor(f.category));

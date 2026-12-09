@@ -500,13 +500,13 @@ TEST(ExtSourceExchange, OffersALowIDWithItsServerToANatTPeer)
 
 TEST(ExtSourceExchange, ClassicFormatCarriesALowIDWithItsServerFromVersionThree)
 {
-	ASSERT_TRUE(ExtSX::ShouldOfferClassicLowID(4, true, 0x04030201, 4661));
-	ASSERT_TRUE(ExtSX::ShouldOfferClassicLowID(3, true, 0x04030201, 4661));
+	ASSERT_TRUE(ExtSX::ShouldOfferClassicLowID(0x123456, 4, true, 0x04030201, 4661));
+	ASSERT_TRUE(ExtSX::ShouldOfferClassicLowID(0x123456, 3, true, 0x04030201, 4661));
 	// Version 2 sends IDs as IPs, which a LowID is not.
-	ASSERT_FALSE(ExtSX::ShouldOfferClassicLowID(2, true, 0x04030201, 4661));
-	ASSERT_FALSE(ExtSX::ShouldOfferClassicLowID(4, false, 0x04030201, 4661));
-	ASSERT_FALSE(ExtSX::ShouldOfferClassicLowID(4, true, 0, 4661));
-	ASSERT_FALSE(ExtSX::ShouldOfferClassicLowID(4, true, 0x04030201, 0));
+	ASSERT_FALSE(ExtSX::ShouldOfferClassicLowID(0x123456, 2, true, 0x04030201, 4661));
+	ASSERT_FALSE(ExtSX::ShouldOfferClassicLowID(0x123456, 4, false, 0x04030201, 4661));
+	ASSERT_FALSE(ExtSX::ShouldOfferClassicLowID(0x123456, 4, true, 0, 4661));
+	ASSERT_FALSE(ExtSX::ShouldOfferClassicLowID(0x123456, 4, true, 0x04030201, 0));
 }
 
 TEST(ExtSourceExchange, ANatTPeerGetsTheSourcesDeclaredTransports)
@@ -673,6 +673,204 @@ TEST(ExtSourceExchange, DecodesAnEmuleQtIPv6OnlyLowID)
 	ExtSX::SanitizeRoute(record, RejectOnly(0));
 	ASSERT_FALSE(ExtSX::HasLowIDRoute(record));
 	ASSERT_TRUE(ExtSX::ShouldDialIPv6(record, DialableApp(1)));
+}
+
+// What eMuleAI sends for a peer with no IPv4, and emule-qt when it relays one.
+TEST(ExtSourceExchange, DialsTheIPv6OfASentinelRecord)
+{
+	std::vector<uint8> wire = { 0xFF, 0xFF, 0xFF, 0xFF, 0x36, 0x12, 1 };
+	AppendHashTag(wire, CT_MOD_IP_V6, RoutableIPv6);
+	ExtSX::SRecord record = Decode(wire);
+	ASSERT_EQUALS(ExtSX::kIPv6SentinelID, record.hybridID);
+
+	ExtSX::ReadSentinelAsIPv6Only(record);
+	ExtSX::SanitizeRoute(record, RejectOnly(0));
+	ASSERT_EQUALS(uint32{ 1 }, record.hybridID);
+	ASSERT_EQUALS(uint16{ 4662 }, record.port);
+	ASSERT_TRUE(ExtSX::HasOnlyIPv6Route(record));
+	ASSERT_TRUE(ExtSX::ShouldDialIPv6(record, DialableApp(1)));
+}
+
+// The sentinel names no IPv4, so no IPv4 route survives; who the source is stays.
+TEST(ExtSourceExchange, ASentinelRecordKeepsNoIPv4Route)
+{
+	ExtSX::Bytes16 userHash;
+	userHash.fill(0xab);
+	std::vector<uint8> wire = { 0xFF, 0xFF, 0xFF, 0xFF, 0x36, 0x12, 9 };
+	Append(wire, { 0x83, CT_EMULE_SERVERIP, 9, 10, 11, 12 });
+	Append(wire, { 0x88, CT_EMULE_SERVERTCP, 0x35, 0x12 });
+	Append(wire, { 0x83, CT_EMULE_ADDRESS, 1, 2, 3, 4 });
+	Append(wire, { 0x83, CT_EMULE_UDPPORTS, 0x39, 0x12, 0x40, 0x12 });
+	Append(wire, { 0x83, CT_EMULE_BUDDYIP, 5, 6, 7, 8 });
+	Append(wire, { 0x88, CT_EMULE_BUDDYUDP, 0x40, 0x12 });
+	AppendHashTag(wire, CT_MOD_IP_V6, RoutableIPv6);
+	AppendHashTag(wire, CT_EMULE_USERHASH, userHash);
+	Append(wire, { 0x89, CT_EMULE_CONOPTS, 0x0B });
+	ExtSX::SRecord record = Decode(wire);
+
+	ExtSX::ReadSentinelAsIPv6Only(record);
+	ExtSX::SanitizeRoute(record, RejectOnly(0));
+	ASSERT_EQUALS(uint32{ 0 }, record.serverIP);
+	ASSERT_EQUALS(uint16{ 0 }, record.serverPort);
+	ASSERT_EQUALS(uint32{ 0 }, record.callbackIP);
+	ASSERT_EQUALS(uint16{ 0 }, record.kadPort);
+	ASSERT_EQUALS(uint32{ 0 }, record.buddyIP);
+	ASSERT_EQUALS(uint16{ 0 }, record.buddyPort);
+	ASSERT_FALSE(ExtSX::HasLowIDRoute(record));
+	ASSERT_TRUE(ExtSX::HasOnlyIPv6Route(record));
+	ASSERT_TRUE(record.userHash && *record.userHash == CMD4Hash(userHash.data()));
+	ASSERT_TRUE(record.connectOptions && *record.connectOptions == 0x0B);
+}
+
+TEST(ExtSourceExchange, ASentinelRecordWithoutAUsableIPv6NamesNoRoute)
+{
+	std::vector<uint8> wire = { 0xFF, 0xFF, 0xFF, 0xFF, 0x36, 0x12, 2 };
+	Append(wire, { 0x83, CT_EMULE_SERVERIP, 9, 10, 11, 12 });
+	Append(wire, { 0x88, CT_EMULE_SERVERTCP, 0x35, 0x12 });
+	ExtSX::SRecord record = Decode(wire);
+	ExtSX::ReadSentinelAsIPv6Only(record);
+	ExtSX::SanitizeRoute(record, RejectOnly(0));
+	ASSERT_FALSE(ExtSX::HasLowIDRoute(record));
+	ASSERT_FALSE(ExtSX::HasOnlyIPv6Route(record));
+
+	// Link-local: the address filter drops it.
+	wire = { 0xFF, 0xFF, 0xFF, 0xFF, 0x36, 0x12, 1 };
+	const ExtSX::Bytes16 linkLocal = { 0xfe, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 };
+	AppendHashTag(wire, CT_MOD_IP_V6, linkLocal);
+	record = Decode(wire);
+	ExtSX::ReadSentinelAsIPv6Only(record);
+	ExtSX::SanitizeRoute(record, RejectOnly(0));
+	ASSERT_FALSE(ExtSX::HasLowIDRoute(record));
+	ASSERT_FALSE(ExtSX::HasOnlyIPv6Route(record));
+}
+
+TEST(ExtSourceExchange, OnlyTheSentinelIsRead)
+{
+	for (const ExtSX::SRecord &original : { LowIDWithBuddy(), IPv6OnlyLowID() }) {
+		ExtSX::SRecord record = original;
+		ExtSX::ReadSentinelAsIPv6Only(record);
+		ASSERT_EQUALS(original.hybridID, record.hybridID);
+		ASSERT_EQUALS(original.buddyPort, record.buddyPort);
+		ASSERT_TRUE(record.ipv6 == original.ipv6);
+	}
+	ExtSX::SRecord record = IPv6OnlyLowID();
+	record.hybridID = 0x01020304;
+	record.serverIP = 0x0C0B0A09;
+	record.serverPort = 4661;
+	ExtSX::ReadSentinelAsIPv6Only(record);
+	ASSERT_EQUALS(uint32{ 0x01020304 }, record.hybridID);
+	ASSERT_EQUALS(uint32{ 0x0C0B0A09 }, record.serverIP);
+}
+
+namespace
+{
+// A source that reached us over IPv6 has ID 0 and no IPv4 route we can pass on.
+ExtSX::SRecord NoIPv4Source()
+{
+	ExtSX::SRecord record = LowIDWithBuddy();
+	record.hybridID = 0;
+	record.serverIP = 0x0C0B0A09;
+	record.serverPort = 4661;
+	record.ipv6 = RoutableIPv6;
+	record.userHash = CMD4Hash(WireBuddyID.data());
+	record.connectOptions = 0x03;
+	return record;
+}
+} // namespace
+
+// A peer without bit 5 gets exactly what eMuleAI writes for such a peer.
+TEST(ExtSourceExchange, SendsASourceWithNoIPv4AsTheSentinel)
+{
+	ExtSX::SRecord record = NoIPv4Source();
+	ExtSX::SanitizeRoute(record, RejectOnly(0));
+	ExtSX::WriteNoIPv4AsSentinel(record);
+	ASSERT_EQUALS(ExtSX::kIPv6SentinelID, record.hybridID);
+	ASSERT_TRUE(ExtSX::ShouldOfferRecord(record, false, false));
+
+	std::vector<uint8> wire = { 0xFF, 0xFF, 0xFF, 0xFF, 0x36, 0x12, 1 };
+	AppendHashTag(wire, CT_MOD_IP_V6, RoutableIPv6);
+	ASSERT_TRUE(Encode(record, false) == wire);
+
+	// A peer with bit 5 also gets who the source is, and no IPv4 route.
+	const std::vector<uint8> extended = TagIDs(Encode(record, true));
+	ASSERT_EQUALS(size_t{ 3 }, extended.size());
+	ASSERT_TRUE(Contains(extended, CT_MOD_IP_V6));
+	ASSERT_TRUE(Contains(extended, CT_EMULE_USERHASH));
+	ASSERT_TRUE(Contains(extended, CT_EMULE_CONOPTS));
+}
+
+TEST(ExtSourceExchange, AnAMuleReaderDialsTheSentinelWeSend)
+{
+	ExtSX::SRecord record = NoIPv4Source();
+	ExtSX::SanitizeRoute(record, RejectOnly(0));
+	ExtSX::WriteNoIPv4AsSentinel(record);
+	ExtSX::SRecord received = Decode(Encode(record, true));
+	ExtSX::ReadSentinelAsIPv6Only(received);
+	ExtSX::SanitizeRoute(received, RejectOnly(0));
+	ASSERT_TRUE(ExtSX::ShouldDialIPv6(received, DialableApp(1)));
+	ASSERT_TRUE(received.userHash && *received.userHash == CMD4Hash(WireBuddyID.data()));
+}
+
+// Without a usable IPv6 of its own the source has no route at all, and is not sent.
+TEST(ExtSourceExchange, ASourceWithNoIPv4AndNoIPv6IsNotSent)
+{
+	ExtSX::SRecord record = NoIPv4Source();
+	record.ipv6.reset();
+	record.buddyIP = 0;
+	record.buddyPort = 0;
+	record.buddyID.reset();
+	ExtSX::SanitizeRoute(record, RejectOnly(0));
+	ExtSX::WriteNoIPv4AsSentinel(record);
+	ASSERT_EQUALS(uint32{ 0 }, record.hybridID);
+	ASSERT_FALSE(ExtSX::ShouldOfferRecord(record, true, true));
+
+	const ExtSX::Bytes16 linkLocal = { 0xfe, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 };
+	record = NoIPv4Source();
+	record.ipv6 = linkLocal;
+	record.buddyID.reset();
+	record.buddyPort = 0;
+	ExtSX::SanitizeRoute(record, RejectOnly(0));
+	ExtSX::WriteNoIPv4AsSentinel(record);
+	ASSERT_EQUALS(uint32{ 0 }, record.hybridID);
+	ASSERT_FALSE(ExtSX::ShouldOfferRecord(record, true, true));
+}
+
+TEST(ExtSourceExchange, OnlyIDZeroIsSentAsTheSentinel)
+{
+	for (const uint32 id : { uint32{ 1 }, uint32{ 0x123456 }, uint32{ 0x01020304 } }) {
+		ExtSX::SRecord record = NoIPv4Source();
+		record.hybridID = id;
+		ExtSX::WriteNoIPv4AsSentinel(record);
+		ASSERT_EQUALS(id, record.hybridID);
+	}
+}
+
+// The offer rule as before for every other record.
+TEST(ExtSourceExchange, OffersEveryHighIDAndALowIDWithARoute)
+{
+	ExtSX::SRecord record;
+	record.hybridID = 0x01020304;
+	ASSERT_TRUE(ExtSX::ShouldOfferRecord(record, false, false));
+	ASSERT_TRUE(ExtSX::ShouldOfferRecord(LowIDWithBuddy(), false, false));
+	record.hybridID = 0x123456;
+	ASSERT_FALSE(ExtSX::ShouldOfferRecord(record, true, true));
+	record = ExtSX::SRecord{};
+	record.hybridID = ExtSX::kIPv6SentinelID;
+	ASSERT_FALSE(ExtSX::ShouldOfferRecord(record, true, true));
+}
+
+// ID 0 names no source, whatever route the record carries.
+TEST(ExtSourceExchange, NeverOffersIDZero)
+{
+	ExtSX::SRecord record = LowIDWithBuddy();
+	record.hybridID = 0;
+	record.serverIP = 0x0C0B0A09;
+	record.serverPort = 4661;
+	ASSERT_TRUE(ExtSX::ShouldOfferLowID(record, true, true));
+	ASSERT_FALSE(ExtSX::ShouldOfferRecord(record, true, true));
+	// The classic answer to a NAT-T peer, which carries a LowID with its server.
+	ASSERT_TRUE(ExtSX::ShouldOfferClassicLowID(0x123456, 4, true, 0x0C0B0A09, 4661));
+	ASSERT_FALSE(ExtSX::ShouldOfferClassicLowID(0, 4, true, 0x0C0B0A09, 4661));
 }
 
 // A Kad LowID has ID 1 and no server: without a user hash only its buddy ID names it.

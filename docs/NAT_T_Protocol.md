@@ -114,7 +114,8 @@ A CAPS or CAPS_ACK datagram is:
 ```
 
 The type byte is `0x02` (`OP_NATT_FRAME_CAPS`) for CAPS and `0x03`
-(`OP_NATT_FRAME_CAPS_ACK`) for CAPS_ACK. The EAQC payload is exactly 54 bytes.
+(`OP_NATT_FRAME_CAPS_ACK`) for CAPS_ACK. aMule sends exactly 54 bytes; a
+receiver reads the first 54 and ignores the rest, as eMuleAI and eMuleQt do.
 CAPS is obfuscated with the dialled peer's hash and CAPS_ACK with the sender
 hash from CAPS, when the sender has a key IP toward the peer (see
 [Split TCP and UDP exit](#split-tcp-and-udp-exit)), UDP obfuscation is enabled
@@ -168,7 +169,7 @@ dial that sends CAPS is a temporary rendezvous client with no requested file.
 
 For CAPS, the receiver:
 
-1. requires the exact 54-byte payload length;
+1. requires at least 54 bytes and ignores what follows;
 2. validates the `EAQC` magic and version `1`;
 3. accepts an all-zero expected peer hash or requires an exact recipient-hash match;
 4. requires the source to be a peer that a rendezvous announced in the last 30 seconds (a NAT may have moved its port), and not blocked by the IP filter, because the ACK carries aMule's user hash;
@@ -228,10 +229,36 @@ and 9 s); `CClientTCPSocket::Disconnect()` hands such a dial on instead of endin
 
 A dial with no transport left ends, and a NAT callback dial records its failure then.
 
-The dial writes its EAQN1 proof and its eD2k data on the stream it opens, and
-reads the first stream the peer sends on. aMule answers on the dialler's
-stream; eMuleAI and eMuleQt answer on a stream of their own, so the dial lets
-the peer open one bidirectional stream.
+Each side writes its EAQN1 proof and then its eD2k data on a stream it opens,
+and reads the first stream the peer sends on, as eMuleAI and eMuleQt do. So a
+dial lets the peer open one bidirectional stream, and an accepted connection
+opens its own once the handshake completes. A dialler that lets the peer open
+none, as aMule 3.2.0 does, gets its answer on its own stream. Both sides send
+their proof first and then check the peer's, so neither waits for the other.
+A dial names the peer it called in its proof and takes only that peer's proof.
+An accepted connection does the same with the user hash a rendezvous gave for
+that endpoint in the last 30 s (an ed2k server's `0x61`
+(`OP_LOWID_HOLEPUNCH_INFO`), a `0xA7` (`OP_NAT_CALLBACKREQUESTED_UDP`) answer,
+a Kad rendezvous or a NAT callback; never a key frame's), as eMuleQt does.
+With none, it leaves that hash zero, which every implementation accepts, and
+takes any sender's proof. Two rendezvous that vouched different peers for one
+endpoint refuse the connection.
+
+The TLS handshake is TLS 1.3 with the ALPN `ed2k-ai-natt-quic-v1`. A dial sends
+the server name `amule`; no implementation checks it, and eMuleAI and eMuleQt
+send `emuleai-natt`. Neither side uses TLS 1.3 compatibility mode,
+which RFC 9001 section 8.4 forbids in QUIC, so the ClientHello's
+`legacy_session_id` is empty. aMule's congestion control is BBR, as in eMuleAI
+and eMuleQt.
+
+A dial sends its last handshake datagram again every 250 ms, as eMuleAI and
+eMuleQt do, and up to 12 times after each one the QUIC library writes, as
+eMuleAI does. As in eMuleQt, it stops at the first datagram from the peer. Its first Initial can
+reach the peer's NAT before the peer's punch opens it, and QUIC's own
+retransmit waits about 1 s. When aMule ends its stream, it sends a FIN and
+closes the connection as soon as the peer has acknowledged all it sent, or
+10 s later at most: eMuleAI never answers a FIN, and eMuleQt ends its own side
+the same way, without one. A FIN from the peer closes the connection at once.
 
 Only a dial with a known peer hash can use QUIC. On the ed2k-server punch every
 dial has one, because each `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) carries it: to the
@@ -594,7 +621,7 @@ dropped:
   real mapping. A peer we did not dial is dialled back after 5 s, only if that peer has not
   connected by then, which normally leaves a single connection. The 5 s waits out the peer's
   resend of a first packet our NAT dropped before our punch opened it: a uTP SYN at 3 s, a QUIC
-  Initial at about 1 s and 3 s. The dial-back and that check go by the hash the `0x61` vouched
+  Initial every 250 ms. The dial-back and that check go by the hash the `0x61` vouched
   for, since two peers behind one IP can also share a TCP port, so a newer punch from the same
   peer replaces its dial-back. The ordinary uTP connection and `OP_HELLO` perform the rest;
   `ShouldKeepFoundUtp()` remains the collision backstop. The stream it gives up is not closed at
@@ -805,9 +832,12 @@ announce condition (NAT traversal built, UDP on); without it, or without
   server's key is recovered (see [Missing server UDP key](#missing-server-udp-key)), so later
   sources of it are kept;
 - requester: where a LowID-to-LowID contact is declined in `TryToContact()`, an odd LowID source
-  on such a server gets `0xA6` (`OP_NAT_CALLBACKREQUEST`) `<target_id 4><0 4><crypt 1>`, server-key
-  obfuscated, from the client UDP socket to that server's obfuscation UDP port. Requester ID 0
-  marks it foreign; `crypt` is our `(CT_SERVER_FLAGS >> 9) & 7`. The server answers the address the
+  on such a server gets `0xA6` (`OP_NAT_CALLBACKREQUEST`) `<target_id 4><0 4><crypt 1>[<hash 16>]`,
+  server-key obfuscated, from the client UDP socket to that server's obfuscation UDP port. Requester
+  ID 0 marks it foreign; `crypt` is our `(CT_SERVER_FLAGS >> 9) & 7`. Our user hash follows when we
+  support the crypt layer: a server that forwards it in the wake lets a target that requires
+  obfuscation key its punches (proposed in andrey23127/ed2k-server#68, ModderMule/eNode-go#4 and
+  dagga/JEmuleServer#154). Servers that do not read it ignore it. The server answers the address the
   request came from, so we need no session of our own, only its UDP key for our current IP, and
   none is sent to a server we are still logging in to. Per server we send a burst of 5, then one
   every 2 s, and at most 30 different targets in 10 minutes, below the server's own
@@ -828,7 +858,9 @@ announce condition (NAT traversal built, UDP on); without it, or without
   `0xA7` with requester ID 0 when we sent an `0xA6` ourselves less than 20 s before, comes from a
   client logged in elsewhere. No `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) follows it: the target punches
   the requester's endpoint, sends its `0x9F` (`OP_NATT_KEEPALIVE`) burst and waits to be dialled,
-  with no fallback dial of its own. On a server without `0x100000`, requester ID 0 keeps its
+  with no fallback dial of its own. The punches are keyed with the requester's hash when the wake
+  carries one, as a same-server forward does; without it they go plain, and none go under
+  "require". On a server without `0x100000`, requester ID 0 keeps its
   NAT callback meaning, a reverse callback;
 - not sent: when one side requires the crypt layer and the other does not support it (the source's
   side by its crypt options from source exchange), since the server answers nothing then, and

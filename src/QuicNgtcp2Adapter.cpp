@@ -87,6 +87,12 @@ constexpr uint64_t kKeepAliveMs = 15000;
 // Peer PINGs reset the idle timer, so it alone cannot reclaim a slot.
 constexpr uint64_t kStreamOfferTimeoutMs = 20000; // From the first datagram to the proven stream.
 constexpr uint64_t kClosedStreamLingerMs = 10000; // From our FIN or reset to the peer's.
+// A dial resends its last long-header datagram every 250 ms, as eMuleAI and eMuleQt do, and up to
+// 12 times after each one ngtcp2 writes, as eMuleAI does. As eMuleQt, it stops at the first
+// datagram from the peer. The first Initial can reach the peer's NAT before the peer's punch opens
+// it, and ngtcp2's own retransmit waits about 1 s.
+constexpr uint64_t kHandshakeResendMs = 250;
+constexpr int kHandshakeResendMax = 12;
 // A client repeats its Initial with the token until its own handshake timeout.
 constexpr uint64_t kRetryTokenLifetimeMs = kHandshakeTimeoutMs;
 
@@ -269,8 +275,11 @@ public:
 		if (gnutls_init(&m_session, GNUTLS_CLIENT) != GNUTLS_E_SUCCESS) {
 			return false;
 		}
-		if (gnutls_priority_set_direct(m_session, "NORMAL:-VERS-ALL:+VERS-TLS1.3", nullptr) !=
-			GNUTLS_E_SUCCESS) {
+		if (gnutls_priority_set_direct(m_session, kQuicTlsPriority, nullptr) != GNUTLS_E_SUCCESS ||
+			gnutls_server_name_set(m_session,
+				GNUTLS_NAME_DNS,
+				QuicNatt::QUIC_NATT_SERVER_NAME,
+				sizeof(QuicNatt::QUIC_NATT_SERVER_NAME) - 1) != GNUTLS_E_SUCCESS) {
 			return false;
 		}
 		if (gnutls_credentials_set(m_session, GNUTLS_CRD_CERTIFICATE, m_credentials) !=
@@ -372,6 +381,10 @@ public:
 	}
 
 	bool IsClosed() const override { return m_closed; }
+
+	//! An inbound connection's peer, as a rendezvous vouched for it: its proof must come from
+	//! that peer, and ours names it. Before the first datagram.
+	void BindToVouchedPeer(const std::array<uint8_t, 16> &peer) { m_vouchedPeer = peer; }
 
 	bool IsDialFor(const CUpDownClient *owner) override
 	{
@@ -490,6 +503,7 @@ public:
 			// chance to flush anything queued) -- there is nothing here that justifies discarding
 			// whatever the engine has already accepted and is still waiting to confirm.
 			m_engine->CloseStreamGracefully(m_handle, *m_sink, m_address, m_port, nowMs);
+			m_closedGracefully = true;
 		}
 	}
 
@@ -569,8 +583,9 @@ private:
 	}
 
 	// The point a connection has something worth handing to the rest of aMule: the stream we
-	// write on has opened -- the peer's, for an inbound connection, or this side's own, for an
-	// outbound dial, once OnExtendMaxLocalStreamsBidi() lets it open.
+	// write on has opened -- for a dial once OnExtendMaxLocalStreamsBidi() lets it open, for an
+	// inbound connection once its handshake completes or, when the dialler allows none, once its
+	// first data arrives (PickAcceptedWriteStream()).
 	// Checked after every successful ProcessDatagram() and from Tick(), since either is a place
 	// a stream can newly open.
 	void OfferStreamIfJustOpened()
@@ -634,30 +649,39 @@ private:
 		raw->MarkConnected();
 	}
 
-	//! eMuleAI sends EAQN1 + its hash + the target hash it is calling (QuicNattProtocol.h,
-	//! NgTcp2GnuTlsBridge.cpp:711-828) as the first bytes on the stream it opens, and expects
-	//! ours back before it treats the socket as connected. Without this, a real eMuleAI peer's
-	//! proof would reach CClientTCPSocket as ordinary eD2k data, and no proof of ours would ever
-	//! be sent -- the peer never completes its own side of the hand-off.
+	//! The peer we called, or the one a rendezvous vouched for; null if we know neither.
+	const std::array<uint8_t, 16> *ExpectedPeer() const
+	{
+		if (m_hasExpectedPeerIdentity) {
+			return &m_expectedPeerIdentity;
+		}
+		return m_vouchedPeer ? &*m_vouchedPeer : nullptr;
+	}
+
+	//! The EAQN1 exchange (QuicNattProtocol.h): each side writes its proof (EAQN1, its hash, the
+	//! hash it is calling) as the first bytes on the stream it writes on, and checks the peer's
+	//! before the connection counts as made. Both sides lead, as eMuleAI and eMuleQt do: they queue
+	//! their proof once the handshake completes (NgTcp2GnuTlsBridge.cpp OnHandshakeCompleted(),
+	//! QuicNatConnection.cpp openLocalStream()), without waiting for ours. A dial names the peer
+	//! it called, and an inbound connection the peer a rendezvous vouched for (ExpectedPeer());
+	//! with neither, that hash stays zero, which every implementation's check accepts.
 	//!
 	//! Returns true once both sides of the exchange are done and the connection is ready to be
-	//! handed to the acceptor; false to keep waiting, either for more of the peer's proof or for
-	//! ours (m_ourProof) to finish going out. eMuleAI coalesces its Finished and its proof into one
-	//! datagram, so our reply is written at the same ts as the handshake-completion flush and
-	//! ngtcp2 pacing can defer it (0 bytes accepted). That is "not yet", never a failure: the write
-	//! is retried from ProcessDatagram()/Tick(). Only a failed validation or a fatal write error
-	//! closes the connection.
+	//! handed to the acceptor; false to keep waiting, either for ours (m_ourProof) to finish going
+	//! out or for more of the peer's proof. ngtcp2 pacing can defer our write (0 bytes accepted)
+	//! when it comes at the same ts as the handshake-completion flush. That is "not yet", never a
+	//! failure: the write is retried from ProcessDatagram()/Tick(). Only a failed validation or a
+	//! fatal write error closes the connection.
 	bool TryExchangeEaqn1Proof()
 	{
-		// A dialer must lead on the locally opened stream. Keep this write ahead of reading
-		// the peer proof; otherwise both sides wait forever for the other to speak first.
-		if (m_hasExpectedPeerIdentity && !m_outboundProofInitiated && !m_peerProofValidated) {
-			const auto proof =
-				QuicNatt::BuildEaqn1Proof(m_localIdentity, &m_expectedPeerIdentity);
+		// Ours goes out before we read: a side that waits for the other to speak first waits
+		// forever.
+		if (!m_proofInitiated) {
+			const auto proof = QuicNatt::BuildEaqn1Proof(m_localIdentity, ExpectedPeer());
 			m_ourProof.assign(proof.begin(), proof.end());
-			m_outboundProofInitiated = true;
+			m_proofInitiated = true;
 		}
-		if (m_hasExpectedPeerIdentity && !m_ourProof.empty()) {
+		if (!m_ourProof.empty()) {
 			const std::ptrdiff_t written = m_engine->WriteStreamData(m_handle,
 				m_ourProof.data(),
 				m_ourProof.size(),
@@ -666,6 +690,8 @@ private:
 				m_port,
 				m_lastNowMs);
 			if (written < 0) {
+				// A fatal connection error (flow control, congestion and pacing report 0):
+				// fail closed, as every other RFC 9000 admission check here does.
 				Close();
 				return false;
 			}
@@ -682,52 +708,17 @@ private:
 			if (m_proofBuffer.size() < QuicNatt::EAQN1_PROOF_SIZE) {
 				return false;
 			}
-			// Inbound connections have no prior rendezvous identity and retain the historical
-			// nullptr behavior; outbound connections bind this proof to their expected peer.
-			const std::array<uint8_t, 16> *expectedPeerHash =
-				m_hasExpectedPeerIdentity ? &m_expectedPeerIdentity : nullptr;
+			// The proof must be meant for us and, when we know the peer, come from it.
 			if (!QuicNatt::ValidateEaqn1Proof(m_proofBuffer.data(),
 				    m_proofBuffer.size(),
 				    m_localIdentity,
-				    expectedPeerHash)) {
+				    ExpectedPeer())) {
 				Close();
 				return false;
-			}
-			std::array<uint8_t, 16> peerHash{};
-			std::copy(m_proofBuffer.begin() + 5, m_proofBuffer.begin() + 21, peerHash.begin());
-			if (!m_hasExpectedPeerIdentity) {
-				const auto proof = QuicNatt::BuildEaqn1Proof(m_localIdentity, &peerHash);
-				m_ourProof.assign(proof.begin(), proof.end());
 			}
 			m_proofBuffer.erase(
 				m_proofBuffer.begin(), m_proofBuffer.begin() + QuicNatt::EAQN1_PROOF_SIZE);
 			m_peerProofValidated = true;
-		}
-		if (!m_ourProof.empty()) {
-			// The same send path as ordinary stream data: this is the one and only write ever
-			// queued ahead of the stream being offered (OfferStreamIfJustOpened() only offers
-			// it once this returns true), so there is nothing else this could race ahead of or
-			// fall behind on the wire.
-			const std::ptrdiff_t written = m_engine->WriteStreamData(m_handle,
-				m_ourProof.data(),
-				m_ourProof.size(),
-				*m_sink,
-				m_address,
-				m_port,
-				m_lastNowMs);
-			if (written < 0) {
-				// A genuine fatal connection error (not flow-control/congestion/pacing, which
-				// WriteStreamData() already reports as 0 -- see above): fail closed, same as
-				// every other RFC 9000 admission check this engine already applies.
-				Close();
-				return false;
-			}
-			if (written > 0) {
-				m_ourProof.erase(m_ourProof.begin(), m_ourProof.begin() + written);
-			}
-			if (!m_ourProof.empty()) {
-				return false;
-			}
 		}
 		m_proofExchanged = true;
 		return true;
@@ -739,9 +730,12 @@ private:
 	//! every finished eD2k session would hold one of CQuicContext::kMaxConnectionsPerScope's slots for up
 	//! to a minute after it had nothing left to do. Through Close(), so a stream that ends before it is
 	//! offered still reports the dial as failed.
+	// After our FIN, the peer's ACK of all we sent is enough: eMuleAI never answers a FIN, and
+	// eMuleQt ends its own side the same way, once its data is acknowledged.
 	void EndConnectionIfStreamEnded()
 	{
-		if (!m_closed && m_engine->IsStreamEnded(m_handle)) {
+		if (!m_closed && (m_engine->IsStreamEnded(m_handle) ||
+					 (m_closedGracefully && m_engine->IsSendAcked(m_handle)))) {
 			Close();
 		}
 	}
@@ -757,6 +751,7 @@ private:
 	std::function<uint64_t()> m_transportClock;
 	const bool m_hasExpectedPeerIdentity;
 	const std::array<uint8_t, 16> m_expectedPeerIdentity;
+	std::optional<std::array<uint8_t, 16>> m_vouchedPeer;
 	CClientRef m_ownerRef;
 	CQuicSocketTransport *m_outboundTransport = nullptr;
 	CQuicSocketTransport *m_attachedTransport = nullptr;
@@ -769,15 +764,15 @@ private:
 	bool m_peerProofValidated = false;
 	//! The remainder of our own proof still waiting to go out, trimmed from the front as
 	//! WriteStreamData() accepts bytes of it -- empty after a full write, with
-	//! m_outboundProofInitiated distinguishing that state from not yet being queued.
+	//! m_proofInitiated distinguishing that state from not yet being queued.
 	std::vector<uint8_t> m_ourProof;
-	// Distinguishes an already-drained outbound proof from one that has not been queued yet;
-	// the former must not be rebuilt while waiting for the peer proof.
-	bool m_outboundProofInitiated = false;
+	// Our proof is built once: a drained one is not rebuilt while the peer's is pending.
+	bool m_proofInitiated = false;
 	bool m_proofExchanged = false;
 	uint64_t m_lastNowMs = 0;
 	std::optional<uint64_t> m_firstSeenMs;
 	std::optional<uint64_t> m_streamClosingSinceMs;
+	bool m_closedGracefully = false; // CloseStream() asked for our FIN
 	bool m_flushOwed = false;
 	bool m_streamOffered = false;
 	bool m_closed = false;
@@ -846,17 +841,16 @@ public:
 		return EQuicInitialAddress::Answered;
 	}
 
-	// One eD2k byte stream per connection. An accepted connection reads and writes on the
-	// peer's stream. A dial writes on its own stream and reads the first stream the peer sends
-	// on: aMule answers on the dialler's stream, eMuleAI and eMuleQt on one of their own. Data on
-	// any other stream is ignored.
-	static int OnStreamOpen(ngtcp2_conn *conn, int64_t streamId, void *userData)
+	// One eD2k byte stream per connection. Each side writes on a stream it opens and reads the
+	// first stream the peer sends on, as eMuleAI and eMuleQt do. Data on any other stream is
+	// ignored. An accepted connection opens its stream once the handshake completes; a dialler
+	// that lets us open none (aMule before #2572) gets its answer on its own stream.
+	static int OnHandshakeCompleted(ngtcp2_conn *conn, void *userData)
 	{
 		auto *engine = static_cast<CProductionNgtcp2Engine *>(userData);
 		auto it = engine->m_connections.find(conn);
-		if (it != engine->m_connections.end() && it->second.streamId < 0 &&
-			ngtcp2_conn_is_server(conn)) {
-			it->second.streamId = streamId;
+		if (it != engine->m_connections.end()) {
+			PickAcceptedWriteStream(it->second);
 		}
 		return 0;
 	}
@@ -876,11 +870,9 @@ public:
 			return 0;
 		}
 		++it->second.progress;
-		if (it->second.streamId < 0 && ngtcp2_conn_is_server(conn)) {
-			it->second.streamId = streamId;
-		}
 		if (it->second.readStreamId < 0) {
 			it->second.readStreamId = streamId;
+			PickAcceptedWriteStream(it->second);
 		}
 		if (it->second.readStreamId != streamId) {
 			// Unread, but its credit goes back: it must not use up the connection window.
@@ -1053,6 +1045,7 @@ public:
 		// installation and AEAD operations through the session configured above.
 		ngtcp2_callbacks callbacks = MakeCallbacks();
 		callbacks.recv_client_initial = ngtcp2_crypto_recv_client_initial_cb;
+		callbacks.handshake_completed = OnHandshakeCompleted;
 
 		ngtcp2_settings settings = MakeSettings(nowMs);
 		if (retried) {
@@ -1074,9 +1067,9 @@ public:
 			params.retry_scid = retryScid;
 			params.retry_scid_present = 1;
 		}
-		// As the acceptor aMule replies on the dialler's stream and opens none of its own, so
-		// only the remote-initiated windows matter. ExtendReadWindow() reopens these as the
-		// application drains its read buffer, once a real stream exists.
+		// We read the dialler's stream, so only the remote-initiated windows matter: what the dialler
+		// writes on our own stream is ignored. ExtendReadWindow() reopens these as the application
+		// drains its read buffer, once a real stream exists.
 		params.initial_max_stream_data_bidi_remote = CQuicSocketTransport::kReadWindow;
 		params.initial_max_stream_data_uni = CQuicSocketTransport::kReadWindow;
 		params.initial_max_data = CQuicSocketTransport::kReadWindow;
@@ -1102,8 +1095,8 @@ public:
 	}
 
 	// This endpoint dials out and opens its one local application stream first. It sends the
-	// EAQN1 proof on that stream, while the peer's proof arrives on the same stream; the generic
-	// OnStreamOpen()/OnRecvStreamData() callbacks above handle both directions by connection.
+	// EAQN1 proof on that stream; the peer's proof arrives on the first stream the peer sends on
+	// (OnRecvStreamData()).
 	Handle CreateClient(const CQuicTlsPolicy &,
 		const CNetworkAddress &,
 		uint16_t,
@@ -1131,7 +1124,8 @@ public:
 		ngtcp2_callbacks callbacks = MakeCallbacks();
 		callbacks.client_initial = ngtcp2_crypto_client_initial_cb;
 		callbacks.recv_retry = ngtcp2_crypto_recv_retry_cb;
-		// Only the client opens a local stream; see OnExtendMaxLocalStreamsBidi's own comment.
+		// A dial opens its stream here; an accepted connection opens its own in
+		// PickAcceptedWriteStream(). See OnExtendMaxLocalStreamsBidi's own comment.
 		callbacks.extend_max_local_streams_bidi = OnExtendMaxLocalStreamsBidi;
 
 		ngtcp2_settings settings = MakeSettings(nowMs);
@@ -1160,7 +1154,9 @@ public:
 			conn == nullptr) {
 			return nullptr;
 		}
-		return RegisterConnection(conn, scid, std::move(tlsSession));
+		Handle handle = RegisterConnection(conn, scid, std::move(tlsSession));
+		m_connections.at(handle).dial = true;
+		return handle;
 	}
 
 	bool Read(Handle handle, const uint8_t *data, size_t length, uint64_t nowMs) override
@@ -1169,6 +1165,9 @@ public:
 		if (it == m_connections.end()) {
 			return false;
 		}
+		it->second.heardPeer = true;
+		it->second.handshakeResendsLeft = 0;
+		it->second.handshakeResend.clear();
 		const ngtcp2_tstamp ts = NanosecondsFromMs(nowMs);
 		CloseBurstBefore(it->second, ts);
 		ngtcp2_path_storage path;
@@ -1229,6 +1228,7 @@ public:
 		const ngtcp2_tstamp ts = NanosecondsFromMs(nowMs);
 		// First, so the expiry below includes the pacing deadline of the burst it closes.
 		CloseBurstBefore(it->second, ts);
+		ResendHandshakeIfDue(it->second, sink, address, port, nowMs);
 		// "Nothing due yet" is the overwhelmingly common case on every tick: UINT64_MAX means no
 		// timer is armed at all, and an unexpired one is simply not this tick's problem.
 		if (ngtcp2_conn_get_expiry(it->second.conn) > ts) {
@@ -1257,7 +1257,12 @@ public:
 			return it->second.burstTs / UINT64_C(1000000);
 		}
 		const ngtcp2_tstamp expiry = ngtcp2_conn_get_expiry(it->second.conn);
-		return expiry == UINT64_MAX ? UINT64_MAX : (expiry + UINT64_C(999999)) / UINT64_C(1000000);
+		const uint64_t expiryMs =
+			expiry == UINT64_MAX ? UINT64_MAX : (expiry + UINT64_C(999999)) / UINT64_C(1000000);
+		if (it->second.handshakeResendsLeft > 0) {
+			return std::min(expiryMs, it->second.nextHandshakeResendMs);
+		}
+		return expiryMs;
 	}
 
 	bool OwnsConnectionId(Handle handle, const std::string &cid) const override
@@ -1423,6 +1428,13 @@ public:
 		return it != m_connections.end() && it->second.streamEnded;
 	}
 
+	bool IsSendAcked(Handle handle) const override
+	{
+		auto it = m_connections.find(handle);
+		return it != m_connections.end() && !it->second.pendingGracefulFin &&
+		       it->second.unackedSendChunks.empty();
+	}
+
 	void EndConnection(Handle handle,
 		IQuicDatagramSink &sink,
 		const CNetworkAddress &address,
@@ -1495,7 +1507,8 @@ private:
 		//! struct cares which.
 		std::unique_ptr<IQuicNgtcp2TlsSession> tlsSession;
 		ngtcp2_crypto_conn_ref connRef{};
-		//! The stream we write on: the peer's on an accepted connection, our own on a dial.
+		//! The stream we write on: our own, or the dialler's when it let us open none
+		//! (PickAcceptedWriteStream()).
 		int64_t streamId = -1;
 		//! The stream the peer writes on: the first one it sends data on.
 		int64_t readStreamId = -1;
@@ -1536,6 +1549,13 @@ private:
 		//! ngtcp2_conn_update_pkt_tx_time(). See NoteBurstWrite().
 		bool burstOpen = false;
 		ngtcp2_tstamp burstTs = 0;
+		//! A dial's last long-header datagram, resent every kHandshakeResendMs until the first
+		//! datagram from the peer (RememberHandshakeDatagram(), ResendHandshakeIfDue()).
+		bool dial = false;
+		bool heardPeer = false;
+		std::vector<uint8_t> handshakeResend;
+		int handshakeResendsLeft = 0;
+		uint64_t nextHandshakeResendMs = 0;
 
 		bool IsSessionStream(int64_t id) const
 		{
@@ -1556,7 +1576,6 @@ private:
 		callbacks.delete_crypto_aead_ctx = ngtcp2_crypto_delete_crypto_aead_ctx_cb;
 		callbacks.delete_crypto_cipher_ctx = ngtcp2_crypto_delete_crypto_cipher_ctx_cb;
 		callbacks.get_path_challenge_data = ngtcp2_crypto_get_path_challenge_data_cb;
-		callbacks.stream_open = OnStreamOpen;
 		callbacks.recv_stream_data = OnRecvStreamData;
 		callbacks.acked_stream_data_offset = OnAckedStreamData;
 		callbacks.stream_close = OnStreamClose;
@@ -1575,6 +1594,8 @@ private:
 		settings.no_pmtud = 1;
 		settings.max_stream_window = CQuicSocketTransport::kMaxReadWindow;
 		settings.max_window = CQuicSocketTransport::kMaxReadWindow;
+		// BBR, as eMuleAI and eMuleQt: with random loss, CUBIC's rate falls to almost zero.
+		settings.cc_algo = NGTCP2_CC_ALGO_BBR;
 		// ngtcp2_settings_default() leaves this at UINT64_MAX (no timeout): the deadline is
 		// initial_ts + handshake_timeout, so initial_ts must be this connection's own creation
 		// time, not whatever ngtcp2_settings_default() left there (0) -- relative to that, a
@@ -1604,6 +1625,22 @@ private:
 		gnutls_session_set_ptr(inserted.first->second.tlsSession->NativeGnuTlsSession(),
 			&inserted.first->second.connRef);
 		return handle;
+	}
+
+	// See the stream rule above OnHandshakeCompleted().
+	static void PickAcceptedWriteStream(ConnectionInfo &info)
+	{
+		if (info.streamId >= 0 || !ngtcp2_conn_is_server(info.conn) ||
+			!ngtcp2_conn_get_handshake_completed(info.conn)) {
+			return;
+		}
+		int64_t streamId = -1;
+		if (ngtcp2_conn_get_streams_bidi_left(info.conn) > 0 &&
+			ngtcp2_conn_open_bidi_stream(info.conn, &streamId, nullptr) == 0) {
+			info.streamId = streamId;
+		} else if (info.readStreamId >= 0) {
+			info.streamId = info.readStreamId;
+		}
 	}
 
 	//! Closes the open burst once time has moved on. Must run before any ngtcp2 call at @p ts:
@@ -1807,8 +1844,38 @@ private:
 				ok = false;
 				break;
 			}
+			RememberHandshakeDatagram(connection, buf, static_cast<size_t>(written), ts);
 		}
 		return ok;
+	}
+
+	// See kHandshakeResendMs. Each long-header datagram ngtcp2 writes, at about 0, 1, 3 and 7 s,
+	// starts a new run, as in eMuleAI. Nothing goes out from about 6 to 7 s.
+	static void RememberHandshakeDatagram(
+		ConnectionInfo &connection, const uint8_t *data, size_t length, ngtcp2_tstamp ts)
+	{
+		if (!connection.dial || connection.heardPeer || length == 0 || (data[0] & 0x80) == 0) {
+			return;
+		}
+		connection.handshakeResend.assign(data, data + length);
+		connection.handshakeResendsLeft = kHandshakeResendMax;
+		connection.nextHandshakeResendMs = ts / UINT64_C(1000000) + kHandshakeResendMs;
+	}
+
+	static void ResendHandshakeIfDue(ConnectionInfo &connection,
+		IQuicDatagramSink &sink,
+		const CNetworkAddress &address,
+		uint16_t port,
+		uint64_t nowMs)
+	{
+		if (connection.handshakeResendsLeft == 0 || nowMs < connection.nextHandshakeResendMs) {
+			return;
+		}
+		--connection.handshakeResendsLeft;
+		connection.nextHandshakeResendMs = nowMs + kHandshakeResendMs;
+		// The same bytes: a peer that already has them drops the copy as a duplicate packet.
+		sink.SendDatagram(
+			connection.handshakeResend.data(), connection.handshakeResend.size(), address, port);
 	}
 
 	bool VerifyRetryToken(const CQuicInitialMetadata &metadata,
@@ -1921,11 +1988,17 @@ std::unique_ptr<IQuicConnection> CQuicNgtcp2Factory::CreateInbound(const uint8_t
 		metadata.destinationCid != cid) {
 		return nullptr;
 	}
+	const SInboundVouch vouch = m_inboundVouch ? m_inboundVouch(address, port) : SInboundVouch{};
+	// Two rendezvous named different peers here: whichever answers, we cannot tell it is the one.
+	// The inbound gate refuses this first; the check covers a factory with no gate.
+	if (vouch.conflicted) {
+		return nullptr;
+	}
 	IQuicNgtcp2Engine::Handle handle = m_engine->CreateServer(m_policy, address, port, metadata, nowMs);
 	if (handle == nullptr)
 		return nullptr;
 	std::string issuedCid = m_engine->GetIssuedConnectionId(handle);
-	return std::make_unique<CQuicNgtcp2Connection>(m_engine,
+	auto connection = std::make_unique<CQuicNgtcp2Connection>(m_engine,
 		m_sink,
 		handle,
 		address,
@@ -1934,6 +2007,10 @@ std::unique_ptr<IQuicConnection> CQuicNgtcp2Factory::CreateInbound(const uint8_t
 		m_acceptor,
 		m_localIdentity,
 		m_transportClock);
+	if (vouch.peer) {
+		connection->BindToVouchedPeer(*vouch.peer);
+	}
+	return connection;
 }
 
 std::unique_ptr<IQuicConnection> CQuicNgtcp2Factory::CreateOutbound(const CNetworkAddress &address,

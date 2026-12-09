@@ -764,7 +764,10 @@ void CKeyEntry::ReCalculateTrustValue()
 
 	m_lastTrustValueCalc = ::GetTickCount64();
 	m_trustValue = 0;
-	wxASSERT(!m_publishingIPs->empty());
+	// Only the loader gets here with no publisher, for an entry it then drops.
+	if (m_publishingIPs->empty()) {
+		return;
+	}
 	for (PublishingIPList::iterator it = m_publishingIPs->begin(); it != m_publishingIPs->end(); ++it) {
 		sPublishingIP curEntry = *it;
 		uint32_t count = 0;

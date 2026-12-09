@@ -626,13 +626,19 @@ private:
 // Cross-server NAT callback (ed2k-server 0.9.86): a client asks the server of a LowID source on
 // another server to wake that source, which then punches towards us and waits to be dialled.
 
-// OP_NAT_CALLBACKREQUEST to a foreign server: <target_id 4><0 4><crypt 1>. Requester ID 0 marks it
-// foreign; crypt is our (CT_SERVER_FLAGS >> 9) & 7.
-inline std::array<std::uint8_t, 9> BuildForeignCallbackRequest(std::uint32_t targetId, std::uint8_t crypt)
+// OP_NAT_CALLBACKREQUEST to a foreign server: <target_id 4><0 4><crypt 1>[<hash 16>]. Requester ID 0
+// marks it foreign; crypt is our (CT_SERVER_FLAGS >> 9) & 7. Our user hash follows when we support the
+// crypt layer, so the server can pass it on in the wake and the target can key its punches
+// (andrey23127/ed2k-server#68). Servers read only the first 9 bytes until they forward it.
+inline std::vector<std::uint8_t> BuildForeignCallbackRequest(
+	std::uint32_t targetId, std::uint8_t crypt, const Hash &ourHash)
 {
-	std::array<std::uint8_t, 9> bytes{};
+	std::vector<std::uint8_t> bytes(9);
 	PokeUInt32(bytes.data(), targetId);
 	bytes[8] = crypt;
+	if ((crypt & 0x01) != 0) {
+		bytes.insert(bytes.end(), ourHash.begin(), ourHash.end());
+	}
 	return bytes;
 }
 

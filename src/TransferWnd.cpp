@@ -266,7 +266,7 @@ void CTransferWnd::OnSetCatPriority(wxCommandEvent &event)
 
 void CTransferWnd::OnAddCategory(wxCommandEvent &WXUNUSED(event))
 {
-	if (theApp->glob_prefs->GetCatCount() >= 99) {
+	if (theApp->glob_prefs->GetCatCount() >= CPreferences::MaxCategories) {
 		wxMessageBox(_("Only 99 categories are supported."),
 			_("Too many categories!"),
 			wxOK | wxICON_EXCLAMATION);
@@ -281,9 +281,8 @@ void CTransferWnd::OnAddCategory(wxCommandEvent &WXUNUSED(event))
 #endif
 	);
 	dialog.ShowModal();
-	// A new category's incoming dir joins the shareset, so the dialog may have left a re-walk
-	// owed. Run it now the modal is gone, behind its own progress dialog, rather than letting
-	// it freeze the app on a core tick.
+	// The new folder is shared on the next core tick, without a walk. A walk is owed here only
+	// if one already was: run it behind its own progress dialog rather than on a core tick.
 	ReloadSharedFilesIfPending(this);
 }
 
@@ -318,9 +317,9 @@ void CTransferWnd::CommitRemoveCategory(int index)
 	}
 	theApp->glob_prefs->SaveCats();
 	theApp->amuledlg->m_searchwnd->UpdateCatChoice();
-	// RemoveCat() asks for a re-walk, the category's directory leaving the shareset. Run it
-	// here behind a progress dialog rather than letting it land silently on a core tick --
-	// CPreferences is shared with the daemon, so it cannot raise one itself.
+	// RemoveCat() stops sharing the folder on the next core tick, without a walk. A walk is owed
+	// here only if one already was: run it behind a progress dialog. CPreferences is shared
+	// with the daemon, so it cannot raise one itself.
 	ReloadSharedFilesIfPending(this);
 }
 
@@ -344,8 +343,7 @@ void CTransferWnd::OnEditCategory(wxCommandEvent &WXUNUSED(event))
 		m_dlTab->GetSelection());
 
 	dialog.ShowModal();
-	// Same as OnAddCategory: an edited path moves files in and out of the
-	// shareset, and the re-walk is owed once the modal closes.
+	// As in OnAddCategory. Only a change to the default category's folder still owes a walk.
 	ReloadSharedFilesIfPending(this);
 }
 

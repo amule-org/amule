@@ -84,6 +84,9 @@
 #include "ClientList.h"
 #include "DirectoryTreeCtrl.h" // Needed for CDirectoryTreeCtrl
 #include "Preferences.h"
+#ifdef ENABLE_IPV6
+#include "AddressFamilyPolicy.h" // Needed for IsIPv6BindAddress
+#endif
 #include "FilterSelectionSummary.h"
 #include "SharedDirsApplyTask.h" // Recursive-share expansion worker
 #include "muuli_wdr.h"
@@ -455,6 +458,7 @@ wxBEGIN_EVENT_TABLE(PrefsUnifiedDlg, wxDialog)
 #endif
 #ifdef ENABLE_IPV6
 	EVT_CHOICE(IDC_ADDRESSFAMILIES, PrefsUnifiedDlg::OnAddressFamiliesChange)
+	EVT_TEXT(IDC_ADDRESS, PrefsUnifiedDlg::OnAddressFamiliesChange)
 #endif
 	EVT_CHOICE(IDC_COLORSELECTOR, PrefsUnifiedDlg::OnColorCategorySelected)
 	EVT_LISTBOX(ID_PREFSLISTCTRL, PrefsUnifiedDlg::OnPrefsPageChange)
@@ -850,6 +854,16 @@ PrefsUnifiedDlg::PrefsUnifiedDlg(wxWindow *parent)
 				}
 			}
 			list->SetColumnWidth(0, wxLIST_AUTOSIZE);
+#ifdef ENABLE_IPV6
+		} else if (pages[i].m_function == PreferencesConnectionTab) {
+			// The bind-address note wraps to the page, so its height follows the page width.
+			if (auto *note = CastChild(IDC_BINDADDRESSIPV6NOTE, WrappingStaticText)) {
+				note->SetLayoutCallback([note, Widget] {
+					Widget->Layout();
+					RefreshPreferencesPage(note);
+				});
+			}
+#endif
 		} else if (pages[i].m_function == PreferencesServerTab) {
 			m_IndexServerTab = i;
 			m_ServerWidget = Widget;
@@ -1739,10 +1753,42 @@ void PrefsUnifiedDlg::UpdateAddressFamiliesControls()
 {
 	wxChoice *families = CastChild(IDC_ADDRESSFAMILIES, wxChoice);
 	wxWindow *advertise = FindWindow(IDC_ADVERTISEIPV6MODE);
-	if (!families || !advertise) {
+	wxTextCtrl *address = CastChild(IDC_ADDRESS, wxTextCtrl);
+	WrappingStaticText *note = CastChild(IDC_BINDADDRESSIPV6NOTE, WrappingStaticText);
+	if (!families || !advertise || !address || !note) {
 		return;
 	}
-	advertise->Enable(families->GetSelection() == 1);
+	// Any bind address keeps aMule off IPv6 (#2707), so the choices here have no effect.
+	const wxString text = address->GetValue();
+	const bool addressSet = !text.IsEmpty();
+	families->Enable(!addressSet);
+	advertise->Enable(!addressSet && families->GetSelection() == 1);
+
+	wxString label;
+	if (addressSet) {
+		label = AddressFamilyPolicy::IsIPv6BindAddress(std::string(text.utf8_str()))
+				? _("\"Bind local address to IP\" takes an IPv4 address only, so aMule "
+				    "ignores "
+				    "this one and listens on all IPv4 addresses, without IPv6.")
+				: _("IPv6 stays off while \"Bind local address to IP\" is set. To keep IPv6, "
+				    "use "
+				    "\"Bind to network interface\" instead.");
+	}
+#ifdef CLIENT_GUI
+	// The section is hidden for a daemon without the address-families tag.
+	if (!thePrefs::GetAddressFamiliesTagSupported()) {
+		label.clear();
+	}
+#endif
+	const bool show = !label.IsEmpty();
+	if (show) {
+		note->SetWrappedText(label);
+	}
+	if (note->IsShown() != show) {
+		note->Show(show);
+		note->GetParent()->Layout();
+		RefreshPreferencesPage(note);
+	}
 }
 #endif
 
@@ -2107,13 +2153,13 @@ void PrefsUnifiedDlg::OnOk(wxCommandEvent &WXUNUSED(event))
 	// no indication why.
 	//
 	// Pumping here is safe: wxProgressDialog's yield is restricted to UI events, so it
-	// cannot dispatch the queued socket events that carry EC requests, and no client can be
-	// answered from the transiently-empty share map.
+	// cannot dispatch the queued socket events that carry EC requests, and no request runs in
+	// the middle of the walk.
 	//
-	// No cancel button, for the same reason as the shared-files Reload button:
-	// FindSharedFiles clears the map before walking, so an abort would leave a partial
-	// share list with nothing to restore. CommitSharedDirsWithProgress can offer one only
-	// because it keeps the previous directory list.
+	// No cancel button, for the same reason as the shared-files Reload button: an aborted
+	// walk keeps the files it did not reach, so the share list would be a mix of the old and
+	// the new folders, with nothing to restore. CommitSharedDirsWithProgress can offer one
+	// only because it keeps the previous directory list.
 	if (needsSharedReload) {
 		ReloadSharedFilesWithProgress(this);
 	}
@@ -3705,13 +3751,13 @@ PrefsUnifiedDlg::SharedDirsCommitResult PrefsUnifiedDlg::CommitSharedDirsWithPro
 	// Gone before the rollback runs, for the modality reason above and because
 	// wxProgressDialog latches its cancelled state: on the path that matters here the user
 	// has just cancelled, so anything reusing this dialog would get false from its first
-	// Pulse(), abort the rollback walk and leave m_Files_map half-populated.
+	// Pulse(), abort the rollback walk and leave the share list a mix of the two lists.
 	progress.reset();
 
 	if (!reloadOk || reloadAborted) {
 		// Roll back: both the in-memory state and the on-disk files (shareddir-explicit.dat +
 		// shareddir-recursive.dat) have to be reverted. The in-memory
-		// shared-file map is partially populated against the new list, so rebuild it from the
+		// shared-file map is a mix of the old and the new list, so rebuild it from the
 		// restored list.
 		//
 		// Through the shared helper rather than a bare Reload(): this walk is the same size as
@@ -3721,8 +3767,8 @@ PrefsUnifiedDlg::SharedDirsCommitResult PrefsUnifiedDlg::CommitSharedDirsWithPro
 		// tired of waiting.
 		//
 		// The helper is also the right shape, not merely the convenient one: it offers no
-		// cancel, which is what a rollback needs, since FindSharedFiles clears m_Files_map
-		// before walking and there is no earlier list left to fall back to.
+		// cancel, which is what a rollback needs: an aborted walk would leave the share list a
+		// mix again, and there is no earlier list left to fall back to.
 		theApp->glob_prefs->shareddir_list = originalShares;
 		theApp->glob_prefs->shareddir_explicit_list = originalExplicit;
 		theApp->glob_prefs->shareddir_recursive_list = originalRecursive;

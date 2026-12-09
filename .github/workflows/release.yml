@@ -104,6 +104,20 @@ jobs:
             echo "Merge the open Weblate pull request, or run scripts/update-po.sh --all and commit the result, before releasing."
             exit 1
           fi
+      # The same for the manpages: pull requests commit only
+      # docs/man/po/manpages.pot.
+      - name: Verify manpage catalogs match the English masters
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y gettext po4a
+          ./scripts/update-manpages-po.sh --all
+          if ! ./scripts/check-po-drift.sh docs/man/po/manpages.pot docs/man/po/manpages-*.po; then
+            echo
+            echo "::error::Manpage translation catalogs out of sync with English masters."
+            echo "Merge the open Weblate pull request, or run scripts/update-manpages-po.sh --all and commit the result, before releasing."
+            exit 1
+          fi
       - name: Create and push tag if missing
         if: github.event_name == 'workflow_dispatch'
         env:

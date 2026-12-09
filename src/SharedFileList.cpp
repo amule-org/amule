@@ -168,8 +168,6 @@ public:
 		return m_aFiles.size();
 	}
 
-	void RemoveAllReferences() { m_aFiles.clear(); }
-
 	void RotateReferences(unsigned iRotateSize)
 	{
 		wxCHECK_RET(m_aFiles.size(), "RotateReferences: Rotating empty array");
@@ -200,9 +198,6 @@ public:
 	void RemoveKeyword(const wxString &keyword, CKnownFile *file);
 	void RemoveKeywords(CKnownFile *pFile);
 	void RemoveAllKeywords();
-
-	void RemoveAllKeywordReferences();
-	void PurgeUnreferencedKeywords();
 
 	int GetCount() const { return m_lstKeywords.size(); }
 
@@ -400,33 +395,6 @@ void CPublishKeywordList::SavePublishTimes(const CPath &path) const
 	}
 }
 
-void CPublishKeywordList::RemoveAllKeywordReferences()
-{
-	CKeyWordList::iterator it = m_lstKeywords.begin();
-	for (; it != m_lstKeywords.end(); ++it) {
-		(*it)->RemoveAllReferences();
-	}
-}
-
-void CPublishKeywordList::PurgeUnreferencedKeywords()
-{
-	CKeyWordList::iterator it = m_lstKeywords.begin();
-	while (it != m_lstKeywords.end()) {
-		CPublishKeyword *pPubKw = *it;
-		if (pPubKw->GetRefCount() == 0) {
-			if (it == m_posNextKeyword) {
-				++m_posNextKeyword;
-			}
-			m_keywordIndex.erase(pPubKw->GetKeyword());
-			m_lstKeywords.erase(it++);
-			delete pPubKw;
-			SetNextPublishTime(0);
-		} else {
-			++it;
-		}
-	}
-}
-
 // Starts the publish of a due keyword. Returns false when it cannot start now: a lookup for it
 // is running, its nodes reported high load, or it has no complete files.
 static bool StartKeywordPublish(CPublishKeyword *pPubKw, uint32 now)
@@ -503,15 +471,26 @@ void CSharedFileList::EnableDirectoryWatcher(bool enable)
 	}
 }
 
+// Never shared, whatever the folder list says: the user's home folder, the config folder and
+// Temp, which holds the downloads' .part and .part.met files. Keyed as IsSameDir() compares.
+static std::set<wxString> ReservedDirKeys()
+{
+	return { CPath(wxGetHomeDir()).GetDirKey(),
+		CPath(thePrefs::GetConfigDir()).GetDirKey(),
+		thePrefs::GetTempDir().GetDirKey() };
+}
+
+static bool IsReservedDir(const CPath &dir)
+{
+	return ReservedDirKeys().count(dir.GetDirKey()) > 0;
+}
+
 void CSharedFileList::FindSharedFiles(const ReloadYieldCb &yieldCb, bool &aborted)
 {
 	/* Abort loading if we are shutting down. */
 	if (theApp->IsOnShutDown()) {
 		return;
 	}
-
-	// Clear statistics.
-	theStats::ClearSharedFilesInfo();
 
 	// Reload the shared-folder lists
 	// Reading the folder trees can take as long as the walk, so the caller is given its turn there too.
@@ -520,37 +499,6 @@ void CSharedFileList::FindSharedFiles(const ReloadYieldCb &yieldCb, bool &aborte
 	// The watcher can run in the walk's yields, and Refresh() comes only after the walk.
 	if (m_dirWatcher) {
 		m_dirWatcher->InvalidateSharedDirKeys();
-	}
-
-	{
-		wxMutexLocker lock(list_mut);
-		m_Files_map.clear();
-		// The index goes with the map it mirrors. AddFile writes a key only on a fresh insert
-		// and RemoveFile erases only the one key it recomputes, so any path this walk does not
-		// re-add -- a file deleted while its root was unshared, a DELETE lost to a watcher
-		// backend overflow, a remote deletion on a network share -- would keep an entry that
-		// makes NotifyPathAdded treat the path as already shared and silently refuse to share it
-		// again, with nothing logged at any level.
-		//
-		// Same locked scope on purpose: this puts the index under the invariant the map already
-		// has -- neither is cleared without the other. The daemon pumps the event loop during a
-		// walk (see KeepDaemonAnswering), so a request that arrives meanwhile can see both
-		// half-built, and a reload it asks for runs after the walk.
-		m_pathIndex.clear();
-		m_excludedNames.Clear();
-		m_excludedNamesTruncated = false;
-		m_listGeneration.fetch_add(1, std::memory_order_relaxed);
-	}
-
-	// All part files are automatically shared.
-	for (uint32 i = 0; i < theApp->downloadqueue->GetFileCount(); ++i) {
-		CPartFile *file = theApp->downloadqueue->GetFileByIndex(i);
-
-		if (file->GetStatus(true) == PS_READY) {
-			AddLogLineNS(
-				CFormat(_("Adding file %s to shares")) % file->GetFullName().GetPrintable());
-			AddFile(file);
-		}
 	}
 
 	// Create a list of all shared paths and weed out duplicates.
@@ -568,6 +516,20 @@ void CSharedFileList::FindSharedFiles(const ReloadYieldCb &yieldCb, bool &aborte
 	sharedPaths.sort();
 	sharedPaths.unique();
 
+	StartWalk(sharedPaths);
+
+	// All part files are automatically shared.
+	for (uint32 i = 0; i < theApp->downloadqueue->GetFileCount(); ++i) {
+		CPartFile *file = theApp->downloadqueue->GetFileByIndex(i);
+
+		if (file->GetStatus(true) == PS_READY) {
+			AddLogLineNS(
+				CFormat(_("Adding file %s to shares")) % file->GetFullName().GetPrintable());
+			DisplaceUnconfirmed(file);
+			AddFile(file);
+		}
+	}
+
 	filelist->PrepareIndex();
 	// Gathering is done in the foreground and can be slowed down severely by parallel background hashing.
 	// So just store the hashing tasks for now.
@@ -581,6 +543,7 @@ void CSharedFileList::FindSharedFiles(const ReloadYieldCb &yieldCb, bool &aborte
 		}
 	}
 	filelist->ReleaseIndex();
+	FinishWalk(aborted);
 
 	// Now that the shared files are gathered feed the hashing tasks to the scheduler to start hashing.
 	unsigned addedFiles = 0;
@@ -615,12 +578,100 @@ void CSharedFileList::FindSharedFiles(const ReloadYieldCb &yieldCb, bool &aborte
 	}
 }
 
-// Never shared, whatever the folder list says: the user's home folder, the config folder and
-// Temp, which holds the downloads' .part and .part.met files.
-static bool IsReservedDir(const CPath &dir)
+void CSharedFileList::StartWalk(const std::list<CPath> &sharedPaths)
 {
-	return CPath(wxGetHomeDir()).IsSameDir(dir) || CPath(thePrefs::GetConfigDir()).IsSameDir(dir) ||
-	       thePrefs::GetTempDir().IsSameDir(dir);
+	const std::set<wxString> reservedDirKeys = ReservedDirKeys();
+	std::set<wxString> walkedDirKeys;
+	for (const CPath &path : sharedPaths) {
+		const wxString key = path.GetDirKey();
+		if (reservedDirKeys.count(key) == 0) {
+			walkedDirKeys.insert(key);
+		}
+	}
+
+	// The previous list stays shared until the walk ends. The daemon answers peers during the
+	// walk (see KeepDaemonAnswering), so a file the walk has not reached yet must not read as
+	// unshared to them, and a file the new settings no longer share must not stay shared.
+	std::vector<CKnownFile *> unshared;
+	{
+		wxMutexLocker lock(list_mut);
+		// One key per folder, not per file.
+		std::unordered_map<wxString, bool> folderWalked;
+		m_unconfirmed.clear();
+		for (const auto &entry : m_Files_map) {
+			CKnownFile *file = entry.second;
+			// The walk shares the ready part files again, and FinishWalk() removes the others.
+			bool keep = file->IsPartFile();
+			if (!keep) {
+				const wxString dir = file->GetFilePath().GetRaw();
+				auto walked = folderWalked.find(dir);
+				if (walked == folderWalked.end()) {
+					const bool inList =
+						walkedDirKeys.count(file->GetFilePath().GetDirKey()) > 0;
+					walked = folderWalked.emplace(dir, inList).first;
+				}
+				keep = walked->second &&
+				       !thePrefs::IsShareExcluded(file->GetFileName().GetPrintable());
+			}
+			if (keep) {
+				m_unconfirmed.insert(file);
+			} else {
+				unshared.push_back(file);
+			}
+		}
+		m_excludedNames.Clear();
+		m_excludedNamesTruncated = false;
+	}
+	for (CKnownFile *file : unshared) {
+		RemoveFile(file);
+	}
+}
+
+// A walk starts from an empty list in effect: the entry it has not found again yet gives way
+// to the copy it finds now, so the first copy found still wins.
+void CSharedFileList::DisplaceUnconfirmed(const CKnownFile *file)
+{
+	CKnownFile *holder = nullptr;
+	{
+		wxMutexLocker lock(list_mut);
+		const CKnownFileMap::const_iterator it = m_Files_map.find(file->GetFileHash());
+		if (it != m_Files_map.end() && it->second != file && m_unconfirmed.count(it->second)) {
+			holder = it->second;
+		}
+	}
+	if (holder) {
+		RemoveFile(holder);
+	}
+}
+
+void CSharedFileList::FinishWalk(bool aborted)
+{
+	std::vector<CKnownFile *> gone;
+	{
+		wxMutexLocker lock(list_mut);
+		// An aborted walk did not look for everything, so it keeps what it did not reach.
+		if (!aborted) {
+			for (const auto &entry : m_Files_map) {
+				if (m_unconfirmed.count(entry.second)) {
+					gone.push_back(entry.second);
+				}
+			}
+		}
+		m_unconfirmed.clear();
+	}
+	for (CKnownFile *file : gone) {
+		RemoveFile(file);
+	}
+
+	// Rebuilt rather than trusted: RemoveFile erases only the key it recomputes, so a key left
+	// behind by a path that changed under it would outlive its file (issue #1028).
+	wxMutexLocker lock(list_mut);
+	m_pathIndex.clear();
+	for (const auto &entry : m_Files_map) {
+		const CKnownFile *file = entry.second;
+		m_pathIndex[NormalizePathKey(file->GetFilePath().JoinPaths(file->GetFileName()).GetRaw())] =
+			entry.second;
+	}
 }
 
 unsigned CSharedFileList::AddFilesFromDirectory(const CPath &directory,
@@ -770,12 +821,33 @@ CSharedFileList::AddPathResult CSharedFileList::AddPathToShares(
 		// route returns on an index hit before reaching here and the bulk walk visits each root
 		// once.
 		CKnownFile *sharedCopy = nullptr;
+		bool unconfirmed = false;
+		bool confirmed = false;
 		{
 			wxMutexLocker lock(list_mut);
 			CKnownFileMap::const_iterator it = m_Files_map.find(toadd->GetFileHash());
 			if (it != m_Files_map.end()) {
 				sharedCopy = it->second;
+				unconfirmed = m_unconfirmed.count(sharedCopy) > 0;
 			}
+			// Found again at the very path the previous walk stamped on it. Another spelling of
+			// the folder takes the remove-and-add below, which stamps the new one.
+			if (unconfirmed && sharedCopy == toadd &&
+				toadd->GetFilePath().GetRaw() == directory.GetRaw()) {
+				m_unconfirmed.erase(toadd);
+				confirmed = true;
+			}
+		}
+		if (confirmed) {
+			// What AddFile and the code below would do for it after an emptied list.
+			filelist->PromoteToCanonical(toadd);
+			MaybeScheduleMediaProbe(toadd, MediaProbeMode::Normal, /*bulk=*/true);
+			return kAddPathKnown;
+		}
+		if (unconfirmed) {
+			// Not found again yet, so it does not count: the walk's first copy wins.
+			RemoveFile(sharedCopy);
+			sharedCopy = nullptr;
 		}
 		if (sharedCopy) {
 			// A file moved to another shared folder can be seen at its new path before its old
@@ -855,7 +927,12 @@ bool CSharedFileList::AddFile(CKnownFile *pFile)
 	wxMutexLocker lock(list_mut);
 
 	CKnownFileMap::value_type entry(pFile->GetFileHash(), pFile);
-	if (m_Files_map.insert(entry).second) {
+	const auto inserted = m_Files_map.insert(entry);
+	// Added, or added again, during a walk: FinishWalk keeps it.
+	if (inserted.first->second == pFile) {
+		m_unconfirmed.erase(pFile);
+	}
+	if (inserted.second) {
 		// Known files added by a reload or watcher bypass SafeAddKFile.
 		// Every new shared entry must wake an idle ED2K publisher.
 		m_lastPublishED2KFlag = true;
@@ -1234,8 +1311,12 @@ void CSharedFileList::RemoveFile(CKnownFile *toremove)
 {
 	Notify_SharedFilesRemoveFile(toremove);
 	wxMutexLocker lock(list_mut);
-	const bool wasShared = m_Files_map.erase(toremove->GetFileHash()) > 0;
+	const CKnownFileMap::iterator it = m_Files_map.find(toremove->GetFileHash());
+	const bool wasShared = it != m_Files_map.end();
 	if (wasShared) {
+		// The entry erased, which is not always toremove: the mark must not outlive it.
+		m_unconfirmed.erase(it->second);
+		m_Files_map.erase(it);
 		m_listGeneration.fetch_add(1, std::memory_order_relaxed);
 		theStats::RemoveSharedFile(toremove->GetFileSize());
 	}
@@ -1250,12 +1331,8 @@ void CSharedFileList::RemoveFile(CKnownFile *toremove)
 	const wxString key =
 		NormalizePathKey(toremove->GetFilePath().JoinPaths(toremove->GetFileName()).GetRaw());
 	const size_t erasedFromIndex = m_pathIndex.erase(key);
-	// `reloading` suppresses the check for the duration of a walk. The index is cleared at the
-	// start of one and refilled as the walk proceeds, so a removal that lands mid-walk --
-	// CUploadDiskIOThread calls RemoveFile from a worker thread -- legitimately finds nothing
-	// to erase, and the hardening would cry wolf on every such removal. A download with no
-	// verified part was never shared, so it has no entry either.
-	if (wasShared && erasedFromIndex == 0 && !m_pathIndex.empty() && !reloading) {
+	// A download with no verified part was never shared, so it has no entry to erase.
+	if (wasShared && erasedFromIndex == 0 && !m_pathIndex.empty()) {
 		// Not fatal on its own -- the older-snapshot case above is legitimate -- but it is the
 		// signature of a desynchronised index, so say so rather than leaking an entry in
 		// silence.
@@ -1473,6 +1550,84 @@ void CSharedFileList::NotifyPathModified(const wxString &fullPath)
 	NotifyPathAdded(fullPath);
 }
 
+void CSharedFileList::RequestFolderUpdate(const CPath &added, const CPath &removed)
+{
+	if (reloading) {
+		// The walk in flight may be past the folders that just changed, so it cannot be trusted
+		// to cover them: what it did not see belongs to the next full walk.
+		AddDebugLogLineN(logKnownFiles,
+			"Full reload of the shared files: a walk is running and may be past the changed "
+			"folder");
+		m_reloadLatch.Request();
+		return;
+	}
+	if (m_reloadLatch.IsPending()) {
+		AddDebugLogLineN(
+			logKnownFiles, "Shared folder change left to the full reload that is already due");
+		return;
+	}
+	if (!added.IsOk() && !removed.IsOk()) {
+		return;
+	}
+	FolderUpdate update;
+	if (added.IsOk()) {
+		update.added = added.GetRaw();
+	}
+	if (removed.IsOk()) {
+		update.removed = removed.GetRaw();
+	}
+	m_folderUpdates.push_back(update);
+}
+
+void CSharedFileList::ClearSharedDirCaches()
+{
+	// Under list_mut: IsShared() builds m_sharedDirKeys through a const method and takes the
+	// lock to do it, so this side has to take it too. The public-name map and its index are
+	// cleared in the same scope so the pair cannot be seen half-emptied.
+	wxMutexLocker lock(list_mut);
+	m_PublicSharedDirNames.clear();
+	m_publicNameByDirKey.clear();
+	m_sharedDirKeys.clear();
+	m_sharedDirKeysBuilt = false;
+}
+
+size_t CSharedFileList::RemoveFilesInDirectory(const CPath &directory)
+{
+	// Built as JoinPaths() builds the keys, every trailing separator replaced by the native one:
+	// a category folder from the config or the local dialog can end in "//", or in "/" on
+	// Windows. Only the files that sit directly in the folder: a subfolder may be shared by
+	// another root.
+	const wxString sep(wxFileName::GetPathSeparator());
+	const wxString prefix =
+		NormalizePathKey(StripSeparators(directory.GetRaw(), wxString::trailing)) + sep;
+
+	std::vector<CKnownFile *> victims;
+	{
+		wxMutexLocker lock(list_mut);
+		for (const auto &entry : m_pathIndex) {
+			if (entry.first.StartsWith(prefix) &&
+				entry.first.find(sep, prefix.length()) == wxString::npos) {
+				victims.push_back(entry.second);
+			}
+		}
+	}
+	bool copyElsewhere = false;
+	for (CKnownFile *victim : victims) {
+		copyElsewhere =
+			copyElsewhere || !filelist->FindOtherCopies(victim->GetFileHash(), victim).empty();
+		RemoveFile(victim);
+	}
+	if (copyElsewhere) {
+		// Only the walk finds a copy of the same content in another shared folder and shares it
+		// in place of the one that left.
+		AddDebugLogLineN(logKnownFiles,
+			"Full reload of the shared files: a file that stopped being shared has a copy "
+			"elsewhere");
+		m_reloadLatch.Request();
+	}
+	return victims.size();
+}
+
 void CSharedFileList::Reload()
 {
 	Reload(nullptr);
@@ -1500,6 +1655,10 @@ bool CSharedFileList::Reload(ReloadYieldCb yieldCb)
 	// belongs to the next walk, and an abort below hands this request back rather than
 	// swallowing it.
 	const bool servingRequest = m_reloadLatch.BeginWalk();
+	// This walk reads every folder again, which covers the folder changes still waiting; an
+	// abort hands them back below as a request for the next walk.
+	const bool servingFolderUpdates = !m_folderUpdates.empty();
+	m_folderUpdates.clear();
 
 	// Info, not debug: now that EC callers get an immediate reply instead of blocking until
 	// the walk ends, the log is how they observe it starting. The end-of-walk summary is
@@ -1508,43 +1667,11 @@ bool CSharedFileList::Reload(ReloadYieldCb yieldCb)
 	reloading = true;
 	Notify_SharedFilesRemoveAllItems();
 
-	/* All Kad keywords must be removed.
-	 *
-	 * m_keywords has no internal locking; CSharedFileList::list_mut is the outer lock for
-	 * both m_Files_map and m_keywords (every other AddFile / RemoveFile call takes it
-	 * around m_keywords operations). Without the lock here we race CUploadDiskIOThread,
-	 * which calls theApp->sharedfiles->RemoveFile(srcfile) from a worker thread when a
-	 * previously-shared file disappears under it (e.g. the user renaming a file in
-	 * Incoming with shared-dir watching enabled, issue #685). The worker holds list_mut
-	 * while it mutates m_keywords via RemoveKeywords; concurrent unlocked iteration over
-	 * m_lstKeywords / m_keywordIndex here invalidates iterators / uses freed
-	 * CPublishKeyword*. Lock only around the keyword ops, NOT around FindSharedFiles --
-	 * that walks the filesystem and would block the worker pool for seconds at a time. */
-	{
-		wxMutexLocker lock(list_mut);
-		m_keywords->RemoveAllKeywordReferences();
-	}
-
 	/* Public identifiers must be erased as they might be invalid now */
-	{
-		// Under list_mut: IsShared() builds m_sharedDirKeys through a const method and takes the
-		// lock to do it, so this side has to take it too. The public-name map and its index are
-		// cleared in the same scope so the pair cannot be seen half-emptied.
-		wxMutexLocker lock(list_mut);
-		m_PublicSharedDirNames.clear();
-		m_publicNameByDirKey.clear();
-		m_sharedDirKeys.clear();
-		m_sharedDirKeysBuilt = false;
-	}
+	ClearSharedDirCaches();
 
 	bool aborted = false;
 	FindSharedFiles(yieldCb, aborted);
-
-	/* And now the unreferenced keywords must be removed also */
-	{
-		wxMutexLocker lock(list_mut);
-		m_keywords->PurgeUnreferencedKeywords();
-	}
 
 	Notify_SharedFilesShowFileList();
 
@@ -1559,7 +1686,7 @@ bool CSharedFileList::Reload(ReloadYieldCb yieldCb)
 	// would drop records the scan was about to pin. Only on non-aborted scans: a cancelled
 	// mid-scan leaves the pin set partial, and satisfies no request, so the request is handed
 	// back.
-	m_reloadLatch.EndWalk(servingRequest, aborted);
+	m_reloadLatch.EndWalk(servingRequest || servingFolderUpdates, aborted);
 
 	if (!aborted && filelist) {
 		filelist->MarkInitialShareScanComplete();
@@ -1899,8 +2026,9 @@ bool CSharedFileList::SendListToServer()
 // shared files are walked: amuleapi and amulecmd give up on a daemon that is silent for 30 s, and a
 // walk over a large share list takes longer than that. A request that arrives during a yield runs
 // at once, so the shared-folder lists in CPreferences can change under the walk (the expansion
-// therefore works on a copy), and the file lists can be seen half-built; a reload such a request
-// asks for is left standing and runs after the walk (see Reload()).
+// therefore works on a copy), and the shared list keeps the previous walk's files that are still
+// shared until this one ends; a reload such a request asks for is left standing and runs after the
+// walk (see Reload()).
 static bool KeepDaemonAnswering(size_t /*filesScanned*/)
 {
 	if (theApp->IsOnShutDown()) {
@@ -1910,6 +2038,109 @@ static bool KeepDaemonAnswering(size_t /*filesScanned*/)
 	return !theApp->IsOnShutDown();
 }
 #endif
+
+void CSharedFileList::AddFilesInDirectory(const CPath &directory)
+{
+	if (IsReservedDir(directory)) {
+		AddLogLineC(CFormat(_("ERROR: Attempted to share %s")) % directory.GetPrintable());
+		return;
+	}
+
+	CDirIterator dir(directory);
+	if (!dir.IsOpened()) {
+		AddLogLineNS(
+			CFormat(_("Shared directory not readable, skipping: %s")) % directory.GetPrintable());
+		return;
+	}
+
+	// The same files the full walk looks at, looked up through the same index: without it each
+	// file costs a pass over every known file. As in FindSharedFiles(), the hashing starts only
+	// once the index is released, since a finished hash leads to a known.met save that prunes it.
+	const CDirIterator::FileType searchFor =
+		thePrefs::ShareHiddenFiles() ? CDirIterator::File : CDirIterator::FileNoHidden;
+	const int extraFlags = thePrefs::FollowSymlinksInShares() ? 0 : wxDIR_NO_FOLLOW;
+	TaskList hashTasks;
+	filelist->PrepareIndex();
+#ifdef AMULE_DAEMON
+	size_t scanned = 0;
+#endif
+	for (CPath fname = dir.GetFirstFile(searchFor, wxEmptyString, extraFlags); fname.IsOk();
+		fname = dir.GetNextFile()) {
+#ifdef AMULE_DAEMON
+		// A folder can hold thousands of files, and a client needs several round trips just to
+		// log in, so the daemon keeps answering as the full walk does.
+		if (++scanned % 16 == 0 && !KeepDaemonAnswering(scanned)) {
+			break;
+		}
+#endif
+		if (AddPathToShares(directory, fname, hashTasks, /*notifyGuiOnKnownAdd=*/true) ==
+			kAddPathKnown) {
+			++m_attachedKnownFiles;
+		}
+	}
+	filelist->ReleaseIndex();
+	for (CThreadTask *task : hashTasks) {
+		if (CThreadScheduler::AddTask(task)) {
+			++m_discoveredNewFiles;
+		}
+	}
+}
+
+void CSharedFileList::ApplyFolderUpdates()
+{
+	std::vector<FolderUpdate> updates;
+	updates.swap(m_folderUpdates);
+	AddDebugLogLineN(logKnownFiles,
+		CFormat("Updating the shared files for %u changed folder(s), no full reload") %
+			static_cast<unsigned>(updates.size()));
+
+	// What they hold came from the folders as they were before the change.
+	ClearSharedDirCaches();
+
+	// Folders given up first: a file that exists in an old and in a new folder has to be shared
+	// from the new one, and AddPathToShares() declines it while the old path is still shared.
+	std::set<wxString> seen;
+	for (const FolderUpdate &update : updates) {
+		if (update.removed.IsEmpty()) {
+			continue;
+		}
+		const CPath dir(update.removed);
+		if (!seen.insert(dir.GetDirKey()).second) {
+			continue;
+		}
+		if (IsShared(dir)) {
+			AddDebugLogLineN(logKnownFiles,
+				CFormat("Folder %s is still shared by something else, keeping its files") %
+					dir);
+		} else {
+			// Not inside the log call: the macro does not evaluate its argument when the
+			// category is off.
+			const size_t stopped = RemoveFilesInDirectory(dir);
+			AddDebugLogLineN(logKnownFiles,
+				CFormat("Stopped sharing %u file(s) in %s, which nothing shares any more") %
+					static_cast<unsigned>(stopped) % dir);
+		}
+	}
+
+	seen.clear();
+	for (const FolderUpdate &update : updates) {
+		if (update.added.IsEmpty()) {
+			continue;
+		}
+		const CPath dir(update.added);
+		// A later change may have taken the folder away again before this tick.
+		if (!seen.insert(dir.GetDirKey()).second || !IsShared(dir)) {
+			continue;
+		}
+		AddDebugLogLineN(logKnownFiles, CFormat("Sharing the files in %s") % dir);
+		AddFilesInDirectory(dir);
+	}
+
+	// As at the end of a full reload: what the watcher watches follows the folders.
+	if (m_dirWatcher) {
+		m_dirWatcher->Refresh();
+	}
+}
 
 void CSharedFileList::Process()
 {
@@ -1923,6 +2154,10 @@ void CSharedFileList::Process()
 #else
 		Reload();
 #endif
+	} else if (!reloading && !m_folderUpdates.empty()) {
+		// Changed category folders, applied on their own. A full reload above takes them with
+		// it.
+		ApplyFolderUpdates();
 	}
 
 	// Flushed after the drain above, so that when a reload runs on this tick its count is

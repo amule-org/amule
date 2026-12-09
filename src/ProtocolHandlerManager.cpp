@@ -32,7 +32,9 @@
 #include <wx/textfile.h> // Needed for wxTextFile in ProtocolHandler_QueueSchemeLink
 #include <wx/uri.h>      // Needed for wxURI::Unescape on browser-delivered URLs
 
-#include "Preferences.h" // Needed for thePrefs::GetConfigDir in QueueSchemeLink
+#include "FileLock.h"               // Needed for CFileLock in QueueLinks
+#include "Preferences.h"            // Needed for thePrefs::GetConfigDir in QueueSchemeLink
+#include <common/StringFunctions.h> // Needed for unicode2char
 
 #include <vector> // Needed for std::vector (Windows registry buffer +
 		  // Linux mimeapps.list line vector)
@@ -184,7 +186,9 @@ void ProtocolHandler_QueueLinks(const wxArrayString &links)
 	}
 	AMULE_URL_LOG(wxT("queue: %d link(s), first '%s'"), (int)links.GetCount(), links[0]);
 
-	wxTextFile ed2kFile(cfgDir + wxT("ED2KLinks"));
+	const wxString linksPath = cfgDir + wxT("ED2KLinks");
+	CFileLock lock((const char *)unicode2char(linksPath));
+	wxTextFile ed2kFile(linksPath);
 	if (!ed2kFile.Exists()) {
 		ed2kFile.Create();
 	}

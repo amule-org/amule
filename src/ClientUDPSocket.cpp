@@ -147,7 +147,11 @@ void CClientUDPSocket::ExpectNatTPeer(
 	m_utpExpectedPeers.Expect(ip, udpPort, now, hash);
 #endif
 #ifdef AMULE_QUIC_TRANSPORT
-	m_keyFrames.ExpectPeer(ip, udpPort, now, hash);
+	if (m_keyFrames.ExpectPeer(ip, udpPort, now, hash)) {
+		AddDebugLogLineN(logClient,
+			CFormat("NAT-T: rendezvous named different peers for %s; QUIC refuses it for 30 s") %
+				Uint32_16toStringIP_Port(ip, udpPort));
+	}
 #endif
 	m_punchedPeers.Punched(ip, udpPort, hash, now);
 	m_natTDialPeers.Note(ip, now);
@@ -686,10 +690,18 @@ CClientUDPSocket::CClientUDPSocket(const amuleIPV4Address &address, const CProxy
 #endif
 #ifdef AMULE_QUIC_TRANSPORT
 	m_quicFactory->SetAcceptor(&m_quicAcceptor);
-	m_quic.SetInboundGate([](const CNetworkAddress &address, uint16_t port) {
+	m_quic.SetInboundGate([this](const CNetworkAddress &address, uint16_t port) {
+		// A conflict is refused here, before a Retry is spent on it.
 		return theApp->listensocket != nullptr &&
 		       theApp->listensocket->AdmitInbound(EStreamTransport::QUIC, address, port, true) ==
-			       EStreamAdmission::Admit;
+			       EStreamAdmission::Admit &&
+		       !m_keyFrames.InboundVouch(address.ToIPv4NetworkOrderOrZero(), port, ::GetTickCount64())
+				.conflicted;
+	});
+	m_quicFactory->SetInboundVouch([this](const CNetworkAddress &address, uint16_t port) {
+		const auto vouch = m_keyFrames.InboundVouch(
+			address.ToIPv4NetworkOrderOrZero(), port, ::GetTickCount64());
+		return CQuicNgtcp2Factory::SInboundVouch{ vouch.hash, vouch.conflicted };
 	});
 	m_quic.SetMoveObserver([this](const CNetworkAddress &address,
 				       uint16_t oldPort,
@@ -2142,7 +2154,7 @@ bool CClientUDPSocket::SendForeignNatCallbackRequest(CServer *server,
 			maxTargets)) {
 		return false;
 	}
-	const auto payload = NatCallback::BuildForeignCallbackRequest(targetId, ourCrypt);
+	const auto payload = NatCallback::BuildForeignCallbackRequest(targetId, ourCrypt, OwnUserHash());
 	CMemFile data(payload.data(), payload.size());
 	CPacket *packet = new CPacket(data, OP_EDONKEYPROT, OP_NAT_CALLBACKREQUEST);
 	AddDebugLogLineN(logClientUDP,

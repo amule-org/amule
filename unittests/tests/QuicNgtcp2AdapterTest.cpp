@@ -222,6 +222,8 @@ struct Engine : IQuicNgtcp2Engine
 	}
 	bool streamEnded = false;
 	bool IsStreamEnded(Handle handle) const override { return handle != nullptr && streamEnded; }
+	bool sendAcked = false;
+	bool IsSendAcked(Handle handle) const override { return handle != nullptr && sendAcked; }
 	unsigned endConnectionCalls = 0;
 	void EndConnection(
 		Handle handle, IQuicDatagramSink &, const CNetworkAddress &, uint16_t, uint64_t) override
@@ -1210,6 +1212,35 @@ TEST(QuicNgtcp2Adapter, AClosedStreamFreesItsConnectionAfterTheLinger)
 	connection->Tick(30000 + 9999);
 	ASSERT_FALSE(connection->IsClosed());
 	connection->Tick(30000 + 10000);
+	ASSERT_TRUE(connection->IsClosed());
+	ASSERT_EQUALS(1u, engine->endConnectionCalls);
+}
+
+// eMuleAI never answers our FIN: once the peer has acknowledged all we sent, nothing is left to
+// wait for.
+TEST(QuicNgtcp2Adapter, AClosedStreamEndsItsConnectionOnceThePeerAcknowledgesAllWeSent)
+{
+	Session s;
+	Credentials c;
+	Verifier v;
+	auto sink = std::make_shared<Sink>();
+	auto engine = std::make_shared<Engine>();
+	CQuicNgtcp2Factory factory(Policy(s, c, v), sink, engine, kTestIdentity);
+	StubAcceptor acceptor;
+	factory.SetAcceptor(&acceptor);
+	auto connection = InboundWithProof(factory, *engine);
+	const auto p = Initial();
+	ASSERT_TRUE(connection->ProcessDatagram(p.data(), p.size(), 1000));
+	ASSERT_TRUE(acceptor.accepted != nullptr);
+
+	// Everything acknowledged while the stream is still ours to write on: the session goes on.
+	engine->sendAcked = true;
+	connection->Tick(30000);
+	ASSERT_FALSE(connection->IsClosed());
+
+	acceptor.accepted.reset();
+	ASSERT_EQUALS(1u, engine->closeStreamGracefullyCalls);
+	connection->Tick(30001);
 	ASSERT_TRUE(connection->IsClosed());
 	ASSERT_EQUALS(1u, engine->endConnectionCalls);
 }

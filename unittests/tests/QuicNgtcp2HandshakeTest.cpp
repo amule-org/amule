@@ -228,8 +228,11 @@ std::vector<std::vector<uint8_t>> SendStreamData(ngtcp2_conn *conn,
 class CTestQuicClient
 {
 public:
+	//! @p allowPeerStream lets the server open one stream of its own, as an aMule dial since #2572,
+	//! eMuleAI and eMuleQt do; false makes the client a dialler that allows none, as aMule 3.2.0.
 	bool Init(size_t streamWindow = CQuicSocketTransport::kReadWindow,
-		size_t connectionWindow = CQuicSocketTransport::kReadWindow)
+		size_t connectionWindow = CQuicSocketTransport::kReadWindow,
+		bool allowPeerStream = true)
 	{
 		EnsureGnuTlsInitialized();
 		if (gnutls_certificate_allocate_credentials(&m_credentials) != GNUTLS_E_SUCCESS) {
@@ -239,6 +242,7 @@ public:
 		if (gnutls_init(&m_session, GNUTLS_CLIENT) != GNUTLS_E_SUCCESS) {
 			return false;
 		}
+		// GnuTLS's defaults, compat mode and no server name: the server must still take them.
 		if (gnutls_priority_set_direct(m_session, "NORMAL:-VERS-ALL:+VERS-TLS1.3", nullptr) !=
 			GNUTLS_E_SUCCESS) {
 			return false;
@@ -291,14 +295,15 @@ public:
 		// back what the server actually sent, not just that the client accepted the datagram.
 		callbacks.recv_stream_data = [](ngtcp2_conn *,
 						     uint32_t,
-						     int64_t,
+						     int64_t streamId,
 						     uint64_t,
 						     const uint8_t *data,
 						     size_t datalen,
 						     void *userData,
 						     void *) -> int {
-			auto &received = static_cast<CTestQuicClient *>(userData)->m_received;
-			received.insert(received.end(), data, data + datalen);
+			auto *self = static_cast<CTestQuicClient *>(userData);
+			self->m_receivedOn = streamId;
+			self->m_received.insert(self->m_received.end(), data, data + datalen);
 			return 0;
 		};
 
@@ -306,13 +311,16 @@ public:
 		ngtcp2_settings_default(&settings);
 		ngtcp2_transport_params params = {};
 		ngtcp2_transport_params_default(&params);
-		// ngtcp2_transport_params_default() leaves every flow-control window at 0, meaning this
-		// client would advertise zero willingness to receive anything back on the one stream it
-		// opens -- fine for proving the handshake alone, but WriteStreamData() on the real server
-		// correctly refuses to send a single byte against that. Match CProductionNgtcp2Engine's
-		// own server-side windows (QuicNgtcp2Adapter.cpp) so the reply path has somewhere to land.
+		// ngtcp2_transport_params_default() leaves every flow-control window at 0, so the real
+		// server could send nothing back. Match CProductionNgtcp2Engine's own windows
+		// (QuicNgtcp2Adapter.cpp): the reply lands on the server's stream (_bidi_remote), or on
+		// this client's (_bidi_local) when allowPeerStream is false.
 		params.initial_max_stream_data_bidi_local = streamWindow;
 		params.initial_max_data = connectionWindow;
+		if (allowPeerStream) {
+			params.initial_max_streams_bidi = 1;
+			params.initial_max_stream_data_bidi_remote = streamWindow;
+		}
 
 		if (ngtcp2_conn_client_new(&m_conn,
 			    &dcid,
@@ -360,10 +368,9 @@ public:
 	}
 
 	//! Opens this client's one bidirectional stream on first use, then sends @p payload on it,
-	//! as separate outgoing datagrams. eD2k only ever replies on the peer's stream
-	//! (QuicSocketTransport.h), so the server side never opens one of its own. @p fin marks this
-	//! as the last data this client will ever send on the stream (NGTCP2_STREAM_DATA_FLAG_FIN on
-	//! the server's receiving end).
+	//! as separate outgoing datagrams. The server answers on a stream of its own, or on this one
+	//! when Init() allowed it none. @p fin marks this as the last data this client will ever send
+	//! on the stream (NGTCP2_STREAM_DATA_FLAG_FIN on the server's receiving end).
 	std::vector<std::vector<uint8_t>> SendOnStream(
 		const std::vector<uint8_t> &payload, uint64_t nowMs, bool fin = false)
 	{
@@ -383,6 +390,9 @@ public:
 	bool Draining() const { return ngtcp2_conn_in_draining_period(m_conn) != 0; }
 	const std::vector<uint8_t> &Received() const { return m_received; }
 	void ClearReceived() { m_received.clear(); }
+	//! The stream the server's last bytes came on, -1 before any; OwnStream() is this client's.
+	int64_t ReceivedOn() const { return m_receivedOn; }
+	int64_t OwnStream() const { return m_streamId; }
 	//! How much more this client may send on its stream: the peer's window less what it sent.
 	uint64_t SendCredit() const
 	{
@@ -394,7 +404,8 @@ public:
 	//! recover from a stream this client itself blocked by advertising a small window.
 	void ExtendReadWindow(size_t bytes)
 	{
-		ngtcp2_conn_extend_max_stream_offset(m_conn, m_streamId, bytes);
+		ngtcp2_conn_extend_max_stream_offset(
+			m_conn, m_receivedOn >= 0 ? m_receivedOn : m_streamId, bytes);
 		ngtcp2_conn_extend_max_offset(m_conn, bytes);
 	}
 
@@ -405,8 +416,24 @@ private:
 	ngtcp2_crypto_conn_ref m_connRef{};
 	bool m_handshakeConfirmed = false;
 	int64_t m_streamId = -1;
+	int64_t m_receivedOn = -1;
 	std::vector<uint8_t> m_received;
 };
+
+// The legacy_session_id length of the last ClientHello a CTestOwnStreamServer read, -1 for none.
+int g_clientHelloSessionIdLength = -1;
+
+// GnuTLS passes the message body: legacy_version (2 bytes), random (32), then the session ID's
+// length.
+int RecordClientHello(
+	gnutls_session_t, unsigned htype, unsigned, unsigned incoming, const gnutls_datum_t *msg)
+{
+	if (htype == GNUTLS_HANDSHAKE_CLIENT_HELLO && incoming != 0 && msg != nullptr && msg->size > 34 &&
+		msg->data[0] == 3 && msg->data[1] == 3) {
+		g_clientHelloSessionIdLength = msg->data[34];
+	}
+	return 0;
+}
 
 // A raw ngtcp2 server that answers a dial the way eMuleAI and eMuleQt do: its proof and data go
 // on a stream it opens itself, and it reads the dialler's stream.
@@ -426,6 +453,11 @@ public:
 			ngtcp2_crypto_gnutls_configure_server_session(m_tls.NativeGnuTlsSession()) != 0) {
 			return false;
 		}
+		g_clientHelloSessionIdLength = -1;
+		gnutls_handshake_set_hook_function(m_tls.NativeGnuTlsSession(),
+			GNUTLS_HANDSHAKE_CLIENT_HELLO,
+			GNUTLS_HOOK_PRE,
+			RecordClientHello);
 		ngtcp2_cid scid = {};
 		scid.datalen = 8;
 		Ngtcp2Random(scid.data, scid.datalen, nullptr);
@@ -532,6 +564,19 @@ public:
 	}
 
 	bool HandshakeDone() const { return m_handshakeDone; }
+	//! The server name the dialler sent, empty if none.
+	std::string ServerName() const
+	{
+		char name[256] = {};
+		size_t size = sizeof(name) - 1;
+		unsigned type = 0;
+		if (gnutls_server_name_get(m_tls.NativeGnuTlsSession(), name, &size, &type, 0) !=
+				GNUTLS_E_SUCCESS ||
+			type != GNUTLS_NAME_DNS) {
+			return {};
+		}
+		return std::string(name);
+	}
 	int64_t OwnStream() const { return m_streamId; }
 	int64_t ReceivedOn() const { return m_receivedOn; }
 	const std::vector<uint8_t> &Received() const { return m_received; }
@@ -605,12 +650,19 @@ bool ExchangeEaqn1Proof(CTestQuicClient &client,
 			return false;
 		}
 	}
-	for (const auto &datagram : sink.sent) {
-		if (!client.Receive(datagram, nowMs)) {
-			return false;
+	// On its own stream the server's proof can wait for a Tick() (pacing).
+	for (int round = 0; round < 20; ++round, nowMs += 10) {
+		for (const auto &datagram : sink.sent) {
+			if (!client.Receive(datagram, nowMs)) {
+				return false;
+			}
 		}
+		sink.sent.clear();
+		if (client.Received().size() >= QuicNatt::EAQN1_PROOF_SIZE) {
+			break;
+		}
+		connection->Tick(nowMs);
 	}
-	sink.sent.clear();
 	if (client.Received().size() < QuicNatt::EAQN1_PROOF_SIZE) {
 		return false;
 	}
@@ -707,7 +759,7 @@ TEST(QuicNgtcp2Handshake, ARealClientAndTheRealServerEngineCompleteTheHandshake)
 TEST(QuicNgtcp2Handshake, AcceptedStreamHandsOffToARealTransportThatReadsAndWritesThroughIt)
 {
 	// Proves the hand-off CQuicNgtcp2Connection::OfferStreamIfJustOpened() performs once the
-	// peer's stream opens: a real CQuicSocketTransport constructed, offered to the acceptor, and
+	// client's proof arrives: a real CQuicSocketTransport constructed, offered to the acceptor, and
 	// -- once accepted -- every further stream byte delivered to it (AttachTransport()) instead
 	// of DrainStreamData()'s buffer, with writes on the transport reaching the real client the
 	// same way the direct-engine test above proved WriteStream() does.
@@ -732,8 +784,8 @@ TEST(QuicNgtcp2Handshake, AcceptedStreamHandsOffToARealTransportThatReadsAndWrit
 	std::unique_ptr<IQuicConnection> connection;
 	ASSERT_TRUE(DriveHandshake(client, factory, *sink, connection, nowMs));
 	ASSERT_TRUE(connection != nullptr);
-	// No stream has opened yet at this point -- only the handshake has completed -- so the
-	// hand-off cannot have happened before the client sends anything.
+	// Only the handshake has completed, so the hand-off cannot have happened before the client
+	// sends its proof.
 	ASSERT_TRUE(acceptor.accepted == nullptr);
 
 	// The exchange itself completes the hand-off: CQuicNgtcp2Connection::OfferStreamIfJustOpened()
@@ -777,6 +829,143 @@ TEST(QuicNgtcp2Handshake, AcceptedStreamHandsOffToARealTransportThatReadsAndWrit
 	sink->sent.clear();
 
 	ASSERT_TRUE(client.Received() == reply);
+}
+
+namespace
+{
+//! A factory with the real engine, an acceptor that takes every stream, and a client that has
+//! completed its handshake with it.
+struct AcceptedPair
+{
+	CQuicEphemeralCredentials credentials;
+	CQuicTlsPolicy policy{ &credentials };
+	uint64_t nowMs = 0;
+	std::shared_ptr<CollectingSink> sink = std::make_shared<CollectingSink>();
+	std::shared_ptr<IQuicNgtcp2Engine> engine = CreateProductionQuicNgtcp2Engine();
+	CQuicNgtcp2Factory factory{ policy, sink, engine, kTestServerIdentity, [this] { return nowMs; } };
+	AcceptingAcceptor acceptor;
+	CTestQuicClient client;
+	std::unique_ptr<IQuicConnection> connection;
+
+	bool Start(bool allowPeerStream)
+	{
+		factory.SetAcceptor(&acceptor);
+		return client.Init(CQuicSocketTransport::kReadWindow,
+			       CQuicSocketTransport::kReadWindow,
+			       allowPeerStream) &&
+		       DriveHandshake(client, factory, *sink, connection, nowMs);
+	}
+
+	//! Ticks the server and hands the client what it sends, until the client has @p bytes.
+	bool AwaitReceived(size_t bytes)
+	{
+		for (int round = 0; round < 20 && client.Received().size() < bytes; ++round, nowMs += 10) {
+			connection->Tick(nowMs);
+			for (const auto &datagram : sink->sent) {
+				if (!client.Receive(datagram, nowMs)) {
+					return false;
+				}
+			}
+			sink->sent.clear();
+		}
+		return client.Received().size() >= bytes;
+	}
+};
+} // namespace
+
+// eMuleAI and eMuleQt answer a dial on a stream they open, and so does an accepted connection here
+// when the dialler lets it open one: the proof and the data come on the server's stream.
+TEST(QuicNgtcp2Handshake, AnAcceptedConnectionAnswersOnAStreamOfItsOwn)
+{
+	AcceptedPair pair;
+	ASSERT_TRUE(pair.Start(true));
+	ASSERT_TRUE(pair.AwaitReceived(QuicNatt::EAQN1_PROOF_SIZE));
+	ASSERT_TRUE(ExchangeEaqn1Proof(pair.client, pair.connection, *pair.sink, pair.nowMs));
+	ASSERT_TRUE(pair.acceptor.accepted != nullptr);
+	// A server-initiated bidirectional stream ID ends in binary 01 (RFC 9000 section 2.1).
+	ASSERT_EQUALS(int64_t{ 1 }, pair.client.ReceivedOn() & 3);
+
+	const std::vector<uint8_t> reply{ 'o', 'k' };
+	ASSERT_EQUALS(static_cast<uint32_t>(reply.size()),
+		pair.acceptor.accepted->Write(reply.data(), static_cast<uint32_t>(reply.size())));
+	pair.acceptor.accepted->Flush();
+	ASSERT_TRUE(pair.AwaitReceived(reply.size()));
+	ASSERT_TRUE(pair.client.Received() == reply);
+	ASSERT_EQUALS(int64_t{ 1 }, pair.client.ReceivedOn() & 3);
+	pair.acceptor.accepted.reset();
+}
+
+// Both sides lead with their proof: the accepted side sends its own before the dialler's has come,
+// with no peer named in it, and hands the stream off only once the dialler's proof arrives.
+TEST(QuicNgtcp2Handshake, AnAcceptedConnectionSendsItsProofFirst)
+{
+	AcceptedPair pair;
+	ASSERT_TRUE(pair.Start(true));
+	ASSERT_TRUE(pair.AwaitReceived(QuicNatt::EAQN1_PROOF_SIZE));
+	ASSERT_TRUE(pair.acceptor.accepted == nullptr);
+	const std::vector<uint8_t> proof = pair.client.Received();
+	ASSERT_TRUE(QuicNatt::ValidateEaqn1Proof(
+		proof.data(), proof.size(), kTestClientIdentity, &kTestServerIdentity));
+	ASSERT_TRUE(std::all_of(proof.begin() + 21, proof.begin() + 37, [](uint8_t b) { return b == 0; }));
+
+	ASSERT_TRUE(ExchangeEaqn1Proof(pair.client, pair.connection, *pair.sink, pair.nowMs));
+	ASSERT_TRUE(pair.acceptor.accepted != nullptr);
+	pair.acceptor.accepted.reset();
+}
+
+// A dialler that lets the peer open no stream, as aMule did before #2572, reads only its own:
+// the accepted side answers there.
+TEST(QuicNgtcp2Handshake, ADiallerThatAllowsNoStreamGetsItsAnswerOnItsOwnStream)
+{
+	AcceptedPair pair;
+	ASSERT_TRUE(pair.Start(false));
+	ASSERT_TRUE(ExchangeEaqn1Proof(pair.client, pair.connection, *pair.sink, pair.nowMs));
+	ASSERT_TRUE(pair.acceptor.accepted != nullptr);
+	ASSERT_EQUALS(pair.client.OwnStream(), pair.client.ReceivedOn());
+	pair.acceptor.accepted.reset();
+}
+
+// eMuleQt binds an accepted connection to the peer a rendezvous vouched for: our proof names it,
+// and its proof is taken.
+TEST(QuicNgtcp2Handshake, AnAcceptedConnectionNamesTheVouchedPeerAndTakesItsProof)
+{
+	AcceptedPair pair;
+	pair.factory.SetInboundVouch([](const CNetworkAddress &, uint16_t) {
+		return CQuicNgtcp2Factory::SInboundVouch{ kTestClientIdentity, false };
+	});
+	ASSERT_TRUE(pair.Start(true));
+	ASSERT_TRUE(pair.AwaitReceived(QuicNatt::EAQN1_PROOF_SIZE));
+	const std::vector<uint8_t> proof = pair.client.Received();
+	ASSERT_TRUE(std::equal(proof.begin() + 21, proof.begin() + 37, kTestClientIdentity.begin()));
+	ASSERT_TRUE(ExchangeEaqn1Proof(pair.client, pair.connection, *pair.sink, pair.nowMs));
+	ASSERT_TRUE(pair.acceptor.accepted != nullptr);
+	pair.acceptor.accepted.reset();
+}
+
+// A proof from another peer than the vouched one closes the connection before any hand-off.
+TEST(QuicNgtcp2Handshake, AnAcceptedConnectionRefusesAProofFromAnotherPeerThanTheVouchedOne)
+{
+	AcceptedPair pair;
+	std::array<uint8_t, 16> other{};
+	other.fill(0x5A);
+	pair.factory.SetInboundVouch([other](const CNetworkAddress &, uint16_t) {
+		return CQuicNgtcp2Factory::SInboundVouch{ other, false };
+	});
+	ASSERT_TRUE(pair.Start(true));
+	ExchangeEaqn1Proof(pair.client, pair.connection, *pair.sink, pair.nowMs);
+	ASSERT_TRUE(pair.acceptor.accepted == nullptr);
+	ASSERT_TRUE(pair.connection->IsClosed());
+}
+
+// Two rendezvous vouched different peers for the endpoint: no connection.
+TEST(QuicNgtcp2Handshake, AConflictingVouchRefusesTheConnection)
+{
+	AcceptedPair pair;
+	pair.factory.SetInboundVouch([](const CNetworkAddress &, uint16_t) {
+		return CQuicNgtcp2Factory::SInboundVouch{ std::nullopt, true };
+	});
+	ASSERT_FALSE(pair.Start(true));
+	ASSERT_TRUE(pair.connection == nullptr);
 }
 
 TEST(QuicNgtcp2Handshake, LostFirstAttemptIsRetransmittedWithoutCorruptingTheReply)
@@ -1101,6 +1290,57 @@ TEST(QuicNgtcp2Handshake, CloseFlushesQueuedDataBeforeEndingTheStreamCleanly)
 	sink->sent.clear();
 
 	ASSERT_TRUE(client.Received() == payload);
+}
+
+// eMuleAI never answers our FIN. Once the peer has acknowledged all we sent, the connection ends
+// with a CONNECTION_CLOSE instead of holding its slot for the whole linger.
+TEST(QuicNgtcp2Handshake, AClosedStreamEndsTheConnectionOnceThePeerAcknowledgesIt)
+{
+	CQuicEphemeralCredentials credentials;
+	ForeignSession session;
+	ForeignVerifier verifier;
+	CQuicTlsPolicy policy{ &credentials };
+
+	uint64_t nowMs = 0; // see the clock comment in AcceptedStreamHandsOffToARealTransport...
+	auto sink = std::make_shared<CollectingSink>();
+	auto engine = CreateProductionQuicNgtcp2Engine();
+	CQuicNgtcp2Factory factory(policy, sink, engine, kTestServerIdentity, [&nowMs] { return nowMs; });
+	AcceptingAcceptor acceptor;
+	factory.SetAcceptor(&acceptor);
+
+	CTestQuicClient client;
+	ASSERT_TRUE(client.Init());
+
+	std::unique_ptr<IQuicConnection> connection;
+	ASSERT_TRUE(DriveHandshake(client, factory, *sink, connection, nowMs));
+	ASSERT_TRUE(ExchangeEaqn1Proof(client, connection, *sink, nowMs));
+	ASSERT_TRUE(acceptor.accepted != nullptr);
+
+	const std::vector<uint8_t> payload{ 'd', 'o', 'n', 'e' };
+	ASSERT_EQUALS(static_cast<uint32_t>(payload.size()),
+		acceptor.accepted->Write(payload.data(), static_cast<uint32_t>(payload.size())));
+	acceptor.accepted->Close();
+
+	// The client reads and acknowledges everything, and never sends a FIN of its own. Its read of
+	// the CONNECTION_CLOSE fails by design (draining), so these reads are not asserted.
+	const uint64_t closedAtMs = nowMs;
+	for (int round = 0; round < 20 && !connection->IsClosed(); ++round, nowMs += 30) {
+		for (const auto &datagram : sink->sent) {
+			client.Receive(datagram, nowMs);
+		}
+		sink->sent.clear();
+		for (const auto &datagram : client.Pump(nowMs)) {
+			connection->ProcessDatagram(datagram.data(), datagram.size(), nowMs);
+		}
+		connection->Tick(nowMs);
+	}
+	ASSERT_TRUE(connection->IsClosed());
+	ASSERT_TRUE(nowMs - closedAtMs < 1000);
+	for (const auto &datagram : sink->sent) {
+		client.Receive(datagram, nowMs);
+	}
+	ASSERT_TRUE(client.Received() == payload);
+	ASSERT_TRUE(client.Draining());
 }
 
 // A single prior write still unacknowledged must not abort the stream over a second write
@@ -1541,6 +1781,10 @@ TEST(QuicNgtcp2Handshake, RealClientReadsAServerThatAnswersOnItsOwnStream)
 		}
 	}
 	ASSERT_TRUE(proofSent);
+	// RFC 9001 section 8.4: a QUIC client must not request TLS 1.3 compatibility mode, so the
+	// dial's ClientHello has an empty legacy_session_id. Its server name is aMule's own.
+	ASSERT_EQUALS(0, g_clientHelloSessionIdLength);
+	ASSERT_EQUALS(std::string(QuicNatt::QUIC_NATT_SERVER_NAME), server.ServerName());
 	ASSERT_TRUE(handedOff != nullptr);
 	ASSERT_TRUE(server.OwnStream() == 1);
 	ASSERT_TRUE(server.ReceivedOn() == 0);
@@ -1712,6 +1956,82 @@ bool IsRetryPacket(const std::vector<uint8_t> &datagram)
 bool IsInitialPacket(const std::vector<uint8_t> &datagram)
 {
 	return !datagram.empty() && (datagram[0] & 0xF0) == 0xC0;
+}
+
+// As eMuleAI and eMuleQt, a dial resends every 250 ms, so an Initial that hit the peer's
+// still-closed NAT does not wait for ngtcp2's own retransmits (about 1, 3 and 7 s). As eMuleQt, it
+// stops at the first datagram from the peer.
+TEST(QuicNgtcp2Handshake, ADialResendsItsFirstFlightUntilItHearsThePeer)
+{
+	uint64_t nowMs = 0;
+	CQuicTlsPolicy clientPolicy{ nullptr };
+	auto clientSink = std::make_shared<CollectingSink>();
+	auto clientEngine = CreateProductionQuicNgtcp2Engine();
+	std::unique_ptr<IStreamTransport> handedOff;
+	CQuicNgtcp2Factory clientFactory(
+		clientPolicy,
+		clientSink,
+		clientEngine,
+		kTestClientIdentity,
+		[&nowMs] { return nowMs; },
+		[&](CUpDownClient *, std::unique_ptr<IStreamTransport> transport) {
+			auto *raw = static_cast<CQuicSocketTransport *>(transport.get());
+			handedOff = std::move(transport);
+			return raw;
+		});
+	auto *owner = reinterpret_cast<CUpDownClient *>(static_cast<uintptr_t>(1));
+	std::unique_ptr<IQuicConnection> dial =
+		clientFactory.CreateOutboundForClient(kPeer, 4672, kTestServerIdentity, nowMs, owner);
+	ASSERT_TRUE(dial != nullptr);
+	dial->Tick(nowMs);
+	ASSERT_EQUALS(1u, clientSink->sent.size());
+	const std::vector<uint8_t> first = clientSink->sent.front();
+	ASSERT_TRUE(IsInitialPacket(first));
+
+	// Everything is lost for 5 s. The same bytes go out again at about 250, 500 and 750 ms, before
+	// ngtcp2's own retransmit, and the resends go on every 250 ms past the first run of 12. Ticks
+	// 7 ms apart move each resend off the 250 ms grid, as real ticks do, so ngtcp2's second
+	// retransmit (about 3 s) comes just before the 12th resend: it must still start a new run.
+	std::vector<std::vector<uint8_t>> lost = clientSink->sent;
+	clientSink->sent.clear();
+	uint64_t lastSentMs = 0;
+	uint64_t widestGapMs = 0;
+	for (nowMs = 7; nowMs <= 5000; nowMs += 7) {
+		ASSERT_TRUE(dial->NextExpiryMs() <= lastSentMs + 250);
+		dial->Tick(nowMs);
+		if (!clientSink->sent.empty()) {
+			widestGapMs = std::max(widestGapMs, nowMs - lastSentMs);
+			lastSentMs = nowMs;
+			lost.insert(lost.end(), clientSink->sent.begin(), clientSink->sent.end());
+			clientSink->sent.clear();
+		}
+	}
+	ASSERT_TRUE(widestGapMs < 250 + 7);
+	ASSERT_TRUE(lastSentMs > 4700);
+	ASSERT_TRUE(lost.size() > 4 && lost[1] == first && lost[2] == first && lost[3] == first);
+
+	// Every copy reaches the peer at last. It drops the repeats of a packet as duplicates, and its
+	// answer stops the resends. The handshake goes on.
+	CTestOwnStreamServer server;
+	ASSERT_TRUE(server.Accept(lost.front(), nowMs));
+	for (size_t i = 1; i < lost.size(); ++i) {
+		ASSERT_TRUE(server.Receive(lost[i], nowMs));
+	}
+	for (const auto &datagram : server.Pump(nowMs)) {
+		ASSERT_TRUE(dial->ProcessDatagram(datagram.data(), datagram.size(), nowMs));
+	}
+	for (int round = 0; round < 100 && !server.HandshakeDone(); ++round, nowMs += 10) {
+		dial->Tick(nowMs);
+		for (const auto &datagram : clientSink->sent) {
+			ASSERT_TRUE(std::find(lost.begin(), lost.end(), datagram) == lost.end());
+			ASSERT_TRUE(server.Receive(datagram, nowMs));
+		}
+		clientSink->sent.clear();
+		for (const auto &datagram : server.Pump(nowMs)) {
+			ASSERT_TRUE(dial->ProcessDatagram(datagram.data(), datagram.size(), nowMs));
+		}
+	}
+	ASSERT_TRUE(server.HandshakeDone());
 }
 
 //! A real dialler and a real server, each behind its own CQuicContext as in CClientUDPSocket.
