@@ -416,8 +416,7 @@ public:
 	std::optional<Hash> VouchedHashAllowingMovedPort(
 		std::uint32_t ip, std::uint16_t port, std::uint64_t nowMs) const
 	{
-		const Entry *entry = FindAllowingMovedPort(ip, port, nowMs);
-		return entry != nullptr ? entry->vouchedHash : std::nullopt;
+		return VouchAllowingMovedPort(ip, port, nowMs).hash;
 	}
 
 	std::size_t Size() const { return m_entries.size(); }

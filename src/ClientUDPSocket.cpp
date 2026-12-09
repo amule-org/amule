@@ -684,10 +684,13 @@ CClientUDPSocket::CClientUDPSocket(const amuleIPV4Address &address, const CProxy
 #endif
 #ifdef AMULE_QUIC_TRANSPORT
 	m_quicFactory->SetAcceptor(&m_quicAcceptor);
-	m_quic.SetInboundGate([](const CNetworkAddress &address, uint16_t port) {
+	m_quic.SetInboundGate([this](const CNetworkAddress &address, uint16_t port) {
+		// A conflict is refused here, before a Retry is spent on it.
 		return theApp->listensocket != nullptr &&
 		       theApp->listensocket->AdmitInbound(EStreamTransport::QUIC, address, port, true) ==
-			       EStreamAdmission::Admit;
+			       EStreamAdmission::Admit &&
+		       !m_keyFrames.InboundVouch(address.ToIPv4NetworkOrderOrZero(), port, ::GetTickCount64())
+				.conflicted;
 	});
 	m_quicFactory->SetInboundVouch([this](const CNetworkAddress &address, uint16_t port) {
 		const auto vouch = m_keyFrames.InboundVouch(
