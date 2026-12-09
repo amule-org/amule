@@ -262,6 +262,8 @@ private:
 	uint32 m_datarate;
 	uint64 m_lastDiskCheck;
 	uint64 m_lastsorttime;
+	//! Set under m_mutex when a file was added, cleared by DoSortByPriority().
+	bool m_sortDue = false;
 	uint64 m_lastudpstattime;
 	uint64 m_nLastED2KLinkCheck;
 	CRefill m_localRequests{ LOCALSERVER_SOURCE_REQUESTS, LOCALSERVER_MS_PER_SOURCE_REQUEST };

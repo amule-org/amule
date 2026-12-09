@@ -367,7 +367,10 @@ void CDownloadQueue::AddDownload(CPartFile *file, bool paused, uint8 category)
 		wxMutexLocker lock(m_mutex);
 		m_filelist.push_back(file);
 		m_listGeneration.fetch_add(1, std::memory_order_relaxed);
-		DoSortByPriority();
+		// Sorting the whole queue for each addition made a long one slow to grow (about 6 ms
+		// per addition at 30,000 downloads). A new file has no sources yet, so the next
+		// Process() tick puts it in its place, once for every file added since.
+		m_sortDue = true;
 	}
 	RequestGlobalSources(file->GetFileHash());
 
@@ -577,7 +580,7 @@ void CDownloadQueue::Process()
 			}
 		}
 
-		if ((curTick - m_lastsorttime) > 10000) {
+		if (m_sortDue || (curTick - m_lastsorttime) > 10000) {
 			DoSortByPriority();
 		}
 
@@ -1109,6 +1112,7 @@ static bool ComparePartFiles(const CPartFile *file1, const CPartFile *file2)
 void CDownloadQueue::DoSortByPriority()
 {
 	m_lastsorttime = ::GetTickCount64();
+	m_sortDue = false;
 	sort(m_filelist.begin(), m_filelist.end(), ComparePartFiles);
 }
 
