@@ -166,5 +166,104 @@ else
 	echo "    info: no completed downloads in this daemon's queue; detail-not-filtered check skipped"
 fi
 
+# --- 6. ?category_index= narrows the list to one category. --------
+#
+# One download in a new category and one in the default category. The
+# category needs a folder the daemon allows (allowed-remote-dirs.dat),
+# like 18 and 52; without one this section is skipped.
+CAT_DIR=$(_canon "$(mktemp -d -t amuleapi_11_dl_cat.XXXXXX)")
+CAT_NAME="11-cat-$$"
+HASH_IN=""
+HASH_OUT=""
+
+_auth() { printf 'Authorization: Bearer %s' "$TOKEN"; }
+
+_cat_cleanup() {
+	local h idx
+	for h in "$HASH_IN" "$HASH_OUT"; do
+		[ -n "$h" ] && curl -s -o /dev/null --max-time 10 -X DELETE -H "$(_auth)" "$API/downloads/$h"
+	done
+	idx=$(curl -s --max-time 10 -H "$(_auth)" "$API/categories" 2>/dev/null |
+		jq -r --arg n "$CAT_NAME" '[.categories[] | select(.name == $n)][0].index // empty' 2>/dev/null)
+	[ -n "$idx" ] && curl -s -o /dev/null --max-time 10 -X DELETE -H "$(_auth)" "$API/categories/$idx"
+	rm -rf "$CAT_DIR"
+}
+_on_exit _cat_cleanup
+
+# _add TAG [CATEGORY]: queue an ed2k link nothing else has used; its hash goes in $ADDED.
+_add() {
+	local link body
+	ADDED=$(printf '11 %s %s %s' "$1" "$$" "$RANDOM$RANDOM" | md5sum | cut -d' ' -f1)
+	link="ed2k://|file|11-$1-$$.bin|1048576|$ADDED|/"
+	body=$(jq -nc --arg l "$link" --arg c "${2:-0}" '{links: [$l], category_index: ($c | tonumber)}')
+	_curl -X POST -H "$(_auth)" -H "Content-Type: application/json" -d "$body" "$API/downloads"
+	_assert_status 202 "POST /downloads ($1) -> 202"
+}
+
+# _hashes QUERY: the hashes of this section's downloads that /downloads?QUERY lists, sorted.
+_hashes() {
+	curl -s --max-time 30 -H "$(_auth)" "$API/downloads?$1&limit=1000000000" |
+		jq -r '.downloads[] | select(.name | startswith("11-")) | .hash' | sort | tr '\n' ' '
+}
+
+_expect_hashes() {
+	local want
+	want=$(printf '%s\n' $2 | sed '/^$/d' | sort | tr '\n' ' ')
+	if [ "$(_hashes "$1")" = "$want" ]; then
+		_pass "$3"
+	else
+		_fail "$3" "expected [$want], found [$(_hashes "$1")]"
+	fi
+}
+
+_curl -X POST -H "$(_auth)" -H "Content-Type: application/json" \
+	-d "$(jq -nc --arg n "$CAT_NAME" --arg p "$CAT_DIR" '{name: $n, save_path: $p}')" "$API/categories"
+CAT=""
+if [ "$CURL_STATUS" = "403" ]; then
+	_skip "category_index filter: the daemon does not allow $CAT_DIR as a remote folder"
+else
+	_assert_status 202 "POST /categories -> 202"
+	for _ in $(seq 1 25); do
+		CAT=$(curl -s --max-time 10 -H "$(_auth)" "$API/categories" |
+			jq -r --arg n "$CAT_NAME" '[.categories[] | select(.name == $n)][0].index // empty')
+		[ -n "$CAT" ] && break
+		sleep 0.2
+	done
+	[ -n "$CAT" ] || _die "the category is not in /categories"
+fi
+
+if [ -n "$CAT" ]; then
+	_add IN "$CAT"
+	HASH_IN=$ADDED
+	_add OUT
+	HASH_OUT=$ADDED
+	for _ in $(seq 1 50); do
+		[ "$(_hashes "status=all")" = "$(printf '%s\n' "$HASH_IN" "$HASH_OUT" | sort | tr '\n' ' ')" ] && break
+		sleep 0.2
+	done
+
+	_expect_hashes "status=all" "$HASH_IN $HASH_OUT" "without the filter both are listed"
+	_expect_hashes "status=all&category_index=$CAT" "$HASH_IN" \
+		"category_index=<index> lists only that category's download"
+	_expect_hashes "status=all&category_index=0" "$HASH_OUT" \
+		"category_index=0 lists the default category, not everything"
+	_expect_hashes "category_index=$CAT" "$HASH_IN" "it combines with the default status"
+
+	# limit=0 leaves only the total, which must count the filtered set.
+	_curl -H "$(_auth)" "$API/downloads?status=all&category_index=$CAT&limit=0"
+	_assert_json_eq '.total' 1 "total counts the filtered set"
+
+	# An index no category has is a filter that matches nothing, not an error.
+	_curl -H "$(_auth)" "$API/downloads?status=all&category_index=254"
+	_assert_status 200 "category_index=254, which no category has -> 200"
+	_assert_json_eq '.total' 0 "and nothing is listed"
+fi
+
+for bad in 256 -1 abc "" 1.5; do
+	_curl -H "$(_auth)" "$API/downloads?category_index=$bad"
+	_assert_status 400 "category_index=$bad -> 400"
+done
+_assert_json_eq '.error.code' bad_request "the error code is bad_request"
+
 # --- Summary. -----------------------------------------------------
 _summary
