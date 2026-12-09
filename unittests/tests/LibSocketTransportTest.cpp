@@ -1347,4 +1347,74 @@ TEST(LibSocketTransport, UdpBindWideningIsAnExplicitOptIn)
 }
 #endif
 
+// A UDP socket recreated on its own port (CMuleUDPSocket after a read error, Kad's Close() and
+// Open()) binds while the old socket's close still waits on its strand. It must come up anyway:
+// no UDP bind shares a port held by the old socket, so the bind waits for it to go.
+TEST(LibSocketTransport, AUdpSocketRecreatedOnItsOwnPortComesUp)
+{
+	const uint16 port = FreeUdpPort();
+	CLibUDPSocket *recreated = nullptr;
+	bool oldOk = false;
+	{
+		// Workers run the old socket's close, as in aMule.
+		CAsioService service;
+		CLibUDPSocket *old = OpenLoopbackUdp(port);
+		oldOk = old->IsOk();
+		old->Close();
+		old->Destroy();
+		recreated = OpenLoopbackUdp(port);
+		service.Stop();
+	}
+	const bool recreatedOk = recreated->IsOk();
+	CloseUdp(recreated);
+	ASSERT_TRUE(oldOk);
+	ASSERT_TRUE(recreatedOk);
+}
+
+// Another program that sets SO_REUSEADDR must not bind our UDP port: Windows, and Linux for UDP,
+// let it bind a port held with SO_REUSEADDR, and it then takes the datagrams.
+TEST(LibSocketTransport, AnotherProgramCannotBindOurUdpPort)
+{
+	const uint16 port = FreeUdpPort();
+	CLibUDPSocket *ours = OpenLoopbackUdp(port);
+	boost::asio::io_context io;
+	boost::asio::ip::udp::socket other(io);
+	other.open(boost::asio::ip::udp::v4());
+	other.set_option(boost::asio::socket_base::reuse_address(true));
+	boost::system::error_code ec;
+	other.bind({ boost::asio::ip::address_v4::loopback(), port }, ec);
+	const bool oursOk = ours->IsOk();
+	CloseUdp(ours);
+	ASSERT_TRUE(oursOk);
+	ASSERT_TRUE((bool)ec);
+}
+
+// The same for our TCP listener: Windows lets a later SO_REUSEADDR socket bind its port.
+TEST(LibSocketTransport, AnotherProgramCannotBindOurListenerPort)
+{
+	uint16 port = 0;
+	{
+		boost::asio::io_context io;
+		boost::asio::ip::tcp::acceptor probe(io, { boost::asio::ip::address_v4::loopback(), 0 });
+		port = probe.local_endpoint().port();
+	}
+	amuleIPV4Address address;
+	address.Hostname(wxString("127.0.0.1"));
+	address.Service(port);
+	bool oursOk = false;
+	boost::system::error_code ec;
+	{
+		CLibSocketServer ours(address, 0);
+		oursOk = ours.IsOk();
+		boost::asio::io_context io;
+		boost::asio::ip::tcp::acceptor other(io);
+		other.open(boost::asio::ip::tcp::v4());
+		other.set_option(boost::asio::socket_base::reuse_address(true));
+		other.bind({ boost::asio::ip::address_v4::loopback(), port }, ec);
+	}
+	DrainSocketContexts();
+	ASSERT_TRUE(oursOk);
+	ASSERT_TRUE((bool)ec);
+}
+
 // File_checked_for_headers

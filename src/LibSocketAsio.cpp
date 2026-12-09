@@ -44,6 +44,8 @@
 #include <atomic>
 #include <chrono>
 #include <optional>
+#include <thread>
+#include <type_traits>
 #include <vector>
 
 #ifndef _WIN32
@@ -450,6 +452,52 @@ template <typename Handle> static bool SetBoundInterface(Handle native, const wx
 				(notFound ? "no such interface" : "error"));
 	}
 	return false;
+}
+
+// Windows lets any later socket that sets SO_REUSEADDR, from any process, bind a port held with
+// SO_REUSEADDR, and that socket can then take the port's traffic; SO_EXCLUSIVEADDRUSE refuses it.
+// Linux does the same for UDP, so elsewhere only a TCP listener sets SO_REUSEADDR, to bind past
+// connections in TIME_WAIT.
+template <typename Socket> static void ClaimPort(Socket &socket)
+{
+#ifdef __WINDOWS__
+	BOOL on = TRUE;
+	if (::setsockopt(socket.native_handle(),
+		    SOL_SOCKET,
+		    static_cast<int>(SO_EXCLUSIVEADDRUSE),
+		    reinterpret_cast<const char *>(&on),
+		    sizeof(on)) != 0) {
+		throw system_error(
+			error_code(::WSAGetLastError(), boost::asio::error::get_system_category()));
+	}
+#else
+	if constexpr (std::is_same_v<typename Socket::protocol_type, ip::tcp>) {
+		socket.set_option(socket_base::reuse_address(true));
+	}
+#endif
+}
+
+// A UDP socket recreated on its own port (CMuleUDPSocket after a read error, Kad's Close() and
+// Open()) binds while the old socket's close still waits on its strand, and so does a listener
+// restored to its old port after a failed port change. That bind fails while the old socket is
+// still open, on every platform, and a failed UDP bind leaves Kad and ed2k UDP down until a
+// restart, so this waits a little for the old socket to go.
+constexpr int kBindInUseAttempts = 20;
+constexpr std::chrono::milliseconds kBindInUseWait{ 10 };
+template <typename Socket, typename Endpoint>
+static void BindWaitingForClosingSocket(Socket &socket, const Endpoint &endpoint)
+{
+	for (int attempt = 1;; ++attempt) {
+		error_code ec;
+		socket.bind(endpoint, ec);
+		if (!ec) {
+			return;
+		}
+		if (ec != boost::asio::error::address_in_use || attempt == kBindInUseAttempts) {
+			throw system_error(ec);
+		}
+		std::this_thread::sleep_for(kBindInUseWait);
+	}
 }
 
 // Bind an already-open raw socket (e.g. libcurl's HTTP socket) to the
@@ -1805,7 +1853,6 @@ public:
 		CLibSocketServer *libSocketServer,
 		bool bindInterfaceOverride = false,
 		const wxString &bindInterface = wxEmptyString,
-		bool exclusiveBind = false,
 		ListenerFamilies families = ListenerFamilies::FromAddress)
 	: ip::tcp::acceptor(s_io_service)
 	, m_libSocketServer(libSocketServer)
@@ -1814,7 +1861,6 @@ public:
 	, m_address(adr)
 	, m_bindInterfaceOverride(bindInterfaceOverride)
 	, m_bindInterface(bindInterface)
-	, m_exclusiveBind(exclusiveBind)
 	, m_families(families)
 	{
 		m_ok = false;
@@ -1966,14 +2012,8 @@ private:
 		if (isV6 && !interfaceBound) {
 			throw system_error(error_code(boost::asio::error::no_such_device));
 		}
-		// A replacement listener must fail if another process already owns the
-		// requested port. On Windows SO_REUSEADDR can otherwise allow both binds.
-#ifdef __WXMSW__
-		set_option(ip::tcp::acceptor::reuse_address(!m_exclusiveBind));
-#else
-		set_option(ip::tcp::acceptor::reuse_address(true));
-#endif
-		bind(endpoint);
+		ClaimPort(*this);
+		BindWaitingForClosingSocket(*this, endpoint);
 	}
 
 	// Returns false, with the acceptor closed, when the caller must take the IPv4 path on
@@ -2078,7 +2118,6 @@ private:
 	// s_bindToInterface. Lets the EC listener bind to a different interface than ed2k/Kad.
 	bool m_bindInterfaceOverride;
 	wxString m_bindInterface;
-	bool m_exclusiveBind;
 	ListenerFamilies m_families;
 };
 
@@ -2088,8 +2127,8 @@ CLibSocketServer::CLibSocketServer(const amuleIPV4Address &adr, int /* flags */,
 	// make_shared so the impl can use shared_from_this() inside its async_accept callbacks.
 	// Init() runs the bind/listen/StartAccept sequence after the managing shared_ptr is in
 	// place.
-	m_aServer = std::make_shared<CAsioSocketServerImpl>(
-		adr, this, false, wxEmptyString, false, m_listenerFamilies);
+	m_aServer =
+		std::make_shared<CAsioSocketServerImpl>(adr, this, false, wxEmptyString, m_listenerFamilies);
 	m_aServer->Init();
 }
 
@@ -2115,8 +2154,8 @@ CLibSocketServer::~CLibSocketServer()
 
 bool CLibSocketServer::Rebind(const amuleIPV4Address &adr)
 {
-	auto replacement = std::make_shared<CAsioSocketServerImpl>(
-		adr, this, false, wxEmptyString, true, m_listenerFamilies);
+	auto replacement =
+		std::make_shared<CAsioSocketServerImpl>(adr, this, false, wxEmptyString, m_listenerFamilies);
 	replacement->Init();
 	if (!replacement->IsOk()) {
 		return false;
@@ -2509,9 +2548,7 @@ private:
 			// The plan always sets it for an IPv6 bind: the platform default differs (on for
 			// Windows, off for Linux), and the policy decides which families the socket serves.
 			m_socket->set_option(ip::v6_only(*plan.v6Only));
-			// SO_REUSEADDR for the same reason as the IPv4 path: a post-suspend rebind must
-			// not hit EADDRINUSE while the kernel still considers the previous binding live.
-			m_socket->set_option(socket_base::reuse_address(true));
+			ClaimPort(*m_socket);
 			SetReceiveBuffer();
 			error_code ec;
 			m_socket->non_blocking(true, ec);
@@ -2522,7 +2559,8 @@ private:
 			if (!SetBoundInterface(m_socket->native_handle(), s_bindToInterface, true)) {
 				throw system_error(error_code(boost::asio::error::no_such_device));
 			}
-			m_socket->bind(ip::udp::endpoint(plan.address, m_address.Service()));
+			BindWaitingForClosingSocket(
+				*m_socket, ip::udp::endpoint(plan.address, m_address.Service()));
 			m_boundEndpoint = ip::udp::endpoint(plan.address, m_address.Service());
 			AddDebugLogLineN(logAsio,
 				CFormat("Created UDP socket [%s] %d") % plan.address.to_string() %
@@ -2561,11 +2599,7 @@ private:
 			// idiom for "create without binding".
 			m_socket = new ip::udp::socket(s_io_service);
 			m_socket->open(endpoint.protocol());
-			// SO_REUSEADDR so a post-suspend rebind (DestroySocket + CreateSocket in
-			// CMuleUDPSocket::OnReceive when a read callback returns an error) does not hit
-			// EADDRINUSE while the kernel still considers the previous binding live. Without this
-			// Kad and the ed2k client UDP stay broken until the user restarts amule.
-			m_socket->set_option(socket_base::reuse_address(true));
+			ClaimPort(*m_socket);
 			SetReceiveBuffer();
 			// Only DrainQueued() reads synchronously; the async reads work either way.
 			error_code ec;
@@ -2575,7 +2609,7 @@ private:
 			// Pin this UDP socket (ed2k client/server + Kad all funnel
 			// through here) to the configured interface (#173).
 			SetBoundInterface(m_socket->native_handle(), s_bindToInterface, false);
-			m_socket->bind(endpoint);
+			BindWaitingForClosingSocket(*m_socket, endpoint);
 			m_boundEndpoint = endpoint;
 			AddDebugLogLineN(logAsio,
 				CFormat("Created UDP socket %s %d") % m_address.IPAddress() %

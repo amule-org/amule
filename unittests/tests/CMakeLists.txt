@@ -863,6 +863,8 @@ add_executable (LibSocketTransportTest
 add_test (NAME LibSocketTransportTest
 	COMMAND LibSocketTransportTest
 )
+# 60 s lane. On Windows runners it takes 8 to 9 s of the 10 s budget.
+set_tests_properties (LibSocketTransportTest PROPERTIES LABELS "slow")
 
 target_include_directories (LibSocketTransportTest
 	PRIVATE ${CMAKE_BINARY_DIR}
