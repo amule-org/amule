@@ -360,13 +360,28 @@ static int ApplyBindToInterface(NativeSocketHandle native, const wxString &ifnam
 		}
 		// A dual-stack socket sends IPv4 destinations in v4-mapped form, which is IPv4
 		// traffic: without IP_UNICAST_IF those sends can leave through the default route.
-		DWORD v4 = htonl(idx); // IP_UNICAST_IF wants the index in network byte order
-		if (::setsockopt(native,
-			    IPPROTO_IP,
-			    IP_UNICAST_IF,
-			    reinterpret_cast<const char *>(&v4),
-			    sizeof(v4)) != 0) {
-			return ::WSAGetLastError();
+		// Windows refuses IP_UNICAST_IF on an IPv6-only socket (WSAEINVAL), and an IPv6-only
+		// socket has no v4-mapped traffic to pin, so only a dual-stack one needs it.
+		//
+		// Read the socket's own IPV6_V6ONLY rather than assuming: the IPv6 TCP connect opens
+		// tcp::v6() and never sets the option, and Windows makes that IPv6-only, so the
+		// family default is the thing that decides here.
+		int v6Only = 0;
+		auto v6OnlyLen = static_cast<socklen_t>(sizeof(v6Only));
+		if (::getsockopt(native,
+			    IPPROTO_IPV6,
+			    IPV6_V6ONLY,
+			    reinterpret_cast<char *>(&v6Only),
+			    &v6OnlyLen) == 0 &&
+			v6Only == 0) {
+			DWORD v4 = htonl(idx); // IP_UNICAST_IF wants the index in network byte order
+			if (::setsockopt(native,
+				    IPPROTO_IP,
+				    IP_UNICAST_IF,
+				    reinterpret_cast<const char *>(&v4),
+				    sizeof(v4)) != 0) {
+				return ::WSAGetLastError();
+			}
 		}
 	}
 	return 0;
