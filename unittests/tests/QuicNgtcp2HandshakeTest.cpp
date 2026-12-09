@@ -1292,6 +1292,57 @@ TEST(QuicNgtcp2Handshake, CloseFlushesQueuedDataBeforeEndingTheStreamCleanly)
 	ASSERT_TRUE(client.Received() == payload);
 }
 
+// eMuleAI never answers our FIN. Once the peer has acknowledged all we sent, the connection ends
+// with a CONNECTION_CLOSE instead of holding its slot for the whole linger.
+TEST(QuicNgtcp2Handshake, AClosedStreamEndsTheConnectionOnceThePeerAcknowledgesIt)
+{
+	CQuicEphemeralCredentials credentials;
+	ForeignSession session;
+	ForeignVerifier verifier;
+	CQuicTlsPolicy policy{ &credentials };
+
+	uint64_t nowMs = 0; // see the clock comment in AcceptedStreamHandsOffToARealTransport...
+	auto sink = std::make_shared<CollectingSink>();
+	auto engine = CreateProductionQuicNgtcp2Engine();
+	CQuicNgtcp2Factory factory(policy, sink, engine, kTestServerIdentity, [&nowMs] { return nowMs; });
+	AcceptingAcceptor acceptor;
+	factory.SetAcceptor(&acceptor);
+
+	CTestQuicClient client;
+	ASSERT_TRUE(client.Init());
+
+	std::unique_ptr<IQuicConnection> connection;
+	ASSERT_TRUE(DriveHandshake(client, factory, *sink, connection, nowMs));
+	ASSERT_TRUE(ExchangeEaqn1Proof(client, connection, *sink, nowMs));
+	ASSERT_TRUE(acceptor.accepted != nullptr);
+
+	const std::vector<uint8_t> payload{ 'd', 'o', 'n', 'e' };
+	ASSERT_EQUALS(static_cast<uint32_t>(payload.size()),
+		acceptor.accepted->Write(payload.data(), static_cast<uint32_t>(payload.size())));
+	acceptor.accepted->Close();
+
+	// The client reads and acknowledges everything, and never sends a FIN of its own. Its read of
+	// the CONNECTION_CLOSE fails by design (draining), so these reads are not asserted.
+	const uint64_t closedAtMs = nowMs;
+	for (int round = 0; round < 20 && !connection->IsClosed(); ++round, nowMs += 30) {
+		for (const auto &datagram : sink->sent) {
+			client.Receive(datagram, nowMs);
+		}
+		sink->sent.clear();
+		for (const auto &datagram : client.Pump(nowMs)) {
+			connection->ProcessDatagram(datagram.data(), datagram.size(), nowMs);
+		}
+		connection->Tick(nowMs);
+	}
+	ASSERT_TRUE(connection->IsClosed());
+	ASSERT_TRUE(nowMs - closedAtMs < 1000);
+	for (const auto &datagram : sink->sent) {
+		client.Receive(datagram, nowMs);
+	}
+	ASSERT_TRUE(client.Received() == payload);
+	ASSERT_TRUE(client.Draining());
+}
+
 // A single prior write still unacknowledged must not abort the stream over a second write
 // ngtcp2 can split across many packets: only the current packet's worth of room matters, not
 // the whole offered chunk against the remaining budget. Proves a large
@@ -1905,6 +1956,82 @@ bool IsRetryPacket(const std::vector<uint8_t> &datagram)
 bool IsInitialPacket(const std::vector<uint8_t> &datagram)
 {
 	return !datagram.empty() && (datagram[0] & 0xF0) == 0xC0;
+}
+
+// As eMuleAI and eMuleQt, a dial resends every 250 ms, so an Initial that hit the peer's
+// still-closed NAT does not wait for ngtcp2's own retransmits (about 1, 3 and 7 s). As eMuleQt, it
+// stops at the first datagram from the peer.
+TEST(QuicNgtcp2Handshake, ADialResendsItsFirstFlightUntilItHearsThePeer)
+{
+	uint64_t nowMs = 0;
+	CQuicTlsPolicy clientPolicy{ nullptr };
+	auto clientSink = std::make_shared<CollectingSink>();
+	auto clientEngine = CreateProductionQuicNgtcp2Engine();
+	std::unique_ptr<IStreamTransport> handedOff;
+	CQuicNgtcp2Factory clientFactory(
+		clientPolicy,
+		clientSink,
+		clientEngine,
+		kTestClientIdentity,
+		[&nowMs] { return nowMs; },
+		[&](CUpDownClient *, std::unique_ptr<IStreamTransport> transport) {
+			auto *raw = static_cast<CQuicSocketTransport *>(transport.get());
+			handedOff = std::move(transport);
+			return raw;
+		});
+	auto *owner = reinterpret_cast<CUpDownClient *>(static_cast<uintptr_t>(1));
+	std::unique_ptr<IQuicConnection> dial =
+		clientFactory.CreateOutboundForClient(kPeer, 4672, kTestServerIdentity, nowMs, owner);
+	ASSERT_TRUE(dial != nullptr);
+	dial->Tick(nowMs);
+	ASSERT_EQUALS(1u, clientSink->sent.size());
+	const std::vector<uint8_t> first = clientSink->sent.front();
+	ASSERT_TRUE(IsInitialPacket(first));
+
+	// Everything is lost for 5 s. The same bytes go out again at about 250, 500 and 750 ms, before
+	// ngtcp2's own retransmit, and the resends go on every 250 ms past the first run of 12. Ticks
+	// 7 ms apart move each resend off the 250 ms grid, as real ticks do, so ngtcp2's second
+	// retransmit (about 3 s) comes just before the 12th resend: it must still start a new run.
+	std::vector<std::vector<uint8_t>> lost = clientSink->sent;
+	clientSink->sent.clear();
+	uint64_t lastSentMs = 0;
+	uint64_t widestGapMs = 0;
+	for (nowMs = 7; nowMs <= 5000; nowMs += 7) {
+		ASSERT_TRUE(dial->NextExpiryMs() <= lastSentMs + 250);
+		dial->Tick(nowMs);
+		if (!clientSink->sent.empty()) {
+			widestGapMs = std::max(widestGapMs, nowMs - lastSentMs);
+			lastSentMs = nowMs;
+			lost.insert(lost.end(), clientSink->sent.begin(), clientSink->sent.end());
+			clientSink->sent.clear();
+		}
+	}
+	ASSERT_TRUE(widestGapMs < 250 + 7);
+	ASSERT_TRUE(lastSentMs > 4700);
+	ASSERT_TRUE(lost.size() > 4 && lost[1] == first && lost[2] == first && lost[3] == first);
+
+	// Every copy reaches the peer at last. It drops the repeats of a packet as duplicates, and its
+	// answer stops the resends. The handshake goes on.
+	CTestOwnStreamServer server;
+	ASSERT_TRUE(server.Accept(lost.front(), nowMs));
+	for (size_t i = 1; i < lost.size(); ++i) {
+		ASSERT_TRUE(server.Receive(lost[i], nowMs));
+	}
+	for (const auto &datagram : server.Pump(nowMs)) {
+		ASSERT_TRUE(dial->ProcessDatagram(datagram.data(), datagram.size(), nowMs));
+	}
+	for (int round = 0; round < 100 && !server.HandshakeDone(); ++round, nowMs += 10) {
+		dial->Tick(nowMs);
+		for (const auto &datagram : clientSink->sent) {
+			ASSERT_TRUE(std::find(lost.begin(), lost.end(), datagram) == lost.end());
+			ASSERT_TRUE(server.Receive(datagram, nowMs));
+		}
+		clientSink->sent.clear();
+		for (const auto &datagram : server.Pump(nowMs)) {
+			ASSERT_TRUE(dial->ProcessDatagram(datagram.data(), datagram.size(), nowMs));
+		}
+	}
+	ASSERT_TRUE(server.HandshakeDone());
 }
 
 //! A real dialler and a real server, each behind its own CQuicContext as in CClientUDPSocket.

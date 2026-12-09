@@ -251,6 +251,15 @@ which RFC 9001 section 8.4 forbids in QUIC, so the ClientHello's
 `legacy_session_id` is empty. aMule's congestion control is BBR, as in eMuleAI
 and eMuleQt.
 
+A dial sends its last handshake datagram again every 250 ms, as eMuleAI and
+eMuleQt do, and up to 12 times after each one the QUIC library writes, as
+eMuleAI does. As in eMuleQt, it stops at the first datagram from the peer. Its first Initial can
+reach the peer's NAT before the peer's punch opens it, and QUIC's own
+retransmit waits about 1 s. When aMule ends its stream, it sends a FIN and
+closes the connection as soon as the peer has acknowledged all it sent, or
+10 s later at most: eMuleAI never answers a FIN, and eMuleQt ends its own side
+the same way, without one. A FIN from the peer closes the connection at once.
+
 Only a dial with a known peer hash can use QUIC. On the ed2k-server punch every
 dial has one, because each `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) carries it: to the
 requester's dial, and to the target's dial and dial-back, which `OP_HOLEPUNCH`
@@ -612,7 +621,7 @@ dropped:
   real mapping. A peer we did not dial is dialled back after 5 s, only if that peer has not
   connected by then, which normally leaves a single connection. The 5 s waits out the peer's
   resend of a first packet our NAT dropped before our punch opened it: a uTP SYN at 3 s, a QUIC
-  Initial at about 1 s and 3 s. The dial-back and that check go by the hash the `0x61` vouched
+  Initial every 250 ms. The dial-back and that check go by the hash the `0x61` vouched
   for, since two peers behind one IP can also share a TCP port, so a newer punch from the same
   peer replaces its dial-back. The ordinary uTP connection and `OP_HELLO` perform the rest;
   `ShouldKeepFoundUtp()` remains the collision backstop. The stream it gives up is not closed at

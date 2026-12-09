@@ -164,6 +164,9 @@ public:
 	//! stream_close) or by reset (stream_reset), from either side. There is nothing left to use the
 	//! connection for past this point.
 	virtual bool IsStreamEnded(Handle) const = 0;
+	//! True when the peer has acknowledged every byte written on the stream and no FIN still waits
+	//! to be written. After CloseStreamGracefully(), nothing is left to deliver.
+	virtual bool IsSendAcked(Handle) const = 0;
 	//! Sends CONNECTION_CLOSE and destroys the connection, in one call: ngtcp2 forbids calling
 	//! ngtcp2_conn_write_connection_close() from inside a callback, so this cannot be folded into
 	//! the stream_close/stream_reset callbacks IsStreamEnded() reads -- the caller makes this call

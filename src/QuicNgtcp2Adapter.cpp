@@ -87,6 +87,12 @@ constexpr uint64_t kKeepAliveMs = 15000;
 // Peer PINGs reset the idle timer, so it alone cannot reclaim a slot.
 constexpr uint64_t kStreamOfferTimeoutMs = 20000; // From the first datagram to the proven stream.
 constexpr uint64_t kClosedStreamLingerMs = 10000; // From our FIN or reset to the peer's.
+// A dial resends its last long-header datagram every 250 ms, as eMuleAI and eMuleQt do, and up to
+// 12 times after each one ngtcp2 writes, as eMuleAI does. As eMuleQt, it stops at the first
+// datagram from the peer. The first Initial can reach the peer's NAT before the peer's punch opens
+// it, and ngtcp2's own retransmit waits about 1 s.
+constexpr uint64_t kHandshakeResendMs = 250;
+constexpr int kHandshakeResendMax = 12;
 // A client repeats its Initial with the token until its own handshake timeout.
 constexpr uint64_t kRetryTokenLifetimeMs = kHandshakeTimeoutMs;
 
@@ -497,6 +503,7 @@ public:
 			// chance to flush anything queued) -- there is nothing here that justifies discarding
 			// whatever the engine has already accepted and is still waiting to confirm.
 			m_engine->CloseStreamGracefully(m_handle, *m_sink, m_address, m_port, nowMs);
+			m_closedGracefully = true;
 		}
 	}
 
@@ -723,9 +730,12 @@ private:
 	//! every finished eD2k session would hold one of CQuicContext::kMaxConnectionsPerScope's slots for up
 	//! to a minute after it had nothing left to do. Through Close(), so a stream that ends before it is
 	//! offered still reports the dial as failed.
+	// After our FIN, the peer's ACK of all we sent is enough: eMuleAI never answers a FIN, and
+	// eMuleQt ends its own side the same way, once its data is acknowledged.
 	void EndConnectionIfStreamEnded()
 	{
-		if (!m_closed && m_engine->IsStreamEnded(m_handle)) {
+		if (!m_closed && (m_engine->IsStreamEnded(m_handle) ||
+					 (m_closedGracefully && m_engine->IsSendAcked(m_handle)))) {
 			Close();
 		}
 	}
@@ -762,6 +772,7 @@ private:
 	uint64_t m_lastNowMs = 0;
 	std::optional<uint64_t> m_firstSeenMs;
 	std::optional<uint64_t> m_streamClosingSinceMs;
+	bool m_closedGracefully = false; // CloseStream() asked for our FIN
 	bool m_flushOwed = false;
 	bool m_streamOffered = false;
 	bool m_closed = false;
@@ -1143,7 +1154,9 @@ public:
 			conn == nullptr) {
 			return nullptr;
 		}
-		return RegisterConnection(conn, scid, std::move(tlsSession));
+		Handle handle = RegisterConnection(conn, scid, std::move(tlsSession));
+		m_connections.at(handle).dial = true;
+		return handle;
 	}
 
 	bool Read(Handle handle, const uint8_t *data, size_t length, uint64_t nowMs) override
@@ -1152,6 +1165,9 @@ public:
 		if (it == m_connections.end()) {
 			return false;
 		}
+		it->second.heardPeer = true;
+		it->second.handshakeResendsLeft = 0;
+		it->second.handshakeResend.clear();
 		const ngtcp2_tstamp ts = NanosecondsFromMs(nowMs);
 		CloseBurstBefore(it->second, ts);
 		ngtcp2_path_storage path;
@@ -1212,6 +1228,7 @@ public:
 		const ngtcp2_tstamp ts = NanosecondsFromMs(nowMs);
 		// First, so the expiry below includes the pacing deadline of the burst it closes.
 		CloseBurstBefore(it->second, ts);
+		ResendHandshakeIfDue(it->second, sink, address, port, nowMs);
 		// "Nothing due yet" is the overwhelmingly common case on every tick: UINT64_MAX means no
 		// timer is armed at all, and an unexpired one is simply not this tick's problem.
 		if (ngtcp2_conn_get_expiry(it->second.conn) > ts) {
@@ -1240,7 +1257,12 @@ public:
 			return it->second.burstTs / UINT64_C(1000000);
 		}
 		const ngtcp2_tstamp expiry = ngtcp2_conn_get_expiry(it->second.conn);
-		return expiry == UINT64_MAX ? UINT64_MAX : (expiry + UINT64_C(999999)) / UINT64_C(1000000);
+		const uint64_t expiryMs =
+			expiry == UINT64_MAX ? UINT64_MAX : (expiry + UINT64_C(999999)) / UINT64_C(1000000);
+		if (it->second.handshakeResendsLeft > 0) {
+			return std::min(expiryMs, it->second.nextHandshakeResendMs);
+		}
+		return expiryMs;
 	}
 
 	bool OwnsConnectionId(Handle handle, const std::string &cid) const override
@@ -1406,6 +1428,13 @@ public:
 		return it != m_connections.end() && it->second.streamEnded;
 	}
 
+	bool IsSendAcked(Handle handle) const override
+	{
+		auto it = m_connections.find(handle);
+		return it != m_connections.end() && !it->second.pendingGracefulFin &&
+		       it->second.unackedSendChunks.empty();
+	}
+
 	void EndConnection(Handle handle,
 		IQuicDatagramSink &sink,
 		const CNetworkAddress &address,
@@ -1520,6 +1549,13 @@ private:
 		//! ngtcp2_conn_update_pkt_tx_time(). See NoteBurstWrite().
 		bool burstOpen = false;
 		ngtcp2_tstamp burstTs = 0;
+		//! A dial's last long-header datagram, resent every kHandshakeResendMs until the first
+		//! datagram from the peer (RememberHandshakeDatagram(), ResendHandshakeIfDue()).
+		bool dial = false;
+		bool heardPeer = false;
+		std::vector<uint8_t> handshakeResend;
+		int handshakeResendsLeft = 0;
+		uint64_t nextHandshakeResendMs = 0;
 
 		bool IsSessionStream(int64_t id) const
 		{
@@ -1808,8 +1844,38 @@ private:
 				ok = false;
 				break;
 			}
+			RememberHandshakeDatagram(connection, buf, static_cast<size_t>(written), ts);
 		}
 		return ok;
+	}
+
+	// See kHandshakeResendMs. Each long-header datagram ngtcp2 writes, at about 0, 1, 3 and 7 s,
+	// starts a new run, as in eMuleAI. Nothing goes out from about 6 to 7 s.
+	static void RememberHandshakeDatagram(
+		ConnectionInfo &connection, const uint8_t *data, size_t length, ngtcp2_tstamp ts)
+	{
+		if (!connection.dial || connection.heardPeer || length == 0 || (data[0] & 0x80) == 0) {
+			return;
+		}
+		connection.handshakeResend.assign(data, data + length);
+		connection.handshakeResendsLeft = kHandshakeResendMax;
+		connection.nextHandshakeResendMs = ts / UINT64_C(1000000) + kHandshakeResendMs;
+	}
+
+	static void ResendHandshakeIfDue(ConnectionInfo &connection,
+		IQuicDatagramSink &sink,
+		const CNetworkAddress &address,
+		uint16_t port,
+		uint64_t nowMs)
+	{
+		if (connection.handshakeResendsLeft == 0 || nowMs < connection.nextHandshakeResendMs) {
+			return;
+		}
+		--connection.handshakeResendsLeft;
+		connection.nextHandshakeResendMs = nowMs + kHandshakeResendMs;
+		// The same bytes: a peer that already has them drops the copy as a duplicate packet.
+		sink.SendDatagram(
+			connection.handshakeResend.data(), connection.handshakeResend.size(), address, port);
 	}
 
 	bool VerifyRetryToken(const CQuicInitialMetadata &metadata,
