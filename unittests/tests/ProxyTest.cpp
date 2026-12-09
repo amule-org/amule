@@ -82,8 +82,7 @@ TEST(Proxy, AnAllZeroIPv6SourceIsAbsentButAnAllZeroIPv4OneIsNot)
 	ASSERT_EQUALS(3u, Parse(zero6, addr, port, output, sizeof(output)));
 	ASSERT_TRUE(addr.IsAbsent());
 
-	auto zero4 = ipv4;
-	std::fill(zero4.begin() + 4, zero4.begin() + 8, 0);
+	const std::vector<unsigned char> zero4 = { 0, 0, 0, 1, 0, 0, 0, 0, 0x12, 0x80, 0xde, 0, 0xad };
 	ASSERT_EQUALS(3u, Parse(zero4, addr, port, output, sizeof(output)));
 	ASSERT_FALSE(addr.IsAbsent());
 	ASSERT_TRUE(addr.IsIPv4());
