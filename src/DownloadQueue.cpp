@@ -367,9 +367,7 @@ void CDownloadQueue::AddDownload(CPartFile *file, bool paused, uint8 category)
 		wxMutexLocker lock(m_mutex);
 		m_filelist.push_back(file);
 		m_listGeneration.fetch_add(1, std::memory_order_relaxed);
-		// Sorting the whole queue for each addition made a long one slow to grow (about 6 ms
-		// per addition at 30,000 downloads). A new file has no sources yet, so the next
-		// Process() tick puts it in its place, once for every file added since.
+		// Sorted on the next Process() tick: a sort per addition slows down a long queue.
 		m_sortDue = true;
 	}
 	RequestGlobalSources(file->GetFileHash());
