@@ -1303,8 +1303,8 @@ TEST(LibSocketTransport, DualStackUdpReachesAnIPv4PeerAndReadsThePlainIPv4Reply)
 }
 
 // Widening to the dual-stack bind is an explicit per-socket opt-in, not a universal policy: the
-// default is false, and only a socket that passes true widens. CServerUDPSocket relies on the
-// default staying off because ed2k servers are IPv4-only. The bind family is directly observable
+// default is false, and only a socket that passes true widens. CServerUDPSocket passes false
+// explicitly because ed2k servers are IPv4-only. The bind family is directly observable
 // through BoundHost() -- unlike the egress mapping -- so this genuinely fails if the opt-in or
 // the opt-out stops working.
 TEST(LibSocketTransport, UdpBindWideningIsAnExplicitOptIn)
