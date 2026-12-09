@@ -3,7 +3,7 @@
 # amuleapi 11-downloads-default-filter — /downloads default-filter completed + status
 # decode fix.
 #
-# Two related changes:
+# Three related changes:
 #   1. DownloadStatusName at PS_COMPLETE / PS_COMPLETING short-circuits
 #      BEFORE the `stopped` check. amuled holds finished downloads in
 #      `m_completedDownloads` with EC_TAG_PARTFILE_STOPPED set true;
@@ -19,6 +19,9 @@
 #      The detail endpoint (`GET /downloads/{hash}`) is UNCHANGED —
 #      a consumer asking for a specific file by hash gets it
 #      regardless of its status.
+#   3. `?category_index=` narrows the list to one category (section 6).
+#      The category needs a folder in allowed-remote-dirs.dat; without
+#      one, section 6 skips itself.
 #
 # The clear-completed mutations:
 #   `POST /downloads_clear_completed`              (bulk-clear, no body)
