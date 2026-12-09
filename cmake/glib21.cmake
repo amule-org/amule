@@ -115,6 +115,20 @@ endif()
 if (NEED_LIB_MULECOMMON)
 	check_include_file_cxx (cxxabi.h HAVE_CXXABI)
 	check_include_file (execinfo.h HAVE_EXECINFO)
+
+	# glibc has backtrace() in libc, FreeBSD in libexecinfo.
+	if (HAVE_EXECINFO)
+		check_function_exists (backtrace HAVE_BACKTRACE_IN_LIBC)
+
+		if (NOT HAVE_BACKTRACE_IN_LIBC)
+			find_library (EXECINFO_LIBRARY execinfo)
+
+			if (NOT EXECINFO_LIBRARY)
+				message (STATUS "execinfo.h found without backtrace(), backtraces are disabled")
+				set (HAVE_EXECINFO FALSE)
+			endif()
+		endif()
+	endif()
 	check_include_file (inttypes.h HAVE_INTTYPES_H)
 
 	if (HAVE_INTTYPES_H AND HAVE_SYS_TYPES_H)

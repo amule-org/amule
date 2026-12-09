@@ -27,3 +27,9 @@ if (HAVE_BFD)
 		PUBLIC ${BFD_LIBRARY}
 	)
 endif()
+
+if (EXECINFO_LIBRARY)
+	target_link_libraries (mulecommon
+		PUBLIC ${EXECINFO_LIBRARY}
+	)
+endif()

@@ -29,6 +29,7 @@
 #include <wx/string.h>
 
 #include <cstdio>
+#include <string>
 
 /**
  * Installs an exception handler that can handle CMuleExceptions.
@@ -42,6 +43,9 @@ void print_backtrace(unsigned n);
 
 //! Returns a backtrace, skipping the first n frames.
 wxString get_backtrace(unsigned n);
+
+//! The canonical path of the running binary on Linux and FreeBSD, else empty. Needs no read access.
+std::string GetRunningBinaryPath();
 
 /**
  * Arms handlers for SIGABRT, SIGTRAP and SIGILL that write a raw backtrace to stderr.
