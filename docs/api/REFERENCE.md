@@ -926,7 +926,7 @@ Lists the current transfer queue. Completed entries (status `completed`) are exc
 **Query parameters:**
 
 - `status=active|all|completed` -- which part of the queue to list. Defaults to `active`, which is what is currently transferring; `completed` selects only finished downloads awaiting a clear, and `all` is both. Anything else is a `400`.
-- `category=<index>` -- only the downloads in that category, by the `category_index` each download reports (`0` to `255`; anything else is a `400`). `0` is the default category, not "all": leave the parameter out for every category. An index no category has gives an empty list. It combines with `status`, and `total` counts the filtered set.
+- `category_index=<index>` -- only the downloads in that category, by the `category_index` each download reports (`0` to `255`; anything else is a `400`). `0` is the default category, not "all": leave the parameter out for every category. An index no category has gives an empty list. It combines with `status`, and `total` counts the filtered set.
 
 ```sh
 curl -s -H "Authorization: Bearer $TOKEN" "http://$HOST/api/v1/downloads"

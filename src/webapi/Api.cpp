@@ -3869,9 +3869,9 @@ CHttpServer::Response CApiDispatcher::HandleDownloads(const CHttpServer::Request
 		Completed,
 	};
 	DownloadsFilter filter = DownloadsFilter::Active;
-	// `?category=` narrows the list to one category, by the index every download reports as
-	// `category_index`. 0 is the default category, not "all": leave the parameter out for that.
-	// An index no category has gives an empty list, like any filter that matches nothing.
+	// `?category_index=` narrows the list to one category, named like the key every download
+	// reports, as `status` is. 0 is the default category, not "all": leave the parameter out for
+	// that. An index no category has gives an empty list, like any filter that matches nothing.
 	bool by_category = false;
 	std::uint32_t category = 0;
 	{
@@ -3900,9 +3900,9 @@ CHttpServer::Response CApiDispatcher::HandleDownloads(const CHttpServer::Request
 			}
 		}
 		std::uint64_t wanted = 0;
-		if (auto err = ParseUintParam(qmap, "category", 0, 255, wanted))
+		if (auto err = ParseUintParam(qmap, "category_index", 0, 255, wanted))
 			return *err;
-		if (qmap.count("category")) {
+		if (qmap.count("category_index")) {
 			by_category = true;
 			category = static_cast<std::uint32_t>(wanted);
 		}
