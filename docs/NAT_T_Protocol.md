@@ -20,18 +20,42 @@ with its field.
 
 | Value | Name | Field or transport | Use |
 | --- | --- | --- | --- |
-| `0xC5` | `OP_EMULEPROT` | Client UDP protocol byte | Carries `OP_HOLEPUNCH` and `OP_NATT_SOURCE_ECHO` |
+| `0xC5` | `OP_EMULEPROT` | Client UDP and TCP protocol byte | Carries the client opcodes below |
 | `0xA1` | `OP_HOLEPUNCH` | Client UDP opcode under `0xC5` | Empty peer punch ([Punch schedule](#punch-schedule-and-port-sweep)) |
 | `0xAB` | `OP_NATT_SOURCE_ECHO` | Client UDP opcode under `0xC5` | The source a punched peer's undecodable datagram came from ([Split TCP and UDP exit](#split-tcp-and-udp-exit)) |
+| `0xAA` | `OP_NATT_ENDPOINT_HINT` | Client UDP opcode under `0xC5` | A buddy tells a requester the served node's endpoint ([Kad buddy rendezvous](#kad-buddy-rendezvous)) |
+| `0x95` | `OP_DIRECTCALLBACKREQ` | Client UDP opcode under `0xC5` | Direct callback request to a type 6 source ([Direct NAT-T path](#direct-nat-t-path-kad-type-6)) |
+| `0x94` | `OP_REASKCALLBACKUDP` | Client UDP opcode under `0xC5` | A reask through the source's buddy; carries a `0xA0` |
+| `0x9A` | `OP_REASKCALLBACKTCP` | Client TCP opcode under `0xC5` | The buddy relays a `0x94` to the served node |
+| `0xFFFFFFFF` | none | IPv4 field of a `0x9A` | An IPv6 requester follows: 16 address bytes and the port |
+| `0xA0` | `OP_RENDEZVOUS` | Control opcode inside a `0x94` or `0x9A` | NAT-T rendezvous request |
+| `0x01` | `kExtRequesterUdp6` | Element type in the extension block after a `0xA0` | The requester's IPv6 UDP endpoint |
 | `0xB2` | `OP_UDPRESERVEDPROT2` | Client UDP protocol byte | NAT-T frames; the next byte is the frame type ([Datagram envelope](#datagram-envelope)) |
+| `0x00` | `OP_NATT_FRAME_UTP` | Frame type after `0xB2` | uTP datagram |
 | `0x01` | `OP_NATT_FRAME_QUIC` | Frame type after `0xB2` | QUIC datagram |
 | `0x02` | `OP_NATT_FRAME_CAPS` | Frame type after `0xB2` | Capability request |
 | `0x03` | `OP_NATT_FRAME_CAPS_ACK` | Frame type after `0xB2` | Capability answer |
 | `0x04` | `OP_NATT_FRAME_FAILED` | Frame type after `0xB2` | A NAT-T request that will not be served ([Failure frame](#failure-frame)) |
 | `0xFF` | `OP_NATT_FRAME_KEY` | Frame type after `0xB2` | Key frame ([Key frame](#key-frame-quic-and-utp-datagram-obfuscation)) |
+| `0x11` | `OP_NATT_FRAME_IPV6HANDOFF` (eMuleQt) | Frame type after `0xB2` | eMuleQt's IPv6 handoff; aMule neither sends nor reads it |
+| `0x08` | `EAQC_CAP_DIRECT_CALLBACK` | CAPS options bit | Direct UDP callback ([Options](#options)) |
+| `0x40` | `EAQC_CAP_QUIC` | CAPS options bit | QUIC NAT-T |
+| `0x80` | `EAQC_CAP_UTP` | CAPS options bit | uTP NAT-T |
+| `0x0B` | `INVALID_TOKEN` | QUIC CONNECTION_CLOSE error code | An expired or foreign Retry token ([Inbound QUIC admission](#inbound-quic-admission)) |
+| `0x51` | `KADEMLIA_FINDBUDDY_REQ` | Kad UDP | Buddy request; its connect options declare NAT-T |
+| `0x5A` | `KADEMLIA_FINDBUDDY_RES` | Kad UDP | Buddy offer |
+| `0x52` | `KADEMLIA_CALLBACK_REQ` | Kad UDP | Callback request through a buddy |
+| `0x08` | `CONNECT_OPT_DIRECT_UDP_CALLBACK` (eMuleAI) | Connect options bit | Direct UDP callback |
+| `0x20` | `CONNECT_OPT_NATT_ENDPOINT_HINT` (eMuleAI) | Connect options bit of a `0xA0` | Asks the buddy for an endpoint hint |
+| `0x40` | `CONNECT_OPT_NAT_TRAVERSAL_QUIC` (eMuleAI) | Connect options bit | QUIC NAT-T ([Availability and discovery](#availability-and-discovery)) |
+| `0x80` | `CONNECT_OPT_NAT_TRAVERSAL_UTP` (eMuleAI) | Connect options bit | uTP NAT-T |
 | `0x60` | `OP_LOWID_HOLEPUNCH_REQUEST` | Server TCP, client to server | Ask for a punch to a LowID ([ed2k-server LowID hole punch](#ed2k-server-lowid-hole-punch)) |
 | `0x61` | `OP_LOWID_HOLEPUNCH_INFO` | Server TCP, server to client | The other side's endpoint; 25, 29, 30 or 36 bytes |
 | `0x62` | `OP_LOWID_HOLEPUNCH_FAIL` | Server TCP, server to client | The server can't punch |
+| `0x1C` | `OP_CALLBACKREQUEST` | Server TCP, client to server | Stock server callback request |
+| `0x36` | `OP_CALLBACK_FAIL` | Server TCP, server to client | The server refuses a callback |
+| `0x9A` | `OP_GLOBGETSOURCES` | Server UDP, client to server | Source request ([Missing server UDP key](#missing-server-udp-key)) |
+| `0x9B` | `OP_GLOBFOUNDSOURCES` | Server UDP, server to client | Source answer |
 | `0x9F` | `OP_NATT_KEEPALIVE` | Server UDP, client UDP socket to server | Tells the server our UDP endpoint; user hash alone or proof |
 | `0x37` | `OP_NAT_CALLBACKREQUESTED` | Server TCP, server to client | Callback or wake ([NAT callback](#nat-callback-eserver-1715)) |
 | `0xA6` | `OP_NAT_CALLBACKREQUEST` | Server UDP, client to server | Callback request, same server or [cross-server](#cross-server-nat-callback-ed2k-server-0986) |
@@ -639,7 +663,7 @@ dropped:
   not, since the source dials us. So a source moves on to the
   [NAT callback](#nat-callback-eserver-1715) once per punch
   (`NatServerHolePunch::HolePunchFallback`): at once on a `0x62`, else when it is still not
-  connected 60 s after its `0x60` (`kHolePunchFallbackMs`), because no `0x61` came or the dial
+  connected 60 s (`kHolePunchFallbackMs`) after its `0x60`, because no `0x61` came or the dial
   never completed its uTP handshake. A NAT callback request held for the server's UDP key counts as
   sent. One that cannot go out, for example when the server runs no NAT callback, does not use up
   the fallback: it is tried again 60 s later. When neither reaches a source with a Kad buddy, it is
@@ -708,7 +732,7 @@ read its opcode, so both take an obfuscated punch.
   It is also dropped when the peer's hello arrives on a uTP or QUIC stream
   (`NoteRendezvousHello()`), which ends the schedules that vouched for the hello's hash, or else a
   lone schedule of that address that vouched for none. Last, it expires with the expected endpoint
-  it was derived from, 30 s after the `0x61` (`NatPunch::kExpectedEndpointTtlMs`).
+  it was derived from, 30 s (`NatPunch::kExpectedEndpointTtlMs`) after the `0x61`.
   Dropping it changes nothing about what the peer may make us do: a punch from another port still
   redials there, as above;
 - one port at a time: some mobile NATs keep one port per remote address, the last one sent to, and
@@ -1183,12 +1207,13 @@ carried in `OP_REASKCALLBACKUDP` (`0x94`), to the node it serves.
   its transport byte still reaches the served node; eMuleAI reads that byte
   whatever the address.
 - **Extension block.** eMuleQt appends `<type 1><len 1><value>` elements after
-  the tail (ModderMule/emule-qt#265). The buddy carries only a `0x01`, the
-  requester's IPv6 UDP endpoint (`<ipv6 16><udp port 2>`), and only when the
-  address is globally routable and the port is not zero. It reads the first such
-  element, writes it as 18 bytes, and writes the tail before it. An element that
-  runs past the end, or a lone byte at the end, voids the whole block; every
-  other element is dropped. eMuleAI reads up to the tail, so it ignores the block.
+  the tail (ModderMule/emule-qt#265). The buddy carries only a `0x01`
+  (`kExtRequesterUdp6`), the requester's IPv6 UDP endpoint
+  (`<ipv6 16><udp port 2>`), and only when the address is globally routable and
+  the port is not zero. It reads the first such element, writes it as 18 bytes,
+  and writes the tail before it. An element that runs past the end, or a lone
+  byte at the end, voids the whole block; every other element is dropped.
+  eMuleAI reads up to the tail, so it ignores the block.
 - **Endpoint hint.** A requester asks for one with `0x20`
   (`CONNECT_OPT_NATT_ENDPOINT_HINT`) in the connect options of its `0xA0`. Once
   the `0xA0` is forwarded, the buddy sends the requester `OP_NATT_ENDPOINT_HINT`
@@ -1275,14 +1300,19 @@ reask.
 - **Endpoint.** It punches only the endpoint the buddy saw. When the source an
   eMuleAI buddy saw is not public, that buddy writes the requester's
   self-reported endpoint in its place (the `forwardIP` fallback in eMuleAI's
-  `ClientUDPSocket.cpp`), and that is the one punched. The requester's
-  hint is parsed but never punched: it would help only a requester on the
-  buddy's own network. The extension block after the 7-byte tail is ignored:
-  its `0x01` element, the requester's IPv6 UDP endpoint, needs IPv6 UDP, and
-  aMule's NAT-T has only IPv4.
-  A requester whose address is banned, filtered by the IP filter, or on the LAN
-  while LAN addresses are filtered (the default) is ignored too, and counted
-  only in `received`.
+  `ClientUDPSocket.cpp`), and that is the one punched. The requester's hint is
+  parsed but never punched: it would help only a requester on the buddy's own
+  network. The `0x01` (`kExtRequesterUdp6`) element after the 7-byte tail, the
+  requester's IPv6 UDP endpoint, is parsed but ignored: the client UDP socket is
+  dual-stack, but its handler drops IPv6 sources, client UDP obfuscation keys on
+  an IPv4 address only, and uTP and QUIC admit IPv4 peers only. A requester
+  whose address is banned, filtered by the IP filter, or on the LAN while LAN
+  addresses are filtered (the default) is ignored too, and counted only in
+  `received`. An eMuleQt target given that IPv6 endpoint punches it, sends it a
+  `0x11` (eMuleQt's `OP_NATT_FRAME_IPV6HANDOFF`) frame under `0xB2`
+  (`OP_UDPRESERVEDPROT2`) from its IPv6 socket, and arms QUIC on it. The
+  requester keeps the source of that frame as the target's IPv6 endpoint and
+  dials it, so the requester dials there too.
 - **Action.** It records the requester with `ExpectNatTPeer()` first, so it
   answers the requester's CAPS, then starts the punch schedule and port sweep
   of the server paths on the Kad buddy path. A server login does not end that
