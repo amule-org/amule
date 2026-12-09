@@ -64,7 +64,7 @@ public:
 	CMuleUDPSocket(const wxString &name,
 		int id,
 		const amuleIPV4Address &address,
-		const CProxyData *ProxyData = NULL,
+		const CProxyData *ProxyData = nullptr,
 		bool allowIPv6Widening = true);
 
 	/**
