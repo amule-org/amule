@@ -1123,7 +1123,9 @@ uint16 FreeUdpPort()
 }
 
 //! A UDP socket on loopback. Its handler is never called: these tests count notifications.
-CLibUDPSocket *OpenLoopbackUdp(uint16 port, const wxString &host = "127.0.0.1", bool allowIPv6Widening = true)
+//! allowIPv6Widening mirrors the production default: false unless the test opts in.
+CLibUDPSocket *OpenLoopbackUdp(
+	uint16 port, const wxString &host = "127.0.0.1", bool allowIPv6Widening = false)
 {
 	alignas(std::max_align_t) static char handler[1];
 	amuleIPV4Address address;
@@ -1198,7 +1200,8 @@ TEST(LibSocketTransport, UdpSocketAsksForMoreReceiveBufferThanTheSystemDefault)
 // Linux, which accepts the raw form. This test sends through the class and reads the reply.
 TEST(LibSocketTransport, DualStackUdpReachesAnIPv4PeerAndReadsThePlainIPv4Reply)
 {
-	// The widening the dual-stack bind needs; listener widening defaults to allowed.
+	// The widening the dual-stack bind needs; this socket opts in explicitly, as the production
+	// default is no widening.
 	CScopedFamilies families(AddressFamilyPolicy::Families::DualStack);
 
 	// A plain IPv4 peer on loopback that answers every datagram.
@@ -1236,7 +1239,7 @@ TEST(LibSocketTransport, DualStackUdpReachesAnIPv4PeerAndReadsThePlainIPv4Reply)
 	// The IPv4 wildcard under the dual-stack policy: the socket binds [::] and must present
 	// IPv4 destinations in mapped form. The probe above cleared the environment, so a socket
 	// that fails to come up is a regression to report, not a case to skip.
-	CLibUDPSocket *socket = OpenLoopbackUdp(FreeUdpPort(), "0.0.0.0");
+	CLibUDPSocket *socket = OpenLoopbackUdp(FreeUdpPort(), "0.0.0.0", true);
 	ASSERT_TRUE(socket->IsOk());
 	ASSERT_TRUE(socket->BoundHost() == wxString("[::]"));
 
@@ -1299,21 +1302,28 @@ TEST(LibSocketTransport, DualStackUdpReachesAnIPv4PeerAndReadsThePlainIPv4Reply)
 	CloseUdp(socket);
 }
 
-// Widening to the dual-stack bind is an explicit per-socket opt-in, not a universal policy:
-// CServerUDPSocket opts out because ed2k servers are IPv4-only. The bind family is directly
-// observable through BoundHost() -- unlike the egress mapping -- so this genuinely fails if the
-// opt-out stops working.
+// Widening to the dual-stack bind is an explicit per-socket opt-in, not a universal policy: the
+// default is false, and only a socket that passes true widens. CServerUDPSocket relies on the
+// default staying off because ed2k servers are IPv4-only. The bind family is directly observable
+// through BoundHost() -- unlike the egress mapping -- so this genuinely fails if the opt-in or
+// the opt-out stops working.
 TEST(LibSocketTransport, UdpBindWideningIsAnExplicitOptIn)
 {
 	CScopedFamilies families(AddressFamilyPolicy::Families::DualStack);
 
-	// Environment gate, as the dual-stack test above: a host that cannot bind [::] cannot
-	// exercise the widening path.
+	// Environment gate, as the dual-stack test above: a host that cannot bind [::] as a
+	// dual-stack socket cannot exercise the widening path. The probe clears IPV6_V6ONLY before
+	// the bind, as the production widened bind does, so an IPv6-only host fails the gate instead
+	// of passing it on a bind the real socket would not repeat.
 	{
 		boost::asio::io_context probeIo;
 		boost::asio::ip::udp::socket probe(probeIo);
 		boost::system::error_code probeEc;
 		probe.open(boost::asio::ip::udp::v6(), probeEc);
+		if (!probeEc) {
+			boost::asio::ip::v6_only dualStack(false);
+			probe.set_option(dualStack, probeEc);
+		}
 		if (!probeEc) {
 			probe.bind(boost::asio::ip::udp::endpoint(boost::asio::ip::address_v6::any(), 0),
 				probeEc);
@@ -1323,13 +1333,13 @@ TEST(LibSocketTransport, UdpBindWideningIsAnExplicitOptIn)
 		}
 	}
 
-	// Widening allowed on the IPv4 wildcard: the kernel binds [::].
-	CLibUDPSocket *widened = OpenLoopbackUdp(FreeUdpPort(), "0.0.0.0");
+	// Widening opted in on the IPv4 wildcard: the kernel binds [::].
+	CLibUDPSocket *widened = OpenLoopbackUdp(FreeUdpPort(), "0.0.0.0", true);
 	ASSERT_TRUE(widened->IsOk());
 	ASSERT_TRUE(widened->BoundHost() == wxString("[::]"));
 	CloseUdp(widened);
 
-	// Widening opted out on the same wildcard: the kernel binds the IPv4 address instead.
+	// Widening left at the default on the same wildcard: the kernel binds the IPv4 address.
 	CLibUDPSocket *narrow = OpenLoopbackUdp(FreeUdpPort(), "0.0.0.0", false);
 	ASSERT_TRUE(narrow->IsOk());
 	ASSERT_TRUE(narrow->BoundHost() == wxString("0.0.0.0"));

@@ -58,14 +58,15 @@ public:
 	 * @param id The ID used for events.
 	 * @param address The address the socket will listen on.
 	 * @param ProxyData ProxyData associated with the socket.
-	 * @param allowIPv6Widening Whether the socket opts in to the dual-stack IPv6 wildcard bind;
-	 * false keeps every bind on the requested family (CServerUDPSocket passes false).
+	 * @param allowIPv6Widening Opt-in to the dual-stack IPv6 wildcard bind; the default false
+	 * keeps every bind on the requested family. CClientUDPSocket passes true because Kad sends
+	 * through it; CServerUDPSocket passes false because ed2k servers are IPv4-only.
 	 */
 	CMuleUDPSocket(const wxString &name,
 		int id,
 		const amuleIPV4Address &address,
 		const CProxyData *ProxyData = nullptr,
-		bool allowIPv6Widening = true);
+		bool allowIPv6Widening = false);
 
 	/**
 	 * Safely closes the socket if opened.

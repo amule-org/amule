@@ -36,7 +36,9 @@ public:
 		muleSocketFlags flags,
 		const CProxyData *proxyData,
 		CMuleUDPSocket *handler,
-		bool allowIPv6Widening = true);
+		// Opt-in to the dual-stack IPv6 wildcard bind; false (the default) keeps the requested
+		// family.
+		bool allowIPv6Widening = false);
 	virtual ~CEncryptedDatagramSocket();
 
 	// TODO: Make protected once the UDP socket is again its own class.
