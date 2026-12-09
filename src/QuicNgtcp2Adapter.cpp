@@ -86,12 +86,11 @@ constexpr uint64_t kIdleTimeoutMs = 60000;      // 60s of silence after that is 
 constexpr uint64_t kKeepAliveMs = 15000;
 // Peer PINGs reset the idle timer, so it alone cannot reclaim a slot.
 constexpr uint64_t kStreamOfferTimeoutMs = 20000; // From the first datagram to the proven stream.
-// From our FIN or reset to the peer's. After a FIN, the peer's ACK of all we sent ends it sooner:
-// eMuleAI never answers a FIN.
-constexpr uint64_t kClosedStreamLingerMs = 10000;
-// A dial resends its last long-header datagram this often, up to kHandshakeResendMax times, until
-// it hears the peer, as eMuleAI and eMuleQt do: the first Initial can reach the peer's NAT before
-// the peer's punch opens it, and ngtcp2's own retransmit waits about 1 s.
+constexpr uint64_t kClosedStreamLingerMs = 10000; // From our FIN or reset to the peer's.
+// A dial resends its last long-header datagram every 250 ms, up to 12 times after each one ngtcp2
+// writes, as eMuleAI and eMuleQt do. As eMuleQt, it stops at the first datagram from the peer. The
+// first Initial can reach the peer's NAT before the peer's punch opens it, and ngtcp2's own
+// retransmit waits about 1 s.
 constexpr uint64_t kHandshakeResendMs = 250;
 constexpr int kHandshakeResendMax = 12;
 // A client repeats its Initial with the token until its own handshake timeout.
@@ -1850,8 +1849,8 @@ private:
 		return ok;
 	}
 
-	// See kHandshakeResendMs. Once a run of resends is used up, the next long-header datagram
-	// ngtcp2 sends starts another.
+	// See kHandshakeResendMs. Each long-header datagram ngtcp2 writes starts a new run, as in
+	// eMuleAI, so the resends last until the handshake timeout.
 	static void RememberHandshakeDatagram(
 		ConnectionInfo &connection, const uint8_t *data, size_t length, ngtcp2_tstamp ts)
 	{
@@ -1859,10 +1858,8 @@ private:
 			return;
 		}
 		connection.handshakeResend.assign(data, data + length);
-		if (connection.handshakeResendsLeft == 0) {
-			connection.handshakeResendsLeft = kHandshakeResendMax;
-			connection.nextHandshakeResendMs = ts / UINT64_C(1000000) + kHandshakeResendMs;
-		}
+		connection.handshakeResendsLeft = kHandshakeResendMax;
+		connection.nextHandshakeResendMs = ts / UINT64_C(1000000) + kHandshakeResendMs;
 	}
 
 	static void ResendHandshakeIfDue(ConnectionInfo &connection,

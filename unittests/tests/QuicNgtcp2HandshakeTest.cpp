@@ -1958,8 +1958,9 @@ bool IsInitialPacket(const std::vector<uint8_t> &datagram)
 	return !datagram.empty() && (datagram[0] & 0xF0) == 0xC0;
 }
 
-// As eMuleAI and eMuleQt: a dial resends its first flight every 250 ms until it hears the peer, so
-// an Initial that hit the peer's still-closed NAT does not wait for ngtcp2's own 1 s retransmit.
+// As eMuleAI and eMuleQt, a dial resends every 250 ms, so an Initial that hit the peer's
+// still-closed NAT does not wait for ngtcp2's own retransmits (about 1, 3 and 7 s). As eMuleQt, it
+// stops at the first datagram from the peer.
 TEST(QuicNgtcp2Handshake, ADialResendsItsFirstFlightUntilItHearsThePeer)
 {
 	uint64_t nowMs = 0;
@@ -1986,30 +1987,43 @@ TEST(QuicNgtcp2Handshake, ADialResendsItsFirstFlightUntilItHearsThePeer)
 	ASSERT_EQUALS(1u, clientSink->sent.size());
 	const std::vector<uint8_t> first = clientSink->sent.front();
 	ASSERT_TRUE(IsInitialPacket(first));
-	clientSink->sent.clear();
 
-	// The first Initial is lost. Before ngtcp2's own retransmit (about 1 s), the same bytes go
-	// out again at 250, 500 and 750 ms.
-	for (nowMs = 10; nowMs < 900; nowMs += 10) {
-		ASSERT_TRUE(dial->NextExpiryMs() <= (nowMs / 250 + 1) * 250);
+	// Everything is lost for 5 s. The same bytes go out again at about 250, 500 and 750 ms, before
+	// ngtcp2's own retransmit, and the resends go on every 250 ms past the first run of 12. Ticks
+	// 7 ms apart move each resend off the 250 ms grid, as real ticks do, so ngtcp2's second
+	// retransmit (about 3 s) comes just before the 12th resend: it must still start a new run.
+	std::vector<std::vector<uint8_t>> lost = clientSink->sent;
+	clientSink->sent.clear();
+	uint64_t lastSentMs = 0;
+	uint64_t widestGapMs = 0;
+	for (nowMs = 7; nowMs <= 5000; nowMs += 7) {
+		ASSERT_TRUE(dial->NextExpiryMs() <= lastSentMs + 250);
 		dial->Tick(nowMs);
+		if (!clientSink->sent.empty()) {
+			widestGapMs = std::max(widestGapMs, nowMs - lastSentMs);
+			lastSentMs = nowMs;
+			lost.insert(lost.end(), clientSink->sent.begin(), clientSink->sent.end());
+			clientSink->sent.clear();
+		}
 	}
-	ASSERT_EQUALS(3u, clientSink->sent.size());
-	for (const auto &datagram : clientSink->sent) {
-		ASSERT_TRUE(datagram == first);
-	}
-	clientSink->sent.clear();
+	ASSERT_TRUE(widestGapMs < 250 + 7);
+	ASSERT_TRUE(lastSentMs > 4700);
+	ASSERT_TRUE(lost.size() > 4 && lost[1] == first && lost[2] == first && lost[3] == first);
 
-	// The last copy gets through, and the peer's answer stops the resends; the handshake goes on.
+	// Every copy reaches the peer at last. It drops the repeats of a packet as duplicates, and its
+	// answer stops the resends. The handshake goes on.
 	CTestOwnStreamServer server;
-	ASSERT_TRUE(server.Accept(first, nowMs));
+	ASSERT_TRUE(server.Accept(lost.front(), nowMs));
+	for (size_t i = 1; i < lost.size(); ++i) {
+		ASSERT_TRUE(server.Receive(lost[i], nowMs));
+	}
 	for (const auto &datagram : server.Pump(nowMs)) {
 		ASSERT_TRUE(dial->ProcessDatagram(datagram.data(), datagram.size(), nowMs));
 	}
 	for (int round = 0; round < 100 && !server.HandshakeDone(); ++round, nowMs += 10) {
 		dial->Tick(nowMs);
 		for (const auto &datagram : clientSink->sent) {
-			ASSERT_FALSE(datagram == first);
+			ASSERT_TRUE(std::find(lost.begin(), lost.end(), datagram) == lost.end());
 			ASSERT_TRUE(server.Receive(datagram, nowMs));
 		}
 		clientSink->sent.clear();
