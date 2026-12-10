@@ -138,21 +138,36 @@ uint32_t LoginIP()
 void CClientUDPSocket::ExpectNatTPeer(
 	uint32_t ip, uint16_t udpPort, const std::array<uint8_t, 16> *vouchedHash)
 {
+	ExpectNatTPeer(CNetworkAddress::FromIPv4NetworkOrderOrAbsent(ip), udpPort, vouchedHash);
+}
+
+void CClientUDPSocket::ExpectNatTPeer(
+	const CNetworkAddress &address, uint16_t udpPort, const std::array<uint8_t, 16> *vouchedHash)
+{
+	const CNetworkAddress peer = address.Unmapped();
+	// The uTP, punch and key-IP registries are IPv4-only; only the QUIC one takes a native IPv6.
+	const bool isIPv4 = !peer.IsIPv6();
+	const uint32_t ip = peer.ToIPv4NetworkOrderOrZero();
 	std::optional<NatKeyFrame::Hash> hash;
 	if (vouchedHash != nullptr) {
 		hash = *vouchedHash;
 	}
 	const std::uint64_t now = ::GetTickCount64();
 #ifdef AMULE_UTP_TRANSPORT
-	m_utpExpectedPeers.Expect(ip, udpPort, now, hash);
-#endif
-#ifdef AMULE_QUIC_TRANSPORT
-	if (m_keyFrames.ExpectPeer(ip, udpPort, now, hash)) {
-		AddDebugLogLineN(logClient,
-			CFormat("NAT-T: rendezvous named different peers for %s; QUIC refuses it for 30 s") %
-				Uint32_16toStringIP_Port(ip, udpPort));
+	if (isIPv4) {
+		m_utpExpectedPeers.Expect(ip, udpPort, now, hash);
 	}
 #endif
+#ifdef AMULE_QUIC_TRANSPORT
+	if (m_keyFrames.ExpectPeer(peer, udpPort, now, hash)) {
+		AddDebugLogLineN(logClient,
+			CFormat("NAT-T: rendezvous named different peers for %s; QUIC refuses it for 30 s") %
+				AddressWithPort(peer.ToWxString(), udpPort));
+	}
+#endif
+	if (!isIPv4) {
+		return;
+	}
 	m_punchedPeers.Punched(ip, udpPort, hash, now);
 	m_natTDialPeers.Note(ip, now);
 	if (m_serverSeenUdpIP != 0) {
@@ -551,11 +566,15 @@ CQuicCapsHoldoffs<CClientRef>::SCallbacks CClientUDPSocket::QuicCapsHoldoffCallb
 			return m_capabilityCache.Lookup(peer, nowMs);
 		},
 		[this](const Target &target) {
-			SendQuicCapsRequest(target.peer, target.ipv4, target.udpPort, target.fileHash);
+			SendQuicCapsRequest(target.peer,
+				target.ip.IPv4NetworkOrderOrZero(),
+				target.udpPort,
+				target.fileHash);
 		},
 		[this](const Target &target, CClientRef &owner, uint64_t nowMs) {
-			return target.ipv4 != 0 && target.udpPort != 0 && Ok() &&
-			       m_quic.Dial(CNetworkAddress::FromIPv4NetworkOrder(target.ipv4),
+			return target.ip.IPv4NetworkOrderOrZero() != 0 && target.udpPort != 0 && Ok() &&
+			       m_quic.Dial(CNetworkAddress::FromIPv4NetworkOrder(
+						   target.ip.IPv4NetworkOrderOrZero()),
 				       target.udpPort,
 				       target.peer,
 				       nowMs,
