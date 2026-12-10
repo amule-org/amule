@@ -1383,6 +1383,33 @@ target_link_libraries (PeerAddressingTest
 	${Boost_LIBRARIES}
 )
 
+# Which queued download source a UDP reply belongs to. The comparison is a pure function over
+# CNetworkAddress in DownloadQueue.h, so it is testable without CDownloadQueue or the application:
+# only the header is included, no symbol of the queue is linked.
+add_executable (DownloadQueueUdpMatchTest
+	DownloadQueueUdpMatchTest.cpp
+	${CMAKE_SOURCE_DIR}/src/NetworkAddress.cpp
+)
+
+add_test (NAME DownloadQueueUdpMatchTest
+	COMMAND DownloadQueueUdpMatchTest
+)
+
+target_include_directories (DownloadQueueUdpMatchTest
+	PRIVATE ${CMAKE_BINARY_DIR}
+	PRIVATE ${CMAKE_SOURCE_DIR}/src
+	PRIVATE ${CMAKE_SOURCE_DIR}/src/include
+	PRIVATE ${CMAKE_SOURCE_DIR}/src/libs
+	PRIVATE ${CMAKE_BINARY_DIR}/src/libs
+)
+
+target_link_libraries (DownloadQueueUdpMatchTest
+	muleunit
+	mulecommon
+	wxWidgets::BASE
+	${Boost_LIBRARIES}
+)
+
 # The ed2k UDP key a receiver derives from the datagram source. The decrypt itself needs the
 # application, so this pins the key layouts it calls into and round-trips them through the
 # production RC4 buffer and MD5.

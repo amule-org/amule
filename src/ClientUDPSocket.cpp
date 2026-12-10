@@ -2622,63 +2622,243 @@ void CClientUDPSocket::HandleHolePunch(uint32 host, uint16 port)
 }
 #endif
 
-void CClientUDPSocket::ProcessIPv6Packet([[maybe_unused]] uint8_t *packet,
+//! The peer as the reask log lines have always named it: dotted quad for IPv4.
+static wxString ReaskPeerText(const CNetworkAddress &source)
+{
+	return source.IsIPv4() ? Uint32toStringIP(source.ToIPv4NetworkOrderOrZero())
+			       : wxString(source.ToString());
+}
+
+void CClientUDPSocket::ProcessReaskPacket(
+	uint8_t *packet, int16 size, int8 opcode, const CNetworkAddress &source, uint16 port)
+{
+	switch (opcode) {
+	case OP_REASKFILEPING: {
+		AddDebugLogLineN(logClientUDP, "Client UDP socket: OP_REASKFILEPING");
+		theStats::AddDownOverheadFileRequest(size);
+
+		// A reask always carries the 16-byte file hash. Log a shorter datagram here
+		// rather than through the reader's end-of-buffer exception.
+		if (size < 16) {
+			AddDebugLogLineN(logClientUDP,
+				CFormat("Client UDP socket: rejected short OP_REASKFILEPING (%u bytes) from "
+					"%s:%u") %
+					static_cast<unsigned>(size) % ReaskPeerText(source) %
+					static_cast<unsigned>(port));
+			break;
+		}
+
+		CMemFile data_in(packet, size);
+		CMD4Hash reqfilehash = data_in.ReadHash();
+		CKnownFile *reqfile = theApp->sharedfiles->GetFileByID(reqfilehash);
+		bool bSenderMultipleIpUnknown = false;
+		CUpDownClient *sender = theApp->uploadqueue->GetWaitingClientByIP_UDP(
+			source, port, true, &bSenderMultipleIpUnknown);
+
+		if (!reqfile) {
+			CPacket *response = new CPacket(OP_FILENOTFOUND, 0, OP_EMULEPROT);
+			theStats::AddUpOverheadFileRequest(response->GetPacketSize());
+			if (sender) {
+				SendPacket(response,
+					source,
+					port,
+					sender->ShouldReceiveCryptUDPPackets(),
+					sender->GetUserHash().GetHash(),
+					false,
+					0);
+			} else {
+				SendPacket(response, source, port, false, nullptr, false, 0);
+			}
+
+			break;
+		}
+
+		if (sender) {
+			sender->CheckForAggressive();
+			if (sender->IsBanned()) {
+				// CheckForAggressive can call Ban() on score >= 10. Mirror the TCP
+				// file-request path at ClientTCPSocket.cpp:539 and short-circuit,
+				// so a freshly banned client cannot keep the seeder processing UDP
+				// file-info packets.
+				break;
+			}
+
+			// Make sure we are still thinking about the same file
+			if (reqfilehash == sender->GetUploadFileID()) {
+				sender->AddAskedCount();
+				sender->SetUDPPort(port);
+				sender->SetLastUpRequest();
+
+				if (sender->GetUDPVersion() > 3) {
+					sender->ProcessExtendedInfo(&data_in, reqfile);
+				} else if (sender->GetUDPVersion() > 2) {
+					// Legacy reask layout is file hash (16) + complete-source count (2).
+					if (size < 18) {
+						AddDebugLogLineN(logClientUDP,
+							CFormat("Client UDP socket: rejected short "
+								"OP_REASKFILEPING source count (%u bytes) "
+								"from %s:%u") %
+								static_cast<unsigned>(size) %
+								ReaskPeerText(source) %
+								static_cast<unsigned>(port));
+						break;
+					}
+					uint16 nCompleteCountLast = sender->GetUpCompleteSourcesCount();
+					uint16 nCompleteCountNew = data_in.ReadUInt16();
+					sender->SetUpCompleteSourcesCount(nCompleteCountNew);
+					if (nCompleteCountLast != nCompleteCountNew) {
+						reqfile->UpdatePartsInfo();
+					}
+				}
+
+				CMemFile data_out(128);
+				if (sender->GetUDPVersion() > 3) {
+					reqfile->WritePartStatus(&data_out);
+				}
+
+				data_out.WriteUInt16(sender->GetUploadQueueWaitingPosition());
+				CPacket *response = new CPacket(data_out, OP_EMULEPROT, OP_REASKACK);
+				theStats::AddUpOverheadFileRequest(response->GetPacketSize());
+				AddDebugLogLineN(logClientUDP,
+					"Client UDP socket: OP_REASKACK to " + sender->GetFullIP());
+				SendPacket(response,
+					source,
+					port,
+					sender->ShouldReceiveCryptUDPPackets(),
+					sender->GetUserHash().GetHash(),
+					false,
+					0);
+			} else {
+				AddDebugLogLineN(logClientUDP,
+					"Client UDP socket; ReaskFilePing; reqfile does not match");
+			}
+		} else {
+			if (!bSenderMultipleIpUnknown) {
+				if ((theStats::GetWaitingUserCount() + 50) > thePrefs::GetQueueSize()) {
+					CPacket *response = new CPacket(OP_QUEUEFULL, 0, OP_EMULEPROT);
+					theStats::AddUpOverheadFileRequest(response->GetPacketSize());
+					SendPacket(response,
+						source,
+						port,
+						false,
+						nullptr,
+						false,
+						0); // we cannot answer this one encrypted since we dont know
+						    // this client
+				}
+			} else {
+				AddDebugLogLineN(logClientUDP,
+					CFormat("UDP Packet received - multiple clients with the same IP but "
+						"different UDP port found. Possible UDP Portmapping problem, "
+						"enforcing TCP connection. IP: %s, Port: %u") %
+						ReaskPeerText(source) % port);
+			}
+		}
+		break;
+	}
+	case OP_QUEUEFULL: {
+		AddDebugLogLineN(logClientUDP, "Client UDP socket: OP_QUEUEFULL");
+		theStats::AddDownOverheadOther(size);
+		CUpDownClient *sender = theApp->downloadqueue->GetDownloadClientByIP_UDP(source, port);
+		if (sender) {
+			sender->SetRemoteQueueFull(true);
+			sender->UDPReaskACK(0);
+		}
+		break;
+	}
+	case OP_REASKACK: {
+		theStats::AddDownOverheadFileRequest(size);
+		CUpDownClient *sender = theApp->downloadqueue->GetDownloadClientByIP_UDP(source, port);
+		if (sender) {
+			CMemFile data_in(packet, size);
+			if (sender->GetUDPVersion() > 3) {
+				sender->ProcessFileStatus(true, &data_in, sender->GetRequestFile());
+			}
+			if (data_in.GetAvailable() < 2) {
+				AddDebugLogLineN(logClientUDP,
+					CFormat("Client UDP socket: rejected OP_REASKACK without queue rank "
+						"from %s:%u") %
+						ReaskPeerText(source) % static_cast<unsigned>(port));
+				break;
+			}
+			uint16 nRank = data_in.ReadUInt16();
+			sender->SetRemoteQueueFull(false);
+			sender->UDPReaskACK(nRank);
+			// UDP cannot carry the hashset request.
+			if (sender->GetRequestFile() && sender->GetRequestFile()->IsHashSetNeeded()) {
+				sender->AskAgainSoon();
+			}
+		}
+		break;
+	}
+	case OP_FILENOTFOUND: {
+		AddDebugLogLineN(logClientUDP, "Client UDP socket: OP_FILENOTFOUND");
+		theStats::AddDownOverheadFileRequest(size);
+		CUpDownClient *sender = theApp->downloadqueue->GetDownloadClientByIP_UDP(source, port);
+#ifdef AMULE_NAT_TRAVERSAL
+		// A target that read our 0xA0 as a reask for a zero file hash does not speak the
+		// rendezvous. The source is not dead: leave it, and never ask it this way again. A known
+		// source at exactly this endpoint is the target only with the attempt's hash: a target
+		// that connected before keeps its address. Any other one answers its own reask.
+		// The relayed rendezvous is an IPv4 path: an IPv6 source skips it.
+		if (source.IsIPv4()) {
+			const uint32 host = source.ToIPv4NetworkOrderOrZero();
+			std::optional<NatRendezvous::KadRendezvousHash> senderHash;
+			if (sender != nullptr) {
+				senderHash.emplace();
+				std::copy_n(sender->GetUserHash().GetHash(),
+					senderHash->size(),
+					senderHash->begin());
+			}
+			if (m_kadRendezvousRequests.NoRendezvous(host, port, senderHash)) {
+				AddDebugLogLineN(logClientUDP,
+					"No rendezvous at " + Uint32_16toStringIP_Port(host, port) +
+						": it answered not found");
+				++theApp->clientlist->GetBuddyStats().own.requestedRendezvous.noRendezvous;
+				break;
+			}
+		} else {
+			AddDebugLogLineN(logClientUDP,
+				"Client UDP socket: OP_FILENOTFOUND from IPv6 source " +
+					ReaskPeerText(source) + ": the NAT-T rendezvous check is IPv4 only");
+		}
+#endif
+		if (sender) {
+			sender->UDPReaskFNF(); // may delete 'sender'!
+			sender = NULL;
+		}
+		break;
+	}
+	default:
+		break;
+	}
+}
+
+void CClientUDPSocket::ProcessIPv6Packet(uint8_t *packet,
 	int16 size,
 	int8 opcode,
 	const CNetworkAddress &source,
 	uint16 port,
 	[[maybe_unused]] bool obfuscated)
 {
-	wxString peer = wxString(source.ToString());
-	peer << wxT(":") << static_cast<unsigned>(port);
 	switch (opcode) {
-	case OP_REASKFILEPING: {
-		AddDebugLogLineN(
-			logClientUDP, "Client UDP socket: OP_REASKFILEPING from IPv6 source " + peer);
-		theStats::AddDownOverheadFileRequest(size);
-		if (size < 16) {
-			AddDebugLogLineN(logClientUDP,
-				CFormat("Client UDP socket: rejected short OP_REASKFILEPING (%u bytes) from "
-					"%s") %
-					static_cast<unsigned>(size) % peer);
-			break;
-		}
-		// Found by CNetworkAddress, so an IPv6 requester can never match a client whose IPv4 is 0.
-		// The answer (OP_REASKACK, OP_FILENOTFOUND, OP_QUEUEFULL) is addressed by a 32-bit host and
-		// the send path does not carry an IPv6 destination yet, so the reask is neither counted
-		// against the requester nor answered: it would otherwise be charged an ask it was never
-		// told the result of.
-		bool multipleUnknown = false;
-		const CUpDownClient *known =
-			theApp->uploadqueue->GetWaitingClientByIP_UDP(source, port, true, &multipleUnknown);
-		AddDebugLogLineN(logClientUDP,
-			CFormat("Client UDP socket: OP_REASKFILEPING from IPv6 %s: %s, no reply until the "
-				"IPv6 "
-				"send path exists") %
-				peer %
-				wxString(known != nullptr ? wxT("queued client") : wxT("unknown client")));
-		break;
-	}
+	case OP_REASKFILEPING:
 	case OP_QUEUEFULL:
 	case OP_REASKACK:
 	case OP_FILENOTFOUND:
-		theStats::AddDownOverheadFileRequest(size);
-		// The download queue finds the asking source by a 32-bit host; with an IPv6 peer that is a
-		// 0, which matches a source whose IPv4 is 0. Rejected rather than operated on.
-		AddDebugLogLineN(logClientUDP,
-			CFormat("Client UDP socket: rejected opcode 0x%02x from IPv6 source %s: the download "
-				"queue is matched by a 32-bit address") %
-				static_cast<unsigned>(static_cast<uint8_t>(opcode)) % peer);
+		// Found by CNetworkAddress and answered through the CNetworkAddress send path, so an IPv6
+		// peer can never match a client whose IPv4 is 0: the IPv4 handling, not a copy of it.
+		ProcessReaskPacket(packet, size, opcode, source, port);
 		break;
 	default:
 		// OP_NATT_SOURCE_ECHO, OP_HOLEPUNCH, OP_NATT_ENDPOINT_HINT, OP_REASKCALLBACKUDP and
 		// OP_DIRECTCALLBACKREQ among them: all keyed or answered by a 32-bit address.
 		theStats::AddDownOverheadOther(size);
 		AddDebugLogLineN(logClientUDP,
-			CFormat("Client UDP socket: rejected opcode 0x%02x from IPv6 source %s: NAT-T, relay "
-				"and "
-				"callback opcodes are IPv4 only") %
-				static_cast<unsigned>(static_cast<uint8_t>(opcode)) % peer);
+			CFormat("Client UDP socket: rejected opcode 0x%02x from IPv6 source %s:%u: NAT-T, "
+				"relay and callback opcodes are IPv4 only") %
+				static_cast<unsigned>(static_cast<uint8_t>(opcode)) %
+				wxString(source.ToString()) % static_cast<unsigned>(port));
 		break;
 	}
 }
@@ -2805,195 +2985,14 @@ void CClientUDPSocket::ProcessPacket(
 		}
 		break;
 	}
-	case OP_REASKFILEPING: {
-		AddDebugLogLineN(logClientUDP, "Client UDP socket: OP_REASKFILEPING");
-		theStats::AddDownOverheadFileRequest(size);
-
-		// A reask always carries the 16-byte file hash. Log a shorter datagram here
-		// rather than through the reader's end-of-buffer exception.
-		if (size < 16) {
-			AddDebugLogLineN(logClientUDP,
-				CFormat("Client UDP socket: rejected short OP_REASKFILEPING (%u bytes) from "
-					"%s:%u") %
-					static_cast<unsigned>(size) % Uint32toStringIP(host) %
-					static_cast<unsigned>(port));
-			break;
-		}
-
-		CMemFile data_in(packet, size);
-		CMD4Hash reqfilehash = data_in.ReadHash();
-		CKnownFile *reqfile = theApp->sharedfiles->GetFileByID(reqfilehash);
-		bool bSenderMultipleIpUnknown = false;
-		CUpDownClient *sender = theApp->uploadqueue->GetWaitingClientByIP_UDP(
-			CNetworkAddress::FromIPv4NetworkOrderOrAbsent(host),
-			port,
-			true,
-			&bSenderMultipleIpUnknown);
-
-		if (!reqfile) {
-			CPacket *response = new CPacket(OP_FILENOTFOUND, 0, OP_EMULEPROT);
-			theStats::AddUpOverheadFileRequest(response->GetPacketSize());
-			if (sender) {
-				SendPacket(response,
-					host,
-					port,
-					sender->ShouldReceiveCryptUDPPackets(),
-					sender->GetUserHash().GetHash(),
-					false,
-					0);
-			} else {
-				SendPacket(response, host, port, false, NULL, false, 0);
-			}
-
-			break;
-		}
-
-		if (sender) {
-			sender->CheckForAggressive();
-			if (sender->IsBanned()) {
-				// CheckForAggressive can call Ban() on score >= 10. Mirror the TCP
-				// file-request path at ClientTCPSocket.cpp:539 and short-circuit,
-				// so a freshly banned client cannot keep the seeder processing UDP
-				// file-info packets.
-				break;
-			}
-
-			// Make sure we are still thinking about the same file
-			if (reqfilehash == sender->GetUploadFileID()) {
-				sender->AddAskedCount();
-				sender->SetUDPPort(port);
-				sender->SetLastUpRequest();
-
-				if (sender->GetUDPVersion() > 3) {
-					sender->ProcessExtendedInfo(&data_in, reqfile);
-				} else if (sender->GetUDPVersion() > 2) {
-					// Legacy reask layout is file hash (16) + complete-source count (2).
-					if (size < 18) {
-						AddDebugLogLineN(logClientUDP,
-							CFormat("Client UDP socket: rejected short "
-								"OP_REASKFILEPING source count (%u bytes) "
-								"from %s:%u") %
-								static_cast<unsigned>(size) %
-								Uint32toStringIP(host) %
-								static_cast<unsigned>(port));
-						break;
-					}
-					uint16 nCompleteCountLast = sender->GetUpCompleteSourcesCount();
-					uint16 nCompleteCountNew = data_in.ReadUInt16();
-					sender->SetUpCompleteSourcesCount(nCompleteCountNew);
-					if (nCompleteCountLast != nCompleteCountNew) {
-						reqfile->UpdatePartsInfo();
-					}
-				}
-
-				CMemFile data_out(128);
-				if (sender->GetUDPVersion() > 3) {
-					reqfile->WritePartStatus(&data_out);
-				}
-
-				data_out.WriteUInt16(sender->GetUploadQueueWaitingPosition());
-				CPacket *response = new CPacket(data_out, OP_EMULEPROT, OP_REASKACK);
-				theStats::AddUpOverheadFileRequest(response->GetPacketSize());
-				AddDebugLogLineN(logClientUDP,
-					"Client UDP socket: OP_REASKACK to " + sender->GetFullIP());
-				SendPacket(response,
-					host,
-					port,
-					sender->ShouldReceiveCryptUDPPackets(),
-					sender->GetUserHash().GetHash(),
-					false,
-					0);
-			} else {
-				AddDebugLogLineN(logClientUDP,
-					"Client UDP socket; ReaskFilePing; reqfile does not match");
-			}
-		} else {
-			if (!bSenderMultipleIpUnknown) {
-				if ((theStats::GetWaitingUserCount() + 50) > thePrefs::GetQueueSize()) {
-					CPacket *response = new CPacket(OP_QUEUEFULL, 0, OP_EMULEPROT);
-					theStats::AddUpOverheadFileRequest(response->GetPacketSize());
-					SendPacket(response,
-						host,
-						port,
-						false,
-						NULL,
-						false,
-						0); // we cannot answer this one encrypted since we dont know
-						    // this client
-				}
-			} else {
-				AddDebugLogLineN(logClientUDP,
-					CFormat("UDP Packet received - multiple clients with the same IP but "
-						"different UDP port found. Possible UDP Portmapping problem, "
-						"enforcing TCP connection. IP: %s, Port: %u") %
-						Uint32toStringIP(host) % port);
-			}
-		}
+	case OP_REASKFILEPING:
+	case OP_QUEUEFULL:
+	case OP_REASKACK:
+	case OP_FILENOTFOUND:
+		// The same handling as an IPv6 source gets, with the IPv4 peer as a CNetworkAddress.
+		ProcessReaskPacket(
+			packet, size, opcode, CNetworkAddress::FromIPv4NetworkOrderOrAbsent(host), port);
 		break;
-	}
-	case OP_QUEUEFULL: {
-		AddDebugLogLineN(logClientUDP, "Client UDP socket: OP_QUEUEFULL");
-		theStats::AddDownOverheadOther(size);
-		CUpDownClient *sender = theApp->downloadqueue->GetDownloadClientByIP_UDP(host, port);
-		if (sender) {
-			sender->SetRemoteQueueFull(true);
-			sender->UDPReaskACK(0);
-		}
-		break;
-	}
-	case OP_REASKACK: {
-		theStats::AddDownOverheadFileRequest(size);
-		CUpDownClient *sender = theApp->downloadqueue->GetDownloadClientByIP_UDP(host, port);
-		if (sender) {
-			CMemFile data_in(packet, size);
-			if (sender->GetUDPVersion() > 3) {
-				sender->ProcessFileStatus(true, &data_in, sender->GetRequestFile());
-			}
-			if (data_in.GetAvailable() < 2) {
-				AddDebugLogLineN(logClientUDP,
-					CFormat("Client UDP socket: rejected OP_REASKACK without queue rank "
-						"from %s:%u") %
-						Uint32toStringIP(host) % static_cast<unsigned>(port));
-				break;
-			}
-			uint16 nRank = data_in.ReadUInt16();
-			sender->SetRemoteQueueFull(false);
-			sender->UDPReaskACK(nRank);
-			// UDP cannot carry the hashset request.
-			if (sender->GetRequestFile() && sender->GetRequestFile()->IsHashSetNeeded()) {
-				sender->AskAgainSoon();
-			}
-		}
-		break;
-	}
-	case OP_FILENOTFOUND: {
-		AddDebugLogLineN(logClientUDP, "Client UDP socket: OP_FILENOTFOUND");
-		theStats::AddDownOverheadFileRequest(size);
-		CUpDownClient *sender = theApp->downloadqueue->GetDownloadClientByIP_UDP(host, port);
-#ifdef AMULE_NAT_TRAVERSAL
-		// A target that read our 0xA0 as a reask for a zero file hash does not speak the
-		// rendezvous. The source is not dead: leave it, and never ask it this way again. A known
-		// source at exactly this endpoint is the target only with the attempt's hash: a target
-		// that connected before keeps its address. Any other one answers its own reask.
-		std::optional<NatRendezvous::KadRendezvousHash> senderHash;
-		if (sender != nullptr) {
-			senderHash.emplace();
-			std::copy_n(sender->GetUserHash().GetHash(), senderHash->size(), senderHash->begin());
-		}
-		if (m_kadRendezvousRequests.NoRendezvous(host, port, senderHash)) {
-			AddDebugLogLineN(logClientUDP,
-				"No rendezvous at " + Uint32_16toStringIP_Port(host, port) +
-					": it answered not found");
-			++theApp->clientlist->GetBuddyStats().own.requestedRendezvous.noRendezvous;
-			break;
-		}
-#endif
-		if (sender) {
-			sender->UDPReaskFNF(); // may delete 'sender'!
-			sender = NULL;
-		}
-		break;
-	}
 	case OP_DIRECTCALLBACKREQ: {
 		AddDebugLogLineN(logClientUDP, "Client UDP socket: OP_DIRECTCALLBACKREQ");
 		theStats::AddDownOverheadOther(size);

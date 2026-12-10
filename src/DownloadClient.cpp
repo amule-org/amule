@@ -1466,8 +1466,10 @@ void CUpDownClient::UDPReaskForDownload()
 		AddDebugLogLineN(logClientUDP, "Client UDP socket: send OP_REASKFILEPING");
 		RecordPacedRequest();
 		theStats::AddUpOverheadFileRequest(response->GetPacketSize());
+		// To the connect address, so an IPv6 source is reasked; an IPv4 one is the address
+		// GetConnectIP() gave.
 		theApp->clientudp->SendPacket(response,
-			GetConnectIP(),
+			GetConnectAddress(),
 			GetUDPPort(),
 			ShouldReceiveCryptUDPPackets(),
 			GetUserHash().GetHash(),
