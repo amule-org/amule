@@ -27,6 +27,7 @@
 #define DOWNLOADQUEUE_H
 
 #include "MD4Hash.h"                 // Needed for CMD4Hash
+#include "PeerAddressing.h"          // Needed for the CNetworkAddress comparison in DownloadQueueUdpMatch
 #include "ObservableQueue.h"         // Needed for CObservableQueue
 #include "GetTickCount.h"            // Needed for GetTickCount64
 #include "GlobalSourceQueue.h"       // Needed for CGlobalSourceQueue
@@ -51,7 +52,26 @@ class CED2KFileLink;
 class CED2KServerLink;
 class CED2KServerListLink;
 class CPath;
-class CNetworkAddress;
+
+namespace DownloadQueueUdpMatch
+{
+/**
+ * Whether a datagram from @a source:@a sourcePort answers a source queued at @a clientAddress with
+ * UDP port @a clientPort. Both addresses are compared unmapped, so ::ffff:a.b.c.d is a.b.c.d, and
+ * an absent or unspecified one on either side names nobody and matches nothing: a peer with no
+ * IPv4 form is never the zero a 32-bit comparison would have made of it. The port is compared as
+ * the 32-bit lookup always compared it.
+ */
+inline bool Matches(const CNetworkAddress &source,
+	std::uint16_t sourcePort,
+	const CNetworkAddress &clientAddress,
+	std::uint16_t clientPort) noexcept
+{
+	return clientPort == sourcePort && PeerAddressing::IsIndexable(source) &&
+	       PeerAddressing::IsIndexable(clientAddress) &&
+	       PeerAddressing::IndexKey(source) == PeerAddressing::IndexKey(clientAddress);
+}
+} // namespace DownloadQueueUdpMatch
 
 namespace Kademlia
 {
@@ -124,8 +144,10 @@ public:
 	/// their statistics; @a updatewindow is unused. True if the source was found and removed.
 	bool RemoveSource(CUpDownClient *toremove, bool updatewindow = true, bool bDoStatsUpdate = true);
 
-	/// The queued client with this IP and UDP port, found through the file sources, or NULL.
-	CUpDownClient *GetDownloadClientByIP_UDP(uint32 dwIP, uint16 nUDPPort) const;
+	/// The queued client whose address is @a address (compared unmapped, see
+	/// DownloadQueueUdpMatch::Matches()) and UDP port @a nUDPPort, found through the file sources, or
+	/// NULL. An absent or unspecified @a address finds none.
+	CUpDownClient *GetDownloadClientByIP_UDP(const CNetworkAddress &address, uint16 nUDPPort) const;
 
 	/// Queues @a sender for source-requesting from the connected server.
 	void SendLocalSrcRequest(CPartFile *sender);

@@ -5595,6 +5595,11 @@ bool CUpDownClient::ShouldReceiveCryptUDPPackets() const
 	if (!WantsStreamObfuscation()) {
 		return false;
 	}
+	const CNetworkAddress peer = GetConnectAddress().Unmapped();
+	if (peer.IsIPv6()) {
+		// The IPv6 key holds our advertised IPv6, never an IPv4; with no socket nothing can be keyed.
+		return theApp->clientudp != nullptr && theApp->clientudp->CanKeyClientUdp(peer);
+	}
 	// The key holds the IP this peer sees us at, else our public IP, else a verified stream's
 	// (ClientUdpKeyIP()).
 	return theApp->clientudp != nullptr ? theApp->clientudp->ClientKeyIP(GetConnectIP()) != 0

@@ -1445,8 +1445,6 @@ void CUpDownClient::UDPReaskForDownload()
 			return;
 		}
 
-		m_bUDPPending = true;
-
 		CMemFile data(128);
 		data.WriteHash(m_reqfile->GetFileHash());
 
@@ -1464,15 +1462,21 @@ void CUpDownClient::UDPReaskForDownload()
 
 		CPacket *response = new CPacket(data, OP_EMULEPROT, OP_REASKFILEPING);
 		AddDebugLogLineN(logClientUDP, "Client UDP socket: send OP_REASKFILEPING");
-		RecordPacedRequest();
-		theStats::AddUpOverheadFileRequest(response->GetPacketSize());
-		theApp->clientudp->SendPacket(response,
-			GetConnectIP(),
+		const uint32 responseSize = response->GetPacketSize();
+		// To the connect address, so an IPv6 source is reasked; an IPv4 one is the address
+		// GetConnectIP() gave. "Require obfuscation" means it for both families: a reask that
+		// cannot be keyed is refused here, not sent plain, and the source falls back to TCP.
+		const bool queued = theApp->clientudp->TrySendClientPacket(response,
+			GetConnectAddress(),
 			GetUDPPort(),
-			ShouldReceiveCryptUDPPackets(),
-			GetUserHash().GetHash(),
-			false,
-			0);
+			WantsStreamObfuscation() ? GetUserHash().GetHash() : nullptr,
+			thePrefs::IsClientCryptLayerRequired());
+		// Also when refused, so it is not rebuilt every tick until the TCP ask clears it.
+		m_bUDPPending = true;
+		if (queued) {
+			RecordPacedRequest();
+			theStats::AddUpOverheadFileRequest(responseSize);
+		}
 	} else if (HasLowID() && GetBuddyIP() && GetBuddyPort() && HasValidBuddyID()) {
 
 		m_bUDPPending = true;

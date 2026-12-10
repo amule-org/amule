@@ -638,10 +638,19 @@ add_test (NAME NatKeyFrameTest COMMAND NatKeyFrameTest)
 
 add_muleunit_test (NatSourceEchoTest)
 
-add_executable (UdpObfuscationPolicyTest UdpObfuscationPolicyTest.cpp)
-target_include_directories (UdpObfuscationPolicyTest PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_BINARY_DIR})
+# UdpObfuscationPolicy.h includes PeerAddressing.h, so this target links NetworkAddress.cpp as
+# PeerAddressingTest does.
+add_executable (UdpObfuscationPolicyTest
+	UdpObfuscationPolicyTest.cpp
+	${CMAKE_SOURCE_DIR}/src/NetworkAddress.cpp
+)
+target_include_directories (UdpObfuscationPolicyTest
+	PRIVATE ${CMAKE_SOURCE_DIR}/src
+	PRIVATE ${CMAKE_BINARY_DIR}
+	PRIVATE ${CMAKE_SOURCE_DIR}/src/include
+)
 target_compile_features (UdpObfuscationPolicyTest PRIVATE cxx_std_17)
-target_link_libraries (UdpObfuscationPolicyTest muleunit mulecommon)
+target_link_libraries (UdpObfuscationPolicyTest muleunit mulecommon ${Boost_LIBRARIES})
 add_test (NAME UdpObfuscationPolicyTest COMMAND UdpObfuscationPolicyTest)
 
 add_executable (UdpThrottleChargeTest UdpThrottleChargeTest.cpp)
@@ -1380,6 +1389,62 @@ target_include_directories (PeerAddressingTest
 
 target_link_libraries (PeerAddressingTest
 	muleunit
+	${Boost_LIBRARIES}
+)
+
+# Which queued download source a UDP reply belongs to. The comparison is a pure function over
+# CNetworkAddress in DownloadQueue.h, so it is testable without CDownloadQueue or the application:
+# only the header is included, no symbol of the queue is linked.
+add_executable (DownloadQueueUdpMatchTest
+	DownloadQueueUdpMatchTest.cpp
+	${CMAKE_SOURCE_DIR}/src/NetworkAddress.cpp
+)
+
+add_test (NAME DownloadQueueUdpMatchTest
+	COMMAND DownloadQueueUdpMatchTest
+)
+
+target_include_directories (DownloadQueueUdpMatchTest
+	PRIVATE ${CMAKE_BINARY_DIR}
+	PRIVATE ${CMAKE_SOURCE_DIR}/src
+	PRIVATE ${CMAKE_SOURCE_DIR}/src/include
+	PRIVATE ${CMAKE_SOURCE_DIR}/src/libs
+	PRIVATE ${CMAKE_BINARY_DIR}/src/libs
+)
+
+target_link_libraries (DownloadQueueUdpMatchTest
+	muleunit
+	mulecommon
+	wxWidgets::BASE
+	${Boost_LIBRARIES}
+)
+
+# The ed2k UDP key a receiver derives from the datagram source. The decrypt itself needs the
+# application, so this pins the key layouts it calls into and round-trips them through the
+# production RC4 buffer and MD5.
+add_executable (EncryptedDatagramSocketTest
+	EncryptedDatagramSocketTest.cpp
+	${CMAKE_SOURCE_DIR}/src/NetworkAddress.cpp
+	${CMAKE_SOURCE_DIR}/src/RC4Encrypt.cpp
+	${CMAKE_SOURCE_DIR}/src/MemFile.cpp
+	${CMAKE_SOURCE_DIR}/src/SafeFile.cpp
+	${CMAKE_SOURCE_DIR}/src/Tag.cpp
+)
+
+add_test (NAME EncryptedDatagramSocketTest
+	COMMAND EncryptedDatagramSocketTest
+)
+
+target_include_directories (EncryptedDatagramSocketTest
+	PRIVATE ${CMAKE_BINARY_DIR}
+	PRIVATE ${CMAKE_SOURCE_DIR}/src
+	PRIVATE ${CMAKE_SOURCE_DIR}/src/include
+)
+
+target_link_libraries (EncryptedDatagramSocketTest
+	muleunit
+	mulecommon
+	CRYPTOPP::CRYPTOPP
 	${Boost_LIBRARIES}
 )
 

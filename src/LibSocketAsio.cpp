@@ -25,6 +25,12 @@
 
 #include "config.h" // Needed for HAVE_BOOST_SOURCES
 
+// macOS exposes the RFC 3542 IPV6_PKTINFO / in6_pktinfo only when this is defined before the first
+// system header that pulls in <netinet/in.h>, so it comes before every include below.
+#if defined __APPLE__ && !defined __APPLE_USE_RFC_3542
+#define __APPLE_USE_RFC_3542 1
+#endif
+
 #ifdef _MSC_VER
 #define _WIN32_WINNT 0x0501 // Boost complains otherwise
 #endif
@@ -43,13 +49,17 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <mutex>
 #include <optional>
 #include <thread>
 #include <type_traits>
 #include <vector>
 
 #ifndef _WIN32
-#include <poll.h> // Bounded readability wait for the sync-read no-progress timeout
+#include <netinet/in.h> // in6_pktinfo, IPV6_PKTINFO: per-datagram source pin
+#include <poll.h>       // Bounded readability wait for the sync-read no-progress timeout
+#include <sys/socket.h> // sendmsg, cmsghdr
+#include <sys/uio.h>    // iovec
 #endif
 
 #include "WarningsPush_Asio.h"
@@ -170,11 +180,30 @@ void SetListenerWidening(bool allowed)
 }
 
 #ifdef ENABLE_IPV6
+// Written by the main thread (SetSocketAdvertisedIPv6()), read by the asio threads that start a TCP
+// connect and by the upload throttler thread that sends client UDP (GetSocketAdvertisedIPv6()). A
+// CNetworkAddress is several words, so the pair is guarded rather than left to a racy copy.
+// Lock order: this mutex is a leaf. It is taken for the copy alone, never while taking another lock,
+// so it may be taken under CMuleUDPSocket::m_mutex (SendControlData()) and nothing that holds it
+// ever waits for that mutex.
+static std::mutex s_advertisedIPv6Mutex;
 static CNetworkAddress s_advertisedIPv6 = CNetworkAddress::Absent();
 
 void SetSocketAdvertisedIPv6(const CNetworkAddress &advertised)
 {
+	std::lock_guard<std::mutex> lock(s_advertisedIPv6Mutex);
 	s_advertisedIPv6 = advertised;
+}
+
+CNetworkAddress GetSocketAdvertisedIPv6()
+{
+	std::lock_guard<std::mutex> lock(s_advertisedIPv6Mutex);
+	return s_advertisedIPv6;
+}
+#else
+CNetworkAddress GetSocketAdvertisedIPv6()
+{
+	return CNetworkAddress::Absent();
 }
 #endif
 
@@ -724,7 +753,8 @@ public:
 			m_socket->close(ignore);
 			return FailConnect(boost::asio::error::no_such_device);
 		}
-		const CNetworkAddress source = PeerAddressing::OutboundIPv6Source(s_advertisedIPv6, target);
+		const CNetworkAddress source =
+			PeerAddressing::OutboundIPv6Source(GetSocketAdvertisedIPv6(), target);
 		if (source.IsPresent()) {
 			// A failed bind leaves the socket unbound, so the system still picks a source.
 			m_socket->bind(ip::tcp::endpoint(NetworkAddressAsio::ToAsioAddress(source), 0), ec);
@@ -2229,10 +2259,13 @@ private:
 		amuleIPV4Address ipadr;
 		CNetworkAddress sourceAddress;
 		uint16 sourcePort = 0;
+		// Send only: the source an obfuscated IPv6 datagram must leave from. Absent: unpinned.
+		CNetworkAddress pinnedSource;
 
-		CUDPData(const void *src, uint32 _size, amuleIPV4Address adr)
+		CUDPData(const void *src, uint32 _size, const amuleIPV4Address &adr, CNetworkAddress pinned)
 		: size(_size)
 		, ipadr(adr)
+		, pinnedSource(std::move(pinned))
 		{
 			buffer = new char[size];
 			memcpy(buffer, src, size);
@@ -2321,12 +2354,38 @@ public:
 
 	uint32 SendTo(const amuleIPV4Address &addr, const void *buf, uint32 nBytes)
 	{
+		return SendTo(addr, buf, nBytes, CNetworkAddress::Absent());
+	}
+
+	uint32 SendTo(const amuleIPV4Address &addr,
+		const void *buf,
+		uint32 nBytes,
+		const CNetworkAddress &pinnedSource)
+	{
 		// Collect data, make a copy of the buffer's content
-		CUDPData *recdata = new CUDPData(buf, nBytes, addr);
+		CUDPData *recdata = new CUDPData(buf, nBytes, addr, pinnedSource);
 		AddDebugLogLineF(logAsio, CFormat("UDP SendTo %d to %s") % nBytes % addr.IPAddress());
 		auto self = shared_from_this();
 		dispatch(m_strand, [self, recdata]() { self->DispatchSendTo(recdata); });
 		return nBytes;
+	}
+
+	// A destination of either family. amuleIPV4Address is v4-only by contract at its edges
+	// (Hostname()), but CamuleIPV4Endpoint holds any family and DispatchSendTo() passes a native
+	// IPv6 target through, so the endpoint is built here, where that type is visible, and
+	// amuleIPV4Address stays as it is. 0: no destination.
+	uint32 SendTo(const CNetworkAddress &address,
+		uint16 port,
+		const void *buf,
+		uint32 nBytes,
+		const CNetworkAddress &pinnedSource)
+	{
+		if (address.IsAbsent()) {
+			return 0;
+		}
+		const CamuleIPV4Endpoint endpoint(
+			ip::udp::endpoint(NetworkAddressAsio::ToAsioAddress(address), port));
+		return SendTo(amuleIPV4Address(endpoint), buf, nBytes, pinnedSource);
 	}
 
 	bool IsOk() const { return m_OK; }
@@ -2439,6 +2498,13 @@ private:
 		AddDebugLogLineF(logAsio,
 			CFormat("UDP DispatchSendTo %d to %s:%d") % recdata->size %
 				endpoint.address().to_string() % endpoint.port());
+		if (recdata->pinnedSource.IsPresent() && endpoint.address().is_v6()) {
+			// Obfuscated IPv6: the key was derived from the pinned source, so the datagram goes
+			// out from it or not at all. Synchronous, on the strand: ancillary data has no
+			// asio async form.
+			SendPinnedIPv6(endpoint, recdata);
+			return;
+		}
 		auto self = shared_from_this();
 		m_socket->async_send_to(buffer(recdata->buffer, recdata->size),
 			endpoint,
@@ -2516,10 +2582,177 @@ private:
 			AddDebugLogLineN(logAsio,
 				CFormat("UDP HandleSendToError tosend: %d sent %d") % recdata->size % sent);
 		}
+		FinishSend(sent, recdata);
+	}
+
+	// The tail of every send, async or pinned: the "send finished" notification and the release
+	// of the datagram.
+	void FinishSend(size_t sent, CUDPData *recdata)
+	{
 		AddDebugLogLineF(
 			logAsio, CFormat("UDP HandleSendTo %d to %s") % sent % recdata->ipadr.IPAddress());
 		CoreNotify_UDPSocketSend(m_muleSocket);
 		delete recdata;
+	}
+
+	// Sends @a recdata to the IPv6 @a destination from recdata->pinnedSource, with IPV6_PKTINFO
+	// ancillary data on this one datagram (never the sticky socket option, which would bind the
+	// source of every later send). On the strand. Any failure drops the datagram, logged once; an
+	// unpinned send is never the fallback, its key would not match what the receiver derives.
+	void SendPinnedIPv6(const ip::udp::endpoint &destination, CUDPData *recdata)
+	{
+		size_t sent = 0;
+		int err = 0;
+		std::uint8_t source[16] = {};
+		if (!m_boundIPv6) {
+			err = -1;
+		} else if (!recdata->pinnedSource.ToIPv6Bytes(source)) {
+			err = -2;
+		} else {
+			err = PinnedSendNative(destination, recdata, source, sent);
+		}
+		if (err != 0) {
+			const wxString reason =
+				err == -1   ? wxString("the socket is not an IPv6 bind")
+				: err == -2 ? wxString("the pinned source is not an IPv6 address")
+				: err == kPinUnsupported
+					? wxString("source pinning is unavailable on this platform")
+					: wxString(boost::system::system_category().message(err));
+			if (err == kPinBufferFull) {
+				// Not the pin's fault: the datagram is dropped as any UDP datagram is on a
+				// full buffer, and a reask is sent again later.
+				AddDebugLogLineN(logAsio,
+					CFormat("UDP datagram to %s:%d dropped, send buffer full") %
+						destination.address().to_string() % destination.port());
+			} else {
+				AddDebugLogLineN(logAsio,
+					CFormat("UDP datagram to %s:%d dropped, cannot send from %s: %s") %
+						destination.address().to_string() % destination.port() %
+						recdata->pinnedSource.ToWxString() % reason);
+			}
+			sent = 0;
+		}
+		FinishSend(sent, recdata);
+	}
+
+	// Returned by PinnedSendNative() where the platform offers no per-datagram source.
+	static constexpr int kPinUnsupported = -3;
+	// Returned by PinnedSendNative() when the send buffer is full (EAGAIN, WSAEWOULDBLOCK).
+	static constexpr int kPinBufferFull = -4;
+
+	// The platform part of SendPinnedIPv6(): 0 with @a sent set, or the system error code (or
+	// kPinUnsupported).
+	int PinnedSendNative(const ip::udp::endpoint &destination,
+		const CUDPData *recdata,
+		const std::uint8_t *source,
+		size_t &sent)
+	{
+#if defined _WIN32
+		// UNVERIFIED: never compiled or run by the authors of this change.
+		const SOCKET handle = m_socket->native_handle();
+		// The extension function pointer is the same for every socket: resolved once.
+		static LPFN_WSASENDMSG sendMsg = [handle]() {
+			LPFN_WSASENDMSG function = nullptr;
+			GUID guid = WSAID_WSASENDMSG;
+			DWORD returned = 0;
+			if (WSAIoctl(handle,
+				    SIO_GET_EXTENSION_FUNCTION_POINTER,
+				    &guid,
+				    sizeof guid,
+				    &function,
+				    sizeof function,
+				    &returned,
+				    nullptr,
+				    nullptr) == SOCKET_ERROR) {
+				return LPFN_WSASENDMSG(nullptr);
+			}
+			return function;
+		}();
+		if (sendMsg == nullptr) {
+			return kPinUnsupported;
+		}
+		sockaddr_storage name;
+		std::memset(&name, 0, sizeof name);
+		std::memcpy(&name, destination.data(), destination.size());
+		WSABUF data;
+		data.len = recdata->size;
+		data.buf = recdata->buffer;
+		union
+		{
+			WSACMSGHDR align;
+			char bytes[WSA_CMSG_SPACE(sizeof(IN6_PKTINFO))];
+		} control;
+		std::memset(&control, 0, sizeof control);
+		WSAMSG message;
+		std::memset(&message, 0, sizeof message);
+		message.name = reinterpret_cast<LPSOCKADDR>(&name);
+		message.namelen = static_cast<INT>(destination.size());
+		message.lpBuffers = &data;
+		message.dwBufferCount = 1;
+		message.Control.buf = control.bytes;
+		message.Control.len = sizeof control.bytes;
+		WSACMSGHDR *header = WSA_CMSG_FIRSTHDR(&message);
+		header->cmsg_level = IPPROTO_IPV6;
+		header->cmsg_type = IPV6_PKTINFO;
+		header->cmsg_len = WSA_CMSG_LEN(sizeof(IN6_PKTINFO));
+		IN6_PKTINFO info;
+		std::memset(&info, 0, sizeof info);
+		std::memcpy(&info.ipi6_addr, source, 16);
+		info.ipi6_ifindex = 0;
+		std::memcpy(WSA_CMSG_DATA(header), &info, sizeof info);
+		DWORD bytesSent = 0;
+		if (sendMsg(handle, &message, 0, &bytesSent, nullptr, nullptr) == SOCKET_ERROR) {
+			const int error = WSAGetLastError();
+			return error == WSAEWOULDBLOCK ? kPinBufferFull : error;
+		}
+		sent = bytesSent;
+		return 0;
+#elif defined IPV6_PKTINFO
+		sockaddr_storage name;
+		std::memset(&name, 0, sizeof name);
+		std::memcpy(&name, destination.data(), destination.size());
+		iovec data;
+		data.iov_base = recdata->buffer;
+		data.iov_len = recdata->size;
+		union
+		{
+			cmsghdr align; // aligns the buffer for the first header
+			char bytes[CMSG_SPACE(sizeof(in6_pktinfo))];
+		} control;
+		std::memset(&control, 0, sizeof control);
+		msghdr message;
+		std::memset(&message, 0, sizeof message);
+		message.msg_name = &name;
+		message.msg_namelen = static_cast<socklen_t>(destination.size());
+		message.msg_iov = &data;
+		message.msg_iovlen = 1;
+		message.msg_control = control.bytes;
+		message.msg_controllen = sizeof control.bytes;
+		cmsghdr *header = CMSG_FIRSTHDR(&message);
+		header->cmsg_level = IPPROTO_IPV6;
+		header->cmsg_type = IPV6_PKTINFO;
+		header->cmsg_len = CMSG_LEN(sizeof(in6_pktinfo));
+		in6_pktinfo info;
+		std::memset(&info, 0, sizeof info);
+		std::memcpy(&info.ipi6_addr, source, 16);
+		info.ipi6_ifindex = 0; // any interface that owns the source
+		std::memcpy(CMSG_DATA(header), &info, sizeof info);
+		ssize_t result;
+		do {
+			result = ::sendmsg(m_socket->native_handle(), &message, MSG_DONTWAIT);
+		} while (result < 0 && errno == EINTR);
+		if (result < 0) {
+			return (errno == EAGAIN || errno == EWOULDBLOCK) ? kPinBufferFull : errno;
+		}
+		sent = static_cast<size_t>(result);
+		return 0;
+#else
+		(void)destination;
+		(void)recdata;
+		(void)source;
+		(void)sent;
+		return kPinUnsupported;
+#endif
 	}
 
 	// Other functions
@@ -2759,6 +2992,15 @@ bool CLibUDPSocket::HasQueuedDatagram()
 uint32 CLibUDPSocket::SendTo(const amuleIPV4Address &addr, const void *buf, uint32 nBytes)
 {
 	return m_aSocket->SendTo(addr, buf, nBytes);
+}
+
+uint32 CLibUDPSocket::SendToAddress(const CNetworkAddress &address,
+	uint16 port,
+	const void *buf,
+	uint32 nBytes,
+	const CNetworkAddress &pinnedSource)
+{
+	return m_aSocket->SendTo(address, port, buf, nBytes, pinnedSource);
 }
 
 int CLibUDPSocket::LastError() const

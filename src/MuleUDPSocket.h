@@ -102,6 +102,12 @@ public:
 	virtual uint32 StreamKeyIP(uint32 ip);
 	/** The IP our client UDP key toward @a ip holds (ClientUdpKeyIP()); 0 when none is known. */
 	uint32 ClientKeyIP(uint32 ip);
+	/**
+	 * Whether a client datagram to @a peer can be keyed now. IPv4: ClientKeyIP() is known. IPv6: our
+	 * advertised IPv6 is a global unicast address without scope (the key is over that, never over an
+	 * IPv4 or zero).
+	 */
+	bool CanKeyClientUdp(const CNetworkAddress &peer);
 
 	/**
 	 * Queues a packet for sending, taking ownership of it.
@@ -119,9 +125,27 @@ public:
 		const uint8 *pachTargetClientHashORKadID,
 		bool bKad,
 		uint32 nReceiverVerifyKey);
+	/**
+	 * The same for a destination of either family; the uint32 overload forwards here. Kad is IPv4
+	 * only: an IPv6 @a address with @a bKad is discarded. A mapped IPv4 address is sent as IPv4.
+	 */
+	void SendPacket(CPacket *packet,
+		const CNetworkAddress &address,
+		uint16 port,
+		bool bEncrypt,
+		const uint8 *pachTargetClientHashORKadID,
+		bool bKad,
+		uint32 nReceiverVerifyKey);
 	/** Queues a packet if the destination and socket are usable, taking ownership either way. */
 	bool TrySendPacket(CPacket *packet,
 		uint32 IP,
+		uint16 port,
+		bool bEncrypt,
+		const uint8 *pachTargetClientHashORKadID,
+		bool bKad,
+		uint32 nReceiverVerifyKey);
+	bool TrySendPacket(CPacket *packet,
+		const CNetworkAddress &address,
 		uint16 port,
 		bool bEncrypt,
 		const uint8 *pachTargetClientHashORKadID,
@@ -137,10 +161,24 @@ public:
 		uint16 port,
 		const uint8 *targetClientHash,
 		bool requireObfuscation);
+	/**
+	 * The same for a destination of either family. An IPv6 one is keyed over our advertised IPv6
+	 * (CanKeyClientUdp()): with none, @a requireObfuscation drops it and otherwise it goes plain.
+	 */
+	bool TrySendClientPacket(CPacket *packet,
+		const CNetworkAddress &address,
+		uint16 port,
+		const uint8 *targetClientHash,
+		bool requireObfuscation);
 	//! A client packet that must never leave plain.
 	bool TrySendObfuscatedPacket(CPacket *packet, uint32 IP, uint16 port, const uint8 *targetClientHash)
 	{
 		return TrySendClientPacket(packet, IP, port, targetClientHash, true);
+	}
+	bool TrySendObfuscatedPacket(
+		CPacket *packet, const CNetworkAddress &address, uint16 port, const uint8 *targetClientHash)
+	{
+		return TrySendClientPacket(packet, address, port, targetClientHash, true);
 	}
 	/**
 	 * Queues a uTP or QUIC datagram, taking ownership either way. Its stream bytes were charged to
@@ -196,6 +234,16 @@ protected:
 		DebugType logType,
 		const wxString &packetKind) const;
 
+	/**
+	 * Whether @a address is an IPv6 source an ed2k client datagram can be keyed on: a global unicast
+	 * address without interface scope (see PeerAddressing::SupportsEd2kUdpObfuscation()). Anything
+	 * else -- link-local, loopback, unique-local, documentation, multicast, absent -- is logged and
+	 * refused, so no key is ever derived from it. An IPv4 address is not an IPv6 source and is
+	 * refused here too: IPv4 goes through GetIPv4PacketAddress().
+	 */
+	bool GetUsableIPv6PacketAddress(
+		const CNetworkAddress &address, DebugType logType, const wxString &packetKind) const;
+
 private:
 	/**
 	 * Sends a packet to the specified address.
@@ -206,6 +254,21 @@ private:
 	 * @param port The target port.
 	 */
 	bool SendTo(uint8_t *buffer, uint32_t length, uint32_t ip, uint16_t port);
+	/**
+	 * The same for either family. An IPv4 one goes the way the uint32 overload always did, so its
+	 * bytes on the wire are unchanged; an IPv6 one goes through CLibUDPSocket::SendToAddress(), and is
+	 * discarded, logged, when the socket is not an IPv6 bind or a SOCKS5 proxy is in use (its relay
+	 * carries IPv4 only). Called with m_mutex held.
+	 *
+	 * @param pinnedSource The source an IPv6 datagram must leave with: the address its ed2k key was
+	 *        derived from, which the receiver derives it from again. Absent: the system chooses.
+	 *        Ignored for an IPv4 destination.
+	 */
+	bool SendTo(uint8_t *buffer,
+		uint32_t length,
+		const CNetworkAddress &address,
+		uint16_t port,
+		const CNetworkAddress &pinnedSource = CNetworkAddress::Absent());
 
 	/**
 	 * Creates a new socket. Calling this when one already exists is illegal.
@@ -213,9 +276,9 @@ private:
 	void CreateSocket();
 
 	//! Deletes @a packet, which "require" keeps from leaving plain; false.
-	bool DiscardUnobfuscatable(CPacket *packet, uint32 IP, uint16 port);
+	bool DiscardUnobfuscatable(CPacket *packet, const CNetworkAddress &address, uint16 port);
 	bool QueuePacket(CPacket *packet,
-		uint32 IP,
+		const CNetworkAddress &address,
 		uint16 port,
 		bool bEncrypt,
 		const uint8 *pachTargetClientHashORKadID,
@@ -253,8 +316,8 @@ private:
 		CPacket *packet;
 		//! The timestamp of when the packet was queued.
 		uint64 time;
-		//! Target IP address.
-		uint32 IP;
+		//! Target address, of either family; IPv4 for every caller of a uint32 overload.
+		CNetworkAddress address;
 		//! Target port.
 		uint16 port;
 		//! If the packet is encrypted.
@@ -267,7 +330,8 @@ private:
 		bool bKad;
 		// The verification key for RC4 encryption.
 		uint32 nReceiverVerifyKey;
-		// The IPv4 the target sees us at, for the ed2k key; 0 for our public IP.
+		// The IPv4 the target sees us at, for the ed2k key; 0 for our public IP. Unused for IPv6,
+		// whose key is over our advertised IPv6, read when the packet is sent.
 		uint32 keyIP;
 		// A verified stream's key IP toward the target, for when we know no IP (ClientUdpKeyIP()).
 		uint32 streamKeyIP;

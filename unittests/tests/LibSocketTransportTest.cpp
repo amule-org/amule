@@ -22,6 +22,11 @@
 // Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301, USA
 //
 
+// macOS exposes IPV6_PKTINFO only when this precedes the first system header (see LibSocketAsio.cpp).
+#if defined __APPLE__ && !defined __APPLE_USE_RFC_3542
+#define __APPLE_USE_RFC_3542 1
+#endif
+
 #include <muleunit/test.h>
 
 #include <libs/common/Format.h>
@@ -1299,6 +1304,205 @@ TEST(LibSocketTransport, DualStackUdpReachesAnIPv4PeerAndReadsThePlainIPv4Reply)
 	ASSERT_TRUE(source.IsIPv4());
 	ASSERT_FALSE(source.IsIPv6());
 	ASSERT_EQUALS(0, memcmp(answer, received, sizeof(payload) - 1));
+	CloseUdp(socket);
+}
+
+// The send side of IPv6 client UDP: SendToAddress() takes a native IPv6 destination, which
+// amuleIPV4Address cannot be built for, and DispatchSendTo() hands it to the v6 bind as it is.
+// Skipped, as the tests above, when the host has no [::1] or cannot bind [::] dual-stack.
+TEST(LibSocketTransport, SendToAddressReachesANativeIPv6Peer)
+{
+	CScopedFamilies families(AddressFamilyPolicy::Families::DualStack);
+
+	boost::asio::io_context io;
+	boost::asio::ip::udp::socket peer(io);
+	boost::system::error_code ec;
+	peer.open(boost::asio::ip::udp::v6(), ec);
+	if (!ec) {
+		peer.bind(boost::asio::ip::udp::endpoint(boost::asio::ip::address_v6::loopback(), 0), ec);
+	}
+	if (ec) {
+		return;
+	}
+	peer.non_blocking(true, ec);
+	ASSERT_FALSE((bool)ec);
+	const uint16 peerPort = peer.local_endpoint().port();
+
+	{
+		boost::asio::io_context probeIo;
+		boost::asio::ip::udp::socket probe(probeIo);
+		boost::system::error_code probeEc;
+		probe.open(boost::asio::ip::udp::v6(), probeEc);
+		if (!probeEc) {
+			boost::asio::ip::v6_only dualStack(false);
+			probe.set_option(dualStack, probeEc);
+		}
+		if (!probeEc) {
+			probe.bind(boost::asio::ip::udp::endpoint(boost::asio::ip::address_v6::any(), 0),
+				probeEc);
+		}
+		if (probeEc) {
+			return;
+		}
+	}
+
+	CLibUDPSocket *socket = OpenLoopbackUdp(FreeUdpPort(), "0.0.0.0", true);
+	ASSERT_TRUE(socket->IsOk());
+	ASSERT_TRUE(socket->BoundHost() == wxString("[::]"));
+
+	const char payload[] = "native-v6";
+	// An absent destination is refused, not sent to ::.
+	ASSERT_EQUALS(
+		0u, socket->SendToAddress(CNetworkAddress::Absent(), peerPort, payload, sizeof(payload) - 1));
+	ASSERT_EQUALS((uint32)(sizeof(payload) - 1),
+		socket->SendToAddress(LoopbackIPv6(), peerPort, payload, sizeof(payload) - 1));
+
+	char received[sizeof(payload)];
+	boost::asio::ip::udp::endpoint from;
+	bool delivered = false;
+	size_t readAtPeer = 0;
+	for (int attempt = 0; attempt < 200 && !delivered; ++attempt) {
+		s_io_service.restart();
+		s_io_service.poll();
+		const size_t read = peer.receive_from(boost::asio::buffer(received), from, 0, ec);
+		if (!ec) {
+			delivered = true;
+			readAtPeer = read;
+		} else if (ec != boost::asio::error::would_block) {
+			break;
+		}
+		if (!delivered) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(5));
+		}
+	}
+	ASSERT_TRUE(delivered);
+	ASSERT_EQUALS(sizeof(payload) - 1, readAtPeer);
+	ASSERT_EQUALS(0, memcmp(received, payload, sizeof(payload) - 1));
+	ASSERT_TRUE(from.address().is_v6());
+	CloseUdp(socket);
+}
+
+namespace
+{
+// The environment gates of the two pinned-source tests below, as the test above: false (skip,
+// silently) when the host has no [::1] or cannot bind [::] dual-stack. On success @a peer is a
+// non-blocking bound [::1] receiver and @a peerPort its port.
+bool PreparePinnedSourcePeer(boost::asio::ip::udp::socket &peer, uint16 &peerPort)
+{
+	boost::system::error_code ec;
+	peer.open(boost::asio::ip::udp::v6(), ec);
+	if (!ec) {
+		peer.bind(boost::asio::ip::udp::endpoint(boost::asio::ip::address_v6::loopback(), 0), ec);
+	}
+	if (ec) {
+		return false;
+	}
+	peer.non_blocking(true, ec);
+	if (ec) {
+		return false;
+	}
+	peerPort = peer.local_endpoint().port();
+
+	boost::asio::io_context probeIo;
+	boost::asio::ip::udp::socket probe(probeIo);
+	boost::system::error_code probeEc;
+	probe.open(boost::asio::ip::udp::v6(), probeEc);
+	if (!probeEc) {
+		boost::asio::ip::v6_only dualStack(false);
+		probe.set_option(dualStack, probeEc);
+	}
+	if (!probeEc) {
+		probe.bind(boost::asio::ip::udp::endpoint(boost::asio::ip::address_v6::any(), 0), probeEc);
+	}
+	return !probeEc;
+}
+
+// Drives the production io_context for the same polling window as the test above and reports
+// whether a datagram reached @a peer, filling @a buffer, @a read and @a from.
+bool PollPinnedSourcePeer(boost::asio::ip::udp::socket &peer,
+	char *buffer,
+	size_t size,
+	size_t &read,
+	boost::asio::ip::udp::endpoint &from)
+{
+	boost::system::error_code ec;
+	for (int attempt = 0; attempt < 200; ++attempt) {
+		s_io_service.restart();
+		s_io_service.poll();
+		read = peer.receive_from(boost::asio::buffer(buffer, size), from, 0, ec);
+		if (!ec) {
+			return true;
+		}
+		if (ec != boost::asio::error::would_block) {
+			return false;
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(5));
+	}
+	return false;
+}
+} // namespace
+
+// An obfuscated IPv6 datagram is keyed with the advertised IPv6, so it has to leave from it: the
+// source is pinned per datagram. Here the pin is ::1, which the host owns, so it is delivered.
+TEST(LibSocketTransport, SendToAddressPinsTheIPv6Source)
+{
+	CScopedFamilies families(AddressFamilyPolicy::Families::DualStack);
+
+	boost::asio::io_context io;
+	boost::asio::ip::udp::socket peer(io);
+	uint16 peerPort = 0;
+	if (!PreparePinnedSourcePeer(peer, peerPort)) {
+		return;
+	}
+
+	CLibUDPSocket *socket = OpenLoopbackUdp(FreeUdpPort(), "0.0.0.0", true);
+	ASSERT_TRUE(socket->IsOk());
+	ASSERT_TRUE(socket->BoundHost() == wxString("[::]"));
+
+	const char payload[] = "pinned-v6";
+	ASSERT_EQUALS((uint32)(sizeof(payload) - 1),
+		socket->SendToAddress(
+			LoopbackIPv6(), peerPort, payload, sizeof(payload) - 1, LoopbackIPv6()));
+
+	char received[sizeof(payload)];
+	boost::asio::ip::udp::endpoint from;
+	size_t readAtPeer = 0;
+	ASSERT_TRUE(PollPinnedSourcePeer(peer, received, sizeof(received), readAtPeer, from));
+	ASSERT_EQUALS(sizeof(payload) - 1, readAtPeer);
+	ASSERT_EQUALS(0, memcmp(received, payload, sizeof(payload) - 1));
+	ASSERT_TRUE(from.address() == boost::asio::ip::address(boost::asio::ip::address_v6::loopback()));
+	CloseUdp(socket);
+}
+
+// The pinned source is not a local address (2001:db8::/32 is the documentation prefix, assigned to
+// no host): the system refuses it, and the datagram is dropped, never sent from another source with
+// a key the receiver could not derive.
+TEST(LibSocketTransport, SendToAddressDropsWhenThePinnedSourceIsNotLocal)
+{
+	CScopedFamilies families(AddressFamilyPolicy::Families::DualStack);
+
+	boost::asio::io_context io;
+	boost::asio::ip::udp::socket peer(io);
+	uint16 peerPort = 0;
+	if (!PreparePinnedSourcePeer(peer, peerPort)) {
+		return;
+	}
+
+	CLibUDPSocket *socket = OpenLoopbackUdp(FreeUdpPort(), "0.0.0.0", true);
+	ASSERT_TRUE(socket->IsOk());
+	ASSERT_TRUE(socket->BoundHost() == wxString("[::]"));
+
+	const CNetworkAddress notLocal = CNetworkAddress::IPv6FromOctets(
+		{ 0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 });
+	const char payload[] = "dropped-v6";
+	// Taken by the call, as any send is; what matters is that nothing arrives.
+	ASSERT_EQUALS((uint32)(sizeof(payload) - 1),
+		socket->SendToAddress(LoopbackIPv6(), peerPort, payload, sizeof(payload) - 1, notLocal));
+
+	char received[sizeof(payload)];
+	boost::asio::ip::udp::endpoint from;
+	size_t readAtPeer = 0;
+	ASSERT_FALSE(PollPinnedSourcePeer(peer, received, sizeof(received), readAtPeer, from));
 	CloseUdp(socket);
 }
 

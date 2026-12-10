@@ -896,20 +896,27 @@ void CDownloadQueue::ClearCompleted(const ListOfUInts32 &ecids)
 	}
 }
 
-CUpDownClient *CDownloadQueue::GetDownloadClientByIP_UDP(uint32 dwIP, uint16 nUDPPort) const
+CUpDownClient *CDownloadQueue::GetDownloadClientByIP_UDP(
+	const CNetworkAddress &address, uint16 nUDPPort) const
 {
+	if (!PeerAddressing::IsIndexable(address)) {
+		return nullptr;
+	}
+
 	wxMutexLocker lock(m_mutex);
 
 	for (FileQueue::size_type i = 0; i < m_filelist.size(); i++) {
 		const CKnownFile::SourceSet &set = m_filelist[i]->GetSourceList();
 
 		for (CKnownFile::SourceSet::const_iterator it = set.begin(); it != set.end(); ++it) {
-			if (it->GetIP() == dwIP && it->GetUDPPort() == nUDPPort) {
-				return it->GetClient();
+			CUpDownClient *client = it->GetClient();
+			if (DownloadQueueUdpMatch::Matches(
+				    address, nUDPPort, client->GetUserAddress(), client->GetUDPPort())) {
+				return client;
 			}
 		}
 	}
-	return NULL;
+	return nullptr;
 }
 
 /**

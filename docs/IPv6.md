@@ -12,8 +12,16 @@ both dual-stack, and `0` keeps them on IPv4. It is in the Connection preferences
 amulegui and the Web UI), in amuleapi as `connection.ip_versions`, or in `amule.conf`, and it takes
 effect only after a restart. When the host cannot open an IPv6 socket, both fall back to IPv4: the
 log says so for the listener, and the network summary shows the address each socket is bound to.
-For now the client UDP socket drops datagrams from IPv6 peers, and the server UDP socket stays on
-IPv4, since ed2k servers are IPv4 only.
+The client UDP socket carries ed2k client UDP to IPv6 peers too, so a source reached over IPv6 is
+reasked without a new TCP connection. Obfuscation keys an IPv6 peer with eMuleQt's 35-byte layout,
+which takes the sender's IPv6, so an obfuscated datagram to an IPv6 peer leaves from our advertised
+IPv6 or is not sent. When we advertise a global IPv6, every IPv6 datagram leaves from it, plain ones
+too, as TCP does. With no advertised IPv6 a datagram goes plain from the system's choice, unless
+obfuscation is required: then a reask or a reply to one that cannot be obfuscated is not sent, for
+IPv4 peers too. A destination we could not key (unique-local, link-local, documentation or scoped)
+is not sent to. No datagram goes to an IPv6 peer while a proxy is in use, since the proxy carries
+IPv4 only. Kad, uTP, QUIC and the NAT-T frames stay on IPv4. The server UDP socket stays on IPv4,
+since ed2k servers are IPv4 only.
 
 With `1`, aMule also dials native IPv6 peers. That includes Kad sources that are firewalled on
 IPv4 and publish an IPv6 address (eMuleAI's `ip6` tag), when we are firewalled too.
