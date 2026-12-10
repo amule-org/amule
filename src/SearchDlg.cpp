@@ -820,12 +820,15 @@ void CSearchDlg::RefreshVisibleTabProgress()
 void CSearchDlg::UpdateSearchProgress(uint32 searchID, uint32 status)
 {
 	// Cache per-tab so a tab switch can refresh the bar instantly.
+	const auto cached = m_searchProgress.find(searchID);
+	const bool wasRunning = cached == m_searchProgress.end() || IsRunningSearchStatus(cached->second);
 	m_searchProgress[searchID] = status;
 
-	if (!IsRunningSearchStatus(status)) {
+	if (wasRunning && !IsRunningSearchStatus(status)) {
 		// Search finished: clear this tab's Kad "!" marker (a no-op for an ed2k tab, which has
 		// none) regardless of which tab is visible, so each tab clears independently as its own
-		// search completes.
+		// search completes. Only on the transition: the remote GUI polls finished tabs too, and
+		// each KadSearchEnd re-enables Search while another search still runs.
 		KadSearchEnd(searchID);
 	}
 	// The single bottom bar tracks the visible tab only.
