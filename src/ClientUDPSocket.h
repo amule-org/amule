@@ -230,6 +230,10 @@ public:
 	//! server-vouched hash is authoritative.
 	void ExpectNatTPeer(
 		uint32_t ip, uint16_t udpPort, const std::array<uint8_t, 16> *vouchedHash = nullptr);
+	//! As above for a peer that may be native IPv6; only the QUIC registry records such a peer.
+	void ExpectNatTPeer(const CNetworkAddress &address,
+		uint16_t udpPort,
+		const std::array<uint8_t, 16> *vouchedHash = nullptr);
 	//! Whether a rendezvous announced this endpoint in the last 30 s, so its stream is one we
 	//! asked for.
 	bool IsExpectedNatTPeer(uint32_t ip, uint16_t port) const;

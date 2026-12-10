@@ -561,16 +561,16 @@ target_include_directories (SecIdentTest
 target_link_libraries (SecIdentTest muleunit mulecommon)
 
 # Pure bounded EAQC request ledger, keyed by the confirmed wire fields.
-add_executable (QuicCapsRequestLedgerTest QuicCapsRequestLedgerTest.cpp)
+add_executable (QuicCapsRequestLedgerTest QuicCapsRequestLedgerTest.cpp ${CMAKE_SOURCE_DIR}/src/NetworkAddress.cpp)
 add_test (NAME QuicCapsRequestLedgerTest COMMAND QuicCapsRequestLedgerTest)
-target_include_directories (QuicCapsRequestLedgerTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries (QuicCapsRequestLedgerTest muleunit mulecommon)
+target_include_directories (QuicCapsRequestLedgerTest PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/include)
+target_link_libraries (QuicCapsRequestLedgerTest muleunit mulecommon ${Boost_LIBRARIES})
 
 # Pure QUIC capability state, keyed by authenticated peer identity.
-add_executable (QuicCapabilityCacheTest QuicCapabilityCacheTest.cpp)
+add_executable (QuicCapabilityCacheTest QuicCapabilityCacheTest.cpp ${CMAKE_SOURCE_DIR}/src/NetworkAddress.cpp)
 add_test (NAME QuicCapabilityCacheTest COMMAND QuicCapabilityCacheTest)
-target_include_directories (QuicCapabilityCacheTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries (QuicCapabilityCacheTest muleunit mulecommon)
+target_include_directories (QuicCapabilityCacheTest PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/include)
+target_link_libraries (QuicCapabilityCacheTest muleunit mulecommon ${Boost_LIBRARIES})
 
 # Pure QUIC NAT-T wire identity and peer proof helpers.
 add_executable (QuicNattProtocolTest QuicNattProtocolTest.cpp)
@@ -630,10 +630,12 @@ add_test (NAME NatTTransportPolicyTest COMMAND NatTTransportPolicyTest)
 target_include_directories (NatTTransportPolicyTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries (NatTTransportPolicyTest muleunit mulecommon)
 
-add_executable (NatKeyFrameTest NatKeyFrameTest.cpp)
-target_include_directories (NatKeyFrameTest PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_BINARY_DIR})
+add_executable (NatKeyFrameTest NatKeyFrameTest.cpp ${CMAKE_SOURCE_DIR}/src/NetworkAddress.cpp)
+target_include_directories (NatKeyFrameTest PRIVATE
+	${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/include ${CMAKE_BINARY_DIR}
+)
 target_compile_features (NatKeyFrameTest PRIVATE cxx_std_17)
-target_link_libraries (NatKeyFrameTest muleunit mulecommon)
+target_link_libraries (NatKeyFrameTest muleunit mulecommon ${Boost_LIBRARIES})
 add_test (NAME NatKeyFrameTest COMMAND NatKeyFrameTest)
 
 add_muleunit_test (NatSourceEchoTest)

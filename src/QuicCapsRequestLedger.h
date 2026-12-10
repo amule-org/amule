@@ -9,10 +9,12 @@
 #include <cstdint>
 #include <deque>
 
+#include "PeerAddressing.h" // Needed for PeerIp, the endpoint key
+
 struct QuicCapsRequestRecord
 {
 	std::array<uint8_t, 16> peer;
-	uint32_t ipv4;
+	PeerAddressing::PeerIp ip;
 	uint16_t udpPort;
 	std::array<uint8_t, 16> fileHash;
 	uint64_t expiresAt;
@@ -30,30 +32,30 @@ public:
 	// A request with the same peer and endpoint identity is not recorded twice;
 	// the file hash is retained for wire bookkeeping but is informational on ACK.
 	bool Add(const std::array<uint8_t, 16> &peer,
-		uint32_t ipv4,
+		const PeerAddressing::PeerIp &ip,
 		uint16_t udpPort,
 		const std::array<uint8_t, 16> &fileHash,
 		uint64_t nowMs)
 	{
-		if (m_maximum == 0 || peer == std::array<uint8_t, 16>{} || ipv4 == 0 || udpPort == 0)
+		if (m_maximum == 0 || peer == std::array<uint8_t, 16>{} || !ip.IsUsable() || udpPort == 0)
 			return false;
 		Expire(nowMs);
-		if (Find(peer, ipv4, udpPort) != m_records.end())
+		if (Find(peer, ip, udpPort) != m_records.end())
 			return false;
 		if (m_records.size() == m_maximum)
 			m_records.pop_front();
-		m_records.push_back({ peer, ipv4, udpPort, fileHash, Expiration(nowMs) });
+		m_records.push_back({ peer, ip, udpPort, fileHash, Expiration(nowMs) });
 		return true;
 	}
 
 	// Matches and removes exactly one unexpired request.
 	bool Consume(const std::array<uint8_t, 16> &peer,
-		uint32_t ipv4,
+		const PeerAddressing::PeerIp &ip,
 		uint16_t udpPort,
 		const std::array<uint8_t, 16> & /*fileHash*/,
 		uint64_t nowMs)
 	{
-		auto found = Find(peer, ipv4, udpPort);
+		auto found = Find(peer, ip, udpPort);
 		if (found == m_records.end() || nowMs >= found->expiresAt)
 			return false;
 		m_records.erase(found);
@@ -79,10 +81,10 @@ public:
 private:
 	using Iterator = std::deque<QuicCapsRequestRecord>::iterator;
 
-	Iterator Find(const std::array<uint8_t, 16> &peer, uint32_t ipv4, uint16_t udpPort)
+	Iterator Find(const std::array<uint8_t, 16> &peer, const PeerAddressing::PeerIp &ip, uint16_t udpPort)
 	{
 		for (auto it = m_records.begin(); it != m_records.end(); ++it)
-			if (it->peer == peer && it->ipv4 == ipv4 && it->udpPort == udpPort)
+			if (it->peer == peer && it->ip == ip && it->udpPort == udpPort)
 				return it;
 		return m_records.end();
 	}

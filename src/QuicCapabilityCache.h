@@ -24,6 +24,7 @@
 #ifndef QUIC_CAPABILITY_CACHE_H
 #define QUIC_CAPABILITY_CACHE_H
 
+#include "PeerAddressing.h" // Needed for PeerIp, the endpoint key
 #include "QuicNattProtocol.h"
 
 #include <algorithm>
@@ -223,7 +224,7 @@ public:
 	struct STarget
 	{
 		std::array<uint8_t, 16> peer;
-		uint32_t ipv4;
+		PeerAddressing::PeerIp ip;
 		uint16_t udpPort;
 		std::array<uint8_t, 16> fileHash;
 	};

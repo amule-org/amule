@@ -24,6 +24,7 @@
 #include <muleunit/test.h>
 
 #include "NatKeyFrame.h"
+#include "NetworkAddress.h"
 
 #include <string>
 #include <vector>
@@ -35,6 +36,27 @@ DECLARE_SIMPLE(NatKeyFrame)
 
 namespace
 {
+CNetworkAddress V4(std::uint32_t ip)
+{
+	return CNetworkAddress::FromIPv4NetworkOrder(ip);
+}
+
+CNetworkAddress Global6()
+{
+	// 2001:4860::1
+	const std::uint8_t bytes[16] = { 0x20, 0x01, 0x48, 0x60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 };
+	return CNetworkAddress::FromIPv6Bytes(bytes);
+}
+
+CNetworkAddress Mapped(std::uint32_t ip)
+{
+	std::uint8_t bytes[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 0, 0, 0, 0 };
+	for (int i = 0; i < 4; ++i) {
+		bytes[12 + i] = V4(ip).GetOctets()[static_cast<std::size_t>(i)];
+	}
+	return CNetworkAddress::FromIPv6Bytes(bytes);
+}
+
 Hash MakeHash(std::uint8_t seed)
 {
 	Hash hash{};
@@ -792,4 +814,66 @@ TEST(NatKeyFrame, OnlyAnAnnouncedPeerIsExpectedAndItsPortMayMove)
 	ASSERT_TRUE(rig.service.IsExpectedPeer(1, 5000, 1));
 	ASSERT_FALSE(rig.service.IsExpectedPeer(2, 4672, 1));
 	ASSERT_FALSE(rig.service.IsExpectedPeer(1, 4672, kExpectedPeerTtlMs + 1));
+}
+
+TEST(NatKeyFrame, ANativeIPv6EndpointHasItsOwnExpectedEntry)
+{
+	CExpectedPeers expected{ 8, kExpectedPeerTtlMs };
+	expected.Expect(Global6(), 4672, 0, MakeHash(1));
+	ASSERT_TRUE(expected.IsExpected(Global6(), 4672, 1));
+	ASSERT_TRUE(expected.VouchedHash(Global6(), 4672, 1).has_value());
+	ASSERT_FALSE(expected.IsExpected(Global6(), 4673, 1));
+	ASSERT_FALSE(expected.IsExpected(V4(1), 4672, 1));
+	ASSERT_FALSE(expected.IsExpected(0u, 4672, 1));
+	ASSERT_TRUE(expected.IsExpectedAllowingMovedPort(Global6(), 5000, 1));
+	expected.Expect(V4(0x01020304), 4672, 0);
+	ASSERT_FALSE(expected.HasVouchedHash(V4(0x01020304), 4672, 1));
+	ASSERT_EQUALS(2, static_cast<int>(expected.Size()));
+}
+
+TEST(NatKeyFrame, AMappedIPv6IsTheSameEntryAsItsIPv4)
+{
+	CExpectedPeers expected{ 8, kExpectedPeerTtlMs };
+	expected.Expect(0x01020304u, 4672, 0, MakeHash(2));
+	ASSERT_TRUE(expected.IsExpected(Mapped(0x01020304u), 4672, 1));
+	expected.Expect(Mapped(0x01020304u), 4672, 1, MakeHash(3));
+	ASSERT_TRUE(expected.HasConflictingVoucher(0x01020304u, 4672, 2));
+	ASSERT_EQUALS(1, static_cast<int>(expected.Size()));
+}
+
+TEST(NatKeyFrame, AnAbsentAddressIsTheOldIPv4Zero)
+{
+	CExpectedPeers expected{ 8, kExpectedPeerTtlMs };
+	expected.Expect(CNetworkAddress::Absent(), 4672, 0);
+	ASSERT_TRUE(expected.IsExpected(0u, 4672, 1));
+	ASSERT_FALSE(expected.IsExpected(Global6(), 4672, 1));
+}
+
+TEST(NatKeyFrame, PeerKeyCacheAndSendGateKeyANativeIPv6Separately)
+{
+	CPeerKeyCache keys{ 8, kPeerKeyIdleMs };
+	keys.Learn(Global6(), 4672, MakeHash(4), 0);
+	ASSERT_TRUE(keys.Lookup(Global6(), 4672, 1).has_value());
+	ASSERT_FALSE(keys.Lookup(Global6(), 4673, 1).has_value());
+	ASSERT_FALSE(keys.Lookup(0u, 4672, 1).has_value());
+	ASSERT_TRUE(keys.Follow(Global6(), 4672, 4700, 2));
+	ASSERT_TRUE(keys.Lookup(Global6(), 4700, 3).has_value());
+	keys.Learn(Mapped(1), 4672, MakeHash(5), 0);
+	ASSERT_TRUE(keys.Lookup(1u, 4672, 1).has_value());
+	CSendGate gate{ 8, kKeyFrameIntervalMs };
+	ASSERT_TRUE(gate.TryAcquire(Global6(), 4672, 0));
+	ASSERT_FALSE(gate.TryAcquire(Global6(), 4672, 1));
+	ASSERT_TRUE(gate.TryAcquire(1u, 4672, 0));
+	ASSERT_FALSE(gate.TryAcquire(Mapped(1), 4672, 1));
+}
+
+TEST(NatKeyFrame, TheServiceExpectsAndVouchesANativeIPv6)
+{
+	Rig rig;
+	rig.service.ExpectPeer(Global6(), 4672, 0, MakeHash(6));
+	ASSERT_TRUE(rig.service.IsExpectedPeer(Global6(), 4672, 1));
+	ASSERT_TRUE(rig.service.InboundVouch(Global6(), 4672, 1).hash.has_value());
+	ASSERT_FALSE(rig.service.IsExpectedPeer(1u, 4672, 1));
+	ASSERT_TRUE(rig.service.HasPeerKey(Global6(), 4672, 1));
+	ASSERT_FALSE(rig.service.HasPeerKey(Mapped(1), 4672, 1));
 }

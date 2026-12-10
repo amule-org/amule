@@ -23,6 +23,7 @@
 
 #include <muleunit/test.h>
 
+#include <NetworkAddress.h>
 #include <QuicCapabilityCache.h>
 
 #include <array>
@@ -89,4 +90,19 @@ TEST(QuicCapabilityCache, EvictsLeastRecentlyUsedAndZeroCapacityStoresNothing)
 	CQuicCapabilityCache empty(0);
 	empty.Remember(Peer(1), 0xff, 0, 100);
 	ASSERT_TRUE(empty.Lookup(Peer(1), 1).state == QuicCapabilityState::Unknown);
+}
+
+TEST(QuicCapabilityCache, HoldoffTargetKeepsIPv4AndTakesANativeIPv6)
+{
+	using Target = CQuicCapsHoldoffs<int>::STarget;
+	const uint8_t bytes[16] = { 0x20, 0x01, 0x48, 0x60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 };
+	const Target v4{ {}, 0x01020304u, 4662, {} };
+	const Target v6{ {}, CNetworkAddress::FromIPv6Bytes(bytes), 4662, {} };
+	ASSERT_TRUE(v4.ip == CNetworkAddress::FromIPv4NetworkOrder(0x01020304u));
+	ASSERT_EQUALS(0x01020304u, v4.ip.IPv4NetworkOrderOrZero());
+	ASSERT_TRUE(v4.ip != v6.ip);
+	ASSERT_EQUALS(0u, v6.ip.IPv4NetworkOrderOrZero());
+	ASSERT_TRUE(v6.ip.IsUsable());
+	const Target absent{ {}, CNetworkAddress::Absent(), 1, {} };
+	ASSERT_FALSE(absent.ip.IsUsable());
 }

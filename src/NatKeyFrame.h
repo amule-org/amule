@@ -33,6 +33,8 @@
 #include <optional>
 #include <utility>
 
+#include "PeerAddressing.h" // Needed for PeerIp, the registry key
+
 /**
  * The NAT-T key frame: a NAT-T frame (type 0xFF) carrying the sender's 16-byte user hash, which
  * tells the receiver what to obfuscate its datagrams to that endpoint with.
@@ -84,6 +86,18 @@ inline std::uint64_t EndpointKey(std::uint32_t ip, std::uint16_t port)
 {
 	return (static_cast<std::uint64_t>(ip) << 16) | port;
 }
+
+//! An endpoint as the registries key it. Orders IPv4 by (ip, port), exactly as EndpointKey() did.
+struct PeerEndpoint
+{
+	PeerAddressing::PeerIp ip;
+	std::uint16_t port;
+
+	bool operator<(const PeerEndpoint &other) const
+	{
+		return ip < other.ip || (!(other.ip < ip) && port < other.port);
+	}
+};
 
 //! Tolerates a clock that moves backwards: an entry is then not yet expired.
 inline bool Elapsed(std::uint64_t now, std::uint64_t since, std::uint64_t window)
@@ -137,9 +151,10 @@ public:
 	}
 
 	//! The identity we dialled, unless a live server-vouched hash is more authoritative.
-	void Learn(std::uint32_t ip, std::uint16_t port, const Hash &hash, std::uint64_t nowMs)
+	void Learn(
+		const PeerAddressing::PeerIp &ip, std::uint16_t port, const Hash &hash, std::uint64_t nowMs)
 	{
-		const auto existing = m_entries.find(Detail::EndpointKey(ip, port));
+		const auto existing = m_entries.find(Detail::PeerEndpoint{ ip, port });
 		if (existing != m_entries.end() && existing->second.source == Source::Vouched &&
 			!Detail::Elapsed(nowMs, existing->second.stamp, m_idleMs)) {
 			return;
@@ -148,15 +163,17 @@ public:
 	}
 
 	//! A current server rendezvous is authoritative over dialled and announced hashes.
-	void LearnVouched(std::uint32_t ip, std::uint16_t port, const Hash &hash, std::uint64_t nowMs)
+	void LearnVouched(
+		const PeerAddressing::PeerIp &ip, std::uint16_t port, const Hash &hash, std::uint64_t nowMs)
 	{
 		Store(ip, port, hash, nowMs, Source::Vouched);
 	}
 
 	//! False when a live dialled or server-vouched hash is already known for this endpoint.
-	bool LearnAnnounced(std::uint32_t ip, std::uint16_t port, const Hash &hash, std::uint64_t nowMs)
+	bool LearnAnnounced(
+		const PeerAddressing::PeerIp &ip, std::uint16_t port, const Hash &hash, std::uint64_t nowMs)
 	{
-		const auto existing = m_entries.find(Detail::EndpointKey(ip, port));
+		const auto existing = m_entries.find(Detail::PeerEndpoint{ ip, port });
 		if (existing != m_entries.end() && existing->second.source != Source::Announced &&
 			!Detail::Elapsed(nowMs, existing->second.stamp, m_idleMs)) {
 			return false;
@@ -165,9 +182,9 @@ public:
 	}
 
 	//! A hit counts as use and extends the entry's life.
-	std::optional<Hash> Lookup(std::uint32_t ip, std::uint16_t port, std::uint64_t nowMs)
+	std::optional<Hash> Lookup(const PeerAddressing::PeerIp &ip, std::uint16_t port, std::uint64_t nowMs)
 	{
-		auto found = m_entries.find(Detail::EndpointKey(ip, port));
+		auto found = m_entries.find(Detail::PeerEndpoint{ ip, port });
 		if (found == m_entries.end()) {
 			return std::nullopt;
 		}
@@ -179,13 +196,19 @@ public:
 		return found->second.hash;
 	}
 
-	void Forget(std::uint32_t ip, std::uint16_t port) { m_entries.erase(Detail::EndpointKey(ip, port)); }
+	void Forget(const PeerAddressing::PeerIp &ip, std::uint16_t port)
+	{
+		m_entries.erase(Detail::PeerEndpoint{ ip, port });
+	}
 
 	//! The peer at @a ip moved from @a oldPort to @a newPort: its live hash, with its authority,
 	//! keys the new endpoint too. False when no live hash was known.
-	bool Follow(std::uint32_t ip, std::uint16_t oldPort, std::uint16_t newPort, std::uint64_t nowMs)
+	bool Follow(const PeerAddressing::PeerIp &ip,
+		std::uint16_t oldPort,
+		std::uint16_t newPort,
+		std::uint64_t nowMs)
 	{
-		const auto found = m_entries.find(Detail::EndpointKey(ip, oldPort));
+		const auto found = m_entries.find(Detail::PeerEndpoint{ ip, oldPort });
 		if (found == m_entries.end() || Detail::Elapsed(nowMs, found->second.stamp, m_idleMs)) {
 			return false;
 		}
@@ -210,12 +233,16 @@ private:
 		Source source;
 	};
 
-	bool Store(std::uint32_t ip, std::uint16_t port, const Hash &hash, std::uint64_t nowMs, Source source)
+	bool Store(const PeerAddressing::PeerIp &ip,
+		std::uint16_t port,
+		const Hash &hash,
+		std::uint64_t nowMs,
+		Source source)
 	{
 		if (m_capacity == 0) {
 			return false;
 		}
-		const std::uint64_t key = Detail::EndpointKey(ip, port);
+		const Detail::PeerEndpoint key{ ip, port };
 		if (m_entries.find(key) == m_entries.end()) {
 			Detail::MakeRoom(m_entries, m_capacity, nowMs, m_idleMs);
 		}
@@ -225,7 +252,7 @@ private:
 
 	std::size_t m_capacity;
 	std::uint64_t m_idleMs;
-	std::map<std::uint64_t, Entry> m_entries;
+	std::map<Detail::PeerEndpoint, Entry> m_entries;
 };
 
 //! At most one key frame per endpoint per window, so a peer cannot make us send them in volume.
@@ -238,12 +265,12 @@ public:
 	{
 	}
 
-	bool TryAcquire(std::uint32_t ip, std::uint16_t port, std::uint64_t nowMs)
+	bool TryAcquire(const PeerAddressing::PeerIp &ip, std::uint16_t port, std::uint64_t nowMs)
 	{
 		if (m_capacity == 0) {
 			return false;
 		}
-		const std::uint64_t key = Detail::EndpointKey(ip, port);
+		const Detail::PeerEndpoint key{ ip, port };
 		auto existing = m_entries.find(key);
 		if (existing != m_entries.end()) {
 			if (!Detail::Elapsed(nowMs, existing->second.stamp, m_windowMs)) {
@@ -257,7 +284,10 @@ public:
 		return true;
 	}
 
-	void Forget(std::uint32_t ip, std::uint16_t port) { m_entries.erase(Detail::EndpointKey(ip, port)); }
+	void Forget(const PeerAddressing::PeerIp &ip, std::uint16_t port)
+	{
+		m_entries.erase(Detail::PeerEndpoint{ ip, port });
+	}
 
 	std::size_t Size() const { return m_entries.size(); }
 
@@ -269,7 +299,7 @@ private:
 
 	std::size_t m_capacity;
 	std::uint64_t m_windowMs;
-	std::map<std::uint64_t, Entry> m_entries;
+	std::map<Detail::PeerEndpoint, Entry> m_entries;
 };
 
 /**
@@ -330,7 +360,7 @@ public:
 	{
 	}
 
-	Result Expect(std::uint32_t ip,
+	Result Expect(const PeerAddressing::PeerIp &ip,
 		std::uint16_t port,
 		std::uint64_t nowMs,
 		std::optional<Hash> vouchedHash = std::nullopt)
@@ -338,7 +368,7 @@ public:
 		if (m_capacity == 0) {
 			return Result::Accepted;
 		}
-		const std::uint64_t key = Detail::EndpointKey(ip, port);
+		const Detail::PeerEndpoint key{ ip, port };
 		auto existing = m_entries.find(key);
 		if (existing != m_entries.end() && !Detail::Elapsed(nowMs, existing->second.stamp, m_ttlMs)) {
 			if (existing->second.conflicted) {
@@ -362,39 +392,42 @@ public:
 		return Result::Accepted;
 	}
 
-	bool IsExpected(std::uint32_t ip, std::uint16_t port, std::uint64_t nowMs) const
+	bool IsExpected(const PeerAddressing::PeerIp &ip, std::uint16_t port, std::uint64_t nowMs) const
 	{
-		const auto found = m_entries.find(Detail::EndpointKey(ip, port));
+		const auto found = m_entries.find(Detail::PeerEndpoint{ ip, port });
 		return found != m_entries.end() && !Detail::Elapsed(nowMs, found->second.stamp, m_ttlMs);
 	}
 
-	bool HasVouchedHash(std::uint32_t ip, std::uint16_t port, std::uint64_t nowMs) const
+	bool HasVouchedHash(const PeerAddressing::PeerIp &ip, std::uint16_t port, std::uint64_t nowMs) const
 	{
-		const auto found = m_entries.find(Detail::EndpointKey(ip, port));
+		const auto found = m_entries.find(Detail::PeerEndpoint{ ip, port });
 		return found != m_entries.end() && found->second.vouchedHash.has_value() &&
 		       !Detail::Elapsed(nowMs, found->second.stamp, m_ttlMs);
 	}
 
 	//! Empty once two live vouchers for the endpoint disagreed.
-	std::optional<Hash> VouchedHash(std::uint32_t ip, std::uint16_t port, std::uint64_t nowMs) const
+	std::optional<Hash> VouchedHash(
+		const PeerAddressing::PeerIp &ip, std::uint16_t port, std::uint64_t nowMs) const
 	{
-		const auto found = m_entries.find(Detail::EndpointKey(ip, port));
+		const auto found = m_entries.find(Detail::PeerEndpoint{ ip, port });
 		if (found == m_entries.end() || Detail::Elapsed(nowMs, found->second.stamp, m_ttlMs)) {
 			return std::nullopt;
 		}
 		return found->second.vouchedHash;
 	}
 
-	bool HasConflictingVoucher(std::uint32_t ip, std::uint16_t port, std::uint64_t nowMs) const
+	bool HasConflictingVoucher(
+		const PeerAddressing::PeerIp &ip, std::uint16_t port, std::uint64_t nowMs) const
 	{
-		const auto found = m_entries.find(Detail::EndpointKey(ip, port));
+		const auto found = m_entries.find(Detail::PeerEndpoint{ ip, port });
 		return found != m_entries.end() && found->second.conflicted &&
 		       !Detail::Elapsed(nowMs, found->second.stamp, m_ttlMs);
 	}
 
 	//! As IsExpected(), but a NAT may move the source port: another port of the IP matches when the
 	//! IP has only one live entry.
-	bool IsExpectedAllowingMovedPort(std::uint32_t ip, std::uint16_t port, std::uint64_t nowMs) const
+	bool IsExpectedAllowingMovedPort(
+		const PeerAddressing::PeerIp &ip, std::uint16_t port, std::uint64_t nowMs) const
 	{
 		return FindAllowingMovedPort(ip, port, nowMs) != nullptr;
 	}
@@ -406,7 +439,8 @@ public:
 		bool conflicted = false;
 	};
 	//! The port matched as in IsExpectedAllowingMovedPort().
-	SVouch VouchAllowingMovedPort(std::uint32_t ip, std::uint16_t port, std::uint64_t nowMs) const
+	SVouch VouchAllowingMovedPort(
+		const PeerAddressing::PeerIp &ip, std::uint16_t port, std::uint64_t nowMs) const
 	{
 		const Entry *entry = FindAllowingMovedPort(ip, port, nowMs);
 		return entry != nullptr ? SVouch{ entry->vouchedHash, entry->conflicted } : SVouch{};
@@ -414,7 +448,7 @@ public:
 
 	//! As VouchedHash(), with the port matched as in IsExpectedAllowingMovedPort().
 	std::optional<Hash> VouchedHashAllowingMovedPort(
-		std::uint32_t ip, std::uint16_t port, std::uint64_t nowMs) const
+		const PeerAddressing::PeerIp &ip, std::uint16_t port, std::uint64_t nowMs) const
 	{
 		return VouchAllowingMovedPort(ip, port, nowMs).hash;
 	}
@@ -429,16 +463,17 @@ private:
 		bool conflicted;
 	};
 
-	const Entry *FindAllowingMovedPort(std::uint32_t ip, std::uint16_t port, std::uint64_t nowMs) const
+	const Entry *FindAllowingMovedPort(
+		const PeerAddressing::PeerIp &ip, std::uint16_t port, std::uint64_t nowMs) const
 	{
-		const auto exact = m_entries.find(Detail::EndpointKey(ip, port));
+		const auto exact = m_entries.find(Detail::PeerEndpoint{ ip, port });
 		if (exact != m_entries.end()) {
 			return Detail::Elapsed(nowMs, exact->second.stamp, m_ttlMs) ? nullptr
 										    : &exact->second;
 		}
 		const Entry *only = nullptr;
-		for (auto it = m_entries.lower_bound(Detail::EndpointKey(ip, 0));
-			it != m_entries.end() && (it->first >> 16) == ip;
+		for (auto it = m_entries.lower_bound(Detail::PeerEndpoint{ ip, 0 });
+			it != m_entries.end() && it->first.ip == ip;
 			++it) {
 			if (Detail::Elapsed(nowMs, it->second.stamp, m_ttlMs)) {
 				continue;
@@ -453,7 +488,7 @@ private:
 
 	std::size_t m_capacity;
 	std::uint64_t m_ttlMs;
-	std::map<std::uint64_t, Entry> m_entries;
+	std::map<Detail::PeerEndpoint, Entry> m_entries;
 };
 
 //! An announced key waits this long for the uTP SYN it was sent ahead of.
@@ -649,7 +684,7 @@ public:
 
 	//! A rendezvous says this peer is about to contact us. True when the rendezvous for this
 	//! endpoint named different peers.
-	bool ExpectPeer(std::uint32_t ip,
+	bool ExpectPeer(const PeerAddressing::PeerIp &ip,
 		std::uint16_t port,
 		std::uint64_t nowMs,
 		std::optional<Hash> vouchedHash = std::nullopt)
@@ -666,31 +701,36 @@ public:
 	}
 
 	//! A rendezvous announced this endpoint; a NAT may have moved its port.
-	bool IsExpectedPeer(std::uint32_t ip, std::uint16_t port, std::uint64_t nowMs) const
+	bool IsExpectedPeer(const PeerAddressing::PeerIp &ip, std::uint16_t port, std::uint64_t nowMs) const
 	{
 		return m_expected.IsExpectedAllowingMovedPort(ip, port, nowMs);
 	}
 
 	//! The peer a rendezvous vouched for behind an inbound QUIC Initial; never a key frame's hash.
-	CExpectedPeers::SVouch InboundVouch(std::uint32_t ip, std::uint16_t port, std::uint64_t nowMs) const
+	CExpectedPeers::SVouch InboundVouch(
+		const PeerAddressing::PeerIp &ip, std::uint16_t port, std::uint64_t nowMs) const
 	{
 		return m_expected.VouchAllowingMovedPort(ip, port, nowMs);
 	}
 
 	//! A QUIC connection followed its peer to a new port: datagrams there use the same key.
-	bool FollowPeer(std::uint32_t ip, std::uint16_t oldPort, std::uint16_t newPort, std::uint64_t nowMs)
+	bool FollowPeer(const PeerAddressing::PeerIp &ip,
+		std::uint16_t oldPort,
+		std::uint16_t newPort,
+		std::uint64_t nowMs)
 	{
 		return m_keys.Follow(ip, oldPort, newPort, nowMs);
 	}
 
 	//! Whether our datagrams to this endpoint are keyed on a peer hash, so obfuscated.
-	bool HasPeerKey(std::uint32_t ip, std::uint16_t port, std::uint64_t nowMs)
+	bool HasPeerKey(const PeerAddressing::PeerIp &ip, std::uint16_t port, std::uint64_t nowMs)
 	{
 		return m_keys.Lookup(ip, port, nowMs).has_value();
 	}
 
 	//! We are dialling this identity. It is authoritative unless a live server-vouched key exists.
-	void NoteDialled(std::uint32_t ip, std::uint16_t port, const Hash &hash, std::uint64_t nowMs)
+	void NoteDialled(
+		const PeerAddressing::PeerIp &ip, std::uint16_t port, const Hash &hash, std::uint64_t nowMs)
 	{
 		if (!m_expected.HasConflictingVoucher(ip, port, nowMs)) {
 			m_keys.Learn(ip, port, hash, nowMs);
@@ -699,7 +739,7 @@ public:
 
 	KeyFrameResult OnKeyFrame(const std::uint8_t *payload,
 		std::size_t length,
-		std::uint32_t ip,
+		const PeerAddressing::PeerIp &ip,
 		std::uint16_t port,
 		std::uint64_t nowMs)
 	{

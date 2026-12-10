@@ -756,6 +756,56 @@ inline std::array<CNetworkAddress, 3> BanAddresses(const CNetworkAddress &conduc
 	return addresses;
 }
 
+/**
+ * The host part of a NAT-T/QUIC registry key: an ed2k-order IPv4, or a native IPv6 address.
+ *
+ * An IPv4-mapped IPv6 collapses to the plain IPv4, and an absent address is the old IPv4 zero, so
+ * every IPv4 key compares, hashes and orders exactly as the bare 32-bit value did. Native IPv6
+ * addresses all share v4 == 0 and are told apart, after it, by the address itself. The 32-bit
+ * constructor is implicit on purpose: the IPv4-only callers keep passing the value they hold.
+ */
+class PeerIp
+{
+public:
+	PeerIp() = default;
+	PeerIp(std::uint32_t ipv4NetworkOrder) noexcept
+	: m_v4(ipv4NetworkOrder)
+	{
+	}
+	PeerIp(const CNetworkAddress &address)
+	{
+		const CNetworkAddress plain = IndexKey(address);
+		if (plain.IsIPv4()) {
+			m_v4 = plain.ToIPv4NetworkOrderOrZero();
+		} else {
+			m_other = plain;
+		}
+	}
+
+	//! The 32-bit value, zero for a native IPv6 address.
+	std::uint32_t IPv4NetworkOrderOrZero() const noexcept { return m_v4; }
+
+	//! False for what the 32-bit key called zero, and for the unspecified IPv6 address.
+	bool IsUsable() const noexcept
+	{
+		return m_v4 != 0 || (m_other.IsPresent() && !m_other.IsUnspecified());
+	}
+
+	bool operator==(const PeerIp &other) const noexcept
+	{
+		return m_v4 == other.m_v4 && m_other == other.m_other;
+	}
+	bool operator!=(const PeerIp &other) const noexcept { return !(*this == other); }
+	bool operator<(const PeerIp &other) const noexcept
+	{
+		return m_v4 != other.m_v4 ? m_v4 < other.m_v4 : m_other < other.m_other;
+	}
+
+private:
+	std::uint32_t m_v4 = 0;
+	CNetworkAddress m_other;
+};
+
 } // namespace PeerAddressing
 
 #endif // PEERADDRESSING_H
