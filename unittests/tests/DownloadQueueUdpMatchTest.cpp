@@ -56,7 +56,7 @@ namespace
 {
 const CNetworkAddress kV6 = CNetworkAddress::FromString("2001:db8::1");
 const CNetworkAddress kOtherV6 = CNetworkAddress::FromString("2001:db8::2");
-const CNetworkAddress kV4 = CNetworkAddress::FromIPv4NetworkOrder(0x0100000Au); // 10.0.0.1
+const CNetworkAddress kV4 = CNetworkAddress::FromIPv4NetworkOrder(0x0100000Au);      // 10.0.0.1
 const CNetworkAddress kOtherV4 = CNetworkAddress::FromIPv4NetworkOrder(0x0200000Au); // 10.0.0.2
 } // namespace
 
