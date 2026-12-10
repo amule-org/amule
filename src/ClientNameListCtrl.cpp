@@ -89,10 +89,10 @@ int CClientNameListCtrl::GetCustomFitWidth(const wxDataViewItem &item, unsigned 
 	return cell ? MeasureClientNameCell(*cell, dc) : -1;
 }
 
-wxString CClientNameListCtrl::GetCellToolTip(const wxDataViewItem &item, unsigned column) const
+CellToolTip CClientNameListCtrl::GetCellToolTip(const wxDataViewItem &item, unsigned column) const
 {
 	const auto cell = NameCellAt(item, column);
-	return cell ? ClientNameCellToolTip(*cell) : wxString();
+	return cell ? ClientNameCellToolTip(*cell) : CellToolTip();
 }
 
 void CClientNameListCtrl::GetItemBarFill(wxUIntPtr data, unsigned column, CBarFillSpec &out) const

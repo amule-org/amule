@@ -24,7 +24,8 @@
 
 #include "ClientNameCell.h"
 
-#include <wx/arrstr.h>
+#include <optional>
+
 #include <wx/dc.h>
 #include <wx/image.h>
 #include <protocol/ed2k/ClientSoftware.h>
@@ -106,6 +107,74 @@ ClientNameLayout LayoutClientNameCell(
 	layout.text = cell.name.IsEmpty() ? wxString("?") : cell.name;
 	return layout;
 }
+
+uint8 StateImage(const ClientNameCell &cell)
+{
+	if (cell.a4af) {
+		return Client_Grey_Smiley;
+	}
+	switch (cell.downloadState) {
+	case DS_CONNECTING:
+	case DS_CONNECTED:
+	case DS_WAITCALLBACK:
+	case DS_TOOMANYCONNS:
+		return Client_Red_Smiley;
+	case DS_ONQUEUE:
+		return cell.remoteQueueFull ? Client_Grey_Smiley : Client_Yellow_Smiley;
+	case DS_DOWNLOADING:
+	case DS_REQHASHSET:
+		return Client_Green_Smiley;
+	case DS_NONEEDEDPARTS:
+	case DS_LOWTOLOWIP:
+		return Client_Grey_Smiley;
+	default: // DS_NONE i.e.
+		return Client_White_Smiley;
+	}
+}
+
+uint8 SoftwareImage(const ClientNameCell &cell)
+{
+	if (!cell.knownSoftware) {
+		return Client_Unknown;
+	}
+	switch (cell.clientSoft) {
+	case SO_AMULE:
+		return Client_aMule_Smiley;
+	case SO_MLDONKEY:
+	case SO_NEW_MLDONKEY:
+	case SO_NEW2_MLDONKEY:
+		return Client_mlDonkey_Smiley;
+	case SO_EDONKEY:
+	case SO_EDONKEYHYBRID:
+		return Client_eDonkeyHybrid_Smiley;
+	case SO_EMULE:
+	case SO_EMULEPLUS: // An eMule fork with its own client ID.
+		return Client_eMule_Smiley;
+	case SO_LPHANT:
+		return Client_lphant_Smiley;
+	case SO_SHAREAZA:
+	case SO_NEW_SHAREAZA:
+	case SO_NEW2_SHAREAZA:
+		return Client_Shareaza_Smiley;
+	case SO_LXMULE:
+		return Client_xMule_Smiley;
+	default:
+		// cDonkey, Hydranode, Compatible, Unknown: no icon for those yet.
+		return Client_Unknown;
+	}
+}
+
+//! The secure-ident badge, or none.
+std::optional<uint8> IdentImage(const ClientNameCell &cell)
+{
+	if (cell.identified) {
+		return Client_SecIdent_Smiley;
+	}
+	if (cell.identFailed || cell.badGuy) {
+		return Client_BadGuy_Smiley;
+	}
+	return std::nullopt;
+}
 } // namespace
 
 int MeasureClientNameCell(
@@ -147,76 +216,13 @@ void DrawClientNameCell(const ClientNameCell &cell,
 	wxPoint point(rect.GetX(), rect.GetY());
 
 	if (cell.showState) {
-		uint8 image = Client_Grey_Smiley;
-		if (!cell.a4af) {
-			switch (cell.downloadState) {
-			case DS_CONNECTING:
-			case DS_CONNECTED:
-			case DS_WAITCALLBACK:
-			case DS_TOOMANYCONNS:
-				image = Client_Red_Smiley;
-				break;
-			case DS_ONQUEUE:
-				image = cell.remoteQueueFull ? Client_Grey_Smiley : Client_Yellow_Smiley;
-				break;
-			case DS_DOWNLOADING:
-			case DS_REQHASHSET:
-				image = Client_Green_Smiley;
-				break;
-			case DS_NONEEDEDPARTS:
-			case DS_LOWTOLOWIP:
-				image = Client_Grey_Smiley; // Redundant
-				break;
-			default: // DS_NONE i.e.
-				image = Client_White_Smiley;
-			}
-		} // else: default (Client_Grey_Smiley)
-
-		draw(image, point.x, point.y + imageYOffset);
+		draw(StateImage(cell), point.x, point.y + imageYOffset);
 	}
 	point.x = rect.GetX() + layout.clientX;
 
-	uint8 clientImage = Client_Unknown;
-	if (!cell.knownSoftware) {
-		// Leave it unknown.
-	} else if (cell.isFriend) {
-		clientImage = Client_Friend_Smiley;
-	} else {
-		switch (cell.clientSoft) {
-		case SO_AMULE:
-			clientImage = Client_aMule_Smiley;
-			break;
-		case SO_MLDONKEY:
-		case SO_NEW_MLDONKEY:
-		case SO_NEW2_MLDONKEY:
-			clientImage = Client_mlDonkey_Smiley;
-			break;
-		case SO_EDONKEY:
-		case SO_EDONKEYHYBRID:
-			clientImage = Client_eDonkeyHybrid_Smiley;
-			break;
-		case SO_EMULE:
-		case SO_EMULEPLUS: // An eMule fork with its own client ID.
-			clientImage = Client_eMule_Smiley;
-			break;
-		case SO_LPHANT:
-			clientImage = Client_lphant_Smiley;
-			break;
-		case SO_SHAREAZA:
-		case SO_NEW_SHAREAZA:
-		case SO_NEW2_SHAREAZA:
-			clientImage = Client_Shareaza_Smiley;
-			break;
-		case SO_LXMULE:
-			clientImage = Client_xMule_Smiley;
-			break;
-		default:
-			// cDonkey, Hydranode, Compatible, Unknown: no icon for those yet;
-			// falls back to Client_Unknown.
-			break;
-		}
-	}
-
+	// A friend's icon stands in for the software's.
+	const uint8 clientImage =
+		cell.knownSoftware && cell.isFriend ? Client_Friend_Smiley : SoftwareImage(cell);
 	const int realY = point.y + imageYOffset;
 	draw(clientImage, point.x, realY);
 
@@ -227,10 +233,8 @@ void DrawClientNameCell(const ClientNameCell &cell,
 			badgeX += layout.slot;
 		}
 	};
-	if (cell.identified) {
-		badge(images.GetBitmap(Client_SecIdent_Smiley, layout.imageSize, contentScale));
-	} else if (cell.identFailed || cell.badGuy) {
-		badge(images.GetBitmap(Client_BadGuy_Smiley, layout.imageSize, contentScale));
+	if (const auto ident = IdentImage(cell)) {
+		badge(images.GetBitmap(*ident, layout.imageSize, contentScale));
 	}
 	if (cell.obfuscation == OBST_ENABLED) {
 		// In the name's colour, so it shows on every row background, the selection included.
@@ -250,41 +254,54 @@ void DrawClientNameCell(const ClientNameCell &cell,
 	dc->DrawText(layout.text, rect.GetX() + layout.textX, rect.GetY() + textOffset);
 }
 
-wxString ClientNameCellToolTip(const ClientNameCell &cell)
+CellToolTip ClientNameCellToolTip(
+	const ClientNameCell &cell, const CClientImages &images, const wxBitmapBundle &flag)
 {
-	wxArrayString lines;
+	CellToolTip tip;
+	tip.title = cell.name;
+	const auto add = [&](const wxBitmapBundle &icon, const wxString &label, const wxString &text) {
+		CellToolTipLine line;
+		line.icon = icon;
+		line.label = label.empty() ? label : LabelWithColon(label);
+		line.text = text;
+		tip.lines.push_back(line);
+	};
 	if (cell.showState) {
 		// The Sources list's Status column words.
 		const wxString state = cell.a4af
 					       ? _("Asked for another file")
 					       : DownloadStateToStr(cell.downloadState, cell.remoteQueueFull);
-		lines.Add(LabelWithColon(_("Status")) + " " + state);
+		add(images.GetBundle(StateImage(cell)), _("Status"), state);
 	}
-	lines.Add(LabelWithColon(_("Software")) + " " +
-		  (cell.software.IsEmpty() ? wxString(_("Unknown")) : cell.software));
+	add(images.GetBundle(SoftwareImage(cell)),
+		_("Software"),
+		cell.software.IsEmpty() ? wxString(_("Unknown")) : cell.software);
 	if (cell.isFriend) {
-		lines.Add(_("On your friend list"));
+		add(images.GetBundle(Client_Friend_Smiley), wxString(), _("On your friend list"));
 	}
 	// The Client Details dialog's words for the same states.
-	if (cell.identified || cell.identFailed || cell.badGuy) {
+	if (const auto ident = IdentImage(cell)) {
 		const wxString state = cell.identified    ? _("Verified - OK")
 				       : cell.identFailed ? _("Failed")
 							  : _("Bad Guy");
-		lines.Add(LabelWithColon(_("Secure ident")) + " " + state);
+		add(images.GetBundle(*ident), _("Secure ident"), state);
 	}
 	if (cell.obfuscation == OBST_ENABLED) {
-		lines.Add(LabelWithColon(_("Obfuscation")) + " " + _("Enabled"));
+		add(images.GetBundle(Client_Encryption_Smiley), _("Obfuscation"), _("Enabled"));
+		tip.lines.back().tintIcon = true;
 	}
 	if (cell.highCredits) {
 		/* TRANSLATORS: the upload credit a peer has earned by sending us data. */
-		lines.Add(LabelWithColon(_("Credits")) + " " + _("Moves up faster in our upload queue"));
+		add(images.GetBundle(Client_CreditsYellow_Smiley),
+			_("Credits"),
+			_("Moves up faster in our upload queue"));
 	}
 	if (!cell.countryCode.IsEmpty()) {
-		lines.Add(LabelWithColon(_("Country")) + " " + cell.countryCode.Upper());
+		add(flag, _("Country"), cell.countryCode.Upper());
 	}
 	if (!cell.extProtocol) {
-		lines.Add(_("Does not support the eMule extended protocol"));
+		add(wxBitmapBundle(), wxString(), _("Does not support the eMule extended protocol"));
 	}
-	return wxJoin(lines, '\n', 0);
+	return tip;
 }
 // File_checked_for_headers

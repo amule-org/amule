@@ -24,6 +24,7 @@
 
 #include "MuleDataViewCtrl.h" // Interface declarations
 
+#include <wx/app.h>        // Needed for wxTheApp
 #include <wx/dcclient.h>   // Needed for wxClientDC
 #include <wx/menu.h>       // Needed for wxMenu (header show/hide menu)
 #include <wx/scopeguard.h> // Needed for wxON_BLOCK_EXIT_SET
@@ -37,14 +38,16 @@
 #include "MuleBarRenderer.h"      // Needed for CMuleBarRenderer
 #include "MuleIconTextRenderer.h" // Needed for CMuleIconTextRenderer
 
-#ifdef __WXOSX_COCOA__
-#include "CellToolTips_mac.h" // Needed for MacEnableCellToolTips
-#endif
+#include "CellToolTipWindow.h" // Needed for CCellToolTipWindow
 
 namespace
 {
 //! How long a pause resets the accumulated type-ahead string, in ms.
 const uint64 kTypeAheadResetMs = 1500;
+//! How long the pointer rests on a cell before its tooltip opens, in ms.
+const int kCellToolTipDelayMs = 500;
+//! How often a shown cell tooltip checks that the pointer is still on its cell, in ms.
+const int kCellToolTipRecheckMs = 250;
 } // namespace
 
 wxBEGIN_EVENT_TABLE(CMuleDataViewCtrl, wxDataViewCtrl)
@@ -292,61 +295,116 @@ void CMuleDataViewCtrl::UpdateExpanderColumn()
 
 void CMuleDataViewCtrl::EnableCellToolTips()
 {
-#ifdef __WXOSX_COCOA__
-	// A tooltip set on the whole list stays hidden after a click until the pointer leaves the
-	// list, so Cocoa asks for each cell's own.
-	MacEnableCellToolTips(this, [](wxWindow *window) {
-		const auto *list = static_cast<CMuleDataViewCtrl *>(window);
-		return list->CellToolTipAt(list->GetPointerPosition());
-	});
-#else
+	// Our own popup rather than the native tooltip, which macOS hides for good whenever a
+	// change in the row count changes the list's height: in a live list, about once a second.
+	m_toolTipTimer.Bind(wxEVT_TIMER, &CMuleDataViewCtrl::OnCellToolTipTimer, this);
 	// Generic data views receive mouse events on their inner client window.
 	wxWindow *body = GetMainWindow();
-	body->Bind(wxEVT_MOTION, [this](wxMouseEvent &event) {
-		// Not the event's position: on GTK it is relative to the rows, below the header, so
-		// HitTest() named the row a header's height above the pointer.
-		m_toolTipPos = GetPointerPosition();
-		UpdateCellToolTip(*m_toolTipPos);
-		event.Skip();
-	});
-	const auto hide = [this, body](wxMouseEvent &event) {
-		m_toolTipPos.reset();
-		body->UnsetToolTip();
+	body->Bind(wxEVT_MOTION, &CMuleDataViewCtrl::OnCellToolTipMotion, this);
+	const auto hide = [this](wxMouseEvent &event) {
+		HideCellToolTip();
 		event.Skip();
 	};
-	body->Bind(wxEVT_LEAVE_WINDOW, hide);
-	body->Bind(wxEVT_MOUSEWHEEL, hide);
-#endif
+	for (const auto &type : { wxEVT_LEAVE_WINDOW,
+		     wxEVT_LEFT_DOWN,
+		     wxEVT_RIGHT_DOWN,
+		     wxEVT_MIDDLE_DOWN,
+		     wxEVT_MOUSEWHEEL }) {
+		body->Bind(type, hide);
+	}
+	body->Bind(wxEVT_KEY_DOWN, [this](wxKeyEvent &event) {
+		HideCellToolTip();
+		event.Skip();
+	});
+	if (wxTheApp != nullptr) {
+		// Bound to this control, so wx drops the binding when the control goes.
+		wxTheApp->Bind(wxEVT_ACTIVATE_APP, &CMuleDataViewCtrl::OnCellToolTipAppActivate, this);
+	}
+}
+
+void CMuleDataViewCtrl::OnCellToolTipMotion(wxMouseEvent &event)
+{
+	event.Skip();
+	if (GetShownCellToolTip() != nullptr) {
+		RecheckCellToolTip();
+	} else {
+		m_toolTipTimer.StartOnce(kCellToolTipDelayMs);
+	}
+}
+
+void CMuleDataViewCtrl::OnCellToolTipTimer(wxTimerEvent &WXUNUSED(event))
+{
+	if (GetShownCellToolTip() != nullptr) {
+		RecheckCellToolTip();
+	} else {
+		ShowCellToolTipNow();
+	}
+}
+
+void CMuleDataViewCtrl::OnCellToolTipAppActivate(wxActivateEvent &event)
+{
+	event.Skip();
+	if (!event.GetActive()) {
+		HideCellToolTip();
+	}
+}
+
+bool CMuleDataViewCtrl::IsPointerOnList(const wxPoint &pos) const
+{
+	return IsShownOnScreen() && GetClientRect().Contains(pos);
+}
+
+void CMuleDataViewCtrl::ShowCellToolTipNow()
+{
+	const wxPoint pos = GetPointerPosition();
+	const CellToolTip tip = IsPointerOnList(pos) ? CellToolTipAt(pos) : CellToolTip();
+	if (tip.empty()) {
+		return;
+	}
+	if (m_toolTipWindow == nullptr) {
+		m_toolTipWindow = new CCellToolTipWindow(this);
+	}
+	m_toolTipWindow->ShowAt(tip, ClientToScreen(pos));
+	m_toolTipTimer.Start(kCellToolTipRecheckMs);
+}
+
+void CMuleDataViewCtrl::HideCellToolTip()
+{
+	m_toolTipTimer.Stop();
+	if (m_toolTipWindow != nullptr && m_toolTipWindow->IsShown()) {
+		m_toolTipWindow->Hide();
+	}
+}
+
+const CellToolTip *CMuleDataViewCtrl::GetShownCellToolTip() const
+{
+	return m_toolTipWindow != nullptr && m_toolTipWindow->IsShown() ? &m_toolTipWindow->GetTip()
+									: nullptr;
 }
 
 void CMuleDataViewCtrl::RecheckCellToolTip()
 {
-	// Only a tooltip already set can be wrong; a cell without one gets one on the next move.
-	// The same text for the new row leaves the shown tooltip alone.
-	if (m_toolTipPos && GetMainWindow()->GetToolTip() != nullptr) {
-		UpdateCellToolTip(*m_toolTipPos);
+	const CellToolTip *shown = GetShownCellToolTip();
+	if (shown == nullptr) {
+		return;
+	}
+	const wxPoint pos = GetPointerPosition();
+	const CellToolTip tip = IsPointerOnList(pos) ? CellToolTipAt(pos) : CellToolTip();
+	if (tip.empty()) {
+		HideCellToolTip();
+	} else if (tip.ToText() != shown->ToText()) {
+		// Another cell, or new values in this one: follow at once, as native tooltips do once open.
+		m_toolTipWindow->ShowAt(tip, ClientToScreen(pos));
 	}
 }
 
-void CMuleDataViewCtrl::UpdateCellToolTip(const wxPoint &pos)
-{
-	wxWindow *body = GetMainWindow();
-	const wxString tip = CellToolTipAt(pos);
-	if (tip != body->GetToolTipText()) {
-		if (tip.empty()) {
-			body->UnsetToolTip();
-		} else {
-			body->SetToolTip(tip);
-		}
-	}
-}
-
-wxString CMuleDataViewCtrl::CellToolTipAt(const wxPoint &pos) const
+CellToolTip CMuleDataViewCtrl::CellToolTipAt(const wxPoint &pos) const
 {
 	wxDataViewItem item;
 	wxDataViewColumn *column = nullptr;
 	HitTest(pos, item, column);
-	return item.IsOk() && column != nullptr ? GetCellToolTip(item, column->GetModelColumn()) : wxString();
+	return item.IsOk() && column != nullptr ? GetCellToolTip(item, column->GetModelColumn())
+						: CellToolTip();
 }
 
 int CMuleDataViewCtrl::CompareItems(const wxDataViewItem &item1, const wxDataViewItem &item2) const

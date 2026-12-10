@@ -33,6 +33,7 @@
 #include <wx/gdicmn.h> // Needed for wxRect
 #include <wx/string.h>
 
+#include "CellToolTip.h"
 #include "Types.h"
 
 class CUpDownClient;
@@ -151,8 +152,8 @@ int MeasureClientNameCell(const ClientNameCell &cell, wxDC &dc);
  */
 void DrawClientNameCell(const ClientNameCell &cell, const wxRect &rect, wxDC *dc);
 
-//! Each icon of the cell in words, one line per icon, left to right.
-wxString ClientNameCellToolTip(const ClientNameCell &cell);
+//! The peer's name, then each icon of the cell with its meaning, one line per icon, left to right.
+CellToolTip ClientNameCellToolTip(const ClientNameCell &cell);
 
 // Resource-explicit forms share the production layout and drawing without
 // needing a running application or live client. Flag is already DPI-scaled.
@@ -163,6 +164,8 @@ void DrawClientNameCell(const ClientNameCell &cell,
 	wxDC &dc,
 	const CClientImages &images,
 	const wxBitmap &flag);
+CellToolTip ClientNameCellToolTip(
+	const ClientNameCell &cell, const CClientImages &images, const wxBitmapBundle &flag);
 
 #endif // CLIENTNAMECELL_H
 // File_checked_for_headers
