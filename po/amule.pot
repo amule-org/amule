@@ -1314,9 +1314,9 @@ msgid "The remote core sent inconsistent data for \"%s\" (part status %d, expect
 msgstr ""
 
 #: src/amule-remote-gui.cpp src/BaseClient.cpp src/ClientDetailDialog.cpp
-#: src/DataToText.cpp src/DownloadListCtrl.cpp src/ExternalConn.cpp
-#: src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp src/HTTPDownload.cpp
-#: src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
+#: src/ClientNameCellDrawing.cpp src/DataToText.cpp src/DownloadListCtrl.cpp
+#: src/ExternalConn.cpp src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp
+#: src/HTTPDownload.cpp src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
 #: src/ServerListCtrl.cpp src/Statistics.cpp
 msgid "Unknown"
 msgstr ""
@@ -1636,7 +1636,8 @@ msgstr ""
 msgid "Name"
 msgstr ""
 
-#: src/ClientHistoryListCtrl.cpp src/ClientsListCtrl.cpp
+#: src/ClientHistoryListCtrl.cpp src/ClientNameCellDrawing.cpp
+#: src/ClientsListCtrl.cpp
 msgid "Software"
 msgstr ""
 
@@ -1687,6 +1688,19 @@ msgstr ""
 msgid "Online now"
 msgstr ""
 
+#: src/ClientNameCellDrawing.cpp src/GenericClientListCtrl.cpp
+msgid "Asked for another file"
+msgstr ""
+
+#: src/ClientNameCellDrawing.cpp src/DownloadListCtrl.cpp src/muuli_wdr.cpp
+#: src/PartFile.cpp src/SearchListCtrl.cpp
+msgid "Status"
+msgstr ""
+
+#: src/ClientNameCellDrawing.cpp
+msgid "On your friend list"
+msgstr ""
+
 #: src/ClientNameCellDrawing.cpp src/ClientRef.cpp
 msgid "Verified - OK"
 msgstr ""
@@ -1710,6 +1724,10 @@ msgstr ""
 
 #: src/ClientNameCellDrawing.cpp
 msgid "Moves up faster in our upload queue"
+msgstr ""
+
+#: src/ClientNameCellDrawing.cpp
+msgid "Country"
 msgstr ""
 
 #: src/ClientNameCellDrawing.cpp
@@ -2280,11 +2298,6 @@ msgstr ""
 #: src/DownloadListCtrl.cpp src/muuli_wdr.cpp src/ServerListCtrl.cpp
 #: src/SharedFilesCtrl.cpp
 msgid "Priority"
-msgstr ""
-
-#: src/DownloadListCtrl.cpp src/muuli_wdr.cpp src/PartFile.cpp
-#: src/SearchListCtrl.cpp
-msgid "Status"
 msgstr ""
 
 #: src/DownloadListCtrl.cpp
@@ -3527,10 +3540,6 @@ msgstr ""
 #: src/GenericClientListCtrl.cpp
 #, c-format
 msgid "On Queue: %u (%i)"
-msgstr ""
-
-#: src/GenericClientListCtrl.cpp
-msgid "Asked for another file"
 msgstr ""
 
 #: src/GenericClientListCtrl.cpp

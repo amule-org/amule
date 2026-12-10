@@ -150,6 +150,9 @@ void FillHistoryNameCell(ClientHistoryRow &row)
 	row.identityKnown = row.hasMeta;
 	row.nameCell.knownSoftware = row.hasMeta;
 	row.nameCell.clientSoft = row.clientSoft;
+	if (row.hasMeta) {
+		row.nameCell.software = FormatClientSoftware(row.clientSoft, row.modVersion, row.version);
+	}
 	row.nameCell.obfuscation = row.obfuscation;
 #ifdef GEOIP_GUI
 	// Same call the live lists make: amulegui takes the code the core resolved from the last

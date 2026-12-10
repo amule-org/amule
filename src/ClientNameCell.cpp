@@ -51,6 +51,7 @@ ClientNameCell MakeClientNameCell(const CUpDownClient *client, bool a4af)
 	cell.name = client->GetUserName();
 	cell.downloadState = static_cast<uint8>(client->GetDownloadState());
 	cell.clientSoft = static_cast<uint8>(client->GetClientSoft());
+	cell.software = client->GetClientVerString();
 	cell.obfuscation = static_cast<uint8>(client->GetObfuscationStatus());
 	cell.a4af = a4af;
 	cell.remoteQueueFull = client->IsRemoteQueueFull();

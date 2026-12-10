@@ -129,8 +129,11 @@ it has no 3x PNG. Lphant's 32px frame is a different drawing on an opaque
 background, so its larger densities repeat the 16px pixels. The camel is the
 splash screen's `g793` group, cropped to viewBox `99 87 94 94` and rendered with
 librsvg at 32 and 48px. A 16px render loses its eye, so `client_mldonkey.png` is
-drawn by hand from that render and is the editable original. None of these
-icons has an SVG twin, which would replace every PNG density.
+drawn by hand from that render and is the editable original. Its dark brown and
+red edges vanish on a dark list, so every density has a light outline: an SVG
+filter grows the silhouette at 32 and 48px, and the 16px PNG has a one-pixel
+border at 80% white. None of these icons has an SVG twin, which would replace
+every PNG density.
 
 `client_amule.svg` and `client_xmule.svg` are adem4ik's artwork contributed in
 [aMule issue #1666](https://github.com/amule-org/amule/issues/1666), from
@@ -143,10 +146,16 @@ eDonkey2000 client was closed source, so no freely licensed version of its logo
 exists.
 
 The badges drawn beside the client icon are aMule's own artwork, drawn on a
-10px grid for this purpose: `client_secident` (green check), `client_badguy`
+16px grid for this purpose: `client_secident` (green check), `client_badguy`
 (red X), `client_encryption` (lock) and `client_creditsyellow` (star). Their
-10px PNG twins are rendered with librsvg. The lock is drawn in `#212529` and
+16px PNG twins are rendered with librsvg. The lock is drawn in `#212529` and
 recoloured at runtime to the row's text colour.
+
+Every icon of the Name cell fills its 16px box, so none looks smaller than its
+neighbours. The state icons (`client_green`, `client_red`, `client_yellow`,
+`client_grey`, `client_white`), `client_friend` and `client_unknown` have their
+`viewBox` cropped to the art for this, and their PNG twins are rendered with
+librsvg.
 
 The lists draw client icons from `wxBitmapBundle`s at their own DPI, and the
 file lists' rating icons use the same bundles. A PNG-only icon serves the

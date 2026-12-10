@@ -44,7 +44,7 @@ CClientsListCtrl::CClientsListCtrl(
 {
 	const int colFlags = wxDATAVIEW_COL_RESIZABLE | wxDATAVIEW_COL_SORTABLE;
 	// Sorts and compares on the plain name text.
-	AddNameColumn(_("Name"), COLUMN_CLIENTS_NAME, "N", 230, colFlags);
+	AddNameColumn(_("Name"), COLUMN_CLIENTS_NAME, "N", 250, colFlags);
 	AddTextColumn(_("Software"), COLUMN_CLIENTS_SOFTWARE, "S", 110, wxALIGN_LEFT, colFlags);
 	AddTextColumn(_("Version"), COLUMN_CLIENTS_VERSION, "V", 90, wxALIGN_LEFT, colFlags);
 	AddTextColumn(_("IP Address"), COLUMN_CLIENTS_ADDRESS, "I", 140, wxALIGN_LEFT, colFlags);

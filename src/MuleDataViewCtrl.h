@@ -26,6 +26,7 @@
 #define MULEDATAVIEWCTRL_H
 
 #include <wx/dataview.h>
+#include <wx/utils.h> // Needed for wxGetMousePosition
 
 #include "ListColumnStore.h" // Needed for CListColumnStore, IColumnWidthProvider, COL_SIZE_MIN
 #include "Types.h"           // Needed for uint64
@@ -166,6 +167,9 @@ protected:
 
 	//! Shows GetCellToolTip() for the cell under the pointer.
 	void EnableCellToolTips();
+
+	//! The pointer in this control's client coordinates, as HitTest() takes them. Virtual for tests.
+	virtual wxPoint GetPointerPosition() const { return ScreenToClient(wxGetMousePosition()); }
 
 	//! Re-reads a shown cell tooltip, since rows move under a still pointer. Run on idle.
 	void RecheckCellToolTip();
@@ -368,10 +372,10 @@ private:
 	//! Use requested restore widths while notifying and saving, before native layout catches up.
 	bool m_useCachedColumnWidths = false;
 
-	//! Sets the tooltip for the cell at `pos`, in GetMainWindow() coordinates.
+	//! Sets the tooltip for the cell at `pos`, in client coordinates.
 	void UpdateCellToolTip(const wxPoint &pos);
 
-	//! Where the pointer last moved inside GetMainWindow(), while cell tooltips are on.
+	//! Where the pointer last moved over the rows, in client coordinates, while cell tooltips are on.
 	std::optional<wxPoint> m_toolTipPos;
 
 	//! Last-seen widths, for detecting a drag-resize (no portable event).
