@@ -40,6 +40,7 @@
 #include "OtherFunctions.h"
 #include "kademlia/kademlia/Prefs.h"
 #include "ClientList.h"
+#include "PeerAddressing.h"
 #include "Preferences.h"
 #include "UdpObfuscationPolicy.h"
 #include "UdpThrottleCharge.h"
@@ -228,6 +229,19 @@ bool CMuleUDPSocket::GetIPv4PacketAddress(
 	}
 	AddDebugLogLineN(
 		logType, "Ignoring " + packetKind + " UDP packet from " + wxString(address.ToString()));
+	return false;
+}
+
+bool CMuleUDPSocket::GetUsableIPv6PacketAddress(
+	const CNetworkAddress &address, DebugType logType, const wxString &packetKind) const
+{
+	if (address.IsIPv6() && !address.IsIPv4Mapped() &&
+		PeerAddressing::SupportsEd2kUdpObfuscation(address)) {
+		return true;
+	}
+	AddDebugLogLineN(logType,
+		"Ignoring " + packetKind + " UDP packet from " + wxString(address.ToString()) +
+			": not a global unicast IPv6 source");
 	return false;
 }
 

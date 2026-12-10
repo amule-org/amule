@@ -903,30 +903,53 @@ void CClientUDPSocket::OnPacketReceived(
 {
 	wxCHECK_RET(length >= 2, "Invalid packet.");
 
-	// Legacy encrypted/Kad packet handlers remain IPv4-only; keep the family boundary explicit.
-	uint32 ip;
-	if (!GetIPv4PacketAddress(address, ip, logClientUDP, "client")) {
+	// Ingress already unmaps a v4-mapped source, so an IPv6 one here is native. IPv4 keeps its
+	// legacy handlers, all keyed on a 32-bit address. A global unicast IPv6 source is decrypted with
+	// the 35-byte ed2k key and reaches only the ed2k client opcodes; every IPv4-only branch below
+	// refuses it explicitly, so a 0 is never standing in for an IPv6 peer.
+	const CNetworkAddress source = address.Unmapped();
+	const bool ipv6Source = source.IsIPv6();
+	uint32 ip = 0;
+	if (ipv6Source) {
+		if (!GetUsableIPv6PacketAddress(source, logClientUDP, "client")) {
+			return;
+		}
+	} else if (!GetIPv4PacketAddress(address, ip, logClientUDP, "client")) {
 		return;
 	}
 
 #ifdef ENABLE_NAT_TRAVERSAL
-	if (TryProcessServerWayNatCallback(ip, buffer, length)) {
-		return;
-	}
+	if (ipv6Source) {
+		AddDebugLogLineN(logClientUDP,
+			"Client UDP socket: not probing server-way or foreign NAT callbacks for IPv6 "
+			"source " +
+				wxString(source.ToString()) + " (IPv4 only)");
+	} else {
+		if (TryProcessServerWayNatCallback(ip, buffer, length)) {
+			return;
+		}
 #ifdef AMULE_NAT_TRAVERSAL
-	if (TryProcessForeignNatCallback(ip, buffer, length)) {
-		return;
-	}
+		if (TryProcessForeignNatCallback(ip, buffer, length)) {
+			return;
+		}
 #endif
+	}
 #endif
 
 	uint8_t *decryptedBuffer;
 	uint32_t receiverVerifyKey;
 	uint32_t senderVerifyKey;
-	int packetLen = CEncryptedDatagramSocket::DecryptReceivedClient(
-		buffer, length, &decryptedBuffer, ip, &receiverVerifyKey, &senderVerifyKey);
+	int packetLen;
+	if (ipv6Source) {
+		packetLen = CEncryptedDatagramSocket::DecryptReceivedClient(
+			buffer, length, &decryptedBuffer, source, &receiverVerifyKey, &senderVerifyKey);
+	} else {
+		packetLen = CEncryptedDatagramSocket::DecryptReceivedClient(
+			buffer, length, &decryptedBuffer, ip, &receiverVerifyKey, &senderVerifyKey);
+	}
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
-	if (NatSourceEcho::FailedEveryKey(buffer[0], length, decryptedBuffer != buffer)) {
+	// The named-key retry is the NAT-T path and stays on the 32-bit key IP.
+	if (!ipv6Source && NatSourceEcho::FailedEveryKey(buffer[0], length, decryptedBuffer != buffer)) {
 		packetLen = DecryptWithNamedKeyIP(
 			ip, buffer, length, &decryptedBuffer, &receiverVerifyKey, &senderVerifyKey);
 	}
@@ -942,6 +965,15 @@ void CClientUDPSocket::OnPacketReceived(
 				// Needs protocol + opcode before any payload; a 1-byte packet would
 				// make packetLen - 2 underflow to a huge length.
 				if (packetLen >= 2) {
+					if (ipv6Source) {
+						ProcessIPv6Packet(decryptedBuffer + 2,
+							packetLen - 2,
+							opcode,
+							source,
+							port,
+							decryptedBuffer != buffer);
+						break;
+					}
 					ProcessPacket(decryptedBuffer + 2,
 						packetLen - 2,
 						opcode,
@@ -954,6 +986,12 @@ void CClientUDPSocket::OnPacketReceived(
 				break;
 
 			case OP_KADEMLIAHEADER:
+				if (ipv6Source) {
+					AddDebugLogLineN(logClientUDP,
+						"Client UDP socket: rejected Kad packet from IPv6 source " +
+							wxString(source.ToString()) + " (Kad is IPv4 only)");
+					break;
+				}
 				theStats::AddDownOverheadKad(length);
 				if (packetLen >= 2) {
 					Kademlia::CKademlia::ProcessPacket(decryptedBuffer,
@@ -969,6 +1007,13 @@ void CClientUDPSocket::OnPacketReceived(
 				break;
 
 			case OP_KADEMLIAPACKEDPROT:
+				if (ipv6Source) {
+					AddDebugLogLineN(logClientUDP,
+						"Client UDP socket: rejected compressed Kad packet from IPv6 "
+						"source " +
+							wxString(source.ToString()) + " (Kad is IPv4 only)");
+					break;
+				}
 				theStats::AddDownOverheadKad(length);
 				if (packetLen >= 2) {
 					uint32_t newSize = packetLen * 10 + 300; // Should be enough...
@@ -1001,6 +1046,12 @@ void CClientUDPSocket::OnPacketReceived(
 				break;
 
 			case OP_UDPRESERVEDPROT2:
+				if (ipv6Source) {
+					AddDebugLogLineN(logClientUDP,
+						"Client UDP socket: rejected NAT-T frame from IPv6 source " +
+							wxString(source.ToString()) + " (IPv4 only for now)");
+					break;
+				}
 				// eMuleAI NAT traversal. Not an eD2k opcode: the byte after the
 				// protocol byte is a frame type, so it is dispatched here rather
 				// than through ProcessPacket(), whose second argument is an opcode.
@@ -1031,7 +1082,14 @@ void CClientUDPSocket::OnPacketReceived(
 
 			default:
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
-				MaybeSendSourceEcho(ip, port, protocol, length, decryptedBuffer != buffer);
+				if (ipv6Source) {
+					AddDebugLogLineN(logClientUDP,
+						"Client UDP socket: no source echo for IPv6 source " +
+							wxString(source.ToString()) + " (IPv4 only)");
+				} else {
+					MaybeSendSourceEcho(
+						ip, port, protocol, length, decryptedBuffer != buffer);
+				}
 #endif
 				AddDebugLogLineN(logClientUDP,
 					CFormat("Unknown opcode on received packet: 0x%x") % protocol);
@@ -2563,6 +2621,67 @@ void CClientUDPSocket::HandleHolePunch(uint32 host, uint16 port)
 	}
 }
 #endif
+
+void CClientUDPSocket::ProcessIPv6Packet([[maybe_unused]] uint8_t *packet,
+	int16 size,
+	int8 opcode,
+	const CNetworkAddress &source,
+	uint16 port,
+	[[maybe_unused]] bool obfuscated)
+{
+	wxString peer = wxString(source.ToString());
+	peer << wxT(":") << static_cast<unsigned>(port);
+	switch (opcode) {
+	case OP_REASKFILEPING: {
+		AddDebugLogLineN(
+			logClientUDP, "Client UDP socket: OP_REASKFILEPING from IPv6 source " + peer);
+		theStats::AddDownOverheadFileRequest(size);
+		if (size < 16) {
+			AddDebugLogLineN(logClientUDP,
+				CFormat("Client UDP socket: rejected short OP_REASKFILEPING (%u bytes) from "
+					"%s") %
+					static_cast<unsigned>(size) % peer);
+			break;
+		}
+		// Found by CNetworkAddress, so an IPv6 requester can never match a client whose IPv4 is 0.
+		// The answer (OP_REASKACK, OP_FILENOTFOUND, OP_QUEUEFULL) is addressed by a 32-bit host and
+		// the send path does not carry an IPv6 destination yet, so the reask is neither counted
+		// against the requester nor answered: it would otherwise be charged an ask it was never
+		// told the result of.
+		bool multipleUnknown = false;
+		const CUpDownClient *known =
+			theApp->uploadqueue->GetWaitingClientByIP_UDP(source, port, true, &multipleUnknown);
+		AddDebugLogLineN(logClientUDP,
+			CFormat("Client UDP socket: OP_REASKFILEPING from IPv6 %s: %s, no reply until the "
+				"IPv6 "
+				"send path exists") %
+				peer %
+				wxString(known != nullptr ? wxT("queued client") : wxT("unknown client")));
+		break;
+	}
+	case OP_QUEUEFULL:
+	case OP_REASKACK:
+	case OP_FILENOTFOUND:
+		theStats::AddDownOverheadFileRequest(size);
+		// The download queue finds the asking source by a 32-bit host; with an IPv6 peer that is a
+		// 0, which matches a source whose IPv4 is 0. Rejected rather than operated on.
+		AddDebugLogLineN(logClientUDP,
+			CFormat("Client UDP socket: rejected opcode 0x%02x from IPv6 source %s: the download "
+				"queue is matched by a 32-bit address") %
+				static_cast<unsigned>(static_cast<uint8_t>(opcode)) % peer);
+		break;
+	default:
+		// OP_NATT_SOURCE_ECHO, OP_HOLEPUNCH, OP_NATT_ENDPOINT_HINT, OP_REASKCALLBACKUDP and
+		// OP_DIRECTCALLBACKREQ among them: all keyed or answered by a 32-bit address.
+		theStats::AddDownOverheadOther(size);
+		AddDebugLogLineN(logClientUDP,
+			CFormat("Client UDP socket: rejected opcode 0x%02x from IPv6 source %s: NAT-T, relay "
+				"and "
+				"callback opcodes are IPv4 only") %
+				static_cast<unsigned>(static_cast<uint8_t>(opcode)) % peer);
+		break;
+	}
+}
 
 void CClientUDPSocket::ProcessPacket(
 	uint8_t *packet, int16 size, int8 opcode, uint32 host, uint16 port, [[maybe_unused]] bool obfuscated)

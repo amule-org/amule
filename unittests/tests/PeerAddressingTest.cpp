@@ -544,20 +544,28 @@ TEST(PeerAddressing, DatagramRoutingTable)
 	}
 }
 
-TEST(PeerAddressing, Ed2kUdpObfuscationNeedsAThirtyTwoBitPeer)
+TEST(PeerAddressing, Ed2kUdpObfuscationNeedsAPeerWithAKey)
 {
-	// The ed2k UDP obfuscation key is MD5 over our user hash, a 32-bit address and a magic byte
-	// (EncryptedDatagramSocket.cpp). There is no IPv6 input to that key in the protocol, so an
-	// obfuscated ed2k datagram from a native IPv6 peer cannot be decrypted -- by anyone, not
-	// just by this build. The boundary is reported rather than papered over with a zero, which
-	// would derive a wrong key and read the packet as junk without saying why.
+	// The ed2k UDP key is MD5 over our user hash, the sender's address, a magic byte and a random
+	// pair (EncryptedDatagramSocket.cpp). IPv4 keys on 32 bits and a global unicast IPv6 source on
+	// the 16 address bytes (35-byte layout). A source no sender could have keyed on -- link-local,
+	// loopback, unique-local, documentation, scoped -- yields no key, and is reported rather than
+	// papered over with a zero, which would derive a wrong key and read the packet as junk without
+	// saying why.
 	ASSERT_TRUE(SupportsEd2kUdpObfuscation(CNetworkAddress::FromString("192.0.2.1")));
 	ASSERT_TRUE(SupportsEd2kUdpObfuscation(CNetworkAddress::FromString("::ffff:192.0.2.1")));
+	ASSERT_TRUE(SupportsEd2kUdpObfuscation(CNetworkAddress::FromString("2606:4700::1111")));
+	ASSERT_FALSE(SupportsEd2kUdpObfuscation(CNetworkAddress::FromString("2606:4700::1111%2")));
 	ASSERT_FALSE(SupportsEd2kUdpObfuscation(CNetworkAddress::FromString("2001:db8::1")));
+	ASSERT_FALSE(SupportsEd2kUdpObfuscation(CNetworkAddress::FromString("fe80::1")));
+	ASSERT_FALSE(SupportsEd2kUdpObfuscation(CNetworkAddress::FromString("::1")));
+	ASSERT_FALSE(SupportsEd2kUdpObfuscation(CNetworkAddress::FromString("fd00::1")));
 	ASSERT_FALSE(SupportsEd2kUdpObfuscation(CNetworkAddress::Absent()));
 	// The zero the key derivation must never see, in both spellings.
 	ASSERT_FALSE(SupportsEd2kUdpObfuscation(CNetworkAddress::FromString("0.0.0.0")));
 	ASSERT_FALSE(SupportsEd2kUdpObfuscation(CNetworkAddress::FromString("::ffff:0.0.0.0")));
+	// It is not a 32-bit wire form: a global IPv6 peer still cannot be named in an ed2k field.
+	ASSERT_FALSE(HasEd2kWireForm(CNetworkAddress::FromString("2606:4700::1111")));
 }
 
 // Rate-limit scope

@@ -1383,6 +1383,35 @@ target_link_libraries (PeerAddressingTest
 	${Boost_LIBRARIES}
 )
 
+# The ed2k UDP key a receiver derives from the datagram source. The decrypt itself needs the
+# application, so this pins the key layouts it calls into and round-trips them through the
+# production RC4 buffer and MD5.
+add_executable (EncryptedDatagramSocketTest
+	EncryptedDatagramSocketTest.cpp
+	${CMAKE_SOURCE_DIR}/src/NetworkAddress.cpp
+	${CMAKE_SOURCE_DIR}/src/RC4Encrypt.cpp
+	${CMAKE_SOURCE_DIR}/src/MemFile.cpp
+	${CMAKE_SOURCE_DIR}/src/SafeFile.cpp
+	${CMAKE_SOURCE_DIR}/src/Tag.cpp
+)
+
+add_test (NAME EncryptedDatagramSocketTest
+	COMMAND EncryptedDatagramSocketTest
+)
+
+target_include_directories (EncryptedDatagramSocketTest
+	PRIVATE ${CMAKE_BINARY_DIR}
+	PRIVATE ${CMAKE_SOURCE_DIR}/src
+	PRIVATE ${CMAKE_SOURCE_DIR}/src/include
+)
+
+target_link_libraries (EncryptedDatagramSocketTest
+	muleunit
+	mulecommon
+	CRYPTOPP::CRYPTOPP
+	${Boost_LIBRARIES}
+)
+
 # How a client is contacted, decided without the application.
 add_executable (ContactDialPolicyTest
 	ContactDialPolicyTest.cpp

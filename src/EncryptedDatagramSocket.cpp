@@ -66,6 +66,7 @@
 #include "EncryptedDatagramSocket.h"
 #include "amule.h"
 #include "Logger.h"
+#include "PeerAddressing.h"
 #include "Preferences.h"
 #include "RC4Encrypt.h"
 #include "./kademlia/kademlia/Prefs.h"
@@ -73,6 +74,8 @@
 #include "RandomFunctions.h"
 #include "Statistics.h"
 #include "UdpObfuscationPolicy.h" // Needed for ClientUdpKeyIP
+
+#include <array>
 
 #include <protocol/Protocols.h>
 #include <common/MD5Sum.h>
@@ -82,6 +85,7 @@
 
 #define CRYPT_HEADER_WITHOUTPADDING 8
 #define MAGICVALUE_UDP 91
+static_assert(MAGICVALUE_UDP == PeerAddressing::kEd2kUdpKeyMagic, "ed2k UDP key magic out of sync");
 #define MAGICVALUE_UDP_SYNC_CLIENT 0x395F2EC1
 #define MAGICVALUE_UDP_SYNC_SERVER 0x13EF24D5
 #define MAGICVALUE_UDP_SERVERCLIENT 0xA5
@@ -102,6 +106,38 @@ int CEncryptedDatagramSocket::DecryptReceivedClient(uint8_t *bufIn,
 	int bufLen,
 	uint8_t **bufOut,
 	uint32_t ip,
+	uint32_t *receiverVerifyKey,
+	uint32_t *senderVerifyKey,
+	bool ed2kKeyOnly)
+{
+	return DecryptReceivedClientImpl(
+		bufIn, bufLen, bufOut, ip, nullptr, receiverVerifyKey, senderVerifyKey, ed2kKeyOnly);
+}
+
+int CEncryptedDatagramSocket::DecryptReceivedClient(uint8_t *bufIn,
+	int bufLen,
+	uint8_t **bufOut,
+	const CNetworkAddress &source,
+	uint32_t *receiverVerifyKey,
+	uint32_t *senderVerifyKey,
+	bool ed2kKeyOnly)
+{
+	// A mapped IPv4 source keys on its IPv4: it must never take the 35-byte layout.
+	const CNetworkAddress peer = source.Unmapped();
+	uint32_t ip = 0;
+	if (peer.ToIPv4NetworkOrder(ip)) {
+		return DecryptReceivedClientImpl(
+			bufIn, bufLen, bufOut, ip, nullptr, receiverVerifyKey, senderVerifyKey, ed2kKeyOnly);
+	}
+	return DecryptReceivedClientImpl(
+		bufIn, bufLen, bufOut, 0, &peer, receiverVerifyKey, senderVerifyKey, ed2kKeyOnly);
+}
+
+int CEncryptedDatagramSocket::DecryptReceivedClientImpl(uint8_t *bufIn,
+	int bufLen,
+	uint8_t **bufOut,
+	uint32_t ip,
+	const CNetworkAddress *ipv6Source,
 	uint32_t *receiverVerifyKey,
 	uint32_t *senderVerifyKey,
 	bool ed2kKeyOnly)
@@ -132,6 +168,16 @@ int CEncryptedDatagramSocket::DecryptReceivedClient(uint8_t *bufIn,
 	default:;
 	}
 
+	// IPv6 has the 35-byte ed2k key and nothing else: the key is derived once, from the datagram
+	// source, and a source no sender could have keyed on yields none, so the datagram is left as
+	// received rather than decoded with a key made of nothing.
+	std::array<uint8_t, PeerAddressing::kEd2kUdpKeyIPv6Size> ipv6KeyData{};
+	if (ipv6Source != nullptr &&
+		!PeerAddressing::BuildEd2kUdpKeyDataIPv6(
+			thePrefs::GetUserHash().GetHash(), *ipv6Source, bufIn + 1, ipv6KeyData)) {
+		return result;
+	}
+
 	// might be an encrypted packet, try to decrypt
 	CRC4EncryptableBuffer receivebuffer;
 	uint32_t value = 0;
@@ -139,7 +185,7 @@ int CEncryptedDatagramSocket::DecryptReceivedClient(uint8_t *bufIn,
 	// indicator since old clients have it set random see the header for marker bits explanation
 	uint8_t currentTry = ((bufIn[0] & 0x03) == 3) ? 1 : (bufIn[0] & 0x03);
 	uint8_t tries;
-	if (ed2kKeyOnly || Kademlia::CKademlia::GetPrefs() == nullptr) {
+	if (ed2kKeyOnly || ipv6Source != nullptr || Kademlia::CKademlia::GetPrefs() == nullptr) {
 		// asked for, or kad never run: no point in checking anything except for ed2k encryption
 		tries = 1;
 		currentTry = 1;
@@ -165,12 +211,14 @@ int CEncryptedDatagramSocket::DecryptReceivedClient(uint8_t *bufIn,
 		} else if (currentTry == 1) {
 			// ed2k packet
 			kad = false;
-			uint8_t keyData[23];
-			md4cpy(keyData, thePrefs::GetUserHash().GetHash());
-			keyData[20] = MAGICVALUE_UDP;
-			PokeUInt32(keyData + 16, ip);
-			memcpy(keyData + 21, bufIn + 1, 2); // random key part sent from remote client
-			md5.Calculate(keyData, sizeof(keyData));
+			if (ipv6Source != nullptr) {
+				md5.Calculate(ipv6KeyData.data(), ipv6KeyData.size());
+			} else {
+				// random key part sent from remote client
+				const auto keyData = PeerAddressing::BuildEd2kUdpKeyDataIPv4(
+					thePrefs::GetUserHash().GetHash(), ip, bufIn + 1);
+				md5.Calculate(keyData.data(), keyData.size());
+			}
 		} else if (currentTry == 2) {
 			// kad packet with ReceiverKey as key
 			kad = true;

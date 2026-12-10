@@ -434,6 +434,14 @@ private:
 		const CNetworkAddress &address, uint16 port, uint8_t *buffer, size_t length) override;
 	void ProcessPacket(
 		uint8_t *packet, int16 size, int8 opcode, uint32 host, uint16 port, bool obfuscated);
+	//! The ed2k client opcodes under OP_EMULEPROT for a global unicast IPv6 source. Opcodes whose
+	//! handling or answer needs a 32-bit host are refused with a log, never run on a 0.
+	void ProcessIPv6Packet(uint8_t *packet,
+		int16 size,
+		int8 opcode,
+		const CNetworkAddress &source,
+		uint16 port,
+		bool obfuscated);
 	DirectNatT::SServedStats m_directServedStats;
 	DirectNatT::SRequestedStats m_directRequestedStats;
 #ifdef ENABLE_NAT_TRAVERSAL

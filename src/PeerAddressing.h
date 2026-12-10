@@ -30,6 +30,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 
 /**
  * What identifies a peer, once a peer can be IPv6.
@@ -49,7 +50,7 @@
  *  - **Rate limiting.** A budget is per *subscriber*, which under IPv6 is not per address.
  *    Aggregating is the point here, and the amount of aggregation is a decision, not a detail.
  *  - **Routing an inbound datagram.** Some subsystems cannot represent an IPv6 peer at all --
- *    Kad by design, ed2k UDP obfuscation by protocol. Those boundaries are reported, never
+ *    Kad by design, the 32-bit ed2k wire fields by protocol. Those boundaries are reported, never
  *    crossed with a fabricated address.
  *
  * Nothing here fabricates an address. Every function that cannot answer for an address says so;
@@ -165,37 +166,96 @@ inline bool HasEd2kWireForm(const CNetworkAddress &address) noexcept
 /**
  * Whether an inbound ed2k UDP datagram from this peer can be de-obfuscated.
  *
- * This build's key is MD5 over 23 bytes -- user hash, a 32-bit address, MAGICVALUE_UDP, a random
- * pair -- see CEncryptedDatagramSocket::DecryptReceivedClient(), where the receiver derives it from
- * the sender's address, and EncryptSendClient() at the keyData[23] block, where the sender derives
- * it from its own public IPv4. There is no IPv6 input to that layout, so a native IPv6 peer has no
- * address to feed it and this build cannot obfuscate with one.
+ * The key is MD5 over the receiver's user hash, the sender's address, MAGICVALUE_UDP and a random
+ * pair, and which layout is used is chosen from the source family, never negotiated:
  *
- * That is a limit of what is implemented here, not of the protocol. emule-qt's ipv6-spec.md 3.4
- * defines a second layout for exactly this case -- 35 bytes, the same fields with the 16 IPv6 bytes
- * in network order in place of the 4 -- chosen from the source family rather than negotiated, which
- * leaves IPv4 bit-identical. It cannot be probed for: both layouts are valid key material, so a
- * wrong guess decrypts garbage that fails the magic-value check, indistinguishable from a peer that
- * did not obfuscate at all.
+ *  - IPv4: 23 bytes. <user hash 16><IPv4 4><magic 1><random 2>. The IPv4 field is a uint32 written
+ *    in little-endian byte order (PokeUInt32), a historical quirk that breaks every existing IPv4
+ *    peer if it is "corrected".
+ *  - IPv6: 35 bytes. <user hash 16><IPv6 16><magic 1><random 2>, the 16 address bytes in network
+ *    order. This is emule-qt's ipv6-spec.md 3.4 layout and leaves IPv4 bit-identical. The magic
+ *    byte sits at offset 32, not 20, because it follows the address. eMuleAI v1.6 writes it at 20
+ *    and then copies the 16 address bytes over 16 to 31 (EncryptedDatagramSocket.cpp:227 and :338),
+ *    so the magic is clobbered and byte 32 is never written at all, putting a byte of stack in the
+ *    key: that end cannot reproduce its own key, let alone agree with a conforming one.
  *
- * Two traps in that layout. The magic byte sits at offset 32, not 20, because it follows the
- * address. eMuleAI v1.6 writes it at 20 and then copies the 16 address bytes over 16 to 31
- * (EncryptedDatagramSocket.cpp:227 and :338), so the magic is clobbered and byte 32 is never
- * written at all, putting a byte of stack in the key: that end cannot reproduce its own key, let
- * alone agree with a conforming one. And the IPv4 field is a host-order uint32 written in native
- * byte order, a historical quirk that breaks every existing IPv4 peer if it is "corrected".
+ * Decryption implements both: CEncryptedDatagramSocket::DecryptReceivedClient() takes the source
+ * address, keys it with the layout of its family, and for IPv6 tries only the ed2k key -- Kad is
+ * IPv4 by design. The two layouts cannot be probed for, since both are valid key material and a
+ * wrong guess decrypts garbage that fails the magic-value check, so the family decides.
  *
- * Implementing it depends on ingress normalisation landing first. A mapped IPv4 sender has to
- * become plain IPv4 before this question is asked, or the receiver picks the 35-byte layout for a
- * peer that keyed on 4 bytes and fails silently.
+ * The receiver keys on the datagram source. That is only a key the sender can reproduce when the
+ * source is an address the sender can name for itself, so only a global unicast IPv6 address
+ * qualifies: loopback, link-local, unique-local, documentation, multicast and any scoped address
+ * name nobody the sender could have keyed on, and deriving a key from one would fail the
+ * magic-value check and be handled as junk with nothing recording why. Ingress normalisation has
+ * already turned a mapped IPv4 sender into plain IPv4, and a mapped address is keyed on its IPv4
+ * here too, so the receiver never picks the 35-byte layout for a peer that keyed on 4 bytes.
  *
- * Feeding the current derivation a zero would produce a wrong key, the packet would fail its
- * magic-value check and be handled as junk, and nothing would record why. So the boundary is
- * reported here instead.
+ * This reports what decryption can do. Encrypting towards an IPv6 peer is a separate question the
+ * send path answers.
  */
 inline bool SupportsEd2kUdpObfuscation(const CNetworkAddress &address) noexcept
 {
-	return HasEd2kWireForm(address);
+	if (HasEd2kWireForm(address)) {
+		return true;
+	}
+	return address.IsGloballyRoutableIPv6() && address.GetScopeId() == 0;
+}
+
+//! The ed2k UDP key material: MD5 is taken over exactly these many bytes.
+inline constexpr std::size_t kEd2kUdpKeyIPv4Size = 23;
+inline constexpr std::size_t kEd2kUdpKeyIPv6Size = 35;
+//! MAGICVALUE_UDP, the byte that follows the address in both layouts.
+inline constexpr std::uint8_t kEd2kUdpKeyMagic = 91;
+
+/**
+ * The 23 bytes the ed2k UDP key is derived from for an IPv4 peer: <user hash 16><IPv4 4>
+ * <magic 1><random 2>.
+ *
+ * @param ip The IPv4 in the convention of the datagram's source, written as a little-endian uint32
+ *           exactly as PokeUInt32() does on every host.
+ * @param randomKeyPart The two bytes as they travel in the datagram header (offsets 1 and 2), copied
+ *           raw, never reordered.
+ */
+inline std::array<std::uint8_t, kEd2kUdpKeyIPv4Size> BuildEd2kUdpKeyDataIPv4(
+	const std::uint8_t *userHash, std::uint32_t ip, const std::uint8_t *randomKeyPart) noexcept
+{
+	std::array<std::uint8_t, kEd2kUdpKeyIPv4Size> keyData{};
+	std::memcpy(keyData.data(), userHash, 16);
+	for (std::size_t i = 0; i < 4; ++i) {
+		keyData[16 + i] = static_cast<std::uint8_t>((ip >> (8 * i)) & 0xFF);
+	}
+	keyData[20] = kEd2kUdpKeyMagic;
+	std::memcpy(keyData.data() + 21, randomKeyPart, 2);
+	return keyData;
+}
+
+/**
+ * The 35 bytes the ed2k UDP key is derived from for an IPv6 peer: <user hash 16><IPv6 16>
+ * <magic 1><random 2>, the address in network order. See SupportsEd2kUdpObfuscation().
+ *
+ * @return False, with @p out untouched, unless @p address is a global unicast IPv6 address with no
+ *         interface scope: no key is derived from a link-local, loopback or otherwise unnameable
+ *         source, and a mapped IPv4 never takes this layout.
+ */
+inline bool BuildEd2kUdpKeyDataIPv6(const std::uint8_t *userHash,
+	const CNetworkAddress &address,
+	const std::uint8_t *randomKeyPart,
+	std::array<std::uint8_t, kEd2kUdpKeyIPv6Size> &out) noexcept
+{
+	if (!address.IsGloballyRoutableIPv6() || address.GetScopeId() != 0) {
+		return false;
+	}
+	std::array<std::uint8_t, kEd2kUdpKeyIPv6Size> keyData{};
+	std::memcpy(keyData.data(), userHash, 16);
+	if (!address.ToIPv6Bytes(keyData.data() + 16)) {
+		return false;
+	}
+	keyData[32] = kEd2kUdpKeyMagic;
+	std::memcpy(keyData.data() + 33, randomKeyPart, 2);
+	out = keyData;
+	return true;
 }
 
 /** How far an inbound datagram from a given peer can be routed. */
@@ -219,8 +279,7 @@ struct UdpEndpoint
 /**
  * Classifies an inbound datagram's endpoint for future call sites.
  *
- * This value policy is not wired into production handlers yet. Kad retains its IPv4 conversion
- * boundary; native IPv6 can only select the ed2k route.
+ * Kad retains its IPv4 conversion boundary; native IPv6 can only select the ed2k route.
  *
  * Reject does not distinguish absent from unspecified: the caller holds the address and can say
  * which in its log, exactly as CMuleUDPSocket already does.
@@ -231,7 +290,9 @@ inline EUdpRoute ClassifyUdpPeer(const UdpEndpoint &endpoint) noexcept
 	if (endpoint.port == 0 || address.IsAbsent() || address.IsUnspecified()) {
 		return EUdpRoute::Reject;
 	}
-	return SupportsEd2kUdpObfuscation(address) ? EUdpRoute::Ed2kAndKad : EUdpRoute::Ed2kOnly;
+	// Kad is IPv4 by design, so it is conditioned on the 32-bit wire form itself and not on
+	// SupportsEd2kUdpObfuscation(), which now also accepts a global IPv6 source.
+	return HasEd2kWireForm(address) ? EUdpRoute::Ed2kAndKad : EUdpRoute::Ed2kOnly;
 }
 
 /**

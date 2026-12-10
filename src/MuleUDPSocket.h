@@ -196,6 +196,16 @@ protected:
 		DebugType logType,
 		const wxString &packetKind) const;
 
+	/**
+	 * Whether @a address is an IPv6 source an ed2k client datagram can be keyed on: a global unicast
+	 * address without interface scope (see PeerAddressing::SupportsEd2kUdpObfuscation()). Anything
+	 * else -- link-local, loopback, unique-local, documentation, multicast, absent -- is logged and
+	 * refused, so no key is ever derived from it. An IPv4 address is not an IPv6 source and is
+	 * refused here too: IPv4 goes through GetIPv4PacketAddress().
+	 */
+	bool GetUsableIPv6PacketAddress(
+		const CNetworkAddress &address, DebugType logType, const wxString &packetKind) const;
+
 private:
 	/**
 	 * Sends a packet to the specified address.
