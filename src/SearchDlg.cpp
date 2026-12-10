@@ -140,6 +140,7 @@ CSearchDlg::CSearchDlg(wxWindow *pParent)
 	m_notebook = CastChild(ID_NOTEBOOK, CMuleNotebook);
 	m_notebook->SetPopupHandler(this);
 	Bind(wxEVT_RIGHT_DOWN, &CSearchDlg::OnSearchTabMenu, this);
+	m_notebook->Bind(wxEVT_LEFT_DCLICK, &CSearchDlg::OnSearchTabDoubleClick, this);
 
 	m_notebook->SetCloseIconWidth(SearchModeCloseWidth(m_notebook));
 	m_notebook->AssignImageList(CreateSearchModeImages(m_notebook).release());
@@ -566,6 +567,11 @@ uint64_t CSearchDlg::GetSearchFormSession() const
 #endif
 }
 
+bool CSearchDlg::IsFormSearchTab(const CSearchListCtrl &page) const
+{
+	return page.GetSearchId() && !page.IsBrowse() && !IsRelatedSearchQuery(page.GetSearchTabLabel());
+}
+
 void CSearchDlg::OnSearchTabMenu(wxMouseEvent &event)
 {
 	if (event.GetEventObject() != m_notebook) {
@@ -580,22 +586,34 @@ void CSearchDlg::OnSearchTabMenu(wxMouseEvent &event)
 		return;
 	const wxUIntPtr id = page->GetSearchId();
 	wxMenu menu;
-	if (id && !page->IsBrowse() && !IsRelatedSearchQuery(page->GetSearchTabLabel())) {
+	if (IsFormSearchTab(*page)) {
 		const auto form = GetSearchForm(id);
+		const bool loadable = form && CanLoadSearchForm(*form);
 		auto *load = menu.Append(wxID_ANY, _("Load into search form"));
-		load->Enable(form && CanLoadSearchForm(*form));
+		load->Enable(loadable);
+		auto *repeat = menu.Append(wxID_ANY, _("Repeat search"));
+		// Re-running a search that still runs would only switch to this tab.
+		repeat->Enable(loadable && !IsRunningSearchStatus(GetTabSearchStatus(*page)));
 		const wxWeakRef<CSearchListCtrl> target(page);
 		const uint64_t session = GetSearchFormSession();
+		const auto stillValid = [this, id, target, form, session]() {
+			return target && GetSearchList(id) == target.get() && form &&
+			       session == GetSearchFormSession();
+		};
 		menu.Bind(
 			wxEVT_MENU,
-			[this, id, target, form, session](wxCommandEvent &) {
-				if (!target || GetSearchList(id) != target.get() || !form)
-					return;
-				if (session != GetSearchFormSession())
-					return;
-				LoadSearchForm(id, *form);
+			[this, id, form, stillValid](wxCommandEvent &) {
+				if (stillValid())
+					LoadSearchForm(id, *form);
 			},
 			load->GetId());
+		menu.Bind(
+			wxEVT_MENU,
+			[this, id, target, form, stillValid](wxCommandEvent &) {
+				if (stillValid() && LoadSearchForm(id, *form))
+					StartSearchFromForm(target.get());
+			},
+			repeat->GetId());
 		menu.AppendSeparator();
 	}
 	menu.Append(MP_CLOSE_TAB, _("Close tab"));
@@ -605,18 +623,39 @@ void CSearchDlg::OnSearchTabMenu(wxMouseEvent &event)
 	m_notebook->PopupMenu(&menu);
 }
 
-void CSearchDlg::LoadSearchForm(wxUIntPtr id, const CSearchForm &expected)
+// The same action as "Load into search form", without the menu.
+void CSearchDlg::OnSearchTabDoubleClick(wxMouseEvent &event)
+{
+	const wxPoint position = event.GetPosition();
+	long flags = 0;
+	const int tab = m_notebook->HitTest(position, &flags);
+	// The first click of a double-click on the 'x' already closed that tab.
+	if (tab == wxNOT_FOUND || m_notebook->IsCloseIconHit(position, tab, flags)) {
+		event.Skip();
+		return;
+	}
+	const auto *page = dynamic_cast<const CSearchListCtrl *>(m_notebook->GetPage(tab));
+	if (!page || !IsFormSearchTab(*page)) {
+		event.Skip();
+		return;
+	}
+	const auto form = GetSearchForm(page->GetSearchId());
+	if (form && CanLoadSearchForm(*form))
+		LoadSearchForm(page->GetSearchId(), *form);
+}
+
+bool CSearchDlg::LoadSearchForm(wxUIntPtr id, const CSearchForm &expected)
 {
 	// EC replies can close a tab or replace its cached data while the popup is open.
 	if (!GetSearchList(id))
-		return;
+		return false;
 	const auto form = GetSearchForm(id);
 	if (!form || !CSearchRequest(form->type, form->params)
 			      .SameRequest(CSearchRequest(expected.type, expected.params)))
-		return;
+		return false;
 	const auto choices = GetSearchFormChoices(*form);
 	if (!choices)
-		return;
+		return false;
 	const auto &params = form->params;
 	CastChild(IDC_SEARCHNAME, wxTextEntry)->ChangeValue(params.searchString);
 	CastChild(IDC_EDITSEARCHEXTENSION, wxTextCtrl)->ChangeValue(params.extension);
@@ -644,6 +683,7 @@ void CSearchDlg::LoadSearchForm(wxUIntPtr id, const CSearchForm &expected)
 	wxCommandEvent changed;
 	OnFieldChanged(changed);
 	FindWindow(IDC_SEARCHNAME)->SetFocus();
+	return true;
 }
 
 void CSearchDlg::FixSearchTypes()
@@ -981,23 +1021,10 @@ void CSearchDlg::OnSearchClosing(wxBookCtrlEvent &evt)
 	CScopedFlag closingGuard(m_inSearchClosing);
 	// Zero to avoid results added while destructing.
 	ctrl->ShowResults(0);
-	m_searchProgress.erase(searchID);
-	// The "More"-is-spent memo dies with the tab: a re-run gets a fresh searchID anyway, and
-	// leaving entries behind would grow this set for the life of the session.
-	m_moreExhausted.erase((uint32_t)searchID);
-#ifdef CLIENT_GUI
-	// Remote multi-search: closing a tab stops *and* frees that specific search on the daemon,
-	// leaving other tabs' searches running. On a legacy daemon this degrades to a parameterless
-	// stop of the single search. Skipped when CloseSearchTab is the one driving this --
-	// DeletePage fires this handler synchronously -- since the daemon already discarded this id.
-	if (searchID != m_expiringSearchID) {
-		theApp->searchlist->StopSearchById(searchID, true);
-	}
+	// No daemon stop when CloseSearchTab drives this -- DeletePage fires this handler
+	// synchronously -- since the daemon already discarded this id.
+	ReleaseSearch(searchID, searchID != m_expiringSearchID);
 	m_expiringSearchID = 0;
-#endif
-	// RemoveResults stops this exact search in the monolithic core. The tab's
-	// position says nothing about which search currently owns the eD2k slot.
-	theApp->searchlist->RemoveResults(searchID);
 
 	// Do cleanups if this was the last tab
 	if (m_notebook->GetPageCount() == 1) {
@@ -1069,6 +1096,41 @@ void CSearchDlg::OnSearchAdded(wxUIntPtr searchID, const wxString &name, uint32 
 	}
 }
 
+void CSearchDlg::ReleaseSearch(wxUIntPtr searchID, bool stopOnDaemon)
+{
+	m_searchProgress.erase(searchID);
+	// The "More"-is-spent memo dies with the search: a re-run gets a fresh searchID anyway, and
+	// leaving entries behind would grow this set for the life of the session.
+	m_moreExhausted.erase((uint32_t)searchID);
+#ifdef CLIENT_GUI
+	// Remote multi-search: this stops *and* frees that specific search on the daemon, leaving
+	// other tabs' searches running. On a legacy daemon this degrades to a parameterless stop of
+	// the single search.
+	if (stopOnDaemon) {
+		theApp->searchlist->StopSearchById(searchID, true);
+	}
+#else
+	(void)stopOnDaemon;
+#endif
+	// RemoveResults stops this exact search in the monolithic core. The tab's
+	// position says nothing about which search currently owns the eD2k slot.
+	theApp->searchlist->RemoveResults(searchID);
+}
+
+void CSearchDlg::ReuseTab(CSearchListCtrl &page, const wxString &label, wxUIntPtr searchID, SearchType type)
+{
+	const wxUIntPtr oldID = page.GetSearchId();
+	const int index = m_notebook->FindPage(&page);
+	// The list shows one search id, so the old results leave the view with the old id.
+	page.ShowResults(searchID);
+	m_notebook->SetPageText(index, label);
+	m_notebook->SetPageImage(index, SearchModeImage(type));
+	m_notebook->SetSelection(index);
+	FindWindow(IDC_SEARCHMORE)->Enable(MoreAllowed((uint32_t)searchID));
+	// No tab holds oldID now, so a Search_Removed for it closes nothing.
+	ReleaseSearch(oldID, true);
+}
+
 void CSearchDlg::CloseSearchTab(wxUIntPtr searchID)
 {
 	if (m_inSearchClosing) {
@@ -1106,6 +1168,11 @@ void CSearchDlg::OnSearchPageChanged(wxBookCtrlEvent &WXUNUSED(evt))
 }
 
 void CSearchDlg::OnBnClickedStart(wxCommandEvent &WXUNUSED(evt))
+{
+	StartSearchFromForm(nullptr);
+}
+
+void CSearchDlg::StartSearchFromForm(CSearchListCtrl *reuse)
 {
 	if (!thePrefs::GetNetworkED2K() && !thePrefs::GetNetworkKademlia()) {
 		wxMessageBox(_("It's impossible to search when both eD2k and Kademlia are disabled."),
@@ -1148,8 +1215,24 @@ void CSearchDlg::OnBnClickedStart(wxCommandEvent &WXUNUSED(evt))
 			}
 		}
 
-		StartNewSearch();
+		StartNewSearch(reuse);
 	}
+}
+
+uint32 CSearchDlg::GetTabSearchStatus(const CSearchListCtrl &page) const
+{
+	const wxUIntPtr id = page.GetSearchId();
+#ifdef CLIENT_GUI
+	// An optimistic tab with no reply yet is pending; a restored tab has no running request.
+	const auto progress = m_searchProgress.find(id);
+	if (progress != m_searchProgress.end())
+		return progress->second;
+	return page.GetSearchRequest() ? 0 : 0xffff;
+#else
+	return theApp->searchlist->GetSearchLifecycleStateById(id) == CSearchList::SEARCH_LIFECYCLE_RUNNING
+		       ? theApp->searchlist->GetSearchBarStatusById(id)
+		       : 0xffff;
+#endif
 }
 
 bool CSearchDlg::TryReuseSearch(const CSearchList::CSearchParams &params)
@@ -1161,18 +1244,7 @@ bool CSearchDlg::TryReuseSearch(const CSearchList::CSearchParams &params)
 		CSearchReuseCandidate candidate;
 		if (page) {
 			candidate.request = page->GetSearchRequest();
-#ifdef CLIENT_GUI
-			const auto progress = m_searchProgress.find(page->GetSearchId());
-			if (progress != m_searchProgress.end()) {
-				candidate.progress = progress->second;
-			}
-#else
-			candidate.progress =
-				theApp->searchlist->GetSearchLifecycleStateById(page->GetSearchId()) ==
-						CSearchList::SEARCH_LIFECYCLE_RUNNING
-					? theApp->searchlist->GetSearchBarStatusById(page->GetSearchId())
-					: 0xffff;
-#endif
+			candidate.progress = GetTabSearchStatus(*page);
 		}
 		pages.push_back(candidate);
 	}
@@ -1639,7 +1711,7 @@ CSearchList::CSearchParams CSearchDlg::ReadSearchParams(bool showWarning)
 	return params;
 }
 
-void CSearchDlg::StartNewSearch()
+void CSearchDlg::StartNewSearch(CSearchListCtrl *reuse)
 {
 	auto params = ReadSearchParams(true);
 	if (params.searchString.IsEmpty()) {
@@ -1692,11 +1764,13 @@ void CSearchDlg::StartNewSearch()
 		// unsupported search kind locally before sending it to an older daemon.
 		OnStartRejected(real_id, error);
 	} else {
-		CreateNewTab(((search_type == KadSearch || search_type == AllSearch) ? "!" : "") +
-				     params.searchString + " (0)",
-			real_id,
-			true,
-			search_type);
+		const wxString label = ((search_type == KadSearch || search_type == AllSearch) ? "!" : "") +
+				       params.searchString + " (0)";
+		if (reuse && m_notebook->FindPage(reuse) != wxNOT_FOUND) {
+			ReuseTab(*reuse, label, real_id, search_type);
+		} else {
+			CreateNewTab(label, real_id, true, search_type);
+		}
 		if (CSearchListCtrl *page = GetSearchList(real_id)) {
 			page->SetSearchRequest(request);
 			page->SetSearchTabLabel(params.searchString);

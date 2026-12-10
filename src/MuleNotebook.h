@@ -99,9 +99,9 @@ public:
 	// pixels close, leaving the rest for a mode icon; -1: images never close tabs.
 	void SetCloseIconWidth(int width) { m_closeIconWidth = width; }
 	void SetPageToolTip(size_t page, const wxString &text);
+	bool IsCloseIconHit(const wxPoint &position, int tab, long flags) const;
 
 protected:
-	bool IsCloseIconHit(const wxPoint &position, int tab, long flags) const;
 	void OnMouseLeave(wxMouseEvent &event);
 	/**
 	 * Left or middle mouse button press or release, for closing pages.
