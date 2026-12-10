@@ -427,7 +427,7 @@ msgstr "PARALAJMËRIM: nuk u lidh dot me ndërfaqen e rrjetit '%s' - trafiku mun
 msgid "Your locale has been changed to System Default due to a configuration change. Sorry."
 msgstr "Vendndodhja juaj eshte ndryshuar tek System Default i pershtatur per nje nderrim konfigurimi. Me vjen keq."
 
-#: src/amule.cpp src/CatDialog.cpp src/ServerListCtrl.cpp
+#: src/amule.cpp src/CatDialog.cpp src/muuli_wdr.cpp src/ServerListCtrl.cpp
 msgid "Info"
 msgstr "Informacion"
 
@@ -6757,8 +6757,22 @@ msgid "Force ZLIB compression"
 msgstr "Detyro kompresimin ZLIB"
 
 #: src/muuli_wdr.cpp
-msgid "Enable Verbose Debug-Logging."
-msgstr "Aktivizon logging-un e detajuar te mesazheve te debug-ut."
+msgid "Log level:"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Debug"
+msgstr "Debug"
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Warning"
+msgstr "Aktive"
+
+#: src/muuli_wdr.cpp
+msgid "Error"
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Only to Logfile"
@@ -10950,6 +10964,9 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#~ msgid "Enable Verbose Debug-Logging."
+#~ msgstr "Aktivizon logging-un e detajuar te mesazheve te debug-ut."
 
 #~ msgid "Enable UPnP for router port forwarding"
 #~ msgstr "Aktivizo UPnP për përcjelljen e portave nga ruteri"

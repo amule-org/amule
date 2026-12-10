@@ -428,7 +428,7 @@ msgstr "경고: 네트워크 인터페이스 '%s'에 바인딩할 수 없습니�
 msgid "Your locale has been changed to System Default due to a configuration change. Sorry."
 msgstr "지역정보(로케일)가 설정 변경으로 인해 시스템 기본값으로 변경되었습니다. 죄송합니다."
 
-#: src/amule.cpp src/CatDialog.cpp src/ServerListCtrl.cpp
+#: src/amule.cpp src/CatDialog.cpp src/muuli_wdr.cpp src/ServerListCtrl.cpp
 msgid "Info"
 msgstr "정보"
 
@@ -6753,8 +6753,22 @@ msgid "Force ZLIB compression"
 msgstr "ZLIB 압축 강제 사용"
 
 #: src/muuli_wdr.cpp
-msgid "Enable Verbose Debug-Logging."
-msgstr "상세한 디버그-로깅 활성화"
+msgid "Log level:"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Debug"
+msgstr "디버깅"
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Warning"
+msgstr "동작중"
+
+#: src/muuli_wdr.cpp
+msgid "Error"
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Only to Logfile"
@@ -10947,6 +10961,9 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#~ msgid "Enable Verbose Debug-Logging."
+#~ msgstr "상세한 디버그-로깅 활성화"
 
 #~ msgid "Enable UPnP for router port forwarding"
 #~ msgstr "라우터 포트 포워딩을 위해 UPnP 활성화"

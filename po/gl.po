@@ -443,7 +443,7 @@ msgstr "AVISO: non se puido vincular á interface de rede '%s' - o tráfico pode
 msgid "Your locale has been changed to System Default due to a configuration change. Sorry."
 msgstr "O idioma cambiouse ao predeterminado do sistema debido a un troco na configuración."
 
-#: src/amule.cpp src/CatDialog.cpp src/ServerListCtrl.cpp
+#: src/amule.cpp src/CatDialog.cpp src/muuli_wdr.cpp src/ServerListCtrl.cpp
 msgid "Info"
 msgstr "Información"
 
@@ -6770,8 +6770,22 @@ msgid "Force ZLIB compression"
 msgstr "Forzar a compresión ZLIB"
 
 #: src/muuli_wdr.cpp
-msgid "Enable Verbose Debug-Logging."
-msgstr "Activar Rexistro de Depuración Estendido."
+msgid "Log level:"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Debug"
+msgstr "Depuración"
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Warning"
+msgstr "Executando"
+
+#: src/muuli_wdr.cpp
+msgid "Error"
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Only to Logfile"
@@ -10966,6 +10980,9 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#~ msgid "Enable Verbose Debug-Logging."
+#~ msgstr "Activar Rexistro de Depuración Estendido."
 
 #~ msgid "Enable UPnP for router port forwarding"
 #~ msgstr "Activar UPnP para configurar os portos no encamiñador"

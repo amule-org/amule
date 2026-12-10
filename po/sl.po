@@ -431,7 +431,7 @@ msgstr "OPOZORILO: vezava na omrežni vmesnik »%s« ni uspela - promet lahko za
 msgid "Your locale has been changed to System Default due to a configuration change. Sorry."
 msgstr "Vaše področne nastavitve so bile spremenjene na sistemsko privzete zaradi spremembe v nastavitvah. Oprostite."
 
-#: src/amule.cpp src/CatDialog.cpp src/ServerListCtrl.cpp
+#: src/amule.cpp src/CatDialog.cpp src/muuli_wdr.cpp src/ServerListCtrl.cpp
 msgid "Info"
 msgstr "Podatki"
 
@@ -6804,8 +6804,22 @@ msgid "Force ZLIB compression"
 msgstr "Vsili stiskanje ZLIB"
 
 #: src/muuli_wdr.cpp
-msgid "Enable Verbose Debug-Logging."
-msgstr "Omogoči podrobno beleženje za razhroščevanje."
+msgid "Log level:"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Debug"
+msgstr "Razhroščevanje"
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Warning"
+msgstr "Teče"
+
+#: src/muuli_wdr.cpp
+msgid "Error"
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Only to Logfile"
@@ -11057,6 +11071,9 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#~ msgid "Enable Verbose Debug-Logging."
+#~ msgstr "Omogoči podrobno beleženje za razhroščevanje."
 
 #~ msgid "Enable UPnP for router port forwarding"
 #~ msgstr "Omogoči posredovanje vrat na usmerjevalniku"

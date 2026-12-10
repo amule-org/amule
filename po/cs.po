@@ -444,7 +444,7 @@ msgstr "VAROVÁNÍ: nepodařilo se svázat se síťovým rozhraním '%s' - provo
 msgid "Your locale has been changed to System Default due to a configuration change. Sorry."
 msgstr "Kvůli změně konfigurace bylo jazykové prostředí změněno na výchozí nastavení systému. Je nám líto."
 
-#: src/amule.cpp src/CatDialog.cpp src/ServerListCtrl.cpp
+#: src/amule.cpp src/CatDialog.cpp src/muuli_wdr.cpp src/ServerListCtrl.cpp
 msgid "Info"
 msgstr "Informace"
 
@@ -6712,8 +6712,22 @@ msgid "Force ZLIB compression"
 msgstr "Vynutit kompresi ZLIB"
 
 #: src/muuli_wdr.cpp
-msgid "Enable Verbose Debug-Logging."
-msgstr "Povolit podrobné ladicí protokolování."
+msgid "Log level:"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Debug"
+msgstr "Ladění"
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Warning"
+msgstr "běží"
+
+#: src/muuli_wdr.cpp
+msgid "Error"
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Only to Logfile"
@@ -10914,6 +10928,9 @@ msgstr "Nelze porovnat zastaralé ECPassword s ECPasswordVerifier; odmítám ext
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "Migrace změněného zastaralého ECPassword po přechodu na starší verzi; předchozí ověřovač již tuto relaci neověřuje."
+
+#~ msgid "Enable Verbose Debug-Logging."
+#~ msgstr "Povolit podrobné ladicí protokolování."
 
 #~ msgid "Enable UPnP for router port forwarding"
 #~ msgstr "Povolit přesměrování portů směrovače přes UPnP"

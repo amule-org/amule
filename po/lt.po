@@ -428,7 +428,7 @@ msgstr "DĖMESIO: nepavyko susieti su tinklo sąsaja „%s“ - srautas gali eit
 msgid "Your locale has been changed to System Default due to a configuration change. Sorry."
 msgstr "Pasikeitus parinktims aplinkos kalba buvo pakeista į sistemoje numatytą kalbą."
 
-#: src/amule.cpp src/CatDialog.cpp src/ServerListCtrl.cpp
+#: src/amule.cpp src/CatDialog.cpp src/muuli_wdr.cpp src/ServerListCtrl.cpp
 msgid "Info"
 msgstr "Informacija"
 
@@ -6781,8 +6781,22 @@ msgid "Force ZLIB compression"
 msgstr "Priverstinai naudoti ZLIB suspaudimą"
 
 #: src/muuli_wdr.cpp
-msgid "Enable Verbose Debug-Logging."
-msgstr "Įjungti išsamų klaidų taisymo žurnalą."
+msgid "Log level:"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Debug"
+msgstr "Taisymas"
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Warning"
+msgstr "Dirbama"
+
+#: src/muuli_wdr.cpp
+msgid "Error"
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Only to Logfile"
@@ -11007,6 +11021,9 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#~ msgid "Enable Verbose Debug-Logging."
+#~ msgstr "Įjungti išsamų klaidų taisymo žurnalą."
 
 #~ msgid "Enable UPnP for router port forwarding"
 #~ msgstr "Įjungti UPnP prievadų persiuntimui maršrutizatoriuje"

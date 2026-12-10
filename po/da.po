@@ -426,7 +426,7 @@ msgstr "ADVARSEL: kunne ikke binde til netværksinterfacet '%s' - trafikken kan 
 msgid "Your locale has been changed to System Default due to a configuration change. Sorry."
 msgstr "Dit sprog er blevet ændret til systemets standard på grund af en konfigurationsændring. Beklager."
 
-#: src/amule.cpp src/CatDialog.cpp src/ServerListCtrl.cpp
+#: src/amule.cpp src/CatDialog.cpp src/muuli_wdr.cpp src/ServerListCtrl.cpp
 msgid "Info"
 msgstr "Info"
 
@@ -6758,8 +6758,22 @@ msgid "Force ZLIB compression"
 msgstr "Tving ZLIB-komprimering"
 
 #: src/muuli_wdr.cpp
-msgid "Enable Verbose Debug-Logging."
-msgstr "Aktiver detaljeret fejlretningslogning."
+msgid "Log level:"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Debug"
+msgstr "Fejlretning"
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Warning"
+msgstr "aMule kører"
+
+#: src/muuli_wdr.cpp
+msgid "Error"
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Only to Logfile"
@@ -10937,6 +10951,9 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#~ msgid "Enable Verbose Debug-Logging."
+#~ msgstr "Aktiver detaljeret fejlretningslogning."
 
 #~ msgid "Enable UPnP for router port forwarding"
 #~ msgstr "Aktiver UPnP til viderestilling af routerporte"

@@ -428,7 +428,7 @@ msgstr "ПРЕДУПРЕЖДЕНИЕ: неуспешно привързване 
 msgid "Your locale has been changed to System Default due to a configuration change. Sorry."
 msgstr "Локалът ви беше променен на системния по подразбиране поради промяна в конфигурацията. Съжаляваме."
 
-#: src/amule.cpp src/CatDialog.cpp src/ServerListCtrl.cpp
+#: src/amule.cpp src/CatDialog.cpp src/muuli_wdr.cpp src/ServerListCtrl.cpp
 msgid "Info"
 msgstr "Инфо"
 
@@ -6768,8 +6768,21 @@ msgid "Force ZLIB compression"
 msgstr "Принудително ZLIB компресиране"
 
 #: src/muuli_wdr.cpp
-msgid "Enable Verbose Debug-Logging."
-msgstr "Разрешаване на подробно регистриране за отстраняване на грешки."
+msgid "Log level:"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Debug"
+msgstr "Отстраняване на грешки"
+
+#: src/muuli_wdr.cpp
+msgid "Warning"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+msgid "Error"
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Only to Logfile"
@@ -10946,6 +10959,9 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#~ msgid "Enable Verbose Debug-Logging."
+#~ msgstr "Разрешаване на подробно регистриране за отстраняване на грешки."
 
 #~ msgid "Enable UPnP for router port forwarding"
 #~ msgstr "Разрешаване на UPnP за пренасочване на портове на рутера"
