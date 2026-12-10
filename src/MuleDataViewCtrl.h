@@ -171,6 +171,9 @@ protected:
 	//! The pointer in this control's client coordinates, as HitTest() takes them. Virtual for tests.
 	virtual wxPoint GetPointerPosition() const { return ScreenToClient(wxGetMousePosition()); }
 
+	//! GetCellToolTip() for the cell at `pos`, in client coordinates.
+	wxString CellToolTipAt(const wxPoint &pos) const;
+
 	//! Re-reads a shown cell tooltip, since rows move under a still pointer. Run on idle.
 	void RecheckCellToolTip();
 

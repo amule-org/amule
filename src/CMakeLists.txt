@@ -1031,6 +1031,7 @@ if (NEED_LIB_MULEAPPGUI)
 		MuleColour.cpp
 		MuleGifCtrl.cpp
 		MuleDataViewCtrl.cpp
+		$<$<BOOL:${APPLE}>:CellToolTips_mac.mm>
 		MuleVirtualDataViewCtrl.cpp
 		MuleNotebook.cpp
 		MuleTextCtrl.cpp
@@ -1061,6 +1062,10 @@ if (NEED_LIB_MULEAPPGUI)
 	target_link_libraries (muleappgui
 		PRIVATE wxWidgets::CORE
 	)
+	if (APPLE)
+		# CellToolTips_mac.mm
+		target_link_libraries (muleappgui PRIVATE "-framework AppKit")
+	endif()
 
 	# generate_icon_data produces ${BINARY_DIR}/src/icons/icon_data.c,
 	# which is part of GUI_SOURCES (see cmake/source-vars.cmake).

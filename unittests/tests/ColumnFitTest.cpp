@@ -37,6 +37,9 @@
 #include "GuiTestDiagnostics.h"
 #include "NativeListTest.h"
 #include <common/MenuIDs.h>
+#ifdef __WXOSX_COCOA__
+#include "MacCellToolTip.h"
+#endif
 
 namespace
 {
@@ -397,6 +400,12 @@ void RunTests()
 	Check(laidOut(), "List was not laid out");
 	wxWindow *body = list->GetMainWindow();
 	list->MoveTo(list->GetItemRect(first, list->GetColumn(1)).GetPosition() + wxPoint(5, 2));
+#ifdef __WXOSX_COCOA__
+	Check(AskCellToolTip(list) == "tip 1", "Cell tooltip not given to Cocoa");
+	Check(body->GetToolTip() == nullptr, "Cell tooltip set on the whole list");
+	list->MoveTo(list->GetItemRect(first, list->GetColumn(0)).GetPosition() + wxPoint(5, 2));
+	Check(AskCellToolTip(list).empty(), "Cell tooltip outlived its cell");
+#else
 	Check(body->GetToolTipText() == "tip 1", "Cell tooltip not shown");
 	// Rows change under a still pointer. A row moving elsewhere keeps the shown tooltip as it
 	// is; a row moving away replaces it.
@@ -413,6 +422,7 @@ void RunTests()
 	Check(body->GetToolTip() == nullptr, "Cell tooltip outlived its cell");
 	list->RecheckCellToolTip();
 	Check(body->GetToolTip() == nullptr, "Recheck added a tooltip the pointer never asked for");
+#endif
 	wxDataViewItemArray sample;
 	list->GetColumnFitRows(sample, 512);
 	Check(sample.size() == 512, "Fit sample is not bounded");
