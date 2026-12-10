@@ -19,10 +19,15 @@ The GUI status bar has less room. It shows the first line of a status message
 with a compact `2026-10-18 17:42:31` timestamp and no severity. Its tooltip keeps
 the full line.
 
-The severity takes five columns. The levels are TRACE, DEBUG, INFO, WARN and ERROR.
+The severity takes five columns. The levels are DEBUG, INFO, WARN and ERROR.
 Ordinary core messages have no subsystem tag; named debug categories and explicit
-subsystems keep their tags. There is no runtime level threshold; debug categories are
-turned on as described in [Debug logging](README.md#debug-logging).
+subsystems keep their tags. Older logfiles can also hold TRACE, which is no longer
+written.
+
+The log level is the lowest severity written; the default is INFO. A debug category
+logs only when the level is DEBUG and the category is enabled, as described in
+[Debug logging](README.md#debug-logging). Status-bar lines are always written,
+whatever the level, because remote GUIs read the status bar from the logfile.
 
 Severity, category and status-bar visibility are independent. The C in
 `AddLogLineC` and `AddDebugLogLineC` asks for a status-bar update; it does not mark a

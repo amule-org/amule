@@ -346,6 +346,9 @@ public:
 	// under "outgoing", the chain the core reads them by.
 	void UpdateObfuscationControls();
 
+	void OnLogLevelChange(wxCommandEvent &event);
+	void UpdateLogfileOnlyControls();
+
 #ifdef ENABLE_IPV6
 	// Enables the IPv6 advertising choice only while dual stack is selected.
 	void UpdateAddressFamiliesControls();

@@ -183,9 +183,11 @@ public:
 	/// Enables or disables a category. Configuration changes run on the main thread.
 	void SetEnabled(DebugType type, bool enabled);
 
-	/// Sets the global verbose gate on the main thread, preserving category selections.
-	/// Console binaries enable all categories when verbose output is requested.
-	void SetVerbose(bool verbose);
+	/// Sets the minimum severity written, on the main thread. Category lines need DEBUG;
+	/// console binaries then enable every category. Status-bar lines are always written.
+	void SetLogLevel(LogLevel level);
+
+	LogLevel GetLogLevel() const { return m_threshold.load(std::memory_order_relaxed); }
 
 	/// Console program identity. Set once during startup, before starting worker threads.
 	/// Use the declared program name so renaming or symlinking a binary cannot change its tag.
@@ -217,7 +219,6 @@ public:
 		LogLevel level = LogLevel::Info);
 
 	/// Explicit severity; status-bar visibility is a separate, opt-in flag.
-	/// This first stage does not introduce a runtime severity threshold.
 	void Log(LogLevel level,
 		const wxString &category,
 		const wxString &message,
@@ -280,9 +281,9 @@ private:
 	wxString m_programName;
 
 	// Publish effective category gates so a disabled call costs one inline atomic load.
-	// Category selections and m_verbose are only changed on the main thread.
+	// Category selections and the threshold are only changed on the main thread.
 	std::atomic<bool> m_debugEnabled[logCategoryCount]{};
-	bool m_verbose = false;
+	std::atomic<LogLevel> m_threshold{ LogLevel::Info };
 	std::atomic<bool> m_verboseLogfile{ false };
 	class wxFFileOutputStream *applog; // the logfile
 	wxString m_LogfileName;

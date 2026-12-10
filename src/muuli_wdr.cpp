@@ -3655,10 +3655,14 @@ wxSizer *CoreConnect( wxWindow *parent, bool call_fit, bool set_sizer )
     return item0;
 }
 
-static void AddDebugControls( wxWindow *parent, wxSizer *sizer, int verboseId, int logfileId, int categoriesId )
+static void AddDebugControls( wxWindow *parent, wxSizer *sizer, int levelId, int logfileId, int categoriesId )
 {
-    wxCheckBox *item1 = new wxCheckBox( parent, verboseId, _("Enable Verbose Debug-Logging."), wxDefaultPosition, wxDefaultSize, 0 );
-    sizer->Add( item1, wxSizerFlags().CenterVertical().Border(wxALL, 0) );
+    wxBoxSizer *levelRow = new wxBoxSizer( wxHORIZONTAL );
+    levelRow->Add( new wxStaticText( parent, -1, _("Log level:") ), wxSizerFlags().CenterVertical().Border(wxRIGHT, 5) );
+    // In LogLevel order: Cfg_LogLevel maps the selection to the level.
+    wxString levels[] = { _("Debug"), _("Info"), _("Warning"), _("Error") };
+    levelRow->Add( new wxChoice( parent, levelId, wxDefaultPosition, wxDefaultSize, WXSIZEOF(levels), levels ), wxSizerFlags().CenterVertical() );
+    sizer->Add( levelRow, wxSizerFlags().Border(wxALL, 0) );
     wxCheckBox *item2 = new wxCheckBox( parent, logfileId, _("Only to Logfile"), wxDefaultPosition, wxDefaultSize, 0 );
     sizer->Add( item2, wxSizerFlags().CenterVertical().Border(wxALL, 0) );
     wxStaticBox *item4 = new wxStaticBox( parent, -1, _("Message Categories:") );
@@ -3678,15 +3682,15 @@ wxSizer *PreferencesDebug( wxWindow *parent, bool call_fit, bool set_sizer )
     wxBoxSizer *groups = new wxBoxSizer( wxHORIZONTAL );
     wxStaticBox *coreBox = new wxStaticBox( parent, -1, _("Connected Core:") );
     wxStaticBoxSizer *coreSizer = new wxStaticBoxSizer( coreBox, wxVERTICAL );
-    AddDebugControls( parent, coreSizer, ID_VERBOSEDEBUG_CORE, ID_VERBOSEDEBUGLOGFILE_CORE, ID_DEBUGCATS_CORE );
+    AddDebugControls( parent, coreSizer, ID_LOGLEVEL_CORE, ID_VERBOSEDEBUGLOGFILE_CORE, ID_DEBUGCATS_CORE );
     groups->Add( coreSizer, wxSizerFlags(1).Expand().Border(wxALL, 0) );
     wxStaticBox *guiBox = new wxStaticBox( parent, -1, _("This Remote GUI:") );
     wxStaticBoxSizer *guiSizer = new wxStaticBoxSizer( guiBox, wxVERTICAL );
-    AddDebugControls( parent, guiSizer, ID_VERBOSEDEBUG, ID_VERBOSEDEBUGLOGFILE, ID_DEBUGCATS );
+    AddDebugControls( parent, guiSizer, ID_LOGLEVEL, ID_VERBOSEDEBUGLOGFILE, ID_DEBUGCATS );
     groups->Add( guiSizer, wxSizerFlags(1).Expand().Border(wxALL, 0) );
     item0->Add( groups, wxSizerFlags(1).Expand().Border(wxALL, 0) );
 #else
-    AddDebugControls( parent, item0, ID_VERBOSEDEBUG, ID_VERBOSEDEBUGLOGFILE, ID_DEBUGCATS );
+    AddDebugControls( parent, item0, ID_LOGLEVEL, ID_VERBOSEDEBUGLOGFILE, ID_DEBUGCATS );
 #endif
     if (set_sizer)
     {

@@ -54,7 +54,7 @@
 #include <common/MD5Sum.h>
 #include <common/PasswordInput.h>
 #include "ECClientPassword.h"
-#include "Logger.h"      // for theLogger.SetVerbose
+#include "Logger.h"      // for theLogger.SetLogLevel
 #include "MuleVersion.h" // Needed for GetMuleVersion()
 
 #ifdef _MSC_VER // silly warnings about deprecated functions
@@ -618,10 +618,9 @@ bool CaMuleExternalConnector::OnCmdLineParsed(wxCmdLineParser &parser)
 	m_KeepQuiet = parser.Found("quiet");
 	m_Verbose = parser.Found("verbose");
 
-	// Wire --verbose to the console logger gate, so AddDebugLogLine* output obeys the CLI flag
-	// the way amuled obeys its VerboseDebug pref.
+	// --verbose is the console form of the DEBUG log level.
 	if (m_Verbose) {
-		theLogger.SetVerbose(true);
+		theLogger.SetLogLevel(LogLevel::Debug);
 	}
 
 	// Last, so --help and a bad option never wait for input.

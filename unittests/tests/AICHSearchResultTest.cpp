@@ -93,7 +93,7 @@ public:
 
 TEST(AICHSearchResult, FabricatedCountsContributeOnlyOneVote)
 {
-	theLogger.SetVerbose(true);
+	theLogger.SetLogLevel(LogLevel::Debug);
 	for (uint8_t claimed : { 2, 3, 255 }) {
 		std::vector<uint8_t> payload(2 + CAICHHash::GetHashSize(), 0xAB);
 		payload[0] = 1;

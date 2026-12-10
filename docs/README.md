@@ -73,11 +73,15 @@ for the flags the logfile keeps for remote GUIs.
 
 ## Debug logging
 
-Release and Debug builds both support **Preferences → Debugging**. Enable verbose
-logging and select the categories you need; changes apply immediately. Turning
-verbose logging off keeps your category selections. Debug logging is off by default.
+Release and Debug builds both support **Preferences → Debugging**. The **Log level** is
+the lowest severity written: Debug, Info, Warning or Error. The default is Info. To get
+debug messages, set the level to Debug and select the categories you need; changes apply
+immediately. A higher level keeps your category selections. Status-bar messages are
+always written, whatever the level.
 Debug logs can contain peer IP addresses, user hashes and file names; review them
-before sharing.
+before sharing. **Only to Logfile** keeps debug messages in the logfile and out of the
+log window and remote clients. It can be changed only while the level is Debug, because
+no debug messages are written at the other levels.
 
 The `GUI` category helps when the window stops responding. It logs toolbar events and,
 once a minute, the window state and how often the window was painted. `paints=0` on a
@@ -85,30 +89,33 @@ visible window means the window stopped drawing while aMule kept running. This c
 logs no peer data. `amuled` has no window, so it does not offer this category.
 
 To change `amuled` while it runs, use an EC client. In `amulegui`, the Debugging page
-has two groups, each with its own verbose option, **Only to Logfile** option and
+has two groups, each with its own **Log level**, **Only to Logfile** option and
 category list: **Connected Core** controls the core, and **This Remote GUI** controls
 the remote GUI's own log. The second list shows only the categories the remote GUI can
 log to. Core messages in its log window follow the core's settings. The WebUI has the
 core's settings under **Preferences → Debugging**, and amuleapi has them in
 [`PATCH /api/v1/preferences`](api/REFERENCE.md#patch-apiv1preferences). The core saves
 these changes in its `amule.conf`, and the remote GUI saves its own in `remote.conf`. A
-core older than 3.3 accepts only the verbose option over EC, so its **Only to Logfile**
-option and category list stay disabled.
+core older than 3.3 has no log level, only verbose logging on or off over EC. Debug
+turns it on and any other level turns it off. Its **Only to Logfile** option and
+category list stay disabled.
 
 To set them before `amuled` starts, stop the daemon and edit `amule.conf`:
 
 ```ini
 [eMule]
-VerboseDebug=1
+LogLevel=debug
 VerboseDebugLogfile=1
 [Debug]
 Cat_General=1
 Cat_ThreadScheduler=1
 ```
 
-`VerboseDebugLogfile=1` keeps non-critical debug messages in the logfile and excludes
-them from incremental remote log replay. `amulecmd` also enables its
-own runtime diagnostics with `--verbose` or `VerboseDebug=1` in the core configuration.
+`LogLevel` is `debug`, `info`, `warn` or `error`. An older `amule.conf` with
+`VerboseDebug=1` and no `LogLevel` loads as `debug`, and aMule then removes
+`VerboseDebug`. `VerboseDebugLogfile=1` keeps non-critical debug messages in the logfile
+and excludes them from incremental remote log replay. `amulecmd` also enables its own
+runtime diagnostics with `--verbose`.
 
 Some diagnostics require Debug-only bookkeeping and remain available only in Debug
 builds. Ordinary messages and critical status messages keep their existing behavior.

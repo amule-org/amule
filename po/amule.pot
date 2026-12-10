@@ -401,7 +401,7 @@ msgstr ""
 msgid "Your locale has been changed to System Default due to a configuration change. Sorry."
 msgstr ""
 
-#: src/amule.cpp src/CatDialog.cpp src/ServerListCtrl.cpp
+#: src/amule.cpp src/CatDialog.cpp src/muuli_wdr.cpp src/ServerListCtrl.cpp
 msgid "Info"
 msgstr ""
 
@@ -6534,7 +6534,19 @@ msgid "Force ZLIB compression"
 msgstr ""
 
 #: src/muuli_wdr.cpp
-msgid "Enable Verbose Debug-Logging."
+msgid "Log level:"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+msgid "Debug"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+msgid "Warning"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+msgid "Error"
 msgstr ""
 
 #: src/muuli_wdr.cpp

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 aMule Team
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Exercise Release logging configuration, EC verbose toggles and marker compatibility."""
+"""Exercise Release logging configuration, the EC verbose flag of older clients and marker compatibility."""
 import configparser
 from pathlib import Path
 import socket
@@ -16,6 +16,7 @@ from PacketReceiveIntegrationTest import expect_hello_answer, send_hello
 
 
 def verbose(ec, enabled):
+    # What an older amulegui or amuleapi sends: the verbose flag with no log level.
     assert ec.call(C['EC_OP_SET_PREFERENCES'], [
         integer(C['EC_TAG_DETAIL_LEVEL'], C['EC_DETAIL_FULL']),
         tag(C['EC_TAG_PREFS_CORETWEAKS'], children=[
@@ -83,7 +84,8 @@ def run(binary):
                 verbose(ec, True)
             config = configparser.ConfigParser(interpolation=None)
             config.read(root / 'amule.conf')
-            assert config['eMule'].getboolean('VerboseDebug')
+            assert config['eMule']['LogLevel'] == 'debug'
+            assert 'VerboseDebug' not in config['eMule']
             assert config['eMule'].getboolean('VerboseDebugLogfile') == logfile_only
             assert config['Debug'].getboolean('Cat_General')
             assert not config['Debug'].getboolean('Cat_Hasher')

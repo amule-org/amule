@@ -40,10 +40,10 @@ int main()
 
 #ifndef LOGGER_CONSOLE_TEST
 	theLogger.SetEnabled(logGeneral, true);
-	Check(!theLogger.IsEnabled(logGeneral), "category bypassed the global verbose gate");
+	Check(!theLogger.IsEnabled(logGeneral), "category bypassed the DEBUG level gate");
 #endif
-	theLogger.SetVerbose(true);
-	Check(theLogger.IsEnabled(logGeneral), "verbose did not enable the selected category");
+	theLogger.SetLogLevel(LogLevel::Debug);
+	Check(theLogger.IsEnabled(logGeneral), "DEBUG did not enable the selected category");
 	AddDebugLogLineN(logGeneral, message());
 	AddDebugLogLineF(logGeneral, message());
 	Check(constructed == 2, "enabled logging lost a message");
@@ -55,12 +55,12 @@ int main()
 	Check(constructed == 2, "disabled category evaluated a message");
 	theLogger.SetEnabled(logGeneral, true);
 #endif
-	theLogger.SetVerbose(false);
+	theLogger.SetLogLevel(LogLevel::Info);
 	AddDebugLogLineN(logGeneral, message());
 	AddDebugLogLineF(logGeneral, message());
-	Check(constructed == 2, "verbose off evaluated a message");
-	theLogger.SetVerbose(true);
-	Check(theLogger.IsEnabled(logGeneral), "verbose toggle lost the category selection");
+	Check(constructed == 2, "INFO evaluated a debug message");
+	theLogger.SetLogLevel(LogLevel::Debug);
+	Check(theLogger.IsEnabled(logGeneral), "level change lost the category selection");
 
 	// Each macro must be a single statement, including in Release.
 	bool outerElse = false;
@@ -78,7 +78,7 @@ int main()
 
 	Check(!theLogger.IsEnabled(logStandard), "standard pseudo-category was enabled");
 	Check(!theLogger.IsEnabled(logCategoryCount), "invalid category was enabled");
-	theLogger.SetVerbose(false);
+	theLogger.SetLogLevel(LogLevel::Info);
 	AddDebugLogLineC(logGeneral, message());
 	AddLogLineN(message());
 	Check(constructed == 4, "critical or ordinary logging was suppressed");
@@ -106,7 +106,7 @@ int main()
 	Check(hasRecord("[log status=0 replay=0] ", true), "file-only flags were lost");
 	Check(hasRecord("[log status=1 replay=1] ", true), "critical flags were lost");
 	Check(hasRecord("[log status=0 replay=1] ", false), "normal flags were lost");
-	Check(theLogger.GetDebugCategory(logGeneral).IsEnabled(), "verbose off cleared selection");
+	Check(theLogger.GetDebugCategory(logGeneral).IsEnabled(), "INFO cleared the selection");
 	// C lines keep the status-bar flag whatever their severity.
 	auto hasLevel = [&log](const wxString &header, const wxString &message) {
 		wxStringTokenizer lines(log, "\n");
@@ -127,9 +127,26 @@ int main()
 	Check(hasLevel(" INFO  [log status=1 replay=1] [General] ", "runtime-category-test"),
 		"plain critical line is no longer INFO");
 
+	// The threshold drops lower severities, except status-bar lines.
+	theLogger.SetLogLevel(LogLevel::Warning);
+	Check(!theLogger.IsEnabled(logGeneral), "a category stayed enabled above DEBUG");
+	AddLogLineN("threshold-info");
+	theLogger.Log(LogLevel::Warning, "", "threshold-warning");
+	AddLogLineC("threshold-status-info");
+	theLogger.SetLogLevel(LogLevel::Error);
+	theLogger.Log(LogLevel::Warning, "", "threshold-error-drops-warning");
+	theLogger.Log(LogLevel::Error, "", "threshold-error");
+	theLogger.SetLogLevel(LogLevel::Info);
+	const wxString filtered = theLogger.GetUnwrittenLog();
+	Check(!filtered.Contains("threshold-info"), "WARN wrote an INFO line");
+	Check(filtered.Contains("threshold-warning"), "WARN dropped a WARN line");
+	Check(filtered.Contains("threshold-status-info"), "WARN dropped a status-bar line");
+	Check(!filtered.Contains("threshold-error-drops-warning"), "ERROR wrote a WARN line");
+	Check(filtered.Contains("threshold-error"), "ERROR dropped an ERROR line");
+
 	const wxString path = wxFileName::CreateTempFileName("amule-runtime-log");
 	Check(theLogger.OpenLogfile(path), "could not open a temporary logfile");
-	theLogger.SetVerbose(true);
+	theLogger.SetLogLevel(LogLevel::Debug);
 	AddDebugLogLineN(logGeneral, "runtime-visible");
 	AddDebugLogLineF(logGeneral, "runtime-hidden");
 	theLogger.SetVerboseLogfile(true);
@@ -150,7 +167,7 @@ int main()
 	// Main-thread preference changes may race with workers emitting debug messages.
 	theLogger.SetVerboseLogfile(false);
 	theLogger.SetEnabled(logGeneral, true);
-	theLogger.SetVerbose(true);
+	theLogger.SetLogLevel(LogLevel::Debug);
 	std::atomic<bool> started{ false };
 	std::thread reader([&]() {
 		AddDebugLogLineF(logGeneral, "runtime-worker");
@@ -164,7 +181,7 @@ int main()
 	}
 	for (int i = 0; i < 1000; ++i) {
 		theLogger.SetEnabled(logGeneral, (i & 1) != 0);
-		theLogger.SetVerbose((i & 2) != 0);
+		theLogger.SetLogLevel((i & 2) != 0 ? LogLevel::Debug : LogLevel::Info);
 		theLogger.SetVerboseLogfile((i & 4) != 0);
 	}
 	reader.join();

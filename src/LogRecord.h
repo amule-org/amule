@@ -26,6 +26,7 @@
 #define LOG_RECORD_H
 
 #include <cstddef>
+#include <cstdint>
 #include <initializer_list>
 #include <wx/datetime.h>
 #include <wx/log.h>
@@ -34,20 +35,18 @@
 #include <wx/tokenzr.h>
 
 // Severity is independent of category, status-bar visibility and EC replay eligibility.
+// The values are sent over EC and index the amuleapi level names.
 enum class LogLevel
 {
-	Trace,
-	Debug,
-	Info,
-	Warning,
-	Error
+	Debug = 0,
+	Info = 1,
+	Warning = 2,
+	Error = 3
 };
 
 inline const char *LogLevelName(LogLevel level)
 {
 	switch (level) {
-	case LogLevel::Trace:
-		return "TRACE";
 	case LogLevel::Debug:
 		return "DEBUG";
 	case LogLevel::Info:
@@ -58,6 +57,39 @@ inline const char *LogLevelName(LogLevel level)
 		return "ERROR";
 	}
 	return "INFO ";
+}
+
+// The amule.conf and amuleapi spelling of a level.
+inline const char *LogLevelSettingName(LogLevel level)
+{
+	switch (level) {
+	case LogLevel::Debug:
+		return "debug";
+	case LogLevel::Info:
+		return "info";
+	case LogLevel::Warning:
+		return "warn";
+	case LogLevel::Error:
+		return "error";
+	}
+	return "info";
+}
+
+// Unknown names and out-of-range EC values fall back to INFO, the default.
+inline LogLevel LogLevelFromSetting(const wxString &name)
+{
+	for (const LogLevel level : { LogLevel::Debug, LogLevel::Warning, LogLevel::Error }) {
+		if (name.CmpNoCase(LogLevelSettingName(level)) == 0) {
+			return level;
+		}
+	}
+	return LogLevel::Info;
+}
+
+inline LogLevel LogLevelFromWire(uint64_t value)
+{
+	return value <= static_cast<uint64_t>(LogLevel::Error) ? static_cast<LogLevel>(value)
+							       : LogLevel::Info;
 }
 
 struct CLogRecord
@@ -94,10 +126,8 @@ inline CLogRecord RecordFromWx(
 		severity = LogLevel::Error;
 	} else if (level == wxLOG_Warning) {
 		severity = LogLevel::Warning;
-	} else if (level == wxLOG_Debug) {
+	} else if (level == wxLOG_Debug || level == wxLOG_Trace) {
 		severity = LogLevel::Debug;
-	} else if (level == wxLOG_Trace) {
-		severity = LogLevel::Trace;
 	}
 	wxDateTime timestamp;
 	timestamp.Set(static_cast<time_t>(info.timestampMS / 1000));
@@ -188,6 +218,7 @@ inline bool HasLogRecordHeader(const wxString &line)
 		}
 	}
 	const wxString level = line.Mid(sizeof(pattern) - 1, 6);
+	// TRACE is no longer written, but older logfiles may still hold it.
 	return level == "TRACE " || level == "DEBUG " || level == "INFO  " || level == "WARN  " ||
 	       level == "ERROR ";
 }

@@ -44,10 +44,11 @@ void DoECLogLine(const wxString &) {}
 
 #endif /* __DEBUG__ */
 
-void CLogger::SetVerbose(bool verbose)
+void CLogger::SetLogLevel(LogLevel level)
 {
+	m_threshold.store(level, std::memory_order_relaxed);
 	for (auto &enabled : m_debugEnabled) {
-		enabled.store(verbose, std::memory_order_relaxed);
+		enabled.store(level == LogLevel::Debug, std::memory_order_relaxed);
 	}
 }
 
@@ -91,8 +92,11 @@ void CLogger::Log(LogLevel level,
 	Log(CLogRecord(level, category, message), toStatusBar, toStdout, toGUI);
 }
 
-void CLogger::Log(const CLogRecord &record, bool, bool, bool)
+void CLogger::Log(const CLogRecord &record, bool toStatusBar, bool, bool)
 {
+	if (!toStatusBar && record.level < GetLogLevel()) {
+		return;
+	}
 	const wxString rendered = FormatLogLines(record);
 	const wxScopedCharBuffer text = rendered.utf8_str();
 	// Write each complete record under one lock, including multiline messages.

@@ -120,7 +120,7 @@ const table = (name) => {
 };
 const { TABS } = new Function(
   [table("PROXY_TYPES"), table("SEE_SHARES"), table("IP_VERSIONS"), table("IPV6_ADVERTISING"),
-   table("NATT_TRANSPORTS"), table("GEOIP_SOURCES"), table("TABS"),
+   table("NATT_TRANSPORTS"), table("GEOIP_SOURCES"), table("LOG_LEVELS"), table("TABS"),
    "return { TABS };"].join("\n"),
 )();
 

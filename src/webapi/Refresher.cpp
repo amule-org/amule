@@ -3216,6 +3216,8 @@ void ParsePreferencesFromPacket(
 	out_prefs.advanced.kad_max_served_buddies_supported = false;
 	out_prefs.advanced.kad_max_served_buddies = 0;
 	out_prefs.advanced.debug_categories_supported = false;
+	out_prefs.advanced.log_level_supported = false;
+	out_prefs.advanced.log_level = "info";
 	out_prefs.advanced.verbose_logging_logfile_only = false;
 	out_prefs.advanced.debug_categories.clear();
 	out_prefs.advanced.debug_categories_enabled.clear();

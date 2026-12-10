@@ -114,14 +114,43 @@ TEST(LogRecord, FormatsLocalMillisecondsAndUtf8)
 
 TEST(LogRecord, EverySeverityHasAnExplicitName)
 {
-	const LogLevel levels[] = {
-		LogLevel::Trace, LogLevel::Debug, LogLevel::Info, LogLevel::Warning, LogLevel::Error
-	};
-	const char *names[] = { "TRACE", "DEBUG", "INFO ", "WARN ", "ERROR" };
-	for (unsigned i = 0; i < 5; ++i) {
+	const LogLevel levels[] = { LogLevel::Debug, LogLevel::Info, LogLevel::Warning, LogLevel::Error };
+	const char *names[] = { "DEBUG", "INFO ", "WARN ", "ERROR" };
+	for (unsigned i = 0; i < 4; ++i) {
 		const CLogRecord record(levels[i], "", "message", FixedTime());
 		ASSERT_EQUALS(Stamp() + names[i] + " message\n", Text(FormatLogLines(record)));
 	}
+}
+
+TEST(LogRecord, SettingNamesAndWireValuesRoundTrip)
+{
+	const char *names[] = { "debug", "info", "warn", "error" };
+	for (unsigned i = 0; i < 4; ++i) {
+		const LogLevel level = LogLevelFromWire(i);
+		ASSERT_EQUALS(i, static_cast<unsigned>(level));
+		ASSERT_EQUALS(std::string(names[i]), std::string(LogLevelSettingName(level)));
+		ASSERT_TRUE(LogLevelFromSetting(names[i]) == level);
+	}
+	ASSERT_TRUE(LogLevelFromSetting("WARN") == LogLevel::Warning);
+	ASSERT_TRUE(LogLevelFromSetting("trace") == LogLevel::Info);
+	ASSERT_TRUE(LogLevelFromSetting("") == LogLevel::Info);
+	ASSERT_TRUE(LogLevelFromWire(4) == LogLevel::Info);
+}
+
+TEST(LogRecord, WxTraceIsDebug)
+{
+	wxLogRecordInfo info;
+	ASSERT_TRUE(RecordFromWx(wxLOG_Trace, "", "message", info).level == LogLevel::Debug);
+	ASSERT_TRUE(RecordFromWx(wxLOG_Debug, "", "message", info).level == LogLevel::Debug);
+	ASSERT_TRUE(RecordFromWx(wxLOG_Message, "", "message", info).level == LogLevel::Info);
+}
+
+TEST(LogRecord, OldTraceHeadersStillParse)
+{
+	const wxString line = FormatLogLines(CLogRecord(LogLevel::Debug, "", "message", FixedTime()));
+	wxString old = line;
+	old.Replace("DEBUG ", "TRACE ", false);
+	ASSERT_TRUE(HasLogRecordHeader(old));
 }
 
 TEST(LogRecord, PrefixesEveryPhysicalLine)
@@ -157,7 +186,7 @@ TEST(LogRecord, DebugMacrosAreSingleStatements)
 
 TEST(LogRecord, DisabledDebugMacrosDoNotEvaluateMessages)
 {
-	theLogger.SetVerbose(false);
+	theLogger.SetLogLevel(LogLevel::Info);
 	int evaluations = 0;
 	AddDebugLogLineN(logGeneral, (++evaluations, wxString("unused")));
 	AddDebugLogLineF(logGeneral, (++evaluations, wxString("unused")));
@@ -268,8 +297,7 @@ TEST(LogRecord, HumanExportsStripOnlyOneWireBytePerLine)
 TEST(LogRecord, StatusBarUsesCompactTimestampForEverySeverity)
 {
 	const TimeZoneGuard zone("UTC0");
-	for (const LogLevel level :
-		{ LogLevel::Trace, LogLevel::Debug, LogLevel::Info, LogLevel::Warning, LogLevel::Error }) {
+	for (const LogLevel level : { LogLevel::Debug, LogLevel::Info, LogLevel::Warning, LogLevel::Error }) {
 		const wxString line = FormatLogLines(
 			CLogRecord(level, "FileIO", wxString::FromUTF8("café INFO .123+00:00"), FixedTime()));
 		ASSERT_EQUALS(std::string("1970-01-01 00:00:00 [FileIO] café INFO .123+00:00\n"),

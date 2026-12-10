@@ -32,7 +32,7 @@
 #include <wx/filename.h>
 
 // The production logger only needs these two preference values in this fixture.
-bool CPreferences::s_bVerbose = false;
+LogLevel CPreferences::s_logLevel = LogLevel::Info;
 bool CPreferences::s_bVerboseLogfile = false;
 
 using namespace muleunit;

@@ -171,6 +171,39 @@ static void AddDebugSettingsTags(CECTag &coreTweaks)
 	coreTweaks.AddTag(MakeStringListTag(EC_TAG_CORETW_DEBUG_CATEGORIES_ENABLED, enabled));
 }
 
+#ifdef CLIENT_GUI
+static void ApplyCoreLogLevel(const CECTag &coreTweaks)
+{
+	const CECTag *level = coreTweaks.GetTagByName(EC_TAG_CORETW_LOG_LEVEL);
+	thePrefs::SetCoreLogLevelSupported(level != nullptr);
+	if (level) {
+		thePrefs::SetCoreLogLevel(LogLevelFromWire(level->GetInt()));
+	} else {
+		thePrefs::SetCoreLogLevel(
+			coreTweaks.GetTagByName(EC_TAG_CORETW_VERBOSE) ? LogLevel::Debug : LogLevel::Info);
+	}
+}
+#else
+// An older client sends only the verbose flag: on means DEBUG, off means INFO if the
+// level was DEBUG. With @a use_tag an absent flag leaves the level alone.
+static void ApplyLogLevel(bool use_tag, const CECTag &coreTweaks)
+{
+	if (const CECTag *level = coreTweaks.GetTagByName(EC_TAG_CORETW_LOG_LEVEL)) {
+		thePrefs::SetLogLevel(LogLevelFromWire(level->GetInt()));
+		return;
+	}
+	const CECTag *verbose = coreTweaks.GetTagByName(EC_TAG_CORETW_VERBOSE);
+	if (use_tag && !verbose) {
+		return;
+	}
+	if (verbose && (!use_tag || verbose->GetInt() != 0)) {
+		thePrefs::SetLogLevel(LogLevel::Debug);
+	} else if (thePrefs::GetLogLevel() == LogLevel::Debug) {
+		thePrefs::SetLogLevel(LogLevel::Info);
+	}
+}
+#endif
+
 // Absent tags leave the setting alone: older clients never send them.
 static void ApplyDebugSettingsTags(const CECTag &coreTweaks)
 {
@@ -634,11 +667,17 @@ CEC_Prefs_Packet::CEC_Prefs_Packet(
 		CECEmptyTag cwPrefs(EC_TAG_PREFS_CORETWEAKS);
 		cwPrefs.AddTag(CECTag(EC_TAG_CORETW_MAX_CONN_PER_FIVE, thePrefs::GetMaxConperFive()));
 #ifdef CLIENT_GUI
-		const bool verbose = thePrefs::GetCoreVerbose();
+		const LogLevel level = thePrefs::GetCoreLogLevel();
+		const bool sendLevel = thePrefs::IsCoreLogLevelSupported();
 #else
-		const bool verbose = thePrefs::GetVerbose();
+		const LogLevel level = thePrefs::GetLogLevel();
+		const bool sendLevel = true;
 #endif
-		if (verbose) {
+		if (sendLevel) {
+			cwPrefs.AddTag(CECTag(EC_TAG_CORETW_LOG_LEVEL, static_cast<uint8_t>(level)));
+		}
+		// For clients and cores that know only verbose on or off.
+		if (level == LogLevel::Debug) {
 			cwPrefs.AddTag(CECEmptyTag(EC_TAG_CORETW_VERBOSE));
 		}
 		AddDebugSettingsTags(cwPrefs);
@@ -1289,13 +1328,13 @@ bool CEC_Prefs_Packet::Apply(wxArrayString *refusedDirs) const
 		// Verbose last: with logfile-only in the same packet, no line may reach guests first.
 		ApplyDebugSettingsTags(*thisTab);
 #ifdef CLIENT_GUI
-		ApplyBoolean(use_tag, thisTab, thePrefs::SetCoreVerbose, EC_TAG_CORETW_VERBOSE);
+		ApplyCoreLogLevel(*thisTab);
 		thePrefs::SetWriteBufferLimitSupported(
 			thisTab->GetTagByName(EC_TAG_CORETW_WRITE_BUFFER_LIMIT_MIB) != nullptr);
 		thePrefs::SetKadMaxServedBuddiesSupported(
 			thisTab->GetTagByName(EC_TAG_CORETW_KAD_MAX_SERVED_BUDDIES) != nullptr);
 #else
-		ApplyBoolean(use_tag, thisTab, thePrefs::SetVerbose, EC_TAG_CORETW_VERBOSE);
+		ApplyLogLevel(use_tag, *thisTab);
 #endif
 		if ((oneTag = thisTab->GetTagByName(EC_TAG_CORETW_WRITE_BUFFER_LIMIT_MIB)) != nullptr) {
 			thePrefs::SetWriteBufferLimitMiB(oneTag->GetInt());
