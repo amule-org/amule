@@ -22,7 +22,7 @@ msgstr ""
 "Project-Id-Version: aMule 2.3.3\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-05 11:47+0000\n"
+"PO-Revision-Date: 2026-12-10 09:56+0000\n"
 "Last-Translator: Got3nks <got3nks@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Italian <https://hosted.weblate.org/projects/amule/amule-application/it/>\n"
 "Language: it\n"
@@ -573,7 +573,7 @@ msgstr "amuleapi verrà riavviato tra %u secondi."
 #: src/amule.cpp
 #, c-format
 msgid "Could not bind ports to %s: \"Bind local address to IP\" takes an IPv4 address only. Listening on all IPv4 addresses, without IPv6."
-msgstr ""
+msgstr "Impossibile aprire le porte su %s: \"Associa l'indirizzo locale all'IP\" accetta solo un indirizzo IPv4. In ascolto su tutti gli indirizzi IPv4, senza IPv6."
 
 #: src/amule.cpp
 #, c-format
@@ -608,7 +608,7 @@ msgstr ""
 #: src/amule.cpp
 #, c-format
 msgid "IPv6 is off: \"Bind local address to IP\" is set to %s. Clear it, or use \"Bind to network interface\" instead, to use IPv6."
-msgstr ""
+msgstr "IPv6 è disattivato: \"Associa l'indirizzo locale all'IP\" è impostato su %s. Per usare IPv6, svuota il campo oppure usa \"Associa all'interfaccia di rete\"."
 
 #: src/amule.cpp
 msgid "The P2P TCP port conflicts with the External Connections port. No sockets were changed.\n"
@@ -2607,7 +2607,7 @@ msgstr "mpossibile salvare %s; la password migrata viene usata solo per questa e
 #: src/ECSpecialMuleTags.cpp
 #, c-format
 msgid "Ignoring %s for \"Bind local address to IP\": it takes an IPv4 address or a host name, not an IPv6 address."
-msgstr ""
+msgstr "%s ignorato per \"Associa l'indirizzo locale all'IP\": accetta un indirizzo IPv4 o un nome host, non un indirizzo IPv6."
 
 #: src/ECSpecialMuleTags.cpp
 msgid "Refused a remote request to change the online-signature folder: it can only be set in the daemon's own configuration."
@@ -5492,12 +5492,11 @@ msgstr "Porta TCP per UPnP (Facoltativa):"
 
 #: src/muuli_wdr.cpp
 msgid "Bind local address to IP (empty for any):"
-msgstr "Lega l'indirizzo locale all'IP (lascia vuoto per qualsiasi):"
+msgstr "Associa l'indirizzo locale all'IP (lascia vuoto per qualsiasi):"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Advanced users only: If you have multiple network interfaces, enter the IPv4 address of the interface to which aMule should be bound. IPv6 stays off while an address is set; to keep IPv6, use \"Bind to network interface\" instead."
-msgstr "Solo per utenti esperti: se hai interfacce di rete multiple, inserisci l'indirizzo dell'interfaccia che aMule dovrà utilizzare."
+msgstr "Solo per utenti esperti: se hai interfacce di rete multiple, inserisci l'indirizzo IPv4 dell'interfaccia che aMule dovrà utilizzare. IPv6 resta disattivato finché è impostato un indirizzo; per mantenere IPv6, usa \"Associa all'interfaccia di rete\"."
 
 #: src/muuli_wdr.cpp
 msgid "Bind to network interface (empty for any):"
@@ -7466,11 +7465,11 @@ msgstr "Insuccesso nel trasferire dati dal widget al Cfg con ID %d e chiave %s"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "\"Bind local address to IP\" takes an IPv4 address only, so aMule ignores this one and listens on all IPv4 addresses, without IPv6."
-msgstr ""
+msgstr "\"Associa l'indirizzo locale all'IP\" accetta solo un indirizzo IPv4, quindi aMule ignora questo e rimane in ascolto su tutti gli indirizzi IPv4, senza IPv6."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "IPv6 stays off while \"Bind local address to IP\" is set. To keep IPv6, use \"Bind to network interface\" instead."
-msgstr ""
+msgstr "IPv6 resta disattivato finché \"Associa l'indirizzo locale all'IP\" è impostato. Per mantenere IPv6, usa \"Associa all'interfaccia di rete\"."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "No password set."
