@@ -1067,6 +1067,11 @@ if (NEED_LIB_MULEAPPGUI)
 		target_link_libraries (muleappgui PRIVATE "-framework AppKit")
 	endif()
 
+	if (APPLE)
+		target_sources (muleappgui PRIVATE MuleNotebook_mac.mm)
+		target_link_libraries (muleappgui PUBLIC "-framework AppKit")
+	endif()
+
 	# generate_icon_data produces ${BINARY_DIR}/src/icons/icon_data.c,
 	# which is part of GUI_SOURCES (see cmake/source-vars.cmake).
 	# Only present when Python3 was found at configure time; without
