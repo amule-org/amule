@@ -37,6 +37,10 @@
 #include "MuleBarRenderer.h"      // Needed for CMuleBarRenderer
 #include "MuleIconTextRenderer.h" // Needed for CMuleIconTextRenderer
 
+#ifdef __WXOSX_COCOA__
+#include "CellToolTips_mac.h" // Needed for MacEnableCellToolTips
+#endif
+
 namespace
 {
 //! How long a pause resets the accumulated type-ahead string, in ms.
@@ -288,6 +292,14 @@ void CMuleDataViewCtrl::UpdateExpanderColumn()
 
 void CMuleDataViewCtrl::EnableCellToolTips()
 {
+#ifdef __WXOSX_COCOA__
+	// A tooltip set on the whole list stays hidden after a click until the pointer leaves the
+	// list, so Cocoa asks for each cell's own.
+	MacEnableCellToolTips(this, [](wxWindow *window) {
+		const auto *list = static_cast<CMuleDataViewCtrl *>(window);
+		return list->CellToolTipAt(list->GetPointerPosition());
+	});
+#else
 	// Generic data views receive mouse events on their inner client window.
 	wxWindow *body = GetMainWindow();
 	body->Bind(wxEVT_MOTION, [this](wxMouseEvent &event) {
@@ -304,6 +316,7 @@ void CMuleDataViewCtrl::EnableCellToolTips()
 	};
 	body->Bind(wxEVT_LEAVE_WINDOW, hide);
 	body->Bind(wxEVT_MOUSEWHEEL, hide);
+#endif
 }
 
 void CMuleDataViewCtrl::RecheckCellToolTip()
@@ -318,11 +331,7 @@ void CMuleDataViewCtrl::RecheckCellToolTip()
 void CMuleDataViewCtrl::UpdateCellToolTip(const wxPoint &pos)
 {
 	wxWindow *body = GetMainWindow();
-	wxDataViewItem item;
-	wxDataViewColumn *column = nullptr;
-	HitTest(pos, item, column);
-	const wxString tip = item.IsOk() && column != nullptr ? GetCellToolTip(item, column->GetModelColumn())
-							      : wxString();
+	const wxString tip = CellToolTipAt(pos);
 	if (tip != body->GetToolTipText()) {
 		if (tip.empty()) {
 			body->UnsetToolTip();
@@ -330,6 +339,14 @@ void CMuleDataViewCtrl::UpdateCellToolTip(const wxPoint &pos)
 			body->SetToolTip(tip);
 		}
 	}
+}
+
+wxString CMuleDataViewCtrl::CellToolTipAt(const wxPoint &pos) const
+{
+	wxDataViewItem item;
+	wxDataViewColumn *column = nullptr;
+	HitTest(pos, item, column);
+	return item.IsOk() && column != nullptr ? GetCellToolTip(item, column->GetModelColumn()) : wxString();
 }
 
 int CMuleDataViewCtrl::CompareItems(const wxDataViewItem &item1, const wxDataViewItem &item2) const
