@@ -44,6 +44,7 @@
 #include "Types.h"    // Needed for int32, uint16 and uint64
 #include <functional> // Needed for std::function (DeferShutDownToOuterLoop)
 #include <map>
+#include <optional>
 #ifndef __WINDOWS__
 #include <signal.h>
 #endif // __WINDOWS__
@@ -655,6 +656,9 @@ protected:
 	CTerminationProcessAmuleApi *m_amuleApiProcess = nullptr;
 	AmuleApiRestart m_amuleApiRestart;
 	bool m_amuleApiStopping = false;
+	// wxExecute reports a child that has already exited before it returns the pid.
+	bool m_amuleApiLaunching = false;
+	std::optional<int> m_amuleApiEarlyExit;
 	void StartAmuleApi(bool startup);
 	void ScheduleAmuleApiRestart();
 	bool ClearAmuleApiToken();

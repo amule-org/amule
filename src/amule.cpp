@@ -1557,10 +1557,12 @@ void CamuleApp::StartAmuleApi(bool startup)
 		argv.push_back(nullptr);
 #endif
 		amuleapi_pid = 0;
+		m_amuleApiEarlyExit.reset();
 		try {
 			p = new CTerminationProcessAmuleApi(
 				cmd, [this](int pid, int status) { OnAmuleApiTerminated(pid, status); });
 			m_amuleApiProcess = p;
+			m_amuleApiLaunching = true;
 #ifdef __WINDOWS__
 			// wxWidgets' argv overload does not preserve trailing Windows backslashes.
 			amuleapi_pid = static_cast<int>(
@@ -1568,7 +1570,7 @@ void CamuleApp::StartAmuleApi(bool startup)
 #else
 			amuleapi_pid = static_cast<int>(wxExecute(argv.data(), wxEXEC_ASYNC, p));
 #endif
-			if (amuleapi_pid > 0) {
+			if (amuleapi_pid > 0 && !m_amuleApiEarlyExit) {
 				p->StartOutputDrain();
 			}
 		} catch (...) {
@@ -1576,9 +1578,17 @@ void CamuleApp::StartAmuleApi(bool startup)
 			// retry must not unwind out of the core timer and terminate aMule.
 			AddLogLineN(_("An exception occurred while launching amuleapi."));
 		}
+		m_amuleApiLaunching = false;
+		if (m_amuleApiEarlyExit) {
+			// wxProcess deleted itself after OnTerminate.
+			p = nullptr;
+			m_amuleApiProcess = nullptr;
+		}
 	}
 	bool amuleapi_ok = amuleapi_pid > 0;
-	if (amuleapi_ok) {
+	if (amuleapi_ok && m_amuleApiEarlyExit) {
+		OnAmuleApiTerminated(amuleapi_pid, *m_amuleApiEarlyExit);
+	} else if (amuleapi_ok) {
 		m_amuleApiRestart.Started(theStats::GetUptimeMillis());
 		AddLogLineC(CFormat(_("amuleapi running on pid %d")) % amuleapi_pid);
 	} else {
@@ -1631,6 +1641,11 @@ void CamuleApp::ScheduleAmuleApiRestart()
 
 void CamuleApp::OnAmuleApiTerminated(int pid, int status)
 {
+	if (m_amuleApiLaunching) {
+		// amuleapi_pid is not set yet: StartAmuleApi handles this exit once wxExecute returns.
+		m_amuleApiEarlyExit = status;
+		return;
+	}
 	if (pid != amuleapi_pid) {
 		return;
 	}

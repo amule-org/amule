@@ -28,6 +28,10 @@ SECOND_RETRY = 1.0
 POLL_INTERVAL = 0.05
 
 
+class LateDisable(RuntimeError):
+    """The pending retry fired before the core applied the disable."""
+
+
 def authenticate_token(host, port, token):
     ec = EC.__new__(EC)
     ec.sock = socket.create_connection((host, port), timeout=10)
@@ -130,9 +134,13 @@ def run(binary, root, scenario):
     with (root / 'console.log').open('w') as console:
         proc = subprocess.Popen([binary, '-c', str(root), '--disable-fatal'],
                                 stdout=console, stderr=console, env=daemon_env(root, AMULE_TEST_FAST_API_RESTART=1))
+        ec = None
         try:
             wait_until(proc, root, lambda: len(launches(root)) == 1)
             check_daemon_ports(root, ec_port, peer_port)
+            if scenario == 'disabled':
+                # Log in now: on a loaded runner the login alone can outlast the retry delay.
+                ec = EC(ec_port)
             if scenario == 'missing':
                 helper_path.unlink()
             if scenario != 'active-shutdown':
@@ -164,23 +172,22 @@ def run(binary, root, scenario):
                     wait_until(proc, root, lambda: child_exited(launches(root)[0]['pid']),
                                timeout=20, daemon_stopped=True)
             elif scenario == 'disabled':
-                ec = EC(ec_port)
-                try:
-                    assert ec.call(C['EC_OP_SET_PREFERENCES'], [
-                        tag(C['EC_TAG_PREFS_REMOTECTRL'], children=[
-                            integer(C['EC_TAG_AMULEAPI_AUTORUN'], 0)]),
-                    ])[0] == C['EC_OP_NOOP']
-                    assert_no_restart(proc, root, 1, FIRST_RETRY + 0.5)
-                    assert len(launches(root)) == 1, 'disabled API restarted'
-                    # Re-enabling must not revive an already cancelled retry.
-                    assert ec.call(C['EC_OP_SET_PREFERENCES'], [
-                        tag(C['EC_TAG_PREFS_REMOTECTRL'], children=[
-                            integer(C['EC_TAG_AMULEAPI_AUTORUN'], 1)]),
-                    ])[0] == C['EC_OP_NOOP']
-                    assert_no_restart(proc, root, 1, SECOND_RETRY + 0.5)
-                    assert len(launches(root)) == 1, 'cancelled retry revived'
-                finally:
-                    ec.sock.close()
+                assert ec.call(C['EC_OP_SET_PREFERENCES'], [
+                    tag(C['EC_TAG_PREFS_REMOTECTRL'], children=[
+                        integer(C['EC_TAG_AMULEAPI_AUTORUN'], 0)]),
+                ])[0] == C['EC_OP_NOOP']
+                # Launches and EC requests share the core's main thread: a retry that beat the disable is logged by now.
+                if (root / 'logfile').read_text(errors='replace').count('amuleapi running on pid') > 1:
+                    raise LateDisable('the retry fired before the core applied the disable')
+                assert_no_restart(proc, root, 1, FIRST_RETRY + 0.5)
+                assert len(launches(root)) == 1, 'disabled API restarted'
+                # Re-enabling must not revive an already cancelled retry.
+                assert ec.call(C['EC_OP_SET_PREFERENCES'], [
+                    tag(C['EC_TAG_PREFS_REMOTECTRL'], children=[
+                        integer(C['EC_TAG_AMULEAPI_AUTORUN'], 1)]),
+                ])[0] == C['EC_OP_NOOP']
+                assert_no_restart(proc, root, 1, SECOND_RETRY + 0.5)
+                assert len(launches(root)) == 1, 'cancelled retry revived'
             else:
                 if scenario == 'missing':
                     # wxWidgets may report a PID before exec fails, then deliver
@@ -207,6 +214,8 @@ def run(binary, root, scenario):
                 next_retry = 2 * SECOND_RETRY if scenario == 'missing' else SECOND_RETRY
                 assert_no_restart(proc, root, 2, next_retry + 0.5)
         finally:
+            if ec is not None:
+                ec.sock.close()
             if proc.poll() is None:
                 proc.terminate()
                 try:
@@ -226,7 +235,13 @@ if __name__ == '__main__':
             # Quoted executable and profile paths exercise argument boundaries.
             name = "profile '北' with spaces" if scenario == 'quoted' else scenario
             def attempt():
-                with tempfile.TemporaryDirectory(prefix=name + '-', dir=root) as case:
-                    run(str(Path(sys.argv[1]).resolve()), Path(case) / name, scenario)
+                for tries in range(3):
+                    try:
+                        with tempfile.TemporaryDirectory(prefix=name + '-', dir=root) as case:
+                            return run(str(Path(sys.argv[1]).resolve()), Path(case) / name, scenario)
+                    except LateDisable:
+                        if tries == 2:
+                            raise
+                        print(f'Disable arrived after the retry; retrying ({tries + 1}/2)', file=sys.stderr)
             retry_port_collisions(attempt)
     print('API supervision regression scenarios passed')
