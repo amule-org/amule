@@ -1302,6 +1302,81 @@ TEST(LibSocketTransport, DualStackUdpReachesAnIPv4PeerAndReadsThePlainIPv4Reply)
 	CloseUdp(socket);
 }
 
+// The send side of IPv6 client UDP: SendToAddress() takes a native IPv6 destination, which
+// amuleIPV4Address cannot be built for, and DispatchSendTo() hands it to the v6 bind as it is.
+// Skipped, as the tests above, when the host has no [::1] or cannot bind [::] dual-stack.
+TEST(LibSocketTransport, SendToAddressReachesANativeIPv6Peer)
+{
+	CScopedFamilies families(AddressFamilyPolicy::Families::DualStack);
+
+	boost::asio::io_context io;
+	boost::asio::ip::udp::socket peer(io);
+	boost::system::error_code ec;
+	peer.open(boost::asio::ip::udp::v6(), ec);
+	if (!ec) {
+		peer.bind(boost::asio::ip::udp::endpoint(boost::asio::ip::address_v6::loopback(), 0), ec);
+	}
+	if (ec) {
+		return;
+	}
+	peer.non_blocking(true, ec);
+	ASSERT_FALSE((bool)ec);
+	const uint16 peerPort = peer.local_endpoint().port();
+
+	{
+		boost::asio::io_context probeIo;
+		boost::asio::ip::udp::socket probe(probeIo);
+		boost::system::error_code probeEc;
+		probe.open(boost::asio::ip::udp::v6(), probeEc);
+		if (!probeEc) {
+			boost::asio::ip::v6_only dualStack(false);
+			probe.set_option(dualStack, probeEc);
+		}
+		if (!probeEc) {
+			probe.bind(boost::asio::ip::udp::endpoint(boost::asio::ip::address_v6::any(), 0),
+				probeEc);
+		}
+		if (probeEc) {
+			return;
+		}
+	}
+
+	CLibUDPSocket *socket = OpenLoopbackUdp(FreeUdpPort(), "0.0.0.0", true);
+	ASSERT_TRUE(socket->IsOk());
+	ASSERT_TRUE(socket->BoundHost() == wxString("[::]"));
+
+	const char payload[] = "native-v6";
+	// An absent destination is refused, not sent to ::.
+	ASSERT_EQUALS(
+		0u, socket->SendToAddress(CNetworkAddress::Absent(), peerPort, payload, sizeof(payload) - 1));
+	ASSERT_EQUALS((uint32)(sizeof(payload) - 1),
+		socket->SendToAddress(LoopbackIPv6(), peerPort, payload, sizeof(payload) - 1));
+
+	char received[sizeof(payload)];
+	boost::asio::ip::udp::endpoint from;
+	bool delivered = false;
+	size_t readAtPeer = 0;
+	for (int attempt = 0; attempt < 200 && !delivered; ++attempt) {
+		s_io_service.restart();
+		s_io_service.poll();
+		const size_t read = peer.receive_from(boost::asio::buffer(received), from, 0, ec);
+		if (!ec) {
+			delivered = true;
+			readAtPeer = read;
+		} else if (ec != boost::asio::error::would_block) {
+			break;
+		}
+		if (!delivered) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(5));
+		}
+	}
+	ASSERT_TRUE(delivered);
+	ASSERT_EQUALS(sizeof(payload) - 1, readAtPeer);
+	ASSERT_EQUALS(0, memcmp(received, payload, sizeof(payload) - 1));
+	ASSERT_TRUE(from.address().is_v6());
+	CloseUdp(socket);
+}
+
 // Widening to the dual-stack bind is an explicit per-socket opt-in, not a universal policy: the
 // default is false, and only a socket that passes true widens. CServerUDPSocket passes false
 // explicitly because ed2k servers are IPv4-only. The bind family is directly observable

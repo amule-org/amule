@@ -164,6 +164,16 @@ inline bool HasEd2kWireForm(const CNetworkAddress &address) noexcept
 }
 
 /**
+ * Whether @p address can be the IPv6 an ed2k UDP key is derived from, on either end: a global unicast
+ * IPv6, not mapped, with no interface scope. The receiver asks it of the datagram's source and the
+ * sender of its own advertised address, so both agree on which addresses have a key at all.
+ */
+inline bool CanKeyEd2kUdpOnIPv6(const CNetworkAddress &address) noexcept
+{
+	return address.IsGloballyRoutableIPv6() && address.GetScopeId() == 0;
+}
+
+/**
  * Whether an inbound ed2k UDP datagram from this peer can be de-obfuscated.
  *
  * The key is MD5 over the receiver's user hash, the sender's address, MAGICVALUE_UDP and a random
@@ -193,14 +203,14 @@ inline bool HasEd2kWireForm(const CNetworkAddress &address) noexcept
  * here too, so the receiver never picks the 35-byte layout for a peer that keyed on 4 bytes.
  *
  * This reports what decryption can do. Encrypting towards an IPv6 peer is a separate question the
- * send path answers.
+ * send path answers: it keys on our own advertised address (CanKeyEd2kUdpOnIPv6()), not the peer's.
  */
 inline bool SupportsEd2kUdpObfuscation(const CNetworkAddress &address) noexcept
 {
 	if (HasEd2kWireForm(address)) {
 		return true;
 	}
-	return address.IsGloballyRoutableIPv6() && address.GetScopeId() == 0;
+	return CanKeyEd2kUdpOnIPv6(address);
 }
 
 //! The ed2k UDP key material: MD5 is taken over exactly these many bytes.
@@ -244,7 +254,7 @@ inline bool BuildEd2kUdpKeyDataIPv6(const std::uint8_t *userHash,
 	const std::uint8_t *randomKeyPart,
 	std::array<std::uint8_t, kEd2kUdpKeyIPv6Size> &out) noexcept
 {
-	if (!address.IsGloballyRoutableIPv6() || address.GetScopeId() != 0) {
+	if (!CanKeyEd2kUdpOnIPv6(address)) {
 		return false;
 	}
 	std::array<std::uint8_t, kEd2kUdpKeyIPv6Size> keyData{};

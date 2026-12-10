@@ -309,6 +309,12 @@ public:
 	//! Whether a received datagram waits for the next RecvFrom().
 	bool HasQueuedDatagram();
 	virtual uint32 SendTo(const amuleIPV4Address &addr, const void *buf, uint32 nBytes);
+	//! Sends to a destination of either family, straight to the socket: a native IPv6 target goes
+	//! out of an IPv6 bind as it is. Not an overload of SendTo(), which CDatagramSocketProxy
+	//! overrides and so hides, and it does not pass through a SOCKS5 relay, which carries IPv4 only:
+	//! the caller must not use it for IPv6 over a proxy (CMuleUDPSocket::SendTo() does not).
+	//! Returns the bytes taken, 0 for an absent address.
+	uint32 SendToAddress(const CNetworkAddress &address, uint16 port, const void *buf, uint32 nBytes);
 	int LastError() const;
 	void Close();
 	void Destroy();
@@ -359,6 +365,10 @@ void SetListenerWidening(bool allowed);
 // SetSocketBindInterface(). Takes effect for connections started after the call.
 void SetSocketAdvertisedIPv6(const CNetworkAddress &advertised);
 #endif
+// The address last set, absent if none or without ENABLE_IPV6. Safe from any thread: the throttler
+// thread reads it to key client UDP, under CMuleUDPSocket::m_mutex (a leaf lock, see its definition).
+// Unlike the core's AdvertisedIPv6ForPeers() it has no side effect: no log, no server notice.
+CNetworkAddress GetSocketAdvertisedIPv6();
 
 // Outcome of validating the configured bind interface, so the core can report
 // it once at startup instead of discovering it silently per socket.

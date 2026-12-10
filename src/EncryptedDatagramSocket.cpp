@@ -307,6 +307,32 @@ int CEncryptedDatagramSocket::EncryptSendClient(uint8_t **buf,
 	wxASSERT(clientHashOrKadID != NULL || receiverVerifyKey != 0);
 	wxASSERT((receiverVerifyKey == 0 && senderVerifyKey == 0) || kad);
 
+	return EncryptSendClientImpl(
+		buf, bufLen, clientHashOrKadID, kad, receiverVerifyKey, senderVerifyKey, keyIP, nullptr);
+}
+
+// The IPv6 sibling: ed2k only, keyed on our own advertised IPv6 (see PeerAddressing::
+// BuildEd2kUdpKeyDataIPv6()), which the receiver rebuilds from the source of our datagram.
+int CEncryptedDatagramSocket::EncryptSendClientIPv6(
+	uint8_t **buf, int bufLen, const uint8_t *clientHash, const CNetworkAddress &ownAddress)
+{
+	wxASSERT(thePrefs::IsClientCryptLayerSupported());
+	wxASSERT(clientHash != NULL);
+	if (clientHash == nullptr) {
+		return 0;
+	}
+	return EncryptSendClientImpl(buf, bufLen, clientHash, false, 0, 0, 0, &ownAddress);
+}
+
+int CEncryptedDatagramSocket::EncryptSendClientImpl(uint8_t **buf,
+	int bufLen,
+	const uint8_t *clientHashOrKadID,
+	bool kad,
+	uint32_t receiverVerifyKey,
+	uint32_t senderVerifyKey,
+	uint32_t keyIP,
+	const CNetworkAddress *ipv6Own)
+{
 	uint8_t padLen = 0; // padding disabled for UDP currently
 	const uint32_t cryptHeaderLen = padLen + CRYPT_HEADER_WITHOUTPADDING + (kad ? 8 : 0);
 	uint32_t cryptedLen = bufLen + cryptHeaderLen;
@@ -334,6 +360,17 @@ int CEncryptedDatagramSocket::EncryptSendClient(uint8_t **buf,
 			wxFAIL;
 			return bufLen;
 		}
+	} else if (ipv6Own != nullptr) {
+		// The random part goes into the key as it goes into the header (offsets 1 and 2).
+		uint8_t randomBytes[2];
+		PokeUInt16(randomBytes, randomKeyPart);
+		std::array<uint8_t, PeerAddressing::kEd2kUdpKeyIPv6Size> keyData{};
+		if (!PeerAddressing::BuildEd2kUdpKeyDataIPv6(
+			    clientHashOrKadID, *ipv6Own, randomBytes, keyData)) {
+			delete[] cryptedBuffer;
+			return 0;
+		}
+		md5.Calculate(keyData.data(), keyData.size());
 	} else {
 		uint8_t keyData[23];
 		md4cpy(keyData, clientHashOrKadID);

@@ -169,6 +169,36 @@ TEST(UdpObfuscationPolicy, APacketThatMustBeObfuscatedIsDroppedRatherThanSentPla
 	ASSERT_TRUE(Is(DecideUdpSendForm(false, true, false, kPublicIP), EUdpSendForm::Drop));
 }
 
+TEST(UdpObfuscationPolicy, AnIPv6PacketIsObfuscatedOnlyWithAKeyAddress)
+{
+	ASSERT_TRUE(Is(DecideUdpSendFormIPv6(true, false, true), EUdpSendForm::Obfuscated));
+	ASSERT_TRUE(Is(DecideUdpSendFormIPv6(true, true, true), EUdpSendForm::Obfuscated));
+	// Not asked to encrypt: plain, or dropped if it was required, whatever the key address.
+	ASSERT_TRUE(Is(DecideUdpSendFormIPv6(false, false, true), EUdpSendForm::Plain));
+	ASSERT_TRUE(Is(DecideUdpSendFormIPv6(false, true, true), EUdpSendForm::Drop));
+}
+
+TEST(UdpObfuscationPolicy, AnIPv6PacketWithoutAKeyAddressIsPlainUnlessItMustBeObfuscated)
+{
+	// No advertised IPv6 (absent, not global or scoped): never keyed on an IPv4 or zero.
+	ASSERT_TRUE(Is(DecideUdpSendFormIPv6(true, false, false), EUdpSendForm::Plain));
+	ASSERT_TRUE(Is(DecideUdpSendFormIPv6(true, true, false), EUdpSendForm::Drop));
+	ASSERT_TRUE(Is(DecideUdpSendFormIPv6(false, false, false), EUdpSendForm::Plain));
+}
+
+TEST(UdpObfuscationPolicy, TheIPv6FormNeverTakesTheKadExemptionOfTheIPv4Form)
+{
+	// DecideUdpSendForm() obfuscates a Kad packet with no key IP; an IPv6 packet is never Kad.
+	for (const bool encrypt : { false, true }) {
+		for (const bool required : { false, true }) {
+			ASSERT_TRUE(Is(DecideUdpSendFormIPv6(encrypt, required, false),
+				DecideUdpSendForm(encrypt, required, false, 0)));
+			ASSERT_TRUE(Is(DecideUdpSendFormIPv6(encrypt, required, true),
+				DecideUdpSendForm(encrypt, required, false, 1)));
+		}
+	}
+}
+
 TEST(UdpObfuscationPolicy, TriesTheServerKeyAfterAPendingCryptPingChallenge)
 {
 	const ServerUdpKeyCandidates both = ServerUdpReceiveKeys(true, kChallenge, kServerKey);

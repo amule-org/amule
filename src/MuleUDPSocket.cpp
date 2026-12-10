@@ -270,6 +270,20 @@ void CMuleUDPSocket::SendPacket(CPacket *packet,
 		packet, IP, port, bEncrypt, pachTargetClientHashORKadID, bKad, nReceiverVerifyKey);
 }
 
+void CMuleUDPSocket::SendPacket(CPacket *packet,
+	const CNetworkAddress &address,
+	uint16 port,
+	bool bEncrypt,
+	const uint8 *pachTargetClientHashORKadID,
+	bool bKad,
+	uint32 nReceiverVerifyKey)
+{
+	(void)TrySendPacket(
+		packet, address, port, bEncrypt, pachTargetClientHashORKadID, bKad, nReceiverVerifyKey);
+}
+
+// The uint32 overloads build the destination as the old uint32 chain read it: an IPv4 in ed2k order,
+// zero meaning no destination (QueuePacket() discards it).
 bool CMuleUDPSocket::TrySendPacket(CPacket *packet,
 	uint32 IP,
 	uint16 port,
@@ -278,8 +292,25 @@ bool CMuleUDPSocket::TrySendPacket(CPacket *packet,
 	bool bKad,
 	uint32 nReceiverVerifyKey)
 {
+	return TrySendPacket(packet,
+		CNetworkAddress::FromIPv4NetworkOrderOrAbsent(IP),
+		port,
+		bEncrypt,
+		pachTargetClientHashORKadID,
+		bKad,
+		nReceiverVerifyKey);
+}
+
+bool CMuleUDPSocket::TrySendPacket(CPacket *packet,
+	const CNetworkAddress &address,
+	uint16 port,
+	bool bEncrypt,
+	const uint8 *pachTargetClientHashORKadID,
+	bool bKad,
+	uint32 nReceiverVerifyKey)
+{
 	return QueuePacket(packet,
-		IP,
+		address,
 		port,
 		bEncrypt,
 		pachTargetClientHashORKadID,
@@ -289,11 +320,12 @@ bool CMuleUDPSocket::TrySendPacket(CPacket *packet,
 		false);
 }
 
-bool CMuleUDPSocket::DiscardUnobfuscatable(CPacket *packet, uint32 IP, uint16 port)
+bool CMuleUDPSocket::DiscardUnobfuscatable(CPacket *packet, const CNetworkAddress &address, uint16 port)
 {
 	AddDebugLogLineN(logMuleUDP,
 		(m_name + ": Packet discarded, it cannot be obfuscated (")
-			<< Uint32_16toStringIP_Port(IP, port) << "): " << packet->GetPacketSize() << "b");
+			<< AddressWithPort(address.ToWxString(), port) << "): " << packet->GetPacketSize()
+			<< "b");
 	delete packet;
 	return false;
 }
@@ -301,15 +333,36 @@ bool CMuleUDPSocket::DiscardUnobfuscatable(CPacket *packet, uint32 IP, uint16 po
 bool CMuleUDPSocket::TrySendClientPacket(
 	CPacket *packet, uint32 IP, uint16 port, const uint8 *targetClientHash, bool requireObfuscation)
 {
+	return TrySendClientPacket(packet,
+		CNetworkAddress::FromIPv4NetworkOrderOrAbsent(IP),
+		port,
+		targetClientHash,
+		requireObfuscation);
+}
+
+bool CMuleUDPSocket::TrySendClientPacket(CPacket *packet,
+	const CNetworkAddress &address,
+	uint16 port,
+	const uint8 *targetClientHash,
+	bool requireObfuscation)
+{
 	wxCHECK_MSG(packet, false, "Invalid packet.");
+	const CNetworkAddress peer = address.Unmapped();
 	const bool encrypt = targetClientHash != nullptr;
-	if (requireObfuscation && DecideUdpSendForm(encrypt && thePrefs::IsClientCryptLayerSupported(),
-					  true,
-					  false,
-					  ClientKeyIP(IP)) != EUdpSendForm::Obfuscated) {
-		return DiscardUnobfuscatable(packet, IP, port);
+	if (requireObfuscation) {
+		const bool supported = encrypt && thePrefs::IsClientCryptLayerSupported();
+		const EUdpSendForm form =
+			peer.IsIPv6() ? DecideUdpSendFormIPv6(supported, true, CanKeyClientUdp(peer))
+				      : DecideUdpSendForm(supported,
+						true,
+						false,
+						ClientKeyIP(peer.ToIPv4NetworkOrderOrZero()));
+		if (form != EUdpSendForm::Obfuscated) {
+			return DiscardUnobfuscatable(packet, peer, port);
+		}
 	}
-	return QueuePacket(packet, IP, port, encrypt, targetClientHash, false, 0, requireObfuscation, false);
+	return QueuePacket(
+		packet, peer, port, encrypt, targetClientHash, false, 0, requireObfuscation, false);
 }
 
 bool CMuleUDPSocket::TrySendTransportPacket(CPacket *packet,
@@ -320,11 +373,13 @@ bool CMuleUDPSocket::TrySendTransportPacket(CPacket *packet,
 	bool requireObfuscation)
 {
 	wxCHECK_MSG(packet, false, "Invalid packet.");
+	const CNetworkAddress address = CNetworkAddress::FromIPv4NetworkOrderOrAbsent(IP);
 	// A keyless QUIC datagram: refused now, so its connection fails rather than times out.
 	if (requireObfuscation && !bEncrypt) {
-		return DiscardUnobfuscatable(packet, IP, port);
+		return DiscardUnobfuscatable(packet, address, port);
 	}
-	return QueuePacket(packet, IP, port, bEncrypt, targetClientHash, false, 0, requireObfuscation, true);
+	return QueuePacket(
+		packet, address, port, bEncrypt, targetClientHash, false, 0, requireObfuscation, true);
 }
 
 void CMuleUDPSocket::SendTransportPacket(
@@ -340,7 +395,7 @@ void CMuleUDPSocket::SendTransportPacket(
 }
 
 bool CMuleUDPSocket::QueuePacket(CPacket *packet,
-	uint32 IP,
+	const CNetworkAddress &destination,
 	uint16 port,
 	bool bEncrypt,
 	const uint8 *pachTargetClientHashORKadID,
@@ -354,11 +409,24 @@ bool CMuleUDPSocket::QueuePacket(CPacket *packet,
 	wxCHECK_RET(IP, "Invalid IP.");
 	*/
 
-	if (!port || !IP) {
+	// A mapped IPv4 is an IPv4: it keeps the IPv4 key and the IPv4 path.
+	const CNetworkAddress address = destination.Unmapped();
+	const wxString target = AddressWithPort(address.ToWxString(), port);
+
+	if (!port || !address.IsPresent() || address.IsUnspecified()) {
 		AddDebugLogLineN(logMuleUDP,
 			(m_name + ": Packet discarded, no destination (")
-				<< Uint32_16toStringIP_Port(IP, port) << "): " << packet->GetPacketSize()
-				<< "b");
+				<< target << "): " << packet->GetPacketSize() << "b");
+		delete packet;
+
+		return false;
+	}
+
+	// Kad has no IPv6: its keys and verify keys are IPv4 ones.
+	if (bKad && address.IsIPv6()) {
+		AddDebugLogLineN(logMuleUDP,
+			(m_name + ": Kad packet discarded, Kad does not reach IPv6 (")
+				<< target << "): " << packet->GetPacketSize() << "b");
 		delete packet;
 
 		return false;
@@ -367,19 +435,20 @@ bool CMuleUDPSocket::QueuePacket(CPacket *packet,
 	if (!Ok()) {
 		AddDebugLogLineN(logMuleUDP,
 			(m_name + ": Packet discarded, socket not Ok (")
-				<< Uint32_16toStringIP_Port(IP, port) << "): " << packet->GetPacketSize()
-				<< "b");
+				<< target << "): " << packet->GetPacketSize() << "b");
 		delete packet;
 
 		return false;
 	}
 
 	AddDebugLogLineN(logMuleUDP,
-		(m_name + ": Packet queued (")
-			<< Uint32_16toStringIP_Port(IP, port) << "): " << packet->GetPacketSize() << "b");
+		(m_name + ": Packet queued (") << target << "): " << packet->GetPacketSize() << "b");
+
+	// The IPv4 key hooks take the uint32; an IPv6 destination has none (its key is read at send time).
+	const uint32 ipv4 = address.ToIPv4NetworkOrderOrZero();
 
 	UDPPack newpending;
-	newpending.IP = IP;
+	newpending.address = address;
 	newpending.port = port;
 	newpending.packet = packet;
 	newpending.time = GetTickCount64();
@@ -392,8 +461,8 @@ bool CMuleUDPSocket::QueuePacket(CPacket *packet,
 	newpending.bChargedToStream = bChargedToStream;
 	newpending.bKad = bKad;
 	newpending.nReceiverVerifyKey = nReceiverVerifyKey;
-	newpending.keyIP = (newpending.bEncrypt && !bKad) ? ClientCryptKeyIP(IP) : 0;
-	newpending.streamKeyIP = (newpending.bEncrypt && !bKad) ? StreamKeyIP(IP) : 0;
+	newpending.keyIP = (newpending.bEncrypt && !bKad) ? ClientCryptKeyIP(ipv4) : 0;
+	newpending.streamKeyIP = (newpending.bEncrypt && !bKad) ? StreamKeyIP(ipv4) : 0;
 	if (newpending.bEncrypt && pachTargetClientHashORKadID != NULL) {
 		md4cpy(newpending.pachTargetClientHashORKadID, pachTargetClientHashORKadID);
 	} else {
@@ -424,6 +493,15 @@ uint32 CMuleUDPSocket::ClientKeyIP(uint32 ip)
 	return ClientUdpKeyIP(ClientCryptKeyIP(ip), theApp->GetPublicIP(true), StreamKeyIP(ip));
 }
 
+bool CMuleUDPSocket::CanKeyClientUdp(const CNetworkAddress &peer)
+{
+	const CNetworkAddress address = peer.Unmapped();
+	if (address.IsIPv6()) {
+		return PeerAddressing::CanKeyEd2kUdpOnIPv6(GetSocketAdvertisedIPv6());
+	}
+	return ClientKeyIP(address.ToIPv4NetworkOrderOrZero()) != 0;
+}
+
 bool CMuleUDPSocket::Ok()
 {
 	wxMutexLocker lock(m_mutex);
@@ -445,6 +523,8 @@ bool CMuleUDPSocket::HasQueuedDatagram()
 	return m_socket && m_socket->HasQueuedDatagram();
 }
 
+// Runs on the upload throttler thread. Lock order: m_mutex (held here), then the leaf mutex behind
+// GetSocketAdvertisedIPv6(); that one is never held while taking m_mutex, so the two cannot deadlock.
 SocketSentBytes CMuleUDPSocket::SendControlData(uint32 maxNumberOfBytesToSend, uint32 WXUNUSED(minFragSize))
 {
 	wxMutexLocker lock(m_mutex);
@@ -452,13 +532,22 @@ SocketSentBytes CMuleUDPSocket::SendControlData(uint32 maxNumberOfBytesToSend, u
 	while (!m_queue.empty() && !m_busy && (chargedBytes < maxNumberOfBytesToSend)) {
 		UDPPack item = m_queue.front();
 		CPacket *packet = item.packet;
-		const uint32 keyIP = ClientUdpKeyIP(item.keyIP, theApp->GetPublicIP(true), item.streamKeyIP);
+		const bool ipv6 = item.address.IsIPv6();
+		// IPv4: the IP the IPv4 key holds. IPv6: our advertised IPv6, one snapshot for the decision
+		// and for the key, so they cannot disagree if it changes meanwhile. Never an IPv4 or zero.
+		const uint32 ipv4 = item.address.ToIPv4NetworkOrderOrZero();
+		const CNetworkAddress ownIPv6 = ipv6 ? GetSocketAdvertisedIPv6() : CNetworkAddress::Absent();
+		const uint32 keyIP =
+			ipv6 ? 0 : ClientUdpKeyIP(item.keyIP, theApp->GetPublicIP(true), item.streamKeyIP);
 		const EUdpSendForm form =
-			DecideUdpSendForm(item.bEncrypt, item.bRequireEncrypt, item.bKad, keyIP);
+			ipv6 ? DecideUdpSendFormIPv6(item.bEncrypt,
+				       item.bRequireEncrypt,
+				       PeerAddressing::CanKeyEd2kUdpOnIPv6(ownIPv6))
+			     : DecideUdpSendForm(item.bEncrypt, item.bRequireEncrypt, item.bKad, keyIP);
 		if (form == EUdpSendForm::Drop) {
 			AddDebugLogLineN(logMuleUDP,
 				(m_name + ": Packet discarded, obfuscation lapsed before sending (")
-					<< Uint32_16toStringIP_Port(item.IP, item.port) << ")");
+					<< AddressWithPort(item.address.ToWxString(), item.port) << ")");
 			m_queue.pop_front();
 			delete packet;
 		} else if (GetTickCount64() - item.time < UDPMAXQUEUETIME) {
@@ -468,16 +557,34 @@ SocketSentBytes CMuleUDPSocket::SendControlData(uint32 maxNumberOfBytesToSend, u
 			memcpy(sendbuffer + 2, packet->GetDataBuffer(), packet->GetPacketSize());
 
 			if (form == EUdpSendForm::Obfuscated) {
-				len = CEncryptedDatagramSocket::EncryptSendClient(&sendbuffer,
-					len,
-					item.pachTargetClientHashORKadID,
-					item.bKad,
-					item.nReceiverVerifyKey,
-					(item.bKad ? Kademlia::CPrefs::GetUDPVerifyKey(item.IP) : 0),
-					keyIP);
+				if (ipv6) {
+					len = CEncryptedDatagramSocket::EncryptSendClientIPv6(
+						&sendbuffer, len, item.pachTargetClientHashORKadID, ownIPv6);
+					if (len == 0) {
+						// Cannot happen after the decision above; but a datagram
+						// decided obfuscated is never sent plain in its place.
+						AddDebugLogLineN(logMuleUDP,
+							(m_name + ": Packet discarded, no IPv6 key (")
+								<< AddressWithPort(item.address.ToWxString(),
+									   item.port)
+								<< ")");
+						delete[] sendbuffer;
+						m_queue.pop_front();
+						delete packet;
+						continue;
+					}
+				} else {
+					len = CEncryptedDatagramSocket::EncryptSendClient(&sendbuffer,
+						len,
+						item.pachTargetClientHashORKadID,
+						item.bKad,
+						item.nReceiverVerifyKey,
+						(item.bKad ? Kademlia::CPrefs::GetUDPVerifyKey(ipv4) : 0),
+						keyIP);
+				}
 			}
 
-			if (SendTo(sendbuffer, len, item.IP, item.port)) {
+			if (SendTo(sendbuffer, len, item.address, item.port)) {
 				chargedBytes += ThrottledUdpBytes(item.bChargedToStream, len);
 				m_queue.pop_front();
 				delete packet;
@@ -502,20 +609,49 @@ SocketSentBytes CMuleUDPSocket::SendControlData(uint32 maxNumberOfBytesToSend, u
 
 bool CMuleUDPSocket::SendTo(uint8_t *buffer, uint32_t length, uint32_t ip, uint16_t port)
 {
+	return SendTo(buffer, length, CNetworkAddress::FromIPv4NetworkOrderOrAbsent(ip), port);
+}
+
+bool CMuleUDPSocket::SendTo(uint8_t *buffer, uint32_t length, const CNetworkAddress &address, uint16_t port)
+{
 	// Just pretend that we sent the packet in order to avoid infinite loops.
 	if (!(m_socket && m_socket->IsOk())) {
 		return true;
 	}
 
-	amuleIPV4Address addr;
-	addr.Hostname(ip);
-	addr.Service(port);
+	const wxString target = AddressWithPort(address.ToWxString(), port);
+	const bool ipv6 = address.IsIPv6();
+	if (ipv6) {
+		// Refused rather than sent the wrong way: an IPv4-only bind cannot carry it, and the SOCKS5
+		// relay of CDatagramSocketProxy carries IPv4 only, so going round it would leak the datagram
+		// past the proxy. Pretend sent, as for any error below, so the queue does not stall.
+		if (m_proxy != nullptr && m_proxy->m_proxyEnable) {
+			AddDebugLogLineN(logMuleUDP,
+				(m_name + ": Packet to ")
+					<< target << " discarded, the proxy cannot relay IPv6");
+			return true;
+		}
+		if (!m_socket->BoundHost().StartsWith("[")) {
+			AddDebugLogLineN(logMuleUDP,
+				(m_name + ": Packet to ")
+					<< target << " discarded, the socket is not an IPv6 bind");
+			return true;
+		}
+	}
 
 	// We better clear this flag here, status might have been changed
 	// between the U.B.T. addition and the real sending happening later
 	m_busy = false;
 	bool sent = false;
-	m_socket->SendTo(addr, buffer, length);
+	if (ipv6) {
+		m_socket->SendToAddress(address, port, buffer, length);
+	} else {
+		// Exactly as the uint32 chain always did.
+		amuleIPV4Address addr;
+		addr.Hostname(address.ToIPv4NetworkOrderOrZero());
+		addr.Service(port);
+		m_socket->SendTo(addr, buffer, length);
+	}
 	if (m_socket->BlocksWrite()) {
 		// The socket is busy and cannot send this data now, so return not-sent and set the
 		// wouldblock flag, and it is resent when the socket is ready.
@@ -525,12 +661,11 @@ bool CMuleUDPSocket::SendTo(uint8_t *buffer, uint32_t length, uint32_t ip, uint1
 		// the packet rather than risk entering an infinite loop.
 		AddLogLineN(
 			CFormat(_("WARNING! %s: Packet to %s discarded due to error (%s) while sending.")) %
-			m_name % Uint32_16toStringIP_Port(ip, port) % error);
+			m_name % target % error);
 		sent = true;
 	} else {
-		AddDebugLogLineN(logMuleUDP,
-			(m_name + ": Packet sent (")
-				<< Uint32_16toStringIP_Port(ip, port) << "): " << length << "b");
+		AddDebugLogLineN(
+			logMuleUDP, (m_name + ": Packet sent (") << target << "): " << length << "b");
 		sent = true;
 	}
 

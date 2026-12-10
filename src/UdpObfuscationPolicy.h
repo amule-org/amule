@@ -144,6 +144,17 @@ inline EUdpSendForm DecideUdpSendForm(bool encrypt, bool requireObfuscation, boo
 }
 
 /**
+ * How a queued UDP packet to an IPv6 peer leaves. The ed2k key holds our own advertised IPv6
+ * (@a haveKeyAddress: it is one the receiver can derive from our datagram's source), never an IPv4 or
+ * zero, and Kad does not reach IPv6. Otherwise the same rules as DecideUdpSendForm(): an ordinary
+ * packet goes plain without a key address, one that must be obfuscated is dropped.
+ */
+inline EUdpSendForm DecideUdpSendFormIPv6(bool encrypt, bool requireObfuscation, bool haveKeyAddress)
+{
+	return DecideUdpSendForm(encrypt, requireObfuscation, false, haveKeyAddress ? 1u : 0u);
+}
+
+/**
  * Whether a server takes our datagram obfuscated the server way: the crypt layer is on, and the
  * server supports it and gave us its UDP key. CServerUDPSocket::SendPacket() asks the same.
  */

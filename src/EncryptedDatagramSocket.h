@@ -69,12 +69,29 @@ public:
 		uint32_t receiverVerifyKey,
 		uint32_t senderVerifyKey,
 		uint32_t keyIP = 0);
+	//! EncryptSendClient() for an ed2k datagram to an IPv6 peer: the same header (marker rules,
+	//! random key part, MAGICVALUE_UDP_SYNC_CLIENT, padding), keyed with the 35-byte layout over
+	//! @a ownAddress, our own advertised IPv6, which the receiver derives from the datagram's source.
+	//! Never Kad. Returns 0, leaving *buf untouched, when @a ownAddress cannot key (not a global
+	//! unicast IPv6, or scoped): the caller must not send the datagram plain in its place.
+	static int EncryptSendClientIPv6(
+		uint8_t **buf, int bufLen, const uint8_t *clientHash, const CNetworkAddress &ownAddress);
 
 	static int DecryptReceivedServer(
 		uint8_t *pbyBufIn, int nBufLen, uint8_t **ppbyBufOut, uint32_t dwBaseKey, uint32_t dbgIP);
 	static int EncryptSendServer(uint8_t **ppbyBuf, int nBufLen, uint32_t dwBaseKey);
 
 private:
+	//! Shared body of the two EncryptSendClient(). A non-null ipv6Own selects the 35-byte ed2k key and
+	//! keyIP is then ignored; 0 comes back, *buf untouched, when that key cannot be built.
+	static int EncryptSendClientImpl(uint8_t **buf,
+		int bufLen,
+		const uint8_t *clientHashOrKadID,
+		bool kad,
+		uint32_t receiverVerifyKey,
+		uint32_t senderVerifyKey,
+		uint32_t keyIP,
+		const CNetworkAddress *ipv6Own);
 	//! Shared body. A non-null ipv6Source selects the IPv6 path and ip is then ignored.
 	static int DecryptReceivedClientImpl(uint8_t *bufIn,
 		int bufLen,

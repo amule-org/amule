@@ -43,6 +43,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <mutex>
 #include <optional>
 #include <thread>
 #include <type_traits>
@@ -170,11 +171,30 @@ void SetListenerWidening(bool allowed)
 }
 
 #ifdef ENABLE_IPV6
+// Written by the main thread (SetSocketAdvertisedIPv6()), read by the asio threads that start a TCP
+// connect and by the upload throttler thread that sends client UDP (GetSocketAdvertisedIPv6()). A
+// CNetworkAddress is several words, so the pair is guarded rather than left to a racy copy.
+// Lock order: this mutex is a leaf. It is taken for the copy alone, never while taking another lock,
+// so it may be taken under CMuleUDPSocket::m_mutex (SendControlData()) and nothing that holds it
+// ever waits for that mutex.
+static std::mutex s_advertisedIPv6Mutex;
 static CNetworkAddress s_advertisedIPv6 = CNetworkAddress::Absent();
 
 void SetSocketAdvertisedIPv6(const CNetworkAddress &advertised)
 {
+	std::lock_guard<std::mutex> lock(s_advertisedIPv6Mutex);
 	s_advertisedIPv6 = advertised;
+}
+
+CNetworkAddress GetSocketAdvertisedIPv6()
+{
+	std::lock_guard<std::mutex> lock(s_advertisedIPv6Mutex);
+	return s_advertisedIPv6;
+}
+#else
+CNetworkAddress GetSocketAdvertisedIPv6()
+{
+	return CNetworkAddress::Absent();
 }
 #endif
 
@@ -724,7 +744,8 @@ public:
 			m_socket->close(ignore);
 			return FailConnect(boost::asio::error::no_such_device);
 		}
-		const CNetworkAddress source = PeerAddressing::OutboundIPv6Source(s_advertisedIPv6, target);
+		const CNetworkAddress source =
+			PeerAddressing::OutboundIPv6Source(GetSocketAdvertisedIPv6(), target);
 		if (source.IsPresent()) {
 			// A failed bind leaves the socket unbound, so the system still picks a source.
 			m_socket->bind(ip::tcp::endpoint(NetworkAddressAsio::ToAsioAddress(source), 0), ec);
@@ -2329,6 +2350,20 @@ public:
 		return nBytes;
 	}
 
+	// A destination of either family. amuleIPV4Address is v4-only by contract at its edges
+	// (Hostname()), but CamuleIPV4Endpoint holds any family and DispatchSendTo() passes a native
+	// IPv6 target through, so the endpoint is built here, where that type is visible, and
+	// amuleIPV4Address stays as it is. 0: no destination.
+	uint32 SendTo(const CNetworkAddress &address, uint16 port, const void *buf, uint32 nBytes)
+	{
+		if (address.IsAbsent()) {
+			return 0;
+		}
+		const CamuleIPV4Endpoint endpoint(
+			ip::udp::endpoint(NetworkAddressAsio::ToAsioAddress(address), port));
+		return SendTo(amuleIPV4Address(endpoint), buf, nBytes);
+	}
+
 	bool IsOk() const { return m_OK; }
 	int ReceiveBufferBytes() const { return m_receiveBufferBytes; }
 
@@ -2759,6 +2794,12 @@ bool CLibUDPSocket::HasQueuedDatagram()
 uint32 CLibUDPSocket::SendTo(const amuleIPV4Address &addr, const void *buf, uint32 nBytes)
 {
 	return m_aSocket->SendTo(addr, buf, nBytes);
+}
+
+uint32 CLibUDPSocket::SendToAddress(
+	const CNetworkAddress &address, uint16 port, const void *buf, uint32 nBytes)
+{
+	return m_aSocket->SendTo(address, port, buf, nBytes);
 }
 
 int CLibUDPSocket::LastError() const

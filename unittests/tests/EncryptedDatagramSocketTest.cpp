@@ -251,3 +251,58 @@ TEST(EncryptedDatagramSocket, SupportedSourcesAreExactlyThoseWithAKey)
 		ASSERT_EQUALS(HasEd2kWireForm(address) || v6Key, SupportsEd2kUdpObfuscation(address));
 	}
 }
+
+TEST(EncryptedDatagramSocket, TheSenderKeysOnItsOwnAddressTheReceiverOnTheSource)
+{
+	// The sender holds the TARGET's user hash and our own advertised IPv6; the receiver holds its own
+	// hash (the same one) and the datagram's source. When the source is our advertised address the
+	// two derive one key: that is what the source pinning of the next step guarantees.
+	const auto targetHash = UserHash();
+	const auto ownAddress = CNetworkAddress::FromString("2606:4700::1111");
+	ASSERT_TRUE(CanKeyEd2kUdpOnIPv6(ownAddress));
+	std::array<std::uint8_t, kEd2kUdpKeyIPv6Size> sendKey{};
+	ASSERT_TRUE(BuildEd2kUdpKeyDataIPv6(targetHash.data(), ownAddress, kRandom, sendKey));
+	const std::vector<std::uint8_t> payload = { 0xE3, 0x90, 1, 2, 3, 4 };
+	const auto packet = Encrypt(sendKey.data(), sendKey.size(), kRandom, payload);
+
+	std::array<std::uint8_t, kEd2kUdpKeyIPv6Size> receiveKey{};
+	ASSERT_TRUE(BuildEd2kUdpKeyDataIPv6(targetHash.data(), ownAddress, kRandom, receiveKey));
+	std::vector<std::uint8_t> out;
+	ASSERT_TRUE(Decrypt(packet, receiveKey, out));
+	ASSERT_TRUE(out == payload);
+
+	// A datagram that leaves from another address than the one it was keyed on is junk.
+	std::array<std::uint8_t, kEd2kUdpKeyIPv6Size> otherSource{};
+	ASSERT_TRUE(BuildEd2kUdpKeyDataIPv6(
+		targetHash.data(), CNetworkAddress::FromString("2606:4700::2222"), kRandom, otherSource));
+	ASSERT_FALSE(Decrypt(packet, otherSource, out));
+}
+
+TEST(EncryptedDatagramSocket, OnlyAGlobalUnscopedIPv6CanKeyTheSendSide)
+{
+	ASSERT_TRUE(CanKeyEd2kUdpOnIPv6(CNetworkAddress::FromString("2606:4700::1111")));
+	const char *const unusable[] = { "fe80::1",
+		"fe80::1%2",
+		"2606:4700::1111%2",
+		"::1",
+		"fd00::1",
+		"ff02::1",
+		"2001:db8::1",
+		"::ffff:192.0.2.1",
+		"192.0.2.1",
+		"::",
+		"0.0.0.0" };
+	for (const char *text : unusable) {
+		ASSERT_FALSE(CanKeyEd2kUdpOnIPv6(CNetworkAddress::FromString(text)));
+	}
+	// An absent address (no advertised IPv6) is no key address either.
+	ASSERT_FALSE(CanKeyEd2kUdpOnIPv6(CNetworkAddress::Absent()));
+
+	// And the predicate is exactly what the key builder accepts, so sender and receiver agree.
+	const auto hash = UserHash();
+	for (const char *text : unusable) {
+		std::array<std::uint8_t, kEd2kUdpKeyIPv6Size> key{};
+		const auto address = CNetworkAddress::FromString(text);
+		ASSERT_FALSE(BuildEd2kUdpKeyDataIPv6(hash.data(), address, kRandom, key));
+	}
+}
