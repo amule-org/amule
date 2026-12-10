@@ -509,7 +509,7 @@ inline bool CanDialQuic(const CNetworkAddress &peer, std::uint16_t udpPort, bool
 /** What the admission of a NAT-T dial reads. Only the facts of the peer's own family are set. */
 struct NatTDialAdmission
 {
-	//! IPv6: the QUIC registry holds a live expectation for this endpoint.
+	//! IPv6: the QUIC registry expects this endpoint, or a moved port of its address.
 	bool quicExpectsPeer = false;
 	//! IPv4: a rendezvous named this address within the last 3 min.
 	bool ipv4Rendezvous = false;

@@ -243,8 +243,9 @@ public:
 	//! at any port; anyone while our own NAT callback request waits for its dial
 	//! (AwaitNatCallbackDial()); anyone while we are type 6 with NAT-T bits (InvitesDirectNatTDial()),
 	//! and while such a record of ours may still be stored (NoteDirectNatTInvitation()). A native
-	//! IPv6: only an endpoint the QUIC registry expects at @a port, never those windows, which
-	//! exist because someone invited a dial to our IPv4. A mapped IPv4 takes the IPv4 rules.
+	//! IPv6: only an endpoint the QUIC registry expects, at @a port or, when its address has one live
+	//! entry, a moved port; never those windows, which exist because someone invited a dial to our
+	//! IPv4. A mapped IPv4 takes the IPv4 rules.
 	bool AdmitsNatTDial(const CNetworkAddress &address, uint16_t port);
 	//! Who opened a stream accepted from @a ip, an expected peer: the latest rendezvous with it.
 	EConnectionOpener RendezvousStreamOpener(uint32_t ip) const;

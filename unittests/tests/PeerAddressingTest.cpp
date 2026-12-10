@@ -1168,14 +1168,6 @@ TEST(PeerAddressing, UnexpectedIPv6IsRefusedEvenWithEveryIPv4WindowOpen)
 	ASSERT_FALSE(Admits("2001:4860::1", NatTDialAdmission{}, true));
 }
 
-TEST(PeerAddressing, IPv6ExpectedOnAnotherPortIsRefused)
-{
-	// The registry lookup is per endpoint: another port reads as "not expected".
-	NatTDialAdmission otherPort;
-	otherPort.quicExpectsPeer = false;
-	ASSERT_FALSE(Admits("2001:4860::1", otherPort));
-}
-
 TEST(PeerAddressing, IPv4DialAdmissionIsUnchanged)
 {
 	ASSERT_FALSE(Admits("192.0.2.1", NatTDialAdmission{}));
