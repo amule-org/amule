@@ -226,32 +226,7 @@ def mldonkey_camel():
     root.set("viewBox", "99 87 94 94")
     root.set("width", "16")
     root.set("height", "16")
-    add_halo(root, scene, CAMEL_HALO_RADIUS)
     return tree
-
-
-# The camel's dark brown and red edges vanish on a dark list: a light outline keeps the shape.
-# About 0.7px at 16px, in the crop's own units.
-CAMEL_HALO_RADIUS = 4
-CAMEL_HALO_OPACITY = 0.8
-
-
-def add_halo(root, element, radius):
-    """Draw `element` over a white copy of its silhouette, grown by `radius`."""
-    svg = "{http://www.w3.org/2000/svg}"
-    defs = etree.SubElement(root, svg + "defs")
-    halo = etree.SubElement(defs, svg + "filter", id="halo", x="-20%", y="-20%",
-                            width="140%", height="140%")
-    halo.set("color-interpolation-filters", "sRGB")
-    etree.SubElement(halo, svg + "feMorphology",
-                     {"in": "SourceAlpha", "operator": "dilate", "radius": str(radius), "result": "grown"})
-    etree.SubElement(halo, svg + "feFlood",
-                     {"flood-color": "#FFFFFF", "flood-opacity": str(CAMEL_HALO_OPACITY)})
-    etree.SubElement(halo, svg + "feComposite", {"in2": "grown", "operator": "in", "result": "halo"})
-    merge = etree.SubElement(halo, svg + "feMerge")
-    etree.SubElement(merge, svg + "feMergeNode", {"in": "halo"})
-    etree.SubElement(merge, svg + "feMergeNode", {"in": "SourceGraphic"})
-    element.set("filter", "url(#halo)")
 
 
 def generate_client_icons():

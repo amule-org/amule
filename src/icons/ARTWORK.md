@@ -129,11 +129,8 @@ it has no 3x PNG. Lphant's 32px frame is a different drawing on an opaque
 background, so its larger densities repeat the 16px pixels. The camel is the
 splash screen's `g793` group, cropped to viewBox `99 87 94 94` and rendered with
 librsvg at 32 and 48px. A 16px render loses its eye, so `client_mldonkey.png` is
-drawn by hand from that render and is the editable original. Its dark brown and
-red edges vanish on a dark list, so every density has a light outline: an SVG
-filter grows the silhouette at 32 and 48px, and the 16px PNG has a one-pixel
-border at 80% white. None of these icons has an SVG twin, which would replace
-every PNG density.
+drawn by hand from that render and is the editable original. None of these
+icons has an SVG twin, which would replace every PNG density.
 
 `client_amule.svg` and `client_xmule.svg` are adem4ik's artwork contributed in
 [aMule issue #1666](https://github.com/amule-org/amule/issues/1666), from
