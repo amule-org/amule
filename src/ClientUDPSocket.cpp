@@ -162,7 +162,7 @@ void CClientUDPSocket::ExpectNatTPeer(
 	if (m_keyFrames.ExpectPeer(peer, udpPort, now, hash)) {
 		AddDebugLogLineN(logClient,
 			CFormat("NAT-T: rendezvous named different peers for %s; QUIC refuses it for 30 s") %
-				Uint32_16toStringIP_Port(ip, udpPort));
+				AddressWithPort(peer.ToWxString(), udpPort));
 	}
 #endif
 	if (!isIPv4) {

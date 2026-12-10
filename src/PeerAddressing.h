@@ -760,7 +760,7 @@ inline std::array<CNetworkAddress, 3> BanAddresses(const CNetworkAddress &conduc
  * The host part of a NAT-T/QUIC registry key: an ed2k-order IPv4, or a native IPv6 address.
  *
  * An IPv4-mapped IPv6 collapses to the plain IPv4, and an absent address is the old IPv4 zero, so
- * every IPv4 key compares, hashes and orders exactly as the bare 32-bit value did. Native IPv6
+ * every IPv4 key compares and orders exactly as the bare 32-bit value did. Native IPv6
  * addresses all share v4 == 0 and are told apart, after it, by the address itself. The 32-bit
  * constructor is implicit on purpose: the IPv4-only callers keep passing the value they hold.
  */
