@@ -558,8 +558,10 @@ SocketSentBytes CMuleUDPSocket::SendControlData(uint32 maxNumberOfBytesToSend, u
 
 			if (form == EUdpSendForm::Obfuscated) {
 				if (ipv6) {
-					len = CEncryptedDatagramSocket::EncryptSendClientIPv6(
-						&sendbuffer, len, item.pachTargetClientHashORKadID, ownIPv6);
+					len = CEncryptedDatagramSocket::EncryptSendClientIPv6(&sendbuffer,
+						static_cast<int>(len),
+						item.pachTargetClientHashORKadID,
+						ownIPv6);
 					if (len == 0) {
 						// Cannot happen after the decision above; but a datagram
 						// decided obfuscated is never sent plain in its place.
@@ -575,7 +577,7 @@ SocketSentBytes CMuleUDPSocket::SendControlData(uint32 maxNumberOfBytesToSend, u
 					}
 				} else {
 					len = CEncryptedDatagramSocket::EncryptSendClient(&sendbuffer,
-						len,
+						static_cast<int>(len),
 						item.pachTargetClientHashORKadID,
 						item.bKad,
 						item.nReceiverVerifyKey,

@@ -941,11 +941,19 @@ void CClientUDPSocket::OnPacketReceived(
 	uint32_t senderVerifyKey;
 	int packetLen;
 	if (ipv6Source) {
-		packetLen = CEncryptedDatagramSocket::DecryptReceivedClient(
-			buffer, length, &decryptedBuffer, source, &receiverVerifyKey, &senderVerifyKey);
+		packetLen = CEncryptedDatagramSocket::DecryptReceivedClient(buffer,
+			static_cast<int>(length),
+			&decryptedBuffer,
+			source,
+			&receiverVerifyKey,
+			&senderVerifyKey);
 	} else {
-		packetLen = CEncryptedDatagramSocket::DecryptReceivedClient(
-			buffer, length, &decryptedBuffer, ip, &receiverVerifyKey, &senderVerifyKey);
+		packetLen = CEncryptedDatagramSocket::DecryptReceivedClient(buffer,
+			static_cast<int>(length),
+			&decryptedBuffer,
+			ip,
+			&receiverVerifyKey,
+			&senderVerifyKey);
 	}
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 	// The named-key retry is the NAT-T path and stays on the 32-bit key IP.

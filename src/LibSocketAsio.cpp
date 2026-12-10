@@ -2262,7 +2262,7 @@ private:
 		// Send only: the source an obfuscated IPv6 datagram must leave from. Absent: unpinned.
 		CNetworkAddress pinnedSource;
 
-		CUDPData(const void *src, uint32 _size, amuleIPV4Address adr, CNetworkAddress pinned)
+		CUDPData(const void *src, uint32 _size, const amuleIPV4Address &adr, CNetworkAddress pinned)
 		: size(_size)
 		, ipadr(adr)
 		, pinnedSource(std::move(pinned))

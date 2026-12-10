@@ -317,7 +317,7 @@ int CEncryptedDatagramSocket::EncryptSendClientIPv6(
 	uint8_t **buf, int bufLen, const uint8_t *clientHash, const CNetworkAddress &ownAddress)
 {
 	wxASSERT(thePrefs::IsClientCryptLayerSupported());
-	wxASSERT(clientHash != NULL);
+	wxASSERT(clientHash != nullptr);
 	if (clientHash == nullptr) {
 		return 0;
 	}
