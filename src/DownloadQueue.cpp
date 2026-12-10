@@ -896,11 +896,6 @@ void CDownloadQueue::ClearCompleted(const ListOfUInts32 &ecids)
 	}
 }
 
-CUpDownClient *CDownloadQueue::GetDownloadClientByIP_UDP(uint32 dwIP, uint16 nUDPPort) const
-{
-	return GetDownloadClientByIP_UDP(CNetworkAddress::FromIPv4NetworkOrderOrAbsent(dwIP), nUDPPort);
-}
-
 CUpDownClient *CDownloadQueue::GetDownloadClientByIP_UDP(
 	const CNetworkAddress &address, uint16 nUDPPort) const
 {

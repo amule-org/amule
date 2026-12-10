@@ -18,6 +18,8 @@
 #include <map>
 #include <optional>
 
+#include "PeerAddressing.h"
+
 enum class EUdpSendForm
 {
 	Plain,
@@ -152,6 +154,40 @@ inline EUdpSendForm DecideUdpSendForm(bool encrypt, bool requireObfuscation, boo
 inline EUdpSendForm DecideUdpSendFormIPv6(bool encrypt, bool requireObfuscation, bool haveKeyAddress)
 {
 	return DecideUdpSendForm(encrypt, requireObfuscation, false, haveKeyAddress ? 1u : 0u);
+}
+
+/**
+ * What one queued datagram to an IPv6 peer leaves as: its form, the address its key is made of, and
+ * the source it is pinned to. Absent addresses mean none.
+ */
+struct UdpSendPlan
+{
+	EUdpSendForm form = EUdpSendForm::Plain;
+	CNetworkAddress keyAddress;
+	CNetworkAddress pinnedSource;
+};
+
+/**
+ * The per-datagram choice for an IPv6 peer, over a snapshot of our advertised IPv6 @a ownIPv6.
+ *
+ * With a usable one (PeerAddressing::CanKeyEd2kUdpOnIPv6()) every datagram leaves from it, plain
+ * ones too, as TCP does (OutboundIPv6Source()): the peer matches the source against the address it
+ * recorded from our hello, and the kernel would otherwise pick a temporary one. An obfuscated one
+ * is also keyed on it. Without one nothing is pinned and nothing can be keyed.
+ */
+inline UdpSendPlan DecideUdpSendPlanIPv6(
+	bool encrypt, bool requireObfuscation, const CNetworkAddress &ownIPv6)
+{
+	const bool usable = PeerAddressing::CanKeyEd2kUdpOnIPv6(ownIPv6);
+	UdpSendPlan plan;
+	plan.form = DecideUdpSendFormIPv6(encrypt, requireObfuscation, usable);
+	if (usable) {
+		plan.pinnedSource = ownIPv6;
+		if (plan.form == EUdpSendForm::Obfuscated) {
+			plan.keyAddress = ownIPv6;
+		}
+	}
+	return plan;
 }
 
 /**

@@ -2618,10 +2618,18 @@ private:
 				: err == kPinUnsupported
 					? wxString("source pinning is unavailable on this platform")
 					: wxString(boost::system::system_category().message(err));
-			AddDebugLogLineN(logAsio,
-				CFormat("UDP datagram to %s:%d dropped, cannot send from %s: %s") %
-					destination.address().to_string() % destination.port() %
-					recdata->pinnedSource.ToWxString() % reason);
+			if (err == kPinBufferFull) {
+				// Not the pin's fault: the datagram is dropped as any UDP datagram is on a
+				// full buffer, and a reask is sent again later.
+				AddDebugLogLineN(logAsio,
+					CFormat("UDP datagram to %s:%d dropped, send buffer full") %
+						destination.address().to_string() % destination.port());
+			} else {
+				AddDebugLogLineN(logAsio,
+					CFormat("UDP datagram to %s:%d dropped, cannot send from %s: %s") %
+						destination.address().to_string() % destination.port() %
+						recdata->pinnedSource.ToWxString() % reason);
+			}
 			sent = 0;
 		}
 		FinishSend(sent, recdata);
@@ -2629,6 +2637,8 @@ private:
 
 	// Returned by PinnedSendNative() where the platform offers no per-datagram source.
 	static constexpr int kPinUnsupported = -3;
+	// Returned by PinnedSendNative() when the send buffer is full (EAGAIN, WSAEWOULDBLOCK).
+	static constexpr int kPinBufferFull = -4;
 
 	// The platform part of SendPinnedIPv6(): 0 with @a sent set, or the system error code (or
 	// kPinUnsupported).
@@ -2640,20 +2650,26 @@ private:
 #if defined _WIN32
 		// UNVERIFIED: never compiled or run by the authors of this change.
 		const SOCKET handle = m_socket->native_handle();
-		LPFN_WSASENDMSG sendMsg = nullptr;
-		GUID guid = WSAID_WSASENDMSG;
-		DWORD returned = 0;
-		if (WSAIoctl(handle,
-			    SIO_GET_EXTENSION_FUNCTION_POINTER,
-			    &guid,
-			    sizeof guid,
-			    &sendMsg,
-			    sizeof sendMsg,
-			    &returned,
-			    nullptr,
-			    nullptr) == SOCKET_ERROR ||
-			sendMsg == nullptr) {
-			return WSAGetLastError();
+		// The extension function pointer is the same for every socket: resolved once.
+		static LPFN_WSASENDMSG sendMsg = [handle]() {
+			LPFN_WSASENDMSG function = nullptr;
+			GUID guid = WSAID_WSASENDMSG;
+			DWORD returned = 0;
+			if (WSAIoctl(handle,
+				    SIO_GET_EXTENSION_FUNCTION_POINTER,
+				    &guid,
+				    sizeof guid,
+				    &function,
+				    sizeof function,
+				    &returned,
+				    nullptr,
+				    nullptr) == SOCKET_ERROR) {
+				return LPFN_WSASENDMSG(nullptr);
+			}
+			return function;
+		}();
+		if (sendMsg == nullptr) {
+			return kPinUnsupported;
 		}
 		sockaddr_storage name;
 		std::memset(&name, 0, sizeof name);
@@ -2686,7 +2702,8 @@ private:
 		std::memcpy(WSA_CMSG_DATA(header), &info, sizeof info);
 		DWORD bytesSent = 0;
 		if (sendMsg(handle, &message, 0, &bytesSent, nullptr, nullptr) == SOCKET_ERROR) {
-			return WSAGetLastError();
+			const int error = WSAGetLastError();
+			return error == WSAEWOULDBLOCK ? kPinBufferFull : error;
 		}
 		sent = bytesSent;
 		return 0;
@@ -2725,7 +2742,7 @@ private:
 			result = ::sendmsg(m_socket->native_handle(), &message, MSG_DONTWAIT);
 		} while (result < 0 && errno == EINTR);
 		if (result < 0) {
-			return errno;
+			return (errno == EAGAIN || errno == EWOULDBLOCK) ? kPinBufferFull : errno;
 		}
 		sent = static_cast<size_t>(result);
 		return 0;

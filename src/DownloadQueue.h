@@ -144,10 +144,6 @@ public:
 	/// their statistics; @a updatewindow is unused. True if the source was found and removed.
 	bool RemoveSource(CUpDownClient *toremove, bool updatewindow = true, bool bDoStatsUpdate = true);
 
-	/// The queued client with this IP and UDP port, found through the file sources, or NULL.
-	/// Forwards to the CNetworkAddress overload; a zero @a dwIP names nobody and finds none.
-	CUpDownClient *GetDownloadClientByIP_UDP(uint32 dwIP, uint16 nUDPPort) const;
-
 	/// The queued client whose address is @a address (compared unmapped, see
 	/// DownloadQueueUdpMatch::Matches()) and UDP port @a nUDPPort, found through the file sources, or
 	/// NULL. An absent or unspecified @a address finds none.

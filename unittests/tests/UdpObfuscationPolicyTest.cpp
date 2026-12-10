@@ -186,6 +186,67 @@ TEST(UdpObfuscationPolicy, AnIPv6PacketWithoutAKeyAddressIsPlainUnlessItMustBeOb
 	ASSERT_TRUE(Is(DecideUdpSendFormIPv6(false, false, false), EUdpSendForm::Plain));
 }
 
+namespace
+{
+CNetworkAddress GlobalIPv6()
+{
+	CNetworkAddress::Octets octets{};
+	octets[0] = 0x2a;
+	octets[1] = 0x00;
+	octets[15] = 0x01;
+	return CNetworkAddress::IPv6FromOctets(octets);
+}
+
+CNetworkAddress UniqueLocalIPv6()
+{
+	CNetworkAddress::Octets octets{};
+	octets[0] = 0xfd;
+	octets[15] = 0x01;
+	return CNetworkAddress::IPv6FromOctets(octets);
+}
+} // namespace
+
+TEST(UdpObfuscationPolicy, AnObfuscatedIPv6DatagramIsKeyedAndPinnedOnOurAdvertisedIPv6)
+{
+	const CNetworkAddress own = GlobalIPv6();
+	const UdpSendPlan plan = DecideUdpSendPlanIPv6(true, false, own);
+	ASSERT_TRUE(Is(plan.form, EUdpSendForm::Obfuscated));
+	ASSERT_TRUE(plan.keyAddress == own);
+	ASSERT_TRUE(plan.pinnedSource == own);
+}
+
+TEST(UdpObfuscationPolicy, APlainIPv6DatagramIsPinnedToo)
+{
+	// TCP leaves from the advertised IPv6, and the peer matches the UDP source against it.
+	const CNetworkAddress own = GlobalIPv6();
+	const UdpSendPlan plan = DecideUdpSendPlanIPv6(false, false, own);
+	ASSERT_TRUE(Is(plan.form, EUdpSendForm::Plain));
+	ASSERT_TRUE(plan.keyAddress.IsAbsent());
+	ASSERT_TRUE(plan.pinnedSource == own);
+}
+
+TEST(UdpObfuscationPolicy, AnIPv6DatagramWithoutAUsableOwnIPv6IsNotPinned)
+{
+	for (const CNetworkAddress &own :
+		{ CNetworkAddress::Absent(), UniqueLocalIPv6(), CNetworkAddress::AnyIPv6() }) {
+		const UdpSendPlan plain = DecideUdpSendPlanIPv6(true, false, own);
+		ASSERT_TRUE(Is(plain.form, EUdpSendForm::Plain));
+		ASSERT_TRUE(plain.keyAddress.IsAbsent());
+		ASSERT_TRUE(plain.pinnedSource.IsAbsent());
+		const UdpSendPlan required = DecideUdpSendPlanIPv6(true, true, own);
+		ASSERT_TRUE(Is(required.form, EUdpSendForm::Drop));
+		ASSERT_TRUE(required.keyAddress.IsAbsent());
+		ASSERT_TRUE(required.pinnedSource.IsAbsent());
+	}
+}
+
+TEST(UdpObfuscationPolicy, AnIPv6DatagramNotAskedToEncryptIsPlainUnlessRequired)
+{
+	const CNetworkAddress own = GlobalIPv6();
+	ASSERT_TRUE(Is(DecideUdpSendPlanIPv6(false, false, own).form, EUdpSendForm::Plain));
+	ASSERT_TRUE(Is(DecideUdpSendPlanIPv6(false, true, own).form, EUdpSendForm::Drop));
+}
+
 TEST(UdpObfuscationPolicy, TheIPv6FormNeverTakesTheKadExemptionOfTheIPv4Form)
 {
 	// DecideUdpSendForm() obfuscates a Kad packet with no key IP; an IPv6 packet is never Kad.

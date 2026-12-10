@@ -998,6 +998,7 @@ void CClientUDPSocket::OnPacketReceived(
 					AddDebugLogLineN(logClientUDP,
 						"Client UDP socket: rejected Kad packet from IPv6 source " +
 							wxString(source.ToString()) + " (Kad is IPv4 only)");
+					theStats::AddDownOverheadKad(length);
 					break;
 				}
 				theStats::AddDownOverheadKad(length);
@@ -1020,6 +1021,7 @@ void CClientUDPSocket::OnPacketReceived(
 						"Client UDP socket: rejected compressed Kad packet from IPv6 "
 						"source " +
 							wxString(source.ToString()) + " (Kad is IPv4 only)");
+					theStats::AddDownOverheadKad(length);
 					break;
 				}
 				theStats::AddDownOverheadKad(length);
@@ -1058,6 +1060,8 @@ void CClientUDPSocket::OnPacketReceived(
 					AddDebugLogLineN(logClientUDP,
 						"Client UDP socket: rejected NAT-T frame from IPv6 source " +
 							wxString(source.ToString()) + " (IPv4 only for now)");
+					// Refused, so no transport counts its stream bytes: counted here.
+					theStats::AddDownOverheadOther(length);
 					break;
 				}
 				// eMuleAI NAT traversal. Not an eD2k opcode: the byte after the
@@ -2667,13 +2671,13 @@ void CClientUDPSocket::ProcessReaskPacket(
 			CPacket *response = new CPacket(OP_FILENOTFOUND, 0, OP_EMULEPROT);
 			theStats::AddUpOverheadFileRequest(response->GetPacketSize());
 			if (sender) {
-				SendPacket(response,
+				// "Require obfuscation" holds for the reply: it is refused, not sent plain.
+				(void)TrySendClientPacket(response,
 					source,
 					port,
-					sender->ShouldReceiveCryptUDPPackets(),
-					sender->GetUserHash().GetHash(),
-					false,
-					0);
+					sender->WantsStreamObfuscation() ? sender->GetUserHash().GetHash()
+									 : nullptr,
+					thePrefs::IsClientCryptLayerRequired());
 			} else {
 				SendPacket(response, source, port, false, nullptr, false, 0);
 			}
@@ -2729,13 +2733,13 @@ void CClientUDPSocket::ProcessReaskPacket(
 				theStats::AddUpOverheadFileRequest(response->GetPacketSize());
 				AddDebugLogLineN(logClientUDP,
 					"Client UDP socket: OP_REASKACK to " + sender->GetFullIP());
-				SendPacket(response,
+				// "Require obfuscation" holds for the reply: it is refused, not sent plain.
+				(void)TrySendClientPacket(response,
 					source,
 					port,
-					sender->ShouldReceiveCryptUDPPackets(),
-					sender->GetUserHash().GetHash(),
-					false,
-					0);
+					sender->WantsStreamObfuscation() ? sender->GetUserHash().GetHash()
+									 : nullptr,
+					thePrefs::IsClientCryptLayerRequired());
 			} else {
 				AddDebugLogLineN(logClientUDP,
 					"Client UDP socket; ReaskFilePing; reqfile does not match");

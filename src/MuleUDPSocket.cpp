@@ -432,6 +432,18 @@ bool CMuleUDPSocket::QueuePacket(CPacket *packet,
 		return false;
 	}
 
+	// A destination we could not key is one whose replies we refuse (GetUsableIPv6PacketAddress()):
+	// unique-local, link-local, documentation or scoped. Refused whether or not it is obfuscated, so
+	// the source goes to TCP at once.
+	if (address.IsIPv6() && !PeerAddressing::CanKeyEd2kUdpOnIPv6(address)) {
+		AddDebugLogLineN(logMuleUDP,
+			(m_name + ": Packet discarded, IPv6 destination cannot be keyed (")
+				<< target << "): " << packet->GetPacketSize() << "b");
+		delete packet;
+
+		return false;
+	}
+
 	if (!Ok()) {
 		AddDebugLogLineN(logMuleUDP,
 			(m_name + ": Packet discarded, socket not Ok (")
@@ -539,10 +551,11 @@ SocketSentBytes CMuleUDPSocket::SendControlData(uint32 maxNumberOfBytesToSend, u
 		const CNetworkAddress ownIPv6 = ipv6 ? GetSocketAdvertisedIPv6() : CNetworkAddress::Absent();
 		const uint32 keyIP =
 			ipv6 ? 0 : ClientUdpKeyIP(item.keyIP, theApp->GetPublicIP(true), item.streamKeyIP);
+		const UdpSendPlan plan =
+			ipv6 ? DecideUdpSendPlanIPv6(item.bEncrypt, item.bRequireEncrypt, ownIPv6)
+			     : UdpSendPlan();
 		const EUdpSendForm form =
-			ipv6 ? DecideUdpSendFormIPv6(item.bEncrypt,
-				       item.bRequireEncrypt,
-				       PeerAddressing::CanKeyEd2kUdpOnIPv6(ownIPv6))
+			ipv6 ? plan.form
 			     : DecideUdpSendForm(item.bEncrypt, item.bRequireEncrypt, item.bKad, keyIP);
 		if (form == EUdpSendForm::Drop) {
 			AddDebugLogLineN(logMuleUDP,
@@ -561,7 +574,7 @@ SocketSentBytes CMuleUDPSocket::SendControlData(uint32 maxNumberOfBytesToSend, u
 					len = CEncryptedDatagramSocket::EncryptSendClientIPv6(&sendbuffer,
 						static_cast<int>(len),
 						item.pachTargetClientHashORKadID,
-						ownIPv6);
+						plan.keyAddress);
 					if (len == 0) {
 						// Cannot happen after the decision above; but a datagram
 						// decided obfuscated is never sent plain in its place.
@@ -586,12 +599,10 @@ SocketSentBytes CMuleUDPSocket::SendControlData(uint32 maxNumberOfBytesToSend, u
 				}
 			}
 
-			// Only an obfuscated IPv6 datagram is pinned: its key depends on the source the
-			// receiver sees, so it leaves from the very address it was keyed with (the snapshot,
-			// not a re-read).
-			const CNetworkAddress pinnedSource = (ipv6 && form == EUdpSendForm::Obfuscated)
-								     ? ownIPv6
-								     : CNetworkAddress::Absent();
+			// Every IPv6 datagram leaves from the advertised IPv6 the plan holds (the snapshot,
+			// not a re-read): the key of an obfuscated one depends on it, and the peer matches a
+			// plain one against the address it recorded for us.
+			const CNetworkAddress &pinnedSource = plan.pinnedSource;
 			if (SendTo(sendbuffer, len, item.address, item.port, pinnedSource)) {
 				chargedBytes += ThrottledUdpBytes(item.bChargedToStream, len);
 				m_queue.pop_front();

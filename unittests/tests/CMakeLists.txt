@@ -638,10 +638,19 @@ add_test (NAME NatKeyFrameTest COMMAND NatKeyFrameTest)
 
 add_muleunit_test (NatSourceEchoTest)
 
-add_executable (UdpObfuscationPolicyTest UdpObfuscationPolicyTest.cpp)
-target_include_directories (UdpObfuscationPolicyTest PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_BINARY_DIR})
+# UdpObfuscationPolicy.h includes PeerAddressing.h, so this target links NetworkAddress.cpp as
+# PeerAddressingTest does.
+add_executable (UdpObfuscationPolicyTest
+	UdpObfuscationPolicyTest.cpp
+	${CMAKE_SOURCE_DIR}/src/NetworkAddress.cpp
+)
+target_include_directories (UdpObfuscationPolicyTest
+	PRIVATE ${CMAKE_SOURCE_DIR}/src
+	PRIVATE ${CMAKE_BINARY_DIR}
+	PRIVATE ${CMAKE_SOURCE_DIR}/src/include
+)
 target_compile_features (UdpObfuscationPolicyTest PRIVATE cxx_std_17)
-target_link_libraries (UdpObfuscationPolicyTest muleunit mulecommon)
+target_link_libraries (UdpObfuscationPolicyTest muleunit mulecommon ${Boost_LIBRARIES})
 add_test (NAME UdpObfuscationPolicyTest COMMAND UdpObfuscationPolicyTest)
 
 add_executable (UdpThrottleChargeTest UdpThrottleChargeTest.cpp)
