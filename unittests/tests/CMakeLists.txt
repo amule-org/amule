@@ -2896,7 +2896,8 @@ if (TARGET wxWidgets::CORE)
     add_native_list_test (ColumnFitTest
         ${CMAKE_SOURCE_DIR}/src/SearchColumnFit.cpp
         ${CMAKE_SOURCE_DIR}/src/ClientNameCellDrawing.cpp
-        # LabelWithColon(), for the Name cell tooltip.
+        # DownloadStateToStr() and LabelWithColon(), for the Name cell tooltip.
+        ${CMAKE_SOURCE_DIR}/src/DataToText.cpp
         ${CMAKE_SOURCE_DIR}/src/OtherFunctions.cpp
         ${CMAKE_SOURCE_DIR}/src/LoggerConsole.cpp
     )

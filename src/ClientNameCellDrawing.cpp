@@ -29,6 +29,7 @@
 #include <wx/image.h>
 #include <protocol/ed2k/ClientSoftware.h>
 #include "Constants.h"
+#include "DataToText.h"     // Needed for DownloadStateToStr
 #include "OtherFunctions.h" // Needed for LabelWithColon
 #include "amuleDlg.h"       // ClientSkinEnum
 
@@ -79,10 +80,9 @@ struct ClientNameLayout
 {
 	bool valid = false;
 	wxSize imageSize;
-	wxSize badgeSize;
+	int slot = 0;
 	int clientX = 0;
 	int badgeX = 0;
-	int badgeStep = 0;
 	int flagX = 0;
 	int textX = 0;
 	wxString text;
@@ -94,13 +94,11 @@ ClientNameLayout LayoutClientNameCell(
 	ClientNameLayout layout;
 	layout.valid = !images.GetBundles().empty();
 	layout.imageSize = dc.FromDIP(wxSize(16, 16));
-	layout.badgeSize = dc.FromDIP(wxSize(10, 10));
-	const int slot = layout.imageSize.x + dc.FromDIP(2);
-	const int badgeGap = dc.FromDIP(1);
-	layout.badgeStep = layout.badgeSize.x + badgeGap;
-	layout.clientX = cell.showState ? slot : 0;
-	layout.badgeX = layout.clientX + slot;
-	layout.flagX = layout.badgeX + BADGE_POSITIONS * layout.badgeStep - badgeGap + dc.FromDIP(2);
+	layout.slot = layout.imageSize.x + dc.FromDIP(2);
+	layout.clientX = cell.showState ? layout.slot : 0;
+	layout.badgeX = layout.clientX + layout.slot;
+	// Room for every badge, so flags and names line up whichever badges a peer has.
+	layout.flagX = layout.badgeX + BADGE_POSITIONS * layout.slot;
 	layout.textX = layout.flagX;
 	if (flag.IsOk()) {
 		layout.textX += flag.GetLogicalSize().x + dc.FromDIP(2);
@@ -222,30 +220,25 @@ void DrawClientNameCell(const ClientNameCell &cell,
 	const int realY = point.y + imageYOffset;
 	draw(clientImage, point.x, realY);
 
-	const int badgeY = realY + (layout.imageSize.y - layout.badgeSize.y) / 2;
-	const auto badge = [&](const wxBitmap &bitmap, int position) {
+	int badgeX = rect.GetX() + layout.badgeX;
+	const auto badge = [&](const wxBitmap &bitmap) {
 		if (bitmap.IsOk()) {
-			dc->DrawBitmap(bitmap,
-				rect.GetX() + layout.badgeX + position * layout.badgeStep,
-				badgeY,
-				true);
+			dc->DrawBitmap(bitmap, badgeX, realY, true);
+			badgeX += layout.slot;
 		}
 	};
 	if (cell.identified) {
-		badge(images.GetBitmap(Client_SecIdent_Smiley, layout.badgeSize, contentScale), 0);
+		badge(images.GetBitmap(Client_SecIdent_Smiley, layout.imageSize, contentScale));
 	} else if (cell.identFailed || cell.badGuy) {
-		badge(images.GetBitmap(Client_BadGuy_Smiley, layout.badgeSize, contentScale), 0);
+		badge(images.GetBitmap(Client_BadGuy_Smiley, layout.imageSize, contentScale));
 	}
 	if (cell.obfuscation == OBST_ENABLED) {
 		// In the name's colour, so it shows on every row background, the selection included.
-		badge(images.GetTintedBitmap(Client_Encryption_Smiley,
-			      layout.badgeSize,
-			      contentScale,
-			      dc->GetTextForeground()),
-			1);
+		badge(images.GetTintedBitmap(
+			Client_Encryption_Smiley, layout.imageSize, contentScale, dc->GetTextForeground()));
 	}
 	if (cell.highCredits) {
-		badge(images.GetBitmap(Client_CreditsYellow_Smiley, layout.badgeSize, contentScale), 2);
+		badge(images.GetBitmap(Client_CreditsYellow_Smiley, layout.imageSize, contentScale));
 	}
 
 	if (flag.IsOk()) {
@@ -260,6 +253,18 @@ void DrawClientNameCell(const ClientNameCell &cell,
 wxString ClientNameCellToolTip(const ClientNameCell &cell)
 {
 	wxArrayString lines;
+	if (cell.showState) {
+		// The Sources list's Status column words.
+		const wxString state = cell.a4af
+					       ? _("Asked for another file")
+					       : DownloadStateToStr(cell.downloadState, cell.remoteQueueFull);
+		lines.Add(LabelWithColon(_("Status")) + " " + state);
+	}
+	lines.Add(LabelWithColon(_("Software")) + " " +
+		  (cell.software.IsEmpty() ? wxString(_("Unknown")) : cell.software));
+	if (cell.isFriend) {
+		lines.Add(_("On your friend list"));
+	}
 	// The Client Details dialog's words for the same states.
 	if (cell.identified || cell.identFailed || cell.badGuy) {
 		const wxString state = cell.identified    ? _("Verified - OK")
@@ -273,6 +278,9 @@ wxString ClientNameCellToolTip(const ClientNameCell &cell)
 	if (cell.highCredits) {
 		/* TRANSLATORS: the upload credit a peer has earned by sending us data. */
 		lines.Add(LabelWithColon(_("Credits")) + " " + _("Moves up faster in our upload queue"));
+	}
+	if (!cell.countryCode.IsEmpty()) {
+		lines.Add(LabelWithColon(_("Country")) + " " + cell.countryCode.Upper());
 	}
 	if (!cell.extProtocol) {
 		lines.Add(_("Does not support the eMule extended protocol"));

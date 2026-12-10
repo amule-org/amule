@@ -64,14 +64,17 @@ public:
 	//! Moves the pointer to `point` in the control's client coordinates.
 	void MoveTo(const wxPoint &point)
 	{
+		m_pointer = point;
 		wxWindow *body = GetMainWindow();
 		wxMouseEvent motion(wxEVT_MOTION);
 		motion.SetEventObject(body);
-		motion.SetPosition(body->ScreenToClient(ClientToScreen(point)));
+		// A real GTK event is offset by the header, so the handler must not use this.
+		motion.SetPosition(point - wxPoint(0, 40));
 		body->GetEventHandler()->ProcessEvent(motion);
 	}
 
 protected:
+	wxPoint GetPointerPosition() const override { return m_pointer; }
 	void GetDisplayOrder(wxDataViewItemArray &) const override
 	{
 		throw std::runtime_error("Fitter materialized the full display order");
@@ -94,6 +97,9 @@ protected:
 		return column == 1 ? wxString::Format("tip %u", unsigned(ItemAt(GetModelRow(item))))
 				   : wxString();
 	}
+
+private:
+	wxPoint m_pointer;
 };
 // The native model exposes only shown rows, just like CSearchListModel and
 // CBrowseListModel. The production search/browse sampler must use that view
@@ -246,10 +252,7 @@ void CheckClientCell(const ClientNameCell &cell, const CClientImages &images, co
 	const wxString text = cell.name.empty() ? wxString("?") : cell.name;
 	const int slot = dc.FromDIP(16) + dc.FromDIP(2);
 	const int badgeX = cell.showState ? 2 * slot : slot;
-	const wxSize badgeSize = dc.FromDIP(wxSize(10, 10));
-	const int badgeStep = badgeSize.x + dc.FromDIP(1);
-	const int textX = badgeX + 3 * badgeStep - dc.FromDIP(1) + dc.FromDIP(2) +
-			  (flag.IsOk() ? flag.GetLogicalSize().x + dc.FromDIP(2) : 0);
+	const int textX = badgeX + 3 * slot + (flag.IsOk() ? flag.GetLogicalSize().x + dc.FromDIP(2) : 0);
 	Check(MeasureClientNameCell(cell, dc, images, flag) == textX + dc.GetTextExtent(text).x,
 		"Client measurement differs from resource sizes");
 	DrawClientNameCell(cell, wxRect(0, 0, 500, 40), dc, images, flag);
@@ -262,12 +265,14 @@ void CheckClientCell(const ClientNameCell &cell, const CClientImages &images, co
 	expectedDC.SetTextForeground(*wxRED);
 	expectedDC.DrawText(text, textX, (40 - expectedDC.GetCharHeight()) / 2 + 1);
 	if (cell.obfuscation == OBST_ENABLED) {
-		// The test icons are solid squares, so the lock is one too.
-		const int iconY = (40 - dc.FromDIP(16)) / 2 + 1;
+		// The test icons are solid squares, so the lock is one too. Badges are packed: the
+		// lock follows the secure ident badge only when there is one.
+		const bool identBadge = cell.identified || cell.identFailed || cell.badGuy;
 		expectedDC.SetPen(*wxTRANSPARENT_PEN);
 		expectedDC.SetBrush(*wxRED_BRUSH);
 		expectedDC.DrawRectangle(
-			wxPoint(badgeX + badgeStep, iconY + (dc.FromDIP(16) - badgeSize.y) / 2), badgeSize);
+			wxPoint(badgeX + (identBadge ? slot : 0), (40 - dc.FromDIP(16)) / 2 + 1),
+			dc.FromDIP(wxSize(16, 16)));
 	}
 	dc.SelectObject(wxNullBitmap);
 	expectedDC.SelectObject(wxNullBitmap);
@@ -290,23 +295,37 @@ void CheckClientCell(const ClientNameCell &cell, const CClientImages &images, co
 void TestClientToolTip()
 {
 	ClientNameCell cell;
-	Check(ClientNameCellToolTip(cell).empty(), "A cell without badges has a tooltip");
+	cell.showState = false;
+	Check(ClientNameCellToolTip(cell) == "Software: Unknown", "Unknown software not named");
+	cell.software = "aMule v2.3.3";
 	cell.identFailed = true;
 	cell.badGuy = true;
-	Check(ClientNameCellToolTip(cell) == "Secure ident: Failed",
+	Check(ClientNameCellToolTip(cell) == "Software: aMule v2.3.3\nSecure ident: Failed",
 		"Failed secure ident not named as in Client Details");
 	cell.identFailed = false;
-	Check(ClientNameCellToolTip(cell) == "Secure ident: Bad Guy",
+	Check(ClientNameCellToolTip(cell) == "Software: aMule v2.3.3\nSecure ident: Bad Guy",
 		"Bad guy not named as in Client Details");
 	cell.badGuy = false;
+	cell.showState = true;
+	cell.downloadState = DS_ONQUEUE;
+	cell.isFriend = true;
 	cell.identified = true;
 	cell.obfuscation = OBST_ENABLED;
 	cell.highCredits = true;
+	cell.countryCode = "it";
 	cell.extProtocol = false;
-	Check(ClientNameCellToolTip(cell) == "Secure ident: Verified - OK\nObfuscation: Enabled\n"
-					     "Credits: Moves up faster in our upload queue\n"
+	Check(ClientNameCellToolTip(cell) == "Status: On Queue\nSoftware: aMule v2.3.3\n"
+					     "On your friend list\nSecure ident: Verified - OK\n"
+					     "Obfuscation: Enabled\n"
+					     "Credits: Moves up faster in our upload queue\nCountry: IT\n"
 					     "Does not support the eMule extended protocol",
-		"Tooltip does not list every badge");
+		"Tooltip does not name every icon left to right");
+	cell.remoteQueueFull = true;
+	Check(ClientNameCellToolTip(cell).StartsWith("Status: Queue Full\n"),
+		"Full remote queue not named as in the Status column");
+	cell.a4af = true;
+	Check(ClientNameCellToolTip(cell).StartsWith("Status: Asked for another file\n"),
+		"A4AF source not named as in the Status column");
 }
 
 void TestClientDrawing()
@@ -331,14 +350,16 @@ void TestClientDrawing()
 		}
 		for (const bool state : { false, true }) {
 			for (const bool withFlag : { false, true }) {
-				for (const bool badges : { false, true }) {
+				// No badge, all three, and the lock alone, which moves to the first position.
+				for (const int badges : { 0, 1, 2 }) {
 					for (const wxString &name : { wxString(), wxString("Wide name") }) {
 						ClientNameCell cell;
 						cell.name = name;
 						cell.showState = state;
-						cell.highCredits = badges;
-						cell.identified = badges;
-						cell.obfuscation = badges ? OBST_ENABLED : OBST_UNDEFINED;
+						cell.highCredits = badges == 1;
+						cell.identified = badges == 1;
+						cell.obfuscation =
+							badges != 0 ? OBST_ENABLED : OBST_UNDEFINED;
 						CheckClientCell(
 							cell, images, withFlag ? flag : wxBitmap(), scale);
 					}

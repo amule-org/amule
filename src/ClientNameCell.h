@@ -90,6 +90,8 @@ struct ClientNameCell
 	uint8 downloadState = 0; //!< DS_*
 	uint8 clientSoft = 0;    //!< SO_*
 	uint8 obfuscation = 0;   //!< OBST_*
+	//! Software and version in words, as the Version column shows them; empty if not known.
+	wxString software;
 	//! An A4AF source is drawn grey whatever its download state says.
 	bool a4af = false;
 	/**
@@ -123,7 +125,7 @@ struct ClientNameCell
 	{
 		return name == other.name && countryCode == other.countryCode &&
 		       downloadState == other.downloadState && clientSoft == other.clientSoft &&
-		       obfuscation == other.obfuscation && a4af == other.a4af &&
+		       obfuscation == other.obfuscation && software == other.software && a4af == other.a4af &&
 		       showState == other.showState && knownSoftware == other.knownSoftware &&
 		       remoteQueueFull == other.remoteQueueFull && isFriend == other.isFriend &&
 		       identified == other.identified && identFailed == other.identFailed &&
@@ -142,14 +144,14 @@ int MeasureClientNameCell(const ClientNameCell &cell, wxDC &dc);
 /**
  * Draw the badge cluster, the optional country flag and the name.
  *
- * Left to right: the download-state icon, the client icon, three badge positions (secure
- * identification, obfuscation, credits), the flag and the name. Empty badge positions stay
- * reserved, so names line up and each badge kind keeps its own column. "No extended protocol"
- * has no badge: only ClientNameCellToolTip() reports it.
+ * Left to right: the download-state icon, the client icon, the badges the peer has (secure
+ * identification, obfuscation, credits, packed in that order), the flag and the name. The room for
+ * all three badges stays reserved, so flags and names line up. "No extended protocol" has no
+ * badge: only ClientNameCellToolTip() reports it.
  */
 void DrawClientNameCell(const ClientNameCell &cell, const wxRect &rect, wxDC *dc);
 
-//! The cell's badges in words, one per line; empty when it shows none.
+//! Each icon of the cell in words, one line per icon, left to right.
 wxString ClientNameCellToolTip(const ClientNameCell &cell);
 
 // Resource-explicit forms share the production layout and drawing without

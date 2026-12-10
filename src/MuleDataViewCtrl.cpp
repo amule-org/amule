@@ -291,8 +291,10 @@ void CMuleDataViewCtrl::EnableCellToolTips()
 	// Generic data views receive mouse events on their inner client window.
 	wxWindow *body = GetMainWindow();
 	body->Bind(wxEVT_MOTION, [this](wxMouseEvent &event) {
-		m_toolTipPos = event.GetPosition();
-		UpdateCellToolTip(event.GetPosition());
+		// Not the event's position: on GTK it is relative to the rows, below the header, so
+		// HitTest() named the row a header's height above the pointer.
+		m_toolTipPos = GetPointerPosition();
+		UpdateCellToolTip(*m_toolTipPos);
 		event.Skip();
 	});
 	const auto hide = [this, body](wxMouseEvent &event) {
@@ -318,7 +320,7 @@ void CMuleDataViewCtrl::UpdateCellToolTip(const wxPoint &pos)
 	wxWindow *body = GetMainWindow();
 	wxDataViewItem item;
 	wxDataViewColumn *column = nullptr;
-	HitTest(ScreenToClient(body->ClientToScreen(pos)), item, column);
+	HitTest(pos, item, column);
 	const wxString tip = item.IsOk() && column != nullptr ? GetCellToolTip(item, column->GetModelColumn())
 							      : wxString();
 	if (tip != body->GetToolTipText()) {
