@@ -618,13 +618,13 @@ wxString CSearchListCtrl::GetRowLabel(const wxDataViewItem &item) const
 	return CSearchListModel::ToFile(item)->GetFileName().GetPrintable();
 }
 
-wxString CSearchListCtrl::GetCellToolTip(const wxDataViewItem &item, unsigned column) const
+CellToolTip CSearchListCtrl::GetCellToolTip(const wxDataViewItem &item, unsigned column) const
 {
 	if (column != CSearchListModel::COL_SOURCES || m_model->IsFolder(item)) {
-		return wxString();
+		return CellToolTip();
 	}
 	const auto *file = CSearchListModel::ToFile(item);
-	return FormatSearchSourcesTooltip(file->GetSourceCount(),
+	return CellToolTip::FromText(FormatSearchSourcesTooltip(file->GetSourceCount(),
 		file->GetCompleteSourceCount(),
 #ifdef CLIENT_GUI
 		// EC does not send the daemon's complete endpoint list/count.
@@ -632,7 +632,7 @@ wxString CSearchListCtrl::GetCellToolTip(const wxDataViewItem &item, unsigned co
 #else
 		file->GetClientsCount(),
 #endif
-		file->GetNetworkSourceCounts());
+		file->GetNetworkSourceCounts()));
 }
 
 wxString CSearchListCtrl::GetOldColumnOrder() const

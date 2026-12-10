@@ -1030,8 +1030,8 @@ if (NEED_LIB_MULEAPPGUI)
 		MuleIconTextRenderer.cpp
 		MuleColour.cpp
 		MuleGifCtrl.cpp
+		CellToolTipWindow.cpp
 		MuleDataViewCtrl.cpp
-		$<$<BOOL:${APPLE}>:CellToolTips_mac.mm>
 		MuleVirtualDataViewCtrl.cpp
 		MuleNotebook.cpp
 		MuleTextCtrl.cpp
@@ -1062,11 +1062,6 @@ if (NEED_LIB_MULEAPPGUI)
 	target_link_libraries (muleappgui
 		PRIVATE wxWidgets::CORE
 	)
-	if (APPLE)
-		# CellToolTips_mac.mm
-		target_link_libraries (muleappgui PRIVATE "-framework AppKit")
-	endif()
-
 	if (APPLE)
 		target_sources (muleappgui PRIVATE MuleNotebook_mac.mm)
 		target_link_libraries (muleappgui PUBLIC "-framework AppKit")

@@ -2933,6 +2933,7 @@ if (TARGET wxWidgets::CORE)
         add_executable (${name}
             ${name}.cpp
             NativeListTestMain.cpp
+            ${CMAKE_SOURCE_DIR}/src/CellToolTipWindow.cpp
             ${CMAKE_SOURCE_DIR}/src/MuleDataViewCtrl.cpp
             ${CMAKE_SOURCE_DIR}/src/MuleVirtualDataViewCtrl.cpp
             ${CMAKE_SOURCE_DIR}/src/MuleBarRenderer.cpp
@@ -2945,10 +2946,6 @@ if (TARGET wxWidgets::CORE)
         )
         if (WIN32)
             target_sources (${name} PRIVATE DialogLayoutTest.rc)
-        endif()
-        if (APPLE)
-            target_sources (${name} PRIVATE ${CMAKE_SOURCE_DIR}/src/CellToolTips_mac.mm)
-            target_link_libraries (${name} PRIVATE "-framework AppKit")
         endif()
         target_include_directories (${name} PRIVATE
             ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/include
@@ -2973,9 +2970,6 @@ if (TARGET wxWidgets::CORE)
         ${CMAKE_SOURCE_DIR}/src/LoggerConsole.cpp
     )
     target_link_libraries (ColumnFitTest PRIVATE CRYPTOPP::CRYPTOPP)
-    if (APPLE)
-        target_sources (ColumnFitTest PRIVATE MacCellToolTip.mm)
-    endif()
 endif()
 
 # CListColumnStore maps a column id to its persistence key and default width.

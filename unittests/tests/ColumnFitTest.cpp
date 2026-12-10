@@ -37,9 +37,6 @@
 #include "GuiTestDiagnostics.h"
 #include "NativeListTest.h"
 #include <common/MenuIDs.h>
-#ifdef __WXOSX_COCOA__
-#include "MacCellToolTip.h"
-#endif
 
 namespace
 {
@@ -60,7 +57,9 @@ public:
 		SetSize(1000, 400);
 	}
 	using CMuleDataViewCtrl::FitColumnWidths;
+	using CMuleDataViewCtrl::GetShownCellToolTip;
 	using CMuleDataViewCtrl::RecheckCellToolTip;
+	using CMuleDataViewCtrl::ShowCellToolTipNow;
 	using CMuleVirtualDataViewCtrl::GetColumnFitRows;
 	mutable unsigned measurements = 0;
 
@@ -68,12 +67,23 @@ public:
 	void MoveTo(const wxPoint &point)
 	{
 		m_pointer = point;
+		Send(wxEVT_MOTION);
+	}
+
+	void Send(wxEventType type)
+	{
 		wxWindow *body = GetMainWindow();
-		wxMouseEvent motion(wxEVT_MOTION);
-		motion.SetEventObject(body);
+		wxMouseEvent event(type);
+		event.SetEventObject(body);
 		// A real GTK event is offset by the header, so the handler must not use this.
-		motion.SetPosition(point - wxPoint(0, 40));
-		body->GetEventHandler()->ProcessEvent(motion);
+		event.SetPosition(m_pointer - wxPoint(0, 40));
+		body->GetEventHandler()->ProcessEvent(event);
+	}
+
+	wxString ShownTip() const
+	{
+		const CellToolTip *tip = GetShownCellToolTip();
+		return tip == nullptr ? wxString() : tip->ToText();
 	}
 
 protected:
@@ -95,10 +105,11 @@ protected:
 	{
 		return (a > b) - (a < b);
 	}
-	wxString GetCellToolTip(const wxDataViewItem &item, unsigned column) const override
+	CellToolTip GetCellToolTip(const wxDataViewItem &item, unsigned column) const override
 	{
-		return column == 1 ? wxString::Format("tip %u", unsigned(ItemAt(GetModelRow(item))))
-				   : wxString();
+		return column == 1 ? CellToolTip::FromText(
+					     wxString::Format("tip %u", unsigned(ItemAt(GetModelRow(item)))))
+				   : CellToolTip();
 	}
 
 private:
@@ -295,20 +306,41 @@ void CheckClientCell(const ClientNameCell &cell, const CClientImages &images, co
 	}
 }
 
+CClientImages TestImages()
+{
+	CClientImages images;
+	wxBitmap icon(16, 16);
+	{
+		wxMemoryDC iconDC(icon);
+		iconDC.SetBackground(*wxGREEN_BRUSH);
+		iconDC.Clear();
+	}
+	for (unsigned i = 0; i < 64; ++i) {
+		images.Add(wxBitmapBundle(icon));
+	}
+	return images;
+}
+
 void TestClientToolTip()
 {
+	const CClientImages images = TestImages();
+	const wxBitmapBundle flag(wxBitmap(16, 12));
+	const auto text = [&](const ClientNameCell &cell) {
+		return ClientNameCellToolTip(cell, images, flag).ToText();
+	};
 	ClientNameCell cell;
 	cell.showState = false;
-	Check(ClientNameCellToolTip(cell) == "Software: Unknown", "Unknown software not named");
+	Check(text(cell) == "Software: Unknown", "Unknown software not named");
 	cell.software = "aMule v2.3.3";
 	cell.identFailed = true;
 	cell.badGuy = true;
-	Check(ClientNameCellToolTip(cell) == "Software: aMule v2.3.3\nSecure ident: Failed",
+	Check(text(cell) == "Software: aMule v2.3.3\nSecure ident: Failed",
 		"Failed secure ident not named as in Client Details");
 	cell.identFailed = false;
-	Check(ClientNameCellToolTip(cell) == "Software: aMule v2.3.3\nSecure ident: Bad Guy",
+	Check(text(cell) == "Software: aMule v2.3.3\nSecure ident: Bad Guy",
 		"Bad guy not named as in Client Details");
 	cell.badGuy = false;
+	cell.name = "peer";
 	cell.showState = true;
 	cell.downloadState = DS_ONQUEUE;
 	cell.isFriend = true;
@@ -317,33 +349,32 @@ void TestClientToolTip()
 	cell.highCredits = true;
 	cell.countryCode = "it";
 	cell.extProtocol = false;
-	Check(ClientNameCellToolTip(cell) == "Status: On Queue\nSoftware: aMule v2.3.3\n"
-					     "On your friend list\nSecure ident: Verified - OK\n"
-					     "Obfuscation: Enabled\n"
-					     "Credits: Moves up faster in our upload queue\nCountry: IT\n"
-					     "Does not support the eMule extended protocol",
-		"Tooltip does not name every icon left to right");
+	Check(text(cell) == "peer\nStatus: On Queue\nSoftware: aMule v2.3.3\n"
+			    "On your friend list\nSecure ident: Verified - OK\n"
+			    "Obfuscation: Enabled\n"
+			    "Credits: Moves up faster in our upload queue\nCountry: IT\n"
+			    "Does not support the eMule extended protocol",
+		"Tooltip does not name every icon left to right under the name");
+	const CellToolTip tip = ClientNameCellToolTip(cell, images, flag);
+	for (size_t i = 0; i + 1 < tip.lines.size(); ++i) {
+		Check(tip.lines[i].icon.IsOk(), "Tooltip line without its icon");
+		Check(tip.lines[i].tintIcon == (i == 4), "Only the lock follows the text colour");
+	}
+	Check(!tip.lines.back().icon.IsOk(), "Extended protocol has no icon to show");
+	Check(tip.lines[0].label == "Status:" && tip.lines[0].text == "On Queue",
+		"Label and value not apart");
 	cell.remoteQueueFull = true;
-	Check(ClientNameCellToolTip(cell).StartsWith("Status: Queue Full\n"),
+	Check(text(cell).StartsWith("peer\nStatus: Queue Full\n"),
 		"Full remote queue not named as in the Status column");
 	cell.a4af = true;
-	Check(ClientNameCellToolTip(cell).StartsWith("Status: Asked for another file\n"),
+	Check(text(cell).StartsWith("peer\nStatus: Asked for another file\n"),
 		"A4AF source not named as in the Status column");
 }
 
 void TestClientDrawing()
 {
 	for (const int scale : { 1, 2 }) {
-		CClientImages images;
-		wxBitmap icon(16, 16);
-		{
-			wxMemoryDC iconDC(icon);
-			iconDC.SetBackground(*wxGREEN_BRUSH);
-			iconDC.Clear();
-		}
-		for (unsigned i = 0; i < 64; ++i) {
-			images.Add(wxBitmapBundle(icon));
-		}
+		const CClientImages images = TestImages();
 		wxBitmap flag;
 		flag.CreateWithDIPSize(wxSize(16, 12), scale);
 		{
@@ -398,31 +429,37 @@ void RunTests()
 		wxTheApp->Yield(true);
 	}
 	Check(laidOut(), "List was not laid out");
-	wxWindow *body = list->GetMainWindow();
-	list->MoveTo(list->GetItemRect(first, list->GetColumn(1)).GetPosition() + wxPoint(5, 2));
-#ifdef __WXOSX_COCOA__
-	Check(AskCellToolTip(list) == "tip 1", "Cell tooltip not given to Cocoa");
-	Check(body->GetToolTip() == nullptr, "Cell tooltip set on the whole list");
-	list->MoveTo(list->GetItemRect(first, list->GetColumn(0)).GetPosition() + wxPoint(5, 2));
-	Check(AskCellToolTip(list).empty(), "Cell tooltip outlived its cell");
-#else
-	Check(body->GetToolTipText() == "tip 1", "Cell tooltip not shown");
+	wxWindow *focused = wxWindow::FindFocus();
+	const wxPoint tipCell = list->GetItemRect(first, list->GetColumn(1)).GetPosition() + wxPoint(5, 2);
+	list->MoveTo(tipCell);
+	Check(list->ShownTip().empty(), "Cell tooltip opened before the pointer rested");
+	list->ShowCellToolTipNow();
+	Check(list->ShownTip() == "tip 1", "Cell tooltip not shown");
+	Check(wxWindow::FindFocus() == focused, "Cell tooltip took the focus");
 	// Rows change under a still pointer. A row moving elsewhere keeps the shown tooltip as it
 	// is; a row moving away replaces it.
-	const wxToolTip *shown = body->GetToolTip();
 	list->RemoveItemData(2);
 	list->RecheckCellToolTip();
-	Check(body->GetToolTip() == shown, "Cell tooltip replaced while its row stayed");
+	Check(list->ShownTip() == "tip 1", "Cell tooltip replaced while its row stayed");
 	list->RemoveItemData(1);
 	list->RecheckCellToolTip();
-	Check(body->GetToolTipText() == "tip 3", "Cell tooltip kept a row that moved away");
+	Check(list->ShownTip() == "tip 3", "Cell tooltip kept a row that moved away");
 	list->AddItemData(1);
 	list->AddItemData(2);
 	list->MoveTo(list->GetItemRect(first, list->GetColumn(0)).GetPosition() + wxPoint(5, 2));
-	Check(body->GetToolTip() == nullptr, "Cell tooltip outlived its cell");
+	Check(list->ShownTip().empty(), "Cell tooltip outlived its cell");
 	list->RecheckCellToolTip();
-	Check(body->GetToolTip() == nullptr, "Recheck added a tooltip the pointer never asked for");
-#endif
+	Check(list->ShownTip().empty(), "Recheck added a tooltip the pointer never asked for");
+	// A click hides it; resting again brings it back.
+	list->MoveTo(tipCell);
+	list->ShowCellToolTipNow();
+	list->Send(wxEVT_LEFT_DOWN);
+	Check(list->ShownTip().empty(), "Cell tooltip outlived a click");
+	list->ShowCellToolTipNow();
+	Check(list->ShownTip() == "tip 1", "Cell tooltip not shown again after a click");
+	list->MoveTo(wxPoint(-5, -5));
+	list->RecheckCellToolTip();
+	Check(list->ShownTip().empty(), "Cell tooltip outlived the pointer leaving the list");
 	wxDataViewItemArray sample;
 	list->GetColumnFitRows(sample, 512);
 	Check(sample.size() == 512, "Fit sample is not bounded");

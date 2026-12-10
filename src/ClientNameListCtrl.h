@@ -56,7 +56,7 @@ protected:
 		const wxString &label, unsigned modelColumn, const wxString &key, int width, int flags);
 
 	int GetCustomFitWidth(const wxDataViewItem &item, unsigned column, wxDC &dc) const override;
-	wxString GetCellToolTip(const wxDataViewItem &item, unsigned column) const override;
+	CellToolTip GetCellToolTip(const wxDataViewItem &item, unsigned column) const override;
 	//! Fills the Name column. A subclass with other bar columns calls this for that column.
 	void GetItemBarFill(wxUIntPtr data, unsigned column, CBarFillSpec &out) const override;
 

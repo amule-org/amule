@@ -92,6 +92,27 @@ wxBitmap GetClientFlag(const ClientNameCell &cell, wxDC &dc)
 #endif
 	return wxBitmap();
 }
+
+wxBitmapBundle GetClientFlagBundle(const ClientNameCell &cell)
+{
+#ifdef GEOIP_GUI
+	if (!cell.countryCode.IsEmpty()) {
+		const auto flag = [&](double scale) {
+			const wxBitmap bitmap =
+				theApp->GetCountryFlags()->GetFlag(cell.countryCode, wxSize(16, 12), scale);
+			// Without its scale factor: a bundle tells its sizes apart by pixels.
+			return bitmap.IsOk() ? wxBitmap(bitmap.ConvertToImage()) : wxBitmap();
+		};
+		const wxBitmap normal = flag(1.0);
+		if (normal.IsOk()) {
+			return wxBitmapBundle::FromBitmaps(normal, flag(2.0));
+		}
+	}
+#else
+	(void)cell;
+#endif
+	return wxBitmapBundle();
+}
 } // namespace
 
 int MeasureClientNameCell(const ClientNameCell &cell, wxDC &dc)
@@ -105,5 +126,10 @@ void DrawClientNameCell(const ClientNameCell &cell, const wxRect &rect, wxDC *dc
 		return;
 	}
 	DrawClientNameCell(cell, rect, *dc, theApp->amuledlg->m_clientImages, GetClientFlag(cell, *dc));
+}
+
+CellToolTip ClientNameCellToolTip(const ClientNameCell &cell)
+{
+	return ClientNameCellToolTip(cell, theApp->amuledlg->m_clientImages, GetClientFlagBundle(cell));
 }
 // File_checked_for_headers

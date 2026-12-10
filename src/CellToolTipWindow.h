@@ -22,15 +22,34 @@
 // Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301, USA
 //
 
-#ifndef CELL_TOOL_TIPS_MAC_H
-#define CELL_TOOL_TIPS_MAC_H
+#ifndef CELLTOOLTIPWINDOW_H
+#define CELLTOOLTIPWINDOW_H
 
-#include <wx/string.h>
+#include <wx/popupwin.h>
 
-class wxWindow;
+#include "CellToolTip.h"
 
-//! Lets Cocoa ask `tipAt(list)` for the tooltip of the cell under the pointer. `list` is a
-//! native wxDataViewCtrl.
-void MacEnableCellToolTips(wxWindow *list, wxString (*tipAt)(wxWindow *list));
+/**
+ * The popup a list shows over a cell: CellToolTip's title, then its lines with their icons.
+ *
+ * Shown without taking focus, so the list keeps the keyboard.
+ */
+class CCellToolTipWindow : public wxPopupWindow
+{
+public:
+	explicit CCellToolTipWindow(wxWindow *parent);
 
-#endif // CELL_TOOL_TIPS_MAC_H
+	//! Shows `tip` below `pointer`, or above it near the bottom of the screen.
+	void ShowAt(const CellToolTip &tip, const wxPoint &pointer);
+
+	const CellToolTip &GetTip() const { return m_tip; }
+
+private:
+	struct Metrics;
+	Metrics Measure(wxDC &dc) const;
+	void OnPaint(wxPaintEvent &event);
+
+	CellToolTip m_tip;
+};
+
+#endif // CELLTOOLTIPWINDOW_H

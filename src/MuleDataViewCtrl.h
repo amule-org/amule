@@ -26,8 +26,10 @@
 #define MULEDATAVIEWCTRL_H
 
 #include <wx/dataview.h>
+#include <wx/timer.h> // Needed for wxTimer
 #include <wx/utils.h> // Needed for wxGetMousePosition
 
+#include "CellToolTip.h"     // Needed for CellToolTip
 #include "ListColumnStore.h" // Needed for CListColumnStore, IColumnWidthProvider, COL_SIZE_MIN
 #include "Types.h"           // Needed for uint64
 
@@ -36,6 +38,7 @@
 #include <utility>
 #include <vector>
 
+class CCellToolTipWindow;
 class CMuleBarRenderer;
 
 /**
@@ -113,7 +116,7 @@ protected:
 	virtual int GetCustomFitWidth(const wxDataViewItem &, unsigned, wxDC &) const { return -1; }
 
 	//! Tooltip for a cell under the pointer, or empty for none. Asked only after EnableCellToolTips().
-	virtual wxString GetCellToolTip(const wxDataViewItem &, unsigned) const { return wxString(); }
+	virtual CellToolTip GetCellToolTip(const wxDataViewItem &, unsigned) const { return CellToolTip(); }
 
 	//! Text a row is matched against when the user types to select.
 	virtual wxString GetRowLabel(const wxDataViewItem &item) const = 0;
@@ -165,17 +168,21 @@ protected:
 
 	// --- services for subclasses ------------------------------------------
 
-	//! Shows GetCellToolTip() for the cell under the pointer.
+	//! Shows GetCellToolTip() for the cell the pointer rests on.
 	void EnableCellToolTips();
 
 	//! The pointer in this control's client coordinates, as HitTest() takes them. Virtual for tests.
 	virtual wxPoint GetPointerPosition() const { return ScreenToClient(wxGetMousePosition()); }
 
 	//! GetCellToolTip() for the cell at `pos`, in client coordinates.
-	wxString CellToolTipAt(const wxPoint &pos) const;
+	CellToolTip CellToolTipAt(const wxPoint &pos) const;
 
 	//! Re-reads a shown cell tooltip, since rows move under a still pointer. Run on idle.
 	void RecheckCellToolTip();
+	//! Opens the tooltip of the cell under the pointer, as when the pointer rests there.
+	void ShowCellToolTipNow();
+	//! The cell tooltip on screen, or nullptr.
+	const CellToolTip *GetShownCellToolTip() const;
 
 	//! Full chain comparison: primary column first, then the tie-breakers.
 	int CompareItems(const wxDataViewItem &item1, const wxDataViewItem &item2) const;
@@ -375,11 +382,16 @@ private:
 	//! Use requested restore widths while notifying and saving, before native layout catches up.
 	bool m_useCachedColumnWidths = false;
 
-	//! Sets the tooltip for the cell at `pos`, in client coordinates.
-	void UpdateCellToolTip(const wxPoint &pos);
+	void OnCellToolTipMotion(wxMouseEvent &event);
+	void OnCellToolTipTimer(wxTimerEvent &event);
+	void OnCellToolTipAppActivate(wxActivateEvent &event);
+	void HideCellToolTip();
+	bool IsPointerOnList(const wxPoint &pos) const;
 
-	//! Where the pointer last moved over the rows, in client coordinates, while cell tooltips are on.
-	std::optional<wxPoint> m_toolTipPos;
+	//! Created on first use; a child, so it goes with the list.
+	CCellToolTipWindow *m_toolTipWindow = nullptr;
+	//! The rest delay while no cell tooltip is shown, then the recheck while one is.
+	wxTimer m_toolTipTimer;
 
 	//! Last-seen widths, for detecting a drag-resize (no portable event).
 	std::vector<int> m_lastKnownWidths;
