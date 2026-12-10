@@ -216,7 +216,8 @@ public:
 	// Drive the controls from the visible tab's core lifecycle or remote progress cache.
 	void RefreshVisibleTabProgress();
 
-	void StartNewSearch();
+	// With reuse, the search replaces that tab's search instead of opening a new tab.
+	void StartNewSearch(CSearchListCtrl *reuse = nullptr);
 
 	void FixSearchTypes();
 
@@ -237,8 +238,12 @@ private:
 	std::optional<SearchFormChoices> GetSearchFormChoices(const CSearchForm &form) const;
 	uint64_t GetSearchFormSession() const;
 	bool CanLoadSearchForm(const CSearchForm &form) const;
-	void LoadSearchForm(wxUIntPtr id, const CSearchForm &expected);
+	bool LoadSearchForm(wxUIntPtr id, const CSearchForm &expected);
 	bool IsFormSearchTab(const CSearchListCtrl &page) const;
+	uint32 GetTabSearchStatus(const CSearchListCtrl &page) const;
+	void StartSearchFromForm(CSearchListCtrl *reuse);
+	void ReuseTab(CSearchListCtrl &page, const wxString &label, wxUIntPtr searchID, SearchType type);
+	void ReleaseSearch(wxUIntPtr searchID, bool stopOnDaemon);
 	void OnSearchTabMenu(wxMouseEvent &event);
 	void OnSearchTabDoubleClick(wxMouseEvent &event);
 	CSearchMetadataPanel *m_metadataFields = nullptr;
