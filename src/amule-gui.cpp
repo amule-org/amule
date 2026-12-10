@@ -154,6 +154,13 @@ CamuleGuiBase::~CamuleGuiBase()
 
 int CamuleGuiBase::ShowAlert(wxString msg, wxString title, int flags)
 {
+#ifdef __WXMAC__
+	// The native box stops queued wx events while it is open: the core timer in aMule, the EC
+	// socket in amuleGUI. Timers still fire, so one runs the queued events meanwhile.
+	wxTimer pump;
+	pump.Bind(wxEVT_TIMER, [](wxTimerEvent &) { wxTheApp->ProcessPendingEvents(); });
+	pump.Start(50);
+#endif
 	return wxMessageBox(msg, title, flags);
 }
 

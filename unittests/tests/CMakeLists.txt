@@ -3665,6 +3665,16 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				add_test (NAME ServerListGuiIntegrationTest COMMAND ${SERVER_LIST_GUI_TEST_COMMAND})
 			endif ()
 			set_tests_properties (ServerListGuiIntegrationTest PROPERTIES SKIP_RETURN_CODE 77 LABELS "integration")
+			set (LINKS_ALERT_GUI_TEST_COMMAND ${Python3_EXECUTABLE}
+				${CMAKE_CURRENT_SOURCE_DIR}/ED2KLinksAlertGuiIntegrationTest.py
+				$<TARGET_FILE:amule> $<TARGET_FILE:amuled>)
+			if (AMULE_XVFB_RUN)
+				add_test (NAME ED2KLinksAlertGuiIntegrationTest
+					COMMAND ${AMULE_XVFB_RUN} -a ${LINKS_ALERT_GUI_TEST_COMMAND})
+			else ()
+				add_test (NAME ED2KLinksAlertGuiIntegrationTest COMMAND ${LINKS_ALERT_GUI_TEST_COMMAND})
+			endif ()
+			set_tests_properties (ED2KLinksAlertGuiIntegrationTest PROPERTIES SKIP_RETURN_CODE 77 LABELS "integration")
 		endif ()
 		if (BUILD_REMOTEGUI AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
 			find_program (AMULE_XVFB_RUN xvfb-run)
@@ -4532,6 +4542,7 @@ foreach (ec_wire_test IN ITEMS
 	ECSRPApiIntegrationTest
 	ECSRPIntegrationTest
 	ED2KLinkIntegrationTest
+	ED2KLinksAlertGuiIntegrationTest
 	GlobalSearchSilentServerIntegrationTest
 	GlobalSourceRequestIntegrationTest
 	HashingCancelIntegrationTest

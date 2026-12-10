@@ -1022,7 +1022,7 @@ void CSearchDlg::OnStartRejected(wxUIntPtr searchID, const wxString &error)
 
 	if (!error.IsEmpty()) {
 		// Deferred off the current call stack: in amuleGUI this runs inside CECSocket's reply
-		// handling, and wxMessageBox spins a nested event loop that re-enters CECSocket::OnInput
+		// handling, and a modal spins a nested event loop that re-enters CECSocket::OnInput
 		// and clobbers its rx state -- the same hazard CAddLinkHandler documents. Harmless in the
 		// monolithic build, so both go through the one path.
 		//
@@ -1030,7 +1030,7 @@ void CSearchDlg::OnStartRejected(wxUIntPtr searchID, const wxString &error)
 		// and this body runs after that caller has returned.
 		const wxString title = wasBrowse ? _("ERROR") : _("Search warning");
 		wxTheApp->CallAfter([error, title]() {
-			wxMessageBox(error, title, wxOK | wxCENTRE | wxICON_INFORMATION);
+			theApp->ShowAlert(error, title, wxOK | wxCENTRE | wxICON_INFORMATION);
 		});
 	}
 

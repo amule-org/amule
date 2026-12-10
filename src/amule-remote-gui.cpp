@@ -1820,7 +1820,7 @@ private:
 			if (theApp->glob_prefs) {
 				theApp->glob_prefs->RefreshFromRemote([message]() {
 					wxTheApp->CallAfter([message]() {
-						wxMessageBox(message, _("ERROR"), wxOK | wxICON_ERROR);
+						theApp->ShowAlert(message, _("ERROR"), wxOK | wxICON_ERROR);
 					});
 				});
 			}
@@ -1939,7 +1939,8 @@ void CSharedDirsHandler::HandlePacket(const CECPacket *packet)
 			// Deferred: a modal opened straight from a packet handler spins a nested event
 			// loop that re-enters the EC socket and corrupts its receive state (see
 			// CAddLinkHandler).
-			wxTheApp->CallAfter([msg]() { wxMessageBox(msg, _("ERROR"), wxOK | wxICON_ERROR); });
+			wxTheApp->CallAfter(
+				[msg]() { theApp->ShowAlert(msg, _("ERROR"), wxOK | wxICON_ERROR); });
 		}
 	}
 	delete this;
@@ -1990,12 +1991,12 @@ void CAddLinkHandler::HandlePacket(const CECPacket *packet)
 		wxString msg = (tag && tag->IsString())
 				       ? wxGetTranslation(tag->GetStringData())
 				       : wxGetTranslation(wxTRANSLATE("Invalid link or already on list."));
-		// Defer the modal off the OnPacketReceived call stack: wxMessageBox spins a nested
-		// wx event loop, which dispatches CoreNotify_LibSocket* events that re-enter
+		// Defer the modal off the OnPacketReceived call stack: it spins a nested wx event
+		// loop, which dispatches CoreNotify_LibSocket* events that re-enter
 		// CECSocket::OnInput on the same socket and clobber its rx state. Under heavy
 		// notification load the corrupted parse trips a protocol-error CloseSocket, which
 		// amuled logs as "External connection closed" right after the AddLink batch.
-		wxTheApp->CallAfter([msg]() { wxMessageBox(msg, _("ERROR"), wxOK | wxICON_ERROR); });
+		wxTheApp->CallAfter([msg]() { theApp->ShowAlert(msg, _("ERROR"), wxOK | wxICON_ERROR); });
 	}
 	delete this;
 }
@@ -2061,7 +2062,7 @@ void CCatDeleteHandler::HandlePacket(const CECPacket *packet)
 					       : wxString(_("The daemon refused the request."));
 		const wxString msg = CFormat(_("Could not delete the category: %s")) % reason;
 		// Modal off the OnPacketReceived stack, as the handlers above do.
-		wxTheApp->CallAfter([msg]() { wxMessageBox(msg, _("ERROR"), wxOK); });
+		wxTheApp->CallAfter([msg]() { theApp->ShowAlert(msg, _("ERROR"), wxOK); });
 	} else if (theApp->amuledlg && theApp->amuledlg->m_transferwnd) {
 		// Confirmed gone core-side: same commit the monolithic build runs inline.
 		theApp->amuledlg->m_transferwnd->CommitRemoveCategory(m_cat);
@@ -2096,7 +2097,7 @@ void CCatHandler::HandlePacket(const CECPacket *packet)
 			// Same re-entrancy hazard as CAddLinkHandler above: keep the modal off the
 			// OnPacketReceived stack so a nested wx event loop does not corrupt CECSocket
 			// rx state.
-			wxTheApp->CallAfter([msg]() { wxMessageBox(msg, _("ERROR"), wxOK); });
+			wxTheApp->CallAfter([msg]() { theApp->ShowAlert(msg, _("ERROR"), wxOK); });
 		}
 		delete this;
 		return;
@@ -2141,7 +2142,7 @@ void CCatHandler::HandlePacket(const CECPacket *packet)
 				theApp->amuledlg->m_transferwnd->downloadlistctrl->Refresh();
 			}
 		}
-		wxMessageBox(CFormat(_("The daemon refused the category: %s")) % reason,
+		theApp->ShowAlert(CFormat(_("The daemon refused the category: %s")) % reason,
 			_("ERROR"),
 			wxOK | wxICON_ERROR);
 	});
@@ -2351,7 +2352,7 @@ class CServerListDownloadHandler : public CECPacketHandlerBase
 			const auto *tag = packet->GetTagByName(EC_TAG_STRING);
 			const wxString message = tag ? tag->GetStringData() : _("Invalid URL");
 			wxTheApp->CallAfter(
-				[message]() { wxMessageBox(message, _("ERROR"), wxOK | wxICON_ERROR); });
+				[message]() { theApp->ShowAlert(message, _("ERROR"), wxOK | wxICON_ERROR); });
 		}
 		delete this;
 	}
@@ -2533,7 +2534,7 @@ class CDeleteCompleteHandler : public CECPacketHandlerBase
 							   "Refresh and try again.");
 			AddLogLineC(error);
 			wxTheApp->CallAfter([error]() {
-				wxMessageBox(error, _("Delete from disk"), wxOK | wxICON_ERROR);
+				theApp->ShowAlert(error, _("Delete from disk"), wxOK | wxICON_ERROR);
 			});
 		}
 		delete this;
@@ -3583,8 +3584,8 @@ bool CDownQueueRem::AddLink(const wxString &link, uint8 cat)
 	link_tag.AddTag(CECTag(EC_TAG_PARTFILE_CAT, cat));
 	req.AddTag(link_tag);
 
-	// SendRequest registers the handler; on EC_OP_FAILED the GUI shows the wxMessageBox
-	// set up in CAddLinkHandler. This used to be fire-and-forget and silently dropped
+	// SendRequest registers the handler; on EC_OP_FAILED the GUI shows the alert set up
+	// in CAddLinkHandler. This used to be fire-and-forget and silently dropped
 	// errors.
 	m_conn->SendRequest(new CAddLinkHandler, &req);
 	return true;
