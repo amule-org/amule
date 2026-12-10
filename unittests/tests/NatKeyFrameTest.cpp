@@ -392,8 +392,11 @@ struct Rig
 	bool obfuscation = true;
 	//! Nonzero: obfuscation is on only toward this IPv4, as for a verified stream while we know no IP.
 	std::uint32_t obfuscatedOnlyFor = 0;
+	//! Native IPv6 peers are keyed only for this address, as when our advertised IPv6 keys them.
+	CNetworkAddress obfuscatedOnlyForIPv6 = Global6();
 	bool acceptKeyFrame = true;
 	bool acceptDatagram = true;
+	std::vector<CNetworkAddress> datagramPeers;
 	std::vector<std::string> events;
 	std::vector<std::optional<Hash>> datagramKeys;
 	CKeyFrameService service;
@@ -406,18 +409,23 @@ struct Rig
 	Callbacks MakeCallbacks()
 	{
 		Callbacks callbacks;
-		callbacks.obfuscationOn = [this](std::uint32_t ip) {
-			return obfuscation && (obfuscatedOnlyFor == 0 || ip == obfuscatedOnlyFor);
+		callbacks.obfuscationOn = [this](const CNetworkAddress &peer) {
+			if (peer.IsIPv6()) {
+				return obfuscation && obfuscatedOnlyForIPv6 == peer;
+			}
+			return obfuscation && (obfuscatedOnlyFor == 0 ||
+						      peer.ToIPv4NetworkOrderOrZero() == obfuscatedOnlyFor);
 		};
-		callbacks.sendKeyFrame = [this](std::uint32_t, std::uint16_t, const Hash &) {
+		callbacks.sendKeyFrame = [this](const CNetworkAddress &, std::uint16_t, const Hash &) {
 			events.push_back("keyframe");
 			return acceptKeyFrame;
 		};
 		callbacks.sendDatagram = [this](const std::uint8_t *,
 						 std::size_t,
-						 std::uint32_t,
+						 const CNetworkAddress &peer,
 						 std::uint16_t,
 						 const Hash *key) {
+			datagramPeers.push_back(peer);
 			events.push_back("datagram");
 			datagramKeys.push_back(key != nullptr ? std::optional<Hash>(*key) : std::nullopt);
 			return acceptDatagram;
@@ -876,4 +884,36 @@ TEST(NatKeyFrame, TheServiceExpectsAndVouchesANativeIPv6)
 	ASSERT_FALSE(rig.service.IsExpectedPeer(1u, 4672, 1));
 	ASSERT_TRUE(rig.service.HasPeerKey(Global6(), 4672, 1));
 	ASSERT_FALSE(rig.service.HasPeerKey(Mapped(1), 4672, 1));
+}
+
+TEST(NatKeyFrame, ANativeIPv6PeerIsSentToAsItself)
+{
+	Rig rig;
+	const Hash hash = MakeHash(7);
+	rig.service.NoteDialled(Global6(), 9, hash, 0);
+	ASSERT_TRUE(rig.service.SendDatagram(kShortHeader, sizeof(kShortHeader), Global6(), 9, 1));
+	ASSERT_EQUALS(1, static_cast<int>(rig.datagramPeers.size()));
+	ASSERT_TRUE(rig.datagramPeers[0] == Global6());
+	ASSERT_TRUE(rig.datagramKeys.back().has_value());
+	ASSERT_TRUE(*rig.datagramKeys.back() == hash);
+}
+
+TEST(NatKeyFrame, IPv6ObfuscationFollowsItsOwnPredicateAndIPv4IsUnchanged)
+{
+	Rig rig;
+	const Hash hash = MakeHash(7);
+	rig.service.NoteDialled(Global6(), 9, hash, 0);
+	rig.service.NoteDialled(1, 9, hash, 0);
+	rig.obfuscation = false;
+	rig.service.SendDatagram(kShortHeader, sizeof(kShortHeader), Global6(), 9, 1);
+	ASSERT_FALSE(rig.datagramKeys.back().has_value());
+	rig.obfuscation = true;
+	rig.service.SendDatagram(kShortHeader, sizeof(kShortHeader), 1, 9, 1);
+	ASSERT_TRUE(rig.datagramKeys.back().has_value());
+	// An IPv6 peer the predicate does not key goes plain, and an IPv4 one is not keyed by it.
+	rig.obfuscatedOnlyForIPv6 = CNetworkAddress::Absent();
+	rig.service.SendDatagram(kShortHeader, sizeof(kShortHeader), Global6(), 9, 2);
+	ASSERT_FALSE(rig.datagramKeys.back().has_value());
+	rig.service.SendDatagram(kShortHeader, sizeof(kShortHeader), 1, 9, 2);
+	ASSERT_TRUE(rig.datagramKeys.back().has_value());
 }

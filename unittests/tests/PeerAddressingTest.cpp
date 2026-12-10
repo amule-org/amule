@@ -1096,3 +1096,129 @@ TEST(PeerAddressing, TheShownIPv6IsTheLiveConnectionsElseTheIdentitys)
 	ASSERT_TRUE(shown == CNetworkAddress::FromString("fe80::1"));
 	ASSERT_EQUALS(0ul, shown.GetScopeId());
 }
+
+TEST(PeerAddressing, QuicAdmissionTakesGlobalIPv6AndUtpDoesNot)
+{
+	const auto global = CNetworkAddress::FromString("2001:4860::1");
+	ASSERT_TRUE(CanAdmitQuicPeer(global));
+	ASSERT_FALSE(CanAdmitUtpPeer(global));
+	for (const char *text : { "fe80::1", "fd00::1", "2001:db8::1", "::1", "::" }) {
+		ASSERT_FALSE(CanAdmitQuicPeer(CNetworkAddress::FromString(text)));
+	}
+	ASSERT_FALSE(CanAdmitQuicPeer(CNetworkAddress::FromString("fe80::1%3")));
+	ASSERT_FALSE(CanAdmitQuicPeer(CNetworkAddress::FromString("2001:4860::1%3")));
+	ASSERT_FALSE(CanAdmitQuicPeer(CNetworkAddress::Absent()));
+	ASSERT_FALSE(CanAdmitQuicPeer(CNetworkAddress::AnyIPv6()));
+	ASSERT_TRUE(CanAdmitQuicPeer(CNetworkAddress::FromString("192.0.2.1")));
+	ASSERT_TRUE(CanAdmitQuicPeer(CNetworkAddress::FromString("::ffff:192.0.2.1").Unmapped()));
+	ASSERT_FALSE(CanAdmitQuicPeer(CNetworkAddress::FromString("0.0.0.0")));
+}
+
+TEST(PeerAddressing, OnlyQuicFramesAndKeyFramesMayComeFromIPv6)
+{
+	ASSERT_TRUE(MayDeliverReservedProt2FromIPv6(OP_NATT_FRAME_QUIC));
+	ASSERT_TRUE(MayDeliverReservedProt2FromIPv6(OP_NATT_FRAME_CAPS));
+	ASSERT_TRUE(MayDeliverReservedProt2FromIPv6(OP_NATT_FRAME_CAPS_ACK));
+	ASSERT_TRUE(MayDeliverReservedProt2FromIPv6(OP_NATT_FRAME_KEY));
+	ASSERT_FALSE(MayDeliverReservedProt2FromIPv6(OP_NATT_FRAME_UTP));
+	ASSERT_FALSE(MayDeliverReservedProt2FromIPv6(OP_NATT_FRAME_FAILED));
+	ASSERT_FALSE(MayDeliverReservedProt2FromIPv6(0x05));
+	ASSERT_FALSE(MayDeliverReservedProt2FromIPv6(0xFE));
+}
+
+TEST(PeerAddressing, PeerIpRoundTripsToItsNetworkAddress)
+{
+	const auto v4 = CNetworkAddress::FromString("192.0.2.1");
+	const auto v6 = CNetworkAddress::FromString("2001:4860::1");
+	ASSERT_TRUE(IndexKey(PeerIp(v4).ToNetworkAddress()) == IndexKey(v4));
+	ASSERT_TRUE(PeerIp(v6).ToNetworkAddress() == v6);
+	const auto mapped = CNetworkAddress::FromString("::ffff:192.0.2.1");
+	ASSERT_TRUE(PeerIp(mapped).ToNetworkAddress() == mapped.Unmapped());
+	ASSERT_TRUE(PeerIp(v4.ToIPv4NetworkOrderOrZero()).ToNetworkAddress() == v4);
+	ASSERT_FALSE(PeerIp().ToNetworkAddress().IsPresent());
+}
+
+namespace
+{
+bool Admits(const char *peer, const NatTDialAdmission &facts, bool type6 = false)
+{
+	return AdmitsNatTDialPeer(CNetworkAddress::FromString(peer), facts, [type6] { return type6; });
+}
+
+NatTDialAdmission EveryIPv4WindowOpen()
+{
+	NatTDialAdmission facts;
+	facts.ipv4Rendezvous = true;
+	facts.callbackWindow = true;
+	facts.inviteWindow = true;
+	return facts;
+}
+} // namespace
+
+TEST(PeerAddressing, ExpectedIPv6IsAdmittedToDial)
+{
+	NatTDialAdmission facts;
+	facts.quicExpectsPeer = true;
+	ASSERT_TRUE(Admits("2001:4860::1", facts));
+}
+
+TEST(PeerAddressing, UnexpectedIPv6IsRefusedEvenWithEveryIPv4WindowOpen)
+{
+	ASSERT_FALSE(Admits("2001:4860::1", EveryIPv4WindowOpen(), true));
+	ASSERT_FALSE(Admits("2001:4860::1", NatTDialAdmission{}, true));
+}
+
+TEST(PeerAddressing, IPv4DialAdmissionIsUnchanged)
+{
+	ASSERT_FALSE(Admits("192.0.2.1", NatTDialAdmission{}));
+	NatTDialAdmission rendezvous;
+	rendezvous.ipv4Rendezvous = true;
+	ASSERT_TRUE(Admits("192.0.2.1", rendezvous));
+	NatTDialAdmission callback;
+	callback.callbackWindow = true;
+	ASSERT_TRUE(Admits("192.0.2.1", callback));
+	NatTDialAdmission invite;
+	invite.inviteWindow = true;
+	ASSERT_TRUE(Admits("192.0.2.1", invite));
+	ASSERT_TRUE(Admits("192.0.2.1", NatTDialAdmission{}, true));
+}
+
+TEST(PeerAddressing, MappedIPv4TakesTheIPv4DialPath)
+{
+	NatTDialAdmission rendezvous;
+	rendezvous.ipv4Rendezvous = true;
+	ASSERT_TRUE(Admits("::ffff:192.0.2.1", rendezvous));
+	ASSERT_TRUE(Admits("::ffff:192.0.2.1", NatTDialAdmission{}, true));
+	ASSERT_FALSE(Admits("::ffff:192.0.2.1", NatTDialAdmission{}));
+	NatTDialAdmission quicOnly;
+	quicOnly.quicExpectsPeer = true;
+	ASSERT_FALSE(Admits("::ffff:192.0.2.1", quicOnly));
+}
+
+TEST(PeerAddressing, Type6IsNotAskedWhenAnotherWindowAdmits)
+{
+	bool asked = false;
+	NatTDialAdmission callback;
+	callback.callbackWindow = true;
+	ASSERT_TRUE(AdmitsNatTDialPeer(CNetworkAddress::FromString("192.0.2.1"), callback, [&asked] {
+		asked = true;
+		return false;
+	}));
+	ASSERT_FALSE(asked);
+}
+
+TEST(PeerAddressing, QuicDialNeedsAKeyOnlyForIPv6)
+{
+	const auto v4 = CNetworkAddress::FromString("192.0.2.1");
+	ASSERT_TRUE(CanDialQuic(v4, 4672, false));
+	ASSERT_TRUE(CanDialQuic(CNetworkAddress::FromString("::ffff:192.0.2.1"), 4672, false));
+	ASSERT_FALSE(CanDialQuic(v4, 0, true));
+	const auto global = CNetworkAddress::FromString("2001:4860::1");
+	ASSERT_TRUE(CanDialQuic(global, 4672, true));
+	ASSERT_FALSE(CanDialQuic(global, 4672, false));
+	ASSERT_FALSE(CanDialQuic(global, 0, true));
+	for (const char *text : { "fd00::1", "fe80::1", "2001:db8::1", "2001:4860::1%3" }) {
+		ASSERT_FALSE(CanDialQuic(CNetworkAddress::FromString(text), 4672, true));
+	}
+	ASSERT_FALSE(CanDialQuic(CNetworkAddress::FromString("0.0.0.0"), 4672, true));
+}

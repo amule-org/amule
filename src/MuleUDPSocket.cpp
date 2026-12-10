@@ -372,8 +372,22 @@ bool CMuleUDPSocket::TrySendTransportPacket(CPacket *packet,
 	const uint8 *targetClientHash,
 	bool requireObfuscation)
 {
+	return TrySendTransportPacket(packet,
+		CNetworkAddress::FromIPv4NetworkOrderOrAbsent(IP),
+		port,
+		bEncrypt,
+		targetClientHash,
+		requireObfuscation);
+}
+
+bool CMuleUDPSocket::TrySendTransportPacket(CPacket *packet,
+	const CNetworkAddress &address,
+	uint16 port,
+	bool bEncrypt,
+	const uint8 *targetClientHash,
+	bool requireObfuscation)
+{
 	wxCHECK_MSG(packet, false, "Invalid packet.");
-	const CNetworkAddress address = CNetworkAddress::FromIPv4NetworkOrderOrAbsent(IP);
 	// A keyless QUIC datagram: refused now, so its connection fails rather than times out.
 	if (requireObfuscation && !bEncrypt) {
 		return DiscardUnobfuscatable(packet, address, port);
