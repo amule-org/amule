@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-10 12:28+0000\n"
+"PO-Revision-Date: 2026-12-10 12:41+0000\n"
 "Last-Translator: Watchman89 <watchman89@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Dutch <https://hosted.weblate.org/projects/amule/amule-application/nl/>\n"
 "Language: nl\n"
@@ -2294,7 +2294,7 @@ msgstr "Niet geadverteerd: ingesteld op Nooit"
 
 #: src/DataToText.cpp
 msgid "Not advertised: peers see us from another prefix"
-msgstr ""
+msgstr "Niet geadverteerd: peers zien ons vanuit een ander voorvoegsel"
 
 #: src/DataToText.cpp
 msgid "Not advertised: the server could not reach this address"
