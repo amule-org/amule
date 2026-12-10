@@ -7985,6 +7985,11 @@ msgid "Load into search form"
 msgstr ""
 
 #: src/SearchDlg.cpp
+#, fuzzy
+msgid "Repeat search"
+msgstr "検索を実行します。"
+
+#: src/SearchDlg.cpp
 msgid "Search warning"
 msgstr "検索の注意"
 

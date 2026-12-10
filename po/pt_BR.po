@@ -7957,6 +7957,11 @@ msgid "Load into search form"
 msgstr "Carregar no formulário de busca"
 
 #: src/SearchDlg.cpp
+#, fuzzy
+msgid "Repeat search"
+msgstr "Executar uma busca."
+
+#: src/SearchDlg.cpp
 msgid "Search warning"
 msgstr "Aviso da busca"
 

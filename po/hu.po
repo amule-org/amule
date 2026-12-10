@@ -7994,6 +7994,11 @@ msgid "Load into search form"
 msgstr ""
 
 #: src/SearchDlg.cpp
+#, fuzzy
+msgid "Repeat search"
+msgstr "Keresés végrehajtása."
+
+#: src/SearchDlg.cpp
 msgid "Search warning"
 msgstr "Keresési figyelmeztetés"
 

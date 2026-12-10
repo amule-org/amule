@@ -8010,6 +8010,11 @@ msgid "Load into search form"
 msgstr "Загрузить в форму поиска"
 
 #: src/SearchDlg.cpp
+#, fuzzy
+msgid "Repeat search"
+msgstr "Выполнить поиск."
+
+#: src/SearchDlg.cpp
 msgid "Search warning"
 msgstr "Предупреждение поиска"
 

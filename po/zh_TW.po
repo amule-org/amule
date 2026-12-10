@@ -7919,6 +7919,11 @@ msgid "Load into search form"
 msgstr "填入搜尋表單"
 
 #: src/SearchDlg.cpp
+#, fuzzy
+msgid "Repeat search"
+msgstr "執行搜尋。"
+
+#: src/SearchDlg.cpp
 msgid "Search warning"
 msgstr "搜尋警告"
 

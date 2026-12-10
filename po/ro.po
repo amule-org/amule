@@ -8062,6 +8062,11 @@ msgid "Load into search form"
 msgstr ""
 
 #: src/SearchDlg.cpp
+#, fuzzy
+msgid "Repeat search"
+msgstr "Execută o căutare."
+
+#: src/SearchDlg.cpp
 msgid "Search warning"
 msgstr "Atenționare căutare"
 

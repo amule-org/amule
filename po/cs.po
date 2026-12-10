@@ -7981,6 +7981,11 @@ msgid "Load into search form"
 msgstr "Načíst do vyhledávacího formuláře"
 
 #: src/SearchDlg.cpp
+#, fuzzy
+msgid "Repeat search"
+msgstr "Spustit vyhledávání."
+
+#: src/SearchDlg.cpp
 msgid "Search warning"
 msgstr "Varování při vyhledávání"
 
