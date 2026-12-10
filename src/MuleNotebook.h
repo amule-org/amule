@@ -144,9 +144,19 @@ protected:
 	std::map<const wxWindow *, wxString> m_pageTooltips;
 	int m_tabDownIcon = -1;
 	int m_tabDownMiddle = -1;
+#ifdef __WXOSX_COCOA__
+	void *m_tabDoubleClickMonitor = nullptr;
+#endif
 
 	wxDECLARE_EVENT_TABLE();
 };
+
+#ifdef __WXOSX_COCOA__
+// AppKit hands tab clicks to a private control, so wx never sees them. The
+// monitor sends the notebook a wxEVT_LEFT_DCLICK for a double-click on a tab.
+void *MonitorTabDoubleClicks(wxNotebook *notebook);
+void StopTabDoubleClickMonitor(void *monitor);
+#endif
 
 #ifdef __WINDOWS__
 #define MULE_NOTEBOOK_TAB_HEIGHT 26

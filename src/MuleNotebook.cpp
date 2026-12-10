@@ -83,10 +83,16 @@ CMuleNotebook::CMuleNotebook(wxWindow *parent,
 {
 	m_popup_enable = true;
 	m_popup_widget = NULL;
+#ifdef __WXOSX_COCOA__
+	m_tabDoubleClickMonitor = MonitorTabDoubleClicks(this);
+#endif
 }
 
 CMuleNotebook::~CMuleNotebook()
 {
+#ifdef __WXOSX_COCOA__
+	StopTabDoubleClickMonitor(m_tabDoubleClickMonitor);
+#endif
 	DeleteAllPages();
 }
 
