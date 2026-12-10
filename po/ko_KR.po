@@ -8019,6 +8019,11 @@ msgid "Load into search form"
 msgstr ""
 
 #: src/SearchDlg.cpp
+#, fuzzy
+msgid "Repeat search"
+msgstr "검색을 실행합니다."
+
+#: src/SearchDlg.cpp
 msgid "Search warning"
 msgstr "검색 경고"
 

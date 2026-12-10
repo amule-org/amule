@@ -7932,6 +7932,11 @@ msgid "Load into search form"
 msgstr ""
 
 #: src/SearchDlg.cpp
+#, fuzzy
+msgid "Repeat search"
+msgstr "Thực hiện tìm kiếm."
+
+#: src/SearchDlg.cpp
 msgid "Search warning"
 msgstr "Cảnh báo tìm kiếm"
 

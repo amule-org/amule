@@ -7960,6 +7960,11 @@ msgid "Load into search form"
 msgstr "Cargar en el formulario de búsqueda"
 
 #: src/SearchDlg.cpp
+#, fuzzy
+msgid "Repeat search"
+msgstr "Ejecutar una búsqueda."
+
+#: src/SearchDlg.cpp
 msgid "Search warning"
 msgstr "Aviso de búsqueda"
 

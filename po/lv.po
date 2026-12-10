@@ -8023,6 +8023,11 @@ msgid "Load into search form"
 msgstr ""
 
 #: src/SearchDlg.cpp
+#, fuzzy
+msgid "Repeat search"
+msgstr "Izpildīt meklēšanu."
+
+#: src/SearchDlg.cpp
 msgid "Search warning"
 msgstr "Meklēšanas brīdinājums"
 

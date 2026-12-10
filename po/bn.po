@@ -7966,6 +7966,11 @@ msgid "Load into search form"
 msgstr ""
 
 #: src/SearchDlg.cpp
+#, fuzzy
+msgid "Repeat search"
+msgstr "একটি অনুসন্ধান নির্বাহ করুন।"
+
+#: src/SearchDlg.cpp
 msgid "Search warning"
 msgstr "অনুসন্ধান সতর্কতা"
 

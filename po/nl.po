@@ -7943,6 +7943,11 @@ msgid "Load into search form"
 msgstr "Laad naar de zoekopdracht vanuit"
 
 #: src/SearchDlg.cpp
+#, fuzzy
+msgid "Repeat search"
+msgstr "Voer een zoekopdracht uit."
+
+#: src/SearchDlg.cpp
 msgid "Search warning"
 msgstr "Zoekwaarschuwing"
 

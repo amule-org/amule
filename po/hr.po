@@ -7975,6 +7975,10 @@ msgid "Load into search form"
 msgstr ""
 
 #: src/SearchDlg.cpp
+msgid "Repeat search"
+msgstr ""
+
+#: src/SearchDlg.cpp
 msgid "Search warning"
 msgstr ""
 
