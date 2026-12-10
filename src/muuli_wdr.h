@@ -610,11 +610,11 @@ wxSizer *PreferencesProxyTab(wxWindow *parent, bool call_fit = TRUE, bool set_si
 #define ID_EC_FORCE_ZLIB 10344
 wxSizer *CoreConnect(wxWindow *parent, bool call_fit = TRUE, bool set_sizer = TRUE);
 
-#define ID_VERBOSEDEBUG 10306
+#define ID_LOGLEVEL 10306
 #define ID_VERBOSEDEBUGLOGFILE 10307
 #define ID_DEBUGCATS 10308
 #define ID_DEBUGCATS_CORE 10541
-#define ID_VERBOSEDEBUG_CORE 10542
+#define ID_LOGLEVEL_CORE 10542
 #define ID_VERBOSEDEBUGLOGFILE_CORE 10543
 wxSizer *PreferencesDebug(wxWindow *parent, bool call_fit = TRUE, bool set_sizer = TRUE);
 

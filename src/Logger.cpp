@@ -97,17 +97,19 @@ void CLogger::SetEnabled(DebugType type, bool enabled)
 		wxASSERT(type == cat.GetType());
 
 		cat.SetEnabled(enabled);
-		m_debugEnabled[index].store(enabled && m_verbose, std::memory_order_relaxed);
+		m_debugEnabled[index].store(
+			enabled && GetLogLevel() == LogLevel::Debug, std::memory_order_relaxed);
 	} else {
 		wxFAIL;
 	}
 }
 
-void CLogger::SetVerbose(bool verbose)
+void CLogger::SetLogLevel(LogLevel level)
 {
-	m_verbose = verbose;
+	m_threshold.store(level, std::memory_order_relaxed);
 	for (int i = 0; i < categoryCount; ++i) {
-		m_debugEnabled[i].store(verbose && g_debugcats[i].IsEnabled(), std::memory_order_relaxed);
+		m_debugEnabled[i].store(
+			level == LogLevel::Debug && g_debugcats[i].IsEnabled(), std::memory_order_relaxed);
 	}
 }
 
@@ -181,6 +183,10 @@ void CLogger::Log(LogLevel level,
 
 void CLogger::Log(const CLogRecord &record, bool toStatusBar, bool toStdout, bool toGUI)
 {
+	// Status-bar lines skip the threshold: remote GUIs read the status bar from the logfile.
+	if (!toStatusBar && record.level < GetLogLevel()) {
+		return;
+	}
 	if (toGUI && !wxThread::IsMain()) {
 		CLoggingEvent event(toStatusBar, toStdout, toGUI, record);
 		AddPendingEvent(event);

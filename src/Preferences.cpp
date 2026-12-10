@@ -180,7 +180,7 @@ uint64 CPreferences::s_sourceReaskMins;
 bool CPreferences::s_checkDiskspace;
 uint32 CPreferences::s_uMinFreeDiskSpace;
 wxString CPreferences::s_yourHostname;
-bool CPreferences::s_bVerbose;
+LogLevel CPreferences::s_logLevel = LogLevel::Info;
 bool CPreferences::s_bVerboseLogfile;
 bool CPreferences::s_bmanualhighprio;
 bool CPreferences::s_bstartnextfile;
@@ -255,7 +255,8 @@ bool CPreferences::s_IsChatCaptchaEnabled;
 #ifdef CLIENT_GUI
 bool CPreferences::s_chatSpamFilterSupported = false;
 std::vector<CPreferences::CoreDebugCategory> CPreferences::s_coreDebugCategories;
-bool CPreferences::s_coreVerbose = false;
+LogLevel CPreferences::s_coreLogLevel = LogLevel::Info;
+bool CPreferences::s_coreLogLevelSupported = false;
 bool CPreferences::s_coreVerboseLogfile = false;
 #endif
 bool CPreferences::s_ShareHiddenFiles;
@@ -742,6 +743,70 @@ public:
 	virtual void SaveToFile(wxConfigBase *cfg) { cfg->Write(GetKey(), m_value); }
 };
 
+/** The log level, stored by name. An unknown name loads as INFO. */
+class Cfg_LogLevel : public Cfg_Base
+{
+public:
+	Cfg_LogLevel(const wxString &keyname, LogLevel &value)
+	: Cfg_Base(keyname)
+	, m_value(value)
+	{
+	}
+
+	virtual void LoadFromFile(wxConfigBase *cfg)
+	{
+		m_value = LogLevelFromSetting(cfg->Read(GetKey(), LogLevelSettingName(LogLevel::Info)));
+	}
+
+	virtual void SaveToFile(wxConfigBase *cfg) { cfg->Write(GetKey(), LogLevelSettingName(m_value)); }
+
+#ifndef AMULE_DAEMON
+	// The choice lists the levels in enum order.
+	virtual bool ConnectToWidget(int id, wxWindow *parent = nullptr)
+	{
+		m_widget = id ? dynamic_cast<wxChoice *>(wxWindow::FindWindowById(id, parent)) : nullptr;
+
+		return id == 0 || m_widget != nullptr;
+	}
+
+	virtual bool TransferToWindow()
+	{
+		if (!m_widget) {
+			return false;
+		}
+		m_widget->SetSelection(static_cast<int>(m_value));
+
+		return true;
+	}
+
+	virtual bool TransferFromWindow()
+	{
+		if (!m_widget) {
+			return false;
+		}
+		const LogLevel level = LogLevelFromWire(static_cast<uint64_t>(m_widget->GetSelection()));
+		SetChanged(level != m_value);
+		m_value = level;
+
+		return true;
+	}
+
+	virtual bool ResetToDefault()
+	{
+		if (!m_widget) {
+			return false;
+		}
+		m_widget->SetSelection(static_cast<int>(LogLevel::Info));
+
+		return true;
+	}
+
+private:
+	wxChoice *m_widget = nullptr;
+#endif
+	LogLevel &m_value;
+};
+
 #ifdef ENABLE_IPV6
 /**
  * The AddressFamilies choice. SaveAllItems() writes every Cfg, so an out-of-range value from
@@ -1186,7 +1251,7 @@ void CPreferences::BuildItemList(const wxString &appdir)
 	NewCfgItem(IDC_QUEUESIZE, (MkCfg_Int("/eMule/QueueSizePref", s_iQueueSize, 50)));
 
 	/** Debugging */
-	NewCfgItem(ID_VERBOSEDEBUG, (new Cfg_Bool("/eMule/VerboseDebug", s_bVerbose, false)));
+	NewCfgItem(ID_LOGLEVEL, (new Cfg_LogLevel("/eMule/LogLevel", s_logLevel)));
 	NewCfgItem(ID_VERBOSEDEBUGLOGFILE,
 		(new Cfg_Bool("/eMule/VerboseDebugLogfile", s_bVerboseLogfile, false)));
 
@@ -1660,6 +1725,14 @@ void CPreferences::EraseItemList()
 
 void CPreferences::LoadAllItems(wxConfigBase *cfg)
 {
+	if (cfg->HasEntry("/eMule/VerboseDebug")) {
+		bool verbose = false;
+		cfg->Read("/eMule/VerboseDebug", &verbose, false);
+		if (verbose && !cfg->HasEntry("/eMule/LogLevel")) {
+			cfg->Write("/eMule/LogLevel", LogLevelSettingName(LogLevel::Debug));
+		}
+		cfg->DeleteEntry("/eMule/VerboseDebug");
+	}
 #ifdef ENABLE_IPV6
 	if (cfg->HasEntry("/eMule/AdvertiseIPv6") && !cfg->HasEntry("/eMule/AdvertiseIPv6Mode")) {
 		bool storedAdvertiseIPv6 = false;
@@ -1772,7 +1845,7 @@ void CPreferences::LoadAllItems(wxConfigBase *cfg)
 		theLogger.SetEnabled(cat.GetType(), enabled);
 	}
 
-	SetVerbose(s_bVerbose);
+	SetLogLevel(s_logLevel);
 	SetVerboseLogfile(s_bVerboseLogfile);
 
 	// Now do some post-processing / sanity checking on the values we just loaded
@@ -1838,10 +1911,10 @@ void CPreferences::SaveAllItems(wxConfigBase *cfg)
 	}
 }
 
-void CPreferences::SetVerbose(bool val)
+void CPreferences::SetLogLevel(LogLevel level)
 {
-	s_bVerbose = val;
-	theLogger.SetVerbose(val);
+	s_logLevel = level;
+	theLogger.SetLogLevel(level);
 }
 
 void CPreferences::SetVerboseLogfile(bool val)

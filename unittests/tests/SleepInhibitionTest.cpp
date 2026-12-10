@@ -513,7 +513,7 @@ int main(int argc, char **argv)
 	PlatformSpecific::SetSleepInhibitionRetryIntervalForTesting(retryIntervalSeconds);
 	wxInitializer init;
 	Check(init.IsOk(), "wx initialization failed");
-	theLogger.SetVerbose(true);
+	theLogger.SetLogLevel(LogLevel::Debug);
 	theLogger.SetEnabled(logGeneral, true);
 	// GTestDBus forks a watcher; do this before starting the inhibitor worker.
 	gchar *daemon = g_find_program_in_path("dbus-daemon");

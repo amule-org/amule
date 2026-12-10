@@ -45,7 +45,8 @@ import { clearPrefs, GRAPH_RANGES, loadGraphInterval, saveGraphInterval } from "
 // an Apply cannot undo another client's change.
 // confirmKey (bool): a dictionary key whose message the user confirms before the
 // checkbox is checked; Cancel leaves it unchecked.
-// A tab or group `hideWhen(values)` omits it entirely when it returns true.
+// A tab, group or field `hideWhen(values)` omits it entirely when it returns true; a hidden
+// field is not sent either. A field's `disableWhen(values)` disables it the same way.
 const PROXY_TYPES = [
   { value: "socks5", labelKey: "prefs_opt_proxy_socks5" },
   { value: "socks4", labelKey: "prefs_opt_proxy_socks4" },
@@ -67,6 +68,13 @@ const IPV6_ADVERTISING = [
   { value: "when_verified", labelKey: "prefs_opt_ipv6_advertising_when_verified" },
   { value: "always", labelKey: "prefs_opt_ipv6_advertising_always" },
   { value: "never", labelKey: "prefs_opt_ipv6_advertising_never" },
+];
+// advanced.log_level, in the daemon's order.
+const LOG_LEVELS = [
+  { value: "debug", labelKey: "prefs_opt_log_level_debug" },
+  { value: "info", labelKey: "prefs_opt_log_level_info" },
+  { value: "warn", labelKey: "prefs_opt_log_level_warn" },
+  { value: "error", labelKey: "prefs_opt_log_level_error" },
 ];
 // Transport names read the same in every language.
 const NATT_TRANSPORTS = [
@@ -372,8 +380,17 @@ const TABS = [
   { id: "debugging", labelKey: "prefs_debugging", cat: "advanced", noteKey: "prefs_debugging_warning", groups: [
     { legendKey: "prefs_group_debug_logging", fields: [
       { key: "debug_categories_supported", type: "bool", hidden: true },
-      { key: "verbose_logging", type: "bool", changedOnly: true },
-      { key: "verbose_logging_logfile_only", type: "bool", changedOnly: true, gatedBy: "debug_categories_supported" },
+      { key: "log_level_supported", type: "bool", hidden: true },
+      { key: "log_level", type: "select", options: LOG_LEVELS, changedOnly: true, gatedBy: "log_level_supported",
+        hideWhen: (v) => v["advanced.log_level_supported"] === false },
+      // An older daemon has only verbose on or off.
+      { key: "verbose_logging", type: "bool", changedOnly: true,
+        hideWhen: (v) => v["advanced.log_level_supported"] !== false },
+      // Only debug lines can go to the logfile only, and they are written only at debug.
+      { key: "verbose_logging_logfile_only", type: "bool", changedOnly: true, gatedBy: "debug_categories_supported",
+        disableWhen: (v) => v["advanced.log_level_supported"] === false
+          ? v["advanced.verbose_logging"] === false
+          : v["advanced.log_level"] !== "debug" },
     ] },
     { legendKey: "prefs_group_debug_categories",
       hideWhen: (v) => v["advanced.debug_categories_supported"] === false, fields: [
@@ -624,10 +641,11 @@ export default function Preferences({ isGuest }) {
     (f.gatedByAny && asArr(f.gatedByAny).every((k) => values[cat + "." + k] === false)) ||
     asArr(f.gatedByNot).some((k) => values[cat + "." + k] === true) ||
     (f.gatedByEq && values[cat + "." + f.gatedByEq.key] !== f.gatedByEq.value) ||
-    (f.gatedByFilled && !!values[cat + "." + f.gatedByFilled]);
+    (f.gatedByFilled && !!values[cat + "." + f.gatedByFilled]) ||
+    (f.disableWhen && f.disableWhen(values));
 
   const buildField = (cat, f) => {
-    if (f.hidden || (f.adminOnly && isGuest)) return null;
+    if (f.hidden || (f.adminOnly && isGuest) || (f.hideWhen && f.hideWhen(values))) return null;
     const id = cat + "." + f.key;
     const val = f.derived ? f.derived(values, cat) : values[id];
     const label = t(f.labelKey || labelKeyFor(cat, f.key));
@@ -775,7 +793,7 @@ export default function Preferences({ isGuest }) {
       for (const grp of tab.groups) {
         for (const f of grp.fields) {
           const cat = catOf(tab, f);
-          if (f.type === "button" || f.hidden || f.readonly) continue;
+          if (f.type === "button" || f.hidden || f.readonly || (f.hideWhen && f.hideWhen(values))) continue;
           if (asArr(f.gatedBy).some((k) => CAPS.has(cat + "." + k) && values[cat + "." + k] === false)) continue;
           if (f.gatedByAny && asArr(f.gatedByAny).every((k) => CAPS.has(cat + "." + k) && values[cat + "." + k] === false)) continue;
           const val = values[cat + "." + f.key];

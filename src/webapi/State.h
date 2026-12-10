@@ -1377,6 +1377,8 @@ struct PreferencesSnapshot
 	{
 		std::uint32_t max_new_connections_per_5_seconds = 0;
 		bool verbose_logging = false;
+		bool log_level_supported = false;
+		std::string log_level = "info";
 		bool verbose_logging_logfile_only = false;
 		bool debug_categories_supported = false;
 		std::vector<std::string> debug_categories;

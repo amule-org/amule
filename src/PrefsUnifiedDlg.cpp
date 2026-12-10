@@ -461,6 +461,10 @@ wxBEGIN_EVENT_TABLE(PrefsUnifiedDlg, wxDialog)
 	EVT_TEXT(IDC_ADDRESS, PrefsUnifiedDlg::OnAddressFamiliesChange)
 #endif
 	EVT_CHOICE(IDC_COLORSELECTOR, PrefsUnifiedDlg::OnColorCategorySelected)
+	EVT_CHOICE(ID_LOGLEVEL, PrefsUnifiedDlg::OnLogLevelChange)
+#ifdef CLIENT_GUI
+	EVT_CHOICE(ID_LOGLEVEL_CORE, PrefsUnifiedDlg::OnLogLevelChange)
+#endif
 	EVT_LISTBOX(ID_PREFSLISTCTRL, PrefsUnifiedDlg::OnPrefsPageChange)
 
 	EVT_INIT_DIALOG(PrefsUnifiedDlg::OnInitDialog)
@@ -1557,11 +1561,11 @@ bool PrefsUnifiedDlg::TransferToWindow()
 		coreList->Check(coreList->Append(category.name), category.enabled);
 	}
 	coreList->Enable(!coreList->IsEmpty());
-	CastChild(ID_VERBOSEDEBUG_CORE, wxCheckBox)->SetValue(thePrefs::GetCoreVerbose());
-	wxCheckBox *coreLogfileOnly = CastChild(ID_VERBOSEDEBUGLOGFILE_CORE, wxCheckBox);
-	coreLogfileOnly->SetValue(thePrefs::GetCoreVerboseLogfile());
-	coreLogfileOnly->Enable(!coreList->IsEmpty());
+	CastChild(ID_LOGLEVEL_CORE, wxChoice)->SetSelection(static_cast<int>(thePrefs::GetCoreLogLevel()));
+	CastChild(ID_VERBOSEDEBUGLOGFILE_CORE, wxCheckBox)->SetValue(thePrefs::GetCoreVerboseLogfile());
 #endif
+
+	UpdateLogfileOnlyControls();
 
 	m_verticalToolbar = thePrefs::VerticalToolbar();
 	m_toolbarOrientationChanged = false;
@@ -1621,7 +1625,7 @@ bool PrefsUnifiedDlg::TransferFromWindow()
 	// telling once, after the loop above has updated acrStat.
 	theApp->amuledlg->m_kademliawnd->SetGraphColors();
 
-	thePrefs::SetVerbose(thePrefs::GetVerbose());
+	thePrefs::SetLogLevel(thePrefs::GetLogLevel());
 	thePrefs::SetVerboseLogfile(thePrefs::GetVerboseLogfile());
 
 	// Get debugging toggles
@@ -1638,7 +1642,8 @@ bool PrefsUnifiedDlg::TransferFromWindow()
 		coreCategories.push_back({ coreList->GetString(i), coreList->IsChecked(i) });
 	}
 	thePrefs::SetCoreDebugCategories(std::move(coreCategories));
-	thePrefs::SetCoreVerbose(CastChild(ID_VERBOSEDEBUG_CORE, wxCheckBox)->GetValue());
+	thePrefs::SetCoreLogLevel(LogLevelFromWire(
+		static_cast<uint64_t>(CastChild(ID_LOGLEVEL_CORE, wxChoice)->GetSelection())));
 	thePrefs::SetCoreVerboseLogfile(CastChild(ID_VERBOSEDEBUGLOGFILE_CORE, wxCheckBox)->GetValue());
 #endif
 
@@ -1741,6 +1746,25 @@ void PrefsUnifiedDlg::UpdateObfuscationControls()
 	FindWindow(IDC_SUPPORT_PO)->Enable(!outgoing);
 	FindWindow(IDC_ENABLE_PO_OUTGOING)->Enable(support && !required);
 	FindWindow(IDC_ENFORCE_PO_INCOMING)->Enable(outgoing);
+}
+
+void PrefsUnifiedDlg::OnLogLevelChange(wxCommandEvent &WXUNUSED(event))
+{
+	UpdateLogfileOnlyControls();
+}
+
+// Only debug lines can go to the logfile only, and they are written only at DEBUG.
+void PrefsUnifiedDlg::UpdateLogfileOnlyControls()
+{
+	auto atDebug = [this](int levelId) {
+		return CastChild(levelId, wxChoice)->GetSelection() == static_cast<int>(LogLevel::Debug);
+	};
+	FindWindow(ID_VERBOSEDEBUGLOGFILE)->Enable(atDebug(ID_LOGLEVEL));
+#ifdef CLIENT_GUI
+	// A core that reports no categories cannot apply the option.
+	const bool coreSupported = !CastChild(ID_DEBUGCATS_CORE, wxCheckListBox)->IsEmpty();
+	FindWindow(ID_VERBOSEDEBUGLOGFILE_CORE)->Enable(coreSupported && atDebug(ID_LOGLEVEL_CORE));
+#endif
 }
 
 #ifdef ENABLE_IPV6

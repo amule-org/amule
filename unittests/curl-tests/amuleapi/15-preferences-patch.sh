@@ -36,6 +36,7 @@ PORT_HOLDER_PID=
 DEBUG_RESTORE=
 IPV6_RESTORE=
 NATT_RESTORE=
+LOG_LEVEL_RESTORE=
 _cleanup() {
 	if [ -n "$PORT_HOLDER_PID" ]; then
 		kill "$PORT_HOLDER_PID" 2>/dev/null || true
@@ -53,6 +54,10 @@ _cleanup() {
 	if [ -n "$NATT_RESTORE" ]; then
 		curl -s -o /dev/null --max-time 10 -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" \
 			-H "Content-Type: application/json" -d "$NATT_RESTORE" "$API/preferences"
+	fi
+	if [ -n "$LOG_LEVEL_RESTORE" ]; then
+		curl -s -o /dev/null --max-time 10 -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" \
+			-H "Content-Type: application/json" -d "$LOG_LEVEL_RESTORE" "$API/preferences"
 	fi
 }
 _on_exit _cleanup
@@ -1180,6 +1185,32 @@ else
 	_curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
 		-d '{"connection":{"natt_preferred_transport":null}}' "$API/preferences"
 	_assert_status 200 'PATCH the null back unchanged -> 200 (read-modify-write)'
+fi
+
+# --- Log level: round trip, verbose_logging derived, 400 on an unknown level. ---
+_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/preferences"
+_assert_json_eq '(.advanced.log_level_supported|type)' boolean 'advanced.log_level_supported is boolean'
+if [ "$(printf '%s' "$CURL_BODY" | jq -r '.advanced.log_level_supported')" = "true" ]; then
+	_assert_json_eq '.advanced.verbose_logging == (.advanced.log_level == "debug")' true 'verbose_logging matches log_level'
+	LOG_LEVEL_RESTORE=$(printf '%s' "$CURL_BODY" | jq -c '{advanced:{log_level:.advanced.log_level}}')
+	_curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+		-d '{"advanced":{"log_level":"warn"}}' "$API/preferences"
+	_assert_status 200 'PATCH log_level=warn -> 200'
+	_assert_json_eq '.advanced.log_level' warn 'log_level reads back warn'
+	_assert_json_eq '.advanced.verbose_logging' false 'verbose_logging is false at warn'
+	_curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+		-d '{"advanced":{"verbose_logging":true}}' "$API/preferences"
+	_assert_status 200 'PATCH verbose_logging=true -> 200'
+	_assert_json_eq '.advanced.log_level' debug 'verbose_logging=true sets debug'
+	_curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+		-d '{"advanced":{"log_level":"trace"}}' "$API/preferences"
+	_assert_status 400 'PATCH an unknown log_level -> 400'
+	_curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+		-d "$LOG_LEVEL_RESTORE" "$API/preferences"
+	_assert_status 200 'restored the log level'
+	LOG_LEVEL_RESTORE=
+else
+	_assert_json_eq '.advanced.log_level' null 'advanced.log_level is null without support'
 fi
 
 # --- Summary. -----------------------------------------------------

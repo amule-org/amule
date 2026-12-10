@@ -49,6 +49,7 @@
 
 class CPreferences;
 class wxConfigBase;
+enum class LogLevel; // LogRecord.h
 class wxWindow;
 
 enum EViewSharedFilesAccess
@@ -397,8 +398,8 @@ public:
 	static void SetSmartIdCheck(bool in_smartidcheck) { s_smartidcheck = in_smartidcheck; }
 	static uint8 GetSmartIdState() { return s_smartidstate; }
 	static void SetSmartIdState(uint8 in_smartidstate) { s_smartidstate = in_smartidstate; }
-	static bool GetVerbose() { return s_bVerbose; }
-	static void SetVerbose(bool val);
+	static LogLevel GetLogLevel() { return s_logLevel; }
+	static void SetLogLevel(LogLevel level);
 	static bool GetVerboseLogfile() { return s_bVerboseLogfile; }
 	static void SetVerboseLogfile(bool val);
 #ifdef CLIENT_GUI
@@ -416,9 +417,12 @@ public:
 	{
 		s_coreDebugCategories = std::move(categories);
 	}
-	// GetVerbose() and GetVerboseLogfile() are this GUI's own log. These are the core's.
-	static bool GetCoreVerbose() { return s_coreVerbose; }
-	static void SetCoreVerbose(bool val) { s_coreVerbose = val; }
+	// GetLogLevel() and GetVerboseLogfile() are this GUI's own log. These are the core's.
+	// A core without levels reports only verbose on or off, read as DEBUG or INFO.
+	static LogLevel GetCoreLogLevel() { return s_coreLogLevel; }
+	static void SetCoreLogLevel(LogLevel level) { s_coreLogLevel = level; }
+	static bool IsCoreLogLevelSupported() { return s_coreLogLevelSupported; }
+	static void SetCoreLogLevelSupported(bool val) { s_coreLogLevelSupported = val; }
 	static bool GetCoreVerboseLogfile() { return s_coreVerboseLogfile; }
 	static void SetCoreVerboseLogfile(bool val) { s_coreVerboseLogfile = val; }
 #endif
@@ -1148,7 +1152,7 @@ protected:
 	static bool s_checkDiskspace;
 	static uint32 s_uMinFreeDiskSpace;
 	static wxString s_yourHostname;
-	static bool s_bVerbose;
+	static LogLevel s_logLevel;
 	static bool s_bVerboseLogfile;
 	static bool s_bmanualhighprio;
 	static bool s_bstartnextfile;
@@ -1244,7 +1248,8 @@ protected:
 #ifdef CLIENT_GUI
 	static bool s_chatSpamFilterSupported;
 	static std::vector<CoreDebugCategory> s_coreDebugCategories;
-	static bool s_coreVerbose;
+	static LogLevel s_coreLogLevel;
+	static bool s_coreLogLevelSupported;
 	static bool s_coreVerboseLogfile;
 #endif
 

@@ -876,6 +876,8 @@ EC_TAG_SELECT_PREFS                       0x1000
 		EC_TAG_CORETW_DEBUG_CATEGORIES_ENABLED    0x1D0C
 ## Most firewalled Kad nodes served as buddy, 4..16 (default 8). Older cores omit it.
 		EC_TAG_CORETW_KAD_MAX_SERVED_BUDDIES      0x1D0D
+## Minimum severity written: 0 debug, 1 info, 2 warn, 3 error. Older cores omit it and use EC_TAG_CORETW_VERBOSE.
+		EC_TAG_CORETW_LOG_LEVEL                   0x1D0E
 
 	EC_TAG_PREFS_KADEMLIA                     0x1E00
 		EC_TAG_KADEMLIA_UPDATE_URL                0x1E01

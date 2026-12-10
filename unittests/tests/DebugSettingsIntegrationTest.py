@@ -47,14 +47,19 @@ def live_daemon(daemon_binary, api_binary, temp):
             advanced = http(base, '/preferences', token)[1]['advanced']
             assert advanced['debug_categories_supported'] is True, advanced
             assert advanced['verbose_logging_logfile_only'] is False, advanced
+            assert advanced['log_level_supported'] is True, advanced
+            assert advanced['log_level'] == 'info', advanced
+            assert advanced['verbose_logging'] is False, advanced
             assert {'General', 'Hasher'} <= set(advanced['debug_categories']), advanced
             assert 'GUI' not in advanced['debug_categories'], advanced
             assert advanced['debug_categories_enabled'] == ['Hasher'], advanced
             assert not emit(ec, core, 'debug-settings-off')
 
+            # The older verbose field still works and maps to DEBUG.
             advanced = patch(base, token, verbose_logging=True,
                              debug_categories_enabled=['General'])
             assert advanced['debug_categories_enabled'] == ['General'], advanced
+            assert advanced['log_level'] == 'debug', advanced
             assert '[log status=0 replay=1]' in emit(ec, core, 'debug-settings-on')[0]
 
             # A read-modify-write client sends the read-only list back.
@@ -77,6 +82,19 @@ def live_daemon(daemon_binary, api_binary, temp):
             advanced = http(base, '/preferences', token)[1]['advanced']
             assert advanced['debug_categories_enabled'] == ['General'], advanced
 
+            advanced = patch(base, token, log_level='warn')
+            assert advanced['log_level'] == 'warn', advanced
+            assert advanced['verbose_logging'] is False, advanced
+            assert not emit(ec, core, 'debug-settings-warn')
+            # Turning verbose off leaves a level above DEBUG alone.
+            assert patch(base, token, verbose_logging=False)['log_level'] == 'warn'
+            status, result = http(base, '/preferences', token, 'PATCH', {'advanced': {
+                'log_level': 'trace'}})
+            assert status == 400 and result['error']['code'] == 'bad_request', result
+            advanced = patch(base, token, log_level='debug')
+            assert advanced['verbose_logging'] is True, advanced
+            assert emit(ec, core, 'debug-settings-debug')
+
             # An update that does not name them leaves them alone.
             advanced = patch(base, token, max_new_connections_per_5_seconds=51)
             assert advanced['debug_categories_enabled'] == ['General'], advanced
@@ -84,13 +102,24 @@ def live_daemon(daemon_binary, api_binary, temp):
 
     config = configparser.ConfigParser(interpolation=None)
     config.read(core / 'amule.conf')
+    assert config['eMule']['LogLevel'] == 'debug'
+    assert 'VerboseDebug' not in config['eMule']
     assert config['eMule'].getboolean('VerboseDebugLogfile')
     assert config['Debug'].getboolean('Cat_General')
     assert not config['Debug'].getboolean('Cat_Hasher')
     # amuled does not offer GUI, but a monolithic aMule on this directory reads it.
     assert config['Debug'].getboolean('Cat_GUI')
+    # The restart also migrates an older config: VerboseDebug=1 with no LogLevel is DEBUG.
+    conf = core / 'amule.conf'
+    text = conf.read_text()
+    assert 'LogLevel=debug\n' in text
+    conf.write_text(text.replace('LogLevel=debug\n', 'VerboseDebug=1\n'))
     with running_daemon(daemon_binary, core, ports, env=env) as (_, ec):
         assert '[log status=0 replay=0]' in emit(ec, core, 'debug-settings-restart')[0]
+    config = configparser.ConfigParser(interpolation=None)
+    config.read(conf)
+    assert config['eMule']['LogLevel'] == 'debug'
+    assert 'VerboseDebug' not in config['eMule']
 
 
 def older_core(api_binary, temp):
@@ -109,15 +138,19 @@ def older_core(api_binary, temp):
             assert advanced['debug_categories'] is None, advanced
             assert advanced['debug_categories_enabled'] is None, advanced
             assert advanced['verbose_logging_logfile_only'] is False, advanced
+            assert advanced['log_level_supported'] is False, advanced
+            assert advanced['log_level'] is None, advanced
             for field, value in (('debug_categories_enabled', []),
-                                 ('verbose_logging_logfile_only', True)):
+                                 ('verbose_logging_logfile_only', True),
+                                 ('log_level', 'debug')):
                 status, result = http(base, '/preferences', token, 'PATCH', {'advanced': {
                     field: value}})
                 assert status == 409, (field, result)
                 assert result['error']['code'] == 'option_not_supported', result
             # What they read goes back as a no-op (R9).
             for field, value in (('debug_categories_enabled', None),
-                                 ('verbose_logging_logfile_only', False)):
+                                 ('verbose_logging_logfile_only', False),
+                                 ('log_level', None)):
                 status, result = http(base, '/preferences', token, 'PATCH', {'advanced': {
                     field: value}})
                 assert status == 200, (field, result)

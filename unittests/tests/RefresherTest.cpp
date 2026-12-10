@@ -2987,9 +2987,9 @@ TEST(Refresher, PrefsSchemaIsWellFormed)
 			++emitted;
 	}
 
-	// The documented payload is 154 fields. A row added or dropped without
+	// The documented payload is 156 fields. A row added or dropped without
 	// updating docs/api/REFERENCE.md should trip this.
-	ASSERT_EQUALS(static_cast<std::size_t>(154), emitted);
+	ASSERT_EQUALS(static_cast<std::size_t>(156), emitted);
 }
 
 // The schema's irregularities are enumerated rather than merely counted: each is deliberate and
@@ -3030,14 +3030,15 @@ TEST(Refresher, PrefsSchemaIrregularitiesStayContained)
 				    id == "kad.update_url");
 		}
 		// Null while unsupported, where the default would be a sentinel (0 outside the range) or
-		// a wrong answer (no debug categories, IPv4 only). The shipped gated bools read false.
+		// a wrong answer (no debug categories, IPv4 only, a level the core cannot set). The shipped
+		// gated bools read false.
 		if (f.null_while_gated) {
 			++null_gated;
 			const std::string id = std::string(f.category) + "." + f.key;
 			ASSERT_TRUE(id == "connection.ip_versions" || id == "connection.ipv6_advertising" ||
 				    id == "connection.natt_preferred_transport" ||
 				    id == "advanced.write_buffer_limit_mebibytes" ||
-				    id == "advanced.kad_max_served_buddies" ||
+				    id == "advanced.log_level" || id == "advanced.kad_max_served_buddies" ||
 				    id == "advanced.debug_categories" ||
 				    id == "advanced.debug_categories_enabled");
 			ASSERT_TRUE(f.gated_by != nullptr);
@@ -3047,7 +3048,7 @@ TEST(Refresher, PrefsSchemaIrregularitiesStayContained)
 	ASSERT_EQUALS(static_cast<std::size_t>(3), foreign_group);
 	ASSERT_EQUALS(static_cast<std::size_t>(8), retired);
 	ASSERT_EQUALS(static_cast<std::size_t>(7), admin_read);
-	ASSERT_EQUALS(static_cast<std::size_t>(7), null_gated);
+	ASSERT_EQUALS(static_cast<std::size_t>(8), null_gated);
 
 	// One category is gated on a tag proving the daemon has it. That tag must be one of the
 	// category's own value-encoded rows: a presence-encoded one is absent whenever it is false,
@@ -4471,6 +4472,7 @@ TEST(Refresher, DebugSettingsDoNotSurviveAnOlderCore)
 	CECPacket modern(EC_OP_SET_PREFERENCES);
 	CECEmptyTag advanced(EC_TAG_PREFS_CORETWEAKS);
 	advanced.AddTag(CECTag(EC_TAG_CORETW_VERBOSE_LOGFILE, static_cast<uint8_t>(1)));
+	advanced.AddTag(CECTag(EC_TAG_CORETW_LOG_LEVEL, static_cast<uint8_t>(2)));
 	CECTag all(EC_TAG_CORETW_DEBUG_CATEGORIES, uint32_t{ 2 });
 	all.AddTag(CECTag(EC_TAG_STRING, wxString("General")));
 	all.AddTag(CECTag(EC_TAG_STRING, wxString("Kademlia Main Thread")));
@@ -4485,6 +4487,8 @@ TEST(Refresher, DebugSettingsDoNotSurviveAnOlderCore)
 	ParsePreferencesFromPacket(&modern, prefs, cats);
 	ASSERT_TRUE(prefs.advanced.debug_categories_supported);
 	ASSERT_TRUE(prefs.advanced.verbose_logging_logfile_only);
+	ASSERT_TRUE(prefs.advanced.log_level_supported);
+	ASSERT_EQUALS(std::string("warn"), prefs.advanced.log_level);
 	ASSERT_EQUALS(size_t{ 2 }, prefs.advanced.debug_categories.size());
 	ASSERT_EQUALS(std::string("General"), prefs.advanced.debug_categories[0]);
 	ASSERT_EQUALS(size_t{ 1 }, prefs.advanced.debug_categories_enabled.size());
@@ -4495,6 +4499,8 @@ TEST(Refresher, DebugSettingsDoNotSurviveAnOlderCore)
 	ParsePreferencesFromPacket(&legacy, prefs, cats);
 	ASSERT_FALSE(prefs.advanced.debug_categories_supported);
 	ASSERT_FALSE(prefs.advanced.verbose_logging_logfile_only);
+	ASSERT_FALSE(prefs.advanced.log_level_supported);
+	ASSERT_EQUALS(std::string("info"), prefs.advanced.log_level);
 	ASSERT_TRUE(prefs.advanced.debug_categories.empty());
 	ASSERT_TRUE(prefs.advanced.debug_categories_enabled.empty());
 

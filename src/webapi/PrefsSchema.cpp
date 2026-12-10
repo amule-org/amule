@@ -47,6 +47,8 @@ const char *const kIpVersions[] = { "ipv4_only", "ipv4_and_ipv6", nullptr };
 const char *const kIPv6Advertising[] = { "when_verified", "always", "never", nullptr };
 // NatTPreferredTransport.
 const char *const kNatTTransports[] = { "quic", "utp", nullptr };
+// LogLevel.
+const char *const kLogLevels[] = { "debug", "info", "warn", "error", nullptr };
 
 // Everything from here to the matching `clang-format on` is a data table, not code, and is kept
 // one row per field so it reads as a specification. ColumnLimit is 110 and the longest row is
@@ -332,7 +334,10 @@ const PrefField kSchema[] = {
 	PREF_U32_DOMAIN("advanced", "max_upload_queue_client_count", EC_TAG_CORETW_UL_QUEUE, 0u, 25500u, 100u, PrefAccess::ReadWrite, advanced.max_upload_queue_client_count),
 	PREF_U32_SCALED("advanced", "server_keepalive_timeout_minutes", EC_TAG_CORETW_SRV_KEEPALIVE_TIMEOUT, 71582u, PrefAccess::ReadWrite, advanced.server_keepalive_timeout_minutes, 60000u),
 	PREF_U32_SCALED_DOMAIN("advanced", "source_reask_minutes", EC_TAG_CORETW_SOURCE_REASK_MS, SOURCE_REASK_MINUTES.min, SOURCE_REASK_MINUTES.max, PrefAccess::ReadWrite, advanced.source_reask_minutes, 60000u),
+	// Deprecated: true when log_level is "debug". Kept for clients that predate log_level.
 	PREF_BOOL("advanced", "verbose_logging", EC_TAG_CORETW_VERBOSE, PrefEnc::Presence, false, PrefAccess::ReadWrite, advanced.verbose_logging),
+	PREF_BOOL("advanced", "log_level_supported", EC_TAG_CORETW_LOG_LEVEL, PrefEnc::Presence, false, PrefAccess::ReadOnly, advanced.log_level_supported),
+	PREF_ENUM_GATED_NULL("advanced", "log_level", EC_TAG_CORETW_LOG_LEVEL, kLogLevels, PrefAccess::ReadWrite, advanced.log_level, "log_level_supported"),
 	// The category list is always sent by a core that can apply these, so its presence is the capability.
 	PREF_BOOL("advanced", "debug_categories_supported", EC_TAG_CORETW_DEBUG_CATEGORIES, PrefEnc::Presence, false, PrefAccess::ReadOnly, advanced.debug_categories_supported),
 	PREF_BOOL_GATED("advanced", "verbose_logging_logfile_only", EC_TAG_CORETW_VERBOSE_LOGFILE, PrefEnc::Value, false, PrefAccess::ReadWrite, advanced.verbose_logging_logfile_only, "debug_categories_supported"),
