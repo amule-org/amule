@@ -452,7 +452,7 @@ msgstr "AVISO: não foi possível vincular-se à interface de rede '%s' - o trá
 msgid "Your locale has been changed to System Default due to a configuration change. Sorry."
 msgstr "Seu locale foi alterado para o padrão do Sistema devido a mudança na configuração. Desculpe."
 
-#: src/amule.cpp src/CatDialog.cpp src/ServerListCtrl.cpp
+#: src/amule.cpp src/CatDialog.cpp src/muuli_wdr.cpp src/ServerListCtrl.cpp
 msgid "Info"
 msgstr "Info"
 
@@ -6700,8 +6700,22 @@ msgid "Force ZLIB compression"
 msgstr "Forçar compressão ZLIB"
 
 #: src/muuli_wdr.cpp
-msgid "Enable Verbose Debug-Logging."
-msgstr "Ativar log de debug detalhado."
+msgid "Log level:"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Debug"
+msgstr "Depuração"
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Warning"
+msgstr "rodando"
+
+#: src/muuli_wdr.cpp
+msgid "Error"
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Only to Logfile"
@@ -10873,6 +10887,9 @@ msgstr "Não foi possível comparar o ECPassword legado com o ECPasswordVerifier
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "Migrando um ECPassword legado alterado após um downgrade; o verificador anterior não autentica mais esta sessão."
+
+#~ msgid "Enable Verbose Debug-Logging."
+#~ msgstr "Ativar log de debug detalhado."
 
 #~ msgid "Enable UPnP for router port forwarding"
 #~ msgstr "Habilitar UPnP para redirecionamento de porta do roteador"

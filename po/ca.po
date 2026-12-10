@@ -447,7 +447,7 @@ msgstr "AVÍS: no s'ha pogut vincular a la interfície de xarxa «%s»; el tràn
 msgid "Your locale has been changed to System Default due to a configuration change. Sorry."
 msgstr "S'ha establert l'idioma Predeterminat del Sistema a causa d'un canvi de configuració. Disculpeu."
 
-#: src/amule.cpp src/CatDialog.cpp src/ServerListCtrl.cpp
+#: src/amule.cpp src/CatDialog.cpp src/muuli_wdr.cpp src/ServerListCtrl.cpp
 msgid "Info"
 msgstr "Informació"
 
@@ -6694,8 +6694,22 @@ msgid "Force ZLIB compression"
 msgstr "Força la compressió ZLIB"
 
 #: src/muuli_wdr.cpp
-msgid "Enable Verbose Debug-Logging."
-msgstr "Habilita la depuració-registre detallats."
+msgid "Log level:"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Debug"
+msgstr "Depuració"
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Warning"
+msgstr "en execució"
+
+#: src/muuli_wdr.cpp
+msgid "Error"
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Only to Logfile"
@@ -10867,6 +10881,9 @@ msgstr "No s'ha pogut comparar l'ECPassword antic amb l'ECPasswordVerifier; es r
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "S'està migrant un ECPassword antic modificat després de tornar a una versió anterior; el verificador anterior ja no autentica aquesta execució."
+
+#~ msgid "Enable Verbose Debug-Logging."
+#~ msgstr "Habilita la depuració-registre detallats."
 
 #~ msgid "Enable UPnP for router port forwarding"
 #~ msgstr "Activa UPnP per a la redirecció de ports a l'encaminador"

@@ -447,7 +447,7 @@ msgstr "警告：無法繫結至網路介面「%s」 - 流量可能會透過預�
 msgid "Your locale has been changed to System Default due to a configuration change. Sorry."
 msgstr "很抱歉，因設定變更，語言與地區設定已切換為系統預設值。"
 
-#: src/amule.cpp src/CatDialog.cpp src/ServerListCtrl.cpp
+#: src/amule.cpp src/CatDialog.cpp src/muuli_wdr.cpp src/ServerListCtrl.cpp
 msgid "Info"
 msgstr "資訊"
 
@@ -6674,8 +6674,22 @@ msgid "Force ZLIB compression"
 msgstr "強制使用 ZLIB 壓縮"
 
 #: src/muuli_wdr.cpp
-msgid "Enable Verbose Debug-Logging."
-msgstr "在記錄檔中寫入詳細的偵錯訊息。"
+msgid "Log level:"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Debug"
+msgstr "除錯"
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Warning"
+msgstr "進行中"
+
+#: src/muuli_wdr.cpp
+msgid "Error"
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Only to Logfile"
@@ -10817,6 +10831,9 @@ msgstr "無法比對舊版 ECPassword 和 ECPasswordVerifier，已拒絕外部�
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "降版後的舊版 ECPassword 已變更，正在移轉。本次執行無法再使用先前的驗證資料通過驗證。"
+
+#~ msgid "Enable Verbose Debug-Logging."
+#~ msgstr "在記錄檔中寫入詳細的偵錯訊息。"
 
 #~ msgid "Enable UPnP for router port forwarding"
 #~ msgstr "使用 UPnP 讓路由器轉送連接埠"

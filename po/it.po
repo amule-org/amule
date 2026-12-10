@@ -22,7 +22,7 @@ msgstr ""
 "Project-Id-Version: aMule 2.3.3\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-10 11:12+0000\n"
+"PO-Revision-Date: 2026-12-10 17:33+0000\n"
 "Last-Translator: Got3nks <got3nks@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Italian <https://hosted.weblate.org/projects/amule/amule-application/it/>\n"
 "Language: it\n"
@@ -453,7 +453,7 @@ msgstr "ATTENZIONE: impossibile associare all'interfaccia di rete '%s' - il traf
 msgid "Your locale has been changed to System Default due to a configuration change. Sorry."
 msgstr "Le tue impostazioni di localizzazione sono state impostate a quelle predefinite dal sistema in conseguenza del cambio di configurazione. Spiacente."
 
-#: src/amule.cpp src/CatDialog.cpp src/ServerListCtrl.cpp
+#: src/amule.cpp src/CatDialog.cpp src/muuli_wdr.cpp src/ServerListCtrl.cpp
 msgid "Info"
 msgstr "Info"
 
@@ -1776,9 +1776,8 @@ msgid "Status"
 msgstr "Stato"
 
 #: src/ClientNameCellDrawing.cpp
-#, fuzzy
 msgid "On your friend list"
-msgstr "Aggiungere %u client alla lista amici?"
+msgstr "Nella tua lista amici"
 
 #: src/ClientNameCellDrawing.cpp src/ClientRef.cpp
 msgid "Verified - OK"
@@ -1806,9 +1805,8 @@ msgid "Moves up faster in our upload queue"
 msgstr "Avanza più velocemente nella nostra coda di upload"
 
 #: src/ClientNameCellDrawing.cpp
-#, fuzzy
 msgid "Country"
-msgstr "IP2Country"
+msgstr "Nazione"
 
 #: src/ClientNameCellDrawing.cpp
 msgid "Does not support the eMule extended protocol"
@@ -6706,8 +6704,22 @@ msgid "Force ZLIB compression"
 msgstr "Forza la compressione ZLIB"
 
 #: src/muuli_wdr.cpp
-msgid "Enable Verbose Debug-Logging."
-msgstr "Abilita il log dettagliato dei messaggi di debug."
+msgid "Log level:"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Debug"
+msgstr "Debug"
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Warning"
+msgstr "in corso"
+
+#: src/muuli_wdr.cpp
+msgid "Error"
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Only to Logfile"
@@ -10879,6 +10891,9 @@ msgstr "Impossibile confrontare la vecchia ECPassword con ECPasswordVerifier; co
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "Migrazione di una vecchia ECPassword modificata dopo un downgrade; il verificatore precedente non autentica più questa esecuzione."
+
+#~ msgid "Enable Verbose Debug-Logging."
+#~ msgstr "Abilita il log dettagliato dei messaggi di debug."
 
 #~ msgid "Enable UPnP for router port forwarding"
 #~ msgstr "Abilita UPnP per il port forwarding del router"

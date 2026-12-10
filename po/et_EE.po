@@ -428,7 +428,7 @@ msgstr "HOIATUS: võrguliidesega '%s' sidumine nurjus - liiklus võib väljuda v
 msgid "Your locale has been changed to System Default due to a configuration change. Sorry."
 msgstr "Sinu keelelokaat muudeti süsteemi vaikeväärtuseks seoses konfiguratsiooni muudatustega. Sorry."
 
-#: src/amule.cpp src/CatDialog.cpp src/ServerListCtrl.cpp
+#: src/amule.cpp src/CatDialog.cpp src/muuli_wdr.cpp src/ServerListCtrl.cpp
 msgid "Info"
 msgstr "Info"
 
@@ -6752,8 +6752,22 @@ msgid "Force ZLIB compression"
 msgstr "Sunni ZLIB-tihendus"
 
 #: src/muuli_wdr.cpp
-msgid "Enable Verbose Debug-Logging."
-msgstr "Võimalda inimkieelne Veajälitus-Logimine"
+msgid "Log level:"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Debug"
+msgstr "Veajälitus"
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Warning"
+msgstr "Töötab"
+
+#: src/muuli_wdr.cpp
+msgid "Error"
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Only to Logfile"
@@ -10943,6 +10957,9 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#~ msgid "Enable Verbose Debug-Logging."
+#~ msgstr "Võimalda inimkieelne Veajälitus-Logimine"
 
 #~ msgid "Enable UPnP for router port forwarding"
 #~ msgstr "Luba UPnP ruuteri portide suunamiseks"

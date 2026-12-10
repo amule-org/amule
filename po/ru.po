@@ -449,7 +449,7 @@ msgstr "ПРЕДУПРЕЖДЕНИЕ: не удалось выполнить п�
 msgid "Your locale has been changed to System Default due to a configuration change. Sorry."
 msgstr "В связи со сменой версии, значение вашей локали было изменено на значение по умолчанию. Извините."
 
-#: src/amule.cpp src/CatDialog.cpp src/ServerListCtrl.cpp
+#: src/amule.cpp src/CatDialog.cpp src/muuli_wdr.cpp src/ServerListCtrl.cpp
 msgid "Info"
 msgstr "Сведения"
 
@@ -6737,8 +6737,22 @@ msgid "Force ZLIB compression"
 msgstr "Принудительно использовать сжатие ZLIB"
 
 #: src/muuli_wdr.cpp
-msgid "Enable Verbose Debug-Logging."
-msgstr "Записывать в журнал подробные сообщения отладчика"
+msgid "Log level:"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Debug"
+msgstr "Отладчик"
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Warning"
+msgstr "выполняется"
+
+#: src/muuli_wdr.cpp
+msgid "Error"
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Only to Logfile"
@@ -10953,6 +10967,9 @@ msgstr "Не удалось сравнить устаревший ECPassword с 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "Выполняется миграция изменённого устаревшего ECPassword после отката версии; предыдущий верификатор больше не действует в этом запуске."
+
+#~ msgid "Enable Verbose Debug-Logging."
+#~ msgstr "Записывать в журнал подробные сообщения отладчика"
 
 #~ msgid "Enable UPnP for router port forwarding"
 #~ msgstr "Включить UPnP для проброса портов в маршрутизаторе"

@@ -425,7 +425,7 @@ msgstr "BRĪDINĀJUMS: neizdevās veikt piesaisti tīkla saskarnei '%s' - trafik
 msgid "Your locale has been changed to System Default due to a configuration change. Sorry."
 msgstr "Jūsu lokalizācija ir mainīta uz sistēmas noklusējumu konfigurācijas izmaiņu dēļ. Atvainojiet."
 
-#: src/amule.cpp src/CatDialog.cpp src/ServerListCtrl.cpp
+#: src/amule.cpp src/CatDialog.cpp src/muuli_wdr.cpp src/ServerListCtrl.cpp
 msgid "Info"
 msgstr "Informācija"
 
@@ -6758,8 +6758,21 @@ msgid "Force ZLIB compression"
 msgstr "Piespiedu kārtā izmantot ZLIB saspiešanu"
 
 #: src/muuli_wdr.cpp
-msgid "Enable Verbose Debug-Logging."
-msgstr "Iespējot detalizētu atkļūdošanas žurnalēšanu."
+msgid "Log level:"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Debug"
+msgstr "Atkļūdošana"
+
+#: src/muuli_wdr.cpp
+msgid "Warning"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+msgid "Error"
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Only to Logfile"
@@ -10964,6 +10977,9 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#~ msgid "Enable Verbose Debug-Logging."
+#~ msgstr "Iespējot detalizētu atkļūdošanas žurnalēšanu."
 
 #~ msgid "Enable UPnP for router port forwarding"
 #~ msgstr "Iespējot UPnP maršrutētāja portu pāradresāciju"

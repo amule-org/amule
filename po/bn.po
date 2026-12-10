@@ -422,7 +422,7 @@ msgstr "সতর্কতা: নেটওয়ার্ক ইন্টার
 msgid "Your locale has been changed to System Default due to a configuration change. Sorry."
 msgstr "কনফিগারেশন পরিবর্তনের কারণে আপনার লোকেল সিস্টেম ডিফল্টে পরিবর্তন করা হয়েছে। দুঃখিত।"
 
-#: src/amule.cpp src/CatDialog.cpp src/ServerListCtrl.cpp
+#: src/amule.cpp src/CatDialog.cpp src/muuli_wdr.cpp src/ServerListCtrl.cpp
 msgid "Info"
 msgstr "তথ্য"
 
@@ -6709,8 +6709,21 @@ msgid "Force ZLIB compression"
 msgstr "ZLIB কম্প্রেশন বাধ্যতামূলক করুন"
 
 #: src/muuli_wdr.cpp
-msgid "Enable Verbose Debug-Logging."
-msgstr "বিস্তারিত ডিবাগ-লগিং সক্রিয় করুন।"
+msgid "Log level:"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Debug"
+msgstr "ডিবাগিং"
+
+#: src/muuli_wdr.cpp
+msgid "Warning"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+msgid "Error"
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Only to Logfile"
@@ -10878,6 +10891,9 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#~ msgid "Enable Verbose Debug-Logging."
+#~ msgstr "বিস্তারিত ডিবাগ-লগিং সক্রিয় করুন।"
 
 #~ msgid "Enable UPnP for router port forwarding"
 #~ msgstr "রাউটার পোর্ট ফরওয়ার্ডিংয়ের জন্য UPnP সক্রিয় করুন"
