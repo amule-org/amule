@@ -238,7 +238,9 @@ private:
 	uint64_t GetSearchFormSession() const;
 	bool CanLoadSearchForm(const CSearchForm &form) const;
 	void LoadSearchForm(wxUIntPtr id, const CSearchForm &expected);
+	bool IsFormSearchTab(const CSearchListCtrl &page) const;
 	void OnSearchTabMenu(wxMouseEvent &event);
+	void OnSearchTabDoubleClick(wxMouseEvent &event);
 	CSearchMetadataPanel *m_metadataFields = nullptr;
 	bool TryReuseSearch(const CSearchList::CSearchParams &params);
 	void ClearSearchRequests();

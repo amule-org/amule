@@ -140,6 +140,7 @@ CSearchDlg::CSearchDlg(wxWindow *pParent)
 	m_notebook = CastChild(ID_NOTEBOOK, CMuleNotebook);
 	m_notebook->SetPopupHandler(this);
 	Bind(wxEVT_RIGHT_DOWN, &CSearchDlg::OnSearchTabMenu, this);
+	m_notebook->Bind(wxEVT_LEFT_DCLICK, &CSearchDlg::OnSearchTabDoubleClick, this);
 
 	m_notebook->SetCloseIconWidth(SearchModeCloseWidth(m_notebook));
 	m_notebook->AssignImageList(CreateSearchModeImages(m_notebook).release());
@@ -566,6 +567,11 @@ uint64_t CSearchDlg::GetSearchFormSession() const
 #endif
 }
 
+bool CSearchDlg::IsFormSearchTab(const CSearchListCtrl &page) const
+{
+	return page.GetSearchId() && !page.IsBrowse() && !IsRelatedSearchQuery(page.GetSearchTabLabel());
+}
+
 void CSearchDlg::OnSearchTabMenu(wxMouseEvent &event)
 {
 	if (event.GetEventObject() != m_notebook) {
@@ -580,7 +586,7 @@ void CSearchDlg::OnSearchTabMenu(wxMouseEvent &event)
 		return;
 	const wxUIntPtr id = page->GetSearchId();
 	wxMenu menu;
-	if (id && !page->IsBrowse() && !IsRelatedSearchQuery(page->GetSearchTabLabel())) {
+	if (IsFormSearchTab(*page)) {
 		const auto form = GetSearchForm(id);
 		auto *load = menu.Append(wxID_ANY, _("Load into search form"));
 		load->Enable(form && CanLoadSearchForm(*form));
@@ -603,6 +609,27 @@ void CSearchDlg::OnSearchTabMenu(wxMouseEvent &event)
 	menu.Append(MP_CLOSE_OTHER_TABS, _("Close other tabs"));
 	// Keep close-command routing and the synchronous native popup handling in the notebook.
 	m_notebook->PopupMenu(&menu);
+}
+
+// The same action as "Load into search form", without the menu.
+void CSearchDlg::OnSearchTabDoubleClick(wxMouseEvent &event)
+{
+	const wxPoint position = event.GetPosition();
+	long flags = 0;
+	const int tab = m_notebook->HitTest(position, &flags);
+	// The first click of a double-click on the 'x' already closed that tab.
+	if (tab == wxNOT_FOUND || m_notebook->IsCloseIconHit(position, tab, flags)) {
+		event.Skip();
+		return;
+	}
+	const auto *page = dynamic_cast<const CSearchListCtrl *>(m_notebook->GetPage(tab));
+	if (!page || !IsFormSearchTab(*page)) {
+		event.Skip();
+		return;
+	}
+	const auto form = GetSearchForm(page->GetSearchId());
+	if (form && CanLoadSearchForm(*form))
+		LoadSearchForm(page->GetSearchId(), *form);
 }
 
 void CSearchDlg::LoadSearchForm(wxUIntPtr id, const CSearchForm &expected)
