@@ -22,7 +22,7 @@ msgstr ""
 "Project-Id-Version: aMule 2.3.3\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-10 09:56+0000\n"
+"PO-Revision-Date: 2026-12-10 11:12+0000\n"
 "Last-Translator: Got3nks <got3nks@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Italian <https://hosted.weblate.org/projects/amule/amule-application/it/>\n"
 "Language: it\n"
@@ -1390,9 +1390,9 @@ msgid "The remote core sent inconsistent data for \"%s\" (part status %d, expect
 msgstr "Il core remoto ha inviato dati incoerenti per \"%s\" (stato della parte %d, atteso %d). La lista dei file potrebbe mostrare informazioni errate; riconnettiti per azzerarla."
 
 #: src/amule-remote-gui.cpp src/BaseClient.cpp src/ClientDetailDialog.cpp
-#: src/DataToText.cpp src/DownloadListCtrl.cpp src/ExternalConn.cpp
-#: src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp src/HTTPDownload.cpp
-#: src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
+#: src/ClientNameCellDrawing.cpp src/DataToText.cpp src/DownloadListCtrl.cpp
+#: src/ExternalConn.cpp src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp
+#: src/HTTPDownload.cpp src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
 #: src/ServerListCtrl.cpp src/Statistics.cpp
 msgid "Unknown"
 msgstr "Sconosciuto"
@@ -1714,7 +1714,8 @@ msgstr "%.1f KiB/s"
 msgid "Name"
 msgstr "Nome"
 
-#: src/ClientHistoryListCtrl.cpp src/ClientsListCtrl.cpp
+#: src/ClientHistoryListCtrl.cpp src/ClientNameCellDrawing.cpp
+#: src/ClientsListCtrl.cpp
 msgid "Software"
 msgstr "Software"
 
@@ -1765,6 +1766,20 @@ msgstr "Modificatore DL/UL"
 msgid "Online now"
 msgstr "Online adesso"
 
+#: src/ClientNameCellDrawing.cpp src/GenericClientListCtrl.cpp
+msgid "Asked for another file"
+msgstr "Altro file richiesto"
+
+#: src/ClientNameCellDrawing.cpp src/DownloadListCtrl.cpp src/muuli_wdr.cpp
+#: src/PartFile.cpp src/SearchListCtrl.cpp
+msgid "Status"
+msgstr "Stato"
+
+#: src/ClientNameCellDrawing.cpp
+#, fuzzy
+msgid "On your friend list"
+msgstr "Aggiungere %u client alla lista amici?"
+
 #: src/ClientNameCellDrawing.cpp src/ClientRef.cpp
 msgid "Verified - OK"
 msgstr "Verificata - OK"
@@ -1789,6 +1804,11 @@ msgstr "Crediti"
 #: src/ClientNameCellDrawing.cpp
 msgid "Moves up faster in our upload queue"
 msgstr "Avanza più velocemente nella nostra coda di upload"
+
+#: src/ClientNameCellDrawing.cpp
+#, fuzzy
+msgid "Country"
+msgstr "IP2Country"
 
 #: src/ClientNameCellDrawing.cpp
 msgid "Does not support the eMule extended protocol"
@@ -2361,11 +2381,6 @@ msgstr "Fonti"
 #: src/SharedFilesCtrl.cpp
 msgid "Priority"
 msgstr "Priorità"
-
-#: src/DownloadListCtrl.cpp src/muuli_wdr.cpp src/PartFile.cpp
-#: src/SearchListCtrl.cpp
-msgid "Status"
-msgstr "Stato"
 
 #: src/DownloadListCtrl.cpp
 msgid "Time Remaining"
@@ -3654,10 +3669,6 @@ msgstr "Legenda colori"
 #, c-format
 msgid "On Queue: %u (%i)"
 msgstr "In coda: %u (%i)"
-
-#: src/GenericClientListCtrl.cpp
-msgid "Asked for another file"
-msgstr "Altro file richiesto"
 
 #: src/GenericClientListCtrl.cpp
 msgid "Waiting for upload slot"
@@ -7963,9 +7974,8 @@ msgid "Load into search form"
 msgstr "Carica nel modulo di ricerca"
 
 #: src/SearchDlg.cpp
-#, fuzzy
 msgid "Repeat search"
-msgstr "Effettua una ricerca."
+msgstr "Ripeti ricerca"
 
 #: src/SearchDlg.cpp
 msgid "Search warning"

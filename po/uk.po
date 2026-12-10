@@ -1374,9 +1374,9 @@ msgid "The remote core sent inconsistent data for \"%s\" (part status %d, expect
 msgstr ""
 
 #: src/amule-remote-gui.cpp src/BaseClient.cpp src/ClientDetailDialog.cpp
-#: src/DataToText.cpp src/DownloadListCtrl.cpp src/ExternalConn.cpp
-#: src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp src/HTTPDownload.cpp
-#: src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
+#: src/ClientNameCellDrawing.cpp src/DataToText.cpp src/DownloadListCtrl.cpp
+#: src/ExternalConn.cpp src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp
+#: src/HTTPDownload.cpp src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
 #: src/ServerListCtrl.cpp src/Statistics.cpp
 msgid "Unknown"
 msgstr "Невідомо"
@@ -1707,7 +1707,8 @@ msgstr ""
 msgid "Name"
 msgstr "Назва"
 
-#: src/ClientHistoryListCtrl.cpp src/ClientsListCtrl.cpp
+#: src/ClientHistoryListCtrl.cpp src/ClientNameCellDrawing.cpp
+#: src/ClientsListCtrl.cpp
 msgid "Software"
 msgstr ""
 
@@ -1765,6 +1766,20 @@ msgstr "Модифікатор звантаження/вивантаження"
 msgid "Online now"
 msgstr "Онлайн-підпис"
 
+#: src/ClientNameCellDrawing.cpp src/GenericClientListCtrl.cpp
+msgid "Asked for another file"
+msgstr "Запитано інший файл"
+
+#: src/ClientNameCellDrawing.cpp src/DownloadListCtrl.cpp src/muuli_wdr.cpp
+#: src/PartFile.cpp src/SearchListCtrl.cpp
+msgid "Status"
+msgstr "Стан"
+
+#: src/ClientNameCellDrawing.cpp
+#, fuzzy
+msgid "On your friend list"
+msgstr "Видалити з друзів"
+
 #: src/ClientNameCellDrawing.cpp src/ClientRef.cpp
 msgid "Verified - OK"
 msgstr "Перевірено - добре"
@@ -1789,6 +1804,11 @@ msgstr ""
 #: src/ClientNameCellDrawing.cpp
 msgid "Moves up faster in our upload queue"
 msgstr ""
+
+#: src/ClientNameCellDrawing.cpp
+#, fuzzy
+msgid "Country"
+msgstr "IP2Country"
 
 #: src/ClientNameCellDrawing.cpp
 msgid "Does not support the eMule extended protocol"
@@ -2385,11 +2405,6 @@ msgstr "Джерела"
 #: src/SharedFilesCtrl.cpp
 msgid "Priority"
 msgstr "Перевага"
-
-#: src/DownloadListCtrl.cpp src/muuli_wdr.cpp src/PartFile.cpp
-#: src/SearchListCtrl.cpp
-msgid "Status"
-msgstr "Стан"
 
 #: src/DownloadListCtrl.cpp
 msgid "Time Remaining"
@@ -3692,10 +3707,6 @@ msgstr ""
 #, c-format
 msgid "On Queue: %u (%i)"
 msgstr "У черзі: %u (%i)"
-
-#: src/GenericClientListCtrl.cpp
-msgid "Asked for another file"
-msgstr "Запитано інший файл"
 
 #: src/GenericClientListCtrl.cpp
 msgid "Waiting for upload slot"

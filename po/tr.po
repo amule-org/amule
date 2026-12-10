@@ -1375,9 +1375,9 @@ msgid "The remote core sent inconsistent data for \"%s\" (part status %d, expect
 msgstr "Uzaktaki çekirdek \"%s\" için tutarsız veri gönderdi (kısmi durum %d, beklenilen %d). Dosya listesi yanlış bilgi gösteriyor olabilir, bunu düzeltmek için tekrar bağlanın."
 
 #: src/amule-remote-gui.cpp src/BaseClient.cpp src/ClientDetailDialog.cpp
-#: src/DataToText.cpp src/DownloadListCtrl.cpp src/ExternalConn.cpp
-#: src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp src/HTTPDownload.cpp
-#: src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
+#: src/ClientNameCellDrawing.cpp src/DataToText.cpp src/DownloadListCtrl.cpp
+#: src/ExternalConn.cpp src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp
+#: src/HTTPDownload.cpp src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
 #: src/ServerListCtrl.cpp src/Statistics.cpp
 msgid "Unknown"
 msgstr "Bilinmiyor"
@@ -1700,7 +1700,8 @@ msgstr "%.1f KiB/s"
 msgid "Name"
 msgstr "Ad"
 
-#: src/ClientHistoryListCtrl.cpp src/ClientsListCtrl.cpp
+#: src/ClientHistoryListCtrl.cpp src/ClientNameCellDrawing.cpp
+#: src/ClientsListCtrl.cpp
 msgid "Software"
 msgstr "Yazılım"
 
@@ -1751,6 +1752,20 @@ msgstr "İND./GÖN. niteleyici"
 msgid "Online now"
 msgstr "Şimdi çevrimiçi"
 
+#: src/ClientNameCellDrawing.cpp src/GenericClientListCtrl.cpp
+msgid "Asked for another file"
+msgstr "Başka dosya için soruldu"
+
+#: src/ClientNameCellDrawing.cpp src/DownloadListCtrl.cpp src/muuli_wdr.cpp
+#: src/PartFile.cpp src/SearchListCtrl.cpp
+msgid "Status"
+msgstr "Durum"
+
+#: src/ClientNameCellDrawing.cpp
+#, fuzzy
+msgid "On your friend list"
+msgstr "Arkadaş listenize %u istemci eklensin mi?"
+
 #: src/ClientNameCellDrawing.cpp src/ClientRef.cpp
 msgid "Verified - OK"
 msgstr "İncelendi - Tamam"
@@ -1775,6 +1790,11 @@ msgstr ""
 #: src/ClientNameCellDrawing.cpp
 msgid "Moves up faster in our upload queue"
 msgstr ""
+
+#: src/ClientNameCellDrawing.cpp
+#, fuzzy
+msgid "Country"
+msgstr "IP2Country"
 
 #: src/ClientNameCellDrawing.cpp
 msgid "Does not support the eMule extended protocol"
@@ -2362,11 +2382,6 @@ msgstr "Kaynaklar"
 #: src/SharedFilesCtrl.cpp
 msgid "Priority"
 msgstr "Öncelik"
-
-#: src/DownloadListCtrl.cpp src/muuli_wdr.cpp src/PartFile.cpp
-#: src/SearchListCtrl.cpp
-msgid "Status"
-msgstr "Durum"
 
 #: src/DownloadListCtrl.cpp
 msgid "Time Remaining"
@@ -3663,10 +3678,6 @@ msgstr "Renk açıklaması"
 #, c-format
 msgid "On Queue: %u (%i)"
 msgstr "Sırada: %u (%i)"
-
-#: src/GenericClientListCtrl.cpp
-msgid "Asked for another file"
-msgstr "Başka dosya için soruldu"
 
 #: src/GenericClientListCtrl.cpp
 msgid "Waiting for upload slot"
