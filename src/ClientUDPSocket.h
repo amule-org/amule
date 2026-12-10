@@ -237,15 +237,23 @@ public:
 	//! Whether a rendezvous announced this endpoint in the last 30 s, so its stream is one we
 	//! asked for.
 	bool IsExpectedNatTPeer(uint32_t ip, uint16_t port) const;
+	//! As above for a peer of either family: an IPv4 as above, a native IPv6 from the QUIC registry.
+	bool IsExpectedNatTPeer(const CNetworkAddress &address, uint16_t port) const;
 	//! Who may open a uTP or QUIC stream to us: an IP a rendezvous named in the last 3 min, at any
 	//! port; anyone while our own NAT callback request waits for its dial (AwaitNatCallbackDial());
 	//! anyone while we are type 6 with NAT-T bits (InvitesDirectNatTDial()), and while such a record
 	//! of ours may still be stored (NoteDirectNatTInvitation()).
 	bool AdmitsNatTDial(uint32_t ip);
+	//! As above for a peer of either family. A native IPv6 has no entry in the IPv4 rendezvous
+	//! record, so only the windows that name nobody admit it.
+	bool AdmitsNatTDial(const CNetworkAddress &address);
 	//! Who opened a stream accepted from @a ip, an expected peer: the latest rendezvous with it.
 	EConnectionOpener RendezvousStreamOpener(uint32_t ip) const;
 	//! Marks an accepted uTP or QUIC stream as its rendezvous's own, when one announced the endpoint.
 	void MarkRendezvousStream(CClientTCPSocket &socket, uint32_t ip, uint16_t port) const;
+	//! As above for a stream from a peer of either family.
+	void MarkRendezvousStream(
+		CClientTCPSocket &socket, const CNetworkAddress &address, uint16_t port) const;
 	//! The server saw our UDP at @a ip (a 36-byte 0x61): the key IP toward peers punched in this
 	//! login. 0 forgets it.
 	void NoteServerSeenUdpIP(uint32_t ip) { m_serverSeenUdpIP = ip; }
@@ -289,9 +297,10 @@ public:
 	void TickQuicFine();
 	//! Sends one QUIC datagram, obfuscated with the peer's hash when it is known. A long header
 	//! is preceded by our key frame, so the peer can obfuscate its replies the same way.
-	bool SendQuicFrame(const uint8_t *payload, size_t length, uint32_t ip, uint16_t port);
+	bool SendQuicFrame(
+		const uint8_t *payload, size_t length, const CNetworkAddress &address, uint16_t port);
 	bool SendQuicCapsRequest(const std::array<uint8_t, 16> &peer,
-		uint32_t ipv4,
+		const CNetworkAddress &address,
 		uint16_t udpPort,
 		const std::array<uint8_t, 16> &fileHash);
 	//! Sends CAPS for an unknown peer, but only dials QUIC for a cached compatible peer.
@@ -299,7 +308,7 @@ public:
 	//! the transport choice open -- see the CAPS holdoff serviced by TickQuic() -- and this
 	//! returns true for that case too, the same as a successful synchronous dial.
 	bool TryQuicDial(const std::array<uint8_t, 16> &peer,
-		uint32_t ipv4,
+		const CNetworkAddress &address,
 		uint16_t udpPort,
 		const std::array<uint8_t, 16> &fileHash,
 		CUpDownClient *owner = nullptr);
@@ -401,8 +410,11 @@ private:
 	//! Our user hash may only leave obfuscated, where the user allows the crypt layer and we know the
 	//! IP @a ip sees us at, which the key holds (ClientKeyIP()).
 	bool NatTObfuscationAvailable(uint32_t ip);
+	//! As above for a peer of either family: an IPv6 one is keyed on our advertised IPv6.
+	bool NatTObfuscationAvailable(const CNetworkAddress &peer);
 	//! Our key frame, obfuscated with @a key; false when the packet was not queued.
 	bool SendNatKeyFrame(uint32_t ip, uint16_t port, const NatKeyFrame::Hash &key);
+	bool SendNatKeyFrame(const CNetworkAddress &peer, uint16_t port, const NatKeyFrame::Hash &key);
 	//! A datagram from a punched endpoint that no key decoded: tell it the source we saw.
 	void MaybeSendSourceEcho(
 		uint32_t ip, uint16_t port, uint8_t firstByte, size_t length, bool decrypted);
@@ -432,7 +444,8 @@ private:
 #endif
 #ifdef AMULE_QUIC_TRANSPORT
 	NatKeyFrame::Callbacks KeyFrameCallbacks();
-	void HandleNatKeyFrame(const uint8_t *payload, size_t length, uint32_t ip, uint16_t port);
+	void HandleNatKeyFrame(
+		const uint8_t *payload, size_t length, const CNetworkAddress &peer, uint16_t port);
 #endif
 	void OnPacketReceived(
 		const CNetworkAddress &address, uint16 port, uint8_t *buffer, size_t length) override;
@@ -486,8 +499,11 @@ private:
 	 *                     protocol byte.
 	 * @param obfuscated  whether the datagram arrived under the UDP obfuscation layer.
 	 */
-	void ProcessReservedProt2Frame(
-		const uint8_t *frame, size_t frameLength, uint32 ip, uint16 port, bool obfuscated);
+	void ProcessReservedProt2Frame(const uint8_t *frame,
+		size_t frameLength,
+		const CNetworkAddress &source,
+		uint16 port,
+		bool obfuscated);
 
 	//! One unknown-frame line per minute, with a suppressed count. A peer speaking a frame type
 	//! this build does not know retries, so the useful information is that it happened plus how
@@ -516,6 +532,11 @@ private:
 	 */
 	bool SendNatTPacket(CPacket *packet,
 		uint32 ip,
+		uint16 port,
+		const std::optional<NatRendezvous::UserHash> &cryptHash);
+	//! As above for a peer of either family.
+	bool SendNatTPacket(CPacket *packet,
+		const CNetworkAddress &address,
 		uint16 port,
 		const std::optional<NatRendezvous::UserHash> &cryptHash);
 	void SendHolePunch(uint32 ip, uint16 port, const std::optional<NatRendezvous::UserHash> &cryptHash);

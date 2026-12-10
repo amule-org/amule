@@ -26,6 +26,7 @@
 #define PEERADDRESSING_H
 
 #include "NetworkAddress.h"
+#include "include/protocol/Protocols.h" // Needed for the OP_NATT_FRAME_* frame types
 
 #include <array>
 #include <cstddef>
@@ -482,12 +483,20 @@ inline bool CanAdmitUtpPeer(const CNetworkAddress &address) noexcept
 	return HasEd2kWireForm(address);
 }
 
-/** The current QUIC NAT-T ingress narrows every peer to IPv4 before this point is ever reached
- * (CClientUDPSocket::OnPacketReceived()), so this is the same rule as uTP's for the same reason:
- * the wire framing has no IPv6 form yet. */
+/** QUIC takes a peer of either family: an IPv4 with an ed2k wire form, or a global unicast IPv6 with
+ * no scope, the same address the UDP receive side can key (CanKeyEd2kUdpOnIPv6()). No QUIC NAT-T frame
+ * carries an address, so nothing here needs an IPv6 wire form. CanAdmitUtpPeer() stays IPv4-only. */
 inline bool CanAdmitQuicPeer(const CNetworkAddress &address) noexcept
 {
-	return HasEd2kWireForm(address);
+	return HasEd2kWireForm(address) || CanKeyEd2kUdpOnIPv6(address);
+}
+
+/** Whether an OP_UDPRESERVEDPROT2 frame type may be delivered from a native IPv6 source: only the QUIC
+ * frames and the key frame. uTP, FAILED and any unknown type stay IPv4-only. */
+inline bool MayDeliverReservedProt2FromIPv6(std::uint8_t frameType) noexcept
+{
+	return frameType == OP_NATT_FRAME_QUIC || frameType == OP_NATT_FRAME_CAPS ||
+	       frameType == OP_NATT_FRAME_CAPS_ACK || frameType == OP_NATT_FRAME_KEY;
 }
 
 /** Production callback throttle seam; the exact three-minute boundary remains allowed. */
@@ -780,6 +789,12 @@ public:
 		} else {
 			m_other = plain;
 		}
+	}
+
+	//! The address this key names: the IPv4 (absent for zero) or the native IPv6.
+	CNetworkAddress ToNetworkAddress() const
+	{
+		return m_v4 != 0 ? CNetworkAddress::FromIPv4NetworkOrderOrAbsent(m_v4) : m_other;
 	}
 
 	//! The 32-bit value, zero for a native IPv6 address.

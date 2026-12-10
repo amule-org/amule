@@ -3315,7 +3315,8 @@ NatTTransport::SDialFacts MakeNatTDialFacts(const CUpDownClient &client, bool ut
 	NatTTransport::TakeDeclared(facts, declared);
 #ifdef AMULE_QUIC_TRANSPORT
 	// QUIC proves the peer by its hash, so only a dial that knows it can use QUIC.
-	facts.quicUsable = client.GetConnectIP() != 0 && client.GetUDPPort() != 0;
+	facts.quicUsable =
+		PeerAddressing::CanAdmitQuicPeer(client.GetConnectAddress()) && client.GetUDPPort() != 0;
 	const QuicCapabilityResult caps = theApp->clientudp->KnownQuicCaps(PeerHashOf(client));
 	if (caps.state == QuicCapabilityState::Compatible ||
 		caps.state == QuicCapabilityState::Incompatible) {
@@ -3442,7 +3443,7 @@ bool CUpDownClient::StartNatTUtpDial()
 bool CUpDownClient::StartNatTQuicDial()
 {
 	return theApp->clientudp->TryQuicDial(
-		PeerHashOf(*this), GetConnectIP(), GetUDPPort(), RequestedFileHashOf(*this), this);
+		PeerHashOf(*this), GetConnectAddress(), GetUDPPort(), RequestedFileHashOf(*this), this);
 }
 
 #ifdef AMULE_UTP_TRANSPORT

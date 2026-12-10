@@ -45,7 +45,7 @@ bool CQuicStreamAcceptor::AcceptStream(
 	}
 
 	auto *socket = new CClientTCPSocket();
-	theApp->clientudp->MarkRendezvousStream(*socket, address.ToIPv4NetworkOrderOrZero(), port);
+	theApp->clientudp->MarkRendezvousStream(*socket, address, port);
 	// AttachTransport() installs the event sink before it takes ownership, so an early
 	// callback always has somewhere to deliver.
 	socket->AttachTransport(std::move(transport));

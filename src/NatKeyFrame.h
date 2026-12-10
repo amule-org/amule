@@ -632,7 +632,7 @@ inline bool IsQuicLongHeader(const std::uint8_t *datagram, std::size_t length)
  */
 inline SendPlan PlanDatagram(CPeerKeyCache &keys,
 	CSendGate &gate,
-	std::uint32_t ip,
+	const PeerAddressing::PeerIp &ip,
 	std::uint16_t port,
 	bool longHeader,
 	std::uint64_t nowMs)
@@ -655,16 +655,17 @@ enum class KeyFrameResult
 
 struct Callbacks
 {
-	//! Whether a datagram to this IPv4 may be obfuscated: the user allows the layer, and we have
-	//! an IP of ours for the key, from the server or Kad, or from a verified stream to that peer.
-	std::function<bool(std::uint32_t ip)> obfuscationOn;
+	//! Whether a datagram to this peer may be obfuscated: the user allows the layer, and we can key
+	//! it. For an IPv4 that is an IP of ours from the server or Kad, or from a verified stream to
+	//! that peer; for an IPv6, our own advertised global address.
+	std::function<bool(const CNetworkAddress &peer)> obfuscationOn;
 	//! Sends our key frame, obfuscated with @a key; false means the sink rejected it.
-	std::function<bool(std::uint32_t ip, std::uint16_t port, const Hash &key)> sendKeyFrame;
+	std::function<bool(const CNetworkAddress &peer, std::uint16_t port, const Hash &key)> sendKeyFrame;
 	//! Sends one QUIC datagram, obfuscated with @a key unless it is null.
 	//! False means the datagram was not accepted by the sink.
 	std::function<bool(const std::uint8_t *payload,
 		std::size_t length,
-		std::uint32_t ip,
+		const CNetworkAddress &peer,
 		std::uint16_t port,
 		const Hash *key)>
 		sendDatagram;
@@ -760,26 +761,27 @@ public:
 
 	bool SendDatagram(const std::uint8_t *payload,
 		std::size_t length,
-		std::uint32_t ip,
+		const PeerAddressing::PeerIp &ip,
 		std::uint16_t port,
 		std::uint64_t nowMs)
 	{
+		const CNetworkAddress peer = ip.ToNetworkAddress();
 		// A conflicting server identity makes even plaintext unsafe (it exposes QUIC's ALPN).
 		// Fail the sink send rather than silently downgrade or queue any frame.
 		if (m_expected.HasConflictingVoucher(ip, port, nowMs)) {
 			return false;
 		}
 		SendPlan plan;
-		if (m_callbacks.obfuscationOn(ip)) {
+		if (m_callbacks.obfuscationOn(peer)) {
 			plan = PlanDatagram(
 				m_keys, m_gate, ip, port, IsQuicLongHeader(payload, length), nowMs);
 		}
-		if (plan.sendKeyFrame && !m_callbacks.sendKeyFrame(ip, port, *plan.key)) {
+		if (plan.sendKeyFrame && !m_callbacks.sendKeyFrame(peer, port, *plan.key)) {
 			m_gate.Forget(ip, port);
 			return false;
 		}
-		const bool accepted =
-			m_callbacks.sendDatagram(payload, length, ip, port, plan.key ? &*plan.key : nullptr);
+		const bool accepted = m_callbacks.sendDatagram(
+			payload, length, peer, port, plan.key ? &*plan.key : nullptr);
 		if (!accepted) {
 			if (plan.sendKeyFrame) {
 				m_gate.Forget(ip, port);
