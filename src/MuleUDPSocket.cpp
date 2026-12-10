@@ -584,7 +584,13 @@ SocketSentBytes CMuleUDPSocket::SendControlData(uint32 maxNumberOfBytesToSend, u
 				}
 			}
 
-			if (SendTo(sendbuffer, len, item.address, item.port)) {
+			// Only an obfuscated IPv6 datagram is pinned: its key depends on the source the
+			// receiver sees, so it leaves from the very address it was keyed with (the snapshot,
+			// not a re-read).
+			const CNetworkAddress pinnedSource = (ipv6 && form == EUdpSendForm::Obfuscated)
+								     ? ownIPv6
+								     : CNetworkAddress::Absent();
+			if (SendTo(sendbuffer, len, item.address, item.port, pinnedSource)) {
 				chargedBytes += ThrottledUdpBytes(item.bChargedToStream, len);
 				m_queue.pop_front();
 				delete packet;
@@ -612,7 +618,11 @@ bool CMuleUDPSocket::SendTo(uint8_t *buffer, uint32_t length, uint32_t ip, uint1
 	return SendTo(buffer, length, CNetworkAddress::FromIPv4NetworkOrderOrAbsent(ip), port);
 }
 
-bool CMuleUDPSocket::SendTo(uint8_t *buffer, uint32_t length, const CNetworkAddress &address, uint16_t port)
+bool CMuleUDPSocket::SendTo(uint8_t *buffer,
+	uint32_t length,
+	const CNetworkAddress &address,
+	uint16_t port,
+	const CNetworkAddress &pinnedSource)
 {
 	// Just pretend that we sent the packet in order to avoid infinite loops.
 	if (!(m_socket && m_socket->IsOk())) {
@@ -644,7 +654,7 @@ bool CMuleUDPSocket::SendTo(uint8_t *buffer, uint32_t length, const CNetworkAddr
 	m_busy = false;
 	bool sent = false;
 	if (ipv6) {
-		m_socket->SendToAddress(address, port, buffer, length);
+		m_socket->SendToAddress(address, port, buffer, length, pinnedSource);
 	} else {
 		// Exactly as the uint32 chain always did.
 		amuleIPV4Address addr;

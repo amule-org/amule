@@ -259,8 +259,16 @@ private:
 	 * bytes on the wire are unchanged; an IPv6 one goes through CLibUDPSocket::SendToAddress(), and is
 	 * discarded, logged, when the socket is not an IPv6 bind or a SOCKS5 proxy is in use (its relay
 	 * carries IPv4 only). Called with m_mutex held.
+	 *
+	 * @param pinnedSource The source an IPv6 datagram must leave with: the address its ed2k key was
+	 *        derived from, which the receiver derives it from again. Absent: the system chooses.
+	 *        Ignored for an IPv4 destination.
 	 */
-	bool SendTo(uint8_t *buffer, uint32_t length, const CNetworkAddress &address, uint16_t port);
+	bool SendTo(uint8_t *buffer,
+		uint32_t length,
+		const CNetworkAddress &address,
+		uint16_t port,
+		const CNetworkAddress &pinnedSource = CNetworkAddress::Absent());
 
 	/**
 	 * Creates a new socket. Calling this when one already exists is illegal.

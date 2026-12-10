@@ -314,7 +314,15 @@ public:
 	//! overrides and so hides, and it does not pass through a SOCKS5 relay, which carries IPv4 only:
 	//! the caller must not use it for IPv6 over a proxy (CMuleUDPSocket::SendTo() does not).
 	//! Returns the bytes taken, 0 for an absent address.
-	uint32 SendToAddress(const CNetworkAddress &address, uint16 port, const void *buf, uint32 nBytes);
+	//! @a pinnedSource, when present and the destination is IPv6, is the source the datagram must
+	//! leave with (IPV6_PKTINFO ancillary data, per datagram), because the receiver derives the
+	//! obfuscation key from it. If the system cannot send from it, the datagram is dropped and
+	//! logged, never sent from another source. Absent: the system chooses, as it always did.
+	uint32 SendToAddress(const CNetworkAddress &address,
+		uint16 port,
+		const void *buf,
+		uint32 nBytes,
+		const CNetworkAddress &pinnedSource = CNetworkAddress::Absent());
 	int LastError() const;
 	void Close();
 	void Destroy();
