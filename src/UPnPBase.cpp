@@ -1462,7 +1462,7 @@ bool CUPnPControlPoint::DeletePortMappings(const std::vector<CUPnPPortMapping> &
 				       "CUPnPControlPoint::DeletePortMapping: "
 				       "Mapping was not found in the active "
 				       "mapping map.";
-				AddDebugLogLineC(logUPnP, msg);
+				AddDebugLogWarningC(logUPnP, msg);
 			}
 
 			ok = PrivateDeletePortMapping(mapping) && ok;
@@ -1879,13 +1879,13 @@ int CUPnPControlPoint::Callback(Upnp_EventType EventType, void *Event, void * /*
 		msg << "error(UPNP_EVENT_SUBSCRIPTION_REQUEST): ";
 	eventSubscriptionRequest:
 		msg << "This is not a UPnP Device, this is a UPnP Control Point, event ignored.";
-		AddDebugLogLineC(logUPnP, msg);
+		AddDebugLogWarningC(logUPnP, msg);
 		break;
 	default:
 		fprintf(stderr, "Callback: default... Unknown event:'%d', not good.\n", EventType);
 		msg << "error(UPnP::Callback): Event not handled:'" << EventType << "'.";
 		fprintf(stderr, "%s\n", msg.str().c_str());
-		AddDebugLogLineC(logUPnP, msg);
+		AddDebugLogWarningC(logUPnP, msg);
 		// Better not throw in the callback. Who would catch it?
 		break;
 	}

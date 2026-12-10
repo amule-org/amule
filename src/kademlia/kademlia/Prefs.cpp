@@ -114,7 +114,7 @@ void CPrefs::ReadFile()
 			file.Close();
 		}
 	} catch (const CSafeIOException &e) {
-		AddDebugLogLineC(logKadPrefs, "IO error while reading prefs: " + e.what());
+		AddDebugLogErrorC(logKadPrefs, "IO error while reading prefs: " + e.what());
 	}
 }
 
@@ -130,7 +130,7 @@ void CPrefs::WriteFile()
 			file.Close();
 		}
 	} catch (const CIOFailureException &e) {
-		AddDebugLogLineC(logKadPrefs, "IO failure while saving kad-prefs: " + e.what());
+		AddDebugLogErrorC(logKadPrefs, "IO failure while saving kad-prefs: " + e.what());
 	}
 }
 

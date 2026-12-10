@@ -204,15 +204,17 @@ public:
 	void SetEnabledStdoutLog(bool enabled) { m_StdoutLog = enabled; }
 
 	/// Logs @a str prefixed with the name of @a type (except for logStandard). @a critical
-	/// makes the message visible directly to the user. Thread-safe: from the main thread the
-	/// event is sent straight to the application, otherwise it is queued in the event loop.
+	/// makes the message visible directly to the user, with severity @a level; other
+	/// category lines are DEBUG. Thread-safe: from the main thread the event is sent
+	/// straight to the application, otherwise it is queued in the event loop.
 	void AddLogLine(const wxString &file,
 		int line,
 		bool critical,
 		DebugType type,
 		const wxString &str,
 		bool toStdout = false,
-		bool toGUI = true);
+		bool toGUI = true,
+		LogLevel level = LogLevel::Info);
 
 	/// Explicit severity; status-bar visibility is a separate, opt-in flag.
 	/// This first stage does not introduce a runtime severity threshold.
@@ -228,8 +230,14 @@ public:
 		const CLogRecord &record, bool toStatusBar = false, bool toStdout = false, bool toGUI = true);
 
 	// for UPnP
-	void AddLogLine(
-		const wxString &file, int line, bool critical, DebugType type, const std::ostringstream &msg);
+	void AddLogLine(const wxString &file,
+		int line,
+		bool critical,
+		DebugType type,
+		const std::ostringstream &msg,
+		bool toStdout = false,
+		bool toGUI = true,
+		LogLevel level = LogLevel::Info);
 
 	void AddLogLine(const wxString &file, int line, bool critical, const std::ostringstream &msg);
 
@@ -416,6 +424,24 @@ public:
 #define AddLogLineF(...) \
 	do { \
 	} while (false)
+#define AddDebugLogWarningC(...) \
+	do { \
+	} while (false)
+#define AddDebugLogErrorC(...) \
+	do { \
+	} while (false)
+#define AddLogWarningC(...) \
+	do { \
+	} while (false)
+#define AddLogErrorC(...) \
+	do { \
+	} while (false)
+#define AddLogWarningCS(...) \
+	do { \
+	} while (false)
+#define AddLogErrorCS(...) \
+	do { \
+	} while (false)
 #else
 // Macros for 'N'on critical logging
 #define AddDebugLogLineN(type, string) \
@@ -430,6 +456,20 @@ public:
 #define AddDebugLogLineC(type, string) theLogger.AddLogLine(__TFILE__, __LINE__, true, type, string)
 #define AddLogLineC(string) theLogger.AddLogLine(__TFILE__, __LINE__, true, logStandard, string)
 #define AddLogLineCS(string) theLogger.AddLogLine(__TFILE__, __LINE__, true, logStandard, string, true)
+// 'C'ritical logging with a WARN or ERROR severity. Plain C lines are INFO: C alone
+// asks for the status bar and says nothing about severity.
+#define AddDebugLogWarningC(type, string) \
+	theLogger.AddLogLine(__TFILE__, __LINE__, true, type, string, false, true, LogLevel::Warning)
+#define AddDebugLogErrorC(type, string) \
+	theLogger.AddLogLine(__TFILE__, __LINE__, true, type, string, false, true, LogLevel::Error)
+#define AddLogWarningC(string) \
+	theLogger.AddLogLine(__TFILE__, __LINE__, true, logStandard, string, false, true, LogLevel::Warning)
+#define AddLogErrorC(string) \
+	theLogger.AddLogLine(__TFILE__, __LINE__, true, logStandard, string, false, true, LogLevel::Error)
+#define AddLogWarningCS(string) \
+	theLogger.AddLogLine(__TFILE__, __LINE__, true, logStandard, string, true, true, LogLevel::Warning)
+#define AddLogErrorCS(string) \
+	theLogger.AddLogLine(__TFILE__, __LINE__, true, logStandard, string, true, true, LogLevel::Error)
 // Macros for logging to logfile only
 #define AddDebugLogLineF(type, string) \
 	do { \

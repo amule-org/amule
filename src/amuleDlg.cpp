@@ -346,7 +346,7 @@ CamuleDlg::CamuleDlg(wxWindow *pParent, const wxString &title, wxPoint where, wx
 	bool override_size = ((dlg_size.x != DEFAULT_SIZE_X) || (dlg_size.y != DEFAULT_SIZE_Y));
 	if (!LoadGUIPrefs(override_where, override_size)) {
 		// Prefs not loaded for some reason, exit
-		AddLogLineC(_("Error! Unable to load Preferences"));
+		AddLogErrorC(_("Error! Unable to load Preferences"));
 		return;
 	}
 
@@ -921,7 +921,7 @@ void CamuleDlg::OnToolBarButton(wxCommandEvent &ev)
 
 			// This shouldn't happen, but just in case
 			default:
-				AddDebugLogLineC(logStandard,
+				AddDebugLogWarningC(logStandard,
 					"Unknown button triggered CamuleApp::OnToolBarButton().");
 				break;
 			}
@@ -2092,10 +2092,10 @@ bool CamuleDlg::Check_and_Init_Skin()
 
 	m_skinFileName.Assign(skinFileName);
 	if (!m_skinFileName.FileExists()) {
-		AddLogLineC(CFormat(_("Skin directory '%s' does not exist")) % skinFileName);
+		AddLogWarningC(CFormat(_("Skin directory '%s' does not exist")) % skinFileName);
 		ret = false;
 	} else if (!m_skinFileName.IsFileReadable()) {
-		AddLogLineC(CFormat(_("WARNING: Unable to open skin file '%s' for read")) % skinFileName);
+		AddLogWarningC(CFormat(_("WARNING: Unable to open skin file '%s' for read")) % skinFileName);
 		ret = false;
 	}
 

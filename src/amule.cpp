@@ -650,9 +650,10 @@ static void LogAddressFamilies(const wxString &listenerHost)
 	const std::optional<AddressFamilyPolicy::Families> families =
 		AddressFamilyPolicy::FamiliesFromSetting(setting);
 	if (!families) {
-		AddLogLineCS(CFormat("Address families: unsupported AddressFamilies value %li in amule.conf, "
-				     "using IPv4 only") %
-			     setting);
+		AddLogWarningCS(
+			CFormat("Address families: unsupported AddressFamilies value %li in amule.conf, "
+				"using IPv4 only") %
+			setting);
 		return;
 	}
 	if (*families != AddressFamilyPolicy::Families::DualStack) {
@@ -674,12 +675,12 @@ static bool SetECPassFromStdin()
 	std::string password;
 	std::string error;
 	if (!mulecommon::ReadPassword("New EC password: ", true, password, error)) {
-		AddLogLineCS(
+		AddLogErrorCS(
 			CFormat(_("Could not read the EC password: %s")) % wxString::FromUTF8(error.c_str()));
 		return false;
 	}
 	if (password.empty()) {
-		AddLogLineCS(_("The EC password must not be empty."));
+		AddLogErrorCS(_("The EC password must not be empty."));
 		return false;
 	}
 	if (!thePrefs::SetECPass(MD5Sum(wxString::FromUTF8(password.data(), password.size())).GetHash())) {
@@ -688,7 +689,7 @@ static bool SetECPassFromStdin()
 	// SetECPass() saves only the verifier.
 	wxConfigBase *cfg = wxConfigBase::Get();
 	if (!cfg->Write("/ExternalConnect/AcceptExternalConnections", true) || !cfg->Flush()) {
-		AddLogLineCS(_("Could not save AcceptExternalConnections to amule.conf."));
+		AddLogErrorCS(_("Could not save AcceptExternalConnections to amule.conf."));
 		return false;
 	}
 	AddLogLineNS(_("Password set and external connections enabled."));
@@ -810,23 +811,23 @@ bool CamuleApp::OnInit()
 		}
 		break;
 	case BindIface_NotFound:
-		AddLogLineC(CFormat(_("WARNING: configured network interface '%s' was not found - "
-				      "traffic is NOT bound to it and may leave via the default "
-				      "route. Check the interface name in Preferences.")) %
-			    bindInterface);
+		AddLogWarningC(CFormat(_("WARNING: configured network interface '%s' was not found - "
+					 "traffic is NOT bound to it and may leave via the default "
+					 "route. Check the interface name in Preferences.")) %
+			       bindInterface);
 		break;
 	case BindIface_Denied:
-		AddLogLineC(CFormat(_("WARNING: binding to network interface '%s' requires elevated "
-				      "privileges and was NOT applied - traffic may leave via the "
-				      "default route. Grant the capability (e.g. 'sudo setcap "
-				      "cap_net_raw+ep' on the aMule binary) or run with sufficient "
-				      "privileges.")) %
-			    bindInterface);
+		AddLogWarningC(CFormat(_("WARNING: binding to network interface '%s' requires elevated "
+					 "privileges and was NOT applied - traffic may leave via the "
+					 "default route. Grant the capability (e.g. 'sudo setcap "
+					 "cap_net_raw+ep' on the aMule binary) or run with sufficient "
+					 "privileges.")) %
+			       bindInterface);
 		break;
 	default:
-		AddLogLineC(CFormat(_("WARNING: could not bind to network interface '%s' - traffic "
-				      "may leave via the default route.")) %
-			    bindInterface);
+		AddLogWarningC(CFormat(_("WARNING: could not bind to network interface '%s' - traffic "
+					 "may leave via the default route.")) %
+			       bindInterface);
 		break;
 	}
 
@@ -1486,8 +1487,8 @@ void CamuleApp::StartAmuleApi(bool startup)
 
 	CTerminationProcessAmuleApi *p = nullptr;
 	if (amuleapiPath.IsEmpty()) {
-		AddLogLineC(CFormat(_("Not starting %s: it is neither next to aMule nor on PATH.")) %
-			    thePrefs::GetAmuleApiPath());
+		AddLogErrorC(CFormat(_("Not starting %s: it is neither next to aMule nor on PATH.")) %
+			     thePrefs::GetAmuleApiPath());
 	} else {
 		// Hand the child an ephemeral EC credential instead of letting it read the
 		// password-equivalent value out of amule.conf. Written 0600 into the config dir the
@@ -1514,9 +1515,9 @@ void CamuleApp::StartAmuleApi(bool startup)
 			webcommon::WriteFileAtomic0600(tokenPath, ecToken + "\n")) {
 			m_ecTokenFileExpiryMs = theStats::GetUptimeMillis() + EC_TOKEN_FILE_TTL_MS;
 		} else {
-			AddLogLineC(CFormat(_("Could not write the amuleapi EC token to %s; "
-					      "amuleapi will fall back to its configured password.")) %
-				    wxString::FromUTF8(tokenPath.c_str()));
+			AddLogWarningC(CFormat(_("Could not write the amuleapi EC token to %s; "
+						 "amuleapi will fall back to its configured password.")) %
+				       wxString::FromUTF8(tokenPath.c_str()));
 			m_ecTokenVerifier = m_ecDummyTokenVerifier;
 		}
 
@@ -1662,12 +1663,12 @@ static amuleIPV4Address P2PBindAddress()
 		address.AnyAddress();
 		SetListenerWidening(false);
 		if (BindAddressIsIPv6(configured)) {
-			AddLogLineC(CFormat(_("Could not bind ports to %s: \"Bind local address to IP\" "
-					      "takes an IPv4 address only. Listening on all IPv4 "
-					      "addresses, without IPv6.")) %
-				    configured);
+			AddLogWarningC(CFormat(_("Could not bind ports to %s: \"Bind local address to IP\" "
+						 "takes an IPv4 address only. Listening on all IPv4 "
+						 "addresses, without IPv6.")) %
+				       configured);
 		} else {
-			AddLogLineC(
+			AddLogErrorC(
 				CFormat(_("Could not bind ports to the specified address: %s")) % configured);
 		}
 	}
@@ -1707,7 +1708,7 @@ bool CamuleApp::ReinitializeNetwork(wxString *msg)
 		*msg << err;
 
 		AddLogLineN("");
-		AddLogLineC(err);
+		AddLogWarningC(err);
 		AddLogLineN("");
 
 		ok = false;
@@ -1729,7 +1730,7 @@ bool CamuleApp::ReinitializeNetwork(wxString *msg)
 		*msg << err;
 
 		AddLogLineN("");
-		AddLogLineC(err);
+		AddLogWarningC(err);
 		AddLogLineN("");
 
 		ok = false;
@@ -1751,9 +1752,9 @@ bool CamuleApp::ReinitializeNetwork(wxString *msg)
 	if (thePrefs::GetECAddress().IsEmpty()) {
 		myaddr[0].AnyAddress();
 	} else if (!myaddr[0].Hostname(thePrefs::GetECAddress())) {
-		AddLogLineC(CFormat(_("External connection: could not bind to '%s', "
-				      "listening on 127.0.0.1 only.")) %
-			    thePrefs::GetECAddress());
+		AddLogWarningC(CFormat(_("External connection: could not bind to '%s', "
+					 "listening on 127.0.0.1 only.")) %
+			       thePrefs::GetECAddress());
 		myaddr[0].Hostname("127.0.0.1");
 	}
 	myaddr[0].Service(thePrefs::ECPort());
@@ -1790,7 +1791,7 @@ bool CamuleApp::ReinitializeNetwork(wxString *msg)
 		err = CFormat(_("Port %u is not available. You will be LOWID\n")) %
 		      (unsigned int)(thePrefs::GetPort());
 		*msg << err;
-		AddLogLineC(err);
+		AddLogErrorC(err);
 		err.Clear();
 		err = CFormat(_("Port %u is not available!\n\nThis means that you will be LOWID.\n\nCheck "
 				"your network to make sure the port is open for output and input.")) %
@@ -1800,9 +1801,9 @@ bool CamuleApp::ReinitializeNetwork(wxString *msg)
 #ifdef ENABLE_IPV6
 	const wxString &bindAddress = thePrefs::GetAddress();
 	if (AddressFamilyPolicy::PermitsIPv6() && !bindAddress.IsEmpty() && !BindAddressIsIPv6(bindAddress)) {
-		AddLogLineCS(CFormat(_("IPv6 is off: \"Bind local address to IP\" is set to %s. Clear it, "
-				       "or use \"Bind to network interface\" instead, to use IPv6.")) %
-			     bindAddress);
+		AddLogWarningCS(CFormat(_("IPv6 is off: \"Bind local address to IP\" is set to %s. Clear it, "
+					  "or use \"Bind to network interface\" instead, to use IPv6.")) %
+				bindAddress);
 	}
 #endif
 
@@ -2178,7 +2179,7 @@ void CamuleApp::StartUPnP()
 	} catch (CUPnPException &e) {
 		wxString error_msg;
 		error_msg << e.what();
-		AddLogLineC(error_msg);
+		AddLogWarningC(error_msg);
 		fprintf(stderr, "%s\n", (const char *)unicode2char(error_msg));
 	}
 }
@@ -2209,7 +2210,7 @@ void CamuleApp::OnlineSig(bool zero /* reset stats (used on shutdown) */)
 
 	// Open both files if needed
 	if (!emulesig_out.Create(m_emulesig_path)) {
-		AddLogLineC(_("Failed to create OnlineSig File"));
+		AddLogErrorC(_("Failed to create OnlineSig File"));
 		// Will never try again.
 		m_amulesig_path.Clear();
 		m_emulesig_path.Clear();
@@ -2217,7 +2218,7 @@ void CamuleApp::OnlineSig(bool zero /* reset stats (used on shutdown) */)
 	}
 
 	if (!amulesig_out.Create(m_amulesig_path)) {
-		AddLogLineC(_("Failed to create aMule OnlineSig File"));
+		AddLogErrorC(_("Failed to create aMule OnlineSig File"));
 		// Will never try again.
 		m_amulesig_path.Clear();
 		m_emulesig_path.Clear();
@@ -3675,7 +3676,7 @@ void CamuleApp::OnFinishedHTTPDownload(CMuleInternalEvent &event)
 			// On failure the old nodes.dat is intact, so Kad starts from it.
 			wxString detail;
 			if (!CPath::ReplaceEntry(file.AppendExt(".download"), file, &detail)) {
-				AddLogLineC(CFormat(_("Failed to replace nodes.dat: %s")) % detail);
+				AddLogErrorC(CFormat(_("Failed to replace nodes.dat: %s")) % detail);
 			}
 
 			Kademlia::CKademlia::Start();
@@ -3686,7 +3687,7 @@ void CamuleApp::OnFinishedHTTPDownload(CMuleInternalEvent &event)
 				CFormat(_("Skipped download of %s, because requested file is not newer.")) %
 				"nodes.dat");
 		} else {
-			AddLogLineC(_("Failed to download the nodes list."));
+			AddLogWarningC(_("Failed to download the nodes list."));
 		}
 		break;
 #ifdef ENABLE_IP2COUNTRY
@@ -3746,10 +3747,10 @@ void CamuleApp::CheckNewVersion(uint32 result)
 		wxTextFile file;
 
 		if (!file.Open(filename)) {
-			AddLogLineC(_("Failed to open the downloaded version check file"));
+			AddLogWarningC(_("Failed to open the downloaded version check file"));
 			return;
 		} else if (!file.GetLineCount()) {
-			AddLogLineC(_("Corrupted version check file"));
+			AddLogWarningC(_("Corrupted version check file"));
 		} else {
 			// The downloaded file is the GitHub Releases /latest JSON response. Concatenate
 			// all lines so the regex below matches across the pretty-printed payload.
@@ -3765,7 +3766,7 @@ void CamuleApp::CheckNewVersion(uint32 result)
 			// non-numeric component).
 			const CVersionCompareResult vc = CompareLatestReleaseVersion(jsonContent);
 			if (vc.state == CVersionCompareResult::ParseError) {
-				AddLogLineC(_("Corrupted version check file"));
+				AddLogWarningC(_("Corrupted version check file"));
 				file.Close();
 				wxRemoveFile(filename);
 				return;
@@ -3788,7 +3789,7 @@ void CamuleApp::CheckNewVersion(uint32 result)
 				wxString("Running: ") + VERSION + ", Version check: " + vc.latest);
 
 			if (vc.state == CVersionCompareResult::Outdated) {
-				AddLogLineC(_("You are using an outdated version of aMule!"));
+				AddLogWarningC(_("You are using an outdated version of aMule!"));
 				// cppcheck-suppress zerodiv
 				AddLogLineN(CFormat(_("Your aMule version is %i.%i.%i and the latest version "
 						      "is %li.%li.%li")) %
@@ -3797,10 +3798,11 @@ void CamuleApp::CheckNewVersion(uint32 result)
 				AddLogLineN(_("The latest version can always be found at "
 					      "https://github.com/amule-org/amule/releases/latest"));
 #ifdef AMULE_DAEMON
-				AddLogLineCS(CFormat(_("WARNING: Your aMuled version is outdated: %i.%i.%i < "
-						       "%li.%li.%li")) %
-					     VERSION_MJR % VERSION_MIN % VERSION_UPDATE % vc.major %
-					     vc.minor % vc.update);
+				AddLogWarningCS(
+					CFormat(_("WARNING: Your aMuled version is outdated: %i.%i.%i < "
+						  "%li.%li.%li")) %
+					VERSION_MJR % VERSION_MIN % VERSION_UPDATE % vc.major % vc.minor %
+					vc.update);
 #endif
 			} else {
 				AddLogLineN(_("Your copy of aMule is up to date."));
@@ -3810,7 +3812,7 @@ void CamuleApp::CheckNewVersion(uint32 result)
 		file.Close();
 		wxRemoveFile(filename);
 	} else {
-		AddLogLineC(_("Failed to download the version check file"));
+		AddLogWarningC(_("Failed to download the version check file"));
 	}
 }
 #endif // ENABLE_VERSION_CHECK
@@ -4158,8 +4160,8 @@ void CamuleApp::StartKad()
 				ipfilter->StartKADWhenReady();
 			}
 		} else {
-			AddLogLineC(_("Kad network cannot be used if UDP port is disabled on preferences, "
-				      "not starting."));
+			AddLogWarningC(_("Kad network cannot be used if UDP port is disabled on preferences, "
+					 "not starting."));
 		}
 	} else if (!thePrefs::GetNetworkKademlia()) {
 		AddLogLineC(_("Kad network disabled on preferences, not connecting."));

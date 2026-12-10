@@ -404,17 +404,17 @@ void CSharedDirWatcher::RegisterAllPaths()
 	// hundreds of identical-looking lines the user could do nothing with, at a level that is
 	// always compiled in.
 	if (failed) {
-		AddDebugLogLineC(logKnownFiles,
+		AddDebugLogWarningC(logKnownFiles,
 			CFormat("Shared-dir watcher: could not watch %u of %u shared directories. On "
 				"Linux this is usually the inotify watch limit "
 				"(fs.inotify.max_user_watches). Those files stay shared; only automatic "
 				"pickup of changes in them is lost.") %
 				failed % (unsigned)shared.size());
 		for (const wxString &path : failedPaths) {
-			AddDebugLogLineC(logKnownFiles, CFormat("Shared-dir watcher:   %s") % path);
+			AddDebugLogWarningC(logKnownFiles, CFormat("Shared-dir watcher:   %s") % path);
 		}
 		if (failed > failedPaths.size()) {
-			AddDebugLogLineC(logKnownFiles,
+			AddDebugLogWarningC(logKnownFiles,
 				CFormat("Shared-dir watcher:   ... and %u more") %
 					(unsigned)(failed - failedPaths.size()));
 		}
@@ -457,10 +457,10 @@ void CSharedDirWatcher::OnFileSystemEvent(wxFileSystemWatcherEvent &event)
 	// is now stale, so fall back to a full bulk Reload(). This is the only path that re-walks
 	// every shared dir on a huge shareset (#745); rare in normal operation.
 	if (changeType & (wxFSW_EVENT_WARNING | wxFSW_EVENT_ERROR)) {
-		AddLogLineC(CFormat(_("Shared-dir watcher: backend overflow/error (%s); "
-				      "falling back to full reload")) %
-			    (event.GetErrorDescription().IsEmpty() ? wxString("unspecified")
-								   : event.GetErrorDescription()));
+		AddLogWarningC(CFormat(_("Shared-dir watcher: backend overflow/error (%s); "
+					 "falling back to full reload")) %
+			       (event.GetErrorDescription().IsEmpty() ? wxString("unspecified")
+								      : event.GetErrorDescription()));
 		m_resyncReason = ResyncDroppedEvents;
 		ScheduleProcessing();
 		return;
@@ -557,7 +557,7 @@ void CSharedDirWatcher::RegisterNewSubdirectory(const wxString &path)
 	if (m_watcher) {
 		wxFileName fn = wxFileName::DirName(path);
 		if (!m_watcher->Add(fn, kWatchMask)) {
-			AddDebugLogLineC(logKnownFiles,
+			AddDebugLogWarningC(logKnownFiles,
 				CFormat("Shared-dir watcher: failed to add new subdir %s") % path);
 		}
 	}
@@ -857,7 +857,7 @@ void CSharedDirWatcher::ColdDiscoverSubdirs()
 		// descendants.
 		wxFileName fn = wxFileName::DirName(sub.GetRaw());
 		if (!m_watcher->Add(fn, kWatchMask)) {
-			AddDebugLogLineC(logKnownFiles,
+			AddDebugLogWarningC(logKnownFiles,
 				CFormat("Shared-dir watcher: failed to add cold-discovered %s") %
 					sub.GetRaw());
 		}
@@ -944,8 +944,8 @@ void CSharedDirWatcher::FlushPendingEvents()
 			AddLogLineN(
 				_("Shared-dir watcher: a shared volume was unmounted, rescanning shares"));
 		} else {
-			AddLogLineC(_("Shared-dir watcher: events dropped by backend, "
-				      "forcing a full shared-files reload to resync"));
+			AddLogWarningC(_("Shared-dir watcher: events dropped by backend, "
+					 "forcing a full shared-files reload to resync"));
 		}
 		m_pendingEvents.clear();
 		m_resyncReason = ResyncNone;

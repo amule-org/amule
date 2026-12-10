@@ -584,7 +584,7 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 				// until the 15 s client-side timeout fired (#778). Disconnect
 				// explicitly so the failure is logged and the next retry starts
 				// immediately.
-				AddLogLineC(
+				AddLogWarningC(
 					CFormat(_("Server %s (%s) rejected our login (no client ID "
 						  "assigned). Disconnecting.")) %
 					(pServer ? pServer->GetListName() : wxString(_("Server"))) %
@@ -642,7 +642,7 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 
 			AddLogLineN(CFormat(_("New clientid is %u")) % new_id);
 			if (::IsLowID(new_id)) {
-				AddLogLineC(_("WARNING: You have received Low-ID!"));
+				AddLogWarningC(_("WARNING: You have received Low-ID!"));
 				AddLogLineN(_(
 					"\tMost likely this is because you're behind a firewall or router."));
 				AddLogLineN(_("\tFor more information, please refer to "
@@ -1306,8 +1306,8 @@ void CServerSocket::OnHostnameResolved(uint32 ip)
 			Connect(addr, false);
 		}
 	} else {
-		AddLogLineC(CFormat(_("Could not solve dns for server %s: Unable to connect!")) %
-			    cur_server->GetAddress());
+		AddLogWarningC(CFormat(_("Could not solve dns for server %s: Unable to connect!")) %
+			       cur_server->GetAddress());
 
 		// Decided here rather than by handing OnConnect() a synthesised host_unreachable,
 		// which is what this used to do: a name that does not resolve is not a socket

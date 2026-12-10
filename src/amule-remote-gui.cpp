@@ -580,7 +580,7 @@ bool CamuleRemoteGuiApp::OnInit()
 	// Create the polling timer
 	poll_timer = new wxTimer(this, ID_CORE_TIMER_EVENT);
 	if (!poll_timer) {
-		AddLogLineCS(_("Fatal Error: Failed to create Poll Timer"));
+		AddLogErrorCS(_("Fatal Error: Failed to create Poll Timer"));
 		OnExit();
 	}
 
@@ -835,7 +835,7 @@ void CamuleRemoteGuiApp::BeginReconnect()
 	m_reconnecting = true;
 	m_reconnectAttempt = 0;
 
-	AddLogLineCS(_("Connection to the remote core was lost. Trying to reconnect..."));
+	AddLogWarningCS(_("Connection to the remote core was lost. Trying to reconnect..."));
 
 	// Freeze polling while disconnected: the poll timer would fire
 	// GET_UPDATE at a dead socket, and the GUI timer animates stale data.
@@ -1060,7 +1060,7 @@ void CamuleRemoteGuiApp::AttemptReconnect()
 
 	if (!m_connect->ConnectToCore(m_ecHost, m_ecPort, m_ecPass, "amule-remote", "0x0001")) {
 		// Couldn't even initiate the connect -- space out the next attempt.
-		AddLogLineCS(_("Reconnect could not start; retrying shortly."));
+		AddLogWarningCS(_("Reconnect could not start; retrying shortly."));
 		delete connect_timeout_timer;
 		connect_timeout_timer = nullptr;
 		ScheduleNextReconnect();
@@ -1738,8 +1738,8 @@ void CamuleRemoteGuiApp::CommitECPasswordChange(const wxString &digest)
 {
 	wxConfigBase *cfg = wxConfigBase::Get();
 	if (!ECClientPassword::Commit(*cfg, m_ecHost, m_ecPort, m_ecPass, digest))
-		AddLogLineC(_("The EC password changed on the daemon, but the saved client password "
-			      "could not be updated."));
+		AddLogWarningC(_("The EC password changed on the daemon, but the saved client password "
+				 "could not be updated."));
 }
 
 // The same msgid labels the read-only list in muuli_wdr.cpp.
@@ -2532,7 +2532,7 @@ class CDeleteCompleteHandler : public CECPacketHandlerBase
 						       ? message->GetStringData()
 						       : _("The core did not confirm deleting the file. "
 							   "Refresh and try again.");
-			AddLogLineC(error);
+			AddLogWarningC(error);
 			wxTheApp->CallAfter([error]() {
 				theApp->ShowAlert(error, _("Delete from disk"), wxOK | wxICON_ERROR);
 			});
@@ -2788,10 +2788,10 @@ void CKnownFilesRem::ProcessItemUpdate(const CEC_SharedFile_Tag *tag, CKnownFile
 			// Once per session, not once per file: if the ECID space has gone bad it has
 			// gone bad for everything, and this loop runs over the whole library.
 			m_loggedPartStatusMismatch = true;
-			AddLogLineC(CFormat(_("The remote core sent inconsistent data for \"%s\" "
-					      "(part status %d, expected %d). The file list may be "
-					      "showing the wrong information; reconnect to clear it.")) %
-				    file->GetFileName().GetPrintable() % arrived % parts);
+			AddLogWarningC(CFormat(_("The remote core sent inconsistent data for \"%s\" "
+						 "(part status %d, expected %d). The file list may be "
+						 "showing the wrong information; reconnect to clear it.")) %
+				       file->GetFileName().GetPrintable() % arrived % parts);
 		}
 		for (int i = 0; i < copied; ++i) {
 			file->m_AvailPartFrequency[i] = data[i];

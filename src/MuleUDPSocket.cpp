@@ -77,7 +77,7 @@ void CMuleUDPSocket::CreateSocket()
 	m_socket->Notify(true);
 
 	if (!m_socket->IsOk()) {
-		AddDebugLogLineC(logMuleUDP, "Failed to create valid " + m_name);
+		AddDebugLogErrorC(logMuleUDP, "Failed to create valid " + m_name);
 		DestroySocket();
 	} else {
 		// One template rather than concatenation: translators need to be able to reorder
@@ -253,7 +253,7 @@ void CMuleUDPSocket::OnDisconnected(int WXUNUSED(errorCode))
 	 * Reported as patch #1885472:
 	 * http://sourceforge.net/tracker/index.php?func=detail&aid=1885472&group_id=9863&atid=309863
 	 */
-	AddDebugLogLineC(logMuleUDP, m_name + "Socket died, recreating.");
+	AddDebugLogWarningC(logMuleUDP, m_name + "Socket died, recreating.");
 	DestroySocket();
 	CreateSocket();
 }

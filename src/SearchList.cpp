@@ -408,7 +408,8 @@ void CSearchList::StoreSearchesIfDirty(uint64_t uptimeMs)
 			m_storedSearchesDirty = false;
 		}
 	} catch (const CIOFailureException &e) {
-		AddLogLineC(CFormat(_("IO error while saving %s: %s")) % s_storedSearchesFilename % e.what());
+		AddLogErrorC(
+			CFormat(_("IO error while saving %s: %s")) % s_storedSearchesFilename % e.what());
 	}
 }
 
@@ -494,7 +495,7 @@ std::vector<uint32_t> CSearchList::LoadSearches()
 
 	CFile file;
 	if (!file.Open(fullpath)) {
-		AddLogLineC(CFormat(_("WARNING: %s cannot be opened.")) % s_storedSearchesFilename);
+		AddLogWarningC(CFormat(_("WARNING: %s cannot be opened.")) % s_storedSearchesFilename);
 		return restored;
 	}
 
@@ -503,7 +504,7 @@ std::vector<uint32_t> CSearchList::LoadSearches()
 	try {
 		uint8 version = file.ReadUInt8();
 		if (version != STOREDSEARCHES_VERSION) {
-			AddLogLineC(_("WARNING: Stored search list corrupted, contains invalid header."));
+			AddLogWarningC(_("WARNING: Stored search list corrupted, contains invalid header."));
 			return restored;
 		}
 
@@ -512,7 +513,7 @@ std::vector<uint32_t> CSearchList::LoadSearches()
 			// StoreSearches() never writes more than MAX_STORED_SEARCHES; a count more than
 			// double that is not a file we ever wrote, and trusting it would drive an equally
 			// suspect per-search loop below. Fail closed rather than partially populate.
-			AddLogLineC(_("WARNING: Stored search list corrupted, contains invalid header."));
+			AddLogWarningC(_("WARNING: Stored search list corrupted, contains invalid header."));
 			return restored;
 		}
 		loaded.reserve(searchCount);
@@ -526,7 +527,7 @@ std::vector<uint32_t> CSearchList::LoadSearches()
 
 			uint32 resultCount = file.ReadUInt32();
 			if (resultCount > MAX_STORED_RESULTS_PER_SEARCH * 2) {
-				AddLogLineC(
+				AddLogWarningC(
 					_("WARNING: Stored search list corrupted, contains invalid header."));
 				return std::vector<uint32_t>();
 			}
@@ -535,7 +536,7 @@ std::vector<uint32_t> CSearchList::LoadSearches()
 			for (uint32 r = 0; r < resultCount; ++r) {
 				auto result = CSearchFile::LoadFromFile(&file);
 				if (!result) {
-					AddLogLineC(_(
+					AddLogWarningC(_(
 						"Invalid entry in stored search list, file may be corrupt"));
 					return std::vector<uint32_t>();
 				}
@@ -557,16 +558,17 @@ std::vector<uint32_t> CSearchList::LoadSearches()
 						"without parameters") %
 						s_storedSearchesFilename);
 			} else if (!ReadStoredSearchParams(file, loaded, error)) {
-				AddLogLineC(_("Invalid entry in stored search list, file may be corrupt") +
-					    ": " + error);
+				AddLogWarningC(_("Invalid entry in stored search list, file may be corrupt") +
+					       ": " + error);
 			}
 		}
 	} catch (const CInvalidPacket &e) {
-		AddLogLineC(_("Invalid entry in stored search list, file may be corrupt") + ": " + e.what());
+		AddLogWarningC(
+			_("Invalid entry in stored search list, file may be corrupt") + ": " + e.what());
 		return restored;
 	} catch (const CSafeIOException &e) {
-		AddLogLineC(CFormat(_("IO error while reading %s file: %s")) % s_storedSearchesFilename %
-			    e.what());
+		AddLogErrorC(CFormat(_("IO error while reading %s file: %s")) % s_storedSearchesFilename %
+			     e.what());
 		return restored;
 	}
 
@@ -719,7 +721,7 @@ wxString CSearchList::StartNewSearch(uint32 *searchID, SearchType type, CSearchP
 			}
 			m_KadSearchFinished = false;
 		} catch (const wxString &what) {
-			AddLogLineC(what);
+			AddLogWarningC(what);
 			return _("Unexpected error while attempting Kad search: ") + what;
 		}
 
@@ -1690,7 +1692,7 @@ void CSearchList::KademliaSearchKeyword(uint32_t searchID,
 	const auto key = m_kadAICHKeys.find(effectiveSearchID);
 	const bool sampled = key != m_kadAICHKeys.end();
 	if (!sampled) {
-		AddDebugLogLineC(logKadSearch,
+		AddDebugLogWarningC(logKadSearch,
 			CFormat("Kad search %u has no AICH sampling key; dropping its AICH evidence") %
 				effectiveSearchID);
 	}

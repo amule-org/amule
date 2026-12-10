@@ -449,8 +449,9 @@ wxString CamuleAppCommon::CreateED2kLink(
 		}
 		strURL << "|/";
 	} else if (add_source) {
-		AddLogLineC(_("WARNING: You can't add yourself as a source for an eD2k link while having a "
-			      "lowid."));
+		AddLogWarningC(
+			_("WARNING: You can't add yourself as a source for an eD2k link while having a "
+			  "lowid."));
 	}
 
 	// Result is "ed2k://|file|<filename>|<size>|<hash>|[h=<AICH master
@@ -828,7 +829,7 @@ bool CamuleAppCommon::InitCommon(int argc, wxChar **argv)
 			}
 			ed2kFile.Write();
 		} else {
-			AddLogLineCS(LOG_PRELOCALE("Failed to open 'ED2KLinks', cannot add links."));
+			AddLogErrorCS(LOG_PRELOCALE("Failed to open 'ED2KLinks', cannot add links."));
 		}
 	}
 
@@ -844,15 +845,15 @@ bool CamuleAppCommon::InitCommon(int argc, wxChar **argv)
 		m_singleInstance->Acquire(lockfile, thePrefs::GetConfigDir(), selfKind);
 	// A running core would keep its old verifier and write it back on exit.
 	if (set_ec_pass_stdin && lockResult == InstanceLock::LOCK_HELD) {
-		AddLogLineCS(CFormat(LOG_PRELOCALE("Cannot set the EC password: another aMule or amuled "
-						   "uses %s. Stop it first.")) %
-			     thePrefs::GetConfigDir());
+		AddLogErrorCS(CFormat(LOG_PRELOCALE("Cannot set the EC password: another aMule or amuled "
+						    "uses %s. Stop it first.")) %
+			      thePrefs::GetConfigDir());
 		return false;
 	}
 	if (set_ec_pass_stdin && lockResult == InstanceLock::LOCK_ERROR) {
-		AddLogLineCS(CFormat(LOG_PRELOCALE("Cannot set the EC password: could not access the lock "
-						   "file %s%s.")) %
-			     thePrefs::GetConfigDir() % lockfile);
+		AddLogErrorCS(CFormat(LOG_PRELOCALE("Cannot set the EC password: could not access the lock "
+						    "file %s%s.")) %
+			      thePrefs::GetConfigDir() % lockfile);
 		return false;
 	}
 	if (lockResult == InstanceLock::LOCK_HELD) {
@@ -903,19 +904,19 @@ bool CamuleAppCommon::InitCommon(int argc, wxChar **argv)
 			const wxString lockPath = m_singleInstance->Path();
 			wxString msg;
 			if (!holderAlive) {
-				AddLogLineCS(CFormat(LOG_PRELOCALE(
-						     "Lock file %s is held by another program, not "
-						     "by a running aMule (recorded pid %d is gone).")) %
-					     lockPath % holder);
+				AddLogErrorCS(CFormat(LOG_PRELOCALE(
+						      "Lock file %s is held by another program, not "
+						      "by a running aMule (recorded pid %d is gone).")) %
+					      lockPath % holder);
 				msg = CFormat(_("Another program is holding aMule's lock file:\n\n%s\n\nThat "
 						"is not a running copy of aMule, so there is nothing to "
 						"bring to the front. Close the other program, or delete "
 						"the lock file while aMule is not running.")) %
 				      lockPath;
 			} else {
-				AddLogLineCS(CFormat(LOG_PRELOCALE("The aMule daemon (pid %d) holds %s; it "
-								   "has no window to raise.")) %
-					     holder % lockPath);
+				AddLogErrorCS(CFormat(LOG_PRELOCALE("The aMule daemon (pid %d) holds %s; it "
+								    "has no window to raise.")) %
+					      holder % lockPath);
 				msg = CFormat(_("The aMule daemon (amuled) is already running as process %d "
 						"and is using this configuration.\n\nIt has no window to "
 						"bring to the front. Connect to it with amuleGUI, or stop "
@@ -948,15 +949,15 @@ bool CamuleAppCommon::InitCommon(int argc, wxChar **argv)
 
 			AddLogLineNS(LOG_PRELOCALE("Raising current running instance."));
 		} else {
-			AddLogLineCS(
+			AddLogErrorCS(
 				LOG_PRELOCALE("Failed to open 'ED2KFile', cannot signal running instance."));
 		}
 
 		return false;
 	} else if (lockResult == InstanceLock::LOCK_ERROR) {
-		AddLogLineCS(CFormat(LOG_PRELOCALE("Could not access lock file (%s%s); continuing without "
-						   "single-instance ") "protection.") %
-			     thePrefs::GetConfigDir() % lockfile);
+		AddLogWarningCS(CFormat(LOG_PRELOCALE("Could not access lock file (%s%s); continuing without "
+						      "single-instance ") "protection.") %
+				thePrefs::GetConfigDir() % lockfile);
 	} else {
 		AddLogLineNS(LOG_PRELOCALE("No other instances are running."));
 	}
@@ -1008,7 +1009,7 @@ bool CamuleAppCommon::InitCommon(int argc, wxChar **argv)
 			return false;
 		}
 		if (migration == ECClientPassword::Migration::Unsaved) {
-			AddLogLineC(ECClientPassword::RemoteConfUnsavedMessage(remoteConf));
+			AddLogWarningC(ECClientPassword::RemoteConfUnsavedMessage(remoteConf));
 		}
 	}
 #endif
@@ -1127,13 +1128,13 @@ CamuleAppCommon::CollectionExpansion CamuleAppCommon::ExpandPassedCollection(
 	if (!wxFile::Exists(path)) {
 		// The extension says collection, so a missing file is a real
 		// error rather than something to retry as a link.
-		AddLogLineCS(CFormat(_("Collection file not found: %s")) % path);
+		AddLogWarningCS(CFormat(_("Collection file not found: %s")) % path);
 		return kCollectionFailed;
 	}
 
 	CMuleCollection collection;
 	if (!collection.Open(path)) {
-		AddLogLineCS(CFormat(_("Invalid or empty collection file: %s")) % path);
+		AddLogWarningCS(CFormat(_("Invalid or empty collection file: %s")) % path);
 		return kCollectionFailed;
 	}
 
@@ -1157,14 +1158,14 @@ CamuleAppCommon::CollectionExpansion CamuleAppCommon::ExpandPassedCollection(
 	}
 
 	if (out.IsEmpty()) {
-		AddLogLineCS(CFormat(_("No usable links in collection: %s")) % path);
+		AddLogWarningCS(CFormat(_("No usable links in collection: %s")) % path);
 		return kCollectionFailed;
 	}
 	if (skipped > 0) {
-		AddLogLineCS(CFormat(wxPLURAL("Skipped %u unusable link in collection: %s",
-				     "Skipped %u unusable links in collection: %s",
-				     skipped)) %
-			     skipped % path);
+		AddLogWarningCS(CFormat(wxPLURAL("Skipped %u unusable link in collection: %s",
+					"Skipped %u unusable links in collection: %s",
+					skipped)) %
+				skipped % path);
 	}
 
 	return kCollectionExpanded;
@@ -1179,7 +1180,7 @@ bool CamuleAppCommon::CheckPassedLink(const wxString &in, wxString &out, int cat
 	if (CMagnetURI::IsMagnet(link)) {
 		link = CMagnetED2KConverter(link);
 		if (link.empty()) {
-			AddLogLineCS(CFormat(_("Cannot convert magnet link to eD2k: %s")) % in);
+			AddLogWarningCS(CFormat(_("Cannot convert magnet link to eD2k: %s")) % in);
 			return false;
 		}
 	}
@@ -1195,14 +1196,14 @@ bool CamuleAppCommon::CheckPassedLink(const wxString &in, wxString &out, int cat
 			out = uri.get()->GetLink();
 		}
 	} catch (const wxString &err) {
-		AddLogLineCS(CFormat(_("Invalid eD2k link \"%s\" - ERROR: %s")) % link % err);
+		AddLogErrorCS(CFormat(_("Invalid eD2k link \"%s\" - ERROR: %s")) % link % err);
 		return false;
 	}
 
 	// Each link is one line of ED2KLinks: a line break inside one would forge more lines. Checked
 	// on what is written, since GetLink() returns decoded text.
 	if (out.find_first_of("\r\n") != wxString::npos) {
-		AddLogLineCS(
+		AddLogErrorCS(
 			CFormat(_("Invalid eD2k link \"%s\" - ERROR: %s")) % link % "line break in link");
 		return false;
 	}

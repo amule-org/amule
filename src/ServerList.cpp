@@ -105,8 +105,8 @@ bool CServerList::LoadServerMet(const CPath &path, bool allowPartial)
 	const char *mets[] = { "server.met", NULL };
 	// Try to unpack the file, might be an archive
 	if (UnpackArchive(path, mets).second != EFT_Met) {
-		AddLogLineC(CFormat(_("Failed to load server.met file '%s', unknown format encountered.")) %
-			    path);
+		AddLogErrorC(CFormat(_("Failed to load server.met file '%s', unknown format encountered.")) %
+			     path);
 		return false;
 	}
 
@@ -122,7 +122,7 @@ bool CServerList::LoadServerMet(const CPath &path, bool allowPartial)
 		uint8_t version = servermet.ReadUInt8();
 
 		if (version != 0xE0 && version != MET_HEADER) {
-			AddLogLineC(
+			AddLogErrorC(
 				CFormat(_(
 					"Server.met file corrupt, found invalid versiontag: 0x%x, size %i")) %
 				version % sizeof(version));
@@ -135,9 +135,9 @@ bool CServerList::LoadServerMet(const CPath &path, bool allowPartial)
 		}
 		readAll = true;
 	} catch (const CInvalidPacket &err) {
-		AddLogLineC(_("Error: the file 'server.met' is corrupted: ") + err.what());
+		AddLogErrorC(_("Error: the file 'server.met' is corrupted: ") + err.what());
 	} catch (const CSafeIOException &err) {
-		AddLogLineC(_("IO error while reading 'server.met': ") + err.what());
+		AddLogErrorC(_("IO error while reading 'server.met': ") + err.what());
 	}
 
 	if (!readAll && !allowPartial) {
@@ -797,7 +797,7 @@ bool CServerList::SaveServerMet()
 		}
 
 	} catch (const CIOFailureException &e) {
-		AddLogLineC(CFormat(_("IO failure while writing 'server.met': %s")) % e.what());
+		AddLogErrorC(CFormat(_("IO failure while writing 'server.met': %s")) % e.what());
 		return false;
 	}
 
@@ -904,8 +904,8 @@ bool CServerList::DownloadFinished(uint32 result)
 		return false;
 	}
 	if (!loaded && result != HTTP_Skipped) {
-		AddLogLineC(CFormat(_("Failed to download %s from %s")) % "server.met" %
-			    DownloadUrlForLog(m_serverMetURL));
+		AddLogWarningC(CFormat(_("Failed to download %s from %s")) % "server.met" %
+			       DownloadUrlForLog(m_serverMetURL));
 	}
 	StartNextServerMetDownload();
 	return !m_serverMetDownloading && m_serverMetLoaded;
@@ -968,8 +968,9 @@ void CServerList::FilterServers()
 
 		if (theApp->ipfilter->IsFiltered(server->GetIP(), true)) {
 			if (theApp->serverconnect->IsCurrentServer(server)) {
-				AddLogLineC(_("Local server is filtered by the IPFilters, reconnecting to a "
-					      "different server!"));
+				AddLogWarningC(
+					_("Local server is filtered by the IPFilters, reconnecting to a "
+					  "different server!"));
 				theApp->serverconnect->Disconnect();
 				RemoveServer(server);
 				theApp->serverconnect->ConnectToAnyServer();

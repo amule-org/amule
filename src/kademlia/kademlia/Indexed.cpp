@@ -104,12 +104,13 @@ void CIndexed::ProcessIndexLoad()
 			}
 			wxString detail;
 			if (CPath::ReplaceEntry(CPath(path), CPath(path + ".bad"), &detail)) {
-				AddLogLineC(CFormat(_("Kad could not read %s. It was renamed to %s.bad, and "
-						      "a new index will be saved at shutdown.")) %
-					    path % path);
+				AddLogWarningC(
+					CFormat(_("Kad could not read %s. It was renamed to %s.bad, and "
+						  "a new index will be saved at shutdown.")) %
+					path % path);
 			} else {
 				m_preservedFiles.push_back(path);
-				AddLogLineC(
+				AddLogErrorC(
 					CFormat(_("Kad could not preserve the unreadable index %s as "
 						  "%s.bad: %s. Its original file will not be overwritten.")) %
 					path % path % detail);
@@ -132,8 +133,8 @@ void CIndexed::ProcessIndexLoad()
 	} else if (m_loader->GetState() == LoadState::Failed) {
 		m_loadState = LoadState::Ready;
 		m_preservedFiles = { m_loadfilename, m_kfilename, m_sfilename };
-		AddLogLineC(_("Kad could not load its saved index. Existing index files were preserved."));
-		AddDebugLogLineC(logKadIndex,
+		AddLogErrorC(_("Kad could not load its saved index. Existing index files were preserved."));
+		AddDebugLogErrorC(logKadIndex,
 			"Kad index load failed; persisted files will be preserved: " +
 				wxString::FromUTF8(m_loader->Error()));
 	}
@@ -404,17 +405,17 @@ void CIndexed::SaveIndexFile(const wxString &path, const std::function<void(CFil
 		}
 		return;
 	} catch (const CSafeIOException &err) {
-		AddDebugLogLineC(logKadIndex, "CIndexed::SaveIndexFile: " + err.what());
+		AddDebugLogErrorC(logKadIndex, "CIndexed::SaveIndexFile: " + err.what());
 	} catch (const CInvalidPacket &err) {
-		AddDebugLogLineC(logKadIndex, "CIndexed::SaveIndexFile: " + err.what());
+		AddDebugLogErrorC(logKadIndex, "CIndexed::SaveIndexFile: " + err.what());
 	} catch (const wxString &err) {
-		AddDebugLogLineC(logKadIndex, "CIndexed::SaveIndexFile: " + err);
+		AddDebugLogErrorC(logKadIndex, "CIndexed::SaveIndexFile: " + err);
 	}
 	// The file destructor has closed the staging file without replacing the original.
 	if (CPath::FileExists(path + ".new")) {
 		CPath::RemoveFile(CPath(path + ".new"));
 	}
-	AddLogLineC(_("Kad could not save an index. The previous copy of that file was preserved."));
+	AddLogErrorC(_("Kad could not save an index. The previous copy of that file was preserved."));
 }
 
 void CIndexed::WriteFile()

@@ -1216,7 +1216,7 @@ const CECPacket *CECSocket::ReadPacket()
 		// Console clients may exit from OnLost before queued logger events run.
 		fprintf(stderr, "amule: %s\n", message);
 		fflush(stderr);
-		AddLogLineC(message);
+		AddLogWarningC(message);
 		CloseAndDispatchLost();
 		return nullptr;
 	}

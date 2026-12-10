@@ -126,10 +126,10 @@ void CFriendList::LoadList()
 			AddLogLineN(_("Failed to open friend list file 'emfriends.met' for reading!"));
 		}
 	} catch (const CInvalidPacket &e) {
-		AddDebugLogLineC(
+		AddDebugLogWarningC(
 			logGeneral, "Invalid entry in friend list, file may be corrupt: " + e.what());
 	} catch (const CSafeIOException &e) {
-		AddDebugLogLineC(logGeneral, "IO error while reading 'emfriends.met': " + e.what());
+		AddDebugLogErrorC(logGeneral, "IO error while reading 'emfriends.met': " + e.what());
 	}
 }
 
@@ -168,7 +168,7 @@ void CFriendList::SaveList()
 				(*it)->WriteToFile(&file);
 			}
 		} catch (const CIOFailureException &e) {
-			AddDebugLogLineC(logGeneral, "IO failure while saving 'emfriends.met': " + e.what());
+			AddDebugLogErrorC(logGeneral, "IO failure while saving 'emfriends.met': " + e.what());
 		}
 	} else {
 		AddLogLineN(_("Failed to open friend list file 'emfriends.met' for writing!"));
@@ -315,7 +315,7 @@ void CFriendList::StartChatSession(CFriend *Friend)
 			Friend->LinkClient(ref);
 		}
 	} else {
-		AddLogLineC(_("CRITICAL - no client on StartChatSession"));
+		AddLogErrorC(_("CRITICAL - no client on StartChatSession"));
 	}
 }
 

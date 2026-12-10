@@ -62,7 +62,8 @@ void CLogger::AddLogLine(const wxString &file,
 	DebugType type,
 	const wxString &str,
 	bool toStdout,
-	bool toGUI)
+	bool toGUI,
+	LogLevel level)
 {
 #ifdef __DEBUG__
 	wxString message(str);
@@ -72,7 +73,7 @@ void CLogger::AddLogLine(const wxString &file,
 	(void)file;
 	(void)line;
 #endif
-	Log(type != logStandard && !critical ? LogLevel::Debug : LogLevel::Info,
+	Log(type != logStandard && !critical ? LogLevel::Debug : level,
 		m_programName,
 		message,
 		critical,
@@ -101,10 +102,23 @@ void CLogger::Log(const CLogRecord &record, bool, bool, bool)
 	std::fflush(stdout);
 }
 
-void CLogger::AddLogLine(
-	const wxString &file, int line, bool critical, DebugType type, const std::ostringstream &msg)
+void CLogger::AddLogLine(const wxString &file,
+	int line,
+	bool critical,
+	DebugType type,
+	const std::ostringstream &msg,
+	bool toStdout,
+	bool toGUI,
+	LogLevel level)
 {
-	AddLogLine(file, line, critical, type, wxString(char2unicode(msg.str().c_str())));
+	AddLogLine(file,
+		line,
+		critical,
+		type,
+		wxString(char2unicode(msg.str().c_str())),
+		toStdout,
+		toGUI,
+		level);
 }
 
 CLogger theLogger;

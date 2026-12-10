@@ -24,13 +24,18 @@ Ordinary core messages have no subsystem tag; named debug categories and explici
 subsystems keep their tags. There is no runtime level threshold; debug categories are
 turned on as described in [Debug logging](README.md#debug-logging).
 
-Severity, category and status-bar visibility are independent. `AddLogLineC` and
-`AddDebugLogLineC` calls stay INFO until each one gets an explicit severity: their
-C flag asks for a status-bar update, it does not mark a warning. Before this format,
-stdout marked these lines with a leading `!`. They are now plain INFO lines on
-stdout, so a server operator cannot pick them out there; the logfile still marks
-them with `status=1`. Non-critical debug messages use DEBUG and keep their category
-checks. New code can call `CLogger::Log` with an explicit category and severity.
+Severity, category and status-bar visibility are independent. The C in
+`AddLogLineC` and `AddDebugLogLineC` asks for a status-bar update; it does not mark a
+warning, so these lines are INFO. Real problems use the C calls that also set a
+severity: `AddLogWarningC` and `AddLogErrorC`, `AddLogWarningCS` and `AddLogErrorCS`
+(which also print to stdout), and `AddDebugLogWarningC` and `AddDebugLogErrorC`.
+WARN is for a problem aMule handles or works around: a corrupt entry it skips, a
+setting it ignores, a download it retries. ERROR is for a failure that loses data or
+stops a feature: a file it cannot read or save, a port it cannot listen on. Routine
+status messages, replies to user actions and misbehaving peers stay INFO. Before this
+format, stdout marked status-bar lines with a leading `!`; on stdout the severity now
+picks out the problems, and the logfile marks status-bar lines with `status=1`.
+Non-critical debug messages use DEBUG and keep their category checks. New code can call `CLogger::Log` with an explicit category and severity.
 wxWidgets records keep their own severity, and their warnings and errors still
 update the status bar.
 

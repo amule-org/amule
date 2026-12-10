@@ -106,10 +106,10 @@ void CServerConnect::TryAnotherConnectionrequest()
 				} else {
 					// No "making another pass" here any more: the next one is
 					// the timer's, below.
-					AddLogLineC(staticOnly
-							    ? _("Failed to connect to all static servers "
-								"listed.")
-							    : _("Failed to connect to all servers listed."));
+					AddLogWarningC(
+						staticOnly ? _("Failed to connect to all static servers "
+							       "listed.")
+							   : _("Failed to connect to all servers listed."));
 					// Wait before starting over rather than restarting the
 					// sweep here. Every server having failed says nothing about
 					// when one will answer, and with the link down they all
@@ -172,7 +172,7 @@ void CServerConnect::ConnectToAnyServer(bool prioSort, bool bNoCrypt)
 		}
 		if (!anystatic) {
 			connecting = false;
-			AddLogLineC(_("No valid servers to which to connect found in server list"));
+			AddLogWarningC(_("No valid servers to which to connect found in server list"));
 			return;
 		}
 	}
@@ -185,7 +185,7 @@ void CServerConnect::ConnectToAnyServer(bool prioSort, bool bNoCrypt)
 
 	if (used_list->GetServerCount() == 0) {
 		connecting = false;
-		AddLogLineC(_("No valid servers to which to connect found in server list"));
+		AddLogWarningC(_("No valid servers to which to connect found in server list"));
 		return;
 	}
 
@@ -471,7 +471,7 @@ void CServerConnect::ConnectionFailed(CServerSocket *sender)
 		sender->cur_server->GetAddress(), sender->cur_server->GetPort());
 	switch (sender->GetConnectionState()) {
 	case CS_FATALERROR:
-		AddLogLineC(_("Fatal Error while trying to connect. Internet connection might be down"));
+		AddLogErrorC(_("Fatal Error while trying to connect. Internet connection might be down"));
 		break;
 	case CS_DISCONNECTED:
 		theApp->sharedfiles->ClearED2KPublishInfo();

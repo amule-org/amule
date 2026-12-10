@@ -390,8 +390,8 @@ void CPublishKeywordList::SavePublishTimes(const CPath &path) const
 				wxString("Cannot commit ") + KadKeywordPublishTimes::FileName);
 		}
 	} catch (const CIOFailureException &e) {
-		AddLogLineC(CFormat(_("Error while saving %s file: %s")) % KadKeywordPublishTimes::FileName %
-			    e.what());
+		AddLogErrorC(CFormat(_("Error while saving %s file: %s")) % KadKeywordPublishTimes::FileName %
+			     e.what());
 	}
 }
 
@@ -682,7 +682,7 @@ unsigned CSharedFileList::AddFilesFromDirectory(const CPath &directory,
 	bool &aborted)
 {
 	if (IsReservedDir(directory)) {
-		AddLogLineC(CFormat(_("ERROR: Attempted to share %s")) % directory.GetPrintable());
+		AddLogErrorC(CFormat(_("ERROR: Attempted to share %s")) % directory.GetPrintable());
 		return 0;
 	}
 
@@ -1280,7 +1280,7 @@ CSharedFileList::DeleteFileResult CSharedFileList::DeleteFileFromDisk(const CMD4
 		// A failed FileExists() is not proof that the path is absent.
 		if (!CompletedFilePathIsMissing(fullpath)) {
 			error = CFormat(_("Could not delete '%s' from disk.")) % fullpath.GetPrintable();
-			AddLogLineC(error);
+			AddLogErrorC(error);
 			return DeleteFileResult::Failed;
 		}
 	}
@@ -1336,7 +1336,7 @@ void CSharedFileList::RemoveFile(CKnownFile *toremove)
 		// Not fatal on its own -- the older-snapshot case above is legitimate -- but it is the
 		// signature of a desynchronised index, so say so rather than leaking an entry in
 		// silence.
-		AddDebugLogLineC(logKnownFiles,
+		AddDebugLogWarningC(logKnownFiles,
 			CFormat("Path index: no entry under '%s' to erase for a file being removed from "
 				"shares; the index may be out of step with the file's path") %
 				key);
@@ -2042,7 +2042,7 @@ static bool KeepDaemonAnswering(size_t /*filesScanned*/)
 void CSharedFileList::AddFilesInDirectory(const CPath &directory)
 {
 	if (IsReservedDir(directory)) {
-		AddLogLineC(CFormat(_("ERROR: Attempted to share %s")) % directory.GetPrintable());
+		AddLogErrorC(CFormat(_("ERROR: Attempted to share %s")) % directory.GetPrintable());
 		return;
 	}
 
@@ -2693,9 +2693,9 @@ bool CSharedFileList::RenameFile(CKnownFile *file, const CPath &newName)
 	// would escape the folder and move the file to an arbitrary location (CWE-22). Refusing it here
 	// covers every caller (EC, amuleapi, GUI).
 	if (!newName.IsBareFileName()) {
-		AddLogLineC(CFormat(_("Refused to rename '%s' to '%s': the new name must be a plain file "
-				      "name, not a path.")) %
-			    file->GetFileName() % newName);
+		AddLogWarningC(CFormat(_("Refused to rename '%s' to '%s': the new name must be a plain file "
+					 "name, not a path.")) %
+			       file->GetFileName() % newName);
 		return false;
 	}
 

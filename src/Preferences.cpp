@@ -492,7 +492,7 @@ public:
 			verifier = "invalid";
 		CPreferences::LoadECVerifier(verifier);
 		if (!error.IsEmpty())
-			AddLogLineCS(error);
+			AddLogErrorCS(error);
 		m_value = CPreferences::ECPasswordVerifier().IsEmpty() ? "" : "********";
 #endif
 	}
@@ -527,7 +527,7 @@ bool CPreferences::SetECPass(const wxString &digest)
 	if (ok)
 		s_ECPasswordLoadError.clear();
 	if (!error.IsEmpty())
-		AddLogLineC(error);
+		AddLogErrorC(error);
 	return ok;
 }
 
@@ -537,7 +537,7 @@ bool CPreferences::SetECPasswordVerifier(const wxString &record)
 	const bool ok =
 		ECSRP::StorePreparedCredential(*wxConfigBase::Get(), record, s_ECPasswordVerifier, error);
 	if (!error.IsEmpty())
-		AddLogLineC(error);
+		AddLogErrorC(error);
 	if (ok)
 		s_ECPasswordLoadError.clear();
 	return ok;
@@ -1073,7 +1073,7 @@ static void WriteUserHashFile(const wxString &fullpath, const CMD4Hash &userhash
 			preffile.WriteHash(userhash);
 			preffile.Close();
 		} catch (const CIOFailureException &e) {
-			AddDebugLogLineC(logGeneral, "IO failure while saving user-hash: " + e.what());
+			AddDebugLogErrorC(logGeneral, "IO failure while saving user-hash: " + e.what());
 		}
 	}
 }
@@ -1113,7 +1113,7 @@ CPreferences::CPreferences()
 				preffile.ReadUInt8(); // Version. Value is not used.
 				s_userhash = preffile.ReadHash();
 			} catch (const CSafeIOException &e) {
-				AddDebugLogLineC(logGeneral, "Error while reading userhash: " + e.what());
+				AddDebugLogErrorC(logGeneral, "Error while reading userhash: " + e.what());
 			}
 		}
 	}
@@ -2555,7 +2555,7 @@ void CPreferences::SetPort(uint16 val)
 	// Warning: Check for +3, because server UDP is TCP+3
 
 	if (val + 3 > 65535) {
-		AddLogLineC(_("TCP port can't be higher than 65532 due to server UDP socket being TCP+3"));
+		AddLogWarningC(_("TCP port can't be higher than 65532 due to server UDP socket being TCP+3"));
 		AddLogLineN(CFormat(_("Default port will be used (%d)")) % DEFAULT_TCP_PORT);
 		s_port = DEFAULT_TCP_PORT;
 	} else {
@@ -2685,7 +2685,7 @@ void RetireLegacySharedDirFile(const wxString &configDir,
 	} else {
 		CPreferences::PathList listed;
 		if (!LoadLegacySharedDirFile(legacy, listed)) {
-			AddLogLineC(
+			AddLogWarningC(
 				CFormat(_("Could not read %s. It is left in place and ignored.")) % legacy);
 			return;
 		}
@@ -2710,18 +2710,18 @@ void RetireLegacySharedDirFile(const wxString &configDir,
 					  "and shareddir-recursive.dat")) %
 				legacy);
 		} else {
-			AddLogLineC(
+			AddLogWarningC(
 				CFormat(_("Ignoring %s: shared folders are kept in shareddir-explicit.dat "
 					  "and shareddir-recursive.dat. The file will be removed.")) %
 				legacy);
-			AddLogLineC(CFormat(wxPLURAL("%u folder listed only there is not shared:%s",
-					    "%u folders listed only there are not shared:%s",
-					    count)) %
-				    count % ignored);
+			AddLogWarningC(CFormat(wxPLURAL("%u folder listed only there is not shared:%s",
+					       "%u folders listed only there are not shared:%s",
+					       count)) %
+				       count % ignored);
 		}
 	}
 	if (!wxRemoveFile(legacy)) {
-		AddLogLineC(CFormat(_("Could not remove %s")) % legacy);
+		AddLogWarningC(CFormat(_("Could not remove %s")) % legacy);
 	}
 }
 
@@ -2741,9 +2741,9 @@ void CPreferences::LoadAllowedRemoteDirRoots()
 		if (root.IsOk() && wxFileName(root.GetRaw()).IsAbsolute()) {
 			absolute.push_back(root);
 		} else {
-			AddLogLineC(CFormat(_("Ignoring a relative path in allowed-remote-dirs.dat "
-					      "(only absolute paths are accepted): %s")) %
-				    root.GetPrintable());
+			AddLogWarningC(CFormat(_("Ignoring a relative path in allowed-remote-dirs.dat "
+						 "(only absolute paths are accepted): %s")) %
+				       root.GetPrintable());
 		}
 	}
 	allowed_remote_dir_roots.swap(absolute);

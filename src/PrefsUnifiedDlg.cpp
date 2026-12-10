@@ -2060,7 +2060,7 @@ void PrefsUnifiedDlg::OnOk(wxCommandEvent &WXUNUSED(event))
 			thePrefs::SetPort(previousTcpPort);
 			thePrefs::SetUDPPort(previousUdpPort);
 			theApp->glob_prefs->Save();
-			AddLogLineC(networkMessage);
+			AddLogWarningC(networkMessage);
 			wxMessageBox(networkMessage, _("ERROR"), wxOK | wxICON_ERROR, this);
 		}
 	}

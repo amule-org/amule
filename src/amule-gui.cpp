@@ -494,7 +494,7 @@ bool CamuleGuiApp::OnInit()
 
 	core_timer = new CTimer(this, ID_CORE_TIMER_EVENT);
 	if (!core_timer) {
-		AddLogLineCS(_("Fatal Error: Failed to create Core Timer"));
+		AddLogErrorCS(_("Fatal Error: Failed to create Core Timer"));
 		OnExit();
 	}
 

@@ -4183,7 +4183,7 @@ void CUpDownClient::RequestSharedFileList()
 		// greppable as one: in the log a bare Fail() here is indistinguishable from an ordinary
 		// browse failure.
 		if (!theApp->browsemanager->AwaitingDirectoryList(this)) {
-			AddDebugLogLineC(logClient,
+			AddDebugLogWarningC(logClient,
 				CFormat("Browse of user %s (%u): the request guard was unset immediately "
 					"after Start() -- browse abandoned") %
 					GetUserName() % GetUserIDHybrid());

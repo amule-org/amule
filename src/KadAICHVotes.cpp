@@ -105,7 +105,7 @@ void CKadAICHVotes::Merge(const CKadAICHVotes &other)
 		// Rows with evidence share their search's key, so this is not expected; re-ranking
 		// a truncated sample under another key could lose eligible witnesses. Skip and log
 		// rather than abort the UDP callback.
-		AddDebugLogLineC(
+		AddDebugLogWarningC(
 			logKadSearch, "Kad AICH evidence belongs to a different search key; skipping merge");
 		return;
 	}

@@ -161,8 +161,9 @@ void CRoutingZone::ReadFile(const wxString &specialNodesdat)
 			} else {
 				// Don't read version 0 nodes.dat files, because they can't tell the kad
 				// version of the contacts stored.
-				AddLogLineC(_("Failed to read nodes.dat file - too old. This version (0) is "
-					      "not supported anymore."));
+				AddLogWarningC(
+					_("Failed to read nodes.dat file - too old. This version (0) is "
+					  "not supported anymore."));
 				numContacts = 0;
 			}
 			DEBUG_ONLY(unsigned kad1Count = 0;)
@@ -232,7 +233,8 @@ void CRoutingZone::ReadFile(const wxString &specialNodesdat)
 			}
 		}
 		if (validContacts == 0) {
-			AddLogLineC(_("No contacts found, please bootstrap, or download a nodes.dat file."));
+			AddLogWarningC(
+				_("No contacts found, please bootstrap, or download a nodes.dat file."));
 		}
 	} catch (const CSafeIOException &e) {
 		AddDebugLogLineN(logKadRouting, "IO error in CRoutingZone::readFile: " + e.what());
@@ -317,7 +319,7 @@ void CRoutingZone::ReadBootstrapNodesDat(CFileDataIO &file)
 				CKademlia::s_bootstrapList.size() % validContacts);
 	}
 	if (CKademlia::s_bootstrapList.size() == 0) {
-		AddLogLineC(_("No contacts found, please bootstrap, or download a nodes.dat file."));
+		AddLogWarningC(_("No contacts found, please bootstrap, or download a nodes.dat file."));
 	}
 }
 
@@ -378,7 +380,7 @@ void CRoutingZone::WriteFile()
 		AddLogLineN(
 			CFormat(wxPLURAL("Wrote %d Kad contact", "Wrote %d Kad contacts", count)) % count);
 	} catch (const CIOFailureException &e) {
-		AddLogLineC(CFormat(_("Error while saving %s file: %s")) % m_filename % e.what());
+		AddLogErrorC(CFormat(_("Error while saving %s file: %s")) % m_filename % e.what());
 	}
 }
 
@@ -419,10 +421,10 @@ void CRoutingZone::WriteBootstrapFile()
 			file.Close();
 			AddDebugLogLineN(logKadRouting, CFormat("Wrote %u contacts to bootstrap file.") % mapContacts.size());
 		} else {
-			AddDebugLogLineC(logKadRouting, "Unable to store Kad file: " + m_filename);
+			AddDebugLogErrorC(logKadRouting, "Unable to store Kad file: " + m_filename);
 		}
 	} catch (const CIOFailureException& e) {
-		AddDebugLogLineC(logKadRouting, "CFileException in CRoutingZone::writeFile" + e.what());
+		AddDebugLogErrorC(logKadRouting, "CFileException in CRoutingZone::writeFile" + e.what());
 	}
 }
 #endif

@@ -71,7 +71,7 @@ void CClientCreditsList::LoadList()
 		file.Open(fileName, CFile::read);
 
 		if (file.ReadUInt8() != CREDITFILE_VERSION) {
-			AddDebugLogLineC(logCredits, "Creditfile is outdated and will be replaced");
+			AddDebugLogWarningC(logCredits, "Creditfile is outdated and will be replaced");
 			file.Close();
 			return;
 		}
@@ -98,11 +98,11 @@ void CClientCreditsList::LoadList()
 			// plain wxCopyFile path is the right fit, not the buffered CFile::CloneFile
 			// used for large, possibly cross-filesystem data-file copies.
 			if (!CPath::BackupFile(fileName, wxT(".bak"))) {
-				AddDebugLogLineC(
+				AddDebugLogWarningC(
 					logCredits, CFormat("Could not create backup file '%s'") % fileName);
 			}
 			if (!file.Open(fileName, CFile::read)) {
-				AddDebugLogLineC(logCredits, "Failed to load creditfile");
+				AddDebugLogErrorC(logCredits, "Failed to load creditfile");
 				return;
 			}
 
@@ -133,7 +133,7 @@ void CClientCreditsList::LoadList()
 
 				DeleteContents(m_mapClients);
 
-				AddDebugLogLineC(
+				AddDebugLogWarningC(
 					logCredits, "WARNING: Corruptions found while reading Creditfile!");
 				return;
 			}
@@ -162,7 +162,7 @@ void CClientCreditsList::LoadList()
 
 		LoadMetaTrailer(file);
 	} catch (const CSafeIOException &e) {
-		AddDebugLogLineC(logCredits, "IO error while loading clients.met file: " + e.what());
+		AddDebugLogErrorC(logCredits, "IO error while loading clients.met file: " + e.what());
 	}
 }
 
@@ -198,7 +198,7 @@ void CClientCreditsList::SaveList()
 	CFile file;
 
 	if (!file.Create(name, true)) {
-		AddDebugLogLineC(logCredits, "Failed to create creditfile");
+		AddDebugLogErrorC(logCredits, "Failed to create creditfile");
 		return;
 	}
 
@@ -238,10 +238,10 @@ void CClientCreditsList::SaveList()
 			file.Seek(0, wxFromEnd);
 			SaveMetaTrailer(file);
 		} catch (const CIOFailureException &e) {
-			AddDebugLogLineC(logCredits, "IO failure while saving clients.met: " + e.what());
+			AddDebugLogErrorC(logCredits, "IO failure while saving clients.met: " + e.what());
 		}
 	} else {
-		AddDebugLogLineC(logCredits, "Failed to open existing creditfile!");
+		AddDebugLogErrorC(logCredits, "Failed to open existing creditfile!");
 	}
 }
 
@@ -265,7 +265,7 @@ void CClientCreditsList::SaveMetaTrailer(CFile &file)
 	} catch (const CIOFailureException &e) {
 		// The records are already on disk and intact; losing the trailer costs
 		// the metadata only, which is why it is written last.
-		AddDebugLogLineC(logCredits, "IO failure while saving clients.met metadata: " + e.what());
+		AddDebugLogErrorC(logCredits, "IO failure while saving clients.met metadata: " + e.what());
 	}
 }
 
@@ -320,7 +320,7 @@ bool CClientCreditsList::CreateKeyPair()
 
 		AddDebugLogLineN(logCredits, "Created new RSA keypair");
 	} catch (const CryptoPP::Exception &e) {
-		AddDebugLogLineC(logCredits,
+		AddDebugLogErrorC(logCredits,
 			wxString("Failed to create new RSA keypair: ") + wxString(char2unicode(e.what())));
 		wxFAIL;
 		return false;
@@ -344,11 +344,12 @@ void CClientCreditsList::InitalizeCrypting()
 			off_t keySize = CPath::GetFileSize(thePrefs::GetConfigDir() + CRYPTKEY_FILENAME);
 
 			if (keySize == wxInvalidOffset) {
-				AddDebugLogLineC(logCredits,
+				AddDebugLogErrorC(logCredits,
 					"Cannot access 'cryptkey.dat', please check permissions.");
 				return;
 			} else if (keySize == 0) {
-				AddDebugLogLineC(logCredits, "'cryptkey.dat' is empty, recreating keypair.");
+				AddDebugLogWarningC(
+					logCredits, "'cryptkey.dat' is empty, recreating keypair.");
 				CreateKeyPair();
 			}
 		} else {
@@ -370,7 +371,7 @@ void CClientCreditsList::InitalizeCrypting()
 		delete static_cast<CryptoPP::RSASSA_PKCS1v15_SHA_Signer *>(m_pSignkey);
 		m_pSignkey = NULL;
 
-		AddDebugLogLineC(logCredits,
+		AddDebugLogErrorC(logCredits,
 			wxString("Error while initializing encryption keys: ") +
 				wxString(char2unicode(e.what())));
 	}
@@ -419,7 +420,7 @@ uint8 CClientCreditsList::CreateSignature(CClientCredits *pTarget,
 
 		return asink.TotalPutLength();
 	} catch (const CryptoPP::Exception &e) {
-		AddDebugLogLineC(logCredits,
+		AddDebugLogErrorC(logCredits,
 			wxString("Error while creating signature: ") + wxString(char2unicode(e.what())));
 		wxFAIL;
 

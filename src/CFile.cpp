@@ -135,7 +135,7 @@ char *mktemp(char *path)
 inline void syscall_check(bool check, const CPath &filePath, const wxString &what)
 {
 	if (!check) {
-		AddDebugLogLineC(
+		AddDebugLogErrorC(
 			logCFile, CFormat("Error when %s (%s): %s") % what % filePath % wxSysErrorMsg());
 	}
 }
@@ -180,7 +180,7 @@ CFile::~CFile()
 		try {
 			Close();
 		} catch (const CSafeIOException &e) {
-			AddDebugLogLineC(logCFile,
+			AddDebugLogErrorC(logCFile,
 				CFormat("Error closing %s: %s") % m_filePath.GetPrintable() % e.what());
 		}
 	}
@@ -351,7 +351,7 @@ bool CFile::Close()
 			wxString detail;
 			closed = CPath::ReplaceEntry(filePathTemp, m_filePath, &detail);
 			if (!closed) {
-				AddDebugLogLineC(logCFile,
+				AddDebugLogErrorC(logCFile,
 					CFormat("Error replacing %s: %s") % m_filePath.GetPrintable() %
 						detail);
 			}
@@ -625,7 +625,7 @@ bool CFile::CloneFile(const CPath &src, const CPath &dst, bool overwrite)
 			return false;
 		}
 	} catch (const CSafeIOException &e) {
-		AddDebugLogLineC(
+		AddDebugLogErrorC(
 			logCFile, CFormat(wxT("Failed to copy %s to %s: %s")) % src % dst % e.what());
 		// Close before unlinking: Windows cannot remove an open file. Close may itself
 		// throw while draining, so guard it -- we are already on the failure path.

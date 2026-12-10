@@ -179,7 +179,7 @@ void *CUploadDiskIOThread::Entry()
 			},
 			[this] { NewBlockRequestsAvailable(); });
 	} catch (const std::exception &error) {
-		AddLogLineC(CFormat(_("Could not start the upload disk readers: %s")) % error.what());
+		AddLogErrorC(CFormat(_("Could not start the upload disk readers: %s")) % error.what());
 		m_bRun = false;
 		return nullptr;
 	}
@@ -192,7 +192,7 @@ void *CUploadDiskIOThread::Entry()
 			const uint64 now = GetTickCount64();
 			if (lastErrorLog == 0 || now - lastErrorLog >= 60000) {
 				lastErrorLog = now;
-				AddLogLineC(CFormat(_("Upload disk reader error: %s")) % error.what());
+				AddLogErrorC(CFormat(_("Upload disk reader error: %s")) % error.what());
 			}
 		}
 		wxMutexLocker lock(m_mutex);
@@ -581,7 +581,8 @@ void CUploadDiskIOThread::DrainCompletions(bool deliver)
 			m_listOpenFiles.remove(req->pFileStruct);
 		}
 		if (completed.error) {
-			AddDebugLogLineC(logClient, "Upload read worker failed with an unexpected exception");
+			AddDebugLogErrorC(
+				logClient, "Upload read worker failed with an unexpected exception");
 		}
 		if (deliver && !req->closeOnly &&
 			CommitRead(*req, completed.error ? READ_FAILED : req->result)) {
@@ -799,10 +800,10 @@ CUploadDiskIOThread::ReadResult CUploadDiskIOThread::ReadBlock(ReadRequest_Struc
 					file->file.Close();
 				}
 			} catch (const CMuleException &error) {
-				AddDebugLogLineC(logClient,
+				AddDebugLogWarningC(logClient,
 					wxString("CUploadDiskIOThread: cleanup failed: ") + error.what());
 			} catch (...) {
-				AddDebugLogLineC(logClient,
+				AddDebugLogWarningC(logClient,
 					"CUploadDiskIOThread: cleanup failed with an unexpected exception");
 			}
 		}
@@ -873,7 +874,7 @@ CUploadDiskIOThread::ReadResult CUploadDiskIOThread::ReadBlock(ReadRequest_Struc
 			}
 		}
 	} catch (const CIOFailureException &error) {
-		AddDebugLogLineC(logClient, "CUploadDiskIOThread: IO failure: " + error.what());
+		AddDebugLogErrorC(logClient, "CUploadDiskIOThread: IO failure: " + error.what());
 		result = READ_FAILED;
 	} catch (const CEOFException &) {
 		AddDebugLogLineN(logClient, "CUploadDiskIOThread: EOF reading block");

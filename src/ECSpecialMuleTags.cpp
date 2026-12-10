@@ -863,7 +863,7 @@ bool CEC_Prefs_Packet::Apply(wxArrayString *refusedDirs) const
 		if ((oneTag = thisTab->GetTagByName(EC_TAG_CONN_BIND_ADDRESS)) != nullptr) {
 			const wxString address = oneTag->GetStringData();
 			if (AddressFamilyPolicy::IsIPv6BindAddress(std::string(address.utf8_str()))) {
-				AddLogLineC(
+				AddLogWarningC(
 					CFormat(_("Ignoring %s for \"Bind local address to IP\": it takes an "
 						  "IPv4 address or a host name, not an IPv6 address.")) %
 					address);
@@ -1029,7 +1029,7 @@ bool CEC_Prefs_Packet::Apply(wxArrayString *refusedDirs) const
 			// amulegui resends the whole packet on every save, and amuleapi clients may PATCH
 			// back what they read); a real change is refused and logged.
 			if (oneTag->GetStringData() != thePrefs::GetOSDir().GetRaw()) {
-				AddLogLineC(
+				AddLogWarningC(
 					_("Refused a remote request to change the online-signature folder: "
 					  "it can only be set in the daemon's own configuration."));
 			}
@@ -1201,7 +1201,7 @@ bool CEC_Prefs_Packet::Apply(wxArrayString *refusedDirs) const
 		if (const CECTag *followTag = thisTab->GetTagByName(EC_TAG_DIRECTORIES_FOLLOW_SYMLINKS)) {
 			const bool requested = use_tag ? (followTag->GetInt() != 0) : true;
 			if (requested != thePrefs::FollowSymlinksInShares()) {
-				AddLogLineC(
+				AddLogWarningC(
 					_("Refused a remote request to change the follow-symlinks-in-shares "
 					  "setting: it can only be set in the daemon's own configuration."));
 			}

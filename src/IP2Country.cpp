@@ -92,10 +92,10 @@ void CIP2Country::Enable(bool showProgress)
 	// Discard it and the next start takes the missing-file path. No Update() from here:
 	// DownloadFinished() calls Enable(), so retrying an unreadable file would loop forever.
 	if (!m_db->IsOpen()) {
-		AddLogLineC(CFormat(_("%s is not a readable MaxMindDB file - discarding it. "
-				      "A fresh copy will be downloaded on the next start, or now via "
-				      "Preferences -> IP2Country -> 'Update now'.")) %
-			    m_DataBaseName);
+		AddLogWarningC(CFormat(_("%s is not a readable MaxMindDB file - discarding it. "
+					 "A fresh copy will be downloaded on the next start, or now via "
+					 "Preferences -> IP2Country -> 'Update now'.")) %
+			       m_DataBaseName);
 		wxRemoveFile(m_DataBasePath);
 		return;
 	}
@@ -154,7 +154,7 @@ void CIP2Country::StartDownload(int monthOffset)
 			msg = _("IP2Country: failed to resolve a GeoIP download URL.");
 			break;
 		}
-		AddLogLineC(msg);
+		AddLogWarningC(msg);
 		if (m_ManualUpdate) {
 			NotifyUpdateFailed(msg);
 		}
@@ -203,7 +203,7 @@ void CIP2Country::DownloadFinished(uint32 result)
 		if (UnpackArchive(CPath(newDat), geoip_files).second == EFT_Error) {
 			const wxString msg =
 				CFormat(_("Download of %s file failed, aborting update.")) % m_DataBaseName;
-			AddLogLineC(msg);
+			AddLogWarningC(msg);
 			m_lastResult = msg;
 			wxRemoveFile(newDat);
 			if (manual) {
@@ -214,7 +214,7 @@ void CIP2Country::DownloadFinished(uint32 result)
 
 		if (!m_db->Replace(newDat, m_DataBasePath)) {
 			const wxString msg = CFormat(_("Error updating %s")) % m_DataBaseName;
-			AddLogLineC(msg);
+			AddLogErrorC(msg);
 			m_lastResult = msg;
 			wxRemoveFile(newDat);
 			if (manual) {
@@ -255,7 +255,7 @@ void CIP2Country::DownloadFinished(uint32 result)
 		const wxString msg = CFormat(_("Failed to download %s from %s")) % m_DataBaseName %
 				     DownloadUrlForLog(thePrefs::GetGeoIPResolvedDownloadUrl(
 					     m_TriedPreviousMonth ? -1 : 0));
-		AddLogLineC(msg);
+		AddLogWarningC(msg);
 		m_lastResult = msg;
 		if (manual) {
 			NotifyUpdateFailed(msg);

@@ -283,9 +283,9 @@ private:
 		const char *ipfilter_files[] = { "ipfilter.dat", "guardian.p2p", "guarding.p2p", NULL };
 
 		if (UnpackArchive(path, ipfilter_files).second != EFT_Text) {
-			AddLogLineC(CFormat(_("Failed to load ipfilter.dat file '%s', unknown format "
-					      "encountered.")) %
-				    file);
+			AddLogErrorC(CFormat(_("Failed to load ipfilter.dat file '%s', unknown format "
+					       "encountered.")) %
+				     file);
 			return 0;
 		}
 
@@ -332,7 +332,7 @@ private:
 				logIPFilter, CFormat("time for lexer: %.3f") % ((time2 - time1) / 1000.0));
 #endif
 		} else {
-			AddLogLineC(
+			AddLogErrorC(
 				CFormat(_("Failed to load ipfilter.dat file '%s', could not open file.")) %
 				file);
 			return 0;
@@ -547,8 +547,8 @@ void CIPFilter::DownloadFinished(uint32 result)
 
 		wxString detail;
 		if (!CPath::ReplaceEntry(CPath(newDat), CPath(oldDat), &detail)) {
-			AddLogLineC(CFormat(_("Failed to replace %s file, aborting update: %s")) % datName %
-				    detail);
+			AddLogErrorC(CFormat(_("Failed to replace %s file, aborting update: %s")) % datName %
+				     detail);
 			result = HTTP_Error;
 		} else {
 			AddLogLineN(CFormat(_("Successfully updated %s")) % datName);
@@ -558,7 +558,8 @@ void CIPFilter::DownloadFinished(uint32 result)
 		AddLogLineN(
 			CFormat(_("Skipped download of %s, because requested file is not newer.")) % datName);
 	} else {
-		AddLogLineC(CFormat(_("Failed to download %s from %s")) % datName % DownloadUrlForLog(m_URL));
+		AddLogWarningC(
+			CFormat(_("Failed to download %s from %s")) % datName % DownloadUrlForLog(m_URL));
 	}
 
 	if (result == HTTP_Success) {
