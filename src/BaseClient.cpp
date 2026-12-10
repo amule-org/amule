@@ -3315,8 +3315,9 @@ NatTTransport::SDialFacts MakeNatTDialFacts(const CUpDownClient &client, bool ut
 	NatTTransport::TakeDeclared(facts, declared);
 #ifdef AMULE_QUIC_TRANSPORT
 	// QUIC proves the peer by its hash, so only a dial that knows it can use QUIC.
-	facts.quicUsable =
-		PeerAddressing::CanAdmitQuicPeer(client.GetConnectAddress()) && client.GetUDPPort() != 0;
+	facts.quicUsable = PeerAddressing::CanDialQuic(client.GetConnectAddress(),
+		client.GetUDPPort(),
+		theApp->clientudp->CanKeyClientUdp(client.GetConnectAddress()));
 	const QuicCapabilityResult caps = theApp->clientudp->KnownQuicCaps(PeerHashOf(client));
 	if (caps.state == QuicCapabilityState::Compatible ||
 		caps.state == QuicCapabilityState::Incompatible) {
@@ -3352,7 +3353,7 @@ bool CUpDownClient::TryNatTDial()
 		}
 		AddDebugLogLineN(logClientUDP,
 			CFormat("NAT-T dial to %s over %s") %
-				Uint32_16toStringIP_Port(GetConnectIP(), GetUDPPort()) %
+				AddressWithPort(GetConnectAddress().ToWxString(), GetUDPPort()) %
 				NatTTransportName(*next));
 		if (*next == NatTTransport::ETransport::Utp) {
 #ifdef AMULE_UTP_TRANSPORT
@@ -3490,7 +3491,7 @@ void CUpDownClient::MoveUtpDialToQuic()
 	}
 	AddDebugLogLineN(logClientUDP,
 		CFormat("CAPS from %s names QUIC but not uTP: dropping our uTP dial for QUIC") %
-			Uint32_16toStringIP_Port(GetConnectIP(), GetUDPPort()));
+			AddressWithPort(GetConnectAddress().ToWxString(), GetUDPPort()));
 	m_socket->Safe_Delete();
 	m_socket = nullptr;
 	if (!TryNatTDial()) {

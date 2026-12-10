@@ -275,7 +275,7 @@ EStreamAdmission CListenSocket::AdmitInbound(EStreamTransport transport,
 		// Only at the dial: a stream exists only because its SYN or Initial passed, and a QUIC
 		// handshake may end after the window that admitted its Initial has closed.
 		facts.natTDialAllowed =
-			facts.running && udp != nullptr && (!dial || udp->AdmitsNatTDial(address));
+			facts.running && udp != nullptr && (!dial || udp->AdmitsNatTDial(address, port));
 		rendezvous = facts.natTDialAllowed && udp->IsExpectedNatTPeer(address, port);
 #else
 		facts.natTDialAllowed = false;

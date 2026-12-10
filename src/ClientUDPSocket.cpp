@@ -102,7 +102,7 @@ constexpr bool kQuicBuilt = false;
 
 //! The peer as the log lines have always named it: dotted quad for IPv4. Pair it with
 //! AddressWithPort() so an IPv6 one is bracketed.
-static wxString ReaskPeerText(const CNetworkAddress &source)
+static wxString PeerAddressText(const CNetworkAddress &source)
 {
 	return source.IsIPv4() ? Uint32toStringIP(source.ToIPv4NetworkOrderOrZero())
 			       : wxString(source.ToString());
@@ -206,31 +206,37 @@ bool CClientUDPSocket::IsExpectedNatTPeer(uint32_t ip, uint16_t port) const
 
 bool CClientUDPSocket::IsExpectedNatTPeer(const CNetworkAddress &address, uint16_t port) const
 {
-	if (!address.IsIPv6()) {
-		return IsExpectedNatTPeer(address.ToIPv4NetworkOrderOrZero(), port);
+	const CNetworkAddress peer = address.Unmapped();
+	if (!peer.IsIPv6()) {
+		return IsExpectedNatTPeer(peer.ToIPv4NetworkOrderOrZero(), port);
 	}
 #ifdef AMULE_QUIC_TRANSPORT
-	return m_keyFrames.IsExpectedPeer(address, port, ::GetTickCount64());
+	return m_keyFrames.IsExpectedPeer(peer, port, ::GetTickCount64());
 #else
 	return false;
 #endif
 }
 
-bool CClientUDPSocket::AdmitsNatTDial(uint32_t ip)
+bool CClientUDPSocket::AdmitsNatTDial(const CNetworkAddress &address, uint16_t port)
 {
-	return AdmitsNatTDial(CNetworkAddress::FromIPv4NetworkOrderOrAbsent(ip));
-}
-
-bool CClientUDPSocket::AdmitsNatTDial(const CNetworkAddress &address)
-{
+	const CNetworkAddress peer = address.Unmapped();
 	const uint64_t now = ::GetTickCount64();
-	if ((!address.IsIPv6() && m_natTDialPeers.Admits(address.ToIPv4NetworkOrderOrZero(), now)) ||
-		now < m_natCallbackDialUntil || now < m_directNatTInvitedUntil) {
-		return true;
+	PeerAddressing::NatTDialAdmission facts;
+	if (peer.IsIPv6()) {
+#ifdef AMULE_QUIC_TRANSPORT
+		facts.quicExpectsPeer = m_keyFrames.IsExpectedPeer(peer, port, now);
+#endif
+	} else {
+		facts.ipv4Rendezvous = m_natTDialPeers.Admits(peer.ToIPv4NetworkOrderOrZero(), now);
+		facts.callbackWindow = now < m_natCallbackDialUntil;
+		facts.inviteWindow = now < m_directNatTInvitedUntil;
 	}
 	// Type 6 now: a record from before a restart may be stored, and our next store may be hours away.
-	const EKadSourcePublish mode = DecideKadSourcePublish(CSharedFileList::CurrentKadIPv4PublishFacts());
-	return InvitesDirectNatTDial(mode, KadSourceConnectOptions(mode, 0, ServedNatTTransports()));
+	return PeerAddressing::AdmitsNatTDialPeer(peer, facts, [this] {
+		const EKadSourcePublish mode =
+			DecideKadSourcePublish(CSharedFileList::CurrentKadIPv4PublishFacts());
+		return InvitesDirectNatTDial(mode, KadSourceConnectOptions(mode, 0, ServedNatTTransports()));
+	});
 }
 
 void CClientUDPSocket::MarkRendezvousStream(CClientTCPSocket &socket, uint32_t ip, uint16_t port) const
@@ -472,7 +478,7 @@ bool CClientUDPSocket::SendQuicCapsRequest(const std::array<uint8_t, 16> &peer,
 {
 	wxASSERT(wxIsMainThread());
 	const auto zero = std::array<uint8_t, 16>{};
-	if (peer == zero || !PeerAddressing::PeerIp(address).IsUsable() || udpPort == 0 || !Ok())
+	if (peer == zero || !PeerAddressing::CanDialQuic(address, udpPort, CanKeyClientUdp(address)) || !Ok())
 		return false;
 	const auto frame = QuicNatt::EncodeEaqcFrame(
 		QuicLocalCapabilityOptions(), QuicLocalIdentityFromUserHash(), peer, fileHash);
@@ -485,7 +491,7 @@ bool CClientUDPSocket::SendQuicCapsRequest(const std::array<uint8_t, 16> &peer,
 	m_capsRequestLedger.Add(peer, address, udpPort, fileHash, ::GetTickCount64());
 #ifdef AMULE_NAT_TRAVERSAL
 	// The punch hold is an IPv4 rendezvous record.
-	if (!address.IsIPv6()) {
+	if (!address.Unmapped().IsIPv6()) {
 		HoldPunches(address.ToIPv4NetworkOrderOrZero(), udpPort, ::GetTickCount64(), false);
 	}
 #endif
@@ -501,7 +507,7 @@ bool CClientUDPSocket::SendQuicFrame(
 #ifdef AMULE_NAT_TRAVERSAL
 	// Each datagram holds the punch steps there, a retransmitted Initial as well. The punch
 	// schedule is an IPv4 rendezvous record, so a native IPv6 peer has none to hold.
-	if (sent && !address.IsIPv6()) {
+	if (sent && !address.Unmapped().IsIPv6()) {
 		HoldPunches(address.ToIPv4NetworkOrderOrZero(), port, now, false);
 	}
 #endif
@@ -545,14 +551,14 @@ void CClientUDPSocket::HandleNatKeyFrame(
 	case NatKeyFrame::KeyFrameResult::Learned:
 		AddDebugLogLineN(logClientUDP,
 			CFormat("NAT-T key frame from %s: obfuscating replies with its hash") %
-				AddressWithPort(ReaskPeerText(peer), port));
+				AddressWithPort(PeerAddressText(peer), port));
 		break;
 	case NatKeyFrame::KeyFrameResult::Malformed:
 		if (m_truncatedFrameLog.ShouldLog(::GetTickCount64())) {
 			AddDebugLogLineN(logClientUDP,
 				CFormat("Dropping malformed NAT-T key frame from %s (%u further "
 					"occurrences suppressed)") %
-					AddressWithPort(ReaskPeerText(peer), port) %
+					AddressWithPort(PeerAddressText(peer), port) %
 					m_truncatedFrameLog.TakeSuppressedCount());
 		}
 		break;
@@ -587,6 +593,13 @@ bool CClientUDPSocket::TryQuicDial(const std::array<uint8_t, 16> &peer,
 	CUpDownClient *owner)
 {
 	const uint64_t now = ::GetTickCount64();
+	// An IPv6 peer that cannot be dialled is refused before a holdoff waits for an answer that cannot
+	// come. An IPv4 peer keeps the order it always had: the capability answer first, the usability
+	// check at the dial.
+	if (address.Unmapped().IsIPv6() &&
+		!PeerAddressing::CanDialQuic(address, udpPort, CanKeyClientUdp(address))) {
+		return false;
+	}
 	const auto result = m_capabilityCache.Lookup(peer, now);
 	if (result.state == QuicCapabilityState::Unknown) {
 		SendQuicCapsRequest(peer, address, udpPort, fileHash);
@@ -602,8 +615,8 @@ bool CClientUDPSocket::TryQuicDial(const std::array<uint8_t, 16> &peer,
 #endif
 		return false;
 	}
-	if (result.state != QuicCapabilityState::Compatible || !PeerAddressing::PeerIp(address).IsUsable() ||
-		udpPort == 0 || !Ok())
+	if (result.state != QuicCapabilityState::Compatible ||
+		!PeerAddressing::CanDialQuic(address, udpPort, CanKeyClientUdp(address)) || !Ok())
 		return false;
 	m_keyFrames.NoteDialled(address, udpPort, peer, now);
 	if (m_quic.Dial(address, udpPort, peer, now, owner))
@@ -625,12 +638,12 @@ CQuicCapsHoldoffs<CClientRef>::SCallbacks CClientUDPSocket::QuicCapsHoldoffCallb
 				target.peer, target.ip.ToNetworkAddress(), target.udpPort, target.fileHash);
 		},
 		[this](const Target &target, CClientRef &owner, uint64_t nowMs) {
-			return target.ip.IsUsable() && target.udpPort != 0 && Ok() &&
-			       m_quic.Dial(target.ip.ToNetworkAddress(),
-				       target.udpPort,
-				       target.peer,
-				       nowMs,
-				       owner.GetClientChecked());
+			const CNetworkAddress address = target.ip.ToNetworkAddress();
+			return PeerAddressing::CanDialQuic(
+				       address, target.udpPort, CanKeyClientUdp(address)) &&
+			       Ok() &&
+			       m_quic.Dial(
+				       address, target.udpPort, target.peer, nowMs, owner.GetClientChecked());
 		},
 		[this](const Target &target, CClientRef &owner, uint64_t nowMs) {
 			m_capabilityCache.RememberFailure(target.peer, nowMs, 30000);
@@ -1286,7 +1299,10 @@ void CClientUDPSocket::ProcessReservedProt2Frame(const uint8_t *frame,
 {
 	// The uTP and FAILED branches are IPv4 only: OnPacketReceived() never hands them an IPv6 source.
 	[[maybe_unused]] const uint32 ip = source.ToIPv4NetworkOrderOrZero();
-	[[maybe_unused]] const wxString peerText = AddressWithPort(ReaskPeerText(source), port);
+	// Built only by the rate-limited log lines that name the peer, not for every datagram.
+	[[maybe_unused]] const auto peerText = [&source, port]() {
+		return AddressWithPort(PeerAddressText(source), port);
+	};
 	const SReservedProt2Frame classified = ClassifyReservedProt2Frame(frame, frameLength);
 
 	switch (classified.disposition) {
@@ -1298,7 +1314,7 @@ void CClientUDPSocket::ProcessReservedProt2Frame(const uint8_t *frame,
 			AddDebugLogLineN(logClientUDP,
 				CFormat("Dropping truncated NAT-T datagram from %s (%u further "
 					"occurrences suppressed)") %
-					peerText % m_truncatedFrameLog.TakeSuppressedCount());
+					peerText() % m_truncatedFrameLog.TakeSuppressedCount());
 		}
 		return;
 
@@ -1309,7 +1325,8 @@ void CClientUDPSocket::ProcessReservedProt2Frame(const uint8_t *frame,
 			AddDebugLogLineN(logClientUDP,
 				CFormat("Dropping NAT-T frame of unknown type 0x%02X from %s (%u further "
 					"occurrences suppressed)") %
-					classified.type % peerText % m_unknownFrameLog.TakeSuppressedCount());
+					classified.type % peerText() %
+					m_unknownFrameLog.TakeSuppressedCount());
 		}
 		return;
 
@@ -1365,7 +1382,7 @@ void CClientUDPSocket::ProcessReservedProt2Frame(const uint8_t *frame,
 					CFormat("Dropping uTP frame from %s: it does not prove it is "
 						"for one of our streams (%u further occurrences "
 						"suppressed)") %
-						peerText % m_utpUnprovenFrameLog.TakeSuppressedCount());
+						peerText() % m_utpUnprovenFrameLog.TakeSuppressedCount());
 			}
 			break;
 		} else if (kind == EUtpFrameKind::Existing) {
@@ -1375,7 +1392,7 @@ void CClientUDPSocket::ProcessReservedProt2Frame(const uint8_t *frame,
 				AddDebugLogLineN(logClientUDP,
 					CFormat("Dropping uTP frame from %s: no uTP socket for that "
 						"peer (%u further occurrences suppressed)") %
-						peerText % m_utpUnmatchedFrameLog.TakeSuppressedCount());
+						peerText() % m_utpUnmatchedFrameLog.TakeSuppressedCount());
 			}
 			break;
 		}
@@ -1385,14 +1402,14 @@ void CClientUDPSocket::ProcessReservedProt2Frame(const uint8_t *frame,
 			AddDebugLogLineN(logClientUDP,
 				CFormat("Dropping malformed uTP frame from %s: too short, too long or "
 					"an unsupported version (%u further occurrences suppressed)") %
-					peerText % m_utpMalformedFrameLog.TakeSuppressedCount());
+					peerText() % m_utpMalformedFrameLog.TakeSuppressedCount());
 		}
 #else
 		if (m_unservedFrameLog.ShouldLog(::GetTickCount64())) {
 			AddDebugLogLineN(logClientUDP,
 				CFormat("Ignoring uTP NAT-T frame from %s: no uTP transport in this "
 					"build (%u further occurrences suppressed)") %
-					peerText % m_unservedFrameLog.TakeSuppressedCount());
+					peerText() % m_unservedFrameLog.TakeSuppressedCount());
 		}
 #endif
 		break;
@@ -1419,14 +1436,14 @@ void CClientUDPSocket::ProcessReservedProt2Frame(const uint8_t *frame,
 			AddDebugLogLineN(logClientUDP,
 				CFormat("Ignoring QUIC NAT-T frame from %s: QUIC context declined "
 					"datagram (%u further occurrences suppressed)") %
-					peerText % m_unservedFrameLog.TakeSuppressedCount());
+					peerText() % m_unservedFrameLog.TakeSuppressedCount());
 		}
 #else
 		if (m_unservedFrameLog.ShouldLog(::GetTickCount64())) {
 			AddDebugLogLineN(logClientUDP,
 				CFormat("Ignoring QUIC NAT-T frame from %s: no QUIC transport in this "
 					"build (%u further occurrences suppressed)") %
-					peerText % m_unservedFrameLog.TakeSuppressedCount());
+					peerText() % m_unservedFrameLog.TakeSuppressedCount());
 		}
 #endif
 		break;
@@ -1466,7 +1483,7 @@ void CClientUDPSocket::ProcessReservedProt2Frame(const uint8_t *frame,
 			AddDebugLogLineN(logClientUDP,
 				CFormat("Ignoring NAT-T CAPS from %s: no QUIC transport in this "
 					"build (%u further occurrences suppressed)") %
-					peerText % m_unservedFrameLog.TakeSuppressedCount());
+					peerText() % m_unservedFrameLog.TakeSuppressedCount());
 		}
 #endif
 	break;
@@ -1492,7 +1509,7 @@ void CClientUDPSocket::ProcessReservedProt2Frame(const uint8_t *frame,
 			AddDebugLogLineN(logClientUDP,
 				CFormat("Ignoring NAT-T CAPS_ACK from %s: no QUIC transport in this "
 					"build (%u further occurrences suppressed)") %
-					peerText % m_unservedFrameLog.TakeSuppressedCount());
+					peerText() % m_unservedFrameLog.TakeSuppressedCount());
 		}
 #endif
 	break;
@@ -1519,7 +1536,7 @@ void CClientUDPSocket::ProcessReservedProt2Frame(const uint8_t *frame,
 			AddDebugLogLineN(logClientUDP,
 				CFormat("Ignoring NAT-T key frame from %s: no NAT traversal in this "
 					"build (%u further occurrences suppressed)") %
-					peerText % m_unservedFrameLog.TakeSuppressedCount());
+					peerText() % m_unservedFrameLog.TakeSuppressedCount());
 		}
 #endif
 		break;
@@ -2726,7 +2743,7 @@ void CClientUDPSocket::ProcessReaskPacket(
 			AddDebugLogLineN(logClientUDP,
 				CFormat("Client UDP socket: rejected short OP_REASKFILEPING (%u bytes) from "
 					"%s:%u") %
-					static_cast<unsigned>(size) % ReaskPeerText(source) %
+					static_cast<unsigned>(size) % PeerAddressText(source) %
 					static_cast<unsigned>(port));
 			break;
 		}
@@ -2782,7 +2799,7 @@ void CClientUDPSocket::ProcessReaskPacket(
 								"OP_REASKFILEPING source count (%u bytes) "
 								"from %s:%u") %
 								static_cast<unsigned>(size) %
-								ReaskPeerText(source) %
+								PeerAddressText(source) %
 								static_cast<unsigned>(port));
 						break;
 					}
@@ -2834,7 +2851,7 @@ void CClientUDPSocket::ProcessReaskPacket(
 					CFormat("UDP Packet received - multiple clients with the same IP but "
 						"different UDP port found. Possible UDP Portmapping problem, "
 						"enforcing TCP connection. IP: %s, Port: %u") %
-						ReaskPeerText(source) % port);
+						PeerAddressText(source) % port);
 			}
 		}
 		break;
@@ -2861,7 +2878,7 @@ void CClientUDPSocket::ProcessReaskPacket(
 				AddDebugLogLineN(logClientUDP,
 					CFormat("Client UDP socket: rejected OP_REASKACK without queue rank "
 						"from %s:%u") %
-						ReaskPeerText(source) % static_cast<unsigned>(port));
+						PeerAddressText(source) % static_cast<unsigned>(port));
 				break;
 			}
 			uint16 nRank = data_in.ReadUInt16();
@@ -2903,7 +2920,8 @@ void CClientUDPSocket::ProcessReaskPacket(
 		} else {
 			AddDebugLogLineN(logClientUDP,
 				"Client UDP socket: OP_FILENOTFOUND from IPv6 source " +
-					ReaskPeerText(source) + ": the NAT-T rendezvous check is IPv4 only");
+					PeerAddressText(source) +
+					": the NAT-T rendezvous check is IPv4 only");
 		}
 #endif
 		if (sender) {

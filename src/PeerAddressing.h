@@ -491,6 +491,52 @@ inline bool CanAdmitQuicPeer(const CNetworkAddress &address) noexcept
 	return HasEd2kWireForm(address) || CanKeyEd2kUdpOnIPv6(address);
 }
 
+/**
+ * Whether we may start a QUIC NAT-T dial (or the capability request ahead of it) to @p peer.
+ *
+ * One decision for every site that starts one, so they cannot disagree: the peer is one the QUIC
+ * sink admits, it has a UDP port, and an IPv6 peer is dialled only while we can key our datagrams to
+ * it (@p canKeyIPv6, CMuleUDPSocket::CanKeyClientUdp()). With no advertised IPv6 a datagram cannot be
+ * keyed nor pinned to a source the peer can match: under "require obfuscation" it is dropped, and
+ * otherwise it leaves from a kernel-chosen address. Keying and pinning on the chosen local IPv6
+ * belongs to the handoff step. @p canKeyIPv6 is not read for an IPv4 peer.
+ */
+inline bool CanDialQuic(const CNetworkAddress &peer, std::uint16_t udpPort, bool canKeyIPv6) noexcept
+{
+	return CanAdmitQuicPeer(peer) && udpPort != 0 && (!peer.Unmapped().IsIPv6() || canKeyIPv6);
+}
+
+/** What the admission of a NAT-T dial reads. Only the facts of the peer's own family are set. */
+struct NatTDialAdmission
+{
+	//! IPv6: the QUIC registry holds a live expectation for this endpoint.
+	bool quicExpectsPeer = false;
+	//! IPv4: a rendezvous named this address within the last 3 min.
+	bool ipv4Rendezvous = false;
+	//! IPv4: our own NAT callback request still waits for its dial.
+	bool callbackWindow = false;
+	//! IPv4: a type 6 record of ours that invites a direct dial may still be stored.
+	bool inviteWindow = false;
+};
+
+/**
+ * Who may open a uTP or QUIC stream to us.
+ *
+ * A native IPv6 is admitted only by a live QUIC-registry expectation: the callback and invite windows
+ * exist because someone invited a dial to our IPv4, so they must not admit an IPv6 nobody invited.
+ * An IPv4 (a mapped one included) is admitted by its rendezvous record, either window, or our own
+ * type 6 record, which @p kadType6 answers only when none of the others did.
+ */
+template <typename Type6Answer>
+inline bool AdmitsNatTDialPeer(
+	const CNetworkAddress &address, const NatTDialAdmission &facts, Type6Answer &&kadType6)
+{
+	if (address.Unmapped().IsIPv6()) {
+		return facts.quicExpectsPeer;
+	}
+	return facts.ipv4Rendezvous || facts.callbackWindow || facts.inviteWindow || kadType6();
+}
+
 /** Whether an OP_UDPRESERVEDPROT2 frame type may be delivered from a native IPv6 source: only the QUIC
  * frames and the key frame. uTP, FAILED and any unknown type stay IPv4-only. */
 inline bool MayDeliverReservedProt2FromIPv6(std::uint8_t frameType) noexcept
