@@ -471,7 +471,8 @@ In every case the hello replaces the key-frame hash with the crypt parameters it
 
 A key frame is queued only while it can be obfuscated, and it is dropped rather than sent plain if
 obfuscation lapses before it leaves (the key IP lost in between).
-Ordinary client UDP keeps its existing plain fallback.
+Ordinary client UDP falls back to plain, except a reask and its reply to a known sender: under
+"require obfuscation" these are refused instead.
 
 The decisions are in [`src/NatKeyFrame.h`](../src/NatKeyFrame.h), driven from
 [`src/ClientUDPSocket.cpp`](../src/ClientUDPSocket.cpp) and
@@ -1055,6 +1056,9 @@ observation confirms the relay delivery path; it does not validate the current u
 
 ## Split TCP and UDP exit
 
+This section is about IPv4. An IPv6 datagram is obfuscated only with our advertised IPv6 in its
+key, and then leaves from that address ([IPv6.md](IPv6.md)), so the problem below does not arise.
+
 The ed2k client UDP key is MD5 over the receiver's user hash, a 32-bit IPv4, `MAGICVALUE_UDP` and
 two random bytes. The sender puts in its own public IPv4, which aMule takes from the server login;
 the receiver puts in the datagram's source. Behind a NAT that sends UDP from another public IPv4
@@ -1303,16 +1307,16 @@ reask.
   `ClientUDPSocket.cpp`), and that is the one punched. The requester's hint is
   parsed but never punched: it would help only a requester on the buddy's own
   network. The `0x01` (`kExtRequesterUdp6`) element after the 7-byte tail, the
-  requester's IPv6 UDP endpoint, is parsed but ignored: the client UDP socket is
-  dual-stack, but its handler drops IPv6 sources, client UDP obfuscation keys on
-  an IPv4 address only, and uTP and QUIC admit IPv4 peers only. A requester
-  whose address is banned, filtered by the IP filter, or on the LAN while LAN
-  addresses are filtered (the default) is ignored too, and counted only in
-  `received`. An eMuleQt target given that IPv6 endpoint punches it, sends it a
-  `0x11` (eMuleQt's `OP_NATT_FRAME_IPV6HANDOFF`) frame under `0xB2`
-  (`OP_UDPRESERVEDPROT2`) from its IPv6 socket, and arms QUIC on it. The
-  requester keeps the source of that frame as the target's IPv6 endpoint and
-  dials it, so the requester dials there too.
+  requester's IPv6 UDP endpoint, is parsed but ignored: the client UDP socket
+  takes IPv6 only for reasks and refuses NAT-T frames from an IPv6 source, and
+  uTP and QUIC admit IPv4 peers only. A requester whose address is banned,
+  filtered by the IP filter, or on the LAN while LAN addresses are filtered (the
+  default) is ignored too, and counted only in `received`. An eMuleQt target
+  given that IPv6 endpoint punches it, sends it a `0x11` (eMuleQt's
+  `OP_NATT_FRAME_IPV6HANDOFF`) frame under `0xB2` (`OP_UDPRESERVEDPROT2`) from
+  its IPv6 socket, and arms QUIC on it. The requester keeps the source of that
+  frame as the target's IPv6 endpoint and dials it, so the requester dials there
+  too.
 - **Action.** It records the requester with `ExpectNatTPeer()` first, so it
   answers the requester's CAPS, then starts the punch schedule and port sweep
   of the server paths on the Kad buddy path. A server login does not end that
