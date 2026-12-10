@@ -82,6 +82,10 @@ int main()
 	AddDebugLogLineC(logGeneral, message());
 	AddLogLineN(message());
 	Check(constructed == 4, "critical or ordinary logging was suppressed");
+	AddLogWarningC("runtime-warning");
+	AddLogErrorC("runtime-error");
+	AddDebugLogWarningC(logGeneral, "runtime-debug-warning");
+	AddDebugLogErrorC(logGeneral, "runtime-debug-error");
 
 #ifndef LOGGER_CONSOLE_TEST
 	const wxString log = theLogger.GetUnwrittenLog();
@@ -103,6 +107,25 @@ int main()
 	Check(hasRecord("[log status=1 replay=1] ", true), "critical flags were lost");
 	Check(hasRecord("[log status=0 replay=1] ", false), "normal flags were lost");
 	Check(theLogger.GetDebugCategory(logGeneral).IsEnabled(), "verbose off cleared selection");
+	// C lines keep the status-bar flag whatever their severity.
+	auto hasLevel = [&log](const wxString &header, const wxString &message) {
+		wxStringTokenizer lines(log, "\n");
+		while (lines.HasMoreTokens()) {
+			const wxString line = lines.GetNextToken();
+			if (line.Contains(header) && line.EndsWith(message)) {
+				return true;
+			}
+		}
+		return false;
+	};
+	Check(hasLevel(" WARN  [log status=1 replay=1] ", "runtime-warning"), "warning level was lost");
+	Check(hasLevel(" ERROR [log status=1 replay=1] ", "runtime-error"), "error level was lost");
+	Check(hasLevel(" WARN  [log status=1 replay=1] [General] ", "runtime-debug-warning"),
+		"debug warning level was lost");
+	Check(hasLevel(" ERROR [log status=1 replay=1] [General] ", "runtime-debug-error"),
+		"debug error level was lost");
+	Check(hasLevel(" INFO  [log status=1 replay=1] [General] ", "runtime-category-test"),
+		"plain critical line is no longer INFO");
 
 	const wxString path = wxFileName::CreateTempFileName("amule-runtime-log");
 	Check(theLogger.OpenLogfile(path), "could not open a temporary logfile");

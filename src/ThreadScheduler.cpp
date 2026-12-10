@@ -189,11 +189,11 @@ void CThreadScheduler::CreateSchedulerThread()
 			AddDebugLogLineN(logThreads, "Scheduler thread started");
 			return;
 		} else {
-			AddDebugLogLineC(
+			AddDebugLogErrorC(
 				logThreads, "Error while starting scheduler thread: " + GetErrMsg(err));
 		}
 	} else {
-		AddDebugLogLineC(logThreads, "Error while creating scheduler thread: " + GetErrMsg(err));
+		AddDebugLogErrorC(logThreads, "Error while creating scheduler thread: " + GetErrMsg(err));
 	}
 
 	// Creation or running failed.

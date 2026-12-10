@@ -359,7 +359,7 @@ CPartFile::CPartFile(const CED2KFileLink *fileLink)
 
 	if (fileLink->m_hashset) {
 		if (!LoadHashsetFromFile(fileLink->m_hashset.get(), true)) {
-			AddDebugLogLineC(
+			AddDebugLogWarningC(
 				logPartFile, "eD2K link contained invalid hashset: " + fileLink->GetLink());
 		}
 	}
@@ -807,16 +807,16 @@ uint8 CPartFile::LoadPartFile(
 			}
 		}
 	} catch (const CInvalidPacket &e) {
-		AddLogLineC(CFormat(_("Error: %s (%s) is corrupt (bad tags: %s), unable to load file.")) %
-			    m_partmetfilename % GetFileName() % e.what());
+		AddLogErrorC(CFormat(_("Error: %s (%s) is corrupt (bad tags: %s), unable to load file.")) %
+			     m_partmetfilename % GetFileName() % e.what());
 		return false;
 	} catch (const CIOFailureException &e) {
-		AddDebugLogLineC(logPartFile,
+		AddDebugLogErrorC(logPartFile,
 			CFormat("IO failure while loading '%s': %s") % m_partmetfilename % e.what());
 		return false;
 	} catch (const CEOFException &WXUNUSED(e)) {
-		AddLogLineC(CFormat(_("ERROR: %s (%s) is corrupt (wrong tagcount), unable to load file.")) %
-			    m_partmetfilename % GetFileName());
+		AddLogErrorC(CFormat(_("ERROR: %s (%s) is corrupt (wrong tagcount), unable to load file.")) %
+			     m_partmetfilename % GetFileName());
 		AddLogLineC(_("Trying to recover file info..."));
 
 		// A safe file has a FileSize
@@ -836,7 +836,7 @@ uint8 CPartFile::LoadPartFile(
 
 			AddLogLineC(_("Recovered all available file info :D - Trying to use it..."));
 		} else {
-			AddLogLineC(_("Unable to recover file info :("));
+			AddLogErrorC(_("Unable to recover file info :("));
 			return false;
 		}
 	}
@@ -881,14 +881,14 @@ uint8 CPartFile::LoadPartFile(
 			AddGap(m_hpartfile.GetLength(), GetFileSize() - 1);
 		// Goes both ways - Partfile should never be too large
 		if (m_hpartfile.GetLength() > GetFileSize()) {
-			AddDebugLogLineC(logPartFile,
+			AddDebugLogWarningC(logPartFile,
 				CFormat("Partfile \"%s\" is too large! Truncating %llu bytes.") %
 					GetFileName() % (m_hpartfile.GetLength() - GetFileSize()));
 			m_hpartfile.SetLength(GetFileSize());
 		}
 		// SLUGFILLER: SafeHash
 	} catch (const CIOFailureException &e) {
-		AddDebugLogLineC(logPartFile,
+		AddDebugLogErrorC(logPartFile,
 			CFormat("Error while accessing partfile \"%s\": %s") % GetFileName() % e.what());
 		SetStatus(PS_ERROR);
 	}
@@ -1173,7 +1173,7 @@ bool CPartFile::HandleMetSaveResult(const CPartMetGen &gen, const CPartMetSaveRe
 			     m_partmetfilename % GetFileName());
 		break;
 	case CPartMetSaveResult::IOFailure:
-		AddLogLineCS(_("IO failure while saving partfile: ") + result.detail);
+		AddLogErrorCS(_("IO failure while saving partfile: ") + result.detail);
 		break;
 	case CPartMetSaveResult::ZeroLength:
 		// Reached from the core tick (FlushBuffer).
@@ -1277,7 +1277,7 @@ void CPartFile::SaveSourceSeeds()
 				    n_sources)) %
 			    n_sources % m_fullname % GetFileName());
 	} catch (const CIOFailureException &e) {
-		AddDebugLogLineC(logPartFile,
+		AddDebugLogErrorC(logPartFile,
 			CFormat("Error saving partfile's seeds file (%s - %s): %s") % m_partmetfilename %
 				GetFileName() % e.what());
 
@@ -1408,7 +1408,7 @@ void CPartFile::PartFileHashFinished(CKnownFile *result)
 				}
 				m_hashsetneeded = false;
 			} else {
-				AddLogLineC(
+				AddLogWarningC(
 					CFormat(_("'%s' does not match its file hash, and without the part "
 						  "hashset the corrupt part cannot be found. Waiting for the "
 						  "hashset.")) %
@@ -2666,7 +2666,7 @@ void CPartFile::CompleteFileEnded(bool errorOccured, const CPath &newname)
 	if (errorOccured) {
 		m_paused = true;
 		SetStatus(PS_ERROR);
-		AddLogLineC(CFormat(_("Unexpected error while completing %s. File paused")) % GetFileName());
+		AddLogErrorC(CFormat(_("Unexpected error while completing %s. File paused")) % GetFileName());
 	} else {
 		m_fullname = newname;
 
@@ -2794,7 +2794,7 @@ void CPartFile::Delete()
 	// Once complete, m_fullname is the file in Incoming. While completing or hashing, a
 	// task still holds this object.
 	if (!CanCancelDownload(status)) {
-		AddDebugLogLineC(logPartFile,
+		AddDebugLogWarningC(logPartFile,
 			CFormat("Not deleting finished or hashing download '%s'") % GetFileName());
 		return;
 	}
@@ -2869,14 +2869,14 @@ void CPartFile::Delete()
 
 	// cppcheck-suppress duplicateBranch
 	if (!CPath::RemoveFile(m_fullname)) {
-		AddDebugLogLineC(logPartFile, CFormat("\tFailed to delete '%s'") % m_fullname);
+		AddDebugLogWarningC(logPartFile, CFormat("\tFailed to delete '%s'") % m_fullname);
 	} else {
 		AddDebugLogLineN(logPartFile, "\tRemoved .part.met");
 	}
 
 	// cppcheck-suppress duplicateBranch
 	if (!CPath::RemoveFile(m_PartPath)) {
-		AddDebugLogLineC(logPartFile, CFormat("Failed to delete '%s'") % m_PartPath);
+		AddDebugLogWarningC(logPartFile, CFormat("Failed to delete '%s'") % m_PartPath);
 	} else {
 		AddDebugLogLineN(logPartFile, "\tRemoved .part");
 	}
@@ -2884,7 +2884,7 @@ void CPartFile::Delete()
 	CPath BAKName = m_fullname.AppendExt(PARTMET_BAK_EXT);
 	// cppcheck-suppress duplicateBranch
 	if (!CPath::RemoveFile(BAKName)) {
-		AddDebugLogLineC(logPartFile, CFormat("Failed to delete '%s'") % BAKName);
+		AddDebugLogWarningC(logPartFile, CFormat("Failed to delete '%s'") % BAKName);
 	} else {
 		AddDebugLogLineN(logPartFile, "\tRemoved .bak");
 	}
@@ -2895,7 +2895,7 @@ void CPartFile::Delete()
 		if (CPath::RemoveFile(SEEDSName)) {
 			AddDebugLogLineN(logPartFile, "\tRemoved .seeds");
 		} else {
-			AddDebugLogLineC(logPartFile, CFormat("Failed to delete '%s'") % SEEDSName);
+			AddDebugLogWarningC(logPartFile, CFormat("Failed to delete '%s'") % SEEDSName);
 		}
 	}
 
@@ -2903,7 +2903,7 @@ void CPartFile::Delete()
 	for (const char *ext : { ".tmp", ".bak.tmp" }) {
 		const CPath temporary = m_fullname.AppendExt(ext);
 		if (temporary.FileExists() && !CPath::RemoveFile(temporary)) {
-			AddDebugLogLineC(logPartFile, CFormat("Failed to delete '%s'") % temporary);
+			AddDebugLogWarningC(logPartFile, CFormat("Failed to delete '%s'") % temporary);
 		}
 	}
 
@@ -2946,15 +2946,16 @@ void CPartFile::HashsetReceived()
 bool CPartFile::HashSinglePart(uint16 partnumber)
 {
 	if ((GetHashCount() <= partnumber) && (GetPartCount() > 1)) {
-		AddLogLineC(
+		AddLogWarningC(
 			CFormat(_("WARNING: Unable to hash downloaded part - hashset incomplete for '%s'")) %
 			GetFileName());
 		m_hashsetneeded = true;
 		return true;
 	} else if ((GetHashCount() <= partnumber) && GetPartCount() != 1) {
-		AddLogLineC(CFormat(_("ERROR: Unable to hash downloaded part - hashset incomplete (%s). This "
-				      "should never happen")) %
-			    GetFileName());
+		AddLogErrorC(
+			CFormat(_("ERROR: Unable to hash downloaded part - hashset incomplete (%s). This "
+				  "should never happen")) %
+			GetFileName());
 		m_hashsetneeded = true;
 		return true;
 	} else {
@@ -2971,7 +2972,7 @@ bool CPartFile::HashSinglePart(uint16 partnumber)
 		// covers external truncation, a partial backup restore, and FS corruption.
 		const uint64 partfileLen = m_hpartfile.GetLength();
 		if (partfileLen < offset + length) {
-			AddLogLineC(
+			AddLogWarningC(
 				CFormat(_("Part %u of '%s' marked complete but partfile is shorter than "
 					  "expected "
 					  "(have %llu bytes, need %llu); reopening gap for re-download.")) %
@@ -2984,17 +2985,17 @@ bool CPartFile::HashSinglePart(uint16 partnumber)
 		try {
 			CreateHashFromFile(m_hpartfile, offset, length, &hashresult, NULL);
 		} catch (const CIOFailureException &e) {
-			AddLogLineC(CFormat(_("EOF while hashing downloaded part %u with length %u (max %u) "
-					      "of partfile '%s' with length %u: %s")) %
-				    partnumber % length % (offset + length) % GetFileName() % GetFileSize() %
-				    e.what());
+			AddLogErrorC(CFormat(_("EOF while hashing downloaded part %u with length %u (max %u) "
+					       "of partfile '%s' with length %u: %s")) %
+				     partnumber % length % (offset + length) % GetFileName() % GetFileSize() %
+				     e.what());
 			SetStatus(PS_ERROR);
 			return false;
 		} catch (const CEOFException &e) {
-			AddLogLineC(CFormat(_("EOF while hashing downloaded part %u with length %u (max %u) "
-					      "of partfile '%s' with length %u: %s")) %
-				    partnumber % length % (offset + length) % GetFileName() % GetFileSize() %
-				    e.what());
+			AddLogErrorC(CFormat(_("EOF while hashing downloaded part %u with length %u (max %u) "
+					       "of partfile '%s' with length %u: %s")) %
+				     partnumber % length % (offset + length) % GetFileName() % GetFileSize() %
+				     e.what());
 			SetStatus(PS_ERROR);
 			return false;
 		}
@@ -3219,7 +3220,7 @@ bool CPartFile::CachedFreeSpaceAllows() const
 
 void CPartFile::PauseForSpace()
 {
-	AddLogLineC(CFormat(_("WARNING: Not enough free disk-space! Pausing file: %s")) % GetFileName());
+	AddLogWarningC(CFormat(_("WARNING: Not enough free disk-space! Pausing file: %s")) % GetFileName());
 	PauseFile(true);
 }
 
@@ -3931,7 +3932,7 @@ void CPartFile::FlushBuffer(bool fromAICHRecoveryDataAvailable)
 					}
 					m_nTotalBufferData -= lenData;
 				} catch (const CIOFailureException &e) {
-					AddDebugLogLineC(
+					AddDebugLogErrorC(
 						logPartFile, "Error while saving part-file: " + e.what());
 					SetStatus(PS_ERROR);
 					DeleteContents(m_BufferedData_list);
@@ -3960,7 +3961,7 @@ void CPartFile::FlushBuffer(bool fromAICHRecoveryDataAvailable)
 			// Write thread reported error -- retry next time
 			failed = true;
 			item->flushed = PB_READY;
-			AddDebugLogLineC(logPartFile, "Write thread reported error, will retry");
+			AddDebugLogWarningC(logPartFile, "Write thread reported error, will retry");
 			++it;
 			continue;
 
@@ -4001,7 +4002,7 @@ void CPartFile::FlushBuffer(bool fromAICHRecoveryDataAvailable)
 			m_hpartfile.SetLength(GetFileSize());
 		}
 	} catch (const CIOFailureException &e) {
-		AddDebugLogLineC(logPartFile,
+		AddDebugLogErrorC(logPartFile,
 			CFormat("Error while truncating part-file (%s): %s") % m_PartPath % e.what());
 		SetStatus(PS_ERROR);
 	}
@@ -4199,8 +4200,8 @@ void CPartFile::OnAsyncHashComplete(uint16 partNumber, bool ok, bool fromAICHRec
 
 	if (IsComplete(partNumber)) {
 		if (!ok) {
-			AddLogLineC(CFormat(_("Downloaded part %i is corrupt in file: %s")) % partNumber %
-				    GetFileName());
+			AddLogWarningC(CFormat(_("Downloaded part %i is corrupt in file: %s")) % partNumber %
+				       GetFileName());
 			AddGap(partNumber);
 			if (!IsCorruptedPart(partNumber)) {
 				m_corrupted_list.push_back(partNumber);
@@ -4438,7 +4439,7 @@ uint64 CPartFile::GetNeededSpace()
 
 		return GetFileSize() - length;
 	} catch (const CIOFailureException &e) {
-		AddDebugLogLineC(logPartFile,
+		AddDebugLogErrorC(logPartFile,
 			CFormat("Error while retrieving file-length (%s): %s") % m_PartPath % e.what());
 		SetStatus(PS_ERROR);
 		return 0;
@@ -4561,7 +4562,7 @@ void CPartFile::AICHRecoveryDataAvailable(uint16 nPart)
 	const CAICHHashTree *pVerifiedHash =
 		m_pAICHHashSet->m_pHashTree.FindExistingHash(nPart * PARTSIZE, length);
 	if (pVerifiedHash == NULL || !pVerifiedHash->GetHashValid()) {
-		AddDebugLogLineC(logAICHRecovery,
+		AddDebugLogErrorC(logAICHRecovery,
 			"Processing AICH Recovery data: Unable to get verified hash from hashset (should "
 			"never happen)");
 		wxFAIL;
@@ -4581,7 +4582,7 @@ void CPartFile::AICHRecoveryDataAvailable(uint16 nPart)
 		std::lock_guard<std::mutex> lock(m_hpartfileMutex);
 		CreateHashFromFile(m_hpartfile, PARTSIZE * nPart, length, NULL, &htOurHash);
 	} catch (const CIOFailureException &e) {
-		AddDebugLogLineC(logAICHRecovery,
+		AddDebugLogErrorC(logAICHRecovery,
 			CFormat("IO failure while hashing part-file '%s': %s") % m_hpartfile.GetFilePath() %
 				e.what());
 		SetStatus(PS_ERROR);

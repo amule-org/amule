@@ -137,14 +137,16 @@ void CPartFileConvert::StartThread()
 			AddDebugLogLineN(logPfConvert, "A new thread has been created.");
 			break;
 		case wxTHREAD_RUNNING:
-			AddDebugLogLineC(logPfConvert, "Error, attempt to create an already running thread!");
+			AddDebugLogErrorC(
+				logPfConvert, "Error, attempt to create an already running thread!");
 			break;
 		case wxTHREAD_NO_RESOURCE:
-			AddDebugLogLineC(
+			AddDebugLogErrorC(
 				logPfConvert, "Error, attempt to create a thread without resources!");
 			break;
 		default:
-			AddDebugLogLineC(logPfConvert, "Error, unknown error attempting to create a thread!");
+			AddDebugLogErrorC(
+				logPfConvert, "Error, unknown error attempting to create a thread!");
 		}
 
 		// The thread shouldn't hog the CPU, as it will already be hogging the HD
@@ -368,7 +370,7 @@ ConvStatus CPartFileConvert::performConvertToeMule(const CPath &fileName)
 			}
 			delete[] ba;
 		} catch (const CSafeIOException &e) {
-			AddDebugLogLineC(logPfConvert, "IO error while converting partfiles: " + e.what());
+			AddDebugLogErrorC(logPfConvert, "IO error while converting partfiles: " + e.what());
 
 			delete[] ba;
 			file->Delete();

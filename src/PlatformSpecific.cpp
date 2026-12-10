@@ -81,13 +81,13 @@ bool PlatformSpecific::CreateSparseFile(const CPath &name, uint64_t size)
 		FILE_ATTRIBUTE_ARCHIVE,
 		NULL);
 	if (hd == INVALID_HANDLE_VALUE) {
-		AddDebugLogLineC(logPartFile,
+		AddDebugLogWarningC(logPartFile,
 			CFormat("converting %s to sparse failed (OPEN): %s ") % name % SystemError());
 		return false;
 	}
 
 	if (!DeviceIoControl(hd, FSCTL_SET_SPARSE, NULL, 0, NULL, 0, &dwReturnedBytes, NULL)) {
-		AddDebugLogLineC(logPartFile,
+		AddDebugLogWarningC(logPartFile,
 			CFormat("converting %s to sparse failed (SET_SPARSE): %s ") % name % SystemError());
 	} else {
 		// FILE_ZERO_DATA_INFORMATION is not defined here
@@ -110,10 +110,10 @@ bool PlatformSpecific::CreateSparseFile(const CPath &name, uint64_t size)
 			    0,
 			    &dwReturnedBytes,
 			    NULL)) {
-			AddDebugLogLineC(logPartFile,
+			AddDebugLogWarningC(logPartFile,
 				CFormat("converting %s to sparse failed (ZERO): %s") % name % SystemError());
 		} else if (!SetFilePointerEx(hd, largo, NULL, FILE_BEGIN) || !SetEndOfFile(hd)) {
-			AddDebugLogLineC(logPartFile,
+			AddDebugLogWarningC(logPartFile,
 				CFormat("converting %s to sparse failed (SEEK): %s") % name % SystemError());
 		}
 	}

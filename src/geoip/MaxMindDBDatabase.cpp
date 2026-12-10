@@ -50,8 +50,8 @@ bool CMaxMindDBDatabase::Open(const wxString &path)
 
 	int status = MMDB_open(unicode2char(path), MMDB_MODE_MMAP, &m_mmdb);
 	if (status != MMDB_SUCCESS) {
-		AddLogLineC(CFormat(_("Failed to open MaxMindDB database '%s': %s")) % path %
-			    wxString::FromUTF8(MMDB_strerror(status)));
+		AddLogErrorC(CFormat(_("Failed to open MaxMindDB database '%s': %s")) % path %
+			     wxString::FromUTF8(MMDB_strerror(status)));
 		return false;
 	}
 
@@ -60,7 +60,7 @@ bool CMaxMindDBDatabase::Open(const wxString &path)
 	// Opening is not enough: a MaxMind .tar.gz saved unextracted opens (the metadata sits near
 	// its end), but every lookup fails. Probe an address any country database knows.
 	if (GetCountryCode("8.8.8.8").IsEmpty()) {
-		AddLogLineC(
+		AddLogErrorC(
 			CFormat(_("Failed to open MaxMindDB database '%s': %s")) % path % "no country data");
 		Close();
 		return false;
@@ -86,7 +86,7 @@ bool CMaxMindDBDatabase::Replace(const wxString &downloadPath, const wxString &p
 #endif
 	wxString detail;
 	if (!CPath::ReplaceEntry(CPath(downloadPath), CPath(path), &detail)) {
-		AddLogLineC(CFormat(_("Failed to replace MaxMindDB database '%s': %s")) % path % detail);
+		AddLogErrorC(CFormat(_("Failed to replace MaxMindDB database '%s': %s")) % path % detail);
 #ifdef __WXMSW__
 		if (wasOpen) {
 			Open(originalPath);

@@ -85,7 +85,8 @@ void CHashingTask::Entry()
 
 	CPath fullPath = m_path.JoinPaths(m_filename);
 	if (!file.Open(fullPath, CFile::read)) {
-		AddDebugLogLineC(logHasher, CFormat("Warning, failed to open file, skipping: %s") % fullPath);
+		AddDebugLogWarningC(
+			logHasher, CFormat("Warning, failed to open file, skipping: %s") % fullPath);
 		return;
 	}
 
@@ -93,13 +94,13 @@ void CHashingTask::Entry()
 	try {
 		fileLength = file.GetLength();
 	} catch (const CIOFailureException &) {
-		AddDebugLogLineC(logHasher,
+		AddDebugLogWarningC(logHasher,
 			CFormat("Warning, failed to retrieve file-length, skipping: %s") % fullPath);
 		return;
 	}
 
 	if (fileLength > MAX_FILE_SIZE) {
-		AddDebugLogLineC(logHasher,
+		AddDebugLogWarningC(logHasher,
 			CFormat("Warning, file is larger than supported size, skipping: %s") % fullPath);
 		return;
 	} else if (fileLength == 0) {
@@ -108,7 +109,8 @@ void CHashingTask::Entry()
 			wxFAIL;
 		} else {
 			// Zero-size partfiles should be hashed, but not zero-sized shared-files.
-			AddDebugLogLineC(logHasher, CFormat("Warning, 0-size file, skipping: %s") % fullPath);
+			AddDebugLogWarningC(
+				logHasher, CFormat("Warning, 0-size file, skipping: %s") % fullPath);
 		}
 
 		return;
@@ -168,7 +170,7 @@ void CHashingTask::Entry()
 		for (uint16 part = 0; part < knownfile->GetPartCount() && !TestDestroy(); part++) {
 			SetHashingProgress(part + 1);
 			if (CreateNextPartHash(file, part, knownfile.get(), m_toHash) == false) {
-				AddDebugLogLineC(logHasher,
+				AddDebugLogErrorC(logHasher,
 					CFormat("Error while hashing file, skipping: %s") % m_filename);
 
 				SetHashingProgress(0);
@@ -176,7 +178,7 @@ void CHashingTask::Entry()
 			}
 		}
 	} catch (const CSafeIOException &e) {
-		AddDebugLogLineC(logHasher, "IO exception while hashing file: " + e.what());
+		AddDebugLogErrorC(logHasher, "IO exception while hashing file: " + e.what());
 		SetHashingProgress(0);
 		return;
 	}
@@ -205,7 +207,7 @@ void CHashingTask::Entry()
 		if (AICHHashSet->VerifyHashTree(true)) {
 			AICHHashSet->SetStatus(AICH_HASHSETCOMPLETE);
 			if (!AICHHashSet->SaveHashSet()) {
-				AddDebugLogLineC(logHasher,
+				AddDebugLogWarningC(logHasher,
 					CFormat("Warning, failed to save AICH hashset for file: %s") %
 						m_filename);
 			}
@@ -323,19 +325,19 @@ void CAICHSyncTask::Entry()
 		// File does not exist. Try to create it to see if it can be created at all (and don't start
 		// hashing otherwise).
 		if (!file.Open(fullpath, CFile::write)) {
-			AddDebugLogLineC(logAICHThread, "Error, failed to open 'known2_64.met' file!");
+			AddDebugLogErrorC(logAICHThread, "Error, failed to open 'known2_64.met' file!");
 			return;
 		}
 		try {
 			file.WriteUInt8(KNOWN2_MET_VERSION);
 		} catch (const CIOFailureException &e) {
-			AddDebugLogLineC(
+			AddDebugLogErrorC(
 				logAICHThread, "IO failure while creating hashlist (Aborting): " + e.what());
 			return;
 		}
 	} else {
 		if (!file.Open(fullpath, CFile::read)) {
-			AddDebugLogLineC(logAICHThread, "Error, failed to open 'known2_64.met' file!");
+			AddDebugLogErrorC(logAICHThread, "Error, failed to open 'known2_64.met' file!");
 			return;
 		}
 
@@ -419,7 +421,7 @@ void CAICHSyncTask::Entry()
 				}
 			}
 		} catch (const CEOFException &) {
-			AddDebugLogLineC(logAICHThread, "Hashlist corrupted, truncating file.");
+			AddDebugLogWarningC(logAICHThread, "Hashlist corrupted, truncating file.");
 			file.Close();
 			file.Reopen(CFile::read_write);
 			file.SetLength(nLastVerifiedPos);
@@ -436,7 +438,7 @@ void CAICHSyncTask::Entry()
 				rewriteOk = false;
 			}
 		} catch (const CIOFailureException &e) {
-			AddDebugLogLineC(
+			AddDebugLogErrorC(
 				logAICHThread, "IO failure while reading hashlist (Aborting): " + e.what());
 			if (rewriteOk) {
 				rewriteFile.reset(); // CFile's destructor closes without promoting.
@@ -449,7 +451,7 @@ void CAICHSyncTask::Entry()
 			// Windows cannot replace the live entry while this reader holds it open.
 			file.Close();
 			if (!rewriteFile->Close()) {
-				AddDebugLogLineC(logAICHThread,
+				AddDebugLogWarningC(logAICHThread,
 					"Could not commit pruned known2_64.met; previous file preserved.");
 			} else if (droppedCount > 0) {
 				AddDebugLogLineN(logAICHThread,
@@ -487,14 +489,14 @@ bool CAICHSyncTask::ConvertToKnown2ToKnown264()
 	CFile newfile;
 
 	if (!oldfile.Open(oldfullpath, CFile::read)) {
-		AddDebugLogLineC(logAICHThread, "Failed to open 'known2.met' file.");
+		AddDebugLogErrorC(logAICHThread, "Failed to open 'known2.met' file.");
 
 		// else -> known2.met also doesn't exists, so nothing to convert
 		return false;
 	}
 
 	if (!newfile.Open(newfullpath, CFile::write_excl)) {
-		AddDebugLogLineC(logAICHThread, "Failed to create 'known2_64.met' file.");
+		AddDebugLogErrorC(logAICHThread, "Failed to create 'known2_64.met' file.");
 
 		return false;
 	}
@@ -519,10 +521,10 @@ bool CAICHSyncTask::ConvertToKnown2ToKnown264()
 		}
 		newfile.Flush();
 	} catch (const CEOFException &e) {
-		AddDebugLogLineC(logAICHThread, "Error reading old 'known2.met' file." + e.what());
+		AddDebugLogErrorC(logAICHThread, "Error reading old 'known2.met' file." + e.what());
 		return false;
 	} catch (const CIOFailureException &e) {
-		AddDebugLogLineC(logAICHThread, "IO error while converting 'known2.met' file: " + e.what());
+		AddDebugLogErrorC(logAICHThread, "IO error while converting 'known2.met' file: " + e.what());
 		return false;
 	}
 
@@ -572,9 +574,9 @@ void CVerifyLocalDataTask::PrintReport(
 		return;
 	}
 
-	AddLogLineC(CFormat(_("Verify Local Data (%s): ERRORS FOUND! %s Failed blocks: MD4: %s. %s %s")) %
-		    scope % fullPath % result.EncodedMD4() % (checkedAICH ? "AICH: " : "") %
-		    (checkedAICH ? result.FormatCorruptedAICH() : wxString()));
+	AddLogWarningC(CFormat(_("Verify Local Data (%s): ERRORS FOUND! %s Failed blocks: MD4: %s. %s %s")) %
+		       scope % fullPath % result.EncodedMD4() % (checkedAICH ? "AICH: " : "") %
+		       (checkedAICH ? result.FormatCorruptedAICH() : wxString()));
 }
 
 void CVerifyLocalDataTask::PublishResult(bool checkedAICH)
@@ -608,20 +610,20 @@ void CVerifyLocalDataTask::Entry()
 
 	const wxString notRead = _("Verify Local Data: could not read %s, so it was not checked.");
 	if (!file.Open(fullPath, CFile::read)) {
-		AddLogLineC(CFormat(notRead) % fullPath);
+		AddLogWarningC(CFormat(notRead) % fullPath);
 		return;
 	}
 
 	try {
 		fileLength = file.GetLength();
 	} catch (const CIOFailureException &) {
-		AddLogLineC(CFormat(notRead) % fullPath);
+		AddLogWarningC(CFormat(notRead) % fullPath);
 		return;
 	}
 
 	// A size that differs from the hashed one is a failed check, not a reason to skip it.
 	if (fileLength != fileSize) {
-		AddLogLineC(
+		AddLogWarningC(
 			CFormat(_("Verify Local Data: ERRORS FOUND! %s Size on disk: %u bytes, expected: %u "
 				  "bytes.")) %
 			fullPath % fileLength % fileSize);
@@ -634,9 +636,9 @@ void CVerifyLocalDataTask::Entry()
 		PublishResult(false);
 		return;
 	} else if (fileLength > MAX_FILE_SIZE) {
-		AddLogLineC(CFormat(_("Verify Local Data: %s is larger than aMule supports, so it was not "
-				      "checked.")) %
-			    fullPath);
+		AddLogWarningC(CFormat(_("Verify Local Data: %s is larger than aMule supports, so it was not "
+					 "checked.")) %
+			       fullPath);
 		return;
 	} else if (fileLength == 0) {
 		// Zero-size partfiles should be hashed, but not zero-sized shared-files.
@@ -679,7 +681,7 @@ void CVerifyLocalDataTask::Entry()
 			if (OwnerStillShared())
 				m_owner->SetHashingProgress(part + 1);
 			else {
-				AddLogLineC(
+				AddLogWarningC(
 					CFormat(_("Verify Local Data: %s was removed or changed during the "
 						  "check, which did not finish.")) %
 					fullPath);
@@ -740,9 +742,9 @@ void CVerifyLocalDataTask::Entry()
 		PublishResult(isAICHloaded);
 
 	} catch (const CSafeIOException &e) {
-		AddLogLineC(CFormat(_("Verify Local Data: could not read %s, so the check did not finish: "
-				      "%s")) %
-			    fullPath % e.what());
+		AddLogWarningC(CFormat(_("Verify Local Data: could not read %s, so the check did not finish: "
+					 "%s")) %
+			       fullPath % e.what());
 	}
 	if (OwnerStillShared())
 		m_owner->SetHashingProgress(0);
@@ -793,7 +795,7 @@ void CCompletionTask::Entry()
 	}
 
 	if (m_filename != dstName) {
-		AddLogLineC(
+		AddLogWarningC(
 			CFormat(_("WARNING: The filename '%s' is invalid and has been renamed to '%s'.")) %
 			m_filename % dstName);
 	}
@@ -807,8 +809,9 @@ void CCompletionTask::Entry()
 	}
 
 	if (newName != targetPath.JoinPaths(dstName)) {
-		AddLogLineC(CFormat(_("WARNING: The file '%s' already exists, new file renamed to '%s'.")) %
-			    dstName % newName.GetFullName());
+		AddLogWarningC(
+			CFormat(_("WARNING: The file '%s' already exists, new file renamed to '%s'.")) %
+			dstName % newName.GetFullName());
 	}
 
 	// Move will handle dirs on the same partition, otherwise copy is needed.
@@ -820,7 +823,7 @@ void CCompletionTask::Entry()
 		}
 
 		if (!CPath::RemoveFile(partfilename)) {
-			AddDebugLogLineC(logPartFile,
+			AddDebugLogWarningC(logPartFile,
 				CFormat("WARNING: Could not remove original '%s' after creating backup") %
 					partfilename);
 		}
@@ -832,7 +835,7 @@ void CCompletionTask::Entry()
 
 		if (toRemove.FileExists()) {
 			if (!CPath::RemoveFile(toRemove)) {
-				AddDebugLogLineC(
+				AddDebugLogWarningC(
 					logPartFile, CFormat("WARNING: Failed to delete %s") % toRemove);
 			}
 		}

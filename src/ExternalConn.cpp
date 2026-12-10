@@ -882,7 +882,7 @@ ExternalConn::ExternalConn(amuleIPV4Address addr, wxString *msg)
 		// We must have a valid password, otherwise we will not allow EC connections
 		if (thePrefs::ECPasswordVerifier().IsEmpty()) {
 			*msg += "External connections disabled due to empty password!\n";
-			AddLogLineC(_("External connections disabled due to empty password!"));
+			AddLogErrorC(_("External connections disabled due to empty password!"));
 			return;
 		}
 
@@ -890,7 +890,7 @@ ExternalConn::ExternalConn(amuleIPV4Address addr, wxString *msg)
 			ECSRP::Verifier::Decode(std::string(thePrefs::ECPasswordVerifier().utf8_str()));
 		} catch (const std::exception &) {
 			*msg += "External connections disabled due to invalid ECPasswordVerifier!\n";
-			AddLogLineC(_("External connections disabled due to invalid ECPasswordVerifier!"));
+			AddLogErrorC(_("External connections disabled due to invalid ECPasswordVerifier!"));
 			return;
 		}
 		try {
@@ -899,7 +899,7 @@ ExternalConn::ExternalConn(amuleIPV4Address addr, wxString *msg)
 			const wxString error =
 				_("External connections disabled: could not prepare the EC token verifier.");
 			*msg += error + "\n";
-			AddLogLineC(error);
+			AddLogErrorC(error);
 			return;
 		}
 		// Create the socket
@@ -1051,7 +1051,7 @@ const CECPacket *CECServerSocket::Authenticate(const CECPacket *request)
 	if (thePrefs::ECPasswordVerifier().IsEmpty()) {
 		const wxString error =
 			wxTRANSLATE("External connection refused due to empty password in preferences!");
-		AddLogLineC(wxGetTranslation(error));
+		AddLogWarningC(wxGetTranslation(error));
 
 		m_conn_state = CONN_FAILED;
 		m_srp.Reset();
@@ -4359,7 +4359,8 @@ CECPacket *CECServerSocket::ProcessRequest2(const CECPacket *request)
 		// returned as an EC error: the rest of the preferences applied fine.
 		wxString credentialError;
 		if (!AmuleApiCredentials::ApplyPrefs(credentialError)) {
-			AddLogLineC(CFormat(_("Could not save the amuleapi password: %s")) % credentialError);
+			AddLogErrorC(
+				CFormat(_("Could not save the amuleapi password: %s")) % credentialError);
 		}
 		theApp->glob_prefs->Save();
 		// Remote preference clients (amulegui and the text client) apply
@@ -4377,7 +4378,7 @@ CECPacket *CECServerSocket::ProcessRequest2(const CECPacket *request)
 				thePrefs::SetPort(oldTcpPort);
 				thePrefs::SetUDPPort(oldUdpPort);
 				theApp->glob_prefs->Save();
-				AddLogLineC(networkMessage);
+				AddLogWarningC(networkMessage);
 				portRebindFailed = true;
 			}
 		}

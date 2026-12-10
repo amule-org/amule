@@ -891,7 +891,7 @@ void CSearch::SavePublishSeeds()
 		}
 		s_publishSeedsChanged = false;
 	} catch (const CIOFailureException &e) {
-		AddLogLineC(
+		AddLogErrorC(
 			CFormat(_("Error while saving %s file: %s")) % KadPublishSeeds::FileName % e.what());
 	}
 }
@@ -2088,12 +2088,12 @@ void CSearch::SendFindValue(CContact *contact, bool reaskMore)
 			wxFAIL;
 		}
 	} catch (const CEOFException &err) {
-		AddDebugLogLineC(logKadSearch, "CEOFException in CSearch::SendFindValue: " + err.what());
+		AddDebugLogWarningC(logKadSearch, "CEOFException in CSearch::SendFindValue: " + err.what());
 	} catch (const CInvalidPacket &err) {
-		AddDebugLogLineC(
+		AddDebugLogWarningC(
 			logKadSearch, "CInvalidPacket Exception in CSearch::SendFindValue: " + err.what());
 	} catch (const wxString &e) {
-		AddDebugLogLineC(logKadSearch, "Exception in CSearch::SendFindValue: " + e);
+		AddDebugLogWarningC(logKadSearch, "Exception in CSearch::SendFindValue: " + e);
 	}
 }
 
@@ -2232,13 +2232,13 @@ void CSearch::PreparePacketForTags(CMemFile *bio, CKnownFile *file, uint8_t targ
 			wxFAIL;
 		}
 	} catch (const CEOFException &err) {
-		AddDebugLogLineC(
+		AddDebugLogWarningC(
 			logKadSearch, "CEOFException in CSearch::PreparePacketForTags: " + err.what());
 	} catch (const CInvalidPacket &err) {
-		AddDebugLogLineC(logKadSearch,
+		AddDebugLogWarningC(logKadSearch,
 			"CInvalidPacket Exception in CSearch::PreparePacketForTags: " + err.what());
 	} catch (const wxString &e) {
-		AddDebugLogLineC(logKadSearch, "Exception in CSearch::PreparePacketForTags: " + e);
+		AddDebugLogWarningC(logKadSearch, "Exception in CSearch::PreparePacketForTags: " + e);
 	}
 
 	deleteTagPtrListEntries(&taglist);

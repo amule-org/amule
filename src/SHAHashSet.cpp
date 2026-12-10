@@ -747,7 +747,7 @@ void CAICHHashSet::LoadRootHashCacheLocked()
 		}
 		const uint8 header = file.ReadUInt8();
 		if (header != KNOWN2_MET_VERSION) {
-			AddDebugLogLineC(logSHAHashSet,
+			AddDebugLogWarningC(logSHAHashSet,
 				"AICH cache load: unexpected known2.met version, leaving cache empty");
 			return;
 		}
@@ -762,7 +762,7 @@ void CAICHHashSet::LoadRootHashCacheLocked()
 			if (file.GetPosition() + skipBytes > nFileSize) {
 				// known2.met is truncated past this entry; stop here.
 				// CAICHSyncTask will handle the actual truncation/recovery.
-				AddDebugLogLineC(
+				AddDebugLogWarningC(
 					logSHAHashSet, "AICH cache load: known2.met truncated mid-entry");
 				break;
 			}
@@ -770,7 +770,7 @@ void CAICHHashSet::LoadRootHashCacheLocked()
 			s_rootHashCache.emplace(rootHash, entryOffset);
 		}
 	} catch (const CSafeIOException &e) {
-		AddDebugLogLineC(logSHAHashSet, "IO error walking known2.met for AICH cache: " + e.what());
+		AddDebugLogErrorC(logSHAHashSet, "IO error walking known2.met for AICH cache: " + e.what());
 		// Keep whatever we collected; stay marked loaded so we don't
 		// re-scan on every SaveHashSet call (and risk the same error).
 	}
@@ -809,7 +809,7 @@ bool CAICHHashSet::SaveHashSet()
 
 		CFile file(fullpath, exists ? CFile::read_write : CFile::write);
 		if (!file.IsOpened()) {
-			AddDebugLogLineC(logSHAHashSet, "Failed to save HashSet: opening met file failed!");
+			AddDebugLogErrorC(logSHAHashSet, "Failed to save HashSet: opening met file failed!");
 			return false;
 		}
 
@@ -817,7 +817,7 @@ bool CAICHHashSet::SaveHashSet()
 		if (nExistingSize) {
 			uint8 header = file.ReadUInt8();
 			if (header != KNOWN2_MET_VERSION) {
-				AddDebugLogLineC(
+				AddDebugLogErrorC(
 					logSHAHashSet, "Saving failed: Current file is not a met-file!");
 				return false;
 			}
@@ -845,14 +845,14 @@ bool CAICHHashSet::SaveHashSet()
 		if (!m_pHashTree.WriteLowestLevelHashs(&file, 0, true, true)) {
 			// that's bad... really
 			file.SetLength(nExistingSize);
-			AddDebugLogLineC(
+			AddDebugLogErrorC(
 				logSHAHashSet, "Failed to save HashSet: WriteLowestLevelHashs() failed!");
 			return false;
 		}
 		if (file.GetLength() != nExistingSize + (nHashCount + 1) * HASHSIZE + 4) {
 			// that's even worse
 			file.SetLength(nExistingSize);
-			AddDebugLogLineC(logSHAHashSet,
+			AddDebugLogErrorC(logSHAHashSet,
 				"Failed to save HashSet: Calculated and real size of hashset differ!");
 			return false;
 		}
@@ -860,7 +860,7 @@ bool CAICHHashSet::SaveHashSet()
 			CFormat("Successfully saved eMuleAC Hashset, %u Hashs + 1 Masterhash written") %
 				nHashCount);
 	} catch (const CSafeIOException &e) {
-		AddDebugLogLineC(logSHAHashSet, "IO error while saving AICH HashSet: " + e.what());
+		AddDebugLogErrorC(logSHAHashSet, "IO error while saving AICH HashSet: " + e.what());
 		return false;
 	}
 
@@ -909,7 +909,7 @@ bool CAICHHashSet::LoadHashSet()
 	if (!file.IsOpened()) {
 		if (wxFileExists(fullpath)) {
 			wxString strError("Failed to load " KNOWN2_MET_FILENAME " file");
-			AddDebugLogLineC(logSHAHashSet, strError);
+			AddDebugLogErrorC(logSHAHashSet, strError);
 		}
 		return false;
 	}
@@ -917,7 +917,7 @@ bool CAICHHashSet::LoadHashSet()
 	try {
 		uint8 header = file.ReadUInt8();
 		if (header != KNOWN2_MET_VERSION) {
-			AddDebugLogLineC(logSHAHashSet, "Loading failed: Current file is not a met-file!");
+			AddDebugLogErrorC(logSHAHashSet, "Loading failed: Current file is not a met-file!");
 			return false;
 		}
 
@@ -956,23 +956,23 @@ bool CAICHHashSet::LoadHashSet()
 				}
 				nHashCount = file.ReadUInt32();
 				if (nHashCount != nExpectedCount) {
-					AddDebugLogLineC(logSHAHashSet,
+					AddDebugLogWarningC(logSHAHashSet,
 						"Failed to load HashSet: Available Hashs and expected "
 						"hashcount differ!");
 					return false;
 				}
 				if (!m_pHashTree.LoadLowestLevelHashs(&file)) {
-					AddDebugLogLineC(logSHAHashSet,
+					AddDebugLogWarningC(logSHAHashSet,
 						"Failed to load HashSet: LoadLowestLevelHashs failed!");
 					return false;
 				}
 				if (!ReCalculateHash(false)) {
-					AddDebugLogLineC(logSHAHashSet,
+					AddDebugLogWarningC(logSHAHashSet,
 						"Failed to load HashSet: Calculating loaded hashs failed!");
 					return false;
 				}
 				if (CurrentHash != m_pHashTree.m_Hash) {
-					AddDebugLogLineC(logSHAHashSet,
+					AddDebugLogWarningC(logSHAHashSet,
 						"Failed to load HashSet: Calculated Masterhash differs from "
 						"given Masterhash - hashset corrupt!");
 					return false;
@@ -996,16 +996,16 @@ bool CAICHHashSet::LoadHashSet()
 			}
 			nHashCount = file.ReadUInt32();
 			if (file.GetPosition() + nHashCount * HASHSIZE > nExistingSize) {
-				AddDebugLogLineC(logSHAHashSet,
+				AddDebugLogWarningC(logSHAHashSet,
 					"Saving failed: File contains fewer entries than specified!");
 				return false;
 			}
 			// skip the rest of this hashset
 			file.Seek(nHashCount * HASHSIZE, wxFromCurrent);
 		}
-		AddDebugLogLineC(logSHAHashSet, "Failed to load HashSet: HashSet not found!");
+		AddDebugLogWarningC(logSHAHashSet, "Failed to load HashSet: HashSet not found!");
 	} catch (const CSafeIOException &e) {
-		AddDebugLogLineC(logSHAHashSet, "IO error while loading AICH HashSet: " + e.what());
+		AddDebugLogErrorC(logSHAHashSet, "IO error while loading AICH HashSet: " + e.what());
 	}
 
 	return false;

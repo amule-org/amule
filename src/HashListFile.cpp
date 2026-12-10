@@ -48,14 +48,15 @@ bool CHashListFile::Init()
 	}
 
 	if (!file.Open(fullpath)) {
-		AddLogLineC(CFormat(_("WARNING: %s cannot be opened.")) % m_filename);
+		AddLogWarningC(CFormat(_("WARNING: %s cannot be opened.")) % m_filename);
 		return false;
 	}
 
 	try {
 		uint8 version = file.ReadUInt8();
 		if (version != CANCELEDFILE_VERSION) {
-			AddLogLineC(CFormat(_("WARNING: %s might be corrupted (%i)")) % m_filename % version);
+			AddLogWarningC(
+				CFormat(_("WARNING: %s might be corrupted (%i)")) % m_filename % version);
 			return false;
 		}
 
@@ -75,7 +76,7 @@ bool CHashListFile::Init()
 
 		return true;
 	} catch (const CSafeIOException &e) {
-		AddLogLineC(CFormat(_("IO error while reading %s file: %s")) % m_filename % e.what());
+		AddLogErrorC(CFormat(_("IO error while reading %s file: %s")) % m_filename % e.what());
 	}
 
 	return false;
@@ -97,7 +98,7 @@ void CHashListFile::Save()
 		// Explicit so a buffered write error is caught here, not in the destructor.
 		file.Close();
 	} catch (const CIOFailureException &e) {
-		AddLogLineC(CFormat(_("Error while saving %s file: %s")) % m_filename % e.what());
+		AddLogErrorC(CFormat(_("Error while saving %s file: %s")) % m_filename % e.what());
 	}
 }
 

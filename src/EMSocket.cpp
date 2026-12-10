@@ -561,7 +561,7 @@ SocketSentBytes CEMSocket::Send(
 					// Just to be safe; should not happen. Reaching this point
 					// means something is wrong with the while condition above.
 					wxFAIL;
-					AddDebugLogLineC(logGeneral,
+					AddDebugLogErrorC(logGeneral,
 						"EMSocket: Couldn't get a new packet! There's an error in "
 						"the first while condition in EMSocket::Send()");
 

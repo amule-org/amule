@@ -574,7 +574,7 @@ void CStatistics::Save()
 			s_statsNeedSave = false;
 		} catch (const CIOFailureException &e) {
 			// Leave s_statsNeedSave set so the next tick retries.
-			AddDebugLogLineC(logGeneral, "IO failure while saving statistics: " + e.what());
+			AddDebugLogErrorC(logGeneral, "IO failure while saving statistics: " + e.what());
 		}
 	}
 }

@@ -144,20 +144,18 @@ void CDownloadQueue::LoadMetFiles(const CPath &path, const LoadProgressCb &progr
 			NotifyObservers(EventType(EventType::INSERTED, toadd));
 			Notify_DownloadCtrlAddFile(toadd);
 		} else {
-			wxString msg;
 			if (result) {
-				msg << CFormat("WARNING: Duplicate partfile with hash '%s' found, skipping: "
-					       "%s") %
-						toadd->GetFileHash().Encode() % fileName;
+				AddLogWarningCS(CFormat("WARNING: Duplicate partfile with hash '%s' found, "
+							"skipping: %s") %
+						toadd->GetFileHash().Encode() % fileName);
 			} else {
 				// If result is false, then reading of both the primary and the backup .met
 				// failed
 				AddLogLineN(_("ERROR: Failed to load backup file. Search "
 					      "https://github.com/amule-org/amule/discussions for .part.met "
 					      "recovery solutions."));
-				msg << CFormat("ERROR: Failed to load PartFile '%s'") % fileName;
+				AddLogErrorCS(CFormat("ERROR: Failed to load PartFile '%s'") % fileName);
 			}
-			AddLogLineCS(msg);
 
 			delete toadd;
 		}
@@ -241,11 +239,11 @@ void CDownloadQueue::AddSearchToDownload(CSearchFile *toadd, uint8 category)
 
 	if (toadd->GetFileSize() > OLD_MAX_FILE_SIZE) {
 		if (!PlatformSpecific::CanFSHandleLargeFiles(thePrefs::GetTempDir())) {
-			AddLogLineC(_("Filesystem for Temp directory cannot handle large files."));
+			AddLogWarningC(_("Filesystem for Temp directory cannot handle large files."));
 			return;
 		} else if (!PlatformSpecific::CanFSHandleLargeFiles(
 				   theApp->glob_prefs->GetCatPath(category))) {
-			AddLogLineC(_("Filesystem for Incoming directory cannot handle large files."));
+			AddLogWarningC(_("Filesystem for Incoming directory cannot handle large files."));
 			return;
 		}
 	}
@@ -1535,7 +1533,7 @@ bool CDownloadQueue::AddLink(const wxString &link, uint8 category)
 	if (CMagnetURI::IsMagnet(link)) {
 		uri = CMagnetED2KConverter(link);
 		if (uri.empty()) {
-			AddLogLineC(CFormat(_("Cannot convert magnet link to eD2k: %s")) % link);
+			AddLogWarningC(CFormat(_("Cannot convert magnet link to eD2k: %s")) % link);
 			return false;
 		}
 	}
@@ -1543,7 +1541,7 @@ bool CDownloadQueue::AddLink(const wxString &link, uint8 category)
 	if (uri.Left(7).IsSameAs("ed2k://", false)) {
 		return AddED2KLink(uri, category);
 	} else {
-		AddLogLineC(CFormat(_("Unknown protocol of link: %s")) % link);
+		AddLogWarningC(CFormat(_("Unknown protocol of link: %s")) % link);
 		return false;
 	}
 }
@@ -1582,7 +1580,7 @@ bool CDownloadQueue::AddED2KLink(const wxString &link, uint8 category)
 
 		return AddED2KLink(uri.get(), category);
 	} catch (const wxString &err) {
-		AddLogLineC(CFormat(_("Invalid eD2k link! ERROR: %s")) % err);
+		AddLogErrorC(CFormat(_("Invalid eD2k link! ERROR: %s")) % err);
 	}
 
 	return false;
@@ -1615,11 +1613,11 @@ bool CDownloadQueue::AddED2KLink(const CED2KFileLink *link, uint8 category)
 	} else {
 		if (link->GetSize() > OLD_MAX_FILE_SIZE) {
 			if (!PlatformSpecific::CanFSHandleLargeFiles(thePrefs::GetTempDir())) {
-				AddLogLineC(_("Filesystem for Temp directory cannot handle large files."));
+				AddLogWarningC(_("Filesystem for Temp directory cannot handle large files."));
 				return false;
 			} else if (!PlatformSpecific::CanFSHandleLargeFiles(
 					   theApp->glob_prefs->GetCatPath(category))) {
-				AddLogLineC(
+				AddLogWarningC(
 					_("Filesystem for Incoming directory cannot handle large files."));
 				return false;
 			}

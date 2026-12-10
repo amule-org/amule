@@ -357,7 +357,7 @@ static void CustomizeCurlRequest(wxWebRequest &request)
 wxWebRequest CreateSharedWebRequest(wxEvtHandler *handler, const wxString &url)
 {
 	if (!IsHttpUrl(url)) {
-		AddLogLineC(
+		AddLogWarningC(
 			CFormat(_("Refusing to download %s: only http and https URLs are supported.")) % url);
 		return wxWebRequest();
 	}
@@ -415,8 +415,8 @@ void CHttpSizeGuard::OnTimer(wxTimerEvent &WXUNUSED(evt))
 
 static void LogDownloadTooLarge(const wxString &url, wxFileOffset limit)
 {
-	AddLogLineC(CFormat(_("HTTP download of %s stopped: it is larger than %u MiB.")) %
-		    DownloadUrlForLog(url) % (unsigned)(limit / (1024 * 1024)));
+	AddLogWarningC(CFormat(_("HTTP download of %s stopped: it is larger than %u MiB.")) %
+		       DownloadUrlForLog(url) % (unsigned)(limit / (1024 * 1024)));
 }
 
 CHTTPDownloadThread::CHTTPDownloadThread(const wxString &url,
@@ -463,7 +463,7 @@ CHTTPDownloadThread::CHTTPDownloadThread(const wxString &url,
 	AddDebugLogLineN(logHTTP, CFormat("HTTP download started: %s") % DownloadUrlForLog(m_url));
 
 	if (m_url.IsEmpty()) {
-		AddLogLineC(_("The URL to download can't be empty"));
+		AddLogWarningC(_("The URL to download can't be empty"));
 		FinishAndDestroy(HTTP_Error);
 		return;
 	}
@@ -473,7 +473,7 @@ CHTTPDownloadThread::CHTTPDownloadThread(const wxString &url,
 	// Failed fires, but not the cleanup-time pthread_join on libcurl's threaded resolver.
 	m_request = CreateSharedWebRequest(this, m_url);
 	if (!m_request.IsOk()) {
-		AddLogLineC(CFormat(_("Failed to create HTTP request for %s")) % DownloadUrlForLog(m_url));
+		AddLogWarningC(CFormat(_("Failed to create HTTP request for %s")) % DownloadUrlForLog(m_url));
 		FinishAndDestroy(HTTP_Error);
 		return;
 	}
@@ -564,8 +564,8 @@ void CHTTPDownloadThread::OnStateEvent(wxWebRequestEvent &evt)
 			// back to copy + delete.
 			const wxString wxTmp = response.GetDataFile();
 			if (wxTmp.IsEmpty() || !wxFileExists(wxTmp)) {
-				AddLogLineC(CFormat(_("HTTP download: empty response body for %s")) %
-					    DownloadUrlForLog(m_url));
+				AddLogWarningC(CFormat(_("HTTP download: empty response body for %s")) %
+					       DownloadUrlForLog(m_url));
 				FinishAndDestroy(HTTP_Error);
 				break;
 			}
@@ -577,7 +577,7 @@ void CHTTPDownloadThread::OnStateEvent(wxWebRequestEvent &evt)
 				moved = wxCopyFile(wxTmp, m_tempfile) && wxRemoveFile(wxTmp);
 			}
 			if (!moved) {
-				AddLogLineC(CFormat(_("Could not move downloaded file to %s")) % m_tempfile);
+				AddLogErrorC(CFormat(_("Could not move downloaded file to %s")) % m_tempfile);
 				FinishAndDestroy(HTTP_Error);
 				break;
 			}
@@ -586,8 +586,8 @@ void CHTTPDownloadThread::OnStateEvent(wxWebRequestEvent &evt)
 			thePrefs::SetLastHTTPDownloadURL(m_file_id, m_url);
 			FinishAndDestroy(HTTP_Success);
 		} else {
-			AddLogLineC(CFormat(_("The URL %s returned: %i")) % DownloadUrlForLog(m_url) %
-				    m_response);
+			AddLogWarningC(CFormat(_("The URL %s returned: %i")) % DownloadUrlForLog(m_url) %
+				       m_response);
 			FinishAndDestroy(HTTP_Error);
 		}
 		break;
@@ -595,8 +595,8 @@ void CHTTPDownloadThread::OnStateEvent(wxWebRequestEvent &evt)
 
 	// Keep the backend reason while hiding request and redirect URL credentials.
 	case wxWebRequest::State_Failed: {
-		AddLogLineC(CFormat(_("HTTP download failed for %s: %s")) % DownloadUrlForLog(m_url) %
-			    DownloadErrorForLog(evt.GetErrorDescription()));
+		AddLogWarningC(CFormat(_("HTTP download failed for %s: %s")) % DownloadUrlForLog(m_url) %
+			       DownloadErrorForLog(evt.GetErrorDescription()));
 		FinishAndDestroy(HTTP_Error);
 		break;
 	}
@@ -610,7 +610,7 @@ void CHTTPDownloadThread::OnStateEvent(wxWebRequestEvent &evt)
 	case wxWebRequest::State_Unauthorized:
 		// We have no credentials to provide interactively; treat as
 		// a failure so the dispatcher reports an error to the user.
-		AddLogLineC(CFormat(_("HTTP 401 Unauthorized for %s")) % DownloadUrlForLog(m_url));
+		AddLogWarningC(CFormat(_("HTTP 401 Unauthorized for %s")) % DownloadUrlForLog(m_url));
 		m_request.Cancel();
 		FinishAndDestroy(HTTP_Error);
 		break;

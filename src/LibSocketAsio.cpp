@@ -469,7 +469,7 @@ template <typename Handle> static bool SetBoundInterface(Handle native, const wx
 		AddDebugLogLineF(logAsio, CFormat("Bind-to-interface: bound socket to '%s'") % ifname);
 		return true;
 	} else if (!s_bindFailing.exchange(true)) {
-		AddLogLineC(
+		AddLogWarningC(
 			CFormat(notFound ? _("WARNING: network interface '%s' is gone - traffic is no "
 					     "longer bound to it and may leave via the default route.")
 					 : _("WARNING: could not bind to network interface '%s' - traffic "
@@ -1000,7 +1000,8 @@ public:
 			// Socket is usually still closed when this is called
 			m_socket->open(boost::asio::ip::tcp::v4(), ec);
 			if (ec) {
-				AddDebugLogLineC(logAsio, CFormat("Can't open socket : %s") % ec.message());
+				AddDebugLogWarningC(
+					logAsio, CFormat("Can't open socket : %s") % ec.message());
 			}
 		}
 		// We are using random (OS-defined) local ports. To set a constant output port, first
@@ -1010,7 +1011,7 @@ public:
 		endpoint.port(0);
 		m_socket->bind(endpoint, ec);
 		if (ec) {
-			AddDebugLogLineC(logAsio,
+			AddDebugLogWarningC(logAsio,
 				CFormat("Can't bind socket to local endpoint %s : %s") % local.IPAddress() %
 					ec.message());
 		} else {
@@ -1923,7 +1924,7 @@ public:
 				CFormat("CAsioSocketServerImpl bind to %s %d") % m_address.IPAddress() %
 					m_address.Service());
 		} catch (const system_error &err) {
-			AddDebugLogLineC(logAsio,
+			AddDebugLogErrorC(logAsio,
 				CFormat("CAsioSocketServerImpl bind to %s %d failed - %s") %
 					m_address.IPAddress() % m_address.Service() % err.code().message());
 		}
@@ -2069,7 +2070,7 @@ private:
 		} catch (const system_error &err) {
 			error_code ignored;
 			close(ignored);
-			AddDebugLogLineC(logAsio,
+			AddDebugLogWarningC(logAsio,
 				CFormat("CAsioSocketServerImpl could not open the IPv6 listener on [%s]:%d, "
 					"falling back to IPv4 - %s") %
 					plan.address.to_string() % m_address.Service() %
@@ -2100,7 +2101,7 @@ private:
 			return;
 		}
 		if (error) {
-			AddDebugLogLineC(logAsio, CFormat("Error in HandleAccept: %s") % error.message());
+			AddDebugLogWarningC(logAsio, CFormat("Error in HandleAccept: %s") % error.message());
 		} else {
 			if (m_currentSocket->UpdateIP()) {
 				AddDebugLogLineN(logAsio,
@@ -2804,7 +2805,7 @@ private:
 			m_socket->close(ignored);
 			delete m_socket;
 			m_socket = nullptr;
-			AddDebugLogLineC(logAsio,
+			AddDebugLogWarningC(logAsio,
 				CFormat("UDP socket could not open the IPv6 bind on [%s], falling back to "
 					"IPv4 - %s") %
 					plan.address.to_string() % err.code().message());
@@ -2849,8 +2850,8 @@ private:
 					m_address.Service());
 			StartBackgroundRead();
 		} catch (const system_error &err) {
-			AddLogLineC(CFormat(_("Error creating UDP socket %s %d : %s")) %
-				    m_address.IPAddress() % m_address.Service() % err.code().message());
+			AddLogErrorC(CFormat(_("Error creating UDP socket %s %d : %s")) %
+				     m_address.IPAddress() % m_address.Service() % err.code().message());
 			m_socket = NULL;
 			m_boundIPv6 = false;
 			m_OK = false;

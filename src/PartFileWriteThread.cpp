@@ -196,7 +196,7 @@ void *CPartFileWriteThread::Entry()
 				// than charging an empty buffer until the main thread harvests it.
 				pBuffer->writeCredit.reset();
 			} catch (const CIOFailureException &e) {
-				AddDebugLogLineC(logPartFile,
+				AddDebugLogErrorC(logPartFile,
 					CFormat("Write thread: I/O failure on '%s' at offset %llu (%u "
 						"bytes): %s") %
 						it->pFile->GetFileName() % pBuffer->start % lenData %

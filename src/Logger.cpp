@@ -117,7 +117,8 @@ void CLogger::AddLogLine(const wxString &DEBUG_ONLY(file),
 	DebugType type,
 	const wxString &str,
 	bool toStdout,
-	bool toGUI)
+	bool toGUI,
+	LogLevel level)
 {
 #ifdef __DEBUG__
 	wxString msg(str);
@@ -158,9 +159,9 @@ void CLogger::AddLogLine(const wxString &DEBUG_ONLY(file),
 	}
 #endif
 
-	// Legacy C means status-bar visibility, not severity. Preserve it as INFO
-	// until call sites are explicitly classified; ordinary debug traces are DEBUG.
-	Log(type != logStandard && !critical ? LogLevel::Debug : LogLevel::Info,
+	// C means status-bar visibility, not severity: the caller picks the level.
+	// Ordinary debug traces are DEBUG.
+	Log(type != logStandard && !critical ? LogLevel::Debug : level,
 		category,
 		msg,
 		critical,
@@ -188,10 +189,23 @@ void CLogger::Log(const CLogRecord &record, bool toStatusBar, bool toStdout, boo
 	}
 }
 
-void CLogger::AddLogLine(
-	const wxString &file, int line, bool critical, DebugType type, const std::ostringstream &msg)
+void CLogger::AddLogLine(const wxString &file,
+	int line,
+	bool critical,
+	DebugType type,
+	const std::ostringstream &msg,
+	bool toStdout,
+	bool toGUI,
+	LogLevel level)
 {
-	AddLogLine(file, line, critical, type, wxString(char2unicode(msg.str().c_str())));
+	AddLogLine(file,
+		line,
+		critical,
+		type,
+		wxString(char2unicode(msg.str().c_str())),
+		toStdout,
+		toGUI,
+		level);
 }
 
 const CDebugCategory &CLogger::GetDebugCategory(int index)

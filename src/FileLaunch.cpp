@@ -54,7 +54,7 @@ namespace
 // second option to fall through to.
 void Fail(const wxString &message, wxWindow *parent, bool reportModally)
 {
-	AddLogLineC(message);
+	AddLogErrorC(message);
 	if (reportModally && parent != nullptr) {
 		wxMessageBox(message, _("File preview"), wxOK | wxICON_EXCLAMATION, parent);
 	}
@@ -217,7 +217,7 @@ void OpenDirectory(const CPath &directory)
 	const CPath local = LocalDirectory(directory);
 	// Rechecked: the folder may have gone since the menu was built.
 	if (!CanOpenDirectory(directory) || !OpenWithDesktop(local)) {
-		AddLogLineC(
+		AddLogErrorC(
 			CFormat(_("ERROR: Failed to show '%s' in the file manager.")) % local.GetPrintable());
 	}
 }
@@ -249,8 +249,8 @@ void Open(CKnownFile *file, wxWindow *parent)
 {
 	CPath path;
 	if (!ResolvePath(file, path) || !path.FileExists()) {
-		AddLogLineC(CFormat(_("Cannot open '%s': the file is not present on this computer.")) %
-			    (file != nullptr ? file->GetFileName().GetPrintable() : wxString()));
+		AddLogWarningC(CFormat(_("Cannot open '%s': the file is not present on this computer.")) %
+			       (file != nullptr ? file->GetFileName().GetPrintable() : wxString()));
 		return;
 	}
 
@@ -291,8 +291,8 @@ void Open(CKnownFile *file, wxWindow *parent)
 	}
 
 	if (!OpenWithDesktop(path)) {
-		AddLogLineC(CFormat(_("ERROR: Failed to open '%s' with the default application.")) %
-			    path.GetPrintable());
+		AddLogErrorC(CFormat(_("ERROR: Failed to open '%s' with the default application.")) %
+			     path.GetPrintable());
 	}
 }
 
@@ -305,7 +305,7 @@ void Reveal(const CKnownFile *file, wxWindow *WXUNUSED(parent))
 	if (!CanReveal(file)) {
 		// Gone between the menu being built and this click, or never eligible.
 		// Open's equivalent path logs, so this one does too.
-		AddLogLineC(
+		AddLogErrorC(
 			CFormat(_("ERROR: Failed to show '%s' in the file manager.")) % path.GetPrintable());
 		return;
 	}
@@ -348,7 +348,7 @@ void Reveal(const CKnownFile *file, wxWindow *WXUNUSED(parent))
 	if (!ok) {
 		// Quiet beyond the log: the user is looking at the window that did not
 		// appear, so a modal adds nothing.
-		AddLogLineC(
+		AddLogErrorC(
 			CFormat(_("ERROR: Failed to show '%s' in the file manager.")) % path.GetPrintable());
 	}
 }

@@ -100,7 +100,7 @@ bool InstallDesktopFile(
 {
 	wxTextFile in(sourceDesktop);
 	if (!in.Open()) {
-		AddDebugLogLineC(logGeneral, wxT("AppImageIntegration: failed to open ") + sourceDesktop);
+		AddDebugLogWarningC(logGeneral, wxT("AppImageIntegration: failed to open ") + sourceDesktop);
 		return false;
 	}
 
@@ -109,7 +109,7 @@ bool InstallDesktopFile(
 		out.Open();
 		out.Clear();
 	} else if (!out.Create()) {
-		AddDebugLogLineC(logGeneral, wxT("AppImageIntegration: failed to create ") + destDesktop);
+		AddDebugLogWarningC(logGeneral, wxT("AppImageIntegration: failed to create ") + destDesktop);
 		return false;
 	}
 
@@ -141,7 +141,7 @@ bool InstallIcons(const wxString &appdir, const wxString &userIconsDir)
 {
 	const wxString sourceHicolor = appdir + wxT("/usr/share/icons/hicolor");
 	if (!wxDirExists(sourceHicolor)) {
-		AddDebugLogLineC(
+		AddDebugLogWarningC(
 			logGeneral, wxT("AppImageIntegration: hicolor tree missing at ") + sourceHicolor);
 		return false;
 	}
@@ -154,7 +154,7 @@ bool InstallIcons(const wxString &appdir, const wxString &userIconsDir)
 	wxDir::GetAllFiles(
 		sourceHicolor, &found, wxT("application-x-emule-collection.*"), wxDIR_FILES | wxDIR_DIRS);
 	if (found.IsEmpty()) {
-		AddDebugLogLineC(
+		AddDebugLogWarningC(
 			logGeneral, wxT("AppImageIntegration: no aMule icons under ") + sourceHicolor);
 		return false;
 	}
@@ -173,7 +173,7 @@ bool InstallIcons(const wxString &appdir, const wxString &userIconsDir)
 		if (wxCopyFile(src, dest, true)) {
 			anyOk = true;
 		} else {
-			AddDebugLogLineC(logGeneral,
+			AddDebugLogWarningC(logGeneral,
 				wxT("AppImageIntegration: copy failed: ") + src + wxT(" -> ") + dest);
 		}
 	}
@@ -188,7 +188,8 @@ bool InstallMimePackage(const wxString &appdir, const wxString &userMimePackages
 {
 	const wxString source = appdir + wxT("/usr/share/mime/packages/org.amule.aMule.xml");
 	if (!wxFileExists(source)) {
-		AddDebugLogLineC(logGeneral, wxT("AppImageIntegration: mime package missing at ") + source);
+		AddDebugLogWarningC(
+			logGeneral, wxT("AppImageIntegration: mime package missing at ") + source);
 		return false;
 	}
 
@@ -199,7 +200,7 @@ bool InstallMimePackage(const wxString &appdir, const wxString &userMimePackages
 
 	const wxString dest = destPath.GetFullPath();
 	if (!wxCopyFile(source, dest, true)) {
-		AddDebugLogLineC(
+		AddDebugLogWarningC(
 			logGeneral, wxT("AppImageIntegration: copy failed: ") + source + wxT(" -> ") + dest);
 		return false;
 	}
@@ -311,7 +312,7 @@ int InstallCommandSymlinks(const wxString &appdir, const wxString &appimagePath)
 {
 	const wxString binDir = GetUserBinDir();
 	if (!wxDirExists(binDir) && !wxFileName::Mkdir(binDir, 0755, wxPATH_MKDIR_FULL)) {
-		AddDebugLogLineC(logGeneral, wxT("AppImageIntegration: failed to create ") + binDir);
+		AddDebugLogWarningC(logGeneral, wxT("AppImageIntegration: failed to create ") + binDir);
 		return 0;
 	}
 
@@ -324,7 +325,7 @@ int InstallCommandSymlinks(const wxString &appdir, const wxString &appimagePath)
 		}
 		const wxString linkPath = binDir + wxT("/") + name;
 		if (wxFileExists(linkPath) && !IsSymlink(linkPath)) {
-			AddDebugLogLineC(logGeneral,
+			AddDebugLogWarningC(logGeneral,
 				wxT("AppImageIntegration: not clobbering existing non-symlink ") + linkPath);
 			continue;
 		}
@@ -335,7 +336,7 @@ int InstallCommandSymlinks(const wxString &appdir, const wxString &appimagePath)
 			    (const char *)linkPath.mb_str(wxConvUTF8)) == 0) {
 			++created;
 		} else {
-			AddDebugLogLineC(
+			AddDebugLogWarningC(
 				logGeneral, wxT("AppImageIntegration: symlink failed for ") + linkPath);
 		}
 	}
@@ -414,7 +415,7 @@ void PromptAndInstall(wxWindow *parent)
 		const wxString msg =
 			_("Cannot install desktop integration: the APPDIR environment variable is not set. "
 			  "This usually means the AppImage was launched in a non-standard way.");
-		AddLogLineC(msg);
+		AddLogErrorC(msg);
 		wxMessageBox(msg, _("aMule integration failed"), wxOK | wxICON_ERROR, parent);
 		return;
 	}
@@ -427,7 +428,7 @@ void PromptAndInstall(wxWindow *parent)
 			wxString::Format(_("Cannot install desktop integration: failed to create %s. Check "
 					   "that your home directory is writable."),
 				userAppsDir);
-		AddLogLineC(msg);
+		AddLogErrorC(msg);
 		wxMessageBox(msg, _("aMule integration failed"), wxOK | wxICON_ERROR, parent);
 		return;
 	}
@@ -445,7 +446,7 @@ void PromptAndInstall(wxWindow *parent)
 		const wxString msg = wxString::Format(_("Cannot install desktop integration: failed to write "
 							"%s. Check that your home directory is writable."),
 			destAmuleDesktop);
-		AddLogLineC(msg);
+		AddLogErrorC(msg);
 		wxMessageBox(msg, _("aMule integration failed"), wxOK | wxICON_ERROR, parent);
 		return;
 	}
@@ -459,7 +460,7 @@ void PromptAndInstall(wxWindow *parent)
 	if (wxFileExists(guiSource) && wxFileExists(guiSymlink)) {
 		const wxString destGuiDesktop = userAppsDir + wxT("/org.amule.aMule.gui.desktop");
 		if (!InstallDesktopFile(guiSymlink, guiSource, destGuiDesktop)) {
-			AddDebugLogLineC(logGeneral,
+			AddDebugLogWarningC(logGeneral,
 				wxT("AppImageIntegration: failed to install amulegui .desktop; "
 				    "amulegui menu entry and scheme-handler association will not "
 				    "work until re-integrated"));

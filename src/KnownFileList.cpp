@@ -95,14 +95,14 @@ bool CKnownFileList::Init(const LoadProgressCb &progressCb)
 	}
 
 	if (!file.Open(fullpath)) {
-		AddLogLineC(CFormat(_("WARNING: %s cannot be opened.")) % m_filename);
+		AddLogWarningC(CFormat(_("WARNING: %s cannot be opened.")) % m_filename);
 		return false;
 	}
 
 	try {
 		uint8 version = file.ReadUInt8();
 		if ((version != MET_HEADER) && (version != MET_HEADER_WITH_LARGEFILES)) {
-			AddLogLineC(_("WARNING: Known file list corrupted, contains invalid header."));
+			AddLogWarningC(_("WARNING: Known file list corrupted, contains invalid header."));
 			return false;
 		}
 
@@ -129,7 +129,7 @@ bool CKnownFileList::Init(const LoadProgressCb &progressCb)
 					CFormat("Known file read: %s") % record->GetFileName());
 				Append(record.release());
 			} else {
-				AddLogLineC(
+				AddLogWarningC(
 					_("Failed to load entry in known file list, file may be corrupt"));
 			}
 			if (progressCb && (i % kProgressEvery) == 0) {
@@ -142,10 +142,10 @@ bool CKnownFileList::Init(const LoadProgressCb &progressCb)
 		return true;
 	} catch (const CInvalidPacket &e) {
 		ReleaseIndex();
-		AddLogLineC(_("Invalid entry in known file list, file may be corrupt: ") + e.what());
+		AddLogWarningC(_("Invalid entry in known file list, file may be corrupt: ") + e.what());
 	} catch (const CSafeIOException &e) {
 		ReleaseIndex();
-		AddLogLineC(CFormat(_("IO error while reading %s file: %s")) % m_filename % e.what());
+		AddLogErrorC(CFormat(_("IO error while reading %s file: %s")) % m_filename % e.what());
 	}
 
 	return false;
@@ -221,7 +221,7 @@ void CKnownFileList::Save()
 			throw CIOFailureException("Cannot commit saved known files");
 		}
 	} catch (const CIOFailureException &e) {
-		AddLogLineC(CFormat(_("Error while saving %s file: %s")) % m_filename % e.what());
+		AddLogErrorC(CFormat(_("Error while saving %s file: %s")) % m_filename % e.what());
 		return;
 	}
 	AddDebugLogLineN(logKnownFiles, CFormat("finished saving %s") % m_filename);
@@ -523,7 +523,7 @@ bool CKnownFileList::Append(CKnownFile *Record, bool afterHashing)
 	if (Record->GetFileSize() > 0) {
 		// sanity check if the number of part hashes is correct here
 		if (Record->GetHashCount() != Record->GetED2KPartHashCount()) {
-			AddDebugLogLineC(logKnownFiles,
+			AddDebugLogWarningC(logKnownFiles,
 				CFormat("%s with size %d should have %d part hashes, but only %d are "
 					"available") %
 					Record->GetFileName().GetPrintable() % Record->GetFileSize() %
@@ -599,7 +599,7 @@ bool CKnownFileList::Append(CKnownFile *Record, bool afterHashing)
 					f.Reset();
 					if (!Record->LoadFromFile(&f)) {
 						// this also shouldn't happen
-						AddDebugLogLineC(logKnownFiles,
+						AddDebugLogWarningC(logKnownFiles,
 							CFormat("error copying known file: existing: %s %d "
 								"%d %d  Record: %s %d %d %d") %
 								existing->GetFileName().GetPrintable() %

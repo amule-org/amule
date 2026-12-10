@@ -302,24 +302,24 @@ static BOOL CtrlHandler(DWORD fdwCtrlType)
 int CamuleDaemonApp::OnRun()
 {
 	if (!thePrefs::AcceptExternalConnections()) {
-		AddLogLineCS(_(
+		AddLogErrorCS(_(
 			"ERROR: aMule daemon cannot be used when external connections are disabled. "
 			"To enable External Connections, use either a normal aMule, run amuled once with "
 			"the option --set-ec-pass-stdin or set the key \"AcceptExternalConnections\" to 1 in "
 			"the file ~/.aMule/amule.conf"));
 		return 0;
 	} else if (!thePrefs::ECPasswordLoadError().IsEmpty()) {
-		AddLogLineCS(thePrefs::ECPasswordLoadError());
+		AddLogErrorCS(thePrefs::ECPasswordLoadError());
 		return 1;
 	} else if (thePrefs::ECPasswordVerifier().IsEmpty()) {
-		AddLogLineCS(
+		AddLogErrorCS(
 			_("ERROR: An EC password is required. Run amuled --set-ec-pass-stdin to set it."));
 		return 0;
 	}
 	try {
 		ECSRP::Verifier::Decode(std::string(thePrefs::ECPasswordVerifier().utf8_str()));
 	} catch (const std::exception &) {
-		AddLogLineCS(_(
+		AddLogErrorCS(_(
 			"ERROR: Invalid ECPasswordVerifier in amule.conf. Run amuled --set-ec-pass-stdin to "
 			"set a new EC password."));
 		return 1;
@@ -428,10 +428,12 @@ int CamuleDaemonApp::OnExit()
 
 int CamuleDaemonApp::ShowAlert(wxString msg, wxString title, int flags)
 {
-	if (flags | wxICON_ERROR) {
+	if (flags & wxICON_ERROR) {
 		title = CFormat(_("ERROR: %s")) % title;
+		AddLogErrorCS(title + " " + msg);
+	} else {
+		AddLogLineCS(title + " " + msg);
 	}
-	AddLogLineCS(title + " " + msg);
 
 	return 0; // That's neither yes nor no, ok, cancel
 }

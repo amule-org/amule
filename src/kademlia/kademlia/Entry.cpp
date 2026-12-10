@@ -940,7 +940,7 @@ void CKeyEntry::ReadPublishTrackingDataFromFile(
 			uint16_t storedIdx = data->ReadUInt16();
 			if (storedIdx != CKadAICHHashList::INVALID_INDEX) {
 				if (storedIdx >= loadedHashes.size()) {
-					AddDebugLogLineC(logKadEntryTracking,
+					AddDebugLogWarningC(logKadEntryTracking,
 						"CKeyEntry::ReadPublishTrackingDataFromFile - out of range "
 						"AICH hash index while loading keywords");
 				} else {

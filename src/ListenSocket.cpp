@@ -62,7 +62,7 @@ CListenSocket::CListenSocket(amuleIPV4Address &addr, const CProxyData *ProxyData
 
 		AddLogLineNS(_("ListenSocket: Ok."));
 	} else {
-		AddLogLineCS(_("ERROR: Could not listen to TCP port."));
+		AddLogErrorCS(_("ERROR: Could not listen to TCP port."));
 	}
 }
 
