@@ -291,8 +291,8 @@ CellToolTip ClientNameCellToolTip(
 		tip.lines.back().tintIcon = true;
 	}
 	if (cell.highCredits) {
-		/* TRANSLATORS: the upload credit a peer has earned by sending us data. */
 		add(images.GetBundle(Client_CreditsYellow_Smiley),
+			/* TRANSLATORS: the upload credit a peer has earned by sending us data. */
 			_("Credits"),
 			_("Moves up faster in our upload queue"));
 	}
