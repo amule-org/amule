@@ -1556,14 +1556,15 @@ void CDownloadQueue::AddLinks(const wxArrayString &links, uint8 category)
 			++failed;
 		}
 	}
-	if (failed > 0) {
-		theApp->ShowAlert(CFormat(wxPLURAL("Could not add %u link (see log for details).",
-					  "Could not add %u links (see log for details).",
-					  failed)) %
-					  failed,
-			_("ERROR"),
-			wxOK | wxICON_ERROR);
+	if (failed == 0) {
+		return;
 	}
+	const wxString msg = CFormat(wxPLURAL("Could not add %u link (see log for details).",
+				     "Could not add %u links (see log for details).",
+				     failed)) %
+			     failed;
+	// Called from the core tick by the ED2KLinks poll.
+	theApp->ShowAlertLater(msg, _("ERROR"), wxOK | wxICON_ERROR);
 }
 
 bool CDownloadQueue::AddED2KLink(const wxString &link, uint8 category)

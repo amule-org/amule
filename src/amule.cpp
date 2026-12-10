@@ -2390,6 +2390,15 @@ void CamuleApp::Localize_mule()
 	}
 }
 
+void CamuleApp::ShowAlertLater(const wxString &msg, const wxString &title, int flags)
+{
+#ifdef AMULE_DAEMON
+	ShowAlert(msg, title, flags);
+#else
+	CallAfter([this, msg, title, flags] { ShowAlert(msg, title, flags); });
+#endif
+}
+
 // Displays information related to important changes in aMule.
 // Is called when the user runs a new version of aMule
 void CamuleApp::Trigger_New_version(wxString new_version)

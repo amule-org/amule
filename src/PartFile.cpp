@@ -1176,7 +1176,8 @@ bool CPartFile::HandleMetSaveResult(const CPartMetGen &gen, const CPartMetSaveRe
 		AddLogLineCS(_("IO failure while saving partfile: ") + result.detail);
 		break;
 	case CPartMetSaveResult::ZeroLength:
-		theApp->ShowAlert(
+		// Reached from the core tick (FlushBuffer).
+		theApp->ShowAlertLater(
 			CFormat(_("Wrote 0/unknown bytes to '%s' -- preserving existing .part.met.")) %
 				m_fullname.AppendExt(".tmp"),
 			_("Message"),

@@ -403,6 +403,9 @@ public:
 	virtual void RestoreSearchTabs() {}
 
 	virtual int ShowAlert(wxString msg, wxString title, int flags) = 0;
+	/// For alerts raised in the core tick, which skips nested ticks: a modal there stops the
+	/// core until it is closed. The GUI shows it once the tick returns; amuled logs it at once.
+	void ShowAlertLater(const wxString &msg, const wxString &title, int flags);
 
 	bool IsRunning() const { return (m_app_state == APP_STATE_RUNNING); }
 	// Called where a client, server or friend is removed. EC connections cache the last

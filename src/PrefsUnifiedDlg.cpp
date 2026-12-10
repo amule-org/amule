@@ -2933,7 +2933,7 @@ void PrefsUnifiedDlg::NotifyIP2CountryUpdateFailedIfOpen(const wxString &msg)
 	// meantime: the user has already moved on, and an unparented popup with no obvious
 	// trigger would be more confusing than the log line they can find under Network -> Log.
 	if (s_activeInstance) {
-		wxMessageBox(msg, _("IP2Country update failed"), wxICON_WARNING | wxOK, s_activeInstance);
+		theApp->ShowAlert(msg, _("IP2Country update failed"), wxICON_WARNING | wxOK);
 	}
 }
 
