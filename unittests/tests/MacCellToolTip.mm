@@ -34,13 +34,19 @@ wxString AskCellToolTip(wxWindow *list)
 	if (![delegate respondsToSelector:@selector(outlineView:toolTipForCell:rect:tableColumn:item:mouseLocation:)]) {
 		return "no per-cell tooltips";
 	}
+	// Cocoa passes the row's item, which the delegate ignores: it answers for the row under
+	// the pointer, and the test puts the pointer on the first row.
+	id item = [view numberOfRows] > 0 ? [view itemAtRow:0] : nil;
+	if (item == nil) {
+		return "no row to ask about";
+	}
 	NSCell *cell = [[[NSCell alloc] init] autorelease];
 	NSRect rect = NSZeroRect;
 	NSString *tip = [delegate outlineView:view
 				toolTipForCell:cell
 					  rect:&rect
 				   tableColumn:[[view tableColumns] firstObject]
-					  item:nil
+					  item:item
 				 mouseLocation:NSZeroPoint];
 	return tip == nil ? wxString() : wxString::FromUTF8([tip UTF8String]);
 }
