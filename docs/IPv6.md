@@ -20,9 +20,8 @@ too, as TCP does. With no advertised IPv6 a datagram goes plain from the system'
 obfuscation is required: then a reask or a reply to one that cannot be obfuscated is not sent, for
 IPv4 peers too. A destination we could not key (unique-local, link-local, documentation or scoped)
 is not sent to. No datagram goes to an IPv6 peer while a proxy is in use, since the proxy carries
-IPv4 only. Kad, uTP,
-QUIC and the NAT-T frames stay on IPv4. The server UDP socket stays on IPv4, since ed2k servers are
-IPv4 only.
+IPv4 only. Kad, uTP, QUIC and the NAT-T frames stay on IPv4. The server UDP socket stays on IPv4,
+since ed2k servers are IPv4 only.
 
 With `1`, aMule also dials native IPv6 peers. That includes Kad sources that are firewalled on
 IPv4 and publish an IPv6 address (eMuleAI's `ip6` tag), when we are firewalled too.

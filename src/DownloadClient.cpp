@@ -1471,8 +1471,9 @@ void CUpDownClient::UDPReaskForDownload()
 			GetUDPPort(),
 			WantsStreamObfuscation() ? GetUserHash().GetHash() : nullptr,
 			thePrefs::IsClientCryptLayerRequired());
+		// Also when refused, so it is not rebuilt every tick until the TCP ask clears it.
+		m_bUDPPending = true;
 		if (queued) {
-			m_bUDPPending = true;
 			RecordPacedRequest();
 			theStats::AddUpOverheadFileRequest(responseSize);
 		}
