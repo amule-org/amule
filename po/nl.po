@@ -8,12 +8,15 @@
 # Frank van der Loo <f.vanderloo@gmail.com>, 2008 - 2021.
 # Marcel Pol <marcel@timelord.nl>, 2022
 # Watchman89 <watchman89@users.noreply.hosted.weblate.org>, 2026.
+# mirkin-pixel <mirkin-pixel@users.noreply.hosted.weblate.org>, 2026.
+# Ronald Wolf <user-45538@users.noreply.hosted.weblate.org>, 2026.
+# Peter Leenders <hunting_peet@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-09 03:02+0000\n"
+"PO-Revision-Date: 2026-12-10 12:28+0000\n"
 "Last-Translator: Watchman89 <watchman89@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Dutch <https://hosted.weblate.org/projects/amule/amule-application/nl/>\n"
 "Language: nl\n"
@@ -1377,9 +1380,9 @@ msgid "The remote core sent inconsistent data for \"%s\" (part status %d, expect
 msgstr "De externe kern stuurde inconsistente gegevens voor \"%s\" (deel status %d, verwacht %d). De bestandslijst laat mogelijk de verkeerdeinformatie zien; herverbindt om die te legen."
 
 #: src/amule-remote-gui.cpp src/BaseClient.cpp src/ClientDetailDialog.cpp
-#: src/DataToText.cpp src/DownloadListCtrl.cpp src/ExternalConn.cpp
-#: src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp src/HTTPDownload.cpp
-#: src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
+#: src/ClientNameCellDrawing.cpp src/DataToText.cpp src/DownloadListCtrl.cpp
+#: src/ExternalConn.cpp src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp
+#: src/HTTPDownload.cpp src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
 #: src/ServerListCtrl.cpp src/Statistics.cpp
 msgid "Unknown"
 msgstr "Onbekend"
@@ -1701,7 +1704,8 @@ msgstr "%.1f KiB/s"
 msgid "Name"
 msgstr "Naam"
 
-#: src/ClientHistoryListCtrl.cpp src/ClientsListCtrl.cpp
+#: src/ClientHistoryListCtrl.cpp src/ClientNameCellDrawing.cpp
+#: src/ClientsListCtrl.cpp
 msgid "Software"
 msgstr "Software"
 
@@ -1752,6 +1756,19 @@ msgstr "DL/UP modifier"
 msgid "Online now"
 msgstr "Nu online"
 
+#: src/ClientNameCellDrawing.cpp src/GenericClientListCtrl.cpp
+msgid "Asked for another file"
+msgstr "Al om een ander bestand gevraagd"
+
+#: src/ClientNameCellDrawing.cpp src/DownloadListCtrl.cpp src/muuli_wdr.cpp
+#: src/PartFile.cpp src/SearchListCtrl.cpp
+msgid "Status"
+msgstr "Status"
+
+#: src/ClientNameCellDrawing.cpp
+msgid "On your friend list"
+msgstr "Op uw vriendelijst"
+
 #: src/ClientNameCellDrawing.cpp src/ClientRef.cpp
 msgid "Verified - OK"
 msgstr "Gecontroleerd - OK"
@@ -1776,6 +1793,10 @@ msgstr "Credits"
 #: src/ClientNameCellDrawing.cpp
 msgid "Moves up faster in our upload queue"
 msgstr "Gaat sneller naar voren in onze uploadwachtrij"
+
+#: src/ClientNameCellDrawing.cpp
+msgid "Country"
+msgstr "Land"
 
 #: src/ClientNameCellDrawing.cpp
 msgid "Does not support the eMule extended protocol"
@@ -2100,9 +2121,8 @@ msgid "Search Result"
 msgstr "Zoekresultaat"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "a direct IPv6 connection"
-msgstr "een directe verbinding"
+msgstr "een directe IPv6 verbinding"
 
 #: src/DataToText.cpp
 msgid "a direct connection"
@@ -2258,11 +2278,11 @@ msgstr "Uit: Alleen IPv4"
 
 #: src/DataToText.cpp
 msgid "Off: a proxy is in use"
-msgstr ""
+msgstr "Uit: een proxy is in gebruik"
 
 #: src/DataToText.cpp
 msgid "Off: the listener does not accept IPv6"
-msgstr ""
+msgstr "Uit: de luisteraar accepteert geen IPv6"
 
 #: src/DataToText.cpp
 msgid "No global IPv6 address"
@@ -2270,7 +2290,7 @@ msgstr "Geen globaal IPv6-adres"
 
 #: src/DataToText.cpp
 msgid "Not advertised: set to Never"
-msgstr ""
+msgstr "Niet geadverteerd: ingesteld op Nooit"
 
 #: src/DataToText.cpp
 msgid "Not advertised: peers see us from another prefix"
@@ -2278,31 +2298,31 @@ msgstr ""
 
 #: src/DataToText.cpp
 msgid "Not advertised: the server could not reach this address"
-msgstr ""
+msgstr "Niet geadverteerd: de server kon dit adres niet bereiken"
 
 #: src/DataToText.cpp
 msgid "Advertised: verified by the server"
-msgstr ""
+msgstr "Geadverteerd: geverifieerd door de server"
 
 #: src/DataToText.cpp
 msgid "Advertised: verified by an incoming connection"
-msgstr ""
+msgstr "Geadverteerd: geverifieerd door een inkomende verbinding"
 
 #: src/DataToText.cpp
 msgid "Waiting for the server's probe"
-msgstr ""
+msgstr "Wachten op de peiling van de server"
 
 #: src/DataToText.cpp
 msgid "Not advertised: not verified yet"
-msgstr ""
+msgstr "Niet geadverteerd: nog niet geverifieerd"
 
 #: src/DataToText.cpp
 msgid "Advertised (Always), but the server could not reach it"
-msgstr ""
+msgstr "Geadverteerd (Altijd), maar de server kon het niet bereiken"
 
 #: src/DataToText.cpp
 msgid "Advertised: set to Always"
-msgstr ""
+msgstr "Geadverteerd: ingesteld op Altijd"
 
 #: src/DirectoryTreeCtrl.cpp
 msgid "This directory is part of a recursive share. To remove it, un-share or modify the recursive share root above it."
@@ -2347,11 +2367,6 @@ msgstr "Bronnen"
 #: src/SharedFilesCtrl.cpp
 msgid "Priority"
 msgstr "Prioriteit"
-
-#: src/DownloadListCtrl.cpp src/muuli_wdr.cpp src/PartFile.cpp
-#: src/SearchListCtrl.cpp
-msgid "Status"
-msgstr "Status"
 
 #: src/DownloadListCtrl.cpp
 msgid "Time Remaining"
@@ -3641,10 +3656,6 @@ msgstr "Kleurenlegenda"
 #, c-format
 msgid "On Queue: %u (%i)"
 msgstr "In wachtrij: %u (%i)"
-
-#: src/GenericClientListCtrl.cpp
-msgid "Asked for another file"
-msgstr "Al om een ander bestand gevraagd"
 
 #: src/GenericClientListCtrl.cpp
 msgid "Waiting for upload slot"
@@ -7667,11 +7678,19 @@ msgid ""
 "\n"
 "Downloads can get slower, most of all with a LowID. Turn it on?"
 msgstr ""
+"Met deze optie verbind aMule alleen met peert en servers die protocolobfuscatie ondersteunen. U verliest:\n"
+"\n"
+"- elke peer die niet kan obfusceren in beide richtingen;\n"
+"- bronnen waarvan aMule de obfuscatieondersteuning niet kan leren, zoals bronnen gevonden op andere servers;\n"
+"- servers die geen obfuscatie ondersteunen;\n"
+"- als uw TCP- en UDP-poorten beide zijn gefirewalled: alleen peers met NAT-traversal kunnen u via Dad over IPv4 bereiken, en geen enkele kan dat als deze aMule geen NAT-transversal heeft;\n"
+"- NAT-traversal met peers en servers die niet kunnen obfusceren.\n"
+"\n"
+"Downloads kunnen langzamer gaan, vooral met een LowID. Wilt u dit inschakelen?"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Accept only obfuscated connections?"
-msgstr "Accepteer alleen geobfusceerde verbindingen"
+msgstr "Accepteer alleen geobfusceerde verbindingen?"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Temporary files"
@@ -7943,9 +7962,8 @@ msgid "Load into search form"
 msgstr "Laad naar de zoekopdracht vanuit"
 
 #: src/SearchDlg.cpp
-#, fuzzy
 msgid "Repeat search"
-msgstr "Voer een zoekopdracht uit."
+msgstr "Herhaald zoeken"
 
 #: src/SearchDlg.cpp
 msgid "Search warning"

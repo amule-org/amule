@@ -11,7 +11,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-09 03:02+0000\n"
+"PO-Revision-Date: 2026-12-10 11:12+0000\n"
 "Last-Translator: mslr8 <hosted.weblate.org.poncho089@passmail.net>\n"
 "Language-Team: Czech <https://hosted.weblate.org/projects/amule/amule-application/cs/>\n"
 "Language: cs\n"
@@ -1377,9 +1377,9 @@ msgid "The remote core sent inconsistent data for \"%s\" (part status %d, expect
 msgstr "Vzdálené jádro odeslalo nekonzistentní data pro \"%s\" (částečný stav %d, očekáváno %d). Seznam souborů může zobrazovat nesprávné informace; opět se připojte pro vyčištění."
 
 #: src/amule-remote-gui.cpp src/BaseClient.cpp src/ClientDetailDialog.cpp
-#: src/DataToText.cpp src/DownloadListCtrl.cpp src/ExternalConn.cpp
-#: src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp src/HTTPDownload.cpp
-#: src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
+#: src/ClientNameCellDrawing.cpp src/DataToText.cpp src/DownloadListCtrl.cpp
+#: src/ExternalConn.cpp src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp
+#: src/HTTPDownload.cpp src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
 #: src/ServerListCtrl.cpp src/Statistics.cpp
 msgid "Unknown"
 msgstr "Neznámý"
@@ -1709,7 +1709,8 @@ msgstr "%.1f KiB/s"
 msgid "Name"
 msgstr "Název"
 
-#: src/ClientHistoryListCtrl.cpp src/ClientsListCtrl.cpp
+#: src/ClientHistoryListCtrl.cpp src/ClientNameCellDrawing.cpp
+#: src/ClientsListCtrl.cpp
 msgid "Software"
 msgstr "Software"
 
@@ -1760,6 +1761,20 @@ msgstr "DL/UP modifikátor"
 msgid "Online now"
 msgstr "Nyní online"
 
+#: src/ClientNameCellDrawing.cpp src/GenericClientListCtrl.cpp
+msgid "Asked for another file"
+msgstr "Vyžádán jiný soubor"
+
+#: src/ClientNameCellDrawing.cpp src/DownloadListCtrl.cpp src/muuli_wdr.cpp
+#: src/PartFile.cpp src/SearchListCtrl.cpp
+msgid "Status"
+msgstr "Stav"
+
+#: src/ClientNameCellDrawing.cpp
+#, fuzzy
+msgid "On your friend list"
+msgstr "Přidat %u klienta do seznamu kamarádů?"
+
 #: src/ClientNameCellDrawing.cpp src/ClientRef.cpp
 msgid "Verified - OK"
 msgstr "Ověřeno - v pořádku"
@@ -1784,6 +1799,11 @@ msgstr "Kredity"
 #: src/ClientNameCellDrawing.cpp
 msgid "Moves up faster in our upload queue"
 msgstr "Posouvá se rychleji v naší frontě odesílání"
+
+#: src/ClientNameCellDrawing.cpp
+#, fuzzy
+msgid "Country"
+msgstr "IP2Country"
 
 #: src/ClientNameCellDrawing.cpp
 msgid "Does not support the eMule extended protocol"
@@ -2356,11 +2376,6 @@ msgstr "Zdroje"
 #: src/SharedFilesCtrl.cpp
 msgid "Priority"
 msgstr "Priorita"
-
-#: src/DownloadListCtrl.cpp src/muuli_wdr.cpp src/PartFile.cpp
-#: src/SearchListCtrl.cpp
-msgid "Status"
-msgstr "Stav"
 
 #: src/DownloadListCtrl.cpp
 msgid "Time Remaining"
@@ -3651,10 +3666,6 @@ msgstr "Barevná legenda"
 #, c-format
 msgid "On Queue: %u (%i)"
 msgstr "Ve frontě: %u (%i)"
-
-#: src/GenericClientListCtrl.cpp
-msgid "Asked for another file"
-msgstr "Vyžádán jiný soubor"
 
 #: src/GenericClientListCtrl.cpp
 msgid "Waiting for upload slot"
@@ -7981,9 +7992,8 @@ msgid "Load into search form"
 msgstr "Načíst do vyhledávacího formuláře"
 
 #: src/SearchDlg.cpp
-#, fuzzy
 msgid "Repeat search"
-msgstr "Spustit vyhledávání."
+msgstr "Opakovat hledání"
 
 #: src/SearchDlg.cpp
 msgid "Search warning"

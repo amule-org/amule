@@ -1386,9 +1386,9 @@ msgid "The remote core sent inconsistent data for \"%s\" (part status %d, expect
 msgstr "Удалённое ядро отправило противоречивые данные для «%s» (статус части %d, ожидалось %d). Список файлов может отображать неверную информацию; переподключитесь для очистки."
 
 #: src/amule-remote-gui.cpp src/BaseClient.cpp src/ClientDetailDialog.cpp
-#: src/DataToText.cpp src/DownloadListCtrl.cpp src/ExternalConn.cpp
-#: src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp src/HTTPDownload.cpp
-#: src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
+#: src/ClientNameCellDrawing.cpp src/DataToText.cpp src/DownloadListCtrl.cpp
+#: src/ExternalConn.cpp src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp
+#: src/HTTPDownload.cpp src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
 #: src/ServerListCtrl.cpp src/Statistics.cpp
 msgid "Unknown"
 msgstr "Неизвестно"
@@ -1718,7 +1718,8 @@ msgstr "%.1f КиБ/с"
 msgid "Name"
 msgstr "Имя"
 
-#: src/ClientHistoryListCtrl.cpp src/ClientsListCtrl.cpp
+#: src/ClientHistoryListCtrl.cpp src/ClientNameCellDrawing.cpp
+#: src/ClientsListCtrl.cpp
 msgid "Software"
 msgstr "ПО"
 
@@ -1771,6 +1772,20 @@ msgstr "Баланс приёма/отдачи"
 msgid "Online now"
 msgstr "Сейчас в сети"
 
+#: src/ClientNameCellDrawing.cpp src/GenericClientListCtrl.cpp
+msgid "Asked for another file"
+msgstr "Запрошен другой файл"
+
+#: src/ClientNameCellDrawing.cpp src/DownloadListCtrl.cpp src/muuli_wdr.cpp
+#: src/PartFile.cpp src/SearchListCtrl.cpp
+msgid "Status"
+msgstr "Статус"
+
+#: src/ClientNameCellDrawing.cpp
+#, fuzzy
+msgid "On your friend list"
+msgstr "Добавить %u клиента в список друзей?"
+
 #: src/ClientNameCellDrawing.cpp src/ClientRef.cpp
 msgid "Verified - OK"
 msgstr "Проверено — хорошо"
@@ -1795,6 +1810,11 @@ msgstr "Кредиты"
 #: src/ClientNameCellDrawing.cpp
 msgid "Moves up faster in our upload queue"
 msgstr "Быстрее продвигается вверх в нашей очереди загрузки"
+
+#: src/ClientNameCellDrawing.cpp
+#, fuzzy
+msgid "Country"
+msgstr "Страна по IP"
 
 #: src/ClientNameCellDrawing.cpp
 msgid "Does not support the eMule extended protocol"
@@ -2369,11 +2389,6 @@ msgstr "Источники"
 #: src/SharedFilesCtrl.cpp
 msgid "Priority"
 msgstr "Приоритет"
-
-#: src/DownloadListCtrl.cpp src/muuli_wdr.cpp src/PartFile.cpp
-#: src/SearchListCtrl.cpp
-msgid "Status"
-msgstr "Статус"
 
 #: src/DownloadListCtrl.cpp
 msgid "Time Remaining"
@@ -3665,10 +3680,6 @@ msgstr "Легенда цветов"
 #, c-format
 msgid "On Queue: %u (%i)"
 msgstr "В очереди: %u (%i)"
-
-#: src/GenericClientListCtrl.cpp
-msgid "Asked for another file"
-msgstr "Запрошен другой файл"
 
 #: src/GenericClientListCtrl.cpp
 msgid "Waiting for upload slot"
