@@ -59,6 +59,17 @@ CNetworkAddress Addr(const wxString &text)
 	return it->second;
 }
 
+// The start of a host's IPv4 and IPv6 addresses.
+wxString IPv4Prefix(char name)
+{
+	return name == 'D' ? "198.51.100." : "203.0.113.";
+}
+
+wxString IPv6Prefix(char name)
+{
+	return wxString::Format("2001:4860:%x:", name);
+}
+
 // One host's addresses. A change bumps the IPv4 lease or the IPv6 prefix.
 struct Host
 {
@@ -69,19 +80,16 @@ struct Host
 	int lease = 0;
 	int prefix = 0;
 
-	CNetworkAddress IPv4() const
-	{
-		return Addr(wxString::Format("%s.%d", name == 'D' ? "198.51.100" : "203.0.113", 10 + lease));
-	}
+	CNetworkAddress IPv4() const { return Addr(IPv4Prefix(name) + wxString::Format("%d", 10 + lease)); }
 	CNetworkAddress Advertised() const
 	{
-		return advertises ? Addr(wxString::Format("2001:4860:%x:%x::a", name, prefix))
+		return advertises ? Addr(IPv6Prefix(name) + wxString::Format("%x::a", prefix))
 				  : CNetworkAddress::Absent();
 	}
 	// The source the system picks when nothing pins one: a temporary address.
 	CNetworkAddress Temporary() const
 	{
-		return hasIPv6 ? Addr(wxString::Format("2001:4860:%x:%x::7e", name, prefix))
+		return hasIPv6 ? Addr(IPv6Prefix(name) + wxString::Format("%x::7e", prefix))
 			       : CNetworkAddress::Absent();
 	}
 	// The IPv6 a connection or datagram of ours leaves from (OutboundIPv6Source()).
@@ -259,8 +267,19 @@ wxString Name(const World &w, const CNetworkAddress &address)
 		}
 	}
 	const wxString text = address.ToWxString();
-	const char owner = text.StartsWith("198.51.100.") || text.StartsWith("2001:4860:44:") ? 'D' : 'U';
+	const char owner = text.StartsWith(IPv4Prefix('D')) || text.StartsWith(IPv6Prefix('D')) ? 'D' : 'U';
 	return wxString::Format("an old %c%s", owner, address.IsIPv6() ? "6" : "4");
+}
+
+const char *RouteKind(bool buddy, const UdpReaskPlan &plan)
+{
+	if (buddy) {
+		return "through the buddy";
+	}
+	if (plan.toAlias) {
+		return "direct to the alias";
+	}
+	return plan.target.Unmapped().IsIPv4() ? "direct to an IPv4" : "direct to an IPv6 identity";
 }
 
 struct Finding
@@ -275,7 +294,9 @@ struct Finding
 TEST(UdpReaskModel, NoReaskLeavesFromAnAddressTheUploaderCannotKnow)
 {
 	std::map<std::string, Finding> findings;
-	long checked = 0;
+	long states = 0;
+	// Reasks sent from our address on the last hello and matched, by route: each route must occur.
+	std::map<std::string, long> matched;
 	std::vector<Step> history;
 
 	const auto check = [&](const Setup &setup, const World &w) {
@@ -297,7 +318,7 @@ TEST(UdpReaskModel, NoReaskLeavesFromAnAddressTheUploaderCannotKnow)
 		const bool throughBuddy =
 			w.u.lowId && setup.buddy && MayReaskThroughBuddy(facts.connect, facts.alias);
 		const bool buddy = ReasksThroughBuddy(plan, throughBuddy);
-		++checked;
+		++states;
 
 		CNetworkAddress source;
 		const char *route = nullptr;
@@ -332,6 +353,9 @@ TEST(UdpReaskModel, NoReaskLeavesFromAnAddressTheUploaderCannotKnow)
 				   !MatchUdpSource(source, w.uKnowsD->user, w.uKnowsD->alias).IsPresent()) {
 				broken = "from the last hello's address, not matched";
 			} else {
+				if (helloFamily) {
+					++matched[RouteKind(buddy, plan)];
+				}
 				return;
 			}
 		}
@@ -433,8 +457,14 @@ TEST(UdpReaskModel, NoReaskLeavesFromAnAddressTheUploaderCannotKnow)
 			entry.second.count,
 			entry.second.history);
 	}
-	ASSERT_TRUE(checked > 0);
+	for (const char *route : { "direct to an IPv4",
+		     "direct to an IPv6 identity",
+		     "direct to the alias",
+		     "through the buddy" }) {
+		ASSERT_TRUE_M(matched[route] > 0,
+			wxString("No reask from our address on the last hello was matched ") + route);
+	}
 	ASSERT_TRUE_M(findings.empty(),
-		wxString::Format("%zu kinds of broken reask, out of %ld checked:", findings.size(), checked) +
+		wxString::Format("%zu kinds of broken reask, out of %ld states:", findings.size(), states) +
 			report);
 }

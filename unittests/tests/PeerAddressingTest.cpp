@@ -44,6 +44,7 @@
 #include <CanonicalPeerIndex.h>
 #include <libs/common/Format.h>
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -1580,6 +1581,68 @@ TEST(PeerAddressing, ADirectReaskNeedsATarget)
 	ASSERT_FALSE(PlanUdpReask(facts).direct);
 }
 
+namespace
+{
+// Each broken reask rule, with how often and the first case that broke it.
+using BrokenRules = std::map<std::string, std::pair<int, wxString>>;
+
+void CheckReaskRules(const UdpReaskFacts &facts,
+	bool hasBuddy,
+	const std::function<wxString()> &describe,
+	BrokenRules &broken)
+{
+	const UdpReaskPlan plan = PlanUdpReask(facts);
+	const bool buddy =
+		ReasksThroughBuddy(plan, hasBuddy && MayReaskThroughBuddy(facts.connect, facts.alias));
+	const auto rule = [&](bool kept, const char *name) {
+		if (!kept && broken[name].first++ == 0) {
+			broken[name].second = describe();
+		}
+	};
+
+	// The direct reask that is due, before the check of its source.
+	CNetworkAddress due;
+	if (facts.canReaskDirect && !facts.firewalled) {
+		due = UdpReaskTarget(facts.connect,
+			facts.alias,
+			HasReaskFamilyChoice(
+				facts.alias, facts.lowId || facts.hello.overIPv6, facts.haveLocalIPv6),
+			facts.preferIPv4);
+	} else if (facts.canReaskDirect && CanKeyEd2kUdpOnIPv6(facts.advertised)) {
+		if (CanKeyEd2kUdpOnIPv6(facts.alias)) {
+			due = facts.alias;
+		} else if (CanKeyEd2kUdpOnIPv6(facts.connect.Unmapped())) {
+			due = facts.connect.Unmapped();
+		}
+	}
+	const bool dueIPv6 = !due.Unmapped().IsIPv4();
+	const bool toIPv6 = plan.direct && !plan.target.Unmapped().IsIPv4();
+
+	rule(due.IsAbsent() || plan.direct || plan.stale, "a due reask goes or is skipped");
+	rule(!plan.direct || plan.target == due, "a direct reask goes to the due target");
+	rule(!plan.stale ||
+			IsStaleReaskSource(facts.hello, dueIPv6, dueIPv6 ? facts.advertised : facts.ownIPv4),
+		"skipped only from a stale source");
+	rule(!plan.direct ||
+			!IsStaleReaskSource(facts.hello, toIPv6, toIPv6 ? facts.advertised : facts.ownIPv4),
+		"no direct reask from a stale source");
+	rule(!plan.stale || (!plan.direct && plan.target.IsAbsent()), "skipped: no direct reask");
+	rule(!(facts.firewalled && plan.direct && !toIPv6), "firewalled: no direct reask to an IPv4");
+	rule(!(facts.firewalled && plan.direct) || CanKeyEd2kUdpOnIPv6(plan.target),
+		"firewalled: a direct target we can key");
+	rule(!plan.direct || plan.target.IsPresent(), "direct: a target");
+	rule(plan.toAlias == (plan.target.IsPresent() && plan.target == facts.alias),
+		"toAlias: the target is the alias");
+	rule(!plan.hadFamilyChoice || (!facts.firewalled && (facts.lowId || facts.hello.overIPv6) &&
+					      facts.haveLocalIPv6 && IsIndexable(facts.alias)),
+		"family choice: not firewalled, LowID or last met over IPv6, local IPv6, alias");
+	rule(!buddy || !IsStaleReaskSource(facts.hello, false, facts.ownIPv4),
+		"no buddy reask from a stale IPv4");
+	rule(!buddy || (!IsIndexable(facts.alias) && !facts.connect.Unmapped().IsIPv6()),
+		"buddy: not a source known over IPv6");
+}
+} // namespace
+
 // Every combination of the reask inputs, against the rules the plan and the buddy decision keep.
 // Every broken rule is counted, with its first case, before the test fails.
 TEST(PeerAddressing, EveryReaskPlanKeepsTheReaskRules)
@@ -1606,122 +1669,39 @@ TEST(PeerAddressing, EveryReaskPlanKeepsTheReaskRules)
 		OwnAddressAtHello(true, true, ipv4, advertised[1], aliases[1]),
 		OwnAddressAtHello(true, true, ipv4, CNetworkAddress::FromString("2001:4860::9"), aliases[1]),
 		OwnAddressAtHello(true, false, ipv4, advertised[1], absent) };
-	std::map<std::string, std::pair<int, wxString>> broken;
-	int cases = 0;
-	for (const CNetworkAddress &connect : connects) {
-		for (const CNetworkAddress &alias : aliases) {
-			for (const CNetworkAddress &own : advertised) {
-				for (const CNetworkAddress &ownIPv4 : ownIPv4s) {
-					for (size_t h = 0; h < sizeof(hellos) / sizeof(hellos[0]); ++h) {
-						for (int bits = 0; bits < 64; ++bits) {
-							UdpReaskFacts facts;
-							facts.connect = connect;
-							facts.alias = alias;
-							facts.advertised = own;
-							facts.ownIPv4 = ownIPv4;
-							facts.hello = hellos[h];
-							facts.lowId = (bits & 1) != 0;
-							facts.haveLocalIPv6 = (bits & 2) != 0;
-							facts.preferIPv4 = (bits & 4) != 0;
-							facts.firewalled = (bits & 8) != 0;
-							const bool hasBuddy = (bits & 16) != 0;
-							facts.canReaskDirect = (bits & 32) != 0;
-							const UdpReaskPlan plan = PlanUdpReask(facts);
-							const bool throughBuddy =
-								hasBuddy &&
-								MayReaskThroughBuddy(connect, alias);
-							const bool skipped =
-								SkipsStaleReask(plan, throughBuddy);
-							const bool buddy =
-								ReasksThroughBuddy(plan, throughBuddy);
-							++cases;
-							const auto rule = [&](bool kept, const char *name) {
-								if (!kept) {
-									auto &entry = broken[name];
-									if (entry.first++ == 0) {
-										entry.second = wxString::Format(
-											"connect %s, alias "
-											"%s, advertised %s, "
-											"own IPv4 %s, hello "
-											"%zu, flags %d",
-											connect.ToWxString(),
-											alias.ToWxString(),
-											own.ToWxString(),
-											ownIPv4.ToWxString(),
-											h,
-											bits);
-									}
-								}
-							};
-							const bool toIPv6 = plan.direct &&
-									    !plan.target.Unmapped().IsIPv4();
-
-							rule(!(facts.firewalled && plan.direct && !toIPv6),
-								"firewalled: no direct reask to an IPv4");
-							rule(!(facts.firewalled && plan.direct) ||
-									CanKeyEd2kUdpOnIPv6(plan.target),
-								"firewalled: a direct target we can key");
-							rule(!plan.direct || plan.target.IsPresent(),
-								"direct: a target");
-							rule(facts.canReaskDirect || !plan.direct,
-								"direct: only with the source's UDP port and "
-								"no TCP connection");
-							rule(plan.toAlias == (plan.target.IsPresent() &&
-										     plan.target == alias),
-								"toAlias: the target is the alias");
-							rule(!plan.hadFamilyChoice ||
-									(!facts.firewalled &&
-										(facts.lowId ||
-											facts.hello
-												.overIPv6) &&
-										facts.haveLocalIPv6 &&
-										IsIndexable(alias)),
-								"family choice: not firewalled, LowID or "
-								"last met over IPv6, "
-								"local IPv6, alias");
-							if (!facts.firewalled && plan.direct) {
-								const bool choice = HasReaskFamilyChoice(
-									alias,
-									facts.lowId || facts.hello.overIPv6,
-									facts.haveLocalIPv6);
-								rule(choice == plan.hadFamilyChoice &&
-										plan.target ==
-											UdpReaskTarget(
-												connect,
-												alias,
-												choice,
-												facts.preferIPv4),
-									"not firewalled: "
-									"HasReaskFamilyChoice() and "
-									"UdpReaskTarget()");
-							}
-							rule(!plan.direct || !IsStaleReaskSource(facts.hello,
-										     toIPv6,
-										     toIPv6 ? own : ownIPv4),
-								"no direct reask from a stale address");
-							rule(!plan.stale || (!plan.direct &&
-										    plan.target.IsAbsent()),
-								"stale: no direct reask");
-							rule(!buddy || !IsStaleReaskSource(
-									       facts.hello, false, ownIPv4),
-								"no buddy reask from a stale IPv4");
-							rule(!(buddy && skipped) &&
-									!(plan.direct && (buddy || skipped)),
-								"one route: direct, through the buddy, "
-								"skipped, or none");
-							rule(!buddy || (!plan.direct && hasBuddy &&
-									       MayReaskThroughBuddy(
-										       connect, alias)),
-								"buddy: not direct, a buddy, "
-								"MayReaskThroughBuddy()");
-							rule(!buddy || (!IsIndexable(alias) &&
-									       !connect.Unmapped().IsIPv6()),
-								"buddy: not a source known over IPv6");
-						}
-					}
-				}
-			}
-		}
+	constexpr int kFlags = 64;
+	const int cases = 5 * 3 * 3 * 2 * 6 * kFlags;
+	BrokenRules broken;
+	for (int n = 0; n < cases; ++n) {
+		int rest = n;
+		const int bits = rest % kFlags;
+		rest /= kFlags;
+		const int helloIndex = rest % 6;
+		rest /= 6;
+		UdpReaskFacts facts;
+		facts.ownIPv4 = ownIPv4s[rest % 2];
+		rest /= 2;
+		facts.advertised = advertised[rest % 3];
+		rest /= 3;
+		facts.alias = aliases[rest % 3];
+		facts.connect = connects[rest / 3];
+		facts.hello = hellos[helloIndex];
+		facts.lowId = (bits & 1) != 0;
+		facts.haveLocalIPv6 = (bits & 2) != 0;
+		facts.preferIPv4 = (bits & 4) != 0;
+		facts.firewalled = (bits & 8) != 0;
+		facts.canReaskDirect = (bits & 32) != 0;
+		const auto describe = [&] {
+			return wxString::Format(
+				"connect %s, alias %s, advertised %s, IPv4 %s, hello %d, flags %d",
+				facts.connect.ToWxString(),
+				facts.alias.ToWxString(),
+				facts.advertised.ToWxString(),
+				facts.ownIPv4.ToWxString(),
+				helloIndex,
+				bits);
+		};
+		CheckReaskRules(facts, (bits & 16) != 0, describe, broken);
 	}
 	ASSERT_EQUALS(34560, cases);
 	wxString report;
