@@ -15,12 +15,14 @@
 # Francisco José Juan Quintanilla <frnjjq@users.noreply.hosted.weblate.org>, 2026.
 # San Vi <sanvi684@users.noreply.hosted.weblate.org>, 2026.
 # Martín Müller <slack0@users.noreply.hosted.weblate.org>, 2026.
+# Jose Manuel <joselp@users.noreply.hosted.weblate.org>, 2026.
+# apemay <apemay@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-11-29 19:37+0000\n"
+"PO-Revision-Date: 2026-12-11 20:36+0000\n"
 "Last-Translator: Francisco José Juan Quintanilla <frnjjq@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Spanish <https://hosted.weblate.org/projects/amule/amule-application/es/>\n"
 "Language: es\n"
@@ -28,7 +30,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 "X-Language: es_ES\n"
 "X-Poedit-SourceCharset: utf-8\n"
 
@@ -569,7 +571,7 @@ msgstr "amuleapi se reiniciará en %u segundos."
 #: src/amule.cpp
 #, c-format
 msgid "Could not bind ports to %s: \"Bind local address to IP\" takes an IPv4 address only. Listening on all IPv4 addresses, without IPv6."
-msgstr ""
+msgstr "No se pudieron vincular los puertos a %s: «Vincular la dirección local a la IP» solo admite una dirección IPv4. Escuchando en todas las direcciones IPv4, sin IPv6."
 
 #: src/amule.cpp
 #, c-format
@@ -604,7 +606,7 @@ msgstr ""
 #: src/amule.cpp
 #, c-format
 msgid "IPv6 is off: \"Bind local address to IP\" is set to %s. Clear it, or use \"Bind to network interface\" instead, to use IPv6."
-msgstr ""
+msgstr "IPv6 está desactivado: la opción \"Vincular dirección local a IP\" está configurada cómo %s. Desmarca esta opción o utiliza en su lugar \"Vincular a interfaz de red\" para utilizar IPv6."
 
 #: src/amule.cpp
 msgid "The P2P TCP port conflicts with the External Connections port. No sockets were changed.\n"
@@ -1772,9 +1774,8 @@ msgid "Status"
 msgstr "Estado"
 
 #: src/ClientNameCellDrawing.cpp
-#, fuzzy
 msgid "On your friend list"
-msgstr "¿Añadir %u cliente a la lista de amigos?"
+msgstr "En tu lista de amigos"
 
 #: src/ClientNameCellDrawing.cpp src/ClientRef.cpp
 msgid "Verified - OK"
@@ -1802,9 +1803,8 @@ msgid "Moves up faster in our upload queue"
 msgstr "Avanza más rápido en nuestra cola de subida"
 
 #: src/ClientNameCellDrawing.cpp
-#, fuzzy
 msgid "Country"
-msgstr "IP2Country"
+msgstr "País"
 
 #: src/ClientNameCellDrawing.cpp
 msgid "Does not support the eMule extended protocol"
@@ -2161,13 +2161,12 @@ msgid "a server hole punch"
 msgstr "una perforación de NAT a través del servidor"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "a NAT callback"
-msgstr "una devolución de llamada directa"
+msgstr "una devolución de llamada NAT"
 
 #: src/DataToText.cpp
 msgid "a direct NAT-T request"
-msgstr ""
+msgstr "una solicitud NAT-T directa"
 
 #: src/DataToText.cpp
 #, c-format
@@ -2213,9 +2212,8 @@ msgid "Server hole punch"
 msgstr "Perforación de NAT a través del servidor"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "NAT callback"
-msgstr "Devolución de llamada del servidor"
+msgstr "Devolución de llamada NAT"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
@@ -2230,9 +2228,8 @@ msgid "Answered direct UDP callback"
 msgstr "Devolución de llamada UDP directa respondida"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Answered NAT callback"
-msgstr "Devolución de llamada del servidor respondida"
+msgstr "Devolución de llamada NAT respondida"
 
 #: src/DataToText.cpp
 msgid "Kad buddy rendezvous"
@@ -2284,58 +2281,56 @@ msgid "Unknown or bad tempfile format."
 msgstr "Formato de archivo temporal incorrecto o desconocido."
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Off: IPv4 only"
-msgstr "Solo IPv4"
+msgstr "Desactivado: Sólo IPv4"
 
 #: src/DataToText.cpp
 msgid "Off: a proxy is in use"
-msgstr ""
+msgstr "Desactivado: Un proxy está en uso"
 
 #: src/DataToText.cpp
 msgid "Off: the listener does not accept IPv6"
-msgstr ""
+msgstr "Desactivado: El oyente no acepta IPv6"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "No global IPv6 address"
-msgstr "Dirección IP:"
+msgstr "Sin dirección IPv6 global"
 
 #: src/DataToText.cpp
 msgid "Not advertised: set to Never"
-msgstr ""
+msgstr "No anunciado: establecido en «Nunca»"
 
 #: src/DataToText.cpp
 msgid "Not advertised: peers see us from another prefix"
-msgstr ""
+msgstr "No anunciado: los pares nos ven desde otro prefijo"
 
 #: src/DataToText.cpp
 msgid "Not advertised: the server could not reach this address"
-msgstr ""
+msgstr "No anunciado: el servidor no pudo alcanzar esta dirección"
 
 #: src/DataToText.cpp
 msgid "Advertised: verified by the server"
-msgstr ""
+msgstr "Anunciado: verificado por el servidor"
 
 #: src/DataToText.cpp
 msgid "Advertised: verified by an incoming connection"
-msgstr ""
+msgstr "Anunciado: verificado por una conexión entrante"
 
 #: src/DataToText.cpp
 msgid "Waiting for the server's probe"
-msgstr ""
+msgstr "Esperando el sondeo del servidor"
 
 #: src/DataToText.cpp
 msgid "Not advertised: not verified yet"
-msgstr ""
+msgstr "No anunciado: aún no verificado"
 
 #: src/DataToText.cpp
 msgid "Advertised (Always), but the server could not reach it"
-msgstr ""
+msgstr "Anunciado (Siempre), pero el servidor no pudo alcanzarlo"
 
 #: src/DataToText.cpp
 msgid "Advertised: set to Always"
-msgstr ""
+msgstr "Anunciado: establecido en Siempre"
 
 #: src/DirectoryTreeCtrl.cpp
 msgid "This directory is part of a recursive share. To remove it, un-share or modify the recursive share root above it."
@@ -2621,7 +2616,7 @@ msgstr "No se puede guardar %s; se utilizará su contraseña migrada solo para e
 #: src/ECSpecialMuleTags.cpp
 #, c-format
 msgid "Ignoring %s for \"Bind local address to IP\": it takes an IPv4 address or a host name, not an IPv6 address."
-msgstr ""
+msgstr "Ignorando %s para «Vincular dirección local a IP»: acepta una dirección IPv4 o un nombre de equipo, no una dirección IPv6."
 
 #: src/ECSpecialMuleTags.cpp
 msgid "Refused a remote request to change the online-signature folder: it can only be set in the daemon's own configuration."
@@ -3496,19 +3491,19 @@ msgstr "Puerto UDP adicional (Kad / búsqueda global) "
 
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
 msgid "Open ports on the router (UPnP, PCP)"
-msgstr ""
+msgstr "Abrir puertos en el router (UPnP, PCP)"
 
 #: src/FirstRunWizard.cpp
-#, fuzzy
 msgid ""
 "Lets aMule ask your router to forward the ports above and to\n"
-"open the TCP port in its IPv6 firewall, so other peers can\n"
+"open them in its IPv6 firewall, so other peers can\n"
 "reach you (a \"HighID\"). Turn off if your router supports\n"
 "neither UPnP nor PCP, or you set up the router yourself."
 msgstr ""
-"Permite a aMule pedir a su router que reenvíe los puertos por encima de otros\n"
-"los pares pueden llegar a usted (una\"ID Alta\"). Desactívelo si su router\n"
-"no soporta UPnP o si redirige los puertos manualmente."
+"Permite que aMule solicite a tu router que redirija los puertos anteriores y\n"
+"los abra en su cortafuegos IPv6, para que otros pares puedan \n"
+"conectarse contigo (obtener «ID alta»). Desactívalo si tu router no admite\n"
+"UPnP ni PCP, o si lo has configurado tú mismo."
 
 #: src/FirstRunWizard.cpp
 msgid "Bootstrap files"
@@ -3554,7 +3549,7 @@ msgstr "Registrar aMule para los enlaces ed2k://"
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
 #: packaging/windows/installer_strings.c
 msgid "Register aMule for magnet: links"
-msgstr "Registrar aMule para los enlaces magnet:"
+msgstr "Registrar aMule para los enlaces magnet: enlaces"
 
 #: src/FirstRunWizard.cpp
 msgid "Only eD2k-compatible magnets. Leave off if you use a BitTorrent client."
@@ -4878,7 +4873,7 @@ msgstr "GiB"
 
 #: src/muuli_wdr.cpp
 msgid "Max Size"
-msgstr "Tamaño máximo"
+msgstr "Tamaño máx."
 
 #: src/muuli_wdr.cpp
 msgid "Availability"
@@ -5497,8 +5492,8 @@ msgid "This UDP port is used for extended eD2k requests and Kad network"
 msgstr "Este puerto UDP se usa para peticiones adicionales de eD2k y la red Kad"
 
 #: src/muuli_wdr.cpp
-msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP port in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
-msgstr ""
+msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP and UDP ports in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
+msgstr "Solicita al router que redirija los puertos IPv4 mediante UPnP y que abra los puertos TCP y UDP en su cortafuegos IPv6 mediante UPnP o PCP. Otros pares podrán conectarse contigo."
 
 #: src/muuli_wdr.cpp
 msgid "UPnP TCP Port (Optional):"
@@ -5509,9 +5504,8 @@ msgid "Bind local address to IP (empty for any):"
 msgstr "Dirección IP local de enlace (vacía para cualquiera):"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Advanced users only: If you have multiple network interfaces, enter the IPv4 address of the interface to which aMule should be bound. IPv6 stays off while an address is set; to keep IPv6, use \"Bind to network interface\" instead."
-msgstr "Solo usuarios avanzados: si tiene varias tarjetas de red, introduzca la dirección de la tarjeta que debe usar aMule."
+msgstr "Solo para usuarios avanzados: Si tienes varias interfaces de red, introduce la dirección IPv4 de la interfaz a la que debe vincularse aMule. IPv6 permanecerá desactivado mientras haya una dirección establecida; para mantener IPv6, usa en su lugar «Vincular a interfaz de red»."
 
 #: src/muuli_wdr.cpp
 msgid "Bind to network interface (empty for any):"
@@ -5578,17 +5572,16 @@ msgid "Never"
 msgstr "Nunca"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "NAT traversal"
-msgstr "Superación de NAT (uTP)"
+msgstr "Atravesamiento de NAT"
 
 #: src/muuli_wdr.cpp
 msgid "Preferred transport:"
-msgstr ""
+msgstr "Transporte preferido:"
 
 #: src/muuli_wdr.cpp
 msgid "The other transport is tried when the first one fails."
-msgstr ""
+msgstr "Se prueba el otro transporte cuando falla el primero."
 
 #: src/muuli_wdr.cpp
 msgid "Remove dead server after"
@@ -6712,21 +6705,19 @@ msgstr "Forzar compresión ZLIB"
 
 #: src/muuli_wdr.cpp
 msgid "Log level:"
-msgstr ""
+msgstr "Nivel de registro:"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Debug"
-msgstr "Depurando"
+msgstr "Depuración"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Warning"
-msgstr "en ejecución"
+msgstr "Advertencia"
 
 #: src/muuli_wdr.cpp
 msgid "Error"
-msgstr ""
+msgstr "Error"
 
 #: src/muuli_wdr.cpp
 msgid "Only to Logfile"
@@ -7495,11 +7486,11 @@ msgstr "Error al transferir datos desde el programa a la configuración, con el 
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "\"Bind local address to IP\" takes an IPv4 address only, so aMule ignores this one and listens on all IPv4 addresses, without IPv6."
-msgstr ""
+msgstr "«Vincular dirección local a IP» admite únicamente una dirección IPv4, por lo que aMule ignora esta y escucha en todas las direcciones IPv4, sin IPv6."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "IPv6 stays off while \"Bind local address to IP\" is set. To keep IPv6, use \"Bind to network interface\" instead."
-msgstr ""
+msgstr "IPv6 permanece desactivado mientras «Vincular dirección local a IP» esté activo. Para mantener IPv6, utilice en su lugar «Vincular a interfaz de red»."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "No password set."
@@ -7709,11 +7700,19 @@ msgid ""
 "\n"
 "Downloads can get slower, most of all with a LowID. Turn it on?"
 msgstr ""
+"Con esta opción, aMule solo se conecta a pares y servidores que admitan la ofuscación de protocolos. Se pierde:\n"
+"\n"
+"- todos los pares que no puedan ofuscar, en ambos sentidos;\n"
+"- las fuentes cuya compatibilidad con la ofuscación no pueda detectar aMule, como las que se encuentran en otros servidores;\n"
+"- servidores que no admitan la ofuscación;\n"
+"- si tanto tu puerto TCP como tu puerto UDP están tras contafuegos: solo los pares con atravesamiento de NAT podrán alcanzarte a través de Kad sobre IPv4, y ninguno si este aMule no dispone de atravesamiento de NAT;\n"
+"- el atravesamiento de NAT con pares y servidores que no puedan ofuscar.\n"
+"\n"
+"Las descargas pueden volverse más lentas, sobre todo con ID baja. ¿Deseas activarla?"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Accept only obfuscated connections?"
-msgstr "Aceptar sólo conexiones ofuscadas"
+msgstr "¿Aceptar sólo conexiones ofuscadas?"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Temporary files"
@@ -7985,9 +7984,8 @@ msgid "Load into search form"
 msgstr "Cargar en el formulario de búsqueda"
 
 #: src/SearchDlg.cpp
-#, fuzzy
 msgid "Repeat search"
-msgstr "Ejecutar una búsqueda."
+msgstr "Repetir búsqueda"
 
 #: src/SearchDlg.cpp
 msgid "Search warning"
@@ -8680,14 +8678,12 @@ msgid "Connected since:"
 msgstr "Conectado desde:"
 
 #: src/ServerWnd.cpp
-#, fuzzy
 msgid "IPv6 address:"
-msgstr "Dirección IP:"
+msgstr "Dirección IPv6:"
 
 #: src/ServerWnd.cpp
-#, fuzzy
 msgid "IPv6 status:"
-msgstr "Estado:"
+msgstr "Estado IPv6:"
 
 #: src/ServerWnd.cpp
 msgid "Kademlia Status:"
@@ -8806,9 +8802,8 @@ msgstr[0] "Vigilante de directorios compartidos: se encontró %u nuevo subdirect
 msgstr[1] "Vigilante de directorios compartidos: se encontraron %u nuevos subdirectorios desde la última ejecución; se re-escanean los archivos compartidos"
 
 #: src/SharedDirWatcher.cpp
-#, fuzzy
 msgid "Shared-dir watcher: a shared volume was unmounted, rescanning shares"
-msgstr "Vigilante de directorios compartidos: se encontró %u nuevo subdirectorio desde la última ejecución; se re-escanean los archivos compartidos"
+msgstr "Vigilante de directorios compartidos: se ha desmontado un volumen compartido, volviendo a escanear lo compartido"
 
 #: src/SharedDirWatcher.cpp
 msgid "Shared-dir watcher: events dropped by backend, forcing a full shared-files reload to resync"

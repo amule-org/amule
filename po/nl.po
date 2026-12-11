@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-10 12:41+0000\n"
+"PO-Revision-Date: 2026-12-11 14:58+0000\n"
 "Last-Translator: Watchman89 <watchman89@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Dutch <https://hosted.weblate.org/projects/amule/amule-application/nl/>\n"
 "Language: nl\n"
@@ -3483,9 +3483,10 @@ msgid "Open ports on the router (UPnP, PCP)"
 msgstr "Open poorten op de router (UPnP, PCP)"
 
 #: src/FirstRunWizard.cpp
+#, fuzzy
 msgid ""
 "Lets aMule ask your router to forward the ports above and to\n"
-"open the TCP port in its IPv6 firewall, so other peers can\n"
+"open them in its IPv6 firewall, so other peers can\n"
 "reach you (a \"HighID\"). Turn off if your router supports\n"
 "neither UPnP nor PCP, or you set up the router yourself."
 msgstr ""
@@ -5482,7 +5483,8 @@ msgid "This UDP port is used for extended eD2k requests and Kad network"
 msgstr "Deze UDP-poort wordt gebruikt voor uitgebreide eD2k-aanvragen en het Kad-netwerk"
 
 #: src/muuli_wdr.cpp
-msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP port in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
+#, fuzzy
+msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP and UDP ports in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
 msgstr "Vraagt de router om de IPv4-poorten met UPnP door te sturen en om de TCP-poort in de IPv6-firewall te openen met UPnP of PCP. Andere peers kunnen dan met u verbinden."
 
 #: src/muuli_wdr.cpp
@@ -6695,21 +6697,19 @@ msgstr "ZLIB-compressie forceren"
 
 #: src/muuli_wdr.cpp
 msgid "Log level:"
-msgstr ""
+msgstr "Logniveau:"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Debug"
 msgstr "Foutopsporing"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Warning"
-msgstr "Draaiend"
+msgstr "Waarschuwing"
 
 #: src/muuli_wdr.cpp
 msgid "Error"
-msgstr ""
+msgstr "Fout"
 
 #: src/muuli_wdr.cpp
 msgid "Only to Logfile"
