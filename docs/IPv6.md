@@ -16,18 +16,20 @@ The client UDP socket carries ed2k client UDP to IPv6 peers too, so a source rea
 reasked without a new TCP connection. That includes a LowID source known by its IPv4 that last said
 hello over IPv6: its NAT usually drops a reask to the IPv4, so the reask goes to that IPv6. When a
 reask goes unanswered, the next one goes to the other address. While we are LowID on IPv4 and Kad
-is firewalled, no reask goes over IPv4, as in eMule: at a shared address the uploader may not tell
-us from another user. A source's IPv6 is still reasked while we advertise a global IPv6, which is
-ours alone and which our TCP connections leave from too. Uploading, aMule also matches a reask
-from the IPv6 that a peer known by its IPv4 last said hello from. Obfuscation keys an IPv6 peer with
-eMuleQt's 35-byte layout, which takes the sender's IPv6, so an obfuscated datagram to an IPv6 peer
-leaves from our advertised IPv6 or is not sent. When we advertise a global IPv6, every IPv6 datagram
-leaves from it, plain ones too, as TCP does. With no advertised IPv6 a datagram goes plain from the
-system's choice, unless obfuscation is required: then a reask or a reply to one that cannot be
-obfuscated is not sent, for IPv4 peers too. A destination we could not key (unique-local,
-link-local, documentation or scoped) is not sent to. No datagram goes to an IPv6 peer while a proxy
-is in use, since the proxy carries IPv4 only. Kad, uTP, QUIC and the NAT-T frames stay on IPv4. The
-server UDP socket stays on IPv4, since ed2k servers are IPv4 only.
+is firewalled or off, no direct reask goes to a source's IPv4: at a shared address the uploader
+may not tell us from another user. A source's IPv6 is still reasked while we advertise a global
+IPv6, which is ours alone and which our TCP connections leave from too. For a LowID source with a
+Kad buddy, the reask at its IPv6 and the one through its buddy take turns after a miss. Uploading,
+aMule also matches a reask from the IPv6 that a peer known by its IPv4 last said hello from.
+Obfuscation keys an IPv6 peer with eMuleQt's 35-byte layout, which takes the sender's IPv6, so an
+obfuscated datagram to an IPv6 peer leaves from our advertised IPv6 or is not sent. When we
+advertise a global IPv6, every IPv6 datagram leaves from it, plain ones too, as TCP does. With no
+advertised IPv6 a datagram goes plain from the system's choice, unless obfuscation is required: then
+a reask or a reply to one that cannot be obfuscated is not sent, for IPv4 peers too. A destination
+we could not key (unique-local, link-local, documentation or scoped) is not sent to. No datagram
+goes to an IPv6 peer while a proxy is in use, since the proxy carries IPv4 only. Kad, uTP, QUIC and
+the NAT-T frames stay on IPv4. The server UDP socket stays on IPv4, since ed2k servers are IPv4
+only.
 
 With `1`, aMule also dials native IPv6 peers. That includes Kad sources that are firewalled on
 IPv4 and publish an IPv6 address (eMuleAI's `ip6` tag), when we are firewalled too.

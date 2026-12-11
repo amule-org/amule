@@ -1452,6 +1452,7 @@ void CUpDownClient::UDPReaskForDownload()
 		facts.connect = GetConnectAddress();
 		facts.alias = GetHelloIPv6Alias();
 		facts.lowId = HasLowID();
+		facts.hasBuddy = HasLowID() && GetBuddyIP() && GetBuddyPort() && HasValidBuddyID();
 #ifdef ENABLE_IPV6
 		facts.haveLocalIPv6 = SelectedLocalIPv6().has_value();
 #endif
@@ -1513,7 +1514,7 @@ void CUpDownClient::UDPReaskForDownload()
 	} else if (HasLowID() && GetBuddyIP() && GetBuddyPort() && HasValidBuddyID()) {
 
 		m_bUDPPending = true;
-		m_reaskHadFamilyChoice = false;
+		m_reaskHadFamilyChoice = reask.hadFamilyChoice;
 		m_reaskWentToAlias = false;
 
 		CMemFile data(128);

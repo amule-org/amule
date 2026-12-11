@@ -729,10 +729,13 @@ struct UdpReaskFacts
 	CNetworkAddress connect;
 	CNetworkAddress alias;
 	bool lowId = false;
+	//! A LowID source with a valid Kad buddy, which takes OP_REASKCALLBACKUDP for it.
+	bool hasBuddy = false;
 	bool haveLocalIPv6 = false;
-	//! The last reask with a family choice went unanswered at the alias.
+	//! The last reask with a family choice went unanswered over IPv6: the next goes over IPv4,
+	//! directly or, while we are firewalled, through the buddy.
 	bool preferIPv4 = false;
-	//! CamuleApp::IsFirewalled(): LowID on the server and Kad firewalled, IPv4 only.
+	//! CamuleApp::IsFirewalled(): LowID on the server, and Kad firewalled or off.
 	bool firewalled = false;
 	//! GetSocketAdvertisedIPv6(): our TCP dials and reasks to IPv6 leave from it.
 	CNetworkAddress advertised;
@@ -743,16 +746,17 @@ struct UdpReaskPlan
 {
 	bool direct = false;
 	CNetworkAddress target;
-	//! HasReaskFamilyChoice(): an unanswered reask switches the family.
+	//! An unanswered reask switches between IPv4 (or the buddy, while firewalled) and IPv6.
 	bool hadFamilyChoice = false;
 	bool toAlias = false;
 };
 
 /**
- * While we are firewalled, no reask goes over IPv4, as in eMule: behind a NAT, CGNAT above all,
+ * While we are firewalled, no direct reask goes to a source's IPv4: behind a NAT, CGNAT above all,
  * the uploader may not tell our reask from another user's at our address, since it reads the
  * port only among several clients there. Our advertised IPv6 is ours alone, and the reask opens
  * our firewall for the answer, so the source's IPv6 (its alias, else its identity) is still reasked.
+ * Its buddy is the other family: aMule 3.2.0 and a pinhole for TCP alone take no UDP over IPv6.
  */
 inline UdpReaskPlan PlanUdpReask(const UdpReaskFacts &facts)
 {
@@ -768,11 +772,16 @@ inline UdpReaskPlan PlanUdpReask(const UdpReaskFacts &facts)
 	if (!CanKeyEd2kUdpOnIPv6(facts.advertised)) {
 		return plan;
 	}
-	if (IsIndexable(facts.alias)) {
+	if (CanKeyEd2kUdpOnIPv6(facts.alias)) {
 		plan.target = facts.alias;
 		plan.toAlias = true;
 	} else if (CanKeyEd2kUdpOnIPv6(facts.connect.Unmapped())) {
 		plan.target = facts.connect.Unmapped();
+	}
+	plan.hadFamilyChoice = plan.target.IsPresent() && facts.hasBuddy;
+	if (plan.hadFamilyChoice && facts.preferIPv4) {
+		plan.target = CNetworkAddress::Absent();
+		plan.toAlias = false;
 	}
 	plan.direct = plan.target.IsPresent();
 	return plan;

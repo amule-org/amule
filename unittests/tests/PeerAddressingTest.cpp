@@ -1380,7 +1380,7 @@ TEST(PeerAddressing, AFirewalledReaskGoesToTheSourcesIPv6Only)
 	ASSERT_TRUE(plan.direct);
 	ASSERT_TRUE(plan.target == facts.alias);
 	ASSERT_TRUE(plan.toAlias);
-	// No switch to the IPv4 after a miss: it is closed to us.
+	// Without a buddy, no switch after a miss: the IPv4 is closed to us.
 	ASSERT_FALSE(plan.hadFamilyChoice);
 
 	facts.preferIPv4 = true;
@@ -1408,6 +1408,45 @@ TEST(PeerAddressing, AFirewalledReaskGoesToTheSourcesIPv6Only)
 	ASSERT_FALSE(PlanUdpReask(facts).direct);
 	facts.connect = CNetworkAddress::FromString("fd00::8");
 	ASSERT_FALSE(PlanUdpReask(facts).direct);
+
+	// An alias we cannot send to gives way to the identity.
+	facts.alias = CNetworkAddress::FromString("fd00::7");
+	ASSERT_FALSE(PlanUdpReask(facts).direct);
+	facts.connect = CNetworkAddress::FromString("2001:4860::8");
+	plan = PlanUdpReask(facts);
+	ASSERT_TRUE(plan.target == facts.connect);
+	ASSERT_FALSE(plan.toAlias);
+}
+
+TEST(PeerAddressing, AFirewalledReaskTakesTheIPv6AndTheBuddyInTurn)
+{
+	UdpReaskFacts facts = FirewalledReaskFacts();
+	facts.hasBuddy = true;
+	UdpReaskPlan plan = PlanUdpReask(facts);
+	ASSERT_TRUE(plan.direct);
+	ASSERT_TRUE(plan.target == facts.alias);
+	ASSERT_TRUE(plan.toAlias);
+	ASSERT_TRUE(plan.hadFamilyChoice);
+
+	// After a miss at the IPv6, the buddy reask, and a miss there brings the IPv6 back.
+	facts.preferIPv4 = true;
+	plan = PlanUdpReask(facts);
+	ASSERT_FALSE(plan.direct);
+	ASSERT_TRUE(plan.target.IsAbsent());
+	ASSERT_FALSE(plan.toAlias);
+	ASSERT_TRUE(plan.hadFamilyChoice);
+
+	// With no IPv6 to reask, the buddy alone, so a miss switches nothing.
+	facts.alias = CNetworkAddress::Absent();
+	plan = PlanUdpReask(facts);
+	ASSERT_FALSE(plan.direct);
+	ASSERT_FALSE(plan.hadFamilyChoice);
+	facts.preferIPv4 = false;
+	facts.alias = CNetworkAddress::FromString("2001:4860::7");
+	facts.advertised = CNetworkAddress::Absent();
+	plan = PlanUdpReask(facts);
+	ASSERT_FALSE(plan.direct);
+	ASSERT_FALSE(plan.hadFamilyChoice);
 }
 
 TEST(PeerAddressing, AFirewalledReaskNeedsAnAdvertisedGlobalIPv6)
