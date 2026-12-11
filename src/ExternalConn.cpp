@@ -3916,7 +3916,16 @@ CECPacket *CECServerSocket::ProcessRequest2(const CECPacket *request)
 	case EC_OP_SHAREDFILES_RELOAD:
 		// Scheduled, not performed: the walk would otherwise run inline in
 		// this handler and every EC client would wait out the whole thing.
-		theApp->sharedfiles->RequestReload();
+		if (const CECTag *folder = request->GetTagByName(EC_TAG_SHAREDDIR)) {
+			// One folder, and the shared folders below it, instead of every share root.
+			if (theApp->sharedfiles->RequestFolderRescan(CPath(folder->GetStringData())) == 0) {
+				response = new CECPacket(EC_OP_FAILED);
+				response->AddTag(CECTag(EC_TAG_STRING, wxTRANSLATE("Folder is not shared.")));
+				break;
+			}
+		} else {
+			theApp->sharedfiles->RequestReload();
+		}
 		response = new CECPacket(EC_OP_NOOP);
 		break;
 	case EC_OP_GET_SHARED_DIRS:

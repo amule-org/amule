@@ -103,6 +103,16 @@ public:
 	// Same thread rule as RequestReload(): the core event loop only.
 	void RequestFolderUpdate(const CPath &added, const CPath &removed);
 
+	// Schedules a new look at `root` and at every shared folder below it, without a full
+	// reload: files that are gone stop being shared, files that changed are hashed again, new
+	// files are shared. Returns how many shared folders that is; 0 when none, and then nothing
+	// is scheduled. A folder that is not shared yet, or a new subfolder, is not covered: only
+	// a full reload reads the folder tree again. Falls back to a full reload as
+	// RequestFolderUpdate() does.
+	//
+	// Same thread rule as RequestReload(): the core event loop only.
+	size_t RequestFolderRescan(const CPath &root);
+
 	// True when a RequestReload() is outstanding. GUI callers run the owed walk themselves
 	// behind a progress dialog rather than let it land silently on a tick.
 	bool IsReloadPending() const { return m_reloadLatch.IsPending(); }
@@ -388,6 +398,8 @@ private:
 	{
 		wxString added;
 		wxString removed;
+		// A shared folder to look at again, see RequestFolderRescan().
+		wxString rescan;
 	};
 	std::vector<FolderUpdate> m_folderUpdates;
 	void ApplyFolderUpdates();
@@ -395,6 +407,9 @@ private:
 	void AddFilesInDirectory(const CPath &directory);
 	//! Stops sharing the files directly in `directory`, not those of its subfolders.
 	size_t RemoveFilesInDirectory(const CPath &directory);
+	//! Looks again at the files directly in `directory`, not those of its subfolders. Core event
+	//! thread only.
+	void RescanFilesInDirectory(const CPath &directory);
 	//! Forgets what IsShared() and the public folder names derived from the shared folders.
 	void ClearSharedDirCaches();
 

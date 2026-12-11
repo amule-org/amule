@@ -1579,6 +1579,52 @@ void CSharedFileList::RequestFolderUpdate(const CPath &added, const CPath &remov
 	m_folderUpdates.push_back(update);
 }
 
+size_t CSharedFileList::RequestFolderRescan(const CPath &root)
+{
+	// The folders the walk reads, as IsShared() lists them, that are the root or sit below it.
+	// The key of a folder has no trailing separator, so the separator keeps ".../Show" from
+	// matching ".../Show 2".
+	const wxString sep(wxFileName::GetPathSeparator());
+	const wxString rootKey = root.GetDirKey();
+	wxString belowKey = rootKey;
+	if (!belowKey.EndsWith(sep)) {
+		belowKey += sep;
+	}
+	std::set<wxString> keys;
+	std::vector<wxString> folders;
+	const auto consider = [&](const CPath &dir) {
+		const wxString key = dir.GetDirKey();
+		if ((key == rootKey || key.StartsWith(belowKey)) && keys.insert(key).second) {
+			folders.push_back(dir.GetRaw());
+		}
+	};
+	for (const CPath &dir : theApp->glob_prefs->shareddir_list) {
+		consider(dir);
+	}
+	for (unsigned i = 0; i < theApp->glob_prefs->GetCatCount(); ++i) {
+		consider(theApp->glob_prefs->GetCategory(i)->path);
+	}
+	if (folders.empty()) {
+		return 0;
+	}
+
+	if (reloading) {
+		AddDebugLogLineN(logKnownFiles,
+			"Full reload of the shared files: a walk is running and may be past the rescanned "
+			"folder");
+		m_reloadLatch.Request();
+	} else if (m_reloadLatch.IsPending()) {
+		AddDebugLogLineN(logKnownFiles, "Folder rescan left to the full reload that is already due");
+	} else {
+		for (const wxString &folder : folders) {
+			FolderUpdate update;
+			update.rescan = folder;
+			m_folderUpdates.push_back(update);
+		}
+	}
+	return folders.size();
+}
+
 void CSharedFileList::ClearSharedDirCaches()
 {
 	// Under list_mut: IsShared() builds m_sharedDirKeys through a const method and takes the
@@ -1626,6 +1672,47 @@ size_t CSharedFileList::RemoveFilesInDirectory(const CPath &directory)
 		m_reloadLatch.Request();
 	}
 	return victims.size();
+}
+
+void CSharedFileList::RescanFilesInDirectory(const CPath &directory)
+{
+	// A folder that is not there, an unmounted disk for one, keeps what it had, which is what a
+	// full walk's "not found, skipping" leaves to chance.
+	if (!directory.DirExists()) {
+		AddLogLineNS(
+			CFormat(_("Shared directory not found, skipping: %s")) % directory.GetPrintable());
+		return;
+	}
+
+	// The files shared from this folder alone, by their full paths: the checks below can detach
+	// a file, so no pointer is kept.
+	const wxString sep(wxFileName::GetPathSeparator());
+	const wxString prefix =
+		NormalizePathKey(StripSeparators(directory.GetRaw(), wxString::trailing)) + sep;
+	std::vector<wxString> paths;
+	{
+		wxMutexLocker lock(list_mut);
+		for (const auto &entry : m_pathIndex) {
+			if (entry.first.StartsWith(prefix) &&
+				entry.first.find(sep, prefix.length()) == wxString::npos &&
+				!entry.second->IsPartFile()) {
+				paths.push_back(entry.second->GetFilePath()
+							.JoinPaths(entry.second->GetFileName())
+							.GetRaw());
+			}
+		}
+	}
+	for (const wxString &path : paths) {
+		if (CPath::GetModificationTime(CPath(path)) == (time_t)-1) {
+			NotifyPathRemoved(path);
+		} else {
+			// Hashed again when its size or date moved, nothing otherwise.
+			NotifyPathModified(path);
+		}
+	}
+
+	// What is new in it; what is shared already is left as it is.
+	AddFilesInDirectory(directory);
 }
 
 void CSharedFileList::Reload()
@@ -2134,6 +2221,19 @@ void CSharedFileList::ApplyFolderUpdates()
 		}
 		AddDebugLogLineN(logKnownFiles, CFormat("Sharing the files in %s") % dir);
 		AddFilesInDirectory(dir);
+	}
+
+	seen.clear();
+	for (const FolderUpdate &update : updates) {
+		if (update.rescan.IsEmpty()) {
+			continue;
+		}
+		const CPath dir(update.rescan);
+		if (!seen.insert(dir.GetDirKey()).second || !IsShared(dir)) {
+			continue;
+		}
+		AddDebugLogLineN(logKnownFiles, CFormat("Looking again at the files in %s") % dir);
+		RescanFilesInDirectory(dir);
 	}
 
 	// As at the end of a full reload: what the watcher watches follows the folders.
