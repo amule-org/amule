@@ -968,21 +968,6 @@ inline ReaskStep OnTcpAsk(PendingReask state)
 }
 
 /**
- * Whether no reask goes, though one would (@p throughBuddy: a buddy MayReaskThroughBuddy() allows):
- * it would leave from an address that changed since the last hello.
- */
-inline bool SkipsStaleReask(const UdpReaskPlan &plan, bool throughBuddy)
-{
-	return !plan.direct && (plan.stale || (throughBuddy && plan.buddyStale));
-}
-
-/** Whether a reask goes through the source's Kad buddy: only when none goes direct or is skipped. */
-inline bool ReasksThroughBuddy(const UdpReaskPlan &plan, bool throughBuddy)
-{
-	return !plan.direct && !SkipsStaleReask(plan, throughBuddy) && throughBuddy;
-}
-
-/**
  * The HelloIPv6Alias() a peer keeps when its identity becomes @p identity: kept while the identity
  * names the same host, dropped when the peer comes back from another address, since a new lease
  * often brings a new IPv6 prefix too. The next IPv6 hello sets it again.
