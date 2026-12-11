@@ -337,9 +337,6 @@ public:
 	//! The native IPv6 the peer last said hello from while it keeps another identity
 	//! (PeerAddressing::HelloIPv6Alias()); a UDP reask goes to it and is matched by it.
 	const CNetworkAddress &GetHelloIPv6Alias() const { return m_helloIPv6Alias; }
-	bool ReaskWentToAlias() const { return m_reaskWentToAlias; }
-	//! The pending reask arrived though it was not answered: the TCP ask keeps the family.
-	void KeepReaskFamily() { m_reaskHadFamilyChoice = false; }
 	//! The current TCP target, which may promote a validated peer IPv6 without changing its identity.
 	CNetworkAddress GetDialAddress() const;
 	//! Whether the peer has an IPv4 form, from the best address known so far.
@@ -812,6 +809,8 @@ public:
 		CPartFile *toFile = NULL);
 	void UDPReaskACK(uint16 nNewQR);
 	void UDPReaskFNF();
+	//! An OP_QUEUEFULL to our reask; false when it is no answer (PeerAddressing::OnReaskQueueFull()).
+	bool UDPReaskQueueFull();
 	void UDPReaskForDownload();
 	bool IsSourceRequestAllowed();
 	uint16 GetUpCompleteSourcesCount() const { return m_nUpCompleteSourcesCount; }
@@ -1512,14 +1511,7 @@ private:
 	uint16 m_nOldRemoteQueueRank;
 	bool m_bCompleteSource;
 	bool m_bReaskPending;
-	bool m_bUDPPending;
-	//! The next reask of a LowID with an IPv6 alias goes to its IPv4: the last one to the alias
-	//! went unanswered. Flipped after each miss, kept after an answer.
-	bool m_reaskPrefersIPv4 = false;
-	//! The pending reask could have gone over either family (PeerAddressing::HasReaskFamilyChoice()).
-	bool m_reaskHadFamilyChoice = false;
-	//! The pending reask went to the hello IPv6 alias.
-	bool m_reaskWentToAlias = false;
+	PeerAddressing::PendingReask m_reask;
 	//! Our address on the last hello, which the uploader matches a reask by.
 	PeerAddressing::HelloOwnAddress m_helloOwn;
 	bool m_bHashsetRequested;

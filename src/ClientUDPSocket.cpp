@@ -2871,20 +2871,9 @@ void CClientUDPSocket::ProcessReaskPacket(
 		AddDebugLogLineN(logClientUDP, "Client UDP socket: OP_QUEUEFULL");
 		theStats::AddDownOverheadOther(size);
 		CUpDownClient *sender = theApp->downloadqueue->GetDownloadClientByIP_UDP(source, port);
-		if (sender && !sender->IsRemoteQueueFull()) {
-			// Sent only to a reask the uploader could not match, yet our last ask found us in its
-			// queue: the reask left from an address it does not know us by, or it lost us. Either
-			// way the TCP ask is right.
-			if (sender->ReaskWentToAlias()) {
-				// It did arrive, and that TCP ask goes over IPv6, so the next reask tries the
-				// alias again.
-				sender->KeepReaskFamily();
-			}
+		if (sender && !sender->UDPReaskQueueFull()) {
 			AddDebugLogLineN(logClientUDP,
 				"Client UDP socket: OP_QUEUEFULL though we are queued: the TCP ask follows");
-		} else if (sender) {
-			sender->SetRemoteQueueFull(true);
-			sender->UDPReaskACK(0);
 		}
 		break;
 	}

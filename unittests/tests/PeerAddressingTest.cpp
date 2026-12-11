@@ -1727,6 +1727,120 @@ TEST(PeerAddressing, AFirewalledReaskNeedsAnAdvertisedGlobalIPv6)
 	ASSERT_FALSE(PlanUdpReask(facts).direct);
 }
 
+TEST(PeerAddressing, TheReaskRouteIsDirectThroughTheBuddySkippedOrNone)
+{
+	const auto old4 = CNetworkAddress::FromString("192.0.2.1");
+	UdpReaskFacts facts;
+	facts.connect = CNetworkAddress::FromString("203.0.113.7");
+	facts.hasBuddy = true;
+	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::Direct);
+	// No UDP port: the buddy, unless the source is one we know over IPv6.
+	facts.canReaskDirect = false;
+	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::Buddy);
+	facts.alias = CNetworkAddress::FromString("2001:4860::7");
+	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::None);
+	facts.alias = CNetworkAddress::Absent();
+	facts.hasBuddy = false;
+	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::None);
+	// Our IPv4 changed since the last hello: skipped, direct or through the buddy.
+	facts.hello =
+		OwnAddressAtHello(false, true, old4, CNetworkAddress::Absent(), CNetworkAddress::Absent());
+	facts.ownIPv4 = CNetworkAddress::FromString("192.0.2.2");
+	facts.hasBuddy = true;
+	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::Skip);
+	facts.canReaskDirect = true;
+	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::Skip);
+	facts.ownIPv4 = old4;
+	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::Direct);
+}
+
+TEST(PeerAddressing, AReaskWaitsForItsAnswerOrTheTcpAsk)
+{
+	UdpReaskPlan plan;
+	plan.route = EReaskRoute::Direct;
+	plan.direct = true;
+	plan.hadFamilyChoice = true;
+	plan.toAlias = true;
+	PendingReask state = AfterReask(PendingReask{}, plan);
+	ASSERT_TRUE(state.pending);
+	ASSERT_TRUE(state.hadFamilyChoice);
+	ASSERT_TRUE(state.toAlias);
+	// Through the buddy or skipped: pending, with no family choice and not at the alias.
+	for (const EReaskRoute route : { EReaskRoute::Buddy, EReaskRoute::Skip }) {
+		plan.route = route;
+		state = AfterReask(PendingReask{}, plan);
+		ASSERT_TRUE(state.pending);
+		ASSERT_FALSE(state.hadFamilyChoice);
+		ASSERT_FALSE(state.toAlias);
+	}
+	// None: nothing changes.
+	plan.route = EReaskRoute::None;
+	PendingReask before;
+	before.preferIPv4 = true;
+	state = AfterReask(before, plan);
+	ASSERT_FALSE(state.pending);
+	ASSERT_TRUE(state.preferIPv4);
+}
+
+TEST(PeerAddressing, AnAckOrAFileNotFoundAnswersTheReask)
+{
+	PendingReask state;
+	state.pending = true;
+	state.hadFamilyChoice = true;
+	const ReaskStep step = OnReaskAnswer(state);
+	ASSERT_TRUE(step.answer);
+	ASSERT_FALSE(step.state.pending);
+	ASSERT_FALSE(step.switchedFamily);
+	// An answer keeps the family for the next reask.
+	ASSERT_FALSE(OnTcpAsk(step.state).switchedFamily);
+}
+
+TEST(PeerAddressing, AQueueFullAnswersOnlyWhenOurLastAskFoundTheQueueFull)
+{
+	PendingReask state;
+	state.pending = true;
+	state.hadFamilyChoice = true;
+	ReaskStep step = OnReaskQueueFull(state, true);
+	ASSERT_TRUE(step.answer);
+	ASSERT_FALSE(step.state.pending);
+	// Queued at our last ask: no answer, and a miss still switches the family at the TCP ask.
+	step = OnReaskQueueFull(state, false);
+	ASSERT_FALSE(step.answer);
+	ASSERT_TRUE(step.state.pending);
+	ASSERT_TRUE(OnTcpAsk(step.state).switchedFamily);
+	// One at the alias arrived: the next reask keeps the family.
+	state.toAlias = true;
+	step = OnReaskQueueFull(state, false);
+	ASSERT_FALSE(step.answer);
+	ASSERT_TRUE(step.state.pending);
+	ASSERT_FALSE(OnTcpAsk(step.state).switchedFamily);
+}
+
+TEST(PeerAddressing, AnUnansweredReaskSwitchesTheFamilyAtTheTcpAsk)
+{
+	PendingReask state;
+	state.pending = true;
+	state.hadFamilyChoice = true;
+	ReaskStep step = OnTcpAsk(state);
+	ASSERT_TRUE(step.switchedFamily);
+	ASSERT_FALSE(step.answer);
+	ASSERT_FALSE(step.state.pending);
+	ASSERT_TRUE(step.state.preferIPv4);
+	// A second miss switches back.
+	step.state.pending = true;
+	step = OnTcpAsk(step.state);
+	ASSERT_TRUE(step.switchedFamily);
+	ASSERT_FALSE(step.state.preferIPv4);
+	// No family choice, or nothing pending: no switch.
+	state.hadFamilyChoice = false;
+	ASSERT_FALSE(OnTcpAsk(state).switchedFamily);
+	state.hadFamilyChoice = true;
+	state.pending = false;
+	step = OnTcpAsk(state);
+	ASSERT_FALSE(step.switchedFamily);
+	ASSERT_FALSE(step.state.preferIPv4);
+}
+
 TEST(PeerAddressing, TheIdentityFollowsTheHelloUnlessKeptOrPreserved)
 {
 	const auto ipv4 = CNetworkAddress::FromString("203.0.113.7");

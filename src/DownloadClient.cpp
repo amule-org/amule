@@ -162,15 +162,13 @@ bool CUpDownClient::AskForDownload()
 			return true;
 		}
 	}
-	// A reask still pending at the TCP ask went unanswered: the next one tries the other family, and
-	// stays there once it is answered.
-	if (m_bUDPPending && m_reaskHadFamilyChoice) {
-		m_reaskPrefersIPv4 = !m_reaskPrefersIPv4;
+	const PeerAddressing::ReaskStep step = PeerAddressing::OnTcpAsk(m_reask);
+	m_reask = step.state;
+	if (step.switchedFamily) {
 		AddDebugLogLineN(logClientUDP,
 			CFormat("Client UDP socket: reask unanswered, the next one goes over %s") %
-				(m_reaskPrefersIPv4 ? "IPv4" : "IPv6"));
+				(m_reask.preferIPv4 ? "IPv4" : "IPv6"));
 	}
-	m_bUDPPending = false;
 	m_dwLastAskedTime = ::GetTickCount64();
 	SetDownloadState(DS_CONNECTING);
 	SetSentCancelTransfer(0);
@@ -1403,14 +1401,25 @@ void CUpDownClient::SetRemoteQueueRank(uint16 nr)
 
 void CUpDownClient::UDPReaskACK(uint16 nNewQR)
 {
-	m_bUDPPending = false;
+	m_reask = PeerAddressing::OnReaskAnswer(m_reask).state;
 	SetRemoteQueueRank(nNewQR);
 	m_dwLastAskedTime = ::GetTickCount64();
 }
 
+bool CUpDownClient::UDPReaskQueueFull()
+{
+	const PeerAddressing::ReaskStep step = PeerAddressing::OnReaskQueueFull(m_reask, IsRemoteQueueFull());
+	m_reask = step.state;
+	if (step.answer) {
+		SetRemoteQueueFull(true);
+		UDPReaskACK(0);
+	}
+	return step.answer;
+}
+
 void CUpDownClient::UDPReaskFNF()
 {
-	m_bUDPPending = false;
+	m_reask = PeerAddressing::OnReaskAnswer(m_reask).state;
 
 	// avoid premature deletion of 'this' client
 	if (GetDownloadState() != DS_DOWNLOADING) {
@@ -1436,7 +1445,7 @@ void CUpDownClient::UDPReaskForDownload()
 
 	wxASSERT(m_reqfile);
 
-	if (!m_reqfile || m_bUDPPending) {
+	if (!m_reqfile || m_reask.pending) {
 		return;
 	}
 
@@ -1454,17 +1463,15 @@ void CUpDownClient::UDPReaskForDownload()
 #ifdef ENABLE_IPV6
 	facts.haveLocalIPv6 = SelectedLocalIPv6().has_value();
 #endif
-	facts.preferIPv4 = m_reaskPrefersIPv4;
+	facts.preferIPv4 = m_reask.preferIPv4;
 	facts.firewalled = theApp->IsFirewalled();
 	facts.advertised = GetSocketAdvertisedIPv6();
 	facts.ownIPv4 = CNetworkAddress::FromIPv4NetworkOrderOrAbsent(theApp->GetPublicIP(true));
 	facts.hello = m_helloOwn;
+	facts.hasBuddy = HasLowID() && GetBuddyIP() && GetBuddyPort() && HasValidBuddyID();
 	const PeerAddressing::UdpReaskPlan reask = PeerAddressing::PlanUdpReask(facts);
-	const bool throughBuddy =
-		HasLowID() && GetBuddyIP() && GetBuddyPort() && HasValidBuddyID() &&
-		PeerAddressing::MayReaskThroughBuddy(GetConnectAddress(), GetHelloIPv6Alias());
 
-	if (reask.direct) {
+	if (reask.route == PeerAddressing::EReaskRoute::Direct) {
 		// don't use udp to ask for sources
 		if (IsSourceRequestAllowed()) {
 			return;
@@ -1506,26 +1513,19 @@ void CUpDownClient::UDPReaskForDownload()
 			WantsStreamObfuscation() ? GetUserHash().GetHash() : nullptr,
 			thePrefs::IsClientCryptLayerRequired());
 		// Also when refused, so it is not rebuilt every tick until the TCP ask clears it.
-		m_bUDPPending = true;
-		m_reaskHadFamilyChoice = reask.hadFamilyChoice;
-		m_reaskWentToAlias = reask.toAlias;
+		m_reask = PeerAddressing::AfterReask(m_reask, reask);
 		if (queued) {
 			RecordPacedRequest();
 			theStats::AddUpOverheadFileRequest(responseSize);
 		}
-	} else if (PeerAddressing::SkipsStaleReask(reask, throughBuddy)) {
-		// Pending, as a refused reask is, until the TCP ask: its hello renews our address.
+	} else if (reask.route == PeerAddressing::EReaskRoute::Skip) {
+		// The TCP ask follows, and its hello renews our address.
 		AddDebugLogLineN(logClientUDP,
 			"Client UDP socket: no reask to " + GetFullIP() +
 				": our address changed since the last hello, the TCP ask follows");
-		m_bUDPPending = true;
-		m_reaskHadFamilyChoice = false;
-		m_reaskWentToAlias = false;
-	} else if (PeerAddressing::ReasksThroughBuddy(reask, throughBuddy)) {
-
-		m_bUDPPending = true;
-		m_reaskHadFamilyChoice = false;
-		m_reaskWentToAlias = false;
+		m_reask = PeerAddressing::AfterReask(m_reask, reask);
+	} else if (reask.route == PeerAddressing::EReaskRoute::Buddy) {
+		m_reask = PeerAddressing::AfterReask(m_reask, reask);
 
 		CMemFile data(128);
 

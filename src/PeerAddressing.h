@@ -781,11 +781,25 @@ struct UdpReaskFacts
 	//! Our public IPv4, absent when unknown.
 	CNetworkAddress ownIPv4;
 	HelloOwnAddress hello;
+	//! A LowID source with a valid Kad buddy, which takes OP_REASKCALLBACKUDP for it.
+	bool hasBuddy = false;
+};
+
+/** Where a reask goes. None and Skip leave the source to its TCP ask. */
+enum class EReaskRoute
+{
+	None,
+	Direct,
+	//! OP_REASKCALLBACKUDP to the source's Kad buddy.
+	Buddy,
+	//! It would leave from an address that changed since the last hello.
+	Skip,
 };
 
 /** A UDP reask to the source itself, or none (@p direct false): the buddy reask or TCP ask follows. */
 struct UdpReaskPlan
 {
+	EReaskRoute route = EReaskRoute::None;
 	bool direct = false;
 	CNetworkAddress target;
 	//! HasReaskFamilyChoice(): an unanswered reask switches the family.
@@ -798,6 +812,31 @@ struct UdpReaskPlan
 };
 
 /**
+ * Whether a LowID source may be reasked through its Kad buddy. Not one we know over IPv6 (an alias,
+ * or an IPv6 identity): it knows us by our IPv6 too, but matches a relayed reask by the IPv4 its
+ * buddy saw us at, so it could never answer one.
+ */
+inline bool MayReaskThroughBuddy(const CNetworkAddress &connect, const CNetworkAddress &alias)
+{
+	return !IsIndexable(alias) && !connect.Unmapped().IsIPv6();
+}
+
+/**
+ * Whether no reask goes, though one would (@p throughBuddy: a buddy MayReaskThroughBuddy() allows):
+ * it would leave from an address that changed since the last hello.
+ */
+inline bool SkipsStaleReask(const UdpReaskPlan &plan, bool throughBuddy)
+{
+	return !plan.direct && (plan.stale || (throughBuddy && plan.buddyStale));
+}
+
+/** Whether a reask goes through the source's Kad buddy: only when none goes direct or is skipped. */
+inline bool ReasksThroughBuddy(const UdpReaskPlan &plan, bool throughBuddy)
+{
+	return !plan.direct && !SkipsStaleReask(plan, throughBuddy) && throughBuddy;
+}
+
+/**
  * While we are firewalled, no direct reask goes to a source's IPv4: behind a NAT, CGNAT above all,
  * the uploader may not tell our reask from another user's at our address, since it reads the
  * port only among several clients there. Our advertised IPv6 is ours alone, and the reask opens
@@ -806,7 +845,7 @@ struct UdpReaskPlan
  * it knows us by the IPv6 our TCP came from.
  * In every case, no reask leaves from an address the uploader cannot know (IsStaleReaskSource()).
  */
-inline UdpReaskPlan PlanUdpReask(const UdpReaskFacts &facts)
+inline UdpReaskPlan PlanDirectUdpReask(const UdpReaskFacts &facts)
 {
 	UdpReaskPlan plan;
 	plan.buddyStale = IsStaleReaskSource(facts.hello, false, facts.ownIPv4);
@@ -840,29 +879,92 @@ inline UdpReaskPlan PlanUdpReask(const UdpReaskFacts &facts)
 	return plan;
 }
 
-/**
- * Whether a LowID source may be reasked through its Kad buddy. Not one we know over IPv6 (an alias,
- * or an IPv6 identity): it knows us by our IPv6 too, but matches a relayed reask by the IPv4 its
- * buddy saw us at, so it sends nothing or an OP_QUEUEFULL we would take as an answer.
- */
-inline bool MayReaskThroughBuddy(const CNetworkAddress &connect, const CNetworkAddress &alias)
+/** The whole reask: PlanDirectUdpReask(), and its route, the buddy included. */
+inline UdpReaskPlan PlanUdpReask(const UdpReaskFacts &facts)
 {
-	return !IsIndexable(alias) && !connect.Unmapped().IsIPv6();
+	UdpReaskPlan plan = PlanDirectUdpReask(facts);
+	const bool throughBuddy = facts.hasBuddy && MayReaskThroughBuddy(facts.connect, facts.alias);
+	if (plan.direct) {
+		plan.route = EReaskRoute::Direct;
+	} else if (SkipsStaleReask(plan, throughBuddy)) {
+		plan.route = EReaskRoute::Skip;
+	} else if (ReasksThroughBuddy(plan, throughBuddy)) {
+		plan.route = EReaskRoute::Buddy;
+	}
+	return plan;
+}
+
+/** A UDP reask awaiting its answer, and the family the next one prefers. */
+struct PendingReask
+{
+	bool pending = false;
+	//! The last reask with a family choice went unanswered at the alias: the next goes to the IPv4.
+	bool preferIPv4 = false;
+	//! The pending reask could have gone over either family, so a miss switches it.
+	bool hadFamilyChoice = false;
+	//! The pending reask went to the hello IPv6 alias.
+	bool toAlias = false;
+};
+
+/** A reply or a TCP ask: the state it leaves, and what the caller does. */
+struct ReaskStep
+{
+	PendingReask state;
+	//! The reply answers the reask, which ends.
+	bool answer = false;
+	//! The next reask goes to the other family.
+	bool switchedFamily = false;
+};
+
+/**
+ * A reask that went as @p plan says (any route but None): it waits for an answer or the TCP ask. A
+ * skipped one waits too, so it is not planned again every tick.
+ */
+inline PendingReask AfterReask(PendingReask state, const UdpReaskPlan &plan)
+{
+	if (plan.route == EReaskRoute::None) {
+		return state;
+	}
+	const bool direct = plan.route == EReaskRoute::Direct;
+	state.pending = true;
+	state.hadFamilyChoice = direct && plan.hadFamilyChoice;
+	state.toAlias = direct && plan.toAlias;
+	return state;
+}
+
+/** An OP_REASKACK or an OP_FILENOTFOUND: an answer. */
+inline ReaskStep OnReaskAnswer(PendingReask state)
+{
+	state.pending = false;
+	return { state, true, false };
 }
 
 /**
- * Whether no reask goes, though one would (@p throughBuddy: a buddy MayReaskThroughBuddy() allows):
- * it would leave from an address that changed since the last hello.
+ * An OP_QUEUEFULL. An uploader sends it only to a reask it could not match, so it is an answer only
+ * when our last ask found the queue full too (@p queueFullAtLastAsk). Else the reask left from an
+ * address the uploader does not know us by, or it lost us, and the TCP ask follows. One at the alias
+ * did arrive, and that TCP ask goes over IPv6, so the next reask keeps the family.
  */
-inline bool SkipsStaleReask(const UdpReaskPlan &plan, bool throughBuddy)
+inline ReaskStep OnReaskQueueFull(PendingReask state, bool queueFullAtLastAsk)
 {
-	return !plan.direct && (plan.stale || (throughBuddy && plan.buddyStale));
+	if (queueFullAtLastAsk) {
+		return OnReaskAnswer(state);
+	}
+	if (state.toAlias) {
+		state.hadFamilyChoice = false;
+	}
+	return { state, false, false };
 }
 
-/** Whether a reask goes through the source's Kad buddy: only when none goes direct or is skipped. */
-inline bool ReasksThroughBuddy(const UdpReaskPlan &plan, bool throughBuddy)
+/** The TCP ask. A reask still pending went unanswered: with a family choice, the next one switches. */
+inline ReaskStep OnTcpAsk(PendingReask state)
 {
-	return !plan.direct && !SkipsStaleReask(plan, throughBuddy) && throughBuddy;
+	const bool switched = state.pending && state.hadFamilyChoice;
+	if (switched) {
+		state.preferIPv4 = !state.preferIPv4;
+	}
+	state.pending = false;
+	return { state, false, switched };
 }
 
 /**

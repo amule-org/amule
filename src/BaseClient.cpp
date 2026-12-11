@@ -237,7 +237,7 @@ void CUpDownClient::Init()
 	m_bFriendSlot = false;
 	m_bCommentDirty = false;
 	m_bReaskPending = false;
-	m_bUDPPending = false;
+	m_reask = PeerAddressing::PendingReask{};
 	m_nUserPort = 0;
 	m_nPartCount = 0;
 	m_dwLastAskedTime = 0;
