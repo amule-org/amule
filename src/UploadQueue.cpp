@@ -542,16 +542,17 @@ CUpDownClient *CUploadQueue::GetWaitingClientByIP_UDP(
 	CClientRefList::iterator it = m_waitinglist.begin();
 	for (; it != m_waitinglist.end(); ++it) {
 		CUpDownClient *cur_client = it->GetClient();
-		const bool sameAddress =
-			UploadQueueAddressPolicy::Matches(address, cur_client->GetUserAddress());
+		// The identity, or the IPv6 a peer known by its IPv4 last said hello from.
+		const CNetworkAddress matched = PeerAddressing::MatchUdpSource(
+			address, cur_client->GetUserAddress(), cur_client->GetHelloIPv6Alias());
+		const bool sameAddress = matched.IsPresent();
 
 		// Through MatchesUdpSource() rather than == on the two ports: a queued client
 		// that never advertised a UDP port carries zero, and a relayed request naming
 		// port zero would otherwise be an exact match against it. That client is then
 		// charged an ask count, and on the UDP twin can be banned for it.
 		if (sameAddress &&
-			PeerAddressing::MatchesUdpSource(
-				{ cur_client->GetUserAddress(), cur_client->GetUDPPort() }, source)) {
+			PeerAddressing::MatchesUdpSource({ matched, cur_client->GetUDPPort() }, source)) {
 			return cur_client;
 		} else if (sameAddress && bIgnorePortOnUniqueIP) {
 			pMatchingIPClient = cur_client;

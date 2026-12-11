@@ -2774,6 +2774,18 @@ void CClientUDPSocket::ProcessReaskPacket(
 		}
 
 		if (sender) {
+			const uint8 *replyKey =
+				sender->WantsStreamObfuscation() ? sender->GetUserHash().GetHash() : nullptr;
+			// A reask we cannot answer is not scored: the peer asks over TCP for want of an
+			// answer, and that ask is scored, counted and recorded instead. Scoring both would
+			// push a peer that only follows the protocol towards a ban.
+			if (!CanSendClientPacket(source, replyKey, thePrefs::IsClientCryptLayerRequired())) {
+				AddDebugLogLineN(logClientUDP,
+					CFormat("Client UDP socket: OP_REASKFILEPING from %s left alone: its "
+						"answer cannot be obfuscated") %
+						AddressWithPort(PeerAddressText(source), port));
+				break;
+			}
 			sender->CheckForAggressive();
 			if (sender->IsBanned()) {
 				// CheckForAggressive can call Ban() on score >= 10. Mirror the TCP
@@ -2825,8 +2837,7 @@ void CClientUDPSocket::ProcessReaskPacket(
 				(void)TrySendClientPacket(response,
 					source,
 					port,
-					sender->WantsStreamObfuscation() ? sender->GetUserHash().GetHash()
-									 : nullptr,
+					replyKey,
 					thePrefs::IsClientCryptLayerRequired());
 			} else {
 				AddDebugLogLineN(logClientUDP,
@@ -2860,7 +2871,16 @@ void CClientUDPSocket::ProcessReaskPacket(
 		AddDebugLogLineN(logClientUDP, "Client UDP socket: OP_QUEUEFULL");
 		theStats::AddDownOverheadOther(size);
 		CUpDownClient *sender = theApp->downloadqueue->GetDownloadClientByIP_UDP(source, port);
-		if (sender) {
+		if (sender && sender->ReaskWentToAlias()) {
+			// Sent only to a reask the uploader could not match: it knows us by another hello's
+			// address (eMuleQt keeps the last one). No answer, so the TCP ask still keeps our
+			// place in its queue. But the reask did arrive, and that TCP ask goes over IPv6, so
+			// the next reask tries the alias again.
+			sender->KeepReaskFamily();
+			AddDebugLogLineN(logClientUDP,
+				"Client UDP socket: OP_QUEUEFULL to a reask at the IPv6 alias: the uploader "
+				"does not know us there, the TCP ask follows");
+		} else if (sender) {
 			sender->SetRemoteQueueFull(true);
 			sender->UDPReaskACK(0);
 		}
@@ -2882,6 +2902,9 @@ void CClientUDPSocket::ProcessReaskPacket(
 				break;
 			}
 			uint16 nRank = data_in.ReadUInt16();
+			AddDebugLogLineN(logClientUDP,
+				CFormat("Client UDP socket: OP_REASKACK from %s, queue rank %u") %
+					AddressWithPort(PeerAddressText(source), port) % nRank);
 			sender->SetRemoteQueueFull(false);
 			sender->UDPReaskACK(nRank);
 			// UDP cannot carry the hashset request.

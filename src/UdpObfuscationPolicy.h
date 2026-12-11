@@ -157,6 +157,21 @@ inline EUdpSendForm DecideUdpSendFormIPv6(bool encrypt, bool requireObfuscation,
 }
 
 /**
+ * Whether a client packet can be obfuscated: it needs the peer's hash, the crypt layer, and a key,
+ * the IPv4 the peer sees us at (@a keyIP) or a keyable IPv6 of ours (@a canKeyIPv6). Under "require
+ * obfuscation" CMuleUDPSocket::TrySendClientPacket() refuses a packet that cannot, so a caller can
+ * ask before acting on a request whose answer would be refused.
+ */
+inline bool ClientPacketObfuscatable(
+	bool hasTargetHash, bool cryptSupported, bool toIPv6, bool canKeyIPv6, std::uint32_t keyIP)
+{
+	const bool encrypt = hasTargetHash && cryptSupported;
+	const EUdpSendForm form = toIPv6 ? DecideUdpSendFormIPv6(encrypt, true, canKeyIPv6)
+					 : DecideUdpSendForm(encrypt, true, false, keyIP);
+	return form == EUdpSendForm::Obfuscated;
+}
+
+/**
  * What one queued datagram to an IPv6 peer leaves as: its form, the address its key is made of, and
  * the source it is pinned to. Absent addresses mean none.
  */

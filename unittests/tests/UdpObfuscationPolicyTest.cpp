@@ -380,3 +380,17 @@ TEST(UdpObfuscationPolicy, OnlyAMissingKeyMakesADecisionAwaitTheKey)
 	facts.serverSupportsObfuscationUdp = false;
 	ASSERT_FALSE(AwaitsServerKey(facts, Sends));
 }
+
+TEST(UdpObfuscationPolicy, AnObfuscatedClientPacketNeedsTheHashTheLayerAndAKey)
+{
+	// IPv6: our keyable IPv6 is the key; an IPv4 key IP does not count.
+	ASSERT_TRUE(ClientPacketObfuscatable(true, true, true, true, 0));
+	ASSERT_FALSE(ClientPacketObfuscatable(true, true, true, false, 0x01020304u));
+	// IPv4: the IP the peer sees us at is the key; a keyable IPv6 does not count.
+	ASSERT_TRUE(ClientPacketObfuscatable(true, true, false, false, 0x01020304u));
+	ASSERT_FALSE(ClientPacketObfuscatable(true, true, false, true, 0));
+	// Without the peer's hash or with the crypt layer off, nothing obfuscates.
+	ASSERT_FALSE(ClientPacketObfuscatable(false, true, true, true, 0x01020304u));
+	ASSERT_FALSE(ClientPacketObfuscatable(true, false, true, true, 0x01020304u));
+	ASSERT_FALSE(ClientPacketObfuscatable(false, true, false, false, 0x01020304u));
+}

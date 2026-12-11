@@ -908,8 +908,11 @@ CUpDownClient *CDownloadQueue::GetDownloadClientByIP_UDP(
 
 		for (CKnownFile::SourceSet::const_iterator it = set.begin(); it != set.end(); ++it) {
 			CUpDownClient *client = it->GetClient();
+			// The identity, or the IPv6 a source known by its IPv4 last said hello from.
+			const CNetworkAddress matched = PeerAddressing::MatchUdpSource(
+				address, client->GetUserAddress(), client->GetHelloIPv6Alias());
 			if (DownloadQueueUdpMatch::Matches(
-				    address, nUDPPort, client->GetUserAddress(), client->GetUDPPort())) {
+				    address, nUDPPort, matched, client->GetUDPPort())) {
 				return client;
 			}
 		}

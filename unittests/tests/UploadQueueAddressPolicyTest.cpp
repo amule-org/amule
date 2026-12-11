@@ -32,18 +32,27 @@ using namespace muleunit;
 
 DECLARE_SIMPLE(UploadQueueAddressPolicy)
 
+namespace
+{
+// The uploader's address match for a peer with no hello alias (PeerAddressing::MatchUdpSource()).
+bool Matches(const CNetworkAddress &requester, const CNetworkAddress &peer)
+{
+	return PeerAddressing::MatchUdpSource(requester, peer, CNetworkAddress::Absent()).IsPresent();
+}
+} // namespace
+
 TEST(UploadQueueAddressPolicy, MatchesNativeIPv6Exactly)
 {
 	const auto peer = CNetworkAddress::FromString("2001:db8::1");
-	ASSERT_TRUE(UploadQueueAddressPolicy::Matches(peer, peer));
-	ASSERT_FALSE(UploadQueueAddressPolicy::Matches(peer, CNetworkAddress::FromString("2001:db8::2")));
+	ASSERT_TRUE(Matches(peer, peer));
+	ASSERT_FALSE(Matches(peer, CNetworkAddress::FromString("2001:db8::2")));
 }
 
 TEST(UploadQueueAddressPolicy, MatchesMappedIPv4AsCanonicalIPv4)
 {
 	const auto mapped = CNetworkAddress::FromString("::ffff:192.0.2.7");
 	const auto plain = CNetworkAddress::FromString("192.0.2.7");
-	ASSERT_TRUE(UploadQueueAddressPolicy::Matches(mapped, plain));
+	ASSERT_TRUE(Matches(mapped, plain));
 }
 
 TEST(UploadQueueAddressPolicy, MatchesRateLimitScopeWithinIpv6Prefix)
@@ -62,15 +71,15 @@ TEST(UploadQueueAddressPolicy, RejectsAbsentAndUnspecifiedAddresses)
 	const auto unspecified = CNetworkAddress::FromString("::");
 	const auto peer = CNetworkAddress::FromString("2001:db8::1");
 
-	ASSERT_FALSE(UploadQueueAddressPolicy::Matches(absent, peer));
-	ASSERT_FALSE(UploadQueueAddressPolicy::Matches(unspecified, peer));
-	ASSERT_FALSE(UploadQueueAddressPolicy::Matches(peer, absent));
+	ASSERT_FALSE(Matches(absent, peer));
+	ASSERT_FALSE(Matches(unspecified, peer));
+	ASSERT_FALSE(Matches(peer, absent));
 
 	// The cases the guard exists for. Two addresses that name nobody are not the same
 	// peer, and without these the assertions above pass on plain inequality alone:
 	// removing the guard leaves every one of them true and the test still green.
-	ASSERT_FALSE(UploadQueueAddressPolicy::Matches(absent, absent));
-	ASSERT_FALSE(UploadQueueAddressPolicy::Matches(unspecified, unspecified));
+	ASSERT_FALSE(Matches(absent, absent));
+	ASSERT_FALSE(Matches(unspecified, unspecified));
 	ASSERT_FALSE(UploadQueueAddressPolicy::MatchesRateLimitScope(absent, absent));
 	ASSERT_FALSE(UploadQueueAddressPolicy::MatchesRateLimitScope(unspecified, unspecified));
 	ASSERT_FALSE(UploadQueueAddressPolicy::IsMatchable(absent));
