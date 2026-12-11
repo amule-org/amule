@@ -88,6 +88,7 @@
 #include "FriendList.h"      // Needed for CFriendList
 #include "Statistics.h"      // Needed for theStats
 #include "ClientUDPSocket.h"
+#include "LibSocket.h"           // Needed for GetSocketAdvertisedIPv6
 #include "DirectNatTPolicy.h"    // Needed for SharedDirectTransports
 #include "NatTTransportPolicy.h" // Needed for NatTTransport::NextTransport
 #include "AddressFamilyPolicy.h" // Needed for AddressFamilyPolicy::Permits
@@ -893,6 +894,11 @@ bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 		if (GetUserAddress() == PeerAddressing::IndexKey(peerAddress)) {
 			m_identityFromFallback = false;
 		}
+		m_helloOwn = PeerAddressing::OwnAddressAtHello(peerAddress.Unmapped().IsIPv6(),
+			!inbound && m_dialingIPv6,
+			CNetworkAddress::FromIPv4NetworkOrderOrAbsent(theApp->GetPublicIP(true)),
+			GetSocketAdvertisedIPv6(),
+			m_dialledIPv6Address);
 	} else {
 		throw wxString("Huh, socket failure. Avoided crash this time.");
 	}

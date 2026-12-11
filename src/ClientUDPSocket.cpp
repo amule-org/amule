@@ -2871,15 +2871,19 @@ void CClientUDPSocket::ProcessReaskPacket(
 		AddDebugLogLineN(logClientUDP, "Client UDP socket: OP_QUEUEFULL");
 		theStats::AddDownOverheadOther(size);
 		CUpDownClient *sender = theApp->downloadqueue->GetDownloadClientByIP_UDP(source, port);
-		if (sender && sender->ReaskWentToAlias()) {
-			// Sent only to a reask the uploader could not match: it knows us by another hello's
-			// address (eMuleQt keeps the last one). No answer, so the TCP ask still keeps our
-			// place in its queue. But the reask did arrive, and that TCP ask goes over IPv6, so
-			// the next reask tries the alias again.
-			sender->KeepReaskFamily();
+		if (sender && !sender->IsReaskCertain()) {
+			// Sent only to a reask the uploader could not match, and ours left from an address it
+			// may not know us by (eMuleQt keeps that of the last hello alone). No answer, so the
+			// TCP ask still keeps our place in its queue.
+			if (sender->ReaskWentToAlias()) {
+				// It did arrive, and that TCP ask goes over IPv6, so the next reask tries the
+				// alias again.
+				sender->KeepReaskFamily();
+			}
 			AddDebugLogLineN(logClientUDP,
-				"Client UDP socket: OP_QUEUEFULL to a reask at the IPv6 alias: the uploader "
-				"does not know us there, the TCP ask follows");
+				"Client UDP socket: OP_QUEUEFULL to a reask from an address the uploader may "
+				"not "
+				"know us by: the TCP ask follows");
 		} else if (sender) {
 			sender->SetRemoteQueueFull(true);
 			sender->UDPReaskACK(0);

@@ -1446,6 +1446,11 @@ void CUpDownClient::UDPReaskForDownload()
 		return;
 	}
 
+	const CNetworkAddress ownIPv4 =
+		CNetworkAddress::FromIPv4NetworkOrderOrAbsent(theApp->GetPublicIP(true));
+	// The buddy relays our IPv4 as it sees it.
+	const PeerAddressing::EReaskSource buddySource =
+		PeerAddressing::ReaskSource(m_helloOwn, false, ownIPv4);
 	PeerAddressing::UdpReaskPlan reask;
 	if (m_nUDPPort != 0 && !IsConnected()) {
 		PeerAddressing::UdpReaskFacts facts;
@@ -1458,6 +1463,8 @@ void CUpDownClient::UDPReaskForDownload()
 		facts.preferIPv4 = m_reaskPrefersIPv4;
 		facts.firewalled = theApp->IsFirewalled();
 		facts.advertised = GetSocketAdvertisedIPv6();
+		facts.ownIPv4 = ownIPv4;
+		facts.hello = m_helloOwn;
 		reask = PeerAddressing::PlanUdpReask(facts);
 	}
 
@@ -1506,16 +1513,19 @@ void CUpDownClient::UDPReaskForDownload()
 		m_bUDPPending = true;
 		m_reaskHadFamilyChoice = reask.hadFamilyChoice;
 		m_reaskWentToAlias = reask.toAlias;
+		m_reaskCertain = reask.certain;
 		if (queued) {
 			RecordPacedRequest();
 			theStats::AddUpOverheadFileRequest(responseSize);
 		}
 	} else if (HasLowID() && GetBuddyIP() && GetBuddyPort() && HasValidBuddyID() &&
-		   PeerAddressing::MayReaskThroughBuddy(GetConnectAddress(), GetHelloIPv6Alias())) {
+		   PeerAddressing::MayReaskThroughBuddy(GetConnectAddress(), GetHelloIPv6Alias()) &&
+		   buddySource != PeerAddressing::EReaskSource::Stale) {
 
 		m_bUDPPending = true;
 		m_reaskHadFamilyChoice = false;
 		m_reaskWentToAlias = false;
+		m_reaskCertain = buddySource == PeerAddressing::EReaskSource::Certain;
 
 		CMemFile data(128);
 

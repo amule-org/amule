@@ -704,12 +704,13 @@ inline CNetworkAddress MatchUdpSource(
 }
 
 /**
- * Whether a UDP reask to this peer can go over either family: a LowID with a HelloIPv6Alias(), while
- * we have an IPv6 to send from. A HighID keeps its IPv4 reask.
+ * Whether a UDP reask to this peer can go over either family: a peer with a HelloIPv6Alias(), while we
+ * have an IPv6 to send from, whose IPv4 may not take the reask (@p ipv4Doubtful): a LowID, or a peer
+ * whose last hello came over IPv6. Another HighID keeps its IPv4 reask.
  */
-inline bool HasReaskFamilyChoice(const CNetworkAddress &alias, bool lowId, bool haveLocalIPv6)
+inline bool HasReaskFamilyChoice(const CNetworkAddress &alias, bool ipv4Doubtful, bool haveLocalIPv6)
 {
-	return lowId && haveLocalIPv6 && IsIndexable(alias);
+	return ipv4Doubtful && haveLocalIPv6 && IsIndexable(alias);
 }
 
 /**
@@ -721,6 +722,59 @@ inline CNetworkAddress UdpReaskTarget(
 	const CNetworkAddress &connect, const CNetworkAddress &alias, bool hasChoice, bool preferIPv4)
 {
 	return hasChoice && !preferIPv4 ? alias : connect;
+}
+
+/** Our address on the last hello with a peer, as the peer saw it. */
+struct HelloOwnAddress
+{
+	bool known = false;
+	bool overIPv6 = false;
+	//! Absent when we cannot tell: an IPv6 connection the peer opened, or ours with no pinned source.
+	CNetworkAddress own;
+};
+
+/**
+ * Our address on a hello over @p overIPv6: our public IPv4, or the IPv6 our own dial to @p dialled
+ * left from (OutboundIPv6Source()).
+ */
+inline HelloOwnAddress OwnAddressAtHello(bool overIPv6,
+	bool weDialled,
+	const CNetworkAddress &publicIPv4,
+	const CNetworkAddress &advertised,
+	const CNetworkAddress &dialled)
+{
+	HelloOwnAddress hello;
+	hello.known = true;
+	hello.overIPv6 = overIPv6;
+	if (!overIPv6) {
+		hello.own = publicIPv4;
+	} else if (weDialled) {
+		hello.own = OutboundIPv6Source(advertised, dialled);
+	}
+	return hello;
+}
+
+/** How the uploader stands to a reask from our address @p from over @p overIPv6. */
+enum class EReaskSource
+{
+	//! From our address on the last hello: the uploader knows it, so an OP_QUEUEFULL is an answer.
+	Certain,
+	//! It may or may not know it, so an OP_QUEUEFULL is no answer.
+	Unknown,
+	//! Our address in that family changed since the last hello: the uploader cannot match it.
+	Stale,
+};
+
+/**
+ * An uploader keeps the address of our last hello in its family: as identity over IPv4, as identity
+ * or alias over IPv6. eMuleQt keeps that one address alone.
+ */
+inline EReaskSource ReaskSource(const HelloOwnAddress &hello, bool overIPv6, const CNetworkAddress &from)
+{
+	if (hello.own.IsAbsent() || hello.overIPv6 != overIPv6 || from.IsAbsent()) {
+		return EReaskSource::Unknown;
+	}
+	return IndexKey(from) == IndexKey(hello.own) ? EReaskSource::Certain : EReaskSource::Stale;
 }
 
 /** What PlanUdpReask() decides from. */
@@ -736,6 +790,9 @@ struct UdpReaskFacts
 	bool firewalled = false;
 	//! GetSocketAdvertisedIPv6(): our TCP dials and reasks to IPv6 leave from it.
 	CNetworkAddress advertised;
+	//! Our public IPv4, absent when unknown.
+	CNetworkAddress ownIPv4;
+	HelloOwnAddress hello;
 };
 
 /** A UDP reask to the source itself, or none (@p direct false): the buddy reask or TCP ask follows. */
@@ -746,6 +803,8 @@ struct UdpReaskPlan
 	//! HasReaskFamilyChoice(): an unanswered reask switches the family.
 	bool hadFamilyChoice = false;
 	bool toAlias = false;
+	//! EReaskSource::Certain: an OP_QUEUEFULL is an answer.
+	bool certain = false;
 };
 
 /**
@@ -755,26 +814,33 @@ struct UdpReaskPlan
  * our firewall for the answer, so the source's IPv6 (its alias, else its identity) is still reasked.
  * Not through its buddy: the source matches a relayed reask by the IPv4 the buddy saw us at, and
  * it knows us by the IPv6 our TCP came from.
+ * In every case, no reask leaves from an address the uploader cannot know (EReaskSource::Stale).
  */
 inline UdpReaskPlan PlanUdpReask(const UdpReaskFacts &facts)
 {
 	UdpReaskPlan plan;
 	if (!facts.firewalled) {
-		plan.direct = true;
-		plan.hadFamilyChoice = HasReaskFamilyChoice(facts.alias, facts.lowId, facts.haveLocalIPv6);
+		const bool ipv4Doubtful = facts.lowId || (facts.hello.known && facts.hello.overIPv6);
+		plan.hadFamilyChoice = HasReaskFamilyChoice(facts.alias, ipv4Doubtful, facts.haveLocalIPv6);
 		plan.target =
 			UdpReaskTarget(facts.connect, facts.alias, plan.hadFamilyChoice, facts.preferIPv4);
 		plan.toAlias = plan.hadFamilyChoice && !facts.preferIPv4;
-		return plan;
+	} else if (CanKeyEd2kUdpOnIPv6(facts.advertised)) {
+		if (CanKeyEd2kUdpOnIPv6(facts.alias)) {
+			plan.target = facts.alias;
+			plan.toAlias = true;
+		} else if (CanKeyEd2kUdpOnIPv6(facts.connect.Unmapped())) {
+			plan.target = facts.connect.Unmapped();
+		}
 	}
-	if (!CanKeyEd2kUdpOnIPv6(facts.advertised)) {
-		return plan;
-	}
-	if (CanKeyEd2kUdpOnIPv6(facts.alias)) {
-		plan.target = facts.alias;
-		plan.toAlias = true;
-	} else if (CanKeyEd2kUdpOnIPv6(facts.connect.Unmapped())) {
-		plan.target = facts.connect.Unmapped();
+	if (plan.target.IsPresent()) {
+		const bool overIPv6 = !plan.target.Unmapped().IsIPv4();
+		const EReaskSource source =
+			ReaskSource(facts.hello, overIPv6, overIPv6 ? facts.advertised : facts.ownIPv4);
+		if (source == EReaskSource::Stale) {
+			return {};
+		}
+		plan.certain = source == EReaskSource::Certain;
 	}
 	plan.direct = plan.target.IsPresent();
 	return plan;
