@@ -270,7 +270,7 @@ if [ "$COUNT" -gt 0 ]; then
 	# so a field name can never orphan one. These match the response keys;
 	# other spellings are rejected rather than silently accepted.
 	for _sk in size_bytes completed_bytes progress.percent speed_bytes_per_second hash name status \
-		priority category_index sources.total; do
+		priority category_index sources.total last_received_at; do
 		_curl -H "Authorization: Bearer $TOKEN" "$API/downloads?sort=$_sk&limit=1"
 		_assert_status 200 "/downloads?sort=$_sk (R7: sort value == response key) → 200"
 	done

@@ -1863,6 +1863,45 @@ TEST(EventDiff, DownloadEventCarriesAnEmptySourceEcidsArrayWithNoA4afSources)
 	ASSERT_TRUE(payload.find("\"source_ecids\":[]") != std::string::npos);
 }
 
+// The list item carries last_received_at, so the event does too: a stamp as a number, and null
+// when the daemon gave none (a 0 would read as 1970), and a new stamp alone fires download_updated.
+TEST(EventDiff, DownloadEventCarriesLastReceivedAtAndFiresWhenItMoves)
+{
+	CState state;
+	state.MutateDownloads([](FileMap &files) {
+		FileSnapshot f;
+		f.ecid = 17;
+		f.hash = "7777777777777777777777777777aaaa";
+		f.name = "silent.iso";
+		f.size = kPartSizeBytes;
+		f.is_downloading = true;
+		files.emplace(f.ecid, f);
+	});
+
+	CEventBus bus;
+	LastSeenState prev;
+	EmitDiffsAndUpdate(bus, prev, state);
+
+	std::string payload;
+	for (const auto &e : DrainAll(bus)) {
+		if (e.name == "download_added")
+			payload = e.data;
+	}
+	ASSERT_TRUE(payload.find("\"last_received_at\":null") != std::string::npos);
+
+	state.MutateDownloads(
+		[](FileMap &files) { files.find(17)->second.download.last_received_at = 1767225600; });
+	EmitDiffsAndUpdate(bus, prev, state);
+
+	payload.clear();
+	for (const auto &e : DrainAll(bus)) {
+		if (e.name == "download_updated")
+			payload = e.data;
+	}
+	ASSERT_TRUE(!payload.empty());
+	ASSERT_TRUE(payload.find("\"last_received_at\":1767225600") != std::string::npos);
+}
+
 // A file leaving the map fires download_removed carrying its hash, and drops out of the baseline --
 // the `gone` erase. Without it the baseline would grow without bound across a session and keep re-
 // firing the removal every tick.
