@@ -492,14 +492,41 @@ inline bool CanAdmitQuicPeer(const CNetworkAddress &address) noexcept
 }
 
 /**
+ * The IPv6 a NAT-T datagram to an IPv6 peer is keyed on and pinned to: our advertised IPv6 when it can
+ * carry an ed2k UDP key (CanKeyEd2kUdpOnIPv6()), so a host that advertises keeps one source for TCP,
+ * reasks and NAT-T; else the local IPv6 we chose (a firewalled host advertises none, and NAT-T is for
+ * it); else absent. Both arguments are snapshots (GetSocketAdvertisedIPv6(), GetSocketLocalIPv6()).
+ */
+inline CNetworkAddress NatTSourceIPv6(const CNetworkAddress &advertised, const CNetworkAddress &chosenLocal)
+{
+	if (CanKeyEd2kUdpOnIPv6(advertised)) {
+		return advertised;
+	}
+	if (CanKeyEd2kUdpOnIPv6(chosenLocal)) {
+		return chosenLocal;
+	}
+	return CNetworkAddress::Absent();
+}
+
+/**
+ * The IPv6 of ours a datagram to an IPv6 peer is keyed on and pinned to. A NAT-T datagram takes
+ * NatTSourceIPv6(); any other takes the advertised IPv6 alone, since the peer matches it (a reask,
+ * a queue reply) against the address it saw over TCP.
+ */
+inline CNetworkAddress OwnIPv6ForDatagram(
+	bool natT, const CNetworkAddress &advertised, const CNetworkAddress &chosenLocal)
+{
+	return natT ? NatTSourceIPv6(advertised, chosenLocal) : advertised;
+}
+
+/**
  * Whether we may start a QUIC NAT-T dial (or the capability request ahead of it) to @p peer.
  *
  * One decision for every site that starts one, so they cannot disagree: the peer is one the QUIC
  * sink admits, it has a UDP port, and an IPv6 peer is dialled only while we can key our datagrams to
- * it (@p canKeyIPv6, CMuleUDPSocket::CanKeyClientUdp()). With no advertised IPv6 a datagram cannot be
- * keyed nor pinned to a source the peer can match: under "require obfuscation" it is dropped, and
- * otherwise it leaves from a kernel-chosen address. Keying and pinning on the chosen local IPv6
- * belongs to the handoff step. @p canKeyIPv6 is not read for an IPv4 peer.
+ * it (@p canKeyIPv6, CMuleUDPSocket::CanKeyNatTUdp()): a datagram needs a source the peer can match,
+ * which NatTSourceIPv6() gives it, so with neither an advertised nor a chosen IPv6 it is not dialled.
+ * @p canKeyIPv6 is not read for an IPv4 peer.
  */
 inline bool CanDialQuic(const CNetworkAddress &peer, std::uint16_t udpPort, bool canKeyIPv6) noexcept
 {

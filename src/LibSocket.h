@@ -372,11 +372,18 @@ void SetListenerWidening(bool allowed);
 // leave from; see PeerAddressing::OutboundIPv6Source(). Pushed in by the core for the same reason as
 // SetSocketBindInterface(). Takes effect for connections started after the call.
 void SetSocketAdvertisedIPv6(const CNetworkAddress &advertised);
+// Set the local IPv6 the core chose (SelectedLocalIPv6(), absent = none), which NAT-T datagrams are
+// keyed on and pinned to when nothing is advertised (PeerAddressing::NatTSourceIPv6()). Independent of
+// the advertised one.
+void SetSocketLocalIPv6(const CNetworkAddress &chosen);
 #endif
 // The address last set, absent if none or without ENABLE_IPV6. Safe from any thread: the throttler
 // thread reads it to key client UDP, under CMuleUDPSocket::m_mutex (a leaf lock, see its definition).
 // Unlike the core's AdvertisedIPv6ForPeers() it has no side effect: no log, no server notice.
 CNetworkAddress GetSocketAdvertisedIPv6();
+// The address last set by SetSocketLocalIPv6(); absent if none or without ENABLE_IPV6. Safe from any
+// thread, under the same leaf lock as GetSocketAdvertisedIPv6().
+CNetworkAddress GetSocketLocalIPv6();
 
 // Outcome of validating the configured bind interface, so the core can report
 // it once at startup instead of discovering it silently per socket.

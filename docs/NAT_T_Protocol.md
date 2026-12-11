@@ -1056,8 +1056,9 @@ observation confirms the relay delivery path; it does not validate the current u
 
 ## Split TCP and UDP exit
 
-This section is about IPv4. An IPv6 datagram is obfuscated only with our advertised IPv6 in its
-key, and then leaves from that address ([IPv6.md](IPv6.md)), so the problem below does not arise.
+This section is about IPv4. An IPv6 datagram is keyed on one IPv6 of ours and leaves from that
+address: the advertised one ([IPv6.md](IPv6.md)), or, for a NAT-T datagram when we advertise none,
+the stable local IPv6 aMule chose. So the problem below does not arise.
 
 The ed2k client UDP key is MD5 over the receiver's user hash, a 32-bit IPv4, `MAGICVALUE_UDP` and
 two random bytes. The sender puts in its own public IPv4, which aMule takes from the server login;

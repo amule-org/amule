@@ -3317,7 +3317,7 @@ NatTTransport::SDialFacts MakeNatTDialFacts(const CUpDownClient &client, bool ut
 	// QUIC proves the peer by its hash, so only a dial that knows it can use QUIC.
 	facts.quicUsable = PeerAddressing::CanDialQuic(client.GetConnectAddress(),
 		client.GetUDPPort(),
-		theApp->clientudp->CanKeyClientUdp(client.GetConnectAddress()));
+		theApp->clientudp->CanKeyNatTUdp(client.GetConnectAddress()));
 	const QuicCapabilityResult caps = theApp->clientudp->KnownQuicCaps(PeerHashOf(client));
 	if (caps.state == QuicCapabilityState::Compatible ||
 		caps.state == QuicCapabilityState::Incompatible) {
