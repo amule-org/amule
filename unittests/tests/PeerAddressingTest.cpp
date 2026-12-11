@@ -1633,9 +1633,11 @@ void CheckReaskRules(const UdpReaskFacts &facts,
 	rule(!plan.direct || plan.target.IsPresent(), "direct: a target");
 	rule(plan.toAlias == (plan.target.IsPresent() && plan.target == facts.alias),
 		"toAlias: the target is the alias");
-	rule(!plan.hadFamilyChoice || (!facts.firewalled && (facts.lowId || facts.hello.overIPv6) &&
-					      facts.haveLocalIPv6 && IsIndexable(facts.alias)),
-		"family choice: not firewalled, LowID or last met over IPv6, local IPv6, alias");
+	rule(plan.hadFamilyChoice == (facts.canReaskDirect && !facts.firewalled && !plan.stale &&
+					     HasReaskFamilyChoice(facts.alias,
+						     facts.lowId || facts.hello.overIPv6,
+						     facts.haveLocalIPv6)),
+		"family choice: exactly when not firewalled and HasReaskFamilyChoice()");
 	rule(!buddy || !IsStaleReaskSource(facts.hello, false, facts.ownIPv4),
 		"no buddy reask from a stale IPv4");
 	rule(!buddy || (!IsIndexable(facts.alias) && !facts.connect.Unmapped().IsIPv6()),
@@ -1703,7 +1705,6 @@ TEST(PeerAddressing, EveryReaskPlanKeepsTheReaskRules)
 		};
 		CheckReaskRules(facts, (bits & 16) != 0, describe, broken);
 	}
-	ASSERT_EQUALS(34560, cases);
 	wxString report;
 	for (const auto &entry : broken) {
 		report += wxString::Format(

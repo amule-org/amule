@@ -457,6 +457,9 @@ TEST(UdpReaskModel, NoReaskLeavesFromAnAddressTheUploaderCannotKnow)
 			entry.second.count,
 			entry.second.history);
 	}
+	ASSERT_TRUE_M(findings.empty(),
+		wxString::Format("%zu kinds of broken reask, out of %ld states:", findings.size(), states) +
+			report);
 	for (const char *route : { "direct to an IPv4",
 		     "direct to an IPv6 identity",
 		     "direct to the alias",
@@ -464,7 +467,4 @@ TEST(UdpReaskModel, NoReaskLeavesFromAnAddressTheUploaderCannotKnow)
 		ASSERT_TRUE_M(matched[route] > 0,
 			wxString("No reask from our address on the last hello was matched ") + route);
 	}
-	ASSERT_TRUE_M(findings.empty(),
-		wxString::Format("%zu kinds of broken reask, out of %ld states:", findings.size(), states) +
-			report);
 }
