@@ -55,7 +55,8 @@
 #include "GuiEvents.h"        // Needed for Notify_*
 #include "UploadQueue.h"      // Needed for CUploadQueue
 #include "NetworkFunctions.h" // Needed for AddressWithPort
-#include "PeerAddressing.h"   // Needed for UdpReaskTarget
+#include "PeerAddressing.h"   // Needed for PlanUdpReask, MayReaskThroughBuddy
+#include "LibSocket.h"        // Needed for GetSocketAdvertisedIPv6
 #ifdef ENABLE_IPV6
 #include "AdvertisedIPv6.h" // Needed for SelectedLocalIPv6
 #endif
@@ -1445,7 +1446,22 @@ void CUpDownClient::UDPReaskForDownload()
 		return;
 	}
 
-	if (m_nUDPPort != 0 && !theApp->IsFirewalled() && !IsConnected()) {
+	PeerAddressing::UdpReaskPlan reask;
+	if (m_nUDPPort != 0 && !IsConnected()) {
+		PeerAddressing::UdpReaskFacts facts;
+		facts.connect = GetConnectAddress();
+		facts.alias = GetHelloIPv6Alias();
+		facts.lowId = HasLowID();
+#ifdef ENABLE_IPV6
+		facts.haveLocalIPv6 = SelectedLocalIPv6().has_value();
+#endif
+		facts.preferIPv4 = m_reaskPrefersIPv4;
+		facts.firewalled = theApp->IsFirewalled();
+		facts.advertised = GetSocketAdvertisedIPv6();
+		reask = PeerAddressing::PlanUdpReask(facts);
+	}
+
+	if (reask.direct) {
 		// don't use udp to ask for sources
 		if (IsSourceRequestAllowed()) {
 			return;
@@ -1473,18 +1489,9 @@ void CUpDownClient::UDPReaskForDownload()
 			data.WriteUInt16(m_reqfile->m_nCompleteSourcesCount);
 		}
 
-#ifdef ENABLE_IPV6
-		const bool haveLocalIPv6 = SelectedLocalIPv6().has_value();
-#else
-		const bool haveLocalIPv6 = false;
-#endif
-		// The connect address, or for a LowID the IPv6 it last said hello from, whichever did not
-		// just go unanswered. "Require obfuscation" means it for both families: a reask that
-		// cannot be keyed is refused here, not sent plain, and the source falls back to TCP.
-		const bool hasChoice =
-			PeerAddressing::HasReaskFamilyChoice(GetHelloIPv6Alias(), HasLowID(), haveLocalIPv6);
-		const CNetworkAddress target = PeerAddressing::UdpReaskTarget(
-			GetConnectAddress(), GetHelloIPv6Alias(), hasChoice, m_reaskPrefersIPv4);
+		// "Require obfuscation" means it for both families: a reask that cannot be keyed is refused
+		// here, not sent plain, and the source falls back to TCP.
+		const CNetworkAddress &target = reask.target;
 		CPacket *response = new CPacket(data, OP_EMULEPROT, OP_REASKFILEPING);
 		AddDebugLogLineN(logClientUDP,
 			"Client UDP socket: send OP_REASKFILEPING to " +
@@ -1497,13 +1504,14 @@ void CUpDownClient::UDPReaskForDownload()
 			thePrefs::IsClientCryptLayerRequired());
 		// Also when refused, so it is not rebuilt every tick until the TCP ask clears it.
 		m_bUDPPending = true;
-		m_reaskHadFamilyChoice = hasChoice;
-		m_reaskWentToAlias = hasChoice && !m_reaskPrefersIPv4;
+		m_reaskHadFamilyChoice = reask.hadFamilyChoice;
+		m_reaskWentToAlias = reask.toAlias;
 		if (queued) {
 			RecordPacedRequest();
 			theStats::AddUpOverheadFileRequest(responseSize);
 		}
-	} else if (HasLowID() && GetBuddyIP() && GetBuddyPort() && HasValidBuddyID()) {
+	} else if (HasLowID() && GetBuddyIP() && GetBuddyPort() && HasValidBuddyID() &&
+		   PeerAddressing::MayReaskThroughBuddy(GetConnectAddress(), GetHelloIPv6Alias())) {
 
 		m_bUDPPending = true;
 		m_reaskHadFamilyChoice = false;
