@@ -188,6 +188,15 @@ static const wxString kSplashHashTaskType = "Hashing";
 #include <sys/statvfs.h> // Do_not_auto_remove
 #endif
 
+#ifdef AMULE_COVERAGE
+// The runtime calls that write the counts. GCC's gcov.h declares its one without C linkage.
+#ifdef __clang__
+extern "C" int __llvm_profile_write_file(); // NOLINT(bugprone-reserved-identifier)
+#else
+extern "C" void __gcov_dump(); // NOLINT(bugprone-reserved-identifier)
+#endif
+#endif
+
 #ifdef __GLIBC__
 #define RLIMIT_RESOURCE __rlimit_resource
 #else
@@ -607,6 +616,14 @@ int CamuleApp::OnExit()
 	theApp->FinishShutdownStatus();
 #endif
 	ReleaseSingleInstance();
+#ifdef AMULE_COVERAGE
+	// std::_Exit skips the exit handler that writes the coverage counts.
+#ifdef __clang__
+	__llvm_profile_write_file();
+#else
+	__gcov_dump();
+#endif
+#endif
 	std::_Exit(0);
 
 	// Return 0 for successful program termination
