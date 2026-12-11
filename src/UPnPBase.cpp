@@ -1224,7 +1224,7 @@ bool CUPnPControlPoint::SendAddPinhole(SIPv6Pinhole &pinhole)
 	// Any path that re-adds a pinhole we held - a renewal, a replay after the router came back -
 	// and is refused has lost it.
 	const bool held = !pinhole.uniqueId.empty();
-	const bool probed = IsServerProbedPinhole(pinhole.protocol);
+	const bool probed = IsServerProbedPinhole(static_cast<PinholeProtocol>(pinhole.protocol));
 	std::string uniqueId;
 	if (!ExecuteOnIPv6FirewallService("AddPinhole", argval, pinhole.client, "UniqueID", &uniqueId) ||
 		uniqueId.empty()) {

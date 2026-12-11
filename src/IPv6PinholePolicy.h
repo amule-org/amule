@@ -22,9 +22,9 @@ inline const char *PinholeProtocolName(PinholeProtocol protocol)
 }
 
 //! A server's dial-back probes the TCP port only.
-inline bool IsServerProbedPinhole(int protocol)
+inline bool IsServerProbedPinhole(PinholeProtocol protocol)
 {
-	return protocol == static_cast<int>(PinholeProtocol::TCP);
+	return protocol == PinholeProtocol::TCP;
 }
 
 //! Whether to record a pinhole request. Deliberately not gated on a discovered gateway: discovery

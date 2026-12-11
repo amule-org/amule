@@ -2681,8 +2681,7 @@ void CamuleApp::CheckIPv6PinholeSignals()
 			continue;
 		}
 		const pcp::LeaseSnapshot lease = pinhole->pcp->LeaseState();
-		if (lease.active && !pinhole->pcpLeaseSeen &&
-			IsServerProbedPinhole(static_cast<int>(pinhole->protocol))) {
+		if (lease.active && !pinhole->pcpLeaseSeen && IsServerProbedPinhole(pinhole->protocol)) {
 			NoteIPv6PinholeOpened();
 		}
 		// A PCP refusal hands the pinhole to IGD2, which should not wait for the next pass.

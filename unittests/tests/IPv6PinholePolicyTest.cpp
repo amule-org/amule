@@ -72,6 +72,6 @@ TEST(IPv6PinholePolicy, OnlyTheTCPPinholeMattersToTheServerProbe)
 {
 	// The server dials the ed2k TCP port: a UDP pinhole opening must not spend a re-probe, and
 	// losing one must not clear a proof that came over TCP.
-	ASSERT_TRUE(IsServerProbedPinhole(static_cast<int>(PinholeProtocol::TCP)));
-	ASSERT_FALSE(IsServerProbedPinhole(static_cast<int>(PinholeProtocol::UDP)));
+	ASSERT_TRUE(IsServerProbedPinhole(PinholeProtocol::TCP));
+	ASSERT_FALSE(IsServerProbedPinhole(PinholeProtocol::UDP));
 }
