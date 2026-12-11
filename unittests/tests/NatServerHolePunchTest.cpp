@@ -2795,3 +2795,80 @@ TEST(NatServerHolePunch, AnIPv6HolePunchIsAdmittedOnlyEmptyAndFromAnExpectedPeer
 	}));
 	ASSERT_FALSE(asked);
 }
+
+namespace
+{
+//! What AdmitsRendezvousPeer() asked, for a peer whose facts are given.
+struct RendezvousFacts
+{
+	bool ipv4Allowed;
+	bool filtered;
+	bool banned;
+	bool askedIPv4 = false;
+	bool askedFiltered = false;
+	bool askedBanned = false;
+
+	bool Admits(const CNetworkAddress &peer)
+	{
+		return AdmitsRendezvousPeer(
+			peer,
+			[&] {
+				askedIPv4 = true;
+				return ipv4Allowed;
+			},
+			[&] {
+				askedFiltered = true;
+				return filtered;
+			},
+			[&] {
+				askedBanned = true;
+				return banned;
+			});
+	}
+};
+} // namespace
+
+TEST(NatServerHolePunch, AnIPv6RendezvousPeerNeedsToBeNeitherFilteredNorBanned)
+{
+	const CNetworkAddress peer = PeerV6(1);
+	RendezvousFacts none{ false, false, false };
+	ASSERT_TRUE(none.Admits(peer));
+	RendezvousFacts filtered{ false, true, false };
+	ASSERT_FALSE(filtered.Admits(peer));
+	RendezvousFacts banned{ false, false, true };
+	ASSERT_FALSE(banned.Admits(peer));
+	RendezvousFacts both{ false, true, true };
+	ASSERT_FALSE(both.Admits(peer));
+	// The IPv4 policy is not the one that decides an IPv6 peer.
+	ASSERT_FALSE(none.askedIPv4);
+}
+
+TEST(NatServerHolePunch, AnIPv4RendezvousPeerFollowsTheIPv4PolicyAlone)
+{
+	for (const char *text : { "198.51.100.7", "::ffff:198.51.100.7" }) {
+		const CNetworkAddress peer = CNetworkAddress::FromString(text);
+		// Filtered and banned say nothing of an IPv4: the IPv4 policy already holds them.
+		RendezvousFacts allowed{ true, true, true };
+		ASSERT_TRUE(allowed.Admits(peer));
+		RendezvousFacts refused{ false, false, false };
+		ASSERT_FALSE(refused.Admits(peer));
+		ASSERT_TRUE(allowed.askedIPv4 && refused.askedIPv4);
+		ASSERT_FALSE(allowed.askedFiltered || allowed.askedBanned);
+		ASSERT_FALSE(refused.askedFiltered || refused.askedBanned);
+	}
+}
+
+TEST(NatServerHolePunch, NoAddressIsNoRendezvousPeer)
+{
+	RendezvousFacts facts{ true, false, false };
+	ASSERT_FALSE(facts.Admits(CNetworkAddress::Absent()));
+}
+
+TEST(NatServerHolePunch, AFilteredIPv6RendezvousPeerIsNotAskedAboutBans)
+{
+	// The filter refuses it first: nothing else is spent on it.
+	RendezvousFacts facts{ false, true, true };
+	ASSERT_FALSE(facts.Admits(PeerV6(1)));
+	ASSERT_TRUE(facts.askedFiltered);
+	ASSERT_FALSE(facts.askedBanned);
+}

@@ -55,9 +55,7 @@ class CServer;
 #include "NatCallback.h"
 #include "NatRendezvousPolicy.h" // Needed for CServedRendezvousGate
 #include "NatPunch.h"            // Needed for VouchedPeer, RendezvousPath
-#ifdef AMULE_NAT_IPV6_PUNCH
-#include "NatPunchIPv6.h" // Needed for IPv6PunchBursts
-#endif
+#include "NatPunchIPv6.h"        // Needed for AdmitsRendezvousPeer, IPv6PunchBursts
 #endif
 
 #ifdef AMULE_UTP_TRANSPORT
@@ -298,6 +296,11 @@ public:
 	//! Whether a rendezvous may punch or dial this IPv4: what a server or peer names is checked
 	//! like any contact, against the LAN, the IP filter and our bans.
 	static bool IsRendezvousPeerAllowed(uint32 ip);
+#ifdef AMULE_NAT_TRAVERSAL
+	//! As above for a peer of either family: an IPv4 one (mapped too) takes the policy above, a
+	//! native IPv6 one the IP filter and our bans.
+	static bool IsRendezvousPeerAllowed(const CNetworkAddress &address);
+#endif
 #ifdef ENABLE_NAT_TRAVERSAL
 	//! Queues @a packet encrypted the server way, from this socket so the server sees the UDP port
 	//! peers must punch. Takes ownership; returns the bytes queued, for the caller's statistics.
@@ -560,6 +563,10 @@ private:
 		uint16 port,
 		const std::optional<NatRendezvous::UserHash> &cryptHash);
 	void SendHolePunch(uint32 ip, uint16 port, const std::optional<NatRendezvous::UserHash> &cryptHash);
+	//! As above for a peer of either family.
+	void SendHolePunch(const CNetworkAddress &address,
+		uint16 port,
+		const std::optional<NatRendezvous::UserHash> &cryptHash);
 	//! As a buddy: sends @a hint to the requester, keyed with @a requesterCryptHash.
 	void SendEndpointHint(uint32 ip,
 		uint16 port,

@@ -633,15 +633,16 @@ dropped:
   that arrives from it is recognised. A `0x61` with such an IPv6 and no usable IPv4 (zero address,
   or a zero UDP or TCP port, as the server writes for an IPv6-only pair) is no longer dropped; one
   without a valid IPv6 is dropped on a zero port as before.
-  The same limiters apply (10 s duplicates, server actions), and a banned IPv6 is refused. In a
-  build with IPv6 and QUIC, the client sends a short burst of `OP_HOLEPUNCH` to the IPv6
-  endpoint (one every 100 ms for 0.5 s, 5 in all; no port sweep, since IPv6 has no port remapping),
-  only when it can key and pin the datagrams (and obfuscate them, when it requires that), and
-  accepts an empty `OP_HOLEPUNCH` from that endpoint alone, which ends the burst. A second `0x61`
-  for the same endpoint replaces the burst, at most 8 bursts run (the oldest is dropped), and a new
-  server session drops them all. The QUIC dial of the requester is not there yet, so there is no
-  connection over it: the IPv4 handling is unchanged, and the IPv6 is read from each `0x61` alone,
-  never carried over from an earlier one. Every dial a `0x61` leads to, the
+  The same limiters apply (10 s duplicates, server actions), and an IPv6 that is banned or filtered
+  by the IP filter is refused: it is neither expected nor punched, and with a valid IPv4 the frame
+  goes on with that alone. In a build with IPv6 and QUIC, the client sends a short burst of
+  `OP_HOLEPUNCH` to the IPv6 endpoint (one every 100 ms for 0.5 s, 5 in all; no port sweep, since
+  IPv6 has no port remapping), only when it can key and pin the datagrams (and obfuscate them, when
+  it requires that), and accepts an empty `OP_HOLEPUNCH` from that endpoint alone, which ends the
+  burst. A second `0x61` for the same endpoint replaces the burst, at most 8 bursts run (the oldest
+  is dropped), and a new server session drops them all. The QUIC dial of the requester is not there
+  yet, so there is no connection over it: the IPv4 handling is unchanged, and the IPv6 is read from
+  each `0x61` alone, never carried over from an earlier one. Every dial a `0x61` leads to, the
   requester's at once and the target's when the punch arrives, carries its hash and, when present,
   these crypt options (`CUpDownClient::SetConnectOptions()`), so a peer that requires obfuscation
   accepts it and the uTP dial is obfuscated from its SYN. Never write the `0x61` hash or address

@@ -17,11 +17,13 @@ reasked without a new TCP connection. That includes a LowID source known by its 
 hello over IPv6: its NAT usually drops a reask to the IPv4, so the reask goes to that IPv6. When a
 reask goes unanswered, the next one goes to the other address. Uploading, aMule also matches a reask
 from the IPv6 that a peer known by its IPv4 last said hello from. Obfuscation keys an IPv6 peer with
-eMuleQt's 35-byte layout, which takes the sender's IPv6, so an obfuscated datagram to an IPv6 peer
-leaves from our advertised IPv6 or is not sent. When we advertise a global IPv6, every IPv6 datagram
-leaves from it, plain ones too, as TCP does. With no advertised IPv6 a datagram goes plain from the
-system's choice, unless obfuscation is required: then a reask or a reply to one that cannot be
-obfuscated is not sent, for IPv4 peers too. A destination we could not key (unique-local,
+eMuleQt's 35-byte layout, which takes the sender's IPv6. A NAT-T datagram to an IPv6 peer is
+obfuscated and leaves from our advertised IPv6 or, with none, from the local IPv6 aMule chose. Any
+other obfuscated datagram to an IPv6 peer leaves from our advertised IPv6 or is not sent. When we
+advertise a global IPv6, every IPv6 datagram leaves from it, plain ones too, as TCP does. With no
+advertised IPv6 a datagram that is not NAT-T goes plain from the system's choice, unless
+obfuscation is required: then a reask or a reply to one that cannot be obfuscated is not sent, for
+IPv4 peers too. A destination we could not key (unique-local,
 link-local, documentation or scoped) is not sent to. No datagram goes to an IPv6 peer while a proxy
 is in use, since the proxy carries IPv4 only. Kad and uTP stay on IPv4. In a build with QUIC, the
 QUIC frames also take an IPv6 peer, and an empty `OP_HOLEPUNCH` from an IPv6 endpoint an ed2k-server

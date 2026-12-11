@@ -70,6 +70,21 @@ inline bool AdmitsIPv6HolePunch(std::uint8_t opcode, std::size_t size, Expected 
 	return opcode == OP_HOLEPUNCH && size == 0 && expected();
 }
 
+//! Whether a rendezvous may punch or dial @a peer. An IPv4 one, mapped too, is decided by
+//! @a ipv4Allowed alone, the single IPv4 policy. A native IPv6 one needs @a filtered and @a banned
+//! both false; neither is asked of an IPv4 one, nor @a ipv4Allowed of an IPv6 one. No address
+//! is no peer.
+template <typename Ipv4Allowed, typename Filtered, typename Banned>
+inline bool AdmitsRendezvousPeer(
+	const CNetworkAddress &peer, Ipv4Allowed &&ipv4Allowed, Filtered &&filtered, Banned &&banned)
+{
+	const CNetworkAddress plain = peer.Unmapped();
+	if (plain.IsIPv4()) {
+		return ipv4Allowed();
+	}
+	return plain.IsIPv6() && !filtered() && !banned();
+}
+
 //! One punch a burst owes.
 struct IPv6PunchDue
 {

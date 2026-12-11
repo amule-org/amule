@@ -104,7 +104,7 @@ void HandleLowIdHolePunchInfo(
 	// No usable IPv4 endpoint and a usable IPv6: the only frame the IPv4 guard no longer decides.
 	const bool ipv6Only = !endpoints.ipv4 && endpoints.ipv6.has_value();
 	if (ipv6Only) {
-		if (theApp->clientlist->IsBannedClient(*endpoints.ipv6)) {
+		if (!CClientUDPSocket::IsRendezvousPeerAllowed(*endpoints.ipv6)) {
 			AddDebugLogLineN(logServer,
 				CFormat("Ignored OP_LOWID_HOLEPUNCH_INFO endpoint %s") %
 					AddressWithPort(endpoints.ipv6->ToWxString(), endpoints.udpPort6));
@@ -174,7 +174,7 @@ void HandleLowIdHolePunchInfo(
 	serverconnect->LowIdHolePunchExpectedEndpoints().Register(
 		info.peerIP, info.udpPort, info.tcpPort, now, peer);
 	theApp->clientudp->ExpectNatTPeer(peerIP, info.udpPort, &info.userHash);
-	if (endpoints.ipv6.has_value() && !theApp->clientlist->IsBannedClient(*endpoints.ipv6)) {
+	if (endpoints.ipv6.has_value() && CClientUDPSocket::IsRendezvousPeerAllowed(*endpoints.ipv6)) {
 		theApp->clientudp->ExpectNatTPeer(*endpoints.ipv6, endpoints.udpPort6, &info.userHash);
 #ifdef AMULE_NAT_IPV6_PUNCH
 		theApp->clientudp->StartIPv6Punch(*endpoints.ipv6, endpoints.udpPort6, now, peer);
