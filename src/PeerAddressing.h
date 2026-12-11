@@ -781,6 +781,16 @@ inline UdpReaskPlan PlanUdpReask(const UdpReaskFacts &facts)
 }
 
 /**
+ * Whether a LowID source may be reasked through its Kad buddy. Not one we know over IPv6 (an alias,
+ * or an IPv6 identity): it knows us by our IPv6 too, but matches a relayed reask by the IPv4 its
+ * buddy saw us at, so it sends nothing or an OP_QUEUEFULL we would take as an answer.
+ */
+inline bool MayReaskThroughBuddy(const CNetworkAddress &connect, const CNetworkAddress &alias)
+{
+	return !IsIndexable(alias) && !connect.Unmapped().IsIPv6();
+}
+
+/**
  * The HelloIPv6Alias() a peer keeps when its identity becomes @p identity: kept while the identity
  * names the same host, dropped when the peer comes back from another address, since a new lease
  * often brings a new IPv6 prefix too. The next IPv6 hello sets it again.

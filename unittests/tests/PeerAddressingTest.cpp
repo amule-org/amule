@@ -1419,16 +1419,23 @@ TEST(PeerAddressing, AFirewalledLowIDIsReaskedAtItsIPv6AlsoAfterAMiss)
 {
 	// Never through its buddy, which the caller tries only when the plan is not direct.
 	UdpReaskFacts facts = FirewalledReaskFacts();
-	UdpReaskPlan plan = PlanUdpReask(facts);
-	ASSERT_TRUE(plan.direct);
-	ASSERT_TRUE(plan.target == facts.alias);
-	ASSERT_FALSE(plan.hadFamilyChoice);
-
 	facts.preferIPv4 = true;
-	plan = PlanUdpReask(facts);
+	const UdpReaskPlan plan = PlanUdpReask(facts);
 	ASSERT_TRUE(plan.direct);
 	ASSERT_TRUE(plan.target == facts.alias);
 	ASSERT_FALSE(plan.hadFamilyChoice);
+}
+
+TEST(PeerAddressing, OnlyASourceKnownByIPv4AloneIsReaskedThroughItsBuddy)
+{
+	const auto ipv4 = CNetworkAddress::FromString("192.0.2.7");
+	const auto ipv6 = CNetworkAddress::FromString("2001:4860::7");
+	ASSERT_TRUE(MayReaskThroughBuddy(ipv4, CNetworkAddress::Absent()));
+	ASSERT_TRUE(MayReaskThroughBuddy(
+		CNetworkAddress::FromString("::ffff:192.0.2.7"), CNetworkAddress::Absent()));
+	ASSERT_TRUE(MayReaskThroughBuddy(CNetworkAddress::Absent(), CNetworkAddress::Absent()));
+	ASSERT_FALSE(MayReaskThroughBuddy(ipv4, ipv6));
+	ASSERT_FALSE(MayReaskThroughBuddy(ipv6, CNetworkAddress::Absent()));
 }
 
 TEST(PeerAddressing, AFirewalledReaskNeedsAnAdvertisedGlobalIPv6)

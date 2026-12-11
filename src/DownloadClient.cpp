@@ -55,7 +55,7 @@
 #include "GuiEvents.h"        // Needed for Notify_*
 #include "UploadQueue.h"      // Needed for CUploadQueue
 #include "NetworkFunctions.h" // Needed for AddressWithPort
-#include "PeerAddressing.h"   // Needed for PlanUdpReask
+#include "PeerAddressing.h"   // Needed for PlanUdpReask, MayReaskThroughBuddy
 #include "LibSocket.h"        // Needed for GetSocketAdvertisedIPv6
 #ifdef ENABLE_IPV6
 #include "AdvertisedIPv6.h" // Needed for SelectedLocalIPv6
@@ -1510,7 +1510,8 @@ void CUpDownClient::UDPReaskForDownload()
 			RecordPacedRequest();
 			theStats::AddUpOverheadFileRequest(responseSize);
 		}
-	} else if (HasLowID() && GetBuddyIP() && GetBuddyPort() && HasValidBuddyID()) {
+	} else if (HasLowID() && GetBuddyIP() && GetBuddyPort() && HasValidBuddyID() &&
+		   PeerAddressing::MayReaskThroughBuddy(GetConnectAddress(), GetHelloIPv6Alias())) {
 
 		m_bUDPPending = true;
 		m_reaskHadFamilyChoice = false;
