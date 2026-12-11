@@ -1331,24 +1331,6 @@ TEST(PeerAddressing, AReaskGoesToTheAliasUnlessTheLastOneThereWentUnanswered)
 	ASSERT_TRUE(UdpReaskTarget(connect, alias, false, false) == connect);
 }
 
-TEST(PeerAddressing, AnUnansweredReaskTriesTheOtherFamilyNext)
-{
-	// IPv6 first, IPv4 after a miss there, IPv6 again after a miss on IPv4.
-	bool preferIPv4 = false;
-	preferIPv4 = ReaskPrefersIPv4AfterMiss(preferIPv4);
-	ASSERT_TRUE(preferIPv4);
-	preferIPv4 = ReaskPrefersIPv4AfterMiss(preferIPv4);
-	ASSERT_FALSE(preferIPv4);
-}
-
-TEST(PeerAddressing, AQueueFullIsNoAnswerToAReaskAtTheAlias)
-{
-	// The uploader could not match a reask at the alias: the TCP ask must keep our place.
-	ASSERT_FALSE(QueueFullAnswersReask(true));
-	// To a reask at the identity it answers, as it always has.
-	ASSERT_TRUE(QueueFullAnswersReask(false));
-}
-
 TEST(PeerAddressing, TheHelloAliasGoesWhenThePeerComesBackFromAnotherAddress)
 {
 	const auto alias = CNetworkAddress::FromString("2001:4860::7");

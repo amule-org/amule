@@ -161,9 +161,10 @@ bool CUpDownClient::AskForDownload()
 			return true;
 		}
 	}
-	// A reask still pending at the TCP ask went unanswered: the next one tries the other family.
+	// A reask still pending at the TCP ask went unanswered: the next one tries the other family, and
+	// stays there once it is answered.
 	if (m_bUDPPending && m_reaskHadFamilyChoice) {
-		m_reaskPrefersIPv4 = PeerAddressing::ReaskPrefersIPv4AfterMiss(m_reaskPrefersIPv4);
+		m_reaskPrefersIPv4 = !m_reaskPrefersIPv4;
 		AddDebugLogLineN(logClientUDP,
 			CFormat("Client UDP socket: reask unanswered, the next one goes over %s") %
 				(m_reaskPrefersIPv4 ? "IPv4" : "IPv6"));

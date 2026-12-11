@@ -2860,7 +2860,12 @@ void CClientUDPSocket::ProcessReaskPacket(
 		AddDebugLogLineN(logClientUDP, "Client UDP socket: OP_QUEUEFULL");
 		theStats::AddDownOverheadOther(size);
 		CUpDownClient *sender = theApp->downloadqueue->GetDownloadClientByIP_UDP(source, port);
-		if (sender && !PeerAddressing::QueueFullAnswersReask(sender->ReaskWentToAlias())) {
+		if (sender && sender->ReaskWentToAlias()) {
+			// Sent only to a reask the uploader could not match: it knows us by another hello's
+			// address (eMuleQt keeps the last one). No answer, so the TCP ask still keeps our
+			// place in its queue. But the reask did arrive, and that TCP ask goes over IPv6, so
+			// the next reask tries the alias again.
+			sender->KeepReaskFamily();
 			AddDebugLogLineN(logClientUDP,
 				"Client UDP socket: OP_QUEUEFULL to a reask at the IPv6 alias: the uploader "
 				"does not know us there, the TCP ask follows");

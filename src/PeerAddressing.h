@@ -715,29 +715,12 @@ inline bool HasReaskFamilyChoice(const CNetworkAddress &alias, bool lowId, bool 
 /**
  * Where a UDP reask goes. A LowID's IPv4 takes unsolicited UDP only behind a full-cone NAT, and its
  * IPv6 only where the firewall lets UDP in (a pinhole may open TCP alone), so a peer with a choice
- * is reasked at its alias unless the last reask there went unanswered (ReaskPrefersIPv4AfterMiss()).
+ * is reasked at its alias unless the last reask there went unanswered.
  */
 inline CNetworkAddress UdpReaskTarget(
 	const CNetworkAddress &connect, const CNetworkAddress &alias, bool hasChoice, bool preferIPv4)
 {
 	return hasChoice && !preferIPv4 ? alias : connect;
-}
-
-//! After an unanswered reask the next one goes to the other family; an answer keeps it.
-inline bool ReaskPrefersIPv4AfterMiss(bool preferIPv4)
-{
-	return !preferIPv4;
-}
-
-/**
- * Whether an OP_QUEUEFULL answers our pending reask. An uploader sends it only to a reask it could
- * not match, so after a reask at the alias it says the uploader knows us by another address (eMuleQt
- * keeps the one of our last hello). Taken as an answer it would put off the TCP ask that keeps our
- * place in its queue, every cycle; refused, the TCP ask follows and the next reask tries the IPv4.
- */
-inline bool QueueFullAnswersReask(bool reaskWentToAlias)
-{
-	return !reaskWentToAlias;
 }
 
 /**
