@@ -1275,3 +1275,71 @@ TEST(PeerAddressing, OnlyANatTDatagramTakesTheChosenLocalIPv6)
 	ASSERT_TRUE(OwnIPv6ForDatagram(true, none, chosen) == chosen);
 	ASSERT_TRUE(OwnIPv6ForDatagram(true, none, none).IsAbsent());
 }
+
+TEST(PeerAddressing, AnIPv6HelloFromAPeerKnownByIPv4IsItsAlias)
+{
+	const auto identity = CNetworkAddress::FromString("192.0.2.7");
+	const auto v6 = CNetworkAddress::FromString("2001:4860::7");
+	ASSERT_TRUE(HelloIPv6Alias(identity, v6) == v6);
+	// A hello from the identity itself, over IPv4 or mapped, names no alias.
+	ASSERT_TRUE(HelloIPv6Alias(identity, identity).IsAbsent());
+	ASSERT_TRUE(HelloIPv6Alias(identity, CNetworkAddress::FromString("::ffff:192.0.2.7")).IsAbsent());
+	ASSERT_TRUE(HelloIPv6Alias(v6, v6).IsAbsent());
+	// Nothing that names nobody.
+	ASSERT_TRUE(HelloIPv6Alias(identity, CNetworkAddress::Absent()).IsAbsent());
+	ASSERT_TRUE(HelloIPv6Alias(identity, CNetworkAddress::AnyIPv6()).IsAbsent());
+	// A peer reached at its advertised IPv6 keeps an IPv6 identity of its own.
+	ASSERT_TRUE(HelloIPv6Alias(CNetworkAddress::FromString("2001:4860::1"), v6) == v6);
+}
+
+TEST(PeerAddressing, AUdpSourceMatchesTheIdentityFirstThenTheAlias)
+{
+	const auto identity = CNetworkAddress::FromString("192.0.2.7");
+	const auto alias = CNetworkAddress::FromString("2001:4860::7");
+	ASSERT_TRUE(MatchUdpSource(identity, identity, alias) == identity);
+	ASSERT_TRUE(
+		MatchUdpSource(CNetworkAddress::FromString("::ffff:192.0.2.7"), identity, alias) == identity);
+	ASSERT_TRUE(MatchUdpSource(alias, identity, alias) == alias);
+	ASSERT_TRUE(MatchUdpSource(CNetworkAddress::FromString("2001:4860::8"), identity, alias).IsAbsent());
+	// Without an alias only the identity matches, and nothing matches an address naming nobody.
+	ASSERT_TRUE(MatchUdpSource(alias, identity, CNetworkAddress::Absent()).IsAbsent());
+	ASSERT_TRUE(MatchUdpSource(CNetworkAddress::Absent(), identity, alias).IsAbsent());
+	ASSERT_TRUE(MatchUdpSource(
+		CNetworkAddress::Absent(), CNetworkAddress::Absent(), CNetworkAddress::Absent())
+			    .IsAbsent());
+	ASSERT_TRUE(MatchUdpSource(
+		CNetworkAddress::AnyIPv6(), CNetworkAddress::AnyIPv6(), CNetworkAddress::Absent())
+			    .IsAbsent());
+}
+
+TEST(PeerAddressing, OnlyALowIDWithAnAliasHasAReaskFamilyChoice)
+{
+	const auto alias = CNetworkAddress::FromString("2001:4860::7");
+	ASSERT_TRUE(HasReaskFamilyChoice(alias, true, true));
+	// A HighID keeps its IPv4 reask; with no IPv6 to send from or no alias there is no choice.
+	ASSERT_FALSE(HasReaskFamilyChoice(alias, false, true));
+	ASSERT_FALSE(HasReaskFamilyChoice(alias, true, false));
+	ASSERT_FALSE(HasReaskFamilyChoice(CNetworkAddress::Absent(), true, true));
+}
+
+TEST(PeerAddressing, AReaskGoesToTheAliasUnlessTheLastOneThereWentUnanswered)
+{
+	const auto connect = CNetworkAddress::FromString("192.0.2.7");
+	const auto alias = CNetworkAddress::FromString("2001:4860::7");
+	ASSERT_TRUE(UdpReaskTarget(connect, alias, true, false) == alias);
+	ASSERT_TRUE(UdpReaskTarget(connect, alias, true, true) == connect);
+	ASSERT_TRUE(UdpReaskTarget(connect, alias, false, false) == connect);
+}
+
+TEST(PeerAddressing, AnUnansweredReaskTriesTheOtherFamilyNextAndAnAnswerKeepsIt)
+{
+	// IPv6 first, IPv4 after a miss there, IPv6 again after a miss on IPv4.
+	bool preferIPv4 = false;
+	preferIPv4 = ReaskPrefersIPv4AfterMiss(preferIPv4, true);
+	ASSERT_TRUE(preferIPv4);
+	preferIPv4 = ReaskPrefersIPv4AfterMiss(preferIPv4, true);
+	ASSERT_FALSE(preferIPv4);
+	// A miss with no choice (a HighID, or no alias yet) changes nothing.
+	ASSERT_FALSE(ReaskPrefersIPv4AfterMiss(false, false));
+	ASSERT_TRUE(ReaskPrefersIPv4AfterMiss(true, false));
+}

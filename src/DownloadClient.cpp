@@ -52,8 +52,13 @@
 #include "SharedFileList.h"
 #include "Statistics.h" // Needed for theStats
 #include "Logger.h"
-#include "GuiEvents.h"   // Needed for Notify_*
-#include "UploadQueue.h" // Needed for CUploadQueue
+#include "GuiEvents.h"        // Needed for Notify_*
+#include "UploadQueue.h"      // Needed for CUploadQueue
+#include "NetworkFunctions.h" // Needed for AddressWithPort
+#include "PeerAddressing.h"   // Needed for UdpReaskTarget
+#ifdef ENABLE_IPV6
+#include "AdvertisedIPv6.h" // Needed for SelectedLocalIPv6
+#endif
 
 namespace
 {
@@ -155,6 +160,13 @@ bool CUpDownClient::AskForDownload()
 			}
 			return true;
 		}
+	}
+	// A reask still pending at the TCP ask went unanswered: the next one tries the other family.
+	if (m_bUDPPending && m_reaskHadFamilyChoice) {
+		m_reaskPrefersIPv4 = PeerAddressing::ReaskPrefersIPv4AfterMiss(m_reaskPrefersIPv4, true);
+		AddDebugLogLineN(logClientUDP,
+			CFormat("Client UDP socket: reask unanswered, the next one goes over %s") %
+				(m_reaskPrefersIPv4 ? "IPv4" : "IPv6"));
 	}
 	m_bUDPPending = false;
 	m_dwLastAskedTime = ::GetTickCount64();
@@ -1460,19 +1472,31 @@ void CUpDownClient::UDPReaskForDownload()
 			data.WriteUInt16(m_reqfile->m_nCompleteSourcesCount);
 		}
 
-		CPacket *response = new CPacket(data, OP_EMULEPROT, OP_REASKFILEPING);
-		AddDebugLogLineN(logClientUDP, "Client UDP socket: send OP_REASKFILEPING");
-		const uint32 responseSize = response->GetPacketSize();
-		// To the connect address, so an IPv6 source is reasked; an IPv4 one is the address
-		// GetConnectIP() gave. "Require obfuscation" means it for both families: a reask that
+#ifdef ENABLE_IPV6
+		const bool haveLocalIPv6 = SelectedLocalIPv6().has_value();
+#else
+		const bool haveLocalIPv6 = false;
+#endif
+		// The connect address, or for a LowID the IPv6 it last said hello from, whichever did not
+		// just go unanswered. "Require obfuscation" means it for both families: a reask that
 		// cannot be keyed is refused here, not sent plain, and the source falls back to TCP.
+		const bool hasChoice =
+			PeerAddressing::HasReaskFamilyChoice(GetHelloIPv6Alias(), HasLowID(), haveLocalIPv6);
+		const CNetworkAddress target = PeerAddressing::UdpReaskTarget(
+			GetConnectAddress(), GetHelloIPv6Alias(), hasChoice, m_reaskPrefersIPv4);
+		CPacket *response = new CPacket(data, OP_EMULEPROT, OP_REASKFILEPING);
+		AddDebugLogLineN(logClientUDP,
+			"Client UDP socket: send OP_REASKFILEPING to " +
+				AddressWithPort(target.ToWxString(), GetUDPPort()));
+		const uint32 responseSize = response->GetPacketSize();
 		const bool queued = theApp->clientudp->TrySendClientPacket(response,
-			GetConnectAddress(),
+			target,
 			GetUDPPort(),
 			WantsStreamObfuscation() ? GetUserHash().GetHash() : nullptr,
 			thePrefs::IsClientCryptLayerRequired());
 		// Also when refused, so it is not rebuilt every tick until the TCP ask clears it.
 		m_bUDPPending = true;
+		m_reaskHadFamilyChoice = hasChoice;
 		if (queued) {
 			RecordPacedRequest();
 			theStats::AddUpOverheadFileRequest(responseSize);
@@ -1480,6 +1504,7 @@ void CUpDownClient::UDPReaskForDownload()
 	} else if (HasLowID() && GetBuddyIP() && GetBuddyPort() && HasValidBuddyID()) {
 
 		m_bUDPPending = true;
+		m_reaskHadFamilyChoice = false;
 
 		CMemFile data(128);
 

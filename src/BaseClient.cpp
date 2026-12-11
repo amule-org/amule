@@ -884,6 +884,11 @@ bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 			!PeerAddressing::KeepsIPv4IdentityOnIPv6Hello(GetUserAddress(), peerAddress)) {
 			SetUserAddress(peerAddress);
 		}
+		// Kept until another IPv6 hello replaces it: an IPv4 hello says nothing about the IPv6.
+		const CNetworkAddress alias = PeerAddressing::HelloIPv6Alias(GetUserAddress(), peerAddress);
+		if (alias.IsPresent()) {
+			m_helloIPv6Alias = alias;
+		}
 		// A hello from the identity's own address proves it.
 		if (GetUserAddress() == PeerAddressing::IndexKey(peerAddress)) {
 			m_identityFromFallback = false;

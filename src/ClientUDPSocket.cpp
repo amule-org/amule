@@ -2882,6 +2882,9 @@ void CClientUDPSocket::ProcessReaskPacket(
 				break;
 			}
 			uint16 nRank = data_in.ReadUInt16();
+			AddDebugLogLineN(logClientUDP,
+				CFormat("Client UDP socket: OP_REASKACK from %s, queue rank %u") %
+					AddressWithPort(PeerAddressText(source), port) % nRank);
 			sender->SetRemoteQueueFull(false);
 			sender->UDPReaskACK(nRank);
 			// UDP cannot carry the hashset request.

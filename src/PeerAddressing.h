@@ -669,6 +669,67 @@ inline bool KeepsIPv4IdentityOnIPv6Hello(const CNetworkAddress &known, const CNe
 }
 
 /**
+ * The native IPv6 a peer said hello from while it keeps another identity: an IPv4 one
+ * (KeepsIPv4IdentityOnIPv6Hello()), or the one we dialled its advertised IPv6 for. That peer now
+ * answers there, and the hello proved it as the identity was proved. Absent when the hello came
+ * from the identity itself or not over native IPv6.
+ */
+inline CNetworkAddress HelloIPv6Alias(const CNetworkAddress &identity, const CNetworkAddress &socketPeer)
+{
+	const CNetworkAddress peer = IndexKey(socketPeer);
+	if (!peer.IsIPv6() || !IsIndexable(peer) || peer == IndexKey(identity)) {
+		return CNetworkAddress::Absent();
+	}
+	return peer;
+}
+
+/**
+ * The address of a known peer that a UDP datagram from @p source names: its identity, else its
+ * HelloIPv6Alias(), else Absent. The identity is tried first, so an alias never takes a datagram
+ * from a peer matched by its own address.
+ */
+inline CNetworkAddress MatchUdpSource(
+	const CNetworkAddress &source, const CNetworkAddress &identity, const CNetworkAddress &alias)
+{
+	if (!IsIndexable(source)) {
+		return CNetworkAddress::Absent();
+	}
+	if (IsIndexable(identity) && IndexKey(source) == IndexKey(identity)) {
+		return identity;
+	}
+	if (IsIndexable(alias) && IndexKey(source) == IndexKey(alias)) {
+		return alias;
+	}
+	return CNetworkAddress::Absent();
+}
+
+/**
+ * Whether a UDP reask to this peer can go over either family: a LowID with a HelloIPv6Alias(), while
+ * we have an IPv6 to send from. A HighID keeps its IPv4 reask.
+ */
+inline bool HasReaskFamilyChoice(const CNetworkAddress &alias, bool lowId, bool haveLocalIPv6)
+{
+	return lowId && haveLocalIPv6 && IsIndexable(alias);
+}
+
+/**
+ * Where a UDP reask goes. A LowID's IPv4 takes unsolicited UDP only behind a full-cone NAT, and its
+ * IPv6 only where the firewall lets UDP in (a pinhole may open TCP alone), so a peer with a choice
+ * is reasked at its alias unless the last reask there went unanswered (ReaskPrefersIPv4AfterMiss()).
+ */
+inline CNetworkAddress UdpReaskTarget(
+	const CNetworkAddress &connect, const CNetworkAddress &alias, bool hasChoice, bool preferIPv4)
+{
+	return hasChoice && !preferIPv4 ? alias : connect;
+}
+
+//! After an unanswered reask that had a choice the next one tries the other family; an answer keeps it.
+inline bool ReaskPrefersIPv4AfterMiss(bool preferIPv4, bool hadChoice)
+{
+	return hadChoice ? !preferIPv4 : preferIPv4;
+}
+
+/**
  * Where a peer's user hash is tracked and checked for a change.
  *
  * Its identity, unless that is an address no hello has come from: an IPv4 a source took from a
