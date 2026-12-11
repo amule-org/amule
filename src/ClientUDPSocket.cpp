@@ -1882,8 +1882,39 @@ void CClientUDPSocket::SendDuePunches(uint64 now)
 		}
 		}
 	}
-	SchedulePunchFineTick(m_punchSchedules.NextDueAt(), now);
+	uint64 nextDueAt = m_punchSchedules.NextDueAt();
+#ifdef AMULE_NAT_IPV6_PUNCH
+	for (const NatPunch::IPv6PunchDue &due : m_ipv6Punches.TakeDue(now)) {
+		CPacket *packet = new CPacket(OP_HOLEPUNCH, 0, OP_EMULEPROT);
+		const uint32 packetSize = packet->GetPacketSize();
+		if (SendNatTPacket(packet, due.address, due.port, due.cryptHash)) {
+			theStats::AddUpOverheadOther(packetSize);
+		}
+	}
+	nextDueAt = std::min(nextDueAt, m_ipv6Punches.NextDueAt());
+#endif
+	SchedulePunchFineTick(nextDueAt, now);
 }
+
+#ifdef AMULE_NAT_IPV6_PUNCH
+void CClientUDPSocket::StartIPv6Punch(
+	const CNetworkAddress &address, uint16 port, uint64 now, const NatPunch::VouchedPeer &peer)
+{
+	const std::optional<NatPunch::Hash> cryptHash = peer.CryptHash();
+	const NatPunch::IPv6PunchFacts facts{
+		CanKeyNatTUdp(address), thePrefs::IsClientCryptLayerRequired(), cryptHash.has_value()
+	};
+	if (!NatPunch::ShouldPunchIPv6(address, port, facts)) {
+		AddDebugLogLineN(logClientUDP,
+			"No punches to " + AddressWithPort(address.ToWxString(), port) +
+				": it has no port, no global address, or we cannot key or obfuscate them");
+		return;
+	}
+	m_ipv6Punches.Start(address, port, now, cryptHash);
+	// The first punch is due now, so it leaves with this tick rather than the next one.
+	SendDuePunches(now);
+}
+#endif
 
 void CClientUDPSocket::TickPunchFine()
 {
@@ -2151,6 +2182,9 @@ void CClientUDPSocket::TickNatT()
 void CClientUDPSocket::ResetServerPunchSchedules()
 {
 	m_punchSchedules.ClearServerPaths();
+#ifdef AMULE_NAT_IPV6_PUNCH
+	m_ipv6Punches.Clear();
+#endif
 }
 #endif
 
@@ -2965,6 +2999,21 @@ void CClientUDPSocket::ProcessIPv6Packet(uint8_t *packet,
 	uint16 port,
 	[[maybe_unused]] bool obfuscated)
 {
+#ifdef AMULE_NAT_IPV6_PUNCH
+	// Only the endpoint a rendezvous expects, and it needs no dial from us yet: its punch ends our
+	// burst to it.
+	const auto opcodeByte = static_cast<uint8_t>(opcode);
+	const auto frameSize = static_cast<std::size_t>(size);
+	const auto expected = [&] { return IsExpectedNatTPeer(source, port); };
+	if (NatPunch::AdmitsIPv6HolePunch(opcodeByte, frameSize, expected)) {
+		theStats::AddDownOverheadOther(size);
+		m_ipv6Punches.Cancel(source, port);
+		AddDebugLogLineN(logClientUDP,
+			"OP_HOLEPUNCH from " + AddressWithPort(source.ToWxString(), port) +
+				": the expected IPv6 endpoint answered; its punches stop");
+		return;
+	}
+#endif
 	switch (opcode) {
 	case OP_REASKFILEPING:
 	case OP_QUEUEFULL:

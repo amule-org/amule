@@ -164,8 +164,11 @@ void HandleLowIdHolePunchInfo(
 	theApp->clientudp->NoteServerSeenUdpPort(ownUdpIP != 0 ? info.ownUdpPort : 0, now);
 	const NatPunch::VouchedPeer peer{ info.userHash, info.peerCrypt };
 	if (ipv6Only) {
-		// Only the datagram from this endpoint is recognised; sending punches to it is a later step.
+		// The datagram from this endpoint is recognised, and a burst of punches goes to it.
 		theApp->clientudp->ExpectNatTPeer(*endpoints.ipv6, endpoints.udpPort6, &info.userHash);
+#ifdef AMULE_NAT_IPV6_PUNCH
+		theApp->clientudp->StartIPv6Punch(*endpoints.ipv6, endpoints.udpPort6, now, peer);
+#endif
 		return;
 	}
 	serverconnect->LowIdHolePunchExpectedEndpoints().Register(
@@ -173,6 +176,9 @@ void HandleLowIdHolePunchInfo(
 	theApp->clientudp->ExpectNatTPeer(peerIP, info.udpPort, &info.userHash);
 	if (endpoints.ipv6.has_value() && !theApp->clientlist->IsBannedClient(*endpoints.ipv6)) {
 		theApp->clientudp->ExpectNatTPeer(*endpoints.ipv6, endpoints.udpPort6, &info.userHash);
+#ifdef AMULE_NAT_IPV6_PUNCH
+		theApp->clientudp->StartIPv6Punch(*endpoints.ipv6, endpoints.udpPort6, now, peer);
+#endif
 	}
 	// The punches and the port sweep that follows are driven from the punch timer. A schedule it
 	// replaces, usually a wake's, swept before the requester had our endpoint, which comes with its

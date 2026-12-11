@@ -24,11 +24,13 @@
 #include <muleunit/test.h>
 
 #include "NatCallback.h"
+#include "NatPunchIPv6.h"
 #include "NatServerHolePunch.h"
 #include "UploadCallbackPolicy.h" // Needed for kUploadCallbackForeignTargetShare
 
 #include <algorithm>
 #include <map>
+#include <string>
 
 using namespace muleunit;
 using namespace NatServerHolePunch;
@@ -2632,4 +2634,164 @@ TEST(NatServerHolePunch, ZeroPortsWithoutAnIPv6AreUnusable)
 	const InfoEndpoints plan = PlanInfoEndpoints(info, true);
 	ASSERT_FALSE(plan.ipv4);
 	ASSERT_FALSE(plan.ipv6.has_value());
+}
+
+namespace
+{
+CNetworkAddress PeerV6(unsigned last)
+{
+	return CNetworkAddress::FromString("2001:4860::" + std::to_string(last));
+}
+} // namespace
+
+TEST(NatServerHolePunch, AnIPv6BurstSendsItsFirstPunchAtOnce)
+{
+	IPv6PunchBursts bursts;
+	bursts.Start(PeerV6(1), 4672, 1'000);
+	ASSERT_EQUALS(1u, bursts.Size());
+	ASSERT_EQUALS(1'000u, bursts.NextDueAt());
+	const auto due = bursts.TakeDue(1'000);
+	ASSERT_EQUALS(1u, due.size());
+	ASSERT_TRUE(due[0].address == PeerV6(1));
+	ASSERT_EQUALS(4672u, due[0].port);
+	ASSERT_FALSE(due[0].cryptHash.has_value());
+}
+
+TEST(NatServerHolePunch, AnIPv6BurstRepeatsEveryIntervalAndEnds)
+{
+	IPv6PunchBursts bursts;
+	const Hash hash{ { 1 } };
+	bursts.Start(PeerV6(1), 4672, 0, hash);
+	ASSERT_EQUALS(1u, bursts.TakeDue(0).size());
+	ASSERT_EQUALS(0u, bursts.TakeDue(kSteadyPunchIntervalMs - 1).size());
+	std::size_t sent = 1;
+	for (std::uint64_t at = kSteadyPunchIntervalMs; at < kSteadyPunchWindowMs;
+		at += kSteadyPunchIntervalMs) {
+		const auto due = bursts.TakeDue(at);
+		ASSERT_EQUALS(1u, due.size());
+		ASSERT_TRUE(due[0].cryptHash == std::optional<Hash>(hash));
+		++sent;
+	}
+	ASSERT_EQUALS(IPv6PunchBursts::kPunchesPerBurst, sent);
+	ASSERT_EQUALS(5u, sent);
+	ASSERT_EQUALS(0u, bursts.Size());
+	ASSERT_EQUALS(0u, bursts.TakeDue(kSteadyPunchWindowMs).size());
+	ASSERT_EQUALS(UINT64_MAX, bursts.NextDueAt());
+}
+
+TEST(NatServerHolePunch, ALateTickSendsOneIPv6PunchNotACatchUp)
+{
+	IPv6PunchBursts bursts;
+	bursts.Start(PeerV6(1), 4672, 0);
+	ASSERT_EQUALS(1u, bursts.TakeDue(0).size());
+	ASSERT_EQUALS(1u, bursts.TakeDue(350).size());
+	ASSERT_EQUALS(450u, bursts.NextDueAt());
+}
+
+TEST(NatServerHolePunch, ASecondIPv6BurstForTheSameEndpointReplacesTheFirst)
+{
+	IPv6PunchBursts bursts;
+	bursts.Start(PeerV6(1), 4672, 0);
+	ASSERT_EQUALS(1u, bursts.TakeDue(0).size());
+	bursts.Start(PeerV6(1), 4672, 200);
+	ASSERT_EQUALS(1u, bursts.Size());
+	ASSERT_EQUALS(1u, bursts.TakeDue(200).size());
+	// The same address at another port is another endpoint.
+	bursts.Start(PeerV6(1), 4673, 200);
+	ASSERT_EQUALS(2u, bursts.Size());
+}
+
+TEST(NatServerHolePunch, AFullIPv6BurstSetDropsTheOldestForANewEndpoint)
+{
+	IPv6PunchBursts bursts;
+	for (unsigned i = 1; i <= IPv6PunchBursts::kMaxIPv6Bursts; ++i) {
+		bursts.Start(PeerV6(i), 4672, i);
+	}
+	ASSERT_EQUALS(IPv6PunchBursts::kMaxIPv6Bursts, bursts.Size());
+	bursts.Start(PeerV6(100), 4672, 50);
+	ASSERT_EQUALS(IPv6PunchBursts::kMaxIPv6Bursts, bursts.Size());
+	ASSERT_FALSE(bursts.Cancel(PeerV6(1), 4672));
+	ASSERT_TRUE(bursts.Cancel(PeerV6(2), 4672));
+	ASSERT_TRUE(bursts.Cancel(PeerV6(100), 4672));
+}
+
+TEST(NatServerHolePunch, CancellingAnIPv6BurstStopsOnlyThatEndpoint)
+{
+	IPv6PunchBursts bursts;
+	bursts.Start(PeerV6(1), 4672, 0);
+	bursts.Start(PeerV6(2), 4672, 0);
+	ASSERT_FALSE(bursts.Cancel(PeerV6(1), 4673));
+	ASSERT_TRUE(bursts.Cancel(PeerV6(1), 4672));
+	ASSERT_FALSE(bursts.Cancel(PeerV6(1), 4672));
+	const auto due = bursts.TakeDue(0);
+	ASSERT_EQUALS(1u, due.size());
+	ASSERT_TRUE(due[0].address == PeerV6(2));
+}
+
+TEST(NatServerHolePunch, ClearingTheIPv6BurstsEmptiesThem)
+{
+	IPv6PunchBursts bursts;
+	bursts.Start(PeerV6(1), 4672, 0);
+	bursts.Start(PeerV6(2), 4672, 0);
+	bursts.Clear();
+	ASSERT_EQUALS(0u, bursts.Size());
+	ASSERT_EQUALS(0u, bursts.TakeDue(0).size());
+	ASSERT_EQUALS(UINT64_MAX, bursts.NextDueAt());
+}
+
+TEST(NatServerHolePunch, AnIPv6BurstNobodyServedExpiresWithTheExpectedEndpoint)
+{
+	IPv6PunchBursts bursts;
+	bursts.Start(PeerV6(1), 4672, 0);
+	ASSERT_EQUALS(0u, bursts.TakeDue(kExpectedEndpointTtlMs).size());
+	ASSERT_EQUALS(0u, bursts.Size());
+}
+
+TEST(NatServerHolePunch, AnIPv6BurstSurvivesAClockThatMovesBackwards)
+{
+	IPv6PunchBursts bursts;
+	bursts.Start(PeerV6(1), 4672, 100'000);
+	// Unsigned, now - started would wrap to a huge value and look expired.
+	ASSERT_EQUALS(0u, bursts.TakeDue(100'000 - 1'000).size());
+	ASSERT_EQUALS(1u, bursts.Size());
+	ASSERT_EQUALS(1u, bursts.TakeDue(100'000).size());
+}
+
+TEST(NatServerHolePunch, AnIPv6PunchNeedsAPortAGlobalAddressAndAKey)
+{
+	const IPv6PunchFacts ok{ true, false, false };
+	ASSERT_TRUE(ShouldPunchIPv6(PeerV6(1), 4672, ok));
+	ASSERT_FALSE(ShouldPunchIPv6(PeerV6(1), 0, ok));
+	ASSERT_FALSE(ShouldPunchIPv6(PeerV6(1), 4672, IPv6PunchFacts{ false, false, false }));
+	for (const char *text : { "fd00::1", "fe80::1", "2001:db8::1", "::1", "2001:4860::1%3" }) {
+		ASSERT_FALSE(ShouldPunchIPv6(CNetworkAddress::FromString(text), 4672, ok));
+	}
+	ASSERT_FALSE(ShouldPunchIPv6(CNetworkAddress::FromString("192.0.2.1"), 4672, ok));
+	ASSERT_FALSE(ShouldPunchIPv6(CNetworkAddress::FromString("::ffff:192.0.2.1"), 4672, ok));
+	// A mapped IPv4 that is globally routable must still be refused, as only a native IPv6 is punched.
+	ASSERT_FALSE(ShouldPunchIPv6(CNetworkAddress::FromString("::ffff:8.8.8.8"), 4672, ok));
+	ASSERT_FALSE(ShouldPunchIPv6(CNetworkAddress::Absent(), 4672, ok));
+}
+
+TEST(NatServerHolePunch, AnIPv6PunchUnderRequiredObfuscationNeedsAHash)
+{
+	ASSERT_FALSE(ShouldPunchIPv6(PeerV6(1), 4672, IPv6PunchFacts{ true, true, false }));
+	ASSERT_TRUE(ShouldPunchIPv6(PeerV6(1), 4672, IPv6PunchFacts{ true, true, true }));
+	ASSERT_TRUE(ShouldPunchIPv6(PeerV6(1), 4672, IPv6PunchFacts{ true, false, false }));
+}
+
+TEST(NatServerHolePunch, AnIPv6HolePunchIsAdmittedOnlyEmptyAndFromAnExpectedPeer)
+{
+	ASSERT_TRUE(AdmitsIPv6HolePunch(OP_HOLEPUNCH, 0, [] { return true; }));
+	ASSERT_FALSE(AdmitsIPv6HolePunch(OP_HOLEPUNCH, 0, [] { return false; }));
+	ASSERT_FALSE(AdmitsIPv6HolePunch(OP_HOLEPUNCH, 1, [] { return true; }));
+	ASSERT_FALSE(AdmitsIPv6HolePunch(OP_NATT_ENDPOINT_HINT, 0, [] { return true; }));
+	ASSERT_FALSE(AdmitsIPv6HolePunch(OP_REASKCALLBACKUDP, 0, [] { return true; }));
+	// The expectation is asked only of a frame that could be admitted.
+	bool asked = false;
+	ASSERT_FALSE(AdmitsIPv6HolePunch(OP_NATT_ENDPOINT_HINT, 0, [&] {
+		asked = true;
+		return true;
+	}));
+	ASSERT_FALSE(asked);
 }

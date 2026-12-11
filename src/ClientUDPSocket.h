@@ -46,10 +46,18 @@ class CServer;
 #include <memory>
 #include <cstdint>
 
+// The OP_HOLEPUNCH burst to an IPv6 endpoint needs the NAT-T punch types and the QUIC registry that
+// recognises the endpoint, and IPv6 itself; without any of them none of it exists.
+#if defined(ENABLE_IPV6) && defined(AMULE_QUIC_TRANSPORT) && defined(AMULE_NAT_TRAVERSAL)
+#define AMULE_NAT_IPV6_PUNCH
+#endif
 #ifdef AMULE_NAT_TRAVERSAL
 #include "NatCallback.h"
 #include "NatRendezvousPolicy.h" // Needed for CServedRendezvousGate
 #include "NatPunch.h"            // Needed for VouchedPeer, RendezvousPath
+#ifdef AMULE_NAT_IPV6_PUNCH
+#include "NatPunchIPv6.h" // Needed for IPv6PunchBursts
+#endif
 #endif
 
 #ifdef AMULE_UTP_TRANSPORT
@@ -160,6 +168,14 @@ public:
 	{
 		return m_punchSchedules.TransferableSweep(peerIP, udpPort);
 	}
+#ifdef AMULE_NAT_IPV6_PUNCH
+	//! Starts the burst of OP_HOLEPUNCH to the IPv6 endpoint a 0x61 named, replacing the one that
+	//! endpoint had, and sends what is already due. No sweep: an IPv6 address has no port to remap.
+	//! Nothing starts for an endpoint NatPunch::ShouldPunchIPv6() refuses. The hash of @a peer, when
+	//! the rendezvous named one, keys the punches as it does the IPv4 ones.
+	void StartIPv6Punch(
+		const CNetworkAddress &address, uint16 port, uint64 now, const NatPunch::VouchedPeer &peer);
+#endif
 	//! The punch schedule's own tick, every kPunchTimerPeriodMs while a punch is owed sooner than
 	//! the next core tick.
 	void TickPunchFine();
@@ -357,6 +373,10 @@ private:
 	//! The punches owed to each peer address, cancelled by a punch from it or by our dial
 	//! connecting.
 	NatPunch::PunchScheduleSet m_punchSchedules;
+#ifdef AMULE_NAT_IPV6_PUNCH
+	//! The OP_HOLEPUNCH bursts owed to IPv6 endpoints; the server session's, as the schedules are.
+	NatPunch::IPv6PunchBursts m_ipv6Punches;
+#endif
 	// Not reset with the session: a server must not be able to buy more sweeps by dropping us.
 	NatPunch::SweepBudget m_punchSweeps;
 	// The Kad buddy's sweeps spend a budget of their own: a rendezvous a buddy relays can be forged,

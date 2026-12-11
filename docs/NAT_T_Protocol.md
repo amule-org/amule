@@ -633,8 +633,13 @@ dropped:
   that arrives from it is recognised. A `0x61` with such an IPv6 and no usable IPv4 (zero address,
   or a zero UDP or TCP port, as the server writes for an IPv6-only pair) is no longer dropped; one
   without a valid IPv6 is dropped on a zero port as before.
-  The same limiters apply (10 s duplicates, server actions), and a banned IPv6 is refused. No
-  punch is sent to the IPv6 endpoint and no dial is made yet, so there is no observable
+  The same limiters apply (10 s duplicates, server actions), and a banned IPv6 is refused. In a
+  build with IPv6 and QUIC, the client sends a short burst of `OP_HOLEPUNCH` to the IPv6
+  endpoint (one every 100 ms for 0.5 s, 5 in all; no port sweep, since IPv6 has no port remapping),
+  only when it can key and pin the datagrams (and obfuscate them, when it requires that), and
+  accepts an empty `OP_HOLEPUNCH` from that endpoint alone, which ends the burst. A second `0x61`
+  for the same endpoint replaces the burst, at most 8 bursts run (the oldest is dropped), and a new
+  server session drops them all. The QUIC dial of the requester is not there yet, so there is no
   connection over it: the IPv4 handling is unchanged, and the IPv6 is read from each `0x61` alone,
   never carried over from an earlier one. Every dial a `0x61` leads to, the
   requester's at once and the target's when the punch arrives, carries its hash and, when present,
@@ -1322,9 +1327,9 @@ reask.
   `ClientUDPSocket.cpp`), and that is the one punched. The requester's hint is
   parsed but never punched: it would help only a requester on the buddy's own
   network. The `0x01` (`kExtRequesterUdp6`) element after the 7-byte tail, the
-  requester's IPv6 UDP endpoint, is parsed but ignored: the client UDP socket
-  takes IPv6 only for reasks and refuses NAT-T frames from an IPv6 source, and
-  uTP and QUIC admit IPv4 peers only. A requester whose address is banned,
+  requester's IPv6 UDP endpoint, is parsed but ignored: this path neither
+  punches nor dials it (uTP admits IPv4 peers only, and no QUIC dial follows from it). A
+  requester whose address is banned,
   filtered by the IP filter, or on the LAN while LAN addresses are filtered (the
   default) is ignored too, and counted only in `received`. An eMuleQt target
   given that IPv6 endpoint punches it, sends it a `0x11` (eMuleQt's
