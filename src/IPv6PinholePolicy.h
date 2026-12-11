@@ -9,6 +9,24 @@
 #include <cstdint>
 #include <string>
 
+//! IANA protocol numbers, as PCP and IGD2 take them.
+enum class PinholeProtocol : std::uint8_t
+{
+	TCP = 6,
+	UDP = 17,
+};
+
+inline const char *PinholeProtocolName(PinholeProtocol protocol)
+{
+	return protocol == PinholeProtocol::UDP ? "UDP" : "TCP";
+}
+
+//! A server's dial-back probes the TCP port only.
+inline bool IsServerProbedPinhole(PinholeProtocol protocol)
+{
+	return protocol == PinholeProtocol::TCP;
+}
+
 //! Whether to record a pinhole request. Deliberately not gated on a discovered gateway: discovery
 //! is asynchronous, so gating on it would never record a request at startup, and a request recorded
 //! before the gateway registers is replayed when the service appears.

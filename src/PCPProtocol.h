@@ -26,6 +26,8 @@
 #include <optional>
 #include <vector>
 
+#include "IPv6PinholePolicy.h"
+
 namespace pcp
 {
 
@@ -38,6 +40,7 @@ struct Request
 	std::uint16_t suggestedExternalPort = 0;
 	std::uint32_t lifetime = 0;
 	bool preferFailure = false;
+	PinholeProtocol protocol = PinholeProtocol::TCP;
 };
 
 struct Mapping

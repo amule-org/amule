@@ -99,6 +99,7 @@ struct Harness
 	pcp::PCPManager Make()
 	{
 		return pcp::PCPManager(
+			PinholeProtocol::TCP,
 			[this](boost::asio::ip::address_v6 local) -> std::optional<pcp::Gateway> {
 				std::lock_guard<std::mutex> lock(mutex);
 				discoveryThread = std::this_thread::get_id();
@@ -242,6 +243,7 @@ TEST(PCPManagerTest, ClearDuringLookupCannotOpenStaleMapping)
 	bool release = false;
 	bool started = false;
 	pcp::PCPManager manager(
+		PinholeProtocol::TCP,
 		[&](boost::asio::ip::address_v6 address) -> std::optional<pcp::Gateway> {
 			std::unique_lock<std::mutex> lock(gateMutex);
 			started = true;
@@ -372,9 +374,10 @@ TEST(PCPManagerTest, ClearTargetDeletesRealMappingAtOnce)
 {
 	FakeGateway gateway;
 	const auto loopback = boost::asio::ip::address_v6::loopback();
-	pcp::PCPManager manager([&](boost::asio::ip::address_v6 address) -> std::optional<pcp::Gateway> {
-		return pcp::Gateway{ address, gateway.Endpoint() };
-	});
+	pcp::PCPManager manager(PinholeProtocol::TCP,
+		[&](const boost::asio::ip::address_v6 &address) -> std::optional<pcp::Gateway> {
+			return pcp::Gateway{ address, gateway.Endpoint() };
+		});
 	manager.SetTarget(loopback, 4662);
 	const auto request = gateway.Next(std::chrono::milliseconds(1500));
 	ASSERT_EQUALS(60U, request.size());
@@ -390,5 +393,31 @@ TEST(PCPManagerTest, ClearTargetDeletesRealMappingAtOnce)
 	const auto deletion = gateway.Next(std::chrono::milliseconds(1000));
 	ASSERT_EQUALS(60U, deletion.size());
 	ASSERT_EQUALS(0U, Lifetime(deletion));
+	manager.Stop();
+}
+
+TEST(PCPManagerTest, UDPManagerMapsAndDeletesTheUDPEntry)
+{
+	FakeGateway gateway;
+	const auto loopback = boost::asio::ip::address_v6::loopback();
+	pcp::PCPManager manager(PinholeProtocol::UDP,
+		[&](const boost::asio::ip::address_v6 &address) -> std::optional<pcp::Gateway> {
+			return pcp::Gateway{ address, gateway.Endpoint() };
+		});
+	manager.SetTarget(loopback, 4672);
+	const auto request = gateway.Next(std::chrono::milliseconds(1500));
+	ASSERT_EQUALS(60U, request.size());
+	ASSERT_EQUALS(17U, request[36]);
+	gateway.Grant(request, 3600);
+	const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+	while (!manager.LeaseState().active && std::chrono::steady_clock::now() < end) {
+		std::this_thread::sleep_for(std::chrono::milliseconds(5));
+	}
+	ASSERT_TRUE(manager.LeaseState().active);
+	manager.ClearTarget();
+	const auto deletion = gateway.Next(std::chrono::milliseconds(1000));
+	ASSERT_EQUALS(60U, deletion.size());
+	ASSERT_EQUALS(0U, Lifetime(deletion));
+	ASSERT_EQUALS(17U, deletion[36]);
 	manager.Stop();
 }

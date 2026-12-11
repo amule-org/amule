@@ -38,6 +38,18 @@ IPv6 address. One set in `amule.conf` is ignored, and aMule listens on all IPv4 
 IPv6. To keep IPv6 and still pin aMule to one network, such as a VPN, use "Bind to network
 interface" instead.
 
+## Opening the router's IPv6 firewall
+
+With "Open ports on the router (UPnP, PCP)" on (`UPnPEnabled` in `amule.conf`), aMule asks the
+router to open its IPv6 firewall for the ed2k TCP port and the client UDP port. Each pinhole names
+the address chosen as described below, and opens only while its socket accepts IPv6. The client UDP
+port needs UDP to be on. The server UDP port gets no pinhole, since it stays on IPv4.
+
+aMule asks with PCP first. If PCP fails, for example on a router that refuses PCP over IPv6, it
+asks with UPnP IGD2 (`WANIPv6FirewallControl`). The router keeps a separate entry for each pinhole,
+and aMule gives each to PCP or to IGD2, not to both. aMule asks for a one-hour lease, renews it,
+moves the pinholes when a port or the address changes, and closes them when it exits.
+
 ## Advertising our address to peers
 
 `AdvertiseIPv6Mode`, in the same tab (amuleapi: `connection.ipv6_advertising`), tells peers our

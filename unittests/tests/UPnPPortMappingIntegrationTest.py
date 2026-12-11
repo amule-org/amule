@@ -711,6 +711,46 @@ def run_pinhole_transport_scenarios(driver, failures):
         if gateway.pinholes:
             record_failure(failures, f'pinhole target: {gateway.pinholes} left behind')
 
+        # The client UDP port gets a pinhole of its own: the gateway keeps an entry per protocol.
+        # Only the TCP one counts as an opening, since a server's dial-back probes TCP.
+        got, gateway = run('miniupnpd', ['target', 'target-udp', 'holds', 'holds-udp', 'openings'])
+        expected = {'target': 'true', 'target-udp': 'true', 'holds': 'true', 'holds-udp': 'true',
+                    'openings': '1'}
+        if got != expected:
+            record_failure(failures, f'udp pinhole: returned {got}, expected {expected}')
+        expected = {(PINHOLE_IP, str(TCP_PORT), '6'), (PINHOLE_IP, str(UDP_PORT), '17')}
+        if set(gateway.pinholes.values()) != expected:
+            record_failure(failures, f'udp pinhole: gateway holds {gateway.pinholes}, expected {expected}')
+
+        # A handover of one protocol to PCP sends no DeletePinhole and leaves the other open.
+        got, gateway = run('miniupnpd', ['target', 'target-udp', 'release-tcp', 'holds', 'holds-udp'])
+        if got.get('holds') != 'false' or got.get('holds-udp') != 'true':
+            record_failure(failures, f'udp pinhole handover: returned {got}')
+        expected = [(ADD_PINHOLE, '1'), (ADD_PINHOLE, '2')]
+        if gateway.pinhole_actions != expected:
+            record_failure(failures, f'udp pinhole handover: gateway saw {gateway.pinhole_actions}, '
+                           f'expected {expected}')
+
+        # Closing one protocol leaves the other; each closes on its own target.
+        got, gateway = run('miniupnpd',
+                           ['target', 'target-udp', 'target-none', 'holds-udp', 'target-udp-none'])
+        if got.get('holds-udp') != 'true':
+            record_failure(failures, f'udp pinhole close: returned {got}')
+        expected = [(ADD_PINHOLE, '1'), (ADD_PINHOLE, '2'), (DELETE_PINHOLE, '1'),
+                    (DELETE_PINHOLE, '2')]
+        if gateway.pinhole_actions != expected:
+            record_failure(failures, f'udp pinhole close: gateway saw {gateway.pinhole_actions}, '
+                           f'expected {expected}')
+        if gateway.pinholes:
+            record_failure(failures, f'udp pinhole close: {gateway.pinholes} left behind')
+
+        # Shutdown deletes both.
+        _, gateway = run('miniupnpd', ['target', 'target-udp', 'deletepinholes'])
+        deleted = sorted(entry for action, entry in gateway.pinhole_actions if action == DELETE_PINHOLE)
+        if deleted != ['1', '2'] or gateway.pinholes:
+            record_failure(failures, f'udp pinhole shutdown: gateway saw {gateway.pinhole_actions}, '
+                           f'holds {gateway.pinholes}')
+
         _, gateway = run('miniupnpd', ['addpinhole-unassigned'])
         expected = [(ADD_PINHOLE, 'ipv4', '127.0.0.1', PINHOLE_CLIENT_UNASSIGNED,
                      ACTION_NOT_AUTHORIZED)]

@@ -234,3 +234,20 @@ TEST(PCPProtocol, ErrorHasNoMappingAndPreferFailureIsNotEchoed)
 	ASSERT_EQUALS(0x01020304u, response->epoch);
 	ASSERT_FALSE(response->mapping.has_value());
 }
+
+TEST(PCPProtocol, UDPRequestCarriesItsProtocolAndTakesOnlyAUDPAnswer)
+{
+	auto request = ExampleRequest();
+	request.protocol = PinholeProtocol::UDP;
+	const auto packet = EncodeMapRequest(request);
+	ASSERT_TRUE(packet.has_value());
+	ASSERT_EQUALS(17u, (*packet)[36]);
+	// The gateway keeps one entry per protocol: an answer for the TCP entry is not ours.
+	auto answer = SuccessResponse();
+	ASSERT_FALSE(DecodeMapResponse(answer, request).has_value());
+	answer[36] = 17;
+	const auto response = DecodeMapResponse(answer, request);
+	ASSERT_TRUE(response.has_value());
+	ASSERT_TRUE(response->mapping.has_value());
+	ASSERT_FALSE(DecodeMapResponse(answer, ExampleRequest()).has_value());
+}

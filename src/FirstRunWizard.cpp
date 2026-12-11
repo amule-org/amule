@@ -372,7 +372,7 @@ wxWizardPageSimple *CFirstRunWizard::BuildNetworkPage()
 		sizer->Add(new wxStaticText(page,
 				   wxID_ANY,
 				   _("Lets aMule ask your router to forward the ports above and to\n"
-				     "open the TCP port in its IPv6 firewall, so other peers can\n"
+				     "open them in its IPv6 firewall, so other peers can\n"
 				     "reach you (a \"HighID\"). Turn off if your router supports\n"
 				     "neither UPnP nor PCP, or you set up the router yourself.")),
 			0,

@@ -39,6 +39,7 @@
 #include <wx/timer.h>    // Needed for wxTimer (startup splash poll)
 
 #include "AmuleApiRestart.h"
+#include "IPv6PinholePolicy.h" // Needed for PinholeProtocol
 #include "MainLoopWakeGate.h"
 
 #include "Types.h"    // Needed for int32, uint16 and uint64
@@ -494,14 +495,21 @@ public:
 	CUploadDiskIOThread *uploadDiskIOThread; // eMule ref: emule.h:92
 	CAsioService *m_AsioService;
 #ifdef ENABLE_IPV6
-	pcp::PCPManager *m_pcpManager = nullptr;
-	// LeaseState() at the last CheckIPv6PinholeSignals().
-	bool m_pcpLeaseSeen = false;
-	bool m_pcpFailedSeen = false;
+	// One per pinhole: the ed2k TCP port and the client UDP port.
+	struct SIPv6PinholeState
+	{
+		const PinholeProtocol protocol;
+		pcp::PCPManager *pcp = nullptr;
+		// LeaseState() at the last CheckIPv6PinholeSignals().
+		bool pcpLeaseSeen = false;
+		bool pcpFailedSeen = false;
+	};
+	SIPv6PinholeState m_tcpPinhole{ PinholeProtocol::TCP };
+	SIPv6PinholeState m_udpPinhole{ PinholeProtocol::UDP };
 	void NoteIPv6PinholeOpened();
 #endif
-	//! Open the node's inbound IPv6 TCP pinhole through PCP or the gateway's IGD2 firewall
-	//! service, with one owner at a time. A no-op without an IPv6 listener.
+	//! Open the IPv6 pinholes for the ed2k TCP port and the client UDP port through PCP or IGD2,
+	//! one owner each. A port whose socket is not on [::] gets none.
 	void RequestIPv6Pinholes();
 	//! Renew the IGD2 pinholes now rather than at half the lease.
 	void RenewIPv6PinholesNow();

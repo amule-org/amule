@@ -41,11 +41,13 @@ struct Client::State : std::enable_shared_from_this<Client::State>
 {
 	State(const udp::endpoint &gateway,
 		const boost::asio::ip::address_v6 &local,
-		boost::asio::io_context &ioContext)
+		boost::asio::io_context &ioContext,
+		PinholeProtocol mappedProtocol)
 	: context(ioContext)
 	, socket(ioContext)
 	, timer(ioContext)
 	, localAddress(local)
+	, protocol(mappedProtocol)
 	{
 		boost::system::error_code error;
 		if (!gateway.address().is_v6() || local.is_unspecified() || local.is_multicast()) {
@@ -101,9 +103,9 @@ struct Client::State : std::enable_shared_from_this<Client::State>
 		if (response.result != 0) {
 			refused.store(true);
 			std::ostringstream msg;
-			msg << "IPv6 PCP: gateway refused mapping with result code "
-			    << static_cast<unsigned>(response.result) << ", retrying in "
-			    << (response.lifetime == 0 ? 30 : response.lifetime) << " s";
+			msg << "IPv6 PCP: gateway refused the " << PinholeProtocolName(protocol)
+			    << " mapping with result code " << static_cast<unsigned>(response.result)
+			    << ", retrying in " << (response.lifetime == 0 ? 30 : response.lifetime) << " s";
 			AddDebugLogLineN(logUPnP, msg);
 			Arm(std::chrono::seconds(response.lifetime == 0 ? 30 : response.lifetime));
 			return;
@@ -124,8 +126,8 @@ struct Client::State : std::enable_shared_from_this<Client::State>
 		refused.store(false);
 		const auto granted = mapping.lifetime;
 		std::ostringstream msg;
-		msg << "IPv6 PCP: mapping for TCP port " << request->internalPort << " granted, lifetime "
-		    << granted << " s";
+		msg << "IPv6 PCP: mapping for " << PinholeProtocolName(protocol) << " port "
+		    << request->internalPort << " granted, lifetime " << granted << " s";
 		AddDebugLogLineN(logUPnP, msg);
 		Publish(true, granted);
 		retryExponent = 0;
@@ -194,7 +196,8 @@ struct Client::State : std::enable_shared_from_this<Client::State>
 			boost::system::error_code error;
 			socket.send(boost::asio::buffer(*bytes), 0, error);
 			std::ostringstream msg;
-			msg << "IPv6 PCP: deleting mapping for TCP port " << request->internalPort;
+			msg << "IPv6 PCP: deleting mapping for " << PinholeProtocolName(protocol) << " port "
+			    << request->internalPort;
 			AddDebugLogLineN(logUPnP, msg);
 		}
 	}
@@ -240,6 +243,7 @@ struct Client::State : std::enable_shared_from_this<Client::State>
 		desired.internalPort = port;
 		desired.suggestedExternalPort = externalPort;
 		desired.lifetime = 3600;
+		desired.protocol = protocol;
 		request = desired;
 		Publish(false, 0);
 		Send();
@@ -265,6 +269,7 @@ struct Client::State : std::enable_shared_from_this<Client::State>
 	udp::socket socket;
 	boost::asio::steady_timer timer;
 	const boost::asio::ip::address_v6 localAddress;
+	const PinholeProtocol protocol;
 	CryptoPP::AutoSeededRandomPool random;
 	std::array<std::uint8_t, 1100> buffer{};
 	std::optional<Request> request;
@@ -283,8 +288,9 @@ struct Client::State : std::enable_shared_from_this<Client::State>
 
 Client::Client(const udp::endpoint &gateway,
 	const boost::asio::ip::address_v6 &localAddress,
-	boost::asio::io_context &ioContext)
-: m_state(std::make_shared<State>(gateway, localAddress, ioContext))
+	boost::asio::io_context &ioContext,
+	PinholeProtocol protocol)
+: m_state(std::make_shared<State>(gateway, localAddress, ioContext, protocol))
 {
 	m_state->Start();
 }
