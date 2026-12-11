@@ -1326,7 +1326,6 @@ void CUPnPControlPoint::NoteIPv6PinholesHeld()
 
 void CUPnPControlPoint::ApplyIPv6PinholeTarget(int protocol, const SIPv6PinholeTarget &target)
 {
-	// The gateway keeps one entry per protocol, so a target touches only its own protocol's.
 	const std::string wanted = target.client.empty() ? std::string() : PinholeKey(protocol, target.port);
 	for (auto it = m_IPv6Pinholes.begin(); it != m_IPv6Pinholes.end();) {
 		if (it->second.protocol != protocol || it->first == wanted) {
@@ -1334,9 +1333,8 @@ void CUPnPControlPoint::ApplyIPv6PinholeTarget(int protocol, const SIPv6PinholeT
 			continue;
 		}
 		if (target.release) {
-			// A handover, not a close: on a gateway that keeps one entry for both PCP and IGD2, a
-			// DeletePinhole would remove the PCP pinhole too. A separate IGD2 entry ends with its
-			// lease.
+			// A handover, not a close: DeletePinhole would remove a shared PCP entry too. A
+			// separate IGD2 entry ends with its lease.
 			std::ostringstream msg;
 			msg << "IPv6 pinhole for protocol " << protocol
 			    << " handed over to PCP without DeletePinhole";

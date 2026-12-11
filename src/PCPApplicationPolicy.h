@@ -26,8 +26,6 @@
 
 namespace pcp
 {
-// The address to open one pinhole for. socketAcceptsIPv6: that port's socket is on [::]. A zero
-// port, such as a disabled client UDP socket's, wants none.
 inline std::optional<boost::asio::ip::address_v6> ApplicationTarget(bool enabled,
 	bool socketAcceptsIPv6,
 	const std::optional<boost::asio::ip::address_v6> &address,
@@ -40,9 +38,9 @@ inline std::optional<boost::asio::ip::address_v6> ApplicationTarget(bool enabled
 	return address;
 }
 
-// Who opens one of the node's inbound IPv6 pinholes, decided apart for TCP and UDP. Gateways such
-// as miniupnpd keep one entry per address, port and protocol for both PCP and IGD2, and refuse to
-// let the other one update it, so exactly one of them may hold it.
+// Who opens a pinhole, decided for TCP and UDP apart. Gateways such as miniupnpd keep one entry per
+// address, port and protocol for both PCP and IGD2, and refuse to let the other one update it, so
+// exactly one of them may hold each.
 enum class PinholeRoute
 {
 	Close,        // No pinhole is wanted: PCP and IGD2 both delete what they hold.

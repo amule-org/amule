@@ -495,8 +495,7 @@ public:
 	CUploadDiskIOThread *uploadDiskIOThread; // eMule ref: emule.h:92
 	CAsioService *m_AsioService;
 #ifdef ENABLE_IPV6
-	// One pinhole per socket that takes inbound IPv6: the ed2k TCP listener and the client UDP
-	// socket. The gateway keeps an entry for each, so each has its own PCP manager and owner.
+	// One per pinhole: the ed2k TCP port and the client UDP port.
 	struct SIPv6PinholeState
 	{
 		const PinholeProtocol protocol;
@@ -509,9 +508,8 @@ public:
 	SIPv6PinholeState m_udpPinhole{ PinholeProtocol::UDP };
 	void NoteIPv6PinholeOpened();
 #endif
-	//! Open the node's inbound IPv6 pinholes, for the ed2k TCP port and the client UDP port,
-	//! through PCP or the gateway's IGD2 firewall service, with one owner at a time for each. A
-	//! protocol whose socket is not on [::] gets none.
+	//! Open the IPv6 pinholes for the ed2k TCP port and the client UDP port through PCP or IGD2,
+	//! one owner each. A port whose socket is not on [::] gets none.
 	void RequestIPv6Pinholes();
 	//! Renew the IGD2 pinholes now rather than at half the lease.
 	void RenewIPv6PinholesNow();

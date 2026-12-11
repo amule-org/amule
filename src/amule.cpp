@@ -2065,7 +2065,6 @@ static bool ListenerAcceptsIPv6()
 	return theApp->listensocket && theApp->listensocket->BoundHost() == "[::]";
 }
 
-// The same test for the client UDP socket. The server UDP socket stays on IPv4.
 static bool ClientUDPAcceptsIPv6()
 {
 	return theApp->clientudp && theApp->clientudp->BoundHost() == "[::]";
@@ -2572,13 +2571,11 @@ void CamuleApp::RequestIPv6Pinholes()
 	struct SWanted
 	{
 		SIPv6PinholeState &state;
-		// The socket is on [::]. Otherwise nothing of ours takes inbound IPv6 on the port, and a
-		// pinhole would expose whatever else binds it.
+		// On [::]: otherwise a pinhole would expose whatever else binds the port.
 		bool acceptsIPv6;
 		uint16 port;
 	};
-	// The client UDP port carries ed2k client UDP over IPv6. Not the server UDP socket, which stays
-	// on IPv4.
+	// Not the server UDP socket: it stays on IPv4.
 	const SWanted wanted[] = {
 		{ m_tcpPinhole, ListenerAcceptsIPv6(), thePrefs::GetPort() },
 		{ m_udpPinhole, ClientUDPAcceptsIPv6(), thePrefs::GetEffectiveUDPPort() },
@@ -2593,8 +2590,7 @@ void CamuleApp::RequestIPv6Pinholes()
 		const auto target = pcp::ApplicationTarget(
 			thePrefs::GetUPnPEnabled(), pinhole.acceptsIPv6, address, pinhole.port);
 
-		// One owner per pinhole, decided here only: gateways such as miniupnpd keep one entry per
-		// protocol for both PCP and IGD2, and refuse the one that did not create it.
+		// One owner per pinhole, decided here only (see PinholeRoute).
 		pcp::PinholeOwners owners;
 		if (pcpManager) {
 			const pcp::LeaseSnapshot lease = pcpManager->LeaseState();

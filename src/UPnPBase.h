@@ -440,12 +440,10 @@ public:
 	//! Whether a gateway exposes IGD2 WANIPv6FirewallControl, which is what an inbound IPv6
 	//! pinhole needs; a gateway that only maps IPv4 ports cannot open one.
 	bool IPv6FirewallDetected() const;
-	//! How many AddPinhole requests a gateway granted for the TCP pinhole, the one a server probes.
-	//! A re-add after a failed renewal counts too: a router restart may have closed the pinhole
-	//! meanwhile. Read by the main thread.
+	//! How many AddPinhole requests a gateway granted for the TCP pinhole. A re-add after a failed
+	//! renewal counts too: a router restart may have closed it. Read by the main thread.
 	unsigned int IPv6PinholeOpenings() const { return m_IPv6PinholeOpenings.load(); }
-	//! Whether a gateway currently holds our pinhole for this protocol, as of the last SOAP
-	//! exchange.
+	//! Whether a gateway holds our pinhole for this protocol, as of the last SOAP exchange.
 	bool HoldsIPv6Pinhole(PinholeProtocol protocol) const
 	{
 		return protocol == PinholeProtocol::UDP ? m_IPv6UDPPinholeHeld.load()
@@ -459,8 +457,7 @@ public:
 	//! True once after a burst of gateway events has settled. The gateway sends no event for a
 	//! closed pinhole, but turning port sharing off or on changes its port mappings.
 	bool TakeSettledGatewayChange();
-	//! Hand this protocol's pinhole over to PCP: the next renewal pass forgets it without
-	//! DeletePinhole.
+	//! Hand a protocol's pinhole to PCP: the next pass forgets it without DeletePinhole.
 	void ReleaseIPv6Pinhole(PinholeProtocol protocol);
 	//! Record an inbound pinhole request and immediately try to send it. Recording comes first:
 	//! discovery is asynchronous, so a request made before the gateway's firewall service registers
