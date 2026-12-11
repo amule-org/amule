@@ -381,8 +381,7 @@ bool CMuleUDPSocket::CanSendClientPacket(
 	}
 	const CNetworkAddress peer = address.Unmapped();
 	const bool toIPv6 = peer.IsIPv6();
-	return ClientPacketSendable(true,
-		targetClientHash != nullptr,
+	return ClientPacketObfuscatable(targetClientHash != nullptr,
 		thePrefs::IsClientCryptLayerSupported(),
 		toIPv6,
 		toIPv6 && PeerAddressing::CanKeyEd2kUdpOnIPv6(OwnIPv6Snapshot(natT)),

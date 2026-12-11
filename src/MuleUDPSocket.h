@@ -181,7 +181,7 @@ public:
 		bool natT = false);
 	/**
 	 * Whether TrySendClientPacket() would queue a packet with these arguments rather than refuse it
-	 * (ClientPacketSendable()). It reads what the send reads, and the key IP only under "require".
+	 * (ClientPacketObfuscatable()). It reads what the send reads, and the key IP only under "require".
 	 */
 	bool CanSendClientPacket(const CNetworkAddress &address,
 		const uint8 *targetClientHash,
