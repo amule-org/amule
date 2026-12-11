@@ -29,6 +29,8 @@
 #include <boost/asio/ip/address.hpp>
 #include <boost/asio/ip/udp.hpp>
 
+#include "IPv6PinholePolicy.h"
+
 namespace pcp
 {
 
@@ -50,12 +52,13 @@ public:
 	// serviced by a single thread for every client it creates.
 	Client(const boost::asio::ip::udp::endpoint &gateway,
 		const boost::asio::ip::address_v6 &localAddress,
-		boost::asio::io_context &ioContext);
+		boost::asio::io_context &ioContext,
+		PinholeProtocol protocol = PinholeProtocol::TCP);
 	~Client();
 	Client(const Client &) = delete;
 	Client &operator=(const Client &) = delete;
 
-	// Replace the desired TCP mapping. A zero target port disables mapping.
+	// Replace the desired mapping. A zero target port disables mapping.
 	void SetMapping(std::uint16_t internalPort,
 		const boost::asio::ip::address_v6 &externalAddress,
 		std::uint16_t externalPort);

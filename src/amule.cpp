@@ -298,8 +298,10 @@ CamuleApp::CamuleApp()
 CamuleApp::~CamuleApp()
 {
 #ifdef ENABLE_IPV6
-	delete m_pcpManager;
-	m_pcpManager = nullptr;
+	for (SIPv6PinholeState *pinhole : { &m_tcpPinhole, &m_udpPinhole }) {
+		delete pinhole->pcp;
+		pinhole->pcp = nullptr;
+	}
 #endif
 	// Headless GeoIP resolver (owned by the core; NULL when GeoIP is
 	// disabled/unsupported). Frees the mmap'd MaxMind DB handle.
@@ -1839,10 +1841,12 @@ bool CamuleApp::ReinitializeNetwork(wxString *msg)
 	}
 
 #ifdef ENABLE_IPV6
-	// ReinitializeNetwork runs after the daemon fork; the manager owns its worker thread. It
-	// exists before StartUPnP's first pinhole pass, so that pass asks PCP first.
-	if (!m_pcpManager) {
-		m_pcpManager = new pcp::PCPManager();
+	// ReinitializeNetwork runs after the daemon fork; each manager owns its worker thread. They
+	// exist before StartUPnP's first pinhole pass, so that pass asks PCP first.
+	for (SIPv6PinholeState *pinhole : { &m_tcpPinhole, &m_udpPinhole }) {
+		if (!pinhole->pcp) {
+			pinhole->pcp = new pcp::PCPManager(pinhole->protocol);
+		}
 	}
 #endif
 #ifdef ENABLE_UPNP
@@ -2059,6 +2063,12 @@ void RefreshLocalPublicIPv6Addresses()
 static bool ListenerAcceptsIPv6()
 {
 	return theApp->listensocket && theApp->listensocket->BoundHost() == "[::]";
+}
+
+// The same test for the client UDP socket. The server UDP socket stays on IPv4.
+static bool ClientUDPAcceptsIPv6()
+{
+	return theApp->clientudp && theApp->clientudp->BoundHost() == "[::]";
 }
 
 std::optional<CNetworkAddress> SelectedLocalIPv6()
@@ -2552,9 +2562,6 @@ private:
 void CamuleApp::RequestIPv6Pinholes()
 {
 #ifdef ENABLE_IPV6
-	// The same condition the advertising decision uses: without a listener on [::] there is nothing
-	// for an inbound connection to reach.
-	const bool listening = listensocket != nullptr && listensocket->BoundHost() == "[::]";
 	const std::optional<CNetworkAddress> local = SelectedLocalIPv6();
 	std::optional<boost::asio::ip::address_v6> address;
 	// Built straight from the stored octets: a text round-trip through make_address_v6 adds
@@ -2562,63 +2569,87 @@ void CamuleApp::RequestIPv6Pinholes()
 	if (local && local->IsIPv6()) {
 		address = boost::asio::ip::address_v6(local->GetOctets());
 	}
-	// A pinhole names a host, so it needs the address rather than a wildcard.
-	// TCP only: aMule's UDP sockets are IPv4-only today, so a UDP pinhole would open a port where
-	// nothing of ours listens over IPv6 and expose whatever else binds there. They come back when
-	// IPv6 UDP does.
-	const auto target =
-		pcp::ApplicationTarget(thePrefs::GetUPnPEnabled(), listening, address, thePrefs::GetPort());
-
-	// One owner per pinhole, decided here only: gateways such as miniupnpd keep one entry for
-	// both protocols and refuse the protocol that did not create it.
-	pcp::PinholeOwners owners;
-	if (m_pcpManager) {
-		const pcp::LeaseSnapshot lease = m_pcpManager->LeaseState();
-		owners.pcpLease = lease.active;
-		owners.pcpFailed = lease.failed;
-	} else {
-		owners.pcpFailed = true;
-	}
+	struct SWanted
+	{
+		SIPv6PinholeState &state;
+		// The socket is on [::]. Otherwise nothing of ours takes inbound IPv6 on the port, and a
+		// pinhole would expose whatever else binds it.
+		bool acceptsIPv6;
+		uint16 port;
+	};
+	// The client UDP port carries ed2k client UDP over IPv6. Not the server UDP socket, which stays
+	// on IPv4.
+	const SWanted wanted[] = {
+		{ m_tcpPinhole, ListenerAcceptsIPv6(), thePrefs::GetPort() },
+		{ m_udpPinhole, ClientUDPAcceptsIPv6(), thePrefs::GetEffectiveUDPPort() },
+	};
 #ifdef ENABLE_UPNP
 	const bool igd2 = m_upnp != nullptr && thePrefs::GetUPnPEnabled();
-	owners.igd2Available = igd2;
-	owners.igd2Holds = igd2 && m_upnp->HoldsIPv6Pinhole();
+	std::string igd2Client;
 #endif
-	const pcp::PinholeRoute route = pcp::DecidePinholeRoute(target.has_value(), owners);
+	for (const SWanted &pinhole : wanted) {
+		pcp::PCPManager *const pcpManager = pinhole.state.pcp;
+		// A pinhole names a host, so it needs the address rather than a wildcard.
+		const auto target = pcp::ApplicationTarget(
+			thePrefs::GetUPnPEnabled(), pinhole.acceptsIPv6, address, pinhole.port);
 
-	if (m_pcpManager) {
-		switch (route) {
-		case pcp::PinholeRoute::Close:
-			m_pcpManager->ClearTarget();
-			break;
-		case pcp::PinholeRoute::IGD2:
-			m_pcpManager->StandBy();
-			break;
-		case pcp::PinholeRoute::PCP:
-		case pcp::PinholeRoute::IGD2Fallback:
-			m_pcpManager->SetTarget(*target, thePrefs::GetPort());
-			break;
+		// One owner per pinhole, decided here only: gateways such as miniupnpd keep one entry per
+		// protocol for both PCP and IGD2, and refuse the one that did not create it.
+		pcp::PinholeOwners owners;
+		if (pcpManager) {
+			const pcp::LeaseSnapshot lease = pcpManager->LeaseState();
+			owners.pcpLease = lease.active;
+			owners.pcpFailed = lease.failed;
+		} else {
+			owners.pcpFailed = true;
 		}
+#ifdef ENABLE_UPNP
+		owners.igd2Available = igd2;
+		owners.igd2Holds = igd2 && m_upnp->HoldsIPv6Pinhole(pinhole.state.protocol);
+#endif
+		const pcp::PinholeRoute route = pcp::DecidePinholeRoute(target.has_value(), owners);
+
+		if (pcpManager) {
+			switch (route) {
+			case pcp::PinholeRoute::Close:
+				pcpManager->ClearTarget();
+				break;
+			case pcp::PinholeRoute::IGD2:
+				pcpManager->StandBy();
+				break;
+			case pcp::PinholeRoute::PCP:
+			case pcp::PinholeRoute::IGD2Fallback:
+				pcpManager->SetTarget(*target, pinhole.port);
+				break;
+			}
+		}
+
+#ifdef ENABLE_UPNP
+		if (!igd2) {
+			continue;
+		}
+		if (route == pcp::PinholeRoute::PCP) {
+			// A handover is not a close: DeletePinhole would remove a shared PCP entry too.
+			m_upnp->ReleaseIPv6Pinhole(pinhole.state.protocol);
+			continue;
+		}
+		std::string client;
+		if (route != pcp::PinholeRoute::Close) {
+			client = local->ToString();
+			igd2Client = client;
+		}
+		// An empty target closes the IGD2 pinhole.
+		m_upnp->SetIPv6PinholeTarget(
+			pinhole.state.protocol, client, pinhole.port, kIPv6PinholeLeaseSeconds);
+#endif
 	}
 
 #ifdef ENABLE_UPNP
-	if (!igd2) {
-		return;
+	if (igd2) {
+		// Queued, not run: the pass sends SOAP and holds the service map mutex, and a slow
+		// gateway must not stall the main loop.
+		CThreadScheduler::AddTaskIfNoneOfType(new CIPv6PinholeRenewalTask(m_upnp, igd2Client));
 	}
-	std::string client;
-	if (route == pcp::PinholeRoute::PCP) {
-		// A handover is not a close: DeletePinhole would remove a shared PCP entry too.
-		m_upnp->ReleaseIPv6Pinholes();
-	} else {
-		if (route != pcp::PinholeRoute::Close) {
-			client = local->ToString();
-		}
-		// An empty target closes the IGD2 pinhole.
-		m_upnp->SetIPv6PinholeTarget(client, thePrefs::GetPort(), kIPv6PinholeLeaseSeconds);
-	}
-	// Queued, not run: the pass sends SOAP and holds the service map mutex, and a slow gateway must
-	// not stall the main loop.
-	CThreadScheduler::AddTaskIfNoneOfType(new CIPv6PinholeRenewalTask(m_upnp, client));
 #endif
 #endif
 }
@@ -2649,15 +2680,20 @@ void CamuleApp::CheckIPv6PinholeSignals()
 {
 #ifdef ENABLE_IPV6
 	bool requestNow = false;
-	if (m_pcpManager) {
-		const pcp::LeaseSnapshot lease = m_pcpManager->LeaseState();
-		if (lease.active && !m_pcpLeaseSeen) {
+	for (SIPv6PinholeState *pinhole : { &m_tcpPinhole, &m_udpPinhole }) {
+		if (!pinhole->pcp) {
+			continue;
+		}
+		const pcp::LeaseSnapshot lease = pinhole->pcp->LeaseState();
+		if (lease.active && !pinhole->pcpLeaseSeen &&
+			IsServerProbedPinhole(static_cast<int>(pinhole->protocol))) {
 			NoteIPv6PinholeOpened();
 		}
 		// A PCP refusal hands the pinhole to IGD2, which should not wait for the next pass.
-		requestNow = lease.active != m_pcpLeaseSeen || lease.failed != m_pcpFailedSeen;
-		m_pcpLeaseSeen = lease.active;
-		m_pcpFailedSeen = lease.failed;
+		requestNow = requestNow || lease.active != pinhole->pcpLeaseSeen ||
+			     lease.failed != pinhole->pcpFailedSeen;
+		pinhole->pcpLeaseSeen = lease.active;
+		pinhole->pcpFailedSeen = lease.failed;
 	}
 #ifdef ENABLE_UPNP
 	if (m_upnp) {
@@ -3505,10 +3541,12 @@ void CamuleApp::ShutDown()
 	ReportShutdownStatus(_("Stopping network services..."));
 
 #ifdef ENABLE_IPV6
-	if (m_pcpManager) {
-		m_pcpManager->Stop();
-		delete m_pcpManager;
-		m_pcpManager = nullptr;
+	for (SIPv6PinholeState *pinhole : { &m_tcpPinhole, &m_udpPinhole }) {
+		if (pinhole->pcp) {
+			pinhole->pcp->Stop();
+			delete pinhole->pcp;
+			pinhole->pcp = nullptr;
+		}
 	}
 #endif
 	// Stop ASIO thread

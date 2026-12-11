@@ -1672,7 +1672,7 @@ wxSizer *PreferencesConnectionTab( wxWindow *parent, bool call_fit, bool set_siz
     item15->Add( item21, wxSizerFlags().Center() );
 
     wxCheckBox *item22 = new wxCheckBox( parent, IDC_UPNP_ENABLED, _("Open ports on the router (UPnP, PCP)"), wxDefaultPosition, wxDefaultSize, 0 );
-    item22->SetToolTip( _("Asks the router to forward the IPv4 ports with UPnP, and to open the TCP port in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you.") );
+    item22->SetToolTip( _("Asks the router to forward the IPv4 ports with UPnP, and to open the TCP and UDP ports in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you.") );
     item15->Add( item22, wxSizerFlags().CenterVertical() );
 
     item15->Add( 20, 20, wxSizerFlags().Center().Border(wxALL, 5) );

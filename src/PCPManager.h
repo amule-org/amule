@@ -51,7 +51,9 @@ class PCPManager
 public:
 	using Discovery = std::function<std::optional<Gateway>(boost::asio::ip::address_v6)>;
 	using Factory = std::function<std::unique_ptr<MappingClient>(const Gateway &)>;
-	PCPManager(Discovery discovery = {},
+	// One manager per protocol: the gateway keeps a separate entry for each, with its own owner.
+	explicit PCPManager(PinholeProtocol protocol,
+		Discovery discovery = {},
 		Factory factory = {},
 		std::chrono::milliseconds retryInterval = std::chrono::seconds(30));
 	~PCPManager();

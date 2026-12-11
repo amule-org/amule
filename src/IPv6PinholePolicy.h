@@ -9,6 +9,26 @@
 #include <cstdint>
 #include <string>
 
+//! A pinhole's protocol, as the IANA number that both PCP's MAP opcode and IGD2's AddPinhole take.
+//! Each protocol is a gateway entry of its own.
+enum class PinholeProtocol : std::uint8_t
+{
+	TCP = 6,
+	UDP = 17,
+};
+
+inline const char *PinholeProtocolName(PinholeProtocol protocol)
+{
+	return protocol == PinholeProtocol::UDP ? "UDP" : "TCP";
+}
+
+//! Whether opening or losing this pinhole can change what a server's dial-back finds: the probe
+//! connects to the ed2k TCP port, so the client UDP pinhole says nothing about it.
+inline bool IsServerProbedPinhole(int protocol)
+{
+	return protocol == static_cast<int>(PinholeProtocol::TCP);
+}
+
 //! Whether to record a pinhole request. Deliberately not gated on a discovered gateway: discovery
 //! is asynchronous, so gating on it would never record a request at startup, and a request recorded
 //! before the gateway registers is replayed when the service appears.

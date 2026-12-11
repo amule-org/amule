@@ -35,8 +35,8 @@ namespace
 class ClientAdapter final : public MappingClient
 {
 public:
-	ClientAdapter(const Gateway &gateway, boost::asio::io_context &io)
-	: client(gateway.endpoint, gateway.localAddress, io)
+	ClientAdapter(const Gateway &gateway, boost::asio::io_context &io, PinholeProtocol protocol)
+	: client(gateway.endpoint, gateway.localAddress, io, protocol)
 	{
 	}
 	void SetMapping(
@@ -63,10 +63,14 @@ struct Target
 
 struct PCPManager::State : std::enable_shared_from_this<PCPManager::State>
 {
-	State(Discovery discover, Factory create, std::chrono::milliseconds interval)
-	: discovery(discover ? std::move(discover) : Discovery{ DiscoverGateway })
+	State(PinholeProtocol mappedProtocol,
+		Discovery discover,
+		Factory create,
+		std::chrono::milliseconds interval)
+	: protocol(mappedProtocol)
+	, discovery(discover ? std::move(discover) : Discovery{ DiscoverGateway })
 	, factory(create ? std::move(create) : Factory{ [this](const Gateway &gateway) {
-		return std::make_unique<ClientAdapter>(gateway, clientIo);
+		return std::make_unique<ClientAdapter>(gateway, clientIo, protocol);
 	} })
 	, retryInterval(interval > std::chrono::milliseconds::zero() ? interval : std::chrono::seconds(30))
 	{
@@ -147,7 +151,8 @@ struct PCPManager::State : std::enable_shared_from_this<PCPManager::State>
 					msg << "IPv6 PCP: default router "
 					    << gateway->endpoint.address().to_string()
 					    << " selected for local address "
-					    << gateway->localAddress.to_string();
+					    << gateway->localAddress.to_string() << " ("
+					    << PinholeProtocolName(protocol) << ")";
 					AddDebugLogLineN(logUPnP, msg);
 				}
 			}
@@ -171,6 +176,7 @@ struct PCPManager::State : std::enable_shared_from_this<PCPManager::State>
 		return old;
 	}
 
+	const PinholeProtocol protocol;
 	Discovery discovery;
 	Factory factory;
 	std::chrono::milliseconds retryInterval;
@@ -198,8 +204,11 @@ struct PCPManager::State : std::enable_shared_from_this<PCPManager::State>
 	std::thread thread;
 };
 
-PCPManager::PCPManager(Discovery discovery, Factory factory, std::chrono::milliseconds retryInterval)
-: m_state(std::make_shared<State>(std::move(discovery), std::move(factory), retryInterval))
+PCPManager::PCPManager(PinholeProtocol protocol,
+	Discovery discovery,
+	Factory factory,
+	std::chrono::milliseconds retryInterval)
+: m_state(std::make_shared<State>(protocol, std::move(discovery), std::move(factory), retryInterval))
 {
 	const auto state = m_state;
 	state->thread = std::thread([state] { state->clientIo.run(); });

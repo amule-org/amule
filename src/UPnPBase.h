@@ -36,6 +36,7 @@
 #include <sstream>
 #include <utility>
 
+#include "IPv6PinholePolicy.h"
 #include "UPnPCompatibility.h"
 
 #include <common/SmartPtr.h> // Needed for CSmartPtr
@@ -385,18 +386,19 @@ private:
 		unsigned int refusals = 0; // In a row, for the retry delay.
 	};
 	std::map<std::string, SIPv6Pinhole> m_IPv6Pinholes;
-	// The TCP pinhole the node wants. Its own mutex, so the main thread never waits for a SOAP
-	// call to set it. Unset until SetIPv6PinholeTarget(), so pinholes from AddIPv6Pinhole() stay.
+	// The pinhole the node wants for one protocol. Its own mutex, so the main thread never waits
+	// for a SOAP call to set it.
 	struct SIPv6PinholeTarget
 	{
 		std::string client; // Empty when the node wants no pinhole.
 		unsigned short port;
 		unsigned int lease;
-		// With an empty client: forget the pinholes without DeletePinhole, because PCP took
+		// With an empty client: forget the pinhole without DeletePinhole, because PCP took
 		// over and may share the gateway's entry.
 		bool release = false;
 	};
-	std::optional<SIPv6PinholeTarget> m_IPv6PinholeTarget;
+	// By protocol. A protocol without a target keeps its pinholes from AddIPv6Pinhole().
+	std::map<int, SIPv6PinholeTarget> m_IPv6PinholeTargets;
 	CUPnPMutex m_IPv6PinholeTargetMutex;
 	CUPnPMutex m_RootDeviceListMutex;
 	bool m_IGWDeviceDetected;
@@ -404,7 +406,8 @@ private:
 	std::atomic<bool> m_gatewayMapped;
 	std::atomic<int> m_registering;
 	std::atomic<unsigned int> m_IPv6PinholeOpenings{ 0 };
-	std::atomic<bool> m_IPv6PinholeHeld{ false };
+	std::atomic<bool> m_IPv6TCPPinholeHeld{ false };
+	std::atomic<bool> m_IPv6UDPPinholeHeld{ false };
 	std::atomic<unsigned int> m_IPv6PinholeLosses{ 0 };
 	std::atomic<bool> m_renewIPv6PinholesNow{ false };
 	// When the last port sharing change arrived; 0 when none is pending.
@@ -437,21 +440,28 @@ public:
 	//! Whether a gateway exposes IGD2 WANIPv6FirewallControl, which is what an inbound IPv6
 	//! pinhole needs; a gateway that only maps IPv4 ports cannot open one.
 	bool IPv6FirewallDetected() const;
-	//! How many AddPinhole requests a gateway granted. A re-add after a failed renewal counts too: a
-	//! router restart may have closed the pinhole meanwhile. Read by the main thread.
+	//! How many AddPinhole requests a gateway granted for the TCP pinhole, the one a server probes.
+	//! A re-add after a failed renewal counts too: a router restart may have closed the pinhole
+	//! meanwhile. Read by the main thread.
 	unsigned int IPv6PinholeOpenings() const { return m_IPv6PinholeOpenings.load(); }
-	//! Whether a gateway currently holds one of our pinholes, as of the last SOAP exchange.
-	bool HoldsIPv6Pinhole() const { return m_IPv6PinholeHeld.load(); }
-	//! How many held pinholes the gateway refused both a renewal and a new request for. Read by
-	//! the main thread.
+	//! Whether a gateway currently holds our pinhole for this protocol, as of the last SOAP
+	//! exchange.
+	bool HoldsIPv6Pinhole(PinholeProtocol protocol) const
+	{
+		return protocol == PinholeProtocol::UDP ? m_IPv6UDPPinholeHeld.load()
+							: m_IPv6TCPPinholeHeld.load();
+	}
+	//! How many times the gateway refused both a renewal and a new request for a held TCP pinhole.
+	//! Read by the main thread.
 	unsigned int IPv6PinholeLosses() const { return m_IPv6PinholeLosses.load(); }
 	//! The next RenewExpiringIPv6Pinholes() renews every pinhole and retries refused ones now.
 	void RenewIPv6PinholesNow() { m_renewIPv6PinholesNow = true; }
 	//! True once after a burst of gateway events has settled. The gateway sends no event for a
 	//! closed pinhole, but turning port sharing off or on changes its port mappings.
 	bool TakeSettledGatewayChange();
-	//! Hand the pinhole over to PCP: the next renewal pass forgets it without DeletePinhole.
-	void ReleaseIPv6Pinholes();
+	//! Hand this protocol's pinhole over to PCP: the next renewal pass forgets it without
+	//! DeletePinhole.
+	void ReleaseIPv6Pinhole(PinholeProtocol protocol);
 	//! Record an inbound pinhole request and immediately try to send it. Recording comes first:
 	//! discovery is asynchronous, so a request made before the gateway's firewall service registers
 	//! is replayed by the registration path rather than lost.
@@ -459,14 +469,17 @@ public:
 		unsigned short internalPort,
 		int protocol,
 		unsigned int leaseSeconds);
-	//! Set the TCP pinhole the node wants: its address and port, or an empty address for none. The
-	//! next RenewExpiringIPv6Pinholes() opens, moves or drops pinholes to match.
-	void SetIPv6PinholeTarget(const std::string &client, unsigned short port, unsigned int leaseSeconds);
-	//! Match the pinholes to the target, then renew or re-add every recorded pinhole whose lease is
+	//! Set the pinhole the node wants for this protocol: its address and port, or an empty address
+	//! for none. The next RenewExpiringIPv6Pinholes() opens, moves or drops pinholes to match.
+	void SetIPv6PinholeTarget(PinholeProtocol protocol,
+		const std::string &client,
+		unsigned short port,
+		unsigned int leaseSeconds);
+	//! Match the pinholes to the targets, then renew or re-add every recorded pinhole whose lease is
 	//! close to expiry, and replace any that no longer names the current client address. Called off
 	//! the main thread: a slow gateway must not stall it.
 	void RenewExpiringIPv6Pinholes(const std::string &currentClient);
-	//! Delete every pinhole this control point opened, and clear the target so that no later pass
+	//! Delete every pinhole this control point opened, and clear the targets so that no later pass
 	//! opens them again.
 	void DeleteIPv6Pinholes();
 	//! The key a pinhole is stored under: protocol and port, since that is what it names.
@@ -512,7 +525,7 @@ private:
 	// The caller must hold m_ServiceMapMutex.
 	bool HasWANMappingService() const;
 	// The caller must hold m_ServiceMapMutex.
-	void ApplyIPv6PinholeTarget(const SIPv6PinholeTarget &target);
+	void ApplyIPv6PinholeTarget(int protocol, const SIPv6PinholeTarget &target);
 	// Guarded by m_ServiceMapMutex.
 	void NoteIPv6PinholesHeld();
 	bool ExecuteOnAnyService(

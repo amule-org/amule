@@ -27,7 +27,7 @@
 // before each operation.
 // Usage: UPnPPortMappingDriver <tcp> <udp> (add|delete|pending|wanservice|
 //        addpinholeodd|addpinhole-unassigned|renewexpiring-retry|target|target-moved|
-//        target-none|holds)...
+//        target-none|target-udp|target-udp-none|release-tcp|holds|holds-udp|openings)...
 // Optional: AMULE_TEST_UPNP_PINHOLE_CLIENT overrides the default pinhole client (::1).
 
 #include "config.h"
@@ -62,10 +62,11 @@ int main(int argc, char **argv)
 		return EXIT_FAILURE;
 	}
 	const int tcpPort = std::atoi(argv[1]);
+	const int udpPort = std::atoi(argv[2]);
 
 	std::vector<CUPnPPortMapping> mappings;
 	mappings.emplace_back(tcpPort, "TCP", true, "aMule test TCP");
-	mappings.emplace_back(std::atoi(argv[2]), "UDP", true, "aMule test UDP");
+	mappings.emplace_back(udpPort, "UDP", true, "aMule test UDP");
 	mappings.emplace_back(tcpPort + 1, "TCP", false, "aMule test disabled");
 
 	try {
@@ -130,13 +131,35 @@ int main(int argc, char **argv)
 				const bool none = std::strcmp(argv[i], "target-none") == 0;
 				const bool moved = std::strcmp(argv[i], "target-moved") == 0;
 				const std::string client = none ? std::string() : std::string(PINHOLE_CLIENT);
-				controlPoint.SetIPv6PinholeTarget(client,
+				controlPoint.SetIPv6PinholeTarget(PinholeProtocol::TCP,
+					client,
 					static_cast<unsigned short>(tcpPort + (moved ? 1 : 0)),
 					PINHOLE_LEASE);
 				controlPoint.RenewExpiringIPv6Pinholes(client);
 				result = true;
+			} else if (std::strcmp(argv[i], "target-udp") == 0 ||
+				   std::strcmp(argv[i], "target-udp-none") == 0) {
+				const bool none = std::strcmp(argv[i], "target-udp-none") == 0;
+				const std::string client = none ? std::string() : std::string(PINHOLE_CLIENT);
+				controlPoint.SetIPv6PinholeTarget(PinholeProtocol::UDP,
+					client,
+					static_cast<unsigned short>(udpPort),
+					PINHOLE_LEASE);
+				controlPoint.RenewExpiringIPv6Pinholes(client);
+				result = true;
+			} else if (std::strcmp(argv[i], "release-tcp") == 0) {
+				// PCP took the TCP pinhole over: forget it, keep the UDP one.
+				controlPoint.ReleaseIPv6Pinhole(PinholeProtocol::TCP);
+				controlPoint.RenewExpiringIPv6Pinholes(PINHOLE_CLIENT);
+				result = true;
+			} else if (std::strcmp(argv[i], "openings") == 0) {
+				std::printf("openings=%u\n", controlPoint.IPv6PinholeOpenings());
+				std::fflush(stdout);
+				continue;
 			} else if (std::strcmp(argv[i], "holds") == 0) {
-				result = controlPoint.HoldsIPv6Pinhole();
+				result = controlPoint.HoldsIPv6Pinhole(PinholeProtocol::TCP);
+			} else if (std::strcmp(argv[i], "holds-udp") == 0) {
+				result = controlPoint.HoldsIPv6Pinhole(PinholeProtocol::UDP);
 			} else if (std::strcmp(argv[i], "wanservice") == 0) {
 				result = controlPoint.WanServiceDetected();
 			} else {

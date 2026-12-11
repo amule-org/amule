@@ -58,3 +58,20 @@ TEST(IPv6PinholePolicy, OnlyPortSharingVariablesCount)
 	ASSERT_FALSE(IsGatewayPortSharingVariable("SystemUpdateID"));
 	ASSERT_FALSE(IsGatewayPortSharingVariable("ExternalIPAddress"));
 }
+
+TEST(IPv6PinholePolicy, ProtocolsUseTheIANANumbers)
+{
+	// PCP's MAP opcode and IGD2's AddPinhole both carry these numbers.
+	ASSERT_EQUALS(6, static_cast<int>(PinholeProtocol::TCP));
+	ASSERT_EQUALS(17, static_cast<int>(PinholeProtocol::UDP));
+	ASSERT_EQUALS(std::string("TCP"), std::string(PinholeProtocolName(PinholeProtocol::TCP)));
+	ASSERT_EQUALS(std::string("UDP"), std::string(PinholeProtocolName(PinholeProtocol::UDP)));
+}
+
+TEST(IPv6PinholePolicy, OnlyTheTCPPinholeMattersToTheServerProbe)
+{
+	// The server dials the ed2k TCP port: a UDP pinhole opening must not spend a re-probe, and
+	// losing one must not clear a proof that came over TCP.
+	ASSERT_TRUE(IsServerProbedPinhole(static_cast<int>(PinholeProtocol::TCP)));
+	ASSERT_FALSE(IsServerProbedPinhole(static_cast<int>(PinholeProtocol::UDP)));
+}

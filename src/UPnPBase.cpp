@@ -1224,11 +1224,12 @@ bool CUPnPControlPoint::SendAddPinhole(SIPv6Pinhole &pinhole)
 	// Any path that re-adds a pinhole we held - a renewal, a replay after the router came back -
 	// and is refused has lost it.
 	const bool held = !pinhole.uniqueId.empty();
+	const bool probed = IsServerProbedPinhole(pinhole.protocol);
 	std::string uniqueId;
 	if (!ExecuteOnIPv6FirewallService("AddPinhole", argval, pinhole.client, "UniqueID", &uniqueId) ||
 		uniqueId.empty()) {
 		pinhole.uniqueId.clear();
-		if (held) {
+		if (held && probed) {
 			++m_IPv6PinholeLosses;
 		}
 		const auto retryDelay =
@@ -1238,7 +1239,9 @@ bool CUPnPControlPoint::SendAddPinhole(SIPv6Pinhole &pinhole)
 	}
 	pinhole.refusals = 0;
 	pinhole.uniqueId = uniqueId;
-	++m_IPv6PinholeOpenings;
+	if (probed) {
+		++m_IPv6PinholeOpenings;
+	}
 	pinhole.expiry = std::chrono::steady_clock::now() + std::chrono::seconds(pinhole.lease);
 	std::ostringstream msg;
 	msg << "IPv6 pinhole for " << pinhole.client << " (protocol " << pinhole.protocol
@@ -1293,54 +1296,61 @@ void CUPnPControlPoint::AddIPv6Pinhole(const std::string &internalClient,
 }
 
 void CUPnPControlPoint::SetIPv6PinholeTarget(
-	const std::string &client, unsigned short port, unsigned int leaseSeconds)
+	PinholeProtocol protocol, const std::string &client, unsigned short port, unsigned int leaseSeconds)
 {
 	CUPnPMutexLocker lock(m_IPv6PinholeTargetMutex);
-	m_IPv6PinholeTarget = SIPv6PinholeTarget{ client, port, leaseSeconds, false };
+	m_IPv6PinholeTargets[static_cast<int>(protocol)] =
+		SIPv6PinholeTarget{ client, port, leaseSeconds, false };
 }
 
-void CUPnPControlPoint::ReleaseIPv6Pinholes()
+void CUPnPControlPoint::ReleaseIPv6Pinhole(PinholeProtocol protocol)
 {
 	CUPnPMutexLocker lock(m_IPv6PinholeTargetMutex);
-	m_IPv6PinholeTarget = SIPv6PinholeTarget{ std::string(), 0, 0, true };
+	m_IPv6PinholeTargets[static_cast<int>(protocol)] = SIPv6PinholeTarget{ std::string(), 0, 0, true };
 }
 
 void CUPnPControlPoint::NoteIPv6PinholesHeld()
 {
-	bool held = false;
+	bool tcp = false;
+	bool udp = false;
 	for (const auto &entry : m_IPv6Pinholes) {
-		held = held || !entry.second.uniqueId.empty();
+		if (entry.second.uniqueId.empty()) {
+			continue;
+		}
+		tcp = tcp || entry.second.protocol == static_cast<int>(PinholeProtocol::TCP);
+		udp = udp || entry.second.protocol == static_cast<int>(PinholeProtocol::UDP);
 	}
-	m_IPv6PinholeHeld = held;
+	m_IPv6TCPPinholeHeld = tcp;
+	m_IPv6UDPPinholeHeld = udp;
 }
 
-void CUPnPControlPoint::ApplyIPv6PinholeTarget(const SIPv6PinholeTarget &target)
+void CUPnPControlPoint::ApplyIPv6PinholeTarget(int protocol, const SIPv6PinholeTarget &target)
 {
-	const int tcp = 6;
-	if (target.release) {
-		// A handover, not a close: on a gateway that keeps one entry for both protocols, a
-		// DeletePinhole would remove the PCP pinhole too. A separate IGD2 entry ends with its lease.
-		if (!m_IPv6Pinholes.empty()) {
-			AddDebugLogLineN(logUPnP, "IPv6 pinhole handed over to PCP without DeletePinhole");
-		}
-		m_IPv6Pinholes.clear();
-		NoteIPv6PinholesHeld();
-		return;
-	}
-	const std::string wanted = target.client.empty() ? std::string() : PinholeKey(tcp, target.port);
+	// The gateway keeps one entry per protocol, so a target touches only its own protocol's.
+	const std::string wanted = target.client.empty() ? std::string() : PinholeKey(protocol, target.port);
 	for (auto it = m_IPv6Pinholes.begin(); it != m_IPv6Pinholes.end();) {
-		if (it->first == wanted) {
+		if (it->second.protocol != protocol || it->first == wanted) {
 			++it;
+			continue;
+		}
+		if (target.release) {
+			// A handover, not a close: on a gateway that keeps one entry for both PCP and IGD2, a
+			// DeletePinhole would remove the PCP pinhole too. A separate IGD2 entry ends with its
+			// lease.
+			std::ostringstream msg;
+			msg << "IPv6 pinhole for protocol " << protocol
+			    << " handed over to PCP without DeletePinhole";
+			AddDebugLogLineN(logUPnP, msg);
 		} else {
 			SendDeletePinhole(it->second);
-			it = m_IPv6Pinholes.erase(it);
 		}
+		it = m_IPv6Pinholes.erase(it);
 	}
 	if (!wanted.empty() && m_IPv6Pinholes.find(wanted) == m_IPv6Pinholes.end()) {
 		SIPv6Pinhole &pinhole = m_IPv6Pinholes[wanted];
 		pinhole.client = target.client;
 		pinhole.port = target.port;
-		pinhole.protocol = tcp;
+		pinhole.protocol = protocol;
 		pinhole.lease = target.lease;
 		SendAddPinhole(pinhole);
 	}
@@ -1350,7 +1360,7 @@ void CUPnPControlPoint::DeleteIPv6Pinholes()
 {
 	{
 		CUPnPMutexLocker targetLock(m_IPv6PinholeTargetMutex);
-		m_IPv6PinholeTarget.reset();
+		m_IPv6PinholeTargets.clear();
 	}
 	CUPnPMutexLocker lock(m_ServiceMapMutex);
 	for (auto &entry : m_IPv6Pinholes) {
@@ -1359,28 +1369,29 @@ void CUPnPControlPoint::DeleteIPv6Pinholes()
 	// Forgotten whether or not the gateway acknowledged: the leases expire by themselves, and a
 	// kept id would only let a later renewal claim a lease that no longer exists.
 	m_IPv6Pinholes.clear();
-	m_IPv6PinholeHeld = false;
+	NoteIPv6PinholesHeld();
 }
 
 void CUPnPControlPoint::RenewExpiringIPv6Pinholes(const std::string &currentClient)
 {
 	CUPnPMutexLocker lock(m_ServiceMapMutex);
 	const bool renewNow = m_renewIPv6PinholesNow.exchange(false);
-	std::optional<SIPv6PinholeTarget> target;
+	std::map<int, SIPv6PinholeTarget> targets;
 	{
-		// Read under the service map lock: DeleteIPv6Pinholes() clears the target before it takes
+		// Read under the service map lock: DeleteIPv6Pinholes() clears the targets before it takes
 		// that lock, so a pass cannot reopen what it deletes.
 		CUPnPMutexLocker targetLock(m_IPv6PinholeTargetMutex);
-		target = m_IPv6PinholeTarget;
+		targets = m_IPv6PinholeTargets;
 	}
-	if (target.has_value()) {
-		ApplyIPv6PinholeTarget(*target);
+	for (const auto &target : targets) {
+		ApplyIPv6PinholeTarget(target.first, target.second);
 	}
-	// The target is newer than the address this pass was queued with.
-	const std::string &client = target.has_value() ? target->client : currentClient;
 	const auto now = std::chrono::steady_clock::now();
 	for (auto &entry : m_IPv6Pinholes) {
 		SIPv6Pinhole &pinhole = entry.second;
+		// The target is newer than the address this pass was queued with.
+		const auto target = targets.find(pinhole.protocol);
+		const std::string &client = target != targets.end() ? target->second.client : currentClient;
 		// A prefix change leaves the pinhole naming an address we no longer hold: replace it
 		// rather than renew it.
 		if (!client.empty() && IsIPv6PinholeStale(client, pinhole.client)) {

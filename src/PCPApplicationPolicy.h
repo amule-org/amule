@@ -26,24 +26,26 @@
 
 namespace pcp
 {
+// The address to open one pinhole for. socketAcceptsIPv6: that port's socket is on [::]. A zero
+// port, such as a disabled client UDP socket's, wants none.
 inline std::optional<boost::asio::ip::address_v6> ApplicationTarget(bool enabled,
-	bool listenerAcceptsIPv6,
+	bool socketAcceptsIPv6,
 	const std::optional<boost::asio::ip::address_v6> &address,
 	unsigned short port)
 {
-	if (!enabled || !listenerAcceptsIPv6 || !address || address->is_unspecified() ||
+	if (!enabled || !socketAcceptsIPv6 || !address || address->is_unspecified() ||
 		address->is_multicast() || address->is_v4_mapped() || port == 0) {
 		return std::nullopt;
 	}
 	return address;
 }
 
-// Who opens the node's one inbound IPv6 TCP pinhole. Gateways such as miniupnpd keep one entry per
-// address and port for both protocols and refuse to let the other protocol update it, so exactly
-// one of them may hold it.
+// Who opens one of the node's inbound IPv6 pinholes, decided apart for TCP and UDP. Gateways such
+// as miniupnpd keep one entry per address, port and protocol for both PCP and IGD2, and refuse to
+// let the other one update it, so exactly one of them may hold it.
 enum class PinholeRoute
 {
-	Close,        // No pinhole is wanted: both protocols delete what they hold.
+	Close,        // No pinhole is wanted: PCP and IGD2 both delete what they hold.
 	PCP,          // PCP asks or holds; IGD2 forgets its pinhole without deleting it.
 	IGD2,         // IGD2 holds; PCP stands by without deleting.
 	IGD2Fallback, // PCP failed: IGD2 gets the target while PCP keeps asking.

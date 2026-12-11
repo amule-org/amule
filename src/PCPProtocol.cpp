@@ -30,7 +30,6 @@ namespace
 
 constexpr std::size_t HeaderSize = 24;
 constexpr std::size_t MapSize = 36;
-constexpr std::uint8_t TcpProtocol = 6;
 constexpr std::uint8_t PreferFailureOption = 2;
 
 void Put16(std::vector<std::uint8_t> &out, std::uint16_t value)
@@ -110,7 +109,7 @@ std::optional<std::vector<std::uint8_t>> EncodeMapRequest(const Request &request
 	Put32(packet, request.lifetime);
 	packet.insert(packet.end(), request.clientAddress.begin(), request.clientAddress.end());
 	packet.insert(packet.end(), request.nonce.begin(), request.nonce.end());
-	packet.push_back(TcpProtocol);
+	packet.push_back(static_cast<std::uint8_t>(request.protocol));
 	packet.insert(packet.end(), 3, 0);
 	Put16(packet, request.internalPort);
 	Put16(packet, request.suggestedExternalPort);
@@ -126,7 +125,7 @@ std::optional<Response> DecodeMapResponse(const std::vector<std::uint8_t> &packe
 {
 	if (packet.size() < HeaderSize + MapSize || packet[0] != 2 || packet[1] != 0x81 ||
 		!std::equal(request.nonce.begin(), request.nonce.end(), packet.begin() + HeaderSize) ||
-		packet[HeaderSize + 12] != TcpProtocol ||
+		packet[HeaderSize + 12] != static_cast<std::uint8_t>(request.protocol) ||
 		Get16(packet, HeaderSize + 16) != request.internalPort ||
 		!ValidOptions(packet, HeaderSize + MapSize, request, true))
 		return std::nullopt;
