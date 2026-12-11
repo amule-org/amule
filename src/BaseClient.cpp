@@ -881,15 +881,12 @@ bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 
 	if (m_socket) {
 		const CNetworkAddress peerAddress = m_socket->GetPeerAddress();
-		if (!m_preserveIdentityOnHello &&
-			!PeerAddressing::KeepsIPv4IdentityOnIPv6Hello(GetUserAddress(), peerAddress)) {
+		const PeerAddressing::HelloIdentity next = PeerAddressing::IdentityAfterHello(
+			{ GetUserAddress(), m_helloIPv6Alias }, peerAddress, m_preserveIdentityOnHello);
+		if (next.moved) {
 			SetUserAddress(peerAddress);
 		}
-		// Kept until another IPv6 hello replaces it: an IPv4 hello says nothing about the IPv6.
-		const CNetworkAddress alias = PeerAddressing::HelloIPv6Alias(GetUserAddress(), peerAddress);
-		if (alias.IsPresent()) {
-			m_helloIPv6Alias = alias;
-		}
+		m_helloIPv6Alias = next.identity.alias;
 		// A hello from the identity's own address proves it.
 		if (GetUserAddress() == PeerAddressing::IndexKey(peerAddress)) {
 			m_identityFromFallback = false;
@@ -4772,12 +4769,13 @@ bool CUpDownClient::HasPeerIPv4() const
 
 void CUpDownClient::SetUserAddress(const CNetworkAddress &address)
 {
-	const CNetworkAddress key = PeerAddressing::IndexKey(address);
-	theApp->clientlist->UpdateClientIP(this, key);
-	m_helloIPv6Alias = PeerAddressing::HelloIPv6AliasAfterMove(m_helloIPv6Alias, m_userAddress, key);
-	m_userAddress = key;
-	m_connectAddress = key;
-	m_FullUserIP = key.ToIPv4NetworkOrderOrZero();
+	const PeerAddressing::PeerIdentity moved =
+		PeerAddressing::IdentityAfterMove({ m_userAddress, m_helloIPv6Alias }, address);
+	theApp->clientlist->UpdateClientIP(this, moved.user);
+	m_helloIPv6Alias = moved.alias;
+	m_userAddress = moved.user;
+	m_connectAddress = moved.user;
+	m_FullUserIP = moved.user.ToIPv4NetworkOrderOrZero();
 	// Here as well as in SetUserHash(): a hello sets the hash first and the address
 	// last, so this is the point at which an inbound client knows both.
 	AdoptProvisionalChatSession();
