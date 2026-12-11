@@ -3493,9 +3493,10 @@ msgid "Open ports on the router (UPnP, PCP)"
 msgstr "Otevřené porty na routeru (UPnP, PCP)"
 
 #: src/FirstRunWizard.cpp
+#, fuzzy
 msgid ""
 "Lets aMule ask your router to forward the ports above and to\n"
-"open the TCP port in its IPv6 firewall, so other peers can\n"
+"open them in its IPv6 firewall, so other peers can\n"
 "reach you (a \"HighID\"). Turn off if your router supports\n"
 "neither UPnP nor PCP, or you set up the router yourself."
 msgstr ""
@@ -5500,7 +5501,8 @@ msgid "This UDP port is used for extended eD2k requests and Kad network"
 msgstr "Tento port UDP se používá pro rozšířené požadavky eD2k a síť Kad"
 
 #: src/muuli_wdr.cpp
-msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP port in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
+#, fuzzy
+msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP and UDP ports in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
 msgstr "Požádá router, aby přesměroval porty IPv4 pomocí UPnP a otevřel TCP port v jeho IPv6 firewallu pomocí UPnP nebo PCP. Ostatní peerové se k vám pak budou moci připojit."
 
 #: src/muuli_wdr.cpp

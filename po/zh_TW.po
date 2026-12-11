@@ -3472,9 +3472,10 @@ msgid "Open ports on the router (UPnP, PCP)"
 msgstr "在路由器上開放連接埠 (UPnP、PCP)"
 
 #: src/FirstRunWizard.cpp
+#, fuzzy
 msgid ""
 "Lets aMule ask your router to forward the ports above and to\n"
-"open the TCP port in its IPv6 firewall, so other peers can\n"
+"open them in its IPv6 firewall, so other peers can\n"
 "reach you (a \"HighID\"). Turn off if your router supports\n"
 "neither UPnP nor PCP, or you set up the router yourself."
 msgstr ""
@@ -5461,7 +5462,8 @@ msgid "This UDP port is used for extended eD2k requests and Kad network"
 msgstr "這個 UDP 埠用於 eD2k 擴充要求與 Kad 網路"
 
 #: src/muuli_wdr.cpp
-msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP port in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
+#, fuzzy
+msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP and UDP ports in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
 msgstr "透過 UPnP 請路由器轉送 IPv4 的連接埠，並透過 UPnP 或 PCP 在路由器的 IPv6 防火牆開放 TCP 連接埠。這樣其他對等端就能連到您。"
 
 #: src/muuli_wdr.cpp

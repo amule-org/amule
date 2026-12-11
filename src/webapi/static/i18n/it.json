@@ -1138,5 +1138,10 @@
   "networks_ipv6_state_unknown": "Sconosciuto",
   "prefs_obfuscation_required_confirm": "Con questa opzione aMule si collega solo ai peer e ai server che supportano l'offuscamento del protocollo. Perdi:\n\n- ogni peer che non può offuscare, in entrambe le direzioni;\n- le fonti di cui aMule non può conoscere il supporto all'offuscamento, come le fonti trovate su altri server;\n- i server che non supportano l'offuscamento;\n- se le tue porte TCP e UDP sono entrambe dietro un firewall: solo i peer con attraversamento NAT possono raggiungerti tramite Kad su IPv4, e nessuno se questo aMule non ha l'attraversamento NAT;\n- l'attraversamento NAT con i peer e i server che non possono offuscare.\n\nI download possono diventare più lenti, soprattutto con un ID basso. Attivarla?",
   "prefs_ipv6_bind_address_warning": "IPv6 resta disattivato finché \"Associa l'indirizzo locale all'IP\" è impostato. Per mantenere IPv6, usa \"Associa all'interfaccia di rete\".",
-  "prefs_field_connection_bind_address_help": "Un indirizzo IPv4 o un nome host, non un indirizzo IPv6. IPv6 resta disattivato finché è impostato un indirizzo; per mantenere IPv6, usa invece l'interfaccia di rete."
+  "prefs_field_connection_bind_address_help": "Un indirizzo IPv4 o un nome host, non un indirizzo IPv6. IPv6 resta disattivato finché è impostato un indirizzo; per mantenere IPv6, usa invece l'interfaccia di rete.",
+  "prefs_opt_log_level_debug": "Debug",
+  "prefs_opt_log_level_info": "Info",
+  "prefs_opt_log_level_warn": "Avviso",
+  "prefs_opt_log_level_error": "Errore",
+  "prefs_field_advanced_log_level": "Livello di log"
 }

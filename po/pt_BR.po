@@ -20,7 +20,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-10 09:56+0000\n"
+"PO-Revision-Date: 2026-12-11 14:59+0000\n"
 "Last-Translator: Marcelo Roberto Jimenez <mrjimenez@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Portuguese (Brazil) <https://hosted.weblate.org/projects/amule/amule-application/pt_BR/>\n"
 "Language: pt_BR\n"
@@ -1772,9 +1772,8 @@ msgid "Status"
 msgstr "Status"
 
 #: src/ClientNameCellDrawing.cpp
-#, fuzzy
 msgid "On your friend list"
-msgstr "Adicionar %u cliente à sua lista de amigos?"
+msgstr "Na sua lista de amigos"
 
 #: src/ClientNameCellDrawing.cpp src/ClientRef.cpp
 msgid "Verified - OK"
@@ -1802,9 +1801,8 @@ msgid "Moves up faster in our upload queue"
 msgstr "Sobe mais rápido na nossa fila de upload"
 
 #: src/ClientNameCellDrawing.cpp
-#, fuzzy
 msgid "Country"
-msgstr "IP2Country"
+msgstr "País"
 
 #: src/ClientNameCellDrawing.cpp
 msgid "Does not support the eMule extended protocol"
@@ -3490,9 +3488,10 @@ msgid "Open ports on the router (UPnP, PCP)"
 msgstr "Abrir portas no roteador (UPnP, PCP)"
 
 #: src/FirstRunWizard.cpp
+#, fuzzy
 msgid ""
 "Lets aMule ask your router to forward the ports above and to\n"
-"open the TCP port in its IPv6 firewall, so other peers can\n"
+"open them in its IPv6 firewall, so other peers can\n"
 "reach you (a \"HighID\"). Turn off if your router supports\n"
 "neither UPnP nor PCP, or you set up the router yourself."
 msgstr ""
@@ -5488,7 +5487,8 @@ msgid "This UDP port is used for extended eD2k requests and Kad network"
 msgstr "Essa porta UDP é usada para requisições eD2k estendidas e rede Kad"
 
 #: src/muuli_wdr.cpp
-msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP port in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
+#, fuzzy
+msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP and UDP ports in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
 msgstr "Pede ao roteador que encaminhe as portas IPv4 via UPnP e que abra a porta TCP no firewall IPv6 dele via UPnP ou PCP. Assim, outros pares podem se conectar a você."
 
 #: src/muuli_wdr.cpp
@@ -6701,21 +6701,19 @@ msgstr "Forçar compressão ZLIB"
 
 #: src/muuli_wdr.cpp
 msgid "Log level:"
-msgstr ""
+msgstr "Nível de log:"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Debug"
 msgstr "Depuração"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Warning"
-msgstr "rodando"
+msgstr "Aviso"
 
 #: src/muuli_wdr.cpp
 msgid "Error"
-msgstr ""
+msgstr "Erro"
 
 #: src/muuli_wdr.cpp
 msgid "Only to Logfile"
@@ -7982,9 +7980,8 @@ msgid "Load into search form"
 msgstr "Carregar no formulário de busca"
 
 #: src/SearchDlg.cpp
-#, fuzzy
 msgid "Repeat search"
-msgstr "Executar uma busca."
+msgstr "Repetir busca"
 
 #: src/SearchDlg.cpp
 msgid "Search warning"
