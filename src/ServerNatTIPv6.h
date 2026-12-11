@@ -49,11 +49,11 @@ inline bool ObfuscatedOverIPv6(std::uint8_t flags) noexcept
 	return (flags & NATT_IPV6_OBFUSCATED) != 0;
 }
 
-// The 16 network-order bytes of an ST_IPV6 tag, or an Absent address. CanKeyEd2kUdpOnIPv6() is
-// the predicate: a global unicast IPv6 with no scope is the only kind a peer can reach and the
-// only kind the ed2k UDP code keys, so a zero-filled, private, documentation or loopback tag
-// never reads as an address.
-inline CNetworkAddress ParseServerIPv6(const std::uint8_t *bytes) noexcept
+// 16 network-order bytes as an address, or Absent: the server's ST_IPV6 tag and the peer's IPv6
+// in a 54-byte 0x61. CanKeyEd2kUdpOnIPv6() is the predicate: a global unicast IPv6 with no scope
+// is the only kind a peer can reach and the only kind the ed2k UDP code keys, so zero-filled,
+// private, documentation or loopback bytes never read as an address.
+inline CNetworkAddress ParseGlobalIPv6(const std::uint8_t *bytes) noexcept
 {
 	const CNetworkAddress address = CNetworkAddress::FromIPv6Bytes(bytes);
 	return PeerAddressing::CanKeyEd2kUdpOnIPv6(address) ? address : CNetworkAddress::Absent();

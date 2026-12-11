@@ -34,7 +34,7 @@ namespace
 {
 CNetworkAddress Parse(const std::array<std::uint8_t, 16> &bytes)
 {
-	return ParseServerIPv6(bytes.data());
+	return ParseGlobalIPv6(bytes.data());
 }
 } // namespace
 
@@ -63,7 +63,7 @@ TEST(ServerNatTIPv6, RefusesWhatIsNotAReachableGlobalAddress)
 	ASSERT_TRUE(Parse(bytes).IsAbsent()); // link-local
 	bytes = { { 0x20, 0x01, 0x0D, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 } };
 	ASSERT_TRUE(Parse(bytes).IsAbsent()); // documentation
-	ASSERT_TRUE(ParseServerIPv6(nullptr).IsAbsent());
+	ASSERT_TRUE(ParseGlobalIPv6(nullptr).IsAbsent());
 }
 
 TEST(ServerNatTIPv6, KeepaliveFlagLooksAtItsOwnBitOnly)

@@ -620,16 +620,16 @@ dropped:
   `(CT_SERVER_FLAGS >> 9) & 7`. ed2k-server 0.9.85 sent it only between two clients using the
   hole-punch extension; since 0.9.86 every `0x61` is 30 bytes. From 0.9.88 a 36-byte `0x61` then
   carries `<own_ip 4><own_udp_port 2 LE>`, our own UDP endpoint as the server saw it in our last
-  accepted `0x9F` (see [Split TCP and UDP exit](#split-tcp-and-udp-exit)). A 54-byte `0x61` appends
-`<peer_ip6 16, network order><peer_udp6 2 LE>` at offset 36, when the server has a fresh IPv6 slot
-for both peers; bytes 30..35 are always written before it, six zero bytes when absent. When the
-pair has no IPv4, bytes 0..3 are zero. aMule parses the endpoint (a global unicast address with no
-scope and a nonzero port, else absent) but does not use it yet: a 54-byte `0x61` is handled
-exactly as its 36-byte prefix, so one with a zero IPv4 is ignored. The port is a second
+  accepted `0x9F` (see [Split TCP and UDP exit](#split-tcp-and-udp-exit)). The port is a second
   observer of our UDP port beside Kad: when it differs from Kad's verified port, or Kad's own nodes
   saw different ports, our NAT maps a port per destination, and the debug log says so. It also feeds
   the uTP simultaneous-open tie-break (incoming-SYN arbitration in
-  [NAT callback](#nat-callback-eserver-1715)). Every dial a `0x61` leads to, the
+  [NAT callback](#nat-callback-eserver-1715)). A 54-byte `0x61` appends
+  `<peer_ip6 16, network order><peer_udp6 2 LE>` at offset 36, when the server has a fresh IPv6
+  slot for both peers; bytes 30..35 are always written before it, six zero bytes when absent. When
+  the pair has no IPv4, bytes 0..3 are zero. aMule parses the endpoint (a global unicast address
+  with no scope and a nonzero port, else absent) but does not use it yet: a 54-byte `0x61` is
+  handled exactly as its 36-byte prefix, so one with a zero IPv4 is ignored. Every dial a `0x61` leads to, the
   requester's at once and the target's when the punch arrives, carries its hash and, when present,
   these crypt options (`CUpDownClient::SetConnectOptions()`), so a peer that requires obfuscation
   accepts it and the uTP dial is obfuscated from its SYN. Never write the `0x61` hash or address

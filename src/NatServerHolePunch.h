@@ -30,7 +30,7 @@
 #include "ArchSpecific.h"
 #include "NatPunch.h"
 #include "NetworkAddress.h"
-#include "ServerNatTIPv6.h"       // Needed for ParseServerIPv6
+#include "ServerNatTIPv6.h"       // Needed for ParseGlobalIPv6
 #include "NetworkFunctions.h"     // Needed for IsLowID
 #include "UdpObfuscationPolicy.h" // Needed for ServerWayUdpReady, AwaitsServerKey
 #include "include/protocol/Protocols.h"
@@ -173,7 +173,7 @@ inline std::optional<Info> ParseInfo(const std::uint8_t *data, std::size_t size)
 		info.ownUdpPort = static_cast<std::uint16_t>(Detail::ReadLE(data + 34, 2));
 	}
 	if (size >= 54) {
-		const CNetworkAddress peer6 = ServerNatTIPv6::ParseServerIPv6(data + 36);
+		const CNetworkAddress peer6 = ServerNatTIPv6::ParseGlobalIPv6(data + 36);
 		const auto port6 = static_cast<std::uint16_t>(Detail::ReadLE(data + 52, 2));
 		if (peer6.IsPresent() && port6 != 0) {
 			info.peerIPv6 = peer6;
