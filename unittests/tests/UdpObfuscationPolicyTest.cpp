@@ -380,3 +380,24 @@ TEST(UdpObfuscationPolicy, OnlyAMissingKeyMakesADecisionAwaitTheKey)
 	facts.serverSupportsObfuscationUdp = false;
 	ASSERT_FALSE(AwaitsServerKey(facts, Sends));
 }
+
+TEST(UdpObfuscationPolicy, AClientPacketIsAlwaysSendableUnlessObfuscationIsRequired)
+{
+	// Not required: whatever we lack, it leaves (plain if need be).
+	ASSERT_TRUE(ClientPacketSendable(false, false, false, true, false, 0));
+	ASSERT_TRUE(ClientPacketSendable(false, false, false, false, false, 0));
+}
+
+TEST(UdpObfuscationPolicy, ARequiredClientPacketNeedsTheHashTheLayerAndAKey)
+{
+	// IPv6: our keyable IPv6 is the key; an IPv4 key IP does not count.
+	ASSERT_TRUE(ClientPacketSendable(true, true, true, true, true, 0));
+	ASSERT_FALSE(ClientPacketSendable(true, true, true, true, false, 0x01020304u));
+	// IPv4: the IP the peer sees us at is the key; a keyable IPv6 does not count.
+	ASSERT_TRUE(ClientPacketSendable(true, true, true, false, false, 0x01020304u));
+	ASSERT_FALSE(ClientPacketSendable(true, true, true, false, true, 0));
+	// Without the peer's hash or with the crypt layer off, nothing obfuscates, so nothing leaves.
+	ASSERT_FALSE(ClientPacketSendable(true, false, true, true, true, 0x01020304u));
+	ASSERT_FALSE(ClientPacketSendable(true, true, false, true, true, 0x01020304u));
+	ASSERT_FALSE(ClientPacketSendable(true, false, true, false, false, 0x01020304u));
+}

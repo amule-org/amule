@@ -179,6 +179,14 @@ public:
 		const uint8 *targetClientHash,
 		bool requireObfuscation,
 		bool natT = false);
+	/**
+	 * Whether TrySendClientPacket() would queue a packet with these arguments rather than refuse it
+	 * (ClientPacketSendable()). It reads what the send reads, and the key IP only under "require".
+	 */
+	bool CanSendClientPacket(const CNetworkAddress &address,
+		const uint8 *targetClientHash,
+		bool requireObfuscation,
+		bool natT = false);
 	//! A client packet that must never leave plain.
 	bool TrySendObfuscatedPacket(CPacket *packet, uint32 IP, uint16 port, const uint8 *targetClientHash)
 	{

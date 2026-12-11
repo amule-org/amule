@@ -2774,6 +2774,18 @@ void CClientUDPSocket::ProcessReaskPacket(
 		}
 
 		if (sender) {
+			const uint8 *replyKey =
+				sender->WantsStreamObfuscation() ? sender->GetUserHash().GetHash() : nullptr;
+			// A reask we cannot answer is not scored: the peer asks over TCP for want of an
+			// answer, and that ask is scored, counted and recorded instead. Scoring both would
+			// push a peer that only follows the protocol towards a ban.
+			if (!CanSendClientPacket(source, replyKey, thePrefs::IsClientCryptLayerRequired())) {
+				AddDebugLogLineN(logClientUDP,
+					CFormat("Client UDP socket: OP_REASKFILEPING from %s left alone: its "
+						"answer cannot be obfuscated") %
+						AddressWithPort(PeerAddressText(source), port));
+				break;
+			}
 			sender->CheckForAggressive();
 			if (sender->IsBanned()) {
 				// CheckForAggressive can call Ban() on score >= 10. Mirror the TCP
@@ -2825,8 +2837,7 @@ void CClientUDPSocket::ProcessReaskPacket(
 				(void)TrySendClientPacket(response,
 					source,
 					port,
-					sender->WantsStreamObfuscation() ? sender->GetUserHash().GetHash()
-									 : nullptr,
+					replyKey,
 					thePrefs::IsClientCryptLayerRequired());
 			} else {
 				AddDebugLogLineN(logClientUDP,

@@ -358,23 +358,35 @@ bool CMuleUDPSocket::TrySendClientPacket(CPacket *packet,
 {
 	wxCHECK_MSG(packet, false, "Invalid packet.");
 	const CNetworkAddress peer = address.Unmapped();
-	const bool encrypt = targetClientHash != nullptr;
-	if (requireObfuscation) {
-		const bool supported = encrypt && thePrefs::IsClientCryptLayerSupported();
-		const EUdpSendForm form =
-			peer.IsIPv6() ? DecideUdpSendFormIPv6(supported,
-						true,
-						PeerAddressing::CanKeyEd2kUdpOnIPv6(OwnIPv6Snapshot(natT)))
-				      : DecideUdpSendForm(supported,
-						true,
-						false,
-						ClientKeyIP(peer.ToIPv4NetworkOrderOrZero()));
-		if (form != EUdpSendForm::Obfuscated) {
-			return DiscardUnobfuscatable(packet, peer, port);
-		}
+	if (!CanSendClientPacket(peer, targetClientHash, requireObfuscation, natT)) {
+		return DiscardUnobfuscatable(packet, peer, port);
 	}
-	return QueuePacket(
-		packet, peer, port, encrypt, targetClientHash, false, 0, requireObfuscation, false, natT);
+	return QueuePacket(packet,
+		peer,
+		port,
+		targetClientHash != nullptr,
+		targetClientHash,
+		false,
+		0,
+		requireObfuscation,
+		false,
+		natT);
+}
+
+bool CMuleUDPSocket::CanSendClientPacket(
+	const CNetworkAddress &address, const uint8 *targetClientHash, bool requireObfuscation, bool natT)
+{
+	if (!requireObfuscation) {
+		return true;
+	}
+	const CNetworkAddress peer = address.Unmapped();
+	const bool toIPv6 = peer.IsIPv6();
+	return ClientPacketSendable(true,
+		targetClientHash != nullptr,
+		thePrefs::IsClientCryptLayerSupported(),
+		toIPv6,
+		toIPv6 && PeerAddressing::CanKeyEd2kUdpOnIPv6(OwnIPv6Snapshot(natT)),
+		toIPv6 ? 0 : ClientKeyIP(peer.ToIPv4NetworkOrderOrZero()));
 }
 
 bool CMuleUDPSocket::TrySendTransportPacket(CPacket *packet,
