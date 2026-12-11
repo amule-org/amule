@@ -89,16 +89,16 @@ struct InfoEndpoints
 	bool ipv4 = false;
 	std::optional<CNetworkAddress> ipv6;
 	std::uint16_t udpPort6 = 0;
-	bool IsUsable() const { return ipv4 || ipv6.has_value(); }
 };
 
-// @a ipv6Compiled: the build has IPv6 (ENABLE_IPV6); without it the IPv6 field is ignored.
-inline InfoEndpoints PlanInfoEndpoints(const Info &info, bool ipv6Compiled)
+// @a canExpectIPv6: the build has IPv6 and QUIC (ENABLE_IPV6, AMULE_QUIC_TRANSPORT), the only one
+// where ExpectNatTPeer() registers a native IPv6; without it the IPv6 field is ignored.
+inline InfoEndpoints PlanInfoEndpoints(const Info &info, bool canExpectIPv6)
 {
 	InfoEndpoints plan;
 	// An IPv4 with a zero port is not an endpoint: the server writes zero ports for an IPv6-only pair.
 	plan.ipv4 = info.peerIP != IPv4{} && info.udpPort != 0 && info.tcpPort != 0;
-	if (ipv6Compiled && info.peerIPv6.has_value() && info.peerUdpPort6 != 0 &&
+	if (canExpectIPv6 && info.peerIPv6.has_value() && info.peerUdpPort6 != 0 &&
 		PeerAddressing::CanKeyEd2kUdpOnIPv6(*info.peerIPv6)) {
 		plan.ipv6 = info.peerIPv6;
 		plan.udpPort6 = info.peerUdpPort6;

@@ -82,13 +82,14 @@ void HandleLowIdHolePunchInfo(
 		thePrefs::GetEffectiveUDPPort() == 0) {
 		return;
 	}
-#ifdef ENABLE_IPV6
-	constexpr bool kIPv6Compiled = true;
+	// ExpectNatTPeer() keeps a native IPv6 only under QUIC.
+#if defined(ENABLE_IPV6) && defined(AMULE_QUIC_TRANSPORT)
+	constexpr bool kCanExpectIPv6 = true;
 #else
-	constexpr bool kIPv6Compiled = false;
+	constexpr bool kCanExpectIPv6 = false;
 #endif
 	const NatServerHolePunch::InfoEndpoints endpoints =
-		NatServerHolePunch::PlanInfoEndpoints(info, kIPv6Compiled);
+		NatServerHolePunch::PlanInfoEndpoints(info, kCanExpectIPv6);
 	// The server may write zero IPv4 ports for an IPv6-only pair; only a frame with a valid IPv6
 	// goes on without them.
 	if (!endpoints.ipv6.has_value() && (info.udpPort == 0 || info.tcpPort == 0)) {

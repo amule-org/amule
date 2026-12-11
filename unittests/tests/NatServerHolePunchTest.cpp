@@ -2525,7 +2525,6 @@ TEST(NatServerHolePunch, AnIPv4OnlyInfoPlansNoIPv6Endpoint)
 	const InfoEndpoints plan = PlanInfoEndpoints(InfoWith(kSomeIPv4, std::nullopt, 0), true);
 	ASSERT_TRUE(plan.ipv4);
 	ASSERT_FALSE(plan.ipv6.has_value());
-	ASSERT_TRUE(plan.IsUsable());
 }
 
 TEST(NatServerHolePunch, AGlobalIPv6WithoutIPv4IsRegisteredOnItsOwnPort)
@@ -2537,14 +2536,13 @@ TEST(NatServerHolePunch, AGlobalIPv6WithoutIPv4IsRegisteredOnItsOwnPort)
 	ASSERT_TRUE(*plan.ipv6 == peer6);
 	// The IPv6 port, not the IPv4 one (4672).
 	ASSERT_EQUALS((std::uint16_t)5'555, plan.udpPort6);
-	ASSERT_TRUE(plan.IsUsable());
 }
 
-TEST(NatServerHolePunch, AnIPv6OnlyInfoIsDroppedWhenIPv6IsNotCompiled)
+TEST(NatServerHolePunch, AnIPv6OnlyInfoPlansNothingWhenTheBuildCannotExpectIPv6)
 {
 	const InfoEndpoints plan = PlanInfoEndpoints(InfoWith(kNoIPv4, Ipv6(0x2a, 0x00), 5'555), false);
+	ASSERT_FALSE(plan.ipv4);
 	ASSERT_FALSE(plan.ipv6.has_value());
-	ASSERT_FALSE(plan.IsUsable());
 }
 
 TEST(NatServerHolePunch, ADualInfoKeepsBothEndpoints)
@@ -2552,7 +2550,7 @@ TEST(NatServerHolePunch, ADualInfoKeepsBothEndpoints)
 	const InfoEndpoints plan = PlanInfoEndpoints(InfoWith(kSomeIPv4, Ipv6(0x2a, 0x00), 5'555), true);
 	ASSERT_TRUE(plan.ipv4);
 	ASSERT_TRUE(plan.ipv6.has_value());
-	// Without IPv6 compiled the same frame is the IPv4 one.
+	// Where the build cannot expect an IPv6 the same frame is the IPv4 one.
 	const InfoEndpoints v4 = PlanInfoEndpoints(InfoWith(kSomeIPv4, Ipv6(0x2a, 0x00), 5'555), false);
 	ASSERT_TRUE(v4.ipv4);
 	ASSERT_FALSE(v4.ipv6.has_value());
@@ -2560,34 +2558,29 @@ TEST(NatServerHolePunch, ADualInfoKeepsBothEndpoints)
 
 TEST(NatServerHolePunch, ANonGlobalIPv6IsNeverRegistered)
 {
-	// Link-local, unique-local, loopback and an unspecified address.
-	for (const CNetworkAddress &peer6 : { Ipv6(0xfe, 0x80), Ipv6(0xfd, 0x00), Ipv6(0x00, 0x00) }) {
+	const std::array<std::uint8_t, 16> zeros{};
+	const CNetworkAddress unspecified = CNetworkAddress::FromIPv6Bytes(zeros.data());
+	// Link-local, unique-local, loopback (::1) and the unspecified address (::).
+	for (const CNetworkAddress &peer6 :
+		{ Ipv6(0xfe, 0x80), Ipv6(0xfd, 0x00), Ipv6(0x00, 0x00), unspecified }) {
 		const InfoEndpoints plan = PlanInfoEndpoints(InfoWith(kNoIPv4, peer6, 5'555), true);
+		ASSERT_FALSE(plan.ipv4);
 		ASSERT_FALSE(plan.ipv6.has_value());
-		ASSERT_FALSE(plan.IsUsable());
 	}
 }
 
 TEST(NatServerHolePunch, AnIPv6WithoutAPortIsNeverRegistered)
 {
 	const InfoEndpoints plan = PlanInfoEndpoints(InfoWith(kNoIPv4, Ipv6(0x2a, 0x00), 0), true);
+	ASSERT_FALSE(plan.ipv4);
 	ASSERT_FALSE(plan.ipv6.has_value());
-	ASSERT_FALSE(plan.IsUsable());
 }
 
 TEST(NatServerHolePunch, AnInfoWithNeitherEndpointIsUnusable)
 {
-	ASSERT_FALSE(PlanInfoEndpoints(InfoWith(kNoIPv4, std::nullopt, 0), true).IsUsable());
-}
-
-TEST(NatServerHolePunch, TheNextInfoDecidesAloneWhetherTheIPv6IsPresent)
-{
-	const InfoEndpoints first = PlanInfoEndpoints(InfoWith(kSomeIPv4, Ipv6(0x2a, 0x00), 5'555), true);
-	ASSERT_TRUE(first.ipv6.has_value());
-	// The repeat omits it: absent, not the last one seen.
-	const InfoEndpoints second = PlanInfoEndpoints(InfoWith(kSomeIPv4, std::nullopt, 0), true);
-	ASSERT_FALSE(second.ipv6.has_value());
-	ASSERT_EQUALS((std::uint16_t)0, second.udpPort6);
+	const InfoEndpoints plan = PlanInfoEndpoints(InfoWith(kNoIPv4, std::nullopt, 0), true);
+	ASSERT_FALSE(plan.ipv4);
+	ASSERT_FALSE(plan.ipv6.has_value());
 }
 
 TEST(NatServerHolePunch, AParsed54ByteInfoWithZeroIPv4PlansTheIPv6)
@@ -2617,7 +2610,6 @@ TEST(NatServerHolePunch, AnIPv6OnlyPairWithZeroIPv4AddressAndPortsPlansTheIPv6)
 	const InfoEndpoints plan = PlanInfoEndpoints(info, true);
 	ASSERT_FALSE(plan.ipv4);
 	ASSERT_TRUE(plan.ipv6.has_value());
-	ASSERT_TRUE(plan.IsUsable());
 }
 
 TEST(NatServerHolePunch, AnIPv4WithAZeroPortIsNoIPv4EndpointButTheIPv6Stays)
@@ -2639,12 +2631,5 @@ TEST(NatServerHolePunch, ZeroPortsWithoutAnIPv6AreUnusable)
 	info.tcpPort = 0;
 	const InfoEndpoints plan = PlanInfoEndpoints(info, true);
 	ASSERT_FALSE(plan.ipv4);
-	ASSERT_FALSE(plan.IsUsable());
-}
-
-TEST(NatServerHolePunch, AnIPv4WithPortsIsAnIPv4Endpoint)
-{
-	const InfoEndpoints plan = PlanInfoEndpoints(InfoWith(kSomeIPv4, std::nullopt, 0), true);
-	ASSERT_TRUE(plan.ipv4);
 	ASSERT_FALSE(plan.ipv6.has_value());
 }
