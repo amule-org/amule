@@ -1331,6 +1331,99 @@ TEST(PeerAddressing, AReaskGoesToTheAliasUnlessTheLastOneThereWentUnanswered)
 	ASSERT_TRUE(UdpReaskTarget(connect, alias, false, false) == connect);
 }
 
+namespace
+{
+UdpReaskFacts FirewalledReaskFacts()
+{
+	UdpReaskFacts facts;
+	facts.connect = CNetworkAddress::FromString("192.0.2.7");
+	facts.alias = CNetworkAddress::FromString("2001:4860::7");
+	facts.lowId = true;
+	facts.haveLocalIPv6 = true;
+	facts.firewalled = true;
+	facts.advertised = CNetworkAddress::FromString("2001:4860::1");
+	return facts;
+}
+} // namespace
+
+TEST(PeerAddressing, NotFirewalledTheReaskTargetComesFromTheFamilyChoice)
+{
+	UdpReaskFacts facts = FirewalledReaskFacts();
+	facts.firewalled = false;
+	UdpReaskPlan plan = PlanUdpReask(facts);
+	ASSERT_TRUE(plan.direct);
+	ASSERT_TRUE(plan.target == facts.alias);
+	ASSERT_TRUE(plan.hadFamilyChoice);
+	ASSERT_TRUE(plan.toAlias);
+
+	facts.preferIPv4 = true;
+	plan = PlanUdpReask(facts);
+	ASSERT_TRUE(plan.target == facts.connect);
+	ASSERT_TRUE(plan.hadFamilyChoice);
+	ASSERT_FALSE(plan.toAlias);
+
+	// A HighID keeps its IPv4 reask, and nothing advertised is needed for it.
+	facts.preferIPv4 = false;
+	facts.lowId = false;
+	facts.advertised = CNetworkAddress::Absent();
+	plan = PlanUdpReask(facts);
+	ASSERT_TRUE(plan.direct);
+	ASSERT_TRUE(plan.target == facts.connect);
+	ASSERT_FALSE(plan.hadFamilyChoice);
+	ASSERT_FALSE(plan.toAlias);
+}
+
+TEST(PeerAddressing, AFirewalledReaskGoesToTheSourcesIPv6Only)
+{
+	UdpReaskFacts facts = FirewalledReaskFacts();
+	UdpReaskPlan plan = PlanUdpReask(facts);
+	ASSERT_TRUE(plan.direct);
+	ASSERT_TRUE(plan.target == facts.alias);
+	ASSERT_TRUE(plan.toAlias);
+	// No switch to the IPv4 after a miss: it is closed to us.
+	ASSERT_FALSE(plan.hadFamilyChoice);
+
+	facts.preferIPv4 = true;
+	ASSERT_TRUE(PlanUdpReask(facts).target == facts.alias);
+
+	// A HighID with an alias too.
+	facts.lowId = false;
+	ASSERT_TRUE(PlanUdpReask(facts).target == facts.alias);
+
+	// The alias also before an IPv6 identity.
+	const auto ipv4 = facts.connect;
+	facts.connect = CNetworkAddress::FromString("2001:4860::8");
+	ASSERT_TRUE(PlanUdpReask(facts).target == facts.alias);
+
+	// No alias: the identity, if it is an IPv6.
+	facts.alias = CNetworkAddress::Absent();
+	plan = PlanUdpReask(facts);
+	ASSERT_TRUE(plan.direct);
+	ASSERT_TRUE(plan.target == facts.connect);
+	ASSERT_FALSE(plan.toAlias);
+
+	facts.connect = ipv4;
+	ASSERT_FALSE(PlanUdpReask(facts).direct);
+	facts.connect = CNetworkAddress::FromString("::ffff:192.0.2.7");
+	ASSERT_FALSE(PlanUdpReask(facts).direct);
+	facts.connect = CNetworkAddress::FromString("fd00::8");
+	ASSERT_FALSE(PlanUdpReask(facts).direct);
+}
+
+TEST(PeerAddressing, AFirewalledReaskNeedsAnAdvertisedGlobalIPv6)
+{
+	UdpReaskFacts facts = FirewalledReaskFacts();
+	facts.advertised = CNetworkAddress::Absent();
+	ASSERT_FALSE(PlanUdpReask(facts).direct);
+	facts.advertised = CNetworkAddress::FromString("fd00::1");
+	ASSERT_FALSE(PlanUdpReask(facts).direct);
+	// The local IPv6 alone is not enough: the uploader knows us by the address our TCP left from.
+	facts.advertised = CNetworkAddress::Absent();
+	facts.haveLocalIPv6 = true;
+	facts.connect = CNetworkAddress::FromString("2001:4860::8");
+	ASSERT_FALSE(PlanUdpReask(facts).direct);
+}
+
 TEST(PeerAddressing, TheHelloAliasGoesWhenThePeerComesBackFromAnotherAddress)
 {
 	const auto alias = CNetworkAddress::FromString("2001:4860::7");

@@ -723,6 +723,61 @@ inline CNetworkAddress UdpReaskTarget(
 	return hasChoice && !preferIPv4 ? alias : connect;
 }
 
+/** What PlanUdpReask() decides from. */
+struct UdpReaskFacts
+{
+	CNetworkAddress connect;
+	CNetworkAddress alias;
+	bool lowId = false;
+	bool haveLocalIPv6 = false;
+	//! The last reask with a family choice went unanswered at the alias.
+	bool preferIPv4 = false;
+	//! CamuleApp::IsFirewalled(): LowID on the server and Kad firewalled, IPv4 only.
+	bool firewalled = false;
+	//! GetSocketAdvertisedIPv6(): our TCP dials and reasks to IPv6 leave from it.
+	CNetworkAddress advertised;
+};
+
+/** A UDP reask to the source itself, or none (@p direct false): the buddy reask or TCP ask follows. */
+struct UdpReaskPlan
+{
+	bool direct = false;
+	CNetworkAddress target;
+	//! HasReaskFamilyChoice(): an unanswered reask switches the family.
+	bool hadFamilyChoice = false;
+	bool toAlias = false;
+};
+
+/**
+ * While we are firewalled, no reask goes over IPv4, as in eMule: behind a NAT, CGNAT above all,
+ * the uploader may not tell our reask from another user's at our address, since it reads the
+ * port only among several clients there. Our advertised IPv6 is ours alone, and the reask opens
+ * our firewall for the answer, so the source's IPv6 (its alias, else its identity) is still reasked.
+ */
+inline UdpReaskPlan PlanUdpReask(const UdpReaskFacts &facts)
+{
+	UdpReaskPlan plan;
+	if (!facts.firewalled) {
+		plan.direct = true;
+		plan.hadFamilyChoice = HasReaskFamilyChoice(facts.alias, facts.lowId, facts.haveLocalIPv6);
+		plan.target =
+			UdpReaskTarget(facts.connect, facts.alias, plan.hadFamilyChoice, facts.preferIPv4);
+		plan.toAlias = plan.hadFamilyChoice && !facts.preferIPv4;
+		return plan;
+	}
+	if (!CanKeyEd2kUdpOnIPv6(facts.advertised)) {
+		return plan;
+	}
+	if (IsIndexable(facts.alias)) {
+		plan.target = facts.alias;
+		plan.toAlias = true;
+	} else if (CanKeyEd2kUdpOnIPv6(facts.connect.Unmapped())) {
+		plan.target = facts.connect.Unmapped();
+	}
+	plan.direct = plan.target.IsPresent();
+	return plan;
+}
+
 /**
  * The HelloIPv6Alias() a peer keeps when its identity becomes @p identity: kept while the identity
  * names the same host, dropped when the peer comes back from another address, since a new lease
