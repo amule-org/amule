@@ -1222,3 +1222,41 @@ TEST(PeerAddressing, QuicDialNeedsAKeyOnlyForIPv6)
 	}
 	ASSERT_FALSE(CanDialQuic(CNetworkAddress::FromString("0.0.0.0"), 4672, true));
 }
+
+TEST(PeerAddressing, NatTSourceIPv6PrefersTheAdvertisedAndFallsToTheChosenLocal)
+{
+	const auto advertised = CNetworkAddress::FromString("2001:4860::1");
+	const auto chosen = CNetworkAddress::FromString("2001:4860::2");
+	// A host that advertises keeps one source, even when it chose a different address.
+	ASSERT_TRUE(NatTSourceIPv6(advertised, chosen) == advertised);
+	ASSERT_TRUE(NatTSourceIPv6(advertised, CNetworkAddress::Absent()) == advertised);
+	// A firewalled host advertises none: the chosen one is the source.
+	ASSERT_TRUE(NatTSourceIPv6(CNetworkAddress::Absent(), chosen) == chosen);
+	// An advertised address that cannot carry a key is no source either.
+	for (const char *text : { "fd00::1", "fe80::1", "2001:db8::1", "2001:4860::1%3" }) {
+		ASSERT_TRUE(NatTSourceIPv6(CNetworkAddress::FromString(text), chosen) == chosen);
+		ASSERT_TRUE(NatTSourceIPv6(CNetworkAddress::Absent(), CNetworkAddress::FromString(text))
+				    .IsAbsent());
+		ASSERT_TRUE(
+			NatTSourceIPv6(CNetworkAddress::FromString(text), CNetworkAddress::FromString(text))
+				.IsAbsent());
+	}
+	ASSERT_TRUE(NatTSourceIPv6(CNetworkAddress::Absent(), CNetworkAddress::Absent()).IsAbsent());
+	// An IPv4 or a mapped one is no IPv6 source.
+	const auto v4 = CNetworkAddress::FromString("192.0.2.1");
+	const auto mapped = CNetworkAddress::FromString("::ffff:192.0.2.1");
+	ASSERT_TRUE(NatTSourceIPv6(v4, mapped).IsAbsent());
+	ASSERT_TRUE(NatTSourceIPv6(mapped, v4).IsAbsent());
+}
+
+TEST(PeerAddressing, QuicDialToIPv6IsFedByTheNatTSource)
+{
+	const auto peer = CNetworkAddress::FromString("2001:4860::9");
+	const auto chosen = CNetworkAddress::FromString("2001:4860::2");
+	const auto canKey = [](const CNetworkAddress &advertised, const CNetworkAddress &local) {
+		return CanKeyEd2kUdpOnIPv6(NatTSourceIPv6(advertised, local));
+	};
+	// No advertised IPv6 but a chosen one: dialable. Neither: not.
+	ASSERT_TRUE(CanDialQuic(peer, 4672, canKey(CNetworkAddress::Absent(), chosen)));
+	ASSERT_FALSE(CanDialQuic(peer, 4672, canKey(CNetworkAddress::Absent(), CNetworkAddress::Absent())));
+}

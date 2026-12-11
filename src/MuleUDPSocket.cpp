@@ -344,7 +344,8 @@ bool CMuleUDPSocket::TrySendClientPacket(CPacket *packet,
 	const CNetworkAddress &address,
 	uint16 port,
 	const uint8 *targetClientHash,
-	bool requireObfuscation)
+	bool requireObfuscation,
+	bool natT)
 {
 	wxCHECK_MSG(packet, false, "Invalid packet.");
 	const CNetworkAddress peer = address.Unmapped();
@@ -352,17 +353,19 @@ bool CMuleUDPSocket::TrySendClientPacket(CPacket *packet,
 	if (requireObfuscation) {
 		const bool supported = encrypt && thePrefs::IsClientCryptLayerSupported();
 		const EUdpSendForm form =
-			peer.IsIPv6() ? DecideUdpSendFormIPv6(supported, true, CanKeyClientUdp(peer))
-				      : DecideUdpSendForm(supported,
-						true,
-						false,
-						ClientKeyIP(peer.ToIPv4NetworkOrderOrZero()));
+			peer.IsIPv6()
+				? DecideUdpSendFormIPv6(
+					  supported, true, natT ? CanKeyNatTUdp(peer) : CanKeyClientUdp(peer))
+				: DecideUdpSendForm(supported,
+					  true,
+					  false,
+					  ClientKeyIP(peer.ToIPv4NetworkOrderOrZero()));
 		if (form != EUdpSendForm::Obfuscated) {
 			return DiscardUnobfuscatable(packet, peer, port);
 		}
 	}
 	return QueuePacket(
-		packet, peer, port, encrypt, targetClientHash, false, 0, requireObfuscation, false);
+		packet, peer, port, encrypt, targetClientHash, false, 0, requireObfuscation, false, natT);
 }
 
 bool CMuleUDPSocket::TrySendTransportPacket(CPacket *packet,
@@ -393,7 +396,7 @@ bool CMuleUDPSocket::TrySendTransportPacket(CPacket *packet,
 		return DiscardUnobfuscatable(packet, address, port);
 	}
 	return QueuePacket(
-		packet, address, port, bEncrypt, targetClientHash, false, 0, requireObfuscation, true);
+		packet, address, port, bEncrypt, targetClientHash, false, 0, requireObfuscation, true, true);
 }
 
 void CMuleUDPSocket::SendTransportPacket(
@@ -416,7 +419,8 @@ bool CMuleUDPSocket::QueuePacket(CPacket *packet,
 	bool bKad,
 	uint32 nReceiverVerifyKey,
 	bool bRequireEncrypt,
-	bool bChargedToStream)
+	bool bChargedToStream,
+	bool natT)
 {
 	wxCHECK_MSG(packet, false, "Invalid packet.");
 	/*wxCHECK_RET(port, "Invalid port.");
@@ -485,6 +489,7 @@ bool CMuleUDPSocket::QueuePacket(CPacket *packet,
 		thePrefs::IsClientCryptLayerSupported());
 	newpending.bRequireEncrypt = bRequireEncrypt;
 	newpending.bChargedToStream = bChargedToStream;
+	newpending.natT = natT;
 	newpending.bKad = bKad;
 	newpending.nReceiverVerifyKey = nReceiverVerifyKey;
 	newpending.keyIP = (newpending.bEncrypt && !bKad) ? ClientCryptKeyIP(ipv4) : 0;
@@ -528,6 +533,16 @@ bool CMuleUDPSocket::CanKeyClientUdp(const CNetworkAddress &peer)
 	return ClientKeyIP(address.ToIPv4NetworkOrderOrZero()) != 0;
 }
 
+bool CMuleUDPSocket::CanKeyNatTUdp(const CNetworkAddress &peer)
+{
+	const CNetworkAddress address = peer.Unmapped();
+	if (address.IsIPv6()) {
+		return PeerAddressing::CanKeyEd2kUdpOnIPv6(
+			PeerAddressing::NatTSourceIPv6(GetSocketAdvertisedIPv6(), GetSocketLocalIPv6()));
+	}
+	return CanKeyClientUdp(address);
+}
+
 bool CMuleUDPSocket::Ok()
 {
 	wxMutexLocker lock(m_mutex);
@@ -550,7 +565,8 @@ bool CMuleUDPSocket::HasQueuedDatagram()
 }
 
 // Runs on the upload throttler thread. Lock order: m_mutex (held here), then the leaf mutex behind
-// GetSocketAdvertisedIPv6(); that one is never held while taking m_mutex, so the two cannot deadlock.
+// GetSocketAdvertisedIPv6() and GetSocketLocalIPv6() (the same one, taken one after the other, never
+// nested); it is never held while taking m_mutex, so the two cannot deadlock.
 SocketSentBytes CMuleUDPSocket::SendControlData(uint32 maxNumberOfBytesToSend, uint32 WXUNUSED(minFragSize))
 {
 	wxMutexLocker lock(m_mutex);
@@ -559,10 +575,15 @@ SocketSentBytes CMuleUDPSocket::SendControlData(uint32 maxNumberOfBytesToSend, u
 		UDPPack item = m_queue.front();
 		CPacket *packet = item.packet;
 		const bool ipv6 = item.address.IsIPv6();
-		// IPv4: the IP the IPv4 key holds. IPv6: our advertised IPv6, one snapshot for the decision
-		// and for the key, so they cannot disagree if it changes meanwhile. Never an IPv4 or zero.
+		// IPv4: the IP the IPv4 key holds. IPv6: our advertised IPv6 (a NAT-T datagram: the source
+		// NatTSourceIPv6() picks), one snapshot for the decision, the key and the pin, so they cannot
+		// disagree if it changes meanwhile. Never an IPv4 or zero.
 		const uint32 ipv4 = item.address.ToIPv4NetworkOrderOrZero();
-		const CNetworkAddress ownIPv6 = ipv6 ? GetSocketAdvertisedIPv6() : CNetworkAddress::Absent();
+		const CNetworkAddress ownIPv6 =
+			!ipv6       ? CNetworkAddress::Absent()
+			: item.natT ? PeerAddressing::NatTSourceIPv6(
+					      GetSocketAdvertisedIPv6(), GetSocketLocalIPv6())
+				    : GetSocketAdvertisedIPv6();
 		const uint32 keyIP =
 			ipv6 ? 0 : ClientUdpKeyIP(item.keyIP, theApp->GetPublicIP(true), item.streamKeyIP);
 		const UdpSendPlan plan =

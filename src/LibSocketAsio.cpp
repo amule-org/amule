@@ -180,14 +180,16 @@ void SetListenerWidening(bool allowed)
 }
 
 #ifdef ENABLE_IPV6
-// Written by the main thread (SetSocketAdvertisedIPv6()), read by the asio threads that start a TCP
-// connect and by the upload throttler thread that sends client UDP (GetSocketAdvertisedIPv6()). A
+// Written by the main thread (SetSocketAdvertisedIPv6(), SetSocketLocalIPv6()), read by the asio threads that
+// start a TCP connect and by the upload throttler thread that sends client UDP (GetSocketAdvertisedIPv6()). A
 // CNetworkAddress is several words, so the pair is guarded rather than left to a racy copy.
 // Lock order: this mutex is a leaf. It is taken for the copy alone, never while taking another lock,
 // so it may be taken under CMuleUDPSocket::m_mutex (SendControlData()) and nothing that holds it
 // ever waits for that mutex.
 static std::mutex s_advertisedIPv6Mutex;
 static CNetworkAddress s_advertisedIPv6 = CNetworkAddress::Absent();
+// The chosen local IPv6 (SetSocketLocalIPv6()), guarded by the same leaf mutex and read the same way.
+static CNetworkAddress s_localIPv6 = CNetworkAddress::Absent();
 
 void SetSocketAdvertisedIPv6(const CNetworkAddress &advertised)
 {
@@ -200,8 +202,25 @@ CNetworkAddress GetSocketAdvertisedIPv6()
 	std::lock_guard<std::mutex> lock(s_advertisedIPv6Mutex);
 	return s_advertisedIPv6;
 }
+
+void SetSocketLocalIPv6(const CNetworkAddress &chosen)
+{
+	std::lock_guard<std::mutex> lock(s_advertisedIPv6Mutex);
+	s_localIPv6 = chosen;
+}
+
+CNetworkAddress GetSocketLocalIPv6()
+{
+	std::lock_guard<std::mutex> lock(s_advertisedIPv6Mutex);
+	return s_localIPv6;
+}
 #else
 CNetworkAddress GetSocketAdvertisedIPv6()
+{
+	return CNetworkAddress::Absent();
+}
+
+CNetworkAddress GetSocketLocalIPv6()
 {
 	return CNetworkAddress::Absent();
 }

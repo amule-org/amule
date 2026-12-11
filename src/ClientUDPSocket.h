@@ -410,7 +410,7 @@ private:
 	//! Our user hash may only leave obfuscated, where the user allows the crypt layer and we know the
 	//! IP @a ip sees us at, which the key holds (ClientKeyIP()).
 	bool NatTObfuscationAvailable(uint32_t ip);
-	//! As above for a peer of either family: an IPv6 one is keyed on our advertised IPv6.
+	//! As above for a peer of either family: an IPv6 one is keyed on NatTSourceIPv6().
 	bool NatTObfuscationAvailable(const CNetworkAddress &peer);
 	//! Our key frame, obfuscated with @a key; false when the packet was not queued.
 	bool SendNatKeyFrame(uint32_t ip, uint16_t port, const NatKeyFrame::Hash &key);

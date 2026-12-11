@@ -124,7 +124,7 @@ bool CClientUDPSocket::NatTObfuscationAvailable(uint32_t ip)
 
 bool CClientUDPSocket::NatTObfuscationAvailable(const CNetworkAddress &peer)
 {
-	return thePrefs::IsClientCryptLayerSupported() && CanKeyClientUdp(peer);
+	return thePrefs::IsClientCryptLayerSupported() && CanKeyNatTUdp(peer);
 }
 
 bool CClientUDPSocket::SendNatKeyFrame(uint32_t ip, uint16_t port, const NatKeyFrame::Hash &key)
@@ -141,7 +141,7 @@ bool CClientUDPSocket::SendNatKeyFrame(
 	std::copy_n(thePrefs::GetUserHash().GetHash(), userHash.size(), userHash.begin());
 	const auto payload = NatKeyFrame::BuildPayload(userHash);
 	packet->CopyToDataBuffer(0, payload.data(), static_cast<unsigned int>(payload.size()));
-	return TrySendObfuscatedPacket(packet, peer, port, key.data());
+	return TrySendObfuscatedPacket(packet, peer, port, key.data(), true);
 }
 
 namespace
@@ -478,7 +478,7 @@ bool CClientUDPSocket::SendQuicCapsRequest(const std::array<uint8_t, 16> &peer,
 {
 	wxASSERT(wxIsMainThread());
 	const auto zero = std::array<uint8_t, 16>{};
-	if (peer == zero || !PeerAddressing::CanDialQuic(address, udpPort, CanKeyClientUdp(address)) || !Ok())
+	if (peer == zero || !PeerAddressing::CanDialQuic(address, udpPort, CanKeyNatTUdp(address)) || !Ok())
 		return false;
 	const auto frame = QuicNatt::EncodeEaqcFrame(
 		QuicLocalCapabilityOptions(), QuicLocalIdentityFromUserHash(), peer, fileHash);
@@ -597,7 +597,7 @@ bool CClientUDPSocket::TryQuicDial(const std::array<uint8_t, 16> &peer,
 	// come. An IPv4 peer keeps the order it always had: the capability answer first, the usability
 	// check at the dial.
 	if (address.Unmapped().IsIPv6() &&
-		!PeerAddressing::CanDialQuic(address, udpPort, CanKeyClientUdp(address))) {
+		!PeerAddressing::CanDialQuic(address, udpPort, CanKeyNatTUdp(address))) {
 		return false;
 	}
 	const auto result = m_capabilityCache.Lookup(peer, now);
@@ -616,7 +616,7 @@ bool CClientUDPSocket::TryQuicDial(const std::array<uint8_t, 16> &peer,
 		return false;
 	}
 	if (result.state != QuicCapabilityState::Compatible ||
-		!PeerAddressing::CanDialQuic(address, udpPort, CanKeyClientUdp(address)) || !Ok())
+		!PeerAddressing::CanDialQuic(address, udpPort, CanKeyNatTUdp(address)) || !Ok())
 		return false;
 	m_keyFrames.NoteDialled(address, udpPort, peer, now);
 	if (m_quic.Dial(address, udpPort, peer, now, owner))
@@ -639,8 +639,7 @@ CQuicCapsHoldoffs<CClientRef>::SCallbacks CClientUDPSocket::QuicCapsHoldoffCallb
 		},
 		[this](const Target &target, CClientRef &owner, uint64_t nowMs) {
 			const CNetworkAddress address = target.ip.ToNetworkAddress();
-			return PeerAddressing::CanDialQuic(
-				       address, target.udpPort, CanKeyClientUdp(address)) &&
+			return PeerAddressing::CanDialQuic(address, target.udpPort, CanKeyNatTUdp(address)) &&
 			       Ok() &&
 			       m_quic.Dial(
 				       address, target.udpPort, target.peer, nowMs, owner.GetClientChecked());
@@ -1588,7 +1587,8 @@ bool CClientUDPSocket::SendNatTPacket(CPacket *packet,
 		address,
 		port,
 		keyed ? cryptHash->data() : nullptr,
-		thePrefs::IsClientCryptLayerRequired());
+		thePrefs::IsClientCryptLayerRequired(),
+		true);
 }
 
 void CClientUDPSocket::SendHolePunch(

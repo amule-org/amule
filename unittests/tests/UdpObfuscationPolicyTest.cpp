@@ -247,6 +247,26 @@ TEST(UdpObfuscationPolicy, AnIPv6DatagramNotAskedToEncryptIsPlainUnlessRequired)
 	ASSERT_TRUE(Is(DecideUdpSendPlanIPv6(false, true, own).form, EUdpSendForm::Drop));
 }
 
+TEST(UdpObfuscationPolicy, ANatTDatagramWithNothingAdvertisedIsKeyedAndPinnedOnTheChosenIPv6)
+{
+	const CNetworkAddress chosen = GlobalIPv6();
+	const CNetworkAddress source = PeerAddressing::NatTSourceIPv6(CNetworkAddress::Absent(), chosen);
+	for (const bool required : { false, true }) {
+		const UdpSendPlan plan = DecideUdpSendPlanIPv6(true, required, source);
+		ASSERT_TRUE(Is(plan.form, EUdpSendForm::Obfuscated));
+		ASSERT_TRUE(plan.keyAddress == chosen);
+		ASSERT_TRUE(plan.pinnedSource == chosen);
+	}
+	// Nothing advertised and nothing chosen: "require" drops it, as for any unkeyable datagram.
+	const CNetworkAddress none =
+		PeerAddressing::NatTSourceIPv6(CNetworkAddress::Absent(), CNetworkAddress::Absent());
+	ASSERT_TRUE(Is(DecideUdpSendPlanIPv6(true, true, none).form, EUdpSendForm::Drop));
+	// An ordinary datagram is fed the advertised one alone, so it stays plain and unpinned.
+	const UdpSendPlan ordinary = DecideUdpSendPlanIPv6(true, false, CNetworkAddress::Absent());
+	ASSERT_TRUE(Is(ordinary.form, EUdpSendForm::Plain));
+	ASSERT_TRUE(ordinary.pinnedSource.IsAbsent());
+}
+
 TEST(UdpObfuscationPolicy, TheIPv6FormNeverTakesTheKadExemptionOfTheIPv4Form)
 {
 	// DecideUdpSendForm() obfuscates a Kad packet with no key IP; an IPv6 packet is never Kad.

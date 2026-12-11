@@ -1200,6 +1200,25 @@ TEST(LibSocketTransport, UdpSocketAsksForMoreReceiveBufferThanTheSystemDefault)
 }
 
 #ifdef ENABLE_IPV6
+TEST(LibSocketTransport, TheChosenLocalIPv6SnapshotIsIndependentOfTheAdvertisedOne)
+{
+	const CNetworkAddress advertised = CNetworkAddress::FromString("2001:4860::1");
+	const CNetworkAddress chosen = CNetworkAddress::FromString("2001:4860::2");
+	SetSocketAdvertisedIPv6(CNetworkAddress::Absent());
+	SetSocketLocalIPv6(CNetworkAddress::Absent());
+	ASSERT_TRUE(GetSocketLocalIPv6().IsAbsent());
+	SetSocketLocalIPv6(chosen);
+	ASSERT_TRUE(GetSocketLocalIPv6() == chosen);
+	ASSERT_TRUE(GetSocketAdvertisedIPv6().IsAbsent());
+	SetSocketAdvertisedIPv6(advertised);
+	ASSERT_TRUE(GetSocketLocalIPv6() == chosen);
+	ASSERT_TRUE(GetSocketAdvertisedIPv6() == advertised);
+	SetSocketLocalIPv6(CNetworkAddress::Absent());
+	ASSERT_TRUE(GetSocketLocalIPv6().IsAbsent());
+	ASSERT_TRUE(GetSocketAdvertisedIPv6() == advertised);
+	SetSocketAdvertisedIPv6(CNetworkAddress::Absent());
+}
+
 // Drives the socket class itself, not just the plan: AddressFamilyPolicyTest hand-builds the
 // mapped endpoint, so a regression in CreateSocket() or DispatchSendTo() would stay green on
 // Linux, which accepts the raw form. This test sends through the class and reads the reply.

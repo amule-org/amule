@@ -2000,6 +2000,10 @@ bool CamuleApp::RebindP2PSockets(bool tcpPortChanged, bool udpPortChanged, uint1
 		}
 	}
 #endif
+#ifdef ENABLE_IPV6
+	// The listener may have changed between the IPv6 wildcard and a concrete bind.
+	SetSocketLocalIPv6(SelectedLocalIPv6().value_or(CNetworkAddress::Absent()));
+#endif
 	// Moves the pinhole to the port we now listen on, whichever protocol owns it.
 	RequestIPv6Pinholes();
 
@@ -2037,6 +2041,10 @@ void RefreshLocalPublicIPv6Addresses()
 		IPv6ReachabilityProof().Clear();
 	}
 	s_advertisedIPv6Choice = choice;
+	// The send path reads the snapshot, not the static written here.
+	if (theApp) {
+		SetSocketLocalIPv6(SelectedLocalIPv6().value_or(CNetworkAddress::Absent()));
+	}
 	// The pinhole names the address: move it now, before a server probes the new one.
 	if (changed && theApp) {
 		theApp->RequestIPv6Pinholes();
@@ -2111,6 +2119,9 @@ std::optional<CNetworkAddress> AdvertisedIPv6ForPeers()
 		}
 	}
 
+	// Every call, not only on a change of the advertised address: the chosen one moves with the
+	// interface choice and the listener, which this function is called after.
+	SetSocketLocalIPv6(SelectedLocalIPv6().value_or(CNetworkAddress::Absent()));
 	const std::optional<CNetworkAddress> advertised = DecideAdvertisedIPv6(facts);
 	if (ShouldRepublishKadSources(s_lastKadPublishedIPv6, facts)) {
 		if (theApp->sharedfiles) {

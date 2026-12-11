@@ -108,6 +108,12 @@ public:
 	 * IPv4 or zero).
 	 */
 	bool CanKeyClientUdp(const CNetworkAddress &peer);
+	/**
+	 * The same for a NAT-T datagram. IPv4: as CanKeyClientUdp(). IPv6: PeerAddressing::NatTSourceIPv6()
+	 * of our advertised IPv6 and the chosen local one can carry a key, so a host that advertises none
+	 * can still key and pin on the address it chose.
+	 */
+	bool CanKeyNatTUdp(const CNetworkAddress &peer);
 
 	/**
 	 * Queues a packet for sending, taking ownership of it.
@@ -164,26 +170,32 @@ public:
 	/**
 	 * The same for a destination of either family. An IPv6 one is keyed over our advertised IPv6
 	 * (CanKeyClientUdp()): with none, @a requireObfuscation drops it and otherwise it goes plain.
+	 * A @a natT datagram is keyed and pinned over PeerAddressing::NatTSourceIPv6() instead
+	 * (CanKeyNatTUdp()); only the NAT-T senders set it.
 	 */
 	bool TrySendClientPacket(CPacket *packet,
 		const CNetworkAddress &address,
 		uint16 port,
 		const uint8 *targetClientHash,
-		bool requireObfuscation);
+		bool requireObfuscation,
+		bool natT = false);
 	//! A client packet that must never leave plain.
 	bool TrySendObfuscatedPacket(CPacket *packet, uint32 IP, uint16 port, const uint8 *targetClientHash)
 	{
 		return TrySendClientPacket(packet, IP, port, targetClientHash, true);
 	}
-	bool TrySendObfuscatedPacket(
-		CPacket *packet, const CNetworkAddress &address, uint16 port, const uint8 *targetClientHash)
+	bool TrySendObfuscatedPacket(CPacket *packet,
+		const CNetworkAddress &address,
+		uint16 port,
+		const uint8 *targetClientHash,
+		bool natT = false)
 	{
-		return TrySendClientPacket(packet, address, port, targetClientHash, true);
+		return TrySendClientPacket(packet, address, port, targetClientHash, true, natT);
 	}
 	/**
-	 * Queues a uTP or QUIC datagram, taking ownership either way. Its stream bytes were charged to
-	 * the upload throttler when the client socket wrote them, so sending it charges nothing again.
-	 * False, and dropped, when @a requireObfuscation holds and it has no key.
+	 * Queues a uTP or QUIC datagram (a NAT-T datagram), taking ownership either way. Its stream bytes
+	 * were charged to the upload throttler when the client socket wrote them, so sending it charges
+	 * nothing again. False, and dropped, when @a requireObfuscation holds and it has no key.
 	 */
 	bool TrySendTransportPacket(CPacket *packet,
 		uint32 IP,
@@ -292,7 +304,8 @@ private:
 		bool bKad,
 		uint32 nReceiverVerifyKey,
 		bool bRequireEncrypt,
-		bool bChargedToStream);
+		bool bChargedToStream,
+		bool natT = false);
 
 	/**
 	 * Destroys the current socket, if any.
@@ -333,6 +346,8 @@ private:
 		bool bRequireEncrypt;
 		//! A transport datagram whose stream bytes the throttler already charged.
 		bool bChargedToStream;
+		//! A NAT-T datagram: to an IPv6 peer it is keyed and pinned over NatTSourceIPv6().
+		bool natT = false;
 		//! Is it a kad packet?
 		bool bKad;
 		// The verification key for RC4 encryption.
