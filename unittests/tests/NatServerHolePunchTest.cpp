@@ -2491,3 +2491,145 @@ TEST(NatServerHolePunch, AServerLoginEndsTheServerSchedulesButNotTheKadBuddys)
 	ASSERT_EQUALS((std::size_t)70, TakeDue(schedules, 10'000).size());
 	ASSERT_EQUALS((std::size_t)0, schedules.Size());
 }
+
+namespace
+{
+CNetworkAddress Ipv6(std::uint8_t first, std::uint8_t second)
+{
+	std::array<std::uint8_t, 16> bytes{};
+	bytes[0] = first;
+	bytes[1] = second;
+	bytes[15] = 1;
+	return CNetworkAddress::FromIPv6Bytes(bytes.data());
+}
+
+// A 0x61 whose IPv4 is @a ipv4 and whose IPv6 endpoint is @a ipv6 on @a port6, built by hand so
+// the plan is tested apart from the parser (which already drops a non-global address).
+Info InfoWith(const IPv4 &ipv4, std::optional<CNetworkAddress> ipv6, std::uint16_t port6)
+{
+	Info info{};
+	info.peerIP = ipv4;
+	info.tcpPort = 4'662;
+	info.udpPort = 4'672;
+	info.peerIPv6 = ipv6;
+	info.peerUdpPort6 = port6;
+	return info;
+}
+
+const IPv4 kNoIPv4{};
+const IPv4 kSomeIPv4{ { 192, 0, 2, 1 } };
+} // namespace
+
+TEST(NatServerHolePunch, AnIPv4OnlyInfoPlansNoIPv6Endpoint)
+{
+	const InfoEndpoints plan = PlanInfoEndpoints(InfoWith(kSomeIPv4, std::nullopt, 0), true);
+	ASSERT_TRUE(plan.ipv4);
+	ASSERT_FALSE(plan.ipv6.has_value());
+}
+
+TEST(NatServerHolePunch, AGlobalIPv6WithoutIPv4IsRegisteredOnItsOwnPort)
+{
+	const CNetworkAddress peer6 = Ipv6(0x2a, 0x00);
+	const InfoEndpoints plan = PlanInfoEndpoints(InfoWith(kNoIPv4, peer6, 5'555), true);
+	ASSERT_FALSE(plan.ipv4);
+	ASSERT_TRUE(plan.ipv6.has_value());
+	ASSERT_TRUE(*plan.ipv6 == peer6);
+	// The IPv6 port, not the IPv4 one (4672).
+	ASSERT_EQUALS((std::uint16_t)5'555, plan.udpPort6);
+}
+
+TEST(NatServerHolePunch, AnIPv6OnlyInfoPlansNothingWhenTheBuildCannotExpectIPv6)
+{
+	const InfoEndpoints plan = PlanInfoEndpoints(InfoWith(kNoIPv4, Ipv6(0x2a, 0x00), 5'555), false);
+	ASSERT_FALSE(plan.ipv4);
+	ASSERT_FALSE(plan.ipv6.has_value());
+}
+
+TEST(NatServerHolePunch, ADualInfoKeepsBothEndpoints)
+{
+	const InfoEndpoints plan = PlanInfoEndpoints(InfoWith(kSomeIPv4, Ipv6(0x2a, 0x00), 5'555), true);
+	ASSERT_TRUE(plan.ipv4);
+	ASSERT_TRUE(plan.ipv6.has_value());
+	// Where the build cannot expect an IPv6 the same frame is the IPv4 one.
+	const InfoEndpoints v4 = PlanInfoEndpoints(InfoWith(kSomeIPv4, Ipv6(0x2a, 0x00), 5'555), false);
+	ASSERT_TRUE(v4.ipv4);
+	ASSERT_FALSE(v4.ipv6.has_value());
+}
+
+TEST(NatServerHolePunch, ANonGlobalIPv6IsNeverRegistered)
+{
+	const std::array<std::uint8_t, 16> zeros{};
+	const CNetworkAddress unspecified = CNetworkAddress::FromIPv6Bytes(zeros.data());
+	// Link-local, unique-local, loopback (::1) and the unspecified address (::).
+	for (const CNetworkAddress &peer6 :
+		{ Ipv6(0xfe, 0x80), Ipv6(0xfd, 0x00), Ipv6(0x00, 0x00), unspecified }) {
+		const InfoEndpoints plan = PlanInfoEndpoints(InfoWith(kNoIPv4, peer6, 5'555), true);
+		ASSERT_FALSE(plan.ipv4);
+		ASSERT_FALSE(plan.ipv6.has_value());
+	}
+}
+
+TEST(NatServerHolePunch, AnIPv6WithoutAPortIsNeverRegistered)
+{
+	const InfoEndpoints plan = PlanInfoEndpoints(InfoWith(kNoIPv4, Ipv6(0x2a, 0x00), 0), true);
+	ASSERT_FALSE(plan.ipv4);
+	ASSERT_FALSE(plan.ipv6.has_value());
+}
+
+TEST(NatServerHolePunch, AnInfoWithNeitherEndpointIsUnusable)
+{
+	const InfoEndpoints plan = PlanInfoEndpoints(InfoWith(kNoIPv4, std::nullopt, 0), true);
+	ASSERT_FALSE(plan.ipv4);
+	ASSERT_FALSE(plan.ipv6.has_value());
+}
+
+TEST(NatServerHolePunch, AParsed54ByteInfoWithZeroIPv4PlansTheIPv6)
+{
+	std::array<std::uint8_t, 54> frame{};
+	frame[4] = 0x36; // tcp port 4662
+	frame[5] = 0x12;
+	frame[6] = 0x40; // udp port 4672
+	frame[7] = 0x12;
+	frame[36] = 0x2a; // 2a00::1
+	frame[51] = 0x01;
+	frame[52] = 0x57; // udp6 port 5463
+	frame[53] = 0x15;
+	const auto info = ParseInfo(frame.data(), frame.size());
+	ASSERT_TRUE(info.has_value());
+	const InfoEndpoints plan = PlanInfoEndpoints(*info, true);
+	ASSERT_FALSE(plan.ipv4);
+	ASSERT_TRUE(plan.ipv6.has_value());
+	ASSERT_EQUALS((std::uint16_t)5'463, plan.udpPort6);
+}
+
+TEST(NatServerHolePunch, AnIPv6OnlyPairWithZeroIPv4AddressAndPortsPlansTheIPv6)
+{
+	Info info = InfoWith(kNoIPv4, Ipv6(0x2a, 0x00), 5'555);
+	info.udpPort = 0;
+	info.tcpPort = 0;
+	const InfoEndpoints plan = PlanInfoEndpoints(info, true);
+	ASSERT_FALSE(plan.ipv4);
+	ASSERT_TRUE(plan.ipv6.has_value());
+}
+
+TEST(NatServerHolePunch, AnIPv4WithAZeroPortIsNoIPv4EndpointButTheIPv6Stays)
+{
+	Info noUdp = InfoWith(kSomeIPv4, Ipv6(0x2a, 0x00), 5'555);
+	noUdp.udpPort = 0;
+	ASSERT_FALSE(PlanInfoEndpoints(noUdp, true).ipv4);
+	ASSERT_TRUE(PlanInfoEndpoints(noUdp, true).ipv6.has_value());
+	Info noTcp = InfoWith(kSomeIPv4, Ipv6(0x2a, 0x00), 5'555);
+	noTcp.tcpPort = 0;
+	ASSERT_FALSE(PlanInfoEndpoints(noTcp, true).ipv4);
+	ASSERT_TRUE(PlanInfoEndpoints(noTcp, true).ipv6.has_value());
+}
+
+TEST(NatServerHolePunch, ZeroPortsWithoutAnIPv6AreUnusable)
+{
+	Info info = InfoWith(kSomeIPv4, std::nullopt, 0);
+	info.udpPort = 0;
+	info.tcpPort = 0;
+	const InfoEndpoints plan = PlanInfoEndpoints(info, true);
+	ASSERT_FALSE(plan.ipv4);
+	ASSERT_FALSE(plan.ipv6.has_value());
+}

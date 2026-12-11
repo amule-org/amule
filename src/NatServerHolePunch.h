@@ -76,10 +76,35 @@ struct Info
 	std::optional<IPv4> ownUdpIP;
 	std::uint16_t ownUdpPort = 0;
 	// The peer's IPv6 endpoint, only in a frame of 54 bytes, and only a global unicast address with
-	// a nonzero port. Parsed, not used yet. An all-zero peerIP then means the IPv6 is the only one.
+	// a nonzero port (see PlanInfoEndpoints). An all-zero peerIP then means the IPv6 is the only one.
 	std::optional<CNetworkAddress> peerIPv6;
 	std::uint16_t peerUdpPort6 = 0;
 };
+
+// Which of a 0x61's endpoints we act on. The IPv4 one is acted on as always; the IPv6 one only
+// registers the expected peer (ExpectNatTPeer) so its NAT-T datagram is recognised. No punch is
+// sent to it yet. Decided per frame from the frame alone: a repeat that omits the IPv6 plans none.
+struct InfoEndpoints
+{
+	bool ipv4 = false;
+	std::optional<CNetworkAddress> ipv6;
+	std::uint16_t udpPort6 = 0;
+};
+
+// @a canExpectIPv6: the build has IPv6 and QUIC (ENABLE_IPV6, AMULE_QUIC_TRANSPORT), the only one
+// where ExpectNatTPeer() registers a native IPv6; without it the IPv6 field is ignored.
+inline InfoEndpoints PlanInfoEndpoints(const Info &info, bool canExpectIPv6)
+{
+	InfoEndpoints plan;
+	// An IPv4 with a zero port is not an endpoint: the server writes zero ports for an IPv6-only pair.
+	plan.ipv4 = info.peerIP != IPv4{} && info.udpPort != 0 && info.tcpPort != 0;
+	if (canExpectIPv6 && info.peerIPv6.has_value() && info.peerUdpPort6 != 0 &&
+		PeerAddressing::CanKeyEd2kUdpOnIPv6(*info.peerIPv6)) {
+		plan.ipv6 = info.peerIPv6;
+		plan.udpPort6 = info.peerUdpPort6;
+	}
+	return plan;
+}
 
 struct Failure
 {
