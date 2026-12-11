@@ -2696,6 +2696,10 @@ msgid "Version check is not available on this daemon."
 msgstr ""
 
 #: src/ExternalConn.cpp
+msgid "Use GET_UPDATE for incremental detail."
+msgstr ""
+
+#: src/ExternalConn.cpp
 msgid "GET_UPDATE requires incremental detail."
 msgstr ""
 

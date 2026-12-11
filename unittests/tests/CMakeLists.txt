@@ -4182,9 +4182,9 @@ foreach (ec_wire_test IN ITEMS
 	DownloadDisplayRatesIntegrationTest
 	DownloadLimitHelloIntegrationTest
 	DownloadPathIndexIntegrationTest
-	ECGetUpdateDetailIntegrationTest
 	ECAeadTagTypeIntegrationTest
 	ECDisconnectIntegrationTest
+	ECGetUpdateDetailIntegrationTest
 	ECSRPApiIntegrationTest
 	ECSRPIntegrationTest
 	ED2KLinkIntegrationTest
