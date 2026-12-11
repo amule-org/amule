@@ -1586,14 +1586,11 @@ namespace
 // Each broken reask rule, with how often and the first case that broke it.
 using BrokenRules = std::map<std::string, std::pair<int, wxString>>;
 
-void CheckReaskRules(const UdpReaskFacts &facts,
-	bool hasBuddy,
-	const std::function<wxString()> &describe,
-	BrokenRules &broken)
+void CheckReaskRules(
+	const UdpReaskFacts &facts, const std::function<wxString()> &describe, BrokenRules &broken)
 {
 	const UdpReaskPlan plan = PlanUdpReask(facts);
-	const bool buddy =
-		ReasksThroughBuddy(plan, hasBuddy && MayReaskThroughBuddy(facts.connect, facts.alias));
+	const bool buddy = plan.route == EReaskRoute::Buddy;
 	const auto rule = [&](bool kept, const char *name) {
 		if (!kept && broken[name].first++ == 0) {
 			broken[name].second = describe();
@@ -1638,6 +1635,13 @@ void CheckReaskRules(const UdpReaskFacts &facts,
 						     facts.lowId || facts.hello.overIPv6,
 						     facts.haveLocalIPv6)),
 		"family choice: exactly when not firewalled and HasReaskFamilyChoice()");
+	rule((plan.route == EReaskRoute::Direct) == plan.direct,
+		"route: direct exactly when the plan is direct");
+	rule((plan.route == EReaskRoute::Skip) ==
+			SkipsStaleReask(
+				plan, facts.hasBuddy && MayReaskThroughBuddy(facts.connect, facts.alias)),
+		"route: skipped exactly when SkipsStaleReask()");
+	rule(!buddy || facts.hasBuddy, "buddy: only with a buddy");
 	rule(!buddy || !IsStaleReaskSource(facts.hello, false, facts.ownIPv4),
 		"no buddy reask from a stale IPv4");
 	rule(!buddy || (!IsIndexable(facts.alias) && !facts.connect.Unmapped().IsIPv6()),
@@ -1692,6 +1696,7 @@ TEST(PeerAddressing, EveryReaskPlanKeepsTheReaskRules)
 		facts.haveLocalIPv6 = (bits & 2) != 0;
 		facts.preferIPv4 = (bits & 4) != 0;
 		facts.firewalled = (bits & 8) != 0;
+		facts.hasBuddy = (bits & 16) != 0;
 		facts.canReaskDirect = (bits & 32) != 0;
 		const auto describe = [&] {
 			return wxString::Format(
@@ -1703,7 +1708,7 @@ TEST(PeerAddressing, EveryReaskPlanKeepsTheReaskRules)
 				helloIndex,
 				bits);
 		};
-		CheckReaskRules(facts, (bits & 16) != 0, describe, broken);
+		CheckReaskRules(facts, describe, broken);
 	}
 	wxString report;
 	for (const auto &entry : broken) {

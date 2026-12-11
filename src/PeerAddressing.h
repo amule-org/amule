@@ -796,7 +796,7 @@ enum class EReaskRoute
 	Skip,
 };
 
-/** A UDP reask to the source itself, or none (@p direct false): the buddy reask or TCP ask follows. */
+/** Where a reask goes (@p route), and the direct reask that PlanDirectUdpReask() plans. */
 struct UdpReaskPlan
 {
 	EReaskRoute route = EReaskRoute::None;

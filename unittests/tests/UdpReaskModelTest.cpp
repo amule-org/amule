@@ -314,16 +314,15 @@ TEST(UdpReaskModel, NoReaskLeavesFromAnAddressTheUploaderCannotKnow)
 		facts.advertised = w.d.Advertised();
 		facts.ownIPv4 = w.d.IPv4();
 		facts.hello = w.dHello;
+		facts.hasBuddy = w.u.lowId && setup.buddy;
 		const UdpReaskPlan plan = PlanUdpReask(facts);
-		const bool throughBuddy =
-			w.u.lowId && setup.buddy && MayReaskThroughBuddy(facts.connect, facts.alias);
-		const bool buddy = ReasksThroughBuddy(plan, throughBuddy);
+		const bool buddy = plan.route == EReaskRoute::Buddy;
 		++states;
 
 		CNetworkAddress source;
 		const char *route = nullptr;
 		const char *broken = nullptr;
-		if (SkipsStaleReask(plan, throughBuddy)) {
+		if (plan.route == EReaskRoute::Skip) {
 			// Our address in the last hello's family now, which U must not know us by.
 			const CNetworkAddress now = w.dHello.overIPv6 ? w.d.Advertised() : w.d.IPv4();
 			if (!MatchUdpSource(now, w.uKnowsD->user, w.uKnowsD->alias).IsPresent()) {
@@ -332,7 +331,7 @@ TEST(UdpReaskModel, NoReaskLeavesFromAnAddressTheUploaderCannotKnow)
 			source = now;
 			route = "skipped as stale";
 			broken = "skipped, though U knows our address";
-		} else if (plan.direct) {
+		} else if (plan.route == EReaskRoute::Direct) {
 			if (!w.u.Owns(plan.target)) {
 				return; // lost on the way: no answer, the TCP ask follows
 			}

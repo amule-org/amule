@@ -55,7 +55,7 @@
 #include "GuiEvents.h"        // Needed for Notify_*
 #include "UploadQueue.h"      // Needed for CUploadQueue
 #include "NetworkFunctions.h" // Needed for AddressWithPort
-#include "PeerAddressing.h"   // Needed for PlanUdpReask, ReasksThroughBuddy
+#include "PeerAddressing.h"   // Needed for PlanUdpReask, AfterReask, OnTcpAsk
 #include "LibSocket.h"        // Needed for GetSocketAdvertisedIPv6
 #ifdef ENABLE_IPV6
 #include "AdvertisedIPv6.h" // Needed for SelectedLocalIPv6
