@@ -1380,11 +1380,8 @@ TEST(PeerAddressing, AFirewalledReaskGoesToTheSourcesIPv6Only)
 	ASSERT_TRUE(plan.direct);
 	ASSERT_TRUE(plan.target == facts.alias);
 	ASSERT_TRUE(plan.toAlias);
-	// Without a buddy, no switch after a miss: the IPv4 is closed to us.
+	// No switch to the IPv4 after a miss: it is closed to us.
 	ASSERT_FALSE(plan.hadFamilyChoice);
-
-	facts.preferIPv4 = true;
-	ASSERT_TRUE(PlanUdpReask(facts).target == facts.alias);
 
 	// A HighID with an alias too.
 	facts.lowId = false;
@@ -1418,34 +1415,19 @@ TEST(PeerAddressing, AFirewalledReaskGoesToTheSourcesIPv6Only)
 	ASSERT_FALSE(plan.toAlias);
 }
 
-TEST(PeerAddressing, AFirewalledReaskTakesTheIPv6AndTheBuddyInTurn)
+TEST(PeerAddressing, AFirewalledLowIDIsReaskedAtItsIPv6AlsoAfterAMiss)
 {
+	// Never through its buddy, which the caller tries only when the plan is not direct.
 	UdpReaskFacts facts = FirewalledReaskFacts();
-	facts.hasBuddy = true;
 	UdpReaskPlan plan = PlanUdpReask(facts);
 	ASSERT_TRUE(plan.direct);
 	ASSERT_TRUE(plan.target == facts.alias);
-	ASSERT_TRUE(plan.toAlias);
-	ASSERT_TRUE(plan.hadFamilyChoice);
+	ASSERT_FALSE(plan.hadFamilyChoice);
 
-	// After a miss at the IPv6, the buddy reask, and a miss there brings the IPv6 back.
 	facts.preferIPv4 = true;
 	plan = PlanUdpReask(facts);
-	ASSERT_FALSE(plan.direct);
-	ASSERT_TRUE(plan.target.IsAbsent());
-	ASSERT_FALSE(plan.toAlias);
-	ASSERT_TRUE(plan.hadFamilyChoice);
-
-	// With no IPv6 to reask, the buddy alone, so a miss switches nothing.
-	facts.alias = CNetworkAddress::Absent();
-	plan = PlanUdpReask(facts);
-	ASSERT_FALSE(plan.direct);
-	ASSERT_FALSE(plan.hadFamilyChoice);
-	facts.preferIPv4 = false;
-	facts.alias = CNetworkAddress::FromString("2001:4860::7");
-	facts.advertised = CNetworkAddress::Absent();
-	plan = PlanUdpReask(facts);
-	ASSERT_FALSE(plan.direct);
+	ASSERT_TRUE(plan.direct);
+	ASSERT_TRUE(plan.target == facts.alias);
 	ASSERT_FALSE(plan.hadFamilyChoice);
 }
 

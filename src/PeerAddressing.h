@@ -729,11 +729,8 @@ struct UdpReaskFacts
 	CNetworkAddress connect;
 	CNetworkAddress alias;
 	bool lowId = false;
-	//! A LowID source with a valid Kad buddy, which takes OP_REASKCALLBACKUDP for it.
-	bool hasBuddy = false;
 	bool haveLocalIPv6 = false;
-	//! The last reask with a family choice went unanswered over IPv6: the next goes over IPv4,
-	//! directly or, while we are firewalled, through the buddy.
+	//! The last reask with a family choice went unanswered at the alias.
 	bool preferIPv4 = false;
 	//! CamuleApp::IsFirewalled(): LowID on the server, and Kad firewalled or off.
 	bool firewalled = false;
@@ -746,7 +743,7 @@ struct UdpReaskPlan
 {
 	bool direct = false;
 	CNetworkAddress target;
-	//! An unanswered reask switches between IPv4 (or the buddy, while firewalled) and IPv6.
+	//! HasReaskFamilyChoice(): an unanswered reask switches the family.
 	bool hadFamilyChoice = false;
 	bool toAlias = false;
 };
@@ -756,7 +753,8 @@ struct UdpReaskPlan
  * the uploader may not tell our reask from another user's at our address, since it reads the
  * port only among several clients there. Our advertised IPv6 is ours alone, and the reask opens
  * our firewall for the answer, so the source's IPv6 (its alias, else its identity) is still reasked.
- * Its buddy is the other family: aMule 3.2.0 and a pinhole for TCP alone take no UDP over IPv6.
+ * Not through its buddy: the source matches a relayed reask by the IPv4 the buddy saw us at, and
+ * it knows us by the IPv6 our TCP came from.
  */
 inline UdpReaskPlan PlanUdpReask(const UdpReaskFacts &facts)
 {
@@ -777,11 +775,6 @@ inline UdpReaskPlan PlanUdpReask(const UdpReaskFacts &facts)
 		plan.toAlias = true;
 	} else if (CanKeyEd2kUdpOnIPv6(facts.connect.Unmapped())) {
 		plan.target = facts.connect.Unmapped();
-	}
-	plan.hadFamilyChoice = plan.target.IsPresent() && facts.hasBuddy;
-	if (plan.hadFamilyChoice && facts.preferIPv4) {
-		plan.target = CNetworkAddress::Absent();
-		plan.toAlias = false;
 	}
 	plan.direct = plan.target.IsPresent();
 	return plan;
