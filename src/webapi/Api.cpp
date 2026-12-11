@@ -2502,6 +2502,13 @@ void WriteDownloadObject(
 	w.ValueBool(f.download.priority_auto);
 	w.Key("category_index");
 	w.ValueInt(static_cast<int64_t>(f.download.category));
+	// On the list, not detail-only: "when did data last arrive" is the column a stalled-download
+	// view sorts by, and reading it one detail call per file is what a list is there to avoid.
+	// 0 is "the daemon did not say", not a 1970 date, so it goes out as null.
+	WriteIntOrNull(w,
+		"last_received_at",
+		f.download.last_received_at != 0,
+		static_cast<std::int64_t>(f.download.last_received_at));
 	w.Key("sources");
 	w.BeginObject();
 	w.Key("total");
@@ -2563,12 +2570,6 @@ void WriteDownloadObject(
 			"last_seen_complete_at",
 			f.download.last_seen_complete_at != 0,
 			static_cast<std::int64_t>(f.download.last_seen_complete_at));
-		// Same rule: 0 is "no byte has arrived yet", not a 1970 date. It is only
-		// set when amuled ships the tag.
-		WriteIntOrNull(w,
-			"last_received_at",
-			f.download.last_received_at != 0,
-			static_cast<std::int64_t>(f.download.last_received_at));
 		w.Key("active_seconds");
 		w.ValueInt(static_cast<int64_t>(f.download.active_seconds));
 		w.Key("available_part_count");
@@ -3930,6 +3931,8 @@ CHttpServer::Response CApiDispatcher::HandleDownloads(const CHttpServer::Request
 			} },
 		{ "category_index", SORT_BY(download.category) },
 		{ "sources.total", SORT_BY(download.sources_total) },
+		// A download the daemon gave no stamp for reads null and sorts as the oldest.
+		{ "last_received_at", SORT_BY(download.last_received_at) },
 	};
 	if (auto r = RequireSnapshot(m_state))
 		return *r;
