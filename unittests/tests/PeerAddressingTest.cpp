@@ -1586,14 +1586,11 @@ namespace
 // Each broken reask rule, with how often and the first case that broke it.
 using BrokenRules = std::map<std::string, std::pair<int, wxString>>;
 
-void CheckReaskRules(const UdpReaskFacts &facts,
-	bool hasBuddy,
-	const std::function<wxString()> &describe,
-	BrokenRules &broken)
+void CheckReaskRules(
+	const UdpReaskFacts &facts, const std::function<wxString()> &describe, BrokenRules &broken)
 {
 	const UdpReaskPlan plan = PlanUdpReask(facts);
-	const bool buddy =
-		ReasksThroughBuddy(plan, hasBuddy && MayReaskThroughBuddy(facts.connect, facts.alias));
+	const bool buddy = plan.route == EReaskRoute::Buddy;
 	const auto rule = [&](bool kept, const char *name) {
 		if (!kept && broken[name].first++ == 0) {
 			broken[name].second = describe();
@@ -1638,6 +1635,16 @@ void CheckReaskRules(const UdpReaskFacts &facts,
 						     facts.lowId || facts.hello.overIPv6,
 						     facts.haveLocalIPv6)),
 		"family choice: exactly when not firewalled and HasReaskFamilyChoice()");
+	rule((plan.route == EReaskRoute::Direct) == plan.direct,
+		"route: direct exactly when the plan is direct");
+	rule((plan.route == EReaskRoute::Skip) ==
+			SkipsStaleReask(
+				plan, facts.hasBuddy && MayReaskThroughBuddy(facts.connect, facts.alias)),
+		"route: skipped exactly when SkipsStaleReask()");
+	rule(!buddy || facts.hasBuddy, "buddy: only with a buddy");
+	rule(plan.route != EReaskRoute::None ||
+			!(facts.hasBuddy && MayReaskThroughBuddy(facts.connect, facts.alias)),
+		"buddy: a buddy that may take the reask leaves no plan without a route");
 	rule(!buddy || !IsStaleReaskSource(facts.hello, false, facts.ownIPv4),
 		"no buddy reask from a stale IPv4");
 	rule(!buddy || (!IsIndexable(facts.alias) && !facts.connect.Unmapped().IsIPv6()),
@@ -1692,6 +1699,7 @@ TEST(PeerAddressing, EveryReaskPlanKeepsTheReaskRules)
 		facts.haveLocalIPv6 = (bits & 2) != 0;
 		facts.preferIPv4 = (bits & 4) != 0;
 		facts.firewalled = (bits & 8) != 0;
+		facts.hasBuddy = (bits & 16) != 0;
 		facts.canReaskDirect = (bits & 32) != 0;
 		const auto describe = [&] {
 			return wxString::Format(
@@ -1703,7 +1711,7 @@ TEST(PeerAddressing, EveryReaskPlanKeepsTheReaskRules)
 				helloIndex,
 				bits);
 		};
-		CheckReaskRules(facts, (bits & 16) != 0, describe, broken);
+		CheckReaskRules(facts, describe, broken);
 	}
 	wxString report;
 	for (const auto &entry : broken) {
@@ -1725,6 +1733,120 @@ TEST(PeerAddressing, AFirewalledReaskNeedsAnAdvertisedGlobalIPv6)
 	facts.haveLocalIPv6 = true;
 	facts.connect = CNetworkAddress::FromString("2001:4860::8");
 	ASSERT_FALSE(PlanUdpReask(facts).direct);
+}
+
+TEST(PeerAddressing, TheReaskRouteIsDirectThroughTheBuddySkippedOrNone)
+{
+	const auto old4 = CNetworkAddress::FromString("192.0.2.1");
+	UdpReaskFacts facts;
+	facts.connect = CNetworkAddress::FromString("203.0.113.7");
+	facts.hasBuddy = true;
+	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::Direct);
+	// No UDP port: the buddy, unless the source is one we know over IPv6.
+	facts.canReaskDirect = false;
+	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::Buddy);
+	facts.alias = CNetworkAddress::FromString("2001:4860::7");
+	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::None);
+	facts.alias = CNetworkAddress::Absent();
+	facts.hasBuddy = false;
+	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::None);
+	// Our IPv4 changed since the last hello: skipped, direct or through the buddy.
+	facts.hello =
+		OwnAddressAtHello(false, true, old4, CNetworkAddress::Absent(), CNetworkAddress::Absent());
+	facts.ownIPv4 = CNetworkAddress::FromString("192.0.2.2");
+	facts.hasBuddy = true;
+	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::Skip);
+	facts.canReaskDirect = true;
+	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::Skip);
+	facts.ownIPv4 = old4;
+	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::Direct);
+}
+
+TEST(PeerAddressing, AReaskWaitsForItsAnswerOrTheTcpAsk)
+{
+	UdpReaskPlan plan;
+	plan.route = EReaskRoute::Direct;
+	plan.direct = true;
+	plan.hadFamilyChoice = true;
+	plan.toAlias = true;
+	PendingReask state = AfterReask(PendingReask{}, plan);
+	ASSERT_TRUE(state.pending);
+	ASSERT_TRUE(state.hadFamilyChoice);
+	ASSERT_TRUE(state.toAlias);
+	// Through the buddy or skipped: pending, with no family choice and not at the alias.
+	for (const EReaskRoute route : { EReaskRoute::Buddy, EReaskRoute::Skip }) {
+		plan.route = route;
+		state = AfterReask(PendingReask{}, plan);
+		ASSERT_TRUE(state.pending);
+		ASSERT_FALSE(state.hadFamilyChoice);
+		ASSERT_FALSE(state.toAlias);
+	}
+	// None: nothing changes.
+	plan.route = EReaskRoute::None;
+	PendingReask before;
+	before.preferIPv4 = true;
+	state = AfterReask(before, plan);
+	ASSERT_FALSE(state.pending);
+	ASSERT_TRUE(state.preferIPv4);
+}
+
+TEST(PeerAddressing, AnAckOrAFileNotFoundAnswersTheReask)
+{
+	PendingReask state;
+	state.pending = true;
+	state.hadFamilyChoice = true;
+	const ReaskStep step = OnReaskAnswer(state);
+	ASSERT_TRUE(step.answer);
+	ASSERT_FALSE(step.state.pending);
+	ASSERT_FALSE(step.switchedFamily);
+	// An answer keeps the family for the next reask.
+	ASSERT_FALSE(OnTcpAsk(step.state).switchedFamily);
+}
+
+TEST(PeerAddressing, AQueueFullAnswersOnlyWhenOurLastAskFoundTheQueueFull)
+{
+	PendingReask state;
+	state.pending = true;
+	state.hadFamilyChoice = true;
+	ReaskStep step = OnReaskQueueFull(state, true);
+	ASSERT_TRUE(step.answer);
+	ASSERT_FALSE(step.state.pending);
+	// Queued at our last ask: no answer, and a miss still switches the family at the TCP ask.
+	step = OnReaskQueueFull(state, false);
+	ASSERT_FALSE(step.answer);
+	ASSERT_TRUE(step.state.pending);
+	ASSERT_TRUE(OnTcpAsk(step.state).switchedFamily);
+	// One at the alias arrived: the next reask keeps the family.
+	state.toAlias = true;
+	step = OnReaskQueueFull(state, false);
+	ASSERT_FALSE(step.answer);
+	ASSERT_TRUE(step.state.pending);
+	ASSERT_FALSE(OnTcpAsk(step.state).switchedFamily);
+}
+
+TEST(PeerAddressing, AnUnansweredReaskSwitchesTheFamilyAtTheTcpAsk)
+{
+	PendingReask state;
+	state.pending = true;
+	state.hadFamilyChoice = true;
+	ReaskStep step = OnTcpAsk(state);
+	ASSERT_TRUE(step.switchedFamily);
+	ASSERT_FALSE(step.answer);
+	ASSERT_FALSE(step.state.pending);
+	ASSERT_TRUE(step.state.preferIPv4);
+	// A second miss switches back.
+	step.state.pending = true;
+	step = OnTcpAsk(step.state);
+	ASSERT_TRUE(step.switchedFamily);
+	ASSERT_FALSE(step.state.preferIPv4);
+	// No family choice, or nothing pending: no switch.
+	state.hadFamilyChoice = false;
+	ASSERT_FALSE(OnTcpAsk(state).switchedFamily);
+	state.hadFamilyChoice = true;
+	state.pending = false;
+	step = OnTcpAsk(state);
+	ASSERT_FALSE(step.switchedFamily);
+	ASSERT_FALSE(step.state.preferIPv4);
 }
 
 TEST(PeerAddressing, TheIdentityFollowsTheHelloUnlessKeptOrPreserved)
