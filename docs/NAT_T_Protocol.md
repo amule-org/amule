@@ -628,8 +628,13 @@ dropped:
   `<peer_ip6 16, network order><peer_udp6 2 LE>` at offset 36, when the server has a fresh IPv6
   slot for both peers; bytes 30..35 are always written before it, six zero bytes when absent. When
   the pair has no IPv4, bytes 0..3 are zero. aMule parses the endpoint (a global unicast address
-  with no scope and a nonzero port, else absent) but does not use it yet: a 54-byte `0x61` is
-  handled exactly as its 36-byte prefix, so one with a zero IPv4 is ignored. Every dial a `0x61` leads to, the
+  with no scope and a nonzero port, else absent) and, in a build with IPv6, registers it as an
+  expected NAT-T peer (`ExpectNatTPeer`, 30 s) beside the IPv4 one, so the NAT-T datagram that
+  arrives from it is recognised; a `0x61` with such an IPv6 and no usable IPv4 (zero address, or a zero UDP or TCP port, as the server writes for an IPv6-only pair) is no longer dropped; one without a valid IPv6 is dropped on a zero port as before.
+  The same limiters apply (10 s duplicates, server actions), and a banned IPv6 is refused. No
+  punch is sent to the IPv6 endpoint and no dial is made yet, so there is no observable
+  connection over it: the IPv4 handling is unchanged, and the IPv6 is read from each `0x61` alone,
+  never carried over from an earlier one. Every dial a `0x61` leads to, the
   requester's at once and the target's when the punch arrives, carries its hash and, when present,
   these crypt options (`CUpDownClient::SetConnectOptions()`), so a peer that requires obfuscation
   accepts it and the uTP dial is obfuscated from its SYN. Never write the `0x61` hash or address

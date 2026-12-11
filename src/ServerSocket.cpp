@@ -79,7 +79,19 @@ void HandleLowIdHolePunchInfo(
 	CServerConnect *serverconnect, const NatServerHolePunch::Info &info, std::uint64_t now)
 {
 	if (theApp->clientudp == nullptr || !theApp->clientudp->Ok() ||
-		thePrefs::GetEffectiveUDPPort() == 0 || info.udpPort == 0 || info.tcpPort == 0) {
+		thePrefs::GetEffectiveUDPPort() == 0) {
+		return;
+	}
+#ifdef ENABLE_IPV6
+	constexpr bool kIPv6Compiled = true;
+#else
+	constexpr bool kIPv6Compiled = false;
+#endif
+	const NatServerHolePunch::InfoEndpoints endpoints =
+		NatServerHolePunch::PlanInfoEndpoints(info, kIPv6Compiled);
+	// The server may write zero IPv4 ports for an IPv6-only pair; only a frame with a valid IPv6
+	// goes on without them.
+	if (!endpoints.ipv6.has_value() && (info.udpPort == 0 || info.tcpPort == 0)) {
 		return;
 	}
 	if (info.peerId.has_value()) {
@@ -88,7 +100,16 @@ void HandleLowIdHolePunchInfo(
 		serverconnect->PendingWakes().Resolve(*info.peerId);
 	}
 	const uint32 peerIP = PeekUInt32(info.peerIP.data());
-	if (!CClientUDPSocket::IsRendezvousPeerAllowed(peerIP)) {
+	// No usable IPv4 endpoint and a usable IPv6: the only frame the IPv4 guard no longer decides.
+	const bool ipv6Only = !endpoints.ipv4 && endpoints.ipv6.has_value();
+	if (ipv6Only) {
+		if (theApp->clientlist->IsBannedClient(*endpoints.ipv6)) {
+			AddDebugLogLineN(logServer,
+				CFormat("Ignored OP_LOWID_HOLEPUNCH_INFO endpoint %s") %
+					AddressWithPort(endpoints.ipv6->ToWxString(), endpoints.udpPort6));
+			return;
+		}
+	} else if (!CClientUDPSocket::IsRendezvousPeerAllowed(peerIP)) {
 		AddDebugLogLineN(logServer,
 			CFormat("Ignored OP_LOWID_HOLEPUNCH_INFO endpoint %s") % Uint32toStringIP(peerIP));
 		return;
@@ -116,7 +137,10 @@ void HandleLowIdHolePunchInfo(
 				AddDebugLogLineN(logServer,
 					CFormat("Dropped OP_LOWID_HOLEPUNCH_INFO for %s: the server action "
 						"limit is spent (%u dropped since the last line)") %
-						Uint32_16toStringIP_Port(peerIP, info.udpPort) % *dropped);
+						(ipv6Only ? AddressWithPort(endpoints.ipv6->ToWxString(),
+								    endpoints.udpPort6)
+							  : Uint32_16toStringIP_Port(peerIP, info.udpPort)) %
+						*dropped);
 			}
 		}
 		if (!admitted) {
@@ -124,8 +148,10 @@ void HandleLowIdHolePunchInfo(
 		}
 	}
 	serverconnect->LowIdHolePunchDuplicates().Record(info.userHash, now);
-	theApp->clientudp->NoteRendezvousAttempt(
-		NatPunch::RendezvousPath::ServerPunch, peerIP, &info.userHash);
+	if (!ipv6Only) {
+		theApp->clientudp->NoteRendezvousAttempt(
+			NatPunch::RendezvousPath::ServerPunch, peerIP, &info.userHash);
+	}
 	// A 0x61 without the field means the server has no fresh view of our UDP, not an unchanged one.
 	uint32 ownUdpIP = 0;
 	if (info.ownUdpIP) {
@@ -136,9 +162,17 @@ void HandleLowIdHolePunchInfo(
 	// For uTP's simultaneous-open tie-break and the port a Kad rendezvous names.
 	theApp->clientudp->NoteServerSeenUdpPort(ownUdpIP != 0 ? info.ownUdpPort : 0, now);
 	const NatPunch::VouchedPeer peer{ info.userHash, info.peerCrypt };
+	if (ipv6Only) {
+		// Only the datagram from this endpoint is recognised; sending punches to it is a later step.
+		theApp->clientudp->ExpectNatTPeer(*endpoints.ipv6, endpoints.udpPort6, &info.userHash);
+		return;
+	}
 	serverconnect->LowIdHolePunchExpectedEndpoints().Register(
 		info.peerIP, info.udpPort, info.tcpPort, now, peer);
 	theApp->clientudp->ExpectNatTPeer(peerIP, info.udpPort, &info.userHash);
+	if (endpoints.ipv6.has_value() && !theApp->clientlist->IsBannedClient(*endpoints.ipv6)) {
+		theApp->clientudp->ExpectNatTPeer(*endpoints.ipv6, endpoints.udpPort6, &info.userHash);
+	}
 	// The punches and the port sweep that follows are driven from the punch timer. A schedule it
 	// replaces, usually a wake's, swept before the requester had our endpoint, which comes with its
 	// 0x61, so that admitted sweep carries over, once.
