@@ -4768,6 +4768,7 @@ void CUpDownClient::SetUserAddress(const CNetworkAddress &address)
 {
 	const CNetworkAddress key = PeerAddressing::IndexKey(address);
 	theApp->clientlist->UpdateClientIP(this, key);
+	m_helloIPv6Alias = PeerAddressing::HelloIPv6AliasAfterMove(m_helloIPv6Alias, m_userAddress, key);
 	m_userAddress = key;
 	m_connectAddress = key;
 	m_FullUserIP = key.ToIPv4NetworkOrderOrZero();

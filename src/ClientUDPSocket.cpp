@@ -2860,7 +2860,11 @@ void CClientUDPSocket::ProcessReaskPacket(
 		AddDebugLogLineN(logClientUDP, "Client UDP socket: OP_QUEUEFULL");
 		theStats::AddDownOverheadOther(size);
 		CUpDownClient *sender = theApp->downloadqueue->GetDownloadClientByIP_UDP(source, port);
-		if (sender) {
+		if (sender && !PeerAddressing::QueueFullAnswersReask(sender->ReaskWentToAlias())) {
+			AddDebugLogLineN(logClientUDP,
+				"Client UDP socket: OP_QUEUEFULL to a reask at the IPv6 alias: the uploader "
+				"does not know us there, the TCP ask follows");
+		} else if (sender) {
 			sender->SetRemoteQueueFull(true);
 			sender->UDPReaskACK(0);
 		}

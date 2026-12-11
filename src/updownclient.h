@@ -336,6 +336,7 @@ public:
 	//! The native IPv6 the peer last said hello from while it keeps another identity
 	//! (PeerAddressing::HelloIPv6Alias()); a UDP reask goes to it and is matched by it.
 	const CNetworkAddress &GetHelloIPv6Alias() const { return m_helloIPv6Alias; }
+	bool ReaskWentToAlias() const { return m_reaskWentToAlias; }
 	//! The current TCP target, which may promote a validated peer IPv6 without changing its identity.
 	CNetworkAddress GetDialAddress() const;
 	//! Whether the peer has an IPv4 form, from the best address known so far.
@@ -1514,6 +1515,8 @@ private:
 	bool m_reaskPrefersIPv4 = false;
 	//! The pending reask could have gone over either family (PeerAddressing::HasReaskFamilyChoice()).
 	bool m_reaskHadFamilyChoice = false;
+	//! The pending reask went to the hello IPv6 alias (PeerAddressing::QueueFullAnswersReask()).
+	bool m_reaskWentToAlias = false;
 	bool m_bHashsetRequested;
 
 	bool m_writeBufferBlocked = false;

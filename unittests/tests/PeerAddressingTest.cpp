@@ -1331,15 +1331,36 @@ TEST(PeerAddressing, AReaskGoesToTheAliasUnlessTheLastOneThereWentUnanswered)
 	ASSERT_TRUE(UdpReaskTarget(connect, alias, false, false) == connect);
 }
 
-TEST(PeerAddressing, AnUnansweredReaskTriesTheOtherFamilyNextAndAnAnswerKeepsIt)
+TEST(PeerAddressing, AnUnansweredReaskTriesTheOtherFamilyNext)
 {
 	// IPv6 first, IPv4 after a miss there, IPv6 again after a miss on IPv4.
 	bool preferIPv4 = false;
-	preferIPv4 = ReaskPrefersIPv4AfterMiss(preferIPv4, true);
+	preferIPv4 = ReaskPrefersIPv4AfterMiss(preferIPv4);
 	ASSERT_TRUE(preferIPv4);
-	preferIPv4 = ReaskPrefersIPv4AfterMiss(preferIPv4, true);
+	preferIPv4 = ReaskPrefersIPv4AfterMiss(preferIPv4);
 	ASSERT_FALSE(preferIPv4);
-	// A miss with no choice (a HighID, or no alias yet) changes nothing.
-	ASSERT_FALSE(ReaskPrefersIPv4AfterMiss(false, false));
-	ASSERT_TRUE(ReaskPrefersIPv4AfterMiss(true, false));
+}
+
+TEST(PeerAddressing, AQueueFullIsNoAnswerToAReaskAtTheAlias)
+{
+	// The uploader could not match a reask at the alias: the TCP ask must keep our place.
+	ASSERT_FALSE(QueueFullAnswersReask(true));
+	// To a reask at the identity it answers, as it always has.
+	ASSERT_TRUE(QueueFullAnswersReask(false));
+}
+
+TEST(PeerAddressing, TheHelloAliasGoesWhenThePeerComesBackFromAnotherAddress)
+{
+	const auto alias = CNetworkAddress::FromString("2001:4860::7");
+	const auto ipv4 = CNetworkAddress::FromString("192.0.2.7");
+	ASSERT_TRUE(HelloIPv6AliasAfterMove(alias, ipv4, ipv4) == alias);
+	ASSERT_TRUE(HelloIPv6AliasAfterMove(alias, ipv4, CNetworkAddress::FromString("::ffff:192.0.2.7")) ==
+		    alias);
+	ASSERT_TRUE(
+		HelloIPv6AliasAfterMove(alias, ipv4, CNetworkAddress::FromString("192.0.2.8")).IsAbsent());
+	ASSERT_TRUE(
+		HelloIPv6AliasAfterMove(alias, ipv4, CNetworkAddress::FromString("2001:4860::8")).IsAbsent());
+	// A first identity has no alias to keep.
+	ASSERT_TRUE(HelloIPv6AliasAfterMove(CNetworkAddress::Absent(), CNetworkAddress::Absent(), ipv4)
+			    .IsAbsent());
 }

@@ -723,10 +723,32 @@ inline CNetworkAddress UdpReaskTarget(
 	return hasChoice && !preferIPv4 ? alias : connect;
 }
 
-//! After an unanswered reask that had a choice the next one tries the other family; an answer keeps it.
-inline bool ReaskPrefersIPv4AfterMiss(bool preferIPv4, bool hadChoice)
+//! After an unanswered reask the next one goes to the other family; an answer keeps it.
+inline bool ReaskPrefersIPv4AfterMiss(bool preferIPv4)
 {
-	return hadChoice ? !preferIPv4 : preferIPv4;
+	return !preferIPv4;
+}
+
+/**
+ * Whether an OP_QUEUEFULL answers our pending reask. An uploader sends it only to a reask it could
+ * not match, so after a reask at the alias it says the uploader knows us by another address (eMuleQt
+ * keeps the one of our last hello). Taken as an answer it would put off the TCP ask that keeps our
+ * place in its queue, every cycle; refused, the TCP ask follows and the next reask tries the IPv4.
+ */
+inline bool QueueFullAnswersReask(bool reaskWentToAlias)
+{
+	return !reaskWentToAlias;
+}
+
+/**
+ * The HelloIPv6Alias() a peer keeps when its identity becomes @p identity: kept while the identity
+ * names the same host, dropped when the peer comes back from another address, since a new lease
+ * often brings a new IPv6 prefix too. The next IPv6 hello sets it again.
+ */
+inline CNetworkAddress HelloIPv6AliasAfterMove(
+	const CNetworkAddress &alias, const CNetworkAddress &previous, const CNetworkAddress &identity)
+{
+	return IndexKey(previous) == IndexKey(identity) ? alias : CNetworkAddress::Absent();
 }
 
 /**

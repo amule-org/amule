@@ -163,7 +163,7 @@ bool CUpDownClient::AskForDownload()
 	}
 	// A reask still pending at the TCP ask went unanswered: the next one tries the other family.
 	if (m_bUDPPending && m_reaskHadFamilyChoice) {
-		m_reaskPrefersIPv4 = PeerAddressing::ReaskPrefersIPv4AfterMiss(m_reaskPrefersIPv4, true);
+		m_reaskPrefersIPv4 = PeerAddressing::ReaskPrefersIPv4AfterMiss(m_reaskPrefersIPv4);
 		AddDebugLogLineN(logClientUDP,
 			CFormat("Client UDP socket: reask unanswered, the next one goes over %s") %
 				(m_reaskPrefersIPv4 ? "IPv4" : "IPv6"));
@@ -1497,6 +1497,7 @@ void CUpDownClient::UDPReaskForDownload()
 		// Also when refused, so it is not rebuilt every tick until the TCP ask clears it.
 		m_bUDPPending = true;
 		m_reaskHadFamilyChoice = hasChoice;
+		m_reaskWentToAlias = hasChoice && !m_reaskPrefersIPv4;
 		if (queued) {
 			RecordPacedRequest();
 			theStats::AddUpOverheadFileRequest(responseSize);
@@ -1505,6 +1506,7 @@ void CUpDownClient::UDPReaskForDownload()
 
 		m_bUDPPending = true;
 		m_reaskHadFamilyChoice = false;
+		m_reaskWentToAlias = false;
 
 		CMemFile data(128);
 
