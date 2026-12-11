@@ -29,6 +29,8 @@
 #ifdef ENABLE_NAT_TRAVERSAL
 #include "ArchSpecific.h"
 #include "NatPunch.h"
+#include "NetworkAddress.h"
+#include "ServerNatTIPv6.h"       // Needed for ParseServerIPv6
 #include "NetworkFunctions.h"     // Needed for IsLowID
 #include "UdpObfuscationPolicy.h" // Needed for ServerWayUdpReady, AwaitsServerKey
 #include "include/protocol/Protocols.h"
@@ -73,6 +75,10 @@ struct Info
 	// Our own UDP endpoint as the server saw it, only in a frame of 36 bytes or more.
 	std::optional<IPv4> ownUdpIP;
 	std::uint16_t ownUdpPort = 0;
+	// The peer's IPv6 endpoint, only in a frame of 54 bytes, and only a global unicast address with
+	// a nonzero port. Parsed, not used yet. An all-zero peerIP then means the IPv6 is the only one.
+	std::optional<CNetworkAddress> peerIPv6;
+	std::uint16_t peerUdpPort6 = 0;
 };
 
 struct Failure
@@ -165,6 +171,14 @@ inline std::optional<Info> ParseInfo(const std::uint8_t *data, std::size_t size)
 		std::copy_n(data + 30, 4, own.begin());
 		info.ownUdpIP = own;
 		info.ownUdpPort = static_cast<std::uint16_t>(Detail::ReadLE(data + 34, 2));
+	}
+	if (size >= 54) {
+		const CNetworkAddress peer6 = ServerNatTIPv6::ParseServerIPv6(data + 36);
+		const auto port6 = static_cast<std::uint16_t>(Detail::ReadLE(data + 52, 2));
+		if (peer6.IsPresent() && port6 != 0) {
+			info.peerIPv6 = peer6;
+			info.peerUdpPort6 = port6;
+		}
 	}
 	return info;
 }

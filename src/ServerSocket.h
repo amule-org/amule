@@ -88,6 +88,10 @@ public:
 	// The port ConnectToServer() dialed: the obfuscation port, or GetConnPort(), which can be an
 	// aux port rather than the advertised one.
 	uint16 GetConnectPort() const { return m_connectPort; }
+	// The server's ST_IPV6 (Absent unless announced as a global unicast address) and its
+	// ST_NATT_IPV6 bits. Stored only: nothing connects or punches with them yet.
+	const CNetworkAddress &GetServerIPv6() const { return m_serverIPv6; }
+	uint8 GetNattIPv6Flags() const { return m_nattIPv6Flags; }
 #ifdef ENABLE_NAT_TRAVERSAL
 	// This login's ST_NATT_TOKEN, the key of the keepalive proof. It never goes on UDP.
 	const std::optional<NatPunch::Hash> &GetNattSessionToken() const { return m_nattSessionToken; }
@@ -163,6 +167,8 @@ private:
 	COfferFilesConnectionPolicy m_offerFilesPolicy;
 	COfferFilesPublication m_offerFilesPublication;
 	uint16 m_connectPort = 0;
+	CNetworkAddress m_serverIPv6;
+	uint8 m_nattIPv6Flags = 0;
 #ifdef ENABLE_NAT_TRAVERSAL
 	std::optional<NatPunch::Hash> m_nattSessionToken;
 	bool m_nattKeepaliveProof = false;

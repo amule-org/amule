@@ -668,12 +668,19 @@ target_link_libraries (EncryptionRequirementTest muleunit mulecommon)
 add_test (NAME EncryptionRequirementTest COMMAND EncryptionRequirementTest)
 
 # Pure experimental wire codecs, exercised even when application support is OFF.
-add_executable (NatServerHolePunchTest NatServerHolePunchTest.cpp)
+add_executable (NatServerHolePunchTest NatServerHolePunchTest.cpp ${CMAKE_SOURCE_DIR}/src/NetworkAddress.cpp)
 target_include_directories (NatServerHolePunchTest PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_BINARY_DIR})
 target_compile_features (NatServerHolePunchTest PRIVATE cxx_std_17)
 target_compile_definitions (NatServerHolePunchTest PRIVATE ENABLE_NAT_TRAVERSAL)
-target_link_libraries (NatServerHolePunchTest muleunit mulecommon)
+target_link_libraries (NatServerHolePunchTest muleunit mulecommon ${Boost_LIBRARIES})
 add_test (NAME NatServerHolePunchTest COMMAND NatServerHolePunchTest)
+
+# The server's ST_IPV6 and ST_NATT_IPV6 decoding, pure. CNetworkAddress needs its .cpp linked.
+add_executable (ServerNatTIPv6Test ServerNatTIPv6Test.cpp ${CMAKE_SOURCE_DIR}/src/NetworkAddress.cpp)
+target_include_directories (ServerNatTIPv6Test PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/include ${CMAKE_BINARY_DIR})
+target_compile_features (ServerNatTIPv6Test PRIVATE cxx_std_17)
+target_link_libraries (ServerNatTIPv6Test muleunit mulecommon ${Boost_LIBRARIES})
+add_test (NAME ServerNatTIPv6Test COMMAND ServerNatTIPv6Test)
 
 add_executable (NatServerKeepaliveProofTest
 	NatServerKeepaliveProofTest.cpp

@@ -6,7 +6,8 @@ client's IPv6 address at login, and receiving IPv6 sources in
 `OP_FOUNDSOURCES` / `OP_FOUNDSOURCES_OBFU`. It also covers the IPv6 server
 callback, an ed2k-server proposal (below). It does not cover connecting to a
 server over an IPv6 transport, which is out of scope, nor `OP_SERVERIDENT`'s
-`ST_IPV6` tag, which this implementation does not read. It reads
+`ST_IPV6` tag, which this implementation reads and stores (a global
+unicast address only) but does not connect to. It reads
 `ST_IPV6_STATUS`, the probe verdict (below).
 
 ## Availability

@@ -284,6 +284,109 @@ TEST(NatServerHolePunch, ReadsThePeerIdOnlyFromAnInfoOf29BytesOrMore)
 	ASSERT_FALSE(ParseInfo(bytes.data(), 28)->peerId.has_value());
 }
 
+namespace
+{
+// A 54-byte 0x61: IPv4 192.0.2.1, then own endpoint 9.8.7.6:0x1234, then the IPv6 endpoint
+// 2606:4700:4700::1111 and port 0x1234 (LE: 34 12), asymmetric on purpose.
+std::array<std::uint8_t, 54> Info54()
+{
+	std::array<std::uint8_t, 54> bytes{};
+	const Info info{ { { 192, 0, 2, 1 } }, 3, 4, {}, 0 };
+	const auto base = BuildInfo(info);
+	std::copy(base.begin(), base.end(), bytes.begin());
+	const std::uint8_t tail[18] = {
+		0x26, 0x06, 0x47, 0x00, 0x47, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0x11, 0x11, 0x34, 0x12
+	};
+	std::copy(tail, tail + 18, bytes.begin() + 36);
+	return bytes;
+}
+} // namespace
+
+TEST(NatServerHolePunch, ReadsThePeerIPv6EndpointOnlyFromAnInfoOf54Bytes)
+{
+	auto bytes = Info54();
+	const auto parsed = ParseInfo(bytes.data(), bytes.size());
+	ASSERT_TRUE(parsed.has_value());
+	ASSERT_TRUE(parsed->peerIPv6.has_value());
+	// Network order address, little endian port.
+	const std::uint8_t expected[16] = {
+		0x26, 0x06, 0x47, 0x00, 0x47, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0x11, 0x11
+	};
+	ASSERT_TRUE(*parsed->peerIPv6 == CNetworkAddress::FromIPv6Bytes(expected));
+	ASSERT_EQUALS(0x1234, static_cast<int>(parsed->peerUdpPort6));
+	// The IPv4 part parses as in a 36-byte frame.
+	ASSERT_TRUE((parsed->peerIP == IPv4{ { 192, 0, 2, 1 } }));
+
+	// 36 and 53 bytes carry no IPv6 endpoint, whatever follows offset 36.
+	for (const std::size_t size : { std::size_t(36), std::size_t(53) }) {
+		const auto shorter = ParseInfo(bytes.data(), size);
+		ASSERT_TRUE(shorter.has_value());
+		ASSERT_FALSE(shorter->peerIPv6.has_value());
+		ASSERT_EQUALS(0, static_cast<int>(shorter->peerUdpPort6));
+		ASSERT_TRUE((shorter->peerIP == IPv4{ { 192, 0, 2, 1 } }));
+	}
+	// Trailing bytes after the endpoint change nothing.
+	std::array<std::uint8_t, 60> longer{};
+	std::copy(bytes.begin(), bytes.end(), longer.begin());
+	ASSERT_TRUE(ParseInfo(longer.data(), longer.size())->peerIPv6.has_value());
+}
+
+TEST(NatServerHolePunch, IgnoresAPeerIPv6EndpointThatCannotBeDialedButKeepsTheRest)
+{
+	const auto good = Info54();
+	auto setAddress = [&](const std::vector<std::uint8_t> &address) {
+		auto bytes = good;
+		std::copy(address.begin(), address.end(), bytes.begin() + 36);
+		return bytes;
+	};
+	auto head = [](std::uint8_t first, std::uint8_t second) {
+		std::vector<std::uint8_t> a(16, 0);
+		a[0] = first;
+		a[1] = second;
+		a[15] = 1;
+		return a;
+	};
+	const std::vector<std::vector<std::uint8_t>> refused{
+		std::vector<std::uint8_t>(16, 0), // zero-filled
+		head(0xFD, 0x00),                 // unique local
+		head(0xFE, 0x80),                 // link-local
+		head(0x20, 0x01),                 // 2001:db8::1 below
+	};
+	for (std::size_t i = 0; i < refused.size(); ++i) {
+		auto address = refused[i];
+		if (i == 3) {
+			address[2] = 0x0D;
+			address[3] = 0xB8;
+		}
+		const auto bytes = setAddress(address);
+		const auto parsed = ParseInfo(bytes.data(), bytes.size());
+		ASSERT_TRUE(parsed.has_value());
+		ASSERT_FALSE(parsed->peerIPv6.has_value());
+		ASSERT_EQUALS(0, static_cast<int>(parsed->peerUdpPort6));
+		ASSERT_TRUE((parsed->peerIP == IPv4{ { 192, 0, 2, 1 } }));
+	}
+
+	// A good address with port 0 is not an endpoint.
+	auto noPort = good;
+	noPort[52] = 0;
+	noPort[53] = 0;
+	const auto parsedNoPort = ParseInfo(noPort.data(), noPort.size());
+	ASSERT_TRUE(parsedNoPort.has_value());
+	ASSERT_FALSE(parsedNoPort->peerIPv6.has_value());
+	ASSERT_TRUE((parsedNoPort->peerIP == IPv4{ { 192, 0, 2, 1 } }));
+}
+
+TEST(NatServerHolePunch, KeepsAZeroPeerIPv4AsNoIPv4WhenTheIPv6IsPresent)
+{
+	auto bytes = Info54();
+	std::fill(bytes.begin(), bytes.begin() + 4, std::uint8_t(0));
+	const auto parsed = ParseInfo(bytes.data(), bytes.size());
+	ASSERT_TRUE(parsed.has_value());
+	ASSERT_TRUE((parsed->peerIP == IPv4{ { 0, 0, 0, 0 } }));
+	ASSERT_TRUE(parsed->peerIPv6.has_value());
+	ASSERT_EQUALS(0x1234, static_cast<int>(parsed->peerUdpPort6));
+}
+
 TEST(NatServerHolePunch, ReadsThePeerCryptOptionsOnlyFromAnInfoOf30BytesOrMore)
 {
 	std::array<std::uint8_t, 31> bytes{};
