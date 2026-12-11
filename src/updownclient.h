@@ -64,6 +64,7 @@
 #include "kademlia/utils/KadUDPKey.h" // Needed for CKadUDPKey
 #include "KadBuddyIdLayout.h"         // Needed for IsKadCallbackRetryDue
 #include "NatRendezvousPolicy.h"      // Needed for SKadEndpoint
+#include "PeerAddressing.h"           // Needed for HelloOwnAddress
 #ifdef ENABLE_NAT_TRAVERSAL
 #include "NatServerHolePunch.h" // Needed for HolePunchFallback
 #include "NatCallback.h"
@@ -1517,8 +1518,10 @@ private:
 	bool m_reaskPrefersIPv4 = false;
 	//! The pending reask could have gone over either family (PeerAddressing::HasReaskFamilyChoice()).
 	bool m_reaskHadFamilyChoice = false;
-	//! The pending reask went to the hello IPv6 alias, where an OP_QUEUEFULL is no answer.
+	//! The pending reask went to the hello IPv6 alias.
 	bool m_reaskWentToAlias = false;
+	//! Our address on the last hello, which the uploader matches a reask by.
+	PeerAddressing::HelloOwnAddress m_helloOwn;
 	bool m_bHashsetRequested;
 
 	bool m_writeBufferBlocked = false;

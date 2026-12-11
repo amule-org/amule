@@ -1446,20 +1446,23 @@ void CUpDownClient::UDPReaskForDownload()
 		return;
 	}
 
-	PeerAddressing::UdpReaskPlan reask;
-	if (m_nUDPPort != 0 && !IsConnected()) {
-		PeerAddressing::UdpReaskFacts facts;
-		facts.connect = GetConnectAddress();
-		facts.alias = GetHelloIPv6Alias();
-		facts.lowId = HasLowID();
+	PeerAddressing::UdpReaskFacts facts;
+	facts.canReaskDirect = m_nUDPPort != 0 && !IsConnected();
+	facts.connect = GetConnectAddress();
+	facts.alias = GetHelloIPv6Alias();
+	facts.lowId = HasLowID();
 #ifdef ENABLE_IPV6
-		facts.haveLocalIPv6 = SelectedLocalIPv6().has_value();
+	facts.haveLocalIPv6 = SelectedLocalIPv6().has_value();
 #endif
-		facts.preferIPv4 = m_reaskPrefersIPv4;
-		facts.firewalled = theApp->IsFirewalled();
-		facts.advertised = GetSocketAdvertisedIPv6();
-		reask = PeerAddressing::PlanUdpReask(facts);
-	}
+	facts.preferIPv4 = m_reaskPrefersIPv4;
+	facts.firewalled = theApp->IsFirewalled();
+	facts.advertised = GetSocketAdvertisedIPv6();
+	facts.ownIPv4 = CNetworkAddress::FromIPv4NetworkOrderOrAbsent(theApp->GetPublicIP(true));
+	facts.hello = m_helloOwn;
+	const PeerAddressing::UdpReaskPlan reask = PeerAddressing::PlanUdpReask(facts);
+	const bool throughBuddy =
+		HasLowID() && GetBuddyIP() && GetBuddyPort() && HasValidBuddyID() &&
+		PeerAddressing::MayReaskThroughBuddy(GetConnectAddress(), GetHelloIPv6Alias());
 
 	if (reask.direct) {
 		// don't use udp to ask for sources
@@ -1510,8 +1513,15 @@ void CUpDownClient::UDPReaskForDownload()
 			RecordPacedRequest();
 			theStats::AddUpOverheadFileRequest(responseSize);
 		}
-	} else if (HasLowID() && GetBuddyIP() && GetBuddyPort() && HasValidBuddyID() &&
-		   PeerAddressing::MayReaskThroughBuddy(GetConnectAddress(), GetHelloIPv6Alias())) {
+	} else if (reask.stale || (throughBuddy && reask.buddyStale)) {
+		// Pending, as a refused reask is, until the TCP ask: its hello renews our address.
+		AddDebugLogLineN(logClientUDP,
+			"Client UDP socket: no reask to " + GetFullIP() +
+				": our address changed since the last hello, the TCP ask follows");
+		m_bUDPPending = true;
+		m_reaskHadFamilyChoice = false;
+		m_reaskWentToAlias = false;
+	} else if (throughBuddy) {
 
 		m_bUDPPending = true;
 		m_reaskHadFamilyChoice = false;
