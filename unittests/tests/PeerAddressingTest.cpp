@@ -1260,3 +1260,18 @@ TEST(PeerAddressing, QuicDialToIPv6IsFedByTheNatTSource)
 	ASSERT_TRUE(CanDialQuic(peer, 4672, canKey(CNetworkAddress::Absent(), chosen)));
 	ASSERT_FALSE(CanDialQuic(peer, 4672, canKey(CNetworkAddress::Absent(), CNetworkAddress::Absent())));
 }
+
+TEST(PeerAddressing, OnlyANatTDatagramTakesTheChosenLocalIPv6)
+{
+	const auto advertised = CNetworkAddress::FromString("2001:4860::1");
+	const auto chosen = CNetworkAddress::FromString("2001:4860::2");
+	const auto none = CNetworkAddress::Absent();
+	// An ordinary datagram keeps the advertised IPv6 alone: the peer matches a reask against the
+	// address it saw over TCP, so a chosen address it never saw must not stand in.
+	ASSERT_TRUE(OwnIPv6ForDatagram(false, advertised, chosen) == advertised);
+	ASSERT_TRUE(OwnIPv6ForDatagram(false, none, chosen).IsAbsent());
+	// A NAT-T datagram takes NatTSourceIPv6(): the advertised one first, else the chosen one.
+	ASSERT_TRUE(OwnIPv6ForDatagram(true, advertised, chosen) == advertised);
+	ASSERT_TRUE(OwnIPv6ForDatagram(true, none, chosen) == chosen);
+	ASSERT_TRUE(OwnIPv6ForDatagram(true, none, none).IsAbsent());
+}

@@ -1204,6 +1204,15 @@ TEST(LibSocketTransport, TheChosenLocalIPv6SnapshotIsIndependentOfTheAdvertisedO
 {
 	const CNetworkAddress advertised = CNetworkAddress::FromString("2001:4860::1");
 	const CNetworkAddress chosen = CNetworkAddress::FromString("2001:4860::2");
+	// Cleared on every exit, a failed assertion included: later tests send through these.
+	struct SClearSnapshots
+	{
+		~SClearSnapshots()
+		{
+			SetSocketAdvertisedIPv6(CNetworkAddress::Absent());
+			SetSocketLocalIPv6(CNetworkAddress::Absent());
+		}
+	} clearSnapshots;
 	SetSocketAdvertisedIPv6(CNetworkAddress::Absent());
 	SetSocketLocalIPv6(CNetworkAddress::Absent());
 	ASSERT_TRUE(GetSocketLocalIPv6().IsAbsent());
@@ -1216,7 +1225,6 @@ TEST(LibSocketTransport, TheChosenLocalIPv6SnapshotIsIndependentOfTheAdvertisedO
 	SetSocketLocalIPv6(CNetworkAddress::Absent());
 	ASSERT_TRUE(GetSocketLocalIPv6().IsAbsent());
 	ASSERT_TRUE(GetSocketAdvertisedIPv6() == advertised);
-	SetSocketAdvertisedIPv6(CNetworkAddress::Absent());
 }
 
 // Drives the socket class itself, not just the plan: AddressFamilyPolicyTest hand-builds the

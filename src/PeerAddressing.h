@@ -509,6 +509,17 @@ inline CNetworkAddress NatTSourceIPv6(const CNetworkAddress &advertised, const C
 }
 
 /**
+ * The IPv6 of ours a datagram to an IPv6 peer is keyed on and pinned to. A NAT-T datagram takes
+ * NatTSourceIPv6(); any other takes the advertised IPv6 alone, since the peer matches it (a reask,
+ * a queue reply) against the address it saw over TCP.
+ */
+inline CNetworkAddress OwnIPv6ForDatagram(
+	bool natT, const CNetworkAddress &advertised, const CNetworkAddress &chosenLocal)
+{
+	return natT ? NatTSourceIPv6(advertised, chosenLocal) : advertised;
+}
+
+/**
  * Whether we may start a QUIC NAT-T dial (or the capability request ahead of it) to @p peer.
  *
  * One decision for every site that starts one, so they cannot disagree: the peer is one the QUIC
