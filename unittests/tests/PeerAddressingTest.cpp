@@ -1642,6 +1642,9 @@ void CheckReaskRules(
 				plan, facts.hasBuddy && MayReaskThroughBuddy(facts.connect, facts.alias)),
 		"route: skipped exactly when SkipsStaleReask()");
 	rule(!buddy || facts.hasBuddy, "buddy: only with a buddy");
+	rule(plan.route != EReaskRoute::None ||
+			!(facts.hasBuddy && MayReaskThroughBuddy(facts.connect, facts.alias)),
+		"buddy: a buddy that may take the reask leaves no plan without a route");
 	rule(!buddy || !IsStaleReaskSource(facts.hello, false, facts.ownIPv4),
 		"no buddy reask from a stale IPv4");
 	rule(!buddy || (!IsIndexable(facts.alias) && !facts.connect.Unmapped().IsIPv6()),
