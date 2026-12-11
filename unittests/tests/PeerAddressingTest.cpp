@@ -44,7 +44,9 @@
 #include <CanonicalPeerIndex.h>
 #include <libs/common/Format.h>
 
+#include <map>
 #include <memory>
+#include <string>
 
 using namespace muleunit;
 using namespace PeerAddressing;
@@ -1578,6 +1580,158 @@ TEST(PeerAddressing, ADirectReaskNeedsATarget)
 	ASSERT_FALSE(PlanUdpReask(facts).direct);
 }
 
+// Every combination of the reask inputs, against the rules the plan and the buddy decision keep.
+// Every broken rule is counted, with its first case, before the test fails.
+TEST(PeerAddressing, EveryReaskPlanKeepsTheReaskRules)
+{
+	const CNetworkAddress connects[] = { CNetworkAddress::Absent(),
+		CNetworkAddress::FromString("203.0.113.7"),
+		CNetworkAddress::FromString("::ffff:203.0.113.7"),
+		CNetworkAddress::FromString("2001:4860::8"),
+		CNetworkAddress::FromString("fd00::8") };
+	const CNetworkAddress aliases[] = { CNetworkAddress::Absent(),
+		CNetworkAddress::FromString("2001:4860::7"),
+		CNetworkAddress::FromString("fd00::7") };
+	const CNetworkAddress advertised[] = { CNetworkAddress::Absent(),
+		CNetworkAddress::FromString("2001:4860::1"),
+		CNetworkAddress::FromString("fd00::1") };
+	const auto ipv4 = CNetworkAddress::FromString("192.0.2.1");
+	const CNetworkAddress ownIPv4s[] = { CNetworkAddress::Absent(), ipv4 };
+	const auto absent = CNetworkAddress::Absent();
+	// No hello yet; over IPv4 from our IPv4 or another; over IPv6 from the global advertised, another,
+	// or an address we cannot tell.
+	const HelloOwnAddress hellos[] = { HelloOwnAddress{},
+		OwnAddressAtHello(false, true, ipv4, absent, absent),
+		OwnAddressAtHello(false, true, CNetworkAddress::FromString("192.0.2.9"), absent, absent),
+		OwnAddressAtHello(true, true, ipv4, advertised[1], aliases[1]),
+		OwnAddressAtHello(true, true, ipv4, CNetworkAddress::FromString("2001:4860::9"), aliases[1]),
+		OwnAddressAtHello(true, false, ipv4, advertised[1], absent) };
+	std::map<std::string, std::pair<int, wxString>> broken;
+	int cases = 0;
+	for (const CNetworkAddress &connect : connects) {
+		for (const CNetworkAddress &alias : aliases) {
+			for (const CNetworkAddress &own : advertised) {
+				for (const CNetworkAddress &ownIPv4 : ownIPv4s) {
+					for (size_t h = 0; h < sizeof(hellos) / sizeof(hellos[0]); ++h) {
+						for (int bits = 0; bits < 64; ++bits) {
+							UdpReaskFacts facts;
+							facts.connect = connect;
+							facts.alias = alias;
+							facts.advertised = own;
+							facts.ownIPv4 = ownIPv4;
+							facts.hello = hellos[h];
+							facts.lowId = (bits & 1) != 0;
+							facts.haveLocalIPv6 = (bits & 2) != 0;
+							facts.preferIPv4 = (bits & 4) != 0;
+							facts.firewalled = (bits & 8) != 0;
+							const bool hasBuddy = (bits & 16) != 0;
+							facts.canReaskDirect = (bits & 32) != 0;
+							const UdpReaskPlan plan = PlanUdpReask(facts);
+							const bool throughBuddy =
+								hasBuddy &&
+								MayReaskThroughBuddy(connect, alias);
+							const bool skipped =
+								SkipsStaleReask(plan, throughBuddy);
+							const bool buddy =
+								ReasksThroughBuddy(plan, throughBuddy);
+							++cases;
+							const auto rule = [&](bool kept, const char *name) {
+								if (!kept) {
+									auto &entry = broken[name];
+									if (entry.first++ == 0) {
+										entry.second = wxString::Format(
+											"connect %s, alias "
+											"%s, advertised %s, "
+											"own IPv4 %s, hello "
+											"%zu, flags %d",
+											connect.ToWxString(),
+											alias.ToWxString(),
+											own.ToWxString(),
+											ownIPv4.ToWxString(),
+											h,
+											bits);
+									}
+								}
+							};
+							const bool toIPv6 = plan.direct &&
+									    !plan.target.Unmapped().IsIPv4();
+
+							rule(!(facts.firewalled && plan.direct && !toIPv6),
+								"firewalled: no direct reask to an IPv4");
+							rule(!(facts.firewalled && plan.direct) ||
+									CanKeyEd2kUdpOnIPv6(plan.target),
+								"firewalled: a direct target we can key");
+							rule(!plan.direct || plan.target.IsPresent(),
+								"direct: a target");
+							rule(facts.canReaskDirect || !plan.direct,
+								"direct: only with the source's UDP port and "
+								"no TCP connection");
+							rule(plan.toAlias == (plan.target.IsPresent() &&
+										     plan.target == alias),
+								"toAlias: the target is the alias");
+							rule(!plan.hadFamilyChoice ||
+									(!facts.firewalled &&
+										(facts.lowId ||
+											facts.hello
+												.overIPv6) &&
+										facts.haveLocalIPv6 &&
+										IsIndexable(alias)),
+								"family choice: not firewalled, LowID or "
+								"last met over IPv6, "
+								"local IPv6, alias");
+							if (!facts.firewalled && plan.direct) {
+								const bool choice = HasReaskFamilyChoice(
+									alias,
+									facts.lowId || facts.hello.overIPv6,
+									facts.haveLocalIPv6);
+								rule(choice == plan.hadFamilyChoice &&
+										plan.target ==
+											UdpReaskTarget(
+												connect,
+												alias,
+												choice,
+												facts.preferIPv4),
+									"not firewalled: "
+									"HasReaskFamilyChoice() and "
+									"UdpReaskTarget()");
+							}
+							rule(!plan.direct || !IsStaleReaskSource(facts.hello,
+										     toIPv6,
+										     toIPv6 ? own : ownIPv4),
+								"no direct reask from a stale address");
+							rule(!plan.stale || (!plan.direct &&
+										    plan.target.IsAbsent()),
+								"stale: no direct reask");
+							rule(!buddy || !IsStaleReaskSource(
+									       facts.hello, false, ownIPv4),
+								"no buddy reask from a stale IPv4");
+							rule(!(buddy && skipped) &&
+									!(plan.direct && (buddy || skipped)),
+								"one route: direct, through the buddy, "
+								"skipped, or none");
+							rule(!buddy || (!plan.direct && hasBuddy &&
+									       MayReaskThroughBuddy(
+										       connect, alias)),
+								"buddy: not direct, a buddy, "
+								"MayReaskThroughBuddy()");
+							rule(!buddy || (!IsIndexable(alias) &&
+									       !connect.Unmapped().IsIPv6()),
+								"buddy: not a source known over IPv6");
+						}
+					}
+				}
+			}
+		}
+	}
+	ASSERT_EQUALS(34560, cases);
+	wxString report;
+	for (const auto &entry : broken) {
+		report += wxString::Format(
+			"\n  %s: %d cases, first: %s", entry.first, entry.second.first, entry.second.second);
+	}
+	ASSERT_TRUE_M(broken.empty(), "Broken reask rules:" + report);
+}
+
 TEST(PeerAddressing, AFirewalledReaskNeedsAnAdvertisedGlobalIPv6)
 {
 	UdpReaskFacts facts = FirewalledReaskFacts();
@@ -1590,6 +1744,59 @@ TEST(PeerAddressing, AFirewalledReaskNeedsAnAdvertisedGlobalIPv6)
 	facts.haveLocalIPv6 = true;
 	facts.connect = CNetworkAddress::FromString("2001:4860::8");
 	ASSERT_FALSE(PlanUdpReask(facts).direct);
+}
+
+TEST(PeerAddressing, TheIdentityFollowsTheHelloUnlessKeptOrPreserved)
+{
+	const auto ipv4 = CNetworkAddress::FromString("203.0.113.7");
+	const auto ipv6 = CNetworkAddress::FromString("2001:4860::7");
+	// A first hello names the peer by its socket.
+	HelloIdentity next = IdentityAfterHello({}, ipv4, false);
+	ASSERT_TRUE(next.moved);
+	ASSERT_TRUE(next.identity.user == ipv4);
+	ASSERT_TRUE(next.identity.alias.IsAbsent());
+	// An IPv6 hello keeps an IPv4 identity and becomes the alias.
+	next = IdentityAfterHello(next.identity, ipv6, false);
+	ASSERT_FALSE(next.moved);
+	ASSERT_TRUE(next.identity.user == ipv4);
+	ASSERT_TRUE(next.identity.alias == ipv6);
+	// An IPv4 hello from the same host keeps the alias.
+	next = IdentityAfterHello(next.identity, CNetworkAddress::FromString("::ffff:203.0.113.7"), false);
+	ASSERT_TRUE(next.moved);
+	ASSERT_TRUE(next.identity.user == ipv4);
+	ASSERT_TRUE(next.identity.alias == ipv6);
+	// From another host it drops it.
+	next = IdentityAfterHello(next.identity, CNetworkAddress::FromString("203.0.113.8"), false);
+	ASSERT_TRUE(next.identity.user == CNetworkAddress::FromString("203.0.113.8"));
+	ASSERT_TRUE(next.identity.alias.IsAbsent());
+	// A dial to the advertised IPv6 preserves the identity, an IPv6 one too, and the hello sets the
+	// alias.
+	next = IdentityAfterHello({ ipv4, CNetworkAddress::Absent() }, ipv6, true);
+	ASSERT_FALSE(next.moved);
+	ASSERT_TRUE(next.identity.user == ipv4);
+	ASSERT_TRUE(next.identity.alias == ipv6);
+	next = IdentityAfterHello(
+		{ CNetworkAddress::FromString("2001:4860::9"), CNetworkAddress::Absent() }, ipv6, true);
+	ASSERT_FALSE(next.moved);
+	ASSERT_TRUE(next.identity.user == CNetworkAddress::FromString("2001:4860::9"));
+	ASSERT_TRUE(next.identity.alias == ipv6);
+	// A peer known by IPv6 moves to another IPv6.
+	next = IdentityAfterHello(
+		{ ipv6, CNetworkAddress::Absent() }, CNetworkAddress::FromString("2001:4860::8"), false);
+	ASSERT_TRUE(next.moved);
+	ASSERT_TRUE(next.identity.user == CNetworkAddress::FromString("2001:4860::8"));
+	ASSERT_TRUE(next.identity.alias.IsAbsent());
+}
+
+TEST(PeerAddressing, AMoveKeepsTheAliasOnlyOnTheSameHost)
+{
+	const PeerIdentity known{ CNetworkAddress::FromString("203.0.113.7"),
+		CNetworkAddress::FromString("2001:4860::7") };
+	ASSERT_TRUE(IdentityAfterMove(known, CNetworkAddress::FromString("::ffff:203.0.113.7")).alias ==
+		    known.alias);
+	const PeerIdentity moved = IdentityAfterMove(known, CNetworkAddress::FromString("203.0.113.8"));
+	ASSERT_TRUE(moved.user == CNetworkAddress::FromString("203.0.113.8"));
+	ASSERT_TRUE(moved.alias.IsAbsent());
 }
 
 TEST(PeerAddressing, TheHelloAliasGoesWhenThePeerComesBackFromAnotherAddress)

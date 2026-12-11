@@ -851,6 +851,21 @@ inline bool MayReaskThroughBuddy(const CNetworkAddress &connect, const CNetworkA
 }
 
 /**
+ * Whether no reask goes, though one would (@p throughBuddy: a buddy MayReaskThroughBuddy() allows):
+ * it would leave from an address that changed since the last hello.
+ */
+inline bool SkipsStaleReask(const UdpReaskPlan &plan, bool throughBuddy)
+{
+	return !plan.direct && (plan.stale || (throughBuddy && plan.buddyStale));
+}
+
+/** Whether a reask goes through the source's Kad buddy: only when none goes direct or is skipped. */
+inline bool ReasksThroughBuddy(const UdpReaskPlan &plan, bool throughBuddy)
+{
+	return !plan.direct && !SkipsStaleReask(plan, throughBuddy) && throughBuddy;
+}
+
+/**
  * The HelloIPv6Alias() a peer keeps when its identity becomes @p identity: kept while the identity
  * names the same host, dropped when the peer comes back from another address, since a new lease
  * often brings a new IPv6 prefix too. The next IPv6 hello sets it again.
@@ -859,6 +874,47 @@ inline CNetworkAddress HelloIPv6AliasAfterMove(
 	const CNetworkAddress &alias, const CNetworkAddress &previous, const CNetworkAddress &identity)
 {
 	return IndexKey(previous) == IndexKey(identity) ? alias : CNetworkAddress::Absent();
+}
+
+/** What a client knows a peer by: its identity and its HelloIPv6Alias(). */
+struct PeerIdentity
+{
+	CNetworkAddress user;
+	CNetworkAddress alias;
+};
+
+/** The identity moved to @p address, as CUpDownClient::SetUserAddress() moves it. */
+inline PeerIdentity IdentityAfterMove(const PeerIdentity &known, const CNetworkAddress &address)
+{
+	const CNetworkAddress key = IndexKey(address);
+	return { key, HelloIPv6AliasAfterMove(known.alias, known.user, key) };
+}
+
+/** IdentityAfterHello(): the identity, and whether it moved to the hello's address. */
+struct HelloIdentity
+{
+	PeerIdentity identity;
+	bool moved = false;
+};
+
+/**
+ * The identity after a hello from @p socketPeer. It moves there unless the hello answers our dial of
+ * the peer's advertised IPv6 (@p preserveIdentity) or KeepsIPv4IdentityOnIPv6Hello(). An IPv6 hello
+ * then sets the alias, which stays until another IPv6 hello: an IPv4 one says nothing about it.
+ */
+inline HelloIdentity IdentityAfterHello(
+	const PeerIdentity &known, const CNetworkAddress &socketPeer, bool preserveIdentity)
+{
+	HelloIdentity out{ known, false };
+	if (!preserveIdentity && !KeepsIPv4IdentityOnIPv6Hello(known.user, socketPeer)) {
+		out.identity = IdentityAfterMove(known, socketPeer);
+		out.moved = true;
+	}
+	const CNetworkAddress alias = HelloIPv6Alias(out.identity.user, socketPeer);
+	if (alias.IsPresent()) {
+		out.identity.alias = alias;
+	}
+	return out;
 }
 
 /**

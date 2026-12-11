@@ -1401,6 +1401,28 @@ target_link_libraries (PeerAddressingTest
 	${Boost_LIBRARIES}
 )
 
+# Two peers replay every connection history up to four steps through the identity rules, and each
+# reask the downloader then sends is checked against what the uploader can match.
+add_executable (UdpReaskModelTest
+	UdpReaskModelTest.cpp
+	${CMAKE_SOURCE_DIR}/src/NetworkAddress.cpp
+)
+
+add_test (NAME UdpReaskModelTest
+	COMMAND UdpReaskModelTest
+)
+
+target_include_directories (UdpReaskModelTest
+	PRIVATE ${CMAKE_BINARY_DIR}
+	PRIVATE ${CMAKE_SOURCE_DIR}/src
+	PRIVATE ${CMAKE_SOURCE_DIR}/src/include
+)
+
+target_link_libraries (UdpReaskModelTest
+	muleunit
+	${Boost_LIBRARIES}
+)
+
 # Which queued download source a UDP reply belongs to. The comparison is a pure function over
 # CNetworkAddress in DownloadQueue.h, so it is testable without CDownloadQueue or the application:
 # only the header is included, no symbol of the queue is linked.

@@ -55,7 +55,7 @@
 #include "GuiEvents.h"        // Needed for Notify_*
 #include "UploadQueue.h"      // Needed for CUploadQueue
 #include "NetworkFunctions.h" // Needed for AddressWithPort
-#include "PeerAddressing.h"   // Needed for PlanUdpReask, MayReaskThroughBuddy
+#include "PeerAddressing.h"   // Needed for PlanUdpReask, ReasksThroughBuddy
 #include "LibSocket.h"        // Needed for GetSocketAdvertisedIPv6
 #ifdef ENABLE_IPV6
 #include "AdvertisedIPv6.h" // Needed for SelectedLocalIPv6
@@ -1513,7 +1513,7 @@ void CUpDownClient::UDPReaskForDownload()
 			RecordPacedRequest();
 			theStats::AddUpOverheadFileRequest(responseSize);
 		}
-	} else if (reask.stale || (throughBuddy && reask.buddyStale)) {
+	} else if (PeerAddressing::SkipsStaleReask(reask, throughBuddy)) {
 		// Pending, as a refused reask is, until the TCP ask: its hello renews our address.
 		AddDebugLogLineN(logClientUDP,
 			"Client UDP socket: no reask to " + GetFullIP() +
@@ -1521,7 +1521,7 @@ void CUpDownClient::UDPReaskForDownload()
 		m_bUDPPending = true;
 		m_reaskHadFamilyChoice = false;
 		m_reaskWentToAlias = false;
-	} else if (throughBuddy) {
+	} else if (PeerAddressing::ReasksThroughBuddy(reask, throughBuddy)) {
 
 		m_bUDPPending = true;
 		m_reaskHadFamilyChoice = false;
