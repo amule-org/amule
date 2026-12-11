@@ -69,6 +69,8 @@ with its field.
 | `0x100000` | `SRV_TCPFLG_PUNCH_WAKE` | `OP_IDCHANGE` TCP flag | A `0x60` wakes the target first and waits for its `0x9F` (hole-punch extension) |
 | `0x100000` | `SRV_UDPFLG_FOREIGN_NAT_CALLBACK` | Server status UDP flag | Takes a cross-server `0xA6`; its wake waits for the target's `0x9F`. ed2k-server sets it only with the TCP bit |
 | `0xAC` | `ST_NATT_TOKEN` | `OP_SERVERIDENT` tag | Session token, new at every login; never on UDP |
+| `0xA7` | `ST_NATT_IPV6` | `OP_SERVERIDENT` tag | u8 bit mask. `0x01`: the server takes the proof `0x9F` over IPv6 into a separate slot and appends the peer's IPv6 endpoint to `0x61`. `0x02`: IPv6 obfuscated UDP, reserved, announced by no server yet. aMule stores it and uses neither bit yet |
+| `0xAE` | `ST_IPV6` | `OP_SERVERIDENT` tag | hash16, the server's own IPv6 in 16 network-order bytes. aMule stores it only when it is a global unicast address with no scope, and does not use it yet. The same id is `CT_MOD_IP_V6` in a client hello |
 | `0xA9` | `ST_NATT_PROOF` | `OP_SERVERIDENT` tag | u32 = 1: the server takes a proof `0x9F` |
 | `0x92` | `ST_UDPFLAGS` | `OP_SERVERIDENT` tag | The server's UDP flags, the same word as in its status answer |
 | `0xAA` | `CT_MOD_MISCOPTIONS` | Hello tag | Bit 1 (`0x02`, `MOD_MISCOPT_NAT_TRAVERSAL`) uTP NAT-T, bit 4 (`0x10`, `MOD_MISCOPT_NAT_TRAVERSAL_QUIC`) QUIC NAT-T |
@@ -622,7 +624,12 @@ dropped:
   observer of our UDP port beside Kad: when it differs from Kad's verified port, or Kad's own nodes
   saw different ports, our NAT maps a port per destination, and the debug log says so. It also feeds
   the uTP simultaneous-open tie-break (incoming-SYN arbitration in
-  [NAT callback](#nat-callback-eserver-1715)). Every dial a `0x61` leads to, the
+  [NAT callback](#nat-callback-eserver-1715)). A 54-byte `0x61` appends
+  `<peer_ip6 16, network order><peer_udp6 2 LE>` at offset 36, when the server has a fresh IPv6
+  slot for both peers; bytes 30..35 are always written before it, six zero bytes when absent. When
+  the pair has no IPv4, bytes 0..3 are zero. aMule parses the endpoint (a global unicast address
+  with no scope and a nonzero port, else absent) but does not use it yet: a 54-byte `0x61` is
+  handled exactly as its 36-byte prefix, so one with a zero IPv4 is ignored. Every dial a `0x61` leads to, the
   requester's at once and the target's when the punch arrives, carries its hash and, when present,
   these crypt options (`CUpDownClient::SetConnectOptions()`), so a peer that requires obfuscation
   accepts it and the uTP dial is obfuscated from its SYN. Never write the `0x61` hash or address

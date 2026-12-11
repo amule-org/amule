@@ -53,6 +53,7 @@
 #include "ServerIdChange.h"         // Needed for ParseIdChangeFields
 #include "PeerAddressing.h"         // Needed for IndexKey
 #include "ServerCallbackRequests.h" // Needed for ParseServerCallbackRefusal
+#include "ServerNatTIPv6.h"         // Needed for ParseGlobalIPv6
 
 #include <optional>
 #include <vector>
@@ -744,6 +745,10 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 				/*uint16 nServerPort = */ data.ReadUInt16();
 
 				uint32 nTags = data.ReadUInt32();
+				// Every ident repeats these, so one that omits them has none: the server
+				// can turn IPv6 UDP off at runtime.
+				m_serverIPv6 = CNetworkAddress::Absent();
+				m_nattIPv6Flags = 0;
 #ifdef ENABLE_NAT_TRAVERSAL
 				bool nattKeepaliveChanged = false;
 				const bool waitedForWakeKeepalive = cur_server->WaitsForWakeKeepalive();
@@ -773,6 +778,14 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 						update->SetListName(tag.GetStr());
 					} else if (update && tag.GetNameID() == ST_DESCRIPTION) {
 						update->SetDescription(tag.GetStr());
+					} else if (tag.GetNameID() == ST_IPV6 && tag.IsHash()) {
+						// A mistyped tag is skipped like a missing one: GetHash()
+						// asserts on it.
+						m_serverIPv6 = ServerNatTIPv6::ParseGlobalIPv6(
+							tag.GetHash().GetHash());
+					} else if (tag.GetNameID() == ST_NATT_IPV6 && tag.IsInt() &&
+						   tag.GetInt() <= 0xFF) {
+						m_nattIPv6Flags = static_cast<uint8>(tag.GetInt());
 					}
 #ifdef ENABLE_IPV6
 					else if (tag.GetNameID() == ST_IPV6_CALLBACK && tag.IsInt()) {
