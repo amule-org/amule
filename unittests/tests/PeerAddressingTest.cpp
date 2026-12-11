@@ -1444,7 +1444,6 @@ TEST(PeerAddressing, OurAddressOnAHelloIsThePublicIPv4OrThePinnedIPv6)
 	const auto advertised = CNetworkAddress::FromString("2001:4860::1");
 	const auto peer = CNetworkAddress::FromString("2001:4860::7");
 	HelloOwnAddress hello = OwnAddressAtHello(false, true, ipv4, advertised, CNetworkAddress::Absent());
-	ASSERT_TRUE(hello.known);
 	ASSERT_FALSE(hello.overIPv6);
 	ASSERT_TRUE(hello.own == ipv4);
 	ASSERT_TRUE(OwnAddressAtHello(false, false, ipv4, advertised, CNetworkAddress::Absent()).own == ipv4);
@@ -1459,22 +1458,23 @@ TEST(PeerAddressing, OurAddressOnAHelloIsThePublicIPv4OrThePinnedIPv6)
 		OwnAddressAtHello(true, false, ipv4, advertised, CNetworkAddress::Absent()).own.IsAbsent());
 }
 
-TEST(PeerAddressing, AReaskIsCertainOnlyFromOurAddressOnTheLastHello)
+TEST(PeerAddressing, AReaskIsStaleOnlyFromAnotherAddressInTheLastHellosFamily)
 {
 	const auto ipv4 = CNetworkAddress::FromString("192.0.2.1");
 	const auto advertised = CNetworkAddress::FromString("2001:4860::1");
 	const HelloOwnAddress hello =
 		OwnAddressAtHello(false, true, ipv4, advertised, CNetworkAddress::Absent());
-	ASSERT_TRUE(ReaskSource(hello, false, ipv4) == EReaskSource::Certain);
-	ASSERT_TRUE(
-		ReaskSource(hello, false, CNetworkAddress::FromString("192.0.2.2")) == EReaskSource::Stale);
+	ASSERT_FALSE(IsStaleReaskSource(hello, false, ipv4));
+	ASSERT_FALSE(IsStaleReaskSource(hello, false, CNetworkAddress::FromString("::ffff:192.0.2.1")));
+	ASSERT_TRUE(IsStaleReaskSource(hello, false, CNetworkAddress::FromString("192.0.2.2")));
 	// Another family, an address we cannot tell, or no hello yet.
-	ASSERT_TRUE(ReaskSource(hello, true, advertised) == EReaskSource::Unknown);
-	ASSERT_TRUE(ReaskSource(hello, false, CNetworkAddress::Absent()) == EReaskSource::Unknown);
-	ASSERT_TRUE(ReaskSource(HelloOwnAddress{}, false, ipv4) == EReaskSource::Unknown);
-	ASSERT_TRUE(ReaskSource(OwnAddressAtHello(true, false, ipv4, advertised, CNetworkAddress::Absent()),
-			    true,
-			    advertised) == EReaskSource::Unknown);
+	ASSERT_FALSE(IsStaleReaskSource(hello, true, advertised));
+	ASSERT_FALSE(IsStaleReaskSource(hello, false, CNetworkAddress::Absent()));
+	ASSERT_FALSE(IsStaleReaskSource(HelloOwnAddress{}, false, ipv4));
+	ASSERT_FALSE(IsStaleReaskSource(
+		OwnAddressAtHello(true, false, ipv4, advertised, CNetworkAddress::Absent()),
+		true,
+		advertised));
 }
 
 TEST(PeerAddressing, NoReaskLeavesFromAnAddressTheUploaderCannotKnow)
@@ -1485,15 +1485,19 @@ TEST(PeerAddressing, NoReaskLeavesFromAnAddressTheUploaderCannotKnow)
 	facts.hello =
 		OwnAddressAtHello(false, true, old4, CNetworkAddress::Absent(), CNetworkAddress::Absent());
 	facts.ownIPv4 = CNetworkAddress::FromString("192.0.2.2");
-	ASSERT_FALSE(PlanUdpReask(facts).direct);
-	facts.ownIPv4 = old4;
 	UdpReaskPlan plan = PlanUdpReask(facts);
-	ASSERT_TRUE(plan.direct);
-	ASSERT_TRUE(plan.certain);
-	facts.ownIPv4 = CNetworkAddress::Absent();
+	ASSERT_FALSE(plan.direct);
+	ASSERT_TRUE(plan.stale);
+	ASSERT_TRUE(plan.target.IsAbsent());
+	// The buddy relays the same IPv4.
+	ASSERT_TRUE(plan.buddyStale);
+	facts.ownIPv4 = old4;
 	plan = PlanUdpReask(facts);
 	ASSERT_TRUE(plan.direct);
-	ASSERT_FALSE(plan.certain);
+	ASSERT_FALSE(plan.stale);
+	// Our public IPv4 unknown: nothing to compare.
+	facts.ownIPv4 = CNetworkAddress::Absent();
+	ASSERT_TRUE(PlanUdpReask(facts).direct);
 
 	// The same over IPv6, firewalled: our advertised IPv6 changed since the hello.
 	const auto old6 = CNetworkAddress::FromString("2001:4860::1");
@@ -1501,11 +1505,42 @@ TEST(PeerAddressing, NoReaskLeavesFromAnAddressTheUploaderCannotKnow)
 	facts.alias = CNetworkAddress::FromString("2001:4860::7");
 	facts.hello = OwnAddressAtHello(true, true, old4, old6, facts.alias);
 	facts.advertised = CNetworkAddress::FromString("2001:4860::2");
-	ASSERT_FALSE(PlanUdpReask(facts).direct);
+	plan = PlanUdpReask(facts);
+	ASSERT_FALSE(plan.direct);
+	ASSERT_TRUE(plan.stale);
 	facts.advertised = old6;
 	plan = PlanUdpReask(facts);
 	ASSERT_TRUE(plan.direct);
-	ASSERT_TRUE(plan.certain);
+	ASSERT_FALSE(plan.stale);
+}
+
+TEST(PeerAddressing, ABuddyReaskFromAChangedIPv4IsStale)
+{
+	const auto old4 = CNetworkAddress::FromString("192.0.2.1");
+	UdpReaskFacts facts;
+	facts.canReaskDirect = false;
+	facts.connect = CNetworkAddress::FromString("203.0.113.7");
+	facts.hello =
+		OwnAddressAtHello(false, true, old4, CNetworkAddress::Absent(), CNetworkAddress::Absent());
+	facts.ownIPv4 = CNetworkAddress::FromString("192.0.2.2");
+	UdpReaskPlan plan = PlanUdpReask(facts);
+	ASSERT_FALSE(plan.direct);
+	ASSERT_FALSE(plan.stale);
+	ASSERT_TRUE(plan.buddyStale);
+	facts.ownIPv4 = old4;
+	ASSERT_FALSE(PlanUdpReask(facts).buddyStale);
+	// Our public IPv4 unknown, or the last hello over IPv6: nothing to compare.
+	facts.ownIPv4 = CNetworkAddress::FromString("192.0.2.2");
+	facts.hello = OwnAddressAtHello(true,
+		true,
+		old4,
+		CNetworkAddress::FromString("2001:4860::1"),
+		CNetworkAddress::FromString("2001:4860::7"));
+	ASSERT_FALSE(PlanUdpReask(facts).buddyStale);
+	facts.ownIPv4 = CNetworkAddress::Absent();
+	facts.hello =
+		OwnAddressAtHello(false, true, old4, CNetworkAddress::Absent(), CNetworkAddress::Absent());
+	ASSERT_FALSE(PlanUdpReask(facts).buddyStale);
 }
 
 TEST(PeerAddressing, AHighIDLastMetOverIPv6IsReaskedAtItsIPv6)
@@ -1521,24 +1556,26 @@ TEST(PeerAddressing, AHighIDLastMetOverIPv6IsReaskedAtItsIPv6)
 	UdpReaskPlan plan = PlanUdpReask(facts);
 	ASSERT_TRUE(plan.target == facts.alias);
 	ASSERT_TRUE(plan.hadFamilyChoice);
-	ASSERT_TRUE(plan.certain);
-	// After a miss there, its IPv4, which the uploader may not know us by.
+	// After a miss there, its IPv4.
 	facts.preferIPv4 = true;
-	plan = PlanUdpReask(facts);
-	ASSERT_TRUE(plan.target == facts.connect);
-	ASSERT_FALSE(plan.certain);
+	ASSERT_TRUE(PlanUdpReask(facts).target == facts.connect);
 	// Last met over IPv4, it keeps its IPv4 reask.
 	facts.preferIPv4 = false;
 	facts.hello = OwnAddressAtHello(false, true, ipv4, facts.advertised, CNetworkAddress::Absent());
 	plan = PlanUdpReask(facts);
 	ASSERT_TRUE(plan.target == facts.connect);
 	ASSERT_FALSE(plan.hadFamilyChoice);
-	ASSERT_TRUE(plan.certain);
 }
 
 TEST(PeerAddressing, ADirectReaskNeedsATarget)
 {
 	ASSERT_FALSE(PlanUdpReask(UdpReaskFacts{}).direct);
+	UdpReaskFacts facts;
+	facts.connect = CNetworkAddress::FromString("203.0.113.7");
+	ASSERT_TRUE(PlanUdpReask(facts).direct);
+	// No UDP port, or a TCP connection up.
+	facts.canReaskDirect = false;
+	ASSERT_FALSE(PlanUdpReask(facts).direct);
 }
 
 TEST(PeerAddressing, AFirewalledReaskNeedsAnAdvertisedGlobalIPv6)

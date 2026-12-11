@@ -338,8 +338,6 @@ public:
 	//! (PeerAddressing::HelloIPv6Alias()); a UDP reask goes to it and is matched by it.
 	const CNetworkAddress &GetHelloIPv6Alias() const { return m_helloIPv6Alias; }
 	bool ReaskWentToAlias() const { return m_reaskWentToAlias; }
-	//! The pending reask left from our address on the last hello (PeerAddressing::EReaskSource).
-	bool IsReaskCertain() const { return m_reaskCertain; }
 	//! The pending reask arrived though it was not answered: the TCP ask keeps the family.
 	void KeepReaskFamily() { m_reaskHadFamilyChoice = false; }
 	//! The current TCP target, which may promote a validated peer IPv6 without changing its identity.
@@ -1522,8 +1520,6 @@ private:
 	bool m_reaskHadFamilyChoice = false;
 	//! The pending reask went to the hello IPv6 alias.
 	bool m_reaskWentToAlias = false;
-	//! The pending reask left from our address on the last hello, so an OP_QUEUEFULL is an answer.
-	bool m_reaskCertain = false;
 	//! Our address on the last hello, which the uploader matches a reask by.
 	PeerAddressing::HelloOwnAddress m_helloOwn;
 	bool m_bHashsetRequested;
