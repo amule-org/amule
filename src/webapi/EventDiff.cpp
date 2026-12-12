@@ -131,8 +131,15 @@ std::string ToJsonDownloadEvent(const FileSnapshot &f)
 	  << ",\"speed_bytes_per_second\":" << f.download.speed_bytes_per_second << ",\"status\":\""
 	  << EscJson(f.download.status) << "\""
 	  << ",\"priority\":\"" << EscJson(f.download.priority) << "\""
-	  << ",\"priority_auto\":" << (f.download.priority_auto ? "true" : "false")
-	  << ",\"category_index\":" << f.download.category << ",\"sources\":{"
+	  << ",\"priority_auto\":" << (f.download.priority_auto ? "true" : "false") << ",\"category_index\":"
+	  << f.download.category
+	  // Null when the daemon gave no stamp, as on REST: a 0 would read as 1970.
+	  << ",\"last_received_at\":";
+	if (f.download.last_received_at != 0)
+		o << f.download.last_received_at;
+	else
+		o << "null";
+	o << ",\"sources\":{"
 	  << "\"total\":" << f.download.sources_total << ",\"unavailable\":" << f.download.sources_unavailable
 	  << ",\"transferring\":" << f.download.sources_transferring
 	  << ",\"a4af\":" << f.download.sources_a4af << "}"
@@ -384,6 +391,7 @@ bool EqualDownload(const FileSnapshot &a, const FileSnapshot &b)
 	       a.download.status == b.download.status &&
 	       a.download.priority_auto == b.download.priority_auto &&
 	       a.download.category == b.download.category &&
+	       a.download.last_received_at == b.download.last_received_at &&
 	       a.download.sources_total == b.download.sources_total &&
 	       a.download.sources_unavailable == b.download.sources_unavailable &&
 	       a.download.sources_transferring == b.download.sources_transferring &&

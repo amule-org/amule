@@ -620,13 +620,16 @@ void MergePartFileTag(const CEC_PartFile_Tag *pf, FileSnapshot &f, bool is_new)
 		if (pf->AssignIfExist(EC_TAG_PARTFILE_SOURCE_COUNT_A4AF, v))
 			f.download.sources_a4af = v;
 	}
+	{
+		std::uint32_t v = 0;
+		if (pf->AssignIfExist(EC_TAG_PARTFILE_LAST_RECV, v))
+			f.download.last_received_at = v;
+	}
 	// Detail-only fields (surfaced on GET /downloads/{hash} only).
 	{
 		std::uint32_t v = 0;
 		if (pf->AssignIfExist(EC_TAG_PARTFILE_LAST_SEEN_COMP, v))
 			f.download.last_seen_complete_at = v;
-		if (pf->AssignIfExist(EC_TAG_PARTFILE_LAST_RECV, v))
-			f.download.last_received_at = v;
 		if (pf->AssignIfExist(EC_TAG_PARTFILE_DOWNLOAD_ACTIVE, v))
 			f.download.active_seconds = v;
 		if (pf->AssignIfExist(EC_TAG_PARTFILE_SAVED_ICH, v))

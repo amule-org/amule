@@ -276,7 +276,7 @@ Every event the bus publishes. The `_added` and `_updated` payloads are BYTE-FOR
 
 #### `download_added` / `download_updated`
 
-Identical to the REST [`/api/v1/downloads`](REFERENCE.md#get-apiv1downloads) list-item shape. `_updated` fires on any field-level change including `completed_bytes`, `transferred_bytes`, `speed_bytes_per_second`, the source counters, `kad_comment_lookup_running`, `hashed_part_count` and `source_ecids` — clients see live progress (and the Kad-notes lookup start → finish edge, and a running hash) without polling.
+Identical to the REST [`/api/v1/downloads`](REFERENCE.md#get-apiv1downloads) list-item shape. `_updated` fires on any field-level change including `completed_bytes`, `transferred_bytes`, `speed_bytes_per_second`, `last_received_at`, the source counters, `kad_comment_lookup_running`, `hashed_part_count` and `source_ecids` — clients see live progress (and the Kad-notes lookup start → finish edge, and a running hash) without polling.
 
 ```json
 {
@@ -291,6 +291,7 @@ Identical to the REST [`/api/v1/downloads`](REFERENCE.md#get-apiv1downloads) lis
   "priority":      "normal",
   "priority_auto": true,
   "category_index": 0,
+  "last_received_at": 1767225600,
   "sources":  { "total": 217, "unavailable": 23, "transferring": 8, "a4af": 4 },
   "progress": { "percent": 29.85 },
   "kad_comment_lookup_running": false,
