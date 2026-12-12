@@ -783,8 +783,11 @@ struct UdpReaskFacts
 	HelloOwnAddress hello;
 	//! A LowID source with a valid Kad buddy, which takes OP_REASKCALLBACKUDP for it.
 	bool hasBuddy = false;
-	//! The source's hello said Kad found its UDP open (SupportsDirectUDPCallback()).
+	//! The source's hello said Kad found its UDP open (SupportsDirectUDPCallback()), at the UDP port
+	//! we reask: a NAT that changed the port maps nothing at the one the hello gave.
 	bool udpOpen = false;
+	//! !CamuleApp::IsFirewalledKadUDP(): Kad found our UDP open. `firewalled` is about TCP.
+	bool ourUdpOpen = false;
 };
 
 /** Where a reask goes. None and Skip leave the source to its TCP ask. */
@@ -824,16 +827,19 @@ inline bool MayReaskThroughBuddy(const CNetworkAddress &connect, const CNetworkA
 }
 
 /**
- * Whether the reask goes to the source's Kad buddy and not to the source, as eMule does: a LowID
- * source with a buddy MayReaskThroughBuddy() allows, unless Kad found its UDP open, since its NAT
- * drops a datagram it did not ask for. Not while we are firewalled: the source answers to the
- * address the buddy saw us at, and our own NAT or firewall drops that unasked. Not without the
- * source's UDP port or while TCP is connected, as for a direct reask.
+ * Whether the reask goes to the source's Kad buddy and not to the source: a LowID source with a
+ * buddy MayReaskThroughBuddy() allows, since its NAT drops a datagram it did not ask for. Not without
+ * the source's UDP port or while TCP is connected, as for a direct reask. This is eMule's rule, with
+ * two differences. While we are not firewalled, a source whose UDP Kad found open is reasked
+ * directly. While we are firewalled, eMule sends no reask; we keep the buddy route when Kad found
+ * our UDP open, since the source answers to the address the buddy saw us at, which only an open UDP
+ * port takes.
  */
 inline bool ReasksLowIdThroughBuddy(const UdpReaskFacts &facts)
 {
-	return facts.canReaskDirect && !facts.firewalled && facts.lowId && facts.hasBuddy && !facts.udpOpen &&
-	       MayReaskThroughBuddy(facts.connect, facts.alias);
+	return facts.canReaskDirect && facts.lowId && facts.hasBuddy &&
+	       MayReaskThroughBuddy(facts.connect, facts.alias) &&
+	       (facts.firewalled ? facts.ourUdpOpen : !facts.udpOpen);
 }
 
 /**

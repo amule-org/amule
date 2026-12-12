@@ -1598,9 +1598,11 @@ void CheckReaskRules(
 	};
 
 	// eMule's rule: a LowID source behind a NAT that drops what it did not ask for is reasked through
-	// its buddy, and only while we can take the answer and would reask it directly at all.
-	const bool buddyRule = facts.canReaskDirect && !facts.firewalled && facts.lowId && facts.hasBuddy &&
-			       !facts.udpOpen && MayReaskThroughBuddy(facts.connect, facts.alias);
+	// its buddy, with a UDP port and no TCP connection. Not firewalled, a source with open UDP is
+	// reasked directly; firewalled, the buddy route stays when our UDP takes the answer.
+	const bool buddyRule = facts.canReaskDirect && facts.lowId && facts.hasBuddy &&
+			       MayReaskThroughBuddy(facts.connect, facts.alias) &&
+			       (facts.firewalled ? facts.ourUdpOpen : !facts.udpOpen);
 	// The direct reask that is due, before the check of its source.
 	CNetworkAddress due;
 	if (buddyRule) {
@@ -1647,8 +1649,8 @@ void CheckReaskRules(
 		"route: skipped exactly when SkipsStaleReask()");
 	rule(!buddy || facts.hasBuddy, "buddy: only with a buddy");
 	rule(!buddy || buddyRule,
-		"buddy: only for a LowID without open UDP, not firewalled, with a UDP port and no "
-		"connection");
+		"buddy: only for a LowID with a UDP port and no connection, and not firewalled or with our "
+		"UDP open");
 	rule(!(buddyRule && plan.direct), "buddy: a source behind its buddy gets no direct reask");
 	rule(plan.route != EReaskRoute::None || !buddyRule,
 		"buddy: a source behind its buddy is never left without a route");
@@ -1685,7 +1687,7 @@ TEST(PeerAddressing, EveryReaskPlanKeepsTheReaskRules)
 		OwnAddressAtHello(true, true, ipv4, advertised[1], aliases[1]),
 		OwnAddressAtHello(true, true, ipv4, CNetworkAddress::FromString("2001:4860::9"), aliases[1]),
 		OwnAddressAtHello(true, false, ipv4, advertised[1], absent) };
-	constexpr int kFlags = 128;
+	constexpr int kFlags = 256;
 	const int cases = 5 * 3 * 3 * 2 * 6 * kFlags;
 	BrokenRules broken;
 	for (int n = 0; n < cases; ++n) {
@@ -1709,6 +1711,7 @@ TEST(PeerAddressing, EveryReaskPlanKeepsTheReaskRules)
 		facts.hasBuddy = (bits & 16) != 0;
 		facts.canReaskDirect = (bits & 32) != 0;
 		facts.udpOpen = (bits & 64) != 0;
+		facts.ourUdpOpen = (bits & 128) != 0;
 		const auto describe = [&] {
 			return wxString::Format(
 				"connect %s, alias %s, advertised %s, IPv4 %s, hello %d, flags %d",
@@ -1763,12 +1766,20 @@ TEST(PeerAddressing, TheReaskRouteIsDirectThroughTheBuddySkippedOrNone)
 	facts.hasBuddy = false;
 	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::Direct);
 	facts.hasBuddy = true;
-	// No UDP port or a TCP connection, or we are firewalled: no reask, through the buddy neither.
+	// No UDP port or a TCP connection: no reask, through the buddy neither.
 	facts.canReaskDirect = false;
 	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::None);
 	facts.canReaskDirect = true;
+	// Firewalled on TCP: through the buddy only when our UDP takes the answer. No direct reask to
+	// an IPv4 then, so the source's open UDP does not matter.
 	facts.firewalled = true;
 	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::None);
+	facts.ourUdpOpen = true;
+	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::Buddy);
+	facts.udpOpen = true;
+	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::Buddy);
+	facts.udpOpen = false;
+	facts.ourUdpOpen = false;
 	facts.firewalled = false;
 	// Our IPv4 changed since the last hello: skipped, through the buddy or direct.
 	facts.hello =

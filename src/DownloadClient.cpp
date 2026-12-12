@@ -1469,7 +1469,8 @@ void CUpDownClient::UDPReaskForDownload()
 	facts.ownIPv4 = CNetworkAddress::FromIPv4NetworkOrderOrAbsent(theApp->GetPublicIP(true));
 	facts.hello = m_helloOwn;
 	facts.hasBuddy = HasLowID() && GetBuddyIP() && GetBuddyPort() && HasValidBuddyID();
-	facts.udpOpen = SupportsDirectUDPCallback();
+	facts.udpOpen = SupportsDirectUDPCallback() && GetKadPort() == GetUDPPort();
+	facts.ourUdpOpen = !theApp->IsFirewalledKadUDP();
 	const PeerAddressing::UdpReaskPlan reask = PeerAddressing::PlanUdpReask(facts);
 
 	if (reask.route == PeerAddressing::EReaskRoute::Direct) {
