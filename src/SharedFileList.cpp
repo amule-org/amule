@@ -1615,13 +1615,17 @@ size_t CSharedFileList::RequestFolderRescan(const CPath &root)
 	// as it is, even when the last full reload did not know it. Without a trailing separator:
 	// the walk joins the names of its subfolders to it. IsRecursiveAncestor() compares the text
 	// of the path, so a ".." or a symlink could still lead out of the share: the path has to be
-	// inside a root once those are resolved, as the share endpoints require.
+	// inside a root once those are resolved, as the share endpoints require. The files found take
+	// the spelling of the folder, so a "." or an empty component is taken out of it first (there is
+	// no ".." left by then).
 	const auto &recursiveRoots = theApp->glob_prefs->shareddir_recursive_list;
 	if (theApp->glob_prefs->IsRecursiveAncestor(root) &&
 		std::any_of(recursiveRoots.begin(), recursiveRoots.end(), [&](const CPath &r) {
 			return root.IsContainedIn(r);
 		})) {
-		folders.assign(1, StripSeparators(root.GetRaw(), wxString::trailing));
+		wxFileName plain = wxFileName::DirName(root.GetRaw());
+		plain.Normalize(wxPATH_NORM_DOTS);
+		folders.assign(1, plain.GetPath());
 	}
 	if (folders.empty()) {
 		return 0;
