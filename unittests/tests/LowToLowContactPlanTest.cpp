@@ -179,6 +179,16 @@ TEST(LowToLowContactPlan, ARequestWaitingForTheKeyIsTheRoundsStep)
 	ASSERT_TRUE(sends.tried == order);
 }
 
+// A round with no punch allowed asks for the NAT callback as its first server step: no punch failed.
+TEST(LowToLowContactPlan, ARoundWithoutAPunchRunsNoPunchFallback)
+{
+	SFakeSends sends;
+	sends.sent = { ELowToLowTry::NatCallback };
+	const SLowToLowPlan plan = PlanLowToLowRound(SLowToLowFacts(), std::ref(sends));
+	ASSERT_TRUE(plan.step == EContactRouteReport::NatCallback);
+	ASSERT_FALSE(plan.fallbackRan);
+}
+
 // While a Kad rendezvous is awaited, no server step goes out: not the request once the key arrives,
 // nor the source's own server again.
 TEST(LowToLowContactPlan, NoServerStepWhileAKadRendezvousIsAwaited)

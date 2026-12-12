@@ -121,6 +121,15 @@ TEST(SourceContactState, AnAnswerStartsTheChainOver)
 	ASSERT_EQUALS(SourceRouteBit(ESourceRoute::Dial), state.failedRoutes);
 }
 
+// A fallback starts with its own routes untried: its saved chain start says a route failed.
+TEST(SourceContactState, AnAnswerAfterAFallbackCountsAsAfterAFailure)
+{
+	SSourceContactState state;
+	state.chainStart.Save(SSourceRoutes(), 0);
+	ASSERT_TRUE(AnswerContact(state));
+	ASSERT_FALSE(state.chainStart.Routes().has_value());
+}
+
 TEST(SourceContactState, ARoundStartsWithNothingOut)
 {
 	SSourceContactState state;
