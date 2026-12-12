@@ -10,6 +10,9 @@ platforms/Windows/*/libs/libGeoIP/GeoIP.h
 platforms/Windows/*/libs/libGeoIP/GeoIP_X.c
 *.suo
 
+# Files created by CLion
+.idea/
+
 # Other files created by various editors
 .*~
 *~
