@@ -120,6 +120,7 @@ wxBEGIN_EVENT_TABLE(CSplashScreen, wxFrame)
 	EVT_TIMER(wxID_ANY, CSplashScreen::OnCloseTimer)
 	EVT_CLOSE(CSplashScreen::OnClose)
 	EVT_MOTION(CSplashScreen::OnMouse)
+	EVT_LEFT_DOWN(CSplashScreen::OnMouse)
 	EVT_LEFT_UP(CSplashScreen::OnMouse)
 	EVT_LEAVE_WINDOW(CSplashScreen::OnMouse)
 wxEND_EVENT_TABLE()
@@ -326,6 +327,10 @@ void CSplashScreen::Finish()
 	// wxWindow::Destroy() is already deferred (it posts to the idle handler), so the frame
 	// outlives this call either way.
 	const int remainingMs = static_cast<int>((kMinimumVisibleMs - visibleMs).ToLong());
+	// The Cancel button went with the handler: repaint without it.
+	m_cancelHover = false;
+	SetCursor(wxNullCursor);
+	Refresh();
 	m_closeTimer.SetOwner(this);
 	m_closeTimer.StartOnce(remainingMs);
 }
@@ -375,7 +380,7 @@ int CSplashScreen::BarTop() const
 
 wxRect CSplashScreen::CancelButtonRect() const
 {
-	if (m_phase != Phase::RemoteStartup) {
+	if (m_phase != Phase::RemoteStartup || !m_onCancel) {
 		return wxRect();
 	}
 	// Under the status line, which sits under the bar.
@@ -394,8 +399,15 @@ void CSplashScreen::OnMouse(wxMouseEvent &evt)
 		SetCursor(over ? wxCursor(wxCURSOR_HAND) : wxNullCursor);
 		RefreshRect(cancel, false);
 	}
-	if (over && evt.LeftUp()) {
-		Cancel();
+	// Like a native button: the press and the release must both be on it.
+	if (evt.LeftDown()) {
+		m_cancelPressed = over;
+	} else if (evt.LeftUp()) {
+		const bool pressed = m_cancelPressed;
+		m_cancelPressed = false;
+		if (over && pressed) {
+			Cancel();
+		}
 	}
 }
 

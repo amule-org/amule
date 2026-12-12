@@ -105,11 +105,12 @@ private:
 	void Cancel();
 
 	int BarTop() const;
-	// Empty outside RemoteStartup.
+	// Empty outside RemoteStartup, and once Finish() has dropped the cancel handler.
 	wxRect CancelButtonRect() const;
 
 	std::function<void()> m_onCancel;
 	bool m_cancelHover = false;
+	bool m_cancelPressed = false;
 
 	// Runs down the remainder of the minimum display time when Finish() is
 	// called early, so that wait costs the main thread nothing.
