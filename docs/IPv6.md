@@ -36,7 +36,11 @@ scoped) is not sent to. No datagram goes to an IPv6 peer while a proxy is in use
 carries IPv4 only. Kad and uTP stay on IPv4. In a build with QUIC, the
 QUIC frames also take an IPv6 peer, and an empty `OP_HOLEPUNCH` from an IPv6 endpoint an ed2k-server
 `0x61` named is accepted; every other NAT-T frame stays on IPv4. The server UDP socket stays on
-IPv4, since ed2k servers are IPv4 only.
+IPv4, since ed2k servers are IPv4 only, with one exception: when the server announces that it takes
+the NAT-T keepalive over IPv6 and its own IPv6 address, a LowID client in a build with IPv6, QUIC
+and NAT-T also sends its keepalive there, so the server can pass our IPv6 UDP endpoint to peers.
+Nothing is sent over IPv6 without a usable IPv6 source, to a server address the IP filter refuses,
+or while obfuscation is required.
 
 With `1`, aMule also dials native IPv6 peers. That includes Kad sources that are firewalled on
 IPv4 and publish an IPv6 address (eMuleAI's `ip6` tag), when we are firewalled too.

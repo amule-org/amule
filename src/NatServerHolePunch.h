@@ -280,6 +280,39 @@ inline bool ShouldSendKeepalive(const KeepaliveFacts &facts)
 	       facts.weAreLowId && facts.udpPort != 0 && facts.canDial;
 }
 
+struct IPv6KeepaliveFacts
+{
+	// The IPv4 0x9F's own facts: the IPv6 one goes only with it.
+	KeepaliveFacts keepalive;
+	// The 0x9F carries the session proof.
+	bool keepaliveProof = false;
+	// The server's ST_NATT_IPV6 bits.
+	std::uint8_t serverNattIPv6Flags = 0;
+	// The server's ST_IPV6, as ParseGlobalIPv6() read it.
+	CNetworkAddress serverIPv6;
+	// The server IP filter refuses serverIPv6 (the server hands out addresses that may be a third
+	// party's).
+	bool serverIPv6Filtered = false;
+	// PeerAddressing::NatTSourceIPv6(): the source the punches are keyed and pinned over.
+	CNetworkAddress source;
+	// "Require obfuscation" (thePrefs::IsClientCryptLayerRequired()).
+	bool obfuscationRequired = false;
+};
+
+// Whether to send OP_NATT_KEEPALIVE over IPv6 to the server's ST_IPV6, so it takes the datagram's
+// source as our IPv6 endpoint for the 54-byte 0x61. Only with the proof (a bare hash is taken from
+// the session's address alone), with the bit the server announced, an address the server IP filter
+// lets through, and the source the punches will use, which must be what the server stores. A proof
+// 0x9F is plain unless obfuscation is required, when the IPv4 one is obfuscated (or not sent): no
+// server announces IPv6 obfuscation, so under "require" nothing goes over IPv6.
+inline bool ShouldSendIPv6Keepalive(const IPv6KeepaliveFacts &facts)
+{
+	return ShouldSendKeepalive(facts.keepalive) && facts.keepaliveProof &&
+	       ServerNatTIPv6::KeepaliveOverIPv6(facts.serverNattIPv6Flags) &&
+	       PeerAddressing::CanKeyEd2kUdpOnIPv6(facts.serverIPv6) && !facts.serverIPv6Filtered &&
+	       PeerAddressing::CanKeyEd2kUdpOnIPv6(facts.source) && !facts.obfuscationRequired;
+}
+
 struct RequestFacts
 {
 	std::uint32_t ourId = 0;

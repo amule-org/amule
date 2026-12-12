@@ -64,6 +64,10 @@
 #include <algorithm>                         // Needed for std::copy_n, std::any_of
 #include <protocol/ed2k/Client2Client/UDP.h> // Needed for OP_HOLEPUNCH
 #endif
+#ifdef AMULE_NAT_IPV6_PUNCH
+#include "LibSocket.h"      // Needed for GetSocketAdvertisedIPv6, GetSocketLocalIPv6
+#include "PeerAddressing.h" // Needed for NatTSourceIPv6
+#endif
 
 // #define DEBUG_CLIENT_PROTOCOL
 
@@ -1030,6 +1034,50 @@ void CServerConnect::ProcessLowIdHolePunchDialBacks()
 
 #endif
 
+#ifdef AMULE_NAT_IPV6_PUNCH
+namespace
+{
+// The proof 0x9F over IPv6, so the server stores the datagram's source as our IPv6 endpoint. It takes
+// the next counter, so it must leave right after the IPv4 one. The decision is taken at every call
+// from what the socket holds now: an OP_SERVERIDENT that withdrew the bit or the address stops it.
+void SendIPv6HolePunchKeepalive(const NatServerHolePunch::KeepaliveFacts &keepalive,
+	bool keepaliveProof,
+	CServerSocket &socket,
+	const CServer &server,
+	const NatPunch::Hash &ownHash,
+	const NatPunch::Hash &sessionToken)
+{
+	const CNetworkAddress &serverIPv6 = socket.GetServerIPv6();
+	const bool canSend = PeerAddressing::CanKeyEd2kUdpOnIPv6(serverIPv6);
+	const NatServerHolePunch::IPv6KeepaliveFacts facts{ keepalive,
+		keepaliveProof,
+		socket.GetNattIPv6Flags(),
+		serverIPv6,
+		canSend && theApp->ipfilter->IsFiltered(serverIPv6, true),
+		PeerAddressing::NatTSourceIPv6(GetSocketAdvertisedIPv6(), GetSocketLocalIPv6()),
+		thePrefs::IsClientCryptLayerRequired() };
+	if (!NatServerHolePunch::ShouldSendIPv6Keepalive(facts)) {
+		return;
+	}
+
+	const std::vector<std::uint8_t> payload = NatServerHolePunch::BuildKeepaliveProof(
+		ownHash, sessionToken, socket.NextNattKeepaliveCounter());
+	CMemFile data(payload.data(), payload.size());
+	CPacket *packet = new CPacket(data, OP_EDONKEYPROT, NatServerUdp::OP_NATT_KEEPALIVE);
+	const uint16 serverUdpPort = static_cast<uint16>(server.GetPort() + 4);
+	const uint32 size = packet->GetPacketSize();
+	AddDebugLogLineN(logServer,
+		CFormat("Client UDP socket: OP_NATT_KEEPALIVE with proof to %s") %
+			AddressWithPort(serverIPv6.ToWxString(), serverUdpPort));
+	// natT: the source is the one the punches use, which the server hands to our peers.
+	if (theApp->clientudp->TrySendPacket(
+		    packet, serverIPv6, serverUdpPort, false, nullptr, false, 0, true)) {
+		theStats::AddUpOverheadServer(size);
+	}
+}
+} // namespace
+#endif
+
 void CServerConnect::TrySendLowIdHolePunchKeepalive()
 {
 	if (theApp->clientudp == nullptr) {
@@ -1104,6 +1152,14 @@ void CServerConnect::TrySendLowIdHolePunchKeepalive()
 			Uint32_16toStringIP_Port(server->GetIP(), serverUdpPort));
 	theStats::AddUpOverheadServer(packet->GetPacketSize());
 	theApp->clientudp->SendPacket(packet, server->GetIP(), serverUdpPort, false, nullptr, false, 0);
+#ifdef AMULE_NAT_IPV6_PUNCH
+	// Only a proof 0x9F gets here without an obfuscated early return, and under "require" the IPv6
+	// one is refused anyway. Always after the IPv4 one, for the order of the counters.
+	if (keepaliveProof) {
+		SendIPv6HolePunchKeepalive(
+			facts, keepaliveProof, *connectedsocket, *server, ownHash, *sessionToken);
+	}
+#endif
 }
 
 void CServerConnect::RetryKeepaliveAwaitingServerKey()

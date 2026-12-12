@@ -150,13 +150,15 @@ public:
 		const uint8 *pachTargetClientHashORKadID,
 		bool bKad,
 		uint32 nReceiverVerifyKey);
+	//! A @a natT datagram leaves from PeerAddressing::NatTSourceIPv6() to an IPv6 destination.
 	bool TrySendPacket(CPacket *packet,
 		const CNetworkAddress &address,
 		uint16 port,
 		bool bEncrypt,
 		const uint8 *pachTargetClientHashORKadID,
 		bool bKad,
-		uint32 nReceiverVerifyKey);
+		uint32 nReceiverVerifyKey,
+		bool natT = false);
 	/**
 	 * Queues a client packet, taking ownership either way: obfuscated for @a targetClientHash when
 	 * we can key it, else plain, or dropped if @a requireObfuscation. False when dropped now; one

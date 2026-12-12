@@ -682,6 +682,14 @@ target_compile_features (ServerNatTIPv6Test PRIVATE cxx_std_17)
 target_link_libraries (ServerNatTIPv6Test muleunit mulecommon ${Boost_LIBRARIES})
 add_test (NAME ServerNatTIPv6Test COMMAND ServerNatTIPv6Test)
 
+# The IPv6 0x9F decision, pure.
+add_executable (NatServerIPv6KeepaliveTest NatServerIPv6KeepaliveTest.cpp ${CMAKE_SOURCE_DIR}/src/NetworkAddress.cpp)
+target_include_directories (NatServerIPv6KeepaliveTest PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/include ${CMAKE_BINARY_DIR})
+target_compile_features (NatServerIPv6KeepaliveTest PRIVATE cxx_std_17)
+target_compile_definitions (NatServerIPv6KeepaliveTest PRIVATE ENABLE_NAT_TRAVERSAL)
+target_link_libraries (NatServerIPv6KeepaliveTest muleunit mulecommon ${Boost_LIBRARIES})
+add_test (NAME NatServerIPv6KeepaliveTest COMMAND NatServerIPv6KeepaliveTest)
+
 add_executable (NatServerKeepaliveProofTest
 	NatServerKeepaliveProofTest.cpp
 	${CMAKE_SOURCE_DIR}/src/NatServerKeepaliveProof.cpp
