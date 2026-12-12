@@ -63,6 +63,7 @@
 #include "KadBuddyLiveness.h"
 #include "kademlia/utils/KadUDPKey.h" // Needed for CKadUDPKey
 #include "KadBuddyIdLayout.h"         // Needed for IsKadCallbackRetryDue
+#include "KadState.h"                 // Needed for EKadState
 #include "NatRendezvousPolicy.h"      // Needed for SKadEndpoint
 #include "PeerAddressing.h"           // Needed for HelloOwnAddress
 #ifdef ENABLE_NAT_TRAVERSAL
@@ -118,21 +119,6 @@ enum EInfoPacketState
 	IP_EDONKEYPROTPACK = 1,
 	IP_EMULEPROTPACK = 2,
 	IP_BOTH = 3
-};
-
-enum EKadState
-{
-	KS_NONE,
-	KS_QUEUED_FWCHECK,
-	KS_CONNECTING_FWCHECK,
-	KS_CONNECTED_FWCHECK,
-	KS_QUEUED_BUDDY,
-	KS_INCOMING_BUDDY,
-	KS_CONNECTING_BUDDY,
-	KS_CONNECTED_BUDDY,
-	KS_QUEUED_FWCHECK_UDP,
-	KS_FWCHECK_UDP,
-	KS_CONNECTING_FWCHECK_UDP
 };
 
 // Lifecycle of a "View Files" (browse peer shared files) request. The values are a wire contract,
