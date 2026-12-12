@@ -189,8 +189,8 @@ void CServerListCtrl::RemoveAllServers(bool selectedOnly)
 		}
 
 		if (server == m_connected && connected) {
-			wxMessageBox(_("You are connected to a server you are trying to delete. Please "
-				       "disconnect first. The server was NOT deleted."),
+			theApp->ShowAlert(_("You are connected to a server you are trying to delete. Please "
+					    "disconnect first. The server was NOT deleted."),
 				_("Info"),
 				wxOK,
 				this);
@@ -201,7 +201,7 @@ void CServerListCtrl::RemoveAllServers(bool selectedOnly)
 			const wxString name = (!server->GetListName() ? wxString(_("(Unknown name)"))
 								      : server->GetListName());
 
-			if (wxMessageBox(
+			if (theApp->ShowAlert(
 				    CFormat(_("Are you sure you want to delete the static server %s")) % name,
 				    _("Cancel"),
 				    wxICON_QUESTION | wxYES_NO | wxNO_DEFAULT,
@@ -737,7 +737,7 @@ void CServerListCtrl::OnRemoveServers(wxCommandEvent &event)
 		if (ItemDataCount()) {
 			wxString question = _("Are you sure that you wish to delete all servers?");
 
-			if (wxMessageBox(
+			if (theApp->ShowAlert(
 				    question, _("Cancel"), wxICON_QUESTION | wxYES_NO | wxNO_DEFAULT, this) ==
 				wxYES) {
 				if (theApp->serverconnect->IsConnecting()) {
@@ -758,7 +758,7 @@ void CServerListCtrl::OnRemoveServers(wxCommandEvent &event)
 				question = _("Are you sure that you wish to delete the selected servers?");
 			}
 
-			if (wxMessageBox(
+			if (theApp->ShowAlert(
 				    question, _("Cancel"), wxICON_QUESTION | wxYES_NO | wxNO_DEFAULT, this) ==
 				wxYES) {
 				RemoveAllServers(true);

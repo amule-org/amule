@@ -230,9 +230,9 @@ void CDirectoryTreeCtrl::OnItemActivated(wxTreeEvent &evt)
 	// un-bold the item and have the entry reappear after Apply. Block it with a message saying
 	// what to do instead: drop the recursive marker on the root, or right-click an ancestor.
 	if (IsInsideRecursiveShare(GetFullPath(hItem))) {
-		wxMessageBox(_("This directory is part of a recursive share. "
-			       "To remove it, un-share or modify the recursive "
-			       "share root above it."),
+		theApp->ShowAlert(_("This directory is part of a recursive share. "
+				    "To remove it, un-share or modify the recursive "
+				    "share root above it."),
 			_("Cannot unshare inside a recursive share"),
 			wxOK | wxICON_INFORMATION,
 			this);
@@ -268,9 +268,9 @@ void CDirectoryTreeCtrl::OnRButtonDown(wxTreeEvent &evt)
 	// recursive marker is either redundant or impotent (DelRecursiveShare on a non-root is a
 	// no-op). Block both with the same explanatory message.
 	if (IsInsideRecursiveShare(fullPath)) {
-		wxMessageBox(_("This directory is part of a recursive share. "
-			       "To remove it, un-share or modify the recursive "
-			       "share root above it."),
+		theApp->ShowAlert(_("This directory is part of a recursive share. "
+				    "To remove it, un-share or modify the recursive "
+				    "share root above it."),
 			_("Cannot modify inside a recursive share"),
 			wxOK | wxICON_INFORMATION,
 			this);

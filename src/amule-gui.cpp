@@ -44,8 +44,9 @@
 #include "PartFile.h"            // Needed for CPartFile
 #include "PartFileHashThread.h"  // Needed for EVT_PARTFILE_HASH_RESULT
 
-#include "muuli_wdr.h" // Needed for IDs
-#include "amuleDlg.h"  // Needed for CamuleDlg
+#include "muuli_wdr.h"      // Needed for IDs
+#include "amuleDlg.h"       // Needed for CamuleDlg
+#include "ModalEventPump.h" // Needed for CModalEventPump
 #ifdef GEOIP_GUI
 #include "CountryFlags.h"    // Needed for CCountryFlags
 #include "IP2Country.h"      // Needed for CIP2Country
@@ -152,16 +153,11 @@ CamuleGuiBase::~CamuleGuiBase()
 #endif
 }
 
-int CamuleGuiBase::ShowAlert(wxString msg, wxString title, int flags)
+int CamuleGuiBase::ShowAlert(const wxString &msg, const wxString &title, int flags, wxWindow *parent)
 {
-#ifdef __WXMAC__
-	// The native box stops queued wx events while it is open: the core timer in aMule, the EC
-	// socket in amuleGUI. Timers still fire, so one runs the queued events meanwhile.
-	wxTimer pump;
-	pump.Bind(wxEVT_TIMER, [](wxTimerEvent &) { wxTheApp->ProcessPendingEvents(); });
-	pump.Start(50);
-#endif
-	return wxMessageBox(msg, title, flags);
+	const CModalEventPump pump;
+
+	return wxMessageBox(msg, title, flags, parent);
 }
 
 void CamuleGuiBase::ApplyConfiguredAppearance()
@@ -360,9 +356,9 @@ int CamuleGuiApp::InitGui(bool geometry_enable, wxString &geometry_string)
 	return 0;
 }
 
-int CamuleGuiApp::ShowAlert(wxString msg, wxString title, int flags)
+int CamuleGuiApp::ShowAlert(const wxString &msg, const wxString &title, int flags, wxWindow *parent)
 {
-	return CamuleGuiBase::ShowAlert(msg, title, flags);
+	return CamuleGuiBase::ShowAlert(msg, title, flags, parent);
 }
 
 int CamuleGuiApp::OnExit()

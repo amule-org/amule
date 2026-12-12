@@ -72,7 +72,7 @@ bool CamuleDaemonApp::Initialize(int &, wxChar **)
 	FAIL_M("Unexpected daemon initialization");
 	return false;
 }
-int CamuleDaemonApp::ShowAlert(wxString, wxString, int)
+int CamuleDaemonApp::ShowAlert(const wxString &, const wxString &, int, wxWindow *)
 {
 	FAIL_M("Unexpected alert");
 	return 0;

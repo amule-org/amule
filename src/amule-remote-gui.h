@@ -1134,7 +1134,8 @@ public:
 
 	bool CopyTextToClipboard(wxString strText);
 
-	virtual int ShowAlert(wxString msg, wxString title, int flags);
+	virtual int ShowAlert(
+		const wxString &msg, const wxString &title, int flags, wxWindow *parent = nullptr);
 
 	void ShutDown(wxCloseEvent &evt);
 

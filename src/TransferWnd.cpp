@@ -229,7 +229,8 @@ void CTransferWnd::UpdateCategory(int index)
 void CTransferWnd::OnSetCatStatus(wxCommandEvent &event)
 {
 	if (event.GetId() == MP_CANCEL) {
-		if (wxMessageBox(_("Are you sure you wish to cancel and delete all files in this category?"),
+		if (theApp->ShowAlert(
+			    _("Are you sure you wish to cancel and delete all files in this category?"),
 			    _("Confirmation Required"),
 			    wxYES_NO | wxNO_DEFAULT | wxCENTRE | wxICON_EXCLAMATION,
 			    this) == wxNO) {
@@ -267,7 +268,7 @@ void CTransferWnd::OnSetCatPriority(wxCommandEvent &event)
 void CTransferWnd::OnAddCategory(wxCommandEvent &WXUNUSED(event))
 {
 	if (theApp->glob_prefs->GetCatCount() >= CPreferences::MaxCategories) {
-		wxMessageBox(_("Only 99 categories are supported."),
+		theApp->ShowAlert(_("Only 99 categories are supported."),
 			_("Too many categories!"),
 			wxOK | wxICON_EXCLAMATION);
 		return;

@@ -36,10 +36,8 @@
 
 #include "Flatpak.h"
 #include "PlayerExecutable.h"
-#include "ExternalCommand.h" // Needed for template expansion and RunDetached
-#ifdef CLIENT_GUI
-#include "amule.h" // Needed for theApp->glob_prefs (ApplyPathMapping)
-#endif
+#include "ExternalCommand.h"    // Needed for template expansion and RunDetached
+#include "amule.h"              // Needed for theApp->glob_prefs (ApplyPathMapping) and theApp->ShowAlert
 #include "KnownFile.h"          // Needed for CKnownFile
 #include "Logger.h"             // Needed for AddLogLineC
 #include "OtherFunctions.h"     // Needed for GetFiletype
@@ -56,7 +54,7 @@ void Fail(const wxString &message, wxWindow *parent, bool reportModally)
 {
 	AddLogErrorC(message);
 	if (reportModally && parent != nullptr) {
-		wxMessageBox(message, _("File preview"), wxOK | wxICON_EXCLAMATION, parent);
+		theApp->ShowAlert(message, _("File preview"), wxOK | wxICON_EXCLAMATION, parent);
 	}
 }
 
@@ -266,7 +264,7 @@ void Open(CKnownFile *file, wxWindow *parent)
 	if (incomplete) {
 		if (player.IsEmpty()) {
 			if (parent != nullptr) {
-				wxMessageBox(
+				theApp->ShowAlert(
 					_("Previewing an unfinished download needs a video player: the "
 					  "partly-downloaded file has no type the system can open on its "
 					  "own. One can be set in Preferences -> General."),

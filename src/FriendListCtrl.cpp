@@ -234,7 +234,8 @@ void CFriendListCtrl::OnRemoveFriend(wxCommandEvent &WXUNUSED(event))
 		question = _("Are you sure that you wish to delete the selected friends?");
 	}
 
-	if (wxMessageBox(question, _("Cancel"), wxICON_QUESTION | wxYES_NO | wxNO_DEFAULT, this) == wxYES) {
+	if (theApp->ShowAlert(question, _("Cancel"), wxICON_QUESTION | wxYES_NO | wxNO_DEFAULT, this) ==
+		wxYES) {
 		// Collect the selected friends first, then remove them. On amuleGUI RemoveFriend()
 		// is asynchronous -- it only sends an EC request, and the row is dropped when the
 		// daemon pushes the updated list -- so the removed friend is still selected when it
@@ -295,8 +296,9 @@ void CFriendListCtrl::OnSetFriendslot(wxCommandEvent &event)
 	theApp->friendlist->SetFriendSlot(reinterpret_cast<CFriend *>(selected.front()), event.IsChecked());
 
 	if (selected.size() > 1) {
-		wxMessageBox(_("You are not allowed to set more than one friendslot.\n Only one slot was "
-			       "assigned."),
+		theApp->ShowAlert(
+			_("You are not allowed to set more than one friendslot.\n Only one slot was "
+			  "assigned."),
 			_("Multiple selection"),
 			wxOK | wxICON_ERROR,
 			this);

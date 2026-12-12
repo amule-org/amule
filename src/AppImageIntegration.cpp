@@ -416,7 +416,7 @@ void PromptAndInstall(wxWindow *parent)
 			_("Cannot install desktop integration: the APPDIR environment variable is not set. "
 			  "This usually means the AppImage was launched in a non-standard way.");
 		AddLogErrorC(msg);
-		wxMessageBox(msg, _("aMule integration failed"), wxOK | wxICON_ERROR, parent);
+		theApp->ShowAlert(msg, _("aMule integration failed"), wxOK | wxICON_ERROR, parent);
 		return;
 	}
 
@@ -429,7 +429,7 @@ void PromptAndInstall(wxWindow *parent)
 					   "that your home directory is writable."),
 				userAppsDir);
 		AddLogErrorC(msg);
-		wxMessageBox(msg, _("aMule integration failed"), wxOK | wxICON_ERROR, parent);
+		theApp->ShowAlert(msg, _("aMule integration failed"), wxOK | wxICON_ERROR, parent);
 		return;
 	}
 
@@ -447,7 +447,7 @@ void PromptAndInstall(wxWindow *parent)
 							"%s. Check that your home directory is writable."),
 			destAmuleDesktop);
 		AddLogErrorC(msg);
-		wxMessageBox(msg, _("aMule integration failed"), wxOK | wxICON_ERROR, parent);
+		theApp->ShowAlert(msg, _("aMule integration failed"), wxOK | wxICON_ERROR, parent);
 		return;
 	}
 

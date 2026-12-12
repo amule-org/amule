@@ -39,6 +39,7 @@
 #include "OtherFunctions.h"         // Needed for CastChild
 #include "Preferences.h"            // Needed for CPreferences
 #include "amule.h"                  // Needed for theApp
+#include "ModalEventPump.h"         // Needed for CModalEventPump
 #include "muuli_wdr.h"              // Needed for CategoriesEditWindow
 
 wxBEGIN_EVENT_TABLE(CCatDialog, wxDialog)
@@ -109,6 +110,8 @@ void CCatDialog::OnBnClickedBrowse(wxCommandEvent &WXUNUSED(evt))
 {
 	wxString dir = CastChild(IDC_INCOMING, wxTextCtrl)->GetValue();
 
+	const CModalEventPump pump;
+
 	dir = wxDirSelector(
 		_("Choose a folder for incoming files"), dir, wxDD_DEFAULT_STYLE, wxDefaultPosition, this);
 	if (!dir.IsEmpty()) {
@@ -122,7 +125,7 @@ void CCatDialog::OnBnClickedOk(wxCommandEvent &WXUNUSED(evt))
 
 	// No empty names
 	if (newname.IsEmpty()) {
-		wxMessageBox(_("You must specify a name for the category!"), _("Info"), wxOK, this);
+		theApp->ShowAlert(_("You must specify a name for the category!"), _("Info"), wxOK, this);
 		return;
 	}
 
@@ -130,7 +133,7 @@ void CCatDialog::OnBnClickedOk(wxCommandEvent &WXUNUSED(evt))
 
 	// No empty dirs please
 	if (!newpath.IsOk()) {
-		wxMessageBox(_("You must specify a path for the category!"), _("Info"), wxOK, this);
+		theApp->ShowAlert(_("You must specify a path for the category!"), _("Info"), wxOK, this);
 
 		return;
 	}
@@ -140,7 +143,7 @@ void CCatDialog::OnBnClickedOk(wxCommandEvent &WXUNUSED(evt))
 #ifndef CLIENT_GUI
 	if (!newpath.DirExists()) {
 		if (!CPath::MakeDir(newpath)) {
-			wxMessageBox(
+			theApp->ShowAlert(
 				_("Failed to create incoming dir for category. Please specify a valid path!"),
 				_("Info"),
 				wxOK,

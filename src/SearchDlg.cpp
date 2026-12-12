@@ -334,7 +334,7 @@ void CSearchDlg::OnBnClickedClearHistory(wxCommandEvent &WXUNUSED(evt))
 // ever needs to clear without asking.
 void CSearchDlg::ConfirmAndClearSearchHistory()
 {
-	const int answer = wxMessageBox(_("Clear the saved search history? This cannot be undone."),
+	const int answer = theApp->ShowAlert(_("Clear the saved search history? This cannot be undone."),
 		_("Clear Search History"),
 		wxYES_NO | wxNO_DEFAULT | wxICON_QUESTION,
 		this);
@@ -1178,7 +1178,7 @@ void CSearchDlg::OnBnClickedStart(wxCommandEvent &WXUNUSED(evt))
 void CSearchDlg::StartSearchFromForm(CSearchListCtrl *reuse)
 {
 	if (!thePrefs::GetNetworkED2K() && !thePrefs::GetNetworkKademlia()) {
-		wxMessageBox(_("It's impossible to search when both eD2k and Kademlia are disabled."),
+		theApp->ShowAlert(_("It's impossible to search when both eD2k and Kademlia are disabled."),
 			_("Search error"),
 			wxOK | wxCENTRE | wxICON_ERROR);
 		return;
@@ -1205,7 +1205,7 @@ void CSearchDlg::StartSearchFromForm(CSearchListCtrl *reuse)
 		const int newType = GetSelectedSearchTypeCanonical();
 		if ((newType == LocalSearch || newType == GlobalSearch || newType == AllSearch) &&
 			HasRunningEd2kSearch()) {
-			const int answer = wxMessageBox(
+			const int answer = theApp->ShowAlert(
 				_("An eD2k search is still running. Starting a new one will stop it, "
 				  "because the eD2k protocol allows only one search at a time.\n\n"
 				  "Results already found are kept; only new ones stop arriving.\n\n"
@@ -1684,8 +1684,9 @@ CSearchList::CSearchParams CSearchDlg::ReadSearchParams(bool showWarning)
 				std::numeric_limits<uint32_t>::max(),
 				availability)) {
 			if (showWarning)
-				wxMessageBox(_("Enter whole, non-negative sizes and availability within the "
-					       "supported range."),
+				theApp->ShowAlert(
+					_("Enter whole, non-negative sizes and availability within the "
+					  "supported range."),
 					_("Search warning"),
 					wxOK | wxCENTRE | wxICON_INFORMATION,
 					this);
@@ -1695,11 +1696,11 @@ CSearchList::CSearchParams CSearchDlg::ReadSearchParams(bool showWarning)
 
 		if ((params.maxSize < params.minSize) && (params.maxSize)) {
 			if (showWarning) {
-				wxMessageDialog dlg(this,
+				theApp->ShowAlert(
 					_("Min size must be smaller than max size. Max size ignored."),
 					_("Search warning"),
-					wxOK | wxCENTRE | wxICON_INFORMATION);
-				dlg.ShowModal();
+					wxOK | wxCENTRE | wxICON_INFORMATION,
+					this);
 			}
 
 			params.maxSize = 0;

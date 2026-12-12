@@ -1011,8 +1011,9 @@ void CSearchListCtrl::OnRelatedSearch(wxCommandEvent &WXUNUSED(event))
 		searchtype->SetToolTip(SearchModeHelp(LocalSearch));
 		theApp->amuledlg->m_searchwnd->StartNewSearch();
 	} else {
-		wxMessageBox(_("You are not currently connected to a server supporting the Related Files "
-			       "search function"),
+		theApp->ShowAlert(
+			_("You are not currently connected to a server supporting the Related Files "
+			  "search function"),
 			_("Search error"),
 			wxOK | wxCENTRE | wxICON_ERROR);
 	}
