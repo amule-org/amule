@@ -15,9 +15,14 @@ die () {
 usage() {
 	echo "Compiles the program"
 	echo
-	echo "Usage: $0 [-d] [-e] [-s] [--clean] [-h | -?]"
+	echo "Usage: $0 [-d] [-e] [-s] [--clean] [--coverage] [-h | -?]"
 	echo "  --clean      Remove the build folder first, for a full rebuild"
 	echo "               (default is an incremental build)"
+	echo "  --coverage   Debug build instrumented for coverage (ENABLE_COVERAGE)"
+	echo "               in its own folder, build-coverage, then a gcovr report"
+	echo "               of src/ on the terminal and in"
+	echo "               build-coverage/coverage/index.html. Needs GCC and"
+	echo "               gcovr 6.0 or later."
 	echo "  -d           Enable debug compilation (default is release)"
 	echo "  -e"
 	echo "  --experimental"
@@ -39,7 +44,9 @@ usage() {
 	echo "               the build folder are left untouched."
 }
 
+BUILD_DIR=build
 OPT_CLEAN=0
+OPT_COVERAGE=0
 OPT_DEBUG=Release
 OPT_EXPERIMENTAL=NO
 OPT_J=1
@@ -49,7 +56,7 @@ OPT_STRIP=0
 # Setup parse options
 # -o "j:" means short flag 'j' requires an argument
 # --long "jobs:" means long flag 'jobs' requires an argument
-if ! PARAMS=$(getopt -o "dehj:cs" -l "clean,debug,experimental,jobs:,help,measure-cache,strip" -n "$0" -- "$@"); then
+if ! PARAMS=$(getopt -o "dehj:cs" -l "clean,coverage,debug,experimental,jobs:,help,measure-cache,strip" -n "$0" -- "$@"); then
 	# If getopt fails (invalid flag), exit
 	usage
 	false; die 10
@@ -62,6 +69,13 @@ while true; do
 	case "$1" in
 	--clean )
 		OPT_CLEAN=1
+		shift
+		;;
+	--coverage )
+		OPT_COVERAGE=1
+		OPT_DEBUG=Debug
+		BUILD_DIR=build-coverage
+		echo "[COVERAGE build ENABLED]"
 		shift
 		;;
 	-d | --debug )
@@ -110,12 +124,24 @@ done
 
 cmake_configure () {
 	if [[ ${OPT_CLEAN} == 1 ]]; then
-		rm -rf build
+		rm -rf "${BUILD_DIR}"
 		die 21 "Error trying to remove the build folder"
 	fi
 
+	local EXTRA_FLAGS=()
+	if [[ ${OPT_COVERAGE} == 1 ]]; then
+		# No TSan here: it reports the unsynchronised gcov counters as races.
+		EXTRA_FLAGS+=( -DENABLE_COVERAGE=YES -DENABLE_TSAN_TESTS=NO )
+	elif echo 'int main() { return 0; }' |
+		"${CXX:-c++}" -x c++ -fsanitize=thread -o /dev/null - > /dev/null 2>&1; then
+		EXTRA_FLAGS+=( -DENABLE_COVERAGE=NO -DENABLE_TSAN_TESTS=YES )
+	else
+		echo "[ThreadSanitizer not available: UtpSocketTransportTsanTest skipped]"
+		EXTRA_FLAGS+=( -DENABLE_COVERAGE=NO -DENABLE_TSAN_TESTS=NO )
+	fi
+
 	cmake \
-		-B build \
+		-B "${BUILD_DIR}" \
 		-DCMAKE_BUILD_TYPE=${OPT_DEBUG} \
 		-DBUILD_ALC=YES \
 		-DBUILD_ALCC=YES \
@@ -132,7 +158,8 @@ cmake_configure () {
 		-DENABLE_NLS=YES \
 		-DENABLE_UPNP=YES \
 		-DENABLE_IP2COUNTRY=YES \
-		-DENABLE_ALL_EXPERIMENTAL=${OPT_EXPERIMENTAL}
+		-DENABLE_ALL_EXPERIMENTAL=${OPT_EXPERIMENTAL} \
+		"${EXTRA_FLAGS[@]}"
 
 	die 22 "CMake configuration failed"
 }
@@ -146,7 +173,7 @@ cmake_build() {
 		ccache -z > /dev/null
 	fi
 
-	cmake --build build -j"${OPT_J}" "$@"
+	cmake --build "${BUILD_DIR}" -j"${OPT_J}" "$@"
 	local BUILD_STATUS=$?
 
 	if [[ ${HAVE_CCACHE} == 1 ]]; then
@@ -161,7 +188,7 @@ cmake_build() {
 
 cmake_test() {
 	# Same per-label time budgets as CI (.github/workflows/ccpp.yml).
-	local CTEST=( ctest --test-dir build --output-on-failure )
+	local CTEST=( ctest --test-dir "${BUILD_DIR}" --output-on-failure )
 	"${CTEST[@]}" --timeout 10 -LE '^(slow|integration|reverify)$' &&
 		"${CTEST[@]}" --timeout 60 -L '^slow$' &&
 		"${CTEST[@]}" --timeout 300 -L '^(integration|reverify)$'
@@ -169,12 +196,46 @@ cmake_test() {
 	die 4 "CMake test failed"
 }
 
+coverage_reset() {
+	# Clang's coverage writes .profraw files, which gcovr cannot read.
+	[[ -n $(find "${BUILD_DIR}" -name '*.gcno' -print -quit) ]]
+	die 27 "--coverage needs GCC: this build has no .gcno files"
+
+	# GCC adds every run's counts to the .gcda files; start from zero.
+	find "${BUILD_DIR}" -name '*.gcda' -delete
+	die 25 "Error removing the previous coverage counts"
+}
+
+coverage_report() {
+	local REPORT_DIR="${BUILD_DIR}/coverage"
+	mkdir -p "${REPORT_DIR}"
+	die 26 "Error creating the coverage report folder"
+
+	echo
+	echo "Coverage of src/ by the tests:"
+	# The checked-in flex scanners name their sources without a folder, so gcov cannot find them.
+	gcovr \
+		--root . \
+		--object-directory "${BUILD_DIR}" \
+		--filter src/ \
+		--merge-mode-functions=separate \
+		--gcov-ignore-errors=no_working_dir_found \
+		-j "${OPT_J}" \
+		--txt \
+		--html-details "${REPORT_DIR}/index.html" \
+		--print-summary \
+		"${BUILD_DIR}"
+	die 6 "gcovr failed"
+
+	echo "HTML report: ${PWD}/${REPORT_DIR}/index.html"
+}
+
 cmake_strip_sizes() {
 	local STRIP_DIR
 	STRIP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/amule-strip.XXXXXX")
 	die 24 "Error creating scratch install directory"
 
-	cmake --install build --strip --prefix "${STRIP_DIR}" > /dev/null
+	cmake --install "${BUILD_DIR}" --strip --prefix "${STRIP_DIR}" > /dev/null
 	local INSTALL_STATUS=$?
 
 	if [[ ${INSTALL_STATUS} == 0 ]]; then
@@ -196,6 +257,11 @@ die 12 \
 	$'\n' \
 	"This script must be run in '${GIT_ROOT}'"
 
+if [[ ${OPT_COVERAGE} == 1 ]]; then
+	command -v gcovr > /dev/null 2>&1
+	die 13 "--coverage needs gcovr 6.0 or later (openSUSE: zypper in gcovr)"
+fi
+
 if [[ ${OPT_MEASURE_CACHE} == 1 ]]; then
 	CCACHE_DIR=$(mktemp -d "${TMPDIR:-/tmp}/amule-ccache-measure.XXXXXX")
 	die 23 "Error creating scratch ccache directory"
@@ -211,7 +277,13 @@ if [[ ${OPT_MEASURE_CACHE} == 1 ]]; then
 	echo "This project's ccache footprint (empty cache, full build):"
 	du -sh "${CCACHE_DIR}"
 else
+	if [[ ${OPT_COVERAGE} == 1 ]]; then
+		coverage_reset
+	fi
 	cmake_test
+	if [[ ${OPT_COVERAGE} == 1 ]]; then
+		coverage_report
+	fi
 fi
 
 if [[ ${OPT_STRIP} == 1 ]]; then
