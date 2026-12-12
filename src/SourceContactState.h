@@ -85,7 +85,7 @@ struct SSourceContactState
 // The transitions of the contact state. Each changes what the event changes, and returns what the
 // caller does beside it.
 
-//! A route of the chain went out (TryToContact()). It keeps no step time: it ends with its
+//! A route of the chain went out (TryToContact()). It takes no step time: it ends with its
 //! connection attempt.
 inline void StartSourceRoute(SSourceContactState &state, ESourceRoute route, bool overIPv6)
 {
