@@ -136,6 +136,30 @@ TEST(KadBuddyMergePolicy, AFormerBuddyWaitsUntilBothLayoutsFailed)
 	ASSERT_TRUE(ShouldSwitchToBuddyCandidate(true, true, true, true));
 }
 
+// A firewalled peer with an IPv4 buddy names it in every hello: one that names none has no buddy
+// we can reach now.
+TEST(KadBuddyMergePolicy, AHelloThatNamesNoBuddyDropsIt)
+{
+	ASSERT_TRUE(HelloDropsKadBuddy(false, false, KS_NONE));
+	ASSERT_FALSE(HelloDropsKadBuddy(true, false, KS_NONE));
+	// Our own buddy's client: it serves us and has no buddy of its own.
+	ASSERT_TRUE(HelloDropsKadBuddy(false, false, KS_CONNECTED_BUDDY));
+}
+
+// The buddy ID of a peer we serve is the one we serve: its first hello comes before it has a buddy.
+TEST(KadBuddyMergePolicy, APeerWeServeKeepsTheIDWeServe)
+{
+	ASSERT_FALSE(HelloDropsKadBuddy(false, true, KS_INCOMING_BUDDY));
+	ASSERT_FALSE(HelloDropsKadBuddy(false, true, KS_CONNECTED_BUDDY));
+	ASSERT_FALSE(HelloDropsKadBuddy(true, true, KS_CONNECTED_BUDDY));
+}
+
+// The served flag stays once the link ends: a peer that is also our source drops a stale buddy then.
+TEST(KadBuddyMergePolicy, APeerWeServedNoLongerKeepsTheID)
+{
+	ASSERT_TRUE(HelloDropsKadBuddy(false, true, KS_NONE));
+}
+
 TEST(KadBuddyMergePolicy, TheBuddyLeftIsKeptOnlyWithALayoutLeft)
 {
 	ASSERT_TRUE(KeepsFormerBuddy(false, false));

@@ -63,6 +63,7 @@
 #include "KadBuddyLiveness.h"
 #include "kademlia/utils/KadUDPKey.h" // Needed for CKadUDPKey
 #include "KadBuddyIdLayout.h"         // Needed for IsKadCallbackRetryDue
+#include "KadState.h"                 // Needed for EKadState
 #include "NatRendezvousPolicy.h"      // Needed for SKadEndpoint
 #include "PeerAddressing.h"           // Needed for HelloOwnAddress
 #ifdef ENABLE_NAT_TRAVERSAL
@@ -119,21 +120,6 @@ enum EInfoPacketState
 	IP_EDONKEYPROTPACK = 1,
 	IP_EMULEPROTPACK = 2,
 	IP_BOTH = 3
-};
-
-enum EKadState
-{
-	KS_NONE,
-	KS_QUEUED_FWCHECK,
-	KS_CONNECTING_FWCHECK,
-	KS_CONNECTED_FWCHECK,
-	KS_QUEUED_BUDDY,
-	KS_INCOMING_BUDDY,
-	KS_CONNECTING_BUDDY,
-	KS_CONNECTED_BUDDY,
-	KS_QUEUED_FWCHECK_UDP,
-	KS_FWCHECK_UDP,
-	KS_CONNECTING_FWCHECK_UDP
 };
 
 // Lifecycle of a "View Files" (browse peer shared files) request. The values are a wire contract,
@@ -1070,6 +1056,9 @@ public:
 	bool IsRouteAnsweredByOtherHost() const;
 	// Moves to the fallback buddy address after a callback through the stored one failed.
 	bool SwitchToBuddyCandidate();
+	// The peer's hello names no buddy we can reach: the one an earlier record named, and its
+	// fallback, are gone.
+	void DropKadBuddy();
 	// The Kad record of this source carried the pointer route (#2513), published from `recordIP`
 	// as source type `recordType` (3, 5 or 7).
 	void SetKadPointerRoute(uint32 recordIP, uint8 recordType)

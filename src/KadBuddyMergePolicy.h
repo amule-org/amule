@@ -25,6 +25,8 @@
 #ifndef KAD_BUDDY_MERGE_POLICY_H
 #define KAD_BUDDY_MERGE_POLICY_H
 
+#include "KadState.h" // Needed for EKadState
+
 struct SKadBuddyMergeFacts
 {
 	bool incomingHasID = false;
@@ -98,6 +100,20 @@ inline bool ShouldSwitchToBuddyCandidate(
 inline bool KeepsFormerBuddy(bool returningToFormer, bool otherLayoutTried)
 {
 	return !returningToFormer && !otherLayoutTried;
+}
+
+/**
+ * Whether a hello leaves the peer without the Kad buddy an earlier record named. A firewalled peer
+ * with an IPv4 buddy names it in every hello (CT_EMULE_BUDDYIP), so a hello without it says the peer
+ * has no buddy we can reach now; one with an IPv6 buddy (eMuleAI) sends only its port. The buddy ID
+ * of a peer we serve as its buddy is the one we serve, and its hellos name none. @a servedBuddy
+ * stays set once the link ends; @a kadState does not.
+ */
+inline bool HelloDropsKadBuddy(bool buddyIPTag, bool servedBuddy, EKadState kadState)
+{
+	const bool servedNow =
+		servedBuddy && (kadState == KS_INCOMING_BUDDY || kadState == KS_CONNECTED_BUDDY);
+	return !buddyIPTag && !servedNow;
 }
 
 #endif // KAD_BUDDY_MERGE_POLICY_H
