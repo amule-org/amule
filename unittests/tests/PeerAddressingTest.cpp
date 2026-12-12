@@ -1597,9 +1597,15 @@ void CheckReaskRules(
 		}
 	};
 
+	// eMule's rule: a LowID source behind a NAT that drops what it did not ask for is reasked through
+	// its buddy, and only while we can take the answer and would reask it directly at all.
+	const bool buddyRule = facts.canReaskDirect && !facts.firewalled && facts.lowId && facts.hasBuddy &&
+			       !facts.udpOpen && MayReaskThroughBuddy(facts.connect, facts.alias);
 	// The direct reask that is due, before the check of its source.
 	CNetworkAddress due;
-	if (facts.canReaskDirect && !facts.firewalled) {
+	if (buddyRule) {
+		// None: the buddy takes it.
+	} else if (facts.canReaskDirect && !facts.firewalled) {
 		due = UdpReaskTarget(facts.connect,
 			facts.alias,
 			HasReaskFamilyChoice(
@@ -1637,14 +1643,15 @@ void CheckReaskRules(
 		"family choice: exactly when not firewalled and HasReaskFamilyChoice()");
 	rule((plan.route == EReaskRoute::Direct) == plan.direct,
 		"route: direct exactly when the plan is direct");
-	rule((plan.route == EReaskRoute::Skip) ==
-			SkipsStaleReask(
-				plan, facts.hasBuddy && MayReaskThroughBuddy(facts.connect, facts.alias)),
+	rule((plan.route == EReaskRoute::Skip) == SkipsStaleReask(plan, buddyRule),
 		"route: skipped exactly when SkipsStaleReask()");
 	rule(!buddy || facts.hasBuddy, "buddy: only with a buddy");
-	rule(plan.route != EReaskRoute::None ||
-			!(facts.hasBuddy && MayReaskThroughBuddy(facts.connect, facts.alias)),
-		"buddy: a buddy that may take the reask leaves no plan without a route");
+	rule(!buddy || buddyRule,
+		"buddy: only for a LowID without open UDP, not firewalled, with a UDP port and no "
+		"connection");
+	rule(!(buddyRule && plan.direct), "buddy: a source behind its buddy gets no direct reask");
+	rule(plan.route != EReaskRoute::None || !buddyRule,
+		"buddy: a source behind its buddy is never left without a route");
 	rule(!buddy || !IsStaleReaskSource(facts.hello, false, facts.ownIPv4),
 		"no buddy reask from a stale IPv4");
 	rule(!buddy || (!IsIndexable(facts.alias) && !facts.connect.Unmapped().IsIPv6()),
@@ -1678,7 +1685,7 @@ TEST(PeerAddressing, EveryReaskPlanKeepsTheReaskRules)
 		OwnAddressAtHello(true, true, ipv4, advertised[1], aliases[1]),
 		OwnAddressAtHello(true, true, ipv4, CNetworkAddress::FromString("2001:4860::9"), aliases[1]),
 		OwnAddressAtHello(true, false, ipv4, advertised[1], absent) };
-	constexpr int kFlags = 64;
+	constexpr int kFlags = 128;
 	const int cases = 5 * 3 * 3 * 2 * 6 * kFlags;
 	BrokenRules broken;
 	for (int n = 0; n < cases; ++n) {
@@ -1701,6 +1708,7 @@ TEST(PeerAddressing, EveryReaskPlanKeepsTheReaskRules)
 		facts.firewalled = (bits & 8) != 0;
 		facts.hasBuddy = (bits & 16) != 0;
 		facts.canReaskDirect = (bits & 32) != 0;
+		facts.udpOpen = (bits & 64) != 0;
 		const auto describe = [&] {
 			return wxString::Format(
 				"connect %s, alias %s, advertised %s, IPv4 %s, hello %d, flags %d",
@@ -1740,26 +1748,39 @@ TEST(PeerAddressing, TheReaskRouteIsDirectThroughTheBuddySkippedOrNone)
 	const auto old4 = CNetworkAddress::FromString("192.0.2.1");
 	UdpReaskFacts facts;
 	facts.connect = CNetworkAddress::FromString("203.0.113.7");
-	facts.hasBuddy = true;
 	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::Direct);
-	// No UDP port: the buddy, unless the source is one we know over IPv6.
-	facts.canReaskDirect = false;
+	// A LowID with a buddy: through the buddy, as eMule reasks it, unless we know it over IPv6.
+	facts.lowId = true;
+	facts.hasBuddy = true;
 	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::Buddy);
 	facts.alias = CNetworkAddress::FromString("2001:4860::7");
-	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::None);
+	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::Direct);
 	facts.alias = CNetworkAddress::Absent();
+	// Its UDP is open: direct. No buddy: direct, as before.
+	facts.udpOpen = true;
+	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::Direct);
+	facts.udpOpen = false;
 	facts.hasBuddy = false;
+	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::Direct);
+	facts.hasBuddy = true;
+	// No UDP port or a TCP connection, or we are firewalled: no reask, through the buddy neither.
+	facts.canReaskDirect = false;
 	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::None);
-	// Our IPv4 changed since the last hello: skipped, direct or through the buddy.
+	facts.canReaskDirect = true;
+	facts.firewalled = true;
+	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::None);
+	facts.firewalled = false;
+	// Our IPv4 changed since the last hello: skipped, through the buddy or direct.
 	facts.hello =
 		OwnAddressAtHello(false, true, old4, CNetworkAddress::Absent(), CNetworkAddress::Absent());
 	facts.ownIPv4 = CNetworkAddress::FromString("192.0.2.2");
-	facts.hasBuddy = true;
 	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::Skip);
-	facts.canReaskDirect = true;
+	facts.hasBuddy = false;
 	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::Skip);
 	facts.ownIPv4 = old4;
 	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::Direct);
+	facts.hasBuddy = true;
+	ASSERT_TRUE(PlanUdpReask(facts).route == EReaskRoute::Buddy);
 }
 
 TEST(PeerAddressing, AReaskWaitsForItsAnswerOrTheTcpAsk)

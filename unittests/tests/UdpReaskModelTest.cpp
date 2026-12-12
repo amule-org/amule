@@ -147,6 +147,8 @@ struct Setup
 	bool firewalled = false;
 	bool preferIPv4 = false;
 	bool buddy = false;
+	// U's hello said Kad found its UDP open.
+	bool udpOpen = false;
 	Host d{ 'D' };
 	Host u{ 'U' };
 	// How the source record first names U: no address (a LowID from a server), its IPv4, or its
@@ -315,6 +317,7 @@ TEST(UdpReaskModel, NoReaskLeavesFromAnAddressTheUploaderCannotKnow)
 		facts.ownIPv4 = w.d.IPv4();
 		facts.hello = w.dHello;
 		facts.hasBuddy = w.u.lowId && setup.buddy;
+		facts.udpOpen = w.u.lowId && setup.udpOpen;
 		const UdpReaskPlan plan = PlanUdpReask(facts);
 		const bool buddy = plan.route == EReaskRoute::Buddy;
 		++states;
@@ -371,7 +374,9 @@ TEST(UdpReaskModel, NoReaskLeavesFromAnAddressTheUploaderCannotKnow)
 				w.d.hasIPv6 ? "IPv6" : "no IPv6",
 				w.d.advertises ? " advertised" : "",
 				w.u.lowId ? "LowID" : "HighID",
-				w.u.lowId ? (setup.buddy ? " with a buddy" : " without a buddy") : "",
+				w.u.lowId ? wxString(setup.buddy ? " with a buddy" : " without a buddy") +
+						    (setup.udpOpen ? ", UDP open" : "")
+					  : wxString(),
 				w.u.hasIPv6 ? (w.u.advertises ? "IPv6 advertised" : "IPv6") : "no IPv6",
 				setup.preferIPv4,
 				route,
@@ -395,13 +400,14 @@ TEST(UdpReaskModel, NoReaskLeavesFromAnAddressTheUploaderCannotKnow)
 	std::vector<Setup> setups;
 	for (int dIPv6 = 0; dIPv6 < 3; ++dIPv6) {
 		for (int uIPv6 = 0; uIPv6 < 3; ++uIPv6) {
-			for (int bits = 0; bits < 16; ++bits) {
+			for (int bits = 0; bits < 32; ++bits) {
 				Setup setup;
 				setup.firewalled = (bits & 1) != 0;
 				setup.preferIPv4 = (bits & 2) != 0;
 				setup.u.lowId = (bits & 4) != 0;
 				setup.buddy = (bits & 8) != 0;
-				if (setup.buddy && !setup.u.lowId) {
+				setup.udpOpen = (bits & 16) != 0;
+				if ((setup.buddy || setup.udpOpen) && !setup.u.lowId) {
 					continue;
 				}
 				setup.d.lowId = setup.firewalled;

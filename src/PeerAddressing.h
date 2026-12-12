@@ -783,6 +783,8 @@ struct UdpReaskFacts
 	HelloOwnAddress hello;
 	//! A LowID source with a valid Kad buddy, which takes OP_REASKCALLBACKUDP for it.
 	bool hasBuddy = false;
+	//! The source's hello said Kad found its UDP open (SupportsDirectUDPCallback()).
+	bool udpOpen = false;
 };
 
 /** Where a reask goes. None and Skip leave the source to its TCP ask. */
@@ -822,8 +824,21 @@ inline bool MayReaskThroughBuddy(const CNetworkAddress &connect, const CNetworkA
 }
 
 /**
- * Whether no reask goes, though one would (@p throughBuddy: a buddy MayReaskThroughBuddy() allows):
- * it would leave from an address that changed since the last hello.
+ * Whether the reask goes to the source's Kad buddy and not to the source, as eMule does: a LowID
+ * source with a buddy MayReaskThroughBuddy() allows, unless Kad found its UDP open, since its NAT
+ * drops a datagram it did not ask for. Not while we are firewalled: the source answers to the
+ * address the buddy saw us at, and our own NAT or firewall drops that unasked. Not without the
+ * source's UDP port or while TCP is connected, as for a direct reask.
+ */
+inline bool ReasksLowIdThroughBuddy(const UdpReaskFacts &facts)
+{
+	return facts.canReaskDirect && !facts.firewalled && facts.lowId && facts.hasBuddy && !facts.udpOpen &&
+	       MayReaskThroughBuddy(facts.connect, facts.alias);
+}
+
+/**
+ * Whether no reask goes, though one would (@p throughBuddy: ReasksLowIdThroughBuddy()): it would
+ * leave from an address that changed since the last hello.
  */
 inline bool SkipsStaleReask(const UdpReaskPlan &plan, bool throughBuddy)
 {
@@ -843,13 +858,14 @@ inline bool ReasksThroughBuddy(const UdpReaskPlan &plan, bool throughBuddy)
  * our firewall for the answer, so the source's IPv6 (its alias, else its identity) is still reasked.
  * Not through its buddy: the source matches a relayed reask by the IPv4 the buddy saw us at, and
  * it knows us by the IPv6 our TCP came from.
+ * A source ReasksLowIdThroughBuddy() names gets no direct reask.
  * In every case, no reask leaves from an address the uploader cannot know (IsStaleReaskSource()).
  */
 inline UdpReaskPlan PlanDirectUdpReask(const UdpReaskFacts &facts)
 {
 	UdpReaskPlan plan;
 	plan.buddyStale = IsStaleReaskSource(facts.hello, false, facts.ownIPv4);
-	if (!facts.canReaskDirect) {
+	if (!facts.canReaskDirect || ReasksLowIdThroughBuddy(facts)) {
 		return plan;
 	}
 	if (!facts.firewalled) {
@@ -883,7 +899,7 @@ inline UdpReaskPlan PlanDirectUdpReask(const UdpReaskFacts &facts)
 inline UdpReaskPlan PlanUdpReask(const UdpReaskFacts &facts)
 {
 	UdpReaskPlan plan = PlanDirectUdpReask(facts);
-	const bool throughBuddy = facts.hasBuddy && MayReaskThroughBuddy(facts.connect, facts.alias);
+	const bool throughBuddy = ReasksLowIdThroughBuddy(facts);
 	if (plan.direct) {
 		plan.route = EReaskRoute::Direct;
 	} else if (SkipsStaleReask(plan, throughBuddy)) {
