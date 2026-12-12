@@ -680,7 +680,8 @@ unsigned CSharedFileList::AddFilesFromDirectory(const CPath &directory,
 	const ReloadYieldCb &yieldCb,
 	size_t &scanned,
 	size_t &excluded,
-	bool &aborted)
+	bool &aborted,
+	bool incremental)
 {
 	if (IsReservedDir(directory)) {
 		AddLogErrorC(CFormat(_("ERROR: Attempted to share %s")) % directory.GetPrintable());
@@ -740,18 +741,26 @@ unsigned CSharedFileList::AddFilesFromDirectory(const CPath &directory,
 			++scanned;
 		}
 
-		switch (AddPathToShares(directory, fname, hashTasks)) {
+		switch (AddPathToShares(directory, fname, hashTasks, incremental)) {
 		case kAddPathQueued:
 			addedFiles++;
 			break;
 		case kAddPathKnown:
+			if (incremental) {
+				++m_attachedKnownFiles;
+			}
+			knownFiles++;
+			break;
 		case kAddPathAlreadyShared:
-			// Both are "known" for the summary count; only the attach differs.
 			knownFiles++;
 			break;
 		case kAddPathExcluded:
 			excluded++;
-			RecordExcludedName(fname.GetPrintable());
+			// The names are for the preview a full walk rebuilds; a folder update would add
+			// them again on every pass.
+			if (!incremental) {
+				RecordExcludedName(fname.GetPrintable());
+			}
 			break;
 		case kAddPathSkipped:
 			break;
@@ -2141,40 +2150,17 @@ void CSharedFileList::StartHashing(TaskList &hashTasks)
 	}
 }
 
-void CSharedFileList::AddNewFilesInDirectory(const CPath &directory, TaskList &hashTasks)
+bool CSharedFileList::AddNewFilesInDirectory(const CPath &directory, TaskList &hashTasks)
 {
-	if (IsReservedDir(directory)) {
-		AddLogErrorC(CFormat(_("ERROR: Attempted to share %s")) % directory.GetPrintable());
-		return;
-	}
-
-	CDirIterator dir(directory);
-	if (!dir.IsOpened()) {
-		AddLogLineNS(
-			CFormat(_("Shared directory not readable, skipping: %s")) % directory.GetPrintable());
-		return;
-	}
-
-	const CDirIterator::FileType searchFor =
-		thePrefs::ShareHiddenFiles() ? CDirIterator::File : CDirIterator::FileNoHidden;
-	const int extraFlags = thePrefs::FollowSymlinksInShares() ? 0 : wxDIR_NO_FOLLOW;
+	ReloadYieldCb yield;
 #ifdef AMULE_DAEMON
+	yield = KeepDaemonAnswering;
+#endif
 	size_t scanned = 0;
-#endif
-	for (CPath fname = dir.GetFirstFile(searchFor, wxEmptyString, extraFlags); fname.IsOk();
-		fname = dir.GetNextFile()) {
-#ifdef AMULE_DAEMON
-		// A folder can hold thousands of files, and a client needs several round trips just to
-		// log in, so the daemon keeps answering as the full walk does.
-		if (++scanned % 16 == 0 && !KeepDaemonAnswering(scanned)) {
-			break;
-		}
-#endif
-		if (AddPathToShares(directory, fname, hashTasks, /*notifyGuiOnKnownAdd=*/true) ==
-			kAddPathKnown) {
-			++m_attachedKnownFiles;
-		}
-	}
+	size_t excluded = 0;
+	bool aborted = false;
+	AddFilesFromDirectory(directory, hashTasks, yield, scanned, excluded, aborted, /*incremental=*/true);
+	return !aborted;
 }
 
 void CSharedFileList::RescanFilesInDirectories(const std::vector<CPath> &directories)
@@ -2261,12 +2247,9 @@ void CSharedFileList::RescanFilesInDirectories(const std::vector<CPath> &directo
 	TaskList hashTasks;
 	filelist->PrepareIndex();
 	for (const CPath &directory : present) {
-#ifdef AMULE_DAEMON
-		if (!KeepDaemonAnswering(checked)) {
+		if (!AddNewFilesInDirectory(directory, hashTasks)) {
 			break;
 		}
-#endif
-		AddNewFilesInDirectory(directory, hashTasks);
 	}
 	filelist->ReleaseIndex();
 	StartHashing(hashTasks);

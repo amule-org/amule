@@ -369,12 +369,15 @@ private:
 		bool notifyGuiOnKnownAdd = false);
 	// scanned/aborted are in/out: the caller passes a running count and a flag the
 	// dir walker flips on abort, so one counter spans every path in a Reload().
+	// incremental: outside a full walk, as a folder update. A known file attached is shown to
+	// the GUI and counted for the summary line, and an excluded name is not kept.
 	unsigned AddFilesFromDirectory(const CPath &directory,
 		TaskList &hashTasks,
 		const ReloadYieldCb &yieldCb,
 		size_t &scanned,
 		size_t &excluded,
-		bool &aborted);
+		bool &aborted,
+		bool incremental = false);
 	void FindSharedFiles(const ReloadYieldCb &yieldCb, bool &aborted);
 	//! Marks the list for a walk over sharedPaths, and removes at once what they no longer
 	//! share. Takes list_mut.
@@ -407,8 +410,9 @@ private:
 	//! Starts sharing the files directly in `directory`. Core event thread only.
 	void AddFilesInDirectory(const CPath &directory);
 	//! The same for a caller that prepared the known-file index (CKnownFileList::PrepareIndex())
-	//! and starts the hashing of `hashTasks` itself, once the index is released.
-	void AddNewFilesInDirectory(const CPath &directory, TaskList &hashTasks);
+	//! and starts the hashing of `hashTasks` itself, once the index is released. False when
+	//! the daemon is shutting down.
+	bool AddNewFilesInDirectory(const CPath &directory, TaskList &hashTasks);
 	//! Hands `hashTasks` to the scheduler and counts the new files they stand for.
 	void StartHashing(TaskList &hashTasks);
 	//! Hashes `file` again when its size or date on the disk, `size` and `date`, differ from
