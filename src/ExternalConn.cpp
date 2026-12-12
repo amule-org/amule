@@ -3835,6 +3835,10 @@ CECPacket *CECServerSocket::ProcessRequest2(const CECPacket *request)
 				m_partialUpdateActive,
 				m_lastSentSharedFileIds,
 				m_sentWithDetailIdsShared);
+		} else {
+			response = new CECPacket(EC_OP_FAILED);
+			response->AddTag(
+				CECTag(EC_TAG_STRING, wxTRANSLATE("Use GET_UPDATE for incremental detail.")));
 		}
 		break;
 	case EC_OP_GET_DLOAD_QUEUE:
@@ -3870,6 +3874,10 @@ CECPacket *CECServerSocket::ProcessRequest2(const CECPacket *request)
 				m_partialUpdateActive,
 				m_lastSentPartFileIds,
 				m_sentWithDetailIdsPart);
+		} else {
+			response = new CECPacket(EC_OP_FAILED);
+			response->AddTag(
+				CECTag(EC_TAG_STRING, wxTRANSLATE("Use GET_UPDATE for incremental detail.")));
 		}
 		break;
 	case EC_OP_GET_CLIENT_HISTORY:
@@ -3884,6 +3892,10 @@ CECPacket *CECServerSocket::ProcessRequest2(const CECPacket *request)
 				m_lastEcGenSeen,
 				m_partialUpdateActive,
 				m_lastSentFileIds);
+		} else {
+			response = new CECPacket(EC_OP_FAILED);
+			response->AddTag(CECTag(
+				EC_TAG_STRING, wxTRANSLATE("GET_UPDATE requires incremental detail.")));
 		}
 		break;
 	case EC_OP_GET_ULOAD_QUEUE:
