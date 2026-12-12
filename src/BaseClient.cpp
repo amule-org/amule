@@ -2342,74 +2342,90 @@ bool CUpDownClient::TrySendForeignNatCallbackRequest(unsigned maxTargets)
 }
 
 #ifdef AMULE_NAT_TRAVERSAL
+SLowToLowFacts CUpDownClient::LowToLowFacts(uint64 now) const
+{
+	SLowToLowFacts facts;
+	facts.holePunchAllowed =
+		NatServerHolePunch::ShouldRequestLowIdHolePunch(BuildLowIdHolePunchRequestFacts(*this));
+	facts.holePunchSentThisRound = m_lowIdHolePunchRequested;
+	facts.foreignRetryDue = now >= m_nextForeignNatCallbackRetry;
+	facts.natCallbackHeldBack = m_natCallbackHeldBack;
+	facts.natCallbackAwaitsServerKey = m_natCallbackAwaitsServerKey;
+	facts.serverKeyCheckDue = now >= m_nextAwaitedServerKeyCheck;
+	facts.fallbackDue = m_holePunchFallback.IsDue(now);
+	facts.punchRefused = m_holePunchFallback.PunchRefused();
+	facts.serverCallbackPending = m_serverCallbackPending;
+	facts.lastStep = m_lastContactRoute;
+	facts.lastStepAgeMs = now >= m_contactStepAt ? now - m_contactStepAt : 0;
+	return facts;
+}
+
+SLowToLowTryResult CUpDownClient::TryLowToLowStep(ELowToLowTry step, uint64 now)
+{
+	SLowToLowTryResult result;
+	switch (step) {
+	case ELowToLowTry::ForeignNatCallback:
+		// Asked at most once per request timeout: each try looks the source's server up in the list.
+		m_nextForeignNatCallbackRetry = now + NatCallback::kForeignRequestTimeoutMs;
+		result.sent = TrySendForeignNatCallbackRequest();
+		break;
+	case ELowToLowTry::ServerHolePunch:
+		result.sent = TrySendLowIdHolePunchRequest();
+		break;
+	case ELowToLowTry::NatCallback:
+		result.sent = TrySendNatCallbackRequest();
+		break;
+	case ELowToLowTry::NatCallbackHeldBack:
+		// The step's answer window starts when the request goes out, not when it was held back.
+		result.sent = NatCallbackRequestSlotReady(now, NatCallback::kNatCallbackReverseReserve) &&
+			      TrySendNatCallbackRequest();
+		break;
+	case ELowToLowTry::NatCallbackAfterKey:
+		m_nextAwaitedServerKeyCheck = now + NatCallback::kAwaitedServerKeyCheckMs;
+		result.sent = RetryNatCallbackAwaitingServerKey();
+		break;
+	case ELowToLowTry::NatCallbackResend:
+		result.sent = ResendNatCallbackRequest(now);
+		break;
+	case ELowToLowTry::KadBuddyRendezvous:
+		result.sent = TrySendKadBuddyRendezvous();
+		break;
+	case ELowToLowTry::DirectNatT:
+		result.sent = TrySendDirectNatTRequest();
+		break;
+	}
+	result.natCallbackHeldBack = m_natCallbackHeldBack;
+	result.natCallbackAwaitsServerKey = m_natCallbackAwaitsServerKey;
+	return result;
+}
+
+void CUpDownClient::ApplyLowToLowPlan(const SLowToLowPlan &plan, uint64 now)
+{
+	if (plan.steps != 0) {
+		NoteContactStep(plan.step);
+	}
+	if (plan.holePunchSent) {
+		m_lowIdHolePunchRequested = true;
+	}
+	if (plan.fallbackRan) {
+		m_holePunchFallback.OnFallback(plan.fallbackRequested, now);
+		if (plan.fallbackRequested) {
+			AddDebugLogLineN(logClient,
+				CFormat("Hole punch to source %u failed, trying the NAT callback") %
+					GetUserIDHybrid());
+		}
+	}
+}
+
 void CUpDownClient::RetryLowIdHolePunchRequest()
 {
 	if (GetDownloadState() != DS_LOWTOLOWIP) {
 		return;
 	}
-	// A cross-server request the rate cap or a cooldown held back is asked again here, at most
-	// once per request timeout: each try looks the source's server up in the list.
 	const uint64 now = ::GetTickCount64();
-	if (now >= m_nextForeignNatCallbackRetry) {
-		m_nextForeignNatCallbackRetry = now + NatCallback::kForeignRequestTimeoutMs;
-		if (TrySendForeignNatCallbackRequest()) {
-			NoteContactStep(EContactRouteReport::ForeignNatCallback);
-			return;
-		}
-	}
-	if (m_natCallbackAwaitsServerKey && now >= m_nextAwaitedServerKeyCheck) {
-		m_nextAwaitedServerKeyCheck = now + NatCallback::kAwaitedServerKeyCheckMs;
-		RetryNatCallbackAwaitingServerKey();
-	}
-	if (m_natCallbackHeldBack) {
-		// The step's answer window starts when the request goes out, not when it was held back.
-		if (NatCallbackRequestSlotReady(now, NatCallback::kNatCallbackReverseReserve) &&
-			TrySendNatCallbackRequest()) {
-			NoteContactStep(EContactRouteReport::NatCallback);
-			return;
-		}
-	} else if (m_lastContactRoute == EContactRouteReport::NatCallback && ResendNatCallbackRequest(now)) {
-		return;
-	}
-	if (!m_lowIdHolePunchRequested && TrySendLowIdHolePunchRequest()) {
-		m_lowIdHolePunchRequested = true;
-		NoteContactStep(EContactRouteReport::ServerHolePunch);
-		return;
-	}
-	if (m_holePunchFallback.IsDue(now)) {
-		const bool requested =
-			TrySendNatCallbackRequest() || m_natCallbackAwaitsServerKey || m_natCallbackHeldBack;
-		m_holePunchFallback.OnFallback(requested, now);
-		if (requested) {
-			NoteContactStep(EContactRouteReport::NatCallback);
-			AddDebugLogLineN(logClient,
-				CFormat("Hole punch to source %u failed, trying the NAT callback") %
-					GetUserIDHybrid());
-			return;
-		}
-	}
-	// A Kad rendezvous that timed out, or that the attempt cap held back, is asked again once
-	// StartKadRendezvous() lets it: its cooldown, the attempt in flight and the cap decide. As in
-	// TryToContact(), only while no server path works on this source: a second path would take
-	// its punch, dial the source twice and hold an attempt slot for nothing. A server step that
-	// goes out above notes its route, so a step reached here is over once nothing can answer it.
-	SKadRendezvousRetryFacts kadFacts;
-	kadFacts.lastRoute = m_lastContactRoute;
-	kadFacts.serverCallbackPending = m_serverCallbackPending;
-	kadFacts.holePunchOwed =
-		!m_lowIdHolePunchRequested &&
-		NatServerHolePunch::ShouldRequestLowIdHolePunch(BuildLowIdHolePunchRequestFacts(*this));
-	kadFacts.natStepOver = (now >= m_contactStepAt && now - m_contactStepAt >= kNatStepAnswerWindowMs) ||
-			       (m_lastContactRoute == EContactRouteReport::ServerHolePunch &&
-				       m_holePunchFallback.PunchRefused());
-	if (MayRetryKadRendezvous(kadFacts)) {
-		// A type 6 source has no buddy, so at most one of the two applies to a source.
-		if (TrySendKadBuddyRendezvous()) {
-			NoteContactStep(EContactRouteReport::KadBuddy);
-		} else if (TrySendDirectNatTRequest()) {
-			NoteContactStep(EContactRouteReport::DirectNatT);
-		}
-	}
+	ApplyLowToLowPlan(PlanLowToLowRetry(LowToLowFacts(now),
+				  [this, now](ELowToLowTry step) { return TryLowToLowStep(step, now); }),
+		now);
 }
 
 bool CUpDownClient::IsLowToLowRoundDue(uint64 now) const
@@ -2448,16 +2464,14 @@ bool CUpDownClient::AwaitServerKeyForNatCallback()
 	return true;
 }
 
-void CUpDownClient::RetryNatCallbackAwaitingServerKey()
+bool CUpDownClient::RetryNatCallbackAwaitingServerKey()
 {
 	if (AwaitServerKeyForNatCallback()) {
-		return;
+		return false;
 	}
 	// Every waiting source can send once the key arrives; the pacer holds back the ones over its
 	// pace. The step's answer window starts when the request goes out, not when it was deferred.
-	if (TrySendNatCallbackRequest()) {
-		NoteContactStep(EContactRouteReport::NatCallback);
-	}
+	return TrySendNatCallbackRequest();
 }
 
 bool CUpDownClient::ResendNatCallbackRequest(uint64 now)
@@ -2480,7 +2494,6 @@ bool CUpDownClient::ResendNatCallbackRequest(uint64 now)
 	}
 	// The same attempt, so not counted again; a reverse forward after the copy is still ours.
 	theApp->clientudp->NoteNatCallbackRequested(GetUserIDHybrid());
-	NoteContactStep(EContactRouteReport::NatCallback);
 	AddDebugLogLineN(logClient,
 		CFormat("No answer to the NAT callback request for source %u: sent it again") %
 			GetUserIDHybrid());
@@ -2499,26 +2512,53 @@ void CUpDownClient::StartLowToLowContact()
 #ifdef ENABLE_NAT_TRAVERSAL
 	// Once per round; RetryLowIdHolePunchRequest() sends what is held back or lost.
 	m_lowIdHolePunchRequested = false;
+	// Each round runs its own steps, in their order. A NAT callback request an earlier round held
+	// back would go out beside this round's punch, and that punch's fallback asks for it again.
+	m_natCallbackHeldBack = false;
+	m_holePunchFallback.Reset();
 #ifdef AMULE_NAT_TRAVERSAL
+	m_natCallbackAwaitsServerKey = false;
 	++m_lowToLowRounds;
 	// AskForDownload() and the IPv6 callback sent first both set m_dwLastAskedTime to this round's
 	// ask. Copied, since the IPv6 retry from the wait moves it.
 	m_lowToLowRoundStart = m_dwLastAskedTime;
 #endif
-	if (TrySendForeignNatCallbackRequest()) {
-		// The source is on another server, which wakes it for us.
-		NoteContactStep(EContactRouteReport::ForeignNatCallback);
-	} else if (NatServerHolePunch::ShouldRequestLowIdHolePunch(BuildLowIdHolePunchRequestFacts(*this))) {
-		if (TrySendLowIdHolePunchRequest()) {
-			m_lowIdHolePunchRequested = true;
-			NoteContactStep(EContactRouteReport::ServerHolePunch);
+	SLowToLowFacts facts;
+	facts.holePunchAllowed =
+		NatServerHolePunch::ShouldRequestLowIdHolePunch(BuildLowIdHolePunchRequestFacts(*this));
+	const SLowToLowPlan plan = PlanLowToLowRound(facts, [this](ELowToLowTry step) {
+		SLowToLowTryResult result;
+		switch (step) {
+		case ELowToLowTry::ForeignNatCallback:
+			// The source is on another server, which wakes it for us.
+			result.sent = TrySendForeignNatCallbackRequest();
+			break;
+		case ELowToLowTry::ServerHolePunch:
+			result.sent = TrySendLowIdHolePunchRequest();
+			break;
+		case ELowToLowTry::NatCallback:
+			result.sent = TrySendNatCallbackRequest();
+			break;
+		case ELowToLowTry::KadBuddyRendezvous:
+			result.sent = TrySendKadBuddyRendezvous();
+			break;
+		case ELowToLowTry::DirectNatT:
+			result.sent = TrySendDirectNatTRequest();
+			break;
+		default:
+			break;
 		}
-	} else if (TrySendNatCallbackRequest() || m_natCallbackHeldBack) {
-		NoteContactStep(EContactRouteReport::NatCallback);
-	} else if (TrySendKadBuddyRendezvous()) {
-		NoteContactStep(EContactRouteReport::KadBuddy);
-	} else if (TrySendDirectNatTRequest()) {
-		NoteContactStep(EContactRouteReport::DirectNatT);
+		result.natCallbackHeldBack = m_natCallbackHeldBack;
+#ifdef AMULE_NAT_TRAVERSAL
+		result.natCallbackAwaitsServerKey = m_natCallbackAwaitsServerKey;
+#endif
+		return result;
+	});
+	if (plan.steps != 0) {
+		NoteContactStep(plan.step);
+	}
+	if (plan.holePunchSent) {
+		m_lowIdHolePunchRequested = true;
 	}
 #endif
 	SetDownloadState(DS_LOWTOLOWIP);

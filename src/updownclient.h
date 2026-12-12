@@ -66,7 +66,8 @@
 #include "NatRendezvousPolicy.h"      // Needed for SKadEndpoint
 #include "PeerAddressing.h"           // Needed for HelloOwnAddress
 #ifdef ENABLE_NAT_TRAVERSAL
-#include "NatServerHolePunch.h" // Needed for HolePunchFallback
+#include "NatServerHolePunch.h"  // Needed for HolePunchFallback
+#include "LowToLowContactPlan.h" // Needed for SLowToLowFacts
 #include "NatCallback.h"
 #endif
 #include "SessionTrafficStats.h" // Needed for AMULE_SESSION_TRAFFIC_STATS
@@ -508,10 +509,17 @@ private:
 	//! Whether the NAT callback request was held back only by the server's missing UDP key; that key
 	//! is then being recovered. Sent once from RetryLowIdHolePunchRequest() when it arrives.
 	bool AwaitServerKeyForNatCallback();
-	void RetryNatCallbackAwaitingServerKey();
+	//! Sends the NAT callback request once the server's UDP key is there. Whether it went out.
+	bool RetryNatCallbackAwaitingServerKey();
 	//! Sends the NAT callback request again when PendingCallbackRequest::ResendDue() and no reverse
 	//! forward came. Whether a copy went out.
 	bool ResendNatCallbackRequest(uint64 now);
+	//! What a LowID-to-LowID step choice reads now (LowToLowContactPlan.h).
+	SLowToLowFacts LowToLowFacts(uint64 now) const;
+	//! Tries one step of a LowID-to-LowID wait and tells what it did.
+	SLowToLowTryResult TryLowToLowStep(ELowToLowTry step, uint64 now);
+	//! Notes the steps a plan sent and the state it changed.
+	void ApplyLowToLowPlan(const SLowToLowPlan &plan, uint64 now);
 	bool m_natCallbackAwaitsServerKey = false;
 	uint64 m_nextAwaitedServerKeyCheck = 0;
 
