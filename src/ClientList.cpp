@@ -2025,7 +2025,7 @@ void CClientList::ProcessDirectCallbackList()
 		it != m_currentDirectCallbacks.end();) {
 		DirectCallbackList::iterator it2 = it++;
 		CUpDownClient *curClient = it2->GetClient();
-		if (curClient->GetDirectCallbackTimeout() < cur_tick) {
+		if (curClient->DirectCallbackExpired(cur_tick)) {
 			wxASSERT(curClient->GetDirectCallbackTimeout() != 0);
 			m_currentDirectCallbacks.erase(it2);
 			if (curClient->Disconnected("Direct Callback Timeout")) {

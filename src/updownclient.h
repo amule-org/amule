@@ -55,9 +55,10 @@
 #include "ClientRef.h"        // Needed for debug defines
 #include "PeerCapabilities.h" // Needed for CPeerCapabilities, DeclaredNatTTransports, EConnectOptionsOrigin
 #include "ProtocolPeerIdentity.h"
-#include "DeadSourceKey.h"     // Needed for CDeadSourceKey
-#include "StoredSourceRoute.h" // Needed for SStoredSourceRoute
-#include "SourceRecord.h"      // Needed for SSourceRecord
+#include "DeadSourceKey.h"      // Needed for CDeadSourceKey
+#include "StoredSourceRoute.h"  // Needed for SStoredSourceRoute
+#include "SourceRecord.h"       // Needed for SSourceRecord
+#include "SourceContactState.h" // Needed for SSourceContactState
 #include <optional>
 #include <vector>
 #include "UploadCallbackPolicy.h"
@@ -408,26 +409,22 @@ private:
 	SContactFacts ContactFactsFor(const CNetworkAddress &address) const;
 	//! The facts NextSourceRoute() decides on. @a callbackOnly: a LowID reached only by a callback.
 	SSourceRouteFacts SourceRouteFacts(bool callbackOnly) const;
-	//! Notes the route a contact just went out on. m_sourceRoute ends with the attempt, the
+	//! Notes the route a contact just went out on. m_contact.route ends with the attempt, the
 	//! reported one stays for the source list. @a overIPv6: the dial goes to the peer's IPv6.
 	void StartSourceRoute(ESourceRoute route, bool overIPv6 = false)
 	{
-		m_sourceRoute = route;
-		m_lastContactRoute = ReportedRoute(route);
-		m_lastContactOverIPv6 = overIPv6;
+		::StartSourceRoute(m_contact, route, overIPv6);
 	}
 	//! Notes a NAT-T step the route chain does not pick: it has no route of its own to fail.
 	void NoteContactStep(EContactRouteReport step)
 	{
-		m_lastContactRoute = step;
-		m_lastContactOverIPv6 = false;
-		m_contactStepAt = ::GetTickCount64();
+		::NoteContactStep(m_contact, step, ::GetTickCount64());
 	}
 	//! The callback through the Kad buddy, or the search for its address. Whether a request went out.
 	bool StartKadBuddyCallback();
 	//! After a contact that never completed the hellos: whether another route is left to try.
 	bool KeepForNextRoute(bool failedAdvertisedIPv6);
-	//! The rest of KeepForNextRoute(), once the route in m_sourceRoute has failed for good.
+	//! The rest of KeepForNextRoute(), once the route in m_contact.route has failed for good.
 	bool KeepAfterRouteFailed();
 	//! The record carried the pointer route and our pointer support is on.
 	bool UsesKadPointerRoute() const;
@@ -461,10 +458,6 @@ private:
 	//! Called from TryToContact's LowID->LowID decline and from the upload callback. Returns
 	//! whether the request went out; a busy server slot is not a send.
 	bool TrySendLowIdHolePunchRequest();
-	//! This round's 0x60 went out. Each round clears it, so a later round's held-back 0x60 is retried.
-	bool m_lowIdHolePunchRequested = false;
-	//! The server's pacer held back our NAT callback request; it goes with the next free slot.
-	bool m_natCallbackHeldBack = false;
 	//! Asks this source's buddy for a rendezvous (0x94 carrying 0xA0) and punches the source's Kad
 	//! endpoint, when it is a LowID Kad source with a buddy and nothing else can reach it. True when
 	//! an attempt started. Called last from TryToContact's LowID->LowID decline.
@@ -472,7 +465,6 @@ private:
 	//! A type 6 source that shares a NAT-T transport with us: ask it directly to punch us and take
 	//! our stream (OP_DIRECTCALLBACKREQ with the shared bits). False when that cannot start.
 	bool TrySendDirectNatTRequest();
-	NatServerHolePunch::HolePunchFallback m_holePunchFallback;
 	//! The server of this LowID source when it is not ours and would wake the source for us
 	//! (ed2k-server 0.9.86), else null; always null without uTP, which the dial after the answer
 	//! needs. @a awaitsKey, when given, tells a server that would wake the source once its missing
@@ -486,13 +478,6 @@ private:
 	bool TrySendForeignNatCallbackRequest(unsigned maxTargets = NatCallback::kForeignTargetsPerWindow);
 #endif
 #ifdef AMULE_NAT_TRAVERSAL
-	// The source's own target dials us, so our request's success is that source's hello.
-	NatCallback::PendingCallbackRequest m_natCallbackRequest;
-	uint64 m_nextForeignNatCallbackRetry = 0;
-	//! LowID-to-LowID rounds started since our last connection with this client.
-	unsigned m_lowToLowRounds = 0;
-	//! When the last LowID-to-LowID round started: its TCP ask, or its IPv6 callback.
-	uint64 m_lowToLowRoundStart = 0;
 	//! Whether the NAT callback request was held back only by the server's missing UDP key; that key
 	//! is then being recovered. Sent once from RetryLowIdHolePunchRequest() when it arrives.
 	bool AwaitServerKeyForNatCallback();
@@ -503,16 +488,18 @@ private:
 	bool ResendNatCallbackRequest(uint64 now);
 	//! What a LowID-to-LowID step choice reads now (LowToLowContactPlan.h).
 	SLowToLowFacts LowToLowFacts(uint64 now) const;
-	//! Tries one step of a LowID-to-LowID wait and tells what it did.
-	SLowToLowTryResult TryLowToLowStep(ELowToLowTry step, uint64 now);
+	//! Tries one step of a LowID-to-LowID round, at its start (@a roundStart) or on a tick of its
+	//! wait, and tells what it did.
+	SLowToLowTryResult TryLowToLowStep(ELowToLowTry step, uint64 now, bool roundStart);
 	//! Notes the steps a plan sent and the state it changed.
 	void ApplyLowToLowPlan(const SLowToLowPlan &plan, uint64 now);
-	bool m_natCallbackAwaitsServerKey = false;
-	uint64 m_nextAwaitedServerKeyCheck = 0;
 
 public:
 	//! True once for a hello within the window of the last callback request for this source.
-	bool TakeNatCallbackAnswered() { return m_natCallbackRequest.TakeAnswered(::GetTickCount64()); }
+	bool TakeNatCallbackAnswered()
+	{
+		return m_contact.natCallbackRequest.TakeAnswered(::GetTickCount64());
+	}
 	//! Asks again for a DS_LOWTOLOWIP source whose request was never sent because the server
 	//! slot was busy or its UDP key was missing.
 	void RetryLowIdHolePunchRequest();
@@ -1017,22 +1004,22 @@ public:
 	// A known client that becomes a download source starts with every route untried.
 	void ResetContactRoutes()
 	{
-		m_failedSourceRoutes = 0;
-		m_refreshedSourceRoutes = 0;
+		m_contact.failedRoutes = 0;
+		m_contact.refreshedRoutes = 0;
 		// The next round asks the buddy in both layouts again, starting with the last one.
 		m_bBuddyCallbackUnanswered = false;
 		m_bBuddyOtherLayoutTried = false;
 		// And takes the buddies a pointer names from the first again.
 		m_kadPointerNext = 0;
 		m_kadPointerWaiting = false;
-		m_lastContactRoute = EContactRouteReport::None;
-		m_lastContactOverIPv6 = false;
+		m_contact.lastStep = EContactRouteReport::None;
+		m_contact.lastOverIPv6 = false;
 	}
 	//! The route of the contact in flight, or the last one tried. EContactRouteReport, as an int
 	//! for CClientRef, which both client classes share.
-	int GetContactRoute() const { return static_cast<int>(m_lastContactRoute); }
+	int GetContactRoute() const { return static_cast<int>(m_contact.lastStep); }
 	//! That route is a dial to the peer's IPv6 address.
-	bool IsContactOverIPv6() const { return m_lastContactOverIPv6; }
+	bool IsContactOverIPv6() const { return m_contact.lastOverIPv6; }
 	//! The attempt on that route is no longer awaited. False before the first attempt.
 	bool IsContactAttemptEnded() const;
 	//! How the current connection came about, or the last one: PackConnectionRoute(), 0 before
@@ -1253,7 +1240,8 @@ public:
 	uint64_t GetKadCallbackSentTime() const { return m_kadCallbackSentTime; }
 	//! KADEMLIA_CALLBACK_REQ to the buddy, in the current buddy ID layout, for m_reqfile.
 	void SendKadBuddyCallbackRequest();
-	uint64_t GetDirectCallbackTimeout() const { return m_dwDirectCallbackTimeout; }
+	uint64_t GetDirectCallbackTimeout() const { return m_contact.directCallbackDeadline; }
+	bool DirectCallbackExpired(uint64 now) const { return ::DirectCallbackExpired(m_contact, now); }
 	//! Our server refused our OP_CALLBACKREQUEST for this client. A download still waiting on it
 	//! moves to its next route. Returns true when the client is to be deleted.
 	bool ServerCallbackRefused();
@@ -1261,11 +1249,14 @@ public:
 	bool ServerCallbackRefused(std::uint8_t reason);
 	//! Our request's answer window passed (CServerCallbackRequests).
 	void ServerCallbackExpired();
+	//! The source or its buddy ended our Kad rendezvous or direct NAT-T request
+	//! (OP_NATT_FRAME_FAILED).
+	void KadStepRefused(EContactRouteReport step) { RefuseKadStep(m_contact, step); }
 #ifdef ENABLE_IPV6
 	//! From the LowID-to-LowID wait: asks the IPv6 callback again once it is due. Whether it did.
 	bool RetryIPv6CallbackRequest();
 #endif
-	uint64_t GetLastDirectCallbackRequest() const { return m_lastDirectCallbackRequest; }
+	uint64_t GetLastDirectCallbackRequest() const { return m_contact.lastDirectCallbackRequest; }
 	bool HasObfuscatedConnectionBeenEstablished() const { return m_hasbeenobfuscatinglately; }
 
 	void SetCryptLayerSupport(bool bVal) { m_fSupportsCryptLayer = bVal ? 1 : 0; }
@@ -1442,8 +1433,6 @@ private:
 	uint32 m_cAsked;
 	uint64 m_dwLastUpRequest;
 	uint64 m_uploadCallbackSentAt = 0;
-	//! Our last OP_DIRECTCALLBACKREQ to this peer, from either side.
-	uint64 m_lastDirectCallbackRequest = 0;
 	bool m_uploadCallbackSpent = false;
 	bool m_uploadDirectCallbackTried = false;
 	bool m_uploadKadBuddyCallbackTried = false;
@@ -1607,21 +1596,10 @@ private:
 	// The source waits for its pointer lookup, and where it is in the buddies that names.
 	bool m_kadPointerWaiting = false;
 	unsigned m_kadPointerNext = 0;
-	// The route of the contact in flight, and the routes that failed since the last hello.
-	ESourceRoute m_sourceRoute{};
-	// The same route, kept after the attempt ends so the source list can show it, plus the two
-	// NAT-T steps the chain does not pick.
-	EContactRouteReport m_lastContactRoute{};
-	uint64 m_contactStepAt = 0;
+	SSourceContactState m_contact;
 	EContactRouteReport m_uploadCallbackRoute{};
 	EConnectionOpener m_answerOpener = EConnectionOpener::Dial;
 	std::uint8_t m_connectionRoute = 0;
-	// The route is a dial to the peer's IPv6 address.
-	bool m_lastContactOverIPv6 = false;
-	unsigned m_failedSourceRoutes = 0;
-	// Routes our server gave new data for during an attempt: that attempt's failure says nothing
-	// about the new data.
-	unsigned m_refreshedSourceRoutes = 0;
 	// Routes kept for when every route this client has failed: a server route from a source we do
 	// not trust to replace ours, and an address it cannot use yet.
 	SStoredSourceRoute m_serverCandidate;
@@ -1637,7 +1615,6 @@ private:
 	bool m_routeUnproven = false;
 	// The advertised IPv6 came from a source record, not from the peer's own hello.
 	bool m_modIPv6FromRecord = false;
-	CSourceRouteChainStart m_chainStart;
 
 	EKadState m_nKadState;
 
@@ -1656,9 +1633,6 @@ private:
 #endif
 
 	Kademlia::CBuddyLiveness m_buddyLiveness;
-	uint64_t m_dwDirectCallbackTimeout;
-	//! An OP_CALLBACKREQUEST for this client may still be in the client list.
-	bool m_serverCallbackPending = false;
 #ifdef ENABLE_IPV6
 	//! The request in the client list is an OP_IPV6_CALLBACK_REQUEST.
 	bool m_ipv6CallbackPending = false;
