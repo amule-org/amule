@@ -259,6 +259,9 @@ protected:
 	// the wxWebSession teardown crash, which bypasses ~CamuleAppCommon, so this must run
 	// explicitly or the muleLock / muleLockRGUI file lingers between runs.
 	void ReleaseSingleInstance();
+	// Write the counts of an ENABLE_COVERAGE build: std::_Exit() in OnExit() skips the exit
+	// handler that writes them.
+	static void WriteCoverageCounts();
 
 	/**
 	 * Postpone a shutdown requested from inside a nested event loop.

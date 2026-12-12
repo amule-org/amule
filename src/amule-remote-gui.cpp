@@ -245,6 +245,7 @@ int CamuleRemoteGuiApp::OnExit()
 	// depend on. _Exit also skips ~CamuleAppCommon, which would release the
 	// single-instance lock; drop it here so muleLockRGUI is unlinked.
 	ReleaseSingleInstance();
+	WriteCoverageCounts();
 	std::_Exit(0);
 
 	return wxApp::OnExit();
