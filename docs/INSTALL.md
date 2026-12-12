@@ -217,7 +217,7 @@ llvm-cov show ./build/src/amuled -instr-profile=cov.profdata -show-branches=coun
 
 On macOS, run the tools through `xcrun`.
 
-With GCC, each object file gets a `.gcda` file beside its `.gcno` in the build tree, and the counts of every process add up there. A process that cannot write the build tree writes them under `GCOV_PREFIX` instead (with `GCOV_PREFIX_STRIP` leading directories removed); copy them back beside the `.gcno` files, then run `gcov -b -o <object directory> <source>`.
+With GCC, each object file gets a `.gcda` file beside its `.gcno` in the build tree, and the counts of every process add up there. A process that cannot write the build tree writes no counts: set `GCOV_PREFIX` to a directory it can write (and `GCOV_PREFIX_STRIP` to remove leading directories), and copy the files back beside the `.gcno` files. Then run `gcov -b -o <object directory> <source>`.
 
 ## Refreshing translated manpages (maintainers / translators)
 

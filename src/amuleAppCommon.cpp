@@ -282,6 +282,26 @@ void CamuleAppCommon::ReleaseSingleInstance()
 	m_singleInstance = nullptr;
 }
 
+#ifdef AMULE_COVERAGE
+// Declared here: GCC's gcov.h declares __gcov_dump() without C linkage.
+#ifdef __clang__
+extern "C" int __llvm_profile_write_file();
+#else
+extern "C" void __gcov_dump();
+#endif
+#endif
+
+void CamuleAppCommon::WriteCoverageCounts()
+{
+#ifdef AMULE_COVERAGE
+#ifdef __clang__
+	__llvm_profile_write_file();
+#else
+	__gcov_dump();
+#endif
+#endif
+}
+
 bool CamuleAppCommon::DeferShutDownToOuterLoop(const std::function<void()> &retry)
 {
 	wxEventLoopBase *active = wxEventLoopBase::GetActive();
