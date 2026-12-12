@@ -96,7 +96,7 @@ public:
 
 	/**
 	 * The number of tasks still to be completed: those waiting on the queue, plus the one being
-	 * executed.
+	 * executed, unless an overwrite has replaced it.
 	 *
 	 * For progress reporting, so a caller that has queued a batch can tell how much of it is
 	 * left without tracking completions itself. This is a snapshot taken under the scheduler's

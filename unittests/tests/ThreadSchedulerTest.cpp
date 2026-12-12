@@ -183,7 +183,7 @@ TEST(ThreadScheduler, QueueOwnershipAndTypeLimitsAcrossSchedulerLifecycle)
 	ASSERT_TRUE(CThreadScheduler::AddTask(new CCountedTask(), CThreadScheduler::Overwrite::Always));
 
 	ASSERT_EQUALS(1, s_liveTasks);
-	// An empty type never dereferences entries, so a dangling one is still counted.
+	// Counts the replacement once. A queue entry left for the deleted task crashes the worker below.
 	ASSERT_EQUALS(static_cast<size_t>(1), CThreadScheduler::GetPendingCount());
 
 	// Different file descriptions still share the one-per-type limit. Rejected objects die.
@@ -193,6 +193,7 @@ TEST(ThreadScheduler, QueueOwnershipAndTypeLimitsAcrossSchedulerLifecycle)
 	ASSERT_FALSE(CThreadScheduler::AddTaskIfNoneOfType(new CCountedTask("second", "Automatic")));
 	ASSERT_EQUALS(2, s_liveTasks);
 	ASSERT_EQUALS(static_cast<size_t>(1), CThreadScheduler::GetPendingCount("Automatic"));
+	ASSERT_EQUALS(static_cast<size_t>(2), CThreadScheduler::GetPendingCount());
 	ASSERT_TRUE(CThreadScheduler::HasTaskOfType("Automatic"));
 	ASSERT_FALSE(CThreadScheduler::HasTaskOfType("Absent"));
 	wxSemaphore started, release, done;
@@ -235,6 +236,8 @@ TEST(ThreadScheduler, QueueOwnershipAndTypeLimitsAcrossSchedulerLifecycle)
 	ASSERT_EQUALS(wxSEMA_NO_ERROR, started.WaitTimeout(5000));
 	ASSERT_TRUE(CThreadScheduler::AddTask(new COrderedTask(order, done, 7, ETP_High, "running-verify"),
 		CThreadScheduler::Overwrite::LowerPriority));
+	// The replaced task runs until it sees the abort, but only its replacement is counted.
+	ASSERT_EQUALS(static_cast<size_t>(1), CThreadScheduler::GetPendingCount("Order"));
 	ASSERT_FALSE(CThreadScheduler::AddTask(new COrderedTask(order, done, 8, ETP_High, "running-verify"),
 		CThreadScheduler::Overwrite::LowerPriority));
 	ASSERT_TRUE(CThreadScheduler::AddTask(new CStopTask(started)));
