@@ -2920,6 +2920,11 @@ msgstr ""
 
 #: src/ExternalConn.cpp
 #, fuzzy
+msgid "Folder is not shared."
+msgstr "Ezagututako partekatutako fitxategi %i aurkiturik"
+
+#: src/ExternalConn.cpp
+#, fuzzy
 msgid "Invalid complete-file deletion target."
 msgstr "Fitxategi izen baliogabea."
 
