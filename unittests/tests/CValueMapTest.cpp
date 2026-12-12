@@ -32,6 +32,8 @@
 
 #include <muleunit/test.h>
 
+#include <cmath> // Needed for std::nan
+
 #include <ec/cpp/ECSpecialTags.h>
 
 using namespace muleunit;
@@ -224,7 +226,7 @@ TEST(CValueMapTest, AddDiffTagWithoutMapAlwaysEmits)
 //
 // The property worth pinning is not "true after a write" but WHICH cache it reads. The two write
 // forms keep separate caches, and this header's own comment above AddDiffTag warns that mixing them
-// for one tagname means neither sees the other's last value. HasTag reads m_map_tag, the cache
+// for one tagname means neither sees the other's last value. HasTag reads the tag entries, the cache
 // AddTag(const CECTag &, CECTag *) writes -- so if a media field were ever routed through
 // AddDiffTag for efficiency, HasTag would silently report false for it and that field's clear would
 // stop being emitted, with nothing failing anywhere.
@@ -245,7 +247,7 @@ TEST(CValueMapTest, HasTagIsTrueAfterTheCECTagFormWrites)
 
 TEST(CValueMapTest, HasTagDoesNotSeeTheTypedCacheWrites)
 {
-	// AddDiffTag writes the TYPED cache, not m_map_tag. HasTag must report false for it -- not
+	// AddDiffTag writes the TYPED cache, not the tag entries. HasTag must report false for it -- not
 	// because that is desirable, but because it is the truth about which cache holds the value,
 	// and a caller mixing the two forms for one tagname is the documented bug this exposes
 	// rather than hides.
@@ -378,4 +380,25 @@ TEST(CValueMapTest, ManyTagsInAnyOrderKeepTheirOwnValues)
 	vm.CreateTag(33, (uint64)1000, &third);
 	vm.CreateTag(34, (uint64)34, &third);
 	ASSERT_EQUALS((size_t)1, EmittedCount(third));
+}
+
+// Compared by bit pattern: a NaN goes out once, and 0.0 to -0.0 is a change.
+TEST(CValueMapTest, DoubleIsComparedByBitPattern)
+{
+	CValueMap vm;
+	CECEmptyTag first(1);
+	vm.CreateTag(100, std::nan(""), &first);
+	ASSERT_EQUALS((size_t)1, EmittedCount(first));
+
+	CECEmptyTag second(1);
+	vm.CreateTag(100, std::nan(""), &second);
+	ASSERT_EQUALS((size_t)0, EmittedCount(second));
+
+	CECEmptyTag third(1);
+	vm.CreateTag(100, 0.0, &third);
+	ASSERT_EQUALS((size_t)1, EmittedCount(third));
+
+	CECEmptyTag fourth(1);
+	vm.CreateTag(100, -0.0, &fourth);
+	ASSERT_EQUALS((size_t)1, EmittedCount(fourth));
 }
