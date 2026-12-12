@@ -342,15 +342,16 @@ void CamuleRemoteGuiApp::OnPollTimer(wxTimerEvent &)
 	// m_req_fifo_thr the early-return below fires on every tick, so the client stops
 	// sending too -- and recovery would need a reply, which needs a request. Gated on
 	// the fifo so it trips on the real symptom rather than waiting for the queue to fill.
-	if (m_connect->GetReqFifoSize() > 0 &&
-		m_connect->MillisecondsSinceLastReply() > EC_REPLY_TIMEOUT_MS) {
+	const uint64 quietLimit =
+		knownfiles->FirstUpdateInFlight() ? EC_FIRST_UPDATE_TIMEOUT_MS : EC_REPLY_TIMEOUT_MS;
+	if (m_connect->GetReqFifoSize() > 0 && m_connect->MillisecondsSinceLastInput() > quietLimit) {
 		// Untranslated and debug-level on purpose: the user-facing messaging already comes
 		// from the path this drops into -- OnLost posts "Connection failure" and
 		// BeginReconnect announces the retry, both long translated.
 		AddDebugLogLineN(logEC,
-			CFormat(wxT("EC reply watchdog: no reply for %u ms with %u requests "
+			CFormat(wxT("EC reply watchdog: nothing received for %u ms with %u requests "
 				    "pending -- treating the connection as dead")) %
-				(unsigned)m_connect->MillisecondsSinceLastReply() %
+				(unsigned)m_connect->MillisecondsSinceLastInput() %
 				(unsigned)m_connect->GetReqFifoSize());
 		// Close ourselves and dispatch the loss: a self-close suppresses the asio
 		// lost-event path, so without the explicit dispatch nothing would tell the GUI.
@@ -2934,6 +2935,7 @@ void CKnownFilesRem::ArmReconnectReconcile()
 	// The next statuses are a snapshot, not transitions observed while connected.
 	m_downloadEvents.Reset();
 	m_reconnectReconcile = true;
+	m_firstUpdatePending = true;
 
 	// A reconnect opens a fresh EC session. The daemon keeps its RLE gap/part/req-status
 	// encoders per connection, so the new session's encoders restart from an empty
@@ -2958,6 +2960,7 @@ void CKnownFilesRem::ResetForNewDaemonSession()
 	// and gets the batched ShowFileList() treatment, not the per-item show-and-sort that
 	// a steady-state poll uses.
 	m_initialUpdate = true;
+	m_firstUpdatePending = true;
 	// Nothing left to reconcile against, so the one-shot absence-prune has
 	// no work and must not fire on a list it would find empty anyway.
 	m_reconnectReconcile = false;
@@ -2967,6 +2970,7 @@ void CKnownFilesRem::ResetForNewDaemonSession()
 
 void CKnownFilesRem::ProcessUpdate(const CECTag *reply, CECPacket *, int)
 {
+	m_firstUpdatePending = false;
 	requested = 0;
 	transferred = 0;
 	accepted = 0;

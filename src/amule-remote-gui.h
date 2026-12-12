@@ -595,6 +595,9 @@ class CKnownFilesRem : public CRemoteContainer<CKnownFile, uint32, CEC_SharedFil
 	// library-wide when it happens at all.
 	bool m_loggedPartStatusMismatch = false;
 
+	// No reply yet on this connection, so the next one is a full snapshot.
+	bool m_firstUpdatePending = true;
+
 public:
 	CKnownFilesRem(CRemoteConnect *conn);
 
@@ -628,6 +631,8 @@ public:
 	void ProcessUpdate(const CECTag *reply, CECPacket *full_req, int req_type);
 
 	void ProcessItemUpdatePartfile(const CEC_PartFile_Tag *, CPartFile *);
+
+	bool FirstUpdateInFlight() const { return m_state == STATUS_REQ_SENT && m_firstUpdatePending; }
 };
 
 class CIPFilterRem
@@ -947,11 +952,16 @@ public:
 // stopped instead of firing everything that came due while the link was stalled.
 #define EC_POLL_INTERVAL_MS 500
 
-// How long the remote GUI waits for a reply before deciding the EC connection is dead.
+// How long the remote GUI waits for input before deciding the EC connection is dead.
 // Generous on purpose: a healthy link answers in single-digit milliseconds, and the poll
 // cycle is ~1 s, so 30 s cannot be reached by a merely busy daemon -- only by one that has
 // stopped answering entirely.
 #define EC_REPLY_TIMEOUT_MS 30000
+
+// The exception: a connection's first update carries the whole library, and the daemon
+// builds it before it sends a byte. On a small box with a large share that can take
+// minutes, and a reconnect only makes the daemon start it again.
+#define EC_FIRST_UPDATE_TIMEOUT_MS 300000
 
 class CamuleRemoteGuiApp : public wxApp, public CamuleGuiBase, public CamuleAppCommon
 {

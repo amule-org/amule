@@ -174,7 +174,16 @@ public:
 		input.insert(input.end(), std::begin(packet), std::end(packet));
 	}
 
+	// A packet cut two bytes short of its body, as a slow link delivers it.
+	void AppendPartialPacket()
+	{
+		AppendPacket();
+		input.resize(input.size() - 2);
+	}
+	void AppendRestOfPacket() { input.insert(input.end(), 2, 0); }
+
 	void OnLost() override { ++lost; }
+	void OnBytesReceived() override { ++byteReads; }
 	const CECPacket *OnPacketReceived(const CECPacket *, uint32) override
 	{
 		++received;
@@ -189,6 +198,7 @@ public:
 	bool reply = false;
 	unsigned int received = 0;
 	unsigned int lost = 0;
+	unsigned int byteReads = 0;
 
 private:
 	uint32 InternalRead(void *buffer, uint32 length) override
@@ -223,6 +233,21 @@ TEST(ECSocketFlags, ConnectedPacketsStillDispatchAndReply)
 	ASSERT_EQUALS(2u, socket.received);
 	ASSERT_EQUALS(0u, socket.lost);
 	ASSERT_FALSE(socket.TakeBytes().empty());
+}
+
+// The reply watchdog counts bytes, so a reply still arriving must read as input.
+TEST(ECSocketFlags, PartialPacketCountsAsInput)
+{
+	CInputProbe socket;
+	socket.OnInput();
+	ASSERT_EQUALS(0u, socket.byteReads);
+	socket.AppendPartialPacket();
+	socket.OnInput();
+	ASSERT_TRUE(socket.byteReads > 0);
+	ASSERT_EQUALS(0u, socket.received);
+	socket.AppendRestOfPacket();
+	socket.OnInput();
+	ASSERT_EQUALS(1u, socket.received);
 }
 
 TEST(ECSocketFlags, InvalidFlagsStopTheBufferedBatch)

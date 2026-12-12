@@ -491,6 +491,9 @@ void CECSocket::OnInput()
 			// socket already disconnected in this point
 			return;
 		}
+		if (bytes_rx != 0) {
+			OnBytesReceived();
+		}
 		m_bytes_needed -= bytes_rx;
 
 		if (m_bytes_needed == 0) {

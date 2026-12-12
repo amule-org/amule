@@ -219,9 +219,9 @@ private:
 	bool m_serverSearchAll;
 	bool m_serverSearchMetadata;
 
-	// Steady-clock stamp of the last packet received from the daemon. Steady, not
+	// Steady-clock stamp of the last bytes received from the daemon. Steady, not
 	// wall-clock: a system clock step (NTP, sleep/wake) must not read as a stall.
-	std::chrono::steady_clock::time_point m_lastReplyAt;
+	std::chrono::steady_clock::time_point m_lastInputAt;
 
 	// Server echoed EC_TAG_CAN_SEARCH_PROGRESS_UNION: an EC_OP_SEARCH_PROGRESS with
 	// no EC_TAG_SEARCH_ID reports every open search as children rather than one.
@@ -338,16 +338,18 @@ public:
 	// handled. Unlike m_req_count this never sees the handshake packets.
 	size_t GetReqFifoSize() const { return m_req_fifo.size(); }
 
-	// Milliseconds since the last packet arrived from the daemon, or since the
-	// connection was established if none has. Drives the reply watchdog: EC has no
+	// Milliseconds since bytes last arrived from the daemon, or since the connection
+	// was established if none have. Drives the reply watchdog: EC has no
 	// application-level keepalive, so a transport that silently stops delivering (an
 	// SSH tunnel with no ServerAliveInterval, a NAT dropping an idle mapping, a
 	// proxy) leaves the socket ESTABLISHED with every queue empty, and the only
-	// symptom is a frozen UI.
-	uint64 MillisecondsSinceLastReply() const;
+	// symptom is a frozen UI. Bytes, not whole packets: a large reply still arriving
+	// over a slow link is not silence.
+	uint64 MillisecondsSinceLastInput() const;
 
 	virtual void OnConnect(); // To override connection events
 	virtual void OnLost();    // To override close events
+	virtual void OnBytesReceived();
 
 	// The core may close instead of replying, e.g. to a shutdown request; OnLost()
 	// then stays silent and returns.

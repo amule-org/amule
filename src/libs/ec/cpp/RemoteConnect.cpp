@@ -202,7 +202,7 @@ m_req_fifo_thr(20)
 , m_serverSearchAll(false)
 , m_serverSearchMetadata(false)
 , m_serverSearchProgressUnion(false)
-, m_lastReplyAt(std::chrono::steady_clock::now())
+, m_lastInputAt(std::chrono::steady_clock::now())
 {
 }
 
@@ -367,7 +367,7 @@ void CRemoteConnect::OnConnect()
 {
 	// Start the watchdog clock here, not at construction: a wrapper reused across a
 	// reconnect would carry the previous connection's staleness into the new one.
-	m_lastReplyAt = std::chrono::steady_clock::now();
+	m_lastInputAt = std::chrono::steady_clock::now();
 	// Apply the EC-tuned socket options now that the asio socket is fully connected.
 	// Sync clients got them in CECMuleSocket::InternalConnect; this is the amulegui /
 	// amuleapi side, where InternalConnect returns before the connect completes.
@@ -397,11 +397,16 @@ void CRemoteConnect::OnConnect()
 	}
 }
 
-uint64 CRemoteConnect::MillisecondsSinceLastReply() const
+uint64 CRemoteConnect::MillisecondsSinceLastInput() const
 {
 	return static_cast<uint64>(std::chrono::duration_cast<std::chrono::milliseconds>(
-		std::chrono::steady_clock::now() - m_lastReplyAt)
+		std::chrono::steady_clock::now() - m_lastInputAt)
 					   .count());
+}
+
+void CRemoteConnect::OnBytesReceived()
+{
+	m_lastInputAt = std::chrono::steady_clock::now();
 }
 
 void CRemoteConnect::OnLost()
@@ -546,9 +551,6 @@ bool CRemoteConnect::VerifyServerProof(const CECPacket *reply)
 const CECPacket *CRemoteConnect::OnPacketReceived(const CECPacket *packet, uint32 trueSize)
 {
 	CECPacket *next_packet = 0;
-	// Liveness stamp for the reply watchdog. Taken for EVERY inbound packet,
-	// handshake included, so a fresh connection is never mistaken for a quiet one.
-	m_lastReplyAt = std::chrono::steady_clock::now();
 	m_req_count--;
 	packet->DebugPrint(true, trueSize);
 	switch (m_ec_state) {

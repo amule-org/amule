@@ -293,6 +293,11 @@ public:
 	 */
 	virtual void OnConnect();
 
+	/**
+	 * Called after each read that brought bytes in, before a whole packet is there.
+	 */
+	virtual void OnBytesReceived() {}
+
 	void OnInput();
 	void OnOutput();
 
