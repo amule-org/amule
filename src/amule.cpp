@@ -3937,8 +3937,8 @@ bool CamuleApp::IsFirewalledKad() const
 bool CamuleApp::IsFirewalledKadUDP() const
 {
 	// Not connected, or no verified test result yet, counts as firewalled: the core treats it so,
-	// and TCP reads the same before two peers confirm it. Reported only: the protocol keeps using
-	// IsFirewalledUDP().
+	// and TCP reads the same before two peers confirm it. The GUI, EC and the reask route read it;
+	// Kad itself keeps using IsFirewalledUDP().
 	return !Kademlia::CKademlia::IsConnected() || !Kademlia::CUDPFirewallTester::IsVerified() ||
 	       Kademlia::CUDPFirewallTester::IsFirewalledUDP(true);
 }
