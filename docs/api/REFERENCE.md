@@ -52,7 +52,7 @@ The API is versioned in the path. **`/api/v1/` is frozen**: anything that could 
 - [`GET /api/v1/shared/{hash}`](#get-apiv1sharedhash) — detail view; every list field plus shared-detail fields
 - [`GET /api/v1/shared/{hash}/clients`](#get-apiv1downloadshashclients--get-apiv1sharedhashclients) — clients of one shared file
 - [`GET /api/v1/shared/{hash}/content`](#get-apiv1sharedhashcontent) — download the shared file's bytes, with `Range` support
-- [`POST /api/v1/shared_reload`](#post-apiv1shared_reload) — re-walk shared directories
+- [`POST /api/v1/shared_reload`](#post-apiv1shared_reload) — re-walk shared directories, or look again at one folder
 - [`POST /api/v1/shared/media/refresh`](#post-apiv1sharedmediarefresh) — re-extract media metadata for the whole share
 - [`POST /api/v1/shared/{hash}/media/refresh`](#post-apiv1sharedhashmediarefresh) — re-extract it for one file
 - [`GET /api/v1/share_directories`](#get-apiv1share_directories) — the configured share roots
@@ -1829,6 +1829,14 @@ Returns `202 Accepted`. amuled schedules the re-walk and answers immediately, so
 
 Repeated calls coalesce: requesting a reload while one is already pending, or while a walk is in progress, results in a single further walk rather than one per call.
 
+**One folder.** The optional body `{ "path": "/home/user/media/series" }` limits the work to that folder and the shared folders below it, instead of every share root. Files that are gone stop being shared, files whose size or date changed are hashed again, and new files are shared; nothing is read outside those folders, and the log has no "Reloading shared files..." line. Under a recursive share the folder tree below `path` is read again as well, as a full reload reads it: a new subfolder is shared, a subfolder that is gone stops being shared, and one that the exclude filter matches stays out. A recursive root nested in a folder the filter excludes is read too, as a full reload reads it. So `path` can be the share root, or a folder created since the last full reload, which is how a release that arrives as a new folder is picked up; it has to be inside a recursive root once symlinks are resolved, and a path that leaves it is refused. Its files are listed as a full reload lists them, even when `path` spells the folder another way (`/` for `\` on Windows, another case where the filesystem ignores case). A path with `..` in it works only for folders that are already shared: for a folder no full reload has seen it is refused. Outside a recursive share it looks at folders that are already shared, and a folder that is not is refused (use [`POST /share_directories`](#post-apiv1share_directories) for a new root). A folder that is missing, an unmounted disk for one, keeps its files, and the log says it was skipped. If a full reload is due, it covers the request; if one is running, it may already be past the folder, so one more full reload is asked for. A daemon that predates this option ignores the body and reloads everything.
+
+```sh
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"path": "/home/user/media/series"}' \
+  "http://$HOST/api/v1/shared_reload"
+```
+
 **Reading the result.** The walk brackets itself with two amule log lines, so read them back from [`GET /api/v1/logs/amule`](#get-apiv1logsamule) or the `logs` SSE channel. Both are localised and the second is pluralised, so a client matching on them should pin the daemon's locale:
 
 - `Reloading shared files...` when the walk starts
@@ -1836,7 +1844,7 @@ Repeated calls coalesce: requesting a reload while one is already pending, or wh
 
 The resulting changes also arrive as `shared_added` / `shared_removed` events on the `shared` SSE channel, which is the better signal if you only care about the delta.
 
-**Errors:** `503 ec_unavailable`.
+**Errors:** `400 bad_request` (a body that is not a JSON object, or a `path` that is not a non-empty string), `400 amuled_rejected` (`path` is not in a recursive share, and no shared folder is `path` or below it), `503 ec_unavailable`.
 
 #### `POST /api/v1/shared/media/refresh`
 

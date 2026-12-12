@@ -103,6 +103,17 @@ public:
 	// Same thread rule as RequestReload(): the core event loop only.
 	void RequestFolderUpdate(const CPath &added, const CPath &removed);
 
+	// Schedules a new look at `root` and at every shared folder below it, without a full
+	// reload: files that are gone stop being shared, files that changed are hashed again, new
+	// files are shared. Under a recursive share the folder tree below `root` is read again too:
+	// a new subfolder is shared and one that is gone stops being shared, and `root` itself may
+	// be a folder that is new. Returns how many shared folders that is, or 1 for a folder of a
+	// recursive share; 0 when none, and then nothing is scheduled. Falls back to a full reload
+	// as RequestFolderUpdate() does.
+	//
+	// Same thread rule as RequestReload(): the core event loop only.
+	size_t RequestFolderRescan(const CPath &root);
+
 	// True when a RequestReload() is outstanding. GUI callers run the owed walk themselves
 	// behind a progress dialog rather than let it land silently on a tick.
 	bool IsReloadPending() const { return m_reloadLatch.IsPending(); }
@@ -388,13 +399,29 @@ private:
 	{
 		wxString added;
 		wxString removed;
+		// A shared folder to look at again, see RequestFolderRescan().
+		wxString rescan;
 	};
 	std::vector<FolderUpdate> m_folderUpdates;
 	void ApplyFolderUpdates();
 	//! Starts sharing the files directly in `directory`. Core event thread only.
 	void AddFilesInDirectory(const CPath &directory);
+	//! The same for a caller that prepared the known-file index (CKnownFileList::PrepareIndex())
+	//! and starts the hashing of `hashTasks` itself, once the index is released.
+	void AddNewFilesInDirectory(const CPath &directory, TaskList &hashTasks);
+	//! Hands `hashTasks` to the scheduler and counts the new files they stand for.
+	void StartHashing(TaskList &hashTasks);
+	//! Hashes `file` again when its size or date on the disk, `size` and `date`, differ from
+	//! the ones known. True when it did.
+	bool RehashIfChanged(CKnownFile *file, const wxString &path, time_t date, sint64 size);
 	//! Stops sharing the files directly in `directory`, not those of its subfolders.
 	size_t RemoveFilesInDirectory(const CPath &directory);
+	//! Looks again at the files directly in each of `directories`, not those of their subfolders.
+	//! Core event thread only.
+	void RescanFilesInDirectories(const std::vector<CPath> &directories);
+	//! True while ApplyFolderUpdates() runs: the daemon answers its clients meanwhile, and a full
+	//! reload must not start from a tick in the middle of it.
+	bool m_applyingFolderUpdates = false;
 	//! Forgets what IsShared() and the public folder names derived from the shared folders.
 	void ClearSharedDirCaches();
 

@@ -8816,15 +8816,21 @@ CHttpServer::Response CApiDispatcher::HandlePreferencesPatch(const CHttpServer::
 namespace
 {
 
-// Issue a single-shot mutation EC packet (no body), check the response, run
+// Issue a single-shot mutation EC packet (at most one tag), check the response, run
 // RefresherTick inline, return `{message?: "..."}` -- the daemon's own account of
-// what it did. Used by every connection-control endpoint whose EC op is
-// parameterless. Callers pass 202, not 200: the request returns before the effect
-// is observable, which is as true of a disconnect as of a connect.
-CHttpServer::Response SimpleConnControlOp(
-	CamuleapiApp &app, webapi::CState &state, ec_opcode_t op, unsigned http_status)
+// what it did. Used by every connection-control endpoint. Callers pass 202, not 200:
+// the request returns before the effect is observable, which is as true of a
+// disconnect as of a connect.
+CHttpServer::Response SimpleConnControlOp(CamuleapiApp &app,
+	webapi::CState &state,
+	ec_opcode_t op,
+	unsigned http_status,
+	const CECTag *arg = nullptr)
 {
 	std::unique_ptr<CECPacket> ec_req(new CECPacket(op));
+	if (arg) {
+		ec_req->AddTag(*arg);
+	}
 	const CECPacket *ec_resp = app.SendRecvSerialized(ec_req.get());
 	if (!ec_resp) {
 		return ErrorResponse(503, "ec_unavailable", "EC roundtrip failed");
@@ -10263,6 +10269,28 @@ CHttpServer::Response CApiDispatcher::HandleSharedReload(const CHttpServer::Requ
 	//
 	// Completion is observable through the amule log and the shared_added /
 	// shared_removed events, not through this response.
+	//
+	// An optional `{"path": "<folder>"}` narrows it to that shared folder and the shared
+	// folders below it. A path with no shared folder at or below it is refused, so a typo is not read
+	// as a reload that happened. Under a recursive share any path inside it is accepted, as the
+	// folder may be new: a typo there is answered 202 and only logged as "not found, skipping".
+	if (!req.body.empty()) {
+		picojson::value root;
+		std::string parse_err;
+		if (!ParseJsonObjectBody(req.body, root, parse_err)) {
+			return ErrorResponse(400, "bad_request", parse_err.c_str());
+		}
+		const auto &obj = root.get<picojson::object>();
+		const auto it = obj.find("path");
+		if (it != obj.end()) {
+			if (!it->second.is<std::string>() || it->second.get<std::string>().empty()) {
+				return ErrorResponse(400, "bad_request", "`path` must be a non-empty string");
+			}
+			const CECTag folder(
+				EC_TAG_SHAREDDIR, wxString::FromUTF8(it->second.get<std::string>().c_str()));
+			return SimpleConnControlOp(m_app, m_state, EC_OP_SHAREDFILES_RELOAD, 202, &folder);
+		}
+	}
 	return SimpleConnControlOp(m_app, m_state, EC_OP_SHAREDFILES_RELOAD, 202);
 }
 

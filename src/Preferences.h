@@ -183,6 +183,16 @@ public:
 	// way it is removed.
 	// `onDirectory`, if set, is called for each folder the expansion visits.
 	void ReloadSharedFolders(const std::function<void()> &onDirectory = nullptr);
+	// Reads `dir`, a folder of a recursive share, and the folders below it again, and brings
+	// shareddir_list in line: a new folder is added, one that is gone from the disk is dropped
+	// unless it is shared explicitly. `found` gets every folder the walk met, `added` the new
+	// ones and `gone` the dropped ones. False when `dir` is not there, and then nothing changed.
+	// `onDirectory` is called for each folder read, like the one of ReloadSharedFolders().
+	bool RescanRecursiveFolder(const CPath &dir,
+		std::vector<CPath> &found,
+		std::vector<CPath> &added,
+		std::vector<CPath> &gone,
+		const std::function<void()> &onDirectory = nullptr);
 	// The two files as saved, with no tree walk and nothing written: until ReloadSharedFolders()
 	// runs, shareddir_list holds the explicit folders and the recursive roots.
 	void LoadSavedSharedFolders();

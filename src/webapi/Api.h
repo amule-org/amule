@@ -210,7 +210,7 @@ private:
 
 	CHttpServer::Response ServeCountryFlag(const CHttpServer::Request &, const std::string &url_path);
 	// Rescan shared directories -- amuled re-walks the configured share roots.
-	// Parameterless EC op (EC_OP_SHAREDFILES_RELOAD).
+	// EC_OP_SHAREDFILES_RELOAD, with an optional folder in the body.
 	CHttpServer::Response HandleSharedReload(const CHttpServer::Request &);
 
 	// Re-extract media metadata: the whole share, or one file by hash. Both

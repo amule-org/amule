@@ -2900,6 +2900,103 @@ void CPreferences::ReloadSharedFolders(const std::function<void()> &onDirectory)
 #endif
 }
 
+bool CPreferences::RescanRecursiveFolder(const CPath &dir,
+	PathList &found,
+	PathList &added,
+	PathList &gone,
+	const std::function<void()> &onDirectory)
+{
+#ifndef CLIENT_GUI
+	if (!dir.IsOk() || !dir.DirExists()) {
+		return false;
+	}
+
+	// The walk is the one of a full reload, so the exclude filter applies as there. The folder
+	// names the exclusion preview shows stay those of the last full walk.
+	wxArrayString names;
+	bool truncated = false;
+	ShareExclude::ExpandRecursiveRoot(
+		s_ShareExcludeFilter,
+		dir,
+		found,
+		names,
+		0,
+		truncated,
+		[](const CPath &excluded) {
+			AddDebugLogLineN(
+				logKnownFiles, CFormat("Excluded from shares by filter: %s") % excluded);
+		},
+		onDirectory);
+	if (found.empty()) {
+		return false; // gone while it was read
+	}
+
+	// The lists are read after the walk: a request that ran in one of its yields may have
+	// changed them.
+	std::set<wxString> foundKeys;
+	for (const CPath &folder : found) {
+		foundKeys.insert(folder.GetDirKey());
+	}
+	const wxString dirKey = dir.GetDirKey();
+	wxString belowKey = dirKey;
+	if (!belowKey.EndsWith(wxFileName::GetPathSeparator())) {
+		belowKey += wxFileName::GetPathSeparator();
+	}
+	// A recursive root below dir shares what the filter of dir's walk leaves out, as a full
+	// reload sees it: one inside an excluded folder was not reached, so it is expanded here.
+	const PathList nestedRoots = shareddir_recursive_list;
+	for (const CPath &nested : nestedRoots) {
+		if (!nested.GetDirKey().StartsWith(belowKey) || foundKeys.count(nested.GetDirKey()) != 0) {
+			continue;
+		}
+		PathList expansion;
+		ShareExclude::ExpandRecursiveRoot(
+			s_ShareExcludeFilter,
+			nested,
+			expansion,
+			names,
+			0,
+			truncated,
+			[](const CPath &excluded) {
+				AddDebugLogLineN(logKnownFiles,
+					CFormat("Excluded from shares by filter: %s") % excluded);
+			},
+			onDirectory);
+		for (const CPath &folder : expansion) {
+			if (foundKeys.insert(folder.GetDirKey()).second) {
+				found.push_back(folder);
+			}
+		}
+	}
+	std::set<wxString> explicitKeys;
+	for (const CPath &folder : shareddir_explicit_list) {
+		explicitKeys.insert(folder.GetDirKey());
+	}
+	PathList kept;
+	std::set<wxString> keptKeys;
+	for (const CPath &folder : shareddir_list) {
+		const wxString key = folder.GetDirKey();
+		const bool inside = key == dirKey || key.StartsWith(belowKey);
+		if (inside && foundKeys.count(key) == 0 && explicitKeys.count(key) == 0) {
+			gone.push_back(folder);
+			continue;
+		}
+		keptKeys.insert(key);
+		kept.push_back(folder);
+	}
+	for (const CPath &folder : found) {
+		if (keptKeys.insert(folder.GetDirKey()).second) {
+			added.push_back(folder);
+			kept.push_back(folder);
+		}
+	}
+	shareddir_list.swap(kept);
+	return true;
+#else
+	return false;
+#endif
+}
+
 void CPreferences::LoadSavedSharedFolders()
 {
 #ifndef CLIENT_GUI
