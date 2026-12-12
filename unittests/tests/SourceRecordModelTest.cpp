@@ -525,7 +525,6 @@ void Note(SFindings &findings,
 	}
 }
 
-// Each route TryToContact() takes, and the next ones as each fails.
 // The source's own word, or a later record that may be newer.
 bool NamesServer(const STruth &truth, const SServer &server)
 {
@@ -540,6 +539,7 @@ bool NamesHighID(const STruth &truth, std::uint32_t ip)
 	       std::find(truth.laterIPs.begin(), truth.laterIPs.end(), ip) != truth.laterIPs.end();
 }
 
+// Each route TryToContact() takes, and the next ones as each fails.
 void CheckRoutes(const SState &state, const std::vector<EEvent> &history, SFindings &findings)
 {
 	static const SOwnState kOwnStates[] = {
