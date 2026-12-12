@@ -251,20 +251,18 @@ size_t CThreadScheduler::GetPendingCount(const wxString &type)
 		return 0;
 	}
 
+	// m_taskDescs keeps the running task until it completes, so a batch does not read as finished
+	// while its last task runs. Not a walk of m_tasks: AddFile calls this once per hashed file.
+	const CTypeMap &byType = s_scheduler->m_taskDescs;
+	if (!type.IsEmpty()) {
+		const auto it = byType.find(type);
+		return it == byType.end() ? 0 : it->second.size();
+	}
+
 	size_t count = 0;
-	for (const CEntryPair &entry : s_scheduler->m_tasks) {
-		if (type.IsEmpty() || entry.first->GetType() == type) {
-			++count;
-		}
+	for (const auto &entry : byType) {
+		count += entry.second.size();
 	}
-
-	// The running task has already left the queue but is not done, so count it: otherwise a
-	// batch reads as finished while its last task is still executing.
-	const CThreadTask *current = s_scheduler->m_currentTask;
-	if (current && (type.IsEmpty() || current->GetType() == type)) {
-		++count;
-	}
-
 	return count;
 }
 
