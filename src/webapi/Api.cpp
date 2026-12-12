@@ -8818,9 +8818,9 @@ namespace
 
 // Issue a single-shot mutation EC packet (at most one tag), check the response, run
 // RefresherTick inline, return `{message?: "..."}` -- the daemon's own account of
-// what it did. Used by every connection-control endpoint whose EC op is
-// parameterless. Callers pass 202, not 200: the request returns before the effect
-// is observable, which is as true of a disconnect as of a connect.
+// what it did. Used by every connection-control endpoint. Callers pass 202, not 200:
+// the request returns before the effect is observable, which is as true of a
+// disconnect as of a connect.
 CHttpServer::Response SimpleConnControlOp(CamuleapiApp &app,
 	webapi::CState &state,
 	ec_opcode_t op,
