@@ -2920,6 +2920,11 @@ msgstr ""
 
 #: src/ExternalConn.cpp
 #, fuzzy
+msgid "Folder is not shared."
+msgstr "%i개의 알려진 공유 파일을 찾음"
+
+#: src/ExternalConn.cpp
+#, fuzzy
 msgid "Invalid complete-file deletion target."
 msgstr "유효하지 않은 파일 이름입니다."
 

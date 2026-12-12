@@ -2920,6 +2920,11 @@ msgstr ""
 
 #: src/ExternalConn.cpp
 #, fuzzy
+msgid "Folder is not shared."
+msgstr "Βρέθηκε %i γνωστό κοινόχρηστο αρχείο"
+
+#: src/ExternalConn.cpp
+#, fuzzy
 msgid "Invalid complete-file deletion target."
 msgstr "Άκυρο όνομα αρχείου."
 

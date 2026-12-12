@@ -20,7 +20,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-12 09:02+0000\n"
+"PO-Revision-Date: 2026-12-12 17:09+0000\n"
 "Last-Translator: Marcelo Roberto Jimenez <mrjimenez@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Portuguese (Brazil) <https://hosted.weblate.org/projects/amule/amule-application/pt_BR/>\n"
 "Language: pt_BR\n"
@@ -1289,15 +1289,15 @@ msgstr "A reconexão não pôde ser iniciada; tentando novamente em breve."
 #: src/amule-remote-gui.cpp
 #, c-format
 msgid "The core is preparing the file list (%s)"
-msgstr ""
+msgstr "O núcleo está preparando a lista de arquivos (%s)"
 
 #. TRANSLATORS:
 #. The list of downloads and shared files arriving from aMule. The two %s are sizes,
 #. such as "1.20 MiB" and "6.61 MiB".
 #: src/amule-remote-gui.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Receiving the file list (%s of %s)"
-msgstr "Carregando arquivos temporários (%u de %u)"
+msgstr "Recebendo a lista de arquivos (%s de %s)"
 
 #: src/amule-remote-gui.cpp
 msgid "Ready"
@@ -2891,11 +2891,16 @@ msgstr "A checagem de versão não está disponível neste daemon."
 
 #: src/ExternalConn.cpp
 msgid "Use GET_UPDATE for incremental detail."
-msgstr ""
+msgstr "Use GET_UPDATE para detalhes incrementais."
 
 #: src/ExternalConn.cpp
 msgid "GET_UPDATE requires incremental detail."
-msgstr ""
+msgstr "GET_UPDATE exige detalhes incrementais."
+
+#: src/ExternalConn.cpp
+#, fuzzy
+msgid "Folder is not shared."
+msgstr "Encontrado %i arquivo conhecido compartilhado"
 
 #: src/ExternalConn.cpp
 msgid "Invalid complete-file deletion target."
