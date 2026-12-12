@@ -156,6 +156,7 @@ if (BUILD_MONOLITHIC OR BUILD_REMOTEGUI)
 		SharedFilesReloadProgress.cpp
 		SharedFilesWnd.cpp
 		SourceListCtrl.cpp
+		SplashScreen.cpp
 		StatisticsDlg.cpp
 		TransferWnd.cpp
 	)

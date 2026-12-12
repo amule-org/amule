@@ -71,6 +71,12 @@ constexpr long kMinimumVisibleMs = 1500;
 // us, and startup should not wait on it either.
 constexpr long kFirstPaintTimeoutMs = 1000;
 
+// RemoteStartup's Cancel button, in DIPs. The panel grows by kCancelBand to hold it under the
+// status line.
+constexpr int kCancelBand = 40;
+constexpr int kCancelHeight = 26;
+constexpr int kCancelMinWidth = 96;
+
 // Shrinks @a font until @a text fits @a maxWidth, and draws it centred.
 //
 // A guard rather than a layout scheme: every string here is short enough at the intended size, but
@@ -90,6 +96,14 @@ void DrawFittedText(
 	dc.DrawText(text, centreX - extent.x / 2, y);
 }
 
+// amulegui's wait can last minutes, long enough to lose the splash behind other windows, so it
+// keeps a taskbar button to bring it back.
+long FrameStyle(CSplashScreen::Phase phase)
+{
+	return phase == CSplashScreen::Phase::RemoteStartup ? wxBORDER_NONE
+							    : wxFRAME_NO_TASKBAR | wxBORDER_NONE;
+}
+
 wxColour GradientAt(double nx, double ny)
 {
 	const double r = std::sqrt(nx * nx + ny * ny);
@@ -105,15 +119,13 @@ wxBEGIN_EVENT_TABLE(CSplashScreen, wxFrame)
 	EVT_PAINT(CSplashScreen::OnPaint)
 	EVT_TIMER(wxID_ANY, CSplashScreen::OnCloseTimer)
 	EVT_CLOSE(CSplashScreen::OnClose)
+	EVT_MOTION(CSplashScreen::OnMouse)
+	EVT_LEFT_UP(CSplashScreen::OnMouse)
+	EVT_LEAVE_WINDOW(CSplashScreen::OnMouse)
 wxEND_EVENT_TABLE()
 
 CSplashScreen::CSplashScreen(wxWindow *parent, Phase phase)
-: wxFrame(parent,
-	  wxID_ANY,
-	  wxEmptyString,
-	  wxDefaultPosition,
-	  wxDefaultSize,
-	  wxFRAME_NO_TASKBAR | wxBORDER_NONE)
+: wxFrame(parent, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, FrameStyle(phase))
 , m_phase(phase)
 , m_percent(0)
 , m_shownAt(0)
@@ -122,7 +134,8 @@ CSplashScreen::CSplashScreen(wxWindow *parent, Phase phase)
 , m_paintMicros(0)
 , m_updateMicros(0)
 {
-	SetClientSize(FromDIP(wxSize(kSplashWidth, kSplashHeight)));
+	const int extra = m_phase == Phase::RemoteStartup ? kCancelBand : 0;
+	SetClientSize(FromDIP(wxSize(kSplashWidth, kSplashHeight + extra)));
 	SetBackgroundStyle(wxBG_STYLE_PAINT);
 	RenderBackdrop();
 	// Explicitly on the screen rather than on the parent: with a parent set, Centre() would
@@ -202,7 +215,7 @@ void CSplashScreen::OnPaint(wxPaintEvent &WXUNUSED(evt))
 	const int margin = FromDIP(40);
 	const int barHeight = FromDIP(10);
 	const int barWidth = size.x - 2 * margin;
-	const int barTop = size.y - FromDIP(64);
+	const int barTop = BarTop();
 	if (m_phase == Phase::Shutdown) {
 		wxSize extent;
 		dc.SetTextForeground(wxColour(232, 138, 40));
@@ -213,7 +226,7 @@ void CSplashScreen::OnPaint(wxPaintEvent &WXUNUSED(evt))
 			size.x / 2,
 			barTop - FromDIP(18),
 			extent);
-	} else {
+	} else if (m_percent >= 0) {
 		// Trough, then fill. Drawn rather than delegated to wxGauge so the bar
 		// keeps these colours on a dark panel instead of the theme's.
 		dc.SetPen(wxPen(wxColour(90, 90, 95)));
@@ -229,10 +242,25 @@ void CSplashScreen::OnPaint(wxPaintEvent &WXUNUSED(evt))
 		}
 	}
 
-	dc.SetFont(GetFont());
 	dc.SetTextForeground(wxColour(210, 210, 215));
-	const wxSize extent = dc.GetTextExtent(m_status);
-	dc.DrawText(m_status, (size.x - extent.x) / 2, barTop + barHeight + FromDIP(10));
+	wxSize extent;
+	DrawFittedText(
+		dc, m_status, GetFont(), barWidth, size.x / 2, barTop + barHeight + FromDIP(10), extent);
+
+	const wxRect cancel = CancelButtonRect();
+	if (!cancel.IsEmpty()) {
+		dc.SetPen(wxPen(wxColour(120, 120, 125)));
+		dc.SetBrush(wxBrush(m_cancelHover ? wxColour(70, 70, 75) : wxColour(30, 30, 33)));
+		dc.DrawRoundedRectangle(cancel, cancel.height / 2.0);
+		// Not the status line's font: that one may have been shrunk to fit.
+		dc.SetFont(GetFont());
+		dc.SetTextForeground(m_cancelHover ? *wxWHITE : wxColour(210, 210, 215));
+		const wxString label = _("Cancel");
+		const wxSize labelSize = dc.GetTextExtent(label);
+		dc.DrawText(label,
+			cancel.x + (cancel.width - labelSize.x) / 2,
+			cancel.y + (cancel.height - labelSize.y) / 2);
+	}
 
 	++m_paintCount;
 	m_paintMicros += (wxGetUTCTimeMillis() - started);
@@ -250,9 +278,10 @@ void CSplashScreen::SetProgress(const wxString &status, int percent, bool immedi
 	m_lastPaint = now;
 
 	Refresh(false);
-	if (m_phase == Phase::Shutdown) {
+	if (m_phase != Phase::Startup) {
 		// The shutdown owner supplies its restricted repaint loop. Startup's
 		// wxSafeYield would dispatch callbacks against partially destroyed core objects.
+		// amulegui's event loop is running and paints on its own.
 		return;
 	}
 
@@ -271,6 +300,7 @@ void CSplashScreen::SetProgress(const wxString &status, int percent, bool immedi
 
 void CSplashScreen::Finish()
 {
+	m_onCancel = nullptr;
 	const wxLongLong visibleMs = wxGetUTCTimeMillis() - m_shownAt;
 
 	// Debug level: this is the splash's own overhead against the work it reports on, which
@@ -323,8 +353,55 @@ void CSplashScreen::OnClose(wxCloseEvent &evt)
 		}
 		return;
 	}
+	if (m_phase == Phase::RemoteStartup) {
+		// The owner destroys it. With no main window up yet, closing it means giving up.
+		if (evt.CanVeto()) {
+			evt.Veto();
+		}
+		Cancel();
+		return;
+	}
 	// wxFrame's default handler destroys the window, and the yields in SetProgress() run the
 	// idle processing that frees it -- so a user closing the splash mid-startup left every
 	// later progress call writing into freed memory (issue #1522).
 	Hide();
+}
+
+int CSplashScreen::BarTop() const
+{
+	const int extra = m_phase == Phase::RemoteStartup ? kCancelBand : 0;
+	return GetClientSize().y - FromDIP(64 + extra);
+}
+
+wxRect CSplashScreen::CancelButtonRect() const
+{
+	if (m_phase != Phase::RemoteStartup) {
+		return wxRect();
+	}
+	// Under the status line, which sits under the bar.
+	const int top = BarTop() + FromDIP(30) + GetCharHeight();
+	const int width = std::max(FromDIP(kCancelMinWidth), GetTextExtent(_("Cancel")).x + FromDIP(32));
+	return wxRect((GetClientSize().x - width) / 2, top, width, FromDIP(kCancelHeight));
+}
+
+void CSplashScreen::OnMouse(wxMouseEvent &evt)
+{
+	evt.Skip();
+	const wxRect cancel = CancelButtonRect();
+	const bool over = cancel.Contains(evt.GetPosition()) && !evt.Leaving();
+	if (over != m_cancelHover) {
+		m_cancelHover = over;
+		SetCursor(over ? wxCursor(wxCURSOR_HAND) : wxNullCursor);
+		RefreshRect(cancel, false);
+	}
+	if (over && evt.LeftUp()) {
+		Cancel();
+	}
+}
+
+void CSplashScreen::Cancel()
+{
+	if (m_onCancel) {
+		m_onCancel();
+	}
 }

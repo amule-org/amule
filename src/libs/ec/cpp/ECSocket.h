@@ -298,6 +298,16 @@ public:
 	 */
 	virtual void OnBytesReceived() {}
 
+	/**
+	 * The packet now arriving: the size its header gave, and how much of it is in.
+	 * Both 0 while no packet body is being read.
+	 */
+	uint32_t GetRxPacketSize() const { return m_in_header ? 0 : m_curr_packet_len; }
+	uint32_t GetRxPacketReceived() const
+	{
+		return m_in_header ? 0 : m_curr_packet_len - static_cast<uint32_t>(m_bytes_needed);
+	}
+
 	void OnInput();
 	void OnOutput();
 

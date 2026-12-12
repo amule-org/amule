@@ -364,20 +364,12 @@ CamuleDlg::CamuleDlg(wxWindow *pParent, const wxString &title, wxPoint where, wx
 		CreateSystray();
 	}
 
-	// Deferred on the monolithic build, where the startup splash is up and the work it
-	// reports on -- part-file load, shared-file scan, hashing -- runs on this thread. A window
-	// shown now would sit there taking clicks it cannot answer, and the first of those would
-	// raise it over the splash that was explaining the wait. amulegui has no such wait.
-#ifdef CLIENT_GUI
-	ShowStartupWindow();
-#endif
-
-#if defined(ENABLE_VERSION_CHECK) && defined(CLIENT_GUI)
-	// amulegui only: defer the "is a newer aMule available?" check until the event loop is
-	// running, past the heavy startup I/O. The monolithic app drives this from the shared core
-	// engine instead, so there is a single fetch that also feeds the EC version state.
-	CallAfter(&CamuleDlg::StartupVersionCheck);
-#endif
+	// The window is not shown here. On the monolithic build the startup splash is up and the
+	// work it reports on -- part-file load, shared-file scan, hashing -- runs on this thread. A
+	// window shown now would sit there taking clicks it cannot answer, and the first of those
+	// would raise it over the splash that was explaining the wait. amulegui waits in the same
+	// way for the core's first file list, which on a large share can take minutes. Each calls
+	// ShowStartupWindow() when its wait is over.
 
 	// If we are set up to run without a visible window (hide-to-tray on close, or start
 	// minimized), ask the desktop portal for background permission so a Flatpak build is not
@@ -482,7 +474,7 @@ static void DisableFrameSync(wxWindow *window)
 #endif
 
 // Madcat - Sets Fast ED2K Links Handler on/off.
-void CamuleDlg::ShowStartupWindow()
+void CamuleDlg::ShowStartupWindow(bool allowMinimized)
 {
 	if (IsShown()) {
 		return;
@@ -505,9 +497,17 @@ void CamuleDlg::ShowStartupWindow()
 	}
 
 	// Must we start minimized?
-	if (thePrefs::GetStartMinimized()) {
+	if (allowMinimized && thePrefs::GetStartMinimized()) {
 		Iconize(true);
 	}
+
+#if defined(ENABLE_VERSION_CHECK) && defined(CLIENT_GUI)
+	// amulegui only: check for a newer aMule once the window is up, so a "new version" box
+	// cannot open over the splash with no window behind it. The monolithic app drives this from
+	// the shared core engine instead, so there is a single fetch that also feeds the EC
+	// version state.
+	CallAfter(&CamuleDlg::StartupVersionCheck);
+#endif
 }
 
 void CamuleDlg::ShowED2KLinksHandler(bool show)
@@ -809,6 +809,9 @@ void CamuleDlg::RestoreMainWindow()
 	// back mid-outage. Cheap to call unconditionally: it returns immediately unless a
 	// reconnect is running without a dialog.
 	theApp->OnMainWindowRestored();
+	// Asked for before the core's first file list came in: show the window now, with the setup
+	// a first show gets, and drop the splash.
+	theApp->RevealMainWindow(true);
 #endif
 
 	// Clear the iconized bit on every platform -- the window might be hidden (Show(false) via

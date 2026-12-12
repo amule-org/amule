@@ -1033,6 +1033,16 @@ class CamuleRemoteGuiApp : public wxApp, public CamuleGuiBase, public CamuleAppC
 	// upgraded and restarted meanwhile, so the version on screen can go stale.
 	void UpdateCoreVersionIndicator();
 
+	// --- Cold start ---
+	// The main window stays hidden until the first file list is in, the way the monolithic
+	// build keeps it behind its splash: until then the lists are empty and every other
+	// request waits behind that one. A list that takes more than a second gets the splash.
+	bool m_mainWindowPending = false;
+	uint64 m_startupAt = 0;
+	wxTimer *m_splashTimer = nullptr;
+	class CSplashScreen *m_splash = nullptr;
+	void OnSplashTimer(wxTimerEvent &evt);
+
 	virtual int InitGui(bool geometry_enable, wxString &geometry_string);
 
 	bool OnInit();
@@ -1096,6 +1106,11 @@ public:
 	// Called only after the daemon acknowledges a password change.
 	void CommitECPasswordChange(const wxString &digest);
 	void Startup();
+
+	/// End the cold-start wait: show the main window and close the splash. Only the first call
+	/// does anything. @a userAsked: the user asked for the window, so start-minimized does
+	/// not apply.
+	void RevealMainWindow(bool userAsked = false);
 
 	/// The main window came back from the taskbar/tray. If a reconnect has been running
 	/// quietly behind it, this is the moment to show the dialog -- the user can see the
