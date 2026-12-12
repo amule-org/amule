@@ -175,6 +175,7 @@ template <typename Try> SLowToLowPlan PlanLowToLowRetry(const SLowToLowFacts &fa
 	if (state.awaitsKey && facts.serverKeyCheckDue &&
 		Take(state, tryStep, ELowToLowTry::NatCallbackAfterKey).sent) {
 		Note(plan, state, EContactRouteReport::NatCallback);
+		return plan;
 	}
 	if (state.heldBack) {
 		if (Take(state, tryStep, ELowToLowTry::NatCallbackHeldBack).sent) {

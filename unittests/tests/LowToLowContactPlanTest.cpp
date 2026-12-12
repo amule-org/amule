@@ -65,6 +65,36 @@ SLowToLowFacts AwaitingTheServerKey()
 }
 } // namespace
 
+// The request goes out once the key arrives, and nothing else this tick: before, this round's
+// punch went out too, so two server paths worked on the source at once.
+TEST(LowToLowContactPlan, ARequestSentOnceTheServerKeyArrivesEndsTheTick)
+{
+	SLowToLowFacts facts = AwaitingTheServerKey();
+	facts.holePunchAllowed = true;
+	SFakeSends sends;
+	sends.sent = { ELowToLowTry::NatCallbackAfterKey, ELowToLowTry::ServerHolePunch };
+	const SLowToLowPlan plan = PlanLowToLowRetry(facts, std::ref(sends));
+	ASSERT_EQUALS(1u, plan.steps);
+	ASSERT_TRUE(plan.step == EContactRouteReport::NatCallback);
+	ASSERT_FALSE(plan.holePunchSent);
+	ASSERT_EQUALS(1u, sends.tried.size());
+	ASSERT_TRUE(sends.tried[0] == ELowToLowTry::NatCallbackAfterKey);
+}
+
+// Before, a punch's fallback due on the same tick sent a second request for the source.
+TEST(LowToLowContactPlan, ARequestSentOnceTheServerKeyArrivesIsTheOnlyOne)
+{
+	SLowToLowFacts facts = AwaitingTheServerKey();
+	facts.holePunchSentThisRound = true;
+	facts.fallbackDue = true;
+	SFakeSends sends;
+	sends.sent = { ELowToLowTry::NatCallbackAfterKey, ELowToLowTry::NatCallback };
+	const SLowToLowPlan plan = PlanLowToLowRetry(facts, std::ref(sends));
+	ASSERT_EQUALS(1u, plan.steps);
+	ASSERT_FALSE(plan.fallbackRan);
+	ASSERT_EQUALS(1u, sends.tried.size());
+}
+
 // While the key is still missing, the tick goes on to the other steps.
 TEST(LowToLowContactPlan, AStillMissingServerKeyLetsTheTickGoOn)
 {

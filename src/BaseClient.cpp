@@ -2512,7 +2512,12 @@ void CUpDownClient::StartLowToLowContact()
 #ifdef ENABLE_NAT_TRAVERSAL
 	// Once per round; RetryLowIdHolePunchRequest() sends what is held back or lost.
 	m_lowIdHolePunchRequested = false;
+	// Each round runs its own steps, in their order. A NAT callback request an earlier round held
+	// back would go out beside this round's punch, and that punch's fallback asks for it again.
+	m_natCallbackHeldBack = false;
+	m_holePunchFallback.Reset();
 #ifdef AMULE_NAT_TRAVERSAL
+	m_natCallbackAwaitsServerKey = false;
 	++m_lowToLowRounds;
 	// AskForDownload() and the IPv6 callback sent first both set m_dwLastAskedTime to this round's
 	// ask. Copied, since the IPv6 retry from the wait moves it.
