@@ -462,29 +462,36 @@ TEST(LowToLowContactPlan, EveryRetryKeepsTheChainRules)
 			}
 		}
 	}
-	std::printf("%ld retry states checked\n", cases);
+	// To stderr: muleunit's wxPuts() makes stdout wide-oriented, and glibc then drops printf().
+	std::fprintf(stderr, "%ld retry states checked\n", cases);
 	ASSERT_TRUE(cases > 1'000'000);
 	ASSERT_TRUE_M(broken.empty(), "Broken chain rules in the retry:" + Report(broken));
 }
 
-// The round's first step, from no step: TryToContact() notes none before it.
+// The round's first step: from no step, as TryToContact() notes none before it, or from an IPv6
+// callback that failed (IPv6CallbackFailed()), which leaves it as the last step.
 TEST(LowToLowContactPlan, EveryRoundStartKeepsTheChainRules)
 {
 	BrokenRules broken;
-	for (bool punchAllowed : { false, true }) {
-		SLowToLowFacts facts;
-		facts.holePunchAllowed = punchAllowed;
-		ForEachOutcome([&](const SOutcomes &outcomes, int outcomeBits) {
-			const auto describe = [&] {
-				return wxString::Format(
-					"punch allowed %d, outcomes %d, NAT callback %d, Kad source %d",
-					punchAllowed,
-					outcomeBits,
-					static_cast<int>(outcomes.natCallback),
-					static_cast<int>(outcomes.kad));
-			};
-			CheckChainRules(true, facts, outcomes, describe, broken);
-		});
+	for (EContactRouteReport last : { EContactRouteReport::None, EContactRouteReport::ServerCallback }) {
+		for (bool punchAllowed : { false, true }) {
+			SLowToLowFacts facts;
+			facts.lastStep = last;
+			facts.holePunchAllowed = punchAllowed;
+			ForEachOutcome([&](const SOutcomes &outcomes, int outcomeBits) {
+				const auto describe = [&] {
+					return wxString::Format(
+						"last step %d, punch allowed %d, outcomes %d, NAT "
+						"callback %d, Kad source %d",
+						static_cast<int>(last),
+						punchAllowed,
+						outcomeBits,
+						static_cast<int>(outcomes.natCallback),
+						static_cast<int>(outcomes.kad));
+				};
+				CheckChainRules(true, facts, outcomes, describe, broken);
+			});
+		}
 	}
 	ASSERT_TRUE_M(broken.empty(), "Broken chain rules in the round:" + Report(broken));
 }

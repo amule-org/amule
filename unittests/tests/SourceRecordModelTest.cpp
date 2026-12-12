@@ -24,16 +24,18 @@
 
 // Every history of a source record up to four steps, replayed through the functions the client
 // runs (SourceRecord.h), and each route TryToContact() then takes checked against what the source
-// said last. The source's word is a hello, an ID change, or our server's answer; a Kad record or a
-// source exchange entry is another node's word and may be older.
+// said last. The source's word is a hello, an ID change, or our server's answer. A Kad record or a
+// source exchange entry is another node's word: what a later one names is taken beside it.
 //
 // Not modelled: IPv6, the fallback routes a failed route moves to, how a duplicate is matched, and
-// an ID change that names a server we do not know, which no checked client sends to aMule.
+// an ID change that names a server we do not know, which no checked client sends to aMule. Every
+// server the record names, other than ours, is taken to wake the source (the foreign NAT callback).
 
 #include <muleunit/test.h>
 
 #include <SourceRecord.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <map>
 #include <optional>
@@ -149,8 +151,8 @@ const char *Name(EEvent event)
 	return "?";
 }
 
-// What the source said last, and when. Another node's word that comes later may be newer, so it
-// leaves the source's own word nothing to judge by for what it names.
+// What the source said last, and when. Another node's word that comes later may be newer, so what
+// it names is taken beside the source's own word.
 struct STruth
 {
 	//! The address the last hello came from.
@@ -158,8 +160,14 @@ struct STruth
 	bool known = false;
 	bool lowID = false;
 	std::uint32_t ip = 0;
+	//! The HighID addresses later records name.
+	std::vector<std::uint32_t> laterIPs;
 	bool serverKnown = false;
 	SServer server;
+	std::vector<SServer> laterServers;
+	//! Whether the last hello offered a direct UDP callback, or a later record did.
+	bool directKnown = false;
+	bool directOffered = false;
 	int lastHello = -1;
 	bool lastHelloHadBuddy = false;
 	int buddyAt = -1;
@@ -202,12 +210,15 @@ void ServerAnswer(SState &state, std::uint32_t ed2kID)
 	incoming.directCallbackFlag = DirectCallbackOfOptions(
 		0x08, SourceRecordCallback(EConnectOptionsOrigin::ServerSourceRecord, false));
 	Take(state, incoming, false, true);
+	state.connected = false;
 	STruth &truth = state.truth;
 	truth.known = true;
 	truth.lowID = IsLowID(ed2kID);
 	truth.ip = truth.lowID ? 0 : ed2kID;
+	truth.laterIPs.clear();
 	truth.serverKnown = true;
 	truth.server = state.ours;
+	truth.laterServers.clear();
 	truth.word = state.event;
 }
 
@@ -230,7 +241,11 @@ void KadResult(SState &state, unsigned type, std::uint32_t ip, const SBuddy *bud
 	incoming.directCallbackFlag = DirectCallbackOfOptions(directCallback ? 0x08 : 0,
 		SourceRecordCallback(EConnectOptionsOrigin::KadSourceRecord, true));
 	Take(state, incoming, true, false);
-	state.truth.known = false;
+	state.connected = false;
+	if (type == 1 || type == 4) {
+		state.truth.laterIPs.push_back(ip);
+	}
+	state.truth.directOffered = state.truth.directOffered || directCallback;
 }
 
 void SourceExchange(SState &state, std::uint32_t hybridID, SServer server)
@@ -240,8 +255,11 @@ void SourceExchange(SState &state, std::uint32_t hybridID, SServer server)
 	incoming.directCallbackFlag = DirectCallbackOfOptions(
 		0, SourceRecordCallback(EConnectOptionsOrigin::SourceExchange, false));
 	Take(state, incoming, false, false);
-	state.truth.known = false;
-	state.truth.serverKnown = false;
+	state.connected = false;
+	if (!IsLowID(hybridID)) {
+		state.truth.laterIPs.push_back(CNetworkAddress::SwapOctets(hybridID));
+	}
+	state.truth.laterServers.push_back(server);
 }
 
 // A hello and the connection it completes. A HighID answers our dial; a LowID called us back.
@@ -283,8 +301,12 @@ bool Hello(SState &state,
 	truth.known = true;
 	truth.lowID = !highID;
 	truth.ip = peerIP;
+	truth.laterIPs.clear();
 	truth.serverKnown = true;
 	truth.server = server;
+	truth.laterServers.clear();
+	truth.directKnown = true;
+	truth.directOffered = directCallback;
 	truth.lastHello = state.step;
 	truth.lastHelloHadBuddy = buddy != nullptr;
 	truth.word = state.event;
@@ -312,8 +334,10 @@ bool IdChange(SState &state, std::uint32_t newID, SServer server, bool serverKno
 	truth.known = true;
 	truth.lowID = IsLowID(newID);
 	truth.ip = truth.lowID ? 0 : newID;
+	truth.laterIPs.clear();
 	truth.serverKnown = true;
 	truth.server = server;
+	truth.laterServers.clear();
 	truth.word = state.event;
 	return true;
 }
@@ -372,6 +396,7 @@ bool Apply(SState &state, EEvent event)
 		return IdChange(state, kIPA, kServer2, true);
 	case EEvent::OurServerChanges:
 		state.ours = kServer2;
+		state.connected = false;
 		return true;
 	case EEvent::Count:
 		break;
@@ -450,6 +475,8 @@ enum ERule
 	DialOfOldAddress,
 	CallbackWhileUnreachable,
 	HighIDNotDialledFirst,
+	DirectCallbackNotOffered,
+	ForeignCallbackOffItsServer,
 	RuleCount
 };
 
@@ -459,6 +486,8 @@ const char *const kRuleNames[] = {
 	"a dial of an address the source no longer has",
 	"a callback route while we cannot be called back",
 	"a source that said it is a HighID at its address is not dialled first",
+	"a direct UDP callback the source did not offer",
+	"a foreign NAT callback through a server the source says it is not on",
 };
 
 struct SFindings
@@ -497,6 +526,20 @@ void Note(SFindings &findings,
 }
 
 // Each route TryToContact() takes, and the next ones as each fails.
+// The source's own word, or a later record that may be newer.
+bool NamesServer(const STruth &truth, const SServer &server)
+{
+	return truth.server == server ||
+	       std::find(truth.laterServers.begin(), truth.laterServers.end(), server) !=
+		       truth.laterServers.end();
+}
+
+bool NamesHighID(const STruth &truth, std::uint32_t ip)
+{
+	return (!truth.lowID && truth.ip == ip) ||
+	       std::find(truth.laterIPs.begin(), truth.laterIPs.end(), ip) != truth.laterIPs.end();
+}
+
 void CheckRoutes(const SState &state, const std::vector<EEvent> &history, SFindings &findings)
 {
 	static const SOwnState kOwnStates[] = {
@@ -516,6 +559,10 @@ void CheckRoutes(const SState &state, const std::vector<EEvent> &history, SFindi
 		context.own = Connections(own, state.ours);
 		context.kadPointerEnabled = true;
 		SSourceRecord record = state.record;
+		const SServer recordServer{ record.serverIP, record.serverPort };
+		// Any server we know, other than ours, is taken to wake the source for us.
+		context.foreignNatCallback =
+			record.serverIP != 0 && !(context.own.serverConnected && recordServer == state.ours);
 		const bool callbackOnly = CallbackOnlyContact(record, false);
 		const bool lowToLow = ContactsLowToLow(
 			callbackOnly, CanTakeCallback(context.own, record.serverIP, record.serverPort));
@@ -541,7 +588,7 @@ void CheckRoutes(const SState &state, const std::vector<EEvent> &history, SFindi
 			++findings.routes;
 			switch (route) {
 			case ESourceRoute::ServerCallback:
-				if (truth.serverKnown && !(truth.server == state.ours)) {
+				if (truth.serverKnown && !NamesServer(truth, state.ours)) {
 					Note(findings,
 						ServerCallbackOffOurServer,
 						state,
@@ -570,11 +617,33 @@ void CheckRoutes(const SState &state, const std::vector<EEvent> &history, SFindi
 			case ESourceRoute::Dial: {
 				const std::uint32_t dialled =
 					ReachAddressOf(record).ToIPv4NetworkOrderOrZero();
-				if (truth.known && (truth.lowID || dialled != truth.ip)) {
+				if (truth.known && !NamesHighID(truth, dialled)) {
 					Note(findings, DialOfOldAddress, state, history, own, attempt, route);
 				}
 				break;
 			}
+			case ESourceRoute::DirectUdpCallback:
+				if (truth.directKnown && !truth.directOffered) {
+					Note(findings,
+						DirectCallbackNotOffered,
+						state,
+						history,
+						own,
+						attempt,
+						route);
+				}
+				break;
+			case ESourceRoute::ForeignNatCallback:
+				if (truth.serverKnown && !NamesServer(truth, recordServer)) {
+					Note(findings,
+						ForeignCallbackOffItsServer,
+						state,
+						history,
+						own,
+						attempt,
+						route);
+				}
+				break;
 			default:
 				break;
 			}
@@ -600,9 +669,6 @@ void Replay(const SState &state, std::vector<EEvent> &history, SFindings &findin
 		SState next = state;
 		next.step = static_cast<int>(history.size());
 		next.event = event;
-		// Every other step comes after the connection closed.
-		next.connected = state.connected && state.event >= EEvent::HelloHighIDA &&
-				 state.event <= EEvent::IdHighIDA;
 		if (!Apply(next, event)) {
 			continue;
 		}
@@ -634,19 +700,22 @@ TEST(SourceRecordModel, EveryRouteASourceCanAnswer)
 	for (std::size_t length = 1; length <= 4; ++length) {
 		Replay(SState{}, history, findings, length);
 	}
-	std::printf("%lu routes checked, %lu contacts left to the LowID-to-LowID path\n",
+	// To stderr: muleunit's wxPuts() makes stdout wide-oriented, and glibc then drops printf().
+	std::fprintf(stderr,
+		"%lu routes checked, %lu contacts left to the LowID-to-LowID path\n",
 		findings.routes,
 		findings.lowToLow);
 	unsigned long total = 0;
+	wxString report;
 	for (int rule = 0; rule < RuleCount; ++rule) {
 		total += findings.count[rule];
 		if (findings.count[rule] == 0) {
 			continue;
 		}
-		std::printf("%s: %lu\n", kRuleNames[rule], findings.count[rule]);
+		report += wxString::Format("\n%s: %lu", kRuleNames[rule], findings.count[rule]);
 		for (const auto &[key, entry] : findings.byWord) {
 			if (key.first == rule) {
-				std::printf("  last word %s (%lu): %s\n",
+				report += wxString::Format("\n  last word %s (%lu): %s",
 					key.second == static_cast<int>(EEvent::Count)
 						? "none"
 						: Name(static_cast<EEvent>(key.second)),
@@ -655,5 +724,5 @@ TEST(SourceRecordModel, EveryRouteASourceCanAnswer)
 			}
 		}
 	}
-	ASSERT_EQUALS(0ul, total);
+	ASSERT_TRUE_M(total == 0, "Broken source record rules:" + report);
 }

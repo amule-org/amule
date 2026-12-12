@@ -1586,8 +1586,10 @@ add_muleunit_test (ClientMatchPolicyTest)
 # The order a download source's contact routes are tried in, and moving on after a failure.
 add_muleunit_test (SourceRoutePolicyTest)
 
-# The steps of a LowID-to-LowID contact: the round's first step and the retry.
+# The steps of a LowID-to-LowID contact: the round's first step and the retry. Built in every
+# build, as NatCallbackTest is: its timers come from NatCallback.h.
 add_muleunit_test (LowToLowContactPlanTest)
+target_compile_definitions (LowToLowContactPlanTest PRIVATE ENABLE_NAT_TRAVERSAL)
 
 # Every history of a source record up to four steps, and each route a contact then takes checked
 # against what the source said last.
