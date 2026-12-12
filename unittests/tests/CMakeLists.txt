@@ -1591,6 +1591,20 @@ add_muleunit_test (SourceRoutePolicyTest)
 add_muleunit_test (LowToLowContactPlanTest)
 target_compile_definitions (LowToLowContactPlanTest PRIVATE ENABLE_NAT_TRAVERSAL)
 
+# The transitions of a source's contact state. Built in every build, as LowToLowContactPlanTest is.
+add_executable (SourceContactStateTest
+	SourceContactStateTest.cpp
+	${CMAKE_SOURCE_DIR}/src/NetworkAddress.cpp
+)
+add_test (NAME SourceContactStateTest COMMAND SourceContactStateTest)
+target_include_directories (SourceContactStateTest
+	PRIVATE ${CMAKE_BINARY_DIR}
+	PRIVATE ${CMAKE_SOURCE_DIR}/src
+	PRIVATE ${CMAKE_SOURCE_DIR}/src/include
+)
+target_compile_definitions (SourceContactStateTest PRIVATE ENABLE_NAT_TRAVERSAL)
+target_link_libraries (SourceContactStateTest muleunit mulecommon ${Boost_LIBRARIES})
+
 # Every history of a source record up to four steps, and each route a contact then takes checked
 # against what the source said last.
 add_executable (SourceRecordModelTest

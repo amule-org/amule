@@ -413,16 +413,12 @@ private:
 	//! reported one stays for the source list. @a overIPv6: the dial goes to the peer's IPv6.
 	void StartSourceRoute(ESourceRoute route, bool overIPv6 = false)
 	{
-		m_contact.route = route;
-		m_contact.lastStep = ReportedRoute(route);
-		m_contact.lastOverIPv6 = overIPv6;
+		::StartSourceRoute(m_contact, route, overIPv6);
 	}
 	//! Notes a NAT-T step the route chain does not pick: it has no route of its own to fail.
 	void NoteContactStep(EContactRouteReport step)
 	{
-		m_contact.lastStep = step;
-		m_contact.lastOverIPv6 = false;
-		m_contact.stepAt = ::GetTickCount64();
+		::NoteContactStep(m_contact, step, ::GetTickCount64());
 	}
 	//! The callback through the Kad buddy, or the search for its address. Whether a request went out.
 	bool StartKadBuddyCallback();
@@ -1252,6 +1248,9 @@ public:
 	bool ServerCallbackRefused(std::uint8_t reason);
 	//! Our request's answer window passed (CServerCallbackRequests).
 	void ServerCallbackExpired();
+	//! The peer ended our Kad rendezvous or direct NAT-T request to this source
+	//! (OP_NATT_FRAME_FAILED).
+	void KadStepRefused(EContactRouteReport step) { RefuseKadStep(m_contact, step); }
 #ifdef ENABLE_IPV6
 	//! From the LowID-to-LowID wait: asks the IPv6 callback again once it is due. Whether it did.
 	bool RetryIPv6CallbackRequest();

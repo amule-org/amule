@@ -1570,17 +1570,15 @@ bool CUpDownClient::Disconnected(const wxString &strReason, bool bFromSocket)
 	m_ipv6ChangeHelloComplete = false;
 #endif
 
-	// was this a direct callback?
-	if (m_contact.directCallbackDeadline != 0) {
+	const SContactEnded ended = CloseContact(m_contact);
+	if (ended.directCallbackAwaited) {
 		theApp->clientlist->RemoveDirectCallback(this);
-		m_contact.directCallbackDeadline = 0;
 		theApp->clientlist->AddDeadSource(this);
 		AddDebugLogLineN(logClient,
 			"Direct callback failed to client on ip " + Uint32toStringIP(GetConnectIP()));
 	}
-	if (m_contact.serverCallbackPending) {
+	if (ended.serverCallbackPending) {
 		theApp->clientlist->RemoveServerCallbacks(this);
-		m_contact.serverCallbackPending = false;
 #ifdef ENABLE_IPV6
 		m_ipv6CallbackPending = false;
 #endif
@@ -2357,7 +2355,7 @@ SLowToLowFacts CUpDownClient::LowToLowFacts(uint64 now) const
 	facts.punchRefused = m_contact.holePunchFallback.PunchRefused();
 	facts.serverCallbackPending = m_contact.serverCallbackPending;
 	facts.lastStep = m_contact.lastStep;
-	facts.lastStepAgeMs = now >= m_contact.stepAt ? now - m_contact.stepAt : 0;
+	facts.lastStepAgeMs = StepAgeMs(m_contact, now);
 	return facts;
 }
 
@@ -2405,19 +2403,10 @@ SLowToLowTryResult CUpDownClient::TryLowToLowStep(ELowToLowTry step, uint64 now,
 
 void CUpDownClient::ApplyLowToLowPlan(const SLowToLowPlan &plan, uint64 now)
 {
-	if (plan.steps != 0) {
-		NoteContactStep(plan.step);
-	}
-	if (plan.holePunchSent) {
-		m_contact.holePunchSentThisRound = true;
-	}
-	if (plan.fallbackRan) {
-		m_contact.holePunchFallback.OnFallback(plan.fallbackRequested, now);
-		if (plan.fallbackRequested) {
-			AddDebugLogLineN(logClient,
-				CFormat("Hole punch to source %u failed, trying the NAT callback") %
-					GetUserIDHybrid());
-		}
+	if (::ApplyLowToLowPlan(m_contact, plan, now)) {
+		AddDebugLogLineN(logClient,
+			CFormat("Hole punch to source %u failed, trying the NAT callback") %
+				GetUserIDHybrid());
 	}
 }
 
@@ -2454,12 +2443,9 @@ void CUpDownClient::LowIdHolePunchRefused()
 	if (m_uploadCallbackRoute == EContactRouteReport::ServerHolePunch) {
 		ClearUploadCallbackInFlight();
 	}
-	if (GetDownloadState() != DS_LOWTOLOWIP ||
-		m_contact.lastStep != EContactRouteReport::ServerHolePunch) {
-		return;
+	if (RefusePunch(m_contact, GetDownloadState() == DS_LOWTOLOWIP)) {
+		RetryLowIdHolePunchRequest();
 	}
-	m_contact.holePunchFallback.OnPunchRefused();
-	RetryLowIdHolePunchRequest();
 }
 
 bool CUpDownClient::AwaitServerKeyForNatCallback()
@@ -2518,31 +2504,18 @@ static_assert(NatCallback::kCallbackResendAfterMs * NatCallback::kMaxCallbackRes
 void CUpDownClient::StartLowToLowContact()
 {
 #ifdef ENABLE_NAT_TRAVERSAL
-	// Once per round; RetryLowIdHolePunchRequest() sends what is held back or lost.
-	m_contact.holePunchSentThisRound = false;
-	// Each round runs its own steps, in their order. A NAT callback request an earlier round held
-	// back would go out beside this round's punch, and that punch's fallback asks for it again.
-	m_contact.natCallbackHeldBack = false;
-	m_contact.holePunchFallback.Reset();
-#ifdef AMULE_NAT_TRAVERSAL
-	m_contact.natCallbackAwaitsServerKey = false;
-	++m_contact.lowToLowRounds;
 	// AskForDownload() and the IPv6 callback sent first both set m_dwLastAskedTime to this round's
-	// ask. Copied, since the IPv6 retry from the wait moves it.
-	m_contact.lowToLowRoundStart = m_dwLastAskedTime;
-#endif
+	// ask. Copied, since the IPv6 retry from the wait moves it. RetryLowIdHolePunchRequest() sends
+	// what the round holds back or loses.
+	StartLowToLowRound(m_contact, m_dwLastAskedTime);
 	SLowToLowFacts facts;
 	facts.holePunchAllowed =
 		NatServerHolePunch::ShouldRequestLowIdHolePunch(BuildLowIdHolePunchRequestFacts(*this));
 	const uint64 now = ::GetTickCount64();
-	const SLowToLowPlan plan = PlanLowToLowRound(
-		facts, [this, now](ELowToLowTry step) { return TryLowToLowStep(step, now, true); });
-	if (plan.steps != 0) {
-		NoteContactStep(plan.step);
-	}
-	if (plan.holePunchSent) {
-		m_contact.holePunchSentThisRound = true;
-	}
+	ApplyLowToLowPlan(
+		PlanLowToLowRound(
+			facts, [this, now](ELowToLowTry step) { return TryLowToLowStep(step, now, true); }),
+		now);
 #endif
 	SetDownloadState(DS_LOWTOLOWIP);
 }
@@ -2555,7 +2528,7 @@ bool CUpDownClient::LowToLowAnswerAwaited() const
 #ifdef ENABLE_IPV6
 	// A late answer to our IPv6 callback.
 	if (m_contact.lastStep == EContactRouteReport::ServerCallback &&
-		::GetTickCount64() - m_contact.stepAt < kNatStepAnswerWindowMs) {
+		StepAgeMs(m_contact, ::GetTickCount64()) < kNatStepAnswerWindowMs) {
 		return true;
 	}
 #endif
@@ -2592,7 +2565,7 @@ bool CUpDownClient::TrySendIPv6CallbackRequest(bool fromLowToLowWait)
 	theApp->serverconnect->SendPacket(packet);
 
 	const uint64 now = ::GetTickCount64();
-	m_contact.serverCallbackPending = true;
+	AwaitServerCallback(m_contact);
 	m_ipv6CallbackPending = true;
 	m_ipv6CallbackFromWait = fromLowToLowWait;
 	m_nextIPv6CallbackTry = now + thePrefs::GetSourceReaskTime();
@@ -2609,10 +2582,7 @@ bool CUpDownClient::RetryIPv6CallbackRequest()
 	const uint64 now = ::GetTickCount64();
 	const bool natStepOut = IsServerNatStep(m_contact.lastStep) || IsKadRequesterStep(m_contact.lastStep);
 	if (GetUploadState() != US_CONNECTING &&
-		IsIPv6CallbackRetryDue(now,
-			m_nextIPv6CallbackTry,
-			natStepOut,
-			now >= m_contact.stepAt ? now - m_contact.stepAt : 0)) {
+		IsIPv6CallbackRetryDue(now, m_nextIPv6CallbackTry, natStepOut, StepAgeMs(m_contact, now))) {
 		return TrySendIPv6CallbackRequest(true);
 	}
 	return false;
@@ -2621,7 +2591,7 @@ bool CUpDownClient::RetryIPv6CallbackRequest()
 void CUpDownClient::IPv6CallbackFailed(const wxString &why)
 {
 	theApp->clientlist->RemoveServerCallbacks(this);
-	m_contact.serverCallbackPending = false;
+	RefuseServerCallback(m_contact, false);
 	m_ipv6CallbackPending = false;
 	// A connected socket means the source reached us after all.
 	if ((m_socket != nullptr && m_socket->IsConnected()) || GetDownloadState() != DS_WAITCALLBACK) {
@@ -2664,7 +2634,7 @@ void CUpDownClient::SendClassicCallbackRequest()
 	theStats::AddUpOverheadServer(packet->GetPacketSize());
 	AddDebugLogLineN(logLocalClient, "Local Client: OP_CALLBACKREQUEST to " + GetFullIP());
 	theApp->serverconnect->SendPacket(packet);
-	m_contact.serverCallbackPending = true;
+	AwaitServerCallback(m_contact);
 	theApp->clientlist->AddServerCallbackRequest(this, CONNECTION_TIMEOUT);
 }
 
@@ -2691,13 +2661,12 @@ bool CUpDownClient::ServerCallbackRefused()
 	}
 #endif
 	theApp->clientlist->RemoveServerCallbacks(this);
-	m_contact.serverCallbackPending = false;
+	const bool contactEnds = RefuseServerCallback(m_contact, GetDownloadState() == DS_WAITCALLBACK);
 	if (m_uploadCallbackRoute == EContactRouteReport::ServerCallback) {
 		ClearUploadCallbackInFlight();
 	}
 	// A connected socket means the peer reached us after all; its own handling decides.
-	if ((m_socket != nullptr && m_socket->IsConnected()) || GetDownloadState() != DS_WAITCALLBACK ||
-		m_contact.route != ESourceRoute::ServerCallback) {
+	if ((m_socket != nullptr && m_socket->IsConnected()) || !contactEnds) {
 		return false;
 	}
 	return Disconnected("Server callback refused");
@@ -2726,7 +2695,7 @@ void CUpDownClient::SendDirectCallbackRequest()
 		GetUserHash().GetHash(),
 		false,
 		0);
-	m_contact.lastDirectCallbackRequest = ::GetTickCount64();
+	NoteDirectCallbackRequest(m_contact, ::GetTickCount64());
 }
 
 SSourceRouteFacts CUpDownClient::SourceRouteFacts(bool callbackOnly) const
@@ -3266,7 +3235,7 @@ EContactResult CUpDownClient::TryToContact(bool bIgnoreMaxCon)
 		// packet of overhead is used, handle it like a normal connection try: no restrictions
 		// apply, and !theApp->CanDoCallback(this) above already checked whether any callback is
 		// possible at all.
-		m_contact.directCallbackDeadline = ::GetTickCount64() + SEC2MS(45);
+		AwaitDirectCallback(m_contact, ::GetTickCount64());
 		theApp->clientlist->AddDirectCallbackClient(this);
 		AddDebugLogLineN(logClient,
 			CFormat("Direct Callback on port %u to client on ip %s") % GetKadPort() %
@@ -3729,7 +3698,7 @@ bool CUpDownClient::IsContactAttemptEnded() const
 	facts.downloadState = GetDownloadState();
 	facts.uploadState = GetUploadState();
 	facts.attempt = m_contact.lastStep;
-	facts.stepAgeMs = now >= m_contact.stepAt ? now - m_contact.stepAt : 0;
+	facts.stepAgeMs = StepAgeMs(m_contact, now);
 #ifdef ENABLE_NAT_TRAVERSAL
 	facts.punchRefused = m_contact.holePunchFallback.PunchRefused();
 #endif
@@ -3781,7 +3750,7 @@ void CUpDownClient::ConnectionEstablished()
 		facts.downloadState = GetDownloadState();
 		facts.uploadState = GetUploadState();
 		facts.attempt = m_contact.lastStep;
-		facts.natStepAgeMs = now >= m_contact.stepAt ? now - m_contact.stepAt : 0;
+		facts.natStepAgeMs = StepAgeMs(m_contact, now);
 		facts.uploadCallbackInFlight = HasUploadCallbackInFlight(now);
 		facts.uploadCallbackRoute = m_uploadCallbackRoute;
 		const std::optional<EContactRouteReport> inFlight = ContactInFlight(facts);
@@ -3799,9 +3768,7 @@ void CUpDownClient::ConnectionEstablished()
 	m_dialingIPv6 = false;
 	m_preparedDialAddress = CNetworkAddress::Absent();
 	m_dialledIPv6Address = CNetworkAddress::Absent();
-	m_contact.route = ESourceRoute::None;
-	// A fallback starts with its own routes untried, so a saved chain start counts too.
-	if (m_contact.failedRoutes != 0 || m_contact.chainStart.Routes()) {
+	if (AnswerContact(m_contact)) {
 		theStats::AddSourceRouteEvent(ESourceRouteEvent::ReachedAfterFailure);
 	}
 	{
@@ -3809,13 +3776,6 @@ void CUpDownClient::ConnectionEstablished()
 		NoteConnectionEstablished(record);
 		ApplySourceRecord(record);
 	}
-	m_contact.refreshedRoutes = 0;
-	m_contact.chainStart.Reset();
-#ifdef AMULE_NAT_TRAVERSAL
-	m_contact.holePunchFallback.Reset();
-	m_contact.natCallbackHeldBack = false;
-	m_contact.lowToLowRounds = 0;
-#endif
 
 #ifdef __DEBUG__
 	if (!connection_reason.IsEmpty()) {
@@ -3835,17 +3795,15 @@ void CUpDownClient::ConnectionEstablished()
 		SendPublicIPRequest();
 	}
 
-	// was this a direct callback?
-	if (m_contact.directCallbackDeadline != 0) {
+	const SContactEnded ended = CloseContact(m_contact);
+	if (ended.directCallbackAwaited) {
 		theApp->clientlist->RemoveDirectCallback(this);
-		m_contact.directCallbackDeadline = 0;
 		AddDebugLogLineN(logClient,
 			"Direct Callback succeeded, connection established to " +
 				Uint32toStringIP(GetConnectIP()));
 	}
-	if (m_contact.serverCallbackPending) {
+	if (ended.serverCallbackPending) {
 		theApp->clientlist->RemoveServerCallbacks(this);
-		m_contact.serverCallbackPending = false;
 #ifdef ENABLE_IPV6
 		m_ipv6CallbackPending = false;
 #endif
