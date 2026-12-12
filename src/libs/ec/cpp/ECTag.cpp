@@ -240,6 +240,98 @@ bool CECTag::operator==(const CECTag &tag) const
 	       (m_dataLen == 0 || !memcmp(m_tagData, tag.m_tagData, m_dataLen)) && m_tagList == tag.m_tagList;
 }
 
+namespace
+{
+// XXH64 (Yann Collet), from its published specification. Reads in native byte
+// order: the hash never leaves the process.
+const uint64_t kPrime1 = UINT64_C(0x9E3779B185EBCA87);
+const uint64_t kPrime2 = UINT64_C(0xC2B2AE3D27D4EB4F);
+const uint64_t kPrime3 = UINT64_C(0x165667B19E3779F9);
+const uint64_t kPrime4 = UINT64_C(0x85EBCA77C2B2AE63);
+const uint64_t kPrime5 = UINT64_C(0x27D4EB2F165667C5);
+
+inline uint64_t Rotl(uint64_t x, int r)
+{
+	return (x << r) | (x >> (64 - r));
+}
+
+inline uint64_t Read64(const unsigned char *p)
+{
+	uint64_t v;
+	memcpy(&v, p, sizeof(v));
+	return v;
+}
+
+inline uint64_t Round(uint64_t acc, uint64_t input)
+{
+	return Rotl(acc + input * kPrime2, 31) * kPrime1;
+}
+
+inline uint64_t MergeRound(uint64_t acc, uint64_t lane)
+{
+	return (acc ^ Round(0, lane)) * kPrime1 + kPrime4;
+}
+} // namespace
+
+uint64_t ECHashBytes(const void *data, size_t length, uint64_t seed)
+{
+	const unsigned char *p = static_cast<const unsigned char *>(data);
+	const unsigned char *const end = p + length;
+	uint64_t h;
+
+	if (length >= 32) {
+		uint64_t v1 = seed + kPrime1 + kPrime2;
+		uint64_t v2 = seed + kPrime2;
+		uint64_t v3 = seed;
+		uint64_t v4 = seed - kPrime1;
+		for (; end - p >= 32; p += 32) {
+			v1 = Round(v1, Read64(p));
+			v2 = Round(v2, Read64(p + 8));
+			v3 = Round(v3, Read64(p + 16));
+			v4 = Round(v4, Read64(p + 24));
+		}
+		h = Rotl(v1, 1) + Rotl(v2, 7) + Rotl(v3, 12) + Rotl(v4, 18);
+		h = MergeRound(h, v1);
+		h = MergeRound(h, v2);
+		h = MergeRound(h, v3);
+		h = MergeRound(h, v4);
+	} else {
+		h = seed + kPrime5;
+	}
+	h += length;
+
+	for (; end - p >= 8; p += 8) {
+		h = Rotl(h ^ Round(0, Read64(p)), 27) * kPrime1 + kPrime4;
+	}
+	if (end - p >= 4) {
+		uint32_t v;
+		memcpy(&v, p, sizeof(v));
+		h = Rotl(h ^ (v * kPrime1), 23) * kPrime2 + kPrime3;
+		p += 4;
+	}
+	for (; p < end; ++p) {
+		h = Rotl(h ^ (*p * kPrime5), 11) * kPrime1;
+	}
+
+	h ^= h >> 33;
+	h *= kPrime2;
+	h ^= h >> 29;
+	h *= kPrime3;
+	h ^= h >> 32;
+	return h;
+}
+
+uint64_t CECTag::Fingerprint() const
+{
+	const uint64_t header[] = { m_tagName, m_dataType, m_dataLen };
+	uint64_t hash = ECHashBytes(m_tagData, m_dataLen, ECHashBytes(header, sizeof(header)));
+	for (const CECTag &child : m_tagList) {
+		const uint64_t childHash = child.Fingerprint();
+		hash = ECHashBytes(&childHash, sizeof(childHash), hash);
+	}
+	return hash;
+}
+
 /**
  * Adds a child tag, swallowing its content: `tag` is left empty afterwards.
  *
