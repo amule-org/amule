@@ -180,14 +180,13 @@ CAT_DIR=$(_canon "$(mktemp -d -t amuleapi_11_dl_cat.XXXXXX)")
 CAT_NAME="11-cat-$$"
 HASH_IN=""
 HASH_OUT=""
-HASH_OLD=""
-HASH_NEW=""
+HASH_STAMP=""
 
 _auth() { printf 'Authorization: Bearer %s' "$TOKEN"; }
 
 _cat_cleanup() {
 	local h idx
-	for h in "$HASH_IN" "$HASH_OUT" "$HASH_OLD" "$HASH_NEW"; do
+	for h in "$HASH_IN" "$HASH_OUT" "$HASH_STAMP"; do
 		[ -n "$h" ] && curl -s -o /dev/null --max-time 10 -X DELETE -H "$(_auth)" "$API/downloads/$h"
 	done
 	idx=$(curl -s --max-time 10 -H "$(_auth)" "$API/categories" 2>/dev/null |
@@ -274,17 +273,16 @@ _assert_json_eq '.error.code' bad_request "the error code is bad_request"
 
 # --- 7. last_received_at is on the list, and sort=last_received_at orders by it. ---
 #
-# A download that has not received a block has no stamp, so a daemon with no
-# peers reports null for every row. What holds either way: the key is on every
-# row, a number or null, the detail says the same, and the sort follows the
-# value in both directions (null counts as the oldest).
-_add OLD
-HASH_OLD=$ADDED
-_add NEW
-HASH_NEW=$ADDED
+# A download added since the daemon started has no stamp until its first
+# block, so on a daemon with no peers this section's row reads null. What
+# holds either way: the key is on every row, a number or null, the detail
+# says the same, and the sort follows the value in both directions (null
+# counts as the oldest).
+_add STAMP
+HASH_STAMP=$ADDED
 for _ in $(seq 1 50); do
 	[ "$(curl -s --max-time 10 -H "$(_auth)" "$API/downloads?status=all&limit=1000000000" |
-		jq "[.downloads[] | select(.hash == \"$HASH_OLD\" or .hash == \"$HASH_NEW\")] | length")" = 2 ] && break
+		jq "[.downloads[] | select(.hash == \"$HASH_STAMP\")] | length")" = 1 ] && break
 	sleep 0.2
 done
 
@@ -296,10 +294,10 @@ _assert_json_eq '[.downloads[] | .last_received_at | type | select(. != "number"
 _assert_json_eq '[.downloads[] | select(.last_received_at == 0)] | length' 0 \
 	"a missing stamp is null, not 0"
 
-_curl -H "$(_auth)" "$API/downloads/$HASH_NEW"
+_curl -H "$(_auth)" "$API/downloads/$HASH_STAMP"
 _assert_json_eq 'has("last_received_at")' true "the detail endpoint carries it too"
 LIST_AT=$(curl -s --max-time 10 -H "$(_auth)" "$API/downloads?status=all&limit=1000000000" |
-	jq -c ".downloads[] | select(.hash == \"$HASH_NEW\") | .last_received_at")
+	jq -c ".downloads[] | select(.hash == \"$HASH_STAMP\") | .last_received_at")
 _assert_json_eq '.last_received_at' "$LIST_AT" "and says what the list says"
 
 _curl -H "$(_auth)" "$API/downloads?status=all&sort=last_received_at&order=asc&limit=1000000000"

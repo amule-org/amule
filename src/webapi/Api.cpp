@@ -2502,8 +2502,7 @@ void WriteDownloadObject(
 	w.ValueBool(f.download.priority_auto);
 	w.Key("category_index");
 	w.ValueInt(static_cast<int64_t>(f.download.category));
-	// On the list, not detail-only: "when did data last arrive" is the column a stalled-download
-	// view sorts by, and reading it one detail call per file is what a list is there to avoid.
+	// On the list, not detail-only: a stalled-download view sorts by it.
 	// 0 is "the daemon did not say", not a 1970 date, so it goes out as null.
 	WriteIntOrNull(w,
 		"last_received_at",

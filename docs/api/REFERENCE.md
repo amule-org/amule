@@ -967,7 +967,7 @@ curl -s -H "Authorization: Bearer $TOKEN" "http://$HOST/api/v1/downloads"
 
 The list shape omits `progress.parts` to keep large libraries compact. Use the detail endpoint for per-part state.
 
-`last_received_at` is the Unix time the daemon last received a block of the file (its own last-received stamp), and `null` when it has none for the download, as for one that has not received a block yet (see [Unknown values](#unknown-values)). Compare `completed_bytes`, not this, to learn whether any data has arrived. It is on the list so that a client can sort by it (`sort=last_received_at`, a download with no stamp counts as the oldest) without reading every file's detail.
+`last_received_at` is the Unix time the daemon last received a block of the file (its own last-received stamp). It is `null` when the daemon has no stamp (see [Unknown values](#unknown-values)): a download added since the daemon started that has not received a block yet. After a restart the daemon reads the stamp from the `.part.met` file, which stores the `.part` file's modification time, so a download that has received nothing has a stamp too. Compare `completed_bytes`, not this, to learn whether any data has arrived. It is on the list so that a client can sort by it (`sort=last_received_at`, a download with no stamp counts as the oldest) without reading every file's detail.
 
 `kad_comment_lookup_running` is `true` while an on-demand Kad notes lookup is in flight for the file (started by [`POST /downloads/{hash}/comments`](#post-apiv1downloadshashcomments)); it flips back to `false` when the lookup finishes. Because it lives on the download object, a client can watch the `download_updated` SSE event for the start → finish transition instead of polling.
 

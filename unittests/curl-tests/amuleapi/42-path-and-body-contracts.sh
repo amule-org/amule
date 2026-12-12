@@ -208,13 +208,13 @@ else
 	_skip 'client detail kad_port check: every connected client has an address'
 fi
 
-# `last_received_at` is the partfile's last-changed stamp, which amuled sets
-# even for a download that has transferred nothing -- so "0 bytes received"
-# is NOT the never-case and cannot be used to find one. What the contract
-# forbids is the raw 0 itself: the serializer maps it to null, because a
-# unix 0 reads as 1970 rather than as "never". Assert that no row carries
-# one, which holds on any daemon state and fails the moment the mapping is
-# dropped.
+# `last_received_at` is the partfile's last-changed stamp, which amuled reads
+# back from the .part.met after a restart, even for a download that has
+# transferred nothing -- so "0 bytes received" is NOT the never-case and
+# cannot be used to find one. What the contract forbids is the raw 0 itself:
+# the serializer maps it to null, because a unix 0 reads as 1970 rather than
+# as "never". Assert that no row carries one, which holds on any daemon state
+# and fails the moment the mapping is dropped.
 _curl -H "$AUTH" "$API/downloads?limit=200"
 _assert_json_eq '[.downloads[]? | select(.last_received_at == 0)] | length' 0 \
 	'no download reports last_received_at as a raw 0 (the never-case is null)'
