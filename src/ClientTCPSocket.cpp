@@ -1019,22 +1019,13 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 		uint32 nNewUserID = data.ReadUInt32();
 		uint32 nNewServerIP = data.ReadUInt32();
 
-		if (IsLowID(nNewUserID)) { // client changed server and gots a LowID
-			CServer *pNewServer = theApp->serverlist->GetServerByIP(nNewServerIP);
-			if (pNewServer != NULL) {
-				m_client->SetUserIDHybrid(
-					nNewUserID); // update UserID only if we know the server
-				m_client->SetServerIP(nNewServerIP);
-				m_client->SetServerPort(pNewServer->GetPort());
-			}
-		} else if (nNewUserID == m_client->GetIP()) { // client changed server and gots a HighID(IP)
-			m_client->SetUserIDHybrid(wxUINT32_SWAP_ALWAYS(nNewUserID));
-			CServer *pNewServer = theApp->serverlist->GetServerByIP(nNewServerIP);
-			if (pNewServer != NULL) {
-				m_client->SetServerIP(nNewServerIP);
-				m_client->SetServerPort(pNewServer->GetPort());
-			}
-		}
+		const CServer *newServer = theApp->serverlist->GetServerByIP(nNewServerIP);
+		SSourceRecord record = m_client->SourceRecord();
+		ApplyClientIdChange(record,
+			nNewUserID,
+			nNewServerIP,
+			newServer != nullptr ? std::optional<uint16>(newServer->GetPort()) : std::nullopt);
+		m_client->ApplySourceRecord(record);
 
 		break;
 	}

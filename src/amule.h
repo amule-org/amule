@@ -78,6 +78,7 @@ class CMediaProbeThread;
 class CFreeSpaceThread;
 class CPartFileHashResultEvent;
 class CServerConnect;
+struct SOwnConnections;
 class CSharedFileList;
 class CServer;
 class CFriend;
@@ -452,6 +453,8 @@ public:
 
 	// Check if we should callback this client
 	bool CanDoCallback(uint32 clientServerIP, uint16 clientServerPort);
+	//! Our Kad and server connections, as CanDoCallback() reads them.
+	SOwnConnections OwnConnections();
 
 	void OnlineSig(bool zero = false);
 	void Localize_mule();

@@ -25,9 +25,13 @@
 #include <muleunit/test.h>
 
 #include "LowToLowContactPlan.h"
+#include "NatCallback.h" // Needed for kForeignRequestTimeoutMs, kForeignTargetCooldownMs
 
+#include <cstdio>
 #include <functional>
+#include <map>
 #include <set>
+#include <string>
 #include <vector>
 
 using namespace muleunit;
@@ -190,4 +194,297 @@ TEST(LowToLowContactPlan, NoServerStepWhileAKadRendezvousIsAwaited)
 	// Once it is over, they go out again.
 	facts.lastStepAgeMs = kKadRendezvousAttemptMs;
 	ASSERT_EQUALS(1u, PlanLowToLowRetry(facts, std::ref(sends)).steps);
+}
+
+// Every state of a LowID-to-LowID wait, and every answer its sends can get, against the rules of
+// the step chain.
+namespace
+{
+// What TrySendNatCallbackRequest() gets from the server's pacer and its UDP key.
+enum class ENatCallbackOutcome
+{
+	Sent,
+	Paced,
+	AwaitsKey,
+	NotSent,
+};
+
+// Which Kad step the source takes: a buddy (types 3 and 5), or none, the direct request (type 6).
+// TrySendDirectNatTRequest() needs no buddy address and TrySendKadBuddyRendezvous() one, so a
+// source takes one of them at most.
+enum class EKadSource
+{
+	None,
+	Buddy,
+	Type6,
+};
+
+// What each send would do now, beside the guards the send functions keep themselves.
+struct SOutcomes
+{
+	bool foreign = false;
+	//! The hole punch's request limits let it out (it also needs ShouldRequestLowIdHolePunch()).
+	bool punchAdmitted = false;
+	ENatCallbackOutcome natCallback = ENatCallbackOutcome::NotSent;
+	//! RetryNatCallbackAwaitingServerKey(): the key is still missing.
+	bool keyStillMissing = false;
+	//! NatCallbackRequestSlotReady() for a held-back request.
+	bool slotReady = false;
+	//! PendingCallbackRequest::ResendDue() and the other checks of ResendNatCallbackRequest().
+	bool resendDue = false;
+	EKadSource kad = EKadSource::None;
+};
+
+struct SCall
+{
+	SLowToLowPlan plan;
+	bool natCallbackSent = false;
+	bool natCallbackResent = false;
+};
+
+// The sends as the production calls behave, with the guards they keep themselves.
+SCall Run(bool round, const SLowToLowFacts &facts, const SOutcomes &outcomes)
+{
+	SCall call;
+	bool heldBack = facts.natCallbackHeldBack;
+	bool awaitsKey = facts.natCallbackAwaitsServerKey;
+	const auto natCallbackTry = [&]() {
+		heldBack = outcomes.natCallback == ENatCallbackOutcome::Paced;
+		awaitsKey = outcomes.natCallback == ENatCallbackOutcome::AwaitsKey;
+		const bool sent = outcomes.natCallback == ENatCallbackOutcome::Sent;
+		call.natCallbackSent = call.natCallbackSent || sent;
+		return sent;
+	};
+	// ForeignCallbackRequests::TryStart(): a request is pending kForeignRequestTimeoutMs, then its
+	// target cools down kForeignTargetCooldownMs (Expire()).
+	const bool foreignHeld = facts.lastStep == EContactRouteReport::ForeignNatCallback &&
+				 facts.lastStepAgeMs < NatCallback::kForeignRequestTimeoutMs +
+							       NatCallback::kForeignTargetCooldownMs;
+	// NatRendezvous: StartKadRendezvous() refuses a second attempt while one is in flight.
+	const bool kadInFlight =
+		IsKadRequesterStep(facts.lastStep) && facts.lastStepAgeMs < kKadRendezvousAttemptMs;
+	const auto tryStep = [&](ELowToLowTry step) {
+		SLowToLowTryResult result;
+		switch (step) {
+		case ELowToLowTry::ForeignNatCallback:
+			result.sent = outcomes.foreign && !foreignHeld;
+			break;
+		case ELowToLowTry::ServerHolePunch:
+			result.sent = facts.holePunchAllowed && outcomes.punchAdmitted;
+			break;
+		case ELowToLowTry::NatCallback:
+			result.sent = natCallbackTry();
+			break;
+		case ELowToLowTry::NatCallbackHeldBack:
+			result.sent = outcomes.slotReady && natCallbackTry();
+			break;
+		case ELowToLowTry::NatCallbackAfterKey:
+			result.sent = !outcomes.keyStillMissing && natCallbackTry();
+			break;
+		case ELowToLowTry::NatCallbackResend:
+			// A request that just went out is not due for a copy.
+			result.sent = outcomes.resendDue && !call.natCallbackSent;
+			call.natCallbackResent = call.natCallbackResent || result.sent;
+			break;
+		case ELowToLowTry::KadBuddyRendezvous:
+			result.sent = outcomes.kad == EKadSource::Buddy && !kadInFlight;
+			break;
+		case ELowToLowTry::DirectNatT:
+			result.sent = outcomes.kad == EKadSource::Type6 && !kadInFlight;
+			break;
+		}
+		result.natCallbackHeldBack = heldBack;
+		result.natCallbackAwaitsServerKey = awaitsKey;
+		return result;
+	};
+	call.plan = round ? PlanLowToLowRound(facts, tryStep) : PlanLowToLowRetry(facts, tryStep);
+	return call;
+}
+
+using BrokenRules = std::map<std::string, std::pair<int, wxString>>;
+
+bool IsKadStep(EContactRouteReport step)
+{
+	return step == EContactRouteReport::KadBuddy || step == EContactRouteReport::DirectNatT;
+}
+
+// A server path that can still answer the source, as the rules state it apart from
+// MayRetryKadRendezvous(): a punch owed this round, our IPv6 callback awaited, or a server NAT-T
+// step in its answer window that the server did not refuse.
+bool ServerPathCanAnswer(const SLowToLowFacts &facts)
+{
+	if (facts.holePunchAllowed && !facts.holePunchSentThisRound) {
+		return true;
+	}
+	if (facts.lastStep == EContactRouteReport::ServerCallback) {
+		return facts.serverCallbackPending;
+	}
+	return IsServerNatStep(facts.lastStep) && facts.lastStepAgeMs < kNatStepAnswerWindowMs &&
+	       !(facts.lastStep == EContactRouteReport::ServerHolePunch && facts.punchRefused);
+}
+
+void CheckChainRules(bool round,
+	const SLowToLowFacts &facts,
+	const SOutcomes &outcomes,
+	const std::function<wxString()> &describe,
+	BrokenRules &broken)
+{
+	const auto rule = [&](bool kept, const char *name) {
+		if (!kept && broken[name].first++ == 0) {
+			broken[name].second = describe();
+		}
+	};
+	const SCall call = Run(round, facts, outcomes);
+	const SLowToLowPlan &plan = call.plan;
+	rule(plan.steps <= 1, "at most one new step per call");
+	rule(!call.natCallbackResent || facts.lastStep == EContactRouteReport::NatCallback,
+		"copies of the NAT callback request only while it is the step");
+	// Nothing in flight on the Kad side: the punch was the last step.
+	if (!round && facts.lastStep == EContactRouteReport::ServerHolePunch && facts.punchRefused &&
+		outcomes.kad != EKadSource::None) {
+		rule(plan.steps != 0, "a refused punch lets the Kad step go at once");
+	}
+	if (plan.steps == 0) {
+		return;
+	}
+	const EContactRouteReport step = plan.step;
+	rule(!(IsKadStep(step) && ServerPathCanAnswer(facts)),
+		"no Kad step while a server path can still answer");
+	rule(!(IsServerNatStep(step) && IsKadStep(facts.lastStep) &&
+		     LowToLowStepInWindow(facts.lastStep, facts.lastStepAgeMs)),
+		"no server step while a Kad rendezvous is awaited");
+	rule(step != EContactRouteReport::KadBuddy || outcomes.kad == EKadSource::Buddy,
+		"the buddy rendezvous only for a source with a buddy");
+	rule(step != EContactRouteReport::DirectNatT || outcomes.kad == EKadSource::Type6,
+		"the direct NAT-T request only for a type 6 source");
+	rule(step == EContactRouteReport::NatCallback || step != facts.lastStep ||
+			!LowToLowStepInWindow(facts.lastStep, facts.lastStepAgeMs),
+		"no step again inside its answer window, but the NAT callback");
+	if (!round && facts.fallbackDue && outcomes.natCallback != ENatCallbackOutcome::NotSent) {
+		rule(!IsKadStep(step), "a refused or unanswered punch moves to the NAT callback");
+	}
+}
+
+// The states a wait can be in. A punch is the last step only in the round that sent it: a round
+// starts with no step, and the punch is noted when it goes out. A request is held back by the pacer
+// or waits for the key, not both (TrySendNatCallbackRequest()).
+bool Reachable(const SLowToLowFacts &facts)
+{
+	if (facts.lastStep == EContactRouteReport::ServerHolePunch && !facts.holePunchSentThisRound) {
+		return false;
+	}
+	return !(facts.natCallbackHeldBack && facts.natCallbackAwaitsServerKey);
+}
+
+const EContactRouteReport kLastSteps[] = { EContactRouteReport::None,
+	EContactRouteReport::ServerCallback,
+	EContactRouteReport::ForeignNatCallback,
+	EContactRouteReport::ServerHolePunch,
+	EContactRouteReport::NatCallback,
+	EContactRouteReport::KadBuddy,
+	EContactRouteReport::DirectNatT };
+// In the Kad attempt, past it but in a server step's window, and past both.
+const std::uint64_t kAges[] = { 0, 30'000, 50'000, kNatStepAnswerWindowMs };
+const ENatCallbackOutcome kNatOutcomes[] = { ENatCallbackOutcome::Sent,
+	ENatCallbackOutcome::Paced,
+	ENatCallbackOutcome::AwaitsKey,
+	ENatCallbackOutcome::NotSent };
+const EKadSource kKadSources[] = { EKadSource::None, EKadSource::Buddy, EKadSource::Type6 };
+
+template <typename Visit> void ForEachOutcome(Visit visit)
+{
+	for (int bits = 0; bits < 32; ++bits) {
+		for (ENatCallbackOutcome natCallback : kNatOutcomes) {
+			for (EKadSource kad : kKadSources) {
+				SOutcomes outcomes;
+				outcomes.foreign = (bits & 1) != 0;
+				outcomes.punchAdmitted = (bits & 2) != 0;
+				outcomes.keyStillMissing = (bits & 4) != 0;
+				outcomes.slotReady = (bits & 8) != 0;
+				outcomes.resendDue = (bits & 16) != 0;
+				outcomes.natCallback = natCallback;
+				outcomes.kad = kad;
+				visit(outcomes, bits);
+			}
+		}
+	}
+}
+
+wxString Report(const BrokenRules &broken)
+{
+	wxString report;
+	for (const auto &entry : broken) {
+		report += wxString::Format(
+			"\n  %s: %d cases, first: %s", entry.first, entry.second.first, entry.second.second);
+	}
+	return report;
+}
+} // namespace
+
+// Every state of the wait, and every answer its sends can get, through the retry.
+TEST(LowToLowContactPlan, EveryRetryKeepsTheChainRules)
+{
+	BrokenRules broken;
+	long cases = 0;
+	for (int bits = 0; bits < (1 << 9); ++bits) {
+		for (EContactRouteReport last : kLastSteps) {
+			for (std::uint64_t age : kAges) {
+				SLowToLowFacts facts;
+				facts.holePunchAllowed = (bits & 1) != 0;
+				facts.holePunchSentThisRound = (bits & 2) != 0;
+				facts.foreignRetryDue = (bits & 4) != 0;
+				facts.natCallbackHeldBack = (bits & 8) != 0;
+				facts.natCallbackAwaitsServerKey = (bits & 16) != 0;
+				facts.serverKeyCheckDue = (bits & 32) != 0;
+				facts.fallbackDue = (bits & 64) != 0;
+				facts.punchRefused = (bits & 128) != 0;
+				facts.serverCallbackPending = (bits & 256) != 0;
+				facts.lastStep = last;
+				facts.lastStepAgeMs = age;
+				if (!Reachable(facts)) {
+					continue;
+				}
+				ForEachOutcome([&](const SOutcomes &outcomes, int outcomeBits) {
+					++cases;
+					const auto describe = [&] {
+						return wxString::Format(
+							"facts %d, last step %d, age %llu ms, outcomes %d, "
+							"NAT callback %d, Kad source %d",
+							bits,
+							static_cast<int>(last),
+							static_cast<unsigned long long>(age),
+							outcomeBits,
+							static_cast<int>(outcomes.natCallback),
+							static_cast<int>(outcomes.kad));
+					};
+					CheckChainRules(false, facts, outcomes, describe, broken);
+				});
+			}
+		}
+	}
+	std::printf("%ld retry states checked\n", cases);
+	ASSERT_TRUE(cases > 1'000'000);
+	ASSERT_TRUE_M(broken.empty(), "Broken chain rules in the retry:" + Report(broken));
+}
+
+// The round's first step, from no step: TryToContact() notes none before it.
+TEST(LowToLowContactPlan, EveryRoundStartKeepsTheChainRules)
+{
+	BrokenRules broken;
+	for (bool punchAllowed : { false, true }) {
+		SLowToLowFacts facts;
+		facts.holePunchAllowed = punchAllowed;
+		ForEachOutcome([&](const SOutcomes &outcomes, int outcomeBits) {
+			const auto describe = [&] {
+				return wxString::Format(
+					"punch allowed %d, outcomes %d, NAT callback %d, Kad source %d",
+					punchAllowed,
+					outcomeBits,
+					static_cast<int>(outcomes.natCallback),
+					static_cast<int>(outcomes.kad));
+			};
+			CheckChainRules(true, facts, outcomes, describe, broken);
+		});
+	}
+	ASSERT_TRUE_M(broken.empty(), "Broken chain rules in the round:" + Report(broken));
 }
