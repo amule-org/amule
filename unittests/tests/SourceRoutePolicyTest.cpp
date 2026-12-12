@@ -26,6 +26,10 @@
 
 #include "SourceRoutePolicy.h"
 
+#include <functional>
+#include <map>
+#include <string>
+
 using namespace muleunit;
 
 DECLARE_SIMPLE(SourceRoutePolicy)
@@ -846,4 +850,155 @@ TEST(SourceRoutePolicy, OnlyOurKadRequestsAreKadRequesterSteps)
 		     EContactRouteReport::NatCallback }) {
 		ASSERT_FALSE(IsKadRequesterStep(route));
 	}
+}
+
+namespace
+{
+using BrokenRouteRules = std::map<std::string, std::pair<int, wxString>>;
+
+const ESourceRoute kRoutes[] = { ESourceRoute::Dial,
+	ESourceRoute::DirectUdpCallback,
+	ESourceRoute::ServerCallback,
+	ESourceRoute::KadBuddy,
+	ESourceRoute::ForeignNatCallback };
+
+// The routes a source offers, as the rules state them, apart from NextSourceRoute(): a dial unless
+// only a callback reaches it; a direct callback when offered; our server's callback and a foreign
+// server's NAT callback for a callback-only source on them; its Kad buddy with Kad up, which a
+// HighID gets only once its dial failed and only when we can be called back.
+bool Allowed(const SSourceRouteFacts &facts, ESourceRoute route)
+{
+	const bool dialFailed = (facts.failed & SourceRouteBit(ESourceRoute::Dial)) != 0;
+	switch (route) {
+	case ESourceRoute::Dial:
+		return !facts.callbackOnly;
+	case ESourceRoute::DirectUdpCallback:
+		return facts.directCallback;
+	case ESourceRoute::ServerCallback:
+		return facts.callbackOnly && facts.onOurServer;
+	case ESourceRoute::KadBuddy:
+		return facts.hasBuddyID && facts.kadConnected &&
+		       (facts.callbackOnly || (dialFailed && facts.canTakeCallback));
+	case ESourceRoute::ForeignNatCallback:
+		return facts.callbackOnly && facts.foreignNatCallback;
+	case ESourceRoute::None:
+		break;
+	}
+	return false;
+}
+
+bool Untried(const SSourceRouteFacts &facts, ESourceRoute route)
+{
+	return (facts.failed & SourceRouteBit(route)) == 0;
+}
+
+// eMule 0.70b's order (TryToConnect(), BaseClient.cpp:1399-1460): a HighID is dialled; a LowID gets
+// the direct UDP callback, then our server's callback, then the Kad callback. The foreign server's
+// NAT callback, which eMule does not have, comes last.
+ESourceRoute FirstInEmuleOrder(const SSourceRouteFacts &facts)
+{
+	for (ESourceRoute route : { ESourceRoute::DirectUdpCallback,
+		     ESourceRoute::Dial,
+		     ESourceRoute::ServerCallback,
+		     ESourceRoute::KadBuddy,
+		     ESourceRoute::ForeignNatCallback }) {
+		if (Allowed(facts, route) && Untried(facts, route)) {
+			return route;
+		}
+	}
+	return ESourceRoute::None;
+}
+
+void CheckRouteRules(const SSourceRouteFacts &facts,
+	bool directThrottled,
+	const std::function<wxString()> &describe,
+	BrokenRouteRules &broken)
+{
+	const auto rule = [&](bool kept, const char *name) {
+		if (!kept && broken[name].first++ == 0) {
+			broken[name].second = describe();
+		}
+	};
+	const ESourceRoute next = NextSourceRoute(facts);
+	const SSourceRouteChoice choice = ChooseSourceRoute(facts, directThrottled);
+	bool anyOpen = false;
+	for (ESourceRoute route : kRoutes) {
+		anyOpen = anyOpen || (Allowed(facts, route) && Untried(facts, route));
+	}
+
+	for (const ESourceRoute picked : { next, choice.route }) {
+		rule(picked == ESourceRoute::None || Untried(facts, picked), "never a route that failed");
+		rule(picked == ESourceRoute::None || Allowed(facts, picked),
+			"only a route the source offers");
+		rule(!(facts.callbackOnly && picked == ESourceRoute::Dial), "callback only: never a dial");
+		rule(picked != ESourceRoute::ServerCallback || facts.onOurServer,
+			"the server callback only on our server");
+		rule(picked != ESourceRoute::ForeignNatCallback || facts.foreignNatCallback,
+			"the foreign NAT callback only when offered");
+		rule(picked != ESourceRoute::KadBuddy || (facts.hasBuddyID && facts.kadConnected),
+			"the Kad buddy only with a buddy ID and Kad up");
+		rule(picked != ESourceRoute::KadBuddy || facts.callbackOnly ||
+				(!Untried(facts, ESourceRoute::Dial) && facts.canTakeCallback),
+			"a HighID's buddy only after its dial failed, and only if we can be called back");
+	}
+	rule(next != ESourceRoute::None || !anyOpen, "never None while an offered route has not failed");
+	rule(!(facts.directCallback && Untried(facts, ESourceRoute::DirectUdpCallback)) ||
+			next == ESourceRoute::DirectUdpCallback,
+		"the direct UDP callback first whenever offered and not failed");
+	rule(next == FirstInEmuleOrder(facts), "the order is eMule's");
+	rule(choice.directHeld == (directThrottled && next == ESourceRoute::DirectUdpCallback),
+		"held only when the direct callback would be next");
+	if (choice.directHeld) {
+		// A held callback is skipped, not failed: the choice is the next route with it still untried.
+		SSourceRouteFacts without = facts;
+		without.directCallback = false;
+		rule(choice.route == NextSourceRoute(without),
+			"a held direct callback moves on to the next route");
+	} else {
+		rule(choice.route == next, "not held: the choice is the next route");
+	}
+}
+} // namespace
+
+// Every SSourceRouteFacts, every mask of failed routes, throttled or not, against the rules.
+TEST(SourceRoutePolicy, EveryRouteChoiceKeepsTheRouteRules)
+{
+	constexpr int kFlags = 1 << 7;
+	constexpr unsigned kMasks = 1u << 5;
+	BrokenRouteRules broken;
+	int cases = 0;
+	for (int bits = 0; bits < kFlags; ++bits) {
+		for (unsigned mask = 0; mask < kMasks; ++mask) {
+			SSourceRouteFacts facts;
+			facts.callbackOnly = (bits & 1) != 0;
+			facts.directCallback = (bits & 2) != 0;
+			facts.onOurServer = (bits & 4) != 0;
+			facts.hasBuddyID = (bits & 8) != 0;
+			facts.kadConnected = (bits & 16) != 0;
+			facts.canTakeCallback = (bits & 32) != 0;
+			facts.foreignNatCallback = (bits & 64) != 0;
+			for (unsigned i = 0; i < 5; ++i) {
+				if ((mask & (1u << i)) != 0) {
+					facts.failed |= SourceRouteBit(kRoutes[i]);
+				}
+			}
+			for (bool throttled : { false, true }) {
+				++cases;
+				const auto describe = [&] {
+					return wxString::Format("flags %d, failed %u, throttled %d",
+						bits,
+						facts.failed,
+						throttled);
+				};
+				CheckRouteRules(facts, throttled, describe, broken);
+			}
+		}
+	}
+	ASSERT_EQUALS(8192, cases);
+	wxString report;
+	for (const auto &entry : broken) {
+		report += wxString::Format(
+			"\n  %s: %d cases, first: %s", entry.first, entry.second.first, entry.second.second);
+	}
+	ASSERT_TRUE_M(broken.empty(), "Broken route rules:" + report);
 }
