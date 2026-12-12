@@ -1371,6 +1371,9 @@ target_include_directories (ProxyTest PRIVATE
 )
 target_link_libraries (ProxyTest muleunit ${Boost_LIBRARIES} wxWidgets::NET)
 
+# What OP_CHANGE_CLIENT_ID changes in the record of the peer that sent it.
+add_muleunit_test (ClientIdChangeTest)
+
 # Peer identity: what makes two peers the same peer once a peer can be IPv6, how
 # much of an IPv6 address a rate limit counts against, and how far an inbound
 # datagram can be routed. All decision logic over CNetworkAddress, so it is

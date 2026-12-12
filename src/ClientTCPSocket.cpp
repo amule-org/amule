@@ -62,6 +62,7 @@
 #include "DownloadQueue.h"              // Needed for CDownloadQueue
 #include "Server.h"                     // Needed for CServer
 #include "ServerList.h"                 // Needed for CServerList
+#include "ClientIdChange.h"             // Needed for DecideClientIdChange
 #include "IPFilter.h"                   // Needed for CIPFilter
 #include "ListenSocket.h"               // Needed for CListenSocket
 #include "GuiEvents.h"                  // Needed for Notify_*
@@ -1019,20 +1020,18 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 		uint32 nNewUserID = data.ReadUInt32();
 		uint32 nNewServerIP = data.ReadUInt32();
 
-		if (IsLowID(nNewUserID)) { // client changed server and gots a LowID
-			CServer *pNewServer = theApp->serverlist->GetServerByIP(nNewServerIP);
-			if (pNewServer != NULL) {
-				m_client->SetUserIDHybrid(
-					nNewUserID); // update UserID only if we know the server
-				m_client->SetServerIP(nNewServerIP);
-				m_client->SetServerPort(pNewServer->GetPort());
-			}
-		} else if (nNewUserID == m_client->GetIP()) { // client changed server and gots a HighID(IP)
-			m_client->SetUserIDHybrid(wxUINT32_SWAP_ALWAYS(nNewUserID));
-			CServer *pNewServer = theApp->serverlist->GetServerByIP(nNewServerIP);
-			if (pNewServer != NULL) {
-				m_client->SetServerIP(nNewServerIP);
-				m_client->SetServerPort(pNewServer->GetPort());
+		const CServer *newServer = theApp->serverlist->GetServerByIP(nNewServerIP);
+		const SClientIdChange change = DecideClientIdChange(nNewUserID,
+			m_client->GetIP(),
+			newServer != nullptr ? std::optional<uint16>(newServer->GetPort()) : std::nullopt);
+		if (change.takeID) {
+			m_client->SetUserIDHybrid(change.id);
+			m_client->SetServerIP(nNewServerIP);
+			m_client->SetServerPort(change.serverPort);
+			if (newServer == nullptr) {
+				AddDebugLogLineN(logRemoteClient,
+					CFormat("Client %s moved to server %s, which we do not know") %
+						m_client->GetFullIP() % Uint32toStringIP(nNewServerIP));
 			}
 		}
 
