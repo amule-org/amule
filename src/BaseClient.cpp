@@ -2361,13 +2361,16 @@ SLowToLowFacts CUpDownClient::LowToLowFacts(uint64 now) const
 	return facts;
 }
 
-SLowToLowTryResult CUpDownClient::TryLowToLowStep(ELowToLowTry step, uint64 now)
+SLowToLowTryResult CUpDownClient::TryLowToLowStep(ELowToLowTry step, uint64 now, bool roundStart)
 {
 	SLowToLowTryResult result;
 	switch (step) {
 	case ELowToLowTry::ForeignNatCallback:
-		// Asked at most once per request timeout: each try looks the source's server up in the list.
-		m_nextForeignNatCallbackRetry = now + NatCallback::kForeignRequestTimeoutMs;
+		// Asked again at most once per request timeout: each try looks the source's server up in
+		// the list. A round's own request starts no such wait.
+		if (!roundStart) {
+			m_nextForeignNatCallbackRetry = now + NatCallback::kForeignRequestTimeoutMs;
+		}
 		result.sent = TrySendForeignNatCallbackRequest();
 		break;
 	case ELowToLowTry::ServerHolePunch:
@@ -2424,8 +2427,9 @@ void CUpDownClient::RetryLowIdHolePunchRequest()
 		return;
 	}
 	const uint64 now = ::GetTickCount64();
-	ApplyLowToLowPlan(PlanLowToLowRetry(LowToLowFacts(now),
-				  [this, now](ELowToLowTry step) { return TryLowToLowStep(step, now); }),
+	ApplyLowToLowPlan(
+		PlanLowToLowRetry(LowToLowFacts(now),
+			[this, now](ELowToLowTry step) { return TryLowToLowStep(step, now, false); }),
 		now);
 }
 
@@ -2527,34 +2531,9 @@ void CUpDownClient::StartLowToLowContact()
 	SLowToLowFacts facts;
 	facts.holePunchAllowed =
 		NatServerHolePunch::ShouldRequestLowIdHolePunch(BuildLowIdHolePunchRequestFacts(*this));
-	const SLowToLowPlan plan = PlanLowToLowRound(facts, [this](ELowToLowTry step) {
-		SLowToLowTryResult result;
-		switch (step) {
-		case ELowToLowTry::ForeignNatCallback:
-			// The source is on another server, which wakes it for us.
-			result.sent = TrySendForeignNatCallbackRequest();
-			break;
-		case ELowToLowTry::ServerHolePunch:
-			result.sent = TrySendLowIdHolePunchRequest();
-			break;
-		case ELowToLowTry::NatCallback:
-			result.sent = TrySendNatCallbackRequest();
-			break;
-		case ELowToLowTry::KadBuddyRendezvous:
-			result.sent = TrySendKadBuddyRendezvous();
-			break;
-		case ELowToLowTry::DirectNatT:
-			result.sent = TrySendDirectNatTRequest();
-			break;
-		default:
-			break;
-		}
-		result.natCallbackHeldBack = m_natCallbackHeldBack;
-#ifdef AMULE_NAT_TRAVERSAL
-		result.natCallbackAwaitsServerKey = m_natCallbackAwaitsServerKey;
-#endif
-		return result;
-	});
+	const uint64 now = ::GetTickCount64();
+	const SLowToLowPlan plan = PlanLowToLowRound(
+		facts, [this, now](ELowToLowTry step) { return TryLowToLowStep(step, now, true); });
 	if (plan.steps != 0) {
 		NoteContactStep(plan.step);
 	}

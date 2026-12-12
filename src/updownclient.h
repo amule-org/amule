@@ -503,8 +503,9 @@ private:
 	bool ResendNatCallbackRequest(uint64 now);
 	//! What a LowID-to-LowID step choice reads now (LowToLowContactPlan.h).
 	SLowToLowFacts LowToLowFacts(uint64 now) const;
-	//! Tries one step of a LowID-to-LowID wait and tells what it did.
-	SLowToLowTryResult TryLowToLowStep(ELowToLowTry step, uint64 now);
+	//! Tries one step of a LowID-to-LowID round, at its start (@a roundStart) or on a tick of its
+	//! wait, and tells what it did.
+	SLowToLowTryResult TryLowToLowStep(ELowToLowTry step, uint64 now, bool roundStart);
 	//! Notes the steps a plan sent and the state it changed.
 	void ApplyLowToLowPlan(const SLowToLowPlan &plan, uint64 now);
 	bool m_natCallbackAwaitsServerKey = false;

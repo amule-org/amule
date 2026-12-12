@@ -66,6 +66,8 @@ struct SLowToLowFacts
 	bool serverKeyCheckDue = false;
 	//! NatServerHolePunch::HolePunchFallback::IsDue(): the punch was refused, or went unanswered.
 	bool fallbackDue = false;
+	//! The round starts: nothing of it is out, held back or waiting yet.
+	bool roundStart = false;
 	bool punchRefused = false;
 	//! Our IPv6 callback request for it waits for its answer.
 	bool serverCallbackPending = false;
@@ -121,47 +123,14 @@ inline void Note(SLowToLowPlan &plan, SState &state, EContactRouteReport step)
 } // namespace LowToLowDetail
 
 /**
- * The first step of a LowID-to-LowID round: the source's own server wakes it if it is on another
- * server, else our server punches between us, else it forwards our NAT callback request, else the
- * source's Kad buddy or, for a type 6 source, the source itself is asked for a rendezvous. A punch
- * the request limits hold back ends the round's first step, as does a NAT callback request the
- * pacer holds back or that waits for the server's key; the retry sends it.
- * @a tryStep tries one step and tells what it did.
+ * The next step of a LowID-to-LowID round, at its start or on a tick of its wait: the cross-server
+ * request when due; the NAT callback request once the server's key or a pacer slot lets it, or a
+ * copy when its answer is late; this round's punch while it is allowed and not out; the NAT
+ * callback once the punch is refused or unanswered, or at once when no punch is allowed; the Kad
+ * rendezvous while no server path works on the source (MayRetryKadRendezvous()). Nothing goes out
+ * while a Kad rendezvous is awaited.
  */
-template <typename Try> SLowToLowPlan PlanLowToLowRound(const SLowToLowFacts &facts, Try tryStep)
-{
-	using namespace LowToLowDetail;
-	SLowToLowPlan plan;
-	SState state{ facts.lastStep,
-		facts.lastStepAgeMs,
-		facts.natCallbackHeldBack,
-		facts.natCallbackAwaitsServerKey };
-	if (Take(state, tryStep, ELowToLowTry::ForeignNatCallback).sent) {
-		Note(plan, state, EContactRouteReport::ForeignNatCallback);
-	} else if (facts.holePunchAllowed) {
-		if (Take(state, tryStep, ELowToLowTry::ServerHolePunch).sent) {
-			plan.holePunchSent = true;
-			Note(plan, state, EContactRouteReport::ServerHolePunch);
-		}
-	} else if (const SLowToLowTryResult callback = Take(state, tryStep, ELowToLowTry::NatCallback);
-		   callback.sent || callback.natCallbackHeldBack || callback.natCallbackAwaitsServerKey) {
-		Note(plan, state, EContactRouteReport::NatCallback);
-	} else if (Take(state, tryStep, ELowToLowTry::KadBuddyRendezvous).sent) {
-		Note(plan, state, EContactRouteReport::KadBuddy);
-	} else if (Take(state, tryStep, ELowToLowTry::DirectNatT).sent) {
-		Note(plan, state, EContactRouteReport::DirectNatT);
-	}
-	return plan;
-}
-
-/**
- * A tick of a LowID-to-LowID wait: what is held back or lost goes out. The cross-server request
- * again when due; the NAT callback request once the server's key or a pacer slot lets it, or a
- * copy when its answer is late; this round's punch if the limits held it back; the NAT callback
- * once the punch is refused or unanswered; the Kad rendezvous again while no server path works
- * on the source (MayRetryKadRendezvous()). Nothing goes out while a Kad rendezvous is awaited.
- */
-template <typename Try> SLowToLowPlan PlanLowToLowRetry(const SLowToLowFacts &facts, Try tryStep)
+template <typename Try> SLowToLowPlan PlanLowToLow(const SLowToLowFacts &facts, Try tryStep)
 {
 	using namespace LowToLowDetail;
 	SLowToLowPlan plan;
@@ -177,29 +146,32 @@ template <typename Try> SLowToLowPlan PlanLowToLowRetry(const SLowToLowFacts &fa
 		Note(plan, state, EContactRouteReport::ForeignNatCallback);
 		return plan;
 	}
-	if (state.awaitsKey && facts.serverKeyCheckDue &&
-		Take(state, tryStep, ELowToLowTry::NatCallbackAfterKey).sent) {
-		Note(plan, state, EContactRouteReport::NatCallback);
-		return plan;
-	}
-	if (state.heldBack) {
-		if (Take(state, tryStep, ELowToLowTry::NatCallbackHeldBack).sent) {
+	if (!facts.roundStart) {
+		if (state.awaitsKey && facts.serverKeyCheckDue &&
+			Take(state, tryStep, ELowToLowTry::NatCallbackAfterKey).sent) {
 			Note(plan, state, EContactRouteReport::NatCallback);
 			return plan;
 		}
-	} else if (state.last == EContactRouteReport::NatCallback &&
-		   Take(state, tryStep, ELowToLowTry::NatCallbackResend).sent) {
-		Note(plan, state, EContactRouteReport::NatCallback);
-		return plan;
+		if (state.heldBack) {
+			if (Take(state, tryStep, ELowToLowTry::NatCallbackHeldBack).sent) {
+				Note(plan, state, EContactRouteReport::NatCallback);
+				return plan;
+			}
+		} else if (state.last == EContactRouteReport::NatCallback &&
+			   Take(state, tryStep, ELowToLowTry::NatCallbackResend).sent) {
+			Note(plan, state, EContactRouteReport::NatCallback);
+			return plan;
+		}
 	}
-	if (!facts.holePunchSentThisRound && Take(state, tryStep, ELowToLowTry::ServerHolePunch).sent) {
+	if (facts.holePunchAllowed && !facts.holePunchSentThisRound &&
+		Take(state, tryStep, ELowToLowTry::ServerHolePunch).sent) {
 		plan.holePunchSent = true;
 		Note(plan, state, EContactRouteReport::ServerHolePunch);
 		return plan;
 	}
-	if (facts.fallbackDue) {
+	if (facts.fallbackDue || (facts.roundStart && !facts.holePunchAllowed)) {
 		const SLowToLowTryResult callback = Take(state, tryStep, ELowToLowTry::NatCallback);
-		plan.fallbackRan = true;
+		plan.fallbackRan = facts.fallbackDue;
 		plan.fallbackRequested =
 			callback.sent || callback.natCallbackAwaitsServerKey || callback.natCallbackHeldBack;
 		if (plan.fallbackRequested) {
@@ -222,6 +194,34 @@ template <typename Try> SLowToLowPlan PlanLowToLowRetry(const SLowToLowFacts &fa
 		}
 	}
 	return plan;
+}
+
+//! The retry of a LowID-to-LowID wait, on its tick.
+template <typename Try> SLowToLowPlan PlanLowToLowRetry(const SLowToLowFacts &facts, Try tryStep)
+{
+	return PlanLowToLow(facts, tryStep);
+}
+
+/**
+ * The first step of a LowID-to-LowID round: the same planner, from a round's start. The source's
+ * own server wakes it if it is on another server, else our server punches between us, else it
+ * forwards our NAT callback request, else the source's Kad buddy or, for a type 6 source, the
+ * source itself is asked for a rendezvous. A punch the request limits hold back ends the round's
+ * first step, as does a NAT callback request the pacer holds back or that waits for the server's
+ * key; the retry sends it. Of @a facts, the round reads the punch's leave, the last step and the
+ * server callback; it starts with nothing sent, held back or due.
+ */
+template <typename Try> SLowToLowPlan PlanLowToLowRound(const SLowToLowFacts &facts, Try tryStep)
+{
+	SLowToLowFacts start = facts;
+	start.foreignRetryDue = true;
+	start.holePunchSentThisRound = false;
+	start.natCallbackHeldBack = false;
+	start.natCallbackAwaitsServerKey = false;
+	start.fallbackDue = false;
+	start.punchRefused = false;
+	start.roundStart = true;
+	return PlanLowToLow(start, tryStep);
 }
 
 #endif // LOW_TO_LOW_CONTACT_PLAN_H
