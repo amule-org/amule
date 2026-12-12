@@ -1,0 +1,133 @@
+//
+// This file is part of the aMule Project.
+//
+// Copyright (c) 2003-2026 aMule Team ( https://amule-org.github.io )
+//
+// Any parts of this program derived from the xMule, lMule or eMule project,
+// or contributed by third-party developers are copyrighted by their
+// respective authors.
+//
+// This program is free software; you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation; either version 2 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program; if not, write to the Free Software
+// Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301, USA
+//
+
+#include <muleunit/test.h>
+
+#include "LowToLowContactPlan.h"
+
+#include <functional>
+#include <set>
+#include <vector>
+
+using namespace muleunit;
+
+DECLARE_SIMPLE(LowToLowContactPlan)
+
+namespace
+{
+// Sends that go out, and the NAT callback request's state after a try of it.
+struct SFakeSends
+{
+	std::set<ELowToLowTry> sent;
+	bool natCallbackHeldBack = false;
+	bool natCallbackAwaitsServerKey = false;
+	std::vector<ELowToLowTry> tried;
+
+	SLowToLowTryResult operator()(ELowToLowTry step)
+	{
+		tried.push_back(step);
+		SLowToLowTryResult result;
+		result.sent = sent.count(step) != 0;
+		result.natCallbackHeldBack = natCallbackHeldBack;
+		result.natCallbackAwaitsServerKey = natCallbackAwaitsServerKey;
+		return result;
+	}
+};
+
+// A request that waited for the server's UDP key, now due to be checked.
+SLowToLowFacts AwaitingTheServerKey()
+{
+	SLowToLowFacts facts;
+	facts.natCallbackAwaitsServerKey = true;
+	facts.serverKeyCheckDue = true;
+	return facts;
+}
+} // namespace
+
+// While the key is still missing, the tick goes on to the other steps.
+TEST(LowToLowContactPlan, AStillMissingServerKeyLetsTheTickGoOn)
+{
+	SLowToLowFacts facts = AwaitingTheServerKey();
+	facts.holePunchAllowed = true;
+	SFakeSends sends;
+	sends.natCallbackAwaitsServerKey = true;
+	sends.sent = { ELowToLowTry::ServerHolePunch };
+	const SLowToLowPlan plan = PlanLowToLowRetry(facts, std::ref(sends));
+	ASSERT_EQUALS(1u, plan.steps);
+	ASSERT_TRUE(plan.step == EContactRouteReport::ServerHolePunch);
+	ASSERT_TRUE(plan.holePunchSent);
+}
+
+// A round asks the source's own server first, then ours to punch, then ours for the NAT callback,
+// then the Kad steps.
+TEST(LowToLowContactPlan, ARoundTriesItsFirstStepInOrder)
+{
+	SLowToLowFacts facts;
+	SFakeSends sends;
+	sends.sent = { ELowToLowTry::DirectNatT };
+	SLowToLowPlan plan = PlanLowToLowRound(facts, std::ref(sends));
+	ASSERT_TRUE(plan.step == EContactRouteReport::DirectNatT);
+	const std::vector<ELowToLowTry> order{ ELowToLowTry::ForeignNatCallback,
+		ELowToLowTry::NatCallback,
+		ELowToLowTry::KadBuddyRendezvous,
+		ELowToLowTry::DirectNatT };
+	ASSERT_TRUE(sends.tried == order);
+
+	// A request the pacer held back is the round's step: the retry sends it.
+	sends = SFakeSends();
+	sends.natCallbackHeldBack = true;
+	plan = PlanLowToLowRound(facts, std::ref(sends));
+	ASSERT_TRUE(plan.step == EContactRouteReport::NatCallback);
+	ASSERT_EQUALS(2u, sends.tried.size());
+}
+
+// With the punch allowed, a punch the request limits hold back ends the round's first step.
+TEST(LowToLowContactPlan, AHeldBackPunchIsTheRoundsOnlyTry)
+{
+	SLowToLowFacts facts;
+	facts.holePunchAllowed = true;
+	SFakeSends sends;
+	sends.sent = { ELowToLowTry::NatCallback, ELowToLowTry::KadBuddyRendezvous };
+	const SLowToLowPlan plan = PlanLowToLowRound(facts, std::ref(sends));
+	ASSERT_EQUALS(0u, plan.steps);
+	const std::vector<ELowToLowTry> order{ ELowToLowTry::ForeignNatCallback,
+		ELowToLowTry::ServerHolePunch };
+	ASSERT_TRUE(sends.tried == order);
+}
+
+// A refused or unanswered punch moves to the NAT callback, also when that waits for the key.
+TEST(LowToLowContactPlan, AFailedPunchMovesToTheNatCallback)
+{
+	SLowToLowFacts facts;
+	facts.holePunchAllowed = true;
+	facts.holePunchSentThisRound = true;
+	facts.fallbackDue = true;
+	facts.lastStep = EContactRouteReport::ServerHolePunch;
+	SFakeSends sends;
+	sends.natCallbackAwaitsServerKey = true;
+	const SLowToLowPlan plan = PlanLowToLowRetry(facts, std::ref(sends));
+	ASSERT_TRUE(plan.fallbackRan);
+	ASSERT_TRUE(plan.fallbackRequested);
+	ASSERT_TRUE(plan.step == EContactRouteReport::NatCallback);
+}

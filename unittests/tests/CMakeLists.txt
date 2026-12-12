@@ -1586,6 +1586,9 @@ add_muleunit_test (ClientMatchPolicyTest)
 # The order a download source's contact routes are tried in, and moving on after a failure.
 add_muleunit_test (SourceRoutePolicyTest)
 
+# The steps of a LowID-to-LowID contact: the round's first step and the retry.
+add_muleunit_test (LowToLowContactPlanTest)
+
 # Which SSDP locations the UPnP control point uses for the port mapping actions.
 add_muleunit_test (UPnPLocationPolicyTest)
 
