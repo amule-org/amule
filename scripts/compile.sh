@@ -109,6 +109,14 @@ while true; do
 done
 
 cmake_configure () {
+	local TSAN=NO
+	if echo 'int main() { return 0; }' |
+		"${CXX:-c++}" -x c++ -fsanitize=thread -o /dev/null - > /dev/null 2>&1; then
+		TSAN=YES
+	else
+		echo "[ThreadSanitizer not available: UtpSocketTransportTsanTest skipped]"
+	fi
+
 	if [[ ${OPT_CLEAN} == 1 ]]; then
 		rm -rf build
 		die 21 "Error trying to remove the build folder"
@@ -129,6 +137,7 @@ cmake_configure () {
 		-DBUILD_MONOLITHIC=YES \
 		-DBUILD_REMOTEGUI=YES \
 		-DBUILD_TESTING=YES \
+		-DENABLE_TSAN_TESTS=${TSAN} \
 		-DENABLE_NLS=YES \
 		-DENABLE_UPNP=YES \
 		-DENABLE_IP2COUNTRY=YES \
