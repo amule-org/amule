@@ -476,6 +476,18 @@ _rescan "$R/Thumbs.db"
 _assert_status 400 "an excluded folder is still refused: nothing shares it"
 _expect_no_reload "a rescan of a new folder"
 
+# A path that leaves the share through "..": the text of it starts inside R, the folder it lands
+# on is not shared and nothing in it may become so.
+_mkfile "$SCRATCH_DIR/rescan/out/inner" OUT 1
+_rescan "$R/new1/../../out"
+_assert_status 400 "a path that leaves the recursive share through .. -> 400"
+_expect_left_alone OUT 1 0 "and nothing in the folder it lands on is shared"
+_rescan "$R/../out"
+_assert_status 400 "so does one that starts with .. -> 400"
+sleep 3 # a small file is hashed within moments, were it read
+_expect_left_alone OUT 1 0 "and nothing in it is shared either"
+_expect_no_reload "rescans of a path that leaves the share"
+
 # A subfolder that left: its own path is skipped and keeps its files, the root gives it up.
 mv "$R/sub" "$SCRATCH_DIR/rescan/sub-away"
 _rescan "$R/sub"
@@ -492,5 +504,19 @@ _assert_status 202 "POST /shared_reload for R again -> 202"
 _expect_has RSUB 2 0 "a rescan of the root stops sharing the subfolder that left"
 mv "$SCRATCH_DIR/rescan/sub-away" "$R/sub"
 _expect_no_reload "rescans of a folder that left"
+
+# A recursive root inside a folder the outer root's filter excludes: a full reload shares it, so
+# a rescan of the outer root must not give it up.
+RESCAN_ROOTS+=("$R/Thumbs.db")
+_curl -X POST -H "$(_auth)" -H "Content-Type: application/json" \
+	-d "$(jq -nc --arg p "$R/Thumbs.db" '{path: $p, recursive: true}')" "$API/share_directories"
+_assert_status 200 "POST /share_directories (a recursive root inside an excluded folder) -> 200"
+_expect_has EXC 1 1 "the file of that root is shared"
+RELOADS=$(_reloads)
+_rescan "$R"
+_assert_status 202 "POST /shared_reload for the outer root -> 202"
+sleep 3
+_expect_left_alone EXC 1 1 "a rescan of the outer root keeps sharing the nested root"
+_expect_no_reload "a rescan of a root with a nested root"
 
 _summary
