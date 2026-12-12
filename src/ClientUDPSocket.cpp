@@ -2147,6 +2147,12 @@ void CClientUDPSocket::HandleNatTFailure(const uint8_t *payload, size_t length, 
 	} else {
 		++theApp->clientlist->GetBuddyStats().own.requestedRendezvous.failed;
 	}
+	// The source's step is over: its next step need not wait out the rest of the window.
+	const EContactRouteReport step =
+		target.direct ? EContactRouteReport::DirectNatT : EContactRouteReport::KadBuddy;
+	for (const CClientRef &ref : theApp->clientlist->GetClientsByHash(CMD4Hash(target.hash.data()))) {
+		ref.GetClient()->KadStepRefused(step);
+	}
 }
 
 void CClientUDPSocket::HandleEndpointHint(uint32 ip, uint16 port, const uint8_t *data, size_t size)
