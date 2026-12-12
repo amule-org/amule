@@ -2882,6 +2882,11 @@ msgid "GET_UPDATE requires incremental detail."
 msgstr ""
 
 #: src/ExternalConn.cpp
+#, fuzzy
+msgid "Folder is not shared."
+msgstr "找到 %i 個已知的分享檔案"
+
+#: src/ExternalConn.cpp
 msgid "Invalid complete-file deletion target."
 msgstr "指定要刪除的已完成檔案無效。"
 

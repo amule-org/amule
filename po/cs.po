@@ -2903,6 +2903,11 @@ msgid "GET_UPDATE requires incremental detail."
 msgstr ""
 
 #: src/ExternalConn.cpp
+#, fuzzy
+msgid "Folder is not shared."
+msgstr "Nalezen %i známý sdílený soubor"
+
+#: src/ExternalConn.cpp
 msgid "Invalid complete-file deletion target."
 msgstr "Neplatný cíl smazání kompletních souborů."
 

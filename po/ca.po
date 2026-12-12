@@ -2892,6 +2892,11 @@ msgid "GET_UPDATE requires incremental detail."
 msgstr ""
 
 #: src/ExternalConn.cpp
+#, fuzzy
+msgid "Folder is not shared."
+msgstr "S'ha trobat %i fitxer compartit"
+
+#: src/ExternalConn.cpp
 msgid "Invalid complete-file deletion target."
 msgstr "Destinació no vàlida per a l'esborrat d'un fitxer complet."
 

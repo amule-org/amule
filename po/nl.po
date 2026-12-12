@@ -2893,6 +2893,11 @@ msgid "GET_UPDATE requires incremental detail."
 msgstr ""
 
 #: src/ExternalConn.cpp
+#, fuzzy
+msgid "Folder is not shared."
+msgstr "%i bekend gedeeld bestand gevonden"
+
+#: src/ExternalConn.cpp
 msgid "Invalid complete-file deletion target."
 msgstr "Ongeldig verwijderdoel voor volledige bestanden."
 

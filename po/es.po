@@ -2900,6 +2900,11 @@ msgid "GET_UPDATE requires incremental detail."
 msgstr ""
 
 #: src/ExternalConn.cpp
+#, fuzzy
+msgid "Folder is not shared."
+msgstr "Encontrado %i archivo compartido"
+
+#: src/ExternalConn.cpp
 msgid "Invalid complete-file deletion target."
 msgstr "Destino no válido para el borrado del archivo completo."
 

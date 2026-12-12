@@ -2935,6 +2935,11 @@ msgstr ""
 
 #: src/ExternalConn.cpp
 #, fuzzy
+msgid "Folder is not shared."
+msgstr "Znaleziono %i znany udostępniony plik"
+
+#: src/ExternalConn.cpp
+#, fuzzy
 msgid "Invalid complete-file deletion target."
 msgstr "Nieprawidłowa nazwa pliku."
 

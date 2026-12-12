@@ -2912,6 +2912,11 @@ msgstr ""
 
 #: src/ExternalConn.cpp
 #, fuzzy
+msgid "Folder is not shared."
+msgstr "Bilinen %i adet paylaşılmış dosya bulundu"
+
+#: src/ExternalConn.cpp
+#, fuzzy
 msgid "Invalid complete-file deletion target."
 msgstr "Geçersiz dosya adı."
 

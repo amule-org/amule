@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-12 09:02+0000\n"
+"PO-Revision-Date: 2026-12-12 17:09+0000\n"
 "Last-Translator: Hosted Weblate user 54392 <hamburger2048@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/projects/amule/amule-application/zh_Hans/>\n"
 "Language: zh_CN\n"
@@ -1283,15 +1283,15 @@ msgstr "重新连接无法开始；即将重试。"
 #: src/amule-remote-gui.cpp
 #, c-format
 msgid "The core is preparing the file list (%s)"
-msgstr ""
+msgstr "核心正在准备文件列表（%s）"
 
 #. TRANSLATORS:
 #. The list of downloads and shared files arriving from aMule. The two %s are sizes,
 #. such as "1.20 MiB" and "6.61 MiB".
 #: src/amule-remote-gui.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Receiving the file list (%s of %s)"
-msgstr "正加载临时文件 （第 %u 个，共 %u 个）"
+msgstr "正在接收文件列表（%s ，共 %s ）"
 
 #: src/amule-remote-gui.cpp
 msgid "Ready"
@@ -2885,11 +2885,16 @@ msgstr "版本检查在此 daemon 上不可用。"
 
 #: src/ExternalConn.cpp
 msgid "Use GET_UPDATE for incremental detail."
-msgstr ""
+msgstr "渐进式详情使用 GET_UPDATE。"
 
 #: src/ExternalConn.cpp
 msgid "GET_UPDATE requires incremental detail."
-msgstr ""
+msgstr "GET_UPDATE 要求渐进式详情。"
+
+#: src/ExternalConn.cpp
+#, fuzzy
+msgid "Folder is not shared."
+msgstr "发现 %i 个已知共享文件"
 
 #: src/ExternalConn.cpp
 msgid "Invalid complete-file deletion target."

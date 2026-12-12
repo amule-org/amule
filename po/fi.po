@@ -2929,6 +2929,11 @@ msgstr ""
 
 #: src/ExternalConn.cpp
 #, fuzzy
+msgid "Folder is not shared."
+msgstr "Löydetty %i tunnettu jaettu tiedosto"
+
+#: src/ExternalConn.cpp
+#, fuzzy
 msgid "Invalid complete-file deletion target."
 msgstr "Epäkelpo tiedostonimi."
 

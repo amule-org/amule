@@ -2893,6 +2893,11 @@ msgstr ""
 
 #: src/ExternalConn.cpp
 #, fuzzy
+msgid "Folder is not shared."
+msgstr "%iটি পরিচিত শেয়ার করা ফাইল পাওয়া গেছে"
+
+#: src/ExternalConn.cpp
+#, fuzzy
 msgid "Invalid complete-file deletion target."
 msgstr "অবৈধ ফাইলের নাম।"
 
