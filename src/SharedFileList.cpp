@@ -1674,47 +1674,6 @@ size_t CSharedFileList::RemoveFilesInDirectory(const CPath &directory)
 	return victims.size();
 }
 
-void CSharedFileList::RescanFilesInDirectory(const CPath &directory)
-{
-	// A folder that is not there, an unmounted disk for one, keeps what it had, which is what a
-	// full walk's "not found, skipping" leaves to chance.
-	if (!directory.DirExists()) {
-		AddLogLineNS(
-			CFormat(_("Shared directory not found, skipping: %s")) % directory.GetPrintable());
-		return;
-	}
-
-	// The files shared from this folder alone, by their full paths: the checks below can detach
-	// a file, so no pointer is kept.
-	const wxString sep(wxFileName::GetPathSeparator());
-	const wxString prefix =
-		NormalizePathKey(StripSeparators(directory.GetRaw(), wxString::trailing)) + sep;
-	std::vector<wxString> paths;
-	{
-		wxMutexLocker lock(list_mut);
-		for (const auto &entry : m_pathIndex) {
-			if (entry.first.StartsWith(prefix) &&
-				entry.first.find(sep, prefix.length()) == wxString::npos &&
-				!entry.second->IsPartFile()) {
-				paths.push_back(entry.second->GetFilePath()
-							.JoinPaths(entry.second->GetFileName())
-							.GetRaw());
-			}
-		}
-	}
-	for (const wxString &path : paths) {
-		if (CPath::GetModificationTime(CPath(path)) == (time_t)-1) {
-			NotifyPathRemoved(path);
-		} else {
-			// Hashed again when its size or date moved, nothing otherwise.
-			NotifyPathModified(path);
-		}
-	}
-
-	// What is new in it; what is shared already is left as it is.
-	AddFilesInDirectory(directory);
-}
-
 void CSharedFileList::Reload()
 {
 	Reload(nullptr);
@@ -2173,10 +2132,96 @@ void CSharedFileList::AddFilesInDirectory(const CPath &directory)
 	}
 }
 
+void CSharedFileList::RescanFilesInDirectories(const std::vector<CPath> &directories)
+{
+	// The files shared from each folder alone, by their full paths, found in one pass over the
+	// index: a pass per folder costs a walk over every shared file for each of them, which made
+	// the rescan of a big root slower than a full reload. The checks below can detach a file, so
+	// no pointer is kept.
+	const wxString sep(wxFileName::GetPathSeparator());
+	const auto folderKey = [](const CPath &directory) {
+		return NormalizePathKey(StripSeparators(directory.GetRaw(), wxString::trailing));
+	};
+	std::unordered_map<wxString, std::vector<wxString>> filesByFolder;
+	for (const CPath &directory : directories) {
+		filesByFolder[folderKey(directory)];
+	}
+	{
+		wxMutexLocker lock(list_mut);
+		for (const auto &entry : m_pathIndex) {
+			const size_t cut = entry.first.rfind(sep);
+			if (cut == wxString::npos || entry.second->IsPartFile()) {
+				continue;
+			}
+			const auto folder = filesByFolder.find(entry.first.substr(0, cut));
+			if (folder != filesByFolder.end()) {
+				folder->second.push_back(entry.second->GetFilePath()
+								 .JoinPaths(entry.second->GetFileName())
+								 .GetRaw());
+			}
+		}
+	}
+
+#ifdef AMULE_DAEMON
+	size_t checked = 0;
+#endif
+	for (const CPath &directory : directories) {
+#ifdef AMULE_DAEMON
+		// Hundreds of folders can be asked for at once, and one without files never reaches the
+		// yield inside AddFilesInDirectory().
+		if (!KeepDaemonAnswering(checked)) {
+			return;
+		}
+#endif
+		// A folder that is not there, an unmounted disk for one, keeps what it had, which is
+		// what a full walk's "not found, skipping" leaves to chance.
+		if (!directory.DirExists()) {
+			AddLogLineNS(CFormat(_("Shared directory not found, skipping: %s")) %
+				     directory.GetPrintable());
+			continue;
+		}
+
+		for (const wxString &path : filesByFolder[folderKey(directory)]) {
+#ifdef AMULE_DAEMON
+			if (++checked % 64 == 0 && !KeepDaemonAnswering(checked)) {
+				return;
+			}
+#endif
+			time_t date;
+			sint64 size;
+			if (!CPath(path).GetFileStat(date, size)) {
+				NotifyPathRemoved(path);
+				continue;
+			}
+			// Hashed again when its size or date moved, nothing otherwise.
+			CKnownFile *file = nullptr;
+			{
+				wxMutexLocker lock(list_mut);
+				const auto it = m_pathIndex.find(NormalizePathKey(path));
+				if (it != m_pathIndex.end()) {
+					file = it->second;
+				}
+			}
+			if (file && (date != file->GetLastChangeDatetime() ||
+					    size != static_cast<sint64>(file->GetFileSize()))) {
+				AddDebugLogLineN(logKnownFiles,
+					CFormat("Content changed on '%s' (size/mtime delta), re-hashing") %
+						path);
+				RemoveFile(file);
+				NotifyPathAdded(path);
+			}
+		}
+
+		// What is new in it; what is shared already is left as it is.
+		AddFilesInDirectory(directory);
+	}
+}
+
 void CSharedFileList::ApplyFolderUpdates()
 {
 	std::vector<FolderUpdate> updates;
 	updates.swap(m_folderUpdates);
+	m_applyingFolderUpdates = true;
 	AddDebugLogLineN(logKnownFiles,
 		CFormat("Updating the shared files for %u changed folder(s), no full reload") %
 			static_cast<unsigned>(updates.size()));
@@ -2224,22 +2269,28 @@ void CSharedFileList::ApplyFolderUpdates()
 	}
 
 	seen.clear();
+	std::vector<CPath> rescans;
 	for (const FolderUpdate &update : updates) {
 		if (update.rescan.IsEmpty()) {
 			continue;
 		}
 		const CPath dir(update.rescan);
-		if (!seen.insert(dir.GetDirKey()).second || !IsShared(dir)) {
-			continue;
+		if (seen.insert(dir.GetDirKey()).second && IsShared(dir)) {
+			rescans.push_back(dir);
 		}
-		AddDebugLogLineN(logKnownFiles, CFormat("Looking again at the files in %s") % dir);
-		RescanFilesInDirectory(dir);
+	}
+	if (!rescans.empty()) {
+		AddDebugLogLineN(logKnownFiles,
+			CFormat("Looking again at the files in %u folder(s)") %
+				static_cast<unsigned>(rescans.size()));
+		RescanFilesInDirectories(rescans);
 	}
 
 	// As at the end of a full reload: what the watcher watches follows the folders.
 	if (m_dirWatcher) {
 		m_dirWatcher->Refresh();
 	}
+	m_applyingFolderUpdates = false;
 }
 
 void CSharedFileList::Process()
@@ -2248,13 +2299,13 @@ void CSharedFileList::Process()
 	// dropped-events fallback) run here rather than inline in the caller. The `reloading`
 	// check means a request that arrives mid-walk stays pending and runs on a later tick
 	// instead of re-entering.
-	if (m_reloadLatch.ShouldStartFromTick(reloading)) {
+	if (m_reloadLatch.ShouldStartFromTick(reloading || m_applyingFolderUpdates)) {
 #ifdef AMULE_DAEMON
 		Reload(KeepDaemonAnswering);
 #else
 		Reload();
 #endif
-	} else if (!reloading && !m_folderUpdates.empty()) {
+	} else if (!reloading && !m_applyingFolderUpdates && !m_folderUpdates.empty()) {
 		// Changed category folders, applied on their own. A full reload above takes them with
 		// it.
 		ApplyFolderUpdates();

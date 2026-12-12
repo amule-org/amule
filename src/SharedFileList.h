@@ -407,9 +407,12 @@ private:
 	void AddFilesInDirectory(const CPath &directory);
 	//! Stops sharing the files directly in `directory`, not those of its subfolders.
 	size_t RemoveFilesInDirectory(const CPath &directory);
-	//! Looks again at the files directly in `directory`, not those of its subfolders. Core event
-	//! thread only.
-	void RescanFilesInDirectory(const CPath &directory);
+	//! Looks again at the files directly in each of `directories`, not those of their subfolders.
+	//! Core event thread only.
+	void RescanFilesInDirectories(const std::vector<CPath> &directories);
+	//! True while ApplyFolderUpdates() runs: the daemon answers its clients meanwhile, and a full
+	//! reload must not start from a tick in the middle of it.
+	bool m_applyingFolderUpdates = false;
 	//! Forgets what IsShared() and the public folder names derived from the shared folders.
 	void ClearSharedDirCaches();
 
