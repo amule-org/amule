@@ -2937,14 +2937,40 @@ bool CPreferences::RescanRecursiveFolder(const CPath &dir,
 	for (const CPath &folder : found) {
 		foundKeys.insert(folder.GetDirKey());
 	}
-	std::set<wxString> explicitKeys;
-	for (const CPath &folder : shareddir_explicit_list) {
-		explicitKeys.insert(folder.GetDirKey());
-	}
 	const wxString dirKey = dir.GetDirKey();
 	wxString belowKey = dirKey;
 	if (!belowKey.EndsWith(wxFileName::GetPathSeparator())) {
 		belowKey += wxFileName::GetPathSeparator();
+	}
+	// A recursive root below dir shares what the filter of dir's walk leaves out, as a full
+	// reload sees it: one inside an excluded folder was not reached, so it is expanded here.
+	const PathList nestedRoots = shareddir_recursive_list;
+	for (const CPath &nested : nestedRoots) {
+		if (!nested.GetDirKey().StartsWith(belowKey) || foundKeys.count(nested.GetDirKey()) != 0) {
+			continue;
+		}
+		PathList expansion;
+		ShareExclude::ExpandRecursiveRoot(
+			s_ShareExcludeFilter,
+			nested,
+			expansion,
+			names,
+			0,
+			truncated,
+			[](const CPath &excluded) {
+				AddDebugLogLineN(logKnownFiles,
+					CFormat("Excluded from shares by filter: %s") % excluded);
+			},
+			onDirectory);
+		for (const CPath &folder : expansion) {
+			if (foundKeys.insert(folder.GetDirKey()).second) {
+				found.push_back(folder);
+			}
+		}
+	}
+	std::set<wxString> explicitKeys;
+	for (const CPath &folder : shareddir_explicit_list) {
+		explicitKeys.insert(folder.GetDirKey());
 	}
 	PathList kept;
 	std::set<wxString> keptKeys;

@@ -10272,7 +10272,8 @@ CHttpServer::Response CApiDispatcher::HandleSharedReload(const CHttpServer::Requ
 	//
 	// An optional `{"path": "<folder>"}` narrows it to that shared folder and the shared
 	// folders below it. A path with no shared folder at or below it is refused, so a typo is not read
-	// as a reload that happened.
+	// as a reload that happened. Under a recursive share any path inside it is accepted, as the
+	// folder may be new: a typo there is answered 202 and only logged as "not found, skipping".
 	if (!req.body.empty()) {
 		picojson::value root;
 		std::string parse_err;

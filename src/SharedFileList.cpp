@@ -27,6 +27,7 @@
 #include "SharedDirWatcher.h"
 
 #include "CompletedFileDeletion.h"
+#include <algorithm>
 #include <map>
 #include <unordered_set>
 
@@ -1612,8 +1613,14 @@ size_t CSharedFileList::RequestFolderRescan(const CPath &root)
 	}
 	// Under a recursive share the tree below the folder is read again, so the folder is asked for
 	// as it is, even when the last full reload did not know it. Without a trailing separator:
-	// the walk joins the names of its subfolders to it.
-	if (theApp->glob_prefs->IsRecursiveAncestor(root)) {
+	// the walk joins the names of its subfolders to it. IsRecursiveAncestor() compares the text
+	// of the path, so a ".." or a symlink could still lead out of the share: the path has to be
+	// inside a root once those are resolved, as the share endpoints require.
+	const auto &recursiveRoots = theApp->glob_prefs->shareddir_recursive_list;
+	if (theApp->glob_prefs->IsRecursiveAncestor(root) &&
+		std::any_of(recursiveRoots.begin(), recursiveRoots.end(), [&](const CPath &r) {
+			return root.IsContainedIn(r);
+		})) {
 		folders.assign(1, StripSeparators(root.GetRaw(), wxString::trailing));
 	}
 	if (folders.empty()) {
