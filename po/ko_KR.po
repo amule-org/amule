@@ -1270,6 +1270,22 @@ msgstr "재연결 시도 %d: %s:%d에 연결 중"
 msgid "Reconnect could not start; retrying shortly."
 msgstr "재연결을 시작할 수 없습니다. 잠시 후 다시 시도합니다."
 
+#. TRANSLATORS:
+#. Shown while amulegui waits for aMule's list of downloads and shared files. %s is
+#. the time waited so far, such as "42 secs".
+#: src/amule-remote-gui.cpp
+#, c-format
+msgid "The core is preparing the file list (%s)"
+msgstr ""
+
+#. TRANSLATORS:
+#. The list of downloads and shared files arriving from aMule. The two %s are sizes,
+#. such as "1.20 MiB" and "6.61 MiB".
+#: src/amule-remote-gui.cpp
+#, fuzzy, c-format
+msgid "Receiving the file list (%s of %s)"
+msgstr "server.met 파일을 읽음: %s"
+
 #: src/amule-remote-gui.cpp
 msgid "Ready"
 msgstr "준비됨"
@@ -2408,7 +2424,7 @@ msgid "Auto"
 msgstr "자동"
 
 #: src/DownloadListCtrl.cpp src/FriendListCtrl.cpp src/muuli_wdr.cpp
-#: src/ServerListCtrl.cpp src/TransferWnd.cpp
+#: src/ServerListCtrl.cpp src/SplashScreen.cpp src/TransferWnd.cpp
 #: src/utils/wxCas/src/wxcasprefs.cpp
 msgid "Cancel"
 msgstr "취소"
