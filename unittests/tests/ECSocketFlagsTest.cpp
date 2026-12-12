@@ -250,6 +250,22 @@ TEST(ECSocketFlags, PartialPacketCountsAsInput)
 	ASSERT_EQUALS(1u, socket.received);
 }
 
+// amulegui's splash shows a large reply's progress from these.
+TEST(ECSocketFlags, RxPacketProgressFollowsTheBody)
+{
+	CInputProbe socket;
+	ASSERT_EQUALS(0u, socket.GetRxPacketSize());
+	socket.AppendPartialPacket();
+	socket.OnInput();
+	ASSERT_EQUALS(3u, socket.GetRxPacketSize());
+	ASSERT_EQUALS(1u, socket.GetRxPacketReceived());
+	socket.AppendRestOfPacket();
+	socket.OnInput();
+	ASSERT_EQUALS(1u, socket.received);
+	ASSERT_EQUALS(0u, socket.GetRxPacketSize());
+	ASSERT_EQUALS(0u, socket.GetRxPacketReceived());
+}
+
 TEST(ECSocketFlags, InvalidFlagsStopTheBufferedBatch)
 {
 	CInputProbe socket;

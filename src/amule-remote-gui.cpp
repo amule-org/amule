@@ -52,6 +52,7 @@
 #include "CamuleArtProvider.h"      // Needed for wxArtProvider::Push() in OnInit
 #include "amuleDlg.h"               // Needed for CamuleDlg
 #include "PrefsUnifiedDlg.h"        // Needed for the shared-dirs editor refresh hook
+#include "SplashScreen.h"           // Needed for CSplashScreen
 
 #include <wx/sizer.h>    // CReconnectDialog layout (issue #444)
 #include <wx/stattext.h> // CReconnectDialog status label
@@ -186,6 +187,14 @@ private:
 	wxString m_target;
 };
 
+namespace
+{
+// A first file list quicker than this never gets the splash: the splash stays up at least
+// 1.5 s, so it would only flash.
+constexpr int kSplashDelayMs = 1000;
+constexpr int kSplashUpdateMs = 250;
+} // namespace
+
 wxBEGIN_EVENT_TABLE(CamuleRemoteGuiApp, wxApp)
 	// macOS Dock right-click -> Quit ends the session without going through
 	// the red-X / Cmd+Q paths; catch it so ShutDown + OnExit cleanup still runs.
@@ -198,6 +207,7 @@ wxBEGIN_EVENT_TABLE(CamuleRemoteGuiApp, wxApp)
 	EVT_TIMER(ID_REMOTE_CONNECT_TIMEOUT_TIMER, CamuleRemoteGuiApp::OnConnectTimeout)
 	// Spacing between reconnect attempts after a post-startup loss (#444)
 	EVT_TIMER(ID_REMOTE_RECONNECT_TIMER, CamuleRemoteGuiApp::OnReconnectTimer)
+	EVT_TIMER(ID_REMOTE_SPLASH_TIMER, CamuleRemoteGuiApp::OnSplashTimer)
 
 	EVT_CUSTOM(wxEVT_EC_CONNECTION, -1, CamuleRemoteGuiApp::OnECConnection)
 	EVT_CUSTOM(wxEVT_EC_INIT_DONE, -1, CamuleRemoteGuiApp::OnECInitDone)
@@ -499,6 +509,14 @@ void CamuleRemoteGuiApp::ShutDown(wxCloseEvent &WXUNUSED(evt))
 
 	delete connect_timeout_timer;
 	connect_timeout_timer = NULL;
+
+	m_mainWindowPending = false;
+	delete m_splashTimer;
+	m_splashTimer = nullptr;
+	if (m_splash) {
+		m_splash->Destroy();
+		m_splash = nullptr;
+	}
 
 	m_AsioService->Stop();
 	delete m_AsioService;
@@ -829,6 +847,9 @@ void CamuleRemoteGuiApp::BeginReconnect()
 	if (m_reconnecting) {
 		return;
 	}
+	// Lost before the first file list came in. The reconnect dialog needs a window to explain,
+	// and the splash would only go on saying "waiting".
+	RevealMainWindow();
 	// ECIDs can be reused by a restarted daemon. Retire selections held by open dialogs.
 	if (downloadqueue) {
 		downloadqueue->InvalidateCommands();
@@ -1182,7 +1203,7 @@ void CamuleRemoteGuiApp::Startup()
 	// have worked equally well.
 	SanitiseTrayPreferences();
 
-	// Create main dialog
+	// Create main dialog. It stays hidden until RevealMainWindow().
 	InitGui(m_geometryEnabled, m_geometryString);
 
 	// Needs the dialog to exist, so it cannot happen with the rest of the
@@ -1192,6 +1213,10 @@ void CamuleRemoteGuiApp::Startup()
 	// Forward wxLog events to CLogger
 	wxLog::SetActiveTarget(new CLoggerTarget);
 	knownfiles->DoRequery(EC_OP_GET_UPDATE, EC_TAG_KNOWNFILE);
+	m_startupAt = GetTickCount64();
+	m_splashTimer = new wxTimer(this, ID_REMOTE_SPLASH_TIMER);
+	m_splashTimer->StartOnce(kSplashDelayMs);
+	m_mainWindowPending = true;
 
 	// Start the Poll Timer
 	ResetStatsTreePoll();
@@ -1206,6 +1231,59 @@ void CamuleRemoteGuiApp::Startup()
 
 	// amulegui does no local GeoIP resolution: the daemon resolves country codes
 	// and sends them over EC, and amulegui only renders the flags.
+}
+
+void CamuleRemoteGuiApp::OnSplashTimer(wxTimerEvent &)
+{
+	if (!m_mainWindowPending) {
+		return;
+	}
+	if (!m_splash) {
+		m_splash = new CSplashScreen(nullptr, CSplashScreen::Phase::RemoteStartup);
+		// From a clean stack: Quit() destroys the splash that is calling this.
+		m_splash->SetCancelHandler([this] { CallAfter(&CamuleRemoteGuiApp::Quit); });
+		// For its taskbar button.
+		m_splash->SetTitle(m_FrameTitle);
+		m_splash->Show();
+		m_splashTimer->Start(kSplashUpdateMs);
+	}
+
+	// The first update is the next reply due: anything asked after it is answered after it.
+	const uint32 size = m_connect->GetRxPacketSize();
+	if (size == 0) {
+		// The core builds the whole list before it sends a byte, so there is no progress to
+		// show, only that the wait is still going.
+		const uint32 waited = static_cast<uint32>((GetTickCount64() - m_startupAt) / 1000);
+		/* TRANSLATORS:
+		   Shown while amulegui waits for aMule's list of downloads and shared files. %s is
+		   the time waited so far, such as "42 secs". */
+		const wxString format = _("The core is preparing the file list (%s)");
+		m_splash->SetProgress(CFormat(format) % CastSecondsToHM(waited), -1);
+		return;
+	}
+	const uint32 received = m_connect->GetRxPacketReceived();
+	/* TRANSLATORS:
+	   The list of downloads and shared files arriving from aMule. The two %s are sizes,
+	   such as "1.20 MiB" and "6.61 MiB". */
+	const wxString status = CFormat(_("Receiving the file list (%s of %s)")) % CastItoXBytes(received) %
+				CastItoXBytes(size);
+	m_splash->SetProgress(status, static_cast<int>(static_cast<uint64>(received) * 100 / size));
+}
+
+void CamuleRemoteGuiApp::RevealMainWindow(bool userAsked)
+{
+	if (!m_mainWindowPending) {
+		return;
+	}
+	m_mainWindowPending = false;
+	m_splashTimer->Stop();
+	if (amuledlg) {
+		amuledlg->ShowStartupWindow(!userAsked);
+	}
+	if (m_splash) {
+		m_splash->Finish();
+		m_splash = nullptr;
+	}
 }
 
 int CamuleRemoteGuiApp::ShowAlert(wxString msg, wxString title, int flags)
@@ -3126,6 +3204,7 @@ void CKnownFilesRem::ProcessUpdate(const CECTag *reply, CECPacket *, int)
 			theApp->amuledlg->m_transferwnd->downloadlistctrl->ShowFileList();
 		}
 		m_initialUpdate = false;
+		theApp->RevealMainWindow();
 	} else if (partial_update && !m_reconnectReconcile) {
 		// Normal partial-update poll: apply explicit removals from `EC_TAG_FILE_REMOVED`
 		// markers. One linear pass over the live list, only when there is actually

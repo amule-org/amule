@@ -25,6 +25,8 @@
 #ifndef SPLASHSCREEN_H
 #define SPLASHSCREEN_H
 
+#include <functional>  // Needed for the cancel handler
+#include <utility>     // Needed for std::move
 #include <wx/bitmap.h> // Needed for the pre-rendered backdrop member
 #include <wx/frame.h>
 #include <wx/timer.h>
@@ -37,6 +39,9 @@
 // no sign the application is alive, and under Flatpak long enough for xdg-desktop-portal's
 // background monitor to conclude the app has no window and kill it.
 //
+// amulegui has the same stretch for a different reason: the core builds the whole file list before
+// it sends a byte of it, and on a small box with a large share that takes minutes.
+//
 // Everything is drawn by hand rather than assembled from child controls: the background is a dark
 // gradient, and native widgets on top of it would follow the desktop theme instead, giving a light-
 // on-dark gauge on most systems.
@@ -46,7 +51,10 @@ public:
 	enum class Phase
 	{
 		Startup,
-		Shutdown
+		Shutdown,
+		// amulegui waiting for the core's first file list. Its event loop keeps running, so
+		// updates do not yield, and the wait is long enough to need a Cancel button.
+		RemoteStartup
 	};
 	// Startup creates it before the main window exists, so without a parent. Deliberately not
 	// wxSTAY_ON_TOP: a parentless stay-on-top frame sits at a desktop-global level, covering every
@@ -67,7 +75,13 @@ public:
 	// to paint it without waiting out the rate limit. It cannot be inferred from the text
 	// changing, since the per-item updates carry a running count and so change their text every
 	// time.
+	//
+	// A negative @a percent hides the bar, for a wait whose length is not known.
 	void SetProgress(const wxString &status, int percent, bool immediate = false);
+
+	// RemoteStartup only: what the Cancel button and closing the splash do. Finish()
+	// drops it, so a splash on its way out does nothing.
+	void SetCancelHandler(std::function<void()> handler) { m_onCancel = std::move(handler); }
 
 	// Close, honouring the minimum on-screen time: a fast startup would otherwise flash the
 	// splash for a few frames, which reads as a glitch.
@@ -85,8 +99,18 @@ private:
 	void OnPaint(wxPaintEvent &evt);
 	void OnCloseTimer(wxTimerEvent &evt);
 	// Hides rather than destroys. Startup owns the window: it keeps reporting progress through
-	// it and destroys it in Finish().
+	// it and destroys it in Finish(). RemoteStartup takes it as Cancel.
 	void OnClose(wxCloseEvent &evt);
+	void OnMouse(wxMouseEvent &evt);
+	void Cancel();
+
+	int BarTop() const;
+	// Empty outside RemoteStartup, and once Finish() has dropped the cancel handler.
+	wxRect CancelButtonRect() const;
+
+	std::function<void()> m_onCancel;
+	bool m_cancelHover = false;
+	bool m_cancelPressed = false;
 
 	// Runs down the remainder of the minimum display time when Finish() is
 	// called early, so that wait costs the main thread nothing.
