@@ -283,7 +283,7 @@ void CamuleAppCommon::ReleaseSingleInstance()
 }
 
 #ifdef AMULE_COVERAGE
-// GCC's gcov.h declares its one without C linkage.
+// Declared here: GCC's gcov.h declares __gcov_dump() without C linkage.
 #ifdef __clang__
 extern "C" int __llvm_profile_write_file();
 #else
