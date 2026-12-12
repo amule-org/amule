@@ -13,6 +13,10 @@
 #     again. That line is what tells the two routes apart: a full reload keeps the previous list
 #     shared while it walks, so the files nothing touched stay shared either way.
 #
+# The last section is the same kind of check for `POST /shared_reload {"path": ...}`, which looks
+# again at one shared folder, and at the tree below it under a recursive share, instead of
+# reading every share root.
+#
 # Needs a daemon on this host that allows /tmp as a remote folder (allowed-remote-dirs.dat), like
 # 18 and 31; without it the first category create is refused and the phase skips itself.
 
@@ -27,6 +31,8 @@ CAT_PREFIX="52-cat-$$-"
 PROBE=""
 SHARE_ROOT_ADDED=0
 SHARE_K_ADDED=0
+RESCAN_ROOTS=()
+WATCHER_WAS=""
 
 _auth() { printf 'Authorization: Bearer %s' "$ADMIN_TOKEN"; }
 
@@ -47,6 +53,15 @@ _cleanup() {
 		if [ "$SHARE_K_ADDED" = 1 ]; then
 			curl -s -o /dev/null --max-time 10 -X DELETE -H "$(_auth)" \
 				"$API/share_directories?path=$(jq -rn --arg p "$SCRATCH_DIR/k" '$p|@uri')"
+		fi
+		local root
+		for root in ${RESCAN_ROOTS[@]+"${RESCAN_ROOTS[@]}"}; do
+			curl -s -o /dev/null --max-time 10 -X DELETE -H "$(_auth)" \
+				"$API/share_directories?path=$(jq -rn --arg p "$root" '$p|@uri')"
+		done
+		if [ -n "$WATCHER_WAS" ]; then
+			curl -s -o /dev/null --max-time 10 -X PATCH -H "$(_auth)" -H "Content-Type: application/json" \
+				-d "{\"directories\": {\"rescan_on_startup\": $WATCHER_WAS}}" "$API/preferences"
 		fi
 	fi
 	[ -n "$PROBE" ] && rm -f "$PROBE"
@@ -138,6 +153,55 @@ _cat_move() {
 _cat_delete() {
 	_curl -X DELETE -H "$(_auth)" "$API/categories/$2"
 	_assert_status 204 "DELETE category $1"
+}
+
+# _mkfile DIR TAG N: the one file N of TAG, for the checks that name a file.
+_mkfile() {
+	mkdir -p "$1"
+	printf 'amuleapi 52 %s %s %s %s\n' "$2" "$3" "$$" "$RANDOM$RANDOM" >"$1/52-$2-$$-$3.bin"
+}
+
+# _has TAG N: whether the file made by `_mkfile DIR TAG N` is in the shared list.
+_has() { _shared_names | grep -qx "52-$1-$$-$2.bin"; }
+
+# _wait_has TAG N WANT: true once the file is shared (WANT 1) or is not (WANT 0), within 60 s.
+_wait_has() {
+	local i want=$3
+	for ((i = 0; i < 120; i++)); do
+		if _has "$1" "$2"; then [ "$want" = 1 ] && return 0; else [ "$want" = 0 ] && return 0; fi
+		sleep 0.5
+	done
+	return 1
+}
+
+_expect_has() {
+	if _wait_has "$1" "$2" "$3"; then
+		_pass "$4"
+	else
+		_fail "$4" "file $2 of $1 is $([ "$3" = 1 ] && echo 'not shared' || echo 'still shared')"
+	fi
+}
+
+# _expect_left_alone TAG N WANT LABEL: what a rescan was not asked to look at stays as it was.
+# Checked after the rescans that were, so one that wrongly reached it has had its chance.
+_expect_left_alone() {
+	if _has "$1" "$2"; then
+		[ "$3" = 1 ] && _pass "$4" || _fail "$4" "file $2 of $1 is shared"
+	else
+		[ "$3" = 0 ] && _pass "$4" || _fail "$4" "file $2 of $1 is no longer shared"
+	fi
+}
+
+# _rescan PATH: POST /shared_reload for one folder.
+_rescan() {
+	_curl -X POST -H "$(_auth)" -H "Content-Type: application/json" \
+		-d "$(jq -nc --arg p "$1" '{path: $p}')" "$API/shared_reload"
+}
+
+# _log_has TEXT: whether a line of /logs/amule has TEXT in it.
+_log_has() {
+	curl -s --max-time 30 -H "$(_auth)" "$API/logs/amule?tail=0" |
+		jq -e --arg t "$1" '[.lines[] | tostring | select(contains($t))] | length > 0' >/dev/null
 }
 
 _preflight
@@ -281,5 +345,152 @@ J_IDX=$(_cat_index J)
 _cat_move J "$J_IDX" "$DIR_L"
 _expect_shared COPYK 1 "once J's copy leaves, K's copy is shared"
 _expect_still COPYJ 0 "J's copy is not"
+
+# --- 6. One folder: POST /shared_reload with a path. ----------------------------------------
+# The daemon's own folder watcher would find most of these changes by itself, which would make
+# the checks meaningless, so it is turned off here (directories.rescan_on_startup) and put back
+# when the phase ends. R is a recursive share with a subfolder; R2 is a sibling whose name only
+# starts like R's; O is a share of its own.
+_curl -H "$(_auth)" "$API/preferences"
+WATCHER_WAS=$(printf '%s' "$CURL_BODY" | jq '.directories.rescan_on_startup')
+_curl -X PATCH -H "$(_auth)" -H "Content-Type: application/json" \
+	-d '{"directories": {"rescan_on_startup": false}}' "$API/preferences"
+_assert_status 200 "PATCH /preferences (folder watcher off) -> 200"
+
+_curl -X POST -H "Content-Type: application/json" -d '{"path": "/"}' "$API/shared_reload"
+_assert_status 401 "POST /shared_reload with a folder (no creds) -> 401"
+for bad in '[]' '"/tmp"' '{"path": 5}' '{"path": ""}' '{"path": null}'; do
+	_curl -X POST -H "$(_auth)" -H "Content-Type: application/json" -d "$bad" "$API/shared_reload"
+	_assert_status 400 "POST /shared_reload with $bad -> 400"
+done
+_assert_json_eq '.error.code' bad_request "a bad body is a bad_request"
+
+# A folder nothing shares is refused, not taken for a reload that happened.
+_rescan "$SCRATCH_DIR/not-shared"
+_assert_status 400 "a folder nothing shares -> 400"
+_assert_json_eq '.error.code' amuled_rejected "and the daemon says why"
+
+R="$SCRATCH_DIR/rescan/r"
+R2="$SCRATCH_DIR/rescan/r2"
+O="$SCRATCH_DIR/rescan/o"
+_mkfile "$R" R 1
+_mkfile "$R" R 2
+_mkfile "$R/sub" RSUB 1
+_mkfile "$R/sub" RSUB 2
+_mkfile "$R2" SIB 1
+_mkfile "$O" OTH 1
+for share in "$R:true" "$R2:false" "$O:false"; do
+	_curl -X POST -H "$(_auth)" -H "Content-Type: application/json" \
+		-d "$(jq -nc --arg p "${share%:*}" --argjson r "${share##*:}" '{path: $p, recursive: $r}')" "$API/share_directories"
+	_assert_status 200 "POST /share_directories (${share%:*}) -> 200"
+	RESCAN_ROOTS+=("${share%:*}")
+done
+_expect_has R 2 1 "R's files are shared"
+_expect_has RSUB 2 1 "its subfolder's files are shared"
+_expect_has SIB 1 1 "R2's file is shared"
+_expect_has OTH 1 1 "the other share's file is shared"
+# Adding a root runs a full reload of its own; the count starts again after it.
+RELOADS=$(_reloads)
+
+# A folder and what is below it.
+_mkfile "$R" R 3
+_mkfile "$R/sub" RSUB 3
+_mkfile "$R2" SIB 2
+_mkfile "$O" OTH 2
+rm -f "$R/52-R-$$-1.bin" "$R/sub/52-RSUB-$$-1.bin"
+_rescan "$R/"
+_assert_status 202 "POST /shared_reload for R (trailing separator) -> 202"
+_expect_has R 3 1 "R: a new file is shared"
+_expect_has R 1 0 "R: a deleted file stops being shared"
+_expect_has RSUB 3 1 "the subfolder is looked at too: a new file is shared"
+_expect_has RSUB 1 0 "and a deleted one stops being shared"
+_expect_left_alone SIB 2 0 "R2, which only starts like R, is not looked at"
+_expect_left_alone OTH 2 0 "the other share is not looked at"
+_expect_no_reload "a rescan of R"
+
+# A subfolder only.
+_mkfile "$R" R 4
+_mkfile "$R/sub" RSUB 4
+_rescan "$R/sub"
+_assert_status 202 "POST /shared_reload for the subfolder -> 202"
+_expect_has RSUB 4 1 "the subfolder's new file is shared"
+_expect_left_alone R 4 0 "the folder above it is not looked at"
+_expect_no_reload "a rescan of a subfolder"
+
+# A file whose content changed.
+SIZE_BEFORE=$(curl -s --max-time 30 -H "$(_auth)" "$API/shared?limit=1000000000" |
+	jq -r --arg n "52-OTH-$$-1.bin" '.shared[] | select(.name == $n) | .size_bytes')
+printf 'amuleapi 52 grown %s %s\n' "$$" "$RANDOM$RANDOM$RANDOM" >>"$O/52-OTH-$$-1.bin"
+_rescan "$O"
+_assert_status 202 "POST /shared_reload for the other share -> 202"
+SIZE_AFTER=$SIZE_BEFORE
+for _ in $(seq 1 120); do
+	SIZE_AFTER=$(curl -s --max-time 30 -H "$(_auth)" "$API/shared?limit=1000000000" |
+		jq -r --arg n "52-OTH-$$-1.bin" '.shared[] | select(.name == $n) | .size_bytes')
+	[ -n "$SIZE_AFTER" ] && [ "$SIZE_AFTER" != "$SIZE_BEFORE" ] && break
+	sleep 0.5
+done
+if [ -n "$SIZE_AFTER" ] && [ "$SIZE_AFTER" != "$SIZE_BEFORE" ]; then
+	_pass "a file that grew is hashed again and listed with its new size ($SIZE_BEFORE -> $SIZE_AFTER)"
+else
+	_fail "a changed file is read again" "size stayed $SIZE_BEFORE"
+fi
+_expect_has OTH 2 1 "and the file added to that share is shared"
+
+# A share that went away keeps its files: an unmounted disk looks like this, and a rescan is not
+# what should unshare it.
+mv "$R2" "$SCRATCH_DIR/rescan/r2-away"
+_rescan "$R2"
+_assert_status 202 "POST /shared_reload for a shared folder that is gone -> 202"
+sleep 3
+_expect_left_alone SIB 1 1 "its files stay shared"
+if _log_has "not found, skipping: $R2"; then
+	_pass "and the log says the folder was skipped"
+else
+	_fail "the log says the folder was skipped" "no \"not found, skipping: $R2\" line in /logs/amule"
+fi
+mv "$SCRATCH_DIR/rescan/r2-away" "$R2"
+_expect_no_reload "rescans of a folder that is gone and one that grew"
+
+# --- 7. A recursive share: the folders below it. --------------------------------------------
+# The rescan reads the tree again, as a full reload would, so a release that arrives as a new
+# folder is found from the root and from its own path, a folder that left stops being shared,
+# and a folder the exclude filter matches stays out. "Thumbs.db" is one of the default patterns.
+_mkfile "$R/new1/deep" NEW1 1
+_mkfile "$R/new2" NEW2 1
+_mkfile "$R/Thumbs.db" EXC 1
+_rescan "$R"
+_assert_status 202 "POST /shared_reload for R -> 202"
+_expect_has NEW1 1 1 "a new subfolder, and one below it, are shared from the root"
+_expect_has NEW2 1 1 "and so is another"
+_expect_left_alone EXC 1 0 "a folder the exclude filter matches stays out"
+_expect_no_reload "a rescan of a recursive root that has new subfolders"
+
+_mkfile "$R/new3" NEW3 1
+_mkfile "$R/new3/deeper" NEW3 2
+_rescan "$R/new3"
+_assert_status 202 "POST /shared_reload for a new folder of its own -> 202"
+_expect_has NEW3 1 1 "a folder no reload has seen is shared from its own path"
+_expect_has NEW3 2 1 "with the folder below it"
+_rescan "$R/Thumbs.db"
+_assert_status 400 "an excluded folder is still refused: nothing shares it"
+_expect_no_reload "a rescan of a new folder"
+
+# A subfolder that left: its own path is skipped and keeps its files, the root gives it up.
+mv "$R/sub" "$SCRATCH_DIR/rescan/sub-away"
+_rescan "$R/sub"
+_assert_status 202 "POST /shared_reload for a subfolder that is gone -> 202"
+sleep 3
+_expect_left_alone RSUB 2 1 "the path of a subfolder that is gone keeps its files"
+if _log_has "not found, skipping: $R/sub"; then
+	_pass "and the log says the folder was skipped"
+else
+	_fail "the log says the subfolder was skipped" "no \"not found, skipping: $R/sub\" line in /logs/amule"
+fi
+_rescan "$R"
+_assert_status 202 "POST /shared_reload for R again -> 202"
+_expect_has RSUB 2 0 "a rescan of the root stops sharing the subfolder that left"
+mv "$SCRATCH_DIR/rescan/sub-away" "$R/sub"
+_expect_no_reload "rescans of a folder that left"
 
 _summary

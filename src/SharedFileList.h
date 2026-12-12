@@ -105,10 +105,11 @@ public:
 
 	// Schedules a new look at `root` and at every shared folder below it, without a full
 	// reload: files that are gone stop being shared, files that changed are hashed again, new
-	// files are shared. Returns how many shared folders that is; 0 when none, and then nothing
-	// is scheduled. A folder that is not shared yet, or a new subfolder, is not covered: only
-	// a full reload reads the folder tree again. Falls back to a full reload as
-	// RequestFolderUpdate() does.
+	// files are shared. Under a recursive share the folder tree below `root` is read again too:
+	// a new subfolder is shared and one that is gone stops being shared, and `root` itself may
+	// be a folder that is new. Returns how many shared folders that is, or 1 for a folder of a
+	// recursive share; 0 when none, and then nothing is scheduled. Falls back to a full reload
+	// as RequestFolderUpdate() does.
 	//
 	// Same thread rule as RequestReload(): the core event loop only.
 	size_t RequestFolderRescan(const CPath &root);
@@ -405,6 +406,14 @@ private:
 	void ApplyFolderUpdates();
 	//! Starts sharing the files directly in `directory`. Core event thread only.
 	void AddFilesInDirectory(const CPath &directory);
+	//! The same for a caller that prepared the known-file index (CKnownFileList::PrepareIndex())
+	//! and starts the hashing of `hashTasks` itself, once the index is released.
+	void AddNewFilesInDirectory(const CPath &directory, TaskList &hashTasks);
+	//! Hands `hashTasks` to the scheduler and counts the new files they stand for.
+	void StartHashing(TaskList &hashTasks);
+	//! Hashes `file` again when its size or date on the disk, `size` and `date`, differ from
+	//! the ones known. True when it did.
+	bool RehashIfChanged(CKnownFile *file, const wxString &path, time_t date, sint64 size);
 	//! Stops sharing the files directly in `directory`, not those of its subfolders.
 	size_t RemoveFilesInDirectory(const CPath &directory);
 	//! Looks again at the files directly in each of `directories`, not those of their subfolders.

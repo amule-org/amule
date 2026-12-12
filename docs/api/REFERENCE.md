@@ -1829,7 +1829,7 @@ Returns `202 Accepted`. amuled schedules the re-walk and answers immediately, so
 
 Repeated calls coalesce: requesting a reload while one is already pending, or while a walk is in progress, results in a single further walk rather than one per call.
 
-**One folder.** The optional body `{ "path": "/home/user/media/series" }` limits the work to that folder and the shared folders below it, instead of every share root. Files that are gone stop being shared, files whose size or date changed are hashed again, and new files are shared; nothing is read outside those folders, and the log has no "Reloading shared files..." line. It looks at folders that are already shared. A folder that is not, or a subfolder that appeared since the last full reload, is not picked up: that takes a full reload (or [`POST /share_directories`](#post-apiv1share_directories) for a new root). If a full reload is running or due, it is left to that reload. A daemon that predates this option ignores the body and reloads everything.
+**One folder.** The optional body `{ "path": "/home/user/media/series" }` limits the work to that folder and the shared folders below it, instead of every share root. Files that are gone stop being shared, files whose size or date changed are hashed again, and new files are shared; nothing is read outside those folders, and the log has no "Reloading shared files..." line. Under a recursive share the folder tree below `path` is read again as well, as a full reload reads it: a new subfolder is shared, a subfolder that is gone stops being shared, and one that the exclude filter matches stays out. So `path` can be the share root, or a folder created since the last full reload, which is how a release that arrives as a new folder is picked up. Outside a recursive share it looks at folders that are already shared, and a folder that is not is refused (use [`POST /share_directories`](#post-apiv1share_directories) for a new root). A folder that is missing, an unmounted disk for one, keeps its files, and the log says it was skipped. If a full reload is due, it covers the request; if one is running, it may already be past the folder, so one more full reload is asked for. A daemon that predates this option ignores the body and reloads everything.
 
 ```sh
 curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
@@ -1844,7 +1844,7 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/
 
 The resulting changes also arrive as `shared_added` / `shared_removed` events on the `shared` SSE channel, which is the better signal if you only care about the delta.
 
-**Errors:** `400 bad_request` (a body that is not a JSON object, or a `path` that is not a non-empty string), `400 amuled_rejected` (no shared folder is `path` or below it), `503 ec_unavailable`.
+**Errors:** `400 bad_request` (a body that is not a JSON object, or a `path` that is not a non-empty string), `400 amuled_rejected` (`path` is not in a recursive share, and no shared folder is `path` or below it), `503 ec_unavailable`.
 
 #### `POST /api/v1/shared/media/refresh`
 
