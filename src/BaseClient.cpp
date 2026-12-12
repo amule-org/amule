@@ -864,7 +864,10 @@ bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 		}
 	}
 
-	if (HelloDropsKadBuddy(buddyIPTag, IsServedBuddy())) {
+	// The served flag stays once the link ends; the Kad state does not.
+	const bool servedNow = IsServedBuddy() &&
+			       (GetKadState() == KS_INCOMING_BUDDY || GetKadState() == KS_CONNECTED_BUDDY);
+	if (HelloDropsKadBuddy(buddyIPTag, servedNow)) {
 		DropKadBuddy();
 	}
 	m_nUserPort = nUserPort;
