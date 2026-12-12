@@ -198,6 +198,14 @@ _rescan() {
 		-d "$(jq -nc --arg p "$1" '{path: $p}')" "$API/shared_reload"
 }
 
+# _dir_of TAG N: the folder GET /shared/{hash} reports for the file made by `_mkfile DIR TAG N`.
+_dir_of() {
+	local hash
+	hash=$(curl -s --max-time 30 -H "$(_auth)" "$API/shared?limit=1000000000" |
+		jq -r --arg n "52-$1-$$-$2.bin" '[.shared[] | select(.name == $n)][0].hash // empty')
+	[ -n "$hash" ] && curl -s --max-time 30 -H "$(_auth)" "$API/shared/$hash" | jq -r '.directory'
+}
+
 # _log_has TEXT: whether a line of /logs/amule has TEXT in it.
 _log_has() {
 	curl -s --max-time 30 -H "$(_auth)" "$API/logs/amule?tail=0" |
@@ -472,6 +480,23 @@ _rescan "$R/new3"
 _assert_status 202 "POST /shared_reload for a new folder of its own -> 202"
 _expect_has NEW3 1 1 "a folder no reload has seen is shared from its own path"
 _expect_has NEW3 2 1 "with the folder below it"
+# A "//" or a "./" in the path (a script that joins a root that ends with a slash to a name) is not
+# kept: the files are shared, and listed, under the plain folder.
+_mkfile "$R/new4" NEW4 1
+_mkfile "$R/new5" NEW5 1
+_rescan "$R//new4"
+_assert_status 202 "POST /shared_reload for a folder spelled with // -> 202"
+_rescan "$R/./new5"
+_assert_status 202 "POST /shared_reload for a folder spelled with ./ -> 202"
+_expect_has NEW4 1 1 "the folder spelled with // is shared"
+_expect_has NEW5 1 1 "so is the one spelled with ./"
+for n in 4 5; do
+	if [ "$(_dir_of NEW$n 1)" = "$R/new$n" ]; then
+		_pass "the file of new$n is listed under the plain folder"
+	else
+		_fail "the file of new$n is listed under the plain folder" "directory is \"$(_dir_of NEW$n 1)\", not \"$R/new$n\""
+	fi
+done
 _rescan "$R/Thumbs.db"
 _assert_status 400 "an excluded folder is still refused: nothing shares it"
 _expect_no_reload "a rescan of a new folder"
