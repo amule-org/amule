@@ -2722,7 +2722,10 @@ bool CSharedFileList::RenameFile(CKnownFile *file, const CPath &newName)
 		if (CPath::RenameFile(oldPath, newPath)) {
 			// Copy the word list, because it is reset on SetFileName() and we want to edit it.
 			Kademlia::WordList oldwords = file->GetKadKeywords();
-			file->SetFileName(newName);
+			{
+				wxMutexLocker lock(theApp->knownfiles->GetRecordLock());
+				file->SetFileName(newName);
+			}
 			theApp->knownfiles->Save();
 			// Renaming a completed file changes its index key just like completion does.
 			// Do not index a known file that is no longer shared.
