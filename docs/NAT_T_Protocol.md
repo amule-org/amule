@@ -593,6 +593,19 @@ dropped:
   `0x9F` is the user hash alone, which the server takes only from the session's own address. 0.9.87
   also took `<user hash 16><token 16>` from any address; aMule does not send that form, because
   anyone on the path can read the token and move the session's endpoint for the whole login;
+- keepalive over IPv6: in a build with IPv6, QUIC and NAT-T, right after each IPv4 proof `0x9F` in
+  the same turn (so it takes the next counter), `CServerConnect` sends one more proof `0x9F` to
+  `[ST_IPV6]` at the server's TCP port + 4 from the client UDP socket. ed2k-server stores the
+  datagram's source, address and port, as our IPv6 endpoint (a fresh `natt_udp6` slot, 600 s) and
+  gives it to peers in the 54-byte `0x61`, so the source is the one the punches use,
+  `PeerAddressing::NatTSourceIPv6()`. The decision is
+  `NatServerHolePunch::ShouldSendIPv6Keepalive()`, taken at every tick: the IPv4 `0x9F` is due and
+  carries a proof; the server announced bit `0x01` of `ST_NATT_IPV6`; `ST_IPV6` is a global unicast
+  address with no scope that the server IP filter does not refuse; we have such a source; and
+  obfuscation is not required (the IPv4 proof is then obfuscated or not sent, and no server
+  announces IPv6 obfuscation, so nothing goes over IPv6). An `OP_SERVERIDENT` that withdraws the bit
+  or the address stops it at the next tick. If the chosen source changes, the server keeps the old
+  endpoint until the next `0x9F`, at most 60 s;
 - sending `0x60`: where a LowID-to-LowID contact is declined in `TryToContact()`, next to
   `TrySendNatCallbackRequest()`, `CUpDownClient::TrySendLowIdHolePunchRequest()` sends
   `<target_id 4><our_udp_port 2>` over the server TCP link
