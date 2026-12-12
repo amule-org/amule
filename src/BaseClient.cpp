@@ -894,7 +894,7 @@ bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 	if (m_socket) {
 		const CNetworkAddress peerAddress = m_socket->GetPeerAddress();
 		SSourceRecord record = SourceRecord();
-		// Moved to the address it has, it still claims a chat session waiting there.
+		// SetUserAddress() even to the same address: it adopts a chat session waiting there.
 		if (ApplyHelloIdentity(record, peerAddress, m_preserveIdentityOnHello)) {
 			SetUserAddress(peerAddress);
 		}
@@ -3066,6 +3066,8 @@ void CUpDownClient::ApplySourceRecord(const SSourceRecord &record)
 		SetUserIDHybrid(record.id);
 	}
 	if (!(record.userAddress == m_userAddress) || !(record.connectAddress == m_connectAddress)) {
+		// Only MoveUserAddress() changes the connect address, and it sets both.
+		wxASSERT(record.connectAddress == record.userAddress);
 		SetUserAddress(record.userAddress);
 	}
 	m_helloIPv6Alias = record.helloIPv6Alias;
