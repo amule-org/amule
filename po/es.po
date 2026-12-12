@@ -2876,6 +2876,14 @@ msgid "Version check is not available on this daemon."
 msgstr "La comprobación de versión no está disponible en este demonio."
 
 #: src/ExternalConn.cpp
+msgid "Use GET_UPDATE for incremental detail."
+msgstr ""
+
+#: src/ExternalConn.cpp
+msgid "GET_UPDATE requires incremental detail."
+msgstr ""
+
+#: src/ExternalConn.cpp
 msgid "Invalid complete-file deletion target."
 msgstr "Destino no válido para el borrado del archivo completo."
 

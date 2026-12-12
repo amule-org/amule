@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-11 14:59+0000\n"
+"PO-Revision-Date: 2026-12-12 09:02+0000\n"
 "Last-Translator: Hosted Weblate user 54392 <hamburger2048@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/projects/amule/amule-application/zh_Hans/>\n"
 "Language: zh_CN\n"
@@ -24,7 +24,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
-"X-Generator: Weblate 2026.12.2.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 #: src/AboutDialog.cpp
 msgid "About aMule"
@@ -2868,6 +2868,14 @@ msgid "Version check is not available on this daemon."
 msgstr "版本检查在此 daemon 上不可用。"
 
 #: src/ExternalConn.cpp
+msgid "Use GET_UPDATE for incremental detail."
+msgstr ""
+
+#: src/ExternalConn.cpp
+msgid "GET_UPDATE requires incremental detail."
+msgstr ""
+
+#: src/ExternalConn.cpp
 msgid "Invalid complete-file deletion target."
 msgstr "无效的完整文件的删除目标。"
 
@@ -3482,14 +3490,13 @@ msgid "Open ports on the router (UPnP, PCP)"
 msgstr "在路由器上打开端口 (UPnP, PCP)"
 
 #: src/FirstRunWizard.cpp
-#, fuzzy
 msgid ""
 "Lets aMule ask your router to forward the ports above and to\n"
 "open them in its IPv6 firewall, so other peers can\n"
 "reach you (a \"HighID\"). Turn off if your router supports\n"
 "neither UPnP nor PCP, or you set up the router yourself."
 msgstr ""
-"让 aMule 请求路由器转发上方这些端口，并在其 IPv6 防火墙中打开该 TCP 端口\n"
+"让 aMule 请求路由器转发上方这些端口，并在其 IPv6 防火墙中打开它们\n"
 "以便其他对等方可以连上你( \"HighID\")。\n"
 "如果路由器不支持 UPnP 和 PCP，或者你自己设置路由器，\n"
 "请关闭该选项。"
@@ -5481,9 +5488,8 @@ msgid "This UDP port is used for extended eD2k requests and Kad network"
 msgstr "此 UDP 端口用于扩展 eD2k 请求和 Kad 网络"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP and UDP ports in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
-msgstr "请求路由器用 UPnP 转发 IPv4 端口，并通过 UPnP 或 PCP 在其 IPv6 防火墙中打开 TCP 端口。其他对等方随后可连上你。"
+msgstr "请求路由器用 UPnP 转发 IPv4 端口，并通过 UPnP 或 PCP 在其 IPv6 防火墙中打开 TCP 和 UDP 端口。其他对等方随后可连上你。"
 
 #: src/muuli_wdr.cpp
 msgid "UPnP TCP Port (Optional):"

@@ -2893,6 +2893,14 @@ msgid "Version check is not available on this daemon."
 msgstr "Проверка версии недоступна для этого демона."
 
 #: src/ExternalConn.cpp
+msgid "Use GET_UPDATE for incremental detail."
+msgstr ""
+
+#: src/ExternalConn.cpp
+msgid "GET_UPDATE requires incremental detail."
+msgstr ""
+
+#: src/ExternalConn.cpp
 msgid "Invalid complete-file deletion target."
 msgstr "Неверная цель удаления завершённого файла."
 

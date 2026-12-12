@@ -2895,6 +2895,14 @@ msgid "Version check is not available on this daemon."
 msgstr "이 데몬에서는 버전 확인을 사용할 수 없습니다."
 
 #: src/ExternalConn.cpp
+msgid "Use GET_UPDATE for incremental detail."
+msgstr ""
+
+#: src/ExternalConn.cpp
+msgid "GET_UPDATE requires incremental detail."
+msgstr ""
+
+#: src/ExternalConn.cpp
 #, fuzzy
 msgid "Invalid complete-file deletion target."
 msgstr "유효하지 않은 파일 이름입니다."

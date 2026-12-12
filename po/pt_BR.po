@@ -20,7 +20,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-11 14:59+0000\n"
+"PO-Revision-Date: 2026-12-12 09:02+0000\n"
 "Last-Translator: Marcelo Roberto Jimenez <mrjimenez@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Portuguese (Brazil) <https://hosted.weblate.org/projects/amule/amule-application/pt_BR/>\n"
 "Language: pt_BR\n"
@@ -28,7 +28,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n > 1;\n"
-"X-Generator: Weblate 2026.12.2.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 "X-Poedit-SourceCharset: UTF-8\n"
 
 #: src/AboutDialog.cpp
@@ -2874,6 +2874,14 @@ msgid "Version check is not available on this daemon."
 msgstr "A checagem de versão não está disponível neste daemon."
 
 #: src/ExternalConn.cpp
+msgid "Use GET_UPDATE for incremental detail."
+msgstr ""
+
+#: src/ExternalConn.cpp
+msgid "GET_UPDATE requires incremental detail."
+msgstr ""
+
+#: src/ExternalConn.cpp
 msgid "Invalid complete-file deletion target."
 msgstr "Alvo inválido para apagar um arquivo completo."
 
@@ -3488,7 +3496,6 @@ msgid "Open ports on the router (UPnP, PCP)"
 msgstr "Abrir portas no roteador (UPnP, PCP)"
 
 #: src/FirstRunWizard.cpp
-#, fuzzy
 msgid ""
 "Lets aMule ask your router to forward the ports above and to\n"
 "open them in its IPv6 firewall, so other peers can\n"
@@ -3496,7 +3503,7 @@ msgid ""
 "neither UPnP nor PCP, or you set up the router yourself."
 msgstr ""
 "Permite ao aMule pedir a seu roteador que encaminhe as portas acima e\n"
-"abra a porta TCP no firewall IPv6 dele, de modo que outros pares\n"
+"as abra no firewall IPv6 dele, de modo que outros pares\n"
 "possam chegar até você (um \"HighID\"). Desligue se seu roteador não\n"
 "suporta nem UPnP nem PCP, ou se você mesmo configurar o roteador."
 
@@ -5487,9 +5494,8 @@ msgid "This UDP port is used for extended eD2k requests and Kad network"
 msgstr "Essa porta UDP é usada para requisições eD2k estendidas e rede Kad"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP and UDP ports in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
-msgstr "Pede ao roteador que encaminhe as portas IPv4 via UPnP e que abra a porta TCP no firewall IPv6 dele via UPnP ou PCP. Assim, outros pares podem se conectar a você."
+msgstr "Pede ao roteador que encaminhe as portas IPv4 via UPnP e que abra as portas TCP e UDP no firewall IPv6 dele via UPnP ou PCP. Assim, outros pares podem se conectar a você."
 
 #: src/muuli_wdr.cpp
 msgid "UPnP TCP Port (Optional):"

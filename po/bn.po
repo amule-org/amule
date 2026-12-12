@@ -2868,6 +2868,14 @@ msgid "Version check is not available on this daemon."
 msgstr "এই ডেমনে সংস্করণ পরীক্ষা উপলব্ধ নয়।"
 
 #: src/ExternalConn.cpp
+msgid "Use GET_UPDATE for incremental detail."
+msgstr ""
+
+#: src/ExternalConn.cpp
+msgid "GET_UPDATE requires incremental detail."
+msgstr ""
+
+#: src/ExternalConn.cpp
 #, fuzzy
 msgid "Invalid complete-file deletion target."
 msgstr "অবৈধ ফাইলের নাম।"

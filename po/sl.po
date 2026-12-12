@@ -2922,6 +2922,14 @@ msgid "Version check is not available on this daemon."
 msgstr "Preverjanje različice na tem demonu ni na voljo."
 
 #: src/ExternalConn.cpp
+msgid "Use GET_UPDATE for incremental detail."
+msgstr ""
+
+#: src/ExternalConn.cpp
+msgid "GET_UPDATE requires incremental detail."
+msgstr ""
+
+#: src/ExternalConn.cpp
 #, fuzzy
 msgid "Invalid complete-file deletion target."
 msgstr "Neveljavno ime datoteke."

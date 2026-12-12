@@ -2858,6 +2858,14 @@ msgid "Version check is not available on this daemon."
 msgstr "這個背景服務不支援版本檢查。"
 
 #: src/ExternalConn.cpp
+msgid "Use GET_UPDATE for incremental detail."
+msgstr ""
+
+#: src/ExternalConn.cpp
+msgid "GET_UPDATE requires incremental detail."
+msgstr ""
+
+#: src/ExternalConn.cpp
 msgid "Invalid complete-file deletion target."
 msgstr "指定要刪除的已完成檔案無效。"
 
