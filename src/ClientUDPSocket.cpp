@@ -1594,9 +1594,15 @@ bool CClientUDPSocket::SendNatTPacket(CPacket *packet,
 void CClientUDPSocket::SendHolePunch(
 	uint32 ip, uint16 port, const std::optional<NatRendezvous::UserHash> &cryptHash)
 {
+	SendHolePunch(CNetworkAddress::FromIPv4NetworkOrderOrAbsent(ip), port, cryptHash);
+}
+
+void CClientUDPSocket::SendHolePunch(
+	const CNetworkAddress &address, uint16 port, const std::optional<NatRendezvous::UserHash> &cryptHash)
+{
 	CPacket *packet = new CPacket(OP_HOLEPUNCH, 0, OP_EMULEPROT);
 	const uint32 packetSize = packet->GetPacketSize();
-	if (SendNatTPacket(packet, ip, port, cryptHash)) {
+	if (SendNatTPacket(packet, address, port, cryptHash)) {
 		theStats::AddUpOverheadOther(packetSize);
 	}
 }
@@ -1817,6 +1823,20 @@ bool CClientUDPSocket::IsRendezvousPeerAllowed(uint32 ip)
 	       !theApp->clientlist->IsBannedClient(CNetworkAddress::FromIPv4NetworkOrderOrAbsent(ip));
 }
 
+#ifdef AMULE_NAT_TRAVERSAL
+bool CClientUDPSocket::IsRendezvousPeerAllowed(const CNetworkAddress &address)
+{
+	return NatPunch::AdmitsRendezvousPeer(
+		address,
+		[&] {
+			uint32 ip = 0;
+			return address.Unmapped().ToIPv4NetworkOrder(ip) && IsRendezvousPeerAllowed(ip);
+		},
+		[&] { return theApp->ipfilter->IsFiltered(address); },
+		[&] { return theApp->clientlist->IsBannedClient(address); });
+}
+#endif
+
 #ifdef ENABLE_NAT_TRAVERSAL
 #ifdef AMULE_NAT_TRAVERSAL
 void CClientUDPSocket::StartPunchSchedule(const NatPunch::IPv4 &peerIP,
@@ -1882,8 +1902,35 @@ void CClientUDPSocket::SendDuePunches(uint64 now)
 		}
 		}
 	}
-	SchedulePunchFineTick(m_punchSchedules.NextDueAt(), now);
+	uint64 nextDueAt = m_punchSchedules.NextDueAt();
+#ifdef AMULE_NAT_IPV6_PUNCH
+	for (const NatPunch::IPv6PunchDue &due : m_ipv6Punches.TakeDue(now)) {
+		SendHolePunch(due.address, due.port, due.cryptHash);
+	}
+	nextDueAt = std::min(nextDueAt, m_ipv6Punches.NextDueAt());
+#endif
+	SchedulePunchFineTick(nextDueAt, now);
 }
+
+#ifdef AMULE_NAT_IPV6_PUNCH
+void CClientUDPSocket::StartIPv6Punch(
+	const CNetworkAddress &address, uint16 port, uint64 now, const NatPunch::VouchedPeer &peer)
+{
+	const std::optional<NatPunch::Hash> cryptHash = peer.CryptHash();
+	const NatPunch::IPv6PunchFacts facts{
+		CanKeyNatTUdp(address), thePrefs::IsClientCryptLayerRequired(), cryptHash.has_value()
+	};
+	if (!NatPunch::ShouldPunchIPv6(address, port, facts)) {
+		AddDebugLogLineN(logClientUDP,
+			"No punches to " + AddressWithPort(address.ToWxString(), port) +
+				": it has no port, no global address, or we cannot key or obfuscate them");
+		return;
+	}
+	m_ipv6Punches.Start(address, port, now, cryptHash);
+	// The first punch is due now, so it leaves with this tick rather than the next one.
+	SendDuePunches(now);
+}
+#endif
 
 void CClientUDPSocket::TickPunchFine()
 {
@@ -2151,6 +2198,9 @@ void CClientUDPSocket::TickNatT()
 void CClientUDPSocket::ResetServerPunchSchedules()
 {
 	m_punchSchedules.ClearServerPaths();
+#ifdef AMULE_NAT_IPV6_PUNCH
+	m_ipv6Punches.Clear();
+#endif
 }
 #endif
 
@@ -2956,6 +3006,21 @@ void CClientUDPSocket::ProcessIPv6Packet(uint8_t *packet,
 	uint16 port,
 	[[maybe_unused]] bool obfuscated)
 {
+#ifdef AMULE_NAT_IPV6_PUNCH
+	// Only the endpoint a rendezvous expects, and it needs no dial from us yet: its punch ends our
+	// burst to it.
+	const auto opcodeByte = static_cast<uint8_t>(opcode);
+	const auto frameSize = static_cast<std::size_t>(size);
+	const auto expected = [&] { return IsExpectedNatTPeer(source, port); };
+	if (NatPunch::AdmitsIPv6HolePunch(opcodeByte, frameSize, expected)) {
+		theStats::AddDownOverheadOther(size);
+		m_ipv6Punches.Cancel(source, port);
+		AddDebugLogLineN(logClientUDP,
+			"OP_HOLEPUNCH from " + AddressWithPort(source.ToWxString(), port) +
+				": the expected IPv6 endpoint answered; its punches stop");
+		return;
+	}
+#endif
 	switch (opcode) {
 	case OP_REASKFILEPING:
 	case OP_QUEUEFULL:
@@ -2966,12 +3031,23 @@ void CClientUDPSocket::ProcessIPv6Packet(uint8_t *packet,
 		ProcessReaskPacket(packet, size, opcode, source, port);
 		break;
 	default:
+#ifdef AMULE_NAT_IPV6_PUNCH
+		// OP_NATT_SOURCE_ECHO, OP_NATT_ENDPOINT_HINT, OP_REASKCALLBACKUDP and OP_DIRECTCALLBACKREQ
+		// among them, all keyed or answered by a 32-bit address, and an OP_HOLEPUNCH that is not
+		// empty or comes from an endpoint no rendezvous expects.
+#else
 		// OP_NATT_SOURCE_ECHO, OP_HOLEPUNCH, OP_NATT_ENDPOINT_HINT, OP_REASKCALLBACKUDP and
 		// OP_DIRECTCALLBACKREQ among them: all keyed or answered by a 32-bit address.
+#endif
 		theStats::AddDownOverheadOther(size);
 		AddDebugLogLineN(logClientUDP,
 			CFormat("Client UDP socket: rejected opcode 0x%02x from IPv6 source %s:%u: NAT-T, "
+#ifdef AMULE_NAT_IPV6_PUNCH
+				"relay and callback opcodes are IPv4 only, and an OP_HOLEPUNCH needs an "
+				"empty frame from an expected endpoint") %
+#else
 				"relay and callback opcodes are IPv4 only") %
+#endif
 				static_cast<unsigned>(static_cast<uint8_t>(opcode)) %
 				wxString(source.ToString()) % static_cast<unsigned>(port));
 		break;

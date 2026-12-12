@@ -25,14 +25,18 @@ from another user. A source's IPv6 is still reasked while we advertise a global 
 ours alone and which our TCP connections leave from too. A LowID source we know over IPv6 gets no
 reask through its Kad buddy: it could not match one. Uploading, aMule also matches a reask
 from the IPv6 that a peer known by its IPv4 last said hello from. Obfuscation keys an IPv6 peer with
-eMuleQt's 35-byte layout, which takes the sender's IPv6, so an obfuscated datagram to an IPv6 peer
-leaves from our advertised IPv6 or is not sent. When we advertise a global IPv6, every IPv6 datagram
-leaves from it, plain ones too, as TCP does. With no advertised IPv6 a datagram goes plain from the
-system's choice, unless obfuscation is required: then a reask or a reply to one that cannot be
-obfuscated is not sent, for IPv4 peers too. A destination we could not key (unique-local,
-link-local, documentation or scoped) is not sent to. No datagram goes to an IPv6 peer while a proxy
-is in use, since the proxy carries IPv4 only. Kad, uTP, QUIC and the NAT-T frames stay on IPv4. The
-server UDP socket stays on IPv4, since ed2k servers are IPv4 only.
+eMuleQt's 35-byte layout, which takes the sender's IPv6. A NAT-T datagram to an IPv6 peer leaves
+from our advertised IPv6 or, with none, from the local IPv6 aMule chose, obfuscated when we have the
+peer's hash. Any other obfuscated datagram to an IPv6 peer leaves from our advertised IPv6 or is not
+sent. When we advertise a global IPv6, every IPv6 datagram leaves from it, plain ones too, as TCP
+does. With no advertised IPv6 a datagram that is not NAT-T goes plain from the system's choice,
+unless obfuscation is required: then a reask or a reply to one that cannot be obfuscated is not
+sent, for IPv4 peers too. A destination we could not key (unique-local, link-local, documentation or
+scoped) is not sent to. No datagram goes to an IPv6 peer while a proxy is in use, since the proxy
+carries IPv4 only. Kad and uTP stay on IPv4. In a build with QUIC, the
+QUIC frames also take an IPv6 peer, and an empty `OP_HOLEPUNCH` from an IPv6 endpoint an ed2k-server
+`0x61` named is accepted; every other NAT-T frame stays on IPv4. The server UDP socket stays on
+IPv4, since ed2k servers are IPv4 only.
 
 With `1`, aMule also dials native IPv6 peers. That includes Kad sources that are firewalled on
 IPv4 and publish an IPv6 address (eMuleAI's `ip6` tag), when we are firewalled too.
