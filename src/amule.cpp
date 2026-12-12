@@ -117,6 +117,7 @@
 #include "Server.h"                     // Needed for GetListName
 #include "ServerList.h"                 // Needed for CServerList
 #include "ServerConnect.h"              // Needed for CServerConnect
+#include "SourceRecord.h"               // Needed for CanTakeCallback
 #include "ServerUDPSocket.h"            // Needed for CServerUDPSocket
 #include "Statistics.h"                 // Needed for CStatistics
 #include "AmuleApiCredentials.h"        // Needed for AmuleApiCredentials::RefreshState
@@ -4012,54 +4013,23 @@ const Kademlia::CUInt128 &CamuleApp::GetKadID() const
 
 bool CamuleApp::CanDoCallback(uint32 clientServerIP, uint16 clientServerPort)
 {
-	if (Kademlia::CKademlia::IsConnected()) {
-		if (IsConnectedED2K()) {
-			if (serverconnect->IsLowID()) {
-				if (Kademlia::CKademlia::IsFirewalled()) {
-					// Both Connected - Both Firewalled
-					return false;
-				} else {
-					if (clientServerIP ==
-							theApp->serverconnect->GetCurrentServer()->GetIP() &&
-						clientServerPort == theApp->serverconnect->GetCurrentServer()
-									    ->GetPort()) {
-						// Both connected, server LowID, Kad open, client on the same
-						// server. Prevent a callback to the server: it breaks the
-						// protocol and gets you banned.
-						return false;
-					} else {
-						// Both Connected - Server lowID, Kad Open - Client on remote
-						// server
-						return true;
-					}
-				}
-			} else {
-				// Both Connected - Server HighID, Kad don't care
-				return true;
-			}
-		} else {
-			if (Kademlia::CKademlia::IsFirewalled()) {
-				// Only Kad Connected - Kad Firewalled
-				return false;
-			} else {
-				// Only Kad Connected - Kad Open
-				return true;
-			}
-		}
-	} else {
-		if (IsConnectedED2K()) {
-			if (serverconnect->IsLowID()) {
-				// Only Server Connected - Server LowID
-				return false;
-			} else {
-				// Only Server Connected - Server HighID
-				return true;
-			}
-		} else {
-			// We are not connected at all!
-			return false;
+	return CanTakeCallback(OwnConnections(), clientServerIP, clientServerPort);
+}
+
+SOwnConnections CamuleApp::OwnConnections()
+{
+	SOwnConnections own;
+	own.kadConnected = Kademlia::CKademlia::IsConnected();
+	own.kadFirewalled = Kademlia::CKademlia::IsFirewalled();
+	own.serverConnected = IsConnectedED2K();
+	if (own.serverConnected) {
+		own.serverLowID = serverconnect->IsLowID();
+		if (const CServer *server = serverconnect->GetCurrentServer()) {
+			own.serverIP = server->GetIP();
+			own.serverPort = server->GetPort();
 		}
 	}
+	return own;
 }
 
 void CamuleApp::ShowUserCount()

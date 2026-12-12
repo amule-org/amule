@@ -57,6 +57,7 @@
 #include "ProtocolPeerIdentity.h"
 #include "DeadSourceKey.h"     // Needed for CDeadSourceKey
 #include "StoredSourceRoute.h" // Needed for SStoredSourceRoute
+#include "SourceRecord.h"      // Needed for SSourceRecord
 #include <optional>
 #include <vector>
 #include "UploadCallbackPolicy.h"
@@ -1056,11 +1057,9 @@ public:
 	bool IsRouteAnsweredByOtherHost() const;
 	// Moves to the fallback buddy address after a callback through the stored one failed.
 	bool SwitchToBuddyCandidate();
-	// The peer's hello names no buddy we can reach: the one an earlier record named, and its
-	// fallback, are gone.
-	void DropKadBuddy();
 	// The Kad record of this source carried the pointer route (#2513), published from `recordIP`
 	// as source type `recordType` (3, 5 or 7).
+	SSourceBuddy SourceBuddy() const;
 	void SetKadPointerRoute(uint32 recordIP, uint8 recordType)
 	{
 		m_kadPointerMarked = true;
@@ -1240,8 +1239,13 @@ public:
 	}
 	bool SupportsDirectUDPCallback() const
 	{
-		return m_fDirectUDPCallback != 0 && HasValidHash() && GetKadPort() != 0;
+		return ::SupportsDirectCallback(m_fDirectUDPCallback != 0, HasValidHash(), GetKadPort());
 	}
+	//! What the contact routes read of this client, for the functions of SourceRecord.h.
+	SSourceRecord SourceRecord() const;
+	//! Takes back a record SourceRecord() gave: only what changed, as the ID and address setters
+	//! move this client in the client list.
+	void ApplySourceRecord(const SSourceRecord &record);
 	//! A LowID we can ask to connect with OP_DIRECTCALLBACKREQ. The caller checks CanDoCallback().
 	bool IsDirectCallbackPossible() const;
 	//! A LowID we download from and can ask through its Kad buddy. The caller checks CanDoCallback().
@@ -1280,8 +1284,7 @@ public:
 	//! transports.
 	uint8_t SetSourceConnectOptions(uint8_t options, EConnectOptionsOrigin origin, bool callback)
 	{
-		const bool server = origin == EConnectOptionsOrigin::ServerSourceRecord;
-		SetConnectOptions(options, true, callback && !server);
+		SetConnectOptions(options, true, SourceRecordCallback(origin, callback));
 		const uint8_t natT = DeclaredNatTTransports(options, origin);
 		m_declaredNatTTransports |= natT;
 		return natT;

@@ -163,29 +163,16 @@ CUpDownClient::CUpDownClient(uint16 in_port,
 {
 	m_socket = NULL;
 	Init();
-	m_nUserPort = in_port;
-
-	if (ed2kID && !IsLowID(in_userid)) {
-		SetUserIDHybrid(wxUINT32_SWAP_ALWAYS(in_userid));
-	} else {
-		SetUserIDHybrid(in_userid);
-	}
-
-	// If highID and ED2K source, incoming ID and IP are equal..
-	// If highID and Kad source, incoming IP needs swap for the IP
-
-	if (!HasLowID()) {
-		if (ed2kID) {
-			m_connectAddress = CNetworkAddress::FromIPv4NetworkOrder(in_userid);
-		} else {
-			m_connectAddress =
-				CNetworkAddress::FromIPv4NetworkOrder(wxUINT32_SWAP_ALWAYS(in_userid));
-		}
+	const SStoredSourceRoute route =
+		NewSourceRoute(in_port, in_userid, in_serverip, in_serverport, ed2kID);
+	m_nUserPort = route.tcpPort;
+	SetUserIDHybrid(route.id);
+	if (route.address.IsPresent()) {
+		m_connectAddress = route.address;
 		m_FullUserIP = m_connectAddress.ToIPv4NetworkOrderOrZero();
 	}
-
-	m_dwServerIP = in_serverip;
-	m_nServerPort = in_serverport;
+	m_dwServerIP = route.serverIP;
+	m_nServerPort = route.serverPort;
 	SetRequestFile(in_reqfile);
 	ReGetClientSoft();
 
@@ -551,7 +538,6 @@ bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 {
 	m_strModVersion.Clear();
 	uint32 dwEmuleTags = 0;
-	bool buddyIPTag = false;
 
 	CMD4Hash hash = data.ReadHash();
 	const bool routeUnproven = PeerAddressing::HelloRouteUnproven(
@@ -597,7 +583,11 @@ bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 		break;
 	}
 	SetUserHash(hash);
-	SetUserIDHybrid(data.ReadUInt32());
+	// The route tags are taken once the hello is read: one that throws drops the source.
+	SHelloRoutes helloRoutes;
+	helloRoutes.answer = !inbound;
+	helloRoutes.id = data.ReadUInt32();
+	SetUserIDHybrid(helloRoutes.id);
 	uint16 nUserPort = data.ReadUInt16(); // hmm clientport is sent twice - why?
 	uint32 tagcount = data.ReadUInt32();
 	for (uint32 i = 0; i < tagcount; i++) {
@@ -629,32 +619,34 @@ bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 		case CT_EMULE_UDPPORTS:
 			// 16 KAD Port
 			// 16 UDP Port
-			SetKadPort((temptag.GetInt() >> 16) & 0xFFFF);
+			helloRoutes.udpPortsTag = true;
+			helloRoutes.kadPort = (temptag.GetInt() >> 16) & 0xFFFF;
 			m_nUDPPort = temptag.GetInt() & 0xFFFF;
 			dwEmuleTags |= 1;
 #ifdef __PACKET_DEBUG__
 			AddLogLineNS(CFormat("Hello type packet processing with eMule ports UDP=%i KAD=%i") %
-				     m_nUDPPort % m_nKadPort);
+				     m_nUDPPort % helloRoutes.kadPort);
 #endif
 			break;
 
 		case CT_EMULE_BUDDYIP:
 			// 32 BUDDY IP
-			m_nBuddyIP = temptag.GetInt();
-			buddyIPTag = true;
+			helloRoutes.buddyIPTag = true;
+			helloRoutes.buddyIP = temptag.GetInt();
 #ifdef __PACKET_DEBUG__
 			AddLogLineNS(CFormat("Hello type packet processing with eMule BuddyIP=%u (%s)") %
-				     m_nBuddyIP % Uint32toStringIP(m_nBuddyIP));
+				     helloRoutes.buddyIP % Uint32toStringIP(helloRoutes.buddyIP));
 #endif
 			break;
 
 		case CT_EMULE_BUDDYUDP:
 			// 16 --Reserved for future use--
 			// 16 BUDDY Port
-			m_nBuddyPort = (uint16)temptag.GetInt();
+			helloRoutes.buddyPortTag = true;
+			helloRoutes.buddyPort = (uint16)temptag.GetInt();
 #ifdef __PACKET_DEBUG__
 			AddLogLineNS(CFormat("Hello type packet processing with eMule BuddyPort=%u") %
-				     m_nBuddyPort);
+				     helloRoutes.buddyPort);
 #endif
 			break;
 
@@ -714,7 +706,8 @@ bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 			//   1 Large Files (includes support for 64bit tags)
 			//   4 Kad Version - will go up to version 15 only (may need to add another field at
 			//   some point in the future)
-			m_fDirectUDPCallback = (temptag.GetInt() >> 12) & 0x01;
+			helloRoutes.miscOptions1Tag = true;
+			helloRoutes.directCallback = ((temptag.GetInt() >> 12) & 0x01) != 0;
 			m_fSupportsCaptcha = (temptag.GetInt() >> 11) & 0x01;
 			m_fSupportsSourceEx2 = (temptag.GetInt() >> 10) & 0x01;
 			m_fRequiresCryptLayer = (temptag.GetInt() >> 9) & 0x01;
@@ -731,7 +724,7 @@ bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 
 #ifdef __PACKET_DEBUG__
 			AddLogLineNS("Hello type packet processing with eMule Misc Options 2:");
-			AddLogLineNS(CFormat("	m_fDirectUDPCallback	= %i") % m_fDirectUDPCallback);
+			AddLogLineNS(CFormat("	m_fDirectUDPCallback	= %i") % helloRoutes.directCallback);
 			AddLogLineNS(CFormat("	m_fSupportsCaptcha		= %i") % m_fSupportsCaptcha);
 			AddLogLineNS(CFormat("	m_fSupportsSourceEx2	= %i") % m_fSupportsSourceEx2);
 			AddLogLineNS(CFormat("	m_fRequiresCryptLayer	= %i") % m_fRequiresCryptLayer);
@@ -864,12 +857,26 @@ bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 		}
 	}
 
-	if (HelloDropsKadBuddy(buddyIPTag, IsServedBuddy(), GetKadState())) {
-		DropKadBuddy();
+	helloRoutes.servedBuddy = IsServedBuddy();
+	helloRoutes.kadState = GetKadState();
+	helloRoutes.userPort = nUserPort;
+	helloRoutes.serverIP = data.ReadUInt32();
+	helloRoutes.serverPort = data.ReadUInt16();
+	{
+		const uint32 buddyIP = GetBuddyIP();
+		const uint16 buddyPort = GetBuddyPort();
+		SSourceRecord record = SourceRecord();
+		const bool droppedBuddy = ApplyHelloRoutes(record, helloRoutes);
+		ApplySourceRecord(record);
+		if (droppedBuddy) {
+			AddDebugLogLineN(logKadBuddy,
+				CFormat("Kad buddy %s of source %s dropped: its hello names none") %
+					Uint32_16toStringIP_Port(buddyIP, buddyPort) %
+					GetUserHash().Encode());
+			// The pointer route, if the record has one, looks the buddy up again.
+			m_kadPointerBuddyAsked = false;
+		}
 	}
-	m_nUserPort = nUserPort;
-	m_dwServerIP = data.ReadUInt32();
-	m_nServerPort = data.ReadUInt16();
 	// Hybrid now has an extra uint32.. What is it for?
 	// Also, many clients seem to send an extra 6? These are not eDonkeys or Hybrids..
 	if (data.GetLength() - data.GetPosition() == sizeof(uint32)) {
@@ -886,16 +893,12 @@ bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 
 	if (m_socket) {
 		const CNetworkAddress peerAddress = m_socket->GetPeerAddress();
-		const PeerAddressing::HelloIdentity next = PeerAddressing::IdentityAfterHello(
-			{ GetUserAddress(), m_helloIPv6Alias }, peerAddress, m_preserveIdentityOnHello);
-		if (next.moved) {
+		SSourceRecord record = SourceRecord();
+		// Moved to the address it has, it still claims a chat session waiting there.
+		if (ApplyHelloIdentity(record, peerAddress, m_preserveIdentityOnHello)) {
 			SetUserAddress(peerAddress);
 		}
-		m_helloIPv6Alias = next.identity.alias;
-		// A hello from the identity's own address proves it.
-		if (GetUserAddress() == PeerAddressing::IndexKey(peerAddress)) {
-			m_identityFromFallback = false;
-		}
+		ApplySourceRecord(record);
 		m_helloOwn = PeerAddressing::OwnAddressAtHello(peerAddress.Unmapped().IsIPv6(),
 			!inbound && m_dialingIPv6,
 			CNetworkAddress::FromIPv4NetworkOrderOrAbsent(theApp->GetPublicIP(true)),
@@ -911,13 +914,6 @@ bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 		if (!theApp->AddServer(addsrv)) {
 			delete addsrv;
 		}
-	}
-
-	// (a) If this is a highID user, store the ID in the Hybrid format. (b) Some older clients
-	// will not send an ID; those are HighID users not connected to a server. (c) A HighID at
-	// an IP ending in .0 looks like a LowID.
-	if (!HasLowID() || m_nUserIDHybrid == 0 || IsHighIDOf(m_nUserIDHybrid, GetIP())) {
-		SetUserIDHybrid(wxUINT32_SWAP_ALWAYS(GetIP()));
 	}
 
 	// get client credits
@@ -2727,8 +2723,7 @@ bool CUpDownClient::ServerCallbackRefused()
 
 bool CUpDownClient::IsDirectCallbackPossible() const
 {
-	return HasLowID() && SupportsDirectUDPCallback() && thePrefs::GetEffectiveUDPPort() != 0 &&
-	       GetConnectIP() != 0;
+	return ::IsDirectCallbackPossible(SourceRecord(), thePrefs::GetEffectiveUDPPort() != 0);
 }
 
 void CUpDownClient::SendDirectCallbackRequest()
@@ -2754,26 +2749,26 @@ void CUpDownClient::SendDirectCallbackRequest()
 
 SSourceRouteFacts CUpDownClient::SourceRouteFacts(bool callbackOnly) const
 {
-	SSourceRouteFacts facts;
-	facts.callbackOnly = callbackOnly;
-	facts.directCallback = IsDirectCallbackPossible();
-	// A source with the pointer route has a buddy to ask once its pointer names one.
-	facts.hasBuddyID = HasValidBuddyID() || UsesKadPointerRoute();
-	facts.kadConnected = Kademlia::CKademlia::IsConnected();
+	SSourceContactContext context;
+	context.ourUdpPort = thePrefs::GetEffectiveUDPPort() != 0;
+	context.kadPointerEnabled = thePrefs::IsKadBuddyPointerEnabled();
 	// Also asked from Disconnected(), which runs during shutdown.
-	if (theApp->serverconnect != nullptr) {
-		facts.onOurServer = theApp->serverconnect->IsLocalServer(m_dwServerIP, m_nServerPort);
-		facts.canTakeCallback = theApp->CanDoCallback(GetServerIP(), GetServerPort());
+	context.connectionsKnown = theApp->serverconnect != nullptr;
+	if (context.connectionsKnown) {
+		context.own = theApp->OwnConnections();
 #ifdef ENABLE_NAT_TRAVERSAL
 		// A server list lookup, needed only for a LowID. A server that lacks only its UDP key
 		// takes the request once the key is recovered; until then the contact waits for reask.
-		bool awaitsKey = false;
-		facts.foreignNatCallback =
-			callbackOnly && (ForeignNatCallbackServer(&awaitsKey) != nullptr || awaitsKey);
+		if (callbackOnly) {
+			bool awaitsKey = false;
+			context.foreignNatCallback =
+				ForeignNatCallbackServer(&awaitsKey) != nullptr || awaitsKey;
+		}
 #endif
+	} else {
+		context.own.kadConnected = Kademlia::CKademlia::IsConnected();
 	}
-	facts.failed = m_failedSourceRoutes;
-	return facts;
+	return SourceRouteFactsOf(SourceRecord(), context, callbackOnly);
 }
 
 bool CUpDownClient::IsUploadKadBuddyCallbackPossible() const
@@ -2960,23 +2955,9 @@ bool CUpDownClient::UseSourceFallback(ESourceFallback fallback, ESourceRoute fai
 
 namespace
 {
-//! Where a client is reached: the address its hello gave, else the one its record gave.
-CNetworkAddress ReachAddress(const CUpDownClient &client)
-{
-	return client.GetUserAddress().IsPresent() ? client.GetUserAddress() : client.GetConnectAddress();
-}
-
 SStoredSourceRoute StoredRouteOf(const CUpDownClient &client)
 {
-	SStoredSourceRoute route;
-	route.id = client.GetUserIDHybrid();
-	route.address = ReachAddress(client);
-	route.serverIP = client.GetServerIP();
-	route.serverPort = client.GetServerPort();
-	route.tcpPort = client.GetUserPort();
-	route.kadPort = client.GetKadPort();
-	route.directCallback = client.SupportsDirectUDPCallback();
-	return route;
+	return StoredRouteOf(client.SourceRecord());
 }
 } // namespace
 
@@ -3026,38 +3007,97 @@ void CUpDownClient::ApplyStoredRoute(const SStoredSourceRoute &route)
 
 SSourceRoutes CUpDownClient::CurrentRoutes() const
 {
-	SSourceRoutes routes;
-	routes.route = CurrentStoredRoute();
-	routes.serverCandidate = m_serverCandidate;
-	routes.lastResortIPv4 = m_lastResortIPv4;
-	routes.lastResortIPv6 = m_lastResortIPv6;
-	routes.identityFromFallback = m_identityFromFallback;
-	routes.routeUnproven = m_routeUnproven;
-	return routes;
+	return RoutesOf(SourceRecord());
 }
 
 void CUpDownClient::ApplyRoutes(const SSourceRoutes &routes)
 {
-	// Only what changed: the ID and address setters move this client in the client list.
-	const SStoredSourceRoute &route = routes.route;
-	if (route.id != GetUserIDHybrid()) {
-		SetUserIDHybrid(route.id);
+	SSourceRecord record = SourceRecord();
+	ApplyRoutesTo(record, routes);
+	ApplySourceRecord(record);
+}
+
+SSourceBuddy CUpDownClient::SourceBuddy() const
+{
+	SSourceBuddy buddy;
+	std::copy_n(m_achBuddyID, buddy.id.size(), buddy.id.begin());
+	buddy.idValid = m_bBuddyIDValid;
+	buddy.idFromKad = m_bBuddyIDFromKad;
+	buddy.ip = m_nBuddyIP;
+	buddy.port = m_nBuddyPort;
+	buddy.kadSourceIP = m_kadSourceIP;
+	buddy.candidateIP = m_nBuddyCandidateIP;
+	buddy.candidatePort = m_nBuddyCandidatePort;
+	buddy.candidateKadIP = m_nBuddyCandidateKadIP;
+	buddy.candidateKadPort = m_nBuddyCandidateKadPort;
+	buddy.candidateIsFormer = m_bBuddyCandidateIsFormer;
+	buddy.pointerMarked = m_kadPointerMarked;
+	buddy.pointerRecordIP = m_kadRecordIP;
+	buddy.pointerRecordType = m_kadRecordType;
+	return buddy;
+}
+
+SSourceRecord CUpDownClient::SourceRecord() const
+{
+	SSourceRecord record;
+	record.id = GetUserIDHybrid();
+	record.userAddress = m_userAddress;
+	record.connectAddress = m_connectAddress;
+	record.helloIPv6Alias = m_helloIPv6Alias;
+	record.serverIP = m_dwServerIP;
+	record.serverPort = m_nServerPort;
+	record.userPort = m_nUserPort;
+	record.kadPort = m_nKadPort;
+	record.directCallbackFlag = m_fDirectUDPCallback != 0;
+	record.hashKnown = HasValidHash();
+	record.buddy = SourceBuddy();
+	record.serverCandidate = m_serverCandidate;
+	record.lastResortIPv4 = m_lastResortIPv4;
+	record.lastResortIPv6 = m_lastResortIPv6;
+	record.identityFromFallback = m_identityFromFallback;
+	record.routeUnproven = m_routeUnproven;
+	record.failedRoutes = m_failedSourceRoutes;
+	return record;
+}
+
+void CUpDownClient::ApplySourceRecord(const SSourceRecord &record)
+{
+	if (record.id != GetUserIDHybrid()) {
+		SetUserIDHybrid(record.id);
 	}
-	if (!(route.address == ReachAddress(*this))) {
-		SetUserAddress(route.address);
+	if (!(record.userAddress == m_userAddress) || !(record.connectAddress == m_connectAddress)) {
+		SetUserAddress(record.userAddress);
 	}
-	SetServerIP(route.serverIP);
-	SetServerPort(route.serverPort);
-	SetUserPort(route.tcpPort);
-	SetKadPort(route.kadPort);
-	if (route.directCallback != SupportsDirectUDPCallback()) {
-		SetDirectUDPCallbackSupport(route.directCallback);
+	m_helloIPv6Alias = record.helloIPv6Alias;
+	m_dwServerIP = record.serverIP;
+	m_nServerPort = record.serverPort;
+	m_nUserPort = record.userPort;
+	m_nKadPort = record.kadPort;
+	if (record.directCallbackFlag != (m_fDirectUDPCallback != 0)) {
+		SetDirectUDPCallbackSupport(record.directCallbackFlag);
 	}
-	m_serverCandidate = routes.serverCandidate;
-	m_lastResortIPv4 = routes.lastResortIPv4;
-	m_lastResortIPv6 = routes.lastResortIPv6;
-	m_identityFromFallback = routes.identityFromFallback;
-	m_routeUnproven = routes.routeUnproven;
+	const SSourceBuddy &buddy = record.buddy;
+	if (buddy.idValid != m_bBuddyIDValid || buddy.idFromKad != m_bBuddyIDFromKad ||
+		!std::equal(buddy.id.begin(), buddy.id.end(), m_achBuddyID)) {
+		SetBuddyID(buddy.id.data(), buddy.idFromKad);
+	}
+	m_nBuddyIP = buddy.ip;
+	m_nBuddyPort = buddy.port;
+	m_kadSourceIP = buddy.kadSourceIP;
+	m_nBuddyCandidateIP = buddy.candidateIP;
+	m_nBuddyCandidatePort = buddy.candidatePort;
+	m_nBuddyCandidateKadIP = buddy.candidateKadIP;
+	m_nBuddyCandidateKadPort = buddy.candidateKadPort;
+	m_bBuddyCandidateIsFormer = buddy.candidateIsFormer;
+	m_kadPointerMarked = buddy.pointerMarked;
+	m_kadRecordIP = buddy.pointerRecordIP;
+	m_kadRecordType = buddy.pointerRecordType;
+	m_serverCandidate = record.serverCandidate;
+	m_lastResortIPv4 = record.lastResortIPv4;
+	m_lastResortIPv6 = record.lastResortIPv6;
+	m_identityFromFallback = record.identityFromFallback;
+	m_routeUnproven = record.routeUnproven;
+	m_failedSourceRoutes = record.failedRoutes;
 }
 
 void CUpDownClient::SaveChainStart()
@@ -3119,7 +3159,8 @@ EContactResult CUpDownClient::TryToContact(bool bIgnoreMaxCon)
 		m_preparedDialAddress = CNetworkAddress::Absent();
 	}
 	// Our own request still in flight is waited for below, as before.
-	const SSourceRouteChoice choice = ChooseSourceRoute(SourceRouteFacts(HasLowID() && !dialIPv6),
+	const bool callbackOnly = CallbackOnlyContact(SourceRecord(), dialIPv6);
+	const SSourceRouteChoice choice = ChooseSourceRoute(SourceRouteFacts(callbackOnly),
 		m_dwDirectCallbackTimeout == 0 && IsDirectCallbackThrottled(m_lastDirectCallbackRequest,
 							  ::GetTickCount64(),
 							  PeerAddressing::kCallbackRequestThrottleMs));
@@ -3143,33 +3184,30 @@ EContactResult CUpDownClient::TryToContact(bool bIgnoreMaxCon)
 		return EContactResult::Contacting;
 	}
 
-	if (HasLowID() && !dialIPv6) {
-		if (!theApp->CanDoCallback(GetServerIP(), GetServerPort())) {
-			// We cannot do a callback!
-			if (GetDownloadState() == DS_CONNECTING) {
-				// A step of an earlier round is not awaited any more.
-				NoteContactStep(EContactRouteReport::None);
+	if (ContactsLowToLow(callbackOnly, theApp->CanDoCallback(GetServerIP(), GetServerPort()))) {
+		if (GetDownloadState() == DS_CONNECTING) {
+			// A step of an earlier round is not awaited any more.
+			NoteContactStep(EContactRouteReport::None);
 #ifdef ENABLE_IPV6
-				// First: its answer is a plain TCP connection to our IPv6.
-				if (GetUploadState() != US_CONNECTING && TrySendIPv6CallbackRequest(false)) {
-					return EContactResult::Contacting;
-				}
+			// First: its answer is a plain TCP connection to our IPv6.
+			if (GetUploadState() != US_CONNECTING && TrySendIPv6CallbackRequest(false)) {
+				return EContactResult::Contacting;
+			}
 #endif
-				StartLowToLowContact();
-			} else if (GetDownloadState() == DS_REQHASHSET) {
-				SetDownloadState(DS_ONQUEUE);
-				m_reqfile->SetHashSetNeeded(true);
-			}
-			if (GetUploadState() == US_CONNECTING) {
-				if (Disconnected("LowID->LowID and US_CONNECTING")) {
-					Safe_Delete();
-					return EContactResult::ClientDeleted;
-				}
-			}
-			// Nothing was sent and nothing will arrive: this peer cannot be
-			// reached while we cannot call back.
-			return EContactResult::Declined;
+			StartLowToLowContact();
+		} else if (GetDownloadState() == DS_REQHASHSET) {
+			SetDownloadState(DS_ONQUEUE);
+			m_reqfile->SetHashSetNeeded(true);
 		}
+		if (GetUploadState() == US_CONNECTING) {
+			if (Disconnected("LowID->LowID and US_CONNECTING")) {
+				Safe_Delete();
+				return EContactResult::ClientDeleted;
+			}
+		}
+		// Nothing was sent and nothing will arrive: this peer cannot be
+		// reached while we cannot call back.
+		return EContactResult::Declined;
 	}
 
 	// A source with no buddy of its own but the pointer route (type 7) asks the buddy its pointer
@@ -3775,13 +3813,16 @@ void CUpDownClient::ConnectionEstablished()
 	m_dialingIPv6 = false;
 	m_preparedDialAddress = CNetworkAddress::Absent();
 	m_dialledIPv6Address = CNetworkAddress::Absent();
-	m_routeUnproven = false;
 	m_sourceRoute = ESourceRoute::None;
 	// A fallback starts with its own routes untried, so a saved chain start counts too.
 	if (m_failedSourceRoutes != 0 || m_chainStart.Routes()) {
 		theStats::AddSourceRouteEvent(ESourceRouteEvent::ReachedAfterFailure);
 	}
-	m_failedSourceRoutes = 0;
+	{
+		SSourceRecord record = SourceRecord();
+		NoteConnectionEstablished(record);
+		ApplySourceRecord(record);
+	}
 	m_refreshedSourceRoutes = 0;
 	m_chainStart.Reset();
 #ifdef AMULE_NAT_TRAVERSAL
@@ -5028,72 +5069,44 @@ void CUpDownClient::AdoptKadBuddy(const CUpDownClient &duplicate)
 	// This copy keeps its own ESourceFrom: the mask is the set, the field is where it came from.
 	AdoptSourceOriginsFor(duplicate.GetRequestFile(), duplicate.GetSourceOriginMask());
 
-	SKadBuddyMergeFacts facts;
-	facts.incomingHasID = duplicate.HasValidBuddyID();
-	facts.existingHasID = HasValidBuddyID();
-	facts.incomingIDFromKad = duplicate.IsBuddyIDFromKad();
-	facts.existingIDFromKad = IsBuddyIDFromKad();
-	facts.incomingHasAddress = duplicate.GetBuddyIP() != 0 && duplicate.GetBuddyPort() != 0;
-	facts.existingHasAddress = GetBuddyIP() != 0 && GetBuddyPort() != 0;
-	facts.sameAddress =
-		GetBuddyIP() == duplicate.GetBuddyIP() && GetBuddyPort() == duplicate.GetBuddyPort();
-	facts.incomingFromKad = duplicate.GetSourceFrom() == SF_KADEMLIA;
-	const SKadBuddyMerge merge = DecideKadBuddyMerge(facts);
-
-	if (merge.takeID) {
-		SetBuddyID(duplicate.GetBuddyID(), duplicate.IsBuddyIDFromKad());
-	}
-	// The Kad endpoint goes with the buddy a record names: a rendezvous through that buddy must
-	// expect, punch and dial the source where that record says it is. That holds for the buddy we
-	// already use too, as a source from extended source exchange arrives with its buddy address.
-	const bool incomingHasKadEndpoint = duplicate.GetKadSourceIP() != 0 && duplicate.GetKadPort() != 0;
-	if (incomingHasKadEndpoint &&
-		(merge.takeAddress || (facts.incomingHasAddress && facts.sameAddress))) {
+	SSourceBuddy buddy = SourceBuddy();
+	uint16 kadPort = GetKadPort();
+	const SSourceBuddy incoming = duplicate.SourceBuddy();
+	const SSourceBuddyMerge result = MergeSourceBuddy(buddy,
+		kadPort,
+		m_failedSourceRoutes,
+		incoming,
+		duplicate.GetKadPort(),
+		duplicate.GetSourceFrom() == SF_KADEMLIA);
+	const SKadBuddyMerge &merge = result.merge;
+	if (result.tookKadEndpoint) {
 		NatRendezvous::NoteKadEndpointChange(m_formerKadEndpoints,
 			{ GetKadSourceIP(), GetKadPort() },
 			{ duplicate.GetKadSourceIP(), duplicate.GetKadPort() });
-		SetKadSourceIP(duplicate.GetKadSourceIP());
-		SetKadPort(duplicate.GetKadPort());
 	}
-	if (merge.takeAddress) {
-		SetBuddyIP(duplicate.GetBuddyIP());
-		SetBuddyPort(duplicate.GetBuddyPort());
-		m_nBuddyCandidateIP = 0;
-		m_nBuddyCandidatePort = 0;
-		m_nBuddyCandidateKadIP = 0;
-		m_nBuddyCandidateKadPort = 0;
-		m_bBuddyCandidateIsFormer = false;
+	if (merge.takeID) {
+		SetBuddyID(buddy.id.data(), buddy.idFromKad);
 	}
-	// The record's Kad endpoint is kept with the candidate, whichever node returned it again.
-	if (merge.storeCandidate && incomingHasKadEndpoint && m_nBuddyCandidateIP == duplicate.GetBuddyIP() &&
-		m_nBuddyCandidatePort == duplicate.GetBuddyPort()) {
-		m_nBuddyCandidateKadIP = duplicate.GetKadSourceIP();
-		m_nBuddyCandidateKadPort = duplicate.GetKadPort();
-	}
-	// One Kad search returns the same fallback from several nodes.
-	if (merge.storeCandidate && (m_nBuddyCandidateIP != duplicate.GetBuddyIP() ||
-					    m_nBuddyCandidatePort != duplicate.GetBuddyPort())) {
-		m_nBuddyCandidateIP = duplicate.GetBuddyIP();
-		m_nBuddyCandidatePort = duplicate.GetBuddyPort();
-		m_nBuddyCandidateKadIP = incomingHasKadEndpoint ? duplicate.GetKadSourceIP() : 0;
-		m_nBuddyCandidateKadPort = incomingHasKadEndpoint ? duplicate.GetKadPort() : 0;
-		m_bBuddyCandidateIsFormer = false;
+	m_nBuddyIP = buddy.ip;
+	m_nBuddyPort = buddy.port;
+	m_kadSourceIP = buddy.kadSourceIP;
+	SetKadPort(kadPort);
+	m_nBuddyCandidateIP = buddy.candidateIP;
+	m_nBuddyCandidatePort = buddy.candidatePort;
+	m_nBuddyCandidateKadIP = buddy.candidateKadIP;
+	m_nBuddyCandidateKadPort = buddy.candidateKadPort;
+	m_bBuddyCandidateIsFormer = buddy.candidateIsFormer;
+	m_kadPointerMarked = buddy.pointerMarked;
+	m_kadRecordIP = buddy.pointerRecordIP;
+	m_kadRecordType = buddy.pointerRecordType;
+	if (result.storedCandidate) {
 		AddDebugLogLineN(logKadBuddy,
 			CFormat("Kad buddy %s kept as a fallback for source %s, which uses %s") %
 				Uint32_16toStringIP_Port(m_nBuddyCandidateIP, m_nBuddyCandidatePort) %
 				GetUserHash().Encode() %
 				Uint32_16toStringIP_Port(GetBuddyIP(), GetBuddyPort()));
 	}
-	// Only a Kad record carries the pointer route; the copy we keep may have come another way.
-	// A copy whose buddy is taken also gives the record the route now comes from.
-	if (duplicate.m_kadPointerMarked && (!m_kadPointerMarked || merge.takeAddress)) {
-		SetKadPointerRoute(duplicate.m_kadRecordIP, duplicate.m_kadRecordType);
-	}
 	if (merge.takeID || merge.takeAddress) {
-		m_failedSourceRoutes &= ~SourceRouteBit(ESourceRoute::KadBuddy);
-		if (GetKadPort() == 0) {
-			SetKadPort(duplicate.GetKadPort());
-		}
 		wxString taken = "address";
 		if (merge.takeID) {
 			taken = merge.takeAddress ? "ID and address" : "ID";
@@ -5127,23 +5140,18 @@ void CUpDownClient::AdoptContactRoutes(const CUpDownClient &duplicate)
 	AdoptKadBuddy(duplicate);
 	m_declaredNatTTransports |= duplicate.GetDeclaredNatTTransports();
 
-	const SStoredSourceRoute incomingRoute = StoredRouteOf(duplicate);
-	SSourceRouteMergeFacts facts;
-	facts.incomingServerLowID = duplicate.HasLowID() && duplicate.GetUserIDHybrid() > 1 &&
-				    duplicate.GetServerIP() != 0 && duplicate.GetServerPort() != 0;
-	facts.incomingDirectCallback = duplicate.SupportsDirectUDPCallback() &&
-				       duplicate.GetConnectIP() != 0 && duplicate.GetKadPort() != 0;
-	facts.incomingHighIDIPv4 = !duplicate.HasLowID() && duplicate.GetConnectIP() != 0;
-	// A connected client proved its route with a hello, which outranks any source list.
-	facts.incomingTrusted =
-		!IsConnected() && duplicate.GetSourceFrom() == SF_LOCAL_SERVER &&
-		theApp->serverconnect != nullptr &&
+	const SSourceRecord incomingRecord = duplicate.SourceRecord();
+	const SStoredSourceRoute incomingRoute = StoredRouteOf(incomingRecord);
+	SRouteMergeContext context;
+	context.keptConnected = IsConnected();
+	context.incomingFromOurServer =
+		duplicate.GetSourceFrom() == SF_LOCAL_SERVER && theApp->serverconnect != nullptr &&
 		theApp->serverconnect->IsLocalServer(duplicate.GetServerIP(), duplicate.GetServerPort());
 #ifdef ENABLE_IPV6
 	const CNetworkAddress &incoming = duplicate.GetUserAddress();
-	facts.existingHasAdvertisedIPv6 = HasModIPv6();
-	facts.incomingRoutableIPv6 = incoming.IsGloballyRoutableIPv6() && !incoming.IsIPv4Mapped();
+	context.keptHasAdvertisedIPv6 = HasModIPv6();
 #endif
+	const SSourceRouteMergeFacts facts = RouteMergeFactsOf(incomingRecord, context);
 
 	// A chain may have moved this client to a fallback. The routes it goes back to after a failed
 	// chain take the merge as decided on them, not on the fallback.
@@ -5155,10 +5163,14 @@ void CUpDownClient::AdoptContactRoutes(const CUpDownClient &duplicate)
 		m_chainStart.Update(start);
 	}
 
-	SSourceRoutes routes = CurrentRoutes();
-	const SSourceRouteMerge merge =
-		MergeSourceRoutes(routes, facts, incomingRoute, chainStart ? &*chainStart : nullptr);
-	ApplyRoutes(routes);
+	SSourceRecord record = SourceRecord();
+	const SSourceRouteMerge merge = MergeRecordRoutes(record,
+		incomingRecord,
+		facts,
+		chainStart ? &*chainStart : nullptr,
+		m_sourceRoute,
+		m_refreshedSourceRoutes);
+	ApplySourceRecord(record);
 
 	wxString taken;
 	bool tookRoute = merge.takeServerRoute || merge.replaceWithHighID || merge.takeDirectCallback;
@@ -5170,27 +5182,18 @@ void CUpDownClient::AdoptContactRoutes(const CUpDownClient &duplicate)
 		taken += " (old server route kept as a fallback)";
 	}
 	if (merge.takeServerRoute) {
-		m_failedSourceRoutes &= ~SourceRouteBit(ESourceRoute::ServerCallback);
-		if (m_sourceRoute == ESourceRoute::ServerCallback) {
-			m_refreshedSourceRoutes |= SourceRouteBit(ESourceRoute::ServerCallback);
-		}
 		taken += " server callback";
 	}
 	if (merge.storeServerCandidate) {
 		taken += " fallback server route";
 	}
 	if (merge.replaceWithHighID) {
-		m_failedSourceRoutes &= ~SourceRouteBit(ESourceRoute::Dial);
-		if (m_sourceRoute == ESourceRoute::Dial) {
-			m_refreshedSourceRoutes |= SourceRouteBit(ESourceRoute::Dial);
-		}
 		taken += " HighID address from our server";
 	}
 	if (merge.takeLastResortIPv4) {
 		taken += " last-resort IPv4";
 	}
 	if (merge.takeDirectCallback) {
-		m_failedSourceRoutes &= ~SourceRouteBit(ESourceRoute::DirectUdpCallback);
 		taken += " direct callback";
 	}
 #ifdef ENABLE_IPV6
@@ -5326,8 +5329,7 @@ bool CUpDownClient::SwitchToBuddyCandidate()
 
 bool CUpDownClient::UsesKadPointerRoute() const
 {
-	// The pointer is keyed by the user hash: a marker-only hash (#2566) is shared by many peers.
-	return m_kadPointerMarked && HasValidHash() && thePrefs::IsKadBuddyPointerEnabled();
+	return ::UsesKadPointerRoute(SourceRecord(), thePrefs::IsKadBuddyPointerEnabled());
 }
 
 bool CUpDownClient::TakeKadPointerRoute()
@@ -5503,26 +5505,6 @@ bool CUpDownClient::DeferKadPointerLookup()
 	// About when a running lookup ends and leaves room for this one. Not a miss.
 	WaitForKadPointerLookup(SEC2MS(KAD_POINTER_LOOKUP_SECONDS));
 	return true;
-}
-
-void CUpDownClient::DropKadBuddy()
-{
-	if (!HasValidBuddyID() && GetBuddyIP() == 0 && GetBuddyPort() == 0 && m_nBuddyCandidateIP == 0) {
-		return;
-	}
-	AddDebugLogLineN(logKadBuddy,
-		CFormat("Kad buddy %s of source %s dropped: its hello names none") %
-			Uint32_16toStringIP_Port(GetBuddyIP(), GetBuddyPort()) % GetUserHash().Encode());
-	SetBuddyID(nullptr);
-	SetBuddyIP(0);
-	SetBuddyPort(0);
-	m_nBuddyCandidateIP = 0;
-	m_nBuddyCandidatePort = 0;
-	m_nBuddyCandidateKadIP = 0;
-	m_nBuddyCandidateKadPort = 0;
-	m_bBuddyCandidateIsFormer = false;
-	// The pointer route, if the record has one, looks the buddy up again.
-	m_kadPointerBuddyAsked = false;
 }
 
 void CUpDownClient::WaitForKadPointerLookup(uint64 delayMs)
@@ -6111,7 +6093,7 @@ void CUpDownClient::SetConnectOptions(uint8_t options, bool encryption, bool cal
 	SetCryptLayerSupport((options & EncryptionRequirement::kCryptSupported) != 0 && encryption);
 	SetCryptLayerRequest((options & EncryptionRequirement::kCryptRequested) != 0 && encryption);
 	SetCryptLayerRequires((options & EncryptionRequirement::kCryptRequired) != 0 && encryption);
-	SetDirectUDPCallbackSupport((options & 0x08) != 0 && callback);
+	SetDirectUDPCallbackSupport(DirectCallbackOfOptions(options, callback));
 }
 
 #ifdef DEBUG_ZOMBIE_CLIENTS

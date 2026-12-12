@@ -1702,6 +1702,22 @@ static void SetKadSourceConnectOptions(CUpDownClient &source, uint8_t connectOpt
 		CFormat("Kad source %s declares NAT-T over %s") % source.GetUserHash().Encode() % names);
 }
 
+//! A Kad result's source, before its connect options.
+static CUpDownClient *NewKadSource(
+	const SKadSourceResult &result, const Kademlia::CUInt128 &contactID, CPartFile *file)
+{
+	CUpDownClient *source =
+		new CUpDownClient(result.tcpPort, KadSourceUserID(result), 0, 0, file, false, true);
+	source->SetSourceFrom(SF_KADEMLIA);
+	SSourceRecord record = source->SourceRecord();
+	ApplyKadSourceResult(record, result);
+	source->ApplySourceRecord(record);
+	uint8_t cID[16];
+	contactID.ToByteArray(cID);
+	source->SetUserHash(CMD4Hash(cID));
+	return source;
+}
+
 void CDownloadQueue::KademliaSearchFile(uint32_t searchID,
 	const Kademlia::CUInt128 *pcontactID,
 	const Kademlia::CUInt128 *pbuddyID,
@@ -1775,6 +1791,11 @@ void CDownloadQueue::KademliaSearchFile(uint32_t searchID,
 	}
 #endif
 
+	SKadSourceResult result;
+	result.type = type;
+	result.ip = ip;
+	result.tcpPort = tcp;
+	result.udpPort = udp;
 	CUpDownClient *ctemp = NULL;
 	switch (type) {
 	case 4:
@@ -1794,13 +1815,8 @@ void CDownloadQueue::KademliaSearchFile(uint32_t searchID,
 					Uint32toStringIP(ED2KID));
 			return;
 		}
-		ctemp = new CUpDownClient(tcp, ip, 0, 0, temp, false, true);
-		ctemp->SetSourceFrom(SF_KADEMLIA);
 		// Server IP and port are not actually sent or needed for HighID sources.
-		ctemp->SetKadPort(udp);
-		uint8_t cID[16];
-		pcontactID->ToByteArray(cID);
-		ctemp->SetUserHash(CMD4Hash(cID));
+		ctemp = NewKadSource(result, *pcontactID, temp);
 		break;
 	}
 	case 2: {
@@ -1809,25 +1825,13 @@ void CDownloadQueue::KademliaSearchFile(uint32_t searchID,
 	}
 	case 5:
 	case 3: {
-		// This will be a firewalled client connected to Kad only.
-		// We set the clientID to 1 as a Kad user only has 1 buddy.
-		ctemp = new CUpDownClient(tcp, 1, 0, 0, temp, false, true);
-		// The only reason we set the real IP is for when we get a callback
-		// from this firewalled source, the compare method will match them.
-		ctemp->SetSourceFrom(SF_KADEMLIA);
-		ctemp->SetKadPort(udp);
-		uint8_t cID[16];
-		pcontactID->ToByteArray(cID);
-		ctemp->SetUserHash(CMD4Hash(cID));
-		pbuddyID->ToByteArray(cID);
-		ctemp->SetBuddyID(cID, true);
-		ctemp->SetBuddyIP(buddyip);
-		ctemp->SetBuddyPort(buddyport);
-		ctemp->SetKadSourceIP(ED2KID);
+		// A firewalled client connected to Kad only: a Kad user has only one buddy.
+		pbuddyID->ToByteArray(result.buddyID.data());
+		result.buddyIP = buddyip;
+		result.buddyPort = buddyport;
 		// A marked record has a pointer behind it, published from the IP the storer recorded.
-		if (pointerVersion == KAD_POINTER_VERSION) {
-			ctemp->SetKadPointerRoute(ip, type);
-		}
+		result.pointer = pointerVersion == KAD_POINTER_VERSION;
+		ctemp = NewKadSource(result, *pcontactID, temp);
 		break;
 	}
 	case 6: {
@@ -1848,26 +1852,15 @@ void CDownloadQueue::KademliaSearchFile(uint32_t searchID,
 			break;
 		}
 
-		ctemp = new CUpDownClient(tcp, 1, 0, 0, temp, false, true);
-		ctemp->SetSourceFrom(SF_KADEMLIA);
-		ctemp->SetKadPort(udp);
-		ctemp->SetIP(ED2KID); // need to set the IP address, which cannot be used for TCP but for UDP
-		uint8_t cID[16];
-		pcontactID->ToByteArray(cID);
-		ctemp->SetUserHash(CMD4Hash(cID));
+		ctemp = NewKadSource(result, *pcontactID, temp);
 		break;
 	}
 	case 7: {
 		// The IPv6 route above was refused. FT_SOURCEIP must not be dialled, but the pointer route
 		// names the buddy to ask once the source has one (#2513, emule-qt ipv6-spec §5.6.1).
 		if (pointerVersion == KAD_POINTER_VERSION && thePrefs::IsKadBuddyPointerEnabled()) {
-			ctemp = new CUpDownClient(tcp, 1, 0, 0, temp, false, true);
-			ctemp->SetSourceFrom(SF_KADEMLIA);
-			ctemp->SetKadPort(udp);
-			uint8_t cID[16];
-			pcontactID->ToByteArray(cID);
-			ctemp->SetUserHash(CMD4Hash(cID));
-			ctemp->SetKadPointerRoute(ip, type);
+			result.pointer = true;
+			ctemp = NewKadSource(result, *pcontactID, temp);
 			break;
 		}
 		AddDebugLogLineN(logKadSearch,
