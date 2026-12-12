@@ -272,3 +272,110 @@ TEST(CValueMapTest, OneTagNameAcrossTwoTypesKeepsSeparateCaches)
 	vm.CreateTag(100, true, &second);
 	ASSERT_EQUALS((size_t)1, EmittedCount(second));
 }
+
+// The cache keeps a 64-bit hash of a string, hash or nested tag, not a copy. These pin that a real
+// change still goes out and an unchanged value still stays home.
+TEST(CValueMapTest, StringOfTheSameLengthIsEmittedAgain)
+{
+	CValueMap vm;
+	CECEmptyTag first(1);
+	vm.CreateTag(100, wxString(wxT("abcd")), &first);
+	ASSERT_EQUALS((size_t)1, EmittedCount(first));
+
+	CECEmptyTag second(1);
+	vm.CreateTag(100, wxString(wxT("abce")), &second);
+	ASSERT_EQUALS((size_t)1, EmittedCount(second));
+
+	CECEmptyTag third(1);
+	vm.CreateTag(100, wxString(wxT("abce")), &third);
+	ASSERT_EQUALS((size_t)0, EmittedCount(third));
+
+	CECEmptyTag fourth(1);
+	vm.CreateTag(100, wxString(), &fourth);
+	ASSERT_EQUALS((size_t)1, EmittedCount(fourth));
+}
+
+TEST(CValueMapTest, Md4ChangeIsEmittedAgain)
+{
+	unsigned char bytes[16] = {};
+	CValueMap vm;
+	CECEmptyTag first(1);
+	vm.CreateTag(100, CMD4Hash(bytes), &first);
+	ASSERT_EQUALS((size_t)1, EmittedCount(first));
+
+	CECEmptyTag second(1);
+	vm.CreateTag(100, CMD4Hash(bytes), &second);
+	ASSERT_EQUALS((size_t)0, EmittedCount(second));
+
+	bytes[15] = 1;
+	CECEmptyTag third(1);
+	vm.CreateTag(100, CMD4Hash(bytes), &third);
+	ASSERT_EQUALS((size_t)1, EmittedCount(third));
+}
+
+namespace
+{
+CECTag NestedTag(uint64 childValue)
+{
+	CECEmptyTag outer(100);
+	outer.AddTag(CECTag(101, (uint64)7));
+	outer.AddTag(CECTag(102, childValue));
+	return outer;
+}
+} // namespace
+
+TEST(CValueMapTest, TagWithAChangedChildIsEmittedAgain)
+{
+	CValueMap vm;
+	CECEmptyTag first(1);
+	ASSERT_TRUE(first.AddTag(NestedTag(1), &vm));
+	ASSERT_EQUALS((size_t)1, EmittedCount(first));
+	ASSERT_EQUALS((size_t)2, first.GetFirstTagSafe()->GetTagCount());
+
+	CECEmptyTag second(1);
+	ASSERT_TRUE(!second.AddTag(NestedTag(1), &vm));
+	ASSERT_EQUALS((size_t)0, EmittedCount(second));
+
+	CECEmptyTag third(1);
+	ASSERT_TRUE(third.AddTag(NestedTag(2), &vm));
+	ASSERT_EQUALS((size_t)1, EmittedCount(third));
+}
+
+TEST(CValueMapTest, ForgetTagLetsTheSameTagGoOutAgain)
+{
+	CValueMap vm;
+	CECEmptyTag first(1);
+	first.AddTag(NestedTag(1), &vm);
+	vm.ForgetTag(100);
+	ASSERT_TRUE(!vm.HasTag(100));
+
+	CECEmptyTag second(1);
+	ASSERT_TRUE(second.AddTag(NestedTag(1), &vm));
+	ASSERT_TRUE(vm.HasTag(100));
+}
+
+// Tags arrive in no particular order; each must keep its own last value.
+TEST(CValueMapTest, ManyTagsInAnyOrderKeepTheirOwnValues)
+{
+	CValueMap vm;
+	CECEmptyTag first(1);
+	for (ec_tagname_t name = 0; name < 64; ++name) {
+		const ec_tagname_t scrambled = static_cast<ec_tagname_t>((name * 37) % 64);
+		vm.CreateTag(scrambled, (uint64)scrambled, &first);
+		vm.CreateTag(scrambled, wxString::Format(wxT("%u"), (unsigned)scrambled), &first);
+	}
+	ASSERT_EQUALS((size_t)128, EmittedCount(first));
+
+	CECEmptyTag second(1);
+	for (ec_tagname_t name = 0; name < 64; ++name) {
+		vm.CreateTag(name, (uint64)name, &second);
+		vm.CreateTag(name, wxString::Format(wxT("%u"), (unsigned)name), &second);
+		ASSERT_TRUE(vm.HasSentInt(name));
+	}
+	ASSERT_EQUALS((size_t)0, EmittedCount(second));
+
+	CECEmptyTag third(1);
+	vm.CreateTag(33, (uint64)1000, &third);
+	vm.CreateTag(34, (uint64)34, &third);
+	ASSERT_EQUALS((size_t)1, EmittedCount(third));
+}

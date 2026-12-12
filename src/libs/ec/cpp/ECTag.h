@@ -54,6 +54,9 @@ using Kademlia::CUInt128;
 class CECSocket;
 class CValueMap;
 
+// 64-bit hash of a byte range; `seed` chains several ranges into one hash.
+uint64_t ECHashBytes(const void *data, size_t length, uint64_t seed = 0);
+
 /**
  * Holds an IPv4 address.
  */
@@ -128,6 +131,8 @@ public:
 	CECTag &operator=(const CECTag &rhs);
 	bool operator==(const CECTag &tag) const;
 	bool operator!=(const CECTag &tag) const { return !(*this == tag); }
+	// Hash of everything operator== compares, children included.
+	uint64_t Fingerprint() const;
 	bool AddTag(const CECTag &tag, CValueMap *valuemap = NULL);
 	void AddTag(ec_tagname_t name, uint64_t data, CValueMap *valuemap = NULL);
 	void AddTag(ec_tagname_t name, const CMD4Hash &data, CValueMap *valuemap);

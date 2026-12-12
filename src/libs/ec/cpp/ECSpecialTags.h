@@ -35,7 +35,10 @@
 
 #include <wx/arrstr.h> // Needed for wxArrayString (refused-directory out-parameter of Apply)
 
+#include <algorithm> // Needed for std::lower_bound
+#include <cstring>   // Needed for memcpy
 #include <map>
+#include <vector>
 
 /*
  * Specific tags for specific requests.
@@ -58,85 +61,124 @@ class CFriend;
 
 class CValueMap
 {
-	// Tag -> last value transmitted to the remote side.
-	std::map<ec_tagname_t, uint8> m_map_uint8;
-	std::map<ec_tagname_t, uint16> m_map_uint16;
-	std::map<ec_tagname_t, uint32> m_map_uint32;
-	std::map<ec_tagname_t, uint64> m_map_uint64;
-	std::map<ec_tagname_t, CMD4Hash> m_map_md4;
-	std::map<ec_tagname_t, CUInt128> m_map_uint128;
-	std::map<ec_tagname_t, wxString> m_map_string;
-	std::map<ec_tagname_t, double> m_map_double;
-	std::map<ec_tagname_t, bool> m_map_bool;
-	std::map<ec_tagname_t, CECTag> m_map_tag;
+	// Each type keeps its own cache: the same tag name sent as two types never suppresses itself.
+	enum EKind : uint32
+	{
+		KIND_UINT8,
+		KIND_UINT16,
+		KIND_UINT32,
+		KIND_UINT64,
+		KIND_MD4,
+		KIND_UINT128,
+		KIND_STRING,
+		KIND_DOUBLE,
+		KIND_BOOL,
+		KIND_TAG
+	};
+
+	// The last value sent: integers as they are, everything else as a 64-bit hash.
+	// One flat vector per object instead of a tree node per tag: a daemon keeps one
+	// of these for every object on every EC connection.
+	struct SEntry
+	{
+		uint32 key;
+		uint64 value;
+	};
+
+	std::vector<SEntry> m_entries; // Sorted by key.
+
+	static uint32 Key(EKind kind, ec_tagname_t tagname)
+	{
+		return (static_cast<uint32>(kind) << 16) | tagname;
+	}
+
+	// A function object, not a function: std::lower_bound then inlines the compare.
+	struct SKeyLess
+	{
+		bool operator()(const SEntry &entry, uint32 key) const { return entry.key < key; }
+	};
+
+	std::vector<SEntry>::iterator Find(uint32 key)
+	{
+		return std::lower_bound(m_entries.begin(), m_entries.end(), key, SKeyLess());
+	}
+
+	bool Contains(uint32 key) const
+	{
+		const std::vector<SEntry>::const_iterator it =
+			std::lower_bound(m_entries.begin(), m_entries.end(), key, SKeyLess());
+		return it != m_entries.end() && it->key == key;
+	}
+
+	// Stores `value` for the key and reports whether it is new or changed.
+	bool Update(EKind kind, ec_tagname_t tagname, uint64 value)
+	{
+		const uint32 key = Key(kind, tagname);
+		const std::vector<SEntry>::iterator it = Find(key);
+		if (it != m_entries.end() && it->key == key) {
+			if (it->value == value) {
+				return false;
+			}
+			it->value = value;
+			return true;
+		}
+		m_entries.insert(it, SEntry{ key, value });
+		return true;
+	}
 
 	template <class T>
-	void CreateTagT(ec_tagname_t tagname, const T &value, std::map<ec_tagname_t, T> &map, CECTag *parent)
+	void CreateTagT(EKind kind, ec_tagname_t tagname, uint64 value, const T &tagValue, CECTag *parent)
 	{
-		// One probe, not two. The unchanged path is the common one, and
-		// count()+operator[] walked the tree twice for it, plus a third to assign
-		// on a change. lower_bound doubles as the insertion hint on a miss.
-		const typename std::map<ec_tagname_t, T>::iterator it = map.lower_bound(tagname);
-		if (it != map.end() && it->first == tagname) {
-			if (it->second != value) {
-				parent->AddTag(CECTag(tagname, value));
-				it->second = value;
-			}
-			return;
+		if (Update(kind, tagname, value)) {
+			parent->AddTag(CECTag(tagname, tagValue));
 		}
-		parent->AddTag(CECTag(tagname, value));
-		map.insert(it, std::pair<const ec_tagname_t, T>(tagname, value));
+	}
+
+	static uint64 Hash(const wxString &value)
+	{
+#if wxUSE_UNICODE_UTF8
+		const wxScopedCharBuffer utf8 = value.utf8_str();
+		return ECHashBytes(utf8.data(), utf8.length());
+#else
+		return ECHashBytes(value.wx_str(), value.length() * sizeof(wxStringCharType));
+#endif
 	}
 
 public:
-	CValueMap() {}
-
-	CValueMap(const CValueMap &valuemap)
-	{
-		m_map_uint8 = valuemap.m_map_uint8;
-		m_map_uint16 = valuemap.m_map_uint16;
-		m_map_uint32 = valuemap.m_map_uint32;
-		m_map_uint64 = valuemap.m_map_uint64;
-		m_map_md4 = valuemap.m_map_md4;
-		m_map_uint128 = valuemap.m_map_uint128;
-		m_map_string = valuemap.m_map_string;
-		m_map_double = valuemap.m_map_double;
-		m_map_bool = valuemap.m_map_bool;
-		m_map_tag = valuemap.m_map_tag;
-	}
-
 	// Whether an integer tag was ever sent through this map (they all go through uint64): lets a
 	// caller that omits a value while it is zero still send its reset to zero.
-	bool HasSentInt(ec_tagname_t tagname) const { return m_map_uint64.count(tagname) > 0; }
+	bool HasSentInt(ec_tagname_t tagname) const { return Contains(Key(KIND_UINT64, tagname)); }
 
 	void CreateTag(ec_tagname_t tagname, uint8 value, CECTag *parent)
 	{
-		CreateTagT<uint8>(tagname, value, m_map_uint8, parent);
+		CreateTagT(KIND_UINT8, tagname, value, value, parent);
 	}
 
 	void CreateTag(ec_tagname_t tagname, uint16 value, CECTag *parent)
 	{
-		CreateTagT<uint16>(tagname, value, m_map_uint16, parent);
+		CreateTagT(KIND_UINT16, tagname, value, value, parent);
 	}
 
 	void CreateTag(ec_tagname_t tagname, uint32 value, CECTag *parent)
 	{
-		CreateTagT<uint32>(tagname, value, m_map_uint32, parent);
+		CreateTagT(KIND_UINT32, tagname, value, value, parent);
 	}
 
 	void CreateTag(ec_tagname_t tagname, uint64 value, CECTag *parent)
 	{
-		CreateTagT<uint64>(tagname, value, m_map_uint64, parent);
+		CreateTagT(KIND_UINT64, tagname, value, value, parent);
 	}
 
 	void CreateTag(ec_tagname_t tagname, const CMD4Hash &value, CECTag *parent)
 	{
-		CreateTagT<CMD4Hash>(tagname, value, m_map_md4, parent);
+		CreateTagT(KIND_MD4, tagname, ECHashBytes(value.GetHash(), 16), value, parent);
 	}
 
 	void CreateTag(ec_tagname_t tagname, const CUInt128 &value, CECTag *parent)
 	{
-		CreateTagT<CUInt128>(tagname, value, m_map_uint128, parent);
+		uint8 bytes[16];
+		value.ToByteArray(bytes);
+		CreateTagT(KIND_UINT128, tagname, ECHashBytes(bytes, sizeof(bytes)), value, parent);
 	}
 
 	// String literals must not reach the bool overload. `const char*` -> bool is a
@@ -160,40 +202,46 @@ public:
 	// would change the wire type and break every client that reads it.
 	void CreateTag(ec_tagname_t tagname, bool value, CECTag *parent)
 	{
-		CreateTagT<bool>(tagname, value, m_map_bool, parent);
+		CreateTagT(KIND_BOOL, tagname, value, value, parent);
 	}
 
+	// Compared by bit pattern, so a NaN is sent once and -0.0 differs from 0.0.
 	void CreateTag(ec_tagname_t tagname, double value, CECTag *parent)
 	{
-		CreateTagT<double>(tagname, value, m_map_double, parent);
+		uint64 bits;
+		memcpy(&bits, &value, sizeof(bits));
+		CreateTagT(KIND_DOUBLE, tagname, bits, value, parent);
 	}
 
-	// By const reference: wxString copies allocate, and the callers hand us
-	// values straight from getters that already return a reference.
 	void CreateTag(ec_tagname_t tagname, const wxString &value, CECTag *parent)
 	{
-		CreateTagT<wxString>(tagname, value, m_map_string, parent);
+		CreateTagT(KIND_STRING, tagname, Hash(value), value, parent);
 	}
 
 	bool AddTag(const CECTag &tag, CECTag *parent)
 	{
-		bool ret = false;
-		ec_tagname_t tagname = tag.GetTagName();
-		if (m_map_tag.count(tagname) == 0 || m_map_tag[tagname] != tag) {
-			m_map_tag[tagname] = tag;
-			parent->AddTag(tag);
-			ret = true;
+		// parent->AddTag() empties `tag`, so hash it first.
+		if (!Update(KIND_TAG, tag.GetTagName(), tag.Fingerprint())) {
+			return false;
 		}
-		return ret;
+		parent->AddTag(tag);
+		return true;
 	}
 
-	void ForgetTag(ec_tagname_t tagname) { m_map_tag.erase(tagname); }
+	void ForgetTag(ec_tagname_t tagname)
+	{
+		const uint32 key = Key(KIND_TAG, tagname);
+		const std::vector<SEntry>::iterator it = Find(key);
+		if (it != m_entries.end() && it->key == key) {
+			m_entries.erase(it);
+		}
+	}
 
 	// True when a value for this tag has already gone out on this connection.
 	// Decides whether a now-absent field needs an explicit "it is gone" frame: an
 	// unoffered tag reads as UNCHANGED, since AddTag transmits only on a
 	// difference and every receiver is add-only.
-	bool HasTag(ec_tagname_t tagname) const { return m_map_tag.count(tagname) != 0; }
+	bool HasTag(ec_tagname_t tagname) const { return Contains(Key(KIND_TAG, tagname)); }
 };
 
 // Add `value` under `tagname` to `parent`, letting the value map decide whether
