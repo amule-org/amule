@@ -136,14 +136,19 @@ TEST(KadBuddyMergePolicy, AFormerBuddyWaitsUntilBothLayoutsFailed)
 	ASSERT_TRUE(ShouldSwitchToBuddyCandidate(true, true, true, true));
 }
 
-// A firewalled peer with a buddy names it in every hello: one that names none has no buddy now.
+// A firewalled peer with an IPv4 buddy names it in every hello: one that names none has no buddy
+// we can reach now.
 TEST(KadBuddyMergePolicy, AHelloThatNamesNoBuddyDropsIt)
 {
 	ASSERT_TRUE(HelloDropsKadBuddy(false, false));
-	ASSERT_FALSE(HelloDropsKadBuddy(true, true));
-	// Each tag alone takes what it names, as before.
 	ASSERT_FALSE(HelloDropsKadBuddy(true, false));
+}
+
+// The buddy ID of a peer we serve is the one we serve: its first hello comes before it has a buddy.
+TEST(KadBuddyMergePolicy, APeerWeServeKeepsTheIDWeServe)
+{
 	ASSERT_FALSE(HelloDropsKadBuddy(false, true));
+	ASSERT_FALSE(HelloDropsKadBuddy(true, true));
 }
 
 TEST(KadBuddyMergePolicy, TheBuddyLeftIsKeptOnlyWithALayoutLeft)

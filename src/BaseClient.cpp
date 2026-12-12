@@ -552,7 +552,6 @@ bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 	m_strModVersion.Clear();
 	uint32 dwEmuleTags = 0;
 	bool buddyIPTag = false;
-	bool buddyPortTag = false;
 
 	CMD4Hash hash = data.ReadHash();
 	const bool routeUnproven = PeerAddressing::HelloRouteUnproven(
@@ -653,7 +652,6 @@ bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 			// 16 --Reserved for future use--
 			// 16 BUDDY Port
 			m_nBuddyPort = (uint16)temptag.GetInt();
-			buddyPortTag = true;
 #ifdef __PACKET_DEBUG__
 			AddLogLineNS(CFormat("Hello type packet processing with eMule BuddyPort=%u") %
 				     m_nBuddyPort);
@@ -866,7 +864,7 @@ bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 		}
 	}
 
-	if (HelloDropsKadBuddy(buddyIPTag, buddyPortTag)) {
+	if (HelloDropsKadBuddy(buddyIPTag, IsServedBuddy())) {
 		DropKadBuddy();
 	}
 	m_nUserPort = nUserPort;

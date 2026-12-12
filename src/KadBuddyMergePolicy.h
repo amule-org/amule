@@ -102,12 +102,13 @@ inline bool KeepsFormerBuddy(bool returningToFormer, bool otherLayoutTried)
 
 /**
  * Whether a hello leaves the peer without the Kad buddy an earlier record named. A firewalled peer
- * with a buddy names it in every hello (CT_EMULE_BUDDYIP and CT_EMULE_BUDDYUDP), so a hello that
- * names neither says the peer has none now.
+ * with an IPv4 buddy names it in every hello (CT_EMULE_BUDDYIP), so a hello without it says the peer
+ * has no buddy we can reach now; one with an IPv6 buddy (eMuleAI) sends only its port. The buddy ID
+ * of a peer we serve as its buddy (@a servedBuddy) is the one we serve, and its hellos name none.
  */
-inline bool HelloDropsKadBuddy(bool buddyIPTag, bool buddyPortTag)
+inline bool HelloDropsKadBuddy(bool buddyIPTag, bool servedBuddy)
 {
-	return !buddyIPTag && !buddyPortTag;
+	return !buddyIPTag && !servedBuddy;
 }
 
 #endif // KAD_BUDDY_MERGE_POLICY_H
