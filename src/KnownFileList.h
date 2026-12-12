@@ -105,6 +105,8 @@ public:
 	 */
 	size_t GetKnownFileCount() const;
 
+	// A save on the scheduler thread prunes records and their index entries, so both take
+	// list_mut.
 	void PrepareIndex();
 	void ReleaseIndex();
 
@@ -131,6 +133,10 @@ private:
 	mutable wxMutex list_mut;
 
 	bool Append(CKnownFile *, bool afterHashing = false);
+
+	// PrepareIndex() and ReleaseIndex() for a caller that holds list_mut.
+	void BuildIndex();
+	void DropIndex();
 
 	CKnownFile *IsOnDuplicates(const CPath &filename, uint32 in_date, uint64 in_size) const;
 

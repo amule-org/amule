@@ -118,7 +118,7 @@ bool CKnownFileList::Init(const LoadProgressCb &progressCb)
 		// over the whole load. Prebuilding the empty index lets Append maintain it
 		// incrementally, so every collision check takes the equal_range fast path (issue
 		// #562, a ~36 s startup gap on a 200 k-file library).
-		PrepareIndex();
+		BuildIndex();
 		// Coarse enough that the callback costs nothing against the record parse, fine
 		// enough that a 300k-entry load still reports about 300 times.
 		constexpr uint32 kProgressEvery = 1024;
@@ -136,7 +136,7 @@ bool CKnownFileList::Init(const LoadProgressCb &progressCb)
 				progressCb(i, RecordsNumber);
 			}
 		}
-		ReleaseIndex();
+		DropIndex();
 		AddDebugLogLineN(logKnownFiles, "Finished reading known files");
 
 		return true;
@@ -279,7 +279,7 @@ void CKnownFileList::Clear()
 
 	DeleteContents(m_knownFileMap);
 	DeleteContents(m_duplicateFileList);
-	ReleaseIndex();
+	DropIndex();
 	m_pinnedDuplicates.clear();
 	m_initialShareScanComplete = false;
 }
@@ -656,7 +656,19 @@ bool CKnownFileList::Append(CKnownFile *Record, bool afterHashing)
 // is the same precision FindKnownFile's inputs and KnownFileMatches use.
 void CKnownFileList::PrepareIndex()
 {
-	ReleaseIndex();
+	wxMutexLocker sLock(list_mut);
+	BuildIndex();
+}
+
+void CKnownFileList::ReleaseIndex()
+{
+	wxMutexLocker sLock(list_mut);
+	DropIndex();
+}
+
+void CKnownFileList::BuildIndex()
+{
+	DropIndex();
 	m_knownSizeMap = new KnownFileSizeMap;
 	for (const auto &entry : m_knownFileMap) {
 		InsertIntoSizeMap(m_knownSizeMap, entry.second);
@@ -667,7 +679,7 @@ void CKnownFileList::PrepareIndex()
 	}
 }
 
-void CKnownFileList::ReleaseIndex()
+void CKnownFileList::DropIndex()
 {
 	delete m_knownSizeMap;
 	delete m_duplicateSizeMap;
