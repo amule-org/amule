@@ -1269,6 +1269,22 @@ msgstr "Опит за повторно свързване %d: свързване
 msgid "Reconnect could not start; retrying shortly."
 msgstr "Повторното свързване не можа да стартира; ще опита отново скоро."
 
+#. TRANSLATORS:
+#. Shown while amulegui waits for aMule's list of downloads and shared files. %s is
+#. the time waited so far, such as "42 secs".
+#: src/amule-remote-gui.cpp
+#, c-format
+msgid "The core is preparing the file list (%s)"
+msgstr ""
+
+#. TRANSLATORS:
+#. The list of downloads and shared files arriving from aMule. The two %s are sizes,
+#. such as "1.20 MiB" and "6.61 MiB".
+#: src/amule-remote-gui.cpp
+#, fuzzy, c-format
+msgid "Receiving the file list (%s of %s)"
+msgstr "Искане на споделени файлове от '%s'"
+
 #: src/amule-remote-gui.cpp
 msgid "Ready"
 msgstr "Готово"
@@ -2404,7 +2420,7 @@ msgid "Auto"
 msgstr "Автоматично"
 
 #: src/DownloadListCtrl.cpp src/FriendListCtrl.cpp src/muuli_wdr.cpp
-#: src/ServerListCtrl.cpp src/TransferWnd.cpp
+#: src/ServerListCtrl.cpp src/SplashScreen.cpp src/TransferWnd.cpp
 #: src/utils/wxCas/src/wxcasprefs.cpp
 msgid "Cancel"
 msgstr "Отказ"

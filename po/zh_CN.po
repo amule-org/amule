@@ -1277,6 +1277,22 @@ msgstr "重新连接尝试 %d：正在连接到 %s:%d"
 msgid "Reconnect could not start; retrying shortly."
 msgstr "重新连接无法开始；即将重试。"
 
+#. TRANSLATORS:
+#. Shown while amulegui waits for aMule's list of downloads and shared files. %s is
+#. the time waited so far, such as "42 secs".
+#: src/amule-remote-gui.cpp
+#, c-format
+msgid "The core is preparing the file list (%s)"
+msgstr ""
+
+#. TRANSLATORS:
+#. The list of downloads and shared files arriving from aMule. The two %s are sizes,
+#. such as "1.20 MiB" and "6.61 MiB".
+#: src/amule-remote-gui.cpp
+#, fuzzy, c-format
+msgid "Receiving the file list (%s of %s)"
+msgstr "正加载临时文件 （第 %u 个，共 %u 个）"
+
 #: src/amule-remote-gui.cpp
 msgid "Ready"
 msgstr "就绪"
@@ -2385,7 +2401,7 @@ msgid "Auto"
 msgstr "自动"
 
 #: src/DownloadListCtrl.cpp src/FriendListCtrl.cpp src/muuli_wdr.cpp
-#: src/ServerListCtrl.cpp src/TransferWnd.cpp
+#: src/ServerListCtrl.cpp src/SplashScreen.cpp src/TransferWnd.cpp
 #: src/utils/wxCas/src/wxcasprefs.cpp
 msgid "Cancel"
 msgstr "取消"
