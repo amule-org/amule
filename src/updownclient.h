@@ -1062,6 +1062,8 @@ public:
 	bool IsRouteAnsweredByOtherHost() const;
 	// Moves to the fallback buddy address after a callback through the stored one failed.
 	bool SwitchToBuddyCandidate();
+	// The peer's hello names no buddy: the one an earlier record named, and its fallback, are gone.
+	void DropKadBuddy();
 	// The Kad record of this source carried the pointer route (#2513), published from `recordIP`
 	// as source type `recordType` (3, 5 or 7).
 	void SetKadPointerRoute(uint32 recordIP, uint8 recordType)

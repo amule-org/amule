@@ -551,6 +551,8 @@ bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 {
 	m_strModVersion.Clear();
 	uint32 dwEmuleTags = 0;
+	bool buddyIPTag = false;
+	bool buddyPortTag = false;
 
 	CMD4Hash hash = data.ReadHash();
 	const bool routeUnproven = PeerAddressing::HelloRouteUnproven(
@@ -640,6 +642,7 @@ bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 		case CT_EMULE_BUDDYIP:
 			// 32 BUDDY IP
 			m_nBuddyIP = temptag.GetInt();
+			buddyIPTag = true;
 #ifdef __PACKET_DEBUG__
 			AddLogLineNS(CFormat("Hello type packet processing with eMule BuddyIP=%u (%s)") %
 				     m_nBuddyIP % Uint32toStringIP(m_nBuddyIP));
@@ -650,6 +653,7 @@ bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 			// 16 --Reserved for future use--
 			// 16 BUDDY Port
 			m_nBuddyPort = (uint16)temptag.GetInt();
+			buddyPortTag = true;
 #ifdef __PACKET_DEBUG__
 			AddLogLineNS(CFormat("Hello type packet processing with eMule BuddyPort=%u") %
 				     m_nBuddyPort);
@@ -862,6 +866,9 @@ bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 		}
 	}
 
+	if (HelloDropsKadBuddy(buddyIPTag, buddyPortTag)) {
+		DropKadBuddy();
+	}
 	m_nUserPort = nUserPort;
 	m_dwServerIP = data.ReadUInt32();
 	m_nServerPort = data.ReadUInt16();
@@ -5458,6 +5465,26 @@ bool CUpDownClient::DeferKadPointerLookup()
 	// About when a running lookup ends and leaves room for this one. Not a miss.
 	WaitForKadPointerLookup(SEC2MS(KAD_POINTER_LOOKUP_SECONDS));
 	return true;
+}
+
+void CUpDownClient::DropKadBuddy()
+{
+	if (!HasValidBuddyID() && GetBuddyIP() == 0 && GetBuddyPort() == 0 && m_nBuddyCandidateIP == 0) {
+		return;
+	}
+	AddDebugLogLineN(logKadBuddy,
+		CFormat("Kad buddy %s of source %s dropped: its hello names none") %
+			Uint32_16toStringIP_Port(GetBuddyIP(), GetBuddyPort()) % GetUserHash().Encode());
+	SetBuddyID(nullptr);
+	SetBuddyIP(0);
+	SetBuddyPort(0);
+	m_nBuddyCandidateIP = 0;
+	m_nBuddyCandidatePort = 0;
+	m_nBuddyCandidateKadIP = 0;
+	m_nBuddyCandidateKadPort = 0;
+	m_bBuddyCandidateIsFormer = false;
+	// The pointer route, if the record has one, looks the buddy up again.
+	m_kadPointerBuddyAsked = false;
 }
 
 void CUpDownClient::WaitForKadPointerLookup(uint64 delayMs)

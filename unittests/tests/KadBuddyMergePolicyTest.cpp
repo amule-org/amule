@@ -136,6 +136,16 @@ TEST(KadBuddyMergePolicy, AFormerBuddyWaitsUntilBothLayoutsFailed)
 	ASSERT_TRUE(ShouldSwitchToBuddyCandidate(true, true, true, true));
 }
 
+// A firewalled peer with a buddy names it in every hello: one that names none has no buddy now.
+TEST(KadBuddyMergePolicy, AHelloThatNamesNoBuddyDropsIt)
+{
+	ASSERT_TRUE(HelloDropsKadBuddy(false, false));
+	ASSERT_FALSE(HelloDropsKadBuddy(true, true));
+	// Each tag alone takes what it names, as before.
+	ASSERT_FALSE(HelloDropsKadBuddy(true, false));
+	ASSERT_FALSE(HelloDropsKadBuddy(false, true));
+}
+
 TEST(KadBuddyMergePolicy, TheBuddyLeftIsKeptOnlyWithALayoutLeft)
 {
 	ASSERT_TRUE(KeepsFormerBuddy(false, false));

@@ -100,4 +100,14 @@ inline bool KeepsFormerBuddy(bool returningToFormer, bool otherLayoutTried)
 	return !returningToFormer && !otherLayoutTried;
 }
 
+/**
+ * Whether a hello leaves the peer without the Kad buddy an earlier record named. A firewalled peer
+ * with a buddy names it in every hello (CT_EMULE_BUDDYIP and CT_EMULE_BUDDYUDP), so a hello that
+ * names neither says the peer has none now.
+ */
+inline bool HelloDropsKadBuddy(bool buddyIPTag, bool buddyPortTag)
+{
+	return !buddyIPTag && !buddyPortTag;
+}
+
 #endif // KAD_BUDDY_MERGE_POLICY_H
