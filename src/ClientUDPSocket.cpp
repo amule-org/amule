@@ -3040,14 +3040,23 @@ void CClientUDPSocket::ProcessIPv6Packet(uint8_t *packet,
 		ProcessReaskPacket(packet, size, opcode, source, port);
 		break;
 	default:
+#ifdef AMULE_NAT_IPV6_PUNCH
 		// OP_NATT_SOURCE_ECHO, OP_NATT_ENDPOINT_HINT, OP_REASKCALLBACKUDP and OP_DIRECTCALLBACKREQ
 		// among them, all keyed or answered by a 32-bit address, and an OP_HOLEPUNCH that is not
 		// empty or comes from an endpoint no rendezvous expects.
+#else
+		// OP_NATT_SOURCE_ECHO, OP_HOLEPUNCH, OP_NATT_ENDPOINT_HINT, OP_REASKCALLBACKUDP and
+		// OP_DIRECTCALLBACKREQ among them: all keyed or answered by a 32-bit address.
+#endif
 		theStats::AddDownOverheadOther(size);
 		AddDebugLogLineN(logClientUDP,
 			CFormat("Client UDP socket: rejected opcode 0x%02x from IPv6 source %s:%u: NAT-T, "
+#ifdef AMULE_NAT_IPV6_PUNCH
 				"relay and callback opcodes are IPv4 only, and an OP_HOLEPUNCH needs an "
 				"empty frame from an expected endpoint") %
+#else
+				"relay and callback opcodes are IPv4 only") %
+#endif
 				static_cast<unsigned>(static_cast<uint8_t>(opcode)) %
 				wxString(source.ToString()) % static_cast<unsigned>(port));
 		break;
