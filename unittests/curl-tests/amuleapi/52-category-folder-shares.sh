@@ -497,6 +497,28 @@ for n in 4 5; do
 		_fail "the file of new$n is listed under the plain folder" "directory is \"$(_dir_of NEW$n 1)\", not \"$R/new$n\""
 	fi
 done
+# Where the filesystem ignores case, a folder or a root spelled in another case is found, and its
+# files are listed as the disk spells them: a full reload would otherwise share them again.
+_mkfile "$R/new6" NEW6 1
+_mkfile "$R/new7" NEW7 1
+RU="$(dirname "$R")/R"
+if [ -d "$R/NEW6" ] && [ -d "$RU" ]; then
+	_rescan "$R/NEW6"
+	_assert_status 202 "POST /shared_reload for a folder spelled in another case -> 202"
+	_rescan "$RU/new7"
+	_assert_status 202 "POST /shared_reload for a folder below a root spelled in another case -> 202"
+	_expect_has NEW6 1 1 "the folder spelled in another case is shared"
+	_expect_has NEW7 1 1 "so is the one below the root spelled in another case"
+	for n in 6 7; do
+		if [ "$(_dir_of NEW$n 1)" = "$R/new$n" ]; then
+			_pass "the file of new$n is listed under the folder as the disk spells it"
+		else
+			_fail "the file of new$n is listed under the folder as the disk spells it" "directory is \"$(_dir_of NEW$n 1)\", not \"$R/new$n\""
+		fi
+	done
+else
+	_skip "folders spelled in another case: the filesystem tells case apart"
+fi
 _rescan "$R/Thumbs.db"
 _assert_status 400 "an excluded folder is still refused: nothing shares it"
 _expect_no_reload "a rescan of a new folder"

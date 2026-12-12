@@ -1612,20 +1612,32 @@ size_t CSharedFileList::RequestFolderRescan(const CPath &root)
 		consider(theApp->glob_prefs->GetCategory(i)->path);
 	}
 	// Under a recursive share the tree below the folder is read again, so the folder is asked for
-	// as it is, even when the last full reload did not know it. Without a trailing separator:
-	// the walk joins the names of its subfolders to it. IsRecursiveAncestor() compares the text
-	// of the path, so a ".." or a symlink could still lead out of the share: the path has to be
-	// inside a root once those are resolved, as the share endpoints require. The files found take
-	// the spelling of the folder, so a "." or an empty component is taken out of it first (there is
-	// no ".." left by then).
-	const auto &recursiveRoots = theApp->glob_prefs->shareddir_recursive_list;
-	if (theApp->glob_prefs->IsRecursiveAncestor(root) &&
-		std::any_of(recursiveRoots.begin(), recursiveRoots.end(), [&](const CPath &r) {
-			return root.IsContainedIn(r);
-		})) {
-		wxFileName plain = wxFileName::DirName(root.GetRaw());
-		plain.Normalize(wxPATH_NORM_DOTS);
-		folders.assign(1, plain.GetPath());
+	// even when the last full reload did not know it. Its files take the folder's spelling, so it
+	// is spelled as a full reload spells it, whatever the client wrote: the deepest recursive root
+	// that holds it, as configured, then the names below it as the disk has them. IsContainedIn()
+	// resolves symlinks and refuses "..", as the share endpoints do, so it cannot leave the share.
+	const CPath *holder = nullptr;
+	wxString holderReal;
+	for (const CPath &r : theApp->glob_prefs->shareddir_recursive_list) {
+		if (root.IsContainedIn(r)) {
+			const wxString real =
+				StripSeparators(r.CanonicalForContainment(true).GetRaw(), wxString::trailing);
+			if (holder == nullptr || real.length() > holderReal.length()) {
+				holder = &r;
+				holderReal = real;
+			}
+		}
+	}
+	if (holder != nullptr) {
+		const wxString below = root.CanonicalForContainment(true).GetRaw().Mid(holderReal.length());
+		const CPath folder =
+			below.IsEmpty()
+				? *holder
+				: CPath(StripSeparators(holder->GetRaw(), wxString::trailing) + below);
+		if ((below.IsEmpty() || below[0] == sep[0]) &&
+			theApp->glob_prefs->IsRecursiveAncestor(folder)) {
+			folders.assign(1, folder.GetRaw());
+		}
 	}
 	if (folders.empty()) {
 		return 0;
