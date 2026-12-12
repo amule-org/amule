@@ -78,7 +78,7 @@ struct SLowToLowFacts
 struct SLowToLowPlan
 {
 	EContactRouteReport step = EContactRouteReport::None;
-	//! How many steps the call sent: one at most.
+	//! How many steps the call noted: one at most.
 	unsigned steps = 0;
 	//! The 0x60 went out: no other one this round.
 	bool holePunchSent = false;
@@ -124,7 +124,8 @@ inline void Note(SLowToLowPlan &plan, SState &state, EContactRouteReport step)
  * The first step of a LowID-to-LowID round: the source's own server wakes it if it is on another
  * server, else our server punches between us, else it forwards our NAT callback request, else the
  * source's Kad buddy or, for a type 6 source, the source itself is asked for a rendezvous. A punch
- * the request limits hold back ends the round's first step; the retry sends it.
+ * the request limits hold back ends the round's first step, as does a NAT callback request the
+ * pacer holds back or that waits for the server's key; the retry sends it.
  * @a tryStep tries one step and tells what it did.
  */
 template <typename Try> SLowToLowPlan PlanLowToLowRound(const SLowToLowFacts &facts, Try tryStep)
@@ -143,7 +144,7 @@ template <typename Try> SLowToLowPlan PlanLowToLowRound(const SLowToLowFacts &fa
 			Note(plan, state, EContactRouteReport::ServerHolePunch);
 		}
 	} else if (const SLowToLowTryResult callback = Take(state, tryStep, ELowToLowTry::NatCallback);
-		   callback.sent || callback.natCallbackHeldBack) {
+		   callback.sent || callback.natCallbackHeldBack || callback.natCallbackAwaitsServerKey) {
 		Note(plan, state, EContactRouteReport::NatCallback);
 	} else if (Take(state, tryStep, ELowToLowTry::KadBuddyRendezvous).sent) {
 		Note(plan, state, EContactRouteReport::KadBuddy);
@@ -158,7 +159,7 @@ template <typename Try> SLowToLowPlan PlanLowToLowRound(const SLowToLowFacts &fa
  * again when due; the NAT callback request once the server's key or a pacer slot lets it, or a
  * copy when its answer is late; this round's punch if the limits held it back; the NAT callback
  * once the punch is refused or unanswered; the Kad rendezvous again while no server path works
- * on the source (MayRetryKadRendezvous()).
+ * on the source (MayRetryKadRendezvous()). Nothing goes out while a Kad rendezvous is awaited.
  */
 template <typename Try> SLowToLowPlan PlanLowToLowRetry(const SLowToLowFacts &facts, Try tryStep)
 {
@@ -168,6 +169,10 @@ template <typename Try> SLowToLowPlan PlanLowToLowRetry(const SLowToLowFacts &fa
 		facts.lastStepAgeMs,
 		facts.natCallbackHeldBack,
 		facts.natCallbackAwaitsServerKey };
+	// A server step now would work on the source beside the Kad rendezvous.
+	if (IsKadRequesterStep(state.last) && LowToLowStepInWindow(state.last, state.ageMs)) {
+		return plan;
+	}
 	if (facts.foreignRetryDue && Take(state, tryStep, ELowToLowTry::ForeignNatCallback).sent) {
 		Note(plan, state, EContactRouteReport::ForeignNatCallback);
 		return plan;

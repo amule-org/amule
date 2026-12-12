@@ -161,3 +161,33 @@ TEST(LowToLowContactPlan, AFailedPunchMovesToTheNatCallback)
 	ASSERT_TRUE(plan.fallbackRequested);
 	ASSERT_TRUE(plan.step == EContactRouteReport::NatCallback);
 }
+
+// A request that waits for the server's UDP key is the round's step too. Before, the round went on
+// to the Kad rendezvous, and the request went out beside it once the key arrived.
+TEST(LowToLowContactPlan, ARequestWaitingForTheKeyIsTheRoundsStep)
+{
+	SFakeSends sends;
+	sends.natCallbackAwaitsServerKey = true;
+	sends.sent = { ELowToLowTry::KadBuddyRendezvous };
+	const SLowToLowPlan plan = PlanLowToLowRound(SLowToLowFacts(), std::ref(sends));
+	ASSERT_TRUE(plan.step == EContactRouteReport::NatCallback);
+	const std::vector<ELowToLowTry> order{ ELowToLowTry::ForeignNatCallback, ELowToLowTry::NatCallback };
+	ASSERT_TRUE(sends.tried == order);
+}
+
+// While a Kad rendezvous is awaited, no server step goes out: not the request once the key arrives,
+// nor the source's own server again.
+TEST(LowToLowContactPlan, NoServerStepWhileAKadRendezvousIsAwaited)
+{
+	SLowToLowFacts facts = AwaitingTheServerKey();
+	facts.foreignRetryDue = true;
+	facts.lastStep = EContactRouteReport::KadBuddy;
+	facts.lastStepAgeMs = kKadRendezvousAttemptMs - 1;
+	SFakeSends sends;
+	sends.sent = { ELowToLowTry::ForeignNatCallback, ELowToLowTry::NatCallbackAfterKey };
+	ASSERT_EQUALS(0u, PlanLowToLowRetry(facts, std::ref(sends)).steps);
+	ASSERT_TRUE(sends.tried.empty());
+	// Once it is over, they go out again.
+	facts.lastStepAgeMs = kKadRendezvousAttemptMs;
+	ASSERT_EQUALS(1u, PlanLowToLowRetry(facts, std::ref(sends)).steps);
+}

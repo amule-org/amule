@@ -2549,6 +2549,9 @@ void CUpDownClient::StartLowToLowContact()
 			break;
 		}
 		result.natCallbackHeldBack = m_natCallbackHeldBack;
+#ifdef AMULE_NAT_TRAVERSAL
+		result.natCallbackAwaitsServerKey = m_natCallbackAwaitsServerKey;
+#endif
 		return result;
 	});
 	if (plan.steps != 0) {
