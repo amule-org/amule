@@ -3240,11 +3240,15 @@ void CamuleApp::OnFinishedAICHHashing(CHashingEvent &evt)
 		CAICHHashSet *oldSet = owner->GetAICHHashset();
 		CAICHHashSet *newSet = result->GetAICHHashset();
 
-		owner->SetAICHHashset(newSet);
-		newSet->SetOwner(owner);
+		{
+			// `result` deletes oldSet on return, while a save may still be reading it.
+			wxMutexLocker lock(knownfiles->GetRecordLock());
+			owner->SetAICHHashset(newSet);
+			newSet->SetOwner(owner);
 
-		result->SetAICHHashset(oldSet);
-		oldSet->SetOwner(result.get());
+			result->SetAICHHashset(oldSet);
+			oldSet->SetOwner(result.get());
+		}
 
 		// EC exports GetAICHMasterHash(); the swap above just made
 		// `owner`'s exported value change.
@@ -3294,6 +3298,7 @@ void CamuleApp::OnMediaProbeFinished(CMediaProbeEvent &evt)
 		// or a file that vanished between queue and probe says nothing about the file itself,
 		// and marking on those would brand every media file in the library.
 		if (evt.MarkUnprobeable()) {
+			wxMutexLocker lock(knownfiles->GetRecordLock());
 			file->AddTagUnique(CTagInt32(FT_MEDIA_PROBE_FAILED, 2));
 			if (sharedFile) {
 				sharedFile->AddTagUnique(CTagInt32(FT_MEDIA_PROBE_FAILED, 2));
@@ -3352,17 +3357,20 @@ void CamuleApp::OnMediaProbeFinished(CMediaProbeEvent &evt)
 			}
 		}
 	};
-	setOrClearInt(FT_MEDIA_LENGTH, info.length_seconds);
-	setOrClearInt(FT_MEDIA_BITRATE, info.bitrate_kbps);
-	setOrClearStr(FT_MEDIA_CODEC, info.codec);
-	setOrClearStr(FT_MEDIA_ARTIST, info.artist);
-	setOrClearStr(FT_MEDIA_ALBUM, info.album);
-	setOrClearStr(FT_MEDIA_TITLE, info.title);
-	// This probe worked, so any earlier failure is stale -- clear it, or a
-	// file that has since been fixed would keep a marker saying otherwise.
-	file->RemoveTag(FT_MEDIA_PROBE_FAILED);
-	if (sharedFile) {
-		sharedFile->RemoveTag(FT_MEDIA_PROBE_FAILED);
+	{
+		wxMutexLocker lock(knownfiles->GetRecordLock());
+		setOrClearInt(FT_MEDIA_LENGTH, info.length_seconds);
+		setOrClearInt(FT_MEDIA_BITRATE, info.bitrate_kbps);
+		setOrClearStr(FT_MEDIA_CODEC, info.codec);
+		setOrClearStr(FT_MEDIA_ARTIST, info.artist);
+		setOrClearStr(FT_MEDIA_ALBUM, info.album);
+		setOrClearStr(FT_MEDIA_TITLE, info.title);
+		// This probe worked, so any earlier failure is stale -- clear it, or a
+		// file that has since been fixed would keep a marker saying otherwise.
+		file->RemoveTag(FT_MEDIA_PROBE_FAILED);
+		if (sharedFile) {
+			sharedFile->RemoveTag(FT_MEDIA_PROBE_FAILED);
+		}
 	}
 	// Traced under logMediaProbe -- the "metadata actually landed"
 	// confirmation, logged once per file when tags are attached.
@@ -3413,7 +3421,10 @@ void CamuleApp::OnVerifyLocalDataFinished(CVerifyLocalDataEvent &evt)
 		}
 	}
 	const CVerifyLocalDataResult previous = checked->GetVerifyResult();
-	checked->SetVerifyResult(evt.GetResult());
+	{
+		wxMutexLocker lock(knownfiles->GetRecordLock());
+		checked->SetVerifyResult(evt.GetResult());
+	}
 	const CVerifyLocalDataResult &result = evt.GetResult();
 	const bool damageChanged = result.EncodedMD4() != previous.EncodedMD4() ||
 				   result.EncodedAICH() != previous.EncodedAICH();

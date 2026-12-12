@@ -119,6 +119,10 @@ public:
 	// list_mut for a consistent view.
 	void CollectLiveAICHRoots(std::unordered_set<CAICHHash> &out);
 
+	// Save() may be writing every record on the scheduler thread. Hold this while changing a
+	// listed record's tags, name, AICH hash set or Verify Local Data result.
+	wxMutex &GetRecordLock() const { return list_mut; }
+
 	uint16 requested;
 	uint32 transferred;
 	uint16 accepted;
