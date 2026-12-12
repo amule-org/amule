@@ -176,6 +176,7 @@ Common `-D` options (`YES` / `NO` unless noted otherwise):
 | `ENABLE_MEDIA_PROBE`     | ON      | build the `amule-media-probe` helper (own container parsers, no dependencies), installed to `libexec/amule` (`bin` on Windows); `OFF` omits media extraction |
 | `ENABLE_VERSION_CHECK`   | ON      | compile in the in-app new-version check (startup notification, the "Check for new version at startup" preference, and the About dialog's "Check for updates" button). Packagers shipping aMule via an OS package manager want `OFF`, so nothing contacts GitHub and the distro's package manager owns updates |
 | `USE_SYSTEM_PICOJSON`    | OFF     | use a system-installed `picojson.h` instead of the bundled copy           |
+| `ENABLE_COVERAGE`        | OFF     | instrument every target to count the lines and branches a run reaches, for tests and lab runs. Needs Clang or GCC. See [Coverage](#coverage) |
 | `DOWNLOAD_AND_BUILD_DEPS` | OFF    | download and build missing dependencies. Needs Git and CMake 3.14       |
 
 With `ENABLE_IPV6`, the existing UPnP forwarding preference also permits PCP to request IPv6 firewall pinholes for the ed2k TCP port and the client UDP port. PCP does not require `ENABLE_UPNP` or an IGD2 gateway. A mapping alone does not prove inbound reachability.
@@ -200,6 +201,23 @@ For the full list:
 ```sh
 cmake -LAH -B build | less
 ```
+
+### Coverage
+
+`ENABLE_COVERAGE` counts which lines and branches the tests and lab runs reach. Use it with `-DCMAKE_BUILD_TYPE=Debug`: optimisation merges and drops branches. A process writes its counts when it exits, so stop `amuled` normally, not with `SIGKILL`.
+
+With Clang (Apple Clang too), each process writes a raw profile to the file `LLVM_PROFILE_FILE` names, where `%p` stands for its process ID. Merge the profiles of every run, then report:
+
+```sh
+LLVM_PROFILE_FILE="$PWD/cov/%p.profraw" ./build/src/amuled
+llvm-profdata merge -o cov.profdata cov/*.profraw
+llvm-cov report ./build/src/amuled -instr-profile=cov.profdata
+llvm-cov show ./build/src/amuled -instr-profile=cov.profdata -show-branches=count src/DownloadClient.cpp
+```
+
+On macOS, run the tools through `xcrun`.
+
+With GCC, each object file gets a `.gcda` file beside its `.gcno` in the build tree, and the counts of every process add up there. A process that cannot write the build tree writes them under `GCOV_PREFIX` instead (with `GCOV_PREFIX_STRIP` leading directories removed); copy them back beside the `.gcno` files, then run `gcov -b -o <object directory> <source>`.
 
 ## Refreshing translated manpages (maintainers / translators)
 
