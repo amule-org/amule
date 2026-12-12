@@ -1589,6 +1589,28 @@ add_muleunit_test (SourceRoutePolicyTest)
 # The steps of a LowID-to-LowID contact: the round's first step and the retry.
 add_muleunit_test (LowToLowContactPlanTest)
 
+# Every history of a source record up to four steps, and each route a contact then takes checked
+# against what the source said last.
+add_executable (SourceRecordModelTest
+	SourceRecordModelTest.cpp
+	${CMAKE_SOURCE_DIR}/src/NetworkAddress.cpp
+)
+
+add_test (NAME SourceRecordModelTest
+	COMMAND SourceRecordModelTest
+)
+
+target_include_directories (SourceRecordModelTest
+	PRIVATE ${CMAKE_BINARY_DIR}
+	PRIVATE ${CMAKE_SOURCE_DIR}/src
+	PRIVATE ${CMAKE_SOURCE_DIR}/src/include
+)
+
+target_link_libraries (SourceRecordModelTest
+	muleunit
+	${Boost_LIBRARIES}
+)
+
 # Which SSDP locations the UPnP control point uses for the port mapping actions.
 add_muleunit_test (UPnPLocationPolicyTest)
 
