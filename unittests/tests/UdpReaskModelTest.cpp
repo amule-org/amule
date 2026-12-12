@@ -34,6 +34,8 @@
 #include <ContactDialPolicy.h>
 #include <PeerAddressing.h>
 
+#include <array>
+#include <cstddef>
 #include <functional>
 #include <map>
 #include <optional>
@@ -48,17 +50,6 @@ DECLARE_SIMPLE(UdpReaskModel)
 namespace
 {
 
-// Parsed once: the model asks for the same few addresses millions of times.
-CNetworkAddress Addr(const wxString &text)
-{
-	static std::map<wxString, CNetworkAddress> parsed;
-	auto it = parsed.find(text);
-	if (it == parsed.end()) {
-		it = parsed.emplace(text, CNetworkAddress::FromString(std::string(text.utf8_str()))).first;
-	}
-	return it->second;
-}
-
 // The start of a host's IPv4 and IPv6 addresses.
 wxString IPv4Prefix(char name)
 {
@@ -70,6 +61,38 @@ wxString IPv6Prefix(char name)
 	return wxString::Format("2001:4860:%x:", name);
 }
 
+// The longest history, and so the most times a lease or prefix can change.
+constexpr std::size_t kMaxSteps = 4;
+
+CNetworkAddress Parse(const wxString &text)
+{
+	return CNetworkAddress::FromString(std::string(text.utf8_str()));
+}
+
+// Every address a host can hold, parsed once: the model asks for them millions of times, and
+// formatting them on each ask took most of its run.
+struct Addresses
+{
+	std::array<CNetworkAddress, kMaxSteps + 1> ipv4, advertised, temporary;
+
+	explicit Addresses(char name)
+	{
+		for (std::size_t n = 0; n <= kMaxSteps; ++n) {
+			const int i = static_cast<int>(n);
+			ipv4.at(n) = Parse(IPv4Prefix(name) + wxString::Format("%d", 10 + i));
+			advertised.at(n) = Parse(IPv6Prefix(name) + wxString::Format("%x::a", i));
+			temporary.at(n) = Parse(IPv6Prefix(name) + wxString::Format("%x::7e", i));
+		}
+	}
+};
+
+const Addresses &AddressesOf(char name)
+{
+	static const Addresses d('D');
+	static const Addresses u('U');
+	return name == 'D' ? d : u;
+}
+
 // One host's addresses. A change bumps the IPv4 lease or the IPv6 prefix.
 struct Host
 {
@@ -77,20 +100,18 @@ struct Host
 	bool lowId = false;
 	bool hasIPv6 = false;
 	bool advertises = false;
-	int lease = 0;
-	int prefix = 0;
+	std::size_t lease = 0;
+	std::size_t prefix = 0;
 
-	CNetworkAddress IPv4() const { return Addr(IPv4Prefix(name) + wxString::Format("%d", 10 + lease)); }
+	CNetworkAddress IPv4() const { return AddressesOf(name).ipv4.at(lease); }
 	CNetworkAddress Advertised() const
 	{
-		return advertises ? Addr(IPv6Prefix(name) + wxString::Format("%x::a", prefix))
-				  : CNetworkAddress::Absent();
+		return advertises ? AddressesOf(name).advertised.at(prefix) : CNetworkAddress::Absent();
 	}
 	// The source the system picks when nothing pins one: a temporary address.
 	CNetworkAddress Temporary() const
 	{
-		return hasIPv6 ? Addr(IPv6Prefix(name) + wxString::Format("%x::7e", prefix))
-			       : CNetworkAddress::Absent();
+		return hasIPv6 ? AddressesOf(name).temporary.at(prefix) : CNetworkAddress::Absent();
 	}
 	// The IPv6 a connection or datagram of ours leaves from (OutboundIPv6Source()).
 	CNetworkAddress OutboundIPv6(const CNetworkAddress &target) const
@@ -446,7 +467,7 @@ TEST(UdpReaskModel, NoReaskLeavesFromAnAddressTheUploaderCannotKnow)
 							  : CNetworkAddress::Absent();
 		// Depth-first over every history of 1 to 4 steps.
 		const std::function<void(const World &)> extend = [&](const World &w) {
-			if (history.size() == 4) {
+			if (history.size() == kMaxSteps) {
 				return;
 			}
 			for (int s = 0; s < kSteps; ++s) {
