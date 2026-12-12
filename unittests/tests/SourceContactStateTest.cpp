@@ -24,14 +24,15 @@
 
 #include <muleunit/test.h>
 
+#include "PeerAddressing.h" // Needed for kCallbackRequestThrottleMs
 #include "SourceContactState.h"
 
 using namespace muleunit;
 
 DECLARE_SIMPLE(SourceContactState)
 
-// A route of the chain keeps no step time: it ends with its connection attempt.
-TEST(SourceContactState, ARouteOfTheChainKeepsTheStepTime)
+// A route of the chain takes no step time: it ends with its connection attempt.
+TEST(SourceContactState, ARouteOfTheChainTakesNoStepTime)
 {
 	SSourceContactState state;
 	NoteContactStep(state, EContactRouteReport::NatCallback, 1'000);
@@ -92,7 +93,6 @@ TEST(SourceContactState, AClosedContactAwaitsNoCallback)
 {
 	SSourceContactState state;
 	AwaitDirectCallback(state, 1'000);
-	ASSERT_EQUALS(1'000 + kDirectCallbackAnswerMs, state.directCallbackDeadline);
 	AwaitServerCallback(state);
 	SContactEnded ended = CloseContact(state);
 	ASSERT_TRUE(ended.directCallbackAwaited);
@@ -156,13 +156,31 @@ TEST(SourceContactState, APlanNotesItsStepAndThePunch)
 	ASSERT_TRUE(state.lastStep == EContactRouteReport::ServerHolePunch);
 	ASSERT_EQUALS(std::uint64_t{ 2'000 }, state.stepAt);
 	ASSERT_TRUE(state.holePunchSentThisRound);
+}
 
-	// The punch's fallback asked for the NAT callback.
+// A fallback that asked for the NAT callback is done; one that asked for nothing is due again a
+// fallback time later.
+TEST(SourceContactState, APlanTellsThePunchFallbackItRan)
+{
+	const std::uint64_t due = 1'000 + NatServerHolePunch::kHolePunchFallbackMs;
 	SLowToLowPlan fallback;
 	fallback.Note(EContactRouteReport::NatCallback);
 	fallback.fallbackRan = true;
 	fallback.fallbackRequested = true;
-	ASSERT_TRUE(ApplyLowToLowPlan(state, fallback, 3'000));
+	SSourceContactState state;
+	state.holePunchFallback.OnPunchSent(1'000);
+	ASSERT_TRUE(state.holePunchFallback.IsDue(due));
+	ASSERT_TRUE(ApplyLowToLowPlan(state, fallback, due));
+	ASSERT_FALSE(state.holePunchFallback.IsDue(due));
+	ASSERT_FALSE(state.holePunchFallback.IsDue(due + NatServerHolePunch::kHolePunchFallbackMs));
+
+	SLowToLowPlan nothing;
+	nothing.fallbackRan = true;
+	SSourceContactState idle;
+	idle.holePunchFallback.OnPunchSent(1'000);
+	ASSERT_FALSE(ApplyLowToLowPlan(idle, nothing, due));
+	ASSERT_FALSE(idle.holePunchFallback.IsDue(due));
+	ASSERT_TRUE(idle.holePunchFallback.IsDue(due + NatServerHolePunch::kHolePunchFallbackMs));
 }
 
 // A refused 0x60 makes the punch's fallback due at once, while its round waits on it.
@@ -180,9 +198,21 @@ TEST(SourceContactState, ARefusedPunchMovesOnAtOnce)
 	ASSERT_FALSE(RefusePunch(state, true));
 }
 
-TEST(SourceContactState, ADirectCallbackRequestIsNoted)
+// The source has 45 s to answer our direct callback.
+TEST(SourceContactState, ADirectCallbackIsAwaited45Seconds)
+{
+	SSourceContactState state;
+	AwaitDirectCallback(state, 1'000);
+	ASSERT_FALSE(DirectCallbackExpired(state, 46'000));
+	ASSERT_TRUE(DirectCallbackExpired(state, 46'001));
+}
+
+// The peer drops a direct callback request that comes too soon after our last one.
+TEST(SourceContactState, ADirectCallbackRequestHoldsTheNextOneBack)
 {
 	SSourceContactState state;
 	NoteDirectCallbackRequest(state, 4'000);
-	ASSERT_EQUALS(std::uint64_t{ 4'000 }, state.lastDirectCallbackRequest);
+	const std::uint64_t throttle = PeerAddressing::kCallbackRequestThrottleMs;
+	ASSERT_TRUE(IsDirectCallbackThrottled(state.lastDirectCallbackRequest, 4'000, throttle));
+	ASSERT_FALSE(IsDirectCallbackThrottled(state.lastDirectCallbackRequest, 4'000 + throttle, throttle));
 }

@@ -1241,6 +1241,7 @@ public:
 	//! KADEMLIA_CALLBACK_REQ to the buddy, in the current buddy ID layout, for m_reqfile.
 	void SendKadBuddyCallbackRequest();
 	uint64_t GetDirectCallbackTimeout() const { return m_contact.directCallbackDeadline; }
+	bool DirectCallbackExpired(uint64 now) const { return ::DirectCallbackExpired(m_contact, now); }
 	//! Our server refused our OP_CALLBACKREQUEST for this client. A download still waiting on it
 	//! moves to its next route. Returns true when the client is to be deleted.
 	bool ServerCallbackRefused();
@@ -1248,7 +1249,7 @@ public:
 	bool ServerCallbackRefused(std::uint8_t reason);
 	//! Our request's answer window passed (CServerCallbackRequests).
 	void ServerCallbackExpired();
-	//! The peer ended our Kad rendezvous or direct NAT-T request to this source
+	//! The source or its buddy ended our Kad rendezvous or direct NAT-T request
 	//! (OP_NATT_FRAME_FAILED).
 	void KadStepRefused(EContactRouteReport step) { RefuseKadStep(m_contact, step); }
 #ifdef ENABLE_IPV6

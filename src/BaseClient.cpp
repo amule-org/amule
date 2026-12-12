@@ -2508,6 +2508,7 @@ void CUpDownClient::StartLowToLowContact()
 	// ask. Copied, since the IPv6 retry from the wait moves it. RetryLowIdHolePunchRequest() sends
 	// what the round holds back or loses.
 	StartLowToLowRound(m_contact, m_dwLastAskedTime);
+#ifdef AMULE_NAT_TRAVERSAL
 	SLowToLowFacts facts;
 	facts.holePunchAllowed =
 		NatServerHolePunch::ShouldRequestLowIdHolePunch(BuildLowIdHolePunchRequestFacts(*this));
@@ -2516,6 +2517,7 @@ void CUpDownClient::StartLowToLowContact()
 		PlanLowToLowRound(
 			facts, [this, now](ELowToLowTry step) { return TryLowToLowStep(step, now, true); }),
 		now);
+#endif
 #endif
 	SetDownloadState(DS_LOWTOLOWIP);
 }

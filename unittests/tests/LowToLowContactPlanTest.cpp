@@ -478,8 +478,8 @@ TEST(LowToLowContactPlan, EveryRetryKeepsTheChainRules)
 	ASSERT_TRUE_M(broken.empty(), "Broken chain rules in the retry:" + Report(broken));
 }
 
-// The round's first step: from no step, as TryToContact() notes none before it, or from an IPv6
-// callback that failed (IPv6CallbackFailed()), which leaves it as the last step.
+// The round's first step, from no step, as StartLowToLowContact() gives it. Also from a failed IPv6
+// callback's ServerCallback, the last step the source then holds, which the round is not given.
 TEST(LowToLowContactPlan, EveryRoundStartKeepsTheChainRules)
 {
 	BrokenRules broken;

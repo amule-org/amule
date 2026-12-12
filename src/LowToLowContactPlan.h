@@ -208,8 +208,8 @@ template <typename Try> SLowToLowPlan PlanLowToLowRetry(const SLowToLowFacts &fa
  * forwards our NAT callback request, else the source's Kad buddy or, for a type 6 source, the
  * source itself is asked for a rendezvous. A punch the request limits hold back ends the round's
  * first step, as does a NAT callback request the pacer holds back or that waits for the server's
- * key; the retry sends it. Of @a facts, the round reads the punch's leave, the last step and the
- * server callback; it starts with nothing sent, held back or due.
+ * key; the retry sends it. StartLowToLowContact() gives the round only whether the punch is
+ * allowed; the rest starts with nothing sent, held back or due.
  */
 template <typename Try> SLowToLowPlan PlanLowToLowRound(const SLowToLowFacts &facts, Try tryStep)
 {

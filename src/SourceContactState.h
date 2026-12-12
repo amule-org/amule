@@ -51,7 +51,7 @@ struct SSourceContactState
 	//! steps the chain does not pick, and when such a step went out.
 	EContactRouteReport lastStep{};
 	std::uint64_t stepAt = 0;
-	//! The peer ended the step's attempt: its answer window is over.
+	//! The source or its buddy ended the step's attempt: its answer window is over.
 	bool stepRefused = false;
 	//! The route is a dial to the peer's IPv6 address.
 	bool lastOverIPv6 = false;
@@ -105,7 +105,7 @@ inline void NoteContactStep(SSourceContactState &state, EContactRouteReport step
 }
 
 //! How long ago the last step went out: 0 if the clock went back, and past every answer window
-//! once the peer ended it.
+//! once the source or its buddy ended it.
 inline std::uint64_t StepAgeMs(const SSourceContactState &state, std::uint64_t now)
 {
 	if (state.stepRefused) {
@@ -114,8 +114,9 @@ inline std::uint64_t StepAgeMs(const SSourceContactState &state, std::uint64_t n
 	return now >= state.stepAt ? now - state.stepAt : 0;
 }
 
-//! The peer ended our Kad rendezvous or direct NAT-T request (OP_NATT_FRAME_FAILED). Whether it
-//! was the step awaited: its window is over then, so the next step need not wait it out.
+//! The source or its buddy ended our Kad rendezvous or direct NAT-T request
+//! (OP_NATT_FRAME_FAILED). Whether it was the step awaited: its window is over then, so the next
+//! step need not wait it out.
 inline bool RefuseKadStep(SSourceContactState &state, EContactRouteReport step)
 {
 	if (!IsKadRequesterStep(step) || state.lastStep != step) {
@@ -138,6 +139,12 @@ inline void NoteDirectCallbackRequest(SSourceContactState &state, std::uint64_t 
 inline void AwaitDirectCallback(SSourceContactState &state, std::uint64_t now)
 {
 	state.directCallbackDeadline = now + kDirectCallbackAnswerMs;
+}
+
+//! The source did not answer our direct callback in time.
+inline bool DirectCallbackExpired(const SSourceContactState &state, std::uint64_t now)
+{
+	return state.directCallbackDeadline < now;
 }
 
 //! We asked our server to have the source call us back (OP_CALLBACKREQUEST, or its IPv6 form).
