@@ -44,6 +44,7 @@
 
 #include "amule.h"                  // Needed for theApp / glob_prefs
 #include "AutostartManager.h"       // Needed for Integrations page autostart toggle
+#include "ModalEventPump.h"         // Needed for CModalEventPump
 #include "OtherFunctions.h"         // Needed for SharedFolderHint
 #include "Preferences.h"            // Needed for thePrefs
 #include "ProtocolHandlerManager.h" // Needed for Integrations page URL-scheme toggles
@@ -586,6 +587,8 @@ void CFirstRunWizard::OnUploadChanged(wxSpinEvent &WXUNUSED(evt))
 
 void CFirstRunWizard::OnBrowseIncoming(wxCommandEvent &WXUNUSED(evt))
 {
+	const CModalEventPump pump;
+
 	wxString dir = ::wxDirSelector(_("Destination folder for downloads"),
 		m_incomingCtrl->GetValue(),
 		0,
@@ -598,6 +601,8 @@ void CFirstRunWizard::OnBrowseIncoming(wxCommandEvent &WXUNUSED(evt))
 
 void CFirstRunWizard::OnBrowseTemp(wxCommandEvent &WXUNUSED(evt))
 {
+	const CModalEventPump pump;
+
 	wxString dir = ::wxDirSelector(
 		_("Folder for temporary download files"), m_tempCtrl->GetValue(), 0, wxDefaultPosition, this);
 	if (!dir.IsEmpty()) {
@@ -735,11 +740,10 @@ Result Run(wxWindow *parent, bool needServerMet, bool needNodesDat)
 		// wizard would reappear on every launch with no way to dismiss it for good. Offers
 		// the same persistent "don't show again" choice the AppImage integration prompt
 		// uses; re-show is the safe default.
-		wxMessageDialog ask(parent,
-			_("Show this setup wizard again the next time you start aMule?"),
-			_("Setup not finished"),
-			wxYES_NO | wxICON_QUESTION);
-		if (ask.ShowModal() == wxID_NO) {
+		if (theApp->ShowAlert(_("Show this setup wizard again the next time you start aMule?"),
+			    _("Setup not finished"),
+			    wxYES_NO | wxICON_QUESTION,
+			    parent) == wxNO) {
 			thePrefs::SetFirstRunWizardDone(true);
 			if (theApp->glob_prefs) {
 				theApp->glob_prefs->Save();

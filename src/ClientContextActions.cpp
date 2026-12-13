@@ -92,7 +92,7 @@ namespace
 void PromptAndSendChatMessage(const wxString &userName, const CChatTarget &userID)
 {
 	if (!ChatTargetValid(userID)) {
-		wxMessageBox(_("Chat is unavailable until the peer supplies a valid identity."),
+		theApp->ShowAlert(_("Chat is unavailable until the peer supplies a valid identity."),
 			_("Chat unavailable"),
 			wxOK | wxICON_INFORMATION);
 		return;
@@ -123,8 +123,9 @@ const size_t kBulkPeerActionPrompt = 10;
 void WarnIfMultipleFriendSlot(wxWindow *parent, size_t selected)
 {
 	if (selected > 1) {
-		wxMessageBox(_("You are not allowed to set more than one friend slot.\n Only one slot was "
-			       "assigned."),
+		theApp->ShowAlert(
+			_("You are not allowed to set more than one friend slot.\n Only one slot was "
+			  "assigned."),
 			_("Multiple selection"),
 			wxOK | wxICON_ERROR,
 			parent);
@@ -276,7 +277,8 @@ bool ConfirmBulkPeerAction(wxWindow *parent, size_t count, const wxString &messa
 	if (count <= kBulkPeerActionPrompt) {
 		return true;
 	}
-	return wxMessageBox(message, _("Multiple selection"), wxYES_NO | wxICON_QUESTION, parent) == wxYES;
+	return theApp->ShowAlert(message, _("Multiple selection"), wxYES_NO | wxICON_QUESTION, parent) ==
+	       wxYES;
 }
 
 bool ConfirmFriendAction(wxWindow *parent, size_t count, bool addThem)

@@ -270,7 +270,7 @@ void CKadDlg::OnBnClickedBootstrapClient(wxCommandEvent &WXUNUSED(evt))
 		}
 
 		if (ip == 0) {
-			wxMessageBox(
+			theApp->ShowAlert(
 				_("Invalid ip to bootstrap"), _("WARNING"), wxOK | wxICON_EXCLAMATION, this);
 		} else {
 			unsigned long port;
@@ -279,14 +279,14 @@ void CKadDlg::OnBnClickedBootstrapClient(wxCommandEvent &WXUNUSED(evt))
 					.ToULong(&port)) {
 				theApp->BootstrapKad(ip, port);
 			} else {
-				wxMessageBox(_("Invalid port to bootstrap"),
+				theApp->ShowAlert(_("Invalid port to bootstrap"),
 					_("WARNING"),
 					wxOK | wxICON_EXCLAMATION,
 					this);
 			}
 		}
 	} else {
-		wxMessageBox(
+		theApp->ShowAlert(
 			_("Please fill all fields required"), _("Message"), wxOK | wxICON_INFORMATION, this);
 	}
 }
@@ -305,7 +305,7 @@ void CKadDlg::OnBnClickedDisconnectKad(wxCommandEvent &WXUNUSED(evt))
 
 void CKadDlg::OnBnClickedUpdateNodeList(wxCommandEvent &WXUNUSED(evt))
 {
-	if (wxMessageBox(
+	if (theApp->ShowAlert(
 		    wxString(_("Are you sure you want to download a new nodes.dat file?\n")) +
 			    _("Doing so will remove your current nodes and restart Kademlia connection."),
 		    _("Continue?"),

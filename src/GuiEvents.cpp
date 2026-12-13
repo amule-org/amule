@@ -1105,7 +1105,7 @@ void CompletedFiles_DeleteFromDisk(const std::vector<CKnownFile *> &files, wxWin
 
 #ifdef CLIENT_GUI
 	if (!theApp->sharedfiles->CanDeleteFileFromDisk()) {
-		wxMessageBox(_("The connected core does not support deleting complete files from disk."),
+		theApp->ShowAlert(_("The connected core does not support deleting complete files from disk."),
 			_("Delete from disk"),
 			wxOK | wxICON_ERROR,
 			parent);
@@ -1156,7 +1156,7 @@ void CompletedFiles_DeleteFromDisk(const std::vector<CKnownFile *> &files, wxWin
 			   static_cast<int>(files.size()) % listing;
 	}
 
-	if (wxMessageBox(
+	if (theApp->ShowAlert(
 		    question, _("Delete from disk"), wxICON_QUESTION | wxYES_NO | wxNO_DEFAULT, parent) !=
 		wxYES) {
 		return;
@@ -1194,7 +1194,8 @@ void CompletedFiles_DeleteFromDisk(const std::vector<CKnownFile *> &files, wxWin
 			  "share the files again.\n"
 			  "No: keep the files shared and listed.")) %
 		listing;
-	if (wxMessageBox(failure, _("Delete from disk"), wxICON_WARNING | wxYES_NO | wxNO_DEFAULT, parent) !=
+	if (theApp->ShowAlert(
+		    failure, _("Delete from disk"), wxICON_WARNING | wxYES_NO | wxNO_DEFAULT, parent) !=
 		wxYES) {
 		return;
 	}

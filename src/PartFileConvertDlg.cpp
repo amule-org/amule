@@ -33,6 +33,8 @@
 #include "OtherFunctions.h"
 #include "PartFileConvert.h"
 #include "GuiEvents.h"
+#include "amule.h"          // Needed for theApp->ShowAlert
+#include "ModalEventPump.h" // Needed for CModalEventPump
 
 #include <wx/stdpaths.h>
 #include "muuli_wdr.h"
@@ -212,6 +214,8 @@ void CPartFileConvertDlg::RemoveJobInfo(unsigned id)
 void CPartFileConvertDlg::OnAddFolder(wxCommandEvent &WXUNUSED(event))
 {
 	// TODO: use MuleRemoteDirSelector
+	const CModalEventPump pump;
+
 	wxString folder = ::wxDirSelector(
 		_("Please choose a folder to search for temporary downloads! (subfolders will be included)"),
 		wxStandardPaths::Get().GetDocumentsDir(),
@@ -219,7 +223,7 @@ void CPartFileConvertDlg::OnAddFolder(wxCommandEvent &WXUNUSED(event))
 		wxDefaultPosition,
 		this);
 	if (!folder.IsEmpty()) {
-		int reply = wxMessageBox(
+		int reply = theApp->ShowAlert(
 			_("Do you want the source files of successfully imported downloads be deleted?"),
 			_("Remove sources?"),
 			wxYES_NO | wxCANCEL | wxICON_QUESTION,

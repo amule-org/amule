@@ -426,11 +426,11 @@ int CamuleDaemonApp::OnExit()
 	return CamuleApp::OnExit();
 }
 
-int CamuleDaemonApp::ShowAlert(wxString msg, wxString title, int flags)
+int CamuleDaemonApp::ShowAlert(
+	const wxString &msg, const wxString &title, int flags, wxWindow *WXUNUSED(parent))
 {
 	if (flags & wxICON_ERROR) {
-		title = CFormat(_("ERROR: %s")) % title;
-		AddLogErrorCS(title + " " + msg);
+		AddLogErrorCS(wxString(CFormat(_("ERROR: %s")) % title) + " " + msg);
 	} else {
 		AddLogLineCS(title + " " + msg);
 	}

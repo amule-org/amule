@@ -32,6 +32,7 @@
 #include <wx/tokenzr.h>
 #include <wx/msgdlg.h>
 #include "Preferences.h"
+#include "ModalEventPump.h" // Needed for CModalEventPump
 #ifdef CLIENT_GUI
 #include "amule.h"
 #include "amule-remote-gui.h"
@@ -130,6 +131,8 @@ void EditServerListSources(wxWindow *parent)
 #endif
 			return;
 		}
+		const CModalEventPump pump;
+
 		wxMessageBox(wxString::Format(_("Could not save server list sources to %s. Check the URLs "
 						"and file permissions."),
 #ifdef CLIENT_GUI

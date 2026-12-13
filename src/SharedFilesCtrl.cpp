@@ -41,6 +41,7 @@
 #include "FileRenameDialog.h" // Needed for AskNewFileName
 #include "PartFile.h"         // Needed for CPartFile
 #include "FileLaunch.h"       // Needed for FileLaunch::Open / Reveal
+#include "ModalEventPump.h"   // Needed for CModalEventPump
 #include "SharedFileList.h"   // Needed for CKnownFileMap
 #include "amule.h"            // Needed for theApp
 #include "ServerConnect.h"    // Needed for CServerConnect
@@ -588,7 +589,8 @@ void CSharedFilesCtrl::OnRefreshMediaMetadata(wxCommandEvent &WXUNUSED(event))
 					   notMedia);
 		}
 		message << wxT("\n\n") << _("This runs in the background. Progress is reported in the log.");
-		if (wxMessageBox(message, _("Re-extract media metadata"), wxYES_NO | wxICON_QUESTION, this) !=
+		if (theApp->ShowAlert(
+			    message, _("Re-extract media metadata"), wxYES_NO | wxICON_QUESTION, this) !=
 			wxYES) {
 			return;
 		}
@@ -1086,7 +1088,7 @@ void CSharedFilesCtrl::OnCreateURI(wxCommandEvent &event)
 	if (event.GetId() == MP_GETSOURCEED2KLINK || event.GetId() == MP_GETCRYPTSOURCEDED2KLINK) {
 		if (!((theApp->IsConnectedED2K() && !theApp->serverconnect->IsLowID()) ||
 			    (theApp->IsConnectedKad() && !theApp->IsFirewalledKad()))) {
-			wxMessageBox(_("You need a HighID to create a valid sourcelink"),
+			theApp->ShowAlert(_("You need a HighID to create a valid sourcelink"),
 				_("WARNING"),
 				wxOK | wxICON_ERROR,
 				this);
@@ -1109,7 +1111,8 @@ void CSharedFilesCtrl::OnExportCollection(wxCommandEvent &WXUNUSED(evt))
 	// read back.
 	const wxString links = SelectedLinks(MP_GETED2KLINK);
 	if (links.IsEmpty()) {
-		wxMessageBox(_("No files are selected to export."), caption, wxOK | wxICON_INFORMATION, this);
+		theApp->ShowAlert(
+			_("No files are selected to export."), caption, wxOK | wxICON_INFORMATION, this);
 		return;
 	}
 
@@ -1125,6 +1128,8 @@ void CSharedFilesCtrl::OnExportCollection(wxCommandEvent &WXUNUSED(evt))
 	wildcard += "|*";
 	wxFileDialog dialog(
 		this, caption, wxEmptyString, defaultName, wildcard, wxFD_SAVE | wxFD_OVERWRITE_PROMPT);
+	const CModalEventPump pump;
+
 	if (dialog.ShowModal() != wxID_OK) {
 		return;
 	}
@@ -1139,7 +1144,7 @@ void CSharedFilesCtrl::OnExportCollection(wxCommandEvent &WXUNUSED(evt))
 	if (dialog.GetFilterIndex() == 0 && !path.Lower().EndsWith(".emulecollection")) {
 		path += ".emulecollection";
 		if (wxFileExists(path) &&
-			wxMessageBox(CFormat(_("'%s' already exists. Overwrite it?")) % path,
+			theApp->ShowAlert(CFormat(_("'%s' already exists. Overwrite it?")) % path,
 				caption,
 				wxYES_NO | wxICON_QUESTION,
 				this) != wxYES) {
@@ -1158,7 +1163,7 @@ void CSharedFilesCtrl::OnExportCollection(wxCommandEvent &WXUNUSED(evt))
 		// drop it rather than let it look like a good export.
 		out.Close();
 		wxRemoveFile(path);
-		wxMessageBox(CFormat(_("Failed to write the collection file '%s'.")) % path,
+		theApp->ShowAlert(CFormat(_("Failed to write the collection file '%s'.")) % path,
 			caption,
 			wxOK | wxICON_ERROR,
 			this);
@@ -1173,7 +1178,7 @@ void CSharedFilesCtrl::OnExportCollection(wxCommandEvent &WXUNUSED(evt))
 					 static_cast<int>(written))) %
 				 written % path;
 	AddLogLineC(message);
-	wxMessageBox(message, caption, wxOK | wxICON_INFORMATION, this);
+	theApp->ShowAlert(message, caption, wxOK | wxICON_INFORMATION, this);
 }
 
 void CSharedFilesCtrl::OnEditComment(wxCommandEvent &WXUNUSED(event))

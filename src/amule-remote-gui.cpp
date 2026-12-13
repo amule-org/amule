@@ -711,7 +711,7 @@ bool CamuleRemoteGuiApp::ShowConnectionDialog()
 		connect_timeout_timer->Stop();
 		delete connect_timeout_timer;
 		connect_timeout_timer = NULL;
-		wxMessageBox(_("Connection failed. Please check the host, port, and password."),
+		ShowAlert(_("Connection failed. Please check the host, port, and password."),
 			_("ERROR"),
 			wxOK | wxICON_ERROR);
 		ResetEcConnect();
@@ -793,9 +793,9 @@ void CamuleRemoteGuiApp::OnECConnection(wxEvent &event)
 		// still alive, it is only destroyed in Startup() after success. Show the error,
 		// reset the EC client, and reopen the dialog with the previous values in place. If
 		// the user cancels the retry, shut down.
-		wxMessageBox((CFormat(_("Connection Failed. Unable to connect to %s:%d\n")) % dialog->Host() %
-				     dialog->Port()) +
-				     reply,
+		ShowAlert((CFormat(_("Connection Failed. Unable to connect to %s:%d\n")) % dialog->Host() %
+				  dialog->Port()) +
+				  reply,
 			_("ERROR"),
 			wxOK | wxICON_ERROR);
 		ResetEcConnect();
@@ -827,7 +827,7 @@ void CamuleRemoteGuiApp::OnConnectTimeout(wxTimerEvent &)
 
 	wxString host = dialog ? dialog->Host() : wxString();
 	long port = dialog ? dialog->Port() : 0;
-	wxMessageBox(
+	ShowAlert(
 		CFormat(_(
 			"Connection timed out. Unable to reach %s:%d within the allotted time.\nPlease check "
 			"the host, port and that aMule is running with External Connections enabled.")) %
@@ -1287,9 +1287,9 @@ void CamuleRemoteGuiApp::RevealMainWindow(bool userAsked)
 	}
 }
 
-int CamuleRemoteGuiApp::ShowAlert(wxString msg, wxString title, int flags)
+int CamuleRemoteGuiApp::ShowAlert(const wxString &msg, const wxString &title, int flags, wxWindow *parent)
 {
-	return CamuleGuiBase::ShowAlert(msg, title, flags);
+	return CamuleGuiBase::ShowAlert(msg, title, flags, parent);
 }
 
 void CamuleRemoteGuiApp::AddRemoteLogLine(const wxString &line)
@@ -2632,7 +2632,7 @@ void CSharedFilesRem::DeleteFileFromDisk(
 	const CMD4Hash &hash, uint32 ecid, const wxString &directory, const wxString &name)
 {
 	if (!CanDeleteFileFromDisk()) {
-		wxMessageBox(_("The connected core does not support deleting complete files from disk."),
+		theApp->ShowAlert(_("The connected core does not support deleting complete files from disk."),
 			_("Delete from disk"),
 			wxOK | wxICON_ERROR);
 		return;

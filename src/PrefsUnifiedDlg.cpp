@@ -30,6 +30,7 @@
 #include "BandwidthRateInput.h"
 #include "PrefsPageRows.h"
 #include "PrefsSearch.h"
+#include "ModalEventPump.h" // Needed for CModalEventPump
 
 #include <common/Constants.h>
 #include <common/Macros.h> // Needed for itemsof()
@@ -1841,8 +1842,8 @@ void PrefsUnifiedDlg::OnOk(wxCommandEvent &WXUNUSED(event))
 			CShareExcludeFilter probe;
 			probe.Compile(thePrefs::GetExcludeSharePatterns(), true);
 			if (!probe.IsValid()) {
-				wxMessageBox(_("The shared-file exclusion pattern is not a valid "
-					       "regular expression. The filter has been left disabled."),
+				theApp->ShowAlert(_("The shared-file exclusion pattern is not a valid "
+						    "regular expression. The filter has been left disabled."),
 					_("Invalid regular expression"),
 					wxOK | wxICON_WARNING,
 					this);
@@ -1868,8 +1869,8 @@ void PrefsUnifiedDlg::OnOk(wxCommandEvent &WXUNUSED(event))
 	// error about a closed dialog.
 	if (thePrefs::GetAmuleApiGuestIsEnabled() && thePrefs::GetAmuleApiGuestPass().IsEmpty() &&
 		!m_amuleApiGuestWasSet) {
-		wxMessageBox(_("Guest access needs a password. Type one in the guest password "
-			       "field, or untick Enable guest access."),
+		theApp->ShowAlert(_("Guest access needs a password. Type one in the guest password "
+				    "field, or untick Enable guest access."),
 			_("Message"),
 			wxOK | wxICON_INFORMATION,
 			this);
@@ -1894,9 +1895,9 @@ void PrefsUnifiedDlg::OnOk(wxCommandEvent &WXUNUSED(event))
 	const bool ecEnabled = thePrefs::AcceptExternalConnections();
 #endif
 	if (ecEnabled && !ecPasswordSet) {
-		wxMessageBox(_("You have enabled external connections but have not specified a "
-			       "password.\nExternal connections cannot be enabled unless a valid "
-			       "password is specified."),
+		theApp->ShowAlert(_("You have enabled external connections but have not specified a "
+				    "password.\nExternal connections cannot be enabled unless a valid "
+				    "password is specified."),
 			_("Message"),
 			wxOK | wxICON_INFORMATION,
 			this);
@@ -1910,7 +1911,7 @@ void PrefsUnifiedDlg::OnOk(wxCommandEvent &WXUNUSED(event))
 #ifndef CLIENT_GUI
 	if (CfgChanged(IDC_EXT_CONN_PASSWD)) {
 		if (!thePrefs::SetECPass(thePrefs::PendingECPass())) {
-			wxMessageBox(_("Could not update EC password verifier."),
+			theApp->ShowAlert(_("Could not update EC password verifier."),
 				_("ERROR"),
 				wxOK | wxICON_ERROR,
 				this);
@@ -2014,8 +2015,9 @@ void PrefsUnifiedDlg::OnOk(wxCommandEvent &WXUNUSED(event))
 
 	if (thePrefs::GetServerListURLs().empty() && CastChild(IDC_AUTOSERVER, wxCheckBox)->IsChecked()) {
 		thePrefs::UnsetAutoServerStart();
-		wxMessageBox(_("Your Auto-update server list is empty.\n'Auto-update server list at startup' "
-			       "will be disabled."),
+		theApp->ShowAlert(
+			_("Your Auto-update server list is empty.\n'Auto-update server list at startup' "
+			  "will be disabled."),
 			_("Message"),
 			wxOK | wxICON_INFORMATION,
 			this);
@@ -2085,7 +2087,7 @@ void PrefsUnifiedDlg::OnOk(wxCommandEvent &WXUNUSED(event))
 			thePrefs::SetUDPPort(previousUdpPort);
 			theApp->glob_prefs->Save();
 			AddLogWarningC(networkMessage);
-			wxMessageBox(networkMessage, _("ERROR"), wxOK | wxICON_ERROR, this);
+			theApp->ShowAlert(networkMessage, _("ERROR"), wxOK | wxICON_ERROR, this);
 		}
 	}
 #endif
@@ -2096,7 +2098,7 @@ void PrefsUnifiedDlg::OnOk(wxCommandEvent &WXUNUSED(event))
 	{
 		wxString credentialError;
 		if (!AmuleApiCredentials::ApplyPrefs(credentialError)) {
-			wxMessageBox(
+			theApp->ShowAlert(
 				CFormat(_("The amuleapi password could not be saved: %s")) % credentialError,
 				_("ERROR"),
 				wxOK | wxICON_ERROR,
@@ -2260,13 +2262,18 @@ void PrefsUnifiedDlg::OnOk(wxCommandEvent &WXUNUSED(event))
 #endif
 
 	if (!thePrefs::GetNetworkED2K() && !thePrefs::GetNetworkKademlia()) {
-		wxMessageBox(_("Both eD2k and Kad network are disabled.\nYou won't be able to connect until "
-			       "you enable at least one of them."));
+		theApp->ShowAlert(
+			_("Both eD2k and Kad network are disabled.\nYou won't be able to connect until "
+			  "you enable at least one of them."),
+			_("Message"),
+			wxOK | wxCENTRE,
+			this);
 	}
 
 	if (thePrefs::GetNetworkKademlia() && thePrefs::IsUDPDisabled()) {
-		wxMessageBox(_("Kad will not start if your UDP port is disabled.\nEnable UDP port or disable "
-			       "Kad."),
+		theApp->ShowAlert(
+			_("Kad will not start if your UDP port is disabled.\nEnable UDP port or disable "
+			  "Kad."),
 			_("Message"),
 			wxOK | wxICON_INFORMATION,
 			this);
@@ -2317,8 +2324,9 @@ void PrefsUnifiedDlg::OnOk(wxCommandEvent &WXUNUSED(event))
 #endif
 
 	if (restart_needed) {
-		wxMessageBox(restart_needed_msg + _("\nYou MUST restart aMule now.\nIf you do not restart "
-						    "now, don't complain if anything bad happens.\n"),
+		theApp->ShowAlert(
+			restart_needed_msg + _("\nYou MUST restart aMule now.\nIf you do not restart "
+					       "now, don't complain if anything bad happens.\n"),
 			_("WARNING"),
 			wxOK | wxICON_EXCLAMATION,
 			this);
@@ -2390,9 +2398,9 @@ void PrefsUnifiedDlg::OnAutostartToggle(wxCommandEvent &event)
 		if (cb) {
 			cb->SetValue(!wanted);
 		}
-		wxMessageBox(wanted ? _("Could not register aMule for autostart at login. The autostart "
-					"store may be read-only.")
-				    : _("Could not remove the autostart-at-login entry."),
+		theApp->ShowAlert(wanted ? _("Could not register aMule for autostart at login. The autostart "
+					     "store may be read-only.")
+					 : _("Could not remove the autostart-at-login entry."),
 			_("Autostart"),
 			wxOK | wxICON_WARNING,
 			this);
@@ -2452,7 +2460,7 @@ void PrefsUnifiedDlg::HandleProtocolToggle(HandlerTarget scheme, int checkboxId,
 							 "aMule?"),
 					current);
 			}
-			int answer = wxMessageBox(msg, dialogTitle, wxYES_NO | wxICON_QUESTION, this);
+			int answer = theApp->ShowAlert(msg, dialogTitle, wxYES_NO | wxICON_QUESTION, this);
 			if (answer != wxYES) {
 				// Roll the checkbox back - user declined.
 				wxCheckBox *cb = static_cast<wxCheckBox *>(FindWindow(checkboxId));
@@ -2486,7 +2494,7 @@ void PrefsUnifiedDlg::HandleProtocolToggle(HandlerTarget scheme, int checkboxId,
 				    "stop aMule opening these, make another application the default.");
 		}
 #endif
-		wxMessageBox(failure, dialogTitle, wxOK | wxICON_WARNING, this);
+		theApp->ShowAlert(failure, dialogTitle, wxOK | wxICON_WARNING, this);
 	}
 }
 
@@ -2552,7 +2560,7 @@ void PrefsUnifiedDlg::OnCheckBoxChange(wxCommandEvent &event)
 	case IDC_ENABLE_AMULEAPI:
 #ifndef CLIENT_GUI
 		if (value && !CastChild(IDC_EXT_CONN_ACCEPT, wxCheckBox)->IsChecked()) {
-			wxMessageBox(_("The aMule API requires external connections to be enabled."),
+			theApp->ShowAlert(_("The aMule API requires external connections to be enabled."),
 				_("Message"),
 				wxOK | wxICON_INFORMATION);
 			CastChild(id, wxCheckBox)->SetValue(false);
@@ -2567,7 +2575,7 @@ void PrefsUnifiedDlg::OnCheckBoxChange(wxCommandEvent &event)
 		wxCheckBox *api = CastChild(IDC_ENABLE_AMULEAPI, wxCheckBox);
 		if (!value && api->IsChecked()) {
 			api->SetValue(false);
-			wxMessageBox(_("The aMule API requires external connections to be enabled."),
+			theApp->ShowAlert(_("The aMule API requires external connections to be enabled."),
 				_("Message"),
 				wxOK | wxICON_INFORMATION);
 		}
@@ -2613,9 +2621,10 @@ void PrefsUnifiedDlg::OnCheckBoxChange(wxCommandEvent &event)
 	case IDC_AUTOSERVER:
 		if (thePrefs::GetServerListURLs().empty() &&
 			CastChild(event.GetId(), wxCheckBox)->IsChecked()) {
-			wxMessageBox(_("Your server list sources are empty.\nPlease add at least one URL "
-				       "of a valid server.met file.\nClick the \"Edit sources...\" "
-				       "button next to this checkbox to add one."),
+			theApp->ShowAlert(
+				_("Your server list sources are empty.\nPlease add at least one URL "
+				  "of a valid server.met file.\nClick the \"Edit sources...\" "
+				  "button next to this checkbox to add one."),
 				_("Message"),
 				wxOK | wxICON_INFORMATION);
 			CastChild(event.GetId(), wxCheckBox)->SetValue(false);
@@ -2678,7 +2687,7 @@ void PrefsUnifiedDlg::OnCheckBoxChange(wxCommandEvent &event)
 
 	case IDC_ENFORCE_PO_INCOMING:
 		if (value &&
-			wxMessageBox(
+			theApp->ShowAlert(
 				_("With this option, aMule connects only to peers and servers that support "
 				  "protocol obfuscation. You lose:\n\n"
 				  "- every peer that cannot obfuscate, in both directions;\n"
@@ -2769,6 +2778,8 @@ void PrefsUnifiedDlg::OnButtonDir(wxCommandEvent &event)
 	type = CFormat(_("Choose a folder for %s")) % type;
 	wxTextCtrl *widget = CastChild(id, wxTextCtrl);
 	wxString dir = widget->GetValue();
+	const CModalEventPump pump;
+
 	wxString str = wxDirSelector(type, dir, wxDD_DEFAULT_STYLE, wxDefaultPosition, this);
 	if (!str.IsEmpty()) {
 		widget->SetValue(str);
@@ -2855,6 +2866,8 @@ void PrefsUnifiedDlg::OnButtonBrowseApplication(wxCommandEvent &event)
 			    % "|*";
 #endif
 
+	const CModalEventPump pump;
+
 	wxString str = wxFileSelector(title, "", "", "", wildcard, 0, this);
 
 #ifdef __WXMAC__
@@ -2879,7 +2892,7 @@ void PrefsUnifiedDlg::OnButtonBrowseApplication(wxCommandEvent &event)
 
 void PrefsUnifiedDlg::OnButtonTweaksReset(wxCommandEvent &WXUNUSED(evt))
 {
-	if (wxMessageBox(_("Reset the settings on this page to their default values?"),
+	if (theApp->ShowAlert(_("Reset the settings on this page to their default values?"),
 		    _("Reset to defaults"),
 		    wxYES_NO | wxICON_QUESTION,
 		    this) != wxYES) {
@@ -3657,7 +3670,7 @@ PrefsUnifiedDlg::SharedDirsCommitResult PrefsUnifiedDlg::CommitSharedDirsWithPro
 		msg += "\n";
 		msg += _("Sharing them recursively will publish every file underneath on the eD2k/Kad "
 			 "networks. Do you really want to do this?");
-		const int rv = wxMessageBox(
+		const int rv = theApp->ShowAlert(
 			msg, _("Confirm shared folders"), wxICON_QUESTION | wxYES_NO | wxNO_DEFAULT, this);
 		if (rv != wxYES) {
 			return SharedDirsCommitResult::CancelledByUser;
@@ -4043,13 +4056,14 @@ void PrefsUnifiedDlg::OnPathMappingAdd(wxCommandEvent &WXUNUSED(evt))
 	const wxString local =
 		StripSeparators(localCtrl->GetValue().Strip(wxString::both), wxString::trailing);
 	if (remote.IsEmpty() || local.IsEmpty()) {
-		wxMessageBox(
+		theApp->ShowAlert(
 			_("Both the remote and local prefix must be filled in."), _("Path Mappings"), wxOK);
 		return;
 	}
 	for (long row = 0; row < list->GetItemCount(); ++row) {
 		if (list->GetItemText(row) == remote) {
-			wxMessageBox(_("This remote prefix is already mapped."), _("Path Mappings"), wxOK);
+			theApp->ShowAlert(
+				_("This remote prefix is already mapped."), _("Path Mappings"), wxOK);
 			return;
 		}
 	}
@@ -4078,6 +4092,9 @@ void PrefsUnifiedDlg::OnPathMappingBrowse(wxCommandEvent &WXUNUSED(evt))
 		return;
 	}
 	wxDirDialog dlg(this, _("Choose the local folder"), localCtrl->GetValue());
+
+	const CModalEventPump pump;
+
 	if (dlg.ShowModal() == wxID_OK) {
 		localCtrl->SetValue(dlg.GetPath());
 	}
@@ -4133,8 +4150,9 @@ void PrefsUnifiedDlg::OnAllowedRootAdd(wxCommandEvent &WXUNUSED(evt))
 	// A root must be absolute: a relative one resolves against the daemon's working directory, so
 	// the core drops it on load. Refuse it here too rather than store a line that will be ignored.
 	if (!wxFileName(path).IsAbsolute()) {
-		wxMessageBox(_("Please enter an absolute path. A relative path would be resolved against "
-			       "the daemon's working directory, so it is not accepted."),
+		theApp->ShowAlert(
+			_("Please enter an absolute path. A relative path would be resolved against "
+			  "the daemon's working directory, so it is not accepted."),
 			_("Allowed folders for remote clients"),
 			wxOK | wxICON_EXCLAMATION,
 			this);
@@ -4168,6 +4186,8 @@ void PrefsUnifiedDlg::OnAllowedRootBrowse(wxCommandEvent &WXUNUSED(evt))
 	if (pathCtrl == nullptr) {
 		return;
 	}
+	const CModalEventPump pump;
+
 	const wxString dir = wxDirSelector(_("Choose a folder remote clients may use"),
 		pathCtrl->GetValue(),
 		wxDD_DEFAULT_STYLE,

@@ -61,6 +61,7 @@
 #endif
 
 class CTerminationProcessAmuleApi;
+class wxWindow;
 class CAbstractFile;
 class CKnownFile;
 class CSplashScreen;
@@ -408,7 +409,10 @@ public:
 	/// CSearchList::LoadSearches(); a no-op on builds without a search dialog.
 	virtual void RestoreSearchTabs() {}
 
-	virtual int ShowAlert(wxString msg, wxString title, int flags) = 0;
+	/// `parent` keeps the box owned by the window it belongs to; a native box with no owner
+	/// does not disable its window on Windows. amuled ignores it.
+	virtual int ShowAlert(
+		const wxString &msg, const wxString &title, int flags, wxWindow *parent = nullptr) = 0;
 	/// For alerts raised in the core tick, which skips nested ticks: a modal there stops the
 	/// core until it is closed. The GUI shows it once the tick returns; amuled logs it at once.
 	void ShowAlertLater(const wxString &msg, const wxString &title, int flags);
@@ -780,7 +784,8 @@ public:
 	virtual int InitGui(bool geometry_enable, wxString &geometry_string);
 	//! See CamuleApp::RestoreSearchTabs().
 	void CreateRestoredSearchTabs();
-	virtual int ShowAlert(wxString msg, wxString title, int flags);
+	virtual int ShowAlert(
+		const wxString &msg, const wxString &title, int flags, wxWindow *parent = nullptr);
 
 	void AddGuiLogLine(const wxString &line);
 
@@ -838,7 +843,8 @@ public:
 	void UpdateShutdownStatus(const wxString &status);
 	void FinishShutdownStatus();
 
-	virtual int ShowAlert(wxString msg, wxString title, int flags);
+	virtual int ShowAlert(
+		const wxString &msg, const wxString &title, int flags, wxWindow *parent = nullptr);
 
 	void ShutDown(wxCloseEvent &evt);
 
@@ -879,7 +885,8 @@ public:
 
 	bool CopyTextToClipboard(wxString strText);
 
-	virtual int ShowAlert(wxString msg, wxString title, int flags);
+	virtual int ShowAlert(
+		const wxString &msg, const wxString &title, int flags, wxWindow *parent = nullptr);
 
 	wxDECLARE_EVENT_TABLE();
 };

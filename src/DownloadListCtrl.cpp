@@ -590,7 +590,8 @@ void CDownloadListCtrl::OnCancelFile(wxCommandEvent &WXUNUSED(event))
 	const wxString question =
 		files.size() == 1 ? wxString(_("Are you sure that you wish to delete the selected file?"))
 				  : wxString(_("Are you sure that you wish to delete the selected files?"));
-	if (wxMessageBox(question, _("Cancel"), wxICON_QUESTION | wxYES_NO | wxNO_DEFAULT, this) == wxYES) {
+	if (theApp->ShowAlert(question, _("Cancel"), wxICON_QUESTION | wxYES_NO | wxNO_DEFAULT, this) ==
+		wxYES) {
 		for (const CDownloadTarget &target : files) {
 			MuleNotify::DoNotify(&MuleNotify::Download_Execute, target, DownloadCommand::Cancel);
 		}

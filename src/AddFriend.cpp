@@ -54,7 +54,7 @@ void CAddFriend::OnAddBtn(wxCommandEvent &WXUNUSED(evt))
 	uint32 ip = StringIPtoUint32(fullip);
 
 	if (!ip || !port) {
-		wxMessageBox(_("You have to enter a valid IP and port!"),
+		theApp->ShowAlert(_("You have to enter a valid IP and port!"),
 			_("Information"),
 			wxOK | wxICON_INFORMATION,
 			this);
@@ -63,7 +63,7 @@ void CAddFriend::OnAddBtn(wxCommandEvent &WXUNUSED(evt))
 
 	CMD4Hash userhash;
 	if ((!hash.IsEmpty()) && (!userhash.Decode(hash))) {
-		wxMessageBox(_("The specified userhash is not valid!"),
+		theApp->ShowAlert(_("The specified userhash is not valid!"),
 			_("Information"),
 			wxOK | wxICON_INFORMATION,
 			this);
