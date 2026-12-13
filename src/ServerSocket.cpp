@@ -648,7 +648,8 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 
 			serverconnect->SetClientID(new_id);
 
-			if (::IsLowID(new_id) && dwServerReportedIP != 0) {
+			// Equal to our LowID, it is the server echoing the ID, not our IP.
+			if (::IsLowID(new_id) && dwServerReportedIP != 0 && dwServerReportedIP != new_id) {
 				theApp->SetPublicIP(dwServerReportedIP);
 			}
 
