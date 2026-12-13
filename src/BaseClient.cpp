@@ -2555,6 +2555,8 @@ bool CUpDownClient::TrySendIPv6CallbackRequest(bool fromLowToLowWait)
 	facts.verdict = server->GetIPv6Verdict();
 	const CServerSocket *socket = theApp->serverconnect->GetConnectedSocket();
 	facts.sourceDeclined = socket != nullptr && socket->HasIPv6CallbackDeclined(m_nUserIDHybrid);
+	facts.sourceIPv6OnOurNetwork =
+		m_hasModIPv6 && IsOwnNetworkIPv6(CNetworkAddress::FromIPv6Bytes(m_modIPv6));
 	if (!ShouldRequestIPv6Callback(facts)) {
 		return false;
 	}

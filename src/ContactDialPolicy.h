@@ -97,8 +97,7 @@ inline bool IsUnansweredAdvertisedDial(
  * than being retried forever.
  *
  * An advertisement on our own network (@a peerIPv6OnOwnNetwork, with "Filter LAN IPs" on) is not
- * taken either: the contact checks refuse that dial and drop the client, while its existing target
- * still works.
+ * taken either: the contact checks would refuse that dial and drop the client.
  */
 inline CNetworkAddress PromotePeerIPv6ForDial(const CNetworkAddress &current,
 	const CNetworkAddress &peerIPv6,

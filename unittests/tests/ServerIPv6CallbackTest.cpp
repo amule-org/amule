@@ -116,6 +116,13 @@ TEST(ServerIPv6Callback, OnlyAVerifiedIPv6OnAnOfferingServerIsAsked)
 	ASSERT_FALSE(ShouldRequestIPv6Callback(facts));
 }
 
+TEST(ServerIPv6Callback, ASourceWhoseIPv6IsOnOurNetworkIsNotAsked)
+{
+	SIPv6CallbackRequestFacts facts = Askable();
+	facts.sourceIPv6OnOurNetwork = true;
+	ASSERT_FALSE(ShouldRequestIPv6Callback(facts));
+}
+
 TEST(ServerIPv6Callback, EachReasonChangesOnlyWhatItIsAbout)
 {
 	for (std::uint8_t reason : { ServerCallbackRefusal::NotOffered,
