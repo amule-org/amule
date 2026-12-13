@@ -171,25 +171,32 @@ TEST(ContactDialPolicy, GloballyRoutablePeerIPv6PromotesOnlyForAUsableDualStackL
 	const CNetworkAddress peer = CNetworkAddress::FromString("2001:4860:4860::8888");
 	const CNetworkAddress local = CNetworkAddress::FromString("2606:4700::1111");
 
-	ASSERT_TRUE(
-		PromotePeerIPv6ForDial(ipv4, peer, CNetworkAddress::Absent(), true, local, false) == peer);
-	ASSERT_TRUE(
-		PromotePeerIPv6ForDial(ipv4, peer, CNetworkAddress::Absent(), false, local, false) == ipv4);
 	ASSERT_TRUE(PromotePeerIPv6ForDial(
-			    ipv4, peer, CNetworkAddress::Absent(), true, CNetworkAddress::Absent(), false) ==
-		    ipv4);
+			    ipv4, peer, CNetworkAddress::Absent(), true, local, false, false) == peer);
+	ASSERT_TRUE(PromotePeerIPv6ForDial(
+			    ipv4, peer, CNetworkAddress::Absent(), false, local, false, false) == ipv4);
+	ASSERT_TRUE(PromotePeerIPv6ForDial(ipv4,
+			    peer,
+			    CNetworkAddress::Absent(),
+			    true,
+			    CNetworkAddress::Absent(),
+			    false,
+			    false) == ipv4);
 	ASSERT_TRUE(PromotePeerIPv6ForDial(ipv4,
 			    peer,
 			    CNetworkAddress::Absent(),
 			    true,
 			    CNetworkAddress::FromString("fe80::1"),
+			    false,
 			    false) == ipv4);
-	ASSERT_TRUE(PromotePeerIPv6ForDial(ipv4, peer, CNetworkAddress::Absent(), true, local, true) == ipv4);
+	ASSERT_TRUE(PromotePeerIPv6ForDial(ipv4, peer, CNetworkAddress::Absent(), true, local, true, false) ==
+		    ipv4);
 	ASSERT_TRUE(PromotePeerIPv6ForDial(ipv4,
 			    CNetworkAddress::FromString("fe80::1"),
 			    CNetworkAddress::Absent(),
 			    true,
 			    local,
+			    false,
 			    false) == ipv4);
 }
 
@@ -198,9 +205,25 @@ TEST(ContactDialPolicy, PeerIPv6PromotionDoesNotRetryAFailedAddress)
 	const CNetworkAddress peer = CNetworkAddress::FromString("2001:4860:4860::8888");
 	const CNetworkAddress local = CNetworkAddress::FromString("2606:4700::1111");
 
-	ASSERT_TRUE(PromotePeerIPv6ForDial(
-			    CNetworkAddress::FromString("192.0.2.1"), peer, peer, true, local, false) ==
-		    CNetworkAddress::FromString("192.0.2.1"));
+	ASSERT_TRUE(
+		PromotePeerIPv6ForDial(
+			CNetworkAddress::FromString("192.0.2.1"), peer, peer, true, local, false, false) ==
+		CNetworkAddress::FromString("192.0.2.1"));
+}
+
+// With "Filter LAN IPs" the contact checks refuse a dial to our own network and drop the client, so
+// such an advertisement leaves the target that works.
+TEST(ContactDialPolicy, AnAdvertisedIPv6OnOurOwnNetworkIsNotPromoted)
+{
+	const CNetworkAddress ipv4 = CNetworkAddress::FromString("192.0.2.1");
+	const CNetworkAddress peer = CNetworkAddress::FromString("2001:4860:4860::8888");
+	const CNetworkAddress temporary = CNetworkAddress::FromString("2001:4860:4860::9999");
+	const CNetworkAddress local = CNetworkAddress::FromString("2606:4700::1111");
+	const CNetworkAddress none = CNetworkAddress::Absent();
+
+	ASSERT_TRUE(PromotePeerIPv6ForDial(ipv4, peer, none, true, local, false, true) == ipv4);
+	ASSERT_TRUE(PromotePeerIPv6ForDial(temporary, peer, none, true, local, false, true) == temporary);
+	ASSERT_TRUE(PromotePeerIPv6ForDial(ipv4, peer, none, true, local, false, false) == peer);
 }
 
 // A LowID peer is waited on for a callback unless it can be dialled now. The question has to be
@@ -256,11 +279,11 @@ TEST(ContactDialPolicy, ANativePeerIsDialledAtItsAdvertisedAddressFirst)
 	const CNetworkAddress temporary = CNetworkAddress::FromString("2001:4860:4860::9999");
 	const CNetworkAddress local = CNetworkAddress::FromString("2606:4700::1111");
 
-	ASSERT_TRUE(
-		PromotePeerIPv6ForDial(
-			temporary, advertised, CNetworkAddress::Absent(), true, local, false) == advertised);
-	ASSERT_TRUE(
-		PromotePeerIPv6ForDial(temporary, advertised, advertised, true, local, false) == temporary);
+	ASSERT_TRUE(PromotePeerIPv6ForDial(
+			    temporary, advertised, CNetworkAddress::Absent(), true, local, false, false) ==
+		    advertised);
+	ASSERT_TRUE(PromotePeerIPv6ForDial(temporary, advertised, advertised, true, local, false, false) ==
+		    temporary);
 }
 
 // The same gate as a promotion from IPv4: without it, today's path stands.
@@ -271,13 +294,17 @@ TEST(ContactDialPolicy, ANativePeerKeepsItsAddressWhenTheAdvertisedOneIsNotUsabl
 	const CNetworkAddress local = CNetworkAddress::FromString("2606:4700::1111");
 	const CNetworkAddress none = CNetworkAddress::Absent();
 
-	ASSERT_TRUE(PromotePeerIPv6ForDial(temporary, advertised, none, false, local, false) == temporary);
-	ASSERT_TRUE(PromotePeerIPv6ForDial(temporary, advertised, none, true, none, false) == temporary);
-	ASSERT_TRUE(PromotePeerIPv6ForDial(temporary, advertised, none, true, local, true) == temporary);
-	ASSERT_TRUE(PromotePeerIPv6ForDial(temporary, none, none, true, local, false) == temporary);
-	ASSERT_TRUE(PromotePeerIPv6ForDial(
-			    temporary, CNetworkAddress::FromString("fe80::1"), none, true, local, false) ==
-		    temporary);
+	ASSERT_TRUE(
+		PromotePeerIPv6ForDial(temporary, advertised, none, false, local, false, false) == temporary);
+	ASSERT_TRUE(
+		PromotePeerIPv6ForDial(temporary, advertised, none, true, none, false, false) == temporary);
+	ASSERT_TRUE(
+		PromotePeerIPv6ForDial(temporary, advertised, none, true, local, true, false) == temporary);
+	ASSERT_TRUE(PromotePeerIPv6ForDial(temporary, none, none, true, local, false, false) == temporary);
+	ASSERT_TRUE(
+		PromotePeerIPv6ForDial(
+			temporary, CNetworkAddress::FromString("fe80::1"), none, true, local, false, false) ==
+		temporary);
 }
 
 // What decides whether a failed dial marks the target unanswered: any IPv6 target other than the

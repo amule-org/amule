@@ -1829,7 +1829,8 @@ CNetworkAddress CUpDownClient::GetDialAddress() const
 		m_unansweredIPv6Address,
 		AddressFamilyPolicy::Configured() == AddressFamilyPolicy::Families::DualStack,
 		SelectedLocalIPv6().value_or(CNetworkAddress::Absent()),
-		thePrefs::GetProxyData()->m_proxyEnable);
+		thePrefs::GetProxyData()->m_proxyEnable,
+		IsOwnNetworkIPv6(peerIPv6));
 #else
 	return GetConnectAddress();
 #endif

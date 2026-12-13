@@ -95,18 +95,24 @@ inline bool IsUnansweredAdvertisedDial(
  * usually a temporary address, which expires within a day, while the advertised one is the stable
  * address the peer accepts on. An unanswered advertisement falls back to the existing target rather
  * than being retried forever.
+ *
+ * An advertisement on our own network (@a peerIPv6OnOwnNetwork, with "Filter LAN IPs" on) is not
+ * taken either: the contact checks refuse that dial and drop the client, while its existing target
+ * still works.
  */
 inline CNetworkAddress PromotePeerIPv6ForDial(const CNetworkAddress &current,
 	const CNetworkAddress &peerIPv6,
 	const CNetworkAddress &unansweredIPv6,
 	bool dualStackConfigured,
 	const CNetworkAddress &localIPv6,
-	bool proxyEnabled)
+	bool proxyEnabled,
+	bool peerIPv6OnOwnNetwork)
 {
 	const bool knownPeer = PeerAddressing::HasEd2kWireForm(current) ||
 			       (current.IsIPv6() && !current.IsIPv4Mapped() && !current.IsUnspecified());
-	if (knownPeer && dualStackConfigured && !proxyEnabled && peerIPv6 != unansweredIPv6 &&
-		peerIPv6.IsGloballyRoutableIPv6() && localIPv6.IsGloballyRoutableIPv6()) {
+	if (knownPeer && dualStackConfigured && !proxyEnabled && !peerIPv6OnOwnNetwork &&
+		peerIPv6 != unansweredIPv6 && peerIPv6.IsGloballyRoutableIPv6() &&
+		localIPv6.IsGloballyRoutableIPv6()) {
 		return peerIPv6;
 	}
 	return current;
