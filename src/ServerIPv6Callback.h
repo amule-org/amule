@@ -122,13 +122,18 @@ struct SIPv6CallbackRequestFacts
 	EServerIPv6Verdict verdict = EServerIPv6Verdict::Unknown;
 	//! The source was refused as not opted in during this server session.
 	bool sourceDeclined = false;
+	//! The source's advertised IPv6 is on our own network ("Filter LAN IPs" on). The source shares
+	//! that network, so with its own "Filter LAN IPs" on (the default) it would refuse to dial our
+	//! IPv6 there, as we refuse its.
+	bool sourceIPv6OnOurNetwork = false;
 };
 
 //! The server forwards only an IPv6 its dial-back reached, so any other request is refused.
 inline bool ShouldRequestIPv6Callback(const SIPv6CallbackRequestFacts &facts)
 {
 	return facts.weAreLowID && facts.sourceLowID && facts.sourceOnOurServer && facts.serverOffers &&
-	       facts.verdict == EServerIPv6Verdict::Verified && !facts.sourceDeclined;
+	       facts.verdict == EServerIPv6Verdict::Verified && !facts.sourceDeclined &&
+	       !facts.sourceIPv6OnOurNetwork;
 }
 
 //! A LowID source of our server is kept while the callback can reach it: also while the server's
