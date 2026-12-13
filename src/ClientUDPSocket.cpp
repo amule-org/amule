@@ -2926,7 +2926,7 @@ void CClientUDPSocket::ProcessReaskPacket(
 	case OP_QUEUEFULL: {
 		AddDebugLogLineN(logClientUDP, "Client UDP socket: OP_QUEUEFULL");
 		theStats::AddDownOverheadOther(size);
-		CUpDownClient *sender = theApp->downloadqueue->GetDownloadClientByIP_UDP(source, port);
+		CUpDownClient *sender = theApp->downloadqueue->GetDownloadClientByIP_UDP(source, port, true);
 		if (sender && !sender->UDPReaskQueueFull()) {
 			AddDebugLogLineN(logClientUDP,
 				"Client UDP socket: OP_QUEUEFULL though we are queued: the TCP ask follows");
@@ -2935,7 +2935,7 @@ void CClientUDPSocket::ProcessReaskPacket(
 	}
 	case OP_REASKACK: {
 		theStats::AddDownOverheadFileRequest(size);
-		CUpDownClient *sender = theApp->downloadqueue->GetDownloadClientByIP_UDP(source, port);
+		CUpDownClient *sender = theApp->downloadqueue->GetDownloadClientByIP_UDP(source, port, true);
 		if (sender) {
 			CMemFile data_in(packet, size);
 			if (sender->GetUDPVersion() > 3) {
@@ -2964,7 +2964,8 @@ void CClientUDPSocket::ProcessReaskPacket(
 	case OP_FILENOTFOUND: {
 		AddDebugLogLineN(logClientUDP, "Client UDP socket: OP_FILENOTFOUND");
 		theStats::AddDownOverheadFileRequest(size);
-		CUpDownClient *sender = theApp->downloadqueue->GetDownloadClientByIP_UDP(source, port);
+		// The rendezvous check below is about the source at exactly this endpoint.
+		CUpDownClient *sender = theApp->downloadqueue->GetDownloadClientByIP_UDP(source, port, false);
 #ifdef AMULE_NAT_TRAVERSAL
 		// A target that read our 0xA0 as a reask for a zero file hash does not speak the
 		// rendezvous. The source is not dead: leave it, and never ask it this way again. A known
@@ -2994,6 +2995,9 @@ void CClientUDPSocket::ProcessReaskPacket(
 					": the NAT-T rendezvous check is IPv4 only");
 		}
 #endif
+		if (sender == nullptr) {
+			sender = theApp->downloadqueue->GetDownloadClientByIP_UDP(source, port, true);
+		}
 		if (sender) {
 			sender->UDPReaskFNF(); // may delete 'sender'!
 			sender = NULL;

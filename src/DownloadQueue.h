@@ -55,6 +55,13 @@ class CPath;
 
 namespace DownloadQueueUdpMatch
 {
+/// Whether @a source and @a clientAddress name one host, compared as Matches() compares them.
+inline bool SameHost(const CNetworkAddress &source, const CNetworkAddress &clientAddress) noexcept
+{
+	return PeerAddressing::IsIndexable(source) && PeerAddressing::IsIndexable(clientAddress) &&
+	       PeerAddressing::IndexKey(source) == PeerAddressing::IndexKey(clientAddress);
+}
+
 /**
  * Whether a datagram from @a source:@a sourcePort answers a source queued at @a clientAddress with
  * UDP port @a clientPort. Both addresses are compared unmapped, so ::ffff:a.b.c.d is a.b.c.d, and
@@ -67,10 +74,57 @@ inline bool Matches(const CNetworkAddress &source,
 	const CNetworkAddress &clientAddress,
 	std::uint16_t clientPort) noexcept
 {
-	return clientPort == sourcePort && PeerAddressing::IsIndexable(source) &&
-	       PeerAddressing::IsIndexable(clientAddress) &&
-	       PeerAddressing::IndexKey(source) == PeerAddressing::IndexKey(clientAddress);
+	return clientPort == sourcePort && SameHost(source, clientAddress);
 }
+
+/**
+ * The source a reask answer from @a source:@a sourcePort comes from, as the download queue walks its
+ * sources: the one at that address and port, else the only one at that address. A NAT may send an
+ * answer from another port than the one in the hello, as from a LowID answering a reask its buddy
+ * relayed, and eMule takes it then too.
+ */
+template <typename Client> class AnswerSource
+{
+public:
+	AnswerSource(
+		const CNetworkAddress &source, std::uint16_t sourcePort, bool anyPortOnUniqueHost) noexcept
+	: m_source(source)
+	, m_sourcePort(sourcePort)
+	, m_anyPortOnUniqueHost(anyPortOnUniqueHost)
+	{
+	}
+
+	/// Offers @a client, at @a clientAddress with UDP port @a clientPort. True for the exact match:
+	/// the walk can stop.
+	bool Offer(Client *client, const CNetworkAddress &clientAddress, std::uint16_t clientPort) noexcept
+	{
+		if (Matches(m_source, m_sourcePort, clientAddress, clientPort)) {
+			m_exact = client;
+			return true;
+		}
+		if (m_anyPortOnUniqueHost && SameHost(m_source, clientAddress)) {
+			m_sameHost = client;
+			++m_sameHostCount;
+		}
+		return false;
+	}
+
+	Client *Result() const noexcept
+	{
+		if (m_exact != nullptr) {
+			return m_exact;
+		}
+		return m_sameHostCount == 1 ? m_sameHost : nullptr;
+	}
+
+private:
+	CNetworkAddress m_source;
+	std::uint16_t m_sourcePort;
+	bool m_anyPortOnUniqueHost;
+	Client *m_exact = nullptr;
+	Client *m_sameHost = nullptr;
+	unsigned m_sameHostCount = 0;
+};
 } // namespace DownloadQueueUdpMatch
 
 namespace Kademlia
@@ -146,8 +200,10 @@ public:
 
 	/// The queued client whose address is @a address (compared unmapped, see
 	/// DownloadQueueUdpMatch::Matches()) and UDP port @a nUDPPort, found through the file sources, or
-	/// NULL. An absent or unspecified @a address finds none.
-	CUpDownClient *GetDownloadClientByIP_UDP(const CNetworkAddress &address, uint16 nUDPPort) const;
+	/// NULL. With @a anyPortOnUniqueHost, else the only one at that address (see
+	/// DownloadQueueUdpMatch::AnswerSource). An absent or unspecified @a address finds none.
+	CUpDownClient *GetDownloadClientByIP_UDP(
+		const CNetworkAddress &address, uint16 nUDPPort, bool anyPortOnUniqueHost) const;
 
 	/// Queues @a sender for source-requesting from the connected server.
 	void SendLocalSrcRequest(CPartFile *sender);
