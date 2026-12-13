@@ -3200,9 +3200,8 @@ EContactResult CUpDownClient::TryToContact(bool bIgnoreMaxCon)
 		}
 	}
 
-	// A buddy without an address is searched for first. The route needs us reachable, which the
-	// LowID->LowID decline above and the policy's HighID check ensure.
-	// A peer's hello can name its buddy's IP without the port: that buddy is searched for too.
+	// A buddy without both an IP and a port is searched for by its ID first. The route needs us
+	// reachable, which the LowID->LowID decline above and the policy's HighID check ensure.
 	if (route == ESourceRoute::KadBuddy && !(GetBuddyIP() && GetBuddyPort())) {
 		if (Kademlia::CKademlia::GetPrefs()->GetTotalSource() > 0 ||
 			Kademlia::CSearchManager::AlreadySearchingFor(Kademlia::CUInt128(GetBuddyID()))) {
@@ -3282,8 +3281,8 @@ EContactResult CUpDownClient::TryToContact(bool bIgnoreMaxCon)
 #ifdef ENABLE_NAT_TRAVERSAL
 			} else if (route == ESourceRoute::ForeignNatCallback) {
 				// Its own server can wake it for us, whatever our ID. Like the buddy route
-				// above, only for the download queue's own contact: a chat must not remove
-				// the source.
+				// above, only for the download queue's own contact: a chat or a browse must
+				// not remove the source.
 				if (GetDownloadState() == DS_WAITCALLBACK) {
 					if (TrySendForeignNatCallbackRequest()) {
 						StartSourceRoute(route);

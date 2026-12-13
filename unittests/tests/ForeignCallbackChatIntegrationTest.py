@@ -4,7 +4,8 @@
 """A chat to a LowID source that waits for a cross-server NAT callback keeps the source.
 
 The daemon is a HighID on a fake server S1. A second fake server S2, in our list at this host's
-private IPv4, announces the cross-server NAT callback (UDP flag 0x100000) but no UDP key, so a
+private IPv4, announces the cross-server NAT callback (UDP flag SRV_UDPFLG_FOREIGN_NAT_CALLBACK, 0x100000) but no
+UDP key, so a
 request to it waits for the key. A HighID link source P declares source exchange 2, queues us, and
 answers OP_REQUESTSOURCES2 with a LowID L on S2. L's contact meets the missing key: L goes back to
 DS_ONQUEUE with its route untried. Then a chat to L: TryToContact() takes the cross-server route only
@@ -21,7 +22,7 @@ import tempfile
 import threading
 import time
 
-from AllSearchIntegrationTest import C, exact, free_ports, running_daemon, string, tag
+from AllSearchIntegrationTest import C, exact, free_ports, integer, running_daemon, string, tag
 from CrossedDialIntegrationTest import OBFUSCATED_PORT_OFFSET, STATUS_PORT_OFFSET
 from DaemonConfig import write_amule_conf
 from Ed2kObfuscation import encode_to_client
@@ -32,6 +33,7 @@ SRV_UDPFLG_UDPOBFUSCATION = 0x200
 SRV_UDPFLG_FOREIGN_NAT_CALLBACK = 0x00100000
 OP_GLOBSERVSTATREQ, OP_GLOBSERVSTATRES = 0x96, 0x97
 EC_TAG_PARTFILE_SOURCE_COUNT = 0x030A
+DS_ONQUEUE = 1
 SIZE = 1000000
 P_HASH = b'\x5f' * 16
 L_ID, L_HASH = 0x10101, b'\x6b' * 16
@@ -129,6 +131,31 @@ def source_count(ec):
     return None
 
 
+def download_state(ec, clients, user_hash):
+    """Merge one incremental EC update into clients (id -> fields); the state of user_hash's client."""
+    _, tags = ec.call_list(C['EC_OP_GET_UPDATE'], [integer(C['EC_TAG_DETAIL_LEVEL'], C['EC_DETAIL_INC_UPDATE'])])
+    for name, _, children in tags:
+        if name == C['EC_TAG_CLIENT']:
+            for _, client_id, fields in children:
+                entry = clients.setdefault(int.from_bytes(client_id, 'big'), {})
+                for key, data, _ in fields:
+                    if key == C['EC_TAG_CLIENT_HASH']:
+                        entry['hash'] = bytes(data)
+                    elif key == C['EC_TAG_CLIENT_DOWNLOAD_STATE']:
+                        entry['state'] = int.from_bytes(data, 'big')
+    return next((c.get('state') for c in clients.values() if c.get('hash') == user_hash), None)
+
+
+def wait_until(what, check, seconds):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if check():
+            return True
+        time.sleep(0.5)
+    print(f'FAIL: {what}')
+    return False
+
+
 def run(binary):
     address = private_address()
     if address is None:
@@ -165,17 +192,22 @@ def run(binary):
                 ec.call(C['EC_OP_ADD_LINK'], [string(C['EC_TAG_STRING'], link)])
                 conn, _ = listener.accept()
                 assert serve_link_source(conn, file_hash, address, port, (address, s2.port)), 'P did not queue us'
-                time.sleep(8)
-                before = source_count(ec)
+                # L comes by source exchange, and its contact meets the missing key: held back.
+                if not wait_until('L did not become a source', lambda: source_count(ec) == 2, 30):
+                    return 1
+                clients = {}
+                if not wait_until('L was not held back (DS_ONQUEUE)',
+                                  lambda: download_state(ec, clients, L_HASH) == DS_ONQUEUE, 30):
+                    return 1
                 ec.call(C['EC_OP_CHAT_SEND'], [tag(C['EC_TAG_CHAT_PEER_HASH'], L_HASH, 9),
                                               string(C['EC_TAG_CHAT'], 'foreign callback chat')])
-                time.sleep(5)
+                # The removal, if any, happens in the chat's own contact.
+                deadline = time.monotonic() + 5
+                while time.monotonic() < deadline and source_count(ec) == 2:
+                    time.sleep(0.5)
                 after = source_count(ec)
-        print(f'sources before the chat {before}, after {after}')
-        if before != 2:
-            print('FAIL: L did not become a source')
-            return 1
-        if after != before:
+        print(f'sources after the chat {after}')
+        if after != 2:
             print('FAIL: the chat removed L')
             return 1
         print('PASS')
