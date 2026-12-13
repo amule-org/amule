@@ -647,6 +647,9 @@ bool CServerConnect::Disconnect()
 			connectedsocket->cur_server->GetAddress(), connectedsocket->cur_server->GetPort());
 		Notify_ServerHighlight(update, false);
 		theApp->SetPublicIP(0);
+#ifdef ENABLE_NAT_TRAVERSAL
+		m_ipv6KeepalivePending = false;
+#endif
 		DestroySocket(connectedsocket);
 		connectedsocket = NULL;
 		theApp->ShowConnectionState();
@@ -917,6 +920,8 @@ void CServerConnect::ResetLowIdHolePunchState()
 #endif
 	m_pendingWakes = NatServerHolePunch::PendingWakeSet<NatCallback::ForwardedCallback>();
 	m_holePunchKeepaliveBurst = NatServerHolePunch::KeepaliveBurst();
+	m_lastIPv4ProofKeepaliveMs.reset();
+	m_ipv6KeepalivePending = false;
 	m_natCallbackRequestPacer = NatCallback::MakeNatCallbackRequestPacer();
 	m_holePunchKeepaliveAwaitsServerKey = false;
 	m_nextAwaitedServerKeyCheck = 0;
@@ -981,8 +986,9 @@ void CServerConnect::ProcessPunchesAndWakes()
 		theApp->clientudp->SendDuePunches(now);
 	}
 	for (std::size_t due = m_holePunchKeepaliveBurst.TakeDue(now); due > 0; --due) {
-		TrySendLowIdHolePunchKeepalive();
+		TrySendLowIdHolePunchKeepalive(false);
 	}
+	TrySendPendingIPv6Keepalive(now);
 	if (m_holePunchKeepaliveAwaitsServerKey && now >= m_nextAwaitedServerKeyCheck) {
 		m_nextAwaitedServerKeyCheck = now + NatCallback::kAwaitedServerKeyCheckMs;
 		RetryKeepaliveAwaitingServerKey();
@@ -1038,8 +1044,9 @@ void CServerConnect::ProcessLowIdHolePunchDialBacks()
 namespace
 {
 // The proof 0x9F over IPv6, so the server stores the datagram's source as our IPv6 endpoint. It takes
-// the next counter, so it must leave right after the IPv4 one. The decision is taken at every call
-// from what the socket holds now: an OP_SERVERIDENT that withdrew the bit or the address stops it.
+// the counter at this moment, seconds after the IPv4 one (see kIPv6KeepaliveGapMs). The decision is
+// taken here, from what the socket holds now: an OP_SERVERIDENT that withdrew the bit or the address
+// stops it.
 void SendIPv6HolePunchKeepalive(const NatServerHolePunch::KeepaliveFacts &keepalive,
 	bool keepaliveProof,
 	CServerSocket &socket,
@@ -1078,7 +1085,54 @@ void SendIPv6HolePunchKeepalive(const NatServerHolePunch::KeepaliveFacts &keepal
 } // namespace
 #endif
 
-void CServerConnect::TrySendLowIdHolePunchKeepalive()
+NatServerHolePunch::KeepaliveFacts CServerConnect::CurrentKeepaliveFacts(const CServer &server)
+{
+#ifdef AMULE_NAT_TRAVERSAL
+	const bool canDial = true;
+#else
+	const bool canDial = false;
+#endif
+	return { IsConnected(),
+		server.SupportsLowIdHolePunch(),
+		::IsLowID(GetClientID()),
+		thePrefs::GetEffectiveUDPPort(),
+		canDial,
+		IsWakeKeepaliveActive() };
+}
+
+void CServerConnect::TrySendPendingIPv6Keepalive(uint64 now)
+{
+#ifdef AMULE_NAT_IPV6_PUNCH
+	if (!m_ipv6KeepalivePending) {
+		return;
+	}
+	CServer *server = GetCurrentServer();
+	if (server == nullptr || connectedsocket == nullptr || !IsConnected() ||
+		theApp->clientudp == nullptr) {
+		m_ipv6KeepalivePending = false;
+		return;
+	}
+	const NatServerHolePunch::IPv6KeepaliveTimingFacts timing{
+		m_ipv6KeepalivePending, now, m_lastIPv4ProofKeepaliveMs, m_holePunchKeepaliveBurst.NextDue()
+	};
+	if (!NatServerHolePunch::ShouldSendPendingIPv6Keepalive(timing)) {
+		return;
+	}
+	m_ipv6KeepalivePending = false;
+	const std::optional<NatPunch::Hash> &sessionToken = connectedsocket->GetNattSessionToken();
+	if (!sessionToken || !connectedsocket->UsesNattKeepaliveProof()) {
+		return;
+	}
+	NatPunch::Hash ownHash{};
+	std::copy_n(thePrefs::GetUserHash().GetHash(), ownHash.size(), ownHash.begin());
+	SendIPv6HolePunchKeepalive(
+		CurrentKeepaliveFacts(*server), true, *connectedsocket, *server, ownHash, *sessionToken);
+#else
+	(void)now;
+#endif
+}
+
+void CServerConnect::TrySendLowIdHolePunchKeepalive(bool regular)
 {
 	if (theApp->clientudp == nullptr) {
 		return;
@@ -1088,17 +1142,7 @@ void CServerConnect::TrySendLowIdHolePunchKeepalive()
 	if (server == nullptr) {
 		return;
 	}
-#ifdef AMULE_NAT_TRAVERSAL
-	const bool canDial = true;
-#else
-	const bool canDial = false;
-#endif
-	const NatServerHolePunch::KeepaliveFacts facts{ IsConnected(),
-		server->SupportsLowIdHolePunch(),
-		::IsLowID(GetClientID()),
-		thePrefs::GetEffectiveUDPPort(),
-		canDial,
-		IsWakeKeepaliveActive() };
+	const NatServerHolePunch::KeepaliveFacts facts = CurrentKeepaliveFacts(*server);
 	if (!NatServerHolePunch::ShouldSendKeepalive(facts)) {
 		return;
 	}
@@ -1111,6 +1155,9 @@ void CServerConnect::TrySendLowIdHolePunchKeepalive()
 		keepaliveProof ? NatServerHolePunch::BuildKeepaliveProof(
 					 ownHash, *sessionToken, connectedsocket->NextNattKeepaliveCounter())
 			       : NatServerHolePunch::BuildKeepalive(ownHash);
+	if (keepaliveProof) {
+		m_lastIPv4ProofKeepaliveMs = ::GetTickCount64();
+	}
 	const char *const form = keepaliveProof ? " with proof" : "";
 	CMemFile data(payload.data(), payload.size());
 	CPacket *packet = new CPacket(data, OP_EDONKEYPROT, NatServerUdp::OP_NATT_KEEPALIVE);
@@ -1153,11 +1200,10 @@ void CServerConnect::TrySendLowIdHolePunchKeepalive()
 	theStats::AddUpOverheadServer(packet->GetPacketSize());
 	theApp->clientudp->SendPacket(packet, server->GetIP(), serverUdpPort, false, nullptr, false, 0);
 #ifdef AMULE_NAT_IPV6_PUNCH
-	// Only a proof 0x9F gets here without an obfuscated early return, and under "require" the IPv6
-	// one is refused anyway. Always after the IPv4 one, for the order of the counters.
-	if (keepaliveProof) {
-		SendIPv6HolePunchKeepalive(
-			facts, keepaliveProof, *connectedsocket, *server, ownHash, *sessionToken);
+	// Only a proof 0x9F gets here without an obfuscated early return. The IPv6 copy follows seconds
+	// later (TrySendPendingIPv6Keepalive()) and only a regular keepalive leaves one pending.
+	if (keepaliveProof && regular) {
+		m_ipv6KeepalivePending = true;
 	}
 #endif
 }

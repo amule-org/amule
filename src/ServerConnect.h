@@ -130,7 +130,9 @@ public:
 	//! Sends OP_NATT_KEEPALIVE from the client UDP socket when connected to a server that
 	//! announced SRV_TCPFLG_LOWID_HOLEPUNCH. Called every ~60 s
 	//! from CamuleApp::OnCoreTimer -- no new thread.
-	void TrySendLowIdHolePunchKeepalive();
+	//! `regular` is false for the wake burst: only a regular one leaves an IPv6 copy pending (the
+	//! server's IPv6 slot lasts 600 s), sent seconds later by ProcessPunchesAndWakes().
+	void TrySendLowIdHolePunchKeepalive(bool regular = true);
 
 	//! Target IDs are scoped to a server session, so a reconnect resets this state.
 	NatServerHolePunch::PendingRequestSet &LowIdHolePunchPendingRequests()
@@ -260,6 +262,12 @@ private:
 	NatServerHolePunch::KeepaliveBurst m_holePunchKeepaliveBurst;
 	NatCallback::ServerRequestPacer m_natCallbackRequestPacer =
 		NatCallback::MakeNatCallbackRequestPacer();
+	//! Last IPv4 proof 0x9F and the IPv6 copy owed to a regular one. Reset by
+	//! ResetLowIdHolePunchState() (every login) and by Disconnect().
+	std::optional<uint64> m_lastIPv4ProofKeepaliveMs;
+	bool m_ipv6KeepalivePending = false;
+	void TrySendPendingIPv6Keepalive(uint64 now);
+	NatServerHolePunch::KeepaliveFacts CurrentKeepaliveFacts(const CServer &server);
 	bool m_holePunchKeepaliveAwaitsServerKey = false;
 	uint64 m_nextAwaitedServerKeyCheck = 0;
 	//! Sends the keepalive again, obfuscated, once the server's missing UDP key arrives.

@@ -89,7 +89,7 @@ public:
 	// aux port rather than the advertised one.
 	uint16 GetConnectPort() const { return m_connectPort; }
 	// The server's ST_IPV6 (Absent unless announced as a global unicast address) and its
-	// ST_NATT_IPV6 bits. Stored only: nothing connects or punches with them yet.
+	// ST_NATT_IPV6 bits.
 	const CNetworkAddress &GetServerIPv6() const { return m_serverIPv6; }
 	uint8 GetNattIPv6Flags() const { return m_nattIPv6Flags; }
 #ifdef ENABLE_NAT_TRAVERSAL

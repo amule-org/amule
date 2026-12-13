@@ -112,3 +112,72 @@ TEST(NatServerIPv6Keepalive, NothingGoesOverIPv6UnderRequiredObfuscation)
 	facts.obfuscationRequired = true;
 	ASSERT_FALSE(ShouldSendIPv6Keepalive(facts));
 }
+
+namespace
+{
+// A pending IPv6 0x9F whose last IPv4 one went out 5 s ago, with nothing else scheduled.
+IPv6KeepaliveTimingFacts DueToSend()
+{
+	IPv6KeepaliveTimingFacts facts;
+	facts.pending = true;
+	facts.now = 100'000;
+	facts.lastIPv4SentMs = 95'000;
+	return facts;
+}
+} // namespace
+
+TEST(NatServerIPv6Keepalive, PendingOneLeavesOnceTheGapSinceTheIPv4OneHasPassed)
+{
+	ASSERT_TRUE(ShouldSendPendingIPv6Keepalive(DueToSend()));
+	IPv6KeepaliveTimingFacts facts = DueToSend();
+	facts.lastIPv4SentMs = facts.now - kIPv6KeepaliveGapMs;
+	ASSERT_TRUE(ShouldSendPendingIPv6Keepalive(facts));
+}
+
+TEST(NatServerIPv6Keepalive, NothingPendingSendsNothing)
+{
+	IPv6KeepaliveTimingFacts facts = DueToSend();
+	facts.pending = false;
+	ASSERT_FALSE(ShouldSendPendingIPv6Keepalive(facts));
+}
+
+TEST(NatServerIPv6Keepalive, WaitsTheGapAfterTheLastIPv4One)
+{
+	IPv6KeepaliveTimingFacts facts = DueToSend();
+	facts.lastIPv4SentMs = facts.now - kIPv6KeepaliveGapMs + 1;
+	ASSERT_FALSE(ShouldSendPendingIPv6Keepalive(facts));
+	facts.lastIPv4SentMs = facts.now;
+	ASSERT_FALSE(ShouldSendPendingIPv6Keepalive(facts));
+}
+
+TEST(NatServerIPv6Keepalive, NeedsAnIPv4OneSentThisLogin)
+{
+	IPv6KeepaliveTimingFacts facts = DueToSend();
+	facts.lastIPv4SentMs.reset();
+	ASSERT_FALSE(ShouldSendPendingIPv6Keepalive(facts));
+	facts.lastIPv4SentMs = facts.now + 1;
+	ASSERT_FALSE(ShouldSendPendingIPv6Keepalive(facts));
+}
+
+TEST(NatServerIPv6Keepalive, WaitsWhenTheNextIPv4OneIsWithinTheGap)
+{
+	IPv6KeepaliveTimingFacts facts = DueToSend();
+	facts.nextIPv4DueMs = facts.now + kIPv6KeepaliveGapMs - 1;
+	ASSERT_FALSE(ShouldSendPendingIPv6Keepalive(facts));
+	facts.nextIPv4DueMs = facts.now;
+	ASSERT_FALSE(ShouldSendPendingIPv6Keepalive(facts));
+	facts.nextIPv4DueMs = facts.now + kIPv6KeepaliveGapMs;
+	ASSERT_TRUE(ShouldSendPendingIPv6Keepalive(facts));
+}
+
+TEST(NatServerIPv6Keepalive, BurstReportsItsEarliestPendingKeepalive)
+{
+	KeepaliveBurst burst;
+	ASSERT_FALSE(burst.NextDue().has_value());
+	burst.Start(1'000);
+	ASSERT_EQUALS(1'000u, *burst.NextDue());
+	ASSERT_EQUALS(1u, burst.TakeDue(1'000));
+	ASSERT_EQUALS(1'500u, *burst.NextDue());
+	ASSERT_EQUALS(2u, burst.TakeDue(2'000));
+	ASSERT_FALSE(burst.NextDue().has_value());
+}

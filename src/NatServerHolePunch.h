@@ -282,7 +282,7 @@ inline bool ShouldSendKeepalive(const KeepaliveFacts &facts)
 
 struct IPv6KeepaliveFacts
 {
-	// The IPv4 0x9F's own facts: the IPv6 one goes only with it.
+	// The IPv4 0x9F's own facts: the IPv6 one needs the same conditions.
 	KeepaliveFacts keepalive;
 	// The 0x9F carries the session proof.
 	bool keepaliveProof = false;
@@ -311,6 +311,34 @@ inline bool ShouldSendIPv6Keepalive(const IPv6KeepaliveFacts &facts)
 	       ServerNatTIPv6::KeepaliveOverIPv6(facts.serverNattIPv6Flags) &&
 	       PeerAddressing::CanKeyEd2kUdpOnIPv6(facts.serverIPv6) && !facts.serverIPv6Filtered &&
 	       PeerAddressing::CanKeyEd2kUdpOnIPv6(facts.source) && !facts.obfuscationRequired;
+}
+
+// ed2k-server keeps one monotonic counter per user hash for both families and rejects a proof whose
+// counter is not above the last accepted one. The IPv4 and IPv6 0x9F take different routes, so two
+// sent together can arrive reversed and the server would reject the IPv4 one as a replay. A gap of
+// seconds, against route differences of milliseconds, keeps the order, in either direction.
+constexpr std::uint64_t kIPv6KeepaliveGapMs = 3'000;
+
+struct IPv6KeepaliveTimingFacts
+{
+	// A regular IPv4 proof 0x9F went out and its IPv6 copy has not.
+	bool pending = false;
+	std::uint64_t now = 0;
+	// When the last IPv4 proof 0x9F was sent, if one was this login.
+	std::optional<std::uint64_t> lastIPv4SentMs;
+	// When the next IPv4 0x9F is known to go (the earliest wake burst one), if any is scheduled.
+	std::optional<std::uint64_t> nextIPv4DueMs;
+};
+
+// Whether the pending IPv6 0x9F leaves now: at least kIPv6KeepaliveGapMs after the last IPv4 one
+// and at least that long before the next scheduled one. It takes its counter when it is sent.
+inline bool ShouldSendPendingIPv6Keepalive(const IPv6KeepaliveTimingFacts &facts)
+{
+	if (!facts.pending || !facts.lastIPv4SentMs || facts.now < *facts.lastIPv4SentMs ||
+		facts.now - *facts.lastIPv4SentMs < kIPv6KeepaliveGapMs) {
+		return false;
+	}
+	return !facts.nextIPv4DueMs || *facts.nextIPv4DueMs >= facts.now + kIPv6KeepaliveGapMs;
 }
 
 struct RequestFacts
@@ -701,6 +729,14 @@ public:
 		const auto due = static_cast<std::size_t>(firstPending - m_dueAt.begin());
 		m_dueAt.erase(m_dueAt.begin(), firstPending);
 		return due;
+	}
+	// When the earliest keepalive still pending is due.
+	std::optional<std::uint64_t> NextDue() const
+	{
+		if (m_dueAt.empty()) {
+			return std::nullopt;
+		}
+		return *std::min_element(m_dueAt.begin(), m_dueAt.end());
 	}
 
 private:
