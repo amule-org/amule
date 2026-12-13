@@ -6,13 +6,16 @@
 A fake ed2k-server, obfuscated as "require" needs, gives the daemon a LowID and the hole punch
 (0x20000), reporting its own address as its IP, then sends it an OP_LOWID_HOLEPUNCH_INFO (0x61)
 naming a scripted peer. The daemon punches the peer (OP_HOLEPUNCH, 0xA1). The peer decodes each
-datagram with its own user hash and the daemon's address, the key IP a correct sender uses. Four
-cases, by the crypt options the 0x61 gives the peer and by whether the daemon requires obfuscation:
+datagram with its own user hash and the daemon's address, the key IP a correct sender uses. Five
+cases, by the crypt options the 0x61 gives the peer, by whether the daemon requires obfuscation,
+and by the IP the server reports:
 
 - peer supports, daemon supports: every punch is obfuscated.
 - peer does not: the punches are plain.
 - peer does not, daemon requires: no punch leaves, and the daemon logs why.
 - peer supports, daemon requires: every punch is obfuscated.
+- peer supports, and the server reports the daemon's IP as one ending in .0, as from behind a NAT:
+  every punch is obfuscated, keyed with that IP. Its ed2k ID would be a LowID, but it is an address.
 
 A peer that supports obfuscation then punches back, obfuscated and keyed with the daemon's hash.
 The daemon must read it as a punch and dial back, obfuscated: that checks Ed2kObfuscation against
@@ -44,6 +47,8 @@ from UtpWire import ST_DATA, ST_FIN, ST_RESET, ST_STATE, ack_of, framed, parse, 
 
 PUNCH = bytes([0xC5, 0xA1])
 CRYPT_SUPPORTED = 0x01
+# Not this host's address, so the peer decodes as one behind the daemon's NAT does.
+DOT_ZERO_IP = '10.255.138.0'
 LOWID = 0x1001
 PEER_LOWID = 0x1003
 TAGTYPE_UINT32 = 0x03
@@ -67,6 +72,8 @@ CASES = {
     'unsupported': {'peer_crypt': 0, 'require': False, 'punches': 'plain'},
     'unsupported_required': {'peer_crypt': 0, 'require': True, 'punches': None},
     'supported_required': {'peer_crypt': CRYPT_SUPPORTED, 'require': True, 'punches': 'obfuscated'},
+    'supported_dot_zero': {'peer_crypt': CRYPT_SUPPORTED, 'require': False, 'punches': 'obfuscated',
+                           'reported_ip': DOT_ZERO_IP},
 }
 
 
@@ -82,9 +89,13 @@ class ObfuscatedLogin:
 
 
 class ObfuscatedPunchServer(ObfuscatedLogin, PunchServer):
-    """Takes obfuscated logins, and records the plain OP_NATT_KEEPALIVEs at its TCP port + 4."""
+    """Takes obfuscated logins, and records the plain OP_NATT_KEEPALIVEs at its TCP port + 4.
 
-    def __init__(self, address, lowids):
+    reported, when given, is the IP that OP_IDCHANGE gives the daemon.
+    """
+
+    def __init__(self, address, lowids, reported=None):
+        self.reported = reported
         super().__init__(address, lowids)
         try:
             self.status = self.bind_udp(address, self.port + STATUS_PORT_OFFSET)
@@ -93,6 +104,9 @@ class ObfuscatedPunchServer(ObfuscatedLogin, PunchServer):
             raise
         self.plain_keepalives = []
         threading.Thread(target=self.serve_status, daemon=True).start()
+
+    def reported_ip(self, session):
+        return self.reported or session.ip
 
     def serve_status(self):
         while True:
@@ -110,9 +124,12 @@ class ObfuscatedPunchServer(ObfuscatedLogin, PunchServer):
 
 
 class Peer:
-    """The scripted peer: what PunchServer.info() reads, and the datagrams that reach it."""
+    """The scripted peer: what PunchServer.info() reads, and the datagrams that reach it.
 
-    def __init__(self, address, crypt):
+    key_ip, when given, is the daemon's IP as the peer sees it, in place of each datagram's source.
+    """
+
+    def __init__(self, address, crypt, key_ip=None):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind((address, 0))
         self.ip = address
@@ -121,6 +138,7 @@ class Peer:
         self.hash = os.urandom(16)
         self.lowid = PEER_LOWID
         self.crypt = crypt
+        self.key_ip = key_ip
         self.received = []  # (form, payload)
         threading.Thread(target=self.listen, daemon=True).start()
 
@@ -128,7 +146,7 @@ class Peer:
         try:
             while True:
                 data, (ip, _port) = self.sock.recvfrom(65536)
-                self.received.append(decode(data, self.hash, ip))
+                self.received.append(decode(data, self.hash, self.key_ip or ip))
         except OSError:
             pass
 
@@ -215,10 +233,10 @@ def drive(binary, address, case, utp):
     with tempfile.TemporaryDirectory(prefix='amule-natt-obfuscation-') as directory, \
             contextlib.ExitStack() as stack:
         node = Node(Path(directory) / 'a', address, 1001, 'utp', 0, sections)
-        server = ObfuscatedPunchServer(address, {node.ports[1]: LOWID})
+        server = ObfuscatedPunchServer(address, {node.ports[1]: LOWID}, setup.get('reported_ip'))
         stack.callback(server.close)
         write_server_met(node.root, address, server.port)
-        peer = Peer(address, setup['peer_crypt'])
+        peer = Peer(address, setup['peer_crypt'], setup.get('reported_ip'))
         stack.callback(peer.close)
         session = log_in(binary, node, server, stack)
         time.sleep(1.0)

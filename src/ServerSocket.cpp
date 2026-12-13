@@ -568,23 +568,13 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 				}
 			}
 
-			uint32 dwServerReportedIP = 0;
-			if (idChange.hasReportedIp) {
-				dwServerReportedIP = idChange.reportedIp;
-				if (::IsLowID(dwServerReportedIP)) {
-					AddDebugLogLineN(logServer,
-						CFormat(wxT("OP_IDCHANGE: server-reported IP %u is a "
-							    "LowID-shaped value; ignoring")) %
-							dwServerReportedIP);
-					dwServerReportedIP = 0;
-				}
-				if (dwServerReportedIP != 0 && !::IsLowID(new_id) &&
-					dwServerReportedIP != new_id) {
-					AddDebugLogLineN(logServer,
-						CFormat(wxT("OP_IDCHANGE: server-reported IP %u doesn't "
-							    "match assigned HighID %u; ignoring")) %
-							dwServerReportedIP % new_id);
-				}
+			// An IP, not an ID: one ending in .0 reads as a LowID to IsLowID() but is ours.
+			const uint32 dwServerReportedIP = idChange.hasReportedIp ? idChange.reportedIp : 0;
+			if (dwServerReportedIP != 0 && !::IsLowID(new_id) && dwServerReportedIP != new_id) {
+				AddDebugLogLineN(logServer,
+					CFormat(wxT("OP_IDCHANGE: server-reported IP %u doesn't "
+						    "match assigned HighID %u; ignoring")) %
+						dwServerReportedIP % new_id);
 			}
 			if (idChange.obfuscationPortTcp != 0) {
 				if (cur_server != nullptr) {
@@ -658,7 +648,8 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 
 			serverconnect->SetClientID(new_id);
 
-			if (::IsLowID(new_id) && dwServerReportedIP != 0) {
+			// Equal to our LowID, it is the server echoing the ID, not our IP.
+			if (::IsLowID(new_id) && dwServerReportedIP != 0 && dwServerReportedIP != new_id) {
 				theApp->SetPublicIP(dwServerReportedIP);
 			}
 

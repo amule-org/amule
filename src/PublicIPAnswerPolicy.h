@@ -50,10 +50,11 @@ constexpr std::size_t PUBLIC_IP_ANSWER_MAX_VOTES = 8;
 class CPublicIPAnswerQuorum
 {
 public:
-	//! Both IPs are in ed2k order. Returns the IP to adopt, or 0 while there is no quorum.
-	std::uint32_t Add(std::uint32_t answerer, std::uint32_t claimed)
+	//! Both IPs are in ed2k order, as is @a ourId, our client ID (0 for none). Returns the IP to
+	//! adopt, or 0 while there is no quorum.
+	std::uint32_t Add(std::uint32_t answerer, std::uint32_t claimed, std::uint32_t ourId = 0)
 	{
-		if (!CountsAsVote(answerer, claimed)) {
+		if (!CountsAsVote(answerer, claimed, ourId)) {
 			return 0;
 		}
 		const std::uint16_t net = NetworkOf(answerer);
@@ -81,10 +82,12 @@ public:
 	std::size_t VoteCount() const noexcept { return m_votes.size(); }
 
 private:
-	static bool CountsAsVote(std::uint32_t answerer, std::uint32_t claimed)
+	//! A claim ending in .0 is below the LowID limit but still an IP. One equal to our LowID is
+	//! the peer echoing our ID, not the address it sees.
+	static bool CountsAsVote(std::uint32_t answerer, std::uint32_t claimed, std::uint32_t ourId)
 	{
 		return CNetworkAddress::FromIPv4NetworkOrder(answerer).IsGloballyRoutableIPv4() &&
-		       !IsLowID(claimed) &&
+		       !(IsLowID(ourId) && claimed == ourId) &&
 		       CNetworkAddress::FromIPv4NetworkOrder(claimed).IsGloballyRoutableIPv4();
 	}
 

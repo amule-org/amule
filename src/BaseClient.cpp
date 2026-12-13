@@ -4653,7 +4653,7 @@ void CUpDownClient::ProcessPublicIPAnswer(const uint8_t *pbyData, uint32 uSize)
 		uint32 answerer = 0;
 		if (theApp->GetPublicIP(true) == 0 && m_socket != nullptr &&
 			m_socket->GetPeerAddress().ToIPv4NetworkOrder(answerer)) {
-			const uint32 agreed = PublicIPAnswerVotes().Add(answerer, dwIP);
+			const uint32 agreed = PublicIPAnswerVotes().Add(answerer, dwIP, theApp->GetED2KID());
 			if (agreed != 0) {
 				AddDebugLogLineN(logClient,
 					"Two /16 networks confirm our IP " + Uint32toStringIP(agreed));
