@@ -505,8 +505,10 @@ The Kad buddy rendezvous is tested live: eMuleAI 1.6.0 and eMuleQt 0.7.41, as
 requesters on a mobile network, download from a firewalled aMule behind a home
 NAT over QUIC, and eMuleAI also over uTP. Both follow aMule's QUIC Retry.
 
-The direct path is not tested live against eMuleAI or eMuleQt yet, in either
-direction. Both directions are described in
+The direct path is tested live between aMule nodes (December 2026): a firewalled requester reached
+a type 6 source by `0x95` (`OP_DIRECTCALLBACKREQ`) with the NAT-T transports, a punch and a dial,
+and an open requester by a plain direct callback. It is not tested live against eMuleAI or eMuleQt
+yet, in either direction. Both directions are described in
 [Direct NAT-T path](#direct-nat-t-path-kad-type-6).
 
 ## Live check of the direct path
@@ -533,6 +535,30 @@ record and has no Kad buddy, and no server path between them.
 eMuleAI's defaults are `EnableNatTraversal=1` and `NatTraversalProtocolMode=0`
 (QUIC first); `LogNatTraversalEvents=1` logs its NAT-T events. Record both
 peers' UDP endpoints, timestamps and a packet capture with each result.
+
+## Lab check of the contact routes
+
+Every route `TryToContact()` takes ran in the lab on master `087a7233c` (December 2026), each with
+its failure path, in builds with `ENABLE_COVERAGE`:
+
+- in Docker with ed2k-server, behind port-restricted, full cone and symmetric NATs, against aMule
+  master, aMule 3.2.0 and eMuleQt 0.8.9: the dial, the server callback and `0x36`
+  (`OP_CALLBACK_FAIL`), the IPv6 callback and its refusal, the hole punch and `0x62`
+  (`OP_LOWID_HOLEPUNCH_FAIL`), the NAT callback with its copies and its wait for the server's UDP
+  key, and the cross-server NAT callback;
+- on Kad, with an aMule buddy, a LowID source, a type 6 source, and open and firewalled requesters:
+  the buddy callback (also through a buddy that no longer serves the source), the direct callback
+  (also unanswered), the Kad buddy rendezvous (also refused by the buddy with `0x04`
+  (`OP_NATT_FRAME_FAILED`)) and the direct NAT-T request (also unanswered).
+
+No run reached these, for the reason given:
+
+- The peer's IPv6 endpoint in a 54-byte `0x61` (`OP_LOWID_HOLEPUNCH_INFO`): no server sends it yet.
+- A source's fallback route: it needs one source known by two routes. `SourceRecordModelTest` checks
+  the merge and the order.
+- A NAT callback request the pacer holds back: it needs more than 9 at once.
+- The 45 s expiry of a direct callback: the socket opened for the callback times out after 40 s
+  (`CONNECTION_TIMEOUT`) and ends the wait first, as in eMule 0.70b.
 
 ## ed2k-server LowID hole punch
 
