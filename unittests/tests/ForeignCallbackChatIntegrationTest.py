@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 aMule Team
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""A chat to a LowID source that waits for a cross-server NAT callback keeps the source.
+"""A chat to a LowID source whose cross-server NAT callback was held back keeps the source.
 
 The daemon is a HighID on a fake server S1. A second fake server S2, in our list at this host's
-private IPv4, announces the cross-server NAT callback (UDP flag SRV_UDPFLG_FOREIGN_NAT_CALLBACK, 0x100000) but no
-UDP key, so a
-request to it waits for the key. A HighID link source P declares source exchange 2, queues us, and
-answers OP_REQUESTSOURCES2 with a LowID L on S2. L's contact meets the missing key: L goes back to
-DS_ONQUEUE with its route untried. Then a chat to L: TryToContact() takes the cross-server route only
-for the download queue's own contact, so the chat is declined and L stays a source.
+private IPv4, announces the cross-server NAT callback (UDP flag SRV_UDPFLG_FOREIGN_NAT_CALLBACK,
+0x100000) but no UDP key, so a request to it waits for the key. A HighID link source P declares
+source exchange 2, queues us, and answers OP_REQUESTSOURCES2 with a LowID L on S2. L's contact meets
+the missing key: L goes back to DS_ONQUEUE with its route untried. Then a chat to L: TryToContact()
+takes the cross-server route only for the download queue's own contact, so the chat is declined and
+L stays a source.
 
 Pass: the download has two sources before the chat and after it.
 """
@@ -199,8 +199,12 @@ def run(binary):
                 if not wait_until('L was not held back (DS_ONQUEUE)',
                                   lambda: download_state(ec, clients, L_HASH) == DS_ONQUEUE, 30):
                     return 1
-                ec.call(C['EC_OP_CHAT_SEND'], [tag(C['EC_TAG_CHAT_PEER_HASH'], L_HASH, 9),
-                                              string(C['EC_TAG_CHAT'], 'foreign callback chat')])
+                # A refused chat (EC_OP_FAILED) never reaches TryToContact().
+                reply = ec.call(C['EC_OP_CHAT_SEND'], [tag(C['EC_TAG_CHAT_PEER_HASH'], L_HASH, 9),
+                                                      string(C['EC_TAG_CHAT'], 'foreign callback chat')])[0]
+                if reply != C['EC_OP_NOOP']:
+                    print(f'FAIL: the chat was refused (EC reply 0x{reply:02x})')
+                    return 1
                 # The removal, if any, happens in the chat's own contact.
                 deadline = time.monotonic() + 5
                 while time.monotonic() < deadline and source_count(ec) == 2:

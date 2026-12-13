@@ -2779,7 +2779,7 @@ bool CUpDownClient::StartKadBuddyCallback()
 		if (!Kademlia::CSearchManager::StartSearch(findSource)) {
 			AddDebugLogLineN(logKadBuddy,
 				"Kad buddy search for source " + GetUserHash().Encode() +
-					" not started: a search for that buddy already runs");
+					" not started: Kad already runs a search for that ID");
 			return false;
 		}
 	}
