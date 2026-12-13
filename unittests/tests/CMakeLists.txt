@@ -3959,7 +3959,8 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				set (natt_obfuscation_utp utp)
 			endif ()
 			foreach (natt_obfuscation
-				supported unsupported unsupported_required supported_required)
+				supported unsupported unsupported_required supported_required
+				supported_dot_zero)
 				add_test (NAME NatTObfuscationIntegrationTest-${natt_obfuscation}
 					COMMAND ${Python3_EXECUTABLE}
 						${CMAKE_CURRENT_SOURCE_DIR}/NatTObfuscationIntegrationTest.py
@@ -4793,28 +4794,29 @@ foreach (long_test IN ITEMS
 		set_tests_properties (${long_test_name} PROPERTIES COST ${long_test_seconds})
 	endif ()
 endforeach ()
-# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 553 s
+# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 564 s
 # in all, so each one's COST is the time left in that chain from its start: the chain starts first.
 foreach (chain_test IN ITEMS
-	NatTDialEndIntegrationTest-source_hello_on_dial:551
-	NatTDialEndIntegrationTest-syn_winner_hash:543
-	NatTDialEndIntegrationTest-syn_winner_requester:532
-	NatTDialEndIntegrationTest-quic_dial:521
-	NatTDialEndIntegrationTest-syn_winner:499
-	NatTDialEndIntegrationTest-nat_callback:488
-	NatTDialEndIntegrationTest-hello_on_dial:477
-	NatTDialEndIntegrationTest-hole_punch:469
-	CrossedDialIntegrationTest-utp:462
-	CrossedDialIntegrationTest-quic:374
-	CrossedDialIntegrationTest-mixed:286
-	QuicRebindingIntegrationTest-uploader_moves:213
-	QuicRebindingIntegrationTest-downloader_moves:189
-	NatTKeepaliveObfuscationIntegrationTest-required:155
-	NatTFallbackIntegrationTest-utp_to_quic:124
-	NatTFallbackIntegrationTest-quic_to_utp:94
-	NatTFallbackIntegrationTest-caps_moves_to_quic:76
-	NatTObfuscationIntegrationTest-supported:68
-	NatTObfuscationIntegrationTest-supported_required:57
+	NatTDialEndIntegrationTest-source_hello_on_dial:562
+	NatTDialEndIntegrationTest-syn_winner_hash:554
+	NatTDialEndIntegrationTest-syn_winner_requester:543
+	NatTDialEndIntegrationTest-quic_dial:532
+	NatTDialEndIntegrationTest-syn_winner:510
+	NatTDialEndIntegrationTest-nat_callback:499
+	NatTDialEndIntegrationTest-hello_on_dial:488
+	NatTDialEndIntegrationTest-hole_punch:480
+	CrossedDialIntegrationTest-utp:473
+	CrossedDialIntegrationTest-quic:385
+	CrossedDialIntegrationTest-mixed:297
+	QuicRebindingIntegrationTest-uploader_moves:224
+	QuicRebindingIntegrationTest-downloader_moves:200
+	NatTKeepaliveObfuscationIntegrationTest-required:166
+	NatTFallbackIntegrationTest-utp_to_quic:135
+	NatTFallbackIntegrationTest-quic_to_utp:105
+	NatTFallbackIntegrationTest-caps_moves_to_quic:87
+	NatTObfuscationIntegrationTest-supported:79
+	NatTObfuscationIntegrationTest-supported_required:68
+	NatTObfuscationIntegrationTest-supported_dot_zero:57
 	NatTAdmissionIntegrationTest:46
 	NatCallbackIntegrationTest-tcp:30
 	NatCallbackIntegrationTest-udp:23

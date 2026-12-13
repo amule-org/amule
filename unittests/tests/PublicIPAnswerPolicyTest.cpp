@@ -43,6 +43,8 @@ const std::uint32_t kPeerA = Ip(6, 61, 0, 5);
 const std::uint32_t kPeerASameNet = Ip(6, 61, 200, 9);
 const std::uint32_t kPeerB = Ip(7, 62, 0, 5);
 const std::uint32_t kPeerC = Ip(8, 63, 0, 5);
+//! Our client ID, a LowID. Read as an IP it is 1.16.0.0, a public address.
+const std::uint32_t kOurLowId = 0x1001;
 } // namespace
 
 TEST(PublicIPAnswerPolicy, OneAnswerIsNotEnough)
@@ -103,15 +105,32 @@ TEST(PublicIPAnswerPolicy, ResetForgetsTheVotes)
 	ASSERT_EQUALS(0u, votes.Add(kPeerB, kOurIP));
 }
 
-TEST(PublicIPAnswerPolicy, LowIDValueDoesNotVote)
+TEST(PublicIPAnswerPolicy, DotZeroValueVotes)
 {
 	const std::uint32_t dotZero = Ip(93, 184, 216, 0);
 	ASSERT_TRUE(IsLowID(dotZero));
 	CPublicIPAnswerQuorum votes;
-	ASSERT_EQUALS(0u, votes.Add(kPeerA, dotZero));
-	ASSERT_EQUALS(0u, votes.Add(kPeerB, dotZero));
-	ASSERT_EQUALS(0u, votes.Add(kPeerC, 0));
+	ASSERT_EQUALS(0u, votes.Add(kPeerA, dotZero, kOurLowId));
+	ASSERT_EQUALS(dotZero, votes.Add(kPeerB, dotZero, kOurLowId));
+}
+
+TEST(PublicIPAnswerPolicy, EchoedClientIdDoesNotVote)
+{
+	CPublicIPAnswerQuorum votes;
+	ASSERT_EQUALS(0u, votes.Add(kPeerA, kOurLowId, kOurLowId));
+	ASSERT_EQUALS(0u, votes.Add(kPeerB, kOurLowId, kOurLowId));
+	ASSERT_EQUALS(0u, votes.Add(kPeerC, 0, kOurLowId));
 	ASSERT_EQUALS(0u, votes.VoteCount());
+	// Not our ID, the same value is an IP like any other.
+	ASSERT_EQUALS(0u, votes.Add(kPeerA, kOurLowId));
+	ASSERT_EQUALS(kOurLowId, votes.Add(kPeerB, kOurLowId));
+}
+
+TEST(PublicIPAnswerPolicy, OurHighIdVotes)
+{
+	CPublicIPAnswerQuorum votes;
+	ASSERT_EQUALS(0u, votes.Add(kPeerA, kOurIP, kOurIP));
+	ASSERT_EQUALS(kOurIP, votes.Add(kPeerB, kOurIP, kOurIP));
 }
 
 TEST(PublicIPAnswerPolicy, NonPublicValueDoesNotVote)

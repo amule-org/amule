@@ -3648,7 +3648,6 @@ uint32 CamuleApp::GetPublicIP(bool ignorelocal) const
 
 void CamuleApp::SetPublicIP(const uint32 dwIP)
 {
-	wxASSERT((dwIP == 0) || !IsLowID(dwIP));
 	// Whatever set or cleared our IP outranks votes cast before it.
 	PublicIPAnswerVotes().Reset();
 
