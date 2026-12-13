@@ -559,13 +559,13 @@ Two lab-only builds shortened a wait: one asks a source again after 2 min instea
 source up at its first Kad pointer miss (`KAD_POINTER_MAX_MISSES` 0). A build without NAT traversal
 ran the paths only it has.
 
-The few lines of these functions that no run reached cannot run, apart from a guard for a client
-already deleted: an earlier check decides them first, they are debug code under `#if 0`, or they are
-continuation lines of a call that ran.
+Each line of these functions that no run reached is a branch an earlier check always decides
+first, debug code that only an `#if 0` block turns on, a guard for a client already deleted, or a
+continuation line that gcov marks although its call ran.
 
 A direct callback waits 45 s, but the socket opened for it times out after 40 s
-(`CONNECTION_TIMEOUT`) and usually ends the wait first, as in eMule 0.70b. A chat doubles that
-socket's timeout, and then the 45 s expiry ends the wait.
+(`CONNECTION_TIMEOUT`) and usually ends the wait first, as in eMule 0.70b. A chat with that peer
+doubles that socket's timeout, and then the 45 s expiry ends the wait.
 
 ## ed2k-server LowID hole punch
 
