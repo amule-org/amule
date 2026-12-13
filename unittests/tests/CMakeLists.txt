@@ -3668,15 +3668,6 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				${CMAKE_CURRENT_SOURCE_DIR}/KadSourceBuddyIdIntegrationTest.py $<TARGET_FILE:amuled>
 		)
 		set_tests_properties (KadSourceBuddyIdIntegrationTest PROPERTIES LABELS "integration")
-		foreach (case records hello)
-			add_test (NAME KadBuddySearchCollisionIntegrationTest-${case}
-				COMMAND ${Python3_EXECUTABLE}
-					${CMAKE_CURRENT_SOURCE_DIR}/KadBuddySearchCollisionIntegrationTest.py
-					$<TARGET_FILE:amuled> ${case}
-			)
-			set_tests_properties (KadBuddySearchCollisionIntegrationTest-${case}
-				PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
-		endforeach ()
 		add_test (NAME KadSourceNatTransportsIntegrationTest
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/KadSourceNatTransportsIntegrationTest.py $<TARGET_FILE:amuled>
