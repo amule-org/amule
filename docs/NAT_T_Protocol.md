@@ -559,7 +559,9 @@ Two lab-only builds shortened a wait: one asks a source again after 2 min instea
 source up at its first Kad pointer miss (`KAD_POINTER_MAX_MISSES` 0). A build without NAT traversal
 ran the paths only it has.
 
-PR #2869 names each line of these functions that no run reached, with the reason.
+The few lines of these functions that no run reached cannot run, apart from a guard for a client
+already deleted: an earlier check decides them first, they are debug code under `#if 0`, or they are
+continuation lines of a call that ran.
 
 A direct callback waits 45 s, but the socket opened for it times out after 40 s
 (`CONNECTION_TIMEOUT`) and usually ends the wait first, as in eMule 0.70b. A chat doubles that
