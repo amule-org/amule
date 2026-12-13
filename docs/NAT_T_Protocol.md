@@ -69,7 +69,7 @@ with its field.
 | `0x100000` | `SRV_TCPFLG_PUNCH_WAKE` | `OP_IDCHANGE` TCP flag | A `0x60` wakes the target first and waits for its `0x9F` (hole-punch extension) |
 | `0x100000` | `SRV_UDPFLG_FOREIGN_NAT_CALLBACK` | Server status UDP flag | Takes a cross-server `0xA6`; its wake waits for the target's `0x9F`. ed2k-server sets it only with the TCP bit |
 | `0xAC` | `ST_NATT_TOKEN` | `OP_SERVERIDENT` tag | Session token, new at every login; never on UDP |
-| `0xA7` | `ST_NATT_IPV6` | `OP_SERVERIDENT` tag | u8 bit mask. `0x01`: the server takes the proof `0x9F` over IPv6 into a separate slot and appends the peer's IPv6 endpoint to `0x61`. `0x02`: IPv6 obfuscated UDP, reserved, announced by no server yet. aMule stores it and uses neither bit yet |
+| `0xA7` | `ST_NATT_IPV6` | `OP_SERVERIDENT` tag | u8 bit mask. `0x01`: the server takes the proof `0x9F` over IPv6 into a separate slot and appends the peer's IPv6 endpoint to `0x61`. `0x02`: IPv6 obfuscated UDP, reserved, announced by no server yet. aMule uses `0x01`: the proof `0x9F` over IPv6. `0x02` not yet |
 | `0xAE` | `ST_IPV6` | `OP_SERVERIDENT` tag | hash16, the server's own IPv6 in 16 network-order bytes. aMule stores it only when it is a global unicast address with no scope, and does not use it yet. The same id is `CT_MOD_IP_V6` in a client hello |
 | `0xA9` | `ST_NATT_PROOF` | `OP_SERVERIDENT` tag | u32 = 1: the server takes a proof `0x9F` |
 | `0x92` | `ST_UDPFLAGS` | `OP_SERVERIDENT` tag | The server's UDP flags, the same word as in its status answer |
@@ -593,6 +593,29 @@ dropped:
   `0x9F` is the user hash alone, which the server takes only from the session's own address. 0.9.87
   also took `<user hash 16><token 16>` from any address; aMule does not send that form, because
   anyone on the path can read the token and move the session's endpoint for the whole login;
+- keepalive over IPv6: in a build with IPv6, QUIC and NAT-T, `CServerConnect` sends one more proof
+  `0x9F`, a few seconds after a regular IPv4 one, to
+  `[ST_IPV6]` at the server's TCP port + 4 from the client UDP socket. ed2k-server stores the
+  datagram's source, address and port, as our IPv6 endpoint (a fresh `natt_udp6` slot, 600 s) and
+  gives it to peers in the 54-byte `0x61`, so the source is the one the punches use,
+  `PeerAddressing::NatTSourceIPv6()`. The decision is
+  `NatServerHolePunch::ShouldSendIPv6Keepalive()`, taken when it is sent: the IPv4 `0x9F` is due
+  and carries a proof; the server announced bit `0x01` of `ST_NATT_IPV6`; `ST_IPV6` is a global
+  unicast address with no scope that the server IP filter does not refuse; we have such a source;
+  and obfuscation is not required (the IPv4 proof is then obfuscated or not sent, and no server
+  announces IPv6 obfuscation, so nothing goes over IPv6). An `OP_SERVERIDENT` that withdraws the bit
+  or the address stops it, even if one is pending. If the chosen source changes, the server keeps
+  the old endpoint until the next `0x9F`, at most 60 s.
+  The server keeps one monotonic counter per user hash for both families and rejects a proof whose
+  counter is not above the last accepted one. Two `0x9F` sent together can cross on their different
+  routes: if the IPv6 one arrived first, the server would reject the IPv4 one as a replay, and the
+  IPv4 port it hands to peers would go stale. So the IPv6 one takes its counter when it is sent, and
+  leaves only once `kIPv6KeepaliveGapMs` (3 s) has passed since the last IPv4 `0x9F` and no burst
+  `0x9F` is due within that gap
+  (`NatServerHolePunch::ShouldSendPendingIPv6Keepalive()`). It goes only with the regular
+  keepalive (login, the 60 s tick, an `OP_SERVERIDENT` that changes the proof or the key): the
+  server's IPv6 slot lasts 600 s, so the wake burst after a `0x60` needs no IPv6 copy. The pending
+  mark is cleared at every login and on disconnect;
 - sending `0x60`: where a LowID-to-LowID contact is declined in `TryToContact()`, next to
   `TrySendNatCallbackRequest()`, `CUpDownClient::TrySendLowIdHolePunchRequest()` sends
   `<target_id 4><our_udp_port 2>` over the server TCP link

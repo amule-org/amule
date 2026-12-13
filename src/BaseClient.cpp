@@ -2266,7 +2266,8 @@ bool CUpDownClient::TrySendLowIdHolePunchRequest()
 	m_contact.holePunchFallback.OnPunchSent(::GetTickCount64());
 	// With the wake keepalive one 0x9F goes with each 0x60, so the 0x61 carries our current port.
 	if (theApp->serverconnect->IsWakeKeepaliveActive()) {
-		theApp->serverconnect->TrySendLowIdHolePunchKeepalive();
+		// The IPv6 copy goes with the regular keepalive only; the server's IPv6 slot lasts 600 s.
+		theApp->serverconnect->TrySendLowIdHolePunchKeepalive(false);
 	}
 	return true;
 }

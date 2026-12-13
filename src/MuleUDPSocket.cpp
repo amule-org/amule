@@ -316,7 +316,8 @@ bool CMuleUDPSocket::TrySendPacket(CPacket *packet,
 	bool bEncrypt,
 	const uint8 *pachTargetClientHashORKadID,
 	bool bKad,
-	uint32 nReceiverVerifyKey)
+	uint32 nReceiverVerifyKey,
+	bool natT)
 {
 	return QueuePacket(packet,
 		address,
@@ -326,7 +327,8 @@ bool CMuleUDPSocket::TrySendPacket(CPacket *packet,
 		bKad,
 		nReceiverVerifyKey,
 		false,
-		false);
+		false,
+		natT);
 }
 
 bool CMuleUDPSocket::DiscardUnobfuscatable(CPacket *packet, const CNetworkAddress &address, uint16 port)

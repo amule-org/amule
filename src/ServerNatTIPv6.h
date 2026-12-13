@@ -21,7 +21,7 @@
 // Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
 //
 // What an ed2k server announces in OP_SERVERIDENT for the IPv6 hole punch: its own IPv6
-// (ST_IPV6) and the ST_NATT_IPV6 bit mask. Pure decoding, no socket and no consumer.
+// (ST_IPV6) and the ST_NATT_IPV6 bit mask. Pure decoding, no socket.
 #ifndef AMULE_SERVER_NATT_IPV6_H
 #define AMULE_SERVER_NATT_IPV6_H
 
