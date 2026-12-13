@@ -123,7 +123,8 @@ struct SIPv6CallbackRequestFacts
 	//! The source was refused as not opted in during this server session.
 	bool sourceDeclined = false;
 	//! The source's advertised IPv6 is on our own network ("Filter LAN IPs" on). The source shares
-	//! that network, so it would refuse to dial our IPv6 there, as we refuse its.
+	//! that network, so with its own "Filter LAN IPs" on (the default) it would refuse to dial our
+	//! IPv6 there, as we refuse its.
 	bool sourceIPv6OnOurNetwork = false;
 };
 
