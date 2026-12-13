@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-12 17:09+0000\n"
+"PO-Revision-Date: 2026-12-13 09:33+0000\n"
 "Last-Translator: Hosted Weblate user 54392 <hamburger2048@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/projects/amule/amule-application/zh_Hans/>\n"
 "Language: zh_CN\n"
@@ -2892,9 +2892,8 @@ msgid "GET_UPDATE requires incremental detail."
 msgstr "GET_UPDATE 要求渐进式详情。"
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "Folder is not shared."
-msgstr "发现 %i 个已知共享文件"
+msgstr "未共享文件夹。"
 
 #: src/ExternalConn.cpp
 msgid "Invalid complete-file deletion target."

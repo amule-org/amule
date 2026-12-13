@@ -15,7 +15,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-09 03:02+0000\n"
+"PO-Revision-Date: 2026-12-13 09:33+0000\n"
 "Last-Translator: Andrei Stepanov <adem@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Russian <https://hosted.weblate.org/projects/amule/amule-application/ru/>\n"
 "Language: ru\n"
@@ -23,7 +23,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
-"X-Generator: Weblate 2026.12.2.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 "X-Poedit-SourceCharset: UTF-8\n"
 
 #: src/AboutDialog.cpp
@@ -1289,15 +1289,15 @@ msgstr "Не удалось начать переподключение; пов�
 #: src/amule-remote-gui.cpp
 #, c-format
 msgid "The core is preparing the file list (%s)"
-msgstr ""
+msgstr "Ядро готовит список файлов (%s)"
 
 #. TRANSLATORS:
 #. The list of downloads and shared files arriving from aMule. The two %s are sizes,
 #. such as "1.20 MiB" and "6.61 MiB".
 #: src/amule-remote-gui.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Receiving the file list (%s of %s)"
-msgstr "Подгрузка временных файлов (%u из %u)"
+msgstr "Получение списка файлов (%s из %s)"
 
 #: src/amule-remote-gui.cpp
 msgid "Ready"
@@ -1798,9 +1798,8 @@ msgid "Status"
 msgstr "Статус"
 
 #: src/ClientNameCellDrawing.cpp
-#, fuzzy
 msgid "On your friend list"
-msgstr "Добавить %u клиента в список друзей?"
+msgstr "В вашем списке друзей"
 
 #: src/ClientNameCellDrawing.cpp src/ClientRef.cpp
 msgid "Verified - OK"
@@ -1828,9 +1827,8 @@ msgid "Moves up faster in our upload queue"
 msgstr "Быстрее продвигается вверх в нашей очереди загрузки"
 
 #: src/ClientNameCellDrawing.cpp
-#, fuzzy
 msgid "Country"
-msgstr "Страна по IP"
+msgstr "Страна"
 
 #: src/ClientNameCellDrawing.cpp
 msgid "Does not support the eMule extended protocol"
@@ -2910,16 +2908,15 @@ msgstr "Проверка версии недоступна для этого д�
 
 #: src/ExternalConn.cpp
 msgid "Use GET_UPDATE for incremental detail."
-msgstr ""
+msgstr "Используйте GET_UPDATE для получения подробностей по частям."
 
 #: src/ExternalConn.cpp
 msgid "GET_UPDATE requires incremental detail."
-msgstr ""
+msgstr "GET_UPDATE требует подробностей по частям."
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "Folder is not shared."
-msgstr "Найден %i известный публикуемый файл"
+msgstr "Папка не публикуется."
 
 #: src/ExternalConn.cpp
 msgid "Invalid complete-file deletion target."
@@ -3536,7 +3533,6 @@ msgid "Open ports on the router (UPnP, PCP)"
 msgstr "Открыть порты на роутере (UPnP, PCP)"
 
 #: src/FirstRunWizard.cpp
-#, fuzzy
 msgid ""
 "Lets aMule ask your router to forward the ports above and to\n"
 "open them in its IPv6 firewall, so other peers can\n"
@@ -3544,7 +3540,7 @@ msgid ""
 "neither UPnP nor PCP, or you set up the router yourself."
 msgstr ""
 "Позволяет aMule запросить у роутера проброс указанных выше портов и\n"
-"открытие TCP-порта в его брандмауэре IPv6, чтобы другие узлы могли\n"
+"открытие их в брандмауэре IPv6, чтобы другие узлы могли\n"
 "до вас достучаться («высокий ID»). Отключите, если роутер не поддерживает\n"
 "ни UPnP, ни PCP, или вы настраиваете роутер сами."
 
@@ -5549,9 +5545,8 @@ msgid "This UDP port is used for extended eD2k requests and Kad network"
 msgstr "Этот порт UDP используется для расширенных запросов eD2k и сети Kad"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP and UDP ports in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
-msgstr "Запрашивает у роутера проброс портов IPv4 по UPnP и открытие TCP-порта в его брандмауэре IPv6 по UPnP или PCP. После этого другие узлы смогут к вам подключиться."
+msgstr "Запрашивает у роутера проброс портов IPv4 по UPnP и открытие TCP- и UDP-портов в его брандмауэре IPv6 по UPnP или PCP. После этого другие узлы смогут к вам подключиться."
 
 #: src/muuli_wdr.cpp
 msgid "UPnP TCP Port (Optional):"
@@ -6769,21 +6764,19 @@ msgstr "Принудительно использовать сжатие ZLIB"
 
 #: src/muuli_wdr.cpp
 msgid "Log level:"
-msgstr ""
+msgstr "Уровень журналирования:"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Debug"
-msgstr "Отладчик"
+msgstr "Отладка"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Warning"
-msgstr "выполняется"
+msgstr "Предупреждение"
 
 #: src/muuli_wdr.cpp
 msgid "Error"
-msgstr ""
+msgstr "Ошибка"
 
 #: src/muuli_wdr.cpp
 msgid "Only to Logfile"
@@ -8066,9 +8059,8 @@ msgid "Load into search form"
 msgstr "Загрузить в форму поиска"
 
 #: src/SearchDlg.cpp
-#, fuzzy
 msgid "Repeat search"
-msgstr "Выполнить поиск."
+msgstr "Повторить поиск"
 
 #: src/SearchDlg.cpp
 msgid "Search warning"
