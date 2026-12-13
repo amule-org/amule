@@ -2774,9 +2774,12 @@ bool CUpDownClient::StartKadBuddyCallback()
 		findSource->SetSearchTypes(Kademlia::CSearch::FINDSOURCE);
 		findSource->SetTargetID(Kademlia::CUInt128(GetBuddyID()));
 		findSource->AddFileID(Kademlia::CUInt128(m_reqfile->GetFileHash().GetHash()));
+		// Kad runs one search per target. TryToContact() declines a second search for this buddy
+		// first; this guard must not assert, as peer input names the buddy.
 		if (!Kademlia::CSearchManager::StartSearch(findSource)) {
-			// This should never happen..
-			wxFAIL;
+			AddDebugLogLineN(logKadBuddy,
+				"Kad buddy search for source " + GetUserHash().Encode() +
+					" not started: Kad already runs a search for that ID");
 			return false;
 		}
 	}
@@ -3197,9 +3200,9 @@ EContactResult CUpDownClient::TryToContact(bool bIgnoreMaxCon)
 		}
 	}
 
-	// A buddy without an address is searched for first. The route needs us reachable, which the
-	// LowID->LowID decline above and the policy's HighID check ensure.
-	if (route == ESourceRoute::KadBuddy && !GetBuddyIP() && !GetBuddyPort()) {
+	// A buddy without both an IP and a port is searched for by its ID first. The route needs us
+	// reachable, which the LowID->LowID decline above and the policy's HighID check ensure.
+	if (route == ESourceRoute::KadBuddy && !(GetBuddyIP() && GetBuddyPort())) {
 		if (Kademlia::CKademlia::GetPrefs()->GetTotalSource() > 0 ||
 			Kademlia::CSearchManager::AlreadySearchingFor(Kademlia::CUInt128(GetBuddyID()))) {
 			// There are too many source lookups already or we are already searching this key.
@@ -3276,18 +3279,21 @@ EContactResult CUpDownClient::TryToContact(bool bIgnoreMaxCon)
 					contacted = StartKadBuddyCallback();
 				}
 #ifdef ENABLE_NAT_TRAVERSAL
-			} else if (route == ESourceRoute::ForeignNatCallback &&
-				   GetDownloadState() == DS_WAITCALLBACK) {
-				// Its own server can wake it for us, whatever our ID.
-				if (TrySendForeignNatCallbackRequest()) {
-					StartSourceRoute(route);
-					return EContactResult::Contacting;
+			} else if (route == ESourceRoute::ForeignNatCallback) {
+				// Its own server can wake it for us, whatever our ID. Like the buddy route
+				// above, only for the download queue's own contact: a chat or a browse must
+				// not remove the source.
+				if (GetDownloadState() == DS_WAITCALLBACK) {
+					if (TrySendForeignNatCallbackRequest()) {
+						StartSourceRoute(route);
+						return EContactResult::Contacting;
+					}
+					// Held back by the request limits or the server's missing UDP key:
+					// asked again on reask.
+					m_bReaskPending = true;
+					SetDownloadState(DS_ONQUEUE);
+					return EContactResult::Declined;
 				}
-				// Held back by the request limits or the server's missing UDP key: asked
-				// again on reask.
-				m_bReaskPending = true;
-				SetDownloadState(DS_ONQUEUE);
-				return EContactResult::Declined;
 #endif
 			} else {
 				theApp->downloadqueue->RemoveSource(this);

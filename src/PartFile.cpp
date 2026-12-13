@@ -1815,6 +1815,8 @@ uint32 CPartFile::Process(uint8 m_icounter)
 			/* fall through */
 			case DS_CONNECTING:
 			case DS_TOOMANYCONNS:
+			// Asked again at its reask, as eMule does: nothing else moves a source out of it.
+			case DS_TOOMANYCONNSKAD:
 			case DS_NONE:
 			case DS_WAITCALLBACK:
 			case DS_WAITCALLBACKKAD: {

@@ -3919,6 +3919,12 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					${CMAKE_CURRENT_SOURCE_DIR}/LowIdHolePunchFailIntegrationTest.py $<TARGET_FILE:amuled>
 			)
 			set_tests_properties (LowIdHolePunchFailIntegrationTest PROPERTIES LABELS "integration")
+			add_test (NAME ForeignCallbackChatIntegrationTest
+				COMMAND ${Python3_EXECUTABLE}
+					${CMAKE_CURRENT_SOURCE_DIR}/ForeignCallbackChatIntegrationTest.py $<TARGET_FILE:amuled>
+			)
+			set_tests_properties (ForeignCallbackChatIntegrationTest
+				PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77 RESOURCE_LOCK private_ipv4_server_punch)
 			add_test (NAME LowIdHolePunchLimitIntegrationTest
 				COMMAND ${Python3_EXECUTABLE}
 					${CMAKE_CURRENT_SOURCE_DIR}/LowIdHolePunchLimitIntegrationTest.py $<TARGET_FILE:amuled>
