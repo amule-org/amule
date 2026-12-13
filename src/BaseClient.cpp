@@ -2774,9 +2774,12 @@ bool CUpDownClient::StartKadBuddyCallback()
 		findSource->SetSearchTypes(Kademlia::CSearch::FINDSOURCE);
 		findSource->SetTargetID(Kademlia::CUInt128(GetBuddyID()));
 		findSource->AddFileID(Kademlia::CUInt128(m_reqfile->GetFileHash().GetHash()));
+		// Kad runs one search per target. TryToContact() declines a second search for this buddy
+		// first; this guard must not assert, as peer input names the buddy.
 		if (!Kademlia::CSearchManager::StartSearch(findSource)) {
-			// This should never happen..
-			wxFAIL;
+			AddDebugLogLineN(logKadBuddy,
+				"Kad buddy search for source " + GetUserHash().Encode() +
+					" not started: a search for that buddy already runs");
 			return false;
 		}
 	}
