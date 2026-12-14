@@ -665,12 +665,12 @@ CServer *CServerList::GetServerByAddress(const wxString &address, uint16 port) c
 
 CServer *CServerList::GetServerMatching(const CServer &connected) const
 {
-	for (CInternalList::const_iterator it = m_servers.begin(); it != m_servers.end(); ++it) {
-		if (ServerEndpoint::Matches(**it, connected)) {
-			return *it;
+	for (CServer *entry : m_servers) {
+		if (ServerEndpoint::Matches(*entry, connected)) {
+			return entry;
 		}
 	}
-	return NULL;
+	return nullptr;
 }
 
 CServer *CServerList::GetServerByIP(uint32 nIP) const
