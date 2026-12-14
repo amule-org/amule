@@ -67,7 +67,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         # dropped in 3.26 and wlroots compositors never implemented.
         # Ubuntu's GNOME Shell extension renders both, but Fedora /
         # vanilla GNOME / Sway need the SNI path to see the icon at all.
-        libayatana-indicator3-dev \
         libdbusmenu-gtk3-dev \
         # g-ir-scanner. appindicator calls find_package(GObjectIntrospection
         # REQUIRED) but the find module does not fail configure when the
@@ -105,8 +104,8 @@ ENV WGETRC=/etc/wgetrc-retry
 # sends on left-click. On anything older the tray icon can only open its menu,
 # so left-click and right-click do the same thing (discussion #1115). Shared,
 # so linuxdeploy bundles the .so into the AppImage. Its own dependencies
-# (ayatana-indicator3 >= 0.8.4, dbusmenu-gtk3, GTK >= 3.24) are satisfied by
-# the archive packages installed above, so nothing else needs building.
+# (dbusmenu-gtk3, GTK >= 3.24) are satisfied by the archive packages
+# installed above, so nothing else needs building.
 RUN wget -qO /tmp/appindicator.tar.gz "${APPINDICATOR_TARBALL_URL}" \
     && echo "${APPINDICATOR_SHA256}  /tmp/appindicator.tar.gz" | sha256sum -c - \
     && mkdir -p /tmp/appindicator && tar -xf /tmp/appindicator.tar.gz -C /tmp/appindicator --strip-components=1 \
