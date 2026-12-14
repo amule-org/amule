@@ -27,7 +27,8 @@
 // The reply handlers (OP_REASKACK, OP_QUEUEFULL, OP_FILENOTFOUND) used to find the asking source by
 // the uint32 form of the datagram's address. An IPv6 source has none, so it was a 0, which matched
 // any source whose own IPv4 was 0. The pure DownloadQueueUdpMatch::Matches() and AnswerSource
-// decide it. AnswerSource also takes a reply from another port when one source has that address.
+// decide it. AnswerSource also takes a reply from another port when only one source has that
+// address.
 
 #include <muleunit/test.h>
 
