@@ -2292,6 +2292,50 @@ bool CClientUDPSocket::DialRendezvousPeer(
 	return started;
 }
 
+#ifdef AMULE_NAT_IPV6_PUNCH
+bool CClientUDPSocket::DialRendezvousPeerIPv6(
+	const CNetworkAddress &address, uint16 udpPort, const NatPunch::VouchedPeer &peer)
+{
+	NatPunch::IPv6DialFacts facts;
+	facts.canKey = CanKeyNatTUdp(address);
+	// The address came from the server and may point at a third party: the same filter and ban
+	// list as the IPv4 dial, before anything is sent.
+	facts.peerAllowed = IsRendezvousPeerAllowed(address);
+	facts.quicServed = (ServedNatTTransports() & NatRendezvous::kNatTQuic) != 0;
+	facts.socketRoom = !theApp->listensocket->TooManySockets();
+	facts.hasHash = peer.userHash != NatPunch::Hash{};
+	const NatPunch::IPv6DialRefusal refusal = NatPunch::IPv6DialRefusalOf(address, udpPort, facts);
+	if (refusal != NatPunch::IPv6DialRefusal::None) {
+		AddDebugLogLineN(logClientUDP,
+			"No QUIC dial to " + AddressWithPort(address.ToWxString(), udpPort) + ": " +
+				NatPunch::IPv6DialRefusalText(refusal));
+		return false;
+	}
+	// ID 1, as an IPv6 source from a server record (ServerSocket.cpp): an ID of 0 means "no ID"
+	// to the rest of the client. No TCP port: the stream is QUIC, over UDP. checkfriend is false
+	// as in the IPv4 dial: it would look a friend up by an empty hash and an IPv4 this client
+	// lacks.
+	CUpDownClient *client = new CUpDownClient(0, 1, 0, 0, nullptr, false, false);
+	// There is no IPv4 ID to carry the address, so SetUserAddress() sets it: after the hash, which
+	// AdoptProvisionalChatSession() needs valid, and before AddClient(), which lists the client
+	// under it (CClientList::UpdateClientIP() does nothing for a client not yet listed).
+	if (facts.hasHash) {
+		SetVouchedIdentity(*client, peer.userHash, peer.cryptOptions);
+	}
+	client->SetUserAddress(address);
+	theApp->clientlist->AddClient(client);
+	CClientRef ref{ client CLIENT_DEBUGSTRING("Rendezvous dial IPv6") };
+	client->SetUDPPort(udpPort);
+	client->MarkRendezvousDial(false);
+	// uTP is out: StartNatTUtpDial() needs GetConnectIP() != 0, which an IPv6 address is not.
+	const bool started = client->TryNatTDial();
+	if (!started) {
+		DeleteTemporaryClient(ref);
+	}
+	return started;
+}
+#endif
+
 bool CClientUDPSocket::IsNatCallbackCoolingDown(const NatCallback::CallbackFailureKey &key)
 {
 	return m_natCallbackFailures.IsCoolingDown(key, ::GetTickCount64());

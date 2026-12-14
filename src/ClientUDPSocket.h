@@ -173,6 +173,12 @@ public:
 	//! the rendezvous named one, keys the punches as it does the IPv4 ones.
 	void StartIPv6Punch(
 		const CNetworkAddress &address, uint16 port, uint64 now, const NatPunch::VouchedPeer &peer);
+	//! The requester's QUIC dial to the IPv6 endpoint a 0x61 named, which needs no TCP port: the
+	//! temporary client has the address and a LowID. Only the requester calls it. True when the
+	//! dial started: NatPunch::IPv6DialRefusalOf() let it through and
+	//! CUpDownClient::TryNatTDial() then began it.
+	bool DialRendezvousPeerIPv6(
+		const CNetworkAddress &address, uint16 udpPort, const NatPunch::VouchedPeer &peer);
 #endif
 	//! The punch schedule's own tick, every kPunchTimerPeriodMs while a punch is owed sooner than
 	//! the next core tick.

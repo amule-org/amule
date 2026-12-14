@@ -62,6 +62,86 @@ inline bool ShouldPunchIPv6(const CNetworkAddress &peer, std::uint16_t port, con
 	       (!facts.cryptRequired || facts.hasCryptHash);
 }
 
+//! What the requester's QUIC dial to an IPv6 endpoint reads besides the endpoint.
+struct IPv6DialFacts
+{
+	//! We can key and pin our UDP to this peer (CMuleUDPSocket::CanKeyNatTUdp()); QUIC needs it.
+	bool canKey = false;
+	//! The rendezvous peer passed the IP filter and the ban list (IsRendezvousPeerAllowed()).
+	bool peerAllowed = false;
+	//! QUIC is a transport we serve; it is the only one that reaches an IPv6 peer.
+	bool quicServed = false;
+	//! The listen socket has room for one more stream (!CListenSocket::TooManySockets()).
+	bool socketRoom = false;
+	//! The rendezvous gave a valid user hash: without one the client cannot be keyed for QUIC.
+	bool hasHash = false;
+};
+
+//! The first fact that stops the requester's dial, None when it goes ahead.
+enum class IPv6DialRefusal
+{
+	None,
+	NoGlobalAddress,
+	NoPort,
+	CannotKey,
+	PeerRefused,
+	QuicNotServed,
+	NoSocketRoom,
+	NoHash
+};
+
+//! The single rule of the requester's dial: what stops it, in the order the facts are asked.
+inline IPv6DialRefusal IPv6DialRefusalOf(
+	const CNetworkAddress &peer, std::uint16_t port, const IPv6DialFacts &facts)
+{
+	if (!PeerAddressing::CanKeyEd2kUdpOnIPv6(peer)) {
+		return IPv6DialRefusal::NoGlobalAddress;
+	}
+	if (port == 0) {
+		return IPv6DialRefusal::NoPort;
+	}
+	if (!facts.canKey) {
+		return IPv6DialRefusal::CannotKey;
+	}
+	if (!facts.peerAllowed) {
+		return IPv6DialRefusal::PeerRefused;
+	}
+	if (!facts.quicServed) {
+		return IPv6DialRefusal::QuicNotServed;
+	}
+	if (!facts.socketRoom) {
+		return IPv6DialRefusal::NoSocketRoom;
+	}
+	if (!facts.hasHash) {
+		return IPv6DialRefusal::NoHash;
+	}
+	return IPv6DialRefusal::None;
+}
+
+//! The refusal as a log phrase.
+inline const char *IPv6DialRefusalText(IPv6DialRefusal refusal)
+{
+	switch (refusal) {
+	case IPv6DialRefusal::NoGlobalAddress:
+		return "not a global, unscoped IPv6 address we can key";
+	case IPv6DialRefusal::NoPort:
+		return "the UDP port is 0";
+	case IPv6DialRefusal::CannotKey:
+		return "we cannot key our UDP to this peer";
+	case IPv6DialRefusal::PeerRefused:
+		return "the peer is filtered or banned";
+	case IPv6DialRefusal::QuicNotServed:
+		return "QUIC is not served";
+	case IPv6DialRefusal::NoSocketRoom:
+		return "the listen socket has no room";
+	case IPv6DialRefusal::NoHash:
+		return "the rendezvous gave no user hash";
+	case IPv6DialRefusal::None:
+		break;
+	}
+	return "no reason";
+}
+
 //! Whether an OP_EMULEPROT datagram from a native IPv6 source is an OP_HOLEPUNCH to accept: an
 //! empty one, from an endpoint a rendezvous expects. @a expected is asked only for such a frame.
 template <typename Expected>
