@@ -101,8 +101,8 @@ modules:
       - install -Dm644 -t /app/share/licenses/libupnp COPYING
     sources:
       - type: archive
-        url: https://github.com/pupnp/pupnp/archive/refs/tags/release-22.0.4.tar.gz
-        sha256: 7028d2a151372ff8a34341e0a269f516676c1af95b0a2ba811a2f0a2fe91ea36
+        url: https://github.com/pupnp/pupnp/archive/refs/tags/release-22.4.1.tar.gz
+        sha256: a8f71b11ffcc7cfc563fb19d39d7187165ad7a25ea8003560917bf5394414ca2
 
   - name: boost
     buildsystem: simple

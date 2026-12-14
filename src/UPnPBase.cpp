@@ -57,6 +57,7 @@
 #include <boost/beast/core.hpp>
 #include <boost/beast/http.hpp>
 #include <charconv>
+#include <cstdlib>            // For free()
 #include "CCtypeAsciiScope.h" // Needed to pin LC_CTYPE = C around the
 			      // ASCII-only tolower() comparisons below
 			      // (Turkish-i: tolower('I') = U+0131 under
@@ -256,15 +257,16 @@ static void ProcessActionResponse(IXML_Document *RespDoc, const std::string &act
 	AddDebugLogLineN(logUPnP, msg);
 }
 
-// UpnpResolveURL() strcpy()s into an unsized buffer. libupnp allocates the result as
-// strlen(base) + strlen(rel) + 2: an added '/' and the NUL.
+// Not UpnpResolveURL(): from libupnp 22.4.0 it fails, whatever the buffer size, when the
+// result needs an added '/', as "http://192.168.1.1:5000" + "ctl/IPConn" does.
 static int ResolveURL(const std::string &base, const std::string &rel, std::string &absURL)
 {
-	std::vector<char> buf(base.length() + rel.length() + 2);
-	int errcode = UpnpResolveURL(base.c_str(), rel.c_str(), &buf[0]);
+	char *resolved = nullptr;
+	int errcode = UpnpResolveURL2(base.c_str(), rel.c_str(), &resolved);
 	if (errcode == UPNP_E_SUCCESS) {
-		absURL = &buf[0];
+		absURL = resolved;
 	}
+	std::free(resolved);
 	return errcode;
 }
 
