@@ -11,8 +11,8 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-11 22:28+0000\n"
-"Last-Translator: Got3nks <got3nks@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-14 10:39+0000\n"
+"Last-Translator: Liner Seven <linerseven@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Japanese <https://hosted.weblate.org/projects/amule/amule-application/ja/>\n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -227,7 +227,7 @@ msgstr ""
 #: src/GuiEvents.cpp
 #, c-format
 msgid "... and %i more"
-msgstr ""
+msgstr "... 他 %i 以上"
 
 #: src/GuiEvents.cpp
 #, c-format
@@ -317,13 +317,13 @@ msgstr "コレクションファイルが無効か空です: %s"
 #: src/amuleAppCommon.cpp
 #, c-format
 msgid "No usable links in collection: %s"
-msgstr ""
+msgstr "コレクション内に有効なリンクがありません: %s"
 
 #: src/amuleAppCommon.cpp
 #, c-format
 msgid "Skipped %u unusable link in collection: %s"
 msgid_plural "Skipped %u unusable links in collection: %s"
-msgstr[0] ""
+msgstr[0] "コレクション内の使用不能なリンク %u をスキップしました: %s"
 
 #: src/amuleAppCommon.cpp src/DownloadQueue.cpp
 #, c-format
@@ -333,7 +333,7 @@ msgstr "マグネットリンクをeD2kに変換できません：%s"
 #: src/amuleAppCommon.cpp
 #, c-format
 msgid "Invalid eD2k link \"%s\" - ERROR: %s"
-msgstr ""
+msgstr "無効な eD2k リンクです \"%s\" - エラー: %s"
 
 #: src/amule.cpp
 msgid "Now, exiting main app..."
@@ -341,19 +341,15 @@ msgstr "メインアプリケーションを終了しています…"
 
 #: src/amule.cpp
 msgid "Saving window settings..."
-msgstr ""
+msgstr "ウィンドウの設定を保存しています..."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Saving client credits..."
-msgstr ""
-"\n"
-"クライアントを生成中です…\n"
+msgstr "クライアントのクレジットを保存しています..."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Stopping helper applications..."
-msgstr "アプリケーションが終了します。"
+msgstr "ヘルパーアプリケーションを停止中です..."
 
 #: src/amule.cpp
 #, c-format
@@ -376,19 +372,16 @@ msgid "aMule OnExit: Terminating core."
 msgstr "aMule OnExit: コアを終了しています。"
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Saving search results..."
-msgstr "検索結果"
+msgstr "検索結果を保存中です..."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Saving downloads and shared files..."
-msgstr "共有ファイルを再ロード中…"
+msgstr "ダウンロード・共有ファイルを保存中です..."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Flushing download buffers..."
-msgstr "ファイルを削除します：%s"
+msgstr "ダウンロードバッファをフラッシュ中です..."
 
 #: src/amule.cpp
 msgid "aMule shutdown completed."
@@ -400,21 +393,20 @@ msgstr "aMule終了時のメモリデバッグ結果："
 
 #: src/amule.cpp
 msgid "Finishing shutdown..."
-msgstr ""
+msgstr "シャットダウンを処理中です..."
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not read the EC password: %s"
-msgstr "amuleapiパスワードを保存できませんでした：%s"
+msgstr "iECパスワードを読み取れませんでした: %s"
 
 #: src/amule.cpp src/ExternalConnector.cpp
-#, fuzzy
 msgid "The EC password must not be empty."
-msgstr "- TCPポートを変更しました。\n"
+msgstr "ECパスワードは空欄にしてはいけません。"
 
 #: src/amule.cpp
 msgid "Could not save AcceptExternalConnections to amule.conf."
-msgstr ""
+msgstr "AcceptExternalConnections を amule.conf に保存できませんでした。"
 
 #: src/amule.cpp
 msgid "Password set and external connections enabled."
@@ -423,7 +415,7 @@ msgstr "パスワードが設定され、外部接続が有効になりました
 #: src/amule.cpp
 #, c-format
 msgid "Binding aMule's peer-to-peer and HTTP traffic to interface: %s"
-msgstr ""
+msgstr "aMuleのHTTP通信とピアツーピアをインターフェースへ関連付けています: %s"
 
 #: src/amule.cpp
 #, c-format
@@ -458,53 +450,47 @@ msgid "WARNING"
 msgstr "警告"
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Loading known files"
-msgstr "server.metファイルをロード中です：%s"
+msgstr "既知のファイルを読込中です"
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Loading known files (%u of %u)"
-msgstr "server.metファイルをロード中です：%s"
+msgstr "既知のファイルを読込中 (%u の %u)"
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Loading credits"
-msgstr "共有ファイルを再ロードする"
+msgstr "クレジットを読込中です"
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Loading IP filter"
-msgstr "server.metファイルをロード中です：%s"
+msgstr "IPフィルタを読込中です"
 
 #: src/amule.cpp
 msgid "Initializing network"
-msgstr ""
+msgstr "ネットワークを初期化中です"
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Loading temp files"
-msgstr "server.metファイルをロード中です：%s"
+msgstr "一時ファイルを読込中です"
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Loading temp files (%u of %u)"
-msgstr "server.metファイルをロード中です：%s"
+msgstr "一時ファイルを読込中 (%u の %u)"
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Loading shared files"
-msgstr "共有ファイルを再ロードする"
+msgstr "共有ファイルを読込中です"
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Loading shared files (%u)"
-msgstr "共有ファイルを再ロードする"
+msgstr "共有ファイルを読込中 (%u)"
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Starting up"
-msgstr "開始"
+msgstr "起動する"
 
 #: src/amule.cpp
 msgid "Network bootstrap"
@@ -529,16 +515,16 @@ msgstr "Kadブートストラップノード（nodes.dat）"
 #: src/amule.cpp
 #, c-format
 msgid "Not starting %s: it is neither next to aMule nor on PATH."
-msgstr ""
+msgstr "%s を起動できません: aMule の階層下にも無くPATH にも含まれていません。"
 
 #: src/amule.cpp
 #, c-format
 msgid "Could not write the amuleapi EC token to %s; amuleapi will fall back to its configured password."
-msgstr ""
+msgstr "amuleapiのECトークンを %s へ書き込めません; amuleapiは設定済みのパスワードに切り戻されます。"
 
 #: src/amule.cpp
 msgid "An exception occurred while launching amuleapi."
-msgstr ""
+msgstr "amuleapi を起動中に例外が発生しました。"
 
 #: src/amule.cpp
 #, c-format
@@ -547,7 +533,7 @@ msgstr "amuleapi は pid %d で実行中です"
 
 #: src/amule.cpp
 msgid "Could not launch amuleapi during automatic restart."
-msgstr ""
+msgstr "自動再起動中に amuleapi を起動できませんでした。"
 
 #: src/amule.cpp
 msgid "You requested to run amuleapi on startup, but the amuleapi binary cannot be run. Please install the package containing aMule's REST API server, or build aMule from source with -DBUILD_AMULEAPI=YES and install it."
@@ -559,19 +545,19 @@ msgid "ERROR"
 msgstr "エラー"
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not remove the amuleapi EC token file: %s"
-msgstr "amuleapiパスワードを保存できませんでした：%s"
+msgstr "amuleapi ECトークンファイルを削除できませんでした: %s"
 
 #: src/amule.cpp
 #, c-format
 msgid "amuleapi will restart in %u seconds."
-msgstr ""
+msgstr "amuleapiは %u 秒後に再起動します。"
 
 #: src/amule.cpp
 #, c-format
 msgid "Could not bind ports to %s: \"Bind local address to IP\" takes an IPv4 address only. Listening on all IPv4 addresses, without IPv6."
-msgstr ""
+msgstr "%s にポートを関連付けできません: \"ローカルアドレスを IP に関連付け\" では IPv4 アドレスのみ指定可能です。IPv6 を除く全ての IPv4 アドレスでリスニングしています。"
 
 #: src/amule.cpp
 #, c-format
@@ -581,7 +567,7 @@ msgstr "指定したアドレスにポートをバインドできませんでし
 #: src/amule.cpp
 #, c-format
 msgid "External connection: could not bind to '%s', listening on 127.0.0.1 only."
-msgstr ""
+msgstr "外部接続: '%s' への関連付けに失敗、127.0.0.1 でのみリスニングしています。"
 
 #: src/amule.cpp
 #, c-format
@@ -606,58 +592,58 @@ msgstr ""
 #: src/amule.cpp
 #, c-format
 msgid "IPv6 is off: \"Bind local address to IP\" is set to %s. Clear it, or use \"Bind to network interface\" instead, to use IPv6."
-msgstr ""
+msgstr "IPv6が無効になっています: \"ローカルアドレスをIPに関連付け\" が %s に設定されています。IPv6を使うにはこの設定を解除するか、代わりに \"ネットワークインターフェースに関連付け\" を使って下さい。"
 
 #: src/amule.cpp
 msgid "The P2P TCP port conflicts with the External Connections port. No sockets were changed.\n"
-msgstr ""
+msgstr "P2PのTCPポートが外部接続用ポートと競合しています。ソケットは変更されていません。\n"
 
 #: src/amule.cpp
 msgid "The P2P TCP port is too high for its associated server UDP port. No sockets were changed.\n"
-msgstr ""
+msgstr "P2PのTCPポートが関連するサーバーのUDPポートに対して高すぎます。ソケットの変更は行われていません。\n"
 
 #: src/amule.cpp
 msgid "The client UDP port conflicts with the server UDP port (TCP+3). No sockets were changed.\n"
-msgstr ""
+msgstr "クライアントのUDPポートがサーバーのUDPポート(TCP+3)と競合しています。ソケットの変更は行われていません。\n"
 
 #: src/amule.cpp
 #, c-format
 msgid "Could not rebind the server UDP port %u; no sockets were changed.\n"
-msgstr ""
+msgstr "サーバーのUDPポート %u を再関連付けできませんでした; ソケットの変更は行われていません。\n"
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not rebind the P2P TCP port %u. %s"
-msgstr "エラー：TCPポートをリッスンできませんでした。"
+msgstr "P2P TCP ポート %u を再関連付けできませんでした。%s"
 
 #: src/amule.cpp
 msgid "The previous listener and server UDP socket remain active.\n"
-msgstr ""
+msgstr "以前のリスナーとサーバーのUDPソケットは引き続き動作しています。\n"
 
 #: src/amule.cpp
 msgid "The server UDP socket could not be restored; restart aMule.\n"
-msgstr ""
+msgstr "サーバーのUDPソケットを復元できませんでした; aMuleを再起動してください。\n"
 
 #: src/amule.cpp
 msgid "The previous P2P listeners remain active.\n"
-msgstr ""
+msgstr "以前のP2Pリスナーは引き続き動作しています。\n"
 
 #: src/amule.cpp
 msgid "The previous client UDP socket remains active.\n"
-msgstr ""
+msgstr "以前のクライアントUDPソケットは引き続き動作しています。\n"
 
 #: src/amule.cpp
 msgid "Some previous P2P sockets could not be restored; restart aMule.\n"
-msgstr ""
+msgstr "以前のP2Pソケットの一部が復元できませんでした; aMuleを再起動してください。\n"
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not rebind the client UDP port %u. %s"
-msgstr "あなたはすでにファイル%sをダウンロードしようとしています"
+msgstr "クライアントの UDP ポート %u を再関連付けできませんでした。%s"
 
 #: src/amule.cpp
 msgid "P2P listening sockets rebound; established peer connections were kept."
-msgstr ""
+msgstr "P2Pのリスニングソケットが回復; 確立されていたピア接続は維持されました。"
 
 #: src/amule.cpp
 msgid "Failed to create OnlineSig File"
@@ -715,12 +701,12 @@ msgstr "サーバホスト名が通知されました"
 #: src/amule.cpp
 #, c-format
 msgid "Media metadata: probed file is no longer known, result discarded (%s)"
-msgstr ""
+msgstr "メディアのメタデータ: 対象ファイルを特定できなくなったので、結果を破棄しました (%s)"
 
 #: src/amule.cpp
 #, c-format
 msgid "Verify Local Data: another file named '%s' in your shared folders has the same content as '%s' and may be an intact copy of it."
-msgstr ""
+msgstr "ローカルデータの確認: 共有フォルダ内に '%s' という名前の別なファイルがあり内容も '%s' と同じなので完全なコピーの可能性があります。"
 
 #: src/amule.cpp
 #, c-format
@@ -729,25 +715,23 @@ msgstr "ファイル '%s' のディスク領域の事前確保が失敗しまし
 
 #: src/amule.cpp
 msgid "Stopping network services..."
-msgstr ""
+msgstr "ネットワークサービスを停止中です..."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Saving source seeds..."
-msgstr "ソースシード"
+msgstr "ソースシードを保存中です..."
 
 #: src/amule.cpp
 msgid "Stopping background downloads and workers..."
-msgstr ""
+msgstr "バックグラウンドのダウンロードとワーカーを停止中です.."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Closing connections..."
-msgstr " は接続中です…"
+msgstr "コネクションを閉じています..."
 
 #: src/amule.cpp
 msgid "Saving known files and statistics..."
-msgstr ""
+msgstr "既知のファイルと統計情報を保存中です..."
 
 #: src/amule.cpp
 msgid "ERROR: can't open logfile"
@@ -767,9 +751,9 @@ msgid "ServerMessage: %s"
 msgstr "サーバ・メッセージ：%s"
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Failed to replace nodes.dat: %s"
-msgstr "%s（%s）を開くことはできませんでした"
+msgstr "nodes.dat の置換が失敗しました: %s"
 
 #: src/amule.cpp src/IP2Country.cpp src/IPFilter.cpp src/ServerList.cpp
 #, c-format
@@ -782,7 +766,7 @@ msgstr "ノード・リストをダウンロードのに失敗しました。"
 
 #: src/amule.cpp
 msgid "Failed to open the downloaded version check file"
-msgstr "ダウンロードされたバージョン確認ファイルを開くのに失敗しました。"
+msgstr "ダウンロードしたバージョン確認ファイルの展開に失敗しました"
 
 #: src/amule.cpp
 msgid "Corrupted version check file"
@@ -888,11 +872,11 @@ msgstr "エラー: 外部接続が無効になっている場合にはaMule デ�
 
 #: src/amuled.cpp
 msgid "ERROR: An EC password is required. Run amuled --set-ec-pass-stdin to set it."
-msgstr ""
+msgstr "エラー: ECパスワードが必要です。amuled --set-ec-pass-stdin を実行して設定してください。"
 
 #: src/amuled.cpp
 msgid "ERROR: Invalid ECPasswordVerifier in amule.conf. Run amuled --set-ec-pass-stdin to set a new EC password."
-msgstr ""
+msgstr "エラー: amule.conf 内の ECPasswordVerifier が無効です。amuled --set-ec-pass-stdin を実行して新たな EC パスワードを設定してください。"
 
 #: src/amuled.cpp
 msgid "amuled: OnInit - starting timer"
@@ -927,7 +911,7 @@ msgstr "致命的なエラー：タイマーの作成に失敗しました"
 
 #: src/amuleDlg.cpp
 msgid "Error! Unable to load Preferences"
-msgstr ""
+msgstr "エラー! 設定が読み込めません"
 
 #: src/amuleDlg.cpp src/muuli_wdr.cpp
 msgid "Networks"
@@ -968,9 +952,9 @@ msgid "Navigate"
 msgstr "移動"
 
 #: src/amuleDlg.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Free space: %s"
-msgstr "サーバ・メッセージ：%s"
+msgstr "空き：%s"
 
 #: src/amuleDlg.cpp
 msgid "New version available"
@@ -1025,7 +1009,7 @@ msgstr "Kad: オフ"
 
 #: src/amuleDlg.cpp
 msgid "Core"
-msgstr ""
+msgstr "コア"
 
 #: src/amuleDlg.cpp src/ClientHistoryListCtrl.cpp src/ClientsListCtrl.cpp
 #: src/ServerListCtrl.cpp src/SharedFilePeersListCtrl.cpp
@@ -1035,42 +1019,40 @@ msgstr "バージョン"
 
 #: src/amuleDlg.cpp
 msgid "The core and aMuleGUI are different versions."
-msgstr ""
+msgstr "aMuleGUIとコアのバージョンが異なります。"
 
 #: src/amuleDlg.cpp
 msgid "The core and aMuleGUI are the same version."
-msgstr ""
+msgstr "aMuleGUIとコアは同じバージョンです。"
 
 #: src/amuleDlg.cpp src/ServerListCtrl.cpp
 msgid "Address"
 msgstr "アドレス"
 
 #: src/amuleDlg.cpp
-#, fuzzy
 msgid "Encryption"
-msgstr "説明"
+msgstr "暗号化"
 
 #: src/amuleDlg.cpp
-#, fuzzy
 msgid "aMuleGUI"
-msgstr "aMuleのログ"
+msgstr "aMuleGUI"
 
 #: src/amuleDlg.cpp src/MuleTrayIcon.cpp src/TransferRateLabel.h
 msgid " MiB/s"
-msgstr ""
+msgstr " MiB/秒"
 
 #: src/amuleDlg.cpp src/MuleTrayIcon.cpp src/TransferRateLabel.h
 #: src/utils/wxCas/src/wxcasframe.cpp
 msgid " KiB/s"
-msgstr ""
+msgstr " KiB/秒"
 
 #: src/amuleDlg.cpp
 msgid "Transfer speeds are reported by the daemon. Total upload includes control traffic; peer upload speeds include file packets only. Values in parentheses show protocol overhead in KiB/s."
-msgstr ""
+msgstr "転送速度はデーモンによって報告されます。総アップロード量には制御トラフィックが含まれます; ピアのアップロード速度にはファイルパケットのみが含まれます。括弧内の値は KiB/秒 単位のプロトコルオーバーヘッドを表示しています。"
 
 #: src/amuleDlg.cpp
 msgid "Live speeds are averaged over the last second. Total upload includes control traffic; peer upload speeds include file packets only. Values in parentheses show protocol overhead in KiB/s."
-msgstr ""
+msgstr "リアルタイムの通信速度は過去１秒間の平均値です。総アップロード量には制御トラフィックが含まれます; ピアのアップロード速度にはファイルパケットのみが含まれます。括弧内の値は KiB/秒 単位のプロトコルオーバーヘッドを表示しています。"
 
 #: src/amuleDlg.cpp
 #, c-format
@@ -1136,9 +1118,8 @@ msgid "Shared Files Window"
 msgstr "共有ファイルウィンドウ"
 
 #: src/amuleDlg.cpp
-#, fuzzy
 msgid "Clients Window"
-msgstr "ネットワークウィンドウ"
+msgstr "クライアントウィンドウ"
 
 #: src/amuleDlg.cpp
 msgid "Messages Window"
@@ -1279,7 +1260,7 @@ msgstr "リモートコアに再接続しました。"
 
 #: src/amule-remote-gui.cpp
 msgid "The remote core was restarted; reloading."
-msgstr ""
+msgstr "リモートコアが再起動されました; 再読込しています。"
 
 #: src/amule-remote-gui.cpp
 #, c-format
@@ -1296,15 +1277,15 @@ msgstr "再接続を開始できませんでした。まもなく再試行しま
 #: src/amule-remote-gui.cpp
 #, c-format
 msgid "The core is preparing the file list (%s)"
-msgstr ""
+msgstr "ファイル一覧を準備しています (%s)"
 
 #. TRANSLATORS:
 #. The list of downloads and shared files arriving from aMule. The two %s are sizes,
 #. such as "1.20 MiB" and "6.61 MiB".
 #: src/amule-remote-gui.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Receiving the file list (%s of %s)"
-msgstr "server.metファイルをロード中です：%s"
+msgstr "ファイル一覧を受信しています (%s の %s)"
 
 #: src/amule-remote-gui.cpp
 msgid "Ready"
@@ -1312,19 +1293,19 @@ msgstr "準備完了"
 
 #: src/amule-remote-gui.cpp
 msgid "*** Solve the CAPTCHA and send its text as a message."
-msgstr ""
+msgstr "*** CAPTCHAを解いてテキストをメッセージとして送信してください。"
 
 #: src/amule-remote-gui.cpp
 msgid "*** CAPTCHA passed; your message was delivered."
-msgstr ""
+msgstr "*** CAPTCHAの確認が完了; メッセージは正しく送信されました。"
 
 #: src/amule-remote-gui.cpp
 msgid "*** CAPTCHA failed; send another message to try again."
-msgstr ""
+msgstr "*** CAPTCHA の認証に失敗; もう一度メッセージを送って再試行してください。"
 
 #: src/amule-remote-gui.cpp
 msgid "*** CAPTCHA failed; no attempts remain."
-msgstr ""
+msgstr "*** CAPTCHA の認証に失敗; 試行回数の残りがなくなりました。"
 
 #: src/amule-remote-gui.cpp src/TransferWnd.cpp
 msgid "All"
@@ -1332,25 +1313,24 @@ msgstr "全て"
 
 #: src/amule-remote-gui.cpp
 msgid "The EC password changed on the daemon, but the saved client password could not be updated."
-msgstr ""
+msgstr "ECのパスワードがデーモン上で変更されましたが、保存されていたクライアントパスワードが更新できませんでした。"
 
 #: src/amule-remote-gui.cpp src/muuli_wdr.cpp
 msgid "To allow a folder, add it to allowed-remote-dirs.dat in the daemon's configuration folder, one absolute path per line, then restart the daemon."
-msgstr ""
+msgstr "フォルダを許可するには、デーモンの設定フォルダ内にある allowed-remote-dirs.dat ファイルへ、１行にひとつの絶対パスを指定して追加したあと、デーモンを再起動してください。"
 
 #: src/amule-remote-gui.cpp
 #, c-format
 msgid "The daemon refused these folders because they are outside the folders it allows (configured on the daemon):%s"
-msgstr ""
+msgstr "これらのフォルダは (デーモンで設定された) 許可済みフォルダの範囲外であるためにデーモンがこれらを拒否しました: %s"
 
 #: src/amule-remote-gui.cpp src/ExternalConn.cpp
-#, fuzzy
 msgid "The EC password was not changed."
-msgstr "- TCPポートを変更しました。\n"
+msgstr "ECのパスワードは変更されていません。"
 
 #: src/amule-remote-gui.cpp
 msgid "The daemon could not apply the preference changes."
-msgstr ""
+msgstr "デーモンが設定変更を反映できませんでした。"
 
 #: src/amule-remote-gui.cpp
 msgid "not readable"
@@ -2918,16 +2898,15 @@ msgstr "このデーモンではバージョンチェックを利用できませ
 
 #: src/ExternalConn.cpp
 msgid "Use GET_UPDATE for incremental detail."
-msgstr ""
+msgstr "増分の詳細を更新するには GET_UPDATE を使ってください。"
 
 #: src/ExternalConn.cpp
 msgid "GET_UPDATE requires incremental detail."
-msgstr ""
+msgstr "GET_UPDATE には増分になる詳細が必要です。"
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "Folder is not shared."
-msgstr "%i個の既知の共有ファイルが見つかりました"
+msgstr "フォルダが共有されていません。"
 
 #: src/ExternalConn.cpp
 msgid "Invalid complete-file deletion target."
@@ -2951,20 +2930,19 @@ msgstr "クライアントをそのファイルへ切り替えできませんで
 
 #: src/ExternalConn.cpp
 msgid "Duplicate remote-control preference groups are not allowed."
-msgstr ""
+msgstr "同じリモート操作グループを重複して作成することはできません。"
 
 #: src/ExternalConn.cpp
 msgid "Only password-authenticated sessions may change the EC password."
-msgstr ""
+msgstr "ECパスワードを変更できるのはパスワードを認証済みのセッションだけです。"
 
 #: src/ExternalConn.cpp src/PrefsUnifiedDlg.cpp
 msgid "Could not update EC password verifier."
 msgstr "ECパスワードの検証機能を更新できませんでした。"
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "Could not apply preferences."
-msgstr "Kadは個人設定に無効されています。"
+msgstr "設定が適用できませんでした。"
 
 #: src/ExternalConn.cpp
 #, c-format
@@ -2972,18 +2950,17 @@ msgid "Could not save the amuleapi password: %s"
 msgstr "amuleapiパスワードを保存できませんでした：%s"
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "Could not update EC password verifier. The other preferences were saved."
-msgstr "パスワードが設定され、外部接続が有効になりました。"
+msgstr "ECパスワードの検証内容を更新できませんでした。それ以外の設定は保存されました。"
 
 #: src/ExternalConn.cpp
 #, c-format
 msgid "EC password changed by %s"
-msgstr ""
+msgstr "ECパスワードは %s により変更されました"
 
 #: src/ExternalConn.cpp
 msgid "One or more folders were outside the allowed remote directories and were left unchanged."
-msgstr ""
+msgstr "許可済リモートディレクトリの範囲外に１つ以上のフォルダが存在したため変更がされませんでした。"
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
 msgid "Only 99 categories are supported."
@@ -2991,25 +2968,23 @@ msgstr "カテゴリは 99 個までしかサポートされていません。"
 
 #: src/ExternalConn.cpp
 msgid "The category folder is outside the allowed remote directories."
-msgstr ""
+msgstr "カテゴリフォルダが許可済リモートディレクトリの範囲外にあります。"
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "No such category."
-msgstr "チャット・セションを閉じます。"
+msgstr "そのようなカテゴリーはありません。"
 
 #: src/ExternalConn.cpp
 msgid "Malformed category request."
-msgstr ""
+msgstr "不正なカテゴリのリクエスト形式です。"
 
 #: src/ExternalConn.cpp
 msgid "The default category cannot be deleted."
-msgstr ""
+msgstr "デフォルトのカテゴリは削除できません。"
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "Missing chat session id"
-msgstr "新しいチャットセッションの開始"
+msgstr "チャットのセッションidが見つかりません"
 
 #: src/ExternalConn.cpp
 msgid "No such chat session"
@@ -3021,28 +2996,27 @@ msgstr "メディアのメタデータ抽出が環境設定で無効になって
 
 #: src/ExternalConn.cpp src/PrefsUnifiedDlg.cpp src/SharedFileList.cpp
 msgid "Media metadata extraction is unavailable: the helper is missing or its OS restrictions failed. See the core log for details."
-msgstr ""
+msgstr "メディアのメタデータ抽出が利用できません: ヘルパーが見当たらないかOS側の制限により失敗しました。詳細はコアログを参照してください。"
 
 #: src/ExternalConn.cpp
 msgid "File is not eligible for media metadata extraction (not an audio/video file, or an incomplete download)"
-msgstr ""
+msgstr "ファイルがメディアのメタデータ抽出対象外です (音声・動画ファイルではないか、ダウンロード未完了)"
 
 #: src/ExternalConn.cpp
 msgid "Empty chat message"
-msgstr ""
+msgstr "空のチャットメッセージです"
 
 #: src/ExternalConn.cpp
 msgid "CAPTCHA challenge is no longer pending"
-msgstr ""
+msgstr "CAPTCHAの確認待ちが解消しました"
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "Unknown chat target"
-msgstr "（不明な名前）"
+msgstr "宛先が不明なチャットです"
 
 #: src/ExternalConn.cpp
 msgid "Chat unavailable: peer identity or route is not available"
-msgstr ""
+msgstr "チャットが利用できません: ピアの識別情報か経路が利用できません"
 
 #: src/ExternalConn.cpp
 msgid "Kad is disabled in preferences."
@@ -3234,6 +3208,10 @@ msgid ""
 "\n"
 "Exiting...\n"
 msgstr ""
+"空のパスワードでは接続できません。\n"
+"--set-ec-pass-stdin オプションを用いてパスワードを設定してください。\n"
+"\n"
+"終了します...\n"
 
 #: src/ExternalConnector.cpp
 msgid "Show this help text."
@@ -3249,7 +3227,7 @@ msgstr "aMuleの外接続用のポート。（デフォルト：4712）"
 
 #: src/ExternalConnector.cpp
 msgid "Read the External Connection password from the first line of stdin (hidden on a terminal)."
-msgstr ""
+msgstr "stdin の最初の行から外部接続のスワードを読み取ります (ターミナル上では表示されません)。"
 
 #: src/ExternalConnector.cpp
 msgid "Read configuration from file."
@@ -3304,7 +3282,7 @@ msgstr "%.1f%% 完了"
 #: src/FileDetailDialog.cpp src/utils/wxCas/src/wxcasframe.cpp
 #, c-format
 msgid "%.2f KiB/s"
-msgstr ""
+msgstr "%.2f KiB/秒"
 
 #: src/FileDetailDialog.cpp src/muuli_wdr.cpp src/ServerWnd.cpp
 #: src/SharedFilesCtrl.cpp
@@ -3321,27 +3299,27 @@ msgstr "ファイルの改名"
 
 #: src/ExternalCommand.cpp
 msgid "The command has no executable."
-msgstr ""
+msgstr "実行形式ではないコマンドです。"
 
 #: src/ExternalCommand.cpp
 msgid "The command template or an argument contains a NUL character."
-msgstr ""
+msgstr "コマンドテンプレートか引数にNUL文字が含まれています。"
 
 #: src/ExternalCommand.cpp
 msgid "An event value cannot select the executable."
-msgstr ""
+msgstr "実行形式ではないイベント値では選択ができません。"
 
 #: src/ExternalCommand.cpp
 msgid "An event value would be used as interpreter code, a script name, or an unsupported launcher argument."
-msgstr ""
+msgstr "イベント値はインタプリタコード、スクリプト名か、未サポートのランチャー引数として使われます。"
 
 #: src/ExternalCommand.cpp
 msgid "A command-shell argument contains a double quote, percent sign, exclamation mark, or line break."
-msgstr ""
+msgstr "コマンドシェル引数に二重引用符、パーセント記号、感嘆符か、改行が含まれています。"
 
 #: src/ExternalCommand.cpp
 msgid "cmd.exe requires a fixed builtin or an explicit .exe, .com, .bat, or .cmd target followed by separate data arguments."
-msgstr ""
+msgstr "cmd.exe では固定の組込コマンドや明示的な .exe、.com、.batか、.cmd の対象指定が必要でその後に個別データ引数を指定する必要があります。"
 
 #: src/FileLaunch.cpp
 msgid "File preview"
@@ -3350,17 +3328,17 @@ msgstr "ファイル・プレビュー"
 #: src/FileLaunch.cpp
 #, c-format
 msgid "Media-player command '%s' was not run: %s"
-msgstr ""
+msgstr "メディアプレーヤーのコマンド '%s' は実行されませんでした: %s"
 
 #: src/FileLaunch.cpp
 #, c-format
 msgid "The configured video player is unavailable inside aMule's Flatpak sandbox: %s. Programs installed on the host are not directly available here. Completed files can still open with the desktop's default application; previewing an unfinished download needs a player the sandbox can run, such as a self-contained player saved in your home folder."
-msgstr ""
+msgstr "設定済の動画プレーヤーは aMuleのFlatpakサンドボックス内では使えません: %s。 ホストにインストールされたプログラムはここでは直接利用ができません。ダウンロードが完了したファイルはデスクトップのデフォルト・アプリケーションで引き続き開けます; ダウンロード中のファイルをプレビューするにはホームフォルダに保存されたサンドボックス内で実行可能なスタンドアロン型のプレーヤーなどが必要です。"
 
 #: src/FileLaunch.cpp
 #, c-format
 msgid "The configured video player was not found: %s"
-msgstr ""
+msgstr "設定済みのビデオプレーヤーが見つかりませんでした: %s"
 
 #: src/FileLaunch.cpp
 #, c-format
@@ -3375,20 +3353,20 @@ msgstr "エラー: 部分ファイル '%s' が開けませんでした"
 #: src/FileLaunch.cpp
 #, c-format
 msgid "Cannot open '%s': the file is not present on this computer."
-msgstr ""
+msgstr "'%s’を開けません。このコンピュータ上に該当するファイルがありません。"
 
 #: src/FileLaunch.cpp
 msgid "Previewing an unfinished download needs a video player: the partly-downloaded file has no type the system can open on its own. One can be set in Preferences -> General."
-msgstr ""
+msgstr "ダウンロード未完了のファイルをプレビューするには動画プレーヤーが必要です: 部分的にしかダウンロードが完了していないファイルは、単独でシステムが開けるファイル形式ではありません。 「環境設定」->「一般」 でプレイヤーを設定できます。"
 
 #: src/FileLaunch.cpp
 #, c-format
 msgid "ERROR: Failed to open '%s' with the default application."
-msgstr ""
+msgstr "エラー: デフォルトのアプリケーションで '%s' を開けませんでした。"
 
 #: src/FilterSelectionSummary.h
 msgid "The message filter is off; its selected rules are saved."
-msgstr ""
+msgstr "メッセージフィルターがオフです; 選択済みのルールは保存されています。"
 
 #: src/FilterSelectionSummary.h
 msgid "All incoming messages outside current chats will be discarded."
@@ -3405,11 +3383,11 @@ msgstr "不明なクライアントからのメッセージは破棄されます
 #: src/FilterSelectionSummary.h
 #, c-format
 msgid "Messages containing any of these terms will be discarded (ignoring case): %s."
-msgstr ""
+msgstr "以下の用語のいずれかを含むメッセージは破棄されます (大文字・小文字を区別しません): %s。"
 
 #: src/FilterSelectionSummary.h
 msgid "No messages will be discarded by the message filter: the word list is empty."
-msgstr ""
+msgstr "メッセージフィルターによりメッセージが破棄されることはありません: 単語リストが空です。"
 
 #: src/FilterSelectionSummary.h
 msgid "No messages will be discarded by the message filter: select at least one option."
