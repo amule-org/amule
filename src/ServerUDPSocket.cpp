@@ -51,6 +51,7 @@
 #include "ServerConnect.h"
 #include "UdpObfuscationPolicy.h" // Needed for ServerUdpReceiveKeys
 #include "ServerUDPIPv6.h"        // Needed for AcceptsServerStatusReplyOverIPv6
+#include "ServerStatusReply.h"    // Needed for ApplyServerStatus
 
 // (TCP+3) UDP socket
 
@@ -76,9 +77,9 @@ CServerUDPSocket::CServerUDPSocket(amuleIPV4Address &address, const CProxyData *
 namespace
 {
 // The fields in the order of the wire, as far as @a size reaches.
-ServerUDPIPv6::ServerStatus ReadServerStatus(CMemFile &packet, unsigned size)
+ServerStatusReply::ServerStatus ReadServerStatus(CMemFile &packet, unsigned size)
 {
-	ServerUDPIPv6::ServerStatus status;
+	ServerStatusReply::ServerStatus status;
 	status.users = packet.ReadUInt32();
 	status.files = packet.ReadUInt32();
 	if (size >= 16) {
@@ -278,7 +279,7 @@ void CServerUDPSocket::ProcessPacket(CMemFile &packet, uint8 opcode, uint32 ip, 
 				currentTime - (rand() % HR2S(1))); // if we used Obfuscated ping, we still
 								   // need to reset the time properly
 
-			ServerUDPIPv6::ApplyServerStatus(
+			ServerStatusReply::ApplyServerStatus(
 				*update, ReadServerStatus(packet, size), false, ::GetTickCount64());
 
 			Notify_ServerRefresh(update);
@@ -474,7 +475,7 @@ void CServerUDPSocket::OnIPv6PacketReceived(
 		// Counters only. The IPv4 challenge, ping bookkeeping, keys, flags, the failure counter and
 		// the description request are the IPv4 answer's. The IPv4 path resets the counter at the end
 		// of ProcessPacket(), the IPv6 one never does.
-		ServerUDPIPv6::ApplyServerStatus(
+		ServerStatusReply::ApplyServerStatus(
 			*entry, ReadServerStatus(packet, size), true, ::GetTickCount64());
 		Notify_ServerRefresh(entry);
 		theApp->ShowUserCount();

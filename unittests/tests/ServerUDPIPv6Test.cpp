@@ -24,11 +24,13 @@
 #include <muleunit/test.h>
 
 #include "ServerEndpoint.h"
+#include "ServerStatusReply.h"
 #include "ServerUDPIPv6.h"
 
 #include <string>
 
 using namespace muleunit;
+using namespace ServerStatusReply;
 using namespace ServerUDPIPv6;
 
 namespace
