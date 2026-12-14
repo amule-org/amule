@@ -17,6 +17,8 @@
 set -e
 
 HERE="$(dirname "$(readlink -f "${0}")")"
+# Before the hooks: linuxdeploy-plugin-gtk fills APPIMAGE_GTK_THEME in.
+USER_GTK_THEME="${APPIMAGE_GTK_THEME:+1}"
 
 # Source plugin env hooks (linuxdeploy-plugin-gtk drops its env setup
 # in apprun-hooks/linuxdeploy-plugin-gtk.sh — GTK_PATH, GIO_MODULE_DIR,
@@ -25,6 +27,12 @@ if [ -d "${HERE}/apprun-hooks" ]; then
     for hook in "${HERE}/apprun-hooks/"*.sh; do
         [ -f "${hook}" ] && . "${hook}"
     done
+fi
+
+# linuxdeploy-plugin-gtk pins GTK_THEME to Adwaita. That hides the host theme
+# and stops wx from applying Light mode, Dark mode or a live desktop change.
+if [ -z "${USER_GTK_THEME}" ]; then
+    unset GTK_THEME
 fi
 
 # The AppImage runtime already exports APPDIR when it mounts the image, but set
