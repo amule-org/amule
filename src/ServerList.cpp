@@ -372,6 +372,11 @@ void CServerList::ServerStats()
 			Notify_ServerRefresh(ping_server);
 			theStats::AddUpOverheadServer(packet->GetPacketSize());
 			theApp->serverconnect->SendUDPPacket(packet, ping_server, true);
+#ifdef ENABLE_IPV6
+			// The IPv4 request above is the one that counts; this only asks the connected
+			// server's IPv6 for its status, with the same challenge.
+			theApp->serverconnect->PingServerOverIPv6(ping_server, challenge);
+#endif
 		} else {
 			wxFAIL;
 		}

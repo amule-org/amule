@@ -53,6 +53,9 @@
 #include "AdvertisedIPv6.h"   // Needed for AdvertisedIPv6ForPeers
 #include "ServerLoginIPv6.h"  // Needed for DecideServerLoginIPv6
 #include "ServerIPv6Update.h" // Needed for DecideServerIPv6Update
+#include "ServerUDPIPv6.h"    // Needed for ShouldPingServerOverIPv6
+#include "LibSocket.h"        // Needed for GetSocketAdvertisedIPv6
+#include "PeerAddressing.h"   // Needed for OwnIPv6ForDatagram
 #endif
 #ifdef ENABLE_NAT_TRAVERSAL
 #include "NatServerHolePunch.h"              // Needed for BuildUdpPortsLoginValue, ShouldSendKeepalive
@@ -464,6 +467,48 @@ bool CServerConnect::SendUDPPacket(
 
 	return true;
 }
+
+#ifdef ENABLE_IPV6
+CNetworkAddress CServerConnect::GetConnectedServerIPv6() const
+{
+	if (connected && connectedsocket) {
+		return connectedsocket->GetServerIPv6();
+	}
+	return CNetworkAddress::Absent();
+}
+
+void CServerConnect::PingServerOverIPv6(const CServer *server, uint32 challenge)
+{
+	if (server == nullptr || server != GetCurrentServer() || !serverudpsocket) {
+		return;
+	}
+	const CNetworkAddress serverIPv6 = GetConnectedServerIPv6();
+	const bool canPing = PeerAddressing::CanKeyEd2kUdpOnIPv6(serverIPv6);
+	ServerUDPIPv6::PingFacts facts;
+	facts.serverIPv6 = serverIPv6;
+	// The address comes from the server, so it may be a third party's: the filter that guards the IPv4
+	// one guards this too.
+	facts.serverIPv6Filtered = canPing && theApp->ipfilter->IsFiltered(serverIPv6, true);
+	facts.socketIPv6Open = serverudpsocket->BoundHost() == "[::]";
+	facts.ownIPv6 =
+		PeerAddressing::OwnIPv6ForDatagram(false, GetSocketAdvertisedIPv6(), GetSocketLocalIPv6());
+	if (!ServerUDPIPv6::ShouldPingServerOverIPv6(facts)) {
+		return;
+	}
+
+	CPacket *packet = new CPacket(OP_GLOBSERVSTATREQ, 4, OP_EDONKEYPROT);
+	packet->CopyUInt32ToDataBuffer(challenge);
+	const uint32 size = packet->GetPacketSize();
+	// The server answers from the same UDP port as for IPv4: TCP + 4.
+	const uint16 port = static_cast<uint16>(server->GetPort() + 4);
+	AddDebugLogLineN(logServerUDP,
+		CFormat(">> Sending OP__GlobServStatReq over IPv6 to %s") %
+			AddressWithPort(serverIPv6.ToWxString(), port));
+	if (serverudpsocket->SendStatusRequestIPv6(packet, serverIPv6, port, challenge)) {
+		theStats::AddUpOverheadServer(size);
+	}
+}
+#endif
 
 void CServerConnect::ConnectionFailed(CServerSocket *sender)
 {
