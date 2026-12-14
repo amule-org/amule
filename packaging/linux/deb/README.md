@@ -8,8 +8,8 @@ wx is too old on some suites, or built without `wxWebRequest`, so every
 suite gets the wx pinned in `../versions.env`. It is built as a private
 shared library in `/usr/lib/<triplet>/amule/`, and the aMule binaries find
 it through their RUNPATH. It uses the system libpng, libjpeg, zlib and
-PCRE2, so their security updates still apply. wx's own translations come
-from the distro's `wx3.2-i18n`, where the suite has it.
+PCRE2, so their security updates still apply. `amule-common` ships wx's own
+translations as `wxstd.mo`, so they never clash with a distro wx package.
 
 QUIC needs ngtcp2 1.x with its GnuTLS crypto library, which the older suites
 lack, so every suite gets the ngtcp2 pinned in `../versions.env`

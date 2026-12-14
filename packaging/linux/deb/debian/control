@@ -52,7 +52,6 @@ Package: amule-common
 Architecture: any
 Depends: ${misc:Depends},
          ${shlibs:Depends},
-Recommends: wx3.2-i18n,
 Description: common files for the aMule packages
  This package contains the files that the other aMule packages share:
  translations, GUI skins, icons, desktop integration for eMule

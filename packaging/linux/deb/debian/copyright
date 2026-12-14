@@ -47,7 +47,7 @@ License: LGPL-2.1+
 Files: wxwidgets/*
 Copyright: 1992-2025 Julian Smart, Robert Roebling, Vadim Zeitlin and other wxWidgets contributors
 License: wxWindows
-Comment: wxWidgets 3.2.12, built as a private library. Files under
+Comment: wxWidgets 3.4.0, built as a private library. Files under
  wxwidgets/3rdparty and wxwidgets/src carry their own notices; only
  Scintilla and NanoSVG below are built.
 
