@@ -350,6 +350,21 @@ SFrameNumbers FrameNumbers(const std::vector<uint8_t> &frame)
 		static_cast<uint16_t>((frame[18] << 8) | frame[19]) };
 }
 
+//! Dials the client again, before its SYN reaches us, until its connection ID is clear of the one
+//! in @a ourSyn. libutp refuses a SYN whose ID is one below a socket's on that address
+//! (utp_internal.cpp:2949), and with equal IDs one stream's send ID is the other's receive ID, so a
+//! reset for one ends the other.
+void RedialClientClearOf(SLoopback &loop, const std::vector<uint8_t> &ourSyn)
+{
+	const uint16_t ours = FrameNumbers(ourSyn).connectionId;
+	// Theirs is ours - 1, ours or ours + 1.
+	while (static_cast<uint16_t>(FrameNumbers(loop.lastClientDatagram).connectionId - ours + 1) <= 2) {
+		utp_destroy(loop.client);
+		loop.toServer.clear();
+		StartClient(loop);
+	}
+}
+
 //! Pumps until @a transport yields data; returns the bytes read into @a buffer.
 template <typename Buffer>
 uint32_t ReadUntilData(SLoopback &loop, IStreamTransport &transport, Buffer &buffer)
@@ -465,6 +480,7 @@ TEST(UtpLibraryAdapter, IncomingSynRejectsAfterTheAcceptorKeepsTheOutgoingAttemp
 	std::unique_ptr<IStreamTransport> outgoing;
 	const SUtpDialOptions options{ true, loop.nowMs };
 	ASSERT_TRUE(loop.server->Dial(kPeerIp, kPeerPort, false, nullptr, options, outgoing));
+	RedialClientClearOf(loop, sink.lastPayload);
 	const std::vector<uint8_t> incomingSyn = loop.toServer.front();
 	loop.toServer.pop_front();
 	loop.server->ProcessDatagram(incomingSyn.data(), incomingSyn.size(), kPeerIp, kPeerPort, loop.nowMs);
@@ -495,6 +511,7 @@ TEST(UtpLibraryAdapter, IncomingSynWinnerFlowsThroughVerifiedHelloAttachmentSeam
 	std::unique_ptr<IStreamTransport> outgoing;
 	const SUtpDialOptions options{ true, loop.nowMs, 91 };
 	ASSERT_TRUE(loop.server->Dial(kPeerIp, kPeerPort, false, nullptr, options, outgoing));
+	RedialClientClearOf(loop, sink.lastPayload);
 	const std::vector<uint8_t> incomingSyn = loop.toServer.front();
 	loop.toServer.pop_front();
 	loop.server->ProcessDatagram(incomingSyn.data(), incomingSyn.size(), kPeerIp, kPeerPort, loop.nowMs);
@@ -1877,10 +1894,11 @@ TEST(UtpLibraryAdapter, EachStreamToOnePeerEndsAtTheResetOfItsOwnFrame)
 		ASSERT_TRUE(loop.server->Create(sink));
 		loop.server->SetAcceptor(&acceptor);
 		StartClient(loop);
-		utp_socket *peerDial = loop.clientSocket;
 		std::unique_ptr<IStreamTransport> dial;
 		const SUtpDialOptions options{ true, loop.nowMs, 91 };
 		ASSERT_TRUE(loop.server->Dial(kPeerIp, kPeerPort, false, nullptr, options, dial));
+		RedialClientClearOf(loop, sink.lastPayload);
+		utp_socket *peerDial = loop.clientSocket;
 		Pump(loop);
 		std::unique_ptr<IStreamTransport> kept = std::move(acceptor.accepted);
 		ASSERT_TRUE(kept != nullptr);
