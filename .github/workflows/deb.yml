@@ -96,8 +96,11 @@ jobs:
 
   publish:
     needs: deb
-    # An old tag may not build on every suite: publish the ones that did.
-    if: ${{ !cancelled() && (needs.deb.result == 'success' || inputs.tag) }}
+    # A nightly or an old tag publishes the suites that built: one arch can
+    # wait days for its archive. A re-run of the failed jobs adds the rest.
+    if: >-
+      ${{ !cancelled() && (needs.deb.result == 'success' ||
+      (needs.deb.result == 'failure' && github.event_name != 'release')) }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
