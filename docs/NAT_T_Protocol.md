@@ -946,15 +946,15 @@ announce condition (NAT traversal built, UDP on); without it, or without
   10 minutes (`NatCallback::ForeignCallbackRequests`). When we can take a callback
   (`CanDoCallback()`: a HighID, or an open Kad), `TryToContact()` sends it too, once no Kad buddy
   route is left (`NextSourceRoute()`);
-- requester, answer: the server's `0xA7` (`OP_NAT_CALLBACKREQUESTED_UDP`) is accepted only from
-  that server's IP, decrypted with its key, exactly 27 bytes (`<target_ip 4><target_udp_port
-  2><target_id 4><crypt 1><hash 16>`), for a pending target, and with the hash source exchange
-  gave us for the source when it did. Only the first copy is used; the server resends it at +1.2
-  s and +3 s. The target endpoint is a foreign server's word, so it is checked against the LAN,
-  IP-filter and ban policies first: a target that fails them gets no punch and no dial, and its
-  request expires unanswered. The requester punches (on the [schedule
-  above](#punch-schedule-and-port-sweep)) and dials, as on the server punch: the preferred
-  transport first, the other one as the fallback, keyed with the target's hash and crypt options;
+- requester, answer: the server's `0xA7` (`OP_NAT_CALLBACKREQUESTED_UDP`) is accepted only from that
+  server's IP, decrypted with its key, exactly 27 bytes (`<target_ip 4><target_udp_port 2><target_id
+  4><crypt 1><hash 16>`) with a target UDP port other than 0, for a pending target, and with the
+  hash source exchange gave us for the source when it did. Only the first copy is used; the server
+  resends it at +1.2 s and +3 s. The target endpoint is a foreign server's word, so it is checked
+  against the LAN, IP-filter and ban policies first: a target that fails them gets no punch and no
+  dial, and its request expires unanswered. The requester punches (on the [schedule
+  above](#punch-schedule-and-port-sweep)) and dials, as on the server punch: the preferred transport
+  first, the other one as the fallback, keyed with the target's hash and crypt options;
 - target: on a `0x100000` server, a `0x37` (`OP_NAT_CALLBACKREQUESTED`) with requester ID 0, or a
   `0xA7` with requester ID 0 when we sent an `0xA6` ourselves less than 20 s before, comes from a
   client logged in elsewhere. No `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) follows it: the target punches

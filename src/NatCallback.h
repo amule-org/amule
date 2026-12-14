@@ -653,7 +653,7 @@ struct ForeignCallbackAnswer
 
 // The server's 0xA7 answer is a forward with its obfuscation part: <target_ip 4><target_udp_port 2>
 // <target_id 4><crypt 1><hash 16>. It always carries the hash, so any other length is not an answer
-// to our request.
+// to our request. Nor is one with target UDP port 0, which names nothing to punch or dial.
 inline std::optional<ForeignCallbackAnswer> ParseForeignCallbackAnswer(
 	const std::uint8_t *data, std::size_t size)
 {
@@ -661,6 +661,9 @@ inline std::optional<ForeignCallbackAnswer> ParseForeignCallbackAnswer(
 		return std::nullopt;
 	}
 	const NatCallback::ForwardedCallback forward = NatCallback::ParseForwardedCallback(data, size);
+	if (forward.seenUdpPort == 0) {
+		return std::nullopt;
+	}
 	return ForeignCallbackAnswer{ forward.seenIp,
 		forward.seenUdpPort,
 		forward.requesterId,
