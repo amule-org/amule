@@ -29,6 +29,7 @@
 
 #include "ServerList.h" // Interface declarations.
 #include "ServerListSources.h"
+#include "ServerEndpoint.h" // Needed for ServerEndpoint::Matches
 #include "ServerKeyRecovery.h"
 
 #include <protocol/Protocols.h>
@@ -362,6 +363,9 @@ void CServerList::ServerStats()
 						ping_server->GetListName());
 			}
 
+			// A pending crypt-ping means the obfuscated branch ran ~20 s ago in this round
+			// and already sent the IPv6 request; a second one would replace its challenge.
+			const bool cryptRoundAlreadyAskedIPv6 = ping_server->GetCryptPingReplyPending();
 			ping_server->SetCryptPingReplyPending(false);
 
 			CPacket *packet = new CPacket(OP_GLOBSERVSTATREQ, 4, OP_EDONKEYPROT);
@@ -382,7 +386,9 @@ void CServerList::ServerStats()
 #ifdef ENABLE_IPV6
 			// The IPv4 request above is the one that counts; this only asks the connected
 			// server's IPv6 for its status, with the same challenge.
-			theApp->serverconnect->PingServerOverIPv6(ping_server, challenge);
+			if (!cryptRoundAlreadyAskedIPv6) {
+				theApp->serverconnect->PingServerOverIPv6(ping_server, challenge);
+			}
 #endif
 		} else {
 			wxFAIL;
@@ -652,6 +658,16 @@ CServer *CServerList::GetServerByAddress(const wxString &address, uint16 port) c
 		CServer *const s = *it;
 		if (port == s->GetPort() && s->GetAddress() == address) {
 			return s;
+		}
+	}
+	return NULL;
+}
+
+CServer *CServerList::GetServerMatching(const CServer &connected) const
+{
+	for (CInternalList::const_iterator it = m_servers.begin(); it != m_servers.end(); ++it) {
+		if (ServerEndpoint::Matches(**it, connected)) {
+			return *it;
 		}
 	}
 	return NULL;

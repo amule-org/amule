@@ -90,6 +90,44 @@ inline bool AcceptsServerStatusReplyOverIPv6(const StatusReplyFacts &facts)
 	       facts.source == facts.announcedIPv6 && facts.serverUdpPort != 0 &&
 	       facts.sourcePort == facts.serverUdpPort;
 }
+
+// What an OP_GLOBSERVSTATRES carries, read after the challenge.
+struct ServerStatus
+{
+	std::uint32_t users = 0;
+	std::uint32_t files = 0;
+	std::uint32_t maxUsers = 0;
+	std::uint32_t softFiles = 0;
+	std::uint32_t hardFiles = 0;
+	std::uint32_t udpFlags = 0;
+	std::uint32_t lowIDUsers = 0;
+	std::uint32_t udpKey = 0;
+	std::uint16_t tcpObfuscationPort = 0;
+	std::uint16_t udpObfuscationPort = 0;
+};
+
+// What an answer sets, shared by the IPv4 and the IPv6 answer; the key of an IPv6 answer is the
+// /64's, so it never lands on the IPv4 fields. An IPv6 answer only updates the counters and the
+// ping. @a nowMs is the clock, injected so a test can fix it.
+template <class Server>
+void ApplyServerStatus(Server &server, const ServerStatus &status, bool overIPv6, std::uint64_t nowMs)
+{
+	// SetPing takes uint32 as parameter, enough for the ping
+	server.SetPing(nowMs - server.GetLastPinged());
+	server.SetUserCount(status.users);
+	server.SetFileCount(status.files);
+	server.SetMaxUsers(status.maxUsers);
+	server.SetSoftFiles(status.softFiles);
+	server.SetHardFiles(status.hardFiles);
+	server.SetLowIDUsers(status.lowIDUsers);
+	if (!overIPv6) {
+		server.SetUDPFlags(status.udpFlags);
+		server.SetUDPStatusKnown();
+		server.SetServerKeyUDP(status.udpKey);
+		server.SetObfuscationPortTCP(status.tcpObfuscationPort);
+		server.SetObfuscationPortUDP(status.udpObfuscationPort);
+	}
+}
 } // namespace ServerUDPIPv6
 
 #endif // AMULE_SERVER_UDP_IPV6_H

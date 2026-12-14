@@ -41,6 +41,7 @@
 #include "Server.h"          // Needed for CServer
 #include "amule.h"           // Needed for theApp
 #include "ServerList.h"      // Needed for CServerList
+#include "ServerEndpoint.h"  // Needed for ServerEndpoint::Matches
 #include "Preferences.h"     // Needed for CPreferences
 #include "Statistics.h"      // Needed for theStats
 #include "Logger.h"
@@ -479,7 +480,7 @@ CNetworkAddress CServerConnect::GetConnectedServerIPv6() const
 
 void CServerConnect::PingServerOverIPv6(const CServer *server, uint32 challenge)
 {
-	if (server == nullptr || server != GetCurrentServer() || !serverudpsocket) {
+	if (server == nullptr || !IsCurrentServer(server) || !serverudpsocket) {
 		return;
 	}
 	const CNetworkAddress serverIPv6 = GetConnectedServerIPv6();
@@ -778,11 +779,7 @@ bool CServerConnect::IsCurrentServer(const CServer *server)
 {
 	// The connection holds a copy of the list entry, so compare addresses, not pointers.
 	const CServer *current = GetCurrentServer();
-	if (current == nullptr || server->GetPort() != current->GetPort()) {
-		return false;
-	}
-	return server->HasDynIP() ? server->GetDynIP() == current->GetDynIP()
-				  : server->GetIP() == current->GetIP();
+	return current != nullptr && ServerEndpoint::Matches(*server, *current);
 }
 
 #ifdef ENABLE_IPV6

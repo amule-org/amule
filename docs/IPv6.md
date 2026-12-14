@@ -45,8 +45,7 @@ counter or description, which stay with the IPv4 exchange. A receive error witho
 is ignored. Searches, source requests and every other server stay on IPv4. This needs no NAT-T. It
 is not sent for an address the server IP filter refuses or without a usable IPv6 of our own; with
 a proxy the datagram is discarded on the way out (`CMuleUDPSocket::SendTo`), so it does not leave.
-One
-datagram also goes to a server over IPv6: when the server announces that it takes the NAT-T
+One datagram also goes to a server over IPv6: when the server announces that it takes the NAT-T
 keepalive over IPv6, and its own IPv6 address, a LowID client in a build with IPv6, QUIC and NAT-T
 also sends its proof keepalive there from the client UDP socket, so the server can pass our IPv6
 UDP endpoint to peers.

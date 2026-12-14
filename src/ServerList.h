@@ -54,6 +54,8 @@ public:
 	CServer *GetNextServer(bool bOnlyObfuscated = false);
 	size_t GetServerCount() { return m_servers.size(); }
 	CServer *GetServerByAddress(const wxString &address, uint16 port) const;
+	// The list entry the connection's copy @a connected stands for (ServerEndpoint::Matches).
+	CServer *GetServerMatching(const CServer &connected) const;
 	CServer *GetServerByIP(uint32 nIP) const;
 	CServer *GetServerByIPTCP(uint32 nIP, uint16 nPort) const;
 	CServer *GetServerByIPUDP(uint32 nIP, uint16 nUDPPort, bool bObfuscationPorts = true) const;

@@ -73,27 +73,12 @@ CServerUDPSocket::CServerUDPSocket(amuleIPV4Address &address, const CProxyData *
 	Open();
 }
 
-// What an OP_GLOBSERVSTATRES carries, read after the challenge.
 namespace
 {
-struct ServerStatus
-{
-	uint32 users = 0;
-	uint32 files = 0;
-	uint32 maxUsers = 0;
-	uint32 softFiles = 0;
-	uint32 hardFiles = 0;
-	uint32 udpFlags = 0;
-	uint32 lowIDUsers = 0;
-	uint32 udpKey = 0;
-	uint16 tcpObfuscationPort = 0;
-	uint16 udpObfuscationPort = 0;
-};
-
 // The fields in the order of the wire, as far as @a size reaches.
-ServerStatus ReadServerStatus(CMemFile &packet, unsigned size)
+ServerUDPIPv6::ServerStatus ReadServerStatus(CMemFile &packet, unsigned size)
 {
-	ServerStatus status;
+	ServerUDPIPv6::ServerStatus status;
 	status.users = packet.ReadUInt32();
 	status.files = packet.ReadUInt32();
 	if (size >= 16) {
@@ -115,27 +100,6 @@ ServerStatus ReadServerStatus(CMemFile &packet, unsigned size)
 		}
 	}
 	return status;
-}
-
-// What an answer sets. An IPv6 answer only updates the counters: the key in it is the /64's, not
-// the IPv4 one our send path uses, so it must never land on the server's IPv4 fields.
-void ApplyServerStatus(CServer *update, const ServerStatus &status, bool overIPv6)
-{
-	// SetPing takes uint32 as parameter, enough for the ping
-	update->SetPing(::GetTickCount64() - update->GetLastPinged());
-	update->SetUserCount(status.users);
-	update->SetFileCount(status.files);
-	update->SetMaxUsers(status.maxUsers);
-	update->SetSoftFiles(status.softFiles);
-	update->SetHardFiles(status.hardFiles);
-	update->SetLowIDUsers(status.lowIDUsers);
-	if (!overIPv6) {
-		update->SetUDPFlags(status.udpFlags);
-		update->SetUDPStatusKnown();
-		update->SetServerKeyUDP(status.udpKey);
-		update->SetObfuscationPortTCP(status.tcpObfuscationPort);
-		update->SetObfuscationPortUDP(status.udpObfuscationPort);
-	}
 }
 } // namespace
 
@@ -314,7 +278,8 @@ void CServerUDPSocket::ProcessPacket(CMemFile &packet, uint8 opcode, uint32 ip, 
 				currentTime - (rand() % HR2S(1))); // if we used Obfuscated ping, we still
 								   // need to reset the time properly
 
-			ApplyServerStatus(update, ReadServerStatus(packet, size), false);
+			ServerUDPIPv6::ApplyServerStatus(
+				*update, ReadServerStatus(packet, size), false, ::GetTickCount64());
 
 			Notify_ServerRefresh(update);
 
@@ -481,6 +446,15 @@ void CServerUDPSocket::OnIPv6PacketReceived(
 		return;
 	}
 
+	// The connection holds a copy of the list entry; the status goes to the entry itself, which
+	// the GUI, EC and the ping bookkeeping read. Same rule as IsCurrentServer().
+	CServer *entry = theApp->serverlist->GetServerMatching(*server);
+	if (entry == nullptr) {
+		AddDebugLogLineN(logServerUDP,
+			"Ignoring IPv6 status reply: the connected server is no longer in the list");
+		return;
+	}
+
 	CMemFile packet(buffer + 2, length - 2);
 	const unsigned size = packet.GetLength();
 	theStats::AddDownOverheadOther(size);
@@ -500,8 +474,9 @@ void CServerUDPSocket::OnIPv6PacketReceived(
 		// Counters only. The IPv4 challenge, ping bookkeeping, keys, flags, the failure counter and
 		// the description request are the IPv4 answer's. The IPv4 path resets the counter at the end
 		// of ProcessPacket(), the IPv6 one never does.
-		ApplyServerStatus(server, ReadServerStatus(packet, size), true);
-		Notify_ServerRefresh(server);
+		ServerUDPIPv6::ApplyServerStatus(
+			*entry, ReadServerStatus(packet, size), true, ::GetTickCount64());
+		Notify_ServerRefresh(entry);
 		theApp->ShowUserCount();
 	} catch (const wxString &error) {
 		AddDebugLogLineN(logServerUDP, "Error while processing incoming IPv6 UDP Packet: " + error);
