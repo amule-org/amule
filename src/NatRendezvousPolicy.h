@@ -12,6 +12,7 @@
 #ifndef NATRENDEZVOUSPOLICY_H
 #define NATRENDEZVOUSPOLICY_H
 
+#include "NatPunch.h" // Needed for VouchedPeer
 #include "PeerAddressing.h"
 
 #include <algorithm>
@@ -251,8 +252,14 @@ struct SKadRendezvousTarget
 	std::uint8_t sharedTransports = 0;
 	// The direct request goes out obfuscated, keyed with the target's hash.
 	bool obfuscate = false;
-	// The target's crypt options: whether our punches to it are obfuscated (ClientCryptHash()).
+	// The target's crypt options: whether our punches and our dial to it are obfuscated
+	// (ClientCryptHash()), and whether a target that requires obfuscation takes the dial.
 	std::uint8_t cryptOptions = 0;
+
+#ifdef ENABLE_NAT_TRAVERSAL
+	//! The target as its record names it, for the punches and the dial alike.
+	NatPunch::VouchedPeer Peer() const { return NatPunch::VouchedPeer{ hash, cryptOptions }; }
+#endif
 
 	std::uint64_t SendIntervalMs() const
 	{

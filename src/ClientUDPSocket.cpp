@@ -1985,7 +1985,7 @@ bool CClientUDPSocket::StartKadRendezvous(const NatRendezvous::SKadRendezvousTar
 		}
 		ExpectNatTPeer(former.ip, former.port, &target.hash);
 	}
-	const NatPunch::VouchedPeer peer{ target.hash, target.cryptOptions };
+	const NatPunch::VouchedPeer peer = target.Peer();
 	StartPunchSchedule(peerIP,
 		target.udpPort,
 		now,
@@ -2076,11 +2076,7 @@ void CClientUDPSocket::TickKadRendezvous(uint64 now)
 			AddDebugLogLineN(logClientUDP,
 				"No punch from the source yet: dialling " +
 					Uint32_16toStringIP_Port(target.ip, target.udpPort));
-			DialRendezvousPeer(target.ip,
-				target.tcpPort,
-				target.udpPort,
-				NatPunch::VouchedPeer{ target.hash, std::nullopt },
-				true);
+			DialKadRendezvousTarget(target, target.ip, target.udpPort);
 			if (target.direct) {
 				++m_directRequestedStats.fallbackDials;
 			} else {
@@ -2189,7 +2185,7 @@ void CClientUDPSocket::HandleEndpointHint(uint32 ip, uint16 port, const uint8_t 
 		target->udpPort,
 		now,
 		NatPunch::RendezvousPath::KadRequester,
-		NatPunch::VouchedPeer{ target->hash, target->cryptOptions },
+		target->Peer(),
 		formerPorts,
 		inheritedSweep);
 }
@@ -2277,7 +2273,7 @@ bool CClientUDPSocket::DialRendezvousPeer(
 	CUpDownClient *client = new CUpDownClient(tcpPort, HybridIDOfIPv4(ip), 0, 0, nullptr, false, false);
 	// An all-zero hash (a dial with no 0x61 in hand) is not a real one: skip it rather than running
 	// the hash-list/chat-adoption machinery in SetUserHash() for nothing. The crypt options come from
-	// a 30-byte 0x61.
+	// a 30-byte 0x61, a NAT callback answer or the Kad source's record.
 	if (peer.userHash != NatPunch::Hash{}) {
 		SetVouchedIdentity(*client, peer.userHash, peer.cryptOptions);
 	}
@@ -2335,6 +2331,12 @@ bool CClientUDPSocket::DialRendezvousPeerIPv6(
 	return started;
 }
 #endif
+
+bool CClientUDPSocket::DialKadRendezvousTarget(
+	const NatRendezvous::SKadRendezvousTarget &target, uint32 ip, uint16 udpPort)
+{
+	return DialRendezvousPeer(ip, target.tcpPort, udpPort, target.Peer(), true);
+}
 
 bool CClientUDPSocket::IsNatCallbackCoolingDown(const NatCallback::CallbackFailureKey &key)
 {
@@ -2794,11 +2796,7 @@ void CClientUDPSocket::HandleHolePunch(uint32 host, uint16 port)
 		AddDebugLogLineN(logClientUDP,
 			"OP_HOLEPUNCH from " + Uint32_16toStringIP_Port(host, port) +
 				" answers our rendezvous; dialling");
-		DialRendezvousPeer(host,
-			target->tcpPort,
-			port,
-			NatPunch::VouchedPeer{ target->hash, std::nullopt },
-			true);
+		DialKadRendezvousTarget(*target, host, port);
 		return;
 	}
 	CServerConnect *connect = theApp->serverconnect;

@@ -611,6 +611,7 @@ add_executable (NatRendezvousPolicyTest
 	${CMAKE_SOURCE_DIR}/src/NetworkAddress.cpp
 )
 add_test (NAME NatRendezvousPolicyTest COMMAND NatRendezvousPolicyTest)
+target_compile_definitions (NatRendezvousPolicyTest PRIVATE ENABLE_NAT_TRAVERSAL)
 target_include_directories (NatRendezvousPolicyTest PRIVATE
 	${CMAKE_BINARY_DIR}
 	${CMAKE_SOURCE_DIR}/src

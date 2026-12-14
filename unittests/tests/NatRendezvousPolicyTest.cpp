@@ -589,6 +589,20 @@ const Action *FallbackDial(const std::vector<Action> &actions)
 }
 } // namespace
 
+// A dial with no crypt options would go plain, so a target that requires obfuscation never takes uTP.
+TEST(NatRendezvousPolicy, ATargetNamesItsCryptOptionsForTheDialAsForThePunches)
+{
+	NatRendezvous::SKadRendezvousTarget target{ kTargetIP, kTargetPort, HashOf(0x31), 0x0B71000C, 5000 };
+	target.cryptOptions = 0x07;
+	const NatPunch::VouchedPeer peer = target.Peer();
+	ASSERT_TRUE(peer.userHash == target.hash);
+	ASSERT_TRUE(peer.cryptOptions == std::optional<std::uint8_t>(0x07));
+	ASSERT_TRUE(peer.CryptHash() == std::optional<NatPunch::Hash>(target.hash));
+
+	target.cryptOptions = 0;
+	ASSERT_FALSE(target.Peer().CryptHash().has_value());
+}
+
 // Only the buddy we asked, naming the buddy ID we sent, the target and the file, moves the endpoint;
 // the old one stays punched (ModderMule/emule-qt#281).
 TEST(NatRendezvousPolicy, AHintFromTheTargetsBuddyMovesTheEndpointWeDial)
