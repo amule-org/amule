@@ -21,7 +21,6 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSIONS_ENV = ROOT / "packaging/linux/versions.env"
 FLATPAK_TEMPLATE = ROOT / "packaging/linux/flatpak/org.amule.aMule.yaml.in"
 FLATHUB_MANIFEST = ROOT / "packaging/flathub/org.amule.aMule.yaml"
-WORKFLOWS = ROOT / ".github/workflows"
 
 DOTTED = r"(\d+(?:\.\d+)+)"
 
@@ -45,7 +44,7 @@ PINS = {
     "BOOST": github("boostorg/boost", "boost-" + DOTTED),
     "LIBMAXMINDDB": github("maxmind/libmaxminddb", DOTTED),
     "NGTCP2_LATEST": github("ngtcp2/ngtcp2", "v" + DOTTED),
-    "GMP": listing("https://gmplib.org/download/gmp/", r"gmp-" + DOTTED + r"\.tar\.xz"),
+    "GMP": listing("https://ftp.gnu.org/gnu/gmp/", r"gmp-" + DOTTED + r"\.tar\.xz"),
     "NETTLE": listing("https://ftp.gnu.org/gnu/nettle/", r"nettle-" + DOTTED + r"\.tar\.gz"),
     "LIBTASN1": listing("https://ftp.gnu.org/gnu/libtasn1/", r"libtasn1-" + DOTTED + r"\.tar\.gz"),
     "GNUTLS": ("tags", "https://gitlab.com/gnutls/gnutls.git", DOTTED,
@@ -64,9 +63,9 @@ HOMEBREW = "https://formulae.brew.sh/api/formula/{}.json"
 MSYS2 = "https://packages.msys2.org/api/search?query={}&qtype=pkg"
 
 # versions.env prefix -> Homebrew formula and MSYS2 package; None where that platform
-# builds the library itself or does not use it. MSYS2 names wx by series, see check_platforms.
+# builds the library itself or does not use it. Windows builds wx from the Linux pin.
 PLATFORM_PACKAGES = {
-    "WX": ("wxwidgets", "wxwidgets"),
+    "WX": ("wxwidgets", None),
     "BOOST": ("boost", "boost"),
     "CRYPTOPP": ("cryptopp", "crypto++"),
     "LIBUPNP": ("libupnp", None),
@@ -234,23 +233,15 @@ def msys2_versions(fetch_json, query):
     return {p["name"].removeprefix("mingw-w64-"): re.sub(r"-\d+$", "", p["version"]) for p in found}
 
 
-def check_platforms(pins, workflows_text, fetch_json):
+def check_platforms(pins, fetch_json):
     """Return ([(name, pinned, Homebrew, MSYS2)], [error]); a missing version is "-"."""
     rows, errors = [], []
-    wx_series = re.findall(r"wxwidgets(\d+\.\d+)-msw", workflows_text)
     for name, (formula, package) in PLATFORM_PACKAGES.items():
         brew = msys2 = "-"
         try:
             if formula:
                 brew = fetch_json(HOMEBREW.format(formula))["versions"]["stable"]
-            if package and name == "WX":
-                found = msys2_versions(fetch_json, package)
-                used = max(wx_series, key=version_key)
-                msys2 = found[f"wxwidgets{used}"]
-                series, newest = max(found.items(), key=lambda item: version_key(item[1]))
-                if version_key(newest) > version_key(msys2):
-                    msys2 += f" ({newest} in {series})"
-            elif package:
+            if package:
                 msys2 = msys2_versions(fetch_json, package)[package]
         except FETCH_ERRORS as error:
             errors.append(f"{name} on Homebrew or MSYS2: {error!r}")
@@ -306,11 +297,10 @@ def main():
         print(f"::error::{error}")
         return 1
     drift = flathub_drift(env_text, template_text, FLATHUB_MANIFEST.read_text(encoding="utf-8"))
-    workflows = "".join(path.read_text(encoding="utf-8") for path in sorted(WORKFLOWS.glob("*.yml")))
     newer, errors = check(pins, fetch)
     base_newer, ended, base_errors = check_bases(
         expand_env(env_text), fetch_json, datetime.date.today().isoformat())
-    platforms, platform_errors = check_platforms(pins, workflows, fetch_json)
+    platforms, platform_errors = check_platforms(pins, fetch_json)
     errors += base_errors + platform_errors
     report(len(pins) + 2, newer + base_newer, ended, platforms, drift, errors)
     return 1 if errors or drift else 0

@@ -163,23 +163,18 @@ def platform_fetch(url):
     if url.startswith("https://formulae.brew.sh/"):
         return {"versions": {"stable": {"wxwidgets": "3.4.0"}.get(url.split("/")[-1][:-5], "1.0")}}
     query = url.split("query=")[1].split("&")[0]
-    if query == "wxwidgets":
-        return {"results": {"exact": {}, "other": [
-            {"name": "mingw-w64-wxwidgets3.3", "version": "3.3.4-1"},
-            {"name": "mingw-w64-wxwidgets3.4", "version": "3.4.0-1"},
-        ]}}
     return {"results": {"exact": {"name": f"mingw-w64-{query}", "version": "1.0-2"}, "other": []}}
 
 
 class CheckPlatformsTest(unittest.TestCase):
-    def test_reports_the_installed_wx_series_and_a_newer_one(self):
+    def test_reports_each_platform(self):
         pins = {name: "1.0" for name in pins_check.PLATFORM_PACKAGES} | {"WX": "3.4.0"}
-        rows, errors = pins_check.check_platforms(
-            pins, "pkgs: mingw-w64-clang-x86_64-wxwidgets3.3-msw", platform_fetch)
+        rows, errors = pins_check.check_platforms(pins, platform_fetch)
         self.assertEqual(errors, [])
         rows = {row[0]: row for row in rows}
-        self.assertEqual(rows["WX"], ("WX", "3.4.0", "3.4.0", "3.3.4 (3.4.0 in wxwidgets3.4)"))
-        self.assertTrue(pins_check.differs(rows["WX"]))
+        # Windows builds wx from the Linux pin, so MSYS2's wx is not looked up.
+        self.assertEqual(rows["WX"], ("WX", "3.4.0", "3.4.0", "-"))
+        self.assertFalse(pins_check.differs(rows["WX"]))
         self.assertEqual(rows["LIBUPNP"], ("LIBUPNP", "1.0", "1.0", "-"))
         self.assertFalse(pins_check.differs(rows["BOOST"]))
 
@@ -188,7 +183,7 @@ class CheckPlatformsTest(unittest.TestCase):
             raise OSError("offline")
 
         pins = {name: "1.0" for name in pins_check.PLATFORM_PACKAGES}
-        rows, errors = pins_check.check_platforms(pins, "wxwidgets3.3-msw", fetch)
+        rows, errors = pins_check.check_platforms(pins, fetch)
         self.assertEqual(len(rows), len(pins_check.PLATFORM_PACKAGES))
         self.assertEqual(len(errors), len(pins_check.PLATFORM_PACKAGES))
 

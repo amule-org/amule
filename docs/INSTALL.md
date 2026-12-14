@@ -108,8 +108,8 @@ CI and the release packages use these two. Their packages start with
 
 Do not use MSYS2's `wxwidgets3.4-msw`: it is a UTF-8-only build of
 wxWidgets, and aMule stops at startup with "This program requires UTF-8
-locale to run". Use `wxwidgets3.3-msw` while MSYS2 still has it, or build
-wxWidgets with `packaging/windows/build-wx.sh` and unpack the result into
+locale to run". MSYS2 no longer has `wxwidgets3.3-msw`. Build wxWidgets
+with `packaging/windows/build-wx.sh` and unpack the result into
 `$MINGW_PREFIX`, as CI does. wxWidgets 3.3 or later is needed for the
 system light and dark appearance.
 
