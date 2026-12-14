@@ -165,6 +165,10 @@ const rowParams = (s) => {
     minAvail: s.min_source_count > 0 ? s.min_source_count : null,
     minSize: mn ? String(mn.n) : null, minUnit: mn ? mn.unit : "MiB",
     maxSize: mx ? String(mx.n) : null, maxUnit: mx ? mx.unit : "MiB",
+    // Null on a daemon that records no form or has no media filters.
+    minBitrate: s.min_bitrate_kilobits_per_second > 0 ? s.min_bitrate_kilobits_per_second : null,
+    minDuration: s.min_duration_seconds > 0 ? s.min_duration_seconds : null,
+    codec: s.codec || "", title: s.title || "", album: s.album || "", artist: s.artist || "",
   };
 };
 

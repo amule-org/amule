@@ -16,6 +16,9 @@ import { t, tn, terr } from "../i18n.js";
 
 // The file_type tokens the API rows report and accept as a filter; amuleapi
 // maps them to the ed2k terms. "" = any type.
+// The POST /search fields that filter on media metadata. A daemon that does not
+// support them answers 503 ec_unsupported to any request that sets one.
+const MEDIA_KEYS = ["min_bitrate_kilobits_per_second", "min_duration_seconds", "codec", "title", "album", "artist"];
 const FILE_TYPES = ["", "audio", "video", "picture", "text", "program", "archive", "disc_image"];
 // A tab is as wide as its label, so a long query gets cut; the full string
 // stays in the tab's title attribute.
@@ -31,6 +34,12 @@ export default function Search({ isGuest }) {
   const [minUnit, setMinUnit] = useState("MiB");
   const [maxSize, setMaxSize] = useState("");
   const [maxUnit, setMaxUnit] = useState("MiB");
+  const [minBitrate, setMinBitrate] = useState("");
+  const [minDuration, setMinDuration] = useState("");
+  const [codec, setCodec] = useState("");
+  const [title, setTitle] = useState("");
+  const [album, setAlbum] = useState("");
+  const [artist, setArtist] = useState("");
   const [categories, setCategories] = useState([]);
   const status = useStore("status");
   const supportsAll = status?.search_all_supported === true;
@@ -54,6 +63,12 @@ export default function Search({ isGuest }) {
     setMinUnit(p.minUnit || "MiB");
     setMaxSize(p.maxSize != null ? String(p.maxSize) : "");
     setMaxUnit(p.maxUnit || "MiB");
+    setMinBitrate(p.minBitrate != null ? String(p.minBitrate) : "");
+    setMinDuration(p.minDuration != null ? String(p.minDuration) : "");
+    setCodec(p.codec || "");
+    setTitle(p.title || "");
+    setAlbum(p.album || "");
+    setArtist(p.artist || "");
   };
 
   useEffect(() => {
@@ -81,15 +96,26 @@ export default function Search({ isGuest }) {
     const mn = sizeBytes(minSize, minUnit), mx = sizeBytes(maxSize, maxUnit);
     if (mn) body.min_size_bytes = mn;
     if (mx) body.max_size_bytes = mx;
+    // Media filters go out only when set, like the others.
+    if (Number(minBitrate) > 0) body.min_bitrate_kilobits_per_second = Math.round(Number(minBitrate));
+    if (Number(minDuration) > 0) body.min_duration_seconds = Math.round(Number(minDuration));
+    for (const [key, value] of Object.entries({ codec, title, album, artist })) {
+      if (value.trim()) body[key] = value.trim();
+    }
+    const media = Object.keys(body).some((k) => MEDIA_KEYS.includes(k));
     try {
       // Every start opens its own tab; the query stays in the box so refining
       // and re-running is one edit. The raw form state rides along for the
       // tab's arrow icon.
       await searches.start(body, null, {
         query: q, type, fileType, ext, minAvail, minSize, minUnit, maxSize, maxUnit,
+        minBitrate, minDuration, codec, title, album, artist,
       });
       toast(t("search_toast_search_started"), "success");
-    } catch (err) { toast(terr(err) || t("search_error"), "error"); }
+    } catch (err) {
+      const refused = media && err && err.code === "ec_unsupported";
+      toast(refused ? t("search_media_unsupported") : terr(err) || t("search_error"), "error");
+    }
   };
 
   const unitSelect = (value, onChange) => html`
@@ -137,7 +163,14 @@ export default function Search({ isGuest }) {
           <input class="input" name="search_max_size" type="number" min="0" value=${maxSize} onInput=${(e) => setMaxSize(e.target.value)} />
           ${unitSelect(maxUnit, (e) => setMaxUnit(e.target.value))}
         </div>`)}
+        ${field(t("search_min_bitrate"), html`<input class="input" name="search_min_bitrate" type="number" min="0" max="1000000" step="1" placeholder="0" value=${minBitrate} onInput=${(e) => setMinBitrate(e.target.value)} />`)}
+        ${field(t("search_min_duration"), html`<input class="input" name="search_min_duration" type="number" min="0" max="86400" step="1" placeholder="0" value=${minDuration} onInput=${(e) => setMinDuration(e.target.value)} />`)}
+        ${field(t("downloads_detail_media_codec"), html`<input class="input" name="search_codec" type="text" value=${codec} onInput=${(e) => setCodec(e.target.value)} />`)}
+        ${field(t("search_media_title"), html`<input class="input" name="search_media_title" type="text" value=${title} onInput=${(e) => setTitle(e.target.value)} />`)}
+        ${field(t("downloads_detail_media_album"), html`<input class="input" name="search_album" type="text" value=${album} onInput=${(e) => setAlbum(e.target.value)} />`)}
+        ${field(t("downloads_detail_media_artist"), html`<input class="input" name="search_artist" type="text" value=${artist} onInput=${(e) => setArtist(e.target.value)} />`)}
       </div>
+      <p class="hint">${t("search_media_hint")}</p>
       <div class="toolbar">
         <button class="btn btn-primary admin-only" type="submit">${t("search_search")}</button>
       </div>
