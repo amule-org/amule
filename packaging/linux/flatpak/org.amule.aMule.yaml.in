@@ -181,7 +181,7 @@ modules:
         sha256: ${LIBGD_SHA256}
 
   # libayatana-appindicator stack — needed for the StatusNotifierItem
-  # tray-icon backend in MuleTrayIcon. GNOME Platform 49 doesn't ship
+  # tray-icon backend in MuleTrayIcon. The GNOME Platform doesn't ship
   # any of these. When this stack is missing, the tray icon falls back
   # to the legacy GtkStatusIcon path which most modern desktops drop.
   # Order matters: intltool → libdbusmenu → libayatana-appindicator.
@@ -222,7 +222,7 @@ modules:
       - --disable-gtk-doc
     # libdbusmenu's makefiles inject -Werror unconditionally and the
     # sources use GObject macros (G_TYPE_INSTANCE_GET_PRIVATE etc.)
-    # that newer glib in GNOME 49 has deprecated. flatpak-builder's
+    # that newer glib has deprecated. flatpak-builder's
     # `cflags:` would be added before the build's own -Werror, so a
     # single `-Wno-error=...` doesn't survive. Instead override the
     # autotools CFLAGS variable wholesale via `make-args`, dropping
@@ -257,7 +257,7 @@ modules:
 
   # CMAKE_INSTALL_LIBDIR=lib pin: cmake's GNUInstallDirs picks `lib64`
   # on x86_64 (biarch heritage) and `lib` on aarch64. The Flatpak
-  # `org.gnome.Sdk//49` pkg-config search path is `/app/lib/pkgconfig`
+  # `org.gnome.Sdk` pkg-config search path is `/app/lib/pkgconfig`
   # only, so libs landing in `/app/lib64/` are silently invisible to
   # downstream `pkg_check_modules` calls. Force `lib` everywhere so
   # both arches install consistently.
@@ -272,7 +272,7 @@ modules:
       - -DCMAKE_INSTALL_LIBDIR=lib
       # gtk-doc generation runs scangobj.sh which links a tiny probe
       # against the transitive dbusmenu* libs; in
-      # the GNOME 49 sandbox the linker can't find them at the layout
+      # the GNOME sandbox the linker can't find them at the layout
       # it expects (-l<name> with no -L hint) and aborts. Docs aren't
       # needed for our runtime use of the lib. Note: spelling is
       # ENABLE_GTKDOC (one word), not ENABLE_GTK_DOC.
@@ -352,9 +352,9 @@ modules:
     config-opts:
       - -DCMAKE_BUILD_TYPE=Release
       - -DBUILD_MONOLITHIC=YES
-      # The GNOME 49 SDK ships libbfd (in /usr/lib) and bfd.h (in
+      # The GNOME SDK ships libbfd (in /usr/lib) and bfd.h (in
       # /usr/include), so aMule's auto-detection at cmake/bfd.cmake
-      # finds it and links against libbfd-2.46.so. The GNOME 49
+      # finds it and links against libbfd-<version>.so. The GNOME
       # *Runtime* (the tree shipped to end users) does NOT ship
       # libbfd -- it's a development library -- so the installed
       # flatpak aborts at startup with:

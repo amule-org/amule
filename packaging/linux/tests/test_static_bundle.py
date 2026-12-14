@@ -11,6 +11,13 @@ SOURCE = Path(__file__).resolve().parents[3]
 
 class StaticBundleTests(unittest.TestCase):
     def test_static_tarball_includes_media_helper(self):
+        self.check_bundle('ELF statically linked')
+
+    def test_static_pie_binaries_pass(self):
+        # GCC on Alpine 3.25 links -static as static-pie.
+        self.check_bundle('ELF pie executable, static-pie linked')
+
+    def check_bundle(self, file_output):
         with tempfile.TemporaryDirectory(prefix='amule-static-bundle-') as scratch:
             root = Path(scratch)
             packaging = root / 'packaging' / 'linux'
@@ -38,7 +45,7 @@ for name in ('amuled', 'amulecmd', 'amuleapi', 'amule-media-probe'):
 (root / 'licenses' / 'cryptopp').mkdir(parents=True)
 (root / 'licenses' / 'cryptopp' / 'License.txt').write_text('fixture notice')
 ''',
-                'file': '#!/bin/sh\necho "ELF statically linked"\n',
+                'file': f'#!/bin/sh\necho "{file_output}"\n',
                 'git': '''#!/bin/sh
 if [ "$1" = describe ]; then
     echo test-version

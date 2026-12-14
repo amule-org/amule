@@ -15,7 +15,7 @@
 # or directly (context is the checkout):
 #
 #   docker build -f packaging/linux/static/Dockerfile \
-#     --build-arg ALPINE_STATIC_BASE=3.20 --build-arg WX_VERSION=... \
+#     --build-arg ALPINE_STATIC_BASE=3.25 --build-arg WX_VERSION=... \
 #     --output type=local,dest=out .
 #
 # Build args have no defaults so a missing pin fails loud — the caller must
@@ -54,7 +54,8 @@ RUN apk add --no-cache \
         openssl-dev openssl-libs-static \
         nghttp2-dev nghttp2-static \
         brotli-dev brotli-static \
-        c-ares-dev c-ares-static \
+        # Since Alpine 3.25 c-ares-dev carries libcares.a; there is no c-ares-static.
+        c-ares-dev \
         zstd-dev zstd-static \
         libidn2-dev libidn2-static \
         libunistring-dev libunistring-static \
@@ -74,13 +75,15 @@ RUN git clone --depth 1 --branch "CRYPTOPP_${CRYPTOPP_TAG_SUFFIX}" \
  && make -C /tmp/cryptopp PREFIX=/usr/local install
 
 # --- wxWidgets (static, base + net, no GUI) ---
+# System zlib: wx's builtin copy calls lseek/read/close without unistd.h,
+# which GCC 14+ rejects.
 RUN wget -qO /tmp/wx.tar.bz2 "${WX_TARBALL_URL}" \
  && echo "${WX_SHA256}  /tmp/wx.tar.bz2" | sha256sum -c - \
  && mkdir -p /tmp/wx && tar -xf /tmp/wx.tar.bz2 -C /tmp/wx --strip-components=1 \
  && cd /tmp/wx && ./configure \
         --disable-shared \
         --disable-gui \
-        --with-zlib=builtin \
+        --with-zlib=sys \
         --with-expat=builtin \
         --prefix=/usr/local \
  && make -j"$(nproc)" && make install
@@ -111,10 +114,13 @@ RUN wget -qO /tmp/libupnp.tar.gz "${LIBUPNP_TARBALL_URL}" \
 # libunistring above. No p11-kit, TPM or compression: QUIC needs none.
 # GnuTLS's own AES assembly defines the same symbols as the static libcrypto
 # that libcurl links, so it is off; Nettle's fat build still uses the CPU's AES.
+# gnu17: GMP 6.3.0's configure probes use pre-C23 declarations, so GCC 15's
+# default C23 makes it report "could not find a working compiler".
 RUN wget -qO /tmp/gmp.tar.xz "${GMP_TARBALL_URL}" \
  && echo "${GMP_SHA256}  /tmp/gmp.tar.xz" | sha256sum -c - \
  && mkdir -p /tmp/gmp && tar -xf /tmp/gmp.tar.xz -C /tmp/gmp --strip-components=1 \
  && cd /tmp/gmp && ./configure --prefix=/usr/local --enable-static --disable-shared \
+        CC="gcc -std=gnu17" \
  && make -j"$(nproc)" && make install
 RUN wget -qO /tmp/nettle.tar.gz "${NETTLE_TARBALL_URL}" \
  && echo "${NETTLE_SHA256}  /tmp/nettle.tar.gz" | sha256sum -c - \
@@ -193,11 +199,15 @@ RUN export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:/usr/lib/pkgconfig \
     done \
  && strip /out/amuled /out/amulecmd /out/amuleapi /out/amule-media-probe
 
-# Sanity gate: fail the build unless each binary is a static executable.
+# Sanity gate: fail the build unless each binary is a static executable: no
+# program interpreter and no shared library. Not ldd: since Alpine 3.25 GCC
+# links -static as static-pie, and musl's ldd lists its own loader for those.
 RUN for b in amuled amulecmd amuleapi amule-media-probe; do \
         file "/out/$b"; \
-        ldd "/out/$b" 2>&1 | grep -qE "Not a valid dynamic program|not a dynamic executable" \
-          || { echo "FAIL: $b is dynamically linked"; ldd "/out/$b"; exit 1; }; \
+        if readelf -lW "/out/$b" | grep -q "INTERP" \
+           || readelf -dW "/out/$b" | grep -q "(NEEDED)"; then \
+            echo "FAIL: $b is dynamically linked"; readelf -dW "/out/$b"; exit 1; \
+        fi; \
     done
 
 # License files for what the binaries link statically. The libraries built
@@ -216,7 +226,7 @@ RUN mkdir -p /out/licenses/cryptopp /out/licenses/wxwidgets /out/licenses/libupn
  && cp /tmp/gnutls/COPYING* /out/licenses/gnutls/ \
  && cp /tmp/ngtcp2/COPYING /out/licenses/ngtcp2/ \
  && for p in musl-dev libstdc++-dev libgcc zlib-static curl-static openssl-libs-static \
-        nghttp2-static brotli-static c-ares-static zstd-static libidn2-static \
+        nghttp2-static brotli-static c-ares-dev zstd-static libidn2-static \
         libunistring-static libpsl-static binutils-dev libmaxminddb-static \
         gettext-static boost-dev; do \
         printf '%s\t%s\t%s\n' "$(apk info -e -v "$p" 2>/dev/null)" \
