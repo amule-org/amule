@@ -103,9 +103,15 @@ the authoritative reference used by CI.
 ### Windows
 
 Build in an MSYS2 shell: **CLANG64** for x64 or **CLANGARM64** for ARM64.
-CI and the release packages use these two, with wxWidgets 3.3 for the
-system light and dark appearance. Their packages start with
+CI and the release packages use these two. Their packages start with
 `mingw-w64-clang-x86_64-` and `mingw-w64-clang-aarch64-`.
+
+Do not use MSYS2's `wxwidgets3.4-msw`: it is a UTF-8-only build of
+wxWidgets, and aMule stops at startup with "This program requires UTF-8
+locale to run". Use `wxwidgets3.3-msw` while MSYS2 still has it, or build
+wxWidgets with `packaging/windows/build-wx.sh` and unpack the result into
+`$MINGW_PREFIX`, as CI does. wxWidgets 3.3 or later is needed for the
+system light and dark appearance.
 
 MINGW64 is not supported: MSYS2 deprecated it and no longer packages
 wxWidgets for it. CI does not test UCRT64.

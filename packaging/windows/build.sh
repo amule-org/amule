@@ -83,6 +83,8 @@ collect_licenses() {
                 # installs their COPYING under share/licenses/<name>.
                 libupnp*.dll|libixml*.dll) pkgs+=(libupnp) ;;
                 libgd.dll) pkgs+=(libgd) ;;
+                # Built by .github/actions/msys2-wx; the licence is in packaging/licenses.
+                wxbase*.dll|wxmsw*.dll) pkgs+=(wxwidgets) ;;
                 *) echo "warning: no package owns ${name}" >&2 ;;
             esac
         fi
