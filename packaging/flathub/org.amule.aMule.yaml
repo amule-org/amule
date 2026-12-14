@@ -12,7 +12,8 @@
 #    mutable refs).
 #  - cryptopp source: commit added next to the tag.
 #  - All other modules identical (they were already archive + sha256
-#    pinned).
+#    pinned). scripts/tests/test_check_dependency_pins.py fails when a
+#    module both files have, or the runtime, differs from versions.env.
 #
 # To refresh after a new aMule release tag:
 #   1. Resolve the commit the tag points at (for an annotated tag the ref

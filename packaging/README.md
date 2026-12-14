@@ -97,10 +97,19 @@ workflow manually against the PR branch.
 deployment-target values consumed by the recipes. Bumping a dep
 version is a one-line edit in the right `versions.env`.
 
-The `Linux static (x86_64)` job in the Packaging workflow, which releases also
-run, lists the bundled dependencies in `linux/versions.env` that have a newer
-upstream release and links their release notes. It never fails the run. Run
-`python3 scripts/check-dependency-pins.py` to get the same report by hand.
+The `Dependency pins` job in the Packaging workflow, which releases also run,
+lists the bundled dependencies in `linux/versions.env` that have a newer
+upstream release and links their release notes. It also reports a newer Alpine
+or GNOME runtime, an Alpine branch past its end of life, and a table of the
+versions Homebrew and MSYS2 have for the same libraries. It never fails the
+run. Run `python3 scripts/check-dependency-pins.py` to get the same report by
+hand.
+
+The Flatpak template takes every tarball from `linux/versions.env`, except
+intltool and libdbusmenu, whose upstreams are inactive. The Flathub manifest
+repeats those versions without variables, so a bump must update it too: the
+pin checker's tests, which run on every pull request that touches packaging,
+fail when the two differ.
 
 Check that report before each release. If a newer release has security fixes,
 update the version and SHA-256, then let the Packaging workflow rebuild the

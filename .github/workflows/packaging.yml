@@ -109,6 +109,17 @@ env:
 
 jobs:
 
+  # Not a gate: a newer upstream release isn't always a security fix, and a
+  # failed lookup says nothing about the build.
+  dependency-pins:
+    name: Dependency pins
+    runs-on: ubuntu-slim
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: Report dependency pins with a newer upstream release
+        run: python3 scripts/check-dependency-pins.py
+
   # ------------------------------------------------------------------
   # Linux — AppImage on x86_64 + aarch64 native runners
   # ------------------------------------------------------------------
@@ -200,13 +211,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0  # git describe for the version string
-
-      # Not a gate: a newer upstream release isn't always a security fix, and a
-      # failed lookup says nothing about the build. One leg is enough.
-      - name: Report dependency pins with a newer upstream release
-        if: matrix.arch == 'x86_64'
-        continue-on-error: true
-        run: python3 scripts/check-dependency-pins.py
 
       - name: Check Linux packaging wrappers
         run: python3 -m unittest discover -s packaging/linux/tests -v
