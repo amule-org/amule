@@ -112,8 +112,8 @@ modules:
       - install -Dm644 -t /app/share/licenses/boost LICENSE_1_0.txt
     sources:
       - type: archive
-        url: https://archives.boost.io/release/1.87.0/source/boost_1_87_0.tar.bz2
-        sha256: af57be25cb4c4f4b413ed692fe378affb4352ea50fbe294a11ef548f4d527d89
+        url: https://archives.boost.io/release/1.93.0/source/boost_1_93_0.tar.bz2
+        sha256: f398a9271c363c7a6bb51f57734db9226dd8a89be2bad6792ba906c9e5b0febb
 
   - name: libgd
     buildsystem: autotools
@@ -172,30 +172,6 @@ modules:
         url: https://launchpad.net/libdbusmenu/16.04/16.04.0/+download/libdbusmenu-16.04.0.tar.gz
         sha256: b9cc4a2acd74509435892823607d966d424bd9ad5d0b00938f27240a1bfa878a
 
-  - name: ayatana-ido
-    buildsystem: cmake-ninja
-    config-opts:
-      - -DENABLE_TESTS=OFF
-      - -DCMAKE_INSTALL_LIBDIR=lib
-    post-install:
-      - install -Dm644 -t /app/share/licenses/ayatana-ido COPYING*
-    sources:
-      - type: archive
-        url: https://github.com/AyatanaIndicators/ayatana-ido/archive/refs/tags/0.10.4.tar.gz
-        sha256: bd59abd5f1314e411d0d55ce3643e91cef633271f58126be529de5fb71c5ab38
-
-  - name: libayatana-indicator
-    buildsystem: cmake-ninja
-    config-opts:
-      - -DENABLE_TESTS=OFF
-      - -DCMAKE_INSTALL_LIBDIR=lib
-    post-install:
-      - install -Dm644 -t /app/share/licenses/libayatana-indicator COPYING*
-    sources:
-      - type: archive
-        url: https://github.com/AyatanaIndicators/libayatana-indicator/archive/refs/tags/0.9.4.tar.gz
-        sha256: a18d3c682e29afd77db24366f8475b26bda22b0e16ff569a2ec71cd6eb4eac95
-
   - name: libayatana-appindicator
     buildsystem: cmake-ninja
     config-opts:
@@ -209,8 +185,8 @@ modules:
       - install -Dm644 -t /app/share/licenses/libayatana-appindicator COPYING*
     sources:
       - type: archive
-        url: https://github.com/AyatanaIndicators/libayatana-appindicator/archive/refs/tags/0.6.0.tar.gz
-        sha256: 23be92ad8eb9625ce93b23b14f82f3cf88a4970c31d48581945ddfbac0441d06
+        url: https://github.com/AyatanaIndicators/libayatana-appindicator/archive/refs/tags/0.6.1.tar.gz
+        sha256: 56c0b938ffaa3e17b10c38d3e54c16d316f41f0da61949eda028adbf19ee767f
 
   - name: libmaxminddb
     buildsystem: autotools
@@ -221,8 +197,8 @@ modules:
       - install -Dm644 -t /app/share/licenses/libmaxminddb LICENSE NOTICE
     sources:
       - type: archive
-        url: https://github.com/maxmind/libmaxminddb/releases/download/1.13.3/libmaxminddb-1.13.3.tar.gz
-        sha256: a66502ea76eadbe17f2cd6fd708946777253972d2ae8157dee1b23a2fb528171
+        url: https://github.com/maxmind/libmaxminddb/releases/download/1.14.1/libmaxminddb-1.14.1.tar.gz
+        sha256: ca5c87d41339f8bc4daabb53e8a9356b3c995f2d2419b85d7bff823b2ecc252d
 
   - name: wxwidgets
     buildsystem: autotools

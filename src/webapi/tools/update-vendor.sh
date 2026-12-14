@@ -14,7 +14,7 @@
 set -euo pipefail
 
 # --- pinned versions (edit these to upgrade) ---------------------------------
-PREACT_VERSION="10.29.2"   # also provides preact/hooks
+PREACT_VERSION="10.29.8"   # also provides preact/hooks
 HTM_VERSION="3.1.1"
 
 # --- paths -------------------------------------------------------------------

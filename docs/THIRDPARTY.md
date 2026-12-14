@@ -342,7 +342,7 @@ with amuleapi, next to their license files, in every package that includes it.
 
 | Library | Version | Upstream | License | Files |
 |---------|---------|----------|---------|-------|
-| Preact and `preact/hooks` | 10.29.2 | <https://github.com/preactjs/preact> | MIT | `preact.module.js`, `hooks.module.js`, `preact.LICENSE` |
+| Preact and `preact/hooks` | 10.29.8 | <https://github.com/preactjs/preact> | MIT | `preact.module.js`, `hooks.module.js`, `preact.LICENSE` |
 | htm | 3.1.1 | <https://github.com/developit/htm> | Apache-2.0 | `htm.module.js`, `htm.LICENSE` |
 
 Each file is the upstream build, with its name and version on the first line.
