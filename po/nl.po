@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-11 14:58+0000\n"
+"PO-Revision-Date: 2026-12-14 18:12+0000\n"
 "Last-Translator: Watchman89 <watchman89@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Dutch <https://hosted.weblate.org/projects/amule/amule-application/nl/>\n"
 "Language: nl\n"
@@ -24,7 +24,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.12.2.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 #: src/AboutDialog.cpp
 msgid "About aMule"
@@ -1283,15 +1283,15 @@ msgstr "Opnieuw verbinden kon niet starten; wordt binnenkort opnieuw geprobeerd.
 #: src/amule-remote-gui.cpp
 #, c-format
 msgid "The core is preparing the file list (%s)"
-msgstr ""
+msgstr "De kern bereid de bestandslijst voor (%s)"
 
 #. TRANSLATORS:
 #. The list of downloads and shared files arriving from aMule. The two %s are sizes,
 #. such as "1.20 MiB" and "6.61 MiB".
 #: src/amule-remote-gui.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Receiving the file list (%s of %s)"
-msgstr "Tijdelijke bestanden worden geladen (%u van %u)"
+msgstr "De bestandslijst wordt ontvangen (%s van de %s)"
 
 #: src/amule-remote-gui.cpp
 msgid "Ready"
@@ -2886,16 +2886,15 @@ msgstr "Versiecontrole is niet beschikbaar op deze daemon."
 
 #: src/ExternalConn.cpp
 msgid "Use GET_UPDATE for incremental detail."
-msgstr ""
+msgstr "Gebruik GET_UPDATE voor stapsgewijze details."
 
 #: src/ExternalConn.cpp
 msgid "GET_UPDATE requires incremental detail."
-msgstr ""
+msgstr "GET_UPDATE vereist stapsgewijze details."
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "Folder is not shared."
-msgstr "%i bekend gedeeld bestand gevonden"
+msgstr "Map is niet gedeeld."
 
 #: src/ExternalConn.cpp
 msgid "Invalid complete-file deletion target."
@@ -3512,7 +3511,6 @@ msgid "Open ports on the router (UPnP, PCP)"
 msgstr "Open poorten op de router (UPnP, PCP)"
 
 #: src/FirstRunWizard.cpp
-#, fuzzy
 msgid ""
 "Lets aMule ask your router to forward the ports above and to\n"
 "open them in its IPv6 firewall, so other peers can\n"
@@ -3520,7 +3518,7 @@ msgid ""
 "neither UPnP nor PCP, or you set up the router yourself."
 msgstr ""
 "Laat aMule uw router vragen om de bovenstaande poorten door te sturen, en om\n"
-"de TCP-poort in de IPv6-firewall te openen, zodat andere\n"
+"ze in de IPv6-firewall te openen, zodat andere\n"
 "peers u kunnen bereiken (een \"HighID\"). Schakel dit uit als uw router\n"
 "geen UPnP of PCP ondersteunt of als u poorten handmatig doorstuurt."
 
@@ -5512,9 +5510,8 @@ msgid "This UDP port is used for extended eD2k requests and Kad network"
 msgstr "Deze UDP-poort wordt gebruikt voor uitgebreide eD2k-aanvragen en het Kad-netwerk"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP and UDP ports in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
-msgstr "Vraagt de router om de IPv4-poorten met UPnP door te sturen en om de TCP-poort in de IPv6-firewall te openen met UPnP of PCP. Andere peers kunnen dan met u verbinden."
+msgstr "Vraagt de router om de IPv4-poorten met UPnP door te sturen en om de TCP- en UDP-poorten in de IPv6-firewall te openen met UPnP of PCP. Andere peers kunnen dan met u verbinden."
 
 #: src/muuli_wdr.cpp
 msgid "UPnP TCP Port (Optional):"
