@@ -32,6 +32,7 @@
 class CPacket;
 class CServer;
 class CMemFile;
+class CNetworkAddress;
 
 class CServerUDPSocket : public CMuleUDPSocket
 {
@@ -41,16 +42,37 @@ public:
 	void SendPacket(CPacket *packet, CServer *host, bool delPacket, bool rawpacket, uint16 port_offset);
 	void OnHostnameResolved(uint32 ip);
 	void OnReceiveError(int errorCode, uint32 ip, uint16 port) override;
+#ifdef ENABLE_IPV6
+	/**
+	 * Sends the plain OP_GLOBSERVSTATREQ @a packet, which carries @a challenge, to the connected
+	 * server's IPv6 @a address; takes ownership. The IPv4 request goes the usual way; this one
+	 * does not use the DNS queue. False when it was not queued.
+	 */
+	bool SendStatusRequestIPv6(
+		CPacket *packet, const CNetworkAddress &address, uint16 port, uint32 challenge);
+	//! Forgets the IPv6 request in flight, so a late answer to it is refused.
+	void ClearStatusChallengeIPv6() { m_statusChallengeIPv6 = 0; }
+#endif
 
 private:
 	void OnPacketReceived(
 		const CNetworkAddress &address, uint16 port, uint8_t *buffer, size_t length) override;
 	void ProcessPacket(CMemFile &packet, uint8 opcode, uint32 ip, uint16 port);
+#ifdef ENABLE_IPV6
+	//! A datagram from an IPv6 source: only the connected server's status answer is taken.
+	void OnIPv6PacketReceived(
+		const CNetworkAddress &address, uint16 port, uint8_t *buffer, size_t length);
+#endif
 	void SendQueue();
 	//! Removes the front item without sending it; the queue owns its packet.
 	void DropQueuedPacket();
 
 	CServerUDPPacketQueue m_queue;
+#ifdef ENABLE_IPV6
+	//! The challenge of the IPv6 status request in flight, 0 if none. Apart from CServer's,
+	//! which the IPv4 answer clears: whichever answer came second would otherwise be refused.
+	uint32 m_statusChallengeIPv6 = 0;
+#endif
 };
 
 #endif // SERVERUDPSOCKET_H

@@ -50,23 +50,71 @@
 #include "RandomFunctions.h"
 #include "ServerConnect.h"
 #include "UdpObfuscationPolicy.h" // Needed for ServerUdpReceiveKeys
+#include "ServerUDPIPv6.h"        // Needed for AcceptsServerStatusReplyOverIPv6
+#include "ServerStatusReply.h"    // Needed for ApplyServerStatus
 
 // (TCP+3) UDP socket
 
-// The server socket opts out of the dual-stack bind: ed2k servers are IPv4-only and
-// OnPacketReceived() drops every datagram that does not carry an IPv4 source (via
-// GetIPv4PacketAddress), so an IPv6 port on it buys nothing.
+// With IPv6 the socket takes the dual-stack bind, for one exchange only: the status request to the
+// connected server's ST_IPV6 and its answer. IPv4 datagrams are handled exactly as before; every
+// other IPv6 datagram is dropped in OnIPv6PacketReceived(). Without IPv6 the socket stays
+// IPv4-only.
 CServerUDPSocket::CServerUDPSocket(amuleIPV4Address &address, const CProxyData *ProxyData)
-: CMuleUDPSocket("Server UDP-Socket", ID_SERVERUDPSOCKET_EVENT, address, ProxyData, false)
+: CMuleUDPSocket("Server UDP-Socket",
+	  ID_SERVERUDPSOCKET_EVENT,
+	  address,
+	  ProxyData,
+#ifdef ENABLE_IPV6
+	  true
+#else
+	  false
+#endif
+  )
 {
 	Open();
 }
+
+namespace
+{
+// The fields in the order of the wire, as far as @a size reaches.
+ServerStatusReply::ServerStatus ReadServerStatus(CMemFile &packet, unsigned size)
+{
+	ServerStatusReply::ServerStatus status;
+	status.users = packet.ReadUInt32();
+	status.files = packet.ReadUInt32();
+	if (size >= 16) {
+		status.maxUsers = packet.ReadUInt32();
+		if (size >= 24) {
+			status.softFiles = packet.ReadUInt32();
+			status.hardFiles = packet.ReadUInt32();
+			if (size >= 28) {
+				status.udpFlags = packet.ReadUInt32();
+				if (size >= 32) {
+					status.lowIDUsers = packet.ReadUInt32();
+					if (size >= 40) {
+						status.udpObfuscationPort = packet.ReadUInt16();
+						status.tcpObfuscationPort = packet.ReadUInt16();
+						status.udpKey = packet.ReadUInt32();
+					}
+				}
+			}
+		}
+	}
+	return status;
+}
+} // namespace
 
 void CServerUDPSocket::OnPacketReceived(
 	const CNetworkAddress &address, uint16 serverport, uint8_t *buffer, size_t length)
 {
 	wxCHECK_RET(length >= 2, "Invalid packet.");
 	uint32 serverip;
+#ifdef ENABLE_IPV6
+	if (address.ToIPv4NetworkOrderOrZero() == 0) {
+		OnIPv6PacketReceived(address, serverport, buffer, length);
+		return;
+	}
+#endif
 	if (!GetIPv4PacketAddress(address, serverip, logMuleUDP, "server")) {
 		return;
 	}
@@ -231,48 +279,8 @@ void CServerUDPSocket::ProcessPacket(CMemFile &packet, uint8 opcode, uint32 ip, 
 				currentTime - (rand() % HR2S(1))); // if we used Obfuscated ping, we still
 								   // need to reset the time properly
 
-			uint32 cur_user = packet.ReadUInt32();
-			uint32 cur_files = packet.ReadUInt32();
-			uint32 cur_maxusers = 0;
-			uint32 cur_softfiles = 0;
-			uint32 cur_hardfiles = 0;
-			uint32 uUDPFlags = 0;
-			uint32 uLowIDUsers = 0;
-			uint32 dwServerUDPKey = 0;
-			uint16 nTCPObfuscationPort = 0;
-			uint16 nUDPObfuscationPort = 0;
-			if (size >= 16) {
-				cur_maxusers = packet.ReadUInt32();
-				if (size >= 24) {
-					cur_softfiles = packet.ReadUInt32();
-					cur_hardfiles = packet.ReadUInt32();
-					if (size >= 28) {
-						uUDPFlags = packet.ReadUInt32();
-						if (size >= 32) {
-							uLowIDUsers = packet.ReadUInt32();
-							if (size >= 40) {
-								nUDPObfuscationPort = packet.ReadUInt16();
-								nTCPObfuscationPort = packet.ReadUInt16();
-								dwServerUDPKey = packet.ReadUInt32();
-							}
-						}
-					}
-				}
-			}
-
-			// SetPing takes uint32 as parameter, enough for the ping
-			update->SetPing(::GetTickCount64() - update->GetLastPinged());
-			update->SetUserCount(cur_user);
-			update->SetFileCount(cur_files);
-			update->SetMaxUsers(cur_maxusers);
-			update->SetSoftFiles(cur_softfiles);
-			update->SetHardFiles(cur_hardfiles);
-			update->SetUDPFlags(uUDPFlags);
-			update->SetUDPStatusKnown();
-			update->SetLowIDUsers(uLowIDUsers);
-			update->SetServerKeyUDP(dwServerUDPKey);
-			update->SetObfuscationPortTCP(nTCPObfuscationPort);
-			update->SetObfuscationPortUDP(nUDPObfuscationPort);
+			ServerStatusReply::ApplyServerStatus(
+				*update, ReadServerStatus(packet, size), false, ::GetTickCount64());
 
 			Notify_ServerRefresh(update);
 
@@ -392,6 +400,13 @@ void CServerUDPSocket::OnReceiveError(int errorCode, uint32 ip, uint16 port)
 {
 	CMuleUDPSocket::OnReceiveError(errorCode, ip, port);
 
+#ifdef ENABLE_IPV6
+	// An IPv6 source has no IPv4 to look up: ip 0 could match a dynamic-IP server not resolved yet.
+	// The failure counter belongs to the IPv4 path.
+	if (ip == 0) {
+		return;
+	}
+#endif
 	// If we are not currently pinging this server, increase the failure counter
 	CServer *pServer = theApp->serverlist->GetServerByIPUDP(ip, port, true);
 	if (pServer && !pServer->GetCryptPingReplyPending() &&
@@ -400,6 +415,78 @@ void CServerUDPSocket::OnReceiveError(int errorCode, uint32 ip, uint16 port)
 		Notify_ServerRefresh(pServer);
 	}
 }
+
+#ifdef ENABLE_IPV6
+bool CServerUDPSocket::SendStatusRequestIPv6(
+	CPacket *packet, const CNetworkAddress &address, uint16 port, uint32 challenge)
+{
+	m_statusChallengeIPv6 = challenge;
+	if (!CMuleUDPSocket::TrySendPacket(packet, address, port, false, nullptr, false, 0)) {
+		m_statusChallengeIPv6 = 0;
+		return false;
+	}
+	return true;
+}
+
+void CServerUDPSocket::OnIPv6PacketReceived(
+	const CNetworkAddress &address, uint16 port, uint8_t *buffer, size_t length)
+{
+	CServerConnect *connect = theApp->serverconnect;
+	CServer *server = connect->GetCurrentServer();
+	ServerUDPIPv6::StatusReplyFacts facts;
+	facts.serverConnected = server != nullptr;
+	facts.announcedIPv6 = connect->GetConnectedServerIPv6();
+	facts.source = address;
+	facts.sourcePort = port;
+	facts.serverUdpPort = server ? static_cast<uint16>(server->GetPort() + 4) : 0;
+	facts.protocol = buffer[0];
+	facts.opcode = buffer[1];
+	if (!ServerUDPIPv6::AcceptsServerStatusReplyOverIPv6(facts)) {
+		AddDebugLogLineN(logServerUDP,
+			"Ignoring IPv6 UDP packet from " + AddressWithPort(address.ToWxString(), port));
+		return;
+	}
+
+	// The connection holds a copy of the list entry; the status goes to the entry itself, which
+	// the GUI, EC and the ping bookkeeping read. Same rule as IsCurrentServer().
+	CServer *entry = theApp->serverlist->GetServerMatching(*server);
+	if (entry == nullptr) {
+		AddDebugLogLineN(logServerUDP,
+			"Ignoring IPv6 status reply: the connected server is no longer in the list");
+		return;
+	}
+
+	CMemFile packet(buffer + 2, length - 2);
+	const unsigned size = packet.GetLength();
+	theStats::AddDownOverheadOther(size);
+	try {
+		// The same checks as the IPv4 answer, against the challenge of the IPv6 request. One answer
+		// per request.
+		if (size < 12) {
+			throw wxString(CFormat("Invalid OP_GLOBSERVSTATRES packet (size=%u)") % size);
+		}
+		const uint32 challenge = packet.ReadUInt32();
+		if (m_statusChallengeIPv6 == 0 || challenge != m_statusChallengeIPv6) {
+			throw wxString(CFormat("Invalid challenge on IPv6 OP_GLOBSERVSTATRES packet (0x%x "
+					       "!= 0x%x)") %
+				       challenge % m_statusChallengeIPv6);
+		}
+		m_statusChallengeIPv6 = 0;
+		// Counters only. The IPv4 challenge, ping bookkeeping, keys, flags, the failure counter and
+		// the description request are the IPv4 answer's. The IPv4 path resets the counter at the end
+		// of ProcessPacket(), the IPv6 one never does.
+		ServerStatusReply::ApplyServerStatus(
+			*entry, ReadServerStatus(packet, size), true, ::GetTickCount64());
+		Notify_ServerRefresh(entry);
+		theApp->ShowUserCount();
+	} catch (const wxString &error) {
+		AddDebugLogLineN(logServerUDP, "Error while processing incoming IPv6 UDP Packet: " + error);
+	} catch (const CEOFException &e) {
+		AddDebugLogLineN(
+			logServerUDP, "IO error while processing incoming IPv6 UDP Packet: " + e.what());
+	}
+}
+#endif
 
 void CServerUDPSocket::SendPacket(
 	CPacket *packet, CServer *host, bool delPacket, bool rawpacket, uint16 port_offset)

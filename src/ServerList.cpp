@@ -29,6 +29,7 @@
 
 #include "ServerList.h" // Interface declarations.
 #include "ServerListSources.h"
+#include "ServerEndpoint.h" // Needed for ServerEndpoint::Matches
 #include "ServerKeyRecovery.h"
 
 #include <protocol/Protocols.h>
@@ -341,6 +342,13 @@ void CServerList::ServerStats()
 				true,
 				true /*raw packet*/,
 				12 /* Port offset is 12 for obfuscated encryption*/);
+#ifdef ENABLE_IPV6
+			// The obfuscated ping is the round that runs by default; the IPv6 request is plain
+			// and keeps its own challenge (the 0x55AA bytes make the server answer in the
+			// extended form), never the obfuscated one.
+			theApp->serverconnect->PingServerOverIPv6(
+				ping_server, 0x55AA0000 + GetRandomUint16());
+#endif
 		} else if (ping_server->GetCryptPingReplyPending() || theApp->GetPublicIP() == 0 ||
 			   !thePrefs::IsServerCryptLayerUDPEnabled()) {
 			// our obfsucation ping request was not answered, so probably the server doesn'T
@@ -355,6 +363,9 @@ void CServerList::ServerStats()
 						ping_server->GetListName());
 			}
 
+			// A pending crypt-ping means the obfuscated branch ran ~20 s ago in this round
+			// and already sent the IPv6 request; a second one would replace its challenge.
+			const bool cryptRoundAlreadyAskedIPv6 = ping_server->GetCryptPingReplyPending();
 			ping_server->SetCryptPingReplyPending(false);
 
 			CPacket *packet = new CPacket(OP_GLOBSERVSTATREQ, 4, OP_EDONKEYPROT);
@@ -372,6 +383,13 @@ void CServerList::ServerStats()
 			Notify_ServerRefresh(ping_server);
 			theStats::AddUpOverheadServer(packet->GetPacketSize());
 			theApp->serverconnect->SendUDPPacket(packet, ping_server, true);
+#ifdef ENABLE_IPV6
+			// The IPv4 request above is the one that counts; this only asks the connected
+			// server's IPv6 for its status, with the same challenge.
+			if (!cryptRoundAlreadyAskedIPv6) {
+				theApp->serverconnect->PingServerOverIPv6(ping_server, challenge);
+			}
+#endif
 		} else {
 			wxFAIL;
 		}
@@ -643,6 +661,16 @@ CServer *CServerList::GetServerByAddress(const wxString &address, uint16 port) c
 		}
 	}
 	return NULL;
+}
+
+CServer *CServerList::GetServerMatching(const CServer &connected) const
+{
+	for (CServer *entry : m_servers) {
+		if (ServerEndpoint::Matches(*entry, connected)) {
+			return entry;
+		}
+	}
+	return nullptr;
 }
 
 CServer *CServerList::GetServerByIP(uint32 nIP) const

@@ -1,0 +1,383 @@
+//
+// This file is part of the aMule Project.
+//
+// Copyright (c) 2003-2026 aMule Team ( https://amule-org.github.io )
+//
+// Any parts of this program contributed by third-party developers are copyrighted
+// by their respective authors.
+//
+// This program is free software; you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation; either version 2 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program; if not, write to the Free Software
+// Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
+//
+
+#include <muleunit/test.h>
+
+#include "ServerEndpoint.h"
+#include "ServerStatusReply.h"
+#include "ServerUDPIPv6.h"
+
+#include <string>
+
+using namespace muleunit;
+using namespace ServerStatusReply;
+using namespace ServerUDPIPv6;
+
+namespace
+{
+const char *const kServer = "2606:4700:4700::1111";
+
+PingFacts Pingable()
+{
+	PingFacts facts;
+	facts.serverIPv6 = CNetworkAddress::FromString(kServer);
+	facts.socketIPv6Open = true;
+	facts.ownIPv6 = CNetworkAddress::FromString("2a00:1450:4001::2");
+	return facts;
+}
+
+StatusReplyFacts Acceptable()
+{
+	StatusReplyFacts facts;
+	facts.serverConnected = true;
+	facts.announcedIPv6 = CNetworkAddress::FromString(kServer);
+	facts.source = facts.announcedIPv6;
+	facts.sourcePort = 4665;
+	facts.serverUdpPort = 4665;
+	facts.protocol = OP_EDONKEYPROT;
+	facts.opcode = OP_GLOBSERVSTATRES;
+	return facts;
+}
+
+// A server-list entry or a connection's copy, as far as the identity rule reads it.
+struct FakeEndpoint
+{
+	std::uint16_t port = 4661;
+	std::uint32_t ip = 1;
+	bool dyn = false;
+	std::string dynIP;
+	std::uint16_t GetPort() const { return port; }
+	std::uint32_t GetIP() const { return ip; }
+	bool HasDynIP() const { return dyn; }
+	const std::string &GetDynIP() const { return dynIP; }
+};
+
+FakeEndpoint Dynamic(const char *name, std::uint32_t ip)
+{
+	FakeEndpoint e;
+	e.dyn = true;
+	e.dynIP = name;
+	e.ip = ip;
+	return e;
+}
+
+// Records every setter: the last value and how many times it was written.
+struct FakeServer
+{
+	std::uint64_t lastPinged = 0;
+	std::uint32_t ping = 0, users = 0, files = 0, maxUsers = 0, soft = 0, hard = 0, low = 0;
+	std::uint32_t flags = 0, udpKey = 0;
+	std::uint16_t tcpPort = 0, udpPort = 0;
+	int pingW = 0, usersW = 0, filesW = 0, maxW = 0, softW = 0, hardW = 0, lowW = 0;
+	int flagsW = 0, knownW = 0, keyW = 0, tcpPortW = 0, udpPortW = 0;
+
+	std::uint64_t GetLastPinged() const { return lastPinged; }
+	void SetPing(std::uint32_t v)
+	{
+		ping = v;
+		++pingW;
+	}
+	void SetUserCount(std::uint32_t v)
+	{
+		users = v;
+		++usersW;
+	}
+	void SetFileCount(std::uint32_t v)
+	{
+		files = v;
+		++filesW;
+	}
+	void SetMaxUsers(std::uint32_t v)
+	{
+		maxUsers = v;
+		++maxW;
+	}
+	void SetSoftFiles(std::uint32_t v)
+	{
+		soft = v;
+		++softW;
+	}
+	void SetHardFiles(std::uint32_t v)
+	{
+		hard = v;
+		++hardW;
+	}
+	void SetLowIDUsers(std::uint32_t v)
+	{
+		low = v;
+		++lowW;
+	}
+	void SetUDPFlags(std::uint32_t v)
+	{
+		flags = v;
+		++flagsW;
+	}
+	void SetUDPStatusKnown() { ++knownW; }
+	void SetServerKeyUDP(std::uint32_t v)
+	{
+		udpKey = v;
+		++keyW;
+	}
+	void SetObfuscationPortTCP(std::uint16_t v)
+	{
+		tcpPort = v;
+		++tcpPortW;
+	}
+	void SetObfuscationPortUDP(std::uint16_t v)
+	{
+		udpPort = v;
+		++udpPortW;
+	}
+};
+
+ServerStatus SampleStatus()
+{
+	ServerStatus s;
+	s.users = 11;
+	s.files = 22;
+	s.maxUsers = 33;
+	s.softFiles = 44;
+	s.hardFiles = 55;
+	s.udpFlags = 0x66;
+	s.lowIDUsers = 77;
+	s.udpKey = 0x88;
+	s.tcpObfuscationPort = 99;
+	s.udpObfuscationPort = 111;
+	return s;
+}
+} // namespace
+
+DECLARE_SIMPLE(ServerUDPIPv6)
+
+TEST(ServerUDPIPv6, PingsWhenEveryFactHolds)
+{
+	ASSERT_TRUE(ShouldPingServerOverIPv6(Pingable()));
+}
+
+TEST(ServerUDPIPv6, PingNeedsAnAnnouncedServerIPv6)
+{
+	PingFacts facts = Pingable();
+	facts.serverIPv6 = CNetworkAddress::Absent();
+	ASSERT_FALSE(ShouldPingServerOverIPv6(facts));
+}
+
+TEST(ServerUDPIPv6, PingNeedsAGlobalServerIPv6)
+{
+	PingFacts facts = Pingable();
+	facts.serverIPv6 = CNetworkAddress::FromString("fe80::1");
+	ASSERT_FALSE(ShouldPingServerOverIPv6(facts));
+	facts.serverIPv6 = CNetworkAddress::FromString("fd00::1");
+	ASSERT_FALSE(ShouldPingServerOverIPv6(facts));
+}
+
+TEST(ServerUDPIPv6, PingRefusesAFilteredServerIPv6)
+{
+	PingFacts facts = Pingable();
+	facts.serverIPv6Filtered = true;
+	ASSERT_FALSE(ShouldPingServerOverIPv6(facts));
+}
+
+TEST(ServerUDPIPv6, PingNeedsTheSocketOnIPv6)
+{
+	PingFacts facts = Pingable();
+	facts.socketIPv6Open = false;
+	ASSERT_FALSE(ShouldPingServerOverIPv6(facts));
+}
+
+TEST(ServerUDPIPv6, PingNeedsAUsableOwnIPv6)
+{
+	PingFacts facts = Pingable();
+	facts.ownIPv6 = CNetworkAddress::Absent();
+	ASSERT_FALSE(ShouldPingServerOverIPv6(facts));
+	facts.ownIPv6 = CNetworkAddress::FromString("fe80::2");
+	ASSERT_FALSE(ShouldPingServerOverIPv6(facts));
+}
+
+TEST(ServerUDPIPv6, AcceptsTheConnectedServersStatusReply)
+{
+	ASSERT_TRUE(AcceptsServerStatusReplyOverIPv6(Acceptable()));
+}
+
+TEST(ServerUDPIPv6, RefusesWithoutAConnectedServer)
+{
+	StatusReplyFacts facts = Acceptable();
+	facts.serverConnected = false;
+	ASSERT_FALSE(AcceptsServerStatusReplyOverIPv6(facts));
+}
+
+TEST(ServerUDPIPv6, RefusesAnotherSourceAddress)
+{
+	StatusReplyFacts facts = Acceptable();
+	facts.source = CNetworkAddress::FromString("2606:4700:4700::1112");
+	ASSERT_FALSE(AcceptsServerStatusReplyOverIPv6(facts));
+}
+
+TEST(ServerUDPIPv6, RefusesWhenTheServerAnnouncedNoIPv6)
+{
+	StatusReplyFacts facts = Acceptable();
+	facts.announcedIPv6 = CNetworkAddress::Absent();
+	facts.source = CNetworkAddress::Absent();
+	ASSERT_FALSE(AcceptsServerStatusReplyOverIPv6(facts));
+}
+
+TEST(ServerUDPIPv6, RefusesAnotherSourcePort)
+{
+	StatusReplyFacts facts = Acceptable();
+	facts.sourcePort = 4666;
+	ASSERT_FALSE(AcceptsServerStatusReplyOverIPv6(facts));
+}
+
+// An unknown server UDP port (0) must not match a datagram whose source port is 0 as well.
+TEST(ServerUDPIPv6, RefusesWhenTheServerUDPPortIsUnknown)
+{
+	StatusReplyFacts facts = Acceptable();
+	facts.serverUdpPort = 0;
+	facts.sourcePort = 0;
+	ASSERT_FALSE(AcceptsServerStatusReplyOverIPv6(facts));
+}
+
+TEST(ServerUDPIPv6, RefusesEveryOtherOpcode)
+{
+	StatusReplyFacts facts = Acceptable();
+	for (const std::uint8_t opcode : { OP_GLOBSEARCHRES, OP_GLOBFOUNDSOURCES, OP_GLOBSERVSTATREQ }) {
+		facts.opcode = opcode;
+		ASSERT_FALSE(AcceptsServerStatusReplyOverIPv6(facts));
+	}
+}
+
+TEST(ServerUDPIPv6, RefusesAnotherProtocol)
+{
+	StatusReplyFacts facts = Acceptable();
+	facts.protocol = 0xC5;
+	ASSERT_FALSE(AcceptsServerStatusReplyOverIPv6(facts));
+}
+
+TEST(ServerUDPIPv6, EndpointMatchesSamePortAndStaticIP)
+{
+	FakeEndpoint entry, copy;
+	ASSERT_TRUE(ServerEndpoint::Matches(entry, copy));
+}
+
+TEST(ServerUDPIPv6, EndpointRefusesAnotherPort)
+{
+	FakeEndpoint entry, copy;
+	copy.port = 4662;
+	ASSERT_FALSE(ServerEndpoint::Matches(entry, copy));
+}
+
+TEST(ServerUDPIPv6, EndpointRefusesAnotherStaticIP)
+{
+	FakeEndpoint entry, copy;
+	copy.ip = 2;
+	ASSERT_FALSE(ServerEndpoint::Matches(entry, copy));
+}
+
+TEST(ServerUDPIPv6, EndpointMatchesSameDynamicAddressWhateverTheIP)
+{
+	const FakeEndpoint entry = Dynamic("a.example", 1);
+	const FakeEndpoint copy = Dynamic("a.example", 2);
+	ASSERT_TRUE(ServerEndpoint::Matches(entry, copy));
+}
+
+TEST(ServerUDPIPv6, EndpointRefusesAnotherDynamicAddress)
+{
+	const FakeEndpoint entry = Dynamic("a.example", 1);
+	const FakeEndpoint copy = Dynamic("b.example", 1);
+	ASSERT_FALSE(ServerEndpoint::Matches(entry, copy));
+}
+
+TEST(ServerUDPIPv6, EndpointWithDynamicAddressIgnoresTheNumericIP)
+{
+	const FakeEndpoint entry = Dynamic("a.example", 1);
+	const FakeEndpoint copy = Dynamic("a.example", 9);
+	ASSERT_TRUE(ServerEndpoint::Matches(entry, copy));
+}
+
+TEST(ServerUDPIPv6, EndpointWithoutDynamicAddressIgnoresTheCopysDynamicAddress)
+{
+	FakeEndpoint entry;
+	FakeEndpoint copy = Dynamic("other.example", entry.ip);
+	ASSERT_TRUE(ServerEndpoint::Matches(entry, copy));
+}
+
+TEST(ServerUDPIPv6, IPv4AnswerWritesEveryField)
+{
+	FakeServer server;
+	server.lastPinged = 1000;
+	ApplyServerStatus(server, SampleStatus(), false, 1250);
+	ASSERT_EQUALS(250u, server.ping);
+	ASSERT_EQUALS(11u, server.users);
+	ASSERT_EQUALS(22u, server.files);
+	ASSERT_EQUALS(33u, server.maxUsers);
+	ASSERT_EQUALS(44u, server.soft);
+	ASSERT_EQUALS(55u, server.hard);
+	ASSERT_EQUALS(77u, server.low);
+	ASSERT_EQUALS(0x66u, server.flags);
+	ASSERT_EQUALS(1, server.knownW);
+	ASSERT_EQUALS(0x88u, server.udpKey);
+	ASSERT_EQUALS(99u, static_cast<std::uint32_t>(server.tcpPort));
+	ASSERT_EQUALS(111u, static_cast<std::uint32_t>(server.udpPort));
+}
+
+TEST(ServerUDPIPv6, IPv6AnswerWritesCountersAndPingOnly)
+{
+	FakeServer server;
+	server.lastPinged = 1000;
+	ApplyServerStatus(server, SampleStatus(), true, 1250);
+	ASSERT_EQUALS(250u, server.ping);
+	ASSERT_EQUALS(11u, server.users);
+	ASSERT_EQUALS(22u, server.files);
+	ASSERT_EQUALS(0, server.flagsW);
+	ASSERT_EQUALS(0, server.knownW);
+	ASSERT_EQUALS(0, server.keyW);
+	ASSERT_EQUALS(0, server.tcpPortW);
+	ASSERT_EQUALS(0, server.udpPortW);
+}
+
+TEST(ServerUDPIPv6, BothAnswersWriteLowIDMaximumAndLimitsOnce)
+{
+	for (const bool overIPv6 : { false, true }) {
+		FakeServer server;
+		ApplyServerStatus(server, SampleStatus(), overIPv6, 5);
+		ASSERT_EQUALS(77u, server.low);
+		ASSERT_EQUALS(33u, server.maxUsers);
+		ASSERT_EQUALS(44u, server.soft);
+		ASSERT_EQUALS(55u, server.hard);
+		ASSERT_EQUALS(1, server.lowW);
+		ASSERT_EQUALS(1, server.maxW);
+		ASSERT_EQUALS(1, server.softW);
+		ASSERT_EQUALS(1, server.hardW);
+		ASSERT_EQUALS(1, server.pingW);
+	}
+}
+
+TEST(ServerUDPIPv6, PingIsRelativeToTheReceivingServersLastPing)
+{
+	FakeServer a, b;
+	a.lastPinged = 100;
+	b.lastPinged = 400;
+	ApplyServerStatus(a, SampleStatus(), true, 1000);
+	ApplyServerStatus(b, SampleStatus(), true, 1000);
+	ASSERT_EQUALS(900u, a.ping);
+	ASSERT_EQUALS(600u, b.ping);
+}

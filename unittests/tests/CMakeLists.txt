@@ -4870,3 +4870,10 @@ if (BUILD_WXCAS)
 endif ()
 
 add_muleunit_test (PublishMetricsTest)
+
+# The server UDP socket over IPv6 (status ping only): the send and accept decisions, pure.
+add_executable (ServerUDPIPv6Test ServerUDPIPv6Test.cpp ${CMAKE_SOURCE_DIR}/src/NetworkAddress.cpp)
+target_include_directories (ServerUDPIPv6Test PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/include ${CMAKE_BINARY_DIR})
+target_compile_features (ServerUDPIPv6Test PRIVATE cxx_std_17)
+target_link_libraries (ServerUDPIPv6Test muleunit mulecommon ${Boost_LIBRARIES})
+add_test (NAME ServerUDPIPv6Test COMMAND ServerUDPIPv6Test)

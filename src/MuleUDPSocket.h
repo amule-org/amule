@@ -60,7 +60,8 @@ public:
 	 * @param ProxyData ProxyData associated with the socket.
 	 * @param allowIPv6Widening Opt-in to the dual-stack IPv6 wildcard bind; the default false
 	 * keeps every bind on the requested family. CClientUDPSocket passes true because Kad sends
-	 * through it; CServerUDPSocket passes false because ed2k servers are IPv4-only.
+	 * through it; CServerUDPSocket passes true under ENABLE_IPV6 for one status exchange with a
+	 * server's IPv6.
 	 */
 	CMuleUDPSocket(const wxString &name,
 		int id,
