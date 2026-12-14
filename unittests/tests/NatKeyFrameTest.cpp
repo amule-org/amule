@@ -206,6 +206,26 @@ TEST(NatKeyFrame, TheDialRecordNeverGrowsPastItsCapacity)
 	ASSERT_FALSE(peers.Admits(0, 200));
 }
 
+TEST(NatKeyFrame, TheDialRecordEvictsTheOldestIPEvenWhenItIsNotTheLowest)
+{
+	CNatTDialPeers peers(2, kNatTDialWindowMs);
+	peers.Note(5, 0);
+	peers.Note(1, 10);
+	peers.Note(9, 20);
+	ASSERT_EQUALS(static_cast<std::size_t>(2), peers.Size());
+	ASSERT_FALSE(peers.Admits(5, 20));
+	ASSERT_TRUE(peers.Admits(1, 20));
+	ASSERT_TRUE(peers.Admits(9, 20));
+}
+
+TEST(NatKeyFrame, AZeroCapacityDialRecordAdmitsNobody)
+{
+	CNatTDialPeers peers(0, kNatTDialWindowMs);
+	peers.Note(0x01020304, 0);
+	ASSERT_EQUALS(0, static_cast<int>(peers.Size()));
+	ASSERT_FALSE(peers.Admits(0x01020304, 0));
+}
+
 TEST(NatKeyFrame, SendGateAllowsOnePerEndpointPerWindow)
 {
 	CSendGate gate(8, 10000);
@@ -229,6 +249,13 @@ TEST(NatKeyFrame, SendGateStaysBoundedUnderManyEndpoints)
 		gate.TryAcquire(ip, 1, ip);
 	}
 	ASSERT_TRUE(gate.Size() <= 4);
+}
+
+TEST(NatKeyFrame, AZeroCapacitySendGateSendsNothing)
+{
+	CSendGate gate(0, 10000);
+	ASSERT_FALSE(gate.TryAcquire(1, 1, 0));
+	ASSERT_EQUALS(0, static_cast<int>(gate.Size()));
 }
 
 TEST(NatKeyFrame, ALongHeaderHasTheHighBitSet)

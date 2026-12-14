@@ -108,6 +108,17 @@ TEST(NatTTransportPolicy, ACapsAnswerOverridesDeclaredBits)
 	ASSERT_TRUE(Is(NextTransport(facts), ETransport::Quic));
 }
 
+TEST(NatTTransportPolicy, ACapsAnswerWithoutQuicPutsUtpFirst)
+{
+	SDialFacts facts = BothBuilt(false);
+	TakeDeclared(facts, 0xC0);
+	TakeCapsAnswer(facts, false, true);
+	ASSERT_TRUE(facts.peerQuic == EKnown::Lacks);
+	ASSERT_TRUE(Is(NextTransport(facts), ETransport::Utp));
+	facts.utpTried = true;
+	ASSERT_TRUE(Is(NextTransport(facts), ETransport::Quic));
+}
+
 TEST(NatTTransportPolicy, ABuildWithOneTransportDialsOnlyThatOne)
 {
 	SDialFacts utpOnlyBuild;

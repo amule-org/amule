@@ -271,6 +271,14 @@ TEST(NatSourceEcho, StaysWithinItsCapacity)
 	ASSERT_TRUE(keys.Lookup(Ip(198, 51, 100, 3), kLogin, 3).has_value());
 }
 
+TEST(NatSourceEcho, AZeroCapacityKeepsNoKeyIp)
+{
+	CKeyIps keys(0, 1000);
+	keys.Set(kPeer, kUdp, kLogin, CKeyIps::From::Peer, 0);
+	ASSERT_EQUALS(0, static_cast<int>(keys.Size()));
+	ASSERT_FALSE(keys.Lookup(kPeer, kLogin, 0).has_value());
+}
+
 TEST(NatSourceEcho, KeepsANamedIpOnlyWhenItDiffersFromTheSource)
 {
 	CSenderKeyIps named(4, 1000);
@@ -323,4 +331,12 @@ TEST(NatSourceEcho, NamedIpsStayWithinTheirCapacity)
 	ASSERT_EQUALS(2, static_cast<int>(named.Size()));
 	ASSERT_FALSE(named.Lookup(Ip(198, 51, 100, 1), 3).has_value());
 	ASSERT_TRUE(named.Lookup(Ip(198, 51, 100, 3), 3).has_value());
+}
+
+TEST(NatSourceEcho, AZeroCapacityKeepsNoNamedIp)
+{
+	CSenderKeyIps named(0, 1000);
+	named.Set(kPeer, kUdp, 0);
+	ASSERT_EQUALS(0, static_cast<int>(named.Size()));
+	ASSERT_FALSE(named.Lookup(kPeer, 0).has_value());
 }

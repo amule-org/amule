@@ -578,6 +578,17 @@ TEST(NatServerHolePunch, ANatCallbackForwardIsADuplicateOnlyWithTheSameRoutingTu
 	ASSERT_FALSE(duplicates.Seen(other, 200));
 }
 
+TEST(NatServerHolePunch, DuplicateTrackingDropsTheOldestPastItsCap)
+{
+	RecentDuplicates<std::size_t> duplicates;
+	for (std::size_t key = 0; key <= kMaxTrackedDuplicates; ++key) {
+		duplicates.Record(key, 0);
+	}
+	ASSERT_FALSE(duplicates.Seen(0, 0));
+	ASSERT_TRUE(duplicates.Seen(1, 0));
+	ASSERT_TRUE(duplicates.Seen(kMaxTrackedDuplicates, 0));
+}
+
 TEST(NatServerHolePunch, ExpectsOnlyRegisteredPunchAddressesWithinTtl)
 {
 	ExpectedEndpointRegistry endpoints;
@@ -2393,6 +2404,47 @@ TEST(NatServerHolePunch, ARefusedSweepSpendsNeitherBudget)
 		ASSERT_TRUE(budget.Admit({ { 10, 0, 1, static_cast<std::uint8_t>(i) } }, 20));
 	}
 	ASSERT_FALSE(budget.Admit({ { 10, 0, 1, 200 } }, 20));
+}
+
+TEST(NatServerHolePunch, AClockGoingBackDoesNotHoldAnAddressBack)
+{
+	SweepBudget budget;
+	const IPv4 peer{ { 192, 0, 2, 1 } };
+	ASSERT_TRUE(budget.Admit(peer, 1'000'000));
+	ASSERT_TRUE(budget.Admit(peer, 0));
+	ASSERT_FALSE(budget.Admit(peer, 1));
+}
+
+// Ten sweeps a minute, each address kept five minutes, leave at most 50 live addresses. Only a
+// clock that went back fills all 64: the addresses swept at the later time stay live.
+TEST(NatServerHolePunch, TheSweptAddressListDropsTheOldestPastItsCap)
+{
+	SweepBudget budget;
+	const auto address = [](std::size_t n) {
+		return IPv4{ { 10, 2, static_cast<std::uint8_t>(n >> 8), static_cast<std::uint8_t>(n) } };
+	};
+	std::size_t swept = 0;
+	const auto sweep = [&](std::size_t count, std::uint64_t now) {
+		for (std::size_t i = 0; i < count; ++i) {
+			ASSERT_TRUE(budget.Admit(address(swept++), now));
+		}
+	};
+	for (std::uint64_t minute = 0; minute < 4; ++minute) {
+		sweep(kMaxSweepsPerWindow, minute * kSweepWindowMs);
+	}
+	// Address 0 is still within its five minutes, but this call empties the minute window: once the
+	// clock goes back, Prune() keeps every record later than now.
+	ASSERT_FALSE(budget.Admit(address(0), 4 * kSweepWindowMs));
+	const std::uint64_t back = 500;
+	sweep(kMaxSweepsPerWindow, back);
+	sweep(kMaxSweepsPerWindow, back + kSweepWindowMs);
+	const std::uint64_t now = back + 2 * kSweepWindowMs;
+	ASSERT_FALSE(budget.Admit(address(0), now));
+	sweep(kMaxSweptAddresses - swept, now);
+	sweep(1, now);
+	// The first address made room, so it may be swept again within its five minutes.
+	ASSERT_TRUE(budget.Admit(address(0), now));
+	ASSERT_FALSE(budget.Admit(address(2), now));
 }
 
 TEST(NatServerHolePunch, AFailedHolePunchFallsBackToTheNatCallbackOnce)

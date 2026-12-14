@@ -473,6 +473,25 @@ TEST(NatRendezvousPolicy, RequesterCooldownsDoNotPushOutANoRendezvousMark)
 	ASSERT_FALSE(requests.Start(silent, 1000 + NatRendezvous::kRequesterAttemptMs));
 }
 
+TEST(NatRendezvousPolicy, WithOnlyNoRendezvousMarksTheOldestMakesRoom)
+{
+	Requests requests;
+	const auto target = [](std::size_t i) {
+		return NatRendezvous::SKadRendezvousTarget{ 0x0C000000u + static_cast<std::uint32_t>(i),
+			kTargetPort,
+			HashOfIndex(i),
+			0x0B71000C,
+			5000 };
+	};
+	for (std::size_t i = 0; i < NatRendezvous::kMaxRequesterMarks + 1; ++i) {
+		ASSERT_TRUE(requests.Start(target(i), 1000));
+		ASSERT_TRUE(requests.NoRendezvous(target(i).ip, kTargetPort).has_value());
+	}
+	ASSERT_TRUE(requests.Start(target(0), 2000));
+	ASSERT_FALSE(requests.Start(target(1), 2000));
+	ASSERT_FALSE(requests.Start(target(NatRendezvous::kMaxRequesterMarks), 2000));
+}
+
 // A known source at the attempt's endpoint answers OP_FILENOTFOUND: it is the target itself only when
 // it carries the attempt's hash, as a source that connected before does.
 TEST(NatRendezvousPolicy, RequesterFileNotFoundFromAKnownSourceIsTheTargetsOnlyWithItsHash)
