@@ -335,7 +335,6 @@ modules:
     buildsystem: autotools
     config-opts:
       - --with-gtk=3
-      - --enable-unicode
       - --disable-debug
       - --disable-shared
       - --disable-mediactrl

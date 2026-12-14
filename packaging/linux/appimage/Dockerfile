@@ -145,7 +145,7 @@ RUN wget -qO /tmp/ngtcp2.tar.xz "${NGTCP2_TARBALL_URL}" \
 
 # wxWidgets from source. --disable-shared so wx links statically into
 # aMule, sidestepping the wxGTK-SONAME-mismatch problem AppImage users
-# hit on distros shipping a different wx 3.2 patch level than the
+# hit on distros shipping a different wx release than the
 # Ubuntu 22.04 base. Subsystems aMule doesn't use are disabled to
 # shrink the static archives.
 WORKDIR /opt/wxwidgets
@@ -156,7 +156,6 @@ RUN wget -q "https://github.com/wxWidgets/wxWidgets/releases/download/v${WX_VERS
     && ./configure \
         --prefix=/usr/local \
         --with-gtk=3 \
-        --enable-unicode \
         --disable-debug \
         --disable-shared \
         --disable-mediactrl \

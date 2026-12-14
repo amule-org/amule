@@ -17,13 +17,14 @@ endif
 WX_BUILD = $(CURDIR)/obj-wx
 WX_STAGE = $(CURDIR)/debian/wx-stage
 WX_LIBDIR = /usr/lib/$(DEB_HOST_MULTIARCH)/amule
+WX_RELEASE = 3.4
 # A cross-built wx names its config after the host triplet.
 ifeq ($(DEB_BUILD_GNU_TYPE),$(DEB_HOST_GNU_TYPE))
-WX_CONFIG = $(WX_STAGE)$(WX_LIBDIR)/wx/config/gtk3-unicode-3.2
+WX_CONFIG = $(WX_STAGE)$(WX_LIBDIR)/wx/config/gtk3-unicode-$(WX_RELEASE)
 else
-WX_CONFIG = $(WX_STAGE)$(WX_LIBDIR)/wx/config/$(DEB_HOST_GNU_TYPE)-gtk3-unicode-3.2
+WX_CONFIG = $(WX_STAGE)$(WX_LIBDIR)/wx/config/$(DEB_HOST_GNU_TYPE)-gtk3-unicode-$(WX_RELEASE)
 endif
-WX_LIBS = baseu-3.2 baseu_net-3.2 gtk3u_core-3.2 gtk3u_stc-3.2
+WX_LIBS = $(addsuffix -$(WX_RELEASE),baseu baseu_net gtk3u_core gtk3u_stc)
 
 # Only base, net, core and stc are linked. Image, regex and compression
 # libraries come from the system, so their security updates apply.
@@ -34,6 +35,7 @@ WX_CONFIGURE = \
 	--libdir='$${exec_prefix}/lib/$(DEB_HOST_MULTIARCH)/amule' \
 	--with-gtk=3 \
 	--disable-debug \
+	--disable-rpath \
 	--disable-aui \
 	--disable-debugreport \
 	--disable-html \
@@ -117,6 +119,11 @@ override_dh_auto_test:
 execute_after_dh_auto_install:
 	mkdir -p debian/tmp$(WX_LIBDIR)
 	cp -a $(foreach l,$(WX_LIBS),$(WX_STAGE)$(WX_LIBDIR)/libwx_$(l).so.*) debian/tmp$(WX_LIBDIR)/
+	# wx's own translations. Named wxstd.mo, the name wx falls back to, so they never clash
+	# with a distro wx$(WX_RELEASE)-i18n, whose wxstd-$(WX_RELEASE).mo wx prefers.
+	cd $(WX_STAGE)/usr/share/locale && for mo in */LC_MESSAGES/wxstd-$(WX_RELEASE).mo; do \
+		install -D -m644 $$mo $(CURDIR)/debian/tmp/usr/share/locale/$${mo%-$(WX_RELEASE).mo}.mo; \
+	done
 
 # dh_installchangelogs ships CHANGELOG.md, debian/copyright replaces LICENSE.md, and
 # INSTALL.md is about building from source.
