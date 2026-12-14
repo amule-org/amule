@@ -341,7 +341,7 @@ build_static() {
     # Belt-and-suspenders: the Dockerfile already gates on this, re-check here.
     local b
     for b in amuled amulecmd amuleapi amule-media-probe; do
-        file "${outdir}/${b}" | grep -q "statically linked" \
+        file "${outdir}/${b}" | grep -qE "statically linked|static-pie linked" \
             || { echo "fatal: ${b} is not statically linked" >&2; exit 1; }
     done
 

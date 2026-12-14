@@ -84,7 +84,7 @@ requires a nonblank display and opening Preferences through keyboard input;
 screenshots still need human review for missing or incorrectly drawn widgets.
 These jobs use software rendering and do not establish scrolling smoothness or
 GPU-driver compatibility. They test the desktop versions shipped by Ubuntu
-26.04, not a pinned GNOME 49 or a complete Plasma desktop session.
+26.04, not a specific GNOME release or a complete Plasma desktop session.
 
 For local reproduction, install the packages listed in
 `.github/workflows/flatpak-smoke.yml`, install the bundle for the current user,

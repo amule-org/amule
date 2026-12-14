@@ -168,7 +168,7 @@ are published.
    flatpak run org.amule.aMule
    ```
 
-The Flatpak runs against the GNOME Platform 50 runtime, but the
+The Flatpak runs against the GNOME Platform 51 runtime, but the
 manifest grants `--filesystem=home` so aMule has full access to
 your home directory and stores state in `~/.aMule/` — the same
 path as a native install. Existing config, shared files, and

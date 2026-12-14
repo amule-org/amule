@@ -23,7 +23,7 @@
 
 app-id: org.amule.aMule
 runtime: org.gnome.Platform
-runtime-version: '50'
+runtime-version: '51'
 sdk: org.gnome.Sdk
 command: amule
 
@@ -240,7 +240,7 @@ modules:
       - -DENABLE_NLS=YES
       - -DENABLE_UPNP=YES
       - -DENABLE_IP2COUNTRY=YES
-      # GNOME 49 SDK ships libbfd at build time, the runtime doesn't,
+      # The GNOME SDK ships libbfd at build time, the runtime doesn't,
       # so the installed flatpak aborts at startup with
       # "libbfd-2.46.so: cannot open shared object file" unless we
       # opt out of the libbfd path. MuleDebug.cpp's !HAVE_BFD fallback
