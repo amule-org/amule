@@ -1,0 +1,45 @@
+# Installs the wxWidgets pinned in packaging/linux/versions.env into
+# $MINGW_PREFIX, for jobs on msys2/setup-msys2 (CLANG64 or CLANGARM64).
+#
+# MSYS2's wxwidgets3.4-msw is a UTF-8-only build of wx, which aborts aMule at
+# startup, so packaging/windows/build-wx.sh builds wx's default wchar_t build.
+# The build takes minutes, so its install is cached per environment, wx pin and
+# script. Only master saves the cache; a run elsewhere that misses it builds wx.
+# Needs cmake, ninja, the toolchain, libpng, libjpeg-turbo and zlib installed.
+name: wxWidgets for MSYS2
+description: Install the pinned wxWidgets into $MINGW_PREFIX, from the cache when it has it.
+
+runs:
+  using: composite
+  steps:
+    - name: wxWidgets cache key
+      id: key
+      shell: msys2 {0}
+      run: |
+        set -euo pipefail
+        . packaging/linux/versions.env
+        # Hashes only, so cache-retention.yml sees one family per environment and
+        # drops the previous build when the pin or the script changes.
+        echo "key=wx-${MSYSTEM}-${WX_SHA256}-${{ hashFiles('packaging/windows/build-wx.sh') }}" >> "$GITHUB_OUTPUT"
+    - name: Restore wxWidgets
+      id: restore
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ runner.temp }}/wx.tar.gz
+        key: ${{ steps.key.outputs.key }}
+    - name: Build wxWidgets
+      if: steps.restore.outputs.cache-hit != 'true'
+      shell: msys2 {0}
+      run: packaging/windows/build-wx.sh "$(cygpath -u '${{ runner.temp }}')/wx.tar.gz"
+    - name: Save wxWidgets
+      if: steps.restore.outputs.cache-hit != 'true' && github.ref == 'refs/heads/master'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ runner.temp }}/wx.tar.gz
+        key: ${{ steps.key.outputs.key }}
+    - name: Install wxWidgets
+      shell: msys2 {0}
+      run: |
+        set -euo pipefail
+        tar -xzf "$(cygpath -u '${{ runner.temp }}')/wx.tar.gz" -C "$MINGW_PREFIX"
+        echo "wx-config: $(wx-config --version) $(wx-config --selected-config)"

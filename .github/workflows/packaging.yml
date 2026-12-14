@@ -29,6 +29,7 @@ on:
       - '.github/workflows/flatpak-smoke.yml'
       - '.github/apt-ci.conf'
       - '.github/actions/apt-install/**'
+      - '.github/actions/msys2-wx/**'
       - 'src/**'
       # Web UI translations; I18n CI checks them.
       - '!src/webapi/static/i18n/**'
@@ -829,10 +830,8 @@ jobs:
   # Windows — portable .zip for x64 (CLANG64) and ARM64 (CLANGARM64).
   #
   # Both arches are clang + UCRT so there is one Windows toolchain to reason
-  # about, and a Windows-specific bug reproduces the same on either. x64 moved
-  # off MINGW64 because wxWidgets 3.3 is not packaged for that environment --
-  # MSYS2 ships it only for clang-x86_64, clang-aarch64 and ucrt-x86_64 -- and
-  # 3.3 is what makes the app follow the system light/dark appearance.
+  # about, and a Windows-specific bug reproduces the same on either. wxWidgets
+  # comes from .github/actions/msys2-wx, at the version pinned for Linux.
   # ------------------------------------------------------------------
   windows-zip:
     name: Windows portable .zip (${{ matrix.arch }})
@@ -889,7 +888,6 @@ jobs:
             ${{ matrix.pkg_prefix }}-python
             ${{ matrix.pkg_prefix }}-readline
             ${{ matrix.pkg_prefix }}-toolchain
-            ${{ matrix.pkg_prefix }}-wxwidgets3.3-msw
             ${{ matrix.pkg_prefix }}-zlib
             git
             python
@@ -932,6 +930,7 @@ jobs:
         # aMule-snapshot-Windows-*.zip instead of
         # aMule-<tag>-Windows-*.zip.
         run: git config --global --add safe.directory '*'
+      - uses: ./.github/actions/msys2-wx
       # MSYS2 only packages pupnp 1.14.x; build the pinned 22.x from source so
       # the Windows portable gets the UPnP fixes released in 22.0.4 (issue
       # #242). Installed into $MINGW_PREFIX so find_package(UPNP CONFIG) picks

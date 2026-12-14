@@ -18,6 +18,8 @@ on:
       - '.github/workflows/ccpp.yml'
       - '.github/apt-ci.conf'
       - '.github/actions/apt-install/**'
+      - '.github/actions/msys2-wx/**'
+      - 'packaging/windows/build-wx.sh'
   pull_request:
     branches: [ "**" ]
     paths:
@@ -35,6 +37,8 @@ on:
       - '.github/workflows/ccpp.yml'
       - '.github/apt-ci.conf'
       - '.github/actions/apt-install/**'
+      - '.github/actions/msys2-wx/**'
+      - 'packaging/windows/build-wx.sh'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.ref == 'refs/heads/master' && github.sha || '' }}
@@ -97,10 +101,9 @@ env:
     pkg-config \
     wxwidgets
 
-  # CLANG64, not MINGW64: wxWidgets 3.3 is not packaged for the latter, and
-  # 3.3 is what the system light/dark appearance support needs. This also
-  # matches the CLANGARM64 leg the release packaging uses, so CI and the
-  # shipped Windows builds share one toolchain.
+  # CLANG64, as the release packages use. wxWidgets is not in this list: the
+  # .github/actions/msys2-wx step builds it, since MSYS2's wx 3.4 aborts aMule.
+  # libjpeg-turbo, libpng and zlib are for that build.
   cmake_mingw_w64_deps: |
     mingw-w64-clang-x86_64-boost
     mingw-w64-clang-x86_64-ccache
@@ -108,13 +111,14 @@ env:
     mingw-w64-clang-x86_64-crypto++
     mingw-w64-clang-x86_64-gettext
     mingw-w64-clang-x86_64-libgd
+    mingw-w64-clang-x86_64-libjpeg-turbo
     mingw-w64-clang-x86_64-libmaxminddb
+    mingw-w64-clang-x86_64-libpng
     mingw-w64-clang-x86_64-ngtcp2
     mingw-w64-clang-x86_64-ninja
     mingw-w64-clang-x86_64-pkgconf
     mingw-w64-clang-x86_64-readline
     mingw-w64-clang-x86_64-toolchain
-    mingw-w64-clang-x86_64-wxwidgets3.3-msw
     mingw-w64-clang-x86_64-zlib
 
   cmake_common_config_flags: |-
@@ -759,6 +763,7 @@ jobs:
             echo "::warning::MSYS2 dependency installation failed; retrying in ${delay}s."
             sleep "$delay"
           done
+      - uses: ./.github/actions/msys2-wx
       # MSYS2 only packages pupnp 1.14.x; build the pinned 22.x from source so
       # Windows gets the UPnP fixes released in 22.0.4 (issue #242). Installed
       # into $MINGW_PREFIX so find_package(UPNP CONFIG) picks it up and the DLL
