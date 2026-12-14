@@ -42,6 +42,51 @@ function currentRoute() {
   return known ? key : DEFAULT_ROUTE;
 }
 
+// A horizontal two-finger scroll moves to the next or previous page of the
+// toolbar. Left alone, the browser would replay its history instead and land on
+// whichever page was visited last.
+const SWIPE_DISTANCE = 120; // wheel pixels that make one swipe
+const SWIPE_PAUSE_MS = 700; // the trackpad keeps sending events after the fingers lift
+const SWIPE_GAP_MS = 200;   // a longer silence starts a new gesture
+
+// Whether something under the pointer can still scroll sideways that way, such
+// as a wide table.
+function canScrollSideways(el, dx) {
+  for (; el && el !== document.documentElement; el = el.parentElement) {
+    const { overflowX } = getComputedStyle(el);
+    if ((overflowX === "auto" || overflowX === "scroll") && el.scrollWidth > el.clientWidth) {
+      const maxLeft = el.scrollWidth - el.clientWidth;
+      if (dx < 0 ? el.scrollLeft > 0 : el.scrollLeft < maxLeft - 1) return true;
+    }
+  }
+  return false;
+}
+
+function useSwipeBetweenPages() {
+  useEffect(() => {
+    let sum = 0;
+    let last = 0;
+    let pausedUntil = 0;
+    const onWheel = (e) => {
+      if (e.ctrlKey || e.defaultPrevented || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      if (canScrollSideways(e.target, e.deltaX)) return;
+      e.preventDefault(); // no history swipe either
+      if (e.timeStamp < pausedUntil) return;
+      if (e.timeStamp - last > SWIPE_GAP_MS) sum = 0;
+      last = e.timeStamp;
+      sum += e.deltaX;
+      if (Math.abs(sum) < SWIPE_DISTANCE) return;
+      const at = ROUTES.findIndex((r) => r.key === currentRoute());
+      const next = at < 0 ? null : ROUTES[at + (sum > 0 ? 1 : -1)];
+      sum = 0;
+      pausedUntil = e.timeStamp + SWIPE_PAUSE_MS;
+      if (next) location.hash = "#/" + next.key;
+    };
+    window.addEventListener("wheel", onWheel, { passive: false });
+    return () => window.removeEventListener("wheel", onWheel);
+  }, []);
+}
+
 // Set when a reverse proxy signed the user in. Such a user may have no
 // password, and signing out of amuleapi alone would sign them straight back in.
 let proxyUser = null;
@@ -119,6 +164,7 @@ function App() {
 // --- shell --------------------------------------------------------------
 function Shell({ role, onLogout }) {
   const [route, setRoute] = useState(currentRoute());
+  useSwipeBetweenPages();
 
   useEffect(() => {
     document.body.classList.toggle("role-guest", role === "guest");
