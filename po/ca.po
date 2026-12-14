@@ -11,12 +11,13 @@
 # minterior <minterior@gmail.com>.
 # Kisnov <kisnov@users.noreply.hosted.weblate.org>, 2026.
 # Aniol <aniol@users.noreply.hosted.weblate.org>, 2026.
+# Toni Gurguí <tgurgui@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-12 09:02+0000\n"
+"PO-Revision-Date: 2026-12-14 10:39+0000\n"
 "Last-Translator: Kisnov <kisnov@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Catalan <https://hosted.weblate.org/projects/amule/amule-application/ca/>\n"
 "Language: ca\n"
@@ -1283,15 +1284,15 @@ msgstr "No s'ha pogut iniciar la reconnexió; es tornarà a provar d'aquí a poc
 #: src/amule-remote-gui.cpp
 #, c-format
 msgid "The core is preparing the file list (%s)"
-msgstr ""
+msgstr "El nucli està preparant la llista de fitxers (%s)"
 
 #. TRANSLATORS:
 #. The list of downloads and shared files arriving from aMule. The two %s are sizes,
 #. such as "1.20 MiB" and "6.61 MiB".
 #: src/amule-remote-gui.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Receiving the file list (%s of %s)"
-msgstr "S'estan carregant els fitxers temporals (%u de %u)"
+msgstr "Rebent la llista de fitxers (%s de %s)"
 
 #: src/amule-remote-gui.cpp
 msgid "Ready"
@@ -2885,16 +2886,15 @@ msgstr "La comprovació de versió no està disponible en aquest dimoni."
 
 #: src/ExternalConn.cpp
 msgid "Use GET_UPDATE for incremental detail."
-msgstr ""
+msgstr "Utilitzeu GET_UPDATE per obtenir el detall incremental."
 
 #: src/ExternalConn.cpp
 msgid "GET_UPDATE requires incremental detail."
-msgstr ""
+msgstr "GET_UPDATE requereix el detall incremental."
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "Folder is not shared."
-msgstr "S'ha trobat %i fitxer compartit"
+msgstr "La carpeta no és compartida."
 
 #: src/ExternalConn.cpp
 msgid "Invalid complete-file deletion target."
