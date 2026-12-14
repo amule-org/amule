@@ -1206,6 +1206,18 @@ TEST(NatServerHolePunch, ParsesOnlyAnAnswerOfExactly27Bytes)
 	ASSERT_FALSE(NatCallback::ParseForeignCallbackAnswer(nullptr, 27).has_value());
 }
 
+TEST(NatServerHolePunch, RefusesACrossServerAnswerWithoutATargetPort)
+{
+	std::array<std::uint8_t, 27> bytes{};
+	PokeUInt32(bytes.data(), 0x0B000001);
+	PokeUInt32(bytes.data() + 6, 0x01020305);
+	std::fill(bytes.begin() + 11, bytes.end(), 0x44);
+
+	ASSERT_FALSE(NatCallback::ParseForeignCallbackAnswer(bytes.data(), bytes.size()).has_value());
+	PokeUInt16(bytes.data() + 4, 4672);
+	ASSERT_TRUE(NatCallback::ParseForeignCallbackAnswer(bytes.data(), bytes.size()).has_value());
+}
+
 TEST(NatServerHolePunch, RequestsACrossServerCallbackOnlyForAnOddLowIdOnAServerThatTakesIt)
 {
 	NatCallback::ForeignRequestFacts facts;

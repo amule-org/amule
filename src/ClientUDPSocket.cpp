@@ -2445,7 +2445,7 @@ bool CClientUDPSocket::TryProcessForeignNatCallback(uint32 ip, uint8_t *buffer, 
 		NatCallback::ParseForeignCallbackAnswer(body->data, body->size);
 	if (!answer || !m_foreignCallbacks.AnswersPending(ip, answer->targetId, answer->targetHash, now)) {
 		AddDebugLogLineN(logClientUDP,
-			CFormat("Dropped a cross-server 0xA7 from %s: no pending request") %
+			CFormat("Dropped a cross-server 0xA7 from %s: not an answer to a pending request") %
 				Uint32toStringIP(ip));
 		return true;
 	}
