@@ -41,6 +41,7 @@
 #include <atomic>
 #include <cstdint>
 #include <cstdlib>
+#include <ctime>
 #include <locale>
 #include <sstream>
 #include <thread>
@@ -360,6 +361,32 @@ std::string ToJson(const ClientSnapshot &c)
 	  << (c.part_progress_percent >= 0.0 ? JsonDoubleToString(c.part_progress_percent)
 					     : std::string("null"));
 	o << "}";
+	return o.str();
+}
+
+// `client_upload_ended`: who got the file, how much of it, and when. The identity and the file
+// are the ones the client had while it held the slot; the byte count is passed in, since it is
+// the last one seen.
+std::string UploadEndedJson(const ClientSnapshot &c,
+	std::uint64_t uploaded_bytes_session,
+	std::time_t started_at,
+	std::time_t ended_at)
+{
+	std::ostringstream o;
+	o.imbue(std::locale::classic());
+	o << "{\"ecid\":" << c.ecid << ",\"name\":" << JsonStrOrNull(!c.client_name.empty(), c.client_name)
+	  << ",\"user_hash\":\"" << EscJson(c.user_hash) << "\""
+	  << ",\"ip\":" << JsonStrOrNull(!c.ip.empty(), c.ip)
+	  << ",\"ipv6\":" << JsonStrOrNull(!c.ipv6.empty(), c.ipv6)
+	  << ",\"port\":" << (c.HasAddress() ? std::to_string(c.port) : std::string("null"))
+	  << ",\"country_code\":" << JsonStrOrNull(!c.country_code.empty(), c.country_code)
+	  << ",\"software\":" << JsonStrOrNull(!c.software.empty(), c.software)
+	  << ",\"software_version\":" << JsonStrOrNull(!c.software_version.empty(), c.software_version)
+	  << ",\"upload_file_hash\":" << JsonStrOrNull(!c.upload_file_hash.empty(), c.upload_file_hash)
+	  << ",\"upload_file_name\":" << JsonStrOrNull(!c.upload_file_name.empty(), c.upload_file_name)
+	  << ",\"uploaded_bytes_session\":" << uploaded_bytes_session
+	  << ",\"started_at\":" << static_cast<long long>(started_at)
+	  << ",\"ended_at\":" << static_cast<long long>(ended_at) << "}";
 	return o.str();
 }
 
@@ -704,7 +731,7 @@ void EmitStatusDiffAndUpdate(CEventBus &bus, LastSeenState &prev, const CState::
 	}
 }
 
-void EmitDiffsAndUpdate(CEventBus &bus, LastSeenState &prev, const CState &state)
+void EmitDiffsAndUpdate(CEventBus &bus, LastSeenState &prev, const CState &state, std::time_t now)
 {
 	EnforceSinglePublisher();
 	// Snapshot the current state under its read locks. Files are the exception, walked in place
@@ -869,6 +896,45 @@ void EmitDiffsAndUpdate(CEventBus &bus, LastSeenState &prev, const CState &state
 	DiffMap(bus, "client", prev.clients, new_clients, [](const ClientSnapshot &c) {
 		return RemovedEcidPayload(c);
 	});
+	// A client that held an upload slot last tick and does not now has finished: its row went
+	// away, or it left the state. The slot's byte count stays on the row until the next slot
+	// starts, so the row, when there is one, has the final figure; a removed client has only the
+	// last one seen.
+	{
+		std::vector<std::pair<std::string, std::string>> ended;
+		for (const auto &kv : prev.clients) {
+			const ClientSnapshot &before = kv.second;
+			if (before.upload_state != "uploading") {
+				continue;
+			}
+			const auto now_it = new_clients.find(kv.first);
+			if (now_it != new_clients.end() && now_it->second.upload_state == "uploading") {
+				continue;
+			}
+			const std::uint64_t bytes = now_it == new_clients.end()
+							    ? before.uploaded_bytes_session
+							    : std::max(before.uploaded_bytes_session,
+								      now_it->second.uploaded_bytes_session);
+			const auto started = prev.upload_started_at.find(kv.first);
+			ended.emplace_back("client_upload_ended",
+				UploadEndedJson(before,
+					bytes,
+					started != prev.upload_started_at.end() ? started->second : now,
+					now));
+		}
+		bus.PublishBatch(ended);
+		for (auto it = prev.upload_started_at.begin(); it != prev.upload_started_at.end();) {
+			const auto c = new_clients.find(it->first);
+			it = (c != new_clients.end() && c->second.upload_state == "uploading")
+				     ? std::next(it)
+				     : prev.upload_started_at.erase(it);
+		}
+		for (const auto &kv : new_clients) {
+			if (kv.second.upload_state == "uploading") {
+				prev.upload_started_at.emplace(kv.first, now);
+			}
+		}
+	}
 	// Note for consumers: one PATCH of the friend slot can produce two friend_updated events,
 	// because granting it to one friend clears it on whoever held it before.
 	DiffMap(bus, "friend", prev.friends, new_friends, [](const FriendSnapshot &f) {

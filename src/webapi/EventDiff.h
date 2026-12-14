@@ -28,6 +28,7 @@
 #include "State.h"
 #include "Refresher.h"
 
+#include <ctime>
 #include <map>
 #include <string>
 #include <cstdint>
@@ -52,6 +53,10 @@ struct LastSeenState
 	std::map<std::uint32_t, FileSnapshot> files;
 	std::map<std::uint32_t, ServerSnapshot> servers;
 	std::map<std::uint32_t, ClientSnapshot> clients;
+	// When each client that holds an upload slot was first seen holding it, in unix seconds. It
+	// is what `client_upload_ended` reports as `started_at`, so it is as late as the tick that
+	// first saw the slot, and an entry is dropped once its client stops uploading.
+	std::map<std::uint32_t, std::time_t> upload_started_at;
 	std::map<std::uint32_t, FriendSnapshot> friends;
 	// Compare the published representation so changes hidden by nullable fields stay silent.
 	// An empty baseline ensures the first tick publishes the complete dashboard.
@@ -92,7 +97,10 @@ struct LastSeenState
 // for byte, so clients overwrite their cache slot from it. `_removed` payload: `{"ecid": N}` for
 // ECID-keyed types, `{"hash": "..."}` for hash-keyed ones. `status_changed` payload: the nested
 // REST /status envelope, from state.Dashboard() so all three pieces stay consistent.
-void EmitDiffsAndUpdate(CEventBus &bus, LastSeenState &prev, const CState &state);
+//
+// `now` is the wall clock of this tick, for the times `client_upload_ended` carries.
+void EmitDiffsAndUpdate(
+	CEventBus &bus, LastSeenState &prev, const CState &state, std::time_t now = std::time(nullptr));
 
 // Publish a changed dashboard without advancing collection baselines. Shared by successful
 // full diffs and status-only failed refreshes; the dashboard matches REST's best-effort state.

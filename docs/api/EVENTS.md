@@ -35,7 +35,7 @@ function onEvent(ev) {
 const EVENT_TYPES = [
   "download_added", "download_updated", "download_removed",
   "shared_added",   "shared_updated",   "shared_removed",
-  "client_added",   "client_updated",   "client_removed",
+  "client_added",   "client_updated",   "client_removed",   "client_upload_ended",
   "server_added",   "server_updated",   "server_removed",
   "friend_added",   "friend_updated",   "friend_removed",
   "status_changed", "log_appended",
@@ -554,6 +554,33 @@ It never carries a `parts` bitmap — those are opt-in on the per-file client ro
 ```json
 { "ecid": 4382 }
 ```
+
+#### `client_upload_ended`
+
+A client that held an upload slot on the previous tick and does not hold it now: it finished, it was dropped from the slot, or it disconnected. An application that records uploads (a history of who took what) can read this one event instead of sampling `/clients` and missing the sessions that fit between two samples.
+
+```json
+{
+  "ecid":                   4382,
+  "name":                   "AnonymousPeer",
+  "user_hash":              "1f2e3a...",
+  "ip":                     "203.0.113.42",
+  "ipv6":                   null,
+  "port":                   4662,
+  "country_code":           "de",
+  "software":               "emule",
+  "software_version":       "0.50a",
+  "upload_file_hash":       "8b54a3c20fae9e4b9f7e0c2c8c01b6b1",
+  "upload_file_name":       "example-distribution.iso",
+  "uploaded_bytes_session": 22000000,
+  "started_at":             1767225600,
+  "ended_at":               1767225660
+}
+```
+
+The identity and the file are what the client had while it held the slot. `uploaded_bytes_session` is the same figure the client row carries, the bytes sent to that client in this slot. The daemon keeps it on the row until the next slot starts, so it is the final figure when the client is still listed; for a client that has gone away it is the last one seen. Fields that are unknown are `null`, as on the client rows.
+
+`started_at` and `ended_at` are Unix seconds on the clock of the machine that runs amuleapi. They are the ticks that saw the slot begin and end, so each is up to a second late, and a slot that begins and ends between two ticks is not seen at all. A daemon that was already serving a client when amuleapi started reports the first tick as the start. The event follows the `client_updated` or `client_removed` of the same tick, and a client that is still uploading, even a different file, sends nothing. While nobody has been subscribed for a few ticks amuleapi stops diffing (see `idle` above), so a slot that ends in that time is never reported: the event is for a consumer that stays connected, and the client rows say nothing about a slot that is over.
 
 ### `status` channel
 
