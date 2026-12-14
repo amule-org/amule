@@ -26,11 +26,17 @@
 //
 // The reply handlers (OP_REASKACK, OP_QUEUEFULL, OP_FILENOTFOUND) used to find the asking source by
 // the uint32 form of the datagram's address. An IPv6 source has none, so it was a 0, which matched
-// any source whose own IPv4 was 0. The decision is the pure DownloadQueueUdpMatch::Matches().
+// any source whose own IPv4 was 0. The pure DownloadQueueUdpMatch::Matches() and AnswerSource
+// decide it. AnswerSource also takes a reply from another port when only one source has that
+// address.
 
 #include <muleunit/test.h>
 
 #include <DownloadQueue.h>
+
+#include <cstdint>
+#include <initializer_list>
+#include <tuple>
 
 using namespace muleunit;
 
@@ -92,4 +98,64 @@ TEST(DownloadQueueUdpMatch, MappedIPv4MatchesTheIPv4Client)
 	ASSERT_TRUE(DownloadQueueUdpMatch::Matches(mapped, 4672, kV4, 4672));
 	ASSERT_TRUE(DownloadQueueUdpMatch::Matches(kV4, 4672, mapped, 4672));
 	ASSERT_FALSE(DownloadQueueUdpMatch::Matches(mapped, 4672, kOtherV4, 4672));
+}
+
+namespace
+{
+constexpr int kFirst = 1;
+constexpr int kSecond = 2;
+
+const int *Pick(DownloadQueueUdpMatch::AnswerSource<const int> answer,
+	std::initializer_list<std::tuple<const int *, CNetworkAddress, std::uint16_t>> sources)
+{
+	for (const auto &[client, address, port] : sources) {
+		if (answer.Offer(client, address, port)) {
+			break;
+		}
+	}
+	return answer.Result();
+}
+} // namespace
+
+TEST(DownloadQueueUdpMatch, AnswerFromTheHelloPortFindsItsSource)
+{
+	const DownloadQueueUdpMatch::AnswerSource<const int> answer(kV4, 4672, true);
+	ASSERT_TRUE(Pick(answer, { { &kFirst, kV4, 4673 }, { &kSecond, kV4, 4672 } }) == &kSecond);
+}
+
+TEST(DownloadQueueUdpMatch, AnswerFromAnotherPortFindsTheOnlySourceAtThatAddress)
+{
+	// A NAT gave the answer a port of its own.
+	const DownloadQueueUdpMatch::AnswerSource<const int> answer(kV4, 50000, true);
+	ASSERT_TRUE(Pick(answer, { { &kFirst, kV4, 4672 }, { &kSecond, kOtherV4, 4672 } }) == &kFirst);
+	const DownloadQueueUdpMatch::AnswerSource<const int> mapped(
+		CNetworkAddress::FromString("::ffff:10.0.0.1"), 50000, true);
+	ASSERT_TRUE(Pick(mapped, { { &kFirst, kV4, 4672 } }) == &kFirst);
+	const DownloadQueueUdpMatch::AnswerSource<const int> v6(kV6, 50000, true);
+	ASSERT_TRUE(Pick(v6, { { &kFirst, kV6, 4672 } }) == &kFirst);
+}
+
+TEST(DownloadQueueUdpMatch, AnswerFromAnotherPortOfASharedAddressFindsNone)
+{
+	const DownloadQueueUdpMatch::AnswerSource<const int> answer(kV4, 50000, true);
+	ASSERT_TRUE(Pick(answer, { { &kFirst, kV4, 4672 }, { &kSecond, kV4, 4673 } }) == nullptr);
+}
+
+TEST(DownloadQueueUdpMatch, AnswerFromAnotherPortFindsNoneWhenTheCallerWantsThePort)
+{
+	const DownloadQueueUdpMatch::AnswerSource<const int> answer(kV4, 50000, false);
+	ASSERT_TRUE(Pick(answer, { { &kFirst, kV4, 4672 } }) == nullptr);
+	const DownloadQueueUdpMatch::AnswerSource<const int> exact(kV4, 4672, false);
+	ASSERT_TRUE(Pick(exact, { { &kFirst, kV4, 4672 } }) == &kFirst);
+}
+
+TEST(DownloadQueueUdpMatch, AnswerFromNowhereFindsNone)
+{
+	const DownloadQueueUdpMatch::AnswerSource<const int> other(kOtherV4, 50000, true);
+	ASSERT_TRUE(Pick(other, { { &kFirst, kV4, 4672 } }) == nullptr);
+	const DownloadQueueUdpMatch::AnswerSource<const int> absent(CNetworkAddress::Absent(), 4672, true);
+	ASSERT_TRUE(Pick(absent, { { &kFirst, CNetworkAddress::Absent(), 4672 } }) == nullptr);
+	const CNetworkAddress zero = CNetworkAddress::FromIPv4NetworkOrder(0);
+	const DownloadQueueUdpMatch::AnswerSource<const int> unspecified(zero, 50000, true);
+	ASSERT_TRUE(Pick(unspecified, { { &kFirst, zero, 4672 } }) == nullptr);
 }

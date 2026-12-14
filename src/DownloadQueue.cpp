@@ -895,7 +895,7 @@ void CDownloadQueue::ClearCompleted(const ListOfUInts32 &ecids)
 }
 
 CUpDownClient *CDownloadQueue::GetDownloadClientByIP_UDP(
-	const CNetworkAddress &address, uint16 nUDPPort) const
+	const CNetworkAddress &address, uint16 nUDPPort, bool anyPortOnUniqueHost) const
 {
 	if (!PeerAddressing::IsIndexable(address)) {
 		return nullptr;
@@ -903,21 +903,19 @@ CUpDownClient *CDownloadQueue::GetDownloadClientByIP_UDP(
 
 	wxMutexLocker lock(m_mutex);
 
-	for (FileQueue::size_type i = 0; i < m_filelist.size(); i++) {
-		const CKnownFile::SourceSet &set = m_filelist[i]->GetSourceList();
-
-		for (CKnownFile::SourceSet::const_iterator it = set.begin(); it != set.end(); ++it) {
-			CUpDownClient *client = it->GetClient();
+	DownloadQueueUdpMatch::AnswerSource<CUpDownClient> answer(address, nUDPPort, anyPortOnUniqueHost);
+	for (const CPartFile *file : m_filelist) {
+		for (const CClientRef &ref : file->GetSourceList()) {
+			CUpDownClient *client = ref.GetClient();
 			// The identity, or the IPv6 a source known by its IPv4 last said hello from.
 			const CNetworkAddress matched = PeerAddressing::MatchUdpSource(
 				address, client->GetUserAddress(), client->GetHelloIPv6Alias());
-			if (DownloadQueueUdpMatch::Matches(
-				    address, nUDPPort, matched, client->GetUDPPort())) {
+			if (answer.Offer(client, matched, client->GetUDPPort())) {
 				return client;
 			}
 		}
 	}
-	return nullptr;
+	return answer.Result();
 }
 
 /**

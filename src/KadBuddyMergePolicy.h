@@ -83,8 +83,8 @@ inline SKadBuddyMerge DecideKadBuddyMerge(const SKadBuddyMergeFacts &facts)
  * A callback through the stored buddy failed: move to the fallback.
  *
  * The callback is the signal because the source answers it with a TCP connection. A UDP reask
- * answer is matched by the exact IP and UDP port, so a source behind a NAT that changes the port
- * looks silent through a working buddy.
+ * answer from a port the source did not advertise counts only when no other source has that IP, so
+ * a source behind a NAT that changes the port can look silent through a working buddy.
  */
 inline bool ShouldSwitchToBuddyCandidate(
 	bool hasCandidate, bool callbackUnanswered, bool candidateIsFormer, bool otherLayoutTried)
