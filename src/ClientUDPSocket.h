@@ -148,6 +148,10 @@ public:
 		uint16 udpPort,
 		const NatPunch::VouchedPeer &peer,
 		bool kadRendezvous = false);
+	//! Dials a Kad rendezvous target at @a ip and @a udpPort: where its punch came from, or one of
+	//! the endpoints it is known at.
+	bool DialKadRendezvousTarget(
+		const NatRendezvous::SKadRendezvousTarget &target, uint32 ip, uint16 udpPort);
 	//! Starts the punch schedule for one peer and sends what is already due: the endpoint a 0x61, a
 	//! cross-server 0xA7 answer, a keepalive wake or a Kad rendezvous named, every 100 ms for 0.5 s,
 	//! then @a knownPorts and the port sweep one port per step (PunchScheduleSet). The hash of

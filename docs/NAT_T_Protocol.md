@@ -1487,7 +1487,10 @@ says. Before this, a firewalled aMule did not try such a source at all.
   each once, until a punch comes or the attempt ends. A hint that arrives after
   the first of these dials moves the hinted endpoint to the front, dialled at
   once. A punch from an endpoint one of these dials reached is not dialled
-  again; one from another endpoint is.
+  again; one from another endpoint is. Every dial carries the source's hash and
+  the crypt options of its Kad record, as the punches do
+  (`SKadRendezvousTarget::Peer()`), so a source that requires obfuscation
+  accepts it and the uTP dial is obfuscated from its SYN.
 - **End.** A verified hello from the source ends the attempt. Otherwise it ends
   after 45 s, and that source is not asked this way again for 10 minutes. One
   attempt per source is in flight, and at most 32 at once.
@@ -1585,6 +1588,7 @@ when the record declares it, else over uTP on its next attempt after its CAPS go
   endpoint and the endpoints earlier records named, as for the buddy rendezvous. Its first punch is what we
   dial; without one, its Kad endpoint is dialled after 1 s, then the earlier endpoints 5 s apart. The dial
   follows the [sender behavior](#sender-behavior): the preferred transport first, the other one if it fails.
+  It carries the source's hash and crypt options, as the buddy rendezvous dial does.
 - **Attempts.** The attempt is tracked with the buddy rendezvous requests (`CKadRendezvousRequests`): the
   same 32 slots, the 45 s attempt, the 10-minute cooldown after one times out, and the verified hello that
   completes it. Only the sends, which go to the source rather than a buddy, and the 2 s and 1 s timings differ.
