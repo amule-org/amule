@@ -40,7 +40,6 @@ CNetworkAddress Global()
 IPv6DialFacts Ready()
 {
 	IPv6DialFacts facts;
-	facts.requester = true;
 	facts.canKey = true;
 	facts.peerAllowed = true;
 	facts.quicServed = true;
@@ -54,14 +53,7 @@ DECLARE_SIMPLE(IPv6RequesterDial)
 
 TEST(IPv6RequesterDial, DialsWhenEveryRuleHolds)
 {
-	ASSERT_TRUE(ShouldDialIPv6Requester(Global(), kPort, Ready()));
-}
-
-TEST(IPv6RequesterDial, TheTargetDoesNotDial)
-{
-	IPv6DialFacts facts = Ready();
-	facts.requester = false;
-	ASSERT_FALSE(ShouldDialIPv6Requester(Global(), kPort, facts));
+	ASSERT_TRUE(IPv6DialRefusalOf(Global(), kPort, Ready()) == IPv6DialRefusal::None);
 }
 
 TEST(IPv6RequesterDial, NeedsAGlobalUnscopedAddress)
@@ -70,63 +62,54 @@ TEST(IPv6RequesterDial, NeedsAGlobalUnscopedAddress)
 		"fe80::1", "fd00::1", "2001:db8::1", "::ffff:192.0.2.1", "fe80::1%2"
 	};
 	for (const char *text : refused) {
-		ASSERT_FALSE(ShouldDialIPv6Requester(CNetworkAddress::FromString(text), kPort, Ready()));
+		ASSERT_TRUE(IPv6DialRefusalOf(CNetworkAddress::FromString(text), kPort, Ready()) ==
+			    IPv6DialRefusal::NoGlobalAddress);
 	}
 	// Global, but with an interface scope: only the scope refuses it.
 	const CNetworkAddress scoped = CNetworkAddress::IPv6FromOctets(
 		{ 0x2a, 0x00, 0x14, 0x50, 0x40, 0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2 }, 2);
 	ASSERT_TRUE(scoped.IsGloballyRoutableIPv6());
-	ASSERT_FALSE(ShouldDialIPv6Requester(scoped, kPort, Ready()));
-	ASSERT_FALSE(ShouldDialIPv6Requester(CNetworkAddress::Absent(), kPort, Ready()));
+	ASSERT_TRUE(IPv6DialRefusalOf(scoped, kPort, Ready()) == IPv6DialRefusal::NoGlobalAddress);
+	ASSERT_TRUE(IPv6DialRefusalOf(CNetworkAddress::Absent(), kPort, Ready()) ==
+		    IPv6DialRefusal::NoGlobalAddress);
 }
 
 TEST(IPv6RequesterDial, NeedsAUdpPort)
 {
-	ASSERT_FALSE(ShouldDialIPv6Requester(Global(), 0, Ready()));
+	ASSERT_TRUE(IPv6DialRefusalOf(Global(), 0, Ready()) == IPv6DialRefusal::NoPort);
 }
 
 TEST(IPv6RequesterDial, NeedsToKeyOurUdp)
 {
 	IPv6DialFacts facts = Ready();
 	facts.canKey = false;
-	ASSERT_FALSE(ShouldDialIPv6Requester(Global(), kPort, facts));
+	ASSERT_TRUE(IPv6DialRefusalOf(Global(), kPort, facts) == IPv6DialRefusal::CannotKey);
 }
 
 TEST(IPv6RequesterDial, RefusesAFilteredOrBannedPeer)
 {
 	IPv6DialFacts facts = Ready();
 	facts.peerAllowed = false;
-	ASSERT_FALSE(ShouldDialIPv6Requester(Global(), kPort, facts));
+	ASSERT_TRUE(IPv6DialRefusalOf(Global(), kPort, facts) == IPv6DialRefusal::PeerRefused);
 }
 
 TEST(IPv6RequesterDial, NeedsQuicServed)
 {
 	IPv6DialFacts facts = Ready();
 	facts.quicServed = false;
-	ASSERT_FALSE(ShouldDialIPv6Requester(Global(), kPort, facts));
+	ASSERT_TRUE(IPv6DialRefusalOf(Global(), kPort, facts) == IPv6DialRefusal::QuicNotServed);
 }
 
 TEST(IPv6RequesterDial, NeedsRoomForAnotherSocket)
 {
 	IPv6DialFacts facts = Ready();
 	facts.socketRoom = false;
-	ASSERT_FALSE(ShouldDialIPv6Requester(Global(), kPort, facts));
+	ASSERT_TRUE(IPv6DialRefusalOf(Global(), kPort, facts) == IPv6DialRefusal::NoSocketRoom);
 }
 
 TEST(IPv6RequesterDial, NeedsAHash)
 {
 	IPv6DialFacts facts = Ready();
 	facts.hasHash = false;
-	ASSERT_FALSE(ShouldDialIPv6Requester(Global(), kPort, facts));
-}
-
-TEST(IPv6RequesterDial, NamesTheFactThatRefused)
-{
-	IPv6DialFacts facts = Ready();
-	ASSERT_TRUE(IPv6DialRefusalOf(Global(), kPort, facts) == IPv6DialRefusal::None);
-	ASSERT_TRUE(IPv6DialRefusalOf(Global(), 0, facts) == IPv6DialRefusal::NoPort);
-	facts.hasHash = false;
 	ASSERT_TRUE(IPv6DialRefusalOf(Global(), kPort, facts) == IPv6DialRefusal::NoHash);
-	facts.requester = false;
-	ASSERT_TRUE(IPv6DialRefusalOf(Global(), kPort, facts) == IPv6DialRefusal::NotRequester);
 }

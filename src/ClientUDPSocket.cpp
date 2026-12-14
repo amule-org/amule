@@ -2294,10 +2294,9 @@ bool CClientUDPSocket::DialRendezvousPeer(
 
 #ifdef AMULE_NAT_IPV6_PUNCH
 bool CClientUDPSocket::DialRendezvousPeerIPv6(
-	const CNetworkAddress &address, uint16 udpPort, const NatPunch::VouchedPeer &peer, bool requester)
+	const CNetworkAddress &address, uint16 udpPort, const NatPunch::VouchedPeer &peer)
 {
 	NatPunch::IPv6DialFacts facts;
-	facts.requester = requester;
 	facts.canKey = CanKeyNatTUdp(address);
 	// The address came from the server and may point at a third party: the same filter and ban
 	// list as the IPv4 dial, before anything is sent.
@@ -2307,12 +2306,9 @@ bool CClientUDPSocket::DialRendezvousPeerIPv6(
 	facts.hasHash = peer.userHash != NatPunch::Hash{};
 	const NatPunch::IPv6DialRefusal refusal = NatPunch::IPv6DialRefusalOf(address, udpPort, facts);
 	if (refusal != NatPunch::IPv6DialRefusal::None) {
-		// The target does not dial: that is the normal case, not worth a line.
-		if (requester) {
-			AddDebugLogLineN(logClientUDP,
-				"No QUIC dial to " + AddressWithPort(address.ToWxString(), udpPort) + ": " +
-					NatPunch::IPv6DialRefusalText(refusal));
-		}
+		AddDebugLogLineN(logClientUDP,
+			"No QUIC dial to " + AddressWithPort(address.ToWxString(), udpPort) + ": " +
+				NatPunch::IPv6DialRefusalText(refusal));
 		return false;
 	}
 	// ID 1, as an IPv6 source from a server record (ServerSocket.cpp): an ID of 0 means "no ID"

@@ -700,8 +700,8 @@ dropped:
   IPv6 endpoint, once the burst is out, dials it over QUIC (never uTP), with no TCP port needed,
   only when it can key its UDP, the peer passes the IP filter and ban list, QUIC is served, the
   listen socket has room and the `0x61` gave a valid hash. uTP is out implicitly:
-  `CUpDownClient::StartNatTUtpDial()` needs a `GetConnectIP()` that is 0 for an IPv6 address, so
-  `TryNatTDial()` goes on to QUIC. With "require obfuscation", the QUIC transport sends no datagram
+  `CUpDownClient::StartNatTUtpDial()` needs a nonzero `GetConnectIP()`, and an IPv6 address gives
+  0, so `TryNatTDial()` goes on to QUIC. With "require obfuscation", the QUIC transport sends no datagram
   it cannot key (the datagram sink passes `IsClientCryptLayerRequired()`). The IPv4 handling is
   unchanged, and the IPv6 is read from each `0x61` alone, never carried over from an earlier one. Every dial a `0x61` leads to, the
   requester's at once and the target's when the punch arrives, carries its hash and, when present,

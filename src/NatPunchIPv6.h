@@ -63,10 +63,9 @@ inline bool ShouldPunchIPv6(const CNetworkAddress &peer, std::uint16_t port, con
 }
 
 //! What the requester's QUIC dial to an IPv6 endpoint reads besides the endpoint.
+//! The facts of the requester's dial; only the requester dials, as the IPv4 one does.
 struct IPv6DialFacts
 {
-	//! The 0x61 answers a request of ours, so the dial is ours to make (the target waits instead).
-	bool requester = false;
 	//! We can key and pin our UDP to this peer (CMuleUDPSocket::CanKeyNatTUdp()); QUIC needs it.
 	bool canKey = false;
 	//! The rendezvous peer passed the IP filter and the ban list (IsRendezvousPeerAllowed()).
@@ -83,7 +82,6 @@ struct IPv6DialFacts
 enum class IPv6DialRefusal
 {
 	None,
-	NotRequester,
 	NoGlobalAddress,
 	NoPort,
 	CannotKey,
@@ -97,9 +95,6 @@ enum class IPv6DialRefusal
 inline IPv6DialRefusal IPv6DialRefusalOf(
 	const CNetworkAddress &peer, std::uint16_t port, const IPv6DialFacts &facts)
 {
-	if (!facts.requester) {
-		return IPv6DialRefusal::NotRequester;
-	}
 	if (!PeerAddressing::CanKeyEd2kUdpOnIPv6(peer)) {
 		return IPv6DialRefusal::NoGlobalAddress;
 	}
@@ -128,8 +123,6 @@ inline IPv6DialRefusal IPv6DialRefusalOf(
 inline const char *IPv6DialRefusalText(IPv6DialRefusal refusal)
 {
 	switch (refusal) {
-	case IPv6DialRefusal::NotRequester:
-		return "we are not the requester";
 	case IPv6DialRefusal::NoGlobalAddress:
 		return "not a global, unscoped IPv6 address we can key";
 	case IPv6DialRefusal::NoPort:
@@ -148,14 +141,6 @@ inline const char *IPv6DialRefusalText(IPv6DialRefusal refusal)
 		break;
 	}
 	return "no reason";
-}
-
-//! Whether the requester dials @a peer:@a port over QUIC: a native global IPv6 with a port (the
-//! address rule of ShouldPunchIPv6()), and every fact of @a facts true. No TCP port is needed.
-inline bool ShouldDialIPv6Requester(
-	const CNetworkAddress &peer, std::uint16_t port, const IPv6DialFacts &facts)
-{
-	return IPv6DialRefusalOf(peer, port, facts) == IPv6DialRefusal::None;
 }
 
 //! Whether an OP_EMULEPROT datagram from a native IPv6 source is an OP_HOLEPUNCH to accept: an
