@@ -387,5 +387,29 @@ for _h in "$PRIO_LOW_HASH" "$PRIO_HIGH_HASH"; do
 	_assert_status 204 "DELETE /downloads/{priority fixture} → 204"
 done
 
+# --- A finished file the daemon shares is not a bad link. ----------
+# The daemon refuses a link for a file it already has in the words it uses for a bad link.
+# amuleapi tells the two apart from its own snapshot: `already_shared`, per item.
+_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/shared?limit=200"
+OWNED_LINK=""
+while IFS=$'\t' read -r _h _name _size; do
+	[ -n "$_h" ] || continue
+	_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/downloads/$_h"
+	if [ "$CURL_STATUS" = "404" ]; then
+		OWNED_LINK="ed2k://|file|$_name|$_size|$_h|/"
+		break
+	fi
+done < <(printf '%s' "$CURL_BODY" |
+	jq -r '.shared[] | select(.size_bytes > 0) | [.hash, (.name | @uri), .size_bytes] | @tsv' 2>/dev/null)
+if [ -z "$OWNED_LINK" ]; then
+	_skip "POST /downloads for a finished shared file (no finished shared file to use)"
+else
+	_curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+		-d "$(jq -nc --arg l "$OWNED_LINK" '{links: [$l]}')" "$API/downloads"
+	_assert_status 207 "POST /downloads for a finished shared file → 207"
+	_assert_json_eq '.results[0].ok' false "the finished shared file is refused"
+	_assert_json_eq '.results[0].error.code' already_shared "the refusal is already_shared, not amuled_rejected"
+fi
+
 # --- Summary. -----------------------------------------------------
 _summary

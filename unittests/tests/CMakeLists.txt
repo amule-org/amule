@@ -3265,6 +3265,22 @@ target_link_libraries (PartIndexTest
 	muleunit
 )
 
+add_executable (Ed2kFileLinkTest
+	Ed2kFileLinkTest.cpp
+)
+
+add_test (NAME Ed2kFileLinkTest
+	COMMAND Ed2kFileLinkTest
+)
+
+target_include_directories (Ed2kFileLinkTest
+	PRIVATE ${CMAKE_SOURCE_DIR}/src/webapi
+)
+
+target_link_libraries (Ed2kFileLinkTest
+	muleunit
+)
+
 # EC_TAG_CLIENT_MOD_CAPABILITIES: the headless view of a peer's negotiated
 # vendor capabilities. The Client Details dialog that renders the same data
 # lives in amule/amulegui and needs an X server, so this tag is what makes that
