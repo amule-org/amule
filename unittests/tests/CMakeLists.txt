@@ -4877,3 +4877,10 @@ target_include_directories (ServerUDPIPv6Test PRIVATE ${CMAKE_SOURCE_DIR}/src ${
 target_compile_features (ServerUDPIPv6Test PRIVATE cxx_std_17)
 target_link_libraries (ServerUDPIPv6Test muleunit mulecommon ${Boost_LIBRARIES})
 add_test (NAME ServerUDPIPv6Test COMMAND ServerUDPIPv6Test)
+
+add_executable (IPv6RequesterDialTest IPv6RequesterDialTest.cpp ${CMAKE_SOURCE_DIR}/src/NetworkAddress.cpp)
+target_include_directories (IPv6RequesterDialTest PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_BINARY_DIR})
+target_compile_features (IPv6RequesterDialTest PRIVATE cxx_std_17)
+target_compile_definitions (IPv6RequesterDialTest PRIVATE ENABLE_NAT_TRAVERSAL)
+target_link_libraries (IPv6RequesterDialTest muleunit mulecommon ${Boost_LIBRARIES})
+add_test (NAME IPv6RequesterDialTest COMMAND IPv6RequesterDialTest)

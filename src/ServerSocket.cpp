@@ -168,6 +168,11 @@ void HandleLowIdHolePunchInfo(
 		theApp->clientudp->ExpectNatTPeer(*endpoints.ipv6, endpoints.udpPort6, &info.userHash);
 #ifdef AMULE_NAT_IPV6_PUNCH
 		theApp->clientudp->StartIPv6Punch(*endpoints.ipv6, endpoints.udpPort6, now, peer);
+		// The punch is out first. The dial has no ExpectedEndpoints entry to mark and no IPv4
+		// attempt to count: both are keyed by an IPv4 endpoint this frame does not have.
+		// uTP is out: GetConnectIP() is 0 for an IPv6 address, so only QUIC dials.
+		theApp->clientudp->DialRendezvousPeerIPv6(
+			*endpoints.ipv6, endpoints.udpPort6, peer, requester);
 #endif
 		return;
 	}

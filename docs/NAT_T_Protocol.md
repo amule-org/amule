@@ -696,9 +696,14 @@ dropped:
   IPv6 has no port remapping), only when it can key and pin the datagrams (and obfuscate them, when
   it requires that), and accepts an empty `OP_HOLEPUNCH` from that endpoint alone, which ends the
   burst. A second `0x61` for the same endpoint replaces the burst, at most 8 bursts run (the oldest
-  is dropped), and a new server session drops them all. The QUIC dial of the requester is not there
-  yet, so there is no connection over it: the IPv4 handling is unchanged, and the IPv6 is read from
-  each `0x61` alone, never carried over from an earlier one. Every dial a `0x61` leads to, the
+  is dropped), and a new server session drops them all. The requester of a `0x61` with only an
+  IPv6 endpoint, once the burst is out, dials it over QUIC (never uTP), with no TCP port needed,
+  only when it can key its UDP, the peer passes the IP filter and ban list, QUIC is served, the
+  listen socket has room and the `0x61` gave a valid hash. uTP is out implicitly:
+  `CUpDownClient::StartNatTUtpDial()` needs a `GetConnectIP()` that is 0 for an IPv6 address, so
+  `TryNatTDial()` goes on to QUIC. With "require obfuscation", the QUIC transport sends no datagram
+  it cannot key (the datagram sink passes `IsClientCryptLayerRequired()`). The IPv4 handling is
+  unchanged, and the IPv6 is read from each `0x61` alone, never carried over from an earlier one. Every dial a `0x61` leads to, the
   requester's at once and the target's when the punch arrives, carries its hash and, when present,
   these crypt options (`CUpDownClient::SetConnectOptions()`), so a peer that requires obfuscation
   accepts it and the uTP dial is obfuscated from its SYN. Never write the `0x61` hash or address
