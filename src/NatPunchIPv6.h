@@ -63,7 +63,6 @@ inline bool ShouldPunchIPv6(const CNetworkAddress &peer, std::uint16_t port, con
 }
 
 //! What the requester's QUIC dial to an IPv6 endpoint reads besides the endpoint.
-//! The facts of the requester's dial; only the requester dials, as the IPv4 one does.
 struct IPv6DialFacts
 {
 	//! We can key and pin our UDP to this peer (CMuleUDPSocket::CanKeyNatTUdp()); QUIC needs it.
