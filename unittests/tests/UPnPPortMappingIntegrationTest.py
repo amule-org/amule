@@ -127,13 +127,15 @@ class FakeGateway:
     A silent gateway ignores searches and appears through announce(). A held service stalls its
     SCPD until release is set, which keeps it from registering. An IPv6 gateway also answers and
     announces over IPv6, first and with an IPv6 location. It refuses each action sent there with
-    606, as miniupnpd in secure mode does.
+    606, as miniupnpd in secure mode does. A url_base gateway sends a URLBase with no path and URLs
+    with no leading '/', so each URL resolves only with a '/' added between them.
     """
 
     def __init__(self, services=('ip',), mappings=(), reject=(), reject_pinhole_actions=(),
                  firewall_ipv4_actions=False, answer_delay: float = 0.0, silent=False, held=None,
-                 ipv6=False, pinhole_mode=None):
+                 ipv6=False, pinhole_mode=None, url_base=False):
         self.services = services
+        self.url_base = url_base
         self.reject = set(reject)
         self.reject_pinhole_actions = set(reject_pinhole_actions)
         self.firewall_ipv4_actions = firewall_ipv4_actions
@@ -260,13 +262,18 @@ class FakeGateway:
             self.registered.set()
 
     def description(self):
+        prefix, url_base = '/', ''
+        if self.url_base:
+            prefix, url_base = '', f'<URLBase>http://127.0.0.1:{self.http.server_address[1]}</URLBase>'
         services = ''.join(
             f'<service><serviceType>{SERVICE_TYPES[name]}</serviceType>'
-            f'<serviceId>urn:upnp-org:serviceId:{name}</serviceId><SCPDURL>/scpd/{name}</SCPDURL>'
-            f'<controlURL>/control/{name}</controlURL><eventSubURL>/event/{name}</eventSubURL></service>'
+            f'<serviceId>urn:upnp-org:serviceId:{name}</serviceId><SCPDURL>{prefix}scpd/{name}</SCPDURL>'
+            f'<controlURL>{prefix}control/{name}</controlURL>'
+            f'<eventSubURL>{prefix}event/{name}</eventSubURL></service>'
             for name in self.services)
         return ('<?xml version="1.0"?><root xmlns="urn:schemas-upnp-org:device-1-0"><specVersion>'
-                f'<major>1</major><minor>0</minor></specVersion><device><deviceType>{IGD}</deviceType>'
+                f'<major>1</major><minor>0</minor></specVersion>{url_base}'
+                f'<device><deviceType>{IGD}</deviceType>'
                 '<friendlyName>fake</friendlyName><UDN>uuid:fake-igd</UDN><deviceList><device>'
                 '<deviceType>urn:schemas-upnp-org:device:WANDevice:1</deviceType>'
                 '<friendlyName>wan</friendlyName><UDN>uuid:fake-wan</UDN><deviceList><device>'
@@ -586,6 +593,9 @@ SCENARIOS = [
     # libupnp searches over IPv6 first.
     ('IPv6 answer first', {'ipv6': True, 'answer_delay': 1}, ['add', 'delete'],
      {'add': 'true', 'delete': 'true'}, requests(ADD, 'ip') + requests(DELETE, 'ip')),
+    # libupnp 22.4.0's UpnpResolveURL() refuses this layout.
+    ('URLBase with no path', {'url_base': True}, ['add', 'delete'], {'add': 'true', 'delete': 'true'},
+     requests(ADD, 'ip') + requests(DELETE, 'ip')),
 ]
 
 # name, gateway arguments, operations before and after, results, requests, final table.
