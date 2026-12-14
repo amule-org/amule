@@ -52,9 +52,10 @@ struct PingFacts
 	CNetworkAddress ownIPv6;
 };
 
-// Whether to send one plain OP_GLOBSERVSTATREQ to the connected server's IPv6, besides the IPv4 one.
-// A proxy is not a fact: CMuleUDPSocket::SendTo() already discards every IPv6 datagram of a socket
-// that has one, since the SOCKS5 relay carries IPv4 only, and a second check here could disagree.
+// Whether to send one plain OP_GLOBSERVSTATREQ to the connected server's IPv6, besides the IPv4
+// one. A proxy is not a fact: CMuleUDPSocket::SendTo() already discards every IPv6 datagram of a
+// socket that has one, since the SOCKS5 relay carries IPv4 only, and a second check here could
+// disagree.
 inline bool ShouldPingServerOverIPv6(const PingFacts &facts)
 {
 	return PeerAddressing::CanKeyEd2kUdpOnIPv6(facts.serverIPv6) && !facts.serverIPv6Filtered &&
@@ -88,18 +89,6 @@ inline bool AcceptsServerStatusReplyOverIPv6(const StatusReplyFacts &facts)
 	       PeerAddressing::CanKeyEd2kUdpOnIPv6(facts.announcedIPv6) &&
 	       facts.source == facts.announcedIPv6 && facts.serverUdpPort != 0 &&
 	       facts.sourcePort == facts.serverUdpPort;
-}
-
-struct StatusReplyEffects
-{
-	// UDP flags, the server UDP key and the obfuscation ports. The key in an IPv6 answer is the /64's,
-	// not the IPv4 one our send path uses, so it must never land on the server's IPv4 fields.
-	bool storesKeysAndFlags = true;
-};
-
-inline constexpr StatusReplyEffects EffectsOfStatusReply(bool overIPv6)
-{
-	return overIPv6 ? StatusReplyEffects{ false } : StatusReplyEffects{};
 }
 } // namespace ServerUDPIPv6
 

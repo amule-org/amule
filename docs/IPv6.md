@@ -36,13 +36,16 @@ scoped) is not sent to. No datagram goes to an IPv6 peer while a proxy is in use
 carries IPv4 only. Kad and uTP stay on IPv4. In a build with QUIC, the
 QUIC frames also take an IPv6 peer, and an empty `OP_HOLEPUNCH` from an IPv6 endpoint an ed2k-server
 `0x61` named is accepted; every other NAT-T frame stays on IPv4. The server UDP socket stays on
-IPv4, with one exception: it is bound dual-stack, and with each status request (`0x96`) it sends to
-the connected server it sends one more, plain, to the IPv6 the server announced (`ST_IPV6`) at its
-UDP port (TCP port + 4). Only that server's `0x97` answer, from that address and port, is taken;
-it updates the user, file and ping counters, and nothing else: not the server's UDP key, flags or
-obfuscation ports, and not the failure counter, which stays with the IPv4 exchange. Searches,
-source requests and every other server stay on IPv4. This needs no NAT-T. It is skipped for an
-address the server IP filter refuses, without a usable IPv6 of our own, or with a proxy. One
+IPv4, with one exception: it is bound dual-stack, and once per ping round to the connected server,
+in the obfuscated branch and in the plain one, it also sends one plain status request (`0x96`) to
+the IPv6 the server announced (`ST_IPV6`) at its UDP port (TCP port + 4). Only that server's `0x97`
+answer, from that address and port, is taken. It writes users, files, ping, maximum users, soft and
+hard file limits and LowID users; it does not write the UDP key, flags, obfuscation ports, failure
+counter or description, which stay with the IPv4 exchange. A receive error without an IPv4 address
+is ignored. Searches, source requests and every other server stay on IPv4. This needs no NAT-T. It
+is not sent for an address the server IP filter refuses or without a usable IPv6 of our own; with
+a proxy the datagram is discarded on the way out (`CMuleUDPSocket::SendTo`), so it does not leave.
+One
 datagram also goes to a server over IPv6: when the server announces that it takes the NAT-T
 keepalive over IPv6, and its own IPv6 address, a LowID client in a build with IPv6, QUIC and NAT-T
 also sends its proof keepalive there from the client UDP socket, so the server can pass our IPv6

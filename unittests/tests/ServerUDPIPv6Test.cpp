@@ -159,15 +159,3 @@ TEST(ServerUDPIPv6, RefusesAnotherProtocol)
 	facts.protocol = 0xC5;
 	ASSERT_FALSE(AcceptsServerStatusReplyOverIPv6(facts));
 }
-
-TEST(ServerUDPIPv6, IPv6AnswerStoresNoKeysOrFlags)
-{
-	const StatusReplyEffects v6 = EffectsOfStatusReply(true);
-	ASSERT_FALSE(v6.storesKeysAndFlags);
-}
-
-TEST(ServerUDPIPv6, IPv4AnswerKeepsItsEffects)
-{
-	const StatusReplyEffects v4 = EffectsOfStatusReply(false);
-	ASSERT_TRUE(v4.storesKeysAndFlags);
-}

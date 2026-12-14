@@ -486,13 +486,15 @@ void CServerConnect::PingServerOverIPv6(const CServer *server, uint32 challenge)
 	const bool canPing = PeerAddressing::CanKeyEd2kUdpOnIPv6(serverIPv6);
 	ServerUDPIPv6::PingFacts facts;
 	facts.serverIPv6 = serverIPv6;
-	// The address comes from the server, so it may be a third party's: the filter that guards the IPv4
-	// one guards this too.
+	// The address comes from the server, so it may be a third party's: the server IP filter,
+	// as for the NAT-T keepalive.
 	facts.serverIPv6Filtered = canPing && theApp->ipfilter->IsFiltered(serverIPv6, true);
 	facts.socketIPv6Open = serverudpsocket->BoundHost() == "[::]";
 	facts.ownIPv6 =
 		PeerAddressing::OwnIPv6ForDatagram(false, GetSocketAdvertisedIPv6(), GetSocketLocalIPv6());
 	if (!ServerUDPIPv6::ShouldPingServerOverIPv6(facts)) {
+		// Do not leave an old challenge armed.
+		serverudpsocket->ClearStatusChallengeIPv6();
 		return;
 	}
 
@@ -683,6 +685,11 @@ void CServerConnect::CheckForTimeout()
 
 bool CServerConnect::Disconnect()
 {
+#ifdef ENABLE_IPV6
+	if (serverudpsocket) {
+		serverudpsocket->ClearStatusChallengeIPv6();
+	}
+#endif
 	if (connected && connectedsocket) {
 		theApp->sharedfiles->ClearED2KPublishInfo();
 

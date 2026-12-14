@@ -341,6 +341,13 @@ void CServerList::ServerStats()
 				true,
 				true /*raw packet*/,
 				12 /* Port offset is 12 for obfuscated encryption*/);
+#ifdef ENABLE_IPV6
+			// The obfuscated ping is the round that runs by default; the IPv6 request is plain
+			// and keeps its own challenge (the 0x55AA bytes make the server answer in the
+			// extended form), never the obfuscated one.
+			theApp->serverconnect->PingServerOverIPv6(
+				ping_server, 0x55AA0000 + GetRandomUint16());
+#endif
 		} else if (ping_server->GetCryptPingReplyPending() || theApp->GetPublicIP() == 0 ||
 			   !thePrefs::IsServerCryptLayerUDPEnabled()) {
 			// our obfsucation ping request was not answered, so probably the server doesn'T

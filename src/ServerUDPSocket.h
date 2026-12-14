@@ -50,6 +50,8 @@ public:
 	 */
 	bool SendStatusRequestIPv6(
 		CPacket *packet, const CNetworkAddress &address, uint16 port, uint32 challenge);
+	//! Forgets the IPv6 request in flight, so a late answer to it is refused.
+	void ClearStatusChallengeIPv6() { m_statusChallengeIPv6 = 0; }
 #endif
 
 private:
@@ -67,8 +69,8 @@ private:
 
 	CServerUDPPacketQueue m_queue;
 #ifdef ENABLE_IPV6
-	//! The challenge of the IPv6 status request in flight, 0 if none. Apart from CServer's, which the
-	//! IPv4 answer clears: whichever answer came second would otherwise be refused.
+	//! The challenge of the IPv6 status request in flight, 0 if none. Apart from CServer's,
+	//! which the IPv4 answer clears: whichever answer came second would otherwise be refused.
 	uint32 m_statusChallengeIPv6 = 0;
 #endif
 };

@@ -55,8 +55,9 @@
 // (TCP+3) UDP socket
 
 // With IPv6 the socket takes the dual-stack bind, for one exchange only: the status request to the
-// connected server's ST_IPV6 and its answer. IPv4 datagrams are handled exactly as before; every other
-// IPv6 datagram is dropped in OnIPv6PacketReceived(). Without IPv6 the socket stays IPv4-only.
+// connected server's ST_IPV6 and its answer. IPv4 datagrams are handled exactly as before; every
+// other IPv6 datagram is dropped in OnIPv6PacketReceived(). Without IPv6 the socket stays
+// IPv4-only.
 CServerUDPSocket::CServerUDPSocket(amuleIPV4Address &address, const CProxyData *ProxyData)
 : CMuleUDPSocket("Server UDP-Socket",
 	  ID_SERVERUDPSOCKET_EVENT,
@@ -116,10 +117,10 @@ ServerStatus ReadServerStatus(CMemFile &packet, unsigned size)
 	return status;
 }
 
-// What an answer sets, by what it may touch (ServerUDPIPv6::EffectsOfStatusReply()).
+// What an answer sets. An IPv6 answer only updates the counters: the key in it is the /64's, not
+// the IPv4 one our send path uses, so it must never land on the server's IPv4 fields.
 void ApplyServerStatus(CServer *update, const ServerStatus &status, bool overIPv6)
 {
-	const ServerUDPIPv6::StatusReplyEffects effects = ServerUDPIPv6::EffectsOfStatusReply(overIPv6);
 	// SetPing takes uint32 as parameter, enough for the ping
 	update->SetPing(::GetTickCount64() - update->GetLastPinged());
 	update->SetUserCount(status.users);
@@ -128,7 +129,7 @@ void ApplyServerStatus(CServer *update, const ServerStatus &status, bool overIPv
 	update->SetSoftFiles(status.softFiles);
 	update->SetHardFiles(status.hardFiles);
 	update->SetLowIDUsers(status.lowIDUsers);
-	if (effects.storesKeysAndFlags) {
+	if (!overIPv6) {
 		update->SetUDPFlags(status.udpFlags);
 		update->SetUDPStatusKnown();
 		update->SetServerKeyUDP(status.udpKey);

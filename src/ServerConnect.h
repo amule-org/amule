@@ -230,7 +230,8 @@ public:
 	//! The connected server's ST_IPV6 (Absent when none is connected or it announced none).
 	CNetworkAddress GetConnectedServerIPv6() const;
 	//! Sends one plain OP_GLOBSERVSTATREQ with @a challenge to the IPv6 of @a server, if it is the
-	//! connected server and ShouldPingServerOverIPv6() allows. Besides the IPv4 request, never instead.
+	//! connected server and ShouldPingServerOverIPv6() allows. Besides the IPv4 request, never
+	//! instead.
 	void PingServerOverIPv6(const CServer *server, uint32 challenge);
 #endif
 
