@@ -45,6 +45,7 @@ TEST(SnapshotJson, DisconnectedDashboardContract)
 	ASSERT_EQUALS(
 		std::string(
 			"{\"ec_connected\":false,\"search_all_supported\":false,"
+			"\"search_metadata_supported\":false,"
 			"\"ed2k\":{\"state\":\"disconnected\",\"high_id\":false,\"user_id\":0,"
 			"\"public_ip\":null,\"connected_since_at\":0,\"server_name\":null,"
 			"\"server_ip\":null,\"server_port\":null,\"network\":{\"user_count\":null,\"file_"
@@ -65,6 +66,7 @@ TEST(SnapshotJson, ConnectedDashboardContract)
 	CState::DashboardSnapshot dashboard;
 	StatusSnapshot &s = dashboard.status;
 	s.search_all_supported = true;
+	s.search_metadata_supported = true;
 	s.ed2k_state = "connected";
 	s.ed2k_high_id = true;
 	s.ed2k_user_id = 0x04030201;
@@ -102,6 +104,7 @@ TEST(SnapshotJson, ConnectedDashboardContract)
 	ASSERT_EQUALS(
 		std::string(
 			"{\"ec_connected\":true,\"search_all_supported\":true,"
+			"\"search_metadata_supported\":true,"
 			"\"ed2k\":{\"state\":\"connected\",\"high_id\":true,\"user_id\":67305985,"
 			"\"public_ip\":\"1.2.3.4\",\"connected_since_at\":1700000001,"
 			"\"server_name\":\"\\\"服务器\\\"\\n\\\\\\t\",\"server_ip\":\"5.6.7.8\",\"server_"

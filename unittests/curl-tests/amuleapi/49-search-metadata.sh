@@ -23,6 +23,8 @@ jq -e --argjson sid "$ALL_SID" '
 	all(["min_bitrate_kilobits_per_second", "min_duration_seconds", "codec", "title", "album", "artist"][];
 		. as $key | ($row | has($key)) and $row[$key] == null)' "$TMP/list" >/dev/null
 echo 'PASS: unavailable media filters are always present and null'
+curl -fsS --max-time 10 -H "$AUTH" "$API/status" | jq -e '.search_metadata_supported == true' >/dev/null
+echo 'PASS: status advertises the media filter capability'
 for DURATION in 0 3723 86400; do
 	FILTERS=$(jq -nc --argjson duration "$DURATION" '{min_bitrate_kilobits_per_second:1000000,
 		min_duration_seconds:$duration, codec:"FLAC", title:"曲 AND OR NOT", album:"Test Album", artist:"Test Artist"}')

@@ -265,6 +265,7 @@ TEST(EventDiff, StatusFieldsTriggerExactlyOneMatchingEvent)
 	using Change = std::function<void(StatusSnapshot &, KadSnapshot &)>;
 	const std::vector<Change> changes = {
 		[](StatusSnapshot &s, KadSnapshot &) { s.search_all_supported = true; },
+		[](StatusSnapshot &s, KadSnapshot &) { s.search_metadata_supported = true; },
 		[](StatusSnapshot &s, KadSnapshot &) { s.ed2k_state = "connecting"; },
 		[](StatusSnapshot &s, KadSnapshot &) { s.ed2k_high_id = true; },
 		[](StatusSnapshot &s, KadSnapshot &) {
