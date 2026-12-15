@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-14 18:12+0000\n"
+"PO-Revision-Date: 2026-12-15 17:19+0000\n"
 "Last-Translator: Watchman89 <watchman89@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Dutch <https://hosted.weblate.org/projects/amule/amule-application/nl/>\n"
 "Language: nl\n"
@@ -5891,7 +5891,7 @@ msgstr "(Alleen-lezen. Ingesteld in de daemon. Als dit leeg is weigert de daemon
 
 #: src/muuli_wdr.cpp
 msgid "When the connected core's files live on a different machine, map a path prefix it reports to where that filesystem is reachable from here (a network share, say) so \"Open\" and \"Show in folder\" work."
-msgstr "Wanneer de bestanden van de kern op een ander apparaat bestaan, breng een kaartvoorvoegsel dit rapporteert hoe dat bestamdssysteem bereikbaar is vanaf hier (een netwerklocatie, bijvoorbeeld) waardoor \"Open\" en \"Toon in map\" werken."
+msgstr "Wanneer de bestanden van de kern op een ander apparaat bestaan, breng een padvoorvoegsel in kaart naar de locatie vanwaar dat bestandssysteem bereikbaar is vanaf hier (een netwerklocatie, bijvoorbeeld) waardoor \"Open\" en \"Toon in map\" werken."
 
 #: src/muuli_wdr.cpp src/PrefsUnifiedDlg.cpp
 msgid "Path Mappings"

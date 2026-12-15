@@ -1143,5 +1143,6 @@
   "prefs_opt_log_level_info": "Info",
   "prefs_opt_log_level_warn": "Avviso",
   "prefs_opt_log_level_error": "Errore",
-  "prefs_field_advanced_log_level": "Livello di log"
+  "prefs_field_advanced_log_level": "Livello di log",
+  "common_err_already_shared": "Questo file è già condiviso."
 }
