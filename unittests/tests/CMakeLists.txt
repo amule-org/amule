@@ -3821,6 +3821,12 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					--amuled $<TARGET_FILE:amuled> --amuleapi $<TARGET_FILE:amuleapi>
 			)
 			set_tests_properties (ClientModHistoryIntegrationTest PROPERTIES LABELS "integration")
+			add_test (NAME ClientBanIntegrationTest
+				COMMAND ${Python3_EXECUTABLE}
+					${CMAKE_CURRENT_SOURCE_DIR}/ClientBanIntegrationTest.py
+					--amuled $<TARGET_FILE:amuled> --amuleapi $<TARGET_FILE:amuleapi>
+			)
+			set_tests_properties (ClientBanIntegrationTest PROPERTIES LABELS "integration")
 		endif ()
 		if (BUILD_MONOLITHIC AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
 			find_program (AMULE_XVFB_RUN xvfb-run)
@@ -4504,6 +4510,12 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND BUILD_AMULEAPI AND UNIX AND NO
 				$<TARGET_FILE:amuleapi>
 		)
 		set_tests_properties (CompletedFileDeleteCapabilityTest PROPERTIES LABELS "integration")
+		add_test (NAME ClientBanCapabilityTest
+			COMMAND ${Python3_EXECUTABLE}
+				${CMAKE_CURRENT_SOURCE_DIR}/ClientBanCapabilityTest.py
+				$<TARGET_FILE:amuleapi>
+		)
+		set_tests_properties (ClientBanCapabilityTest PROPERTIES LABELS "integration")
 	endif ()
 endif ()
 
@@ -4709,6 +4721,8 @@ foreach (ec_wire_test IN ITEMS
 	CategoryTagECTest
 	ChatCaptchaIntegrationTest
 	ChatSpamFilterIntegrationTest
+	ClientBanCapabilityTest
+	ClientBanIntegrationTest
 	ClientBanLifetimeIntegrationTest
 	CompletedFileDeleteCapabilityTest
 	CompletedFileDeleteIntegrationTest
