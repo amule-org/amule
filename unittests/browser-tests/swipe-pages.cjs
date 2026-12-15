@@ -30,7 +30,8 @@ run(async () => {
 
   await page.goto(`${server.origin}/#/downloads`);
   await page.locator('#view .split-view').waitFor();
-  await page.mouse.move(700, 500);
+  // On the toolbar, where nothing scrolls sideways: a page's own wide table would keep the gesture.
+  await page.mouse.move(700, 20);
   const hash = () => page.evaluate(() => location.hash);
   // The trackpad keeps sending events after the fingers lift; wait them out
   // before the next gesture.
@@ -78,6 +79,21 @@ run(async () => {
   assert.equal(await hash(), '#/networks', 'a wide table scrolls instead of changing page');
   assert.ok(await page.locator('#wide-strip').evaluate(el => el.scrollLeft > 0), 'the wide strip scrolled');
   console.log('PASS: something that can scroll sideways keeps the gesture');
+
+  // A flick keeps sending events after the strip reaches its end (1700 px of
+  // travel, 150 px a step): they belong to the strip and do not change the page.
+  for (let i = 0; i < 16; i++) { await page.mouse.wheel(150, 0); await delay(60); }
+  await delay(100);
+  assert.ok(await page.locator('#wide-strip').evaluate(el => el.scrollLeft >= el.scrollWidth - el.clientWidth - 1),
+    'the strip reached its end');
+  assert.equal(await hash(), '#/networks', 'the tail of a flick that scrolled a table does not change the page');
+  console.log('PASS: a flick that scrolls a table to its end stays on the table');
+
+  // A new gesture on a table already at its edge changes the page.
+  await settle();
+  await wheel(150);
+  assert.equal(await hash(), '#/search', 'a new gesture at the edge changes the page');
+  console.log('PASS: a new gesture on a table at its edge changes the page');
 
   assert.deepEqual(errors, []);
   await page.close();
