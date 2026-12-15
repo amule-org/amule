@@ -84,7 +84,9 @@ function useSwipeBetweenPages() {
       last = e.timeStamp;
       if (elementOwns) return;
       e.preventDefault(); // no history swipe either
-      if (e.timeStamp < pausedUntil) return;
+      // Cancelled above so the browser does not go back in history, but a
+      // dialog must not have the page change under it.
+      if (e.timeStamp < pausedUntil || document.querySelector(".modal-overlay")) return;
       sum += e.deltaX;
       if (Math.abs(sum) < SWIPE_DISTANCE) return;
       const at = ROUTES.findIndex((r) => r.key === currentRoute());

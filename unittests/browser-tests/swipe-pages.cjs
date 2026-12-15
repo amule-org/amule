@@ -95,6 +95,26 @@ run(async () => {
   assert.equal(await hash(), '#/search', 'a new gesture at the edge changes the page');
   console.log('PASS: a new gesture on a table at its edge changes the page');
 
+  // A dialog keeps the page where it is, and the swipe is still cancelled so
+  // the browser does not go back in history.
+  await page.evaluate(() => {
+    window.__wheelPrevented = [];
+    window.addEventListener('wheel', e => window.__wheelPrevented.push(e.defaultPrevented), { passive: true });
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    document.body.appendChild(overlay);
+  });
+  await page.mouse.move(700, 20);
+  await settle();
+  await wheel(150);
+  assert.equal(await hash(), '#/search', 'a swipe does not change the page under a dialog');
+  assert.deepEqual(await page.evaluate(() => window.__wheelPrevented), [true], 'the swipe is still cancelled');
+  await page.evaluate(() => document.querySelector('.modal-overlay').remove());
+  await settle();
+  await wheel(150);
+  assert.equal(await hash(), '#/downloads', 'the swipe works again once the dialog is closed');
+  console.log('PASS: a dialog keeps the page where it is');
+
   assert.deepEqual(errors, []);
   await page.close();
 });
