@@ -390,25 +390,54 @@ done
 # --- A finished file the daemon shares is not a bad link. ----------
 # The daemon refuses a link for a file it already has in the words it uses for a bad link.
 # amuleapi tells the two apart from its own snapshot: `already_shared`, per item.
-_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/shared?limit=200"
-OWNED_LINK=""
-while IFS=$'\t' read -r _h _name _size; do
-	[ -n "$_h" ] || continue
-	_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/downloads/$_h"
-	if [ "$CURL_STATUS" = "404" ]; then
-		OWNED_LINK="ed2k://|file|$_name|$_size|$_h|/"
-		break
+# A finished shared file that is not also a download: the first one the daemon shares, or
+# a fixture planted in AMULE_SHARED_DIR (as phase 17 does) when it shares none.
+_find_owned_link() {
+	local _h _name _size
+	OWNED_LINK=""
+	_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/shared?limit=200"
+	while IFS=$'\t' read -r _h _name _size; do
+		[ -n "$_h" ] || continue
+		_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/downloads/$_h"
+		if [ "$CURL_STATUS" = "404" ]; then
+			OWNED_LINK="ed2k://|file|$_name|$_size|$_h|/"
+			break
+		fi
+	done < <(printf '%s' "$CURL_BODY" |
+		jq -r '.shared[] | select(.size_bytes > 0) | [.hash, (.name | @uri), .size_bytes] | @tsv' 2>/dev/null)
+}
+_find_owned_link
+if [ -z "$OWNED_LINK" ] && [ -n "${AMULE_SHARED_DIR:-}" ]; then
+	FIXTURE="$AMULE_SHARED_DIR/amuleapi-regtest-shared.dat"
+	if [ ! -f "$FIXTURE" ]; then
+		head -c 1048576 /dev/urandom > "$FIXTURE" \
+			|| _die "cannot write fixture to AMULE_SHARED_DIR=$AMULE_SHARED_DIR"
 	fi
-done < <(printf '%s' "$CURL_BODY" |
-	jq -r '.shared[] | select(.size_bytes > 0) | [.hash, (.name | @uri), .size_bytes] | @tsv' 2>/dev/null)
+	echo "    info: planted fixture $FIXTURE; reloading shares"
+	curl -s -o /dev/null -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$API/shared_reload"
+	for _ in $(seq 1 30); do
+		sleep 1
+		_find_owned_link
+		[ -n "$OWNED_LINK" ] && break
+	done
+	[ -n "$OWNED_LINK" ] \
+		|| _die "fixture planted in $AMULE_SHARED_DIR but never appeared in /shared after reload"
+fi
 if [ -z "$OWNED_LINK" ]; then
-	_skip "POST /downloads for a finished shared file (no finished shared file to use)"
+	_skip "POST /downloads for a finished shared file (no shared file, AMULE_SHARED_DIR unset)"
 else
 	_curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
 		-d "$(jq -nc --arg l "$OWNED_LINK" '{links: [$l]}')" "$API/downloads"
 	_assert_status 207 "POST /downloads for a finished shared file → 207"
 	_assert_json_eq '.results[0].ok' false "the finished shared file is refused"
 	_assert_json_eq '.results[0].error.code' already_shared "the refusal is already_shared, not amuled_rejected"
+	# The same hash with a size the daemon cannot read is a malformed link, not a shared file.
+	for _bad_size in abc 0; do
+		_bad_link=$(printf '%s' "$OWNED_LINK" | awk -F'|' -v s="$_bad_size" 'BEGIN{OFS="|"} {$4=s; print}')
+		_curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+			-d "$(jq -nc --arg l "$_bad_link" '{links: [$l]}')" "$API/downloads"
+		_assert_json_eq '.results[0].error.code' amuled_rejected "a shared hash with size $_bad_size is amuled_rejected"
+	done
 fi
 
 # --- Summary. -----------------------------------------------------
