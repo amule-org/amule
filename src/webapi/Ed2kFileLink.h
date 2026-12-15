@@ -13,7 +13,8 @@ namespace webapi
 {
 //! The MD4 hash of an `ed2k://|file|<name>|<size>|<hash>|/` link, as the 32 lowercase hex
 //! characters the snapshot keys files by. False for anything else: another kind of link, a
-//! magnet, or a hash that is not 32 hex characters. The scheme and the kind are not case
+//! magnet, a size that is not a non-zero decimal number (the daemon refuses such a link as
+//! malformed), or a hash that is not 32 hex characters. The scheme and the kind are not case
 //! sensitive; a name never holds a `|`, because a link escapes it.
 inline bool Ed2kFileLinkHash(const std::string &link, std::string &hash)
 {
@@ -34,6 +35,16 @@ inline bool Ed2kFileLinkHash(const std::string &link, std::string &hash)
 	}
 	const std::size_t size_end = link.find('|', name_end + 1);
 	if (size_end == std::string::npos) {
+		return false;
+	}
+	bool nonzero = false;
+	for (std::size_t i = name_end + 1; i < size_end; ++i) {
+		if (!std::isdigit(static_cast<unsigned char>(link[i]))) {
+			return false;
+		}
+		nonzero = nonzero || link[i] != '0';
+	}
+	if (!nonzero) {
 		return false;
 	}
 	const std::size_t start = size_end + 1;
