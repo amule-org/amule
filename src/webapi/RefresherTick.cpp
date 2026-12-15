@@ -508,6 +508,10 @@ void EmitStatusForEventBus(CamuleapiApp &app, const CState &state)
 
 void PrimeDiffBaseline(CamuleapiApp &app, const CState &state)
 {
+	// Slot start times are not carried over a suspension: a client that ended its slot and began
+	// another while nobody listened would report the old start. The walk below sets the resume
+	// tick as the start of every slot already running, as at startup.
+	app.LastSeenForEvents().upload_started_at.clear();
 	// Same walk into a bus nobody reads -- diverting the events is what keeps
 	// this short, instead of a `publish` flag through every emitter.
 	CEventBus scratch(CEventBus::kMinCapacity);

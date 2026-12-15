@@ -2674,6 +2674,11 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_AMULEAPI AND Python3_Interpreter_FOUND AN
 		COMMAND ${Python3_EXECUTABLE} -u ${CMAKE_CURRENT_SOURCE_DIR}/StatusEventsIntegrationTest.py
 			$<TARGET_FILE:amuleapi>)
 	set_tests_properties (StatusEventsIntegrationTest PROPERTIES SKIP_RETURN_CODE 77 LABELS "integration")
+	# client_upload_ended through the real refresher and SSE, including the resume after an idle suspension.
+	add_test (NAME UploadEndedIntegrationTest
+		COMMAND ${Python3_EXECUTABLE} -u ${CMAKE_CURRENT_SOURCE_DIR}/UploadEndedIntegrationTest.py
+			$<TARGET_FILE:amuleapi>)
+	set_tests_properties (UploadEndedIntegrationTest PROPERTIES SKIP_RETURN_CODE 77 LABELS "integration" TIMEOUT 120)
 endif ()
 
 # amuleapi-specific: tests CAmuleApiConfig's file-IO + mode-bit

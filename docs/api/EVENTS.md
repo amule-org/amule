@@ -35,7 +35,7 @@ function onEvent(ev) {
 const EVENT_TYPES = [
   "download_added", "download_updated", "download_removed",
   "shared_added",   "shared_updated",   "shared_removed",
-  "client_added",   "client_updated",   "client_removed",
+  "client_added",   "client_updated",   "client_removed",   "client_upload_ended",
   "server_added",   "server_updated",   "server_removed",
   "friend_added",   "friend_updated",   "friend_removed",
   "status_changed", "log_appended",
@@ -270,7 +270,7 @@ On any of them, the client's correct response is:
 
 ## Event catalog
 
-Every event the bus publishes. The `_added` and `_updated` payloads are BYTE-FOR-BYTE identical to the matching REST resource's list-item shape — clients receiving a `*_updated` event get the full new state and never need to re-GET. `_removed` carries only the identity field — `hash` for files (`download_removed`, `shared_removed`) and `ecid` for every ECID-keyed collection (`client_removed`, `friend_removed`, `server_removed`) — so the client can drop the cache entry without needing the old object. `search_result_removed` follows the same rule with the `search_id` that scopes it: `{search_id, hash}`. Three events don't fit the collection-delta model: `status_changed` ships a full status envelope (replace, not merge), `log_appended` is an append operation (`{lines}` — push the lines onto the amule log buffer, don't replace), and `search_closed` retires a whole result space rather than one item (`{search_id}` — drop the view, not a row). Branch on the event type in your dispatcher accordingly.
+Every event the bus publishes. The `_added` and `_updated` payloads are BYTE-FOR-BYTE identical to the matching REST resource's list-item shape — clients receiving a `*_updated` event get the full new state and never need to re-GET. `_removed` carries only the identity field — `hash` for files (`download_removed`, `shared_removed`) and `ecid` for every ECID-keyed collection (`client_removed`, `friend_removed`, `server_removed`) — so the client can drop the cache entry without needing the old object. `search_result_removed` follows the same rule with the `search_id` that scopes it: `{search_id, hash}`. Four events don't fit the collection-delta model: `status_changed` ships a full status envelope (replace, not merge), `log_appended` is an append operation (`{lines}` — push the lines onto the amule log buffer, don't replace), `search_closed` retires a whole result space rather than one item (`{search_id}` — drop the view, not a row), and `client_upload_ended` rides the `clients` channel but is not a cache update: it reports an upload slot that is over, which no client row says, so record it and don't merge it into the cached client. Branch on the event type in your dispatcher accordingly.
 
 ### `downloads` channel
 
@@ -554,6 +554,33 @@ It never carries a `parts` bitmap — those are opt-in on the per-file client ro
 ```json
 { "ecid": 4382 }
 ```
+
+#### `client_upload_ended`
+
+A client that held an upload slot on the previous tick and does not hold it now: it finished, it was dropped from the slot, or it disconnected. An application that records uploads (a history of who took what) can read this one event instead of sampling `/clients` and missing the sessions that fit between two samples.
+
+```json
+{
+  "ecid":                   4382,
+  "name":                   "AnonymousPeer",
+  "user_hash":              "1f2e3a...",
+  "ip":                     "203.0.113.42",
+  "ipv6":                   null,
+  "port":                   4662,
+  "country_code":           "de",
+  "software":               "emule",
+  "software_version":       "0.50a",
+  "upload_file_hash":       "8b54a3c20fae9e4b9f7e0c2c8c01b6b1",
+  "upload_file_name":       "example-distribution.iso",
+  "uploaded_bytes_session": 22000000,
+  "started_at":             1767225600,
+  "ended_at":               1767225660
+}
+```
+
+The identity and the file are what the client had while it held the slot. `uploaded_bytes_session` is the same figure the client row carries, the bytes sent to that client in this slot. The daemon keeps it on the row until the next slot starts, so it is the final figure when the client is still listed; for a client that has gone away it is the last one seen. Fields that are unknown are `null`, as on the client rows.
+
+`started_at` and `ended_at` are Unix seconds on the clock of the machine that runs amuleapi. They are the ticks that saw the slot begin and end, so each is up to a second late, and a slot that begins and ends between two ticks is not seen at all. A daemon that was already serving a client when amuleapi started reports the first tick as the start, and so does diffing that resumes after the idle suspension below: a slot already running then is taken to have begun at the first tick after the resume, even if the client held an earlier slot before the suspension. The event follows the `client_updated` or `client_removed` of the same tick, and a client that is still uploading, even a different file, sends nothing. While nobody has been subscribed for a few ticks amuleapi stops diffing (see `idle` above), so a slot that ends in that time is never reported: the event is for a consumer that stays connected, and the client rows say nothing about a slot that is over.
 
 ### `status` channel
 

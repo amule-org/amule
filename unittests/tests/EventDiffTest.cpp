@@ -2832,3 +2832,140 @@ TEST(EventDiff, EventFamiliesKeepRestEscapingAndLocaleOnUpdates)
 		ASSERT_TRUE(payloads[name].find("1,234") == std::string::npos);
 	}
 }
+
+// client_upload_ended: the end of an upload slot, which the client rows alone only show as one
+// more client_updated among many. It carries what the slot did, so a consumer need not sample.
+static std::vector<Event> UploadEndedSince(CEventBus &bus, std::uint64_t cursor)
+{
+	std::vector<Event> ended;
+	for (const auto &ev : DrainSince(bus, cursor)) {
+		if (ev.name == "client_upload_ended")
+			ended.push_back(ev);
+	}
+	return ended;
+}
+
+static void SetUploadingClient(CState &state, const std::string &upload_state, std::uint64_t bytes)
+{
+	state.MutateClients([&](std::map<std::uint32_t, ClientSnapshot> &cache) {
+		ClientSnapshot &c = cache[10];
+		c.ecid = 10;
+		c.client_name = "peer-up";
+		c.user_hash = "1f2e3a";
+		c.ip = "203.0.113.42";
+		c.port = 4662;
+		c.software = "emule";
+		c.upload_state = upload_state;
+		c.upload_file_hash = "8b54a3c20fae9e4b9f7e0c2c8c01b6b1";
+		c.upload_file_name = "a.iso";
+		c.uploaded_bytes_session = bytes;
+	});
+}
+
+TEST(EventDiff, UploadEndedFiresOnceWhenTheClientLeavesTheSlot)
+{
+	CState state;
+	CEventBus bus;
+	LastSeenState prev;
+	EmitDiffsAndUpdate(bus, prev, state, 1000);
+
+	SetUploadingClient(state, "uploading", 100);
+	EmitDiffsAndUpdate(bus, prev, state, 1010);
+	SetUploadingClient(state, "uploading", 500);
+	EmitDiffsAndUpdate(bus, prev, state, 1020);
+	ASSERT_EQUALS(static_cast<std::size_t>(0), UploadEndedSince(bus, 0).size());
+
+	// The row stays and carries the slot's final byte count.
+	const auto cursor = bus.NewestId();
+	SetUploadingClient(state, "queued", 800);
+	EmitDiffsAndUpdate(bus, prev, state, 1030);
+	const auto ended = UploadEndedSince(bus, cursor);
+	ASSERT_EQUALS(static_cast<std::size_t>(1), ended.size());
+	const std::string &payload = ended.front().data;
+	ASSERT_TRUE(payload.find("\"ecid\":10,") != std::string::npos);
+	ASSERT_TRUE(payload.find("\"name\":\"peer-up\"") != std::string::npos);
+	ASSERT_TRUE(payload.find("\"user_hash\":\"1f2e3a\"") != std::string::npos);
+	ASSERT_TRUE(payload.find("\"ip\":\"203.0.113.42\"") != std::string::npos);
+	ASSERT_TRUE(payload.find("\"port\":4662") != std::string::npos);
+	ASSERT_TRUE(payload.find("\"upload_file_hash\":\"8b54a3c20fae9e4b9f7e0c2c8c01b6b1\"") !=
+		    std::string::npos);
+	ASSERT_TRUE(payload.find("\"upload_file_name\":\"a.iso\"") != std::string::npos);
+	ASSERT_TRUE(payload.find("\"uploaded_bytes_session\":800") != std::string::npos);
+	ASSERT_TRUE(payload.find("\"started_at\":1010") != std::string::npos);
+	ASSERT_TRUE(payload.find("\"ended_at\":1030}") != std::string::npos);
+
+	// Nothing more while the client stays out of the slot.
+	const auto after = bus.NewestId();
+	SetUploadingClient(state, "queued", 800);
+	EmitDiffsAndUpdate(bus, prev, state, 1040);
+	ASSERT_EQUALS(static_cast<std::size_t>(0), UploadEndedSince(bus, after).size());
+}
+
+TEST(EventDiff, UploadEndedFiresWhenTheClientRowIsRemoved)
+{
+	CState state;
+	CEventBus bus;
+	LastSeenState prev;
+	EmitDiffsAndUpdate(bus, prev, state, 1000);
+	SetUploadingClient(state, "uploading", 4096);
+	EmitDiffsAndUpdate(bus, prev, state, 1010);
+
+	const auto cursor = bus.NewestId();
+	state.MutateClients([](std::map<std::uint32_t, ClientSnapshot> &cache) { cache.clear(); });
+	EmitDiffsAndUpdate(bus, prev, state, 1015);
+	const auto ended = UploadEndedSince(bus, cursor);
+	ASSERT_EQUALS(static_cast<std::size_t>(1), ended.size());
+	// Only the last figure seen is left for a client that vanished.
+	ASSERT_TRUE(ended.front().data.find("\"uploaded_bytes_session\":4096") != std::string::npos);
+	ASSERT_TRUE(ended.front().data.find("\"started_at\":1010,\"ended_at\":1015}") != std::string::npos);
+}
+
+TEST(EventDiff, UploadEndedStaysQuietWithoutASlot)
+{
+	CState state;
+	CEventBus bus;
+	LastSeenState prev;
+
+	// A client already uploading when the first tick runs has no end to report yet.
+	SetUploadingClient(state, "uploading", 10);
+	EmitDiffsAndUpdate(bus, prev, state, 1000);
+	ASSERT_EQUALS(static_cast<std::size_t>(0), UploadEndedSince(bus, 0).size());
+
+	// Changing file inside the slot is not the end of it.
+	state.MutateClients([](std::map<std::uint32_t, ClientSnapshot> &cache) {
+		cache.at(10).upload_file_name = "b.iso";
+	});
+	EmitDiffsAndUpdate(bus, prev, state, 1010);
+	ASSERT_EQUALS(static_cast<std::size_t>(0), UploadEndedSince(bus, 0).size());
+
+	// Leaving it is.
+	SetUploadingClient(state, "queued", 10);
+	EmitDiffsAndUpdate(bus, prev, state, 1020);
+	ASSERT_EQUALS(static_cast<std::size_t>(1), UploadEndedSince(bus, 0).size());
+	// A queued client that goes away never held the slot, so it adds nothing.
+	const auto cursor = bus.NewestId();
+	state.MutateClients([](std::map<std::uint32_t, ClientSnapshot> &cache) { cache.clear(); });
+	EmitDiffsAndUpdate(bus, prev, state, 1030);
+	ASSERT_EQUALS(static_cast<std::size_t>(0), UploadEndedSince(bus, cursor).size());
+}
+
+TEST(EventDiff, UploadEndedStartsAgainWithTheNextSlot)
+{
+	CState state;
+	CEventBus bus;
+	LastSeenState prev;
+	EmitDiffsAndUpdate(bus, prev, state, 1000);
+	SetUploadingClient(state, "uploading", 1);
+	EmitDiffsAndUpdate(bus, prev, state, 1010);
+	SetUploadingClient(state, "queued", 1);
+	EmitDiffsAndUpdate(bus, prev, state, 1020);
+	SetUploadingClient(state, "uploading", 2);
+	EmitDiffsAndUpdate(bus, prev, state, 1030);
+	SetUploadingClient(state, "queued", 2);
+	EmitDiffsAndUpdate(bus, prev, state, 1040);
+
+	const auto ended = UploadEndedSince(bus, 0);
+	ASSERT_EQUALS(static_cast<std::size_t>(2), ended.size());
+	ASSERT_TRUE(ended[0].data.find("\"started_at\":1010,\"ended_at\":1020}") != std::string::npos);
+	ASSERT_TRUE(ended[1].data.find("\"started_at\":1030,\"ended_at\":1040}") != std::string::npos);
+}
