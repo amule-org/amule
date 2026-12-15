@@ -341,6 +341,14 @@ public:
 	//! peers must punch. Takes ownership; returns the bytes queued, for the caller's statistics.
 	uint32 SendServerWayObfuscated(CPacket *packet, uint32 serverIp, uint16 port, uint32 serverKeyUdp);
 #endif
+#ifdef AMULE_NAT_IPV6_PUNCH
+	//! As above to an IPv6 server, encrypted with the /64 key of its IPv6 status answer and pinned
+	//! to PeerAddressing::NatTSourceIPv6(), the source the server stores as our IPv6 endpoint.
+	//! Takes ownership; returns the bytes queued, or 0 when the socket dropped it, for the
+	//! caller's statistics.
+	uint32 SendServerWayObfuscatedIPv6(
+		CPacket *packet, const CNetworkAddress &destination, uint16 port, uint32 serverKeyUDP64);
+#endif
 #ifdef AMULE_QUIC_TRANSPORT
 	//! Services every live QUIC connection's RFC 9002 timers, independently of any inbound
 	//! datagram. Without this a connection that stops receiving ACKs would never retransmit

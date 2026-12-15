@@ -28,8 +28,11 @@
 #include <tags/ServerTags.h>
 
 #include "Logger.h"           // Needed for AddDebugLogLineN
+#include "LibSocket.h"        // Needed for GetSocketAdvertisedIPv6, GetSocketLocalIPv6
 #include "NetworkFunctions.h" // Needed for StringIPtoUint32
 #include "OtherStructs.h"     // Needed for ServerMet_Struct
+#include "PeerAddressing.h"   // Needed for NatTSourceIPv6
+#include "ServerNatTIPv6.h"   // Needed for Prefix64IsCurrent
 #include "amule.h"
 
 CServer::CServer(ServerMet_Struct *in_data)
@@ -101,6 +104,9 @@ CServer::CServer(CServer *pOld)
 	m_dwIPServerKeyUDP = pOld->m_dwIPServerKeyUDP;
 	m_nObfuscationPortTCP = pOld->m_nObfuscationPortTCP;
 	m_nObfuscationPortUDP = pOld->m_nObfuscationPortUDP;
+	m_dwServerKeyUDP64 = pOld->m_dwServerKeyUDP64;
+	m_addrServerKeyUDP64Prefix = pOld->m_addrServerKeyUDP64Prefix;
+	m_nObfuscationPortUDP64 = pOld->m_nObfuscationPortUDP64;
 }
 
 CServer::~CServer()
@@ -154,6 +160,9 @@ void CServer::Init()
 	m_dwIPServerKeyUDP = 0;
 	m_nObfuscationPortTCP = 0;
 	m_nObfuscationPortUDP = 0;
+	m_dwServerKeyUDP64 = 0;
+	m_addrServerKeyUDP64Prefix = CNetworkAddress::Absent();
+	m_nObfuscationPortUDP64 = 0;
 }
 
 void CServer::AddTagFromFile(const CTag &tag)
@@ -314,5 +323,30 @@ void CServer::SetServerKeyUDP(uint32 dwServerKeyUDP)
 	// fallback, so GetServerKeyUDP() uses it until our IP is known and ignores it after.
 	m_dwServerKeyUDP = dwServerKeyUDP;
 	m_dwIPServerKeyUDP = theApp->GetPublicIP();
+}
+
+uint32 CServer::GetServerKeyUDP64() const
+{
+	// The lazy check GetServerKeyUDP() makes for the IPv4 key, against our /64 instead of our IP.
+	// No bForce parameter and no RecoverServerKeyUDP() counterpart: the IPv4 key's forced readers
+	// (the server.met writer, CheckForExpiredUDPKeys()) never apply to a key that is never
+	// persisted and never expires, and the next IPv6 0x97 answer restores a lost /64 key by itself.
+	// The snapshot is the one the obfuscated 0x9F leaves from and the one the key was stamped with
+	// at arrival, so the key lives exactly as long as those sends can.
+	if (!ServerNatTIPv6::Prefix64IsCurrent(m_addrServerKeyUDP64Prefix,
+		    PeerAddressing::NatTSourceIPv6(GetSocketAdvertisedIPv6(), GetSocketLocalIPv6()))) {
+		return 0;
+	}
+	return m_dwServerKeyUDP64;
+}
+
+void CServer::SetServerKeyUDP64(
+	uint32 dwServerKeyUDP64, uint16 nObfuscationPortUDP64, const CNetworkAddress &prefix64)
+{
+	// Truncated here so the stamp is always a /64, whichever address the answer arrived on; an
+	// absent source stays absent, which GetServerKeyUDP64() reads as "no key".
+	m_dwServerKeyUDP64 = dwServerKeyUDP64;
+	m_nObfuscationPortUDP64 = nObfuscationPortUDP64;
+	m_addrServerKeyUDP64Prefix = prefix64.TruncatedToPrefix(64);
 }
 // File_checked_for_headers

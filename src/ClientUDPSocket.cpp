@@ -2329,6 +2329,31 @@ uint32 CClientUDPSocket::SendServerWayObfuscated(
 }
 #endif
 
+#ifdef AMULE_NAT_IPV6_PUNCH
+uint32 CClientUDPSocket::SendServerWayObfuscatedIPv6(
+	CPacket *packet, const CNetworkAddress &destination, uint16 port, uint32 serverKeyUDP64)
+{
+	// Encrypted as SendServerWayObfuscated() does, with the /64 key of the server's IPv6 status
+	// answer as the base key, and pinned to NatTSourceIPv6() like every other NAT-T datagram: the
+	// server reads the source port peers must punch, and matches the source address against the
+	// IPv6 endpoint it stores for us.
+	uint16 rawSize = static_cast<uint16>(packet->GetPacketSize() + 2);
+	uint8_t *raw = new uint8_t[rawSize];
+	memcpy(raw, packet->GetUDPHeader(), 2);
+	memcpy(raw + 2, packet->GetDataBuffer(), packet->GetPacketSize());
+	delete packet;
+	rawSize = static_cast<uint16>(
+		CEncryptedDatagramSocket::EncryptSendServer(&raw, rawSize, serverKeyUDP64));
+	CMemFile encryptedData(raw + 2, rawSize - 2);
+	CPacket *encrypted = new CPacket(encryptedData, raw[0], raw[1]);
+	delete[] raw;
+	const uint32 queuedBytes = encrypted->GetPacketSize();
+	// natT: the source is the one the punches use, which the server hands to our peers.
+	const bool queued = TrySendPacket(encrypted, destination, port, false, nullptr, false, 0, true);
+	return queued ? queuedBytes : 0;
+}
+#endif
+
 #ifdef AMULE_NAT_TRAVERSAL
 namespace
 {

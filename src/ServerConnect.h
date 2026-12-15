@@ -235,6 +235,15 @@ public:
 	void PingServerOverIPv6(const CServer *server, uint32 challenge);
 #endif
 
+#if defined(ENABLE_IPV6) && defined(ENABLE_NAT_TRAVERSAL)
+	//! Asks the connected server for its IPv6 status when the obfuscated IPv6 0x9F is due but for
+	//! its /64 key or port: one status request over IPv6, at most once per
+	//! UDPSERVSTATMINREASKTIME. The keepalive route calls it, and a login arms the route right
+	//! away, so the ask also covers the start.
+	void TryReaskIPv6ServerStatus(
+		const NatServerHolePunch::IPv6KeepaliveFacts &facts, const CServer &server);
+#endif
+
 private:
 	bool connecting;
 	bool singleconnecting;
@@ -272,6 +281,10 @@ private:
 	//! ResetLowIdHolePunchState() (every login) and by Disconnect().
 	std::optional<uint64> m_lastIPv4ProofKeepaliveMs;
 	bool m_ipv6KeepalivePending = false;
+	//! When the IPv6 status reask for the /64 key last went out (GetTickCount64()), empty when
+	//! none this login: ResetLowIdHolePunchState() resets it, so the first keepalive after a login
+	//! asks at once, and UDPSERVSTATMINREASKTIME paces the asks between them.
+	std::optional<uint64> m_lastIPv6StatusReaskMs;
 	void TrySendPendingIPv6Keepalive(uint64 now);
 	NatServerHolePunch::KeepaliveFacts CurrentKeepaliveFacts(const CServer &server);
 	bool m_holePunchKeepaliveAwaitsServerKey = false;

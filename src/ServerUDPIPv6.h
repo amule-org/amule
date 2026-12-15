@@ -48,7 +48,9 @@ struct PingFacts
 	bool serverIPv6Filtered = false;
 	// The server UDP socket is bound to IPv6 (the policy may keep it on IPv4).
 	bool socketIPv6Open = false;
-	// The IPv6 of ours a plain datagram leaves from (PeerAddressing::OwnIPv6ForDatagram()).
+	// The IPv6 of ours the request leaves from, pinned as a NAT-T datagram
+	// (PeerAddressing::NatTSourceIPv6()): the source the obfuscated 0x9F leaves from and the /64
+	// key is stamped with, which is what makes the answer arrive on the key's own /64.
 	CNetworkAddress ownIPv6;
 };
 
