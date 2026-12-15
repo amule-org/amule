@@ -170,8 +170,8 @@ void CClientTCPSocket::NoteHelloForStatistics()
 	if (HasTransport() && theApp->clientudp != nullptr) {
 		std::array<std::uint8_t, 16> peerHash{};
 		std::copy_n(m_client->GetUserHash().GetHash(), peerHash.size(), peerHash.begin());
-		const bool completedRendezvous =
-			theApp->clientudp->NoteRendezvousHello(m_client->GetIP(), peerHash);
+		const bool completedRendezvous = theApp->clientudp->NoteRendezvousHello(
+			m_client->GetIP(), peerHash, GetRemoteAddress());
 		// The source we requested a NAT callback for reached us; counted once per hello.
 		if (m_client->TakeNatCallbackAnswered() && !completedRendezvous) {
 			theStats::AddNatCallbackSuccess();

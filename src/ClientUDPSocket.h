@@ -55,7 +55,9 @@ class CServer;
 #include "NatCallback.h"
 #include "NatRendezvousPolicy.h" // Needed for CServedRendezvousGate
 #include "NatPunch.h"            // Needed for VouchedPeer, RendezvousPath
-#include "NatPunchIPv6.h"        // Needed for AdmitsRendezvousPeer, IPv6PunchBursts
+// Needed for AdmitsRendezvousPeer, IPv6PunchBursts, and the 0x11 handoff: its rule, its builder,
+// IPv6HandoffRepeats and IPv6HandoffDue, which the declarations below name.
+#include "NatPunchIPv6.h"
 #endif
 
 #ifdef AMULE_UTP_TRANSPORT
@@ -179,6 +181,16 @@ public:
 	//! CUpDownClient::TryNatTDial() then began it.
 	bool DialRendezvousPeerIPv6(
 		const CNetworkAddress &address, uint16 udpPort, const NatPunch::VouchedPeer &peer);
+	//! The served node's handoff to the IPv6 endpoint a forwarded 0xA0 named: when
+	//! NatPunch::IPv6HandoffRefusalOf() lets it through, the endpoint is expected and punched as
+	//! the IPv4 handling does, and a 0x11 (OP_NATT_FRAME_IPV6HANDOFF) frame naming our own IPv6
+	//! endpoint repeats every NatPunch::IPv6HandoffRepeats::kHandoffIntervalMs until the
+	//! requester's QUIC link comes up or the punch window ends. We never dial it.
+	void StartIPv6Handoff(
+		const CNetworkAddress &address, uint16 port, uint64 now, const NatPunch::VouchedPeer &peer);
+	//! Sends one due 0x11 handoff frame to @a due, keyed with its crypt hash when it has one, and
+	//! counts it under buddy.own.rendezvous.
+	void SendIPv6Handoff(const NatPunch::IPv6HandoffDue &due);
 #endif
 	//! The punch schedule's own tick, every kPunchTimerPeriodMs while a punch is owed sooner than
 	//! the next core tick.
@@ -230,8 +242,12 @@ public:
 	//! server's pacer and ahead of our own requests.
 	NatCallback::ERequestSend SendNatCallbackRequest(const NatCallback::CallbackFailureKey &key);
 	//! Statistics: a verified hello on a stream to or from a rendezvous peer, on either side.
-	//! Returns whether it completed a rendezvous, which was then counted.
-	bool NoteRendezvousHello(uint32 ip, const std::array<std::uint8_t, 16> &peerHash);
+	//! Returns whether it completed a rendezvous, which was then counted. @a streamPeer is the
+	//! stream's own remote address: the hello's hash is self-reported, so it keys the IPv6 handoff
+	//! repeats the hello stops, and a peer claiming a vouched requester's hash from another host
+	//! stops none of that requester's.
+	bool NoteRendezvousHello(
+		uint32 ip, const std::array<std::uint8_t, 16> &peerHash, const CNetworkAddress &streamPeer);
 	//! A uTP stream, a QUIC CAPS request we answer or a QUIC handshake from @a ip:@a port reached
 	//! us: PunchScheduleSet::CancelDialIn().
 	void NoteRendezvousDialIn(uint32 ip, uint16 port);
@@ -385,6 +401,8 @@ private:
 #ifdef AMULE_NAT_IPV6_PUNCH
 	//! The OP_HOLEPUNCH bursts owed to IPv6 endpoints; the server session's, as the schedules are.
 	NatPunch::IPv6PunchBursts m_ipv6Punches;
+	//! The 0x11 handoff repeats owed to IPv6 endpoints, as long as the punch bursts are.
+	NatPunch::IPv6HandoffRepeats m_ipv6Handoffs;
 #endif
 	// Not reset with the session: a server must not be able to buy more sweeps by dropping us.
 	NatPunch::SweepBudget m_punchSweeps;

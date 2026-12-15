@@ -37,8 +37,12 @@ carries IPv4 only. Kad and uTP stay on IPv4. In a build with QUIC, the
 QUIC frames also take an IPv6 peer, and an empty `OP_HOLEPUNCH` from an IPv6 endpoint an ed2k-server
 `0x61` named is accepted, and the requester of a `0x61` with only an IPv6 endpoint dials it over
 QUIC, which needs the hash the `0x61` carries and is never uTP (`GetConnectIP()` is 0 for an IPv6
-address); with "require obfuscation" it sends no datagram it cannot key. Every other NAT-T frame
-stays on IPv4. The server UDP socket stays on IPv4, with one exception: it is bound dual-stack, and once per ping round to the connected server,
+address); with "require obfuscation" it sends no datagram it cannot key. A served node also sends
+one NAT-T frame over IPv6: the `0x11` handoff to the IPv6 endpoint a forwarded Kad rendezvous
+named, repeating every 2 s until the requester's QUIC link comes up or the punch window ends,
+never dialing it ([NAT_T_Protocol.md](NAT_T_Protocol.md)). It never reads a `0x11`. Every other
+NAT-T frame stays on IPv4. The server UDP socket stays on IPv4, with one exception: it is bound
+dual-stack, and once per ping round to the connected server,
 in the obfuscated branch and in the plain one, it also sends one plain status request (`0x96`) to
 the IPv6 the server announced (`ST_IPV6`) at its UDP port (TCP port + 4). Only that server's `0x97`
 answer, from that address and port, is taken. It writes users, files, ping, maximum users, soft and
