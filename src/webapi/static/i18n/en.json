@@ -11,6 +11,7 @@
   "common_err_internal_error": "Server error: {message}",
   "common_err_ec_unavailable": "No connection to the aMule core ({message})",
   "common_err_amuled_rejected": "aMule rejected the operation: {message}",
+  "common_err_already_shared": "This file is already shared.",
   "common_err_kad_more_exhausted": "This search cannot be extended any further; run it again for more results.",
   "common_err_partfile_unsupported": "This operation is not supported while the file is still downloading.",
   "common_apierr_Server not added": "Server not added",

@@ -26,6 +26,7 @@
 #include "ServerListSources.h"
 #include "Metrics.h"
 #include <ConstantTime.h>
+#include "Ed2kFileLink.h"
 #include "JsonInteger.h"
 #include "JsonDepthScan.h" // webapi::JsonNestingWithinLimit
 
@@ -3845,6 +3846,20 @@ std::unique_ptr<CHttpServer::Response> RequireHashPath(const std::string &hash)
 	return nullptr;
 }
 
+// Whether the daemon refused `link` because it already has that file: a finished file that
+// is shared. It answers that with the words it uses for a link that is not valid, so the
+// snapshot says which it was. A file still downloading is not refused, it takes the new
+// sources, so it never gets here, and neither does one that has just finished: it stays in
+// the download queue until it is cleared. The snapshot can lag, so a file shared only a
+// moment ago, or a finished download cleared only a moment ago, still reads as rejected.
+bool LinkIsForSharedFile(const webapi::CState &state, const std::string &link)
+{
+	std::string hash;
+	webapi::FileSnapshot shared;
+	return webapi::Ed2kFileLinkHash(link, hash) && state.FindShared(hash, shared) &&
+	       !shared.is_downloading;
+}
+
 } // namespace
 
 CHttpServer::Response CApiDispatcher::HandleDownloads(const CHttpServer::Request &req)
@@ -4903,7 +4918,12 @@ CHttpServer::Response CApiDispatcher::HandleDownloadAdd(const CHttpServer::Reque
 		std::string ec_err_msg;
 		if (IsEcFailedResponse(ec_resp, ec_err_msg)) {
 			delete ec_resp;
-			results.push_back(BulkErr(link, 400, "amuled_rejected", ec_err_msg));
+			if (LinkIsForSharedFile(m_state, link)) {
+				results.push_back(
+					BulkErr(link, 409, "already_shared", "the file is already shared"));
+			} else {
+				results.push_back(BulkErr(link, 400, "amuled_rejected", ec_err_msg));
+			}
 			continue;
 		}
 		delete ec_resp;

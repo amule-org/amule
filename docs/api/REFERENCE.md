@@ -1210,6 +1210,8 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" \
 }
 ```
 
+Per-item `error.code` is `already_shared` (`409`: the link is for a finished file the daemon already shares, so there is nothing to download), `amuled_rejected` (the daemon refused the link for another reason, a malformed one for instance) or `ec_unavailable`. A link for a file that is still downloading is not an error: the daemon keeps the download and adds the sources of the link to it. The `already_shared` verdict reads the last snapshot, so a file shared only a moment ago, or a finished download cleared only a moment ago, still reads `amuled_rejected`. A download that has just finished is still in the download queue, so the daemon accepts its link and the item reads `ok: true`. A magnet link is read by the daemon, not by amuleapi, so it always reads `amuled_rejected`.
+
 **Errors:** `400 bad_request` (malformed body, non-string link, link starting with neither `ed2k://` nor `magnet:`), `503 ec_unavailable`.
 
 #### `PATCH /api/v1/downloads`
