@@ -3849,7 +3849,9 @@ std::unique_ptr<CHttpServer::Response> RequireHashPath(const std::string &hash)
 // Whether the daemon refused `link` because it already has that file: a finished file that
 // is shared. It answers that with the words it uses for a link that is not valid, so the
 // snapshot says which it was. A file still downloading is not refused, it takes the new
-// sources, so it never gets here.
+// sources, so it never gets here, and neither does one that has just finished: it stays in
+// the download queue until it is cleared. The snapshot can lag, so a file shared only a
+// moment ago, or a finished download cleared only a moment ago, still reads as rejected.
 bool LinkIsForSharedFile(const webapi::CState &state, const std::string &link)
 {
 	std::string hash;
