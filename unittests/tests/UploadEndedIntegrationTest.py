@@ -157,7 +157,7 @@ def run(binary):
                     stream.wait_closed()
                 ticks = core.ops.count(C['EC_OP_STAT_REQ'])
                 eventually(lambda: core.ops.count(C['EC_OP_STAT_REQ']) >= ticks + 9, seconds=20)
-                # Two slots end and one begins unseen, then the client is still uploading.
+                # One slot ends and another begins while nobody listens, so the client is uploading again.
                 core.clients = {7: (QUEUED, 40), 8: (QUEUED, 0)}
                 ticks = core.ops.count(C['EC_OP_STAT_REQ'])
                 eventually(lambda: core.ops.count(C['EC_OP_STAT_REQ']) >= ticks + 3)
