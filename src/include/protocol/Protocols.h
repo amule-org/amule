@@ -76,6 +76,9 @@ enum ReservedProt2FrameTypes
 	//! A NAT-T request that will not be served (NatRendezvous::NatTFailure). aMule's, proposed
 	//! for the shared namespace in eMuleAI/eMuleAI#191.
 	OP_NATT_FRAME_FAILED = 0x04,
+	//! The IPv6 handoff a served node sends to a requester whose forwarded 0xA0 carried its IPv6
+	//! endpoint, under eMuleQt's frame of the same name. aMule sends it and never reads it.
+	OP_NATT_FRAME_IPV6HANDOFF = 0x11,
 	//! NAT-T key frame.
 	OP_NATT_FRAME_KEY = 0xFF
 };

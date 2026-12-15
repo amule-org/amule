@@ -29,8 +29,8 @@
 //
 // CClientUDPSocket needs theApp, so the classification is a free function in a header of its own
 // and the socket does nothing but dispatch on the result. What this covers is therefore the part
-// that decides: truncation, the six registered types, the payload window handed to each handler,
-// and the unknown-type drop. The switch in CClientUDPSocket::ProcessReservedProt2Frame is a six-
+// that decides: truncation, the seven registered types, the payload window handed to each handler,
+// and the unknown-type drop. The switch in CClientUDPSocket::ProcessReservedProt2Frame is a seven-
 // way jump over the same constants.
 
 #include <muleunit/test.h>
@@ -53,6 +53,7 @@ TEST(ReservedProtocolFrames, FrameTypeValuesAreExact)
 	ASSERT_EQUALS(0x03, (int)OP_NATT_FRAME_CAPS_ACK);
 	ASSERT_EQUALS(0x04, (int)OP_NATT_FRAME_FAILED);
 	ASSERT_EQUALS(0xFF, (int)OP_NATT_FRAME_KEY);
+	ASSERT_EQUALS(0x11, (int)OP_NATT_FRAME_IPV6HANDOFF);
 }
 
 // Spec delta, "Truncated frame": an empty payload must be dropped and the read must not reach past
@@ -78,14 +79,15 @@ TEST(ReservedProtocolFrames, EmptyFrameIsTruncated)
 // is mandatory.
 TEST(ReservedProtocolFrames, EachKnownTypeIsRecognised)
 {
-	const uint8_t known[6] = { OP_NATT_FRAME_UTP,
+	const uint8_t known[7] = { OP_NATT_FRAME_UTP,
 		OP_NATT_FRAME_QUIC,
 		OP_NATT_FRAME_CAPS,
 		OP_NATT_FRAME_CAPS_ACK,
 		OP_NATT_FRAME_FAILED,
-		OP_NATT_FRAME_KEY };
+		OP_NATT_FRAME_KEY,
+		OP_NATT_FRAME_IPV6HANDOFF };
 
-	for (int i = 0; i < 6; ++i) {
+	for (int i = 0; i < 7; ++i) {
 		const uint8_t buffer[4] = { known[i], 0x11, 0x22, 0x33 };
 
 		SReservedProt2Frame frame = ClassifyReservedProt2Frame(buffer, 4);
@@ -126,7 +128,20 @@ TEST(ReservedProtocolFrames, OnlyABuiltTransportFrameIsLeftOutOfOverhead)
 	ASSERT_FALSE(IsBuiltTransportFrame(ClassifyReservedProt2Frame(&unknown, 1), true, true));
 }
 
-// Spec delta, "Frame type the client cannot handle": every type outside the registered six is
+// A received 0x11 is a registered type now: it reaches its own case, not the unknown-type drop.
+// The drop itself and its rate-limited line are CClientUDPSocket wiring, declared untested.
+TEST(ReservedProtocolFrames, IPv6HandoffFrameIsAKnownType)
+{
+	const uint8_t buffer[2] = { OP_NATT_FRAME_IPV6HANDOFF, 0x55 };
+	SReservedProt2Frame frame = ClassifyReservedProt2Frame(buffer, 2);
+	ASSERT_EQUALS((int)RP2_KNOWN_TYPE, (int)frame.disposition);
+	ASSERT_EQUALS((int)OP_NATT_FRAME_IPV6HANDOFF, (int)frame.type);
+	ASSERT_EQUALS(1u, (unsigned)frame.payloadLength);
+	// Not a built transport frame: its bytes still count as overhead.
+	ASSERT_FALSE(IsBuiltTransportFrame(frame, true, true));
+}
+
+// Spec delta, "Frame type the client cannot handle": every type outside the registered seven is
 // dropped. Sweeping the whole byte range keeps a later type addition from silently landing in the
 // wrong branch.
 TEST(ReservedProtocolFrames, EveryUnregisteredTypeIsDropped)
@@ -134,7 +149,8 @@ TEST(ReservedProtocolFrames, EveryUnregisteredTypeIsDropped)
 	for (unsigned type = 0; type <= 0xFF; ++type) {
 		const bool registered = (type == OP_NATT_FRAME_UTP || type == OP_NATT_FRAME_QUIC ||
 					 type == OP_NATT_FRAME_CAPS || type == OP_NATT_FRAME_CAPS_ACK ||
-					 type == OP_NATT_FRAME_FAILED || type == OP_NATT_FRAME_KEY);
+					 type == OP_NATT_FRAME_FAILED || type == OP_NATT_FRAME_KEY ||
+					 type == OP_NATT_FRAME_IPV6HANDOFF);
 
 		const uint8_t buffer[2] = { (uint8_t)type, 0x55 };
 		SReservedProt2Frame frame = ClassifyReservedProt2Frame(buffer, 2);

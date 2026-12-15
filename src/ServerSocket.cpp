@@ -167,7 +167,11 @@ void HandleLowIdHolePunchInfo(
 		// The datagram from this endpoint is recognised, and a burst of punches goes to it.
 		theApp->clientudp->ExpectNatTPeer(*endpoints.ipv6, endpoints.udpPort6, &info.userHash);
 #ifdef AMULE_NAT_IPV6_PUNCH
-		theApp->clientudp->StartIPv6Punch(*endpoints.ipv6, endpoints.udpPort6, now, peer);
+		theApp->clientudp->StartIPv6Punch(*endpoints.ipv6,
+			endpoints.udpPort6,
+			now,
+			NatPunch::RendezvousPath::ServerPunch,
+			peer);
 		// The punch is out first. The dial has no ExpectedEndpoints entry to mark and no IPv4
 		// attempt to count: both are keyed by an IPv4 endpoint this frame does not have. uTP is
 		// out: StartNatTUtpDial() needs a nonzero GetConnectIP(), and an IPv6 address gives 0, so
@@ -185,7 +189,11 @@ void HandleLowIdHolePunchInfo(
 	if (endpoints.ipv6.has_value() && CClientUDPSocket::IsRendezvousPeerAllowed(*endpoints.ipv6)) {
 		theApp->clientudp->ExpectNatTPeer(*endpoints.ipv6, endpoints.udpPort6, &info.userHash);
 #ifdef AMULE_NAT_IPV6_PUNCH
-		theApp->clientudp->StartIPv6Punch(*endpoints.ipv6, endpoints.udpPort6, now, peer);
+		theApp->clientudp->StartIPv6Punch(*endpoints.ipv6,
+			endpoints.udpPort6,
+			now,
+			NatPunch::RendezvousPath::ServerPunch,
+			peer);
 #endif
 	}
 	// The punches and the port sweep that follows are driven from the punch timer. A schedule it

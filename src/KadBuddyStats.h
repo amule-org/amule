@@ -154,6 +154,10 @@ struct CBuddyStats
 			uint64_t noSharedTransport = 0;
 			uint64_t accepted = 0;
 			uint64_t connected = 0;
+			// A forwarded 0xA0 carried a usable 0x01 endpoint and the handoff went ahead.
+			uint64_t ipv6Endpoint = 0;
+			// 0x11 (OP_NATT_FRAME_IPV6HANDOFF) frames sent to those endpoints.
+			uint64_t handoffsSent = 0;
 		} rendezvous;
 		// The rendezvous we asked a firewalled Kad source's buddy for: started ends as connected
 		// (a verified hello), timedOut, noRendezvous (the source answered OP_FILENOTFOUND), or

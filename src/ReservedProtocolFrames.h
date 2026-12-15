@@ -49,7 +49,7 @@ enum EReservedProt2Disposition
 {
 	//! No frame-type byte to read. Drop; do not read the window.
 	RP2_TRUNCATED,
-	//! One of the six registered types. Dispatch on SReservedProt2Frame::type.
+	//! One of the seven registered types. Dispatch on SReservedProt2Frame::type.
 	RP2_KNOWN_TYPE,
 	//! Not a type this protocol defines. Drop.
 	RP2_UNKNOWN_TYPE
@@ -99,6 +99,7 @@ inline SReservedProt2Frame ClassifyReservedProt2Frame(const uint8_t *frame, size
 	case OP_NATT_FRAME_CAPS_ACK:
 	case OP_NATT_FRAME_FAILED:
 	case OP_NATT_FRAME_KEY:
+	case OP_NATT_FRAME_IPV6HANDOFF:
 		result.disposition = RP2_KNOWN_TYPE;
 		break;
 	default:

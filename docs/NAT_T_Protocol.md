@@ -37,7 +37,7 @@ with its field.
 | `0x03` | `OP_NATT_FRAME_CAPS_ACK` | Frame type after `0xB2` | Capability answer |
 | `0x04` | `OP_NATT_FRAME_FAILED` | Frame type after `0xB2` | A NAT-T request that will not be served ([Failure frame](#failure-frame)) |
 | `0xFF` | `OP_NATT_FRAME_KEY` | Frame type after `0xB2` | Key frame ([Key frame](#key-frame-quic-and-utp-datagram-obfuscation)) |
-| `0x11` | `OP_NATT_FRAME_IPV6HANDOFF` (eMuleQt) | Frame type after `0xB2` | eMuleQt's IPv6 handoff; aMule neither sends nor reads it |
+| `0x11` | `OP_NATT_FRAME_IPV6HANDOFF` (eMuleQt) | Frame type after `0xB2` | The IPv6 handoff a served node sends to a requester whose forwarded `0xA0` carried its IPv6 endpoint ([Kad buddy rendezvous](#kad-buddy-rendezvous)); aMule sends it and drops what it receives unread |
 | `0x08` | `EAQC_CAP_DIRECT_CALLBACK` | CAPS options bit | Direct UDP callback ([Options](#options)) |
 | `0x40` | `EAQC_CAP_QUIC` | CAPS options bit | QUIC NAT-T |
 | `0x80` | `EAQC_CAP_UTP` | CAPS options bit | uTP NAT-T |
@@ -1388,17 +1388,55 @@ reask.
   self-reported endpoint in its place (the `forwardIP` fallback in eMuleAI's
   `ClientUDPSocket.cpp`), and that is the one punched. The requester's hint is
   parsed but never punched: it would help only a requester on the buddy's own
-  network. The `0x01` (`kExtRequesterUdp6`) element after the 7-byte tail, the
-  requester's IPv6 UDP endpoint, is parsed but ignored: this path neither
-  punches nor dials it (uTP admits IPv4 peers only, and no QUIC dial follows from it). A
-  requester whose address is banned,
-  filtered by the IP filter, or on the LAN while LAN addresses are filtered (the
-  default) is ignored too, and counted only in `received`. An eMuleQt target
-  given that IPv6 endpoint punches it, sends it a `0x11` (eMuleQt's
-  `OP_NATT_FRAME_IPV6HANDOFF`) frame under `0xB2` (`OP_UDPRESERVEDPROT2`) from
-  its IPv6 socket, and arms QUIC on it. The requester keeps the source of that
-  frame as the target's IPv6 endpoint and dials it, so the requester dials there
-  too.
+  network. A requester whose address is banned, filtered by the IP filter, or
+  on the LAN while LAN addresses are filtered (the default) is ignored too, and
+  counted only in `received`.
+- **IPv6 handoff.** The `0x01` (`kExtRequesterUdp6`) element after the 7-byte
+  tail, the requester's IPv6 UDP endpoint, is a second endpoint the request
+  named. In a build with IPv6, QUIC and NAT traversal, when
+  `IPv6HandoffRefusalOf()` lets the handoff through (a nonzero port, a global
+  unscoped address, the peer allowed, an IPv6 of our own to name, QUIC in the
+  transports both sides declared, and keyable when we require obfuscation),
+  aMule expects the endpoint and punches it as the IPv4 handling does, and hands
+  it our own IPv6 endpoint with the `0x11` (`OP_NATT_FRAME_IPV6HANDOFF`) frame
+  below under `0xB2` (`OP_UDPRESERVEDPROT2`) from its IPv6 socket. It never
+  dials it. The requester keeps the source of that frame as the target's IPv6
+  endpoint and dials it, so the requester dials there too. uTP admits IPv4
+  peers only, so the frame arms QUIC alone. Reading a `0x11` and sending our
+  own `0x01` handoff request are later steps: a received `0x11` is dropped
+  unread, with a rate-limited debug line.
+
+  The payload, as eMuleQt's `sendHandoff` writes it:
+
+  | Offset | Size | Field |
+  | --- | --- | --- |
+  | 0 | 1 | Version: `1` |
+  | 1 | 1 | Flags: `0x04` caps, `0x02` answer, `0x01` HasIPv6 |
+  | 2 | 4 | Our client id, little-endian |
+  | 6 | 16 | Our user hash: the hash names the sender, and eMuleQt matches it |
+  | 22 | 1 | Connect options: the served transports masked to QUIC (`0x40`) |
+  | 23 | 2 | Our TCP listen port, little-endian |
+  | 25 | 16 | Our public IPv6, only with the HasIPv6 flag |
+
+  The answer flag is always set: eMuleQt reads a `0x11` as an answer, we never
+  read one, and we never send our own `0x01` request, so every frame we send is
+  an answer. The HasIPv6 flag is set only with our IPv6, the same
+  `NatTSourceIPv6()` source the datagrams pin to, and the rule above requires
+  one before the handoff goes ahead. The options byte carries the QUIC bit
+  only, never the uTP bit: the frame rides IPv6 where our uTP does not run, and
+  eMuleQt never reads `0x80` there.
+
+  The first frame goes with the punch, then one every 2 s until the requester's
+  verified hello ends it, the endpoint answers with a punch (the punch window's
+  own stop), the punch window ends (`kExpectedEndpointTtlMs`, 30 s), or a second
+  forwarded `0xA0` for the endpoint, or for another endpoint in its /64,
+  replaces it. At most 8 endpoints are owed frames; the oldest is dropped for a
+  new one.
+  Each frame is keyed with the requester's hash when the request's crypt options
+  take it, plain otherwise. When obfuscation is required and the request gave no
+  key, the handoff is refused up front, with a log, as both punch schedules
+  refuse it: the endpoint is not expected, punched or counted, and no frame is
+  owed that could only be dropped at send time.
 - **Action.** It records the requester with `ExpectNatTPeer()` first, so it
   answers the requester's CAPS, then starts the punch schedule and port sweep
   of the server paths on the Kad buddy path. A server login does not end that
@@ -1414,12 +1452,15 @@ reask.
   alone would not stop a sender that forges a new one each time.
 - **Statistics.** `buddy.own.rendezvous` counts what the buddy forwarded:
   `received`, `malformed`, `no_shared_transport`, `accepted`, and `connected`
-  when the requester's verified hello completes it. The Kad buddy path counts
-  apart from the ed2k-server punch and the NAT callback. Each outcome is
-  logged under Kad buddy.
+  when the requester's verified hello completes it. `ipv6_endpoint` counts the
+  forwarded `0xA0` whose `0x01` endpoint went ahead, and `handoffs_sent` each
+  `0x11` frame sent. The Kad buddy path counts apart from the ed2k-server punch
+  and the NAT callback. Each outcome is logged under Kad buddy.
 - **Build.** The action needs `ENABLE_NAT_TRAVERSAL`, as the punch schedule
   does. Without it the `0xA0` is still recognised and counted, and dropped as
-  having no shared transport.
+  having no shared transport. The IPv6 handoff needs IPv6 and QUIC too
+  (`AMULE_NAT_IPV6_PUNCH`); a build without them neither punches, expects nor
+  sends the `0x11`, and the `0x01` element stays parsed but unused.
 
 ### Requester
 
