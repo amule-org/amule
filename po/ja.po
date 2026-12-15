@@ -11,8 +11,8 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-15 02:05+0000\n"
-"Last-Translator: Liner Seven <linerseven@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-15 15:52+0000\n"
+"Last-Translator: Got3nks <got3nks@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Japanese <https://hosted.weblate.org/projects/amule/amule-application/ja/>\n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -1338,7 +1338,7 @@ msgstr "読み取り不可"
 
 #: src/amule-remote-gui.cpp
 msgid "outside the folders the daemon allows (configured on the daemon)"
-msgstr ""
+msgstr "デーモンが許可する ( 設定済みの ) フォルダ以外"
 
 #: src/amule-remote-gui.cpp
 msgid "not found"
@@ -1355,12 +1355,12 @@ msgstr "不正なリンク、またはリンクがすでにリストに入って
 
 #: src/amule-remote-gui.cpp
 msgid "The daemon refused the request."
-msgstr ""
+msgstr "デーモンがリクエストを拒否しました。"
 
 #: src/amule-remote-gui.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not delete the category: %s"
-msgstr "あなたはすでにファイル%sをダウンロードしようとしています"
+msgstr "カテゴリが削除できませんでした: %s"
 
 #: src/amule-remote-gui.cpp
 #, c-format
@@ -1369,12 +1369,12 @@ msgstr "ディレクトリ '%s'（カテゴリ '%s' 用）を作成できませ�
 
 #: src/amule-remote-gui.cpp
 msgid "the daemon refused the request"
-msgstr ""
+msgstr "デーモンがリクエストを拒否しました"
 
 #: src/amule-remote-gui.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "The daemon refused the category: %s"
-msgstr "あなたはすでにファイル%sをダウンロードしようとしています"
+msgstr "デーモンがカテゴリを拒否しました: %s"
 
 #: src/amule-remote-gui.cpp src/ExternalConn.cpp src/ServerList.cpp
 msgid "Invalid URL"
@@ -1382,12 +1382,12 @@ msgstr "不正なURL"
 
 #: src/amule-remote-gui.cpp
 msgid "The core did not confirm deleting the file. Refresh and try again."
-msgstr ""
+msgstr "コアがファイルの削除を確認できませんでした。更新後に再度試してください。"
 
 #: src/amule-remote-gui.cpp
 #, c-format
 msgid "The remote core sent inconsistent data for \"%s\" (part status %d, expected %d). The file list may be showing the wrong information; reconnect to clear it."
-msgstr ""
+msgstr "リモートコアから %s に関する不整合なデータが送信されました (パーツの状態 %d、期待値 %d )。ファイル一覧に誤った情報が表示されている可能性があります; 再接続して情報を刷新してください。"
 
 #: src/amule-remote-gui.cpp src/BaseClient.cpp src/ClientDetailDialog.cpp
 #: src/ClientNameCellDrawing.cpp src/DataToText.cpp src/DownloadListCtrl.cpp
@@ -1399,11 +1399,11 @@ msgstr "不明"
 
 #: src/amule-remote-gui.cpp
 msgid "The connected daemon does not support All searches."
-msgstr ""
+msgstr "接続されたデーモンは全検索に未対応です。"
 
 #: src/BaseClient.cpp
 msgid "Searching buddy for lowid connection"
-msgstr "LowID接続用の仲間を検索中"
+msgstr "lowid接続の仲間を検索中です"
 
 #: src/BaseClient.cpp
 #, c-format
@@ -1521,9 +1521,9 @@ msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "カテゴリに受信ディレクトリを生成するのに失敗しました。正当なパスを指示してください！"
 
 #: src/ChatSelector.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Chat-Session Started: %s - %s %s"
-msgstr "チャット・セションを開始しました：%s（%s：%u）-%s %s"
+msgstr "チャット・セッションが開始されました: %s - %s %s"
 
 #: src/ChatSelector.cpp
 msgid "*** Connected to Client ***"
@@ -1531,7 +1531,7 @@ msgstr "*** クライアントに接続しています ***"
 
 #: src/ChatSelector.cpp
 msgid "*** Chat unavailable: peer identity or route is not available ***"
-msgstr ""
+msgstr "*** チャットが使えません: ピアの識別情報またはルートが利用できません ***"
 
 #: src/ChatSelector.cpp
 msgid "*** Connecting to Client ***"
@@ -1591,12 +1591,11 @@ msgstr "メッセージを送る"
 
 #: src/ClientContextActions.cpp
 msgid "Chat is unavailable until the peer supplies a valid identity."
-msgstr ""
+msgstr "有効な身元情報を相手側が提供するまでチャットは使えません。"
 
 #: src/ClientContextActions.cpp
-#, fuzzy
 msgid "Chat unavailable"
-msgstr "利用不可"
+msgstr "チャットが利用できません"
 
 #: src/ClientContextActions.cpp
 msgid "Send message to user"
@@ -1622,29 +1621,29 @@ msgstr "複数選択"
 #, c-format
 msgid "Add %u client to your friend list?"
 msgid_plural "Add %u clients to your friend list?"
-msgstr[0] ""
+msgstr[0] "%u さんを仲間リストへ追加しますか？"
 
 #: src/ClientContextActions.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Remove %u client from your friend list?"
 msgid_plural "Remove %u clients from your friend list?"
-msgstr[0] "仲間リストから外す"
+msgstr[0] "仲間リストから %u 人の対象者を削除しますか？"
 
 #: src/ClientContextActions.cpp
 #, c-format
 msgid "Could not add %u selected client to your friend list: no address is known for it."
 msgid_plural "Could not add %u selected clients to your friend list: no address is known for them."
-msgstr[0] ""
+msgstr[0] "選択した対象者 %u を仲間リストへ追加できませんでした: これら対象者のアドレスが不明です。"
 
 #: src/ClientContextActions.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Request the shared files of %u client?"
 msgid_plural "Request the shared files of %u clients?"
-msgstr[0] "共有ファイル・リストを再ロードします。"
+msgstr[0] "共有ファイルを %u 人の対象者へリクエストしますか？"
 
 #: src/ClientContextActions.cpp
 msgid "A connection is opened to each of them."
-msgstr ""
+msgstr "各々に対して接続が開かれます。"
 
 #: src/ClientCreditsList.cpp
 #, c-format
@@ -1701,7 +1700,7 @@ msgstr "切断"
 #: src/GenericClientListCtrl.cpp src/SharedFilesCtrl.cpp
 #, c-format
 msgid "%.1f KiB/s"
-msgstr ""
+msgstr "%.1f KiB/秒"
 
 #: src/ClientHistoryListCtrl.cpp src/ClientsListCtrl.cpp src/muuli_wdr.cpp
 msgid "Name"
@@ -1710,7 +1709,7 @@ msgstr "名前"
 #: src/ClientHistoryListCtrl.cpp src/ClientNameCellDrawing.cpp
 #: src/ClientsListCtrl.cpp
 msgid "Software"
-msgstr ""
+msgstr "ソフトウェア"
 
 #: src/ClientHistoryListCtrl.cpp src/ClientsListCtrl.cpp src/muuli_wdr.cpp
 msgid "IP Address"
@@ -1723,21 +1722,18 @@ msgstr "取得元"
 
 #: src/ClientHistoryListCtrl.cpp
 msgid "First seen"
-msgstr ""
+msgstr "初回確認日時"
 
 #: src/ClientHistoryListCtrl.cpp
-#, fuzzy
 msgid "Last seen"
-msgstr "最後に受信した時刻"
+msgstr "最終確認日時"
 
 #: src/ClientHistoryListCtrl.cpp
-#, fuzzy
 msgid "Sessions"
-msgstr "バージョン"
+msgstr "セッション"
 
 #: src/ClientHistoryListCtrl.cpp src/ClientsListCtrl.cpp
 #: src/SharedFilePeersListCtrl.cpp
-#, fuzzy
 msgid "Upload Speed"
 msgstr "アップロード速度"
 
@@ -1747,23 +1743,20 @@ msgid "Download Speed"
 msgstr "ダウンロード速度"
 
 #: src/ClientHistoryListCtrl.cpp src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Total Uploaded"
-msgstr "アップロード済み"
+msgstr "総アップロード"
 
 #: src/ClientHistoryListCtrl.cpp src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Total Downloaded"
-msgstr "合計ダウンロード： "
+msgstr "総ダウンロード"
 
 #: src/ClientHistoryListCtrl.cpp src/ClientsListCtrl.cpp src/muuli_wdr.cpp
 msgid "DL/UP modifier"
 msgstr "DL/UP修正値"
 
 #: src/ClientHistoryListCtrl.cpp
-#, fuzzy
 msgid "Online now"
-msgstr "オンライン署名"
+msgstr "現在オンライン"
 
 #: src/ClientNameCellDrawing.cpp src/GenericClientListCtrl.cpp
 msgid "Asked for another file"
@@ -1775,9 +1768,8 @@ msgid "Status"
 msgstr "ステータス"
 
 #: src/ClientNameCellDrawing.cpp
-#, fuzzy
 msgid "On your friend list"
-msgstr "仲間リストから外す"
+msgstr "仲間リスト上"
 
 #: src/ClientNameCellDrawing.cpp src/ClientRef.cpp
 msgid "Verified - OK"
@@ -1802,16 +1794,15 @@ msgstr "謝辞"
 
 #: src/ClientNameCellDrawing.cpp
 msgid "Moves up faster in our upload queue"
-msgstr ""
+msgstr "アップロード待ち行列での優先順位がより早くなります"
 
 #: src/ClientNameCellDrawing.cpp
-#, fuzzy
 msgid "Country"
-msgstr "IP2Country"
+msgstr "国"
 
 #: src/ClientNameCellDrawing.cpp
 msgid "Does not support the eMule extended protocol"
-msgstr ""
+msgstr "eMuleの拡張プロトコルに未対応です"
 
 #: src/ClientRef.cpp
 msgid "Not complete"
@@ -1829,7 +1820,7 @@ msgstr "利用不可能です"
 #, c-format
 msgid "Could not ask %u selected client for its shared files."
 msgid_plural "Could not ask %u selected clients for their shared files."
-msgstr[0] ""
+msgstr[0] "選択された %u 人のクライアントに共有ファイルを要求できませんでした。"
 
 #: src/ClientsListCtrl.cpp src/PrefsUnifiedDlg.cpp src/ServerListCtrl.cpp
 msgid "Files"
@@ -1851,23 +1842,20 @@ msgid "Connection"
 msgstr "接続"
 
 #: src/ClientsWnd.cpp
-#, fuzzy
 msgid "Downloading from"
-msgstr "ダウンロード"
+msgstr "ダウンロード中"
 
 #: src/ClientsWnd.cpp
-#, fuzzy
 msgid "Uploading to"
-msgstr "アップロード"
+msgstr "アップロード中"
 
 #: src/ClientsWnd.cpp src/OtherFunctions.cpp src/TransferWnd.cpp
 msgid "Active"
 msgstr "アクティブ"
 
 #: src/ClientsWnd.cpp
-#, fuzzy
 msgid "Known"
-msgstr "不明"
+msgstr "既知"
 
 #: src/ClientTCPSocket.cpp
 #, c-format
@@ -2083,9 +2071,9 @@ msgid "Remote Queue Full"
 msgstr "リモートキューが一杯"
 
 #: src/DataToText.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Waiting to ask (%s)"
-msgstr "待機中のアップロード数： %s"
+msgstr "応答待機中 (%s)"
 
 #: src/DataToText.cpp
 msgid "Old MLDonkey"
@@ -2133,135 +2121,119 @@ msgid "Search Result"
 msgstr "検索結果"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "a direct IPv6 connection"
-msgstr "アクティブ接続数"
+msgstr "ダイレクトIPv6接続"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "a direct connection"
-msgstr "アクティブ接続数"
+msgstr "ダイレクト接続"
 
 #: src/DataToText.cpp
 msgid "a direct callback"
-msgstr ""
+msgstr "ダイレクト応答"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "our server"
-msgstr "サーバを削除する"
+msgstr "私達のサーバー"
 
 #: src/DataToText.cpp
 msgid "a Kad buddy rendezvous"
-msgstr ""
+msgstr "Kad仲間と待ち合わせ"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "the Kad buddy"
-msgstr "仲間がありません"
+msgstr "Kad仲間"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "the source's own server"
-msgstr "eD2kサーバリスト（server.met）"
+msgstr "ソースの私達のサーバー"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "a server hole punch"
-msgstr "サーバのオーバヘッド（パケット数）： %s"
+msgstr "サーバー穴あけパンチ"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "a NAT callback"
-msgstr "%s を正常に更新しました"
+msgstr "NATコールバック"
 
 #: src/DataToText.cpp
 msgid "a direct NAT-T request"
-msgstr ""
+msgstr "ダイレクトNAT-Tリクエスト"
 
 #: src/DataToText.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Connecting via %s, on a fallback route"
-msgstr "サーバ経由に接続中"
+msgstr "%s を経由し、フォールバック経路上で接続中です"
 
 #: src/DataToText.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Connecting via %s, on an unproven route"
-msgstr "サーバ経由に接続中"
+msgstr "%s を経由し、未検証のルート上で接続中です"
 
 #: src/DataToText.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Connecting via %s"
-msgstr "Kad経由に接続中"
+msgstr "%s 経由で接続中"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Direct"
-msgstr "ディレクトリ"
+msgstr "直接"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Incoming"
-msgstr "受信ディレクトリ"
+msgstr "受信"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Server callback"
-msgstr "サーバ名"
+msgstr "サーバー応答"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Kad buddy callback"
-msgstr "%s を正常に更新しました"
+msgstr "Kad仲間の応答"
 
 #: src/DataToText.cpp
 msgid "Direct UDP callback"
-msgstr ""
+msgstr "直接のUDP応答"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Callback by the source's server"
-msgstr "eD2kサーバリスト（server.met）"
+msgstr "ソースサーバーによる応答"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Server hole punch"
-msgstr "サーバのオーバヘッド（パケット数）： %s"
+msgstr "サーバー穴あけパンチ"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "NAT callback"
-msgstr "サーバ名"
+msgstr "NATコールバック"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
-msgstr ""
+msgstr "サーバーの応答へ回答しました"
 
 #: src/DataToText.cpp
 msgid "Answered Kad buddy callback"
-msgstr ""
+msgstr "Kad仲間の要求に回答しました"
 
 #: src/DataToText.cpp
 msgid "Answered direct UDP callback"
-msgstr ""
+msgstr "直接のUDB要求に回答しました"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Answered NAT callback"
-msgstr "%s を正常に更新しました"
+msgstr "NAT要求に回答しました"
 
 #: src/DataToText.cpp
 msgid "Kad buddy rendezvous"
-msgstr ""
+msgstr "Kad仲間と待ち合わせ"
 
 #: src/DataToText.cpp
 msgid "Answered Kad buddy rendezvous"
-msgstr ""
+msgstr "Kad仲間との待ち合わせに回答しました"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "proxy"
-msgstr "プロクシ"
+msgstr "プロキシ"
 
 #: src/DataToText.cpp src/DownloadListCtrl.cpp src/OtherFunctions.cpp
 #: src/TransferWnd.cpp
@@ -2302,68 +2274,67 @@ msgstr "不明な、または不利なtempfileフォーマット。"
 
 #: src/DataToText.cpp
 msgid "Off: IPv4 only"
-msgstr ""
+msgstr "オフ: IPv4のみ"
 
 #: src/DataToText.cpp
 msgid "Off: a proxy is in use"
-msgstr ""
+msgstr "オフ: プロキシが利用中"
 
 #: src/DataToText.cpp
 msgid "Off: the listener does not accept IPv6"
-msgstr ""
+msgstr "オフ: リスナーがIPv6を受容しない"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "No global IPv6 address"
-msgstr "IPアドレス："
+msgstr "グローバルIPv6ではない"
 
 #: src/DataToText.cpp
 msgid "Not advertised: set to Never"
-msgstr ""
+msgstr "広告を非表示: 恒久的へ設定"
 
 #: src/DataToText.cpp
 msgid "Not advertised: peers see us from another prefix"
-msgstr ""
+msgstr "広告は未配信です: 別プレフィックスからは私達のピアが見えています"
 
 #: src/DataToText.cpp
 msgid "Not advertised: the server could not reach this address"
-msgstr ""
+msgstr "広告は未配信です: サーバーがこのアドレスへ接続できません"
 
 #: src/DataToText.cpp
 msgid "Advertised: verified by the server"
-msgstr ""
+msgstr "広告配信中: サーバーによる検証済"
 
 #: src/DataToText.cpp
 msgid "Advertised: verified by an incoming connection"
-msgstr ""
+msgstr "広告配信中: 着信接続により確認済"
 
 #: src/DataToText.cpp
 msgid "Waiting for the server's probe"
-msgstr ""
+msgstr "サーバーの診断実行を待機中です"
 
 #: src/DataToText.cpp
 msgid "Not advertised: not verified yet"
-msgstr ""
+msgstr "広告未配信: まだ確認されていません"
 
 #: src/DataToText.cpp
 msgid "Advertised (Always), but the server could not reach it"
-msgstr ""
+msgstr "(常に)広告を配信になっているのに、サーバーがアクセスできませんでした"
 
 #: src/DataToText.cpp
 msgid "Advertised: set to Always"
-msgstr ""
+msgstr "広告配信中: 常時配信へ設定"
 
 #: src/DirectoryTreeCtrl.cpp
 msgid "This directory is part of a recursive share. To remove it, un-share or modify the recursive share root above it."
-msgstr ""
+msgstr "このディレクトリは再帰的な共有の一部です。これを削除するには、上位にある再帰的な共有のルート共有を解除するか変更をしてください。"
 
 #: src/DirectoryTreeCtrl.cpp
 msgid "Cannot unshare inside a recursive share"
-msgstr ""
+msgstr "再帰的共有内では共有解除できません"
 
 #: src/DirectoryTreeCtrl.cpp
 msgid "Cannot modify inside a recursive share"
-msgstr ""
+msgstr "再帰的共有内では変更できません"
 
 #: src/DownloadListCtrl.cpp
 msgid "Part"
@@ -2436,9 +2407,8 @@ msgid "C&lear completed"
 msgstr "完了したものをクリアする(&L)"
 
 #: src/DownloadListCtrl.cpp src/SharedFilesCtrl.cpp
-#, fuzzy
 msgid "Delete file from &disk"
-msgstr "ファイルを削除します：%s"
+msgstr "ファイルを &disk から削除"
 
 #: src/DownloadListCtrl.cpp
 msgid "Swap every A4AF to this file now"
@@ -2462,7 +2432,7 @@ msgstr "プレビュー"
 
 #: src/DownloadListCtrl.cpp src/SharedFilesCtrl.cpp src/TransferWnd.cpp
 msgid "Show in file manager"
-msgstr ""
+msgstr "ファイルマネージャーで表示"
 
 #: src/DownloadListCtrl.cpp src/SharedFilesCtrl.cpp
 msgid "Show file &details"
@@ -2522,7 +2492,7 @@ msgstr ""
 #: src/SharedFilesCtrl.cpp
 #, c-format
 msgid "%.1f MiB/s"
-msgstr ""
+msgstr "%.1f MiB/秒"
 
 #: src/DownloadListCtrl.cpp
 #, c-format
@@ -2530,9 +2500,9 @@ msgid "Downloads (%i)"
 msgstr "ダウンロード数（%i）"
 
 #: src/DownloadListCtrl.cpp src/TransferWnd.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Total queue size: %s"
-msgstr "DLの合計：%s"
+msgstr "総キューサイズ: %s"
 
 #: src/DownloadQueue.cpp
 #, c-format
@@ -2622,49 +2592,50 @@ msgstr "無効なeD2kリンクです！ エラー：%s"
 
 #: src/ECClientPassword.h
 msgid "[EC]/Password and [EC]/PasswordMD5 cannot both be nonempty; remove one"
-msgstr ""
+msgstr "[EC]/Password と [EC]/PasswordMD5 はどちらも空ではない状態にすることができません; どちらかを削除してください"
 
 #: src/ECClientPassword.h
 msgid "To replace both, run amulecmd -w --password-stdin."
-msgstr ""
+msgstr "両方を置き換えるには、amulecmd -w --password-stdin を実行します。"
 
 #: src/ECClientPassword.h
 #, c-format
 msgid "Cannot save %s; using its migrated password for this run only."
-msgstr ""
+msgstr "%s を保存できません; 今回の実行に限り移行後のパスワードを使用します。"
 
 #: src/ECSpecialMuleTags.cpp
 #, c-format
 msgid "Ignoring %s for \"Bind local address to IP\": it takes an IPv4 address or a host name, not an IPv6 address."
-msgstr ""
+msgstr "\"ローカルアドレスをIPに関連付け\"の %s を無視: これはIPv4アドレスやホスト名を受け付けますが、IPv6アドレスは受け付けません。"
 
 #: src/ECSpecialMuleTags.cpp
 msgid "Refused a remote request to change the online-signature folder: it can only be set in the daemon's own configuration."
-msgstr ""
+msgstr "オンライン署名フォルダを変更する遠隔リクエストを拒否: この設定はデーモン設定ファイル内でのみ変更できます。"
 
 #: src/ECSpecialMuleTags.cpp
 msgid "Refused a remote request to change the follow-symlinks-in-shares setting: it can only be set in the daemon's own configuration."
-msgstr ""
+msgstr "follow-symlinks-in-shares 設定変更を要求する遠隔リクエストを拒否: この設定はデーモン自身の設定ファイルでのみ変更できます。"
 
 #: src/EditServerListDlg.cpp
-#, fuzzy
 msgid "Edit server list sources"
-msgstr "サーバリストを編集"
+msgstr "サーバー一覧のソースを編集"
 
 #: src/EditServerListDlg.cpp
 msgid ""
 "Enter one server.met URL per line.\n"
 "Saving replaces the source list and removes comment lines."
 msgstr ""
+"１行につき１つのserver.met URLを入力してください。\n"
+"保存するとソース一覧が上書きされコメント行は削除されます。"
 
 #: src/EditServerListDlg.cpp src/ExternalConn.cpp
 #, c-format
 msgid "Could not save server list sources to %s. Check the URLs and file permissions."
-msgstr ""
+msgstr "サーバー一覧のソースを %s へ保存できませんでした。URLとファイルのアクセス権を確認してください。"
 
 #: src/EditServerListDlg.cpp
 msgid "addresses.dat in the daemon configuration directory"
-msgstr ""
+msgstr "デーモン設定ディレクトリ配下の addresses.dat"
 
 #: src/ExternalConn.cpp
 msgid "Client sent packet after authentication failed."
@@ -2679,19 +2650,17 @@ msgid "External connections disabled due to empty password!"
 msgstr "外部接続は空パスワードのため無効にしました！"
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "External connections disabled due to invalid ECPasswordVerifier!"
-msgstr "外部接続は空パスワードのため無効にしました！"
+msgstr "無効なECPasswordVerifierにより外部接続が無効になっています！"
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "External connections disabled: could not prepare the EC token verifier."
-msgstr "外部接続を設定ファイルに無効しました"
+msgstr "外部接続が無効になっています: ECトークンの照合ツールを準備できませんでした。"
 
 #: src/ExternalConn.cpp
 #, c-format
 msgid "Remote clients cannot change folders: no folder is listed in %s"
-msgstr ""
+msgstr "リモートクライアントがフォルダを変更できません: %s の配下にフォルダが見当たりません"
 
 #: src/ExternalConn.cpp
 msgid "External connections disabled in config file"
@@ -2710,9 +2679,9 @@ msgid "External connection refused due to empty password in preferences!"
 msgstr "個人設定に空欄のパスワードがあるため、外部接続を拒否しました！"
 
 #: src/ExternalConn.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Too many failed connection attempts; try again in %d seconds."
-msgstr "自動的なサーバへの接続は、あと%d秒で再試行します"
+msgstr "接続の試行回数が多すぎます; %d 秒後に再試行してください。"
 
 #: src/ExternalConn.cpp
 #, c-format
@@ -3346,9 +3315,9 @@ msgid "ERROR: Failed to execute external media-player! Command: '%s'"
 msgstr "エラー：外部メディア・プレイヤーを実行できませんでした！コマンド：'%s'"
 
 #: src/FileLaunch.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "ERROR: Failed to show '%s' in the file manager."
-msgstr "エラー: 部分ファイル '%s' が開けませんでした"
+msgstr "エラー: ファイルマネージャーで '%s'を表示できませんでした。"
 
 #: src/FileLaunch.cpp
 #, c-format
@@ -4085,30 +4054,28 @@ msgstr "%s [%s]、距離 %s、Kad バージョン %u (%s): ルーティング要
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 msgid "awaiting reply"
-msgstr ""
+msgstr "応答を待っています"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "reply received"
-msgstr "受信していません"
+msgstr "応答を受信しました"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 #, c-format
 msgid "+%u ms: %s referred %s (distance %s, %s)"
-msgstr ""
+msgstr "+%u ms: %s が %s を参照しました（距離 %s、%s）"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 msgid "closer to target"
-msgstr ""
+msgstr "目標間近です"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "no closer to target"
-msgstr "（不明な名前）"
+msgstr "目標に未到達です"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 msgid "Overdue means a routing request unanswered for at least 3 seconds; late replies may still arrive. Result records are received records, not unique files. Only bounded recent history is retained."
-msgstr ""
+msgstr "期限切れはルーティングの要求に対し少なくとも３秒間応答がない状態を指します; 応答は遅れて届く可能性もあります。結果レコードは受信されたレコードであり、個別のファイルではありません。範囲が限定された直近の履歴のみ保存されます。"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 msgid "No Kad lookup history available."
@@ -4121,7 +4088,7 @@ msgstr "Kadユーザ"
 #: src/KnownFile.cpp
 #, c-format
 msgid "Verify Local Data: %s is still downloading, so it was not checked."
-msgstr ""
+msgstr "ローカルデータの確認: %s はまだダウンロード中のため、未確認です。"
 
 #: src/KnownFile.cpp
 #, c-format
@@ -4405,7 +4372,7 @@ msgstr "SRP認証情報が生成できませんでした。"
 #: src/libs/ec/cpp/RemoteConnect.cpp
 #, c-format
 msgid "Could not resolve %s to an IPv4 address."
-msgstr ""
+msgstr "%s を IPv4アドレスに解決できませんでした。"
 
 #: src/libs/ec/cpp/RemoteConnect.cpp
 msgid "Connection failure"
@@ -4420,18 +4387,16 @@ msgid "EC connection failed. Empty reply."
 msgstr "EC接続に失敗しました。応答が空です。"
 
 #: src/libs/ec/cpp/RemoteConnect.cpp
-#, fuzzy
 msgid "Invalid SRP handshake or unsupported profile. Connection closed."
-msgstr "外部接続：不正な応答、ハンドシェイクに失敗しました。接続を閉じました。"
+msgstr "SRPハンドシェイクが無効かサポートされていないプロファイルです。接続は切断されました。"
 
 #: src/libs/ec/cpp/RemoteConnect.cpp
 msgid "An EC daemon of version 3.3.0 or later is required."
-msgstr ""
+msgstr "バージョン 3.3.0 以降の EC デーモンが必要です。"
 
 #: src/libs/ec/cpp/RemoteConnect.cpp
-#, fuzzy
 msgid "External Connection: the daemon failed to prove it knows the password. Connection closed."
-msgstr "ExternalConn: サーバーからの応答が不正です。接続を閉じました。"
+msgstr "外部接続: パスワードをデーモンが認識しているのを証明できませんでした。接続は切断されました。"
 
 #: src/libs/ec/cpp/RemoteConnect.cpp
 msgid "Succeeded! Connection established to aMule "
@@ -4452,17 +4417,17 @@ msgstr "外部接続：ハンドシェイクに失敗しました。"
 #: src/LibSocketAsio.cpp
 #, c-format
 msgid "WARNING: network interface '%s' is gone - traffic is no longer bound to it and may leave via the default route."
-msgstr ""
+msgstr "警告: ネットワークインターフェース'%s' が削除されました - トラフィックはもう当該インターフェースに関連付けがなくデフォルトの経路を経由して送信される可能性があります。"
 
 #: src/LibSocketAsio.cpp
 #, c-format
 msgid "Error creating UDP socket %s %d : %s"
-msgstr ""
+msgstr "UDPソケット %s %d の作成中にエラー: %s"
 
 #: src/LibSocketAsio.cpp
 #, c-format
 msgid "net.core.rmem_max limits the UDP receive buffer to %d bytes, so bursts of uTP and QUIC data can be lost. To avoid that, run as root, on the host if aMule runs in a container: %s"
-msgstr ""
+msgstr "net.core.rmem_max によりUDPの受信バッファが %d バイトへ制限されるため、uTP・QUIC データのバーストが失われる可能性があります。これを避けるには、aMuleをコンテナ内で実行している場合、ホスト上でroot権限で実行してください: %s"
 
 #: src/LibSocketAsio.cpp
 #, c-format
@@ -4479,7 +4444,7 @@ msgstr "エラー：TCPポートをリッスンできませんでした。"
 
 #: src/MediaProbe.cpp
 msgid "Media metadata: bundled amule-media-probe helper is unavailable."
-msgstr ""
+msgstr "メディアのメタデータ:同梱されている amule-media-probe ヘルパーが利用できません。"
 
 #: src/MediaProbe.cpp
 #, c-format
@@ -4489,12 +4454,12 @@ msgstr "メメディアのメタデータ %s の検索結果はありません: 
 #: src/MediaProbe.cpp
 #, c-format
 msgid "Media metadata: %s is gone, nothing to extract"
-msgstr ""
+msgstr "メディアのメタデータ: %s が存在しないため、抽出できるものはありません"
 
 #: src/MediaProbe.cpp
 #, c-format
 msgid "Extracting media metadata: %s"
-msgstr ""
+msgstr "メディアメタデータを抽出: %s"
 
 #: src/MediaProbe.cpp
 #, c-format
@@ -4505,25 +4470,25 @@ msgstr "メディアのメタデータ抽出は再起動するまで無効にな
 #, c-format
 msgid "Finished extracting media metadata from %u shared file (%u failed)"
 msgid_plural "Finished extracting media metadata from %u shared files (%u failed)"
-msgstr[0] ""
+msgstr[0] "共有ファイルから %u 個のメディアメタデータ抽出が完了しました（%u 個失敗しました）"
 
 #: src/MediaProbeThread.cpp
 #, c-format
 msgid "Finished extracting media metadata from %u shared file"
 msgid_plural "Finished extracting media metadata from %u shared files"
-msgstr[0] ""
+msgstr[0] "共有ファイルから %u のメディアメタデータ抽出が完了しました"
 
 #: src/MediaProbeThread.cpp
 #, c-format
 msgid "%u further file failed media metadata extraction (not listed individually)"
 msgid_plural "%u further files failed media metadata extraction (not listed individually)"
-msgstr[0] ""
+msgstr[0] "%u 件のファイルでメディアメタデータ抽出に失敗しました（個別記載はありません）"
 
 #: src/MediaProbeThread.cpp
 #, c-format
 msgid "%u further shared file is gone (not listed individually)"
 msgid_plural "%u further shared files are gone (not listed individually)"
-msgstr[0] ""
+msgstr[0] "%u の共有ファイルは削除されました（個別記載はありません）"
 
 #: src/MuleNotebook.cpp src/muuli_wdr.cpp
 msgid "Close"
@@ -4531,20 +4496,19 @@ msgstr "閉じる"
 
 #: src/MuleDataViewCtrl.cpp
 msgid "Fit column to contents"
-msgstr ""
+msgstr "内容に合わせて列を調整"
 
 #: src/MuleDataViewCtrl.cpp
 msgid "Fit visible columns to contents"
-msgstr ""
+msgstr "コンテンツに合わせて表示列を調整"
 
 #: src/MuleDataViewCtrl.cpp
-#, fuzzy
 msgid "Show all columns (keep widths)"
-msgstr "全てのコメントを表示"
+msgstr "すべての列を表示（幅を維持）"
 
 #: src/MuleDataViewCtrl.cpp
 msgid "Restore default columns and widths"
-msgstr ""
+msgstr "列と幅をデフォルトの状態へ戻す"
 
 #: src/MuleTextCtrl.cpp
 msgid "Cut"
@@ -4571,7 +4535,7 @@ msgstr "全ての選択"
 #: src/MuleTrayIcon.cpp src/muuli_wdr.cpp src/OtherFunctions.cpp
 #: src/StatisticsDlg.cpp
 msgid "KiB/s"
-msgstr ""
+msgstr "KiB/秒"
 
 #: src/MuleTrayIcon.cpp src/BandwidthLimitSlider.h src/PrefsUnifiedDlg.cpp
 msgid "Unlimited"
@@ -4761,12 +4725,12 @@ msgstr "ULの合計：%s"
 #: src/MuleUDPSocket.cpp
 #, c-format
 msgid "Created %s at port %u"
-msgstr ""
+msgstr "ポート %2$u で %1$s を作成しました"
 
 #: src/MuleUDPSocket.cpp
 #, c-format
 msgid "WARNING! %s: Packet to %s discarded due to error (%s) while sending."
-msgstr ""
+msgstr "警告! %s: %s 宛てのパケットが、送信中のエラー (%s) により破棄されました。"
 
 #: src/muuli_wdr.cpp
 msgid "Paste eD2k or magnet links here"
@@ -4781,9 +4745,8 @@ msgid "Click here to add the eD2k link in the text control to your download queu
 msgstr "テキストボックス内のeD2kリンクをダウンロードキューに追加するには、ここをクリックしてください。"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Events are displayed here. For a complete list of events, refer to the log in the Networks tab."
-msgstr "イベントはここに表示されます。イベントの全てのリストにはサーバ・タブに存在するログを参考してください。"
+msgstr "イベントはここに表示されます。完全なイベント一覧についてはネットワークタブのログを参照してください。"
 
 #: src/muuli_wdr.cpp
 msgid "Loading ..."
@@ -4803,7 +4766,7 @@ msgstr "現在接続中のサーバのユーザ数と合計ユーザ数の推測
 
 #: src/muuli_wdr.cpp
 msgid "Up:"
-msgstr ""
+msgstr "上り:"
 
 #: src/muuli_wdr.cpp
 msgid "Down:"
@@ -4826,9 +4789,8 @@ msgid "Type"
 msgstr "タイプ"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Search network"
-msgstr "検索エラー"
+msgstr "ネットワークを検索"
 
 #: src/muuli_wdr.cpp
 msgid "Extended Parameters"
@@ -4888,15 +4850,15 @@ msgstr "B"
 
 #: src/muuli_wdr.cpp src/OtherFunctions.cpp
 msgid "KiB"
-msgstr ""
+msgstr "KiB"
 
 #: src/muuli_wdr.cpp src/OtherFunctions.cpp src/PrefsUnifiedDlg.cpp
 msgid "MiB"
-msgstr ""
+msgstr "MiB"
 
 #: src/muuli_wdr.cpp src/OtherFunctions.cpp
 msgid "GiB"
-msgstr ""
+msgstr "GiB"
 
 #: src/muuli_wdr.cpp
 msgid "Max Size"
@@ -4919,18 +4881,16 @@ msgid "Hide Known Files"
 msgstr "既知のファイルを隠す"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Reset Filters"
-msgstr "フィールドをリセット"
+msgstr "フィルタをリセット"
 
 #: src/muuli_wdr.cpp src/utils/aLinkCreator/src/alcframe.cpp
 msgid "Start"
 msgstr "開始"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Extend"
-msgstr "拡張子"
+msgstr "拡張"
 
 #: src/muuli_wdr.cpp
 msgid "Ask already-responded Kad peers to widen the search. Each click queries the next-closest peer for more contacts (KADEMLIA_FIND_VALUE_MORE), surfacing additional file matches that the search's initial alpha frontier missed."
@@ -4949,9 +4909,8 @@ msgid "Download in category"
 msgstr "カテゴリにダウンロードする"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Clear Search Results"
-msgstr "フィルタの結果"
+msgstr "フィルタの結果をクリア"
 
 #: src/muuli_wdr.cpp
 msgid "Reset Fields"
@@ -5101,12 +5060,12 @@ msgstr "コーデック"
 #: src/muuli_wdr.cpp src/SearchMetadataPanel.cpp src/SearchListCtrl.cpp
 #: src/SharedFilesCtrl.cpp
 msgid "Artist"
-msgstr ""
+msgstr "アーティスト"
 
 #: src/muuli_wdr.cpp src/SearchMetadataPanel.cpp src/SearchListCtrl.cpp
 #: src/SharedFilesCtrl.cpp
 msgid "Album"
-msgstr ""
+msgstr "アルバム"
 
 #: src/muuli_wdr.cpp src/SearchMetadataPanel.cpp src/SearchListCtrl.cpp
 #: src/SharedFilesCtrl.cpp
@@ -5266,9 +5225,8 @@ msgid "Server name"
 msgstr "サーバ名"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Protocol extensions"
-msgstr "プロトコルを難読化する"
+msgstr "プロトコル拡張"
 
 #: src/muuli_wdr.cpp
 msgid "Transfers to client"
@@ -5307,9 +5265,8 @@ msgid "Scores"
 msgstr "スコア"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Queue rank"
-msgstr "キューに追加しました"
+msgstr "キューの順位"
 
 #: src/muuli_wdr.cpp
 msgid "Queue score"
@@ -5336,9 +5293,8 @@ msgid "This specifies the language used on controls."
 msgstr "コントロールに使う言語をここで指定します。"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Startup"
-msgstr "開始"
+msgstr "スタートアップ"
 
 #: src/muuli_wdr.cpp
 msgid "Periodically check for a new version"
@@ -5361,7 +5317,6 @@ msgid "Enabling this makes aMule minimize itself upon start."
 msgstr "これを有効にするとaMuleは起動時に最小化する。"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Links"
 msgstr "リンク"
 
@@ -5379,7 +5334,7 @@ msgstr "コレクションを開くと、含まれているすべてのeD2kリ�
 
 #: src/muuli_wdr.cpp
 msgid "Behavior"
-msgstr ""
+msgstr "行動"
 
 #: src/muuli_wdr.cpp
 msgid "Prompt on exit"
@@ -5419,26 +5374,23 @@ msgstr "これを有効にすると、ダウンロード完了時にaMuleが通�
 
 #: src/muuli_wdr.cpp
 msgid "Prevent automatic sleep: "
-msgstr ""
+msgstr "自動スリープを無効化: "
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Off"
 msgstr "オフ"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "While downloading"
-msgstr "すでにダウンロード中です"
+msgstr "ダウンロード中です"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "While aMule is running"
-msgstr "aMuleは動作しています"
+msgstr "aMuleが動作中です"
 
 #: src/muuli_wdr.cpp
 msgid "While downloading: stay awake while a download is queued and not paused, stopped or in error, or until session uploads match session downloads. While running: stay awake even when idle, disconnected or minimized to the tray. The screen can still turn off."
-msgstr ""
+msgstr "ダウンロード中: ダウンロードがキューに入っており一時停止、停止あるいはエラーになっていない間やダウンロード数とセッションのアップロード数が一致するまではスリープしないようにします。実行中: アイドル状態、接続の切断やタスクトレイに最小化されている場合でもスリープしないようにします。ただし画面はオフになる場合があります。"
 
 #: src/muuli_wdr.cpp
 msgid "Remember search history"
@@ -5482,7 +5434,7 @@ msgstr "ビデオ・プレイヤー"
 
 #: src/muuli_wdr.cpp
 msgid "Line capacities"
-msgstr ""
+msgstr "回線容量"
 
 #: src/muuli_wdr.cpp
 msgid "Upload"
@@ -5493,14 +5445,12 @@ msgid "Bandwidth limits"
 msgstr "帯域幅制限"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Enable download limit"
-msgstr "ダウンロード制限"
+msgstr "ダウンロード制限を有効化"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Enable upload limit"
-msgstr "アップロード制限"
+msgstr "アップロード制限を有効化"
 
 #: src/muuli_wdr.cpp
 msgid "Slot Allocation"
@@ -6956,9 +6906,8 @@ msgid "Using config dir: %s"
 msgstr "設定ディレクトリを使用：%s"
 
 #: src/PartBarLegendUI.cpp
-#, fuzzy
 msgid "This source does not have the part"
-msgstr "このコマンドには引数が認められていません。"
+msgstr "このソースにパーツがありません"
 
 #: src/PartBarLegendUI.cpp
 msgid "You and this source both have the part"
