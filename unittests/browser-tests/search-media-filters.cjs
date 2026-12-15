@@ -10,6 +10,7 @@ run(async () => {
   const errors = collectPageErrors(page);
   const posted = [];
   let unsupported = false;
+  let metadataSupported = true;
   let nextId = 10;
   const media = { min_bitrate_kilobits_per_second: null, min_duration_seconds: null,
                   codec: null, title: null, album: null, artist: null };
@@ -21,7 +22,7 @@ run(async () => {
       case 'auth/session': body = { role: 'admin' }; break;
       case 'events': await route.fulfill({ contentType: 'text/event-stream', body: ': connected\n\n' }); return;
       case 'categories': body = { categories: [{ index: 0, name: 'Default' }] }; break;
-      case 'status': body = { ec_connected: true }; break;
+      case 'status': body = { ec_connected: true, search_metadata_supported: metadataSupported }; break;
       case 'search':
         if (request.method() === 'POST') {
           const sent = request.postDataJSON();
@@ -64,22 +65,35 @@ run(async () => {
     return posted[posted.length - 1];
   };
 
+  const extended = page.getByLabel('Extended parameters');
+  assert.equal(await extended.isChecked(), false, 'the extended parameters start closed');
+  assert.equal(await field('search_min_bitrate').count(), 0);
+  assert.equal(await field('search_extension').count(), 0);
   await field('query').fill('concert');
   assert.deepEqual(await submit(), { query: 'concert', type: 'global' });
-  console.log('PASS: no media filter is sent while the fields are empty');
+  console.log('PASS: the extended parameters start closed and nothing extra is sent');
 
+  await extended.check();
   await fillMedia({
-    search_min_bitrate: '320', search_min_duration: '3723', search_codec: ' FLAC ', search_artist: 'Example Artist',
+    search_extension: 'flac', search_min_bitrate: '320', search_min_duration: '3723', search_codec: ' FLAC ',
+    search_artist: 'Example Artist',
   });
   assert.deepEqual(await submit(), {
-    query: 'concert', type: 'global', min_bitrate_kilobits_per_second: 320, min_duration_seconds: 3723,
-    codec: 'FLAC', artist: 'Example Artist',
+    query: 'concert', type: 'global', extension: 'flac', min_bitrate_kilobits_per_second: 320,
+    min_duration_seconds: 3723, codec: 'FLAC', artist: 'Example Artist',
   });
-  console.log('PASS: only the media filters that are set are sent, trimmed, with whole numbers');
+  console.log('PASS: only the filters that are set are sent, trimmed, with whole numbers');
+
+  await extended.uncheck();
+  assert.deepEqual(await submit(), { query: 'concert', type: 'global' });
+  await extended.check();
+  assert.equal(await field('search_codec').inputValue(), ' FLAC ', 'closing the group keeps what was typed');
+  console.log('PASS: a closed group sends no filter, even one typed before');
 
   await fillMedia({
-    search_min_bitrate: '', search_min_duration: '', search_codec: '', search_artist: '',
+    search_extension: '', search_min_bitrate: '', search_min_duration: '', search_codec: '', search_artist: '',
   });
+  await extended.uncheck();
   await page.getByRole('button', { name: 'Load search into the form' }).nth(0).waitFor();
   const restoreButtons = page.getByRole('button', { name: 'Load search into the form' });
   const tabs = page.getByRole('tab');
@@ -89,6 +103,7 @@ run(async () => {
     await tab.first().locator('xpath=following-sibling::button[contains(@class,"tab-restore")][1]').click();
   };
   await restore('old concert');
+  assert.equal(await extended.isChecked(), true, 'loading a search that used filters opens the group');
   assert.equal(await field('search_min_bitrate').inputValue(), '256');
   assert.equal(await field('search_min_duration').inputValue(), '600');
   assert.equal(await field('search_codec').inputValue(), 'MP3');
@@ -101,13 +116,28 @@ run(async () => {
   for (const name of ['search_min_bitrate', 'search_min_duration', 'search_codec', 'search_media_title', 'search_album', 'search_artist'])
     assert.equal(await field(name).inputValue(), '', name);
   console.log('PASS: a row without media filters clears them');
+  assert.equal(await extended.isChecked(), true, 'loading a search without filters leaves the group open');
   assert.ok(await restoreButtons.count() > 0);
 
   unsupported = true;
   await fillMedia({ search_codec: 'FLAC' });
   await submit();
   await page.locator('.toast.error', { hasText: 'does not support media filters' }).waitFor();
-  console.log('PASS: a daemon without media filters gets a clear message');
+  console.log('PASS: a daemon that refuses media filters at submit gets a clear message');
+
+  // A daemon that says up front it has no media filters: the fields are disabled.
+  metadataSupported = false;
+  unsupported = false;
+  await page.reload();
+  await page.locator('#view .search-form').waitFor();
+  await extended.check();
+  for (const name of ['search_min_bitrate', 'search_min_duration', 'search_codec', 'search_media_title', 'search_album', 'search_artist'])
+    assert.equal(await field(name).isDisabled(), true, name);
+  assert.equal(await field('search_extension').isDisabled(), false, 'the other filters stay usable');
+  await page.getByText('The connected daemon does not support media filters. Update the daemon to use these fields.').waitFor();
+  await field('query').fill('concert');
+  assert.deepEqual(await submit(), { query: 'concert', type: 'global' });
+  console.log('PASS: a daemon without media filters gets disabled fields and its own text');
 
   assert.deepEqual(errors, []);
   await page.close();

@@ -16,10 +16,15 @@ import { t, tn, terr } from "../i18n.js";
 
 // The file_type tokens the API rows report and accept as a filter; amuleapi
 // maps them to the ed2k terms. "" = any type.
+const FILE_TYPES = ["", "audio", "video", "picture", "text", "program", "archive", "disc_image"];
 // The POST /search fields that filter on media metadata. A daemon that does not
 // support them answers 503 ec_unsupported to any request that sets one.
 const MEDIA_KEYS = ["min_bitrate_kilobits_per_second", "min_duration_seconds", "codec", "title", "album", "artist"];
-const FILE_TYPES = ["", "audio", "video", "picture", "text", "program", "archive", "disc_image"];
+// Whether a saved search used any of the filters the "Extended parameters"
+// group holds, so that loading it into the form opens the group.
+const usesExtended = (p) =>
+  ["ext", "codec", "title", "album", "artist"].some((k) => String(p[k] || "").trim()) ||
+  ["minAvail", "minSize", "maxSize", "minBitrate", "minDuration"].some((k) => Number(p[k]) > 0);
 // A tab is as wide as its label, so a long query gets cut; the full string
 // stays in the tab's title attribute.
 const TAB_LABEL_MAX = 24;
@@ -41,8 +46,13 @@ export default function Search({ isGuest }) {
   const [album, setAlbum] = useState("");
   const [artist, setArtist] = useState("");
   const [categories, setCategories] = useState([]);
+  // The filters beyond query, type and file type sit in a group that starts
+  // closed, as in the desktop search panel, and are sent only while it is open.
+  const [extended, setExtended] = useState(false);
   const status = useStore("status");
   const supportsAll = status?.search_all_supported === true;
+  // Not `!== true`: until the status has loaded, the fields stay usable.
+  const noMedia = status?.search_metadata_supported === false;
 
   // The registry publishes the light tab list; the heavy results array rides
   // its own key, consumed by the pane below.
@@ -69,6 +79,8 @@ export default function Search({ isGuest }) {
     setTitle(p.title || "");
     setAlbum(p.album || "");
     setArtist(p.artist || "");
+    // Show what the search used. Never close the group: the user opened it.
+    if (usesExtended(p)) setExtended(true);
   };
 
   useEffect(() => {
@@ -91,16 +103,22 @@ export default function Search({ isGuest }) {
     if (!q) { toast(t("search_toast_enter_search_terms"), "warn"); return; }
     const body = { query: q, type };
     if (fileType) body.file_type = fileType;
-    if (ext.trim()) body.extension = ext.trim();
-    if (Number(minAvail) > 0) body.min_source_count = Number(minAvail);
-    const mn = sizeBytes(minSize, minUnit), mx = sizeBytes(maxSize, maxUnit);
-    if (mn) body.min_size_bytes = mn;
-    if (mx) body.max_size_bytes = mx;
-    // Media filters go out only when set, like the others.
-    if (Number(minBitrate) > 0) body.min_bitrate_kilobits_per_second = Math.round(Number(minBitrate));
-    if (Number(minDuration) > 0) body.min_duration_seconds = Math.round(Number(minDuration));
-    for (const [key, value] of Object.entries({ codec, title, album, artist })) {
-      if (value.trim()) body[key] = value.trim();
+    // A closed group sends nothing, so a hidden filter never narrows a search.
+    if (extended) {
+      if (ext.trim()) body.extension = ext.trim();
+      if (Number(minAvail) > 0) body.min_source_count = Number(minAvail);
+      const mn = sizeBytes(minSize, minUnit), mx = sizeBytes(maxSize, maxUnit);
+      if (mn) body.min_size_bytes = mn;
+      if (mx) body.max_size_bytes = mx;
+      // Media filters go out only when set, like the others, and not at all
+      // for a daemon that cannot apply them.
+      if (!noMedia) {
+        if (Number(minBitrate) > 0) body.min_bitrate_kilobits_per_second = Math.round(Number(minBitrate));
+        if (Number(minDuration) > 0) body.min_duration_seconds = Math.round(Number(minDuration));
+        for (const [key, value] of Object.entries({ codec, title, album, artist })) {
+          if (value.trim()) body[key] = value.trim();
+        }
+      }
     }
     const media = Object.keys(body).some((k) => MEDIA_KEYS.includes(k));
     try {
@@ -153,6 +171,12 @@ export default function Search({ isGuest }) {
         ${field(t("search_file_type"), html`<select class="input" name="search_file_type" value=${fileType} onChange=${(e) => setFileType(e.target.value)}>
           ${FILE_TYPES.map((v) => html`<option value=${v}>${v ? fileTypeLabel(v) : t("search_ftype_any")}</option>`)}
         </select>`)}
+        <div class="field field-check">
+          <label><input type="checkbox" name="search_extended" checked=${extended} onChange=${(e) => setExtended(e.target.checked)} /> ${t("search_extended")}</label>
+        </div>
+      </div>
+      ${extended ? html`
+      <div class="search-grid">
         ${field(t("search_extension"), html`<input class="input" name="search_extension" type="text" placeholder=${t("search_ext_ph")} value=${ext} onInput=${(e) => setExt(e.target.value)} />`)}
         ${field(t("search_min_availability"), html`<input class="input" name="search_min_availability" type="number" min="0" placeholder="0" value=${minAvail} onInput=${(e) => setMinAvail(e.target.value)} />`)}
         ${field(t("search_min_size"), html`<div class="field-inline">
@@ -163,14 +187,14 @@ export default function Search({ isGuest }) {
           <input class="input" name="search_max_size" type="number" min="0" value=${maxSize} onInput=${(e) => setMaxSize(e.target.value)} />
           ${unitSelect(maxUnit, (e) => setMaxUnit(e.target.value))}
         </div>`)}
-        ${field(t("search_min_bitrate"), html`<input class="input" name="search_min_bitrate" type="number" min="0" max="1000000" step="1" placeholder="0" value=${minBitrate} onInput=${(e) => setMinBitrate(e.target.value)} />`)}
-        ${field(t("search_min_duration"), html`<input class="input" name="search_min_duration" type="number" min="0" max="86400" step="1" placeholder="0" value=${minDuration} onInput=${(e) => setMinDuration(e.target.value)} />`)}
-        ${field(t("downloads_detail_media_codec"), html`<input class="input" name="search_codec" type="text" value=${codec} onInput=${(e) => setCodec(e.target.value)} />`)}
-        ${field(t("search_media_title"), html`<input class="input" name="search_media_title" type="text" value=${title} onInput=${(e) => setTitle(e.target.value)} />`)}
-        ${field(t("downloads_detail_media_album"), html`<input class="input" name="search_album" type="text" value=${album} onInput=${(e) => setAlbum(e.target.value)} />`)}
-        ${field(t("downloads_detail_media_artist"), html`<input class="input" name="search_artist" type="text" value=${artist} onInput=${(e) => setArtist(e.target.value)} />`)}
+        ${field(t("search_min_bitrate"), html`<input class="input" name="search_min_bitrate" type="number" min="0" max="1000000" step="1" placeholder="0" disabled=${noMedia} value=${minBitrate} onInput=${(e) => setMinBitrate(e.target.value)} />`)}
+        ${field(t("search_min_duration"), html`<input class="input" name="search_min_duration" type="number" min="0" max="86400" step="1" placeholder="0" disabled=${noMedia} value=${minDuration} onInput=${(e) => setMinDuration(e.target.value)} />`)}
+        ${field(t("downloads_detail_media_codec"), html`<input class="input" name="search_codec" type="text" disabled=${noMedia} value=${codec} onInput=${(e) => setCodec(e.target.value)} />`)}
+        ${field(t("search_media_title"), html`<input class="input" name="search_media_title" type="text" disabled=${noMedia} value=${title} onInput=${(e) => setTitle(e.target.value)} />`)}
+        ${field(t("downloads_detail_media_album"), html`<input class="input" name="search_album" type="text" disabled=${noMedia} value=${album} onInput=${(e) => setAlbum(e.target.value)} />`)}
+        ${field(t("downloads_detail_media_artist"), html`<input class="input" name="search_artist" type="text" disabled=${noMedia} value=${artist} onInput=${(e) => setArtist(e.target.value)} />`)}
       </div>
-      <p class="hint">${t("search_media_hint")}</p>
+      <p class="hint">${noMedia ? t("search_media_daemon_unsupported") : t("search_media_hint")}</p>` : null}
       <div class="toolbar">
         <button class="btn btn-primary admin-only" type="submit">${t("search_search")}</button>
       </div>
