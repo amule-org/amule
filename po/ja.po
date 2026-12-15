@@ -11,7 +11,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-14 10:39+0000\n"
+"PO-Revision-Date: 2026-12-15 02:05+0000\n"
 "Last-Translator: Liner Seven <linerseven@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Japanese <https://hosted.weblate.org/projects/amule/amule-application/ja/>\n"
 "Language: ja\n"
@@ -3391,19 +3391,19 @@ msgstr "メッセージフィルターによりメッセージが破棄される
 
 #: src/FilterSelectionSummary.h
 msgid "No messages will be discarded by the message filter: select at least one option."
-msgstr ""
+msgstr "メッセージフィルターによりメッセージが破棄されることはありません: 少なくとも１つオプションを選択してください。"
 
 #: src/FilterSelectionSummary.h
 msgid "Current chats are exempt from these rules."
-msgstr ""
+msgstr "現在進行中のチャットはこれらのルールの適用除外になります。"
 
 #: src/FilterSelectionSummary.h
 msgid "Advanced spam filtering for non-friends is also enabled."
-msgstr ""
+msgstr "仲間以外への高度なスパムフィルタリングも有効になっています。"
 
 #: src/FilterSelectionSummary.h
 msgid "First messages from non-friends require a CAPTCHA."
-msgstr ""
+msgstr "仲間以外からの最初のメッセージにはCAPTCHAの入力が必要です。"
 
 #: src/FilterSelectionSummary.h
 msgid "Received message text will also be written to the log."
@@ -3411,16 +3411,16 @@ msgstr "受信したメッセージの本文もログへ記録されます。"
 
 #: src/FilterSelectionSummary.h
 msgid "File comment filtering is off."
-msgstr ""
+msgstr "ファイルのコメントフィルタリングはオフです。"
 
 #: src/FilterSelectionSummary.h
 msgid "No file comments will be hidden: the word list is empty."
-msgstr ""
+msgstr "ファイルのコメントは非表示にはなりません: 単語リストは空です。"
 
 #: src/FilterSelectionSummary.h
 #, c-format
 msgid "File comments containing any of these literal terms will be hidden (ignoring case): %s."
-msgstr ""
+msgstr "これらのリテラル用語のいずれかを含むファイルコメントが非表示になります（大文字小文字を区別しません）: %s。"
 
 #: src/FirstRunWizard.cpp
 msgid "Mobile / 4G-5G (20 / 5 Mbit)"
@@ -3488,11 +3488,11 @@ msgstr "その他／手動で設定"
 
 #: src/FirstRunWizard.cpp
 msgid "Upload limit (KiB/s, 0 = unlimited):"
-msgstr ""
+msgstr "アップロード制限（KiB/秒、0 = 無制限）:"
 
 #: src/FirstRunWizard.cpp
 msgid "Download limit (KiB/s, 0 = unlimited):"
-msgstr ""
+msgstr "ダウンロード制限 (KiB/秒, 0 = 無制限):"
 
 #: src/FirstRunWizard.cpp
 msgid "Networks & ports"
@@ -3520,10 +3520,9 @@ msgstr "拡張UDPポート（Kad / グローバル検索） "
 
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
 msgid "Open ports on the router (UPnP, PCP)"
-msgstr ""
+msgstr "ルーターのポートを解放（UPnP、PCP）"
 
 #: src/FirstRunWizard.cpp
-#, fuzzy
 msgid ""
 "Lets aMule ask your router to forward the ports above and to\n"
 "open them in its IPv6 firewall, so other peers can\n"
@@ -3531,8 +3530,8 @@ msgid ""
 "neither UPnP nor PCP, or you set up the router yourself."
 msgstr ""
 "aMuleがルーターに上記のポートを転送してIPv6ファイアウォールで\n"
-"TCPポートを開くように要求し、それに伴って他のピアが\n"
-"あなた（\"HighID\"）に到達できるようになります。ルーターがUPnPもPCPもサポートしていない場合や、\n"
+"それらの開放を要求します。これにより他のピアが\n"
+"あなた（”HighID”）に接続できるようになります。ルーターがUPnPもPCPもサポートしていない場合や、\n"
 "ルーターをご自身で設定している場合にはこの設定をオフにしてください。"
 
 #: src/FirstRunWizard.cpp
@@ -3642,7 +3641,7 @@ msgstr "友達リストファイル 'emfriends.met' を書き込み用に開け�
 #: src/FriendList.cpp
 #, c-format
 msgid "No address known for friend '%s' yet, cannot browse them."
-msgstr ""
+msgstr "仲間 %s のアドレスがまだ不明のため、対象者のプロフィールが閲覧できません。"
 
 #: src/FriendList.cpp
 msgid "CRITICAL - no client on StartChatSession"
@@ -3667,7 +3666,7 @@ msgstr "送信 &Message"
 #: src/FriendListCtrl.cpp
 #, c-format
 msgid "No address known for friend '%s' yet, cannot message them."
-msgstr ""
+msgstr "仲間 '%s'のアドレスがまだ不明なため、メッセージを送ることができません。"
 
 #: src/FriendListCtrl.cpp
 msgid "Are you sure that you wish to delete the selected friend?"
@@ -3691,7 +3690,7 @@ msgstr "このファイルへ交換する"
 
 #: src/GenericClientListCtrl.cpp src/SharedFilesCtrl.cpp
 msgid "Colour legend"
-msgstr ""
+msgstr "色の凡例"
 
 #: src/GenericClientListCtrl.cpp
 #, c-format
@@ -3724,14 +3723,14 @@ msgid "Yes"
 msgstr "はい"
 
 #: src/geoip/MaxMindDBDatabase.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Failed to open MaxMindDB database '%s': %s"
-msgstr "%s（%s）を開くことはできませんでした"
+msgstr "MaxMindDB データベースが開けませんでした '%s': %s"
 
 #: src/geoip/MaxMindDBDatabase.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Failed to replace MaxMindDB database '%s': %s"
-msgstr "%s（%s）を開くことはできませんでした"
+msgstr "MaxMindDB データベースを置換できませんでした '%s': %s"
 
 #: src/HTTPDownload.cpp
 msgid "Downloading..."
@@ -3744,12 +3743,12 @@ msgstr "HTTPダウンロードがキャンセルされました"
 #: src/HTTPDownload.cpp
 #, c-format
 msgid "Refusing to download %s: only http and https URLs are supported."
-msgstr ""
+msgstr "%s のダウンロードを拒否しました: http と https の URL だけサポートされています。"
 
 #: src/HTTPDownload.cpp
 #, c-format
 msgid "HTTP download of %s stopped: it is larger than %u MiB."
-msgstr ""
+msgstr "%s の HTTPダウンロードが停止しました: ファイル容量が %u MiB を超えています。"
 
 #: src/HTTPDownload.cpp
 msgid "The URL to download can't be empty"
@@ -3798,7 +3797,7 @@ msgstr "既存の GeoLite2-Country.mmdb を %s に移行しました"
 #: src/IP2Country.cpp
 #, c-format
 msgid "%s is not a readable MaxMindDB file - discarding it. A fresh copy will be downloaded on the next start, or now via Preferences -> IP2Country -> 'Update now'."
-msgstr ""
+msgstr "%s は読み取り可能な MaxMindDB ファイルではありません - 当該ファイルは破棄されます。次回の起動時に新たなファイルがダウンロードされますが、今すぐに 環境設定 → IP2Country → 今すぐ更新 で更新することもできます。"
 
 #: src/IP2Country.cpp
 msgid "IP2Country: MaxMind selected as the GeoIP source but no License Key configured. Open Preferences -> IP2Country, paste your free MaxMind License Key and click 'Update now'."
@@ -3878,32 +3877,32 @@ msgstr "IPフィルタの準備ができました"
 
 #: src/KadContactHistogram.h
 msgid "Contacts grouped by the first twelve bits of their KadID. Blue: all contacts; green: verified addresses. The marker shows your own KadID; clustering near it is expected."
-msgstr ""
+msgstr "KadIDの最初の12ビット毎でグループ化された連絡先。青: 連絡先すべて、緑: アドレス確認済 です。 マーカーは自身のKadIDを示しています; 周囲にクラスタリングが見られるのは想定通りです。"
 
 #: src/KadContactHistogram.h
 msgid "Loading contact distribution..."
-msgstr ""
+msgstr "連絡先の分布を読込中です..."
 
 #: src/KadContactHistogram.h
 msgid "This core does not send the contact distribution. Update the core to see the chart."
-msgstr ""
+msgstr "このコアでは連絡先一覧は送信されません。チャートを表示するにはコアを更新してください。"
 
 #: src/KadContactHistogram.h
 msgid "The core sent contact distribution data that could not be read."
-msgstr ""
+msgstr "読み取りできない連絡先分布データがコアから送信されました。"
 
 #: src/KadContactHistogram.h
 #, c-format
 msgid "Routing-table contacts: %u; verified: %u; distinct /24s: %u"
-msgstr ""
+msgstr "ルーティングテーブルの接続先: %u; 検証済: %u; 固有の /24 ネットワーク数: %u"
 
 #: src/KadDlg.cpp
 msgid "Requesting Kad lookup diagnostics..."
-msgstr ""
+msgstr "Kad 検索の診断を実行中です..."
 
 #: src/KadDlg.cpp
 msgid "The connected core does not support Kad lookup diagnostics."
-msgstr ""
+msgstr "この接続済みコアは Kadのルックアップ診断をサポートしていません。"
 
 #: src/KadDlg.cpp src/muuli_wdr.cpp src/StatisticsDlg.cpp
 msgid "Current"
@@ -3952,19 +3951,19 @@ msgstr "続けますか？"
 
 #: src/KadLookupView.h
 msgid "Kad lookup diagnostics"
-msgstr ""
+msgstr "Kadのルックアップ診断"
 
 #: src/KadLookupView.h
 msgid "The core does not support Kad lookup diagnostics."
-msgstr ""
+msgstr "このコアは Kad のルックアップ診断をサポートしていません。"
 
 #: src/KadLookupView.h
 msgid "Invalid Kad lookup diagnostics reply."
-msgstr ""
+msgstr "無効なKadルックアップ診断の応答です。"
 
 #: src/KadLookupView.h
 msgid "Connection lost. Reconnect and request lookup diagnostics again."
-msgstr ""
+msgstr "接続が切断されました。再接続してルックアップ診断を再実行してください。"
 
 #: src/kademlia/kademlia/SearchManager.cpp
 msgid "Kademlia: search keyword too short"
@@ -4001,97 +4000,88 @@ msgid_plural "Wrote %d Kad contacts"
 msgstr[0] "%d個のKadコンタクトを書き込みました"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "Node"
-msgstr "ノード数（0）"
+msgstr "ノード"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "Complete node"
-msgstr "完成された数"
+msgstr "完全なノード"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "File"
 msgstr "ファイル"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 msgid "Keyword"
-msgstr ""
+msgstr "キーワード"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 msgid "Notes"
-msgstr ""
+msgstr "注釈"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 msgid "Publish file"
-msgstr ""
+msgstr "公開ファイル"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 msgid "Publish keyword"
-msgstr ""
+msgstr "公開キーワード"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 msgid "Publish notes"
-msgstr ""
+msgstr "公開注釈"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "Find buddy"
-msgstr "仲間がありません"
+msgstr "仲間を探す"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "Find source"
-msgstr "ファイルソース："
+msgstr "ソースを探す"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "Special node"
-msgstr "新しいノード"
+msgstr "特別なノード"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "UDP firewall check"
-msgstr "ファイアウォールされています"
+msgstr "UDPファイアウォールのチェック"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 msgid "Publish buddy pointer"
-msgstr ""
+msgstr "公開の仲間ポインタ"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "Find buddy pointer"
-msgstr "仲間がありません"
+msgstr "仲間ポインタを探す"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 #, c-format
 msgid "type %u"
-msgstr ""
+msgstr "タイプ %u"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 #, c-format
 msgid "Lookup %s (%s, %s): %u peers, %u overdue routing requests, %u omitted peers, %u evicted referrals"
-msgstr ""
+msgstr "%s (%s, %s) のルックアップ結果: ピア %u 個、期限切れルーティングリクエスト %u 個、除外されたピア %u 個、排除されたリファラル %u 個"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 msgid "active lookup"
-msgstr ""
+msgstr "動作中のルックアップ"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "finished lookup"
-msgstr "フィンランド語"
+msgstr "完了したルックアップ"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Keyword: %s"
-msgstr "フィルタ済み：%s"
+msgstr "キーワード: %s"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 #, c-format
 msgid "%s [%s], distance %s, Kad version %u (%s): %u routing requests, %u replies, last RTT %u ms, %u item requests, %u result packets, %u result records"
-msgstr ""
+msgstr "%s [%s]、距離 %s、Kad バージョン %u (%s): ルーティング要求 %u 件、応答 %u 件、最終RTT %u ミリ秒、アイテム要求 %u 件、結果パケット %u 件、結果レコード %u 件"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 msgid "awaiting reply"
