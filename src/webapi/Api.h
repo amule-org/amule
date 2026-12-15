@@ -288,6 +288,8 @@ private:
 	// Returns a search_id addressed like any search: results via GET /search/{id}/results,
 	// progress and SSE via the standard machinery.
 	CHttpServer::Response HandleClientBrowse(const CHttpServer::Request &, const std::string &ecid_str);
+	CHttpServer::Response HandleClientBan(
+		const CHttpServer::Request &, const std::string &ecid_str, bool ban);
 	// Shared by the /clients and /friends browse routes; `by_friend` selects
 	// which sub-tag addresses the target.
 	CHttpServer::Response HandleBrowse(
