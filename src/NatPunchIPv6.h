@@ -149,7 +149,7 @@ struct IPv6HandoffFacts
 	bool peerAllowed = false;
 	//! We have our own IPv6 to name in the frame: the NatTSourceIPv6() snapshot is not absent.
 	bool haveOwnIPv6 = false;
-	//! QUIC is a transport we serve; the frame arms it, and only QUIC reaches an IPv6 peer.
+	//! Both sides declared QUIC; the frame arms it, and only QUIC reaches an IPv6 peer.
 	bool quicServed = false;
 	//! We require obfuscation (thePrefs::IsClientCryptLayerRequired()).
 	bool cryptRequired = false;
@@ -209,7 +209,7 @@ inline const char *IPv6HandoffRefusalText(IPv6HandoffRefusal refusal)
 	case IPv6HandoffRefusal::NoOwnIPv6:
 		return "we have no IPv6 of our own to name";
 	case IPv6HandoffRefusal::QuicNotServed:
-		return "QUIC is not served";
+		return "QUIC is not a transport both sides declared";
 	case IPv6HandoffRefusal::NoCryptHash:
 		return "the request takes no obfuscation, which we require";
 	case IPv6HandoffRefusal::None:

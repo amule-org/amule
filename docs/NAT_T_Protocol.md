@@ -1395,8 +1395,8 @@ reask.
   tail, the requester's IPv6 UDP endpoint, is a second endpoint the request
   named. In a build with IPv6, QUIC and NAT traversal, when
   `IPv6HandoffRefusalOf()` lets the handoff through (a nonzero port, a global
-  unscoped address, the peer allowed, an IPv6 of our own to name, QUIC served,
-  and keyable when we require obfuscation),
+  unscoped address, the peer allowed, an IPv6 of our own to name, QUIC in the
+  transports both sides declared, and keyable when we require obfuscation),
   aMule expects the endpoint and punches it as the IPv4 handling does, and hands
   it our own IPv6 endpoint with the `0x11` (`OP_NATT_FRAME_IPV6HANDOFF`) frame
   below under `0xB2` (`OP_UDPRESERVEDPROT2`) from its IPv6 socket. It never
