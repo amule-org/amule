@@ -962,7 +962,8 @@ An ECID that names no live client returns `EC_OP_FAILED` with `EC_TAG_STRING`.
 
 A ban is the one the core applies to an aggressive client: its address is
 refused for as long as an automatic ban (two hours), its upload state becomes
-`US_BANNED`, and it counts in `EC_TAG_STATS_BANNED_COUNT`.
+`US_BANNED`, and it counts in `EC_TAG_STATS_BANNED_COUNT`. A client that holds
+an upload slot loses it, so the next client in the queue gets the slot.
 `EC_OP_CLIENT_UNBAN` lifts it and clears the aggressiveness count, so the client
 is not banned again by its next request. On a client that is not banned it does
 nothing, and a client that is uploading keeps its slot.
