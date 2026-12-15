@@ -44,6 +44,16 @@ IPv6KeepaliveFacts Sendable()
 	facts.source = CNetworkAddress::FromString("2a00:1450:4001::2");
 	return facts;
 }
+// Everything that lets the obfuscated IPv6 0x9F go: each test breaks one thing.
+IPv6KeepaliveFacts ObfuscatedSendable()
+{
+	IPv6KeepaliveFacts facts = Sendable();
+	facts.serverNattIPv6Flags = 0x02;
+	facts.obfuscationRequired = true;
+	facts.serverKeyUDP64 = 0x1234;
+	facts.obfuscationPortUDP64 = 4673;
+	return facts;
+}
 } // namespace
 
 DECLARE_SIMPLE(NatServerIPv6Keepalive)
@@ -111,6 +121,85 @@ TEST(NatServerIPv6Keepalive, NothingGoesOverIPv6UnderRequiredObfuscation)
 	IPv6KeepaliveFacts facts = Sendable();
 	facts.obfuscationRequired = true;
 	ASSERT_FALSE(ShouldSendIPv6Keepalive(facts));
+}
+
+TEST(NatServerIPv6Keepalive, ObfuscatedGoesWhenEveryConditionHolds)
+{
+	ASSERT_TRUE(ShouldSendObfuscatedIPv6Keepalive(ObfuscatedSendable()));
+}
+
+TEST(NatServerIPv6Keepalive, ObfuscatedNeedsTheServersObfuscatedBit)
+{
+	IPv6KeepaliveFacts facts = ObfuscatedSendable();
+	facts.serverNattIPv6Flags = 0x01;
+	ASSERT_FALSE(ShouldSendObfuscatedIPv6Keepalive(facts));
+	facts.serverNattIPv6Flags = 0;
+	ASSERT_FALSE(ShouldSendObfuscatedIPv6Keepalive(facts));
+	facts.serverNattIPv6Flags = 0x03;
+	ASSERT_TRUE(ShouldSendObfuscatedIPv6Keepalive(facts));
+}
+
+TEST(NatServerIPv6Keepalive, ObfuscatedNeedsThePrefix64Key)
+{
+	IPv6KeepaliveFacts facts = ObfuscatedSendable();
+	facts.serverKeyUDP64 = 0;
+	ASSERT_FALSE(ShouldSendObfuscatedIPv6Keepalive(facts));
+}
+
+TEST(NatServerIPv6Keepalive, ObfuscatedNeedsTheAnsweredObfuscationPort)
+{
+	IPv6KeepaliveFacts facts = ObfuscatedSendable();
+	facts.obfuscationPortUDP64 = 0;
+	ASSERT_FALSE(ShouldSendObfuscatedIPv6Keepalive(facts));
+}
+
+TEST(NatServerIPv6Keepalive, ObfuscatedNeverGoesWithoutRequiredObfuscation)
+{
+	IPv6KeepaliveFacts facts = ObfuscatedSendable();
+	facts.obfuscationRequired = false;
+	ASSERT_FALSE(ShouldSendObfuscatedIPv6Keepalive(facts));
+}
+
+TEST(NatServerIPv6Keepalive, ObfuscatedFollowsTheIPv4KeepaliveDecision)
+{
+	IPv6KeepaliveFacts facts = ObfuscatedSendable();
+	facts.keepalive.weAreLowId = false;
+	ASSERT_FALSE(ShouldSendObfuscatedIPv6Keepalive(facts));
+	facts = ObfuscatedSendable();
+	facts.keepalive.canDial = false;
+	ASSERT_FALSE(ShouldSendObfuscatedIPv6Keepalive(facts));
+}
+
+TEST(NatServerIPv6Keepalive, ObfuscatedNeedsTheProof)
+{
+	IPv6KeepaliveFacts facts = ObfuscatedSendable();
+	facts.keepaliveProof = false;
+	ASSERT_FALSE(ShouldSendObfuscatedIPv6Keepalive(facts));
+}
+
+TEST(NatServerIPv6Keepalive, ObfuscatedNeverGoesToARefusedOrUnkeyableAddress)
+{
+	IPv6KeepaliveFacts facts = ObfuscatedSendable();
+	facts.serverIPv6Filtered = true;
+	ASSERT_FALSE(ShouldSendObfuscatedIPv6Keepalive(facts));
+	facts = ObfuscatedSendable();
+	facts.serverIPv6 = CNetworkAddress::Absent();
+	ASSERT_FALSE(ShouldSendObfuscatedIPv6Keepalive(facts));
+	facts = ObfuscatedSendable();
+	facts.source = CNetworkAddress::FromString("fe80::1");
+	ASSERT_FALSE(ShouldSendObfuscatedIPv6Keepalive(facts));
+}
+
+// The two routes are exclusive: the plain one excludes "require obfuscation" and the obfuscated one
+// requires it, so no fact set sends both, and under "require" a missing ingredient sends nothing.
+TEST(NatServerIPv6Keepalive, TheTwoRoutesNeverAllowASendTogether)
+{
+	IPv6KeepaliveFacts obfuscated = ObfuscatedSendable();
+	ASSERT_TRUE(ShouldSendObfuscatedIPv6Keepalive(obfuscated));
+	ASSERT_FALSE(ShouldSendIPv6Keepalive(obfuscated));
+	IPv6KeepaliveFacts plain = Sendable();
+	ASSERT_TRUE(ShouldSendIPv6Keepalive(plain));
+	ASSERT_FALSE(ShouldSendObfuscatedIPv6Keepalive(plain));
 }
 
 namespace

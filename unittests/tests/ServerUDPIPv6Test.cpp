@@ -24,6 +24,7 @@
 #include <muleunit/test.h>
 
 #include "ServerEndpoint.h"
+#include "ServerNatTIPv6.h"
 #include "ServerStatusReply.h"
 #include "ServerUDPIPv6.h"
 
@@ -88,8 +89,12 @@ struct FakeServer
 	std::uint32_t ping = 0, users = 0, files = 0, maxUsers = 0, soft = 0, hard = 0, low = 0;
 	std::uint32_t flags = 0, udpKey = 0;
 	std::uint16_t tcpPort = 0, udpPort = 0;
+	// The /64 key trio, which an IPv6 answer writes and an IPv4 one must not.
+	std::uint32_t key64 = 0;
+	std::uint16_t udpPort64 = 0;
+	CNetworkAddress prefix64;
 	int pingW = 0, usersW = 0, filesW = 0, maxW = 0, softW = 0, hardW = 0, lowW = 0;
-	int flagsW = 0, knownW = 0, keyW = 0, tcpPortW = 0, udpPortW = 0;
+	int flagsW = 0, knownW = 0, keyW = 0, tcpPortW = 0, udpPortW = 0, key64W = 0;
 
 	std::uint64_t GetLastPinged() const { return lastPinged; }
 	void SetPing(std::uint32_t v)
@@ -137,6 +142,13 @@ struct FakeServer
 	{
 		udpKey = v;
 		++keyW;
+	}
+	void SetServerKeyUDP64(std::uint32_t v, std::uint16_t obfPort, const CNetworkAddress &prefix)
+	{
+		key64 = v;
+		udpPort64 = obfPort;
+		prefix64 = prefix;
+		++key64W;
 	}
 	void SetObfuscationPortTCP(std::uint16_t v)
 	{
@@ -339,7 +351,7 @@ TEST(ServerUDPIPv6, IPv4AnswerWritesEveryField)
 	ASSERT_EQUALS(111u, static_cast<std::uint32_t>(server.udpPort));
 }
 
-TEST(ServerUDPIPv6, IPv6AnswerWritesCountersAndPingOnly)
+TEST(ServerUDPIPv6, IPv6AnswerLeavesTheIPv4FieldsAlone)
 {
 	FakeServer server;
 	server.lastPinged = 1000;
@@ -352,6 +364,54 @@ TEST(ServerUDPIPv6, IPv6AnswerWritesCountersAndPingOnly)
 	ASSERT_EQUALS(0, server.keyW);
 	ASSERT_EQUALS(0, server.tcpPortW);
 	ASSERT_EQUALS(0, server.udpPortW);
+}
+
+// The /64 key and the UDP obfuscation port of the IPv6 answer go to fields of their own, stamped
+// with the /64 of the source they arrived on, so the obfuscated 0x9F can be keyed and aimed.
+TEST(ServerUDPIPv6, IPv6AnswerWritesThePrefix64KeyApartFromTheIPv4Fields)
+{
+	FakeServer server;
+	server.lastPinged = 1000;
+	const CNetworkAddress prefix = CNetworkAddress::FromString("2a00:1450:4001::2");
+	ApplyServerStatus(server, SampleStatus(), true, 1250, prefix);
+	ASSERT_EQUALS(250u, server.ping);
+	ASSERT_EQUALS(0x88u, server.key64);
+	ASSERT_EQUALS(111u, static_cast<std::uint32_t>(server.udpPort64));
+	ASSERT_EQUALS(1, server.key64W);
+	ASSERT_TRUE(server.prefix64 == prefix);
+	// The IPv4 key and ports stay with the IPv4 exchange.
+	ASSERT_EQUALS(0, server.keyW);
+	ASSERT_EQUALS(0, server.udpPortW);
+	ASSERT_EQUALS(0, server.tcpPortW);
+	ASSERT_EQUALS(0, server.flagsW);
+	ASSERT_EQUALS(0, server.knownW);
+}
+
+// An IPv4 answer writes no /64 key at all: the stamp it carries is meaningless there.
+TEST(ServerUDPIPv6, IPv4AnswerWritesNoPrefix64Key)
+{
+	FakeServer server;
+	ApplyServerStatus(
+		server, SampleStatus(), false, 1250, CNetworkAddress::FromString("2a00:1450:4001::2"));
+	ASSERT_EQUALS(0, server.key64W);
+	ASSERT_EQUALS(0u, server.key64);
+	ASSERT_TRUE(server.prefix64.IsAbsent());
+	ASSERT_EQUALS(0x88u, server.udpKey);
+}
+
+TEST(ServerUDPIPv6, Prefix64KeyLivesWhileThePrefix64Lives)
+{
+	const CNetworkAddress stamp = CNetworkAddress::FromString("2a00:1450:4001::2");
+	// The same /64 with different host bits is still ours.
+	ASSERT_TRUE(ServerNatTIPv6::Prefix64IsCurrent(
+		stamp, CNetworkAddress::FromString("2a00:1450:4001::abcd")));
+	// A different /64 drops the key.
+	ASSERT_FALSE(
+		ServerNatTIPv6::Prefix64IsCurrent(stamp, CNetworkAddress::FromString("2a00:1450:4002::2")));
+	// No stamp drops it, and an absent stamp never matches an absent address either.
+	ASSERT_FALSE(ServerNatTIPv6::Prefix64IsCurrent(
+		CNetworkAddress::Absent(), CNetworkAddress::FromString("2a00:1450:4001::2")));
+	ASSERT_FALSE(ServerNatTIPv6::Prefix64IsCurrent(CNetworkAddress::Absent(), CNetworkAddress::Absent()));
 }
 
 TEST(ServerUDPIPv6, BothAnswersWriteLowIDMaximumAndLimitsOnce)

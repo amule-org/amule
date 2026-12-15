@@ -52,6 +52,8 @@
 #include "UdpObfuscationPolicy.h" // Needed for ServerUdpReceiveKeys
 #include "ServerUDPIPv6.h"        // Needed for AcceptsServerStatusReplyOverIPv6
 #include "ServerStatusReply.h"    // Needed for ApplyServerStatus
+#include "LibSocket.h"            // Needed for GetSocketAdvertisedIPv6, GetSocketLocalIPv6
+#include "PeerAddressing.h"       // Needed for NatTSourceIPv6
 
 // (TCP+3) UDP socket
 
@@ -472,11 +474,16 @@ void CServerUDPSocket::OnIPv6PacketReceived(
 				       challenge % m_statusChallengeIPv6);
 		}
 		m_statusChallengeIPv6 = 0;
-		// Counters only. The IPv4 challenge, ping bookkeeping, keys, flags, the failure counter and
-		// the description request are the IPv4 answer's. The IPv4 path resets the counter at the end
-		// of ProcessPacket(), the IPv6 one never does.
+		// The IPv4 challenge, ping bookkeeping, the IPv4 key, flags, the failure counter and the
+		// description request stay with the IPv4 answer. What the IPv6 answer adds is the /64 key
+		// with the UDP obfuscation port that answers it, stamped with the /64 of the source our
+		// IPv6 datagrams pin to: the snapshot CServerConnect pins the obfuscated 0x9F to as well,
+		// so the key lives exactly as long as the sends that use it can. The IPv4 path resets the
+		// failure counter at the end of ProcessPacket(), the IPv6 one never does.
+		const CNetworkAddress sourceIPv6 =
+			PeerAddressing::NatTSourceIPv6(GetSocketAdvertisedIPv6(), GetSocketLocalIPv6());
 		ServerStatusReply::ApplyServerStatus(
-			*entry, ReadServerStatus(packet, size), true, ::GetTickCount64());
+			*entry, ReadServerStatus(packet, size), true, ::GetTickCount64(), sourceIPv6);
 		Notify_ServerRefresh(entry);
 		theApp->ShowUserCount();
 	} catch (const wxString &error) {

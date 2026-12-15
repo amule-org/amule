@@ -26,6 +26,8 @@
 #ifndef AMULE_SERVER_STATUS_REPLY_H
 #define AMULE_SERVER_STATUS_REPLY_H
 
+#include "NetworkAddress.h" // Needed for the /64 the key is stamped with
+
 #include <cstdint>
 
 namespace ServerStatusReply
@@ -46,10 +48,17 @@ struct ServerStatus
 };
 
 // What an answer sets, shared by the IPv4 and the IPv6 answer; the key of an IPv6 answer is the
-// /64's, so it never lands on the IPv4 fields. An IPv6 answer only updates the counters and the
-// ping. @a nowMs is the clock, injected so a test can fix it.
+// /64's, so it never lands on the IPv4 fields and goes to fields of its own instead. An IPv6 answer
+// updates the counters and the ping, and the /64 key with the UDP obfuscation port that answers it.
+// @a nowMs is the clock, injected so a test can fix it. @a prefix64 is the /64 of our own source
+// the IPv6 answer arrived on: the key is stamped with it and dies with it. An IPv4 answer has no
+// such /64, hence the default.
 template <class Server>
-void ApplyServerStatus(Server &server, const ServerStatus &status, bool overIPv6, std::uint64_t nowMs)
+void ApplyServerStatus(Server &server,
+	const ServerStatus &status,
+	bool overIPv6,
+	std::uint64_t nowMs,
+	const CNetworkAddress &prefix64 = CNetworkAddress::Absent())
 {
 	// SetPing takes uint32 as parameter, enough for the ping
 	server.SetPing(static_cast<std::uint32_t>(nowMs - server.GetLastPinged()));
@@ -65,6 +74,11 @@ void ApplyServerStatus(Server &server, const ServerStatus &status, bool overIPv6
 		server.SetServerKeyUDP(status.udpKey);
 		server.SetObfuscationPortTCP(status.tcpObfuscationPort);
 		server.SetObfuscationPortUDP(status.udpObfuscationPort);
+	} else {
+		// The /64 key and the IPv6 UDP obfuscation port, apart from the IPv4 key and the IPv4 ports
+		// above: an IPv6 answer must not disturb the IPv4 exchange, and the key is the server's for
+		// the /64 it answered on, which is ours alone while @a prefix64 still matches.
+		server.SetServerKeyUDP64(status.udpKey, status.udpObfuscationPort, prefix64);
 	}
 }
 } // namespace ServerStatusReply

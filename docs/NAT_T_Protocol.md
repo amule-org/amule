@@ -69,7 +69,7 @@ with its field.
 | `0x100000` | `SRV_TCPFLG_PUNCH_WAKE` | `OP_IDCHANGE` TCP flag | A `0x60` wakes the target first and waits for its `0x9F` (hole-punch extension) |
 | `0x100000` | `SRV_UDPFLG_FOREIGN_NAT_CALLBACK` | Server status UDP flag | Takes a cross-server `0xA6`; its wake waits for the target's `0x9F`. ed2k-server sets it only with the TCP bit |
 | `0xAC` | `ST_NATT_TOKEN` | `OP_SERVERIDENT` tag | Session token, new at every login; never on UDP |
-| `0xA7` | `ST_NATT_IPV6` | `OP_SERVERIDENT` tag | u8 bit mask. `0x01`: the server takes the proof `0x9F` over IPv6 into a separate slot and appends the peer's IPv6 endpoint to `0x61`. `0x02`: IPv6 obfuscated UDP, reserved, announced by no server yet. aMule uses `0x01`: the proof `0x9F` over IPv6. `0x02` not yet |
+| `0xA7` | `ST_NATT_IPV6` | `OP_SERVERIDENT` tag | u8 bit mask. `0x01`: the server takes the proof `0x9F` over IPv6 into a separate slot and appends the peer's IPv6 endpoint to `0x61`. `0x02`: IPv6 obfuscated UDP, which ed2k-server (d843adc) announces once both of its IPv6 listeners bind. aMule uses `0x01` for the plain proof `0x9F` over IPv6 and `0x02` for the obfuscated one under "require obfuscation" |
 | `0xAE` | `ST_IPV6` | `OP_SERVERIDENT` tag | hash16, the server's own IPv6 in 16 network-order bytes. aMule stores it only when it is a global unicast address with no scope, and does not use it yet. The same id is `CT_MOD_IP_V6` in a client hello |
 | `0xA9` | `ST_NATT_PROOF` | `OP_SERVERIDENT` tag | u32 = 1: the server takes a proof `0x9F` |
 | `0x92` | `ST_UDPFLAGS` | `OP_SERVERIDENT` tag | The server's UDP flags, the same word as in its status answer |
@@ -635,10 +635,9 @@ dropped:
   `NatServerHolePunch::ShouldSendIPv6Keepalive()`, taken when it is sent: the IPv4 `0x9F` is due
   and carries a proof; the server announced bit `0x01` of `ST_NATT_IPV6`; `ST_IPV6` is a global
   unicast address with no scope that the server IP filter does not refuse; we have such a source;
-  and obfuscation is not required (the IPv4 proof is then obfuscated or not sent, and no server
-  announces IPv6 obfuscation, so nothing goes over IPv6). An `OP_SERVERIDENT` that withdraws the bit
-  or the address stops it, even if one is pending. If the chosen source changes, the server keeps
-  the old endpoint until the next `0x9F`, at most 60 s.
+  and obfuscation is not required. An `OP_SERVERIDENT` that withdraws the bit or the address stops
+  it, even if one is pending. If the chosen source changes, the server keeps the old endpoint until
+  the next `0x9F`, at most 60 s.
   The server keeps one monotonic counter per user hash for both families and rejects a proof whose
   counter is not above the last accepted one. Two `0x9F` sent together can cross on their different
   routes: if the IPv6 one arrived first, the server would reject the IPv4 one as a replay, and the
@@ -649,6 +648,17 @@ dropped:
   keepalive (login, the 60 s tick, an `OP_SERVERIDENT` that changes the proof or the key): the
   server's IPv6 slot lasts 600 s, so the wake burst after a `0x60` needs no IPv6 copy. The pending
   mark is cleared at every login and on disconnect;
+- obfuscated keepalive over IPv6: under "require obfuscation" the plain route sends nothing, as the
+  IPv4 proof does not go plain either, so no IPv6 slot would change at all. When the server also
+  announces bit `0x02` of `ST_NATT_IPV6`, the same proof `0x9F` goes obfuscated instead
+  (`NatServerHolePunch::ShouldSendObfuscatedIPv6Keepalive()`), on the plain route's own conditions
+  and the same 3 s gap. It is encrypted with the /64 key of the server's IPv6 `0x97` answer and sent
+  to the UDP obfuscation port that answer carried, never to TCP port + 4, so a zero port sends
+  nothing. That key is aMule's own and stays apart from the IPv4 server key: the `0x97` answer gives
+  it, the port and the /64 of the source our IPv6 datagrams pin to at arrival to
+  `CServer::SetServerKeyUDP64()`, and `CServer::GetServerKeyUDP64()` returns it only while that /64
+  is still the current one, so a changed /64 drops it and the obfuscated `0x9F` stops until the next
+  answer brings it back. It is never written to a server.met and never expires on its own;
 - sending `0x60`: where a LowID-to-LowID contact is declined in `TryToContact()`, next to
   `TrySendNatCallbackRequest()`, `CUpDownClient::TrySendLowIdHolePunchRequest()` sends
   `<target_id 4><our_udp_port 2>` over the server TCP link

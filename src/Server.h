@@ -28,7 +28,8 @@
 
 #include "Tag.h"
 #include "OtherStructs.h"
-#include <ec/cpp/ECID.h> // Needed for CECID
+#include "NetworkAddress.h" // Needed for the /64 key stamp
+#include <ec/cpp/ECID.h>    // Needed for CECID
 
 #include <protocol/ed2k/Client2Server/TCP.h>
 #include <protocol/ed2k/Client2Server/UDP.h>
@@ -165,6 +166,17 @@ public:
 
 	uint32 GetServerKeyUDPIP() const { return m_dwIPServerKeyUDP; }
 
+	// The /64 key of an IPv6 0x97 answer, kept apart from the IPv4 key above: it keys the
+	// obfuscated 0x9F over IPv6 and is stamped with the /64 of ours it arrived on, so it is never
+	// written to a server.met and never expires on its own. GetServerKeyUDP64() returns it only
+	// while our /64 is still the one it arrived on, and 0 once it changed.
+	uint32 GetServerKeyUDP64() const;
+	void SetServerKeyUDP64(
+		uint32 dwServerKeyUDP64, uint16 nObfuscationPortUDP64, const CNetworkAddress &prefix64);
+	// The UDP obfuscation port of the same answer: where the obfuscated 0x9F over IPv6 goes. Not
+	// lazy like the key: the predicate that sends it already stops when the key is gone.
+	uint16 GetObfuscationPortUDP64() const { return m_nObfuscationPortUDP64; }
+
 	bool GetUnicodeSupport() const { return (GetTCPFlags() & SRV_TCPFLG_UNICODE) != 0; }
 	bool GetRelatedSearchSupport() const { return (GetTCPFlags() & SRV_TCPFLG_RELATEDSEARCH) != 0; }
 	bool SupportsLargeFilesTCP() const { return (GetTCPFlags() & SRV_TCPFLG_LARGEFILES) != 0; }
@@ -275,6 +287,11 @@ private:
 	uint32 m_dwIPServerKeyUDP;
 	uint16 m_nObfuscationPortTCP;
 	uint16 m_nObfuscationPortUDP;
+	// The IPv6 status answer's own key, port and the /64 of ours the key is stamped with. See
+	// GetServerKeyUDP64(): none of the three is persisted, and the key dies with the /64.
+	uint32 m_dwServerKeyUDP64;
+	CNetworkAddress m_addrServerKeyUDP64Prefix;
+	uint16 m_nObfuscationPortUDP64;
 #ifdef ENABLE_IPV6
 	EServerIPv6Verdict m_ipv6Verdict = EServerIPv6Verdict::Unknown;
 	bool m_ipv6CallbackOffered = false;

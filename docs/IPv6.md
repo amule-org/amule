@@ -46,8 +46,8 @@ dual-stack, and once per ping round to the connected server,
 in the obfuscated branch and in the plain one, it also sends one plain status request (`0x96`) to
 the IPv6 the server announced (`ST_IPV6`) at its UDP port (TCP port + 4). Only that server's `0x97`
 answer, from that address and port, is taken. It writes users, files, ping, maximum users, soft and
-hard file limits and LowID users; it does not write the UDP key, flags, obfuscation ports, failure
-counter or description, which stay with the IPv4 exchange. A receive error without an IPv4 address
+hard file limits and LowID users; it does not write the UDP key, flags, IPv4 obfuscation ports,
+failure counter or description, which stay with the IPv4 exchange. A receive error without an IPv4 address
 is ignored. Searches, source requests and every other server stay on IPv4. This needs no NAT-T. It
 is not sent for an address the server IP filter refuses or without a usable IPv6 of our own; with
 a proxy the datagram is discarded on the way out (`CMuleUDPSocket::SendTo`), so it does not leave.
@@ -55,8 +55,11 @@ One datagram also goes to a server over IPv6: when the server announces that it 
 keepalive over IPv6, and its own IPv6 address, a LowID client in a build with IPv6, QUIC and NAT-T
 also sends its proof keepalive there from the client UDP socket, so the server can pass our IPv6
 UDP endpoint to peers.
+The same `0x97` answer carries the /64 key and the UDP obfuscation port an obfuscated keepalive over
+IPv6 needs under "require obfuscation"; aMule keeps them apart from the IPv4 server key and drops
+the key when our /64 changes ([NAT_T_Protocol.md](NAT_T_Protocol.md)).
 Nothing is sent over IPv6 without a usable IPv6 source, to a server address the IP filter refuses,
-or while obfuscation is required.
+or while obfuscation is required and the keepalive cannot be obfuscated.
 
 With `1`, aMule also dials native IPv6 peers. That includes Kad sources that are firewalled on
 IPv4 and publish an IPv6 address (eMuleAI's `ip6` tag), when we are firewalled too.

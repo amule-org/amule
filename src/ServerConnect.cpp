@@ -1095,7 +1095,8 @@ namespace
 // The proof 0x9F over IPv6, so the server stores the datagram's source as our IPv6 endpoint. It takes
 // the counter at this moment, seconds after the IPv4 one (see kIPv6KeepaliveGapMs). The decision is
 // taken here, from what the socket holds now: an OP_SERVERIDENT that withdrew the bit or the address
-// stops it.
+// stops it. Plain unless obfuscation is required, when it goes obfuscated to the UDP obfuscation
+// port of the server's IPv6 status answer, or not at all.
 void SendIPv6HolePunchKeepalive(const NatServerHolePunch::KeepaliveFacts &keepalive,
 	bool keepaliveProof,
 	CServerSocket &socket,
@@ -1105,14 +1106,26 @@ void SendIPv6HolePunchKeepalive(const NatServerHolePunch::KeepaliveFacts &keepal
 {
 	const CNetworkAddress &serverIPv6 = socket.GetServerIPv6();
 	const bool canSend = PeerAddressing::CanKeyEd2kUdpOnIPv6(serverIPv6);
+	// The /64 key and its port live on the server-list entry, where the IPv6 status answer wrote
+	// them through this same resolver, not on the connection's copy; the IPv4 keepalive below
+	// resolves its entry by address instead.
+	const CServer *const entry = theApp->serverlist->GetServerMatching(server);
+	const uint32 keyUDP64 = entry != nullptr ? entry->GetServerKeyUDP64() : 0;
+	const uint16 obfuscationPortUDP64 = entry != nullptr ? entry->GetObfuscationPortUDP64() : 0;
 	const NatServerHolePunch::IPv6KeepaliveFacts facts{ keepalive,
 		keepaliveProof,
 		socket.GetNattIPv6Flags(),
 		serverIPv6,
 		canSend && theApp->ipfilter->IsFiltered(serverIPv6, true),
 		PeerAddressing::NatTSourceIPv6(GetSocketAdvertisedIPv6(), GetSocketLocalIPv6()),
-		thePrefs::IsClientCryptLayerRequired() };
-	if (!NatServerHolePunch::ShouldSendIPv6Keepalive(facts)) {
+		thePrefs::IsClientCryptLayerRequired(),
+		keyUDP64,
+		obfuscationPortUDP64 };
+	// One route or the other, never both: the plain predicate excludes "require obfuscation" and
+	// the obfuscated one requires it, so under "require" a missing key or port sends nothing.
+	const bool obfuscate = facts.obfuscationRequired;
+	if (!(obfuscate ? NatServerHolePunch::ShouldSendObfuscatedIPv6Keepalive(facts)
+			: NatServerHolePunch::ShouldSendIPv6Keepalive(facts))) {
 		return;
 	}
 
@@ -1120,6 +1133,19 @@ void SendIPv6HolePunchKeepalive(const NatServerHolePunch::KeepaliveFacts &keepal
 		ownHash, sessionToken, socket.NextNattKeepaliveCounter());
 	CMemFile data(payload.data(), payload.size());
 	CPacket *packet = new CPacket(data, OP_EDONKEYPROT, NatServerUdp::OP_NATT_KEEPALIVE);
+	if (obfuscate) {
+		// The port the IPv6 status answer carried, not the server's TCP port + 4: the server reads
+		// the server-way obfuscated datagrams at its obfuscation UDP port. "Require obfuscation"
+		// implies the server crypt layer is on and the key is nonzero, so EncryptSendServer() has
+		// what it asserts it needs.
+		const uint16 obfuscationPort = facts.obfuscationPortUDP64;
+		AddDebugLogLineN(logServer,
+			CFormat("Client UDP socket: obfuscated OP_NATT_KEEPALIVE with proof to %s") %
+				AddressWithPort(serverIPv6.ToWxString(), obfuscationPort));
+		theStats::AddUpOverheadServer(theApp->clientudp->SendServerWayObfuscatedIPv6(
+			packet, serverIPv6, obfuscationPort, facts.serverKeyUDP64));
+		return;
+	}
 	const uint16 serverUdpPort = static_cast<uint16>(server.GetPort() + 4);
 	const uint32 size = packet->GetPacketSize();
 	AddDebugLogLineN(logServer,
@@ -1231,6 +1257,16 @@ void CServerConnect::TrySendLowIdHolePunchKeepalive(bool regular)
 				Uint32_16toStringIP_Port(server->GetIP(), obfuscationPort));
 		theStats::AddUpOverheadServer(theApp->clientudp->SendServerWayObfuscated(
 			packet, server->GetIP(), obfuscationPort, cryptFacts.serverKeyUdp));
+#ifdef AMULE_NAT_IPV6_PUNCH
+		// This proof went out obfuscated, so under "require obfuscation" the IPv6 copy is owed
+		// through the same gap: the tick sends it obfuscated when the server announced bit 0x02
+		// and the /64 key and port arrived (ShouldSendObfuscatedIPv6Keepalive()). Without
+		// "require" nothing arms here, exactly as before this step: the plain IPv6 copy rides a
+		// plain IPv4 send only.
+		if (cryptFacts.obfuscationRequired && keepaliveProof && regular) {
+			m_ipv6KeepalivePending = true;
+		}
+#endif
 		return;
 	}
 	if (cryptFacts.obfuscationRequired) {
@@ -1249,8 +1285,9 @@ void CServerConnect::TrySendLowIdHolePunchKeepalive(bool regular)
 	theStats::AddUpOverheadServer(packet->GetPacketSize());
 	theApp->clientudp->SendPacket(packet, server->GetIP(), serverUdpPort, false, nullptr, false, 0);
 #ifdef AMULE_NAT_IPV6_PUNCH
-	// Only a proof 0x9F gets here without an obfuscated early return. The IPv6 copy follows seconds
-	// later (TrySendPendingIPv6Keepalive()) and only a regular keepalive leaves one pending.
+	// The plain route arms its own IPv6 copy, seconds later (TrySendPendingIPv6Keepalive()), and
+	// only a regular keepalive leaves one pending; the obfuscated branch above arms the copy that
+	// "require obfuscation" owes.
 	if (keepaliveProof && regular) {
 		m_ipv6KeepalivePending = true;
 	}
