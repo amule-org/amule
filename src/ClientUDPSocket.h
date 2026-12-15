@@ -169,12 +169,15 @@ public:
 		return m_punchSchedules.TransferableSweep(peerIP, udpPort);
 	}
 #ifdef AMULE_NAT_IPV6_PUNCH
-	//! Starts the burst of OP_HOLEPUNCH to the IPv6 endpoint a 0x61 named, replacing the one that
-	//! endpoint had, and sends what is already due. No sweep: an IPv6 address has no port to remap.
-	//! Nothing starts for an endpoint NatPunch::ShouldPunchIPv6() refuses. The hash of @a peer, when
-	//! the rendezvous named one, keys the punches as it does the IPv4 ones.
-	void StartIPv6Punch(
-		const CNetworkAddress &address, uint16 port, uint64 now, const NatPunch::VouchedPeer &peer);
+	//! Starts the burst of OP_HOLEPUNCH to the IPv6 endpoint @a path's rendezvous named, replacing
+	//! the one that endpoint had, and sends what is already due. No sweep: an IPv6 address has no
+	//! port to remap. Nothing starts for an endpoint NatPunch::ShouldPunchIPv6() refuses. The hash
+	//! of @a peer, when the rendezvous named one, keys the punches as it does the IPv4 ones.
+	void StartIPv6Punch(const CNetworkAddress &address,
+		uint16 port,
+		uint64 now,
+		NatPunch::RendezvousPath path,
+		const NatPunch::VouchedPeer &peer);
 	//! The requester's QUIC dial to the IPv6 endpoint a 0x61 named, which needs no TCP port: the
 	//! temporary client has the address and a LowID. Only the requester calls it. True when the
 	//! dial started: NatPunch::IPv6DialRefusalOf() let it through and
@@ -185,9 +188,15 @@ public:
 	//! NatPunch::IPv6HandoffRefusalOf() lets it through, the endpoint is expected and punched as
 	//! the IPv4 handling does, and a 0x11 (OP_NATT_FRAME_IPV6HANDOFF) frame naming our own IPv6
 	//! endpoint repeats every NatPunch::IPv6HandoffRepeats::kHandoffIntervalMs until the
-	//! requester's QUIC link comes up or the punch window ends. We never dial it.
-	void StartIPv6Handoff(
-		const CNetworkAddress &address, uint16 port, uint64 now, const NatPunch::VouchedPeer &peer);
+	//! requester's QUIC link comes up or the punch window ends. @a requesterIPv4 is the network
+	//! order the buddy saw the requester at; @a sharedTransports is what both sides declared. We
+	//! never dial it.
+	void StartIPv6Handoff(const CNetworkAddress &address,
+		uint16 port,
+		uint64 now,
+		uint32 requesterIPv4,
+		uint8_t sharedTransports,
+		const NatPunch::VouchedPeer &peer);
 	//! Sends one due 0x11 handoff frame to @a due, keyed with its crypt hash when it has one, and
 	//! counts it under buddy.own.rendezvous.
 	void SendIPv6Handoff(const NatPunch::IPv6HandoffDue &due);
@@ -244,8 +253,8 @@ public:
 	//! Statistics: a verified hello on a stream to or from a rendezvous peer, on either side.
 	//! Returns whether it completed a rendezvous, which was then counted. @a streamPeer is the
 	//! stream's own remote address: the hello's hash is self-reported, so it keys the IPv6 handoff
-	//! repeats the hello stops, and a peer claiming a vouched requester's hash from another host
-	//! stops none of that requester's.
+	//! repeats the hello stops — the requester's own IPv4 (@a ip) or the vouched IPv6 host — and a
+	//! peer claiming a vouched requester's hash from another address stops none of that requester's.
 	bool NoteRendezvousHello(
 		uint32 ip, const std::array<std::uint8_t, 16> &peerHash, const CNetworkAddress &streamPeer);
 	//! A uTP stream, a QUIC CAPS request we answer or a QUIC handshake from @a ip:@a port reached
@@ -399,7 +408,8 @@ private:
 	//! connecting.
 	NatPunch::PunchScheduleSet m_punchSchedules;
 #ifdef AMULE_NAT_IPV6_PUNCH
-	//! The OP_HOLEPUNCH bursts owed to IPv6 endpoints; the server session's, as the schedules are.
+	//! The OP_HOLEPUNCH bursts owed to IPv6 endpoints; a server login clears the server-path ones,
+	//! as it does the schedules'.
 	NatPunch::IPv6PunchBursts m_ipv6Punches;
 	//! The 0x11 handoff repeats owed to IPv6 endpoints, as long as the punch bursts are.
 	NatPunch::IPv6HandoffRepeats m_ipv6Handoffs;
@@ -571,6 +581,9 @@ private:
 	CFrameLogThrottle m_utpUnprovenFrameLog{ 60 * 1000 };
 	// Failure frames that answer no attempt of ours: a forged one costs a line a minute at most.
 	CFrameLogThrottle m_ignoredFailureLog{ 60 * 1000 };
+	// A received 0x11 handoff frame: we send them and never read one, so it is dropped with its
+	// own rate-limited line rather than the unknown-type one.
+	CFrameLogThrottle m_ipv6HandoffFrameLog{ 60 * 1000 };
 
 	/**
 	 * A NAT-T packet to a peer, taking ownership: obfuscated with @a cryptHash, the peer's user hash

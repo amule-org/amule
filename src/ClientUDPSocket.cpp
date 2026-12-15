@@ -1541,8 +1541,19 @@ void CClientUDPSocket::ProcessReservedProt2Frame(const uint8_t *frame,
 #endif
 		break;
 
+	case OP_NATT_FRAME_IPV6HANDOFF:
+		// A 0x11 handoff frame: we send them and never read one, so it is dropped here with its
+		// own line rather than the unknown-type one. Rate-limited as the others are.
+		if (m_ipv6HandoffFrameLog.ShouldLog(::GetTickCount64())) {
+			AddDebugLogLineN(logClientUDP,
+				CFormat("Dropping NAT-T frame 0x11 from %s: we do not read it yet (%u "
+					"further occurrences suppressed)") %
+					peerText() % m_ipv6HandoffFrameLog.TakeSuppressedCount());
+		}
+		break;
+
 	default:
-		// Unreachable: ClassifyReservedProt2Frame only reports RP2_KNOWN_TYPE for the six
+		// Unreachable: ClassifyReservedProt2Frame only reports RP2_KNOWN_TYPE for the seven
 		// cases above. Kept so that adding a type there without a case here fails loudly
 		// rather than silently taking the drop path.
 		wxFAIL;
@@ -1821,6 +1832,8 @@ void CClientUDPSocket::HandleForwardedRendezvous(uint32 ip, uint16 udpPort, cons
 		StartIPv6Handoff(decision.request.requesterUdp6->address,
 			decision.request.requesterUdp6->port,
 			now,
+			ip,
+			decision.sharedTransports,
 			NatPunch::VouchedPeer{ requesterHash, decision.request.connectOptions });
 	}
 #endif
@@ -1929,8 +1942,11 @@ void CClientUDPSocket::SendDuePunches(uint64 now)
 }
 
 #ifdef AMULE_NAT_IPV6_PUNCH
-void CClientUDPSocket::StartIPv6Punch(
-	const CNetworkAddress &address, uint16 port, uint64 now, const NatPunch::VouchedPeer &peer)
+void CClientUDPSocket::StartIPv6Punch(const CNetworkAddress &address,
+	uint16 port,
+	uint64 now,
+	NatPunch::RendezvousPath path,
+	const NatPunch::VouchedPeer &peer)
 {
 	const std::optional<NatPunch::Hash> cryptHash = peer.CryptHash();
 	const NatPunch::IPv6PunchFacts facts{
@@ -1942,13 +1958,17 @@ void CClientUDPSocket::StartIPv6Punch(
 				": it has no port, no global address, or we cannot key or obfuscate them");
 		return;
 	}
-	m_ipv6Punches.Start(address, port, now, cryptHash);
+	m_ipv6Punches.Start(address, port, now, cryptHash, path);
 	// The first punch is due now, so it leaves with this tick rather than the next one.
 	SendDuePunches(now);
 }
 
-void CClientUDPSocket::StartIPv6Handoff(
-	const CNetworkAddress &address, uint16 port, uint64 now, const NatPunch::VouchedPeer &peer)
+void CClientUDPSocket::StartIPv6Handoff(const CNetworkAddress &address,
+	uint16 port,
+	uint64 now,
+	uint32 requesterIPv4,
+	uint8_t sharedTransports,
+	const NatPunch::VouchedPeer &peer)
 {
 	NatPunch::IPv6HandoffFacts facts;
 	// The address came from a forwarded request and may point at a third party: the same filter
@@ -1957,8 +1977,9 @@ void CClientUDPSocket::StartIPv6Handoff(
 	// The frame names the source our datagrams pin to; with none, there is nothing to hand over.
 	facts.haveOwnIPv6 =
 		!PeerAddressing::NatTSourceIPv6(GetSocketAdvertisedIPv6(), GetSocketLocalIPv6()).IsAbsent();
-	// The frame arms QUIC and only QUIC: uTP does not run over IPv6 for us.
-	facts.quicServed = (ServedNatTTransports() & NatRendezvous::kNatTQuic) != 0;
+	// The frame arms QUIC and only QUIC: uTP does not run over IPv6 for us. Gate on what both
+	// sides declared, not only on what we serve: a shared set without QUIC refuses the handoff.
+	facts.quicServed = (sharedTransports & NatRendezvous::kNatTQuic) != 0;
 	// The frames are keyed with the requester's hash when its crypt options take obfuscation, and
 	// go plain otherwise. With obfuscation required and no key, every frame would only be dropped
 	// at send time, so the handoff is refused up front, as both punch schedules refuse it.
@@ -1978,8 +1999,10 @@ void CClientUDPSocket::StartIPv6Handoff(
 	// The datagram from this endpoint is recognised, and the punch burst goes to it, as the IPv4
 	// handling above does for the endpoint the buddy saw.
 	ExpectNatTPeer(address, port, &peer.userHash);
-	StartIPv6Punch(address, port, now, peer);
-	m_ipv6Handoffs.Start(address, port, now, peer.userHash, peer.CryptHash());
+	NatPunch::IPv4 requester{};
+	PokeUInt32(requester.data(), requesterIPv4);
+	StartIPv6Punch(address, port, now, NatPunch::RendezvousPath::KadBuddy, peer);
+	m_ipv6Handoffs.Start(address, port, now, peer.userHash, requester, peer.CryptHash());
 	// The first handoff is due now, so it leaves with this tick rather than the next one.
 	SendDuePunches(now);
 }
@@ -2282,8 +2305,9 @@ void CClientUDPSocket::ResetServerPunchSchedules()
 {
 	m_punchSchedules.ClearServerPaths();
 #ifdef AMULE_NAT_IPV6_PUNCH
-	m_ipv6Punches.Clear();
-	m_ipv6Handoffs.Clear();
+	// The server session ends its own paths' bursts; a Kad rendezvous' IPv6 half keeps running, as
+	// its IPv4 schedule does. Every handoff repeat is on the Kad path, so none is cleared.
+	m_ipv6Punches.ClearServerPaths();
 #endif
 }
 #endif
@@ -2574,12 +2598,13 @@ bool CClientUDPSocket::NoteRendezvousHello(
 	PokeUInt32(peer.data(), ip);
 	m_punchSchedules.CancelPeer(peer, peerHash);
 #ifdef AMULE_NAT_IPV6_PUNCH
-	// A verified hello from the vouched endpoint's own host is the QUIC link the 0x11 handoffs
-	// waited for: every repeat owed to an endpoint vouched for that hash, on that host, stops. The
-	// hello names its own hash, so keying by the hash alone would let any peer claiming a vouched
-	// requester's hash stop that requester's handoffs. A native IPv6 stream is QUIC, our uTP being
-	// IPv4 only; an IPv4 one, or one from another host, cancels nothing.
-	m_ipv6Handoffs.CancelPeer(peerHash, streamPeer);
+	// A verified hello from the vouched endpoint's own host, or from the requester's own IPv4 the
+	// buddy saw, is the link the 0x11 handoffs waited for: every repeat owed to an endpoint vouched
+	// for that hash stops. The hello names its own hash, so keying by the hash alone would let any
+	// peer claiming a vouched requester's hash stop that requester's handoffs. A native IPv6 stream
+	// is QUIC, our uTP being IPv4 only; an IPv4 one from another address, or one from another host,
+	// cancels nothing.
+	m_ipv6Handoffs.CancelPeer(peerHash, peer, streamPeer);
 #endif
 	if (const auto done = m_kadRendezvousRequests.Complete(ip, peerHash)) {
 		if (done->direct) {

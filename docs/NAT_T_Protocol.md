@@ -37,7 +37,7 @@ with its field.
 | `0x03` | `OP_NATT_FRAME_CAPS_ACK` | Frame type after `0xB2` | Capability answer |
 | `0x04` | `OP_NATT_FRAME_FAILED` | Frame type after `0xB2` | A NAT-T request that will not be served ([Failure frame](#failure-frame)) |
 | `0xFF` | `OP_NATT_FRAME_KEY` | Frame type after `0xB2` | Key frame ([Key frame](#key-frame-quic-and-utp-datagram-obfuscation)) |
-| `0x11` | `OP_NATT_FRAME_IPV6HANDOFF` (eMuleQt) | Frame type after `0xB2` | The IPv6 handoff a served node sends to a requester whose forwarded `0xA0` carried its IPv6 endpoint ([Kad buddy rendezvous](#kad-buddy-rendezvous)); aMule sends it and never reads it |
+| `0x11` | `OP_NATT_FRAME_IPV6HANDOFF` (eMuleQt) | Frame type after `0xB2` | The IPv6 handoff a served node sends to a requester whose forwarded `0xA0` carried its IPv6 endpoint ([Kad buddy rendezvous](#kad-buddy-rendezvous)); aMule sends it and drops what it receives unread |
 | `0x08` | `EAQC_CAP_DIRECT_CALLBACK` | CAPS options bit | Direct UDP callback ([Options](#options)) |
 | `0x40` | `EAQC_CAP_QUIC` | CAPS options bit | QUIC NAT-T |
 | `0x80` | `EAQC_CAP_UTP` | CAPS options bit | uTP NAT-T |
@@ -1403,8 +1403,8 @@ reask.
   dials it. The requester keeps the source of that frame as the target's IPv6
   endpoint and dials it, so the requester dials there too. uTP admits IPv4
   peers only, so the frame arms QUIC alone. Reading a `0x11` and sending our
-  own `0x01` handoff request are later steps: an unknown frame keeps being
-  dropped.
+  own `0x01` handoff request are later steps: a received `0x11` is dropped
+  unread, with a rate-limited debug line.
 
   The payload, as eMuleQt's `sendHandoff` writes it:
 
@@ -1428,9 +1428,10 @@ reask.
 
   The first frame goes with the punch, then one every 2 s until the requester's
   verified hello ends it, the endpoint answers with a punch (the punch window's
-  own stop), the punch window ends (`kExpectedEndpointTtlMs`, 30 s), a second
-  forwarded `0xA0` for the endpoint replaces it, or a new server session clears
-  it. At most 8 endpoints are owed frames; the oldest is dropped for a new one.
+  own stop), the punch window ends (`kExpectedEndpointTtlMs`, 30 s), or a second
+  forwarded `0xA0` for the endpoint, or for another endpoint in its /64,
+  replaces it. At most 8 endpoints are owed frames; the oldest is dropped for a
+  new one.
   Each frame is keyed with the requester's hash when the request's crypt options
   take it, plain otherwise. When obfuscation is required and the request gave no
   key, the handoff is refused up front, with a log, as both punch schedules

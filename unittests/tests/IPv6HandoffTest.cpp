@@ -25,8 +25,10 @@
 // 0xA0 named: the rule that lets it through, the payload bytes, and the repeat timing. The
 // wiring around them needs theApp: HandleForwardedRendezvous() counts under theApp's buddy
 // stats, SendNatTPacket() leaves through the socket, ExpectNatTPeer() records in the QUIC
-// registry, and the stop hooks run in NoteRendezvousHello() and the punch cancel. As for the
-// other socket handlers (unittests/tests/ReservedProtocolFramesTest.cpp and its entry in
+// registry, and the stop hooks run in NoteRendezvousHello() and the punch cancel. The handoff
+// registry's survival across a server login is wiring too: ResetServerPunchSchedules() no longer
+// clears it, and removing that call is the whole change, so it is declared untested here. As for
+// the other socket handlers (unittests/tests/ReservedProtocolFramesTest.cpp and its entry in
 // unittests/tests/CMakeLists.txt), what is tested here is the pure part: the rule, the payload
 // and the registry, with the clock injected.
 
@@ -50,10 +52,11 @@ CNetworkAddress Global()
 	return CNetworkAddress::FromString("2a00:1450:4001::2");
 }
 
-//! A distinct endpoint per index, for the registry's bounds and replaces tests.
+//! An address in its own /64 per index, for the registry's bounds and replaces tests: one entry
+//! per /64, so a second index is a second host, not a second port of one.
 CNetworkAddress Endpoint(std::size_t index)
 {
-	return CNetworkAddress::FromString("2a00:1450:4001::" + std::to_string(index + 2));
+	return CNetworkAddress::FromString("2a00:1450:45" + std::to_string(index) + "::2");
 }
 
 CNetworkAddress OwnIPv6()
@@ -79,6 +82,18 @@ Hash HashOf(std::uint8_t value)
 	Hash hash;
 	hash.fill(value);
 	return hash;
+}
+
+//! The requester's IPv4 as the buddy saw it, in the network order the entries compare.
+IPv4 RequesterIPv4(std::uint8_t a, std::uint8_t b, std::uint8_t c, std::uint8_t d)
+{
+	return IPv4{ a, b, c, d };
+}
+
+//! An IPv4 stream's remote address, the family NoteRendezvousHello() sees an IPv4 hello on.
+CNetworkAddress IPv4Stream()
+{
+	return CNetworkAddress::FromString("192.0.2.1");
 }
 
 IPv6HandoffFacts Ready()
@@ -271,7 +286,7 @@ TEST(IPv6Handoff, AnOwnAddressThatIsNotIPv6NamesNoAddress)
 TEST(IPv6Handoff, FirstHandoffIsDueAtStart)
 {
 	IPv6HandoffRepeats repeats;
-	repeats.Start(Global(), kPort, 1000, HashOf(0xA5), HashOf(0x5A));
+	repeats.Start(Global(), kPort, 1000, HashOf(0xA5), RequesterIPv4(192, 0, 2, 1), HashOf(0x5A));
 	const std::vector<IPv6HandoffDue> due = repeats.TakeDue(1000);
 	ASSERT_TRUE(due.size() == 1);
 	ASSERT_TRUE(due[0].address == Global());
@@ -283,7 +298,7 @@ TEST(IPv6Handoff, FirstHandoffIsDueAtStart)
 TEST(IPv6Handoff, RepeatsEveryTwoSeconds)
 {
 	IPv6HandoffRepeats repeats;
-	repeats.Start(Global(), kPort, 1000, HashOf(0xA5));
+	repeats.Start(Global(), kPort, 1000, HashOf(0xA5), RequesterIPv4(192, 0, 2, 1));
 	ASSERT_TRUE(repeats.TakeDue(1000).size() == 1);
 	ASSERT_TRUE(repeats.TakeDue(2999).empty());
 	ASSERT_TRUE(repeats.TakeDue(3000).size() == 1);
@@ -293,7 +308,7 @@ TEST(IPv6Handoff, RepeatsEveryTwoSeconds)
 TEST(IPv6Handoff, LateTickOwesOnePerEndpoint)
 {
 	IPv6HandoffRepeats repeats;
-	repeats.Start(Global(), kPort, 1000, HashOf(0xA5));
+	repeats.Start(Global(), kPort, 1000, HashOf(0xA5), RequesterIPv4(192, 0, 2, 1));
 	// A tick 24 s late owes one handoff, not the twelve it missed, and the next one is a window
 	// away. Past kExpectedEndpointTtlMs the repeat is stale and owes nothing at all.
 	ASSERT_TRUE(repeats.TakeDue(25000).size() == 1);
@@ -304,7 +319,7 @@ TEST(IPv6Handoff, LateTickOwesOnePerEndpoint)
 TEST(IPv6Handoff, CancelStopsTheEndpoint)
 {
 	IPv6HandoffRepeats repeats;
-	repeats.Start(Global(), kPort, 1000, HashOf(0xA5));
+	repeats.Start(Global(), kPort, 1000, HashOf(0xA5), RequesterIPv4(192, 0, 2, 1));
 	ASSERT_TRUE(repeats.Cancel(Global(), kPort));
 	ASSERT_TRUE(repeats.TakeDue(3000).empty());
 	ASSERT_TRUE(repeats.NextDueAt() == UINT64_MAX);
@@ -314,13 +329,15 @@ TEST(IPv6Handoff, CancelStopsTheEndpoint)
 TEST(IPv6Handoff, HelloStopsTheVouchedEndpointOnly)
 {
 	IPv6HandoffRepeats repeats;
-	repeats.Start(Global(), kPort, 1000, HashOf(0xA5));
-	repeats.Start(Endpoint(1), kPort, 1000, HashOf(0xB6));
-	// Both endpoints lie in one /64, so the hello's host stops neither and the hash decides.
-	ASSERT_TRUE(repeats.CancelPeer(HashOf(0xA5), SamePrefix()));
-	// Another hash stops nothing, on this host or on any other.
-	ASSERT_FALSE(repeats.CancelPeer(HashOf(0xC7), SamePrefix()));
-	ASSERT_FALSE(repeats.CancelPeer(HashOf(0xC7), OtherPrefix()));
+	repeats.Start(Global(), kPort, 1000, HashOf(0xA5), RequesterIPv4(192, 0, 2, 1));
+	repeats.Start(Endpoint(1), kPort, 1000, HashOf(0xB6), RequesterIPv4(192, 0, 2, 2));
+	// The endpoints lie in different /64s, so both remain, and the hash decides which one a
+	// hello on that host stops. An IPv6 stream carries no IPv4, so the host clause decides.
+	// The wrong hash is asked while the vouched entry is still alive, so a cancel that ignores
+	// the hash would stop it here and fail.
+	ASSERT_FALSE(repeats.CancelPeer(HashOf(0xC7), IPv4{}, SamePrefix()));
+	ASSERT_FALSE(repeats.CancelPeer(HashOf(0xC7), IPv4{}, OtherPrefix()));
+	ASSERT_TRUE(repeats.CancelPeer(HashOf(0xA5), IPv4{}, SamePrefix()));
 	const std::vector<IPv6HandoffDue> due = repeats.TakeDue(3000);
 	ASSERT_TRUE(due.size() == 1);
 	ASSERT_TRUE(due[0].address == Endpoint(1));
@@ -329,8 +346,10 @@ TEST(IPv6Handoff, HelloStopsTheVouchedEndpointOnly)
 TEST(IPv6Handoff, HelloFromTheEndpointOwnAddressStopsIt)
 {
 	IPv6HandoffRepeats repeats;
-	repeats.Start(Global(), kPort, 1000, HashOf(0xA5));
-	ASSERT_TRUE(repeats.CancelPeer(HashOf(0xA5), Global()));
+	repeats.Start(Global(), kPort, 1000, HashOf(0xA5), RequesterIPv4(192, 0, 2, 1));
+	// An IPv6 stream carries no IPv4 (GetIP() is 0), so the host decides: the endpoint's own
+	// address stops it.
+	ASSERT_TRUE(repeats.CancelPeer(HashOf(0xA5), IPv4{}, Global()));
 	ASSERT_TRUE(repeats.Size() == 0);
 	ASSERT_TRUE(repeats.NextDueAt() == UINT64_MAX);
 }
@@ -338,27 +357,37 @@ TEST(IPv6Handoff, HelloFromTheEndpointOwnAddressStopsIt)
 TEST(IPv6Handoff, HelloFromAnotherHostStopsNothing)
 {
 	IPv6HandoffRepeats repeats;
-	repeats.Start(Global(), kPort, 1000, HashOf(0xA5));
+	repeats.Start(Global(), kPort, 1000, HashOf(0xA5), RequesterIPv4(192, 0, 2, 1));
 	// The hello's hash is the peer's own word: one claiming it from another /64 is another host,
 	// and stops none of that requester's repeats.
-	ASSERT_FALSE(repeats.CancelPeer(HashOf(0xA5), OtherPrefix()));
+	ASSERT_FALSE(repeats.CancelPeer(HashOf(0xA5), IPv4{}, OtherPrefix()));
 	ASSERT_TRUE(repeats.TakeDue(3000).size() == 1);
 }
 
-TEST(IPv6Handoff, HelloFromAnIPv4StreamStopsNothing)
+TEST(IPv6Handoff, HelloFromTheRequestersOwnIPv4StopsIt)
 {
 	IPv6HandoffRepeats repeats;
-	repeats.Start(Global(), kPort, 1000, HashOf(0xA5));
-	// Our uTP is IPv4 only, so an IPv6 endpoint is reached over QUIC; an IPv4 stream is another
-	// peer, and a different family cancels nothing.
-	ASSERT_FALSE(repeats.CancelPeer(HashOf(0xA5), CNetworkAddress::FromString("1.2.3.4")));
+	repeats.Start(Global(), kPort, 1000, HashOf(0xA5), RequesterIPv4(192, 0, 2, 1));
+	// The hello arrives on the requester's own IPv4 stream: the same hash from that address is
+	// the requester's link, so its repeats stop.
+	ASSERT_TRUE(repeats.CancelPeer(HashOf(0xA5), RequesterIPv4(192, 0, 2, 1), IPv4Stream()));
+	ASSERT_TRUE(repeats.Size() == 0);
+	ASSERT_TRUE(repeats.NextDueAt() == UINT64_MAX);
+}
+
+TEST(IPv6Handoff, HelloFromAnotherIPv4StopsNothing)
+{
+	IPv6HandoffRepeats repeats;
+	repeats.Start(Global(), kPort, 1000, HashOf(0xA5), RequesterIPv4(192, 0, 2, 1));
+	// A different IPv4 address with the same hash is another peer: it cancels nothing.
+	ASSERT_FALSE(repeats.CancelPeer(HashOf(0xA5), RequesterIPv4(198, 51, 100, 1), IPv4Stream()));
 	ASSERT_TRUE(repeats.TakeDue(3000).size() == 1);
 }
 
 TEST(IPv6Handoff, PunchWindowEndsTheRepeat)
 {
 	IPv6HandoffRepeats repeats;
-	repeats.Start(Global(), kPort, 1000, HashOf(0xA5));
+	repeats.Start(Global(), kPort, 1000, HashOf(0xA5), RequesterIPv4(192, 0, 2, 1));
 	// The repeats ride the punch window: kExpectedEndpointTtlMs after the start it has ended.
 	ASSERT_TRUE(repeats.TakeDue(30000).size() == 1);
 	ASSERT_TRUE(repeats.NextDueAt() == 32000);
@@ -370,7 +399,7 @@ TEST(IPv6Handoff, PunchWindowEndsTheRepeat)
 TEST(IPv6Handoff, ABackwardsClockExpiresNothing)
 {
 	IPv6HandoffRepeats repeats;
-	repeats.Start(Global(), kPort, 10000, HashOf(0xA5));
+	repeats.Start(Global(), kPort, 10000, HashOf(0xA5), RequesterIPv4(192, 0, 2, 1));
 	// A tick from before the start has expired nothing, however far the window would reach: the
 	// guard is now >= started, so the repeat survives and still fires at its own time.
 	ASSERT_TRUE(repeats.TakeDue(1000).empty());
@@ -383,9 +412,13 @@ TEST(IPv6Handoff, BoundedEntriesDropTheOldest)
 {
 	IPv6HandoffRepeats repeats;
 	for (std::size_t i = 0; i < IPv6HandoffRepeats::kMaxIPv6Handoffs; ++i) {
-		repeats.Start(Endpoint(i), kPort, 1000, HashOf(0xA5));
+		repeats.Start(Endpoint(i), kPort, 1000, HashOf(0xA5), RequesterIPv4(192, 0, 2, 1));
 	}
-	repeats.Start(Endpoint(IPv6HandoffRepeats::kMaxIPv6Handoffs), kPort, 1000, HashOf(0xA5));
+	repeats.Start(Endpoint(IPv6HandoffRepeats::kMaxIPv6Handoffs),
+		kPort,
+		1000,
+		HashOf(0xA5),
+		RequesterIPv4(192, 0, 2, 1));
 	ASSERT_TRUE(repeats.Size() == IPv6HandoffRepeats::kMaxIPv6Handoffs);
 	// The oldest endpoint is gone; the last forward is the freshest.
 	ASSERT_FALSE(repeats.Cancel(Endpoint(0), kPort));
@@ -395,11 +428,65 @@ TEST(IPv6Handoff, BoundedEntriesDropTheOldest)
 TEST(IPv6Handoff, ASecondForwardReplacesTheRepeat)
 {
 	IPv6HandoffRepeats repeats;
-	repeats.Start(Global(), kPort, 1000, HashOf(0xA5));
-	repeats.Start(Global(), kPort, 1500, HashOf(0xB6), HashOf(0x5A));
+	repeats.Start(Global(), kPort, 1000, HashOf(0xA5), RequesterIPv4(192, 0, 2, 1));
+	repeats.Start(Global(), kPort, 1500, HashOf(0xB6), RequesterIPv4(192, 0, 2, 1), HashOf(0x5A));
 	ASSERT_TRUE(repeats.Size() == 1);
 	const std::vector<IPv6HandoffDue> due = repeats.TakeDue(1500);
 	ASSERT_TRUE(due.size() == 1);
 	ASSERT_TRUE(due[0].cryptHash == HashOf(0x5A));
 	ASSERT_TRUE(repeats.NextDueAt() == 3500);
+}
+
+TEST(IPv6Handoff, OneRepeatPerPrefix64)
+{
+	IPv6HandoffRepeats repeats;
+	repeats.Start(Global(), kPort, 1000, HashOf(0xA5), RequesterIPv4(192, 0, 2, 1));
+	// A second port in the same /64 replaces the first: one target per /64.
+	repeats.Start(SamePrefix(), 4673, 1500, HashOf(0xB6), RequesterIPv4(192, 0, 2, 1));
+	ASSERT_TRUE(repeats.Size() == 1);
+	const std::vector<IPv6HandoffDue> due = repeats.TakeDue(1500);
+	ASSERT_TRUE(due.size() == 1);
+	ASSERT_TRUE(due[0].address == SamePrefix());
+	// A second /64 is another host: both remain.
+	repeats.Start(OtherPrefix(), kPort, 2000, HashOf(0xC7), RequesterIPv4(192, 0, 2, 2));
+	ASSERT_TRUE(repeats.Size() == 2);
+}
+
+// The IPv6 punch bursts keep the path that started them, so a server login clears the server-path
+// ones and leaves a Kad rendezvous' running; the Kad path keeps one burst per /64, as the handoff
+// repeats do, and the server path one per endpoint, as a 0x61 asks for.
+TEST(IPv6Handoff, AServerLoginClearsOnlyServerPathBursts)
+{
+	IPv6PunchBursts bursts;
+	bursts.Start(Global(), kPort, 1000, HashOf(0x5A), RendezvousPath::ServerPunch);
+	bursts.Start(OtherPrefix(), kPort, 1000, HashOf(0x5A), RendezvousPath::KadBuddy);
+	bursts.ClearServerPaths();
+	// The login drops the server-path burst; the Kad-path one keeps punching.
+	ASSERT_TRUE(bursts.Size() == 1);
+	const std::vector<IPv6PunchDue> due = bursts.TakeDue(1100);
+	ASSERT_TRUE(due.size() == 1);
+	ASSERT_TRUE(due[0].address == OtherPrefix());
+	ASSERT_TRUE(due[0].port == kPort);
+}
+
+TEST(IPv6Handoff, KadPathBurstsKeepOnePerPrefix64)
+{
+	IPv6PunchBursts bursts;
+	bursts.Start(Global(), kPort, 1000, HashOf(0x5A), RendezvousPath::KadBuddy);
+	// A second port in the same /64 replaces the first: one Kad entry per /64.
+	bursts.Start(SamePrefix(), 4673, 1000, HashOf(0x5A), RendezvousPath::KadBuddy);
+	ASSERT_TRUE(bursts.Size() == 1);
+	// A second /64 is another host: both remain.
+	bursts.Start(OtherPrefix(), kPort, 1000, HashOf(0x5A), RendezvousPath::KadBuddy);
+	ASSERT_TRUE(bursts.Size() == 2);
+}
+
+TEST(IPv6Handoff, ServerPathBurstsKeepPerEndpointBehavior)
+{
+	IPv6PunchBursts bursts;
+	bursts.Start(Global(), kPort, 1000, HashOf(0x5A), RendezvousPath::ServerPunch);
+	// The 0x61 path keeps one burst per endpoint: a second server-path burst in the same /64
+	// does not replace the first.
+	bursts.Start(SamePrefix(), 4673, 1000, HashOf(0x5A), RendezvousPath::ServerPunch);
+	ASSERT_TRUE(bursts.Size() == 2);
 }

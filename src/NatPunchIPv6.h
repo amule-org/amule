@@ -301,6 +301,17 @@ inline bool AdmitsRendezvousPeer(
 	return plain.IsIPv6() && !filtered() && !banned();
 }
 
+//! Whether two addresses lie in the same /64, native IPv6 only: one target per /64 in the
+//! Kad-path registries, so a second forward in one /64 replaces the old entry instead of the
+//! registry collecting the repeats of many forwards.
+inline bool SharesIPv6Prefix64(const CNetworkAddress &a, const CNetworkAddress &b)
+{
+	const auto nativeIPv6 = [](const CNetworkAddress &address) {
+		return address.IsIPv6() && !address.IsIPv4Mapped();
+	};
+	return nativeIPv6(a) && nativeIPv6(b) && a.TruncatedToPrefix(64) == b.TruncatedToPrefix(64);
+}
+
 //! One punch a burst owes.
 struct IPv6PunchDue
 {
@@ -312,26 +323,40 @@ struct IPv6PunchDue
 
 //! The bursts owed to IPv6 endpoints: one punch every kSteadyPunchIntervalMs for
 //! kSteadyPunchWindowMs, as the IPv4 steady punches go. One burst per address and port, replaced by
-//! a second 0x61 for it. When kMaxIPv6Bursts are owed, the oldest is dropped for a new endpoint:
-//! the last 0x61 is the freshest.
+//! a second 0x61 for it; on the Kad path, one per /64, replaced by a second forward in it. When
+//! kMaxIPv6Bursts are owed, the oldest is dropped for a new endpoint: the last 0x61 is the freshest.
 class IPv6PunchBursts
 {
 public:
 	static constexpr std::size_t kMaxIPv6Bursts = 8;
 	static constexpr std::size_t kPunchesPerBurst = kSteadyPunchWindowMs / kSteadyPunchIntervalMs;
 
-	//! The first punch is due at @a now.
+	//! The first punch is due at @a now. @a path is the rendezvous path that started the burst, so
+	//! a server login clears the server-path ones and leaves a Kad rendezvous' running.
 	void Start(const CNetworkAddress &address,
 		std::uint16_t port,
 		std::uint64_t now,
-		const std::optional<Hash> &cryptHash = std::nullopt)
+		const std::optional<Hash> &cryptHash = std::nullopt,
+		RendezvousPath path = RendezvousPath::ServerPunch)
 	{
 		Evict(now);
 		Cancel(address, port);
+		if (!IsServerPath(path)) {
+			// One Kad entry per /64, as IPv6HandoffRepeats keeps: a second forward in the same
+			// /64 replaces the old burst. The server path keeps the per-endpoint behavior a 0x61
+			// asks for.
+			m_entries.erase(std::remove_if(m_entries.begin(),
+						m_entries.end(),
+						[&address](const Entry &entry) {
+							return !IsServerPath(entry.path) &&
+							       SharesIPv6Prefix64(entry.address, address);
+						}),
+				m_entries.end());
+		}
 		if (m_entries.size() >= kMaxIPv6Bursts) {
 			m_entries.erase(m_entries.begin());
 		}
-		m_entries.push_back({ address, port, cryptHash, now, kPunchesPerBurst, now });
+		m_entries.push_back({ address, port, path, cryptHash, now, kPunchesPerBurst, now });
 	}
 	//! The punches due at @a now, one per burst however late the call; a burst that sent its last
 	//! punch is gone.
@@ -368,6 +393,14 @@ public:
 		return had;
 	}
 	void Clear() { m_entries.clear(); }
+	// A server login ends its own paths' bursts; a Kad rendezvous' keep running.
+	void ClearServerPaths()
+	{
+		m_entries.erase(std::remove_if(m_entries.begin(),
+					m_entries.end(),
+					[](const Entry &entry) { return IsServerPath(entry.path); }),
+			m_entries.end());
+	}
 	std::size_t Size() const { return m_entries.size(); }
 	//! When the next punch is owed, UINT64_MAX when none is.
 	std::uint64_t NextDueAt() const
@@ -384,6 +417,7 @@ private:
 	{
 		CNetworkAddress address;
 		std::uint16_t port;
+		RendezvousPath path;
 		std::optional<Hash> cryptHash;
 		std::uint64_t started;
 		std::size_t remaining;
@@ -417,29 +451,39 @@ struct IPv6HandoffDue
 //! The 0x11 (OP_NATT_FRAME_IPV6HANDOFF) repeats owed to IPv6 endpoints: one every
 //! kHandoffIntervalMs until the requester's QUIC link comes up or the punch window ends, as an
 //! eMuleQt target sends them to a requester whose forwarded 0xA0 carried its IPv6 endpoint. One
-//! repeat per address and port, replaced by a second forwarded rendezvous for it. When
-//! kMaxIPv6Handoffs are owed, the oldest is dropped for a new endpoint: the last 0xA0 is the
-//! freshest. A repeat nobody called for in as long as an expected endpoint lasts is stale, as the
-//! punch bursts are: the punch window it rides has ended.
+//! repeat per address and port, replaced by a second forwarded rendezvous for it or for another
+//! endpoint in its /64. When kMaxIPv6Handoffs are owed, the oldest is dropped for a new endpoint:
+//! the last 0xA0 is the freshest. A repeat nobody called for in as long as an expected endpoint
+//! lasts is stale, as the punch bursts are: the punch window it rides has ended.
 class IPv6HandoffRepeats
 {
 public:
 	static constexpr std::size_t kMaxIPv6Handoffs = 8;
 	static constexpr std::uint64_t kHandoffIntervalMs = 2000;
 
-	//! The first handoff is due at @a now.
+	//! The first handoff is due at @a now. @a requesterIPv4 is the network order the buddy saw the
+	//! requester at, so its own IPv4 hello stops the repeats too.
 	void Start(const CNetworkAddress &address,
 		std::uint16_t port,
 		std::uint64_t now,
 		const Hash &userHash,
+		const IPv4 &requesterIPv4,
 		const std::optional<Hash> &cryptHash = std::nullopt)
 	{
 		Evict(now);
 		Cancel(address, port);
+		// One entry per /64, as the Kad-path punch bursts keep: a second forward in the same /64
+		// replaces the old entry, as a second forward for the same endpoint does.
+		m_entries.erase(std::remove_if(m_entries.begin(),
+					m_entries.end(),
+					[&address](const Entry &entry) {
+						return SharesIPv6Prefix64(entry.address, address);
+					}),
+			m_entries.end());
 		if (m_entries.size() >= kMaxIPv6Handoffs) {
 			m_entries.erase(m_entries.begin());
 		}
-		m_entries.push_back({ address, port, userHash, cryptHash, now, now });
+		m_entries.push_back({ address, port, userHash, requesterIPv4, cryptHash, now, now });
 	}
 	//! The handoffs due at @a now, one per endpoint however late the call.
 	std::vector<IPv6HandoffDue> TakeDue(std::uint64_t now)
@@ -470,24 +514,26 @@ public:
 		m_entries.erase(end, m_entries.end());
 		return had;
 	}
-	//! Every repeat owed to an endpoint vouched for @a peerHash, on the host @a streamPeer, stops:
-	//! a verified hello from that host is the QUIC link the handoffs waited for. The hello names
-	//! its own hash, so keying by the hash alone would let any peer claiming a vouched requester's
-	//! hash stop that requester's handoffs. A native IPv6 stream is QUIC, our uTP being IPv4 only;
-	//! an IPv4 one, or one from another host, is another peer and cancels nothing. True when at
-	//! least one repeat went.
-	bool CancelPeer(const Hash &peerHash, const CNetworkAddress &streamPeer)
+	//! Every repeat owed to an endpoint vouched for @a peerHash stops when a verified hello arrives
+	//! from the requester's own IPv4 (@a requesterIPv4, the address the buddy saw) or from the
+	//! vouched endpoint's own host (@a streamPeer): the hello is the link the handoffs waited for.
+	//! The hello names its own hash, so keying by the hash alone would let any peer claiming a
+	//! vouched requester's hash stop that requester's handoffs. A native IPv6 stream is QUIC, our
+	//! uTP being IPv4 only; an IPv4 one from another address, or one from another host, is another
+	//! peer and cancels nothing. True when at least one repeat went.
+	bool CancelPeer(const Hash &peerHash, const IPv4 &requesterIPv4, const CNetworkAddress &streamPeer)
 	{
 		const auto matches = [&](const Entry &entry) {
 			return entry.userHash == peerHash &&
-			       PeerAddressing::IsSameHostAddress(entry.address, streamPeer, entry.address);
+			       (entry.requesterIPv4 == requesterIPv4 ||
+				       PeerAddressing::IsSameHostAddress(
+					       entry.address, streamPeer, entry.address));
 		};
 		const auto end = std::remove_if(m_entries.begin(), m_entries.end(), matches);
 		const bool had = end != m_entries.end();
 		m_entries.erase(end, m_entries.end());
 		return had;
 	}
-	void Clear() { m_entries.clear(); }
 	std::size_t Size() const { return m_entries.size(); }
 	//! When the next handoff is owed, UINT64_MAX when none is.
 	std::uint64_t NextDueAt() const
@@ -505,6 +551,8 @@ private:
 		CNetworkAddress address;
 		std::uint16_t port;
 		Hash userHash;
+		//! The requester's IPv4 the buddy saw, network order: its own hello stops the repeats.
+		IPv4 requesterIPv4;
 		std::optional<Hash> cryptHash;
 		std::uint64_t started;
 		std::uint64_t next;
