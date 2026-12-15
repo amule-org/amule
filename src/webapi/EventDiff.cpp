@@ -290,12 +290,11 @@ std::string ToJson(const FriendSnapshot &f)
 	return o.str();
 }
 
-std::string ToJson(const ClientSnapshot &c)
+// The fields that say who a client is, written the same way for a client row and for
+// `client_upload_ended`, so the two cannot drift apart.
+void WriteClientIdentity(std::ostream &o, const ClientSnapshot &c)
 {
-	std::ostringstream o;
-	o.imbue(std::locale::classic());
-	o << "{"
-	  << "\"ecid\":" << c.ecid << ",\"name\":" << JsonStrOrNull(!c.client_name.empty(), c.client_name)
+	o << "\"ecid\":" << c.ecid << ",\"name\":" << JsonStrOrNull(!c.client_name.empty(), c.client_name)
 	  << ",\"user_hash\":\"" << EscJson(c.user_hash)
 	  << "\""
 	  // The port is nulled with the address, of either family, matching WriteClientBaseFields.
@@ -306,8 +305,16 @@ std::string ToJson(const ClientSnapshot &c)
 	  // null, not "", when the lookup has not resolved.
 	  << JsonStrOrNull(!c.country_code.empty(), c.country_code)
 	  << ",\"software\":" << JsonStrOrNull(!c.software.empty(), c.software)
-	  << ",\"software_version\":" << JsonStrOrNull(!c.software_version.empty(), c.software_version)
-	  << ",\"reported_os\":"
+	  << ",\"software_version\":" << JsonStrOrNull(!c.software_version.empty(), c.software_version);
+}
+
+std::string ToJson(const ClientSnapshot &c)
+{
+	std::ostringstream o;
+	o.imbue(std::locale::classic());
+	o << "{";
+	WriteClientIdentity(o, c);
+	o << ",\"reported_os\":"
 	  << JsonStrOrNull(!c.reported_os.empty(), c.reported_os)
 	  // The three *_state values are enum labels, not free text: the daemon always
 	  // answers, and an unrecognised answer is the "unknown" member.
@@ -374,15 +381,9 @@ std::string UploadEndedJson(const ClientSnapshot &c,
 {
 	std::ostringstream o;
 	o.imbue(std::locale::classic());
-	o << "{\"ecid\":" << c.ecid << ",\"name\":" << JsonStrOrNull(!c.client_name.empty(), c.client_name)
-	  << ",\"user_hash\":\"" << EscJson(c.user_hash) << "\""
-	  << ",\"ip\":" << JsonStrOrNull(!c.ip.empty(), c.ip)
-	  << ",\"ipv6\":" << JsonStrOrNull(!c.ipv6.empty(), c.ipv6)
-	  << ",\"port\":" << (c.HasAddress() ? std::to_string(c.port) : std::string("null"))
-	  << ",\"country_code\":" << JsonStrOrNull(!c.country_code.empty(), c.country_code)
-	  << ",\"software\":" << JsonStrOrNull(!c.software.empty(), c.software)
-	  << ",\"software_version\":" << JsonStrOrNull(!c.software_version.empty(), c.software_version)
-	  << ",\"upload_file_hash\":" << JsonStrOrNull(!c.upload_file_hash.empty(), c.upload_file_hash)
+	o << "{";
+	WriteClientIdentity(o, c);
+	o << ",\"upload_file_hash\":" << JsonStrOrNull(!c.upload_file_hash.empty(), c.upload_file_hash)
 	  << ",\"upload_file_name\":" << JsonStrOrNull(!c.upload_file_name.empty(), c.upload_file_name)
 	  << ",\"uploaded_bytes_session\":" << uploaded_bytes_session
 	  << ",\"started_at\":" << static_cast<long long>(started_at)
