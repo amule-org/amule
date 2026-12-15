@@ -1133,5 +1133,6 @@
   "prefs_opt_log_level_info": "Info",
   "prefs_opt_log_level_warn": "Waarschuwing",
   "prefs_opt_log_level_error": "Fout",
-  "prefs_field_advanced_log_level": "Logniveau"
+  "prefs_field_advanced_log_level": "Logniveau",
+  "common_err_already_shared": "Dit bestand is al gedeeld."
 }
