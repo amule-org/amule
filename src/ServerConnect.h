@@ -46,9 +46,6 @@
 #if defined(ENABLE_IPV6) || defined(ENABLE_NAT_TRAVERSAL)
 #include <optional> // Needed for std::optional
 #endif
-#ifdef ENABLE_NAT_TRAVERSAL
-#include <ctime> // Needed for the time_t of the IPv6 status reask member
-#endif
 
 class CServerList;
 class CServerSocket;
@@ -284,10 +281,10 @@ private:
 	//! ResetLowIdHolePunchState() (every login) and by Disconnect().
 	std::optional<uint64> m_lastIPv4ProofKeepaliveMs;
 	bool m_ipv6KeepalivePending = false;
-	//! When the IPv6 status reask for the /64 key last went out, in seconds, 0 when none this
-	//! login: ResetLowIdHolePunchState() resets it, so the first keepalive after a login asks at
-	//! once, and UDPSERVSTATMINREASKTIME paces the asks between them.
-	time_t m_lastIPv6StatusReaskTime = 0;
+	//! When the IPv6 status reask for the /64 key last went out (GetTickCount64()), empty when
+	//! none this login: ResetLowIdHolePunchState() resets it, so the first keepalive after a login
+	//! asks at once, and UDPSERVSTATMINREASKTIME paces the asks between them.
+	std::optional<uint64> m_lastIPv6StatusReaskMs;
 	void TrySendPendingIPv6Keepalive(uint64 now);
 	NatServerHolePunch::KeepaliveFacts CurrentKeepaliveFacts(const CServer &server);
 	bool m_holePunchKeepaliveAwaitsServerKey = false;

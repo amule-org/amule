@@ -42,9 +42,12 @@ one NAT-T frame over IPv6: the `0x11` handoff to the IPv6 endpoint a forwarded K
 named, repeating every 2 s until the requester's QUIC link comes up or the punch window ends,
 never dialing it ([NAT_T_Protocol.md](NAT_T_Protocol.md)). It never reads a `0x11`. Every other
 NAT-T frame stays on IPv4. The server UDP socket stays on IPv4, with one exception: it is bound
-dual-stack, and once per ping round to the connected server,
-in the obfuscated branch and in the plain one, it also sends one plain status request (`0x96`) to
-the IPv6 the server announced (`ST_IPV6`) at its UDP port (TCP port + 4). Only that server's `0x97`
+dual-stack, and once per ping round to the connected server, in the obfuscated branch and in the
+plain one, it also sends one plain status request (`0x96`) to the IPv6 the server announced
+(`ST_IPV6`) at its UDP port (TCP port + 4). Under "require obfuscation", while an obfuscated
+keepalive over IPv6 waits for the /64 key or the port (below), the same request also goes at once
+after a login and then at most every 20 min. It leaves from the source NAT-T datagrams use
+(`NatTSourceIPv6()`: our advertised IPv6, else the local one aMule chose). Only that server's `0x97`
 answer, from that address and port, is taken. It writes users, files, ping, maximum users, soft and
 hard file limits and LowID users, and, apart from the IPv4 fields, the /64 key and the UDP
 obfuscation port; it does not write the IPv4 UDP key, flags, IPv4 obfuscation ports, failure counter

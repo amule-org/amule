@@ -974,7 +974,7 @@ void CServerConnect::ResetLowIdHolePunchState()
 	m_holePunchKeepaliveBurst = NatServerHolePunch::KeepaliveBurst();
 	m_lastIPv4ProofKeepaliveMs.reset();
 	m_ipv6KeepalivePending = false;
-	m_lastIPv6StatusReaskTime = 0;
+	m_lastIPv6StatusReaskMs.reset();
 	m_natCallbackRequestPacer = NatCallback::MakeNatCallbackRequestPacer();
 	m_holePunchKeepaliveAwaitsServerKey = false;
 	m_nextAwaitedServerKeyCheck = 0;
@@ -1220,11 +1220,11 @@ void CServerConnect::TrySendPendingIPv6Keepalive(uint64 now)
 void CServerConnect::TryReaskIPv6ServerStatus(
 	const NatServerHolePunch::IPv6KeepaliveFacts &facts, const CServer &server)
 {
-	const time_t now = time(nullptr);
-	if (!NatServerHolePunch::ShouldReaskIPv6ServerStatus(facts, m_lastIPv6StatusReaskTime, now)) {
+	const uint64 now = ::GetTickCount64();
+	if (!NatServerHolePunch::ShouldReaskIPv6ServerStatus(facts, m_lastIPv6StatusReaskMs, now)) {
 		return;
 	}
-	m_lastIPv6StatusReaskTime = now;
+	m_lastIPv6StatusReaskMs = now;
 	// The same challenge shape as the status ping rounds: the 0x55AA bytes make the server answer
 	// in the extended form, and the answer carries the /64 key and port this waits for.
 	PingServerOverIPv6(&server, 0x55AA0000 + GetRandomUint16());

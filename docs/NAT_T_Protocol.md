@@ -657,8 +657,12 @@ dropped:
   nothing. That key is aMule's own and stays apart from the IPv4 server key: the `0x97` answer gives
   it, the port and the /64 of the source our IPv6 datagrams pin to at arrival to
   `CServer::SetServerKeyUDP64()`, and `CServer::GetServerKeyUDP64()` returns it only while that /64
-  is still the current one, so a changed /64 drops it and the obfuscated `0x9F` stops until the next
-  answer brings it back. It is never written to a server.met and never expires on its own;
+  is still the current one, so a changed /64 drops it. While the obfuscated `0x9F` is due but for
+  the key or the port, aMule asks the server for its IPv6 status
+  (`NatServerHolePunch::ShouldReaskIPv6ServerStatus()`): at once after a login, then at most once
+  per `UDPSERVSTATMINREASKTIME` (20 min). That request leaves from the source the `0x9F` leaves
+  from, so the answer's key is keyed to its /64. The key is never written to a server.met and never
+  expires on its own;
 - sending `0x60`: where a LowID-to-LowID contact is declined in `TryToContact()`, next to
   `TrySendNatCallbackRequest()`, `CUpDownClient::TrySendLowIdHolePunchRequest()` sends
   `<target_id 4><our_udp_port 2>` over the server TCP link

@@ -42,7 +42,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <ctime>
 #include <deque>
 #include <optional>
 #include <utility>
@@ -347,15 +346,17 @@ inline bool ShouldSendObfuscatedIPv6Keepalive(const IPv6KeepaliveFacts &facts)
 // Whether to ask the connected server for its IPv6 status now, to recover the /64 key and the UDP
 // obfuscation port the obfuscated 0x9F waits for: the keepalive is due but for them, one of them is
 // missing, and the last ask is at least UDPSERVSTATMINREASKTIME ago, pacing the asks as the IPv4
-// key recovery paces its premature pings (ServerKeyRecovery.h). @a lastAskedTime is when the last
-// ask went, in seconds, 0 when none was; a login resets it, so the first keepalive after a login
-// asks at once, which also covers the start.
+// key recovery paces its premature pings (ServerKeyRecovery.h). @a lastAskedMs is when the last
+// ask went, on the monotonic clock (GetTickCount64()), so a wall clock set back does not stop the
+// asks; empty when none went this login, so the first keepalive after a login asks at once, which
+// also covers the start.
 inline bool ShouldReaskIPv6ServerStatus(
-	const IPv6KeepaliveFacts &facts, std::time_t lastAskedTime, std::time_t now)
+	const IPv6KeepaliveFacts &facts, const std::optional<std::uint64_t> &lastAskedMs, std::uint64_t nowMs)
 {
+	constexpr std::uint64_t kReaskMs = static_cast<std::uint64_t>(UDPSERVSTATMINREASKTIME) * 1000;
 	return ObfuscatedIPv6KeepaliveExceptKeyAndPort(facts) &&
 	       (facts.serverKeyUDP64 == 0 || facts.obfuscationPortUDP64 == 0) &&
-	       (lastAskedTime == 0 || now >= lastAskedTime + UDPSERVSTATMINREASKTIME);
+	       (!lastAskedMs || nowMs >= *lastAskedMs + kReaskMs);
 }
 
 // ed2k-server keeps one monotonic counter per user hash for both families and rejects a proof whose

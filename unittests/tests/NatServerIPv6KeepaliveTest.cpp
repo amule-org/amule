@@ -221,49 +221,50 @@ TEST(NatServerIPv6Keepalive, ReaskWhenEitherTheKeyOrThePortIsMissing)
 {
 	IPv6KeepaliveFacts facts = ObfuscatedSendable();
 	facts.serverKeyUDP64 = 0;
-	ASSERT_TRUE(ShouldReaskIPv6ServerStatus(facts, 0, 100'000));
+	ASSERT_TRUE(ShouldReaskIPv6ServerStatus(facts, std::nullopt, 100'000));
 	facts = ObfuscatedSendable();
 	facts.obfuscationPortUDP64 = 0;
-	ASSERT_TRUE(ShouldReaskIPv6ServerStatus(facts, 0, 100'000));
+	ASSERT_TRUE(ShouldReaskIPv6ServerStatus(facts, std::nullopt, 100'000));
 }
 
 TEST(NatServerIPv6Keepalive, NoReaskWhenTheKeyAndPortArrived)
 {
-	ASSERT_FALSE(ShouldReaskIPv6ServerStatus(ObfuscatedSendable(), 0, 100'000));
+	ASSERT_FALSE(ShouldReaskIPv6ServerStatus(ObfuscatedSendable(), std::nullopt, 100'000));
 }
 
 TEST(NatServerIPv6Keepalive, ReaskFollowsTheObfuscatedKeepaliveConditions)
 {
 	IPv6KeepaliveFacts facts = WaitingForKey();
 	facts.keepaliveProof = false;
-	ASSERT_FALSE(ShouldReaskIPv6ServerStatus(facts, 0, 100'000));
+	ASSERT_FALSE(ShouldReaskIPv6ServerStatus(facts, std::nullopt, 100'000));
 	facts = WaitingForKey();
 	facts.serverNattIPv6Flags = 0x01;
-	ASSERT_FALSE(ShouldReaskIPv6ServerStatus(facts, 0, 100'000));
+	ASSERT_FALSE(ShouldReaskIPv6ServerStatus(facts, std::nullopt, 100'000));
 	facts = WaitingForKey();
 	facts.serverIPv6Filtered = true;
-	ASSERT_FALSE(ShouldReaskIPv6ServerStatus(facts, 0, 100'000));
+	ASSERT_FALSE(ShouldReaskIPv6ServerStatus(facts, std::nullopt, 100'000));
 	facts = WaitingForKey();
 	facts.source = CNetworkAddress::Absent();
-	ASSERT_FALSE(ShouldReaskIPv6ServerStatus(facts, 0, 100'000));
+	ASSERT_FALSE(ShouldReaskIPv6ServerStatus(facts, std::nullopt, 100'000));
 	facts = WaitingForKey();
 	facts.obfuscationRequired = false;
-	ASSERT_FALSE(ShouldReaskIPv6ServerStatus(facts, 0, 100'000));
+	ASSERT_FALSE(ShouldReaskIPv6ServerStatus(facts, std::nullopt, 100'000));
 	facts = WaitingForKey();
 	facts.keepalive.weAreLowId = false;
-	ASSERT_FALSE(ShouldReaskIPv6ServerStatus(facts, 0, 100'000));
+	ASSERT_FALSE(ShouldReaskIPv6ServerStatus(facts, std::nullopt, 100'000));
 }
 
 // At most one ask per UDPSERVSTATMINREASKTIME, as the IPv4 key recovery paces its premature pings;
-// a login resets the clock, so the first ask after one goes at once (lastAskedTime 0).
+// a login resets the clock, so the first ask after one goes at once (no last ask).
 TEST(NatServerIPv6Keepalive, ReaskWaitsTheMinimumReaskTimeAfterTheLastAsk)
 {
-	const std::time_t lastAsked = 100'000;
+	const std::uint64_t lastAsked = 100'000;
+	const std::uint64_t reaskMs = static_cast<std::uint64_t>(UDPSERVSTATMINREASKTIME) * 1000;
 	const IPv6KeepaliveFacts facts = WaitingForKey();
-	ASSERT_TRUE(ShouldReaskIPv6ServerStatus(facts, 0, lastAsked));
-	ASSERT_FALSE(ShouldReaskIPv6ServerStatus(facts, lastAsked, lastAsked + UDPSERVSTATMINREASKTIME - 1));
-	ASSERT_TRUE(ShouldReaskIPv6ServerStatus(facts, lastAsked, lastAsked + UDPSERVSTATMINREASKTIME));
-	ASSERT_TRUE(ShouldReaskIPv6ServerStatus(facts, lastAsked, lastAsked + UDPSERVSTATMINREASKTIME + 60));
+	ASSERT_TRUE(ShouldReaskIPv6ServerStatus(facts, std::nullopt, lastAsked));
+	ASSERT_FALSE(ShouldReaskIPv6ServerStatus(facts, lastAsked, lastAsked + reaskMs - 1));
+	ASSERT_TRUE(ShouldReaskIPv6ServerStatus(facts, lastAsked, lastAsked + reaskMs));
+	ASSERT_TRUE(ShouldReaskIPv6ServerStatus(facts, lastAsked, lastAsked + reaskMs + 60'000));
 }
 
 namespace
