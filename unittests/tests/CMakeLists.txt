@@ -670,7 +670,7 @@ add_test (NAME EncryptionRequirementTest COMMAND EncryptionRequirementTest)
 
 # Pure experimental wire codecs, exercised even when application support is OFF.
 add_executable (NatServerHolePunchTest NatServerHolePunchTest.cpp ${CMAKE_SOURCE_DIR}/src/NetworkAddress.cpp)
-target_include_directories (NatServerHolePunchTest PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_BINARY_DIR})
+target_include_directories (NatServerHolePunchTest PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/include ${CMAKE_BINARY_DIR})
 target_compile_features (NatServerHolePunchTest PRIVATE cxx_std_17)
 target_compile_definitions (NatServerHolePunchTest PRIVATE ENABLE_NAT_TRAVERSAL)
 target_link_libraries (NatServerHolePunchTest muleunit mulecommon ${Boost_LIBRARIES})

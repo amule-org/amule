@@ -204,6 +204,70 @@ TEST(NatServerIPv6Keepalive, TheTwoRoutesNeverAllowASendTogether)
 
 namespace
 {
+// The obfuscated 0x9F due but for both the /64 key and the UDP obfuscation port.
+IPv6KeepaliveFacts WaitingForKey()
+{
+	IPv6KeepaliveFacts facts = ObfuscatedSendable();
+	facts.serverKeyUDP64 = 0;
+	facts.obfuscationPortUDP64 = 0;
+	return facts;
+}
+} // namespace
+
+// The /64 key recovery: the obfuscated keepalive waits for the key or the port of the IPv6 status
+// answer, so aMule asks the connected server for its status instead of waiting the 4.5 h of the
+// regular ping round.
+TEST(NatServerIPv6Keepalive, ReaskWhenEitherTheKeyOrThePortIsMissing)
+{
+	IPv6KeepaliveFacts facts = ObfuscatedSendable();
+	facts.serverKeyUDP64 = 0;
+	ASSERT_TRUE(ShouldReaskIPv6ServerStatus(facts, 0, 100'000));
+	facts = ObfuscatedSendable();
+	facts.obfuscationPortUDP64 = 0;
+	ASSERT_TRUE(ShouldReaskIPv6ServerStatus(facts, 0, 100'000));
+}
+
+TEST(NatServerIPv6Keepalive, NoReaskWhenTheKeyAndPortArrived)
+{
+	ASSERT_FALSE(ShouldReaskIPv6ServerStatus(ObfuscatedSendable(), 0, 100'000));
+}
+
+TEST(NatServerIPv6Keepalive, ReaskFollowsTheObfuscatedKeepaliveConditions)
+{
+	IPv6KeepaliveFacts facts = WaitingForKey();
+	facts.keepaliveProof = false;
+	ASSERT_FALSE(ShouldReaskIPv6ServerStatus(facts, 0, 100'000));
+	facts = WaitingForKey();
+	facts.serverNattIPv6Flags = 0x01;
+	ASSERT_FALSE(ShouldReaskIPv6ServerStatus(facts, 0, 100'000));
+	facts = WaitingForKey();
+	facts.serverIPv6Filtered = true;
+	ASSERT_FALSE(ShouldReaskIPv6ServerStatus(facts, 0, 100'000));
+	facts = WaitingForKey();
+	facts.source = CNetworkAddress::Absent();
+	ASSERT_FALSE(ShouldReaskIPv6ServerStatus(facts, 0, 100'000));
+	facts = WaitingForKey();
+	facts.obfuscationRequired = false;
+	ASSERT_FALSE(ShouldReaskIPv6ServerStatus(facts, 0, 100'000));
+	facts = WaitingForKey();
+	facts.keepalive.weAreLowId = false;
+	ASSERT_FALSE(ShouldReaskIPv6ServerStatus(facts, 0, 100'000));
+}
+
+// At most one ask per UDPSERVSTATMINREASKTIME, as the IPv4 key recovery paces its premature pings;
+// a login resets the clock, so the first ask after one goes at once (lastAskedTime 0).
+TEST(NatServerIPv6Keepalive, ReaskWaitsTheMinimumReaskTimeAfterTheLastAsk)
+{
+	const std::time_t lastAsked = 100'000;
+	const IPv6KeepaliveFacts facts = WaitingForKey();
+	ASSERT_TRUE(ShouldReaskIPv6ServerStatus(facts, 0, lastAsked));
+	ASSERT_FALSE(ShouldReaskIPv6ServerStatus(facts, lastAsked, lastAsked + UDPSERVSTATMINREASKTIME - 1));
+	ASSERT_TRUE(ShouldReaskIPv6ServerStatus(facts, lastAsked, lastAsked + UDPSERVSTATMINREASKTIME));
+	ASSERT_TRUE(ShouldReaskIPv6ServerStatus(facts, lastAsked, lastAsked + UDPSERVSTATMINREASKTIME + 60));
+}
+
+namespace
+{
 // A pending IPv6 0x9F whose last IPv4 one went out 5 s ago, with nothing else scheduled.
 IPv6KeepaliveTimingFacts DueToSend()
 {

@@ -36,11 +36,13 @@
 #include "include/protocol/Protocols.h"
 #include "include/protocol/ed2k/Client2Server/TCP.h" // Needed for SRV_TCPFLG_LOWID_HOLEPUNCH
 #include "include/protocol/ed2k/Client2Server/UDP.h" // Needed for SRV_UDPFLG_FOREIGN_NAT_CALLBACK
+#include "include/protocol/ed2k/Constants.h"         // Needed for UDPSERVSTATMINREASKTIME
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <ctime>
 #include <deque>
 #include <optional>
 #include <utility>
@@ -319,6 +321,17 @@ inline bool ShouldSendIPv6Keepalive(const IPv6KeepaliveFacts &facts)
 	       PeerAddressing::CanKeyEd2kUdpOnIPv6(facts.source) && !facts.obfuscationRequired;
 }
 
+// Every condition of the obfuscated 0x9F that does not read the /64 key and the UDP obfuscation
+// port: shared by ShouldSendObfuscatedIPv6Keepalive() and ShouldReaskIPv6ServerStatus(), so the two
+// cannot disagree about when the keepalive is due.
+inline bool ObfuscatedIPv6KeepaliveExceptKeyAndPort(const IPv6KeepaliveFacts &facts)
+{
+	return ShouldSendKeepalive(facts.keepalive) && facts.keepaliveProof &&
+	       ServerNatTIPv6::ObfuscatedOverIPv6(facts.serverNattIPv6Flags) &&
+	       PeerAddressing::CanKeyEd2kUdpOnIPv6(facts.serverIPv6) && !facts.serverIPv6Filtered &&
+	       PeerAddressing::CanKeyEd2kUdpOnIPv6(facts.source) && facts.obfuscationRequired;
+}
+
 // Whether the obfuscated IPv6 0x9F goes: the plain one's conditions, plus bit 0x02 of ST_NATT_IPV6,
 // the /64 key while our /64 still matches, and the UDP obfuscation port the IPv6 status answer
 // carried, which is where it goes -- never the server's TCP port + 4. It also requires "require
@@ -327,11 +340,22 @@ inline bool ShouldSendIPv6Keepalive(const IPv6KeepaliveFacts &facts)
 // at all, exactly as it did before this existed.
 inline bool ShouldSendObfuscatedIPv6Keepalive(const IPv6KeepaliveFacts &facts)
 {
-	return ShouldSendKeepalive(facts.keepalive) && facts.keepaliveProof &&
-	       ServerNatTIPv6::ObfuscatedOverIPv6(facts.serverNattIPv6Flags) &&
-	       PeerAddressing::CanKeyEd2kUdpOnIPv6(facts.serverIPv6) && !facts.serverIPv6Filtered &&
-	       PeerAddressing::CanKeyEd2kUdpOnIPv6(facts.source) && facts.obfuscationRequired &&
-	       facts.serverKeyUDP64 != 0 && facts.obfuscationPortUDP64 != 0;
+	return ObfuscatedIPv6KeepaliveExceptKeyAndPort(facts) && facts.serverKeyUDP64 != 0 &&
+	       facts.obfuscationPortUDP64 != 0;
+}
+
+// Whether to ask the connected server for its IPv6 status now, to recover the /64 key and the UDP
+// obfuscation port the obfuscated 0x9F waits for: the keepalive is due but for them, one of them is
+// missing, and the last ask is at least UDPSERVSTATMINREASKTIME ago, pacing the asks as the IPv4
+// key recovery paces its premature pings (ServerKeyRecovery.h). @a lastAskedTime is when the last
+// ask went, in seconds, 0 when none was; a login resets it, so the first keepalive after a login
+// asks at once, which also covers the start.
+inline bool ShouldReaskIPv6ServerStatus(
+	const IPv6KeepaliveFacts &facts, std::time_t lastAskedTime, std::time_t now)
+{
+	return ObfuscatedIPv6KeepaliveExceptKeyAndPort(facts) &&
+	       (facts.serverKeyUDP64 == 0 || facts.obfuscationPortUDP64 == 0) &&
+	       (lastAskedTime == 0 || now >= lastAskedTime + UDPSERVSTATMINREASKTIME);
 }
 
 // ed2k-server keeps one monotonic counter per user hash for both families and rejects a proof whose

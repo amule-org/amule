@@ -56,7 +56,7 @@
 #include "ServerIPv6Update.h" // Needed for DecideServerIPv6Update
 #include "ServerUDPIPv6.h"    // Needed for ShouldPingServerOverIPv6
 #include "LibSocket.h"        // Needed for GetSocketAdvertisedIPv6
-#include "PeerAddressing.h"   // Needed for OwnIPv6ForDatagram
+#include "PeerAddressing.h"   // Needed for NatTSourceIPv6
 #endif
 #ifdef ENABLE_NAT_TRAVERSAL
 #include "NatServerHolePunch.h"              // Needed for BuildUdpPortsLoginValue, ShouldSendKeepalive
@@ -69,8 +69,9 @@
 #include <protocol/ed2k/Client2Client/UDP.h> // Needed for OP_HOLEPUNCH
 #endif
 #ifdef AMULE_NAT_IPV6_PUNCH
-#include "LibSocket.h"      // Needed for GetSocketAdvertisedIPv6, GetSocketLocalIPv6
-#include "PeerAddressing.h" // Needed for NatTSourceIPv6
+#include "LibSocket.h"       // Needed for GetSocketAdvertisedIPv6, GetSocketLocalIPv6
+#include "PeerAddressing.h"  // Needed for NatTSourceIPv6
+#include "RandomFunctions.h" // Needed for GetRandomUint16
 #endif
 
 // #define DEBUG_CLIENT_PROTOCOL
@@ -491,8 +492,10 @@ void CServerConnect::PingServerOverIPv6(const CServer *server, uint32 challenge)
 	// as for the NAT-T keepalive.
 	facts.serverIPv6Filtered = canPing && theApp->ipfilter->IsFiltered(serverIPv6, true);
 	facts.socketIPv6Open = serverudpsocket->BoundHost() == "[::]";
-	facts.ownIPv6 =
-		PeerAddressing::OwnIPv6ForDatagram(false, GetSocketAdvertisedIPv6(), GetSocketLocalIPv6());
+	// Pinned to the NAT-T source like the 0x9F the answer feeds, so the answer arrives on the
+	// source the /64 key is stamped with: a firewalled host advertises none, and the chosen local
+	// one is what the obfuscated keepalive leaves from.
+	facts.ownIPv6 = PeerAddressing::NatTSourceIPv6(GetSocketAdvertisedIPv6(), GetSocketLocalIPv6());
 	if (!ServerUDPIPv6::ShouldPingServerOverIPv6(facts)) {
 		// Do not leave an old challenge armed.
 		serverudpsocket->ClearStatusChallengeIPv6();
@@ -971,6 +974,7 @@ void CServerConnect::ResetLowIdHolePunchState()
 	m_holePunchKeepaliveBurst = NatServerHolePunch::KeepaliveBurst();
 	m_lastIPv4ProofKeepaliveMs.reset();
 	m_ipv6KeepalivePending = false;
+	m_lastIPv6StatusReaskTime = 0;
 	m_natCallbackRequestPacer = NatCallback::MakeNatCallbackRequestPacer();
 	m_holePunchKeepaliveAwaitsServerKey = false;
 	m_nextAwaitedServerKeyCheck = 0;
@@ -1126,6 +1130,11 @@ void SendIPv6HolePunchKeepalive(const NatServerHolePunch::KeepaliveFacts &keepal
 	const bool obfuscate = facts.obfuscationRequired;
 	if (!(obfuscate ? NatServerHolePunch::ShouldSendObfuscatedIPv6Keepalive(facts)
 			: NatServerHolePunch::ShouldSendIPv6Keepalive(facts))) {
+		if (obfuscate) {
+			// The keepalive was due but for the /64 key or port: ask the connected server
+			// for its IPv6 status, at most once per UDPSERVSTATMINREASKTIME.
+			theApp->serverconnect->TryReaskIPv6ServerStatus(facts, server);
+		}
 		return;
 	}
 
@@ -1206,6 +1215,21 @@ void CServerConnect::TrySendPendingIPv6Keepalive(uint64 now)
 	(void)now;
 #endif
 }
+
+#ifdef AMULE_NAT_IPV6_PUNCH
+void CServerConnect::TryReaskIPv6ServerStatus(
+	const NatServerHolePunch::IPv6KeepaliveFacts &facts, const CServer &server)
+{
+	const time_t now = time(nullptr);
+	if (!NatServerHolePunch::ShouldReaskIPv6ServerStatus(facts, m_lastIPv6StatusReaskTime, now)) {
+		return;
+	}
+	m_lastIPv6StatusReaskTime = now;
+	// The same challenge shape as the status ping rounds: the 0x55AA bytes make the server answer
+	// in the extended form, and the answer carries the /64 key and port this waits for.
+	PingServerOverIPv6(&server, 0x55AA0000 + GetRandomUint16());
+}
+#endif
 
 void CServerConnect::TrySendLowIdHolePunchKeepalive(bool regular)
 {

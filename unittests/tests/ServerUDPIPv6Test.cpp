@@ -225,6 +225,16 @@ TEST(ServerUDPIPv6, PingNeedsAUsableOwnIPv6)
 	ASSERT_FALSE(ShouldPingServerOverIPv6(facts));
 }
 
+// A firewalled host advertises no IPv6: the request leaves from the chosen local one, pinned as a
+// NAT-T datagram -- the source the obfuscated 0x9F leaves from and the /64 key is stamped with.
+TEST(ServerUDPIPv6, PingGoesFromTheChosenLocalWhenNoneIsAdvertised)
+{
+	PingFacts facts = Pingable();
+	facts.ownIPv6 = PeerAddressing::NatTSourceIPv6(
+		CNetworkAddress::Absent(), CNetworkAddress::FromString("2a00:1450:4001::2"));
+	ASSERT_TRUE(ShouldPingServerOverIPv6(facts));
+}
+
 TEST(ServerUDPIPv6, AcceptsTheConnectedServersStatusReply)
 {
 	ASSERT_TRUE(AcceptsServerStatusReplyOverIPv6(Acceptable()));

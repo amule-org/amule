@@ -423,7 +423,9 @@ bool CServerUDPSocket::SendStatusRequestIPv6(
 	CPacket *packet, const CNetworkAddress &address, uint16 port, uint32 challenge)
 {
 	m_statusChallengeIPv6 = challenge;
-	if (!CMuleUDPSocket::TrySendPacket(packet, address, port, false, nullptr, false, 0)) {
+	// natT: pinned to NatTSourceIPv6(), the source the obfuscated 0x9F leaves from and the /64 key
+	// is stamped with, which ShouldPingServerOverIPv6() gates the request on.
+	if (!CMuleUDPSocket::TrySendPacket(packet, address, port, false, nullptr, false, 0, true)) {
 		m_statusChallengeIPv6 = 0;
 		return false;
 	}

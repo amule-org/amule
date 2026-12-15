@@ -46,9 +46,10 @@ dual-stack, and once per ping round to the connected server,
 in the obfuscated branch and in the plain one, it also sends one plain status request (`0x96`) to
 the IPv6 the server announced (`ST_IPV6`) at its UDP port (TCP port + 4). Only that server's `0x97`
 answer, from that address and port, is taken. It writes users, files, ping, maximum users, soft and
-hard file limits and LowID users; it does not write the UDP key, flags, IPv4 obfuscation ports,
-failure counter or description, which stay with the IPv4 exchange. A receive error without an IPv4 address
-is ignored. Searches, source requests and every other server stay on IPv4. This needs no NAT-T. It
+hard file limits and LowID users, and, apart from the IPv4 fields, the /64 key and the UDP
+obfuscation port; it does not write the IPv4 UDP key, flags, IPv4 obfuscation ports, failure counter
+or description, which stay with the IPv4 exchange. A receive error without an IPv4 address is
+ignored. Searches, source requests and every other server stay on IPv4. This needs no NAT-T. It
 is not sent for an address the server IP filter refuses or without a usable IPv6 of our own; with
 a proxy the datagram is discarded on the way out (`CMuleUDPSocket::SendTo`), so it does not leave.
 One datagram also goes to a server over IPv6: when the server announces that it takes the NAT-T
