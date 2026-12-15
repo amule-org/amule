@@ -567,6 +567,48 @@ A direct callback waits 45 s, but the socket opened for it times out after 40 s
 (`CONNECTION_TIMEOUT`) and usually ends the wait first, as in eMule 0.70b. A chat with that peer
 doubles that socket's timeout, and then the 45 s expiry ends the wait.
 
+## Lab check of the NAT-T dial
+
+The NAT-T dial ran in the lab on master `e07d120df` and on the real network on `753eedaa0`, in
+builds with `ENABLE_COVERAGE`: the punches, the uTP and QUIC dials, the key frames, the CAPS
+exchange, the port moves, and the served side of each rendezvous.
+
+- in Docker with ed2k-server, behind port-restricted, port-changing and symmetric NATs, between
+  aMule master nodes: each route over QUIC and over uTP, in builds without QUIC and without uTP,
+  and with a side whose address moves during a transfer;
+- on a Kad of aMule nodes in Docker, with a buddy, a LowID source, a type 6 source, and open and
+  firewalled requesters: the Kad buddy rendezvous and the direct NAT-T request, also with
+  obfuscation required and with uTP first;
+- against fake servers and peers that send what no real peer sends on demand: the 30-byte and
+  54-byte `0x61` (`OP_LOWID_HOLEPUNCH_INFO`), stray, malformed and conflicting frames, and more
+  requests than the limits let through;
+- on the real network, with a requester behind a home router and behind a phone's carrier NAT, and
+  sources on a public host: the Kad buddy rendezvous, the direct NAT-T request and the hole punch
+  of a public ed2k server, each over QUIC and over uTP. The carrier NAT changed the requester's
+  UDP port, and every route that found its source connected.
+
+Lab-only builds made a small Kad work and shortened waits: one asks a source again after 2 min
+instead of 15, one looks for a Kad buddy 30 s after start instead of 5 min, one counts its Kad UDP
+check as passed (in a Kad of a few nodes every node knows every other, so the check never
+verifies), and one turns Kad's LAN mode off (the Docker networks are private). The unit, slow and
+integration suites ran with coverage too.
+
+Each line or branch direction that no run reached is a path that cannot happen (for example
+`UTP_ECONNREFUSED`: the vendored libutp sets `CS_RESET` before it tests `CS_SYN_SENT`), a
+defensive check that only an allocation or library failure fails, an operand of a decision that
+went both ways, or a real path that needs a crafted peer, such as a QUIC peer whose stack
+misbehaves or a router that sends from a second public IP.
+
+When our own address changes during a transfer, neither stream follows it, and they end
+differently. The uTP stream dies without a reset, and the next file request goes out while the
+client still counts as connected, so the source becomes a dead source for up to 60 min. The QUIC
+connection times out after 75 s, dials again, and the transfer goes on.
+
+Behind a stateful firewall that admits only an endpoint it sent to first, the IPv6 punch got
+through one way only. The served node punches first, and the requester's firewall drops those
+punches. The served node stops at the requester's first punch, just when that firewall would let
+its punches in, so the requester gets none.
+
 ## ed2k-server LowID hole punch
 
 ed2k-server coordinates a hole punch between two LowID clients with `0x60`
