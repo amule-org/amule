@@ -201,6 +201,7 @@ m_req_fifo_thr(20)
 , m_serverKadLookups(false)
 , m_serverSearchAll(false)
 , m_serverSearchMetadata(false)
+, m_serverClientBan(false)
 , m_serverSearchProgressUnion(false)
 , m_lastInputAt(std::chrono::steady_clock::now())
 {
@@ -211,6 +212,7 @@ void CRemoteConnect::ClearPeerNegotiatedFlags()
 	CECSocket::ClearPeerNegotiatedFlags();
 	m_serverKadLookups = false;
 	m_serverSearchMetadata = false;
+	m_serverClientBan = false;
 }
 
 void CRemoteConnect::SetCapabilities(bool canZLIB, bool canUTF8numbers, bool canNotify)
@@ -750,6 +752,7 @@ bool CRemoteConnect::ProcessAuthPacket(const CECPacket *reply)
 				m_serverSearchAll = reply->GetTagByName(EC_TAG_CAN_SEARCH_ALL) != nullptr;
 				m_serverSearchMetadata =
 					reply->GetTagByName(EC_TAG_CAN_SEARCH_METADATA) != nullptr;
+				m_serverClientBan = reply->GetTagByName(EC_TAG_CAN_CLIENT_BAN) != nullptr;
 				// Server serves the shared-directory config ops. Without the echo the GUI
 				// keeps the folders panel read-only rather than discarding edits silently.
 				if (reply->GetTagByName(EC_TAG_CAN_SHAREDDIRS_CONFIG)) {

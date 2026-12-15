@@ -219,6 +219,18 @@ EC_OP_GET_KAD_LOOKUPS               0x69
 ## Identity/path are checked before unlink. NOOP on success; FAILED + STRING
 ## on failure, leaving the file shared/listed. Never calls CPartFile::Delete.
 EC_OP_KNOWNFILE_DELETE              0x6A
+
+## Ban or unban a client for uploads. Addressed by EC_TAG_CLIENT, whose value is
+## the client's ECID, the way EC_OP_CLIENT_SWAP_TO_ANOTHER_FILE addresses one.
+## NOOP on success, also when the client is already in the asked state; FAILED +
+## STRING when no client has that ECID. A ban lasts as long as an automatic one
+## (CLIENTBANTIME) and an unban also clears the aggressiveness count, so the client
+## is not banned again by the next request.
+##
+## Two ops rather than a flag: each one says what it does, and repeating a
+## request cannot flip the state back. Advertised by EC_TAG_CAN_CLIENT_BAN.
+EC_OP_CLIENT_BAN                    0x6B
+EC_OP_CLIENT_UNBAN                  0x6C
 [/Section]
 
 [Section Content]
@@ -259,6 +271,8 @@ EC_TAG_CAN_KAD_LOOKUPS                    0x002A
 EC_TAG_CAN_SEARCH_ALL                     0x0029
 ## Server accepts and validates all six media search filters.
 EC_TAG_CAN_SEARCH_METADATA                0x0035
+## Server supports EC_OP_CLIENT_BAN and EC_OP_CLIENT_UNBAN. Advertised unconditionally in AUTH_OK.
+EC_TAG_CAN_CLIENT_BAN                     0x0039
 EC_TAG_CAN_AEAD                           0x001B
 EC_TAG_AEAD_CIPHER                        0x001C
 EC_TAG_AEAD_CLIENT_NONCE                  0x001D

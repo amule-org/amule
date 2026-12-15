@@ -218,6 +218,7 @@ private:
 	bool m_serverKadLookups;
 	bool m_serverSearchAll;
 	bool m_serverSearchMetadata;
+	bool m_serverClientBan;
 
 	// Steady-clock stamp of the last bytes received from the daemon. Steady, not
 	// wall-clock: a system clock step (NTP, sleep/wake) must not read as a stall.
@@ -313,6 +314,7 @@ public:
 	void ClearPeerNegotiatedFlags();
 	bool ServerSupportsSearchAll() const { return m_serverSearchAll; }
 	bool ServerSupportsSearchMetadata() const { return m_serverSearchMetadata; }
+	bool ServerSupportsClientBan() const { return m_serverClientBan; }
 
 	bool ServerSupportsSearchProgressUnion() const { return m_serverSearchProgressUnion; }
 
