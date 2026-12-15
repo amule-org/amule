@@ -538,6 +538,8 @@ table.data.virtual td.name .name-pick-label { display: none; }
 .search-grid .field-inline .input { flex: 1; min-width: 0; }
 .search-grid .field-inline select { width: auto; flex: 0 0 auto; }
 .search-grid .field-wide { grid-column: span 2; }
+.search-grid .field-check { align-self: end; }
+.search-grid .field-check label { display: flex; align-items: center; gap: 6px; min-height: 28px; cursor: pointer; }
 .search-form { margin-bottom: 8px; }
 .search-progress { color: var(--text-dim); font-size: 13px; }
 .pane-toolbar .search-progress { margin-left: 6px; }

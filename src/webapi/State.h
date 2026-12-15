@@ -1451,7 +1451,8 @@ struct StatusSnapshot
 	OptionalStat download_limit_bytes_per_second;
 	OptionalStat shared_file_count;
 	OptionalStat banned_client_count;
-	bool search_all_supported = false; // negotiated EC capability
+	bool search_all_supported = false;      // negotiated EC capability
+	bool search_metadata_supported = false; // negotiated EC capability
 	// "connected" / "connecting" / "disconnected" -- the literal string the API
 	// returns, decoded at parse time so the snapshot is self-describing.
 	std::string ed2k_state = "disconnected";

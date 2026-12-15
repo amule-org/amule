@@ -162,6 +162,7 @@ bool RefresherTick(CamuleapiApp &app, CState &state, MetricsSnapshot *metrics)
 		StatusSnapshot s;
 		ParseStatusFromPacket(resp, s);
 		s.search_all_supported = app.IsServerSearchAllActive();
+		s.search_metadata_supported = app.IsServerSearchMetadataActive();
 		if (metrics)
 			metrics->status = s;
 		state.WriteStatus(std::move(s));

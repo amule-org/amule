@@ -64,6 +64,8 @@ def run(api, cmd):
                     status, result=http(url, '/status', token)
                     assert status==200 and result['search_all_supported'] is False, (status,result)
                     print('PASS: REST reports absent All capability as false')
+                    assert result['search_metadata_supported'] is False, result
+                    print('PASS: REST reports absent media filter capability as false')
                     out=amulecmd(cmd, port, '-c', 'search all legacyguard', env=env, timeout=15)
                     assert 'does not support All searches' in out.stdout+out.stderr, out
                     assert C['EC_OP_SEARCH_START'] not in requests, requests

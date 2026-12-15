@@ -60,6 +60,8 @@ void WriteStatusObject(CJsonWriter &w, const CState::DashboardSnapshot &dashboar
 	w.ValueBool(dashboard.ec_connected);
 	w.Key("search_all_supported");
 	w.ValueBool(s.search_all_supported);
+	w.Key("search_metadata_supported");
+	w.ValueBool(s.search_metadata_supported);
 
 	w.Key("ed2k");
 	w.BeginObject();

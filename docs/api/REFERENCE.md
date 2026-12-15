@@ -646,6 +646,7 @@ curl -s -H "Authorization: Bearer $TOKEN" http://$HOST/api/v1/status
 {
   "ec_connected": true,
   "search_all_supported": true,
+  "search_metadata_supported": true,
   "ed2k": {
     "state": "connected",
     "high_id": true,
@@ -680,6 +681,8 @@ curl -s -H "Authorization: Bearer $TOKEN" http://$HOST/api/v1/status
 ```
 
 `search_all_supported` reports whether the connected daemon advertises `EC_TAG_CAN_SEARCH_ALL`; use it to offer All in a search form. The capability is read from the EC handshake and is returned by REST `/status` and SSE `status_changed`.
+
+`search_metadata_supported` does the same for `EC_TAG_CAN_SEARCH_METADATA`: whether the daemon applies the media filters of `POST /search` (`min_bitrate_kilobits_per_second`, `min_duration_seconds`, `codec`, `title`, `album`, `artist`). A client reads it to disable those fields instead of waiting for `503 ec_unsupported`. Like `search_all_supported`, it is additive and read from the EC handshake, and it is `false` while the daemon is unreachable.
 
 `ec_connected` is `false` while amuleapi can't reach the underlying amuled. Most other endpoints return `503 ec_unavailable` in that state.
 
@@ -3294,7 +3297,7 @@ For example:
 {"query":"concert","type":"kad","min_bitrate_kilobits_per_second":320,"min_duration_seconds":3723,"codec":"FLAC","artist":"Example Artist"}
 ```
 
-A non-default media filter requires the connected daemon to advertise `EC_TAG_CAN_SEARCH_METADATA`. The API returns `503 ec_unsupported` if that capability is absent, or `503 ec_unavailable` if EC is disconnected. Recorded filters survive daemon restarts when search history is enabled.
+A non-default media filter requires the connected daemon to advertise `EC_TAG_CAN_SEARCH_METADATA`. The API returns `503 ec_unsupported` if that capability is absent, or `503 ec_unavailable` if EC is disconnected. `GET /status` reports the capability as `search_metadata_supported`, so a client can tell before it sends. Recorded filters survive daemon restarts when search history is enabled.
 
 **Network limits:** Kad nodes apply the metadata terms. eD2k servers may ignore them. amuleapi does no local result filtering.
 
