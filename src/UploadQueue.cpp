@@ -407,7 +407,7 @@ void CUploadQueue::Process()
 		AddUpNextClient();
 		// All slots taken, try to free one
 	} else if (UnderfillHasRoom()) {
-		// Hay margen elastico pero estamos esperando el pacing: PROHIBIDO desalojar a nadie
+		// Room available but pacing delay active: do not evict peers while waiting
 		m_allowKicking = false;
 	} else {
 		m_allowKicking = true;
