@@ -3103,6 +3103,27 @@ target_link_libraries (RangeFileBodyTest
 	${Boost_LIBRARIES}
 )
 
+# CHttpServer::Stop with an SSE handler blocked on a peer that stopped reading.
+# Gated like amuleapi: HttpServer.cpp needs the zlib that BUILD_AMULEAPI brings.
+if (BUILD_AMULEAPI)
+	add_executable (HttpServerStopTest
+		HttpServerStopTest.cpp
+		${CMAKE_SOURCE_DIR}/src/webapi/HttpServer.cpp
+	)
+	add_test (NAME HttpServerStopTest COMMAND HttpServerStopTest)
+	target_include_directories (HttpServerStopTest
+		PRIVATE ${CMAKE_SOURCE_DIR}/src
+		PRIVATE ${CMAKE_SOURCE_DIR}/src/webapi
+	)
+	target_link_libraries (HttpServerStopTest
+		muleunit
+		mulecommon
+		webcommon
+		ZLIB::ZLIB
+		${Boost_LIBRARIES}
+	)
+endif ()
+
 # The two part-index predicates behind `next_requested_part_index` /
 # `downloading_part_index` on the per-file client rows. Every branch that
 # matters turns on a value a live peer will not produce on request -- the

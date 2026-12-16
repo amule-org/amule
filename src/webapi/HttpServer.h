@@ -198,6 +198,9 @@ public:
 
 	// Stops the io_context, joins the thread. Safe to call from any
 	// thread; Start() must have succeeded.
+	//
+	// Also ends every streaming response and waits up to 5 s for its handler to return, so a
+	// handler must return soon after Writer::Alive() turns false.
 	void Stop();
 
 	const std::string &LastError() const { return m_lastError; }
