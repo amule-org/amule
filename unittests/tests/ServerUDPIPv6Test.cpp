@@ -29,6 +29,7 @@
 #include "ServerUDPIPv6.h"
 
 #include <string>
+#include <vector>
 
 using namespace muleunit;
 using namespace ServerStatusReply;
@@ -450,4 +451,214 @@ TEST(ServerUDPIPv6, PingIsRelativeToTheReceivingServersLastPing)
 	ApplyServerStatus(b, SampleStatus(), true, 1000);
 	ASSERT_EQUALS(900u, a.ping);
 	ASSERT_EQUALS(600u, b.ping);
+}
+
+namespace
+{
+RouteFacts ObfuscatedRoute()
+{
+	RouteFacts facts;
+	facts.serverNattIPv6Flags = ServerNatTIPv6::NATT_IPV6_OBFUSCATED;
+	facts.serverCryptLayerUDPEnabled = true;
+	facts.publicIPKnown = true;
+	return facts;
+}
+
+StatusReplyFacts AcceptableObfuscatedSource()
+{
+	StatusReplyFacts facts = Acceptable();
+	facts.sourcePort = 4673;
+	facts.serverObfuscatedUdpPort = 4673;
+	return facts;
+}
+
+ObfuscatedReplyFacts AcceptableObfuscatedReply()
+{
+	ObfuscatedReplyFacts facts;
+	facts.protocol = OP_EDONKEYPROT;
+	facts.opcode = OP_GLOBSERVSTATRES;
+	facts.challenge = 0x12345678;
+	facts.armedChallenge = 0x12345678;
+	return facts;
+}
+
+// What OnIPv6PacketReceived() does with a reply it accepted: only then is the /64 key written.
+void ApplyIfAccepted(FakeServer &server, bool accepted, const CNetworkAddress &prefix)
+{
+	if (accepted) {
+		ServerStatus status = SampleStatus();
+		status.udpKey = 0xAABBCCDD;
+		status.udpObfuscationPort = 4675;
+		ApplyServerStatus(server, status, true, 5, prefix);
+	}
+}
+} // namespace
+
+TEST(ServerUDPIPv6, RouteIsObfuscatedWhenEveryConditionHolds)
+{
+	ASSERT_TRUE(ChooseStatusRoute(ObfuscatedRoute()) == StatusRoute::Obfuscated);
+}
+
+TEST(ServerUDPIPv6, RouteIsPlainWithoutBit02)
+{
+	RouteFacts facts = ObfuscatedRoute();
+	facts.serverNattIPv6Flags = ServerNatTIPv6::NATT_IPV6_KEEPALIVE;
+	ASSERT_TRUE(ChooseStatusRoute(facts) == StatusRoute::Plain);
+	facts.serverNattIPv6Flags = 0;
+	ASSERT_TRUE(ChooseStatusRoute(facts) == StatusRoute::Plain);
+}
+
+TEST(ServerUDPIPv6, RouteIsObfuscatedWithBit02AmongOthers)
+{
+	RouteFacts facts = ObfuscatedRoute();
+	facts.serverNattIPv6Flags = 0x03;
+	ASSERT_TRUE(ChooseStatusRoute(facts) == StatusRoute::Obfuscated);
+}
+
+TEST(ServerUDPIPv6, RouteIsPlainWithTheServerCryptLayerOff)
+{
+	RouteFacts facts = ObfuscatedRoute();
+	facts.serverCryptLayerUDPEnabled = false;
+	ASSERT_TRUE(ChooseStatusRoute(facts) == StatusRoute::Plain);
+}
+
+TEST(ServerUDPIPv6, RouteIsPlainWhileOurPublicIPIsUnknown)
+{
+	RouteFacts facts = ObfuscatedRoute();
+	facts.publicIPKnown = false;
+	ASSERT_TRUE(ChooseStatusRoute(facts) == StatusRoute::Plain);
+}
+
+TEST(ServerUDPIPv6, CryptPingIsTheChallengeLittleEndianThenPadding)
+{
+	const std::vector<std::uint8_t> padding{ 0xAA, 0xBB, 0xCC };
+	const std::vector<std::uint8_t> ping = BuildCryptPing(0x01020304, padding);
+	ASSERT_EQUALS(7u, ping.size());
+	ASSERT_EQUALS(0x04, ping[0]);
+	ASSERT_EQUALS(0x03, ping[1]);
+	ASSERT_EQUALS(0x02, ping[2]);
+	ASSERT_EQUALS(0x01, ping[3]);
+	ASSERT_EQUALS(0xAA, ping[4]);
+	ASSERT_EQUALS(0xCC, ping[6]);
+}
+
+TEST(ServerUDPIPv6, CryptPingSizeStaysBetween4And19)
+{
+	ASSERT_EQUALS(4u, BuildCryptPing(1, {}).size());
+	ASSERT_EQUALS(19u, BuildCryptPing(1, std::vector<std::uint8_t>(15, 0)).size());
+	// Padding past 15 bytes is cut, the server takes 4..=19.
+	ASSERT_EQUALS(19u, BuildCryptPing(1, std::vector<std::uint8_t>(40, 0)).size());
+}
+
+TEST(ServerUDPIPv6, ObfuscatedSourceIsTheAnnouncedAddressAtPortPlus12)
+{
+	ASSERT_TRUE(AcceptsObfuscatedStatusSourceOverIPv6(AcceptableObfuscatedSource()));
+}
+
+TEST(ServerUDPIPv6, ObfuscatedSourceRefusesPortPlus4)
+{
+	StatusReplyFacts facts = AcceptableObfuscatedSource();
+	facts.sourcePort = 4665;
+	ASSERT_FALSE(AcceptsObfuscatedStatusSourceOverIPv6(facts));
+}
+
+TEST(ServerUDPIPv6, ObfuscatedSourceRefusesAnotherPortOrAddressOrNoServer)
+{
+	StatusReplyFacts facts = AcceptableObfuscatedSource();
+	facts.sourcePort = 4674;
+	ASSERT_FALSE(AcceptsObfuscatedStatusSourceOverIPv6(facts));
+	facts = AcceptableObfuscatedSource();
+	facts.source = CNetworkAddress::FromString("2606:4700:4700::1112");
+	ASSERT_FALSE(AcceptsObfuscatedStatusSourceOverIPv6(facts));
+	facts = AcceptableObfuscatedSource();
+	facts.serverConnected = false;
+	ASSERT_FALSE(AcceptsObfuscatedStatusSourceOverIPv6(facts));
+	facts = AcceptableObfuscatedSource();
+	facts.announcedIPv6 = CNetworkAddress::Absent();
+	ASSERT_FALSE(AcceptsObfuscatedStatusSourceOverIPv6(facts));
+	facts = AcceptableObfuscatedSource();
+	facts.serverObfuscatedUdpPort = 0;
+	facts.sourcePort = 0;
+	ASSERT_FALSE(AcceptsObfuscatedStatusSourceOverIPv6(facts));
+}
+
+TEST(ServerUDPIPv6, PlainReplyRefusesPortPlus12)
+{
+	StatusReplyFacts facts = AcceptableObfuscatedSource();
+	facts.serverUdpPort = 4665;
+	ASSERT_FALSE(AcceptsServerStatusReplyOverIPv6(facts));
+}
+
+TEST(ServerUDPIPv6, ObfuscatedReplyIsE3Opcode97WithTheArmedChallenge)
+{
+	ASSERT_TRUE(AcceptsObfuscatedStatusReplyOverIPv6(AcceptableObfuscatedReply()));
+}
+
+TEST(ServerUDPIPv6, ObfuscatedReplyRefusesAWrongProtocolOrOpcode)
+{
+	ObfuscatedReplyFacts facts = AcceptableObfuscatedReply();
+	facts.opcode = OP_GLOBSERVSTATREQ;
+	ASSERT_FALSE(AcceptsObfuscatedStatusReplyOverIPv6(facts));
+	facts = AcceptableObfuscatedReply();
+	facts.protocol = OP_EMULEPROT;
+	ASSERT_FALSE(AcceptsObfuscatedStatusReplyOverIPv6(facts));
+}
+
+TEST(ServerUDPIPv6, ObfuscatedReplyRefusesAWrongOrUnarmedChallenge)
+{
+	ObfuscatedReplyFacts facts = AcceptableObfuscatedReply();
+	facts.challenge = 0x12345679;
+	ASSERT_FALSE(AcceptsObfuscatedStatusReplyOverIPv6(facts));
+	facts = AcceptableObfuscatedReply();
+	facts.challenge = 0;
+	facts.armedChallenge = 0;
+	ASSERT_FALSE(AcceptsObfuscatedStatusReplyOverIPv6(facts));
+}
+
+TEST(ServerUDPIPv6, TheTwoChallengesDoNotClobberEachOther)
+{
+	StatusChallenges challenges;
+	challenges.plain = 0x55AA0001;
+	challenges.obfuscated = 0x12345678;
+	ASSERT_TRUE(challenges.TakePlain(0x55AA0001));
+	ASSERT_EQUALS(0x12345678u, challenges.obfuscated);
+	ASSERT_EQUALS(0u, challenges.plain);
+	challenges.plain = 0x55AA0002;
+	ASSERT_TRUE(challenges.TakeObfuscated(0x12345678));
+	ASSERT_EQUALS(0x55AA0002u, challenges.plain);
+	ASSERT_EQUALS(0u, challenges.obfuscated);
+}
+
+TEST(ServerUDPIPv6, AChallengeAnswersOnceAndOnlyItsOwnSlot)
+{
+	StatusChallenges challenges;
+	challenges.plain = 0x55AA0001;
+	challenges.obfuscated = 0x12345678;
+	ASSERT_FALSE(challenges.TakePlain(0x12345678));
+	ASSERT_FALSE(challenges.TakeObfuscated(0x55AA0001));
+	ASSERT_TRUE(challenges.TakePlain(0x55AA0001));
+	ASSERT_FALSE(challenges.TakePlain(0x55AA0001));
+	ASSERT_FALSE(challenges.TakeObfuscated(0));
+	challenges.Clear();
+	ASSERT_EQUALS(0u, challenges.obfuscated);
+	ASSERT_FALSE(challenges.TakeObfuscated(0x12345678));
+}
+
+TEST(ServerUDPIPv6, TheKeyAndPortAreStoredOnlyForAnAcceptedObfuscatedReply)
+{
+	const CNetworkAddress prefix = CNetworkAddress::FromString("2a00:1450:4001::");
+	FakeServer rejected;
+	ObfuscatedReplyFacts bad = AcceptableObfuscatedReply();
+	bad.challenge = 1;
+	ApplyIfAccepted(rejected, AcceptsObfuscatedStatusReplyOverIPv6(bad), prefix);
+	ASSERT_EQUALS(0, rejected.key64W);
+	ASSERT_EQUALS(0u, rejected.key64);
+	ASSERT_EQUALS(0u, static_cast<unsigned>(rejected.udpPort64));
+
+	FakeServer accepted;
+	ApplyIfAccepted(accepted, AcceptsObfuscatedStatusReplyOverIPv6(AcceptableObfuscatedReply()), prefix);
+	ASSERT_EQUALS(1, accepted.key64W);
+	ASSERT_EQUALS(0xAABBCCDDu, accepted.key64);
+	ASSERT_EQUALS(4675u, static_cast<unsigned>(accepted.udpPort64));
+	ASSERT_TRUE(accepted.prefix64 == prefix);
 }

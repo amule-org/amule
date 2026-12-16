@@ -21,7 +21,8 @@
 // Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
 //
 // The server UDP socket over IPv6, for one exchange only: OP_GLOBSERVSTATREQ out to the connected
-// server's ST_IPV6, OP_GLOBSERVSTATRES back. Pure decisions, no socket. Searches and source
+// server's ST_IPV6, OP_GLOBSERVSTATRES back, plain on TCP+4 or as the obfuscated crypt ping on
+// TCP+12. Pure decisions, no socket. Searches and source
 // requests of every server stay on IPv4, and so does the failure counter.
 
 #ifndef AMULE_SERVER_UDP_IPV6_H
@@ -29,11 +30,14 @@
 
 #include "NetworkAddress.h"
 #include "PeerAddressing.h" // Needed for CanKeyEd2kUdpOnIPv6
+#include "ServerNatTIPv6.h" // Needed for ObfuscatedOverIPv6
 
 #include <protocol/Protocols.h>              // Needed for OP_EDONKEYPROT
 #include <protocol/ed2k/Client2Server/UDP.h> // Needed for OP_GLOBSERVSTATRES
 
+#include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace ServerUDPIPv6
 {
@@ -64,6 +68,79 @@ inline bool ShouldPingServerOverIPv6(const PingFacts &facts)
 	       facts.socketIPv6Open && PeerAddressing::CanKeyEd2kUdpOnIPv6(facts.ownIPv6);
 }
 
+// How the status request goes: the plain extended 0x96 to TCP+4, or the raw crypt ping to TCP+12
+// whose reply is encrypted with the ping's challenge.
+enum class StatusRoute
+{
+	Plain,
+	Obfuscated
+};
+
+struct RouteFacts
+{
+	// The connected server's ST_NATT_IPV6: bit 0x02 is set only when both of its IPv6 obfuscated
+	// listeners (TCP+12 and TCP+14) bound.
+	std::uint8_t serverNattIPv6Flags = 0;
+	// thePrefs::IsServerCryptLayerUDPEnabled().
+	bool serverCryptLayerUDPEnabled = false;
+	// theApp->GetPublicIP() is nonzero, the same condition as the IPv4 crypt ping.
+	bool publicIPKnown = false;
+};
+
+// The route of one status request, once ShouldPingServerOverIPv6() allowed it. Obfuscated only
+// when the server announced it takes the crypt ping over IPv6 and the IPv4 crypt ping would run
+// too; otherwise the plain request, as before.
+inline StatusRoute ChooseStatusRoute(const RouteFacts &facts)
+{
+	return ServerNatTIPv6::ObfuscatedOverIPv6(facts.serverNattIPv6Flags) &&
+			       facts.serverCryptLayerUDPEnabled && facts.publicIPKnown
+		       ? StatusRoute::Obfuscated
+		       : StatusRoute::Plain;
+}
+
+// The crypt ping datagram: the nonzero @a challenge as 4 little-endian bytes, then at most 15
+// bytes of @a padding (the server takes 4..=19 bytes). It is sent as is: the first two bytes
+// must not read as a protocol and an opcode, and nothing is encrypted.
+inline std::vector<std::uint8_t> BuildCryptPing(
+	std::uint32_t challenge, const std::vector<std::uint8_t> &padding)
+{
+	std::vector<std::uint8_t> ping;
+	for (unsigned i = 0; i < 4; ++i) {
+		ping.push_back(static_cast<std::uint8_t>(challenge >> (8 * i)));
+	}
+	ping.insert(ping.end(),
+		padding.begin(),
+		padding.begin() + static_cast<std::ptrdiff_t>(padding.size() < 15 ? padding.size() : 15));
+	return ping;
+}
+
+// The challenges of the two requests in flight. Each has its own slot, so the plain request and the
+// crypt ping of one round never invalidate each other; 0 is none.
+struct StatusChallenges
+{
+	std::uint32_t plain = 0;
+	std::uint32_t obfuscated = 0;
+
+	// One answer per request.
+	bool TakePlain(std::uint32_t challenge)
+	{
+		if (plain == 0 || challenge != plain) {
+			return false;
+		}
+		plain = 0;
+		return true;
+	}
+	bool TakeObfuscated(std::uint32_t challenge)
+	{
+		if (obfuscated == 0 || challenge != obfuscated) {
+			return false;
+		}
+		obfuscated = 0;
+		return true;
+	}
+	void Clear() { plain = obfuscated = 0; }
+};
+
 struct StatusReplyFacts
 {
 	// A server connection is up; the other fields describe that server.
@@ -75,6 +152,8 @@ struct StatusReplyFacts
 	std::uint16_t sourcePort = 0;
 	// The server's TCP port + 4, where it answers from.
 	std::uint16_t serverUdpPort = 0;
+	// The server's TCP port + 12, where it answers the crypt ping from.
+	std::uint16_t serverObfuscatedUdpPort = 0;
 	// The first two bytes of the datagram, which this branch reads plain.
 	std::uint8_t protocol = 0;
 	std::uint8_t opcode = 0;
@@ -91,6 +170,34 @@ inline bool AcceptsServerStatusReplyOverIPv6(const StatusReplyFacts &facts)
 	       PeerAddressing::CanKeyEd2kUdpOnIPv6(facts.announcedIPv6) &&
 	       facts.source == facts.announcedIPv6 && facts.serverUdpPort != 0 &&
 	       facts.sourcePort == facts.serverUdpPort;
+}
+
+// Whether an IPv6 datagram on the server socket comes from where the connected server answers the
+// crypt ping: its announced address at TCP+12, exactly. The datagram is encrypted, so only its
+// source is known; AcceptsObfuscatedStatusReplyOverIPv6() judges what it decrypts to.
+inline bool AcceptsObfuscatedStatusSourceOverIPv6(const StatusReplyFacts &facts)
+{
+	return facts.serverConnected && PeerAddressing::CanKeyEd2kUdpOnIPv6(facts.announcedIPv6) &&
+	       facts.source == facts.announcedIPv6 && facts.serverObfuscatedUdpPort != 0 &&
+	       facts.sourcePort == facts.serverObfuscatedUdpPort;
+}
+
+struct ObfuscatedReplyFacts
+{
+	// The first two bytes of the decrypted datagram.
+	std::uint8_t protocol = 0;
+	std::uint8_t opcode = 0;
+	// The challenge the reply echoes, and the one of the crypt ping in flight (0 if none).
+	std::uint32_t challenge = 0;
+	std::uint32_t armedChallenge = 0;
+};
+
+// Whether a decrypted datagram is the answer to our crypt ping: protocol 0xE3, opcode 0x97 and the
+// challenge of the ping in flight.
+inline bool AcceptsObfuscatedStatusReplyOverIPv6(const ObfuscatedReplyFacts &facts)
+{
+	return facts.protocol == OP_EDONKEYPROT && facts.opcode == OP_GLOBSERVSTATRES &&
+	       facts.armedChallenge != 0 && facts.challenge == facts.armedChallenge;
 }
 } // namespace ServerUDPIPv6
 

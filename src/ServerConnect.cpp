@@ -57,6 +57,7 @@
 #include "ServerUDPIPv6.h"    // Needed for ShouldPingServerOverIPv6
 #include "LibSocket.h"        // Needed for GetSocketAdvertisedIPv6
 #include "PeerAddressing.h"   // Needed for NatTSourceIPv6
+#include "RandomFunctions.h"  // Needed for GetRandomUint16, GetRandomUint32
 #endif
 #ifdef ENABLE_NAT_TRAVERSAL
 #include "NatServerHolePunch.h"              // Needed for BuildUdpPortsLoginValue, ShouldSendKeepalive
@@ -69,9 +70,8 @@
 #include <protocol/ed2k/Client2Client/UDP.h> // Needed for OP_HOLEPUNCH
 #endif
 #ifdef AMULE_NAT_IPV6_PUNCH
-#include "LibSocket.h"       // Needed for GetSocketAdvertisedIPv6, GetSocketLocalIPv6
-#include "PeerAddressing.h"  // Needed for NatTSourceIPv6
-#include "RandomFunctions.h" // Needed for GetRandomUint16
+#include "LibSocket.h"      // Needed for GetSocketAdvertisedIPv6, GetSocketLocalIPv6
+#include "PeerAddressing.h" // Needed for NatTSourceIPv6
 #endif
 
 // #define DEBUG_CLIENT_PROTOCOL
@@ -499,6 +499,37 @@ void CServerConnect::PingServerOverIPv6(const CServer *server, uint32 challenge)
 	if (!ServerUDPIPv6::ShouldPingServerOverIPv6(facts)) {
 		// Do not leave an old challenge armed.
 		serverudpsocket->ClearStatusChallengeIPv6();
+		return;
+	}
+
+	ServerUDPIPv6::RouteFacts route;
+	route.serverNattIPv6Flags = connectedsocket->GetNattIPv6Flags();
+	route.serverCryptLayerUDPEnabled = thePrefs::IsServerCryptLayerUDPEnabled();
+	route.publicIPKnown = theApp->GetPublicIP() != 0;
+	if (ServerUDPIPv6::ChooseStatusRoute(route) == ServerUDPIPv6::StatusRoute::Obfuscated) {
+		// The crypt ping of the IPv4 round, to the server's obfuscation port TCP + 12. Its reply
+		// is keyed with this challenge, so it must not be guessable, and it has its own slot: the
+		// plain request keeps working beside it.
+		uint32 cryptChallenge = GetRandomUint32();
+		if (cryptChallenge == 0) {
+			cryptChallenge++;
+		}
+		std::vector<uint8_t> padding(rand() % 16);
+		for (uint8_t &byte : padding) {
+			byte = static_cast<uint8_t>(rand());
+		}
+		const std::vector<uint8_t> ping = ServerUDPIPv6::BuildCryptPing(cryptChallenge, padding);
+		// CPacket only carries the raw bytes: the first two are not a protocol and an opcode.
+		CPacket *cryptPacket = new CPacket(ping[1], ping.size() - 2, ping[0]);
+		cryptPacket->CopyToDataBuffer(0, ping.data() + 2, ping.size() - 2);
+		const uint32 cryptSize = cryptPacket->GetPacketSize();
+		const uint16 cryptPort = static_cast<uint16>(server->GetPort() + 12);
+		AddDebugLogLineN(logServerUDP,
+			CFormat(">> Sending OP__GlobServStatReq (obfuscated) over IPv6 to %s") %
+				AddressWithPort(serverIPv6.ToWxString(), cryptPort));
+		if (serverudpsocket->SendCryptPingIPv6(cryptPacket, serverIPv6, cryptPort, cryptChallenge)) {
+			theStats::AddUpOverheadServer(cryptSize);
+		}
 		return;
 	}
 
@@ -1225,8 +1256,9 @@ void CServerConnect::TryReaskIPv6ServerStatus(
 		return;
 	}
 	m_lastIPv6StatusReaskMs = now;
-	// The same challenge shape as the status ping rounds: the 0x55AA bytes make the server answer
-	// in the extended form, and the answer carries the /64 key and port this waits for.
+	// The route is the one of a status ping round (PingServerOverIPv6() chooses it). The plain
+	// request carries the same challenge shape: the 0x55AA bytes make the server answer in the
+	// extended form, and the answer carries the /64 key and port this waits for.
 	PingServerOverIPv6(&server, 0x55AA0000 + GetRandomUint16());
 }
 #endif

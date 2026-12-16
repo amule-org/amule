@@ -343,9 +343,10 @@ void CServerList::ServerStats()
 				true /*raw packet*/,
 				12 /* Port offset is 12 for obfuscated encryption*/);
 #ifdef ENABLE_IPV6
-			// The obfuscated ping is the round that runs by default; the IPv6 request is plain
-			// and keeps its own challenge (the 0x55AA bytes make the server answer in the
-			// extended form), never the obfuscated one.
+			// The obfuscated ping is the round that runs by default. The IPv6 request picks its
+			// own route (the crypt ping when the server announced it, else a plain one whose
+			// 0x55AA challenge makes the server answer in the extended form) and keeps its own
+			// challenge, never the IPv4 obfuscated one.
 			theApp->serverconnect->PingServerOverIPv6(
 				ping_server, 0x55AA0000 + GetRandomUint16());
 #endif
@@ -364,7 +365,8 @@ void CServerList::ServerStats()
 			}
 
 			// A pending crypt-ping means the obfuscated branch ran ~20 s ago in this round
-			// and already sent the IPv6 request; a second one would replace its challenge.
+			// and already sent the IPv6 request, in whichever route it chose; a second one
+			// would replace the challenge of that route.
 			const bool cryptRoundAlreadyAskedIPv6 = ping_server->GetCryptPingReplyPending();
 			ping_server->SetCryptPingReplyPending(false);
 

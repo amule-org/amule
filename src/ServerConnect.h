@@ -229,9 +229,10 @@ public:
 	void NoteIPv6PinholeLost();
 	//! The connected server's ST_IPV6 (Absent when none is connected or it announced none).
 	CNetworkAddress GetConnectedServerIPv6() const;
-	//! Sends one plain OP_GLOBSERVSTATREQ with @a challenge to the IPv6 of @a server, if it is the
-	//! connected server and ShouldPingServerOverIPv6() allows. Besides the IPv4 request, never
-	//! instead.
+	//! Sends one OP_GLOBSERVSTATREQ to the IPv6 of @a server, if it is the connected server and
+	//! ShouldPingServerOverIPv6() allows. Plain with
+	//! @a challenge to TCP + 4, or, when ChooseStatusRoute() says so, the raw crypt ping to TCP + 12
+	//! with a challenge of its own. Besides the IPv4 request, never instead.
 	void PingServerOverIPv6(const CServer *server, uint32 challenge);
 #endif
 

@@ -43,12 +43,17 @@ named, repeating every 2 s until the requester's QUIC link comes up or the punch
 never dialing it ([NAT_T_Protocol.md](NAT_T_Protocol.md)). It never reads a `0x11`. Every other
 NAT-T frame stays on IPv4. The server UDP socket stays on IPv4, with one exception: it is bound
 dual-stack, and once per ping round to the connected server, in the obfuscated branch and in the
-plain one, it also sends one plain status request (`0x96`) to the IPv6 the server announced
-(`ST_IPV6`) at its UDP port (TCP port + 4). Under "require obfuscation", while an obfuscated
+plain one, it also sends one status request to the IPv6 the server announced (`ST_IPV6`): plain
+(`0x96`) at its UDP port (TCP port + 4) or, when the server announces bit `0x02` of `ST_NATT_IPV6`,
+the server UDP crypt layer is enabled and our public IP is known, the raw crypt ping (a nonzero
+random 4-byte challenge plus up to 15 random bytes, not encrypted) at its obfuscation port (TCP port
++ 12). The reply to the crypt ping comes from TCP port + 12, encrypted with the ping's challenge as
+base key; it is taken only if it decrypts to `0xE3 0x97` echoing that challenge. The plain and
+the obfuscated challenge are kept apart. Under "require obfuscation", while an obfuscated
 keepalive over IPv6 waits for the /64 key or the port (below), the same request also goes at once
 after a login and then at most every 20 min. It leaves from the source NAT-T datagrams use
 (`NatTSourceIPv6()`: our advertised IPv6, else the local one aMule chose). Only that server's `0x97`
-answer, from that address and port, is taken. It writes users, files, ping, maximum users, soft and
+answer, from that address and the port of its route, is taken. It writes users, files, ping, maximum users, soft and
 hard file limits and LowID users, and, apart from the IPv4 fields, the /64 key and the UDP
 obfuscation port; it does not write the IPv4 UDP key, flags, IPv4 obfuscation ports, failure counter
 or description, which stay with the IPv4 exchange. A receive error without an IPv4 address is

@@ -28,6 +28,9 @@
 
 #include "MuleUDPSocket.h"
 #include "ServerUDPPacketQueue.h"
+#ifdef ENABLE_IPV6
+#include "ServerUDPIPv6.h" // Needed for StatusChallenges
+#endif
 
 class CPacket;
 class CServer;
@@ -50,8 +53,15 @@ public:
 	 */
 	bool SendStatusRequestIPv6(
 		CPacket *packet, const CNetworkAddress &address, uint16 port, uint32 challenge);
-	//! Forgets the IPv6 request in flight, so a late answer to it is refused.
-	void ClearStatusChallengeIPv6() { m_statusChallengeIPv6 = 0; }
+	/**
+	 * Sends @a packet, the raw crypt ping that carries @a challenge (see BuildCryptPing()), to the
+	 * connected server's IPv6 @a address at its obfuscation port; takes ownership. Same pinning as
+	 * SendStatusRequestIPv6(), and its challenge has a slot of its own. False when it was not queued.
+	 */
+	bool SendCryptPingIPv6(
+		CPacket *packet, const CNetworkAddress &address, uint16 port, uint32 challenge);
+	//! Forgets the IPv6 requests in flight, so a late answer to either is refused.
+	void ClearStatusChallengeIPv6() { m_statusChallengesIPv6.Clear(); }
 #endif
 
 private:
@@ -69,9 +79,10 @@ private:
 
 	CServerUDPPacketQueue m_queue;
 #ifdef ENABLE_IPV6
-	//! The challenge of the IPv6 status request in flight, 0 if none. Apart from CServer's,
-	//! which the IPv4 answer clears: whichever answer came second would otherwise be refused.
-	uint32 m_statusChallengeIPv6 = 0;
+	//! The challenges of the IPv6 plain request and crypt ping in flight, 0 if none. Apart from
+	//! CServer's, which the IPv4 answer clears: whichever answer came second would otherwise be
+	//! refused, and apart from each other, so one request never disarms the other.
+	ServerUDPIPv6::StatusChallenges m_statusChallengesIPv6;
 #endif
 };
 

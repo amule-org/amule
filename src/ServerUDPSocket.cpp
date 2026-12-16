@@ -422,11 +422,24 @@ void CServerUDPSocket::OnReceiveError(int errorCode, uint32 ip, uint16 port)
 bool CServerUDPSocket::SendStatusRequestIPv6(
 	CPacket *packet, const CNetworkAddress &address, uint16 port, uint32 challenge)
 {
-	m_statusChallengeIPv6 = challenge;
+	m_statusChallengesIPv6.plain = challenge;
 	// natT: pinned to NatTSourceIPv6(), the source the obfuscated 0x9F leaves from and the /64 key
 	// is stamped with, which ShouldPingServerOverIPv6() gates the request on.
 	if (!CMuleUDPSocket::TrySendPacket(packet, address, port, false, nullptr, false, 0, true)) {
-		m_statusChallengeIPv6 = 0;
+		m_statusChallengesIPv6.plain = 0;
+		return false;
+	}
+	return true;
+}
+
+bool CServerUDPSocket::SendCryptPingIPv6(
+	CPacket *packet, const CNetworkAddress &address, uint16 port, uint32 challenge)
+{
+	m_statusChallengesIPv6.obfuscated = challenge;
+	// The same NAT-T pinning as the plain request, so the reply arrives on the /64 the key is
+	// stamped with. The datagram is raw: the packet only carries its bytes, nothing is encrypted.
+	if (!CMuleUDPSocket::TrySendPacket(packet, address, port, false, nullptr, false, 0, true)) {
+		m_statusChallengesIPv6.obfuscated = 0;
 		return false;
 	}
 	return true;
@@ -443,9 +456,35 @@ void CServerUDPSocket::OnIPv6PacketReceived(
 	facts.source = address;
 	facts.sourcePort = port;
 	facts.serverUdpPort = server ? static_cast<uint16>(server->GetPort() + 4) : 0;
-	facts.protocol = buffer[0];
-	facts.opcode = buffer[1];
-	if (!ServerUDPIPv6::AcceptsServerStatusReplyOverIPv6(facts)) {
+	facts.serverObfuscatedUdpPort = server ? static_cast<uint16>(server->GetPort() + 12) : 0;
+
+	// The crypt ping reply comes from TCP+12 and is encrypted; the plain one from TCP+4, in clear.
+	const bool obfuscated = ServerUDPIPv6::AcceptsObfuscatedStatusSourceOverIPv6(facts);
+	uint8_t *payload = buffer;
+	size_t payloadLength = length;
+	if (obfuscated) {
+		// The crypt ping reply is keyed with our challenge. A datagram that does not decrypt comes
+		// back unchanged and is dropped: the server never answers it in clear.
+		if (m_statusChallengesIPv6.obfuscated == 0) {
+			AddDebugLogLineN(logServerUDP,
+				"Ignoring IPv6 UDP packet from " +
+					AddressWithPort(address.ToWxString(), port));
+			return;
+		}
+		const int bufLen = static_cast<int>(length);
+		const int decryptedLen = CEncryptedDatagramSocket::DecryptReceivedServer(
+			buffer, bufLen, &payload, m_statusChallengesIPv6.obfuscated, 0);
+		if (decryptedLen == bufLen || decryptedLen < 2) {
+			AddDebugLogLineN(logServerUDP,
+				"Ignoring undecryptable IPv6 UDP packet from " +
+					AddressWithPort(address.ToWxString(), port));
+			return;
+		}
+		payloadLength = static_cast<size_t>(decryptedLen);
+	}
+	facts.protocol = payload[0];
+	facts.opcode = payload[1];
+	if (!obfuscated && !ServerUDPIPv6::AcceptsServerStatusReplyOverIPv6(facts)) {
 		AddDebugLogLineN(logServerUDP,
 			"Ignoring IPv6 UDP packet from " + AddressWithPort(address.ToWxString(), port));
 		return;
@@ -460,7 +499,7 @@ void CServerUDPSocket::OnIPv6PacketReceived(
 		return;
 	}
 
-	CMemFile packet(buffer + 2, length - 2);
+	CMemFile packet(payload + 2, payloadLength - 2);
 	const unsigned size = packet.GetLength();
 	theStats::AddDownOverheadOther(size);
 	try {
@@ -470,12 +509,24 @@ void CServerUDPSocket::OnIPv6PacketReceived(
 			throw wxString(CFormat("Invalid OP_GLOBSERVSTATRES packet (size=%u)") % size);
 		}
 		const uint32 challenge = packet.ReadUInt32();
-		if (m_statusChallengeIPv6 == 0 || challenge != m_statusChallengeIPv6) {
+		if (obfuscated) {
+			ServerUDPIPv6::ObfuscatedReplyFacts reply;
+			reply.protocol = facts.protocol;
+			reply.opcode = facts.opcode;
+			reply.challenge = challenge;
+			reply.armedChallenge = m_statusChallengesIPv6.obfuscated;
+			if (!ServerUDPIPv6::AcceptsObfuscatedStatusReplyOverIPv6(reply)) {
+				AddDebugLogLineN(logServerUDP,
+					"Ignoring IPv6 UDP packet from " +
+						AddressWithPort(address.ToWxString(), port));
+				return;
+			}
+			m_statusChallengesIPv6.obfuscated = 0;
+		} else if (!m_statusChallengesIPv6.TakePlain(challenge)) {
 			throw wxString(CFormat("Invalid challenge on IPv6 OP_GLOBSERVSTATRES packet (0x%x "
 					       "!= 0x%x)") %
-				       challenge % m_statusChallengeIPv6);
+				       challenge % m_statusChallengesIPv6.plain);
 		}
-		m_statusChallengeIPv6 = 0;
 		// The IPv4 challenge, ping bookkeeping, the IPv4 key, flags, the failure counter and the
 		// description request stay with the IPv4 answer. What the IPv6 answer adds is the /64 key
 		// with the UDP obfuscation port that answers it, stamped with the /64 of the source our
