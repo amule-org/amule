@@ -426,7 +426,7 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 			/* Kry import of lugdunum 16.40 new features */
 			AddDebugLogLineN(logServer, "Server: OP_SERVERMESSAGE");
 
-			if (size < 3) {
+			if (size < 2) {
 				throw wxString("Corrupt or invalid server message received (size too small)");
 			}
 
