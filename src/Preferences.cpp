@@ -107,6 +107,7 @@ wxString CPreferences::s_nick;
 uint32 CPreferences::s_maxupload;
 uint32 CPreferences::s_maxdownload;
 uint32 CPreferences::s_slotallocation;
+bool CPreferences::s_uploadUnderfillSlots;
 wxString CPreferences::s_Addr;
 wxString CPreferences::s_NetworkInterface;
 #ifdef ENABLE_IPV6
@@ -1684,6 +1685,10 @@ void CPreferences::BuildItemList(const wxString &appdir)
 		s_MiscList.push_back(new Cfg_Colour(str, CStatisticsDlg::acrStat[i]));
 	}
 #endif
+
+	// Elastic upload slots toggle. Fixed ID outside the GUI block so it also
+	// loads in amuled. 11400 sits in the free gap between wxDesigner IDs and UserEvents.
+	s_CfgList[11400] = new Cfg_Bool("/eMule/UploadUnderfillSlots", s_uploadUnderfillSlots, true);
 
 	// User events
 	for (unsigned int i = 0; i < CUserEvents::GetCount(); ++i) {

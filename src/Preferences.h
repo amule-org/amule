@@ -288,6 +288,8 @@ public:
 	static void SetUserHash(const CMD4Hash &h) { s_userhash = h; }
 	static uint32 GetMaxUpload() { return s_maxupload; }
 	static uint32 GetSlotAllocation() { return s_slotallocation; }
+	static bool GetUploadUnderfillSlots() { return s_uploadUnderfillSlots; }
+	static void SetUploadUnderfillSlots(bool val) { s_uploadUnderfillSlots = val; }
 	static bool IsICHEnabled() { return s_ICH; }
 	// Request-triggered verification interval in days; zero disables automatic checks.
 	static uint32 GetSharedFileReverifyDays() { return s_sharedFileReverifyDays; }
@@ -1073,6 +1075,7 @@ protected:
 	static uint32 s_maxupload;
 	static uint32 s_maxdownload;
 	static uint32 s_slotallocation;
+	static bool s_uploadUnderfillSlots;
 	static wxString s_Addr;
 	static wxString s_NetworkInterface;
 #ifdef ENABLE_IPV6

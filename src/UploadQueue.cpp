@@ -59,6 +59,7 @@
 #include "Logger.h"
 #include <common/Format.h>
 #include "UploadBandwidthThrottler.h"
+#include "EMSocket.h"
 #include "GuiEvents.h" // Needed for Notify_*
 #include "ListenSocket.h"
 #include "DownloadQueue.h"
@@ -387,16 +388,27 @@ void CUploadQueue::Process()
 #if EXTENDED_UPLOADQUEUE
 	if (tick - m_nLastStartUpload < 1000
 #else
+		UpdateUnderfillState(tick);
+
 	if (m_waitinglist.empty() || tick - m_nLastStartUpload < 1000
 #endif
 		|| theApp->listensocket->TooManySockets()) {
 		m_allowKicking = false;
 		// Already a slot free, try to fill it
-	} else if (m_uploadinglist.size() < GetMaxSlots()) {
+	} else if (m_uploadinglist.size() < GetMaxSlots() || UnderfillAllowsSlot(tick)) {
+		if (m_uploadinglist.size() >= GetMaxSlots()) {
+			AddLogLineN(CFormat(_("Elastic upload slot #%u opened (base: %u, rate: %u KB/s)"))
+				% static_cast<unsigned>(m_uploadinglist.size() + 1)
+				% GetMaxSlots()
+				% static_cast<unsigned>(theStats::GetUploadRate() / 1024));
+		}
 		m_allowKicking = false;
 		m_nLastStartUpload = tick;
 		AddUpNextClient();
 		// All slots taken, try to free one
+	} else if (UnderfillHasRoom()) {
+		// Hay margen elastico pero estamos esperando el pacing: PROHIBIDO desalojar a nadie
+		m_allowKicking = false;
 	} else {
 		m_allowKicking = true;
 	}
@@ -1016,3 +1028,65 @@ int CUploadQueue::PopulatePossiblyWaitingList()
 #endif // EXTENDED_UPLOADQUEUE
 
 // File_checked_for_headers
+
+void CUploadQueue::UpdateUnderfillState(uint64 curTick)
+{
+	const uint32 maxUploadKB = thePrefs::GetMaxUpload();
+	const uint64 currentRate = theStats::GetUploadRate();
+	const uint64 capBytes = static_cast<uint64>(maxUploadKB) * 1024;
+
+	if (maxUploadKB == UNLIMITED || maxUploadKB < 10 ||
+	    currentRate * 100 >= capBytes * kUnderfillSlotPercent) {
+		m_underfillSince = 0;
+	} else if (m_underfillSince == 0) {
+		m_underfillSince = curTick;
+	}
+}
+
+bool CUploadQueue::UnderfillAllowsSlot(uint64 curTick) const
+{
+	if (curTick < m_nLastStartUpload + kUnderfillPacingMs) {
+		return false;
+	}
+	if (m_underfillSince == 0 || curTick - m_underfillSince < kUnderfillSlotMs) {
+		return false;
+	}
+	return UnderfillHasRoom();
+}
+
+bool CUploadQueue::UnderfillHasRoom() const
+{
+	if (!thePrefs::GetUploadUnderfillSlots()) {
+		return false;
+	}
+
+	const uint32 maxUploadKB = thePrefs::GetMaxUpload();
+	if (maxUploadKB == UNLIMITED || maxUploadKB < 10) {
+		return false;
+	}
+
+	const uint64 currentRate = theStats::GetUploadRate();
+	const uint64 capBytes = static_cast<uint64>(maxUploadKB) * 1024;
+	if (currentRate * 100 >= capBytes * kUnderfillSlotPercent) {
+		return false;
+	}
+
+	const uint32 baseSlots = GetMaxSlots();
+	const uint32 cap = std::min(baseSlots + std::max<uint32>(1, baseSlots / 2),
+	                            static_cast<uint32>(MAX_UP_CLIENTS_ALLOWED));
+	if (m_uploadinglist.size() >= cap) {
+		return false;
+	}
+
+	size_t busy = 0;
+	for (const CClientRef &ref : m_uploadinglist) {
+		if (const CUpDownClient *cur = ref.GetClient()) {
+			if (const auto *sock = cur->GetSocket()) {
+				if (sock->IsBusyQuickCheck()) {
+					++busy;
+				}
+			}
+		}
+	}
+	return m_uploadinglist.empty() || (busy * 10 < m_uploadinglist.size() * 9);
+}
