@@ -2658,7 +2658,7 @@ The `connection.proxy_*` fields configure the proxy the **daemon** routes its P2
 
 | Kind | What `PATCH` does | Examples |
 | --- | --- | --- |
-| Settable | applied | most of the 156 -- `files.mmap_enabled`, `connection.max_connection_count`, … |
+| Settable | applied | most of the 157 -- `files.mmap_enabled`, `connection.max_connection_count`, … |
 | Read-only status | ignored, request still succeeds | `files.mmap_supported`, `files.media_metadata_available`, `kad.protocol10_supported`, `advanced.debug_categories_supported`, `advanced.log_level_supported`, `advanced.kad_max_served_buddies_supported`, `advanced.debug_categories`, `connection.upnp_supported`, `connection.ipv6_supported`, `connection.natt_supported`, `connection.natt_utp_supported`, `connection.natt_quic_supported`, the six `geoip.*`, the seven `remote_controls.external_connections.*` |
 | Write-only | applied, never echoed on `GET` | `connection.proxy_password` |
 | Compatibility | ignored, request still succeeds, even when it names nothing else | the eight `remote_controls.webserver.*` |
