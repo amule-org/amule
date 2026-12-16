@@ -410,7 +410,7 @@ void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 		// The IPv6 status challenges belong to the connection that asked: a crypt ping that timed
 		// out on the previous server must not force this server's first IPv6 request to the plain
 		// route. ConnectionFailed() (CS_DISCONNECTED) leaves them armed; every login clears them
-		// here, not only in ResetLowIdHolePunchState(), which needs NAT traversal to compile.
+		// here.
 		if (serverudpsocket) {
 			serverudpsocket->ClearStatusChallengeIPv6();
 		}
@@ -497,13 +497,25 @@ bool CServerConnect::IPv6ObfuscatedCryptPingTimedOut() const
 		serverudpsocket->GetIPv6ObfuscatedChallengeSentMs(), ::GetTickCount64());
 }
 
-bool CServerConnect::IPv6ObfuscatedCryptPingArmed() const
+void CServerConnect::FallbackIPv6CryptPingIfPastWindow()
 {
-	if (serverudpsocket == nullptr) {
-		return false;
+	if (connectedsocket == nullptr || serverudpsocket == nullptr) {
+		return;
 	}
-	// The slot is armed only between the crypt ping going out and its answer, or a clear.
-	return serverudpsocket->GetIPv6ObfuscatedChallengeSentMs() != 0;
+	// The window reason is stated once at ShouldSendIPv6PlainFallback().
+	if (!ServerUDPIPv6::ShouldSendIPv6PlainFallback(serverudpsocket->GetIPv6ObfuscatedChallengeSentMs(),
+		    ::GetTickCount64(),
+		    serverudpsocket->IPv6PlainRequestInFlight())) {
+		return;
+	}
+	CServer *server = GetCurrentServer();
+	CServer *entry = server != nullptr ? theApp->serverlist->GetServerMatching(*server) : nullptr;
+	if (entry == nullptr) {
+		return;
+	}
+	// The plain fallback of the IPv6 crypt ping, on the tick's clock: the IPv4 branch's wait is
+	// not this request's window, and an answered IPv4 crypt ping reschedules the round for hours.
+	PingServerOverIPv6(entry, 0x55AA0000 + GetRandomUint16(), true);
 }
 
 void CServerConnect::PingServerOverIPv6(const CServer *server, uint32 challenge, bool plainFallback)
@@ -534,10 +546,10 @@ void CServerConnect::PingServerOverIPv6(const CServer *server, uint32 challenge,
 	route.serverCryptLayerUDPEnabled = thePrefs::IsServerCryptLayerUDPEnabled();
 	// The obfuscated round of the last status request went unanswered past its window: this
 	// request takes the plain fallback to TCP+4, as the IPv4 crypt ping does after its
-	// unanswered round. plainFallback forces the same route when the ServerList fallback branch
-	// asks because the crypt ping is still armed: the IPv4 branch's own wait is that window, and
-	// the full 20,000 ms check below could still be false there.
-	route.obfuscatedInFlightTimedOut = plainFallback || IPv6ObfuscatedCryptPingTimedOut();
+	// unanswered round. plainFallback forces the same route when the 5 s tick asks it, because the
+	// connected server's crypt ping is past its window and unanswered (ShouldSendIPv6PlainFallback).
+	route.obfuscatedInFlightTimedOut =
+		ServerUDPIPv6::RequestRouteIsPlain(plainFallback, IPv6ObfuscatedCryptPingTimedOut());
 	if (ServerUDPIPv6::ChooseStatusRoute(route) == ServerUDPIPv6::StatusRoute::Obfuscated) {
 		// The crypt ping of the IPv4 round, to the server's obfuscation port TCP + 12. Its reply
 		// is keyed with this challenge, so it must not be guessable, and it has its own slot: the
@@ -1023,14 +1035,6 @@ bool CServerConnect::IsConnectedObfuscated() const
 #ifdef ENABLE_NAT_TRAVERSAL
 void CServerConnect::ResetLowIdHolePunchState()
 {
-#ifdef ENABLE_IPV6
-	// The IPv6 status challenges belong to the connection that asked: a crypt ping that timed
-	// out on the previous server must not force this server's first IPv6 request to the plain
-	// route. ConnectionFailed() (CS_DISCONNECTED) leaves them armed; every login clears them.
-	if (serverudpsocket) {
-		serverudpsocket->ClearStatusChallengeIPv6();
-	}
-#endif
 	m_lowIdHolePunchPendingRequests = NatServerHolePunch::PendingRequestSet();
 	m_lowIdHolePunchDialBacks = NatServerHolePunch::DialBackSchedule();
 	m_lowIdHolePunchExpectedEndpoints = NatServerHolePunch::ExpectedEndpointRegistry();

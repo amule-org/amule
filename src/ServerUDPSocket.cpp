@@ -444,7 +444,7 @@ bool CServerUDPSocket::SendCryptPingIPv6(
 	}
 	// The answer window of the IPv4 obfuscated ping starts when it goes out (ServerList.cpp gives
 	// it 20 s before the plain fallback); the crypt ping gets the same window from this moment.
-	m_ipv6ObfuscatedChallengeSentMs = ::GetTickCount64();
+	m_statusChallengesIPv6.obfuscatedSentMs = ::GetTickCount64();
 	return true;
 }
 
@@ -524,20 +524,16 @@ void CServerUDPSocket::OnIPv6PacketReceived(
 						AddressWithPort(address.ToWxString(), port));
 				return;
 			}
-			m_statusChallengesIPv6.obfuscated = 0;
-			m_ipv6ObfuscatedChallengeSentMs = 0;
+			m_statusChallengesIPv6.TakeObfuscated(challenge);
 		} else if (!m_statusChallengesIPv6.TakePlain(challenge)) {
 			throw wxString(CFormat("Invalid challenge on IPv6 OP_GLOBSERVSTATRES packet (0x%x "
 					       "!= 0x%x)") %
 				       challenge % m_statusChallengesIPv6.plain);
 		} else {
-			// The plain answer retires the obfuscated slot with it: the round's status is
-			// learned, and a timed-out crypt ping must not keep the route plain forever --
-			// the next round asks obfuscated once more, as the IPv4 crypt ping does after
-			// its plain answer. A late crypt-ping answer to the retired slot is refused,
-			// as the IPv4 challenge replacement refuses one.
-			m_statusChallengesIPv6.obfuscated = 0;
-			m_ipv6ObfuscatedChallengeSentMs = 0;
+			// The plain answer retires the obfuscated slot with it
+			// (RetireObfuscatedOnPlainAnswer): the round's status is learned, and a timed-out
+			// crypt ping must not keep the route plain forever.
+			ServerUDPIPv6::RetireObfuscatedOnPlainAnswer(m_statusChallengesIPv6);
 		}
 		// The IPv4 challenge, ping bookkeeping, the IPv4 key, flags, the failure counter and the
 		// description request stay with the IPv4 answer. What the IPv6 answer adds is the /64 key

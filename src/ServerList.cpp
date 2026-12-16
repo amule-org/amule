@@ -283,6 +283,13 @@ void CServerList::ServerStats()
 	uint64 tNow = ::GetTickCount64();
 	time_t currentTime = time(NULL);
 
+#ifdef ENABLE_IPV6
+	// The IPv6 crypt ping gets its own plain fallback on this 5 s tick, apart from the IPv4
+	// branch: an answered IPv4 crypt ping clears CryptPingReplyPending and reschedules the round
+	// for hours, so the IPv4 fallback branch would never run for it (ShouldSendIPv6PlainFallback).
+	theApp->serverconnect->FallbackIPv6CryptPingIfPastWindow();
+#endif
+
 	if (theApp->IsConnectedED2K() && !m_servers.empty()) {
 		CServer *ping_server = GetNextStatServer();
 		CServer *test = ping_server;
@@ -390,25 +397,13 @@ void CServerList::ServerStats()
 			theApp->serverconnect->SendUDPPacket(packet, ping_server, true);
 #ifdef ENABLE_IPV6
 			// The IPv4 request above is the one that counts; this only asks the connected
-			// server's IPv6 for its status, with the same challenge. One round asks IPv6 once:
-			// when the obfuscated branch already asked and that ask did not time out, this does
-			// not ask again. An IPv6 crypt ping still armed and unanswered counts as timed out
-			// here: this branch runs after the IPv4 wait, which is the crypt ping's window, and
-			// the two clocks can leave the IPv6 window a second short. The IPv6 obfuscated
-			// round that timed out falls back here to the plain request, as the IPv4 request
-			// above does.
+			// server's IPv6 for its status, with the same challenge, when this round did not
+			// ask IPv6 at all. An armed crypt ping past its window is the tick's own fallback
+			// (ShouldSendIPv6PlainFallback), not this branch's.
 			ServerUDPIPv6::FallbackFacts fallback;
 			fallback.cryptRoundAlreadyAskedIPv6 = cryptRoundAlreadyAskedIPv6;
-			fallback.ipv6ObfuscatedRoundTimedOut =
-				theApp->serverconnect->IPv6ObfuscatedCryptPingTimedOut();
-			fallback.ipv6ObfuscatedCryptPingArmed =
-				theApp->serverconnect->IPv6ObfuscatedCryptPingArmed();
 			if (ServerUDPIPv6::ShouldPingIPv6InFallback(fallback)) {
-				// A round that already asked goes plain (FallbackRequestIsPlain()): the armed
-				// crypt ping's slot must not be overwritten by a second crypt ping.
-				theApp->serverconnect->PingServerOverIPv6(ping_server,
-					challenge,
-					ServerUDPIPv6::FallbackRequestIsPlain(fallback));
+				theApp->serverconnect->PingServerOverIPv6(ping_server, challenge);
 			}
 #endif
 		} else {

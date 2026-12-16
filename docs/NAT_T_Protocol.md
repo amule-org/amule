@@ -705,11 +705,12 @@ dropped:
   per `UDPSERVSTATMINREASKTIME` (20 min). That request leaves from the source the `0x9F` leaves
   from, so the answer's key is keyed to its /64. It goes by the route of every IPv6 status ping
   (`ServerUDPIPv6::ChooseStatusRoute()`): with bit `0x02` and the server UDP crypt layer enabled,
-  the raw crypt ping to TCP port + 12 (a nonzero 4-byte challenge plus 0 to 15
-  random bytes, unencrypted), whose `0xE3 0x97` reply comes from TCP port + 12 encrypted with that
-  challenge as base key (the IPv4 server key and `EncryptSendServer`/`DecryptReceivedServer` are
-  unchanged); otherwise the plain `0x96` to TCP port + 4, as before. The two challenges have a slot
-  each. A reply is applied, key and port included, only when it is from the announced address and
+  the raw crypt ping to TCP port + 12 (a nonzero 4-byte challenge plus 0 to 15 random bytes,
+  unencrypted), whose `0xE3 0x97` reply comes from TCP port + 12 encrypted with that challenge as
+  base key (the IPv4 server key and `EncryptSendServer`/`DecryptReceivedServer` are unchanged);
+  otherwise the plain `0x96` to TCP port + 4, as before. The two challenges have a slot each.
+  After 20 s with no answer to the crypt ping, the round's fallback, or else the next request, goes
+  plain to TCP port + 4, and a plain answer re-arms the crypt route. A reply is applied, key and port included, only when it is from the announced address and
   port of its route, decrypts, and echoes the challenge. The key is never written to a server.met
   and never expires on its own;
 - sending `0x60`: where a LowID-to-LowID contact is declined in `TryToContact()`, next to

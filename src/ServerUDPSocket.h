@@ -61,15 +61,16 @@ public:
 	bool SendCryptPingIPv6(
 		CPacket *packet, const CNetworkAddress &address, uint16 port, uint32 challenge);
 	//! Forgets the IPv6 requests in flight, so a late answer to either is refused.
-	void ClearStatusChallengeIPv6()
-	{
-		m_statusChallengesIPv6.Clear();
-		m_ipv6ObfuscatedChallengeSentMs = 0;
-	}
+	void ClearStatusChallengeIPv6() { m_statusChallengesIPv6.Clear(); }
 	//! When SendCryptPingIPv6() armed the obfuscated slot (GetTickCount64(); 0 when none is in
 	//! flight), so the crypt ping gets the same ~20 s answer window the IPv4 obfuscated ping has
 	//! before its plain fallback.
-	std::uint64_t GetIPv6ObfuscatedChallengeSentMs() const { return m_ipv6ObfuscatedChallengeSentMs; }
+	std::uint64_t GetIPv6ObfuscatedChallengeSentMs() const
+	{
+		return m_statusChallengesIPv6.obfuscatedSentMs;
+	}
+	//! Whether a plain request is in flight: the tick's once-ness for the plain fallback.
+	bool IPv6PlainRequestInFlight() const { return m_statusChallengesIPv6.plain != 0; }
 #endif
 
 private:
@@ -91,7 +92,6 @@ private:
 	//! CServer's, which the IPv4 answer clears: whichever answer came second would otherwise be
 	//! refused, and apart from each other, so one request never disarms the other.
 	ServerUDPIPv6::StatusChallenges m_statusChallengesIPv6;
-	//! When the obfuscated slot was armed (GetTickCount64(); 0 when none), cleared with it.
 	std::uint64_t m_ipv6ObfuscatedChallengeSentMs = 0;
 #endif
 };

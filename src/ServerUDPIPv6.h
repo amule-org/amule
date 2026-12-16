@@ -22,8 +22,8 @@
 //
 // The server UDP socket over IPv6, for one exchange only: OP_GLOBSERVSTATREQ out to the connected
 // server's ST_IPV6, OP_GLOBSERVSTATRES back, plain on TCP+4 or as the obfuscated crypt ping on
-// TCP+12. Pure decisions, no socket. Searches and source
-// requests of every server stay on IPv4, and so does the failure counter.
+// TCP+12. Pure decisions, no socket. Searches and source requests of every server stay on IPv4,
+// and so does the failure counter.
 
 #ifndef AMULE_SERVER_UDP_IPV6_H
 #define AMULE_SERVER_UDP_IPV6_H
@@ -102,12 +102,24 @@ inline bool ObfuscatedChallengeInFlightTimedOut(
 	return sentMs != 0 && nowMs >= sentMs + windowMs;
 }
 
+// Whether the 5 s tick sends the plain fallback for the connected server's crypt ping: the crypt
+// ping is past its window unanswered and no plain request is in flight (the once-ness; the plain
+// answer retires the obfuscated slot, so the tick does not repeat). The window reason is stated
+// here once: an armed crypt ping past its window counts as unanswered, on the GetTickCount64 ms
+// clock of the socket, not on the whole wall seconds of the IPv4 branch's wait.
+inline bool ShouldSendIPv6PlainFallback(std::uint64_t sentMs,
+	std::uint64_t nowMs,
+	bool plainRequestInFlight,
+	std::uint64_t windowMs = kIPv6ObfuscatedRoundWindowMs)
+{
+	return ObfuscatedChallengeInFlightTimedOut(sentMs, nowMs, windowMs) && !plainRequestInFlight;
+}
+
 // The route of one status request, once ShouldPingServerOverIPv6() allowed it. Obfuscated only
 // when the server announced it takes the crypt ping over IPv6 and the server UDP crypt layer is
 // enabled; otherwise the plain request, as before. Our own public IP is no condition here: the
-// /64 key is stamped with our /64, which ShouldPingServerOverIPv6() already requires. After an
-// obfuscated round went unanswered past its window the plain request is the fallback, as on
-// IPv4: the timed-out crypt ping must not keep the route obfuscated.
+// /64 key is stamped with our /64, which ShouldPingServerOverIPv6() already requires. The route
+// facts of one request (plain fallback or timed out) are RequestRouteIsPlain().
 inline StatusRoute ChooseStatusRoute(const RouteFacts &facts)
 {
 	if (facts.obfuscatedInFlightTimedOut) {
@@ -119,41 +131,30 @@ inline StatusRoute ChooseStatusRoute(const RouteFacts &facts)
 		       : StatusRoute::Plain;
 }
 
+// The route facts of one status request: the plain fallback (the tick's clock) forces the plain
+// route even while the window check still reads false, and a timed-out crypt ping forces it too.
+inline bool RequestRouteIsPlain(bool plainFallback, bool timedOut)
+{
+	return plainFallback || timedOut;
+}
+
 // The ServerList fallback branch, the one that runs after an unanswered IPv4 crypt round.
 struct FallbackFacts
 {
 	// The IPv4 crypt ping of this round is still pending: the obfuscated branch ran ~20 s ago and
 	// already sent the IPv6 request, in whichever route it chose.
 	bool cryptRoundAlreadyAskedIPv6 = false;
-	// That IPv6 request was the obfuscated crypt ping, and its window went by without an answer.
-	bool ipv6ObfuscatedRoundTimedOut = false;
-	// The IPv6 obfuscated crypt ping is still armed and unanswered. The fallback branch runs only
-	// after the IPv4 branch's own ~20 s wait -- whole wall seconds against the GetTickCount64 ms
-	// of the IPv6 window -- so the crypt ping can still be inside its window when this branch
-	// runs; the IPv4 wait that brought it here is its window, and counts as timed out.
-	bool ipv6ObfuscatedCryptPingArmed = false;
 };
 
 // Whether the fallback (plain) round asks the connected server's IPv6 for its status besides the
-// IPv4 request. One round asks IPv6 once: when the obfuscated branch already asked and that ask
-// is satisfied (answered or still in flight), the fallback does not ask again. The exceptions are
-// the IPv4 fallback itself: an unanswered IPv6 obfuscated round falls back here to the plain
-// request, as the IPv4 request in the same branch does, and a crypt ping still armed and
-// unanswered counts as unanswered, because the IPv4 wait that brought this branch is its window.
+// IPv4 request. One round asks IPv6 once: when the obfuscated branch already asked, that ask
+// stands. An armed crypt ping past its window is the tick's own fallback
+// (ShouldSendIPv6PlainFallback()), not this branch's: an answered IPv4 crypt ping clears
+// CryptPingReplyPending and reschedules the round for hours, so this branch would never run for
+// it.
 inline bool ShouldPingIPv6InFallback(const FallbackFacts &facts)
 {
-	return !facts.cryptRoundAlreadyAskedIPv6 || facts.ipv6ObfuscatedRoundTimedOut ||
-	       facts.ipv6ObfuscatedCryptPingArmed;
-}
-
-// Whether the fallback branch's IPv6 request is the plain request. The fallback branch asks
-// IPv6 because the obfuscated round already asked and its crypt ping is still armed or timed
-// out -- the IPv4 branch's own wait is that window -- or because the round did not ask IPv6 at
-// all. Only the first reason is a fallback to the plain request; the second can be the round's
-// first ask and may go obfuscated.
-inline bool FallbackRequestIsPlain(const FallbackFacts &fallback)
-{
-	return fallback.cryptRoundAlreadyAskedIPv6;
+	return !facts.cryptRoundAlreadyAskedIPv6;
 }
 
 // The crypt ping datagram: the nonzero @a challenge as 4 little-endian bytes, then at most 15
@@ -178,6 +179,8 @@ struct StatusChallenges
 {
 	std::uint32_t plain = 0;
 	std::uint32_t obfuscated = 0;
+	// When the obfuscated slot was armed (GetTickCount64(); 0 when none), cleared with it.
+	std::uint64_t obfuscatedSentMs = 0;
 
 	// One answer per request.
 	bool TakePlain(std::uint32_t challenge)
@@ -194,10 +197,26 @@ struct StatusChallenges
 			return false;
 		}
 		obfuscated = 0;
+		obfuscatedSentMs = 0;
 		return true;
 	}
-	void Clear() { plain = obfuscated = 0; }
+	void Clear()
+	{
+		plain = 0;
+		obfuscated = 0;
+		obfuscatedSentMs = 0;
+	}
 };
+
+// A plain answer retires the obfuscated slot: the round's status is learned, and a timed-out
+// crypt ping must not keep the route plain forever -- the next round asks obfuscated once more,
+// as the IPv4 crypt ping does after its plain answer. A late crypt answer to the retired slot is
+// refused. Stated once here; CServerUDPSocket::OnIPv6PacketReceived() calls it, the tests pin it.
+inline void RetireObfuscatedOnPlainAnswer(StatusChallenges &challenges)
+{
+	challenges.obfuscated = 0;
+	challenges.obfuscatedSentMs = 0;
+}
 
 struct StatusReplyFacts
 {

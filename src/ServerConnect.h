@@ -230,22 +230,20 @@ public:
 	//! The connected server's ST_IPV6 (Absent when none is connected or it announced none).
 	CNetworkAddress GetConnectedServerIPv6() const;
 	//! Sends one OP_GLOBSERVSTATREQ to the IPv6 of @a server, if it is the connected server and
-	//! ShouldPingServerOverIPv6() allows. Plain with
-	//! @a challenge to TCP + 4, or, when ChooseStatusRoute() says so, the raw crypt ping to TCP + 12
-	//! with a challenge of its own. Besides the IPv4 request, never instead. @a plainFallback
-	//! forces the plain fallback route when the caller asks because the obfuscated round already
-	//! asked and its crypt ping is still armed or timed out: the IPv4 branch's own wait is that
-	//! window, before the full window check of IPv6ObfuscatedCryptPingTimedOut() could flip it.
+	//! ShouldPingServerOverIPv6() allows. Plain with @a challenge to TCP + 4, or, when
+	//! ChooseStatusRoute() says so, the raw crypt ping to TCP + 12 with a challenge of its own.
+	//! Besides the IPv4 request, never instead. @a plainFallback
+	//! forces the plain fallback route when the 5 s tick asks it, because the connected server's
+	//! crypt ping is past its window and unanswered: the tick's clock, before the full window
+	//! check of IPv6ObfuscatedCryptPingTimedOut() could flip it.
 	void PingServerOverIPv6(const CServer *server, uint32 challenge, bool plainFallback = false);
 	//! Whether the IPv6 obfuscated crypt ping in flight went unanswered past its ~20 s window --
 	//! the window the IPv4 obfuscated ping gets before its plain fallback (ServerList.cpp). False
-	//! when no crypt ping is in flight. ChooseStatusRoute() reads it as the route fallback, and
-	//! the ServerList fallback branch reads it to let the IPv6 request through.
+	//! when no crypt ping is in flight. ChooseStatusRoute() reads it as the route fallback.
 	bool IPv6ObfuscatedCryptPingTimedOut() const;
-	//! Whether the IPv6 obfuscated crypt ping is still armed and unanswered, whatever the window
-	//! says: the ServerList fallback branch counts it as timed out, because the IPv4 wait that
-	//! brings it there is the window the crypt ping gets.
-	bool IPv6ObfuscatedCryptPingArmed() const;
+	//! The 5 s tick's own plain fallback for the connected server's crypt ping: past its window
+	//! unanswered and with no plain request in flight, send one plain request (plainFallback).
+	void FallbackIPv6CryptPingIfPastWindow();
 #endif
 
 #if defined(ENABLE_IPV6) && defined(ENABLE_NAT_TRAVERSAL)

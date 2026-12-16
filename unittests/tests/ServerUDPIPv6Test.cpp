@@ -566,88 +566,71 @@ TEST(ServerUDPIPv6, ReaskAfterATimedOutObfuscatedRoundTakesThePlainFallback)
 	ASSERT_TRUE(ChooseStatusRoute(facts) == StatusRoute::Obfuscated);
 }
 
-// The ServerList fallback branch asks IPv6 once per round: it skips the IPv6 request when the
-// obfuscated branch already asked and that ask is not the one that timed out.
-TEST(ServerUDPIPv6, FallbackRoundAsksIPv6WhenTheCryptRoundDidNotAskIt)
+// The ServerList fallback branch asks IPv6 once per round: only when this round did not ask at
+// all. An armed crypt ping past its window is the tick's own fallback, not this branch's.
+TEST(ServerUDPIPv6, FallbackRoundAsksIPv6OnlyWhenTheRoundDidNotAskIt)
 {
 	FallbackFacts facts;
 	ASSERT_TRUE(ShouldPingIPv6InFallback(facts));
-}
-
-TEST(ServerUDPIPv6, FallbackRoundSkipsIPv6WhenTheObfuscatedRoundDidNotTimeOut)
-{
-	FallbackFacts facts;
 	facts.cryptRoundAlreadyAskedIPv6 = true;
-	// Answered (its slot is clear) or still in flight: that round's IPv6 ask stands.
-	facts.ipv6ObfuscatedRoundTimedOut = false;
 	ASSERT_FALSE(ShouldPingIPv6InFallback(facts));
 }
 
-// The IPv6 obfuscated round that timed out is the one case where the fallback branch lets the
-// IPv6 request through even with the IPv4 crypt ping pending: it falls back to the plain
-// request, as the IPv4 request in the same branch does.
-TEST(ServerUDPIPv6, FallbackRoundAsksIPv6WhenTheObfuscatedRoundTimedOut)
+// The IPv6 crypt ping gets its own plain fallback on the 5 s tick, apart from the IPv4 branch:
+// an answered IPv4 crypt ping clears CryptPingReplyPending and reschedules the round for hours,
+// so the IPv4 fallback branch would never run for it. Past the window unanswered and with no
+// plain request in flight, the tick sends the plain request; the once-ness is the plain slot.
+TEST(ServerUDPIPv6, TickFallbackSendsOnePlainRequestWhenTheCryptPingIsPastWindow)
 {
-	FallbackFacts facts;
-	facts.cryptRoundAlreadyAskedIPv6 = true;
-	facts.ipv6ObfuscatedRoundTimedOut = true;
-	ASSERT_TRUE(ShouldPingIPv6InFallback(facts));
+	// Past the 20 s window, nothing in flight: the tick sends the plain request.
+	ASSERT_TRUE(ShouldSendIPv6PlainFallback(1'000'000, 1'020'000, false));
+	// The once-ness: while the plain request is in flight the tick does not resend.
+	ASSERT_FALSE(ShouldSendIPv6PlainFallback(1'000'000, 1'020'000, true));
+	// Inside the window: no fallback yet.
+	ASSERT_FALSE(ShouldSendIPv6PlainFallback(1'000'000, 1'019'999, false));
+	// No crypt ping in flight never times out.
+	ASSERT_FALSE(ShouldSendIPv6PlainFallback(0, 9'999'999, false));
 }
 
-// The IPv4 fallback can run ~19-20 s after the crypt ping: the IPv4 branch's own ~20 s wait is
-// counted in whole wall seconds, against the GetTickCount64 ms of the IPv6 window, so the window
-// can be a second short when this branch runs. An armed, unanswered crypt ping counts as timed
-// out here, so the IPv6 request goes out with the IPv4 one instead of waiting for the next round.
-TEST(ServerUDPIPv6, FallbackRoundAsksIPv6WhenTheCryptPingIsStillArmed)
+// The route facts of one request: the plain fallback (the tick's clock) forces the plain route
+// even while the 20,000 ms window check still reads false, and a timed-out crypt ping forces it
+// too; the round's first ask keeps whatever ChooseStatusRoute() chose.
+TEST(ServerUDPIPv6, PlainFallbackOrTimeoutTakesThePlainRoute)
 {
-	FallbackFacts facts;
-	facts.cryptRoundAlreadyAskedIPv6 = true;
-	// The 20 s GetTickCount64 window has not elapsed: the fallback ran 19 s after the ping.
-	facts.ipv6ObfuscatedRoundTimedOut = false;
-	facts.ipv6ObfuscatedCryptPingArmed = true;
-	ASSERT_TRUE(ShouldPingIPv6InFallback(facts));
-}
-
-// The fallback request of a round that already asked is the plain request: the obfuscated round
-// asked and its crypt ping is still armed, and at ~19 s the 20,000 ms check of
-// IPv6ObfuscatedCryptPingTimedOut() is still false. The route must not stay obfuscated, or the
-// fallback would send a second crypt ping and overwrite the first slot's challenge.
-TEST(ServerUDPIPv6, FallbackRequestOfAnArmedCryptPingGoesPlain)
-{
-	FallbackFacts facts;
-	facts.cryptRoundAlreadyAskedIPv6 = true;
-	facts.ipv6ObfuscatedCryptPingArmed = true;
-	// 19 s after the crypt ping went out: inside the 20 s window, the timed-out fact is false.
-	facts.ipv6ObfuscatedRoundTimedOut = ObfuscatedChallengeInFlightTimedOut(1'000'000, 1'019'000);
-	ASSERT_FALSE(facts.ipv6ObfuscatedRoundTimedOut);
 	RouteFacts route = ObfuscatedRoute();
-	route.obfuscatedInFlightTimedOut = FallbackRequestIsPlain(facts);
+	route.obfuscatedInFlightTimedOut = RequestRouteIsPlain(true, false);
 	ASSERT_TRUE(ChooseStatusRoute(route) == StatusRoute::Plain);
-}
-
-// When the round did not ask IPv6 at all this is the round's first ask, so the request may go
-// obfuscated: FallbackRequestIsPlain() is false and the route stays as ChooseStatusRoute() chose.
-TEST(ServerUDPIPv6, FallbackRequestOfTheRoundsFirstAskStaysObfuscated)
-{
-	FallbackFacts facts;
-	ASSERT_FALSE(FallbackRequestIsPlain(facts));
-	RouteFacts route = ObfuscatedRoute();
-	route.obfuscatedInFlightTimedOut = FallbackRequestIsPlain(facts);
+	route.obfuscatedInFlightTimedOut = RequestRouteIsPlain(false, true);
+	ASSERT_TRUE(ChooseStatusRoute(route) == StatusRoute::Plain);
+	route.obfuscatedInFlightTimedOut = RequestRouteIsPlain(false, false);
 	ASSERT_TRUE(ChooseStatusRoute(route) == StatusRoute::Obfuscated);
 }
 
-// The fallback plain request goes out while the timed-out obfuscated slot is still armed: the
-// plain request takes its own slot and leaves the obfuscated one alone, so a late crypt ping
-// answer is still accepted.
+// Sending the plain request leaves the obfuscated slot alone: each request has its own slot.
 TEST(ServerUDPIPv6, TheFallbackPlainRequestLeavesTheTimedOutObfuscatedSlotAlone)
 {
 	StatusChallenges challenges;
 	challenges.obfuscated = 0x12345678; // Timed out, still armed.
-	challenges.plain = 0x55AA0001;      // The fallback request's own challenge.
+	challenges.obfuscatedSentMs = 1'000'000;
+	challenges.plain = 0x55AA0001; // The fallback request's own challenge.
 	ASSERT_EQUALS(0x12345678u, challenges.obfuscated);
+	ASSERT_EQUALS(1'000'000ull, challenges.obfuscatedSentMs);
+}
+
+// A plain answer retires the obfuscated slot: the round's status is learned, and a timed-out
+// crypt ping must not keep the route plain forever. The rule is stated once at
+// RetireObfuscatedOnPlainAnswer(); a late crypt answer to the retired slot is refused.
+TEST(ServerUDPIPv6, PlainAnswerRetiresTheObfuscatedSlot)
+{
+	StatusChallenges challenges;
+	challenges.obfuscated = 0x12345678;
+	challenges.obfuscatedSentMs = 1'000'000;
+	challenges.plain = 0x55AA0001;
 	ASSERT_TRUE(challenges.TakePlain(0x55AA0001));
-	ASSERT_EQUALS(0x12345678u, challenges.obfuscated);
-	ASSERT_TRUE(challenges.TakeObfuscated(0x12345678));
+	RetireObfuscatedOnPlainAnswer(challenges);
+	ASSERT_EQUALS(0u, challenges.obfuscated);
+	ASSERT_EQUALS(0ull, challenges.obfuscatedSentMs);
+	ASSERT_FALSE(challenges.TakeObfuscated(0x12345678));
 }
 
 TEST(ServerUDPIPv6, CryptPingIsTheChallengeLittleEndianThenPadding)
