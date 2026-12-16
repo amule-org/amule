@@ -375,6 +375,7 @@ wxBEGIN_EVENT_TABLE(PrefsUnifiedDlg, wxDialog)
 	EVT_SPINCTRL(IDC_PORT, PrefsUnifiedDlg::OnTCPClientPortChange)
 
 	// The rest. Organize it!
+	EVT_CHECKBOX(IDC_UPLOAD_UNDERFILL_SLOTS, PrefsUnifiedDlg::OnCheckBoxChange)
 	EVT_CHECKBOX(IDC_UDPENABLE, PrefsUnifiedDlg::OnCheckBoxChange)
 	EVT_CHECKBOX(IDC_KADPROTOCOL10, PrefsUnifiedDlg::OnCheckBoxChange)
 	EVT_CHECKBOX(IDC_CHECKDISKSPACE, PrefsUnifiedDlg::OnCheckBoxChange)
@@ -859,8 +860,8 @@ PrefsUnifiedDlg::PrefsUnifiedDlg(wxWindow *parent)
 				}
 			}
 			list->SetColumnWidth(0, wxLIST_AUTOSIZE);
-#ifdef ENABLE_IPV6
 		} else if (pages[i].m_function == PreferencesConnectionTab) {
+#ifdef ENABLE_IPV6
 			// The bind-address note wraps to the page, so its height follows the page width.
 			if (auto *note = CastChild(IDC_BINDADDRESSIPV6NOTE, WrappingStaticText)) {
 				note->SetLayoutCallback([note, Widget] {
@@ -869,6 +870,12 @@ PrefsUnifiedDlg::PrefsUnifiedDlg(wxWindow *parent)
 				});
 			}
 #endif
+			if (auto *warning = CastChild(IDC_UPLOAD_UNDERFILL_WARNING, WrappingStaticText)) {
+				warning->SetLayoutCallback([warning, Widget] {
+					Widget->Layout();
+					RefreshPreferencesPage(warning);
+				});
+			}
 		} else if (pages[i].m_function == PreferencesServerTab) {
 			m_IndexServerTab = i;
 			m_ServerWidget = Widget;
@@ -1523,6 +1530,7 @@ bool PrefsUnifiedDlg::TransferToWindow()
 #endif
 	UpdateAddressFamiliesControls();
 #endif
+	UpdateUploadUnderfillControls();
 
 	// NAT traversal: shown for a core that has it, with a transport it lacks disabled.
 #ifdef CLIENT_GUI
@@ -1816,6 +1824,27 @@ void PrefsUnifiedDlg::UpdateAddressFamiliesControls()
 	}
 }
 #endif
+
+void PrefsUnifiedDlg::UpdateUploadUnderfillControls()
+{
+	wxSpinCtrl *uploadLimit = CastChild(IDC_MAXUP, wxSpinCtrl);
+	wxCheckBox *underfillBox = CastChild(IDC_UPLOAD_UNDERFILL_SLOTS, wxCheckBox);
+	WrappingStaticText *warning = CastChild(IDC_UPLOAD_UNDERFILL_WARNING, WrappingStaticText);
+	if (!uploadLimit || !underfillBox || !warning) {
+		return;
+	}
+
+	const bool limitActive = (uploadLimit->GetValue() >= 10);
+	underfillBox->Enable(limitActive);
+
+	wxWindow *notice = warning->GetParent();
+	const bool show = limitActive && underfillBox->IsChecked();
+	if (notice->IsShown() != show) {
+		notice->Show(show);
+		notice->GetParent()->Layout();
+		RefreshPreferencesPage(notice);
+	}
+}
 
 void PrefsUnifiedDlg::SetCredentialStateLabel(int id, bool isSet)
 {
@@ -2528,6 +2557,10 @@ void PrefsUnifiedDlg::OnCheckBoxChange(wxCommandEvent &event)
 	}
 
 	switch (id) {
+	case IDC_UPLOAD_UNDERFILL_SLOTS:
+		UpdateUploadUnderfillControls();
+		break;
+
 	case IDC_UDPENABLE:
 		FindWindow(IDC_UDPPORT)->Enable(value);
 		break;
@@ -3381,6 +3414,7 @@ void PrefsUnifiedDlg::OnRateLimitChanged(wxSpinEvent &event)
 		}
 	}
 	SyncBandwidthLimitSliders(this);
+	UpdateUploadUnderfillControls();
 }
 
 void PrefsUnifiedDlg::OnTCPClientPortChange(wxSpinEvent &WXUNUSED(event))

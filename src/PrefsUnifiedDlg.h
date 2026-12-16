@@ -354,6 +354,9 @@ public:
 	void UpdateAddressFamiliesControls();
 #endif
 
+	// Enables elastic upload slots only while an upload limit is active, and shows the warning.
+	void UpdateUploadUnderfillControls();
+
 	wxDECLARE_EVENT_TABLE();
 
 private:
