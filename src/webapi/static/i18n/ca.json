@@ -1143,5 +1143,13 @@
   "prefs_opt_log_level_info": "Informació",
   "prefs_opt_log_level_warn": "Avís",
   "prefs_opt_log_level_error": "Error",
-  "prefs_field_advanced_log_level": "Nivell de registre"
+  "prefs_field_advanced_log_level": "Nivell de registre",
+  "common_err_already_shared": "Aquest fitxer ja es comparteix.",
+  "search_extended": "Cerca avançada",
+  "search_media_hint": "Filtres multimèdia: Kad els aplica; els servidors eD2k poden ignorar-los.",
+  "search_media_daemon_unsupported": "El dimoni connectat no admet els filtres multimèdia. Actualitzeu el dimoni per fer servir aquests camps.",
+  "search_media_title": "Títol",
+  "search_media_unsupported": "El dimoni de l'aMule connectat no admet els filtres multimèdia. Esborreu-los i torneu a cercar.",
+  "search_min_bitrate": "Taxa de bits mínima (kbit/s)",
+  "search_min_duration": "Durada mínima (s)"
 }
