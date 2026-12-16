@@ -1592,6 +1592,8 @@ wxSizer *PreferencesGeneralTab( wxWindow *parent, bool call_fit, bool set_sizer 
     return item0;
 }
 
+static wxWindow *PreferencesWarningNotice( wxWindow *parent, wxWindowID textId, const wxString &text );
+
 wxSizer *PreferencesConnectionTab( wxWindow *parent, bool call_fit, bool set_sizer )
 {
     wxBoxSizer *item0 = new wxBoxSizer( wxVERTICAL );
@@ -1645,6 +1647,15 @@ wxSizer *PreferencesConnectionTab( wxWindow *parent, bool call_fit, bool set_siz
     slotRow->Add(new wxButton( parent, IDC_BANDWIDTH_CALCULATOR, _("Bandwidth calculator...")),
         wxSizerFlags().CenterVertical().Border(wxLEFT, 5));
     limitSizer->Add( slotRow, wxSizerFlags().Expand().Border(wxTOP, 5) );
+    wxCheckBox *extraSlots = new wxCheckBox( parent, IDC_EXTRA_UPLOAD_SLOTS, _("Add upload slots while upload is below the limit") );
+    // xgettext:no-c-format
+    extraSlots->SetToolTip( _("While upload stays below 95% of the limit for 5 seconds, aMule opens one more slot every 2 seconds, up to 50% more slots.") );
+    limitSizer->Add( extraSlots, wxSizerFlags().Expand().Border(wxTOP, 8) );
+
+    wxString extraSlotsWarning = _("Extra upload slots need an upload limit set just below your real line speed. With no limit they do nothing. With a limit above your line speed, they add slots to a saturated line.");
+    wxWindow *extraSlotsNotice = PreferencesWarningNotice( parent, IDC_EXTRA_UPLOAD_WARNING, extraSlotsWarning );
+    extraSlotsNotice->Hide();
+    limitSizer->Add( extraSlotsNotice, wxSizerFlags().Expand().Border(wxTOP, 6) );
     item0->Add( limitSizer, wxSizerFlags().Expand() );
     wxStaticBox *item14 = new wxStaticBox( parent, -1, _("Ports") );
     wxStaticBoxSizer *item13 = new wxStaticBoxSizer( item14, wxVERTICAL );

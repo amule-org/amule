@@ -698,6 +698,7 @@ itself only once no route holds messages.
 | `EC_TAG_CONN_ADVERTISE_IPV6`       | `0x131B` | `bool`   | Legacy view of `AdvertiseIPv6Mode`: `true` only for `1` (always) |
 | `EC_TAG_CONN_ADVERTISE_IPV6_MODE`  | `0x131C` | `uint32` | `AdvertiseIPv6Mode`: `0` when verified, `1` always, `2` never. Authoritative when present; the boolean above is the fallback an older peer understands |
 | `EC_TAG_CONN_NATT_PREFERRED_TRANSPORT` | `0x131D` | `uint8` | `NatTPreferredTransport`: `0` tries QUIC first, `1` uTP; the other transport follows when the first fails |
+| `EC_TAG_CONN_EXTRA_UPLOAD_SLOTS`      | `0x131E` | `bool`   | Extra upload slots enabled while present (absent = off) |
 
 > **Note**: `EC_TAG_CONN_MAX_DL`, `EC_TAG_CONN_MAX_UL`, and
 > `EC_TAG_CONN_SLOT_ALLOCATION` were widened from `uint16` to `uint32`

@@ -59,6 +59,7 @@
 #include "Logger.h"
 #include <common/Format.h>
 #include "UploadBandwidthThrottler.h"
+#include "EMSocket.h"
 #include "GuiEvents.h" // Needed for Notify_*
 #include "ListenSocket.h"
 #include "DownloadQueue.h"
@@ -200,7 +201,7 @@ void CUploadQueue::SortGetBestClient(CClientRef *bestClient)
 	// How many callbacks this pass may have in flight: the slots admission can give at its start.
 	// Read once here because lastupslotHighID changes as the pass takes clients, and a callback
 	// started halfway through must not be judged against a ceiling the pass itself moved.
-	const unsigned maxSlots = GetMaxSlots();
+	const unsigned maxSlots = GetUploadSlotCeiling(tick);
 	const unsigned freeSlots = maxSlots > m_uploadinglist.size() ? maxSlots - m_uploadinglist.size() : 0;
 	const unsigned callbackCeiling = MaxInflightUploadCallbacks(freeSlots, lastupslotHighID);
 	unsigned inFlightCallbacks = 0;
@@ -384,6 +385,8 @@ void CUploadQueue::Process()
 	// the whole queue is LowID and cannot take it -- just one, and the kicked client gets it
 	// straight back if it has HighID.) Running out of sockets stops new clients being added,
 	// but does not kick existing ones, or uploading would cease at once.
+	UpdateUnderfillState(tick);
+
 #if EXTENDED_UPLOADQUEUE
 	if (tick - m_nLastStartUpload < 1000
 #else
@@ -392,11 +395,21 @@ void CUploadQueue::Process()
 		|| theApp->listensocket->TooManySockets()) {
 		m_allowKicking = false;
 		// Already a slot free, try to fill it
-	} else if (m_uploadinglist.size() < GetMaxSlots()) {
+	} else if (m_uploadinglist.size() < GetUploadSlotCeiling(tick)) {
+		const size_t prevUploadingCount = m_uploadinglist.size();
 		m_allowKicking = false;
 		m_nLastStartUpload = tick;
 		AddUpNextClient();
+		if (m_uploadinglist.size() > prevUploadingCount && m_uploadinglist.size() > GetMaxSlots()) {
+			AddDebugLogLineN(logLocalClient,
+				CFormat("Extra upload slot #%u opened (base: %u, rate: %u KB/s)") %
+					static_cast<unsigned>(m_uploadinglist.size()) % GetMaxSlots() %
+					static_cast<unsigned>(theStats::GetUploadRate() / 1024));
+		}
 		// All slots taken, try to free one
+	} else if (UnderfillHasRoom()) {
+		// Room available but pacing delay active: do not evict peers while waiting
+		m_allowKicking = false;
 	} else {
 		m_allowKicking = true;
 	}
@@ -467,7 +480,7 @@ uint32 CUploadQueue::GetMaxSlots() const
 		uint32 bySpeed = (uint32)(kBpsUp / kBpsUpPerClient) + 2;
 		nMaxSlots = bySpeed > N_FLOOR ? bySpeed : N_FLOOR;
 	} else {
-		if (thePrefs::GetMaxUpload() >= 10) {
+		if (thePrefs::GetMaxUpload() >= SLOT_SCALING_MIN_UPLOAD) {
 			nMaxSlots = (uint32)floor((float)thePrefs::GetMaxUpload() / kBpsUpPerClient + 0.5);
 			// floor(x + 0.5) is a way of doing round(x) that works with gcc < 3 ...
 			if (nMaxSlots < MIN_UP_CLIENTS_ALLOWED) {
@@ -602,7 +615,7 @@ bool CUploadQueue::TryTakeLowIdAlternationSlot(CUpDownClient *client)
 	if (!client->m_bAddNextConnect) {
 		return false;
 	}
-	uint32 maxSlots = GetMaxSlots();
+	uint32 maxSlots = GetUploadSlotCeiling();
 	if (lastupslotHighID) {
 		maxSlots++;
 	}
@@ -756,7 +769,8 @@ void CUploadQueue::AddClientToQueue(CUpDownClient *client)
 	client->ClearWaitStartTime();
 	// if possible start upload right away; with nobody waiting the slot is spare capacity
 	if (m_waitinglist.empty() && tick - m_nLastStartUpload >= 1000 &&
-		m_uploadinglist.size() < GetMaxSlots() && !theApp->listensocket->TooManySockets() &&
+		m_uploadinglist.size() < GetUploadSlotCeiling(tick) &&
+		!theApp->listensocket->TooManySockets() &&
 		UploadSlotsInScope(client) < HardMaxUploadSlotsPerScope) {
 		AddUpNextClient(client);
 		m_nLastStartUpload = tick;
@@ -1016,3 +1030,78 @@ int CUploadQueue::PopulatePossiblyWaitingList()
 #endif // EXTENDED_UPLOADQUEUE
 
 // File_checked_for_headers
+
+bool CUploadQueue::IsUploadRateUnderfilled() const
+{
+	const uint32 maxUploadKB = thePrefs::GetMaxUpload();
+	// Also covers UNLIMITED (0).
+	if (maxUploadKB < SLOT_SCALING_MIN_UPLOAD) {
+		return false;
+	}
+	// The 1 s rate: the 30 s GetUploadRate() still reads underfilled for ~30 s after the line fills.
+	const uint64 currentRate = theStats::GetDisplayUploadRate();
+	const uint64 capBytes = static_cast<uint64>(maxUploadKB) * 1024;
+	return currentRate * 100 < capBytes * kUnderfillSlotPercent;
+}
+
+void CUploadQueue::UpdateUnderfillState(uint64 curTick)
+{
+	if (!IsUploadRateUnderfilled()) {
+		m_underfillSince = 0;
+	} else if (m_underfillSince == 0) {
+		m_underfillSince = curTick;
+	}
+}
+
+bool CUploadQueue::UnderfillAllowsSlot(uint64 curTick) const
+{
+	if (curTick < m_nLastStartUpload + kUnderfillPacingMs) {
+		return false;
+	}
+	if (m_underfillSince == 0 || curTick - m_underfillSince < kUnderfillSlotMs) {
+		return false;
+	}
+	return UnderfillHasRoom();
+}
+
+bool CUploadQueue::UnderfillHasRoom() const
+{
+	if (!thePrefs::GetExtraUploadSlots()) {
+		return false;
+	}
+	if (!IsUploadRateUnderfilled()) {
+		return false;
+	}
+
+	const uint32 baseSlots = GetMaxSlots();
+	const uint32 cap = std::min(
+		baseSlots + std::max<uint32>(1, baseSlots / 2), static_cast<uint32>(MAX_UP_CLIENTS_ALLOWED));
+	if (m_uploadinglist.size() >= cap) {
+		return false;
+	}
+
+	size_t busy = 0;
+	for (const CClientRef &ref : m_uploadinglist) {
+		if (const CUpDownClient *cur = ref.GetClient()) {
+			if (const auto *sock = cur->GetSocket()) {
+				if (sock->IsBusyQuickCheck()) {
+					++busy;
+				}
+			}
+		}
+	}
+	return m_uploadinglist.empty() || (busy * 10 < m_uploadinglist.size() * 9);
+}
+
+uint32 CUploadQueue::GetUploadSlotCeiling(uint64 curTick) const
+{
+	const uint32 base = GetMaxSlots();
+	if (!thePrefs::GetExtraUploadSlots() || !IsUploadRateUnderfilled()) {
+		return base;
+	}
+	uint32 ceiling = std::max(base, static_cast<uint32>(m_uploadinglist.size()));
+	if (UnderfillAllowsSlot(curTick ? curTick : GetTickCount64())) {
+		++ceiling;
+	}
+	return ceiling;
+}

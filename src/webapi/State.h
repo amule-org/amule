@@ -1172,6 +1172,7 @@ struct PreferencesSnapshot
 	std::uint32_t max_connection_count = 0;
 	bool autoconnect = false;
 	bool reconnect_on_connection_loss = false;
+	bool extra_upload_slots_enabled = false;
 	bool ed2k_enabled = false;
 	bool kad_enabled = false;
 	// Bind the daemon's listening sockets to this local IP (empty = any).

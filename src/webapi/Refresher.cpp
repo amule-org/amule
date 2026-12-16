@@ -3066,6 +3066,7 @@ void ParseConnectionPrefs(const CECTag *conn, PreferencesSnapshot &out)
 	out.extended_udp_port_enabled = conn->GetTagByName(EC_TAG_CONN_UDP_DISABLE) == nullptr;
 	out.autoconnect = conn->GetTagByName(EC_TAG_CONN_AUTOCONNECT) != nullptr;
 	out.reconnect_on_connection_loss = conn->GetTagByName(EC_TAG_CONN_RECONNECT) != nullptr;
+	out.extra_upload_slots_enabled = conn->GetTagByName(EC_TAG_CONN_EXTRA_UPLOAD_SLOTS) != nullptr;
 	out.ed2k_enabled = conn->GetTagByName(EC_TAG_NETWORK_ED2K) != nullptr;
 	out.kad_enabled = conn->GetTagByName(EC_TAG_NETWORK_KADEMLIA) != nullptr;
 	if (const CECTag *t = conn->GetTagByName(EC_TAG_CONN_BIND_ADDRESS)) {

@@ -286,6 +286,9 @@ CEC_Prefs_Packet::CEC_Prefs_Packet(
 		connPrefs.AddTag(CECTag(EC_TAG_CONN_MAX_UL, thePrefs::GetMaxUpload()));
 		connPrefs.AddTag(CECTag(EC_TAG_CONN_MAX_DL, thePrefs::GetMaxDownload()));
 		connPrefs.AddTag(CECTag(EC_TAG_CONN_SLOT_ALLOCATION, thePrefs::GetSlotAllocation()));
+		if (thePrefs::GetExtraUploadSlots()) {
+			connPrefs.AddTag(CECEmptyTag(EC_TAG_CONN_EXTRA_UPLOAD_SLOTS));
+		}
 		connPrefs.AddTag(CECTag(EC_TAG_CONN_TCP_PORT, thePrefs::GetPort()));
 		connPrefs.AddTag(CECTag(EC_TAG_CONN_UDP_PORT, thePrefs::GetUDPPort()));
 		if (thePrefs::IsUDPDisabled()) {
@@ -882,6 +885,7 @@ bool CEC_Prefs_Packet::Apply(wxArrayString *refusedDirs) const
 		if ((oneTag = thisTab->GetTagByName(EC_TAG_CONN_SLOT_ALLOCATION)) != NULL) {
 			thePrefs::SetSlotAllocation(oneTag->GetInt());
 		}
+		ApplyBoolean(use_tag, thisTab, thePrefs::SetExtraUploadSlots, EC_TAG_CONN_EXTRA_UPLOAD_SLOTS);
 		if ((oneTag = thisTab->GetTagByName(EC_TAG_CONN_TCP_PORT)) != NULL) {
 			thePrefs::SetPort(oneTag->GetInt());
 		}

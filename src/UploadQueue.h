@@ -89,6 +89,14 @@ private:
 	uint32 GetMaxSlots() const;
 	void AddUpNextClient(CUpDownClient *directadd = 0);
 	unsigned UploadSlotsInScope(const CUpDownClient *client) const;
+	uint32 GetUploadSlotCeiling(uint64 curTick = 0) const;
+	bool IsUploadRateUnderfilled() const;
+	void UpdateUnderfillState(uint64 curTick);
+	bool UnderfillHasRoom() const;
+	bool UnderfillAllowsSlot(uint64 curTick) const;
+	static constexpr uint32 kUnderfillSlotMs = 5000;
+	static constexpr uint32 kUnderfillPacingMs = 2000;
+	static constexpr uint64 kUnderfillSlotPercent = 95;
 	bool IsSuspended(const CMD4Hash &hash)
 	{
 		return suspendedUploadsSet.find(hash) != suspendedUploadsSet.end();
@@ -111,6 +119,7 @@ private:
 	uint64 m_lastDisplaySample;
 	bool lastupslotHighID; // VQB lowID alternation
 	bool m_allowKicking;
+	uint64 m_underfillSince = 0;
 	// This KnownFile collects all currently uploading clients for display in the upload list control
 	CKnownFile *m_allUploadingKnownFile;
 };
