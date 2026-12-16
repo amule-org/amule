@@ -1134,5 +1134,12 @@
   "prefs_opt_log_level_warn": "Waarschuwing",
   "prefs_opt_log_level_error": "Fout",
   "prefs_field_advanced_log_level": "Logniveau",
-  "common_err_already_shared": "Dit bestand is al gedeeld."
+  "common_err_already_shared": "Dit bestand is al gedeeld.",
+  "search_extended": "Uitgebreide parameters",
+  "search_media_hint": "Mediafilters: Kad past ze toe, eD2k-servers kunnen ze negeren.",
+  "search_media_daemon_unsupported": "De verbonden daemon ondersteunt mediafilters niet. Update de daemon om deze velden te gebruiken.",
+  "search_media_title": "Titel",
+  "search_media_unsupported": "De verbonden aMule-daemon ondersteunt mediafilters niet. Wis ze en zoek opnieuw.",
+  "search_min_bitrate": "Min. bitwaarde (kbit/s)",
+  "search_min_duration": "Min. duur (s)"
 }

@@ -1143,5 +1143,13 @@
   "prefs_opt_log_level_info": "Сведения",
   "prefs_opt_log_level_warn": "Предупреждение",
   "prefs_opt_log_level_error": "Ошибка",
-  "prefs_field_advanced_log_level": "Уровень журналирования"
+  "prefs_field_advanced_log_level": "Уровень журналирования",
+  "common_err_already_shared": "Этот файл уже публикуется.",
+  "search_extended": "Расширенные параметры",
+  "search_media_hint": "Фильтры медиафайлов: Kad применяет их; серверы eD2k могут их игнорировать.",
+  "search_media_daemon_unsupported": "Подключённый демон не поддерживает фильтры медиафайлов. Обновите демон, чтобы использовать эти поля.",
+  "search_media_title": "Название",
+  "search_media_unsupported": "Подключённый демон aMule не поддерживает фильтры медиафайлов. Очистите их и выполните поиск снова.",
+  "search_min_bitrate": "Мин. битрейт (кбит/с)",
+  "search_min_duration": "Мин. длительность (с)"
 }
