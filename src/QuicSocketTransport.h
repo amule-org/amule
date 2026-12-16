@@ -89,7 +89,12 @@ public:
 	uint16_t GetPeerPort() const override { return m_port; }
 	//! The peer's NAT moved it to @p port (CQuicContext follows it).
 	void MovePeerPort(uint16_t port) { m_port = port; }
+	//! A dialed stream is connected: the dialing socket hears OnStreamConnected() and sends its
+	//! hello.
 	void MarkConnected();
+	//! An accepted stream is connected and writable, with no connect event, as an accepted uTP
+	//! stream: its peer speaks first.
+	void MarkAccepted();
 	size_t OnPayload(const uint8_t *, size_t);
 	void OnWritable();
 	void OnEnded(int error = 0);
@@ -113,6 +118,7 @@ public:
 	static constexpr size_t kMaxReadWindow = 8 * 1024 * 1024;
 
 private:
+	void SetConnected(bool announce);
 	void RequestFlushLocked(IStreamTransportEvents *&);
 	//! Raises a flush request to the sink, unless it was detached since @a event was read.
 	void RaiseFlushRequest(IStreamTransportEvents *event);

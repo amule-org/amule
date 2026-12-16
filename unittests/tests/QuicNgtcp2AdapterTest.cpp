@@ -1083,6 +1083,54 @@ TEST(QuicNgtcp2Adapter, AnInboundStreamIsMarkedInboundAndADialledOneIsNot)
 	acceptor.accepted.reset();
 }
 
+// An accepted stream gets no connect event, only the writable one. With a connect event, a peer
+// hello read before that event was answered and then followed by our own hello, and the peer's
+// next packet was refused as sent before the handshake finished.
+TEST(QuicNgtcp2Adapter, AnAcceptedStreamGetsNoConnectEvent)
+{
+	Session s;
+	Credentials c;
+	Verifier v;
+	auto sink = std::make_shared<Sink>();
+	auto engine = std::make_shared<Engine>();
+	CQuicNgtcp2Factory factory(Policy(s, c, v), sink, engine, kTestIdentity);
+	struct CountingEvents : IStreamTransportEvents
+	{
+		unsigned connected = 0;
+		unsigned writable = 0;
+		void OnStreamConnected() override { ++connected; }
+		void OnStreamReadable() override {}
+		void OnStreamWritable() override { ++writable; }
+		void OnStreamLost() override {}
+		void OnFlushRequested() override {}
+	} events;
+	struct ListeningAcceptor : IQuicStreamAcceptor
+	{
+		IStreamTransportEvents *events = nullptr;
+		std::unique_ptr<IStreamTransport> accepted;
+		bool AcceptStream(std::unique_ptr<IStreamTransport> &transport,
+			const CNetworkAddress &,
+			uint16_t) override
+		{
+			transport->SetEvents(events);
+			accepted = std::move(transport);
+			return true;
+		}
+	} acceptor;
+	acceptor.events = &events;
+	factory.SetAcceptor(&acceptor);
+	const auto p = Initial();
+
+	auto inbound = InboundWithProof(factory, *engine);
+	ASSERT_TRUE(inbound->ProcessDatagram(p.data(), p.size(), 0));
+	ASSERT_TRUE(acceptor.accepted != nullptr);
+	ASSERT_TRUE(acceptor.accepted->IsConnected());
+	ASSERT_EQUALS(0u, events.connected);
+	ASSERT_EQUALS(1u, events.writable);
+	acceptor.accepted->SetEvents(nullptr);
+	acceptor.accepted.reset();
+}
+
 TEST(QuicNgtcp2Adapter, AStreamEndedBeforeTheHandoffReportsTheDialAsFailed)
 {
 	Session s;
