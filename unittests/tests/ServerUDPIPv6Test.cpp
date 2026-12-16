@@ -633,6 +633,24 @@ TEST(ServerUDPIPv6, PlainAnswerRetiresTheObfuscatedSlot)
 	ASSERT_FALSE(challenges.TakeObfuscated(0x12345678));
 }
 
+// A crypt answer that arrives after the plain fallback went out retires that plain request, so a
+// lost plain answer cannot block the fallback of the next crypt ping.
+TEST(ServerUDPIPv6, CryptAnswerRetiresThePlainSlot)
+{
+	StatusChallenges challenges;
+	challenges.obfuscated = 0x12345678;
+	challenges.obfuscatedSentMs = 1'000'000;
+	challenges.plain = 0x55AA0001;
+	ASSERT_TRUE(challenges.TakeObfuscated(0x12345678));
+	RetirePlainOnObfuscatedAnswer(challenges);
+	ASSERT_EQUALS(0u, challenges.plain);
+	ASSERT_FALSE(challenges.TakePlain(0x55AA0001));
+	challenges.obfuscated = 0x9ABCDEF0;
+	challenges.obfuscatedSentMs = 2'000'000;
+	ASSERT_TRUE(
+		ShouldSendIPv6PlainFallback(challenges.obfuscatedSentMs, 2'020'000, challenges.plain != 0));
+}
+
 TEST(ServerUDPIPv6, CryptPingIsTheChallengeLittleEndianThenPadding)
 {
 	const std::vector<std::uint8_t> padding{ 0xAA, 0xBB, 0xCC };

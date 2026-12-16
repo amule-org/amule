@@ -218,6 +218,14 @@ inline void RetireObfuscatedOnPlainAnswer(StatusChallenges &challenges)
 	challenges.obfuscatedSentMs = 0;
 }
 
+// A crypt answer retires the plain request in flight the same way. Otherwise a lost plain
+// fallback keeps the plain slot armed, and ShouldSendIPv6PlainFallback() skips the next crypt
+// ping's fallback.
+inline void RetirePlainOnObfuscatedAnswer(StatusChallenges &challenges)
+{
+	challenges.plain = 0;
+}
+
 struct StatusReplyFacts
 {
 	// A server connection is up; the other fields describe that server.

@@ -525,6 +525,7 @@ void CServerUDPSocket::OnIPv6PacketReceived(
 				return;
 			}
 			m_statusChallengesIPv6.TakeObfuscated(challenge);
+			ServerUDPIPv6::RetirePlainOnObfuscatedAnswer(m_statusChallengesIPv6);
 		} else if (!m_statusChallengesIPv6.TakePlain(challenge)) {
 			throw wxString(CFormat("Invalid challenge on IPv6 OP_GLOBSERVSTATRES packet (0x%x "
 					       "!= 0x%x)") %
