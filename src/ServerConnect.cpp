@@ -479,6 +479,15 @@ CNetworkAddress CServerConnect::GetConnectedServerIPv6() const
 	return CNetworkAddress::Absent();
 }
 
+bool CServerConnect::IPv6ObfuscatedCryptPingTimedOut() const
+{
+	if (serverudpsocket == nullptr) {
+		return false;
+	}
+	return ServerUDPIPv6::ObfuscatedChallengeInFlightTimedOut(
+		serverudpsocket->GetIPv6ObfuscatedChallengeSentMs(), ::GetTickCount64());
+}
+
 void CServerConnect::PingServerOverIPv6(const CServer *server, uint32 challenge)
 {
 	if (server == nullptr || !IsCurrentServer(server) || !serverudpsocket) {
@@ -506,6 +515,10 @@ void CServerConnect::PingServerOverIPv6(const CServer *server, uint32 challenge)
 	route.serverNattIPv6Flags = connectedsocket->GetNattIPv6Flags();
 	route.serverCryptLayerUDPEnabled = thePrefs::IsServerCryptLayerUDPEnabled();
 	route.publicIPKnown = theApp->GetPublicIP() != 0;
+	// The obfuscated round of the last status request went unanswered past its window: this
+	// request takes the plain fallback to TCP+4, as the IPv4 crypt ping does after its
+	// unanswered round.
+	route.obfuscatedInFlightTimedOut = IPv6ObfuscatedCryptPingTimedOut();
 	if (ServerUDPIPv6::ChooseStatusRoute(route) == ServerUDPIPv6::StatusRoute::Obfuscated) {
 		// The crypt ping of the IPv4 round, to the server's obfuscation port TCP + 12. Its reply
 		// is keyed with this challenge, so it must not be guessable, and it has its own slot: the
@@ -1256,7 +1269,8 @@ void CServerConnect::TryReaskIPv6ServerStatus(
 		return;
 	}
 	m_lastIPv6StatusReaskMs = now;
-	// The route is the one of a status ping round (PingServerOverIPv6() chooses it). The plain
+	// The route is the one of a status ping round (PingServerOverIPv6() chooses it with
+	// ChooseStatusRoute(), the plain fallback after a timed-out crypt ping included). The plain
 	// request carries the same challenge shape: the 0x55AA bytes make the server answer in the
 	// extended form, and the answer carries the /64 key and port this waits for.
 	PingServerOverIPv6(&server, 0x55AA0000 + GetRandomUint16());

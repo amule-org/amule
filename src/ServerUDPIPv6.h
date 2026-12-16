@@ -85,17 +85,59 @@ struct RouteFacts
 	bool serverCryptLayerUDPEnabled = false;
 	// theApp->GetPublicIP() is nonzero, the same condition as the IPv4 crypt ping.
 	bool publicIPKnown = false;
+	// The previous obfuscated crypt ping went out without an answer within its window (see
+	// ObfuscatedChallengeInFlightTimedOut()): the next request falls back to the plain request,
+	// as the IPv4 crypt ping does after its unanswered round.
+	bool obfuscatedInFlightTimedOut = false;
 };
+
+// The answer window the IPv4 obfuscated ping gets before the plain fallback: ServerList.cpp gives
+// it 20 s (SetLastPingedTime((currentTime - UDPSERVSTATREASKTIME) + 20)). The IPv6 crypt ping gets
+// the same window.
+constexpr std::uint64_t kIPv6ObfuscatedRoundWindowMs = 20'000;
+
+// Whether the obfuscated crypt ping sent at @a sentMs (GetTickCount64(); 0 when none is in flight)
+// went unanswered past its window. No crypt ping in flight never times out.
+inline bool ObfuscatedChallengeInFlightTimedOut(
+	std::uint64_t sentMs, std::uint64_t nowMs, std::uint64_t windowMs = kIPv6ObfuscatedRoundWindowMs)
+{
+	return sentMs != 0 && nowMs >= sentMs + windowMs;
+}
 
 // The route of one status request, once ShouldPingServerOverIPv6() allowed it. Obfuscated only
 // when the server announced it takes the crypt ping over IPv6 and the IPv4 crypt ping would run
-// too; otherwise the plain request, as before.
+// too; otherwise the plain request, as before. After an obfuscated round went unanswered past its
+// window the plain request is the fallback, as on IPv4: the timed-out crypt ping must not keep the
+// route obfuscated.
 inline StatusRoute ChooseStatusRoute(const RouteFacts &facts)
 {
+	if (facts.obfuscatedInFlightTimedOut) {
+		return StatusRoute::Plain;
+	}
 	return ServerNatTIPv6::ObfuscatedOverIPv6(facts.serverNattIPv6Flags) &&
 			       facts.serverCryptLayerUDPEnabled && facts.publicIPKnown
 		       ? StatusRoute::Obfuscated
 		       : StatusRoute::Plain;
+}
+
+// The ServerList fallback branch, the one that runs after an unanswered IPv4 crypt round.
+struct FallbackFacts
+{
+	// The IPv4 crypt ping of this round is still pending: the obfuscated branch ran ~20 s ago and
+	// already sent the IPv6 request, in whichever route it chose.
+	bool cryptRoundAlreadyAskedIPv6 = false;
+	// That IPv6 request was the obfuscated crypt ping, and its window went by without an answer.
+	bool ipv6ObfuscatedRoundTimedOut = false;
+};
+
+// Whether the fallback (plain) round asks the connected server's IPv6 for its status besides the
+// IPv4 request. One round asks IPv6 once: when the obfuscated branch already asked and that ask
+// is satisfied (answered or still in flight), the fallback does not ask again. The exception is
+// the IPv4 fallback itself: an unanswered IPv6 obfuscated round falls back here to the plain
+// request, as the IPv4 request in the same branch does.
+inline bool ShouldPingIPv6InFallback(const FallbackFacts &facts)
+{
+	return !facts.cryptRoundAlreadyAskedIPv6 || facts.ipv6ObfuscatedRoundTimedOut;
 }
 
 // The crypt ping datagram: the nonzero @a challenge as 4 little-endian bytes, then at most 15

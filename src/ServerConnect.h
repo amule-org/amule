@@ -234,6 +234,11 @@ public:
 	//! @a challenge to TCP + 4, or, when ChooseStatusRoute() says so, the raw crypt ping to TCP + 12
 	//! with a challenge of its own. Besides the IPv4 request, never instead.
 	void PingServerOverIPv6(const CServer *server, uint32 challenge);
+	//! Whether the IPv6 obfuscated crypt ping in flight went unanswered past its ~20 s window --
+	//! the window the IPv4 obfuscated ping gets before its plain fallback (ServerList.cpp). False
+	//! when no crypt ping is in flight. ChooseStatusRoute() reads it as the route fallback, and
+	//! the ServerList fallback branch reads it to let the IPv6 request through.
+	bool IPv6ObfuscatedCryptPingTimedOut() const;
 #endif
 
 #if defined(ENABLE_IPV6) && defined(ENABLE_NAT_TRAVERSAL)
