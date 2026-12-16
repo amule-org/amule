@@ -5493,6 +5493,19 @@ msgid "Bandwidth calculator..."
 msgstr "Giới hạn băng thông"
 
 #: src/muuli_wdr.cpp
+msgid "Add upload slots while upload is below the limit"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+#, no-c-format
+msgid "While upload stays below 95% of the limit for 5 seconds, aMule opens one more slot every 2 seconds, up to 50% more slots."
+msgstr ""
+
+#: src/muuli_wdr.cpp
+msgid "Extra upload slots need an upload limit set just below your real line speed. With no limit they do nothing. With a limit above your line speed, they add slots to a saturated line."
+msgstr ""
+
+#: src/muuli_wdr.cpp
 msgid "Ports"
 msgstr "Cổng"
 
