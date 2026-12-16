@@ -404,7 +404,11 @@ void CServerList::ServerStats()
 			fallback.ipv6ObfuscatedCryptPingArmed =
 				theApp->serverconnect->IPv6ObfuscatedCryptPingArmed();
 			if (ServerUDPIPv6::ShouldPingIPv6InFallback(fallback)) {
-				theApp->serverconnect->PingServerOverIPv6(ping_server, challenge);
+				// A round that already asked goes plain (FallbackRequestIsPlain()): the armed
+				// crypt ping's slot must not be overwritten by a second crypt ping.
+				theApp->serverconnect->PingServerOverIPv6(ping_server,
+					challenge,
+					ServerUDPIPv6::FallbackRequestIsPlain(fallback));
 			}
 #endif
 		} else {

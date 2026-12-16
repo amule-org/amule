@@ -506,7 +506,7 @@ bool CServerConnect::IPv6ObfuscatedCryptPingArmed() const
 	return serverudpsocket->GetIPv6ObfuscatedChallengeSentMs() != 0;
 }
 
-void CServerConnect::PingServerOverIPv6(const CServer *server, uint32 challenge)
+void CServerConnect::PingServerOverIPv6(const CServer *server, uint32 challenge, bool plainFallback)
 {
 	if (server == nullptr || !IsCurrentServer(server) || !serverudpsocket) {
 		return;
@@ -534,8 +534,10 @@ void CServerConnect::PingServerOverIPv6(const CServer *server, uint32 challenge)
 	route.serverCryptLayerUDPEnabled = thePrefs::IsServerCryptLayerUDPEnabled();
 	// The obfuscated round of the last status request went unanswered past its window: this
 	// request takes the plain fallback to TCP+4, as the IPv4 crypt ping does after its
-	// unanswered round.
-	route.obfuscatedInFlightTimedOut = IPv6ObfuscatedCryptPingTimedOut();
+	// unanswered round. plainFallback forces the same route when the ServerList fallback branch
+	// asks because the crypt ping is still armed: the IPv4 branch's own wait is that window, and
+	// the full 20,000 ms check below could still be false there.
+	route.obfuscatedInFlightTimedOut = plainFallback || IPv6ObfuscatedCryptPingTimedOut();
 	if (ServerUDPIPv6::ChooseStatusRoute(route) == ServerUDPIPv6::StatusRoute::Obfuscated) {
 		// The crypt ping of the IPv4 round, to the server's obfuscation port TCP + 12. Its reply
 		// is keyed with this challenge, so it must not be guessable, and it has its own slot: the

@@ -146,6 +146,16 @@ inline bool ShouldPingIPv6InFallback(const FallbackFacts &facts)
 	       facts.ipv6ObfuscatedCryptPingArmed;
 }
 
+// Whether the fallback branch's IPv6 request is the plain request. The fallback branch asks
+// IPv6 because the obfuscated round already asked and its crypt ping is still armed or timed
+// out -- the IPv4 branch's own wait is that window -- or because the round did not ask IPv6 at
+// all. Only the first reason is a fallback to the plain request; the second can be the round's
+// first ask and may go obfuscated.
+inline bool FallbackRequestIsPlain(const FallbackFacts &fallback)
+{
+	return fallback.cryptRoundAlreadyAskedIPv6;
+}
+
 // The crypt ping datagram: the nonzero @a challenge as 4 little-endian bytes, then at most 15
 // bytes of @a padding (the server takes 4..=19 bytes). It is sent as is: CPacket only carries
 // the raw bytes, which are not read as a protocol and an opcode, and nothing is encrypted.
