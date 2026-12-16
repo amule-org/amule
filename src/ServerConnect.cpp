@@ -57,6 +57,7 @@
 #include "ServerUDPIPv6.h"    // Needed for ShouldPingServerOverIPv6
 #include "LibSocket.h"        // Needed for GetSocketAdvertisedIPv6
 #include "PeerAddressing.h"   // Needed for NatTSourceIPv6
+#include "RandomFunctions.h"  // Needed for GetRandomUint16, GetRandomUint32
 #endif
 #ifdef ENABLE_NAT_TRAVERSAL
 #include "NatServerHolePunch.h"              // Needed for BuildUdpPortsLoginValue, ShouldSendKeepalive
@@ -69,9 +70,8 @@
 #include <protocol/ed2k/Client2Client/UDP.h> // Needed for OP_HOLEPUNCH
 #endif
 #ifdef AMULE_NAT_IPV6_PUNCH
-#include "LibSocket.h"       // Needed for GetSocketAdvertisedIPv6, GetSocketLocalIPv6
-#include "PeerAddressing.h"  // Needed for NatTSourceIPv6
-#include "RandomFunctions.h" // Needed for GetRandomUint16
+#include "LibSocket.h"      // Needed for GetSocketAdvertisedIPv6, GetSocketLocalIPv6
+#include "PeerAddressing.h" // Needed for NatTSourceIPv6
 #endif
 
 // #define DEBUG_CLIENT_PROTOCOL
@@ -406,6 +406,15 @@ void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 			    sender->cur_server->GetListName() % sender->cur_server->GetFullIP() %
 			    sender->GetConnectPort());
 		connectedsocket = sender;
+#ifdef ENABLE_IPV6
+		// The IPv6 status challenges belong to the connection that asked: a crypt ping that timed
+		// out on the previous server must not force this server's first IPv6 request to the plain
+		// route. ConnectionFailed() (CS_DISCONNECTED) leaves them armed; every login clears them
+		// here.
+		if (serverudpsocket) {
+			serverudpsocket->ClearStatusChallengeIPv6();
+		}
+#endif
 #ifdef ENABLE_NAT_TRAVERSAL
 		// Target IDs belong to this server session; a reconnect starts with no pending punch.
 		ResetLowIdHolePunchState();
@@ -479,7 +488,37 @@ CNetworkAddress CServerConnect::GetConnectedServerIPv6() const
 	return CNetworkAddress::Absent();
 }
 
-void CServerConnect::PingServerOverIPv6(const CServer *server, uint32 challenge)
+bool CServerConnect::IPv6ObfuscatedCryptPingTimedOut() const
+{
+	if (serverudpsocket == nullptr) {
+		return false;
+	}
+	return ServerUDPIPv6::ObfuscatedChallengeInFlightTimedOut(
+		serverudpsocket->GetIPv6ObfuscatedChallengeSentMs(), ::GetTickCount64());
+}
+
+void CServerConnect::FallbackIPv6CryptPingIfPastWindow()
+{
+	if (connectedsocket == nullptr || serverudpsocket == nullptr) {
+		return;
+	}
+	// The window reason is stated once at ShouldSendIPv6PlainFallback().
+	if (!ServerUDPIPv6::ShouldSendIPv6PlainFallback(serverudpsocket->GetIPv6ObfuscatedChallengeSentMs(),
+		    ::GetTickCount64(),
+		    serverudpsocket->IPv6PlainRequestInFlight())) {
+		return;
+	}
+	CServer *server = GetCurrentServer();
+	CServer *entry = server != nullptr ? theApp->serverlist->GetServerMatching(*server) : nullptr;
+	if (entry == nullptr) {
+		return;
+	}
+	// The plain fallback of the IPv6 crypt ping, on the tick's clock: the IPv4 branch's wait is
+	// not this request's window, and an answered IPv4 crypt ping reschedules the round for hours.
+	PingServerOverIPv6(entry, 0x55AA0000 + GetRandomUint16(), true);
+}
+
+void CServerConnect::PingServerOverIPv6(const CServer *server, uint32 challenge, bool plainFallback)
 {
 	if (server == nullptr || !IsCurrentServer(server) || !serverudpsocket) {
 		return;
@@ -499,6 +538,42 @@ void CServerConnect::PingServerOverIPv6(const CServer *server, uint32 challenge)
 	if (!ServerUDPIPv6::ShouldPingServerOverIPv6(facts)) {
 		// Do not leave an old challenge armed.
 		serverudpsocket->ClearStatusChallengeIPv6();
+		return;
+	}
+
+	ServerUDPIPv6::RouteFacts route;
+	route.serverNattIPv6Flags = connectedsocket->GetNattIPv6Flags();
+	route.serverCryptLayerUDPEnabled = thePrefs::IsServerCryptLayerUDPEnabled();
+	// The obfuscated round of the last status request went unanswered past its window: this
+	// request takes the plain fallback to TCP+4, as the IPv4 crypt ping does after its
+	// unanswered round. plainFallback forces the same route when the 5 s tick asks it, because the
+	// connected server's crypt ping is past its window and unanswered (ShouldSendIPv6PlainFallback).
+	route.obfuscatedInFlightTimedOut =
+		ServerUDPIPv6::RequestRouteIsPlain(plainFallback, IPv6ObfuscatedCryptPingTimedOut());
+	if (ServerUDPIPv6::ChooseStatusRoute(route) == ServerUDPIPv6::StatusRoute::Obfuscated) {
+		// The crypt ping of the IPv4 round, to the server's obfuscation port TCP + 12. Its reply
+		// is keyed with this challenge, so it must not be guessable, and it has its own slot: the
+		// plain request keeps working beside it.
+		uint32 cryptChallenge = GetRandomUint32();
+		if (cryptChallenge == 0) {
+			cryptChallenge++;
+		}
+		std::vector<uint8_t> padding(rand() % 16);
+		for (uint8_t &byte : padding) {
+			byte = static_cast<uint8_t>(rand());
+		}
+		const std::vector<uint8_t> ping = ServerUDPIPv6::BuildCryptPing(cryptChallenge, padding);
+		// CPacket only carries the raw bytes: they are not read as a protocol and an opcode.
+		CPacket *cryptPacket = new CPacket(ping[1], ping.size() - 2, ping[0]);
+		cryptPacket->CopyToDataBuffer(0, ping.data() + 2, ping.size() - 2);
+		const uint32 cryptSize = cryptPacket->GetPacketSize();
+		const uint16 cryptPort = static_cast<uint16>(server->GetPort() + 12);
+		AddDebugLogLineN(logServerUDP,
+			CFormat(">> Sending OP__GlobServStatReq (obfuscated) over IPv6 to %s") %
+				AddressWithPort(serverIPv6.ToWxString(), cryptPort));
+		if (serverudpsocket->SendCryptPingIPv6(cryptPacket, serverIPv6, cryptPort, cryptChallenge)) {
+			theStats::AddUpOverheadServer(cryptSize);
+		}
 		return;
 	}
 
@@ -1225,8 +1300,10 @@ void CServerConnect::TryReaskIPv6ServerStatus(
 		return;
 	}
 	m_lastIPv6StatusReaskMs = now;
-	// The same challenge shape as the status ping rounds: the 0x55AA bytes make the server answer
-	// in the extended form, and the answer carries the /64 key and port this waits for.
+	// The route is the one of a status ping round (PingServerOverIPv6() chooses it with
+	// ChooseStatusRoute(), the plain fallback after a timed-out crypt ping included). The plain
+	// request carries the same challenge shape: the 0x55AA bytes make the server answer in the
+	// extended form, and the answer carries the /64 key and port this waits for.
 	PingServerOverIPv6(&server, 0x55AA0000 + GetRandomUint16());
 }
 #endif

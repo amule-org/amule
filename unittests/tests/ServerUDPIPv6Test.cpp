@@ -29,6 +29,7 @@
 #include "ServerUDPIPv6.h"
 
 #include <string>
+#include <vector>
 
 using namespace muleunit;
 using namespace ServerStatusReply;
@@ -450,4 +451,317 @@ TEST(ServerUDPIPv6, PingIsRelativeToTheReceivingServersLastPing)
 	ApplyServerStatus(b, SampleStatus(), true, 1000);
 	ASSERT_EQUALS(900u, a.ping);
 	ASSERT_EQUALS(600u, b.ping);
+}
+
+namespace
+{
+RouteFacts ObfuscatedRoute()
+{
+	RouteFacts facts;
+	facts.serverNattIPv6Flags = ServerNatTIPv6::NATT_IPV6_OBFUSCATED;
+	facts.serverCryptLayerUDPEnabled = true;
+	return facts;
+}
+
+StatusReplyFacts AcceptableObfuscatedSource()
+{
+	StatusReplyFacts facts = Acceptable();
+	facts.sourcePort = 4673;
+	facts.serverObfuscatedUdpPort = 4673;
+	return facts;
+}
+
+ObfuscatedReplyFacts AcceptableObfuscatedReply()
+{
+	ObfuscatedReplyFacts facts;
+	facts.protocol = OP_EDONKEYPROT;
+	facts.opcode = OP_GLOBSERVSTATRES;
+	facts.challenge = 0x12345678;
+	facts.armedChallenge = 0x12345678;
+	return facts;
+}
+} // namespace
+
+// The IPv6 /64 key is stamped with our /64, which ShouldPingServerOverIPv6() already requires,
+// so RouteFacts carries no condition of its own on our public IPv4: the IPv4 crypt ping's
+// publicIPKnown is not copied here.
+TEST(ServerUDPIPv6, RouteIsObfuscatedWhenEveryConditionHolds)
+{
+	ASSERT_TRUE(ChooseStatusRoute(ObfuscatedRoute()) == StatusRoute::Obfuscated);
+}
+
+TEST(ServerUDPIPv6, RouteIsPlainWithoutBit02)
+{
+	RouteFacts facts = ObfuscatedRoute();
+	facts.serverNattIPv6Flags = ServerNatTIPv6::NATT_IPV6_KEEPALIVE;
+	ASSERT_TRUE(ChooseStatusRoute(facts) == StatusRoute::Plain);
+	facts.serverNattIPv6Flags = 0;
+	ASSERT_TRUE(ChooseStatusRoute(facts) == StatusRoute::Plain);
+}
+
+TEST(ServerUDPIPv6, RouteIsObfuscatedWithBit02AmongOthers)
+{
+	RouteFacts facts = ObfuscatedRoute();
+	facts.serverNattIPv6Flags = 0x03;
+	ASSERT_TRUE(ChooseStatusRoute(facts) == StatusRoute::Obfuscated);
+}
+
+TEST(ServerUDPIPv6, RouteIsPlainWithTheServerCryptLayerOff)
+{
+	RouteFacts facts = ObfuscatedRoute();
+	facts.serverCryptLayerUDPEnabled = false;
+	ASSERT_TRUE(ChooseStatusRoute(facts) == StatusRoute::Plain);
+}
+
+// The IPv4 obfuscated ping gets a ~20 s window to answer (ServerList.cpp's
+// SetLastPingedTime((now - UDPSERVSTATREASKTIME) + 20)) before the plain fallback. The IPv6
+// crypt ping gets the same window, and its expiry is what flips the route.
+TEST(ServerUDPIPv6, ObfuscatedRoundTimesOutOnlyAfterTheWindow)
+{
+	// No crypt ping in flight: it never times out.
+	ASSERT_FALSE(ObfuscatedChallengeInFlightTimedOut(0, 1'000'000));
+	// Sent within the window: still in flight.
+	ASSERT_FALSE(ObfuscatedChallengeInFlightTimedOut(1'000'000, 1'000'000 + 19'999));
+	// The window's end and beyond: timed out, the same 20 s the IPv4 obfuscated ping gets.
+	ASSERT_TRUE(ObfuscatedChallengeInFlightTimedOut(1'000'000, 1'020'000));
+	ASSERT_TRUE(ObfuscatedChallengeInFlightTimedOut(1'000'000, 1'050'000));
+}
+
+// After an unanswered obfuscated round the next status request falls back to the plain 0x96 on
+// TCP+4, exactly as the IPv4 crypt ping does after its unanswered round.
+TEST(ServerUDPIPv6, RouteFallsBackToPlainAfterATimedOutObfuscatedRound)
+{
+	RouteFacts facts = ObfuscatedRoute();
+	facts.obfuscatedInFlightTimedOut = true;
+	ASSERT_TRUE(ChooseStatusRoute(facts) == StatusRoute::Plain);
+}
+
+// While the crypt ping is in flight (its window has not elapsed) and once it was answered (the
+// slot is clear, so the fact is false again) the route stays obfuscated: the IPv4 crypt ping is
+// retried the same way after its plain answer.
+TEST(ServerUDPIPv6, RouteStaysObfuscatedWhenTheObfuscatedRoundDidNotTimeOut)
+{
+	RouteFacts facts = ObfuscatedRoute();
+	facts.obfuscatedInFlightTimedOut = false;
+	ASSERT_TRUE(ChooseStatusRoute(facts) == StatusRoute::Obfuscated);
+	// The answered case: an accepted reply empties the slot, so no round is in flight to time
+	// out.
+	StatusChallenges challenges;
+	challenges.obfuscated = 0x12345678;
+	ASSERT_TRUE(challenges.TakeObfuscated(0x12345678));
+	ASSERT_EQUALS(0u, challenges.obfuscated);
+}
+
+// TryReaskIPv6ServerStatus() sends through PingServerOverIPv6(), which picks the route with
+// ChooseStatusRoute(): the reask takes the same plain fallback after a timed-out obfuscated
+// round, and keeps the obfuscated route while none timed out. The UDPSERVSTATMINREASKTIME
+// pacing of the reask itself is NatServerHolePunch::ShouldReaskIPv6ServerStatus(), tested in
+// NatServerIPv6KeepaliveTest.
+TEST(ServerUDPIPv6, ReaskAfterATimedOutObfuscatedRoundTakesThePlainFallback)
+{
+	RouteFacts facts = ObfuscatedRoute();
+	facts.obfuscatedInFlightTimedOut = true;
+	ASSERT_TRUE(ChooseStatusRoute(facts) == StatusRoute::Plain);
+	facts.obfuscatedInFlightTimedOut = false;
+	ASSERT_TRUE(ChooseStatusRoute(facts) == StatusRoute::Obfuscated);
+}
+
+// The ServerList fallback branch asks IPv6 once per round: only when this round did not ask at
+// all. An armed crypt ping past its window is the tick's own fallback, not this branch's.
+TEST(ServerUDPIPv6, FallbackRoundAsksIPv6OnlyWhenTheRoundDidNotAskIt)
+{
+	FallbackFacts facts;
+	ASSERT_TRUE(ShouldPingIPv6InFallback(facts));
+	facts.cryptRoundAlreadyAskedIPv6 = true;
+	ASSERT_FALSE(ShouldPingIPv6InFallback(facts));
+}
+
+// The IPv6 crypt ping gets its own plain fallback on the 5 s tick, apart from the IPv4 branch:
+// an answered IPv4 crypt ping clears CryptPingReplyPending and reschedules the round for hours,
+// so the IPv4 fallback branch would never run for it. Past the window unanswered and with no
+// plain request in flight, the tick sends the plain request; the once-ness is the plain slot.
+TEST(ServerUDPIPv6, TickFallbackSendsOnePlainRequestWhenTheCryptPingIsPastWindow)
+{
+	// Past the 20 s window, nothing in flight: the tick sends the plain request.
+	ASSERT_TRUE(ShouldSendIPv6PlainFallback(1'000'000, 1'020'000, false));
+	// The once-ness: while the plain request is in flight the tick does not resend.
+	ASSERT_FALSE(ShouldSendIPv6PlainFallback(1'000'000, 1'020'000, true));
+	// Inside the window: no fallback yet.
+	ASSERT_FALSE(ShouldSendIPv6PlainFallback(1'000'000, 1'019'999, false));
+	// No crypt ping in flight never times out.
+	ASSERT_FALSE(ShouldSendIPv6PlainFallback(0, 9'999'999, false));
+}
+
+// The route facts of one request: the plain fallback (the tick's clock) forces the plain route
+// even while the 20,000 ms window check still reads false, and a timed-out crypt ping forces it
+// too; the round's first ask keeps whatever ChooseStatusRoute() chose.
+TEST(ServerUDPIPv6, PlainFallbackOrTimeoutTakesThePlainRoute)
+{
+	RouteFacts route = ObfuscatedRoute();
+	route.obfuscatedInFlightTimedOut = RequestRouteIsPlain(true, false);
+	ASSERT_TRUE(ChooseStatusRoute(route) == StatusRoute::Plain);
+	route.obfuscatedInFlightTimedOut = RequestRouteIsPlain(false, true);
+	ASSERT_TRUE(ChooseStatusRoute(route) == StatusRoute::Plain);
+	route.obfuscatedInFlightTimedOut = RequestRouteIsPlain(false, false);
+	ASSERT_TRUE(ChooseStatusRoute(route) == StatusRoute::Obfuscated);
+}
+
+// Sending the plain request leaves the obfuscated slot alone: each request has its own slot.
+TEST(ServerUDPIPv6, TheFallbackPlainRequestLeavesTheTimedOutObfuscatedSlotAlone)
+{
+	StatusChallenges challenges;
+	challenges.obfuscated = 0x12345678; // Timed out, still armed.
+	challenges.obfuscatedSentMs = 1'000'000;
+	challenges.plain = 0x55AA0001; // The fallback request's own challenge.
+	ASSERT_EQUALS(0x12345678u, challenges.obfuscated);
+	ASSERT_EQUALS(1'000'000ull, challenges.obfuscatedSentMs);
+}
+
+// A plain answer retires the obfuscated slot: the round's status is learned, and a timed-out
+// crypt ping must not keep the route plain forever. The rule is stated once at
+// RetireObfuscatedOnPlainAnswer(); a late crypt answer to the retired slot is refused.
+TEST(ServerUDPIPv6, PlainAnswerRetiresTheObfuscatedSlot)
+{
+	StatusChallenges challenges;
+	challenges.obfuscated = 0x12345678;
+	challenges.obfuscatedSentMs = 1'000'000;
+	challenges.plain = 0x55AA0001;
+	ASSERT_TRUE(challenges.TakePlain(0x55AA0001));
+	RetireObfuscatedOnPlainAnswer(challenges);
+	ASSERT_EQUALS(0u, challenges.obfuscated);
+	ASSERT_EQUALS(0ull, challenges.obfuscatedSentMs);
+	ASSERT_FALSE(challenges.TakeObfuscated(0x12345678));
+}
+
+// A crypt answer that arrives after the plain fallback went out retires that plain request, so a
+// lost plain answer cannot block the fallback of the next crypt ping.
+TEST(ServerUDPIPv6, CryptAnswerRetiresThePlainSlot)
+{
+	StatusChallenges challenges;
+	challenges.obfuscated = 0x12345678;
+	challenges.obfuscatedSentMs = 1'000'000;
+	challenges.plain = 0x55AA0001;
+	ASSERT_TRUE(challenges.TakeObfuscated(0x12345678));
+	RetirePlainOnObfuscatedAnswer(challenges);
+	ASSERT_EQUALS(0u, challenges.plain);
+	ASSERT_FALSE(challenges.TakePlain(0x55AA0001));
+	challenges.obfuscated = 0x9ABCDEF0;
+	challenges.obfuscatedSentMs = 2'000'000;
+	ASSERT_TRUE(
+		ShouldSendIPv6PlainFallback(challenges.obfuscatedSentMs, 2'020'000, challenges.plain != 0));
+}
+
+TEST(ServerUDPIPv6, CryptPingIsTheChallengeLittleEndianThenPadding)
+{
+	const std::vector<std::uint8_t> padding{ 0xAA, 0xBB, 0xCC };
+	const std::vector<std::uint8_t> ping = BuildCryptPing(0x01020304, padding);
+	ASSERT_EQUALS(7u, ping.size());
+	ASSERT_EQUALS(0x04, ping[0]);
+	ASSERT_EQUALS(0x03, ping[1]);
+	ASSERT_EQUALS(0x02, ping[2]);
+	ASSERT_EQUALS(0x01, ping[3]);
+	ASSERT_EQUALS(0xAA, ping[4]);
+	ASSERT_EQUALS(0xCC, ping[6]);
+}
+
+TEST(ServerUDPIPv6, CryptPingSizeStaysBetween4And19)
+{
+	ASSERT_EQUALS(4u, BuildCryptPing(1, {}).size());
+	ASSERT_EQUALS(19u, BuildCryptPing(1, std::vector<std::uint8_t>(15, 0)).size());
+	// Padding past 15 bytes is cut, the server takes 4..=19.
+	ASSERT_EQUALS(19u, BuildCryptPing(1, std::vector<std::uint8_t>(40, 0)).size());
+}
+
+TEST(ServerUDPIPv6, ObfuscatedSourceIsTheAnnouncedAddressAtPortPlus12)
+{
+	ASSERT_TRUE(AcceptsObfuscatedStatusSourceOverIPv6(AcceptableObfuscatedSource()));
+}
+
+TEST(ServerUDPIPv6, ObfuscatedSourceRefusesPortPlus4)
+{
+	StatusReplyFacts facts = AcceptableObfuscatedSource();
+	facts.sourcePort = 4665;
+	ASSERT_FALSE(AcceptsObfuscatedStatusSourceOverIPv6(facts));
+}
+
+TEST(ServerUDPIPv6, ObfuscatedSourceRefusesAnotherPortOrAddressOrNoServer)
+{
+	StatusReplyFacts facts = AcceptableObfuscatedSource();
+	facts.sourcePort = 4674;
+	ASSERT_FALSE(AcceptsObfuscatedStatusSourceOverIPv6(facts));
+	facts = AcceptableObfuscatedSource();
+	facts.source = CNetworkAddress::FromString("2606:4700:4700::1112");
+	ASSERT_FALSE(AcceptsObfuscatedStatusSourceOverIPv6(facts));
+	facts = AcceptableObfuscatedSource();
+	facts.serverConnected = false;
+	ASSERT_FALSE(AcceptsObfuscatedStatusSourceOverIPv6(facts));
+	facts = AcceptableObfuscatedSource();
+	facts.announcedIPv6 = CNetworkAddress::Absent();
+	ASSERT_FALSE(AcceptsObfuscatedStatusSourceOverIPv6(facts));
+	facts = AcceptableObfuscatedSource();
+	facts.serverObfuscatedUdpPort = 0;
+	facts.sourcePort = 0;
+	ASSERT_FALSE(AcceptsObfuscatedStatusSourceOverIPv6(facts));
+}
+
+TEST(ServerUDPIPv6, PlainReplyRefusesPortPlus12)
+{
+	StatusReplyFacts facts = AcceptableObfuscatedSource();
+	facts.serverUdpPort = 4665;
+	ASSERT_FALSE(AcceptsServerStatusReplyOverIPv6(facts));
+}
+
+TEST(ServerUDPIPv6, ObfuscatedReplyIsE3Opcode97WithTheArmedChallenge)
+{
+	ASSERT_TRUE(AcceptsObfuscatedStatusReplyOverIPv6(AcceptableObfuscatedReply()));
+}
+
+TEST(ServerUDPIPv6, ObfuscatedReplyRefusesAWrongProtocolOrOpcode)
+{
+	ObfuscatedReplyFacts facts = AcceptableObfuscatedReply();
+	facts.opcode = OP_GLOBSERVSTATREQ;
+	ASSERT_FALSE(AcceptsObfuscatedStatusReplyOverIPv6(facts));
+	facts = AcceptableObfuscatedReply();
+	facts.protocol = OP_EMULEPROT;
+	ASSERT_FALSE(AcceptsObfuscatedStatusReplyOverIPv6(facts));
+}
+
+TEST(ServerUDPIPv6, ObfuscatedReplyRefusesAWrongOrUnarmedChallenge)
+{
+	ObfuscatedReplyFacts facts = AcceptableObfuscatedReply();
+	facts.challenge = 0x12345679;
+	ASSERT_FALSE(AcceptsObfuscatedStatusReplyOverIPv6(facts));
+	facts = AcceptableObfuscatedReply();
+	facts.challenge = 0;
+	facts.armedChallenge = 0;
+	ASSERT_FALSE(AcceptsObfuscatedStatusReplyOverIPv6(facts));
+}
+
+TEST(ServerUDPIPv6, TheTwoChallengesDoNotClobberEachOther)
+{
+	StatusChallenges challenges;
+	challenges.plain = 0x55AA0001;
+	challenges.obfuscated = 0x12345678;
+	ASSERT_TRUE(challenges.TakePlain(0x55AA0001));
+	ASSERT_EQUALS(0x12345678u, challenges.obfuscated);
+	ASSERT_EQUALS(0u, challenges.plain);
+	challenges.plain = 0x55AA0002;
+	ASSERT_TRUE(challenges.TakeObfuscated(0x12345678));
+	ASSERT_EQUALS(0x55AA0002u, challenges.plain);
+	ASSERT_EQUALS(0u, challenges.obfuscated);
+}
+
+TEST(ServerUDPIPv6, AChallengeAnswersOnceAndOnlyItsOwnSlot)
+{
+	StatusChallenges challenges;
+	challenges.plain = 0x55AA0001;
+	challenges.obfuscated = 0x12345678;
+	ASSERT_FALSE(challenges.TakePlain(0x12345678));
+	ASSERT_FALSE(challenges.TakeObfuscated(0x55AA0001));
+	ASSERT_TRUE(challenges.TakePlain(0x55AA0001));
+	ASSERT_FALSE(challenges.TakePlain(0x55AA0001));
+	ASSERT_FALSE(challenges.TakeObfuscated(0));
+	challenges.Clear();
+	ASSERT_EQUALS(0u, challenges.obfuscated);
+	ASSERT_FALSE(challenges.TakeObfuscated(0x12345678));
 }

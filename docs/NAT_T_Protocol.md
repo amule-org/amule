@@ -703,8 +703,16 @@ dropped:
   the key or the port, aMule asks the server for its IPv6 status
   (`NatServerHolePunch::ShouldReaskIPv6ServerStatus()`): at once after a login, then at most once
   per `UDPSERVSTATMINREASKTIME` (20 min). That request leaves from the source the `0x9F` leaves
-  from, so the answer's key is keyed to its /64. The key is never written to a server.met and never
-  expires on its own;
+  from, so the answer's key is keyed to its /64. It goes by the route of every IPv6 status ping
+  (`ServerUDPIPv6::ChooseStatusRoute()`): with bit `0x02` and the server UDP crypt layer enabled,
+  the raw crypt ping to TCP port + 12 (a nonzero 4-byte challenge plus 0 to 15 random bytes,
+  unencrypted), whose `0xE3 0x97` reply comes from TCP port + 12 encrypted with that challenge as
+  base key (the IPv4 server key and `EncryptSendServer`/`DecryptReceivedServer` are unchanged);
+  otherwise the plain `0x96` to TCP port + 4, as before. The two challenges have a slot each. When
+  the crypt ping has no answer after 20 s, one plain request goes to TCP port + 4 (checked every
+  5 s); requests stay plain until a plain answer re-arms the crypt route. A reply is applied, key
+  and port included, only when it is from the announced address and port of its route, decrypts, and
+  echoes the challenge. The key is never written to a server.met and never expires on its own;
 - sending `0x60`: where a LowID-to-LowID contact is declined in `TryToContact()`, next to
   `TrySendNatCallbackRequest()`, `CUpDownClient::TrySendLowIdHolePunchRequest()` sends
   `<target_id 4><our_udp_port 2>` over the server TCP link

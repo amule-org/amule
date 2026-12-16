@@ -31,6 +31,9 @@
 #include "ServerListSources.h"
 #include "ServerEndpoint.h" // Needed for ServerEndpoint::Matches
 #include "ServerKeyRecovery.h"
+#ifdef ENABLE_IPV6
+#include "ServerUDPIPv6.h" // Needed for ShouldPingIPv6InFallback
+#endif
 
 #include <protocol/Protocols.h>
 #include <protocol/ed2k/Constants.h>
@@ -280,6 +283,13 @@ void CServerList::ServerStats()
 	uint64 tNow = ::GetTickCount64();
 	time_t currentTime = time(NULL);
 
+#ifdef ENABLE_IPV6
+	// The IPv6 crypt ping gets its own plain fallback on this 5 s tick, apart from the IPv4
+	// branch: an answered IPv4 crypt ping clears CryptPingReplyPending and reschedules the round
+	// for hours, so the IPv4 fallback branch would never run for it (ShouldSendIPv6PlainFallback).
+	theApp->serverconnect->FallbackIPv6CryptPingIfPastWindow();
+#endif
+
 	if (theApp->IsConnectedED2K() && !m_servers.empty()) {
 		CServer *ping_server = GetNextStatServer();
 		CServer *test = ping_server;
@@ -343,9 +353,10 @@ void CServerList::ServerStats()
 				true /*raw packet*/,
 				12 /* Port offset is 12 for obfuscated encryption*/);
 #ifdef ENABLE_IPV6
-			// The obfuscated ping is the round that runs by default; the IPv6 request is plain
-			// and keeps its own challenge (the 0x55AA bytes make the server answer in the
-			// extended form), never the obfuscated one.
+			// The obfuscated ping is the round that runs by default. The IPv6 request picks its
+			// own route (the crypt ping when the server announced it, else a plain one whose
+			// 0x55AA challenge makes the server answer in the extended form) and keeps its own
+			// challenge, never the IPv4 obfuscated one.
 			theApp->serverconnect->PingServerOverIPv6(
 				ping_server, 0x55AA0000 + GetRandomUint16());
 #endif
@@ -364,7 +375,8 @@ void CServerList::ServerStats()
 			}
 
 			// A pending crypt-ping means the obfuscated branch ran ~20 s ago in this round
-			// and already sent the IPv6 request; a second one would replace its challenge.
+			// and already sent the IPv6 request, in whichever route it chose; whether this
+			// round asks IPv6 again is the fallback rule below.
 			const bool cryptRoundAlreadyAskedIPv6 = ping_server->GetCryptPingReplyPending();
 			ping_server->SetCryptPingReplyPending(false);
 
@@ -385,8 +397,12 @@ void CServerList::ServerStats()
 			theApp->serverconnect->SendUDPPacket(packet, ping_server, true);
 #ifdef ENABLE_IPV6
 			// The IPv4 request above is the one that counts; this only asks the connected
-			// server's IPv6 for its status, with the same challenge.
-			if (!cryptRoundAlreadyAskedIPv6) {
+			// server's IPv6 for its status, with the same challenge, when this round did not
+			// ask IPv6 at all. An armed crypt ping past its window is the tick's own fallback
+			// (ShouldSendIPv6PlainFallback), not this branch's.
+			ServerUDPIPv6::FallbackFacts fallback;
+			fallback.cryptRoundAlreadyAskedIPv6 = cryptRoundAlreadyAskedIPv6;
+			if (ServerUDPIPv6::ShouldPingIPv6InFallback(fallback)) {
 				theApp->serverconnect->PingServerOverIPv6(ping_server, challenge);
 			}
 #endif
