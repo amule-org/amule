@@ -128,6 +128,29 @@ _curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" \
 _assert_json_eq '.connection.autoconnect' true \
 	'PATCH autoconnect=true response shows autoconnect=true'
 
+# --- 3b. Extra upload slots boolean round-trip --------------------
+_curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" \
+	-H "Content-Type: application/json" \
+	-d '{"connection":{"extra_upload_slots_enabled":true}}' "$API/preferences"
+_assert_status 200 "PATCH extra_upload_slots_enabled=true → 200"
+_assert_json_eq '.connection.extra_upload_slots_enabled' true \
+	'PATCH response.connection.extra_upload_slots_enabled == true'
+
+_curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "$API/preferences"
+_assert_json_eq '.connection.extra_upload_slots_enabled' true \
+	'IMMEDIATE GET shows extra_upload_slots_enabled=true'
+
+_curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" \
+	-H "Content-Type: application/json" \
+	-d '{"connection":{"extra_upload_slots_enabled":false}}' "$API/preferences"
+_assert_status 200 "PATCH extra_upload_slots_enabled=false → 200"
+_assert_json_eq '.connection.extra_upload_slots_enabled' false \
+	'PATCH response.connection.extra_upload_slots_enabled == false'
+
+_curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "$API/preferences"
+_assert_json_eq '.connection.extra_upload_slots_enabled' false \
+	'IMMEDIATE GET shows extra_upload_slots_enabled=false'
+
 # --- 4. Combined PATCH — multiple fields in one body. -------------
 _curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" \
 	-H "Content-Type: application/json" \
@@ -276,6 +299,11 @@ _curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" \
 	-H "Content-Type: application/json" \
 	-d '{"connection":{"autoconnect":"yes"}}' "$API/preferences"
 _assert_status 400 "PATCH autoconnect as string → 400"
+
+_curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" \
+	-H "Content-Type: application/json" \
+	-d '{"connection":{"extra_upload_slots_enabled":"not-a-bool"}}' "$API/preferences"
+_assert_status 400 "PATCH extra_upload_slots_enabled as string → 400"
 
 _curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" \
 	-H "Content-Type: application/json" \

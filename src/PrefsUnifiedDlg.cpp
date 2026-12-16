@@ -375,7 +375,7 @@ wxBEGIN_EVENT_TABLE(PrefsUnifiedDlg, wxDialog)
 	EVT_SPINCTRL(IDC_PORT, PrefsUnifiedDlg::OnTCPClientPortChange)
 
 	// The rest. Organize it!
-	EVT_CHECKBOX(IDC_UPLOAD_UNDERFILL_SLOTS, PrefsUnifiedDlg::OnCheckBoxChange)
+	EVT_CHECKBOX(IDC_EXTRA_UPLOAD_SLOTS, PrefsUnifiedDlg::OnCheckBoxChange)
 	EVT_CHECKBOX(IDC_UDPENABLE, PrefsUnifiedDlg::OnCheckBoxChange)
 	EVT_CHECKBOX(IDC_KADPROTOCOL10, PrefsUnifiedDlg::OnCheckBoxChange)
 	EVT_CHECKBOX(IDC_CHECKDISKSPACE, PrefsUnifiedDlg::OnCheckBoxChange)
@@ -870,7 +870,7 @@ PrefsUnifiedDlg::PrefsUnifiedDlg(wxWindow *parent)
 				});
 			}
 #endif
-			if (auto *warning = CastChild(IDC_UPLOAD_UNDERFILL_WARNING, WrappingStaticText)) {
+			if (auto *warning = CastChild(IDC_EXTRA_UPLOAD_WARNING, WrappingStaticText)) {
 				warning->SetLayoutCallback([warning, Widget] {
 					Widget->Layout();
 					RefreshPreferencesPage(warning);
@@ -1530,7 +1530,7 @@ bool PrefsUnifiedDlg::TransferToWindow()
 #endif
 	UpdateAddressFamiliesControls();
 #endif
-	UpdateUploadUnderfillControls();
+	UpdateExtraUploadSlotsControls();
 
 	// NAT traversal: shown for a core that has it, with a transport it lacks disabled.
 #ifdef CLIENT_GUI
@@ -1825,11 +1825,11 @@ void PrefsUnifiedDlg::UpdateAddressFamiliesControls()
 }
 #endif
 
-void PrefsUnifiedDlg::UpdateUploadUnderfillControls()
+void PrefsUnifiedDlg::UpdateExtraUploadSlotsControls()
 {
 	wxSpinCtrl *uploadLimit = CastChild(IDC_MAXUP, wxSpinCtrl);
-	wxCheckBox *underfillBox = CastChild(IDC_UPLOAD_UNDERFILL_SLOTS, wxCheckBox);
-	WrappingStaticText *warning = CastChild(IDC_UPLOAD_UNDERFILL_WARNING, WrappingStaticText);
+	wxCheckBox *underfillBox = CastChild(IDC_EXTRA_UPLOAD_SLOTS, wxCheckBox);
+	WrappingStaticText *warning = CastChild(IDC_EXTRA_UPLOAD_WARNING, WrappingStaticText);
 	if (!uploadLimit || !underfillBox || !warning) {
 		return;
 	}
@@ -2557,8 +2557,8 @@ void PrefsUnifiedDlg::OnCheckBoxChange(wxCommandEvent &event)
 	}
 
 	switch (id) {
-	case IDC_UPLOAD_UNDERFILL_SLOTS:
-		UpdateUploadUnderfillControls();
+	case IDC_EXTRA_UPLOAD_SLOTS:
+		UpdateExtraUploadSlotsControls();
 		break;
 
 	case IDC_UDPENABLE:
@@ -3414,7 +3414,7 @@ void PrefsUnifiedDlg::OnRateLimitChanged(wxSpinEvent &event)
 		}
 	}
 	SyncBandwidthLimitSliders(this);
-	UpdateUploadUnderfillControls();
+	UpdateExtraUploadSlotsControls();
 }
 
 void PrefsUnifiedDlg::OnTCPClientPortChange(wxSpinEvent &WXUNUSED(event))

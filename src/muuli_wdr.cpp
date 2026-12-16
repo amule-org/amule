@@ -1647,12 +1647,12 @@ wxSizer *PreferencesConnectionTab( wxWindow *parent, bool call_fit, bool set_siz
     slotRow->Add(new wxButton( parent, IDC_BANDWIDTH_CALCULATOR, _("Bandwidth calculator...")),
         wxSizerFlags().CenterVertical().Border(wxLEFT, 5));
     limitSizer->Add( slotRow, wxSizerFlags().Expand().Border(wxTOP, 5) );
-    wxCheckBox *underfillSlots = new wxCheckBox( parent, IDC_UPLOAD_UNDERFILL_SLOTS, _("Elastic upload slots") );
-    underfillSlots->SetToolTip( _("Dynamically open extra upload slots when line bandwidth is underutilized.") );
+    wxCheckBox *underfillSlots = new wxCheckBox( parent, IDC_EXTRA_UPLOAD_SLOTS, _("Add upload slots while upload is below the limit") );
+    underfillSlots->SetToolTip( _("While upload stays below 95% of the limit for 5 seconds, aMule opens one more slot every 2 seconds, up to 50% more slots.") );
     limitSizer->Add( underfillSlots, wxSizerFlags().Expand().Border(wxTOP, 8) );
 
-    wxString underfillWarning = _("Elastic upload slots need an upload limit set just below your real line speed. With no limit they do nothing. With a limit above your line speed, they add slots to a saturated line.");
-    wxWindow *underfillNotice = PreferencesWarningNotice( parent, IDC_UPLOAD_UNDERFILL_WARNING, underfillWarning );
+    wxString underfillWarning = _("Extra upload slots need an upload limit set just below your real line speed. With no limit they do nothing. With a limit above your line speed, they add slots to a saturated line.");
+    wxWindow *underfillNotice = PreferencesWarningNotice( parent, IDC_EXTRA_UPLOAD_WARNING, underfillWarning );
     underfillNotice->Hide();
     limitSizer->Add( underfillNotice, wxSizerFlags().Expand().Border(wxTOP, 6) );
     item0->Add( limitSizer, wxSizerFlags().Expand() );

@@ -355,7 +355,7 @@ public:
 #endif
 
 	// Enables elastic upload slots only while an upload limit is active, and shows the warning.
-	void UpdateUploadUnderfillControls();
+	void UpdateExtraUploadSlotsControls();
 
 	wxDECLARE_EVENT_TABLE();
 

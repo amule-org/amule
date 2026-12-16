@@ -89,6 +89,8 @@ private:
 	uint32 GetMaxSlots() const;
 	void AddUpNextClient(CUpDownClient *directadd = 0);
 	unsigned UploadSlotsInScope(const CUpDownClient *client) const;
+	uint32 GetUploadSlotCeiling(uint64 curTick = 0) const;
+	bool IsUploadRateUnderfilled() const;
 	void UpdateUnderfillState(uint64 curTick);
 	bool UnderfillHasRoom() const;
 	bool UnderfillAllowsSlot(uint64 curTick) const;

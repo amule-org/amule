@@ -179,7 +179,7 @@ const PrefField kSchema[] = {
 	PREF_ENUM("connection", "proxy_type", EC_TAG_PROXY_TYPE, kProxyTypes, PrefAccess::ReadWrite, proxy_type),
 	PREF_STR("connection", "proxy_user", EC_TAG_PROXY_USER, PrefAccess::AdminRead, proxy_user),
 	PREF_BOOL("connection", "reconnect_on_connection_loss", EC_TAG_CONN_RECONNECT, PrefEnc::Presence, false, PrefAccess::ReadWrite, reconnect_on_connection_loss),
-	PREF_BOOL("connection", "upload_underfill_slots", EC_TAG_CONN_UPLOAD_UNDERFILL_SLOTS, PrefEnc::Presence, false, PrefAccess::ReadWrite, upload_underfill_slots),
+	PREF_BOOL("connection", "extra_upload_slots_enabled", EC_TAG_CONN_EXTRA_UPLOAD_SLOTS, PrefEnc::Presence, false, PrefAccess::ReadWrite, extra_upload_slots_enabled),
 	// 65532, not 65535: SetPort() substitutes DEFAULT_TCP_PORT when val + 3 exceeds 65535, the
 	// server UDP socket being TCP+3. A 65534 here was a 200 that left the daemon on 4662.
 	PREF_U16_DOMAIN("connection", "tcp_port", EC_TAG_CONN_TCP_PORT, 1u, 65532u, PrefAccess::ReadWrite, tcp_port),

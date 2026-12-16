@@ -31,7 +31,7 @@ import { clearPrefs, GRAPH_RANGES, loadGraphInterval, saveGraphInterval } from "
 // gatedBy (disabled when values[k] === false; skipped on
 // save only when k is a hidden capability flag), gatedByAny (the same, but only
 // when every listed k is false), gatedByFilled (disabled while the text field k
-// is not empty),
+// is not empty), warnKey / warnWhen (field-level warning callout rendered immediately below the field),
 // password (write-only, only sent when non-empty), adminOnly (a credential the
 // API does not return to guests, so a guest is not shown the row), scale (int shown/edited
 // in value/scale units, e.g.
@@ -107,13 +107,14 @@ const TABS = [
       { key: "upload_capacity_kibibytes_per_second", type: "int", min: 3, max: 1000000 },
     ] },
     { legendKey: "prefs_group_bandwidth",
-      warnKey: "prefs_elastic_upload_slots_warning",
-      warnWhen: (v) => !!v["connection.upload_underfill_slots"] && (v["connection.max_upload_kibibytes_per_second"] || 0) >= 10,
-      fields: [
+                  fields: [
       { key: "max_download_kibibytes_per_second", type: "int", min: 0, max: 1000000 },
       { key: "max_upload_kibibytes_per_second", type: "int", min: 0, max: 1000000 },
       { key: "upload_slot_min_kibibytes_per_second", type: "int", min: 1, max: 65535 },
-      { key: "upload_underfill_slots", type: "bool", disableWhen: (v) => (v["connection.max_upload_kibibytes_per_second"] || 0) < 10 },
+      { key: "extra_upload_slots_enabled", type: "bool",
+        disableWhen: (v) => (v["connection.max_upload_kibibytes_per_second"] || 0) < 10,
+        warnKey: "prefs_extra_upload_slots_warning",
+        warnWhen: (v) => !!v["connection.extra_upload_slots_enabled"] && (v["connection.max_upload_kibibytes_per_second"] || 0) >= 10 },
     ] },
     { legendKey: "prefs_group_ports", fields: [
       // 65532, not 65535: the server UDP socket is TCP+3, and the core
@@ -688,7 +689,8 @@ export default function Preferences({ isGuest }) {
                    setVal(id, f.invert ? !on : on);
                  }} />
           <label for=${id} title=${f.titleKey ? t(f.titleKey) : undefined}>${label}</label>
-        </div>`;
+        </div>
+        ${f.warnWhen && f.warnWhen(values) ? html`<p class="hint prefs-warning">${t(f.warnKey)}</p>` : null}`;
     }
     if (f.type === "checklist") {
       const selected = asArr(val);

@@ -286,6 +286,9 @@ CEC_Prefs_Packet::CEC_Prefs_Packet(
 		connPrefs.AddTag(CECTag(EC_TAG_CONN_MAX_UL, thePrefs::GetMaxUpload()));
 		connPrefs.AddTag(CECTag(EC_TAG_CONN_MAX_DL, thePrefs::GetMaxDownload()));
 		connPrefs.AddTag(CECTag(EC_TAG_CONN_SLOT_ALLOCATION, thePrefs::GetSlotAllocation()));
+		if (thePrefs::GetExtraUploadSlots()) {
+			connPrefs.AddTag(CECEmptyTag(EC_TAG_CONN_EXTRA_UPLOAD_SLOTS));
+		}
 		connPrefs.AddTag(CECTag(EC_TAG_CONN_TCP_PORT, thePrefs::GetPort()));
 		connPrefs.AddTag(CECTag(EC_TAG_CONN_UDP_PORT, thePrefs::GetUDPPort()));
 		if (thePrefs::IsUDPDisabled()) {
@@ -304,9 +307,6 @@ CEC_Prefs_Packet::CEC_Prefs_Packet(
 		}
 		if (thePrefs::GetNetworkKademlia()) {
 			connPrefs.AddTag(CECEmptyTag(EC_TAG_NETWORK_KADEMLIA));
-		}
-		if (thePrefs::GetUploadUnderfillSlots()) {
-			connPrefs.AddTag(CECEmptyTag(EC_TAG_CONN_UPLOAD_UNDERFILL_SLOTS));
 		}
 		connPrefs.AddTag(CECTag(EC_TAG_CONN_BIND_ADDRESS, thePrefs::GetAddress()));
 		connPrefs.AddTag(CECTag(EC_TAG_CONN_BIND_INTERFACE, thePrefs::GetNetworkInterface()));
@@ -885,6 +885,7 @@ bool CEC_Prefs_Packet::Apply(wxArrayString *refusedDirs) const
 		if ((oneTag = thisTab->GetTagByName(EC_TAG_CONN_SLOT_ALLOCATION)) != NULL) {
 			thePrefs::SetSlotAllocation(oneTag->GetInt());
 		}
+		ApplyBoolean(use_tag, thisTab, thePrefs::SetExtraUploadSlots, EC_TAG_CONN_EXTRA_UPLOAD_SLOTS);
 		if ((oneTag = thisTab->GetTagByName(EC_TAG_CONN_TCP_PORT)) != NULL) {
 			thePrefs::SetPort(oneTag->GetInt());
 		}
@@ -902,7 +903,6 @@ bool CEC_Prefs_Packet::Apply(wxArrayString *refusedDirs) const
 		ApplyBoolean(use_tag, thisTab, thePrefs::SetReconnect, EC_TAG_CONN_RECONNECT);
 		ApplyBoolean(use_tag, thisTab, thePrefs::SetNetworkED2K, EC_TAG_NETWORK_ED2K);
 		ApplyBoolean(use_tag, thisTab, thePrefs::SetNetworkKademlia, EC_TAG_NETWORK_KADEMLIA);
-		ApplyBoolean(use_tag, thisTab, thePrefs::SetUploadUnderfillSlots, EC_TAG_CONN_UPLOAD_UNDERFILL_SLOTS);
 		if ((oneTag = thisTab->GetTagByName(EC_TAG_CONN_BIND_ADDRESS)) != nullptr) {
 			const wxString address = oneTag->GetStringData();
 			if (AddressFamilyPolicy::IsIPv6BindAddress(std::string(address.utf8_str()))) {

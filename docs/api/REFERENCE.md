@@ -2487,6 +2487,7 @@ Returns every preference category amuled carries over EC. The `general` and `con
     "max_upload_kibibytes_per_second": 50,
     "max_download_kibibytes_per_second": 0,
     "upload_slot_min_kibibytes_per_second": 3,
+    "extra_upload_slots_enabled": false,
     "download_capacity_kibibytes_per_second": 12500,
     "upload_capacity_kibibytes_per_second": 2500,
     "tcp_port": 4662,
@@ -2718,6 +2719,8 @@ Downloading a database **now** is [`POST /geoip/update`](#post-apiv1geoipupdate)
 The two fields with a **step** accept only whole multiples of it: `file_buffer_bytes: 20000` is a `400`, not a silent round down to `15000`. The names stay in the unit you think in rather than being renamed to the daemon's internal one, and the price is that the API is strict about the values in between.
 
 The three **clamped at daemon start** rows are the reason this is enforced on the write rather than left to the client to check. Their setters assign the value raw, so a `GET` right after the `PATCH` reports it back faithfully and only the next restart reveals that the daemon never kept it.
+
+**`connection.extra_upload_slots_enabled` opens extra slots while upload is below 95% of the limit.** It does nothing while `max_upload_kibibytes_per_second` is below `10` (or `0` / unlimited).
 
 **A low `connection.max_upload_kibibytes_per_second` caps `max_download_kibibytes_per_second`,** which is the one place a `PATCH` changes a field the request did not name. Below `4` KiB/s up the download limit is forced to 3× the upload; below `10` it is forced to 4×. So `PATCH {"connection": {"max_upload_kibibytes_per_second": 3}}` also sets `max_download_kibibytes_per_second` to `9`. This is a deliberate anti-leech rule in the core rather than a defect, it applies whichever of the two you write, and the `PATCH` response echoes the whole preferences object so the adjusted value is visible in the reply.
 
