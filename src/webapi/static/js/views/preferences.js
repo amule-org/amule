@@ -31,7 +31,8 @@ import { clearPrefs, GRAPH_RANGES, loadGraphInterval, saveGraphInterval } from "
 // gatedBy (disabled when values[k] === false; skipped on
 // save only when k is a hidden capability flag), gatedByAny (the same, but only
 // when every listed k is false), gatedByFilled (disabled while the text field k
-// is not empty), warnKey / warnWhen (field-level warning callout rendered immediately below the field),
+// is not empty), warnWhen(values) / warnKey (a warning shown under the field
+// while warnWhen returns true),
 // password (write-only, only sent when non-empty), adminOnly (a credential the
 // API does not return to guests, so a guest is not shown the row), scale (int shown/edited
 // in value/scale units, e.g.
@@ -47,6 +48,12 @@ import { clearPrefs, GRAPH_RANGES, loadGraphInterval, saveGraphInterval } from "
 // checkbox is checked; Cancel leaves it unchecked.
 // A tab, group or field `hideWhen(values)` omits it entirely when it returns true; a hidden
 // field is not sent either. A field's `disableWhen(values)` disables it the same way.
+// SLOT_SCALING_MIN_UPLOAD in src/include/common/Constants.h: below this upload limit
+// (KiB/s) extra upload slots do nothing.
+const SLOT_SCALING_MIN_UPLOAD = 10;
+const extraSlotsUsable = (v) =>
+  (v["connection.max_upload_kibibytes_per_second"] || 0) >= SLOT_SCALING_MIN_UPLOAD;
+
 const PROXY_TYPES = [
   { value: "socks5", labelKey: "prefs_opt_proxy_socks5" },
   { value: "socks4", labelKey: "prefs_opt_proxy_socks4" },
@@ -106,15 +113,14 @@ const TABS = [
       { key: "download_capacity_kibibytes_per_second", type: "int", min: 3, max: 1000000 },
       { key: "upload_capacity_kibibytes_per_second", type: "int", min: 3, max: 1000000 },
     ] },
-    { legendKey: "prefs_group_bandwidth",
-                  fields: [
+    { legendKey: "prefs_group_bandwidth", fields: [
       { key: "max_download_kibibytes_per_second", type: "int", min: 0, max: 1000000 },
       { key: "max_upload_kibibytes_per_second", type: "int", min: 0, max: 1000000 },
       { key: "upload_slot_min_kibibytes_per_second", type: "int", min: 1, max: 65535 },
       { key: "extra_upload_slots_enabled", type: "bool",
-        disableWhen: (v) => (v["connection.max_upload_kibibytes_per_second"] || 0) < 10,
+        disableWhen: (v) => !extraSlotsUsable(v),
         warnKey: "prefs_extra_upload_slots_warning",
-        warnWhen: (v) => !!v["connection.extra_upload_slots_enabled"] && (v["connection.max_upload_kibibytes_per_second"] || 0) >= 10 },
+        warnWhen: (v) => !!v["connection.extra_upload_slots_enabled"] && extraSlotsUsable(v) },
     ] },
     { legendKey: "prefs_group_ports", fields: [
       // 65532, not 65535: the server UDP socket is TCP+3, and the core

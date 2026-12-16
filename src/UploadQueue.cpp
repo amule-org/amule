@@ -401,7 +401,7 @@ void CUploadQueue::Process()
 		m_nLastStartUpload = tick;
 		AddUpNextClient();
 		if (m_uploadinglist.size() > prevUploadingCount && m_uploadinglist.size() > GetMaxSlots()) {
-			AddDebugLogLineN(logGeneral,
+			AddDebugLogLineN(logLocalClient,
 				CFormat("Extra upload slot #%u opened (base: %u, rate: %u KB/s)") %
 					static_cast<unsigned>(m_uploadinglist.size()) % GetMaxSlots() %
 					static_cast<unsigned>(theStats::GetUploadRate() / 1024));
@@ -480,7 +480,7 @@ uint32 CUploadQueue::GetMaxSlots() const
 		uint32 bySpeed = (uint32)(kBpsUp / kBpsUpPerClient) + 2;
 		nMaxSlots = bySpeed > N_FLOOR ? bySpeed : N_FLOOR;
 	} else {
-		if (thePrefs::GetMaxUpload() >= 10) {
+		if (thePrefs::GetMaxUpload() >= SLOT_SCALING_MIN_UPLOAD) {
 			nMaxSlots = (uint32)floor((float)thePrefs::GetMaxUpload() / kBpsUpPerClient + 0.5);
 			// floor(x + 0.5) is a way of doing round(x) that works with gcc < 3 ...
 			if (nMaxSlots < MIN_UP_CLIENTS_ALLOWED) {
@@ -1034,10 +1034,11 @@ int CUploadQueue::PopulatePossiblyWaitingList()
 bool CUploadQueue::IsUploadRateUnderfilled() const
 {
 	const uint32 maxUploadKB = thePrefs::GetMaxUpload();
-	if (maxUploadKB == UNLIMITED || maxUploadKB < 10) {
+	// Also covers UNLIMITED (0).
+	if (maxUploadKB < SLOT_SCALING_MIN_UPLOAD) {
 		return false;
 	}
-	const uint64 currentRate = theStats::GetUploadRate();
+	const uint64 currentRate = static_cast<uint64>(theStats::GetUploadRate());
 	const uint64 capBytes = static_cast<uint64>(maxUploadKB) * 1024;
 	return currentRate * 100 < capBytes * kUnderfillSlotPercent;
 }
@@ -1094,7 +1095,7 @@ bool CUploadQueue::UnderfillHasRoom() const
 uint32 CUploadQueue::GetUploadSlotCeiling(uint64 curTick) const
 {
 	const uint32 base = GetMaxSlots();
-	if (!thePrefs::GetExtraUploadSlots()) {
+	if (!thePrefs::GetExtraUploadSlots() || !IsUploadRateUnderfilled()) {
 		return base;
 	}
 	uint32 ceiling = std::max(base, static_cast<uint32>(m_uploadinglist.size()));

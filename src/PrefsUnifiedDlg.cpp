@@ -1828,17 +1828,17 @@ void PrefsUnifiedDlg::UpdateAddressFamiliesControls()
 void PrefsUnifiedDlg::UpdateExtraUploadSlotsControls()
 {
 	wxSpinCtrl *uploadLimit = CastChild(IDC_MAXUP, wxSpinCtrl);
-	wxCheckBox *underfillBox = CastChild(IDC_EXTRA_UPLOAD_SLOTS, wxCheckBox);
+	wxCheckBox *extraSlotsBox = CastChild(IDC_EXTRA_UPLOAD_SLOTS, wxCheckBox);
 	WrappingStaticText *warning = CastChild(IDC_EXTRA_UPLOAD_WARNING, WrappingStaticText);
-	if (!uploadLimit || !underfillBox || !warning) {
+	if (!uploadLimit || !extraSlotsBox || !warning) {
 		return;
 	}
 
-	const bool limitActive = (uploadLimit->GetValue() >= 10);
-	underfillBox->Enable(limitActive);
+	const bool limitActive = uploadLimit->GetValue() >= static_cast<int>(SLOT_SCALING_MIN_UPLOAD);
+	extraSlotsBox->Enable(limitActive);
 
 	wxWindow *notice = warning->GetParent();
-	const bool show = limitActive && underfillBox->IsChecked();
+	const bool show = limitActive && extraSlotsBox->IsChecked();
 	if (notice->IsShown() != show) {
 		notice->Show(show);
 		notice->GetParent()->Layout();
