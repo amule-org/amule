@@ -1352,6 +1352,9 @@ const CECPacket *CECServerSocket::Authenticate(const CECPacket *request)
 			response->AddTag(CECEmptyTag(EC_TAG_CAN_KAD_LOOKUPS));
 			response->AddTag(CECEmptyTag(EC_TAG_CAN_SEARCH_ALL));
 			response->AddTag(CECEmptyTag(EC_TAG_CAN_SEARCH_METADATA));
+			// Unconditional, and load-bearing like the echoes above: a client that does not
+			// see it must not send EC_OP_CLIENT_BAN, which an older daemon asserts on.
+			response->AddTag(CECEmptyTag(EC_TAG_CAN_CLIENT_BAN));
 		} else if (passwd && !IsProofWellFormed(*request)) {
 			// A client bug: asking for the password again would not help.
 			response = AuthFailure(EC_AUTH_FAIL_INCOMPATIBLE,
@@ -3997,6 +4000,31 @@ CECPacket *CECServerSocket::ProcessRequest2(const CECPacket *request)
 			}
 		}
 		theApp->downloadqueue->ClearCompleted(toClear);
+		response = new CECPacket(EC_OP_NOOP);
+		break;
+	}
+	case EC_OP_CLIENT_BAN:
+	case EC_OP_CLIENT_UNBAN: {
+		const CECTag *target = request->GetTagByName(EC_TAG_CLIENT);
+		CUpDownClient *client = (target && target->IsInt())
+						? theApp->clientlist->FindClientByECID(target->GetInt())
+						: nullptr;
+		if (!client) {
+			response = new CECPacket(EC_OP_FAILED);
+			response->AddTag(CECTag(EC_TAG_STRING, wxTRANSLATE("Client not found.")));
+			break;
+		}
+		if (request->GetOpCode() == EC_OP_CLIENT_BAN) {
+			// A slot held by a banned client sends nothing and is never rotated out, so
+			// the slot ends first, also while we are still connecting to start it. A client
+			// without a slot is left alone. The removal sets US_NONE, which Ban() overwrites.
+			theApp->uploadqueue->RemoveFromUploadQueue(client, "banned");
+			client->Ban();
+		} else if (client->GetUploadState() == US_BANNED || client->IsBanned()) {
+			// Only a client that is banned: UnBan() resets the upload state to none, which
+			// would end the slot of a client that is uploading right now.
+			client->UnBan();
+		}
 		response = new CECPacket(EC_OP_NOOP);
 		break;
 	}

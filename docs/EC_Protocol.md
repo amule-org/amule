@@ -364,7 +364,7 @@ confirmation — the server does not echo those two tags.
 `EC_TAG_CAN_CHAT`, `EC_TAG_CAN_CHAT_SESSIONS`,
 `EC_TAG_CAN_SHAREDDIRS_CONFIG`, `EC_TAG_CAN_SEARCH_LIST`,
 `EC_TAG_CAN_SEARCH_PROGRESS_UNION`, `EC_TAG_CAN_SEARCH_ALL`,
-`EC_TAG_CAN_DELETE_COMPLETE`. The server
+`EC_TAG_CAN_DELETE_COMPLETE`, `EC_TAG_CAN_CLIENT_BAN`. The server
 echoes each of these in its `EC_OP_AUTH_OK` response when it supports it,
 so the client learns what is negotiated for this connection.
 
@@ -951,6 +951,27 @@ requests from legacy clients. Optional `EC_TAG_ECID`, `EC_TAG_KNOWNFILE_PATH`, a
 `EC_TAG_PARTFILE_NAME` children on each partfile hash are checked before cancellation.
 The API sends these children so a renamed or replaced active target cannot be cancelled
 using an outdated snapshot.
+
+### Banning a client for uploads
+
+`EC_TAG_CAN_CLIENT_BAN` in `EC_OP_AUTH_OK` permits `EC_OP_CLIENT_BAN` and
+`EC_OP_CLIENT_UNBAN`. Do not send either without the capability.
+Each carries one `EC_TAG_CLIENT` whose value is the client's ECID, as in
+`EC_OP_CLIENT_SWAP_TO_ANOTHER_FILE`. Both return `EC_OP_NOOP`, also when the
+client is already in the asked state, so a repeated request changes nothing.
+An ECID that names no live client returns `EC_OP_FAILED` with `EC_TAG_STRING`.
+
+A ban is the one the core applies to an aggressive client: its address is
+refused for as long as an automatic ban (two hours), its upload state becomes
+`US_BANNED`, and it counts in `EC_TAG_STATS_BANNED_COUNT`. A client that holds
+an upload slot loses it, so the next client in the queue gets the slot.
+`EC_OP_CLIENT_UNBAN` lifts it and clears the aggressiveness count, so the client
+is not banned again by its next request. On a client that is not banned it does
+nothing, and a client that is uploading keeps its slot.
+
+The ban follows the address, not the client object: once the client has
+disconnected and its ECID is gone, the ban can no longer be lifted by this
+operation and ends with its two hours.
 
 ### Chat spam preferences
 

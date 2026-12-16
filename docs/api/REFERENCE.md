@@ -46,6 +46,7 @@ The API is versioned in the path. **`/api/v1/` is frozen**: anything that could 
 - [`GET /api/v1/clients`](#get-apiv1clients) — list clients, optional filter
 - [`GET /api/v1/clients/{ecid}`](#get-apiv1clientsecid) — full detail for one client
 - [`POST /api/v1/clients/{ecid}/shared_files`](#post-apiv1clientsecidshared_files) — browse a client's shared files ("View Files"), returns a `search_id`
+- [`POST /api/v1/clients/{ecid}/ban`](#post-apiv1clientsecidban--delete-apiv1clientsecidban) / [`DELETE /api/v1/clients/{ecid}/ban`](#post-apiv1clientsecidban--delete-apiv1clientsecidban) — ban a client for uploads, or lift the ban
 
 **Shared files**
 - [`GET /api/v1/shared`](#get-apiv1shared) — list shared files
@@ -1583,6 +1584,23 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 ```
 
 **Errors:** `400 bad_request` (`{ecid}` is not a non-negative integer), `403 forbidden` (guest token — browsing is `ADMIN`-only), `404 not_found` (no client with that ecid), `405 method_not_allowed` (non-POST), `502 amuled_rejected` (core accepted the request but returned no `search_id`), `503 ec_unavailable`.
+
+#### `POST /api/v1/clients/{ecid}/ban` / `DELETE /api/v1/clients/{ecid}/ban`
+
+**Auth:** `ADMIN`
+
+`POST` bans a client for uploads, the way amuled bans an aggressive one: the client's address is refused, the client counts in the `amule_banned_clients` gauge on [`GET /metrics`](#get-metrics), and its `upload_state` becomes `banned`. A client that holds an upload slot loses it, so the next client in the queue gets the slot. The ban lasts two hours, as an automatic one does. `DELETE` lifts it and clears the client's aggressiveness count, so its next request does not ban it again. `{ecid}` is the client's `ecid` from [`GET /clients`](#get-apiv1clients).
+
+```sh
+curl -s -X POST -H "Authorization: Bearer $TOKEN" \
+  "http://$HOST/api/v1/clients/4382/ban"
+```
+
+**Response:** `204 No Content`, whether or not the state moved. `POST` on a banned client and `DELETE` on one that is not banned both succeed and change nothing: a client that is uploading keeps its slot when `DELETE` finds no ban. The change reaches [`GET /clients`](#get-apiv1clients) and the `client_updated` event on the next refresher tick, which this call runs.
+
+The ban follows the address, not the client. Once the client has disconnected its `ecid` is gone, so `DELETE` answers `404` and the ban ends by itself two hours after it began.
+
+**Errors:** `400 bad_request` (`{ecid}` is not a non-negative integer), `403 forbidden` (guest token), `404 not_found` (no live client with that ecid), `405 method_not_allowed`, `503 ec_unsupported` (the connected amuled predates the ban operations — they are never sent to a daemon that does not advertise them), `503 ec_unavailable`.
 
 ---
 

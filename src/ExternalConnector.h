@@ -205,6 +205,8 @@ public:
 	{
 		return m_ECClient && m_ECClient->ServerSupportsSearchMetadata();
 	}
+	// True when amuled serves EC_OP_CLIENT_BAN and EC_OP_CLIENT_UNBAN; an older one asserts on them.
+	bool IsServerClientBanActive() const { return m_ECClient && m_ECClient->ServerSupportsClientBan(); }
 	bool IsServerPartialUpdateActive() const { return m_ECClient->ServerSupportsPartialUpdate(); }
 	// True when an id-less EC_OP_SEARCH_PROGRESS returns every search as children, so a client
 	// polling N searches can do it in one round trip. Null-checked: the refresher can reach

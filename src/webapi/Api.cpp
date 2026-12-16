@@ -973,6 +973,19 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		}
 	}
 
+	// Ban or unban one peer for uploads. Idempotent either way.
+	{
+		static const auto client_ban = web_api_path::ParsePattern("/api/v1/clients/{ecid}/ban");
+		const auto path_segs = web_api_path::SplitPath(path);
+		std::map<std::string, std::string> caps;
+		if (web_api_path::Match(client_ban, path_segs, caps)) {
+			if (req.method == "POST" || req.method == "DELETE") {
+				return HandleClientBan(req, caps["ecid"], req.method == "POST");
+			}
+			return MethodNotAllowed("POST, DELETE", "only POST / DELETE on /clients/{ecid}/ban");
+		}
+	}
+
 	if (path == "/api/v1/shared") {
 		if (req.method == "GET" || req.method == "HEAD") {
 			return HandleSharedList(req);
@@ -10728,6 +10741,51 @@ CHttpServer::Response CApiDispatcher::HandleClientBrowse(
 	const CHttpServer::Request &req, const std::string &ecid_str)
 {
 	return HandleBrowse(req, ecid_str, /*by_friend=*/false);
+}
+
+// POST bans, DELETE lifts it. Two verbs on one resource so a repeated request cannot undo
+// itself, and both answer 204 whether or not the state moved.
+CHttpServer::Response CApiDispatcher::HandleClientBan(
+	const CHttpServer::Request &req, const std::string &ecid_str, bool ban)
+{
+	auto a = Authenticate(req);
+	if (!a.ok)
+		return a.rejection;
+	if (auto rej = RequireAdmin(a))
+		return *rej;
+
+	std::uint32_t ecid = 0;
+	if (auto r = RequireEcidPath(ecid_str, ecid))
+		return *r;
+
+	// An older core asserts on the unknown opcode, so it is never sent without the echo.
+	if (!m_app.IsServerClientBanActive()) {
+		return ErrorResponse(
+			503, "ec_unsupported", "The connected core does not support banning clients.");
+	}
+
+	std::unique_ptr<CECPacket> ec_req(new CECPacket(ban ? EC_OP_CLIENT_BAN : EC_OP_CLIENT_UNBAN));
+	ec_req->AddTag(CECTag(EC_TAG_CLIENT, ecid));
+
+	const CECPacket *ec_resp = m_app.SendRecvSerialized(ec_req.get());
+	if (!ec_resp) {
+		return ErrorResponse(503, "ec_unavailable", "EC roundtrip failed for client ban");
+	}
+	std::string ec_err_msg;
+	if (IsEcFailedResponse(ec_resp, ec_err_msg)) {
+		delete ec_resp;
+		// The core fails only for an ECID that names no live client.
+		return ErrorResponse(404, "not_found", ec_err_msg.c_str());
+	}
+	delete ec_resp;
+
+	// The client's upload_state changes, and the tick turns that into a client_updated event.
+	(void)RefresherTick(m_app, m_state);
+
+	CHttpServer::Response r;
+	r.status = 204;
+	r.content_type.clear();
+	return r;
 }
 
 CHttpServer::Response CApiDispatcher::HandleFriendBrowse(
