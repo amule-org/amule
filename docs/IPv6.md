@@ -45,15 +45,16 @@ NAT-T frame stays on IPv4. The server UDP socket stays on IPv4, with one excepti
 dual-stack, and once per ping round to the connected server, in the obfuscated branch and in the
 plain one, it also sends one status request to the IPv6 the server announced (`ST_IPV6`): plain
 (`0x96`) at its UDP port (TCP port + 4) or, when the server announces bit `0x02` of `ST_NATT_IPV6`,
-and the server UDP crypt layer is enabled, the raw crypt ping (a nonzero random 4-byte challenge plus
-up to 15 random bytes, not encrypted) at its obfuscation port (TCP port + 12). The reply to the crypt
-ping comes from TCP port + 12, encrypted with the ping's challenge as base key; it is taken only if
-it decrypts to `0xE3 0x97` echoing that challenge. The plain and the obfuscated challenge are kept
-apart. After 20 s with no answer to the crypt ping, the round's fallback, or else the next request,
-goes plain to TCP port + 4, and a plain answer re-arms the crypt route. Under "require obfuscation", while an obfuscated keepalive over IPv6 waits for the /64 key or
-the port (below), the same request also goes at once after a login and then at most every 20 min. It
-leaves from the source NAT-T datagrams use (`NatTSourceIPv6()`: our advertised IPv6, else the local
-one aMule chose). Only that server's `0x97` answer, from that address and the port of its route, is
+and the server UDP crypt layer is enabled, the raw crypt ping (a nonzero random 4-byte challenge
+plus up to 15 random bytes, not encrypted) at its obfuscation port (TCP port + 12). The reply to the
+crypt ping comes from TCP port + 12, encrypted with the ping's challenge as base key; it is taken
+only if it decrypts to `0xE3 0x97` echoing that challenge. The plain and the obfuscated challenge
+are kept apart. When the crypt ping has no answer after 20 s, one plain request goes to TCP port + 4
+(checked every 5 s); requests stay plain until a plain answer re-arms the crypt route. Under
+"require obfuscation", while an obfuscated keepalive over IPv6 waits for the /64 key or the port
+(below), the same request also goes at once after a login and then at most every 20 min. It leaves
+from the source NAT-T datagrams use (`NatTSourceIPv6()`: our advertised IPv6, else the local one
+aMule chose). Only that server's `0x97` answer, from that address and the port of its route, is
 taken. It writes users, files, ping, maximum users, soft and hard file limits and LowID users, and,
 apart from the IPv4 fields, the /64 key and the UDP obfuscation port; it does not write the IPv4 UDP
 key, flags, IPv4 obfuscation ports, failure counter or description, which stay with the IPv4

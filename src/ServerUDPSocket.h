@@ -92,7 +92,6 @@ private:
 	//! CServer's, which the IPv4 answer clears: whichever answer came second would otherwise be
 	//! refused, and apart from each other, so one request never disarms the other.
 	ServerUDPIPv6::StatusChallenges m_statusChallengesIPv6;
-	std::uint64_t m_ipv6ObfuscatedChallengeSentMs = 0;
 #endif
 };
 
