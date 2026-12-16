@@ -239,6 +239,10 @@ public:
 	//! when no crypt ping is in flight. ChooseStatusRoute() reads it as the route fallback, and
 	//! the ServerList fallback branch reads it to let the IPv6 request through.
 	bool IPv6ObfuscatedCryptPingTimedOut() const;
+	//! Whether the IPv6 obfuscated crypt ping is still armed and unanswered, whatever the window
+	//! says: the ServerList fallback branch counts it as timed out, because the IPv4 wait that
+	//! brings it there is the window the crypt ping gets.
+	bool IPv6ObfuscatedCryptPingArmed() const;
 #endif
 
 #if defined(ENABLE_IPV6) && defined(ENABLE_NAT_TRAVERSAL)

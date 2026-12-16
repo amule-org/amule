@@ -45,21 +45,21 @@ NAT-T frame stays on IPv4. The server UDP socket stays on IPv4, with one excepti
 dual-stack, and once per ping round to the connected server, in the obfuscated branch and in the
 plain one, it also sends one status request to the IPv6 the server announced (`ST_IPV6`): plain
 (`0x96`) at its UDP port (TCP port + 4) or, when the server announces bit `0x02` of `ST_NATT_IPV6`,
-the server UDP crypt layer is enabled and our public IP is known, the raw crypt ping (a nonzero
-random 4-byte challenge plus up to 15 random bytes, not encrypted) at its obfuscation port (TCP port
-+ 12). The reply to the crypt ping comes from TCP port + 12, encrypted with the ping's challenge as
-base key; it is taken only if it decrypts to `0xE3 0x97` echoing that challenge. The plain and
-the obfuscated challenge are kept apart. Under "require obfuscation", while an obfuscated
-keepalive over IPv6 waits for the /64 key or the port (below), the same request also goes at once
-after a login and then at most every 20 min. It leaves from the source NAT-T datagrams use
-(`NatTSourceIPv6()`: our advertised IPv6, else the local one aMule chose). Only that server's `0x97`
-answer, from that address and the port of its route, is taken. It writes users, files, ping, maximum users, soft and
-hard file limits and LowID users, and, apart from the IPv4 fields, the /64 key and the UDP
-obfuscation port; it does not write the IPv4 UDP key, flags, IPv4 obfuscation ports, failure counter
-or description, which stay with the IPv4 exchange. A receive error without an IPv4 address is
-ignored. Searches, source requests and every other server stay on IPv4. This needs no NAT-T. It
-is not sent for an address the server IP filter refuses or without a usable IPv6 of our own; with
-a proxy the datagram is discarded on the way out (`CMuleUDPSocket::SendTo`), so it does not leave.
+the server UDP crypt layer is enabled, the raw crypt ping (a nonzero random 4-byte challenge plus up
+to 15 random bytes, not encrypted) at its obfuscation port (TCP port + 12). The reply to the crypt
+ping comes from TCP port + 12, encrypted with the ping's challenge as base key; it is taken only if
+it decrypts to `0xE3 0x97` echoing that challenge. The plain and the obfuscated challenge are kept
+apart. Under "require obfuscation", while an obfuscated keepalive over IPv6 waits for the /64 key or
+the port (below), the same request also goes at once after a login and then at most every 20 min. It
+leaves from the source NAT-T datagrams use (`NatTSourceIPv6()`: our advertised IPv6, else the local
+one aMule chose). Only that server's `0x97` answer, from that address and the port of its route, is
+taken. It writes users, files, ping, maximum users, soft and hard file limits and LowID users, and,
+apart from the IPv4 fields, the /64 key and the UDP obfuscation port; it does not write the IPv4 UDP
+key, flags, IPv4 obfuscation ports, failure counter or description, which stay with the IPv4
+exchange. A receive error without an IPv4 address is ignored. Searches, source requests and every
+other server stay on IPv4. This needs no NAT-T. It is not sent for an address the server IP filter
+refuses or without a usable IPv6 of our own; with a proxy the datagram is discarded on the way out
+(`CMuleUDPSocket::SendTo`), so it does not leave.
 One datagram also goes to a server over IPv6: when the server announces that it takes the NAT-T
 keepalive over IPv6, and its own IPv6 address, a LowID client in a build with IPv6, QUIC and NAT-T
 also sends its proof keepalive there from the client UDP socket, so the server can pass our IPv6

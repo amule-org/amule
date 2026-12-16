@@ -704,8 +704,8 @@ dropped:
   (`NatServerHolePunch::ShouldReaskIPv6ServerStatus()`): at once after a login, then at most once
   per `UDPSERVSTATMINREASKTIME` (20 min). That request leaves from the source the `0x9F` leaves
   from, so the answer's key is keyed to its /64. It goes by the route of every IPv6 status ping
-  (`ServerUDPIPv6::ChooseStatusRoute()`): with bit `0x02`, the server UDP crypt layer enabled and
-  our public IP known, the raw crypt ping to TCP port + 12 (a nonzero 4-byte challenge plus 0 to 15
+  (`ServerUDPIPv6::ChooseStatusRoute()`): with bit `0x02` and the server UDP crypt layer enabled,
+  the raw crypt ping to TCP port + 12 (a nonzero 4-byte challenge plus 0 to 15
   random bytes, unencrypted), whose `0xE3 0x97` reply comes from TCP port + 12 encrypted with that
   challenge as base key (the IPv4 server key and `EncryptSendServer`/`DecryptReceivedServer` are
   unchanged); otherwise the plain `0x96` to TCP port + 4, as before. The two challenges have a slot

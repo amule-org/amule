@@ -83,8 +83,6 @@ struct RouteFacts
 	std::uint8_t serverNattIPv6Flags = 0;
 	// thePrefs::IsServerCryptLayerUDPEnabled().
 	bool serverCryptLayerUDPEnabled = false;
-	// theApp->GetPublicIP() is nonzero, the same condition as the IPv4 crypt ping.
-	bool publicIPKnown = false;
 	// The previous obfuscated crypt ping went out without an answer within its window (see
 	// ObfuscatedChallengeInFlightTimedOut()): the next request falls back to the plain request,
 	// as the IPv4 crypt ping does after its unanswered round.
@@ -105,17 +103,18 @@ inline bool ObfuscatedChallengeInFlightTimedOut(
 }
 
 // The route of one status request, once ShouldPingServerOverIPv6() allowed it. Obfuscated only
-// when the server announced it takes the crypt ping over IPv6 and the IPv4 crypt ping would run
-// too; otherwise the plain request, as before. After an obfuscated round went unanswered past its
-// window the plain request is the fallback, as on IPv4: the timed-out crypt ping must not keep the
-// route obfuscated.
+// when the server announced it takes the crypt ping over IPv6 and the server UDP crypt layer is
+// enabled; otherwise the plain request, as before. Our own public IP is no condition here: the
+// /64 key is stamped with our /64, which ShouldPingServerOverIPv6() already requires. After an
+// obfuscated round went unanswered past its window the plain request is the fallback, as on
+// IPv4: the timed-out crypt ping must not keep the route obfuscated.
 inline StatusRoute ChooseStatusRoute(const RouteFacts &facts)
 {
 	if (facts.obfuscatedInFlightTimedOut) {
 		return StatusRoute::Plain;
 	}
 	return ServerNatTIPv6::ObfuscatedOverIPv6(facts.serverNattIPv6Flags) &&
-			       facts.serverCryptLayerUDPEnabled && facts.publicIPKnown
+			       facts.serverCryptLayerUDPEnabled
 		       ? StatusRoute::Obfuscated
 		       : StatusRoute::Plain;
 }
@@ -128,21 +127,28 @@ struct FallbackFacts
 	bool cryptRoundAlreadyAskedIPv6 = false;
 	// That IPv6 request was the obfuscated crypt ping, and its window went by without an answer.
 	bool ipv6ObfuscatedRoundTimedOut = false;
+	// The IPv6 obfuscated crypt ping is still armed and unanswered. The fallback branch runs only
+	// after the IPv4 branch's own ~20 s wait -- whole wall seconds against the GetTickCount64 ms
+	// of the IPv6 window -- so the crypt ping can still be inside its window when this branch
+	// runs; the IPv4 wait that brought it here is its window, and counts as timed out.
+	bool ipv6ObfuscatedCryptPingArmed = false;
 };
 
 // Whether the fallback (plain) round asks the connected server's IPv6 for its status besides the
 // IPv4 request. One round asks IPv6 once: when the obfuscated branch already asked and that ask
-// is satisfied (answered or still in flight), the fallback does not ask again. The exception is
+// is satisfied (answered or still in flight), the fallback does not ask again. The exceptions are
 // the IPv4 fallback itself: an unanswered IPv6 obfuscated round falls back here to the plain
-// request, as the IPv4 request in the same branch does.
+// request, as the IPv4 request in the same branch does, and a crypt ping still armed and
+// unanswered counts as unanswered, because the IPv4 wait that brought this branch is its window.
 inline bool ShouldPingIPv6InFallback(const FallbackFacts &facts)
 {
-	return !facts.cryptRoundAlreadyAskedIPv6 || facts.ipv6ObfuscatedRoundTimedOut;
+	return !facts.cryptRoundAlreadyAskedIPv6 || facts.ipv6ObfuscatedRoundTimedOut ||
+	       facts.ipv6ObfuscatedCryptPingArmed;
 }
 
 // The crypt ping datagram: the nonzero @a challenge as 4 little-endian bytes, then at most 15
-// bytes of @a padding (the server takes 4..=19 bytes). It is sent as is: the first two bytes
-// must not read as a protocol and an opcode, and nothing is encrypted.
+// bytes of @a padding (the server takes 4..=19 bytes). It is sent as is: CPacket only carries
+// the raw bytes, which are not read as a protocol and an opcode, and nothing is encrypted.
 inline std::vector<std::uint8_t> BuildCryptPing(
 	std::uint32_t challenge, const std::vector<std::uint8_t> &padding)
 {

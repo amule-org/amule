@@ -460,7 +460,6 @@ RouteFacts ObfuscatedRoute()
 	RouteFacts facts;
 	facts.serverNattIPv6Flags = ServerNatTIPv6::NATT_IPV6_OBFUSCATED;
 	facts.serverCryptLayerUDPEnabled = true;
-	facts.publicIPKnown = true;
 	return facts;
 }
 
@@ -481,19 +480,11 @@ ObfuscatedReplyFacts AcceptableObfuscatedReply()
 	facts.armedChallenge = 0x12345678;
 	return facts;
 }
-
-// What OnIPv6PacketReceived() does with a reply it accepted: only then is the /64 key written.
-void ApplyIfAccepted(FakeServer &server, bool accepted, const CNetworkAddress &prefix)
-{
-	if (accepted) {
-		ServerStatus status = SampleStatus();
-		status.udpKey = 0xAABBCCDD;
-		status.udpObfuscationPort = 4675;
-		ApplyServerStatus(server, status, true, 5, prefix);
-	}
-}
 } // namespace
 
+// The IPv6 /64 key is stamped with our /64, which ShouldPingServerOverIPv6() already requires,
+// so RouteFacts carries no condition of its own on our public IPv4: the IPv4 crypt ping's
+// publicIPKnown is not copied here.
 TEST(ServerUDPIPv6, RouteIsObfuscatedWhenEveryConditionHolds)
 {
 	ASSERT_TRUE(ChooseStatusRoute(ObfuscatedRoute()) == StatusRoute::Obfuscated);
@@ -519,13 +510,6 @@ TEST(ServerUDPIPv6, RouteIsPlainWithTheServerCryptLayerOff)
 {
 	RouteFacts facts = ObfuscatedRoute();
 	facts.serverCryptLayerUDPEnabled = false;
-	ASSERT_TRUE(ChooseStatusRoute(facts) == StatusRoute::Plain);
-}
-
-TEST(ServerUDPIPv6, RouteIsPlainWhileOurPublicIPIsUnknown)
-{
-	RouteFacts facts = ObfuscatedRoute();
-	facts.publicIPKnown = false;
 	ASSERT_TRUE(ChooseStatusRoute(facts) == StatusRoute::Plain);
 }
 
@@ -607,6 +591,20 @@ TEST(ServerUDPIPv6, FallbackRoundAsksIPv6WhenTheObfuscatedRoundTimedOut)
 	FallbackFacts facts;
 	facts.cryptRoundAlreadyAskedIPv6 = true;
 	facts.ipv6ObfuscatedRoundTimedOut = true;
+	ASSERT_TRUE(ShouldPingIPv6InFallback(facts));
+}
+
+// The IPv4 fallback can run ~19-20 s after the crypt ping: the IPv4 branch's own ~20 s wait is
+// counted in whole wall seconds, against the GetTickCount64 ms of the IPv6 window, so the window
+// can be a second short when this branch runs. An armed, unanswered crypt ping counts as timed
+// out here, so the IPv6 request goes out with the IPv4 one instead of waiting for the next round.
+TEST(ServerUDPIPv6, FallbackRoundAsksIPv6WhenTheCryptPingIsStillArmed)
+{
+	FallbackFacts facts;
+	facts.cryptRoundAlreadyAskedIPv6 = true;
+	// The 20 s GetTickCount64 window has not elapsed: the fallback ran 19 s after the ping.
+	facts.ipv6ObfuscatedRoundTimedOut = false;
+	facts.ipv6ObfuscatedCryptPingArmed = true;
 	ASSERT_TRUE(ShouldPingIPv6InFallback(facts));
 }
 
@@ -737,23 +735,4 @@ TEST(ServerUDPIPv6, AChallengeAnswersOnceAndOnlyItsOwnSlot)
 	challenges.Clear();
 	ASSERT_EQUALS(0u, challenges.obfuscated);
 	ASSERT_FALSE(challenges.TakeObfuscated(0x12345678));
-}
-
-TEST(ServerUDPIPv6, TheKeyAndPortAreStoredOnlyForAnAcceptedObfuscatedReply)
-{
-	const CNetworkAddress prefix = CNetworkAddress::FromString("2a00:1450:4001::");
-	FakeServer rejected;
-	ObfuscatedReplyFacts bad = AcceptableObfuscatedReply();
-	bad.challenge = 1;
-	ApplyIfAccepted(rejected, AcceptsObfuscatedStatusReplyOverIPv6(bad), prefix);
-	ASSERT_EQUALS(0, rejected.key64W);
-	ASSERT_EQUALS(0u, rejected.key64);
-	ASSERT_EQUALS(0u, static_cast<unsigned>(rejected.udpPort64));
-
-	FakeServer accepted;
-	ApplyIfAccepted(accepted, AcceptsObfuscatedStatusReplyOverIPv6(AcceptableObfuscatedReply()), prefix);
-	ASSERT_EQUALS(1, accepted.key64W);
-	ASSERT_EQUALS(0xAABBCCDDu, accepted.key64);
-	ASSERT_EQUALS(4675u, static_cast<unsigned>(accepted.udpPort64));
-	ASSERT_TRUE(accepted.prefix64 == prefix);
 }

@@ -392,12 +392,17 @@ void CServerList::ServerStats()
 			// The IPv4 request above is the one that counts; this only asks the connected
 			// server's IPv6 for its status, with the same challenge. One round asks IPv6 once:
 			// when the obfuscated branch already asked and that ask did not time out, this does
-			// not ask again. The IPv6 obfuscated round that timed out falls back here to the
-			// plain request, as the IPv4 request above does.
+			// not ask again. An IPv6 crypt ping still armed and unanswered counts as timed out
+			// here: this branch runs after the IPv4 wait, which is the crypt ping's window, and
+			// the two clocks can leave the IPv6 window a second short. The IPv6 obfuscated
+			// round that timed out falls back here to the plain request, as the IPv4 request
+			// above does.
 			ServerUDPIPv6::FallbackFacts fallback;
 			fallback.cryptRoundAlreadyAskedIPv6 = cryptRoundAlreadyAskedIPv6;
 			fallback.ipv6ObfuscatedRoundTimedOut =
 				theApp->serverconnect->IPv6ObfuscatedCryptPingTimedOut();
+			fallback.ipv6ObfuscatedCryptPingArmed =
+				theApp->serverconnect->IPv6ObfuscatedCryptPingArmed();
 			if (ServerUDPIPv6::ShouldPingIPv6InFallback(fallback)) {
 				theApp->serverconnect->PingServerOverIPv6(ping_server, challenge);
 			}

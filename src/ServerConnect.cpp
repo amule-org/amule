@@ -406,6 +406,15 @@ void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 			    sender->cur_server->GetListName() % sender->cur_server->GetFullIP() %
 			    sender->GetConnectPort());
 		connectedsocket = sender;
+#ifdef ENABLE_IPV6
+		// The IPv6 status challenges belong to the connection that asked: a crypt ping that timed
+		// out on the previous server must not force this server's first IPv6 request to the plain
+		// route. ConnectionFailed() (CS_DISCONNECTED) leaves them armed; every login clears them
+		// here, not only in ResetLowIdHolePunchState(), which needs NAT traversal to compile.
+		if (serverudpsocket) {
+			serverudpsocket->ClearStatusChallengeIPv6();
+		}
+#endif
 #ifdef ENABLE_NAT_TRAVERSAL
 		// Target IDs belong to this server session; a reconnect starts with no pending punch.
 		ResetLowIdHolePunchState();
@@ -488,6 +497,15 @@ bool CServerConnect::IPv6ObfuscatedCryptPingTimedOut() const
 		serverudpsocket->GetIPv6ObfuscatedChallengeSentMs(), ::GetTickCount64());
 }
 
+bool CServerConnect::IPv6ObfuscatedCryptPingArmed() const
+{
+	if (serverudpsocket == nullptr) {
+		return false;
+	}
+	// The slot is armed only between the crypt ping going out and its answer, or a clear.
+	return serverudpsocket->GetIPv6ObfuscatedChallengeSentMs() != 0;
+}
+
 void CServerConnect::PingServerOverIPv6(const CServer *server, uint32 challenge)
 {
 	if (server == nullptr || !IsCurrentServer(server) || !serverudpsocket) {
@@ -514,7 +532,6 @@ void CServerConnect::PingServerOverIPv6(const CServer *server, uint32 challenge)
 	ServerUDPIPv6::RouteFacts route;
 	route.serverNattIPv6Flags = connectedsocket->GetNattIPv6Flags();
 	route.serverCryptLayerUDPEnabled = thePrefs::IsServerCryptLayerUDPEnabled();
-	route.publicIPKnown = theApp->GetPublicIP() != 0;
 	// The obfuscated round of the last status request went unanswered past its window: this
 	// request takes the plain fallback to TCP+4, as the IPv4 crypt ping does after its
 	// unanswered round.
@@ -532,7 +549,7 @@ void CServerConnect::PingServerOverIPv6(const CServer *server, uint32 challenge)
 			byte = static_cast<uint8_t>(rand());
 		}
 		const std::vector<uint8_t> ping = ServerUDPIPv6::BuildCryptPing(cryptChallenge, padding);
-		// CPacket only carries the raw bytes: the first two are not a protocol and an opcode.
+		// CPacket only carries the raw bytes: they are not read as a protocol and an opcode.
 		CPacket *cryptPacket = new CPacket(ping[1], ping.size() - 2, ping[0]);
 		cryptPacket->CopyToDataBuffer(0, ping.data() + 2, ping.size() - 2);
 		const uint32 cryptSize = cryptPacket->GetPacketSize();
@@ -1004,6 +1021,14 @@ bool CServerConnect::IsConnectedObfuscated() const
 #ifdef ENABLE_NAT_TRAVERSAL
 void CServerConnect::ResetLowIdHolePunchState()
 {
+#ifdef ENABLE_IPV6
+	// The IPv6 status challenges belong to the connection that asked: a crypt ping that timed
+	// out on the previous server must not force this server's first IPv6 request to the plain
+	// route. ConnectionFailed() (CS_DISCONNECTED) leaves them armed; every login clears them.
+	if (serverudpsocket) {
+		serverudpsocket->ClearStatusChallengeIPv6();
+	}
+#endif
 	m_lowIdHolePunchPendingRequests = NatServerHolePunch::PendingRequestSet();
 	m_lowIdHolePunchDialBacks = NatServerHolePunch::DialBackSchedule();
 	m_lowIdHolePunchExpectedEndpoints = NatServerHolePunch::ExpectedEndpointRegistry();
