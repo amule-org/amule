@@ -305,6 +305,9 @@ CEC_Prefs_Packet::CEC_Prefs_Packet(
 		if (thePrefs::GetNetworkKademlia()) {
 			connPrefs.AddTag(CECEmptyTag(EC_TAG_NETWORK_KADEMLIA));
 		}
+		if (thePrefs::GetUploadUnderfillSlots()) {
+			connPrefs.AddTag(CECEmptyTag(EC_TAG_CONN_UPLOAD_UNDERFILL_SLOTS));
+		}
 		connPrefs.AddTag(CECTag(EC_TAG_CONN_BIND_ADDRESS, thePrefs::GetAddress()));
 		connPrefs.AddTag(CECTag(EC_TAG_CONN_BIND_INTERFACE, thePrefs::GetNetworkInterface()));
 		// Proxy: the daemon routes P2P and its HTTP fetches through this, and the remote
@@ -899,6 +902,7 @@ bool CEC_Prefs_Packet::Apply(wxArrayString *refusedDirs) const
 		ApplyBoolean(use_tag, thisTab, thePrefs::SetReconnect, EC_TAG_CONN_RECONNECT);
 		ApplyBoolean(use_tag, thisTab, thePrefs::SetNetworkED2K, EC_TAG_NETWORK_ED2K);
 		ApplyBoolean(use_tag, thisTab, thePrefs::SetNetworkKademlia, EC_TAG_NETWORK_KADEMLIA);
+		ApplyBoolean(use_tag, thisTab, thePrefs::SetUploadUnderfillSlots, EC_TAG_CONN_UPLOAD_UNDERFILL_SLOTS);
 		if ((oneTag = thisTab->GetTagByName(EC_TAG_CONN_BIND_ADDRESS)) != nullptr) {
 			const wxString address = oneTag->GetStringData();
 			if (AddressFamilyPolicy::IsIPv6BindAddress(std::string(address.utf8_str()))) {

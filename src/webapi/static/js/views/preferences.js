@@ -106,10 +106,14 @@ const TABS = [
       { key: "download_capacity_kibibytes_per_second", type: "int", min: 3, max: 1000000 },
       { key: "upload_capacity_kibibytes_per_second", type: "int", min: 3, max: 1000000 },
     ] },
-    { legendKey: "prefs_group_bandwidth", fields: [
+    { legendKey: "prefs_group_bandwidth",
+      warnKey: "prefs_elastic_upload_slots_warning",
+      warnWhen: (v) => !!v["connection.upload_underfill_slots"] && (v["connection.max_upload_kibibytes_per_second"] || 0) >= 10,
+      fields: [
       { key: "max_download_kibibytes_per_second", type: "int", min: 0, max: 1000000 },
       { key: "max_upload_kibibytes_per_second", type: "int", min: 0, max: 1000000 },
       { key: "upload_slot_min_kibibytes_per_second", type: "int", min: 1, max: 65535 },
+      { key: "upload_underfill_slots", type: "bool", disableWhen: (v) => (v["connection.max_upload_kibibytes_per_second"] || 0) < 10 },
     ] },
     { legendKey: "prefs_group_ports", fields: [
       // 65532, not 65535: the server UDP socket is TCP+3, and the core

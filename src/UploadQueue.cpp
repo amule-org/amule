@@ -397,7 +397,7 @@ void CUploadQueue::Process()
 		// Already a slot free, try to fill it
 	} else if (m_uploadinglist.size() < GetMaxSlots() || UnderfillAllowsSlot(tick)) {
 		if (m_uploadinglist.size() >= GetMaxSlots()) {
-			AddLogLineN(CFormat(_("Elastic upload slot #%u opened (base: %u, rate: %u KB/s)"))
+			AddDebugLogLineN(logGeneral, CFormat(_("Elastic upload slot #%u opened (base: %u, rate: %u KB/s)"))
 				% static_cast<unsigned>(m_uploadinglist.size() + 1)
 				% GetMaxSlots()
 				% static_cast<unsigned>(theStats::GetUploadRate() / 1024));
