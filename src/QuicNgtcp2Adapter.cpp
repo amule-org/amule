@@ -640,13 +640,17 @@ private:
 		}
 		m_engine->AttachTransport(m_handle, raw);
 		m_attachedTransport = raw;
-		// Outbound QUIC belongs to the dialing client, so use its ordinary socket owner and
-		// send the normal eD2k hello through that socket. The peer identity remains established
-		// only by the validated QUIC proof followed by the hello exchange.
 		// The handshake that had to complete before a stream could even open already proved
-		// connectivity; this is the equivalent of CUtpSocketTransport::MarkConnected() for a
-		// transport libutp's own state machine would otherwise have marked itself.
-		raw->MarkConnected();
+		// connectivity, as CUtpSocketTransport::MarkConnected() does for a dial. Only the dialing
+		// client's socket gets the connect event, which sends its eD2k hello. An accepted stream's
+		// peer speaks first, and its hello may already be delivered above: a connect event would
+		// then send ours after our answer, and the peer's next packet would be refused as sent
+		// before the handshake finished.
+		if (owner != nullptr) {
+			raw->MarkConnected();
+		} else {
+			raw->MarkAccepted();
+		}
 	}
 
 	//! The peer we called, or the one a rendezvous vouched for; null if we know neither.

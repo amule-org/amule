@@ -370,6 +370,16 @@ void CQuicSocketTransport::FinishDrainingForDestruction()
 
 void CQuicSocketTransport::MarkConnected()
 {
+	SetConnected(true);
+}
+
+void CQuicSocketTransport::MarkAccepted()
+{
+	SetConnected(false);
+}
+
+void CQuicSocketTransport::SetConnected(bool announce)
+{
 	IStreamTransportEvents *event = nullptr;
 	{
 		std::lock_guard<std::mutex> l(m_mutex);
@@ -379,7 +389,9 @@ void CQuicSocketTransport::MarkConnected()
 		}
 	}
 	if (event) {
-		event->OnStreamConnected();
+		if (announce) {
+			event->OnStreamConnected();
+		}
 		// CEMSocket sends only after OnSend() marks it connected.
 		event->OnStreamWritable();
 	}

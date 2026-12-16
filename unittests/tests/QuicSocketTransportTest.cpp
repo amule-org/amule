@@ -116,6 +116,21 @@ TEST(QuicTransportContract, EmptyPayloadIsNotReadable)
 	ASSERT_EQUALS(0, e.readable);
 }
 
+// An accepted stream gets no connect event: the connect event sends the dialer's hello, and an
+// accepted stream's peer speaks first. It still becomes writable, so the answer can go out.
+TEST(QuicTransportLifecycle, AnAcceptedStreamIsWritableWithoutAConnectEvent)
+{
+	Ops o;
+	Events e;
+	CQuicSocketTransport t(o, H(), CNetworkAddress::FromString("192.0.2.1"), 1, &e, true);
+	t.MarkAccepted();
+	t.MarkAccepted();
+	t.MarkConnected();
+	ASSERT_TRUE(t.IsConnected());
+	ASSERT_EQUALS(0, e.connected);
+	ASSERT_EQUALS(1, e.writable);
+}
+
 TEST(QuicTransportLifecycle, LifecycleAndIdempotentLoss)
 {
 	Ops o;
