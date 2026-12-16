@@ -793,9 +793,8 @@ int CamuleapiApp::OnExit()
 {
 	// Tear down in reverse construction order: HTTP server first (no in-flight Dispatch can
 	// reach a dangling dispatcher), then dispatcher (references m_jwt), then m_jwt. Wake SSE
-	// drainers BEFORE Stop() returns so workers blocked on the 15 s heartbeat bail out and
-	// release their dispatcher refs -- otherwise `m_dispatcher.reset()` below races a drainer
-	// mid-write.
+	// drainers first: Stop() waits for every stream's worker, and a drainer otherwise sleeps
+	// up to the 15 s heartbeat.
 	if (m_event_bus)
 		m_event_bus->Shutdown();
 	if (m_http) {

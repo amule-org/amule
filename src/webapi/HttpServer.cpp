@@ -190,6 +190,10 @@ constexpr int kReservedStreamingSessions = 4;
 constexpr int kHandlerPoolThreads = 16;
 std::atomic<int> g_streaming_session_count{ 0 };
 
+// How long Stop() waits for the SSE workers in all. Well inside the 10 s a container
+// runtime gives a process to stop.
+constexpr std::chrono::seconds kStreamStopTimeout{ 5 };
+
 // Process-wide cap on concurrent file-backed responses (Response::file), a budget of its
 // own -- independent of both the 16 handler-pool threads and the 32 SSE slots, because
 // it protects a different resource from either.
@@ -365,10 +369,9 @@ private:
 
 class Session;
 
-// Live SSE session registry. Listener::Stop walks this on shutdown to cancel each
-// session's socket I/O -- without it, a worker blocked in a synchronous Beast write to a
-// slow peer never sees io_context.stop() and the daemon hangs forever on exit. weak_ptrs
-// so dead sessions self-clean.
+// Live SSE session registry. CHttpServer::Stop walks this to end each stream and join its
+// worker: io_context.stop() does not wake a worker blocked in a synchronous write to a slow
+// peer. weak_ptrs so dead sessions self-clean.
 std::mutex g_live_streams_mu;
 std::vector<std::weak_ptr<Session>> g_live_streams;
 
@@ -423,8 +426,8 @@ public:
 		}
 		// Same accounting for the file-response budget, released from the same place for the
 		// same reason: the destructor is the ONE point every exit path funnels through. A file
-		// write can end by completing, by erroring mid-body, by the peer vanishing, or by
-		// Listener::Stop closing the socket underneath it, and a leaked slot is permanent.
+		// write can end by completing, by erroring mid-body, by the peer vanishing, or by the
+		// server stopping underneath it, and a leaked slot is permanent.
 		if (m_file_slot_held) {
 			g_file_response_count.fetch_sub(1, std::memory_order_acq_rel);
 		}
@@ -432,21 +435,32 @@ public:
 
 	void Start() { DoRead(); }
 
-	// Called by Listener::Stop from a foreign thread to cancel any in-flight Beast write.
-	// Posts the close onto the stream's own executor so it does not race the worker thread's
-	// last write -- asio::tcp::socket is NOT thread-safe outside its strand.
-	// Fire-and-forget: the worker's writer.Alive() check picks up the dead m_stream_alive
-	// flag and returns.
-	void RequestCancel()
+	// Called by CHttpServer::Stop once the io_context thread is gone, so nothing else uses
+	// the socket but the worker.
+	void EndStream()
 	{
-		// Atomic flip first so writer.Alive() observes the cancel
-		// even if the strand-posted close is delayed.
 		m_stream_alive.store(false, std::memory_order_release);
-		auto self = shared_from_this();
-		boost::asio::post(m_stream.get_executor(), [self] {
-			beast::error_code ec;
-			beast::get_lowest_layer(self->m_stream).socket().close(ec);
-		});
+		// Wake a write blocked on a peer that stopped reading: shutdown() does on Linux and
+		// macOS, cancel() (CancelIoEx) on Windows. A close() from another thread does not,
+		// on Linux.
+		beast::error_code ec;
+		tcp::socket &socket = beast::get_lowest_layer(m_stream).socket();
+		socket.shutdown(tcp::socket::shutdown_both, ec);
+		socket.cancel(ec);
+	}
+
+	// Returns false if the worker still runs at `deadline`.
+	bool JoinWorker(std::chrono::steady_clock::time_point deadline)
+	{
+		if (!m_stream_worker.joinable())
+			return true;
+		while (!m_worker_exited.load(std::memory_order_acquire)) {
+			if (std::chrono::steady_clock::now() >= deadline)
+				return false;
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		}
+		m_stream_worker.join();
+		return true;
 	}
 
 private:
@@ -715,11 +729,7 @@ private:
 		m_stream.expires_never();
 		m_stream_alive.store(true, std::memory_order_release);
 
-		// Register the session so Listener::Stop can cancel its socket on shutdown. A worker
-		// blocked inside a synchronous Beast write to a slow peer otherwise pins the daemon at
-		// exit -- io_context.stop() does not unblock a write already in flight. Closing the
-		// socket from outside makes the write fail with EPIPE and the worker returns to its
-		// Alive() check.
+		// Register the session so CHttpServer::Stop can end it and wait for its worker.
 		{
 			std::lock_guard<std::mutex> g(g_live_streams_mu);
 			g_live_streams.emplace_back(shared_from_this());
@@ -1493,22 +1503,6 @@ public:
 	{
 		beast::error_code ec;
 		m_acceptor.close(ec);
-		// Cancel every live SSE session's socket so workers blocked inside synchronous Beast
-		// writes return promptly. Without this a slow peer holds its worker thread inside the
-		// write call until the kernel TCP timeout, and CHttpServer::Stop then joins the
-		// io_context thread indefinitely.
-		std::vector<std::shared_ptr<Session>> live;
-		{
-			std::lock_guard<std::mutex> g(g_live_streams_mu);
-			live.reserve(g_live_streams.size());
-			for (auto &w : g_live_streams) {
-				if (auto s = w.lock())
-					live.push_back(std::move(s));
-			}
-			g_live_streams.clear();
-		}
-		for (auto &s : live)
-			s->RequestCancel();
 	}
 
 private:
@@ -1547,6 +1541,33 @@ private:
 	std::string m_base_path;
 	std::string m_error;
 };
+
+void EndLiveStreams()
+{
+	std::vector<std::shared_ptr<Session>> live;
+	{
+		std::lock_guard<std::mutex> g(g_live_streams_mu);
+		live.reserve(g_live_streams.size());
+		for (auto &w : g_live_streams) {
+			if (auto s = w.lock())
+				live.push_back(std::move(s));
+		}
+		g_live_streams.clear();
+	}
+	for (auto &s : live)
+		s->EndStream();
+	// Bounded: a write that EndStream() fails to wake must not hang the exit.
+	const auto deadline = std::chrono::steady_clock::now() + kStreamStopTimeout;
+	std::size_t running = 0;
+	for (auto &s : live) {
+		if (!s->JoinWorker(deadline))
+			++running;
+	}
+	if (running > 0) {
+		webapi::CLogDiagnostic(LogLevel::Warning)
+			<< running << " event stream worker(s) still running at shutdown\n";
+	}
+}
 
 } // namespace
 
@@ -1712,5 +1733,8 @@ void CHttpServer::Stop()
 	// trampolines were posted to the now-stopped io_context and are discarded when it is
 	// destroyed below.
 	m_impl->StopHandlerPool();
+	// After the join, so no stream can start behind it. A worker left running would use the
+	// io_context reset below, and whatever its handler uses, which the caller frees next.
+	EndLiveStreams();
 	m_impl.reset();
 }
