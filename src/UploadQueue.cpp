@@ -1038,7 +1038,8 @@ bool CUploadQueue::IsUploadRateUnderfilled() const
 	if (maxUploadKB < SLOT_SCALING_MIN_UPLOAD) {
 		return false;
 	}
-	const uint64 currentRate = static_cast<uint64>(theStats::GetUploadRate());
+	// The 1 s rate: the 30 s GetUploadRate() still reads underfilled for ~30 s after the line fills.
+	const uint64 currentRate = theStats::GetDisplayUploadRate();
 	const uint64 capBytes = static_cast<uint64>(maxUploadKB) * 1024;
 	return currentRate * 100 < capBytes * kUnderfillSlotPercent;
 }
