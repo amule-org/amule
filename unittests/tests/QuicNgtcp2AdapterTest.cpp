@@ -1182,12 +1182,14 @@ TEST(QuicNgtcp2Adapter, AnAcceptAndADialCoexistAndTheAcceptedStreamStaysConnecte
 	ASSERT_TRUE(inbound->ProcessDatagram(p.data(), p.size(), 0));
 	ASSERT_TRUE(acceptor.accepted != nullptr);
 
-	// The dial's proof: its handoff leaves the accepted transport open.
+	// The dial's proof: its handoff leaves the accepted transport open and connected, which is
+	// what ReplaceSocket()'s guard reads.
 	engine->streamData.assign(proof.begin(), proof.end());
 	ASSERT_TRUE(outbound->ProcessDatagram(p.data(), p.size(), 0));
 	ASSERT_TRUE(handedOff != nullptr);
 	ASSERT_TRUE(acceptor.accepted != nullptr);
 	ASSERT_TRUE(acceptor.accepted->IsOk());
+	ASSERT_TRUE(acceptor.accepted->IsConnected());
 	ASSERT_TRUE(!outbound->IsClosed());
 	ASSERT_TRUE(!inbound->IsClosed());
 
