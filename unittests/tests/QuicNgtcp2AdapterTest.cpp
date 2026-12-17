@@ -1131,6 +1131,73 @@ TEST(QuicNgtcp2Adapter, AnAcceptedStreamGetsNoConnectEvent)
 	acceptor.accepted.reset();
 }
 
+// An accept and a dial in one factory, on the same peer endpoint: our dial is in flight when the
+// peer's Initial arrives. The fake Engine keeps one stream buffer for both connections, so they
+// are driven one after the other. Which of the two streams survives is decided later, in
+// CClientList::AttachToAlreadyKnown(), not here.
+TEST(QuicNgtcp2Adapter, AnAcceptAndADialCoexistAndTheAcceptedStreamStaysConnected)
+{
+	Session s;
+	Credentials c;
+	Verifier v;
+	auto sink = std::make_shared<Sink>();
+	auto engine = std::make_shared<Engine>();
+	std::unique_ptr<IStreamTransport> handedOff;
+	CQuicNgtcp2Factory factory(Policy(s, c, v),
+		sink,
+		engine,
+		kTestIdentity,
+		nullptr,
+		[&](CUpDownClient *, std::unique_ptr<IStreamTransport> transport) {
+			handedOff = std::move(transport);
+			return static_cast<CQuicSocketTransport *>(handedOff.get());
+		});
+	struct ListeningAcceptor : IQuicStreamAcceptor
+	{
+		std::unique_ptr<IStreamTransport> accepted;
+		bool AcceptStream(std::unique_ptr<IStreamTransport> &transport,
+			const CNetworkAddress &,
+			uint16_t) override
+		{
+			accepted = std::move(transport);
+			return true;
+		}
+	} acceptor;
+	factory.SetAcceptor(&acceptor);
+	auto *owner = reinterpret_cast<CUpDownClient *>(static_cast<uintptr_t>(1));
+
+	auto outbound = factory.CreateOutboundForClient(kPeer, 4672, kTestPeerIdentity, 0, owner);
+	ASSERT_TRUE(outbound != nullptr);
+	const auto p = Initial();
+	auto inbound = factory.CreateInbound(p.data(), p.size(), kPeer, 4672, kDcid, 0);
+	ASSERT_TRUE(inbound != nullptr);
+	// Both connections live in one factory: neither is lost while the other is driven.
+	ASSERT_TRUE(!outbound->IsClosed());
+	ASSERT_TRUE(!inbound->IsClosed());
+
+	// The peer's proof, buffered for whichever connection is driven first.
+	engine->hasOpenStream = true;
+	const auto proof = QuicNatt::BuildEaqn1Proof(kTestPeerIdentity, &kTestIdentity);
+	engine->streamData.assign(proof.begin(), proof.end());
+	ASSERT_TRUE(inbound->ProcessDatagram(p.data(), p.size(), 0));
+	ASSERT_TRUE(acceptor.accepted != nullptr);
+
+	// The dial's proof: its handoff leaves the accepted transport open.
+	engine->streamData.assign(proof.begin(), proof.end());
+	ASSERT_TRUE(outbound->ProcessDatagram(p.data(), p.size(), 0));
+	ASSERT_TRUE(handedOff != nullptr);
+	ASSERT_TRUE(acceptor.accepted != nullptr);
+	ASSERT_TRUE(acceptor.accepted->IsOk());
+	ASSERT_TRUE(!outbound->IsClosed());
+	ASSERT_TRUE(!inbound->IsClosed());
+
+	// Detach the accepted transport before its connection goes away, per QuicSocketTransport.h's
+	// contract, then release the dial's owner reference.
+	acceptor.accepted->SetEvents(nullptr);
+	acceptor.accepted.reset();
+	QuicClientRefTestForget(owner);
+}
+
 TEST(QuicNgtcp2Adapter, AStreamEndedBeforeTheHandoffReportsTheDialAsFailed)
 {
 	Session s;
