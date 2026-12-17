@@ -353,6 +353,46 @@ TEST(UtpDialPolicy, HelloAttachmentDropsAFoundDialStillInItsHandshake)
 	ASSERT_FALSE(withoutPeerHash.socketSwap);
 }
 
+// QUIC never sets the incoming-syn winner (its only writer is the uTP libutp callback), so a
+// crossed QUIC dial has no SYN arbitration and resolves here, with incomingSynWinnerMatches=false.
+// foundInbound=true: the accepted peer stream was found first and our own dial's hello arrives
+// second; false: the mirror. The hash order, not the timing, says which stream is kept.
+TEST(UtpDialPolicy, HelloAttachmentWithoutASynWinnerKeepsByHashOrder)
+{
+	const uint8_t lowHash[16] = { 0 };
+	const uint8_t highHash[16] = { 1 };
+
+	// Our own dial found, still connected, and our hash above the peer's: the dial loses.
+	const SUtpHelloAttachmentDecision dialLoses =
+		DecideUtpHelloAttachment(false, false, true, true, highHash, lowHash);
+	ASSERT_FALSE(dialLoses.keepFound);
+	ASSERT_TRUE(dialLoses.socketSwap);
+
+	// The accepted peer stream found, still connected, and our hash below the peer's: it loses.
+	const SUtpHelloAttachmentDecision acceptedLoses =
+		DecideUtpHelloAttachment(false, true, true, true, lowHash, highHash);
+	ASSERT_FALSE(acceptedLoses.keepFound);
+	ASSERT_TRUE(acceptedLoses.socketSwap);
+
+	// The accepted peer stream found, and our hash above the peer's: it is kept.
+	const SUtpHelloAttachmentDecision acceptedKept =
+		DecideUtpHelloAttachment(false, true, true, true, highHash, lowHash);
+	ASSERT_TRUE(acceptedKept.keepFound);
+	ASSERT_FALSE(acceptedKept.socketSwap);
+
+	// Equal hashes: the order cannot break the tie, so the found stream is kept when it is the
+	// dial and swapped when it is the accepted stream.
+	const SUtpHelloAttachmentDecision tiedDial =
+		DecideUtpHelloAttachment(false, false, true, true, lowHash, lowHash);
+	ASSERT_TRUE(tiedDial.keepFound);
+	ASSERT_FALSE(tiedDial.socketSwap);
+
+	const SUtpHelloAttachmentDecision tiedAccepted =
+		DecideUtpHelloAttachment(false, true, true, true, lowHash, lowHash);
+	ASSERT_FALSE(tiedAccepted.keepFound);
+	ASSERT_TRUE(tiedAccepted.socketSwap);
+}
+
 TEST(UtpDialPolicy, HelloAttachmentSwapsToVerifiedWinnerAndRecoversFileRequest)
 {
 	const uint8_t localHash[16] = { 0 };
