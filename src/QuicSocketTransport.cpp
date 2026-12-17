@@ -370,15 +370,15 @@ void CQuicSocketTransport::FinishDrainingForDestruction()
 
 void CQuicSocketTransport::MarkConnected()
 {
-	SetConnected(true);
+	SetConnected(ConnectEvent::Raise);
 }
 
 void CQuicSocketTransport::MarkAccepted()
 {
-	SetConnected(false);
+	SetConnected(ConnectEvent::Skip);
 }
 
-void CQuicSocketTransport::SetConnected(bool announce)
+void CQuicSocketTransport::SetConnected(ConnectEvent connectEvent)
 {
 	IStreamTransportEvents *event = nullptr;
 	{
@@ -389,7 +389,7 @@ void CQuicSocketTransport::SetConnected(bool announce)
 		}
 	}
 	if (event) {
-		if (announce) {
+		if (connectEvent == ConnectEvent::Raise) {
 			event->OnStreamConnected();
 		}
 		// CEMSocket sends only after OnSend() marks it connected.

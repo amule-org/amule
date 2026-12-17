@@ -118,7 +118,13 @@ public:
 	static constexpr size_t kMaxReadWindow = 8 * 1024 * 1024;
 
 private:
-	void SetConnected(bool announce);
+	enum class ConnectEvent
+	{
+		Raise,
+		Skip
+	};
+	//! Marks the stream connected and writable, and raises OnStreamConnected() only with Raise.
+	void SetConnected(ConnectEvent connectEvent);
 	void RequestFlushLocked(IStreamTransportEvents *&);
 	//! Raises a flush request to the sink, unless it was detached since @a event was read.
 	void RaiseFlushRequest(IStreamTransportEvents *event);
