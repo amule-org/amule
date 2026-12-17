@@ -402,9 +402,12 @@ void CUploadQueue::Process()
 		AddUpNextClient();
 		if (m_uploadinglist.size() > prevUploadingCount && m_uploadinglist.size() > GetMaxSlots()) {
 			AddDebugLogLineN(logLocalClient,
-				CFormat("Extra upload slot #%u opened (base: %u, rate: %u KB/s)") %
+				CFormat("Extra upload slot #%u opened (base: %u, rate: %u KB/s, limit: %u "
+					"KB/s, waiting: %u)") %
 					static_cast<unsigned>(m_uploadinglist.size()) % GetMaxSlots() %
-					static_cast<unsigned>(theStats::GetUploadRate() / 1024));
+					static_cast<unsigned>(theStats::GetUnderfillUploadRate() / 1024) %
+					thePrefs::GetMaxUpload() %
+					static_cast<unsigned>(m_waitinglist.size()));
 		}
 		// All slots taken, try to free one
 	} else if (UnderfillHasRoom()) {
@@ -1038,15 +1041,15 @@ bool CUploadQueue::IsUploadRateUnderfilled() const
 	if (maxUploadKB < SLOT_SCALING_MIN_UPLOAD) {
 		return false;
 	}
-	// The 1 s rate: the 30 s GetUploadRate() still reads underfilled for ~30 s after the line fills.
-	const uint64 currentRate = theStats::GetDisplayUploadRate();
+	// The 5 s rate: smooths 1-second WAN bursts while avoiding the 30-second cold-start lag.
+	const uint64 currentRate = theStats::GetUnderfillUploadRate();
 	const uint64 capBytes = static_cast<uint64>(maxUploadKB) * 1024;
 	return currentRate * 100 < capBytes * kUnderfillSlotPercent;
 }
 
 void CUploadQueue::UpdateUnderfillState(uint64 curTick)
 {
-	if (!IsUploadRateUnderfilled()) {
+	if (!IsUploadRateUnderfilled() || m_uploadinglist.size() < GetMaxSlots()) {
 		m_underfillSince = 0;
 	} else if (m_underfillSince == 0) {
 		m_underfillSince = curTick;
