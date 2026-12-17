@@ -17,7 +17,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-14 10:39+0000\n"
+"PO-Revision-Date: 2026-12-17 19:02+0000\n"
 "Last-Translator: Kisnov <kisnov@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Catalan <https://hosted.weblate.org/projects/amule/amule-application/ca/>\n"
 "Language: ca\n"
@@ -5490,7 +5490,7 @@ msgstr "Calculadora d'ample de banda..."
 
 #: src/muuli_wdr.cpp
 msgid "Add upload slots while upload is below the limit"
-msgstr ""
+msgstr "Afegeix ranures de pujada mentre la pujada sigui inferior al límit"
 
 #: src/muuli_wdr.cpp
 #, no-c-format
@@ -5499,7 +5499,7 @@ msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Extra upload slots need an upload limit set just below your real line speed. With no limit they do nothing. With a limit above your line speed, they add slots to a saturated line."
-msgstr ""
+msgstr "Les ranures de pujada addicionals necessiten un límit de pujada definit just per sota de la velocitat real de la vostra línia. Sense límit, no fan res. Amb un límit superior a la velocitat de la línia, afegeixen ranures a una línia saturada."
 
 #: src/muuli_wdr.cpp
 msgid "Ports"

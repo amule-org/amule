@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-13 09:33+0000\n"
+"PO-Revision-Date: 2026-12-17 19:03+0000\n"
 "Last-Translator: Hosted Weblate user 54392 <hamburger2048@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/projects/amule/amule-application/zh_Hans/>\n"
 "Language: zh_CN\n"
@@ -5489,16 +5489,16 @@ msgstr "带宽计算器…"
 
 #: src/muuli_wdr.cpp
 msgid "Add upload slots while upload is below the limit"
-msgstr ""
+msgstr "上传低于限制时添加上传槽"
 
 #: src/muuli_wdr.cpp
 #, no-c-format
 msgid "While upload stays below 95% of the limit for 5 seconds, aMule opens one more slot every 2 seconds, up to 50% more slots."
-msgstr ""
+msgstr "上传保持在上限的 95% 以下 5 秒钟时，amule 每 2 秒多开一个槽位，最多比原槽位增加 50%。"
 
 #: src/muuli_wdr.cpp
 msgid "Extra upload slots need an upload limit set just below your real line speed. With no limit they do nothing. With a limit above your line speed, they add slots to a saturated line."
-msgstr ""
+msgstr "附加上传槽的上传上限需略低于实际线路速度。不设限制，它们什么也不做；若设定的限制高于线路速度，它们会在已饱和的线路上增加数据槽位。"
 
 #: src/muuli_wdr.cpp
 msgid "Ports"

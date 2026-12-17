@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-16 17:57+0000\n"
+"PO-Revision-Date: 2026-12-17 19:03+0000\n"
 "Last-Translator: Watchman89 <watchman89@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Dutch <https://hosted.weblate.org/projects/amule/amule-application/nl/>\n"
 "Language: nl\n"
@@ -5491,16 +5491,16 @@ msgstr "Bandbreedte rekenmachine..."
 
 #: src/muuli_wdr.cpp
 msgid "Add upload slots while upload is below the limit"
-msgstr ""
+msgstr "Voeg uploadslots toe terwijl upload onder de limiet is"
 
 #: src/muuli_wdr.cpp
 #, no-c-format
 msgid "While upload stays below 95% of the limit for 5 seconds, aMule opens one more slot every 2 seconds, up to 50% more slots."
-msgstr ""
+msgstr "Zo lang als upload onder 95% van de limiet blijft gedurende 5 seconden opent aMule elke 2 seconden nog een slot tot wel 50% meer slots."
 
 #: src/muuli_wdr.cpp
 msgid "Extra upload slots need an upload limit set just below your real line speed. With no limit they do nothing. With a limit above your line speed, they add slots to a saturated line."
-msgstr ""
+msgstr "Extra uploadslots hebben een uploadlimiet die net onde uw echte verbindingsnelheid is ingesteld. Zonder limiet doen ze niets. Met een limiet boven uw verbindingsnelheid voegen ze slots zou aan een verzadigde verbinding."
 
 #: src/muuli_wdr.cpp
 msgid "Ports"
