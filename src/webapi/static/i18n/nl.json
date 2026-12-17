@@ -1141,5 +1141,7 @@
   "search_media_title": "Titel",
   "search_media_unsupported": "De verbonden aMule-daemon ondersteunt mediafilters niet. Wis ze en zoek opnieuw.",
   "search_min_bitrate": "Min. bitwaarde (kbit/s)",
-  "search_min_duration": "Min. duur (s)"
+  "search_min_duration": "Min. duur (s)",
+  "prefs_extra_upload_slots_warning": "Extra uploadslots hebben een uploadlimiet die net onde uw echte verbindingsnelheid is ingesteld. Zonder limiet doen ze niets. Met een limiet boven uw verbindingsnelheid voegen ze slots zou aan een verzadigde verbinding.",
+  "prefs_field_connection_extra_upload_slots_enabled": "Voeg uploadslots toe terwijl upload onder de limiet is"
 }

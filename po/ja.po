@@ -11,8 +11,8 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-15 15:52+0000\n"
-"Last-Translator: Got3nks <got3nks@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-17 19:02+0000\n"
+"Last-Translator: Liner Seven <linerseven@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Japanese <https://hosted.weblate.org/projects/amule/amule-application/ja/>\n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -5462,16 +5462,16 @@ msgstr "帯域幅計算機..."
 
 #: src/muuli_wdr.cpp
 msgid "Add upload slots while upload is below the limit"
-msgstr ""
+msgstr "アップロード量が制限を下回っている間はアップロード枠を追加"
 
 #: src/muuli_wdr.cpp
 #, no-c-format
 msgid "While upload stays below 95% of the limit for 5 seconds, aMule opens one more slot every 2 seconds, up to 50% more slots."
-msgstr ""
+msgstr "アップロード量が制限の95%未満な状態が5秒間続く間、aMuleはスロットを2秒ごとに1つずつ追加し、スロット数を最大で50%増やします。"
 
 #: src/muuli_wdr.cpp
 msgid "Extra upload slots need an upload limit set just below your real line speed. With no limit they do nothing. With a limit above your line speed, they add slots to a saturated line."
-msgstr ""
+msgstr "追加のアップロードスロットには実回線速度をわずかに下回るアップロード制限を設定する必要があります。これらのスロットは制限を設定しないと機能しません。回線速度を上回る制限を設定すると、すでに飽和状態にある回線へスロットを追加してしまいます。"
 
 #: src/muuli_wdr.cpp
 msgid "Ports"
@@ -5495,7 +5495,7 @@ msgstr "このUDPポートは拡張eD2kリクエストとKadネットワーク�
 
 #: src/muuli_wdr.cpp
 msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP and UDP ports in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
-msgstr ""
+msgstr "ルーターへUPnP を使用して IPv4ポートを転送し、UPnP または PCP を使い IPv6ファイアウォール内の TCP・UDP ポートの開放を要求します。これにより他のピアはあなたへ接続できるようになります。"
 
 #: src/muuli_wdr.cpp
 msgid "UPnP TCP Port (Optional):"
@@ -5506,9 +5506,8 @@ msgid "Bind local address to IP (empty for any):"
 msgstr "ローカルアドレスをIPにバインド（空欄で任意）："
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Advanced users only: If you have multiple network interfaces, enter the IPv4 address of the interface to which aMule should be bound. IPv6 stays off while an address is set; to keep IPv6, use \"Bind to network interface\" instead."
-msgstr "上級者向け：複数のネットワークインターフェイスがある場合、aMuleをバインドするインターフェイスのアドレスを入力してください。"
+msgstr "上級向者向け: 複数のネットワークインターフェースがある場合は、aMuleを関連付けるインターフェースのIPv4アドレスを入力してください。アドレスが設定されている間はIPv6が無効になります。IPv6維持する場合: 代わりに \"ネットワークインターフェースに関連付ける\" を使ってください。"
 
 #: src/muuli_wdr.cpp
 msgid "Bind to network interface (empty for any):"
@@ -5516,7 +5515,7 @@ msgstr "ネットワークインターフェイスにバインド（空欄で任
 
 #: src/muuli_wdr.cpp
 msgid "Advanced users only: pin aMule's peer-to-peer traffic, and its HTTP updates where the platform allows, to one network interface, chosen from the list or typed in by name (e.g. tun0, eth0, en0) or index. Unlike binding to an IP, this stops traffic leaking out via the default route - useful with a VPN. On Linux before kernel 5.7 it needs the CAP_NET_RAW capability."
-msgstr ""
+msgstr "上級者向け: aMuleのピアツーピア通信や、プラットフォームが許可している場合のHTTP更新を、リストから選択するか、名前（例えば：tun0、eth0、en0）やインデックスを入力して指定した単一ネットワークインターフェースに固定します。IPへの関連付けとは異なりデフォルトルートを経由したトラフィックの漏洩をこれで防ぐことができます - VPN利用時に便利です。Linuxのカーネル5.7以前ではCAP_NET_RAW権限が必要です。"
 
 #: src/muuli_wdr.cpp
 msgid "Max sources per downloading file:"
@@ -5540,35 +5539,35 @@ msgstr "接続を失う時に再接続する"
 
 #: src/muuli_wdr.cpp src/PeerCapabilities.h src/TextClient.cpp
 msgid "IPv6"
-msgstr ""
+msgstr "IPv6"
 
 #: src/muuli_wdr.cpp
 msgid "Address families:"
-msgstr ""
+msgstr "アドレスファミリー:"
 
 #: src/muuli_wdr.cpp
 msgid "IPv4 only"
-msgstr ""
+msgstr "IPv4 専用"
 
 #: src/muuli_wdr.cpp
 msgid "IPv4 and IPv6"
-msgstr ""
+msgstr "IPv4 および IPv6"
 
 #: src/muuli_wdr.cpp
 msgid "Takes effect after restarting aMule."
-msgstr ""
+msgstr "aMuleの再起動後に有効化します。"
 
 #: src/muuli_wdr.cpp
 msgid "Advertise my IPv6 address:"
-msgstr ""
+msgstr "自身のIPv6アドレスを公開:"
 
 #: src/muuli_wdr.cpp
 msgid "When verified"
-msgstr ""
+msgstr "承認された場合"
 
 #: src/muuli_wdr.cpp
 msgid "Always"
-msgstr ""
+msgstr "常時"
 
 #: src/muuli_wdr.cpp src/StatTree.cpp
 msgid "Never"
@@ -5576,15 +5575,15 @@ msgstr "記録なし"
 
 #: src/muuli_wdr.cpp
 msgid "NAT traversal"
-msgstr ""
+msgstr "NAT越え"
 
 #: src/muuli_wdr.cpp
 msgid "Preferred transport:"
-msgstr ""
+msgstr "望まれる転送手段:"
 
 #: src/muuli_wdr.cpp
 msgid "The other transport is tried when the first one fails."
-msgstr ""
+msgstr "最初の転送手段が失敗した場合に別な転送手段を試行します。"
 
 #: src/muuli_wdr.cpp
 msgid "Remove dead server after"
@@ -5632,11 +5631,11 @@ msgstr "手動で追加したサーバを高い優先度に設定する"
 
 #: src/muuli_wdr.cpp
 msgid "Publish shared files faster on servers that allow it"
-msgstr ""
+msgstr "共有が許可されているサーバーでは共有ファイルの公開がより迅速に行えます"
 
 #: src/muuli_wdr.cpp
 msgid "Follow the publication pace that the server advertises. Other servers get the standard pace."
-msgstr ""
+msgstr "サーバーが通知する配信ペースに従ってください。他のサーバーには標準のペースが適用されます。"
 
 #: src/muuli_wdr.cpp
 msgid "Add files to download in pause mode"
@@ -5695,13 +5694,12 @@ msgid "Enter here the min disk space desired."
 msgstr "望ましい最小のディスク領域をここに入力してください。"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Save up to 10 HighID sources of rare files (20 or fewer sources) on exit"
-msgstr "珍しいファイルには10ソースを保存する（<20ソース）"
+msgstr "珍しいファイルは終了時に最大10件のHighIDソース（ソース数は20件以下）を保存"
 
 #: src/muuli_wdr.cpp
 msgid "The saved sources are used again only if aMule restarts within 2 hours. LowID sources are not saved: a LowID only identifies a peer on the server that assigned it."
-msgstr ""
+msgstr "保存されたソースは、aMuleが2時間以内に再起動した場合だけ再活用されます。LowIDのソースは保存されません: LowIDはそれを割り当てたサーバー上のピアを識別するだけのものです。"
 
 #: src/muuli_wdr.cpp src/Statistics.cpp
 msgid "Uploads"
@@ -5713,15 +5711,15 @@ msgstr "新しい共有ファイルを自動優先度として追加する"
 
 #: src/muuli_wdr.cpp
 msgid "Verify local data of requested shared files every"
-msgstr ""
+msgstr "共有リクエストされたファイル毎のローカルデータ検証"
 
 #: src/muuli_wdr.cpp
 msgid "Re-read requested complete files in the background and compare them with their stored MD4/AICH hashes, as Verify Local Data does. Corrupt parts stop being shared. Uploads continue during the check."
-msgstr ""
+msgstr "ローカルデータ検証と同様に要求された完全なファイルをバックグラウンドで再読込して、保存済みのMD4/AICHハッシュと比較します。破損している箇所は共有されなくなります。チェック中もアップロードは継続されます。"
 
 #: src/muuli_wdr.cpp
 msgid "days (0 = off)"
-msgstr ""
+msgstr "日 (0 = オフ)"
 
 #: src/muuli_wdr.cpp
 msgid "Intelligent Corruption Handling (I.C.H.)"
@@ -5737,11 +5735,11 @@ msgstr "高度なI.C.H.はすべてのハッシュを信頼します（非推奨
 
 #: src/muuli_wdr.cpp
 msgid "File repair hashes over Kad"
-msgstr ""
+msgstr "Kad上のファイル修復ハッシュ"
 
 #: src/muuli_wdr.cpp
 msgid "Share and use file repair hashes (AICH) over Kad"
-msgstr ""
+msgstr "Kadを介してファイル修復ハッシュ(AICH)を共有・利用する"
 
 #: src/muuli_wdr.cpp
 msgid ""
@@ -5753,10 +5751,17 @@ msgid ""
 "\n"
 "Technical detail: enabling this advertises Kad protocol version 0x0a and adds AICH hashes to keyword publish and search results."
 msgstr ""
+"ファイル修復用ハッシュを他のKadノードと共有してKad検索からそれらを取得します。これらのハッシュは破損したダウンロードデータをaMuleがパーツ全体を再ダウンロードすることなく修復するのに役立ちます。aMuleは十分な数の独立したピアから同じハッシュが報告された場合にだけそのハッシュを修復に使用します。\n"
+"\n"
+"(eMule 0.49b以前の)非常に古いKadクライアントではこれらのハッシュを含む検索結果が表示されない場合があります。検索結果が表示されないことに気付いた際はこのオプションをオフにしてみてください。\n"
+"\n"
+"このオプションをオフにすると次回保存時にKadインデックスに保存されている修復用ハッシュが破棄されます。再度オンにするとそれらの収集が再開されます。\n"
+"\n"
+"技術詳細: このオプションを有効にするとKadプロトコルバージョン0x0aが広報されキーワードの公開および検索結果へAICHハッシュが追加されます。"
 
 #: src/muuli_wdr.cpp
 msgid "Ignore repair hashes from Kad nodes too old to support them"
-msgstr ""
+msgstr "古くてサポート対象外のKadノードからの修復ハッシュを無視"
 
 #: src/muuli_wdr.cpp
 msgid ""
@@ -5777,7 +5782,7 @@ msgstr "共有している音声・動画ファイルから長さ／ビットレ
 
 #: src/muuli_wdr.cpp
 msgid "When enabled, aMule uses its bundled media parser to extract metadata from shared media files."
-msgstr ""
+msgstr "この機能を有効にするとaMuleは同梱のメディアパーサーを使って共有されたメディアファイルからメタデータを抽出します。"
 
 #: src/muuli_wdr.cpp
 msgid ""
@@ -5817,11 +5822,11 @@ msgstr "削除"
 
 #: src/muuli_wdr.cpp
 msgid "Double-click: share or unshare this folder. Right-click: share it with all subfolders, including new ones."
-msgstr ""
+msgstr "ダブルクリック: このフォルダを共有または共有解除します。右クリック: このフォルダと今後作成されるサブフォルダも含めた、全てのサブフォルダを共有します。"
 
 #: src/muuli_wdr.cpp
 msgid "Bold: shared. Bold italic: shared with all subfolders. Red folder: contains shared folders."
-msgstr ""
+msgstr "太字：共有済。太字・斜体: 全サブフォルダが共有済。赤フォルダ: 共有フォルダを内包。"
 
 #: src/muuli_wdr.cpp
 msgid "Share hidden files"
@@ -5837,7 +5842,7 @@ msgstr "共有フォルダ内のシンボリックリンクをたどる"
 
 #: src/muuli_wdr.cpp
 msgid "Exclude files and folders matching:"
-msgstr ""
+msgstr "次の条件に一致するファイルとフォルダを除外:"
 
 #: src/muuli_wdr.cpp
 msgid "Files and folders whose name matches are not shared. A matching folder inside a share that includes its subfolders is skipped with everything in it; a folder you share yourself is always shared. Matching is case-insensitive. As wildcards: patterns separated by '|', e.g. .DS_Store|Thumbs.db|*.tmp, where '*' matches any run of characters and '?' a single one. Tick the box below to write one regular expression instead."
