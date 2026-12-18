@@ -38,6 +38,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstring>
+#include <functional>
 #include <future>
 #include <memory>
 #include <mutex>
@@ -540,6 +541,51 @@ TEST(LibSocketTransport, ConnectedTcpSocketsTurnNagleOff)
 		socket.Close();
 		DrainSocketContexts();
 	}
+}
+
+TEST(LibSocketTransport, AReconnectedSocketKeepsDataItHasNotReadYet)
+{
+	boost::asio::io_context io;
+	boost::asio::ip::tcp::acceptor listener(io, { boost::asio::ip::address_v4::loopback(), 0 });
+	amuleIPV4Address address;
+	address.Hostname(wxString("127.0.0.1"));
+	address.Service(listener.local_endpoint().port());
+	const auto drainUntil = [](const std::function<bool()> &done, std::chrono::milliseconds limit) {
+		const auto deadline = std::chrono::steady_clock::now() + limit;
+		do {
+			DrainSocketContexts();
+			if (done()) {
+				return true;
+			}
+			std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		} while (std::chrono::steady_clock::now() < deadline);
+		return false;
+	};
+
+	CLibSocket socket;
+	// No handler runs between these two, so a read that the reset starts runs during the connect.
+	socket.ResetForReconnect();
+	ASSERT_FALSE(socket.Connect(address, false));
+	ASSERT_TRUE(drainUntil([&] { return socket.IsConnected(); }, std::chrono::seconds(2)));
+	boost::asio::ip::tcp::socket peer(io);
+	listener.accept(peer);
+
+	// The second chunk must wait in the kernel until the first one is read.
+	const int before = s_queuedNotifications.load();
+	boost::asio::write(peer, boost::asio::buffer("first", 5));
+	ASSERT_TRUE(
+		drainUntil([&] { return s_queuedNotifications.load() > before; }, std::chrono::seconds(2)));
+	boost::asio::write(peer, boost::asio::buffer("later", 5));
+	drainUntil([] { return false; }, std::chrono::milliseconds(50));
+
+	char data[5] = {};
+	ASSERT_EQUALS(5u, socket.Read(data, sizeof(data)));
+	ASSERT_EQUALS(wxString("first"), wxString(data, sizeof(data)));
+	ASSERT_TRUE(
+		drainUntil([&] { return socket.Read(data, sizeof(data)) == 5; }, std::chrono::seconds(2)));
+	ASSERT_EQUALS(wxString("later"), wxString(data, sizeof(data)));
+	socket.Close();
+	DrainSocketContexts();
 }
 
 TEST(LibSocketTransport, AcceptedTcpSocketTurnsNagleOff)
