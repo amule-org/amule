@@ -1639,6 +1639,7 @@ bool CDownloadQueue::AddED2KLink(const CED2KFileLink *link, uint8 category)
 
 		if (!hashset->HasValidMasterHash() || (hashset->GetMasterHash() != link->GetAICHHash())) {
 			hashset->SetMasterHash(link->GetAICHHash(), AICH_VERIFIED);
+			file->MarkMetDirty();
 			hashset->FreeHashSet();
 		}
 	}

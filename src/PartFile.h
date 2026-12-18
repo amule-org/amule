@@ -515,10 +515,10 @@ private:
 	// with byte-identical content.
 	//
 	// Bumped by MarkMetDirty() at every mutation of a field that ends up in the .met (gap list,
-	// status, priorities, category, AICH state, corrupted list, lastseencomplete, filename).
-	// Stat counters and download active time deliberately do NOT mark dirty: they persist on
-	// the next hard-state change or at shutdown, and a session's counters surviving a crash is
-	// best-effort by design.
+	// status, priorities, category, hashset, AICH state, corrupted list, lastseencomplete,
+	// filename). The destructor skips a clean file, so a mutation that is not marked is lost.
+	// Stat counters have their own count (m_statsGen). Download active time and the Kad publish
+	// times deliberately mark nothing: they persist with the next save, if there is one.
 	//
 	// A successful save records the counts it was serialised at in m_metSavedGen and
 	// m_statsSavedGen, and the .met is dirty while a count is ahead of its saved one. So a
@@ -528,6 +528,10 @@ private:
 	std::atomic<uint64> m_metGen{ 0 };
 	std::atomic<uint64> m_metSavedGen{ 0 };
 	std::atomic<uint64> m_statsSavedGen{ 0 };
+
+	// The .part's mtime the live .part.met records, or -1 if not known. Lets the destructor skip
+	// a clean download only while the next load would still find that mtime.
+	time_t m_savedPartDate = -1;
 
 	// This file's queue entry in CPartMetWriter. Shared, so a save in flight outlives the file.
 	std::shared_ptr<class CPartMetSaveSlot> m_metSave;

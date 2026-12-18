@@ -26,6 +26,7 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <ctime>
 #include <deque>
 #include <functional>
 #include <memory>
@@ -62,6 +63,8 @@ struct CPartMetSaveResult
 	};
 	Status status = Saved;
 	wxString detail;
+	//! The .part's mtime the saved .part.met records; -1 unless saved.
+	time_t partDate = -1;
 };
 
 /**
@@ -102,6 +105,14 @@ bool PartMetSaveDue(const CPartMetGen &current,
 	const CPartMetGen &saved,
 	const std::optional<CPartMetGen> &pending,
 	bool heartbeatDue);
+
+/**
+ * Whether a part file must save its .part.met at shutdown: something changed since the last
+ * save, or the .part's mtime is no longer the one the live .part.met records (-1: not known),
+ * which the next load would take for a corrupted download.
+ */
+bool PartMetShutdownSaveNeeded(
+	const CPartMetGen &current, const CPartMetGen &saved, time_t savedPartDate, time_t partDate);
 
 //! One part file's saves, shared between its CPartFile and the writer, so either can go first.
 class CPartMetSaveSlot

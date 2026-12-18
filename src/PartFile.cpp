@@ -433,6 +433,7 @@ CPartFile::~CPartFile()
 					// drop it so the .met save below records the new clean state.
 					if (IsCorruptedPart(i)) {
 						EraseFirstValue(m_corrupted_list, i);
+						MarkMetDirty();
 					}
 					++verified;
 				} else {
@@ -455,8 +456,15 @@ CPartFile::~CPartFile()
 		}
 
 		m_hpartfile.Close();
-		// Update met file (with current directory entry)
-		SavePartFile();
+		// A clean download keeps its .part.met: rewriting every one made shutdown take minutes
+		// with a large queue on slow storage. Its active time and Kad publish times since the
+		// last save are lost.
+		if (PartMetShutdownSaveNeeded(CurrentMetGen(),
+			    SavedMetGen(),
+			    m_savedPartDate,
+			    CPath::GetModificationTime(m_PartPath))) {
+			SavePartFile();
+		}
 	}
 
 	DeleteContents(m_BufferedData_list);
@@ -530,6 +538,10 @@ uint8 CPartFile::LoadPartFile(
 {
 	bool isnewstyle = false;
 	uint8 version, partmettype = PMT_UNKNOWN;
+	// Loaded from the backup or an old format, the live .part.met still has to be rewritten.
+	const auto loadedPartDate = [&]() -> time_t {
+		return (!from_backup && partmettype == PMT_DEFAULTOLD) ? m_lastDateChanged : -1;
+	};
 
 	std::map<uint16, Gap_Struct *> gap_map; // Slugfiller
 	transferred = 0;
@@ -902,6 +914,7 @@ uint8 CPartFile::LoadPartFile(
 		ClearMetDirty();
 		ClearStatsDirty();
 		m_lastMetSaveTick = ::GetTickCount64();
+		m_savedPartDate = loadedPartDate();
 		return true;
 	} else {
 		m_hashsetneeded = false;
@@ -951,6 +964,7 @@ uint8 CPartFile::LoadPartFile(
 	ClearMetDirty();
 	ClearStatsDirty();
 	m_lastMetSaveTick = ::GetTickCount64();
+	m_savedPartDate = loadedPartDate();
 
 	return true;
 }
@@ -1160,6 +1174,9 @@ bool CPartFile::HandleMetSaveResult(const CPartMetGen &gen, const CPartMetSaveRe
 {
 	switch (result.status) {
 	case CPartMetSaveResult::Saved:
+		if (gen.met >= m_metSavedGen.load()) {
+			m_savedPartDate = result.partDate;
+		}
 		// Clears only what this save carried: a change made after it was serialised stays
 		// dirty. Raised, never lowered, as an older save can be reaped after a newer inline one.
 		RaiseTo(m_metSavedGen, gen.met);
@@ -2937,6 +2954,7 @@ void CPartFile::HashsetRequested()
 void CPartFile::HashsetReceived()
 {
 	m_hashsetRequestedAt = 0;
+	MarkMetDirty();
 	if (m_completionAwaitsHashset) {
 		m_completionAwaitsHashset = false;
 		if (m_gaplist.IsComplete()) {
