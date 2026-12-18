@@ -72,7 +72,7 @@ inline bool UtpDialObfuscationSatisfied(bool framesObfuscated, bool eitherRequir
 }
 
 /** Whether this side keeps the already-found transport in a simultaneous dial. */
-inline bool ShouldKeepFoundUtp(bool foundInbound, const uint8_t *localHash, const uint8_t *peerHash)
+inline bool ShouldKeepFoundStream(bool foundInbound, const uint8_t *localHash, const uint8_t *peerHash)
 {
 	return foundInbound == (std::memcmp(localHash, peerHash, 16) > 0);
 }
@@ -112,15 +112,15 @@ private:
 
 // How long the stream a hello tie-break gave up stays open, deaf. Its peer moves off it when the
 // hello or answer on the stream kept arrives, about a round trip later; one or two lost frames fit.
-constexpr std::uint64_t kUtpTieBreakLoserGraceMs = 5'000;
+constexpr std::uint64_t kTieBreakLoserGraceMs = 5'000;
 
-struct SUtpHelloAttachmentDecision
+struct SHelloAttachmentDecision
 {
 	bool keepFound = false;
 	bool socketSwap = false;
 };
 
-inline SUtpHelloAttachmentDecision DecideUtpHelloAttachment(bool incomingSynWinnerMatches,
+inline SHelloAttachmentDecision DecideHelloAttachment(bool incomingSynWinnerMatches,
 	bool foundInbound,
 	bool foundConnected,
 	bool hashesValid,
@@ -135,14 +135,14 @@ inline SUtpHelloAttachmentDecision DecideUtpHelloAttachment(bool incomingSynWinn
 		// loses to the stream that brought the hello: the peer may never answer it (eMuleQt has
 		// no uTP).
 		const bool keepFound =
-			foundConnected && ShouldKeepFoundUtp(foundInbound, localHash, peerHash);
+			foundConnected && ShouldKeepFoundStream(foundInbound, localHash, peerHash);
 		return { keepFound, !keepFound };
 	}
 	return { true, false };
 }
 
 template <typename NoteFileRequestLost, typename CloseFoundSocket, typename AttachIncomingSocket>
-inline bool ApplyUtpHelloSocketSwap(const SUtpHelloAttachmentDecision &decision,
+inline bool ApplyHelloSocketSwap(const SHelloAttachmentDecision &decision,
 	bool requestOnSocket,
 	NoteFileRequestLost &&noteFileRequestLost,
 	CloseFoundSocket &&closeFoundSocket,
@@ -159,14 +159,14 @@ inline bool ApplyUtpHelloSocketSwap(const SUtpHelloAttachmentDecision &decision,
 	return true;
 }
 
-struct SUtpHelloAttachmentResult
+struct SHelloAttachmentResult
 {
-	SUtpHelloAttachmentDecision decision;
+	SHelloAttachmentDecision decision;
 	bool socketAttached = false;
 };
 
 template <typename NoteFileRequestLost, typename CloseFoundSocket, typename AttachIncomingSocket>
-inline SUtpHelloAttachmentResult AttachUtpSocketAfterVerifiedHello(bool winnerMatchesVerifiedPeer,
+inline SHelloAttachmentResult AttachStreamAfterVerifiedHello(bool winnerMatchesVerifiedPeer,
 	bool foundInbound,
 	bool foundConnected,
 	bool hashesValid,
@@ -177,9 +177,9 @@ inline SUtpHelloAttachmentResult AttachUtpSocketAfterVerifiedHello(bool winnerMa
 	CloseFoundSocket &&closeFoundSocket,
 	AttachIncomingSocket &&attachIncomingSocket)
 {
-	const SUtpHelloAttachmentDecision decision = DecideUtpHelloAttachment(
+	const SHelloAttachmentDecision decision = DecideHelloAttachment(
 		winnerMatchesVerifiedPeer, foundInbound, foundConnected, hashesValid, localHash, peerHash);
-	const bool socketAttached = ApplyUtpHelloSocketSwap(decision,
+	const bool socketAttached = ApplyHelloSocketSwap(decision,
 		requestOnSocket,
 		std::forward<NoteFileRequestLost>(noteFileRequestLost),
 		std::forward<CloseFoundSocket>(closeFoundSocket),
