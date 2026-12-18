@@ -217,6 +217,7 @@ void CompletedFiles_DeleteFromDisk(const std::vector<CKnownFile *> &files, wxWin
 void KnownFile_Up_Prio_Set(CKnownFile *file, uint8 val);
 void KnownFile_Up_Prio_Auto(CKnownFile *file);
 void KnownFile_Comment_Set(CKnownFile *file, wxString comment, int8 rating);
+void KnownFile_Transferred(CMD4Hash hash, uint64 bytes);
 
 void Search_Add_Download(CSearchFile *result, uint8 category);
 void Search_Update_Progress(uint32 value);
@@ -577,6 +578,8 @@ inline void DoNotifyAlways(void (*func)(A1A, A2A, A3A), A1B arg1, A2B arg2, A3B 
 #define CoreNotify_KnownFile_Up_Prio_Auto(ptr) MuleNotify::DoNotify(&MuleNotify::KnownFile_Up_Prio_Auto, ptr)
 #define CoreNotify_KnownFile_Comment_Set(ptr, v0, v1) \
 	MuleNotify::DoNotify(&MuleNotify::KnownFile_Comment_Set, ptr, v0, v1)
+#define CoreNotify_KnownFile_Transferred(hash, bytes) \
+	MuleNotify::DoNotify(&MuleNotify::KnownFile_Transferred, hash, bytes)
 
 // Search
 #define CoreNotify_Search_Add_Download(ptr, val) \

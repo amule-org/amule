@@ -98,6 +98,7 @@ CFileStatistic::CFileStatistic(CKnownFile *parent)
 
 void CFileStatistic::AddRequest()
 {
+	wxASSERT(wxThread::IsMain());
 	requested++;
 	alltimerequested++;
 	theApp->knownfiles->requested++;
@@ -112,6 +113,7 @@ void CFileStatistic::AddRequest()
 
 void CFileStatistic::AddAccepted()
 {
+	wxASSERT(wxThread::IsMain());
 	accepted++;
 	alltimeaccepted++;
 	theApp->knownfiles->accepted++;
@@ -126,6 +128,7 @@ void CFileStatistic::AddAccepted()
 
 void CFileStatistic::AddTransferred(uint64 bytes)
 {
+	wxASSERT(wxThread::IsMain());
 	transferred += bytes;
 	alltimetransferred += bytes;
 	theApp->knownfiles->transferred += bytes;

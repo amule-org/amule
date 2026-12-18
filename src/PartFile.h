@@ -507,7 +507,7 @@ private:
 	// Counts changes to upload-stat counters that increment every time a peer requests,
 	// accepts or transfers a chunk. Promoted to a save only on the STATS_HEARTBEAT_MS cadence,
 	// since a pure seeder with active uploads would otherwise re-dirty every partfile on every
-	// block served. Atomic: CFileStatistic::AddTransferred runs on the disk I/O thread.
+	// block served.
 	std::atomic<uint64> m_statsGen{ 0 };
 
 	// Counts changes to in-memory partfile state that ends up in the .met. Gates the periodic
