@@ -69,6 +69,10 @@ namespace webapi
 // EC worker already imposes; the State lock is always taken inside this one.
 std::mutex g_search_stream_mtx;
 
+// The same for GET_UPDATE: ticks also run on HTTP threads, and the clients on the last page
+// need the files of every page before it.
+std::mutex g_update_stream_mtx;
+
 SearchFetchOutcome FetchSearchResults(CamuleapiApp &app, CState &state)
 {
 	std::lock_guard<std::mutex> stream_lock(g_search_stream_mtx);
@@ -187,7 +191,9 @@ bool RefresherTick(CamuleapiApp &app, CState &state, MetricsSnapshot *metrics)
 	// TransmitOnlyUploadingClients) and EC_TAG_FRIEND containers, consumed below into /clients
 	// and /friends -- /uploads stays bound to the upload-queue semantic via
 	// EC_OP_GET_ULOAD_QUEUE.
-	{
+	std::unique_lock<std::mutex> update_lock(g_update_stream_mtx);
+	bool more = false;
+	do {
 		std::unique_ptr<CECPacket> req(new CECPacket(EC_OP_GET_UPDATE, EC_DETAIL_INC_UPDATE));
 		const CECPacket *resp = app.SendRecvSerialized(req.get());
 		// A protocol error is a failed refresh even when the socket is still alive.
@@ -195,6 +201,8 @@ bool RefresherTick(CamuleapiApp &app, CState &state, MetricsSnapshot *metrics)
 			delete resp;
 			return false;
 		}
+		// The first update of a connection comes in pages.
+		more = resp->GetTagByName(EC_TAG_UPDATE_MORE) != nullptr;
 		auto &rle = app.PartfileRleStateRequireStateWriteLock();
 
 		// Snapshot the cache's pre-tick ECID set so rle_state entries can be
@@ -254,7 +262,8 @@ bool RefresherTick(CamuleapiApp &app, CState &state, MetricsSnapshot *metrics)
 		// update we already have rather than being re-read. A no-op until something asks
 		// for /known_clients; after that it costs one hash lookup per connected peer.
 		state.ReconcileKnownClients();
-	}
+	} while (more);
+	update_lock.unlock();
 
 	// /chats -- one roundtrip carrying the cursor from the previous tick, so the daemon replies
 	// with the session list plus only the messages we do not have. Gated on the capability: a

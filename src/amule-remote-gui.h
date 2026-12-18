@@ -589,13 +589,15 @@ class CKnownFilesRem : public CRemoteContainer<CKnownFile, uint32, CEC_SharedFil
 	// so ProcessUpdate() forces a single prune-by-absence against that snapshot, then clears
 	// this.
 	bool m_reconnectReconcile = false;
+	// Files in that snapshot so far. It can take several replies (EC_TAG_UPDATE_MORE).
+	std::set<uint32> m_snapshotIds;
 
 	// One-shot for the part-status length mismatch warning: the check sits in a per-file loop
 	// that covers the whole library on every poll, and the condition it reports is
 	// library-wide when it happens at all.
 	bool m_loggedPartStatusMismatch = false;
 
-	// No reply yet on this connection, so the next one is a full snapshot.
+	// The full snapshot that opens this connection is not complete yet.
 	bool m_firstUpdatePending = true;
 
 public:

@@ -4514,6 +4514,12 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND BUILD_AMULEAPI AND UNIX AND NO
 				$<TARGET_FILE:amuled> $<TARGET_FILE:amuleapi>
 		)
 		set_tests_properties (SharedMembershipIntegrationTest PROPERTIES LABELS "integration")
+		add_test (NAME PagedFirstUpdateIntegrationTest
+			COMMAND ${Python3_EXECUTABLE} -u
+				${CMAKE_CURRENT_SOURCE_DIR}/PagedFirstUpdateIntegrationTest.py
+				$<TARGET_FILE:amuled> $<TARGET_FILE:amuleapi>
+		)
+		set_tests_properties (PagedFirstUpdateIntegrationTest PROPERTIES LABELS "integration")
 		add_test (NAME CompletedFileDeleteIntegrationTest
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/CompletedFileDeleteIntegrationTest.py
@@ -4793,6 +4799,7 @@ foreach (ec_wire_test IN ITEMS
 	NetworkPreferencesIntegrationTest
 	OfferFilesLiveLimitsTest
 	PacketReceiveIntegrationTest
+	PagedFirstUpdateIntegrationTest
 	PartialUpdatePollingIntegrationTest
 	PublishMetrics-kad2
 	PathDefaultsIntegrationTest

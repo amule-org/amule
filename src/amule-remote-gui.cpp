@@ -3014,6 +3014,7 @@ void CKnownFilesRem::ArmReconnectReconcile()
 	// The next statuses are a snapshot, not transitions observed while connected.
 	m_downloadEvents.Reset();
 	m_reconnectReconcile = true;
+	m_snapshotIds.clear();
 	m_firstUpdatePending = true;
 
 	// A reconnect opens a fresh EC session. The daemon keeps its RLE gap/part/req-status
@@ -3043,21 +3044,24 @@ void CKnownFilesRem::ResetForNewDaemonSession()
 	// Nothing left to reconcile against, so the one-shot absence-prune has
 	// no work and must not fire on a list it would find empty anyway.
 	m_reconnectReconcile = false;
+	m_snapshotIds.clear();
 	// New session, new chance to complain if the ECIDs go bad again.
 	m_loggedPartStatusMismatch = false;
 }
 
 void CKnownFilesRem::ProcessUpdate(const CECTag *reply, CECPacket *, int)
 {
-	m_firstUpdatePending = false;
+	const bool more = reply->GetTagByName(EC_TAG_UPDATE_MORE) != nullptr;
+	const bool firstPage = m_items.empty();
+	m_firstUpdatePending = more;
 	requested = 0;
 	transferred = 0;
 	accepted = 0;
 
-	// The first poll after a reconnect re-processes the whole (potentially 10k+) library
-	// in one go -- update-in-place, add, prune -- which is the reconcile case that drives
-	// the one-shot absence-prune below. The cold-boot m_initialUpdate path has its own
-	// batching and never overlaps.
+	// After a reconnect the whole (potentially 10k+) library is processed again, page by
+	// page -- update-in-place, add, prune -- which is the reconcile case that drives the
+	// one-shot absence-prune below. The cold-boot m_initialUpdate path has its own
+	// batching, also when a reconnect interrupts it.
 	const bool reconcile = m_reconnectReconcile;
 
 	// Batch the download list on every steady-state poll, not just a reconnect resync: an
@@ -3097,7 +3101,6 @@ void CKnownFilesRem::ProcessUpdate(const CECTag *reply, CECPacket *, int)
 	// alive-marker tags for unchanged files so the bulk-deletion path stays correct.
 	const bool partial_update = m_conn->ServerSupportsPartialUpdate();
 
-	std::set<uint32> core_files;
 	std::set<uint32> removed_files;
 	for (CECPacket::const_iterator it = reply->begin(); it != reply->end(); ++it) {
 		const CECTag *curTag = &*it;
@@ -3114,26 +3117,25 @@ void CKnownFilesRem::ProcessUpdate(const CECTag *reply, CECPacket *, int)
 			// something to remove. Outside the partial-update path the server never emits
 			// this tag.
 			removed_files.insert(curTag->GetInt());
+			m_snapshotIds.erase(curTag->GetInt());
 		} else if (tagname == EC_TAG_KNOWNFILE || tagname == EC_TAG_PARTFILE) {
 			const CEC_SharedFile_Tag *tag = static_cast<const CEC_SharedFile_Tag *>(curTag);
 			uint32 id = tag->ID();
 			bool isNew = true;
-			if (!m_initialUpdate) {
-				// Collect the full ID set whenever we mean to prune by absence below: a
-				// legacy server always (it emits alive markers for every file), or once
-				// right after a reconnect, where the fresh session sends a full snapshot
-				// to reconcile against.
-				if (!partial_update || m_reconnectReconcile) {
-					core_files.insert(id);
+			// Collect the full ID set whenever we mean to prune by absence below: a
+			// legacy server always (it emits alive markers for every file), or once
+			// right after a reconnect, where the fresh session sends a full snapshot
+			// to reconcile against.
+			if (!partial_update || m_reconnectReconcile) {
+				m_snapshotIds.insert(id);
+			}
+			std::map<uint32, CKnownFile *>::iterator it2 = m_items_hash.find(id);
+			if (it2 != m_items_hash.end()) {
+				// Item already known: update it
+				if (tag->HasChildTags()) {
+					ProcessItemUpdate(tag, it2->second);
 				}
-				std::map<uint32, CKnownFile *>::iterator it2 = m_items_hash.find(id);
-				if (it2 != m_items_hash.end()) {
-					// Item already known: update it
-					if (tag->HasChildTags()) {
-						ProcessItemUpdate(tag, it2->second);
-					}
-					isNew = false;
-				}
+				isNew = false;
 			}
 			if (isNew) {
 				// An alive-marker tag carries only the ECID with no child tags; it is
@@ -3199,14 +3201,7 @@ void CKnownFilesRem::ProcessUpdate(const CECTag *reply, CECPacket *, int)
 		}
 	}
 
-	if (m_initialUpdate) {
-		if (theApp->amuledlg) {
-			theApp->amuledlg->m_sharedfileswnd->sharedfilesctrl->ShowFileList();
-			theApp->amuledlg->m_transferwnd->downloadlistctrl->ShowFileList();
-		}
-		m_initialUpdate = false;
-		theApp->RevealMainWindow();
-	} else if (partial_update && !m_reconnectReconcile) {
+	if (partial_update && !m_reconnectReconcile) {
 		// Normal partial-update poll: apply explicit removals from `EC_TAG_FILE_REMOVED`
 		// markers. One linear pass over the live list, only when there is actually
 		// something to remove.
@@ -3218,7 +3213,10 @@ void CKnownFilesRem::ProcessUpdate(const CECTag *reply, CECPacket *, int)
 				}
 			}
 		}
-	} else if (reconcile && core_files.empty() && GetCount() != 0) {
+	} else if (more) {
+		// Nothing is missing until the last page is in.
+		deferReconcile = true;
+	} else if (reconcile && m_snapshotIds.empty() && GetCount() != 0) {
 		// Defensive guard: the first poll after a reconnect should carry the full library
 		// snapshot. If it came back with no file tags at all while we still hold a
 		// populated list, that reply is not a trustworthy baseline -- pruning by absence
@@ -3236,28 +3234,41 @@ void CKnownFilesRem::ProcessUpdate(const CECTag *reply, CECPacket *, int)
 		// stale entries get cleared.
 		for (iterator it = begin(); it != end();) {
 			iterator it2 = it++;
-			if (!core_files.count(GetItemID(*it2))) {
+			if (!m_snapshotIds.count(GetItemID(*it2))) {
 				RemoveItem(it2); // This calls DeleteItem, where it is removed from lists and
 						 // views.
 			}
 		}
 	}
+	if (m_initialUpdate) {
+		// Each time rebuilds and sorts the lists, so not on every page.
+		if ((firstPage || !more) && theApp->amuledlg) {
+			theApp->amuledlg->m_sharedfileswnd->sharedfilesctrl->ShowFileList();
+			theApp->amuledlg->m_transferwnd->downloadlistctrl->ShowFileList();
+		}
+		m_initialUpdate = more;
+		theApp->RevealMainWindow();
+	}
 	if (batchDownloadList) {
 		// Sort once if the poll added a file, or on a reconnect resync where the
 		// whole list was reconciled; ordinary in-place polls retain row invalidations.
 		theApp->amuledlg->m_transferwnd->downloadlistctrl->EndBatchUpdate(
-			reconcile || downloadListGrew);
+			(reconcile && !more) || downloadListGrew);
 	}
 	if (batchSharedList) {
 		// Sort once if the poll added a shared file, or on a reconnect resync
 		// where the whole list was reconciled; ordinary polls retain row invalidations.
 		theApp->amuledlg->m_sharedfileswnd->sharedfilesctrl->EndBatchUpdate(
-			reconcile || sharedListGrew);
+			(reconcile && !more) || sharedListGrew);
 	}
 	// One-shot: consumed by the first post-reconnect poll above, unless the
 	// reply was too empty to trust and we left the flag armed for the next.
 	if (!deferReconcile) {
 		m_reconnectReconcile = false;
+		m_snapshotIds.clear();
+	}
+	if (more) {
+		DoRequery(m_full_req_cmd, m_full_req_tag);
 	}
 }
 
@@ -3841,7 +3852,7 @@ void CKnownFilesRem::ProcessItemUpdatePartfile(const CEC_PartFile_Tag *tag, CPar
 		}
 	}
 
-	if (theApp->amuledlg) {
+	if (!m_initialUpdate && theApp->amuledlg) {
 		theApp->amuledlg->m_transferwnd->downloadlistctrl->UpdateItem(file);
 	}
 
