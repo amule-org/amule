@@ -79,6 +79,8 @@ public:
 	bool FileExists() const;
 	/** Returns true if the path exists and is a directory, false otherwise. */
 	bool DirExists() const;
+	/** True for a symbolic link, broken or not, and on Windows for a junction. */
+	bool IsLink() const;
 
 	enum EAccess
 	{

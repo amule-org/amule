@@ -797,6 +797,12 @@ CSharedFileList::AddPathResult CSharedFileList::AddPathToShares(
 		return kAddPathExcluded;
 	}
 
+	// Walks already skip links; the watcher reports one like any other new file.
+	if (!thePrefs::FollowSymlinksInShares() && fullPath.IsLink()) {
+		AddDebugLogLineN(logKnownFiles, CFormat("Not following link, skipping: %s") % fullPath);
+		return kAddPathSkipped;
+	}
+
 	// One stat for all three answers. Asking separately -- exists, then modification time,
 	// then size -- costs four filesystem round trips per file, and the size query opens the
 	// file to measure it. Multiplied by the share, that was the larger half of a cold-cache

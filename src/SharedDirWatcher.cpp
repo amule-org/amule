@@ -532,6 +532,9 @@ void CSharedDirWatcher::RegisterNewSubdirectory(const wxString &path)
 	if (!p.IsOk() || !p.DirExists()) {
 		return;
 	}
+	if (!thePrefs::FollowSymlinksInShares() && p.IsLink()) {
+		return;
+	}
 
 	// Only auto-add when an ancestor is in the user's recursive set (shareddir-recursive.dat).
 	// Non-recursive shares are now strict -- a new subdir under /Music does NOT get auto-shared

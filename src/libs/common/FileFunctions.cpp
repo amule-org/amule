@@ -65,31 +65,34 @@ CPath CDirIterator::GetFirstFile(FileType type, const wxString &mask, int extraF
 		return CPath();
 	}
 
+	m_skipLinks = (extraFlags & wxDIR_NO_FOLLOW) != 0;
 	wxString fileName;
-	if (!GetFirst(&fileName, mask, type | extraFlags)) {
-		return CPath();
-	}
-
-	return CPath(fileName);
+	return SkipLinks(GetFirst(&fileName, mask, type | extraFlags), fileName);
 }
 
 CPath CDirIterator::GetNextFile()
 {
 	wxString fileName;
-	if (!GetNext(&fileName)) {
-		return CPath();
-	}
-
-	return CPath(fileName);
+	return SkipLinks(GetNext(&fileName), fileName);
 }
 
-std::vector<CPath> ListSubdirectories(const CPath &dir, const std::function<void()> &onEntries)
+CPath CDirIterator::SkipLinks(bool found, const wxString &fileName)
+{
+	wxString name = fileName;
+	while (found && m_skipLinks && CPath(GetName()).JoinPaths(CPath(name)).IsLink()) {
+		found = GetNext(&name);
+	}
+	return found ? CPath(name) : CPath();
+}
+
+std::vector<CPath> ListSubdirectories(
+	const CPath &dir, bool followLinks, const std::function<void()> &onEntries)
 {
 	std::vector<CPath> subdirs;
 #if !defined(__WINDOWS__) && defined(DT_DIR)
 	// readdir() already says what each entry is. Only a symlink, or an entry the filesystem
-	// leaves untyped, needs a stat() -- one that follows the link, as wxDir does. Paths and
-	// names go through wxConvFileName both ways, again as wxDir does.
+	// leaves untyped, needs a stat(); it follows the link, as wxDir does, unless links are
+	// skipped. Paths and names go through wxConvFileName both ways, again as wxDir does.
 	const wxCharBuffer base = dir.GetRaw().mb_str(wxConvFile);
 	DIR *handle = opendir(base.data());
 	if (handle == nullptr) {
@@ -106,9 +109,14 @@ std::vector<CPath> ListSubdirectories(const CPath &dir, const std::function<void
 			continue;
 		}
 		bool isDir = entry->d_type == DT_DIR;
+		if (entry->d_type == DT_LNK && !followLinks) {
+			continue;
+		}
 		if (entry->d_type == DT_LNK || entry->d_type == DT_UNKNOWN) {
 			struct stat st;
-			isDir = ::stat((prefix + name).c_str(), &st) == 0 && S_ISDIR(st.st_mode);
+			const std::string full = prefix + name;
+			const int rc = followLinks ? ::stat(full.c_str(), &st) : ::lstat(full.c_str(), &st);
+			isDir = rc == 0 && S_ISDIR(st.st_mode);
 		}
 		if (isDir) {
 			const wxString converted(name, wxConvFile);
@@ -121,7 +129,9 @@ std::vector<CPath> ListSubdirectories(const CPath &dir, const std::function<void
 #else
 	// FindNextFile() hands wxDir each entry's attributes, so there is no per-entry cost here.
 	CDirIterator it(dir);
-	for (CPath sub = it.GetFirstFile(CDirIterator::Dir); sub.IsOk(); sub = it.GetNextFile()) {
+	const int extraFlags = followLinks ? 0 : wxDIR_NO_FOLLOW;
+	for (CPath sub = it.GetFirstFile(CDirIterator::Dir, wxEmptyString, extraFlags); sub.IsOk();
+		sub = it.GetNextFile()) {
 		subdirs.push_back(sub);
 	}
 #endif

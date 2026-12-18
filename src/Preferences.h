@@ -814,9 +814,8 @@ public:
 	static bool AutoRescanSharedDirs() { return s_AutoRescanSharedDirs; }
 	static void SetAutoRescanSharedDirs(bool val) { s_AutoRescanSharedDirs = val; }
 
-	// Whether shared-folder walks descend into symbolic links. Default true for historical
-	// behaviour; off passes wxDIR_NO_FOLLOW to the iterator, skipping symlinked files and
-	// directories entirely.
+	// Whether shares include what symbolic links (and Windows junctions) point to. Default true
+	// for historical behaviour; off skips linked files and folders entirely.
 	static bool FollowSymlinksInShares() { return s_FollowSymlinksInShares; }
 	static void SetFollowSymlinksInShares(bool val) { s_FollowSymlinksInShares = val; }
 

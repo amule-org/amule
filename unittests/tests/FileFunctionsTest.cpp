@@ -27,6 +27,7 @@
 #include <common/FileFunctions.h>
 #include <common/Path.h>
 
+#include "TestLinks.h"
 #include "TestScratchDir.h"
 
 #include <wx/file.h>
@@ -58,20 +59,21 @@ wxString Joined(const std::set<wxString> &names)
 	return joined;
 }
 
-wxString Listed(const CPath &dir)
+wxString Listed(const CPath &dir, bool followLinks = true)
 {
 	std::set<wxString> names;
-	for (const CPath &sub : ListSubdirectories(dir)) {
+	for (const CPath &sub : ListSubdirectories(dir, followLinks)) {
 		names.insert(sub.GetRaw());
 	}
 	return Joined(names);
 }
 
-wxString IteratedAsDirs(const CPath &dir)
+wxString Iterated(const CPath &dir, CDirIterator::FileType type = CDirIterator::Dir, int extraFlags = 0)
 {
 	std::set<wxString> names;
 	CDirIterator it(dir);
-	for (CPath sub = it.GetFirstFile(CDirIterator::Dir); sub.IsOk(); sub = it.GetNextFile()) {
+	for (CPath sub = it.GetFirstFile(type, wxEmptyString, extraFlags); sub.IsOk();
+		sub = it.GetNextFile()) {
 		names.insert(sub.GetRaw());
 	}
 	return Joined(names);
@@ -148,12 +150,72 @@ TEST(FileFunctions, ListSubdirectoriesMatchesDirIterator)
 
 	const CPath root(tree.WxPath());
 	ASSERT_EQUALS(Joined(expected), Listed(root));
-	ASSERT_EQUALS(IteratedAsDirs(root), Listed(root));
+	ASSERT_EQUALS(Iterated(root), Listed(root));
 }
 
 TEST(FileFunctions, ListSubdirectoriesOfMissingDirIsEmpty)
 {
 	ASSERT_EQUALS(wxString(), Listed(CPath("/nonexistent/amule-subdirs-test")));
+}
+
+// A share holding a real folder, a link to a folder outside it and,
+// where unprivileged links to files exist, a link to a file outside it.
+struct LinkedShare
+{
+	TestScratchDir tree{ "amule-links" };
+	wxString share = tree.WxPath() + wxFileName::GetPathSeparator() + "share";
+	wxString outside = tree.WxPath() + wxFileName::GetPathSeparator() + "outside";
+
+	LinkedShare()
+	{
+		const wxString sep = wxFileName::GetPathSeparator();
+		wxMkdir(share);
+		wxMkdir(outside);
+		wxMkdir(share + sep + "sub");
+		wxFile().Create(share + sep + "inside.bin");
+		wxFile().Create(outside + sep + "outside.bin");
+		MakeDirLink(outside, share + sep + "dirlink");
+#ifndef __WINDOWS__
+		symlink((outside + sep + "outside.bin").fn_str(), (share + sep + "filelink.bin").fn_str());
+#endif
+	}
+
+	CPath Share() const { return CPath(share); }
+	CPath In(const char *name) const { return Share().JoinPaths(CPath(name)); }
+};
+
+TEST(FileFunctions, IsLinkTellsLinksFromWhatTheyPointTo)
+{
+	const LinkedShare tree;
+	ASSERT_TRUE(tree.In("dirlink").IsLink());
+	ASSERT_TRUE(tree.In("dirlink").DirExists());
+	ASSERT_TRUE(!tree.In("sub").IsLink());
+	ASSERT_TRUE(!tree.In("inside.bin").IsLink());
+	ASSERT_TRUE(!tree.In("missing").IsLink());
+	ASSERT_TRUE(!CPath(tree.outside).IsLink());
+#ifndef __WINDOWS__
+	ASSERT_TRUE(tree.In("filelink.bin").IsLink());
+	ASSERT_EQUALS(0, symlink("missing", (tree.share + "/broken").fn_str()));
+	ASSERT_TRUE(tree.In("broken").IsLink());
+#endif
+}
+
+TEST(FileFunctions, ListSubdirectoriesSkipsLinksUnlessFollowing)
+{
+	const LinkedShare tree;
+	ASSERT_EQUALS(wxString("dirlink,sub"), Listed(tree.Share(), true));
+	ASSERT_EQUALS(wxString("sub"), Listed(tree.Share(), false));
+}
+
+TEST(FileFunctions, DirIteratorNoFollowSkipsLinks)
+{
+	const LinkedShare tree;
+	ASSERT_EQUALS(wxString("sub"), Iterated(tree.Share(), CDirIterator::Dir, wxDIR_NO_FOLLOW));
+	ASSERT_EQUALS(wxString("inside.bin"), Iterated(tree.Share(), CDirIterator::File, wxDIR_NO_FOLLOW));
+	ASSERT_EQUALS(wxString("dirlink,sub"), Iterated(tree.Share(), CDirIterator::Dir));
+#ifndef __WINDOWS__
+	ASSERT_EQUALS(wxString("filelink.bin,inside.bin"), Iterated(tree.Share(), CDirIterator::File));
+#endif
 }
 
 TEST(FileFunctions, UnpackArchiveExtractsMmdbFromMaxMindTarGz)

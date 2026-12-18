@@ -54,20 +54,27 @@ public:
 	// False when the directory could not be opened, e.g. without read permission.
 	using wxDir::IsOpened;
 
-	// extraFlags is OR'd into the wxDir search flags on top of `type`, so a caller needing
-	// wxDIR_NO_FOLLOW (or any other wx flag) can pass it through without this common library
-	// knowing about application-level preferences.
+	// extraFlags is OR'd into the wxDir search flags on top of `type`, so a caller can pass any
+	// wx flag without this common library knowing about application-level preferences. With
+	// wxDIR_NO_FOLLOW, links (see CPath::IsLink) are not listed at all: wxDir alone still lists a
+	// link to a file, and ignores the flag on Windows.
 	CPath GetFirstFile(FileType type, const wxString &mask = "", int extraFlags = 0);
 	CPath GetNextFile();
 
 	bool HasSubDirs(const wxString &spec = "");
+
+private:
+	CPath SkipLinks(bool found, const wxString &fileName);
+
+	bool m_skipLinks = false;
 };
 
-// The subdirectory names CDirIterator(dir) lists for Dir, hidden ones and symlinks to folders
-// included, without its stat() per entry: that cost one stat per file just to skip the file.
-// `onEntries`, if set, is called every few entries, so a caller can keep answering while a huge
-// folder is read.
-std::vector<CPath> ListSubdirectories(const CPath &dir, const std::function<void()> &onEntries = nullptr);
+// The subdirectory names CDirIterator(dir) lists for Dir, hidden ones included, without its
+// stat() per entry: that cost one stat per file just to skip the file. Links to folders are
+// listed only with `followLinks`. `onEntries`, if set, is called every few entries, so a caller
+// can keep answering while a huge folder is read.
+std::vector<CPath> ListSubdirectories(
+	const CPath &dir, bool followLinks = true, const std::function<void()> &onEntries = nullptr);
 
 //! Filetypes understood by UnpackArchive
 enum EFileType

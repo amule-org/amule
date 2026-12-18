@@ -101,10 +101,12 @@ PathList TopLevelDirs(const PathList &dirs);
 // Appends `root` and every descendant directory to `out`, hidden ones included, matching the
 // runtime watcher's AddTree(). A subfolder
 // `filter` matches is skipped with its subtree and reported to `onExcluded`, if set. `seen`
-// collects every subfolder name met, excluded or not, up to `seenCap`. `onDirectory`, if set, is
-// called for each folder visited, so a caller can keep answering while a large tree is read.
+// collects every subfolder name met, excluded or not, up to `seenCap`. A link to a folder is
+// walked only with `followLinks`. `onDirectory`, if set, is called for each folder visited, so a
+// caller can keep answering while a large tree is read.
 void ExpandRecursiveRoot(const CShareExcludeFilter &filter,
 	const CPath &root,
+	bool followLinks,
 	PathList &out,
 	wxArrayString &seen,
 	size_t seenCap,
