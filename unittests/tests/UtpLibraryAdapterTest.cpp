@@ -543,7 +543,7 @@ TEST(UtpLibraryAdapter, IncomingSynWinnerFlowsThroughVerifiedHelloAttachmentSeam
 	const uint8_t localHash[16] = { 0 };
 	const uint8_t peerHash[16] = { 1 };
 	bool outgoingRetired = false;
-	const SUtpHelloAttachmentResult attachment = AttachUtpSocketAfterVerifiedHello(
+	const SHelloAttachmentResult attachment = AttachStreamAfterVerifiedHello(
 		verifiedHelloMatch,
 		false,
 		true,

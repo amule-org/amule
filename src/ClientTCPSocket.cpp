@@ -279,7 +279,7 @@ bool CClientTCPSocket::CheckTimeOut()
 	uint64 uTimeout = GetTimeOut();
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 	if (m_abandonedAt != 0) {
-		if (::GetTickCount64() - m_abandonedAt > kUtpTieBreakLoserGraceMs) {
+		if (::GetTickCount64() - m_abandonedAt > kTieBreakLoserGraceMs) {
 			Disconnect("Lost the hello tie-break");
 			return true;
 		}

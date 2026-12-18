@@ -98,7 +98,7 @@ public:
 	uint32_t TakeUtpIncomingSynWinner() { return m_utpIncomingSynWinner.Take(); }
 	void ClearUtpIncomingSynWinner() { m_utpIncomingSynWinner.Clear(); }
 	//! Leaves the stream the hello tie-break gave up: detached, deaf, and closed only after
-	//! kUtpTieBreakLoserGraceMs. Its peer may still hold a client on it, and a close reaching
+	//! kTieBreakLoserGraceMs. Its peer may still hold a client on it, and a close reaching
 	//! the peer before the hello on the stream kept would cost the peer that source.
 	void AbandonAfterTieBreak();
 #endif

@@ -102,10 +102,10 @@ TEST(UtpDialPolicy, SimultaneousConnectionsUseOppositeDirectionDecisions)
 	const uint8_t lower[16] = { 0 };
 	const uint8_t higher[16] = { 1 };
 
-	ASSERT_TRUE(ShouldKeepFoundUtp(false, lower, higher));
-	ASSERT_TRUE(ShouldKeepFoundUtp(true, higher, lower));
-	ASSERT_FALSE(ShouldKeepFoundUtp(true, lower, higher));
-	ASSERT_FALSE(ShouldKeepFoundUtp(false, higher, lower));
+	ASSERT_TRUE(ShouldKeepFoundStream(false, lower, higher));
+	ASSERT_TRUE(ShouldKeepFoundStream(true, higher, lower));
+	ASSERT_FALSE(ShouldKeepFoundStream(true, lower, higher));
+	ASSERT_FALSE(ShouldKeepFoundStream(false, higher, lower));
 }
 
 TEST(UtpDialPolicy, SimultaneousOpenUsesEndpointTupleOrder)
@@ -191,7 +191,7 @@ ECrossingDial Kept(const std::optional<EUtpSimultaneousOpenDecision> &atSyn,
 		return theirs;
 	}
 	// Our hello answer meets the peer's dial, which its hello attached first.
-	return DecideUtpHelloAttachment(false, true, true, true, self.hash.data(), peer.hash.data()).keepFound
+	return DecideHelloAttachment(false, true, true, true, self.hash.data(), peer.hash.data()).keepFound
 		       ? theirs
 		       : own;
 }
@@ -315,18 +315,18 @@ TEST(UtpDialPolicy, HelloAttachmentHonorsOnlyTheVerifiedSynWinnerToken)
 	const uint8_t localHash[16] = { 0 };
 	const uint8_t peerHash[16] = { 1 };
 
-	const SUtpHelloAttachmentDecision synWinner =
-		DecideUtpHelloAttachment(true, false, true, true, localHash, peerHash);
+	const SHelloAttachmentDecision synWinner =
+		DecideHelloAttachment(true, false, true, true, localHash, peerHash);
 	ASSERT_FALSE(synWinner.keepFound);
 	ASSERT_TRUE(synWinner.socketSwap);
 
-	const SUtpHelloAttachmentDecision differentHelloPeer =
-		DecideUtpHelloAttachment(false, false, true, true, localHash, peerHash);
+	const SHelloAttachmentDecision differentHelloPeer =
+		DecideHelloAttachment(false, false, true, true, localHash, peerHash);
 	ASSERT_TRUE(differentHelloPeer.keepFound);
 	ASSERT_FALSE(differentHelloPeer.socketSwap);
 
-	const SUtpHelloAttachmentDecision withoutPeerHash =
-		DecideUtpHelloAttachment(false, false, true, false, localHash, nullptr);
+	const SHelloAttachmentDecision withoutPeerHash =
+		DecideHelloAttachment(false, false, true, false, localHash, nullptr);
 	ASSERT_TRUE(withoutPeerHash.keepFound);
 	ASSERT_FALSE(withoutPeerHash.socketSwap);
 }
@@ -337,18 +337,18 @@ TEST(UtpDialPolicy, HelloAttachmentDropsAFoundDialStillInItsHandshake)
 	const uint8_t localHash[16] = { 0 };
 	const uint8_t peerHash[16] = { 1 };
 
-	const SUtpHelloAttachmentDecision unconnected =
-		DecideUtpHelloAttachment(false, false, false, true, localHash, peerHash);
+	const SHelloAttachmentDecision unconnected =
+		DecideHelloAttachment(false, false, false, true, localHash, peerHash);
 	ASSERT_FALSE(unconnected.keepFound);
 	ASSERT_TRUE(unconnected.socketSwap);
 
-	const SUtpHelloAttachmentDecision connected =
-		DecideUtpHelloAttachment(false, false, true, true, localHash, peerHash);
+	const SHelloAttachmentDecision connected =
+		DecideHelloAttachment(false, false, true, true, localHash, peerHash);
 	ASSERT_TRUE(connected.keepFound);
 	ASSERT_FALSE(connected.socketSwap);
 
-	const SUtpHelloAttachmentDecision withoutPeerHash =
-		DecideUtpHelloAttachment(false, false, false, false, localHash, nullptr);
+	const SHelloAttachmentDecision withoutPeerHash =
+		DecideHelloAttachment(false, false, false, false, localHash, nullptr);
 	ASSERT_TRUE(withoutPeerHash.keepFound);
 	ASSERT_FALSE(withoutPeerHash.socketSwap);
 }
@@ -365,40 +365,40 @@ TEST(UtpDialPolicy, HelloAttachmentWithoutASynWinnerKeepsByHashOrder)
 	const uint8_t highHash[16] = { 1 };
 	// Which dial this side keeps: its own, or the peer's. One end's own dial is the other end's
 	// peer dial, so both ends keep the same physical dial exactly when the two answers differ.
-	const auto keepsOwnDial = [](const SUtpHelloAttachmentDecision &decision, bool foundInbound) {
+	const auto keepsOwnDial = [](const SHelloAttachmentDecision &decision, bool foundInbound) {
 		return decision.keepFound ? !foundInbound : foundInbound;
 	};
 
 	// Our own dial found, still connected, and our hash above the peer's: the dial loses.
-	const SUtpHelloAttachmentDecision dialLoses =
-		DecideUtpHelloAttachment(false, false, true, true, highHash, lowHash);
+	const SHelloAttachmentDecision dialLoses =
+		DecideHelloAttachment(false, false, true, true, highHash, lowHash);
 	ASSERT_FALSE(dialLoses.keepFound);
 	ASSERT_TRUE(dialLoses.socketSwap);
 	{
-		const SUtpHelloAttachmentDecision peer =
-			DecideUtpHelloAttachment(false, true, true, true, lowHash, highHash);
+		const SHelloAttachmentDecision peer =
+			DecideHelloAttachment(false, true, true, true, lowHash, highHash);
 		ASSERT_TRUE(keepsOwnDial(dialLoses, false) != keepsOwnDial(peer, true));
 	}
 
 	// The accepted peer stream found, still connected, and our hash below the peer's: it loses.
-	const SUtpHelloAttachmentDecision acceptedLoses =
-		DecideUtpHelloAttachment(false, true, true, true, lowHash, highHash);
+	const SHelloAttachmentDecision acceptedLoses =
+		DecideHelloAttachment(false, true, true, true, lowHash, highHash);
 	ASSERT_FALSE(acceptedLoses.keepFound);
 	ASSERT_TRUE(acceptedLoses.socketSwap);
 	{
-		const SUtpHelloAttachmentDecision peer =
-			DecideUtpHelloAttachment(false, false, true, true, highHash, lowHash);
+		const SHelloAttachmentDecision peer =
+			DecideHelloAttachment(false, false, true, true, highHash, lowHash);
 		ASSERT_TRUE(keepsOwnDial(acceptedLoses, true) != keepsOwnDial(peer, false));
 	}
 
 	// The accepted peer stream found, and our hash above the peer's: it is kept.
-	const SUtpHelloAttachmentDecision acceptedKept =
-		DecideUtpHelloAttachment(false, true, true, true, highHash, lowHash);
+	const SHelloAttachmentDecision acceptedKept =
+		DecideHelloAttachment(false, true, true, true, highHash, lowHash);
 	ASSERT_TRUE(acceptedKept.keepFound);
 	ASSERT_FALSE(acceptedKept.socketSwap);
 	{
-		const SUtpHelloAttachmentDecision peer =
-			DecideUtpHelloAttachment(false, false, true, true, lowHash, highHash);
+		const SHelloAttachmentDecision peer =
+			DecideHelloAttachment(false, false, true, true, lowHash, highHash);
 		ASSERT_TRUE(keepsOwnDial(acceptedKept, true) != keepsOwnDial(peer, false));
 	}
 
@@ -406,23 +406,23 @@ TEST(UtpDialPolicy, HelloAttachmentWithoutASynWinnerKeepsByHashOrder)
 	// dial and swapped when it is the accepted stream. The two ends do NOT agree there: each
 	// keeps its own dial, so the ends carry different streams. Only a cloned hash or a self-dial
 	// reaches it.
-	const SUtpHelloAttachmentDecision tiedDial =
-		DecideUtpHelloAttachment(false, false, true, true, lowHash, lowHash);
+	const SHelloAttachmentDecision tiedDial =
+		DecideHelloAttachment(false, false, true, true, lowHash, lowHash);
 	ASSERT_TRUE(tiedDial.keepFound);
 	ASSERT_FALSE(tiedDial.socketSwap);
 	{
-		const SUtpHelloAttachmentDecision peer =
-			DecideUtpHelloAttachment(false, true, true, true, lowHash, lowHash);
+		const SHelloAttachmentDecision peer =
+			DecideHelloAttachment(false, true, true, true, lowHash, lowHash);
 		ASSERT_FALSE(keepsOwnDial(tiedDial, false) != keepsOwnDial(peer, true));
 	}
 
-	const SUtpHelloAttachmentDecision tiedAccepted =
-		DecideUtpHelloAttachment(false, true, true, true, lowHash, lowHash);
+	const SHelloAttachmentDecision tiedAccepted =
+		DecideHelloAttachment(false, true, true, true, lowHash, lowHash);
 	ASSERT_FALSE(tiedAccepted.keepFound);
 	ASSERT_TRUE(tiedAccepted.socketSwap);
 	{
-		const SUtpHelloAttachmentDecision peer =
-			DecideUtpHelloAttachment(false, false, true, true, lowHash, lowHash);
+		const SHelloAttachmentDecision peer =
+			DecideHelloAttachment(false, false, true, true, lowHash, lowHash);
 		ASSERT_FALSE(keepsOwnDial(tiedAccepted, true) != keepsOwnDial(peer, false));
 	}
 }
@@ -431,14 +431,14 @@ TEST(UtpDialPolicy, HelloAttachmentSwapsToVerifiedWinnerAndRecoversFileRequest)
 {
 	const uint8_t localHash[16] = { 0 };
 	const uint8_t peerHash[16] = { 1 };
-	const SUtpHelloAttachmentDecision decision =
-		DecideUtpHelloAttachment(true, false, true, true, localHash, peerHash);
+	const SHelloAttachmentDecision decision =
+		DecideHelloAttachment(true, false, true, true, localHash, peerHash);
 	bool fileRequestLost = false;
 	bool outgoingAlive = true;
 	bool incomingAttached = false;
 	int sequence = 0;
 
-	const bool swapped = ApplyUtpHelloSocketSwap(
+	const bool swapped = ApplyHelloSocketSwap(
 		decision,
 		true,
 		[&]() {

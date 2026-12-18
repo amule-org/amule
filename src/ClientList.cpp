@@ -556,8 +556,8 @@ bool CClientList::AttachToAlreadyKnown(
 					const bool foundInbound = foundSocket->IsTransportInbound();
 					// The stream given up may carry the peer's client, so it is
 					// abandoned, not closed: see AbandonAfterTieBreak().
-					const SUtpHelloAttachmentResult attachment =
-						AttachUtpSocketAfterVerifiedHello(
+					const SHelloAttachmentResult attachment =
+						AttachStreamAfterVerifiedHello(
 							incomingSynWinner,
 							foundInbound,
 							foundSocket->GetTransport()->IsConnected(),
