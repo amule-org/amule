@@ -405,7 +405,7 @@ TEST(UtpDialPolicy, HelloAttachmentWithoutASynWinnerKeepsByHashOrder)
 	// Equal hashes: the order cannot break the tie, so the found stream is kept when it is the
 	// dial and swapped when it is the accepted stream. The two ends do NOT agree there: each
 	// keeps its own dial, so the ends carry different streams. Only a cloned hash or a self-dial
-	// reaches it, and the rule predates this PR.
+	// reaches it.
 	const SUtpHelloAttachmentDecision tiedDial =
 		DecideUtpHelloAttachment(false, false, true, true, lowHash, lowHash);
 	ASSERT_TRUE(tiedDial.keepFound);
