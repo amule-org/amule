@@ -1052,7 +1052,7 @@ void CStatistics::InitStatsTree()
 				    s_totalUploadTime,
 				    s_totalSuccUploads,
 				    dmTime))
-			->SetKey("upload_avg_time"));
+				   ->SetKey("upload_avg_time"));
 
 	tmpRoot2 =
 		tmpRoot1->AddChild((new CStatTreeItemBase(wxTRANSLATE("Downloads")))->SetKey("downloads"), 1);
@@ -1129,7 +1129,7 @@ void CStatistics::InitStatsTree()
 		new CStatTreeItemSimple(wxTRANSLATE("Average Connections (estimate): %g"))));
 	s_avgConnections->SetValue(0.0);
 	tmpRoot1->AddChild((new CStatTreeItemPeakConnections(wxTRANSLATE("Peak Connections (estimate): %i")))
-			->SetKey("peak_connections"));
+				   ->SetKey("peak_connections"));
 
 	s_clients = static_cast<CStatTreeItemHiddenCounter *>(s_statTree->AddChild(
 		new CStatTreeItemHiddenCounter(wxTRANSLATE("Clients"), stSortChildren | stSortByValue)));

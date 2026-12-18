@@ -899,7 +899,6 @@ public:
 	static double GetUploadRate() { return (double)s_statData[sdUpload]; }
 	// The daemon sends its one-second display rates in the EC speed fields.
 	static uint64 GetDisplayUploadRate() { return s_statData[sdUpload]; }
-	static uint64 GetUnderfillUploadRate() { return 0; }
 	static double GetUpOverheadRate() { return (double)s_statData[sdUpOverhead]; }
 	static uint64 GetDisplayUpOverheadRate() { return s_statData[sdUpOverhead]; }
 
