@@ -58,7 +58,6 @@
 #include "Logger.h"
 #include "GuiEvents.h" // Needed for Notify_*
 #include "Packet.h"
-#include "UtpDialPolicy.h" // Needed for simultaneous uTP tie-breaking
 #include "HelloTieBreak.h" // Needed for the transport-neutral hello tie-break
 
 #include <common/Format.h>
@@ -1435,7 +1434,7 @@ void CClientList::EndServedLink(const CUpDownClient *client)
 		wxString::FromUTF8(("Stopped serving buddy " + served->address + " (" + served->software +
 				    ") after " + Kademlia::FormatBuddyDuration(linkedMs) + ": " +
 				    Kademlia::FormatServedBuddyRelays(*served))
-					   .c_str()));
+				.c_str()));
 	Kademlia::CDepartedBuddy departed;
 	departed.buddyId = served->buddyId;
 	departed.address = served->address;
@@ -1534,7 +1533,7 @@ wxString CClientList::DescribeBuddyTarget(const uint8_t *buddyID) const
 			"buddy " + departed->address + ", which left " +
 			Kademlia::FormatBuddyDuration(Kademlia::CDepartedBuddies::Age(*departed, now)) +
 			" ago")
-						  .c_str());
+				.c_str());
 	}
 	return "an unknown buddy";
 }
