@@ -703,7 +703,7 @@ public:
 		delete m_socket;
 	}
 
-	// Called by the wrapper's destructor (or by LinkSocketImpl when swapping us out) to detach
+	// Called by the wrapper's destructor (or when the wrapper swaps us out) to detach
 	// the back-pointer so any callback that fires after the wrapper is gone no-ops its
 	// CoreNotify_* branch instead of dereferencing freed memory. Atomic so the wrapper-side
 	// (any thread) and the strand-side reads need no external lock.
@@ -1148,8 +1148,7 @@ private:
 		m_OK = ok;
 		if (ok) {
 			// A successful connect means the socket is healthy: clear any stale error left on
-			// this impl (e.g. an EBADF/aborted read that completed during the reconnect
-			// socket-swap). Otherwise SocketRealError() stays true and CECSocket::WritePacket
+			// this impl. Otherwise SocketRealError() stays true and CECSocket::WritePacket
 			// refuses to send the EC login on the reused connection (#444).
 			m_ErrorCode = 0;
 		}
@@ -1716,11 +1715,13 @@ void CLibSocket::Destroy()
 
 void CLibSocket::ResetForReconnect()
 {
-	// LinkSocketImpl() detaches the outgoing impl (OnWrapperGone, so any in-flight asio
-	// callback that still holds a shared_from_this() ref no-ops its notify branch) before
-	// swapping the fresh one in. The old impl then tears its socket down once the last pending
-	// handler drops.
-	LinkSocketImpl(std::make_shared<CAsioSocketImpl>(this));
+	// Detach the outgoing impl first, so its late callbacks no longer reach us. It tears its
+	// socket down once the last pending handler drops.
+	//
+	// Not LinkSocketImpl(): that is for an accepted socket and starts a read at once. Here
+	// HandleConnect() starts it, and two reads in flight overwrite each other's data.
+	m_aSocket->OnWrapperGone();
+	m_aSocket = std::make_shared<CAsioSocketImpl>(this);
 }
 
 bool CLibSocket::IsDestroying() const
