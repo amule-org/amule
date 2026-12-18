@@ -364,6 +364,10 @@ public:
 	static double GetUploadRate() { return s_uploadrate->GetRate(); }
 	// Display counters use one second; GetUploadRate/GetDownloadRate retain 30 seconds.
 	static uint64 GetDisplayUploadRate() { return s_displayUploadRate.GetRate(); }
+	static uint64 GetUnderfillUploadRate()
+	{
+		return static_cast<uint64>(s_underfillUploadRate->GetRate());
+	}
 
 	// Download
 	static uint64 GetTotalReceivedBytes() { return s_totalReceived; }
@@ -590,6 +594,7 @@ public:
 
 		(*s_sessionUpload) += bytes;
 		(*s_uploadrate) += bytes;
+		(*s_underfillUploadRate) += bytes;
 		s_displayUploadRate.AddBatch(bytes, start, now);
 		s_totalSent += bytes;
 		s_statsNeedSave = true;
@@ -655,6 +660,7 @@ private:
 	static CDisplayRateCounter s_displayDownOverheadRate;
 	static CPreciseRateCounter *s_upOverheadRate;
 	static CPreciseRateCounter *s_downOverheadRate;
+	static CPreciseRateCounter *s_underfillUploadRate;
 	static CStatTreeItemRateCounter *s_uploadrate;
 	static CStatTreeItemRateCounter *s_downloadrate;
 

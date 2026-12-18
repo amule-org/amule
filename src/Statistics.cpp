@@ -152,6 +152,7 @@ CDisplayRateCounter CStatistics::s_displayUpOverheadRate;
 CDisplayRateCounter CStatistics::s_displayDownOverheadRate;
 CPreciseRateCounter *CStatistics::s_upOverheadRate;
 CPreciseRateCounter *CStatistics::s_downOverheadRate;
+CPreciseRateCounter *CStatistics::s_underfillUploadRate;
 CStatTreeItemRateCounter *CStatistics::s_uploadrate;
 CStatTreeItemRateCounter *CStatistics::s_downloadrate;
 
@@ -506,6 +507,7 @@ CStatistics::CStatistics()
 	s_displayDownOverheadRate.Reset();
 	s_upOverheadRate = new CPreciseRateCounter(5000);
 	s_downOverheadRate = new CPreciseRateCounter(5000);
+	s_underfillUploadRate = new CPreciseRateCounter(5000);
 
 	InitStatsTree();
 	s_uptime->SetStartTime(start_time);
@@ -526,6 +528,7 @@ CStatistics::~CStatistics()
 
 	delete s_upOverheadRate;
 	delete s_downOverheadRate;
+	delete s_underfillUploadRate;
 }
 
 void CStatistics::AddKadReceiverKeyObservation(EKadReceiverKeyHandler handler, bool validReceiverKey)
@@ -591,6 +594,7 @@ void CStatistics::CalculateRates()
 	uint64_t now = GetTickCount64();
 	s_downOverheadRate->CalculateRate(now);
 	s_upOverheadRate->CalculateRate(now);
+	s_underfillUploadRate->CalculateRate(now);
 	s_downloadrate->CalculateRate(now);
 	s_uploadrate->CalculateRate(now);
 	s_displayUploadRate.CalculateRate(now);
