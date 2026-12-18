@@ -960,9 +960,9 @@ public:
 // stopped answering entirely.
 #define EC_REPLY_TIMEOUT_MS 30000
 
-// The exception: a connection's first update carries the whole library, and the daemon
-// builds it before it sends a byte. On a small box with a large share that can take
-// minutes, and a reconnect only makes the daemon start it again.
+// The exception: a connection's first update. A daemon without EC_TAG_UPDATE_MORE builds the
+// whole library into one reply before it sends a byte. On a small box with a large share that
+// can take minutes, and a reconnect only makes the daemon start it again.
 #define EC_FIRST_UPDATE_TIMEOUT_MS 300000
 
 class CamuleRemoteGuiApp : public wxApp, public CamuleGuiBase, public CamuleAppCommon

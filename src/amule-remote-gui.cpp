@@ -1252,7 +1252,7 @@ void CamuleRemoteGuiApp::OnSplashTimer(wxTimerEvent &)
 	// The first update is the next reply due: anything asked after it is answered after it.
 	const uint32 size = m_connect->GetRxPacketSize();
 	if (size == 0) {
-		// The core builds the whole list before it sends a byte, so there is no progress to
+		// The core builds a whole reply before it sends a byte, so there is no progress to
 		// show, only that the wait is still going.
 		const uint32 waited = static_cast<uint32>((GetTickCount64() - m_startupAt) / 1000);
 		/* TRANSLATORS:
@@ -3117,7 +3117,6 @@ void CKnownFilesRem::ProcessUpdate(const CECTag *reply, CECPacket *, int)
 			// something to remove. Outside the partial-update path the server never emits
 			// this tag.
 			removed_files.insert(curTag->GetInt());
-			m_snapshotIds.erase(curTag->GetInt());
 		} else if (tagname == EC_TAG_KNOWNFILE || tagname == EC_TAG_PARTFILE) {
 			const CEC_SharedFile_Tag *tag = static_cast<const CEC_SharedFile_Tag *>(curTag);
 			uint32 id = tag->ID();
@@ -3201,19 +3200,19 @@ void CKnownFilesRem::ProcessUpdate(const CECTag *reply, CECPacket *, int)
 		}
 	}
 
-	if (partial_update && !m_reconnectReconcile) {
-		// Normal partial-update poll: apply explicit removals from `EC_TAG_FILE_REMOVED`
-		// markers. One linear pass over the live list, only when there is actually
-		// something to remove.
-		if (!removed_files.empty()) {
-			for (iterator it = begin(); it != end();) {
-				iterator it2 = it++;
-				if (removed_files.count(GetItemID(*it2))) {
-					RemoveItem(it2);
-				}
+	// Apply explicit removals from `EC_TAG_FILE_REMOVED` markers, on every page: a file that
+	// comes back later starts from a new encoder. One linear pass over the live list, only
+	// when there is actually something to remove.
+	if (!removed_files.empty()) {
+		for (iterator it = begin(); it != end();) {
+			iterator it2 = it++;
+			if (removed_files.count(GetItemID(*it2))) {
+				RemoveItem(it2);
 			}
 		}
-	} else if (more) {
+	}
+
+	if (more) {
 		// Nothing is missing until the last page is in.
 		deferReconcile = true;
 	} else if (reconcile && m_snapshotIds.empty() && GetCount() != 0) {
@@ -3226,9 +3225,9 @@ void CKnownFilesRem::ProcessUpdate(const CECTag *reply, CECPacket *, int)
 			wxT("EC: post-reconnect reconcile reply carried no files; "
 			    "deferring the absence-prune to the next poll."));
 		deferReconcile = true;
-	} else {
-		// Legacy server (alive-marker protocol), OR the first poll after a reconnect:
-		// anything missing from the response is deleted. On reconnect the fresh
+	} else if (!partial_update || reconcile) {
+		// Legacy server (alive-marker protocol), OR the last page after a reconnect:
+		// anything missing from the snapshot is deleted. On reconnect the fresh
 		// partial-update server sends a full snapshot but never re-emits FILE_REMOVED for
 		// files deleted while we were disconnected, so this one-shot prune is how those
 		// stale entries get cleared.

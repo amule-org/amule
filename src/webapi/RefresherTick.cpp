@@ -183,7 +183,8 @@ bool RefresherTick(CamuleapiApp &app, CState &state, MetricsSnapshot *metrics)
 		delete resp;
 	}
 
-	// /downloads + /shared + /servers in a single GET_UPDATE roundtrip at EC_DETAIL_INC_UPDATE.
+	// /downloads + /shared + /servers from GET_UPDATE at EC_DETAIL_INC_UPDATE: one roundtrip
+	// per tick, except the first, which takes one per page.
 	// The response packet shape and the "why INC_UPDATE works in one tick" rationale are
 	// documented next to ApplyGetUpdateToDownloads in Refresher.h.
 	//
