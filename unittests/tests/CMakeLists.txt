@@ -2679,6 +2679,14 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_AMULEAPI AND Python3_Interpreter_FOUND AN
 		COMMAND ${Python3_EXECUTABLE} -u ${CMAKE_CURRENT_SOURCE_DIR}/UploadEndedIntegrationTest.py
 			$<TARGET_FILE:amuleapi>)
 	set_tests_properties (UploadEndedIntegrationTest PROPERTIES SKIP_RETURN_CODE 77 LABELS "integration" TIMEOUT 120)
+	if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+		add_library (ApplyGate MODULE ApplyGate.cpp)
+		target_link_libraries (ApplyGate ${CMAKE_DL_LIBS})
+		add_test (NAME UpdateOrderIntegrationTest
+			COMMAND ${Python3_EXECUTABLE} -u ${CMAKE_CURRENT_SOURCE_DIR}/UpdateOrderIntegrationTest.py
+				$<TARGET_FILE:amuleapi> $<TARGET_FILE:ApplyGate>)
+		set_tests_properties (UpdateOrderIntegrationTest PROPERTIES SKIP_RETURN_CODE 77 LABELS "integration")
+	endif ()
 endif ()
 
 # amuleapi-specific: tests CAmuleApiConfig's file-IO + mode-bit
