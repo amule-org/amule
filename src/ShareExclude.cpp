@@ -209,6 +209,7 @@ PathList TopLevelDirs(const PathList &dirs)
 
 void ExpandRecursiveRoot(const CShareExcludeFilter &filter,
 	const CPath &root,
+	bool followLinks,
 	PathList &out,
 	wxArrayString &seen,
 	size_t seenCap,
@@ -223,7 +224,7 @@ void ExpandRecursiveRoot(const CShareExcludeFilter &filter,
 		onDirectory();
 	}
 	out.push_back(root);
-	for (const CPath &sub : ListSubdirectories(root, onDirectory)) {
+	for (const CPath &sub : ListSubdirectories(root, followLinks, onDirectory)) {
 		const wxString name = sub.GetPrintable();
 		if (seen.GetCount() < seenCap) {
 			seen.Add(name);
@@ -238,6 +239,7 @@ void ExpandRecursiveRoot(const CShareExcludeFilter &filter,
 		}
 		ExpandRecursiveRoot(filter,
 			root.JoinPaths(sub),
+			followLinks,
 			out,
 			seen,
 			seenCap,

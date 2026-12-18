@@ -1528,9 +1528,8 @@ void CPreferences::BuildItemList(const wxString &appdir)
 		(new Cfg_Bool("/eMule/AutoRescanSharedDirs", s_AutoRescanSharedDirs, true)));
 
 	/**
-	 * Whether shared-folder walks should descend into symbolic links. Default true
-	 * preserves historical behaviour; turning it off makes the iterator pass
-	 * wxDIR_NO_FOLLOW so symlinks are not traversed.
+	 * Whether shares include what symbolic links (and Windows junctions) point to.
+	 * Default true preserves historical behaviour; off skips linked files and folders.
 	 */
 	NewCfgItem(IDC_FOLLOW_SYMLINKS_SHARED,
 		(new Cfg_Bool("/eMule/FollowSymlinksInShares", s_FollowSymlinksInShares, true)));
@@ -2864,6 +2863,7 @@ void CPreferences::ReloadSharedFolders(const std::function<void()> &onDirectory)
 		ShareExclude::ExpandRecursiveRoot(
 			s_ShareExcludeFilter,
 			root,
+			s_FollowSymlinksInShares,
 			expansion,
 			m_expandedFolderNames,
 			kMaxExpandedFolderNamesTracked,
@@ -2921,6 +2921,7 @@ bool CPreferences::RescanRecursiveFolder(const CPath &dir,
 	ShareExclude::ExpandRecursiveRoot(
 		s_ShareExcludeFilter,
 		dir,
+		s_FollowSymlinksInShares,
 		found,
 		names,
 		0,
@@ -2956,6 +2957,7 @@ bool CPreferences::RescanRecursiveFolder(const CPath &dir,
 		ShareExclude::ExpandRecursiveRoot(
 			s_ShareExcludeFilter,
 			nested,
+			s_FollowSymlinksInShares,
 			expansion,
 			names,
 			0,

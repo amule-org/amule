@@ -21,6 +21,7 @@
 #include <algorithm>
 
 #include "ShareExclude.h"
+#include "TestLinks.h"
 #include "TestScratchDir.h"
 
 using namespace muleunit;
@@ -247,7 +248,9 @@ TEST(ShareExclude, ExpansionSkipsExcludedSubtree)
 	bool truncated = false;
 	PathList excluded;
 	ShareExclude::ExpandRecursiveRoot(
-		filter, root, out, seen, 100, truncated, [&](const CPath &dir) { excluded.push_back(dir); });
+		filter, root, true, out, seen, 100, truncated, [&](const CPath &dir) {
+			excluded.push_back(dir);
+		});
 
 	ASSERT_TRUE(Contains(out, root));
 	ASSERT_TRUE(Contains(out, music));
@@ -276,11 +279,38 @@ TEST(ShareExclude, ExpansionCapsSeenNames)
 	PathList out;
 	wxArrayString seen;
 	bool truncated = false;
-	ShareExclude::ExpandRecursiveRoot(filter, root, out, seen, 1, truncated);
+	ShareExclude::ExpandRecursiveRoot(filter, root, true, out, seen, 1, truncated);
 
 	ASSERT_EQUALS(3u, static_cast<unsigned>(out.size()));
 	ASSERT_EQUALS(1u, static_cast<unsigned>(seen.GetCount()));
 	ASSERT_TRUE(truncated);
+}
+
+// With links not followed, a linked folder and everything below it stay out.
+TEST(ShareExclude, ExpansionFollowsLinkedFoldersOnlyWhenAsked)
+{
+	const TestScratchDir scratch("amule-share-exclude-links-");
+	const CPath base(scratch.WxPath());
+	const CPath root = MakeDir(base, "share");
+	const CPath outside = MakeDir(base, "outside");
+	MakeDir(outside, "deeper");
+	const CPath link = root.JoinPaths(CPath("dirlink"));
+	ASSERT_TRUE(MakeDirLink(outside.GetRaw(), link.GetRaw()));
+
+	CShareExcludeFilter filter;
+	filter.Compile("", false);
+	wxArrayString seen;
+	bool truncated = false;
+
+	PathList followed;
+	ShareExclude::ExpandRecursiveRoot(filter, root, true, followed, seen, 100, truncated);
+	ASSERT_TRUE(Contains(followed, link));
+	ASSERT_TRUE(Contains(followed, link.JoinPaths(CPath("deeper"))));
+
+	PathList kept;
+	ShareExclude::ExpandRecursiveRoot(filter, root, false, kept, seen, 100, truncated);
+	ASSERT_EQUALS(1u, static_cast<unsigned>(kept.size()));
+	ASSERT_TRUE(Contains(kept, root));
 }
 
 // Office documents are excluded as plain globs inside the default ExcludeSharePatterns, so the

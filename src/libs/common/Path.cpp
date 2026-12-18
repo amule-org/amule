@@ -348,6 +348,29 @@ bool CPath::DirExists() const
 	return wxFileName::DirExists(DoCleanPath(m_filesystem));
 }
 
+bool CPath::IsLink() const
+{
+	const wxString path = DoCleanPath(m_filesystem);
+	if (path.empty()) {
+		return false;
+	}
+#ifdef __WINDOWS__
+	// Only these two tags: OneDrive placeholders and deduplicated files are reparse points too.
+	WIN32_FIND_DATAW data;
+	const HANDLE find = ::FindFirstFileW(path.wc_str(), &data);
+	if (find == INVALID_HANDLE_VALUE) {
+		return false;
+	}
+	::FindClose(find);
+	return (data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 &&
+	       (data.dwReserved0 == IO_REPARSE_TAG_SYMLINK || data.dwReserved0 == IO_REPARSE_TAG_MOUNT_POINT);
+#else
+	const wxCharBuffer raw = path.mb_str(wxConvFile);
+	struct stat st;
+	return raw.data() && ::lstat(raw.data(), &st) == 0 && S_ISLNK(st.st_mode);
+#endif
+}
+
 bool CPath::IsDir(EAccess mode) const
 {
 	wxString path = DoCleanPath(m_filesystem);
