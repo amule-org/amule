@@ -157,7 +157,8 @@ std::string SearchFileTypeToken(const std::string &term);
 std::string SearchFileTypeTokenList();
 
 // EC_OP_GET_UPDATE at EC_DETAIL_INC_UPDATE is the consolidated fetch backing downloads + shared +
-// servers in a single roundtrip. Response shape:
+// servers in a single roundtrip. A connection's first one comes in pages: EC_TAG_UPDATE_MORE
+// marks all but the last, and only the last has the containers. Response shape:
 //  * top-level interleaved EC_TAG_PARTFILE (downloads) and EC_TAG_KNOWNFILE (shared) -- full
 //    identity on first encounter, stat-only deltas on later ticks via the server-side valuemap.
 //  * top-level EC_TAG_FILE_REMOVED markers for both caches (the encoder map is unified

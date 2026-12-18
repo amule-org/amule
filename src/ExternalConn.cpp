@@ -516,6 +516,9 @@ private:
 	// absence, keep working.
 	bool m_partialUpdateActive;
 
+	// The client takes its first GET_UPDATE in pages and has not had the last one yet.
+	bool m_pagingFirstUpdate;
+
 	// Client negotiated `EC_TAG_CAN_PARTIAL_SEARCH`: the multi-search results union may
 	// skip results whose exported fields are unchanged and report removals with explicit
 	// EC_TAG_FILE_REMOVED tombstones. Separate from m_partialUpdateActive on purpose --
@@ -612,6 +615,7 @@ CECServerSocket::CECServerSocket(ECNotifier *notifier)
 , m_lastEcGenSeenShared(0)
 , m_lastEcGenSeenPart(0)
 , m_partialUpdateActive(false)
+, m_pagingFirstUpdate(false)
 , m_partialSearchActive(false)
 , m_multiSearchActive(false)
 , m_searchProgressUnionActive(false)
@@ -1195,6 +1199,8 @@ const CECPacket *CECServerSocket::Authenticate(const CECPacket *request)
 					// absence. Old clients omit this tag and keep the
 					// alive-marker path.
 					m_partialUpdateActive = true;
+					m_pagingFirstUpdate =
+						request->GetTagByName(EC_TAG_CAN_PAGED_UPDATE) != nullptr;
 				}
 				if (request->GetTagByName(EC_TAG_CAN_PARTIAL_SEARCH)) {
 					// Client applies the same rule to search results. Old clients
@@ -2117,10 +2123,15 @@ static CECPacket *Get_EC_Response_ClientHistory()
 	return response;
 }
 
+// New files per reply while a client loads the library. One reply for a big library
+// leaves the heap fragmented for good (#2841).
+static const size_t FIRST_UPDATE_PAGE = 1000;
+
 static CECPacket *Get_EC_Response_GetUpdate(CFileEncoderMap &encoders,
 	CObjTagMap &tagmap,
 	uint64 &io_lastEcGenSeen,
 	bool partial_update_active,
+	bool &io_paging,
 	std::vector<uint32> &io_lastSentFileIds)
 {
 	CECPacket *response = new CECPacket(EC_OP_SHARED_FILES);
@@ -2156,9 +2167,34 @@ static CECPacket *Get_EC_Response_GetUpdate(CFileEncoderMap &encoders,
 		current_file_ids.reserve(encoders.size());
 	}
 
+	// Files the client already has are never held back: they would look removed.
+	const auto isNew = [&io_lastSentFileIds](const CFileEncoderMap::value_type &entry) {
+		return !entry.second->WasSentOnUpdatePath() &&
+		       !std::binary_search(io_lastSentFileIds.begin(), io_lastSentFileIds.end(), entry.first);
+	};
+	// Downloads go first: the GUI opens on them.
+	size_t downloadRoom = FIRST_UPDATE_PAGE;
+	size_t sharedRoom = FIRST_UPDATE_PAGE;
+	if (io_paging) {
+		for (const CFileEncoderMap::value_type &entry : encoders) {
+			if (sharedRoom > 0 && entry.second->IsPartFile_Encoder() && isNew(entry)) {
+				--sharedRoom;
+			}
+		}
+	}
+	bool more = false;
+
 	for (CFileEncoderMap::iterator it = encoders.begin(); it != encoders.end(); ++it) {
 		const CKnownFile *cur_file = it->second->GetFile();
 		const uint32 ecid = cur_file->ECID();
+		if (io_paging && isNew(*it)) {
+			size_t &room = it->second->IsPartFile_Encoder() ? downloadRoom : sharedRoom;
+			if (room == 0) {
+				more = true;
+				continue;
+			}
+			--room;
+		}
 		if (partial_update_active) {
 			current_file_ids.push_back(ecid);
 		}
@@ -2221,6 +2257,13 @@ static CECPacket *Get_EC_Response_GetUpdate(CFileEncoderMap &encoders,
 	}
 
 	io_lastEcGenSeen = ec_snapshot;
+
+	if (more) {
+		// Clients wait for the last page: they name their files by ID, and only once.
+		response->AddTag(CECEmptyTag(EC_TAG_UPDATE_MORE));
+		return response;
+	}
+	io_paging = false;
 
 	// Add clients
 	CECEmptyTag clients(EC_TAG_CLIENT);
@@ -3894,6 +3937,7 @@ CECPacket *CECServerSocket::ProcessRequest2(const CECPacket *request)
 				m_obj_tagmap,
 				m_lastEcGenSeen,
 				m_partialUpdateActive,
+				m_pagingFirstUpdate,
 				m_lastSentFileIds);
 		} else {
 			response = new CECPacket(EC_OP_FAILED);

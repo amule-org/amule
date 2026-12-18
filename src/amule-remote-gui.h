@@ -589,13 +589,15 @@ class CKnownFilesRem : public CRemoteContainer<CKnownFile, uint32, CEC_SharedFil
 	// so ProcessUpdate() forces a single prune-by-absence against that snapshot, then clears
 	// this.
 	bool m_reconnectReconcile = false;
+	// Files in that snapshot so far. It can take several replies (EC_TAG_UPDATE_MORE).
+	std::set<uint32> m_snapshotIds;
 
 	// One-shot for the part-status length mismatch warning: the check sits in a per-file loop
 	// that covers the whole library on every poll, and the condition it reports is
 	// library-wide when it happens at all.
 	bool m_loggedPartStatusMismatch = false;
 
-	// No reply yet on this connection, so the next one is a full snapshot.
+	// The full snapshot that opens this connection is not complete yet.
 	bool m_firstUpdatePending = true;
 
 public:
@@ -958,9 +960,9 @@ public:
 // stopped answering entirely.
 #define EC_REPLY_TIMEOUT_MS 30000
 
-// The exception: a connection's first update carries the whole library, and the daemon
-// builds it before it sends a byte. On a small box with a large share that can take
-// minutes, and a reconnect only makes the daemon start it again.
+// The exception: a connection's first update. A daemon without EC_TAG_UPDATE_MORE builds the
+// whole library into one reply before it sends a byte. On a small box with a large share that
+// can take minutes, and a reconnect only makes the daemon start it again.
 #define EC_FIRST_UPDATE_TIMEOUT_MS 300000
 
 class CamuleRemoteGuiApp : public wxApp, public CamuleGuiBase, public CamuleAppCommon

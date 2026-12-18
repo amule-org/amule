@@ -273,6 +273,12 @@ EC_TAG_CAN_SEARCH_ALL                     0x0029
 EC_TAG_CAN_SEARCH_METADATA                0x0035
 ## Server supports EC_OP_CLIENT_BAN and EC_OP_CLIENT_UNBAN. Advertised unconditionally in AUTH_OK.
 EC_TAG_CAN_CLIENT_BAN                     0x0039
+## Client loads its first EC_OP_GET_UPDATE in pages, see EC_TAG_UPDATE_MORE. Needs
+## EC_TAG_CAN_PARTIAL_UPDATE. Not echoed: a reply without the marker is complete.
+EC_TAG_CAN_PAGED_UPDATE                   0x003A
+## In an EC_OP_GET_UPDATE reply: files are still missing, ask again at once. Clients,
+## servers and friends come with the last page.
+EC_TAG_UPDATE_MORE                        0x003B
 EC_TAG_CAN_AEAD                           0x001B
 EC_TAG_AEAD_CIPHER                        0x001C
 EC_TAG_AEAD_CLIENT_NONCE                  0x001D

@@ -375,6 +375,15 @@ branch of its request dispatcher, which asserts before it can answer
 `EC_OP_FAILED`. Asking an older server takes it down rather than
 receiving a polite refusal.
 
+`EC_TAG_CAN_PAGED_UPDATE` is the exception: the server does not echo it.
+A client that sends it along with `EC_TAG_CAN_PARTIAL_UPDATE` may get its
+first `EC_OP_GET_UPDATE` in several replies. A reply that carries
+`EC_TAG_UPDATE_MORE` is not the last one, and the client should ask again at
+once. Downloads come before shared files, and the client, server and friend
+containers come only with the last reply. Until then, a missing file does
+not mean a removed one. A reply without the marker is complete, which is
+also what an older server sends.
+
 With `EC_TAG_CAN_MULTI_SEARCH`, a search request that names no
 `EC_TAG_SEARCH_ID` (results, progress without the union, stop, more)
 addresses the last search this connection started. A connection that has

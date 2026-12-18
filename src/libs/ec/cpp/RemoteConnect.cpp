@@ -100,6 +100,8 @@ CECLoginPacket::CECLoginPacket(const wxString &client,
 	// unchanged files and mark deletions with EC_TAG_FILE_REMOVED instead of
 	// absence.
 	AddTag(CECEmptyTag(EC_TAG_CAN_PARTIAL_UPDATE));
+	// Client asks again while a GET_UPDATE reply carries EC_TAG_UPDATE_MORE.
+	AddTag(CECEmptyTag(EC_TAG_CAN_PAGED_UPDATE));
 	// Same skip-unchanged / explicit-removal rule on the multi-search results union.
 	// Separate from EC_TAG_CAN_PARTIAL_UPDATE because only a client that implements
 	// it on the *search* container may be sent skipped results.
