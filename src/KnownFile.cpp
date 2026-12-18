@@ -1371,6 +1371,9 @@ void CKnownFile::SetFileCommentRating(const wxString &strNewComment, int8 iNewRa
 {
 	if (m_strComment != strNewComment || m_iRating != iNewRating) {
 		SetLastPublishTimeKadNotes(0);
+		if (IsPartFile()) {
+			static_cast<CPartFile *>(this)->MarkMetDirty();
+		}
 		wxString strCfgPath = "/" + m_abyFileHash.Encode() + "/";
 
 		wxConfigBase *cfg = wxConfigBase::Get();

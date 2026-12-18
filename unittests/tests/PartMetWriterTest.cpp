@@ -153,7 +153,9 @@ TEST(WritePartMet, WritesThenKeepsTheOldOneAsBackup)
 	const uint32 mtime = static_cast<uint32>(CPath::GetModificationTime(Part()));
 
 	CPartMetSaveRequest first = Request(1);
-	ASSERT_EQUALS(CPartMetSaveResult::Saved, WritePartMet(first).status);
+	const CPartMetSaveResult saved = WritePartMet(first);
+	ASSERT_EQUALS(CPartMetSaveResult::Saved, saved.status);
+	ASSERT_EQUALS(mtime, static_cast<uint32>(saved.partDate));
 	std::vector<uint8> met = ReadAll(Met());
 	ASSERT_EQUALS(6u, met.size());
 	ASSERT_EQUALS(1, met[0]);
@@ -649,4 +651,26 @@ TEST(PartMetSaveDue, StatsWaitForTheHeartbeatAndForNoSaveOnItsWay)
 TEST(PartMetSaveDue, NothingIsDueWhenClean)
 {
 	ASSERT_FALSE(PartMetSaveDue(Gen(1, 4), Gen(1, 4), std::nullopt, true));
+}
+
+DECLARE_SIMPLE(PartMetShutdownSaveNeeded);
+
+TEST(PartMetShutdownSaveNeeded, ACleanDownloadIsSkipped)
+{
+	ASSERT_FALSE(PartMetShutdownSaveNeeded(Gen(3, 7), Gen(3, 7), 1000, 1000));
+}
+
+TEST(PartMetShutdownSaveNeeded, AStateOrStatsChangeIsSaved)
+{
+	ASSERT_TRUE(PartMetShutdownSaveNeeded(Gen(4, 7), Gen(3, 7), 1000, 1000));
+	// No heartbeat to wait for: this is the last chance.
+	ASSERT_TRUE(PartMetShutdownSaveNeeded(Gen(3, 8), Gen(3, 7), 1000, 1000));
+}
+
+TEST(PartMetShutdownSaveNeeded, AMovedOrUnknownPartDateIsSaved)
+{
+	ASSERT_TRUE(PartMetShutdownSaveNeeded(Gen(3, 7), Gen(3, 7), 1000, 1001));
+	ASSERT_TRUE(PartMetShutdownSaveNeeded(Gen(3, 7), Gen(3, 7), 1000, -1));
+	ASSERT_TRUE(PartMetShutdownSaveNeeded(Gen(3, 7), Gen(3, 7), -1, 1000));
+	ASSERT_TRUE(PartMetShutdownSaveNeeded(Gen(3, 7), Gen(3, 7), -1, -1));
 }

@@ -93,7 +93,11 @@ CPartMetSaveResult WritePartMet(CPartMetSaveRequest &req)
 		CPath::RemoveFile(req.tmpPath);
 		return { CPartMetSaveResult::Failed, "Incomplete part.met.tmp file" };
 	}
-	return InstallPartMet(req, { BackupPartMet, CPath::ReplaceEntry });
+	CPartMetSaveResult result = InstallPartMet(req, { BackupPartMet, CPath::ReplaceEntry });
+	if (result.status == CPartMetSaveResult::Saved) {
+		result.partDate = modified;
+	}
+	return result;
 }
 
 bool BackupPartMet(const CPath &met, const wxString &appendix)
@@ -143,6 +147,13 @@ bool PartMetSaveDue(const CPartMetGen &current,
 		return !pending || pending->met != current.met;
 	}
 	return current.stats != saved.stats && heartbeatDue && !pending;
+}
+
+bool PartMetShutdownSaveNeeded(
+	const CPartMetGen &current, const CPartMetGen &saved, time_t savedPartDate, time_t partDate)
+{
+	return current.met != saved.met || current.stats != saved.stats || savedPartDate == -1 ||
+	       partDate != savedPartDate;
 }
 
 std::optional<CPartMetGen> CPartMetSaveSlot::Pending()

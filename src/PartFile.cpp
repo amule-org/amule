@@ -361,6 +361,8 @@ CPartFile::CPartFile(const CED2KFileLink *fileLink)
 		if (!LoadHashsetFromFile(fileLink->m_hashset.get(), true)) {
 			AddDebugLogWarningC(
 				logPartFile, "eD2K link contained invalid hashset: " + fileLink->GetLink());
+		} else {
+			MarkMetDirty();
 		}
 	}
 }
@@ -433,6 +435,7 @@ CPartFile::~CPartFile()
 					// drop it so the .met save below records the new clean state.
 					if (IsCorruptedPart(i)) {
 						EraseFirstValue(m_corrupted_list, i);
+						MarkMetDirty();
 					}
 					++verified;
 				} else {
@@ -455,8 +458,15 @@ CPartFile::~CPartFile()
 		}
 
 		m_hpartfile.Close();
-		// Update met file (with current directory entry)
-		SavePartFile();
+		// A clean download keeps its .part.met: rewriting every one made shutdown take minutes
+		// with a large queue on slow storage. Its active time and Kad publish times since the
+		// last save are lost.
+		if (PartMetShutdownSaveNeeded(CurrentMetGen(),
+			    SavedMetGen(),
+			    m_savedPartDate,
+			    CPath::GetModificationTime(m_PartPath))) {
+			SavePartFile();
+		}
 	}
 
 	DeleteContents(m_BufferedData_list);
@@ -530,6 +540,12 @@ uint8 CPartFile::LoadPartFile(
 {
 	bool isnewstyle = false;
 	uint8 version, partmettype = PMT_UNKNOWN;
+	bool repaired = false;
+	// Loaded from the backup or an old format, or repaired, the live .part.met still has to be
+	// rewritten.
+	const auto loadedPartDate = [&]() -> time_t {
+		return (!from_backup && !repaired && partmettype == PMT_DEFAULTOLD) ? m_lastDateChanged : -1;
+	};
 
 	std::map<uint16, Gap_Struct *> gap_map; // Slugfiller
 	transferred = 0;
@@ -638,6 +654,7 @@ uint8 CPartFile::LoadPartFile(
 					m_category = newtag.GetInt();
 					if (m_category > theApp->glob_prefs->GetCatCount() - 1) {
 						m_category = 0;
+						repaired = true;
 					}
 					break;
 				}
@@ -834,6 +851,7 @@ uint8 CPartFile::LoadPartFile(
 				SetFileName(CPath("RecoveredFile.dat"));
 			}
 
+			repaired = true;
 			AddLogLineC(_("Recovered all available file info :D - Trying to use it..."));
 		} else {
 			AddLogErrorC(_("Unable to recover file info :("));
@@ -902,6 +920,7 @@ uint8 CPartFile::LoadPartFile(
 		ClearMetDirty();
 		ClearStatsDirty();
 		m_lastMetSaveTick = ::GetTickCount64();
+		m_savedPartDate = loadedPartDate();
 		return true;
 	} else {
 		m_hashsetneeded = false;
@@ -951,6 +970,7 @@ uint8 CPartFile::LoadPartFile(
 	ClearMetDirty();
 	ClearStatsDirty();
 	m_lastMetSaveTick = ::GetTickCount64();
+	m_savedPartDate = loadedPartDate();
 
 	return true;
 }
@@ -1160,6 +1180,9 @@ bool CPartFile::HandleMetSaveResult(const CPartMetGen &gen, const CPartMetSaveRe
 {
 	switch (result.status) {
 	case CPartMetSaveResult::Saved:
+		if (gen.met >= m_metSavedGen.load()) {
+			m_savedPartDate = result.partDate;
+		}
 		// Clears only what this save carried: a change made after it was serialised stays
 		// dirty. Raised, never lowered, as an older save can be reaped after a newer inline one.
 		RaiseTo(m_metSavedGen, gen.met);
@@ -1406,6 +1429,7 @@ void CPartFile::PartFileHashFinished(CKnownFile *result)
 				for (size_t i = 0; i < result->GetHashCount(); ++i) {
 					m_hashlist.push_back(result->GetPartHash(static_cast<uint16>(i)));
 				}
+				MarkMetDirty();
 				m_hashsetneeded = false;
 			} else {
 				AddLogWarningC(
@@ -2937,6 +2961,7 @@ void CPartFile::HashsetRequested()
 void CPartFile::HashsetReceived()
 {
 	m_hashsetRequestedAt = 0;
+	MarkMetDirty();
 	if (m_completionAwaitsHashset) {
 		m_completionAwaitsHashset = false;
 		if (m_gaplist.IsComplete()) {
@@ -4228,6 +4253,7 @@ void CPartFile::OnAsyncHashComplete(uint16 partNumber, bool ok, bool fromAICHRec
 			// launch would still flag it for recovery.
 			if (IsCorruptedPart(partNumber)) {
 				EraseFirstValue(m_corrupted_list, partNumber);
+				MarkMetDirty();
 				stateChanged = true;
 			}
 
@@ -4248,6 +4274,7 @@ void CPartFile::OnAsyncHashComplete(uint16 partNumber, bool ok, bool fromAICHRec
 			RemoveBlockFromList(PARTSIZE * partNumber, (PARTSIZE * partNumber + partRange));
 			m_CorruptionBlackBox->VerifiedData(true, partNumber, 0, partRange);
 			EraseFirstValue(m_corrupted_list, partNumber);
+			MarkMetDirty();
 
 			AddLogLineC(CFormat(_("ICH: Recovered corrupted part %i for %s -> Saved bytes: %s")) %
 				    partNumber % GetFileName() % CastItoXBytes(uMissingInPart));
@@ -4661,6 +4688,7 @@ void CPartFile::AICHRecoveryDataAvailable(uint16 nPart)
 	// We did the best we could. If it's still incomplete, then no need to keep
 	// bashing it with ICH. So remove it from the list of corrupted parts.
 	EraseFirstValue(m_corrupted_list, nPart);
+	MarkMetDirty();
 	// Update met file
 	SavePartFile();
 
@@ -5074,9 +5102,11 @@ void CPartFile::RemoveCategory(uint8 cat)
 	if (m_category == cat) {
 		// Reset the category
 		m_category = 0;
+		MarkMetDirty();
 	} else if (m_category > cat) {
 		// Set to the new position of the original category
 		m_category--;
+		MarkMetDirty();
 	}
 }
 
