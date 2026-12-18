@@ -10686,7 +10686,7 @@ CHttpServer::Response CApiDispatcher::HandleCategoryDelete(
 
 	// amuled renumbers every download's category on delete (files at the deleted index
 	// reset to 0, files above it shift down by one), but it mutates m_category directly
-	// in CPartFile::RemoveCategory without flagging the partfile dirty, so the change is
+	// in CPartFile::RemoveCategory without calling MarkECChanged(), so the change is
 	// never echoed back over the incremental EC feed (EC_DETAIL_INC_UPDATE) that
 	// RefresherTick consumes. Mirror the renumber into our cached snapshot ourselves --
 	// exactly as amulegui does in CDownQueueRem::ResetCatParts -- otherwise downloads
