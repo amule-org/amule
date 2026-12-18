@@ -555,7 +555,7 @@ Curl examples use `$HOST` for `127.0.0.1:4713` and `$TOKEN` for a previously-iss
 { "status": "ok", "ec_connected": true, "snapshot_ready": true }
 ```
 
-**Liveness, not readiness.** The status is `200` whenever the HTTP server is answering, so a container, systemd or load-balancer probe never restarts a healthy process just because `amuled` went away. Readiness is in the body instead: `ec_connected` is the live EC link and `snapshot_ready` is whether the first refresher tick has landed. A caller that wants readiness keys on those two fields; a caller that wants liveness keys on the status code.
+**Liveness, not readiness.** The status is `200` whenever the HTTP server is answering, so a container, systemd or load-balancer probe never restarts a healthy process just because `amuled` went away. Readiness is in the body instead: `ec_connected` is whether the last refresh from amuled succeeded and `snapshot_ready` is whether the first refresher tick has landed. A caller that wants readiness keys on those two fields; a caller that wants liveness keys on the status code.
 
 The handler touches no EC. amuleapi serialises EC through one worker, so a probe that waited on the daemon could block behind an unrelated slow mutation and time out, reporting the service as down when it is merely busy.
 
@@ -685,7 +685,7 @@ curl -s -H "Authorization: Bearer $TOKEN" http://$HOST/api/v1/status
 
 `search_metadata_supported` does the same for `EC_TAG_CAN_SEARCH_METADATA`: whether the daemon applies the media filters of `POST /search` (`min_bitrate_kilobits_per_second`, `min_duration_seconds`, `codec`, `title`, `album`, `artist`). A client reads it to disable those fields instead of waiting for `503 ec_unsupported`. Like `search_all_supported`, it is additive and read from the EC handshake, and it is `false` while the daemon is unreachable.
 
-`ec_connected` is `false` while amuleapi can't reach the underlying amuled. Most other endpoints return `503 ec_unavailable` in that state.
+`ec_connected` is `false` while amuleapi can't reach the underlying amuled, or when its last refresh failed. In that state, an endpoint that needs its own EC round-trip can return `503 ec_unavailable`. The lists that amuleapi refreshes by itself, such as `/downloads`, `/shared`, `/clients` and `/servers`, keep the rows they had.
 
 `ed2k.connected_since_at` / `kad.connected_since_at` are unix timestamps of the most recent connect, `0` while not connected — gate on `ed2k.state` / `kad.state` rather than trust a `0` timestamp alone.
 

@@ -1280,58 +1280,6 @@ TEST(State, BrowseRidesSearchMachinery)
 	ASSERT_EQUALS(std::string("SomePeerNick"), s.SearchQuery(17));
 }
 
-TEST(State, ResetListsLeavesLogsAlone)
-{
-	// Logs survive an EC reconnect on purpose -- the operator can see "EC disconnected at
-	// HH:MM" alongside earlier traffic. ResetLists must not nuke either log buffer.
-	CState s;
-	s.AppendAmuleLog({ "persistent line" });
-	s.WriteServerInfo({ "persistent server info" });
-	s.ResetLists();
-	ASSERT_EQUALS(static_cast<size_t>(1), s.AmuleLog().size());
-	ASSERT_EQUALS(std::string("persistent server info"), s.ServerInfo().text);
-}
-
-TEST(State, ResetListsClearsAll)
-{
-	CState s;
-	s.MutateDownloads([](FileMap &cache) {
-		FileSnapshot d;
-		d.ecid = 1;
-		d.name = "a";
-		d.is_downloading = true;
-		cache.emplace(1, d);
-	});
-	s.MutateClients([](std::map<std::uint32_t, ClientSnapshot> &cache) {
-		ClientSnapshot c;
-		c.ecid = 1;
-		c.client_name = "b";
-		cache.emplace(1, c);
-	});
-	s.MutateShared([](FileMap &cache) {
-		// Same ECID; sets is_shared on the existing entry rather than
-		// creating a new map slot, matching the unified-map model.
-		auto it = cache.find(1);
-		if (it == cache.end()) {
-			FileSnapshot x;
-			x.ecid = 1;
-			x.name = "c";
-			x.is_shared = true;
-			cache.emplace(1, x);
-		} else {
-			it->second.is_shared = true;
-		}
-	});
-	ASSERT_EQUALS(static_cast<size_t>(1), Downloads(s).size());
-	ASSERT_EQUALS(static_cast<size_t>(1), s.Clients().size());
-	ASSERT_EQUALS(static_cast<size_t>(1), Shared(s).size());
-
-	s.ResetLists();
-	ASSERT_EQUALS(static_cast<size_t>(0), Downloads(s).size());
-	ASSERT_EQUALS(static_cast<size_t>(0), s.Clients().size());
-	ASSERT_EQUALS(static_cast<size_t>(0), Shared(s).size());
-}
-
 // The callback accessors run caller code while holding m_mu, which is not recursive. These pin the
 // two halves of that contract that can be checked without deadlocking the test: a nested call on a
 // DIFFERENT instance is a different mutex and must stay legal, and the guard must unwind so a
@@ -1604,51 +1552,6 @@ TEST(State, MutatingSharedAdvancesTheRevision)
 	ASSERT_TRUE(state.SnapshotRevision() != before);
 }
 
-// The failure path specifically. A tick that dies partway still calls ResetLists on the way back,
-// and that wipe is as much a body change as any mutation -- it is where the key used to freeze
-// while the bodies moved, so a whole EC outage was served 304 against the pre-failure validator.
-TEST(State, ResetListsAdvancesTheRevision)
-{
-	CState state;
-	state.MutateDownloads([](FileMap &files) {
-		FileSnapshot f;
-		f.ecid = 2;
-		f.hash = "2222222222222222222222222222bbbb";
-		files.emplace(f.ecid, f);
-	});
-	const std::uint64_t before = state.SnapshotRevision();
-	state.ResetLists();
-	ASSERT_TRUE(state.SnapshotRevision() != before);
-}
-
-// MarkTickSuccess stamps the timestamp; it deliberately does NOT advance the revision, because
-// RefresherTick owns that and the background loop calls both. Pinned so a future edit does not
-// quietly double-count.
-//
-// ResetLists fires when the PREVIOUS tick returned null against a socket that is still up -- an
-// actual dropped connection shuts amuleapi down instead. The daemon's search registry is therefore
-// alive, along with its record of what it has already sent us, and the multi-search union has no
-// resync opcode. Wiping our side would leave every search permanently short by whatever it held
-// when one tick happened to fail.
-TEST(State, ResetListsKeepsSearchSlots)
-{
-	CState state;
-	state.MarkSearchStarted(42, "global", "ubuntu");
-	state.MutateAllSearches([](std::map<std::uint32_t, SearchSlot> &slots,
-					std::map<std::uint32_t, std::uint32_t> &owner) {
-		SearchResult r;
-		r.name = "ubuntu.iso";
-		slots[42].raw[70] = r;
-		slots[42].results[70] = r;
-		owner[70] = 42;
-	});
-
-	state.ResetLists();
-
-	ASSERT_TRUE(!state.AttachedSearchIds().empty());
-	ASSERT_EQUALS(static_cast<size_t>(1), state.Search(42).size());
-}
-
 // A restarted search must not show the previous one's hits through the gaps in a diffed tag.
 // `results` alone is not enough: `raw` is what the union merges into, and RebuildFoldedResults
 // would put any survivor straight back.
@@ -1836,6 +1739,9 @@ TEST(State, ClearingTheResyncFlagStopsItBeingRequestedAgain)
 	ASSERT_TRUE(state.SearchesNeedingResync().empty());
 }
 
+// MarkTickSuccess stamps the timestamp; it deliberately does NOT advance the revision, because
+// RefresherTick owns that and the background loop calls both. Pinned so a future edit does not
+// quietly double-count.
 TEST(State, MarkTickSuccessDoesNotAdvanceTheRevision)
 {
 	CState state;

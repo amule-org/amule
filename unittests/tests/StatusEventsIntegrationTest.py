@@ -131,7 +131,7 @@ def run(binary):
                     print('PASS: failed first load stays unavailable; first complete snapshot reaches SSE')
 
                     # Hold each failure for multiple ticks: one false event, no collection
-                    # removals from ResetLists, then one true event on recovery.
+                    # removals, then one true event on recovery.
                     for opcode in ('EC_OP_STAT_REQ', 'EC_OP_GET_UPDATE', 'EC_OP_GET_PREFERENCES'):
                         cursor = len(stream.seen)
                         core.fail_opcode = C[opcode]
