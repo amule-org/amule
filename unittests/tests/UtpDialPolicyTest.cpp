@@ -353,6 +353,80 @@ TEST(UtpDialPolicy, HelloAttachmentDropsAFoundDialStillInItsHandshake)
 	ASSERT_FALSE(withoutPeerHash.socketSwap);
 }
 
+// QUIC never sets the incoming-syn winner (its only writer is the uTP libutp callback), so a
+// crossed QUIC dial has no SYN arbitration and resolves here, with incomingSynWinnerMatches=false.
+// foundInbound=true: the accepted peer stream was found first and our own dial's hello arrives
+// second; false: the mirror. The hash order, not the timing, says which stream is kept.
+// Every row also runs the peer's mirror call (hashes swapped, foundInbound flipped): with unequal
+// hashes both ends must keep the same dial, as Cross() in this file pins for uTP.
+TEST(UtpDialPolicy, HelloAttachmentWithoutASynWinnerKeepsByHashOrder)
+{
+	const uint8_t lowHash[16] = { 0 };
+	const uint8_t highHash[16] = { 1 };
+	// Which dial this side keeps: its own, or the peer's. One end's own dial is the other end's
+	// peer dial, so both ends keep the same physical dial exactly when the two answers differ.
+	const auto keepsOwnDial = [](const SUtpHelloAttachmentDecision &decision, bool foundInbound) {
+		return decision.keepFound ? !foundInbound : foundInbound;
+	};
+
+	// Our own dial found, still connected, and our hash above the peer's: the dial loses.
+	const SUtpHelloAttachmentDecision dialLoses =
+		DecideUtpHelloAttachment(false, false, true, true, highHash, lowHash);
+	ASSERT_FALSE(dialLoses.keepFound);
+	ASSERT_TRUE(dialLoses.socketSwap);
+	{
+		const SUtpHelloAttachmentDecision peer =
+			DecideUtpHelloAttachment(false, true, true, true, lowHash, highHash);
+		ASSERT_TRUE(keepsOwnDial(dialLoses, false) != keepsOwnDial(peer, true));
+	}
+
+	// The accepted peer stream found, still connected, and our hash below the peer's: it loses.
+	const SUtpHelloAttachmentDecision acceptedLoses =
+		DecideUtpHelloAttachment(false, true, true, true, lowHash, highHash);
+	ASSERT_FALSE(acceptedLoses.keepFound);
+	ASSERT_TRUE(acceptedLoses.socketSwap);
+	{
+		const SUtpHelloAttachmentDecision peer =
+			DecideUtpHelloAttachment(false, false, true, true, highHash, lowHash);
+		ASSERT_TRUE(keepsOwnDial(acceptedLoses, true) != keepsOwnDial(peer, false));
+	}
+
+	// The accepted peer stream found, and our hash above the peer's: it is kept.
+	const SUtpHelloAttachmentDecision acceptedKept =
+		DecideUtpHelloAttachment(false, true, true, true, highHash, lowHash);
+	ASSERT_TRUE(acceptedKept.keepFound);
+	ASSERT_FALSE(acceptedKept.socketSwap);
+	{
+		const SUtpHelloAttachmentDecision peer =
+			DecideUtpHelloAttachment(false, false, true, true, lowHash, highHash);
+		ASSERT_TRUE(keepsOwnDial(acceptedKept, true) != keepsOwnDial(peer, false));
+	}
+
+	// Equal hashes: the order cannot break the tie, so the found stream is kept when it is the
+	// dial and swapped when it is the accepted stream. The two ends do NOT agree there: each
+	// keeps its own dial, so the ends carry different streams. Only a cloned hash or a self-dial
+	// reaches it.
+	const SUtpHelloAttachmentDecision tiedDial =
+		DecideUtpHelloAttachment(false, false, true, true, lowHash, lowHash);
+	ASSERT_TRUE(tiedDial.keepFound);
+	ASSERT_FALSE(tiedDial.socketSwap);
+	{
+		const SUtpHelloAttachmentDecision peer =
+			DecideUtpHelloAttachment(false, true, true, true, lowHash, lowHash);
+		ASSERT_FALSE(keepsOwnDial(tiedDial, false) != keepsOwnDial(peer, true));
+	}
+
+	const SUtpHelloAttachmentDecision tiedAccepted =
+		DecideUtpHelloAttachment(false, true, true, true, lowHash, lowHash);
+	ASSERT_FALSE(tiedAccepted.keepFound);
+	ASSERT_TRUE(tiedAccepted.socketSwap);
+	{
+		const SUtpHelloAttachmentDecision peer =
+			DecideUtpHelloAttachment(false, false, true, true, lowHash, lowHash);
+		ASSERT_FALSE(keepsOwnDial(tiedAccepted, true) != keepsOwnDial(peer, false));
+	}
+}
+
 TEST(UtpDialPolicy, HelloAttachmentSwapsToVerifiedWinnerAndRecoversFileRequest)
 {
 	const uint8_t localHash[16] = { 0 };
