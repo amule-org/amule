@@ -446,9 +446,11 @@ TEST(EventDiff, StatusOnlyFailurePreservesCollectionBaselines)
 	LastSeenState prev;
 	EmitDiffsAndUpdate(bus, prev, state);
 
-	// A failed retry may clear lists or apply some changes before a later EC operation fails.
-	// Those partial collection changes must not advance the subscriber's baseline.
-	state.ResetLists();
+	// A failed tick may apply some changes before a later EC operation fails. Those partial
+	// collection changes must not advance the subscriber's baseline.
+	state.MutateDownloads([](FileMap &files) { files.erase(files.find(1)); });
+	state.MutateClients([](std::map<std::uint32_t, ClientSnapshot> &clients) { clients.clear(); });
+	state.MutateServers([](std::map<std::uint32_t, ServerSnapshot> &servers) { servers.clear(); });
 	state.MutateFriends([](std::map<std::uint32_t, FriendSnapshot> &friends) {
 		friends.at(4).name = "partially refreshed friend";
 	});
@@ -494,7 +496,7 @@ TEST(EventDiff, StatusOnlyChangesAndRecoveryKeepIndependentBaselines)
 	CEventBus bus;
 	LastSeenState prev;
 	EmitDiffsAndUpdate(bus, prev, state);
-	state.ResetLists();
+	state.MutateServers([](std::map<std::uint32_t, ServerSnapshot> &servers) { servers.clear(); });
 	state.MarkTickFailure();
 	EmitStatusDiffAndUpdate(bus, prev, state.Dashboard());
 	const auto failed_cursor = bus.NewestId();

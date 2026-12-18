@@ -941,33 +941,6 @@ void CState::MutateClientsWithFiles(
 	fn(m_clients, m_files);
 }
 
-void CState::ResetLists()
-{
-	std::unique_lock<std::shared_timed_mutex> lock(m_mu);
-	// A wholesale wipe on a failed tick is as much a body change as any mutation,
-	// and it runs on the failure path -- exactly where the key used to freeze.
-	++m_snapshot_rev;
-	m_files.clear();
-	m_clients.clear();
-	m_servers.clear();
-	m_categories.clear();
-	// Search slots and the ECID->search_id index that mirrors them are deliberately NOT
-	// cleared. This runs when a tick failed against a socket that is still up -- an actual
-	// dropped connection sets g_shutdownRequested via HandleEcConnectionLost() and this loop
-	// exits instead -- so the daemon's per-connection search registry is very much alive, along
-	// with its record of which results it has already sent us. Wiping our side would not resync
-	// anything: results the daemon considers delivered are elided from then on, so every search
-	// would come back permanently short. The collections above are safe to wipe precisely
-	// because their EC_DETAIL_UPDATE streams resend in full; this one does not.
-	//
-	// The credit store is kept for the same reason -- refetching the whole thing after one null
-	// tick is the cost that endpoint exists to avoid, and it cannot go stale across a daemon
-	// restart, since amuleapi shuts down the moment the socket drops.
-	//
-	// Logs + stats_tree + graphs survive EC reconnects on purpose: the operator can see "EC
-	// disconnected at HH:MM" alongside earlier graph traffic.
-}
-
 void CState::BumpSnapshotRevision()
 {
 	std::unique_lock<std::shared_timed_mutex> lock(m_mu);

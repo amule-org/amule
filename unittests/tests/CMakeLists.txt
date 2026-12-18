@@ -4690,6 +4690,11 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND BUILD_AMULEAPI AND Python3_Int
 		COMMAND ${Python3_EXECUTABLE} -u ${CMAKE_CURRENT_SOURCE_DIR}/MetricsIntegrationTest.py
 			$<TARGET_FILE:amuled> $<TARGET_FILE:amuleapi>)
 	set_tests_properties (MetricsIntegrationTest PROPERTIES LABELS "integration")
+	# A refresh that fails behind a paused daemon must not empty the cached lists.
+	add_test (NAME RefreshBacklogIntegrationTest
+		COMMAND ${Python3_EXECUTABLE} -u ${CMAKE_CURRENT_SOURCE_DIR}/RefreshBacklogIntegrationTest.py
+			$<TARGET_FILE:amuled> $<TARGET_FILE:amuleapi>)
+	set_tests_properties (RefreshBacklogIntegrationTest PROPERTIES LABELS "integration")
 endif ()
 
 # Selection identities remain valid values when the underlying download is removed.

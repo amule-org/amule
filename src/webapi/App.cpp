@@ -623,10 +623,6 @@ void CamuleapiApp::TextShell(const wxString & /*prompt*/)
 	// run on this thread but go through `SendRecvSerialized` so HTTP-thread mutations can also
 	// call it under m_ec_mtx.
 	//
-	// `was_failed` tracks the success/failure edge so list caches are wiped on the rising edge:
-	// the server's CValueMap was reset across the disconnect, and clearing first stops stale
-	// entries lingering in the INC-delta path.
-	bool was_failed = false;
 	// Target 1 s wall-clock between tick starts. Measure the tick, sleep the remainder; warn if
 	// one overruns the 3 s budget, which typically signals an EC stall. A fixed `tick + 4 x 250
 	// ms sleep` drifts under mutex contention.
@@ -653,15 +649,11 @@ void CamuleapiApp::TextShell(const wxString & /*prompt*/)
 	unsigned trim_countdown = 0;
 	while (!g_shutdownRequested.load(std::memory_order_acquire)) {
 		const auto cycle_start = std::chrono::steady_clock::now();
-		if (was_failed) {
-			m_state.ResetLists();
-		}
 		webapi::MetricsSnapshot metrics;
 		auto *candidate = m_apiConfig.MetricsCfg().IsActive() ? &metrics : nullptr;
 		const bool ok = webapi::RefresherTick(*this, m_state, candidate);
 		if (ok) {
 			m_state.MarkTickSuccess(candidate);
-			was_failed = false;
 			ec_consecutive_failures = 0;
 			ec_warn_logged = false;
 			// Collection diffs are published here, not inside RefresherTick, so
@@ -686,9 +678,10 @@ void CamuleapiApp::TextShell(const wxString & /*prompt*/)
 				}
 			}
 		} else {
+			// The cached lists stay: the connection is still up (a lost one ends this
+			// loop), and the daemon does not resend an unchanged file on it.
 			m_state.MarkTickFailure();
 			webapi::EmitStatusForEventBus(*this, m_state);
-			was_failed = true;
 			++ec_consecutive_failures;
 			if (!ec_warn_logged && ec_consecutive_failures >= kEcFailWarnAfter) {
 				webapi::CLogDiagnostic(LogLevel::Warning)

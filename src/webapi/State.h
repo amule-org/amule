@@ -1840,7 +1840,7 @@ public:
 	 * The store only grows between fetches: a peer met here is added and never removed,
 	 * because a record leaving the daemon's own store means expiry, which it applies at
 	 * its startup and we pick up on the next fetch. Growth is one row per distinct peer
-	 * met, bounded by real traffic and reset with everything else by ResetLists().
+	 * met, bounded by real traffic.
 	 */
 	void ReconcileKnownClients();
 	//! Read the store under the shared lock. The callback must not call back
@@ -1962,11 +1962,6 @@ public:
 	// the index in step.
 	void MutateAllSearches(const std::function<void(std::map<std::uint32_t, SearchSlot> &,
 			std::map<std::uint32_t, std::uint32_t> &)> &fn);
-
-	// Wholesale reset paths. Called by the refresher after a MarkTickFailure ->
-	// MarkTickSuccess transition: the server's CValueMap was reset on reconnect, so stale
-	// entries that vanished during the disconnect would live forever.
-	void ResetLists();
 
 	// Refresher-side write paths.
 	void WriteStatus(StatusSnapshot s);
