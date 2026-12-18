@@ -23,6 +23,7 @@
 //
 
 #include "ClientTCPSocket.h"
+#include "HelloTieBreak.h" // Needed for the tie-break loser grace
 
 #include <algorithm>
 

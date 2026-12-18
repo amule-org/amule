@@ -58,7 +58,7 @@
 #include "Logger.h"
 #include "GuiEvents.h" // Needed for Notify_*
 #include "Packet.h"
-#include "UtpDialPolicy.h" // Needed for simultaneous uTP tie-breaking
+#include "HelloTieBreak.h" // Needed for the transport-neutral hello tie-break
 
 #include <common/Format.h>
 
