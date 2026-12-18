@@ -69,7 +69,8 @@ namespace webapi
 // EC worker already imposes; the State lock is always taken inside this one.
 std::mutex g_search_stream_mtx;
 
-// The same for GET_UPDATE: ticks also run on HTTP threads, and the clients on the last page
+// The same for GET_UPDATE, as ticks also run on HTTP threads: the daemon sends a change only once,
+// so an older reply applied last would stay. The clients on the last page of a first update also
 // need the files of every page before it.
 std::mutex g_update_stream_mtx;
 
