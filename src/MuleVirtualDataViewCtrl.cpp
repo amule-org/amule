@@ -172,6 +172,12 @@ CMuleVirtualDataViewCtrl::~CMuleVirtualDataViewCtrl()
 void CMuleVirtualDataViewCtrl::AssociateVirtualModel()
 {
 	AssociateModel(m_virtualModel);
+#if defined(__WXGTK__) && wxCHECK_VERSION(3, 4, 0)
+	// wxGTK 3.4.0 skips virtual row insertions until its native root is
+	// initialized. Reset the empty model once to create that root. Subsequent
+	// row updates remain incremental, including for large download lists.
+	m_virtualModel->Reset(0);
+#endif
 }
 
 long CMuleVirtualDataViewCtrl::RowOfData(wxUIntPtr data) const
