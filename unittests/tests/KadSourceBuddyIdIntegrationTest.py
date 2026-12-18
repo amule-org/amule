@@ -103,10 +103,15 @@ class FakeNode(threading.Thread):
         self.lookups = []
         self.callbacks = []
         self.source_searches = 0
+        self.greeted = False
         self.running = True
 
     def send(self, peer, opcode, body=b''):
         self.sock.sendto(bytes([0xE4, opcode]) + body, peer)
+
+    def send_hello(self, peer, opcode):
+        self.send(peer, opcode,
+                  kad2_hello(peer_id=NODE_ID, tcp_port=SOURCE_PORT, version=NODE_VERSION))
 
     def send_records(self, peer, target, records):
         """Answer a source search at target with one SOURCE_ID entry per tag list."""
@@ -124,6 +129,11 @@ class FakeNode(threading.Thread):
                 return
             packet = unpack_kad_packet(packet)
             if packet[:1] == b'\xe4':
+                if not self.greeted:
+                    # Otherwise the daemon checks us a minute after Kad starts, and a lookup that
+                    # starts before our answer finds no contact to ask.
+                    self.send_hello(peer, KADEMLIA2_HELLO_REQ)
+                    self.greeted = True
                 self.handle(packet[1], packet[2:], peer)
 
     def handle(self, opcode, body, peer):
@@ -131,8 +141,7 @@ class FakeNode(threading.Thread):
             self.send(peer, KADEMLIA2_BOOTSTRAP_RES,
                       NODE_ID + struct.pack('<HBH', SOURCE_PORT, NODE_VERSION, 0))
         elif opcode == KADEMLIA2_HELLO_REQ:
-            self.send(peer, KADEMLIA2_HELLO_RES,
-                      kad2_hello(peer_id=NODE_ID, tcp_port=SOURCE_PORT, version=NODE_VERSION))
+            self.send_hello(peer, KADEMLIA2_HELLO_RES)
         elif opcode == KADEMLIA2_PING:
             self.send(peer, KADEMLIA2_PONG)
         elif opcode == KADEMLIA2_REQ:
