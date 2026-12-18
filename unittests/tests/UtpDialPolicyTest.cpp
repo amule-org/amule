@@ -24,6 +24,7 @@
 
 #include <muleunit/test.h>
 #include "UtpDialPolicy.h"
+#include "HelloTieBreak.h"
 
 #include <array>
 #include <optional>

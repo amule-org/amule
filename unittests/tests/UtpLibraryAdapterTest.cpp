@@ -29,6 +29,7 @@
 #include <UtpStream.h>
 #include <UtpLibraryAdapter.h>
 #include "UtpDialPolicy.h"
+#include "HelloTieBreak.h"
 #include <libs/common/Format.h>
 
 #include <libutp/utp.h>
