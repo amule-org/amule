@@ -34,6 +34,7 @@
 #include "Packet.h"          // Needed for CPacket
 #include "amule.h"           // Needed for theApp
 #include "GetTickCount.h"    // Needed for TheTime
+#include "GuiEvents.h"       // Needed for CoreNotify_*
 #include "Logger.h"
 #include "OtherFunctions.h" // Needed for IsUploadCompressible
 #include "MD4Hash.h"
@@ -928,7 +929,9 @@ bool CUploadDiskIOThread::CommitRead(ReadRequest_Struct &req, ReadResult result)
 	client->SetUploadFileID(srcfile);
 
 	uint64 togo = req.uEndOffset - req.uStartOffset;
-	srcfile->statistic.AddTransferred(togo);
+	// Not counted here: the shared files list sorts by these values on the main thread, and a
+	// value that changes mid-sort makes std::sort read outside the list.
+	CoreNotify_KnownFile_Transferred(srcfile->GetFileHash(), togo);
 	PushDoneBlock(client->m_DoneBlocks_list, currentblock);
 	client->m_BlockRequests_queue.pop_front();
 	const Requested_Block_Struct *next =

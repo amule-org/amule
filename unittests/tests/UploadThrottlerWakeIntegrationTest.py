@@ -9,6 +9,9 @@ and backs its sleep off towards 1 s, while the small buffer drains in a few mill
 socket wakes the throttler once it can take data again, the peer then waits for the rest of that
 sleep: without the wake, a 6 s window had 5-6 pauses of 450-850 ms between data packets; with it,
 none longer than 50 ms.
+
+The disk thread reads the blocks and the main thread counts them, so the file's statistics must
+hold every block the peer received, once.
 Example: python3 UploadThrottlerWakeIntegrationTest.py build/src/amuled
 """
 import argparse
@@ -21,7 +24,7 @@ import tempfile
 import threading
 import time
 
-from AllSearchIntegrationTest import free_ports, retry_port_collisions, running_daemon
+from AllSearchIntegrationTest import C, free_ports, retry_port_collisions, running_daemon
 from DaemonConfig import write_amule_conf
 from ShareWatcherMoveIntegrationTest import wait_shared
 from UploadRefillIntegrationTest import BLOCK, packet, send
@@ -37,6 +40,18 @@ PACE = 16e6          # bytes per second the peer reads
 RECEIVE_BUFFER = 16384
 PAUSE_MS = 250       # longer than any pause with the wake, shorter than those without it
 ALLOWED_PAUSES = 1   # one for a scheduling hiccup on a busy machine
+MAX_PENDING = 24 * BLOCK
+
+
+def upload_stats(ec, file_hash):
+    """Bytes uploaded this session and the last-upload time of a shared file."""
+    _, tags = ec.call_list(C['EC_OP_GET_SHARED_FILES'])
+    for _, _, children in tags:
+        fields = {name: value for name, value, _ in children}
+        if fields.get(C['EC_TAG_PARTFILE_HASH']) == file_hash:
+            return [int.from_bytes(fields[C[name]], 'big')
+                    for name in ('EC_TAG_KNOWNFILE_XFERRED', 'EC_TAG_KNOWNFILE_LAST_UPLOAD')]
+    raise AssertionError('the uploaded file is not shared')
 
 
 def run(binary, warmup, seconds):
@@ -53,7 +68,9 @@ def run(binary, warmup, seconds):
         stop = threading.Event()
         started = threading.Event()
         arrivals = []
+        sizes = []
         errors = []
+        test_start = int(time.time())
         with running_daemon(binary, root, (ec_port, peer_port)) as (proc, ec):
             file_hash = wait_shared(proc, ec, ['wake.bin'], 60)['wake.bin']
             sock = socket.socket()
@@ -78,7 +95,7 @@ def run(binary, warmup, seconds):
 
                     def request():
                         nonlocal next_block, pending
-                        while pending <= 21 * BLOCK:
+                        while pending <= MAX_PENDING - 3 * BLOCK:
                             starts = [(next_block + i) % blocks * BLOCK for i in range(3)]
                             next_block = (next_block + 3) % blocks
                             send(sock, OP_REQUESTPARTS,
@@ -98,6 +115,7 @@ def run(binary, warmup, seconds):
                         start, end = struct.unpack_from('<II', data, 16)
                         assert data[24:] == content[start:end], 'upload payload differs'
                         arrivals.append(time.monotonic())
+                        sizes.append(end - start)
                         received += end - start
                         pending -= end - start
                         request()
@@ -121,6 +139,11 @@ def run(binary, warmup, seconds):
                 assert len(pauses) <= ALLOWED_PAUSES, (
                     f'upload stalled while the throttler slept: pauses of {pauses} ms in {seconds:g} s '
                     f'({len(window)} packets)')
+                received = sum(sizes)
+                counted, last_upload = upload_stats(ec, file_hash)
+                assert received <= counted <= sum(sizes) + MAX_PENDING, (
+                    f'{counted} bytes counted, {received} received')
+                assert test_start <= last_upload <= time.time(), last_upload
                 print(f'OK: {len(window)} packets in {seconds:g} s, largest pause {max(gaps)} ms, over {PAUSE_MS} ms: {pauses}')
             finally:
                 stop.set()

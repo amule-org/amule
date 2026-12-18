@@ -87,6 +87,7 @@ class CFileStatistic
 
 public:
 	CFileStatistic(CKnownFile *parent);
+	// Main thread only: the shared files list sorts by these values there.
 	void AddRequest();
 	void AddAccepted();
 	void AddTransferred(uint64 bytes);
@@ -256,8 +257,7 @@ public:
 	 *
 	 * The counter is a single process-wide atomic, so every Mark...() call yields a unique,
 	 * strictly ascending gen across all files and threads. Per-file `m_ecGen` reads and writes
-	 * are atomic for the upload-disk-IO / hashing-thread call sites that flow through
-	 * `CFileStatistic::Add{Request,Accepted,Transferred}()`.
+	 * are atomic because worker threads mark files too.
 	 *
 	 * See ExternalConn / `Get_EC_Response_GetUpdate` for the consumer side of this contract,
 	 * and #713 for context.

@@ -938,6 +938,14 @@ void KnownFile_Comment_Set(CKnownFile *file, wxString comment, int8 rating)
 	SharedFilesUpdateItem(file, true);
 }
 
+void KnownFile_Transferred(CMD4Hash hash, uint64 bytes)
+{
+	// By hash: the file may be unshared or deleted before this runs.
+	if (CKnownFile *file = theApp->sharedfiles->GetFileByID(hash)) {
+		file->statistic.AddTransferred(bytes);
+	}
+}
+
 void Download_Set_Cat_Prio(uint8 cat, uint8 newprio)
 {
 	theApp->downloadqueue->SetCatPrio(cat, newprio);
