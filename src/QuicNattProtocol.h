@@ -71,15 +71,18 @@ inline std::array<uint8_t, EAQC_FRAME_SIZE> EncodeEaqcFrame(uint8_t options,
 	return frame;
 }
 
-inline std::array<uint8_t, EAQC_FRAME_SIZE> BuildEaqcCapsAck(const EaqcFrame &request,
-	const std::array<uint8_t, 16> &ourUserHash,
-	bool quicAvailable,
-	bool directCallback,
-	bool utpAvailable)
+//! The options byte our CAPS and CAPS_ACK frames announce.
+inline uint8_t EaqcCapabilityOptions(bool quicAvailable, bool directCallback, bool utpAvailable)
 {
-	const auto options = static_cast<uint8_t>((quicAvailable ? EAQC_CAP_QUIC : 0) |
-						  (directCallback ? EAQC_CAP_DIRECT_CALLBACK : 0) |
-						  (utpAvailable ? EAQC_CAP_UTP : 0));
+	return static_cast<uint8_t>((quicAvailable ? EAQC_CAP_QUIC : 0) |
+				    (directCallback ? EAQC_CAP_DIRECT_CALLBACK : 0) |
+				    (utpAvailable ? EAQC_CAP_UTP : 0));
+}
+
+//! Our answer to @a request: @a options as in our own CAPS, the request's hashes echoed back.
+inline std::array<uint8_t, EAQC_FRAME_SIZE> BuildEaqcCapsAck(
+	const EaqcFrame &request, const std::array<uint8_t, 16> &ourUserHash, uint8_t options)
+{
 	return EncodeEaqcFrame(options, ourUserHash, request.senderUserHash, request.fileHash);
 }
 
