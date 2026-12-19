@@ -278,6 +278,44 @@ inline std::vector<std::uint8_t> BuildIPv6Handoff(const IPv6Handoff &handoff) no
 	return out;
 }
 
+//! Reads the 0x11 payload back: the version, the caps and answer flags, the exact size, and a
+//! non-zero sender hash. The HasIPv6 flag and the sixteen address bytes travel together, so a
+//! size without the flag, or the flag without the size, does not parse.
+inline std::optional<IPv6Handoff> ParseIPv6Handoff(const std::uint8_t *data, std::size_t size) noexcept
+{
+	if (!data || (size != kIPv6HandoffSize && size != kIPv6HandoffSizeWithIPv6)) {
+		return std::nullopt;
+	}
+	if (data[0] != kIPv6HandoffVersion) {
+		return std::nullopt;
+	}
+	const std::uint8_t flags = data[1];
+	if ((flags & (kIPv6HandoffFlagCaps | kIPv6HandoffFlagAnswer)) !=
+		(kIPv6HandoffFlagCaps | kIPv6HandoffFlagAnswer)) {
+		return std::nullopt;
+	}
+	const bool hasIPv6 = (flags & kIPv6HandoffFlagHasIPv6) != 0;
+	if (hasIPv6 != (size == kIPv6HandoffSizeWithIPv6)) {
+		return std::nullopt;
+	}
+	IPv6Handoff handoff;
+	handoff.clientId = std::uint32_t(data[2]) | (std::uint32_t(data[3]) << 8) |
+			   (std::uint32_t(data[4]) << 16) | (std::uint32_t(data[5]) << 24);
+	std::copy_n(data + 6, handoff.userHash.size(), handoff.userHash.begin());
+	if (std::none_of(handoff.userHash.begin(), handoff.userHash.end(), [](std::uint8_t byte) {
+		    return byte != 0;
+	    })) {
+		return std::nullopt;
+	}
+	const std::size_t optionsAt = 6 + handoff.userHash.size();
+	handoff.connectOptions = data[optionsAt];
+	handoff.tcpPort = std::uint16_t(data[optionsAt + 1]) | (std::uint16_t(data[optionsAt + 2]) << 8);
+	if (hasIPv6) {
+		handoff.ownIPv6 = CNetworkAddress::FromIPv6Bytes(data + optionsAt + 3);
+	}
+	return handoff;
+}
+
 //! Whether an OP_EMULEPROT datagram from a native IPv6 source is an OP_HOLEPUNCH to accept: an
 //! empty one, from an endpoint a rendezvous expects. @a expected is asked only for such a frame.
 template <typename Expected>

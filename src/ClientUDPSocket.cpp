@@ -1546,9 +1546,29 @@ void CClientUDPSocket::ProcessReservedProt2Frame(const uint8_t *frame,
 #endif
 		break;
 
-	case OP_NATT_FRAME_IPV6HANDOFF:
-		// A 0x11 handoff frame: we send them and never read one, so it is dropped here with its
-		// own line rather than the unknown-type one. Rate-limited as the others are.
+	case OP_NATT_FRAME_IPV6HANDOFF: {
+#ifdef AMULE_NAT_IPV6_PUNCH
+		// The served side hands our IPv6 endpoint back to us: parse it strictly, admit the source
+		// once per window, expect the peer so its frames are recognised, and dial the source of the
+		// frame. DialRendezvousPeerIPv6 re-checks the refusal facts itself.
+		const auto handoff = NatPunch::ParseIPv6Handoff(classified.payload, classified.payloadLength);
+		const uint64 now = ::GetTickCount64();
+		if (handoff && IsRendezvousPeerAllowed(source) && m_ipv6HandoffLimiter.Admit(source, now)) {
+			ExpectNatTPeer(source, port, &handoff->userHash);
+			DialRendezvousPeerIPv6(source,
+				port,
+				NatPunch::VouchedPeer{ handoff->userHash, handoff->connectOptions });
+		} else if (!handoff && m_ipv6HandoffFrameLog.ShouldLog(now)) {
+			AddDebugLogLineN(logClientUDP,
+				CFormat("Dropping NAT-T frame 0x11 from %s: it does not parse (%u further "
+					"occurrences suppressed)") %
+					peerText() % m_ipv6HandoffFrameLog.TakeSuppressedCount());
+		}
+		break;
+#else
+		// A 0x11 handoff frame: without the punch build there is no IPv6 handoff to answer, so it
+		// is dropped here with its own line rather than the unknown-type one. Rate-limited as the
+		// others are.
 		if (m_ipv6HandoffFrameLog.ShouldLog(::GetTickCount64())) {
 			AddDebugLogLineN(logClientUDP,
 				CFormat("Dropping NAT-T frame 0x11 from %s: we do not read it yet (%u "
@@ -1556,6 +1576,8 @@ void CClientUDPSocket::ProcessReservedProt2Frame(const uint8_t *frame,
 					peerText() % m_ipv6HandoffFrameLog.TakeSuppressedCount());
 		}
 		break;
+#endif
+	}
 
 	default:
 		// Unreachable: ClassifyReservedProt2Frame only reports RP2_KNOWN_TYPE for the seven

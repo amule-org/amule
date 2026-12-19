@@ -689,8 +689,7 @@ TEST(NatRendezvousProtocol, RequesterEnvelopeCarriesOurUdp6WhenWeHaveOne)
 	// zero marker that opens it.
 	const Bytes forwarded = NatRendezvous::BuildForwardedRendezvous(parsed->request);
 	const auto targetParsed = NatRendezvous::ParseRendezvousRequestWithHint(
-		forwarded.data() + NatRendezvous::kHashSize,
-		forwarded.size() - NatRendezvous::kHashSize);
+		forwarded.data() + NatRendezvous::kHashSize, forwarded.size() - NatRendezvous::kHashSize);
 	ASSERT_TRUE(targetParsed.has_value());
 	ASSERT_TRUE(targetParsed->requesterUdp6.has_value());
 	ASSERT_EQUALS((std::uint16_t)4673, targetParsed->requesterUdp6->port);

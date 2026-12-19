@@ -171,6 +171,80 @@ TEST(IPv6Handoff, NeedsQuicServed)
 	ASSERT_TRUE(IPv6HandoffRefusalOf(Global(), kPort, facts) == IPv6HandoffRefusal::QuicNotServed);
 }
 
+// The reader: what BuildIPv6Handoff writes parses back field for field, and anything that is
+// not exactly that shape does not parse.
+TEST(IPv6Handoff, ParsesWhatItBuilds)
+{
+	Hash sender{};
+	sender[15] = 0x21;
+	IPv6Handoff handoff;
+	handoff.clientId = 0x04030201;
+	handoff.userHash = sender;
+	handoff.connectOptions = 0x40; // QUIC, the bit the frame arms.
+	handoff.tcpPort = 4672;
+	handoff.ownIPv6 = Global();
+
+	const auto bytes = BuildIPv6Handoff(handoff);
+	const auto parsed = ParseIPv6Handoff(bytes.data(), bytes.size());
+	ASSERT_TRUE(parsed.has_value());
+	ASSERT_EQUALS((std::uint32_t)0x04030201, parsed->clientId);
+	ASSERT_TRUE(parsed->userHash == sender);
+	ASSERT_EQUALS((std::uint8_t)0x40, parsed->connectOptions);
+	ASSERT_EQUALS((std::uint16_t)4672, parsed->tcpPort);
+	ASSERT_TRUE(parsed->ownIPv6.has_value());
+	ASSERT_TRUE(*parsed->ownIPv6 == Global());
+
+	// Without the address the payload is the 25-byte form and parses back without one.
+	handoff.ownIPv6 = std::nullopt;
+	const auto shortBytes = BuildIPv6Handoff(handoff);
+	ASSERT_EQUALS((std::size_t)kIPv6HandoffSize, shortBytes.size());
+	const auto shortParsed = ParseIPv6Handoff(shortBytes.data(), shortBytes.size());
+	ASSERT_TRUE(shortParsed.has_value());
+	ASSERT_FALSE(shortParsed->ownIPv6.has_value());
+	ASSERT_TRUE(shortParsed->userHash == sender);
+}
+
+TEST(IPv6Handoff, RefusesHandoffsThatAreNotExactlyItsShape)
+{
+	Hash sender{};
+	sender[15] = 0x21;
+	IPv6Handoff handoff;
+	handoff.userHash = sender;
+	handoff.connectOptions = 0x40;
+	handoff.tcpPort = 4672;
+	handoff.ownIPv6 = Global();
+	const auto bytes = BuildIPv6Handoff(handoff);
+
+	std::vector<std::uint8_t> truncated(bytes.begin(), bytes.end() - 1);
+	ASSERT_FALSE(ParseIPv6Handoff(truncated.data(), truncated.size()).has_value());
+	std::vector<std::uint8_t> trailing(bytes.begin(), bytes.end());
+	trailing.push_back(0x00);
+	ASSERT_FALSE(ParseIPv6Handoff(trailing.data(), trailing.size()).has_value());
+
+	std::vector<std::uint8_t> wrongVersion = bytes;
+	wrongVersion[0] = kIPv6HandoffVersion + 1;
+	ASSERT_FALSE(ParseIPv6Handoff(wrongVersion.data(), wrongVersion.size()).has_value());
+
+	std::vector<std::uint8_t> withoutCaps = bytes;
+	withoutCaps[1] &= ~kIPv6HandoffFlagCaps;
+	ASSERT_FALSE(ParseIPv6Handoff(withoutCaps.data(), withoutCaps.size()).has_value());
+	std::vector<std::uint8_t> withoutAnswer = bytes;
+	withoutAnswer[1] &= ~kIPv6HandoffFlagAnswer;
+	ASSERT_FALSE(ParseIPv6Handoff(withoutAnswer.data(), withoutAnswer.size()).has_value());
+
+	// The flag and the address travel together: neither side of that pair alone parses.
+	std::vector<std::uint8_t> flagWithoutAddress(bytes.begin(), bytes.begin() + kIPv6HandoffSize);
+	ASSERT_FALSE(ParseIPv6Handoff(flagWithoutAddress.data(), flagWithoutAddress.size()).has_value());
+	handoff.ownIPv6 = std::nullopt;
+	std::vector<std::uint8_t> addressWithoutFlag = BuildIPv6Handoff(handoff);
+	addressWithoutFlag.insert(addressWithoutFlag.end(), 16, 0x00);
+	ASSERT_FALSE(ParseIPv6Handoff(addressWithoutFlag.data(), addressWithoutFlag.size()).has_value());
+
+	std::vector<std::uint8_t> zeroHash = bytes;
+	std::fill(zeroHash.begin() + 6, zeroHash.begin() + 22, 0x00);
+	ASSERT_FALSE(ParseIPv6Handoff(zeroHash.data(), zeroHash.size()).has_value());
+}
+
 TEST(IPv6Handoff, NeedsACryptHashWhenObfuscationIsRequired)
 {
 	// Without a key every frame would only be dropped at send time, so the handoff is refused up
