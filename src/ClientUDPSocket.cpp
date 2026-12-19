@@ -1549,13 +1549,14 @@ void CClientUDPSocket::ProcessReservedProt2Frame(const uint8_t *frame,
 	case OP_NATT_FRAME_IPV6HANDOFF: {
 #ifdef AMULE_NAT_IPV6_PUNCH
 		// The served side hands our IPv6 endpoint back to us: parse it strictly, dial its source
-		// only while the rendezvous we sent with our 0x01 is pending and the frame names that
-		// target's hash (a spoofed source would otherwise make us send QUIC Initials to a third
-		// party), admit the source once per window, and expect the peer so its frames are
-		// recognised. DialRendezvousPeerIPv6 re-checks the refusal facts itself.
+		// only while the rendezvous we sent with our 0x01 is pending, the frame names that
+		// target's hash, and this is the first source the attempt accepted (a spoofed source
+		// would otherwise make us send QUIC Initials to a third party), admit the source once per
+		// window, and expect the peer so its frames are recognised. DialRendezvousPeerIPv6
+		// re-checks the refusal facts itself.
 		const auto handoff = NatPunch::ParseIPv6Handoff(classified.payload, classified.payloadLength);
 		const uint64 now = ::GetTickCount64();
-		if (handoff && m_kadRendezvousRequests.IsPendingFor(handoff->userHash, now) &&
+		if (handoff && m_kadRendezvousRequests.NoteHandoffSource(handoff->userHash, source, now) &&
 			IsRendezvousPeerAllowed(source) && m_ipv6HandoffLimiter.Admit(source, now)) {
 			ExpectNatTPeer(source, port, &handoff->userHash);
 			DialRendezvousPeerIPv6(source,

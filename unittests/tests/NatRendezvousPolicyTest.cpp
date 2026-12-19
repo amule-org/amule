@@ -203,6 +203,15 @@ TEST(NatRendezvousPolicy, AHandoffMayOnlyDialWhileItsRendezvousIsPending)
 	ASSERT_FALSE(requests.IsPendingFor(HashOf(8), 1000));
 	// Once the attempt window has passed, a handoff naming it no longer dials.
 	ASSERT_FALSE(requests.IsPendingFor(HashOf(7), 1000 + NatRendezvous::kRequesterAttemptMs));
+
+	// eMuleQt binds the attempt to its first handoff source: a frame from any other one is
+	// dropped, and the first one may come again.
+	const auto source1 = CNetworkAddress::FromString("2001:db8::1");
+	const auto source2 = CNetworkAddress::FromString("2001:db8::2");
+	ASSERT_TRUE(requests.NoteHandoffSource(HashOf(7), source1, 1000));
+	ASSERT_FALSE(requests.NoteHandoffSource(HashOf(7), source2, 1500));
+	ASSERT_TRUE(requests.NoteHandoffSource(HashOf(7), source1, 2000));
+	ASSERT_FALSE(requests.NoteHandoffSource(HashOf(8), source1, 1000));
 }
 
 // A type 6 source is asked directly, as eMuleQt does: up to three OP_DIRECTCALLBACKREQ 2 s apart
