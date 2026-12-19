@@ -2152,6 +2152,15 @@ void CClientUDPSocket::TickKadRendezvous(uint64 now)
 				break;
 			}
 			const uint8_t localTransports = ServedNatTTransports();
+			// Our IPv6 NAT-T source, when we have one: the ask names it so the serving buddy can
+			// hand an IPv6 requester to the target (0x01), the same source StartIPv6Handoff pins.
+			const CNetworkAddress ownIPv6 =
+				PeerAddressing::NatTSourceIPv6(GetSocketAdvertisedIPv6(), GetSocketLocalIPv6());
+			const std::optional<NatRendezvous::RequesterEndpointHint> ourUdp6 =
+				ownIPv6.IsAbsent() ? std::nullopt : std::optional<NatRendezvous::RequesterEndpointHint>{
+								 ownIPv6,
+								 NatRendezvous::RequesterUdpPort(ExternalUdpPortForPeers(now),
+									 thePrefs::GetEffectiveUDPPort())};
 			const std::vector<std::uint8_t> envelope =
 				NatRendezvous::BuildRendezvousEnvelope(target.buddyID,
 					OwnUserHash(),
@@ -2161,7 +2170,8 @@ void CClientUDPSocket::TickKadRendezvous(uint64 now)
 					theApp->GetPublicIP(),
 					NatRendezvous::RequesterUdpPort(ExternalUdpPortForPeers(now),
 						thePrefs::GetEffectiveUDPPort()),
-					NatRendezvous::RequesterTransportHint(localTransports));
+					NatRendezvous::RequesterTransportHint(localTransports),
+					ourUdp6);
 			CMemFile data(envelope.data(), envelope.size());
 			CPacket *packet = new CPacket(data, OP_EMULEPROT, OP_REASKCALLBACKUDP);
 			AddDebugLogLineN(logClientUDP,

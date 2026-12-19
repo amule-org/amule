@@ -660,6 +660,38 @@ TEST(NatRendezvousProtocol, RequesterEnvelopeIsWhatOurBuddyParses)
 	ASSERT_FALSE(parsed->request.requesterHint.has_value());
 }
 
+// The 0x01 element lets the serving buddy hand an IPv6 requester to the target: our own ask
+// carries it only when we actually have a NAT-T IPv6 source; without one the tail ends at the
+// transport hint, as before.
+TEST(NatRendezvousProtocol, RequesterEnvelopeCarriesOurUdp6WhenWeHaveOne)
+{
+	const auto ourUdp6 = NatRendezvous::RequesterEndpointHint{
+		CNetworkAddress::FromString("2606:4700::1111"), 4673};
+	const Bytes envelope = NatRendezvous::BuildRendezvousEnvelope(
+		BuddyId(0x44), Filled(0x11), 0xC2, Filled(0x22), 0x0100A8C0, 0x1235, 2, ourUdp6);
+
+	ASSERT_EQUALS(
+		NatRendezvous::kRendezvousEnvelopeWithHintSize + 2 + NatRendezvous::kExtRequesterUdp6Size,
+		envelope.size());
+	const auto parsed = NatRendezvous::ParseRendezvousEnvelope(envelope.data(), envelope.size());
+	ASSERT_TRUE(parsed.has_value());
+	ASSERT_TRUE(parsed->request.requesterUdp6.has_value());
+	ASSERT_EQUALS((std::uint16_t)4673, parsed->request.requesterUdp6->port);
+	std::array<std::uint8_t, 16> back{};
+	ASSERT_TRUE(parsed->request.requesterUdp6->address.ToIPv6Bytes(back.data()));
+	// The first two octets of 2606:4700::1111.
+	ASSERT_EQUALS(std::uint8_t(0x26), back[0]);
+	ASSERT_EQUALS(std::uint8_t(0x06), back[1]);
+
+	// Without a hint the tail ends at the transport byte, as before.
+	const Bytes plain = NatRendezvous::BuildRendezvousEnvelope(
+		BuddyId(0x44), Filled(0x11), 0xC2, Filled(0x22), 0x0100A8C0, 0x1235, 2);
+	ASSERT_EQUALS(NatRendezvous::kRendezvousEnvelopeWithHintSize, plain.size());
+	const auto plainParsed = NatRendezvous::ParseRendezvousEnvelope(plain.data(), plain.size());
+	ASSERT_TRUE(plainParsed.has_value());
+	ASSERT_FALSE(plainParsed->request.requesterUdp6.has_value());
+}
+
 TEST(NatRendezvousProtocol, RequesterOptionsAddOurNatTAndAskForAHint)
 {
 	ASSERT_EQUALS(std::uint8_t(0xE3), NatRendezvous::RequesterConnectOptions(0x03, 0xC0));

@@ -474,13 +474,16 @@ private:
 // What a requester sends its target's buddy as OP_REASKCALLBACKUDP. The tail is always written,
 // zeros for what we do not know, so the extension block of ModderMule/emule-qt#265 can follow it.
 // @a ourIPv4 is in aMule's byte order, first octet lowest, as BuildForwardedRendezvous writes it.
+// @a ourUdp6, when present and convertible, appends the 0x01 element naming our IPv6 source and
+// UDP port, so the serving buddy can hand an IPv6 requester to the target.
 inline std::vector<std::uint8_t> BuildRendezvousEnvelope(const ServingBuddyId &buddyId,
 	const UserHash &ourHash,
 	std::uint8_t connectOptions,
 	const FileHash &fileHash,
 	std::uint32_t ourIPv4,
 	std::uint16_t ourUdpPort,
-	std::uint8_t transportHint)
+	std::uint8_t transportHint,
+	const std::optional<RequesterEndpointHint> ourUdp6 = std::nullopt)
 {
 	std::vector<std::uint8_t> envelope(buddyId.begin(), buddyId.end());
 	envelope.resize(kRendezvousPrefixSize, 0);
@@ -494,6 +497,14 @@ inline std::vector<std::uint8_t> BuildRendezvousEnvelope(const ServingBuddyId &b
 	envelope.push_back(std::uint8_t(ourUdpPort));
 	envelope.push_back(std::uint8_t(ourUdpPort >> 8));
 	envelope.push_back(transportHint);
+	std::array<std::uint8_t, 16> ipv6{};
+	if (ourUdp6 && ourUdp6->address.ToIPv6Bytes(ipv6.data())) {
+		envelope.push_back(kExtRequesterUdp6);
+		envelope.push_back(std::uint8_t(kExtRequesterUdp6Size));
+		envelope.insert(envelope.end(), ipv6.begin(), ipv6.end());
+		envelope.push_back(std::uint8_t(ourUdp6->port));
+		envelope.push_back(std::uint8_t(ourUdp6->port >> 8));
+	}
 	return envelope;
 }
 
