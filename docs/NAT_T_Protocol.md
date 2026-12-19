@@ -1352,18 +1352,21 @@ carried in `OP_REASKCALLBACKUDP` (`0x94`), to the node it serves.
   exchange: the `0x02` and `0x03` frames under `0xB2` are sent between the two
   endpoints, never through the buddy.
 - **Rebuilt.** The buddy writes each forwarded `0xA0` from the fields it parsed,
-  after the requester's observed endpoint, and does not copy the received bytes.
+  after the requester's observed endpoint. It copies received bytes only for
+  extension elements of a type it does not know.
   A tail whose address it cannot use goes out with a zero address and port, so
   its transport byte still reaches the served node; eMuleAI reads that byte
   whatever the address.
 - **Extension block.** eMuleQt appends `<type 1><len 1><value>` elements after
-  the tail (ModderMule/emule-qt#265). The buddy carries only a `0x01`
+  the tail (ModderMule/emule-qt#265). The buddy carries a `0x01`
   (`kExtRequesterUdp6`), the requester's IPv6 UDP endpoint
-  (`<ipv6 16><udp port 2>`), and only when the address is globally routable and
+  (`<ipv6 16><udp port 2>`), only when the address is globally routable and
   the port is not zero. It reads the first such element, writes it as 18 bytes,
-  and writes the tail before it. An element that runs past the end, or a lone
-  byte at the end, voids the whole block; every other element is dropped.
-  eMuleAI reads up to the tail, so it ignores the block.
+  and writes the tail before it. Elements of any other type follow as received,
+  so a new one needs no buddy upgrade; the served node must check them. A block
+  over 256 bytes (`kMaxForwardedExtensionSize`) loses them but keeps its `0x01`.
+  An element that runs past the end, or a lone byte at the end, voids the whole
+  block. eMuleAI reads up to the tail, so it ignores the block.
 - **Endpoint hint.** A requester asks for one with `0x20`
   (`CONNECT_OPT_NATT_ENDPOINT_HINT`) in the connect options of its `0xA0`. Once
   the `0xA0` is forwarded, the buddy sends the requester `OP_NATT_ENDPOINT_HINT`

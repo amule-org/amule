@@ -36,6 +36,8 @@ constexpr std::size_t kRendezvousEnvelopeWithHintSize = kRendezvousEnvelopeSize 
 // The extension block after the tail (ModderMule/emule-qt#265): <type 1><len 1><value len> elements.
 constexpr std::uint8_t kExtRequesterUdp6 = 0x01; // <ipv6 16><udp port 2 LE>
 constexpr std::size_t kExtRequesterUdp6Size = 16 + 2;
+// The largest block whose unknown elements a buddy passes on.
+constexpr std::size_t kMaxForwardedExtensionSize = 256;
 
 using ServingBuddyId = std::array<std::uint8_t, kHashSize>;
 using UserHash = std::array<std::uint8_t, kHashSize>;
@@ -96,35 +98,45 @@ inline std::optional<RendezvousRequest> ParseRendezvousRequest(
 	return request;
 }
 
-// The first usable 0x01 element, as eMuleQt's target reads the block. An element that runs past
-// the end, or a lone byte left at the end, voids the whole block. A longer value is read for its
-// first 18 bytes.
-inline std::optional<RequesterEndpointHint> ParseExtensionUdp6(
-	const std::uint8_t *data, std::size_t size) noexcept
+// Calls visit(type, value, len) for each element. False when an element runs past the end or a lone
+// byte is left at the end: that voids the whole block, also what was visited before.
+template <typename Visitor> bool WalkExtensionBlock(const std::uint8_t *data, std::size_t size, Visitor visit)
 {
-	std::optional<RequesterEndpointHint> found;
 	std::size_t pos = 0;
 	while (pos < size) {
 		if (size - pos < 2) {
-			return std::nullopt;
+			return false;
 		}
 		const std::uint8_t type = data[pos];
 		const std::size_t len = data[pos + 1];
 		pos += 2;
 		if (len > size - pos) {
-			return std::nullopt;
+			return false;
 		}
-		if (type == kExtRequesterUdp6 && len >= kExtRequesterUdp6Size && !found) {
-			const CNetworkAddress address = CNetworkAddress::FromIPv6Bytes(data + pos);
-			const std::uint16_t port =
-				std::uint16_t(data[pos + 16]) | (std::uint16_t(data[pos + 17]) << 8);
+		visit(type, data + pos, len);
+		pos += len;
+	}
+	return true;
+}
+
+// The first usable 0x01 element, as eMuleQt's target reads the block. A longer value is read for
+// its first 18 bytes.
+inline std::optional<RequesterEndpointHint> ParseExtensionUdp6(
+	const std::uint8_t *data, std::size_t size) noexcept
+{
+	std::optional<RequesterEndpointHint> found;
+	const bool wellFormed = WalkExtensionBlock(
+		data, size, [&found](std::uint8_t type, const std::uint8_t *value, std::size_t len) {
+			if (type != kExtRequesterUdp6 || len < kExtRequesterUdp6Size || found) {
+				return;
+			}
+			const CNetworkAddress address = CNetworkAddress::FromIPv6Bytes(value);
+			const std::uint16_t port = std::uint16_t(value[16]) | (std::uint16_t(value[17]) << 8);
 			if (port != 0 && address.IsGloballyRoutableIPv6()) {
 				found = RequesterEndpointHint{ address, port };
 			}
-		}
-		pos += len;
-	}
-	return found;
+		});
+	return wellFormed ? found : std::nullopt;
 }
 
 inline std::optional<RendezvousRequest> ParseRendezvousRequestWithHint(
@@ -189,10 +201,35 @@ inline std::optional<RendezvousEnvelope> ParseRendezvousEnvelope(
 	return envelope;
 }
 
-// What a buddy forwards after the requester's observed endpoint: every field is written from the
-// parsed request, so nothing the parser did not accept is carried to the served node. Of the
-// extension block only a checked 0x01 element is carried.
-inline std::vector<std::uint8_t> BuildForwardedRendezvous(const RendezvousRequest &request)
+// The elements of a received envelope's extension block whose type we do not know, as received.
+// Empty when the block is malformed or over kMaxForwardedExtensionSize.
+inline std::vector<std::uint8_t> UnknownExtensionElements(const std::uint8_t *envelope, std::size_t size)
+{
+	std::vector<std::uint8_t> unknown;
+	if (!envelope || size <= kRendezvousEnvelopeWithHintSize ||
+		size - kRendezvousEnvelopeWithHintSize > kMaxForwardedExtensionSize) {
+		return unknown;
+	}
+	const bool wellFormed = WalkExtensionBlock(envelope + kRendezvousEnvelopeWithHintSize,
+		size - kRendezvousEnvelopeWithHintSize,
+		[&unknown](std::uint8_t type, const std::uint8_t *value, std::size_t len) {
+			if (type != kExtRequesterUdp6) {
+				unknown.push_back(type);
+				unknown.push_back(std::uint8_t(len));
+				unknown.insert(unknown.end(), value, value + len);
+			}
+		});
+	if (!wellFormed) {
+		unknown.clear();
+	}
+	return unknown;
+}
+
+// What a buddy forwards after the requester's observed endpoint. The fields we know are written from
+// the parsed request. @a unknownElements go out unchecked, so a new element needs no buddy upgrade;
+// the served node must check them.
+inline std::vector<std::uint8_t> BuildForwardedRendezvous(
+	const RendezvousRequest &request, const std::vector<std::uint8_t> &unknownElements)
 {
 	std::vector<std::uint8_t> body(kHashSize, 0); // Extended-payload marker.
 	body.push_back(OP_RENDEZVOUS);
@@ -201,7 +238,8 @@ inline std::vector<std::uint8_t> BuildForwardedRendezvous(const RendezvousReques
 	const FileHash noFile{};
 	const FileHash &file = request.fileHash ? *request.fileHash : noFile;
 	body.insert(body.end(), file.begin(), file.end());
-	if (request.requesterHint || request.transportHint != 0 || request.requesterUdp6) {
+	if (request.requesterHint || request.transportHint != 0 || request.requesterUdp6 ||
+		!unknownElements.empty()) {
 		// An unusable address goes out as zeros, so the transport byte still reaches the served node.
 		const std::uint32_t address =
 			request.requesterHint ? request.requesterHint->address.ToIPv4NetworkOrderOrZero() : 0;
@@ -221,6 +259,7 @@ inline std::vector<std::uint8_t> BuildForwardedRendezvous(const RendezvousReques
 		body.push_back(std::uint8_t(request.requesterUdp6->port));
 		body.push_back(std::uint8_t(request.requesterUdp6->port >> 8));
 	}
+	body.insert(body.end(), unknownElements.begin(), unknownElements.end());
 	return body;
 }
 

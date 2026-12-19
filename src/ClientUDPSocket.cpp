@@ -3297,7 +3297,8 @@ void CClientUDPSocket::ProcessPacket(
 			std::all_of(packet + NatRendezvous::kHashSize,
 				packet + NatRendezvous::kRendezvousPrefixSize,
 				[](uint8 byte) { return byte == 0; })) {
-			// A rendezvous is checked and rebuilt from what parsed, never relayed as received.
+			// A rendezvous is checked and rebuilt: only elements of an unknown type go as
+			// received.
 			if (!rendezvous) {
 				++relays.reasksMalformed;
 				break;
@@ -3311,8 +3312,8 @@ void CClientUDPSocket::ProcessPacket(
 					NatRendezvous::ENatTFailure::NoSharedTransport);
 				break;
 			}
-			const std::vector<std::uint8_t> body =
-				NatRendezvous::BuildForwardedRendezvous(rendezvous->request);
+			const std::vector<std::uint8_t> body = NatRendezvous::BuildForwardedRendezvous(
+				rendezvous->request, NatRendezvous::UnknownExtensionElements(packet, size));
 			mem_packet.WriteUInt32(host);
 			mem_packet.WriteUInt16(port);
 			mem_packet.Write(body.data(), body.size());
