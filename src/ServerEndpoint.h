@@ -30,13 +30,14 @@ namespace ServerEndpoint
 {
 // Whether @a entry, a server-list entry, is the server the connection @a connected holds a copy
 // of. The connection copies the entry (CServerSocket::ConnectToServer), so pointers never match:
-// compare the TCP port and then the dynamic address when the entry has one, else the IP. Same
-// rule as CServerConnect::IsCurrentServer().
+// compare the TCP port and then the dynamic address when both have one, else the IP. Both: an
+// ST_DYNIP in OP_SERVER_DESC_RES reaches the entry only, after the copy was made. Same rule as
+// CServerConnect::IsCurrentServer().
 template <class Entry, class Connected> bool Matches(const Entry &entry, const Connected &connected)
 {
 	return entry.GetPort() == connected.GetPort() &&
-	       (entry.HasDynIP() ? entry.GetDynIP() == connected.GetDynIP()
-				 : entry.GetIP() == connected.GetIP());
+	       (entry.HasDynIP() && connected.HasDynIP() ? entry.GetDynIP() == connected.GetDynIP()
+							 : entry.GetIP() == connected.GetIP());
 }
 } // namespace ServerEndpoint
 
