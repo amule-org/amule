@@ -401,6 +401,9 @@ void CUploadQueue::Process()
 		m_nLastStartUpload = tick;
 		AddUpNextClient();
 		if (m_uploadinglist.size() > prevUploadingCount && m_uploadinglist.size() > GetMaxSlots()) {
+			// Never lower: after several peers leave at once, the target still holds.
+			m_extraSlots = std::max(
+				m_extraSlots, static_cast<uint32>(m_uploadinglist.size() - GetMaxSlots()));
 			AddDebugLogLineN(logLocalClient,
 				CFormat("Extra upload slot #%u opened (base: %u, rate: %u KB/s, limit: %u "
 					"KB/s, waiting: %u)") %
@@ -412,6 +415,11 @@ void CUploadQueue::Process()
 		// All slots taken, try to free one
 	} else if (UnderfillHasRoom()) {
 		// Room available but pacing delay active: do not evict peers while waiting
+		m_allowKicking = false;
+	} else if (thePrefs::GetExtraUploadSlots() && !IsUploadRateUnderfilled() &&
+		   m_uploadinglist.size() > GetMaxSlots() && m_uploadinglist.size() <= GetExtraSlotCap() &&
+		   tick < m_lastKickTick + kUnderfillSlotMs) {
+		// Drain extra slots gradually (one per 5s window) so rate counter can settle
 		m_allowKicking = false;
 	} else {
 		m_allowKicking = true;
@@ -777,6 +785,10 @@ void CUploadQueue::AddClientToQueue(CUpDownClient *client)
 		UploadSlotsInScope(client) < HardMaxUploadSlotsPerScope) {
 		AddUpNextClient(client);
 		m_nLastStartUpload = tick;
+		if (m_uploadinglist.size() > GetMaxSlots()) {
+			m_extraSlots = std::max(
+				m_extraSlots, static_cast<uint32>(m_uploadinglist.size() - GetMaxSlots()));
+		}
 	} else {
 		m_waitinglist.push_back(
 			CCLIENTREF(client, "CUploadQueue::AddClientToQueue m_waitinglist.push_back"));
@@ -875,6 +887,17 @@ bool CUploadQueue::CheckForTimeOver(CUpDownClient *client)
 	if (client->GetUpStartTimeDelay() > 3600000     // time: 1h
 		|| client->GetSessionUp() > 10485760) { // data: 10MB
 		m_allowKicking = false;                 // kick max one client per cycle
+		m_lastKickTick = GetTickCount64();
+		if (thePrefs::GetExtraUploadSlots() && m_uploadinglist.size() > GetMaxSlots() &&
+			!IsUploadRateUnderfilled()) {
+			if (m_extraSlots > 0) {
+				--m_extraSlots;
+			}
+			AddDebugLogLineN(logLocalClient,
+				CFormat("Extra upload slot #%u closed (base: %u, rate: %u KB/s)") %
+					static_cast<unsigned>(m_uploadinglist.size()) % GetMaxSlots() %
+					static_cast<unsigned>(theStats::GetUnderfillUploadRate() / 1024));
+		}
 		return true;
 	}
 
@@ -1049,7 +1072,13 @@ bool CUploadQueue::IsUploadRateUnderfilled() const
 
 void CUploadQueue::UpdateUnderfillState(uint64 curTick)
 {
-	if (!IsUploadRateUnderfilled() || m_uploadinglist.size() < GetMaxSlots()) {
+	const uint32 base = GetMaxSlots();
+	if (m_uploadinglist.size() < base || !thePrefs::GetExtraUploadSlots()) {
+		m_extraSlots = 0;
+	} else if (!IsUploadRateUnderfilled()) {
+		m_extraSlots = std::min(m_extraSlots, static_cast<uint32>(m_uploadinglist.size() - base));
+	}
+	if (!IsUploadRateUnderfilled() || m_uploadinglist.size() < base) {
 		m_underfillSince = 0;
 	} else if (m_underfillSince == 0) {
 		m_underfillSince = curTick;
@@ -1067,6 +1096,12 @@ bool CUploadQueue::UnderfillAllowsSlot(uint64 curTick) const
 	return UnderfillHasRoom();
 }
 
+uint32 CUploadQueue::GetExtraSlotCap() const
+{
+	const uint32 base = GetMaxSlots();
+	return std::min(base + std::max<uint32>(1, base / 2), static_cast<uint32>(MAX_UP_CLIENTS_ALLOWED));
+}
+
 bool CUploadQueue::UnderfillHasRoom() const
 {
 	if (!thePrefs::GetExtraUploadSlots()) {
@@ -1075,11 +1110,7 @@ bool CUploadQueue::UnderfillHasRoom() const
 	if (!IsUploadRateUnderfilled()) {
 		return false;
 	}
-
-	const uint32 baseSlots = GetMaxSlots();
-	const uint32 cap = std::min(
-		baseSlots + std::max<uint32>(1, baseSlots / 2), static_cast<uint32>(MAX_UP_CLIENTS_ALLOWED));
-	if (m_uploadinglist.size() >= cap) {
+	if (m_uploadinglist.size() >= GetExtraSlotCap()) {
 		return false;
 	}
 
@@ -1102,8 +1133,10 @@ uint32 CUploadQueue::GetUploadSlotCeiling(uint64 curTick) const
 	if (!thePrefs::GetExtraUploadSlots() || !IsUploadRateUnderfilled()) {
 		return base;
 	}
-	uint32 ceiling = std::max(base, static_cast<uint32>(m_uploadinglist.size()));
-	if (UnderfillAllowsSlot(curTick ? curTick : GetTickCount64())) {
+	const uint32 cap = GetExtraSlotCap();
+	uint32 ceiling =
+		std::min(std::max(base + m_extraSlots, static_cast<uint32>(m_uploadinglist.size())), cap);
+	if (UnderfillAllowsSlot(curTick ? curTick : GetTickCount64()) && ceiling < cap) {
 		++ceiling;
 	}
 	return ceiling;
