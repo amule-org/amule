@@ -81,9 +81,9 @@ aMule names the server flags after what they do. The servers' own sources use ot
 | --- | --- | --- | --- | --- |
 | `0x1000` | `CT_SERVER_FLAGS` bit | `SRVCAP_NAT_CALLBACK` | `SRVCAP_NATTRAVERSAL` | `SrvCapNatTraversal` |
 | `0x1000` | `OP_IDCHANGE` TCP flag | `SRV_TCPFLG_NAT_CALLBACK` | `SRVCAP_NATTRAVERSAL` | `FlagNatCallback` |
-| `0x20000` | `OP_IDCHANGE` TCP flag | `SRV_TCPFLG_LOWID_HOLEPUNCH` | `SRVFLG_LOWID_HOLEPUNCH` | not set |
+| `0x20000` | `OP_IDCHANGE` TCP flag | `SRV_TCPFLG_LOWID_HOLEPUNCH` | `SRVFLG_LOWID_HOLEPUNCH` | `FlagHolePunch` |
 | `0x100000` | `CT_SERVER_FLAGS` bit | `SRVCAP_WAKE_KEEPALIVE` | `SRVFLG_HOLEPUNCH_EXT` | `SrvCapHolePunchExt` |
-| `0x100000` | `OP_IDCHANGE` TCP flag | `SRV_TCPFLG_PUNCH_WAKE` | `SRVFLG_HOLEPUNCH_EXT` | not set |
+| `0x100000` | `OP_IDCHANGE` TCP flag | `SRV_TCPFLG_PUNCH_WAKE` | `SRVFLG_HOLEPUNCH_EXT` | `FlagHolePunchExt` |
 | `0x100000` | Server status UDP flag | `SRV_UDPFLG_FOREIGN_NAT_CALLBACK` | `SRVFLG_HOLEPUNCH_EXT` | `FlagForeignCallback` |
 
 The server takes a plain `0x9F` at its TCP port + 4, and the server-way obfuscated datagrams at
@@ -618,6 +618,13 @@ protocol"; ed2k-server README "Implementing a compatible client", 0.9.84 `39b9d8
 announces support with `OP_IDCHANGE` TCP flag `0x20000` (`SRV_TCPFLG_LOWID_HOLEPUNCH`), and always
 sets it.
 
+eNode-go runs the same exchange from main after v0.5.40 (`0a04922`), with its option
+`natTraversal.holePunch`, on by default: the same flags, frame sizes, failure reasons, wake and
+resend timing, and the IPv6 endpoint of the 54-byte `0x61` when it announces its own IPv6. It
+differs in three details: it has no per-address port fallback, it sends a `0x62`
+(`OP_LOWID_HOLEPUNCH_FAIL`) once, and it takes a HighID target ID as connected when any connection
+comes from that address.
+
 aMule implements this only when `ENABLE_NAT_TRAVERSAL` is built, as it is by default. It has no
 runtime switch. Configure refuses
 `ENABLE_NAT_TRAVERSAL` without `ENABLE_UTP` or `ENABLE_QUIC`, since every rendezvous ends in a uTP
@@ -815,17 +822,16 @@ dropped:
   the fallback: it is tried again 60 s later. When neither reaches a source with a Kad buddy, it is
   asked through that buddy ([Kad buddy rendezvous](#kad-buddy-rendezvous), "Retry");
 - receiving `0x62` (`OP_LOWID_HOLEPUNCH_FAIL`), `<target_id 4><reason 1>`: log it. Only a `0x62`
-  that matches a pending `0x60` counts, and it takes that request. ed2k-server repeats its answer
-  at +1.2 and +3 s, and a `0x62` after a `0x61` leaves the dial that `0x61` started to its own
-  timeout. The source with that ID then moves on at once, if it is a source of our current server
-  that still waits on this punch: `DS_LOWTOLOWIP`, with the hole punch as its last step
-  (`CUpDownClient::LowIdHolePunchRefused()`). An upload callback that sent the `0x60` frees its
-  in-flight place, as a refused `0x36` (`OP_CALLBACK_FAIL`) does; the peer stays spent. The
-  reason does not change this. Each of
-  ed2k-server's reasons (1 the target is not connected or its session is dead, 2 the target is
-  HighID, 3 a bad request, 4 the target has no UDP port, 5 a session is not over IPv4) means that
-  the punch will not happen, and an unknown reason has the same effect. No reason counts as a
-  success.
+  that matches a pending `0x60` counts, and it takes that request. ed2k-server repeats its answer at
+  +1.2 and +3 s (eNode-go sends it once), and a `0x62` after a `0x61` leaves the dial that `0x61`
+  started to its own timeout. The source with that ID then moves on at once, if it is a source of
+  our current server that still waits on this punch: `DS_LOWTOLOWIP`, with the hole punch as its
+  last step (`CUpDownClient::LowIdHolePunchRefused()`). An upload callback that sent the `0x60`
+  frees its in-flight place, as a refused `0x36` (`OP_CALLBACK_FAIL`) does; the peer stays spent.
+  The reason does not change this. Each of ed2k-server's reasons, which eNode-go shares (1 the
+  target is not connected or its session is dead, 2 the target is HighID, 3 a bad request, 4 the
+  target has no UDP port, 5 a session is not over IPv4) means that the punch will not happen, and an
+  unknown reason has the same effect. No reason counts as a success.
 
 ### Punch schedule and port sweep
 
@@ -935,11 +941,12 @@ it does: a woken target sends a fresh `0x9F` (`OP_NATT_KEEPALIVE`), and the serv
 The extension (andrey23127/ed2k-server#39) lets the server hand out the UDP port from a fresh `0x9F`
 (`OP_NATT_KEEPALIVE`) at punch time, not from the last standing keepalive. It applies only between
 two clients that announced it to a server that sets `0x100000` (`SRV_TCPFLG_PUNCH_WAKE`) in
-its `OP_IDCHANGE` TCP flags; every other pair gets the punch above unchanged. eNode-go sets
-`0x100000` (`SRV_UDPFLG_FOREIGN_NAT_CALLBACK`) only in its UDP flags and runs no `0x60`
+its `OP_IDCHANGE` TCP flags; every other pair gets the punch above unchanged. eNode-go up to
+v0.5.40 sets `0x100000` (`SRV_UDPFLG_FOREIGN_NAT_CALLBACK`) only in its UDP flags and runs no `0x60`
 (`OP_LOWID_HOLEPUNCH_REQUEST`), but it also waits for the woken target's `0x9F` (`OP_NATT_KEEPALIVE`),
 so aMule takes the bit from either word
-(`NatServerHolePunch::ServerWaitsForWakeKeepalive()`). The connection's copy of the server
+(`NatServerHolePunch::ServerWaitsForWakeKeepalive()`). From main `0a04922` eNode-go also sets it in
+its TCP flags while its NAT callback is on, as ed2k-server does. The connection's copy of the server
 (`cur_server`) is taken before the login, and a status answer updates only the server-list entry,
 so aMule also reads the UDP word from `0x92` (`ST_UDPFLAGS`) in `OP_SERVERIDENT`, which
 ed2k-server and eNode-go send.
@@ -972,8 +979,8 @@ ed2k-server and eNode-go send.
   `0x61` follows: if none names the requester within 5 s (the server waits 3 s, then resends at
   +1.2 s and +3 s), aMule dials the NAT callback way, as it would on any Lugdunum server. Only a server
   that sets `0x20000` (`SRV_TCPFLG_LOWID_HOLEPUNCH`) runs `0x60` (`OP_LOWID_HOLEPUNCH_REQUEST`), so
-  on any other server, eNode-go included, a `0x37` (`OP_NAT_CALLBACKREQUESTED`) with a requester ID
-  is a NAT callback and is dialled at once
+  on any other server, eNode-go v0.5.40 and older included, a `0x37` (`OP_NAT_CALLBACKREQUESTED`)
+  with a requester ID is a NAT callback and is dialled at once
   (`NatServerHolePunch::ShouldAnswerWakeWithKeepalive()`). Any `0x61` that
   names the requester answers the wake, even one the action limit or the duplicate window keeps us
   from acting on. At most 16 wakes wait at once (`NatServerHolePunch::PendingWakeSet`). A second
