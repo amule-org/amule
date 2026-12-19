@@ -459,6 +459,7 @@ private:
 	CQuicContext m_quic;
 	CQuicStreamAcceptor m_quicAcceptor;
 	NatRendezvous::CRequesterLimiter m_capsAckLimiter;
+	NatRendezvous::CRequesterLimiter m_ipv6HandoffLimiter;
 	CQuicCapsRequestLedger m_capsRequestLedger{ 256 };
 	CQuicCapabilityCache m_capabilityCache{ 256 };
 	NatKeyFrame::CKeyFrameService m_keyFrames{ KeyFrameCallbacks() };

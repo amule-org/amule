@@ -1123,6 +1123,7 @@ TEST(PeerAddressing, OnlyQuicFramesAndKeyFramesMayComeFromIPv6)
 	ASSERT_TRUE(MayDeliverReservedProt2FromIPv6(OP_NATT_FRAME_CAPS));
 	ASSERT_TRUE(MayDeliverReservedProt2FromIPv6(OP_NATT_FRAME_CAPS_ACK));
 	ASSERT_TRUE(MayDeliverReservedProt2FromIPv6(OP_NATT_FRAME_KEY));
+	ASSERT_TRUE(MayDeliverReservedProt2FromIPv6(OP_NATT_FRAME_IPV6HANDOFF));
 	ASSERT_FALSE(MayDeliverReservedProt2FromIPv6(OP_NATT_FRAME_UTP));
 	ASSERT_FALSE(MayDeliverReservedProt2FromIPv6(OP_NATT_FRAME_FAILED));
 	ASSERT_FALSE(MayDeliverReservedProt2FromIPv6(0x05));
