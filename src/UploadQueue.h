@@ -90,6 +90,7 @@ private:
 	void AddUpNextClient(CUpDownClient *directadd = 0);
 	unsigned UploadSlotsInScope(const CUpDownClient *client) const;
 	uint32 GetUploadSlotCeiling(uint64 curTick = 0) const;
+	uint32 GetExtraSlotCap() const;
 	bool IsUploadRateUnderfilled() const;
 	void UpdateUnderfillState(uint64 curTick);
 	bool UnderfillHasRoom() const;
@@ -120,6 +121,8 @@ private:
 	bool lastupslotHighID; // VQB lowID alternation
 	bool m_allowKicking;
 	uint64 m_underfillSince = 0;
+	uint64 m_lastKickTick = 0;
+	uint32 m_extraSlots = 0;
 	// This KnownFile collects all currently uploading clients for display in the upload list control
 	CKnownFile *m_allUploadingKnownFile;
 };
