@@ -401,7 +401,9 @@ void CUploadQueue::Process()
 		m_nLastStartUpload = tick;
 		AddUpNextClient();
 		if (m_uploadinglist.size() > prevUploadingCount && m_uploadinglist.size() > GetMaxSlots()) {
-			m_extraSlots = static_cast<uint32>(m_uploadinglist.size() - GetMaxSlots());
+			// Never lower: after several peers leave at once, the target still holds.
+			m_extraSlots = std::max(
+				m_extraSlots, static_cast<uint32>(m_uploadinglist.size() - GetMaxSlots()));
 			AddDebugLogLineN(logLocalClient,
 				CFormat("Extra upload slot #%u opened (base: %u, rate: %u KB/s, limit: %u "
 					"KB/s, waiting: %u)") %
@@ -784,7 +786,8 @@ void CUploadQueue::AddClientToQueue(CUpDownClient *client)
 		AddUpNextClient(client);
 		m_nLastStartUpload = tick;
 		if (m_uploadinglist.size() > GetMaxSlots()) {
-			m_extraSlots = static_cast<uint32>(m_uploadinglist.size() - GetMaxSlots());
+			m_extraSlots = std::max(
+				m_extraSlots, static_cast<uint32>(m_uploadinglist.size() - GetMaxSlots()));
 		}
 	} else {
 		m_waitinglist.push_back(
