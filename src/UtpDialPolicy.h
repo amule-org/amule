@@ -71,6 +71,22 @@ inline bool UtpDialObfuscationSatisfied(bool framesObfuscated, bool eitherRequir
 	return framesObfuscated || !eitherRequires;
 }
 
+// A NAT-T rendezvous uTP dial. The dial, the transport order and the CAPS holdoff all decide on
+// these facts, so none counts on a uTP dial that the dial refuses. @a routableIPv4: a good IPv4 and
+// a UDP port, which an IPv6 rendezvous lacks.
+inline SUtpDialFacts NatTUtpDialFacts(
+	bool canSend, bool proxyEnabled, bool routableIPv4, bool framesObfuscated, bool eitherRequires)
+{
+	SUtpDialFacts facts;
+	facts.peerSupportsUtp = true;
+	facts.localOutboundService = canSend;
+	facts.proxyEnabled = proxyEnabled;
+	facts.routableEndpoint = routableIPv4;
+	facts.obfuscationSatisfied = UtpDialObfuscationSatisfied(framesObfuscated, eitherRequires);
+	facts.serverVouchedLowId = true;
+	return facts;
+}
+
 struct SUtpIncomingSynWinner
 {
 	void Select(std::uint32_t peerToken)

@@ -2455,7 +2455,7 @@ bool CClientUDPSocket::DialRendezvousPeerIPv6(
 	CClientRef ref{ client CLIENT_DEBUGSTRING("Rendezvous dial IPv6") };
 	client->SetUDPPort(udpPort);
 	client->MarkRendezvousDial(false);
-	// uTP is out: StartNatTUtpDial() needs GetConnectIP() != 0, which an IPv6 address is not.
+	// uTP is out: CanStartNatTUtpDial() needs GetConnectIP() != 0, which an IPv6 address is not.
 	const bool started = client->TryNatTDial();
 	if (!started) {
 		DeleteTemporaryClient(ref);

@@ -4,7 +4,8 @@
 """A hello ends a NAT-T dial: the client that holds the stream is an ordinary one from then on.
 
 A fake ed2k-server gives one daemon a LowID and names a scripted peer to it, which the daemon dials.
-Eight cases, by what starts the dial and which stream brings the peer's OP_HELLO:
+Eight cases, by what starts the dial and which stream brings the peer's OP_HELLO, and one on how
+the dial goes on without a CAPS answer:
 
 - hole_punch: a 0x61 (OP_LOWID_HOLEPUNCH_INFO), and the peer's punch back. The daemon dials over
   uTP. The peer leaves the dial's SYN unanswered and opens its own uTP stream from another UDP port.
@@ -28,6 +29,9 @@ Eight cases, by what starts the dial and which stream brings the peer's OP_HELLO
   its address. Only the hello's user hash ties the dial to the peer.
 - quic_dial: as hole_punch, but the daemon prefers QUIC, and the peer's OP_HELLO names its UDP port.
   The peer answers the daemon's CAPS with QUIC and uTP, then ignores the QUIC dial.
+- quic_caps_deadline: as quic_dial, but the 0x61 names the peer as requiring obfuscation, which the
+  daemon does not run, so no uTP dial to it would start. The peer never answers the CAPS. At the
+  1.5 s deadline the dial must go on over QUIC, not give up on QUIC for that uTP dial and end.
 
 The chat client has neither the peer's hash nor its LowID: in the syn_winner cases, only the hello
 itself can show that the dial was to that peer.
@@ -64,7 +68,8 @@ from UtpWire import (FRAME_QUIC, NATT_FRAME, ST_DATA, ST_RESET, ST_STATE, ST_SYN
                      parse, utp_packet, utp_syn)
 
 CASES = ('hole_punch', 'hello_on_dial', 'source_hello_on_dial', 'nat_callback', 'syn_winner',
-         'syn_winner_requester', 'syn_winner_hash', 'quic_dial')
+         'syn_winner_requester', 'syn_winner_hash', 'quic_dial', 'quic_caps_deadline')
+QUIC_CASES = ('quic_dial', 'quic_caps_deadline')
 NAT_CALLBACK_CASES = ('nat_callback', 'syn_winner', 'syn_winner_requester', 'syn_winner_hash')
 CAP_QUIC = 0x40
 LOWID = 0x1001
@@ -82,6 +87,10 @@ DIAL_S = 10
 STEP_S = 5
 # kHandshakeTimeoutMs, and some margin.
 QUIC_HANDSHAKE_S = 14
+# kQuicCapsHoldoffDeadlineMs.
+CAPS_DEADLINE_S = 1.5
+# Supports, requests and requires obfuscation.
+CRYPT_REQUIRED = 0x07
 
 
 class Server(NatCallbackServer):
@@ -355,11 +364,22 @@ def quic_timeout(node, peer, stream, quic_start, result):
     assert result['quic_last_s'] < QUIC_HANDSHAKE_S - 2, result
 
 
+def caps_deadline(peer, result):
+    """Leaves the daemon's CAPS unanswered: at the deadline the dial goes on over QUIC."""
+    wait('a CAPS', lambda: peer.main.frames_of(CAPS), DIAL_S)
+    caps_at = peer.main.frames_of(CAPS)[0][0]
+    wait('the QUIC dial', lambda: peer.main.frames_of(FRAME_QUIC), DIAL_S)
+    result['quic_after_s'] = round(peer.main.frames_of(FRAME_QUIC)[0][0] - caps_at, 2)
+    result['syns'] = sum(1 for endpoint in (peer.main, peer.own)
+                         for found in endpoint.packets if found[0] == ST_SYN)
+    assert result['quic_after_s'] >= CAPS_DEADLINE_S - 0.1 and result['syns'] == 0, result
+
+
 def drive(binary, address, case):
     result = {'case': case}
     with tempfile.TemporaryDirectory(prefix='amule-natt-dial-end-') as directory, \
             contextlib.ExitStack() as stack:
-        transport = 'quic' if case == 'quic_dial' else 'utp'
+        transport = 'quic' if case in QUIC_CASES else 'utp'
         node = Node(Path(directory) / 'a', address, 1001, transport, 0, OBFUSCATION_OFF)
         server = Server(address, {node.ports[1]: LOWID}, 'tcp')
         stack.callback(server.close)
@@ -406,9 +426,14 @@ def drive(binary, address, case):
                 forwarded = time.monotonic()
                 forward(session, peer, result['requester'], result['forward_hash'])
             else:
+                if case == 'quic_caps_deadline':
+                    peer.crypt = CRYPT_REQUIRED
                 session.send(OP_LOWID_HOLEPUNCH_INFO, PunchServer.info(peer, session))
                 time.sleep(1.0)
                 peer.main.sock.sendto(PUNCH, daemon)
+            if case == 'quic_caps_deadline':
+                caps_deadline(peer, result)
+                return result
             if case == 'quic_dial':
                 # So that a uTP dial after the QUIC one would reach the peer.
                 peer.announce_udp = True
@@ -456,7 +481,10 @@ def main():
         print('SKIP: no private non-loopback IPv4 for the daemon and its peer')
         sys.exit(77)
     print(retry_port_collisions(drive, sys.argv[1], address, sys.argv[2]))
-    print(f'PASS: {sys.argv[2]}: the hello ended the NAT-T dial')
+    if sys.argv[2] == 'quic_caps_deadline':
+        print(f'PASS: {sys.argv[2]}: the CAPS wait went on over QUIC')
+    else:
+        print(f'PASS: {sys.argv[2]}: the hello ended the NAT-T dial')
 
 
 if __name__ == '__main__':

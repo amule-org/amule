@@ -47,7 +47,8 @@ enum class EKnown : std::uint8_t
 struct SDialFacts
 {
 	bool preferUtp = false;
-	// Built in, and usable for this dial: uTP available, QUIC with the peer's hash and endpoint.
+	// Built in, and usable for this dial: uTP when its dial would start (CanStartNatTUtpDial()),
+	// QUIC with the peer's hash and endpoint.
 	bool utpUsable = false;
 	bool quicUsable = false;
 	EKnown peerUtp = EKnown::Unknown;

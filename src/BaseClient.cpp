@@ -3358,8 +3358,7 @@ NatTTransport::SDialFacts MakeNatTDialFacts(const CUpDownClient &client, bool ut
 	NatTTransport::SDialFacts facts;
 	facts.preferUtp = thePrefs::IsUtpPreferredForNatT();
 #ifdef AMULE_UTP_TRANSPORT
-	IUtpContext *utp = theApp->clientudp->GetUtpContext();
-	facts.utpUsable = utp != nullptr && utp->IsAvailable();
+	facts.utpUsable = client.CanStartNatTUtpDial();
 #endif
 	facts.utpTried = utpTried;
 	facts.quicTried = quicTried;
@@ -3448,30 +3447,32 @@ bool CUpDownClient::TryNatTDial()
 bool CUpDownClient::HasNatTUtpFallback() const
 {
 #ifdef AMULE_UTP_TRANSPORT
-	IUtpContext *utp = theApp->clientudp->GetUtpContext();
-	return !m_natTUtpTried && utp != nullptr && utp->IsAvailable();
+	return !m_natTUtpTried && CanStartNatTUtpDial();
 #else
 	return false;
 #endif
 }
 
 #ifdef AMULE_UTP_TRANSPORT
-bool CUpDownClient::StartNatTUtpDial()
+bool CUpDownClient::CanStartNatTUtpDial() const
 {
 	IUtpContext *utp = theApp->clientudp->GetUtpContext();
-	const bool canSend = utp != nullptr && utp->IsAvailable() && theApp->clientudp->Ok();
-	const bool obfuscateFrames = ShouldReceiveCryptUDPPackets();
-	SUtpDialFacts facts;
-	facts.peerSupportsUtp = true;
-	facts.localOutboundService = canSend;
-	facts.proxyEnabled = thePrefs::GetProxyData()->m_proxyEnable;
-	facts.routableEndpoint = GetUDPPort() != 0 && IsGoodIP(GetConnectIP(), thePrefs::FilterLanIPs());
-	facts.obfuscationSatisfied = UtpDialObfuscationSatisfied(
-		obfuscateFrames, thePrefs::IsClientCryptLayerRequired() || RequiresCryptLayer());
-	facts.serverVouchedLowId = true;
-	if (!canSend || !IsRedialAllowed() || DecideUtpDial(facts) != EUtpDialDecision::TryUtp) {
+	const SUtpDialFacts facts =
+		NatTUtpDialFacts(utp != nullptr && utp->IsAvailable() && theApp->clientudp->Ok(),
+			thePrefs::GetProxyData()->m_proxyEnable,
+			GetUDPPort() != 0 && IsGoodIP(GetConnectIP(), thePrefs::FilterLanIPs()),
+			ShouldReceiveCryptUDPPackets(),
+			thePrefs::IsClientCryptLayerRequired() || RequiresCryptLayer());
+	return IsRedialAllowed() && DecideUtpDial(facts) == EUtpDialDecision::TryUtp;
+}
+
+bool CUpDownClient::StartNatTUtpDial()
+{
+	if (!CanStartNatTUtpDial()) {
 		return false;
 	}
+	IUtpContext *utp = theApp->clientudp->GetUtpContext();
+	const bool obfuscateFrames = ShouldReceiveCryptUDPPackets();
 	std::unique_ptr<IStreamTransport> transport;
 	const SUtpDialOptions dialOptions{ true, ::GetTickCount64(), ECID() };
 	if (!utp->Dial(GetConnectIP(),

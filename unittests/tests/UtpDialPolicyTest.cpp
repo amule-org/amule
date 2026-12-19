@@ -25,6 +25,7 @@
 #include <muleunit/test.h>
 #include "UtpDialPolicy.h"
 #include "HelloTieBreak.h"
+#include "QuicCapabilityCache.h"
 
 #include <array>
 #include <optional>
@@ -72,6 +73,30 @@ TEST(UtpDialPolicy, ADialWithoutAKeyIpGoesPlainUnlessObfuscationIsRequired)
 	ASSERT_TRUE(UtpDialObfuscationSatisfied(true, true));
 	ASSERT_TRUE(UtpDialObfuscationSatisfied(false, false));
 	ASSERT_FALSE(UtpDialObfuscationSatisfied(false, true));
+}
+
+TEST(UtpDialPolicy, ANatTUtpDialStartsOnlyWhenEveryFactAllowsIt)
+{
+	const auto decide = [](bool canSend, bool proxy, bool ipv4, bool frames, bool required) {
+		return DecideUtpDial(NatTUtpDialFacts(canSend, proxy, ipv4, frames, required));
+	};
+	ASSERT_TRUE(decide(true, false, true, false, false) == EUtpDialDecision::TryUtp);
+	ASSERT_TRUE(decide(true, false, true, true, true) == EUtpDialDecision::TryUtp);
+	ASSERT_TRUE(decide(false, false, true, false, false) == EUtpDialDecision::PreserveLegacy);
+	ASSERT_TRUE(decide(true, true, true, false, false) == EUtpDialDecision::PreserveLegacy);
+	ASSERT_TRUE(decide(true, false, false, false, false) == EUtpDialDecision::PreserveLegacy);
+	ASSERT_TRUE(decide(true, false, true, false, true) == EUtpDialDecision::PreserveLegacy);
+}
+
+// An IPv6 rendezvous has no IPv4 for uTP, so a CAPS holdoff with no answer dials QUIC.
+TEST(UtpDialPolicy, AnIPv6RendezvousWithNoCapsAnswerDialsQuic)
+{
+	const bool utpLeft =
+		DecideUtpDial(NatTUtpDialFacts(true, false, false, false, false)) == EUtpDialDecision::TryUtp;
+	const QuicCapsHoldoffDecision decision = DecideQuicCapsHoldoff(
+		QuicCapabilityState::Unknown, kQuicCapsHoldoffMaxProbes, kQuicCapsHoldoffDeadlineMs, utpLeft);
+	ASSERT_TRUE(decision.resolveQuic);
+	ASSERT_FALSE(decision.resolveUtp);
 }
 
 TEST(UtpDialPolicy, ServerVouchedLowIdMayDialWithoutPeerHello)

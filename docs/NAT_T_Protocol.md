@@ -239,12 +239,19 @@ endpoint, aMule looks the peer up in its capability cache:
 3. **Unknown:** send CAPS and hold the dial for the answer. CAPS is sent at
    most three times, 500 ms apart. A compatible answer dials QUIC, and an
    incompatible one goes on as in step 2. With no answer within 1.5 s, the
-   dial goes on over uTP or, when no uTP dial is left (a build without uTP,
-   or uTP already tried), over QUIC anyway, as eMuleQt does.
+   dial goes on over uTP or, when no uTP dial is left, over QUIC anyway, as
+   eMuleQt does.
 
 If a QUIC dial cannot start, or ends before its stream opens (the handshake gives up after
 10 s), the peer gets a 30-second cooldown, and the dial goes on over uTP if a uTP dial is left,
 else it ends.
+
+A uTP dial is left when uTP is not tried yet and the uTP dial would start
+(`CUpDownClient::CanStartNatTUtpDial()`): uTP is built and available, the peer has an IPv4 endpoint
+that the LAN filter passes, no proxy is set, the frames can be obfuscated when either side
+requires it, and the client may be redialled (`IsRedialAllowed()`). The transport order, the CAPS
+wait and the dial itself all ask this one question. So an IPv6 peer never has a uTP dial left, and
+a CAPS wait for it with no answer dials QUIC.
 
 **uTP first.** aMule dials uTP and, when the peer's QUIC support is unknown, sends CAPS on the
 same schedule while the SYN is out. An answer that names QUIC but not uTP shows a peer that will
@@ -763,9 +770,9 @@ dropped:
   is dropped), and a new server session drops them all. The requester of a `0x61` with only an
   IPv6 endpoint, once the burst is out, dials it over QUIC (never uTP), with no TCP port needed,
   only when it can key its UDP, the peer passes the IP filter and ban list, QUIC is served, the
-  listen socket has room and the `0x61` gave a valid hash. uTP is out implicitly:
-  `CUpDownClient::StartNatTUtpDial()` needs a nonzero `GetConnectIP()`, and an IPv6 address gives
-  0, so `TryNatTDial()` goes on to QUIC. With "require obfuscation", the QUIC transport sends no datagram
+  listen socket has room and the `0x61` gave a valid hash. uTP is out: an IPv6 address gives a
+  zero `GetConnectIP()`, so no uTP dial is left ([Sender behavior](#sender-behavior)), and
+  `TryNatTDial()` dials QUIC. With "require obfuscation", the QUIC transport sends no datagram
   it cannot key (the datagram sink passes `IsClientCryptLayerRequired()`). The IPv4 handling is
   unchanged, and the IPv6 is read from each `0x61` alone, never carried over from an earlier one. Every dial a `0x61` leads to, the
   requester's at once and the target's when the punch arrives, carries its hash and, when present,
