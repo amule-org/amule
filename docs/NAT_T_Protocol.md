@@ -1480,7 +1480,9 @@ reask.
   request when we serve QUIC over an IPv6 NAT-T source, and a received `0x11`
   is read only while the rendezvous we sent with it is pending and names that
   target's hash: the reader parses it strictly, admits the source once per
-  window, expects the peer, and dials the source of the frame.
+  window, expects the peer, and dials the source of the frame. An attempt
+  binds only its first handoff source: a frame from any other source is
+  dropped, as eMuleQt binds its attempt to its first handoff.
 
   The payload, as eMuleQt's `sendHandoff` writes it:
 
@@ -1494,15 +1496,15 @@ reask.
   | 23 | 2 | Our TCP listen port, little-endian |
   | 25 | 16 | Our public IPv6, only with the HasIPv6 flag |
 
-  The answer flag is always set in what we send: eMuleQt reads a
-  `0x11` as an answer. We read one only for a rendezvous we sent, with the
-  flag on or off (eMuleQt sends its own handoffs off), and we send our own
-  `0x01` request only when we serve QUIC over an IPv6 NAT-T source, so every
-  frame we send is an answer. The HasIPv6 flag is set only with our IPv6, the
-  same `NatTSourceIPv6()` source the datagrams pin to, and the rule above
-  requires one before the handoff goes ahead. The options byte carries the
-  QUIC bit only, never the uTP bit: the frame rides IPv6 where our uTP does
-  not run, and eMuleQt never reads `0x80` there.
+  The answer flag is always set in what we send: eMuleQt reads a `0x11`
+  as an answer. We read one only for a rendezvous we sent, with the flag on
+  or off (eMuleQt sends its own handoffs off), and we send our own `0x01`
+  request only when we serve QUIC over an IPv6 NAT-T source, so every frame
+  we send is an answer. The HasIPv6 flag is set only with our IPv6, the same
+  `NatTSourceIPv6()` source the datagrams pin to, and the rule above requires
+  one before the handoff goes ahead. The options byte carries the QUIC bit
+  only, never the uTP bit: the frame rides IPv6 where our uTP does not run,
+  and eMuleQt never reads `0x80` there.
 
   The first frame goes with the punch, then one every 2 s until the requester's
   verified hello ends it, the endpoint answers with a punch (the punch window's

@@ -384,6 +384,11 @@ private:
 		}
 	};
 
+	static bool PendingAt(const SAttempt &attempt, std::uint64_t now)
+	{
+		return now >= attempt.startedAt && now - attempt.startedAt < kRequesterAttemptMs;
+	}
+
 public:
 	//! Whether an attempt for @a hash is still pending: a 0x11 handoff may only dial its source
 	//! while the rendezvous we sent with our 0x01 for that target lives.
@@ -413,11 +418,6 @@ public:
 			return true;
 		}
 		return false;
-	}
-
-	static bool PendingAt(const SAttempt &attempt, std::uint64_t now)
-	{
-		return now >= attempt.startedAt && now - attempt.startedAt < kRequesterAttemptMs;
 	}
 
 	// Everything due now, each returned once. A send whose moment a slow tick missed is skipped.

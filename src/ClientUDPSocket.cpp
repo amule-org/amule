@@ -1556,8 +1556,9 @@ void CClientUDPSocket::ProcessReservedProt2Frame(const uint8_t *frame,
 		// re-checks the refusal facts itself.
 		const auto handoff = NatPunch::ParseIPv6Handoff(classified.payload, classified.payloadLength);
 		const uint64 now = ::GetTickCount64();
-		if (handoff && m_kadRendezvousRequests.NoteHandoffSource(handoff->userHash, source, now) &&
-			IsRendezvousPeerAllowed(source) && m_ipv6HandoffLimiter.Admit(source, now)) {
+		if (handoff && IsRendezvousPeerAllowed(source) &&
+			m_kadRendezvousRequests.NoteHandoffSource(handoff->userHash, source, now) &&
+			m_ipv6HandoffLimiter.Admit(source, now)) {
 			ExpectNatTPeer(source, port, &handoff->userHash);
 			DialRendezvousPeerIPv6(source,
 				port,
