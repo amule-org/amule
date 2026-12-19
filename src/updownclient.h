@@ -252,6 +252,8 @@ public:
 	//! Whether this rendezvous dial can still go over uTP.
 	bool HasNatTUtpFallback() const;
 #ifdef AMULE_UTP_TRANSPORT
+	//! StartNatTUtpDial() would start a uTP dial.
+	bool CanStartNatTUtpDial() const;
 	//! The uTP SYN of this rendezvous dial, on @a socket, was never answered. True when the dial
 	//! goes on over QUIC.
 	bool UtpDialFailed(CClientTCPSocket *socket);

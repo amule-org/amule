@@ -174,7 +174,7 @@ void HandleLowIdHolePunchInfo(
 			peer);
 		// The punch is out first. The dial has no ExpectedEndpoints entry to mark and no IPv4
 		// attempt to count: both are keyed by an IPv4 endpoint this frame does not have. uTP is
-		// out: StartNatTUtpDial() needs a nonzero GetConnectIP(), and an IPv6 address gives 0, so
+		// out: CanStartNatTUtpDial() needs a nonzero GetConnectIP(), and an IPv6 address gives 0, so
 		// only QUIC dials. As the IPv4 dial below, only the requester dials; the target's own
 		// connection comes with the punch.
 		if (requester) {
