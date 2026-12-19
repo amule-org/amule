@@ -747,6 +747,41 @@ TEST(UtpLibraryAdapter, AConnectedStreamFollowsANATPortChange)
 	Teardown(loop);
 }
 
+// A late frame for another connection from the peer's endpoint, such as a FIN resent for a stream
+// that closed, came before any frame of this stream's own. It must not teach the stream that id, or
+// its real frames, a move among them, would be ignored.
+TEST(UtpLibraryAdapter, AFrameForAnotherConnectionTeachesTheStreamNothing)
+{
+	SLoopback loop;
+	g_loop = &loop;
+	CServerSink sink;
+	loop.server = CreateUtpLibrary();
+	ASSERT_TRUE(loop.server->Create(sink));
+	StartClientAcceptor(loop);
+	const SUtpDialOptions options{ true, loop.nowMs };
+	std::unique_ptr<IStreamTransport> transport;
+	ASSERT_TRUE(loop.server->Dial(kPeerIp, kPeerPort, false, nullptr, options, transport));
+	const uint16_t ours = FrameNumbers(sink.lastPayload).connectionId;
+	const std::vector<uint8_t> stale = UtpFrame(kUtpTypeData, static_cast<uint16_t>(ours + 0x4000), 1, 1);
+	loop.server->ProcessDatagram(stale.data(), stale.size(), kPeerIp, kPeerPort, loop.nowMs);
+	const uint16_t heldPort = kPeerPort + kUtpPortRemapWindow;
+	Pump(loop, 64, heldPort);
+	ASSERT_TRUE(transport->IsConnected());
+	ASSERT_TRUE(loop.server->HasRegisteredPeer(kPeerIp, heldPort));
+
+	const uint8_t payload = 0x44;
+	ExchangeOneFrameEachWay(loop, *transport, payload);
+	const uint16_t movedPort = heldPort + 100;
+	loop.clientSourcePort = movedPort;
+	utp_iovec second{ const_cast<uint8_t *>(&payload), 1 };
+	ASSERT_EQUALS(1, (int)utp_writev(loop.clientSocket, &second, 1));
+	Pump(loop);
+	ASSERT_TRUE(loop.server->HasRegisteredPeer(kPeerIp, movedPort));
+	ASSERT_EQUALS((int)movedPort, (int)transport->GetPeerPort());
+	ASSERT_EQUALS(1, (int)sink.streamMoves);
+	Teardown(loop);
+}
+
 TEST(UtpLibraryAdapter, AFrameThatDoesNotProveItselfIsDroppedWithoutAnRst)
 {
 	SLoopback loop;

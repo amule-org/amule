@@ -586,7 +586,7 @@ target_link_libraries (QuicCapsHoldoffTest muleunit mulecommon)
 
 # Direct outbound eligibility, without the application or libutp.
 add_executable (UtpDialPolicyTest UtpDialPolicyTest.cpp)
-target_include_directories (UtpDialPolicyTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_include_directories (UtpDialPolicyTest PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/include)
 target_link_libraries (UtpDialPolicyTest muleunit mulecommon)
 add_test (NAME UtpDialPolicyTest COMMAND UtpDialPolicyTest)
 

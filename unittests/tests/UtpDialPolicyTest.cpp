@@ -26,6 +26,8 @@
 #include "UtpDialPolicy.h"
 #include "HelloTieBreak.h"
 #include "QuicCapabilityCache.h"
+#include "Types.h"
+#include <protocol/ed2k/Constants.h> // Needed for DOWNLOADTIMEOUT
 
 #include <array>
 #include <optional>
@@ -837,6 +839,23 @@ TEST(UtpDialPolicy, AResendNeverLowersTheLastSentNumber)
 	ASSERT_FALSE(IsUtpSeqAhead(99, 100));
 	ASSERT_FALSE(IsUtpSeqAhead(100, 100));
 	ASSERT_FALSE(IsUtpSeqAhead(65'535, 1));
+}
+
+// libutp's keep-alive interval (KEEPALIVE_INTERVAL, utp_internal.cpp).
+constexpr std::uint64_t kLibutpKeepAliveMs = 29'000;
+
+TEST(UtpDialPolicy, AStreamEndsOnlyAfterItsPeerWasSilentForTheWholeWindow)
+{
+	// Never heard: libutp's own handshake timeout owns such a stream.
+	ASSERT_FALSE(IsUtpStreamSilent(false, 0, 10 * kUtpSilentStreamMs));
+	ASSERT_FALSE(IsUtpStreamSilent(true, 10'000, 10'000 + kUtpSilentStreamMs - 1));
+	ASSERT_TRUE(IsUtpStreamSilent(true, 10'000, 10'000 + kUtpSilentStreamMs));
+	// A clock that steps back never ends a stream.
+	ASSERT_FALSE(IsUtpStreamSilent(true, 10'000, 9'000));
+	// One lost keep-alive never ends a live stream, and a dead download ends before its timeout,
+	// while the source is still downloading.
+	ASSERT_TRUE(kUtpSilentStreamMs > 2 * kLibutpKeepAliveMs);
+	ASSERT_TRUE(kUtpSilentStreamMs < static_cast<std::uint64_t>(DOWNLOADTIMEOUT));
 }
 
 TEST(UtpDialPolicy, ProbeFiresOnlyForAFreshlySilentReceiver)

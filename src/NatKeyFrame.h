@@ -558,9 +558,13 @@ struct UtpSynPlan
 };
 
 /**
- * A server-vouched hash outranks an announced one, and conflicting vouchers key nothing. Our key
- * frame answers only a plain SYN from an endpoint a rendezvous announced, once per window: an
- * obfuscated SYN means the dialler already holds our key.
+ * At the port a rendezvous named, a server-vouched hash outranks an announced one, and conflicting
+ * vouchers key nothing. A NAT may have moved the dialler's port, so another port of an address with
+ * one expected entry is matched as for an inbound QUIC Initial (IsExpectedAllowingMovedPort()). There
+ * the key the dialler announced from its own port comes first, since another dialler behind the
+ * same NAT may be the one sending it: the entry keys only a dialler that announced none. Our key
+ * frame answers only a plain SYN from such an endpoint, once per window: an obfuscated SYN means the
+ * dialler already holds our key.
  */
 inline UtpSynPlan PlanUtpSyn(CExpectedPeers &expected,
 	CHeldKeys &held,
@@ -573,14 +577,21 @@ inline UtpSynPlan PlanUtpSyn(CExpectedPeers &expected,
 {
 	UtpSynPlan plan;
 	std::optional<Hash> announced = held.Take(ip, port, nowMs);
-	if (!canObfuscate || expected.HasConflictingVoucher(ip, port, nowMs)) {
+	if (!canObfuscate) {
 		return plan;
 	}
-	plan.key = expected.VouchedHash(ip, port, nowMs);
+	if (!announced || expected.IsExpected(ip, port, nowMs)) {
+		const CExpectedPeers::SVouch vouch = expected.VouchAllowingMovedPort(ip, port, nowMs);
+		if (vouch.conflicted) {
+			return plan;
+		}
+		plan.key = vouch.hash;
+	}
 	if (!plan.key) {
 		plan.key = announced;
 	}
-	plan.sendKeyFrame = plan.key.has_value() && !synObfuscated && expected.IsExpected(ip, port, nowMs) &&
+	plan.sendKeyFrame = plan.key.has_value() && !synObfuscated &&
+			    expected.IsExpectedAllowingMovedPort(ip, port, nowMs) &&
 			    gate.TryAcquire(ip, port, nowMs);
 	return plan;
 }
