@@ -351,6 +351,17 @@ public:
 		return true;
 	}
 
+	//! Whether an attempt for @a hash is still pending: a 0x11 handoff may only dial its source
+	//! while the rendezvous we sent with our 0x01 for that target lives.
+	bool IsPendingFor(const KadRendezvousHash &hash, std::uint64_t now) const
+	{
+		return std::any_of(
+			m_attempts.begin(), m_attempts.end(), [&hash, now](const SAttempt &attempt) {
+				return attempt.target.hash == hash && now >= attempt.startedAt &&
+				       now - attempt.startedAt < kRequesterAttemptMs;
+			});
+	}
+
 	// Everything due now, each returned once. A send whose moment a slow tick missed is skipped.
 	std::vector<SKadRendezvousAction> TakeDue(std::uint64_t now)
 	{

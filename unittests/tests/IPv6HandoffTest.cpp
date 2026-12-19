@@ -230,7 +230,9 @@ TEST(IPv6Handoff, RefusesHandoffsThatAreNotExactlyItsShape)
 	ASSERT_FALSE(ParseIPv6Handoff(withoutCaps.data(), withoutCaps.size()).has_value());
 	std::vector<std::uint8_t> withoutAnswer = bytes;
 	withoutAnswer[1] &= ~kIPv6HandoffFlagAnswer;
-	ASSERT_FALSE(ParseIPv6Handoff(withoutAnswer.data(), withoutAnswer.size()).has_value());
+	// eMuleQt sends its own handoffs with the answer flag off, and an aMule requester never sends
+	// one for it to answer: the flag is optional on what we read.
+	ASSERT_TRUE(ParseIPv6Handoff(withoutAnswer.data(), withoutAnswer.size()).has_value());
 
 	// The flag and the address travel together: neither side of that pair alone parses.
 	std::vector<std::uint8_t> flagWithoutAddress(bytes.begin(), bytes.begin() + kIPv6HandoffSize);

@@ -278,9 +278,11 @@ inline std::vector<std::uint8_t> BuildIPv6Handoff(const IPv6Handoff &handoff) no
 	return out;
 }
 
-//! Reads the 0x11 payload back: the version, the caps and answer flags, the exact size, and a
-//! non-zero sender hash. The HasIPv6 flag and the sixteen address bytes travel together, so a
-//! size without the flag, or the flag without the size, does not parse.
+//! Reads the 0x11 payload back: the version, the caps flag, the exact size, and a non-zero
+//! sender hash. The HasIPv6 flag and the sixteen address bytes travel together, so a size without
+//! the flag, or the flag without the size, does not parse. The answer flag is optional on what we
+//! read: eMuleQt sends its own handoffs with it off, and an aMule requester never sends one for
+//! it to answer.
 inline std::optional<IPv6Handoff> ParseIPv6Handoff(const std::uint8_t *data, std::size_t size) noexcept
 {
 	if (!data || (size != kIPv6HandoffSize && size != kIPv6HandoffSizeWithIPv6)) {
@@ -290,8 +292,7 @@ inline std::optional<IPv6Handoff> ParseIPv6Handoff(const std::uint8_t *data, std
 		return std::nullopt;
 	}
 	const std::uint8_t flags = data[1];
-	if ((flags & (kIPv6HandoffFlagCaps | kIPv6HandoffFlagAnswer)) !=
-		(kIPv6HandoffFlagCaps | kIPv6HandoffFlagAnswer)) {
+	if ((flags & kIPv6HandoffFlagCaps) == 0) {
 		return std::nullopt;
 	}
 	const bool hasIPv6 = (flags & kIPv6HandoffFlagHasIPv6) != 0;

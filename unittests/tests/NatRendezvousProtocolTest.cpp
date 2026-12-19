@@ -687,7 +687,7 @@ TEST(NatRendezvousProtocol, RequesterEnvelopeCarriesOurUdp6WhenWeHaveOne)
 
 	// What the buddy forwards: the element survives into the body the target parses, past the
 	// zero marker that opens it.
-	const Bytes forwarded = NatRendezvous::BuildForwardedRendezvous(parsed->request);
+	const Bytes forwarded = NatRendezvous::BuildForwardedRendezvous(parsed->request, {});
 	const auto targetParsed = NatRendezvous::ParseRendezvousRequestWithHint(
 		forwarded.data() + NatRendezvous::kHashSize, forwarded.size() - NatRendezvous::kHashSize);
 	ASSERT_TRUE(targetParsed.has_value());

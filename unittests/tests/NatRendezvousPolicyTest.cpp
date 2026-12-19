@@ -195,6 +195,16 @@ TEST(NatRendezvousPolicy, RequesterSendsThreeTimesFiveSecondsApart)
 	ASSERT_EQUALS(0u, CountOf(requests.TakeDue(16000), Action::Send));
 }
 
+TEST(NatRendezvousPolicy, AHandoffMayOnlyDialWhileItsRendezvousIsPending)
+{
+	Requests requests;
+	ASSERT_TRUE(requests.Start(Target(7), 1000));
+	ASSERT_TRUE(requests.IsPendingFor(HashOf(7), 1000));
+	ASSERT_FALSE(requests.IsPendingFor(HashOf(8), 1000));
+	// Once the attempt window has passed, a handoff naming it no longer dials.
+	ASSERT_FALSE(requests.IsPendingFor(HashOf(7), 1000 + NatRendezvous::kRequesterAttemptMs));
+}
+
 // A type 6 source is asked directly, as eMuleQt does: up to three OP_DIRECTCALLBACKREQ 2 s apart
 // to the source itself, and a dial to its Kad endpoint after 1 s without a punch.
 NatRendezvous::SKadRendezvousTarget DirectTarget(std::uint8_t hash, std::uint32_t ip = kTargetIP)
