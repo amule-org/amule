@@ -6,8 +6,9 @@
 A fake ed2k-server gives the daemon a LowID and the hole punch (0x20000). Before any rendezvous, a
 uTP SYN (`0xB2 0x00`) and a QUIC Initial (`0xB2 0x01`) from the daemon's own private address and
 from loopback get no answer. Then the server sends an OP_LOWID_HOLEPUNCH_INFO (0x61) naming a peer
-at the private address. A new socket at that address, on another port, gets an ST_STATE for its
-SYN and a Retry for its Initial; loopback still gets nothing.
+at the private address. The named peer on another port, as after its NAT moved the port, gets an
+ST_STATE for its SYN, obfuscated with its hash as at the named port, and a Retry for its Initial;
+loopback still gets nothing.
 """
 import contextlib
 import os
@@ -38,13 +39,14 @@ def quic_initial():
 
 
 def answers(peer):
-    """What the daemon sent back: 'utp' for an ST_STATE, 'quic' for a Retry."""
+    """What the daemon sent back: 'utp' for a plain ST_STATE, 'utp keyed' for one obfuscated with the
+    peer's hash, 'quic' for a Retry."""
     seen = set()
-    for _form, payload in peer.received:
+    for form, payload in peer.received:
         if not payload or len(payload) < 3 or payload[0] != NATT_FRAME:
             continue
         if payload[1] == FRAME_UTP and payload[2] >> 4 == ST_STATE:
-            seen.add('utp')
+            seen.add('utp keyed' if form == 'obfuscated' else 'utp')
         elif payload[1] == FRAME_QUIC and payload[2] & 0xF0 == 0xF0:
             seen.add('quic')
     return seen
@@ -80,6 +82,7 @@ def drive(binary, address):
         session.send(OP_LOWID_HOLEPUNCH_INFO, PunchServer.info(named, session))
         time.sleep(1.0)
         other_port = Peer(address, 0)
+        other_port.hash = named.hash
         stack.callback(other_port.close)
         result['after, another port of the named IP'] = probe(other_port, address, udp)
         stranger.received.clear()
@@ -87,7 +90,7 @@ def drive(binary, address):
         expected = {
             'before, same address': set(),
             'before, loopback': set(),
-            'after, another port of the named IP': {'utp', 'quic'},
+            'after, another port of the named IP': {'utp keyed', 'quic'},
             'after, loopback': set(),
         }
         if result != expected:

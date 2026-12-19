@@ -447,6 +447,7 @@ public:
 	{
 		utp_check_timeouts(m_context);
 		ProbeIdleStreams();
+		EndSilentStreams();
 	}
 
 private:
@@ -495,6 +496,8 @@ private:
 		std::uint64_t lastDataReceivedMs = 0;
 		bool probed = false;
 		std::uint64_t lastProbeMs = 0;
+		//! When this stream last heard any frame from its peer, keep-alives included.
+		std::uint64_t lastHeardMs = 0;
 	};
 
 	static sockaddr_in MakeAddress(uint32_t ip, uint16_t port)
@@ -669,6 +672,36 @@ private:
 		}
 	}
 
+	//! Ends every connected stream that has heard nothing from its peer for kUtpSilentStreamMs. libutp
+	//! times out only on its own unacknowledged sends, so a downloader whose path died would wait for
+	//! the download timeout, then lose the source over the dead stream.
+	void EndSilentStreams()
+	{
+		const std::uint64_t nowMs = NowMs();
+		std::vector<utp_socket *> silent;
+		for (const auto &entry : m_endpoints) {
+			const CUtpSocketTransport *transport = TransportOf(entry.first);
+			const auto state = m_peerStreams.find(entry.first);
+			if (transport != nullptr && transport->IsConnected() &&
+				state != m_peerStreams.end() &&
+				IsUtpStreamSilent(state->second.known, state->second.lastHeardMs, nowMs)) {
+				silent.push_back(entry.first);
+			}
+		}
+		// Apart from the scan: ending a stream can reach Forget(), which edits m_endpoints and may
+		// destroy a socket listed here, so each one is looked up again first.
+		for (utp_socket *socket : silent) {
+			if (m_endpoints.count(socket) == 0) {
+				continue;
+			}
+			if (CUtpSocketTransport *transport = TransportOf(socket)) {
+				RemoveRemapCandidate(socket);
+				// Reported lost, so its socket closes it from the main thread.
+				transport->OnEnded(EUtpTransportFailure::TimedOut);
+			}
+		}
+	}
+
 	//! Monotonic milliseconds for the probe's own bookkeeping. The probe is driven by CheckTimeouts(),
 	//! which carries no time, so it keeps one clock domain of its own rather than mixing the caller's
 	//! injected one into it.
@@ -728,23 +761,19 @@ private:
 		}
 	}
 
-	//! The socket a frame from this endpoint belongs to, when only one registered stream could own it
-	//! or a recorded connection id picks one out. Ambiguity yields none, so nothing is learned.
+	//! The socket a frame from this endpoint belongs to: the one that receives on its connection id,
+	//! as libutp looks it up. A frame for another connection, such as a late one for a stream that
+	//! closed, yields none, so it teaches no stream a wrong id.
 	utp_socket *ResolveInboundSocket(const Endpoint &source, std::uint32_t connectionId) const
 	{
 		const auto at = m_socketsAtEndpoint.find(source);
 		if (at == m_socketsAtEndpoint.end()) {
 			return nullptr;
 		}
-		const std::vector<utp_socket *> &sockets = at->second;
-		if (sockets.size() == 1) {
-			return sockets.front();
-		}
-		// Several streams can share an endpoint; only a recorded connection id tells them apart.
-		for (utp_socket *socket : sockets) {
+		for (utp_socket *socket : at->second) {
 			const auto state = m_peerStreams.find(socket);
-			if (state != m_peerStreams.end() && state->second.known &&
-				state->second.connectionId == connectionId) {
+			if (state != m_peerStreams.end() && state->second.hasSent &&
+				state->second.ownReceiveId == connectionId) {
 				return socket;
 			}
 		}
@@ -775,6 +804,7 @@ private:
 		state.connectionId = header->connectionId;
 		state.peerSequenceNumber = header->sequenceNumber;
 		state.peerAcknowledgeNumber = header->acknowledgeNumber;
+		state.lastHeardMs = NowMs();
 		if (header->type == kUtpTypeData) {
 			// Only data tells the probe this stream is a live download whose peer went quiet.
 			state.receivedData = true;

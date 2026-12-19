@@ -733,9 +733,10 @@ struct SynRig
 	CHeldKeys held{ 8, kHeldKeyTtlMs };
 	CSendGate gate{ 8, kKeyFrameIntervalMs };
 
-	UtpSynPlan Plan(bool synObfuscated, bool canObfuscate = true, std::uint64_t nowMs = 10)
+	UtpSynPlan
+	Plan(bool synObfuscated, bool canObfuscate = true, std::uint64_t nowMs = 10, std::uint16_t port = 1)
 	{
-		return PlanUtpSyn(expected, held, gate, 1, 1, synObfuscated, canObfuscate, nowMs);
+		return PlanUtpSyn(expected, held, gate, 1, port, synObfuscated, canObfuscate, nowMs);
 	}
 };
 } // namespace
@@ -774,6 +775,45 @@ TEST(NatKeyFrame, APlainSynFromAnExpectedKeyedPeerIsAnsweredOnceAWindow)
 	ASSERT_FALSE(rig.Plan(false, true, 20).sendKeyFrame);
 	ASSERT_TRUE(rig.Plan(false, true, 20).key == MakeHash(3));
 	ASSERT_TRUE(rig.Plan(false, true, 10 + kKeyFrameIntervalMs).sendKeyFrame);
+}
+
+// A NAT may move the dialler's port: a SYN from the address's only expected entry, at another port,
+// is keyed and answered as from the announced one, as an inbound QUIC Initial is vouched.
+TEST(NatKeyFrame, ASynFromAMovedPortIsKeyedWithTheVouchedHash)
+{
+	SynRig rig;
+	rig.expected.Expect(1, 1, 0, MakeHash(3));
+	const UtpSynPlan plan = rig.Plan(false, true, 10, 2);
+	ASSERT_TRUE(plan.key == MakeHash(3));
+	ASSERT_TRUE(plan.sendKeyFrame);
+}
+
+TEST(NatKeyFrame, ASynFromAMovedPortIsNotKeyedWhenTheAddressHasTwoEntries)
+{
+	SynRig rig;
+	rig.expected.Expect(1, 1, 0, MakeHash(3));
+	rig.expected.Expect(1, 3, 0, MakeHash(4));
+	const UtpSynPlan plan = rig.Plan(false, true, 10, 2);
+	ASSERT_FALSE(plan.key.has_value());
+	ASSERT_FALSE(plan.sendKeyFrame);
+}
+
+// Another dialler behind the same NAT, which no rendezvous named, announced its key from its port.
+TEST(NatKeyFrame, AKeyAnnouncedFromAnUnnamedPortOutranksTheMovedPortVouch)
+{
+	SynRig rig;
+	rig.expected.Expect(1, 1, 0, MakeHash(3));
+	rig.held.Hold(1, 2, MakeHash(6), 0);
+	ASSERT_TRUE(rig.Plan(false, true, 10, 2).key == MakeHash(6));
+}
+
+TEST(NatKeyFrame, AKeyAnnouncedFromAnUnnamedPortIsUsedWhenTheMovedPortVouchConflicts)
+{
+	SynRig rig;
+	rig.expected.Expect(1, 1, 0, MakeHash(3));
+	rig.expected.Expect(1, 1, 1, MakeHash(4));
+	rig.held.Hold(1, 2, MakeHash(6), 0);
+	ASSERT_TRUE(rig.Plan(false, true, 10, 2).key == MakeHash(6));
 }
 
 TEST(NatKeyFrame, AnObfuscatedSynIsNotAnsweredBecauseTheDiallerKnowsOurKey)

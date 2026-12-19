@@ -478,6 +478,18 @@ constexpr std::uint8_t kUtpTypeSyn = 4;
 constexpr std::uint64_t kUtpProbeIdleMs = 3'000;
 constexpr std::uint64_t kUtpProbeFreshMs = 15'000;
 
+//! How long a connected stream may hear nothing from its peer before we end it. libutp sends a
+//! keep-alive after 29 s without sending, so a live peer stays under this even with one keep-alive
+//! lost. It is below the 100 s download timeout, so a stream whose path died ends while it is still
+//! downloading, and the source is kept and dialled again, as a QUIC connection's idle timeout does.
+constexpr std::uint64_t kUtpSilentStreamMs = 75'000;
+
+//! Whether a stream that has heard its peer at @a lastHeardMs is silent at @a nowMs.
+inline bool IsUtpStreamSilent(bool heard, std::uint64_t lastHeardMs, std::uint64_t nowMs)
+{
+	return heard && nowMs >= lastHeardMs && nowMs - lastHeardMs >= kUtpSilentStreamMs;
+}
+
 //! What the probe decision needs: when this stream last received data, when it last sent any, and
 //! when it was last probed.
 struct SUtpProbeFacts
