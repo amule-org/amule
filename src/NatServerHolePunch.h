@@ -259,8 +259,8 @@ struct KeepaliveFacts
 	// This target has a NAT-T transport: without one, advertising support would enrol a client
 	// that cannot act on a punch.
 	bool canDial = false;
-	// The wake keepalive is active (CServerConnect::IsWakeKeepaliveActive()). eNode-go waits for
-	// it without SRV_TCPFLG_LOWID_HOLEPUNCH.
+	// The wake keepalive is active (CServerConnect::IsWakeKeepaliveActive()). eNode-go v0.5.40 and
+	// older wait for it without SRV_TCPFLG_LOWID_HOLEPUNCH.
 	bool wakeKeepaliveActive = false;
 };
 
@@ -715,7 +715,7 @@ private:
 // Wake keepalive (ed2k-server's hole-punch extension). The server wakes the target with the NAT callback's
 // 0x37 and waits for its fresh 0x9F before it hands out the target's port: in a 30-byte 0x61 after a 0x60
 // (ed2k-server 0.9.85), or in a 0xA7 to a requester on another server. ed2k-server sets 0x100000 in both flag
-// words; eNode-go sets it only in the UDP word and runs no 0x60.
+// words; eNode-go v0.5.40 and older set it only in the UDP word and run no 0x60.
 inline bool ServerWaitsForWakeKeepalive(std::uint32_t tcpFlags, std::uint32_t udpFlags)
 {
 	return (tcpFlags & SRV_TCPFLG_PUNCH_WAKE) != 0 || (udpFlags & SRV_UDPFLG_FOREIGN_NAT_CALLBACK) != 0;
@@ -794,13 +794,27 @@ private:
 constexpr std::uint64_t kWakeInfoTimeoutMs = 5'000;
 constexpr std::size_t kMaxPendingWakes = 16;
 
-// Whether a TCP 0x37 is a wake to answer with our 0x9F. Requester ID 0 is a cross-server wake on
-// every wake-keepalive server. Any other ID can be a 0x60 wake only on a server that runs 0x60; on
-// eNode-go it is a plain NAT callback, dialled at once.
-inline bool ShouldAnswerWakeWithKeepalive(
-	bool wakeKeepaliveActive, std::uint32_t requesterId, bool serverAcceptsHolePunchRequest)
+// The channel a forwarded NAT callback came in on: a TCP 0x37 or a UDP 0xA7.
+enum class EWakeChannel : std::uint8_t
 {
-	return wakeKeepaliveActive && (requesterId == 0 || serverAcceptsHolePunchRequest);
+	Tcp,
+	Udp
+};
+
+// Whether a forwarded NAT callback is a wake to answer with our 0x9F. Requester ID 0 is a
+// cross-server wake on every wake-keepalive server, on either channel. Any other ID can be a 0x60
+// wake only in a TCP 0x37 from a server that runs 0x60: on another server it is a plain NAT
+// callback, and a UDP 0xA7 with one answers our own 0xA6. Both are dialled at once.
+// @a serverAcceptsHolePunchRequest is read for TCP only.
+inline bool ShouldAnswerWakeWithKeepalive(EWakeChannel channel,
+	bool wakeKeepaliveActive,
+	std::uint32_t requesterId,
+	bool serverAcceptsHolePunchRequest)
+{
+	if (!wakeKeepaliveActive) {
+		return false;
+	}
+	return requesterId == 0 || (channel == EWakeChannel::Tcp && serverAcceptsHolePunchRequest);
 }
 
 // Wakes waiting for the 0x61 that names their requester; an unanswered one is handed back.

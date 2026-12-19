@@ -988,7 +988,8 @@ ed2k-server and eNode-go send.
   releases the `0x61`, but no punch, so it uses nothing from the action limit. A UDP `0xA7`
   (`OP_NAT_CALLBACKREQUESTED_UDP`) from our own server answers a NAT callback `0xA6` of ours and is
   dialled at once, except a cross-server wake (requester ID 0, below), which the server sends by UDP
-  when we asked for a callback ourselves less than 20 s before.
+  when we asked for a callback ourselves less than 20 s before. Both channels ask the same
+  `ShouldAnswerWakeWithKeepalive()`, told which one the callback came on.
 
 ### Cross-server NAT callback (ed2k-server 0.9.86)
 

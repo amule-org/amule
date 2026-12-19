@@ -202,7 +202,7 @@ public:
 		return NatServerHolePunch::ServerAcceptsHolePunchRequest(GetTCPFlags());
 	}
 	// The wake keepalive: the server waits for a woken target's 0x9F. ed2k-server (0.9.85)
-	// also wakes it for a 0x60; eNode-go only for a cross-server 0xA6.
+	// also wakes it for a 0x60; eNode-go v0.5.40 and older only for a cross-server 0xA6.
 	bool WaitsForWakeKeepalive() const
 	{
 		return NatServerHolePunch::ServerWaitsForWakeKeepalive(GetTCPFlags(), GetUDPFlags());
