@@ -204,7 +204,7 @@ TEST(NatServerHolePunch, SendsKeepaliveOnlyWhileConnectedToACapableServer)
 	notCapable.serverAnnouncesHolePunch = false;
 	ASSERT_FALSE(ShouldSendKeepalive(notCapable));
 
-	// eNode-go: no LowID hole punch, but the extension waits for our 0x9F after a wake.
+	// eNode-go v0.5.40 and older: no LowID hole punch, but the extension waits for our 0x9F after a wake.
 	KeepaliveFacts wakeKeepaliveOnly = notCapable;
 	wakeKeepaliveOnly.wakeKeepaliveActive = true;
 	ASSERT_TRUE(ShouldSendKeepalive(wakeKeepaliveOnly));
@@ -798,7 +798,7 @@ TEST(NatServerHolePunch, OnlyAServerWithThePunchWakeFlagWaitsForTheWakeKeepalive
 
 TEST(NatServerHolePunch, AnEnodeServerWaitsForTheWakeKeepaliveInItsUdpWordOnly)
 {
-	// eNode-go: the NAT callback in both words, the extension in the UDP word only.
+	// eNode-go v0.5.40 and older: the NAT callback in both words, the extension in the UDP word only.
 	ASSERT_TRUE(ServerWaitsForWakeKeepalive(0x1000, 0x1000 | 0x100000));
 	// Lugdunum's UDP word has no 0x100000.
 	ASSERT_FALSE(ServerWaitsForWakeKeepalive(0x1000, 0x17FB));
@@ -906,15 +906,27 @@ TEST(NatServerHolePunch, KeepaliveBurstsStayBounded)
 
 TEST(NatServerHolePunch, OnlyAServerThatRunsTheLowIdPunchWakesWithARequesterId)
 {
-	// Requester ID 0 is a cross-server wake on ed2k-server and on eNode-go.
-	ASSERT_TRUE(ShouldAnswerWakeWithKeepalive(true, 0, true));
-	ASSERT_TRUE(ShouldAnswerWakeWithKeepalive(true, 0, false));
-	// ed2k-server: a 0x37 with a requester ID can be a 0x60 wake, so it waits for the 0x61.
-	ASSERT_TRUE(ShouldAnswerWakeWithKeepalive(true, 6204633, true));
-	// eNode-go runs no 0x60: the same 0x37 is a NAT callback, dialled at once.
-	ASSERT_FALSE(ShouldAnswerWakeWithKeepalive(true, 6204633, false));
+	const auto tcp = EWakeChannel::Tcp;
+	// Requester ID 0 is a cross-server wake on every wake-keepalive server.
+	ASSERT_TRUE(ShouldAnswerWakeWithKeepalive(tcp, true, 0, true));
+	ASSERT_TRUE(ShouldAnswerWakeWithKeepalive(tcp, true, 0, false));
+	// A 0x37 with a requester ID can be a 0x60 wake, so it waits for the 0x61.
+	ASSERT_TRUE(ShouldAnswerWakeWithKeepalive(tcp, true, 6204633, true));
+	// A server that runs no 0x60: the same 0x37 is a NAT callback, dialled at once.
+	ASSERT_FALSE(ShouldAnswerWakeWithKeepalive(tcp, true, 6204633, false));
 	// Without an active wake keepalive every 0x37 is dialled.
-	ASSERT_FALSE(ShouldAnswerWakeWithKeepalive(false, 0, true));
+	ASSERT_FALSE(ShouldAnswerWakeWithKeepalive(tcp, false, 0, true));
+}
+
+// A UDP 0xA7 is a wake only with requester ID 0; with an ID it answers our own 0xA6.
+TEST(NatServerHolePunch, AUdpCallbackIsAWakeOnlyWithRequesterIdZero)
+{
+	const auto udp = EWakeChannel::Udp;
+	for (const bool runsLowIdPunch : { true, false }) {
+		ASSERT_TRUE(ShouldAnswerWakeWithKeepalive(udp, true, 0, runsLowIdPunch));
+		ASSERT_FALSE(ShouldAnswerWakeWithKeepalive(udp, true, 6204633, runsLowIdPunch));
+		ASSERT_FALSE(ShouldAnswerWakeWithKeepalive(udp, false, 0, runsLowIdPunch));
+	}
 }
 
 TEST(NatServerHolePunch, AForeignWakeWaitsToBeDialledAndIsNeverHandedBack)

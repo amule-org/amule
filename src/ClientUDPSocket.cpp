@@ -1274,15 +1274,16 @@ bool CClientUDPSocket::TryProcessServerWayNatCallback(uint32 ip, uint8_t *buffer
 	const NatCallback::ForwardedCallback callback =
 		NatCallback::ParseForwardedCallback(body->data, body->size);
 	NatCallback::DispatchForwardedCallback(
-		callback, [this](const NatCallback::ForwardedCallback &forwarded) {
+		callback, [this, server](const NatCallback::ForwardedCallback &forwarded) {
 			NatCallback::LogForwardedCallback(
 				logClientUDP, "OP_NAT_CALLBACKREQUESTED_UDP", forwarded);
 #ifdef AMULE_NAT_TRAVERSAL
-			// Requester ID 0 means a cross-server wake on a wake-keepalive server, sent by UDP
-			// when we asked for a callback ourselves just before; anywhere else it is a reverse
-			// callback. Every other 0xA7 answers our own 0xA6 and is dialled at once.
-			if (forwarded.requesterId == 0 && theApp->serverconnect != nullptr &&
-				theApp->serverconnect->IsWakeKeepaliveActive()) {
+			// A cross-server wake comes by UDP right after our own callback request.
+			if (NatServerHolePunch::ShouldAnswerWakeWithKeepalive(
+				    NatServerHolePunch::EWakeChannel::Udp,
+				    theApp->serverconnect->IsWakeKeepaliveActive(),
+				    forwarded.requesterId,
+				    server->SupportsLowIdHolePunch())) {
 				AnswerWakeWithKeepalive(forwarded);
 			} else {
 				DialNatCallbackPeer(forwarded);
@@ -2741,7 +2742,8 @@ void CClientUDPSocket::HandleForwardedCallback(const NatCallback::ForwardedCallb
 	CServerConnect *connect = theApp->serverconnect;
 	const CServer *server = connect != nullptr ? connect->GetCurrentServer() : nullptr;
 	if (server != nullptr &&
-		NatServerHolePunch::ShouldAnswerWakeWithKeepalive(connect->IsWakeKeepaliveActive(),
+		NatServerHolePunch::ShouldAnswerWakeWithKeepalive(NatServerHolePunch::EWakeChannel::Tcp,
+			connect->IsWakeKeepaliveActive(),
 			callback.requesterId,
 			server->SupportsLowIdHolePunch())) {
 		AnswerWakeWithKeepalive(callback);
