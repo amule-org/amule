@@ -199,16 +199,17 @@ void HandleLowIdHolePunchInfo(
 	// The punches and the port sweep that follows are driven from the punch timer. A schedule it
 	// replaces, usually a wake's, swept before the requester had our endpoint, which comes with its
 	// 0x61, so that admitted sweep carries over, once.
-	theApp->clientudp->StartPunchSchedule(info.peerIP,
-		info.udpPort,
-		now,
-		NatPunch::RendezvousPath::ServerPunch,
-		peer,
-		{},
-		theApp->clientudp->TransferableLowIdHolePunchSweep(info.peerIP, info.udpPort));
-	AddDebugLogLineN(logServer,
-		CFormat("Client UDP socket: OP_HOLEPUNCH every 100 ms, then the port sweep, to %s") %
-			Uint32_16toStringIP_Port(peerIP, info.udpPort));
+	if (theApp->clientudp->StartPunchSchedule(info.peerIP,
+		    info.udpPort,
+		    now,
+		    NatPunch::RendezvousPath::ServerPunch,
+		    peer,
+		    {},
+		    theApp->clientudp->TransferableLowIdHolePunchSweep(info.peerIP, info.udpPort))) {
+		AddDebugLogLineN(logServer,
+			CFormat("Client UDP socket: OP_HOLEPUNCH every 100 ms, then the port sweep, to %s") %
+				Uint32_16toStringIP_Port(peerIP, info.udpPort));
+	}
 	if (requester) {
 		if (theApp->clientudp->DialRendezvousPeer(peerIP, info.tcpPort, info.udpPort, peer)) {
 			serverconnect->LowIdHolePunchExpectedEndpoints().NoteDialled(

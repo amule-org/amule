@@ -363,3 +363,12 @@ TEST(QuicCapsWatch, DropsAWatchWhoseOwnerIsGone)
 	ASSERT_TRUE(f.moved.empty());
 	ASSERT_TRUE(f.watches.Empty());
 }
+
+// (rendezvousDial, capsSent): a dial with no owner, or whose CAPS did not leave, waits for nothing.
+TEST(QuicCapsHoldoff, OnlyARendezvousDialWhoseCapsWentOutWaitsForTheAnswer)
+{
+	ASSERT_TRUE(HoldsDialForCapsAnswer(true, true));
+	ASSERT_FALSE(HoldsDialForCapsAnswer(true, false));
+	ASSERT_FALSE(HoldsDialForCapsAnswer(false, true));
+	ASSERT_FALSE(HoldsDialForCapsAnswer(false, false));
+}
