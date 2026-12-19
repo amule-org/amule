@@ -203,6 +203,10 @@ public:
 	using MoveObserver = std::function<void(
 		const CNetworkAddress &, uint16_t oldPort, uint16_t newPort, EQuicReadProof)>;
 	void SetMoveObserver(MoveObserver observer) { m_moveObserver = std::move(observer); }
+	//! Told of each dial before its first datagram, with the identity the peer must prove.
+	using DialObserver = std::function<void(
+		const CNetworkAddress &, uint16_t port, const std::array<uint8_t, 16> &peer, uint64_t nowMs)>;
+	void SetDialObserver(DialObserver observer) { m_dialObserver = std::move(observer); }
 	~CQuicContext();
 	CQuicContext(const CQuicContext &) = delete;
 	CQuicContext &operator=(const CQuicContext &) = delete;
@@ -278,6 +282,7 @@ private:
 	IQuicConnectionFactory *m_factory;
 	InboundGate m_inboundGate;
 	MoveObserver m_moveObserver;
+	DialObserver m_dialObserver;
 	ConnectionMap m_connections;
 	CNatPortMoveLimiter m_moveLimiter;
 	NatRendezvous::CRequesterLimiter m_newConnectionLimiter{ kNewConnectionIntervalMs, kMaxConnections };

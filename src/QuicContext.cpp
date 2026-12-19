@@ -257,6 +257,10 @@ bool CQuicContext::Dial(const CNetworkAddress &address,
 	if (IsTableFull()) {
 		return false;
 	}
+	// Creating the connection sends its Initial.
+	if (m_dialObserver) {
+		m_dialObserver(address, port, expectedPeerIdentity, nowMs);
+	}
 	std::unique_ptr<IQuicConnection> connection =
 		m_factory->CreateOutboundForClient(address, port, expectedPeerIdentity, nowMs, owner);
 	if (!connection || connection->IsClosed()) {

@@ -236,6 +236,36 @@ TEST(QuicContext, OutboundDialCreatesOwnedConnection)
 	ASSERT_EQUALS(1u, context.ConnectionCount());
 }
 
+TEST(QuicContext, ADialTellsTheObserverWhomItDialsBeforeItsInitial)
+{
+	FakeFactory factory;
+	factory.next = std::make_unique<FakeConnection>();
+	CQuicContext context(&factory);
+	unsigned observed = 0;
+	unsigned outboundCallsBefore = 1;
+	CNetworkAddress observedAddress;
+	uint16_t observedPort = 0;
+	std::array<uint8_t, 16> observedPeer{};
+	context.SetDialObserver([&](const CNetworkAddress &address,
+					uint16_t port,
+					const std::array<uint8_t, 16> &peer,
+					uint64_t) {
+		++observed;
+		outboundCallsBefore = factory.outboundCalls;
+		observedAddress = address;
+		observedPort = port;
+		observedPeer = peer;
+	});
+
+	ASSERT_TRUE(context.Dial(kPeer, 4672, kPeerIdentity, 0));
+	ASSERT_EQUALS(1u, observed);
+	// The connection sends its Initial when it is created.
+	ASSERT_EQUALS(0u, outboundCallsBefore);
+	ASSERT_TRUE(observedAddress == kPeer);
+	ASSERT_EQUALS(4672u, observedPort);
+	ASSERT_TRUE(observedPeer == kPeerIdentity);
+}
+
 TEST(QuicContext, HasDialForOnlyWhileTheOwnersConnectionIsOpen)
 {
 	const auto *owner = reinterpret_cast<const CUpDownClient *>(static_cast<uintptr_t>(1));
@@ -759,9 +789,16 @@ TEST(QuicContext, FullTableRefusesOutboundBeforeCreatingHandshake)
 		ASSERT_TRUE(
 			context.ProcessDatagram(payload.data(), payload.size(), PeerNumber(i + 1), 4662, 0));
 	}
+	unsigned observed = 0;
+	context.SetDialObserver(
+		[&](const CNetworkAddress &, uint16_t, const std::array<uint8_t, 16> &, uint64_t) {
+			++observed;
+		});
 	factory.next = std::make_unique<FakeConnection>();
 	ASSERT_TRUE(!context.Dial(PeerNumber(CQuicContext::kMaxConnections + 1), 4662, kPeerIdentity, 0));
 	ASSERT_EQUALS(0u, factory.outboundCalls);
+	// A refused dial sends nothing, so nothing is noted for it.
+	ASSERT_EQUALS(0u, observed);
 	ASSERT_EQUALS(CQuicContext::kMaxConnections, context.ConnectionCount());
 }
 
