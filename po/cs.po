@@ -6,12 +6,13 @@
 # David Watzke <david@watzke.cz>, 2010.
 # mslr8 <hosted.weblate.org.poncho089@passmail.net>, 2026.
 # Tomáš Homola <molekula2000@users.noreply.hosted.weblate.org>, 2026.
+# Jakub Svatuška <kuba.svatuska@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-10 11:12+0000\n"
+"PO-Revision-Date: 2026-12-18 23:58+0000\n"
 "Last-Translator: mslr8 <hosted.weblate.org.poncho089@passmail.net>\n"
 "Language-Team: Czech <https://hosted.weblate.org/projects/amule/amule-application/cs/>\n"
 "Language: cs\n"
@@ -19,7 +20,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=((n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2);\n"
-"X-Generator: Weblate 2026.12.2.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 "X-Poedit-SourceCharset: UTF-8\n"
 
 #: src/AboutDialog.cpp
@@ -1280,15 +1281,15 @@ msgstr "Opětovné připojení se nepodařilo zahájit; zkouším znovu za chví
 #: src/amule-remote-gui.cpp
 #, c-format
 msgid "The core is preparing the file list (%s)"
-msgstr ""
+msgstr "Jádro připravuje seznam souborů (%s)"
 
 #. TRANSLATORS:
 #. The list of downloads and shared files arriving from aMule. The two %s are sizes,
 #. such as "1.20 MiB" and "6.61 MiB".
 #: src/amule-remote-gui.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Receiving the file list (%s of %s)"
-msgstr "Načítání dočasných souborů (%u z %u)"
+msgstr "Načítání seznamu dočasných souborů (%s z %s)"
 
 #: src/amule-remote-gui.cpp
 msgid "Ready"
@@ -1787,9 +1788,8 @@ msgid "Status"
 msgstr "Stav"
 
 #: src/ClientNameCellDrawing.cpp
-#, fuzzy
 msgid "On your friend list"
-msgstr "Přidat %u klienta do seznamu kamarádů?"
+msgstr "Na vašem seznamu kamarádů"
 
 #: src/ClientNameCellDrawing.cpp src/ClientRef.cpp
 msgid "Verified - OK"
@@ -1817,9 +1817,8 @@ msgid "Moves up faster in our upload queue"
 msgstr "Posouvá se rychleji v naší frontě odesílání"
 
 #: src/ClientNameCellDrawing.cpp
-#, fuzzy
 msgid "Country"
-msgstr "IP2Country"
+msgstr "Země"
 
 #: src/ClientNameCellDrawing.cpp
 msgid "Does not support the eMule extended protocol"
@@ -2896,16 +2895,15 @@ msgstr "Kontrola verze není u tohoto démona k dispozici."
 
 #: src/ExternalConn.cpp
 msgid "Use GET_UPDATE for incremental detail."
-msgstr ""
+msgstr "Použijte GET_UPDATE pro přírůstkový detail."
 
 #: src/ExternalConn.cpp
 msgid "GET_UPDATE requires incremental detail."
-msgstr ""
+msgstr "GET_UPDATE vyžaduje přírůstkový detail."
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "Folder is not shared."
-msgstr "Nalezen %i známý sdílený soubor"
+msgstr "Složka není sdílená."
 
 #: src/ExternalConn.cpp
 msgid "Invalid complete-file deletion target."
@@ -3522,15 +3520,14 @@ msgid "Open ports on the router (UPnP, PCP)"
 msgstr "Otevřené porty na routeru (UPnP, PCP)"
 
 #: src/FirstRunWizard.cpp
-#, fuzzy
 msgid ""
 "Lets aMule ask your router to forward the ports above and to\n"
 "open them in its IPv6 firewall, so other peers can\n"
 "reach you (a \"HighID\"). Turn off if your router supports\n"
 "neither UPnP nor PCP, or you set up the router yourself."
 msgstr ""
-"Umožní aMule požádat váš router o přesměrování výše uvedených portů,\n"
-"a o otevření TCP portu v jeho IPv6 firewallu, takže se budou moci ostatní peeři\n"
+"Umožní aMule požádat váš router o přesměrování výše uvedených portů \n"
+"a o otevření jich ve jeho IPv6 firewallu, takže se budou moci ostatní peeři\n"
 "k vám připojit (\"HighID\"). Vypněte toto, pokud váš router nepodporuje\n"
 "UPnP ani PCP, nebo pokud router sami nastavujete."
 
@@ -5511,16 +5508,16 @@ msgstr "Kalkulačka šířky pásma..."
 
 #: src/muuli_wdr.cpp
 msgid "Add upload slots while upload is below the limit"
-msgstr ""
+msgstr "Přidat odesílací sloty pokud je nahrávání pod limitem"
 
 #: src/muuli_wdr.cpp
 #, no-c-format
 msgid "While upload stays below 95% of the limit for 5 seconds, aMule opens one more slot every 2 seconds, up to 50% more slots."
-msgstr ""
+msgstr "Pokud odesílání zůstává pod 95% limitu po dobu 5 sekund, aMule otevírá každé 2 sekundy další slot, celkem až 50% více slotů."
 
 #: src/muuli_wdr.cpp
 msgid "Extra upload slots need an upload limit set just below your real line speed. With no limit they do nothing. With a limit above your line speed, they add slots to a saturated line."
-msgstr ""
+msgstr "Dodatečné sloty pro odesílání potřebují nastavení limitu odesílání, který bude těsně pod rychlostí internetového připojení. Bez nastavení limitu nic neudělají. S limitem nad rychlost vašeho připojení, budou sloty přidávány do již nasycené kapacity připojení."
 
 #: src/muuli_wdr.cpp
 msgid "Ports"
@@ -5543,9 +5540,8 @@ msgid "This UDP port is used for extended eD2k requests and Kad network"
 msgstr "Tento port UDP se používá pro rozšířené požadavky eD2k a síť Kad"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP and UDP ports in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
-msgstr "Požádá router, aby přesměroval porty IPv4 pomocí UPnP a otevřel TCP port v jeho IPv6 firewallu pomocí UPnP nebo PCP. Ostatní peerové se k vám pak budou moci připojit."
+msgstr "Požádá router, aby přesměroval porty IPv4 pomocí UPnP a otevřel TCP a UDP porty v jeho IPv6 firewallu pomocí UPnP nebo PCP. Ostatní peeři se k vám pak budou moci připojit."
 
 #: src/muuli_wdr.cpp
 msgid "UPnP TCP Port (Optional):"
@@ -6757,21 +6753,19 @@ msgstr "Vynutit kompresi ZLIB"
 
 #: src/muuli_wdr.cpp
 msgid "Log level:"
-msgstr ""
+msgstr "Úroveň logování:"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Debug"
 msgstr "Ladění"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Warning"
-msgstr "běží"
+msgstr "Varování"
 
 #: src/muuli_wdr.cpp
 msgid "Error"
-msgstr ""
+msgstr "Chyba"
 
 #: src/muuli_wdr.cpp
 msgid "Only to Logfile"

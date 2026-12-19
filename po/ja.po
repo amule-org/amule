@@ -11,7 +11,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-17 19:02+0000\n"
+"PO-Revision-Date: 2026-12-18 23:58+0000\n"
 "Last-Translator: Liner Seven <linerseven@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Japanese <https://hosted.weblate.org/projects/amule/amule-application/ja/>\n"
 "Language: ja\n"
@@ -5771,6 +5771,11 @@ msgid ""
 "\n"
 "Technical detail: rejects AICH publish tags from nodes advertising Kad protocol versions below 0x09."
 msgstr ""
+"Kad 経由のファイル修復ハッシュ共有および使用が有効になっている場合にのみ適用されます。ハッシュをサポートするのに古すぎるKad バージョンを広報しているノードが公開したハッシュは無視します。\n"
+"\n"
+"ノードの報告するバージョンは古くなっていたり不正確であったりする可能性があるため、これにより有効なハッシュが除外される可能性があり受け入れられたハッシュの信頼性が保証されるわけではありません。バージョンの不明なノードは引き続き受け入れられます。\n"
+"\n"
+"技術詳細: Kadプロトコルバージョンが0x09未満であることを広報しているノードからのAICH公開タグを拒否します。"
 
 #: src/muuli_wdr.cpp
 msgid "Media metadata extraction"
@@ -5846,7 +5851,7 @@ msgstr "次の条件に一致するファイルとフォルダを除外:"
 
 #: src/muuli_wdr.cpp
 msgid "Files and folders whose name matches are not shared. A matching folder inside a share that includes its subfolders is skipped with everything in it; a folder you share yourself is always shared. Matching is case-insensitive. As wildcards: patterns separated by '|', e.g. .DS_Store|Thumbs.db|*.tmp, where '*' matches any run of characters and '?' a single one. Tick the box below to write one regular expression instead."
-msgstr ""
+msgstr "名称が一致するファイル・フォルダは共有されません。共有内のサブフォルダを含む名称一致フォルダはその中のすべてのコンテンツとともに共有対象から除外されます; ご自身で共有設定したフォルダは常に共有されます。一致判定で大文字小文字は区別されません。ワイルドカードとして: '|' で区切られたパターンを指定でき（例: .DS_Store|Thumbs.db|*.tmp）、'*' は任意の文字列に '?' は１文字にそれぞれ一致します。正規表現を代わりに１つ指定するには下のチェックボックスにチェックを入れてください。"
 
 #: src/muuli_wdr.cpp
 msgid "Patterns are regular expressions"
@@ -5854,45 +5859,43 @@ msgstr "パターンを正規表現として扱う"
 
 #: src/muuli_wdr.cpp
 msgid "When set, the whole field is one regular expression: '|' is alternation, and '*' and '?' take their regular-expression meaning rather than the wildcard one. When unset, it is a list of '|'-separated wildcards."
-msgstr ""
+msgstr "設定されている場合は項目全体がひとつの正規表現になります: '|' は選択記号として機能し、 '*' と '?' はワイルドカードを意味せず正規表現としての意味を持ちます。設定されていない場合、項目は '|'で区切られたワイルドカードの一覧になります。"
 
 #: src/muuli_wdr.cpp
 msgid "Show how many of the files and folders in your shared folders the current pattern would exclude, counted over the last scan."
-msgstr ""
+msgstr "前回のスキャン結果に基づいて共有フォルダ内のファイル・フォルダのうちどれだけ除外されるかを現在のパターンにより表示します。"
 
 #: src/muuli_wdr.cpp
 msgid "Folders the daemon allows remote changes in"
-msgstr ""
+msgstr "リモートからの変更をデーモンが許可するフォルダ"
 
 #: src/muuli_wdr.cpp
 msgid "(Read-only. Configured on the daemon; if empty, the daemon refuses every remote folder change.)"
-msgstr ""
+msgstr "（読取専用。デーモン側で設定; 空の場合、デーモンはすべてのリモートフォルダの変更を拒否します。）"
 
 #: src/muuli_wdr.cpp
 msgid "When the connected core's files live on a different machine, map a path prefix it reports to where that filesystem is reachable from here (a network share, say) so \"Open\" and \"Show in folder\" work."
-msgstr ""
+msgstr "接続されたコアファイルが別な端末にある場合は、そのコアが報告するパスプレフィックスを、\"開く\" や \"フォルダを表示\" が正しく機能するよう当該ファイルシステムへアクセスできる場所（ネットワーク共有など）へここからマッピングします。"
 
 #: src/muuli_wdr.cpp src/PrefsUnifiedDlg.cpp
 msgid "Path Mappings"
-msgstr ""
+msgstr "パスのマッピング"
 
 #: src/muuli_wdr.cpp src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Remote prefix"
-msgstr "リモートサーバ"
+msgstr "リモートプレフィックス"
 
 #: src/muuli_wdr.cpp
 msgid "A path prefix as the core reports it, e.g. /home/user/downloads/incoming"
-msgstr ""
+msgstr "コアが報告するパスプレフィックス、例えば /home/user/downloads/incoming"
 
 #: src/muuli_wdr.cpp src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Local prefix"
-msgstr "ローカルサーバ"
+msgstr "ローカルプレフィックス"
 
 #: src/muuli_wdr.cpp
 msgid "Where that same folder is reachable from this computer, e.g. a mounted network share"
-msgstr ""
+msgstr "当該フォルダがこのコンピュータからアクセス可能な場合（例: マウント済みのネットワーク共有など）"
 
 #: src/muuli_wdr.cpp
 msgid "Graphs"
@@ -6004,11 +6007,11 @@ msgstr "同時に行う Kad ソース検索数"
 
 #: src/muuli_wdr.cpp
 msgid "Firewalled Kad nodes served as buddy"
-msgstr ""
+msgstr "バディとして機能するファイアウォール保護されたKadノード"
 
 #: src/muuli_wdr.cpp
 msgid "How many firewalled Kad nodes this node relays callbacks for. Each one holds a connection, so at most a tenth of the connection limit is served."
-msgstr ""
+msgstr "このノードがコールバックを中継するファイアウォール保護されたKadノードの数です。各ノードは１つの接続を保持する為、処理できるのは接続制限の最大１０分の１までになります。"
 
 #: src/muuli_wdr.cpp
 msgid "Kad source re-search interval (minutes)"
@@ -6020,11 +6023,11 @@ msgstr "ソースの再問い合わせ間隔（分）"
 
 #: src/muuli_wdr.cpp
 msgid "Download write buffer limit (MiB)"
-msgstr ""
+msgstr "ダウンロード書込のバッファ上限（MiB）"
 
 #: src/muuli_wdr.cpp
 msgid "Total received download data waiting to be written. A larger limit can smooth short disk stalls at the cost of more memory. Already requested data can exceed this limit."
-msgstr ""
+msgstr "書き込み待ちの受信済ダウンロードデータの合計量です。この制限値を大きくするとメモリ使用量が増える代わりにディスクの短時間の停止を緩和できます。この制限値をすでに要求済みのデータが超える場合があります。"
 
 #: src/muuli_wdr.cpp
 msgid "File Buffer Size: 240000 bytes"
@@ -6048,23 +6051,23 @@ msgstr "サーバ接続のリフレッシュ空間：無効にする"
 
 #: src/muuli_wdr.cpp
 msgid "Appearance: "
-msgstr ""
+msgstr "外観: "
 
 #: src/muuli_wdr.cpp
 msgid "Follow system"
-msgstr ""
+msgstr "システムに準拠"
 
 #: src/muuli_wdr.cpp
 msgid "Light mode"
-msgstr ""
+msgstr "ライトモード"
 
 #: src/muuli_wdr.cpp
 msgid "Dark mode"
-msgstr ""
+msgstr "ダークモード"
 
 #: src/muuli_wdr.cpp
 msgid "Appearance changes take effect after restarting aMule."
-msgstr ""
+msgstr "変更した外観はaMuleの再起動後に反映されます。"
 
 #: src/muuli_wdr.cpp
 msgid "Skin to use: "
@@ -6156,15 +6159,15 @@ msgstr "パスワード"
 
 #: src/muuli_wdr.cpp
 msgid "Folders remote clients may use"
-msgstr ""
+msgstr "リモートクライアントが使う可能性があるフォルダ"
 
 #: src/muuli_wdr.cpp
 msgid "(Remote clients may set the incoming, temp, shared and category folders only inside these. Empty means no remote folder change is allowed. Local changes here are never restricted.)"
-msgstr ""
+msgstr "（リモートクライアントが設定できるのはこれらのフォルダ内にある受信、一時、共有、およびカテゴリのフォルダのみです。空欄の場合はリモートからのフォルダ変更が一切許可されません。ローカルな変更は一切制限されません。）"
 
 #: src/muuli_wdr.cpp
 msgid "Absolute path of a folder, e.g. /home/user/aMule. A remote client may then set any folder at or below it."
-msgstr ""
+msgstr "フォルダの絶対パス、（例: /home/user/aMule）。リモートクライアントは当該パスかその配下の任意フォルダーを設定できます。"
 
 #: src/muuli_wdr.cpp
 msgid "aMule API server parameters"
@@ -6207,13 +6210,12 @@ msgid "Guest password"
 msgstr "ゲストパスワード"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Search settings"
-msgstr "検索"
+msgstr "検索設定"
 
 #: src/muuli_wdr.cpp
 msgid "Find a setting by name. Matching pages stay in the list below, and the matching options on them are shown in bold."
-msgstr ""
+msgstr "設定を名前で検索します。一致したページは下の一覧に残り、それらのページ上の一致したオプションは太字で表示されます。"
 
 #: src/muuli_wdr.cpp
 msgid "Reset page to defaults"
@@ -6240,9 +6242,8 @@ msgid "Change priority for new assigned files"
 msgstr "新しく割り当てられたファイルの優先度を変更する"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Don't change"
-msgstr "変更しない"
+msgstr "変更しないで"
 
 #: src/muuli_wdr.cpp
 msgid "Select color for this Category (currently selected)"
@@ -6253,18 +6254,16 @@ msgid "Click this button to reset the log."
 msgstr "このボタンをクリックするとログのリセットが行います。"
 
 #: src/muuli_wdr.cpp src/ServerWnd.cpp
-#, fuzzy
 msgid "Update server list"
-msgstr "サーバリストを編集"
+msgstr "サーバー一覧を更新"
 
 #: src/muuli_wdr.cpp
 msgid "One-off URL:"
-msgstr ""
+msgstr "ワンオフURL:"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Download once"
-msgstr "ダウンロード済み"
+msgstr "一度ダウンロード"
 
 #: src/muuli_wdr.cpp
 msgid "Add server manually: Name"
@@ -6320,7 +6319,7 @@ msgstr "ここに nodes.dat ファイルの url を入力のうえ左側のボ�
 
 #: src/muuli_wdr.cpp
 msgid "Lookup diagnostics"
-msgstr ""
+msgstr "診断情報を検索"
 
 #: src/muuli_wdr.cpp
 msgid "Nodes stats"
@@ -6331,9 +6330,8 @@ msgid "Bootstrap from node: IP"
 msgstr "Node.js からのブートストラップ: IP"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Enter the IP of the node here, using the x.x.x.x format."
-msgstr "x.x.x.xフォーマットでサーバのIPアドレスを入力してください。"
+msgstr "ここにノードのIPアドレスを、 x.x.x.x の形式で入力します。"
 
 #: src/muuli_wdr.cpp
 msgid "Use Secure User Identification"
@@ -6352,9 +6350,8 @@ msgid "Support Protocol Obfuscation"
 msgstr "プロトコルの難読化を有効にする"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "This option enables Protocol Obfuscation for ed2k clients and servers, and makes aMule accept obfuscated connections. Kad UDP is always obfuscated, because the key that proves your address to a peer travels in the obfuscation header."
-msgstr "このオプションによってプロトコルの難読化を有効にできます。そうすると、aMuleは他のクライアントからの難読化された接続を受け入れられます。"
+msgstr "このオプションを有効にするとed2kクライアントおよびサーバー向けプロトコルの難読化が有効化し、aMuleが他クライアントからの難読化された接続を受け入れるようになります。ピアに対して自分のアドレスを証明するための鍵が難読化ヘッダーを介して送信されるため、Kad UDPは常に難読化します。"
 
 #: src/muuli_wdr.cpp
 msgid "Use obfuscation for outgoing connections"
@@ -6559,18 +6556,16 @@ msgid "Download the GeoIP database from the selected source."
 msgstr "選択したソースから GeoIP データベースをダウンロードします。"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Auto-update on startup and weekly"
-msgstr "起動時に自動更新する"
+msgstr "起動時と週次の自動更新"
 
 #: src/muuli_wdr.cpp
 msgid "Check for a newer GeoIP database at startup and every week while aMule is running."
-msgstr ""
+msgstr "起動時・aMule実行中に毎週GeoIPデータベースの更新を確認します。"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Enable incoming message filtering (except current chat):"
-msgstr "受信メッセージをフィルタする（現在のチャットを除く）："
+msgstr "(現在のチャットを除く) 受信メッセージのフィルタリングを有効化:"
 
 #: src/muuli_wdr.cpp
 msgid ""
@@ -6578,6 +6573,9 @@ msgid ""
 "Turning this off keeps your selected options and word list.\n"
 "Filtered messages are discarded without opening a chat or replying to the sender."
 msgstr ""
+"以下のフィルタオプションを有効にしてください。メッセージをフィルタするには少なくとも１つのオプションを選択してください。\n"
+"選択したオプションと単語リストはこの機能をオフにしても維持されます。\n"
+"フィルタされたメッセージはチャットを開いたり送信者へ返信したりせずに破棄されます。"
 
 #: src/muuli_wdr.cpp
 msgid "Filter all messages"
@@ -6601,36 +6599,37 @@ msgid ""
 "Terms match anywhere in a message: dog matches hotdog and black dog spotted.\n"
 "Wildcards are not supported. A * is literal, except that a word list of exactly * blocks every message."
 msgstr ""
+"カンマで区切られた用語を含むチャットメッセージを削除します。一致判定では大文字小文字・各用語を囲むスペースは無視されます。\n"
+"用語はメッセージ内のどこに現れても一致します: dogは hotdog や black dog spotted にも一致します。\n"
+"ワイルドカードはサポートされていません。* はリテラルとして扱われますが、単語リストが正確に * である場合すべてのメッセージがブロックされます。"
 
 #: src/muuli_wdr.cpp
 msgid "Enable advanced spam filter"
-msgstr ""
+msgstr "高度なスパムフィルターを有効化"
 
 #: src/muuli_wdr.cpp
 msgid "Block unsolicited links and repeated messages from non-friends."
-msgstr ""
+msgstr "仲間以外からの迷惑なリンクや繰り返し送られてくるメッセージをブロックします。"
 
 #: src/muuli_wdr.cpp
 msgid "Require a CAPTCHA for first messages from non-friends"
-msgstr ""
+msgstr "仲間以外からの最初のメッセージにCAPTCHA入力を必須にする"
 
 #: src/muuli_wdr.cpp
 msgid "Withhold the message until the sender solves the challenge. Clients without CAPTCHA support cannot start a chat."
-msgstr ""
+msgstr "課題を送信者が解決するまではメッセージ送信を保留します。CAPTCHA未対応のクライアントはチャットを開始できません。"
 
 #: src/muuli_wdr.cpp
 msgid "Show received messages in the log"
 msgstr "受信したメッセージをログに表示する"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "File comments"
-msgstr "ファイル・コメント"
+msgstr "ファイルコメント"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Filter file comments containing (use ',' as separator):"
-msgstr "次のストリングが入っていコメントをフィルタする（','で区分する）："
+msgstr "次を含むファイルコメントをフィルタ (区切り文字として','を使用):"
 
 #: src/muuli_wdr.cpp
 msgid ""
@@ -6638,11 +6637,13 @@ msgid ""
 "Matching ignores case and spaces around each term. Terms match anywhere in a comment: dog matches hotdog and black dog spotted.\n"
 "Wildcards are not supported; * is matched literally."
 msgstr ""
+"他のユーザーからカンマで区切られた用語を含むファイルコメントを非表示にします。チャットメッセージはフィルタリングされません。\n"
+"一致の判定では大文字小文字・各用語を囲むスペースは無視されます。用語はコメント内のどこに現れても一致します: 'dog' は 'hotdog' や'black dog spotted' にも一致します。\n"
+"ワイルドカードはサポートされていません; * は文字通り* として扱われます。"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "With these settings"
-msgstr "設定を記憶する"
+msgstr "これらの設定により"
 
 #: src/muuli_wdr.cpp
 msgid "Enable Proxy"
@@ -6709,18 +6710,16 @@ msgid "Log level:"
 msgstr ""
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Debug"
 msgstr "デバッグ"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Warning"
-msgstr "走っています"
+msgstr "警告"
 
 #: src/muuli_wdr.cpp
 msgid "Error"
-msgstr ""
+msgstr "エラー"
 
 #: src/muuli_wdr.cpp
 msgid "Only to Logfile"
@@ -6731,13 +6730,12 @@ msgid "Message Categories:"
 msgstr "メッセージのカテゴリ："
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Connected Core:"
-msgstr "接続開始日時："
+msgstr "接続済みのコア:"
 
 #: src/muuli_wdr.cpp
 msgid "This Remote GUI:"
-msgstr ""
+msgstr "このリモートGUI:"
 
 #: src/muuli_wdr.cpp src/PartFileConvertDlg.cpp
 msgid "Waiting..."
@@ -6830,7 +6828,7 @@ msgstr[0] "バイト"
 
 #: src/OtherFunctions.cpp
 msgid "TiB"
-msgstr ""
+msgstr "TiB"
 
 #: src/OtherFunctions.cpp
 msgid "k"
@@ -6855,7 +6853,7 @@ msgstr[0] "B/s"
 
 #: src/OtherFunctions.cpp
 msgid "MiB/s"
-msgstr ""
+msgstr "MiB/秒"
 
 #: src/OtherFunctions.cpp
 msgid "secs"
@@ -6879,7 +6877,7 @@ msgstr "日"
 #: src/OtherFunctions.cpp
 #, c-format
 msgid "%u kbps"
-msgstr ""
+msgstr "%u kbps"
 
 #. TRANSLATORS:
 #. Punctuation for a "label: value" pair. %s is the already-translated
@@ -6888,7 +6886,7 @@ msgstr ""
 #: src/OtherFunctions.cpp
 #, c-format
 msgid "%s:"
-msgstr ""
+msgstr "%s:"
 
 #: src/OtherFunctions.cpp
 msgid "(All files in this folder are shared with other peers)"
@@ -6929,27 +6927,27 @@ msgstr "このソースにパーツがありません"
 
 #: src/PartBarLegendUI.cpp
 msgid "You and this source both have the part"
-msgstr ""
+msgstr "あなたとこのソースの両方にパーツがあります"
 
 #: src/PartBarLegendUI.cpp
 msgid "Being downloaded from this source now"
-msgstr ""
+msgstr "現在このソースからダウンロード中です"
 
 #: src/PartBarLegendUI.cpp
 msgid "The next part that will be asked of this source"
-msgstr ""
+msgstr "このソースへ次に要求されるパーツ"
 
 #: src/PartBarLegendUI.cpp
 msgid "This source has the part and you still need it"
-msgstr ""
+msgstr "そのパーツがこのソースにあり貴方にはまだそれが必要です"
 
 #: src/PartBarLegendUI.cpp
 msgid "This peer already has the part"
-msgstr ""
+msgstr "このピアはそのパーツをすでに持っています"
 
 #: src/PartBarLegendUI.cpp
 msgid "This peer does not have the part"
-msgstr ""
+msgstr "このピアにそのパーツはありません"
 
 #: src/PartBarLegendUI.cpp
 msgid "No other source has this part"
@@ -6966,34 +6964,31 @@ msgstr "%u 以上の他のソースがこのパーツを保持しています"
 
 #: src/PartBarLegendUI.cpp
 msgid "Already read back and hashed"
-msgstr ""
+msgstr "既に読込済かつハッシュ化済"
 
 #: src/PartBarLegendUI.cpp
 msgid "Still to be read"
-msgstr ""
+msgstr "未読"
 
 #: src/PartBarLegendUI.cpp
 msgid "One block per part of the file being downloaded."
-msgstr ""
+msgstr "ダウンロード中ファイルのパーツにつき１ブロック。"
 
 #: src/PartBarLegendUI.cpp
-#, fuzzy
 msgid "One block per part of the shared file."
-msgstr "サーバのポートをここに入力してください。"
+msgstr "共有ファイルの各パーツにつき１ブロック。"
 
 #: src/PartBarLegendUI.cpp
-#, fuzzy
 msgid "One block per part of the shared file, coloured by how many other sources have it."
-msgstr "サーバのポートをここに入力してください。"
+msgstr "共有ファイルの各パーツ毎に１ブロックが表示され、そのブロックは当該部分を参照している他ソース数に応じて色分けされています。"
 
 #: src/PartBarLegendUI.cpp
-#, fuzzy
 msgid "One block per part of the shared file, showing how far the re-hash has read."
-msgstr "サーバのポートをここに入力してください。"
+msgstr "共有ファイルの各パーツ毎に１ブロックで、再ハッシュ処理がどこまで読み込んだかを表示しています。"
 
 #: src/PartBarLegendUI.cpp
 msgid "In between, darkening as other sources are added"
-msgstr ""
+msgstr "他ソースが合間に加わるにつれ、暗くなっていきます"
 
 #: src/PartFileConvert.cpp
 msgid "Waiting for partfile convert thread to die..."

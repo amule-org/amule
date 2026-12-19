@@ -15,7 +15,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-13 09:33+0000\n"
+"PO-Revision-Date: 2026-12-19 07:07+0000\n"
 "Last-Translator: Andrei Stepanov <adem@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Russian <https://hosted.weblate.org/projects/amule/amule-application/ru/>\n"
 "Language: ru\n"
@@ -5526,16 +5526,16 @@ msgstr "Калькулятор пропускной способности…"
 
 #: src/muuli_wdr.cpp
 msgid "Add upload slots while upload is below the limit"
-msgstr ""
+msgstr "Добавлять слоты отдачи, пока отдача ниже предела"
 
 #: src/muuli_wdr.cpp
 #, no-c-format
 msgid "While upload stays below 95% of the limit for 5 seconds, aMule opens one more slot every 2 seconds, up to 50% more slots."
-msgstr ""
+msgstr "Пока отдача остаётся ниже 95 % предела в течение 5 секунд, aMule открывает ещё один слот каждые 2 секунды — максимум на 50 % больше слотов."
 
 #: src/muuli_wdr.cpp
 msgid "Extra upload slots need an upload limit set just below your real line speed. With no limit they do nothing. With a limit above your line speed, they add slots to a saturated line."
-msgstr ""
+msgstr "Дополнительные слоты отдачи требуют заданного предела отдачи чуть ниже реальной скорости вашей линии. Без предела они ничего не делают. Если предел выше скорости линии, они добавляют слоты на и без того насыщенную линию."
 
 #: src/muuli_wdr.cpp
 msgid "Ports"
