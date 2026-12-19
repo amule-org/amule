@@ -1476,9 +1476,9 @@ reask.
   below under `0xB2` (`OP_UDPRESERVEDPROT2`) from its IPv6 socket. It never
   dials it. The requester keeps the source of that frame as the target's IPv6
   endpoint and dials it, so the requester dials there too. uTP admits IPv4
-  peers only, so the frame arms QUIC alone. Reading a `0x11` and sending our
-  own `0x01` handoff request are later steps: a received `0x11` is dropped
-  unread, with a rate-limited debug line.
+  peers only, so the frame arms QUIC alone. We send our own `0x01` handoff
+  request when we serve QUIC over an IPv6 NAT-T source; a received `0x11` is
+  still dropped unread, with a rate-limited debug line, until the reader lands.
 
   The payload, as eMuleQt's `sendHandoff` writes it:
 
@@ -1493,8 +1493,9 @@ reask.
   | 25 | 16 | Our public IPv6, only with the HasIPv6 flag |
 
   The answer flag is always set: eMuleQt reads a `0x11` as an answer, we never
-  read one, and we never send our own `0x01` request, so every frame we send is
-  an answer. The HasIPv6 flag is set only with our IPv6, the same
+  read one, and we send our own `0x01` request only when we serve QUIC over an
+  IPv6 NAT-T source, so every frame we send is an answer. The HasIPv6 flag is
+  set only with our IPv6, the same
   `NatTSourceIPv6()` source the datagrams pin to, and the rule above requires
   one before the handoff goes ahead. The options byte carries the QUIC bit
   only, never the uTP bit: the frame rides IPv6 where our uTP does not run, and
@@ -1572,6 +1573,9 @@ says. Before this, a firewalled aMule did not try such a source at all.
 - **Send.** An `OP_REASKCALLBACKUDP` (`0x94`) to the source's buddy, plain, as a
   reask through a buddy is:
   `<buddy id 16><zero 16><0xA0 1><our hash 16><opts 1><file hash 16><our ip 4><udp port 2><hint 1>`.
+  When we serve QUIC over an IPv6 NAT-T source the envelope carries the optional
+  `0x01` element `<0x01 1><size 1><our IPv6 16><udp port 2 LE>` naming our bound
+  port, as IPv6 is not translated; the tail keeps the IPv4 outside port.
   The options are our Kad connect options plus the NAT-T transports we serve
   (`0x80` uTP, `0x40` QUIC), and `0x20` (`CONNECT_OPT_NATT_ENDPOINT_HINT`),
   which asks the buddy for an endpoint hint. The tail is always written, with

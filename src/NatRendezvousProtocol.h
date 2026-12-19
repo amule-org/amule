@@ -61,7 +61,8 @@ struct RendezvousRequest
 	std::optional<RequesterEndpointHint> requesterHint;
 	// Kept when the address before it is unusable, as eMuleAI reads it.
 	std::uint8_t transportHint = 0;
-	// From the extension block. A buddy forwards it; a target ignores it, as NAT-T is IPv4 only.
+	// From the extension block. A buddy forwards it; the target starts the IPv6 handoff with it
+	// (#2896), so it names our IPv6 endpoint and the UDP port our IPv6 datagrams leave from.
 	std::optional<RequesterEndpointHint> requesterUdp6;
 };
 
@@ -483,7 +484,7 @@ inline std::vector<std::uint8_t> BuildRendezvousEnvelope(const ServingBuddyId &b
 	std::uint32_t ourIPv4,
 	std::uint16_t ourUdpPort,
 	std::uint8_t transportHint,
-	const std::optional<RequesterEndpointHint> ourUdp6 = std::nullopt)
+	const std::optional<RequesterEndpointHint> &ourUdp6 = std::nullopt)
 {
 	std::vector<std::uint8_t> envelope(buddyId.begin(), buddyId.end());
 	envelope.resize(kRendezvousPrefixSize, 0);

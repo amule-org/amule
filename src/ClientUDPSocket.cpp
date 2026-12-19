@@ -2152,16 +2152,22 @@ void CClientUDPSocket::TickKadRendezvous(uint64 now)
 				break;
 			}
 			const uint8_t localTransports = ServedNatTTransports();
-			// Our IPv6 NAT-T source, when we have one: the ask names it so the serving buddy can
-			// hand an IPv6 requester to the target (0x01), the same source StartIPv6Handoff pins.
+#ifdef AMULE_NAT_IPV6_PUNCH
+			// Our IPv6 NAT-T source, when we have one and we serve QUIC over it: the ask names it
+			// so the serving buddy can hand an IPv6 requester to the target (0x01), the same
+			// source StartIPv6Handoff pins. The element names the bound port, as IPv6 is not
+			// translated; the tail keeps the IPv4 outside port.
 			const CNetworkAddress ownIPv6 = PeerAddressing::NatTSourceIPv6(
 				GetSocketAdvertisedIPv6(), GetSocketLocalIPv6());
 			std::optional<NatRendezvous::RequesterEndpointHint> ourUdp6;
-			if (!ownIPv6.IsAbsent()) {
+			if (!ownIPv6.IsAbsent() && (localTransports & NatRendezvous::kNatTQuic) != 0) {
 				ourUdp6 = NatRendezvous::RequesterEndpointHint{ ownIPv6,
-					NatRendezvous::RequesterUdpPort(ExternalUdpPortForPeers(now),
-						thePrefs::GetEffectiveUDPPort()) };
+					thePrefs::GetEffectiveUDPPort() };
 			}
+#else
+			// The handoff is QUIC-only; without the punch build there is nothing to hand over.
+			const std::optional<NatRendezvous::RequesterEndpointHint> ourUdp6;
+#endif
 			const std::vector<std::uint8_t> envelope =
 				NatRendezvous::BuildRendezvousEnvelope(target.buddyID,
 					OwnUserHash(),

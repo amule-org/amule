@@ -665,8 +665,8 @@ TEST(NatRendezvousProtocol, RequesterEnvelopeIsWhatOurBuddyParses)
 // transport hint, as before.
 TEST(NatRendezvousProtocol, RequesterEnvelopeCarriesOurUdp6WhenWeHaveOne)
 {
-	const auto ourUdp6 = NatRendezvous::RequesterEndpointHint{
-		CNetworkAddress::FromString("2606:4700::1111"), 4673};
+	const auto ourUdp6 =
+		NatRendezvous::RequesterEndpointHint{ CNetworkAddress::FromString("2606:4700::1111"), 4673 };
 	const Bytes envelope = NatRendezvous::BuildRendezvousEnvelope(
 		BuddyId(0x44), Filled(0x11), 0xC2, Filled(0x22), 0x0100A8C0, 0x1235, 2, ourUdp6);
 
@@ -679,9 +679,26 @@ TEST(NatRendezvousProtocol, RequesterEnvelopeCarriesOurUdp6WhenWeHaveOne)
 	ASSERT_EQUALS((std::uint16_t)4673, parsed->request.requesterUdp6->port);
 	std::array<std::uint8_t, 16> back{};
 	ASSERT_TRUE(parsed->request.requesterUdp6->address.ToIPv6Bytes(back.data()));
-	// The first two octets of 2606:4700::1111.
-	ASSERT_EQUALS(std::uint8_t(0x26), back[0]);
-	ASSERT_EQUALS(std::uint8_t(0x06), back[1]);
+	// All 16 octets, as Udp6Element() writes them (header first, then the address).
+	const Bytes element = Udp6Element();
+	for (std::size_t i = 0; i < back.size(); ++i) {
+		ASSERT_EQUALS(element[2 + i], back[i]);
+	}
+
+	// What the buddy forwards: the element survives into the body the target parses, past the
+	// zero marker that opens it.
+	const Bytes forwarded = NatRendezvous::BuildForwardedRendezvous(parsed->request);
+	const auto targetParsed = NatRendezvous::ParseRendezvousRequestWithHint(
+		forwarded.data() + NatRendezvous::kHashSize,
+		forwarded.size() - NatRendezvous::kHashSize);
+	ASSERT_TRUE(targetParsed.has_value());
+	ASSERT_TRUE(targetParsed->requesterUdp6.has_value());
+	ASSERT_EQUALS((std::uint16_t)4673, targetParsed->requesterUdp6->port);
+	std::array<std::uint8_t, 16> forwardedBytes{};
+	ASSERT_TRUE(targetParsed->requesterUdp6->address.ToIPv6Bytes(forwardedBytes.data()));
+	for (std::size_t i = 0; i < forwardedBytes.size(); ++i) {
+		ASSERT_EQUALS(element[2 + i], forwardedBytes[i]);
+	}
 
 	// Without a hint the tail ends at the transport byte, as before.
 	const Bytes plain = NatRendezvous::BuildRendezvousEnvelope(
