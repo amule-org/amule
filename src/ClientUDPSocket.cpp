@@ -2154,13 +2154,14 @@ void CClientUDPSocket::TickKadRendezvous(uint64 now)
 			const uint8_t localTransports = ServedNatTTransports();
 			// Our IPv6 NAT-T source, when we have one: the ask names it so the serving buddy can
 			// hand an IPv6 requester to the target (0x01), the same source StartIPv6Handoff pins.
-			const CNetworkAddress ownIPv6 =
-				PeerAddressing::NatTSourceIPv6(GetSocketAdvertisedIPv6(), GetSocketLocalIPv6());
-			const std::optional<NatRendezvous::RequesterEndpointHint> ourUdp6 =
-				ownIPv6.IsAbsent() ? std::nullopt : std::optional<NatRendezvous::RequesterEndpointHint>{
-								 ownIPv6,
-								 NatRendezvous::RequesterUdpPort(ExternalUdpPortForPeers(now),
-									 thePrefs::GetEffectiveUDPPort())};
+			const CNetworkAddress ownIPv6 = PeerAddressing::NatTSourceIPv6(
+				GetSocketAdvertisedIPv6(), GetSocketLocalIPv6());
+			std::optional<NatRendezvous::RequesterEndpointHint> ourUdp6;
+			if (!ownIPv6.IsAbsent()) {
+				ourUdp6 = NatRendezvous::RequesterEndpointHint{ ownIPv6,
+					NatRendezvous::RequesterUdpPort(ExternalUdpPortForPeers(now),
+						thePrefs::GetEffectiveUDPPort()) };
+			}
 			const std::vector<std::uint8_t> envelope =
 				NatRendezvous::BuildRendezvousEnvelope(target.buddyID,
 					OwnUserHash(),
