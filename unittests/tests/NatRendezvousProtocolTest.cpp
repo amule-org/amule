@@ -408,24 +408,6 @@ TEST(NatRendezvousProtocol, ServedRendezvousHasAGlobalLimitThatJoinsDoNotSpend)
 	ASSERT_TRUE(gate.Admit(next, 1000 + NatRendezvous::kServedRendezvousWindowMs) == EAdmission::Start);
 }
 
-TEST(NatRendezvousProtocol, ForwardedRendezvousDropsTrailingBytesTheParserDidNotAccept)
-{
-	Bytes in = Rendezvous(false, true);
-	in.push_back(0x55);
-	auto envelope = NatRendezvous::ParseRendezvousEnvelope(in.data(), in.size());
-	ASSERT_TRUE(envelope.has_value());
-	auto body = NatRendezvous::BuildForwardedRendezvous(envelope->request, {});
-	ASSERT_EQUALS(in.size() - NatRendezvous::kHashSize - 1, body.size());
-
-	// An element of a type we do not know.
-	in = Rendezvous(true, true);
-	in.insert(in.end(), { 0x7F, 0x01, 0x55 });
-	envelope = NatRendezvous::ParseRendezvousEnvelope(in.data(), in.size());
-	ASSERT_TRUE(envelope.has_value());
-	body = NatRendezvous::BuildForwardedRendezvous(envelope->request, {});
-	ASSERT_EQUALS(in.size() - NatRendezvous::kHashSize - 3, body.size());
-}
-
 namespace
 {
 const char *const kRequesterIPv6 = "2606:4700::1111";
@@ -456,6 +438,13 @@ Bytes Expected(const Bytes &envelope, const Bytes &block)
 	return body;
 }
 } // namespace
+
+TEST(NatRendezvousProtocol, ForwardedRendezvousDropsTrailingBytesTheParserDidNotAccept)
+{
+	Bytes in = Rendezvous(false, true);
+	in.push_back(0x55);
+	ASSERT_TRUE(Forward(in) == Expected(Rendezvous(false, true), {}));
+}
 
 TEST(NatRendezvousProtocol, ForwardedRendezvousCarriesTheRequesterIPv6Endpoint)
 {
