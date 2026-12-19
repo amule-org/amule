@@ -214,6 +214,24 @@ TEST(NatRendezvousPolicy, AHandoffMayOnlyDialWhileItsRendezvousIsPending)
 	ASSERT_FALSE(requests.NoteHandoffSource(HashOf(8), source1, 1000));
 }
 
+TEST(NatRendezvousPolicy, AVerifiedHelloFromTheBoundHandoffSourceCompletesTheAttempt)
+{
+	Requests requests;
+	ASSERT_TRUE(requests.Start(Target(7), 1000));
+	const auto source = CNetworkAddress::FromString("2001:db8::1");
+	const auto other = CNetworkAddress::FromString("2001:db8::2");
+	ASSERT_TRUE(requests.NoteHandoffSource(HashOf(7), source, 1000));
+	// The verified hello arrives over the IPv6 stream, not the target's IPv4: a hello from
+	// another IPv6 address, or with another hash, does not complete the attempt.
+	ASSERT_FALSE(requests.Complete(0, HashOf(7), &other).has_value());
+	ASSERT_FALSE(requests.Complete(0, HashOf(8), &source).has_value());
+	// The hello from the bound source does.
+	ASSERT_TRUE(requests.Complete(0, HashOf(7), &source).has_value());
+	// And the IPv4 match still completes a fresh attempt.
+	ASSERT_TRUE(requests.Start(Target(7), 2000));
+	ASSERT_TRUE(requests.Complete(kTargetIP, HashOf(7)).has_value());
+}
+
 // A type 6 source is asked directly, as eMuleQt does: up to three OP_DIRECTCALLBACKREQ 2 s apart
 // to the source itself, and a dial to its Kad endpoint after 1 s without a punch.
 NatRendezvous::SKadRendezvousTarget DirectTarget(std::uint8_t hash, std::uint32_t ip = kTargetIP)

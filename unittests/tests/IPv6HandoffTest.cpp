@@ -227,7 +227,9 @@ TEST(IPv6Handoff, RefusesHandoffsThatAreNotExactlyItsShape)
 
 	std::vector<std::uint8_t> withoutCaps = bytes;
 	withoutCaps[1] &= ~kIPv6HandoffFlagCaps;
-	ASSERT_FALSE(ParseIPv6Handoff(withoutCaps.data(), withoutCaps.size()).has_value());
+	// eMuleQt up to 0.8.9 sends handoffs without the caps flag, and it runs NAT-T over QUIC
+	// only: the flag is not required on what we read.
+	ASSERT_TRUE(ParseIPv6Handoff(withoutCaps.data(), withoutCaps.size()).has_value());
 	std::vector<std::uint8_t> withoutAnswer = bytes;
 	withoutAnswer[1] &= ~kIPv6HandoffFlagAnswer;
 	// eMuleQt sends its own handoffs with the answer flag off, and an aMule requester never sends

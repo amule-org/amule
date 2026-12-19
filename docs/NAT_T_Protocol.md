@@ -1482,7 +1482,9 @@ reask.
   target's hash: the reader parses it strictly, admits the source once per
   window, expects the peer, and dials the source of the frame. An attempt
   binds only its first handoff source: a frame from any other source is
-  dropped, as eMuleQt binds its attempt to its first handoff.
+  dropped, as eMuleQt binds its attempt to its first handoff. We read handoffs
+  with or without the caps flag: eMuleQt up to 0.8.9 sends them without, and
+  eMuleQt runs NAT-T over QUIC only, so the QUIC assumption holds either way.
 
   The payload, as eMuleQt's `sendHandoff` writes it:
 

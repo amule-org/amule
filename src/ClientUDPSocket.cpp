@@ -2683,7 +2683,7 @@ bool CClientUDPSocket::NoteRendezvousHello(
 	// cancels nothing.
 	m_ipv6Handoffs.CancelPeer(peerHash, peer, streamPeer);
 #endif
-	if (const auto done = m_kadRendezvousRequests.Complete(ip, peerHash)) {
+	if (const auto done = m_kadRendezvousRequests.Complete(ip, peerHash, &streamPeer)) {
 		if (done->direct) {
 			++m_directRequestedStats.connected;
 		} else {

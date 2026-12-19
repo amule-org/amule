@@ -522,11 +522,17 @@ public:
 
 	//! The target of the attempt a verified hello from @a ip ends, so the caller counts it under
 	//! the path it took; nullopt when none is in flight.
-	std::optional<SKadRendezvousTarget> Complete(std::uint32_t ip, const KadRendezvousHash &hash)
+	std::optional<SKadRendezvousTarget> Complete(std::uint32_t ip,
+		const KadRendezvousHash &hash,
+		const CNetworkAddress *handoffSource = nullptr)
 	{
 		const auto match =
 			std::find_if(m_attempts.begin(), m_attempts.end(), [&](const SAttempt &attempt) {
-				return attempt.target.AtAddress(ip) && attempt.target.hash == hash;
+				return attempt.target.hash == hash &&
+				       (attempt.target.AtAddress(ip) ||
+					       (handoffSource != nullptr &&
+						       attempt.handoffSource.has_value() &&
+						       *attempt.handoffSource == *handoffSource));
 			});
 		if (match == m_attempts.end()) {
 			return std::nullopt;
