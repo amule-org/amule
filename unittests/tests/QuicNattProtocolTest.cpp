@@ -167,21 +167,23 @@ TEST(QuicNattProtocol, EaqcCapsAckEchoesRequestAndAdvertisesQuic)
 	const auto sender = Hash(33);
 	const auto file = Hash(65);
 	EaqcFrame request{ 0, sender, local, file };
-	const auto ack = BuildEaqcCapsAck(request, local, true, true, false);
+	const auto ack = BuildEaqcCapsAck(request, local, EAQC_CAP_QUIC | EAQC_CAP_DIRECT_CALLBACK);
 	EaqcFrame decoded{};
 	ASSERT_TRUE(DecodeEaqcFrame(ack.data(), ack.size(), sender, decoded));
 	ASSERT_EQUALS(EAQC_CAP_QUIC | EAQC_CAP_DIRECT_CALLBACK, ack[5]);
 	ASSERT_TRUE(decoded.senderUserHash == local);
 	ASSERT_TRUE(decoded.expectedPeerHash == sender);
 	ASSERT_TRUE(decoded.fileHash == file);
-	const auto noCallback = BuildEaqcCapsAck(request, local, true, false, false);
-	ASSERT_EQUALS(EAQC_CAP_QUIC, noCallback[5]);
-	const auto withUtp = BuildEaqcCapsAck(request, local, false, false, true);
-	ASSERT_EQUALS(EAQC_CAP_UTP, withUtp[5]);
-	const auto everything = BuildEaqcCapsAck(request, local, true, true, true);
-	ASSERT_EQUALS(EAQC_CAP_QUIC | EAQC_CAP_DIRECT_CALLBACK | EAQC_CAP_UTP, everything[5]);
-	const auto noQuic = BuildEaqcCapsAck(request, local, false, true, true);
-	ASSERT_EQUALS(EAQC_CAP_DIRECT_CALLBACK | EAQC_CAP_UTP, noQuic[5]);
+}
+
+TEST(QuicNattProtocol, EaqcCapabilityOptionsSetOneBitPerCapability)
+{
+	ASSERT_EQUALS(EAQC_CAP_QUIC | EAQC_CAP_DIRECT_CALLBACK, EaqcCapabilityOptions(true, true, false));
+	ASSERT_EQUALS(EAQC_CAP_QUIC, EaqcCapabilityOptions(true, false, false));
+	ASSERT_EQUALS(EAQC_CAP_UTP, EaqcCapabilityOptions(false, false, true));
+	ASSERT_EQUALS(EAQC_CAP_QUIC | EAQC_CAP_DIRECT_CALLBACK | EAQC_CAP_UTP,
+		EaqcCapabilityOptions(true, true, true));
+	ASSERT_EQUALS(EAQC_CAP_DIRECT_CALLBACK | EAQC_CAP_UTP, EaqcCapabilityOptions(false, true, true));
 }
 
 TEST(QuicNattProtocol, EaqcCodecValidatesLengthAndIdentity)

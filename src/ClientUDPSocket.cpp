@@ -458,17 +458,14 @@ std::array<uint8_t, 16> QuicLocalIdentityFromUserHash();
 
 uint8_t QuicLocalCapabilityOptions()
 {
-	return static_cast<uint8_t>(QuicNatt::EAQC_CAP_QUIC |
-				    ((Kademlia::CPrefs::GetMyConnectOptions(false, true) &
-					     QuicNatt::EAQC_CAP_DIRECT_CALLBACK) != 0
-						    ? QuicNatt::EAQC_CAP_DIRECT_CALLBACK
-						    : 0) |
 #ifdef AMULE_UTP_TRANSPORT
-				    QuicNatt::EAQC_CAP_UTP
+	constexpr bool utpBuiltIn = true;
 #else
-				    0
+	constexpr bool utpBuiltIn = false;
 #endif
-	);
+	const bool directCallback = (Kademlia::CPrefs::GetMyConnectOptions(false, true) &
+					    QuicNatt::EAQC_CAP_DIRECT_CALLBACK) != 0;
+	return QuicNatt::EaqcCapabilityOptions(true, directCallback, utpBuiltIn);
 }
 } // namespace
 
@@ -1476,8 +1473,7 @@ void CClientUDPSocket::ProcessReservedProt2Frame(const uint8_t *frame,
 			NoteRendezvousDialIn(ip, port);
 		}
 #endif
-		const auto ack = QuicNatt::EncodeEaqcFrame(
-			QuicLocalCapabilityOptions(), localHash, request.senderUserHash, request.fileHash);
+		const auto ack = QuicNatt::BuildEaqcCapsAck(request, localHash, QuicLocalCapabilityOptions());
 		auto response = std::make_unique<CPacket>(
 			OP_NATT_FRAME_CAPS_ACK, static_cast<uint32>(ack.size()), OP_UDPRESERVEDPROT2);
 		response->CopyToDataBuffer(0, ack.data(), static_cast<unsigned int>(ack.size()));
