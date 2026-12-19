@@ -29,6 +29,7 @@
 #ifdef ENABLE_NAT_TRAVERSAL
 
 #include "ArchSpecific.h"
+#include "PeerAddressing.h"       // Needed for FindOnlyAtAddress, kRendezvousEndpointTtlMs
 #include "SourceRoutePolicy.h"    // Needed for EConnectionOpener
 #include "UdpObfuscationPolicy.h" // Needed for ClientCryptHash
 
@@ -47,9 +48,8 @@ namespace NatPunch
 using Hash = std::array<std::uint8_t, 16>;
 using IPv4 = std::array<std::uint8_t, 4>;
 
-// A punch reply is accepted for 30 s after a rendezvous gives us its peer endpoint, and a punch
-// schedule lasts as long.
-constexpr std::uint64_t kExpectedEndpointTtlMs = 30'000;
+// A punch reply is accepted, and a punch schedule lasts, as long as the endpoint stays expected.
+constexpr std::uint64_t kExpectedEndpointTtlMs = PeerAddressing::kRendezvousEndpointTtlMs;
 
 // ed2k-server resends 0x61 on purpose, up to three times per side, and a server may forward one NAT
 // callback both by TCP and by UDP. 10 s spans that without dropping a later, independent rendezvous
@@ -212,21 +212,12 @@ struct VouchedPeer
 	std::optional<Hash> CryptHash() const { return ClientCryptHash(userHash, cryptOptions.value_or(0)); }
 };
 
-// The one entry for this address, or end() when it has none or several. A NAT may move a peer's
-// source port, but with two entries at the address another port could be either peer.
+// The one entry for this address, or end() when it has none or several.
 template <typename Entries> auto FindOnlyAtAddress(Entries &entries, const IPv4 &peerIP)
 {
-	auto only = entries.end();
-	for (auto it = entries.begin(); it != entries.end(); ++it) {
-		if (it->peerIP != peerIP) {
-			continue;
-		}
-		if (only != entries.end()) {
-			return entries.end();
-		}
-		only = it;
-	}
-	return only;
+	return PeerAddressing::FindOnlyAtAddress(entries.begin(),
+		entries.end(),
+		[&peerIP](const auto &entry) { return entry.peerIP == peerIP; });
 }
 
 // Punch schedule. Every path punches the endpoint it was given every 100 ms for 0.5 s, so the

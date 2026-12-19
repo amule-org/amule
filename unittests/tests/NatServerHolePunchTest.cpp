@@ -1223,6 +1223,11 @@ TEST(NatServerHolePunch, ParsesOnlyAnAnswerOfExactly27Bytes)
 	ASSERT_EQUALS((std::uint32_t)0x01020305, answer->targetId);
 	ASSERT_EQUALS(0x81, static_cast<int>(answer->crypt));
 	ASSERT_TRUE(answer->targetHash == ForeignHash(0x44));
+	// Punched and dialled with the answer's hash and its crypt bits, masked to 0x07.
+	const NatPunch::VouchedPeer peer = answer->Peer();
+	ASSERT_TRUE(peer.userHash == ForeignHash(0x44));
+	ASSERT_TRUE(peer.cryptOptions == std::optional<std::uint8_t>(0x01));
+	ASSERT_TRUE(peer.CryptHash() == std::optional<NatPunch::Hash>(ForeignHash(0x44)));
 
 	ASSERT_FALSE(NatCallback::ParseForeignCallbackAnswer(bytes.data(), 26).has_value());
 	ASSERT_FALSE(NatCallback::ParseForeignCallbackAnswer(bytes.data(), 28).has_value());

@@ -1269,6 +1269,29 @@ private:
 	CNetworkAddress m_other;
 };
 
+//! How long an endpoint a rendezvous named stays expected: its punch schedule and the key frames it
+//! may announce end then. A uTP dial takes a moved port for as long, from its own start.
+constexpr std::uint64_t kRendezvousEndpointTtlMs = 30'000;
+
+//! The one element of [@a first, @a last) that @a atAddress picks, or @a last when it picks none or
+//! several. A NAT may move a peer's source port, but with two entries at the address another port
+//! could be either peer.
+template <typename Iterator, typename AtAddress>
+Iterator FindOnlyAtAddress(Iterator first, Iterator last, AtAddress atAddress)
+{
+	Iterator only = last;
+	for (; first != last; ++first) {
+		if (!atAddress(*first)) {
+			continue;
+		}
+		if (only != last) {
+			return last;
+		}
+		only = first;
+	}
+	return only;
+}
+
 } // namespace PeerAddressing
 
 #endif // PEERADDRESSING_H

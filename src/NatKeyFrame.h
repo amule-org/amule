@@ -48,8 +48,8 @@ namespace NatKeyFrame
 constexpr std::size_t kHashBytes = 16;
 //! A learned peer key (including a server-vouched one) lives until 120 s without outbound use.
 constexpr std::uint64_t kPeerKeyIdleMs = 120000;
-//! Expected endpoints authorize unauthenticated key-frame announcements for 30 s.
-constexpr std::uint64_t kExpectedPeerTtlMs = 30000;
+//! Expected endpoints authorize unauthenticated key-frame announcements while they stay expected.
+constexpr std::uint64_t kExpectedPeerTtlMs = PeerAddressing::kRendezvousEndpointTtlMs;
 //! A rendezvous lets its peer open a uTP or QUIC stream to us for 3 min: eMuleAI gives up on QUIC
 //! after 45 s, then dials uTP about every 21 s, and QUIC again after about 165 s.
 constexpr std::uint64_t kNatTDialWindowMs = 180000;
@@ -471,19 +471,14 @@ private:
 			return Detail::Elapsed(nowMs, exact->second.stamp, m_ttlMs) ? nullptr
 										    : &exact->second;
 		}
-		const Entry *only = nullptr;
-		for (auto it = m_entries.lower_bound(Detail::PeerEndpoint{ ip, 0 });
-			it != m_entries.end() && it->first.ip == ip;
-			++it) {
-			if (Detail::Elapsed(nowMs, it->second.stamp, m_ttlMs)) {
-				continue;
-			}
-			if (only != nullptr) {
-				return nullptr;
-			}
-			only = &it->second;
-		}
-		return only;
+		const auto last = m_entries.upper_bound(Detail::PeerEndpoint{ ip, 0xFFFF });
+		const auto only = PeerAddressing::FindOnlyAtAddress(
+			m_entries.lower_bound(Detail::PeerEndpoint{ ip, 0 }),
+			last,
+			[this, nowMs](const auto &item) {
+				return !Detail::Elapsed(nowMs, item.second.stamp, m_ttlMs);
+			});
+		return only != last ? &only->second : nullptr;
 	}
 
 	std::size_t m_capacity;

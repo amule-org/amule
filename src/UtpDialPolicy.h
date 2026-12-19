@@ -25,7 +25,8 @@
 #ifndef UTP_DIAL_POLICY_H
 #define UTP_DIAL_POLICY_H
 
-#include "NatPortMove.h" // Needed for CNatPortMoveLimiter
+#include "NatPortMove.h"    // Needed for CNatPortMoveLimiter
+#include "PeerAddressing.h" // Needed for kRendezvousEndpointTtlMs
 
 #include <array>
 #include <cstddef>
@@ -306,7 +307,7 @@ inline std::optional<EUtpSimultaneousOpenDecision> DecideUtpSynTieBreak(const SU
 								: EUtpSimultaneousOpenDecision::KeepIncoming;
 }
 
-constexpr std::uint64_t kUtpPortRemapExpectedPeerTtlMs = 30'000;
+constexpr std::uint64_t kUtpPortRemapExpectedPeerTtlMs = PeerAddressing::kRendezvousEndpointTtlMs;
 constexpr std::uint16_t kUtpPortRemapWindow = 512;
 
 struct SUtpRemapCandidate

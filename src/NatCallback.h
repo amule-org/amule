@@ -649,6 +649,12 @@ struct ForeignCallbackAnswer
 	std::uint32_t targetId = 0;
 	std::uint8_t crypt = 0;
 	Hash targetHash{};
+
+	//! The punches and the dial are keyed as for a forward that carries its hash.
+	NatPunch::VouchedPeer Peer() const
+	{
+		return NatPunch::VouchedPeer{ targetHash, static_cast<std::uint8_t>(crypt & 0x07) };
+	}
 };
 
 // The server's 0xA7 answer is a forward with its obfuscation part: <target_ip 4><target_udp_port 2>

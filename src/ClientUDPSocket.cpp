@@ -611,7 +611,7 @@ bool CClientUDPSocket::TryQuicDial(const std::array<uint8_t, 16> &peer,
 		return false;
 	if (m_quic.Dial(address, udpPort, peer, now, owner))
 		return true;
-	m_capabilityCache.RememberFailure(peer, now, 30000);
+	m_capabilityCache.RememberFailure(peer, now, kQuicDialFailureCooldownMs);
 	return false;
 }
 
@@ -635,7 +635,7 @@ CQuicCapsHoldoffs<CClientRef>::SCallbacks CClientUDPSocket::QuicCapsHoldoffCallb
 				       address, target.udpPort, target.peer, nowMs, owner.GetClientChecked());
 		},
 		[this](const Target &target, CClientRef &owner, uint64_t nowMs) {
-			m_capabilityCache.RememberFailure(target.peer, nowMs, 30000);
+			m_capabilityCache.RememberFailure(target.peer, nowMs, kQuicDialFailureCooldownMs);
 			owner.GetClientChecked()->QuicDialFailed();
 		},
 		[](CClientRef &owner) { owner.GetClientChecked()->QuicDialFailed(); },
@@ -741,7 +741,7 @@ CClientUDPSocket::CClientUDPSocket(const amuleIPV4Address &address, const CProxy
 		  return raw;
 	  },
 	  [this](CUpDownClient *owner, const std::array<uint8_t, 16> &peer) {
-		  m_capabilityCache.RememberFailure(peer, ::GetTickCount64(), 30000);
+		  m_capabilityCache.RememberFailure(peer, ::GetTickCount64(), kQuicDialFailureCooldownMs);
 		  if (owner != nullptr)
 			  owner->QuicDialFailed();
 	  }))
@@ -2648,8 +2648,7 @@ bool CClientUDPSocket::TryProcessForeignNatCallback(uint32 ip, uint8_t *buffer, 
 	ExpectNatTPeer(answer->targetIp, answer->targetUdpPort, &answer->targetHash);
 	NatPunch::IPv4 targetIP{};
 	PokeUInt32(targetIP.data(), answer->targetIp);
-	const NatPunch::VouchedPeer peer{ answer->targetHash,
-		static_cast<std::uint8_t>(answer->crypt & 0x07) };
+	const NatPunch::VouchedPeer peer = answer->Peer();
 	StartPunchSchedule(targetIP, answer->targetUdpPort, now, NatPunch::RendezvousPath::NatCallback, peer);
 	DialRendezvousPeer(answer->targetIp, pending->sourceTcpPort, answer->targetUdpPort, peer);
 	return true;
