@@ -617,11 +617,9 @@ private:
 		if (exact != m_attempts.end()) {
 			return exact;
 		}
-		const auto atAddress = [ip](const SAttempt &attempt) { return attempt.target.AtAddress(ip); };
-		if (std::count_if(m_attempts.begin(), m_attempts.end(), atAddress) != 1) {
-			return m_attempts.end();
-		}
-		return std::find_if(m_attempts.begin(), m_attempts.end(), atAddress);
+		return PeerAddressing::FindOnlyAtAddress(m_attempts.begin(),
+			m_attempts.end(),
+			[ip](const SAttempt &attempt) { return attempt.target.AtAddress(ip); });
 	}
 	bool IsMarked(const KadRendezvousHash &hash) const
 	{

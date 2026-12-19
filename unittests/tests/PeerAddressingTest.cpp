@@ -48,6 +48,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 using namespace muleunit;
 using namespace PeerAddressing;
@@ -1949,4 +1950,18 @@ TEST(PeerAddressing, TheHelloAliasGoesWhenThePeerComesBackFromAnotherAddress)
 	// A first identity has no alias to keep.
 	ASSERT_TRUE(HelloIPv6AliasAfterMove(CNetworkAddress::Absent(), CNetworkAddress::Absent(), ipv4)
 			    .IsAbsent());
+}
+
+// The address of each entry; 7 stands for the one asked about.
+TEST(PeerAddressing, OnlyALoneEntryAtTheAddressIsFound)
+{
+	const auto atSeven = [](int address) { return address == 7; };
+	const std::vector<int> none{ 1, 2, 3 };
+	ASSERT_TRUE(FindOnlyAtAddress(none.begin(), none.end(), atSeven) == none.end());
+	const std::vector<int> lone{ 1, 7, 3 };
+	ASSERT_TRUE(FindOnlyAtAddress(lone.begin(), lone.end(), atSeven) == lone.begin() + 1);
+	const std::vector<int> two{ 7, 2, 7 };
+	ASSERT_TRUE(FindOnlyAtAddress(two.begin(), two.end(), atSeven) == two.end());
+	const std::vector<int> empty;
+	ASSERT_TRUE(FindOnlyAtAddress(empty.begin(), empty.end(), atSeven) == empty.end());
 }

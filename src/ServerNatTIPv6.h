@@ -38,7 +38,7 @@ namespace ServerNatTIPv6
 // IPv6 endpoint to 0x61.
 constexpr std::uint8_t NATT_IPV6_KEEPALIVE = 0x01;
 // IPv6 obfuscated UDP: the server-way obfuscated datagrams, answered to the UDP obfuscation port of
-// the IPv6 status answer. ed2k-server (d843adc) announces it once both of its IPv6 listeners bind.
+// the IPv6 status answer. ed2k-server 0.9.91 announces it once both of its IPv6 listeners bind.
 constexpr std::uint8_t NATT_IPV6_OBFUSCATED = 0x02;
 
 inline bool KeepaliveOverIPv6(std::uint8_t flags) noexcept

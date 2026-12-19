@@ -162,6 +162,9 @@ private:
 	std::list<std::array<uint8_t, 16>> m_lru;
 };
 
+//! A peer whose QUIC dial could not start, or ended before its stream opened, waits this long.
+constexpr uint64_t kQuicDialFailureCooldownMs = 30000;
+
 // Pure CAPS resend/resolve policy for a peer whose capability was still Unknown when a
 // server-vouched LowID dial started: resends CAPS up to twice more and holds the transport
 // choice for the same timeout as eMuleAI's DIRECT_NATT_CAPS_LEGACY_TIMEOUT_MS. With no answer by
