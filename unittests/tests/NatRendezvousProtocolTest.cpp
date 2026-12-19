@@ -218,7 +218,7 @@ TEST(NatRendezvousProtocol, ForwardedRendezvousIsRebuiltFromTheParsedRequest)
 			Bytes in = Rendezvous(hint, file);
 			const auto envelope = NatRendezvous::ParseRendezvousEnvelope(in.data(), in.size());
 			ASSERT_TRUE(envelope.has_value());
-			const auto body = NatRendezvous::BuildForwardedRendezvous(envelope->request);
+			const auto body = NatRendezvous::BuildForwardedRendezvous(envelope->request, {});
 			// Same bytes as received after the serving-buddy ID, for a well-formed request.
 			ASSERT_EQUALS(in.size() - NatRendezvous::kHashSize, body.size());
 			const auto received = in.begin() + NatRendezvous::kHashSize;
@@ -408,24 +408,6 @@ TEST(NatRendezvousProtocol, ServedRendezvousHasAGlobalLimitThatJoinsDoNotSpend)
 	ASSERT_TRUE(gate.Admit(next, 1000 + NatRendezvous::kServedRendezvousWindowMs) == EAdmission::Start);
 }
 
-TEST(NatRendezvousProtocol, ForwardedRendezvousDropsTrailingBytesTheParserDidNotAccept)
-{
-	Bytes in = Rendezvous(false, true);
-	in.push_back(0x55);
-	auto envelope = NatRendezvous::ParseRendezvousEnvelope(in.data(), in.size());
-	ASSERT_TRUE(envelope.has_value());
-	auto body = NatRendezvous::BuildForwardedRendezvous(envelope->request);
-	ASSERT_EQUALS(in.size() - NatRendezvous::kHashSize - 1, body.size());
-
-	// An element of a type we do not know.
-	in = Rendezvous(true, true);
-	in.insert(in.end(), { 0x7F, 0x01, 0x55 });
-	envelope = NatRendezvous::ParseRendezvousEnvelope(in.data(), in.size());
-	ASSERT_TRUE(envelope.has_value());
-	body = NatRendezvous::BuildForwardedRendezvous(envelope->request);
-	ASSERT_EQUALS(in.size() - NatRendezvous::kHashSize - 3, body.size());
-}
-
 namespace
 {
 const char *const kRequesterIPv6 = "2606:4700::1111";
@@ -443,7 +425,9 @@ Bytes Udp6Element(std::uint8_t len = NatRendezvous::kExtRequesterUdp6Size, std::
 std::vector<std::uint8_t> Forward(const Bytes &in)
 {
 	const auto envelope = NatRendezvous::ParseRendezvousEnvelope(in.data(), in.size());
-	return envelope ? NatRendezvous::BuildForwardedRendezvous(envelope->request) : Bytes{};
+	return envelope ? NatRendezvous::BuildForwardedRendezvous(envelope->request,
+				  NatRendezvous::UnknownExtensionElements(in.data(), in.size()))
+			: Bytes{};
 }
 
 // What the buddy should forward: the envelope less the serving-buddy ID, then @a block.
@@ -454,6 +438,13 @@ Bytes Expected(const Bytes &envelope, const Bytes &block)
 	return body;
 }
 } // namespace
+
+TEST(NatRendezvousProtocol, ForwardedRendezvousDropsTrailingBytesTheParserDidNotAccept)
+{
+	Bytes in = Rendezvous(false, true);
+	in.push_back(0x55);
+	ASSERT_TRUE(Forward(in) == Expected(Rendezvous(false, true), {}));
+}
 
 TEST(NatRendezvousProtocol, ForwardedRendezvousCarriesTheRequesterIPv6Endpoint)
 {
@@ -466,22 +457,59 @@ TEST(NatRendezvousProtocol, ForwardedRendezvousCarriesTheRequesterIPv6Endpoint)
 	ASSERT_TRUE(envelope->request.requesterUdp6->address == CNetworkAddress::FromString(kRequesterIPv6));
 	ASSERT_EQUALS(std::uint16_t(4673), envelope->request.requesterUdp6->port);
 
-	const auto body = NatRendezvous::BuildForwardedRendezvous(envelope->request);
+	const auto body = NatRendezvous::BuildForwardedRendezvous(envelope->request, {});
 	ASSERT_TRUE(body == Expected(in, {}));
 	const auto decision = Served(body);
 	ASSERT_TRUE(decision.outcome == NatRendezvous::EServedRendezvous::Punch);
 	ASSERT_TRUE(decision.request.requesterUdp6->address == CNetworkAddress::FromString(kRequesterIPv6));
 }
 
-// Unknown types are dropped, and a longer 0x01 is read for its first 18 bytes and sent as 18.
-TEST(NatRendezvousProtocol, ForwardedRendezvousCarriesOnlyTheIPv6Element)
+// A longer 0x01 is read for its first 18 bytes and sent as 18; the other types follow as received.
+TEST(NatRendezvousProtocol, ForwardedRendezvousPassesUnknownElementsOn)
 {
 	Bytes in = Rendezvous(true, true);
 	in.insert(in.end(), { 0x02, 0x03, 0xAA, 0xBB, 0xCC });
 	const Bytes longer = Udp6Element(20);
 	in.insert(in.end(), longer.begin(), longer.end());
 	in.insert(in.end(), { 0x7F, 0x00 });
-	ASSERT_TRUE(Forward(in) == Expected(Rendezvous(true, true), Udp6Element()));
+	Bytes block = Udp6Element();
+	block.insert(block.end(), { 0x02, 0x03, 0xAA, 0xBB, 0xCC, 0x7F, 0x00 });
+	const Bytes body = Forward(in);
+	ASSERT_TRUE(body == Expected(Rendezvous(true, true), block));
+
+	// The served node reads the fields it knows past them.
+	const auto decision = Served(body);
+	ASSERT_TRUE(decision.outcome == NatRendezvous::EServedRendezvous::Punch);
+	ASSERT_TRUE(decision.request.requesterUdp6->address == CNetworkAddress::FromString(kRequesterIPv6));
+}
+
+// Without the tail a parser would read the elements as the requester's endpoint.
+TEST(NatRendezvousProtocol, ForwardedRendezvousWritesAZeroTailBeforeUnknownElements)
+{
+	Bytes in = Rendezvous(false, true);
+	in.insert(in.end(), NatRendezvous::kRendezvousTailSize, 0);
+	in.insert(in.end(), { 0x02, 0x01, 0xAA });
+	ASSERT_TRUE(Forward(in) == Expected(in, {}));
+}
+
+// Over the limit the unknown elements are dropped, but the rendezvous and its 0x01 still go out.
+TEST(NatRendezvousProtocol, ForwardedRendezvousLimitsTheUnknownElements)
+{
+	const Bytes udp6 = Udp6Element();
+	const std::size_t fits = NatRendezvous::kMaxForwardedExtensionSize - udp6.size() - 2;
+	for (const bool over : { false, true }) {
+		const std::size_t len = fits + (over ? 1 : 0);
+		Bytes unknown{ 0x02, std::uint8_t(len) };
+		unknown.resize(2 + len, 0xAA);
+		Bytes in = Rendezvous(true, true);
+		in.insert(in.end(), udp6.begin(), udp6.end());
+		in.insert(in.end(), unknown.begin(), unknown.end());
+		Bytes block = udp6;
+		if (!over) {
+			block.insert(block.end(), unknown.begin(), unknown.end());
+		}
+		ASSERT_TRUE(Forward(in) == Expected(Rendezvous(true, true), block));
+	}
 }
 
 // As eMuleQt's target reads it: the first 0x01 with a routable address and a port wins.
@@ -513,7 +541,8 @@ TEST(NatRendezvousProtocol, ForwardedRendezvousTakesTheFirstUsableIPv6Element)
 // An element that runs past the end, or a lone byte left at the end, voids the whole block.
 TEST(NatRendezvousProtocol, ForwardedRendezvousDropsABlockThatRunsPastItsEnd)
 {
-	const Bytes good = Udp6Element();
+	Bytes good = Udp6Element();
+	good.insert(good.end(), { 0x03, 0x01, 0xAA });
 	for (const Bytes &bad : { Bytes{ 0x02, 0x05, 0x01, 0x02 }, Bytes{ 0x02 } }) {
 		Bytes in = Rendezvous(true, true);
 		in.insert(in.end(), good.begin(), good.end());
@@ -536,7 +565,7 @@ TEST(NatRendezvousProtocol, ForwardedRendezvousWritesAZeroTailBeforeTheIPv6Eleme
 	ASSERT_TRUE(envelope.has_value());
 	ASSERT_FALSE(envelope->request.requesterHint.has_value());
 	ASSERT_EQUALS(std::uint8_t(0), envelope->request.transportHint);
-	ASSERT_TRUE(NatRendezvous::BuildForwardedRendezvous(envelope->request) == Expected(in, {}));
+	ASSERT_TRUE(NatRendezvous::BuildForwardedRendezvous(envelope->request, {}) == Expected(in, {}));
 }
 
 // Our buddy forwards the transport byte of a tail whose address it drops, with a zero address.
@@ -549,7 +578,7 @@ TEST(NatRendezvousProtocol, ForwardedRendezvousKeepsTheTransportOfAnUnusableHint
 	ASSERT_TRUE(envelope.has_value());
 	ASSERT_FALSE(envelope->request.requesterHint.has_value());
 
-	const auto body = NatRendezvous::BuildForwardedRendezvous(envelope->request);
+	const auto body = NatRendezvous::BuildForwardedRendezvous(envelope->request, {});
 	const Bytes tail(body.end() - 7, body.end());
 	ASSERT_TRUE(tail == Bytes({ 0, 0, 0, 0, 0, 0, NatRendezvous::kTransportHintQuic }));
 	const auto decision = Served(body);

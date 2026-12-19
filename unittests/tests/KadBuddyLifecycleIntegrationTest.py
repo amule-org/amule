@@ -332,8 +332,9 @@ def endpoint_hint(address, port, transport):
 
 def check_rendezvous_is_checked_and_rebuilt(proc, ec, udp_port, peer_port):
     """A buddy drops a rendezvous whose sides declared transports and share none, and one that does
-    not parse. It relays the others built from the parsed fields, after the endpoint it saw. The first
-    drop gets a failure frame; the second, from the same address within 3 s, does not."""
+    not parse. It relays the others after the endpoint it saw, with the known fields rebuilt from what
+    parsed and extension elements of an unknown type as received. The first drop gets a failure frame;
+    the second, from the same address within 3 s, does not."""
     natt = Requester('127.0.0.80', udp_port, peer_port)
     legacy = Requester('127.0.0.81', udp_port, peer_port, natt=False)
     natt.connect()
@@ -353,8 +354,8 @@ def check_rendezvous_is_checked_and_rebuilt(proc, ec, udp_port, peer_port):
         # eMuleQt sets no NAT-T bit and names QUIC in the tail, which this uTP node does not serve.
         reask(natt, rendezvous(requester_hash, 0x20 | 0x01, file_hash, endpoint_hint('1.2.3.4', 4672, 2)))
         reask(natt, rendezvous(bytes(16), NATT_UTP, file_hash))
-        # Of the extension block after the hint only a usable 0x01, the requester's IPv6 UDP endpoint,
-        # is relayed, and as 18 bytes.
+        # In the extension block after the hint, a 0x01, the requester's IPv6 UDP endpoint, is relayed
+        # only when usable, and as 18 bytes. Elements of an unknown type follow it as received.
         reask(natt, rendezvous(requester_hash, NATT_UTP | NATT_QUIC, file_hash, public_hint + b'\x01\x02xy'))
         body = wait_packet(natt.sock, OP_REASKCALLBACKTCP, MARGIN)
         assert body == seen + rendezvous(requester_hash, NATT_UTP | NATT_QUIC, file_hash, public_hint), body
@@ -362,7 +363,7 @@ def check_rendezvous_is_checked_and_rebuilt(proc, ec, udp_port, peer_port):
         block = b'\x7f\x01z' + b'\x01\x14' + udp6 + b'pp'
         reask(natt, rendezvous(requester_hash, NATT_UTP | NATT_QUIC, file_hash, public_hint + block))
         body = wait_packet(natt.sock, OP_REASKCALLBACKTCP, MARGIN)
-        relayed = public_hint + b'\x01\x12' + udp6
+        relayed = public_hint + b'\x01\x12' + udp6 + b'\x7f\x01z'
         assert body == seen + rendezvous(requester_hash, NATT_UTP | NATT_QUIC, file_hash, relayed), body
 
         # A node that declared nothing is relayed to whatever the requester declared. A hint address
