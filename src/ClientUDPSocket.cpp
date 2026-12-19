@@ -619,7 +619,6 @@ bool CClientUDPSocket::TryQuicDial(const std::array<uint8_t, 16> &peer,
 	if (result.state != QuicCapabilityState::Compatible ||
 		!PeerAddressing::CanDialQuic(address, udpPort, CanKeyNatTUdp(address)) || !Ok())
 		return false;
-	m_keyFrames.NoteDialled(address, udpPort, peer, now);
 	if (m_quic.Dial(address, udpPort, peer, now, owner))
 		return true;
 	m_capabilityCache.RememberFailure(peer, now, 30000);
@@ -785,6 +784,12 @@ CClientUDPSocket::CClientUDPSocket(const amuleIPV4Address &address, const CProxy
 		const auto vouch = m_keyFrames.InboundVouch(address, port, ::GetTickCount64());
 		return CQuicNgtcp2Factory::SInboundVouch{ vouch.hash, vouch.conflicted };
 	});
+	// Every dial, the one after a CAPS answer too: a moved port has no key from the rendezvous.
+	m_quic.SetDialObserver(
+		[this](const CNetworkAddress &address,
+			uint16_t port,
+			const std::array<uint8_t, 16> &peer,
+			uint64_t nowMs) { m_keyFrames.NoteDialled(address, port, peer, nowMs); });
 	m_quic.SetMoveObserver([this](const CNetworkAddress &address,
 				       uint16_t oldPort,
 				       uint16_t newPort,
