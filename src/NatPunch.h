@@ -164,6 +164,44 @@ private:
 	std::optional<std::uint64_t> m_reportedAt;
 };
 
+//! Why an IPv4 punch schedule does not start, or None.
+enum class IPv4PunchRefusal
+{
+	None,
+	//! We require obfuscation, and the rendezvous gave no hash to obfuscate the punches with.
+	NoCryptHash,
+	//! We require obfuscation, and have no key IP for the peer to obfuscate the punches with.
+	NoKey
+};
+
+//! Under "require obfuscation" every punch is obfuscated, with the peer's hash and our IP as the
+//! peer sees it. Without either, each punch would be dropped as it is sent, after the schedule had
+//! spent the address's sweep budget. The IPv6 punch refuses the same way (ShouldPunchIPv6()).
+inline IPv4PunchRefusal IPv4PunchRefusalOf(bool cryptRequired, bool hasCryptHash, bool canKey) noexcept
+{
+	if (!cryptRequired) {
+		return IPv4PunchRefusal::None;
+	}
+	if (!hasCryptHash) {
+		return IPv4PunchRefusal::NoCryptHash;
+	}
+	return canKey ? IPv4PunchRefusal::None : IPv4PunchRefusal::NoKey;
+}
+
+//! The refusal as a log phrase.
+inline const char *IPv4PunchRefusalText(IPv4PunchRefusal refusal) noexcept
+{
+	switch (refusal) {
+	case IPv4PunchRefusal::NoCryptHash:
+		return "it takes no obfuscation, which we require";
+	case IPv4PunchRefusal::NoKey:
+		return "we have no key IP to obfuscate them with, which we require";
+	case IPv4PunchRefusal::None:
+		break;
+	}
+	return "";
+}
+
 // What a rendezvous told us about the peer, so a dial or a punch to it can be obfuscated from its
 // first frame.
 struct VouchedPeer

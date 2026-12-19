@@ -240,7 +240,9 @@ endpoint, aMule looks the peer up in its capability cache:
    most three times, 500 ms apart. A compatible answer dials QUIC, and an
    incompatible one goes on as in step 2. With no answer within 1.5 s, the
    dial goes on over uTP or, when no uTP dial is left, over QUIC anyway, as
-   eMuleQt does.
+   eMuleQt does. A CAPS that cannot be sent, for example under "require
+   obfuscation" with no key IP toward the peer, holds nothing: the dial goes
+   on as in step 2 at once (`HoldsDialForCapsAnswer()`).
 
 If a QUIC dial cannot start, or ends before its stream opens (the handshake gives up after
 10 s), the peer gets a 30-second cooldown, and the dial goes on over uTP if a uTP dial is left,
@@ -864,8 +866,10 @@ it (see [Split TCP and UDP exit](#split-tcp-and-udp-exit)). The crypt options co
 the cross-server `0xA7` answer, the forwarded NAT callback, the `0xA0` a buddy forwards, the `0x95`
 (`OP_DIRECTCALLBACKREQ`) of a direct request, or the Kad source we ask for. Otherwise the punch goes
 plain. Under "require obfuscation", no schedule starts for a peer that does not support obfuscation,
-and a punch that cannot be obfuscated is dropped. eMuleAI and eMuleQt decrypt a datagram before they
-read its opcode, so both take an obfuscated punch.
+or while aMule has no key IP toward it (`NatPunch::IPv4PunchRefusalOf()`), as no punch of it could be
+sent and the address's sweep budget would be spent for nothing; a punch that cannot be obfuscated is
+dropped. eMuleAI and eMuleQt decrypt a datagram before they read its opcode, so both take an
+obfuscated punch.
 
 - one schedule per peer address and port: a second `0x61` for the same address and port restarts it
   rather than adding another. A `0x61` that replaces a schedule at that endpoint after its sweep was
@@ -1395,20 +1399,21 @@ carried in `OP_REASKCALLBACKUDP` (`0x94`), to the node it serves.
   Both are obfuscated with the requester's hash when its `0xA0` connect options
   have `0x01` and aMule has a key IP toward it; otherwise they go plain, as
   eMuleAI and eMuleQt send theirs, and under "require obfuscation" they are not
-  sent. The endpoint is the served node's IPv4 with
-  the UDP port its `0x51` or its last refresh came from: a NAT keeps that
-  outside port for every destination, and the hello's Kad port is the inside
-  one, so it is only the fallback. The options are the node's crypt bits and the
-  transports its `0x51` declared. No hint goes out without a file hash, when the
-  forward was over budget, or without a public address: eMuleAI drops any other.
-  A LAN address goes out only where LAN IPs are not filtered, as a rendezvous
-  peer is taken. aMule's buddy sends it in every build. As a requester aMule
-  sets `0x20` and takes a hint only from the buddy it sent the `0xA0` to, naming
-  the buddy ID it sent, the target and the file, with an endpoint it could
-  punch. The hinted endpoint is punched at once and becomes the first fallback
-  dial; the record's endpoint stays punched and comes next (see Dial below). A
-  hint that names another endpoint moves it again. Once the target has punched,
-  a hint changes nothing.
+  sent. The endpoint is the served node's IPv4 with the UDP port its `0x51` or
+  its last refresh came from: a NAT keeps that outside port for every
+  destination, and the hello's Kad port is the inside one, so it is only the
+  fallback. The options are the node's crypt bits and the transports its `0x51`
+  declared. No hint goes out without a file hash, when the forward was over
+  budget, to a requester a rendezvous may not punch
+  (`IsRendezvousPeerAllowed()`), or without a public address: eMuleAI drops any
+  other. A LAN address goes out only where LAN IPs are not filtered, as a
+  rendezvous peer is taken. aMule's buddy sends it in every build. As a
+  requester aMule sets `0x20` and takes a hint only from the buddy it sent the
+  `0xA0` to, naming the buddy ID it sent, the target and the file, with an
+  endpoint it could punch. The hinted endpoint is punched at once and becomes
+  the first fallback dial; the record's endpoint stays punched and comes next
+  (see Dial below). A hint that names another endpoint moves it again. Once the
+  target has punched, a hint changes nothing.
 - **Refresh.** A served node repeats its `0x51` unchanged, keyed with the
   buddy's receiver key (ModderMule/emule-qt#281). When the repeat comes from a
   node we serve, with its user hash and from its IP, the buddy takes it as a
@@ -1763,9 +1768,10 @@ ModderMule/emule-qt#313).
 - **Sending.** Keyed with the requester's user hash when its connect options take obfuscation
   (`SendNatTFailure()`). A request's source can be forged, so at most one frame goes to an address every 3 s.
   The frame is 19 bytes, 27 obfuscated: smaller than a rendezvous request. A direct request gets one at most
-  every 3 minutes per address, under the stock limit. A served node sends one only to an address a
-  rendezvous may punch (`IsRendezvousPeerAllowed()`): its buddy named that address, and nothing from it has
-  reached us.
+  every 3 minutes per address, under the stock limit. A frame goes only to an address a rendezvous may
+  punch (`IsRendezvousPeerAllowed()`): the IP filter and the ban list pass it, and it is not loopback, nor
+  LAN while LAN IPs are filtered. For a served node, its buddy named that address, and nothing from it has
+  reached us; a buddy checks the source of the request it drops.
 
 | Sender | When | Reason | ID |
 | --- | --- | --- | --- |

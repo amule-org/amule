@@ -216,6 +216,14 @@ inline QuicCapsWatchDecision DecideQuicCapsWatch(
 	return { resend, false, false };
 }
 
+//! Whether a dial to a peer of unknown QUIC capability waits for the CAPS answer. Only a rendezvous
+//! dial does, and only when its CAPS went out: no answer can come to one that did not, so the dial
+//! goes on to its next transport at once.
+inline bool HoldsDialForCapsAnswer(bool rendezvousDial, bool capsSent) noexcept
+{
+	return rendezvousDial && capsSent;
+}
+
 //! Peers whose transport choice waits for a CAPS answer, and uTP dials that asked for one on the
 //! side. Owner keeps the dialling client alive.
 template <typename Owner> class CQuicCapsHoldoffs

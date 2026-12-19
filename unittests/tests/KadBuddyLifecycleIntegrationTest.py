@@ -330,11 +330,24 @@ def endpoint_hint(address, port, transport):
     return socket.inet_aton(address) + struct.pack('<HB', port, transport)
 
 
+def received(peer):
+    """Every datagram that reaches @a peer within 1 s."""
+    peer.settimeout(1)
+    frames = []
+    try:
+        while True:
+            frames.append(peer.recv(65535))
+    except TimeoutError:
+        pass
+    return frames
+
+
 def check_rendezvous_is_checked_and_rebuilt(proc, ec, udp_port, peer_port):
     """A buddy drops a rendezvous whose sides declared transports and share none, and one that does
     not parse. It relays the others after the endpoint it saw, with the known fields rebuilt from what
-    parsed and extension elements of an unknown type as received. The first drop gets a failure frame;
-    the second, from the same address within 3 s, does not."""
+    parsed and extension elements of an unknown type as received. A drop gets its requester a failure
+    frame only when the requester may be a rendezvous peer, which loopback never is; from a private
+    address the first drop gets one, and the second, within 3 s, does not."""
     natt = Requester('127.0.0.80', udp_port, peer_port)
     legacy = Requester('127.0.0.81', udp_port, peer_port, natt=False)
     natt.connect()
@@ -372,20 +385,25 @@ def check_rendezvous_is_checked_and_rebuilt(proc, ec, udp_port, peer_port):
         body = wait_packet(legacy.sock, OP_REASKCALLBACKTCP, MARGIN)
         assert body == seen + rendezvous(requester_hash, NATT_QUIC, file_hash, bytes(6) + b'\x02'), body
 
-        # One OP_NATT_FRAME_FAILED, plain (the requester declared no crypt support) and naming the
-        # buddy ID, with reason 1: no shared transport. A reask that does not parse gets none.
-        requester.settimeout(1)
-        frames = []
-        try:
-            while True:
-                frames.append(requester.recv(65535))
-        except TimeoutError:
-            pass
-        assert frames == [bytes([OP_UDPRESERVEDPROT2, OP_NATT_FRAME_FAILED]) + natt.buddy_id + b'\x01'], frames
+        # No OP_NATT_FRAME_FAILED: the requester is on loopback, which is never a rendezvous peer.
+        assert received(requester) == [], 'a failure frame went to a loopback requester'
 
     wait_counter(proc, ec, 'SERVING_REASKS', before['SERVING_REASKS'] + 3)
     counters = buddy_counters(ec)
     assert counters['SERVING_REASKS_MALFORMED'] == before['SERVING_REASKS_MALFORMED'] + 1, counters
+
+    address = private_address()
+    if address is None:
+        print('SKIP: no private non-loopback IPv4 for a failure frame')
+    else:
+        with kad_peer(address, udp_port) as requester:
+            for _ in range(2):
+                requester.send(bytes([OP_EMULEPROT, OP_REASKCALLBACKUDP]) + natt.buddy_id +
+                               rendezvous(requester_hash, NATT_QUIC, file_hash))
+            # One, plain (the requester declared no crypt support) and naming the buddy ID, with
+            # reason 1: no shared transport.
+            frames = received(requester)
+            assert frames == [bytes([OP_UDPRESERVEDPROT2, OP_NATT_FRAME_FAILED]) + natt.buddy_id + b'\x01'], frames
     leave(proc, ec, [natt, legacy])
     wait_served(proc, ec, 0)
 
@@ -442,10 +460,11 @@ def check_buddy_hints_where_the_served_node_is(proc, ec, udp_port, peer_port):
     """A rendezvous that asks for a hint (0x20) gets the requester a 0xAA naming the served node's
     IPv4 and the port its 0x51 came from, and an 0xA1 (emule-qt#281). A keyed refresh from another
     port within 3 s gets it a second 0xAA with that port. A later one sends nothing, but moves the
-    port for the next hint, which the requester's repeated rendezvous gets.
+    port for the next hint, which the requester's repeated rendezvous gets. A requester we may not
+    punch, on loopback here, gets neither, though its rendezvous is relayed.
 
-    The served node is on a private address: loopback never goes in a hint, and a LAN address only
-    while LAN IPs are not filtered, as here."""
+    The served node and the requester are on a private address: loopback is never a rendezvous peer
+    nor goes in a hint, and a LAN address does only while LAN IPs are not filtered, as here."""
     address = private_address()
     if address is None:
         print('SKIP: no private non-loopback IPv4 for a hinted served node')
@@ -476,7 +495,14 @@ def check_buddy_hints_where_the_served_node_is(proc, ec, udp_port, peer_port):
         assert len(hint) == 56 and hint[:53] == named, hint.hex()
         return struct.unpack('<H', hint[53:55])[0]
 
-    with kad_peer('127.0.0.92', udp_port) as requester:
+    # Relayed, as the served node applies its own filter, but answered with nothing.
+    with kad_peer('127.0.0.92', udp_port) as stranger:
+        stranger.send(bytes([OP_EMULEPROT, OP_REASKCALLBACKUDP]) + served.buddy_id +
+                      rendezvous(requester_hash, NATT_UTP | ENDPOINT_HINT_BIT, file_hash))
+        assert wait_packet(served.sock, OP_REASKCALLBACKTCP, MARGIN) is not None, 'the rendezvous was not relayed'
+        assert received(stranger) == [], 'a loopback requester got a hint or a punch'
+
+    with kad_peer(address, udp_port) as requester:
         hint = relay(requester)
         assert port_of(hint) == served.kad_port, hint.hex()
         assert hint[55] & (NATT_UTP | NATT_QUIC) == NATT_UTP, hex(hint[55])

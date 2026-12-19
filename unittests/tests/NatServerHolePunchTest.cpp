@@ -2856,6 +2856,16 @@ TEST(NatServerHolePunch, AnIPv6PunchUnderRequiredObfuscationNeedsAHash)
 	ASSERT_TRUE(ShouldPunchIPv6(PeerV6(1), 4672, IPv6PunchFacts{ true, false, false }));
 }
 
+// (cryptRequired, hasCryptHash, canKey): without "require" the punches go plain when they must.
+TEST(NatServerHolePunch, AnIPv4PunchUnderRequiredObfuscationNeedsAHashAndAKey)
+{
+	ASSERT_TRUE(IPv4PunchRefusalOf(false, false, false) == IPv4PunchRefusal::None);
+	ASSERT_TRUE(IPv4PunchRefusalOf(true, true, true) == IPv4PunchRefusal::None);
+	ASSERT_TRUE(IPv4PunchRefusalOf(true, false, true) == IPv4PunchRefusal::NoCryptHash);
+	ASSERT_TRUE(IPv4PunchRefusalOf(true, false, false) == IPv4PunchRefusal::NoCryptHash);
+	ASSERT_TRUE(IPv4PunchRefusalOf(true, true, false) == IPv4PunchRefusal::NoKey);
+}
+
 TEST(NatServerHolePunch, AnIPv6HolePunchIsAdmittedOnlyEmptyAndFromAnExpectedPeer)
 {
 	ASSERT_TRUE(AdmitsIPv6HolePunch(OP_HOLEPUNCH, 0, [] { return true; }));

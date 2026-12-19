@@ -159,8 +159,8 @@ public:
 	//! then @a knownPorts and the port sweep one port per step (PunchScheduleSet). The hash of
 	//! @a peer, when the rendezvous named one, lets the peer's hello end the schedule; its crypt
 	//! options decide how the punches leave (SendNatTPacket()). None starts under "require" when
-	//! they cannot be obfuscated.
-	void StartPunchSchedule(const NatPunch::IPv4 &peerIP,
+	//! they cannot be obfuscated. Returns whether the schedule started.
+	bool StartPunchSchedule(const NatPunch::IPv4 &peerIP,
 		uint16 udpPort,
 		uint64 now,
 		NatPunch::RendezvousPath path,
@@ -368,7 +368,8 @@ public:
 	//! Sends CAPS for an unknown peer, but only dials QUIC for a cached compatible peer.
 	//! For a server-vouched LowID NAT-T dial (owner non-null) an unknown peer instead holds
 	//! the transport choice open -- see the CAPS holdoff serviced by TickQuic() -- and this
-	//! returns true for that case too, the same as a successful synchronous dial.
+	//! returns true for that case too, the same as a successful synchronous dial, but false when
+	//! the CAPS could not be sent.
 	bool TryQuicDial(const std::array<uint8_t, 16> &peer,
 		const CNetworkAddress &address,
 		uint16_t udpPort,
@@ -624,7 +625,8 @@ private:
 		const std::optional<NatRendezvous::UserHash> &requesterCryptHash);
 	NatRendezvous::CSentEndpointHints m_sentEndpointHints;
 	//! Tells the requester at @a ip, @a port that its request naming @a id will not be served
-	//! (OP_NATT_FRAME_FAILED), keyed with @a requesterCryptHash. At most one per address every 3 s.
+	//! (OP_NATT_FRAME_FAILED), keyed with @a requesterCryptHash. At most one per address every 3 s,
+	//! and none to an address a rendezvous may not punch (IsRendezvousPeerAllowed()).
 	void SendNatTFailure(uint32 ip,
 		uint16 port,
 		const NatRendezvous::UserHash &id,
