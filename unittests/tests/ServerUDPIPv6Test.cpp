@@ -343,6 +343,36 @@ TEST(ServerUDPIPv6, EndpointWithoutDynamicAddressIgnoresTheCopysDynamicAddress)
 	ASSERT_TRUE(ServerEndpoint::Matches(entry, copy));
 }
 
+// The entry took an ST_DYNIP from OP_SERVER_DESC_RES after the connection copied it.
+TEST(ServerUDPIPv6, EndpointWithLaterDynamicAddressStillMatchesTheCopysIP)
+{
+	FakeEndpoint copy;
+	const FakeEndpoint entry = Dynamic("192.0.2.10", copy.ip);
+	ASSERT_TRUE(ServerEndpoint::Matches(entry, copy));
+}
+
+TEST(ServerUDPIPv6, EndpointWithLaterDynamicAddressRefusesAnotherIP)
+{
+	FakeEndpoint copy;
+	const FakeEndpoint entry = Dynamic("a.example", copy.ip + 1);
+	ASSERT_FALSE(ServerEndpoint::Matches(entry, copy));
+}
+
+// The copy inherits the entry's dynamic address and has no IP until its lookup answers.
+TEST(ServerUDPIPv6, EndpointMatchesADynamicCopyWithoutAnIPYet)
+{
+	const FakeEndpoint entry = Dynamic("a.example", 1);
+	const FakeEndpoint copy = Dynamic("a.example", 0);
+	ASSERT_TRUE(ServerEndpoint::Matches(entry, copy));
+}
+
+TEST(ServerUDPIPv6, EndpointWithUnresolvedDynamicAddressRefusesAStaticCopy)
+{
+	FakeEndpoint copy;
+	const FakeEndpoint entry = Dynamic("a.example", 0);
+	ASSERT_FALSE(ServerEndpoint::Matches(entry, copy));
+}
+
 TEST(ServerUDPIPv6, IPv4AnswerWritesEveryField)
 {
 	FakeServer server;
