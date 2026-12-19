@@ -351,6 +351,75 @@ public:
 		return true;
 	}
 
+private:
+	struct SAttempt
+	{
+		SKadRendezvousTarget target;
+		std::uint64_t startedAt = 0;
+		std::size_t sends = 0;
+		// Without a punch, the endpoints the fallback dialled, and when it dials the next.
+		std::vector<SKadEndpoint> dialled;
+		std::uint64_t nextFallbackAt = 0;
+		bool punched = false;
+		bool punchDialled = false;
+		// The first handoff source this attempt accepted: eMuleQt binds the attempt to its first
+		// source, and a frame from any other one is dropped.
+		std::optional<CNetworkAddress> handoffSource;
+
+		// The current endpoint first, then the former ones, newest first.
+		std::optional<SKadEndpoint> NextUndialled() const
+		{
+			const auto undialled = [this](const SKadEndpoint &endpoint) {
+				return endpoint.ip != 0 && endpoint.port != 0 &&
+				       std::find(dialled.begin(), dialled.end(), endpoint) == dialled.end();
+			};
+			const SKadEndpoint current{ target.ip, target.udpPort };
+			if (undialled(current)) {
+				return current;
+			}
+			const auto former =
+				std::find_if(target.former.begin(), target.former.end(), undialled);
+			return former != target.former.end() ? std::optional<SKadEndpoint>(*former)
+							     : std::nullopt;
+		}
+	};
+
+	static bool PendingAt(const SAttempt &attempt, std::uint64_t now)
+	{
+		return now >= attempt.startedAt && now - attempt.startedAt < kRequesterAttemptMs;
+	}
+
+public:
+	//! Whether an attempt for @a hash is still pending: a 0x11 handoff may only dial its source
+	//! while the rendezvous we sent with our 0x01 for that target lives.
+	bool IsPendingFor(const KadRendezvousHash &hash, std::uint64_t now) const
+	{
+		return std::any_of(
+			m_attempts.begin(), m_attempts.end(), [&hash, now](const SAttempt &attempt) {
+				return attempt.target.hash == hash && PendingAt(attempt, now);
+			});
+	}
+
+	//! Records the first handoff source the attempt on @a hash accepts and returns whether this
+	//! frame's source is that one: eMuleQt binds the attempt to its first source, and the target
+	//! knows both hashes, so a frame from any other spoofed one is dropped instead of spending
+	//! another QUIC dial.
+	bool NoteHandoffSource(
+		const KadRendezvousHash &hash, const CNetworkAddress &source, std::uint64_t now)
+	{
+		for (auto &attempt : m_attempts) {
+			if (attempt.target.hash != hash || !PendingAt(attempt, now)) {
+				continue;
+			}
+			if (attempt.handoffSource.has_value()) {
+				return *attempt.handoffSource == source;
+			}
+			attempt.handoffSource = source;
+			return true;
+		}
+		return false;
+	}
+
 	// Everything due now, each returned once. A send whose moment a slow tick missed is skipped.
 	std::vector<SKadRendezvousAction> TakeDue(std::uint64_t now)
 	{
@@ -528,34 +597,6 @@ public:
 private:
 	static constexpr std::uint64_t kForever = ~std::uint64_t(0);
 
-	struct SAttempt
-	{
-		SKadRendezvousTarget target;
-		std::uint64_t startedAt = 0;
-		std::size_t sends = 0;
-		// Without a punch, the endpoints the fallback dialled, and when it dials the next.
-		std::vector<SKadEndpoint> dialled;
-		std::uint64_t nextFallbackAt = 0;
-		bool punched = false;
-		bool punchDialled = false;
-
-		// The current endpoint first, then the former ones, newest first.
-		std::optional<SKadEndpoint> NextUndialled() const
-		{
-			const auto undialled = [this](const SKadEndpoint &endpoint) {
-				return endpoint.ip != 0 && endpoint.port != 0 &&
-				       std::find(dialled.begin(), dialled.end(), endpoint) == dialled.end();
-			};
-			const SKadEndpoint current{ target.ip, target.udpPort };
-			if (undialled(current)) {
-				return current;
-			}
-			const auto former =
-				std::find_if(target.former.begin(), target.former.end(), undialled);
-			return former != target.former.end() ? std::optional<SKadEndpoint>(*former)
-							     : std::nullopt;
-		}
-	};
 	struct SMark
 	{
 		KadRendezvousHash hash;

@@ -565,11 +565,13 @@ inline bool AdmitsNatTDialPeer(
 }
 
 /** Whether an OP_UDPRESERVEDPROT2 frame type may be delivered from a native IPv6 source: only the QUIC
- * frames and the key frame. uTP, FAILED and any unknown type stay IPv4-only. */
+ * frames, the key frame, and the IPv6 handoff (0x11), which names our endpoint back to us. uTP,
+ * FAILED and any unknown type stay IPv4-only. */
 inline bool MayDeliverReservedProt2FromIPv6(std::uint8_t frameType) noexcept
 {
 	return frameType == OP_NATT_FRAME_QUIC || frameType == OP_NATT_FRAME_CAPS ||
-	       frameType == OP_NATT_FRAME_CAPS_ACK || frameType == OP_NATT_FRAME_KEY;
+	       frameType == OP_NATT_FRAME_CAPS_ACK || frameType == OP_NATT_FRAME_KEY ||
+	       frameType == OP_NATT_FRAME_IPV6HANDOFF;
 }
 
 /** Production callback throttle seam; the exact three-minute boundary remains allowed. */
