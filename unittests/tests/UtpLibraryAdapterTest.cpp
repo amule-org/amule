@@ -100,11 +100,11 @@ public:
 			++droppedOldPortDatagrams;
 		}
 	}
-	void SendUtpKeyFrame(uint32_t ip, uint16_t port, const uint8_t *peerHash) override
+	void SendUtpKeyFrame(PeerAddressing::PeerIp ip, uint16_t port, const uint8_t *peerHash) override
 	{
 		events.push_back("key-frame");
 		keys.emplace_back(peerHash, peerHash + 16);
-		keyFrameIp = ip;
+		keyFrameIp = ip.IPv4NetworkOrderOrZero();
 		keyFramePort = port;
 	}
 	void OnUtpStreamMoved() override { ++streamMoves; }
@@ -490,7 +490,7 @@ TEST(UtpLibraryAdapter, IncomingSynRejectsAfterTheAcceptorKeepsTheOutgoingAttemp
 
 	ASSERT_EQUALS(1, acceptor.synDecisions);
 	ASSERT_TRUE(acceptor.lastCandidate.status == EUtpSynCandidateStatus::Unique);
-	ASSERT_EQUALS(kPeerIp, acceptor.lastCandidate.ip);
+	ASSERT_EQUALS(kPeerIp, acceptor.lastCandidate.ip.IPv4NetworkOrderOrZero());
 	ASSERT_EQUALS(kPeerPort, acceptor.lastCandidate.port);
 	ASSERT_EQUALS(0, acceptor.offers);
 	ASSERT_TRUE(outgoing != nullptr);

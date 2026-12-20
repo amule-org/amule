@@ -559,7 +559,7 @@ struct UtpSynPlan
 inline UtpSynPlan PlanUtpSyn(CExpectedPeers &expected,
 	CHeldKeys &held,
 	CSendGate &gate,
-	std::uint32_t ip,
+	const PeerAddressing::PeerIp &ip,
 	std::uint16_t port,
 	bool synObfuscated,
 	bool canObfuscate,
@@ -594,7 +594,7 @@ inline UtpSynPlan PlanUtpSyn(CExpectedPeers &expected,
  */
 inline std::optional<Hash> AcceptUtpKeyFrame(CExpectedPeers &expected,
 	CHeldKeys &held,
-	std::uint32_t ip,
+	const PeerAddressing::PeerIp &ip,
 	std::uint16_t port,
 	const Hash &announced,
 	std::uint64_t nowMs)

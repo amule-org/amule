@@ -68,7 +68,7 @@ public:
 		return s.createSucceeds;
 	}
 	void SetAcceptor(IUtpStreamAcceptor *acceptor) override { s.acceptor = acceptor; }
-	bool HasRegisteredPeer(uint32_t ip, uint16_t port) const override
+	bool HasRegisteredPeer(PeerAddressing::PeerIp ip, uint16_t port) const override
 	{
 		return s.registered.Has(ip, port);
 	}
@@ -78,11 +78,12 @@ public:
 		s.payload.clear();
 		s.sink = nullptr;
 	}
-	bool ProcessDatagram(const uint8_t *data, size_t len, uint32_t ip, uint16_t port) override
+	bool ProcessDatagram(
+		const uint8_t *data, size_t len, PeerAddressing::PeerIp ip, uint16_t port) override
 	{
 		++s.receives;
 		s.payload.assign(data, data + len);
-		s.ip = ip;
+		s.ip = ip.IPv4NetworkOrderOrZero();
 		s.port = port;
 		return s.claimed;
 	}

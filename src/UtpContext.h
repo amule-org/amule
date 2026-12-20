@@ -58,7 +58,7 @@ public:
 		bool encrypt,
 		const uint8_t *userHash) = 0;
 	//! Sends our key frame, obfuscated with @a peerHash, ahead of an obfuscated dial's SYN.
-	virtual void SendUtpKeyFrame(uint32_t, uint16_t, const uint8_t *) {}
+	virtual void SendUtpKeyFrame(PeerAddressing::PeerIp, uint16_t, const uint8_t *) {}
 	//! A connected stream now follows its peer to a new source port, after libutp took the frame.
 	virtual void OnUtpStreamMoved() {}
 };
@@ -79,16 +79,20 @@ public:
 	virtual bool Configure() = 0;
 	virtual bool IsAvailable() const = 0;
 	virtual void Destroy() = 0;
-	virtual bool ProcessDatagram(const uint8_t *payload, size_t length, uint32_t ip, uint16_t port) = 0;
 	virtual bool ProcessDatagram(
-		const uint8_t *payload, size_t length, uint32_t ip, uint16_t port, std::uint64_t nowMs)
+		const uint8_t *payload, size_t length, PeerAddressing::PeerIp ip, uint16_t port) = 0;
+	virtual bool ProcessDatagram(const uint8_t *payload,
+		size_t length,
+		PeerAddressing::PeerIp ip,
+		uint16_t port,
+		std::uint64_t nowMs)
 	{
 		return ProcessDatagram(payload, length, ip, port);
 	}
 	//! @p obfuscated is whether the datagram arrived under the UDP obfuscation layer.
 	virtual bool ProcessDatagram(const uint8_t *payload,
 		size_t length,
-		uint32_t ip,
+		PeerAddressing::PeerIp ip,
 		uint16_t port,
 		std::uint64_t nowMs,
 		[[maybe_unused]] bool obfuscated)
@@ -98,7 +102,7 @@ public:
 	//! @p preHelloKey, when set, obfuscates the reply to a SYN in this datagram until the hello.
 	virtual bool ProcessDatagram(const uint8_t *payload,
 		size_t length,
-		uint32_t ip,
+		PeerAddressing::PeerIp ip,
 		uint16_t port,
 		std::uint64_t nowMs,
 		bool obfuscated,
@@ -107,7 +111,7 @@ public:
 		return ProcessDatagram(payload, length, ip, port, nowMs, obfuscated);
 	}
 	//! Keys a plain dial to that endpoint, still in its handshake, with a hash its key frame announced.
-	virtual bool ApplyAnnouncedKey(uint32_t, uint16_t, const uint8_t *) { return false; }
+	virtual bool ApplyAnnouncedKey(PeerAddressing::PeerIp, uint16_t, const uint8_t *) { return false; }
 	virtual void Tick() = 0;
 	//! Sends the ACKs libutp deferred while it processed datagrams.
 	virtual void IssueDeferredAcks() {}
@@ -135,12 +139,15 @@ public:
 	}
 
 	//! True while that endpoint holds at least one accepted or outbound socket.
-	virtual bool HasRegisteredPeer(uint32_t ip, uint16_t port) const = 0;
+	virtual bool HasRegisteredPeer(PeerAddressing::PeerIp ip, uint16_t port) const = 0;
 	//! True only for one live, remap-enabled handshake peer near the observed source port.
-	virtual bool HasExpectedPortRemapPeer(uint32_t, uint16_t, std::uint64_t) const { return false; }
+	virtual bool HasExpectedPortRemapPeer(PeerAddressing::PeerIp, uint16_t, std::uint64_t) const
+	{
+		return false;
+	}
 	//! True only when one connected stream on that address could own this source port, as a NAT would
 	//! have moved it. Read-only: it neither installs a translation nor spends the move budget.
-	virtual bool HasRepointCandidate(uint32_t, uint16_t) const { return false; }
+	virtual bool HasRepointCandidate(PeerAddressing::PeerIp, uint16_t) const { return false; }
 };
 
 // Counted, not a set: one endpoint can hold several sockets, and forgetting on
@@ -148,9 +155,9 @@ public:
 class CUtpPeerRegistry
 {
 public:
-	void Add(uint32_t ip, uint16_t port) { ++m_peers[Key(ip, port)]; }
+	void Add(PeerAddressing::PeerIp ip, uint16_t port) { ++m_peers[Key(ip, port)]; }
 
-	void Remove(uint32_t ip, uint16_t port)
+	void Remove(PeerAddressing::PeerIp ip, uint16_t port)
 	{
 		const auto found = m_peers.find(Key(ip, port));
 		if (found == m_peers.end()) {
@@ -161,17 +168,19 @@ public:
 		}
 	}
 
-	bool Has(uint32_t ip, uint16_t port) const { return m_peers.find(Key(ip, port)) != m_peers.end(); }
+	bool Has(PeerAddressing::PeerIp ip, uint16_t port) const
+	{
+		return m_peers.find(Key(ip, port)) != m_peers.end();
+	}
 
 	size_t Size() const { return m_peers.size(); }
 
 private:
-	static std::uint64_t Key(uint32_t ip, uint16_t port)
-	{
-		return (static_cast<std::uint64_t>(ip) << 16) | port;
-	}
+	using Endpoint = std::pair<PeerAddressing::PeerIp, uint16_t>;
 
-	std::map<std::uint64_t, unsigned> m_peers;
+	static Endpoint Key(PeerAddressing::PeerIp ip, uint16_t port) { return Endpoint(ip, port); }
+
+	std::map<Endpoint, unsigned> m_peers;
 };
 
 // Library seam: no libutp types escape the adapter.
@@ -179,7 +188,7 @@ private:
 struct SUtpSynCandidateInfo
 {
 	EUtpSynCandidateStatus status = EUtpSynCandidateStatus::None;
-	uint32_t ip = 0;
+	PeerAddressing::PeerIp ip;
 	uint16_t port = 0;
 	uint32_t clientToken = 0;
 };
@@ -240,16 +249,20 @@ public:
 	virtual ~IUtpLibrary() = default;
 	virtual bool Create(IUtpDatagramSink &sink) = 0;
 	virtual void Destroy() = 0;
-	virtual bool ProcessDatagram(const uint8_t *payload, size_t length, uint32_t ip, uint16_t port) = 0;
 	virtual bool ProcessDatagram(
-		const uint8_t *payload, size_t length, uint32_t ip, uint16_t port, std::uint64_t)
+		const uint8_t *payload, size_t length, PeerAddressing::PeerIp ip, uint16_t port) = 0;
+	virtual bool ProcessDatagram(const uint8_t *payload,
+		size_t length,
+		PeerAddressing::PeerIp ip,
+		uint16_t port,
+		std::uint64_t)
 	{
 		return ProcessDatagram(payload, length, ip, port);
 	}
 	//! @p obfuscated is carried to the stream a SYN in this datagram opens.
 	virtual bool ProcessDatagram(const uint8_t *payload,
 		size_t length,
-		uint32_t ip,
+		PeerAddressing::PeerIp ip,
 		uint16_t port,
 		std::uint64_t nowMs,
 		[[maybe_unused]] bool obfuscated)
@@ -259,7 +272,7 @@ public:
 	//! @p preHelloKey, when set, obfuscates the reply to a SYN in this datagram until the hello.
 	virtual bool ProcessDatagram(const uint8_t *payload,
 		size_t length,
-		uint32_t ip,
+		PeerAddressing::PeerIp ip,
 		uint16_t port,
 		std::uint64_t nowMs,
 		bool obfuscated,
@@ -268,7 +281,7 @@ public:
 		return ProcessDatagram(payload, length, ip, port, nowMs, obfuscated);
 	}
 	//! Keys a plain dial to that endpoint, still in its handshake, with a hash its key frame announced.
-	virtual bool ApplyAnnouncedKey(uint32_t, uint16_t, const uint8_t *) { return false; }
+	virtual bool ApplyAnnouncedKey(PeerAddressing::PeerIp, uint16_t, const uint8_t *) { return false; }
 	virtual void IssueDeferredAcks() = 0;
 	virtual void CheckTimeouts() = 0;
 
@@ -294,12 +307,15 @@ public:
 	virtual void SetAcceptor(IUtpStreamAcceptor *acceptor) = 0;
 
 	//! True while that endpoint holds at least one accepted or outbound socket.
-	virtual bool HasRegisteredPeer(uint32_t ip, uint16_t port) const = 0;
+	virtual bool HasRegisteredPeer(PeerAddressing::PeerIp ip, uint16_t port) const = 0;
 	//! True only for one live, remap-enabled handshake peer near the observed source port.
-	virtual bool HasExpectedPortRemapPeer(uint32_t, uint16_t, std::uint64_t) const { return false; }
+	virtual bool HasExpectedPortRemapPeer(PeerAddressing::PeerIp, uint16_t, std::uint64_t) const
+	{
+		return false;
+	}
 	//! True only when one connected stream on that address could own this source port, as a NAT would
 	//! have moved it. Read-only: it neither installs a translation nor spends the move budget.
-	virtual bool HasRepointCandidate(uint32_t, uint16_t) const { return false; }
+	virtual bool HasRepointCandidate(PeerAddressing::PeerIp, uint16_t) const { return false; }
 };
 
 /**
@@ -359,13 +375,14 @@ public:
 			m_active = false;
 		}
 	}
-	bool ProcessDatagram(const uint8_t *payload, size_t length, uint32_t ip, uint16_t port) override
+	bool ProcessDatagram(
+		const uint8_t *payload, size_t length, PeerAddressing::PeerIp ip, uint16_t port) override
 	{
 		return ProcessDatagram(payload, length, ip, port, 0);
 	}
 	bool ProcessDatagram(const uint8_t *payload,
 		size_t length,
-		uint32_t ip,
+		PeerAddressing::PeerIp ip,
 		uint16_t port,
 		std::uint64_t nowMs) override
 	{
@@ -373,7 +390,7 @@ public:
 	}
 	bool ProcessDatagram(const uint8_t *payload,
 		size_t length,
-		uint32_t ip,
+		PeerAddressing::PeerIp ip,
 		uint16_t port,
 		std::uint64_t nowMs,
 		bool obfuscated) override
@@ -382,7 +399,7 @@ public:
 	}
 	bool ProcessDatagram(const uint8_t *payload,
 		size_t length,
-		uint32_t ip,
+		PeerAddressing::PeerIp ip,
 		uint16_t port,
 		std::uint64_t nowMs,
 		bool obfuscated,
@@ -399,7 +416,7 @@ public:
 			m_library->IssueDeferredAcks();
 		}
 	}
-	bool ApplyAnnouncedKey(uint32_t ip, uint16_t port, const uint8_t *userHash) override
+	bool ApplyAnnouncedKey(PeerAddressing::PeerIp ip, uint16_t port, const uint8_t *userHash) override
 	{
 		return m_active && m_library->ApplyAnnouncedKey(ip, port, userHash);
 	}
@@ -435,15 +452,16 @@ public:
 
 	// Delegated rather than answered here: registration happens where sockets
 	// are created and destroyed, which is the library adapter.
-	bool HasRegisteredPeer(uint32_t ip, uint16_t port) const override
+	bool HasRegisteredPeer(PeerAddressing::PeerIp ip, uint16_t port) const override
 	{
 		return m_library->HasRegisteredPeer(ip, port);
 	}
-	bool HasExpectedPortRemapPeer(uint32_t ip, uint16_t port, std::uint64_t nowMs) const override
+	bool HasExpectedPortRemapPeer(
+		PeerAddressing::PeerIp ip, uint16_t port, std::uint64_t nowMs) const override
 	{
 		return m_library->HasExpectedPortRemapPeer(ip, port, nowMs);
 	}
-	bool HasRepointCandidate(uint32_t ip, uint16_t port) const override
+	bool HasRepointCandidate(PeerAddressing::PeerIp ip, uint16_t port) const override
 	{
 		return m_library->HasRepointCandidate(ip, port);
 	}
@@ -526,7 +544,7 @@ inline std::optional<SUtpMoveHeader> ReadUtpWireHeader(const uint8_t *payload, s
 }
 
 inline bool ProcessUtpFrame(
-	IUtpContext &context, const SReservedProt2Frame &frame, uint32_t ip, uint16_t port)
+	IUtpContext &context, const SReservedProt2Frame &frame, PeerAddressing::PeerIp ip, uint16_t port)
 {
 	return frame.disposition == RP2_KNOWN_TYPE && frame.type == OP_NATT_FRAME_UTP &&
 	       context.ProcessDatagram(frame.payload, frame.payloadLength, ip, port);
@@ -534,7 +552,7 @@ inline bool ProcessUtpFrame(
 
 inline bool ProcessUtpFrame(IUtpContext &context,
 	const SReservedProt2Frame &frame,
-	uint32_t ip,
+	PeerAddressing::PeerIp ip,
 	uint16_t port,
 	std::uint64_t nowMs,
 	bool obfuscated,
@@ -589,7 +607,7 @@ template <typename Packet, typename Socket>
 void QueueUtpDatagram(Socket &socket,
 	const uint8_t *payload,
 	size_t length,
-	uint32_t ip,
+	PeerAddressing::PeerIp ip,
 	uint16_t port,
 	bool encrypt,
 	const uint8_t *hash)
@@ -603,7 +621,9 @@ void QueueUtpDatagram(Socket &socket,
 	if (length != 0) {
 		packet->CopyToDataBuffer(0, payload, static_cast<unsigned int>(length));
 	}
-	socket.SendTransportPacket(packet.release(), ip, port, encrypt, hash);
+	// The socket's transport send is still IPv4-keyed, and the libutp boundary refuses a native IPv6
+	// peer (T3 lifts both), so no live IPv6 reaches this narrowing; it would become zero and be dropped.
+	socket.SendTransportPacket(packet.release(), ip.IPv4NetworkOrderOrZero(), port, encrypt, hash);
 }
 
 #endif // UTP_CONTEXT_H
