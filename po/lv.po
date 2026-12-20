@@ -4237,6 +4237,10 @@ msgid "Basque"
 msgstr "Basku"
 
 #: src/LanguageList.cpp
+msgid "Bengali"
+msgstr ""
+
+#: src/LanguageList.cpp
 msgid "Bulgarian"
 msgstr "Bulgāru"
 
@@ -4371,6 +4375,11 @@ msgstr "Turku"
 #: src/LanguageList.cpp
 msgid "Ukrainian"
 msgstr "Ukraiņu"
+
+#: src/LanguageList.cpp
+#, fuzzy
+msgid "Vietnamese"
+msgstr "Datnes nosaukums"
 
 #: src/libs/common/Format.cpp
 #, c-format

@@ -4209,6 +4209,10 @@ msgid "Basque"
 msgstr "বাস্ক"
 
 #: src/LanguageList.cpp
+msgid "Bengali"
+msgstr ""
+
+#: src/LanguageList.cpp
 msgid "Bulgarian"
 msgstr "বুলগেরীয়"
 
@@ -4343,6 +4347,11 @@ msgstr "তুর্কি"
 #: src/LanguageList.cpp
 msgid "Ukrainian"
 msgstr "ইউক্রেনীয়"
+
+#: src/LanguageList.cpp
+#, fuzzy
+msgid "Vietnamese"
+msgstr "ফাইলের নাম"
 
 #: src/libs/common/Format.cpp
 #, c-format

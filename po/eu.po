@@ -4244,6 +4244,10 @@ msgid "Basque"
 msgstr "Euskara"
 
 #: src/LanguageList.cpp
+msgid "Bengali"
+msgstr ""
+
+#: src/LanguageList.cpp
 msgid "Bulgarian"
 msgstr "Bulgariera"
 
@@ -4378,6 +4382,11 @@ msgstr "Turkiera"
 #: src/LanguageList.cpp
 msgid "Ukrainian"
 msgstr "Ukraniera"
+
+#: src/LanguageList.cpp
+#, fuzzy
+msgid "Vietnamese"
+msgstr "Fitxategia"
 
 #: src/libs/common/Format.cpp
 #, c-format
