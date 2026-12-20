@@ -44,6 +44,7 @@ static const SLanguageEntry s_languages[] = {
 	{ wxLANGUAGE_ARABIC, "ar", wxTRANSLATE("Arabic") },
 	{ wxLANGUAGE_ASTURIAN, "ast", wxTRANSLATE("Asturian") },
 	{ wxLANGUAGE_BASQUE, "eu", wxTRANSLATE("Basque") },
+	{ wxLANGUAGE_BENGALI, "bn", wxTRANSLATE("Bengali") },
 	{ wxLANGUAGE_BULGARIAN, "bg", wxTRANSLATE("Bulgarian") },
 	{ wxLANGUAGE_CATALAN, "ca", wxTRANSLATE("Catalan") },
 	{ wxLANGUAGE_CHINESE_SIMPLIFIED, "zh_CN", wxTRANSLATE("Chinese (Simplified)") },
@@ -79,6 +80,7 @@ static const SLanguageEntry s_languages[] = {
 	{ wxLANGUAGE_SWEDISH, "sv", wxTRANSLATE("Swedish") },
 	{ wxLANGUAGE_TURKISH, "tr", wxTRANSLATE("Turkish") },
 	{ wxLANGUAGE_UKRAINIAN, "uk", wxTRANSLATE("Ukrainian") },
+	{ wxLANGUAGE_VIETNAMESE, "vi", wxTRANSLATE("Vietnamese") },
 };
 
 const SLanguageEntry *GetLanguageList(std::size_t &count)

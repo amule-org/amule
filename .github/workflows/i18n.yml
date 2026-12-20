@@ -62,9 +62,29 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Include both parents of the checked PR merge, not a stale event base.
+          fetch-depth: 2
 
       - name: Installing tools
         run: sudo apt-get install -y gettext
+
+      # Gives the coverage check a base to diff the offered languages against,
+      # so only an entry this PR adds can fail it. Not for Weblate's PRs: there
+      # every language is one it already offered, and a percentage that slipped
+      # is new source strings arriving, not a choice anyone made.
+      - name: Selecting the checked merge's target commit
+        if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'weblate'
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # The event base can predate upstream Weblate updates included in this
+          # merge. Only additions relative to the actual target belong to this PR.
+          test "$(git rev-parse HEAD^2)" = "$PR_HEAD_SHA" || {
+            echo "::error::Merge second parent is not the PR head."
+            exit 1
+          }
+          echo "I18N_BASE=$(git rev-parse HEAD^1)" >> "$GITHUB_ENV"
 
       # Before regenerating: the regeneration itself cannot catch a source
       # file missing from POTFILES.in, because it scans that same list. The
@@ -75,6 +95,12 @@ jobs:
 
       - name: Msgids and wx UI narrow strings are ASCII
         run: python3 scripts/check-ascii-strings.py
+
+      # Before the steps below rewrite the catalogs: the check reads what is
+      # committed, and a merged-in template would count the new msgids as
+      # untranslated and report every language as thinner than it ships.
+      - name: Offered languages carry enough of the UI
+        run: ./scripts/check-locale-coverage.sh
 
       - name: Regenerate pot
         run: ./scripts/update-po.sh
