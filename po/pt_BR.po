@@ -20,7 +20,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-12 17:09+0000\n"
+"PO-Revision-Date: 2026-12-20 10:57+0000\n"
 "Last-Translator: Marcelo Roberto Jimenez <mrjimenez@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Portuguese (Brazil) <https://hosted.weblate.org/projects/amule/amule-application/pt_BR/>\n"
 "Language: pt_BR\n"
@@ -2898,9 +2898,8 @@ msgid "GET_UPDATE requires incremental detail."
 msgstr "GET_UPDATE exige detalhes incrementais."
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "Folder is not shared."
-msgstr "Encontrado %i arquivo conhecido compartilhado"
+msgstr "A pasta não está compartilhada."
 
 #: src/ExternalConn.cpp
 msgid "Invalid complete-file deletion target."
@@ -5496,16 +5495,16 @@ msgstr "Calculador de banda..."
 
 #: src/muuli_wdr.cpp
 msgid "Add upload slots while upload is below the limit"
-msgstr ""
+msgstr "Adicionar slots de upload enquanto o upload estiver abaixo do limite"
 
 #: src/muuli_wdr.cpp
 #, no-c-format
 msgid "While upload stays below 95% of the limit for 5 seconds, aMule opens one more slot every 2 seconds, up to 50% more slots."
-msgstr ""
+msgstr "Enquanto o upload ficar abaixo de 95% do limite por 5 segundos, o aMule abre mais um slot a cada 2 segundos, até 50% de slots a mais."
 
 #: src/muuli_wdr.cpp
 msgid "Extra upload slots need an upload limit set just below your real line speed. With no limit they do nothing. With a limit above your line speed, they add slots to a saturated line."
-msgstr ""
+msgstr "Os slots de upload extras precisam de um limite de upload definido logo abaixo da velocidade real da sua linha. Sem limite, eles não têm efeito. Com um limite acima da velocidade da sua linha, eles adicionam slots a uma linha saturada."
 
 #: src/muuli_wdr.cpp
 msgid "Ports"
