@@ -40,7 +40,10 @@ it over QUIC, which needs the hash the `0x61` carries and is never uTP (`GetConn
 IPv6 address); with "require obfuscation" it sends no datagram it cannot key. A served node also
 sends one NAT-T frame over IPv6: the `0x11` handoff to the IPv6 endpoint a forwarded Kad rendezvous
 named, repeating every 2 s until the requester's QUIC link comes up or the punch window ends,
-never dialing it ([NAT_T_Protocol.md](NAT_T_Protocol.md)). It never reads a `0x11`. Every other
+never dialing it ([NAT_T_Protocol.md](NAT_T_Protocol.md)). As a requester that serves QUIC over an
+IPv6 NAT-T source, aMule names its IPv6 endpoint in its own Kad rendezvous (the `0x01` element),
+reads a `0x11` only while that rendezvous is pending and names the target's hash, and dials the
+frame's source over QUIC. Every other
 NAT-T frame stays on IPv4. The server UDP socket stays on IPv4, with one exception: it is bound
 dual-stack, and once per ping round to the connected server, in the obfuscated branch and in the
 plain one, it also sends one status request to the IPv6 the server announced (`ST_IPV6`): plain
