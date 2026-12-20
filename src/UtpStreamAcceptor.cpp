@@ -41,17 +41,15 @@
 
 #ifdef AMULE_UTP_TRANSPORT
 
-bool CUtpStreamAcceptor::AdmitsSyn(uint32_t ip, uint16_t port, std::size_t halfOpen)
+bool CUtpStreamAcceptor::AdmitsSyn(PeerAddressing::PeerIp ip, uint16_t port, std::size_t halfOpen)
 {
-	return theApp->listensocket->AdmitInbound(EStreamTransport::UTP,
-		       CNetworkAddress::FromIPv4NetworkOrderOrAbsent(ip),
-		       port,
-		       true,
-		       halfOpen) == EStreamAdmission::Admit;
+	return theApp->listensocket->AdmitInbound(
+		       EStreamTransport::UTP, ip.ToNetworkAddress(), port, true, halfOpen) ==
+	       EStreamAdmission::Admit;
 }
 
 SUtpIncomingSynDecision CUtpStreamAcceptor::DecideIncomingSyn(
-	uint32_t ip, uint16_t port, const SUtpSynCandidateInfo &candidate)
+	PeerAddressing::PeerIp ip, uint16_t port, const SUtpSynCandidateInfo &candidate)
 {
 	if (candidate.status == EUtpSynCandidateStatus::None) {
 		return {};
@@ -60,6 +58,11 @@ SUtpIncomingSynDecision CUtpStreamAcceptor::DecideIncomingSyn(
 		candidate.ip == 0 || candidate.port == 0 || !theApp->clientlist) {
 		return { EUtpIncomingSynDisposition::RejectKeepOutgoing, 0 };
 	}
+
+	// The tie break and the key-IP registries are IPv4: a carried native IPv6 narrows to zero,
+	// which orders nothing and keeps no key IP, so the hello decides it -- and the libutp boundary
+	// refuses an IPv6 SYN before it ever reaches here.
+	const std::uint32_t remoteIp = ip.IPv4NetworkOrderOrZero();
 
 	CUpDownClient *peer = theApp->clientlist->FindClientByECID(candidate.clientToken);
 	if (peer == nullptr || peer->IsConnected()) {
@@ -79,10 +82,10 @@ SUtpIncomingSynDecision CUtpStreamAcceptor::DecideIncomingSyn(
 	// requiring the peer's echo would not help: an echo equal to our login address keeps no key IP,
 	// so the usual single exit would never order by address.
 	facts.localIp = NatSourceEcho::LocalUdpIP(
-		theApp->clientudp != nullptr ? theApp->clientudp->NatKeyIPFor(ip) : 0,
+		theApp->clientudp != nullptr ? theApp->clientudp->NatKeyIPFor(remoteIp) : 0,
 		wxUINT32_SWAP_ALWAYS(Kademlia::CKademlia::GetIPAddress()),
 		theApp->GetPublicIP(true));
-	facts.remoteIp = ip;
+	facts.remoteIp = remoteIp;
 	facts.remotePort = port;
 	facts.localHash = thePrefs::GetUserHash().GetHash();
 	facts.localHashValid =
@@ -95,7 +98,7 @@ SUtpIncomingSynDecision CUtpStreamAcceptor::DecideIncomingSyn(
 		AddDebugLogLineN(logClient,
 			CFormat("Simultaneous uTP open with %s: our UDP endpoint cannot order it, the hello "
 				"decides") %
-				Uint32_16toStringIP_Port(ip, port));
+				Uint32_16toStringIP_Port(remoteIp, port));
 		// No winner: a peer that cannot order either takes this branch too, and two incoming
 		// winners keep two streams.
 		return {};
@@ -104,13 +107,13 @@ SUtpIncomingSynDecision CUtpStreamAcceptor::DecideIncomingSyn(
 	if (facts.externalUdpPort != 0) {
 		AddDebugLogLineN(logClient,
 			CFormat("Simultaneous uTP open with %s: our UDP port %u, keeping the %s stream") %
-				Uint32_16toStringIP_Port(ip, port) % facts.externalUdpPort %
+				Uint32_16toStringIP_Port(remoteIp, port) % facts.externalUdpPort %
 				(keepIncoming ? "incoming" : "outgoing"));
 	} else {
 		AddDebugLogLineN(logClient,
 			CFormat("Simultaneous uTP open with %s: our address orders it, keeping the %s "
 				"stream") %
-				Uint32_16toStringIP_Port(ip, port) %
+				Uint32_16toStringIP_Port(remoteIp, port) %
 				(keepIncoming ? "incoming" : "outgoing"));
 	}
 	if (keepIncoming) {
@@ -120,21 +123,20 @@ SUtpIncomingSynDecision CUtpStreamAcceptor::DecideIncomingSyn(
 }
 
 bool CUtpStreamAcceptor::AcceptStream(
-	std::unique_ptr<IStreamTransport> &transport, uint32_t ip, uint16_t port)
+	std::unique_ptr<IStreamTransport> &transport, PeerAddressing::PeerIp ip, uint16_t port)
 {
 	return AcceptStream(transport, ip, port, {});
 }
 
 bool CUtpStreamAcceptor::AcceptStream(std::unique_ptr<IStreamTransport> &transport,
-	uint32_t ip,
+	PeerAddressing::PeerIp ip,
 	uint16_t port,
 	const SUtpIncomingSynDecision &synDecision)
 {
 	// Refusals come before ownership moves: destroying a transport closes its
 	// socket, and the adapter closes a refused one too.
 	// The half-open budget was spent at the SYN, which counted this stream.
-	if (theApp->listensocket->AdmitInbound(
-		    EStreamTransport::UTP, CNetworkAddress::FromIPv4NetworkOrderOrAbsent(ip), port, false) !=
+	if (theApp->listensocket->AdmitInbound(EStreamTransport::UTP, ip.ToNetworkAddress(), port, false) !=
 		EStreamAdmission::Admit) {
 		return false;
 	}
@@ -144,7 +146,7 @@ bool CUtpStreamAcceptor::AcceptStream(std::unique_ptr<IStreamTransport> &transpo
 	if (synDecision.disposition == EUtpIncomingSynDisposition::AcceptKeepIncoming) {
 		socket->SetUtpIncomingSynWinner(synDecision.candidateToken);
 	}
-	theApp->clientudp->MarkRendezvousStream(*socket, ip, port);
+	theApp->clientudp->MarkRendezvousStream(*socket, ip.ToNetworkAddress(), port);
 	// AttachTransport() installs the event sink before it takes ownership, so
 	// an early callback always has somewhere to deliver.
 	socket->AttachTransport(std::move(transport));
@@ -156,7 +158,7 @@ bool CUtpStreamAcceptor::AcceptStream(std::unique_ptr<IStreamTransport> &transpo
 	}
 #ifdef ENABLE_NAT_TRAVERSAL
 	if (theApp->clientudp != nullptr) {
-		theApp->clientudp->NoteRendezvousDialIn(ip, port);
+		theApp->clientudp->NoteRendezvousDialIn(ip.IPv4NetworkOrderOrZero(), port);
 	}
 #endif
 	return true;

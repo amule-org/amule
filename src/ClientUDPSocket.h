@@ -395,7 +395,7 @@ private:
 #ifdef AMULE_UTP_TRANSPORT
 	void SendUtpDatagram(const uint8_t *payload,
 		size_t length,
-		uint32_t ip,
+		const CNetworkAddress &peer,
 		uint16_t port,
 		bool encrypt,
 		const uint8_t *userHash) override;

@@ -121,7 +121,7 @@ public:
 		return true;
 	}
 
-	bool Dial(uint32_t ip,
+	bool Dial(PeerAddressing::PeerIp ip,
 		uint16_t port,
 		bool encrypt,
 		const uint8_t *userHash,
@@ -129,51 +129,47 @@ public:
 	{
 		return Dial(ip, port, encrypt, userHash, SUtpDialOptions{}, transport);
 	}
-	bool Dial(uint32_t ip,
+	bool Dial(PeerAddressing::PeerIp ip,
 		uint16_t port,
 		bool encrypt,
 		const uint8_t *userHash,
 		const SUtpDialOptions &options,
 		std::unique_ptr<IStreamTransport> &transport) override
 	{
-		if (!m_context || transport || ip == 0 || port == 0 || (encrypt && userHash == nullptr)) {
+		if (!m_context || transport || port == 0 || (encrypt && userHash == nullptr)) {
 			return false;
 		}
+		// Named conversion to the wire address: the libutp boundary carries IPv4 only, so a
+		// native IPv6 peer is refused here and nothing new is dialled.
+		const CNetworkAddress peer = ip.ToNetworkAddress();
+		if (!peer.IsIPv4()) {
+			return false;
+		}
+		const std::uint32_t ip4 = peer.ToIPv4NetworkOrderOrZero();
 		auto *socket = utp_create_socket(m_context);
 		if (socket == nullptr) {
 			return false;
 		}
-		auto pending = std::make_unique<CUtpSocketTransport>(*this,
-			socket,
-			CNetworkAddress::FromIPv4NetworkOrder(ip),
-			port,
-			nullptr,
-			false,
-			m_readWindows.Take());
+		auto pending = std::make_unique<CUtpSocketTransport>(
+			*this, socket, peer, port, nullptr, false, m_readWindows.Take());
 		utp_set_userdata(socket, pending.get());
 		pending->ApplyReceiveBound();
 		pending->SetCryptParameters(encrypt, userHash);
 		// Register before the SYN, so its reply passes the ingress gate and the
 		// socket-to-endpoint record removes it on every close path.
-		Register(socket, ip, port);
+		Register(socket, ip4, port);
 		// Ahead of the SYN, which utp_connect() sends at once: the peer learns from it how to
 		// obfuscate its SYN-ACK. A plain dial announces nothing, as that would publish our hash.
 		if (encrypt) {
-			m_sink->SendUtpKeyFrame(ip, port, userHash);
+			m_sink->SendUtpKeyFrame(ip4, port, userHash);
 		}
-		sockaddr_in address{};
-		address.sin_family = AF_INET;
-		address.sin_port = htons(port);
-		auto *bytes = reinterpret_cast<uint8_t *>(&address.sin_addr.s_addr);
-		for (unsigned i = 0; i < 4; ++i) {
-			bytes[i] = static_cast<uint8_t>(ip >> (8 * i));
-		}
+		const sockaddr_in address = MakeAddress(ip4, port);
 		if (utp_connect(socket, reinterpret_cast<const sockaddr *>(&address), sizeof(address)) != 0 ||
 			!pending->IsOk()) {
 			return false;
 		}
 		AddRemapCandidate(socket,
-			ip,
+			ip4,
 			port,
 			options.nowMs,
 			options.allowInitialPortRemap,
@@ -962,7 +958,14 @@ private:
 		}
 		// After the translation, so the record follows where the packet actually went.
 		self.NoteSentHeader(socket, ip, port, args->buf, args->len);
-		self.m_sink->SendUtpDatagram(args->buf, args->len, ip, port, encrypt, userHash);
+		// Named conversion to the sink's address: libutp sent here over AF_INET only, refused
+		// above, so the widening never carries a native IPv6.
+		self.m_sink->SendUtpDatagram(args->buf,
+			args->len,
+			CNetworkAddress::FromIPv4NetworkOrder(ip),
+			port,
+			encrypt,
+			userHash);
 		return 0;
 	}
 	// libutp passes UTP_SENDTO no socket, but reports each socket's send here

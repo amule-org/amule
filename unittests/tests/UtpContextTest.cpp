@@ -48,7 +48,10 @@ struct State
 class CFakeAcceptor : public IUtpStreamAcceptor
 {
 public:
-	bool AcceptStream(std::unique_ptr<IStreamTransport> &, uint32_t, uint16_t) override { return false; }
+	bool AcceptStream(std::unique_ptr<IStreamTransport> &, PeerAddressing::PeerIp, uint16_t) override
+	{
+		return false;
+	}
 };
 
 class FakeLibrary : public IUtpLibrary
@@ -100,7 +103,7 @@ public:
 	uint32_t key = 1;
 	void SendUtpDatagram(const uint8_t *data,
 		size_t len,
-		uint32_t address,
+		const CNetworkAddress &peer,
 		uint16_t service,
 		bool encrypt,
 		const uint8_t *userHash) override
@@ -109,7 +112,8 @@ public:
 		// member is the older per-sink default these cases were written around.
 		const bool obfuscate = encrypt || !peerHash.empty();
 		const uint8_t *hash = encrypt ? userHash : (peerHash.empty() ? nullptr : peerHash.data());
-		QueueUtpDatagram<CPacket>(*this, data, len, address, service, obfuscate, hash);
+		QueueUtpDatagram<CPacket>(
+			*this, data, len, peer.ToIPv4NetworkOrderOrZero(), service, obfuscate, hash);
 	}
 	void SendPacket(CPacket *raw,
 		uint32_t address,
@@ -186,7 +190,12 @@ TEST(UtpContext, LibrarySendIsPlaintextWhenNoPeerKnown)
 	CUtpContext context(std::make_unique<FakeLibrary>(state), sink);
 	ASSERT_TRUE(context.Configure());
 	const uint8_t payload[] = { 0x41, 0x00, 0xFF, 0xB2 };
-	state.sink->SendUtpDatagram(payload, sizeof(payload), 0x04030201, 65535, false, nullptr);
+	state.sink->SendUtpDatagram(payload,
+		sizeof(payload),
+		CNetworkAddress::FromIPv4NetworkOrder(0x04030201),
+		65535,
+		false,
+		nullptr);
 	ASSERT_EQUALS(6, (int)sink.wire.size());
 	ASSERT_EQUALS(0xB2, (int)sink.wire[0]);
 	ASSERT_EQUALS(0x00, (int)sink.wire[1]);
@@ -208,7 +217,12 @@ TEST(UtpContext, ADatagramGoesOutAsTransportTrafficTheStreamAlreadyPaidFor)
 	CUtpContext context(std::make_unique<FakeLibrary>(state), sink);
 	ASSERT_TRUE(context.Configure());
 	const uint8_t payload[] = { 0x41, 0x00, 0xFF, 0xB2 };
-	state.sink->SendUtpDatagram(payload, sizeof(payload), 0x04030201, 65535, false, nullptr);
+	state.sink->SendUtpDatagram(payload,
+		sizeof(payload),
+		CNetworkAddress::FromIPv4NetworkOrder(0x04030201),
+		65535,
+		false,
+		nullptr);
 	ASSERT_EQUALS(6, (int)sink.wire.size());
 	ASSERT_TRUE(sink.chargedToStream);
 }
@@ -221,7 +235,12 @@ TEST(UtpContext, LibrarySendIsEncryptedWithHashWhenPeerKnown)
 	CUtpContext context(std::make_unique<FakeLibrary>(state), sink);
 	ASSERT_TRUE(context.Configure());
 	const uint8_t payload[] = { 0x41, 0x00, 0xFF, 0xB2 };
-	state.sink->SendUtpDatagram(payload, sizeof(payload), 0x04030201, 65535, false, nullptr);
+	state.sink->SendUtpDatagram(payload,
+		sizeof(payload),
+		CNetworkAddress::FromIPv4NetworkOrder(0x04030201),
+		65535,
+		false,
+		nullptr);
 	ASSERT_EQUALS(6, (int)sink.wire.size());
 	ASSERT_EQUALS(0xB2, (int)sink.wire[0]);
 	ASSERT_EQUALS(0x00, (int)sink.wire[1]);
@@ -319,15 +338,15 @@ TEST(UtpContext, EmptyPayloadIsHandedToLibraryWithoutEnvelope)
 TEST(UtpContext, OutgoingEmptyAndInvalidPayloads)
 {
 	Sink sink;
-	sink.SendUtpDatagram(nullptr, 0, 1, 2, false, nullptr);
+	sink.SendUtpDatagram(nullptr, 0, CNetworkAddress::FromIPv4NetworkOrder(1), 2, false, nullptr);
 	ASSERT_EQUALS(2, (int)sink.wire.size());
 	ASSERT_EQUALS(0xB2, (int)sink.wire[0]);
 	ASSERT_EQUALS(0x00, (int)sink.wire[1]);
 	sink.wire.clear();
-	sink.SendUtpDatagram(nullptr, 1, 1, 2, false, nullptr);
+	sink.SendUtpDatagram(nullptr, 1, CNetworkAddress::FromIPv4NetworkOrder(1), 2, false, nullptr);
 	ASSERT_TRUE(sink.wire.empty());
 	const uint8_t payload[] = { 0x41 };
-	sink.SendUtpDatagram(payload, 65506, 1, 2, false, nullptr);
+	sink.SendUtpDatagram(payload, 65506, CNetworkAddress::FromIPv4NetworkOrder(1), 2, false, nullptr);
 	ASSERT_TRUE(sink.wire.empty());
 }
 
