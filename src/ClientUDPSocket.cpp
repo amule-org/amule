@@ -120,9 +120,10 @@ NatRendezvous::UserHash OwnUserHash()
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 bool CClientUDPSocket::NatTObfuscationAvailable(PeerAddressing::PeerIp ip)
 {
-	// ClientKeyIP() is an IPv4 key and no native IPv6 reaches the uTP path yet (T3 lifts it), so the
-	// narrowed value is the address; a native IPv6 would narrow to zero and report no obfuscation.
-	return thePrefs::IsClientCryptLayerSupported() && ClientKeyIP(ip.IPv4NetworkOrderOrZero()) != 0;
+	// Delegates to the CNetworkAddress overload: narrowing a native IPv6 to zero would make
+	// ClientKeyIP(0) fall back to our own verified public IPv4 and report obfuscation available,
+	// so the family must be decided by the address itself. For an IPv4 the result is identical.
+	return NatTObfuscationAvailable(ip.ToNetworkAddress());
 }
 
 bool CClientUDPSocket::NatTObfuscationAvailable(const CNetworkAddress &peer)

@@ -458,6 +458,30 @@ TEST(UtpContext, TheRegistryKeysOnAddressAndPortTogether)
 	ASSERT_TRUE(registry.Has(0x0100007F, 4672));
 }
 
+TEST(UtpContext, TheRegistryKeysAnIPv4MappedIPv6LikeItsIPv4AndANativeIPv6Apart)
+{
+	const PeerAddressing::PeerIp v4{ 0x0100007F };
+	const PeerAddressing::PeerIp mapped{ CNetworkAddress::IPv6FromOctets(
+		{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 127, 0, 0, 1 }) };
+	const PeerAddressing::PeerIp native{ CNetworkAddress::IPv6FromOctets(
+		{ 0x20, 0x01, 0x48, 0x60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 }) };
+	CUtpPeerRegistry registry;
+	registry.Add(v4, 4672);
+	ASSERT_TRUE(registry.Has(mapped, 4672));
+	ASSERT_FALSE(registry.Has(native, 4672));
+	ASSERT_EQUALS(1u, (unsigned)registry.Size());
+
+	// The mapped form counts against the same entry, and a native one is a second entry.
+	registry.Add(mapped, 4672);
+	registry.Add(native, 4672);
+	ASSERT_EQUALS(2u, (unsigned)registry.Size());
+	registry.Remove(v4, 4672);
+	ASSERT_TRUE(registry.Has(mapped, 4672));
+	registry.Remove(mapped, 4672);
+	ASSERT_FALSE(registry.Has(v4, 4672));
+	ASSERT_TRUE(registry.Has(native, 4672));
+}
+
 TEST(UtpContext, ForgettingAnUnknownPeerIsHarmless)
 {
 	// DESTROYING can arrive for a socket that never got registered, because

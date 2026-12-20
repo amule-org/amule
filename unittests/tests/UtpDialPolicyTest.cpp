@@ -564,6 +564,18 @@ TEST(UtpDialPolicy, ObfuscationOwedButUnavailableStaysOnTcp)
 	ASSERT_TRUE(DecideUtpDial(facts) == EUtpDialDecision::PreserveLegacy);
 }
 
+// Characterisation: both already refused `::` through IsUsable(), before the fixup as after it.
+TEST(UtpDialPolicy, TheUnspecifiedIPv6IsNeverASynOrRepointCandidate)
+{
+	const PeerAddressing::PeerIp unspecified{ CNetworkAddress::AnyIPv6() };
+	const std::vector<SUtpRemapCandidate> candidates{ { unspecified, 4672, 100, true, true, true } };
+	ASSERT_TRUE(FindUniqueUtpSynCandidate(candidates, unspecified, 4672, 200).status ==
+		    EUtpSynCandidateStatus::None);
+
+	const std::vector<SUtpConnectedStream> streams{ { unspecified, 4672, true } };
+	ASSERT_FALSE(FindUniqueUtpRepointCandidate(streams, unspecified, 4673).has_value());
+}
+
 TEST(UtpDialPolicy, RemapRequiresOneLiveExpectedPeerDuringTheHandshake)
 {
 	constexpr std::uint32_t ip = 0x0100007F;

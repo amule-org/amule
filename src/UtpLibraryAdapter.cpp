@@ -263,7 +263,7 @@ public:
 			return false;
 		}
 		// The libutp boundary carries IPv4 only (T3 lifts this): a native IPv6 source is refused
-		// before any state is touched, as Dial() and SendTo() refuse it, so the narrowing
+		// before the adapter touches any state, as Dial() and SendTo() refuse it, so the narrowing
 		// MakeAddress() does below never meets a live IPv6.
 		if (IsNativeIPv6(ip)) {
 			return false;
@@ -510,10 +510,7 @@ private:
 	};
 
 	//! True for a native IPv6 address, which the IPv4-only libutp boundary has no sockaddr for yet.
-	static bool IsNativeIPv6(const PeerAddressing::PeerIp &ip)
-	{
-		return ip.IPv4NetworkOrderOrZero() == 0 && ip.IsUsable();
-	}
+	static bool IsNativeIPv6(const PeerAddressing::PeerIp &ip) { return ip.ToNetworkAddress().IsIPv6(); }
 
 	static sockaddr_in MakeAddress(PeerAddressing::PeerIp peerIp, uint16_t port)
 	{

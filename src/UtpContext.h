@@ -38,8 +38,9 @@
 #include <utility>
 
 // Ports are host order. A datagram carries the peer as a CNetworkAddress, either family; the
-// remaining uint32 seams (ProcessDatagram, HasRegisteredPeer, ApplyAnnouncedKey, SendUtpKeyFrame)
-// take an IPv4 address in network order (aMule's low-byte-first integer).
+// seams ProcessDatagram, HasRegisteredPeer, ApplyAnnouncedKey and SendUtpKeyFrame take a PeerIp.
+// The uint32 narrowings that remain (QueueUtpDatagram's path to SendTransportPacket and the
+// adapter's MakeAddress) are an IPv4 in aMule's network order (low byte first).
 class IUtpDatagramSink
 {
 public:
@@ -444,7 +445,8 @@ public:
 		std::unique_ptr<IStreamTransport> &transport) override
 	{
 		// Never reopen a closed UDP service as a side effect of dialing.
-		if (!m_active || transport || ip == 0 || port == 0 || (encrypt && userHash == nullptr)) {
+		if (!m_active || transport || !ip.IsUsable() || port == 0 ||
+			(encrypt && userHash == nullptr)) {
 			return false;
 		}
 		return m_library->Dial(ip, port, encrypt, userHash, options, transport);
