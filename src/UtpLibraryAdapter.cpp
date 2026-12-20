@@ -396,13 +396,16 @@ public:
 				// Formatted here rather than through NetworkFunctions.h, whose Types.h
 				// typedefs clash with libutp's own in this translation unit. The refusal at
 				// the top of this call keeps a native IPv6 from here, so the 32-bit value is
-				// the address.
-				const uint32_t ip4 = ip.IPv4NetworkOrderOrZero();
+				// the address. Inside the macro's arguments, not a local, so a build that
+				// compiles the log out leaves nothing behind for the analyzer to flag.
 				AddDebugLogLineN(logClient,
 					CFormat("uTP: moved the stream to %u.%u.%u.%u from port %u to port "
 						"%u") %
-						(uint8)ip4 % (uint8)(ip4 >> 8) % (uint8)(ip4 >> 16) %
-						(uint8)(ip4 >> 24) % repointedFrom.second % port);
+						(uint8)ip.IPv4NetworkOrderOrZero() %
+						(uint8)(ip.IPv4NetworkOrderOrZero() >> 8) %
+						(uint8)(ip.IPv4NetworkOrderOrZero() >> 16) %
+						(uint8)(ip.IPv4NetworkOrderOrZero() >> 24) %
+						repointedFrom.second % port);
 				m_sink->OnUtpStreamMoved();
 			} else {
 				// libutp refused the frame after all: put back whatever pair the socket held
