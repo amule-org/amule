@@ -101,7 +101,7 @@ IPv6HandoffFacts Ready()
 	IPv6HandoffFacts facts;
 	facts.peerAllowed = true;
 	facts.haveOwnIPv6 = true;
-	facts.quicServed = true;
+	facts.ipv6TransportShared = true;
 	facts.cryptRequired = false;
 	facts.hasCryptHash = true;
 	return facts;
@@ -164,11 +164,12 @@ TEST(IPv6Handoff, NeedsOwnIPv6)
 	ASSERT_TRUE(IPv6HandoffRefusalOf(Global(), kPort, facts) == IPv6HandoffRefusal::NoOwnIPv6);
 }
 
-TEST(IPv6Handoff, NeedsQuicServed)
+TEST(IPv6Handoff, NeedsASharedTransportThatRunsOverIPv6)
 {
 	IPv6HandoffFacts facts = Ready();
-	facts.quicServed = false;
-	ASSERT_TRUE(IPv6HandoffRefusalOf(Global(), kPort, facts) == IPv6HandoffRefusal::QuicNotServed);
+	facts.ipv6TransportShared = false;
+	ASSERT_TRUE(
+		IPv6HandoffRefusalOf(Global(), kPort, facts) == IPv6HandoffRefusal::NoSharedIPv6Transport);
 }
 
 // The reader: what BuildIPv6Handoff writes parses back field for field, and anything that is
@@ -279,8 +280,9 @@ TEST(IPv6Handoff, RefusesAtTheFirstFailingFact)
 	facts.peerAllowed = true;
 	ASSERT_TRUE(IPv6HandoffRefusalOf(Global(), kPort, facts) == IPv6HandoffRefusal::NoOwnIPv6);
 	facts.haveOwnIPv6 = true;
-	ASSERT_TRUE(IPv6HandoffRefusalOf(Global(), kPort, facts) == IPv6HandoffRefusal::QuicNotServed);
-	facts.quicServed = true;
+	ASSERT_TRUE(
+		IPv6HandoffRefusalOf(Global(), kPort, facts) == IPv6HandoffRefusal::NoSharedIPv6Transport);
+	facts.ipv6TransportShared = true;
 	// Last of all: obfuscation required of a request that gave no key.
 	ASSERT_TRUE(IPv6HandoffRefusalOf(Global(), kPort, facts) == IPv6HandoffRefusal::NoCryptHash);
 	facts.hasCryptHash = true;

@@ -62,18 +62,18 @@ inline bool ShouldPunchIPv6(const CNetworkAddress &peer, std::uint16_t port, con
 	       (!facts.cryptRequired || facts.hasCryptHash);
 }
 
-//! What the requester's QUIC dial to an IPv6 endpoint reads besides the endpoint.
+//! What the requester's dial to an IPv6 endpoint reads besides the endpoint.
 struct IPv6DialFacts
 {
-	//! We can key and pin our UDP to this peer (CMuleUDPSocket::CanKeyNatTUdp()); QUIC needs it.
+	//! We can key and pin our UDP to this peer (CMuleUDPSocket::CanKeyNatTUdp()); the dial needs it.
 	bool canKey = false;
 	//! The rendezvous peer passed the IP filter and the ban list (IsRendezvousPeerAllowed()).
 	bool peerAllowed = false;
-	//! QUIC is a transport we serve; it is the only one that reaches an IPv6 peer.
-	bool quicServed = false;
+	//! We serve a NAT-T transport that runs over IPv6 (NatRendezvous::NatTTransportsOverIPv6()).
+	bool ipv6TransportServed = false;
 	//! The listen socket has room for one more stream (!CListenSocket::TooManySockets()).
 	bool socketRoom = false;
-	//! The rendezvous gave a valid user hash: without one the client cannot be keyed for QUIC.
+	//! The rendezvous gave a valid user hash: without one the dial cannot be keyed.
 	bool hasHash = false;
 };
 
@@ -85,7 +85,7 @@ enum class IPv6DialRefusal
 	NoPort,
 	CannotKey,
 	PeerRefused,
-	QuicNotServed,
+	NoIPv6Transport,
 	NoSocketRoom,
 	NoHash
 };
@@ -106,8 +106,8 @@ inline IPv6DialRefusal IPv6DialRefusalOf(
 	if (!facts.peerAllowed) {
 		return IPv6DialRefusal::PeerRefused;
 	}
-	if (!facts.quicServed) {
-		return IPv6DialRefusal::QuicNotServed;
+	if (!facts.ipv6TransportServed) {
+		return IPv6DialRefusal::NoIPv6Transport;
 	}
 	if (!facts.socketRoom) {
 		return IPv6DialRefusal::NoSocketRoom;
@@ -130,8 +130,8 @@ inline const char *IPv6DialRefusalText(IPv6DialRefusal refusal)
 		return "we cannot key our UDP to this peer";
 	case IPv6DialRefusal::PeerRefused:
 		return "the peer is filtered or banned";
-	case IPv6DialRefusal::QuicNotServed:
-		return "QUIC is not served";
+	case IPv6DialRefusal::NoIPv6Transport:
+		return "we serve no NAT-T transport that runs over IPv6";
 	case IPv6DialRefusal::NoSocketRoom:
 		return "the listen socket has no room";
 	case IPv6DialRefusal::NoHash:
@@ -149,8 +149,9 @@ struct IPv6HandoffFacts
 	bool peerAllowed = false;
 	//! We have our own IPv6 to name in the frame: the NatTSourceIPv6() snapshot is not absent.
 	bool haveOwnIPv6 = false;
-	//! Both sides declared QUIC; the frame arms it, and only QUIC reaches an IPv6 peer.
-	bool quicServed = false;
+	//! Both sides declared a NAT-T transport that runs over IPv6
+	//! (NatRendezvous::NatTTransportsOverIPv6()).
+	bool ipv6TransportShared = false;
 	//! We require obfuscation (thePrefs::IsClientCryptLayerRequired()).
 	bool cryptRequired = false;
 	//! The rendezvous gave a hash to obfuscate the frames with.
@@ -165,7 +166,7 @@ enum class IPv6HandoffRefusal
 	NoGlobalAddress,
 	PeerRefused,
 	NoOwnIPv6,
-	QuicNotServed,
+	NoSharedIPv6Transport,
 	NoCryptHash
 };
 
@@ -185,8 +186,8 @@ inline IPv6HandoffRefusal IPv6HandoffRefusalOf(
 	if (!facts.haveOwnIPv6) {
 		return IPv6HandoffRefusal::NoOwnIPv6;
 	}
-	if (!facts.quicServed) {
-		return IPv6HandoffRefusal::QuicNotServed;
+	if (!facts.ipv6TransportShared) {
+		return IPv6HandoffRefusal::NoSharedIPv6Transport;
 	}
 	// Last, as the punch schedules ask it last: with no key there is no frame to send, so nothing
 	// is expected, punched or counted for an endpoint whose frames would only be dropped.
@@ -208,8 +209,8 @@ inline const char *IPv6HandoffRefusalText(IPv6HandoffRefusal refusal)
 		return "the peer is filtered or banned";
 	case IPv6HandoffRefusal::NoOwnIPv6:
 		return "we have no IPv6 of our own to name";
-	case IPv6HandoffRefusal::QuicNotServed:
-		return "QUIC is not a transport both sides declared";
+	case IPv6HandoffRefusal::NoSharedIPv6Transport:
+		return "both sides declared no NAT-T transport that runs over IPv6";
 	case IPv6HandoffRefusal::NoCryptHash:
 		return "the request takes no obfuscation, which we require";
 	case IPv6HandoffRefusal::None:

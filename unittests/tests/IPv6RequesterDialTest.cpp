@@ -42,7 +42,7 @@ IPv6DialFacts Ready()
 	IPv6DialFacts facts;
 	facts.canKey = true;
 	facts.peerAllowed = true;
-	facts.quicServed = true;
+	facts.ipv6TransportServed = true;
 	facts.socketRoom = true;
 	facts.hasHash = true;
 	return facts;
@@ -93,11 +93,11 @@ TEST(IPv6RequesterDial, RefusesAFilteredOrBannedPeer)
 	ASSERT_TRUE(IPv6DialRefusalOf(Global(), kPort, facts) == IPv6DialRefusal::PeerRefused);
 }
 
-TEST(IPv6RequesterDial, NeedsQuicServed)
+TEST(IPv6RequesterDial, NeedsATransportThatRunsOverIPv6)
 {
 	IPv6DialFacts facts = Ready();
-	facts.quicServed = false;
-	ASSERT_TRUE(IPv6DialRefusalOf(Global(), kPort, facts) == IPv6DialRefusal::QuicNotServed);
+	facts.ipv6TransportServed = false;
+	ASSERT_TRUE(IPv6DialRefusalOf(Global(), kPort, facts) == IPv6DialRefusal::NoIPv6Transport);
 }
 
 TEST(IPv6RequesterDial, NeedsRoomForAnotherSocket)

@@ -140,6 +140,10 @@ public:
 		return m_lowIdHolePunchPendingRequests;
 	}
 	NatServerHolePunch::DialBackSchedule &LowIdHolePunchDialBacks() { return m_lowIdHolePunchDialBacks; }
+	NatServerHolePunch::IPv6FallbackDialSchedule &LowIdHolePunchIPv6Fallbacks()
+	{
+		return m_lowIdHolePunchIPv6Fallbacks;
+	}
 	NatPunch::RecentDuplicates<NatPunch::Hash> &LowIdHolePunchDuplicates()
 	{
 		return m_lowIdHolePunchDuplicates;
@@ -179,8 +183,9 @@ public:
 	//! A woken target sends 0x9F at 0, 0.5 and 1 s so the server learns its current UDP port.
 	void StartWakeKeepalives();
 #ifdef AMULE_NAT_TRAVERSAL
-	//! Dials back each punched peer whose delay ran out without a stream from it. Called about
-	//! once a second from CamuleApp::OnCoreTimer.
+	//! Dials back each punched peer whose delay ran out without a stream from it, and the IPv6
+	//! endpoint of each 0x61 whose IPv4 dial brought none. Called about once a second from
+	//! CamuleApp::OnCoreTimer.
 	void ProcessLowIdHolePunchDialBacks();
 	//! Sends the due wake keepalives, and dials the NAT callback way for each wake no 0x61 answered.
 	//! Called from every CamuleApp::OnCoreTimer tick, which the 0.5 s burst needs.
@@ -278,6 +283,7 @@ private:
 #ifdef ENABLE_NAT_TRAVERSAL
 	NatServerHolePunch::PendingRequestSet m_lowIdHolePunchPendingRequests;
 	NatServerHolePunch::DialBackSchedule m_lowIdHolePunchDialBacks;
+	NatServerHolePunch::IPv6FallbackDialSchedule m_lowIdHolePunchIPv6Fallbacks;
 	NatPunch::RecentDuplicates<NatPunch::Hash> m_lowIdHolePunchDuplicates;
 	NatPunch::ActionRateLimiter m_rendezvousActionLimiter;
 	NatPunch::ActionRateLimiter m_lowIdHolePunchRequestLimiter{

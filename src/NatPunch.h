@@ -773,6 +773,21 @@ public:
 		m_pending.erase(match);
 		return path;
 	}
+	//! As TakeSuccess() for a stream over IPv6, which has no IPv4 to match: only a rendezvous that
+	//! named the peer's hash.
+	std::optional<RendezvousPath> TakeSuccessByHash(const Hash &peerHash, std::uint64_t now)
+	{
+		Evict(now);
+		const auto match = std::find_if(m_pending.begin(),
+			m_pending.end(),
+			[&peerHash](const Entry &entry) { return entry.peerHash == peerHash; });
+		if (match == m_pending.end()) {
+			return std::nullopt;
+		}
+		const RendezvousPath path = match->path;
+		m_pending.erase(match);
+		return path;
+	}
 	//! The path of the latest live rendezvous with @a ip, left in place for its hello.
 	std::optional<RendezvousPath> LatestPath(std::uint32_t ip, std::uint64_t now) const
 	{

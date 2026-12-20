@@ -712,6 +712,87 @@ private:
 	std::vector<Entry> m_entries;
 };
 
+// The requester's dial to the IPv6 endpoint of a 0x61 that also names a usable IPv4 one. The IPv4
+// endpoint is dialled at once; the IPv6 one when no stream to the peer is up after
+// kIPv6FallbackDialDelayMs, as the IPv4 punch may never open (carrier NAT, DS-Lite) while the IPv6
+// firewall already has. Not on the peer's IPv6 punch: a target whose 0x61 came first punches before
+// our firewall opens, and its burst stops at our first punch, so none may ever reach us.
+enum class IPv6DialPlan
+{
+	None,
+	Now,
+	AfterIPv4
+};
+
+inline IPv6DialPlan PlanIPv6Dial(bool ipv6Usable, bool ipv4Dialled)
+{
+	if (!ipv6Usable) {
+		return IPv6DialPlan::None;
+	}
+	return ipv4Dialled ? IPv6DialPlan::AfterIPv4 : IPv6DialPlan::Now;
+}
+
+// Past the IPv4 QUIC handshake, with its Retry and an Initial resend, on a slow path: a working
+// IPv4 path is up by then, so both dials run only on a very slow one.
+constexpr std::uint64_t kIPv6FallbackDialDelayMs = 2'000;
+
+class IPv6FallbackDialSchedule
+{
+public:
+	struct Entry
+	{
+		CNetworkAddress address;
+		std::uint16_t udpPort;
+		std::uint64_t dueAt;
+		VouchedPeer peer;
+		IPv4 peerIPv4;
+	};
+	// A newer 0x61 for the same peer replaces its entry, by the vouched hash as a dial-back.
+	// @a peerIPv4 is the IPv4 endpoint dialled first.
+	void Schedule(const CNetworkAddress &address,
+		std::uint16_t udpPort,
+		std::uint64_t now,
+		const VouchedPeer &peer,
+		const IPv4 &peerIPv4)
+	{
+		const auto same = std::find_if(m_entries.begin(),
+			m_entries.end(),
+			[&peer](const Entry &entry) { return entry.peer.userHash == peer.userHash; });
+		if (same != m_entries.end()) {
+			m_entries.erase(same);
+		} else if (m_entries.size() >= kMaxDialBacks) {
+			m_entries.erase(m_entries.begin());
+		}
+		m_entries.push_back({ address, udpPort, now + kIPv6FallbackDialDelayMs, peer, peerIPv4 });
+	}
+	// The IPv4 dial brought its stream, even one that ended before the delay. Only a hello from that
+	// IPv4 host ends the entry: one that merely names the hash ends nothing.
+	void CancelPeer(const IPv4 &peerIPv4, const Hash &peerHash)
+	{
+		m_entries.erase(std::remove_if(m_entries.begin(),
+					m_entries.end(),
+					[&](const Entry &entry) {
+						return entry.peerIPv4 == peerIPv4 &&
+						       entry.peer.userHash == peerHash;
+					}),
+			m_entries.end());
+	}
+	std::vector<Entry> TakeDue(std::uint64_t now)
+	{
+		std::vector<Entry> due;
+		const auto firstPending = std::stable_partition(m_entries.begin(),
+			m_entries.end(),
+			[now](const Entry &entry) { return now >= entry.dueAt; });
+		due.assign(m_entries.begin(), firstPending);
+		m_entries.erase(m_entries.begin(), firstPending);
+		return due;
+	}
+	std::size_t Size() const { return m_entries.size(); }
+
+private:
+	std::vector<Entry> m_entries;
+};
+
 // Wake keepalive (ed2k-server's hole-punch extension). The server wakes the target with the NAT callback's
 // 0x37 and waits for its fresh 0x9F before it hands out the target's port: in a 30-byte 0x61 after a 0x60
 // (ed2k-server 0.9.85), or in a 0xA7 to a requester on another server. ed2k-server sets 0x100000 in both flag

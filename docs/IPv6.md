@@ -37,7 +37,9 @@ carries IPv4 only. Kad and uTP stay on IPv4. In a build with QUIC, the
 QUIC frames also take an IPv6 peer, and an empty `OP_HOLEPUNCH` from an IPv6 endpoint an ed2k-server
 or eNode-go `0x61` named is accepted, and the requester of a `0x61` with only an IPv6 endpoint dials
 it over QUIC, which needs the hash the `0x61` carries and is never uTP (`GetConnectIP()` is 0 for an
-IPv6 address); with "require obfuscation" it sends no datagram it cannot key. A served node also
+IPv6 address); with "require obfuscation" it sends no datagram it cannot key. When the `0x61` also
+names an IPv4 endpoint, the requester dials that one first and the IPv6 one only when no stream to
+the peer is up 2 s later. A served node also
 sends one NAT-T frame over IPv6: the `0x11` handoff to the IPv6 endpoint a forwarded Kad rendezvous
 named, repeating every 2 s until the requester's QUIC link comes up or the punch window ends,
 never dialing it ([NAT_T_Protocol.md](NAT_T_Protocol.md)). As a requester that serves QUIC over an
