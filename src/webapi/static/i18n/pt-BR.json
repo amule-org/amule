@@ -1143,5 +1143,15 @@
   "prefs_opt_log_level_info": "Info",
   "prefs_opt_log_level_warn": "Aviso",
   "prefs_opt_log_level_error": "Erro",
-  "prefs_field_advanced_log_level": "Nível de log"
+  "prefs_field_advanced_log_level": "Nível de log",
+  "search_media_unsupported": "O daemon do aMule conectado não suporta filtros de mídia. Limpe-os e busque novamente.",
+  "common_err_already_shared": "Este arquivo já está compartilhado.",
+  "search_extended": "Parâmetros estendidos",
+  "search_media_hint": "Filtros de mídia: o Kad os aplica; os servidores eD2k podem ignorá-los.",
+  "search_media_daemon_unsupported": "O daemon conectado não suporta filtros de mídia. Atualize o daemon para usar estes campos.",
+  "search_media_title": "Título",
+  "search_min_bitrate": "Taxa de bits mínima (kbit/s)",
+  "search_min_duration": "Duração mínima (s)",
+  "prefs_extra_upload_slots_warning": "Os slots de upload extras precisam de um limite de upload definido logo abaixo da velocidade real da sua linha. Sem limite, eles não têm efeito. Com um limite acima da velocidade da sua linha, eles adicionam slots a uma linha saturada.",
+  "prefs_field_connection_extra_upload_slots_enabled": "Adicionar slots de upload enquanto o upload estiver abaixo do limite"
 }

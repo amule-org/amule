@@ -22,7 +22,7 @@ msgstr ""
 "Project-Id-Version: aMule 2.3.3\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-14 10:39+0000\n"
+"PO-Revision-Date: 2026-12-20 10:57+0000\n"
 "Last-Translator: Got3nks <got3nks@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Italian <https://hosted.weblate.org/projects/amule/amule-application/it/>\n"
 "Language: it\n"
@@ -5501,16 +5501,16 @@ msgstr "Calcolatore di banda..."
 
 #: src/muuli_wdr.cpp
 msgid "Add upload slots while upload is below the limit"
-msgstr ""
+msgstr "Aggiungi slot di upload mentre l'upload resta sotto il limite"
 
 #: src/muuli_wdr.cpp
 #, no-c-format
 msgid "While upload stays below 95% of the limit for 5 seconds, aMule opens one more slot every 2 seconds, up to 50% more slots."
-msgstr ""
+msgstr "Finché l'upload resta sotto il 95% del limite per 5 secondi, aMule apre uno slot in più ogni 2 secondi, fino al 50% di slot aggiuntivi."
 
 #: src/muuli_wdr.cpp
 msgid "Extra upload slots need an upload limit set just below your real line speed. With no limit they do nothing. With a limit above your line speed, they add slots to a saturated line."
-msgstr ""
+msgstr "Gli slot di upload aggiuntivi richiedono un limite di upload impostato appena sotto la velocità reale della tua linea. Senza limite non hanno effetto. Con un limite superiore alla velocità della linea, aggiungono slot a una linea già satura."
 
 #: src/muuli_wdr.cpp
 msgid "Ports"

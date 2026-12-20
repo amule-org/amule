@@ -1144,5 +1144,14 @@
   "prefs_opt_log_level_warn": "Avviso",
   "prefs_opt_log_level_error": "Errore",
   "prefs_field_advanced_log_level": "Livello di log",
-  "common_err_already_shared": "Questo file è già condiviso."
+  "common_err_already_shared": "Questo file è già condiviso.",
+  "search_extended": "Parametri estesi",
+  "search_media_hint": "Filtri multimediali: Kad li applica; i server eD2k possono ignorarli.",
+  "search_media_daemon_unsupported": "Il demone connesso non supporta i filtri multimediali. Aggiorna il demone per usare questi campi.",
+  "search_media_title": "Titolo",
+  "search_media_unsupported": "Il demone aMule connesso non supporta i filtri multimediali. Cancellali e ripeti la ricerca.",
+  "search_min_bitrate": "Bitrate min (kbit/s)",
+  "search_min_duration": "Durata min (s)",
+  "prefs_extra_upload_slots_warning": "Gli slot di upload aggiuntivi richiedono un limite di upload impostato appena sotto la velocità reale della tua linea. Senza limite non hanno effetto. Con un limite superiore alla velocità della linea, aggiungono slot a una linea già satura.",
+  "prefs_field_connection_extra_upload_slots_enabled": "Aggiungi slot di upload mentre l'upload resta sotto il limite"
 }
