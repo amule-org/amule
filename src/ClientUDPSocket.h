@@ -45,6 +45,7 @@ class CMD4Hash;
 #include "SourceRoutePolicy.h"      // Needed for EConnectionOpener
 
 #include <array>
+#include <initializer_list>
 #include <memory>
 #include <cstdint>
 
@@ -125,13 +126,13 @@ public:
 	void AnswerKadCallback(uint32 ip, uint16 tcpPort, const uint8_t *body, size_t size, bool buddyRelays);
 	//! As a requester that requires obfuscation, or of a target that does: the 0xAD reask with our
 	//! crypt fields, through the target's buddy, which may rebuild the callback request without
-	//! them. Sent before the request. @a buddyID is the stored form; @a targetIP (network order)
-	//! lets the OP_FILENOTFOUND a target without the extension answers keep the source.
+	//! them. Sent before the request. @a buddyID is the stored form; @a targetIPs (network order, 0
+	//! for none) let the OP_FILENOTFOUND a target without the extension answers keep the source.
 	void SendKadCallbackCrypt(const uint8_t *buddyID,
 		uint32 buddyIP,
 		uint16 buddyPort,
 		const CMD4Hash &fileHash,
-		uint32 targetIP);
+		std::initializer_list<uint32> targetIPs);
 	//! The NAT-T transport bits (0x80 uTP, 0x40 QUIC) this node serves a forwarded rendezvous with.
 	//! Our 0x51 (KADEMLIA_FINDBUDDY_REQ) declares exactly these and HandleForwardedRendezvous()
 	//! arms exactly these, so we never claim a transport the handler would drop. 0 without NAT

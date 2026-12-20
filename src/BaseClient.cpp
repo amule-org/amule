@@ -2746,10 +2746,14 @@ void CUpDownClient::SendKadBuddyCallbackRequest()
 	m_kadCallbackSentTime = ::GetTickCount64();
 	// A buddy without the extension rebuilds the callback without our crypt fields; the 0xAD
 	// reask, which every buddy forwards as read, carries them past it. First, so it usually comes
-	// before the OP_CALLBACK. The plain reask's buddy ID form, the stored one.
+	// before the OP_CALLBACK. The plain reask's buddy ID form, the stored one. A source behind a
+	// buddy has its own IP in GetKadSourceIP() until its hello, as for the rendezvous.
 	if (thePrefs::IsClientCryptLayerRequired() || RequiresCryptLayer()) {
-		theApp->clientudp->SendKadCallbackCrypt(
-			GetBuddyID(), GetBuddyIP(), GetBuddyPort(), m_reqfile->GetFileHash(), GetIP());
+		theApp->clientudp->SendKadCallbackCrypt(GetBuddyID(),
+			GetBuddyIP(),
+			GetBuddyPort(),
+			m_reqfile->GetFileHash(),
+			{ GetKadSourceIP(), GetIP() });
 	}
 	CMemFile bio(KadCallbackCrypt::kExtendedRequestSize);
 	bio.WriteUInt128(Kademlia::CUInt128(buddyIDToSend));

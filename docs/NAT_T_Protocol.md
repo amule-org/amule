@@ -1711,11 +1711,14 @@ Buddy -> Target      OP_REASKCALLBACKTCP 0x9A (TCP):   <RequesterIP 4><UDPPort 2
   IP and ignores when zero. The TCP port is little-endian.
 - **Tail.** `<type 1><length 1><value>` elements, at most 256 bytes. No element is defined yet, so we
   send none, and a target never reads one in place of a fixed field.
-- **Requester.** It always sends the 55-byte `0x52`. When we or the target (by its Kad record's crypt
-  options) require obfuscation, it first sends the `0xAD` reask to the same buddy, so through a buddy
-  that rebuilds the `0x52` without the fields they usually reach the target before the `0x99`. An
-  `OP_FILENOTFOUND` from the target's IPv4 in the next 30 s answers that reask, from a target without
-  the extension, and keeps the source (`KadCallbackCrypt::SentReasks`).
+- **Requester.** It sends the 55-byte `0x52` to a source's buddy. The Kad search for a buddy whose
+  address we do not know (`CSearch::FINDSOURCE`) still sends the legacy 34-byte `0x52`, to up to 20
+  nodes near the buddy ID: most are not the buddy and need no user hash. When we or the target (by
+  its Kad record's crypt options) require obfuscation, it first sends the `0xAD` reask to the same
+  buddy, so through a buddy that rebuilds the `0x52` without the fields they usually reach the target
+  before the `0x99`. An `OP_FILENOTFOUND` from the target's IPv4 (its Kad record's address until its
+  hello) in the next 30 s answers that reask, from a target without the extension, and keeps the
+  source (`KadCallbackCrypt::SentReasks`).
 - **Buddy.** Every hello sets bit 12 of `CT_MOD_MISCOPTIONS` (`MOD_MISCOPT_KADCALLBACK_CRYPT`). From
   a `0x52` of 55 bytes or more it builds the extended `0x99` and copies the tail unread; a tail over
   256 bytes is dropped and the fields are kept. A shorter `0x52`, a partial extension too, gives the
@@ -1726,10 +1729,12 @@ Buddy -> Target      OP_REASKCALLBACKTCP 0x9A (TCP):   <RequesterIP 4><UDPPort 2
   those crypt options, through the same guards as a server callback (`CClientList::AnswerCallback()`):
   a client known by that hash at that endpoint first, and a known client with another hash is not
   trusted with the crypt options. Without them it is dialled plain, as before, and again with the
-  hash if a `0xAD` arrives in the next 10 s and the plain dial did not connect. When we require
-  obfuscation, a target waits up to 3 s for the `0xAD`, and with no hash it does not dial; behind a
-  buddy with bit 12 it does not wait, as that buddy would have relayed the fields. A `0xAD` alone
-  dials nothing, and one for a file we neither share nor download is dropped
+  hash if a `0xAD` arrives in the next 10 s and the plain dial did not connect. A requester we
+  already know at that endpoint with a valid hash, and can dial under our crypt settings (an older
+  one in our queue, for example), is dialled as before with that hash. When we require obfuscation
+  and know no such client, a target waits up to 3 s for the `0xAD`, and with no hash it does not
+  dial; behind a buddy with bit 12 it does not wait, as that buddy would have relayed the fields. A
+  `0xAD` alone dials nothing, and one for a file we neither share nor download is dropped
   (`KadCallbackCrypt::Pending`).
 - **Control messages.** A `0x9A` with a zero file hash carries a control message: the target reads
   the opcode after the zero hash (`HandleForwardedControl()`): `0xA0` a [rendezvous](#kad-buddy-rendezvous),

@@ -168,6 +168,9 @@ struct CallbackDialFacts
 	bool weRequire = false;
 	//! Our buddy relays the fields (bit 12): a callback without them means the requester sent none.
 	bool buddyRelays = false;
+	//! We know a client at that endpoint with a valid hash, and our crypt settings let us dial it:
+	//! an older requester in our queue, for example. A plain answer dials it with that hash.
+	bool knownClientDials = false;
 };
 
 inline ECallbackDial DecideCallbackDial(const CallbackDialFacts &facts)
@@ -175,7 +178,7 @@ inline ECallbackDial DecideCallbackDial(const CallbackDialFacts &facts)
 	if (facts.haveFields) {
 		return ECallbackDial::WithHash;
 	}
-	if (!facts.weRequire) {
+	if (!facts.weRequire || facts.knownClientDials) {
 		return ECallbackDial::Plain;
 	}
 	return facts.buddyRelays ? ECallbackDial::None : ECallbackDial::WaitForReask;
@@ -312,6 +315,10 @@ public:
 	static constexpr std::uint64_t kAnswerWindowMs = 30'000;
 	void Note(std::uint32_t targetIP, std::uint64_t now)
 	{
+		// No address: a source behind a buddy has GetIP() 0 until its hello.
+		if (targetIP == 0) {
+			return;
+		}
 		Evict(now);
 		const auto same = std::find_if(m_sent.begin(), m_sent.end(), [targetIP](const Sent &sent) {
 			return sent.ip == targetIP;

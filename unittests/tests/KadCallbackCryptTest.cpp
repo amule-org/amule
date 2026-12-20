@@ -178,6 +178,17 @@ TEST(KadCallbackCrypt, WithoutTheHashOnlyATargetThatRequiresObfuscationHoldsOff)
 	ASSERT_TRUE(DecideCallbackDial(facts) == ECallbackDial::WaitForReask);
 }
 
+TEST(KadCallbackCrypt, AKnownRequesterWeCanDialIsDialledWithoutTheFields)
+{
+	// An older requester waiting in our queue sends no fields, and we already have its hash.
+	CallbackDialFacts facts;
+	facts.weRequire = true;
+	facts.knownClientDials = true;
+	ASSERT_TRUE(DecideCallbackDial(facts) == ECallbackDial::Plain);
+	facts.buddyRelays = true;
+	ASSERT_TRUE(DecideCallbackDial(facts) == ECallbackDial::Plain);
+}
+
 TEST(KadCallbackCrypt, AReaskKeepsItsFieldsForTheCallbackFor10Seconds)
 {
 	Pending pending;
@@ -237,4 +248,14 @@ TEST(KadCallbackCrypt, ANotFoundFromTheTargetAnswersOurReaskOnce)
 	ASSERT_FALSE(sent.TakeNotFound(kIP, SentReasks::kAnswerWindowMs - 1));
 	sent.Note(kIP, 100);
 	ASSERT_FALSE(sent.TakeNotFound(kIP, 100 + SentReasks::kAnswerWindowMs));
+}
+
+TEST(KadCallbackCrypt, AReaskToNoAddressIsNotNoted)
+{
+	// A source behind a buddy: GetIP() is 0 until its hello, its own IP comes from its Kad record.
+	SentReasks sent;
+	sent.Note(kIP, 0);
+	sent.Note(0, 0);
+	ASSERT_FALSE(sent.TakeNotFound(0, 1));
+	ASSERT_TRUE(sent.TakeNotFound(kIP, 1));
 }

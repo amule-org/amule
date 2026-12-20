@@ -1832,6 +1832,10 @@ void CClientUDPSocket::AnswerKadCallback(
 	facts.haveFields = fields.has_value();
 	facts.weRequire = thePrefs::IsClientCryptLayerRequired();
 	facts.buddyRelays = buddyRelays;
+	const CUpDownClient *known = theApp->clientlist->FindCallbackClient(
+		CNetworkAddress::FromIPv4NetworkOrderOrAbsent(ip), tcpPort);
+	facts.knownClientDials =
+		known != nullptr && known->HasValidHash() && !known->CryptSettingsForbidDial();
 	const wxString requester = Uint32_16toStringIP_Port(ip, tcpPort);
 	switch (KadCallbackCrypt::DecideCallbackDial(facts)) {
 	case KadCallbackCrypt::ECallbackDial::WithHash:
@@ -1871,8 +1875,11 @@ void CClientUDPSocket::DialKadCallbackRequester(
 		true);
 }
 
-void CClientUDPSocket::SendKadCallbackCrypt(
-	const uint8_t *buddyID, uint32 buddyIP, uint16 buddyPort, const CMD4Hash &fileHash, uint32 targetIP)
+void CClientUDPSocket::SendKadCallbackCrypt(const uint8_t *buddyID,
+	uint32 buddyIP,
+	uint16 buddyPort,
+	const CMD4Hash &fileHash,
+	std::initializer_list<uint32> targetIPs)
 {
 	KadCallbackCrypt::Hash buddy;
 	std::copy_n(buddyID, buddy.size(), buddy.begin());
@@ -1890,7 +1897,10 @@ void CClientUDPSocket::SendKadCallbackCrypt(
 			Uint32_16toStringIP_Port(buddyIP, buddyPort));
 	theStats::AddUpOverheadFileRequest(packet->GetPacketSize());
 	SendPacket(packet, buddyIP, buddyPort, false, nullptr, true, 0);
-	m_kadCallbackCryptSent.Note(targetIP, ::GetTickCount64());
+	const uint64 now = ::GetTickCount64();
+	for (const uint32 ip : targetIPs) {
+		m_kadCallbackCryptSent.Note(ip, now);
+	}
 }
 
 void CClientUDPSocket::HandleForwardedRendezvous(uint32 ip, uint16 udpPort, const uint8_t *body, size_t size)
