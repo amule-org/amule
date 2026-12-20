@@ -223,6 +223,10 @@ protected:
 	//! True while a context menu is up, so a reorder can be deferred.
 	virtual bool IsMenuOpen() const { return false; }
 
+	//! True while the left button is down anywhere on the machine, so a reorder can be
+	//! deferred. Virtual so a test does not depend on the real mouse.
+	virtual bool IsPointerHeld() const;
+
 	//! Re-populate the list for the current filter text.
 	virtual void RebuildFilteredView() {}
 

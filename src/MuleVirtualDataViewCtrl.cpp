@@ -792,6 +792,11 @@ bool CMuleVirtualDataViewCtrl::IsInteracting() const
 	if (IsMenuOpen()) {
 		return true;
 	}
+	return IsPointerHeld();
+}
+
+bool CMuleVirtualDataViewCtrl::IsPointerHeld() const
+{
 	return wxGetMouseState().LeftIsDown();
 }
 
