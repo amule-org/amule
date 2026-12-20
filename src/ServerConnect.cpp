@@ -62,6 +62,7 @@
 #ifdef ENABLE_NAT_TRAVERSAL
 #include "NatServerHolePunch.h"              // Needed for BuildUdpPortsLoginValue, ShouldSendKeepalive
 #include "NatServerKeepaliveProof.h"         // Needed for BuildKeepaliveProof
+#include "ClientTCPSocket.h"                 // Needed for GetRemoteAddress
 #include "NetworkFunctions.h"                // Needed for Uint32_16toStringIP_Port
 #include "ClientUDPSocket.h"                 // Needed for the complete type behind theApp->clientudp
 #include "ClientList.h"                      // Needed for FindClientByIP, GetClientsByHash
@@ -1160,7 +1161,12 @@ bool DialBackPeerConnected(uint32 ip, const NatServerHolePunch::DialBackSchedule
 		theApp->clientlist->GetClientsByHash(CMD4Hash(due.peer.userHash.data()));
 	return std::any_of(clients.begin(), clients.end(), [ip](const CClientRef &ref) {
 		const CUpDownClient *client = ref.GetClient();
-		return client != nullptr && client->GetIP() == ip && client->IsConnected();
+		if (client == nullptr || !client->IsConnected()) {
+			return false;
+		}
+		// A stream over IPv6 has no IPv4 to compare: the hash names the peer.
+		const CNetworkAddress &remote = client->GetSocket()->GetRemoteAddress();
+		return client->GetIP() == ip || (remote.IsIPv6() && !remote.IsIPv4Mapped());
 	});
 }
 } // namespace

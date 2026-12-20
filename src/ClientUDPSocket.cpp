@@ -251,7 +251,8 @@ void CClientUDPSocket::MarkRendezvousStream(
 	CClientTCPSocket &socket, const CNetworkAddress &address, uint16_t port) const
 {
 	if (IsExpectedNatTPeer(address, port)) {
-		// The rendezvous outcome record is IPv4: 0 reads as no record for a native IPv6.
+		// The outcome record is keyed by IPv4: a native IPv6 reads as 0, whose only records are
+		// IPv6-only server punches, named as no record is.
 		socket.MarkRendezvousStream(RendezvousStreamOpener(address.ToIPv4NetworkOrderOrZero()));
 	}
 }

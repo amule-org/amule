@@ -323,8 +323,8 @@ TEST(IPv6Handoff, UserHashNamesTheSender)
 
 TEST(IPv6Handoff, ConnectOptionsByteIsTheGivenOne)
 {
-	// The caller passes the served transports masked to QUIC (kNatTQuic), never the uTP bit,
-	// which the frame rides IPv6 where our uTP does not run.
+	// The caller passes the served transports through NatTTransportsOverIPv6(), as the frame
+	// rides IPv6: QUIC alone today.
 	const std::vector<std::uint8_t> payload = BuildIPv6Handoff(Handoff());
 	ASSERT_EQUALS(0x40, static_cast<int>(payload[22]));
 }

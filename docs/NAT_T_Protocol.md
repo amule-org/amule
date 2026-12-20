@@ -839,7 +839,10 @@ dropped:
   dial still in its handshake loses to the stream that brought the `OP_HELLO`, since the peer may
   never answer it (eMuleQt has no uTP). Whichever stream brings it, that hello ends the dial, as
   an `OP_HELLOANSWER` on our own stream does: the client is an ordinary one from then on, and a NAT
-  callback's rendezvous is complete. No TCP fallback is available between two LowID peers;
+  callback's rendezvous is complete. The `OP_HELLOANSWER` of one rendezvous dial also ends our other
+  dial to that hash while it has no stream, over either family, as a `0x61` with an IPv4 and an
+  IPv6 endpoint can start both; its client goes, so its dead path stores no QUIC cooldown. No TCP
+  fallback is available between two LowID peers;
 - a failed punch: ed2k-server also runs the NAT callback, which can work where the punch does
   not, since the source dials us. So a source moves on to the
   [NAT callback](#nat-callback-eserver-1715) once per punch

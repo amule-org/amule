@@ -210,7 +210,7 @@ inline const char *IPv6HandoffRefusalText(IPv6HandoffRefusal refusal)
 	case IPv6HandoffRefusal::NoOwnIPv6:
 		return "we have no IPv6 of our own to name";
 	case IPv6HandoffRefusal::NoSharedIPv6Transport:
-		return "both sides declared no NAT-T transport that runs over IPv6";
+		return "no NAT-T transport that both sides declared runs over IPv6";
 	case IPv6HandoffRefusal::NoCryptHash:
 		return "the request takes no obfuscation, which we require";
 	case IPv6HandoffRefusal::None:
@@ -241,8 +241,8 @@ struct IPv6Handoff
 	std::uint32_t clientId = 0;
 	//! The hash that names the sender: eMuleQt matches the frame to the requester by it.
 	Hash userHash{};
-	//! The NAT-T connect options the frame declares: the served transports masked to QUIC, never
-	//! the uTP bit, which the frame rides IPv6 where our uTP does not run.
+	//! The NAT-T connect options the frame declares: the served transports through
+	//! NatRendezvous::NatTTransportsOverIPv6(), as the frame rides IPv6.
 	std::uint8_t connectOptions = 0;
 	//! Our TCP listen port, little-endian.
 	std::uint16_t tcpPort = 0;

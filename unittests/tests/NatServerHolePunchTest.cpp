@@ -1039,6 +1039,16 @@ TEST(NatServerHolePunch, AStreamOverIPv6MatchesItsRendezvousByTheHashAlone)
 	ASSERT_TRUE(outcomes.TakeSuccess(2, FilledHash(7), 20) == RendezvousPath::NatCallback);
 }
 
+TEST(NatServerHolePunch, AnIPv6OnlyInfoIsNotedWithNoIPv4AndItsStreamCompletesIt)
+{
+	RendezvousOutcomes outcomes;
+	ASSERT_TRUE(outcomes.NoteAttempt(RendezvousPath::ServerPunch, 0, FilledHash(3), 0));
+	// A native IPv6 stream reads its IPv4 as 0: this record names it as no record does.
+	ASSERT_TRUE(AcceptedRendezvousOpener(outcomes.LatestPath(0, 10)) ==
+		    AcceptedRendezvousOpener(std::nullopt));
+	ASSERT_TRUE(outcomes.TakeSuccessByHash(FilledHash(3), 10) == RendezvousPath::ServerPunch);
+}
+
 TEST(NatServerHolePunch, AnUnansweredRendezvousExpires)
 {
 	RendezvousOutcomes outcomes;

@@ -431,6 +431,26 @@ void CClientTCPSocket::Safe_Delete_Client()
 	}
 }
 
+#ifdef AMULE_NAT_TRAVERSAL
+namespace
+{
+// A 0x61 that names both families gets a dial to each: the one answered first ends the other,
+// which may still be dialling a dead path, whichever family it is on.
+void EndRendezvousDialsAnsweredElsewhere(const CUpDownClient &answered)
+{
+	if (!answered.HasValidHash()) {
+		return;
+	}
+	for (const CClientRef &ref : theApp->clientlist->GetClientsByHash(answered.GetUserHash())) {
+		CUpDownClient *const client = ref.GetClient();
+		if (client != nullptr && client != &answered) {
+			client->EndRendezvousDialAnsweredElsewhere(answered.GetUserIDHybrid());
+		}
+	}
+}
+} // namespace
+#endif
+
 bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 opcode)
 {
 #ifdef __PACKET_RECV_DUMP__
@@ -466,6 +486,7 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 					m_client->EndNatTDialOnHello(m_client->GetUserIDHybrid());
 				}
 			}
+			EndRendezvousDialsAnsweredElsewhere(*m_client);
 		}
 #endif
 #ifdef AMULE_SESSION_TRAFFIC_STATS

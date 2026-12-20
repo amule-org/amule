@@ -149,10 +149,9 @@ void HandleLowIdHolePunchInfo(
 		}
 	}
 	serverconnect->LowIdHolePunchDuplicates().Record(info.userHash, now);
-	if (!ipv6Only) {
-		theApp->clientudp->NoteRendezvousAttempt(
-			NatPunch::RendezvousPath::ServerPunch, peerIP, &info.userHash);
-	}
+	// An IPv6-only frame is noted with no IPv4: its stream comes over IPv6 and matches the hash.
+	theApp->clientudp->NoteRendezvousAttempt(
+		NatPunch::RendezvousPath::ServerPunch, ipv6Only ? 0 : peerIP, &info.userHash);
 	// A 0x61 without the field means the server has no fresh view of our UDP, not an unchanged one.
 	uint32 ownUdpIP = 0;
 	if (info.ownUdpIP) {
@@ -172,11 +171,10 @@ void HandleLowIdHolePunchInfo(
 			now,
 			NatPunch::RendezvousPath::ServerPunch,
 			peer);
-		// The punch is out first. The dial has no ExpectedEndpoints entry to mark and no IPv4
-		// attempt to count: both are keyed by an IPv4 endpoint this frame does not have. uTP is
-		// out: CanStartNatTUtpDial() needs a nonzero GetConnectIP(), and an IPv6 address gives 0, so
-		// only QUIC dials. As the IPv4 dial below, only the requester dials; the target's own
-		// connection comes with the punch.
+		// The punch is out first. The dial has no ExpectedEndpoints entry to mark: it is keyed by an
+		// IPv4 endpoint this frame does not have. uTP is out: CanStartNatTUtpDial() needs a nonzero
+		// GetConnectIP(), and an IPv6 address gives 0, so only QUIC dials. As the IPv4 dial below,
+		// only the requester dials; the target's own connection comes with the punch.
 		if (requester) {
 			theApp->clientudp->DialRendezvousPeerIPv6(*endpoints.ipv6, endpoints.udpPort6, peer);
 		}

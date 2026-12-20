@@ -732,8 +732,9 @@ inline IPv6DialPlan PlanIPv6Dial(bool ipv6Usable, bool ipv4Dialled)
 	return ipv4Dialled ? IPv6DialPlan::AfterIPv4 : IPv6DialPlan::Now;
 }
 
-// Past the IPv4 QUIC handshake, with its Retry and an Initial resend, on a slow path: a working
-// IPv4 path is up by then, so both dials run only on a very slow one.
+// Past the IPv4 QUIC handshake, with its Retry and an Initial resend, on a slow path. With uTP
+// first, a lost SYN (libutp resends it at 3 s, see kDialBackDelayMs) also brings the IPv6 dial:
+// the first answer ends the other dial, or the second stream stays unused.
 constexpr std::uint64_t kIPv6FallbackDialDelayMs = 2'000;
 
 class IPv6FallbackDialSchedule
