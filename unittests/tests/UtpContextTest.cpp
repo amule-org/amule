@@ -99,6 +99,8 @@ class Sink : public IUtpDatagramSink
 public:
 	std::vector<uint8_t> wire, peerHash, sentHash;
 	uint32_t ip = 0;
+	//! Where the last transport datagram was addressed, in either family.
+	CNetworkAddress destination;
 	uint16_t port = 0;
 	bool encrypted = true, kad = true, hasHash = true, chargedToStream = false;
 	uint32_t key = 1;
@@ -113,8 +115,7 @@ public:
 		// member is the older per-sink default these cases were written around.
 		const bool obfuscate = encrypt || !peerHash.empty();
 		const uint8_t *hash = encrypt ? userHash : (peerHash.empty() ? nullptr : peerHash.data());
-		QueueUtpDatagram<CPacket>(
-			*this, data, len, peer.ToIPv4NetworkOrderOrZero(), service, obfuscate, hash);
+		QueueUtpDatagram<CPacket>(*this, data, len, peer, service, obfuscate, hash);
 	}
 	void SendPacket(CPacket *raw,
 		uint32_t address,
@@ -141,10 +142,14 @@ public:
 		key = verifyKey;
 		chargedToStream = false;
 	}
-	void SendTransportPacket(
-		CPacket *raw, uint32_t address, uint16_t service, bool encrypt, const uint8_t *hash)
+	void SendTransportPacket(CPacket *raw,
+		const CNetworkAddress &address,
+		uint16_t service,
+		bool encrypt,
+		const uint8_t *hash)
 	{
-		SendPacket(raw, address, service, encrypt, hash, false, 0);
+		destination = address;
+		SendPacket(raw, address.ToIPv4NetworkOrderOrZero(), service, encrypt, hash, false, 0);
 		chargedToStream = true;
 	}
 };
@@ -209,6 +214,27 @@ TEST(UtpContext, LibrarySendIsPlaintextWhenNoPeerKnown)
 	ASSERT_FALSE(sink.kad);
 	ASSERT_FALSE(sink.hasHash);
 	ASSERT_EQUALS(0u, sink.key);
+}
+
+TEST(UtpContext, ADatagramToAnIPv6PeerIsAddressedToItWhole)
+{
+	State state;
+	Sink sink;
+	CUtpContext context(std::make_unique<FakeLibrary>(state), sink);
+	ASSERT_TRUE(context.Configure());
+	// 2400::1, built from octets: this test links without the asio-backed FromString().
+	CNetworkAddress::Octets octets{};
+	octets[0] = 0x24;
+	octets[15] = 1;
+	const CNetworkAddress peer6 = CNetworkAddress::IPv6FromOctets(octets);
+	const uint8_t payload[] = { 0x41, 0x00, 0xFF, 0xB2 };
+	state.sink->SendUtpDatagram(payload, sizeof(payload), peer6, 4672, false, nullptr);
+	ASSERT_EQUALS(6, (int)sink.wire.size());
+	ASSERT_TRUE(sink.destination == peer6);
+	ASSERT_EQUALS(4672, (int)sink.port);
+	ASSERT_TRUE(sink.chargedToStream);
+	// Never narrowed to the 32-bit key, which would read as no address.
+	ASSERT_EQUALS(0u, sink.ip);
 }
 
 TEST(UtpContext, ADatagramGoesOutAsTransportTrafficTheStreamAlreadyPaidFor)

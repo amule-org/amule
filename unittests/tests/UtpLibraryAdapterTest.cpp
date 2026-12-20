@@ -38,8 +38,10 @@
 #include <array>
 #include <chrono>
 #include <cstdlib>
+#include <cstring>
 #include <deque>
 #include <memory>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -68,6 +70,8 @@ struct SLoopback
 	std::vector<uint8_t> lastClientDatagram;
 	uint16_t clientSourcePort = kPeerPort;
 	uint64_t nowMs = 100;
+	//! Set to run the loopback over a native IPv6 peer instead of kPeerIp.
+	std::optional<CNetworkAddress> peer6;
 };
 
 SLoopback *g_loop = nullptr;
@@ -84,6 +88,7 @@ public:
 		const uint8_t *userHash) override
 	{
 		lastIp = peer.ToIPv4NetworkOrderOrZero();
+		lastAddress = peer;
 		lastPort = port;
 		lastEncrypt = encrypt;
 		lastPayload.assign(payload, payload + length);
@@ -105,10 +110,13 @@ public:
 		events.push_back("key-frame");
 		keys.emplace_back(peerHash, peerHash + 16);
 		keyFrameIp = ip.IPv4NetworkOrderOrZero();
+		keyFramePeer = ip;
 		keyFramePort = port;
 	}
 	void OnUtpStreamMoved() override { ++streamMoves; }
 	uint32_t lastIp = 0;
+	CNetworkAddress lastAddress;
+	PeerAddressing::PeerIp keyFramePeer;
 	uint16_t lastPort = 0;
 	//! The last datagram this side put on the wire, so a test can read the numbers it carried.
 	std::vector<uint8_t> lastPayload;
@@ -128,9 +136,10 @@ public:
 class CFakeAcceptor : public IUtpStreamAcceptor
 {
 public:
-	bool AdmitsSyn(PeerAddressing::PeerIp, uint16_t, std::size_t halfOpen) override
+	bool AdmitsSyn(PeerAddressing::PeerIp ip, uint16_t, std::size_t halfOpen) override
 	{
 		++synChecks;
+		lastSynPeer = ip;
 		lastHalfOpen = halfOpen;
 		return admitSyn;
 	}
@@ -162,6 +171,7 @@ public:
 		uint16_t port) override
 	{
 		++offers;
+		lastPeer = ip;
 		lastIp = ip.IPv4NetworkOrderOrZero();
 		lastPort = port;
 		if (!admit) {
@@ -178,6 +188,7 @@ public:
 	int offers = 0;
 	int synDecisions = 0;
 	uint32_t lastIp = 0;
+	PeerAddressing::PeerIp lastPeer, lastSynPeer;
 	uint16_t lastPort = 0;
 	SUtpSynCandidateInfo lastCandidate;
 	SUtpIncomingSynDecision synDecision;
@@ -241,10 +252,35 @@ std::vector<uint8_t> UtpFrame(
 	return frame;
 }
 
+sockaddr_in6 Address6(const CNetworkAddress &address, uint16_t port)
+{
+	sockaddr_in6 result{};
+	result.sin6_family = AF_INET6;
+	result.sin6_port = htons(port);
+	address.ToIPv6Bytes(reinterpret_cast<uint8_t *>(&result.sin6_addr));
+	return result;
+}
+
+//! The peer as the client's libutp context sees it, whichever family the loopback runs over.
+std::pair<sockaddr_storage, socklen_t> ClientPeerAddress(const SLoopback &loop)
+{
+	sockaddr_storage storage{};
+	if (loop.peer6) {
+		const sockaddr_in6 v6 = Address6(*loop.peer6, kPeerPort);
+		std::memcpy(&storage, &v6, sizeof(v6));
+		return { storage, sizeof(v6) };
+	}
+	const sockaddr_in v4 = Address(kPeerIp, kPeerPort);
+	std::memcpy(&storage, &v4, sizeof(v4));
+	return { storage, sizeof(v4) };
+}
+
 //! Hands datagrams across until both directions are idle.
 void Pump(SLoopback &loop, int rounds = 64, uint16_t remapClientPortAfterFirstServerPacket = 0)
 {
-	const sockaddr_in peer = Address(kPeerIp, kPeerPort);
+	const auto peerAddress = ClientPeerAddress(loop);
+	const PeerAddressing::PeerIp peerIp =
+		loop.peer6 ? PeerAddressing::PeerIp(*loop.peer6) : PeerAddressing::PeerIp(kPeerIp);
 	bool remapped = false;
 	// Before the loop: the window update is deferred through schedule_ack(),
 	// and with both queues empty the loop never runs.
@@ -257,10 +293,10 @@ void Pump(SLoopback &loop, int rounds = 64, uint16_t remapClientPortAfterFirstSe
 			if (loop.clientSourcePort != kPeerPort) {
 				loop.sawChangedPortDatagram = true;
 				loop.sawRemapCandidate |= loop.server->HasExpectedPortRemapPeer(
-					kPeerIp, loop.clientSourcePort, loop.nowMs);
+					peerIp, loop.clientSourcePort, loop.nowMs);
 			}
 			loop.server->ProcessDatagram(
-				datagram.data(), datagram.size(), kPeerIp, loop.clientSourcePort, loop.nowMs);
+				datagram.data(), datagram.size(), peerIp, loop.clientSourcePort, loop.nowMs);
 		}
 		while (!loop.toClient.empty()) {
 			const std::vector<uint8_t> datagram = loop.toClient.front();
@@ -268,8 +304,8 @@ void Pump(SLoopback &loop, int rounds = 64, uint16_t remapClientPortAfterFirstSe
 			utp_process_udp(loop.client,
 				datagram.data(),
 				datagram.size(),
-				reinterpret_cast<const sockaddr *>(&peer),
-				sizeof(peer));
+				reinterpret_cast<const sockaddr *>(&peerAddress.first),
+				peerAddress.second);
 			if (remapClientPortAfterFirstServerPacket != 0 && !remapped) {
 				loop.clientSourcePort = remapClientPortAfterFirstServerPacket;
 				remapped = true;
@@ -293,8 +329,8 @@ void StartClient(SLoopback &loop)
 {
 	ConfigureClient(loop);
 	loop.clientSocket = utp_create_socket(loop.client);
-	const sockaddr_in peer = Address(kPeerIp, kPeerPort);
-	utp_connect(loop.clientSocket, reinterpret_cast<const sockaddr *>(&peer), sizeof(peer));
+	const auto peer = ClientPeerAddress(loop);
+	utp_connect(loop.clientSocket, reinterpret_cast<const sockaddr *>(&peer.first), peer.second);
 }
 
 void StartClientAcceptor(SLoopback &loop)
@@ -438,8 +474,9 @@ TEST(UtpLibraryAdapter, AnInboundSynReachesAdmissionWithItsPeer)
 
 namespace
 {
-//! Feeds the client's SYN to the server from a native IPv6 source, which the IPv4-only libutp
-//! boundary refuses until T3: nothing registered, nothing sent, nothing offered to admission.
+//! Feeds the client's SYN to the server from a source that names nobody: nothing registered,
+//! nothing sent, nothing offered to admission. A usable native IPv6 is admitted instead (see the
+//! inbound IPv6 SYN test).
 void ExpectNativeIPv6SynRefused(const CNetworkAddress &address)
 {
 	SLoopback loop;
@@ -464,12 +501,6 @@ void ExpectNativeIPv6SynRefused(const CNetworkAddress &address)
 	Teardown(loop);
 }
 } // namespace
-
-TEST(UtpLibraryAdapter, AGlobalNativeIPv6SynIsRefusedWithNoStateAndNoReply)
-{
-	ExpectNativeIPv6SynRefused(CNetworkAddress::IPv6FromOctets(
-		{ 0x20, 0x01, 0x48, 0x60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 }));
-}
 
 TEST(UtpLibraryAdapter, TheUnspecifiedIPv6SynIsRefusedWithNoStateAndNoReply)
 {
@@ -653,6 +684,88 @@ TEST(UtpLibraryAdapter, OutboundDialSendsItsSynToTheRequestedEndpoint)
 	Teardown(loop);
 }
 
+TEST(UtpLibraryAdapter, AnIPv6DialSendsItsSynToTheIPv6PeerAndConnectsOverIt)
+{
+	SLoopback loop;
+	g_loop = &loop;
+	const CNetworkAddress peer6 = CNetworkAddress::FromString("2001:4860::1");
+	loop.peer6 = peer6;
+	CServerSink sink;
+	loop.server = CreateUtpLibrary();
+	ASSERT_TRUE(loop.server->Create(sink));
+	ConfigureClient(loop);
+
+	std::unique_ptr<IStreamTransport> transport;
+	ASSERT_TRUE(loop.server->Dial(PeerAddressing::PeerIp(peer6), kPeerPort, false, nullptr, transport));
+	// The SYN left for the IPv6 endpoint as itself: the sink saw the address, not a narrowing of it.
+	ASSERT_EQUALS(1, (int)sink.datagrams);
+	ASSERT_TRUE(sink.lastAddress == peer6);
+	ASSERT_EQUALS((int)kPeerPort, (int)sink.lastPort);
+	ASSERT_TRUE(loop.server->HasRegisteredPeer(PeerAddressing::PeerIp(peer6), kPeerPort));
+	ASSERT_TRUE(transport->GetPeerAddress() == peer6);
+
+	Pump(loop);
+	ASSERT_TRUE(transport->IsConnected());
+	const uint8_t payload = 0xA6;
+	ASSERT_EQUALS(1, (int)transport->Write(&payload, 1));
+	transport->Flush();
+	Pump(loop);
+	ASSERT_TRUE(!loop.clientRead.empty());
+	ASSERT_EQUALS((int)payload, (int)loop.clientRead.back());
+	utp_iovec vector{ const_cast<uint8_t *>(&payload), 1 };
+	ASSERT_EQUALS(1, (int)utp_writev(loop.clientSocket, &vector, 1));
+	std::vector<uint8_t> received(1024);
+	ASSERT_EQUALS(1, (int)ReadUntilData(loop, *transport, received));
+	ASSERT_EQUALS((int)payload, (int)received[0]);
+	Teardown(loop);
+}
+
+TEST(UtpLibraryAdapter, AnInboundIPv6SynReachesAdmissionWithItsIPv6Peer)
+{
+	SLoopback loop;
+	g_loop = &loop;
+	const CNetworkAddress peer6 = CNetworkAddress::FromString("2001:4860::1");
+	loop.peer6 = peer6;
+	CServerSink sink;
+	CFakeAcceptor acceptor;
+	loop.server = CreateUtpLibrary();
+	ASSERT_TRUE(loop.server->Create(sink));
+	loop.server->SetAcceptor(&acceptor);
+	StartClient(loop);
+
+	Pump(loop);
+
+	ASSERT_TRUE(acceptor.lastSynPeer == PeerAddressing::PeerIp(peer6));
+	ASSERT_EQUALS(1, acceptor.offers);
+	ASSERT_TRUE(acceptor.accepted != nullptr);
+	ASSERT_TRUE(acceptor.lastPeer == PeerAddressing::PeerIp(peer6));
+	ASSERT_EQUALS(kPeerPort, acceptor.lastPort);
+	ASSERT_TRUE(acceptor.accepted->GetPeerAddress() == peer6);
+	ASSERT_TRUE(loop.server->HasRegisteredPeer(PeerAddressing::PeerIp(peer6), kPeerPort));
+	// The SYN-ACK went back to the IPv6 source, whole.
+	ASSERT_TRUE(sink.lastAddress == peer6);
+	Teardown(loop);
+}
+
+TEST(UtpLibraryAdapter, AnEncryptedIPv6DialAnnouncesItsKeyFrameToTheIPv6Peer)
+{
+	SLoopback loop;
+	g_loop = &loop;
+	const CNetworkAddress peer6 = CNetworkAddress::FromString("2001:4860::1");
+	loop.peer6 = peer6;
+	CServerSink sink;
+	loop.server = CreateUtpLibrary();
+	ASSERT_TRUE(loop.server->Create(sink));
+	const uint8_t userHash[16] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
+	std::unique_ptr<IStreamTransport> transport;
+	ASSERT_TRUE(loop.server->Dial(PeerAddressing::PeerIp(peer6), kPeerPort, true, userHash, transport));
+	ASSERT_TRUE(sink.keyFramePeer == PeerAddressing::PeerIp(peer6));
+	ASSERT_EQUALS((int)kPeerPort, (int)sink.keyFramePort);
+	ASSERT_TRUE(sink.lastEncrypt);
+	ASSERT_TRUE(sink.lastAddress == peer6);
+	Teardown(loop);
+}
+
 TEST(UtpLibraryAdapter, OutboundEncryptedSynRetainsItsSocketCryptParameters)
 {
 	SLoopback loop;
@@ -672,15 +785,16 @@ TEST(UtpLibraryAdapter, OutboundEncryptedSynRetainsItsSocketCryptParameters)
 	Teardown(loop);
 }
 
-TEST(UtpLibraryAdapter, ADialToANativeIPv6PeerIsRefusedWithoutASocketOrAKeyFrame)
+TEST(UtpLibraryAdapter, ADialToTheUnspecifiedIPv6AddressIsRefusedWithoutASocketOrAKeyFrame)
 {
 	SLoopback loop;
 	g_loop = &loop;
 	CServerSink sink;
 	loop.server = CreateUtpLibrary();
 	ASSERT_TRUE(loop.server->Create(sink));
-	// 2001:4860::1
-	const uint8_t bytes[16] = { 0x20, 0x01, 0x48, 0x60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 };
+	// The adapter takes a native IPv6 now; what it still refuses is an address that names nobody.
+	// A native IPv6 reaches the libutp boundary only when it is usable (see the v6 dial tests).
+	const uint8_t bytes[16] = {};
 	const PeerAddressing::PeerIp native(CNetworkAddress::FromIPv6Bytes(bytes));
 	const uint8_t userHash[16] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
 

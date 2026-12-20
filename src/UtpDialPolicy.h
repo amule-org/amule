@@ -72,17 +72,31 @@ inline bool UtpDialObfuscationSatisfied(bool framesObfuscated, bool eitherRequir
 	return framesObfuscated || !eitherRequires;
 }
 
+// Whether a dial address can be reached: a global IPv6 on its own, an IPv4 once @a goodIPv4 (the
+// caller's IsGoodIP() with the LAN filter) says so. An IPv4-mapped IPv6 (::ffff:a.b.c.d, as from a
+// dual-stack listen socket) is an IPv4 peer and is judged by its IPv4, as GetConnectIP() narrowed
+// it before. Anything else, including an absent address, is not dialled.
+template <typename GoodIPv4>
+inline bool IsRoutableUtpPeer(const CNetworkAddress &address, GoodIPv4 &&goodIPv4)
+{
+	const CNetworkAddress peer = address.Unmapped();
+	if (peer.IsIPv6()) {
+		return peer.IsGloballyRoutableIPv6();
+	}
+	return peer.IsIPv4() && goodIPv4(peer.ToIPv4NetworkOrderOrZero());
+}
+
 // A NAT-T rendezvous uTP dial. The dial, the transport order and the CAPS holdoff all decide on
-// these facts, so none counts on a uTP dial that the dial refuses. @a routableIPv4: a good IPv4 and
-// a UDP port, which an IPv6 rendezvous lacks.
+// these facts, so none counts on a uTP dial that the dial refuses. @a routableEndpoint: a UDP port
+// and an address the peer can be reached at: a good IPv4, or a globally routable IPv6.
 inline SUtpDialFacts NatTUtpDialFacts(
-	bool canSend, bool proxyEnabled, bool routableIPv4, bool framesObfuscated, bool eitherRequires)
+	bool canSend, bool proxyEnabled, bool routableEndpoint, bool framesObfuscated, bool eitherRequires)
 {
 	SUtpDialFacts facts;
 	facts.peerSupportsUtp = true;
 	facts.localOutboundService = canSend;
 	facts.proxyEnabled = proxyEnabled;
-	facts.routableEndpoint = routableIPv4;
+	facts.routableEndpoint = routableEndpoint;
 	facts.obfuscationSatisfied = UtpDialObfuscationSatisfied(framesObfuscated, eitherRequires);
 	facts.serverVouchedLowId = true;
 	return facts;

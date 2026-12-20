@@ -139,10 +139,9 @@ public:
 		if (!m_context || transport || port == 0 || (encrypt && userHash == nullptr)) {
 			return false;
 		}
-		// Named conversion to the wire address: the libutp boundary carries IPv4 only, so a
-		// native IPv6 peer is refused here and nothing new is dialled.
+		// An unusable key (absent, zero, ::) names nobody to dial; IPv4 and native IPv6 both do.
 		const CNetworkAddress peer = ip.ToNetworkAddress();
-		if (!peer.IsIPv4()) {
+		if (!ip.IsUsable()) {
 			return false;
 		}
 		auto *socket = utp_create_socket(m_context);
@@ -162,8 +161,10 @@ public:
 		if (encrypt) {
 			m_sink->SendUtpKeyFrame(ip, port, userHash);
 		}
-		const sockaddr_in address = MakeAddress(ip, port);
-		if (utp_connect(socket, reinterpret_cast<const sockaddr *>(&address), sizeof(address)) != 0 ||
+		const SSockAddr address = MakeAddress(ip, port);
+		if (utp_connect(socket,
+			    reinterpret_cast<const sockaddr *>(&address.storage),
+			    address.length) != 0 ||
 			!pending->IsOk()) {
 			return false;
 		}
@@ -262,10 +263,8 @@ public:
 		if (length > kMaxUtpFrameBytes) {
 			return false;
 		}
-		// The libutp boundary carries IPv4 only (T3 lifts this): a native IPv6 source is refused
-		// before the adapter touches any state, as Dial() and SendTo() refuse it, so the narrowing
-		// MakeAddress() does below never meets a live IPv6.
-		if (IsNativeIPv6(ip)) {
+		// A source that names nobody (zero, ::) is refused before any state is touched.
+		if (!ip.IsUsable()) {
 			return false;
 		}
 		m_nowMs = nowMs;
@@ -362,15 +361,15 @@ public:
 				}
 			}
 		}
-		const sockaddr_in address = MakeAddress(expected.first, expected.second);
+		const SSockAddr address = MakeAddress(expected.first, expected.second);
 		// A frame that a candidate could own but that did not prove itself stops here.
 		bool claimed = false;
 		if (!unproven) {
 			claimed = utp_process_udp(m_context,
 					  payload,
 					  length,
-					  reinterpret_cast<const sockaddr *>(&address),
-					  sizeof(address)) != 0;
+					  reinterpret_cast<const sockaddr *>(&address.storage),
+					  address.length) != 0;
 		}
 		// Both translations stay for the life of the socket: libutp keeps the tuple it was created
 		// with, so these maps are what hold the stream on the observed port in both directions. Only
@@ -393,19 +392,10 @@ public:
 					state.abandonedAtMs = nowMs;
 				}
 				UpdatePeerEndpoint(repointedSocket, ip, port);
-				// Formatted here rather than through NetworkFunctions.h, whose Types.h
-				// typedefs clash with libutp's own in this translation unit. The refusal at
-				// the top of this call keeps a native IPv6 from here, so the 32-bit value is
-				// the address. Inside the macro's arguments, not a local, so a build that
-				// compiles the log out leaves nothing behind for the analyzer to flag.
 				AddDebugLogLineN(logClient,
-					CFormat("uTP: moved the stream to %u.%u.%u.%u from port %u to port "
-						"%u") %
-						(uint8)ip.IPv4NetworkOrderOrZero() %
-						(uint8)(ip.IPv4NetworkOrderOrZero() >> 8) %
-						(uint8)(ip.IPv4NetworkOrderOrZero() >> 16) %
-						(uint8)(ip.IPv4NetworkOrderOrZero() >> 24) %
-						repointedFrom.second % port);
+					CFormat("uTP: moved the stream to %s from port %u to port %u") %
+						ip.ToNetworkAddress().ToString() % repointedFrom.second %
+						port);
 				m_sink->OnUtpStreamMoved();
 			} else {
 				// libutp refused the frame after all: put back whatever pair the socket held
@@ -512,33 +502,66 @@ private:
 		std::uint64_t lastHeardMs = 0;
 	};
 
-	//! True for a native IPv6 address, which the IPv4-only libutp boundary has no sockaddr for yet.
-	static bool IsNativeIPv6(const PeerAddressing::PeerIp &ip) { return ip.ToNetworkAddress().IsIPv6(); }
-
-	static sockaddr_in MakeAddress(PeerAddressing::PeerIp peerIp, uint16_t port)
+	//! A socket address of either family and the length libutp is told.
+	struct SSockAddr
 	{
-		// Named narrowing: every caller has refused a native IPv6 (T3 lifts it), so this is the
-		// address.
+		sockaddr_storage storage{};
+		socklen_t length = 0;
+	};
+
+	static SSockAddr MakeAddress(PeerAddressing::PeerIp peerIp, uint16_t port)
+	{
+		SSockAddr result;
+		const CNetworkAddress network = peerIp.ToNetworkAddress();
+		std::uint8_t octets[16];
+		if (network.IsIPv6() && network.ToIPv6Bytes(octets)) {
+			auto *address = reinterpret_cast<sockaddr_in6 *>(&result.storage);
+			address->sin6_family = AF_INET6;
+			address->sin6_port = htons(port);
+			std::memcpy(&address->sin6_addr, octets, sizeof(octets));
+			result.length = sizeof(sockaddr_in6);
+			return result;
+		}
 		const uint32_t ip = peerIp.IPv4NetworkOrderOrZero();
-		sockaddr_in address{};
-		address.sin_family = AF_INET;
-		address.sin_port = htons(port);
-		auto *bytes = reinterpret_cast<uint8_t *>(&address.sin_addr.s_addr);
+		auto *address = reinterpret_cast<sockaddr_in *>(&result.storage);
+		address->sin_family = AF_INET;
+		address->sin_port = htons(port);
+		auto *bytes = reinterpret_cast<uint8_t *>(&address->sin_addr.s_addr);
 		for (unsigned i = 0; i < 4; ++i) {
 			bytes[i] = static_cast<uint8_t>(ip >> (8 * i));
 		}
-		return address;
+		result.length = sizeof(sockaddr_in);
+		return result;
 	}
 
-	//! MakeAddress() in reverse.
-	static PeerAddressing::PeerIp IpOf(const sockaddr_in &address)
+	//! MakeAddress() in reverse. False for another family or a short address.
+	static bool ReadAddress(
+		const sockaddr *address, socklen_t length, PeerAddressing::PeerIp &ip, uint16_t &port)
 	{
-		const auto *bytes = reinterpret_cast<const uint8_t *>(&address.sin_addr.s_addr);
-		uint32_t ip = 0;
-		for (unsigned i = 0; i < 4; ++i) {
-			ip |= static_cast<uint32_t>(bytes[i]) << (8 * i);
+		if (address == nullptr) {
+			return false;
 		}
-		return PeerAddressing::PeerIp(ip);
+		if (address->sa_family == AF_INET && length >= sizeof(sockaddr_in)) {
+			const auto *v4 = reinterpret_cast<const sockaddr_in *>(address);
+			const auto *bytes = reinterpret_cast<const uint8_t *>(&v4->sin_addr.s_addr);
+			uint32_t value = 0;
+			for (unsigned i = 0; i < 4; ++i) {
+				value |= static_cast<uint32_t>(bytes[i]) << (8 * i);
+			}
+			ip = PeerAddressing::PeerIp(value);
+			port = ntohs(v4->sin_port);
+			return true;
+		}
+		if (address->sa_family == AF_INET6 && length >= sizeof(sockaddr_in6)) {
+			const auto *v6 = reinterpret_cast<const sockaddr_in6 *>(address);
+			CNetworkAddress::Octets octets;
+			std::memcpy(octets.data(), &v6->sin6_addr, octets.size());
+			// A mapped address collapses to its IPv4 inside PeerIp, as everywhere else.
+			ip = PeerAddressing::PeerIp(CNetworkAddress::IPv6FromOctets(octets));
+			port = ntohs(v6->sin6_port);
+			return true;
+		}
+		return false;
 	}
 
 	void AddRemapCandidate(utp_socket *socket,
@@ -934,22 +957,17 @@ private:
 		found->second = { ip, port };
 		IndexSocket(socket, found->second);
 		if (CUtpSocketTransport *transport = TransportOf(socket)) {
-			// Named conversion to the wire address: ProcessDatagram() refuses a native IPv6 (T3
-			// lifts it), so the key here is an IPv4.
-			transport->UpdatePeerEndpoint(
-				CNetworkAddress::FromIPv4NetworkOrder(ip.IPv4NetworkOrderOrZero()), port);
+			transport->UpdatePeerEndpoint(ip.ToNetworkAddress(), port);
 		}
 	}
 
 	static uint64 SendTo(utp_callback_arguments *args)
 	{
-		if (!args->address || args->address->sa_family != AF_INET ||
-			args->address_len < sizeof(sockaddr_in)) {
+		PeerAddressing::PeerIp ip;
+		uint16_t port = 0;
+		if (!ReadAddress(args->address, args->address_len, ip, port)) {
 			return 0;
 		}
-		const auto *address = reinterpret_cast<const sockaddr_in *>(args->address);
-		PeerAddressing::PeerIp ip = IpOf(*address);
-		uint16_t port = ntohs(address->sin_port);
 		CUtpLibraryAdapter &self = Self(args);
 		const auto translation = self.m_remapOutputs.find({ ip, port });
 		if (translation != self.m_remapOutputs.end()) {
@@ -987,14 +1005,8 @@ private:
 		}
 		// After the translation, so the record follows where the packet actually went.
 		self.NoteSentHeader(socket, ip, port, args->buf, args->len);
-		// Named conversion to the sink's address: libutp sent here over AF_INET only, refused
-		// above, so the widening never carries a native IPv6.
-		self.m_sink->SendUtpDatagram(args->buf,
-			args->len,
-			CNetworkAddress::FromIPv4NetworkOrder(ip.IPv4NetworkOrderOrZero()),
-			port,
-			encrypt,
-			userHash);
+		self.m_sink->SendUtpDatagram(
+			args->buf, args->len, ip.ToNetworkAddress(), port, encrypt, userHash);
 		return 0;
 	}
 	// libutp passes UTP_SENDTO no socket, but reports each socket's send here
@@ -1059,32 +1071,27 @@ private:
 	static uint64 OnFirewall(utp_callback_arguments *args)
 	{
 		CUtpLibraryAdapter &self = Self(args);
-		if (self.m_acceptor == nullptr || args->address == nullptr ||
-			args->address->sa_family != AF_INET) {
+		PeerAddressing::PeerIp ip;
+		uint16_t port = 0;
+		if (self.m_acceptor == nullptr || !ReadAddress(args->address, args->address_len, ip, port)) {
 			return 1;
 		}
-		const auto *address = reinterpret_cast<const sockaddr_in *>(args->address);
-		return self.m_acceptor->AdmitsSyn(IpOf(*address),
-			       ntohs(address->sin_port),
-			       self.ExpireAndCountHalfOpen(self.m_nowMs))
-			       ? 0
-			       : 1;
+		return self.m_acceptor->AdmitsSyn(ip, port, self.ExpireAndCountHalfOpen(self.m_nowMs)) ? 0
+												       : 1;
 	}
 
 	static uint64 OnAccept(utp_callback_arguments *args)
 	{
 		CUtpLibraryAdapter &self = Self(args);
-		if (self.m_acceptor == nullptr || args->address == nullptr ||
-			args->address->sa_family != AF_INET) {
+		PeerAddressing::PeerIp ip;
+		uint16_t port = 0;
+		if (self.m_acceptor == nullptr || !ReadAddress(args->address, args->address_len, ip, port)) {
 			// No acceptor refuses every SYN, as this build did before one.
 			if (args->socket != nullptr) {
 				self.m_refused.push_back(args->socket);
 			}
 			return 0;
 		}
-		const auto *address = reinterpret_cast<const sockaddr_in *>(args->address);
-		const PeerAddressing::PeerIp ip = IpOf(*address);
-		const uint16_t port = ntohs(address->sin_port);
 		const SUtpSynCandidateMatch candidateMatch =
 			FindUniqueUtpSynCandidate(self.m_remapCandidates, ip, port, self.m_nowMs);
 		SUtpSynCandidateInfo candidateInfo;
@@ -1107,7 +1114,7 @@ private:
 		// stays for the setup below.
 		auto owned = std::make_unique<CUtpSocketTransport>(self,
 			args->socket,
-			CNetworkAddress::FromIPv4NetworkOrder(ip.IPv4NetworkOrderOrZero()),
+			ip.ToNetworkAddress(),
 			port,
 			nullptr,
 			true,

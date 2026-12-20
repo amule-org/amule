@@ -286,8 +286,8 @@ public:
 	virtual void IssueDeferredAcks() = 0;
 	virtual void CheckTimeouts() = 0;
 
-	// Host-order port; crypt parameters are installed before the SYN. A native IPv6 peer may be
-	// carried this far, but the library boundary refuses it: nothing new is dialled.
+	// Host-order port; crypt parameters are installed before the SYN. Either family; an unusable
+	// address (zero, ::) is refused and nothing new is dialled.
 	// Caller must retain the library until the returned transport is destroyed.
 	virtual bool Dial(
 		PeerAddressing::PeerIp, uint16_t, bool, const uint8_t *, std::unique_ptr<IStreamTransport> &)
@@ -609,7 +609,7 @@ template <typename Packet, typename Socket>
 void QueueUtpDatagram(Socket &socket,
 	const uint8_t *payload,
 	size_t length,
-	PeerAddressing::PeerIp ip,
+	const CNetworkAddress &address,
 	uint16_t port,
 	bool encrypt,
 	const uint8_t *hash)
@@ -623,9 +623,8 @@ void QueueUtpDatagram(Socket &socket,
 	if (length != 0) {
 		packet->CopyToDataBuffer(0, payload, static_cast<unsigned int>(length));
 	}
-	// The socket's transport send is still IPv4-keyed, and the libutp boundary refuses a native IPv6
-	// peer (T3 lifts both), so no live IPv6 reaches this narrowing; it would become zero and be dropped.
-	socket.SendTransportPacket(packet.release(), ip.IPv4NetworkOrderOrZero(), port, encrypt, hash);
+	// The address of either family goes through whole: a native IPv6 peer is not narrowed.
+	socket.SendTransportPacket(packet.release(), address, port, encrypt, hash);
 }
 
 #endif // UTP_CONTEXT_H

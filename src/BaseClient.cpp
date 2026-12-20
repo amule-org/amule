@@ -3475,7 +3475,9 @@ bool CUpDownClient::CanStartNatTUtpDial() const
 	const SUtpDialFacts facts =
 		NatTUtpDialFacts(utp != nullptr && utp->IsAvailable() && theApp->clientudp->Ok(),
 			thePrefs::GetProxyData()->m_proxyEnable,
-			GetUDPPort() != 0 && IsGoodIP(GetConnectIP(), thePrefs::FilterLanIPs()),
+			GetUDPPort() != 0 &&
+				IsRoutableUtpPeer(GetDialAddress(),
+					[](uint32_t ip) { return IsGoodIP(ip, thePrefs::FilterLanIPs()); }),
 			ShouldReceiveCryptUDPPackets(),
 			thePrefs::IsClientCryptLayerRequired() || RequiresCryptLayer());
 	return IsRedialAllowed() && DecideUtpDial(facts) == EUtpDialDecision::TryUtp;
@@ -3490,7 +3492,7 @@ bool CUpDownClient::StartNatTUtpDial()
 	const bool obfuscateFrames = ShouldReceiveCryptUDPPackets();
 	std::unique_ptr<IStreamTransport> transport;
 	const SUtpDialOptions dialOptions{ true, ::GetTickCount64(), ECID() };
-	if (!utp->Dial(GetConnectIP(),
+	if (!utp->Dial(PeerAddressing::PeerIp(GetDialAddress()),
 		    GetUDPPort(),
 		    obfuscateFrames,
 		    HasValidHash() ? GetUserHash().GetHash() : nullptr,

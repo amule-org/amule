@@ -141,10 +141,13 @@ TEST(PeerAddressing, ParanoidHelloSkipsOnlyNativeIPv6)
 	ASSERT_TRUE(ParanoidHelloMismatch(CNetworkAddress::Absent(), false, 0x010200c0u));
 }
 
-TEST(PeerAddressing, TcpAdmissionAllowsNativeIPv6ButUtpRemainsIPv4Only)
+TEST(PeerAddressing, TcpAndUtpAdmissionAllowGlobalIPv6)
 {
 	ASSERT_TRUE(CanAdmitTcpPeer(CNetworkAddress::FromString("2001:db8::1")));
+	// 2001:db8::/32 is documentation space: the receive side cannot key it, so uTP refuses it as QUIC
+	// does.
 	ASSERT_FALSE(CanAdmitUtpPeer(CNetworkAddress::FromString("2001:db8::1")));
+	ASSERT_TRUE(CanAdmitUtpPeer(CNetworkAddress::FromString("2001:4860::1")));
 	ASSERT_TRUE(CanAdmitTcpPeer(CNetworkAddress::FromString("192.0.2.1")));
 	ASSERT_TRUE(CanAdmitUtpPeer(CNetworkAddress::FromString("192.0.2.1")));
 	ASSERT_FALSE(CanAdmitTcpPeer(CNetworkAddress::Absent()));
@@ -1101,13 +1104,14 @@ TEST(PeerAddressing, TheShownIPv6IsTheLiveConnectionsElseTheIdentitys)
 	ASSERT_EQUALS(0ul, shown.GetScopeId());
 }
 
-TEST(PeerAddressing, QuicAdmissionTakesGlobalIPv6AndUtpDoesNot)
+TEST(PeerAddressing, QuicAndUtpAdmissionTakeGlobalIPv6)
 {
 	const auto global = CNetworkAddress::FromString("2001:4860::1");
 	ASSERT_TRUE(CanAdmitQuicPeer(global));
-	ASSERT_FALSE(CanAdmitUtpPeer(global));
+	ASSERT_TRUE(CanAdmitUtpPeer(global));
 	for (const char *text : { "fe80::1", "fd00::1", "2001:db8::1", "::1", "::" }) {
 		ASSERT_FALSE(CanAdmitQuicPeer(CNetworkAddress::FromString(text)));
+		ASSERT_FALSE(CanAdmitUtpPeer(CNetworkAddress::FromString(text)));
 	}
 	ASSERT_FALSE(CanAdmitQuicPeer(CNetworkAddress::FromString("fe80::1%3")));
 	ASSERT_FALSE(CanAdmitQuicPeer(CNetworkAddress::FromString("2001:4860::1%3")));
@@ -1118,14 +1122,14 @@ TEST(PeerAddressing, QuicAdmissionTakesGlobalIPv6AndUtpDoesNot)
 	ASSERT_FALSE(CanAdmitQuicPeer(CNetworkAddress::FromString("0.0.0.0")));
 }
 
-TEST(PeerAddressing, OnlyQuicFramesAndKeyFramesMayComeFromIPv6)
+TEST(PeerAddressing, OnlyQuicUtpAndKeyFramesMayComeFromIPv6)
 {
 	ASSERT_TRUE(MayDeliverReservedProt2FromIPv6(OP_NATT_FRAME_QUIC));
 	ASSERT_TRUE(MayDeliverReservedProt2FromIPv6(OP_NATT_FRAME_CAPS));
 	ASSERT_TRUE(MayDeliverReservedProt2FromIPv6(OP_NATT_FRAME_CAPS_ACK));
 	ASSERT_TRUE(MayDeliverReservedProt2FromIPv6(OP_NATT_FRAME_KEY));
 	ASSERT_TRUE(MayDeliverReservedProt2FromIPv6(OP_NATT_FRAME_IPV6HANDOFF));
-	ASSERT_FALSE(MayDeliverReservedProt2FromIPv6(OP_NATT_FRAME_UTP));
+	ASSERT_TRUE(MayDeliverReservedProt2FromIPv6(OP_NATT_FRAME_UTP));
 	ASSERT_FALSE(MayDeliverReservedProt2FromIPv6(OP_NATT_FRAME_FAILED));
 	ASSERT_FALSE(MayDeliverReservedProt2FromIPv6(0x05));
 	ASSERT_FALSE(MayDeliverReservedProt2FromIPv6(0xFE));
@@ -1163,7 +1167,7 @@ NatTDialAdmission EveryIPv4WindowOpen()
 TEST(PeerAddressing, ExpectedIPv6IsAdmittedToDial)
 {
 	NatTDialAdmission facts;
-	facts.quicExpectsPeer = true;
+	facts.transportExpectsPeer = true;
 	ASSERT_TRUE(Admits("2001:4860::1", facts));
 }
 
@@ -1196,7 +1200,7 @@ TEST(PeerAddressing, MappedIPv4TakesTheIPv4DialPath)
 	ASSERT_TRUE(Admits("::ffff:192.0.2.1", NatTDialAdmission{}, true));
 	ASSERT_FALSE(Admits("::ffff:192.0.2.1", NatTDialAdmission{}));
 	NatTDialAdmission quicOnly;
-	quicOnly.quicExpectsPeer = true;
+	quicOnly.transportExpectsPeer = true;
 	ASSERT_FALSE(Admits("::ffff:192.0.2.1", quicOnly));
 }
 
