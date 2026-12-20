@@ -1960,17 +1960,13 @@ bool CClientTCPSocket::ProcessExtPacket(const uint8_t *buffer, uint32 size, uint
 			}
 		}
 
-		uint32 ip = data.ReadUInt32();
-		uint16 tcp = data.ReadUInt16();
-		CUpDownClient *callback;
-		callback = theApp->clientlist->FindCallbackClientByIP(wxUINT32_SWAP_ALWAYS(ip), tcp);
-		if (callback == NULL) {
-			// #warning Do we actually have to check friend status here?
-			callback = new CUpDownClient(tcp, ip, 0, 0, NULL, false, false);
-			theApp->clientlist->AddClient(callback);
-		}
-		callback->NoteCallbackAnswer(EConnectionOpener::AnswerKadCallback);
-		callback->TryToConnect(true);
+		// The buddy relays the IPv4 it saw in Kad's host order. Read apart: the swap macro
+		// evaluates its argument once per byte.
+		const uint32 kadIP = data.ReadUInt32();
+		const uint32 ip = wxUINT32_SWAP_ALWAYS(kadIP);
+		const uint16 tcp = data.ReadUInt16();
+		theApp->clientudp->AnswerKadCallback(
+			ip, tcp, buffer, size, m_client->GetModCapabilities().RelaysKadCallbackCrypt());
 		break;
 	}
 
@@ -2043,7 +2039,7 @@ bool CClientTCPSocket::ProcessExtPacket(const uint8_t *buffer, uint32 size, uint
 		// Where a reask has its file hash, a forwarded control payload has 16 zero bytes and an
 		// opcode. It is no reask: answering it with OP_FILENOTFOUND would make the requester drop us.
 		if (NatRendezvous::IsForwardedControl(buffer + controlOffset, size - controlOffset)) {
-			theApp->clientudp->HandleForwardedRendezvous(
+			theApp->clientudp->HandleForwardedControl(
 				destip, destport, buffer + controlOffset, size - controlOffset);
 			break;
 		}

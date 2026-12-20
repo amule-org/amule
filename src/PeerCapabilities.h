@@ -61,11 +61,14 @@ enum EModMiscOptions : uint32_t
 	MOD_MISCOPT_NAT_TRAVERSAL_QUIC = 1u << 4,
 	//! emule-qt: skips unknown Extended Source Exchange tags, so it can take tags eMuleAI's reader
 	//! would reject (MODMISC_EXTXS_SKIPTAGS).
-	MOD_MISCOPT_EXTXS_SKIP_TAGS = 1u << 5
+	MOD_MISCOPT_EXTXS_SKIP_TAGS = 1u << 5,
+	//! As a Kad buddy, relays a callback request's crypt fields and tail in its OP_CALLBACK
+	//! (MODMISC_KADCALLBACK_CRYPT; see KadCallbackCrypt.h).
+	MOD_MISCOPT_KADCALLBACK_CRYPT = 1u << 12
 };
 
-//! Bits 0-5 are defined. Bits 6-31 are reserved and travel as zero in both directions: they are
-//! masked out of what a peer sends, so no capability can be inferred from them, and never set in
+//! Bits 0-5 and 12 are defined. The others are reserved and travel as zero in both directions: they
+//! are masked out of what a peer sends, so no capability can be inferred from them, and never set in
 //! what aMule sends.
 //!
 //! "Reserved" means reserved to aMule, not unallocated on the wire: emule-qt also allocates bit 10
@@ -73,7 +76,7 @@ enum EModMiscOptions : uint32_t
 //! absent rather than as unknown, so this mask must be widened before any query site can gate on
 //! a new bit. A new bit needs an EModMiscOptions entry, a widened mask, an entry in the display
 //! table below, and the literal position pinned in PeerCapabilitiesTest.
-constexpr uint32_t MOD_MISCOPT_KNOWN_MASK = 0x0000003Fu;
+constexpr uint32_t MOD_MISCOPT_KNOWN_MASK = 0x0000103Fu;
 
 /**
  * What a peer told us it can do. What aMule claims itself is LocalAdvertisedModMiscOptions().
@@ -112,6 +115,7 @@ public:
 	bool SupportsNatTraversalQuic() const { return Has(MOD_MISCOPT_NAT_TRAVERSAL_QUIC); }
 	bool DeclaresNatTraversal() const { return SupportsNatTraversal() || SupportsNatTraversalQuic(); }
 	bool SkipsUnknownExtendedSourceExchangeTags() const { return Has(MOD_MISCOPT_EXTXS_SKIP_TAGS); }
+	bool RelaysKadCallbackCrypt() const { return Has(MOD_MISCOPT_KADCALLBACK_CRYPT); }
 
 	/**
 	 * The capability word as a comma-separated list, for client details.
@@ -207,6 +211,9 @@ public:
 			{ MOD_MISCOPT_EXTXS_SKIP_TAGS,
 				wxTRANSLATE("Skips unknown source exchange tags"),
 				"extended_source_exchange_skip_tags" },
+			{ MOD_MISCOPT_KADCALLBACK_CRYPT,
+				wxTRANSLATE("Kad callback obfuscation"),
+				"kad_callback_crypt" },
 		};
 		return names;
 	}
@@ -215,9 +222,10 @@ private:
 	uint32_t m_bits = 0;
 };
 
-//! The CT_MOD_MISCOPTIONS bits aMule always sends: Extended Source Exchange, and that aMule skips
-//! unknown tags in it.
-constexpr uint32_t MOD_MISCOPT_ALWAYS_ADVERTISED = MOD_MISCOPT_EXTENDED_XS | MOD_MISCOPT_EXTXS_SKIP_TAGS;
+//! The CT_MOD_MISCOPTIONS bits aMule always sends: Extended Source Exchange, that aMule skips
+//! unknown tags in it, and that as a Kad buddy it relays a callback's crypt fields.
+constexpr uint32_t MOD_MISCOPT_ALWAYS_ADVERTISED =
+	MOD_MISCOPT_EXTENDED_XS | MOD_MISCOPT_EXTXS_SKIP_TAGS | MOD_MISCOPT_KADCALLBACK_CRYPT;
 
 /**
  * The CT_MOD_MISCOPTIONS word aMule puts in its own handshake: the bits above, and while we are

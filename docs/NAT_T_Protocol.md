@@ -29,6 +29,9 @@ with its field.
 | `0x9A` | `OP_REASKCALLBACKTCP` | Client TCP opcode under `0xC5` | The buddy relays a `0x94` to the served node |
 | `0xFFFFFFFF` | none | IPv4 field of a `0x9A` | An IPv6 requester follows: 16 address bytes and the port |
 | `0xA0` | `OP_RENDEZVOUS` | Control opcode inside a `0x94` or `0x9A` | NAT-T rendezvous request |
+| `0xAD` | `OP_KADCALLBACK_CRYPT` | Control opcode inside a `0x94` or `0x9A` | A Kad callback requester's crypt fields ([Obfuscated Kad buddy callbacks](#obfuscated-kad-buddy-callbacks)) |
+| `0x52` | `KADEMLIA_CALLBACK_REQ` | Kad UDP opcode | A requester asks a source's buddy for a callback; 55 bytes with the crypt fields |
+| `0x99` | `OP_CALLBACK` | Client TCP opcode under `0xC5` | The buddy relays a `0x52` to the served node |
 | `0x01` | `kExtRequesterUdp6` | Element type in the extension block after a `0xA0` | The requester's IPv6 UDP endpoint |
 | `0xB2` | `OP_UDPRESERVEDPROT2` | Client UDP protocol byte | NAT-T frames; the next byte is the frame type ([Datagram envelope](#datagram-envelope)) |
 | `0x00` | `OP_NATT_FRAME_UTP` | Frame type after `0xB2` | uTP datagram |
@@ -73,7 +76,7 @@ with its field.
 | `0xAE` | `ST_IPV6` | `OP_SERVERIDENT` tag | hash16, the server's own IPv6 in 16 network-order bytes. aMule stores it only when it is a global unicast address with no scope, and does not use it yet. The same id is `CT_MOD_IP_V6` in a client hello |
 | `0xA9` | `ST_NATT_PROOF` | `OP_SERVERIDENT` tag | u32 = 1: the server takes a proof `0x9F` |
 | `0x92` | `ST_UDPFLAGS` | `OP_SERVERIDENT` tag | The server's UDP flags, the same word as in its status answer |
-| `0xAA` | `CT_MOD_MISCOPTIONS` | Hello tag | Bit 1 (`0x02`, `MOD_MISCOPT_NAT_TRAVERSAL`) uTP NAT-T, bit 4 (`0x10`, `MOD_MISCOPT_NAT_TRAVERSAL_QUIC`) QUIC NAT-T |
+| `0xAA` | `CT_MOD_MISCOPTIONS` | Hello tag | Bit 1 (`0x02`, `MOD_MISCOPT_NAT_TRAVERSAL`) uTP NAT-T, bit 4 (`0x10`, `MOD_MISCOPT_NAT_TRAVERSAL_QUIC`) QUIC NAT-T, bit 12 (`0x1000`, `MOD_MISCOPT_KADCALLBACK_CRYPT`) a buddy that relays a Kad callback's crypt fields |
 
 aMule names the server flags after what they do. The servers' own sources use other names:
 
@@ -1686,6 +1689,51 @@ says. Before this, a firewalled aMule did not try such a source at all.
   logged under client UDP.
 - **Build.** As the served side: `ENABLE_NAT_TRAVERSAL`, and a node that serves
   no NAT-T transport does not ask.
+
+## Obfuscated Kad buddy callbacks
+
+The classic Kad buddy callback carries the requester's address but not its user hash or crypt
+options, so the target could not open its connection obfuscated, and a peer that requires
+obfuscation could not use it. These fields are optional and appended, so every mix of old and new
+requesters, buddies and targets still makes the classic callback.
+
+```
+Requester -> Buddy   KADEMLIA_CALLBACK_REQ 0x52 (UDP): <BuddyID 16><FileHash 16><TCPPort 2><zero 4><CryptOptions 1><UserHash 16><tail>
+Buddy -> Target      OP_CALLBACK 0x99 (TCP):           <BuddyID 16><FileHash 16><RequesterIP 4><TCPPort 2><CryptOptions 1><UserHash 16><tail>
+Requester -> Buddy   OP_REASKCALLBACKUDP 0x94 (UDP):   <BuddyID 16><zero 16><0xAD 1><UserHash 16><CryptOptions 1><FileHash 16><zero 4><TCPPort 2><tail>
+Buddy -> Target      OP_REASKCALLBACKTCP 0x9A (TCP):   <RequesterIP 4><UDPPort 2><zero 16><0xAD 1><UserHash 16><CryptOptions 1><FileHash 16><zero 4><TCPPort 2><tail>
+```
+
+- **Fields.** The user hash is the raw 16-byte MD4 hash, not in Kad's word order, and the crypt
+  options are the bits `OP_CALLBACKREQUESTED` carries. The 4-byte slot is written as zero and
+  skipped on read: an installed eMuleAI buddy reads it as an IP hint. In the `0xAD` message the file
+  hash is raw too, as in any reask, and the zero slot falls on the bytes eMuleAI's buddy reads as an
+  IP and ignores when zero. The TCP port is little-endian.
+- **Tail.** `<type 1><length 1><value>` elements, at most 256 bytes. No element is defined yet, so we
+  send none, and a target never reads one in place of a fixed field.
+- **Requester.** It always sends the 55-byte `0x52`. When we or the target (by its Kad record's crypt
+  options) require obfuscation, it first sends the `0xAD` reask to the same buddy, so through a buddy
+  that rebuilds the `0x52` without the fields they usually reach the target before the `0x99`. An
+  `OP_FILENOTFOUND` from the target's IPv4 in the next 30 s answers that reask, from a target without
+  the extension, and keeps the source (`KadCallbackCrypt::SentReasks`).
+- **Buddy.** Every hello sets bit 12 of `CT_MOD_MISCOPTIONS` (`MOD_MISCOPT_KADCALLBACK_CRYPT`). From
+  a `0x52` of 55 bytes or more it builds the extended `0x99` and copies the tail unread; a tail over
+  256 bytes is dropped and the fields are kept. A shorter `0x52`, a partial extension too, gives the
+  legacy 38-byte `0x99`. The relay budget counts the real size. A `0xAD` reask goes on as any
+  zero-hash control message does.
+- **Target.** A `0x99` with the fields, or one whose fields a `0xAD` from the same requester (its
+  IPv4 and TCP port as the buddy saw them) brought in the last 10 s, is dialled with that hash and
+  those crypt options, through the same guards as a server callback (`CClientList::AnswerCallback()`):
+  a client known by that hash at that endpoint first, and a known client with another hash is not
+  trusted with the crypt options. Without them it is dialled plain, as before, and again with the
+  hash if a `0xAD` arrives in the next 10 s and the plain dial did not connect. When we require
+  obfuscation, a target waits up to 3 s for the `0xAD`, and with no hash it does not dial; behind a
+  buddy with bit 12 it does not wait, as that buddy would have relayed the fields. A `0xAD` alone
+  dials nothing, and one for a file we neither share nor download is dropped
+  (`KadCallbackCrypt::Pending`).
+- **Control messages.** A `0x9A` with a zero file hash carries a control message: the target reads
+  the opcode after the zero hash (`HandleForwardedControl()`): `0xA0` a [rendezvous](#kad-buddy-rendezvous),
+  `0xAD` these fields. Any other is logged and dropped.
 
 ## Direct NAT-T path (Kad type 6)
 

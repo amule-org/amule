@@ -309,6 +309,13 @@ target_include_directories (KadBuddyCallbackTest PRIVATE
 )
 target_link_libraries (KadBuddyCallbackTest muleunit mulecommon)
 
+# The crypt fields of a Kad buddy callback: codecs, the target's choice and state.
+add_executable (KadCallbackCryptTest KadCallbackCryptTest.cpp)
+add_test (NAME KadCallbackCryptTest COMMAND KadCallbackCryptTest)
+target_include_directories (KadCallbackCryptTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_compile_features (KadCallbackCryptTest PRIVATE cxx_std_17)
+target_link_libraries (KadCallbackCryptTest muleunit mulecommon)
+
 # Byte-order conversion between aMule's and eMule's TAG_BUDDYHASH layouts (#1835).
 add_executable (KadBuddyIdLayoutTest KadBuddyIdLayoutTest.cpp)
 add_test (NAME KadBuddyIdLayoutTest COMMAND KadBuddyIdLayoutTest)

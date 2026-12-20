@@ -632,6 +632,67 @@ CUpDownClient *CClientList::FindClientByIP(const CNetworkAddress &address, uint1
 	return FindClientAtEndpoint(address, port, false);
 }
 
+void CClientList::AnswerCallback(const CNetworkAddress &address,
+	uint16 port,
+	const std::optional<SCallbackCrypt> &crypt,
+	EConnectionOpener opener,
+	bool checkFriend,
+	bool ignoreMaxConnections)
+{
+	const CNetworkAddress key = PeerAddressing::IndexKey(address);
+	// By the reported hash first: NAT neighbours can share an address and port.
+	CUpDownClient *client = nullptr;
+	if (crypt) {
+		for (const CClientRef &ref : GetClientsByHash(crypt->userHash)) {
+			CUpDownClient *known = ref.GetClient();
+			if (known != nullptr && known->GetUserAddress() == key &&
+				known->GetUserPort() == port) {
+				client = known;
+				break;
+			}
+		}
+	}
+	if (!client) {
+		client = FindCallbackClient(address, port);
+		// A NAT neighbour's client, known from its hello: dial anew.
+		if (client != nullptr && crypt && client->GetCreditsHash() != nullptr &&
+			client->HasValidHash() && client->GetUserHash() != crypt->userHash) {
+			client = nullptr;
+		}
+	}
+
+	if (!client) {
+		uint32 ipv4 = 0;
+		if (address.ToIPv4NetworkOrder(ipv4)) {
+			client = new CUpDownClient(
+				port, HybridIDOfIPv4(ipv4), 0, 0, nullptr, false, checkFriend);
+		} else {
+			// The ID of an IPv6 source from a server record.
+			client = new CUpDownClient(port, 1, 0, 0, nullptr, false, checkFriend);
+			client->SetUserAddress(address);
+		}
+		AddClient(client);
+	}
+	if (crypt && client->HasValidHash()) {
+		if (client->GetUserHash() != crypt->userHash) {
+			AddDebugLogLineN(
+				logClient, "A callback names a user hash other than the one we know");
+			// disable crypt support since we dont know which hash is true
+			client->SetCryptLayerRequest(false);
+			client->SetCryptLayerSupport(false);
+			client->SetCryptLayerRequires(false);
+		} else {
+			client->SetConnectOptions(crypt->options, true, false);
+		}
+	} else if (crypt) {
+		client->SetUserHash(crypt->userHash);
+		client->SetConnectOptions(crypt->options, true, false);
+	}
+
+	client->NoteCallbackAnswer(opener);
+	client->TryToConnect(ignoreMaxConnections);
+}
+
 CUpDownClient *CClientList::FindCallbackClientByIP(uint32 clientip, uint16 port)
 {
 	return FindClientAtEndpoint(CNetworkAddress::FromIPv4NetworkOrderOrAbsent(clientip), port, true);

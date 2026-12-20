@@ -61,6 +61,9 @@ TEST(ECClientCapabilities, TagCodeIsExact)
 TEST(ECClientCapabilities, WordSurvivesTheRoundTrip)
 {
 	for (uint32_t bits = 0; bits <= MOD_MISCOPT_KNOWN_MASK; ++bits) {
+		if ((bits & ~MOD_MISCOPT_KNOWN_MASK) != 0) {
+			continue;
+		}
 		CPeerCapabilities caps;
 		caps.SetFromWire(bits);
 

@@ -364,74 +364,6 @@ void CServerSocket::OnReceive(int nErrorCode)
 	m_dwLastTransmission = GetTickCount64();
 }
 
-namespace
-{
-//! The options and user hash that follow the address in a callback request's long form.
-struct SServerCallbackCrypt
-{
-	uint8 options;
-	CMD4Hash userHash;
-};
-
-//! Dials the peer a server callback request names.
-void AnswerServerCallback(
-	const CNetworkAddress &address, uint16 port, const std::optional<SServerCallbackCrypt> &crypt)
-{
-	const CNetworkAddress key = PeerAddressing::IndexKey(address);
-	// By the reported hash first: NAT neighbours can share an address and port.
-	CUpDownClient *client = nullptr;
-	if (crypt) {
-		for (const CClientRef &ref : theApp->clientlist->GetClientsByHash(crypt->userHash)) {
-			CUpDownClient *known = ref.GetClient();
-			if (known != nullptr && known->GetUserAddress() == key &&
-				known->GetUserPort() == port) {
-				client = known;
-				break;
-			}
-		}
-	}
-	if (!client) {
-		client = theApp->clientlist->FindCallbackClient(address, port);
-		// A NAT neighbour's client, known from its hello: dial anew.
-		if (client != nullptr && crypt && client->GetCreditsHash() != nullptr &&
-			client->HasValidHash() && client->GetUserHash() != crypt->userHash) {
-			client = nullptr;
-		}
-	}
-
-	if (!client) {
-		uint32 ipv4 = 0;
-		if (address.ToIPv4NetworkOrder(ipv4)) {
-			client = new CUpDownClient(port, HybridIDOfIPv4(ipv4), 0, 0, nullptr, false, true);
-		} else {
-			// The ID of an IPv6 source from a server record.
-			client = new CUpDownClient(port, 1, 0, 0, nullptr, false, true);
-			client->SetUserAddress(address);
-		}
-		theApp->clientlist->AddClient(client);
-	}
-	if (crypt && client->HasValidHash()) {
-		if (client->GetUserHash() != crypt->userHash) {
-			AddDebugLogLineN(logServer,
-				"Reported Userhash from a server callback request differs with our stored "
-				"hash");
-			// disable crypt support since we dont know which hash is true
-			client->SetCryptLayerRequest(false);
-			client->SetCryptLayerSupport(false);
-			client->SetCryptLayerRequires(false);
-		} else {
-			client->SetConnectOptions(crypt->options, true, false);
-		}
-	} else if (crypt) {
-		client->SetUserHash(crypt->userHash);
-		client->SetConnectOptions(crypt->options, true, false);
-	}
-
-	client->NoteCallbackAnswer(EConnectionOpener::AnswerServerCallback);
-	client->TryToConnect();
-}
-} // namespace
-
 bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcode)
 {
 	try {
@@ -1020,13 +952,18 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 					break;
 				}
 
-				std::optional<SServerCallbackCrypt> crypt;
+				std::optional<SCallbackCrypt> crypt;
 				if (size >= 23) {
 					const uint8 options = data.ReadUInt8();
-					crypt = SServerCallbackCrypt{ options, data.ReadHash() };
+					crypt = SCallbackCrypt{ options, data.ReadHash() };
 				}
-				AnswerServerCallback(
-					CNetworkAddress::FromIPv4NetworkOrderOrAbsent(dwIP), nPort, crypt);
+				theApp->clientlist->AnswerCallback(
+					CNetworkAddress::FromIPv4NetworkOrderOrAbsent(dwIP),
+					nPort,
+					crypt,
+					EConnectionOpener::AnswerServerCallback,
+					true,
+					false);
 			}
 			break;
 		}
@@ -1055,12 +992,17 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 						facts.address.ToWxString() % facts.port);
 				break;
 			}
-			std::optional<SServerCallbackCrypt> crypt;
+			std::optional<SCallbackCrypt> crypt;
 			if (request->cryptOptions && request->userHash) {
-				crypt = SServerCallbackCrypt{ *request->cryptOptions,
+				crypt = SCallbackCrypt{ *request->cryptOptions,
 					CMD4Hash(request->userHash->data()) };
 			}
-			AnswerServerCallback(facts.address, facts.port, crypt);
+			theApp->clientlist->AnswerCallback(facts.address,
+				facts.port,
+				crypt,
+				EConnectionOpener::AnswerServerCallback,
+				true,
+				false);
 			break;
 		}
 #endif

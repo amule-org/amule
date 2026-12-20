@@ -1758,6 +1758,141 @@ void CClientUDPSocket::HandleDirectNatTCallback([[maybe_unused]] uint32 ip,
 #endif
 }
 
+void CClientUDPSocket::HandleForwardedControl(uint32 ip, uint16 udpPort, const uint8_t *body, size_t size)
+{
+	const uint8_t opcode = size > NatRendezvous::kHashSize ? body[NatRendezvous::kHashSize] : 0;
+	switch (opcode) {
+	case NatRendezvous::OP_RENDEZVOUS:
+		HandleForwardedRendezvous(ip, udpPort, body, size);
+		break;
+	case KadCallbackCrypt::OP_KADCALLBACK_CRYPT:
+		HandleKadCallbackCrypt(ip, body, size);
+		break;
+	default:
+		AddDebugLogLineN(logKadBuddy,
+			CFormat("Dropped a control message 0x%02x our buddy forwarded for %s") % opcode %
+				Uint32_16toStringIP_Port(ip, udpPort));
+		break;
+	}
+}
+
+void CClientUDPSocket::HandleKadCallbackCrypt(uint32 ip, const uint8_t *body, size_t size)
+{
+	const std::optional<KadCallbackCrypt::CryptReask> reask =
+		KadCallbackCrypt::ParseCryptReask(body, size);
+	if (!reask) {
+		AddDebugLogLineN(logKadBuddy,
+			"Dropped a malformed 0xAD our buddy forwarded for " + Uint32toStringIP(ip));
+		return;
+	}
+	// The same check as the OP_CALLBACK it serves: a file we share or download.
+	const CMD4Hash fileHash(reask->fileHash.data());
+	if (theApp->sharedfiles->GetFileByID(fileHash) == nullptr &&
+		theApp->downloadqueue->GetFileByID(fileHash) == nullptr) {
+		AddDebugLogLineN(logKadBuddy,
+			"Dropped a 0xAD for a file we do not have, from " +
+				Uint32_16toStringIP_Port(ip, reask->tcpPort));
+		return;
+	}
+	const wxString requester = Uint32_16toStringIP_Port(ip, reask->tcpPort);
+	switch (m_kadCallbackCrypt.NoteReask(ip, reask->tcpPort, reask->fields, ::GetTickCount64())) {
+	case KadCallbackCrypt::EReaskAction::Keep:
+		AddDebugLogLineN(
+			logKadBuddy, "0xAD from " + requester + ": its crypt fields wait for its callback");
+		break;
+	case KadCallbackCrypt::EReaskAction::DialWaiting:
+		AddDebugLogLineN(
+			logKadBuddy, "0xAD from " + requester + ": dialling the callback that waited for it");
+		DialKadCallbackRequester(ip, reask->tcpPort, reask->fields);
+		break;
+	case KadCallbackCrypt::EReaskAction::DialAgain: {
+		const CUpDownClient *answered = theApp->clientlist->FindCallbackClient(
+			CNetworkAddress::FromIPv4NetworkOrderOrAbsent(ip), reask->tcpPort);
+		if (answered != nullptr && answered->IsConnected()) {
+			break;
+		}
+		AddDebugLogLineN(logKadBuddy,
+			"0xAD from " + requester + ": dialling its callback again, with its hash");
+		DialKadCallbackRequester(ip, reask->tcpPort, reask->fields);
+		break;
+	}
+	}
+}
+
+void CClientUDPSocket::AnswerKadCallback(
+	uint32 ip, uint16 tcpPort, const uint8_t *body, size_t size, bool buddyRelays)
+{
+	const uint64 now = ::GetTickCount64();
+	std::optional<KadCallbackCrypt::CryptFields> fields =
+		KadCallbackCrypt::ParseCallbackCrypt(body, size);
+	if (!fields) {
+		fields = m_kadCallbackCrypt.TakeFields(ip, tcpPort, now);
+	}
+	KadCallbackCrypt::CallbackDialFacts facts;
+	facts.haveFields = fields.has_value();
+	facts.weRequire = thePrefs::IsClientCryptLayerRequired();
+	facts.buddyRelays = buddyRelays;
+	const wxString requester = Uint32_16toStringIP_Port(ip, tcpPort);
+	switch (KadCallbackCrypt::DecideCallbackDial(facts)) {
+	case KadCallbackCrypt::ECallbackDial::WithHash:
+		DialKadCallbackRequester(ip, tcpPort, *fields);
+		break;
+	case KadCallbackCrypt::ECallbackDial::Plain:
+		m_kadCallbackCrypt.NotePlainAnswer(ip, tcpPort, now);
+		theApp->clientlist->AnswerCallback(CNetworkAddress::FromIPv4NetworkOrderOrAbsent(ip),
+			tcpPort,
+			std::nullopt,
+			EConnectionOpener::AnswerKadCallback,
+			false,
+			true);
+		break;
+	case KadCallbackCrypt::ECallbackDial::WaitForReask:
+		AddDebugLogLineN(logKadBuddy,
+			"Kad callback for " + requester +
+				" names no hash and we require obfuscation: waiting for its 0xAD");
+		m_kadCallbackCrypt.Wait(ip, tcpPort, now);
+		break;
+	case KadCallbackCrypt::ECallbackDial::None:
+		AddDebugLogLineN(logKadBuddy,
+			"No dial for the Kad callback for " + requester +
+				": it names no hash and we require obfuscation");
+		break;
+	}
+}
+
+void CClientUDPSocket::DialKadCallbackRequester(
+	uint32 ip, uint16 tcpPort, const KadCallbackCrypt::CryptFields &fields)
+{
+	theApp->clientlist->AnswerCallback(CNetworkAddress::FromIPv4NetworkOrderOrAbsent(ip),
+		tcpPort,
+		SCallbackCrypt{ fields.cryptOptions, CMD4Hash(fields.userHash.data()) },
+		EConnectionOpener::AnswerKadCallback,
+		false,
+		true);
+}
+
+void CClientUDPSocket::SendKadCallbackCrypt(
+	const uint8_t *buddyID, uint32 buddyIP, uint16 buddyPort, const CMD4Hash &fileHash, uint32 targetIP)
+{
+	KadCallbackCrypt::Hash buddy;
+	std::copy_n(buddyID, buddy.size(), buddy.begin());
+	KadCallbackCrypt::Hash file;
+	std::copy_n(fileHash.GetHash(), file.size(), file.begin());
+	KadCallbackCrypt::CryptFields fields;
+	fields.cryptOptions = Kademlia::CPrefs::GetMyConnectOptions(true, false);
+	fields.userHash = OwnUserHash();
+	const std::vector<uint8_t> body =
+		KadCallbackCrypt::BuildCryptReask(buddy, fields, file, thePrefs::GetPort());
+	CMemFile data(body.data(), body.size());
+	CPacket *packet = new CPacket(data, OP_EMULEPROT, OP_REASKCALLBACKUDP);
+	AddDebugLogLineN(logClientUDP,
+		"Client UDP socket: send OP_REASKCALLBACKUDP carrying 0xAD to " +
+			Uint32_16toStringIP_Port(buddyIP, buddyPort));
+	theStats::AddUpOverheadFileRequest(packet->GetPacketSize());
+	SendPacket(packet, buddyIP, buddyPort, false, nullptr, true, 0);
+	m_kadCallbackCryptSent.Note(targetIP, ::GetTickCount64());
+}
+
 void CClientUDPSocket::HandleForwardedRendezvous(uint32 ip, uint16 udpPort, const uint8_t *body, size_t size)
 {
 	Kademlia::CBuddyStats::Own::Rendezvous &counts = theApp->clientlist->GetBuddyStats().own.rendezvous;
@@ -3229,6 +3364,15 @@ void CClientUDPSocket::ProcessReaskPacket(
 					": the NAT-T rendezvous check is IPv4 only");
 		}
 #endif
+		// A target without the Kad callback extension read our 0xAD as a reask for a zero file
+		// hash. The source is not dead.
+		if (source.IsIPv4() && m_kadCallbackCryptSent.TakeNotFound(
+					       source.ToIPv4NetworkOrderOrZero(), ::GetTickCount64())) {
+			AddDebugLogLineN(logClientUDP,
+				"Client UDP socket: OP_FILENOTFOUND from " + PeerAddressText(source) +
+					" answers our 0xAD; the source stays");
+			break;
+		}
 		if (sender == nullptr) {
 			sender = theApp->downloadqueue->GetDownloadClientByIP_UDP(source, port, true);
 		}

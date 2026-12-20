@@ -39,18 +39,29 @@
 #include "TrackedClientRecord.h"
 #include "kademlia/kademlia/FirewallCheckRequests.h"
 
+#include "MD4Hash.h" // Needed for SCallbackCrypt
+
 #include <deque>
+#include <optional>
 #include <set>
 
 class CUpDownClient;
 class CClientTCPSocket;
-class CMD4Hash;
+enum class EConnectionOpener : std::uint8_t;
 namespace Kademlia
 {
 class CContact;
 class CKadUDPKey;
 class CUInt128;
 } // namespace Kademlia
+
+//! The crypt options and user hash a callback names for its requester: a server callback request in
+//! its long form, or the crypt fields of a Kad buddy callback.
+struct SCallbackCrypt
+{
+	uint8 options;
+	CMD4Hash userHash;
+};
 
 enum buddyState
 {
@@ -162,6 +173,17 @@ public:
 	{
 		return FindClientAtEndpoint(address, port, true);
 	}
+	/**
+	 * Dials the requester a server or Kad buddy callback names. A client known by @a crypt's hash at
+	 * that endpoint is used first, as NAT neighbours can share an address and port; a known client
+	 * with another hash is not trusted with the crypt options.
+	 */
+	void AnswerCallback(const CNetworkAddress &address,
+		uint16 port,
+		const std::optional<SCallbackCrypt> &crypt,
+		EConnectionOpener opener,
+		bool checkFriend,
+		bool ignoreMaxConnections);
 
 	/**
 	 * Finds a client with the specified ip, returning the first if several share it.

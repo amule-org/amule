@@ -27,6 +27,7 @@
 
 #include <array>
 #include <algorithm>
+#include <vector>
 
 using namespace muleunit;
 using namespace Kademlia;
@@ -140,4 +141,72 @@ TEST(KadBuddyCallback, DestinationInTheOtherLayoutRelaysTheStoredID)
 	callback.Seek(0, wxFromStart);
 	callback.Read(relayedID.data(), relayedID.size());
 	ASSERT_TRUE(std::equal(relayedID.begin(), relayedID.end(), requestBytes));
+}
+
+namespace
+{
+// The legacy request, then eMuleAI's hint slot, our crypt options and user hash, and a tail.
+std::vector<uint8_t> ExtendedRequest(const std::vector<uint8_t> &hintSlot, size_t tailSize)
+{
+	std::vector<uint8_t> bytes(requestBytes, requestBytes + sizeof(requestBytes));
+	bytes.insert(bytes.end(), hintSlot.begin(), hintSlot.end());
+	bytes.push_back(0x07);
+	for (uint8_t i = 0; i < 16; ++i) {
+		bytes.push_back(static_cast<uint8_t>(0xA0 + i));
+	}
+	for (size_t i = 0; i < tailSize; ++i) {
+		bytes.push_back(static_cast<uint8_t>(i));
+	}
+	return bytes;
+}
+
+std::vector<uint8_t> Relay(const std::vector<uint8_t> &request)
+{
+	CMemFile in(request.data(), request.size());
+	CMemFile out;
+	if (!BuildBuddyCallback(in, CUInt128(buddyID), 0x04030201, out)) {
+		return {};
+	}
+	std::vector<uint8_t> bytes(static_cast<size_t>(out.GetLength()));
+	out.Seek(0, wxFromStart);
+	out.Read(bytes.data(), bytes.size());
+	return bytes;
+}
+} // namespace
+
+TEST(KadBuddyCallback, AnExtendedRequestGivesTheCryptFieldsAndTheTail)
+{
+	const std::vector<uint8_t> callback = Relay(ExtendedRequest({ 0, 0, 0, 0 }, 3));
+	ASSERT_EQUALS((size_t)(38 + 17 + 3), callback.size());
+	ASSERT_EQUALS(0x07, (int)callback[38]);
+	for (size_t i = 0; i < 16; ++i) {
+		ASSERT_EQUALS((int)(0xA0 + i), (int)callback[39 + i]);
+	}
+	ASSERT_EQUALS(0, (int)callback[55]);
+	ASSERT_EQUALS(2, (int)callback[57]);
+}
+
+TEST(KadBuddyCallback, TheHintSlotIsNeverRelayed)
+{
+	// An eMuleAI requester's hint, or any value: the callback has no room for it.
+	const std::vector<uint8_t> callback = Relay(ExtendedRequest({ 9, 8, 7, 6 }, 0));
+	ASSERT_EQUALS((size_t)55, callback.size());
+	ASSERT_EQUALS(0x07, (int)callback[38]);
+}
+
+TEST(KadBuddyCallback, APartialExtensionGivesTheLegacyCallback)
+{
+	std::vector<uint8_t> request = ExtendedRequest({ 0, 0, 0, 0 }, 0);
+	request.resize(request.size() - 1);
+	ASSERT_EQUALS((size_t)38, Relay(request).size());
+	request.resize(34 + 4);
+	ASSERT_EQUALS((size_t)38, Relay(request).size());
+}
+
+TEST(KadBuddyCallback, ATailOverTheCapIsDroppedAndTheFieldsKept)
+{
+	ASSERT_EQUALS((size_t)(55 + 256), Relay(ExtendedRequest({ 0, 0, 0, 0 }, 256)).size());
+	const std::vector<uint8_t> callback = Relay(ExtendedRequest({ 0, 0, 0, 0 }, 257));
+	ASSERT_EQUALS((size_t)55, callback.size());
+	ASSERT_EQUALS(0x07, (int)callback[38]);
 }
