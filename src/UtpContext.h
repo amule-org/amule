@@ -25,6 +25,8 @@
 #ifndef UTP_CONTEXT_H
 #define UTP_CONTEXT_H
 
+#include "NetworkAddress.h"
+#include "PeerAddressing.h"
 #include "ReservedProtocolFrames.h"
 #include "UtpDialPolicy.h"
 
@@ -35,7 +37,9 @@
 #include <optional>
 #include <utility>
 
-// IPv4 uses aMule's low-byte-first integer representation; ports are host order.
+// Ports are host order. A datagram carries the peer as a CNetworkAddress, either family; the
+// remaining uint32 seams (ProcessDatagram, HasRegisteredPeer, ApplyAnnouncedKey, SendUtpKeyFrame)
+// take an IPv4 address in network order (aMule's low-byte-first integer).
 class IUtpDatagramSink
 {
 public:
@@ -49,7 +53,7 @@ public:
 	 */
 	virtual void SendUtpDatagram(const uint8_t *payload,
 		size_t length,
-		uint32_t ip,
+		const CNetworkAddress &peer,
 		uint16_t port,
 		bool encrypt,
 		const uint8_t *userHash) = 0;
@@ -115,11 +119,12 @@ public:
 	// Polling transport state is possible, but attaching it to a client awaits
 	// explicit connection-completion plumbing (never a writability event).
 	// Default refusal keeps contexts without outbound support fail-closed.
-	virtual bool Dial(uint32_t, uint16_t, bool, const uint8_t *, std::unique_ptr<IStreamTransport> &)
+	virtual bool Dial(
+		PeerAddressing::PeerIp, uint16_t, bool, const uint8_t *, std::unique_ptr<IStreamTransport> &)
 	{
 		return false;
 	}
-	virtual bool Dial(uint32_t ip,
+	virtual bool Dial(PeerAddressing::PeerIp ip,
 		uint16_t port,
 		bool encrypt,
 		const uint8_t *userHash,
@@ -203,10 +208,11 @@ public:
 	 * SYN-ACK, so a refusal sends nothing back to a source that may be forged. @a halfOpen counts the
 	 * inbound streams still waiting for their peer's first data.
 	 */
-	virtual bool AdmitsSyn(uint32_t, uint16_t, std::size_t) { return true; }
+	virtual bool AdmitsSyn(PeerAddressing::PeerIp, uint16_t, std::size_t) { return true; }
 
 	//! Selects the simultaneous-open disposition before a transport is transferred.
-	virtual SUtpIncomingSynDecision DecideIncomingSyn(uint32_t, uint16_t, const SUtpSynCandidateInfo &)
+	virtual SUtpIncomingSynDecision DecideIncomingSyn(
+		PeerAddressing::PeerIp, uint16_t, const SUtpSynCandidateInfo &)
 	{
 		return {};
 	}
@@ -218,9 +224,9 @@ public:
 	 * and that closes the socket the adapter then closes again.
 	 */
 	virtual bool AcceptStream(
-		std::unique_ptr<IStreamTransport> &transport, uint32_t ip, uint16_t port) = 0;
+		std::unique_ptr<IStreamTransport> &transport, PeerAddressing::PeerIp ip, uint16_t port) = 0;
 	virtual bool AcceptStream(std::unique_ptr<IStreamTransport> &transport,
-		uint32_t ip,
+		PeerAddressing::PeerIp ip,
 		uint16_t port,
 		const SUtpIncomingSynDecision &)
 	{
@@ -266,13 +272,15 @@ public:
 	virtual void IssueDeferredAcks() = 0;
 	virtual void CheckTimeouts() = 0;
 
-	// IPv4/host-order port; crypt parameters are installed before the SYN.
+	// Host-order port; crypt parameters are installed before the SYN. A native IPv6 peer may be
+	// carried this far, but the library boundary refuses it: nothing new is dialled.
 	// Caller must retain the library until the returned transport is destroyed.
-	virtual bool Dial(uint32_t, uint16_t, bool, const uint8_t *, std::unique_ptr<IStreamTransport> &)
+	virtual bool Dial(
+		PeerAddressing::PeerIp, uint16_t, bool, const uint8_t *, std::unique_ptr<IStreamTransport> &)
 	{
 		return false;
 	}
-	virtual bool Dial(uint32_t ip,
+	virtual bool Dial(PeerAddressing::PeerIp ip,
 		uint16_t port,
 		bool encrypt,
 		const uint8_t *userHash,
@@ -403,7 +411,7 @@ public:
 		}
 	}
 
-	bool Dial(uint32_t ip,
+	bool Dial(PeerAddressing::PeerIp ip,
 		uint16_t port,
 		bool encrypt,
 		const uint8_t *userHash,
@@ -411,7 +419,7 @@ public:
 	{
 		return Dial(ip, port, encrypt, userHash, SUtpDialOptions{}, transport);
 	}
-	bool Dial(uint32_t ip,
+	bool Dial(PeerAddressing::PeerIp ip,
 		uint16_t port,
 		bool encrypt,
 		const uint8_t *userHash,

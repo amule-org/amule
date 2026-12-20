@@ -25,18 +25,21 @@
 #ifndef UTPSTREAMACCEPTOR_H
 #define UTPSTREAMACCEPTOR_H
 
+#include "PeerAddressing.h" // Needed for PeerIp, the SYN's endpoint key
 #include "UtpContext.h"
 
 //! Takes inbound uTP streams by CListenSocket::AdmitInbound(), as TCP and QUIC are taken.
 class CUtpStreamAcceptor : public IUtpStreamAcceptor
 {
 public:
-	bool AdmitsSyn(uint32_t ip, uint16_t port, std::size_t halfOpen) override;
+	bool AdmitsSyn(PeerAddressing::PeerIp ip, uint16_t port, std::size_t halfOpen) override;
 	SUtpIncomingSynDecision DecideIncomingSyn(
-		uint32_t ip, uint16_t port, const SUtpSynCandidateInfo &candidate) override;
-	bool AcceptStream(std::unique_ptr<IStreamTransport> &transport, uint32_t ip, uint16_t port) override;
+		PeerAddressing::PeerIp ip, uint16_t port, const SUtpSynCandidateInfo &candidate) override;
 	bool AcceptStream(std::unique_ptr<IStreamTransport> &transport,
-		uint32_t ip,
+		PeerAddressing::PeerIp ip,
+		uint16_t port) override;
+	bool AcceptStream(std::unique_ptr<IStreamTransport> &transport,
+		PeerAddressing::PeerIp ip,
 		uint16_t port,
 		const SUtpIncomingSynDecision &decision) override;
 };

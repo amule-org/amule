@@ -228,7 +228,7 @@ bool CClientUDPSocket::AdmitsNatTDial(const CNetworkAddress &address, uint16_t p
 		facts.quicExpectsPeer = m_keyFrames.IsExpectedPeer(peer, port, now);
 #endif
 	} else {
-		facts.ipv4Rendezvous = m_natTDialPeers.Admits(peer.ToIPv4NetworkOrderOrZero(), now);
+		facts.ipv4Rendezvous = m_natTDialPeers.Admits(peer, now);
 		facts.callbackWindow = now < m_natCallbackDialUntil;
 		facts.inviteWindow = now < m_directNatTInvitedUntil;
 	}
@@ -846,7 +846,7 @@ void CClientUDPSocket::TickUtp()
 
 void CClientUDPSocket::SendUtpDatagram(const uint8_t *payload,
 	size_t length,
-	uint32_t ip,
+	const CNetworkAddress &peer,
 	uint16_t port,
 	bool encrypt,
 	const uint8_t *userHash)
@@ -864,6 +864,16 @@ void CClientUDPSocket::SendUtpDatagram(const uint8_t *payload,
 	// datagram on that client's hash so the real recipient could not decrypt.
 	//
 	// Not counted as overhead: the client socket counts the stream bytes, as for TCP.
+	//
+	// The libutp boundary carries IPv4 only and the adapter refuses a native IPv6 at its
+	// dial seam. Guard here as well: narrowing a native IPv6 gives zero, which
+	// CMuleUDPSocket::QueuePacket() drops as a zero destination, yet HoldPunches would
+	// still run for (0, port). Return before both. An IPv4-mapped IPv6 is an IPv4 peer
+	// that narrows to its address, so it passes, and an IPv4 zero is unchanged.
+	if (!peer.Unmapped().IsIPv4()) {
+		return;
+	}
+	const uint32_t ip = peer.ToIPv4NetworkOrderOrZero();
 	QueueUtpDatagram<CPacket>(*this, payload, length, ip, port, encrypt, userHash);
 #ifdef ENABLE_NAT_TRAVERSAL
 	// Each datagram holds the punch steps there, a SYN retransmit 3 s on as well.

@@ -78,12 +78,12 @@ class CServerSink : public IUtpDatagramSink
 public:
 	void SendUtpDatagram(const uint8_t *payload,
 		size_t length,
-		uint32_t ip,
+		const CNetworkAddress &peer,
 		uint16_t port,
 		bool encrypt,
 		const uint8_t *userHash) override
 	{
-		lastIp = ip;
+		lastIp = peer.ToIPv4NetworkOrderOrZero();
 		lastPort = port;
 		lastEncrypt = encrypt;
 		lastPayload.assign(payload, payload + length);
@@ -128,7 +128,7 @@ public:
 class CFakeAcceptor : public IUtpStreamAcceptor
 {
 public:
-	bool AdmitsSyn(uint32_t, uint16_t, std::size_t halfOpen) override
+	bool AdmitsSyn(PeerAddressing::PeerIp, uint16_t, std::size_t halfOpen) override
 	{
 		++synChecks;
 		lastHalfOpen = halfOpen;
@@ -136,7 +136,7 @@ public:
 	}
 
 	SUtpIncomingSynDecision DecideIncomingSyn(
-		uint32_t, uint16_t, const SUtpSynCandidateInfo &candidate) override
+		PeerAddressing::PeerIp, uint16_t, const SUtpSynCandidateInfo &candidate) override
 	{
 		++synDecisions;
 		lastCandidate = candidate;
@@ -149,7 +149,7 @@ public:
 	}
 
 	bool AcceptStream(std::unique_ptr<IStreamTransport> &transport,
-		uint32_t ip,
+		PeerAddressing::PeerIp ip,
 		uint16_t port,
 		const SUtpIncomingSynDecision &decision) override
 	{
@@ -157,10 +157,12 @@ public:
 		return AcceptStream(transport, ip, port);
 	}
 
-	bool AcceptStream(std::unique_ptr<IStreamTransport> &transport, uint32_t ip, uint16_t port) override
+	bool AcceptStream(std::unique_ptr<IStreamTransport> &transport,
+		PeerAddressing::PeerIp ip,
+		uint16_t port) override
 	{
 		++offers;
-		lastIp = ip;
+		lastIp = ip.IPv4NetworkOrderOrZero();
 		lastPort = port;
 		if (!admit) {
 			return false;
@@ -589,7 +591,8 @@ TEST(UtpLibraryAdapter, LoopbackSinkDropsPacketsAddressedToOldPeerPort)
 	CServerSink sink;
 	sink.dropOldPort = true;
 	const uint8_t payload = 0x5A;
-	sink.SendUtpDatagram(&payload, 1, kPeerIp, kPeerPort, false, nullptr);
+	sink.SendUtpDatagram(
+		&payload, 1, CNetworkAddress::FromIPv4NetworkOrder(kPeerIp), kPeerPort, false, nullptr);
 	ASSERT_EQUALS(1, (int)sink.droppedOldPortDatagrams);
 	ASSERT_TRUE(loop.toClient.empty());
 	Teardown(loop);
@@ -626,6 +629,30 @@ TEST(UtpLibraryAdapter, OutboundEncryptedSynRetainsItsSocketCryptParameters)
 	for (unsigned i = 0; i < sink.lastUserHash.size(); ++i) {
 		ASSERT_EQUALS((int)userHash[i], (int)sink.lastUserHash[i]);
 	}
+	Teardown(loop);
+}
+
+TEST(UtpLibraryAdapter, ADialToANativeIPv6PeerIsRefusedWithoutASocketOrAKeyFrame)
+{
+	SLoopback loop;
+	g_loop = &loop;
+	CServerSink sink;
+	loop.server = CreateUtpLibrary();
+	ASSERT_TRUE(loop.server->Create(sink));
+	// 2001:4860::1
+	const uint8_t bytes[16] = { 0x20, 0x01, 0x48, 0x60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 };
+	const PeerAddressing::PeerIp native(CNetworkAddress::FromIPv6Bytes(bytes));
+	const uint8_t userHash[16] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
+
+	std::unique_ptr<IStreamTransport> plain;
+	ASSERT_FALSE(loop.server->Dial(native, kPeerPort, false, nullptr, plain));
+	ASSERT_TRUE(plain == nullptr);
+	std::unique_ptr<IStreamTransport> encrypted;
+	ASSERT_FALSE(loop.server->Dial(native, kPeerPort, true, userHash, encrypted));
+	ASSERT_TRUE(encrypted == nullptr);
+	ASSERT_EQUALS(0, sink.datagrams);
+	ASSERT_TRUE(sink.events.empty());
+	ASSERT_EQUALS((int)0, (int)sink.keyFramePort);
 	Teardown(loop);
 }
 
