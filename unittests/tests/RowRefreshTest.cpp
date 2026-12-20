@@ -45,6 +45,7 @@ public:
 	}
 	std::vector<int> values = std::vector<int>(513);
 	bool live = false;
+	bool pointerHeld = false;
 	using CMuleDataViewCtrl::ApplySorting;
 	unsigned refreshes = 0;
 	void Refresh(bool erase = true, const wxRect *rect = nullptr) override
@@ -55,6 +56,7 @@ public:
 
 protected:
 	bool IsLiveSortColumn() const override { return live; }
+	bool IsPointerHeld() const override { return pointerHeld; }
 	wxString GetItemColumnText(wxUIntPtr data, unsigned) const override
 	{
 		return wxString::Format("%d", values[data]);
@@ -223,6 +225,36 @@ void RunTests()
 		wxTheApp->ProcessPendingEvents();
 		wxTheApp->Yield(true);
 		Check(list->ItemAt(0) == 3, "Live sort did not recover after showing the view");
+		list->live = false;
+	}
+
+	// Holding the mouse defers the reorder; the retry timer runs it after the release.
+	{
+		LiveSortScope preference;
+		list->live = true;
+		list->pointerHeld = true;
+		list->values[3] = 99;
+		list->RefreshItemData(3);
+		wxTheApp->ProcessPendingEvents();
+		wxTheApp->Yield(true);
+		Check(list->ItemAt(0) == 3, "Live sort reordered under a held pointer");
+		// Releasing it lets the retry timer finish the deferred sort.
+		list->pointerHeld = false;
+		for (int attempt = 0; attempt < 100 && list->ItemAt(0) == 3; ++attempt) {
+			wxMilliSleep(10);
+			wxTheApp->ProcessPendingEvents();
+			wxTheApp->Yield(true);
+		}
+		Check(list->ItemAt(0) != 3, "Deferred live sort never ran after release");
+		// Put the fixture back: the startup-batch case below starts from row 3 first.
+		list->values[3] = 1;
+		list->RefreshItemData(3);
+		for (int attempt = 0; attempt < 100 && list->ItemAt(0) != 3; ++attempt) {
+			wxMilliSleep(10);
+			wxTheApp->ProcessPendingEvents();
+			wxTheApp->Yield(true);
+		}
+		Check(list->ItemAt(0) == 3, "Fixture was not restored after the deferral case");
 		list->live = false;
 	}
 
