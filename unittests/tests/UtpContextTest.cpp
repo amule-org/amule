@@ -68,7 +68,7 @@ public:
 		return s.createSucceeds;
 	}
 	void SetAcceptor(IUtpStreamAcceptor *acceptor) override { s.acceptor = acceptor; }
-	bool HasRegisteredPeer(uint32_t ip, uint16_t port) const override
+	bool HasRegisteredPeer(PeerAddressing::PeerIp ip, uint16_t port) const override
 	{
 		return s.registered.Has(ip, port);
 	}
@@ -78,11 +78,12 @@ public:
 		s.payload.clear();
 		s.sink = nullptr;
 	}
-	bool ProcessDatagram(const uint8_t *data, size_t len, uint32_t ip, uint16_t port) override
+	bool ProcessDatagram(
+		const uint8_t *data, size_t len, PeerAddressing::PeerIp ip, uint16_t port) override
 	{
 		++s.receives;
 		s.payload.assign(data, data + len);
-		s.ip = ip;
+		s.ip = ip.IPv4NetworkOrderOrZero();
 		s.port = port;
 		return s.claimed;
 	}
@@ -455,6 +456,30 @@ TEST(UtpContext, TheRegistryKeysOnAddressAndPortTogether)
 	ASSERT_FALSE(registry.Has(0x0100007F, 4673));
 	ASSERT_FALSE(registry.Has(0x0200007F, 4672));
 	ASSERT_TRUE(registry.Has(0x0100007F, 4672));
+}
+
+TEST(UtpContext, TheRegistryKeysAnIPv4MappedIPv6LikeItsIPv4AndANativeIPv6Apart)
+{
+	const PeerAddressing::PeerIp v4{ 0x0100007F };
+	const PeerAddressing::PeerIp mapped{ CNetworkAddress::IPv6FromOctets(
+		{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 127, 0, 0, 1 }) };
+	const PeerAddressing::PeerIp native{ CNetworkAddress::IPv6FromOctets(
+		{ 0x20, 0x01, 0x48, 0x60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 }) };
+	CUtpPeerRegistry registry;
+	registry.Add(v4, 4672);
+	ASSERT_TRUE(registry.Has(mapped, 4672));
+	ASSERT_FALSE(registry.Has(native, 4672));
+	ASSERT_EQUALS(1u, (unsigned)registry.Size());
+
+	// The mapped form counts against the same entry, and a native one is a second entry.
+	registry.Add(mapped, 4672);
+	registry.Add(native, 4672);
+	ASSERT_EQUALS(2u, (unsigned)registry.Size());
+	registry.Remove(v4, 4672);
+	ASSERT_TRUE(registry.Has(mapped, 4672));
+	registry.Remove(mapped, 4672);
+	ASSERT_FALSE(registry.Has(v4, 4672));
+	ASSERT_TRUE(registry.Has(native, 4672));
 }
 
 TEST(UtpContext, ForgettingAnUnknownPeerIsHarmless)

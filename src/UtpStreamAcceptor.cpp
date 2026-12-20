@@ -55,7 +55,7 @@ SUtpIncomingSynDecision CUtpStreamAcceptor::DecideIncomingSyn(
 		return {};
 	}
 	if (candidate.status != EUtpSynCandidateStatus::Unique || candidate.clientToken == 0 ||
-		candidate.ip == 0 || candidate.port == 0 || !theApp->clientlist) {
+		!candidate.ip.IsUsable() || candidate.port == 0 || !theApp->clientlist) {
 		return { EUtpIncomingSynDisposition::RejectKeepOutgoing, 0 };
 	}
 

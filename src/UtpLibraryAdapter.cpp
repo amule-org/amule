@@ -47,7 +47,7 @@ namespace
 class CUtpLibraryAdapter final : public IUtpLibrary, public IUtpSocketOperations
 {
 public:
-	using Endpoint = std::pair<uint32_t, uint16_t>;
+	using Endpoint = std::pair<PeerAddressing::PeerIp, uint16_t>;
 
 	~CUtpLibraryAdapter() override { Destroy(); }
 
@@ -145,7 +145,6 @@ public:
 		if (!peer.IsIPv4()) {
 			return false;
 		}
-		const std::uint32_t ip4 = peer.ToIPv4NetworkOrderOrZero();
 		auto *socket = utp_create_socket(m_context);
 		if (socket == nullptr) {
 			return false;
@@ -157,19 +156,19 @@ public:
 		pending->SetCryptParameters(encrypt, userHash);
 		// Register before the SYN, so its reply passes the ingress gate and the
 		// socket-to-endpoint record removes it on every close path.
-		Register(socket, ip4, port);
+		Register(socket, ip, port);
 		// Ahead of the SYN, which utp_connect() sends at once: the peer learns from it how to
 		// obfuscate its SYN-ACK. A plain dial announces nothing, as that would publish our hash.
 		if (encrypt) {
-			m_sink->SendUtpKeyFrame(ip4, port, userHash);
+			m_sink->SendUtpKeyFrame(ip, port, userHash);
 		}
-		const sockaddr_in address = MakeAddress(ip4, port);
+		const sockaddr_in address = MakeAddress(ip, port);
 		if (utp_connect(socket, reinterpret_cast<const sockaddr *>(&address), sizeof(address)) != 0 ||
 			!pending->IsOk()) {
 			return false;
 		}
 		AddRemapCandidate(socket,
-			ip4,
+			ip,
 			port,
 			options.nowMs,
 			options.allowInitialPortRemap,
@@ -181,14 +180,18 @@ public:
 
 	void SetAcceptor(IUtpStreamAcceptor *acceptor) override { m_acceptor = acceptor; }
 
-	bool HasRegisteredPeer(uint32_t ip, uint16_t port) const override { return m_peers.Has(ip, port); }
-	bool HasExpectedPortRemapPeer(uint32_t ip, uint16_t port, std::uint64_t nowMs) const override
+	bool HasRegisteredPeer(PeerAddressing::PeerIp ip, uint16_t port) const override
+	{
+		return m_peers.Has(ip, port);
+	}
+	bool HasExpectedPortRemapPeer(
+		PeerAddressing::PeerIp ip, uint16_t port, std::uint64_t nowMs) const override
 	{
 		return FindUniqueUtpPortRemapCandidate(m_remapCandidates, ip, port, nowMs).has_value();
 	}
 	//! Answers the ingress gate before libutp sees the frame, so it stays read-only: the attempt
 	//! itself, and its budget, belong to ProcessDatagram().
-	bool HasRepointCandidate(uint32_t ip, uint16_t port) const override
+	bool HasRepointCandidate(PeerAddressing::PeerIp ip, uint16_t port) const override
 	{
 		if (m_socketsAtEndpoint.count({ ip, port }) != 0) {
 			return false;
@@ -226,13 +229,14 @@ public:
 		m_acceptor = nullptr;
 		m_sink = nullptr;
 	}
-	bool ProcessDatagram(const uint8_t *payload, size_t length, uint32_t ip, uint16_t port) override
+	bool ProcessDatagram(
+		const uint8_t *payload, size_t length, PeerAddressing::PeerIp ip, uint16_t port) override
 	{
 		return ProcessDatagram(payload, length, ip, port, 0);
 	}
 	bool ProcessDatagram(const uint8_t *payload,
 		size_t length,
-		uint32_t ip,
+		PeerAddressing::PeerIp ip,
 		uint16_t port,
 		std::uint64_t nowMs) override
 	{
@@ -240,7 +244,7 @@ public:
 	}
 	bool ProcessDatagram(const uint8_t *payload,
 		size_t length,
-		uint32_t ip,
+		PeerAddressing::PeerIp ip,
 		uint16_t port,
 		std::uint64_t nowMs,
 		bool obfuscated) override
@@ -249,13 +253,19 @@ public:
 	}
 	bool ProcessDatagram(const uint8_t *payload,
 		size_t length,
-		uint32_t ip,
+		PeerAddressing::PeerIp ip,
 		uint16_t port,
 		std::uint64_t nowMs,
 		bool obfuscated,
 		const uint8_t *preHelloKey) override
 	{
 		if (length > kMaxUtpFrameBytes) {
+			return false;
+		}
+		// The libutp boundary carries IPv4 only (T3 lifts this): a native IPv6 source is refused
+		// before the adapter touches any state, as Dial() and SendTo() refuse it, so the narrowing
+		// MakeAddress() does below never meets a live IPv6.
+		if (IsNativeIPv6(ip)) {
 			return false;
 		}
 		m_nowMs = nowMs;
@@ -318,7 +328,7 @@ public:
 		// candidate, or none at all; a SYN and a reset are refused by the decision itself. A frame
 		// the handshake branch has already refused is never offered to a stream as well.
 		utp_socket *repointedSocket = nullptr;
-		Endpoint repointedFrom{ 0, 0 };
+		Endpoint repointedFrom{ PeerAddressing::PeerIp(), 0 };
 		std::optional<std::pair<Endpoint, Endpoint>> repointedPrevious;
 		if (!unproven && !fromRegisteredEndpoint && translation == m_remapInputs.end() &&
 			remappedSocket == nullptr) {
@@ -384,12 +394,18 @@ public:
 				}
 				UpdatePeerEndpoint(repointedSocket, ip, port);
 				// Formatted here rather than through NetworkFunctions.h, whose Types.h
-				// typedefs clash with libutp's own in this translation unit.
+				// typedefs clash with libutp's own in this translation unit. The refusal at
+				// the top of this call keeps a native IPv6 from here, so the 32-bit value is
+				// the address. Inside the macro's arguments, not a local, so a build that
+				// compiles the log out leaves nothing behind for the analyzer to flag.
 				AddDebugLogLineN(logClient,
 					CFormat("uTP: moved the stream to %u.%u.%u.%u from port %u to port "
 						"%u") %
-						(uint8)ip % (uint8)(ip >> 8) % (uint8)(ip >> 16) %
-						(uint8)(ip >> 24) % repointedFrom.second % port);
+						(uint8)ip.IPv4NetworkOrderOrZero() %
+						(uint8)(ip.IPv4NetworkOrderOrZero() >> 8) %
+						(uint8)(ip.IPv4NetworkOrderOrZero() >> 16) %
+						(uint8)(ip.IPv4NetworkOrderOrZero() >> 24) %
+						repointedFrom.second % port);
 				m_sink->OnUtpStreamMoved();
 			} else {
 				// libutp refused the frame after all: put back whatever pair the socket held
@@ -419,7 +435,7 @@ public:
 		m_refused.clear();
 		return claimed;
 	}
-	bool ApplyAnnouncedKey(uint32_t ip, uint16_t port, const uint8_t *userHash) override
+	bool ApplyAnnouncedKey(PeerAddressing::PeerIp ip, uint16_t port, const uint8_t *userHash) override
 	{
 		bool applied = false;
 		for (const auto &entry : m_endpoints) {
@@ -496,8 +512,14 @@ private:
 		std::uint64_t lastHeardMs = 0;
 	};
 
-	static sockaddr_in MakeAddress(uint32_t ip, uint16_t port)
+	//! True for a native IPv6 address, which the IPv4-only libutp boundary has no sockaddr for yet.
+	static bool IsNativeIPv6(const PeerAddressing::PeerIp &ip) { return ip.ToNetworkAddress().IsIPv6(); }
+
+	static sockaddr_in MakeAddress(PeerAddressing::PeerIp peerIp, uint16_t port)
 	{
+		// Named narrowing: every caller has refused a native IPv6 (T3 lifts it), so this is the
+		// address.
+		const uint32_t ip = peerIp.IPv4NetworkOrderOrZero();
 		sockaddr_in address{};
 		address.sin_family = AF_INET;
 		address.sin_port = htons(port);
@@ -509,18 +531,18 @@ private:
 	}
 
 	//! MakeAddress() in reverse.
-	static uint32_t IpOf(const sockaddr_in &address)
+	static PeerAddressing::PeerIp IpOf(const sockaddr_in &address)
 	{
 		const auto *bytes = reinterpret_cast<const uint8_t *>(&address.sin_addr.s_addr);
 		uint32_t ip = 0;
 		for (unsigned i = 0; i < 4; ++i) {
 			ip |= static_cast<uint32_t>(bytes[i]) << (8 * i);
 		}
-		return ip;
+		return PeerAddressing::PeerIp(ip);
 	}
 
 	void AddRemapCandidate(utp_socket *socket,
-		uint32_t ip,
+		PeerAddressing::PeerIp ip,
 		uint16_t port,
 		std::uint64_t registeredAtMs,
 		bool remapAllowed,
@@ -578,14 +600,15 @@ private:
 			return remap->second.first;
 		}
 		const auto endpoint = m_endpoints.find(socket);
-		return endpoint == m_endpoints.end() ? Endpoint{ 0, 0 } : endpoint->second;
+		return endpoint == m_endpoints.end() ? Endpoint{ PeerAddressing::PeerIp(), 0 }
+						     : endpoint->second;
 	}
 
 	//! Every stream this adapter believes is connected at this address, with the tuple libutp holds
 	//! for it. The repoint window applies to the peer port we believe, not to that tuple, since the
 	//! belief is what a repoint moves. Accepted streams are candidates too: the header has to prove
 	//! itself before anything moves, so a stranger cannot take one over by guessing its port.
-	std::vector<SRepointCandidate> ConnectedStreamsAt(uint32_t ip) const
+	std::vector<SRepointCandidate> ConnectedStreamsAt(PeerAddressing::PeerIp ip) const
 	{
 		std::vector<SRepointCandidate> streams;
 		for (const auto &entry : m_endpoints) {
@@ -712,8 +735,11 @@ private:
 	//! Remembers what we last put on the wire. The last number is kept per socket: two streams to one
 	//! peer, as a simultaneous open leaves, number their frames from unrelated starts. The rest is
 	//! kept per destination.
-	void NoteSentHeader(
-		utp_socket *socket, uint32_t ip, uint16_t port, const uint8_t *payload, size_t length)
+	void NoteSentHeader(utp_socket *socket,
+		PeerAddressing::PeerIp ip,
+		uint16_t port,
+		const uint8_t *payload,
+		size_t length)
 	{
 		const std::optional<SUtpMoveHeader> header = ReadUtpWireHeader(payload, length);
 		if (!header.has_value() || header->type == kUtpTypeReset) {
@@ -861,7 +887,7 @@ private:
 
 	//! The one connected stream a frame from this source port could belong to, or none when two
 	//! could. Pure: the ingress gate asks it, and only ProcessDatagram() acts on the answer.
-	std::optional<SRepointCandidate> FindRepointCandidate(uint32_t ip, uint16_t port) const
+	std::optional<SRepointCandidate> FindRepointCandidate(PeerAddressing::PeerIp ip, uint16_t port) const
 	{
 		const std::vector<SRepointCandidate> streams = ConnectedStreamsAt(ip);
 		const std::optional<std::size_t> index = FindUniqueUtpRepointCandidate(streams, ip, port);
@@ -895,7 +921,7 @@ private:
 		m_socketRemaps.erase(found);
 	}
 
-	void UpdatePeerEndpoint(utp_socket *socket, uint32_t ip, uint16_t port)
+	void UpdatePeerEndpoint(utp_socket *socket, PeerAddressing::PeerIp ip, uint16_t port)
 	{
 		const auto found = m_endpoints.find(socket);
 		if (found == m_endpoints.end() ||
@@ -908,7 +934,10 @@ private:
 		found->second = { ip, port };
 		IndexSocket(socket, found->second);
 		if (CUtpSocketTransport *transport = TransportOf(socket)) {
-			transport->UpdatePeerEndpoint(CNetworkAddress::FromIPv4NetworkOrder(ip), port);
+			// Named conversion to the wire address: ProcessDatagram() refuses a native IPv6 (T3
+			// lifts it), so the key here is an IPv4.
+			transport->UpdatePeerEndpoint(
+				CNetworkAddress::FromIPv4NetworkOrder(ip.IPv4NetworkOrderOrZero()), port);
 		}
 	}
 
@@ -919,7 +948,7 @@ private:
 			return 0;
 		}
 		const auto *address = reinterpret_cast<const sockaddr_in *>(args->address);
-		uint32_t ip = IpOf(*address);
+		PeerAddressing::PeerIp ip = IpOf(*address);
 		uint16_t port = ntohs(address->sin_port);
 		CUtpLibraryAdapter &self = Self(args);
 		const auto translation = self.m_remapOutputs.find({ ip, port });
@@ -962,7 +991,7 @@ private:
 		// above, so the widening never carries a native IPv6.
 		self.m_sink->SendUtpDatagram(args->buf,
 			args->len,
-			CNetworkAddress::FromIPv4NetworkOrder(ip),
+			CNetworkAddress::FromIPv4NetworkOrder(ip.IPv4NetworkOrderOrZero()),
 			port,
 			encrypt,
 			userHash);
@@ -1054,7 +1083,7 @@ private:
 			return 0;
 		}
 		const auto *address = reinterpret_cast<const sockaddr_in *>(args->address);
-		const uint32_t ip = IpOf(*address);
+		const PeerAddressing::PeerIp ip = IpOf(*address);
 		const uint16_t port = ntohs(address->sin_port);
 		const SUtpSynCandidateMatch candidateMatch =
 			FindUniqueUtpSynCandidate(self.m_remapCandidates, ip, port, self.m_nowMs);
@@ -1078,7 +1107,7 @@ private:
 		// stays for the setup below.
 		auto owned = std::make_unique<CUtpSocketTransport>(self,
 			args->socket,
-			CNetworkAddress::FromIPv4NetworkOrder(ip),
+			CNetworkAddress::FromIPv4NetworkOrder(ip.IPv4NetworkOrderOrZero()),
 			port,
 			nullptr,
 			true,
@@ -1209,7 +1238,7 @@ private:
 	{
 		return UtpUdpOverhead(args->address->sa_family == AF_INET6);
 	}
-	void Register(utp_socket *socket, uint32_t ip, uint16_t port)
+	void Register(utp_socket *socket, PeerAddressing::PeerIp ip, uint16_t port)
 	{
 		m_peers.Add(ip, port);
 		m_endpoints[socket] = { ip, port };
@@ -1270,7 +1299,7 @@ private:
 	CUtpPeerRegistry m_peers;
 	// Which endpoint each socket holds, so the registry can be kept until the
 	// socket is destroyed rather than until its userdata is cleared.
-	std::map<utp_socket *, std::pair<uint32_t, uint16_t>> m_endpoints;
+	std::map<utp_socket *, Endpoint> m_endpoints;
 	std::vector<SPendingHandshake> m_remapCandidates;
 	// Client UDP ingress, libutp callbacks, and TickUtp all run on the main
 	// thread. libutp itself is not thread-safe, so these maps share that

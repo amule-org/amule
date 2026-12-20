@@ -118,9 +118,12 @@ NatRendezvous::UserHash OwnUserHash()
 } // namespace
 
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
-bool CClientUDPSocket::NatTObfuscationAvailable(uint32_t ip)
+bool CClientUDPSocket::NatTObfuscationAvailable(PeerAddressing::PeerIp ip)
 {
-	return thePrefs::IsClientCryptLayerSupported() && ClientKeyIP(ip) != 0;
+	// Delegates to the CNetworkAddress overload: narrowing a native IPv6 to zero would make
+	// ClientKeyIP(0) fall back to our own verified public IPv4 and report obfuscation available,
+	// so the family must be decided by the address itself. For an IPv4 the result is identical.
+	return NatTObfuscationAvailable(ip.ToNetworkAddress());
 }
 
 bool CClientUDPSocket::NatTObfuscationAvailable(const CNetworkAddress &peer)
@@ -873,7 +876,7 @@ void CClientUDPSocket::SendUtpDatagram(const uint8_t *payload,
 	if (!peer.Unmapped().IsIPv4()) {
 		return;
 	}
-	const uint32_t ip = peer.ToIPv4NetworkOrderOrZero();
+	const PeerAddressing::PeerIp ip(peer);
 	QueueUtpDatagram<CPacket>(*this, payload, length, ip, port, encrypt, userHash);
 #ifdef ENABLE_NAT_TRAVERSAL
 	// Each datagram holds the punch steps there, a SYN retransmit 3 s on as well.
@@ -881,7 +884,7 @@ void CClientUDPSocket::SendUtpDatagram(const uint8_t *payload,
 #endif
 }
 
-void CClientUDPSocket::SendUtpKeyFrame(uint32_t ip, uint16_t port, const uint8_t *peerHash)
+void CClientUDPSocket::SendUtpKeyFrame(PeerAddressing::PeerIp ip, uint16_t port, const uint8_t *peerHash)
 {
 	wxASSERT(wxIsMainThread());
 	const std::uint64_t now = ::GetTickCount64();
@@ -890,7 +893,7 @@ void CClientUDPSocket::SendUtpKeyFrame(uint32_t ip, uint16_t port, const uint8_t
 	}
 	NatKeyFrame::Hash key{};
 	std::copy_n(peerHash, key.size(), key.begin());
-	if (!SendNatKeyFrame(ip, port, key)) {
+	if (!SendNatKeyFrame(ip.ToNetworkAddress(), port, key)) {
 		m_utpKeyFrameGate.Forget(ip, port);
 	}
 }
@@ -900,7 +903,8 @@ void CClientUDPSocket::OnUtpStreamMoved()
 	theStats::AddUtpStreamMove();
 }
 
-void CClientUDPSocket::HandleUtpKeyFrame(const uint8_t *payload, size_t length, uint32_t ip, uint16_t port)
+void CClientUDPSocket::HandleUtpKeyFrame(
+	const uint8_t *payload, size_t length, PeerAddressing::PeerIp ip, uint16_t port)
 {
 	const std::optional<NatKeyFrame::Hash> announced = NatKeyFrame::ParsePayload(payload, length);
 	if (!announced) {
@@ -911,11 +915,12 @@ void CClientUDPSocket::HandleUtpKeyFrame(const uint8_t *payload, size_t length, 
 	if (key && NatTObfuscationAvailable(ip) && m_utp.ApplyAnnouncedKey(ip, port, key->data())) {
 		AddDebugLogLineN(logClientUDP,
 			CFormat("NAT-T key frame from %s:%u: obfuscating our uTP dial with its hash") %
-				Uint32toStringIP(ip) % port);
+				Uint32toStringIP(ip.IPv4NetworkOrderOrZero()) % port);
 	}
 }
 
-NatKeyFrame::UtpSynPlan CClientUDPSocket::PrepareUtpSynReply(uint32_t ip, uint16_t port, bool synObfuscated)
+NatKeyFrame::UtpSynPlan CClientUDPSocket::PrepareUtpSynReply(
+	PeerAddressing::PeerIp ip, uint16_t port, bool synObfuscated)
 {
 	const std::uint64_t now = ::GetTickCount64();
 	NatKeyFrame::UtpSynPlan plan = NatKeyFrame::PlanUtpSyn(m_utpExpectedPeers,
@@ -926,7 +931,7 @@ NatKeyFrame::UtpSynPlan CClientUDPSocket::PrepareUtpSynReply(uint32_t ip, uint16
 		synObfuscated,
 		NatTObfuscationAvailable(ip),
 		now);
-	if (plan.sendKeyFrame && !SendNatKeyFrame(ip, port, *plan.key)) {
+	if (plan.sendKeyFrame && !SendNatKeyFrame(ip.ToNetworkAddress(), port, *plan.key)) {
 		m_utpKeyFrameGate.Forget(ip, port);
 	}
 	return plan;
@@ -1356,26 +1361,28 @@ void CClientUDPSocket::ProcessReservedProt2Frame(const uint8_t *frame,
 		// to come from an endpoint that already holds a socket.
 		const EUtpFrameKind kind = ClassifyUtpFrame(classified.payload, classified.payloadLength);
 		const std::uint64_t nowMs = ::GetTickCount64();
-		const bool fromKnownPeer = m_utp.HasRegisteredPeer(ip, port);
-		const bool fromExpectedHandshakePeer =
-			kind == EUtpFrameKind::Existing && m_utp.HasExpectedPortRemapPeer(ip, port, nowMs);
+		// The family-neutral key; OnPacketReceived() hands this branch no native IPv6 yet (T3).
+		const PeerAddressing::PeerIp utpPeer(source);
+		const bool fromKnownPeer = m_utp.HasRegisteredPeer(utpPeer, port);
+		const bool fromExpectedHandshakePeer = kind == EUtpFrameKind::Existing &&
+						       m_utp.HasExpectedPortRemapPeer(utpPeer, port, nowMs);
 		// A connected stream whose NAT moved the source port keeps talking from a port nothing is
 		// registered at yet, so the adapter may still own the frame: it is admitted only when exactly
 		// one connected stream on that address is within the remap window. Non-SYN only, because a
 		// SYN asks for a new connection and must never be handed a live stream's tuple. The answer is
 		// a predicate, so it grants no attempt and spends none of the adapter's move budget.
 		const bool fromRepointedPeer = kind == EUtpFrameKind::Existing && !fromKnownPeer &&
-					       m_utp.HasRepointCandidate(ip, port);
+					       m_utp.HasRepointCandidate(utpPeer, port);
 		if (kind != EUtpFrameKind::Malformed &&
 			(kind == EUtpFrameKind::Syn || fromKnownPeer || fromExpectedHandshakePeer ||
 				fromRepointedPeer)) {
 			NatKeyFrame::UtpSynPlan synReply;
 			if (kind == EUtpFrameKind::Syn) {
-				synReply = PrepareUtpSynReply(ip, port, obfuscated);
+				synReply = PrepareUtpSynReply(utpPeer, port, obfuscated);
 			}
 			if (ProcessUtpFrame(m_utp,
 				    classified,
-				    ip,
+				    utpPeer,
 				    port,
 				    nowMs,
 				    obfuscated,
@@ -1531,7 +1538,10 @@ void CClientUDPSocket::ProcessReservedProt2Frame(const uint8_t *frame,
 #ifdef AMULE_UTP_TRANSPORT
 		// The uTP key registries are IPv4 only.
 		if (!source.IsIPv6()) {
-			HandleUtpKeyFrame(classified.payload, classified.payloadLength, ip, port);
+			HandleUtpKeyFrame(classified.payload,
+				classified.payloadLength,
+				PeerAddressing::PeerIp(source),
+				port);
 		}
 #endif
 #ifdef AMULE_QUIC_TRANSPORT
@@ -2221,10 +2231,12 @@ void CClientUDPSocket::TickPunchFine()
 	SendDuePunches(::GetTickCount64());
 }
 
-void CClientUDPSocket::HoldPunches(uint32 ip, uint16 port, uint64 now, bool punch)
+void CClientUDPSocket::HoldPunches(PeerAddressing::PeerIp ip, uint16 port, uint64 now, bool punch)
 {
 	NatPunch::IPv4 peerIP{};
-	PokeUInt32(peerIP.data(), ip);
+	// The punch schedule is an IPv4 rendezvous record and every caller skips a native IPv6, so the
+	// narrowed value is the address.
+	PokeUInt32(peerIP.data(), ip.IPv4NetworkOrderOrZero());
 	m_punchSchedules.Hold(peerIP, port, now, NatPunch::kPunchHoldMs, punch);
 	// Only the punch is new. A hold moves the rest later, and the punch timer finds that itself.
 	if (punch) {

@@ -26,7 +26,7 @@
 #define UTP_DIAL_POLICY_H
 
 #include "NatPortMove.h"    // Needed for CNatPortMoveLimiter
-#include "PeerAddressing.h" // Needed for kRendezvousEndpointTtlMs
+#include "PeerAddressing.h" // Needed for kRendezvousEndpointTtlMs, PeerIp
 
 #include <array>
 #include <cstddef>
@@ -141,6 +141,8 @@ inline bool RetryFileRequestAfterUtpSocketSwap(
 	return true;
 }
 
+//! The simultaneous-open endpoints stay IPv4 (SUtpEndpoint, UtpOrderAddress, SUtpSynTieBreakFacts): the
+//! tie-break is only reached for a dial the libutp boundary accepts, and that refuses a native IPv6.
 struct SUtpEndpoint
 {
 	std::array<uint8_t, 4> address;
@@ -312,7 +314,7 @@ constexpr std::uint16_t kUtpPortRemapWindow = 512;
 
 struct SUtpRemapCandidate
 {
-	std::uint32_t ip = 0;
+	PeerAddressing::PeerIp ip;
 	std::uint16_t port = 0;
 	std::uint64_t registeredAtMs = 0;
 	bool handshakePending = false;
@@ -336,8 +338,10 @@ struct SUtpSynCandidateMatch
 
 //! Identify one outgoing handshake that could be the peer sending this simultaneous-open SYN.
 template <typename Range>
-SUtpSynCandidateMatch FindUniqueUtpSynCandidate(
-	const Range &candidates, std::uint32_t observedIp, std::uint16_t observedPort, std::uint64_t nowMs)
+SUtpSynCandidateMatch FindUniqueUtpSynCandidate(const Range &candidates,
+	PeerAddressing::PeerIp observedIp,
+	std::uint16_t observedPort,
+	std::uint64_t nowMs)
 {
 	std::optional<std::size_t> match;
 	std::size_t index = 0;
@@ -351,8 +355,9 @@ SUtpSynCandidateMatch FindUniqueUtpSynCandidate(
 			nowMs >= candidate.registeredAtMs &&
 			nowMs - candidate.registeredAtMs < kUtpPortRemapExpectedPeerTtlMs;
 		const bool eligible = candidate.outbound && candidate.handshakePending &&
-				      candidate.ip == observedIp && observedIp != 0 && observedPort != 0 &&
-				      expectedPort != 0 && (exactEndpoint || boundedPortChange);
+				      candidate.ip == observedIp && observedIp.IsUsable() &&
+				      observedPort != 0 && expectedPort != 0 &&
+				      (exactEndpoint || boundedPortChange);
 		if (eligible) {
 			if (match.has_value()) {
 				return { EUtpSynCandidateStatus::Ambiguous, 0 };
@@ -367,8 +372,10 @@ SUtpSynCandidateMatch FindUniqueUtpSynCandidate(
 
 //! Return the only eligible peer whose observed source port is within the bounded remap window.
 template <typename Range>
-std::optional<std::size_t> FindUniqueUtpPortRemapCandidate(
-	const Range &candidates, std::uint32_t observedIp, std::uint16_t observedPort, std::uint64_t nowMs)
+std::optional<std::size_t> FindUniqueUtpPortRemapCandidate(const Range &candidates,
+	PeerAddressing::PeerIp observedIp,
+	std::uint16_t observedPort,
+	std::uint64_t nowMs)
 {
 	std::optional<std::size_t> match;
 	std::size_t index = 0;
@@ -410,7 +417,7 @@ inline bool IsUtpPortRepointOf(std::uint16_t observedPort, std::uint16_t heldPor
 //! usable at all.
 struct SUtpConnectedStream
 {
-	std::uint32_t ip = 0;
+	PeerAddressing::PeerIp ip;
 	std::uint16_t port = 0;
 	bool connected = false;
 };
@@ -420,12 +427,12 @@ struct SUtpConnectedStream
 //! exactly as an ambiguous handshake remap does.
 template <typename Range>
 std::optional<std::size_t> FindUniqueUtpRepointCandidate(
-	const Range &streams, std::uint32_t observedIp, std::uint16_t observedPort)
+	const Range &streams, PeerAddressing::PeerIp observedIp, std::uint16_t observedPort)
 {
 	std::optional<std::size_t> match;
 	std::size_t index = 0;
 	for (const auto &stream : streams) {
-		const bool eligible = stream.connected && observedIp != 0 && stream.ip == observedIp &&
+		const bool eligible = stream.connected && observedIp.IsUsable() && stream.ip == observedIp &&
 				      IsUtpPortRepointOf(observedPort, stream.port);
 		if (eligible) {
 			if (match.has_value()) {

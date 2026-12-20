@@ -100,11 +100,11 @@ public:
 			++droppedOldPortDatagrams;
 		}
 	}
-	void SendUtpKeyFrame(uint32_t ip, uint16_t port, const uint8_t *peerHash) override
+	void SendUtpKeyFrame(PeerAddressing::PeerIp ip, uint16_t port, const uint8_t *peerHash) override
 	{
 		events.push_back("key-frame");
 		keys.emplace_back(peerHash, peerHash + 16);
-		keyFrameIp = ip;
+		keyFrameIp = ip.IPv4NetworkOrderOrZero();
 		keyFramePort = port;
 	}
 	void OnUtpStreamMoved() override { ++streamMoves; }
@@ -438,6 +438,46 @@ TEST(UtpLibraryAdapter, AnInboundSynReachesAdmissionWithItsPeer)
 
 namespace
 {
+//! Feeds the client's SYN to the server from a native IPv6 source, which the IPv4-only libutp
+//! boundary refuses until T3: nothing registered, nothing sent, nothing offered to admission.
+void ExpectNativeIPv6SynRefused(const CNetworkAddress &address)
+{
+	SLoopback loop;
+	g_loop = &loop;
+	CServerSink sink;
+	CFakeAcceptor acceptor;
+	loop.server = CreateUtpLibrary();
+	ASSERT_TRUE(loop.server->Create(sink));
+	loop.server->SetAcceptor(&acceptor);
+	StartClient(loop);
+	const std::vector<uint8_t> syn = loop.toServer.front();
+	loop.toServer.pop_front();
+	const PeerAddressing::PeerIp source{ address };
+
+	loop.server->ProcessDatagram(syn.data(), syn.size(), source, kPeerPort, loop.nowMs);
+
+	ASSERT_EQUALS(0, acceptor.offers);
+	ASSERT_TRUE(acceptor.accepted == nullptr);
+	ASSERT_EQUALS(0u, sink.datagrams);
+	ASSERT_FALSE(loop.server->HasRegisteredPeer(source, kPeerPort));
+	ASSERT_FALSE(loop.server->HasRegisteredPeer(PeerAddressing::PeerIp(0), kPeerPort));
+	Teardown(loop);
+}
+} // namespace
+
+TEST(UtpLibraryAdapter, AGlobalNativeIPv6SynIsRefusedWithNoStateAndNoReply)
+{
+	ExpectNativeIPv6SynRefused(CNetworkAddress::IPv6FromOctets(
+		{ 0x20, 0x01, 0x48, 0x60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 }));
+}
+
+TEST(UtpLibraryAdapter, TheUnspecifiedIPv6SynIsRefusedWithNoStateAndNoReply)
+{
+	ExpectNativeIPv6SynRefused(CNetworkAddress::AnyIPv6());
+}
+
+namespace
+{
 //! Feeds the client's SYN to the server as having arrived obfuscated or not.
 bool AcceptedStreamObfuscates(bool synObfuscated)
 {
@@ -490,7 +530,7 @@ TEST(UtpLibraryAdapter, IncomingSynRejectsAfterTheAcceptorKeepsTheOutgoingAttemp
 
 	ASSERT_EQUALS(1, acceptor.synDecisions);
 	ASSERT_TRUE(acceptor.lastCandidate.status == EUtpSynCandidateStatus::Unique);
-	ASSERT_EQUALS(kPeerIp, acceptor.lastCandidate.ip);
+	ASSERT_EQUALS(kPeerIp, acceptor.lastCandidate.ip.IPv4NetworkOrderOrZero());
 	ASSERT_EQUALS(kPeerPort, acceptor.lastCandidate.port);
 	ASSERT_EQUALS(0, acceptor.offers);
 	ASSERT_TRUE(outgoing != nullptr);

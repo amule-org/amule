@@ -426,11 +426,13 @@ private:
 		uint16_t port,
 		bool encrypt,
 		const uint8_t *userHash) override;
-	void SendUtpKeyFrame(uint32_t ip, uint16_t port, const uint8_t *peerHash) override;
+	void SendUtpKeyFrame(PeerAddressing::PeerIp ip, uint16_t port, const uint8_t *peerHash) override;
 	void OnUtpStreamMoved() override;
-	void HandleUtpKeyFrame(const uint8_t *payload, size_t length, uint32_t ip, uint16_t port);
+	void HandleUtpKeyFrame(
+		const uint8_t *payload, size_t length, PeerAddressing::PeerIp ip, uint16_t port);
 	//! How to key the reply to a uTP SYN, having sent our key frame first when the plan says so.
-	NatKeyFrame::UtpSynPlan PrepareUtpSynReply(uint32_t ip, uint16_t port, bool synObfuscated);
+	NatKeyFrame::UtpSynPlan PrepareUtpSynReply(
+		PeerAddressing::PeerIp ip, uint16_t port, bool synObfuscated);
 	CUtpContext m_utp;
 	CUtpAckBatch m_utpAckBatch;
 	CUtpStreamAcceptor m_utpAcceptor;
@@ -470,7 +472,7 @@ private:
 	// The rendezvous we ask for ourselves, through the buddy of a firewalled Kad source.
 	NatRendezvous::CKadRendezvousRequests m_kadRendezvousRequests;
 	//! We sent to @a ip:@a port: PunchScheduleSet::Hold() for kPunchHoldMs.
-	void HoldPunches(uint32 ip, uint16 port, uint64 now, bool punch);
+	void HoldPunches(PeerAddressing::PeerIp ip, uint16 port, uint64 now, bool punch);
 	//! Starts or stops the punch timer for the next punch owed, at @a nextDueAt.
 	void SchedulePunchFineTick(uint64 nextDueAt, uint64 now);
 	CFineTick m_punchFineTick;
@@ -506,7 +508,7 @@ private:
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 	//! Our user hash may only leave obfuscated, where the user allows the crypt layer and we know the
 	//! IP @a ip sees us at, which the key holds (ClientKeyIP()).
-	bool NatTObfuscationAvailable(uint32_t ip);
+	bool NatTObfuscationAvailable(PeerAddressing::PeerIp ip);
 	//! As above for a peer of either family: an IPv6 one is keyed on NatTSourceIPv6().
 	bool NatTObfuscationAvailable(const CNetworkAddress &peer);
 	//! Our key frame, obfuscated with @a key; false when the packet was not queued.
