@@ -524,6 +524,13 @@ and an open requester by a plain direct callback. It is not tested live against 
 yet, in either direction. Both directions are described in
 [Direct NAT-T path](#direct-nat-t-path-kad-type-6).
 
+The [ed2k-server LowID hole punch](#ed2k-server-lowid-hole-punch) is tested live (December 2026).
+On public eNode-go v0.5.41 servers it ran over QUIC and uTP, over QUIC with "require obfuscation" on
+both peers, and with the IPv6 extension: the source's 54-byte `0x61` (`OP_LOWID_HOLEPUNCH_INFO`)
+named the requester's IPv6 endpoint, and the requester's IPv6 punches reached it. On the public
+ed2k-rust server its IPv6 extension ran with the plain and the obfuscated proof `0x9F`
+(`OP_NATT_KEEPALIVE`).
+
 ## Live check of the direct path
 
 Each direction needs a firewalled requester and a firewalled source whose UDP
@@ -631,7 +638,7 @@ protocol"; ed2k-server README "Implementing a compatible client", 0.9.84 `39b9d8
 announces support with `OP_IDCHANGE` TCP flag `0x20000` (`SRV_TCPFLG_LOWID_HOLEPUNCH`), and always
 sets it.
 
-eNode-go runs the same exchange from main after v0.5.40 (`0a04922`), with its option
+eNode-go runs the same exchange from v0.5.41 (`0a04922`), with its option
 `natTraversal.holePunch`, on by default: the same flags, frame sizes, failure reasons, wake and
 resend timing, and the IPv6 endpoint of the 54-byte `0x61` when it announces its own IPv6. It
 differs in three details: it has no per-address port fallback, it sends a `0x62`
@@ -960,7 +967,7 @@ its `OP_IDCHANGE` TCP flags; every other pair gets the punch above unchanged. eN
 v0.5.40 sets `0x100000` (`SRV_UDPFLG_FOREIGN_NAT_CALLBACK`) only in its UDP flags and runs no `0x60`
 (`OP_LOWID_HOLEPUNCH_REQUEST`), but it also waits for the woken target's `0x9F` (`OP_NATT_KEEPALIVE`),
 so aMule takes the bit from either word
-(`NatServerHolePunch::ServerWaitsForWakeKeepalive()`). From main `0a04922` eNode-go also sets it in
+(`NatServerHolePunch::ServerWaitsForWakeKeepalive()`). From v0.5.41 eNode-go also sets it in
 its TCP flags while its NAT callback is on, as ed2k-server does. The connection's copy of the server
 (`cur_server`) is taken before the login, and a status answer updates only the server-list entry,
 so aMule also reads the UDP word from `0x92` (`ST_UDPFLAGS`) in `OP_SERVERIDENT`, which
