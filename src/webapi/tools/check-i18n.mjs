@@ -7,6 +7,9 @@
 // Weblate's i18next format: no "." or "[]" (nested), and a CLDR suffix only on
 // a real _one/_other pair (grouped as a plural). Locale codes (file names and
 // LANGS in i18n.js) must be canonical BCP 47, as Intl.PluralRules needs.
+// With I18N_BASE set, a language added to LANGS must already translate 60% of
+// the UI, so a thin dictionary cannot reach the picker and show a mostly
+// English window.
 // Also checks that every preferences field renders a real label, since those
 // keys are derived (prefs_field_<category>_<key>) rather than written out --
 // a renamed field with no matching dictionary entry would otherwise render
@@ -62,6 +65,7 @@ for (const code of LANGS) {
   bcp47(code, "i18n.js LANGS");
   assert.ok(code === "en" || files.includes(code + ".json"), "i18n.js LANGS: no " + code + ".json");
 }
+const coverage = new Map();
 
 const base = process.env.I18N_BASE;
 const git = (...args) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
@@ -97,16 +101,40 @@ for (const file of files) {
   // Count each plural by the forms this language uses (ja: _other only,
   // pl: _one/_few/_many/_other), not by en.json's _one/_other.
   const forms = new Intl.PluralRules(code).resolvedOptions().pluralCategories;
-  let missing = 0;
+  let missing = 0, expected = 0;
   for (const k of Object.keys(en)) {
     const m = k.match(PLURAL);
-    if (!m) missing += !dict[k];
-    else if (m[2] === "other") for (const f of forms) missing += !dict[m[1] + "_" + f];
+    if (!m) { expected++; missing += !dict[k]; }
+    else if (m[2] === "other") for (const f of forms) { expected++; missing += !dict[m[1] + "_" + f]; }
   }
+  coverage.set(code, (expected - missing) / expected);
   console.log(file + ": OK (" + Object.keys(dict).length + " keys, " + missing + " untranslated)");
 }
 assert.deepStrictEqual(copied, [], "English text added to locale files; add new strings to en.json only");
 if (base) console.log("locales: OK (no English copies added since " + base + ")");
+
+// --- Offered languages carry enough of the UI ---------------------------
+// A language already offered drops below the floor on its own, as new source
+// strings arrive untranslated, so it is reported rather than failed: failing
+// would block a translation update over a language it never touched.
+const MIN_COVERAGE = 0.6;
+const pct = (c) => (100 * c).toFixed(1) + "%";
+let wasOffered = LANGS;
+if (base) {
+  const src = git("show", base + ":src/webapi/static/js/i18n.js").match(/export\s+const\s+LANGS\s*=\s*(\[[^\]]*\])/);
+  assert.ok(src, "i18n.js at " + base + ": cannot find `export const LANGS = [...]`");
+  wasOffered = new Function("return " + src[1])();
+}
+const thin = (c) => c !== "en" && coverage.get(c) < MIN_COVERAGE;
+const added = LANGS.filter((c) => thin(c) && !wasOffered.includes(c))
+  .map((c) => c + " (" + pct(coverage.get(c)) + ")");
+assert.deepStrictEqual(added, [],
+  "i18n.js LANGS: added below " + pct(MIN_COVERAGE) + " translated; finish the dictionary first");
+for (const c of LANGS.filter((c) => thin(c) && wasOffered.includes(c)))
+  console.log("note: " + c + ".json is offered at " + pct(coverage.get(c)) + ", below the floor, left alone");
+const ready = [...coverage].filter(([c, v]) => v >= MIN_COVERAGE && !LANGS.includes(c));
+for (const [c, v] of ready) console.log("note: " + c + ".json is " + pct(v) + " translated and absent from i18n.js LANGS");
+console.log("LANGS: OK (" + LANGS.length + " offered, floor " + pct(MIN_COVERAGE) + ")");
 
 // --- Preferences field labels resolve -----------------------------------
 // The view derives each label key from the field's category and name, so a

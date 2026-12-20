@@ -38,8 +38,10 @@ DECLARE_SIMPLE(LanguageList)
 
 //! Catalogs that ship but are deliberately not offered in the picker, because they hold (next to)
 //! no translated strings: offering them would show an English UI under a native-language label.
-//! Move one into GetLanguageList() once it is actually translated.
-static const char *const s_unlistedCatalogs[] = { "bn", "ta", "vi" };
+//! Move one into GetLanguageList() once it is actually translated. The floor is the one
+//! scripts/check-locale-coverage.sh applies, which reports a catalog that has since cleared it and
+//! is still named here.
+static const char *const s_unlistedCatalogs[] = { "ta" };
 
 static bool IsUnlisted(const wxString &catalog)
 {
