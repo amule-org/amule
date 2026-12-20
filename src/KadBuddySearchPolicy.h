@@ -38,8 +38,9 @@ constexpr time_t BuddySearchRetrySeconds = 10 * 60;
 // Under "require obfuscation" a buddy serves the NAT-T rendezvous it relays: the 0xA0 names the
 // requester's user hash and crypt options, so we can answer it obfuscated. A callback (OP_CALLBACK)
 // can be answered obfuscated only when the requester sent its crypt fields (KadCallbackCrypt.h),
-// which older clients do not; a plain dial is refused (CryptSettingsForbidDial()). So the NAT-T
-// rendezvous alone still justifies the search. Stock eMule skips it under "require".
+// which older clients do not, or when we already know it at that endpoint with its hash; a plain
+// dial is refused (CryptSettingsForbidDial()). So the NAT-T rendezvous alone still justifies the
+// search. Stock eMule skips it under "require".
 inline bool MaySearchBuddy(bool cryptRequired, bool servesNatT)
 {
 	return !cryptRequired || servesNatT;

@@ -152,7 +152,7 @@ enum class ECallbackDial
 {
 	//! Dial with the requester's hash and crypt options.
 	WithHash,
-	//! Dial as before, with no hash.
+	//! Dial as before: with the hash of a client we know at that endpoint, else with none.
 	Plain,
 	//! Hold the callback for the reask that may bring the fields.
 	WaitForReask,
