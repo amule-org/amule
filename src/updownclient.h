@@ -267,8 +267,8 @@ public:
 	//! owes.
 	void EndNatTDialOnFailure();
 	//! The peer answered our hello on another stream: ends this client's rendezvous dial while it
-	//! has no stream of its own, as a hello on it would, and drops the client. Whether it ended one.
-	bool EndRendezvousDialAnsweredElsewhere(uint32 helloUserId);
+	//! has no stream of its own, as a hello on it would, and drops the client.
+	void EndRendezvousDialAnsweredElsewhere(uint32 helloUserId);
 #endif
 	void ConnectionEstablished();
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
