@@ -226,6 +226,51 @@ TEST(NatKeyFrame, AZeroCapacityDialRecordAdmitsNobody)
 	ASSERT_FALSE(peers.Admits(0x01020304, 0));
 }
 
+TEST(NatKeyFrame, TheDialRecordKeysAMappedIPv6LikeItsIPv4)
+{
+	CNatTDialPeers peers(8, kNatTDialWindowMs);
+	peers.Note(PeerAddressing::PeerIp(Mapped(0x01020304)), 0);
+	ASSERT_TRUE(peers.Admits(0x01020304, 0));
+	peers.Note(0x01020304, 1);
+	ASSERT_EQUALS(1, static_cast<int>(peers.Size()));
+}
+
+TEST(NatKeyFrame, TheDialRecordKeysANativeIPv6ApartFromEveryIPv4)
+{
+	CNatTDialPeers peers(8, kNatTDialWindowMs);
+	peers.Note(PeerAddressing::PeerIp(Global6()), 0);
+	ASSERT_TRUE(peers.Admits(PeerAddressing::PeerIp(Global6()), 0));
+	ASSERT_FALSE(peers.Admits(0, 0));
+	ASSERT_FALSE(peers.Admits(0x01020304, 0));
+	peers.Note(0x01020304, 0);
+	ASSERT_EQUALS(2, static_cast<int>(peers.Size()));
+}
+
+TEST(NatKeyFrame, TheDialRecordRejectsTheUnspecifiedIPv6Address)
+{
+	CNatTDialPeers peers(8, kNatTDialWindowMs);
+	peers.Note(PeerAddressing::PeerIp(CNetworkAddress::AnyIPv6()), 0);
+	ASSERT_EQUALS(0, static_cast<int>(peers.Size()));
+	ASSERT_FALSE(peers.Admits(PeerAddressing::PeerIp(CNetworkAddress::AnyIPv6()), 0));
+}
+
+TEST(NatKeyFrame, AHeldKeyIsKeyedByAMappedIPv6LikeItsIPv4)
+{
+	CHeldKeys held(4, kHeldKeyTtlMs);
+	held.Hold(PeerAddressing::PeerIp(Mapped(0x01020304)), 1, MakeHash(5), 0);
+	ASSERT_TRUE(held.Take(0x01020304, 1, 10) == MakeHash(5));
+	ASSERT_EQUALS(0, static_cast<int>(held.Size()));
+}
+
+TEST(NatKeyFrame, AHeldKeyOfANativeIPv6IsApartFromEveryIPv4)
+{
+	CHeldKeys held(4, kHeldKeyTtlMs);
+	held.Hold(PeerAddressing::PeerIp(Global6()), 1, MakeHash(5), 0);
+	ASSERT_FALSE(held.Take(0, 1, 10).has_value());
+	ASSERT_FALSE(held.Take(0x01020304, 1, 10).has_value());
+	ASSERT_TRUE(held.Take(PeerAddressing::PeerIp(Global6()), 1, 10) == MakeHash(5));
+}
+
 TEST(NatKeyFrame, SendGateAllowsOnePerEndpointPerWindow)
 {
 	CSendGate gate(8, 10000);

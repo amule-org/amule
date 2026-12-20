@@ -313,7 +313,7 @@ public:
 
 	void Note(const PeerAddressing::PeerIp &ip, std::uint64_t nowMs)
 	{
-		if (m_capacity == 0 || ip == 0) {
+		if (m_capacity == 0 || !ip.IsUsable()) {
 			return;
 		}
 		if (m_entries.find(ip) == m_entries.end()) {

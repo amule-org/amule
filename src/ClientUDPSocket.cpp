@@ -871,9 +871,13 @@ void CClientUDPSocket::SendUtpDatagram(const uint8_t *payload,
 	//
 	// Not counted as overhead: the client socket counts the stream bytes, as for TCP.
 	//
-	// The libutp boundary carries IPv4 only -- the adapter refuses a native IPv6 at its
-	// send seam -- so the narrowing below never truncates a live address; a native IPv6
-	// would narrow to zero and be dropped by the queue's own bounds.
+	// The libutp boundary carries IPv4 only and the adapter refuses a native IPv6 at its
+	// dial seam. Guard here as well: narrowing a native IPv6 gives zero, which
+	// CMuleUDPSocket::QueuePacket() drops as a zero destination, yet HoldPunches would
+	// still run for (0, port). Return before both. An IPv4 zero is unchanged.
+	if (!peer.IsIPv4()) {
+		return;
+	}
 	const uint32_t ip = peer.ToIPv4NetworkOrderOrZero();
 	QueueUtpDatagram<CPacket>(*this, payload, length, ip, port, encrypt, userHash);
 #ifdef ENABLE_NAT_TRAVERSAL

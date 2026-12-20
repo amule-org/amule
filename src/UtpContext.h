@@ -37,8 +37,9 @@
 #include <optional>
 #include <utility>
 
-// Ports are host order. A datagram carries the peer as a CNetworkAddress, either family; the key
-// frame and the registry seams stay on the IPv4 integer representation.
+// Ports are host order. A datagram carries the peer as a CNetworkAddress, either family; the
+// remaining uint32 seams (ProcessDatagram, HasRegisteredPeer, ApplyAnnouncedKey, SendUtpKeyFrame)
+// take an IPv4 address in network order (aMule's low-byte-first integer).
 class IUtpDatagramSink
 {
 public:

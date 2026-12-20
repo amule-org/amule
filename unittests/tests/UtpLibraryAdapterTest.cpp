@@ -632,6 +632,30 @@ TEST(UtpLibraryAdapter, OutboundEncryptedSynRetainsItsSocketCryptParameters)
 	Teardown(loop);
 }
 
+TEST(UtpLibraryAdapter, ADialToANativeIPv6PeerIsRefusedWithoutASocketOrAKeyFrame)
+{
+	SLoopback loop;
+	g_loop = &loop;
+	CServerSink sink;
+	loop.server = CreateUtpLibrary();
+	ASSERT_TRUE(loop.server->Create(sink));
+	// 2001:4860::1
+	const uint8_t bytes[16] = { 0x20, 0x01, 0x48, 0x60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 };
+	const PeerAddressing::PeerIp native(CNetworkAddress::FromIPv6Bytes(bytes));
+	const uint8_t userHash[16] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
+
+	std::unique_ptr<IStreamTransport> plain;
+	ASSERT_FALSE(loop.server->Dial(native, kPeerPort, false, nullptr, plain));
+	ASSERT_TRUE(plain == nullptr);
+	std::unique_ptr<IStreamTransport> encrypted;
+	ASSERT_FALSE(loop.server->Dial(native, kPeerPort, true, userHash, encrypted));
+	ASSERT_TRUE(encrypted == nullptr);
+	ASSERT_EQUALS(0, sink.datagrams);
+	ASSERT_TRUE(sink.events.empty());
+	ASSERT_EQUALS((int)0, (int)sink.keyFramePort);
+	Teardown(loop);
+}
+
 TEST(UtpLibraryAdapter, OutboundHandshakeRemapsOneExpectedPeerToItsObservedPort)
 {
 	SLoopback loop;
