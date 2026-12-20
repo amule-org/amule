@@ -1026,6 +1026,29 @@ TEST(NatServerHolePunch, ARendezvousWithoutAHashMatchesByAddress)
 	ASSERT_TRUE(outcomes.TakeSuccess(1, FilledHash(7), 10) == RendezvousPath::NatCallback);
 }
 
+TEST(NatServerHolePunch, AStreamOverIPv6MatchesItsRendezvousByTheHashAlone)
+{
+	RendezvousOutcomes outcomes;
+	outcomes.NoteAttempt(RendezvousPath::ServerPunch, 1, FilledHash(1), 0);
+	outcomes.NoteAttempt(RendezvousPath::NatCallback, 2, std::nullopt, 0);
+	ASSERT_FALSE(outcomes.TakeSuccessByHash(FilledHash(9), 10).has_value());
+	ASSERT_TRUE(outcomes.TakeSuccessByHash(FilledHash(1), 10) == RendezvousPath::ServerPunch);
+	ASSERT_FALSE(outcomes.TakeSuccessByHash(FilledHash(1), 20).has_value());
+	// A rendezvous that named no hash has only an address, which an IPv6 stream cannot match.
+	ASSERT_FALSE(outcomes.TakeSuccessByHash(FilledHash(7), 20).has_value());
+	ASSERT_TRUE(outcomes.TakeSuccess(2, FilledHash(7), 20) == RendezvousPath::NatCallback);
+}
+
+TEST(NatServerHolePunch, AnIPv6OnlyInfoIsNotedWithNoIPv4AndItsStreamCompletesIt)
+{
+	RendezvousOutcomes outcomes;
+	ASSERT_TRUE(outcomes.NoteAttempt(RendezvousPath::ServerPunch, 0, FilledHash(3), 0));
+	// A native IPv6 stream reads its IPv4 as 0: this record names it as no record does.
+	ASSERT_TRUE(AcceptedRendezvousOpener(outcomes.LatestPath(0, 10)) ==
+		    AcceptedRendezvousOpener(std::nullopt));
+	ASSERT_TRUE(outcomes.TakeSuccessByHash(FilledHash(3), 10) == RendezvousPath::ServerPunch);
+}
+
 TEST(NatServerHolePunch, AnUnansweredRendezvousExpires)
 {
 	RendezvousOutcomes outcomes;
@@ -2962,4 +2985,90 @@ TEST(NatServerHolePunch, AFilteredIPv6RendezvousPeerIsNotAskedAboutBans)
 	ASSERT_FALSE(facts.Admits(PeerV6(1)));
 	ASSERT_TRUE(facts.askedFiltered);
 	ASSERT_FALSE(facts.askedBanned);
+}
+
+namespace
+{
+const IPv4 kIPv4{ { 192, 0, 2, 1 } };
+} // namespace
+
+TEST(NatServerHolePunch, TheIPv4EndpointOfAnInfoIsDialledFirstAndItsIPv6OneAfter)
+{
+	ASSERT_TRUE(PlanIPv6Dial(false, true) == IPv6DialPlan::None);
+	ASSERT_TRUE(PlanIPv6Dial(false, false) == IPv6DialPlan::None);
+	ASSERT_TRUE(PlanIPv6Dial(true, true) == IPv6DialPlan::AfterIPv4);
+	// No IPv4 dial started, so nothing goes first.
+	ASSERT_TRUE(PlanIPv6Dial(true, false) == IPv6DialPlan::Now);
+}
+
+TEST(NatServerHolePunch, AnIPv6FallbackDialWaitsForItsDelayAndKeepsItsVouchedPeer)
+{
+	IPv6FallbackDialSchedule fallbacks;
+	VouchedPeer vouched;
+	vouched.userHash.fill(0x22);
+	vouched.cryptOptions = 0x01;
+	fallbacks.Schedule(CNetworkAddress::FromString("2001:4860::1"), 4672, 10, vouched, kIPv4);
+	ASSERT_TRUE(fallbacks.TakeDue(10 + kIPv6FallbackDialDelayMs - 1).empty());
+	const auto due = fallbacks.TakeDue(10 + kIPv6FallbackDialDelayMs);
+	ASSERT_EQUALS((std::size_t)1, due.size());
+	ASSERT_TRUE(due[0].address == CNetworkAddress::FromString("2001:4860::1"));
+	ASSERT_EQUALS(4672, due[0].udpPort);
+	ASSERT_TRUE(due[0].peer.userHash == vouched.userHash);
+	ASSERT_TRUE(due[0].peer.cryptOptions == vouched.cryptOptions);
+	ASSERT_TRUE(fallbacks.TakeDue(100000).empty());
+}
+
+TEST(NatServerHolePunch, ANewerInfoForThePeerReplacesItsIPv6FallbackDial)
+{
+	IPv6FallbackDialSchedule fallbacks;
+	VouchedPeer p;
+	p.userHash.fill(0x11);
+	VouchedPeer q;
+	q.userHash.fill(0x22);
+	fallbacks.Schedule(CNetworkAddress::FromString("2001:4860::1"), 4000, 0, p, kIPv4);
+	fallbacks.Schedule(CNetworkAddress::FromString("2001:4860::2"), 4000, 0, q, kIPv4);
+	fallbacks.Schedule(CNetworkAddress::FromString("2001:4860::1"), 5000, 1000, p, kIPv4);
+	ASSERT_EQUALS((std::size_t)2, fallbacks.Size());
+	auto due = fallbacks.TakeDue(kIPv6FallbackDialDelayMs);
+	ASSERT_EQUALS((std::size_t)1, due.size());
+	ASSERT_TRUE(due[0].peer.userHash == q.userHash);
+	due = fallbacks.TakeDue(1000 + kIPv6FallbackDialDelayMs);
+	ASSERT_EQUALS((std::size_t)1, due.size());
+	ASSERT_EQUALS(5000, due[0].udpPort);
+}
+
+TEST(NatServerHolePunch, IPv6FallbackDialsAreBounded)
+{
+	IPv6FallbackDialSchedule fallbacks;
+	for (std::size_t i = 0; i <= kMaxDialBacks; ++i) {
+		VouchedPeer peer;
+		peer.userHash.fill(static_cast<std::uint8_t>(i + 1));
+		fallbacks.Schedule(CNetworkAddress::FromString("2001:4860::" + std::to_string(i + 1)),
+			4672,
+			i,
+			peer,
+			kIPv4);
+	}
+	ASSERT_EQUALS(kMaxDialBacks, fallbacks.Size());
+	const auto due = fallbacks.TakeDue(100000);
+	ASSERT_EQUALS(kMaxDialBacks, due.size());
+	// The oldest went first.
+	ASSERT_TRUE(due[0].address == CNetworkAddress::FromString("2001:4860::2"));
+}
+
+TEST(NatServerHolePunch, OnlyAHelloFromTheDialledIPv4HostCancelsAnIPv6FallbackDial)
+{
+	IPv6FallbackDialSchedule fallbacks;
+	VouchedPeer peer;
+	peer.userHash.fill(0x33);
+	fallbacks.Schedule(CNetworkAddress::FromString("2001:4860::1"), 4672, 0, peer, kIPv4);
+	// Another host naming the hash ends nothing, nor does the host with another hash.
+	fallbacks.CancelPeer({ { 198, 51, 100, 7 } }, peer.userHash);
+	Hash other;
+	other.fill(0x44);
+	fallbacks.CancelPeer(kIPv4, other);
+	ASSERT_EQUALS((std::size_t)1, fallbacks.Size());
+	fallbacks.CancelPeer(kIPv4, peer.userHash);
+	ASSERT_EQUALS((std::size_t)0, fallbacks.Size());
+	ASSERT_TRUE(fallbacks.TakeDue(100000).empty());
 }

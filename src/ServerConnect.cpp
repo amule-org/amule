@@ -62,6 +62,7 @@
 #ifdef ENABLE_NAT_TRAVERSAL
 #include "NatServerHolePunch.h"              // Needed for BuildUdpPortsLoginValue, ShouldSendKeepalive
 #include "NatServerKeepaliveProof.h"         // Needed for BuildKeepaliveProof
+#include "ClientTCPSocket.h"                 // Needed for GetRemoteAddress
 #include "NetworkFunctions.h"                // Needed for Uint32_16toStringIP_Port
 #include "ClientUDPSocket.h"                 // Needed for the complete type behind theApp->clientudp
 #include "ClientList.h"                      // Needed for FindClientByIP, GetClientsByHash
@@ -1037,6 +1038,7 @@ void CServerConnect::ResetLowIdHolePunchState()
 {
 	m_lowIdHolePunchPendingRequests = NatServerHolePunch::PendingRequestSet();
 	m_lowIdHolePunchDialBacks = NatServerHolePunch::DialBackSchedule();
+	m_lowIdHolePunchIPv6Fallbacks = NatServerHolePunch::IPv6FallbackDialSchedule();
 	m_lowIdHolePunchExpectedEndpoints = NatServerHolePunch::ExpectedEndpointRegistry();
 #ifdef AMULE_NAT_TRAVERSAL
 	if (theApp->clientudp != nullptr) {
@@ -1135,6 +1137,19 @@ void CServerConnect::ProcessPunchesAndWakes()
 
 namespace
 {
+#ifdef AMULE_NAT_IPV6_PUNCH
+// Over either family: a stream the IPv4 dial brought up, or any other one from that peer.
+bool PeerConnected(const NatPunch::VouchedPeer &peer)
+{
+	const CClientList::SourceList clients =
+		theApp->clientlist->GetClientsByHash(CMD4Hash(peer.userHash.data()));
+	return std::any_of(clients.begin(), clients.end(), [](const CClientRef &ref) {
+		const CUpDownClient *client = ref.GetClient();
+		return client != nullptr && client->IsConnected();
+	});
+}
+#endif
+
 // By the vouched hash when there is one: two peers behind one NAT can share an IP and a listen port.
 bool DialBackPeerConnected(uint32 ip, const NatServerHolePunch::DialBackSchedule::Entry &due)
 {
@@ -1146,7 +1161,12 @@ bool DialBackPeerConnected(uint32 ip, const NatServerHolePunch::DialBackSchedule
 		theApp->clientlist->GetClientsByHash(CMD4Hash(due.peer.userHash.data()));
 	return std::any_of(clients.begin(), clients.end(), [ip](const CClientRef &ref) {
 		const CUpDownClient *client = ref.GetClient();
-		return client != nullptr && client->GetIP() == ip && client->IsConnected();
+		if (client == nullptr || !client->IsConnected()) {
+			return false;
+		}
+		// A stream over IPv6 has no IPv4 to compare: the hash names the peer.
+		const CNetworkAddress &remote = client->GetSocket()->GetRemoteAddress();
+		return client->GetIP() == ip || (remote.IsIPv6() && !remote.IsIPv4Mapped());
 	});
 }
 } // namespace
@@ -1164,6 +1184,20 @@ void CServerConnect::ProcessLowIdHolePunchDialBacks()
 			theApp->clientudp->DialRendezvousPeer(ip, due.tcpPort, due.udpPort, due.peer);
 		}
 	}
+#ifdef AMULE_NAT_IPV6_PUNCH
+	// Our own 0x60 already spent the action budget of these dials.
+	for (const NatServerHolePunch::IPv6FallbackDialSchedule::Entry &due :
+		m_lowIdHolePunchIPv6Fallbacks.TakeDue(now)) {
+		if (PeerConnected(due.peer)) {
+			continue;
+		}
+		AddDebugLogLineN(logServer,
+			"No stream from the IPv4 dial of OP_LOWID_HOLEPUNCH_INFO; dialling its IPv6 "
+			"endpoint " +
+				AddressWithPort(due.address.ToWxString(), due.udpPort));
+		theApp->clientudp->DialRendezvousPeerIPv6(due.address, due.udpPort, due.peer);
+	}
+#endif
 }
 
 #endif

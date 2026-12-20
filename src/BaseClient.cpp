@@ -3578,6 +3578,19 @@ bool CUpDownClient::EndNatTDialOnHello(uint32 helloUserId)
 	return TakeRendezvousDial();
 }
 
+void CUpDownClient::EndRendezvousDialAnsweredElsewhere(uint32 helloUserId)
+{
+	if (HasBeenDeleted() || !IsRendezvousDial() || IsConnected()) {
+		return;
+	}
+	// As a hello on this dial would, so a NAT callback dial records no failure. The client goes,
+	// so no QUIC failure on its dead path stores a cooldown for the peer's hash.
+	EndNatTDialOnHello(helloUserId);
+	if (Disconnected("another stream to the peer answered")) {
+		Safe_Delete();
+	}
+}
+
 void CUpDownClient::EndNatTDialOnFailure()
 {
 	// A dial client that a source list merge made a source outlives its dial.

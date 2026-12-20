@@ -251,7 +251,8 @@ void CClientUDPSocket::MarkRendezvousStream(
 	CClientTCPSocket &socket, const CNetworkAddress &address, uint16_t port) const
 {
 	if (IsExpectedNatTPeer(address, port)) {
-		// The rendezvous outcome record is IPv4: 0 reads as no record for a native IPv6.
+		// The outcome record is keyed by IPv4: a native IPv6 reads as 0, whose only records are
+		// IPv6-only server punches, named as no record is.
 		socket.MarkRendezvousStream(RendezvousStreamOpener(address.ToIPv4NetworkOrderOrZero()));
 	}
 }
@@ -2004,9 +2005,9 @@ void CClientUDPSocket::StartIPv6Handoff(const CNetworkAddress &address,
 	// The frame names the source our datagrams pin to; with none, there is nothing to hand over.
 	facts.haveOwnIPv6 =
 		!PeerAddressing::NatTSourceIPv6(GetSocketAdvertisedIPv6(), GetSocketLocalIPv6()).IsAbsent();
-	// The frame arms QUIC and only QUIC: uTP does not run over IPv6 for us. Gate on what both
-	// sides declared, not only on what we serve: a shared set without QUIC refuses the handoff.
-	facts.quicServed = (sharedTransports & NatRendezvous::kNatTQuic) != 0;
+	// The frame arms what runs over IPv6 for us. Gate on what both sides declared, not only on what
+	// we serve: a shared set with none of it refuses the handoff.
+	facts.ipv6TransportShared = NatRendezvous::NatTTransportsOverIPv6(sharedTransports) != 0;
 	// The frames are keyed with the requester's hash when its crypt options take obfuscation, and
 	// go plain otherwise. With obfuscation required and no key, every frame would only be dropped
 	// at send time, so the handoff is refused up front, as both punch schedules refuse it.
@@ -2022,7 +2023,7 @@ void CClientUDPSocket::StartIPv6Handoff(const CNetworkAddress &address,
 	++theApp->clientlist->GetBuddyStats().own.rendezvous.ipv6Endpoint;
 	AddDebugLogLineN(logClientUDP,
 		"IPv6 handoff to " + AddressWithPort(address.ToWxString(), port) +
-			": our endpoint, QUIC only; the requester dials");
+			": our endpoint; the requester dials");
 	// The datagram from this endpoint is recognised, and the punch burst goes to it, as the IPv4
 	// handling above does for the endpoint the buddy saw.
 	ExpectNatTPeer(address, port, &peer.userHash);
@@ -2043,7 +2044,7 @@ void CClientUDPSocket::SendIPv6Handoff(const NatPunch::IPv6HandoffDue &due)
 		PeerAddressing::NatTSourceIPv6(GetSocketAdvertisedIPv6(), GetSocketLocalIPv6());
 	const NatPunch::IPv6Handoff handoff{ clientId,
 		OwnUserHash(),
-		static_cast<std::uint8_t>(ServedNatTTransports() & NatRendezvous::kNatTQuic),
+		NatRendezvous::NatTTransportsOverIPv6(ServedNatTTransports()),
 		thePrefs::GetPort(),
 		ownIPv6.IsAbsent() ? std::nullopt : std::optional<CNetworkAddress>(ownIPv6) };
 	const auto payload = NatPunch::BuildIPv6Handoff(handoff);
@@ -2175,19 +2176,20 @@ void CClientUDPSocket::TickKadRendezvous(uint64 now)
 			}
 			const uint8_t localTransports = ServedNatTTransports();
 #ifdef AMULE_NAT_IPV6_PUNCH
-			// Our IPv6 NAT-T source, when we have one and we serve QUIC over it: the ask names it
-			// so the serving buddy can hand an IPv6 requester to the target (0x01), the same
-			// source StartIPv6Handoff pins. The element names the bound port, as IPv6 is not
+			// Our IPv6 NAT-T source, when we have one and serve a transport over it: the ask
+			// names it so the serving buddy can hand an IPv6 requester to the target (0x01), the
+			// same source StartIPv6Handoff pins. The element names the bound port, as IPv6 is not
 			// translated; the tail keeps the IPv4 outside port.
 			const CNetworkAddress ownIPv6 = PeerAddressing::NatTSourceIPv6(
 				GetSocketAdvertisedIPv6(), GetSocketLocalIPv6());
 			std::optional<NatRendezvous::RequesterEndpointHint> ourUdp6;
-			if (!ownIPv6.IsAbsent() && (localTransports & NatRendezvous::kNatTQuic) != 0) {
+			if (!ownIPv6.IsAbsent() &&
+				NatRendezvous::NatTTransportsOverIPv6(localTransports) != 0) {
 				ourUdp6 = NatRendezvous::RequesterEndpointHint{ ownIPv6,
 					thePrefs::GetEffectiveUDPPort() };
 			}
 #else
-			// The handoff is QUIC-only; without the punch build there is nothing to hand over.
+			// Without the punch build there is nothing to hand over.
 			const std::optional<NatRendezvous::RequesterEndpointHint> ourUdp6;
 #endif
 			const std::vector<std::uint8_t> envelope =
@@ -2469,13 +2471,13 @@ bool CClientUDPSocket::DialRendezvousPeerIPv6(
 	// point at a third party: the same filter and ban list as the IPv4 dial, before anything is
 	// sent.
 	facts.peerAllowed = IsRendezvousPeerAllowed(address);
-	facts.quicServed = (ServedNatTTransports() & NatRendezvous::kNatTQuic) != 0;
+	facts.ipv6TransportServed = NatRendezvous::NatTTransportsOverIPv6(ServedNatTTransports()) != 0;
 	facts.socketRoom = !theApp->listensocket->TooManySockets();
 	facts.hasHash = peer.userHash != NatPunch::Hash{};
 	const NatPunch::IPv6DialRefusal refusal = NatPunch::IPv6DialRefusalOf(address, udpPort, facts);
 	if (refusal != NatPunch::IPv6DialRefusal::None) {
 		AddDebugLogLineN(logClientUDP,
-			"No QUIC dial to " + AddressWithPort(address.ToWxString(), udpPort) + ": " +
+			"No NAT-T dial to " + AddressWithPort(address.ToWxString(), udpPort) + ": " +
 				NatPunch::IPv6DialRefusalText(refusal));
 		return false;
 	}
@@ -2669,6 +2671,10 @@ bool CClientUDPSocket::NoteRendezvousHello(
 	PokeUInt32(peer.data(), ip);
 	m_punchSchedules.CancelPeer(peer, peerHash);
 #ifdef AMULE_NAT_IPV6_PUNCH
+	// The IPv4 dial of a 0x61 with an IPv6 endpoint brought this stream: no IPv6 dial follows.
+	if (theApp->serverconnect != nullptr) {
+		theApp->serverconnect->LowIdHolePunchIPv6Fallbacks().CancelPeer(peer, peerHash);
+	}
 	// A verified hello from the vouched endpoint's own host, or from the requester's own IPv4 the
 	// buddy saw, is the link the 0x11 handoffs waited for: every repeat owed to an endpoint vouched
 	// for that hash stops. The hello names its own hash, so keying by the hash alone would let any
@@ -2685,8 +2691,11 @@ bool CClientUDPSocket::NoteRendezvousHello(
 		}
 		return true;
 	}
+	const uint64 now = ::GetTickCount64();
+	// A stream over IPv6, as a dial to the IPv6 endpoint of a 0x61, has no IPv4 to match.
 	const std::optional<NatPunch::RendezvousPath> path =
-		m_rendezvousOutcomes.TakeSuccess(ip, peerHash, ::GetTickCount64());
+		streamPeer.IsIPv6() ? m_rendezvousOutcomes.TakeSuccessByHash(peerHash, now)
+				    : m_rendezvousOutcomes.TakeSuccess(ip, peerHash, now);
 	if (!path) {
 		return false;
 	}

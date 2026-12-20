@@ -182,9 +182,9 @@ public:
 		uint64 now,
 		NatPunch::RendezvousPath path,
 		const NatPunch::VouchedPeer &peer);
-	//! The requester's QUIC dial to the IPv6 endpoint a 0x61 named, which needs no TCP port: the
-	//! temporary client has the address and a LowID. Only the requester calls it. True when the
-	//! dial started: NatPunch::IPv6DialRefusalOf() let it through and
+	//! The requester's NAT-T dial to the IPv6 endpoint a 0x61 or a 0x11 handoff named, which needs
+	//! no TCP port: the temporary client has the address and a LowID. Only the requester calls it. True
+	//! when the dial started: NatPunch::IPv6DialRefusalOf() let it through and
 	//! CUpDownClient::TryNatTDial() then began it.
 	bool DialRendezvousPeerIPv6(
 		const CNetworkAddress &address, uint16 udpPort, const NatPunch::VouchedPeer &peer);

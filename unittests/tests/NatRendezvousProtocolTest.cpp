@@ -881,3 +881,11 @@ TEST(NatRendezvousProtocol, FailureReasonsHaveTheProposedValues)
 	ASSERT_EQUALS(2, static_cast<int>(NatRendezvous::ENatTFailure::Refused));
 	ASSERT_EQUALS(3, static_cast<int>(NatRendezvous::ENatTFailure::UnknownTarget));
 }
+
+TEST(NatRendezvousProtocol, OnlyQuicRunsOverIPv6UntilUtpDoes)
+{
+	ASSERT_EQUALS(NatRendezvous::kNatTQuic,
+		NatRendezvous::NatTTransportsOverIPv6(NatRendezvous::kNatTTransports));
+	ASSERT_EQUALS(0, NatRendezvous::NatTTransportsOverIPv6(0x80));
+	ASSERT_EQUALS(0, NatRendezvous::NatTTransportsOverIPv6(0));
+}

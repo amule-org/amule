@@ -267,6 +267,13 @@ inline std::vector<std::uint8_t> BuildForwardedRendezvous(
 // The NAT-T bits of a rendezvous' connect options: 0x80 for uTP, 0x40 for QUIC (eMuleAI).
 constexpr std::uint8_t kNatTQuic = 0x40;
 constexpr std::uint8_t kNatTTransports = 0x80 | kNatTQuic;
+// The NAT-T transports that run over IPv6: our uTP is IPv4 only (CanStartNatTUtpDial(),
+// CanAdmitUtpPeer()). uTP over IPv6 adds 0x80 here.
+constexpr std::uint8_t kNatTTransportsOverIPv6 = kNatTQuic;
+constexpr std::uint8_t NatTTransportsOverIPv6(std::uint8_t transports)
+{
+	return transports & kNatTTransportsOverIPv6;
+}
 // A requester's 0xA0 asks the buddy for a 0xAA (endpoint hint) with this bit.
 constexpr std::uint8_t kEndpointHintBit = 0x20;
 

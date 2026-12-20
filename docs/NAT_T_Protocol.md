@@ -789,8 +789,16 @@ dropped:
   burst. A second `0x61` for the same endpoint replaces the burst, at most 8 bursts run (the oldest
   is dropped), and a new server session drops them all. The requester of a `0x61` with only an
   IPv6 endpoint, once the burst is out, dials it over QUIC (never uTP), with no TCP port needed,
-  only when it can key its UDP, the peer passes the IP filter and ban list, QUIC is served, the
-  listen socket has room and the `0x61` gave a valid hash. uTP is out: an IPv6 address gives a
+  only when it can key its UDP, the peer passes the IP filter and ban list, a NAT-T transport that
+  runs over IPv6 is served (QUIC alone), the listen socket has room and the `0x61` gave a valid hash.
+  The requester of a `0x61` with both a usable IPv4 and such an IPv6 dials the IPv4 endpoint at
+  once, as before, and the IPv6 one under the same rules 2 s later, unless the IPv4 dial's stream
+  said hello by then (from that IPv4, with the vouched hash) or a client with the vouched hash is
+  connected over either family. So a pair whose IPv4 punch never opens, behind carrier NAT or
+  DS-Lite, still connects. With no IPv4 dial started, it dials the
+  IPv6 one at once. It does not wait for the peer's IPv6 punch: a target whose `0x61` came first
+  punches before our firewall opens, and stops its burst at our first punch, so none may reach us.
+  A new server session drops these dials. uTP is out: an IPv6 address gives a
   zero `GetConnectIP()`, so no uTP dial is left ([Sender behavior](#sender-behavior)), and
   `TryNatTDial()` dials QUIC. With "require obfuscation", the QUIC transport sends no datagram
   it cannot key (the datagram sink passes `IsClientCryptLayerRequired()`). The IPv4 handling is
@@ -831,7 +839,10 @@ dropped:
   dial still in its handshake loses to the stream that brought the `OP_HELLO`, since the peer may
   never answer it (eMuleQt has no uTP). Whichever stream brings it, that hello ends the dial, as
   an `OP_HELLOANSWER` on our own stream does: the client is an ordinary one from then on, and a NAT
-  callback's rendezvous is complete. No TCP fallback is available between two LowID peers;
+  callback's rendezvous is complete. The `OP_HELLOANSWER` of one rendezvous dial also ends our other
+  dial to that hash while it has no stream, over either family, as a `0x61` with an IPv4 and an
+  IPv6 endpoint can start both; its client goes, so its dead path stores no QUIC cooldown. No TCP
+  fallback is available between two LowID peers;
 - a failed punch: ed2k-server also runs the NAT callback, which can work where the punch does
   not, since the source dials us. So a source moves on to the
   [NAT callback](#nat-callback-eserver-1715) once per punch
@@ -1336,7 +1347,8 @@ stable `key`.
   under the NAT callback, as does a cross-server request: on the requester the attempt is the
   request and the success that source's hello, on the target the wake and the requester's hello.
   A success is a stream to or from that peer, on either side, whose hello is processed within 60
-  s (`NatPunch::RendezvousOutcomes`, at most 64 pending). In every uTP build it holds
+  s (`NatPunch::RendezvousOutcomes`, at most 64 pending). A stream over IPv6 has no IPv4 to match,
+  so it completes the rendezvous that named its hash. In every uTP build it holds
   `natt_utp_stream_moves`: connected uTP streams that followed their peer to a new source port,
   counted once per move libutp accepted. A refused or rate-limited move, and the port a handshake
   settles on, are not counted. In every QUIC build it holds `natt_quic_connection_moves`: QUIC

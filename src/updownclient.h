@@ -266,6 +266,9 @@ public:
 	//! The NAT-T dial failed. A NAT callback dial records its cooldown and the reverse request it
 	//! owes.
 	void EndNatTDialOnFailure();
+	//! The peer answered our hello on another stream: ends this client's rendezvous dial while it
+	//! has no stream of its own, as a hello on it would, and drops the client.
+	void EndRendezvousDialAnsweredElsewhere(uint32 helloUserId);
 #endif
 	void ConnectionEstablished();
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
