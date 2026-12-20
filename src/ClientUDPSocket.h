@@ -35,14 +35,17 @@
 
 class CUpDownClient;
 class CServer;
+class CMD4Hash;
 
 #include "DirectNatTPolicy.h" // Needed for SServedStats
+#include "KadCallbackCrypt.h" // Needed for Pending, SentReasks
 #include "MuleUDPSocket.h"
 #include "NatRendezvousProtocol.h"  // Needed for CSentEndpointHints
 #include "ReservedProtocolFrames.h" // Needed for CFrameLogThrottle
 #include "SourceRoutePolicy.h"      // Needed for EConnectionOpener
 
 #include <array>
+#include <initializer_list>
 #include <memory>
 #include <cstdint>
 
@@ -112,11 +115,24 @@ public:
 	//! We sent a Kad node a type 6 record that invites a direct uTP or QUIC dial
 	//! (InvitesDirectNatTDial()): AdmitsNatTDial() takes any IPv4 dial for as long as the node keeps it.
 	void NoteDirectNatTInvitation();
-	//! A 0xA0 (rendezvous) our own Kad buddy forwarded in OP_REASKCALLBACKTCP, from the requester
-	//! the buddy saw at @a ip (network order) and @a udpPort. @a body starts at the all-zero file
-	//! hash. Counted under buddy.own.rendezvous in every build; only a build with the punch schedule
-	//! acts on it: it expects the requester and punches that endpoint, and the requester dials.
-	void HandleForwardedRendezvous(uint32 ip, uint16 udpPort, const uint8_t *body, size_t size);
+	//! A control message our own Kad buddy forwarded in OP_REASKCALLBACKTCP, from the requester the
+	//! buddy saw at @a ip (network order) and @a udpPort. @a body starts at the all-zero file hash
+	//! that stands where a reask has its file hash; the opcode after it says what it is: 0xA0 a
+	//! rendezvous, 0xAD the crypt fields of a Kad callback. Any other is dropped.
+	void HandleForwardedControl(uint32 ip, uint16 udpPort, const uint8_t *body, size_t size);
+	//! An OP_CALLBACK from our buddy, for the requester at @a ip (network order) and @a tcpPort.
+	//! @a body is the whole OP_CALLBACK; @a buddyRelays: the buddy set bit 12, so a callback without
+	//! the crypt fields means the requester sent none.
+	void AnswerKadCallback(uint32 ip, uint16 tcpPort, const uint8_t *body, size_t size, bool buddyRelays);
+	//! As a requester that requires obfuscation, or of a target that does: the 0xAD reask with our
+	//! crypt fields, through the target's buddy, which may rebuild the callback request without
+	//! them. Sent before the request. @a buddyID is the stored form; @a targetIPs (network order, 0
+	//! for none) let the OP_FILENOTFOUND a target without the extension answers keep the source.
+	void SendKadCallbackCrypt(const uint8_t *buddyID,
+		uint32 buddyIP,
+		uint16 buddyPort,
+		const CMD4Hash &fileHash,
+		std::initializer_list<uint32> targetIPs);
 	//! The NAT-T transport bits (0x80 uTP, 0x40 QUIC) this node serves a forwarded rendezvous with.
 	//! Our 0x51 (KADEMLIA_FINDBUDDY_REQ) declares exactly these and HandleForwardedRendezvous()
 	//! arms exactly these, so we never claim a transport the handler would drop. 0 without NAT
@@ -393,6 +409,16 @@ protected:
 	void OnReceive(int errorCode) override;
 
 private:
+	//! A 0xA0 (rendezvous) from the requester the buddy saw at @a ip (network order) and @a udpPort.
+	//! Counted under buddy.own.rendezvous in every build; only a build with the punch schedule acts
+	//! on it: it expects the requester and punches that endpoint, and the requester dials.
+	void HandleForwardedRendezvous(uint32 ip, uint16 udpPort, const uint8_t *body, size_t size);
+	//! A 0xAD from the requester at @a ip (network order): keeps its crypt fields for the callback
+	//! that follows, and answers a callback that waits for them.
+	void HandleKadCallbackCrypt(uint32 ip, const uint8_t *body, size_t size);
+	void DialKadCallbackRequester(uint32 ip, uint16 tcpPort, const KadCallbackCrypt::CryptFields &fields);
+	KadCallbackCrypt::Pending m_kadCallbackCrypt;
+	KadCallbackCrypt::SentReasks m_kadCallbackCryptSent;
 #ifdef AMULE_UTP_TRANSPORT
 	void SendUtpDatagram(const uint8_t *payload,
 		size_t length,

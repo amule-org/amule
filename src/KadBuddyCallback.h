@@ -27,6 +27,7 @@
 
 #include "MemFile.h"
 #include "KadBuddyIdLayout.h"
+#include "KadCallbackCrypt.h"
 #include "kademlia/utils/UInt128.h"
 
 namespace Kademlia
@@ -53,6 +54,24 @@ inline bool BuildBuddyCallback(
 	callback.WriteUInt128(file);
 	callback.WriteUInt32(requesterIP);
 	callback.WriteUInt16(tcpPort);
+	// A request with the crypt fields gives a callback with them, past the hint slot, and with the
+	// tail copied unread. A partial extension is not relayed; nor is a tail over the cap, without
+	// the fields it follows being dropped.
+	using namespace KadCallbackCrypt;
+	const uint64_t rest = request.GetLength() - request.GetPosition();
+	if (rest < kHintSlotSize + kCryptFieldsSize) {
+		return true;
+	}
+	request.Seek(kHintSlotSize, wxFromCurrent);
+	uint8_t fields[kCryptFieldsSize];
+	request.Read(fields, sizeof(fields));
+	callback.Write(fields, sizeof(fields));
+	const uint64_t tail = rest - kHintSlotSize - kCryptFieldsSize;
+	if (tail > 0 && tail <= kMaxTailSize) {
+		std::vector<uint8_t> bytes(static_cast<size_t>(tail));
+		request.Read(bytes.data(), bytes.size());
+		callback.Write(bytes.data(), bytes.size());
+	}
 	return true;
 }
 

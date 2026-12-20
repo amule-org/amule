@@ -62,7 +62,8 @@ TEST(PeerCapabilities, BitPositionsAreExact)
 	ASSERT_EQUALS(0x00000008u, (uint32_t)MOD_MISCOPT_SERVING_BUDDY_PULL);
 	ASSERT_EQUALS(0x00000010u, (uint32_t)MOD_MISCOPT_NAT_TRAVERSAL_QUIC);
 	ASSERT_EQUALS(0x00000020u, (uint32_t)MOD_MISCOPT_EXTXS_SKIP_TAGS);
-	ASSERT_EQUALS(0x0000003Fu, MOD_MISCOPT_KNOWN_MASK);
+	ASSERT_EQUALS(0x00001000u, (uint32_t)MOD_MISCOPT_KADCALLBACK_CRYPT);
+	ASSERT_EQUALS(0x0000103Fu, MOD_MISCOPT_KNOWN_MASK);
 }
 
 // One decoded flag per bit, so a rotation of the enum shows up as a wrong
@@ -127,11 +128,13 @@ TEST(PeerCapabilities, PeerAdvertisingIPv6AndQuic)
 	ASSERT_FALSE(caps.SupportsServingBuddyPull());
 }
 
-// Round-trip: the fixture encoding all six documented bits survives
-// decode -> encode unchanged.
+// Round-trip: every combination of the documented bits survives decode -> encode unchanged.
 TEST(PeerCapabilities, RoundTripsEveryKnownBit)
 {
 	for (uint32_t bits = 0; bits <= MOD_MISCOPT_KNOWN_MASK; ++bits) {
+		if ((bits & ~MOD_MISCOPT_KNOWN_MASK) != 0) {
+			continue;
+		}
 		CPeerCapabilities caps;
 		caps.SetFromWire(bits);
 		ASSERT_EQUALS(bits, caps.KnownBits());
@@ -153,7 +156,7 @@ TEST(PeerCapabilities, ReservedBitsAreMaskedOff)
 	ASSERT_FALSE(caps.SupportsServingBuddyPull());
 	ASSERT_FALSE(caps.SupportsNatTraversalQuic());
 
-	// All reserved bits at once, plus every known bit: only the known six
+	// All reserved bits at once, plus every known bit: only the known ones
 	// come back out.
 	caps.SetFromWire(0xFFFFFFFFu);
 	ASSERT_EQUALS(MOD_MISCOPT_KNOWN_MASK, caps.KnownBits());
@@ -171,16 +174,17 @@ TEST(PeerCapabilities, EitherNatTBitDeclaresNatTraversal)
 	ASSERT_TRUE(caps.DeclaresNatTraversal());
 }
 
-// Extended Source Exchange and its tag skipping always; the NAT-T transports only while firewalled.
+// Extended Source Exchange, its tag skipping and the Kad callback relay always; the NAT-T transports
+// only while firewalled.
 TEST(PeerCapabilities, AdvertisesNatTTransportsOnlyWhileFirewalled)
 {
-	ASSERT_EQUALS(0x00000021u, LocalAdvertisedModMiscOptions(false, 0xC0));
-	ASSERT_EQUALS(0x00000021u, LocalAdvertisedModMiscOptions(true, 0));
-	ASSERT_EQUALS(0x00000023u, LocalAdvertisedModMiscOptions(true, 0x80));
-	ASSERT_EQUALS(0x00000031u, LocalAdvertisedModMiscOptions(true, 0x40));
-	ASSERT_EQUALS(0x00000033u, LocalAdvertisedModMiscOptions(true, 0xC0));
+	ASSERT_EQUALS(0x00001021u, LocalAdvertisedModMiscOptions(false, 0xC0));
+	ASSERT_EQUALS(0x00001021u, LocalAdvertisedModMiscOptions(true, 0));
+	ASSERT_EQUALS(0x00001023u, LocalAdvertisedModMiscOptions(true, 0x80));
+	ASSERT_EQUALS(0x00001031u, LocalAdvertisedModMiscOptions(true, 0x40));
+	ASSERT_EQUALS(0x00001033u, LocalAdvertisedModMiscOptions(true, 0xC0));
 	// The other connect-options bits name no transport.
-	ASSERT_EQUALS(0x00000021u, LocalAdvertisedModMiscOptions(true, 0x3F));
+	ASSERT_EQUALS(0x00001021u, LocalAdvertisedModMiscOptions(true, 0x3F));
 }
 
 TEST(PeerCapabilities, ExtendedSourceExchangeNeedsThePeersBitZero)
@@ -255,11 +259,15 @@ TEST(PeerCapabilities, EachBitDisplaysItsOwnName)
 	caps.SetFromWire(MOD_MISCOPT_EXTXS_SKIP_TAGS);
 	ASSERT_EQUALS(wxString("Skips unknown source exchange tags"), caps.GetDisplayText());
 
-	// All six at once: comma-separated, in table order, no trailing comma.
+	caps.SetFromWire(MOD_MISCOPT_KADCALLBACK_CRYPT);
+	ASSERT_TRUE(caps.RelaysKadCallbackCrypt());
+	ASSERT_EQUALS(wxString("Kad callback obfuscation"), caps.GetDisplayText());
+
+	// All at once: comma-separated, in table order, no trailing comma.
 	caps.SetFromWire(MOD_MISCOPT_KNOWN_MASK);
 	ASSERT_EQUALS(wxString("Extended source exchange, NAT traversal (uTP), IPv6, "
 			       "Buddy info pull, NAT traversal (QUIC), "
-			       "Skips unknown source exchange tags"),
+			       "Skips unknown source exchange tags, Kad callback obfuscation"),
 		caps.GetDisplayText());
 }
 

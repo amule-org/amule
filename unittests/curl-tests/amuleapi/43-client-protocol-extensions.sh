@@ -19,7 +19,7 @@
 #     and a list rather than one token because a peer claims any
 #     combination of them,
 #   * every token is one the daemon defines. The daemon masks the word with
-#     MOD_MISCOPT_KNOWN_MASK (0x1F) before it reaches EC, so a token outside
+#     MOD_MISCOPT_KNOWN_MASK before it reaches EC, so a token outside
 #     the known set means either the mask moved, the table in
 #     src/PeerCapabilities.h grew a row the serialiser does not know, or
 #     something re-derived the word downstream — which is the failure this
@@ -50,7 +50,7 @@ AUTH=()
 # The tokens the table in src/PeerCapabilities.h defines, in bit order. A row
 # added there without a matching entry here fails the membership check below,
 # which is the point: the two must not drift.
-KNOWN_TOKENS="extended_source_exchange nat_traversal_utp ipv6 serving_buddy_pull nat_traversal_quic extended_source_exchange_skip_tags"
+KNOWN_TOKENS="extended_source_exchange nat_traversal_utp ipv6 serving_buddy_pull nat_traversal_quic extended_source_exchange_skip_tags kad_callback_crypt"
 
 # The two properties every appearance of the field has to hold, wherever it
 # came from: it is an array, and every token in it is one the daemon defines.
