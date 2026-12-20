@@ -1021,6 +1021,7 @@ bool CUploadDiskIOThread::ReadCompletionRoutine(ReadRequest_Struct &req)
 #ifdef AMULE_SESSION_TRAFFIC_STATS
 						theStats::AddSessionTrafficUpload(
 							client->IsLowIdToLowIdSession(),
+							client->IsNatTraversalSession(),
 							client->IsIPv6Session(),
 							packet.second);
 #endif

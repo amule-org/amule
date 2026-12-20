@@ -487,6 +487,38 @@ TEST(SourceRoutePolicy, AConnectionRouteSurvivesItsPacking)
 	ASSERT_TRUE(UnpackConnectionTransport(0x30) == EConnectionTransport::TCP);
 }
 
+// The NAT traversal data counts rendezvous routes on any transport, and a direct UDP callback only
+// over uTP or QUIC. A HighID peer answered through a cross-server callback counts too (#2955).
+TEST(SourceRoutePolicy, ANatTraversalConnectionIsARendezvousOrAUdpCallbackStream)
+{
+	for (unsigned r = 0; r <= static_cast<unsigned>(EConnectionRoute::AnsweredKadBuddyRendezvous); ++r) {
+		const auto route = static_cast<EConnectionRoute>(r);
+		const bool rendezvous = route == EConnectionRoute::ForeignNatCallback ||
+					route == EConnectionRoute::ServerHolePunch ||
+					route == EConnectionRoute::NatCallback ||
+					route == EConnectionRoute::AnsweredNatCallback ||
+					route == EConnectionRoute::KadBuddyRendezvous ||
+					route == EConnectionRoute::AnsweredKadBuddyRendezvous;
+		const bool udpCallback = route == EConnectionRoute::DirectUdpCallback ||
+					 route == EConnectionRoute::AnsweredDirectCallback;
+		for (EConnectionTransport transport : { EConnectionTransport::TCP,
+			     EConnectionTransport::UTP,
+			     EConnectionTransport::QUIC }) {
+			const bool expected =
+				rendezvous || (udpCallback && transport != EConnectionTransport::TCP);
+			ASSERT_EQUALS(expected,
+				IsNatTraversalConnection(
+					PackConnectionRoute(route, transport, false, false)));
+			ASSERT_EQUALS(expected,
+				IsNatTraversalConnection(PackConnectionRoute(route, transport, true, true)));
+		}
+	}
+	// The reporter's "Answered NAT callback (QUIC, IPv4)".
+	ASSERT_TRUE(IsNatTraversalConnection(44));
+	// A route a newer daemon knows reads as none.
+	ASSERT_FALSE(IsNatTraversalConnection(0x2F));
+}
+
 // A socket we opened names its own reason; a socket we accepted is the answer to the contact in
 // flight, or a peer that came on its own.
 TEST(SourceRoutePolicy, AConnectionRouteFollowsWhoOpenedIt)

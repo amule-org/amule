@@ -162,7 +162,8 @@ void CClientTCPSocket::NoteHelloForStatistics()
 	if (m_client == nullptr) {
 		return;
 	}
-	// Two LowIDs can only meet over NAT traversal, so this is the NAT-T traffic figure.
+	// Two LowIDs meet only over NAT traversal, but NAT traversal also links a HighID to a LowID:
+	// ConnectionEstablished() classifies that from the route.
 	const bool weAreLowId = theApp->serverconnect != nullptr && theApp->serverconnect->IsConnected() &&
 				theApp->serverconnect->IsLowID();
 	m_client->NoteSessionTraffic(weAreLowId && m_client->HasLowID(), GetRemoteAddress().IsIPv6());

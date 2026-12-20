@@ -296,6 +296,7 @@ public:
 		m_ipv6Session = ipv6;
 	}
 	bool IsLowIdToLowIdSession() const { return m_lowIdToLowIdSession; }
+	bool IsNatTraversalSession() const { return m_natTraversalSession; }
 	bool IsIPv6Session() const { return m_ipv6Session; }
 #endif
 	/**
@@ -1464,6 +1465,8 @@ private:
 	std::atomic<bool> m_bIOError{ false };
 #ifdef AMULE_SESSION_TRAFFIC_STATS
 	std::atomic<bool> m_lowIdToLowIdSession{ false };
+	//! Set by ConnectionEstablished() from the connection route.
+	std::atomic<bool> m_natTraversalSession{ false };
 	std::atomic<bool> m_ipv6Session{ false };
 #endif
 

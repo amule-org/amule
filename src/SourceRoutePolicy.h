@@ -517,6 +517,33 @@ inline bool ConnectionViaProxy(std::uint8_t packed)
 	return (packed & ConnectionProxyBit) != 0;
 }
 
+//! A rendezvous route, either side's, or a direct UDP callback over uTP or QUIC. Over TCP that
+//! callback is the stock dial-back, which needs no NAT traversal.
+inline bool IsNatTraversalConnection(std::uint8_t packed)
+{
+	switch (UnpackConnectionRoute(packed)) {
+	case EConnectionRoute::ForeignNatCallback:
+	case EConnectionRoute::ServerHolePunch:
+	case EConnectionRoute::NatCallback:
+	case EConnectionRoute::AnsweredNatCallback:
+	case EConnectionRoute::KadBuddyRendezvous:
+	case EConnectionRoute::AnsweredKadBuddyRendezvous:
+		return true;
+	case EConnectionRoute::DirectUdpCallback:
+	case EConnectionRoute::AnsweredDirectCallback:
+		return UnpackConnectionTransport(packed) != EConnectionTransport::TCP;
+	case EConnectionRoute::None:
+	case EConnectionRoute::Dial:
+	case EConnectionRoute::Inbound:
+	case EConnectionRoute::ServerCallback:
+	case EConnectionRoute::KadBuddyCallback:
+	case EConnectionRoute::AnsweredServerCallback:
+	case EConnectionRoute::AnsweredKadCallback:
+		break;
+	}
+	return false;
+}
+
 struct SSourceRouteFacts
 {
 	// A LowID that is not dialled over IPv6, so only a callback reaches it.
