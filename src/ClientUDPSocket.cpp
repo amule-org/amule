@@ -874,8 +874,9 @@ void CClientUDPSocket::SendUtpDatagram(const uint8_t *payload,
 	// The libutp boundary carries IPv4 only and the adapter refuses a native IPv6 at its
 	// dial seam. Guard here as well: narrowing a native IPv6 gives zero, which
 	// CMuleUDPSocket::QueuePacket() drops as a zero destination, yet HoldPunches would
-	// still run for (0, port). Return before both. An IPv4 zero is unchanged.
-	if (!peer.IsIPv4()) {
+	// still run for (0, port). Return before both. An IPv4-mapped IPv6 is an IPv4 peer
+	// that narrows to its address, so it passes, and an IPv4 zero is unchanged.
+	if (!peer.Unmapped().IsIPv4()) {
 		return;
 	}
 	const uint32_t ip = peer.ToIPv4NetworkOrderOrZero();
