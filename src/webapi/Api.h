@@ -50,8 +50,9 @@ class CJsonWriter;
 struct AuthOutcome
 {
 	bool ok = false;
+	bool bypassed = false;
 	CHttpServer::Response rejection;
-	CJwt::VerifyResult verified;
+	CJwt::VerifyResult verified{};
 };
 
 namespace webapi
@@ -111,9 +112,10 @@ private:
 	CHttpServer::Response HandleAuthPasswords(const CHttpServer::Request &);
 	CHttpServer::Response HandleAuthPasswordsPatch(const CHttpServer::Request &);
 
-	// The one way every protected handler authenticates: bearer/cookie lookup, signature and
-	// expiry, per-IP failure limiter, revocation list, and the rule that a token older than the
-	// last credential change is dead.
+	bool CanBypassAuth(const CHttpServer::Request &req) const;
+
+	// A bearer token or session cookie always goes through the usual checks, even
+	// when the peer is on the allowlist.
 	AuthOutcome Authenticate(const CHttpServer::Request &req);
 
 	void BeginSession(const CHttpServer::Request &req,

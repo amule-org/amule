@@ -801,8 +801,11 @@ CHttpServer::Response CApiDispatcher::Dispatch(const CHttpServer::Request &req)
 	// If-None-Match would ever arrive and the validator and memo machinery here would
 	// be dead weight; it also lands on 304s, telling a cache to drop the entry it was
 	// just told is good. private alone stops a SHARED cache storing it.
-	if (RequestCarriesCredentials(req, kSessionCookieName) &&
-		resp.headers.find("Cache-Control") == resp.headers.end()) {
+	if (CanBypassAuth(req) && req.target.compare(0, 5, "/api/") == 0) {
+		// A cache cannot vary on the TCP peer.
+		resp.headers["Cache-Control"] = "private, no-store";
+	} else if (RequestCarriesCredentials(req, kSessionCookieName) &&
+		   resp.headers.find("Cache-Control") == resp.headers.end()) {
 		resp.headers["Cache-Control"] = "private";
 		// Vary is the half that matters to a cache which stores anyway.
 		AppendHeaderToken(resp.headers, "Vary", "Cookie");
@@ -1589,7 +1592,12 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 	// unaffected. Auth is deliberately NOT required: the shell is public, and the API
 	// calls it makes still pass the per-handler role gates.
 	if ((req.method == "GET" || req.method == "HEAD") && path.compare(0, 5, "/api/") != 0) {
-		return ServeStaticFile(req, path);
+		auto response = ServeStaticFile(req, path);
+		if (!m_config.AuthCfg().bypass.Empty()) {
+			// Even an embedded page could make same-origin requests as an administrator.
+			response.headers["Content-Security-Policy"] = "frame-ancestors 'self'";
+		}
+		return response;
 	}
 
 	return ErrorResponse(404, "not_found", "no such endpoint");
@@ -1841,7 +1849,7 @@ CHttpServer::Response CApiDispatcher::HandleVersion(const CHttpServer::Request &
 	// that IS presented and rejected still counts: the `update` block is an oracle a
 	// token guesser could otherwise read for free.
 	AuthOutcome auth;
-	if (RequestCarriesCredentials(req, kSessionCookieName)) {
+	if (RequestCarriesCredentials(req, kSessionCookieName) || CanBypassAuth(req)) {
 		auth = Authenticate(req);
 	}
 
@@ -2104,8 +2112,29 @@ CHttpServer::Response CApiDispatcher::HandleLogout(const CHttpServer::Request &r
 	return r;
 }
 
+bool CApiDispatcher::CanBypassAuth(const CHttpServer::Request &req) const
+{
+	const auto &bypass = m_config.AuthCfg().bypass;
+	// Never upgrade a guest or turn a rejected credential into admin access.
+	if (bypass.Empty() || RequestCarriesCredentials(req, kSessionCookieName) ||
+		!bypass.Contains(req.remote_addr)) {
+		return false;
+	}
+	return webapi::AllowBypassOrigin(FindHeaderCaseInsensitive(req.headers, "Host"),
+		FindHeaderCaseInsensitive(req.headers, "Origin"),
+		FindHeaderCaseInsensitive(req.headers, "Sec-Fetch-Site"),
+		bypass.extra_host);
+}
+
 AuthOutcome CApiDispatcher::Authenticate(const CHttpServer::Request &req)
 {
+	if (CanBypassAuth(req)) {
+		AuthOutcome out;
+		out.ok = true;
+		out.bypassed = true;
+		out.verified.role = Role::ADMIN;
+		return out;
+	}
 	return AuthenticateRequestRateLimited(req,
 		m_jwt,
 		m_revocations,
@@ -2157,10 +2186,19 @@ CHttpServer::Response CApiDispatcher::HandleSession(const CHttpServer::Request &
 	w.BeginObject();
 	w.Key("role");
 	w.ValueString(a.verified.role == Role::ADMIN ? wxT("admin") : wxT("guest"));
-	w.Key("session_id");
-	w.ValueString(wxString::FromUTF8(a.verified.jti.c_str()));
-	w.Key("expires_at");
-	w.ValueInt(static_cast<int64_t>(a.verified.exp));
+	if (a.bypassed) {
+		w.Key("auth_bypassed");
+		w.ValueBool(true);
+		w.Key("session_id");
+		w.ValueNull();
+		w.Key("expires_at");
+		w.ValueNull();
+	} else {
+		w.Key("session_id");
+		w.ValueString(wxString::FromUTF8(a.verified.jti.c_str()));
+		w.Key("expires_at");
+		w.ValueInt(static_cast<int64_t>(a.verified.exp));
+	}
 	WriteSessionUser(w, a.verified.sub);
 	w.EndObject();
 	FinalizeJsonBody(w, r);
@@ -11480,7 +11518,7 @@ boost::optional<CHttpServer::Response> CApiDispatcher::PreflightEvents(
 		CHttpServer::Response probe;
 		probe.status = 200;
 		probe.content_type = "text/event-stream";
-		probe.headers["Cache-Control"] = "no-cache";
+		probe.headers["Cache-Control"] = a.bypassed ? "private, no-store" : "no-cache";
 		probe.headers["X-Accel-Buffering"] = "no";
 		// Mirror the encoding the GET would negotiate. The probe body is empty, so
 		// nothing downstream will compress it and the header has to be stated: without
@@ -11550,7 +11588,7 @@ void CApiDispatcher::DispatchEvents(const CHttpServer::Request &req,
 
 	http_status = 200;
 	content_type = "text/event-stream";
-	response_headers["Cache-Control"] = "no-cache";
+	response_headers["Cache-Control"] = a.bypassed ? "private, no-store" : "no-cache";
 	response_headers["X-Accel-Buffering"] = "no"; // disable nginx buffering
 
 	// CORS on the SSE response too: EventSource sends `Origin` and reads the
@@ -11729,13 +11767,14 @@ void CApiDispatcher::DispatchEvents(const CHttpServer::Request &req,
 		// Auth ran once, when the stream opened. Check it again on every wake, so a logout,
 		// revocation, credential change or expiry ends the stream before it delivers more.
 		// Not through Authenticate(): its limiter would reset the IP's failure count each pass.
-		if (!AuthenticateRequest(req,
-			    m_jwt,
-			    m_revocations,
-			    kSessionCookieName,
-			    m_config.CredentialsChangedAt(),
-			    m_config.AuthCfg().proxy)
-				.ok)
+		// The peer and startup policy are fixed for the lifetime of this stream.
+		if (!a.bypassed && !AuthenticateRequest(req,
+					   m_jwt,
+					   m_revocations,
+					   kSessionCookieName,
+					   m_config.CredentialsChangedAt(),
+					   m_config.AuthCfg().proxy)
+					    .ok)
 			break;
 
 		// Live-path gap detection. The reconnect handler above only catches gaps at

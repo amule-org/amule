@@ -104,6 +104,7 @@ function useSwipeBetweenPages() {
 // password, and signing out of amuleapi alone would sign them straight back in.
 let proxyUser = null;
 let proxyLogoutUrl = null;
+let authBypassed = false;
 // When the last dead session was replaced without a form. A second death soon
 // after means the proxy signs the user in but other requests still fail, and
 // retrying again would loop and spend the rate limit of everyone behind it.
@@ -113,6 +114,7 @@ const SILENT_SIGN_IN_INTERVAL_MS = 60 * 1000;
 function rememberSession(s) {
   proxyUser = s.user || null;
   proxyLogoutUrl = s.logout_url || null;
+  authBypassed = s.auth_bypassed === true;
 }
 
 // --- root ---------------------------------------------------------------
@@ -303,9 +305,9 @@ function Toolbar({ route, onLogout }) {
                    onInput=${(e) => setLink(e.target.value)} />
             <button class="btn admin-only" type="submit">${t("app_add")}</button>
           </form>
-          <button class="btn btn-ghost" title=${t("app_logout")} onClick=${doLogout}>
+          ${!authBypassed && html`<button class="btn btn-ghost" title=${t("app_logout")} onClick=${doLogout}>
             <${Icon} name="logout" /><span class="sr-only">${t("app_logout")}</span>
-          </button>
+          </button>`}
         </div>
       </nav>
       <div class="header-tools">
@@ -315,9 +317,9 @@ function Toolbar({ route, onLogout }) {
                  onInput=${(e) => setLink(e.target.value)} />
           <button class="btn admin-only" type="submit">${t("app_add")}</button>
         </form>
-        <button class="btn btn-ghost" title=${t("app_logout")} onClick=${doLogout}>
+        ${!authBypassed && html`<button class="btn btn-ghost" title=${t("app_logout")} onClick=${doLogout}>
           <${Icon} name="logout" /><span class="sr-only">${t("app_logout")}</span>
-        </button>
+        </button>`}
       </div>
     </header>`;
 }

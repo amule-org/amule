@@ -194,6 +194,9 @@ bool CAmuleApiConfig::LoadAmuleapiConf(const wxString &path)
 			       "TokenFailureWindowSeconds=60\n"
 			       "TokenFailureThreshold=30\n"
 			       "TokenLockoutSeconds=300\n"
+			       "AuthBypassEnabled=0\n"
+			       "AuthBypassAllowlist=\n"
+			       "AuthBypassHost=\n"
 			       "ProxyAuthHeader=\n"
 			       "ProxyAuthTrustedAddresses=\n"
 			       "ProxyAuthRole=admin\n"
@@ -317,7 +320,7 @@ bool CAmuleApiConfig::LoadAmuleapiConf(const wxString &path)
 		m_auth.token_lockout_seconds = static_cast<unsigned>(n);
 	}
 
-	if (!LoadProxyAuth(cfg)) {
+	if (!LoadProxyAuth(cfg) || !LoadAuthBypass(cfg)) {
 		return false;
 	}
 
@@ -374,6 +377,45 @@ bool CAmuleApiConfig::LoadAmuleapiConf(const wxString &path)
 		m_streaming.max_concurrent_file_responses = static_cast<unsigned>(n);
 	}
 
+	return true;
+}
+
+bool CAmuleApiConfig::LoadAuthBypass(wxFileConfig &cfg)
+{
+	m_auth.bypass = webapi::AuthBypass{};
+	wxString s;
+	if (!cfg.Read("/Auth/AuthBypassEnabled", &s) || s.Trim(true).Trim(false) == "0") {
+		return true;
+	}
+	if (s != "1") {
+		m_lastError = "[Auth]/AuthBypassEnabled must be 0 or 1";
+		return false;
+	}
+
+	webapi::AuthBypass bypass;
+	if (cfg.Read("/Auth/AuthBypassHost", &s)) {
+		bypass.extra_host = std::string(s.Trim(true).Trim(false).utf8_str());
+	}
+	if (cfg.Read("/Auth/AuthBypassAllowlist", &s) && !s.Trim(true).Trim(false).empty()) {
+		wxStringTokenizer tk(s, ",", wxTOKEN_RET_EMPTY_ALL);
+		while (tk.HasMoreTokens()) {
+			const std::string item(tk.GetNextToken().Trim(true).Trim(false).utf8_str());
+			if (!bypass.Add(item)) {
+				m_lastError = "invalid [Auth]/AuthBypassAllowlist entry '" + item +
+					      "': use an IP address, a CIDR network or '*'";
+				return false;
+			}
+		}
+	}
+	// A proxy must not get admin access when its user header is missing.
+	for (const auto &peer : m_auth.proxy.trusted_addresses) {
+		if (bypass.Contains(peer)) {
+			m_lastError =
+				"[Auth]/AuthBypassAllowlist overlaps ProxyAuthTrustedAddresses: " + peer;
+			return false;
+		}
+	}
+	m_auth.bypass = std::move(bypass);
 	return true;
 }
 

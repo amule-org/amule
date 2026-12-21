@@ -534,6 +534,23 @@ void CamuleapiApp::TextShell(const wxString & /*prompt*/)
 		return;
 	}
 
+	const auto &bypass = m_apiConfig.AuthCfg().bypass;
+	if (!bypass.Empty()) {
+		const bool all_v4 = bypass.HasIPv4Wildcard();
+		const bool all_v6 = bypass.HasIPv6Wildcard();
+		const char *scope = "listed clients";
+		if (all_v4 && all_v6) {
+			scope = "ALL IPv4 and IPv6 clients";
+		} else if (all_v4) {
+			scope = "ALL IPv4 clients";
+		} else if (all_v6) {
+			scope = "ALL IPv6 clients";
+		}
+		webapi::CLogDiagnostic(LogLevel::Warning, "Auth")
+			<< "AuthBypassAllowlist grants " << scope
+			<< " passwordless admin access to the Web UI and API. "
+			   "All clients behind a listed proxy share this access.\n";
+	}
 	const webapi::ProxyAuthPolicy &proxy = m_apiConfig.AuthCfg().proxy;
 	if (proxy.Enabled()) {
 		std::string trusted;

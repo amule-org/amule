@@ -146,6 +146,24 @@ Two carriers, one token. amuleapi mints HS256 JWTs at `/auth/login`, or at `/aut
 
 If both arrive on the same request, the bearer header wins. The cookie attributes are `HttpOnly; SameSite=Strict; Path=/api/v1`, with the path prefixed by [`BasePath`](#base-url-and-transport) when one is set. Cookie lifetime tracks the JWT's `exp` claim (`Max-Age = expires_at - now`).
 
+### Address-based authentication bypass
+
+An operator can [enable passwordless admin access](../QUICKSTART-AMULEAPI.md#passwordless-access-from-trusted-addresses)
+for selected TCP peers. With no Authorization header or session cookie, a matching
+request has admin access to protected API routes and the event stream. The server
+issues no token or cookie. Explicit credentials retain their normal role and
+validation, including expiry and revocation. Password changes still require the
+current password. The separate metrics credential is unaffected.
+
+`AuthBypassAllowlist=*` matches all IPv4 and IPv6 peers. Use `0.0.0.0/0` or
+`::/0` to match just one family. IPv4-mapped IPv6 peers count as IPv4.
+An empty list matches no peers. The wildcard applies only to client addresses.
+
+The bypass requires a literal IP, `localhost` or the exact configured
+`AuthBypassHost` in Host. When present, Origin must match that authority and
+Sec-Fetch-Site must be `same-origin` or `none`. These checks apply to reads too,
+even with CORS enabled. Bypassed API responses use `Cache-Control: private, no-store`.
+
 ### Cross-origin writes
 
 `SameSite=Strict` does not stop a page on another port of the same host: the browser treats it as the same site and sends the cookie. So a `POST`, `PUT`, `PATCH` or `DELETE` without a bearer token gets `403 forbidden` when the browser marks it as cross-origin:
@@ -810,6 +828,11 @@ curl -i -X POST -H "Authorization: Bearer $TOKEN" http://$HOST/api/v1/auth/logou
 **Auth:** `GUEST`
 
 Returns the verified bearer's role and expiry. Useful for SPA bootstrap.
+
+With [address-based bypass](#address-based-authentication-bypass), the response
+includes `"auth_bypassed": true` and `"role": "admin"`. The fields `session_id`,
+`expires_at`, `user` and `logout_url` are null. Even with `include_token=true`,
+this response carries no token. There is no session for `POST /auth/logout` to revoke.
 
 ```sh
 curl -s -H "Authorization: Bearer $TOKEN" http://$HOST/api/v1/auth/session
