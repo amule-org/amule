@@ -661,14 +661,13 @@ CQuicCapsHoldoffs<CClientRef>::SCallbacks CClientUDPSocket::QuicCapsHoldoffCallb
 
 #ifdef AMULE_UTP_TRANSPORT
 void CClientUDPSocket::WatchQuicCapsDuringUtpDial(const std::array<uint8_t, 16> &peer,
-	uint32_t ipv4,
+	const CNetworkAddress &address,
 	uint16_t udpPort,
 	const std::array<uint8_t, 16> &fileHash,
 	CUpDownClient *owner)
 {
-	if (SendQuicCapsRequest(
-		    peer, CNetworkAddress::FromIPv4NetworkOrderOrAbsent(ipv4), udpPort, fileHash)) {
-		m_quicCapsHoldoffs.Watch({ peer, ipv4, udpPort, fileHash },
+	if (SendQuicCapsRequest(peer, address, udpPort, fileHash)) {
+		m_quicCapsHoldoffs.Watch({ peer, address, udpPort, fileHash },
 			::GetTickCount64(),
 			CCLIENTREF(owner, "CClientUDPSocket::quicCapsWatch"));
 	}
@@ -2017,7 +2016,7 @@ void CClientUDPSocket::HandleForwardedRendezvous(uint32 ip, uint16 udpPort, cons
 		NatPunch::VouchedPeer{ requesterHash, decision.request.connectOptions });
 #ifdef AMULE_NAT_IPV6_PUNCH
 	// The 0x01 extension's IPv6 endpoint, when the handoff goes ahead: punch it, expect it, and
-	// hand our own IPv6 endpoint to it with 0x11 frames until its QUIC link comes up. We never
+	// hand our own IPv6 endpoint to it with 0x11 frames until its link, QUIC or uTP, comes up. We never
 	// dial it.
 	if (decision.request.requesterUdp6) {
 		StartIPv6Handoff(decision.request.requesterUdp6->address,
@@ -2673,7 +2672,8 @@ bool CClientUDPSocket::DialRendezvousPeerIPv6(
 	if (peer.ipv6Transports) {
 		client->SetNatTNamedTransports(*peer.ipv6Transports);
 	}
-	// uTP is not started over IPv6 until kNatTTransportsOverIPv6 names it (CanStartNatTUtpDial()).
+	// As for IPv4, TryNatTDial() follows the usual transport order: the preferred transport first,
+	// unless the peer is known to lack it (NextTransport()).
 	const bool started = client->TryNatTDial();
 	if (!started) {
 		DeleteTemporaryClient(ref);
@@ -2854,9 +2854,8 @@ bool CClientUDPSocket::NoteRendezvousHello(
 	// A verified hello from the vouched endpoint's own host, or from the requester's own IPv4 the
 	// buddy saw, is the link the 0x11 handoffs waited for: every repeat owed to an endpoint vouched
 	// for that hash stops. The hello names its own hash, so keying by the hash alone would let any
-	// peer claiming a vouched requester's hash stop that requester's handoffs. A native IPv6 stream
-	// is QUIC, our uTP being IPv4 only; an IPv4 one from another address, or one from another host,
-	// cancels nothing.
+	// peer claiming a vouched requester's hash stop that requester's handoffs. A native IPv6 stream is
+	// QUIC or uTP; an IPv4 one from another address, or one from another host, cancels nothing.
 	m_ipv6Handoffs.CancelPeer(peerHash, peer, streamPeer);
 #endif
 	if (const auto done = m_kadRendezvousRequests.Complete(ip, peerHash, &streamPeer)) {

@@ -208,7 +208,7 @@ public:
 	//! NatPunch::IPv6HandoffRefusalOf() lets it through, the endpoint is expected and punched as
 	//! the IPv4 handling does, and a 0x11 (OP_NATT_FRAME_IPV6HANDOFF) frame naming our own IPv6
 	//! endpoint repeats every NatPunch::IPv6HandoffRepeats::kHandoffIntervalMs until the
-	//! requester's QUIC link comes up or the punch window ends. @a requesterIPv4 is the network
+	//! requester's link, QUIC or uTP, comes up or the punch window ends. @a requesterIPv4 is the network
 	//! order the buddy saw the requester at; @a sharedTransports is what both sides declared. We
 	//! never dial it.
 	void StartIPv6Handoff(const CNetworkAddress &address,
@@ -398,7 +398,7 @@ public:
 #if defined(AMULE_NAT_TRAVERSAL) && defined(AMULE_UTP_TRANSPORT)
 	//! Sends CAPS while @a owner's uTP SYN is out; an answer without uTP moves its dial to QUIC.
 	void WatchQuicCapsDuringUtpDial(const std::array<uint8_t, 16> &peer,
-		uint32_t ipv4,
+		const CNetworkAddress &address,
 		uint16_t udpPort,
 		const std::array<uint8_t, 16> &fileHash,
 		CUpDownClient *owner);

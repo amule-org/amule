@@ -519,7 +519,7 @@ struct IPv6HandoffDue
 };
 
 //! The 0x11 (OP_NATT_FRAME_IPV6HANDOFF) repeats owed to IPv6 endpoints: one every
-//! kHandoffIntervalMs until the requester's QUIC link comes up or the punch window ends, as an
+//! kHandoffIntervalMs until the requester's link, QUIC or uTP, comes up or the punch window ends, as an
 //! eMuleQt target sends them to a requester whose forwarded 0xA0 carried its IPv6 endpoint. One
 //! repeat per address and port, replaced by a second forwarded rendezvous for it or for another
 //! endpoint in its /64. When kMaxIPv6Handoffs are owed, the oldest is dropped for a new endpoint:
@@ -588,8 +588,8 @@ public:
 	//! from the requester's own IPv4 (@a requesterIPv4, the address the buddy saw) or from the
 	//! vouched endpoint's own host (@a streamPeer): the hello is the link the handoffs waited for.
 	//! The hello names its own hash, so keying by the hash alone would let any peer claiming a
-	//! vouched requester's hash stop that requester's handoffs. A native IPv6 stream is QUIC, our
-	//! uTP being IPv4 only; an IPv4 one from another address, or one from another host, is another
+	//! vouched requester's hash stop that requester's handoffs. A native IPv6 stream is QUIC or uTP;
+	//! an IPv4 one from another address, or one from another host, is another
 	//! peer and cancels nothing. True when at least one repeat went.
 	bool CancelPeer(const Hash &peerHash, const IPv4 &requesterIPv4, const CNetworkAddress &streamPeer)
 	{
