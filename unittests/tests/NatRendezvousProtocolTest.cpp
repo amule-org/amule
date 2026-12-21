@@ -882,11 +882,15 @@ TEST(NatRendezvousProtocol, FailureReasonsHaveTheProposedValues)
 	ASSERT_EQUALS(3, static_cast<int>(NatRendezvous::ENatTFailure::UnknownTarget));
 }
 
-TEST(NatRendezvousProtocol, OnlyQuicRunsOverIPv6UntilUtpDoes)
+TEST(NatRendezvousProtocol, BothTransportsRunOverIPv6)
 {
-	ASSERT_EQUALS(NatRendezvous::kNatTQuic,
+	ASSERT_EQUALS(0x80, NatRendezvous::kNatTUtp);
+	ASSERT_EQUALS(0x40, NatRendezvous::kNatTQuic);
+	ASSERT_EQUALS(NatRendezvous::kNatTTransports, NatRendezvous::kNatTUtp | NatRendezvous::kNatTQuic);
+	ASSERT_EQUALS(NatRendezvous::kNatTTransports,
 		NatRendezvous::NatTTransportsOverIPv6(NatRendezvous::kNatTTransports));
-	ASSERT_EQUALS(0, NatRendezvous::NatTTransportsOverIPv6(0x80));
-	ASSERT_EQUALS(0, NatRendezvous::NatTTransportsOverIPv6(NatRendezvous::kNatTUtp));
+	ASSERT_EQUALS(0x80, NatRendezvous::NatTTransportsOverIPv6(0x80));
+	ASSERT_EQUALS(0x40, NatRendezvous::NatTTransportsOverIPv6(0x40));
+	ASSERT_EQUALS(0xC0, NatRendezvous::NatTTransportsOverIPv6(0xFF)); // not a transport bit
 	ASSERT_EQUALS(0, NatRendezvous::NatTTransportsOverIPv6(0));
 }

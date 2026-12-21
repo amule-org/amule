@@ -3532,7 +3532,7 @@ bool CUpDownClient::StartNatTQuicDial()
 void CUpDownClient::WatchCapsDuringUtpDial()
 {
 	theApp->clientudp->WatchQuicCapsDuringUtpDial(
-		PeerHashOf(*this), GetConnectIP(), GetUDPPort(), RequestedFileHashOf(*this), this);
+		PeerHashOf(*this), GetConnectAddress(), GetUDPPort(), RequestedFileHashOf(*this), this);
 }
 #endif
 #endif

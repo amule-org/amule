@@ -268,9 +268,9 @@ inline std::vector<std::uint8_t> BuildForwardedRendezvous(
 constexpr std::uint8_t kNatTUtp = 0x80;
 constexpr std::uint8_t kNatTQuic = 0x40;
 constexpr std::uint8_t kNatTTransports = kNatTUtp | kNatTQuic;
-// The NAT-T transports that run over IPv6: uTP accepts IPv6 (CanAdmitUtpPeer()), but starts no dial
-// there until 0x80 is named here (CanStartNatTUtpDial()).
-constexpr std::uint8_t kNatTTransportsOverIPv6 = kNatTQuic;
+// The NAT-T transports that run over IPv6: both. uTP accepts IPv6 peers (CanAdmitUtpPeer()) and
+// starts a dial there as it does to an IPv4 one (CanStartNatTUtpDial()).
+constexpr std::uint8_t kNatTTransportsOverIPv6 = kNatTQuic | kNatTUtp;
 constexpr std::uint8_t NatTTransportsOverIPv6(std::uint8_t transports)
 {
 	return transports & kNatTTransportsOverIPv6;

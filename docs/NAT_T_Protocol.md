@@ -253,12 +253,13 @@ else it ends.
 
 A uTP dial is left when uTP is not tried yet and the uTP dial would start
 (`CUpDownClient::CanStartNatTUtpDial()`): uTP is built and available, the peer has an IPv4
-endpoint that the LAN filter passes, no proxy is set, the frames can be obfuscated when either side
-requires it, and the client may be redialled (`IsRedialAllowed()`). The transport order, the CAPS
-wait and the dial itself all ask this one question. A native IPv6 peer has a uTP dial left only
-when `kNatTTransportsOverIPv6` names uTP, which it does not yet: a peer without that support
-refuses uTP frames from IPv6, so the SYN would go unanswered until the dial gave up. So an IPv6
-peer has no uTP dial left, and a CAPS wait for it with no answer dials QUIC.
+endpoint that the LAN filter passes or a globally routable IPv6 one (`IsRoutableUtpPeer()`), no
+proxy is set, the frames can be obfuscated when either side requires it, and the client may be
+redialled (`IsRedialAllowed()`). The transport order, the CAPS wait and the dial itself all ask
+this one question. A native IPv6 peer is treated like an IPv4 one once `kNatTTransportsOverIPv6`
+names uTP, which it does: the dial reads the same declared transports and CAPS answer. A uTP dial
+over IPv6 only goes to a peer that gave us an IPv6 NAT-T endpoint. The CAPS watch during a uTP
+dial takes the whole peer address, so it ends the wait early over IPv6 too.
 
 uTP still accepts over IPv6. An IPv6 source may deliver the uTP frame (`0x00`) and the key frame;
 the SYN-only reflection rule is unchanged. A native IPv6 uTP datagram goes out whole through the
@@ -797,9 +798,10 @@ dropped:
   it requires that), and accepts an empty `OP_HOLEPUNCH` from that endpoint alone, which ends the
   burst. A second `0x61` for the same endpoint replaces the burst, at most 8 bursts run (the oldest
   is dropped), and a new server session drops them all. The requester of a `0x61` with only an
-  IPv6 endpoint, once the burst is out, dials it over QUIC (never uTP), with no TCP port needed,
+  IPv6 endpoint, once the burst is out, dials it with no TCP port needed,
   only when it can key its UDP, the peer passes the IP filter and ban list, a NAT-T transport that
-  runs over IPv6 is served (QUIC alone), the listen socket has room and the `0x61` gave a valid hash.
+  runs over IPv6 is served (QUIC or uTP), the listen socket has room and the `0x61` gave a valid
+  hash.
   The requester of a `0x61` with both a usable IPv4 and such an IPv6 dials the IPv4 endpoint at
   once, as before, and the IPv6 one under the same rules 2 s later, unless the IPv4 dial's stream
   said hello by then (from that IPv4, with the vouched hash) or a client with the vouched hash is
@@ -807,9 +809,13 @@ dropped:
   DS-Lite, still connects. With no IPv4 dial started, it dials the
   IPv6 one at once. It does not wait for the peer's IPv6 punch: a target whose `0x61` came first
   punches before our firewall opens, and stops its burst at our first punch, so none may reach us.
-  A new server session drops these dials. uTP is out: it is not started over IPv6 until
-  `kNatTTransportsOverIPv6` names it ([Sender behavior](#sender-behavior)), and `TryNatTDial()`
-  dials QUIC. With "require obfuscation", the QUIC transport sends no datagram
+  A new server session drops these dials. The dial goes through `TryNatTDial()` like the IPv4
+  one, so it follows the same transport order ([Sender behavior](#sender-behavior)): uTP first
+  when the user prefers it, unless the peer is known to lack it (`NextTransport()`), QUIC
+  otherwise. A peer we know nothing about, such as the target of a `0x61` whose hash we have
+  never seen, gets uTP first too, and the CAPS watch moves the dial to QUIC when the answer
+  names QUIC only. With "require
+  obfuscation", the QUIC transport sends no datagram
   it cannot key (the datagram sink passes `IsClientCryptLayerRequired()`). The IPv4 handling is
   unchanged, and the IPv6 is read from each `0x61` alone, never carried over from an earlier one. Every dial a `0x61` leads to, the
   requester's at once and the target's when the punch arrives, carries its hash and, when present,
@@ -1522,15 +1528,15 @@ reask.
   tail, the requester's IPv6 UDP endpoint, is a second endpoint the request
   named. In a build with IPv6, QUIC and NAT traversal, when
   `IPv6HandoffRefusalOf()` lets the handoff through (a nonzero port, a global
-  unscoped address, the peer allowed, an IPv6 of our own to name, QUIC in the
-  transports both sides declared, and keyable when we require obfuscation),
+  unscoped address, the peer allowed, an IPv6 of our own to name, a transport that
+  runs over IPv6 in the transports both sides declared, and keyable when we require obfuscation),
   aMule expects the endpoint and punches it as the IPv4 handling does, and hands
   it our own IPv6 endpoint with the `0x11` (`OP_NATT_FRAME_IPV6HANDOFF`) frame
   below under `0xB2` (`OP_UDPRESERVEDPROT2`) from its IPv6 socket. It never
   dials it. The requester keeps the source of that frame as the target's IPv6
   endpoint and dials it, so the requester dials there too. The frame
-  still arms QUIC alone: naming the uTP bit in it is a later step. We send our own `0x01` handoff
-  request when we serve QUIC over an IPv6 NAT-T source, and a received `0x11`
+  names the transports we serve that run over IPv6, QUIC and uTP. We send our own `0x01`
+  handoff request when we serve a transport that runs over IPv6, and a received `0x11`
   is read only while the rendezvous we sent with it is pending and names that
   target's hash: the reader parses it strictly, admits the source once per
   window, expects the peer, and dials the source of the frame. An attempt
@@ -1553,20 +1559,20 @@ reask.
   | 1 | 1 | Flags: `0x04` caps, `0x02` answer, `0x01` HasIPv6 |
   | 2 | 4 | Our client id, little-endian |
   | 6 | 16 | Our user hash: the hash names the sender, and eMuleQt matches it |
-  | 22 | 1 | Connect options: our crypt bits (`0x01` supported, `0x02` requested, `0x04` required) and the served transports that run over IPv6 (QUIC, `0x40`) |
+  | 22 | 1 | Connect options: our crypt bits (`0x01` supported, `0x02` requested, `0x04` required) and the served transports that run over IPv6 (uTP `0x80`, QUIC `0x40`) |
   | 23 | 2 | Our TCP listen port, little-endian |
   | 25 | 16 | Our public IPv6, only with the HasIPv6 flag |
 
   The answer flag is always set in what we send: eMuleQt reads a `0x11`
   as an answer. We read one only for a rendezvous we sent, with the flag on
   or off (eMuleQt sends its own handoffs off), and we send our own `0x01`
-  request only when we serve QUIC over an IPv6 NAT-T source, so every frame
+  request only when we serve a transport that runs over IPv6, so every frame
   we send is an answer. The HasIPv6 flag is set only with our IPv6, the same
   `NatTSourceIPv6()` source the datagrams pin to, and the rule above requires
   one before the handoff goes ahead. The options byte carries our crypt bits,
   as eMuleQt's does, since an aMule requester reads them as ours
-  (`IPv6HandoffOptions()`). Of the transports it carries the QUIC bit only,
-  never the uTP bit yet; eMuleQt reads only the QUIC bit, and only with the
+  (`IPv6HandoffOptions()`). Of the transports it carries the bits we serve that run over IPv6,
+  `0x80` uTP and `0x40` QUIC; eMuleQt reads only the QUIC bit, and only with the
   caps flag.
 
   The first frame goes with the punch, then one every 2 s until the requester's
@@ -1641,7 +1647,7 @@ says. Before this, a firewalled aMule did not try such a source at all.
 - **Send.** An `OP_REASKCALLBACKUDP` (`0x94`) to the source's buddy, plain, as a
   reask through a buddy is:
   `<buddy id 16><zero 16><0xA0 1><our hash 16><opts 1><file hash 16><our ip 4><udp port 2><hint 1>`.
-  When we serve QUIC over an IPv6 NAT-T source the envelope carries the optional
+  When we serve a transport that runs over IPv6 the envelope carries the optional
   `0x01` element `<0x01 1><size 1><our IPv6 16><udp port 2 LE>` naming our bound
   port, as IPv6 is not translated; the tail keeps the IPv4 outside port.
   The options are our Kad connect options plus the NAT-T transports we serve

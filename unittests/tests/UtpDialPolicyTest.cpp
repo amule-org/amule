@@ -179,11 +179,12 @@ TEST(UtpDialPolicy, ADialTakesOnlyTheTransportsThePeerNamed)
 	ASSERT_FALSE(NatTTransport::NextTransport(facts).has_value());
 }
 
-// uTP is not started over IPv6 until kNatTTransportsOverIPv6 names it, so an IPv6 dial with uTP
-// preferred goes to QUIC at once instead of after the uTP dial gives up; IPv4 is unchanged.
-TEST(UtpDialPolicy, AnIPv6DialWithUtpPreferredPicksQuic)
+// kNatTTransportsOverIPv6 names uTP, so an IPv6 dial with uTP preferred and usable picks uTP as
+// the IPv4 one does; with uTP unusable it picks QUIC.
+TEST(UtpDialPolicy, AnIPv6DialWithUtpPreferredPicksUtpWhenUsable)
 {
 	const bool utpOverIPv6 = NatRendezvous::NatTTransportsOverIPv6(NatRendezvous::kNatTUtp) != 0;
+	ASSERT_TRUE(utpOverIPv6);
 	const auto good = [](std::uint32_t) { return true; };
 	const CNetworkAddress v6 = V6(0x24, 0x00, 1);
 	const CNetworkAddress v4 = CNetworkAddress::FromIPv4NetworkOrder(0x08080808);
@@ -192,6 +193,10 @@ TEST(UtpDialPolicy, AnIPv6DialWithUtpPreferredPicksQuic)
 	facts.preferUtp = true;
 	facts.quicUsable = true;
 	facts.utpUsable = IsRoutableUtpPeer(v6, good) && MayDialUtpOverFamily(v6, utpOverIPv6);
+	ASSERT_TRUE(facts.utpUsable);
+	ASSERT_TRUE(NatTTransport::NextTransport(facts) == NatTTransport::ETransport::Utp);
+
+	facts.utpUsable = false;
 	ASSERT_TRUE(NatTTransport::NextTransport(facts) == NatTTransport::ETransport::Quic);
 
 	facts.utpUsable = IsRoutableUtpPeer(v4, good) && MayDialUtpOverFamily(v4, utpOverIPv6);
