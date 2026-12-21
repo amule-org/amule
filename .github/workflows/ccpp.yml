@@ -355,6 +355,10 @@ jobs:
       - uses: ./.github/actions/ngtcp2
         with:
           release: ${{ matrix.ngtcp2 }}
+      # Each NAT-T test runs in a network of its own (unittests/tests/own_network.sh), which Ubuntu
+      # 24.04 refuses to unprivileged programs. Without it they run one at a time, about 10 minutes.
+      - name: allow unprivileged network namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: create build system
         run: |
           cmake \
