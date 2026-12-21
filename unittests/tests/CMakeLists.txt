@@ -3978,6 +3978,16 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				${CMAKE_CURRENT_SOURCE_DIR}/ServerCallbackFailIntegrationTest.py $<TARGET_FILE:amuled>
 		)
 		set_tests_properties (ServerCallbackFailIntegrationTest PROPERTIES LABELS "integration")
+		# A HighID downloads from another daemon over TCP from its own dial, plain and obfuscated.
+		foreach (tcp_download plain obfuscated required mismatch)
+			add_test (NAME TcpDownloadIntegrationTest-${tcp_download}
+				COMMAND ${Python3_EXECUTABLE}
+					${CMAKE_CURRENT_SOURCE_DIR}/TcpDownloadIntegrationTest.py
+					$<TARGET_FILE:amuled> ${tcp_download}
+			)
+			set_tests_properties (TcpDownloadIntegrationTest-${tcp_download}
+				PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
+		endforeach ()
 		if (ENABLE_NAT_TRAVERSAL)
 			add_test (NAME LowIdHolePunchFailIntegrationTest
 				COMMAND ${Python3_EXECUTABLE}
