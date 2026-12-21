@@ -9,6 +9,7 @@ import time
 
 from ECClient import exact
 from Ed2kWire import OP_HELLOANSWER, send
+from HostAddresses import DEAD_PORT
 from KadDaemon import FILE_SIZE
 from KadWire import (KADEMLIA2_BOOTSTRAP_REQ, KADEMLIA2_BOOTSTRAP_RES, KADEMLIA2_HELLO_REQ,
                      KADEMLIA2_HELLO_RES, KADEMLIA2_PING, KADEMLIA2_PONG, KADEMLIA2_REQ,
@@ -236,8 +237,6 @@ OP_REASKCALLBACKUDP, OP_REASKCALLBACKTCP, OP_RENDEZVOUS = 0x94, 0x9A, 0xA0
 CT_MOD_MISCOPTIONS, MOD_MISCOPT_KADCALLBACK_CRYPT = 0xAA, 1 << 12
 # The connect options bit of a source that takes OP_DIRECTCALLBACKREQ.
 DIRECT_CALLBACK = 0x08
-# The discard port: nothing answers, and a punch's port sweep starts at 1024.
-DEAD_PORT = 9
 # KadCallbackCrypt.h: a callback request's hint slot, then its crypt fields, then at most this tail.
 HINT_SLOT, CRYPT_FIELDS, MAX_TAIL = 4, 1 + 16, 256
 

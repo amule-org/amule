@@ -4051,20 +4051,20 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					${CMAKE_CURRENT_SOURCE_DIR}/LowIdHolePunchLimitIntegrationTest.py $<TARGET_FILE:amuled>
 			)
 			set_tests_properties (LowIdHolePunchLimitIntegrationTest PROPERTIES LABELS "integration")
-			# The server punches two daemons to each other over IPv6 alone, on ::1. The IPv6 punch
-			# exists only with QUIC built.
+			# The server punches two daemons to each other on ::1, over IPv6 alone or after an IPv4
+			# dial that brings no stream. The IPv6 punch exists only with QUIC built.
 			if (ENABLE_IPV6 AND ENABLE_QUIC)
-				set (server_punch_ipv6_transports quic)
+				set (server_punch_ipv6_cases quic quic_fallback)
 				if (ENABLE_UTP)
-					list (APPEND server_punch_ipv6_transports utp)
+					list (APPEND server_punch_ipv6_cases utp utp_fallback)
 				endif ()
-				foreach (transport IN LISTS server_punch_ipv6_transports)
-					add_test (NAME ServerPunchIPv6IntegrationTest-${transport}
+				foreach (case IN LISTS server_punch_ipv6_cases)
+					add_test (NAME ServerPunchIPv6IntegrationTest-${case}
 						COMMAND ${Python3_EXECUTABLE}
 							${CMAKE_CURRENT_SOURCE_DIR}/ServerPunchIPv6IntegrationTest.py
-							$<TARGET_FILE:amuled> ${transport}
+							$<TARGET_FILE:amuled> ${case}
 					)
-					set_tests_properties (ServerPunchIPv6IntegrationTest-${transport}
+					set_tests_properties (ServerPunchIPv6IntegrationTest-${case}
 						PROPERTIES LABELS "integration")
 				endforeach ()
 			endif ()
