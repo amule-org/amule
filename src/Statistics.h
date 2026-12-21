@@ -465,12 +465,12 @@ public:
 	static void SetKadBannedAddresses(uint32 value) { s_kadBanned->SetValue(value); }
 #endif
 
-	// Payload exchanged with a peer whose session is LowID to LowID (we and the peer both LowID,
-	// which only NAT traversal connects) or runs over IPv6. Each figure exists only in builds
-	// that can produce it.
+	// Payload exchanged with a peer whose session is LowID to LowID (we and the peer both LowID),
+	// came about by NAT traversal (either side may be HighID), or runs over IPv6. Each figure
+	// exists only in builds that can produce it.
 #ifdef AMULE_SESSION_TRAFFIC_STATS
-	static void AddSessionTrafficUpload(bool lowIdToLowId, bool ipv6, uint32 bytes);
-	static void AddSessionTrafficDownload(bool lowIdToLowId, bool ipv6, uint32 bytes);
+	static void AddSessionTrafficUpload(bool lowIdToLowId, bool natTraversal, bool ipv6, uint32 bytes);
+	static void AddSessionTrafficDownload(bool lowIdToLowId, bool natTraversal, bool ipv6, uint32 bytes);
 #endif
 #ifdef AMULE_NAT_TRAVERSAL
 	// Server-coordinated rendezvous we acted on, and those that reached a verified hello.
@@ -739,6 +739,8 @@ private:
 #ifdef AMULE_NAT_TRAVERSAL
 	static CStatTreeItemCounter *s_lowIdToLowIdUpload;
 	static CStatTreeItemCounter *s_lowIdToLowIdDownload;
+	static CStatTreeItemCounter *s_natTraversalUpload;
+	static CStatTreeItemCounter *s_natTraversalDownload;
 	static CStatTreeItemNativeCounter *s_serverHolePunchAttempts;
 	static CStatTreeItemNativeCounter *s_serverHolePunchSuccesses;
 	static CStatTreeItemNativeCounter *s_natCallbackAttempts;

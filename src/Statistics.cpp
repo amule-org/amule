@@ -420,6 +420,8 @@ std::vector<uint64> NattDirectRowValues()
 #ifdef AMULE_NAT_TRAVERSAL
 CStatTreeItemCounter *CStatistics::s_lowIdToLowIdUpload;
 CStatTreeItemCounter *CStatistics::s_lowIdToLowIdDownload;
+CStatTreeItemCounter *CStatistics::s_natTraversalUpload;
+CStatTreeItemCounter *CStatistics::s_natTraversalDownload;
 CStatTreeItemNativeCounter *CStatistics::s_serverHolePunchAttempts;
 CStatTreeItemNativeCounter *CStatistics::s_serverHolePunchSuccesses;
 CStatTreeItemNativeCounter *CStatistics::s_natCallbackAttempts;
@@ -1033,6 +1035,9 @@ void CStatistics::InitStatsTree()
 	s_lowIdToLowIdUpload = static_cast<CStatTreeItemCounter *>(tmpRoot2->AddChild(
 		new CStatTreeItemCounter(wxTRANSLATE("LowID to LowID Data (Session): %s"))));
 	s_lowIdToLowIdUpload->SetDisplayMode(dmBytes);
+	s_natTraversalUpload = static_cast<CStatTreeItemCounter *>(tmpRoot2->AddChild(
+		new CStatTreeItemCounter(wxTRANSLATE("NAT Traversal Data (Session): %s"))));
+	s_natTraversalUpload->SetDisplayMode(dmBytes);
 #endif
 #ifdef ENABLE_IPV6
 	s_ipv6Upload = static_cast<CStatTreeItemCounter *>(
@@ -1082,6 +1087,9 @@ void CStatistics::InitStatsTree()
 	s_lowIdToLowIdDownload = static_cast<CStatTreeItemCounter *>(tmpRoot2->AddChild(
 		new CStatTreeItemCounter(wxTRANSLATE("LowID to LowID Data (Session): %s"))));
 	s_lowIdToLowIdDownload->SetDisplayMode(dmBytes);
+	s_natTraversalDownload = static_cast<CStatTreeItemCounter *>(tmpRoot2->AddChild(
+		new CStatTreeItemCounter(wxTRANSLATE("NAT Traversal Data (Session): %s"))));
+	s_natTraversalDownload->SetDisplayMode(dmBytes);
 #endif
 #ifdef ENABLE_IPV6
 	s_ipv6Download = static_cast<CStatTreeItemCounter *>(
@@ -1503,6 +1511,8 @@ void CStatistics::InitStatsTree()
 #ifdef AMULE_NAT_TRAVERSAL
 	s_lowIdToLowIdUpload->SetKey("upload_lowid_to_lowid_data");
 	s_lowIdToLowIdDownload->SetKey("download_lowid_to_lowid_data");
+	s_natTraversalUpload->SetKey("upload_nat_traversal_data");
+	s_natTraversalDownload->SetKey("download_nat_traversal_data");
 	s_serverHolePunchAttempts->SetKey("natt_server_punch_attempts");
 	s_serverHolePunchSuccesses->SetKey("natt_server_punch_successes");
 	s_natCallbackAttempts->SetKey("natt_callback_attempts");
@@ -1655,12 +1665,17 @@ void CStatistics::AddUploadToSoft(uint8 SoftType, uint32 bytes)
 }
 
 #ifdef AMULE_SESSION_TRAFFIC_STATS
-void CStatistics::AddSessionTrafficUpload(
-	[[maybe_unused]] bool lowIdToLowId, [[maybe_unused]] bool ipv6, [[maybe_unused]] uint32 bytes)
+void CStatistics::AddSessionTrafficUpload([[maybe_unused]] bool lowIdToLowId,
+	[[maybe_unused]] bool natTraversal,
+	[[maybe_unused]] bool ipv6,
+	[[maybe_unused]] uint32 bytes)
 {
 #ifdef AMULE_NAT_TRAVERSAL
 	if (lowIdToLowId) {
 		(*s_lowIdToLowIdUpload) += bytes;
+	}
+	if (natTraversal) {
+		(*s_natTraversalUpload) += bytes;
 	}
 #endif
 #ifdef ENABLE_IPV6
@@ -1670,12 +1685,17 @@ void CStatistics::AddSessionTrafficUpload(
 #endif
 }
 
-void CStatistics::AddSessionTrafficDownload(
-	[[maybe_unused]] bool lowIdToLowId, [[maybe_unused]] bool ipv6, [[maybe_unused]] uint32 bytes)
+void CStatistics::AddSessionTrafficDownload([[maybe_unused]] bool lowIdToLowId,
+	[[maybe_unused]] bool natTraversal,
+	[[maybe_unused]] bool ipv6,
+	[[maybe_unused]] uint32 bytes)
 {
 #ifdef AMULE_NAT_TRAVERSAL
 	if (lowIdToLowId) {
 		(*s_lowIdToLowIdDownload) += bytes;
+	}
+	if (natTraversal) {
+		(*s_natTraversalDownload) += bytes;
 	}
 #endif
 #ifdef ENABLE_IPV6

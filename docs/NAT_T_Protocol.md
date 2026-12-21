@@ -1361,7 +1361,14 @@ stable `key`.
 - **LowID to LowID Data (Session)** (`upload_lowid_to_lowid_data`,
   `download_lowid_to_lowid_data`), in builds with `ENABLE_NAT_TRAVERSAL`:
   payload exchanged with a LowID peer while we are LowID on a server, which only NAT traversal
-  connects.
+  or an IPv6 connection links.
+- **NAT Traversal Data (Session)** (`upload_nat_traversal_data`,
+  `download_nat_traversal_data`), in builds with `ENABLE_NAT_TRAVERSAL`: payload exchanged over a
+  connection that NAT traversal made, whatever the two IDs: its
+  [connection route](EC_Protocol.md#connection-route-of-a-client) is a foreign-server NAT callback,
+  a server hole punch, a NAT callback, a NAT callback we answered, or a Kad buddy rendezvous
+  either way, or a direct UDP callback over uTP or QUIC. A HighID peer that wakes our LowID through
+  a cross-server callback counts here, not as LowID to LowID.
 - **IPv6 Data (Session)** (`upload_ipv6_data`, `download_ipv6_data`), in `ENABLE_IPV6` builds:
   payload exchanged with a peer connected over IPv6.
 - **IPv6 (Session)** (`ipv6`, under Diagnostics, English only), in `ENABLE_IPV6` builds:

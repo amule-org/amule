@@ -9003,6 +9003,11 @@ msgstr ""
 
 #: src/Statistics.cpp
 #, c-format
+msgid "NAT Traversal Data (Session): %s"
+msgstr ""
+
+#: src/Statistics.cpp
+#, c-format
 msgid "IPv6 Data (Session): %s"
 msgstr ""
 

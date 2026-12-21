@@ -3797,6 +3797,9 @@ void CUpDownClient::ConnectionEstablished()
 		const std::optional<EContactRouteReport> inFlight = ContactInFlight(facts);
 		m_connectionRoute = m_socket->ConnectionRoute(
 			inFlight.has_value(), inFlight.value_or(EContactRouteReport::None));
+#ifdef AMULE_SESSION_TRAFFIC_STATS
+		m_natTraversalSession = IsNatTraversalConnection(m_connectionRoute);
+#endif
 	}
 	m_answerOpener = EConnectionOpener::Dial;
 
