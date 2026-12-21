@@ -792,14 +792,26 @@ public:
 		m_pending.erase(match);
 		return path;
 	}
-	//! The path of the latest live rendezvous with @a ip, left in place for its hello.
-	std::optional<RendezvousPath> LatestPath(std::uint32_t ip, std::uint64_t now) const
+	//! The IPv6 address the peer named in a rendezvous already noted, for LatestPath().
+	void NoteIPv6(RendezvousPath path, const Hash &peerHash, const CNetworkAddress &ipv6)
 	{
+		const auto match = std::find_if(m_pending.rbegin(),
+			m_pending.rend(),
+			[&](const Entry &entry) { return entry.path == path && entry.peerHash == peerHash; });
+		if (match != m_pending.rend()) {
+			match->ipv6 = ipv6;
+		}
+	}
+	//! The path of the latest live rendezvous with @a address, left in place for its hello.
+	std::optional<RendezvousPath> LatestPath(const CNetworkAddress &address, std::uint64_t now) const
+	{
+		const CNetworkAddress peer = address.Unmapped();
+		const std::uint32_t ip = peer.ToIPv4NetworkOrderOrZero();
 		const auto match =
-			std::find_if(m_pending.rbegin(), m_pending.rend(), [ip, now](const Entry &entry) {
-				return entry.ip == ip &&
-				       !(now >= entry.notedAt &&
-					       now - entry.notedAt >= kRendezvousOutcomeTtlMs);
+			std::find_if(m_pending.rbegin(), m_pending.rend(), [&](const Entry &entry) {
+				const bool same = peer.IsIPv6() ? entry.ipv6 == peer : entry.ip == ip;
+				return same && !(now >= entry.notedAt &&
+						       now - entry.notedAt >= kRendezvousOutcomeTtlMs);
 			});
 		if (match == m_pending.rend()) {
 			return std::nullopt;
@@ -815,6 +827,7 @@ private:
 		std::uint32_t ip;
 		std::optional<Hash> peerHash;
 		std::uint64_t notedAt;
+		CNetworkAddress ipv6 = CNetworkAddress::Absent();
 	};
 	void Evict(std::uint64_t now)
 	{

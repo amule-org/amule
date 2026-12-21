@@ -312,11 +312,9 @@ public:
 	//! entry, a moved port; never those windows, which exist because someone invited a dial to our
 	//! IPv4. A mapped IPv4 takes the IPv4 rules.
 	bool AdmitsNatTDial(const CNetworkAddress &address, uint16_t port);
-	//! Who opened a stream accepted from @a ip, an expected peer: the latest rendezvous with it.
-	EConnectionOpener RendezvousStreamOpener(uint32_t ip) const;
+	//! Who opened a stream accepted from @a address, an expected peer: the latest rendezvous with it.
+	EConnectionOpener RendezvousStreamOpener(const CNetworkAddress &address) const;
 	//! Marks an accepted uTP or QUIC stream as its rendezvous's own, when one announced the endpoint.
-	void MarkRendezvousStream(CClientTCPSocket &socket, uint32_t ip, uint16_t port) const;
-	//! As above for a stream from a peer of either family.
 	void MarkRendezvousStream(
 		CClientTCPSocket &socket, const CNetworkAddress &address, uint16_t port) const;
 	//! The server saw our UDP at @a ip (a 36-byte 0x61): the key IP toward peers punched in this

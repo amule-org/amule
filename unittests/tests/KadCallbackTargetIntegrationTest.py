@@ -15,6 +15,9 @@ picks the case:
   target dials obfuscated.
 - utp, quic: the downloader is firewalled too and asks the buddy for a rendezvous. The buddy
   forwards it, the target punches, and the downloader dials over its preferred transport.
+- utp6, quic6: the same with ::1 as the IPv6 of both daemons (AMULE_TEST_LOOPBACK_IPV6), and a dead
+  IPv4 UDP port for each. The downloader's request names its IPv6 endpoint. The target punches it
+  and hands over its own with OP_NATT_FRAME_IPV6HANDOFF, and the downloader dials that.
 - direct: no buddy. The target is a source that takes a direct callback, and the reachable
   downloader sends it OP_DIRECTCALLBACKREQ over UDP. The target dials it over TCP.
 - direct_utp, direct_quic: the same with a firewalled downloader. The source declares its NAT-T
@@ -41,13 +44,17 @@ CASES = {
     'crypt': (True, 'callback', None),
     'utp': (True, 'rendezvous', 'utp'),
     'quic': (True, 'rendezvous', 'quic'),
+    'utp6': (True, 'rendezvous6', 'utp'),
+    'quic6': (True, 'rendezvous6', 'quic'),
     'direct': (True, 'direct', None),
     'direct_utp': (True, 'direct_natt', 'utp'),
     'direct_quic': (True, 'direct_natt', 'quic'),
 }
 # EC_TAG_CLIENT_CONNECTION_ROUTE: EConnectionRoute in the low nibble, EConnectionTransport above it.
 # Each route as the target and as the downloader report it.
-ROUTES = {'callback': (10, 4), 'rendezvous': (14, 13), 'direct': (11, 5), 'direct_natt': (11, 5)}
+ROUTES = {'callback': (10, 4), 'rendezvous': (14, 13), 'rendezvous6': (14, 13), 'direct': (11, 5),
+          'direct_natt': (11, 5)}
+IPV6_ROUTE = 0x40
 TRANSPORTS = {None: 0, 'utp': 1, 'quic': 2}
 # EC_TAG_CLIENT_OBFUSCATION_STATUS: OBST_ENABLED, OBST_SUPPORTED.
 OBFUSCATED, SUPPORTED = 1, 2
@@ -57,8 +64,8 @@ UNREACHABLE = '198.51.100.9'
 SIZE = 1 << 20
 
 
-def client_on_route(ec, route, transport):
-    """The daemon's one client whose connection came about over route, on transport and IPv4.
+def client_on_route(ec, route, transport, ipv6):
+    """The daemon's one client whose connection came about over route, on transport and IP family.
 
     Call it once per EC connection: a later update leaves out the fields that did not change.
     """
@@ -68,8 +75,9 @@ def client_on_route(ec, route, transport):
     assert len(found) == 1, (f'{len(found)} clients on route {route}; routes: '
                              f'{[hex(number(f, "EC_TAG_CLIENT_CONNECTION_ROUTE")) for f in clients]}')
     packed = number(found[0], 'EC_TAG_CLIENT_CONNECTION_ROUTE')
-    assert (packed >> 4) & 3 == TRANSPORTS[transport] and not packed & 0xC0, (
-        f'route {packed:#x} is not {transport or "TCP"} on IPv4')
+    family = IPV6_ROUTE if ipv6 else 0
+    assert (packed >> 4) & 3 == TRANSPORTS[transport] and packed & 0xC0 == family, (
+        f'route {packed:#x} is not {transport or "TCP"} on {"IPv6" if ipv6 else "IPv4"}')
     return found[0]
 
 
@@ -79,6 +87,7 @@ def run(binary, case):
         print('SKIP: no private non-loopback IPv4 for the fake Kad contact')
         sys.exit(77)
     relays_crypt, route, transport = CASES[case]
+    ipv6 = route == 'rendezvous6'
     node = BuddyNode(address, SIZE, relays_crypt, route)
     node.start()
     try:
@@ -96,14 +105,20 @@ def run(binary, case):
             data = os.urandom(SIZE)
             (target_root / 'Incoming' / NAME).write_bytes(data)
             conf = dict(Address=address, FilterLanIPs=0, VerboseDebug=1, VerboseDebugLogfile=1,
-                        sections={'Debug': {'Cat_Kademlia Buddy': 1}})
-            env = daemon_env(target_root, AMULE_TEST_FIND_BUDDY_AFTER_S=2)
+                        sections={'Debug': {'Cat_Kademlia Buddy': 1, 'Cat_ClientUDPSocket': 1}})
+            loopback = {}
+            if ipv6:
+                # Listens on [::], and needs no proof of reachability from outside our /48.
+                conf.update(Address='', AdvertiseIPv6Mode=1)
+                loopback['AMULE_TEST_LOOPBACK_IPV6'] = 1
+            env = daemon_env(target_root, AMULE_TEST_FIND_BUDDY_AFTER_S=2, **loopback)
+            downloader_env = daemon_env(downloader_root, **loopback)
             downloader_conf = dict(conf)
             if transport:
                 downloader_conf['NatTPreferredTransport'] = int(transport == 'utp')
             with running_kad_daemon(binary, target_root, env=env, **conf) as (target, target_ec, *_), \
-                    running_kad_daemon(binary, downloader_root, **downloader_conf) as (
-                        downloader, downloader_ec, *_):
+                    running_kad_daemon(binary, downloader_root, env=downloader_env,
+                                       **downloader_conf) as (downloader, downloader_ec, *_):
                 file_hash = wait_shared(target, target_ec, [NAME], 60)[NAME]
                 if route.startswith('direct'):
                     wait_for(target, 'the buddy search', lambda: node.target is not None, 90)
@@ -116,14 +131,14 @@ def run(binary, case):
                          lambda: received.exists() and received.read_bytes() == data, 180)
                 if route == 'callback':
                     assert node.relayed, 'the download came another way than the buddy callback'
-                elif route == 'rendezvous':
+                elif route in ('rendezvous', 'rendezvous6'):
                     assert node.forwarded, 'the download came another way than the forwarded rendezvous'
                 else:
                     assert not node.relayed and not node.forwarded, (
                         'a direct request went through the buddy')
                 target_route, downloader_route = ROUTES[route]
-                answered = client_on_route(target_ec, target_route, transport)
-                source = client_on_route(downloader_ec, downloader_route, transport)
+                answered = client_on_route(target_ec, target_route, transport, ipv6)
+                source = client_on_route(downloader_ec, downloader_route, transport, ipv6)
                 assert source.get(C['EC_TAG_CLIENT_HASH']) == node.target_hash, 'another client dialled'
                 if transport is None:
                     # The direct request carries the requester's hash, as the crypt relay does.
