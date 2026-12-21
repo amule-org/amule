@@ -252,13 +252,13 @@ If a QUIC dial cannot start, or ends before its stream opens (the handshake give
 else it ends.
 
 A uTP dial is left when uTP is not tried yet and the uTP dial would start
-(`CUpDownClient::CanStartNatTUtpDial()`): uTP is built and available, the dial address
-(`GetDialAddress()`) is an IPv4 that the LAN filter passes or a globally routable IPv6 (`IsRoutableUtpPeer()`), with a UDP port, no proxy is set, the frames can be obfuscated when either side
+(`CUpDownClient::CanStartNatTUtpDial()`): uTP is built and available, the peer has an IPv4
+endpoint that the LAN filter passes, no proxy is set, the frames can be obfuscated when either side
 requires it, and the client may be redialled (`IsRedialAllowed()`). The transport order, the CAPS
-wait and the dial itself all ask this one question. An IPv6 peer whose address is not globally
-routable has no uTP dial left, and a CAPS wait for it with no answer dials QUIC. A native IPv6 uTP datagram goes out whole
-through the socket the QUIC frames use; the IPv4-only punch schedule holds nothing for it, as for QUIC. An
-IPv6 source may deliver the uTP frame (`0x00`) and the key frame; the SYN-only reflection rule is unchanged.
+wait and the dial itself all ask this one question. A native IPv6 peer has a uTP dial left only
+when `kNatTTransportsOverIPv6` names uTP, which it does not yet: a peer without that support
+refuses uTP frames from IPv6, so the SYN would go unanswered until the dial gave up. So an IPv6
+peer has no uTP dial left, and a CAPS wait for it with no answer dials QUIC.
 
 **uTP first.** aMule dials uTP and, when the peer's QUIC support is unknown, sends CAPS on the
 same schedule while the SYN is out. An answer that names QUIC but not uTP shows a peer that will
@@ -793,7 +793,7 @@ dropped:
   it requires that), and accepts an empty `OP_HOLEPUNCH` from that endpoint alone, which ends the
   burst. A second `0x61` for the same endpoint replaces the burst, at most 8 bursts run (the oldest
   is dropped), and a new server session drops them all. The requester of a `0x61` with only an
-  IPv6 endpoint, once the burst is out, dials it over QUIC or uTP in the order `TryNatTDial()` decides, with no TCP port needed,
+  IPv6 endpoint, once the burst is out, dials it over QUIC (never uTP), with no TCP port needed,
   only when it can key its UDP, the peer passes the IP filter and ban list, a NAT-T transport that
   runs over IPv6 is served (QUIC alone), the listen socket has room and the `0x61` gave a valid hash.
   The requester of a `0x61` with both a usable IPv4 and such an IPv6 dials the IPv4 endpoint at
@@ -803,9 +803,9 @@ dropped:
   DS-Lite, still connects. With no IPv4 dial started, it dials the
   IPv6 one at once. It does not wait for the peer's IPv6 punch: a target whose `0x61` came first
   punches before our firewall opens, and stops its burst at our first punch, so none may reach us.
-  A new server session drops these dials. A uTP dial is left when the IPv6 is globally routable
-  ([Sender behavior](#sender-behavior)); `TryNatTDial()` decides the order. With "require
-  obfuscation", the QUIC transport sends no datagram
+  A new server session drops these dials. uTP is out: it is not started over IPv6 until
+  `kNatTTransportsOverIPv6` names it ([Sender behavior](#sender-behavior)), and `TryNatTDial()`
+  dials QUIC. With "require obfuscation", the QUIC transport sends no datagram
   it cannot key (the datagram sink passes `IsClientCryptLayerRequired()`). The IPv4 handling is
   unchanged, and the IPv6 is read from each `0x61` alone, never carried over from an earlier one. Every dial a `0x61` leads to, the
   requester's at once and the target's when the punch arrives, carries its hash and, when present,

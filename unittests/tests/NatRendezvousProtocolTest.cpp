@@ -887,5 +887,6 @@ TEST(NatRendezvousProtocol, OnlyQuicRunsOverIPv6UntilUtpDoes)
 	ASSERT_EQUALS(NatRendezvous::kNatTQuic,
 		NatRendezvous::NatTTransportsOverIPv6(NatRendezvous::kNatTTransports));
 	ASSERT_EQUALS(0, NatRendezvous::NatTTransportsOverIPv6(0x80));
+	ASSERT_EQUALS(0, NatRendezvous::NatTTransportsOverIPv6(NatRendezvous::kNatTUtp));
 	ASSERT_EQUALS(0, NatRendezvous::NatTTransportsOverIPv6(0));
 }

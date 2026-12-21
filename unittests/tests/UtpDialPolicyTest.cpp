@@ -26,6 +26,8 @@
 #include "UtpDialPolicy.h"
 #include "HelloTieBreak.h"
 #include "QuicCapabilityCache.h"
+#include "NatRendezvousProtocol.h"
+#include "NatTTransportPolicy.h"
 #include "Types.h"
 #include <protocol/ed2k/Constants.h> // Needed for DOWNLOADTIMEOUT
 
@@ -143,6 +145,36 @@ TEST(UtpDialPolicy, AnIPv4MappedIPv6IsJudgedAsItsIPv4)
 	ASSERT_TRUE(seenForMapped != 0);
 	// And its verdict decides: a mapped peer the filter refuses is not dialled.
 	ASSERT_FALSE(IsRoutableUtpPeer(mapped, [](std::uint32_t) { return false; }));
+}
+
+TEST(UtpDialPolicy, OnlyANativeIPv6NeedsUtpOverIPv6)
+{
+	const auto mapped =
+		CNetworkAddress::IPv6FromOctets({ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF, 8, 8, 8, 8 });
+	ASSERT_TRUE(MayDialUtpOverFamily(CNetworkAddress::FromIPv4NetworkOrder(0x08080808), false));
+	ASSERT_TRUE(MayDialUtpOverFamily(mapped, false));
+	ASSERT_TRUE(MayDialUtpOverFamily(CNetworkAddress::Absent(), false));
+	ASSERT_FALSE(MayDialUtpOverFamily(V6(0x24, 0x00, 1), false));
+	ASSERT_TRUE(MayDialUtpOverFamily(V6(0x24, 0x00, 1), true));
+}
+
+// uTP is not started over IPv6 until kNatTTransportsOverIPv6 names it, so an IPv6 dial with uTP
+// preferred goes to QUIC at once instead of after the uTP dial gives up; IPv4 is unchanged.
+TEST(UtpDialPolicy, AnIPv6DialWithUtpPreferredPicksQuic)
+{
+	const bool utpOverIPv6 = NatRendezvous::NatTTransportsOverIPv6(NatRendezvous::kNatTUtp) != 0;
+	const auto good = [](std::uint32_t) { return true; };
+	const CNetworkAddress v6 = V6(0x24, 0x00, 1);
+	const CNetworkAddress v4 = CNetworkAddress::FromIPv4NetworkOrder(0x08080808);
+
+	NatTTransport::SDialFacts facts;
+	facts.preferUtp = true;
+	facts.quicUsable = true;
+	facts.utpUsable = IsRoutableUtpPeer(v6, good) && MayDialUtpOverFamily(v6, utpOverIPv6);
+	ASSERT_TRUE(NatTTransport::NextTransport(facts) == NatTTransport::ETransport::Quic);
+
+	facts.utpUsable = IsRoutableUtpPeer(v4, good) && MayDialUtpOverFamily(v4, utpOverIPv6);
+	ASSERT_TRUE(NatTTransport::NextTransport(facts) == NatTTransport::ETransport::Utp);
 }
 
 // An IPv6 rendezvous whose address is not routable has no uTP dial, so a CAPS holdoff with no answer

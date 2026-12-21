@@ -39,8 +39,8 @@
 
 // Ports are host order. A datagram carries the peer as a CNetworkAddress, either family; the
 // seams ProcessDatagram, HasRegisteredPeer, ApplyAnnouncedKey and SendUtpKeyFrame take a PeerIp.
-// The uint32 narrowings that remain (QueueUtpDatagram's path to SendTransportPacket and the
-// adapter's MakeAddress) are an IPv4 in aMule's network order (low byte first).
+// The uint32 values that remain (the tie-break and key-IP registries) are an IPv4 in aMule's
+// network order (low byte first).
 class IUtpDatagramSink
 {
 public:

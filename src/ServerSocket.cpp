@@ -172,9 +172,9 @@ void HandleLowIdHolePunchInfo(
 			NatPunch::RendezvousPath::ServerPunch,
 			peer);
 		// The punch is out first. The dial has no ExpectedEndpoints entry to mark: it is keyed by an
-		// IPv4 endpoint this frame does not have. The dial tries QUIC and uTP in the order
-		// TryNatTDial() decides: CanStartNatTUtpDial() takes the IPv6 dial address. As the IPv4 dial
-		// below, only the requester dials; the target's own connection comes with the punch.
+		// IPv4 endpoint this frame does not have. The dial tries QUIC: uTP is not started over IPv6
+		// until kNatTTransportsOverIPv6 names it. As the IPv4 dial below, only the requester dials;
+		// the target's own connection comes with the punch.
 		if (requester) {
 			theApp->clientudp->DialRendezvousPeerIPv6(*endpoints.ipv6, endpoints.udpPort6, peer);
 		}

@@ -876,25 +876,7 @@ void CClientUDPSocket::SendUtpDatagram(const uint8_t *payload,
 	// Not counted as overhead: the client socket counts the stream bytes, as for TCP.
 	//
 	// Both families go out whole, through the transport send the QUIC frames use.
-	struct SUtpPacketSender
-	{
-		CClientUDPSocket &socket;
-		void SendTransportPacket(CPacket *packet,
-			const CNetworkAddress &address,
-			uint16_t port,
-			bool encrypt,
-			const uint8_t *hash)
-		{
-			(void)socket.TrySendTransportPacket(packet,
-				address,
-				port,
-				encrypt,
-				hash,
-				TransportFrameRequiresObfuscation(
-					encrypt, hash != nullptr, thePrefs::IsClientCryptLayerRequired()));
-		}
-	} sender{ *this };
-	QueueUtpDatagram<CPacket>(sender, payload, length, peer, port, encrypt, userHash);
+	QueueUtpDatagram<CPacket>(*this, payload, length, peer, port, encrypt, userHash);
 #ifdef ENABLE_NAT_TRAVERSAL
 	// Each datagram holds the punch steps there, a SYN retransmit 3 s on as well. The punch
 	// schedule is an IPv4 rendezvous record, so a native IPv6 peer has none to hold, as for QUIC.
@@ -2682,7 +2664,7 @@ bool CClientUDPSocket::DialRendezvousPeerIPv6(
 	CClientRef ref{ client CLIENT_DEBUGSTRING("Rendezvous dial IPv6") };
 	client->SetUDPPort(udpPort);
 	client->MarkRendezvousDial(false);
-	// uTP is a candidate too: CanStartNatTUtpDial() takes the dial address, of either family.
+	// uTP is not started over IPv6 until kNatTTransportsOverIPv6 names it (CanStartNatTUtpDial()).
 	const bool started = client->TryNatTDial();
 	if (!started) {
 		DeleteTemporaryClient(ref);

@@ -86,6 +86,14 @@ inline bool IsRoutableUtpPeer(const CNetworkAddress &address, GoodIPv4 &&goodIPv
 	return peer.IsIPv4() && goodIPv4(peer.ToIPv4NetworkOrderOrZero());
 }
 
+// Whether a uTP dial may start to this address' family: anything but a native IPv6 always, a native
+// IPv6 only when @a utpOverIPv6 (NatRendezvous::NatTTransportsOverIPv6() names uTP). A peer without
+// this support refuses uTP frames from IPv6, so the dial would wait out its timeout before QUIC.
+inline bool MayDialUtpOverFamily(const CNetworkAddress &address, bool utpOverIPv6)
+{
+	return utpOverIPv6 || !address.Unmapped().IsIPv6();
+}
+
 // A NAT-T rendezvous uTP dial. The dial, the transport order and the CAPS holdoff all decide on
 // these facts, so none counts on a uTP dial that the dial refuses. @a routableEndpoint: a UDP port
 // and an address the peer can be reached at: a good IPv4, or a globally routable IPv6.

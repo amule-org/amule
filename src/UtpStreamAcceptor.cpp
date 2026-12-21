@@ -98,7 +98,7 @@ SUtpIncomingSynDecision CUtpStreamAcceptor::DecideIncomingSyn(
 		AddDebugLogLineN(logClient,
 			CFormat("Simultaneous uTP open with %s: our UDP endpoint cannot order it, the hello "
 				"decides") %
-				Uint32_16toStringIP_Port(remoteIp, port));
+				AddressWithPort(ip.ToNetworkAddress().ToWxString(), port));
 		// No winner: a peer that cannot order either takes this branch too, and two incoming
 		// winners keep two streams.
 		return {};
@@ -107,13 +107,13 @@ SUtpIncomingSynDecision CUtpStreamAcceptor::DecideIncomingSyn(
 	if (facts.externalUdpPort != 0) {
 		AddDebugLogLineN(logClient,
 			CFormat("Simultaneous uTP open with %s: our UDP port %u, keeping the %s stream") %
-				Uint32_16toStringIP_Port(remoteIp, port) % facts.externalUdpPort %
-				(keepIncoming ? "incoming" : "outgoing"));
+				AddressWithPort(ip.ToNetworkAddress().ToWxString(), port) %
+				facts.externalUdpPort % (keepIncoming ? "incoming" : "outgoing"));
 	} else {
 		AddDebugLogLineN(logClient,
 			CFormat("Simultaneous uTP open with %s: our address orders it, keeping the %s "
 				"stream") %
-				Uint32_16toStringIP_Port(remoteIp, port) %
+				AddressWithPort(ip.ToNetworkAddress().ToWxString(), port) %
 				(keepIncoming ? "incoming" : "outgoing"));
 	}
 	if (keepIncoming) {
