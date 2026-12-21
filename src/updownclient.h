@@ -1292,6 +1292,11 @@ public:
 		return natT;
 	}
 	bool ShouldReceiveCryptUDPPackets() const;
+#ifdef AMULE_UTP_TRANSPORT
+	//! Whether our uTP frames to this peer go obfuscated. They are NAT-T datagrams, so over IPv6 a
+	//! host that advertises none keys them on the local address it chose.
+	bool ShouldObfuscateUtpFrames() const;
+#endif
 	//! Whether an ed2k stream to this peer should carry obfuscation.
 	bool WantsStreamObfuscation() const;
 

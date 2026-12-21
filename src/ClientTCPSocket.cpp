@@ -189,7 +189,7 @@ void CClientTCPSocket::ApplyUtpCryptParameters()
 	if (!HasUtpTransport() || m_client == nullptr) {
 		return;
 	}
-	const bool encrypt = m_client->ShouldReceiveCryptUDPPackets() && m_client->HasValidHash();
+	const bool encrypt = m_client->ShouldObfuscateUtpFrames();
 	// As the RC4 layer does on TCP, "require" holds for the whole stream: an obfuscated SYN must not
 	// be followed by plain frames once the hello is read.
 	if (!encrypt && thePrefs::IsClientCryptLayerRequired()) {

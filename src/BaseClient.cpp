@@ -3482,7 +3482,7 @@ bool CUpDownClient::CanStartNatTUtpDial() const
 			MayDialUtpOverFamily(GetConnectAddress(),
 				NatRendezvous::NatTTransportsOverIPv6(NatRendezvous::kNatTUtp) != 0) &&
 			NatTTransport::PeerNamesTransport(GetNatTNamedTransports(), NatRendezvous::kNatTUtp),
-		ShouldReceiveCryptUDPPackets(),
+		ShouldObfuscateUtpFrames(),
 		thePrefs::IsClientCryptLayerRequired() || RequiresCryptLayer());
 	return IsRedialAllowed() && DecideUtpDial(facts) == EUtpDialDecision::TryUtp;
 }
@@ -3493,7 +3493,7 @@ bool CUpDownClient::StartNatTUtpDial()
 		return false;
 	}
 	IUtpContext *utp = theApp->clientudp->GetUtpContext();
-	const bool obfuscateFrames = ShouldReceiveCryptUDPPackets();
+	const bool obfuscateFrames = ShouldObfuscateUtpFrames();
 	std::unique_ptr<IStreamTransport> transport;
 	const SUtpDialOptions dialOptions{ true, ::GetTickCount64(), ECID() };
 	if (!utp->Dial(PeerAddressing::PeerIp(GetConnectAddress()),
@@ -5658,6 +5658,14 @@ bool CUpDownClient::ShouldReceiveCryptUDPPackets() const
 	return theApp->clientudp != nullptr ? theApp->clientudp->ClientKeyIP(GetConnectIP()) != 0
 					    : theApp->GetPublicIP(true) != 0;
 }
+
+#ifdef AMULE_UTP_TRANSPORT
+bool CUpDownClient::ShouldObfuscateUtpFrames() const
+{
+	return WantsStreamObfuscation() && theApp->clientudp != nullptr &&
+	       theApp->clientudp->CanKeyNatTUdp(GetConnectAddress());
+}
+#endif
 
 void CUpDownClient::ProcessCaptchaRequest(CMemFile *data)
 {

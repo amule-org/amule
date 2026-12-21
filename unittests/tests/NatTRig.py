@@ -330,14 +330,17 @@ class Node:
         return next((name for name, value in TRANSPORTS.items() if value == bits), None)
 
 
-def log_in(binary, nodes, server, address, stack, env=None):
+def log_in(binary, nodes, server, address, stack, env=None, connect=True):
     """Starts the daemons, waits until they share their files, and logs both in to server. env adds
-    variables to each daemon's environment."""
+    variables to each daemon's environment. Without connect, each daemon connects on its own, to the
+    server in its server.met."""
     for node in nodes:
         node.proc, node.ec = stack.enter_context(running_daemon(
             binary, node.root, node.ports, env=daemon_env(node.root, **(env or {}))))
     for node in nodes:
         node.hashes = wait_shared(node.proc, node.ec, [name for name, _ in node.files], 60)
+        if not connect:
+            continue
         assert node.ec.call(C['EC_OP_SERVER_ADD'], [
             string(C['EC_TAG_SERVER_ADDRESS'], f'{address}:{server.port}')])[0] == C['EC_OP_NOOP']
         assert node.ec.call(C['EC_OP_SERVER_CONNECT'])[0] == C['EC_OP_NOOP']
