@@ -123,8 +123,9 @@ vulnerabilities or a system already compromised outside aMule.
   restricted primary token (NULL restricting SID, other groups/user deny-only,
   privileges removed). Trusted loader/runtime startup uses low integrity and
   a restricted impersonation token retaining only the caller's existing access.
-  Startup uses a separate, noninteractive window station and low-integrity
-  desktop; the restricted token receives no access to the interactive desktop.
+  Startup uses a new low-integrity desktop on the logon session's noninteractive
+  window station, which needs no administrator rights; the restricted token
+  receives no access to the interactive desktop.
   Both stages start detached, using inherited standard handles without creating
   a console whose initialization would require additional permissions.
   The parser's output handles are pipes. The trusted launcher relays at most

@@ -54,6 +54,10 @@ class SandboxTests(unittest.TestCase):
         self.assertIn(b'create private parser desktop failed', result.stderr)
         self.assertIn(b'Windows error', result.stderr)
 
+    @unittest.skipUnless(os.name == 'nt', 'Windows launcher without administrator rights')
+    def test_launcher_works_without_administrator_rights(self):
+        self.run_action('launcher-without-admin')
+
     @unittest.skipUnless(os.name == 'nt', 'Windows output pipe containment')
     def test_output_handles_cannot_resize_files_and_output_is_bounded(self):
         self.run_action('resize-output')
