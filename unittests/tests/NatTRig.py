@@ -342,8 +342,8 @@ def log_in(binary, nodes, server, address, stack, env=None):
             string(C['EC_TAG_SERVER_ADDRESS'], f'{address}:{server.port}')])[0] == C['EC_OP_NOOP']
         assert node.ec.call(C['EC_OP_SERVER_CONNECT'])[0] == C['EC_OP_NOOP']
     assert server.wait_logins(30), 'the daemons did not both log in'
-    for node, lowid in zip(nodes, LOWIDS, strict=True):
-        node.user_hash = server.sessions[lowid].hash
+    for node in nodes:
+        node.user_hash = server.sessions[server.lowids[node.ports[1]]].hash
 
 
 def print_failure(result, nodes):
