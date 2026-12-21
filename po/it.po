@@ -22,7 +22,7 @@ msgstr ""
 "Project-Id-Version: aMule 2.3.3\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-20 10:57+0000\n"
+"PO-Revision-Date: 2026-12-21 09:56+0000\n"
 "Last-Translator: Got3nks <got3nks@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Italian <https://hosted.weblate.org/projects/amule/amule-application/it/>\n"
 "Language: it\n"
@@ -4208,7 +4208,7 @@ msgstr "Basco"
 
 #: src/LanguageList.cpp
 msgid "Bengali"
-msgstr ""
+msgstr "Bengalese"
 
 #: src/LanguageList.cpp
 msgid "Bulgarian"
@@ -4347,9 +4347,8 @@ msgid "Ukrainian"
 msgstr "Ucraino"
 
 #: src/LanguageList.cpp
-#, fuzzy
 msgid "Vietnamese"
-msgstr "Nome file"
+msgstr "Vietnamita"
 
 #: src/libs/common/Format.cpp
 #, c-format
@@ -7305,6 +7304,10 @@ msgstr "Attraversamento NAT (QUIC)"
 msgid "Skips unknown source exchange tags"
 msgstr "Salta i tag sconosciuti dello scambio fonti"
 
+#: src/PeerCapabilities.h
+msgid "Kad callback obfuscation"
+msgstr "Offuscamento della callback Kad"
+
 #: src/Preferences.cpp
 msgid "Media metadata: FFProbePath is obsolete; aMule now uses its bundled media parser. Removing the old setting."
 msgstr "Metadati multimediali: FFProbePath è obsoleto; aMule ora usa il suo analizzatore integrato. L'impostazione precedente viene rimossa."
@@ -9208,6 +9211,11 @@ msgstr "Overhead da offuscamento (UDP): %s"
 #, c-format
 msgid "LowID to LowID Data (Session): %s"
 msgstr "Dati da ID basso a ID basso (sessione): %s"
+
+#: src/Statistics.cpp
+#, c-format
+msgid "NAT Traversal Data (Session): %s"
+msgstr "Dati di attraversamento NAT (sessione): %s"
 
 #: src/Statistics.cpp
 #, c-format
@@ -11177,10 +11185,6 @@ msgstr "Migrazione di una vecchia ECPassword modificata dopo un downgrade; il ve
 #, fuzzy, c-format
 #~ msgid "Buddies Connected: %llu"
 #~ msgstr " è connesso a "
-
-#, fuzzy
-#~ msgid "NAT Traversal (Session)"
-#~ msgstr "Attraversamento NAT (uTP)"
 
 #, fuzzy
 #~ msgid "Keyword publish"

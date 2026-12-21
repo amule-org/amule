@@ -20,7 +20,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-20 10:57+0000\n"
+"PO-Revision-Date: 2026-12-21 12:33+0000\n"
 "Last-Translator: Marcelo Roberto Jimenez <mrjimenez@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Portuguese (Brazil) <https://hosted.weblate.org/projects/amule/amule-application/pt_BR/>\n"
 "Language: pt_BR\n"
@@ -4202,7 +4202,7 @@ msgstr "Basco"
 
 #: src/LanguageList.cpp
 msgid "Bengali"
-msgstr ""
+msgstr "Bengali"
 
 #: src/LanguageList.cpp
 msgid "Bulgarian"
@@ -4341,9 +4341,8 @@ msgid "Ukrainian"
 msgstr "Ucraniano"
 
 #: src/LanguageList.cpp
-#, fuzzy
 msgid "Vietnamese"
-msgstr "Nome do Arquivo"
+msgstr "Vietnamita"
 
 #: src/libs/common/Format.cpp
 #, c-format
@@ -7299,6 +7298,10 @@ msgstr "Travessia de NAT (QUIC)"
 msgid "Skips unknown source exchange tags"
 msgstr "Ignora tags desconhecidas da troca de fontes"
 
+#: src/PeerCapabilities.h
+msgid "Kad callback obfuscation"
+msgstr "Ofuscação de callback de Kad"
+
 #: src/Preferences.cpp
 msgid "Media metadata: FFProbePath is obsolete; aMule now uses its bundled media parser. Removing the old setting."
 msgstr "Metadados de mídia: FFProbePath está obsoleto; o aMule agora usa seu analisador de mídia embutido. Removendo a configuração antiga."
@@ -9201,6 +9204,11 @@ msgstr "Overhead de criptografia (UDP): %s"
 #, c-format
 msgid "LowID to LowID Data (Session): %s"
 msgstr "Dados LowID para LowID (Sessão): %s"
+
+#: src/Statistics.cpp
+#, c-format
+msgid "NAT Traversal Data (Session): %s"
+msgstr "Dados de Travessia de NAT (Sessão): %s"
 
 #: src/Statistics.cpp
 #, c-format
@@ -11266,9 +11274,6 @@ msgstr "Migrando um ECPassword legado alterado após um downgrade; o verificador
 #, c-format
 #~ msgid "Reasks Received: %llu"
 #~ msgstr "Novos pedidos recebidos: %llu"
-
-#~ msgid "NAT Traversal (Session)"
-#~ msgstr "Travessia de NAT (Sessão)"
 
 #, c-format
 #~ msgid "Successful Server Hole Punches: %s"

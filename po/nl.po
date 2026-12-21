@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-17 19:03+0000\n"
+"PO-Revision-Date: 2026-12-21 12:33+0000\n"
 "Last-Translator: Watchman89 <watchman89@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Dutch <https://hosted.weblate.org/projects/amule/amule-application/nl/>\n"
 "Language: nl\n"
@@ -4197,7 +4197,7 @@ msgstr "Baskisch"
 
 #: src/LanguageList.cpp
 msgid "Bengali"
-msgstr ""
+msgstr "Bengaals"
 
 #: src/LanguageList.cpp
 msgid "Bulgarian"
@@ -4336,9 +4336,8 @@ msgid "Ukrainian"
 msgstr "Oekraïens"
 
 #: src/LanguageList.cpp
-#, fuzzy
 msgid "Vietnamese"
-msgstr "Bestandsnaam"
+msgstr "Vietnamees"
 
 #: src/libs/common/Format.cpp
 #, c-format
@@ -7295,6 +7294,10 @@ msgstr "NAT traversal (QUIC)"
 msgid "Skips unknown source exchange tags"
 msgstr "Slaat onbekende bronuitwisselingslabels over"
 
+#: src/PeerCapabilities.h
+msgid "Kad callback obfuscation"
+msgstr "Kad-terugroep obfuscatie"
+
 #: src/Preferences.cpp
 msgid "Media metadata: FFProbePath is obsolete; aMule now uses its bundled media parser. Removing the old setting."
 msgstr "Media-metadata: FFProbePath is verouderd. aMule gebruikt nu de bijgevoegde mediaparser. De oude instelling wordt verwijderd."
@@ -9197,6 +9200,11 @@ msgstr "Crypt overhead (UDP): %s"
 #, c-format
 msgid "LowID to LowID Data (Session): %s"
 msgstr "LaagID naar LaagID Gegevens (Sessie): %s"
+
+#: src/Statistics.cpp
+#, c-format
+msgid "NAT Traversal Data (Session): %s"
+msgstr "NAT Traversal Gegevens (Sessie): %s"
 
 #: src/Statistics.cpp
 #, c-format
@@ -11266,9 +11274,6 @@ msgstr "Migreren van een vernaderde ECPassword na downgrade. De vorige verificat
 #, c-format
 #~ msgid "Reasks Received: %llu"
 #~ msgstr "Hervragen Ontvangen: %llu"
-
-#~ msgid "NAT Traversal (Session)"
-#~ msgstr "NAT Traversal (Sessie)"
 
 #, c-format
 #~ msgid "Successful Server Hole Punches: %s"

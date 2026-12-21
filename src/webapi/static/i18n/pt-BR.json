@@ -1153,5 +1153,7 @@
   "search_min_bitrate": "Taxa de bits mínima (kbit/s)",
   "search_min_duration": "Duração mínima (s)",
   "prefs_extra_upload_slots_warning": "Os slots de upload extras precisam de um limite de upload definido logo abaixo da velocidade real da sua linha. Sem limite, eles não têm efeito. Com um limite acima da velocidade da sua linha, eles adicionam slots a uma linha saturada.",
-  "prefs_field_connection_extra_upload_slots_enabled": "Adicionar slots de upload enquanto o upload estiver abaixo do limite"
+  "prefs_field_connection_extra_upload_slots_enabled": "Adicionar slots de upload enquanto o upload estiver abaixo do limite",
+  "stats_tree_upload_nat_traversal_data": "Dados de Travessia de NAT (Sessão): %s",
+  "stats_tree_download_nat_traversal_data": "Dados de Travessia de NAT (Sessão): %s"
 }

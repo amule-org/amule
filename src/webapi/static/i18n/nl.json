@@ -1143,5 +1143,7 @@
   "search_min_bitrate": "Min. bitwaarde (kbit/s)",
   "search_min_duration": "Min. duur (s)",
   "prefs_extra_upload_slots_warning": "Extra uploadslots hebben een uploadlimiet die net onde uw echte verbindingsnelheid is ingesteld. Zonder limiet doen ze niets. Met een limiet boven uw verbindingsnelheid voegen ze slots zou aan een verzadigde verbinding.",
-  "prefs_field_connection_extra_upload_slots_enabled": "Voeg uploadslots toe terwijl upload onder de limiet is"
+  "prefs_field_connection_extra_upload_slots_enabled": "Voeg uploadslots toe terwijl upload onder de limiet is",
+  "stats_tree_upload_nat_traversal_data": "NAT Traversal Gegevens (Sessie): %s",
+  "stats_tree_download_nat_traversal_data": "NAT Traversal Gegevens (Sessie): %s"
 }

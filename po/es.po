@@ -7306,6 +7306,10 @@ msgstr "Superación de NAT (QUIC)"
 msgid "Skips unknown source exchange tags"
 msgstr "Omite etiquetas desconocidas de intercambio de fuentes"
 
+#: src/PeerCapabilities.h
+msgid "Kad callback obfuscation"
+msgstr ""
+
 #: src/Preferences.cpp
 msgid "Media metadata: FFProbePath is obsolete; aMule now uses its bundled media parser. Removing the old setting."
 msgstr "Metadatos multimedia: FFProbePath está obsoleto; aMule ahora utiliza su analizador multimedia integrado. Eliminando la configuración antigua."
@@ -9208,6 +9212,11 @@ msgstr "Tráfico adicional por el cifrado (UDP): %s"
 #, c-format
 msgid "LowID to LowID Data (Session): %s"
 msgstr "Datos de LowID a LowID (sesión): %s"
+
+#: src/Statistics.cpp
+#, fuzzy, c-format
+msgid "NAT Traversal Data (Session): %s"
+msgstr "NAT Traversal (sesión)"
 
 #: src/Statistics.cpp
 #, c-format
@@ -11177,9 +11186,6 @@ msgstr "Migrando la clave heredada ECPassword modificada tras degradar la versi�
 #, fuzzy, c-format
 #~ msgid "Buddies Connected: %llu"
 #~ msgstr " está conectado a "
-
-#~ msgid "NAT Traversal (Session)"
-#~ msgstr "NAT Traversal (sesión)"
 
 #, c-format
 #~ msgid "Successful Server Hole Punches: %s"

@@ -7366,6 +7366,10 @@ msgstr ""
 msgid "Skips unknown source exchange tags"
 msgstr ""
 
+#: src/PeerCapabilities.h
+msgid "Kad callback obfuscation"
+msgstr ""
+
 #: src/Preferences.cpp
 msgid "Media metadata: FFProbePath is obsolete; aMule now uses its bundled media parser. Removing the old setting."
 msgstr ""
@@ -9300,6 +9304,11 @@ msgstr "Šifrēšanas trafiks (UDP): %s"
 #, fuzzy, c-format
 msgid "LowID to LowID Data (Session): %s"
 msgstr "Lejupielādētie dati (sesija (kopā)): %s"
+
+#: src/Statistics.cpp
+#, fuzzy, c-format
+msgid "NAT Traversal Data (Session): %s"
+msgstr "Augšupielādēti šajā sesijā (Pavisam kopā): %s"
 
 #: src/Statistics.cpp
 #, fuzzy, c-format

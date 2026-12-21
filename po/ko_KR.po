@@ -7365,6 +7365,10 @@ msgstr ""
 msgid "Skips unknown source exchange tags"
 msgstr ""
 
+#: src/PeerCapabilities.h
+msgid "Kad callback obfuscation"
+msgstr ""
+
 #: src/Preferences.cpp
 msgid "Media metadata: FFProbePath is obsolete; aMule now uses its bundled media parser. Removing the old setting."
 msgstr ""
@@ -9288,6 +9292,11 @@ msgstr "암호화 추가자원 (UDP): %s"
 #, fuzzy, c-format
 msgid "LowID to LowID Data (Session): %s"
 msgstr "내려받은 데이터 (세션 (전체)): %s"
+
+#: src/Statistics.cpp
+#, fuzzy, c-format
+msgid "NAT Traversal Data (Session): %s"
+msgstr "올려준 데이터 (세션 (전체)): %s"
 
 #: src/Statistics.cpp
 #, fuzzy, c-format

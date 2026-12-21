@@ -7343,6 +7343,10 @@ msgstr "Обход NAT (QUIC)"
 msgid "Skips unknown source exchange tags"
 msgstr "Пропускает неизвестные теги обмена источниками"
 
+#: src/PeerCapabilities.h
+msgid "Kad callback obfuscation"
+msgstr ""
+
 #: src/Preferences.cpp
 msgid "Media metadata: FFProbePath is obsolete; aMule now uses its bundled media parser. Removing the old setting."
 msgstr "Метаданные медиафайлов: параметр FFProbePath устарел; теперь aMule использует встроенный парсер медиафайлов. Удаление устаревшего параметра."
@@ -9278,6 +9282,11 @@ msgstr "Потери шифрования (UDP): %s"
 #, c-format
 msgid "LowID to LowID Data (Session): %s"
 msgstr "Данные LowID–LowID (за сеанс): %s"
+
+#: src/Statistics.cpp
+#, fuzzy, c-format
+msgid "NAT Traversal Data (Session): %s"
+msgstr "Обход NAT (за сеанс)"
 
 #: src/Statistics.cpp
 #, c-format
@@ -11349,9 +11358,6 @@ msgstr "Выполняется миграция изменённого уста�
 #, c-format
 #~ msgid "Reasks Received: %llu"
 #~ msgstr "Получено повторных запросов: %llu"
-
-#~ msgid "NAT Traversal (Session)"
-#~ msgstr "Обход NAT (за сеанс)"
 
 #, c-format
 #~ msgid "Successful Server Hole Punches: %s"

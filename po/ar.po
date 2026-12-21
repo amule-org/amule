@@ -7331,6 +7331,10 @@ msgstr ""
 msgid "Skips unknown source exchange tags"
 msgstr ""
 
+#: src/PeerCapabilities.h
+msgid "Kad callback obfuscation"
+msgstr ""
+
 #: src/Preferences.cpp
 msgid "Media metadata: FFProbePath is obsolete; aMule now uses its bundled media parser. Removing the old setting."
 msgstr ""
@@ -9249,6 +9253,11 @@ msgstr "نفقات التشفير الإضافية (UDP): %s"
 #, fuzzy, c-format
 msgid "LowID to LowID Data (Session): %s"
 msgstr "البيانات المحمّلة (الجلسة (الإجمالي)): %s"
+
+#: src/Statistics.cpp
+#, fuzzy, c-format
+msgid "NAT Traversal Data (Session): %s"
+msgstr "البيانات المرفوعة (الجلسة (الإجمالي)): %s"
 
 #: src/Statistics.cpp
 #, fuzzy, c-format

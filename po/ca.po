@@ -17,7 +17,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-17 19:02+0000\n"
+"PO-Revision-Date: 2026-12-21 08:47+0000\n"
 "Last-Translator: Kisnov <kisnov@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Catalan <https://hosted.weblate.org/projects/amule/amule-application/ca/>\n"
 "Language: ca\n"
@@ -4197,7 +4197,7 @@ msgstr "Basc"
 
 #: src/LanguageList.cpp
 msgid "Bengali"
-msgstr ""
+msgstr "Bengalí"
 
 #: src/LanguageList.cpp
 msgid "Bulgarian"
@@ -4336,9 +4336,8 @@ msgid "Ukrainian"
 msgstr "Ucranià"
 
 #: src/LanguageList.cpp
-#, fuzzy
 msgid "Vietnamese"
-msgstr "Nom del fitxer"
+msgstr "Vietnamita"
 
 #: src/libs/common/Format.cpp
 #, c-format
@@ -7294,6 +7293,10 @@ msgstr "Travessia de NAT (QUIC)"
 msgid "Skips unknown source exchange tags"
 msgstr "Omet les etiquetes desconegudes de l'intercanvi de fonts"
 
+#: src/PeerCapabilities.h
+msgid "Kad callback obfuscation"
+msgstr "Ofuscació de la retrotrucada de Kad"
+
 #: src/Preferences.cpp
 msgid "Media metadata: FFProbePath is obsolete; aMule now uses its bundled media parser. Removing the old setting."
 msgstr "Metadades multimèdia: FFProbePath està obsolet; ara l'aMule fa servir el seu analitzador multimèdia inclòs. S'elimina l'opció antiga."
@@ -9196,6 +9199,11 @@ msgstr "Excedent per xifrat (UDP): %s"
 #, c-format
 msgid "LowID to LowID Data (Session): %s"
 msgstr "Dades d'ID Baixa a ID Baixa (Sessió): %s"
+
+#: src/Statistics.cpp
+#, fuzzy, c-format
+msgid "NAT Traversal Data (Session): %s"
+msgstr "Travessia de NAT (Sessió)"
 
 #: src/Statistics.cpp
 #, c-format
@@ -11165,9 +11173,6 @@ msgstr "S'està migrant un ECPassword antic modificat després de tornar a una v
 #, fuzzy, c-format
 #~ msgid "Buddies Connected: %llu"
 #~ msgstr " està connectat a "
-
-#~ msgid "NAT Traversal (Session)"
-#~ msgstr "Travessia de NAT (Sessió)"
 
 #, c-format
 #~ msgid "Successful Server Hole Punches: %s"

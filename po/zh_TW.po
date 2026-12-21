@@ -7276,6 +7276,10 @@ msgstr "NAT 穿透 (QUIC)"
 msgid "Skips unknown source exchange tags"
 msgstr "略過無法識別的來源交換標籤"
 
+#: src/PeerCapabilities.h
+msgid "Kad callback obfuscation"
+msgstr ""
+
 #: src/Preferences.cpp
 msgid "Media metadata: FFProbePath is obsolete; aMule now uses its bundled media parser. Removing the old setting."
 msgstr "媒體中繼資料：FFProbePath 已淘汰，aMule 現在使用隨附的媒體解析程式。正在移除舊設定。"
@@ -9153,6 +9157,11 @@ msgstr "混淆額外使用的流量 (UDP)：%s"
 #, c-format
 msgid "LowID to LowID Data (Session): %s"
 msgstr "LowID 用戶端之間的資料量 (本次執行)：%s"
+
+#: src/Statistics.cpp
+#, fuzzy, c-format
+msgid "NAT Traversal Data (Session): %s"
+msgstr "IPv6 資料量 (本次執行)：%s"
 
 #: src/Statistics.cpp
 #, c-format
