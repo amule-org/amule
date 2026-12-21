@@ -30,6 +30,7 @@
 #ifdef ENABLE_NAT_TRAVERSAL
 
 #include "NatPunch.h"
+#include "NatRendezvousProtocol.h" // Needed for NatTTransportsOverIPv6
 #include "NetworkAddress.h"
 #include "PeerAddressing.h"
 #include "include/protocol/ed2k/Client2Client/UDP.h" // Needed for OP_HOLEPUNCH
@@ -221,13 +222,14 @@ inline const char *IPv6HandoffRefusalText(IPv6HandoffRefusal refusal)
 
 // The 0x11 (OP_NATT_FRAME_IPV6HANDOFF) payload, as eMuleQt's sendHandoff writes it
 // (NatRendezvous.cpp): <version 1><flags 1><client id 4 LE><our hash 16><connect options 1>
-// <our TCP port 2 LE>[<our IPv6 16>]. We never read 0x11, so every frame we send is an answer.
+// <our TCP port 2 LE>[<our IPv6 16>]. We send one only as an answer, and read one as the requester.
 constexpr std::uint8_t kIPv6HandoffVersion = 1;
 //! The HasIPv6 flag: the frame names our IPv6 at the end, and only then.
 constexpr std::uint8_t kIPv6HandoffFlagHasIPv6 = 0x01;
-//! The answer flag: the frame answers a handoff request. We never read 0x11, so ours always has it.
+//! The answer flag: the frame answers a handoff request. Ours always has it.
 constexpr std::uint8_t kIPv6HandoffFlagAnswer = 0x02;
-//! The caps flag: the sender supports the frame's capabilities.
+//! The caps flag: the sender supports the frame's capabilities. With it, the connect options'
+//! NAT-T bits are the transports the sender runs over IPv6 (IPv6HandoffTransports()).
 constexpr std::uint8_t kIPv6HandoffFlagCaps = 0x04;
 //! The payload without our IPv6, and with it.
 constexpr std::size_t kIPv6HandoffSize = 25;
@@ -241,15 +243,25 @@ struct IPv6Handoff
 	std::uint32_t clientId = 0;
 	//! The hash that names the sender: eMuleQt matches the frame to the requester by it.
 	Hash userHash{};
-	//! The NAT-T connect options the frame declares: the served transports through
-	//! NatRendezvous::NatTTransportsOverIPv6(), as the frame rides IPv6.
+	//! The sender's crypt options and the NAT-T transports it runs over IPv6, as eMuleQt writes the
+	//! byte (IPv6HandoffOptions()).
 	std::uint8_t connectOptions = 0;
 	//! Our TCP listen port, little-endian.
 	std::uint16_t tcpPort = 0;
 	//! Our public IPv6, the same source our NAT-T datagrams pin to (NatTSourceIPv6()); absent
 	//! sends no HasIPv6 flag and no address, the 25-byte payload.
 	std::optional<CNetworkAddress> ownIPv6;
+	//! Read: the caps flag. What we build always has it.
+	bool caps = false;
 };
+
+//! Our 0x11 connect options: our crypt bits and the NAT-T transports we serve over IPv6. A
+//! requester reads the crypt bits as ours, so they cannot be left out.
+inline std::uint8_t IPv6HandoffOptions(std::uint8_t ourConnectOptions, std::uint8_t servedTransports) noexcept
+{
+	return std::uint8_t(
+		(ourConnectOptions & 0x07) | NatRendezvous::NatTTransportsOverIPv6(servedTransports));
+}
 
 //! The 0x11 payload: the version, the flags, and the frame's fields in wire order. The HasIPv6
 //! flag and the sixteen address bytes go together, so an address that will not write out sends
@@ -282,7 +294,7 @@ inline std::vector<std::uint8_t> BuildIPv6Handoff(const IPv6Handoff &handoff) no
 //! Reads the 0x11 payload back: the version, the exact size, and a non-zero sender hash. The
 //! HasIPv6 flag and the sixteen address bytes travel together, so a size without the flag, or the
 //! flag without the size, does not parse. The caps flag is optional on what we read: eMuleQt up to
-//! 0.8.9 sends handoffs without it, and eMuleQt runs NAT-T over QUIC only.
+//! 0.8.9 sends handoffs without it, and such a frame names no transports.
 //! The answer flag is optional too: eMuleQt sends its own handoffs with it off, and an aMule
 //! requester never sends one for it to answer.
 inline std::optional<IPv6Handoff> ParseIPv6Handoff(const std::uint8_t *data, std::size_t size) noexcept
@@ -294,8 +306,6 @@ inline std::optional<IPv6Handoff> ParseIPv6Handoff(const std::uint8_t *data, std
 		return std::nullopt;
 	}
 	const std::uint8_t flags = data[1];
-	// The caps flag is optional: eMuleQt up to 0.8.9 sends handoffs without it, and eMuleQt runs
-	// NAT-T over QUIC only, so the QUIC assumption holds either way.
 	const bool hasIPv6 = (flags & kIPv6HandoffFlagHasIPv6) != 0;
 	if (hasIPv6 != (size == kIPv6HandoffSizeWithIPv6)) {
 		return std::nullopt;
@@ -315,7 +325,18 @@ inline std::optional<IPv6Handoff> ParseIPv6Handoff(const std::uint8_t *data, std
 	if (hasIPv6) {
 		handoff.ownIPv6 = CNetworkAddress::FromIPv6Bytes(data + optionsAt + 3);
 	}
+	handoff.caps = (flags & kIPv6HandoffFlagCaps) != 0;
 	return handoff;
+}
+
+//! The transports the sender of @a handoff runs over IPv6, as connect-options bits: only with the
+//! caps flag, since an older frame's byte holds crypt bits alone.
+inline std::optional<std::uint8_t> IPv6HandoffTransports(const IPv6Handoff &handoff) noexcept
+{
+	if (!handoff.caps) {
+		return std::nullopt;
+	}
+	return std::uint8_t(handoff.connectOptions & NatRendezvous::kNatTTransports);
 }
 
 //! Whether an OP_EMULEPROT datagram from a native IPv6 source is an OP_HOLEPUNCH to accept: an

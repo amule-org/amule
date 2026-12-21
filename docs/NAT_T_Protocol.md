@@ -1536,8 +1536,12 @@ reask.
   window, expects the peer, and dials the source of the frame. An attempt
   binds only its first handoff source: a frame from any other source is
   dropped, as eMuleQt binds its attempt to its first handoff. We read handoffs
-  with or without the caps flag: eMuleQt up to 0.8.9 sends them without, and
-  eMuleQt runs NAT-T over QUIC only, so the QUIC assumption holds either way.
+  with or without the caps flag (eMuleQt up to 0.8.9 sends them without). With
+  it, the options byte's NAT-T bits are the transports the target runs over
+  IPv6, and the dial to the source takes only those (`IPv6HandoffTransports()`,
+  `PeerNamesTransport()`); without it, the declared transports and a CAPS
+  answer decide, as for any dial. The byte's crypt bits are the target's crypt
+  options.
 
   The payload, as eMuleQt's `sendHandoff` writes it:
 
@@ -1547,7 +1551,7 @@ reask.
   | 1 | 1 | Flags: `0x04` caps, `0x02` answer, `0x01` HasIPv6 |
   | 2 | 4 | Our client id, little-endian |
   | 6 | 16 | Our user hash: the hash names the sender, and eMuleQt matches it |
-  | 22 | 1 | Connect options: the served transports masked to QUIC (`0x40`) |
+  | 22 | 1 | Connect options: our crypt bits (`0x01` supported, `0x02` requested, `0x04` required) and the served transports that run over IPv6 (QUIC, `0x40`) |
   | 23 | 2 | Our TCP listen port, little-endian |
   | 25 | 16 | Our public IPv6, only with the HasIPv6 flag |
 
@@ -1557,8 +1561,11 @@ reask.
   request only when we serve QUIC over an IPv6 NAT-T source, so every frame
   we send is an answer. The HasIPv6 flag is set only with our IPv6, the same
   `NatTSourceIPv6()` source the datagrams pin to, and the rule above requires
-  one before the handoff goes ahead. The options byte carries the QUIC bit
-  only, never the uTP bit yet, and eMuleQt never reads `0x80` there.
+  one before the handoff goes ahead. The options byte carries our crypt bits,
+  as eMuleQt's does, since an aMule requester reads them as ours
+  (`IPv6HandoffOptions()`). Of the transports it carries the QUIC bit only,
+  never the uTP bit yet; eMuleQt reads only the QUIC bit, and only with the
+  caps flag.
 
   The first frame goes with the punch, then one every 2 s until the requester's
   verified hello ends it, the endpoint answers with a punch (the punch window's

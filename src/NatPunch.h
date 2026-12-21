@@ -208,6 +208,9 @@ struct VouchedPeer
 {
 	Hash userHash{};
 	std::optional<std::uint8_t> cryptOptions;
+	//! The NAT-T transports the peer itself names for a dial to its IPv6, as connect-options bits
+	//! (a 0x11 with its caps flag). Absent when it named none.
+	std::optional<std::uint8_t> ipv6Transports;
 
 	std::optional<Hash> CryptHash() const { return ClientCryptHash(userHash, cryptOptions.value_or(0)); }
 };
