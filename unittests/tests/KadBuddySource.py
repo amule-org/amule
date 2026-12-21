@@ -1,18 +1,22 @@
 # Copyright (c) 2026 aMule Team
 # SPDX-License-Identifier: GPL-2.0-or-later
 """A firewalled Kad source behind a buddy, its fake nodes, and the waits the buddy tests use."""
+import os
 import socket
 import struct
 import threading
 import time
 
+from ECClient import exact
+from Ed2kWire import OP_HELLOANSWER, send
 from KadDaemon import FILE_SIZE
 from KadWire import (KADEMLIA2_BOOTSTRAP_REQ, KADEMLIA2_BOOTSTRAP_RES, KADEMLIA2_HELLO_REQ,
                      KADEMLIA2_HELLO_RES, KADEMLIA2_PING, KADEMLIA2_PONG, KADEMLIA2_REQ,
                      KADEMLIA2_RES, KADEMLIA2_SEARCH_RES, KADEMLIA2_SEARCH_SOURCE_REQ,
-                     KADEMLIA_CALLBACK_REQ, TAG_BUDDYHASH, TAG_BUDDYPOINTER, TAG_ENCRYPTION,
-                     TAG_FILESIZE, TAG_SERVERIP, TAG_SERVERPORT, TAG_SOURCEIP, TAG_SOURCEPORT,
-                     TAG_SOURCETYPE, kad2_hello, kad_ip, tag, unpack_kad_packet)
+                     KADEMLIA_CALLBACK_REQ, KADEMLIA_FINDBUDDY_REQ, KADEMLIA_FINDBUDDY_RES,
+                     TAG_BUDDYHASH, TAG_BUDDYPOINTER, TAG_ENCRYPTION, TAG_FILESIZE, TAG_SERVERIP,
+                     TAG_SERVERPORT, TAG_SOURCEIP, TAG_SOURCEPORT, TAG_SOURCETYPE, kad2_hello,
+                     kad_ip, tag, unpack_kad_packet)
 
 
 # The fake node's Kad ID, as write_private_contacts packs the first contact.
@@ -223,3 +227,137 @@ class Storer(FakeNode):
             self.requests.append((time.monotonic(), 'record', body[:16]))
         else:
             super().handle(opcode, body, peer)
+
+
+OP_EDONKEYPROT, OP_EMULEPROT = 0xE3, 0xC5
+OP_HELLO, OP_CALLBACK, OP_BUDDYPING, OP_BUDDYPONG = 0x01, 0x99, 0x9F, 0xA0
+# CT_MOD_MISCOPTIONS, and its bit for a buddy that relays the requester's hash and crypt options.
+CT_MOD_MISCOPTIONS, MOD_MISCOPT_KADCALLBACK_CRYPT = 0xAA, 1 << 12
+# KadCallbackCrypt.h: a callback request's hint slot, then its crypt fields, then at most this tail.
+HINT_SLOT, CRYPT_FIELDS, MAX_TAIL = 4, 1 + 16, 256
+
+
+def swap_words(value):
+    """A 16-byte ID between Kad's packet layout and the byte array, which swap each 32-bit word."""
+    return b''.join(value[i:i + 4][::-1] for i in range(0, 16, 4))
+
+
+class BuddyNode(FakeNode):
+    """The only Kad contact of a firewalled target and of a downloader, and the target's buddy.
+
+    It offers itself to the target's buddy search and takes the target's TCP buddy link. A
+    downloader's source search gets the target behind this buddy, and its KADEMLIA_CALLBACK_REQ
+    reaches the target as OP_CALLBACK, as a buddy relays it. With relays_crypt, the buddy hello
+    says so and the relay keeps the requester's hash and crypt options; without, it relays as a
+    stock buddy does.
+    """
+
+    def __init__(self, address, file_size, relays_crypt):
+        super().__init__(address, with_buddy_hash=False)
+        self.address = address
+        self.file_size = file_size
+        self.relays_crypt = relays_crypt
+        self.greeted = set()
+        self.user_hash = os.urandom(16)
+        # The target's KADEMLIA_FINDBUDDY_REQ: <buddy ID 16><client hash 16><TCP port 2><options 1>.
+        self.target = None
+        self.link = None
+        self.linked = threading.Event()
+        self.relayed = []
+        self.listener = socket.socket()
+        self.listener.bind((address, 0))
+        self.listener.listen(1)
+        self.tcp_port = self.listener.getsockname()[1]
+        threading.Thread(target=self.serve_link, daemon=True).start()
+
+    @property
+    def target_hash(self):
+        """The target's user hash, as EC lists it."""
+        return swap_words(self.target[16:32])
+
+    def run(self):
+        while self.running:
+            try:
+                packet, peer = self.sock.recvfrom(65535)
+            except socket.timeout:
+                continue
+            except OSError:
+                return
+            packet = unpack_kad_packet(packet)
+            if packet[:1] == b'\xe4':
+                if peer not in self.greeted:
+                    self.send_hello(peer, KADEMLIA2_HELLO_REQ)
+                    self.greeted.add(peer)
+                self.handle(packet[1], packet[2:], peer)
+
+    def handle(self, opcode, body, peer):
+        if opcode == KADEMLIA_FINDBUDDY_REQ:
+            self.target = body[:35]
+            # Echo its buddy ID; then our hash, our TCP port and no crypt, so the link is plain.
+            self.send(peer, KADEMLIA_FINDBUDDY_RES, body[:16] + swap_words(self.user_hash)
+                      + struct.pack('<HB', self.tcp_port, 0))
+        elif opcode == KADEMLIA2_SEARCH_SOURCE_REQ and self.target is not None:
+            self.send(peer, KADEMLIA2_SEARCH_RES, NODE_ID + body[:16] + struct.pack('<H', 1)
+                      + self.target[16:32] + self.source_record())
+        elif opcode == KADEMLIA_CALLBACK_REQ and self.link is not None:
+            self.relayed.append(body)
+            self.relay(body, peer[0])
+        else:
+            super().handle(opcode, body, peer)
+
+    def source_record(self):
+        """The target as a firewalled source behind this buddy. Only the crypt bits of its connect
+        options: with its NAT-T transports, a downloader could ask for a rendezvous instead."""
+        tcp_port, options = struct.unpack_from('<HB', self.target, 32)
+        tags = [tag(TAG_SOURCETYPE, 0x09, 3),
+                tag(TAG_SOURCEIP, 0x03, kad_ip(self.address)),
+                tag(TAG_SOURCEPORT, 0x08, tcp_port),
+                tag(TAG_FILESIZE, 0x03, self.file_size),
+                tag(TAG_BUDDYHASH, 0x02, swap_words(self.target[:16]).hex().encode()),
+                tag(TAG_SERVERIP, 0x03, kad_ip(self.address)),
+                tag(TAG_SERVERPORT, 0x08, self.port),
+                tag(TAG_ENCRYPTION, 0x09, options & 0x07)]
+        return bytes([len(tags)]) + b''.join(tags)
+
+    def relay(self, request, requester_ip):
+        """KADEMLIA_CALLBACK_REQ <buddy ID 16><file 16><TCP port 2>[<hint 4><fields 17>[tail]] as
+        OP_CALLBACK <buddy ID 16><file 16><IP 4, Kad's host order><TCP port 2>[<fields 17>[tail]]."""
+        body = (self.target[:16] + request[16:32]
+                + struct.pack('<I', int.from_bytes(socket.inet_aton(requester_ip), 'big'))
+                + request[32:34])
+        rest = request[34:]
+        if self.relays_crypt and len(rest) >= HINT_SLOT + CRYPT_FIELDS:
+            tail = rest[HINT_SLOT + CRYPT_FIELDS:]
+            body += rest[HINT_SLOT:HINT_SLOT + CRYPT_FIELDS] + (tail if len(tail) <= MAX_TAIL else b'')
+        self.link.sendall(struct.pack('<BIB', OP_EMULEPROT, len(body) + 1, OP_CALLBACK) + body)
+
+    def hello_answer(self):
+        name = b'buddy'
+        tags = [b'\x02\x01\x00\x01' + struct.pack('<H', len(name)) + name,
+                b'\x03\x01\x00\x11' + struct.pack('<I', 0x3C)]
+        if self.relays_crypt:
+            tags.append(b'\x03\x01\x00' + bytes([CT_MOD_MISCOPTIONS])
+                        + struct.pack('<I', MOD_MISCOPT_KADCALLBACK_CRYPT))
+        return (self.user_hash + socket.inet_aton(self.address)
+                + struct.pack('<HI', self.tcp_port, len(tags)) + b''.join(tags) + bytes(6))
+
+    def serve_link(self):
+        try:
+            sock = self.listener.accept()[0]
+            while True:
+                protocol, length = struct.unpack('<BI', exact(sock, 5))
+                data = exact(sock, length)
+                if (protocol, data[0]) == (OP_EDONKEYPROT, OP_HELLO):
+                    send(sock, OP_HELLOANSWER, self.hello_answer())
+                    self.link = sock
+                    self.linked.set()
+                elif (protocol, data[0]) == (OP_EMULEPROT, OP_BUDDYPING):
+                    sock.sendall(struct.pack('<BIB', OP_EMULEPROT, 1, OP_BUDDYPONG))
+        except (EOFError, OSError):
+            pass
+
+    def stop(self):
+        super().stop()
+        self.listener.close()
+        if self.link is not None:
+            self.link.close()
