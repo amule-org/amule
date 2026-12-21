@@ -26,27 +26,76 @@
 #endif
 
 #ifdef _WIN32
+#include <aclapi.h>
+#include <sddl.h>
 #include <shellapi.h>
+#include <vector>
 
 namespace
 {
-// Only administrators may name a window station, and CI runs elevated. Runs the read-input
-// action again with the Administrators group deny-only, as for a standard user.
-int readInputWithoutAdministrators()
+// The current token with the Administrators group deny-only. An elevated token's default DACL
+// grants only Administrators and SYSTEM, so give it a standard user's: the user and SYSTEM, on
+// the token itself and on the objects it creates.
+HANDLE standardUserToken()
 {
 	HANDLE token = nullptr;
 	if (!OpenProcessToken(GetCurrentProcess(),
-		    TOKEN_DUPLICATE | TOKEN_QUERY | TOKEN_ASSIGN_PRIMARY | TOKEN_ADJUST_DEFAULT,
+		    TOKEN_DUPLICATE | TOKEN_QUERY | TOKEN_ASSIGN_PRIMARY | TOKEN_ADJUST_DEFAULT | WRITE_DAC,
 		    &token))
-		return 99;
+		return nullptr;
 	unsigned char administrators[SECURITY_MAX_SID_SIZE];
 	DWORD size = sizeof(administrators);
 	SID_AND_ATTRIBUTES disabled{ administrators, 0 };
+	std::vector<unsigned char> user(sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE);
+	LPWSTR userText = nullptr;
+	PSECURITY_DESCRIPTOR descriptor = nullptr;
+	PACL dacl = nullptr;
+	BOOL present = FALSE, defaulted = FALSE;
 	HANDLE standard = nullptr;
-	const bool restricted =
+	bool ok =
 		CreateWellKnownSid(WinBuiltinAdministratorsSid, nullptr, administrators, &size) &&
+		GetTokenInformation(token, TokenUser, user.data(), static_cast<DWORD>(user.size()), &size) &&
+		ConvertSidToStringSidW(
+			reinterpret_cast<const TOKEN_USER *>(user.data())->User.Sid, &userText) &&
+		ConvertStringSecurityDescriptorToSecurityDescriptorW(
+			(L"D:(A;;GA;;;" + std::wstring(userText) + L")(A;;GA;;;SY)").c_str(),
+			SDDL_REVISION_1,
+			&descriptor,
+			nullptr) &&
+		GetSecurityDescriptorDacl(descriptor, &present, &dacl, &defaulted) &&
 		CreateRestrictedToken(token, 0, 1, &disabled, 0, nullptr, 0, nullptr, &standard);
+	if (ok) {
+		TOKEN_DEFAULT_DACL defaultDacl{ dacl };
+		const DWORD rc = SetSecurityInfo(standard,
+			SE_KERNEL_OBJECT,
+			DACL_SECURITY_INFORMATION,
+			nullptr,
+			nullptr,
+			dacl,
+			nullptr);
+		ok = SetTokenInformation(standard, TokenDefaultDacl, &defaultDacl, sizeof(defaultDacl)) &&
+		     rc == ERROR_SUCCESS;
+		if (rc != ERROR_SUCCESS)
+			SetLastError(rc);
+	}
+	const DWORD error = GetLastError();
+	LocalFree(userText);
+	LocalFree(descriptor);
 	CloseHandle(token);
+	if (!ok && standard != nullptr) {
+		CloseHandle(standard);
+		standard = nullptr;
+	}
+	SetLastError(error);
+	return standard;
+}
+
+// Only administrators may name a window station, and CI runs elevated. Runs the read-input
+// action again as a standard user.
+int readInputWithoutAdministrators()
+{
+	HANDLE standard = standardUserToken();
+	const bool restricted = standard != nullptr;
 	int count = 0;
 	LPWSTR *args = CommandLineToArgvW(GetCommandLineW(), &count);
 	if (!restricted || args == nullptr || count != 3) {
