@@ -60,6 +60,7 @@
 #include "UtpStreamAcceptor.h"
 #endif
 #include "NatRendezvousProtocol.h" // Needed for ParseRendezvousEnvelope, BuildForwardedRendezvous
+#include "NatTTransportPolicy.h"   // Needed for NatTTransport::PeerNamesTransport
 #include "ListenSocket.h"          // Needed for AdmitInbound, TooManySockets
 #include "UdpObfuscationPolicy.h"  // Needed for ClientCryptHash, ServerUdpReceiveKeys
 #include "NetworkFunctions.h"      // Needed for IsGoodIP, IsHintableServedIP
@@ -2642,6 +2643,8 @@ bool CClientUDPSocket::DialRendezvousPeerIPv6(
 	// sent.
 	facts.peerAllowed = IsRendezvousPeerAllowed(address);
 	facts.ipv6TransportServed = NatRendezvous::NatTTransportsOverIPv6(ServedNatTTransports()) != 0;
+	facts.peerNamesTransport = NatTTransport::PeerNamesTransport(
+		peer.ipv6Transports, NatRendezvous::NatTTransportsOverIPv6(ServedNatTTransports()));
 	facts.socketRoom = !theApp->listensocket->TooManySockets();
 	facts.hasHash = peer.userHash != NatPunch::Hash{};
 	const NatPunch::IPv6DialRefusal refusal = NatPunch::IPv6DialRefusalOf(address, udpPort, facts);

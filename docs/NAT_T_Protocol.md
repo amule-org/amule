@@ -1537,11 +1537,13 @@ reask.
   binds only its first handoff source: a frame from any other source is
   dropped, as eMuleQt binds its attempt to its first handoff. We read handoffs
   with or without the caps flag (eMuleQt up to 0.8.9 sends them without). With
-  it, the options byte's NAT-T bits are the transports the target runs over
-  IPv6, and the dial to the source takes only those (`IPv6HandoffTransports()`,
-  `PeerNamesTransport()`); without it, the declared transports and a CAPS
-  answer decide, as for any dial. The byte's crypt bits are the target's crypt
-  options.
+  it, the options byte's NAT-T bits are the target's transport list: what it
+  runs over IPv6. The dial to the source takes only those
+  (`IPv6HandoffTransports()`, `PeerNamesTransport()`), and a list with none we
+  run over IPv6, an empty one too, stops it before its client exists
+  (`IPv6DialRefusal::PeerNamesNoTransport`). A frame without the flag carries no
+  transport list, and the declared transports and a CAPS answer decide, as for
+  any dial. The byte's crypt bits are the target's crypt options.
 
   The payload, as eMuleQt's `sendHandoff` writes it:
 

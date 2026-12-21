@@ -233,7 +233,7 @@ TEST(IPv6Handoff, WithTheCapsFlagTheOptionsNameTheIPv6Transports)
 	ASSERT_TRUE(parsed->caps);
 	ASSERT_TRUE(IPv6HandoffTransports(*parsed) == std::optional<std::uint8_t>(NatRendezvous::kNatTQuic));
 
-	// eMuleQt with its QUIC off sends its crypt bits and no transport: it names none.
+	// eMuleQt with its QUIC off sends its crypt bits and no transport: its list is empty.
 	handoff.connectOptions = 0x07;
 	const auto none = BuildIPv6Handoff(handoff);
 	const auto parsedNone = ParseIPv6Handoff(none.data(), none.size());
@@ -265,7 +265,7 @@ TEST(IPv6Handoff, RefusesHandoffsThatAreNotExactlyItsShape)
 	std::vector<std::uint8_t> withoutCaps = bytes;
 	withoutCaps[1] &= ~kIPv6HandoffFlagCaps;
 	// eMuleQt up to 0.8.9 sends handoffs without the caps flag: it is not required on what we
-	// read, and such a frame names no transports.
+	// read, and such a frame carries no transport list.
 	const auto oldFrame = ParseIPv6Handoff(withoutCaps.data(), withoutCaps.size());
 	ASSERT_TRUE(oldFrame.has_value());
 	ASSERT_FALSE(oldFrame->caps);

@@ -72,6 +72,9 @@ struct IPv6DialFacts
 	bool peerAllowed = false;
 	//! We serve a NAT-T transport that runs over IPv6 (NatRendezvous::NatTTransportsOverIPv6()).
 	bool ipv6TransportServed = false;
+	//! The peer's transport list names one of those, or there is no list
+	//! (NatTTransport::PeerNamesTransport()).
+	bool peerNamesTransport = false;
 	//! The listen socket has room for one more stream (!CListenSocket::TooManySockets()).
 	bool socketRoom = false;
 	//! The rendezvous gave a valid user hash: without one the dial cannot be keyed.
@@ -87,6 +90,7 @@ enum class IPv6DialRefusal
 	CannotKey,
 	PeerRefused,
 	NoIPv6Transport,
+	PeerNamesNoTransport,
 	NoSocketRoom,
 	NoHash
 };
@@ -109,6 +113,9 @@ inline IPv6DialRefusal IPv6DialRefusalOf(
 	}
 	if (!facts.ipv6TransportServed) {
 		return IPv6DialRefusal::NoIPv6Transport;
+	}
+	if (!facts.peerNamesTransport) {
+		return IPv6DialRefusal::PeerNamesNoTransport;
 	}
 	if (!facts.socketRoom) {
 		return IPv6DialRefusal::NoSocketRoom;
@@ -133,6 +140,8 @@ inline const char *IPv6DialRefusalText(IPv6DialRefusal refusal)
 		return "the peer is filtered or banned";
 	case IPv6DialRefusal::NoIPv6Transport:
 		return "we serve no NAT-T transport that runs over IPv6";
+	case IPv6DialRefusal::PeerNamesNoTransport:
+		return "the peer names no NAT-T transport we run over IPv6";
 	case IPv6DialRefusal::NoSocketRoom:
 		return "the listen socket has no room";
 	case IPv6DialRefusal::NoHash:
@@ -294,7 +303,7 @@ inline std::vector<std::uint8_t> BuildIPv6Handoff(const IPv6Handoff &handoff) no
 //! Reads the 0x11 payload back: the version, the exact size, and a non-zero sender hash. The
 //! HasIPv6 flag and the sixteen address bytes travel together, so a size without the flag, or the
 //! flag without the size, does not parse. The caps flag is optional on what we read: eMuleQt up to
-//! 0.8.9 sends handoffs without it, and such a frame names no transports.
+//! 0.8.9 sends handoffs without it, and such a frame carries no transport list.
 //! The answer flag is optional too: eMuleQt sends its own handoffs with it off, and an aMule
 //! requester never sends one for it to answer.
 inline std::optional<IPv6Handoff> ParseIPv6Handoff(const std::uint8_t *data, std::size_t size) noexcept

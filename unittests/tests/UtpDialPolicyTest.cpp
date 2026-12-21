@@ -158,10 +158,8 @@ TEST(UtpDialPolicy, OnlyANativeIPv6NeedsUtpOverIPv6)
 	ASSERT_TRUE(MayDialUtpOverFamily(V6(0x24, 0x00, 1), true));
 }
 
-// uTP is not started over IPv6 until kNatTTransportsOverIPv6 names it, so an IPv6 dial with uTP
-// preferred goes to QUIC at once instead of after the uTP dial gives up; IPv4 is unchanged.
-// Transports the peer named for a dial bind it: one it did not name is not dialled, and with none
-// named the declared bits and the preference decide as before.
+// Transports the peer named for a dial bind it: one it did not name is not dialled, and with no
+// transport list the declared bits and the preference decide as before.
 TEST(UtpDialPolicy, ADialTakesOnlyTheTransportsThePeerNamed)
 {
 	using NatTTransport::PeerNamesTransport;
@@ -181,6 +179,8 @@ TEST(UtpDialPolicy, ADialTakesOnlyTheTransportsThePeerNamed)
 	ASSERT_FALSE(NatTTransport::NextTransport(facts).has_value());
 }
 
+// uTP is not started over IPv6 until kNatTTransportsOverIPv6 names it, so an IPv6 dial with uTP
+// preferred goes to QUIC at once instead of after the uTP dial gives up; IPv4 is unchanged.
 TEST(UtpDialPolicy, AnIPv6DialWithUtpPreferredPicksQuic)
 {
 	const bool utpOverIPv6 = NatRendezvous::NatTTransportsOverIPv6(NatRendezvous::kNatTUtp) != 0;
