@@ -27,7 +27,7 @@ import time
 
 from CrossedDialIntegrationTest import LOWIDS, Node, PunchServer, log_in, print_failure
 from DaemonRunner import retry_port_collisions, wait_for
-from KadSourceBuddyIdIntegrationTest import private_address
+from HostAddresses import private_address
 
 CASES = ('uploader_moves', 'downloader_moves')
 SIZE = 4_000_007

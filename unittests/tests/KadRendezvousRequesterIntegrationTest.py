@@ -28,29 +28,12 @@ from pathlib import Path
 
 from DaemonRunner import retry_port_collisions, wait_for
 from ECClient import C, integer, string
-from KadBuddyLifecycleIntegrationTest import buddy_counters
-from KadSourceBuddyIdIntegrationTest import (
-    FILE_HASH,
-    FILE_SIZE,
-    NODE_VERSION,
-    SOURCE_ID,
-    SOURCE_PORT,
-    FakeNode,
-    kad_ip,
-    private_address,
-)
-from KadSourceTagsECTest import (
-    KADEMLIA2_SEARCH_SOURCE_REQ,
-    TAG_BUDDYHASH,
-    TAG_FILESIZE,
-    TAG_SERVERIP,
-    TAG_SERVERPORT,
-    TAG_SOURCEIP,
-    TAG_SOURCEPORT,
-    TAG_SOURCETYPE,
-    running_kad_daemon,
-)
-from KadSourceTagsECTest import tag as kad_tag
+from HostAddresses import private_address
+from KadBuddySource import FILE_HASH, NODE_VERSION, SOURCE_ID, SOURCE_PORT, FakeNode
+from KadDaemon import FILE_SIZE, buddy_counters, running_kad_daemon
+from KadWire import (KADEMLIA2_SEARCH_SOURCE_REQ, TAG_BUDDYHASH, TAG_FILESIZE, TAG_SERVERIP,
+                     TAG_SERVERPORT, TAG_SOURCEIP, TAG_SOURCEPORT, TAG_SOURCETYPE, kad_ip,
+                     tag as kad_tag)
 
 TAG_SOURCEUPORT = b'\xfc'
 # TEST-NET-2: public to IsGoodIPPort(), so Kad does not run in LAN mode, and never answers.

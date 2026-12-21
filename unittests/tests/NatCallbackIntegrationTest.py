@@ -27,7 +27,7 @@ from CrossedDialIntegrationTest import (LOWIDS, OBFUSCATED_PORT_OFFSET, SRV_TCPF
                                         STATUS_PORT_OFFSET, Node, PunchServer, log_in, print_failure)
 from DaemonRunner import PortCollision, retry_port_collisions, wait_for
 from Ed2kObfuscation import decode_from_client, encode_to_client
-from KadSourceBuddyIdIntegrationTest import private_address
+from HostAddresses import private_address
 
 CASES = ('tcp', 'udp')
 SRV_TCPFLG_NAT_CALLBACK = 0x1000

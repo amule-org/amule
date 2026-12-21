@@ -29,7 +29,7 @@ import time
 from CrossedDialIntegrationTest import (OBFUSCATED_PORT_OFFSET, SRV_TCPFLG_LOWID_HOLEPUNCH,
                                         SRV_TCPFLG_TCPOBFUSCATION, Node)
 from DaemonRunner import retry_port_collisions
-from KadSourceBuddyIdIntegrationTest import private_address
+from HostAddresses import private_address
 from NatCallbackIntegrationTest import SRV_TCPFLG_NAT_CALLBACK, NatCallbackServer
 from NatTObfuscationIntegrationTest import (LOWID, OP_EDONKEYPROT, OP_NATT_KEEPALIVE, TAGTYPE_UINT32,
                                             ObfuscatedLogin, log_in, wait_log, write_server_met)

@@ -42,7 +42,7 @@ from CrossedDialIntegrationTest import Node, OP_LOWID_HOLEPUNCH_INFO, STATUS_POR
 from DaemonRunner import PortCollision, retry_port_collisions, running_daemon
 from DownloadDisplayRatesIntegrationTest import hello
 from Ed2kObfuscation import ServerStream, decode, encode
-from KadSourceBuddyIdIntegrationTest import private_address
+from HostAddresses import private_address
 from UtpWire import ST_DATA, ST_FIN, ST_RESET, ST_STATE, ack_of, framed, parse, utp_packet, utp_syn
 
 PUNCH = bytes([0xC5, 0xA1])

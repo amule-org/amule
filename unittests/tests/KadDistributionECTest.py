@@ -10,26 +10,7 @@ import tempfile
 from DaemonConfig import write_amule_conf
 from DaemonRunner import connect_daemon, free_ports, retry_port_collisions, running_daemon
 from ECClient import C, tag
-
-
-def local_peer():
-    # Bind to an address owned by this machine; never send to external fixture IPs.
-    try:
-        addresses = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET, socket.SOCK_DGRAM)
-    except OSError:
-        return None
-    for address in addresses:
-        ip = address[4][0]
-        octets = tuple(map(int, ip.split('.')))
-        if octets[0] in (10, 127) or octets[:2] == (192, 168) or (octets[0] == 172 and 16 <= octets[1] <= 31):
-            continue
-        peer = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        try:
-            peer.bind((ip, 0))
-            return peer
-        except OSError:
-            peer.close()
-    return None
+from HostAddresses import local_peer
 
 
 def run(binary, populated=False):

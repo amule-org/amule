@@ -18,81 +18,27 @@ and then the first one in the layout it was not asked in.
 One fake Kad node is the daemon's only contact and also the source's buddy. Neither buddy relays.
 The argument after the daemon picks the case, so each fits the CI time limit: 'one' or 'two'.
 """
-import socket
 import sys
 import tempfile
-import threading
 import time
 from pathlib import Path
 
 from DaemonRunner import retry_port_collisions, wait_for
 from ECClient import C, integer, string
-from KadLanModeIntegrationTest import write_private_contacts
-from KadSourceBuddyIdIntegrationTest import (FILE_HASH, FILE_SIZE, KADEMLIA_CALLBACK_REQ,
-                                             NODE_VERSION, SOURCE_PORT, FakeNode, kad_ip,
-                                             private_address, source_tags)
-from KadSourceTagsECTest import (KADEMLIA2_SEARCH_SOURCE_REQ, TAG_BUDDYHASH, TAG_SERVERIP,
-                                 TAG_SERVERPORT, running_kad_daemon, tag as kad_tag,
-                                 unpack_kad_packet)
+from HostAddresses import private_address
+from KadBuddySource import (FILE_HASH, FLOOD_INTERVAL, NODE_VERSION, SETTLE_SECONDS, SOCKET_TIMEOUT,
+                            SOURCE_PORT, FakeNode, SecondBuddy, record)
+from KadDaemon import FILE_SIZE, running_kad_daemon, write_private_contacts
+from KadWire import KADEMLIA2_SEARCH_SOURCE_REQ, KADEMLIA_CALLBACK_REQ
 
-# No 4-byte group is a palindrome, so the two layouts differ.
-BUDDY_HASH = b'00112233445566778899aabbccddeeff'
-# eMule drops a second request from an IP within a minute of the last one.
-FLOOD_INTERVAL = 60
-# A wrong request to the same buddy would follow the last one by its 65 s wait. Only the one-buddy
-# case waits for it: the two-buddy case needs three such waits already, and its last request ends
-# the route the same way.
-SETTLE_SECONDS = 75
 # The next request to the same IP goes out this long after the last one; the socket gives up at 40 s.
 SAME_IP_WAIT = 65
-SOCKET_TIMEOUT = 40
 DS_NONE = 13
 SHORT_SETTLE_SECONDS = 20
 
 
 def other_layout(buddy_id):
     return b''.join(buddy_id[i:i + 4][::-1] for i in range(0, 16, 4))
-
-
-def record(address, port, with_size=True):
-    """A firewalled source reached through the buddy at address:port."""
-    return source_tags(False, with_size=with_size) + [
-        kad_tag(TAG_BUDDYHASH, 0x02, BUDDY_HASH),
-        kad_tag(TAG_SERVERIP, 0x03, kad_ip(address)),
-        kad_tag(TAG_SERVERPORT, 0x08, port)]
-
-
-class SecondBuddy(threading.Thread):
-    """A buddy that is no Kad contact: it only records the callback requests it gets."""
-
-    daemon = True
-
-    def __init__(self, address, requests, label='second'):
-        super().__init__()
-        self.requests = requests
-        self.label = label
-        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.sock.bind((address, 0))
-        self.sock.settimeout(0.5)
-        self.port = self.sock.getsockname()[1]
-        self.running = True
-
-    def run(self):
-        while self.running:
-            try:
-                packet, _peer = self.sock.recvfrom(65535)
-            except socket.timeout:
-                continue
-            except OSError:
-                return
-            packet = unpack_kad_packet(packet)
-            if packet[:2] == bytes([0xE4, KADEMLIA_CALLBACK_REQ]):
-                self.requests.append((time.monotonic(), self.label, packet[2:18]))
-
-    def stop(self):
-        self.running = False
-        self.join(timeout=5)
-        self.sock.close()
 
 
 class SilentBuddy(FakeNode):

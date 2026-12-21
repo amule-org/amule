@@ -61,7 +61,7 @@ from CrossedDialIntegrationTest import (DUPLICATE_WINDOW_S, OP_LOWID_HOLEPUNCH_I
                                         SRV_TCPFLG_LOWID_HOLEPUNCH, Node, PunchServer, merge_clients,
                                         number, packet, print_failure)
 from DownloadDisplayRatesIntegrationTest import hello
-from KadSourceBuddyIdIntegrationTest import private_address
+from HostAddresses import private_address
 from NatCallbackIntegrationTest import OP_NAT_CALLBACKREQUESTED, NatCallbackServer
 from DotZeroPeerIntegrationTest import gui_id
 from NatTFallbackIntegrationTest import CAP_UTP, CAPS, CAPS_ACK, CAPS_MAGIC, OBFUSCATION_OFF

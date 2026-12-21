@@ -27,7 +27,7 @@ from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, running_daemon
 from ECClient import C, exact, integer, string, tag
 from Ed2kObfuscation import encode_to_client
-from KadSourceBuddyIdIntegrationTest import private_address
+from HostAddresses import private_address
 from ServerCallbackFailIntegrationTest import FakeServer
 
 SRV_UDPFLG_UDPOBFUSCATION = 0x200
