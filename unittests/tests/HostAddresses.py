@@ -1,10 +1,14 @@
 # Copyright (c) 2026 aMule Team
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""This host's own addresses, for fixtures that must not use loopback."""
+"""This host's own addresses, for fixtures that must not use loopback, and a UDP port where nothing
+answers."""
 import fcntl
 import ipaddress
 import socket
 import struct
+
+# The discard port: nothing answers, and a punch's port sweep starts at 1024.
+DEAD_PORT = 9
 
 
 def private_address():
