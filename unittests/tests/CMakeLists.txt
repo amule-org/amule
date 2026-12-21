@@ -3753,6 +3753,13 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 		endif ()
 		if (ENABLE_NAT_TRAVERSAL AND ENABLE_QUIC)
 			list (APPEND kad_buddy_target_cases quic direct_quic)
+			# The IPv6 handoff exists only with QUIC built, whichever transport it brings up.
+			if (ENABLE_IPV6)
+				list (APPEND kad_buddy_target_cases quic6)
+				if (ENABLE_UTP)
+					list (APPEND kad_buddy_target_cases utp6)
+				endif ()
+			endif ()
 		endif ()
 		foreach (relay IN LISTS kad_buddy_target_cases)
 			add_test (NAME KadCallbackTargetIntegrationTest-${relay}

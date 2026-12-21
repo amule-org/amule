@@ -251,27 +251,20 @@ bool CClientUDPSocket::AdmitsNatTDial(const CNetworkAddress &address, uint16_t p
 	});
 }
 
-void CClientUDPSocket::MarkRendezvousStream(CClientTCPSocket &socket, uint32_t ip, uint16_t port) const
-{
-	if (IsExpectedNatTPeer(ip, port)) {
-		socket.MarkRendezvousStream(RendezvousStreamOpener(ip));
-	}
-}
-
 void CClientUDPSocket::MarkRendezvousStream(
 	CClientTCPSocket &socket, const CNetworkAddress &address, uint16_t port) const
 {
 	if (IsExpectedNatTPeer(address, port)) {
-		// The outcome record is keyed by IPv4: a native IPv6 reads as 0, whose only records are
-		// IPv6-only server punches, named as no record is.
-		socket.MarkRendezvousStream(RendezvousStreamOpener(address.ToIPv4NetworkOrderOrZero()));
+		socket.MarkRendezvousStream(RendezvousStreamOpener(address));
 	}
 }
 
-EConnectionOpener CClientUDPSocket::RendezvousStreamOpener([[maybe_unused]] uint32_t ip) const
+EConnectionOpener CClientUDPSocket::RendezvousStreamOpener(
+	[[maybe_unused]] const CNetworkAddress &address) const
 {
 #ifdef AMULE_NAT_TRAVERSAL
-	return NatPunch::AcceptedRendezvousOpener(m_rendezvousOutcomes.LatestPath(ip, ::GetTickCount64()));
+	return NatPunch::AcceptedRendezvousOpener(
+		m_rendezvousOutcomes.LatestPath(address, ::GetTickCount64()));
 #else
 	return EConnectionOpener::AcceptedRendezvous;
 #endif
@@ -2194,6 +2187,7 @@ void CClientUDPSocket::StartIPv6Handoff(const CNetworkAddress &address,
 	// The datagram from this endpoint is recognised, and the punch burst goes to it, as the IPv4
 	// handling above does for the endpoint the buddy saw.
 	ExpectNatTPeer(address, port, &peer.userHash);
+	m_rendezvousOutcomes.NoteIPv6(NatPunch::RendezvousPath::KadBuddy, peer.userHash, address);
 	NatPunch::IPv4 requester{};
 	PokeUInt32(requester.data(), requesterIPv4);
 	StartIPv6Punch(address, port, now, NatPunch::RendezvousPath::KadBuddy, peer);

@@ -236,6 +236,8 @@ OP_REASKCALLBACKUDP, OP_REASKCALLBACKTCP, OP_RENDEZVOUS = 0x94, 0x9A, 0xA0
 CT_MOD_MISCOPTIONS, MOD_MISCOPT_KADCALLBACK_CRYPT = 0xAA, 1 << 12
 # The connect options bit of a source that takes OP_DIRECTCALLBACKREQ.
 DIRECT_CALLBACK = 0x08
+# The discard port: nothing answers, and a punch's port sweep starts at 1024.
+DEAD_PORT = 9
 # KadCallbackCrypt.h: a callback request's hint slot, then its crypt fields, then at most this tail.
 HINT_SLOT, CRYPT_FIELDS, MAX_TAIL = 4, 1 + 16, 256
 
@@ -256,6 +258,8 @@ class BuddyNode(FakeNode):
     - rendezvous: the same, and the record names the target's UDP endpoint, which lets a
       firewalled downloader ask for a rendezvous. Its OP_REASKCALLBACKUDP reaches the target as
       OP_REASKCALLBACKTCP.
+    - rendezvous6: the same, but each side gets DEAD_PORT as the other's IPv4 UDP port, so only the
+      IPv6 endpoints they name themselves connect them.
     - direct, direct_natt: no buddy. The target is a type 6 source, which takes
       OP_DIRECTCALLBACKREQ at its UDP endpoint; direct_natt also declares its NAT-T transports.
     """
@@ -308,7 +312,7 @@ class BuddyNode(FakeNode):
         if opcode == KADEMLIA_FINDBUDDY_REQ:
             self.target = body[:35]
             self.target_udp = peer
-            if self.route in ('callback', 'rendezvous'):
+            if self.route in ('callback', 'rendezvous', 'rendezvous6'):
                 # Echo its buddy ID; then our hash, our TCP port and no crypt, so the link is plain.
                 self.send(peer, KADEMLIA_FINDBUDDY_RES, body[:16] + swap_words(self.user_hash)
                           + struct.pack('<HB', self.tcp_port, 0))
@@ -339,7 +343,8 @@ class BuddyNode(FakeNode):
                 tag(TAG_FILESIZE, 0x03, self.file_size),
                 tag(TAG_ENCRYPTION, 0x09, options)]
         if self.route != 'callback':
-            tags.append(tag(TAG_SOURCEUPORT, 0x08, self.target_udp[1]))
+            port = DEAD_PORT if self.route == 'rendezvous6' else self.target_udp[1]
+            tags.append(tag(TAG_SOURCEUPORT, 0x08, port))
         if not direct:
             tags += [tag(TAG_BUDDYHASH, 0x02, swap_words(self.target[:16]).hex().encode()),
                      tag(TAG_SERVERIP, 0x03, kad_ip(self.address)),
@@ -365,7 +370,8 @@ class BuddyNode(FakeNode):
         if len(reask) < 33 or reask[16:32] != bytes(16) or reask[32] != OP_RENDEZVOUS:
             return
         self.forwarded.append(reask)
-        body = socket.inet_aton(requester[0]) + struct.pack('<H', requester[1]) + reask[16:]
+        port = DEAD_PORT if self.route == 'rendezvous6' else requester[1]
+        body = socket.inet_aton(requester[0]) + struct.pack('<H', port) + reask[16:]
         self.link.sendall(struct.pack('<BIB', OP_EMULEPROT, len(body) + 1, OP_REASKCALLBACKTCP) + body)
 
     def hello_answer(self):

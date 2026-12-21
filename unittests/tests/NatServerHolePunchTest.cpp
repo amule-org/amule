@@ -1043,9 +1043,9 @@ TEST(NatServerHolePunch, AnIPv6OnlyInfoIsNotedWithNoIPv4AndItsStreamCompletesIt)
 {
 	RendezvousOutcomes outcomes;
 	ASSERT_TRUE(outcomes.NoteAttempt(RendezvousPath::ServerPunch, 0, FilledHash(3), 0));
-	// A native IPv6 stream reads its IPv4 as 0: this record names it as no record does.
-	ASSERT_TRUE(AcceptedRendezvousOpener(outcomes.LatestPath(0, 10)) ==
-		    AcceptedRendezvousOpener(std::nullopt));
+	// The record holds no address, and a stream without a record reads as a server punch too.
+	ASSERT_FALSE(outcomes.LatestPath(CNetworkAddress::FromString("2001:4860::1"), 10).has_value());
+	ASSERT_TRUE(AcceptedRendezvousOpener(std::nullopt) == EConnectionOpener::AcceptedRendezvous);
 	ASSERT_TRUE(outcomes.TakeSuccessByHash(FilledHash(3), 10) == RendezvousPath::ServerPunch);
 }
 
@@ -1063,7 +1063,8 @@ TEST(NatServerHolePunch, AnAcceptedStreamIsNamedByItsLatestRendezvous)
 {
 	RendezvousOutcomes outcomes;
 	const auto opener = [&outcomes](std::uint32_t ip, std::uint64_t now) {
-		return AcceptedRendezvousOpener(outcomes.LatestPath(ip, now));
+		return AcceptedRendezvousOpener(
+			outcomes.LatestPath(CNetworkAddress::FromIPv4NetworkOrder(ip), now));
 	};
 	ASSERT_TRUE(opener(1, 0) == EConnectionOpener::AcceptedRendezvous);
 	outcomes.NoteAttempt(RendezvousPath::KadBuddy, 1, FilledHash(1), 0);
@@ -1074,6 +1075,28 @@ TEST(NatServerHolePunch, AnAcceptedStreamIsNamedByItsLatestRendezvous)
 	ASSERT_TRUE(opener(2, 30) == EConnectionOpener::AcceptedRendezvous);
 	// Once the rendezvous is over, it no longer explains a stream.
 	ASSERT_TRUE(opener(1, 20 + kRendezvousOutcomeTtlMs) == EConnectionOpener::AcceptedRendezvous);
+}
+
+// The Kad rendezvous whose IPv6 handoff brought the stream names it, not a server punch.
+TEST(NatServerHolePunch, AnAcceptedIPv6StreamIsNamedByTheRendezvousThatNamedItsAddress)
+{
+	const auto requester = CNetworkAddress::FromString("2001:4860::1");
+	const auto stranger = CNetworkAddress::FromString("2001:4860::2");
+	RendezvousOutcomes outcomes;
+	outcomes.NoteAttempt(RendezvousPath::KadBuddy, 1, FilledHash(1), 0);
+	ASSERT_FALSE(outcomes.LatestPath(requester, 10).has_value());
+	outcomes.NoteIPv6(RendezvousPath::KadBuddy, FilledHash(1), requester);
+	ASSERT_TRUE(AcceptedRendezvousOpener(outcomes.LatestPath(requester, 10)) ==
+		    EConnectionOpener::AcceptedKadRendezvous);
+	ASSERT_FALSE(outcomes.LatestPath(stranger, 10).has_value());
+	// Its IPv4 still names it too.
+	ASSERT_TRUE(outcomes.LatestPath(CNetworkAddress::FromIPv4NetworkOrder(1), 10) ==
+		    RendezvousPath::KadBuddy);
+	// Another path or hash leaves the record alone.
+	outcomes.NoteIPv6(RendezvousPath::DirectUdp, FilledHash(1), stranger);
+	outcomes.NoteIPv6(RendezvousPath::KadBuddy, FilledHash(2), stranger);
+	ASSERT_FALSE(outcomes.LatestPath(stranger, 10).has_value());
+	ASSERT_FALSE(outcomes.LatestPath(requester, kRendezvousOutcomeTtlMs).has_value());
 }
 
 TEST(NatServerHolePunch, PendingRendezvousStayBounded)
@@ -1774,8 +1797,8 @@ TEST(NatServerHolePunch, ADirectUdpRendezvousIsCompletedByItsPeersHello)
 {
 	RendezvousOutcomes outcomes;
 	ASSERT_TRUE(outcomes.NoteAttempt(RendezvousPath::DirectUdp, 7, FilledHash(7), 0));
-	ASSERT_TRUE(AcceptedRendezvousOpener(outcomes.LatestPath(7, 10)) ==
-		    EConnectionOpener::AcceptedDirectRendezvous);
+	ASSERT_TRUE(AcceptedRendezvousOpener(outcomes.LatestPath(CNetworkAddress::FromIPv4NetworkOrder(7),
+			    10)) == EConnectionOpener::AcceptedDirectRendezvous);
 	ASSERT_TRUE(outcomes.TakeSuccess(7, FilledHash(7), 20) == RendezvousPath::DirectUdp);
 }
 
