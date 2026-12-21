@@ -21,21 +21,16 @@ In each, b dials each transport at most once, in the expected order, a accepts o
 other transport, and the file arrives.
 """
 import contextlib
-import select
-import socket
 import sys
 import tempfile
-import threading
 import time
 from pathlib import Path
 
 from DaemonRunner import retry_port_collisions, wait_for
 from HostAddresses import private_address
-from NatTRig import (ACCEPTED, CAP_UTP, CAPS_ACK, CAPS_MAGIC, LOWIDS, OBFUSCATION_OFF, QUIC,
-                     TRANSPORTS, UTP, Node, PunchServer, log_in, number, print_failure)
+from NatTRig import (ACCEPTED, LOWIDS, OBFUSCATION_OFF, QUIC, TRANSPORTS, UTP, Node, PunchServer,
+                     Relay, log_in, number, print_failure)
 
-NATT_FRAME = 0xB2
-CAPS_OPTIONS = 2 + 5
 CASES = {
     'quic_to_utp': {'prefer': 'quic', 'drop': {QUIC}, 'clear_utp': False, 'dials': ['QUIC', 'uTP']},
     'utp_to_quic': {'prefer': 'utp', 'drop': {UTP}, 'clear_utp': False, 'dials': ['uTP', 'QUIC']},
@@ -43,74 +38,6 @@ CASES = {
 }
 DIAL = 'NAT-T dial to '
 MOVED = 'names QUIC but not uTP: dropping our uTP dial for QUIC'
-
-
-class Relay:
-    """A UDP hop between two daemons. Each daemon talks to its own relay socket, which forwards to
-    the other daemon from the other relay socket. NAT-T frames of a dropped type go nowhere."""
-
-    def __init__(self, address, drop, clear_utp):
-        self.drop = drop
-        self.clear_utp = clear_utp
-        self.sockets = {}
-        self.real = {}
-        for name in ('a', 'b'):
-            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            sock.bind((address, 0))
-            self.sockets[name] = sock
-        # (time, sender, frame type) of every NAT-T frame forwarded or dropped.
-        self.frames = []
-        self.lock = threading.Lock()
-        self.running = True
-
-    def port_for(self, name):
-        """The port the daemon called name sends to, to reach the other."""
-        return self.sockets[name].getsockname()[1]
-
-    def start(self, real):
-        self.real = real
-        threading.Thread(target=self.forward, daemon=True).start()
-
-    def forward(self):
-        other = {'a': 'b', 'b': 'a'}
-        by_socket = {sock: name for name, sock in self.sockets.items()}
-        while self.running:
-            ready, _, _ = select.select(list(self.sockets.values()), [], [], 0.2)
-            for sock in ready:
-                try:
-                    data, _ = sock.recvfrom(65535)
-                except OSError:
-                    continue
-                sender = by_socket[sock]
-                data = self.filter(sender, data)
-                if data is not None:
-                    with contextlib.suppress(OSError):
-                        self.sockets[other[sender]].sendto(data, self.real[other[sender]])
-
-    def filter(self, sender, data):
-        if len(data) < 2 or data[0] != NATT_FRAME:
-            return data
-        frame = data[1]
-        with self.lock:
-            self.frames.append((time.monotonic(), sender, frame))
-        if frame in self.drop:
-            return None
-        if (self.clear_utp and frame == CAPS_ACK and sender == 'a' and len(data) > CAPS_OPTIONS
-                and data[2:6] == CAPS_MAGIC):
-            data = bytearray(data)
-            data[CAPS_OPTIONS] &= ~CAP_UTP & 0xff
-            return bytes(data)
-        return data
-
-    def sent(self, sender, frame):
-        """When sender sent frames of this type."""
-        with self.lock:
-            return [at for at, who, kind in self.frames if who == sender and kind == frame]
-
-    def close(self):
-        self.running = False
-        for sock in self.sockets.values():
-            sock.close()
 
 
 class RelayedPunchServer(PunchServer):

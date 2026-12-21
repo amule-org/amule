@@ -41,8 +41,10 @@ def wait_packet(sock, opcode, seconds):
     return None
 
 
-def hello(name, address, port, *, user_hash=None, version=None, mod=None, udp_port=None):
-    """OP_HELLO payload; optional version is the packed CT_EMULE_VERSION value."""
+def hello(name, address, port, *, user_hash=None, version=None, mod=None, udp_port=None, lowid=None,
+          server=None):
+    """OP_HELLO payload; optional version is the packed CT_EMULE_VERSION value. lowid replaces the
+    address as the client ID; server is the (address, port) of the peer's server."""
     tags = [b'\x02\x01\x00\x01' + struct.pack('<H', len(name)) + name]
     if version is not None:
         tags.append(b'\x03\x01\x00\xfb' + struct.pack('<I', version))
@@ -52,8 +54,11 @@ def hello(name, address, port, *, user_hash=None, version=None, mod=None, udp_po
     if mod is not None:
         tags.append(b'\x02\x01\x00\x55' + struct.pack('<H', len(mod)) + mod)
     identity = hashlib.md5(name).digest() if user_hash is None else user_hash
-    return (b'\x10' + identity + socket.inet_aton(address)
-            + struct.pack('<HI', port, len(tags)) + b''.join(tags) + bytes(6))
+    client_id = socket.inet_aton(address) if lowid is None else struct.pack('<I', lowid)
+    server_endpoint = bytes(6) if server is None else (
+        socket.inet_aton(server[0]) + struct.pack('<H', server[1]))
+    return (b'\x10' + identity + client_id + struct.pack('<HI', port, len(tags)) + b''.join(tags)
+            + server_endpoint)
 
 
 def receive_exact(peer, size):

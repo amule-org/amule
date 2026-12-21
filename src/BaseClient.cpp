@@ -3754,11 +3754,17 @@ bool CUpDownClient::IsContactAttemptEnded() const
 
 EConnectionOpener CUpDownClient::TakeConnectionOpener()
 {
-	const EConnectionOpener answer = std::exchange(m_answerOpener, EConnectionOpener::Dial);
+	const EConnectionOpener answer = m_answerOpener;
 #ifdef AMULE_NAT_TRAVERSAL
+	// A NAT callback dial opens a second socket when it goes on over the other transport, and that
+	// one answers the callback too.
+	if (!IsNatCallbackDial()) {
+		m_answerOpener = EConnectionOpener::Dial;
+	}
 	return ResolveConnectionOpener(
 		answer, IsNatCallbackDial(), IsRendezvousDial(), IsKadRendezvousDial());
 #else
+	m_answerOpener = EConnectionOpener::Dial;
 	return ResolveConnectionOpener(answer, false, false, false);
 #endif
 }
