@@ -9,8 +9,9 @@ import sys
 import tempfile
 import time
 
-from AllSearchIntegrationTest import C, free_ports, retry_port_collisions, start_daemon, stop_daemon
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, start_daemon, stop_daemon
+from ECClient import C
 
 
 def run(binary, corrupt=False):

@@ -14,9 +14,9 @@ import sys
 import tempfile
 import threading
 
-from AllSearchIntegrationTest import (C, exact, free_ports, integer, retry_port_collisions,
-                                      running_daemon, start_daemon, string, wait_for)
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon, start_daemon, wait_for
+from ECClient import C, exact, integer, string
 
 FORGOTTEN = bytes(range(16))
 UNKNOWN = bytes(range(16, 32))

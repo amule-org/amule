@@ -16,8 +16,8 @@ import tempfile
 import time
 
 from ECWire import assert_refused, authenticate  # Preflight in the parent before starting fixtures.
-from AllSearchIntegrationTest import (C, EC, check_daemon_ports, integer,
-                                      retry_port_collisions, string, tag)
+from DaemonRunner import check_daemon_ports, retry_port_collisions
+from ECClient import C, EC, integer, string, tag
 from DaemonConfig import daemon_env
 from LogfilePathIntegrationTest import write_config
 

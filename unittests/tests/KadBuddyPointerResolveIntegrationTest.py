@@ -23,7 +23,8 @@ import tempfile
 import time
 from pathlib import Path
 
-from AllSearchIntegrationTest import C, retry_port_collisions, string, wait_for
+from DaemonRunner import retry_port_collisions, wait_for
+from ECClient import C, string
 from KadBuddyCallbackRetryIntegrationTest import (FLOOD_INTERVAL, SETTLE_SECONDS, SOCKET_TIMEOUT,
                                                   SecondBuddy, record)
 from KadLanModeIntegrationTest import write_private_contacts

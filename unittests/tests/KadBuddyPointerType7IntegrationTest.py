@@ -21,7 +21,8 @@ import tempfile
 import time
 from pathlib import Path
 
-from AllSearchIntegrationTest import C, retry_port_collisions, string, wait_for
+from DaemonRunner import retry_port_collisions, wait_for
+from ECClient import C, string
 from KadBuddyCallbackRetryIntegrationTest import SETTLE_SECONDS, SecondBuddy
 from KadBuddyPointerResolveIntegrationTest import (POINTER_KEY, TAG_BUDDYPOINTER, Storer,
                                                    marked_record)

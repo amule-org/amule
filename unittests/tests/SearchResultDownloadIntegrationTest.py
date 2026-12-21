@@ -10,10 +10,11 @@ from pathlib import Path
 import sys
 import tempfile
 
-from AllSearchIntegrationTest import (C, free_ports, retry_port_collisions, running_daemon,
-                                      stored_result, stored_search, tag, wait_for)
 from CompletedFileDeleteIntegrationTest import EC
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
+from ECClient import C, tag
+from StoredSearch import stored_result, stored_search
 
 STORED_HASH = bytes(range(16))  # search_record()'s hash
 UNKNOWN_HASH = bytes(range(16, 32))

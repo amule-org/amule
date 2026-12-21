@@ -15,10 +15,11 @@ import sys
 import tempfile
 import threading
 
-from AllSearchIntegrationTest import (C, configure_amuleapi, free_ports, http, integer,
-                                      retry_port_collisions, running_amuleapi, string, tag)
+from AmuleApiClient import configure_amuleapi, http, running_amuleapi
 from CompletedFileDeleteIntegrationTest import eventually
 from DaemonConfig import daemon_env
+from DaemonRunner import free_ports, retry_port_collisions
+from ECClient import C, integer, string, tag
 # Preflight in the parent before starting fixtures.
 from ECWire import accept, read_request, send_reply
 

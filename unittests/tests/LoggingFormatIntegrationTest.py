@@ -7,9 +7,9 @@ from pathlib import Path
 import re
 import tempfile
 
-from AllSearchIntegrationTest import (C, DAEMON_ARGS, amulecmd, free_ports, retry_port_collisions,
-                                      running_daemon, string, tag)
 from DaemonConfig import daemon_env, write_amule_conf
+from DaemonRunner import DAEMON_ARGS, amulecmd, free_ports, retry_port_collisions, running_daemon
+from ECClient import C, string, tag
 
 STAMP = r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2}'
 # Legacy macros include a source basename and line number in Debug builds.

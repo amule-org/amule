@@ -13,9 +13,9 @@ import subprocess
 import sys
 import tempfile
 
-from AllSearchIntegrationTest import (C, free_ports, retry_port_collisions, stop_daemon, string,
-                                      tag)
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, stop_daemon
+from ECClient import C, string, tag
 from KnownHistoryIntegrationTest import start
 
 BIG = 5000000000  # over 4 GiB, so the Incoming file system is checked first

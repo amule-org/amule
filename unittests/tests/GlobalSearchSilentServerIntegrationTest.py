@@ -16,9 +16,10 @@ import tempfile
 import threading
 import time
 
-from AllSearchIntegrationTest import (C, exact, free_ports, retry_port_collisions, running_daemon,
-                                      search_record, string)
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon
+from ECClient import C, exact, string
+from StoredSearch import search_record
 
 OP_SEARCHREQUEST = 0x16
 OP_SEARCHRESULT = 0x33

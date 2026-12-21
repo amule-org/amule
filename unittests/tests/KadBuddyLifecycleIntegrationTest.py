@@ -15,8 +15,9 @@ import tempfile
 import time
 from pathlib import Path
 
-from AllSearchIntegrationTest import C, retry_port_collisions, tag, wait_for
+from DaemonRunner import retry_port_collisions, wait_for
 from DownloadDisplayRatesIntegrationTest import hello
+from ECClient import C, tag
 from KadLanModeIntegrationTest import (KADEMLIA2_HELLO_REQ, LAN_MODE_TIMEOUT, kad2_hello, stat, wait_stat,
                                        write_private_contacts)
 from KadReceiverKeyLogIntegrationTest import (KADEMLIA_FINDBUDDY_REQ, KADEMLIA_FIREWALLED2_REQ, UDP_KEY_SECRET,

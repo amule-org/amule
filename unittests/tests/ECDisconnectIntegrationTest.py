@@ -9,7 +9,8 @@ import struct
 import sys
 import tempfile
 
-from AllSearchIntegrationTest import C, free_ports, retry_port_collisions, running_daemon
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon
+from ECClient import C
 import ECWire as W
 from DaemonConfig import EC_PASSWORD, write_amule_conf
 

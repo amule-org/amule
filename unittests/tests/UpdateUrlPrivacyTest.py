@@ -15,9 +15,9 @@ import time
 import urllib.error
 import urllib.request
 
-from AllSearchIntegrationTest import (configure_amuleapi, free_ports, retry_port_collisions,
-                                      start_amuleapi, start_daemon, stop_daemon, wait_amuleapi)
+from AmuleApiClient import configure_amuleapi, start_amuleapi, wait_amuleapi
 from DaemonConfig import daemon_env, write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, start_daemon, stop_daemon
 
 
 class DownloadHandler(BaseHTTPRequestHandler):

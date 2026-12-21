@@ -9,7 +9,7 @@ import struct
 import threading
 import zlib
 
-from AllSearchIntegrationTest import exact
+from ECClient import exact
 
 
 def md4(data):

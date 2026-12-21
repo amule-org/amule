@@ -16,10 +16,11 @@ import time
 from urllib.error import URLError, HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
 
-from AllSearchIntegrationTest import (C, configure_amuleapi, exact, free_ports, integer,
-                                      retry_port_collisions, running_daemon, start_daemon,
-                                      stop_daemon, string, tag)
+from AmuleApiClient import configure_amuleapi
 from DaemonConfig import daemon_env, write_amule_conf
+from DaemonRunner import (free_ports, retry_port_collisions, running_daemon, start_daemon,
+                          stop_daemon)
+from ECClient import C, exact, integer, string, tag
 
 SERVER_MET = b'\xe0' + struct.pack('<I', 1) + bytes([203, 0, 113, 7]) + struct.pack('<HI', 4661, 0)
 EXISTING = SERVER_MET.replace(bytes([203, 0, 113, 7]), bytes([203, 0, 113, 9]))

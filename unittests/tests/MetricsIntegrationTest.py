@@ -17,9 +17,10 @@ import time
 import urllib.error
 import urllib.request
 
-from AllSearchIntegrationTest import (C, configure_amuleapi, free_ports, integer,
-                                      running_daemon, start_amuleapi, stop_daemon, tag)
+from AmuleApiClient import configure_amuleapi, start_amuleapi
 from DaemonConfig import daemon_env, write_amule_conf
+from DaemonRunner import free_ports, running_daemon, stop_daemon
+from ECClient import C, integer, tag
 # Preflight in the parent before starting fixtures.
 from ECWire import accept, read_request, send_reply
 

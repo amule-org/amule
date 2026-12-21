@@ -14,9 +14,9 @@ import tempfile
 import threading
 import time
 
-from AllSearchIntegrationTest import (C, exact, free_ports, retry_port_collisions, stop_daemon,
-                                      string)
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, stop_daemon
+from ECClient import C, exact, string
 from KnownHistoryIntegrationTest import start
 
 INJECTED = bytes([203, 0, 113, 7])  # not a reserved range, so AddServer() accepts it

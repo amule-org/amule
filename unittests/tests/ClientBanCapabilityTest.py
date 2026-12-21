@@ -15,9 +15,9 @@ import threading
 
 from ECWire import accept, read_request, send_reply
 from AmulecmdSearchTest import expand_numbers
-from AllSearchIntegrationTest import (C, configure_amuleapi, free_ports, http,
-                                      parse_tags, retry_port_collisions, start_amuleapi,
-                                      stop_daemon, string, tag, wait_amuleapi)
+from AmuleApiClient import configure_amuleapi, http, start_amuleapi, wait_amuleapi
+from DaemonRunner import free_ports, retry_port_collisions, stop_daemon
+from ECClient import C, parse_tags, string, tag
 from DaemonConfig import daemon_env
 
 ECID = 4242

@@ -16,9 +16,9 @@ import struct
 import sys
 import tempfile
 
-from AllSearchIntegrationTest import (C, exact, free_ports, integer, retry_port_collisions,
-                                      start_daemon, stop_daemon, string, tag)
 from DaemonConfig import daemon_env, write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, start_daemon, stop_daemon
+from ECClient import C, exact, integer, string, tag
 
 
 def frame(peer, protocol, opcode, data=b''):

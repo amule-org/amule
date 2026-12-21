@@ -11,9 +11,9 @@ import threading
 
 # Preflight in the parent before starting fixtures.
 from ECWire import accept, read_request, send_reply
-from AllSearchIntegrationTest import (C, configure_amuleapi, free_ports, http, integer,
-                                      retry_port_collisions, start_amuleapi, stop_daemon, string,
-                                      tag, wait_amuleapi)
+from AmuleApiClient import configure_amuleapi, http, start_amuleapi, wait_amuleapi
+from DaemonRunner import free_ports, retry_port_collisions, stop_daemon
+from ECClient import C, integer, string, tag
 from CompletedFileDeleteIntegrationTest import eventually
 from DaemonConfig import daemon_env
 

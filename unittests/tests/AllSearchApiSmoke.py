@@ -8,10 +8,12 @@ import sys
 import tempfile
 import time
 
-from AllSearchIntegrationTest import (C, PortCollision, amulecmd, configure_amuleapi,
-                                      connect_daemon, free_ports, integer, retry_port_collisions,
-                                      start_amuleapi, start_daemon, stop_daemon, stored_search)
+from AmuleApiClient import configure_amuleapi, start_amuleapi
 from DaemonConfig import daemon_env, write_amule_conf
+from DaemonRunner import (PortCollision, amulecmd, connect_daemon, free_ports,
+                          retry_port_collisions, start_daemon, stop_daemon)
+from ECClient import C, integer
+from StoredSearch import stored_search
 
 
 def run(daemon_binary, api_binary, checks):

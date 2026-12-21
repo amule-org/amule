@@ -39,7 +39,7 @@ if shutil.which('curl') is None:
     print('SKIP: status event integration requires curl')
     sys.exit(77)
 
-from AllSearchIntegrationTest import C
+from ECClient import C
 from MetricsIntegrationTest import Core, CoreHandler, api_fixture, eventually, request
 
 

@@ -14,8 +14,9 @@ import sys
 import tempfile
 import threading
 
-from AllSearchIntegrationTest import C, retry_port_collisions, running_daemon, string, tag
 from DaemonConfig import daemon_env
+from DaemonRunner import retry_port_collisions, running_daemon
+from ECClient import C, string, tag
 from OfferFilesInteropPeer import receive, send
 from SearchParamsRestoreIntegrationTest import configure
 

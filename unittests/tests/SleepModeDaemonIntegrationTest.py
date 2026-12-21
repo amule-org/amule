@@ -11,9 +11,9 @@ import sys
 import tempfile
 import time
 
-from AllSearchIntegrationTest import (C, free_ports, integer, retry_port_collisions, running_daemon,
-                                      wait_for)
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
+from ECClient import C, integer
 
 
 def run(binary, new_mode, legacy, expected, scenario):

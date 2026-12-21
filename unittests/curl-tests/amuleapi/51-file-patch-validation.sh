@@ -15,7 +15,7 @@ import sys
 import time
 
 sys.path.insert(0, sys.argv[2])
-from AllSearchIntegrationTest import http
+from AmuleApiClient import http
 
 base = sys.argv[1]
 token = None

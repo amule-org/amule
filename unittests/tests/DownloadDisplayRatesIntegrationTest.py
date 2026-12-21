@@ -16,10 +16,10 @@ import threading
 import time
 import zlib
 
-from AllSearchIntegrationTest import (C, free_ports, retry_port_collisions, start_daemon,
-                                      stop_daemon, tag)
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, start_daemon, stop_daemon
 from DisplayRatesIntegrationTest import DisplayRateMirror, PartialUpdateEC
+from ECClient import C, tag
 from ED2KLinkIntegrationTest import add_link
 from UploadRefillIntegrationTest import packet, send
 

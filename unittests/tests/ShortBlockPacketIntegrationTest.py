@@ -11,10 +11,10 @@ import sys
 import tempfile
 import zlib
 
-from AllSearchIntegrationTest import (C, free_ports, retry_port_collisions, running_daemon,
-                                      start_daemon)
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon, start_daemon
 from DownloadDisplayRatesIntegrationTest import hello, local_ipv4
+from ECClient import C
 from ED2KLinkIntegrationTest import add_link
 from UploadRefillIntegrationTest import packet, send
 

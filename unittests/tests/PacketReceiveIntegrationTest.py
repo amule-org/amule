@@ -8,7 +8,7 @@ import struct
 import sys
 import tempfile
 
-from AllSearchIntegrationTest import free_ports, stop_daemon
+from DaemonRunner import free_ports, stop_daemon
 from KnownHistoryIntegrationTest import start
 from ServerTrustIntegrationTest import configure
 

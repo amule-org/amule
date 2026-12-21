@@ -15,11 +15,11 @@ import struct
 import sys
 import tempfile
 
-from AllSearchIntegrationTest import (C, free_ports, retry_port_collisions,
-                                      stored_int_tag, stored_param_tags, stored_search,
-                                      stored_string_tag, stop_daemon, string, tag)
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, stop_daemon
+from ECClient import C, string, tag
 from KnownHistoryIntegrationTest import start
+from StoredSearch import stored_int_tag, stored_param_tags, stored_search, stored_string_tag
 
 FULL = {'query': 'comprehensive filters alpha', 'file_type': 'Audio', 'extension': '.mp3',
         'avail': 7, 'min_size': 1 << 20, 'max_size': (1 << 33) + 5,

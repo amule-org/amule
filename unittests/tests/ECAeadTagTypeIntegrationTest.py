@@ -9,9 +9,10 @@ running.
 """
 import hashlib, socket, struct, sys, tempfile
 from pathlib import Path
-from AllSearchIntegrationTest import (C, EC, free_ports, log_snapshot, retry_port_collisions,
-                                      spawn_daemon, stop_daemon, wait_daemon_started)
 from DaemonConfig import EC_PASSWORD, write_amule_conf
+from DaemonRunner import (free_ports, log_snapshot, retry_port_collisions, spawn_daemon,
+                          stop_daemon, wait_daemon_started)
+from ECClient import C, EC
 from ECWire import assert_refused, authenticate  # Preflight before starting the daemon.
 
 UINT8, STRING = 2, 6

@@ -6,8 +6,9 @@ from pathlib import Path
 import sys
 import tempfile
 
-from AllSearchIntegrationTest import C, free_ports, integer, retry_port_collisions, running_daemon
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon
+from ECClient import C, integer
 
 
 INVALID_OPCODE = b'Invalid opcode (wrong protocol version?)\0'

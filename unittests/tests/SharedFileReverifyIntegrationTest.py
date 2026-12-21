@@ -13,8 +13,9 @@ import sys
 import tempfile
 import time
 
-from AllSearchIntegrationTest import C, free_ports, retry_port_collisions, running_daemon, tag
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon
+from ECClient import C, tag
 from UploadRefillIntegrationTest import packet, send
 
 PART = 9728000

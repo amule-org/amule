@@ -23,9 +23,9 @@ import sys
 import tempfile
 import threading
 
-from AllSearchIntegrationTest import PortCollision, retry_port_collisions, wait_for
 from CrossedDialIntegrationTest import (LOWIDS, OBFUSCATED_PORT_OFFSET, SRV_TCPFLG_TCPOBFUSCATION,
                                         STATUS_PORT_OFFSET, Node, PunchServer, log_in, print_failure)
+from DaemonRunner import PortCollision, retry_port_collisions, wait_for
 from Ed2kObfuscation import decode_from_client, encode_to_client
 from KadSourceBuddyIdIntegrationTest import private_address
 

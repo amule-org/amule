@@ -14,7 +14,8 @@ import threading
 import time
 import zlib
 
-from AllSearchIntegrationTest import C, free_ports, retry_port_collisions, start_daemon, stop_daemon
+from DaemonRunner import free_ports, retry_port_collisions, start_daemon, stop_daemon
+from ECClient import C
 from DaemonConfig import daemon_env, write_amule_conf
 from CancelCompletedIntegrationTest import md4
 from DownloadDisplayRatesIntegrationTest import hello, local_ipv4

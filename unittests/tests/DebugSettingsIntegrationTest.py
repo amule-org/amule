@@ -8,10 +8,10 @@ import sys
 import tempfile
 import threading
 
-from AllSearchIntegrationTest import (C, configure_amuleapi, free_ports, http,
-                                      retry_port_collisions, running_amuleapi, running_daemon,
-                                      string)
+from AmuleApiClient import configure_amuleapi, http, running_amuleapi
 from DaemonConfig import daemon_env, write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon
+from ECClient import C, string
 from WriteBufferPreferencesIntegrationTest import Core, CoreHandler
 
 

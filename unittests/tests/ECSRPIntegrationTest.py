@@ -13,7 +13,8 @@ import tempfile
 import threading
 import time
 
-from AllSearchIntegrationTest import C, DAEMON_ARGS, EC, amulecmd, tag, free_ports, running_daemon
+from DaemonRunner import DAEMON_ARGS, amulecmd, free_ports, running_daemon
+from ECClient import C, EC, tag
 from DaemonConfig import daemon_env, write_amule_conf
 from ConnectorConfigPathTest import read_config
 import ECWire as W

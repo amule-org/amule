@@ -12,9 +12,10 @@ import os
 import sys
 import tempfile
 
-from AllSearchIntegrationTest import C, free_ports, retry_port_collisions, running_daemon, tag
 from CompletedFileDeleteIntegrationTest import EC
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon
+from ECClient import C, tag
 
 
 def root_tag(path, recursive):

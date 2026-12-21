@@ -11,10 +11,10 @@ import sys
 import tempfile
 import time
 
-from AllSearchIntegrationTest import (C, EC, PortCollision, check_daemon_ports,
-                                      free_ports, log_snapshot, new_log_text,
-                                      retry_port_collisions, string)
 from DaemonConfig import daemon_env, write_amule_conf
+from DaemonRunner import (PortCollision, check_daemon_ports, free_ports, log_snapshot, new_log_text,
+                          retry_port_collisions)
+from ECClient import C, EC, string
 
 
 def stop_forked_daemon(pid):

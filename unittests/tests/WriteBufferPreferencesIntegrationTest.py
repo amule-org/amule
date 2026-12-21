@@ -9,8 +9,9 @@ import tempfile
 import threading
 
 from ECWire import accept, read_request, send_reply
-from AllSearchIntegrationTest import (C, configure_amuleapi, free_ports, http, integer,
-                                      start_amuleapi, stop_daemon, tag, wait_amuleapi)
+from AmuleApiClient import configure_amuleapi, http, start_amuleapi, wait_amuleapi
+from DaemonRunner import free_ports, stop_daemon
+from ECClient import C, integer, tag
 from DaemonConfig import daemon_env
 
 LIMIT_TAG = C['EC_TAG_CORETW_WRITE_BUFFER_LIMIT_MIB']

@@ -24,8 +24,9 @@ import tempfile
 import threading
 import time
 
-from AllSearchIntegrationTest import C, free_ports, retry_port_collisions, running_daemon
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon
+from ECClient import C
 from ShareWatcherMoveIntegrationTest import wait_shared
 from UploadRefillIntegrationTest import BLOCK, packet, send
 

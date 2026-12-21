@@ -12,10 +12,10 @@ from pathlib import Path
 import sys
 import tempfile
 
-from AllSearchIntegrationTest import (C, EC, configure_amuleapi, free_ports, http, integer,
-                                      retry_port_collisions, running_amuleapi, running_daemon,
-                                      string, tag, wait_for)
+from AmuleApiClient import configure_amuleapi, http, running_amuleapi
 from DaemonConfig import daemon_env, write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
+from ECClient import C, EC, integer, string, tag
 
 PAGE = 1000  # FIRST_UPDATE_PAGE in ExternalConn.cpp
 SHARED = 1100

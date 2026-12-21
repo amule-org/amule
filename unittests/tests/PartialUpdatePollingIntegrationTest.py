@@ -14,11 +14,11 @@ from pathlib import Path
 import sys
 import tempfile
 
-from AllSearchIntegrationTest import (C, EC, free_ports, integer, retry_port_collisions,
-                                      running_daemon, stored_result, stored_search, string, tag,
-                                      wait_for)
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
+from ECClient import C, EC, integer, string, tag
 from ShareWatcherMoveIntegrationTest import wait_shared
+from StoredSearch import stored_result, stored_search
 
 LEGACY_SEARCH = 0xffffffff
 DOWNLOADS = [bytes([n]) * 16 for n in (0xa1, 0xa2)]

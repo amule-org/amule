@@ -11,9 +11,10 @@ import sys
 import tempfile
 import time
 
-from AllSearchIntegrationTest import C, free_ports, retry_port_collisions, running_daemon, wait_for
 from CancelCompletedIntegrationTest import md4, part_met
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
+from ECClient import C
 from ED2KLinkIntegrationTest import add_link
 from OfferFilesInteropPeer import receive
 from ShareWatcherMoveIntegrationTest import wait_shared

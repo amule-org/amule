@@ -8,8 +8,8 @@ from pathlib import Path
 import re
 import tempfile
 
-from AllSearchIntegrationTest import free_ports, retry_port_collisions, running_daemon, wait_for
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
 from ShareWatcherMoveIntegrationTest import wait_shared
 from UploadSlotScopeIntegrationTest import OP_ACCEPTUPLOADREQ, Peer
 

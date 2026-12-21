@@ -10,10 +10,10 @@ import sys
 import tempfile
 import time
 
-from AllSearchIntegrationTest import (configure_amuleapi, free_ports, http, print_console,
-                                      retry_port_collisions, running_amuleapi, spawn_daemon,
-                                      stop_daemon, wait_daemon_started, wait_for)
+from AmuleApiClient import configure_amuleapi, http, running_amuleapi
 from DaemonConfig import daemon_env, write_amule_conf
+from DaemonRunner import (free_ports, print_console, retry_port_collisions, spawn_daemon,
+                          stop_daemon, wait_daemon_started, wait_for)
 
 NAMES = {f'shared-{number}.bin' for number in range(5)}
 LINK = 'ed2k://|file|active.bin|100|0123456789abcdef0123456789abcdef|/'
