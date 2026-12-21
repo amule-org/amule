@@ -234,6 +234,8 @@ OP_HELLO, OP_CALLBACK, OP_BUDDYPING, OP_BUDDYPONG = 0x01, 0x99, 0x9F, 0xA0
 OP_REASKCALLBACKUDP, OP_REASKCALLBACKTCP, OP_RENDEZVOUS = 0x94, 0x9A, 0xA0
 # CT_MOD_MISCOPTIONS, and its bit for a buddy that relays the requester's hash and crypt options.
 CT_MOD_MISCOPTIONS, MOD_MISCOPT_KADCALLBACK_CRYPT = 0xAA, 1 << 12
+# The connect options bit of a source that takes OP_DIRECTCALLBACKREQ.
+DIRECT_CALLBACK = 0x08
 # KadCallbackCrypt.h: a callback request's hint slot, then its crypt fields, then at most this tail.
 HINT_SLOT, CRYPT_FIELDS, MAX_TAIL = 4, 1 + 16, 256
 
@@ -244,23 +246,26 @@ def swap_words(value):
 
 
 class BuddyNode(FakeNode):
-    """The only Kad contact of a firewalled target and of a downloader, and the target's buddy.
+    """The only Kad contact of a firewalled target and of a downloader, and maybe the target's buddy.
 
-    It offers itself to the target's buddy search and takes the target's TCP buddy link. A
-    downloader's source search gets the target behind this buddy, and its KADEMLIA_CALLBACK_REQ
-    reaches the target as OP_CALLBACK, as a buddy relays it. With relays_crypt, the buddy hello
-    says so and the relay keeps the requester's hash and crypt options; without, it relays as a
-    stock buddy does. With rendezvous, the record also names the target's UDP endpoint, which
-    lets a firewalled downloader ask for a rendezvous, and its OP_REASKCALLBACKUDP reaches the
-    target as OP_REASKCALLBACKTCP.
+    It learns the target from the target's buddy search. route picks what follows:
+    - callback: it offers itself as the buddy and takes the target's TCP buddy link. A downloader's
+      source search gets the target behind this buddy, and its KADEMLIA_CALLBACK_REQ reaches the
+      target as OP_CALLBACK, as a buddy relays it. With relays_crypt, the buddy hello says so and
+      the relay keeps the requester's hash and crypt options; without, it relays as a stock buddy.
+    - rendezvous: the same, and the record names the target's UDP endpoint, which lets a
+      firewalled downloader ask for a rendezvous. Its OP_REASKCALLBACKUDP reaches the target as
+      OP_REASKCALLBACKTCP.
+    - direct, direct_natt: no buddy. The target is a type 6 source, which takes
+      OP_DIRECTCALLBACKREQ at its UDP endpoint; direct_natt also declares its NAT-T transports.
     """
 
-    def __init__(self, address, file_size, relays_crypt, rendezvous=False):
+    def __init__(self, address, file_size, relays_crypt, route='callback'):
         super().__init__(address, with_buddy_hash=False)
         self.address = address
         self.file_size = file_size
         self.relays_crypt = relays_crypt
-        self.rendezvous = rendezvous
+        self.route = route
         self.greeted = set()
         self.user_hash = os.urandom(16)
         # The target's KADEMLIA_FINDBUDDY_REQ: <buddy ID 16><client hash 16><TCP port 2><options 1>.
@@ -303,9 +308,10 @@ class BuddyNode(FakeNode):
         if opcode == KADEMLIA_FINDBUDDY_REQ:
             self.target = body[:35]
             self.target_udp = peer
-            # Echo its buddy ID; then our hash, our TCP port and no crypt, so the link is plain.
-            self.send(peer, KADEMLIA_FINDBUDDY_RES, body[:16] + swap_words(self.user_hash)
-                      + struct.pack('<HB', self.tcp_port, 0))
+            if self.route in ('callback', 'rendezvous'):
+                # Echo its buddy ID; then our hash, our TCP port and no crypt, so the link is plain.
+                self.send(peer, KADEMLIA_FINDBUDDY_RES, body[:16] + swap_words(self.user_hash)
+                          + struct.pack('<HB', self.tcp_port, 0))
         elif opcode == KADEMLIA2_SEARCH_SOURCE_REQ and self.target is not None:
             self.send(peer, KADEMLIA2_SEARCH_RES, NODE_ID + body[:16] + struct.pack('<H', 1)
                       + self.target[16:32] + self.source_record())
@@ -316,19 +322,28 @@ class BuddyNode(FakeNode):
             super().handle(opcode, body, peer)
 
     def source_record(self):
-        """The target as a firewalled source behind this buddy. Only the crypt bits of its connect
-        options: with its NAT-T transports, a downloader could ask for a rendezvous instead."""
+        """The target as a firewalled source of route. Of its connect options only the crypt bits,
+        and its NAT-T transports for direct_natt: with them a downloader could take a NAT-T route
+        the route does not ask for."""
         tcp_port, options = struct.unpack_from('<HB', self.target, 32)
+        direct = self.route in ('direct', 'direct_natt')
+        if direct:
+            natt = options & 0xC0 if self.route == 'direct_natt' else 0
+            options = (options & 0x07) | DIRECT_CALLBACK | natt
+        else:
+            options &= 0x07
         # TAG_SOURCEIP in host order, as Kad carries it; TAG_SERVERIP as aMule stores it.
-        tags = [tag(TAG_SOURCETYPE, 0x09, 3),
+        tags = [tag(TAG_SOURCETYPE, 0x09, 6 if direct else 3),
                 tag(TAG_SOURCEIP, 0x03, int.from_bytes(socket.inet_aton(self.address), 'big')),
                 tag(TAG_SOURCEPORT, 0x08, tcp_port),
-                *([tag(TAG_SOURCEUPORT, 0x08, self.target_udp[1])] if self.rendezvous else []),
                 tag(TAG_FILESIZE, 0x03, self.file_size),
-                tag(TAG_BUDDYHASH, 0x02, swap_words(self.target[:16]).hex().encode()),
-                tag(TAG_SERVERIP, 0x03, kad_ip(self.address)),
-                tag(TAG_SERVERPORT, 0x08, self.port),
-                tag(TAG_ENCRYPTION, 0x09, options & 0x07)]
+                tag(TAG_ENCRYPTION, 0x09, options)]
+        if self.route != 'callback':
+            tags.append(tag(TAG_SOURCEUPORT, 0x08, self.target_udp[1]))
+        if not direct:
+            tags += [tag(TAG_BUDDYHASH, 0x02, swap_words(self.target[:16]).hex().encode()),
+                     tag(TAG_SERVERIP, 0x03, kad_ip(self.address)),
+                     tag(TAG_SERVERPORT, 0x08, self.port)]
         return bytes([len(tags)]) + b''.join(tags)
 
     def relay(self, request, requester_ip):
