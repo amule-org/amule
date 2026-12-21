@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 aMule Team
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""A firewalled Kad source answers a downloader through its buddy, and the download runs.
+"""A downloader reaches a firewalled Kad source through its buddy or directly, and the file arrives.
 
 The target daemon is firewalled in Kad and shares a file. An unreachable public contact keeps it
 out of LAN mode, in which it would count as open, and AMULE_TEST_FIND_BUDDY_AFTER_S starts its
 buddy search a few seconds after Kad starts. A fake node, the only live Kad contact of both
-daemons, offers itself as the buddy and takes the target's buddy link. The downloader daemon finds
-the target as a source behind that buddy. The argument after the daemon picks the case:
+daemons, learns the target from that search, and in the buddy cases becomes its buddy. The
+downloader daemon finds the target as a source through the fake. The argument after the daemon
+picks the case:
 - plain: the downloader is reachable and sends the buddy a callback request. A stock buddy relays
   it as OP_CALLBACK with no requester hash, so the target dials plain over TCP.
 - crypt: the same, through a buddy that relays the requester's hash and crypt options, so the
   target dials obfuscated.
 - utp, quic: the downloader is firewalled too and asks the buddy for a rendezvous. The buddy
   forwards it, the target punches, and the downloader dials over its preferred transport.
+- direct: no buddy. The target is a source that takes a direct callback, and the reachable
+  downloader sends it OP_DIRECTCALLBACKREQ over UDP. The target dials it over TCP.
+- direct_utp, direct_quic: the same with a firewalled downloader. The source declares its NAT-T
+  transports, so the request asks for a punch, and the downloader dials over its preferred one.
 """
 import os
 from pathlib import Path
@@ -29,12 +34,20 @@ from KadDaemon import running_kad_daemon, write_contacts
 from NatTRig import merge_clients, number
 from SharedFiles import wait_shared
 
-# Whether the buddy relays the requester's hash and crypt options, and the rendezvous transport;
-# None for a callback over TCP.
-CASES = {'plain': (False, None), 'crypt': (True, None), 'utp': (True, 'utp'), 'quic': (True, 'quic')}
+# Whether the buddy relays the requester's hash and crypt options, the BuddyNode route, and the
+# NAT-T transport; None for a connection over TCP, which the target dials.
+CASES = {
+    'plain': (False, 'callback', None),
+    'crypt': (True, 'callback', None),
+    'utp': (True, 'rendezvous', 'utp'),
+    'quic': (True, 'rendezvous', 'quic'),
+    'direct': (True, 'direct', None),
+    'direct_utp': (True, 'direct_natt', 'utp'),
+    'direct_quic': (True, 'direct_natt', 'quic'),
+}
 # EC_TAG_CLIENT_CONNECTION_ROUTE: EConnectionRoute in the low nibble, EConnectionTransport above it.
-KAD_BUDDY_CALLBACK, ANSWERED_KAD_CALLBACK = 4, 10
-KAD_BUDDY_RENDEZVOUS, ANSWERED_KAD_BUDDY_RENDEZVOUS = 13, 14
+# Each route as the target and as the downloader report it.
+ROUTES = {'callback': (10, 4), 'rendezvous': (14, 13), 'direct': (11, 5), 'direct_natt': (11, 5)}
 TRANSPORTS = {None: 0, 'utp': 1, 'quic': 2}
 # EC_TAG_CLIENT_OBFUSCATION_STATUS: OBST_ENABLED, OBST_SUPPORTED.
 OBFUSCATED, SUPPORTED = 1, 2
@@ -65,8 +78,8 @@ def run(binary, case):
     if address is None:
         print('SKIP: no private non-loopback IPv4 for the fake Kad contact')
         sys.exit(77)
-    relays_crypt, transport = CASES[case]
-    node = BuddyNode(address, SIZE, relays_crypt, rendezvous=transport is not None)
+    relays_crypt, route, transport = CASES[case]
+    node = BuddyNode(address, SIZE, relays_crypt, route)
     node.start()
     try:
         with tempfile.TemporaryDirectory(prefix='amule-kad-callback-') as directory:
@@ -92,30 +105,36 @@ def run(binary, case):
                     running_kad_daemon(binary, downloader_root, **downloader_conf) as (
                         downloader, downloader_ec, *_):
                 file_hash = wait_shared(target, target_ec, [NAME], 60)[NAME]
-                wait_for(target, 'the buddy link', node.linked.is_set, 90)
+                if route.startswith('direct'):
+                    wait_for(target, 'the buddy search', lambda: node.target is not None, 90)
+                else:
+                    wait_for(target, 'the buddy link', node.linked.is_set, 90)
                 link = f'ed2k://|file|{NAME}|{SIZE}|{file_hash.hex()}|/'
                 assert add_link(downloader_ec, link) == C['EC_OP_NOOP']
                 received = downloader_root / 'Incoming' / NAME
                 wait_for(downloader, f'{NAME} downloaded',
                          lambda: received.exists() and received.read_bytes() == data, 180)
-                if transport is None:
+                if route == 'callback':
                     assert node.relayed, 'the download came another way than the buddy callback'
-                    answered = client_on_route(target_ec, ANSWERED_KAD_CALLBACK, transport)
-                    source = client_on_route(downloader_ec, KAD_BUDDY_CALLBACK, transport)
-                else:
+                elif route == 'rendezvous':
                     assert node.forwarded, 'the download came another way than the forwarded rendezvous'
-                    answered = client_on_route(target_ec, ANSWERED_KAD_BUDDY_RENDEZVOUS, transport)
-                    source = client_on_route(downloader_ec, KAD_BUDDY_RENDEZVOUS, transport)
+                else:
+                    assert not node.relayed and not node.forwarded, (
+                        'a direct request went through the buddy')
+                target_route, downloader_route = ROUTES[route]
+                answered = client_on_route(target_ec, target_route, transport)
+                source = client_on_route(downloader_ec, downloader_route, transport)
                 assert source.get(C['EC_TAG_CLIENT_HASH']) == node.target_hash, 'another client dialled'
                 if transport is None:
-                    obfuscation = OBFUSCATED if case == 'crypt' else SUPPORTED
+                    # The direct request carries the requester's hash, as the crypt relay does.
+                    obfuscation = SUPPORTED if case == 'plain' else OBFUSCATED
                     for side, fields in (('target', answered), ('downloader', source)):
                         status = number(fields, 'EC_TAG_CLIENT_OBFUSCATION_STATUS')
                         assert status == obfuscation, (
                             f'{side}: obfuscation status {status}, expected {obfuscation}')
     finally:
         node.stop()
-    print(f'{case}: the target answered the downloader through its buddy, and the download ran')
+    print(f'{case}: the target answered the downloader over the {route} route, and the download ran')
 
 
 if __name__ == '__main__':
