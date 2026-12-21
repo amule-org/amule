@@ -92,8 +92,8 @@ struct InfoEndpoints
 	std::uint16_t udpPort6 = 0;
 };
 
-// @a canExpectIPv6: the build has IPv6 and QUIC (ENABLE_IPV6, AMULE_QUIC_TRANSPORT), the only one
-// where ExpectNatTPeer() registers a native IPv6; without it the IPv6 field is ignored.
+// @a canExpectIPv6: the build does NAT-T over IPv6 (AMULE_NAT_IPV6_PUNCH); without it the IPv6 field
+// is ignored.
 inline InfoEndpoints PlanInfoEndpoints(const Info &info, bool canExpectIPv6)
 {
 	InfoEndpoints plan;

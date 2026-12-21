@@ -35,7 +35,7 @@ sent, for IPv4 peers too. A destination we could not key (unique-local, link-loc
 scoped) is not sent to. No datagram goes to an IPv6 peer while a proxy is in use, since the proxy
 carries IPv4 only. Kad stays on IPv4. uTP accepts a stream from an IPv6 peer a rendezvous named,
 and dials one in the usual transport order. In a build with QUIC, the
-QUIC frames also take an IPv6 peer, and an empty `OP_HOLEPUNCH` from an IPv6 endpoint an ed2k-server
+QUIC frames also take an IPv6 peer. An empty `OP_HOLEPUNCH` from an IPv6 endpoint an ed2k-server
 or eNode-go `0x61` named is accepted, and the requester of a `0x61` with only an IPv6 endpoint dials
 it, which needs the hash the `0x61` carries, in the usual transport order (the preferred
 transport first, unless the peer is known to lack it); with "require obfuscation" it sends no

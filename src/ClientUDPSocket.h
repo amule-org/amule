@@ -49,9 +49,8 @@ class CMD4Hash;
 #include <memory>
 #include <cstdint>
 
-// The OP_HOLEPUNCH burst to an IPv6 endpoint needs the NAT-T punch types and the QUIC registry that
-// recognises the endpoint, and IPv6 itself; without any of them none of it exists.
-#if defined(ENABLE_IPV6) && defined(AMULE_QUIC_TRANSPORT) && defined(AMULE_NAT_TRAVERSAL)
+// NAT-T over IPv6, for either transport: both registries of expected peers take a native IPv6.
+#if defined(ENABLE_IPV6) && defined(AMULE_NAT_TRAVERSAL)
 #define AMULE_NAT_IPV6_PUNCH
 #endif
 #ifdef AMULE_NAT_TRAVERSAL
@@ -295,20 +294,20 @@ public:
 	//! server-vouched hash is authoritative.
 	void ExpectNatTPeer(
 		uint32_t ip, uint16_t udpPort, const std::array<uint8_t, 16> *vouchedHash = nullptr);
-	//! As above for a peer that may be native IPv6; only the QUIC registry records such a peer.
+	//! As above for a peer that may be native IPv6; the uTP and QUIC registries record such a peer.
 	void ExpectNatTPeer(const CNetworkAddress &address,
 		uint16_t udpPort,
 		const std::array<uint8_t, 16> *vouchedHash = nullptr);
 	//! Whether a rendezvous announced this endpoint in the last 30 s, so its stream is one we
 	//! asked for.
 	bool IsExpectedNatTPeer(uint32_t ip, uint16_t port) const;
-	//! As above for a peer of either family: an IPv4 as above, a native IPv6 from the QUIC registry.
+	//! As above for a peer of either family: an IPv4 as above, a native IPv6 from either registry.
 	bool IsExpectedNatTPeer(const CNetworkAddress &address, uint16_t port) const;
 	//! Who may open a uTP or QUIC stream to us. An IPv4: an IP a rendezvous named in the last 3 min,
 	//! at any port; anyone while our own NAT callback request waits for its dial
 	//! (AwaitNatCallbackDial()); anyone while we are type 6 with NAT-T bits (InvitesDirectNatTDial()),
 	//! and while such a record of ours may still be stored (NoteDirectNatTInvitation()). A native
-	//! IPv6: only an endpoint the QUIC registry expects, at @a port or, when its address has one live
+	//! IPv6: only an endpoint a rendezvous named, at @a port or, when its address has one live
 	//! entry, a moved port; never those windows, which exist because someone invited a dial to our
 	//! IPv4. A mapped IPv4 takes the IPv4 rules.
 	bool AdmitsNatTDial(const CNetworkAddress &address, uint16_t port);
@@ -452,6 +451,8 @@ private:
 	NatPunch::IPv6PunchBursts m_ipv6Punches;
 	//! The 0x11 handoff repeats owed to IPv6 endpoints, as long as the punch bursts are.
 	NatPunch::IPv6HandoffRepeats m_ipv6Handoffs;
+	//! Admits each source of a received 0x11 handoff once per window.
+	NatRendezvous::CRequesterLimiter m_ipv6HandoffLimiter;
 #endif
 	// Not reset with the session: a server must not be able to buy more sweeps by dropping us.
 	NatPunch::SweepBudget m_punchSweeps;
@@ -486,7 +487,6 @@ private:
 	CQuicContext m_quic;
 	CQuicStreamAcceptor m_quicAcceptor;
 	NatRendezvous::CRequesterLimiter m_capsAckLimiter;
-	NatRendezvous::CRequesterLimiter m_ipv6HandoffLimiter;
 	CQuicCapsRequestLedger m_capsRequestLedger{ 256 };
 	CQuicCapabilityCache m_capabilityCache{ 256 };
 	NatKeyFrame::CKeyFrameService m_keyFrames{ KeyFrameCallbacks() };

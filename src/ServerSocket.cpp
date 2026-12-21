@@ -82,8 +82,7 @@ void HandleLowIdHolePunchInfo(
 		thePrefs::GetEffectiveUDPPort() == 0) {
 		return;
 	}
-	// ExpectNatTPeer() keeps a native IPv6 only under QUIC.
-#if defined(ENABLE_IPV6) && defined(AMULE_QUIC_TRANSPORT)
+#ifdef AMULE_NAT_IPV6_PUNCH
 	constexpr bool kCanExpectIPv6 = true;
 #else
 	constexpr bool kCanExpectIPv6 = false;
