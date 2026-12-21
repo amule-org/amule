@@ -1361,7 +1361,7 @@ stable `key`.
 - **LowID to LowID Data (Session)** (`upload_lowid_to_lowid_data`,
   `download_lowid_to_lowid_data`), in builds with `ENABLE_NAT_TRAVERSAL`:
   payload exchanged with a LowID peer while we are LowID on a server, which only NAT traversal
-  connects.
+  or an IPv6 connection links.
 - **NAT Traversal Data (Session)** (`upload_nat_traversal_data`,
   `download_nat_traversal_data`), in builds with `ENABLE_NAT_TRAVERSAL`: payload exchanged over a
   connection that NAT traversal made, whatever the two IDs: its
