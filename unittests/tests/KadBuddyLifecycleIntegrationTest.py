@@ -16,20 +16,14 @@ import time
 from pathlib import Path
 
 from DaemonRunner import retry_port_collisions, wait_for
-from DownloadDisplayRatesIntegrationTest import hello
-from ECClient import C, tag
-from KadLanModeIntegrationTest import (KADEMLIA2_HELLO_REQ, LAN_MODE_TIMEOUT, kad2_hello, stat, wait_stat,
-                                       write_private_contacts)
-from KadReceiverKeyLogIntegrationTest import (KADEMLIA_FINDBUDDY_REQ, KADEMLIA_FIREWALLED2_REQ, UDP_KEY_SECRET,
-                                              encrypted, verify_key)
-from KadSourceBuddyIdIntegrationTest import private_address
-from KadSourceTagsECTest import kad_id, running_kad_daemon
-from UploadRefillIntegrationTest import send, wait_packet
-from UploadSlotScopeIntegrationTest import OP_HELLOANSWER
+from Ed2kWire import OP_HELLOANSWER, hello, send, wait_packet
+from HostAddresses import private_address
+from KadDaemon import (LAN_MODE_TIMEOUT, UDP_KEY_SECRET, buddy_counters, kad_id, running_kad_daemon,
+                       stat, verify_key, wait_stat, write_private_contacts)
+from KadWire import (KADEMLIA2_HELLO_REQ, KADEMLIA_CALLBACK_REQ, KADEMLIA_FINDBUDDY_REQ,
+                     KADEMLIA_FINDBUDDY_RES, KADEMLIA_FIREWALLED2_REQ, KADEMLIA_FIREWALLED_ACK_RES,
+                     encrypted, kad2_hello)
 
-KADEMLIA_FIREWALLED_ACK_RES = 0x59
-KADEMLIA_CALLBACK_REQ = 0x52
-KADEMLIA_FINDBUDDY_RES = 0x5A
 OP_HELLO = 0x01
 OP_CALLBACK = 0x99
 OP_EMULEPROT = 0xC5
@@ -56,14 +50,6 @@ REQUEST_TIMEOUT = 120
 IDLE_TIMEOUT = 40
 # The client list runs about once a second.
 MARGIN = 5
-
-
-def buddy_counters(ec):
-    """The children of EC_TAG_KAD_BUDDY, by name without the tag prefix."""
-    prefix = 'EC_TAG_KAD_BUDDY_'
-    reply = ec.call(C['EC_OP_STAT_REQ'], [tag(C['EC_TAG_KAD_BUDDY'])])[1]
-    names = {code: name[len(prefix):] for name, code in C.items() if name.startswith(prefix)}
-    return {names[code]: value for code, (value, _) in reply[C['EC_TAG_KAD_BUDDY']][1].items()}
 
 
 def wait_counter(proc, ec, name, expected):

@@ -11,15 +11,13 @@ import time
 from datetime import datetime
 from pathlib import Path
 from DaemonRunner import retry_port_collisions
-from DownloadDisplayRatesIntegrationTest import local_ipv4
 from ECClient import C
-from KadLanModeIntegrationTest import (KADEMLIA2_HELLO_REQ, KADEMLIA2_HELLO_RES,
-                                      KADEMLIA2_REQ, KADEMLIA2_RES,
-                                      kad2_hello, write_private_contacts)
-from KadSourceTagsECTest import (KADEMLIA2_PUBLISH_SOURCE_REQ, KADEMLIA2_PUBLISH_RES,
-                                running_kad_daemon, unpack_kad_packet)
+from HostAddresses import local_ipv4
+from KadDaemon import running_kad_daemon, write_private_contacts
+from KadWire import (KADEMLIA2_HELLO_REQ, KADEMLIA2_HELLO_RES, KADEMLIA2_PUBLISH_KEY_REQ,
+                     KADEMLIA2_PUBLISH_RES, KADEMLIA2_PUBLISH_SOURCE_REQ, KADEMLIA2_REQ,
+                     KADEMLIA2_RES, kad2_hello, unpack_kad_packet)
 
-KADEMLIA2_PUBLISH_KEY_REQ = 0x43
 
 # More files, and so keywords, than a small library's 3 source and 2 keyword publish slots, so
 # the last lookups wait for a slot. Also more than the one peer takes in a minute: 2 source and

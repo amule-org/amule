@@ -10,7 +10,7 @@ import tempfile
 
 from DaemonRunner import retry_port_collisions
 from ECClient import C
-from KadSourceTagsECTest import kad_id, running_kad_daemon
+from KadDaemon import kad_id, running_kad_daemon
 
 
 def entry(number):

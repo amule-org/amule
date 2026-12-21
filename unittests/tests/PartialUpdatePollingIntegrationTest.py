@@ -17,7 +17,7 @@ import tempfile
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
 from ECClient import C, EC, integer, string, tag
-from ShareWatcherMoveIntegrationTest import wait_shared
+from SharedFiles import wait_shared
 from StoredSearch import stored_result, stored_search
 
 LEGACY_SEARCH = 0xffffffff

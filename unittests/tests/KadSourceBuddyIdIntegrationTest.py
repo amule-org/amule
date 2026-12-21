@@ -11,158 +11,18 @@ period after a publisher stops making them, so a receiver still has to handle th
 One fake Kad node is the daemon's only contact. It answers the bootstrap, the file lookup and the
 source search, then records the lookups and callback requests the daemon sends next.
 """
-import socket
-import struct
 import sys
 import tempfile
-import threading
 from pathlib import Path
 
 from DaemonRunner import retry_port_collisions, wait_for
 from ECClient import C, string
-from KadLanModeIntegrationTest import (KADEMLIA2_HELLO_REQ, KADEMLIA2_HELLO_RES, KADEMLIA2_REQ,
-                                       KADEMLIA2_RES, kad2_hello, write_private_contacts)
-from KadSourceTagsECTest import (KADEMLIA2_SEARCH_RES, KADEMLIA2_SEARCH_SOURCE_REQ, TAG_BUDDYHASH,
-                                 TAG_FILESIZE, TAG_SOURCEIP, TAG_SOURCEPORT, TAG_SOURCETYPE,
-                                 running_kad_daemon, tag as kad_tag, unpack_kad_packet)
+from HostAddresses import private_address
+from KadBuddySource import FILE_HASH, NODE_VERSION, SOURCE_PORT, FakeNode
+from KadDaemon import FILE_SIZE, running_kad_daemon, write_private_contacts
 
-KADEMLIA2_BOOTSTRAP_REQ, KADEMLIA2_BOOTSTRAP_RES = 0x01, 0x09
-KADEMLIA2_PING, KADEMLIA2_PONG = 0x60, 0x61
-KADEMLIA_CALLBACK_REQ = 0x52
 ZERO_ID = bytes(16)
-# The fake node's Kad ID, as write_private_contacts packs the first contact.
-NODE_ID = struct.pack('<4I', 0xA0000000, 0, 0, 1)
-# Below 6, so the daemon sends this contact plain packets instead of obfuscated ones.
-NODE_VERSION = 5
-BUDDY_HASH = b'5b' * 16
-FILE_HASH = '0123456789abcdef0123456789abcdef'
-FILE_SIZE = 9728000
-SOURCE_ID = b'\x5a' * 16
-# TEST-NET-2, which IsGoodIP() accepts, so the source is not filtered away.
-SOURCE_ADDRESS = '198.51.100.7'
-FORGED_ADDRESS = '198.51.100.8'
-SOURCE_PORT = 4662
 SETTLE_SECONDS = 25
-
-
-def private_address():
-    """A private, non-loopback IPv4 of this host. Kad never accepts a loopback contact."""
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
-        try:
-            probe.connect(('10.255.255.255', 1))  # no packet leaves the host
-            address = probe.getsockname()[0]
-        except OSError:
-            return None
-    octets = address.split('.')
-    if octets[0] == '10' or (octets[0] == '192' and octets[1] == '168') or (
-            octets[0] == '172' and 16 <= int(octets[1]) <= 31):
-        return address
-    return None
-
-
-def kad_ip(address):
-    """An IPv4 address the way Kad carries it: network-order bytes read little-endian."""
-    return int.from_bytes(socket.inet_aton(address), 'little')
-
-
-def source_tags(with_buddy_hash, source_type=3, forged=False, with_size=True):
-    """A firewalled source with no buddy address, as older publishers sent it.
-
-    forged adds a second TAG_SOURCEIP, as a storer that keeps a publisher's one serves it.
-    with_size=False leaves out the file size, as in a buddy pointer.
-    """
-    tags = [kad_tag(TAG_SOURCETYPE, 0x09, source_type),
-            kad_tag(TAG_SOURCEIP, 0x03, kad_ip(SOURCE_ADDRESS)),
-            kad_tag(TAG_SOURCEPORT, 0x08, SOURCE_PORT)]
-    if with_size:
-        tags.append(kad_tag(TAG_FILESIZE, 0x03, FILE_SIZE))
-    if source_type == 7:
-        # A route the receiver parses and then refuses: 2001:db8::/32 is documentation space, so
-        # the record reaches the type 7 branch of the downloader and nothing is ever dialled.
-        tags.append(kad_tag(b'ip6', 0x02, b'20010db8' * 4))
-    if with_buddy_hash:
-        tags.append(kad_tag(TAG_BUDDYHASH, 0x02, BUDDY_HASH))
-    if forged:
-        tags.append(kad_tag(TAG_SOURCEIP, 0x03, kad_ip(FORGED_ADDRESS)))
-    return tags
-
-
-class FakeNode(threading.Thread):
-    """The daemon's only Kad contact."""
-
-    daemon = True
-
-    def __init__(self, address, with_buddy_hash, source_type=3, forged=False):
-        super().__init__()
-        self.with_buddy_hash = with_buddy_hash
-        self.source_type = source_type
-        self.forged = forged
-        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.sock.bind((address, 0))
-        self.sock.settimeout(0.5)
-        self.port = self.sock.getsockname()[1]
-        self.lookups = []
-        self.callbacks = []
-        self.source_searches = 0
-        self.greeted = False
-        self.running = True
-
-    def send(self, peer, opcode, body=b''):
-        self.sock.sendto(bytes([0xE4, opcode]) + body, peer)
-
-    def send_hello(self, peer, opcode):
-        self.send(peer, opcode,
-                  kad2_hello(peer_id=NODE_ID, tcp_port=SOURCE_PORT, version=NODE_VERSION))
-
-    def send_records(self, peer, target, records):
-        """Answer a source search at target with one SOURCE_ID entry per tag list."""
-        entries = b''.join(SOURCE_ID + bytes([len(tags)]) + b''.join(tags) for tags in records)
-        self.send(peer, KADEMLIA2_SEARCH_RES,
-                  NODE_ID + target + struct.pack('<H', len(records)) + entries)
-
-    def run(self):
-        while self.running:
-            try:
-                packet, peer = self.sock.recvfrom(65535)
-            except socket.timeout:
-                continue
-            except OSError:
-                return
-            packet = unpack_kad_packet(packet)
-            if packet[:1] == b'\xe4':
-                if not self.greeted:
-                    # Otherwise the daemon checks us a minute after Kad starts, and a lookup that
-                    # starts before our answer finds no contact to ask.
-                    self.send_hello(peer, KADEMLIA2_HELLO_REQ)
-                    self.greeted = True
-                self.handle(packet[1], packet[2:], peer)
-
-    def handle(self, opcode, body, peer):
-        if opcode == KADEMLIA2_BOOTSTRAP_REQ:
-            self.send(peer, KADEMLIA2_BOOTSTRAP_RES,
-                      NODE_ID + struct.pack('<HBH', SOURCE_PORT, NODE_VERSION, 0))
-        elif opcode == KADEMLIA2_HELLO_REQ:
-            self.send_hello(peer, KADEMLIA2_HELLO_RES)
-        elif opcode == KADEMLIA2_PING:
-            self.send(peer, KADEMLIA2_PONG)
-        elif opcode == KADEMLIA2_REQ:
-            # <type 1><target 16><receiver 16>. No contacts, so the lookup converges on us
-            # and the follow-up request comes here.
-            target = body[1:17]
-            self.lookups.append(target)
-            self.send(peer, KADEMLIA2_RES, target + b'\x00')
-        elif opcode == KADEMLIA2_SEARCH_SOURCE_REQ:
-            # <target 16><startposition 2><filesize 8>
-            self.source_searches += 1
-            self.send_records(peer, body[:16],
-                              [source_tags(self.with_buddy_hash, self.source_type, self.forged)])
-        elif opcode == KADEMLIA_CALLBACK_REQ:
-            self.callbacks.append(body)
-
-    def stop(self):
-        self.running = False
-        self.join(timeout=5)
-        self.sock.close()
 
 
 def drive(binary, address, with_buddy_hash, source_type=3, forged=False):

@@ -15,12 +15,12 @@ from pathlib import Path
 
 from DaemonRunner import retry_port_collisions, wait_for
 from ECClient import C, string
-from KadLanModeIntegrationTest import write_private_contacts
-from KadSourceBuddyIdIntegrationTest import (FILE_HASH, FILE_SIZE, NODE_ID, NODE_VERSION, SOURCE_ADDRESS,
-                                             SOURCE_PORT, FakeNode, kad_ip, private_address)
-from KadSourceTagsECTest import (KADEMLIA2_SEARCH_RES, KADEMLIA2_SEARCH_SOURCE_REQ, TAG_ENCRYPTION, TAG_FILESIZE,
-                                 TAG_SOURCEIP, TAG_SOURCEPORT, TAG_SOURCETYPE, running_kad_daemon)
-from KadSourceTagsECTest import tag as kad_tag
+from HostAddresses import private_address
+from KadBuddySource import FILE_HASH, NODE_ID, NODE_VERSION, SOURCE_ADDRESS, SOURCE_PORT, FakeNode
+from KadDaemon import FILE_SIZE, running_kad_daemon, write_private_contacts
+from KadWire import (KADEMLIA2_SEARCH_RES, KADEMLIA2_SEARCH_SOURCE_REQ, TAG_ENCRYPTION,
+                     TAG_FILESIZE, TAG_SOURCEIP, TAG_SOURCEPORT, TAG_SOURCETYPE, kad_ip,
+                     tag as kad_tag)
 
 TAG_NATT = b'nat'
 # (source ID, TAG_ENCRYPTION, nat tag or None, what the log names). Each ID reads the same as a Kad

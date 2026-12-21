@@ -1,0 +1,109 @@
+# Copyright (c) 2026 aMule Team
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Kad opcodes and tag names, and the Kad packets and tags a fake node sends and reads."""
+import hashlib
+import os
+import socket
+import struct
+import zlib
+
+
+KADEMLIA2_BOOTSTRAP_REQ, KADEMLIA2_BOOTSTRAP_RES = 0x01, 0x09
+KADEMLIA2_HELLO_REQ = 0x11
+KADEMLIA2_HELLO_RES = 0x19
+KADEMLIA2_REQ = 0x21
+KADEMLIA2_RES = 0x29
+KADEMLIA2_SEARCH_SOURCE_REQ = 0x34
+KADEMLIA2_SEARCH_NOTES_REQ = 0x35
+KADEMLIA2_SEARCH_RES = 0x3B
+KADEMLIA2_PUBLISH_KEY_REQ = 0x43
+KADEMLIA2_PUBLISH_SOURCE_REQ = 0x44
+KADEMLIA2_PUBLISH_NOTES_REQ = 0x45
+KADEMLIA2_PUBLISH_RES = 0x4B
+KADEMLIA_FIREWALLED_REQ = 0x50
+KADEMLIA_FINDBUDDY_REQ = 0x51
+KADEMLIA_CALLBACK_REQ = 0x52
+KADEMLIA_FIREWALLED2_REQ = 0x53
+KADEMLIA_FIREWALLED_ACK_RES = 0x59
+KADEMLIA_FINDBUDDY_RES = 0x5A
+KADEMLIA2_PING, KADEMLIA2_PONG = 0x60, 0x61
+
+TAG_SOURCETYPE, TAG_SOURCEIP, TAG_SOURCEPORT, TAG_FILESIZE = b'\xff', b'\xfe', b'\xfd', b'\x02'
+TAG_SERVERIP, TAG_SERVERPORT, TAG_BUDDYHASH, TAG_ENCRYPTION = b'\xfb', b'\xfa', b'\xf8', b'\xf3'
+TAG_FILENAME, TAG_DESCRIPTION = b'\x01', b'\x0b'
+TAG_BUDDYPOINTER = b'bpv'
+
+
+def tag(name, kind, value):
+    head = bytes([kind]) + struct.pack('<H', len(name)) + name
+    if kind == 0x02:
+        return head + struct.pack('<H', len(value)) + value
+    if kind == 0x0A:
+        return head + bytes([len(value)]) + value
+    return head + struct.pack({0x03: '<I', 0x08: '<H', 0x09: '<B'}[kind], value)
+
+
+def parse_tags(data, offset, count):
+    tags = []
+    for _ in range(count):
+        kind = data[offset]
+        length = struct.unpack_from('<H', data, offset + 1)[0]
+        name = data[offset + 3:offset + 3 + length]
+        offset += 3 + length
+        if kind == 0x02:
+            size = struct.unpack_from('<H', data, offset)[0]
+            tags.append((name, data[offset + 2:offset + 2 + size]))
+            offset += 2 + size
+        elif kind == 0x0A:
+            tags.append((name, data[offset + 1:offset + 1 + data[offset]]))
+            offset += 1 + data[offset]
+        else:
+            size = {0x03: 4, 0x08: 2, 0x09: 1, 0x0B: 8}[kind]
+            tags.append((name, int.from_bytes(data[offset:offset + size], 'little')))
+            offset += size
+    return tags, offset
+
+
+def unpack_kad_packet(packet):
+    if packet[0] == 0xE5:
+        # OP_KADEMLIAPACKEDPROT: the payload after the opcode is zlib-compressed.
+        return bytes([0xE4, packet[1]]) + zlib.decompress(packet[2:])
+    return packet
+
+
+def kad_ip(address):
+    """An IPv4 address the way Kad carries it: network-order bytes read little-endian."""
+    return int.from_bytes(socket.inet_aton(address), 'little')
+
+
+def kad2_hello(*, peer_id=None, tcp_port=1, version=8):
+    """A Kad2 hello body, with a random Kad ID by default and no tags."""
+    return (os.urandom(16) if peer_id is None else peer_id) + struct.pack('<HBB', tcp_port, version, 0)
+
+
+MAGIC_UDP_SYNC_CLIENT = 0x395F2EC1
+MARKER_KAD_NODE_ID = 0x04
+
+
+def rc4(key, data):
+    state = list(range(256))
+    j = 0
+    for i in range(256):
+        j = (j + state[i] + key[i % len(key)]) & 0xff
+        state[i], state[j] = state[j], state[i]
+    i = j = 0
+    out = bytearray()
+    for byte in data:
+        i = (i + 1) & 0xff
+        j = (j + state[i]) & 0xff
+        state[i], state[j] = state[j], state[i]
+        out.append(byte ^ state[(state[i] + state[j]) & 0xff])
+    return bytes(out)
+
+
+def encrypted(packet, kad_id, receiver_key):
+    """As EncryptSendClient sends to a known Kad ID."""
+    random_part = os.urandom(2)
+    key = hashlib.md5(kad_id + random_part).digest()
+    body = struct.pack('<IBII', MAGIC_UDP_SYNC_CLIENT, 0, receiver_key, 0x11111111) + packet
+    return bytes([MARKER_KAD_NODE_ID]) + random_part + rc4(key, body)

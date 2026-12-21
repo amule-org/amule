@@ -18,9 +18,9 @@ from DaemonRunner import free_ports, retry_port_collisions, start_daemon, stop_d
 from ECClient import C
 from DaemonConfig import daemon_env, write_amule_conf
 from CancelCompletedIntegrationTest import md4
-from DownloadDisplayRatesIntegrationTest import hello, local_ipv4
+from Ed2kWire import hello, packet, send
+from HostAddresses import local_ipv4
 from ED2KLinkIntegrationTest import add_link
-from UploadRefillIntegrationTest import packet, send
 
 LIMIT = 16 * 1024 * 1024
 BLOCK = 184320

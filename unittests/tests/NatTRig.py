@@ -1,0 +1,412 @@
+# Copyright (c) 2026 aMule Team
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""A fake eD2k server that relays LowID hole punches, and the amuled nodes it logs in."""
+import contextlib
+import errno
+import os
+from pathlib import Path
+import socket
+import struct
+import sys
+import threading
+import time
+
+from DaemonConfig import write_amule_conf
+from DaemonRunner import PortCollision, free_ports, running_daemon
+from ECClient import C, exact, integer, string
+from Ed2kObfuscation import decode_from_client, encode_to_client
+from OfferFilesInteropPeer import login_tags
+from SharedFiles import wait_shared
+
+
+OP_LOGINREQUEST = 0x01
+OP_GETSOURCES = 0x19
+OP_GETSOURCES_OBFU = 0x23
+OP_IDCHANGE = 0x40
+OP_FOUNDSOURCES = 0x42
+OP_FOUNDSOURCES_OBFU = 0x44
+OP_LOWID_HOLEPUNCH_REQUEST = 0x60
+OP_LOWID_HOLEPUNCH_INFO = 0x61
+OP_EDONKEYPROT = 0xE3
+OP_NAT_CALLBACKREQUESTED = 0x37
+OP_GLOBSERVSTATREQ = 0x96
+OP_GLOBSERVSTATRES = 0x97
+OP_NAT_CALLBACKREQUEST = 0xA6
+OP_NAT_CALLBACKREQUESTED_UDP = 0xA7
+SRV_TCPFLG_TCPOBFUSCATION = 0x400
+SRV_TCPFLG_LOWID_HOLEPUNCH = 0x20000
+SRV_TCPFLG_NAT_CALLBACK = 0x1000
+SRV_UDPFLG_UDPOBFUSCATION = 0x200
+SERVER_UDP_KEY = 0x5EEDC0DE
+
+# A client sends a status request to the server's TCP port + 4, an obfuscated one to + 12.
+STATUS_PORT_OFFSET = 4
+OBFUSCATED_PORT_OFFSET = 12
+CT_SERVER_FLAGS = b'\x20'
+CT_EMULE_UDPPORTS = b'\xf9'
+LOWIDS = (0x1001, 0x1003)
+IS_IDENTIFIED = 2
+
+# EC_TAG_CLIENT_CONNECTION_ROUTE: EConnectionTransport in bits 4-5.
+TRANSPORTS = {'utp': 1, 'quic': 2}
+ACCEPTED = {'utp': 'uTP', 'quic': 'QUIC'}
+
+# The daemon takes a second 0x61 for the same peer within kDuplicateWindowMs as a duplicate.
+DUPLICATE_WINDOW_S = 10.5
+
+UTP, QUIC, CAPS, CAPS_ACK = 0x00, 0x01, 0x02, 0x03
+
+# EAQC frame: "EAQC", version, then the options byte.
+CAPS_MAGIC = b'EAQC'
+CAP_UTP = 0x80
+OBFUSCATION_OFF = {'Obfuscation': {'IsClientCryptLayerSupported': 0, 'IsCryptLayerRequested': 0,
+                                   'IsClientCryptLayerRequired': 0}}
+
+
+def packet(opcode, body=b''):
+    return struct.pack('<BIB', 0xe3, len(body) + 1, opcode) + body
+
+
+class Session:
+    """One daemon's login, as the server saw it."""
+
+    def __init__(self, sock, lowid, body):
+        self.sock = sock
+        self.ip = sock.getpeername()[0]
+        self.lowid = lowid
+        self.hash = body[:16]
+        self.tcp_port = struct.unpack_from('<H', body, 20)[0]
+        fields = login_tags(body)
+        self.udp_port = fields.get(CT_EMULE_UDPPORTS, 0) & 0xffff
+        self.crypt = (fields[CT_SERVER_FLAGS] >> 9) & 7
+        self.send_lock = threading.Lock()
+
+    def send(self, opcode, body=b''):
+        with self.send_lock:
+            self.sock.sendall(packet(opcode, body))
+
+
+class PunchServer:
+    """Gives each daemon a LowID and the other as the source of every file, and punches them.
+
+    The 0x61s wait until both daemons asked for each other, unless one_way, which answers each 0x60
+    at once, to its requester and its target. With first 'smaller' or 'larger', the daemon with that
+    user hash gets the first one. The second waits for second, an Event, when one is given, else for
+    second seconds. They are 36 bytes, as ed2k-server sends them with the recipient's own UDP
+    endpoint.
+    """
+
+    # OP_IDCHANGE's TCP flags.
+    ID_FLAGS = SRV_TCPFLG_TCPOBFUSCATION | SRV_TCPFLG_LOWID_HOLEPUNCH
+
+    def __init__(self, address, lowids, first=None, second=0.0, one_way=False):
+        self.lowids = lowids
+        self.first = first
+        self.second = second
+        self.one_way = one_way
+        self.punch_requests = 0
+        self.sock = socket.socket()
+        self.sock.bind((address, 0))
+        self.sock.listen(2)
+        self.port = self.sock.getsockname()[1]
+        self.sessions = {}
+        self.requests = set()
+        self.lock = threading.Lock()
+        self.logged_in = threading.Condition(self.lock)
+        threading.Thread(target=self.accept, daemon=True).start()
+
+    @staticmethod
+    def bind_udp(address, port):
+        """A UDP socket at one of the server's fixed offsets from its TCP port."""
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            sock.bind((address, port))
+        except OSError as error:
+            sock.close()
+            if error.errno == errno.EADDRINUSE:
+                raise PortCollision(f'server UDP port {port}') from error
+            raise
+        return sock
+
+    def accept(self):
+        try:
+            while True:
+                peer, _ = self.sock.accept()
+                threading.Thread(target=self.serve, args=(peer,), daemon=True).start()
+        except OSError:
+            pass
+
+    def serve(self, peer):
+        session = None
+        try:
+            while True:
+                _, length = struct.unpack('<BI', exact(peer, 5))
+                body = exact(peer, length)
+                opcode, body = body[0], body[1:]
+                if opcode == OP_LOGINREQUEST:
+                    tcp_port = struct.unpack_from('<H', body, 20)[0]
+                    session = Session(peer, self.lowids[tcp_port], body)
+                    ip = int.from_bytes(socket.inet_aton(self.reported_ip(session)), 'little')
+                    # ID, flags, aux port, reported IP, obfuscation port, the port we see.
+                    session.send(OP_IDCHANGE, struct.pack('<6I', session.lowid, self.ID_FLAGS, 0, ip, 0, tcp_port))
+                    with self.lock:
+                        self.sessions[session.lowid] = session
+                        self.logged_in.notify_all()
+                elif opcode == OP_GETSOURCES_OBFU:
+                    # The crypt options, with 0x80 for the user hash after them.
+                    other = self.other(session)
+                    session.send(OP_FOUNDSOURCES_OBFU, body[:16] + b'\x01' + struct.pack(
+                        '<IHB', other.lowid, other.tcp_port, other.crypt | 0x80) + other.hash)
+                elif opcode == OP_GETSOURCES:
+                    other = self.other(session)
+                    session.send(OP_FOUNDSOURCES, body[:16] + b'\x01' + struct.pack('<IH', other.lowid, other.tcp_port))
+                elif opcode == OP_LOWID_HOLEPUNCH_REQUEST:
+                    self.punch(session, *struct.unpack_from('<IH', body))
+        except (EOFError, OSError):
+            pass
+
+    def reported_ip(self, session):
+        """The IP that OP_IDCHANGE gives the daemon."""
+        return session.ip
+
+    def other(self, session):
+        with self.lock:
+            return next(s for s in self.sessions.values() if s is not session)
+
+    def punch(self, requester, target_id, udp_port):
+        with self.lock:
+            requester.udp_port = udp_port
+            self.punch_requests += 1
+            self.requests.add((requester.lowid, target_id))
+            if self.one_way:
+                target = self.sessions[target_id]
+                requester.send(OP_LOWID_HOLEPUNCH_INFO, self.info(target, requester))
+                target.send(OP_LOWID_HOLEPUNCH_INFO, self.info(requester, target))
+                return
+            if (target_id, requester.lowid) not in self.requests:
+                return
+            pair = sorted(self.sessions.values(), key=lambda s: s.hash)
+        first, second = pair[::-1] if self.first == 'larger' else pair
+        first.send(OP_LOWID_HOLEPUNCH_INFO, self.info(second, first))
+        if self.second == 0:
+            second.send(OP_LOWID_HOLEPUNCH_INFO, self.info(first, second))
+        else:
+            # Its 25 bytes stop before the peer ID, so the second daemon stays the target.
+            second.send(OP_LOWID_HOLEPUNCH_INFO, self.info(first, second)[:25])
+            threading.Thread(target=self.send_second, args=(first, second, time.monotonic()),
+                             daemon=True).start()
+
+    def send_second(self, first, second, named_at):
+        if isinstance(self.second, threading.Event):
+            self.second.wait()
+        else:
+            time.sleep(self.second)
+        time.sleep(max(0.0, named_at + DUPLICATE_WINDOW_S - time.monotonic()))
+        second.send(OP_LOWID_HOLEPUNCH_INFO, self.info(first, second))
+
+    @staticmethod
+    def info(peer, recipient):
+        # Role 0, then the peer's server ID and crypt options, then the recipient's UDP endpoint.
+        return (socket.inet_aton(peer.ip) + struct.pack('<HH', peer.tcp_port, peer.udp_port)
+                + peer.hash + b'\0' + struct.pack('<I', peer.lowid) + bytes([peer.crypt])
+                + socket.inet_aton(recipient.ip) + struct.pack('<H', recipient.udp_port))
+
+    def wait_logins(self, timeout):
+        with self.lock:
+            return self.logged_in.wait_for(lambda: len(self.sessions) == len(LOWIDS), timeout)
+
+    def close(self):
+        self.sock.close()
+        for session in list(self.sessions.values()):
+            session.sock.close()
+
+
+class NatCallbackServer(PunchServer):
+    """Runs the NAT callback for its two daemons; forwards each 0xA6 by TCP or by UDP."""
+
+    ID_FLAGS = SRV_TCPFLG_TCPOBFUSCATION | SRV_TCPFLG_NAT_CALLBACK
+
+    def __init__(self, address, lowids, delivery):
+        super().__init__(address, lowids, one_way=True)
+        self.delivery = delivery
+        self.forwards = []
+        try:
+            self.status = self.bind_udp(address, self.port + STATUS_PORT_OFFSET)
+            self.obfuscated = self.bind_udp(address, self.port + OBFUSCATED_PORT_OFFSET)
+        except PortCollision:
+            super().close()
+            raise
+        for sock in (self.status, self.obfuscated):
+            threading.Thread(target=self.serve_udp, args=(sock,), daemon=True).start()
+
+    def status_answer(self, challenge):
+        # Users, files, max users, soft and hard file limits, UDP flags, LowID users, then the
+        # obfuscation ports and the UDP key (src/ServerUDPSocket.cpp, OP_GLOBSERVSTATRES).
+        return bytes([OP_EDONKEYPROT, OP_GLOBSERVSTATRES]) + struct.pack(
+            '<8IHHI', challenge, len(LOWIDS), 2, 100, 0, 0, SRV_UDPFLG_UDPOBFUSCATION, len(LOWIDS),
+            self.port + OBFUSCATED_PORT_OFFSET, 0, SERVER_UDP_KEY)
+
+    def serve_udp(self, sock):
+        while True:
+            try:
+                datagram, sender = sock.recvfrom(65536)
+            except OSError:
+                return
+            if sock is self.status:
+                if datagram[:2] == bytes([OP_EDONKEYPROT, OP_GLOBSERVSTATREQ]) and len(datagram) >= 6:
+                    self.answer_status(sock, self.status_answer(struct.unpack_from('<I', datagram, 2)[0]),
+                                       sender)
+                else:
+                    self.received('plain', datagram, sender)
+                continue
+            payload = decode_from_client(datagram, SERVER_UDP_KEY)
+            if payload is None:
+                # An obfuscated status request: its challenge, then random padding. The answer is
+                # keyed with that challenge.
+                if len(datagram) >= 4:
+                    challenge = struct.unpack_from('<I', datagram)[0]
+                    self.answer_status(sock, encode_to_client(self.status_answer(challenge), challenge),
+                                       sender)
+            else:
+                self.received('obfuscated', payload, sender)
+
+    def answer_status(self, sock, answer, sender):
+        sock.sendto(answer, sender)
+
+    def received(self, form, payload, sender):
+        if form == 'obfuscated' and payload[:2] == bytes([OP_EDONKEYPROT, OP_NAT_CALLBACKREQUEST]) \
+                and len(payload) >= 10:
+            self.forward(*struct.unpack_from('<II', payload, 2), sender)
+
+    def forward(self, target_id, requester_id, sender):
+        with self.lock:
+            target = self.sessions.get(target_id)
+            requester = self.sessions.get(requester_id)
+            if target is None or requester is None:
+                return
+            self.forwards.append((requester_id, target_id))
+        # The requester's endpoint as we saw it, its ID, crypt options and user hash: 27 bytes.
+        body = (socket.inet_aton(sender[0]) + struct.pack('<HI', sender[1], requester_id) +
+                bytes([requester.crypt]) + requester.hash)
+        if self.delivery == 'tcp':
+            target.send(OP_NAT_CALLBACKREQUESTED, body)
+        else:
+            datagram = bytes([OP_EDONKEYPROT, OP_NAT_CALLBACKREQUESTED_UDP]) + body
+            self.obfuscated.sendto(encode_to_client(datagram, SERVER_UDP_KEY), (target.ip, target.udp_port))
+
+    def close(self):
+        super().close()
+        for name in ('status', 'obfuscated'):
+            with contextlib.suppress(AttributeError, OSError):
+                getattr(self, name).close()
+
+
+def merge_clients(ec, cache):
+    """Each client in the daemon's list, ECID -> {EC tag: value}, merged into cache.
+
+    An update lists every client but only the fields that changed since this connection's last.
+    """
+    opcode, tags = ec.call_list(C['EC_OP_GET_UPDATE'], [
+        integer(C['EC_TAG_DETAIL_LEVEL'], C['EC_DETAIL_INC_UPDATE'])])
+    assert opcode == C['EC_OP_SHARED_FILES'], opcode
+    listed = set()
+    for name, _, children in tags:
+        if name == C['EC_TAG_CLIENT']:
+            for _, client_id, fields in children:
+                listed.add(client_id)
+                cache.setdefault(client_id, {}).update({key: value for key, value, _ in fields})
+    for gone in cache.keys() - listed:
+        del cache[gone]
+    return cache
+
+
+def number(fields, name):
+    return int.from_bytes(fields.get(C[name], b''), 'big')
+
+
+class Node:
+    """One daemon: its directory, ports and the files it shares, (name, data)."""
+
+    def __init__(self, root, address, size, transport, max_upload, sections=None):
+        self.root = Path(root)
+        for name in ('Incoming', 'Temp'):
+            (self.root / name).mkdir(parents=True)
+        self.ports = free_ports(3, udp_indices=(2,), peer_index=1)
+        # The second is smaller than the first, and odd, so the two never share a hash.
+        self.files = [(f'{self.root.name}{n}.bin', os.urandom(size // (n + 1) | 1)) for n in range(2)]
+        for name, data in self.files:
+            (self.root / 'Incoming' / name).write_bytes(data)
+        # A vouched dial tries the preferred transport first.
+        write_amule_conf(self.root, self.ports[0], Address=address, Port=self.ports[1],
+                         UDPPort=self.ports[2], ConnectToED2K=1, FilterLanIPs=0,
+                         NatTPreferredTransport=int(transport == 'utp'), MaxUpload=max_upload,
+                         VerboseDebug=1, VerboseDebugLogfile=1,
+                         sections={'Debug': {'Cat_ED2k Client': 1, 'Cat_Servers': 1,
+                                             'Cat_ClientUDPSocket': 1,
+                                             'Cat_Local Client Protocol': 1,
+                                             'Cat_Remote Client Protocol': 1},
+                                   **(sections or {})})
+        self.proc = self.ec = self.hashes = self.user_hash = None
+        self.cache = {}
+
+    def log(self):
+        path = self.root / 'logfile'
+        return path.read_text(errors='replace') if path.exists() else ''
+
+    def download(self, other, index=0):
+        name, data = other.files[index]
+        link = f'ed2k://|file|{name}|{len(data)}|{other.hashes[name].hex()}|/'
+        assert self.ec.call(C['EC_OP_ADD_LINK'], [string(C['EC_TAG_STRING'], link)])[0] == C['EC_OP_NOOP']
+
+    def received(self, other, index=0):
+        name, data = other.files[index]
+        path = self.root / 'Incoming' / name
+        return path.exists() and path.read_bytes() == data
+
+    def peer_clients(self, other):
+        return [fields for fields in merge_clients(self.ec, self.cache).values()
+                if fields.get(C['EC_TAG_CLIENT_HASH']) == other.user_hash]
+
+    def sockets(self):
+        opcode, tags = self.ec.call(C['EC_OP_STAT_REQ'])
+        assert opcode == C['EC_OP_STATS'], opcode
+        return tags[C['EC_TAG_STATS_ACTIVE_CONNECTIONS']][0]
+
+    def settled(self, other, transport):
+        """True once this daemon holds one connected, identified client for other over transport (any
+        when None), on its only client socket."""
+        found = self.peer_clients(other)
+        if len(found) != 1:
+            return False
+        fields = found[0]
+        return (number(fields, 'EC_TAG_CLIENT_CONNECTED') == 1
+                and number(fields, 'EC_TAG_CLIENT_IDENT_STATE') == IS_IDENTIFIED
+                and (transport is None or self.transport_to(other) == transport)
+                and self.sockets() == 1)
+
+    def transport_to(self, other):
+        """The transport of this daemon's connection to other, or None."""
+        found = self.peer_clients(other)
+        bits = (number(found[0], 'EC_TAG_CLIENT_CONNECTION_ROUTE') >> 4) & 3 if len(found) == 1 else 0
+        return next((name for name, value in TRANSPORTS.items() if value == bits), None)
+
+
+def log_in(binary, nodes, server, address, stack):
+    """Starts the daemons, waits until they share their files, and logs both in to server."""
+    for node in nodes:
+        node.proc, node.ec = stack.enter_context(running_daemon(binary, node.root, node.ports))
+    for node in nodes:
+        node.hashes = wait_shared(node.proc, node.ec, [name for name, _ in node.files], 60)
+        assert node.ec.call(C['EC_OP_SERVER_ADD'], [
+            string(C['EC_TAG_SERVER_ADDRESS'], f'{address}:{server.port}')])[0] == C['EC_OP_NOOP']
+        assert node.ec.call(C['EC_OP_SERVER_CONNECT'])[0] == C['EC_OP_NOOP']
+    assert server.wait_logins(30), 'the daemons did not both log in'
+    for node, lowid in zip(nodes, LOWIDS, strict=True):
+        node.user_hash = server.sessions[lowid].hash
+
+
+def print_failure(result, nodes):
+    print(result, file=sys.stderr)
+    for node in nodes:
+        print(f'--- {node.root.name} log tail', file=sys.stderr)
+        print(node.log()[-12000:], file=sys.stderr)

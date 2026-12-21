@@ -27,8 +27,8 @@ import time
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon
 from ECClient import C
-from ShareWatcherMoveIntegrationTest import wait_shared
-from UploadRefillIntegrationTest import BLOCK, packet, send
+from Ed2kWire import BLOCK, packet, send
+from SharedFiles import wait_shared
 
 OP_HELLO = 0x01
 OP_HELLOANSWER = 0x4c

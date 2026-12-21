@@ -12,10 +12,10 @@ import time
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, start_daemon, stop_daemon
 from DisplayRatesIntegrationTest import DisplayRateMirror
-from DownloadDisplayRatesIntegrationTest import Sources, hello
 from ECClient import C
 from ED2KLinkIntegrationTest import add_link
-from UploadRefillIntegrationTest import packet, send
+from Ed2kPeer import Sources
+from Ed2kWire import hello, packet, send
 
 LIMIT = 20  # KiB/s
 PROBES = 10

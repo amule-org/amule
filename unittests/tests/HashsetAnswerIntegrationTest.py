@@ -17,11 +17,9 @@ from DaemonRunner import free_ports, retry_port_collisions, running_daemon
 from ECClient import C
 from DaemonConfig import write_amule_conf
 from CancelCompletedIntegrationTest import md4
-from DownloadDisplayRatesIntegrationTest import hello
+from Ed2kWire import OP_HELLOANSWER, hello, send, wait_packet
 from ED2KLinkIntegrationTest import add_link
-from ShareWatcherMoveIntegrationTest import wait_shared
-from UploadRefillIntegrationTest import send, wait_packet
-from UploadSlotScopeIntegrationTest import OP_HELLOANSWER
+from SharedFiles import wait_shared
 
 PARTSIZE = 9728000
 EMPTY_MD4 = bytes.fromhex('31D6CFE0D16AE931B73C59D7E0C089C0')

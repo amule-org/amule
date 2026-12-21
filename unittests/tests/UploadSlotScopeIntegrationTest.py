@@ -12,44 +12,16 @@ import argparse
 import ipaddress
 import os
 from pathlib import Path
-import socket
 import tempfile
 import time
 
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon
-from DownloadDisplayRatesIntegrationTest import hello
-from ShareWatcherMoveIntegrationTest import wait_shared
-from UploadRefillIntegrationTest import send, wait_packet
+from Ed2kPeer import Peer
+from Ed2kWire import OP_ACCEPTUPLOADREQ, OP_CANCELTRANSFER, send
+from SharedFiles import wait_shared
 
 HARD_CAP = 10
-OP_HELLOANSWER = 0x4c
-OP_SETREQFILEID = 0x4f
-OP_STARTUPLOADREQ = 0x54
-OP_ACCEPTUPLOADREQ = 0x55
-OP_CANCELTRANSFER = 0x56
-
-
-class Peer:
-    def __init__(self, address, target, port, name, file_hash):
-        self.sock = socket.socket()
-        try:
-            self.sock.bind((address, 0))
-            self.sock.connect((target, port))
-            send(self.sock, 0x01, hello(name.encode(), address, self.sock.getsockname()[1]))
-            self.wait_for(OP_HELLOANSWER, 10)
-            send(self.sock, OP_SETREQFILEID, file_hash)
-            send(self.sock, OP_STARTUPLOADREQ, file_hash)
-        except BaseException:
-            self.sock.close()
-            raise
-
-    def wait_for(self, opcode, seconds):
-        """True once the opcode arrives, False if it does not within the time."""
-        return wait_packet(self.sock, opcode, seconds) is not None
-
-    def close(self):
-        self.sock.close()
 
 
 def run(binary, address_a, address_b):

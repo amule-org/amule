@@ -57,14 +57,13 @@ import time
 
 from DaemonRunner import retry_port_collisions, running_daemon
 from ECClient import C, exact, string, tag
-from CrossedDialIntegrationTest import (DUPLICATE_WINDOW_S, OP_LOWID_HOLEPUNCH_INFO,
-                                        SRV_TCPFLG_LOWID_HOLEPUNCH, Node, PunchServer, merge_clients,
-                                        number, packet, print_failure)
-from DownloadDisplayRatesIntegrationTest import hello
-from KadSourceBuddyIdIntegrationTest import private_address
-from NatCallbackIntegrationTest import OP_NAT_CALLBACKREQUESTED, NatCallbackServer
+from NatTRig import (CAP_UTP, CAPS, CAPS_ACK, CAPS_MAGIC, DUPLICATE_WINDOW_S, OBFUSCATION_OFF,
+                     OP_LOWID_HOLEPUNCH_INFO, OP_NAT_CALLBACKREQUESTED, SRV_TCPFLG_LOWID_HOLEPUNCH,
+                     NatCallbackServer, Node, PunchServer, merge_clients, number, packet,
+                     print_failure)
+from Ed2kWire import hello
+from HostAddresses import private_address
 from DotZeroPeerIntegrationTest import gui_id
-from NatTFallbackIntegrationTest import CAP_UTP, CAPS, CAPS_ACK, CAPS_MAGIC, OBFUSCATION_OFF
 from UtpWire import (FRAME_QUIC, NATT_FRAME, ST_DATA, ST_RESET, ST_STATE, ST_SYN, ack_of, framed,
                      parse, utp_packet, utp_syn)
 

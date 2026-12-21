@@ -36,7 +36,7 @@ import zlib
 from pathlib import Path
 
 from DaemonConfig import daemon_env, write_amule_conf
-from ShareWatcherMoveIntegrationTest import shared
+from SharedFiles import shared
 
 from DaemonRunner import DAEMON_ARGS, free_ports, stop_daemon
 from ECClient import C, EC, exact, string, tag

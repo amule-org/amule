@@ -23,13 +23,11 @@ from pathlib import Path
 
 from DaemonRunner import retry_port_collisions, wait_for
 from ECClient import C, string
-from KadBuddyCallbackRetryIntegrationTest import SETTLE_SECONDS, SecondBuddy
-from KadBuddyPointerResolveIntegrationTest import (POINTER_KEY, TAG_BUDDYPOINTER, Storer,
-                                                   marked_record)
-from KadLanModeIntegrationTest import write_private_contacts
-from KadSourceBuddyIdIntegrationTest import (FILE_HASH, FILE_SIZE, NODE_VERSION, SOURCE_PORT,
-                                             private_address, source_tags)
-from KadSourceTagsECTest import KADEMLIA2_SEARCH_SOURCE_REQ, running_kad_daemon, tag as kad_tag
+from HostAddresses import private_address
+from KadBuddySource import (FILE_HASH, NODE_VERSION, POINTER_KEY, SETTLE_SECONDS, SOURCE_PORT,
+                            SecondBuddy, Storer, marked_record, source_tags)
+from KadDaemon import FILE_SIZE, running_kad_daemon, write_private_contacts
+from KadWire import KADEMLIA2_SEARCH_SOURCE_REQ, TAG_BUDDYPOINTER, tag as kad_tag
 
 # The pointer is looked up as soon as the source is first asked, well before a callback socket
 # through a buddy would time out (40 s).

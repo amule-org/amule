@@ -18,7 +18,7 @@ from CompletedFileDeleteIntegrationTest import EC
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
 from ECClient import C, string, tag
-from ShareWatcherMoveIntegrationTest import shared
+from SharedFiles import shared
 
 FOLDERS = {'A': 'a.bin', 'B': 'b.bin', 'R': 'r.bin', 'R/sub': 's.bin', 'R2': 'r2.bin'}
 

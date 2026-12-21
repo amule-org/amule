@@ -22,9 +22,9 @@ import zlib
 from DaemonRunner import connect_daemon, free_ports, retry_port_collisions, stop_daemon
 from CancelCompletedIntegrationTest import md4
 from DaemonConfig import daemon_env, write_amule_conf
-from ShareWatcherMoveIntegrationTest import shared
-from UploadStorageDelayIntegrationTest import BLOCK, Peer, wait_read
-from UploadRefillIntegrationTest import packet, send
+from SharedFiles import shared
+from UploadStorageDelayIntegrationTest import Peer, wait_read
+from Ed2kWire import BLOCK, packet, send
 
 
 PARTSIZE = 9728000

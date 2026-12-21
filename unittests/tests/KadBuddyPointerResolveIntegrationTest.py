@@ -17,57 +17,19 @@ miss: no pointer is found; no request follows. The source is kept to look the po
 
 One fake Kad node is the daemon's only contact, the storer of both records and the dead buddy.
 """
-import struct
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 from DaemonRunner import retry_port_collisions, wait_for
 from ECClient import C, string
-from KadBuddyCallbackRetryIntegrationTest import (FLOOD_INTERVAL, SETTLE_SECONDS, SOCKET_TIMEOUT,
-                                                  SecondBuddy, record)
-from KadLanModeIntegrationTest import write_private_contacts
-from KadSourceBuddyIdIntegrationTest import (FILE_HASH, FILE_SIZE, KADEMLIA_CALLBACK_REQ,
-                                             NODE_VERSION, SOURCE_ID, SOURCE_PORT, FakeNode,
-                                             private_address)
-from KadSourceTagsECTest import KADEMLIA2_SEARCH_SOURCE_REQ, running_kad_daemon, tag as kad_tag
+from HostAddresses import private_address
+from KadBuddySource import (FILE_HASH, FLOOD_INTERVAL, NODE_VERSION, SETTLE_SECONDS, SOCKET_TIMEOUT,
+                            SOURCE_PORT, SecondBuddy, Storer)
+from KadDaemon import FILE_SIZE, running_kad_daemon, write_private_contacts
 
-TAG_BUDDYPOINTER = b'bpv'
-POINTER_KEY = bytes(0xFF ^ b for b in SOURCE_ID)
 # A pointer lookup runs this long.
 LOOKUP_SECONDS = 45
-
-
-def marked_record(buddy_address, buddy_port, with_size=True):
-    """A firewalled source reached through the buddy at buddy_address:buddy_port, with `bpv`."""
-    return record(buddy_address, buddy_port, with_size) + [kad_tag(TAG_BUDDYPOINTER, 0x09, 1)]
-
-
-class Storer(FakeNode):
-    """Holds the file record, naming itself as the buddy, and the pointer, naming `live`."""
-
-    def __init__(self, address, live):
-        super().__init__(address, with_buddy_hash=False)
-        self.live = live
-        self.requests = live.requests if live else []
-        self.pointer_searches = []
-
-    def handle(self, opcode, body, peer):
-        if opcode == KADEMLIA2_SEARCH_SOURCE_REQ:
-            # <target 16><startposition 2><filesize 8>
-            address = self.sock.getsockname()[0]
-            if body[:16] == POINTER_KEY:
-                self.pointer_searches.append((time.monotonic(), struct.unpack('<Q', body[18:26])[0]))
-                records = [marked_record(address, self.live.port, with_size=False)] if self.live else []
-            else:
-                self.source_searches += 1
-                records = [marked_record(address, self.port)]
-            self.send_records(peer, body[:16], records)
-        elif opcode == KADEMLIA_CALLBACK_REQ:
-            self.requests.append((time.monotonic(), 'record', body[:16]))
-        else:
-            super().handle(opcode, body, peer)
 
 
 def drive(binary, address, with_pointer):

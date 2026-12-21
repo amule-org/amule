@@ -18,12 +18,11 @@ import tempfile
 
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
-from DownloadDisplayRatesIntegrationTest import hello
 from ECClient import C
-from ShareWatcherMoveIntegrationTest import shared, wait_shared
-from UploadRefillIntegrationTest import packet, send
-from UploadSlotScopeIntegrationTest import (OP_ACCEPTUPLOADREQ, OP_CANCELTRANSFER, OP_HELLOANSWER,
-                                            OP_STARTUPLOADREQ, Peer)
+from Ed2kPeer import Peer
+from Ed2kWire import (OP_ACCEPTUPLOADREQ, OP_CANCELTRANSFER, OP_HELLOANSWER, OP_STARTUPLOADREQ,
+                      hello, packet, send)
+from SharedFiles import shared, wait_shared
 
 MARKER_ONLY_HASH = bytes.fromhex('00000000000E00000000000000006F00')
 EMULE_050 = 50 << 10  # CT_EMULE_VERSION, so the daemon sends the queue rank

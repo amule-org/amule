@@ -31,36 +31,24 @@ refuses the stream at that hello, as it refuses a plain TCP connection.
 import contextlib
 import os
 from pathlib import Path
-import socket
 import struct
 import sys
 import tempfile
-import threading
 import time
 
-from CrossedDialIntegrationTest import Node, OP_LOWID_HOLEPUNCH_INFO, STATUS_PORT_OFFSET, PunchServer
-from DaemonRunner import PortCollision, retry_port_collisions, running_daemon
-from DownloadDisplayRatesIntegrationTest import hello
-from Ed2kObfuscation import ServerStream, decode, encode
-from KadSourceBuddyIdIntegrationTest import private_address
+from DaemonRunner import retry_port_collisions
+from Ed2kObfuscation import encode
+from Ed2kWire import OP_HELLOANSWER, hello
+from HostAddresses import private_address
+from NatTObfuscatedRig import (LOWID, PUNCH, ObfuscatedPunchServer, Peer, log_in, wait_log,
+                               write_server_met)
+from NatTRig import OP_EDONKEYPROT, OP_LOWID_HOLEPUNCH_INFO, Node, PunchServer
 from UtpWire import ST_DATA, ST_FIN, ST_RESET, ST_STATE, ack_of, framed, parse, utp_packet, utp_syn
 
-PUNCH = bytes([0xC5, 0xA1])
 CRYPT_SUPPORTED = 0x01
 # Not this host's address, so the peer decodes as one behind the daemon's NAT does.
 DOT_ZERO_IP = '10.255.138.0'
-LOWID = 0x1001
-PEER_LOWID = 0x1003
-TAGTYPE_UINT32 = 0x03
-ST_UDPFLAGS = 0x92
-ST_TCPPORTOBFUSCATION = 0x97
-ST_UDPPORTOBFUSCATION = 0x98
-SRV_UDPFLG_UDPOBFUSCATION = 0x200
-SRV_UDPFLG_TCPOBFUSCATION = 0x400
-OP_EDONKEYPROT = 0xE3
 OP_HELLO = 0x01
-OP_HELLOANSWER = 0x4C
-OP_NATT_KEEPALIVE = 0x9F
 # How long the daemon gets to answer each step of the plain uTP stream.
 STREAM_WAIT_S = 3.0
 # The punch schedule's first half second, every 100 ms, and some of its steps after.
@@ -75,113 +63,6 @@ CASES = {
     'supported_dot_zero': {'peer_crypt': CRYPT_SUPPORTED, 'require': False, 'punches': 'obfuscated',
                            'reported_ip': DOT_ZERO_IP},
 }
-
-
-class ObfuscatedLogin:
-    """Takes the login over an obfuscated TCP stream, as "require obfuscation" sends it."""
-
-    def serve(self, peer):
-        try:
-            stream = ServerStream.accept(peer)
-        except (EOFError, OSError):
-            return
-        super().serve(stream)
-
-
-class ObfuscatedPunchServer(ObfuscatedLogin, PunchServer):
-    """Takes obfuscated logins, and records the plain OP_NATT_KEEPALIVEs at its TCP port + 4.
-
-    reported, when given, is the IP that OP_IDCHANGE gives the daemon.
-    """
-
-    def __init__(self, address, lowids, reported=None):
-        self.reported = reported
-        super().__init__(address, lowids)
-        try:
-            self.status = self.bind_udp(address, self.port + STATUS_PORT_OFFSET)
-        except PortCollision:
-            super().close()
-            raise
-        self.plain_keepalives = []
-        threading.Thread(target=self.serve_status, daemon=True).start()
-
-    def reported_ip(self, session):
-        return self.reported or session.ip
-
-    def serve_status(self):
-        while True:
-            try:
-                datagram, _ = self.status.recvfrom(65536)
-            except OSError:
-                return
-            if datagram[:2] == bytes([OP_EDONKEYPROT, OP_NATT_KEEPALIVE]):
-                self.plain_keepalives.append(datagram[2:])
-
-    def close(self):
-        super().close()
-        with contextlib.suppress(OSError):
-            self.status.close()
-
-
-class Peer:
-    """The scripted peer: what PunchServer.info() reads, and the datagrams that reach it.
-
-    key_ip, when given, is the daemon's IP as the peer sees it, in place of each datagram's source.
-    """
-
-    def __init__(self, address, crypt, key_ip=None):
-        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.sock.bind((address, 0))
-        self.ip = address
-        self.udp_port = self.sock.getsockname()[1]
-        self.tcp_port = 1
-        self.hash = os.urandom(16)
-        self.lowid = PEER_LOWID
-        self.crypt = crypt
-        self.key_ip = key_ip
-        self.received = []  # (form, payload)
-        threading.Thread(target=self.listen, daemon=True).start()
-
-    def listen(self):
-        try:
-            while True:
-                data, (ip, _port) = self.sock.recvfrom(65536)
-                self.received.append(decode(data, self.hash, self.key_ip or ip))
-        except OSError:
-            pass
-
-    def punches(self):
-        return [form for form, payload in self.received if form == 'undecodable' or payload == PUNCH]
-
-    def close(self):
-        self.sock.close()
-
-
-def write_server_met(root, address, port, udp_obfuscation_port=0):
-    """The server, listed as taking obfuscated TCP on its one port: "require" connects to no other.
-
-    With udp_obfuscation_port, also obfuscated UDP there, so the daemon knows it before any status.
-    """
-    udp_flags = SRV_UDPFLG_TCPOBFUSCATION | (SRV_UDPFLG_UDPOBFUSCATION if udp_obfuscation_port else 0)
-    tags = (struct.pack('<BHBI', TAGTYPE_UINT32, 1, ST_UDPFLAGS, udp_flags) +
-            struct.pack('<BHBI', TAGTYPE_UINT32, 1, ST_TCPPORTOBFUSCATION, port))
-    count = 2
-    if udp_obfuscation_port:
-        tags += struct.pack('<BHBI', TAGTYPE_UINT32, 1, ST_UDPPORTOBFUSCATION, udp_obfuscation_port)
-        count += 1
-    (root / 'server.met').write_bytes(b'\xe0' + struct.pack('<I', 1) + socket.inet_aton(address) +
-                                      struct.pack('<HI', port, count) + tags)
-
-
-def log_in(binary, node, server, stack):
-    # The daemon connects to the server.met's server on its own.
-    node.proc, node.ec = stack.enter_context(running_daemon(binary, node.root, node.ports))
-    with server.lock:
-        assert server.logged_in.wait_for(lambda: LOWID in server.sessions, 30), 'no login'
-        session = server.sessions[LOWID]
-    # The recipient's own UDP endpoint in the 0x61.
-    session.udp_port = session.udp_port or node.ports[2]
-    return session
 
 
 def wait_utp(peer, start, connection, seconds):
@@ -218,13 +99,6 @@ def plain_stream(peer, address, udp_port):
                     and payload[5:6] == bytes([OP_HELLOANSWER]):
                 return 'answered'
     return 'no answer'
-
-
-def wait_log(node, cue, seconds):
-    deadline = time.monotonic() + seconds
-    while cue not in node.log() and time.monotonic() < deadline:
-        time.sleep(0.2)
-    return cue in node.log()
 
 
 def drive(binary, address, case, utp):

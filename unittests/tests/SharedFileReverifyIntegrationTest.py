@@ -16,7 +16,7 @@ import time
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon
 from ECClient import C, tag
-from UploadRefillIntegrationTest import packet, send
+from Ed2kWire import packet, send
 
 PART = 9728000
 

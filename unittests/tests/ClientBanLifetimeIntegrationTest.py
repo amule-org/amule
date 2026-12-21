@@ -10,17 +10,14 @@ disconnects, its client is deleted and leaves the queue, and its address must st
 import argparse
 import os
 from pathlib import Path
-import socket
 import tempfile
 
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
-from DownloadDisplayRatesIntegrationTest import hello
 from ECClient import C
-from ShareWatcherMoveIntegrationTest import wait_shared
-from UploadRefillIntegrationTest import packet, send
-from UploadSlotScopeIntegrationTest import (OP_ACCEPTUPLOADREQ, OP_CANCELTRANSFER, OP_HELLOANSWER,
-                                            OP_STARTUPLOADREQ, Peer)
+from Ed2kPeer import Peer, refused
+from Ed2kWire import OP_ACCEPTUPLOADREQ, OP_CANCELTRANSFER, OP_STARTUPLOADREQ, send
+from SharedFiles import wait_shared
 
 # A request less than 590 s after the previous one adds 3 to the score; 10 bans. The first only
 # starts the clock, so the fifth bans.
@@ -31,21 +28,6 @@ def queue_and_bans(ec):
     op, tags = ec.call(C['EC_OP_STAT_REQ'])
     assert op == C['EC_OP_STATS'], op
     return tags[C['EC_TAG_STATS_UL_QUEUE_LEN']][0], tags[C['EC_TAG_STATS_BANNED_COUNT']][0]
-
-
-def refused(address, port):
-    """True if the daemon closes a new connection from address, False if it answers the hello."""
-    with socket.socket() as sock:
-        sock.bind((address, 0))
-        sock.connect((address, port))
-        sock.settimeout(10)
-        try:
-            send(sock, 0x01, hello(b'ban-probe', address, sock.getsockname()[1]))
-            while packet(sock)[1] != OP_HELLOANSWER:
-                pass
-        except (ConnectionError, EOFError):
-            return True
-    return False
 
 
 def run(binary, address):

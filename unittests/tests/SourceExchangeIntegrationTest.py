@@ -17,7 +17,7 @@ from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait
 from ECClient import C
 from ED2KLinkIntegrationTest import add_link
 from OfferFilesInteropPeer import receive
-from ShareWatcherMoveIntegrationTest import wait_shared
+from SharedFiles import wait_shared
 
 PARTSIZE = 9728000
 # CT_MOD_MISCOPTIONS (0xAA) bits: Extended Source Exchange, uTP NAT-T, QUIC NAT-T.

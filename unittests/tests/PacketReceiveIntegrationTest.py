@@ -9,34 +9,9 @@ import sys
 import tempfile
 
 from DaemonRunner import free_ports, stop_daemon
+from Ed2kWire import expect_hello_answer, send_hello
 from KnownHistoryIntegrationTest import start
 from ServerTrustIntegrationTest import configure
-
-
-def receive_exact(peer, size):
-    result = b''
-    while len(result) < size:
-        chunk = peer.recv(size - len(result))
-        assert chunk, 'peer closed while receiving a packet'
-        result += chunk
-    return result
-
-
-def expect_hello_answer(peer):
-    protocol, length, opcode = struct.unpack('<BIB', receive_exact(peer, 6))
-    assert (protocol, opcode) == (0xe3, 0x4c), 'expected OP_HELLOANSWER'
-    assert 1 <= length <= 65536, f'unexpected HELLOANSWER length: {length}'
-    receive_exact(peer, length - 1)
-
-
-def send_hello(peer):
-    # HELLO: hash size, hash, high ID, TCP port, no tags, no server.
-    hello = (b'\x10' + bytes.fromhex('0123456789abcdef0123456789abcdef') +
-             struct.pack('<IHI', 0x0100007f, peer.getsockname()[1], 0) + bytes(6))
-    frame = struct.pack('<BIB', 0xe3, len(hello) + 1, 0x01) + hello
-    peer.sendall(frame)
-    expect_hello_answer(peer)
-    return frame
 
 
 def run(binary):
