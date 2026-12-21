@@ -18,8 +18,9 @@ import subprocess
 import tempfile
 import time
 
-from AllSearchIntegrationTest import connect_daemon, exact, free_ports, retry_port_collisions, stop_daemon
 from DaemonConfig import daemon_env, write_amule_conf
+from DaemonRunner import connect_daemon, free_ports, retry_port_collisions, stop_daemon
+from ECClient import exact
 from ShareWatcherMoveIntegrationTest import shared
 from UploadRefillIntegrationTest import BLOCK, packet, send
 

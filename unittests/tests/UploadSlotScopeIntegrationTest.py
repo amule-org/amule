@@ -16,8 +16,8 @@ import socket
 import tempfile
 import time
 
-from AllSearchIntegrationTest import free_ports, retry_port_collisions, running_daemon
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon
 from DownloadDisplayRatesIntegrationTest import hello
 from ShareWatcherMoveIntegrationTest import wait_shared
 from UploadRefillIntegrationTest import send, wait_packet

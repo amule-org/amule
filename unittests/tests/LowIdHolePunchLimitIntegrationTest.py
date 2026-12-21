@@ -19,8 +19,9 @@ import sys
 import tempfile
 import time
 
-from AllSearchIntegrationTest import C, free_ports, retry_port_collisions, running_daemon, string
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon
+from ECClient import C, string
 from LowIdHolePunchFailIntegrationTest import FakeServer, packet
 
 OP_LOWID_HOLEPUNCH_INFO = 0x61

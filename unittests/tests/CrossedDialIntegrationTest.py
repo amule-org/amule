@@ -49,9 +49,9 @@ import tempfile
 import threading
 import time
 
-from AllSearchIntegrationTest import (C, PortCollision, exact, free_ports, integer,
-                                      retry_port_collisions, running_daemon, string, wait_for)
 from DaemonConfig import write_amule_conf
+from DaemonRunner import PortCollision, free_ports, retry_port_collisions, running_daemon, wait_for
+from ECClient import C, exact, integer, string
 from KadSourceBuddyIdIntegrationTest import private_address
 from OfferFilesInteropPeer import login_tags
 from ShareWatcherMoveIntegrationTest import wait_shared

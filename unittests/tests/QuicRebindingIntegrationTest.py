@@ -25,8 +25,8 @@ import tempfile
 import threading
 import time
 
-from AllSearchIntegrationTest import retry_port_collisions, wait_for
 from CrossedDialIntegrationTest import LOWIDS, Node, PunchServer, log_in, print_failure
+from DaemonRunner import retry_port_collisions, wait_for
 from KadSourceBuddyIdIntegrationTest import private_address
 
 CASES = ('uploader_moves', 'downloader_moves')

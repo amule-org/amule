@@ -14,8 +14,8 @@ import sys
 import tempfile
 import time
 
-from AllSearchIntegrationTest import free_ports, retry_port_collisions, running_daemon
 from DaemonConfig import daemon_env, write_amule_conf, write_remote_conf
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon
 
 # Version byte, then a user hash the core will not generate.
 LOCAL_PREFS = bytes([0x14]) + bytes(range(0x10, 0x20))

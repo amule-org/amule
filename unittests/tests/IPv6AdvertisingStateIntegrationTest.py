@@ -16,9 +16,9 @@ import threading
 import time
 from pathlib import Path
 
-from AllSearchIntegrationTest import (C, amulecmd, exact, free_ports, integer, retry_port_collisions,
-                                      running_daemon, string, tag)
 from DaemonConfig import daemon_env, write_amule_conf
+from DaemonRunner import amulecmd, free_ports, retry_port_collisions, running_daemon
+from ECClient import C, exact, integer, string, tag
 
 # EIPv6AdvertisingState
 IPV4_ONLY, PROXY_ENABLED, LISTENER_IPV4_ONLY, NO_GLOBAL_IP, NEVER = 0, 1, 2, 3, 4

@@ -8,8 +8,9 @@ import struct
 import sys
 import tempfile
 
-from AllSearchIntegrationTest import C, free_ports, retry_port_collisions, stop_daemon
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, stop_daemon
+from ECClient import C
 from ShortBlockPacketIntegrationTest import start
 
 

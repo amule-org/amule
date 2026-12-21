@@ -18,7 +18,8 @@ import tempfile
 import threading
 from pathlib import Path
 
-from AllSearchIntegrationTest import C, retry_port_collisions, string, wait_for
+from DaemonRunner import retry_port_collisions, wait_for
+from ECClient import C, string
 from KadLanModeIntegrationTest import (KADEMLIA2_HELLO_REQ, KADEMLIA2_HELLO_RES, KADEMLIA2_REQ,
                                        KADEMLIA2_RES, kad2_hello, write_private_contacts)
 from KadSourceTagsECTest import (KADEMLIA2_SEARCH_RES, KADEMLIA2_SEARCH_SOURCE_REQ, TAG_BUDDYHASH,

@@ -12,10 +12,11 @@ import struct
 import sys
 import tempfile
 
-from AllSearchIntegrationTest import C, free_ports, retry_port_collisions, running_daemon, string, tag
-from CancelCompletedIntegrationTest import md4, wait_for
+from CancelCompletedIntegrationTest import md4
 from CompletedFileDeleteIntegrationTest import EC
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
+from ECClient import C, string, tag
 from ShareWatcherMoveIntegrationTest import shared
 
 PARTSIZE = 9728000

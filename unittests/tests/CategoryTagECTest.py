@@ -5,8 +5,9 @@
 import sys
 import tempfile
 from pathlib import Path
-from AllSearchIntegrationTest import C, free_ports, retry_port_collisions, running_daemon, tag
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon
+from ECClient import C, tag
 
 
 def run(binary):

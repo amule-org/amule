@@ -11,7 +11,8 @@ from pathlib import Path
 import sys
 import time
 
-from AllSearchIntegrationTest import C, EC, integer, retry_port_collisions, tag
+from DaemonRunner import retry_port_collisions
+from ECClient import C, EC, integer, tag
 from UploadRefillIntegrationTest import run
 
 

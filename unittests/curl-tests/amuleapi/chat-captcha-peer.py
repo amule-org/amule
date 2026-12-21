@@ -20,8 +20,9 @@ import urllib.request
 
 # Reuse the suite's EC codec, without its daemon-start or English-log helpers.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests"))
-from AllSearchIntegrationTest import EC, C, configure_amuleapi, integer
+from AmuleApiClient import configure_amuleapi
 from DaemonConfig import EC_PASSWORD, write_amule_conf
+from ECClient import EC, C, integer
 
 
 def unused_port():

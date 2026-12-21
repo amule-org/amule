@@ -15,10 +15,10 @@ import sys
 import tempfile
 import time
 
-from AllSearchIntegrationTest import (C, EC as FixtureEC, configure_amuleapi, free_ports, http,
-                                      integer, retry_port_collisions, start_amuleapi, start_daemon,
-                                      stop_daemon, string, tag, wait_amuleapi)
+from AmuleApiClient import configure_amuleapi, http, start_amuleapi, wait_amuleapi
 from DaemonConfig import daemon_env, write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, start_daemon, stop_daemon
+from ECClient import C, EC as FixtureEC, integer, string, tag
 
 
 def decode(data, offset, count):

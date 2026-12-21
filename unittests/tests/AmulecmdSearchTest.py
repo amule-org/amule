@@ -10,7 +10,8 @@ import tempfile
 import threading
 
 from ECWire import accept, read_request, send_reply, tag as capability
-from AllSearchIntegrationTest import C, amulecmd, integer, parse_tags, string, tag
+from DaemonRunner import amulecmd
+from ECClient import C, integer, parse_tags, string, tag
 from DaemonConfig import daemon_env
 
 

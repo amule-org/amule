@@ -7,11 +7,12 @@ from pathlib import Path
 import sys
 import tempfile
 
-from AllSearchIntegrationTest import (C, configure_amuleapi, connect_daemon, free_ports, http,
-                                      integer, retry_port_collisions, start_amuleapi,
-                                      start_daemon, stop_daemon, string, wait_amuleapi)
+from AmuleApiClient import configure_amuleapi, http, start_amuleapi, wait_amuleapi
 from CompletedFileDeleteIntegrationTest import EC, FIXTURES, eventually, field, seed_part
 from DaemonConfig import daemon_env, write_amule_conf
+from DaemonRunner import (connect_daemon, free_ports, retry_port_collisions, start_daemon,
+                          stop_daemon)
+from ECClient import C, integer, string
 
 
 class UpdateClient(EC):

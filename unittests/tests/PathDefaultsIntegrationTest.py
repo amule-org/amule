@@ -9,9 +9,10 @@ from pathlib import Path
 import sys
 import tempfile
 
-from AllSearchIntegrationTest import (C, free_ports, integer, log_snapshot, new_log_text,
-                                      retry_port_collisions, running_daemon, string, tag)
 from DaemonConfig import daemon_env, write_amule_conf
+from DaemonRunner import (free_ports, log_snapshot, new_log_text, retry_port_collisions,
+                          running_daemon)
+from ECClient import C, integer, string, tag
 
 
 def to_univ(path):

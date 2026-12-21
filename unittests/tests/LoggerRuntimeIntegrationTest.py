@@ -9,7 +9,8 @@ import struct
 import sys
 import tempfile
 
-from AllSearchIntegrationTest import C, free_ports, integer, retry_port_collisions, string, tag
+from DaemonRunner import free_ports, retry_port_collisions
+from ECClient import C, integer, string, tag
 from DaemonConfig import write_amule_conf
 from PathDefaultsIntegrationTest import daemon
 from PacketReceiveIntegrationTest import expect_hello_answer, send_hello

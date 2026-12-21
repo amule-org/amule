@@ -8,8 +8,9 @@ import socket
 import time
 import sys
 import tempfile
-from AllSearchIntegrationTest import C, connect_daemon, free_ports, retry_port_collisions, running_daemon
 from DaemonConfig import write_amule_conf
+from DaemonRunner import connect_daemon, free_ports, retry_port_collisions, running_daemon
+from ECClient import C
 
 
 def local_peer():
@@ -73,7 +74,7 @@ def run(binary, populated=False):
                     assert len(peer_data[C['EC_TAG_KAD_LOOKUP_PEER_DISTANCE']][0]) == 16, active
                     assert active[C['EC_TAG_KAD_LOOKUP_ACTIVE']][0] == 1, active
                     # The actual production search must archive its value snapshot on stop.
-                    from AllSearchIntegrationTest import integer
+                    from ECClient import integer
                     assert ec.call(C['EC_OP_SEARCH_STOP'], [integer(C['EC_TAG_SEARCH_ID'], sid)])[0] == C['EC_OP_MISC_DATA']
                     assert snapshot()[C['EC_TAG_KAD_LOOKUP_ACTIVE']][0] == 0, snapshot()
                     ec.sock.close()

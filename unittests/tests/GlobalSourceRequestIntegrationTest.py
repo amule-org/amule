@@ -19,9 +19,9 @@ import tempfile
 import threading
 import time
 
-from AllSearchIntegrationTest import (C, exact, free_ports, retry_port_collisions,
-                                      running_daemon, string, tag)
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon
+from ECClient import C, exact, string, tag
 
 OP_GLOBGETSOURCES = 0x9a
 OP_GLOBGETSOURCES2 = 0x94

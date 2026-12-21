@@ -19,8 +19,8 @@ import sys
 import tempfile
 import time
 
-from AllSearchIntegrationTest import retry_port_collisions
 from CrossedDialIntegrationTest import Node, OP_LOWID_HOLEPUNCH_INFO, PunchServer
+from DaemonRunner import retry_port_collisions
 from KadSourceBuddyIdIntegrationTest import private_address
 from NatTObfuscationIntegrationTest import LOWID, ObfuscatedPunchServer, Peer, log_in, write_server_met
 from UtpWire import FRAME_QUIC, FRAME_UTP, NATT_FRAME, ST_STATE, utp_syn

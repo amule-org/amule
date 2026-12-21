@@ -22,9 +22,10 @@ import tempfile
 import threading
 import time
 
-from AllSearchIntegrationTest import C, exact, free_ports, integer, running_daemon, string, tag
 from CrossedDialIntegrationTest import OBFUSCATED_PORT_OFFSET, STATUS_PORT_OFFSET
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, running_daemon
+from ECClient import C, exact, integer, string, tag
 from Ed2kObfuscation import encode_to_client
 from KadSourceBuddyIdIntegrationTest import private_address
 from ServerCallbackFailIntegrationTest import FakeServer

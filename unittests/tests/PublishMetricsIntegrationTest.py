@@ -10,8 +10,9 @@ import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
-from AllSearchIntegrationTest import C, retry_port_collisions
+from DaemonRunner import retry_port_collisions
 from DownloadDisplayRatesIntegrationTest import local_ipv4
+from ECClient import C
 from KadLanModeIntegrationTest import (KADEMLIA2_HELLO_REQ, KADEMLIA2_HELLO_RES,
                                       KADEMLIA2_REQ, KADEMLIA2_RES,
                                       kad2_hello, write_private_contacts)

@@ -13,7 +13,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-from AllSearchIntegrationTest import C, retry_port_collisions, string, wait_for
+from DaemonRunner import retry_port_collisions, wait_for
+from ECClient import C, string
 from KadLanModeIntegrationTest import write_private_contacts
 from KadSourceBuddyIdIntegrationTest import (FILE_HASH, FILE_SIZE, NODE_ID, NODE_VERSION, SOURCE_ADDRESS,
                                              SOURCE_PORT, FakeNode, kad_ip, private_address)

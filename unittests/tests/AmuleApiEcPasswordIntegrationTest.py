@@ -11,9 +11,8 @@ import tempfile
 import time
 import urllib.request
 
-from AllSearchIntegrationTest import (PortCollision, free_ports, retry_port_collisions,
-                                      start_daemon, stop_daemon)
 from DaemonConfig import daemon_env, write_amule_conf
+from DaemonRunner import PortCollision, free_ports, retry_port_collisions, start_daemon, stop_daemon
 
 
 def stop(process):

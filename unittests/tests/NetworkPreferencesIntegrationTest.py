@@ -15,10 +15,11 @@ import tempfile
 import time
 import urllib.request
 
-from AllSearchIntegrationTest import (C, configure_amuleapi, free_ports, integer,
-                                      retry_port_collisions, running_daemon, start_amuleapi,
-                                      start_daemon, stop_daemon, string, tag, wait_amuleapi)
+from AmuleApiClient import configure_amuleapi, start_amuleapi, wait_amuleapi
 from DaemonConfig import daemon_env, write_amule_conf
+from DaemonRunner import (free_ports, retry_port_collisions, running_daemon, start_daemon,
+                          stop_daemon)
+from ECClient import C, integer, string, tag
 from KnownHistoryIntegrationTest import fake_server
 
 

@@ -8,7 +8,8 @@ import struct
 import sys
 import tempfile
 
-from AllSearchIntegrationTest import C, retry_port_collisions
+from DaemonRunner import retry_port_collisions
+from ECClient import C
 from KadSourceTagsECTest import kad_id, running_kad_daemon
 
 

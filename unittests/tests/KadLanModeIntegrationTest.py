@@ -9,7 +9,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-from AllSearchIntegrationTest import C, retry_port_collisions, wait_for
+from DaemonRunner import retry_port_collisions, wait_for
+from ECClient import C
 from KadSourceTagsECTest import running_kad_daemon
 
 KADEMLIA2_HELLO_REQ = 0x11

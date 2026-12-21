@@ -13,8 +13,8 @@ import sys
 import tempfile
 import time
 
-from AllSearchIntegrationTest import free_ports, retry_port_collisions, running_daemon, wait_for
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
 from KnownHistoryIntegrationTest import known_met, known_record
 
 ACKED = bytes(range(32, 48))

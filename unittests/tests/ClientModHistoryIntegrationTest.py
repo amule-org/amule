@@ -13,11 +13,11 @@ import time
 import urllib.error
 import urllib.request
 
-from AllSearchIntegrationTest import (C, DAEMON_ARGS, EC, configure_amuleapi, exact, free_ports,
-                                      retry_port_collisions, start_amuleapi, start_daemon,
-                                      stop_daemon, wait_amuleapi)
+from AmuleApiClient import configure_amuleapi, start_amuleapi, wait_amuleapi
 from DaemonConfig import daemon_env, write_amule_conf
+from DaemonRunner import DAEMON_ARGS, free_ports, retry_port_collisions, start_daemon, stop_daemon
 from DownloadDisplayRatesIntegrationTest import hello
+from ECClient import C, EC, exact
 
 
 def wait_for(fn):

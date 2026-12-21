@@ -20,9 +20,9 @@ import tempfile
 import threading
 import time
 
-from AllSearchIntegrationTest import (C, exact, free_ports, retry_port_collisions,
-                                      running_daemon, string)
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon
+from ECClient import C, exact, string
 
 OP_LOGINREQUEST = 0x01
 OP_GETSOURCES = 0x19

@@ -7,10 +7,11 @@ import re
 import sys
 import tempfile
 
-from AllSearchIntegrationTest import (C, amulecmd, integer, retry_port_collisions, running_daemon,
-                                      stored_result, stored_search)
 from DaemonConfig import daemon_env
+from DaemonRunner import amulecmd, retry_port_collisions, running_daemon
+from ECClient import C, integer
 from SearchParamsRestoreIntegrationTest import configure, search_list
+from StoredSearch import stored_result, stored_search
 
 
 def run(daemon, client):

@@ -18,7 +18,7 @@ if shutil.which('curl') is None:
     print('SKIP: upload end integration requires curl')
     sys.exit(77)
 
-from AllSearchIntegrationTest import C, integer, string, tag
+from ECClient import C, integer, string, tag
 from ECWire import accept, read_request, send_reply
 from MetricsIntegrationTest import api_fixture, eventually, request
 from StatusEventsIntegrationTest import Events

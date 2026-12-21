@@ -13,9 +13,10 @@ from pathlib import Path
 import sys
 import tempfile
 
-from AllSearchIntegrationTest import C, free_ports, retry_port_collisions, running_daemon, wait_for
 from CompletedFileDeleteIntegrationTest import EC
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
+from ECClient import C
 
 # Walked before 'first' and 'last', one yield each: enough for a walk of a few seconds. Listed one
 # by one: reading a shared tree yields too, before the walk drops what is no longer shared.

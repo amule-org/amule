@@ -16,7 +16,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from AllSearchIntegrationTest import retry_port_collisions, wait_for
+from DaemonRunner import retry_port_collisions, wait_for
 from KadSourceTagsECTest import (FILE_SIZE, KADEMLIA2_PUBLISH_SOURCE_REQ, TAG_ENCRYPTION, TAG_FILESIZE,
                                  TAG_SOURCEPORT, TAG_SOURCETYPE, core_tags, kad_id, running_kad_daemon,
                                  search, tag)

@@ -18,8 +18,9 @@ import time
 import unittest
 from unittest.mock import patch
 
-import AllSearchIntegrationTest
+import AmuleApiClient
 import DaemonConfig
+import DaemonRunner
 import LogfilePathIntegrationTest
 from OfferFilesInteropPeer import login_tags
 
@@ -55,7 +56,7 @@ class PortConflictSocket:
     udp_binds = []
 
     def __init__(self, *args):
-        self.udp = len(args) > 1 and args[1] == AllSearchIntegrationTest.socket.SOCK_DGRAM
+        self.udp = len(args) > 1 and args[1] == DaemonRunner.socket.SOCK_DGRAM
         self.port = None
         self.closed = False
         self.sockets.append(self)
@@ -96,8 +97,8 @@ class FailedDaemon:
 class IntegrationFixtureUnitTest(unittest.TestCase):
     def test_ports_remain_reserved_until_all_are_chosen(self):
         ReusingSocket.sockets = []
-        with patch.object(AllSearchIntegrationTest.socket, 'socket', ReusingSocket):
-            ports = AllSearchIntegrationTest.free_ports(4)
+        with patch.object(DaemonRunner.socket, 'socket', ReusingSocket):
+            ports = DaemonRunner.free_ports(4)
         self.assertEqual(ports, (40000, 40001, 40002, 40003))
         self.assertTrue(all(sock.closed for sock in ReusingSocket.sockets))
 
@@ -107,8 +108,8 @@ class IntegrationFixtureUnitTest(unittest.TestCase):
                                              40020, 40021, 40022))
         PortConflictSocket.sockets = []
         PortConflictSocket.udp_binds = []
-        with patch.object(AllSearchIntegrationTest.socket, 'socket', PortConflictSocket):
-            ports = AllSearchIntegrationTest.free_ports(3, udp_indices=(2,), peer_index=1)
+        with patch.object(DaemonRunner.socket, 'socket', PortConflictSocket):
+            ports = DaemonRunner.free_ports(3, udp_indices=(2,), peer_index=1)
         self.assertEqual(ports, (40020, 40021, 40022))
         self.assertEqual(PortConflictSocket.udp_binds, [40012, 40022, 40024])
         self.assertTrue(all(sock.closed for sock in PortConflictSocket.sockets))
@@ -117,10 +118,10 @@ class IntegrationFixtureUnitTest(unittest.TestCase):
         PortConflictSocket.tcp_ports = cycle((40010, 40011, 40012))
         PortConflictSocket.sockets = []
         PortConflictSocket.udp_binds = []
-        with patch.object(AllSearchIntegrationTest.socket, 'socket', PortConflictSocket):
-            with self.assertRaisesRegex(AllSearchIntegrationTest.PortCollision,
+        with patch.object(DaemonRunner.socket, 'socket', PortConflictSocket):
+            with self.assertRaisesRegex(DaemonRunner.PortCollision,
                                         'Could not select available fixture UDP ports'):
-                AllSearchIntegrationTest.free_ports(3, udp_indices=(2,), peer_index=1)
+                DaemonRunner.free_ports(3, udp_indices=(2,), peer_index=1)
         self.assertEqual(PortConflictSocket.udp_binds, [40012] * 32)
         self.assertTrue(all(sock.closed for sock in PortConflictSocket.sockets))
 
@@ -136,9 +137,9 @@ class IntegrationFixtureUnitTest(unittest.TestCase):
                 if len(attempts) == 2:
                     log += 'Created Client UDP-Socket at port 40002\n'
                 (root / 'logfile').write_text(log)
-                AllSearchIntegrationTest.check_daemon_ports(root, 40000, 40001, 40002)
+                DaemonRunner.check_daemon_ports(root, 40000, 40001, 40002)
 
-            AllSearchIntegrationTest.retry_port_collisions(start)
+            DaemonRunner.retry_port_collisions(start)
             self.assertEqual(len(attempts), 2)
 
     def test_unrelated_error_is_not_retried(self):
@@ -149,7 +150,7 @@ class IntegrationFixtureUnitTest(unittest.TestCase):
             raise ValueError('unrelated startup failure')
 
         with self.assertRaisesRegex(ValueError, 'unrelated startup failure'):
-            AllSearchIntegrationTest.retry_port_collisions(start)
+            DaemonRunner.retry_port_collisions(start)
         self.assertEqual(len(attempts), 1)
 
     def test_ec_does_not_connect_to_a_stolen_port(self):
@@ -158,28 +159,28 @@ class IntegrationFixtureUnitTest(unittest.TestCase):
             (root / 'logfile').write_text(
                 'Could not listen for external connections at 127.0.0.1:40000!\n')
             proc = type('RunningDaemon', (), {'poll': lambda self: None})()
-            with patch.object(AllSearchIntegrationTest, 'EC') as ec:
-                with self.assertRaises(AllSearchIntegrationTest.PortCollision):
-                    AllSearchIntegrationTest.connect_daemon(proc, 40000, root, 40001)
+            with patch.object(DaemonRunner, 'EC') as ec:
+                with self.assertRaises(DaemonRunner.PortCollision):
+                    DaemonRunner.connect_daemon(proc, 40000, root, 40001)
                 ec.assert_not_called()
 
     def test_startup_log_ignores_previous_launch(self):
         with tempfile.TemporaryDirectory() as temporary:
             log = Path(temporary) / 'logfile'
             log.write_bytes(b'previous success\n')
-            snapshot = AllSearchIntegrationTest.log_snapshot(log)
-            self.assertEqual(AllSearchIntegrationTest.new_log_text(log, snapshot), '')
+            snapshot = DaemonRunner.log_snapshot(log)
+            self.assertEqual(DaemonRunner.new_log_text(log, snapshot), '')
             with log.open('ab') as stream:
                 stream.write(b'current failure\n')
-            self.assertEqual(AllSearchIntegrationTest.new_log_text(log, snapshot),
+            self.assertEqual(DaemonRunner.new_log_text(log, snapshot),
                              'current failure\n')
             log.write_bytes(b'truncated and regrown with different startup lines\n')
-            self.assertEqual(AllSearchIntegrationTest.new_log_text(log, snapshot),
+            self.assertEqual(DaemonRunner.new_log_text(log, snapshot),
                              'truncated and regrown with different startup lines\n')
             replacement = Path(temporary) / 'replacement'
             replacement.write_bytes(b'new file success\n')
             replacement.replace(log)
-            self.assertEqual(AllSearchIntegrationTest.new_log_text(log, snapshot),
+            self.assertEqual(DaemonRunner.new_log_text(log, snapshot),
                              'new file success\n')
 
     def test_invalid_console_bytes_preserve_startup_failure(self):
@@ -202,17 +203,17 @@ class AmuleApiFixtureUnitTest(unittest.TestCase):
 
     def test_http_port_clash_is_retried(self):
         proc, log = self.exited('HTTP server failed to start: address in use\n')
-        with self.assertRaises(AllSearchIntegrationTest.PortCollision):
-            AllSearchIntegrationTest.wait_amuleapi(proc, 'http://127.0.0.1:9/api/v1', log)
+        with self.assertRaises(DaemonRunner.PortCollision):
+            AmuleApiClient.wait_amuleapi(proc, 'http://127.0.0.1:9/api/v1', log)
 
     def test_other_exit_fails_with_the_log(self):
         proc, log = self.exited('EC login refused\n')
         with self.assertRaisesRegex(AssertionError, 'EC login refused'):
-            AllSearchIntegrationTest.wait_amuleapi(proc, 'http://127.0.0.1:9/api/v1', log)
+            AmuleApiClient.wait_amuleapi(proc, 'http://127.0.0.1:9/api/v1', log)
 
     def test_daemon_args_abort_on_assert_outside_windows(self):
         expected = () if os.name == 'nt' else ('--disable-fatal',)
-        self.assertEqual(AllSearchIntegrationTest.DAEMON_ARGS, expected)
+        self.assertEqual(DaemonRunner.DAEMON_ARGS, expected)
 
 
 class StopDaemonUnitTest(unittest.TestCase):
@@ -223,10 +224,10 @@ class StopDaemonUnitTest(unittest.TestCase):
         if os.name == 'nt':
             self.skipTest('taskkill exit codes are not checked on Windows')
         proc = self.spawn('import time; time.sleep(60)')
-        with patch.object(AllSearchIntegrationTest.subprocess.Popen, 'terminate',
+        with patch.object(DaemonRunner.subprocess.Popen, 'terminate',
                           lambda p: p.send_signal(signal.SIGINT)):
             with self.assertRaises(AssertionError):
-                AllSearchIntegrationTest.stop_daemon(proc)
+                DaemonRunner.stop_daemon(proc)
         self.assertIsNotNone(proc.poll())
 
     def test_codes_accepts_an_expected_exit(self):
@@ -236,11 +237,11 @@ class StopDaemonUnitTest(unittest.TestCase):
                 'signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))\ntime.sleep(60)')
         proc = self.spawn(code)
         time.sleep(0.5)
-        AllSearchIntegrationTest.stop_daemon(proc, codes=(0, 1))
+        DaemonRunner.stop_daemon(proc, codes=(0, 1))
         proc = self.spawn(code)
         time.sleep(0.5)
         with self.assertRaises(AssertionError):
-            AllSearchIntegrationTest.stop_daemon(proc)
+            DaemonRunner.stop_daemon(proc)
 
     def test_hung_process_is_killed(self):
         if os.name == 'nt':
@@ -249,12 +250,12 @@ class StopDaemonUnitTest(unittest.TestCase):
                           'signal.signal(signal.SIGTERM, signal.SIG_IGN)\ntime.sleep(60)')
         time.sleep(0.5)
         with self.assertRaises(AssertionError):
-            AllSearchIntegrationTest.stop_daemon(proc, timeout=1)
+            DaemonRunner.stop_daemon(proc, timeout=1)
         self.assertIsNotNone(proc.poll())
         proc = self.spawn('import signal, time\n'
                           'signal.signal(signal.SIGTERM, signal.SIG_IGN)\ntime.sleep(60)')
         time.sleep(0.5)
-        AllSearchIntegrationTest.stop_daemon(proc, timeout=1, check=False)
+        DaemonRunner.stop_daemon(proc, timeout=1, check=False)
         self.assertIsNotNone(proc.poll())
 
     def test_failed_shutdown_prints_the_console(self):
@@ -266,18 +267,18 @@ class StopDaemonUnitTest(unittest.TestCase):
             proc = self.spawn('import time; time.sleep(60)')
             with patch('sys.stderr', new_callable=io.StringIO) as stderr, \
                     self.assertRaises(AssertionError):
-                AllSearchIntegrationTest.stop_daemon(proc, console=console)
+                DaemonRunner.stop_daemon(proc, console=console)
             self.assertIn('Assertion failed: at shutdown', stderr.getvalue())
             proc = self.spawn('import time; time.sleep(60)')
             with patch('sys.stderr', new_callable=io.StringIO) as stderr:
-                AllSearchIntegrationTest.stop_daemon(proc, codes=(-signal.SIGTERM,), console=console)
+                DaemonRunner.stop_daemon(proc, codes=(-signal.SIGTERM,), console=console)
             self.assertEqual(stderr.getvalue(), '')
 
     def test_exited_process_is_not_signalled(self):
         proc = self.spawn('pass')
         proc.wait()
-        with patch.object(AllSearchIntegrationTest.subprocess.Popen, 'terminate') as terminate:
-            AllSearchIntegrationTest.stop_daemon(proc)
+        with patch.object(DaemonRunner.subprocess.Popen, 'terminate') as terminate:
+            DaemonRunner.stop_daemon(proc)
         terminate.assert_not_called()
 
 

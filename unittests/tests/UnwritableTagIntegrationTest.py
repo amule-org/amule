@@ -14,9 +14,9 @@ import sys
 import tempfile
 import threading
 
-from AllSearchIntegrationTest import (C, exact, free_ports, retry_port_collisions, stop_daemon,
-                                      string, tag, wait_for)
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, stop_daemon, wait_for
+from ECClient import C, exact, string, tag
 from KnownHistoryIntegrationTest import search_statuses, start
 
 RESULT_HASH = bytes(range(16))

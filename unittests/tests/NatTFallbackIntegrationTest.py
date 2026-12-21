@@ -29,9 +29,9 @@ import threading
 import time
 from pathlib import Path
 
-from AllSearchIntegrationTest import retry_port_collisions, wait_for
 from CrossedDialIntegrationTest import (ACCEPTED, LOWIDS, TRANSPORTS, Node, PunchServer, log_in, number,
                                         print_failure, private_address)
+from DaemonRunner import retry_port_collisions, wait_for
 
 NATT_FRAME = 0xB2
 UTP, QUIC, CAPS, CAPS_ACK = 0x00, 0x01, 0x02, 0x03

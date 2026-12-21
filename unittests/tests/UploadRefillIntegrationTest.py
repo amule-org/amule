@@ -19,8 +19,9 @@ import threading
 import time
 import zlib
 
-from AllSearchIntegrationTest import exact, free_ports, retry_port_collisions, running_daemon
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon
+from ECClient import exact
 from ShareWatcherMoveIntegrationTest import shared
 
 BLOCK = 184320

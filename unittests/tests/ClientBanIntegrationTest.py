@@ -16,12 +16,13 @@ import socket
 import struct
 import tempfile
 
-from AllSearchIntegrationTest import (C, DAEMON_ARGS, configure_amuleapi, free_ports, http,
-                                      retry_port_collisions, running_daemon, start_amuleapi,
-                                      stop_daemon, wait_amuleapi, wait_for)
+from AmuleApiClient import configure_amuleapi, http, start_amuleapi, wait_amuleapi
 from ClientBanLifetimeIntegrationTest import refused
 from DaemonConfig import daemon_env, write_amule_conf
+from DaemonRunner import (DAEMON_ARGS, free_ports, retry_port_collisions, running_daemon,
+                          stop_daemon, wait_for)
 from DownloadDisplayRatesIntegrationTest import hello
+from ECClient import C
 from ShareWatcherMoveIntegrationTest import wait_shared
 from UploadSlotScopeIntegrationTest import OP_ACCEPTUPLOADREQ, Peer
 

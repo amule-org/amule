@@ -38,8 +38,8 @@ import tempfile
 import threading
 import time
 
-from AllSearchIntegrationTest import PortCollision, retry_port_collisions, running_daemon
 from CrossedDialIntegrationTest import Node, OP_LOWID_HOLEPUNCH_INFO, STATUS_PORT_OFFSET, PunchServer
+from DaemonRunner import PortCollision, retry_port_collisions, running_daemon
 from DownloadDisplayRatesIntegrationTest import hello
 from Ed2kObfuscation import ServerStream, decode, encode
 from KadSourceBuddyIdIntegrationTest import private_address

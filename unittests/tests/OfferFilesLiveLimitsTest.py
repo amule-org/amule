@@ -12,7 +12,8 @@ import threading
 import time
 import zlib
 
-from OfferFilesInteropTest import C, connect, daemon, exact, shared, stop, wait_for
+from ECClient import C, exact
+from OfferFilesInteropTest import connect, daemon, shared, stop, wait_for
 from OfferFilesInteropPeer import login_tags
 
 

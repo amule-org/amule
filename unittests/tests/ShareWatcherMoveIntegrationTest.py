@@ -14,9 +14,10 @@ import sys
 import tempfile
 import time
 
-import AllSearchIntegrationTest
-from AllSearchIntegrationTest import C, free_ports, retry_port_collisions, running_daemon
 from DaemonConfig import write_amule_conf
+import DaemonRunner
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon
+from ECClient import C
 
 
 def shared(ec):
@@ -36,8 +37,7 @@ def wait_shared(proc, ec, names, timeout):
     def listed():
         files = shared(ec)
         return files if set(names) <= files.keys() else None
-    return AllSearchIntegrationTest.wait_for(proc, f'{", ".join(names)} to be shared', listed,
-                                             timeout)
+    return DaemonRunner.wait_for(proc, f'{", ".join(names)} to be shared', listed, timeout)
 
 
 def log(ec):

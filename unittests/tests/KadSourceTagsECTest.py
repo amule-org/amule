@@ -10,8 +10,9 @@ import tempfile
 import time
 import zlib
 from pathlib import Path
-from AllSearchIntegrationTest import C, free_ports, retry_port_collisions, running_daemon
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon
+from ECClient import C
 
 KADEMLIA2_SEARCH_SOURCE_REQ = 0x34
 KADEMLIA2_SEARCH_NOTES_REQ = 0x35

@@ -38,7 +38,8 @@ from pathlib import Path
 from DaemonConfig import daemon_env, write_amule_conf
 from ShareWatcherMoveIntegrationTest import shared
 
-from AllSearchIntegrationTest import C, DAEMON_ARGS, EC, exact, free_ports, stop_daemon, string, tag
+from DaemonRunner import DAEMON_ARGS, free_ports, stop_daemon
+from ECClient import C, EC, exact, string, tag
 from OfferFilesInteropPeer import CompletionSource, SearchObserver, login_tags
 
 

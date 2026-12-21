@@ -14,8 +14,8 @@ import sys
 import tempfile
 import time
 
-from AllSearchIntegrationTest import free_ports, retry_port_collisions, start_daemon, stop_daemon
 from DaemonConfig import daemon_env, write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, start_daemon, stop_daemon
 
 
 def wait(predicate, seconds, failure):

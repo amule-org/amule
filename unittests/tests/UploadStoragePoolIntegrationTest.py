@@ -19,7 +19,7 @@ import tempfile
 import time
 import zlib
 
-from AllSearchIntegrationTest import connect_daemon, free_ports, retry_port_collisions, stop_daemon
+from DaemonRunner import connect_daemon, free_ports, retry_port_collisions, stop_daemon
 from CancelCompletedIntegrationTest import md4
 from DaemonConfig import daemon_env, write_amule_conf
 from ShareWatcherMoveIntegrationTest import shared

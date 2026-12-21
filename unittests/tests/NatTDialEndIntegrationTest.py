@@ -55,7 +55,8 @@ import tempfile
 import threading
 import time
 
-from AllSearchIntegrationTest import C, exact, retry_port_collisions, running_daemon, string, tag
+from DaemonRunner import retry_port_collisions, running_daemon
+from ECClient import C, exact, string, tag
 from CrossedDialIntegrationTest import (DUPLICATE_WINDOW_S, OP_LOWID_HOLEPUNCH_INFO,
                                         SRV_TCPFLG_LOWID_HOLEPUNCH, Node, PunchServer, merge_clients,
                                         number, packet, print_failure)

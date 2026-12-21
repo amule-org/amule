@@ -16,8 +16,8 @@ from contextlib import suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from AllSearchIntegrationTest import free_ports, spawn_daemon, stop_daemon
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, spawn_daemon, stop_daemon
 
 SKIP = 77
 OPT_IN = 'AMULE_TEST_UPNP_NO_REAL_GATEWAY'

@@ -7,8 +7,9 @@ import struct
 import socket
 import sys
 import tempfile
-from AllSearchIntegrationTest import C, connect_daemon, free_ports, retry_port_collisions, running_daemon, tag
 from DaemonConfig import write_amule_conf
+from DaemonRunner import connect_daemon, free_ports, retry_port_collisions, running_daemon
+from ECClient import C, tag
 
 
 def local_peer():

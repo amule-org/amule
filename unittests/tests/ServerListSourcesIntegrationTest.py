@@ -10,8 +10,8 @@ import tempfile
 import threading
 import time
 
-from AllSearchIntegrationTest import free_ports, retry_port_collisions, stop_daemon
 from DaemonConfig import write_amule_conf
+from DaemonRunner import free_ports, retry_port_collisions, stop_daemon
 from KnownHistoryIntegrationTest import start
 
 
