@@ -263,9 +263,10 @@ def number(fields, name):
 
 
 class Node:
-    """One daemon: its directory, ports and the files it shares, (name, data)."""
+    """One daemon: its directory, ports and the files it shares, (name, data). emule adds keys to
+    the eMule section."""
 
-    def __init__(self, root, address, size, transport, max_upload, sections=None):
+    def __init__(self, root, address, size, transport, max_upload, sections=None, **emule):
         self.root = Path(root)
         for name in ('Incoming', 'Temp'):
             (self.root / name).mkdir(parents=True)
@@ -278,7 +279,7 @@ class Node:
         write_amule_conf(self.root, self.ports[0], Address=address, Port=self.ports[1],
                          UDPPort=self.ports[2], ConnectToED2K=1, FilterLanIPs=0,
                          NatTPreferredTransport=int(transport == 'utp'), MaxUpload=max_upload,
-                         VerboseDebug=1, VerboseDebugLogfile=1,
+                         VerboseDebug=1, VerboseDebugLogfile=1, **emule,
                          sections={'Debug': {'Cat_ED2k Client': 1, 'Cat_Servers': 1,
                                              'Cat_ClientUDPSocket': 1,
                                              'Cat_Local Client Protocol': 1,

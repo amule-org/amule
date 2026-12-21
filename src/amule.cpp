@@ -2039,8 +2039,14 @@ void RefreshLocalPublicIPv6Addresses()
 	// noticed at all.
 	ObservedPublicIPv6().SetLocalAddresses(local, ::GetTickCount64());
 #ifdef ENABLE_IPV6
-	const std::optional<CNetworkAddress> choice =
+	std::optional<CNetworkAddress> choice =
 		ChooseAdvertisedIPv6(interfaces, thePrefs::GetNetworkInterface());
+#ifdef AMULE_IPV6_TEST_HOOK
+	// No interface lists ::1, so the test address stands in for the chosen one.
+	if (NetworkAddressPolicy::TestLoopbackIPv6()) {
+		choice = CNetworkAddress::IPv6FromOctets(NetworkAddressPolicy::kIPv6Loopback);
+	}
+#endif
 	const bool changed = choice != s_advertisedIPv6Choice;
 	if (changed) {
 		ObservedPublicIPv6().ForgetVerdicts();

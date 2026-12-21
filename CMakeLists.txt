@@ -684,6 +684,12 @@ add_subdirectory (docs)
 if(BUILD_TESTING)
     enable_testing()
 endif()
+# Integration-test builds only: AMULE_TEST_LOOPBACK_IPV6=1 lets ::1 count as a global IPv6, so two
+# daemons on one host can take the IPv6 paths. For every target, as the check it relaxes is inline
+# in headers that the daemon and its libraries both compile.
+if (BUILD_TESTING AND ENABLE_INTEGRATION_TESTS)
+	add_compile_definitions (AMULE_IPV6_TEST_HOOK)
+endif ()
 add_subdirectory (src)
 
 if (BUILD_TESTING)
