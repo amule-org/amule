@@ -64,13 +64,19 @@ public:
 			    sddl.c_str(), SDDL_REVISION_1, &descriptor, nullptr))
 			return false;
 		SECURITY_ATTRIBUTES attributes{ sizeof(attributes), descriptor, FALSE };
-		const std::wstring stationName = L"AMuleProbe-" + std::to_wstring(GetCurrentProcessId()) +
+		// Only administrators may name a window station. As in Chromium's sandbox, a null name
+		// opens or creates the logon session's shared station. The new desktop holds the limits.
+		station = CreateWindowStationW(nullptr, 0, GENERIC_READ | WINSTA_CREATEDESKTOP, &attributes);
+		if (station == nullptr && GetLastError() == ERROR_ACCESS_DENIED)
+			station = CreateWindowStationW(
+				nullptr, 0, WINSTA_READATTRIBUTES | WINSTA_CREATEDESKTOP, &attributes);
+		const std::wstring desktopName = L"AMuleProbe-" + std::to_wstring(GetCurrentProcessId()) +
 						 L"-" + std::to_wstring(GetTickCount64());
-		station = CreateWindowStationW(stationName.c_str(), 0, WINSTA_ALL_ACCESS, &attributes);
 		const auto previous = GetProcessWindowStation();
 		bool restored = true;
 		if (station != nullptr && previous != nullptr && SetProcessWindowStation(station)) {
-			desktop = CreateDesktopW(L"Parser", nullptr, nullptr, 0, GENERIC_ALL, &attributes);
+			desktop = CreateDesktopW(
+				desktopName.c_str(), nullptr, nullptr, 0, GENERIC_ALL, &attributes);
 			const DWORD error = GetLastError();
 			restored = SetProcessWindowStation(previous) != 0;
 			if (restored)
@@ -81,13 +87,30 @@ public:
 		SetLastError(error);
 		if (desktop == nullptr || !restored)
 			return false;
-		name = stationName + L"\\Parser";
+		const std::wstring stationName = objectName(station);
+		if (stationName.empty())
+			return false;
+		name = stationName + L"\\" + desktopName;
 		return true;
 	}
 
 private:
 	HWINSTA station = nullptr;
 	HDESK desktop = nullptr;
+
+	static std::wstring objectName(HANDLE object)
+	{
+		DWORD size = 0;
+		GetUserObjectInformationW(object, UOI_NAME, nullptr, 0, &size);
+		std::vector<wchar_t> buffer(size / sizeof(wchar_t) + 1);
+		if (size == 0 || !GetUserObjectInformationW(object,
+					 UOI_NAME,
+					 buffer.data(),
+					 static_cast<DWORD>(buffer.size() * sizeof(wchar_t)),
+					 &size))
+			return {};
+		return buffer.data();
+	}
 };
 
 bool tokenInfo(HANDLE token, TOKEN_INFORMATION_CLASS type, std::vector<unsigned char> &buffer)

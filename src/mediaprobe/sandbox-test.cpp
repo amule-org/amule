@@ -25,6 +25,79 @@
 #endif
 #endif
 
+#ifdef _WIN32
+#include <shellapi.h>
+
+namespace
+{
+// Only administrators may name a window station, and CI runs elevated. Runs the read-input
+// action again with the Administrators group deny-only, as for a standard user.
+int readInputWithoutAdministrators()
+{
+	HANDLE token = nullptr;
+	if (!OpenProcessToken(GetCurrentProcess(),
+		    TOKEN_DUPLICATE | TOKEN_QUERY | TOKEN_ASSIGN_PRIMARY | TOKEN_ADJUST_DEFAULT,
+		    &token))
+		return 99;
+	unsigned char administrators[SECURITY_MAX_SID_SIZE];
+	DWORD size = sizeof(administrators);
+	SID_AND_ATTRIBUTES disabled{ administrators, 0 };
+	HANDLE standard = nullptr;
+	const bool restricted =
+		CreateWellKnownSid(WinBuiltinAdministratorsSid, nullptr, administrators, &size) &&
+		CreateRestrictedToken(token, 0, 1, &disabled, 0, nullptr, 0, nullptr, &standard);
+	CloseHandle(token);
+	int count = 0;
+	LPWSTR *args = CommandLineToArgvW(GetCommandLineW(), &count);
+	if (!restricted || args == nullptr || count != 3) {
+		std::fprintf(stderr,
+			"sandbox test: cannot drop administrators (Windows error %lu)\n",
+			GetLastError());
+		if (standard != nullptr)
+			CloseHandle(standard);
+		LocalFree(args);
+		return 99;
+	}
+	std::wstring command = L"\"" + std::wstring(args[0]) + L"\" read-input \"" + args[2] + L"\"";
+	LocalFree(args);
+	STARTUPINFOW info{};
+	info.cb = sizeof(info);
+	info.dwFlags = STARTF_USESTDHANDLES;
+	info.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+	info.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE);
+	info.hStdError = GetStdHandle(STD_ERROR_HANDLE);
+	for (const auto handle : { info.hStdInput, info.hStdOutput, info.hStdError })
+		SetHandleInformation(handle, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
+	PROCESS_INFORMATION child{};
+	const BOOL created = CreateProcessAsUserW(standard,
+		nullptr,
+		command.data(),
+		nullptr,
+		nullptr,
+		TRUE,
+		0,
+		nullptr,
+		nullptr,
+		&info,
+		&child);
+	const DWORD error = GetLastError();
+	CloseHandle(standard);
+	if (!created) {
+		std::fprintf(stderr,
+			"sandbox test: cannot start standard user fixture (Windows error %lu)\n",
+			error);
+		return 99;
+	}
+	DWORD rc = 99;
+	WaitForSingleObject(child.hProcess, INFINITE);
+	GetExitCodeProcess(child.hProcess, &rc);
+	CloseHandle(child.hThread);
+	CloseHandle(child.hProcess);
+	return static_cast<int>(rc);
+}
+} // namespace
+#endif
+
 int main(int argc, char **argv)
 {
 #ifdef _WIN32
@@ -60,7 +133,9 @@ int main(int argc, char **argv)
 		const int rc = probe::sandbox::launch();
 		CloseHandle(job);
 		return rc;
-	} else
+	} else if (argc == 3 && std::string(argv[1]) == "launcher-without-admin")
+		return readInputWithoutAdministrators();
+	else
 		return probe::sandbox::launch();
 #endif
 	if (argc != 3)

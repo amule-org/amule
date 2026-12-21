@@ -48,7 +48,7 @@ if(BUILD_TESTING AND Python3_Interpreter_FOUND)
   target_compile_features(media-probe-sandbox-test PRIVATE cxx_std_17)
   target_link_libraries(media-probe-sandbox-test PRIVATE media-probe-sandbox)
   if(WIN32)
-    target_link_libraries(media-probe-sandbox-test PRIVATE ws2_32)
+    target_link_libraries(media-probe-sandbox-test PRIVATE shell32 ws2_32)
   endif()
   add_test(NAME MediaProbeSandbox COMMAND ${Python3_EXECUTABLE}
     ${CMAKE_CURRENT_SOURCE_DIR}/test_sandbox.py $<TARGET_FILE:media-probe-sandbox-test>
