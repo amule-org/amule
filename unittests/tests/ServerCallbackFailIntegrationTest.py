@@ -11,76 +11,34 @@ in every build.
 """
 import os
 from pathlib import Path
-import queue
-import socket
 import struct
 import sys
 import tempfile
-import threading
 import time
 
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon
-from ECClient import C, exact, string
+from ECClient import C, string
+from Ed2kServer import OP_CALLBACK_FAIL, OP_CALLBACKREQUEST, FakeServer, packet
 
-OP_LOGINREQUEST = 0x01
-OP_GETSOURCES = 0x19
-OP_CALLBACKREQUEST = 0x1c
-OP_GETSOURCES_OBFU = 0x23
-OP_CALLBACK_FAIL = 0x36
-OP_IDCHANGE = 0x40
-OP_FOUNDSOURCES = 0x42
 # ed2k-server's reason for a target that is not connected.
 REASON_TARGET_GONE = 5
 # CONNECTION_TIMEOUT: the socket of an unanswered callback times out after it.
 TIMEOUT_S = 40
 
 
-def packet(opcode, body=b''):
-    return struct.pack('<BIB', 0xe3, len(body) + 1, opcode) + body
-
-
-class FakeServer:
+class CallbackServer(FakeServer):
     """Logs the daemon in as a HighID and hands out the LowID sources set for each file."""
-
-    def __init__(self):
-        self.sock = socket.socket()
-        self.sock.bind(('127.0.0.1', 0))
-        self.sock.listen(1)
-        self.port = self.sock.getsockname()[1]
-        self.sources = {}
-        self.callbacks = queue.Queue()
-        self.peer = None
-        self.logged_in = threading.Event()
-        threading.Thread(target=self.serve, daemon=True).start()
-
-    def serve(self):
-        try:
-            self.peer = self.sock.accept()[0]
-            while True:
-                _, length = struct.unpack('<BI', exact(self.peer, 5))
-                body = exact(self.peer, length)
-                opcode, body = body[0], body[1:]
-                if opcode == OP_LOGINREQUEST:
-                    self.peer.sendall(packet(OP_IDCHANGE, struct.pack('<II', 0x12345678, 0)))
-                    self.logged_in.set()
-                elif opcode in (OP_GETSOURCES, OP_GETSOURCES_OBFU):
-                    ids = self.sources.get(body[:16], ())
-                    records = b''.join(struct.pack('<IH', i, 4662) for i in ids)
-                    self.peer.sendall(packet(OP_FOUNDSOURCES, body[:16] + bytes([len(ids)]) + records))
-                elif opcode == OP_CALLBACKREQUEST:
-                    self.callbacks.put(struct.unpack('<I', body[:4])[0])
-        except (EOFError, OSError):
-            pass
 
     def refuse(self, target=None, reason=REASON_TARGET_GONE):
         body = b'' if target is None else struct.pack('<IB', target, reason)
-        self.peer.sendall(packet(OP_CALLBACK_FAIL, body))
+        self.send(packet(OP_CALLBACK_FAIL, body))
 
     def wait_callbacks(self, ids, timeout=60):
         pending, deadline = set(ids), time.monotonic() + timeout
         while pending:
-            pending.discard(self.callbacks.get(timeout=max(0.1, deadline - time.monotonic())))
+            body, _ = self.wait_request(OP_CALLBACKREQUEST, max(0.1, deadline - time.monotonic()))
+            pending.discard(struct.unpack('<I', body[:4])[0])
 
 
 def run(binary):
@@ -92,7 +50,7 @@ def run(binary):
         write_amule_conf(root, ports[0], Port=ports[1], UDPPort=ports[2], ConnectToED2K=1,
                          FilterLanIPs=0, VerboseDebug=1, VerboseDebugLogfile=1,
                          sections={'Debug': {'Cat_ED2k Client': 1, 'Cat_Servers': 1}})
-        server = FakeServer()
+        server = CallbackServer()
         log = root / 'logfile'
 
         def deleted(reason):
@@ -109,7 +67,7 @@ def run(binary):
                 assert ec.call(C['EC_OP_SERVER_ADD'], [
                     string(C['EC_TAG_SERVER_ADDRESS'], f'localhost:{server.port}')])[0] == C['EC_OP_NOOP']
                 assert ec.call(C['EC_OP_SERVER_CONNECT'])[0] == C['EC_OP_NOOP']
-                assert server.logged_in.wait(30), 'the daemon did not log in'
+                assert server.wait_login(30), 'the daemon did not log in'
 
                 def download(name, ids):
                     file_hash = os.urandom(16)

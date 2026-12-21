@@ -2,154 +2,27 @@
 # Copyright (c) 2026 aMule Team
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Offline metrics HTTP checks, including an EC fixture that stalls the refresher."""
-from contextlib import contextmanager
 import json
 from pathlib import Path
 import re
 import shutil
-import socketserver
-import struct
 import subprocess
 import sys
 import tempfile
 import threading
-import time
-import urllib.error
-import urllib.request
 
-from AmuleApiClient import configure_amuleapi, start_amuleapi
 from DaemonConfig import daemon_env, write_amule_conf
-from DaemonRunner import free_ports, running_daemon, stop_daemon
-from ECClient import C, integer, tag
+from DaemonRunner import free_ports, running_daemon
+from ECClient import C
 # Preflight in the parent before starting fixtures.
-from ECWire import accept, read_request, send_reply
+from FakeCore import TOKEN, Core, StatsCoreHandler, api_fixture, eventually, request
 
-TOKEN = '0123456789abcdef' * 4
 # A shared-format warning record in the Metrics category.
 WARN_METRICS = r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2} WARN  \[Metrics\] '
-opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-
-
-def request(base, path='/metrics', token=None, method='GET', body=None, headers=None):
-    fields = dict(headers or {})
-    if token is not None:
-        fields['Authorization'] = 'Bearer ' + token
-    if body is not None:
-        fields['Content-Type'] = 'application/json'
-    req = urllib.request.Request(base + path, headers=fields, method=method,
-        data=None if body is None else json.dumps(body).encode())
-    try:
-        reply = opener.open(req, timeout=5)
-    except urllib.error.HTTPError as error:
-        reply = error
-    with reply:
-        return reply.status, reply.headers, reply.read().decode()
-
-
-def eventually(fn, seconds=30):
-    deadline = time.monotonic() + seconds
-    while time.monotonic() < deadline:
-        try:
-            value = fn()
-            if value:
-                return value
-        except OSError:
-            pass
-        time.sleep(.05)
-    raise AssertionError('timed out waiting for fixture')
-
-
-def stop(proc, check=False):
-    stop_daemon(proc, timeout=15, check=check)
-
-
-@contextmanager
-def api_fixture(binary, root, ec_port, enabled=True, configured=True, token=TOKEN, threshold=30):
-    root.mkdir()
-    env = daemon_env(root)
-    with (root / 'api.log').open('w') as log:
-        configure_amuleapi(binary, root, env, log)
-        config = root / 'amuleapi.conf'
-        static = root / 'static'
-        static.mkdir()
-        (static / 'index.html').write_text('fixture SPA')
-        text = config.read_text().replace('FailureWindowSeconds=60\nFailureThreshold=30\nLockoutSeconds=300\n', '')
-        text = text.replace('StaticRoot=', f'StaticRoot={static}', 1)
-        text = text.replace('BasePath=', 'BasePath=/amule', 1)
-        # Explicit opt-in; omission must retain the default-off behavior.
-        metrics = '[Metrics]\n' + ('Enabled=1\n' if enabled else '')
-        metrics += f'FailureThreshold={threshold}\nFailureWindowSeconds=60\nLockoutSeconds=25\n'
-        text = text.replace('[Metrics]\nEnabled=0\nToken=',
-                            metrics + 'Token=' + (token if configured else ''))
-        config.write_text(text)
-        port = free_ports(1)[0]
-        base = f'http://127.0.0.1:{port}'
-        proc = start_amuleapi(binary, root, ec_port, port, env, log)
-        try:
-            # Not wait_amuleapi: the fake core may hold EC, so wait for HTTP only.
-            def listening():
-                assert proc.poll() is None, (root / 'api.log').read_text()
-                return request(base, '/api/v1/health')[0] == 200
-            eventually(listening)
-            yield base, proc
-        except BaseException:
-            log.flush()
-            print((root / 'api.log').read_text(), file=sys.stderr)
-            raise
-        finally:
-            stop(proc, check=sys.exc_info()[0] is None)
-
-
-class CoreHandler(socketserver.BaseRequestHandler):
-    def handle(self):
-        try:
-            peer = accept(self.request, server_version=b'metrics-fixture')
-            while True:
-                op = read_request(peer)[0]
-                self.server.ops.append(op)
-                if self.server.hold.is_set():
-                    self.server.entered.set()
-                    if not self.server.release.wait(15):
-                        return
-                reply, tags = C['EC_OP_NOOP'], []
-                if op == C['EC_OP_STAT_REQ']:
-                    reply = C['EC_OP_STATS']
-                    if self.server.populated:
-                        tags = [tag(C['EC_TAG_STATS_SESSION_SENT_BYTES'], struct.pack('!Q', 1234567890123), 5),
-                                tag(C['EC_TAG_STATS_SESSION_RECEIVED_BYTES'], struct.pack('!Q', 9876543210123), 5),
-                                integer(C['EC_TAG_STATS_ACTIVE_CONNECTIONS'], 7),
-                                integer(C['EC_TAG_STATS_UPTIME_SECONDS'], 42),
-                                integer(C['EC_TAG_STATS_CPU_MILLISECONDS'], 1234),
-                                tag(C['EC_TAG_STATS_RESIDENT_MEMORY_BYTES'], struct.pack('!Q', 5000000000), 5),
-                                tag(C['EC_TAG_CONNSTATE'], b'\x01', 2, [
-                                    tag(C['EC_TAG_SERVER'], bytes([1, 2, 3, 4]) + struct.pack('!H', 4661), 8)])]
-                if op == C['EC_OP_GET_UPDATE']:
-                    if self.server.populated:
-                        tags = [tag(C['EC_TAG_CLIENT'], children=[
-                            tag(C['EC_TAG_CLIENT'], struct.pack('!I', 1), 4,
-                                [tag(C['EC_TAG_CLIENT_UPLOAD_STATE'], b'\x00', 2)]),
-                            tag(C['EC_TAG_CLIENT'], struct.pack('!I', 2), 4,
-                                [tag(C['EC_TAG_CLIENT_UPLOAD_STATE'], b'\x01', 2)])]),
-                            tag(C['EC_TAG_SERVER'], children=[
-                                tag(C['EC_TAG_SERVER'], struct.pack('!I', 1), 4, [
-                                    integer(C['EC_TAG_SERVER_IP'], 0x04030201),
-                                    tag(C['EC_TAG_SERVER_PORT'], struct.pack('!H', 4661), 3),
-                                    integer(C['EC_TAG_SERVER_USERS'], 12345)])])]
-                    else:
-                        tags = [tag(C['EC_TAG_CLIENT']), tag(C['EC_TAG_SERVER'])]
-                if op == self.server.fail_opcode:
-                    reply = C['EC_OP_FAILED']
-                send_reply(peer, reply, tags)
-        except (EOFError, OSError):
-            pass
-
-
-class Core(socketserver.ThreadingTCPServer):
-    daemon_threads = True
 
 
 def fake_core_checks(binary, root):
-    with Core(('127.0.0.1', 0), CoreHandler) as core:
+    with Core(('127.0.0.1', 0), StatsCoreHandler) as core:
         core.ops = []
         core.populated = False
         core.fail_opcode = None

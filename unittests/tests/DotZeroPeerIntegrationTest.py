@@ -12,12 +12,11 @@ import socket
 import struct
 import sys
 import tempfile
-import threading
 
 from DaemonConfig import daemon_env
 from DaemonRunner import retry_port_collisions, running_daemon
 from ECClient import C, string, tag
-from OfferFilesInteropPeer import receive, send
+from Ed2kServer import OP_CALLBACKREQUESTED, FakeServer, packet
 from SearchParamsRestoreIntegrationTest import configure
 
 # FakePeerConnect sends the daemon's dials to this address to 127.0.0.1. It is not loopback,
@@ -49,23 +48,8 @@ def listening(address):
 
 def low_id_server(callback_port):
     """Grants a LowID, then asks the daemon to call FAKE_PEER back."""
-    server = listening('127.0.0.1')
-
-    def serve():
-        try:
-            peer, _ = server.accept()
-            while receive(peer)[0] != 0x01:  # OP_LOGINREQUEST
-                pass
-            send(peer, 0x40, struct.pack('<II', 1234, 0))  # OP_IDCHANGE, a LowID
-            send(peer, 0x35, socket.inet_aton(FAKE_PEER)  # OP_CALLBACKREQUESTED
-                 + struct.pack('<H', callback_port))
-            while peer.recv(4096):
-                pass
-        except (EOFError, OSError):
-            pass
-
-    threading.Thread(target=serve, daemon=True).start()
-    return server
+    return FakeServer(client_id=1234, after_login=packet(
+        OP_CALLBACKREQUESTED, socket.inet_aton(FAKE_PEER) + struct.pack('<H', callback_port)))
 
 
 def run(binary, shim):
@@ -109,7 +93,7 @@ def run(binary, shim):
             with listening('127.0.0.1') as listener:
                 server = low_id_server(listener.getsockname()[1])
                 assert ec.call(C['EC_OP_SERVER_ADD'], [
-                    string(C['EC_TAG_SERVER_ADDRESS'], f'localhost:{server.getsockname()[1]}')
+                    string(C['EC_TAG_SERVER_ADDRESS'], f'localhost:{server.port}')
                 ])[0] == C['EC_OP_NOOP']
                 assert ec.call(C['EC_OP_SERVER_CONNECT'])[0] == C['EC_OP_NOOP']
                 if not dialled(listener):

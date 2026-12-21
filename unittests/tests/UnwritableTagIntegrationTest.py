@@ -15,9 +15,9 @@ import tempfile
 import threading
 
 from DaemonConfig import write_amule_conf
-from DaemonRunner import free_ports, retry_port_collisions, stop_daemon, wait_for
+from DaemonRunner import free_ports, retry_port_collisions, start_daemon, stop_daemon, wait_for
 from ECClient import C, exact, string, tag
-from KnownHistoryIntegrationTest import search_statuses, start
+from KnownHistoryIntegrationTest import search_statuses
 
 RESULT_HASH = bytes(range(16))
 PART_HASH = bytes(range(16, 32))
@@ -90,7 +90,7 @@ def run(binary, root):
     (root / 'Temp/001.part').write_bytes(b'')
     (root / 'Temp/001.part.met').write_bytes(part_met())
 
-    proc, ec = start(binary, root, ports)
+    proc, ec = start_daemon(binary, root, ports, server_udp=True)
     try:
         server_port = fake_server()
         assert ec.call(C['EC_OP_SERVER_ADD'], [string(C['EC_TAG_SERVER_ADDRESS'], f'localhost:{server_port}')])[0] == C['EC_OP_NOOP']
@@ -103,7 +103,7 @@ def run(binary, root):
         ec.sock.close()
         stop_daemon(proc)
 
-    proc, ec = start(binary, root, ports)
+    proc, ec = start_daemon(binary, root, ports, server_udp=True)
     try:
         log = (root / 'logfile').read_text(errors='replace')
         assert 'Invalid entry in stored search list' not in log, 'StoredSearches.met was unreadable'

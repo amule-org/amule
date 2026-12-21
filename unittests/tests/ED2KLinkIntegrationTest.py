@@ -14,16 +14,10 @@ import sys
 import tempfile
 
 from DaemonConfig import write_amule_conf
-from DaemonRunner import free_ports, retry_port_collisions, stop_daemon
-from ECClient import C, string, tag
-from KnownHistoryIntegrationTest import start
+from DaemonRunner import free_ports, retry_port_collisions, start_daemon, stop_daemon
+from ECClient import C, add_link, string
 
 BIG = 5000000000  # over 4 GiB, so the Incoming file system is checked first
-
-
-def add_link(ec, link, category=None):
-    children = [tag(C['EC_TAG_PARTFILE_CAT'], bytes([category]), 2)] if category is not None else []
-    return ec.call(C['EC_OP_ADD_LINK'], [tag(C['EC_TAG_STRING'], link.encode() + b'\0', 6, children)])[0]
 
 
 def run(binary, root):
@@ -33,7 +27,7 @@ def run(binary, root):
     ec_port, peer_port, udp_port = ports
     write_amule_conf(root, ec_port, Port=peer_port, UDPPort=udp_port, ConnectToED2K=1)
 
-    proc, ec = start(binary, root, ports)
+    proc, ec = start_daemon(binary, root, ports, server_udp=True)
     try:
         forged = 'ed2k://|serverlist|http://127.0.0.1:9/a%0Aed2k://|server|1.2.3.4|4661|/|/'
         assert add_link(ec, forged) == C['EC_OP_FAILED'], 'a server-list address with a line break was accepted'

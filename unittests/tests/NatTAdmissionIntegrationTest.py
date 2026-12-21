@@ -20,9 +20,10 @@ import tempfile
 import time
 
 from DaemonRunner import retry_port_collisions
+from Ed2kServer import OP_LOWID_HOLEPUNCH_INFO
 from HostAddresses import private_address
 from NatTObfuscatedRig import LOWID, ObfuscatedPunchServer, Peer, log_in, write_server_met
-from NatTRig import OP_LOWID_HOLEPUNCH_INFO, Node, PunchServer
+from NatTRig import Node, PunchServer
 from UtpWire import FRAME_QUIC, FRAME_UTP, NATT_FRAME, ST_STATE, utp_syn
 
 STRANGER = '127.0.0.1'

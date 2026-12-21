@@ -16,13 +16,12 @@ import tempfile
 import threading
 import time
 
-from CancelCompletedIntegrationTest import md4
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, start_daemon, stop_daemon
-from ECClient import C
-from ED2KLinkIntegrationTest import add_link
+from ECClient import C, add_link
 from Ed2kWire import hello, packet, send
 from HostAddresses import local_ipv4
+from SharedFiles import md4
 
 SIZE = 8 * 184320
 DEADLINE = 30

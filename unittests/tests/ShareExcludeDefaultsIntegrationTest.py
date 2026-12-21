@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 import tempfile
 
-from CompletedFileDeleteIntegrationTest import eventually
+from CompletedFiles import eventually
 from DaemonRunner import retry_port_collisions
 from ECClient import C
 from PathDefaultsIntegrationTest import daemon, read_config, write_config

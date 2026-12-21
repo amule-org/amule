@@ -3,50 +3,21 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """A new API must not claim to change a write budget on an older daemon."""
 from pathlib import Path
-import socketserver
 import sys
 import tempfile
 import threading
 
-from ECWire import accept, read_request, send_reply
 from AmuleApiClient import configure_amuleapi, http, start_amuleapi, wait_amuleapi
 from DaemonRunner import free_ports, stop_daemon
-from ECClient import C, integer, tag
 from DaemonConfig import daemon_env
-
-LIMIT_TAG = C['EC_TAG_CORETW_WRITE_BUFFER_LIMIT_MIB']
-
-
-class CoreHandler(socketserver.BaseRequestHandler):
-    def handle(self):
-        try:
-            self.request = accept(self.request)
-            while True:
-                body = read_request(self.request)
-                op = body[0]
-                reply, tags = C['EC_OP_NOOP'], []
-                if op == C['EC_OP_GET_PREFERENCES']:
-                    fields = [integer(C['EC_TAG_CORETW_MAX_CONN_PER_FIVE'], self.server.connections)]
-                    if self.server.supported:
-                        fields.append(integer(LIMIT_TAG, self.server.limit))
-                    reply = C['EC_OP_SET_PREFERENCES']
-                    tags = [tag(C['EC_TAG_PREFS_CORETWEAKS'], children=fields)]
-                elif op == C['EC_OP_SET_PREFERENCES']:
-                    self.server.writes.append(body)
-                send_reply(self.request, reply, tags)
-        except (EOFError, OSError):
-            pass
-
-
-class Core(socketserver.ThreadingTCPServer):
-    daemon_threads = True
+from FakeCore import Core, PreferencesCoreHandler
 
 
 def run(api_binary, supported):
     with tempfile.TemporaryDirectory(prefix='amule-write-budget-prefs-') as temporary:
         root = Path(temporary)
         env = daemon_env(root)
-        with Core(('127.0.0.1', 0), CoreHandler) as core, (root / 'api.log').open('w') as log:
+        with Core(('127.0.0.1', 0), PreferencesCoreHandler) as core, (root / 'api.log').open('w') as log:
             core.supported, core.limit, core.connections, core.writes = supported, 128, 50, []
             threading.Thread(target=core.serve_forever, daemon=True).start()
             configure_amuleapi(api_binary, root, env, log, admin='regression')

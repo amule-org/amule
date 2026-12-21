@@ -11,13 +11,11 @@ import sys
 import tempfile
 import time
 
-from CancelCompletedIntegrationTest import md4, part_met
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
-from ECClient import C
-from ED2KLinkIntegrationTest import add_link
+from ECClient import C, add_link
 from OfferFilesInteropPeer import receive
-from SharedFiles import wait_shared
+from SharedFiles import md4, part_met, wait_shared
 
 PARTSIZE = 9728000
 # CT_MOD_MISCOPTIONS (0xAA) bits: Extended Source Exchange, uTP NAT-T, QUIC NAT-T.

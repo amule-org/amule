@@ -10,14 +10,14 @@ import time
 
 from DaemonRunner import PortCollision, running_daemon
 from Ed2kObfuscation import ServerStream, decode
-from NatTRig import OP_EDONKEYPROT, SRV_UDPFLG_UDPOBFUSCATION, STATUS_PORT_OFFSET, PunchServer
+from Ed2kServer import SRV_UDPFLG_UDPOBFUSCATION, ST_UDPFLAGS
+from NatTRig import OP_EDONKEYPROT, STATUS_PORT_OFFSET, PunchServer
 
 
 PUNCH = bytes([0xC5, 0xA1])
 LOWID = 0x1001
 PEER_LOWID = 0x1003
 TAGTYPE_UINT32 = 0x03
-ST_UDPFLAGS = 0x92
 ST_TCPPORTOBFUSCATION = 0x97
 ST_UDPPORTOBFUSCATION = 0x98
 SRV_UDPFLG_TCPOBFUSCATION = 0x400

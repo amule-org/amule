@@ -40,7 +40,7 @@ if shutil.which('curl') is None:
     sys.exit(77)
 
 from ECClient import C
-from MetricsIntegrationTest import Core, CoreHandler, api_fixture, eventually, request
+from FakeCore import Core, StatsCoreHandler, api_fixture, eventually, request
 
 
 class Events:
@@ -107,7 +107,7 @@ def first_row(body, key):
 
 def run(binary):
     with tempfile.TemporaryDirectory(prefix='amule-status-events-') as directory, \
-            Core(('127.0.0.1', 0), CoreHandler) as core:
+            Core(('127.0.0.1', 0), StatsCoreHandler) as core:
         core.ops, core.populated = [], True
         core.fail_opcode = C['EC_OP_STAT_REQ']
         core.hold, core.entered, core.release = threading.Event(), threading.Event(), threading.Event()

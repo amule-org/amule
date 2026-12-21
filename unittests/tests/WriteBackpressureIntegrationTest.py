@@ -15,12 +15,11 @@ import time
 import zlib
 
 from DaemonRunner import free_ports, retry_port_collisions, start_daemon, stop_daemon
-from ECClient import C
+from ECClient import C, add_link
 from DaemonConfig import daemon_env, write_amule_conf
-from CancelCompletedIntegrationTest import md4
+from SharedFiles import md4
 from Ed2kWire import hello, packet, send
 from HostAddresses import local_ipv4
-from ED2KLinkIntegrationTest import add_link
 
 LIMIT = 16 * 1024 * 1024
 BLOCK = 184320

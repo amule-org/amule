@@ -9,64 +9,30 @@ the dial-back probe then moves the state from waiting to verified to failed, and
 mode changes it at once. amulecmd prints the same state.
 """
 import argparse
-import socket
 import struct
 import tempfile
-import threading
 import time
 from pathlib import Path
 
 from DaemonConfig import daemon_env, write_amule_conf
 from DaemonRunner import amulecmd, free_ports, retry_port_collisions, running_daemon
-from ECClient import C, exact, integer, string, tag
+from ECClient import C, integer, string, tag
+from Ed2kServer import (OP_SERVERIDENT, SRV_TCPFLG_IPV6_PROBE, ST_IPV6_STATUS, ST_SERVERNAME,
+                        FakeServer, packet)
 
 # EIPv6AdvertisingState
 IPV4_ONLY, PROXY_ENABLED, LISTENER_IPV4_ONLY, NO_GLOBAL_IP, NEVER = 0, 1, 2, 3, 4
 PROBE_FAILED, VERIFIED_BY_SERVER, WAITING_FOR_PROBE, UNVERIFIED = 6, 7, 9, 10
 ALWAYS_PROBE_FAILED = 11
 
-OP_LOGINREQUEST = 0x01
-OP_IDCHANGE = 0x40
-OP_SERVERIDENT = 0x41
-ST_SERVERNAME = 0x01
-ST_IPV6_STATUS = 0xab
-SRV_TCPFLG_IPV6_PROBE = 0x00400000
 OUR_LOWID = 0x100
 PROBING, VERIFIED, FAILED = 0x01, 0x07, 0x05  # ST_IPV6_STATUS
-
-
-def packet(opcode, body=b''):
-    return struct.pack('<BIB', 0xe3, len(body) + 1, opcode) + body
 
 
 def ident(status):
     tags = [b'\x02' + struct.pack('<H', 1) + bytes([ST_SERVERNAME]) + struct.pack('<H', 13) + b'probe fixture',
             b'\x03' + struct.pack('<H', 1) + bytes([ST_IPV6_STATUS]) + struct.pack('<I', status)]
     return packet(OP_SERVERIDENT, bytes(22) + struct.pack('<I', len(tags)) + b''.join(tags))
-
-
-class ProbingServer:
-    """Logs the daemon in and announces the dial-back probe; idents are sent on demand."""
-
-    def __init__(self):
-        self.sock = socket.socket()
-        self.sock.bind(('127.0.0.1', 0))
-        self.sock.listen(1)
-        self.port = self.sock.getsockname()[1]
-        self.peer = None
-        self.logged_in = threading.Event()
-        threading.Thread(target=self.serve, daemon=True).start()
-
-    def serve(self):
-        try:
-            self.peer = self.sock.accept()[0]
-            while True:
-                _, length = struct.unpack('<BI', exact(self.peer, 5))
-                if exact(self.peer, length)[0] == OP_LOGINREQUEST:
-                    self.peer.sendall(packet(OP_IDCHANGE, struct.pack('<II', OUR_LOWID, SRV_TCPFLG_IPV6_PROBE)))
-                    self.logged_in.set()
-        except (EOFError, OSError):
-            pass
 
 
 def ipv6(ec):
@@ -120,7 +86,8 @@ def check_probe(binary, cmd):
         # No Address gives the dual-stack listener. The fake server is on loopback, a LAN address.
         write_amule_conf(root, ports[0], Port=ports[1], UDPPort=ports[2], Address=None, ConnectToED2K=1,
                          FilterLanIPs=0)
-        server = ProbingServer()
+        # Logs the daemon in and announces the dial-back probe; idents are sent on demand.
+        server = FakeServer(client_id=OUR_LOWID, tcp_flags=SRV_TCPFLG_IPV6_PROBE)
         with running_daemon(binary, root, ports) as (proc, ec):
             state, address = ipv6(ec)
             if state in (LISTENER_IPV4_ONLY, NO_GLOBAL_IP):
@@ -133,14 +100,14 @@ def check_probe(binary, cmd):
             assert ec.call(C['EC_OP_SERVER_ADD'], [
                 string(C['EC_TAG_SERVER_ADDRESS'], f'localhost:{server.port}')])[0] == C['EC_OP_NOOP']
             assert ec.call(C['EC_OP_SERVER_CONNECT'])[0] == C['EC_OP_NOOP']
-            assert server.logged_in.wait(30), 'the daemon did not log in'
+            assert server.wait_login(30), 'the daemon did not log in'
             wait_state(ec, WAITING_FOR_PROBE, 'a probing server without a verdict')
-            server.peer.sendall(ident(PROBING))
+            server.send(ident(PROBING))
             time.sleep(1)
             wait_state(ec, WAITING_FOR_PROBE, 'the probe still running')
-            server.peer.sendall(ident(VERIFIED))
+            server.send(ident(VERIFIED))
             wait_state(ec, VERIFIED_BY_SERVER, 'the server reached us')
-            server.peer.sendall(ident(FAILED))
+            server.send(ident(FAILED))
             wait_state(ec, PROBE_FAILED, 'the server could not reach us')
             set_mode(ec, 1)
             wait_state(ec, ALWAYS_PROBE_FAILED, 'Always despite the failed probe')

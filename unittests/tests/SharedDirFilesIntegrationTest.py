@@ -14,7 +14,7 @@ import sys
 import tempfile
 import time
 
-from CompletedFileDeleteIntegrationTest import EC
+from CompletedFiles import EC
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
 from ECClient import C, string, tag

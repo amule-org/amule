@@ -123,3 +123,8 @@ class EC:
 
     def progress(self, sid):
         return self.call(C['EC_OP_SEARCH_PROGRESS'], [integer(C['EC_TAG_SEARCH_ID'], sid)])[1]
+
+
+def add_link(ec, link, category=None):
+    children = [tag(C['EC_TAG_PARTFILE_CAT'], bytes([category]), 2)] if category is not None else []
+    return ec.call(C['EC_OP_ADD_LINK'], [tag(C['EC_TAG_STRING'], link.encode() + b'\0', 6, children)])[0]

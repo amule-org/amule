@@ -38,11 +38,12 @@ import time
 
 from DaemonRunner import retry_port_collisions
 from Ed2kObfuscation import encode
+from Ed2kServer import OP_LOWID_HOLEPUNCH_INFO
 from Ed2kWire import OP_HELLOANSWER, hello
 from HostAddresses import private_address
 from NatTObfuscatedRig import (LOWID, PUNCH, ObfuscatedPunchServer, Peer, log_in, wait_log,
                                write_server_met)
-from NatTRig import OP_EDONKEYPROT, OP_LOWID_HOLEPUNCH_INFO, Node, PunchServer
+from NatTRig import OP_EDONKEYPROT, Node, PunchServer
 from UtpWire import ST_DATA, ST_FIN, ST_RESET, ST_STATE, ack_of, framed, parse, utp_packet, utp_syn
 
 CRYPT_SUPPORTED = 0x01

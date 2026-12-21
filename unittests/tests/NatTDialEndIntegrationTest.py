@@ -57,10 +57,10 @@ import time
 
 from DaemonRunner import retry_port_collisions, running_daemon
 from ECClient import C, exact, string, tag
+from Ed2kServer import OP_LOWID_HOLEPUNCH_INFO, SRV_TCPFLG_LOWID_HOLEPUNCH, packet
 from NatTRig import (CAP_UTP, CAPS, CAPS_ACK, CAPS_MAGIC, DUPLICATE_WINDOW_S, OBFUSCATION_OFF,
-                     OP_LOWID_HOLEPUNCH_INFO, OP_NAT_CALLBACKREQUESTED, SRV_TCPFLG_LOWID_HOLEPUNCH,
-                     NatCallbackServer, Node, PunchServer, merge_clients, number, packet,
-                     print_failure)
+                     OP_NAT_CALLBACKREQUESTED, NatCallbackServer, Node, PunchServer, merge_clients,
+                     number, print_failure)
 from Ed2kWire import hello
 from HostAddresses import private_address
 from DotZeroPeerIntegrationTest import gui_id

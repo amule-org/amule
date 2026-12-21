@@ -8,9 +8,8 @@ import struct
 import sys
 import tempfile
 
-from DaemonRunner import free_ports, stop_daemon
+from DaemonRunner import free_ports, start_daemon, stop_daemon
 from Ed2kWire import expect_hello_answer, send_hello
-from KnownHistoryIntegrationTest import start
 from ServerTrustIntegrationTest import configure
 
 
@@ -21,7 +20,7 @@ def run(binary):
             (root / name).mkdir()
         ports = free_ports(3, udp_indices=(2,), peer_index=1)
         configure(root, ports, filter_lan=False)
-        proc, ec = start(binary, root, ports)
+        proc, ec = start_daemon(binary, root, ports, server_udp=True)
         try:
             for length in (0, 0x7ffffff0, 0xffffffff):
                 with socket.create_connection(('127.0.0.1', ports[1]), timeout=10) as peer:

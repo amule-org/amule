@@ -8,55 +8,19 @@ and the remote GUI's category Cancel still send EC_OP_PARTFILE_DELETE for it. It
 points into Incoming.
 """
 from pathlib import Path
-import struct
 import sys
 import tempfile
 
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
-from ECClient import C, tag, integer
+from ECClient import C, integer, tag
+from SharedFiles import md4, part_met
 
 DONE_NAME = 'done.bin'
 DONE_DATA = bytes(range(256)) * 64
 ACTIVE_HASH = bytes(range(16, 32))
 ACTIVE_SIZE = 1 << 20
 MET_SIDECARS = ('.bak', '.seeds', '.tmp', '.bak.tmp')
-
-
-def md4(data):
-    """RFC 1320. hashlib offers MD4 only through OpenSSL's legacy provider."""
-    def rotl(x, n):
-        return ((x << n) | (x >> (32 - n))) & 0xffffffff
-    length = len(data) * 8
-    data += b'\x80' + b'\0' * ((55 - len(data)) % 64) + struct.pack('<Q', length)
-    h = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476]
-    for off in range(0, len(data), 64):
-        x = struct.unpack_from('<16I', data, off)
-        a, b, c, d = h
-        for i in range(16):
-            k, s = i, (3, 7, 11, 19)[i % 4]
-            a, b, c, d = d, rotl((a + ((b & c) | (~b & d)) + x[k]) & 0xffffffff, s), b, c
-        for i in range(16):
-            k, s = (i % 4) * 4 + i // 4, (3, 5, 9, 13)[i % 4]
-            a, b, c, d = d, rotl((a + ((b & c) | (b & d) | (c & d)) + x[k] + 0x5a827999) & 0xffffffff, s), b, c
-        for i in range(16):
-            k, s = (0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15)[i], (3, 9, 11, 15)[i % 4]
-            a, b, c, d = d, rotl((a + (b ^ c ^ d) + x[k] + 0x6ed9eba1) & 0xffffffff, s), b, c
-        h = [(v + n) & 0xffffffff for v, n in zip(h, (a, b, c, d))]
-    return struct.pack('<4I', *h)
-
-
-def part_met(file_hash, name, size, gaps=()):
-    """A single-part .part.met. Without gap tags the file loads as fully downloaded."""
-    name = name.encode()
-    tags = [bytes([0x82, 0x01]) + struct.pack('<H', len(name)) + name,  # FT_FILENAME
-            bytes([0x83, 0x02]) + struct.pack('<I', size)]  # FT_FILESIZE
-    for i, (start, end) in enumerate(gaps):
-        for mark, value in ((0x09, start), (0x0a, end)):  # FT_GAPSTART, FT_GAPEND
-            key = bytes([mark]) + str(i).encode()
-            tags.append(b'\x03' + struct.pack('<H', len(key)) + key + struct.pack('<I', value))
-    return (b'\xe0' + struct.pack('<I', 0) + file_hash + struct.pack('<H', 0)
-            + struct.pack('<I', len(tags)) + b''.join(tags))
 
 
 def run(binary, root):

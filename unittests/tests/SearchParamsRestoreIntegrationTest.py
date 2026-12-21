@@ -16,9 +16,8 @@ import sys
 import tempfile
 
 from DaemonConfig import write_amule_conf
-from DaemonRunner import free_ports, retry_port_collisions, stop_daemon
+from DaemonRunner import free_ports, retry_port_collisions, start_daemon, stop_daemon
 from ECClient import C, string, tag
-from KnownHistoryIntegrationTest import start
 from StoredSearch import stored_int_tag, stored_param_tags, stored_search, stored_string_tag
 
 FULL = {'query': 'comprehensive filters alpha', 'file_type': 'Audio', 'extension': '.mp3',
@@ -166,7 +165,7 @@ def configure(root):
 
 def boot(binary, root):
     ports = configure(root)
-    return start(binary, root, ports), ports
+    return start_daemon(binary, root, ports, server_udp=True), ports
 
 
 def round_trip(binary, root):

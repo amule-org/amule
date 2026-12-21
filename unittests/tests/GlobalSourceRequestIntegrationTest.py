@@ -13,7 +13,6 @@ import os
 from pathlib import Path
 import select
 import socket
-import struct
 import sys
 import tempfile
 import threading
@@ -21,7 +20,8 @@ import time
 
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon
-from ECClient import C, exact, string, tag
+from ECClient import C, string, tag
+from Ed2kServer import FakeServer
 
 OP_GLOBGETSOURCES = 0x9a
 OP_GLOBGETSOURCES2 = 0x94
@@ -43,11 +43,9 @@ def run(binary):
             listener = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             listener.bind(('127.0.0.1', 0))
             listeners.append(listener)
-        login = socket.socket()
-        login.bind(('127.0.0.1', 0))
-        login.listen(1)
+        # The connected server: a HighID login for each session.
+        login = FakeServer()
         stop = threading.Event()
-        logged_in = threading.Event()
         ports = [listener.getsockname()[1] - 4 for listener in listeners]
         silent = ports[2]
         # One session's records.
@@ -55,7 +53,6 @@ def run(binary):
         first_asked, pinged, answered = {}, {}, {}
 
         def new_session():
-            logged_in.clear()
             for records in (first_asked, pinged, answered):
                 records.clear()
             for port in ports:
@@ -77,23 +74,6 @@ def run(binary):
                         first_asked.setdefault(port, time.monotonic())
                         asked[port] += [data[i:i + 16] for i in range(2, len(data) - 15, step)]
 
-        def serve():
-            while not stop.is_set():
-                try:
-                    peer = login.accept()[0]
-                except OSError:
-                    return
-                with peer:
-                    try:
-                        while not stop.is_set():
-                            _, length = struct.unpack('<BI', exact(peer, 5))
-                            if exact(peer, length)[0] == 0x01:  # OP_LOGINREQUEST -> OP_IDCHANGE, high ID
-                                body = b'\x40' + struct.pack('<II', 0x12345678, 0)
-                                peer.sendall(struct.pack('<BI', 0xe3, len(body)) + body)
-                                logged_in.set()
-                    except (EOFError, OSError):
-                        pass
-
         def wait_until_asked(seconds):
             deadline = time.monotonic() + seconds
             while not all(active in hashes for hashes in asked.values()):
@@ -101,9 +81,8 @@ def run(binary):
                 time.sleep(0.2)
             assert not any(paused in hashes for hashes in asked.values()), 'a paused download was asked'
 
-        workers = [threading.Thread(target=record, daemon=True), threading.Thread(target=serve, daemon=True)]
-        for worker in workers:
-            worker.start()
+        recorder = threading.Thread(target=record, daemon=True)
+        recorder.start()
         # Both files start paused; explicitly resume the one that should request sources.
         active, paused = os.urandom(16), os.urandom(16)
         try:
@@ -112,9 +91,9 @@ def run(binary):
                 def add(address):
                     return ec.call(C['EC_OP_SERVER_ADD'], [string(C['EC_TAG_SERVER_ADDRESS'], address)])[0]
 
-                assert add(f'localhost:{login.getsockname()[1]}') == C['EC_OP_NOOP']
+                assert add(f'localhost:{login.port}') == C['EC_OP_NOOP']
                 assert ec.call(C['EC_OP_SERVER_CONNECT'])[0] == C['EC_OP_NOOP']
-                assert logged_in.wait(30), 'the daemon did not log in'
+                assert login.wait_login(30), 'the daemon did not log in'
                 for port in ports:
                     assert add(f'localhost:{port}') == C['EC_OP_NOOP']
                 for index, file_hash in enumerate((active, paused)):
@@ -137,13 +116,14 @@ def run(binary):
             with running_daemon(binary, root, (ec_port, peer_port, udp_port),
                                 console='stdout.log', server_udp=True) as (proc, ec):
                 assert ec.call(C['EC_OP_SERVER_CONNECT'])[0] == C['EC_OP_NOOP']
-                assert logged_in.wait(30), 'the daemon did not log in again'
+                assert login.wait_login(30, logins=2), 'the daemon did not log in again'
                 wait_until_asked(30)
                 assert not pinged, f'a server was pinged again after the restart: {pinged}'
         finally:
             stop.set()
-            workers[0].join()
-            for sock in listeners + [login]:
+            recorder.join()
+            login.close()
+            for sock in listeners:
                 sock.close()
         print('the servers known by name were asked about the new download after their first status '
               'reply or the wait, and after a restart without one, never about the paused one')

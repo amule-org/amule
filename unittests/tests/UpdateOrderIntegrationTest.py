@@ -16,7 +16,7 @@ import tempfile
 import threading
 
 from AmuleApiClient import configure_amuleapi, http, running_amuleapi
-from CompletedFileDeleteIntegrationTest import eventually
+from CompletedFiles import eventually
 from DaemonConfig import daemon_env
 from DaemonRunner import free_ports, retry_port_collisions
 from ECClient import C, integer, string, tag
