@@ -260,6 +260,10 @@ when `kNatTTransportsOverIPv6` names uTP, which it does not yet: a peer without 
 refuses uTP frames from IPv6, so the SYN would go unanswered until the dial gave up. So an IPv6
 peer has no uTP dial left, and a CAPS wait for it with no answer dials QUIC.
 
+uTP still accepts over IPv6. An IPv6 source may deliver the uTP frame (`0x00`) and the key frame;
+the SYN-only reflection rule is unchanged. A native IPv6 uTP datagram goes out whole through the
+socket the QUIC frames use, and the IPv4-only punch schedule holds nothing for it, as for QUIC.
+
 **uTP first.** aMule dials uTP and, when the peer's QUIC support is unknown, sends CAPS on the
 same schedule while the SYN is out. An answer that names QUIC but not uTP shows a peer that will
 never answer the SYN, such as eMuleQt: aMule drops the unanswered uTP dial, and only then dials
