@@ -3742,6 +3742,19 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			set_tests_properties (KadBuddyCallbackRetryIntegrationTest-${buddies}
 				PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
 		endforeach ()
+		# A firewalled target answers a Kad callback through its buddy, with and without the
+		# requester's crypt fields. AMULE_TEST_FIND_BUDDY_AFTER_S starts its buddy search in
+		# seconds, not five minutes.
+		target_compile_definitions (amuled PRIVATE AMULE_KAD_BUDDY_TEST_HOOK)
+		foreach (relay IN ITEMS plain crypt)
+			add_test (NAME KadCallbackTargetIntegrationTest-${relay}
+				COMMAND ${Python3_EXECUTABLE}
+					${CMAKE_CURRENT_SOURCE_DIR}/KadCallbackTargetIntegrationTest.py
+					$<TARGET_FILE:amuled> ${relay}
+			)
+			set_tests_properties (KadCallbackTargetIntegrationTest-${relay}
+				PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
+		endforeach ()
 		foreach (pointer IN ITEMS hit miss)
 			add_test (NAME KadBuddyPointerResolveIntegrationTest-${pointer}
 				COMMAND ${Python3_EXECUTABLE}

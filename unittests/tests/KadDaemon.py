@@ -42,16 +42,17 @@ def kad_id(ec):
 
 
 @contextmanager
-def running_kad_daemon(binary, root, *, console='console.log', **conf):
+def running_kad_daemon(binary, root, *, console='console.log', env=None, **conf):
     """amuled on root with Kad started; yields (proc, ec, udp_port, peer_port).
 
-    conf goes to write_amule_conf. Files such as nodes.dat must be in root before the call.
+    conf goes to write_amule_conf, env, when given, is the daemon's environment. Files such as
+    nodes.dat must be in root before the call.
     """
     ec_port, udp_port, peer_port = free_ports(3, udp_indices=(1,), peer_index=2)
     write_amule_conf(root, ec_port, Port=peer_port, UDPPort=udp_port, ConnectToKad=1,
                      Autoconnect=0, **conf)
     with running_daemon(binary, root, (ec_port, peer_port, udp_port),
-                        console=console) as (proc, ec):
+                        console=console, env=env) as (proc, ec):
         start_kad(ec, proc)
         yield proc, ec, udp_port, peer_port
 
@@ -87,6 +88,16 @@ PRIVATE_CONTACT = int.from_bytes(socket.inet_aton('10.255.0.1'), 'big')
 
 # IsRunningInLANMode() looks at the routing table every 10 seconds.
 LAN_MODE_TIMEOUT = 15
+
+
+def write_contacts(root, contacts):
+    """Write nodes.dat with these (address, UDP port, TCP port, version) contacts, the first with the
+    Kad ID that write_private_contacts gives its first."""
+    packed = b''.join(
+        struct.pack('<4IIHHB2IB', 0xA0000000 + index, 0, 0, 1,
+                    int.from_bytes(socket.inet_aton(address), 'big'), udp_port, tcp_port, version, 0, 0, 1)
+        for index, (address, udp_port, tcp_port, version) in enumerate(contacts))
+    (Path(root) / 'nodes.dat').write_bytes(struct.pack('<III', 0, 2, len(contacts)) + packed)
 
 
 def write_private_contacts(root, count=1, *, address=None, udp_port=4672, tcp_port=4662, version=8):

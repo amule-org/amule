@@ -56,6 +56,9 @@ there client on the eMule forum..
 #include "../../amule.h"
 #include "../../Logger.h"
 #include <protocol/kad2/Client2Client/UDP.h>
+#ifdef AMULE_KAD_BUDDY_TEST_HOOK
+#include <wx/utils.h> // Needed for wxGetEnv
+#endif
 
 #ifdef _MSC_VER // silly warnings about deprecated functions
 #pragma warning(disable : 4996)
@@ -133,6 +136,15 @@ void CKademlia::Start(CPrefs *prefs)
 	// Find a buddy after the first 5mins of starting the client.
 	// We wait just in case it takes a bit for the client to determine firewall status..
 	m_nextFindBuddy = time(NULL) + (MIN2S(5));
+#ifdef AMULE_KAD_BUDDY_TEST_HOOK
+	// Compiled only for the daemon in integration-test builds; opt-in per process.
+	wxString findBuddyAfter;
+	unsigned long findBuddySeconds = 0;
+	if (wxGetEnv("AMULE_TEST_FIND_BUDDY_AFTER_S", &findBuddyAfter) &&
+		findBuddyAfter.ToULong(&findBuddySeconds)) {
+		m_nextFindBuddy = time(nullptr) + static_cast<time_t>(findBuddySeconds);
+	}
+#endif
 	m_consolidate = time(NULL) + (MIN2S(45));
 	m_externPortLookup = time(NULL);
 	m_externPortKeepAlive = time(nullptr);
