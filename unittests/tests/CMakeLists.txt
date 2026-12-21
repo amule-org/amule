@@ -4006,6 +4006,19 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				${CMAKE_CURRENT_SOURCE_DIR}/ServerCallbackFailIntegrationTest.py $<TARGET_FILE:amuled>
 		)
 		set_tests_properties (ServerCallbackFailIntegrationTest PROPERTIES LABELS "integration")
+		# A LowID source dials the downloader back when their server relays the callback request.
+		set (server_callbacks ipv4)
+		if (ENABLE_IPV6)
+			list (APPEND server_callbacks ipv6)
+		endif ()
+		foreach (family ${server_callbacks})
+			add_test (NAME ServerCallbackIntegrationTest-${family}
+				COMMAND ${Python3_EXECUTABLE}
+					${CMAKE_CURRENT_SOURCE_DIR}/ServerCallbackIntegrationTest.py
+					$<TARGET_FILE:amuled> ${family}
+			)
+			set_tests_properties (ServerCallbackIntegrationTest-${family} PROPERTIES LABELS "integration")
+		endforeach ()
 		# A HighID downloads from another daemon over TCP from its own dial, plain and obfuscated,
 		# and over TCP6 on ::1.
 		set (tcp_downloads plain obfuscated required mismatch)
