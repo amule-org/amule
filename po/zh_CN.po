@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-17 19:03+0000\n"
+"PO-Revision-Date: 2026-12-21 08:47+0000\n"
 "Last-Translator: Hosted Weblate user 54392 <hamburger2048@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/projects/amule/amule-application/zh_Hans/>\n"
 "Language: zh_CN\n"
@@ -4196,7 +4196,7 @@ msgstr "巴斯克语"
 
 #: src/LanguageList.cpp
 msgid "Bengali"
-msgstr ""
+msgstr "孟加拉语"
 
 #: src/LanguageList.cpp
 msgid "Bulgarian"
@@ -4335,9 +4335,8 @@ msgid "Ukrainian"
 msgstr "乌克兰"
 
 #: src/LanguageList.cpp
-#, fuzzy
 msgid "Vietnamese"
-msgstr "文件名"
+msgstr "越南语"
 
 #: src/libs/common/Format.cpp
 #, c-format
@@ -7293,6 +7292,10 @@ msgstr "NAT 穿透（QUIC）"
 msgid "Skips unknown source exchange tags"
 msgstr "跳过未知来源交换标签"
 
+#: src/PeerCapabilities.h
+msgid "Kad callback obfuscation"
+msgstr "Kad 回馈混淆"
+
 #: src/Preferences.cpp
 msgid "Media metadata: FFProbePath is obsolete; aMule now uses its bundled media parser. Removing the old setting."
 msgstr "媒体元数据：FFProbePath 无效; aMule 现在使用其捆绑的媒体解析器。正删除旧设置。"
@@ -9195,6 +9198,11 @@ msgstr "加密开销 (UDP): %s"
 #, c-format
 msgid "LowID to LowID Data (Session): %s"
 msgstr "LowID 到 LowID 数据 (会话): %s"
+
+#: src/Statistics.cpp
+#, fuzzy, c-format
+msgid "NAT Traversal Data (Session): %s"
+msgstr "NAT 穿透（会话）"
 
 #: src/Statistics.cpp
 #, c-format
@@ -11257,9 +11265,6 @@ msgstr "降级后迁移已更改的旧的 ECPassword；之前的验证器不再�
 #, c-format
 #~ msgid "Reasks Received: %llu"
 #~ msgstr "接收到的 Reasks：%llu"
-
-#~ msgid "NAT Traversal (Session)"
-#~ msgstr "NAT 穿透（会话）"
 
 #, c-format
 #~ msgid "Successful Server Hole Punches: %s"

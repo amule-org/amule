@@ -7426,6 +7426,10 @@ msgstr "NAT-Traversal (QUIC)"
 msgid "Skips unknown source exchange tags"
 msgstr ""
 
+#: src/PeerCapabilities.h
+msgid "Kad callback obfuscation"
+msgstr ""
+
 #: src/Preferences.cpp
 msgid "Media metadata: FFProbePath is obsolete; aMule now uses its bundled media parser. Removing the old setting."
 msgstr ""
@@ -9375,6 +9379,11 @@ msgstr "zusätzlicher Datenverkehr durch Verschlüsselung (UDP): %s"
 #, fuzzy, c-format
 msgid "LowID to LowID Data (Session): %s"
 msgstr "Heruntergeladene Daten (Sitzung (Gesamt)): %s"
+
+#: src/Statistics.cpp
+#, fuzzy, c-format
+msgid "NAT Traversal Data (Session): %s"
+msgstr "NAT-Traversal (uTP)"
 
 #: src/Statistics.cpp
 #, fuzzy, c-format
@@ -11340,10 +11349,6 @@ msgstr ""
 #, fuzzy, c-format
 #~ msgid "Buddies Connected: %llu"
 #~ msgstr " ist verbunden mit "
-
-#, fuzzy
-#~ msgid "NAT Traversal (Session)"
-#~ msgstr "NAT-Traversal (uTP)"
 
 #, fuzzy
 #~ msgid "Keyword publish"

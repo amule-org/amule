@@ -11,8 +11,8 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-18 23:58+0000\n"
-"Last-Translator: Liner Seven <linerseven@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-21 12:33+0000\n"
+"Last-Translator: Got3nks <got3nks@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Japanese <https://hosted.weblate.org/projects/amule/amule-application/ja/>\n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -4173,7 +4173,7 @@ msgstr "バスク語"
 
 #: src/LanguageList.cpp
 msgid "Bengali"
-msgstr ""
+msgstr "ベンガル語"
 
 #: src/LanguageList.cpp
 msgid "Bulgarian"
@@ -4312,9 +4312,8 @@ msgid "Ukrainian"
 msgstr "ウクライナ語"
 
 #: src/LanguageList.cpp
-#, fuzzy
 msgid "Vietnamese"
-msgstr "ファイル名"
+msgstr "ベトナム語"
 
 #: src/libs/common/Format.cpp
 #, c-format
@@ -7166,7 +7165,7 @@ msgstr[0] "破損されている部分（%d）が%d部分、ファイル%sに見
 #: src/PartFile.cpp
 #, c-format
 msgid "'%s' does not match its file hash, and without the part hashset the corrupt part cannot be found. Waiting for the hashset."
-msgstr ""
+msgstr "'%s' はファイルとハッシュが不一致で、ハッシュセットが未指定なため破損部分を特定できません。ハッシュセットの指定を待機しています。"
 
 #: src/PartFile.cpp
 #, c-format
@@ -7243,9 +7242,8 @@ msgid "ERROR: Failed to open partfile '%s'"
 msgstr "エラー: 部分ファイル '%s' が開けませんでした"
 
 #: src/PeerCapabilities.h
-#, fuzzy
 msgid "Extended source exchange"
-msgstr "ソース交流"
+msgstr "ソース交換を拡大"
 
 #: src/PeerCapabilities.h
 msgid "NAT traversal (uTP)"
@@ -7253,23 +7251,27 @@ msgstr ""
 
 #: src/PeerCapabilities.h
 msgid "Buddy info pull"
-msgstr ""
+msgstr "仲間の情報を取得"
 
 #: src/PeerCapabilities.h
 msgid "NAT traversal (QUIC)"
-msgstr ""
+msgstr "NATトラバーサル(QUIC)"
 
 #: src/PeerCapabilities.h
 msgid "Skips unknown source exchange tags"
-msgstr ""
+msgstr "ソースの不明な交換タグをスキップ"
+
+#: src/PeerCapabilities.h
+msgid "Kad callback obfuscation"
+msgstr "Kad コールバックの難読化"
 
 #: src/Preferences.cpp
 msgid "Media metadata: FFProbePath is obsolete; aMule now uses its bundled media parser. Removing the old setting."
-msgstr ""
+msgstr "メディアのメタデータ：FFProbePathは廃止されました; 現在のaMuleは同梱メディアパーサーを使っています。旧設定を削除中です。"
 
 #: src/Preferences.cpp
 msgid "Invalid path mapping found, skipping"
-msgstr ""
+msgstr "無効なパスマッピングを検出したため、スキップします"
 
 #: src/Preferences.cpp
 msgid "Invalid category found, skipping"
@@ -7287,51 +7289,51 @@ msgstr "デフォルトポートを使用します (%d)"
 #: src/Preferences.cpp
 #, c-format
 msgid "Moved the shared folders from %s to shareddir-explicit.dat"
-msgstr ""
+msgstr "%s から共有フォルダを shareddir-explicit.dat へ移動しました"
 
 #: src/Preferences.cpp
 #, c-format
 msgid "Could not read %s. It is left in place and ignored."
-msgstr ""
+msgstr "%s を読み取れませんでした。当該ファイルはそのまま残され無視されます。"
 
 #: src/Preferences.cpp
 #, c-format
 msgid "Removing %s: its folders are already in shareddir-explicit.dat and shareddir-recursive.dat"
-msgstr ""
+msgstr "%s を削除中です: 当該フォルダは既に shareddir-explicit.dat と shareddir-recursive.dat に含まれています"
 
 #: src/Preferences.cpp
 #, c-format
 msgid "Ignoring %s: shared folders are kept in shareddir-explicit.dat and shareddir-recursive.dat. The file will be removed."
-msgstr ""
+msgstr "%s を無視します: 共有フォルダは shareddir-explicit.dat と shareddir-recursive.dat に保存されています。このファイルは削除されます。"
 
 #: src/Preferences.cpp
 #, c-format
 msgid "%u folder listed only there is not shared:%s"
 msgid_plural "%u folders listed only there are not shared:%s"
-msgstr[0] ""
+msgstr[0] "一覧化されている %u 個のフォルダは共有されていません: %s"
 
 #: src/Preferences.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not remove %s"
-msgstr "ダウンロードしたファイルを %s に移動できませんでした"
+msgstr "%s を削除できませんでした"
 
 #: src/Preferences.cpp
 #, c-format
 msgid "Ignoring a relative path in allowed-remote-dirs.dat (only absolute paths are accepted): %s"
-msgstr ""
+msgstr "allowed-remote-dirs.dat 内の相対パスを無視 (絶対パスのみ受け入れる) : %s"
 
 #: src/BandwidthLimitSlider.h
 msgid "Adjust the enabled limit from 1 KiB/s to line capacity."
-msgstr ""
+msgstr "1 KiB/s から回線容量まで有効上限値を 調整します。"
 
 #: src/BandwidthLimitSlider.h src/PrefsUnifiedDlg.cpp
 #, c-format
 msgid "KiB/s (%.2f MiB/s)"
-msgstr ""
+msgstr "KiB/秒 (%.2f MiB/秒)"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Your nickname and language, how aMule starts and closes, and the programs it opens links and previews with."
-msgstr ""
+msgstr "ニックネームと言語、aMuleの起動および終了方法と、リンクの展開やプレビューを表示したりするために使用されるプログラム。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Interface"
@@ -7339,11 +7341,11 @@ msgstr "インターフェイス"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Appearance, the window title and how the transfer lists are drawn."
-msgstr ""
+msgstr "外観、ウィンドウタイトルと、転送リストの表示方法。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Line capacity, bandwidth limits, ports and the networks aMule joins."
-msgstr ""
+msgstr "回線容量、帯域幅制限、ポートと、aMuleが接続するネットワーク。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Proxy"
@@ -7351,7 +7353,7 @@ msgstr "プロクシ"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Send aMule's connections through a proxy server."
-msgstr ""
+msgstr "プロキシサーバー経由でaMule接続を送信。"
 
 #: src/PrefsUnifiedDlg.cpp src/Statistics.cpp
 msgid "Servers"
@@ -7359,7 +7361,7 @@ msgstr "サーバ数"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "How aMule keeps its eD2k server list and chooses the servers it connects to."
-msgstr ""
+msgstr "aMule が eD2k サーバー一覧をどう管理して接続対象サーバーをどう選択するか。"
 
 #: src/PrefsUnifiedDlg.cpp src/SearchListCtrl.cpp
 msgid "Directories"
@@ -7367,7 +7369,7 @@ msgstr "ディレクトリ"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Where downloads are stored and which folders you share."
-msgstr ""
+msgstr "ダウンロードファイル保存場所と共有するフォルダ。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Where the core's folders can be reached from this computer."
@@ -7375,7 +7377,7 @@ msgstr "このコンピュータからコアのフォルダへアクセスでき
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "How downloads and uploads are handled, corruption recovery and media details."
-msgstr ""
+msgstr "ダウンロード・アップロードの処理方法、破損時の復旧と、メディアの詳細。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Events"
@@ -7383,11 +7385,11 @@ msgstr "イベント"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Run your own commands when something happens in aMule."
-msgstr ""
+msgstr "aMuleで何かが起きた際に独自のコマンドを実行します。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Graph timing and colors, and what the statistics tree shows."
-msgstr ""
+msgstr "グラフのタイミング・色と、統計ツリーへ表示される内容。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Filters"
@@ -7395,7 +7397,7 @@ msgstr "フィルタ"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Keep spam and unwanted words out of your chat messages and file comments."
-msgstr ""
+msgstr "チャットメッセージ・ファイルのコメントからスパム・不要な単語を排除します。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Security"
@@ -7403,7 +7405,7 @@ msgstr "セキュリティ"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Secure identification, protocol obfuscation, IP filtering and who may browse your shared files."
-msgstr ""
+msgstr "安全な本人確認、プロトコルの難読化、IPフィルタリングと、共有ファイルの閲覧可能ユーザーの設定。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Remote Controls"
@@ -7411,7 +7413,7 @@ msgstr "リモート制御"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Let amulegui, amuleapi and other tools control aMule."
-msgstr ""
+msgstr "amulegu、amuleapiと、その他のツールでaMuleを制御しましょう。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Online Signature"
@@ -7419,7 +7421,7 @@ msgstr "オンライン署名"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Save aMule's status to a file that other programs can show."
-msgstr ""
+msgstr "aMuleの状態を他プログラムで表示可能なファイルに保存します。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "IP2Country"
@@ -7427,7 +7429,7 @@ msgstr "IP2Country"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Show each client's country, looked up in a GeoIP database."
-msgstr ""
+msgstr "GeoIPデータベースを参照し、各クライアントの国を表示します。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Advanced"
@@ -7435,7 +7437,7 @@ msgstr "詳細"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Connection rates, source lookups, buffers and queues, for fine-tuning."
-msgstr ""
+msgstr "接続レート、ソース検索、バッファとキューなど、微調整用です。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Debugging"
@@ -7457,7 +7459,7 @@ msgstr ""
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "No system tray found. Use a desktop with a system tray, or build aMule with libayatana-appindicator3."
-msgstr ""
+msgstr "システムトレイが見つかりません。システムトレイがあるデスクトップを使用するか、libayatana-appindicator3 を使ってaMuleをビルドしてください。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Not available on Wayland: the protocol does not report when a window is minimized, so this option cannot intercept the system minimize button. Workaround: launch aMule with `GDK_BACKEND=x11` to use XWayland instead."
@@ -7471,7 +7473,7 @@ msgstr "ID %d、キー %s のウィジェットへの Cfg の接続に失敗し�
 #: src/PrefsUnifiedDlg.cpp
 #, c-format
 msgid "No settings match \"%s\". Try a shorter or different word."
-msgstr ""
+msgstr "\"%s\" に合致する設定がありません。より短い単語や別な単語を試してみてください。"
 
 #: src/PrefsUnifiedDlg.cpp
 #, c-format
@@ -7484,7 +7486,7 @@ msgstr "接続するプロクシーの種類"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Set in the daemon's own configuration (amule.conf); not editable remotely."
-msgstr ""
+msgstr "デーモン自身の設定ファイルに設定されています(amule.conf); リモートからは編集できません。"
 
 #: src/PrefsUnifiedDlg.cpp
 #, c-format
@@ -7493,11 +7495,11 @@ msgstr "ID %d、キー %s の Cfg へのウィジェットからのデータ転�
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "\"Bind local address to IP\" takes an IPv4 address only, so aMule ignores this one and listens on all IPv4 addresses, without IPv6."
-msgstr ""
+msgstr "\"ローカルアドレスをIPに関連付け\" はIPv4アドレスのみを受け付けるため、aMuleは当該設定を無視してIPv6を除いた、全てのIPv4アドレスでリスニングを行います。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "IPv6 stays off while \"Bind local address to IP\" is set. To keep IPv6, use \"Bind to network interface\" instead."
-msgstr ""
+msgstr "\"ローカルアドレスをIPに関連付け\" が設定されている間IPv6は無効のままになります。IPv6を維持するには、代わりに \"ネットワークインターフェースに関連付け\"を使ってください。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "No password set."
@@ -7536,9 +7538,8 @@ msgid "- Network interface binding changed.\n"
 msgstr "- ネットワークインターフェイスのバインドが変更されました。\n"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "- Local address binding changed.\n"
-msgstr "- ネットワークインターフェイスのバインドが変更されました。\n"
+msgstr "- ローカルアドレスの関連付けが変更されました。\n"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "- TCP port changed.\n"
@@ -7553,9 +7554,8 @@ msgid "- External connect port changed.\n"
 msgstr "- 外部接続ポートが変更されました。\n"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "- Address families changed.\n"
-msgstr "- ネットワークインターフェイスのバインドが変更されました。\n"
+msgstr "- アドレス・ファミリーが変更されました。\n"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "- External connect acceptance changed.\n"
@@ -7571,7 +7571,7 @@ msgstr "- プロトコル難読化のサポートが変更されました。\n"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "- Proxy settings changed (needed for HTTP transfers).\n"
-msgstr ""
+msgstr "- プロキシ設定が変更されました (HTTPの転送に必要です）。\n"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "- amuleapi settings changed.\n"
@@ -7681,23 +7681,21 @@ msgstr "URL ハンドラーの登録を削除できませんでした。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "macOS does not let an application stop being the default handler. To stop aMule opening these, make another application the default."
-msgstr ""
+msgstr "macOSではアプリケーションをデフォルトのハンドラーから外せません。これらのファイルをaMuleが自動的に開かないようにするには、別なアプリケーションをデフォルトへ設定してください。"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "The aMule API requires external connections to be enabled."
-msgstr "ウェブサーバと aMule API を使用するには、外部接続を有効にする必要があります。"
+msgstr "aMule API を使うには外部接続を有効化する必要があります。"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid ""
 "Your server list sources are empty.\n"
 "Please add at least one URL of a valid server.met file.\n"
 "Click the \"Edit sources...\" button next to this checkbox to add one."
 msgstr ""
-"オートアップデートサーバリストが空です。\n"
-"せめて一つのURLを入力して、有効なserver.metファイルを指定してください。\n"
-"このチェックボクスの近くの\"表\"ボタンをクリックして、URLを入力してください。"
+"サーバー一覧のソースが空です。\n"
+"少なくとも 1 つは有効な server.met ファイルの URL を追加してください。\n"
+"追加するにはこのチェックボックスの横にある \"ソースを編集...\" ボタンをクリックします。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid ""
@@ -7711,6 +7709,15 @@ msgid ""
 "\n"
 "Downloads can get slower, most of all with a LowID. Turn it on?"
 msgstr ""
+"このオプションを有効化すると、aMuleはプロトコル難読化をサポートしているピアとサーバーだけに接続します。以下のものを失うことになります。\n"
+"\n"
+"- 難読化できないすべてのピア（双方向）;\n"
+"- aMuleが難読化の対応状況を把握できないソース 、他サーバー上で見つかったソースなど;\n"
+"- プロトコル難読化をサポートしていないサーバー;\n"
+"- TCP ポート・UDP ポートの両方がファイアウォールでブロックされている場合: NAT トラバーサル機能を備えたピアのみが IPv4 経由のKadを通じあなたへ接続でき、aMule側にNATトラバーサル機能がない場合にはどのピアからもアクセスできません;\n"
+"- プロトコル難読化できないピアとサーバーとのNAT トラバーサル。\n"
+"\n"
+"ダウンロード速度が低下する可能性があり、LowIDを使っている場合は特に顕著です。有効化しますか？"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Accept only obfuscated connections?"
@@ -7753,7 +7760,7 @@ msgstr "その中のすべてのアイテムを含めて、%u 個以上のフォ
 #, c-format
 msgid "Would also exclude %u folder, with everything in it"
 msgid_plural "Would also exclude %u folders, with everything in them"
-msgstr[0] ""
+msgstr[0] "%u フォルダとその配下の全ファイルも除外します"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Browse for videoplayer"
@@ -7850,23 +7857,20 @@ msgid "Server connection refresh interval: Disabled"
 msgstr "サーバ接続リフレッシュ遅延時間： 無効"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Bandwidth calculator"
-msgstr "帯域幅制限"
+msgstr "帯域幅計算ツール"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Enter limits in Mbit/s. Zero means unlimited."
-msgstr ""
+msgstr "制限値は Mbit/ 秒単位で入力してください。０の場合は無制限になります。"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Download (Mbit/s)"
-msgstr "ダウンロード数（%i）"
+msgstr "ダウンロード (Mbit/秒)"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Upload (Mbit/s)"
-msgstr "アップロード制限"
+msgstr "アップロード (Mbit/秒)"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "disabled"
@@ -7899,6 +7903,9 @@ msgid ""
 "Chat and observed download completions support GUI commands with a remote core.\n"
 "Already completed downloads do not run commands at first sync or reconnect."
 msgstr ""
+"コアコマンドはデーモンの amule.conf で設定する必要があります。\n"
+"チャットおよびダウンロード完了の通知機能ではリモートコアを使用したGUIコマンドをサポートしています。\n"
+"すでに完了しているダウンロードについては初回同期時や再接続時にはコマンドが実行されません。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "The following variables will be replaced:"
@@ -7944,11 +7951,11 @@ msgstr "共有フォルダ"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Both the remote and local prefix must be filled in."
-msgstr ""
+msgstr "リモートおよびローカルプレフィックスの両方へ値を入力する必要があります。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "This remote prefix is already mapped."
-msgstr ""
+msgstr "このリモートプレフィックスは既にマップされています。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Choose the local folder"
@@ -7956,29 +7963,27 @@ msgstr "ローカルフォルダを選択"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Please enter an absolute path. A relative path would be resolved against the daemon's working directory, so it is not accepted."
-msgstr ""
+msgstr "絶対パスを入力してください。相対パスはデーモンの作業ディレクトリ基準で解決されるため、受け付けられません。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Allowed folders for remote clients"
-msgstr ""
+msgstr "リモートクライアントがアクセスできるフォルダ"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Choose a folder remote clients may use"
-msgstr "受信ファイルのフォルダを選択する"
+msgstr "リモートクライアントが使えるフォルダを選択"
 
 #: src/SearchDlg.cpp
-#, fuzzy
 msgid "Clear Search History"
-msgstr "設定を記憶する"
+msgstr "検索履歴をクリア"
 
 #: src/SearchDlg.cpp
 msgid "Clear the saved search history? This cannot be undone."
-msgstr ""
+msgstr "保存された検索履歴を削除しますか？この操作は元に戻せません。"
 
 #: src/SearchDlg.cpp
 msgid "Load into search form"
-msgstr ""
+msgstr "検索フォームに読み込む"
 
 #: src/SearchDlg.cpp
 msgid "Repeat search"
@@ -8004,15 +8009,19 @@ msgid ""
 "\n"
 "Start the new search anyway?"
 msgstr ""
+"現在もeD2k検索を実行中です。新たな検索を開始すると、現在の検索が停止します。eD2kプロトコルでは一度に１つの検索しか実行できないためです。\n"
+"\n"
+"既存の検出された検索結果は保持されます; 新たな検索結果の受信のみ停止します。\n"
+"\n"
+"それでも新たな検索を開始しますか？"
 
 #: src/SearchDlg.cpp
-#, fuzzy
 msgid "Search in progress"
-msgstr "途中です"
+msgstr "検索中です"
 
 #: src/SearchDlg.cpp
 msgid "Enter whole, non-negative sizes and availability within the supported range."
-msgstr ""
+msgstr "対応範囲内で、整数かつ負の値でないサイズ・稼働状況を入力してください。"
 
 #: src/SearchDlg.cpp
 msgid "Min size must be smaller than max size. Max size ignored."
@@ -8024,56 +8033,54 @@ msgstr "メイン"
 
 #: src/SearchMetadataPanel.cpp
 msgid "minutes"
-msgstr ""
+msgstr "分"
 
 #: src/SearchMetadataPanel.cpp
 msgid "Duration unit"
-msgstr ""
+msgstr "時間単位"
 
 #: src/SearchMetadataPanel.cpp
 msgid "Minimum duration"
-msgstr ""
+msgstr "最短期間"
 
 #: src/SearchMetadataPanel.cpp
 msgid "Minimum bitrate (kbps)"
-msgstr ""
+msgstr "最小ビットレート (kbps)"
 
 #: src/SearchMetadataPanel.cpp
 msgid "Kad applies these filters; eD2k servers may ignore them"
-msgstr ""
+msgstr "これらのフィルタをKadが適用します; eD2kサーバーはこれらのフィルタを無視する場合があります"
 
 #: src/SearchMetadataPanel.cpp
 msgid "The connected daemon does not support media filters. Update the daemon to use these fields."
-msgstr ""
+msgstr "接続されたデーモンがメディアフィルターに対応していません。これらの項目を使用できるようデーモンを更新してください。"
 
 #: src/SearchList.cpp
 #, c-format
 msgid "Only saving the %u most recent of %u open searches to %s."
-msgstr ""
+msgstr "展開中の検索 %2$u 件のうち最新のものだけ %1$u 件を %3$s へ保存します。"
 
 #: src/SearchList.cpp
 #, c-format
 msgid "Only saving the first %u of %u results for search \"%s\"."
-msgstr ""
+msgstr "\"%3$s\" の %2$u 件の検索結果のうち最初の %1$u 件のみ保存します。"
 
 #: src/SearchList.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "IO error while saving %s: %s"
-msgstr "%s ファイルの読み取り中にIOエラーが発生しました：%s"
+msgstr "%s の保存中に IOエラーが発生しました: %s"
 
 #: src/SearchList.cpp
-#, fuzzy
 msgid "WARNING: Stored search list corrupted, contains invalid header."
-msgstr "警告：Knownfileリストは破損され、不正なヘッダーが含まれています。"
+msgstr "警告: 保存済の検索一覧が破損しており、無効なヘッダーが含まれています。"
 
 #: src/SearchList.cpp
 msgid "Invalid entry in stored search list, file may be corrupt"
-msgstr ""
+msgstr "保存済みの検索一覧に無効なエントリがあり、ファイル破損の可能性があります"
 
 #: src/SearchList.cpp
-#, fuzzy
 msgid "All search can't be done if neither eD2k nor Kad is available"
-msgstr "Kadが走っていない中にはKadの検索はできません"
+msgstr "eD2kもKadも利用できない場合には検索は一切行えません"
 
 #: src/SearchList.cpp
 msgid "eD2k search can't be done if eD2k is not connected"
@@ -8081,7 +8088,7 @@ msgstr "eD2k が接続されていない場合、eD2k 検索は実行できま�
 
 #: src/SearchList.cpp
 msgid "All search: no usable Kad keyword; continuing with eD2k."
-msgstr ""
+msgstr "全検索：Kadキーワードでは有用な結果がありませんでした; eD2kで検索を継続中です。"
 
 #: src/SearchList.cpp
 msgid "No keyword for Kad search - aborting"
@@ -8093,11 +8100,11 @@ msgstr "Kadを検索する間に不明なエラーが発生しました： "
 
 #: src/SearchList.cpp
 msgid "All search: Kad component could not start: "
-msgstr ""
+msgstr "全検索：Kadコンポーネントが起動できませんでした: "
 
 #: src/SearchList.cpp
 msgid "Search timed out: the server did not answer."
-msgstr ""
+msgstr "検索がタイムアウトしました: サーバーから応答がありませんでした。"
 
 #: src/SearchList.cpp
 msgid "Kad search: requested wider results from one more peer."
@@ -8113,12 +8120,11 @@ msgstr "ファイルID"
 
 #: src/SearchListCtrl.cpp
 msgid "Expand all"
-msgstr ""
+msgstr "すべてを展開"
 
 #: src/SearchListCtrl.cpp
-#, fuzzy
 msgid "Collapse all"
-msgstr "全てのタブを閉める"
+msgstr "すべてを収束"
 
 #: src/SearchListCtrl.cpp
 msgid "Search related files (eD2k, local server)"
@@ -8145,66 +8151,59 @@ msgid "New"
 msgstr "新規"
 
 #: src/SearchModeIcons.h
-#, fuzzy
 msgid "eD2k: Current server"
-msgstr "eD2kサーバリスト（server.met）"
+msgstr "eD2k: 現在のサーバー"
 
 #: src/SearchModeIcons.h
-#, fuzzy
 msgid "eD2k: All servers"
-msgstr "全てのサーバを削除する"
+msgstr "eD2k: すべてのサーバー"
 
 #: src/SearchModeIcons.h
-#, fuzzy
 msgid "All networks"
-msgstr "ネットワークなし"
+msgstr "すべてのネットワーク"
 
 #: src/SearchModeIcons.h
-#, fuzzy
 msgid "Search the connected eD2k server."
-msgstr "現在接続しているサーバ。"
+msgstr "接続中の eD2k サーバーを検索します。"
 
 #: src/SearchModeIcons.h
 msgid "Search the connected eD2k server and other servers in the server list."
-msgstr ""
+msgstr "接続中のeD2kサーバー・サーバー一覧中の他サーバーを検索します。"
 
 #: src/SearchModeIcons.h
-#, fuzzy
 msgid "Search the Kad network."
-msgstr "ネットワークへ接続します。"
+msgstr "Kadネットワークを検索します。"
 
 #: src/SearchModeIcons.h
 msgid "Search eD2k servers and Kad, using whichever networks are available."
-msgstr ""
+msgstr "eD2kサーバー・Kadを、利用可能なネットワークを問わずに検索します。"
 
 #: src/SearchPacket.cpp
 #, c-format
 msgid "Error %u: %s\n"
-msgstr ""
+msgstr "エラー %u: %s\n"
 
 #: src/SearchProgressReport.cpp
-#, fuzzy
 msgid "running"
-msgstr "走っています"
+msgstr "実行中"
 
 #: src/SearchProgressReport.cpp
-#, fuzzy
 msgid "finished"
-msgstr "フィンランド語"
+msgstr "完了"
 
 #: src/SearchProgressReport.cpp
 msgid "idle"
-msgstr ""
+msgstr "待機"
 
 #: src/SearchProgressReport.cpp
 #, c-format
 msgid "Search %u: %s, %u %% (%u results)\n"
-msgstr ""
+msgstr "検索 %u: %s、 %u %% (検索結果 %u 件)\n"
 
 #: src/SearchProgressReport.cpp
 #, c-format
 msgid "Search %u \"%s\": %s, %u %% (%u results)\n"
-msgstr ""
+msgstr "%u \"%s\"を検索: %s、 %u %% (検索結果 %u件)\n"
 
 #: src/SearchProgressReport.cpp src/TextClient.cpp
 msgid "Search expired or unknown ID. Start a new search.\n"
@@ -8221,7 +8220,7 @@ msgstr "検索の進行状況を取得できません"
 
 #: src/SearchProgressReport.cpp
 msgid "No search to report on.\n"
-msgstr ""
+msgstr "報告すべき検索結果がありません。\n"
 
 #: src/SearchSourceFormat.h
 #, c-format
@@ -8240,7 +8239,7 @@ msgstr "Kad ソース: %u"
 
 #: src/SearchSourceFormat.h
 msgid "Network counts may overlap; they are not added together."
-msgstr ""
+msgstr "ネットワーク数は重複する事があります; それらが合算されるわけではありません。"
 
 #: src/SearchSourceFormat.h
 msgid "Network breakdown unavailable."
@@ -8252,9 +8251,9 @@ msgid "Complete sources: %u"
 msgstr "完了したソース: %u"
 
 #: src/SearchSourceFormat.h
-#, fuzzy, c-format
+#, c-format
 msgid "Direct client endpoints: %u"
-msgstr "新しいclientidは%uです"
+msgstr "クライアントのエンドポイントへ直接アクセス: %u"
 
 #: src/ServerConnect.cpp
 msgid "Failed to connect to all obfuscated static servers listed. Making another pass without obfuscation."
@@ -8265,14 +8264,12 @@ msgid "Failed to connect to all obfuscated servers listed. Making another pass w
 msgstr "難読化されたすべてのサーバへの接続に失敗しました。難読化せずにもう一度試みます。"
 
 #: src/ServerConnect.cpp
-#, fuzzy
 msgid "Failed to connect to all static servers listed."
-msgstr "リストされたすべてのサーバへの接続に失敗しました。もう一度試行します。"
+msgstr "一覧化済みのすべての静的サーバーへの接続に失敗しました。"
 
 #: src/ServerConnect.cpp
-#, fuzzy
 msgid "Failed to connect to all servers listed."
-msgstr "リストされたすべてのサーバへの接続に失敗しました。もう一度試行します。"
+msgstr "一覧にあるすべてのサーバーへの接続に失敗しました。"
 
 #: src/ServerConnect.cpp
 #, c-format
@@ -8289,9 +8286,9 @@ msgid "No valid servers to which to connect found in server list"
 msgstr "サーバリスト内に接続可能な有効なサーバが見つかりません"
 
 #: src/ServerConnect.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Connected to %s (%s:%i), sending login request"
-msgstr "%s（%s：%i）に接続しています"
+msgstr "%s に接続しました (%s:%i)、ログイン要求を送信中"
 
 #: src/ServerConnect.cpp
 #, c-format
@@ -8332,9 +8329,9 @@ msgid "ERROR: Socket invalid at timeout check"
 msgstr "エラー：タイムアウトチェック時にソケットが無効です"
 
 #: src/ServerConnect.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Connection attempt to %s (%s:%i) timed out; retrying without obfuscation."
-msgstr "%s（%s：%i）の接続の試しがタイムアウトました。"
+msgstr "%s (%s:%i) への接続試行がタイムアウト; 難読化を行わずに再試行します。"
 
 #: src/ServerConnect.cpp
 #, c-format
@@ -8418,17 +8415,17 @@ msgid "Failed to save server.met!"
 msgstr "server.metを保存するのに失敗しました！"
 
 #: src/ServerList.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "IO failure while writing 'server.met': %s"
-msgstr "known.metファイル%sを読む時にIOエラーが発生しました"
+msgstr "'server.met' の書込中に IO エラーが発生しました: %s"
 
 #: src/ServerList.cpp
 msgid "A server list download is already in progress."
-msgstr ""
+msgstr "サーバー一覧のダウンロードが既に進行中です。"
 
 #: src/ServerList.cpp
 msgid "No server list sources configured"
-msgstr ""
+msgstr "サーバー一覧のソースが未設定です"
 
 #: src/ServerList.cpp
 #, c-format
@@ -8461,23 +8458,20 @@ msgid "Users"
 msgstr "ユーザ"
 
 #: src/ServerListCtrl.cpp
-#, fuzzy
 msgid "Max Users"
-msgstr "ユーザ"
+msgstr "最大ユーザー数"
 
 #: src/ServerListCtrl.cpp
 msgid "Static"
 msgstr "スタティック"
 
 #: src/ServerListCtrl.cpp
-#, fuzzy
 msgid "Soft Files"
-msgstr "ファイル"
+msgstr "ソフトファイル"
 
 #: src/ServerListCtrl.cpp
-#, fuzzy
 msgid "Hard Files"
-msgstr "共有ファイル"
+msgstr "ハードファイル"
 
 #: src/ServerListCtrl.cpp
 msgid "TCP Flags"
@@ -8501,9 +8495,8 @@ msgid "Are you sure you want to delete the static server %s"
 msgstr "スタティック・サーバー %s を削除してもよろしいですか"
 
 #: src/ServerListCtrl.cpp
-#, fuzzy
 msgid "ms"
-msgstr "分"
+msgstr "ミリ秒"
 
 #: src/ServerListCtrl.cpp
 #, c-format
@@ -8652,11 +8645,11 @@ msgstr "aMuleGUIログ"
 
 #: src/ServerWnd.cpp
 msgid "Download and merge every saved source"
-msgstr ""
+msgstr "保存済みの全ソースをダウンロードかつ統合する"
 
 #: src/ServerWnd.cpp
 msgid "Download this server.met URL once without saving it."
-msgstr ""
+msgstr "この server.met の URL を一度保存せずにダウンロードしてください。"
 
 #: src/ServerWnd.cpp
 msgid "Server not added: No IP or hostname specified."
@@ -8683,14 +8676,12 @@ msgid "Connected since:"
 msgstr "接続開始日時："
 
 #: src/ServerWnd.cpp
-#, fuzzy
 msgid "IPv6 address:"
-msgstr "IPアドレス："
+msgstr "IPv6 アドレス:"
 
 #: src/ServerWnd.cpp
-#, fuzzy
 msgid "IPv6 status:"
-msgstr "ステータス："
+msgstr "IPv6 ステータス:"
 
 #: src/ServerWnd.cpp
 msgid "Kademlia Status:"
@@ -8762,7 +8753,7 @@ msgstr "共に歩んだ仲間たち:"
 #: src/ServerWnd.cpp
 #, c-format
 msgid "%u of %u"
-msgstr ""
+msgstr "%u の %u"
 
 #: src/ServerWnd.cpp
 msgid "IP address:"
@@ -8799,21 +8790,21 @@ msgstr "動作していません"
 #: src/SharedDirWatcher.cpp
 #, c-format
 msgid "Shared-dir watcher: backend overflow/error (%s); falling back to full reload"
-msgstr ""
+msgstr "共有ディレクトリウォッチャー: バックエンドのオーバーフロー／エラー (%s): フルリロードへ切替"
 
 #: src/SharedDirWatcher.cpp
 #, c-format
 msgid "Shared-dir watcher: %u new subdirectory found since last run, rescanning shares"
 msgid_plural "Shared-dir watcher: %u new subdirectories found since last run, rescanning shares"
-msgstr[0] ""
+msgstr[0] "共有ディレクトリウォッチャー：前回実行以降 %u 個の新たなサブディレクトリを検出、共有フォルダを再スキャン中です"
 
 #: src/SharedDirWatcher.cpp
 msgid "Shared-dir watcher: a shared volume was unmounted, rescanning shares"
-msgstr ""
+msgstr "共有ディレクトリウォッチャー: 共有ボリュームがアンマウントされたため、共有フォルダを再スキャン中です"
 
 #: src/SharedDirWatcher.cpp
 msgid "Shared-dir watcher: events dropped by backend, forcing a full shared-files reload to resync"
-msgstr ""
+msgstr "共有ディレクトリウォッチャー: バックエンドによりイベントが破棄され、再同期のために共有ファイルの完全な再読込が強制されます"
 
 #: src/SharedFileList.cpp
 #, c-format
@@ -8843,23 +8834,23 @@ msgid "Shared directory not found, skipping: %s"
 msgstr "共有ディレクトリが見つからないためスキップします：%s"
 
 #: src/SharedFileList.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Shared directory not readable, skipping: %s"
-msgstr "サーバは見付かりませんでした： %s"
+msgstr "共有ディレクトリが読み取れないため、スキップします: %s"
 
 #: src/SharedFileList.cpp
 msgid "Media metadata extraction is disabled in preferences, so there is nothing to re-extract."
-msgstr ""
+msgstr "環境設定でメディアのメタデータ抽出が無効になっているため、再抽出対象はありません。"
 
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Re-extracting media metadata for %u shared file"
 msgid_plural "Re-extracting media metadata for %u shared files"
-msgstr[0] ""
+msgstr[0] "%u の共有ファイルのメディアメタデータを再抽出"
 
 #: src/SharedFileList.cpp
 msgid "The selected file has changed or is not a complete file."
-msgstr ""
+msgstr "選択したファイルが変更されているか不完全なファイルです。"
 
 #: src/SharedFileList.cpp
 #, c-format
@@ -8869,7 +8860,7 @@ msgstr "ディスクから '%s' を削除できませんでした。"
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Deleted '%s' from disk."
-msgstr ""
+msgstr "ディスクから'%s'を削除しました。"
 
 #: src/SharedFileList.cpp
 #, c-format
@@ -8877,9 +8868,9 @@ msgid "Now sharing file: %s"
 msgstr "ファイルを現在共有しています: %s"
 
 #: src/SharedFileList.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Stopped sharing removed file: %s"
-msgstr "server.metファイルをロード中です：%s"
+msgstr "削除されたファイルの共有を停止しました: %s"
 
 #: src/SharedFileList.cpp
 #, c-format
@@ -8891,7 +8882,7 @@ msgstr[0] "削除されたディレクトリ: %2$s 配下の %1$u ファイル�
 #, c-format
 msgid "Now sharing %u file found in a new shared directory"
 msgid_plural "Now sharing %u files found in new shared directories"
-msgstr[0] ""
+msgstr[0] "新たな共有ディレクトリで検出した %u ファイルを現在共有中です"
 
 #: src/SharedFileList.cpp
 #, c-format
@@ -8902,26 +8893,25 @@ msgstr[0] "新しい %u 個の共有ファイルが見つかりました"
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Your %zu shared files need %u Kad source publish slots, but /eMule/KadMaxSourcePublishes in amule.conf allows %u. Some files will be republished late."
-msgstr ""
+msgstr "%zu 個の共有ファイルには %u 個のKadソース公開スロットが必要ですが、amule.confの/eMule/KadMaxSourcePublishesでは %u 個しか許可されていません。一部ファイルの公開は遅れることになります。"
 
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Your %zu Kad keywords need %u keyword publish slots, but /eMule/KadMaxKeywordPublishes in amule.conf allows %u. Some keywords will be republished late."
-msgstr ""
+msgstr "%zu 個のKadキーワードには %u 個のキーワード公開スロットが必要ですが、amule.confの/eMule/KadMaxKeywordPublishesでは %u 個までしか許可されていません。一部キーワードは公開が遅れることになります。"
 
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Refused to rename '%s' to '%s': the new name must be a plain file name, not a path."
-msgstr ""
+msgstr "'%s' から '%s' への名称変更が拒否されました: 新たな名前はパスではなく単純なファイル名である必要があります。"
 
 #: src/SharedFilePeersListCtrl.cpp src/SourceListCtrl.cpp
-#, fuzzy
 msgid "User Name"
 msgstr "ユーザ名"
 
 #: src/SharedFilePeersListCtrl.cpp
 msgid "Parts on Peer"
-msgstr ""
+msgstr "ピア上のパーツ"
 
 #: src/SharedFilePeersListCtrl.cpp
 msgid "Upload Status"
@@ -8940,9 +8930,8 @@ msgid "Shares File List"
 msgstr "共有ファイル・リスト"
 
 #: src/SharedFilesCtrl.cpp
-#, fuzzy
 msgid "Source Availability"
-msgstr "入手可能範囲"
+msgstr "ソースの稼働状況"
 
 #: src/SharedFilesCtrl.cpp
 msgid "Directory Path"
@@ -8958,7 +8947,7 @@ msgstr "改名する"
 
 #: src/SharedFilesCtrl.cpp
 msgid "Re-extract &media metadata"
-msgstr ""
+msgstr "&media のメタデータを再抽出"
 
 #: src/SharedFilesCtrl.cpp
 msgid "Add files in collection to transfer list"
@@ -8994,7 +8983,7 @@ msgstr "eD2k リンクをクリップボードにコピー（AICH 情報 + ソ�
 
 #: src/SharedFilesCtrl.cpp
 msgid "Export selected files to an emulecollection"
-msgstr ""
+msgstr "選択したファイルをemulecollectionへエクスポート"
 
 #: src/SharedFilesCtrl.cpp
 #, c-format
@@ -9005,61 +8994,60 @@ msgstr "部分ファイルでのローカルデータの検証は現在サポー
 #, c-format
 msgid "Media metadata: skipping %u incomplete download"
 msgid_plural "Media metadata: skipping %u incomplete downloads"
-msgstr[0] ""
+msgstr[0] "メディアメタデータ: ダウンロードが不完全な %u をスキップ"
 
 #: src/SharedFilesCtrl.cpp
 #, c-format
 msgid "Media metadata: skipping %u file that is not audio or video"
 msgid_plural "Media metadata: skipping %u files that are not audio or video"
-msgstr[0] ""
+msgstr[0] "メディアメタデータ: 音声や動画ではない %u ファイルをスキップ"
 
 #: src/SharedFilesCtrl.cpp
 #, c-format
 msgid "Re-extract media metadata for %u file?"
 msgid_plural "Re-extract media metadata for %u files?"
-msgstr[0] ""
+msgstr[0] "%u ファイルのメディアメタデータを再抽出しますか？"
 
 #: src/SharedFilesCtrl.cpp
 #, c-format
 msgid "%u incomplete download will be skipped."
 msgid_plural "%u incomplete downloads will be skipped."
-msgstr[0] ""
+msgstr[0] "%u ダウンロード未完了のファイルはスキップされます。"
 
 #: src/SharedFilesCtrl.cpp
 #, c-format
 msgid "%u file is not audio or video and will be skipped."
 msgid_plural "%u files are not audio or video and will be skipped."
-msgstr[0] ""
+msgstr[0] "%u ファイルは音声や動画ではないためスキップされます。"
 
 #: src/SharedFilesCtrl.cpp
 msgid "This runs in the background. Progress is reported in the log."
-msgstr ""
+msgstr "これはバックグラウンドで実行されます。進行状況はログに記録されます。"
 
 #: src/SharedFilesCtrl.cpp
 msgid "Re-extract media metadata"
-msgstr ""
+msgstr "メディアメタデータを再抽出"
 
 #: src/SharedFilesCtrl.cpp
 msgid "You need a HighID to create a valid sourcelink"
 msgstr "有効なソースリンクを作るにはHighIDが必要です"
 
 #: src/SharedFilesCtrl.cpp
-#, fuzzy
 msgid "Export to emulecollection"
-msgstr "完了中にエラー"
+msgstr "emulecollection へエクスポート"
 
 #: src/SharedFilesCtrl.cpp
 msgid "No files are selected to export."
-msgstr ""
+msgstr "エクスポートするファイルが未選択です。"
 
 #: src/SharedFilesCtrl.cpp
 msgid "eMule collections (*.emulecollection)"
-msgstr ""
+msgstr "eMule コレクション (*.emulecollection)"
 
 #: src/SharedFilesCtrl.cpp
 #, c-format
 msgid "'%s' already exists. Overwrite it?"
-msgstr ""
+msgstr "'%s' は既に存在します。上書きしますか？"
 
 #: src/SharedFilesCtrl.cpp
 #, c-format
@@ -9099,9 +9087,8 @@ msgid "Reloading shared files: %u files scanned"
 msgstr "共有ファイルを再ロード中：%u 個のファイルをスキャンしました"
 
 #: src/SourceListCtrl.cpp
-#, fuzzy
 msgid "Part Status"
-msgstr "ステータス"
+msgstr "パーツの状態"
 
 #: src/SourceListCtrl.cpp
 msgid "Remote File Name"
@@ -9112,9 +9099,8 @@ msgid "A4AF"
 msgstr "A4AF"
 
 #: src/SplashScreen.cpp
-#, fuzzy
 msgid "Closing aMule"
-msgstr "aMuleを表示する"
+msgstr "aMuleを終了する"
 
 #: src/Statistics.cpp
 #, c-format
@@ -9152,14 +9138,19 @@ msgid "Crypt overhead (UDP): %s"
 msgstr "暗号化オーバーヘッド (UDP): %s"
 
 #: src/Statistics.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "LowID to LowID Data (Session): %s"
-msgstr "ダウンロードされたデータ（セッション合計）： %s"
+msgstr "LowID から LowID へのデータ (セッション): %s"
 
 #: src/Statistics.cpp
 #, fuzzy, c-format
+msgid "NAT Traversal Data (Session): %s"
+msgstr "IPv6 データ (セッション): %s"
+
+#: src/Statistics.cpp
+#, c-format
 msgid "IPv6 Data (Session): %s"
-msgstr "アップロードされたデータ（セッション合計）： %s"
+msgstr "IPv6 データ (セッション): %s"
 
 #: src/Statistics.cpp
 #, c-format
@@ -9279,7 +9270,7 @@ msgstr "接続禁止：%s"
 #: src/Statistics.cpp
 #, c-format
 msgid "Kad banned addresses: %s"
-msgstr ""
+msgstr "Kadのブロック済みアドレス: %s"
 
 #: src/Statistics.cpp
 #, c-format
@@ -9348,7 +9339,7 @@ msgstr "平均ファイルサイズ：%s"
 
 #: src/Statistics.cpp
 msgid "Diagnostics"
-msgstr ""
+msgstr "診断"
 
 #: src/Statistics.cpp
 msgid "Operating System"
@@ -9378,7 +9369,7 @@ msgstr "<str>を実行してから終了する。"
 
 #: src/TextClient.cpp
 msgid "Separate list fields with spaces, as before, instead of tabs."
-msgstr ""
+msgstr "これまで通り、リストの項目をタブではなく、スペースで区切ってください。"
 
 #: src/TextClient.cpp
 msgid "Invalid IP format. Use xxx.xxx.xxx.xxx:xxxx\n"
@@ -9410,7 +9401,7 @@ msgstr "正当なハッシュではありません（長さは丁度32半角文�
 
 #: src/TextClient.cpp
 msgid "The connected daemon does not support All searches.\n"
-msgstr ""
+msgstr "接続中のデーモンは全検索をサポートしていません。\n"
 
 #. TRANSLATORS:
 #. 'help search' is a command to the program, do not translate it.
@@ -9434,7 +9425,7 @@ msgstr ""
 
 #: src/TextClient.cpp
 msgid "The connected daemon does not support media search filters.\n"
-msgstr ""
+msgstr "接続中のデーモンはメディア検索フィルターをサポートしていません。\n"
 
 #. TRANSLATORS:
 #. 'help search' is a command to the program, do not translate it.
@@ -9448,11 +9439,11 @@ msgstr ""
 
 #: src/TextClient.cpp
 msgid "The connected daemon does not support search management.\n"
-msgstr ""
+msgstr "接続中のデーモンは検索管理をサポートしていません。\n"
 
 #: src/TextClient.cpp
 msgid "A search ID from 'search list' is required.\n"
-msgstr ""
+msgstr "'検索一覧' からの検索IDが必要です。\n"
 
 #: src/TextClient.cpp
 #, c-format
@@ -9498,7 +9489,7 @@ msgstr "現在のIPフィルタ段階は%dです。\n"
 #: src/TextClient.cpp
 #, c-format
 msgid "Bandwidth limits: Up: %u KiB/s, Down: %u KiB/s.\n"
-msgstr ""
+msgstr "帯域制限: 上り: %u KiB/s、 下り: %u KiB/s.\n"
 
 #: src/TextClient.cpp
 #, c-format

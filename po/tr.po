@@ -7341,6 +7341,10 @@ msgstr "NAT geçişi (QUIC)"
 msgid "Skips unknown source exchange tags"
 msgstr ""
 
+#: src/PeerCapabilities.h
+msgid "Kad callback obfuscation"
+msgstr ""
+
 #: src/Preferences.cpp
 msgid "Media metadata: FFProbePath is obsolete; aMule now uses its bundled media parser. Removing the old setting."
 msgstr ""
@@ -9255,6 +9259,11 @@ msgstr "Şifreleme ek yükü (UDP): %s"
 #, fuzzy, c-format
 msgid "LowID to LowID Data (Session): %s"
 msgstr "Aktarılan Veri (Oturum (Toplam)): %s"
+
+#: src/Statistics.cpp
+#, fuzzy, c-format
+msgid "NAT Traversal Data (Session): %s"
+msgstr "NAT geçişi (uTP)"
 
 #: src/Statistics.cpp
 #, fuzzy, c-format
@@ -11210,10 +11219,6 @@ msgstr ""
 #, fuzzy, c-format
 #~ msgid "Buddies Connected: %llu"
 #~ msgstr " şuna bağlandı: "
-
-#, fuzzy
-#~ msgid "NAT Traversal (Session)"
-#~ msgstr "NAT geçişi (uTP)"
 
 #, fuzzy
 #~ msgid "Keyword publish"
