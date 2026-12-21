@@ -120,9 +120,9 @@ NatRendezvous::UserHash OwnUserHash()
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 bool CClientUDPSocket::NatTObfuscationAvailable(PeerAddressing::PeerIp ip)
 {
-	// Delegates to the CNetworkAddress overload: narrowing a native IPv6 to zero would make
-	// ClientKeyIP(0) fall back to our own verified public IPv4 and report obfuscation available,
-	// so the family must be decided by the address itself. For an IPv4 the result is identical.
+	// Either family, decided by the address itself: an IPv4 needs a key IP (ClientKeyIP()), a native
+	// IPv6 needs one we can pin. Narrowing a native IPv6 to zero would make ClientKeyIP(0) fall back
+	// to our own verified public IPv4 and report obfuscation available.
 	return NatTObfuscationAvailable(ip.ToNetworkAddress());
 }
 
@@ -168,7 +168,7 @@ void CClientUDPSocket::ExpectNatTPeer(
 	const CNetworkAddress &address, uint16_t udpPort, const std::array<uint8_t, 16> *vouchedHash)
 {
 	const CNetworkAddress peer = address.Unmapped();
-	// The uTP, punch and key-IP registries are IPv4-only; only the QUIC one takes a native IPv6.
+	// The punch and key-IP registries are IPv4-only; the uTP and QUIC ones take a native IPv6.
 	const bool isIPv4 = !peer.IsIPv6();
 	const uint32_t ip = peer.ToIPv4NetworkOrderOrZero();
 	std::optional<NatKeyFrame::Hash> hash;
@@ -177,9 +177,7 @@ void CClientUDPSocket::ExpectNatTPeer(
 	}
 	const std::uint64_t now = ::GetTickCount64();
 #ifdef AMULE_UTP_TRANSPORT
-	if (isIPv4) {
-		m_utpExpectedPeers.Expect(ip, udpPort, now, hash);
-	}
+	m_utpExpectedPeers.Expect(PeerAddressing::PeerIp(peer), udpPort, now, hash);
 #endif
 #ifdef AMULE_QUIC_TRANSPORT
 	if (m_keyFrames.ExpectPeer(peer, udpPort, now, hash)) {
@@ -214,11 +212,15 @@ bool CClientUDPSocket::IsExpectedNatTPeer(const CNetworkAddress &address, uint16
 	if (!peer.IsIPv6()) {
 		return IsExpectedNatTPeer(peer.ToIPv4NetworkOrderOrZero(), port);
 	}
-#ifdef AMULE_QUIC_TRANSPORT
-	return m_keyFrames.IsExpectedPeer(peer, port, ::GetTickCount64());
-#else
-	return false;
+	const std::uint64_t now = ::GetTickCount64();
+	bool expected = false;
+#ifdef AMULE_UTP_TRANSPORT
+	expected = m_utpExpectedPeers.IsExpectedAllowingMovedPort(PeerAddressing::PeerIp(peer), port, now);
 #endif
+#ifdef AMULE_QUIC_TRANSPORT
+	expected = expected || m_keyFrames.IsExpectedPeer(peer, port, now);
+#endif
+	return expected;
 }
 
 bool CClientUDPSocket::AdmitsNatTDial(const CNetworkAddress &address, uint16_t port)
@@ -227,8 +229,13 @@ bool CClientUDPSocket::AdmitsNatTDial(const CNetworkAddress &address, uint16_t p
 	const uint64_t now = ::GetTickCount64();
 	PeerAddressing::NatTDialAdmission facts;
 	if (peer.IsIPv6()) {
+#ifdef AMULE_UTP_TRANSPORT
+		facts.transportExpectsPeer = m_utpExpectedPeers.IsExpectedAllowingMovedPort(
+			PeerAddressing::PeerIp(peer), port, now);
+#endif
 #ifdef AMULE_QUIC_TRANSPORT
-		facts.quicExpectsPeer = m_keyFrames.IsExpectedPeer(peer, port, now);
+		facts.transportExpectsPeer =
+			facts.transportExpectsPeer || m_keyFrames.IsExpectedPeer(peer, port, now);
 #endif
 	} else {
 		facts.ipv4Rendezvous = m_natTDialPeers.Admits(peer, now);
@@ -868,19 +875,14 @@ void CClientUDPSocket::SendUtpDatagram(const uint8_t *payload,
 	//
 	// Not counted as overhead: the client socket counts the stream bytes, as for TCP.
 	//
-	// The libutp boundary carries IPv4 only and the adapter refuses a native IPv6 at its
-	// dial seam. Guard here as well: narrowing a native IPv6 gives zero, which
-	// CMuleUDPSocket::QueuePacket() drops as a zero destination, yet HoldPunches would
-	// still run for (0, port). Return before both. An IPv4-mapped IPv6 is an IPv4 peer
-	// that narrows to its address, so it passes, and an IPv4 zero is unchanged.
-	if (!peer.Unmapped().IsIPv4()) {
-		return;
-	}
-	const PeerAddressing::PeerIp ip(peer);
-	QueueUtpDatagram<CPacket>(*this, payload, length, ip, port, encrypt, userHash);
+	// Both families go out whole, through the transport send the QUIC frames use.
+	QueueUtpDatagram<CPacket>(*this, payload, length, peer, port, encrypt, userHash);
 #ifdef ENABLE_NAT_TRAVERSAL
-	// Each datagram holds the punch steps there, a SYN retransmit 3 s on as well.
-	HoldPunches(ip, port, ::GetTickCount64(), false);
+	// Each datagram holds the punch steps there, a SYN retransmit 3 s on as well. The punch
+	// schedule is an IPv4 rendezvous record, so a native IPv6 peer has none to hold, as for QUIC.
+	if (!peer.Unmapped().IsIPv6()) {
+		HoldPunches(PeerAddressing::PeerIp(peer), port, ::GetTickCount64(), false);
+	}
 #endif
 }
 
@@ -914,8 +916,8 @@ void CClientUDPSocket::HandleUtpKeyFrame(
 		m_utpExpectedPeers, m_utpHeldKeys, ip, port, *announced, ::GetTickCount64());
 	if (key && NatTObfuscationAvailable(ip) && m_utp.ApplyAnnouncedKey(ip, port, key->data())) {
 		AddDebugLogLineN(logClientUDP,
-			CFormat("NAT-T key frame from %s:%u: obfuscating our uTP dial with its hash") %
-				Uint32toStringIP(ip.IPv4NetworkOrderOrZero()) % port);
+			CFormat("NAT-T key frame from %s: obfuscating our uTP dial with its hash") %
+				AddressWithPort(PeerAddressText(ip.ToNetworkAddress()), port));
 	}
 }
 
@@ -1150,14 +1152,15 @@ void CClientUDPSocket::OnPacketReceived(
 			case OP_UDPRESERVEDPROT2: {
 				const SReservedProt2Frame reservedFrame =
 					ClassifyReservedProt2Frame(decryptedBuffer + 1, packetLen - 1);
-				// An IPv6 source may deliver the QUIC frames and the key frame, nothing else.
+				// An IPv6 source may deliver the QUIC and uTP frames and the key frame,
+				// nothing else.
 				if (ipv6Source && !(reservedFrame.disposition == RP2_KNOWN_TYPE &&
 							  PeerAddressing::MayDeliverReservedProt2FromIPv6(
 								  reservedFrame.type))) {
 					AddDebugLogLineN(logClientUDP,
 						"Client UDP socket: rejected NAT-T frame from IPv6 source " +
 							wxString(source.ToString()) +
-							" (only QUIC frames over IPv6)");
+							" (only QUIC and uTP frames over IPv6)");
 					// Refused, so no transport counts its stream bytes: counted here.
 					theStats::AddDownOverheadOther(length);
 					break;
@@ -1309,7 +1312,8 @@ void CClientUDPSocket::ProcessReservedProt2Frame(const uint8_t *frame,
 	uint16 port,
 	[[maybe_unused]] bool obfuscated)
 {
-	// The uTP and FAILED branches are IPv4 only: OnPacketReceived() never hands them an IPv6 source.
+	// The FAILED branch is IPv4 only: OnPacketReceived() never hands it an IPv6 source. uTP is
+	// keyed by PeerIp and takes either family.
 	[[maybe_unused]] const uint32 ip = source.ToIPv4NetworkOrderOrZero();
 	// Built only by the rate-limited log lines that name the peer, not for every datagram.
 	[[maybe_unused]] const auto peerText = [&source, port]() {
@@ -1361,7 +1365,7 @@ void CClientUDPSocket::ProcessReservedProt2Frame(const uint8_t *frame,
 		// to come from an endpoint that already holds a socket.
 		const EUtpFrameKind kind = ClassifyUtpFrame(classified.payload, classified.payloadLength);
 		const std::uint64_t nowMs = ::GetTickCount64();
-		// The family-neutral key; OnPacketReceived() hands this branch no native IPv6 yet (T3).
+		// The family-neutral key: a native IPv6 source is a distinct, non-truncated key.
 		const PeerAddressing::PeerIp utpPeer(source);
 		const bool fromKnownPeer = m_utp.HasRegisteredPeer(utpPeer, port);
 		const bool fromExpectedHandshakePeer = kind == EUtpFrameKind::Existing &&
@@ -1536,13 +1540,9 @@ void CClientUDPSocket::ProcessReservedProt2Frame(const uint8_t *frame,
 	case OP_NATT_FRAME_KEY:
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 #ifdef AMULE_UTP_TRANSPORT
-		// The uTP key registries are IPv4 only.
-		if (!source.IsIPv6()) {
-			HandleUtpKeyFrame(classified.payload,
-				classified.payloadLength,
-				PeerAddressing::PeerIp(source),
-				port);
-		}
+		// The uTP key registries are PeerIp-keyed, so a native IPv6 peer's key frame counts too.
+		HandleUtpKeyFrame(
+			classified.payload, classified.payloadLength, PeerAddressing::PeerIp(source), port);
 #endif
 #ifdef AMULE_QUIC_TRANSPORT
 		HandleNatKeyFrame(classified.payload, classified.payloadLength, source, port);
@@ -2664,7 +2664,7 @@ bool CClientUDPSocket::DialRendezvousPeerIPv6(
 	CClientRef ref{ client CLIENT_DEBUGSTRING("Rendezvous dial IPv6") };
 	client->SetUDPPort(udpPort);
 	client->MarkRendezvousDial(false);
-	// uTP is out: CanStartNatTUtpDial() needs GetConnectIP() != 0, which an IPv6 address is not.
+	// uTP is not started over IPv6 until kNatTTransportsOverIPv6 names it (CanStartNatTUtpDial()).
 	const bool started = client->TryNatTDial();
 	if (!started) {
 		DeleteTemporaryClient(ref);

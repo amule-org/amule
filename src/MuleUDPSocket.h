@@ -222,8 +222,11 @@ public:
 		const uint8 *targetClientHash,
 		bool requireObfuscation);
 	//! A uTP datagram: "require" holds for a stream that started obfuscated.
-	void SendTransportPacket(
-		CPacket *packet, uint32 IP, uint16 port, bool bEncrypt, const uint8 *targetClientHash);
+	void SendTransportPacket(CPacket *packet,
+		const CNetworkAddress &address,
+		uint16 port,
+		bool bEncrypt,
+		const uint8 *targetClientHash);
 
 	/**
 	 * True if the socket is Ok. @see wxSocketBase::Ok

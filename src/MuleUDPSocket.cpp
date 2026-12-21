@@ -421,11 +421,14 @@ bool CMuleUDPSocket::TrySendTransportPacket(CPacket *packet,
 		packet, address, port, bEncrypt, targetClientHash, false, 0, requireObfuscation, true, true);
 }
 
-void CMuleUDPSocket::SendTransportPacket(
-	CPacket *packet, uint32 IP, uint16 port, bool bEncrypt, const uint8 *targetClientHash)
+void CMuleUDPSocket::SendTransportPacket(CPacket *packet,
+	const CNetworkAddress &address,
+	uint16 port,
+	bool bEncrypt,
+	const uint8 *targetClientHash)
 {
 	(void)TrySendTransportPacket(packet,
-		IP,
+		address,
 		port,
 		bEncrypt,
 		targetClientHash,

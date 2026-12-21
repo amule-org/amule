@@ -477,18 +477,19 @@ inline bool ParanoidHelloMismatch(
 	return !lowId && !remoteAddress.IsIPv6() && remoteAddress.ToIPv4NetworkOrderOrZero() != claimedIPv4;
 }
 
-/** The current uTP framing remains IPv4-only until its IPv6 wire format is implemented. */
-inline bool CanAdmitUtpPeer(const CNetworkAddress &address) noexcept
-{
-	return HasEd2kWireForm(address);
-}
-
 /** QUIC takes a peer of either family: an IPv4 with an ed2k wire form, or a global unicast IPv6 with
  * no scope, the same address the UDP receive side can key (CanKeyEd2kUdpOnIPv6()). No QUIC NAT-T frame
- * carries an address, so nothing here needs an IPv6 wire form. CanAdmitUtpPeer() stays IPv4-only. */
+ * carries an address, so nothing here needs an IPv6 wire form. */
 inline bool CanAdmitQuicPeer(const CNetworkAddress &address) noexcept
 {
 	return HasEd2kWireForm(address) || CanKeyEd2kUdpOnIPv6(address);
+}
+
+/** uTP takes the same peers as QUIC: its frames carry no address either, so a global unicast IPv6
+ * needs no wire form, only a source the UDP receive side can key. */
+inline bool CanAdmitUtpPeer(const CNetworkAddress &address) noexcept
+{
+	return CanAdmitQuicPeer(address);
 }
 
 /**
@@ -536,8 +537,8 @@ inline bool CanDialQuic(const CNetworkAddress &peer, std::uint16_t udpPort, bool
 /** What the admission of a NAT-T dial reads. Only the facts of the peer's own family are set. */
 struct NatTDialAdmission
 {
-	//! IPv6: the QUIC registry expects this endpoint, or a moved port of its address.
-	bool quicExpectsPeer = false;
+	//! IPv6: a transport registry (QUIC or uTP) expects this endpoint, or a moved port of its address.
+	bool transportExpectsPeer = false;
 	//! IPv4: a rendezvous named this address within the last 3 min.
 	bool ipv4Rendezvous = false;
 	//! IPv4: our own NAT callback request still waits for its dial.
@@ -559,19 +560,19 @@ inline bool AdmitsNatTDialPeer(
 	const CNetworkAddress &address, const NatTDialAdmission &facts, Type6Answer &&kadType6)
 {
 	if (address.Unmapped().IsIPv6()) {
-		return facts.quicExpectsPeer;
+		return facts.transportExpectsPeer;
 	}
 	return facts.ipv4Rendezvous || facts.callbackWindow || facts.inviteWindow || kadType6();
 }
 
-/** Whether an OP_UDPRESERVEDPROT2 frame type may be delivered from a native IPv6 source: only the QUIC
- * frames, the key frame, and the IPv6 handoff (0x11), which names our endpoint back to us. uTP,
- * FAILED and any unknown type stay IPv4-only. */
+/** Whether an OP_UDPRESERVEDPROT2 frame type may be delivered from a native IPv6 source: the QUIC
+ * frames, the uTP frame, the key frame, and the IPv6 handoff (0x11), which names our endpoint back to
+ * us. FAILED and any unknown type stay IPv4-only. */
 inline bool MayDeliverReservedProt2FromIPv6(std::uint8_t frameType) noexcept
 {
-	return frameType == OP_NATT_FRAME_QUIC || frameType == OP_NATT_FRAME_CAPS ||
-	       frameType == OP_NATT_FRAME_CAPS_ACK || frameType == OP_NATT_FRAME_KEY ||
-	       frameType == OP_NATT_FRAME_IPV6HANDOFF;
+	return frameType == OP_NATT_FRAME_QUIC || frameType == OP_NATT_FRAME_UTP ||
+	       frameType == OP_NATT_FRAME_CAPS || frameType == OP_NATT_FRAME_CAPS_ACK ||
+	       frameType == OP_NATT_FRAME_KEY || frameType == OP_NATT_FRAME_IPV6HANDOFF;
 }
 
 /** Production callback throttle seam; the exact three-minute boundary remains allowed. */

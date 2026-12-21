@@ -26,6 +26,8 @@
 #include "UtpDialPolicy.h"
 #include "HelloTieBreak.h"
 #include "QuicCapabilityCache.h"
+#include "NatRendezvousProtocol.h"
+#include "NatTTransportPolicy.h"
 #include "Types.h"
 #include <protocol/ed2k/Constants.h> // Needed for DOWNLOADTIMEOUT
 
@@ -90,11 +92,100 @@ TEST(UtpDialPolicy, ANatTUtpDialStartsOnlyWhenEveryFactAllowsIt)
 	ASSERT_TRUE(decide(true, false, true, false, true) == EUtpDialDecision::PreserveLegacy);
 }
 
-// An IPv6 rendezvous has no IPv4 for uTP, so a CAPS holdoff with no answer dials QUIC.
-TEST(UtpDialPolicy, AnIPv6RendezvousWithNoCapsAnswerDialsQuic)
+namespace
 {
-	const bool utpLeft =
-		DecideUtpDial(NatTUtpDialFacts(true, false, false, false, false)) == EUtpDialDecision::TryUtp;
+// Built from octets: this test links without the asio-backed FromString().
+CNetworkAddress V6(std::uint8_t first, std::uint8_t second, std::uint8_t last)
+{
+	CNetworkAddress::Octets octets{};
+	octets[0] = first;
+	octets[1] = second;
+	octets[15] = last;
+	return CNetworkAddress::IPv6FromOctets(octets);
+}
+} // namespace
+
+TEST(UtpDialPolicy, ARoutableEndpointIsAGoodIPv4OrAGlobalIPv6)
+{
+	const auto good = [](std::uint32_t) { return true; };
+	const auto bad = [](std::uint32_t) { return false; };
+	const auto v4 = CNetworkAddress::FromIPv4NetworkOrder(0x0100007F);
+	// A global IPv6 (2400::1) is routable on its own; the IPv4 filter does not apply to it.
+	ASSERT_TRUE(IsRoutableUtpPeer(V6(0x24, 0x00, 1), bad));
+	ASSERT_TRUE(IsRoutableUtpPeer(v4, good));
+	ASSERT_FALSE(IsRoutableUtpPeer(v4, bad));
+	ASSERT_FALSE(IsRoutableUtpPeer(V6(0xFE, 0x80, 1), good)); // link-local
+	ASSERT_FALSE(IsRoutableUtpPeer(V6(0xFD, 0x00, 1), good)); // unique-local
+	ASSERT_FALSE(IsRoutableUtpPeer(V6(0, 0, 1), good));       // loopback
+	ASSERT_FALSE(IsRoutableUtpPeer(CNetworkAddress::AnyIPv6(), good));
+	ASSERT_FALSE(IsRoutableUtpPeer(CNetworkAddress::Absent(), good));
+}
+
+// A peer whose connect address arrives IPv4-mapped (::ffff:a.b.c.d, as from a dual-stack listen
+// socket) is an IPv4 peer: it is judged by its IPv4, as GetConnectIP() narrowed it before.
+TEST(UtpDialPolicy, AnIPv4MappedIPv6IsJudgedAsItsIPv4)
+{
+	const auto mapped =
+		CNetworkAddress::IPv6FromOctets({ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF, 8, 8, 8, 8 });
+	const auto plain = CNetworkAddress::FromIPv4NetworkOrder(0x08080808);
+	std::uint32_t seenForMapped = 0;
+	std::uint32_t seenForPlain = 0;
+	const auto recordMapped = [&seenForMapped](std::uint32_t ip) {
+		seenForMapped = ip;
+		return true;
+	};
+	const auto recordPlain = [&seenForPlain](std::uint32_t ip) {
+		seenForPlain = ip;
+		return true;
+	};
+	ASSERT_TRUE(IsRoutableUtpPeer(mapped, recordMapped));
+	ASSERT_TRUE(IsRoutableUtpPeer(plain, recordPlain));
+	// The IPv4 filter saw the same address for both.
+	ASSERT_EQUALS(seenForPlain, seenForMapped);
+	ASSERT_TRUE(seenForMapped != 0);
+	// And its verdict decides: a mapped peer the filter refuses is not dialled.
+	ASSERT_FALSE(IsRoutableUtpPeer(mapped, [](std::uint32_t) { return false; }));
+}
+
+TEST(UtpDialPolicy, OnlyANativeIPv6NeedsUtpOverIPv6)
+{
+	const auto mapped =
+		CNetworkAddress::IPv6FromOctets({ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF, 8, 8, 8, 8 });
+	ASSERT_TRUE(MayDialUtpOverFamily(CNetworkAddress::FromIPv4NetworkOrder(0x08080808), false));
+	ASSERT_TRUE(MayDialUtpOverFamily(mapped, false));
+	ASSERT_TRUE(MayDialUtpOverFamily(CNetworkAddress::Absent(), false));
+	ASSERT_FALSE(MayDialUtpOverFamily(V6(0x24, 0x00, 1), false));
+	ASSERT_TRUE(MayDialUtpOverFamily(V6(0x24, 0x00, 1), true));
+}
+
+// uTP is not started over IPv6 until kNatTTransportsOverIPv6 names it, so an IPv6 dial with uTP
+// preferred goes to QUIC at once instead of after the uTP dial gives up; IPv4 is unchanged.
+TEST(UtpDialPolicy, AnIPv6DialWithUtpPreferredPicksQuic)
+{
+	const bool utpOverIPv6 = NatRendezvous::NatTTransportsOverIPv6(NatRendezvous::kNatTUtp) != 0;
+	const auto good = [](std::uint32_t) { return true; };
+	const CNetworkAddress v6 = V6(0x24, 0x00, 1);
+	const CNetworkAddress v4 = CNetworkAddress::FromIPv4NetworkOrder(0x08080808);
+
+	NatTTransport::SDialFacts facts;
+	facts.preferUtp = true;
+	facts.quicUsable = true;
+	facts.utpUsable = IsRoutableUtpPeer(v6, good) && MayDialUtpOverFamily(v6, utpOverIPv6);
+	ASSERT_TRUE(NatTTransport::NextTransport(facts) == NatTTransport::ETransport::Quic);
+
+	facts.utpUsable = IsRoutableUtpPeer(v4, good) && MayDialUtpOverFamily(v4, utpOverIPv6);
+	ASSERT_TRUE(NatTTransport::NextTransport(facts) == NatTTransport::ETransport::Utp);
+}
+
+// An IPv6 rendezvous whose address is not routable has no uTP dial, so a CAPS holdoff with no answer
+// dials QUIC.
+TEST(UtpDialPolicy, AnUnroutableIPv6RendezvousWithNoCapsAnswerDialsQuic)
+{
+	const bool utpLeft = DecideUtpDial(NatTUtpDialFacts(true,
+				     false,
+				     IsRoutableUtpPeer(V6(0xFD, 0x00, 1), [](std::uint32_t) { return true; }),
+				     false,
+				     false)) == EUtpDialDecision::TryUtp;
 	const QuicCapsHoldoffDecision decision = DecideQuicCapsHoldoff(
 		QuicCapabilityState::Unknown, kQuicCapsHoldoffMaxProbes, kQuicCapsHoldoffDeadlineMs, utpLeft);
 	ASSERT_TRUE(decision.resolveQuic);

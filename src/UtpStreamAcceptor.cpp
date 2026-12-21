@@ -59,9 +59,9 @@ SUtpIncomingSynDecision CUtpStreamAcceptor::DecideIncomingSyn(
 		return { EUtpIncomingSynDisposition::RejectKeepOutgoing, 0 };
 	}
 
-	// The tie break and the key-IP registries are IPv4: a carried native IPv6 narrows to zero,
-	// which orders nothing and keeps no key IP, so the hello decides it -- and the libutp boundary
-	// refuses an IPv6 SYN before it ever reaches here.
+	// The tie break and the key-IP registries are IPv4: a native IPv6 narrows to zero on purpose,
+	// which orders nothing by address and keeps no key IP, so the user hashes (or the hello)
+	// decide it, identically on both sides.
 	const std::uint32_t remoteIp = ip.IPv4NetworkOrderOrZero();
 
 	CUpDownClient *peer = theApp->clientlist->FindClientByECID(candidate.clientToken);
@@ -98,7 +98,7 @@ SUtpIncomingSynDecision CUtpStreamAcceptor::DecideIncomingSyn(
 		AddDebugLogLineN(logClient,
 			CFormat("Simultaneous uTP open with %s: our UDP endpoint cannot order it, the hello "
 				"decides") %
-				Uint32_16toStringIP_Port(remoteIp, port));
+				AddressWithPort(ip.ToNetworkAddress().ToWxString(), port));
 		// No winner: a peer that cannot order either takes this branch too, and two incoming
 		// winners keep two streams.
 		return {};
@@ -107,13 +107,13 @@ SUtpIncomingSynDecision CUtpStreamAcceptor::DecideIncomingSyn(
 	if (facts.externalUdpPort != 0) {
 		AddDebugLogLineN(logClient,
 			CFormat("Simultaneous uTP open with %s: our UDP port %u, keeping the %s stream") %
-				Uint32_16toStringIP_Port(remoteIp, port) % facts.externalUdpPort %
-				(keepIncoming ? "incoming" : "outgoing"));
+				AddressWithPort(ip.ToNetworkAddress().ToWxString(), port) %
+				facts.externalUdpPort % (keepIncoming ? "incoming" : "outgoing"));
 	} else {
 		AddDebugLogLineN(logClient,
 			CFormat("Simultaneous uTP open with %s: our address orders it, keeping the %s "
 				"stream") %
-				Uint32_16toStringIP_Port(remoteIp, port) %
+				AddressWithPort(ip.ToNetworkAddress().ToWxString(), port) %
 				(keepIncoming ? "incoming" : "outgoing"));
 	}
 	if (keepIncoming) {
@@ -157,7 +157,8 @@ bool CUtpStreamAcceptor::AcceptStream(std::unique_ptr<IStreamTransport> &transpo
 		return false;
 	}
 #ifdef ENABLE_NAT_TRAVERSAL
-	if (theApp->clientudp != nullptr) {
+	// The dial-in punch record is IPv4: a native IPv6 peer has none to cancel, as for QUIC.
+	if (theApp->clientudp != nullptr && ip.IPv4NetworkOrderOrZero() != 0) {
 		theApp->clientudp->NoteRendezvousDialIn(ip.IPv4NetworkOrderOrZero(), port);
 	}
 #endif

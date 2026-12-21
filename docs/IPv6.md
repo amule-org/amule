@@ -33,11 +33,13 @@ does. With no advertised IPv6 a datagram that is not NAT-T goes plain from the s
 unless obfuscation is required: then a reask or a reply to one that cannot be obfuscated is not
 sent, for IPv4 peers too. A destination we could not key (unique-local, link-local, documentation or
 scoped) is not sent to. No datagram goes to an IPv6 peer while a proxy is in use, since the proxy
-carries IPv4 only. Kad and uTP stay on IPv4. In a build with QUIC, the
+carries IPv4 only. Kad stays on IPv4. uTP accepts a stream from an IPv6 peer but starts no dial to
+one until `kNatTTransportsOverIPv6` names uTP. In a build with QUIC, the
 QUIC frames also take an IPv6 peer, and an empty `OP_HOLEPUNCH` from an IPv6 endpoint an ed2k-server
 or eNode-go `0x61` named is accepted, and the requester of a `0x61` with only an IPv6 endpoint dials
-it over QUIC, which needs the hash the `0x61` carries and is never uTP (`GetConnectIP()` is 0 for an
-IPv6 address); with "require obfuscation" it sends no datagram it cannot key. When the `0x61` also
+it over QUIC, which needs the hash the `0x61` carries and is never uTP, since no uTP dial starts
+over IPv6 until `kNatTTransportsOverIPv6` names uTP; with "require obfuscation" it sends no
+datagram it cannot key. When the `0x61` also
 names an IPv4 endpoint, the requester dials that one first and the IPv6 one only when no stream to
 the peer is up 2 s later. A served node also
 sends one NAT-T frame over IPv6: the `0x11` handoff to the IPv6 endpoint a forwarded Kad rendezvous
