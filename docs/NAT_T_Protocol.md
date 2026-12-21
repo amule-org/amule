@@ -1607,8 +1607,8 @@ reask.
   and the NAT callback. Each outcome is logged under Kad buddy.
 - **Build.** The action needs `ENABLE_NAT_TRAVERSAL`, as the punch schedule
   does. Without it the `0xA0` is still recognised and counted, and dropped as
-  having no shared transport. The IPv6 handoff needs IPv6 and QUIC too
-  (`AMULE_NAT_IPV6_PUNCH`); a build without them neither punches, expects nor
+  having no shared transport. The IPv6 handoff needs `ENABLE_IPV6` too
+  (`AMULE_NAT_IPV6_PUNCH`); a build without it neither punches, expects nor
   sends the `0x11`, and the `0x01` element stays parsed but unused.
 
 ### Requester
