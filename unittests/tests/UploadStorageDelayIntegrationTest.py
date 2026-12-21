@@ -21,8 +21,8 @@ import time
 from DaemonConfig import daemon_env, write_amule_conf
 from DaemonRunner import connect_daemon, free_ports, retry_port_collisions, stop_daemon
 from ECClient import exact
-from ShareWatcherMoveIntegrationTest import shared
-from UploadRefillIntegrationTest import BLOCK, packet, send
+from Ed2kWire import BLOCK, packet, send
+from SharedFiles import shared
 
 
 class Peer:

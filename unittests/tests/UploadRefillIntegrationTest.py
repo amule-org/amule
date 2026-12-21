@@ -21,34 +21,8 @@ import zlib
 
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon
-from ECClient import exact
-from ShareWatcherMoveIntegrationTest import shared
-
-BLOCK = 184320
-
-
-def send(sock, opcode, data=b''):
-    sock.sendall(struct.pack('<BIB', 0xe3, len(data) + 1, opcode) + data)
-
-
-def packet(sock):
-    proto, size = struct.unpack('<BI', exact(sock, 5))
-    data = exact(sock, size)
-    return proto, data[0], data[1:]
-
-
-def wait_packet(sock, opcode, seconds):
-    """The payload of the first packet with opcode, or None if none arrives in time."""
-    deadline = time.monotonic() + seconds
-    while (remaining := deadline - time.monotonic()) > 0:
-        sock.settimeout(remaining)
-        try:
-            _, received, payload = packet(sock)
-        except TimeoutError:
-            return None
-        if received == opcode:
-            return payload
-    return None
+from Ed2kWire import BLOCK, packet, send
+from SharedFiles import shared
 
 
 def usage(pid):

@@ -16,15 +16,13 @@ import time
 from pathlib import Path
 
 from DaemonRunner import retry_port_collisions, wait_for
-from DownloadDisplayRatesIntegrationTest import hello
+from Ed2kWire import OP_HELLOANSWER, hello, send, wait_packet
 from HostAddresses import private_address
 from KadDaemon import (LAN_MODE_TIMEOUT, UDP_KEY_SECRET, buddy_counters, kad_id, running_kad_daemon,
                        stat, verify_key, wait_stat, write_private_contacts)
 from KadWire import (KADEMLIA2_HELLO_REQ, KADEMLIA_CALLBACK_REQ, KADEMLIA_FINDBUDDY_REQ,
                      KADEMLIA_FINDBUDDY_RES, KADEMLIA_FIREWALLED2_REQ, KADEMLIA_FIREWALLED_ACK_RES,
                      encrypted, kad2_hello)
-from UploadRefillIntegrationTest import send, wait_packet
-from UploadSlotScopeIntegrationTest import OP_HELLOANSWER
 
 OP_HELLO = 0x01
 OP_CALLBACK = 0x99

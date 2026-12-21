@@ -13,7 +13,7 @@ from DaemonRunner import free_ports, retry_port_collisions
 from ECClient import C, integer, string, tag
 from DaemonConfig import write_amule_conf
 from PathDefaultsIntegrationTest import daemon
-from PacketReceiveIntegrationTest import expect_hello_answer, send_hello
+from Ed2kWire import expect_hello_answer, send_hello
 
 
 def verbose(ec, enabled):

@@ -29,16 +29,13 @@ import threading
 import time
 from pathlib import Path
 
-from CrossedDialIntegrationTest import (ACCEPTED, LOWIDS, TRANSPORTS, Node, PunchServer, log_in, number,
-                                        print_failure, private_address)
 from DaemonRunner import retry_port_collisions, wait_for
+from HostAddresses import private_address
+from NatTRig import (ACCEPTED, CAP_UTP, CAPS_ACK, CAPS_MAGIC, LOWIDS, OBFUSCATION_OFF, QUIC,
+                     TRANSPORTS, UTP, Node, PunchServer, log_in, number, print_failure)
 
 NATT_FRAME = 0xB2
-UTP, QUIC, CAPS, CAPS_ACK = 0x00, 0x01, 0x02, 0x03
-# EAQC frame: "EAQC", version, then the options byte.
-CAPS_MAGIC = b'EAQC'
 CAPS_OPTIONS = 2 + 5
-CAP_UTP = 0x80
 CASES = {
     'quic_to_utp': {'prefer': 'quic', 'drop': {QUIC}, 'clear_utp': False, 'dials': ['QUIC', 'uTP']},
     'utp_to_quic': {'prefer': 'utp', 'drop': {UTP}, 'clear_utp': False, 'dials': ['uTP', 'QUIC']},
@@ -46,8 +43,6 @@ CASES = {
 }
 DIAL = 'NAT-T dial to '
 MOVED = 'names QUIC but not uTP: dropping our uTP dial for QUIC'
-OBFUSCATION_OFF = {'Obfuscation': {'IsClientCryptLayerSupported': 0, 'IsCryptLayerRequested': 0,
-                                   'IsClientCryptLayerRequired': 0}}
 
 
 class Relay:

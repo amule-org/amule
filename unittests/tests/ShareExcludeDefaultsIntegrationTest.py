@@ -11,7 +11,7 @@ from CompletedFileDeleteIntegrationTest import eventually
 from DaemonRunner import retry_port_collisions
 from ECClient import C
 from PathDefaultsIntegrationTest import daemon, read_config, write_config
-from ShareWatcherMoveIntegrationTest import shared
+from SharedFiles import shared
 
 
 def run(binary):

@@ -11,8 +11,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 from DaemonRunner import retry_port_collisions
-from DownloadDisplayRatesIntegrationTest import local_ipv4
 from ECClient import C
+from HostAddresses import local_ipv4
 from KadDaemon import running_kad_daemon, write_private_contacts
 from KadWire import (KADEMLIA2_HELLO_REQ, KADEMLIA2_HELLO_RES, KADEMLIA2_PUBLISH_KEY_REQ,
                      KADEMLIA2_PUBLISH_RES, KADEMLIA2_PUBLISH_SOURCE_REQ, KADEMLIA2_REQ,

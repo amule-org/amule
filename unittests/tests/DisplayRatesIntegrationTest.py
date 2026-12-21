@@ -117,7 +117,7 @@ class DisplayRatesObserver:
         self.partial.sock.close()
 
     def check_file_switch(self, sockets, file_hash, switched, received):
-        from UploadRefillIntegrationTest import send
+        from Ed2kWire import send
         for mirror in self.mirrors:
             assert mirror.poll()[1] > 0, 'switch test missed the recent upload window'
         for sock in sockets:

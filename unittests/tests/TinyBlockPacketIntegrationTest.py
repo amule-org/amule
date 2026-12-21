@@ -19,10 +19,10 @@ import time
 from CancelCompletedIntegrationTest import md4
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, start_daemon, stop_daemon
-from DownloadDisplayRatesIntegrationTest import hello, local_ipv4
 from ECClient import C
 from ED2KLinkIntegrationTest import add_link
-from UploadRefillIntegrationTest import packet, send
+from Ed2kWire import hello, packet, send
+from HostAddresses import local_ipv4
 
 SIZE = 8 * 184320
 DEADLINE = 30

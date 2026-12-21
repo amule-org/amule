@@ -1,7 +1,10 @@
 # Copyright (c) 2026 aMule Team
 # SPDX-License-Identifier: GPL-2.0-or-later
 """This host's own addresses, for fixtures that must not use loopback."""
+import fcntl
+import ipaddress
 import socket
+import struct
 
 
 def private_address():
@@ -37,3 +40,21 @@ def local_peer():
         except OSError:
             peer.close()
     return None
+
+
+def local_ipv4(*, private_only=False):
+    # Discovered download sources reject 127/8 even with FilterLanIPs=0, so the fixture
+    # binds to an address on this host instead; no external peer is used.
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        for _, interface in socket.if_nameindex():
+            try:
+                address = socket.inet_ntoa(fcntl.ioctl(
+                    probe, 0x8915, struct.pack('256s', interface.encode()))[20:24])
+            except OSError:
+                continue
+            if (not address.startswith('127.')
+                    and (not private_only or ipaddress.ip_address(address).is_private)):
+                return address
+    if private_only:
+        return None
+    raise AssertionError('the download fixture requires a local non-loopback IPv4 address')

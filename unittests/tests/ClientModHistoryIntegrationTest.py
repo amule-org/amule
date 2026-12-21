@@ -16,8 +16,8 @@ import urllib.request
 from AmuleApiClient import configure_amuleapi, start_amuleapi, wait_amuleapi
 from DaemonConfig import daemon_env, write_amule_conf
 from DaemonRunner import DAEMON_ARGS, free_ports, retry_port_collisions, start_daemon, stop_daemon
-from DownloadDisplayRatesIntegrationTest import hello
 from ECClient import C, EC, exact
+from Ed2kWire import hello
 
 
 def wait_for(fn):

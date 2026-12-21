@@ -17,14 +17,13 @@ import struct
 import tempfile
 
 from AmuleApiClient import configure_amuleapi, http, start_amuleapi, wait_amuleapi
-from ClientBanLifetimeIntegrationTest import refused
 from DaemonConfig import daemon_env, write_amule_conf
 from DaemonRunner import (DAEMON_ARGS, free_ports, retry_port_collisions, running_daemon,
                           stop_daemon, wait_for)
-from DownloadDisplayRatesIntegrationTest import hello
 from ECClient import C
-from ShareWatcherMoveIntegrationTest import wait_shared
-from UploadSlotScopeIntegrationTest import OP_ACCEPTUPLOADREQ, Peer
+from Ed2kPeer import Peer, refused
+from Ed2kWire import OP_ACCEPTUPLOADREQ, hello
+from SharedFiles import wait_shared
 
 ADDRESS = '127.0.0.1'
 
