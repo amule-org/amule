@@ -402,7 +402,7 @@ public:
 	bool CryptSettingsRuleOutSource() const;
 	//! The address the security checks below are made against.
 	CNetworkAddress ContactAddress() const;
-	//! Whether a socket whose stream died may be dialled again over TCP: every refusal
+	//! Whether a dial that skips TryToContact(), as a NAT-T uTP one, may start: every refusal
 	//! CheckContactPreconditions() makes, asked without acting on the answer.
 	bool IsRedialAllowed() const;
 	//! Whether this client is callable by dialling an IPv6 address -- its native one, or the one it

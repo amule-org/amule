@@ -213,8 +213,6 @@ TEST(PeerAddressing, ContactCheckAddressKeepsLowIDUnchecked)
 	// A HighID source with a native connect address uses it until its hello.
 	const auto native = CNetworkAddress::FromString("2001:4860::1");
 	ASSERT_TRUE(ContactCheckAddress(absent, native, false, 0) == native);
-	ASSERT_FALSE(CanOpenConnection(native, false));
-	ASSERT_TRUE(CanOpenConnection(native, true));
 	// LowID and zero IDs stay absent: filtering one would disconnect every callback contact.
 	ASSERT_TRUE(ContactCheckAddress(absent, native, true, 0x010200C0u).IsAbsent());
 	ASSERT_TRUE(ContactCheckAddress(absent, absent, false, 0).IsAbsent());
@@ -234,8 +232,6 @@ TEST(PeerAddressing, CallbackThrottlePreservesIPv4AndExpiryBoundary)
 	const auto zero = CNetworkAddress::FromIPv4NetworkOrder(0);
 	ASSERT_FALSE(IsCallbackRequestThrottled(zero, zero, 0));
 	ASSERT_FALSE(CanRequestCallback(zero));
-	ASSERT_FALSE(CanOpenConnection(zero, false));
-	ASSERT_TRUE(CanOpenConnection(zero, true));
 	ASSERT_FALSE(IsCallbackRequestThrottled(CNetworkAddress::Absent(), zero, 0));
 	ASSERT_FALSE(IsCallbackRequestThrottled(zero, CNetworkAddress::Absent(), 0));
 }

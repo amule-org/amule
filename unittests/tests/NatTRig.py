@@ -11,7 +11,7 @@ import sys
 import threading
 import time
 
-from DaemonConfig import write_amule_conf
+from DaemonConfig import daemon_env, write_amule_conf
 from DaemonRunner import PortCollision, free_ports, running_daemon
 from ECClient import C, integer, string
 from Ed2kObfuscation import decode_from_client, encode_to_client
@@ -330,10 +330,12 @@ class Node:
         return next((name for name, value in TRANSPORTS.items() if value == bits), None)
 
 
-def log_in(binary, nodes, server, address, stack):
-    """Starts the daemons, waits until they share their files, and logs both in to server."""
+def log_in(binary, nodes, server, address, stack, env=None):
+    """Starts the daemons, waits until they share their files, and logs both in to server. env adds
+    variables to each daemon's environment."""
     for node in nodes:
-        node.proc, node.ec = stack.enter_context(running_daemon(binary, node.root, node.ports))
+        node.proc, node.ec = stack.enter_context(running_daemon(
+            binary, node.root, node.ports, env=daemon_env(node.root, **(env or {}))))
     for node in nodes:
         node.hashes = wait_shared(node.proc, node.ec, [name for name, _ in node.files], 60)
         assert node.ec.call(C['EC_OP_SERVER_ADD'], [
