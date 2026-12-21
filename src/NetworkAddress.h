@@ -31,6 +31,9 @@
 #include <cstring>
 #include <functional>
 #include <string>
+#ifdef AMULE_IPV6_TEST_HOOK
+#include <cstdlib> // Needed for std::getenv
+#endif
 
 #include <wx/string.h>
 
@@ -73,6 +76,23 @@ inline constexpr IPv6ExcludedPrefix kIPv6ExcludedPrefixes[] = { { {}, 128, "Unsp
 	{ { 0xfe, 0x80 }, 10, "Link-local" },
 	{ { 0xfe, 0xc0 }, 10, "Deprecated site-local" },
 	{ { 0xff }, 8, "Multicast" } };
+
+#ifdef AMULE_IPV6_TEST_HOOK
+inline constexpr std::array<std::uint8_t, 16> kIPv6Loopback = {
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1
+};
+
+//! Integration-test builds only: with AMULE_TEST_LOOPBACK_IPV6=1 in its environment, a process
+//! takes ::1 as a global IPv6, so two daemons on one host can take the IPv6 paths.
+inline bool TestLoopbackIPv6() noexcept
+{
+	static const bool enabled = [] {
+		const char *value = std::getenv("AMULE_TEST_LOOPBACK_IPV6");
+		return value != nullptr && std::strcmp(value, "1") == 0;
+	}();
+	return enabled;
+}
+#endif
 
 inline bool MatchesPrefix(
 	const std::array<std::uint8_t, 16> &address, const IPv6ExcludedPrefix &prefix) noexcept
@@ -610,6 +630,12 @@ public:
 	 */
 	bool IsGloballyRoutableIPv6() const noexcept
 	{
+#ifdef AMULE_IPV6_TEST_HOOK
+		if (NetworkAddressPolicy::TestLoopbackIPv6() && IsIPv6() && m_scopeId == 0 &&
+			m_octets == NetworkAddressPolicy::kIPv6Loopback) {
+			return true;
+		}
+#endif
 		// Global unicast is 2000::/3 (RFC 4291 2.4); the table is the carve-outs in and around it.
 		if (!IsIPv6() || (m_octets[0] & 0xE0) != 0x20) {
 			return false;
