@@ -2672,8 +2672,8 @@ bool CClientUDPSocket::DialRendezvousPeerIPv6(
 	if (peer.ipv6Transports) {
 		client->SetNatTNamedTransports(*peer.ipv6Transports);
 	}
-	// As for IPv4, TryNatTDial() follows the usual transport order: uTP first when the user prefers
-	// it, unless the peer is known to lack it, QUIC otherwise (NextTransport()).
+	// As for IPv4, TryNatTDial() follows the usual transport order: the preferred transport first,
+	// unless the peer is known to lack it (NextTransport()).
 	const bool started = client->TryNatTDial();
 	if (!started) {
 		DeleteTemporaryClient(ref);

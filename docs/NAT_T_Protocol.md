@@ -256,10 +256,10 @@ A uTP dial is left when uTP is not tried yet and the uTP dial would start
 endpoint that the LAN filter passes or a globally routable IPv6 one (`IsRoutableUtpPeer()`), no
 proxy is set, the frames can be obfuscated when either side requires it, and the client may be
 redialled (`IsRedialAllowed()`). The transport order, the CAPS wait and the dial itself all ask
-this one question. A native IPv6 peer is treated like an IPv4 one once `kNatTTransportsOverIPv6`
-names uTP, which it does: the dial reads the same declared transports and CAPS answer. A uTP dial
-over IPv6 only goes to a peer that gave us an IPv6 NAT-T endpoint. The CAPS watch during a uTP
-dial takes the whole peer address, so it ends the wait early over IPv6 too.
+this one question. A native IPv6 peer is treated like an IPv4 one: the dial reads the same
+declared transports and CAPS answer, and after a `0x11` only the transports its list names. A
+uTP dial over IPv6 only goes to a peer that gave us an IPv6 NAT-T endpoint. The CAPS watch
+during a uTP dial takes the whole peer address, so it ends the wait early over IPv6 too.
 
 uTP still accepts over IPv6. An IPv6 source may deliver the uTP frame (`0x00`) and the key frame;
 the SYN-only reflection rule is unchanged. A native IPv6 uTP datagram goes out whole through the
@@ -810,11 +810,11 @@ dropped:
   IPv6 one at once. It does not wait for the peer's IPv6 punch: a target whose `0x61` came first
   punches before our firewall opens, and stops its burst at our first punch, so none may reach us.
   A new server session drops these dials. The dial goes through `TryNatTDial()` like the IPv4
-  one, so it follows the same transport order ([Sender behavior](#sender-behavior)): uTP first
-  when the user prefers it, unless the peer is known to lack it (`NextTransport()`), QUIC
-  otherwise. A peer we know nothing about, such as the target of a `0x61` whose hash we have
-  never seen, gets uTP first too, and the CAPS watch moves the dial to QUIC when the answer
-  names QUIC only. With "require
+  one, so it follows the same transport order ([Sender behavior](#sender-behavior)): the
+  preferred transport first, unless the peer is known to lack it (`NextTransport()`). A peer we
+  know nothing about, such as the target of a `0x61` whose hash we have never seen, gets the
+  preferred transport first too; when that is uTP, the CAPS watch moves the dial to QUIC if the
+  answer names QUIC only. With "require
   obfuscation", the QUIC transport sends no datagram
   it cannot key (the datagram sink passes `IsClientCryptLayerRequired()`). The IPv4 handling is
   unchanged, and the IPv6 is read from each `0x61` alone, never carried over from an earlier one. Every dial a `0x61` leads to, the
