@@ -22,22 +22,13 @@ import time
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon
 from ECClient import C, exact, string
+from Ed2kServer import (OP_CALLBACK_FAIL, OP_CALLBACKREQUEST, OP_FOUNDSOURCES, OP_GETSOURCES,
+                        OP_GETSOURCES_OBFU, OP_IDCHANGE, OP_LOGINREQUEST, packet)
 
-OP_LOGINREQUEST = 0x01
-OP_GETSOURCES = 0x19
-OP_CALLBACKREQUEST = 0x1c
-OP_GETSOURCES_OBFU = 0x23
-OP_CALLBACK_FAIL = 0x36
-OP_IDCHANGE = 0x40
-OP_FOUNDSOURCES = 0x42
 # ed2k-server's reason for a target that is not connected.
 REASON_TARGET_GONE = 5
 # CONNECTION_TIMEOUT: the socket of an unanswered callback times out after it.
 TIMEOUT_S = 40
-
-
-def packet(opcode, body=b''):
-    return struct.pack('<BIB', 0xe3, len(body) + 1, opcode) + body
 
 
 class FakeServer:

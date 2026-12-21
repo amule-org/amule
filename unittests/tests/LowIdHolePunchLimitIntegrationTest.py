@@ -22,7 +22,8 @@ import time
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon
 from ECClient import C, string
-from LowIdHolePunchFailIntegrationTest import FakeServer, packet
+from Ed2kServer import packet
+from LowIdHolePunchFailIntegrationTest import FakeServer
 
 OP_LOWID_HOLEPUNCH_INFO = 0x61
 # kMaxActionsPerWindow and its window, and kMaxRequestsPerWindow: our own 0x60 a minute.

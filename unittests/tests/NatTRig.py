@@ -15,35 +15,25 @@ from DaemonConfig import write_amule_conf
 from DaemonRunner import PortCollision, free_ports, running_daemon
 from ECClient import C, exact, integer, string
 from Ed2kObfuscation import decode_from_client, encode_to_client
-from OfferFilesInteropPeer import login_tags
+from Ed2kServer import (OP_FOUNDSOURCES, OP_FOUNDSOURCES_OBFU, OP_GETSOURCES, OP_GETSOURCES_OBFU,
+                        OP_IDCHANGE, OP_LOGINREQUEST, OP_LOWID_HOLEPUNCH_INFO,
+                        OP_LOWID_HOLEPUNCH_REQUEST, SRV_TCPFLG_LOWID_HOLEPUNCH,
+                        SRV_TCPFLG_NAT_CALLBACK, SRV_TCPFLG_TCPOBFUSCATION,
+                        SRV_UDPFLG_UDPOBFUSCATION, Session)
 from SharedFiles import wait_shared
 
 
-OP_LOGINREQUEST = 0x01
-OP_GETSOURCES = 0x19
-OP_GETSOURCES_OBFU = 0x23
-OP_IDCHANGE = 0x40
-OP_FOUNDSOURCES = 0x42
-OP_FOUNDSOURCES_OBFU = 0x44
-OP_LOWID_HOLEPUNCH_REQUEST = 0x60
-OP_LOWID_HOLEPUNCH_INFO = 0x61
 OP_EDONKEYPROT = 0xE3
 OP_NAT_CALLBACKREQUESTED = 0x37
 OP_GLOBSERVSTATREQ = 0x96
 OP_GLOBSERVSTATRES = 0x97
 OP_NAT_CALLBACKREQUEST = 0xA6
 OP_NAT_CALLBACKREQUESTED_UDP = 0xA7
-SRV_TCPFLG_TCPOBFUSCATION = 0x400
-SRV_TCPFLG_LOWID_HOLEPUNCH = 0x20000
-SRV_TCPFLG_NAT_CALLBACK = 0x1000
-SRV_UDPFLG_UDPOBFUSCATION = 0x200
 SERVER_UDP_KEY = 0x5EEDC0DE
 
 # A client sends a status request to the server's TCP port + 4, an obfuscated one to + 12.
 STATUS_PORT_OFFSET = 4
 OBFUSCATED_PORT_OFFSET = 12
-CT_SERVER_FLAGS = b'\x20'
-CT_EMULE_UDPPORTS = b'\xf9'
 LOWIDS = (0x1001, 0x1003)
 IS_IDENTIFIED = 2
 
@@ -61,29 +51,6 @@ CAPS_MAGIC = b'EAQC'
 CAP_UTP = 0x80
 OBFUSCATION_OFF = {'Obfuscation': {'IsClientCryptLayerSupported': 0, 'IsCryptLayerRequested': 0,
                                    'IsClientCryptLayerRequired': 0}}
-
-
-def packet(opcode, body=b''):
-    return struct.pack('<BIB', 0xe3, len(body) + 1, opcode) + body
-
-
-class Session:
-    """One daemon's login, as the server saw it."""
-
-    def __init__(self, sock, lowid, body):
-        self.sock = sock
-        self.ip = sock.getpeername()[0]
-        self.lowid = lowid
-        self.hash = body[:16]
-        self.tcp_port = struct.unpack_from('<H', body, 20)[0]
-        fields = login_tags(body)
-        self.udp_port = fields.get(CT_EMULE_UDPPORTS, 0) & 0xffff
-        self.crypt = (fields[CT_SERVER_FLAGS] >> 9) & 7
-        self.send_lock = threading.Lock()
-
-    def send(self, opcode, body=b''):
-        with self.send_lock:
-            self.sock.sendall(packet(opcode, body))
 
 
 class PunchServer:

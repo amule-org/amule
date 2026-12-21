@@ -19,24 +19,16 @@ from pathlib import Path
 from DaemonConfig import daemon_env, write_amule_conf
 from DaemonRunner import amulecmd, free_ports, retry_port_collisions, running_daemon
 from ECClient import C, exact, integer, string, tag
+from Ed2kServer import (OP_IDCHANGE, OP_LOGINREQUEST, OP_SERVERIDENT, SRV_TCPFLG_IPV6_PROBE,
+                        ST_IPV6_STATUS, ST_SERVERNAME, packet)
 
 # EIPv6AdvertisingState
 IPV4_ONLY, PROXY_ENABLED, LISTENER_IPV4_ONLY, NO_GLOBAL_IP, NEVER = 0, 1, 2, 3, 4
 PROBE_FAILED, VERIFIED_BY_SERVER, WAITING_FOR_PROBE, UNVERIFIED = 6, 7, 9, 10
 ALWAYS_PROBE_FAILED = 11
 
-OP_LOGINREQUEST = 0x01
-OP_IDCHANGE = 0x40
-OP_SERVERIDENT = 0x41
-ST_SERVERNAME = 0x01
-ST_IPV6_STATUS = 0xab
-SRV_TCPFLG_IPV6_PROBE = 0x00400000
 OUR_LOWID = 0x100
 PROBING, VERIFIED, FAILED = 0x01, 0x07, 0x05  # ST_IPV6_STATUS
-
-
-def packet(opcode, body=b''):
-    return struct.pack('<BIB', 0xe3, len(body) + 1, opcode) + body
 
 
 def ident(status):

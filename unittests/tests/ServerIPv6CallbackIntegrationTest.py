@@ -25,37 +25,17 @@ import time
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon
 from ECClient import C, exact, string
+from Ed2kServer import (OP_CALLBACK_FAIL, OP_FOUNDSOURCES, OP_GETSOURCES, OP_GETSOURCES_OBFU,
+                        OP_IDCHANGE, OP_IPV6_CALLBACK_REQUEST, OP_IPV6_CALLBACKREQUESTED,
+                        OP_LOGINREQUEST, OP_SERVERIDENT, ST_IPV6_CALLBACK, ST_IPV6_STATUS,
+                        ST_SERVERNAME, packet, string_tag, uint32_tag)
 
-OP_LOGINREQUEST = 0x01
-OP_GETSOURCES = 0x19
-OP_GETSOURCES_OBFU = 0x23
-OP_IPV6_CALLBACKREQUESTED = 0x26
-OP_CALLBACK_FAIL = 0x36
-OP_IDCHANGE = 0x40
-OP_SERVERIDENT = 0x41
-OP_FOUNDSOURCES = 0x42
-OP_IPV6_CALLBACK_REQUEST = 0x64
-ST_SERVERNAME = 0x01
-ST_IPV6_CALLBACK = 0xaa
-ST_IPV6_STATUS = 0xab
 OUR_LOWID = 0x100
 ANSWER_S = 10  # kIPv6CallbackAnswerMs
 NOT_VERIFIED = 3  # ServerCallbackRefusal
 NOT_OPTED_IN = 6
 PROBING = 0x01  # ST_IPV6_STATUS: held, still being dialled back
 VERIFIED = 0x07
-
-
-def packet(opcode, body=b''):
-    return struct.pack('<BIB', 0xe3, len(body) + 1, opcode) + body
-
-
-def uint32_tag(name, value):
-    return b'\x03' + struct.pack('<H', 1) + bytes([name]) + struct.pack('<I', value)
-
-
-def string_tag(name, value):
-    return b'\x02' + struct.pack('<H', 1) + bytes([name]) + struct.pack('<H', len(value)) + value
 
 
 def ident(offer, status=VERIFIED):

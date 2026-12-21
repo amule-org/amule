@@ -17,14 +17,11 @@ import time
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, stop_daemon
 from ECClient import C, exact, string
+from Ed2kServer import packet
 from KnownHistoryIntegrationTest import start
 
 INJECTED = bytes([203, 0, 113, 7])  # not a reserved range, so AddServer() accepts it
 MARKER = 'server-trust-marker'
-
-
-def packet(opcode, body):
-    return struct.pack('<BIB', 0xe3, len(body) + 1, opcode) + body
 
 
 class Listener:

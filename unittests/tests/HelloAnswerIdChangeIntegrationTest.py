@@ -27,16 +27,14 @@ import time
 from DaemonConfig import daemon_env
 from DaemonRunner import retry_port_collisions, running_daemon
 from ECClient import C, integer, string
+from Ed2kServer import OP_CALLBACKREQUESTED, OP_IDCHANGE, OP_LOGINREQUEST
 from OfferFilesInteropPeer import receive, send
 from SearchParamsRestoreIntegrationTest import configure
 
 # FakePeerConnect sends the daemon's dials to this address to 127.0.0.1. A server callback
 # request may not name a loopback address.
 FAKE_PEER = '10.255.138.7'
-OP_LOGINREQUEST = 0x01
 OP_HELLO = 0x01
-OP_IDCHANGE = 0x40
-OP_CALLBACKREQUESTED = 0x35
 OP_HELLOANSWER = 0x4c
 # Not the ID the daemon made the client with.
 ANSWERED_ID = 0x0a8aff0a

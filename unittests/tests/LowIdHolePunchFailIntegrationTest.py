@@ -23,20 +23,12 @@ import time
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon
 from ECClient import C, exact, string
+from Ed2kServer import (OP_FOUNDSOURCES, OP_GETSOURCES, OP_GETSOURCES_OBFU, OP_IDCHANGE,
+                        OP_LOGINREQUEST, OP_LOWID_HOLEPUNCH_FAIL, OP_LOWID_HOLEPUNCH_REQUEST,
+                        OP_SERVERIDENT, SRV_TCPFLG_LOWID_HOLEPUNCH, SRV_TCPFLG_NAT_CALLBACK,
+                        SRV_UDPFLG_UDPOBFUSCATION, ST_SERVERNAME, ST_UDPFLAGS, packet, string_tag,
+                        uint32_tag)
 
-OP_LOGINREQUEST = 0x01
-OP_GETSOURCES = 0x19
-OP_GETSOURCES_OBFU = 0x23
-OP_IDCHANGE = 0x40
-OP_SERVERIDENT = 0x41
-OP_FOUNDSOURCES = 0x42
-OP_LOWID_HOLEPUNCH_REQUEST = 0x60
-OP_LOWID_HOLEPUNCH_FAIL = 0x62
-SRV_TCPFLG_NAT_CALLBACK = 0x1000
-SRV_TCPFLG_LOWID_HOLEPUNCH = 0x20000
-SRV_UDPFLG_UDPOBFUSCATION = 0x200
-ST_SERVERNAME = 0x01
-ST_UDPFLAGS = 0x92
 OUR_LOWID = 0x101
 # ed2k-server's reason for a target with no UDP port.
 FAIL_TARGET_NO_UDP = 4
@@ -46,18 +38,6 @@ FALLBACK_S = 60
 REFUSED = 0x10101
 WAITING = 0x20203
 NEVER_ASKED = 0x30305
-
-
-def packet(opcode, body=b''):
-    return struct.pack('<BIB', 0xe3, len(body) + 1, opcode) + body
-
-
-def uint32_tag(name, value):
-    return b'\x03' + struct.pack('<H', 1) + bytes([name]) + struct.pack('<I', value)
-
-
-def string_tag(name, value):
-    return b'\x02' + struct.pack('<H', 1) + bytes([name]) + struct.pack('<H', len(value)) + value
 
 
 class FakeServer:

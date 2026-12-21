@@ -27,11 +27,12 @@ import threading
 import time
 
 from DaemonRunner import retry_port_collisions
+from Ed2kServer import (SRV_TCPFLG_LOWID_HOLEPUNCH, SRV_TCPFLG_NAT_CALLBACK,
+                        SRV_TCPFLG_TCPOBFUSCATION)
 from HostAddresses import private_address
 from NatTObfuscatedRig import (LOWID, OP_NATT_KEEPALIVE, TAGTYPE_UINT32, ObfuscatedLogin, log_in,
                                wait_log, write_server_met)
-from NatTRig import (OBFUSCATED_PORT_OFFSET, OP_EDONKEYPROT, SRV_TCPFLG_LOWID_HOLEPUNCH,
-                     SRV_TCPFLG_NAT_CALLBACK, SRV_TCPFLG_TCPOBFUSCATION, NatCallbackServer, Node)
+from NatTRig import OBFUSCATED_PORT_OFFSET, OP_EDONKEYPROT, NatCallbackServer, Node
 
 CASES = ('supported', 'required')
 SRV_TCPFLG_PUNCH_WAKE = 0x100000
