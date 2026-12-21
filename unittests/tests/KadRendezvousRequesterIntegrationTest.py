@@ -32,10 +32,9 @@ from HostAddresses import private_address
 from KadBuddySource import FILE_HASH, NODE_VERSION, SOURCE_ID, SOURCE_PORT, FakeNode
 from KadDaemon import FILE_SIZE, buddy_counters, running_kad_daemon
 from KadWire import (KADEMLIA2_SEARCH_SOURCE_REQ, TAG_BUDDYHASH, TAG_FILESIZE, TAG_SERVERIP,
-                     TAG_SERVERPORT, TAG_SOURCEIP, TAG_SOURCEPORT, TAG_SOURCETYPE, kad_ip,
-                     tag as kad_tag)
+                     TAG_SERVERPORT, TAG_SOURCEIP, TAG_SOURCEPORT, TAG_SOURCETYPE, TAG_SOURCEUPORT,
+                     kad_ip, tag as kad_tag)
 
-TAG_SOURCEUPORT = b'\xfc'
 # TEST-NET-2: public to IsGoodIPPort(), so Kad does not run in LAN mode, and never answers.
 UNREACHABLE_CONTACT = '198.51.100.9'
 # Distinct bytes, so the layout the buddy ID goes back in shows on the wire.
