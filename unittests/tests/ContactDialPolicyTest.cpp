@@ -150,8 +150,8 @@ TEST(ContactDialPolicy, IPv4AndAbsentContactsKeepTheLegacyPath)
 	}
 }
 
-// PeerAddressing::CanOpenConnection() refused these before this decision existed. The mapped zero
-// address is IPv6 by family but has no IPv4 wire form, so it must not pass as native IPv6.
+// The mapped zero address is IPv6 by family but has no IPv4 wire form, so it must not pass as
+// native IPv6.
 TEST(ContactDialPolicy, UnspecifiedContactsAreRefused)
 {
 	const CNetworkAddress mappedZero =

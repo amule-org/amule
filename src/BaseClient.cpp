@@ -1916,8 +1916,7 @@ bool CUpDownClient::IsRedialAllowed() const
 	}
 #endif
 	return !theApp->ipfilter->IsFiltered(contactAddress) &&
-	       !theApp->clientlist->IsBannedClient(contactAddress) &&
-	       PeerAddressing::CanOpenConnection(contactAddress, IsConnected());
+	       !theApp->clientlist->IsBannedClient(contactAddress) && ContactRoute() != EContactRoute::Refuse;
 }
 
 SContactFacts CUpDownClient::ContactFactsFor(const CNetworkAddress &address) const

@@ -453,12 +453,6 @@ inline bool CanRequestCallback(const CNetworkAddress &address) noexcept
 	return HasEd2kWireForm(address);
 }
 
-/** An unconnected socket can only be opened when the contact has a legacy IPv4 form. */
-inline bool CanOpenConnection(const CNetworkAddress &address, bool socketConnected) noexcept
-{
-	return socketConnected || HasEd2kWireForm(address);
-}
-
 /** TCP admission and security keying answer the same question. */
 inline bool CanAdmitTcpPeer(const CNetworkAddress &address) noexcept
 {

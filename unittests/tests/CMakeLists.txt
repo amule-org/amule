@@ -4031,6 +4031,23 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					${CMAKE_CURRENT_SOURCE_DIR}/LowIdHolePunchLimitIntegrationTest.py $<TARGET_FILE:amuled>
 			)
 			set_tests_properties (LowIdHolePunchLimitIntegrationTest PROPERTIES LABELS "integration")
+			# The server punches two daemons to each other over IPv6 alone, on ::1. The IPv6 punch
+			# exists only with QUIC built.
+			if (ENABLE_IPV6 AND ENABLE_QUIC)
+				set (server_punch_ipv6_transports quic)
+				if (ENABLE_UTP)
+					list (APPEND server_punch_ipv6_transports utp)
+				endif ()
+				foreach (transport IN LISTS server_punch_ipv6_transports)
+					add_test (NAME ServerPunchIPv6IntegrationTest-${transport}
+						COMMAND ${Python3_EXECUTABLE}
+							${CMAKE_CURRENT_SOURCE_DIR}/ServerPunchIPv6IntegrationTest.py
+							$<TARGET_FILE:amuled> ${transport}
+					)
+					set_tests_properties (ServerPunchIPv6IntegrationTest-${transport}
+						PROPERTIES LABELS "integration")
+				endforeach ()
+			endif ()
 			# Two daemons on a private IPv4 of this host; it skips without one.
 			set (crossed_dial_transports)
 			if (ENABLE_UTP)
