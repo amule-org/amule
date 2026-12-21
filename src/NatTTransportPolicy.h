@@ -74,6 +74,14 @@ inline void TakeCapsAnswer(SDialFacts &facts, bool quic, bool utp) noexcept
 	facts.peerUtp = utp ? EKnown::Has : EKnown::Lacks;
 }
 
+// Whether a dial may use @a transport (a connect-options bit) when the peer itself named the
+// transports for it, as a 0x11 does for its IPv6: only a named one. The declared bits only reorder;
+// this is the peer's own word for this dial.
+inline bool PeerNamesTransport(std::optional<std::uint8_t> named, std::uint8_t transport) noexcept
+{
+	return !named || (*named & transport) != 0;
+}
+
 // The preferred transport first, unless the peer is known to lack it and not the other. Knowledge
 // only reorders: it can be stale, so both transports stay in the order.
 inline std::optional<ETransport> NextTransport(const SDialFacts &facts) noexcept

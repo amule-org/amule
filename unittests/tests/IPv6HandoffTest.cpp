@@ -205,6 +205,42 @@ TEST(IPv6Handoff, ParsesWhatItBuilds)
 	ASSERT_TRUE(shortParsed->userHash == sender);
 }
 
+// Our options byte is eMuleQt's: our crypt bits and the transports we run over IPv6. An aMule
+// requester reads the byte's crypt bits as ours, so they must be there.
+TEST(IPv6Handoff, OurOptionsCarryOurCryptBitsAndOurIPv6Transports)
+{
+	const std::uint8_t options = IPv6HandoffOptions(0x0F, NatRendezvous::kNatTTransports);
+	ASSERT_EQUALS(0x07, options & 0x07);
+	ASSERT_EQUALS(0, options & 0x08); // the direct-callback bit is no transport
+	ASSERT_EQUALS(NatRendezvous::NatTTransportsOverIPv6(NatRendezvous::kNatTTransports),
+		options & NatRendezvous::kNatTTransports);
+	ASSERT_EQUALS(0, IPv6HandoffOptions(0x00, NatRendezvous::kNatTQuic) & 0x07);
+}
+
+// With the caps flag, the byte's NAT-T bits are the transports the sender runs over IPv6, and its
+// crypt bits are none of them.
+TEST(IPv6Handoff, WithTheCapsFlagTheOptionsNameTheIPv6Transports)
+{
+	Hash sender{};
+	sender[15] = 0x21;
+	IPv6Handoff handoff;
+	handoff.userHash = sender;
+	handoff.connectOptions = std::uint8_t(0x07 | NatRendezvous::kNatTQuic);
+	handoff.tcpPort = 4672;
+	const auto bytes = BuildIPv6Handoff(handoff);
+	const auto parsed = ParseIPv6Handoff(bytes.data(), bytes.size());
+	ASSERT_TRUE(parsed.has_value());
+	ASSERT_TRUE(parsed->caps);
+	ASSERT_TRUE(IPv6HandoffTransports(*parsed) == std::optional<std::uint8_t>(NatRendezvous::kNatTQuic));
+
+	// eMuleQt with its QUIC off sends its crypt bits and no transport: its list is empty.
+	handoff.connectOptions = 0x07;
+	const auto none = BuildIPv6Handoff(handoff);
+	const auto parsedNone = ParseIPv6Handoff(none.data(), none.size());
+	ASSERT_TRUE(parsedNone.has_value());
+	ASSERT_TRUE(IPv6HandoffTransports(*parsedNone) == std::optional<std::uint8_t>(0));
+}
+
 TEST(IPv6Handoff, RefusesHandoffsThatAreNotExactlyItsShape)
 {
 	Hash sender{};
@@ -228,9 +264,12 @@ TEST(IPv6Handoff, RefusesHandoffsThatAreNotExactlyItsShape)
 
 	std::vector<std::uint8_t> withoutCaps = bytes;
 	withoutCaps[1] &= ~kIPv6HandoffFlagCaps;
-	// eMuleQt up to 0.8.9 sends handoffs without the caps flag, and it runs NAT-T over QUIC
-	// only: the flag is not required on what we read.
-	ASSERT_TRUE(ParseIPv6Handoff(withoutCaps.data(), withoutCaps.size()).has_value());
+	// eMuleQt up to 0.8.9 sends handoffs without the caps flag: it is not required on what we
+	// read, and such a frame carries no transport list.
+	const auto oldFrame = ParseIPv6Handoff(withoutCaps.data(), withoutCaps.size());
+	ASSERT_TRUE(oldFrame.has_value());
+	ASSERT_FALSE(oldFrame->caps);
+	ASSERT_FALSE(IPv6HandoffTransports(*oldFrame).has_value());
 	std::vector<std::uint8_t> withoutAnswer = bytes;
 	withoutAnswer[1] &= ~kIPv6HandoffFlagAnswer;
 	// eMuleQt sends its own handoffs with the answer flag off, and an aMule requester never sends

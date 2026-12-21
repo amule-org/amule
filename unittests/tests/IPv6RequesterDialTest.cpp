@@ -24,6 +24,7 @@
 #include <muleunit/test.h>
 
 #include "NatPunchIPv6.h"
+#include "NatTTransportPolicy.h"
 
 using namespace muleunit;
 using namespace NatPunch;
@@ -43,6 +44,7 @@ IPv6DialFacts Ready()
 	facts.canKey = true;
 	facts.peerAllowed = true;
 	facts.ipv6TransportServed = true;
+	facts.peerNamesTransport = true;
 	facts.socketRoom = true;
 	facts.hasHash = true;
 	return facts;
@@ -98,6 +100,21 @@ TEST(IPv6RequesterDial, NeedsATransportThatRunsOverIPv6)
 	IPv6DialFacts facts = Ready();
 	facts.ipv6TransportServed = false;
 	ASSERT_TRUE(IPv6DialRefusalOf(Global(), kPort, facts) == IPv6DialRefusal::NoIPv6Transport);
+}
+
+// A 0x11 with the caps flag lists the transports the peer runs over IPv6: an empty list, or one
+// without a transport we run there, stops the dial before its client exists. No list goes ahead.
+TEST(IPv6RequesterDial, NeedsATransportThePeerNames)
+{
+	IPv6DialFacts facts = Ready();
+	facts.peerNamesTransport =
+		NatTTransport::PeerNamesTransport(std::uint8_t(0), NatRendezvous::kNatTQuic);
+	ASSERT_TRUE(IPv6DialRefusalOf(Global(), kPort, facts) == IPv6DialRefusal::PeerNamesNoTransport);
+	facts.peerNamesTransport =
+		NatTTransport::PeerNamesTransport(NatRendezvous::kNatTUtp, NatRendezvous::kNatTQuic);
+	ASSERT_TRUE(IPv6DialRefusalOf(Global(), kPort, facts) == IPv6DialRefusal::PeerNamesNoTransport);
+	facts.peerNamesTransport = NatTTransport::PeerNamesTransport(std::nullopt, NatRendezvous::kNatTQuic);
+	ASSERT_TRUE(IPv6DialRefusalOf(Global(), kPort, facts) == IPv6DialRefusal::None);
 }
 
 TEST(IPv6RequesterDial, NeedsRoomForAnotherSocket)

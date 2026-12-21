@@ -3387,9 +3387,11 @@ NatTTransport::SDialFacts MakeNatTDialFacts(const CUpDownClient &client, bool ut
 	NatTTransport::TakeDeclared(facts, declared);
 #ifdef AMULE_QUIC_TRANSPORT
 	// QUIC proves the peer by its hash, so only a dial that knows it can use QUIC.
-	facts.quicUsable = PeerAddressing::CanDialQuic(client.GetConnectAddress(),
-		client.GetUDPPort(),
-		theApp->clientudp->CanKeyNatTUdp(client.GetConnectAddress()));
+	facts.quicUsable =
+		PeerAddressing::CanDialQuic(client.GetConnectAddress(),
+			client.GetUDPPort(),
+			theApp->clientudp->CanKeyNatTUdp(client.GetConnectAddress())) &&
+		NatTTransport::PeerNamesTransport(client.GetNatTNamedTransports(), NatRendezvous::kNatTQuic);
 	const QuicCapabilityResult caps = theApp->clientudp->KnownQuicCaps(PeerHashOf(client));
 	if (caps.state == QuicCapabilityState::Compatible ||
 		caps.state == QuicCapabilityState::Incompatible) {
@@ -3472,16 +3474,17 @@ bool CUpDownClient::HasNatTUtpFallback() const
 bool CUpDownClient::CanStartNatTUtpDial() const
 {
 	IUtpContext *utp = theApp->clientudp->GetUtpContext();
-	const SUtpDialFacts facts =
-		NatTUtpDialFacts(utp != nullptr && utp->IsAvailable() && theApp->clientudp->Ok(),
-			thePrefs::GetProxyData()->m_proxyEnable,
-			GetUDPPort() != 0 &&
-				IsRoutableUtpPeer(GetConnectAddress(),
-					[](uint32_t ip) { return IsGoodIP(ip, thePrefs::FilterLanIPs()); }) &&
-				MayDialUtpOverFamily(GetConnectAddress(),
-					NatRendezvous::NatTTransportsOverIPv6(NatRendezvous::kNatTUtp) != 0),
-			ShouldReceiveCryptUDPPackets(),
-			thePrefs::IsClientCryptLayerRequired() || RequiresCryptLayer());
+	const SUtpDialFacts facts = NatTUtpDialFacts(
+		utp != nullptr && utp->IsAvailable() && theApp->clientudp->Ok(),
+		thePrefs::GetProxyData()->m_proxyEnable,
+		GetUDPPort() != 0 &&
+			IsRoutableUtpPeer(GetConnectAddress(),
+				[](uint32_t ip) { return IsGoodIP(ip, thePrefs::FilterLanIPs()); }) &&
+			MayDialUtpOverFamily(GetConnectAddress(),
+				NatRendezvous::NatTTransportsOverIPv6(NatRendezvous::kNatTUtp) != 0) &&
+			NatTTransport::PeerNamesTransport(GetNatTNamedTransports(), NatRendezvous::kNatTUtp),
+		ShouldReceiveCryptUDPPackets(),
+		thePrefs::IsClientCryptLayerRequired() || RequiresCryptLayer());
 	return IsRedialAllowed() && DecideUtpDial(facts) == EUtpDialDecision::TryUtp;
 }
 

@@ -60,6 +60,7 @@
 #include "UtpStreamAcceptor.h"
 #endif
 #include "NatRendezvousProtocol.h" // Needed for ParseRendezvousEnvelope, BuildForwardedRendezvous
+#include "NatTTransportPolicy.h"   // Needed for NatTTransport::PeerNamesTransport
 #include "ListenSocket.h"          // Needed for AdmitInbound, TooManySockets
 #include "UdpObfuscationPolicy.h"  // Needed for ClientCryptHash, ServerUdpReceiveKeys
 #include "NetworkFunctions.h"      // Needed for IsGoodIP, IsHintableServedIP
@@ -1573,7 +1574,9 @@ void CClientUDPSocket::ProcessReservedProt2Frame(const uint8_t *frame,
 			ExpectNatTPeer(source, port, &handoff->userHash);
 			DialRendezvousPeerIPv6(source,
 				port,
-				NatPunch::VouchedPeer{ handoff->userHash, handoff->connectOptions });
+				NatPunch::VouchedPeer{ handoff->userHash,
+					handoff->connectOptions,
+					NatPunch::IPv6HandoffTransports(*handoff) });
 		} else if (!handoff && m_ipv6HandoffFrameLog.ShouldLog(now)) {
 			AddDebugLogLineN(logClientUDP,
 				CFormat("Dropping NAT-T frame 0x11 from %s: it does not parse (%u further "
@@ -2209,7 +2212,8 @@ void CClientUDPSocket::SendIPv6Handoff(const NatPunch::IPv6HandoffDue &due)
 		PeerAddressing::NatTSourceIPv6(GetSocketAdvertisedIPv6(), GetSocketLocalIPv6());
 	const NatPunch::IPv6Handoff handoff{ clientId,
 		OwnUserHash(),
-		NatRendezvous::NatTTransportsOverIPv6(ServedNatTTransports()),
+		NatPunch::IPv6HandoffOptions(
+			Kademlia::CPrefs::GetMyConnectOptions(true, false), ServedNatTTransports()),
 		thePrefs::GetPort(),
 		ownIPv6.IsAbsent() ? std::nullopt : std::optional<CNetworkAddress>(ownIPv6) };
 	const auto payload = NatPunch::BuildIPv6Handoff(handoff);
@@ -2639,6 +2643,8 @@ bool CClientUDPSocket::DialRendezvousPeerIPv6(
 	// sent.
 	facts.peerAllowed = IsRendezvousPeerAllowed(address);
 	facts.ipv6TransportServed = NatRendezvous::NatTTransportsOverIPv6(ServedNatTTransports()) != 0;
+	facts.peerNamesTransport = NatTTransport::PeerNamesTransport(
+		peer.ipv6Transports, NatRendezvous::NatTTransportsOverIPv6(ServedNatTTransports()));
 	facts.socketRoom = !theApp->listensocket->TooManySockets();
 	facts.hasHash = peer.userHash != NatPunch::Hash{};
 	const NatPunch::IPv6DialRefusal refusal = NatPunch::IPv6DialRefusalOf(address, udpPort, facts);
@@ -2664,6 +2670,9 @@ bool CClientUDPSocket::DialRendezvousPeerIPv6(
 	CClientRef ref{ client CLIENT_DEBUGSTRING("Rendezvous dial IPv6") };
 	client->SetUDPPort(udpPort);
 	client->MarkRendezvousDial(false);
+	if (peer.ipv6Transports) {
+		client->SetNatTNamedTransports(*peer.ipv6Transports);
+	}
 	// uTP is not started over IPv6 until kNatTTransportsOverIPv6 names it (CanStartNatTUtpDial()).
 	const bool started = client->TryNatTDial();
 	if (!started) {

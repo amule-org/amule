@@ -526,6 +526,10 @@ public:
 	}
 	bool IsRendezvousDial() const { return m_rendezvousDial; }
 	bool IsKadRendezvousDial() const { return m_kadRendezvousDial; }
+	//! The NAT-T transports the peer itself named for this dial (a 0x11 names them for its IPv6), as
+	//! connect-options bits: no other one is dialled.
+	void SetNatTNamedTransports(uint8_t transports) { m_natTNamedTransports = transports; }
+	std::optional<uint8_t> GetNatTNamedTransports() const { return m_natTNamedTransports; }
 	bool TakeRendezvousDial()
 	{
 		const bool wasDial = m_rendezvousDial;
@@ -566,6 +570,7 @@ public:
 private:
 	bool m_rendezvousDial = false;
 	bool m_kadRendezvousDial = false;
+	std::optional<uint8_t> m_natTNamedTransports;
 	bool m_natCallbackDial = false;
 	bool m_natCallbackAnswersOwnRequest = false;
 	NatCallback::CallbackFailureKey m_natCallbackFailureKey{};

@@ -158,6 +158,27 @@ TEST(UtpDialPolicy, OnlyANativeIPv6NeedsUtpOverIPv6)
 	ASSERT_TRUE(MayDialUtpOverFamily(V6(0x24, 0x00, 1), true));
 }
 
+// Transports the peer named for a dial bind it: one it did not name is not dialled, and with no
+// transport list the declared bits and the preference decide as before.
+TEST(UtpDialPolicy, ADialTakesOnlyTheTransportsThePeerNamed)
+{
+	using NatTTransport::PeerNamesTransport;
+	ASSERT_TRUE(PeerNamesTransport(std::nullopt, NatRendezvous::kNatTUtp));
+	ASSERT_TRUE(PeerNamesTransport(std::nullopt, NatRendezvous::kNatTQuic));
+	ASSERT_TRUE(PeerNamesTransport(NatRendezvous::kNatTQuic, NatRendezvous::kNatTQuic));
+	ASSERT_FALSE(PeerNamesTransport(NatRendezvous::kNatTQuic, NatRendezvous::kNatTUtp));
+	ASSERT_FALSE(PeerNamesTransport(std::uint8_t(0), NatRendezvous::kNatTQuic));
+
+	// A peer that names uTP alone, as a slice that runs uTP over IPv6 may: QUIC is out even when
+	// it is the preference, and with uTP out too nothing is left.
+	NatTTransport::SDialFacts facts;
+	facts.utpUsable = PeerNamesTransport(NatRendezvous::kNatTUtp, NatRendezvous::kNatTUtp);
+	facts.quicUsable = PeerNamesTransport(NatRendezvous::kNatTUtp, NatRendezvous::kNatTQuic);
+	ASSERT_TRUE(NatTTransport::NextTransport(facts) == NatTTransport::ETransport::Utp);
+	facts.utpTried = true;
+	ASSERT_FALSE(NatTTransport::NextTransport(facts).has_value());
+}
+
 // uTP is not started over IPv6 until kNatTTransportsOverIPv6 names it, so an IPv6 dial with uTP
 // preferred goes to QUIC at once instead of after the uTP dial gives up; IPv4 is unchanged.
 TEST(UtpDialPolicy, AnIPv6DialWithUtpPreferredPicksQuic)
