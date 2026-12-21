@@ -18,11 +18,10 @@ import time
 
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon
-from ECClient import C, exact, string
+from ECClient import C, string
+from Ed2kServer import OP_SEARCHREQUEST, OP_SEARCHRESULT, FakeServer
 from StoredSearch import search_record
 
-OP_SEARCHREQUEST = 0x16
-OP_SEARCHRESULT = 0x33
 OP_GLOBSEARCHREQS = (0x90, 0x92, 0x98)
 QUERY = b'silentserver'
 SERVERS = 6
@@ -39,11 +38,7 @@ def run(binary):
             listener = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             listener.bind(('127.0.0.1', 0))
             listeners.append(listener)
-        login = socket.socket()
-        login.bind(('127.0.0.1', 0))
-        login.listen(1)
         stop = threading.Event()
-        logged_in = threading.Event()
         searched = threading.Event()
         answer = threading.Event()
         asked = {listener.getsockname()[1] - 4: 0 for listener in listeners}
@@ -55,30 +50,16 @@ def run(binary):
                     if len(data) > 2 and data[0] == 0xe3 and data[1] in OP_GLOBSEARCHREQS and QUERY in data:
                         asked[listener.getsockname()[1] - 4] += 1
 
-        def serve():
-            try:
-                peer = login.accept()[0]
-                with peer:
-                    while not stop.is_set():
-                        _, length = struct.unpack('<BI', exact(peer, 5))
-                        opcode = exact(peer, length)[0]
-                        if opcode == 0x01:  # OP_LOGINREQUEST -> OP_IDCHANGE, high ID
-                            body = b'\x40' + struct.pack('<II', 0x12345678, 0)
-                            peer.sendall(struct.pack('<BI', 0xe3, len(body)) + body)
-                            logged_in.set()
-                        elif opcode == OP_SEARCHREQUEST:
-                            searched.set()
-                            answer.wait()
-                            if stop.is_set():
-                                return
-                            body = bytes([OP_SEARCHRESULT]) + struct.pack('<I', 1) + search_record('late.bin')
-                            peer.sendall(struct.pack('<BI', 0xe3, len(body)) + body)
-            except (EOFError, OSError):
-                pass
+        def answer_search(session, _):
+            searched.set()
+            answer.wait()
+            if not stop.is_set():
+                session.send(OP_SEARCHRESULT, struct.pack('<I', 1) + search_record('late.bin'))
 
-        workers = [threading.Thread(target=record, daemon=True), threading.Thread(target=serve, daemon=True)]
-        for worker in workers:
-            worker.start()
+        # The connected server: a HighID login, and a search answer only when the test says so.
+        login = FakeServer(handlers={OP_SEARCHREQUEST: answer_search})
+        recorder = threading.Thread(target=record, daemon=True)
+        recorder.start()
         try:
             with running_daemon(binary, root, (ec_port, peer_port, udp_port),
                                 console='stdout.log', server_udp=True) as (_, ec):
@@ -86,9 +67,9 @@ def run(binary):
                 def add(address):
                     return ec.call(C['EC_OP_SERVER_ADD'], [string(C['EC_TAG_SERVER_ADDRESS'], address)])[0]
 
-                assert add(f'localhost:{login.getsockname()[1]}') == C['EC_OP_NOOP']
+                assert add(f'localhost:{login.port}') == C['EC_OP_NOOP']
                 assert ec.call(C['EC_OP_SERVER_CONNECT'])[0] == C['EC_OP_NOOP']
-                assert logged_in.wait(30), 'the daemon did not log in'
+                assert login.wait_login(30), 'the daemon did not log in'
                 for port in asked:
                     assert add(f'localhost:{port}') == C['EC_OP_NOOP']
                 # The daemon refuses an eD2k search until it has read OP_IDCHANGE.
@@ -112,8 +93,9 @@ def run(binary):
         finally:
             stop.set()
             answer.set()
-            workers[0].join()
-            for sock in listeners + [login]:
+            recorder.join()
+            login.close()
+            for sock in listeners:
                 sock.close()
         print('the silent server timed out, every other server was asked once, the late answer was kept')
 

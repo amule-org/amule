@@ -22,8 +22,7 @@ import time
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon
 from ECClient import C, string
-from Ed2kServer import packet
-from LowIdHolePunchFailIntegrationTest import FakeServer
+from Ed2kServer import HolePunchServer, packet
 
 OP_LOWID_HOLEPUNCH_INFO = 0x61
 # kMaxActionsPerWindow and its window, and kMaxRequestsPerWindow: our own 0x60 a minute.
@@ -51,7 +50,7 @@ def run(binary):
         write_amule_conf(root, ports[0], Port=ports[1], UDPPort=ports[2], ConnectToED2K=1,
                          FilterLanIPs=0, VerboseDebug=1, VerboseDebugLogfile=1,
                          sections={'Debug': {'Cat_ED2k Client': 1, 'Cat_Servers': 1}})
-        server = FakeServer()
+        server = HolePunchServer()
         log = root / 'logfile'
 
         def logged(text):
@@ -71,14 +70,14 @@ def run(binary):
                 assert ec.call(C['EC_OP_SERVER_ADD'], [
                     string(C['EC_TAG_SERVER_ADDRESS'], f'localhost:{server.port}')])[0] == C['EC_OP_NOOP']
                 assert ec.call(C['EC_OP_SERVER_CONNECT'])[0] == C['EC_OP_NOOP']
-                assert server.logged_in.wait(30), 'the daemon did not log in'
+                assert server.wait_login(30), 'the daemon did not log in'
                 wait_log('the hole punch announcement',
                          lambda: logged('OP_IDCHANGE: server accepts LowID hole punch requests') > 0, 30)
 
                 # As their target, the daemon spends the limit on the first 20 and drops the 21st.
                 filled = time.monotonic()
                 for i, address in enumerate(UNSOLICITED):
-                    server.peer.sendall(info(address, 0x50101 + 2 * i))
+                    server.send(info(address, 0x50101 + 2 * i))
                 wait_log('the 21st unsolicited 0x61 to be dropped',
                          lambda: logged(f'Dropped OP_LOWID_HOLEPUNCH_INFO for {UNSOLICITED[-1]}:{UDP_PORT}') == 1, 10)
                 assert [punched(a) for a in UNSOLICITED] == [1] * ACTIONS + [0], 'the limit is not 20 a minute'
@@ -93,12 +92,12 @@ def run(binary):
                 def answer(target, at):
                     assert target in SOURCES and target not in answered, ('an unexpected 0x60', target)
                     answered[target] = at
-                    server.peer.sendall(info(ANSWERED[SOURCES.index(target)], target))
+                    server.send(info(ANSWERED[SOURCES.index(target)], target))
 
                 while len(answered) < REQUESTS:
                     assert time.monotonic() < deadline, f'{len(answered)} requests within the limit window'
                     try:
-                        answer(*server.punches.get(timeout=1))
+                        answer(*server.next_punch(1))
                     except queue.Empty:
                         continue
                 first = min(answered.values())
@@ -109,7 +108,7 @@ def run(binary):
 
                 # The 61st request waits for our own limit, a minute after the first.
                 wait_log('the 61st request to be held back', lambda: logged('held back, our 60 a minute spent') > 0, 10)
-                target, at = server.punches.get(timeout=WINDOW_S + 15)
+                target, at = server.next_punch(WINDOW_S + 15)
                 assert at - first >= WINDOW_S - 1, f'the 61st request went out {at - first:.1f} s after the first'
                 answer(target, at)
                 wait_log('the 61st answer to be punched', lambda: punched(ANSWERED[SOURCES.index(target)]) == 1, 10)

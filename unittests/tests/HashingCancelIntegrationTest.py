@@ -13,11 +13,11 @@ import sys
 import tempfile
 
 from AmuleApiClient import configure_amuleapi, http, start_amuleapi, wait_amuleapi
-from CancelCompletedIntegrationTest import md4
-from CompletedFileDeleteIntegrationTest import EC, eventually, field
+from CompletedFiles import EC, eventually, field
 from DaemonConfig import daemon_env, write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, start_daemon, stop_daemon
 from ECClient import C, integer, tag
+from SharedFiles import md4
 
 PARTSIZE = 9728000
 SIZE = 400 * PARTSIZE - 1000  # 400 parts, below 4 GiB so the size fits a 32-bit tag

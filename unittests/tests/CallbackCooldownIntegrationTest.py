@@ -9,9 +9,8 @@ import sys
 import tempfile
 
 from DaemonConfig import write_amule_conf
-from DaemonRunner import free_ports, retry_port_collisions, stop_daemon
+from DaemonRunner import free_ports, retry_port_collisions, start_daemon, stop_daemon
 from ECClient import C
-from ShortBlockPacketIntegrationTest import start
 
 
 def callback(udp, port, listener):
@@ -27,7 +26,7 @@ def run(binary):
         ports = free_ports(3, udp_indices=(2,), peer_index=1)
         write_amule_conf(root, ports[0], Port=ports[1], UDPPort=ports[2],
                          ConnectToKad=1, FilterLanIPs=0)
-        proc, ec = start(binary, root, ports)
+        proc, ec = start_daemon(binary, root, ports)
         try:
             assert ec.call(C['EC_OP_KAD_START'])[0] == C['EC_OP_NOOP']
             for index, length in enumerate((None, 0, 1, 18), start=2):

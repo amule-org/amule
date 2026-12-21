@@ -20,9 +20,8 @@ import time
 import zlib
 
 from DaemonRunner import connect_daemon, free_ports, retry_port_collisions, stop_daemon
-from CancelCompletedIntegrationTest import md4
+from SharedFiles import md4, shared
 from DaemonConfig import daemon_env, write_amule_conf
-from SharedFiles import shared
 from UploadStorageDelayIntegrationTest import Peer, wait_read
 from Ed2kWire import BLOCK, packet, send
 

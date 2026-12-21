@@ -11,8 +11,7 @@ import time
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, start_daemon, stop_daemon
 from DisplayRatesIntegrationTest import DisplayRateMirror, PartialUpdateEC
-from ECClient import C, tag
-from ED2KLinkIntegrationTest import add_link
+from ECClient import C, add_link, tag
 from Ed2kPeer import Sources
 
 

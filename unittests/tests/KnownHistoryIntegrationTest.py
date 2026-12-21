@@ -8,15 +8,14 @@ knownhistory.met, so a file downloaded and then deleted does not look new again 
 """
 from pathlib import Path
 import re
-import socket
 import struct
 import sys
 import tempfile
-import threading
 
 from DaemonConfig import write_amule_conf
-from DaemonRunner import free_ports, retry_port_collisions, running_daemon, start_daemon, wait_for
-from ECClient import C, exact, integer, string
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
+from ECClient import C, integer, string
+from Ed2kServer import OP_SEARCHREQUEST, OP_SEARCHRESULT, FakeServer
 
 FORGOTTEN = bytes(range(16))
 UNKNOWN = bytes(range(16, 32))
@@ -49,33 +48,11 @@ def search_result(file_hash, name):
 
 def fake_server():
     """Logs the daemon in with a high ID and answers every search with both test files."""
-    listener = socket.socket()
-    listener.bind(('127.0.0.1', 0))
-    listener.listen(1)
+    def answer(session, _):
+        session.send(OP_SEARCHRESULT, struct.pack('<I', 2) + search_result(FORGOTTEN, 'forgotten.bin')
+                     + search_result(UNKNOWN, 'unknown.bin'))
 
-    def serve():
-        try:
-            with listener.accept()[0] as peer:
-                while True:
-                    _, length = struct.unpack('<BI', exact(peer, 5))
-                    packet = exact(peer, length)
-                    if packet[0] == 0x01:  # OP_LOGINREQUEST
-                        body = b'\x40' + struct.pack('<II', 0x12345678, 0)
-                    elif packet[0] == 0x16:  # OP_SEARCHREQUEST
-                        body = (b'\x33' + struct.pack('<I', 2) + search_result(FORGOTTEN, 'forgotten.bin')
-                                + search_result(UNKNOWN, 'unknown.bin'))
-                    else:
-                        continue
-                    peer.sendall(struct.pack('<BI', 0xe3, len(body)) + body)
-        except (EOFError, OSError):
-            pass
-
-    threading.Thread(target=serve, daemon=True).start()
-    return listener.getsockname()[1]
-
-
-def start(binary, root, ports):
-    return start_daemon(binary, root, ports, server_udp=True)
+    return FakeServer(handlers={OP_SEARCHREQUEST: answer}).port
 
 
 def search_statuses(ec, sid):

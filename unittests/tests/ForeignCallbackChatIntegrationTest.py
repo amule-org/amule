@@ -26,9 +26,9 @@ from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, running_daemon
 from ECClient import C, exact, integer, string, tag
 from Ed2kObfuscation import encode_to_client
+from Ed2kServer import FakeServer
 from HostAddresses import private_address
 from NatTRig import OBFUSCATED_PORT_OFFSET, STATUS_PORT_OFFSET
-from ServerCallbackFailIntegrationTest import FakeServer
 
 SRV_UDPFLG_UDPOBFUSCATION = 0x200
 SRV_UDPFLG_FOREIGN_NAT_CALLBACK = 0x00100000
@@ -181,7 +181,7 @@ def run(binary):
                 s1 = FakeServer()
                 ec.call(C['EC_OP_SERVER_ADD'], [string(C['EC_TAG_SERVER_ADDRESS'], f'localhost:{s1.port}')])
                 ec.call(C['EC_OP_SERVER_CONNECT'])
-                assert s1.logged_in.wait(30), 'no login to S1'
+                assert s1.wait_login(30), 'no login to S1'
                 ec.call(C['EC_OP_SERVER_ADD'], [string(C['EC_TAG_SERVER_ADDRESS'], f'{address}:{s2.port}')])
                 # S2's flags come with its status answer.
                 deadline = time.monotonic() + 60

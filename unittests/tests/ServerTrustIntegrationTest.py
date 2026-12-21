@@ -15,10 +15,9 @@ import threading
 import time
 
 from DaemonConfig import write_amule_conf
-from DaemonRunner import free_ports, retry_port_collisions, stop_daemon
-from ECClient import C, exact, string
-from Ed2kServer import packet
-from KnownHistoryIntegrationTest import start
+from DaemonRunner import free_ports, retry_port_collisions, start_daemon, stop_daemon
+from ECClient import C, string
+from Ed2kServer import OP_CALLBACKREQUESTED, OP_SERVERLIST, OP_SERVERMESSAGE, FakeServer, packet
 
 INJECTED = bytes([203, 0, 113, 7])  # not a reserved range, so AddServer() accepts it
 MARKER = 'server-trust-marker'
@@ -45,27 +44,11 @@ class Listener:
 
 def fake_server(callback_port):
     """After login: an unrequested server list, a loopback callback, then a marker message."""
-    listener = Listener()
-
-    def serve():
-        while not listener.accepted:
-            time.sleep(0.05)
-        peer = listener.accepted[0]
-        try:
-            while True:
-                _, length = struct.unpack('<BI', exact(peer, 5))
-                if exact(peer, length)[0] != 0x01:  # OP_LOGINREQUEST
-                    continue
-                message = f'WARNING: {MARKER}'.encode()
-                peer.sendall(packet(0x40, struct.pack('<II', 0x12345678, 0))  # OP_IDCHANGE
-                             + packet(0x32, b'\x01' + INJECTED + struct.pack('<H', 4661))  # OP_SERVERLIST
-                             + packet(0x35, bytes([127, 0, 0, 1]) + struct.pack('<H', callback_port))  # OP_CALLBACKREQUESTED
-                             + packet(0x38, struct.pack('<H', len(message)) + message))  # OP_SERVERMESSAGE
-        except (EOFError, OSError):
-            pass
-
-    threading.Thread(target=serve, daemon=True).start()
-    return listener
+    message = f'WARNING: {MARKER}'.encode()
+    return FakeServer(after_login=(
+        packet(OP_SERVERLIST, b'\x01' + INJECTED + struct.pack('<H', 4661))
+        + packet(OP_CALLBACKREQUESTED, bytes([127, 0, 0, 1]) + struct.pack('<H', callback_port))
+        + packet(OP_SERVERMESSAGE, struct.pack('<H', len(message)) + message)))
 
 
 def wait_for(proc, what, check, timeout=60):
@@ -101,7 +84,7 @@ def run(binary, root):
     # With LAN filtering on, a hostname that resolves to loopback is not dialled.
     configure(root, ports, filter_lan=True)
     server = Listener()
-    proc, ec = start(binary, root, ports)
+    proc, ec = start_daemon(binary, root, ports, server_udp=True)
     try:
         add_and_connect(ec, server.port)
         wait_for(proc, 'the loopback server to be refused',
@@ -117,7 +100,7 @@ def run(binary, root):
     configure(root, ports, filter_lan=False)
     callback = Listener()
     server = fake_server(callback.port)
-    proc, ec = start(binary, root, ports)
+    proc, ec = start_daemon(binary, root, ports, server_udp=True)
     try:
         add_and_connect(ec, server.port)
         wait_for(proc, 'the marker server message', lambda: MARKER in log(root))

@@ -20,7 +20,7 @@ if shutil.which('curl') is None:
 
 from ECClient import C, integer, string, tag
 from ECWire import accept, read_request, send_reply
-from MetricsIntegrationTest import api_fixture, eventually, request
+from FakeCore import Core, api_fixture, eventually, request
 from StatusEventsIntegrationTest import Events
 
 UPLOADING, QUEUED = 0, 1
@@ -57,10 +57,6 @@ class CoreHandler(socketserver.BaseRequestHandler):
                 send_reply(peer, reply, tags)
         except (EOFError, OSError):
             pass
-
-
-class Core(socketserver.ThreadingTCPServer):
-    daemon_threads = True
 
 
 class Stream(Events):

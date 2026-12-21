@@ -12,12 +12,11 @@ import struct
 import sys
 import tempfile
 
-from CancelCompletedIntegrationTest import md4
-from CompletedFileDeleteIntegrationTest import EC
+from CompletedFiles import EC
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
 from ECClient import C, string, tag
-from SharedFiles import shared
+from SharedFiles import md4, shared
 
 PARTSIZE = 9728000
 

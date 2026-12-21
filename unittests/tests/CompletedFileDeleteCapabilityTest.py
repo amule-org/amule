@@ -14,7 +14,7 @@ from ECWire import accept, read_request, send_reply
 from AmuleApiClient import configure_amuleapi, http, start_amuleapi, wait_amuleapi
 from DaemonRunner import free_ports, retry_port_collisions, stop_daemon
 from ECClient import C, integer, string, tag
-from CompletedFileDeleteIntegrationTest import eventually
+from CompletedFiles import eventually
 from DaemonConfig import daemon_env
 
 FILE_HASH = 'a448017aaf21d8525fc10ae87aa6729d'

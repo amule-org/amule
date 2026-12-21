@@ -21,13 +21,12 @@ import socket
 import struct
 import sys
 import tempfile
-import threading
 import time
 
 from DaemonConfig import daemon_env
 from DaemonRunner import retry_port_collisions, running_daemon
 from ECClient import C, integer, string
-from Ed2kServer import OP_CALLBACKREQUESTED, OP_IDCHANGE, OP_LOGINREQUEST
+from Ed2kServer import OP_CALLBACKREQUESTED, FakeServer, packet
 from OfferFilesInteropPeer import receive, send
 from SearchParamsRestoreIntegrationTest import configure
 
@@ -60,24 +59,6 @@ def hello_answer(user_hash, user_id):
             + struct.pack('<IH', 0, 0))  # no server
 
 
-def low_id_server(server, logged_in):
-    """Grants a LowID and keeps the server connection open."""
-    def serve():
-        try:
-            peer, _ = server.accept()
-            while receive(peer)[0] != OP_LOGINREQUEST:
-                pass
-            send(peer, OP_IDCHANGE, struct.pack('<II', 1234, 0))
-            logged_in['socket'] = peer
-            logged_in['event'].set()
-            while peer.recv(4096):
-                pass
-        except (EOFError, OSError):
-            pass
-
-    threading.Thread(target=serve, daemon=True).start()
-
-
 def listed_names(ec):
     """The name of each client in the daemon's client list, as EC reports it."""
     opcode, tags = ec.call_list(C['EC_OP_GET_UPDATE'], [
@@ -100,18 +81,17 @@ def run(binary, shim):
         tunables = ':'.join(filter(None, [os.environ.get('GLIBC_TUNABLES'), MALLOC_PERTURB]))
         env = daemon_env(root, LD_PRELOAD=preload, AMULE_TEST_FAKE_PEER=FAKE_PEER,
                          GLIBC_TUNABLES=tunables)
+        # The server grants a LowID and keeps the connection open.
         with running_daemon(binary, root, ports, env=env) as (proc, ec), \
-                listening() as server, listening() as callee:
-            logged_in = {'event': threading.Event()}
-            low_id_server(server, logged_in)
+                FakeServer(client_id=1234) as server, listening() as callee:
             assert ec.call(C['EC_OP_SERVER_ADD'], [
-                string(C['EC_TAG_SERVER_ADDRESS'], f'localhost:{server.getsockname()[1]}')
+                string(C['EC_TAG_SERVER_ADDRESS'], f'localhost:{server.port}')
             ])[0] == C['EC_OP_NOOP']
             assert ec.call(C['EC_OP_SERVER_CONNECT'])[0] == C['EC_OP_NOOP']
-            assert logged_in['event'].wait(60), 'the daemon never logged in to the server'
+            assert server.wait_login(60), 'the daemon never logged in to the server'
 
-            send(logged_in['socket'], OP_CALLBACKREQUESTED,
-                 socket.inet_aton(FAKE_PEER) + struct.pack('<H', callee.getsockname()[1]))
+            server.send(packet(OP_CALLBACKREQUESTED,
+                               socket.inet_aton(FAKE_PEER) + struct.pack('<H', callee.getsockname()[1])))
             callee.settimeout(10)
             peer, _ = callee.accept()
             with peer:

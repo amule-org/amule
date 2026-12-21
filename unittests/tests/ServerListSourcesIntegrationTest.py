@@ -11,8 +11,7 @@ import threading
 import time
 
 from DaemonConfig import write_amule_conf
-from DaemonRunner import free_ports, retry_port_collisions, stop_daemon
-from KnownHistoryIntegrationTest import start
+from DaemonRunner import free_ports, retry_port_collisions, start_daemon, stop_daemon
 
 
 def server_met(last):
@@ -50,7 +49,7 @@ def run(binary, root):
         ports = free_ports(3, udp_indices=(2,), peer_index=1)
         write_amule_conf(root, ports[0], Port=ports[1], UDPPort=ports[2],
                          ConnectToED2K=1, Serverlist=1)
-        proc, ec = start(binary, root, ports)
+        proc, ec = start_daemon(binary, root, ports, server_udp=True)
         deadline = time.monotonic() + 20
         while True:
             data = (root / 'server.met').read_bytes() if (root / 'server.met').exists() else b''

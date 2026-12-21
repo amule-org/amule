@@ -12,7 +12,7 @@ from AmuleApiClient import configure_amuleapi, http, running_amuleapi
 from DaemonConfig import daemon_env, write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon
 from ECClient import C, string
-from WriteBufferPreferencesIntegrationTest import Core, CoreHandler
+from FakeCore import Core, PreferencesCoreHandler
 
 
 def emit(ec, root, message):
@@ -126,7 +126,7 @@ def older_core(api_binary, temp):
     root = Path(temp) / 'older'
     root.mkdir()
     env = daemon_env(root)
-    with Core(('127.0.0.1', 0), CoreHandler) as core, (root / 'api.log').open('w') as log:
+    with Core(('127.0.0.1', 0), PreferencesCoreHandler) as core, (root / 'api.log').open('w') as log:
         core.supported, core.limit, core.connections, core.writes = False, 128, 50, []
         threading.Thread(target=core.serve_forever, daemon=True).start()
         configure_amuleapi(api_binary, root, env, log, admin='regression')

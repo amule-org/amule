@@ -13,13 +13,12 @@ import time
 
 from DaemonConfig import write_amule_conf
 from DaemonRunner import PortCollision, free_ports, running_daemon
-from ECClient import C, exact, integer, string
+from ECClient import C, integer, string
 from Ed2kObfuscation import decode_from_client, encode_to_client
 from Ed2kServer import (OP_FOUNDSOURCES, OP_FOUNDSOURCES_OBFU, OP_GETSOURCES, OP_GETSOURCES_OBFU,
-                        OP_IDCHANGE, OP_LOGINREQUEST, OP_LOWID_HOLEPUNCH_INFO,
-                        OP_LOWID_HOLEPUNCH_REQUEST, SRV_TCPFLG_LOWID_HOLEPUNCH,
-                        SRV_TCPFLG_NAT_CALLBACK, SRV_TCPFLG_TCPOBFUSCATION,
-                        SRV_UDPFLG_UDPOBFUSCATION, Session)
+                        OP_IDCHANGE, OP_LOWID_HOLEPUNCH_INFO, OP_LOWID_HOLEPUNCH_REQUEST,
+                        SRV_TCPFLG_LOWID_HOLEPUNCH, SRV_TCPFLG_NAT_CALLBACK,
+                        SRV_TCPFLG_TCPOBFUSCATION, SRV_UDPFLG_UDPOBFUSCATION, FakeServer, Session)
 from SharedFiles import wait_shared
 
 
@@ -53,7 +52,7 @@ OBFUSCATION_OFF = {'Obfuscation': {'IsClientCryptLayerSupported': 0, 'IsCryptLay
                                    'IsClientCryptLayerRequired': 0}}
 
 
-class PunchServer:
+class PunchServer(FakeServer):
     """Gives each daemon a LowID and the other as the source of every file, and punches them.
 
     The 0x61s wait until both daemons asked for each other, unless one_way, which answers each 0x60
@@ -72,15 +71,8 @@ class PunchServer:
         self.second = second
         self.one_way = one_way
         self.punch_requests = 0
-        self.sock = socket.socket()
-        self.sock.bind((address, 0))
-        self.sock.listen(2)
-        self.port = self.sock.getsockname()[1]
-        self.sessions = {}
         self.requests = set()
-        self.lock = threading.Lock()
-        self.logged_in = threading.Condition(self.lock)
-        threading.Thread(target=self.accept, daemon=True).start()
+        super().__init__(address, backlog=2)
 
     @staticmethod
     def bind_udp(address, port):
@@ -95,42 +87,26 @@ class PunchServer:
             raise
         return sock
 
-    def accept(self):
-        try:
-            while True:
-                peer, _ = self.sock.accept()
-                threading.Thread(target=self.serve, args=(peer,), daemon=True).start()
-        except OSError:
-            pass
+    def log_in(self, peer, body):
+        tcp_port = struct.unpack_from('<H', body, 20)[0]
+        session = Session(peer, self.lowids[tcp_port], body)
+        ip = int.from_bytes(socket.inet_aton(self.reported_ip(session)), 'little')
+        # ID, flags, aux port, reported IP, obfuscation port, the port we see.
+        session.send(OP_IDCHANGE, struct.pack('<6I', session.lowid, self.ID_FLAGS, 0, ip, 0, tcp_port))
+        self.add_session(session)
+        return session
 
-    def serve(self, peer):
-        session = None
-        try:
-            while True:
-                _, length = struct.unpack('<BI', exact(peer, 5))
-                body = exact(peer, length)
-                opcode, body = body[0], body[1:]
-                if opcode == OP_LOGINREQUEST:
-                    tcp_port = struct.unpack_from('<H', body, 20)[0]
-                    session = Session(peer, self.lowids[tcp_port], body)
-                    ip = int.from_bytes(socket.inet_aton(self.reported_ip(session)), 'little')
-                    # ID, flags, aux port, reported IP, obfuscation port, the port we see.
-                    session.send(OP_IDCHANGE, struct.pack('<6I', session.lowid, self.ID_FLAGS, 0, ip, 0, tcp_port))
-                    with self.lock:
-                        self.sessions[session.lowid] = session
-                        self.logged_in.notify_all()
-                elif opcode == OP_GETSOURCES_OBFU:
-                    # The crypt options, with 0x80 for the user hash after them.
-                    other = self.other(session)
-                    session.send(OP_FOUNDSOURCES_OBFU, body[:16] + b'\x01' + struct.pack(
-                        '<IHB', other.lowid, other.tcp_port, other.crypt | 0x80) + other.hash)
-                elif opcode == OP_GETSOURCES:
-                    other = self.other(session)
-                    session.send(OP_FOUNDSOURCES, body[:16] + b'\x01' + struct.pack('<IH', other.lowid, other.tcp_port))
-                elif opcode == OP_LOWID_HOLEPUNCH_REQUEST:
-                    self.punch(session, *struct.unpack_from('<IH', body))
-        except (EOFError, OSError):
-            pass
+    def handle(self, session, opcode, body):
+        if opcode == OP_GETSOURCES_OBFU:
+            # The crypt options, with 0x80 for the user hash after them.
+            other = self.other(session)
+            session.send(OP_FOUNDSOURCES_OBFU, body[:16] + b'\x01' + struct.pack(
+                '<IHB', other.lowid, other.tcp_port, other.crypt | 0x80) + other.hash)
+        elif opcode == OP_GETSOURCES:
+            other = self.other(session)
+            session.send(OP_FOUNDSOURCES, body[:16] + b'\x01' + struct.pack('<IH', other.lowid, other.tcp_port))
+        elif opcode == OP_LOWID_HOLEPUNCH_REQUEST:
+            self.punch(session, *struct.unpack_from('<IH', body))
 
     def reported_ip(self, session):
         """The IP that OP_IDCHANGE gives the daemon."""
@@ -181,11 +157,6 @@ class PunchServer:
     def wait_logins(self, timeout):
         with self.lock:
             return self.logged_in.wait_for(lambda: len(self.sessions) == len(LOWIDS), timeout)
-
-    def close(self):
-        self.sock.close()
-        for session in list(self.sessions.values()):
-            session.sock.close()
 
 
 class NatCallbackServer(PunchServer):

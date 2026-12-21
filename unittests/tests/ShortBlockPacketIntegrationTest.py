@@ -12,15 +12,10 @@ import tempfile
 import zlib
 
 from DaemonConfig import write_amule_conf
-from DaemonRunner import free_ports, retry_port_collisions, running_daemon, start_daemon
-from ECClient import C
-from ED2KLinkIntegrationTest import add_link
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon
+from ECClient import C, add_link
 from Ed2kWire import hello, packet, send
 from HostAddresses import local_ipv4
-
-
-def start(binary, root, ports):
-    return start_daemon(binary, root, ports)
 
 
 def frame(peer, protocol, opcode, data):
