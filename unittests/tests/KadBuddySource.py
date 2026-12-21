@@ -15,8 +15,8 @@ from KadWire import (KADEMLIA2_BOOTSTRAP_REQ, KADEMLIA2_BOOTSTRAP_RES, KADEMLIA2
                      KADEMLIA2_RES, KADEMLIA2_SEARCH_RES, KADEMLIA2_SEARCH_SOURCE_REQ,
                      KADEMLIA_CALLBACK_REQ, KADEMLIA_FINDBUDDY_REQ, KADEMLIA_FINDBUDDY_RES,
                      TAG_BUDDYHASH, TAG_BUDDYPOINTER, TAG_ENCRYPTION, TAG_FILESIZE, TAG_SERVERIP,
-                     TAG_SERVERPORT, TAG_SOURCEIP, TAG_SOURCEPORT, TAG_SOURCETYPE, kad2_hello,
-                     kad_ip, tag, unpack_kad_packet)
+                     TAG_SERVERPORT, TAG_SOURCEIP, TAG_SOURCEPORT, TAG_SOURCETYPE, TAG_SOURCEUPORT,
+                     kad2_hello, kad_ip, tag, unpack_kad_packet)
 
 
 # The fake node's Kad ID, as write_private_contacts packs the first contact.
@@ -231,6 +231,7 @@ class Storer(FakeNode):
 
 OP_EDONKEYPROT, OP_EMULEPROT = 0xE3, 0xC5
 OP_HELLO, OP_CALLBACK, OP_BUDDYPING, OP_BUDDYPONG = 0x01, 0x99, 0x9F, 0xA0
+OP_REASKCALLBACKUDP, OP_REASKCALLBACKTCP, OP_RENDEZVOUS = 0x94, 0x9A, 0xA0
 # CT_MOD_MISCOPTIONS, and its bit for a buddy that relays the requester's hash and crypt options.
 CT_MOD_MISCOPTIONS, MOD_MISCOPT_KADCALLBACK_CRYPT = 0xAA, 1 << 12
 # KadCallbackCrypt.h: a callback request's hint slot, then its crypt fields, then at most this tail.
@@ -249,21 +250,27 @@ class BuddyNode(FakeNode):
     downloader's source search gets the target behind this buddy, and its KADEMLIA_CALLBACK_REQ
     reaches the target as OP_CALLBACK, as a buddy relays it. With relays_crypt, the buddy hello
     says so and the relay keeps the requester's hash and crypt options; without, it relays as a
-    stock buddy does.
+    stock buddy does. With rendezvous, the record also names the target's UDP endpoint, which
+    lets a firewalled downloader ask for a rendezvous, and its OP_REASKCALLBACKUDP reaches the
+    target as OP_REASKCALLBACKTCP.
     """
 
-    def __init__(self, address, file_size, relays_crypt):
+    def __init__(self, address, file_size, relays_crypt, rendezvous=False):
         super().__init__(address, with_buddy_hash=False)
         self.address = address
         self.file_size = file_size
         self.relays_crypt = relays_crypt
+        self.rendezvous = rendezvous
         self.greeted = set()
         self.user_hash = os.urandom(16)
         # The target's KADEMLIA_FINDBUDDY_REQ: <buddy ID 16><client hash 16><TCP port 2><options 1>.
         self.target = None
+        # The target's UDP endpoint: Kad and client UDP share its socket.
+        self.target_udp = None
         self.link = None
         self.linked = threading.Event()
         self.relayed = []
+        self.forwarded = []
         self.listener = socket.socket()
         self.listener.bind((address, 0))
         self.listener.listen(1)
@@ -289,10 +296,13 @@ class BuddyNode(FakeNode):
                     self.send_hello(peer, KADEMLIA2_HELLO_REQ)
                     self.greeted.add(peer)
                 self.handle(packet[1], packet[2:], peer)
+            elif packet[:2] == bytes([OP_EMULEPROT, OP_REASKCALLBACKUDP]) and self.link is not None:
+                self.forward(packet[2:], peer)
 
     def handle(self, opcode, body, peer):
         if opcode == KADEMLIA_FINDBUDDY_REQ:
             self.target = body[:35]
+            self.target_udp = peer
             # Echo its buddy ID; then our hash, our TCP port and no crypt, so the link is plain.
             self.send(peer, KADEMLIA_FINDBUDDY_RES, body[:16] + swap_words(self.user_hash)
                       + struct.pack('<HB', self.tcp_port, 0))
@@ -309,9 +319,11 @@ class BuddyNode(FakeNode):
         """The target as a firewalled source behind this buddy. Only the crypt bits of its connect
         options: with its NAT-T transports, a downloader could ask for a rendezvous instead."""
         tcp_port, options = struct.unpack_from('<HB', self.target, 32)
+        # TAG_SOURCEIP in host order, as Kad carries it; TAG_SERVERIP as aMule stores it.
         tags = [tag(TAG_SOURCETYPE, 0x09, 3),
-                tag(TAG_SOURCEIP, 0x03, kad_ip(self.address)),
+                tag(TAG_SOURCEIP, 0x03, int.from_bytes(socket.inet_aton(self.address), 'big')),
                 tag(TAG_SOURCEPORT, 0x08, tcp_port),
+                *([tag(TAG_SOURCEUPORT, 0x08, self.target_udp[1])] if self.rendezvous else []),
                 tag(TAG_FILESIZE, 0x03, self.file_size),
                 tag(TAG_BUDDYHASH, 0x02, swap_words(self.target[:16]).hex().encode()),
                 tag(TAG_SERVERIP, 0x03, kad_ip(self.address)),
@@ -330,6 +342,16 @@ class BuddyNode(FakeNode):
             tail = rest[HINT_SLOT + CRYPT_FIELDS:]
             body += rest[HINT_SLOT:HINT_SLOT + CRYPT_FIELDS] + (tail if len(tail) <= MAX_TAIL else b'')
         self.link.sendall(struct.pack('<BIB', OP_EMULEPROT, len(body) + 1, OP_CALLBACK) + body)
+
+    def forward(self, reask, requester):
+        """OP_REASKCALLBACKUDP <buddy ID 16><zero hash 16><OP_RENDEZVOUS>... as OP_REASKCALLBACKTCP
+        <requester IP 4><UDP port 2> and the rendezvous after the buddy ID, as aMule's buddy sends a
+        well-formed one. Other reasks are not forwarded."""
+        if len(reask) < 33 or reask[16:32] != bytes(16) or reask[32] != OP_RENDEZVOUS:
+            return
+        self.forwarded.append(reask)
+        body = socket.inet_aton(requester[0]) + struct.pack('<H', requester[1]) + reask[16:]
+        self.link.sendall(struct.pack('<BIB', OP_EMULEPROT, len(body) + 1, OP_REASKCALLBACKTCP) + body)
 
     def hello_answer(self):
         name = b'buddy'
