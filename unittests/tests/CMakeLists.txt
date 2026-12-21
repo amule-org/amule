@@ -4913,6 +4913,7 @@ foreach (long_test IN ITEMS
 	KadBuddyPointerResolveIntegrationTest-hit:157
 	KadBuddyCallbackRetryIntegrationTest-one:157
 	KadSourceBuddyIdIntegrationTest:137
+	ShareWatcherMoveIntegrationTest:117
 	UploadRefillIntegrationTest:117
 	UPnPPortMappingIntegrationTest:99
 	KadBuddyPointerType7IntegrationTest-pointer:94
@@ -4925,6 +4926,20 @@ foreach (long_test IN ITEMS
 	UploadDrainTimeoutIntegrationTest:72
 	ServerCallbackFailIntegrationTest:70
 	UploadRead-diagnostics:61
+	GlobalSourceRequestIntegrationTest:61
+	ServerIPv6CallbackIntegrationTest:61
+	ServerListFallbackIntegrationTest:45
+	ShareExclusionLifecycleIntegrationTest:39
+	StatusEventsIntegrationTest:38
+	UploadEndedIntegrationTest:35
+	CompletedFileDeleteIntegrationTest:29
+	SleepModeDaemonIntegrationTest:26
+	AmuleApiRestartIntegrationTest:24
+	KadCallbackTargetIntegrationTest-quic6:24
+	ClientModHistoryIntegrationTest:24
+	KadCallbackTargetIntegrationTest-utp:23
+	ChatCaptchaIntegrationTest:23
+	SleepInhibitionTest:23
 )
 	string (REPLACE ":" ";" long_test "${long_test}")
 	list (GET long_test 0 long_test_name)
