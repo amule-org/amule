@@ -25,6 +25,8 @@ unsigned clockReads = 0;
 bool queryDuringNotification = false;
 bool verifiedDuringNotification = true;
 bool lanMode = false;
+bool contactToAsk = true;
+unsigned nodeSearches = 0;
 constexpr uint16_t internalPort = 4665;
 constexpr uint16_t externalPort = 5678;
 constexpr uint32_t peer = 0x01020304;
@@ -121,7 +123,8 @@ bool CPrefs::FindExternKadPort(bool)
 }
 bool CSearchManager::FindNodeFWCheckUDP()
 {
-	return true;
+	nodeSearches += contactToAsk;
+	return contactToAsk;
 }
 void CSearchManager::CancelNodeFWCheckUDPSearch() {}
 bool CClientList::DoRequestFirewallCheckUDP(const CContact &)
@@ -146,6 +149,8 @@ public:
 		now = 1000000;
 		notifications = 0;
 		lanMode = false;
+		contactToAsk = true;
+		nodeSearches = 0;
 		queryDuringNotification = false;
 		wxAppConsole::SetInstance(appGuard.original);
 		theApp = &app;
@@ -603,4 +608,18 @@ TEST(KadUDPFirewallIntegration, ConfirmedOpenKeepsUnconfirmedTestersSecondPacket
 	CUDPFirewallTester::SetUDPFWCheckResult(true, false, peer + 2, externalPort);
 	ASSERT_FALSE(CUDPFirewallTester::IsFirewalledUDP(false));
 	ASSERT_FALSE(CKademlia::GetPrefs()->GetUseExternKadPort());
+}
+
+TEST(KadUDPFirewallIntegration, TesterSearchWaitsForAContactToAsk)
+{
+	CUDPFirewallTesterFixture fixture;
+	contactToAsk = false;
+	CUDPFirewallTester::Connected();
+	CUDPFirewallTester::ReCheckFirewallUDP(false);
+	CUDPFirewallTester::Connected();
+	contactToAsk = true;
+	CUDPFirewallTester::Connected();
+	ASSERT_EQUALS(1u, nodeSearches);
+	CUDPFirewallTester::Connected();
+	ASSERT_EQUALS(1u, nodeSearches);
 }

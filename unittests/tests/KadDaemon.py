@@ -92,11 +92,13 @@ LAN_MODE_TIMEOUT = 15
 
 def write_contacts(root, contacts):
     """Write nodes.dat with these (address, UDP port, TCP port, version) contacts, the first with the
-    Kad ID that write_private_contacts gives its first."""
+    Kad ID that write_private_contacts gives its first. A fifth value is the contact's own Kad ID, in
+    the byte order of kad_id()."""
     packed = b''.join(
-        struct.pack('<4IIHHB2IB', 0xA0000000 + index, 0, 0, 1,
-                    int.from_bytes(socket.inet_aton(address), 'big'), udp_port, tcp_port, version, 0, 0, 1)
-        for index, (address, udp_port, tcp_port, version) in enumerate(contacts))
+        (own_id[0] if own_id else struct.pack('<4I', 0xA0000000 + index, 0, 0, 1))
+        + struct.pack('<IHHB2IB', int.from_bytes(socket.inet_aton(address), 'big'), udp_port, tcp_port,
+                      version, 0, 0, 1)
+        for index, (address, udp_port, tcp_port, version, *own_id) in enumerate(contacts))
     (Path(root) / 'nodes.dat').write_bytes(struct.pack('<III', 0, 2, len(contacts)) + packed)
 
 

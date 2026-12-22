@@ -24,9 +24,11 @@ KADEMLIA_FIREWALLED_REQ = 0x50
 KADEMLIA_FINDBUDDY_REQ = 0x51
 KADEMLIA_CALLBACK_REQ = 0x52
 KADEMLIA_FIREWALLED2_REQ = 0x53
+KADEMLIA_FIREWALLED_RES = 0x58
 KADEMLIA_FIREWALLED_ACK_RES = 0x59
 KADEMLIA_FINDBUDDY_RES = 0x5A
 KADEMLIA2_PING, KADEMLIA2_PONG = 0x60, 0x61
+KADEMLIA2_FIREWALLUDP = 0x62
 
 TAG_SOURCETYPE, TAG_SOURCEIP, TAG_SOURCEPORT, TAG_FILESIZE = b'\xff', b'\xfe', b'\xfd', b'\x02'
 TAG_SERVERIP, TAG_SERVERPORT, TAG_BUDDYHASH, TAG_ENCRYPTION = b'\xfb', b'\xfa', b'\xf8', b'\xf3'
@@ -84,6 +86,8 @@ def kad2_hello(*, peer_id=None, tcp_port=1, version=8):
 
 MAGIC_UDP_SYNC_CLIENT = 0x395F2EC1
 MARKER_KAD_NODE_ID = 0x04
+# The sender key in the packets encrypted() makes: a daemon's answer comes encrypted with it.
+SENDER_KEY = 0x11111111
 
 
 def rc4(key, data):
@@ -106,5 +110,19 @@ def encrypted(packet, kad_id, receiver_key):
     """As EncryptSendClient sends to a known Kad ID."""
     random_part = os.urandom(2)
     key = hashlib.md5(kad_id + random_part).digest()
-    body = struct.pack('<IBII', MAGIC_UDP_SYNC_CLIENT, 0, receiver_key, 0x11111111) + packet
+    body = struct.pack('<IBII', MAGIC_UDP_SYNC_CLIENT, 0, receiver_key, SENDER_KEY) + packet
     return bytes([MARKER_KAD_NODE_ID]) + random_part + rc4(key, body)
+
+
+def decrypted(packet, key):
+    """The Kad packet in a datagram from EncryptSendClient, or packet itself if it is plain. key is the
+    receiver key it was sent with, or the receiver's Kad ID as packets carry it."""
+    if packet[:1] in (b'\xe4', b'\xe5'):
+        return packet
+    if isinstance(key, int):
+        key = struct.pack('<I', key)
+    plain = rc4(hashlib.md5(key + packet[1:3]).digest(), packet[3:])
+    magic, padding = struct.unpack_from('<IB', plain)
+    assert magic == MAGIC_UDP_SYNC_CLIENT, 'not encrypted with this key'
+    # After the padding come the receiver and the sender key.
+    return plain[5 + padding + 8:]
