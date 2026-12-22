@@ -1153,7 +1153,6 @@ TEST(LibSocketTransport, ACleanEndWaitsForItsUnreadBytes)
 
 TEST(LibSocketTransport, AFailedEndIsReportedAtOnce)
 {
-	// CEMSocket drops every read once LastError() is set, so waiting would only delay the end.
 	CDirectNotifications directNotifications;
 	CEndProbe socket;
 	CFakeTransport *fake = Attach(socket);

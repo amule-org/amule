@@ -9,6 +9,7 @@ import threading
 import time
 
 from ECClient import exact
+from Ed2kObfuscation import ClientStream
 from Ed2kWire import OP_HELLOANSWER, send
 from HostAddresses import DEAD_PORT
 from KadDaemon import FILE_SIZE
@@ -123,9 +124,9 @@ class FakeNode(threading.Thread):
         self.send(peer, opcode,
                   kad2_hello(peer_id=NODE_ID, tcp_port=SOURCE_PORT, version=NODE_VERSION))
 
-    def send_records(self, peer, target, records):
-        """Answer a source search at target with one SOURCE_ID entry per tag list."""
-        entries = b''.join(SOURCE_ID + bytes([len(tags)]) + b''.join(tags) for tags in records)
+    def send_records(self, peer, target, records, source_id=SOURCE_ID):
+        """Answer a source search at target with one source_id entry per tag list."""
+        entries = b''.join(source_id + bytes([len(tags)]) + b''.join(tags) for tags in records)
         self.send(peer, KADEMLIA2_SEARCH_RES,
                   NODE_ID + target + struct.pack('<H', len(records)) + entries)
 
@@ -148,6 +149,11 @@ class FakeNode(threading.Thread):
                     self.send_hello(peer, KADEMLIA2_HELLO_REQ)
                     self.greeted = True
                 self.handle(packet[1], packet[2:], peer)
+            elif packet[:1] == bytes([OP_EMULEPROT]):
+                self.handle_client(packet[1], packet[2:], peer)
+
+    def handle_client(self, opcode, body, peer):
+        """An eD2k client datagram, as a buddy gets them."""
 
     def handle(self, opcode, body, peer):
         if opcode == KADEMLIA2_BOOTSTRAP_REQ:
@@ -239,7 +245,7 @@ class Storer(FakeNode):
 OP_EDONKEYPROT, OP_EMULEPROT = 0xE3, 0xC5
 OP_HELLO, OP_CALLBACK, OP_BUDDYPING, OP_BUDDYPONG = 0x01, 0x99, 0x9F, 0xA0
 OP_REASKCALLBACKUDP, OP_REASKCALLBACKTCP, OP_RENDEZVOUS = 0x94, 0x9A, 0xA0
-OP_NATT_ENDPOINT_HINT = 0xAA
+OP_NATT_ENDPOINT_HINT, OP_KADCALLBACK_CRYPT = 0xAA, 0xAD
 # CT_MOD_MISCOPTIONS, and its bit for a buddy that relays the requester's hash and crypt options.
 CT_MOD_MISCOPTIONS, MOD_MISCOPT_KADCALLBACK_CRYPT = 0xAA, 1 << 12
 # The connect options bit of a source that takes OP_DIRECTCALLBACKREQ.
@@ -251,6 +257,8 @@ RENDEZVOUS_SIZE = 73
 # The target punches for 0.5 s (kSteadyPunchWindowMs) with its first handoff. The hint comes later, as
 # over a real path, so all of those are dropped.
 HINT_DELAY_S = 0.7
+# A target waits 3 s for the crypt fields of a callback (kReaskWaitMs).
+CRYPT_DELAY_S = 1
 
 
 class Firewalls(threading.Thread):
@@ -312,6 +320,9 @@ class BuddyNode(FakeNode):
       source search gets the target behind this buddy, and its KADEMLIA_CALLBACK_REQ reaches the
       target as OP_CALLBACK, as a buddy relays it. With relays_crypt, the buddy hello says so and
       the relay keeps the requester's hash and crypt options; without, it relays as a stock buddy.
+      A downloader that requires obfuscation sends these in an OP_REASKCALLBACKUDP too, which every
+      buddy passes on: before the callback, or with crypt_late after it. The target may require
+      obfuscation of its buddy as well, so with crypt_late not None the link is obfuscated.
     - rendezvous: the same, and the record names the target's UDP endpoint, which lets a
       firewalled downloader ask for a rendezvous. Its OP_REASKCALLBACKUDP reaches the target as
       OP_REASKCALLBACKTCP.
@@ -325,8 +336,13 @@ class BuddyNode(FakeNode):
       OP_DIRECTCALLBACKREQ at its UDP endpoint; direct_natt also declares its NAT-T transports.
     """
 
-    def __init__(self, address, file_size, relays_crypt, route='callback', firewalls=None):
+    def __init__(self, address, file_size, relays_crypt, route='callback', firewalls=None,
+                 crypt_late=None):
         super().__init__(address, with_buddy_hash=False)
+        self.crypt_late = crypt_late
+        # The reask with crypt fields that waits for the callback, as (body, requester), and all of them.
+        self.unsent_crypt = None
+        self.crypt_fields = []
         self.address = address
         self.file_size = file_size
         self.relays_crypt = relays_crypt
@@ -386,10 +402,10 @@ class BuddyNode(FakeNode):
             self.target = body[:35]
             self.target_udp = peer
             if self.route in ('callback', 'rendezvous', 'rendezvous6'):
-                # Echo its buddy ID; then our hash, our TCP port and no crypt, so the link is plain.
+                # Echo its buddy ID; then our hash, our TCP port and our crypt options, 0 for a plain link.
                 # Encrypted to its Kad ID, the inverse of its buddy ID, so it has our key for a refresh.
                 offer = (bytes([0xE4, KADEMLIA_FINDBUDDY_RES]) + body[:16] + swap_words(self.user_hash)
-                         + struct.pack('<HB', self.tcp_port, 0))
+                         + struct.pack('<HB', self.tcp_port, 0 if self.crypt_late is None else 3))
                 self.sock.sendto(encrypted(offer, bytes(0xFF ^ byte for byte in body[:16]), 0), peer)
         elif opcode == KADEMLIA2_SEARCH_SOURCE_REQ and self.target is not None:
             self.send(peer, KADEMLIA2_SEARCH_RES, NODE_ID + body[:16] + struct.pack('<H', 1)
@@ -437,11 +453,27 @@ class BuddyNode(FakeNode):
             tail = rest[HINT_SLOT + CRYPT_FIELDS:]
             body += rest[HINT_SLOT:HINT_SLOT + CRYPT_FIELDS] + (tail if len(tail) <= MAX_TAIL else b'')
         self.link.sendall(struct.pack('<BIB', OP_EMULEPROT, len(body) + 1, OP_CALLBACK) + body)
+        if self.unsent_crypt is not None:
+            time.sleep(CRYPT_DELAY_S)
+            self.pass_on(*self.unsent_crypt)
+            self.unsent_crypt = None
+
+    def pass_on(self, reask, requester, port=None):
+        """OP_REASKCALLBACKUDP <buddy ID 16>... as OP_REASKCALLBACKTCP <requester IP 4><UDP port 2>..."""
+        body = socket.inet_aton(requester[0]) + struct.pack('<H', port or requester[1]) + reask[16:]
+        self.link.sendall(struct.pack('<BIB', OP_EMULEPROT, len(body) + 1, OP_REASKCALLBACKTCP) + body)
 
     def forward(self, reask, requester):
         """OP_REASKCALLBACKUDP <buddy ID 16><zero hash 16><OP_RENDEZVOUS>... as OP_REASKCALLBACKTCP
         <requester IP 4><UDP port 2> and the rendezvous after the buddy ID, as aMule's buddy sends a
-        well-formed one. Other reasks are not forwarded."""
+        well-formed one. The crypt fields of a callback go the same way. Other reasks are not forwarded."""
+        if reask[16:33] == bytes(16) + bytes([OP_KADCALLBACK_CRYPT]):
+            self.crypt_fields.append(reask)
+            if self.crypt_late:
+                self.unsent_crypt = reask, requester
+            else:
+                self.pass_on(reask, requester)
+            return
         if len(reask) < 33 or reask[16:32] != bytes(16) or reask[32] != OP_RENDEZVOUS:
             return
         self.forwarded.append(reask)
@@ -454,8 +486,7 @@ class BuddyNode(FakeNode):
             self.unhinted = requester, reask
             if self.firewalls.blocked:
                 self.hint(udp6_element(EXT_SERVED_UDP6, DEAD_PORT), delay=0)
-        body = socket.inet_aton(requester[0]) + struct.pack('<H', port) + reask[16:]
-        self.link.sendall(struct.pack('<BIB', OP_EMULEPROT, len(body) + 1, OP_REASKCALLBACKTCP) + body)
+        self.pass_on(reask, requester, port)
 
     def hint(self, block, delay=HINT_DELAY_S):
         """Pass the block of the target's refresh on to the requester that waits for it."""
@@ -485,6 +516,8 @@ class BuddyNode(FakeNode):
     def serve_link(self):
         try:
             sock = self.listener.accept()[0]
+            if self.crypt_late is not None:
+                sock = ClientStream(sock, self.user_hash)
             while True:
                 protocol, length = struct.unpack('<BI', exact(sock, 5))
                 data = exact(sock, length)

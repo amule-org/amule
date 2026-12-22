@@ -81,7 +81,7 @@ class PunchServer(FakeServer):
     @staticmethod
     def bind_udp(address, port):
         """A UDP socket at one of the server's fixed offsets from its TCP port."""
-        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock = socket.socket(socket.AF_INET6 if ':' in address else socket.AF_INET, socket.SOCK_DGRAM)
         try:
             sock.bind((address, port))
         except OSError as error:
@@ -182,12 +182,13 @@ class NatCallbackServer(PunchServer):
         for sock in (self.status, self.obfuscated):
             threading.Thread(target=self.serve_udp, args=(sock,), daemon=True).start()
 
-    def status_answer(self, challenge):
+    def status_answer(self, challenge, users=len(LOWIDS), port_offset=OBFUSCATED_PORT_OFFSET,
+                      key=SERVER_UDP_KEY):
         # Users, files, max users, soft and hard file limits, UDP flags, LowID users, then the
         # obfuscation ports and the UDP key (src/ServerUDPSocket.cpp, OP_GLOBSERVSTATRES).
         return bytes([OP_EDONKEYPROT, OP_GLOBSERVSTATRES]) + struct.pack(
-            '<8IHHI', challenge, len(LOWIDS), 2, 100, 0, 0, self.UDP_FLAGS, len(LOWIDS),
-            self.port + OBFUSCATED_PORT_OFFSET, 0, SERVER_UDP_KEY)
+            '<8IHHI', challenge, users, 2, 100, 0, 0, self.UDP_FLAGS, len(LOWIDS),
+            self.port + port_offset, 0, key)
 
     def serve_udp(self, sock):
         while True:
