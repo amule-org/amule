@@ -1155,5 +1155,8 @@
   "shared_verify_started_selected_zero": "Pārbaude sākta {n} datnēm. Rezultāti parādīsies aMule žurnālā.",
   "downloads_confirm_cancel_selected_one": "Atcelt {n} atlasīto lejupielādi?",
   "downloads_confirm_cancel_selected_other": "Atcelt {n} atlasītās lejupielādes?",
-  "downloads_confirm_cancel_selected_zero": "Atcelt {n} atlasītās lejupielādes?"
+  "downloads_confirm_cancel_selected_zero": "Atcelt {n} atlasītās lejupielādes?",
+  "prefs_field_security_kad_node_protection_enabled": "Aizsargāt Kad no mezgliem, kas atkārtoti maina savu ID",
+  "comments_no_ratings": "Vēl nav saņemts neviens vērtējums.",
+  "comments_ratings_received": "Saņemtie vērtējumi: {n}"
 }
