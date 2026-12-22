@@ -4632,6 +4632,12 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND BUILD_AMULEAPI AND UNIX AND NO
 				$<TARGET_FILE:amuled> $<TARGET_FILE:amuleapi>
 		)
 		set_tests_properties (SharedMembershipIntegrationTest PROPERTIES LABELS "integration")
+		add_test (NAME RatingRangeIntegrationTest
+			COMMAND ${Python3_EXECUTABLE}
+				${CMAKE_CURRENT_SOURCE_DIR}/RatingRangeIntegrationTest.py
+				$<TARGET_FILE:amuled> $<TARGET_FILE:amuleapi>
+		)
+		set_tests_properties (RatingRangeIntegrationTest PROPERTIES LABELS "integration")
 		add_test (NAME PagedFirstUpdateIntegrationTest
 			COMMAND ${Python3_EXECUTABLE} -u
 				${CMAKE_CURRENT_SOURCE_DIR}/PagedFirstUpdateIntegrationTest.py
@@ -4942,6 +4948,7 @@ foreach (ec_wire_test IN ITEMS
 	SharedFileReverifyIntegrationTest
 	SharedListDuringReloadIntegrationTest
 	SharedMembershipIntegrationTest
+	RatingRangeIntegrationTest
 	ShortBlockPacketIntegrationTest
 	StartPausedIntegrationTest
 	SleepModeDaemonIntegrationTest

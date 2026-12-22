@@ -1372,6 +1372,9 @@ void CKnownFile::UpdateAutoUpPriority()
 
 void CKnownFile::SetFileCommentRating(const wxString &strNewComment, int8 iNewRating)
 {
+	if (!m_bCommentLoaded) {
+		LoadComment();
+	}
 	if (m_strComment != strNewComment || m_iRating != iNewRating) {
 		SetLastPublishTimeKadNotes(0);
 		if (IsPartFile()) {
