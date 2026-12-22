@@ -65,6 +65,9 @@ function (add_muleunit_test name)
 	add_test (NAME ${name} COMMAND ${name})
 endfunction ()
 
+# Bounded header recognition used before opening or previewing a media file.
+add_muleunit_test (MediaExecutableSignatureTest)
+
 # Forwarding-capability seam shared by the real CEC_Prefs_Packet constructor (emission)
 # and its CLIENT_GUI apply path (decoding), exercised against the real ec library.
 # See ECPcpCapabilityTest.cpp for the seam contract.
