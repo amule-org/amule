@@ -233,7 +233,21 @@ const RATING_OPTIONS = [0, 1, 2, 3, 4, 5];
 export function CommentsList({ comments }) {
   const list = comments || [];
   if (!list.length) return html`<${Placeholder} kind="info">${t("comments_none")}<//>`;
+  // Both 0 and -1 mean no rating.
+  const counts = [0, 0, 0, 0, 0, 0];
+  for (const { rating } of list) {
+    if (Number.isInteger(rating) && rating >= 1 && rating <= 5) counts[rating]++;
+  }
+  const total = counts.slice(1).reduce((sum, n) => sum + n, 0);
   return html`
+    <div class="comments-ratings-summary">
+      ${total ? html`
+        <span>${t("comments_ratings_received", { n: total })}</span>
+        ${RATING_OPTIONS.filter((r) => r > 0 && counts[r] > 0).map((r) => html`
+          <span key=${r} class=${"rating-" + r}>${ratingLabel(r)}: ${counts[r]}</span>
+        `)}
+      ` : t("comments_no_ratings")}
+    </div>
     <table class="comments-list">
       <thead><tr>
         <th>${t("comments_col_username")}</th>

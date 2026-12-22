@@ -880,6 +880,7 @@ table.data.virtual td.name .name-pick-label { display: none; }
 .rename-row .input { flex: 1; }
 .comments-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .comments-count { font-size: 13px; color: var(--text-dim); }
+.comments-ratings-summary { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 13px; margin: 8px 0; }
 .comments-list { width: 100%; border-collapse: collapse; font-size: 13px; }
 .comments-list th {
   text-align: left; font-weight: 600; color: var(--text-dim);
