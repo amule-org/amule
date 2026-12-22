@@ -1735,11 +1735,11 @@ void CSearch::ProcessResultNotes(const CUInt128 &answer, TagPtrList *info)
 	// note rides the next search-results poll, search files carrying no EC change-generation.
 	for (CSearchFile *searchFile : searchFiles) {
 #ifndef AMULE_DAEMON
-		const bool hadLowVote = searchFile->HasPoorOrInvalidKadRating();
+		const bool hadFakeVote = searchFile->HasFakeKadRating();
 #endif
 		searchFile->AddNote(entry->Copy());
 #ifndef AMULE_DAEMON
-		if (!hadLowVote && searchFile->HasPoorOrInvalidKadRating()) {
+		if (!hadFakeVote && searchFile->HasFakeKadRating()) {
 			Notify_Search_Update_Result(searchFile);
 		}
 #endif
