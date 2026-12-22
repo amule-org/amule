@@ -748,7 +748,10 @@ public:
 			return entry.path == path && entry.ip == ip && entry.peerHash == peerHash;
 		});
 		if (same != m_pending.end()) {
-			return false;
+			if (!same->completed) {
+				return false;
+			}
+			m_pending.erase(same);
 		}
 		if (m_pending.size() >= kMaxPendingRendezvous) {
 			m_pending.erase(m_pending.begin());
@@ -763,34 +766,33 @@ public:
 		Evict(now);
 		auto match =
 			std::find_if(m_pending.begin(), m_pending.end(), [ip, &peerHash](const Entry &entry) {
-				return entry.ip == ip && entry.peerHash == peerHash;
+				return !entry.completed && entry.ip == ip && entry.peerHash == peerHash;
 			});
 		if (match == m_pending.end()) {
 			match = std::find_if(m_pending.begin(), m_pending.end(), [ip](const Entry &entry) {
-				return entry.ip == ip && !entry.peerHash;
+				return !entry.completed && entry.ip == ip && !entry.peerHash;
 			});
 		}
 		if (match == m_pending.end()) {
 			return std::nullopt;
 		}
-		const RendezvousPath path = match->path;
-		m_pending.erase(match);
-		return path;
+		match->completed = true;
+		return match->path;
 	}
 	//! As TakeSuccess() for a stream over IPv6, which has no IPv4 to match: only a rendezvous that
 	//! named the peer's hash.
 	std::optional<RendezvousPath> TakeSuccessByHash(const Hash &peerHash, std::uint64_t now)
 	{
 		Evict(now);
-		const auto match = std::find_if(m_pending.begin(),
-			m_pending.end(),
-			[&peerHash](const Entry &entry) { return entry.peerHash == peerHash; });
+		const auto match =
+			std::find_if(m_pending.begin(), m_pending.end(), [&peerHash](const Entry &entry) {
+				return !entry.completed && entry.peerHash == peerHash;
+			});
 		if (match == m_pending.end()) {
 			return std::nullopt;
 		}
-		const RendezvousPath path = match->path;
-		m_pending.erase(match);
-		return path;
+		match->completed = true;
+		return match->path;
 	}
 	//! The IPv6 address the peer named in a rendezvous already noted, for LatestPath().
 	void NoteIPv6(RendezvousPath path, const Hash &peerHash, const CNetworkAddress &ipv6)
@@ -802,7 +804,8 @@ public:
 			match->ipv6 = ipv6;
 		}
 	}
-	//! The path of the latest live rendezvous with @a address, left in place for its hello.
+	//! The path of the latest live rendezvous with @a address, completed or not: when both sides
+	//! dial, a second stream may follow the one that completed it.
 	std::optional<RendezvousPath> LatestPath(const CNetworkAddress &address, std::uint64_t now) const
 	{
 		const CNetworkAddress peer = address.Unmapped();
@@ -828,6 +831,7 @@ private:
 		std::optional<Hash> peerHash;
 		std::uint64_t notedAt;
 		CNetworkAddress ipv6 = CNetworkAddress::Absent();
+		bool completed = false;
 	};
 	void Evict(std::uint64_t now)
 	{

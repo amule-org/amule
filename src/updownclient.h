@@ -554,6 +554,7 @@ public:
 		m_natCallbackDial = false;
 		m_natCallbackFailureKey = {};
 		m_natCallbackAnswersOwnRequest = false;
+		m_answerOpener = EConnectionOpener::Dial;
 	}
 	bool TakeNatCallbackRequestOnFailure(
 		NatCallback::CallbackFailureKey &failureKey, bool &answersOwnRequest)

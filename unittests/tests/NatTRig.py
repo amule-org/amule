@@ -5,6 +5,7 @@ import contextlib
 import errno
 import os
 from pathlib import Path
+import select
 import socket
 import struct
 import sys
@@ -14,7 +15,7 @@ import time
 from DaemonConfig import daemon_env, write_amule_conf
 from DaemonRunner import PortCollision, free_ports, running_daemon
 from ECClient import C, integer, string
-from Ed2kObfuscation import decode_from_client, encode_to_client
+from Ed2kObfuscation import decode, decode_from_client, encode, encode_to_client
 from Ed2kServer import (OP_FOUNDSOURCES, OP_FOUNDSOURCES_OBFU, OP_GETSOURCES, OP_GETSOURCES_OBFU,
                         OP_IDCHANGE, OP_LOWID_HOLEPUNCH_INFO, OP_LOWID_HOLEPUNCH_REQUEST,
                         SRV_TCPFLG_LOWID_HOLEPUNCH, SRV_TCPFLG_NAT_CALLBACK,
@@ -48,6 +49,9 @@ UTP, QUIC, CAPS, CAPS_ACK = 0x00, 0x01, 0x02, 0x03
 # EAQC frame: "EAQC", version, then the options byte.
 CAPS_MAGIC = b'EAQC'
 CAP_UTP = 0x80
+# The options byte of a CAPS_ACK, after 0xB2, the frame type, the magic and the version.
+CAPS_OPTIONS = 2 + 5
+NATT_FRAME = 0xB2
 OBFUSCATION_OFF = {'Obfuscation': {'IsClientCryptLayerSupported': 0, 'IsCryptLayerRequested': 0,
                                    'IsClientCryptLayerRequired': 0}}
 
@@ -156,13 +160,14 @@ class PunchServer(FakeServer):
 
     def wait_logins(self, timeout):
         with self.lock:
-            return self.logged_in.wait_for(lambda: len(self.sessions) == len(LOWIDS), timeout)
+            return self.logged_in.wait_for(lambda: len(self.sessions) == len(self.lowids), timeout)
 
 
 class NatCallbackServer(PunchServer):
     """Runs the NAT callback for its two daemons; forwards each 0xA6 by TCP or by UDP."""
 
     ID_FLAGS = SRV_TCPFLG_TCPOBFUSCATION | SRV_TCPFLG_NAT_CALLBACK
+    UDP_FLAGS = SRV_UDPFLG_UDPOBFUSCATION
 
     def __init__(self, address, lowids, delivery):
         super().__init__(address, lowids, one_way=True)
@@ -181,7 +186,7 @@ class NatCallbackServer(PunchServer):
         # Users, files, max users, soft and hard file limits, UDP flags, LowID users, then the
         # obfuscation ports and the UDP key (src/ServerUDPSocket.cpp, OP_GLOBSERVSTATRES).
         return bytes([OP_EDONKEYPROT, OP_GLOBSERVSTATRES]) + struct.pack(
-            '<8IHHI', challenge, len(LOWIDS), 2, 100, 0, 0, SRV_UDPFLG_UDPOBFUSCATION, len(LOWIDS),
+            '<8IHHI', challenge, len(LOWIDS), 2, 100, 0, 0, self.UDP_FLAGS, len(LOWIDS),
             self.port + OBFUSCATED_PORT_OFFSET, 0, SERVER_UDP_KEY)
 
     def serve_udp(self, sock):
@@ -237,6 +242,90 @@ class NatCallbackServer(PunchServer):
         for name in ('status', 'obfuscated'):
             with contextlib.suppress(AttributeError, OSError):
                 getattr(self, name).close()
+
+
+class Relay:
+    """A UDP hop between two daemons. Each daemon talks to its own relay socket, which forwards to
+    the other daemon from the other relay socket. NAT-T frames of a dropped type go nowhere.
+
+    hashes, each daemon's user hash by name, lets it read obfuscated frames. The daemons and the
+    relay share address, so the relay does not change the key's sender IP.
+    """
+
+    def __init__(self, address, drop, clear_utp):
+        self.address = address
+        self.drop = drop
+        self.clear_utp = clear_utp
+        self.hashes = {}
+        self.sockets = {}
+        self.real = {}
+        for name in ('a', 'b'):
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            sock.bind((address, 0))
+            self.sockets[name] = sock
+        # (time, sender, frame type) of every NAT-T frame forwarded or dropped.
+        self.frames = []
+        self.lock = threading.Lock()
+        self.running = True
+
+    def port_for(self, name):
+        """The port the daemon called name sends to, to reach the other."""
+        return self.sockets[name].getsockname()[1]
+
+    def start(self, real):
+        self.real = real
+        threading.Thread(target=self.forward, daemon=True).start()
+
+    def forward(self):
+        other = {'a': 'b', 'b': 'a'}
+        by_socket = {sock: name for name, sock in self.sockets.items()}
+        while self.running:
+            ready, _, _ = select.select(list(self.sockets.values()), [], [], 0.2)
+            for sock in ready:
+                try:
+                    data, _ = sock.recvfrom(65535)
+                except OSError:
+                    continue
+                sender = by_socket[sock]
+                data = self.filter(sender, data)
+                if data is not None:
+                    with contextlib.suppress(OSError):
+                        self.sockets[other[sender]].sendto(data, self.real[other[sender]])
+
+    def filter(self, sender, data):
+        key = self.hashes.get('b' if sender == 'a' else 'a')
+        if key is None or data[:1] == bytes([NATT_FRAME]):
+            return self.filter_frame(sender, data)
+        payload = decode(data, key, self.address)[1]
+        if payload is None:
+            return data
+        kept = self.filter_frame(sender, payload)
+        return data if kept is payload else kept and encode(kept, key, self.address)
+
+    def filter_frame(self, sender, data):
+        if len(data) < 2 or data[0] != NATT_FRAME:
+            return data
+        frame = data[1]
+        with self.lock:
+            self.frames.append((time.monotonic(), sender, frame))
+        if frame in self.drop:
+            return None
+        if (self.clear_utp and frame == CAPS_ACK and sender == 'a' and len(data) > CAPS_OPTIONS
+                and data[2:6] == CAPS_MAGIC):
+            data = bytearray(data)
+            data[CAPS_OPTIONS] &= ~CAP_UTP & 0xff
+            return bytes(data)
+        return data
+
+    def sent(self, sender, frame):
+        """When sender sent frames of this type."""
+        with self.lock:
+            return [at for at, who, kind in self.frames if who == sender and kind == frame]
+
+    def close(self):
+        self.running = False
+        for sock in self.sockets.values():
+            sock.close()
 
 
 def merge_clients(ec, cache):
@@ -344,7 +433,7 @@ def log_in(binary, nodes, server, address, stack, env=None, connect=True):
         assert node.ec.call(C['EC_OP_SERVER_ADD'], [
             string(C['EC_TAG_SERVER_ADDRESS'], f'{address}:{server.port}')])[0] == C['EC_OP_NOOP']
         assert node.ec.call(C['EC_OP_SERVER_CONNECT'])[0] == C['EC_OP_NOOP']
-    assert server.wait_logins(30), 'the daemons did not both log in'
+    assert server.wait_logins(30), 'not every daemon logged in'
     for node in nodes:
         node.user_hash = server.sessions[server.lowids[node.ports[1]]].hash
 

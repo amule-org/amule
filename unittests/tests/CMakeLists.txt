@@ -4005,6 +4005,19 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				${CMAKE_CURRENT_SOURCE_DIR}/ServerCallbackFailIntegrationTest.py $<TARGET_FILE:amuled>
 		)
 		set_tests_properties (ServerCallbackFailIntegrationTest PROPERTIES LABELS "integration")
+		# A free upload slot goes to a waiting LowID peer that the uploader calls back.
+		set (upload_callbacks server)
+		if (ENABLE_NAT_TRAVERSAL)
+			list (APPEND upload_callbacks punch)
+		endif ()
+		foreach (route IN LISTS upload_callbacks)
+			add_test (NAME UploadCallbackIntegrationTest-${route}
+				COMMAND ${Python3_EXECUTABLE}
+					${CMAKE_CURRENT_SOURCE_DIR}/UploadCallbackIntegrationTest.py
+					$<TARGET_FILE:amuled> ${route}
+			)
+			set_tests_properties (UploadCallbackIntegrationTest-${route} PROPERTIES LABELS "integration")
+		endforeach ()
 		# A LowID source dials the downloader back when their server relays the callback request.
 		set (server_callbacks ipv4)
 		if (ENABLE_IPV6)
@@ -4129,10 +4142,24 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				add_server_punch_test (NatTKeepaliveObfuscationIntegrationTest-${keepalive}
 					NatTKeepaliveObfuscationIntegrationTest.py ${keepalive})
 			endforeach ()
-			# A forwarded NAT callback makes its target dial the requester.
-			foreach (delivery tcp udp)
-				add_server_punch_test (NatCallbackIntegrationTest-${delivery}
-					NatCallbackIntegrationTest.py ${delivery})
+			# A forwarded NAT callback makes its target dial the requester: also after a refused hole
+			# punch, with obfuscation required, over the other transport when the first fails, and when
+			# the server's first status answer comes after the source.
+			set (nat_callbacks)
+			if (ENABLE_QUIC)
+				list (APPEND nat_callbacks tcp udp after_punch require_quic late_status)
+				# The same through the server of a source on another server.
+				add_server_punch_test (ForeignCallbackIntegrationTest ForeignCallbackIntegrationTest.py)
+			endif ()
+			if (ENABLE_UTP)
+				list (APPEND nat_callbacks require_utp)
+			endif ()
+			if (ENABLE_UTP AND ENABLE_QUIC)
+				list (APPEND nat_callbacks quic_to_utp utp_to_quic)
+			endif ()
+			foreach (callback IN LISTS nat_callbacks)
+				add_server_punch_test (NatCallbackIntegrationTest-${callback}
+					NatCallbackIntegrationTest.py ${callback})
 			endforeach ()
 			# A hello ends a NAT-T dial, whichever stream brings it.
 			if (ENABLE_UTP)
@@ -4958,6 +4985,13 @@ foreach (chain_test IN ITEMS
 	NatTObfuscationIntegrationTest-unsupported:5
 	NatCallbackIntegrationTest-udp:8
 	NatCallbackIntegrationTest-tcp:7
+	NatCallbackIntegrationTest-after_punch:7
+	NatCallbackIntegrationTest-require_quic:8
+	NatCallbackIntegrationTest-quic_to_utp:9
+	NatCallbackIntegrationTest-require_utp:7
+	ForeignCallbackIntegrationTest:15
+	NatCallbackIntegrationTest-utp_to_quic:30
+	NatCallbackIntegrationTest-late_status:43
 	NatTAdmissionIntegrationTest:16
 	NatTObfuscationIntegrationTest-supported_dot_zero:11
 	NatTObfuscationIntegrationTest-supported_required:11

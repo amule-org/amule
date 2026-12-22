@@ -187,12 +187,12 @@ class FakeServer:
 class HolePunchServer(FakeServer):
     """Logs the daemon in as a LowID that may ask for hole punches and NAT callbacks."""
 
-    def __init__(self, client_id=0x101):
+    def __init__(self, client_id=0x101, address='127.0.0.1'):
         flags = SRV_TCPFLG_LOWID_HOLEPUNCH | SRV_TCPFLG_NAT_CALLBACK
         tags = [string_tag(ST_SERVERNAME, b'Hole punch fixture'),
                 uint32_tag(ST_UDPFLAGS, SRV_UDPFLG_UDPOBFUSCATION)]
         # ID, flags, aux port, reported IP, obfuscation port, the port we see.
-        super().__init__(client_id=client_id, login_reply=(
+        super().__init__(address, client_id=client_id, login_reply=(
             packet(OP_IDCHANGE, struct.pack('<6I', client_id, flags, 0, 0, 0, 4662))
             + packet(OP_SERVERIDENT, bytes(22) + struct.pack('<I', len(tags)) + b''.join(tags))))
 

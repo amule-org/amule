@@ -1099,6 +1099,23 @@ TEST(NatServerHolePunch, AnAcceptedIPv6StreamIsNamedByTheRendezvousThatNamedItsA
 	ASSERT_FALSE(outcomes.LatestPath(requester, kRendezvousOutcomeTtlMs).has_value());
 }
 
+// Both sides of a NAT callback dial, so a second stream may come after the hello that completed it.
+TEST(NatServerHolePunch, ASecondStreamKeepsTheNameOfItsCompletedRendezvous)
+{
+	const auto peer = CNetworkAddress::FromIPv4NetworkOrder(1);
+	RendezvousOutcomes outcomes;
+	ASSERT_TRUE(outcomes.NoteAttempt(RendezvousPath::NatCallback, 1, FilledHash(1), 0));
+	ASSERT_TRUE(outcomes.TakeSuccess(1, FilledHash(1), 10) == RendezvousPath::NatCallback);
+	ASSERT_TRUE(outcomes.LatestPath(peer, 20) == RendezvousPath::NatCallback);
+	// It is no second success, and it does not hide the next rendezvous.
+	ASSERT_FALSE(outcomes.TakeSuccess(1, FilledHash(1), 20).has_value());
+	ASSERT_FALSE(outcomes.TakeSuccessByHash(FilledHash(1), 20).has_value());
+	ASSERT_TRUE(outcomes.NoteAttempt(RendezvousPath::NatCallback, 1, FilledHash(1), 30));
+	ASSERT_EQUALS(std::size_t(1), outcomes.Size());
+	ASSERT_TRUE(outcomes.TakeSuccess(1, FilledHash(1), 40) == RendezvousPath::NatCallback);
+	ASSERT_FALSE(outcomes.LatestPath(peer, 30 + kRendezvousOutcomeTtlMs).has_value());
+}
+
 TEST(NatServerHolePunch, PendingRendezvousStayBounded)
 {
 	RendezvousOutcomes outcomes;
