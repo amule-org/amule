@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 aMule Team
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Run the offline amuleapi curl phases side by side, each on an amuled of its own.
+
+Every phase gets a fresh amuled with its own ports and directory, and one run-all.sh that
+runs only that phase against it. So phases share no state, and a phase that needs another
+one's leftovers fails here.
+
+Usage: run-parallel.py [--jobs N] [phase...]
+Without a phase it runs every [0-9]*.sh in this directory except NEEDS_NETWORK. AMULEAPI_BIN
+and AMULED_BIN name the binaries; the default is the newest build tree, as for run-all.sh.
+"""
+import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / 'tests'))
+
+from DaemonConfig import EC_PASSWORD, write_amule_conf  # noqa: E402
+from DaemonRunner import spawn_daemon, stop_daemon, wait_daemon_started  # noqa: E402
+
+# Phases an offline amuled cannot serve. A phase that is not here runs, so a new one needs no
+# entry; if it needs the network it fails, and gets a line here with the reason.
+#
+# 07, 10, 19, 20, 22 and 28 need a real ed2k search to come back with hits; 14 and 16 need a
+# live ed2k or Kad connection; 24 needs enough event churn to be handed a cursor, which a
+# daemon with no peers never produces, so it sees resync(gap) where it asserts resync(idle).
+# 00 and 99 bracket the full suite with a peer fixture built from a real search hit.
+# 26 and 45 bring an offline fixture, so channel filtering and type=all stay covered.
+NEEDS_NETWORK = (
+    '00-peer-fixture.sh',
+    '07-read-stats-and-search-results.sh',
+    '10-refresher-lazy-ondemand.sh',
+    '14-servers-mutations.sh',
+    '16-networks-connect.sh',
+    '19-search.sh',
+    '20-etag-conditional-get.sh',
+    '22-sse-diff-emission.sh',
+    '24-sse-resync.sh',
+    '28-list-pagination-sort.sh',
+    '99-peer-fixture-teardown.sh',
+)
+
+# amule.conf keys a phase needs on top of DaemonConfig.OFFLINE, which has every startup download
+# off. POST /version/check answers 409 while the update check is off.
+AMULE_CONF = {'01-version-and-errors.sh': {'NewVersionCheck': 1}}
+
+# Started first, longest first, so that no long phase runs alone at the end. Only the total time
+# depends on this list.
+LONGEST = (
+    '52-category-folder-shares.sh',
+    '21-sse-heartbeat.sh',
+    '40-http-conformance.sh',
+    '26-rfc-followup-endpoints.sh',
+    '45-all-search.sh',
+    '46-sse-session-end.sh',
+    '23-sse-replay.sh',
+)
+
+# A hung phase fails with its output instead of running into the CI job's timeout.
+PHASE_TIMEOUT = 300
+
+# Below the ephemeral ranges, so no client socket holds a port a phase restarts amuleapi on.
+# 15-preferences-patch.sh occupies one from 20000 up.
+PORTS = iter(range(14000, 20000, 10))
+PORTS_LOCK = threading.Lock()
+
+# The same choice run-all.sh makes.
+FIND_BINARIES = """. "$1/lib/amuleapi-bin.sh"
+api=${AMULEAPI_BIN:-$(_find_amuleapi_bin "$2")}
+echo "$api"
+echo "${AMULED_BIN:-$(_find_amuled_bin "$api")}"
+"""
+
+
+def phase_ports():
+    """Free (EC, HTTP, ed2k TCP, ed2k UDP) ports. amuled also binds UDP at ed2k TCP + 3."""
+    with PORTS_LOCK:
+        for base in PORTS:
+            try:
+                for kind, port in ((socket.SOCK_STREAM, base), (socket.SOCK_STREAM, base + 1),
+                                   (socket.SOCK_STREAM, base + 2), (socket.SOCK_DGRAM, base + 5),
+                                   (socket.SOCK_DGRAM, base + 6)):
+                    with socket.socket(socket.AF_INET, kind) as sock:
+                        sock.bind(('', port))
+            except OSError:
+                continue
+            return base, base + 1, base + 2, base + 6
+    raise RuntimeError('no free ports between 14000 and 20000')
+
+
+def run_phase(phase, amuled, amuleapi):
+    """Run one phase; returns (passed, seconds, output)."""
+    start = time.monotonic()
+    # Under /tmp, which allowed-remote-dirs.dat opens to the phases that create folders.
+    with tempfile.TemporaryDirectory(prefix='amuleapi-smoke-', dir='/tmp') as temporary:
+        root = Path(temporary)
+        core = root / 'core'
+        incoming = core / 'Incoming'
+        incoming.mkdir(parents=True)
+        (core / 'Temp').mkdir()
+        (core / 'allowed-remote-dirs.dat').write_text(f'/tmp\n{tempfile.gettempdir()}\n')
+        ec_port, http_port, peer_port, udp_port = phase_ports()
+        write_amule_conf(core, ec_port, Address=None, Port=peer_port, UDPPort=udp_port,
+                         UDPEnable=0, Autoconnect=0, **AMULE_CONF.get(phase, {}))
+        output = root / 'output'
+        daemon = spawn_daemon(amuled, core)
+        error = None
+        try:
+            wait_daemon_started(daemon, ec_port, core, peer_port)
+            with output.open('w') as log:
+                env = dict(os.environ, AMULEAPI_BIN=str(amuleapi), AMULED_BIN=str(amuled),
+                           EC_HOST='127.0.0.1', EC_PORT=str(ec_port), EC_PASSWORD=EC_PASSWORD,
+                           HTTP_PORT=str(http_port), SMOKE_DIR=str(root),
+                           AMULE_SHARED_DIR=str(incoming), AMULEAPI_SMOKE_OFFLINE='1')
+                run_all = subprocess.Popen([str(HERE / 'run-all.sh'), phase], env=env, stdout=log,
+                                           stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+                try:
+                    run_all.wait(PHASE_TIMEOUT)
+                except subprocess.TimeoutExpired:
+                    # Ends the phase script; run-all.sh then cleans up and fails.
+                    subprocess.run(['pkill', '-P', str(run_all.pid)], check=False)
+                    run_all.wait()
+                    error = f'no result after {PHASE_TIMEOUT} s'
+            if error is None and run_all.returncode != 0:
+                error = f'run-all.sh exited with {run_all.returncode}'
+            elif daemon.poll() is not None:
+                error = f'amuled exited with {daemon.returncode} during the phase'
+        except RuntimeError as exception:
+            error = str(exception)
+        finally:
+            try:
+                stop_daemon(daemon, timeout=30, check=error is None)
+            except AssertionError as exception:
+                error = str(exception)
+        text = output.read_text(errors='replace') if output.exists() else ''
+        if error is not None:
+            for path in (root / 'amuleapi.log', core / 'console.log', core / 'logfile'):
+                if path.exists():
+                    tail = path.read_text(errors='replace').splitlines()[-200:]
+                    text += '\n'.join(['', f'----- {path.name} -----', *tail])
+            text += f'\n{phase}: {error}\n'
+    return error is None, time.monotonic() - start, text
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split('\n', 1)[0])
+    parser.add_argument('--jobs', type=int, default=6, help='phases at a time (default: 6)')
+    parser.add_argument('phases', nargs='*', metavar='phase')
+    args = parser.parse_args()
+
+    found = subprocess.run(['bash', '-c', FIND_BINARIES, 'find', HERE, HERE.parents[2]],
+                           stdout=subprocess.PIPE, text=True, check=True).stdout.splitlines()
+    for name, binary in zip(('amuleapi', 'amuled'), found):
+        if not (Path(binary).is_file() and os.access(binary, os.X_OK)):
+            parser.error(f'no {name} binary found; build one or set {name.upper()}_BIN')
+    amuleapi, amuled = (Path(binary).resolve() for binary in found)
+
+    on_disk = sorted(path.name for path in HERE.glob('[0-9]*.sh'))
+    # A stale name here would quietly shrink what runs.
+    unknown = {*NEEDS_NETWORK, *AMULE_CONF, *LONGEST, *args.phases}.difference(on_disk)
+    if unknown:
+        parser.error('no such phase: ' + ', '.join(sorted(unknown)))
+    phases = args.phases or [name for name in on_disk if name not in NEEDS_NETWORK]
+    phases.sort(key=lambda name: LONGEST.index(name) if name in LONGEST else len(LONGEST))
+
+    print(f'running {len(phases)} phases, {args.jobs} at a time: {" ".join(phases)}', flush=True)
+    start = time.monotonic()
+    results = {}
+    pool = ThreadPoolExecutor(args.jobs)
+    try:
+        running = {pool.submit(run_phase, phase, amuled, amuleapi): phase for phase in phases}
+        for future in as_completed(running):
+            phase = running[future]
+            results[phase], seconds, text = future.result()
+            print(f'{text}\n{phase}: {"passed" if results[phase] else "FAILED"} in '
+                  f'{seconds:.1f} s\n', flush=True)
+    finally:
+        pool.shutdown(cancel_futures=True)
+    failed = [phase for phase in phases if not results[phase]]
+    print(f'{len(phases) - len(failed)} of {len(phases)} phases passed in '
+          f'{time.monotonic() - start:.0f} s')
+    if failed:
+        print('FAILED: ' + ', '.join(failed))
+    return 1 if failed else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

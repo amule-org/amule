@@ -21,8 +21,6 @@ set -o pipefail
 
 . "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 
-AMULE_SHARED_DIR=${AMULE_SHARED_DIR:-}
-
 _preflight
 
 echo "amuleapi 30-shared-verify smoke @ $HOST"
@@ -36,32 +34,8 @@ HAVE_GUEST=0
 
 sleep 4
 
-# Verify only applies to completed knownfiles, so the fixture path is the
-# same one 17-shared-priority-patch uses: plant a real file in a directory
-# amuled shares and let it hash in. Reused across runs once it exists.
-_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/shared"
-COUNT=$(printf '%s' "$CURL_BODY" | jq '.shared | length')
-
-if [ "$COUNT" = "0" ]; then
-	[ -n "$AMULE_SHARED_DIR" ] \
-		|| _die "set AMULE_SHARED_DIR to a directory amuled shares so the smoke can plant a fixture"
-	FIXTURE="$AMULE_SHARED_DIR/amuleapi-regtest-shared.dat"
-	if [ ! -f "$FIXTURE" ]; then
-		head -c 1048576 /dev/urandom > "$FIXTURE" \
-			|| _die "cannot write fixture to AMULE_SHARED_DIR=$AMULE_SHARED_DIR"
-	fi
-	echo "    info: planted fixture $FIXTURE; reloading shares"
-	curl -s -o /dev/null -X POST -H "Authorization: Bearer $ADMIN_TOKEN" \
-		"$API/shared_reload"
-	for _ in $(seq 1 30); do
-		sleep 1
-		_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/shared"
-		COUNT=$(printf '%s' "$CURL_BODY" | jq '.shared | length')
-		[ "$COUNT" != "0" ] && break
-	done
-	[ "$COUNT" != "0" ] \
-		|| _die "fixture planted in $AMULE_SHARED_DIR but never appeared in /shared after reload"
-fi
+_need_shared_file "$ADMIN_TOKEN" \
+	|| _die "set AMULE_SHARED_DIR to a directory amuled shares so the smoke can plant a fixture"
 
 # Pick a completed entry — a shared partfile is rejected by design, so it
 # can't stand in for the happy path. The list object carries no partfile

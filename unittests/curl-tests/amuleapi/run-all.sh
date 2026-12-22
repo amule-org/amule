@@ -28,7 +28,8 @@
 #   AMULEAPI_SMOKE_OFFLINE=1 ./run-all.sh 26-rfc-followup-endpoints.sh  # isolated endpoint fixture
 #
 # For a full run against a connected daemon, use run-live.sh: it checks the
-# fixtures the network-dependent phases need before it starts.
+# fixtures the network-dependent phases need before it starts. run-parallel.py
+# runs the offline phases side by side, one run-all.sh and one amuled each.
 
 set -u
 
@@ -50,6 +51,14 @@ EC_HOST=${EC_HOST:-127.0.0.1}
 EC_PORT=${EC_PORT:-4712}
 EC_PASSWORD=${EC_PASSWORD:-amule}
 
+# Where the amuleapi under test listens, and the directory its config, log and
+# static root go in. run-parallel.py gives each phase its own.
+HTTP_PORT=${HTTP_PORT:-4713}
+SMOKE_DIR=${SMOKE_DIR:-/tmp}
+CONFIG_DIR=$SMOKE_DIR/amuleapi-regtest
+LOG=$SMOKE_DIR/amuleapi.log
+API=http://localhost:$HTTP_PORT/api/v1
+
 if [ ! -x "$BIN" ]; then
 	echo "FATAL: no usable amuleapi binary under $ROOT." >&2
 	echo "       set AMULEAPI_BIN to point at one." >&2
@@ -64,6 +73,12 @@ echo "bin=$BIN"
 # daemon. See run_phase: a fixed secret makes a brief instance overlap
 # on the port harmless instead of a token-verification failure.
 JWT_SECRET=$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n')
+
+# _set_server_conf KEY VALUE: set KEY in the [Server] section of amuleapi.conf.
+_set_server_conf() {
+	sed -i'.bak' "/^\[Server\]/,/^\[EC\]/s|^$1=.*|$1=$2|" "$CONFIG_DIR/amuleapi.conf"
+	rm -f "$CONFIG_DIR/amuleapi.conf.bak"
+}
 
 run_phase() {
 	local script=$1
@@ -81,14 +96,14 @@ run_phase() {
 	# The config-dir suffix is uniquely ours.
 	#
 	# Tear down the previous phase's daemon CLEANLY before reusing port
-	# 4713. A bare `pkill; sleep 1` races graceful shutdown: amuleapi
+	# HTTP_PORT. A bare `pkill; sleep 1` races graceful shutdown: amuleapi
 	# binds with SO_REUSEADDR, so a lingering old instance can briefly
 	# share the port with the new one. Each phase regenerates its config
 	# dir (and its JWT secret), so during that overlap a token minted by
 	# one instance is rejected by the other ("invalid or expired token").
 	# Wait for every matching process to exit, escalating to SIGKILL, and
 	# for the listen socket to be released.
-	local pat="amuleapi --config-dir=/tmp/amuleapi-regtest"
+	local pat="amuleapi --config-dir=$CONFIG_DIR"
 	pkill -f "$pat" 2>/dev/null
 	local w
 	for w in $(seq 1 40); do
@@ -103,21 +118,23 @@ run_phase() {
 		done
 	fi
 	for w in $(seq 1 40); do
-		ss -tln 2>/dev/null | grep -q ":4713 " || break
+		ss -tln 2>/dev/null | grep -q ":$HTTP_PORT " || break
 		sleep 0.25
 	done
-	rm -rf /tmp/amuleapi-regtest
-	mkdir -p /tmp/amuleapi-regtest
+	rm -rf "$CONFIG_DIR"
+	mkdir -p "$CONFIG_DIR"
 	# Pin a stable JWT secret for every phase (belt-and-suspenders with
 	# the clean teardown above): if two instances ever do overlap on the
 	# port, they share the secret, so a freshly-minted token still
 	# verifies regardless of which instance answers. amuleapi loads this
 	# file as-is instead of generating a per-process secret.
-	printf '%s' "$JWT_SECRET" > /tmp/amuleapi-regtest/amuleapi-jwt-secret
-	chmod 600 /tmp/amuleapi-regtest/amuleapi-jwt-secret
+	printf '%s' "$JWT_SECRET" > "$CONFIG_DIR/amuleapi-jwt-secret"
+	chmod 600 "$CONFIG_DIR/amuleapi-jwt-secret"
 	# Also writes the defaults amuleapi.conf. Seeding does not connect to
 	# amuled, so no EC settings are needed here.
-	_seed_amuleapi "$BIN" /tmp/amuleapi-regtest adminpass guestpass
+	_seed_amuleapi "$BIN" "$CONFIG_DIR" adminpass guestpass
+	# In the file and not as --http-port, for the phases that restart amuleapi.
+	_set_server_conf Port "$HTTP_PORT"
 	# 27-static-frontend exercises the static-frontend serve path, and
 	# 40-http-conformance asserts the trailing-slash rule stops at the
 	# API prefix by checking the static root still answers 200 -- which
@@ -133,29 +150,25 @@ run_phase() {
 	if [ "$script" = "27-static-frontend.sh" ] || [ "$script" = "40-http-conformance.sh" ] ||
 		[ "$script" = "44-base-path.sh" ]; then
 		STATIC_SRC="$ROOT/src/webapi/static"
-		STATIC_DIR=/tmp/amuleapi-static-frontend
+		STATIC_DIR=$SMOKE_DIR/amuleapi-static-frontend
 		rm -rf "$STATIC_DIR"
 		mkdir -p "$STATIC_DIR"
 		if [ -d "$STATIC_SRC" ]; then
 			cp -R "$STATIC_SRC"/. "$STATIC_DIR/"
 		fi
-		sed -i'.bak' \
-			"s|^StaticRoot=.*|StaticRoot=$STATIC_DIR|" \
-			/tmp/amuleapi-regtest/amuleapi.conf
-		rm -f /tmp/amuleapi-regtest/amuleapi.conf.bak
+		_set_server_conf StaticRoot "$STATIC_DIR"
 	fi
 	if [ "$script" = "44-base-path.sh" ]; then
-		sed -i'.bak' "s|^BasePath=.*|BasePath=/amule|" /tmp/amuleapi-regtest/amuleapi.conf
-		rm -f /tmp/amuleapi-regtest/amuleapi.conf.bak
+		_set_server_conf BasePath /amule
 	fi
-	"$BIN" --config-dir=/tmp/amuleapi-regtest \
+	"$BIN" --config-dir="$CONFIG_DIR" \
 		--host="$EC_HOST" --port="$EC_PORT" \
-		> /tmp/amuleapi.log 2>&1 &
+		> "$LOG" 2>&1 &
 	# Poll /health until the daemon is ready instead of guessing the
 	# cold-start time. The first EC GET_UPDATE roundtrip can take a
 	# couple of seconds on a slow CI runner, and the cap of 12 leaves
 	# headroom while still failing fast on a genuine bring-up bug.
-	_wait_health http://localhost:4713/api/v1
+	_wait_health "$API"
 	# Scripts that bounce the daemon themselves (25-cors.sh rewrites
 	# amuleapi.conf to flip CORS modes) read these envs to know how
 	# to restart cleanly. AMULE_SHARED_DIR lets a phase self-provision
@@ -164,10 +177,10 @@ run_phase() {
 	# so the smoke doesn't depend on the operator's library already
 	# holding a shared file. AMULE_CONFIG_DIR is that amuled's config dir, for phases that check
 	# what it saved (14-servers-mutations). Unset is fine unless a phase needs it.
-	AMULEAPI_BIN="$BIN" \
+	AMULEAPI_BIN="$BIN" HOST="localhost:$HTTP_PORT" \
 	EC_HOST="$EC_HOST" EC_PORT="$EC_PORT" EC_PASSWORD="$EC_PASSWORD" \
-	AMULEAPI_CONFIG_DIR=/tmp/amuleapi-regtest \
-	AMULEAPI_LOG=/tmp/amuleapi.log \
+	AMULEAPI_CONFIG_DIR="$CONFIG_DIR" \
+	AMULEAPI_LOG="$LOG" \
 	AMULE_SHARED_DIR="${AMULE_SHARED_DIR:-}" \
 	AMULE_CONFIG_DIR="${AMULE_CONFIG_DIR:-}" \
 	bash "$SCRIPT_DIR/$script"
@@ -183,7 +196,7 @@ run_phase() {
 		local probe=$(curl -s -X POST -H "Content-Type: application/json" \
 			-o /dev/null -w "%{http_code}" \
 			-d "{\"password\":\"adminpass\"}" \
-			http://localhost:4713/api/v1/auth/login 2>/dev/null)
+			"$API/auth/login" 2>/dev/null)
 		if [ "$probe" = "429" ]; then
 			echo "TIP: amuleapi is currently rate-limiting login (HTTP 429)." \
 			     "If you ran 02-auth.sh right before this, that's the 7-bad-pass" \
@@ -283,7 +296,7 @@ done
 
 # Final teardown — same narrow scope as the per-phase kill at line 53
 # so an editor with `vim path/to/amuleapi.cpp` open survives the run.
-pkill -f "amuleapi --config-dir=/tmp/amuleapi-regtest" 2>/dev/null
+pkill -f "amuleapi --config-dir=$CONFIG_DIR" 2>/dev/null
 echo
 if [ "$OVERALL" -eq 0 ]; then
 	echo "OVERALL: ALL PHASES PASSED"

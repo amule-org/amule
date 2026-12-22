@@ -118,7 +118,9 @@ _assert_body_empty() {
 
 _assert_header_contains() {
 	local needle=$1 label=$2
-	if printf '%s' "$CURL_HEAD" | grep -qi -- "$needle"; then
+	# Not `printf | grep -q`: grep exits at the match, and under pipefail the
+	# SIGPIPE of a printf that is still writing reads as a miss.
+	if grep -qi -- "$needle" <<<"$CURL_HEAD"; then
 		_pass "$label"
 	else
 		_fail "$label" "needle '$needle' not in response headers" \
@@ -146,6 +148,28 @@ _login() {
 	curl -s -X POST -H "Content-Type: application/json" \
 		-d "{\"password\":\"$1\"}" "${2:-$API}/auth/login?include_token=true" \
 		| jq -r '.token // empty'
+}
+
+# _need_shared_file TOKEN: leaves GET /shared in CURL_BODY with at least one
+# file in it. When amuled shares nothing, plants one in $AMULE_SHARED_DIR (see
+# run-all.sh) and waits until it is hashed: /shared lists only finished files,
+# so an ed2k link will not do. Fails when that directory is not set either.
+_need_shared_file() {
+	local fixture _
+	_curl -H "Authorization: Bearer $1" "$API/shared"
+	[ "$(_jq '.shared | length')" = "0" ] || return 0
+	[ -n "${AMULE_SHARED_DIR:-}" ] || return 1
+	fixture="$AMULE_SHARED_DIR/amuleapi-regtest-shared.dat"
+	[ -f "$fixture" ] || head -c 1048576 /dev/urandom > "$fixture" \
+		|| _die "cannot write fixture to AMULE_SHARED_DIR=$AMULE_SHARED_DIR"
+	echo "    info: planted fixture $fixture; reloading shares"
+	curl -s -o /dev/null -X POST -H "Authorization: Bearer $1" "$API/shared_reload"
+	for _ in $(seq 1 30); do
+		sleep 1
+		_curl -H "Authorization: Bearer $1" "$API/shared"
+		[ "$(_jq '.shared | length')" = "0" ] || return 0
+	done
+	_die "fixture planted in $AMULE_SHARED_DIR but never appeared in /shared after reload"
 }
 
 _preflight() {
