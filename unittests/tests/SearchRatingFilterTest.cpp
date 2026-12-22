@@ -26,6 +26,7 @@
 
 #include "SearchRatingFilter.h"
 
+#include <algorithm>
 #include <vector>
 
 using namespace muleunit;
@@ -38,67 +39,62 @@ struct Result
 	int rating = 0;
 	std::vector<int> commentVotes;
 	Result *parent = nullptr;
-	std::vector<Result *> aliases;
 
 	int UserRating() const { return rating; }
 	const Result *GetParent() const { return parent; }
-	const std::vector<Result *> &GetChildren() const { return aliases; }
-	bool HasPoorOrInvalidKadRating() const
+	bool HasFakeKadRating() const
 	{
 		return std::any_of(
-			commentVotes.begin(), commentVotes.end(), SearchRatingFilter::IsPoorOrInvalid);
+			commentVotes.begin(), commentVotes.end(), SearchRatingFilter::IsFakeRating);
 	}
 };
 } // namespace
 
-TEST(SearchRatingFilter, OnlyExplicitPoorAndInvalidVotesAreLow)
+TEST(SearchRatingFilter, OnlyRatingOneCountsAsReportedFake)
 {
-	for (int rating : { -1, 0, 3, 4, 5, 6, 255 }) {
-		ASSERT_FALSE(SearchRatingFilter::IsPoorOrInvalid(rating));
+	for (int rating : { -1, 0, 2, 3, 4, 5, 6, 255 }) {
+		ASSERT_FALSE(SearchRatingFilter::IsFakeRating(rating));
 	}
-	ASSERT_TRUE(SearchRatingFilter::IsPoorOrInvalid(1));
-	ASSERT_TRUE(SearchRatingFilter::IsPoorOrInvalid(2));
+	ASSERT_TRUE(SearchRatingFilter::IsFakeRating(1));
 }
 
-TEST(SearchRatingFilter, UnratedAndCommentOnlyResultsRemainVisible)
+TEST(SearchRatingFilter, CommentsWithoutFakeVotesDoNotHideAFile)
 {
 	Result result;
-	ASSERT_FALSE(SearchRatingFilter::HidesGroup(true, result));
-	result.commentVotes = { 0, -1, 4 };
+	result.rating = 2;
+	result.commentVotes = { 0, -1, 2, 4 };
 	ASSERT_FALSE(SearchRatingFilter::HidesGroup(true, result));
 	result.commentVotes.push_back(1);
 	ASSERT_TRUE(SearchRatingFilter::HidesGroup(true, result));
+	ASSERT_FALSE(SearchRatingFilter::HidesGroup(false, result));
 }
 
-TEST(SearchRatingFilter, LowAliasHidesGroupEvenWithGoodAggregate)
+TEST(SearchRatingFilter, AliasDoesNotOverrideTheDisplayedResultRating)
 {
 	Result group, first, second;
 	group.rating = 3;
-	group.aliases = { &first, &second };
 	first.parent = second.parent = &group;
 	first.rating = 5;
 	second.rating = 2;
+	ASSERT_FALSE(SearchRatingFilter::HidesGroup(true, group));
+	ASSERT_FALSE(SearchRatingFilter::HidesGroup(true, second));
+	second.rating = 1;
+	ASSERT_FALSE(SearchRatingFilter::HidesGroup(true, second));
+	group.rating = 1;
 	ASSERT_TRUE(SearchRatingFilter::HidesGroup(true, group));
 	ASSERT_TRUE(SearchRatingFilter::HidesGroup(true, first));
-	ASSERT_TRUE(SearchRatingFilter::HidesGroup(true, second));
-	ASSERT_FALSE(SearchRatingFilter::HidesGroup(false, group));
 	ASSERT_FALSE(SearchRatingFilter::HidesGroup(false, first));
-	ASSERT_TRUE(SearchRatingFilter::HidesGroup(true, first));
-	second.rating = 4;
-	ASSERT_FALSE(SearchRatingFilter::HidesGroup(true, group));
 }
 
-TEST(SearchRatingFilter, ExistingVoteOnAliasDoesNotHideAnotherFile)
+TEST(SearchRatingFilter, CachedFakeVoteAppliesToItsOwnEntireGroup)
 {
 	Result group, alias, other;
-	group.aliases.push_back(&alias);
 	alias.parent = &group;
-	ASSERT_FALSE(SearchRatingFilter::HidesGroup(true, group));
-	alias.commentVotes.push_back(2);
+	group.rating = 5;
+	ASSERT_FALSE(SearchRatingFilter::HidesGroup(true, alias));
+	group.commentVotes = { 1 };
 	ASSERT_TRUE(SearchRatingFilter::HidesGroup(true, group));
 	ASSERT_TRUE(SearchRatingFilter::HidesGroup(true, alias));
 	ASSERT_FALSE(SearchRatingFilter::HidesGroup(true, other));
-	group.rating = 1;
-	alias.commentVotes.clear();
-	ASSERT_TRUE(SearchRatingFilter::HidesGroup(true, alias));
+	ASSERT_FALSE(SearchRatingFilter::HidesGroup(false, alias));
 }
