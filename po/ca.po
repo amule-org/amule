@@ -3344,8 +3344,23 @@ msgid "Cannot open '%s': the file is not present on this computer."
 msgstr "No es pot obrir «%s»: el fitxer no és en aquest ordinador."
 
 #: src/FileLaunch.cpp
+#, c-format
+msgid "'%s' appears to contain an executable program rather than media. aMule did not open it. Check the file with your antivirus."
+msgstr ""
+
+#: src/FileLaunch.cpp
 msgid "Previewing an unfinished download needs a video player: the partly-downloaded file has no type the system can open on its own. One can be set in Preferences -> General."
 msgstr "Per previsualitzar una baixada inacabada cal un reproductor de vídeo: el fitxer baixat parcialment no té cap tipus que el sistema pugui obrir pel seu compte. Se'n pot definir un a Preferències -> General."
+
+#: src/FileLaunch.cpp
+#, c-format
+msgid "The file '%s' is a program. Opening it may execute code on this computer. Do you want to open it?"
+msgstr ""
+
+#: src/FileLaunch.cpp
+#, fuzzy
+msgid "Open executable file?"
+msgstr "&Obre el fitxer"
 
 #: src/FileLaunch.cpp
 #, c-format

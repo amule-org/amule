@@ -3366,8 +3366,23 @@ msgid "Cannot open '%s': the file is not present on this computer."
 msgstr "تعذر فتح '%s': الملف غير موجود على هذا الحاسوب."
 
 #: src/FileLaunch.cpp
+#, c-format
+msgid "'%s' appears to contain an executable program rather than media. aMule did not open it. Check the file with your antivirus."
+msgstr ""
+
+#: src/FileLaunch.cpp
 msgid "Previewing an unfinished download needs a video player: the partly-downloaded file has no type the system can open on its own. One can be set in Preferences -> General."
 msgstr "تتطلب معاينة التحميل غير المكتمل مشغل فيديو: الملف المحمّل جزئيًا ليس له نوع يمكن للنظام فتحه بمفرده. يمكن تعيين مشغل في الإعدادات -> عام."
+
+#: src/FileLaunch.cpp
+#, c-format
+msgid "The file '%s' is a program. Opening it may execute code on this computer. Do you want to open it?"
+msgstr ""
+
+#: src/FileLaunch.cpp
+#, fuzzy
+msgid "Open executable file?"
+msgstr "&فتح الملف"
 
 #: src/FileLaunch.cpp
 #, c-format
