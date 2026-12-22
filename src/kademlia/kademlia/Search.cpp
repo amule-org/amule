@@ -1734,7 +1734,15 @@ void CSearch::ProcessResultNotes(const CUInt128 &answer, TagPtrList *info)
 	// Every search result sharing this hash (one per open search tab) gets its own copy; the
 	// note rides the next search-results poll, search files carrying no EC change-generation.
 	for (CSearchFile *searchFile : searchFiles) {
+#ifndef AMULE_DAEMON
+		const bool hadLowVote = searchFile->HasPoorOrInvalidKadRating();
+#endif
 		searchFile->AddNote(entry->Copy());
+#ifndef AMULE_DAEMON
+		if (!hadLowVote && searchFile->HasPoorOrInvalidKadRating()) {
+			Notify_Search_Update_Result(searchFile);
+		}
+#endif
 	}
 	if (knownFile) {
 		knownFile->AddNote(entry);
