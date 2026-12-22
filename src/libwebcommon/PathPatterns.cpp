@@ -295,6 +295,31 @@ bool Match(const RoutePattern &pattern,
 	return true;
 }
 
+bool MatchRoute(const std::string &path, const char *literal, std::string &log_route)
+{
+	if (path != literal) {
+		return false;
+	}
+	log_route = literal;
+	return true;
+}
+
+bool MatchRoute(const RoutePattern &pattern,
+	const std::vector<std::string> &path_segments,
+	std::map<std::string, std::string> &out_captures,
+	std::string &log_route)
+{
+	if (!Match(pattern, path_segments, out_captures)) {
+		return false;
+	}
+	std::string route;
+	for (size_t i = 0; i < pattern.segments.size(); ++i) {
+		route += "/" + (pattern.capture_names[i].empty() ? pattern.segments[i] : "*");
+	}
+	log_route = route;
+	return true;
+}
+
 bool ShapeEqual(const RoutePattern &a, const RoutePattern &b)
 {
 	if (a.segments.size() != b.segments.size())
