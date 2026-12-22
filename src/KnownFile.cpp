@@ -1372,6 +1372,13 @@ void CKnownFile::UpdateAutoUpPriority()
 
 void CKnownFile::SetFileCommentRating(const wxString &strNewComment, int8 iNewRating)
 {
+	// Rating zero is an unrated comment (or a reset), not a vote.
+	if (iNewRating < 0 || iNewRating > 5 || (iNewRating != 0 && !CanRate())) {
+		return;
+	}
+	if (!m_bCommentLoaded) {
+		LoadComment();
+	}
 	if (m_strComment != strNewComment || m_iRating != iNewRating) {
 		SetLastPublishTimeKadNotes(0);
 		if (IsPartFile()) {

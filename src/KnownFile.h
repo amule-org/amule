@@ -355,11 +355,14 @@ public:
 			LoadComment();
 		return m_strComment;
 	}
+	// A partfile can be shared before it has completed hashing and its final move.
+	// Never publish a score for such a file, or for known-corrupt local data.
+	bool CanRate() const { return !IsPartFile() && !GetVerifyResult().IsCorrupt(); }
 	int8 GetFileRating() const
 	{
 		if (!m_bCommentLoaded)
 			LoadComment();
-		return m_iRating;
+		return CanRate() ? m_iRating : 0;
 	}
 
 	void SetFileCommentRating(const wxString &strNewComment, int8 iNewRating);
