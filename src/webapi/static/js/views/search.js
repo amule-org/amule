@@ -232,20 +232,28 @@ function ResultsPane({ tab, categories }) {
 
   // Selection, filters and per-row choices belong to the TAB, not to this
   // component: switching tabs and coming back must restore them.
-  const ui = searches.ui(tab.id) || { selection: new Set(), filter: "", filterHave: "all", cat: 0, rowCat: {}, rowEcid: {} };
+  const ui = searches.ui(tab.id) || { selection: new Set(), filter: "", filterHave: "all", completeOnly: false, hideReported: false, hideExecutable: false, cat: 0, rowCat: {}, rowEcid: {} };
   const setUi = (patch) => searches.setUi(tab.id, patch);
   // Per-row category, falling back to the tab's toolbar default.
   const catFor = (h) => (ui.rowCat[h] != null ? ui.rowCat[h] : Number(ui.cat) || 0);
 
-  const visible = (all, filter, filterHave) => {
+  const visible = (all, { filter, filterHave, completeOnly, hideReported, hideExecutable }) => {
     const m = textMatcher(filter);
     let out = filter
       ? all.filter((r) => m(r.name) || m(r.media?.artist) || m(r.media?.album) || m(r.media?.title))
       : all;
     if (filterHave !== "all") out = out.filter((r) => (filterHave === "have") === !!r.already_downloaded);
+    // Search metadata is advertised by peers or servers, not verified against
+    // file contents. Kad carries no complete-source count, so zero is unknown.
+    if (completeOnly) out = out.filter((r) => Number(r.sources?.complete) > 0);
+    if (hideReported) out = out.filter((r) => r.rating !== 1 &&
+      !(r.comments || []).some((c) => c.rating === 1));
+    if (hideExecutable) out = out.filter((r) =>
+      ![r.name, ...(r.alternate_names || []).map((c) => c.name)].some((name) =>
+        /\.(?:exe|com|scr|msi|bat|cmd|ps1|vbs|js|jar|sh|appimage)$/i.test((name || "").trim())));
     return out;
   };
-  const filtered = visible(rows, ui.filter, ui.filterHave);
+  const filtered = visible(rows, ui);
 
   // A hidden row must not stay selected: "Download selected" would queue a
   // file the user cannot see. Prune as the filter changes rather than after.
@@ -255,8 +263,10 @@ function ResultsPane({ tab, categories }) {
     sel.forEach((h) => vis.has(h) && next.add(h));
     return next;
   };
-  const setFilter = (v) => setUi({ filter: v, selection: prune(ui.selection, visible(rows, v, ui.filterHave)) });
-  const setFilterHave = (v) => setUi({ filterHave: v, selection: prune(ui.selection, visible(rows, ui.filter, v)) });
+  const changeFilter = (patch) =>
+    setUi({ ...patch, selection: prune(ui.selection, visible(rows, { ...ui, ...patch })) });
+  const setFilter = (v) => changeFilter({ filter: v });
+  const setFilterHave = (v) => changeFilter({ filterHave: v });
 
   const toggleRow = (hash, checked) => {
     const next = new Set(ui.selection);
@@ -279,7 +289,7 @@ function ResultsPane({ tab, categories }) {
   const afterDownload = () => searches.refresh(tab.id); // status/already_downloaded only move on a read
 
   const downloadSelected = async () => {
-    const hashes = Array.from(ui.selection);
+    const hashes = Array.from(prune(ui.selection, filtered));
     if (!hashes.length) { toast(t("search_toast_no_results_selected"), "warn"); return; }
     try {
       await Promise.all(hashes.map((h) => api.post("search/results/" + h + "/download", downloadBody(h))));
@@ -298,7 +308,7 @@ function ResultsPane({ tab, categories }) {
   };
 
   const relatedSearch = async () => {
-    const hashes = Array.from(ui.selection);
+    const hashes = Array.from(prune(ui.selection, filtered));
     if (!hashes.length) { toast(t("search_toast_no_results_selected"), "warn"); return; }
     // One search over every selected hit, as the desktop does. Naming the tab
     // after one of several files would be a lie, so past one it counts them.
@@ -447,6 +457,17 @@ function ResultsPane({ tab, categories }) {
         <option value="not_have">${t("search_have_no")}</option>
         <option value="have">${t("search_have_yes")}</option>
       </select>
+      ${tab.kind !== "browse" ? html`
+        <label title=${t("search_complete_only_hint")}><input type="checkbox" name="complete_only"
+          checked=${!!ui.completeOnly} onChange=${(e) => changeFilter({ completeOnly: e.target.checked })} />
+          ${t("search_complete_only")}</label>
+        <label title=${t("search_hide_reported_hint")}><input type="checkbox" name="hide_reported"
+          checked=${!!ui.hideReported} onChange=${(e) => changeFilter({ hideReported: e.target.checked })} />
+          ${t("search_hide_reported")}</label>
+      ` : null}
+      <label title=${t("search_hide_executable_hint")}><input type="checkbox" name="hide_executable"
+        checked=${!!ui.hideExecutable} onChange=${(e) => changeFilter({ hideExecutable: e.target.checked })} />
+        ${t("search_hide_executable")}</label>
       <input class="input input-sm" name="filter" type="text" placeholder=${t("search_filter")} value=${ui.filter} onInput=${(e) => setFilter(e.target.value)} />
       <${ColumnPicker} columns=${columns} hidden=${hidden} onToggle=${toggleCol} onReset=${resetPrefs} />
     </div>
