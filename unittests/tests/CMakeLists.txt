@@ -3752,11 +3752,11 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
 		endforeach ()
 		# A firewalled target answers a Kad callback through its buddy, with and without the
-		# requester's crypt fields, and a direct callback; and a rendezvous and a direct NAT-T
-		# request over each NAT-T transport built. AMULE_TEST_FIND_BUDDY_AFTER_S starts its buddy
+		# requester's crypt fields or with obfuscation required, and a direct callback; and a
+		# rendezvous and a direct NAT-T request over each NAT-T transport built. AMULE_TEST_FIND_BUDDY_AFTER_S starts its buddy
 		# search in seconds, not five minutes.
 		target_compile_definitions (amuled PRIVATE AMULE_KAD_BUDDY_TEST_HOOK)
-		set (kad_buddy_target_cases plain crypt direct)
+		set (kad_buddy_target_cases plain crypt required required_late required_again direct)
 		if (ENABLE_NAT_TRAVERSAL AND ENABLE_UTP)
 			list (APPEND kad_buddy_target_cases utp direct_utp)
 			if (ENABLE_IPV6)
@@ -3830,6 +3830,21 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/KadPacketValidationIntegrationTest.py $<TARGET_FILE:amuled>
 		)
+		# AMULE_TEST_SOURCE_REASK_MIN makes a source due for a reask in a minute, not in 15 or more.
+		target_compile_definitions (amuled PRIVATE AMULE_SOURCE_REASK_TEST_HOOK)
+		set (udp_reask_ipv6)
+		if (ENABLE_IPV6)
+			set (udp_reask_ipv6 ipv6)
+		endif ()
+		foreach (side IN ITEMS answer ask)
+			add_test (NAME UdpReaskIntegrationTest-${side}
+				COMMAND ${Python3_EXECUTABLE}
+					${CMAKE_CURRENT_SOURCE_DIR}/UdpReaskIntegrationTest.py $<TARGET_FILE:amuled> ${side}
+					${udp_reask_ipv6}
+			)
+			set_tests_properties (UdpReaskIntegrationTest-${side}
+				PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
+		endforeach ()
 		foreach (sender IN ITEMS client browse kad server)
 			add_test (NAME PacketRobustnessIntegrationTest-${sender}
 				COMMAND ${Python3_EXECUTABLE}
@@ -4170,9 +4185,14 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				add_server_punch_test (NatTAdmissionIntegrationTest NatTAdmissionIntegrationTest.py)
 			endif ()
 			# Under "require obfuscation" no 0x9F goes plain, and an owed one goes once the key arrives.
+			# With IPv6 a server on ::1 gets them too.
+			set (keepalive_ipv6)
+			if (ENABLE_IPV6)
+				set (keepalive_ipv6 ipv6)
+			endif ()
 			foreach (keepalive supported required)
 				add_server_punch_test (NatTKeepaliveObfuscationIntegrationTest-${keepalive}
-					NatTKeepaliveObfuscationIntegrationTest.py ${keepalive})
+					NatTKeepaliveObfuscationIntegrationTest.py ${keepalive} ${keepalive_ipv6})
 			endforeach ()
 			# A forwarded NAT callback makes its target dial the requester: also after a refused hole
 			# punch, with obfuscation required, over the other transport when the first fails, and when
@@ -5003,6 +5023,7 @@ foreach (long_test IN ITEMS
 	KadCallbackTargetIntegrationTest-quic6_firewalls:70
 	KadCallbackTargetIntegrationTest-quic_proxy:70
 	KadCallbackTargetIntegrationTest-utp6_firewalls:70
+	UdpReaskIntegrationTest-ask:70
 	GlobalSourceRequestIntegrationTest:61
 	ServerIPv6CallbackIntegrationTest:61
 	PacketRobustnessIntegrationTest-client:47
@@ -5014,6 +5035,8 @@ foreach (long_test IN ITEMS
 	CompletedFileDeleteIntegrationTest:29
 	SleepModeDaemonIntegrationTest:26
 	AmuleApiRestartIntegrationTest:24
+	KadCallbackTargetIntegrationTest-required_again:25
+	KadCallbackTargetIntegrationTest-required_late:24
 	KadCallbackTargetIntegrationTest-quic6:24
 	ClientModHistoryIntegrationTest:24
 	KadCallbackTargetIntegrationTest-utp:23
@@ -5032,7 +5055,7 @@ endforeach ()
 # its start, and the chain starts first.
 set (chain_seconds 0)
 foreach (chain_test IN ITEMS
-	NatTKeepaliveObfuscationIntegrationTest-supported:5
+	NatTKeepaliveObfuscationIntegrationTest-supported:7
 	NatTObfuscationIntegrationTest-unsupported_required:5
 	NatTObfuscationIntegrationTest-unsupported:5
 	NatCallbackIntegrationTest-udp:8
@@ -5053,7 +5076,7 @@ foreach (chain_test IN ITEMS
 	NatTFallbackIntegrationTest-caps_moves_to_quic:8
 	NatTFallbackIntegrationTest-quic_to_utp:18
 	NatTFallbackIntegrationTest-utp_to_quic:30
-	NatTKeepaliveObfuscationIntegrationTest-required:31
+	NatTKeepaliveObfuscationIntegrationTest-required:34
 	QuicRebindingIntegrationTest-downloader_moves:34
 	QuicRebindingIntegrationTest-uploader_moves:24
 	CrossedDialIntegrationTest-mixed:73

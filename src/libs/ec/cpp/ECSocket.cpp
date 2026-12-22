@@ -485,7 +485,8 @@ void CECSocket::OnInput()
 	size_t bytes_rx = 0;
 	do {
 		bytes_rx = m_curr_rx_data->ReadFromSocket(this, m_bytes_needed);
-		if (SocketRealError()) {
+		// The error may already be the close that follows the bytes just read.
+		if (bytes_rx == 0 && SocketRealError()) {
 			AddDebugLogLineN(logEC, "OnInput: socket error");
 			OnError();
 			// socket already disconnected in this point

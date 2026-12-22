@@ -2,11 +2,11 @@
 # Copyright (c) 2026 aMule Team
 # SPDX-License-Identifier: GPL-2.0-or-later
 """eD2k obfuscation for test peers and servers: client UDP, as src/EncryptedDatagramSocket.cpp does
-it, and the server side of the TCP handshake in src/EncryptedStreamSocket.cpp.
+it, and the called side of the TCP handshakes in src/EncryptedStreamSocket.cpp.
 
 A client datagram is <marker 1><random key part 2>, then RC4 over <magic 4><pad length 1><padding>
 <payload>. Its key is the MD5 of the receiver's user hash, the sender's key IPv4, 91 and the random
-part, and skips RC4's usual 1024-byte discard. A datagram between a client and a server has the same
+part, and skips RC4's usual 1024-byte discard. Over IPv6 the key holds the 16 bytes of that address. A datagram between a client and a server has the same
 form, keyed with the MD5 of a 32-bit base key, 0x6B (client to server) or 0xA5 (server to client),
 and the random part.
 """
@@ -55,7 +55,8 @@ class RC4:
 
 
 def _key(receiver_hash, key_ip, random_part):
-    return hashlib.md5(receiver_hash + socket.inet_aton(key_ip) + bytes([MAGICVALUE_UDP]) +
+    family = socket.AF_INET6 if ':' in key_ip else socket.AF_INET
+    return hashlib.md5(receiver_hash + socket.inet_pton(family, key_ip) + bytes([MAGICVALUE_UDP]) +
                        random_part).digest()
 
 
@@ -78,7 +79,7 @@ def decode(datagram, receiver_hash, sender_ip):
 
 
 def encode(payload, receiver_hash, key_ip):
-    """payload obfuscated for receiver_hash, keyed with key_ip, our IPv4 as the receiver sees it."""
+    """payload obfuscated for receiver_hash, keyed with key_ip, our address as the receiver sees it."""
     while True:
         marker = os.urandom(1)[0] | 0x01  # the ed2k marker bit
         if marker not in PLAIN_PROTOCOLS:
@@ -129,8 +130,46 @@ def _exact(sock, n):
     return data
 
 
-class ServerStream:
-    """The server end of an obfuscated client connection, with the socket calls a fake server uses."""
+class _Stream:
+    """An obfuscated connection after its handshake, with the socket calls the fakes use."""
+
+    def recv_exact(self, n):
+        return self.receive_rc4.crypt(_exact(self.sock, n))
+
+    def recv(self, n):
+        return self.receive_rc4.crypt(self.sock.recv(n))
+
+    def sendall(self, data):
+        self.sock.sendall(self.send_rc4.crypt(data))
+
+    def getpeername(self):
+        return self.sock.getpeername()
+
+    def close(self):
+        self.sock.close()
+
+
+class ClientStream(_Stream):
+    """The called end of an obfuscated connection between clients, for the user hash the caller dialled."""
+
+    def __init__(self, sock, user_hash):
+        self.sock = sock
+        # <marker 1><random key part 4>, plain.
+        random_part = _exact(sock, 5)[1:]
+        self.receive_rc4, self.send_rc4 = (
+            RC4(hashlib.md5(user_hash + bytes([magic]) + random_part).digest(), 1024)
+            for magic in (MAGICVALUE_REQUESTER, MAGICVALUE_SERVER))
+        # <magic 4><methods supported 1><method preferred 1><padding length 1><padding>.
+        magic, _supported, _preferred, padding = struct.unpack('<IBBB', self.recv_exact(7))
+        if magic != MAGICVALUE_SYNC:
+            raise EOFError('not an obfuscated stream for this user hash')
+        self.recv_exact(padding)
+        # <magic 4><method selected 1><padding length 1>.
+        self.sendall(struct.pack('<IBB', MAGICVALUE_SYNC, 0, 0))
+
+
+class ServerStream(_Stream):
+    """The server end of an obfuscated client connection."""
 
     def __init__(self, sock):
         self.sock = sock
@@ -155,18 +194,3 @@ class ServerStream:
         """sock as it is for a plain client, else its obfuscated stream."""
         first = sock.recv(1, socket.MSG_PEEK)
         return sock if not first or first[0] == OP_EDONKEYPROT else cls(sock)
-
-    def recv_exact(self, n):
-        return self.receive_rc4.crypt(_exact(self.sock, n))
-
-    def recv(self, n):
-        return self.receive_rc4.crypt(self.sock.recv(n))
-
-    def sendall(self, data):
-        self.sock.sendall(self.send_rc4.crypt(data))
-
-    def getpeername(self):
-        return self.sock.getpeername()
-
-    def close(self):
-        self.sock.close()

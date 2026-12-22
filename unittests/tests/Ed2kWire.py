@@ -42,10 +42,11 @@ def wait_packet(sock, opcode, seconds):
 
 
 def hello(name, address, port, *, user_hash=None, version=None, options=None, mod=None, udp_port=None,
-          lowid=None, server=None, kad=None):
+          lowid=None, server=None, kad=None, buddy=None):
     """OP_HELLO payload; optional version is the packed CT_EMULE_VERSION value, options the
     CT_EMULE_MISCOPTIONS1 one. lowid replaces the address as the client ID; server is the (address,
-    port) of the peer's server; kad is the peer's (Kad version, Kad port)."""
+    port) of the peer's server; kad is the peer's (Kad version, Kad port); buddy is the (address, UDP
+    port) of its Kad buddy."""
     tags = [b'\x02\x01\x00\x01' + struct.pack('<H', len(name)) + name]
     if version is not None:
         tags.append(b'\x03\x01\x00\xfb' + struct.pack('<I', version))
@@ -58,6 +59,10 @@ def hello(name, address, port, *, user_hash=None, version=None, options=None, mo
         # 0xFE (CT_EMULE_MISCOPTIONS2), with the Kad version in the low four bits.
         tags.append(b'\x03\x01\x00\xfe' + struct.pack('<I', kad[0]))
         tags.append(b'\x03\x01\x00\xf9' + struct.pack('<I', kad[1] << 16 | kad[1]))
+    if buddy is not None:
+        # 0xFC (CT_EMULE_BUDDYIP) and 0xFD (CT_EMULE_BUDDYUDP).
+        tags.append(b'\x03\x01\x00\xfc' + socket.inet_aton(buddy[0]))
+        tags.append(b'\x03\x01\x00\xfd' + struct.pack('<I', buddy[1]))
     if mod is not None:
         tags.append(b'\x02\x01\x00\x55' + struct.pack('<H', len(mod)) + mod)
     identity = hashlib.md5(name).digest() if user_hash is None else user_hash

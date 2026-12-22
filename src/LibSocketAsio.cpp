@@ -1857,7 +1857,7 @@ void CLibSocket::OnStreamLost()
 {
 	// A packet reader takes one packet per read event, so a clean end would overtake the read
 	// events still owed for bytes already received; TCP reports EOF only once they are read.
-	// A failure is reported at once: CEMSocket drops every read once LastError() is set.
+	// A failure is reported at once.
 	if (m_transport && m_transport->LastError() == 0 && m_transport->HasReadableBytes()) {
 		m_transportLostDeferred = true;
 		PostTransportReadEvent();

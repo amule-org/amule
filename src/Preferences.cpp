@@ -1885,6 +1885,15 @@ void CPreferences::LoadAllItems(wxConfigBase *cfg)
 	s_kadMaxServedBuddies =
 		static_cast<uint32>(Kademlia::KAD_SERVED_BUDDIES.Clamp(s_kadMaxServedBuddies));
 	s_sourceReaskMins = SOURCE_REASK_MINUTES.Clamp(s_sourceReaskMins);
+#ifdef AMULE_SOURCE_REASK_TEST_HOOK
+	// Compiled only for the daemon in integration-test builds; opt-in per process. Below the range,
+	// so a reask comes within a test.
+	wxString reaskMinutes;
+	unsigned long minutes = 0;
+	if (wxGetEnv("AMULE_TEST_SOURCE_REASK_MIN", &reaskMinutes) && reaskMinutes.ToULong(&minutes)) {
+		s_sourceReaskMins = minutes;
+	}
+#endif
 	s_kadMaxSourcePublishes =
 		static_cast<uint32>(Kademlia::KAD_SOURCE_PUBLISH_SLOTS.Clamp(s_kadMaxSourcePublishes));
 	s_kadMaxKeywordPublishes =

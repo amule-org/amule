@@ -8,6 +8,7 @@ import struct
 import threading
 import time
 
+from DaemonConfig import daemon_env
 from DaemonRunner import PortCollision, running_daemon
 from Ed2kObfuscation import ServerStream, decode
 from Ed2kServer import SRV_UDPFLG_UDPOBFUSCATION, ST_UDPFLAGS
@@ -120,9 +121,10 @@ def write_server_met(root, address, port, udp_obfuscation_port=0):
                                       struct.pack('<HI', port, count) + tags)
 
 
-def log_in(binary, node, server, stack):
+def log_in(binary, node, server, stack, env=None):
     # The daemon connects to the server.met's server on its own.
-    node.proc, node.ec = stack.enter_context(running_daemon(binary, node.root, node.ports))
+    node.proc, node.ec = stack.enter_context(running_daemon(
+        binary, node.root, node.ports, env=daemon_env(node.root, **(env or {}))))
     with server.lock:
         assert server.logged_in.wait_for(lambda: LOWID in server.sessions, 30), 'no login'
         session = server.sessions[LOWID]

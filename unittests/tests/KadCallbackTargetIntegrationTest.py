@@ -13,6 +13,11 @@ picks the case:
   it as OP_CALLBACK with no requester hash, so the target dials plain over TCP.
 - crypt: the same, through a buddy that relays the requester's hash and crypt options, so the
   target dials obfuscated.
+- required: as plain, and both daemons require obfuscation. The downloader's hash and crypt options reach
+  the target in an OP_REASKCALLBACKUDP that the buddy passes on, so the target dials obfuscated.
+- required_late: the same, and the callback overtakes the reask, so the target waits for it.
+- required_again: only the downloader requires obfuscation. The callback comes first, the downloader
+  refuses the plain connection, and the target dials again when the reask comes.
 - utp, quic: the downloader is firewalled too and asks the buddy for a rendezvous. The buddy
   forwards it, the target punches, and the downloader dials over its preferred transport.
 - utp6, quic6: the same with ::1 as the IPv6 of both daemons (AMULE_TEST_LOOPBACK_IPV6), and a dead
@@ -54,6 +59,9 @@ from Socks5Proxy import Socks5Proxy
 CASES = {
     'plain': (False, 'callback', None),
     'crypt': (True, 'callback', None),
+    'required': (False, 'callback', None),
+    'required_late': (False, 'callback', None),
+    'required_again': (False, 'callback', None),
     'utp': (True, 'rendezvous', 'utp'),
     'quic': (True, 'rendezvous', 'quic'),
     'utp6': (True, 'rendezvous6', 'utp'),
@@ -117,7 +125,9 @@ def run(binary, case):
     blocked = case.endswith('_blocked_ipv6')
     firewalls = Firewalls(blocked) if blocked or case.endswith('_firewalls') else None
     proxy = Socks5Proxy(address) if case.endswith('_proxy') else None
-    node = BuddyNode(address, SIZE, relays_crypt, route, firewalls)
+    required = case.startswith('required')
+    node = BuddyNode(address, SIZE, relays_crypt, route, firewalls,
+                     crypt_late=case != 'required' if required else None)
     node.start()
     try:
         with tempfile.TemporaryDirectory(prefix='amule-kad-callback-') as directory:
@@ -146,6 +156,15 @@ def run(binary, case):
             env = daemon_env(target_root, AMULE_TEST_FIND_BUDDY_AFTER_S=2, **loopback)
             downloader_env = daemon_env(downloader_root, **loopback)
             downloader_conf = dict(conf)
+            if required:
+                sections = dict(conf['sections'], Obfuscation={'IsClientCryptLayerRequired': 1})
+                downloader_conf['sections'] = sections
+                if case == 'required_again':
+                    # A daemon takes a plain connection from an address it asked for a firewall check,
+                    # which the fake node's is.
+                    conf['Address'] = '127.0.0.2'
+                else:
+                    conf['sections'] = sections
             if transport:
                 downloader_conf['NatTPreferredTransport'] = int(transport == 'utp')
             with running_kad_daemon(binary, target_root, env=env, **conf) as (target, target_ec, *_), \
@@ -165,6 +184,7 @@ def run(binary, case):
                          lambda: received.exists() and received.read_bytes() == data, 180)
                 if route == 'callback':
                     assert node.relayed, 'the download came another way than the buddy callback'
+                    assert bool(node.crypt_fields) == required, f'{len(node.crypt_fields)} crypt reasks'
                 elif route in ('rendezvous', 'rendezvous6'):
                     assert node.forwarded, 'the download came another way than the forwarded rendezvous'
                 else:

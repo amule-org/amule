@@ -195,6 +195,8 @@ public:
 
 	bool closeOnPacket = false;
 	bool closeOnRead = false;
+	// The peer closed: reading its last byte finds the end of the stream.
+	bool peerClosed = false;
 	bool reply = false;
 	unsigned int received = 0;
 	unsigned int lost = 0;
@@ -215,6 +217,8 @@ private:
 	}
 	void InternalClose() override { connected = false; }
 	bool InternalIsConnected() override { return connected; }
+	bool InternalError() override { return peerClosed && consumed == input.size(); }
+	int InternalGetLastError() override { return InternalError() ? EC_ERROR_IOERR : EC_ERROR_NOERROR; }
 
 	std::vector<unsigned char> input;
 	size_t consumed = 0;
@@ -305,6 +309,16 @@ TEST(ECSocketFlags, DisconnectedReadDoesNotDispatchAPacket)
 	socket.AppendPacket();
 	socket.OnInput();
 	ASSERT_EQUALS(0u, socket.received);
+}
+
+TEST(ECSocketFlags, LastPacketBeforeThePeerClosesIsDispatched)
+{
+	CInputProbe socket;
+	socket.peerClosed = true;
+	socket.AppendPacket();
+	socket.AppendPacket();
+	socket.OnInput();
+	ASSERT_EQUALS(2u, socket.received);
 }
 
 TEST(ECSocketFlags, InputEventAfterCloseIsIgnored)

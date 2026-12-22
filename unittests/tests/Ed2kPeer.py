@@ -135,11 +135,12 @@ class Sources:
                 self.errors.append(repr(error))
 
 
-def refused(address, port):
-    """True if the daemon closes a new connection from address, False if it answers the hello."""
+def refused(address, port, target=None):
+    """True if the daemon, at target or else at address, closes a new connection from address, False if it
+    answers the hello."""
     with socket.socket() as sock:
         sock.bind((address, 0))
-        sock.connect((address, port))
+        sock.connect((target or address, port))
         sock.settimeout(10)
         try:
             send(sock, 0x01, hello(b'ban-probe', address, sock.getsockname()[1]))

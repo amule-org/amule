@@ -243,7 +243,9 @@ void CEMSocket::OnReceive(int nErrorCode)
 				pendingOnReceive = true;
 				return;
 			}
-			if (LastError() || ret == 0) {
+			// Not LastError(): when the peer closes right after its last packet, the socket
+			// thread sets it while that packet is still in our hands.
+			if (ret == 0) {
 				if (throttled) {
 					CDownloadBandwidthThrottler::Get().Refund(grantedBytes);
 				}
