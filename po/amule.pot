@@ -4802,6 +4802,14 @@ msgid "Hide Known Files"
 msgstr ""
 
 #: src/muuli_wdr.cpp
+msgid "Hide files reported as fake"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+msgid "Uses existing community ratings and Kad votes; this is not malware detection."
+msgstr ""
+
+#: src/muuli_wdr.cpp
 msgid "Reset Filters"
 msgstr ""
 
@@ -4839,14 +4847,6 @@ msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Results"
-msgstr ""
-
-#: src/muuli_wdr.cpp
-msgid "Hide poorly rated or reported files"
-msgstr ""
-
-#: src/muuli_wdr.cpp
-msgid "Only uses community ratings already available for this search. Unrated files stay visible. Community ratings are not an antivirus verdict."
 msgstr ""
 
 #: src/muuli_wdr.cpp
