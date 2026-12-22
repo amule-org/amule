@@ -195,14 +195,9 @@ or amuleapi.
 
 ### Experimental options
 
-These switches are `OFF` by default and compile in unfinished work.
+`ENABLE_ALL_EXPERIMENTAL` (`OFF` by default) compiles in every unfinished feature. There is none at the moment.
 
-| Option                            | Effect |
-| --------------------------------- | ------ |
-| `ENABLE_KAD_NODE_PROTECTION`      | local Kad node-protection heuristics: adaptive request timeouts and Kad identity checks. No wire-protocol change |
-| `ENABLE_ALL_EXPERIMENTAL`         | the switch above |
-
-For the full list:
+For the full list of options:
 
 ```sh
 cmake -LAH -B build | less

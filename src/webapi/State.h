@@ -1303,6 +1303,7 @@ struct PreferencesSnapshot
 		std::uint32_t ipfilter_min_access_level = 0;
 		bool ipfilter_include_lan_ips = false;
 		bool secure_identification_enabled = false;
+		bool kad_node_protection_enabled = false;
 		bool protocol_obfuscation_enabled = false;
 		bool obfuscation_requested = false;
 		bool obfuscation_required = false;

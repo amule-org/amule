@@ -264,6 +264,7 @@ const PrefField kSchema[] = {
 	PREF_BOOL("security", "obfuscation_requested", EC_TAG_SECURITY_OBFUSCATION_REQUESTED, PrefEnc::Presence, false, PrefAccess::ReadWrite, security.obfuscation_requested),
 	PREF_BOOL("security", "obfuscation_required", EC_TAG_SECURITY_OBFUSCATION_REQUIRED, PrefEnc::Presence, false, PrefAccess::ReadWrite, security.obfuscation_required),
 	PREF_BOOL("security", "reject_spoofed_source_ips", EC_TAG_IPFILTER_PARANOID, PrefEnc::Presence, false, PrefAccess::ReadWrite, security.reject_spoofed_source_ips),
+	PREF_BOOL("security", "kad_node_protection_enabled", EC_TAG_SECURITY_KAD_NODE_PROTECTION, PrefEnc::Presence, false, PrefAccess::ReadWrite, security.kad_node_protection_enabled),
 	PREF_ENUM("security", "shared_files_visibility", EC_TAG_SECURITY_CAN_SEE_SHARES, kSharedFilesVisibility, PrefAccess::ReadWrite, security.shared_files_visibility),
 	PREF_BOOL("security", "secure_identification_enabled", EC_TAG_SECURITY_USE_SECIDENT, PrefEnc::Presence, false, PrefAccess::ReadWrite, security.secure_identification_enabled),
 	PREF_BOOL("security", "system_ipfilter_enabled", EC_TAG_IPFILTER_SYSTEM, PrefEnc::Presence, false, PrefAccess::ReadWrite, security.system_ipfilter_enabled),

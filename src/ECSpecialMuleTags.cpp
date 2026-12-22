@@ -662,6 +662,9 @@ CEC_Prefs_Packet::CEC_Prefs_Packet(
 		if (thePrefs::UseIPFilterSystem()) {
 			secPrefs.AddTag(CECEmptyTag(EC_TAG_IPFILTER_SYSTEM));
 		}
+		if (thePrefs::GetKadNodeProtection()) {
+			secPrefs.AddTag(CECEmptyTag(EC_TAG_SECURITY_KAD_NODE_PROTECTION));
+		}
 
 		AddTag(secPrefs);
 	}
@@ -1323,6 +1326,10 @@ bool CEC_Prefs_Packet::Apply(wxArrayString *refusedDirs) const
 			EC_TAG_SECURITY_OBFUSCATION_REQUIRED);
 		ApplyBoolean(use_tag, thisTab, thePrefs::SetParanoidFilter, EC_TAG_IPFILTER_PARANOID);
 		ApplyBoolean(use_tag, thisTab, thePrefs::SetIPFilterSystem, EC_TAG_IPFILTER_SYSTEM);
+		ApplyBoolean(use_tag,
+			thisTab,
+			thePrefs::SetKadNodeProtection,
+			EC_TAG_SECURITY_KAD_NODE_PROTECTION);
 	}
 
 	if ((thisTab = GetTagByName(EC_TAG_PREFS_CORETWEAKS)) != NULL) {

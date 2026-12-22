@@ -2503,6 +2503,7 @@ TEST(Refresher, PreferencesExtendedCategoriesDecode)
 	sec.AddTag(CECTag(EC_TAG_SECURITY_CAN_SEE_SHARES, (uint8)2)); // 3-state: 2 = nobody (#596)
 	sec.AddTag(CECTag(EC_TAG_IPFILTER_LEVEL, static_cast<std::uint32_t>(100)));
 	sec.AddTag(CECEmptyTag(EC_TAG_SECURITY_USE_SECIDENT)); // presence == true
+	sec.AddTag(CECEmptyTag(EC_TAG_SECURITY_KAD_NODE_PROTECTION));
 	resp.AddTag(sec);
 
 	// Message-filter category: presence bools + keyword strings, incl. the
@@ -2566,6 +2567,7 @@ TEST(Refresher, PreferencesExtendedCategoriesDecode)
 	ASSERT_EQUALS(std::string("nobody"), p.security.shared_files_visibility);
 	ASSERT_EQUALS(static_cast<std::uint32_t>(100), p.security.ipfilter_min_access_level);
 	ASSERT_TRUE(p.security.secure_identification_enabled);
+	ASSERT_TRUE(p.security.kad_node_protection_enabled);
 	ASSERT_TRUE(!p.security.obfuscation_required); // absent -> false
 
 	ASSERT_TRUE(p.message_filter.enabled);
@@ -2987,9 +2989,9 @@ TEST(Refresher, PrefsSchemaIsWellFormed)
 			++emitted;
 	}
 
-	// The documented payload is 157 fields. A row added or dropped without
+	// The documented payload is 158 fields. A row added or dropped without
 	// updating docs/api/REFERENCE.md should trip this.
-	ASSERT_EQUALS(static_cast<std::size_t>(157), emitted);
+	ASSERT_EQUALS(static_cast<std::size_t>(158), emitted);
 }
 
 // The schema's irregularities are enumerated rather than merely counted: each is deliberate and

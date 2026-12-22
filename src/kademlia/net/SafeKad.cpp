@@ -32,7 +32,16 @@ CSafeKad safeKad;
 
 CSafeKad::CSafeKad()
 : m_lastCleanup(0)
+, m_enabled(true)
 {
+}
+
+void CSafeKad::SetEnabled(bool enabled)
+{
+	m_enabled = enabled;
+	if (!enabled) {
+		Clear();
+	}
 }
 
 void CSafeKad::Clear()
@@ -48,6 +57,9 @@ bool CSafeKad::TrackNode(
 {
 	if (newlyBanned) {
 		*newlyBanned = false;
+	}
+	if (!m_enabled) {
+		return true;
 	}
 
 	if (IsBanned(ip, now)) {
@@ -66,6 +78,7 @@ bool CSafeKad::TrackNode(
 		}
 		sTracked tracked;
 		tracked.m_lastID = id;
+		tracked.m_escalatedID = id;
 		tracked.m_lastIDChange = now;
 		tracked.m_lastReferenced = now;
 		tracked.m_idVerified = idVerified;
@@ -86,6 +99,7 @@ bool CSafeKad::TrackNode(
 			// claimed first, so it is not a rotation. The proof covers the IP only: behind a
 			// carrier NAT a neighbour can make this claim too (see the header).
 			tracked.m_lastID = id;
+			tracked.m_escalatedID = id;
 			tracked.m_lastIDChange = now;
 		} else if (now - tracked.m_lastIDChange < MIN_ID_CHANGE_INTERVAL) {
 			// Rotating identity faster than once an hour. Mark the address problematic,
@@ -96,8 +110,11 @@ bool CSafeKad::TrackNode(
 			// either way, but only a peer that has proved which port it listens on can
 			// be banned for it: otherwise two fabricated mentions of an honest node ban
 			// it, which is the attack the verification exists to stop.
+			//
+			// A repeat of the rotation already counted is the same change, not another one.
 			accepted = false;
-			if (idVerified) {
+			if (idVerified && id != tracked.m_escalatedID) {
+				tracked.m_escalatedID = id;
 				const bool banned = Escalate(ip, port, now);
 				if (newlyBanned) {
 					*newlyBanned = banned;
@@ -105,6 +122,7 @@ bool CSafeKad::TrackNode(
 			}
 		} else {
 			tracked.m_lastID = id;
+			tracked.m_escalatedID = id;
 			tracked.m_lastIDChange = now;
 		}
 	}
@@ -272,8 +290,16 @@ bool CSafeKad::IsBadNode(uint32_t ip,
 	uint8_t kadVersion,
 	bool idVerified,
 	bool onlyOneNodePerIP,
-	time_t now)
+	time_t now,
+	bool *newlyBanned)
 {
+	if (newlyBanned) {
+		*newlyBanned = false;
+	}
+	if (!m_enabled) {
+		return false;
+	}
+
 	if (now - m_lastCleanup > CLEANUP_INTERVAL) {
 		Cleanup(now);
 	}
@@ -311,7 +337,7 @@ bool CSafeKad::IsBadNode(uint32_t ip,
 			return true;
 		}
 		// TrackNode applies the one-hour interval and the escalation.
-		return !TrackNode(ip, port, id, idVerified, now) || IsBanned(ip, now);
+		return !TrackNode(ip, port, id, idVerified, now, newlyBanned) || IsBanned(ip, now);
 	}
 
 	if (onlyOneNodePerIP && HasOtherTrackedPort(ip, port)) {

@@ -3223,6 +3223,9 @@ wxSizer *PreferencesSecurityTab( wxWindow *parent, bool call_fit, bool set_sizer
     item1->SetValue( TRUE );
     item1->SetToolTip( _("It is recommended to enable this option. You will not receive credits if SUI is not enabled.") );
     item0->Add( item1, wxSizerFlags().CenterVertical() );
+    wxCheckBox *kadNodeProtection = new wxCheckBox( parent, IDC_KADNODEPROTECTION, _("Protect Kad from nodes that keep changing their ID"), wxDefaultPosition, wxDefaultSize, 0 );
+    kadNodeProtection->SetToolTip( _("Refuses a Kad node that changes its Kad ID more than once an hour, and bans its address from Kad for 4 hours if it keeps doing so. Fake nodes change IDs to take over parts of the network. Disable only if aMule finds too few Kad contacts.") );
+    item0->Add( kadNodeProtection, wxSizerFlags().CenterVertical() );
     wxStaticBox *item3 = new wxStaticBox( parent, -1, _("Protocol Obfuscation") );
     wxStaticBoxSizer *item2 = new wxStaticBoxSizer( item3, wxVERTICAL );
 

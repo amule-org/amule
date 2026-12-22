@@ -218,7 +218,6 @@ private:
 	uint32_t m_totalRequestAnswers;
 	uint32_t m_totalLoad;
 	uint32_t m_totalLoadResponses;
-	uint32_t m_lastResponse;
 
 	uint32_t m_searchID;
 	bool m_searchIDAssigned;
@@ -233,7 +232,6 @@ private:
 
 	typedef std::map<CUInt128, bool> RespondedMap;
 
-#ifdef ENABLE_KAD_NODE_PROTECTION
 	// A request we have sent and not yet had an answer to, keyed by the contact's ClientID. Two
 	// things need it: CFastKad wants the round-trip time of every answer, and JumpStart wants
 	// to know which contacts have gone past the estimated ceiling so it can stop waiting on
@@ -254,11 +252,8 @@ private:
 	typedef std::map<CUInt128, sPendingRequest> PendingRequestMap;
 
 	PendingRequestMap m_pendingRequests;
-	// Millisecond-resolution twin of m_lastResponse. The stall check in JumpStart compares
-	// against a derived ceiling expressed in milliseconds, and second granularity would
-	// quantise it to uselessness.
+	// In milliseconds, like the derived ceiling JumpStart compares it against.
 	uint64_t m_lastResponseTick;
-#endif
 
 	ContactMap m_possible;
 	ContactMap m_tried;

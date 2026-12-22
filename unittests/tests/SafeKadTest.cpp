@@ -108,6 +108,69 @@ TEST(SafeKad, RepeatedRotationEscalatesToABan)
 	ASSERT_TRUE(safe.IsBadNode(IP_A, PORT_A, Id(3), KADEMLIA_VERSION_DEFAULT, true, false, T0 + 20));
 }
 
+// A node that changed its ID once keeps using the new one, so every later proof repeats the same
+// change. Counting the repeats banned its address, and everyone behind it, for a single change.
+TEST(SafeKad, RepeatingOneIdentityChangeNeverBans)
+{
+	CSafeKad safe;
+	ASSERT_TRUE(safe.TrackNode(IP_A, PORT_A, Id(1), true, T0));
+	const time_t end = T0 + CSafeKad::MIN_ID_CHANGE_INTERVAL;
+	for (time_t now = T0 + 600; now < end; now += 60) {
+		ASSERT_TRUE(safe.IsBadNode(IP_A, PORT_A, Id(2), KADEMLIA_VERSION_DEFAULT, true, false, now));
+		ASSERT_FALSE(safe.IsBanned(IP_A, now));
+	}
+	// The interval ends the wait.
+	ASSERT_FALSE(safe.IsBadNode(IP_A, PORT_A, Id(2), KADEMLIA_VERSION_DEFAULT, true, false, end));
+}
+
+TEST(SafeKad, AnotherIdentityAfterARepeatedOneStillBans)
+{
+	CSafeKad safe;
+	ASSERT_TRUE(safe.TrackNode(IP_A, PORT_A, Id(1), true, T0));
+	ASSERT_FALSE(safe.TrackNode(IP_A, PORT_A, Id(2), true, T0 + 10));
+	ASSERT_FALSE(safe.TrackNode(IP_A, PORT_A, Id(2), true, T0 + 20));
+	ASSERT_FALSE(safe.IsBanned(IP_A, T0 + 20));
+	ASSERT_FALSE(safe.TrackNode(IP_A, PORT_A, Id(3), true, T0 + 30));
+	ASSERT_TRUE(safe.IsBanned(IP_A, T0 + 30));
+}
+
+TEST(SafeKad, IsBadNodeReportsANewBan)
+{
+	CSafeKad safe;
+	bool banned = true;
+	ASSERT_FALSE(safe.IsBadNode(IP_A, PORT_A, Id(1), KADEMLIA_VERSION_DEFAULT, true, false, T0, &banned));
+	ASSERT_FALSE(banned);
+	ASSERT_TRUE(
+		safe.IsBadNode(IP_A, PORT_A, Id(2), KADEMLIA_VERSION_DEFAULT, true, false, T0 + 10, &banned));
+	ASSERT_FALSE(banned);
+	ASSERT_TRUE(
+		safe.IsBadNode(IP_A, PORT_A, Id(3), KADEMLIA_VERSION_DEFAULT, true, false, T0 + 20, &banned));
+	ASSERT_TRUE(banned);
+	ASSERT_TRUE(
+		safe.IsBadNode(IP_A, PORT_A, Id(4), KADEMLIA_VERSION_DEFAULT, true, false, T0 + 30, &banned));
+	ASSERT_FALSE(banned);
+}
+
+TEST(SafeKad, DisablingLiftsBansAndAcceptsEveryNode)
+{
+	CSafeKad safe;
+	ASSERT_TRUE(safe.TrackNode(IP_B, PORT_A, Id(1), true, T0));
+	safe.BanAddress(IP_A, T0);
+	safe.SetEnabled(false);
+	ASSERT_FALSE(safe.IsBanned(IP_A, T0));
+	for (unsigned i = 0; i < 5; ++i) {
+		ASSERT_TRUE(safe.TrackNode(IP_A, PORT_A, Id(i), true, T0 + i));
+		ASSERT_FALSE(
+			safe.IsBadNode(IP_A, PORT_A, Id(i), KADEMLIA_VERSION_DEFAULT, true, false, T0 + i));
+		ASSERT_FALSE(safe.ContradictsProvedIdentity(IP_B, PORT_A, Id(i), T0 + i));
+	}
+	ASSERT_EQUALS(0u, (unsigned)safe.GetTrackedNodeCount());
+
+	safe.SetEnabled(true);
+	ASSERT_TRUE(safe.TrackNode(IP_A, PORT_A, Id(1), true, T0 + 10));
+	ASSERT_FALSE(safe.TrackNode(IP_A, PORT_A, Id(2), true, T0 + 20));
+}
+
 TEST(SafeKad, AnUnverifiedClaimCannotOverwriteAVerifiedIdentity)
 {
 	CSafeKad safe;

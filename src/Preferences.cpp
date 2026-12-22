@@ -156,6 +156,7 @@ uint32 CPreferences::s_maxGraphUploadRate;
 bool CPreferences::s_confirmExit;
 bool CPreferences::s_filterLanIP;
 bool CPreferences::s_paranoidfilter;
+bool CPreferences::s_kadNodeProtection = true;
 bool CPreferences::s_IPFilterSys;
 bool CPreferences::s_onlineSig;
 uint16 CPreferences::s_OSUpdate;
@@ -1487,6 +1488,8 @@ void CPreferences::BuildItemList(const wxString &appdir)
 		IDC_IPFSERVERS, (new Cfg_Bool("/ExternalConnect/IpFilterServers", s_IPFilterServers, true)));
 	NewCfgItem(IDC_FILTERLAN, (new Cfg_Bool("/eMule/FilterLanIPs", s_filterLanIP, true)));
 	NewCfgItem(IDC_PARANOID, (new Cfg_Bool("/eMule/ParanoidFiltering", s_paranoidfilter, true)));
+	NewCfgItem(
+		IDC_KADNODEPROTECTION, (new Cfg_Bool("/eMule/KadNodeProtection", s_kadNodeProtection, true)));
 	NewCfgItem(IDC_AUTOIPFILTER, (new Cfg_Bool("/eMule/IPFilterAutoLoad", s_IPFilterAutoLoad, false)));
 	NewCfgItem(IDC_IPFILTERURL,
 		(new Cfg_Str(
