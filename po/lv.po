@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: aMule GIT\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-22 17:27+0000\n"
+"PO-Revision-Date: 2026-12-22 21:16+0000\n"
 "Last-Translator: Rihards Priedītis <rprieditis@gmail.com>\n"
 "Language-Team: Latvian <https://hosted.weblate.org/projects/amule/amule-application/lv/>\n"
 "Language: lv\n"
@@ -3353,7 +3353,7 @@ msgstr "Nevar atvērt „%s”: datne nav šajā datorā."
 #: src/FileLaunch.cpp
 #, c-format
 msgid "'%s' appears to contain an executable program rather than media. aMule did not open it. Check the file with your antivirus."
-msgstr ""
+msgstr "Šķiet, ka „%s” satur izpildāmu programmu, nevis multividi. aMule to neatvēra. Pārbaudiet datni ar pretvīrusu programmu."
 
 #: src/FileLaunch.cpp
 msgid "Previewing an unfinished download needs a video player: the partly-downloaded file has no type the system can open on its own. One can be set in Preferences -> General."
@@ -3362,12 +3362,11 @@ msgstr "Nepabeigtas lejupielādes priekšskatīšanai nepieciešams video atska�
 #: src/FileLaunch.cpp
 #, c-format
 msgid "The file '%s' is a program. Opening it may execute code on this computer. Do you want to open it?"
-msgstr ""
+msgstr "Datne „%s” ir programma. Atverot to, šajā datorā var tikt izpildīts kods. Vai vēlaties to atvērt?"
 
 #: src/FileLaunch.cpp
-#, fuzzy
 msgid "Open executable file?"
-msgstr "&Atvērt datni"
+msgstr "Atvērt izpildāmo datni?"
 
 #: src/FileLaunch.cpp
 #, c-format
@@ -6418,11 +6417,11 @@ msgstr "Ieteicams iespējot šo opciju. Ja SUI nav iespējots, jūs nesaņemsiet
 
 #: src/muuli_wdr.cpp
 msgid "Protect Kad from nodes that keep changing their ID"
-msgstr ""
+msgstr "Aizsargāt Kad no mezgliem, kas atkārtoti maina savu ID"
 
 #: src/muuli_wdr.cpp
 msgid "Refuses a Kad node that changes its Kad ID more than once an hour, and bans its address from Kad for 4 hours if it keeps doing so. Fake nodes change IDs to take over parts of the network. Disable only if aMule finds too few Kad contacts."
-msgstr ""
+msgstr "Atraida Kad mezglu, kas maina savu Kad ID biežāk nekā reizi stundā, un, ja tas to turpina, uz 4 stundām bloķē tā adresi Kad tīklā. Viltoti mezgli maina ID, lai pārņemtu tīkla daļas. Atspējojiet tikai tad, ja aMule atrod pārāk maz Kad kontaktu."
 
 #: src/muuli_wdr.cpp
 msgid "Protocol Obfuscation"
