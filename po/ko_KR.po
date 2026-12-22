@@ -6443,6 +6443,14 @@ msgid "It is recommended to enable this option. You will not receive credits if 
 msgstr "이 옵션을 활성화하는 것이 좋습니다. SUI가 활성화되어 있지 않으면 신용을 받을 수 없습니다."
 
 #: src/muuli_wdr.cpp
+msgid "Protect Kad from nodes that keep changing their ID"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+msgid "Refuses a Kad node that changes its Kad ID more than once an hour, and bans its address from Kad for 4 hours if it keeps doing so. Fake nodes change IDs to take over parts of the network. Disable only if aMule finds too few Kad contacts."
+msgstr ""
+
+#: src/muuli_wdr.cpp
 msgid "Protocol Obfuscation"
 msgstr "프로토콜 난독화"
 

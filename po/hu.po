@@ -6429,6 +6429,14 @@ msgid "It is recommended to enable this option. You will not receive credits if 
 msgstr "Ajánlott ezt az opciót engedélyezni. Nem fogsz kreditet kapni, ha nincs engedélyezve."
 
 #: src/muuli_wdr.cpp
+msgid "Protect Kad from nodes that keep changing their ID"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+msgid "Refuses a Kad node that changes its Kad ID more than once an hour, and bans its address from Kad for 4 hours if it keeps doing so. Fake nodes change IDs to take over parts of the network. Disable only if aMule finds too few Kad contacts."
+msgstr ""
+
+#: src/muuli_wdr.cpp
 msgid "Protocol Obfuscation"
 msgstr "Protokoll zavarás"
 
