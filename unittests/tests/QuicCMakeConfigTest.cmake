@@ -15,6 +15,10 @@ cmake_minimum_required(VERSION 3.10)
 #   5. NAT traversal with both transports off fails configure and names the way out.
 #   6. ENABLE_QUIC=NO alone configures, with uTP carrying NAT traversal.
 #   7. QUIC without ngtcp2 fails configure and names ENABLE_QUIC=NO.
+#   8. QUIC with ngtcp2 0.12.1 fails configure, names the version found and does not send
+#      the user to the packages that cannot work.
+#   9. QUIC with ngtcp2 1.x but no GnuTLS crypto library fails configure and names the
+#      package to install.
 
 if (NOT DEFINED AMULE_SOURCE_DIR OR NOT DEFINED TEST_BINARY_DIR)
 	message(FATAL_ERROR "AMULE_SOURCE_DIR and TEST_BINARY_DIR are required")
@@ -180,6 +184,55 @@ if (_pkg_config)
 		message(FATAL_ERROR "QUIC without ngtcp2 failed without its hint:\n${_o}\n${_e}")
 	endif()
 	file(REMOVE_RECURSE "${_empty_pc_dir}")
+
+	# Writes a fake pkg-config file. Only the version is read.
+	function(fake_pc dir name version)
+		file(WRITE "${dir}/${name}.pc"
+			"Name: ${name}\nDescription: fake\nVersion: ${version}\nLibs:\nCflags:\n")
+	endfunction()
+
+	# ------------------------------------------------------------------
+	# Case 8: ngtcp2 0.12.1, as Ubuntu 24.04 packages it → fails, names the version found and
+	# not the packages that would loop back to this error. CMake wraps the message, so each
+	# check matches a single word.
+	# ------------------------------------------------------------------
+	set (_old_pc_dir "${TEST_BINARY_DIR}/quic-option-old-ngtcp2")
+	file(MAKE_DIRECTORY "${_old_pc_dir}")
+	fake_pc("${_old_pc_dir}" libngtcp2 0.12.1)
+	fake_pc("${_old_pc_dir}" libngtcp2_crypto_gnutls 0.12.1)
+	fake_pc("${_old_pc_dir}" gnutls 3.8.0)
+	set (_env --unset=PKG_CONFIG_PATH --unset=CMAKE_PREFIX_PATH "PKG_CONFIG_LIBDIR=${_old_pc_dir}")
+	configure_stub(-DBUILD_MONOLITHIC=ON -DPROBE_NGTCP2=ON "-DPKG_CONFIG_EXECUTABLE=${_pkg_config}")
+	unset(_env)
+	if (_r EQUAL 0)
+		message(FATAL_ERROR "QUIC with ngtcp2 0.12.1 did not fail:\n${_o}\n${_e}")
+	endif()
+	if (NOT _e MATCHES "0\\.12\\.1")
+		message(FATAL_ERROR "QUIC with ngtcp2 0.12.1 failed without naming the version:\n${_o}\n${_e}")
+	endif()
+	if (_e MATCHES "libngtcp2-crypto-gnutls-dev")
+		message(FATAL_ERROR "QUIC with ngtcp2 0.12.1 sent the user to packages that cannot work:\n${_o}\n${_e}")
+	endif()
+	file(REMOVE_RECURSE "${_old_pc_dir}")
+
+	# ------------------------------------------------------------------
+	# Case 9: ngtcp2 1.x without its GnuTLS crypto library → fails, and here installing the
+	# package is the right advice, so the message names it.
+	# ------------------------------------------------------------------
+	set (_nocrypto_pc_dir "${TEST_BINARY_DIR}/quic-option-no-crypto")
+	file(MAKE_DIRECTORY "${_nocrypto_pc_dir}")
+	fake_pc("${_nocrypto_pc_dir}" libngtcp2 1.25.0)
+	fake_pc("${_nocrypto_pc_dir}" gnutls 3.8.0)
+	set (_env --unset=PKG_CONFIG_PATH --unset=CMAKE_PREFIX_PATH "PKG_CONFIG_LIBDIR=${_nocrypto_pc_dir}")
+	configure_stub(-DBUILD_MONOLITHIC=ON -DPROBE_NGTCP2=ON "-DPKG_CONFIG_EXECUTABLE=${_pkg_config}")
+	unset(_env)
+	if (_r EQUAL 0)
+		message(FATAL_ERROR "QUIC without the ngtcp2 crypto library did not fail:\n${_o}\n${_e}")
+	endif()
+	if (NOT _e MATCHES "libngtcp2-crypto-gnutls-dev")
+		message(FATAL_ERROR "QUIC without the ngtcp2 crypto library failed without naming its package:\n${_o}\n${_e}")
+	endif()
+	file(REMOVE_RECURSE "${_nocrypto_pc_dir}")
 else()
 	message(STATUS "No pkg-config: skipped the missing-ngtcp2 case")
 endif()

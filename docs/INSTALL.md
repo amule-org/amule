@@ -23,10 +23,11 @@ from its release tarball, as `.github/actions/ngtcp2` does, or configure with
 `-DENABLE_QUIC=NO` to build without QUIC. NAT traversal then runs over uTP
 alone.
 
+To build it on Ubuntu 24.04 (this needs `libgnutls28-dev`):
+
 ```bash
-# needs libgnutls28-dev; 1.25.0 is an example of a current release
-wget https://github.com/ngtcp2/ngtcp2/releases/download/v1.25.0/ngtcp2-1.25.0.tar.xz
-tar -xf ngtcp2-1.25.0.tar.xz && cd ngtcp2-1.25.0
+wget https://github.com/ngtcp2/ngtcp2/releases/download/v1.26.0/ngtcp2-1.26.0.tar.xz
+tar -xf ngtcp2-1.26.0.tar.xz && cd ngtcp2-1.26.0
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DENABLE_GNUTLS=ON -DENABLE_OPENSSL=OFF \
       -DBUILD_TESTING=OFF
 cmake --build build -j"$(nproc)" && sudo cmake --install build && sudo ldconfig
