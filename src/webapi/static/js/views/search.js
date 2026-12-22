@@ -19,7 +19,7 @@ import { t, tn, terr } from "../i18n.js";
 const FILE_TYPES = ["", "audio", "video", "picture", "text", "program", "archive", "disc_image"];
 // Alternate names carry no file_type. Match only ED2KFT_PROGRAM extensions
 // from src/OtherFunctions.cpp (not archives or disc images published as Pro).
-const PROGRAM_SUFFIX = /\.(?:apk|app|appimage|appx|bat|cmd|com|cpl|deb|exe|flatpak|hta|jar|js|jse|msc|msi|msix|ps1|psd1|psm1|rpm|scr|sh|snap|vbe|vbs|wsf|wsh|xpi)$/i;
+const PROGRAM_SUFFIX = /\.(?:apk|app|appimage|appx|bat|cmd|com|cpl|deb|exe|flatpak|hta|jar|js|jse|lnk|msc|msi|msix|pif|ps1|psd1|psm1|rpm|scr|sh|snap|vbe|vbs|wsf|wsh|xpi)$/i;
 // The POST /search fields that filter on media metadata. A daemon that does not
 // support them answers 503 ec_unsupported to any request that sets one.
 const MEDIA_KEYS = ["min_bitrate_kilobits_per_second", "min_duration_seconds", "codec", "title", "album", "artist"];
@@ -257,6 +257,8 @@ function ResultsPane({ tab, categories }) {
     return out;
   };
   const filtered = visible(rows, ui);
+  const activeFilters = Number(canFilterComplete && !!ui.completeOnly) +
+    Number(!browse && !!ui.hideReported) + Number(!!ui.hidePrograms);
 
   // A hidden row must not stay selected: "Download selected" would queue a
   // file the user cannot see. Prune as the filter changes rather than after.
@@ -462,7 +464,8 @@ function ResultsPane({ tab, categories }) {
       </select>
       <input class="input input-sm" name="filter" type="text" placeholder=${t("search_filter")} value=${ui.filter} onInput=${(e) => setFilter(e.target.value)} />
       <details class="col-picker search-result-filters">
-        <summary class="btn btn-sm">${t("search_result_filters")}</summary>
+        <summary class="btn btn-sm">${activeFilters > 0
+          ? t("search_result_filters_active", { n: formatInt(activeFilters) }) : t("search_result_filters")}</summary>
         <div class="col-picker-menu">
           ${canFilterComplete ? html`
             <label class="col-picker-item" title=${t("search_complete_only_hint")}>
