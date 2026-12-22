@@ -1153,5 +1153,7 @@
   "search_min_bitrate": "Taxa de bits mínima (kbit/s)",
   "search_min_duration": "Durada mínima (s)",
   "prefs_extra_upload_slots_warning": "Les ranures de pujada addicionals necessiten un límit de pujada definit just per sota de la velocitat real de la vostra línia. Sense límit, no fan res. Amb un límit superior a la velocitat de la línia, afegeixen ranures a una línia saturada.",
-  "prefs_field_connection_extra_upload_slots_enabled": "Afegeix ranures de pujada mentre la pujada sigui inferior al límit"
+  "prefs_field_connection_extra_upload_slots_enabled": "Afegeix ranures de pujada mentre la pujada sigui inferior al límit",
+  "stats_tree_upload_nat_traversal_data": "Dades de travessia de NAT (sessió): %s",
+  "stats_tree_download_nat_traversal_data": "Dades de travessia de NAT (sessió): %s"
 }

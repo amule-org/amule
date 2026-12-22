@@ -11,8 +11,8 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-21 12:33+0000\n"
-"Last-Translator: Got3nks <got3nks@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-22 05:53+0000\n"
+"Last-Translator: Liner Seven <linerseven@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Japanese <https://hosted.weblate.org/projects/amule/amule-application/ja/>\n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -6715,7 +6715,7 @@ msgstr "ZLIB圧縮を強制する"
 
 #: src/muuli_wdr.cpp
 msgid "Log level:"
-msgstr ""
+msgstr "ログレベル:"
 
 #: src/muuli_wdr.cpp
 msgid "Debug"
@@ -7247,7 +7247,7 @@ msgstr "ソース交換を拡大"
 
 #: src/PeerCapabilities.h
 msgid "NAT traversal (uTP)"
-msgstr ""
+msgstr "NATトラバーサル(uTP)"
 
 #: src/PeerCapabilities.h
 msgid "Buddy info pull"
@@ -8058,7 +8058,7 @@ msgstr "接続されたデーモンがメディアフィルターに対応して
 #: src/SearchList.cpp
 #, c-format
 msgid "Only saving the %u most recent of %u open searches to %s."
-msgstr "展開中の検索 %2$u 件のうち最新のものだけ %1$u 件を %3$s へ保存します。"
+msgstr "展開中の検索 %u 件のうち最新のものだけ %u 件を %s へ保存します。"
 
 #: src/SearchList.cpp
 #, c-format
@@ -8225,7 +8225,7 @@ msgstr "報告すべき検索結果がありません。\n"
 #: src/SearchSourceFormat.h
 #, c-format
 msgid "Estimated availability: %u"
-msgstr ""
+msgstr "推定される稼働状況: %u"
 
 #: src/SearchSourceFormat.h
 #, c-format
@@ -9143,9 +9143,9 @@ msgid "LowID to LowID Data (Session): %s"
 msgstr "LowID から LowID へのデータ (セッション): %s"
 
 #: src/Statistics.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "NAT Traversal Data (Session): %s"
-msgstr "IPv6 データ (セッション): %s"
+msgstr "NAT トラバーサルデータ (セッション): %s"
 
 #: src/Statistics.cpp
 #, c-format
@@ -9560,24 +9560,23 @@ msgstr "[部分ファイル]"
 
 #: src/TextClient.cpp
 msgid "No retained searches.\n"
-msgstr ""
+msgstr "保存された検索履歴はありません。\n"
 
 #: src/TextClient.cpp
 msgid "More-results request processed; availability is unknown.\n"
-msgstr ""
+msgstr "追加の結果リクエストを処理しました; 利用出来るかはわかりません\n"
 
 #: src/TextClient.cpp
 msgid "More-results request processed; further requests remain possible.\n"
-msgstr ""
+msgstr "追加の結果リクエストを処理しました; さらに要求することもできます。\n"
 
 #: src/TextClient.cpp
-#, fuzzy
 msgid "No further results can be requested for this search.\n"
-msgstr "以前の検索の結果を回答します。\n"
+msgstr "これ以上この検索に対してリクエストを要求することができません。\n"
 
 #: src/TextClient.cpp
 msgid "Search stop request processed; retained results were not removed.\n"
-msgstr ""
+msgstr "検索の停止リクエストを処理しました; 保持していた結果は削除されていません。\n"
 
 #: src/TextClient.cpp
 #, c-format
@@ -9890,22 +9889,20 @@ msgid "Execute a kad search"
 msgstr "Kad 検索を実行します"
 
 #: src/TextClient.cpp
-#, fuzzy
 msgid "Execute an eD2k and Kad search"
-msgstr "Kad 検索を実行します"
+msgstr "eD2k および Kad 検索を実行"
 
 #: src/TextClient.cpp
 msgid "List retained search IDs and queries."
-msgstr ""
+msgstr "保持された検索ID・クエリを一覧化します。"
 
 #: src/TextClient.cpp
-#, fuzzy
 msgid "Stop a search, keeping its results."
-msgstr "このコマンドには引数が認められていません。"
+msgstr "結果を保持しつつ、検索を中止します。"
 
 #: src/TextClient.cpp
 msgid "Requires a search ID from 'search list'."
-msgstr ""
+msgstr "'検索一覧'からの検索IDが必要です。"
 
 #: src/TextClient.cpp
 msgid "Request more Kad search results."
@@ -9913,7 +9910,7 @@ msgstr "Kadの検索結果をさらに表示するよう要求します。"
 
 #: src/TextClient.cpp
 msgid "Requires a search ID from 'search list'. Further results are not guaranteed."
-msgstr ""
+msgstr "'検索一覧'からの検索IDが必要です: 追加結果の保証はありません。"
 
 #: src/TextClient.cpp
 msgid "Show the results of a search."
@@ -9949,6 +9946,9 @@ msgid ""
 "Without an id, the number refers to the last 'results' output, or to the most recently started search if nothing was listed yet.\n"
 "Example: 'download 12' downloads file 12 of the last results; 'download 12 3' downloads file 12 of search 3.\n"
 msgstr ""
+"'結果' へ一覧表示されているファイル番号を指定したのち必要に応じて検索idを継続します。\n"
+"idが未指定の場合、その番号は最後の '結果' 出力か、何も一覧表示されていない場合には直近に開始された検索を指します。\n"
+"例: 'ダウンロード 12' は直近の結果の１２番目のファイルをダウンロード; 'ダウンロード 12 3'は検索３の１２番目のファイルをダウンロードします。\n"
 
 #: src/TextClient.cpp
 msgid "Pause download."
@@ -10037,19 +10037,19 @@ msgid "aMule text client"
 msgstr "aMuleテキストクライアント"
 
 #: src/ThreadTasks.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Hashing downloaded file: %s"
-msgstr "ファイルを削除します：%s"
+msgstr "ダウンロードされたファイルのハッシュを計算中です: %s"
 
 #: src/ThreadTasks.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Hashing file: %s"
-msgstr "ファイルを削除します：%s"
+msgstr "ハッシュ計算中のファイル: %s"
 
 #: src/ThreadTasks.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Rebuilding AICH hashset for file: %s"
-msgstr "ファイル %s のアップロードを再開します"
+msgstr "ファイルに対するAICHハッシュセットを再構築中です: %s"
 
 #: src/ThreadTasks.cpp
 #, c-format
@@ -10069,42 +10069,42 @@ msgstr "ローカルデータの検証（%s）：エラーが見つかりまし�
 #: src/ThreadTasks.cpp
 #, c-format
 msgid "Verify Local Data: file %s was removed before it could be checked."
-msgstr ""
+msgstr "ローカルデータ検証: 確認される前に %s が削除されました。"
 
 #: src/ThreadTasks.cpp
 #, c-format
 msgid "Verify Local Data: could not read %s, so it was not checked."
-msgstr ""
+msgstr "ローカルデータ検証: %s を読み込めなかったので、検証されませんでした。"
 
 #: src/ThreadTasks.cpp
 #, c-format
 msgid "Verify Local Data: ERRORS FOUND! %s Size on disk: %u bytes, expected: %u bytes."
-msgstr ""
+msgstr "ローカルデータ検証: エラーを検出！ %s ディスク上のサイズ: %u バイト、必要: %u バイト。"
 
 #: src/ThreadTasks.cpp
 #, c-format
 msgid "Verify Local Data: %s is larger than aMule supports, so it was not checked."
-msgstr ""
+msgstr "ローカルデータ検証: %sはaMuleの対応するよりも大きかったため、検証されませんでした。"
 
 #: src/ThreadTasks.cpp
 #, c-format
 msgid "Verify Local Data: %s is empty, so there is nothing to check."
-msgstr ""
+msgstr "ローカルデータ検証: %sが空のため、検証するものはありません。"
 
 #: src/ThreadTasks.cpp
 #, c-format
 msgid "Verify Local Data: missing MD4 hashes for %s, so it was not checked."
-msgstr ""
+msgstr "ローカルデータ検証: %s用のMD4ハッシュが欠けているため、検証されませんでした。"
 
 #: src/ThreadTasks.cpp
 #, c-format
 msgid "Verify Local Data: %s was removed or changed during the check, which did not finish."
-msgstr ""
+msgstr "ローカルデータ検証: %s のチェック中の変更や削除のため、完了できませんでした。"
 
 #: src/ThreadTasks.cpp
 #, c-format
 msgid "Verify Local Data: could not read %s, so the check did not finish: %s"
-msgstr ""
+msgstr "ローカルデータ検証: %sを読み取れなかったため、チェックを完了できませんでした: %s"
 
 #: src/ThreadTasks.cpp
 #, c-format
@@ -10161,7 +10161,7 @@ msgstr "アップロード・ディスクリーダーを起動できませんで
 #: src/UploadDiskIOThread.cpp
 #, c-format
 msgid "Upload disk reader error: %s"
-msgstr ""
+msgstr "アップロード・ディスクリーダーのエラー: %s"
 
 #: src/UploadDiskIOThread.cpp
 #, c-format
@@ -10181,7 +10181,7 @@ msgstr "ファイル %s のアップロードを一時停止します"
 #: src/UserEvents.cpp
 #, c-format
 msgid "Command '%s' was not run on '%s' event: %s"
-msgstr ""
+msgstr "'%s' のイベント: %s に対し '%s' コマンドが実行できませんでした"
 
 #: src/UserEvents.cpp
 #, c-format
@@ -10193,9 +10193,8 @@ msgid "Download completed"
 msgstr "ダウンロード完了"
 
 #: src/UserEvents.h
-#, fuzzy
 msgid "The full path to the file (empty in remote GUI mode)."
-msgstr "ファイルのフルパス。"
+msgstr "ファイルの完全なパス(リモートGUIモードが空の場合)。"
 
 #: src/UserEvents.h
 msgid "The name of the file without path component."
@@ -10454,22 +10453,22 @@ msgstr "%.0f B"
 #: src/utils/wxCas/src/onlinesig.cpp
 #, c-format
 msgid "%.2f KiB"
-msgstr ""
+msgstr "%.2f KiB"
 
 #: src/utils/wxCas/src/onlinesig.cpp
 #, c-format
 msgid "%.2f MiB"
-msgstr ""
+msgstr "%.2f MiB"
 
 #: src/utils/wxCas/src/onlinesig.cpp
 #, c-format
 msgid "%.2f GiB"
-msgstr ""
+msgstr "%.2f GiB"
 
 #: src/utils/wxCas/src/onlinesig.cpp
 #, c-format
 msgid "%.2f TiB"
-msgstr ""
+msgstr "%.2f TiB"
 
 #: src/utils/wxCas/src/wxcas.cpp
 msgid "wxCas, aMule Online Statistics"
@@ -10643,7 +10642,7 @@ msgstr "ダウンロード： "
 
 #: src/utils/wxCas/src/wxcasframe.cpp
 msgid " KiB/s, Upload: "
-msgstr ""
+msgstr " KiB/秒、 アップロード: "
 
 #: src/utils/wxCas/src/wxcasframe.cpp
 msgid "Sharing: "
@@ -10790,12 +10789,16 @@ msgid ""
 "aMule appears to be running from $INSTDIR.\n"
 "Please close aMule (and aMuleD / aMuleGUI) and try again."
 msgstr ""
+"$INSTDIR からaMuleが実行されているようです。\n"
+"aMule (および aMuleD / aMuleGUI) を終了してから再実行してください。"
 
 #: packaging/windows/installer_strings.c
 msgid ""
 "aMule daemon (amuled.exe) appears to be running from $INSTDIR.\n"
 "Please stop it and try again."
 msgstr ""
+"aMule デーモン (amuled.exe) が $INSTDIR から実行されているようです。\n"
+"デーモンを停止後に再実行してください。"
 
 #: packaging/windows/installer_strings.c
 msgid "Removing previous aMule installation at $0..."
@@ -10806,6 +10809,8 @@ msgid ""
 "Could not remove the previous aMule installation at $0.\n"
 "Please close any running aMule processes and try again, or uninstall the previous version manually first."
 msgstr ""
+"$0 にある以前の aMule のインストールが削除できませんでした。\n"
+"実行中の aMule プロセスをすべて終了してからやり直すか、事前に手動で以前のバージョンをアンインストールしてください。"
 
 #: packaging/windows/installer_strings.c
 msgid "aMule appears to be running. Please close it and re-run the uninstaller."
@@ -10818,61 +10823,60 @@ msgstr "$APPDATA\\aMule のユーザデータを削除しています…"
 #: src/kademlia/kademlia/Indexed.cpp
 #, c-format
 msgid "Kad could not read %s. It was renamed to %s.bad, and a new index will be saved at shutdown."
-msgstr ""
+msgstr "Kadが%sを読み取れませんでした。名前が %s.bad へ変更され、シャットダウン時に新たなインデックスが保存されます。"
 
 #: src/kademlia/kademlia/Indexed.cpp
 #, c-format
 msgid "Kad could not preserve the unreadable index %s as %s.bad: %s. Its original file will not be overwritten."
-msgstr ""
+msgstr "Kad が読取不良インデックス %s を %s.bad として保存できませんでした: %s。元ファイルは上書きされていません。"
 
 #: src/kademlia/kademlia/Indexed.cpp
 msgid "Kad could not load its saved index. Existing index files were preserved."
-msgstr ""
+msgstr "Kadが保存済みのインデックスを読み込めませんでした。既存のインデックスファイルは保持されます。"
 
 #: src/kademlia/kademlia/Indexed.cpp
 msgid "Kad could not save an index. The previous copy of that file was preserved."
-msgstr ""
+msgstr "Kadはインデックスを保存できませんでした。当該ファイルの以前のコピーは保持されました。"
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Could not remove legacy ECPassword; cleanup will be retried on restart."
-msgstr ""
+msgstr "レガシーなECPasswordを削除できませんでした。再起動時にクリーンアップが再試行されます。"
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Could not persist ECPasswordVerifier; using the legacy ECPassword in memory for this run. Migration will be retried on restart."
-msgstr ""
+msgstr "ECPasswordVerifierが永続化できませんでした。今回はメモリ上の従来のECPasswordを使います。再起動時に移行が再試行されます。"
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
-#, fuzzy
 msgid "Could not generate ECPasswordVerifier; external connections are disabled."
-msgstr "パスワードが設定され、外部接続が有効になりました。"
+msgstr "ECPasswordVerifierが生成できませんでした; 外部接続が無効になっています。"
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "EC password change rejected: could not generate ECPasswordVerifier. The active credential is unchanged."
-msgstr ""
+msgstr "ECパスワード変更が拒否されました: ECPasswordVerifierが生成できませんでした。有効な資格情報は変更されていません。"
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "EC password change rejected: could not persist ECPasswordVerifier. The active credential is unchanged."
-msgstr ""
+msgstr "ECパスワードの変更が拒否されました: ECPasswordVerifierが永続化できませんでした。有効な資格情報は変更されていません。"
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "EC password change rejected: could not store ECPasswordVerifier. The active credential is unchanged."
-msgstr ""
+msgstr "ECパスワードの変更が拒否されました: ECPasswordVerifierが保存できませんでした。稼働中の認証情報は変更されていません。"
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "ECPassword contains an invalid or empty-password digest. Run amuled --set-ec-pass-stdin to set a new EC password."
-msgstr ""
+msgstr "ECPasswordに無効か空のパスワードダイジェストが含まれています。新たなECパスワードを設定するには amuled --set-ec-pass-stdinを実行してください。"
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Invalid or unsupported ECPasswordVerifier; refusing external connections."
-msgstr ""
+msgstr "無効か未サポートの ECPasswordVerifier です。外部接続を拒否します。"
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Could not compare legacy ECPassword with ECPasswordVerifier; refusing external connections."
-msgstr ""
+msgstr "レガシーな ECPassword を ECPasswordVerifier と比較できませんでした; 外部接続を拒否します。"
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
-msgstr ""
+msgstr "ダウングレード後変更されたレガシーECPasswordを移行中です; 今回の実行の認証は以前の検証ツールではできなくなっています。"
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "冗長なデバッグ・ロギングを有効にする"

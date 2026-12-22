@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-21 08:47+0000\n"
+"PO-Revision-Date: 2026-12-22 05:53+0000\n"
 "Last-Translator: Hosted Weblate user 54392 <hamburger2048@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/projects/amule/amule-application/zh_Hans/>\n"
 "Language: zh_CN\n"
@@ -9200,9 +9200,9 @@ msgid "LowID to LowID Data (Session): %s"
 msgstr "LowID 到 LowID 数据 (会话): %s"
 
 #: src/Statistics.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "NAT Traversal Data (Session): %s"
-msgstr "NAT 穿透（会话）"
+msgstr "NAT 穿透数据（会话）：%s"
 
 #: src/Statistics.cpp
 #, c-format
