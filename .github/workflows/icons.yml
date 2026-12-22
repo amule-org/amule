@@ -107,6 +107,10 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/amule-artwork-browser/node_modules
         run: node unittests/browser-tests/search-media-filters.cjs
+      - name: Check WebUI rating requires completion
+        env:
+          NODE_PATH: ${{ runner.temp }}/amule-artwork-browser/node_modules
+        run: node unittests/browser-tests/complete-rating.cjs
       - name: Check WebUI chat CAPTCHA replies
         env:
           NODE_PATH: ${{ runner.temp }}/amule-artwork-browser/node_modules
