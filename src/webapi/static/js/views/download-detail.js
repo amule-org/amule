@@ -101,7 +101,7 @@ export function DownloadDetail({ hash, isGuest, categories = [], onPatch, onDele
       ` : tab === "comments" ? html`
         <${DownloadComments} hash=${d.hash} comment=${d.my_comment} rating=${d.my_rating}
                              running=${!!live.kad_comment_lookup_running}
-                             parts=${parts} />
+                             parts=${parts} status=${live.status} canRate=${live.rating_allowed} />
       ` : tab === "filename" ? html`
         <${DownloadFilenames} hash=${d.hash} name=${d.name}
                               onRenamed=${() => setReload((n) => n + 1)} />
@@ -233,7 +233,7 @@ function DetailActions({ d, isGuest, categories, onPatch, onDelete, onClear }) {
 // arriving mid-search and source comments both land without polling. `running`
 // comes from the downloads store (the flag is part of EqualDownload, so its
 // start -> finish edge arrives as download_updated).
-function DownloadComments({ hash, comment, rating, running, parts }) {
+function DownloadComments({ hash, comment, rating, running, parts, status, canRate }) {
   const [data, setData] = useState(null);
 
   useEffect(() => {
@@ -251,7 +251,7 @@ function DownloadComments({ hash, comment, rating, running, parts }) {
   // The daemon only accepts a comment/rating on a *shared* file, i.e. a
   // partfile with >= 1 complete part; otherwise PATCH returns 409 not_shared.
   // Gate the editor on the same condition instead of letting the save fail.
-  const canComment = (parts || []).some((p) => p.state === "complete");
+  const canComment = status === "completed" || (parts || []).some((p) => p.state === "complete");
 
   const getKad = () => api.post("downloads/" + hash + "/comments")
     .then(() => toast(t("comments_kad_started"), "info"))
@@ -260,7 +260,8 @@ function DownloadComments({ hash, comment, rating, running, parts }) {
   return html`
     <div class="detail-comments">
       <${CommentEditor} key=${hash} hash=${hash} kind="downloads" comment=${comment} rating=${rating}
-                        disabled=${!canComment} disabledHint=${t("comments_disabled_hint")} />
+                        disabled=${!canComment} disabledHint=${t("comments_disabled_hint")}
+                        ratingDisabled=${canRate === undefined ? status !== "completed" : !canRate} />
       <div class="comments-head">
         <span class="comments-count">${tn("comments_count", list.length)}</span>
         <button class="btn btn-sm admin-only" type="button" onClick=${getKad} disabled=${running}>
