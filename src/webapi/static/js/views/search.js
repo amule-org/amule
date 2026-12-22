@@ -10,13 +10,16 @@ import { Badge, checkCell, listPlaceholder, Tabs, CommentsList, ratingLabel, toa
 import { VirtualTable, sortRows, textMatcher, useTablePrefs, ColumnPicker } from "../table.js";
 import { formatBytes, formatDuration, formatInt, fileTypeLabel, SIZE_UNITS } from "../format.js";
 import { Icon } from "../icons.js";
-import { searches } from "../searches.js";
+import { searches, supportsCompleteSourceFilter } from "../searches.js";
 import { categoryOptions } from "./categories.js";
 import { t, tn, terr } from "../i18n.js";
 
 // The file_type tokens the API rows report and accept as a filter; amuleapi
 // maps them to the ed2k terms. "" = any type.
 const FILE_TYPES = ["", "audio", "video", "picture", "text", "program", "archive", "disc_image"];
+// Alternate names carry no file_type. Match only ED2KFT_PROGRAM extensions
+// from src/OtherFunctions.cpp (not archives or disc images published as Pro).
+const PROGRAM_SUFFIX = /\.(?:apk|app|appimage|appx|bat|cmd|com|cpl|deb|exe|flatpak|hta|jar|js|jse|msc|msi|msix|ps1|psd1|psm1|rpm|scr|sh|snap|vbe|vbs|wsf|wsh|xpi)$/i;
 // The POST /search fields that filter on media metadata. A daemon that does not
 // support them answers 503 ec_unsupported to any request that sets one.
 const MEDIA_KEYS = ["min_bitrate_kilobits_per_second", "min_duration_seconds", "codec", "title", "album", "artist"];
@@ -225,6 +228,7 @@ function ResultsPane({ tab, categories }) {
   const rows = useStore("search:" + tab.id) || [];
   const [commentsFor, setCommentsFor] = useState(null);
   const browse = tab.kind === "browse";
+  const canFilterComplete = supportsCompleteSourceFilter(tab.kind);
   const { sortKey, sortDir, hidden, widths, toggleSort, toggleCol, setWidth, resetPrefs } =
     useTablePrefs(browse ? "search-browse" : "search", browse
       ? { sortKey: "directory", sortDir: 1, hidden: ["sources", "rating", "status", "length", "bitrate_kilobits_per_second", "codec", "artist", "album", "media_title"] }
@@ -232,25 +236,24 @@ function ResultsPane({ tab, categories }) {
 
   // Selection, filters and per-row choices belong to the TAB, not to this
   // component: switching tabs and coming back must restore them.
-  const ui = searches.ui(tab.id) || { selection: new Set(), filter: "", filterHave: "all", completeOnly: false, hideReported: false, hideExecutable: false, cat: 0, rowCat: {}, rowEcid: {} };
+  const ui = searches.ui(tab.id) || { selection: new Set(), filter: "", filterHave: "all", completeOnly: false, hideReported: false, hidePrograms: false, cat: 0, rowCat: {}, rowEcid: {} };
   const setUi = (patch) => searches.setUi(tab.id, patch);
   // Per-row category, falling back to the tab's toolbar default.
   const catFor = (h) => (ui.rowCat[h] != null ? ui.rowCat[h] : Number(ui.cat) || 0);
 
-  const visible = (all, { filter, filterHave, completeOnly, hideReported, hideExecutable }) => {
+  const visible = (all, { filter, filterHave, completeOnly, hideReported, hidePrograms }) => {
     const m = textMatcher(filter);
     let out = filter
       ? all.filter((r) => m(r.name) || m(r.media?.artist) || m(r.media?.album) || m(r.media?.title))
       : all;
     if (filterHave !== "all") out = out.filter((r) => (filterHave === "have") === !!r.already_downloaded);
     // Search metadata is advertised by peers or servers, not verified against
-    // file contents. Kad carries no complete-source count, so zero is unknown.
-    if (completeOnly) out = out.filter((r) => Number(r.sources?.complete) > 0);
-    if (hideReported) out = out.filter((r) => r.rating !== 1 &&
+    // file contents. A filter that is not offered for this kind must not apply.
+    if (canFilterComplete && completeOnly) out = out.filter((r) => Number(r.sources?.complete) > 0);
+    if (!browse && hideReported) out = out.filter((r) => r.rating !== 1 &&
       !(r.comments || []).some((c) => c.rating === 1));
-    if (hideExecutable) out = out.filter((r) =>
-      ![r.name, ...(r.alternate_names || []).map((c) => c.name)].some((name) =>
-        /\.(?:exe|com|scr|msi|bat|cmd|ps1|vbs|js|jar|sh|appimage)$/i.test((name || "").trim())));
+    if (hidePrograms) out = out.filter((r) => r.file_type !== "program" &&
+      !(r.alternate_names || []).some((c) => c.name !== r.name && PROGRAM_SUFFIX.test((c.name || "").trim())));
     return out;
   };
   const filtered = visible(rows, ui);
@@ -457,18 +460,29 @@ function ResultsPane({ tab, categories }) {
         <option value="not_have">${t("search_have_no")}</option>
         <option value="have">${t("search_have_yes")}</option>
       </select>
-      ${tab.kind !== "browse" ? html`
-        <label title=${t("search_complete_only_hint")}><input type="checkbox" name="complete_only"
-          checked=${!!ui.completeOnly} onChange=${(e) => changeFilter({ completeOnly: e.target.checked })} />
-          ${t("search_complete_only")}</label>
-        <label title=${t("search_hide_reported_hint")}><input type="checkbox" name="hide_reported"
-          checked=${!!ui.hideReported} onChange=${(e) => changeFilter({ hideReported: e.target.checked })} />
-          ${t("search_hide_reported")}</label>
-      ` : null}
-      <label title=${t("search_hide_executable_hint")}><input type="checkbox" name="hide_executable"
-        checked=${!!ui.hideExecutable} onChange=${(e) => changeFilter({ hideExecutable: e.target.checked })} />
-        ${t("search_hide_executable")}</label>
       <input class="input input-sm" name="filter" type="text" placeholder=${t("search_filter")} value=${ui.filter} onInput=${(e) => setFilter(e.target.value)} />
+      <details class="col-picker search-result-filters">
+        <summary class="btn btn-sm">${t("search_result_filters")}</summary>
+        <div class="col-picker-menu">
+          ${canFilterComplete ? html`
+            <label class="col-picker-item" title=${t("search_complete_only_hint")}>
+              <input type="checkbox" name="complete_only" checked=${!!ui.completeOnly}
+                     onChange=${(e) => changeFilter({ completeOnly: e.target.checked })} />
+              <span>${t("search_complete_only")}</span>
+            </label>` : null}
+          ${!browse ? html`
+            <label class="col-picker-item" title=${t("search_hide_reported_hint")}>
+              <input type="checkbox" name="hide_reported" checked=${!!ui.hideReported}
+                     onChange=${(e) => changeFilter({ hideReported: e.target.checked })} />
+              <span>${t("search_hide_reported")}</span>
+            </label>` : null}
+          <label class="col-picker-item" title=${t("search_hide_programs_hint")}>
+            <input type="checkbox" name="hide_programs" checked=${!!ui.hidePrograms}
+                   onChange=${(e) => changeFilter({ hidePrograms: e.target.checked })} />
+            <span>${t("search_hide_programs")}</span>
+          </label>
+        </div>
+      </details>
       <${ColumnPicker} columns=${columns} hidden=${hidden} onToggle=${toggleCol} onReset=${resetPrefs} />
     </div>
 
