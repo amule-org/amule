@@ -20,9 +20,10 @@ from Ed2kWire import OP_HELLOANSWER, hello, send, wait_packet
 from HostAddresses import private_address
 from KadDaemon import (LAN_MODE_TIMEOUT, UDP_KEY_SECRET, buddy_counters, kad_id, running_kad_daemon,
                        stat, verify_key, wait_stat, write_private_contacts)
-from KadWire import (KADEMLIA2_HELLO_REQ, KADEMLIA_CALLBACK_REQ, KADEMLIA_FINDBUDDY_REQ,
-                     KADEMLIA_FINDBUDDY_RES, KADEMLIA_FIREWALLED2_REQ, KADEMLIA_FIREWALLED_ACK_RES,
-                     encrypted, kad2_hello)
+from KadWire import (EXT_READS_HINT_BLOCK, EXT_REQUESTER_UDP6, EXT_SERVED_UDP6, KADEMLIA2_HELLO_REQ,
+                     KADEMLIA_CALLBACK_REQ, KADEMLIA_FINDBUDDY_REQ, KADEMLIA_FINDBUDDY_RES,
+                     KADEMLIA_FIREWALLED2_REQ, KADEMLIA_FIREWALLED_ACK_RES, encrypted, kad2_hello,
+                     udp6_element)
 
 OP_HELLO = 0x01
 OP_CALLBACK = 0x99
@@ -450,6 +451,10 @@ def check_buddy_hints_where_the_served_node_is(proc, ec, udp_port, peer_port):
     port for the next hint, which the requester's repeated rendezvous gets. A requester we may not
     punch, on loopback here, gets neither, though its rendezvous is relayed.
 
+    The first refresh also brings a block: the node's IPv6 endpoint and an element of a type the daemon
+    does not know. Both follow the hint, as they came, for a requester that says it reads a block and
+    names its own IPv6. One that does not say so keeps a hint of 56 bytes.
+
     The served node and the requester are on a private address: loopback is never a rendezvous peer
     nor goes in a hint, and a LAN address does only while LAN IPs are not filtered, as here."""
     address = private_address()
@@ -462,18 +467,18 @@ def check_buddy_hints_where_the_served_node_is(proc, ec, udp_port, peer_port):
     requester_hash, file_hash = os.urandom(16), os.urandom(16)
     named = bytes([1]) + served.user_hash + served.buddy_id + file_hash + socket.inet_aton(address)
 
-    def relay(requester):
+    def relay(requester, tail=b''):
         """The same rendezvous each time, as a requester repeats it; the hint it gets."""
         requester.send(bytes([OP_EMULEPROT, OP_REASKCALLBACKUDP]) + served.buddy_id +
-                       rendezvous(requester_hash, NATT_UTP | ENDPOINT_HINT_BIT, file_hash))
+                       rendezvous(requester_hash, NATT_UTP | ENDPOINT_HINT_BIT, file_hash, tail))
         assert wait_packet(served.sock, OP_REASKCALLBACKTCP, MARGIN) is not None, 'the rendezvous was not relayed'
         hint = wait_udp(requester, OP_NATT_ENDPOINT_HINT)
         wait_udp(requester, OP_HOLEPUNCH)
         return hint
 
-    def refresh():
+    def refresh(block=b''):
         """A keyed refresh from a new port, as after the node's NAT moved it; that port."""
-        body = served.buddy_id + served.user_id + struct.pack('<HB', served.port, NATT_UTP)
+        body = served.buddy_id + served.user_id + struct.pack('<HB', served.port, NATT_UTP) + block
         with kad_peer(address, udp_port) as moved:
             moved.send(encrypted(bytes([0xE4, KADEMLIA_FINDBUDDY_REQ]) + body, kad_id(ec), verify_key(address)))
             return moved.getsockname()[1]
@@ -489,14 +494,25 @@ def check_buddy_hints_where_the_served_node_is(proc, ec, udp_port, peer_port):
         assert wait_packet(served.sock, OP_REASKCALLBACKTCP, MARGIN) is not None, 'the rendezvous was not relayed'
         assert received(stranger) == [], 'a loopback requester got a hint or a punch'
 
-    with kad_peer(address, udp_port) as requester:
+    # <type 1><len 1><value>; the unknown one goes first, and comes after the checked endpoint.
+    unknown = bytes([0x7F, 2, 0xAB, 0xCD])
+    endpoint = udp6_element(EXT_SERVED_UDP6, 4673, '2606:4700::1111')
+    no_ipv6 = endpoint_hint('0.0.0.0', 0, 1) + bytes([EXT_READS_HINT_BLOCK, 0])
+    with kad_peer(address, udp_port) as requester, kad_peer(address, udp_port) as reader:
         hint = relay(requester)
         assert port_of(hint) == served.kad_port, hint.hex()
         assert hint[55] & (NATT_UTP | NATT_QUIC) == NATT_UTP, hex(hint[55])
+        assert port_of(relay(reader, no_ipv6 + udp6_element(EXT_REQUESTER_UDP6, 4674, '2606:4700::2222'))) == (
+            served.kad_port)
 
-        moved_port = refresh()
+        moved_port = refresh(unknown + endpoint)
         refreshed_at = time.monotonic()
         assert port_of(wait_udp(requester, OP_NATT_ENDPOINT_HINT)) == moved_port, 'no second hint'
+        hint = wait_udp(reader, OP_NATT_ENDPOINT_HINT)
+        assert port_of(hint[:56]) == moved_port and hint[56:] == endpoint + unknown, hint.hex()
+        # A requester with no IPv6 has no use for the node's.
+        hint = relay(reader, no_ipv6)
+        assert port_of(hint[:56]) == moved_port and hint[56:] == unknown, hint.hex()
 
         # A refresh after the 3 s (kEndpointRehintMs) moves the port for the next hint only. An
         # address may send two 0x51 a minute and the daemon drains one every 30 s, so it also

@@ -1455,7 +1455,11 @@ CUpDownClient *CClientList::FindServedBuddy(const uint8_t *buddyID) const
 	return nullptr;
 }
 
-bool CClientList::RefreshServedBuddy(const Kademlia::CUInt128 &userID, uint32 kadIP, uint16 udpPort)
+bool CClientList::RefreshServedBuddy(const Kademlia::CUInt128 &userID,
+	uint32 kadIP,
+	uint16 udpPort,
+	const uint8_t *block,
+	size_t blockSize)
 {
 	uint8_t hash[16];
 	userID.ToByteArray(hash);
@@ -1468,10 +1472,15 @@ bool CClientList::RefreshServedBuddy(const Kademlia::CUInt128 &userID, uint32 ka
 		}
 		const uint16 before = client->GetServedUdpPort();
 		client->SetServedUdpPort(udpPort);
+		std::vector<uint8_t> served = NatRendezvous::ServedBlock(block, blockSize);
+		const bool moved = before != udpPort || served != client->GetServedBlock();
+		client->SetServedBlock(std::move(served));
 		AddDebugLogLineN(logKadBuddy,
-			CFormat("Buddy refresh from served node %s, UDP port %u (was %u)") %
-				Uint32_16toStringIP_Port(ip, udpPort) % udpPort % before);
-		if (before != udpPort && theApp->clientudp) {
+			CFormat("Buddy refresh from served node %s, UDP port %u (was %u), %u bytes for "
+				"requesters") %
+				Uint32_16toStringIP_Port(ip, udpPort) % udpPort % before %
+				static_cast<unsigned>(client->GetServedBlock().size()));
+		if (moved && theApp->clientudp) {
 			theApp->clientudp->ResendMovedEndpointHints(*client);
 		}
 		return true;

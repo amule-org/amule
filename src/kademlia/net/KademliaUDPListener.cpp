@@ -1740,10 +1740,12 @@ void CKademliaUDPListener::ProcessFindBuddyRequest(const uint8_t *packetData,
 	uint16_t tcpport = bio.ReadUInt16();
 	// eMuleAI and eMuleQt append their connect options; stock clients send 34 bytes.
 	const uint8_t connectOptions = lenPacket > 34 ? bio.ReadUInt8() : 0;
+	const uint32_t blockAt = std::min<uint32_t>(lenPacket, 35);
 
 	// A node we serve repeats its request as a refresh, keyed so the IP is proven. No slot or
 	// firewall rule applies, and it gets no answer (ModderMule/emule-qt#281).
-	if (validReceiverKey && theApp->clientlist->RefreshServedBuddy(userID, ip, port)) {
+	if (validReceiverKey && theApp->clientlist->RefreshServedBuddy(
+					userID, ip, port, packetData + blockAt, lenPacket - blockAt)) {
 		return;
 	}
 
@@ -1817,6 +1819,14 @@ void CKademliaUDPListener::SendBuddyRefresh(uint32_t ip, uint16_t port, const CK
 {
 	CMemFile packetdata;
 	WriteFindBuddyRequest(packetdata);
+	// Only our own buddy gets this block, for the requesters it hints to; the nodes a search asks
+	// get none.
+	if (theApp->clientudp) {
+		const std::vector<uint8_t> block = theApp->clientudp->OwnServedBlock();
+		if (!block.empty()) {
+			packetdata.Write(block.data(), block.size());
+		}
+	}
 	DebugSend(KadFindBuddyReq, ip, port);
 	SendPacket(packetdata, KADEMLIA_FINDBUDDY_REQ, ip, port, key, nullptr);
 	AddDebugLogLineN(logKadBuddy, "Buddy refresh sent to " + KadIPPortToString(ip, port));

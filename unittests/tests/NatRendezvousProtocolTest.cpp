@@ -412,10 +412,12 @@ namespace
 {
 const char *const kRequesterIPv6 = "2606:4700::1111";
 
-// A 0x01 element: kRequesterIPv6, UDP port 4673 (little-endian), padded or cut to @a len.
-Bytes Udp6Element(std::uint8_t len = NatRendezvous::kExtRequesterUdp6Size, std::uint8_t firstOctet = 0x26)
+// An endpoint element: kRequesterIPv6, UDP port 4673 (little-endian), padded or cut to @a len.
+Bytes Udp6Element(std::uint8_t len = NatRendezvous::kExtUdp6Size,
+	std::uint8_t firstOctet = 0x26,
+	std::uint8_t type = NatRendezvous::kExtRequesterUdp6)
 {
-	Bytes element{ NatRendezvous::kExtRequesterUdp6, len, firstOctet, 0x06, 0x47, 0x00 };
+	Bytes element{ type, len, firstOctet, 0x06, 0x47, 0x00 };
 	element.insert(element.end(), 10, 0);
 	element.insert(element.end(), { 0x11, 0x11, 0x41, 0x12 });
 	element.resize(2 + std::size_t(len), 0xEE);
@@ -610,7 +612,7 @@ TEST(NatRendezvousProtocol, RequesterEnvelopeHasTheSketchedLayout)
 	const Bytes envelope = NatRendezvous::BuildRendezvousEnvelope(
 		BuddyId(0x44), Filled(0x11), 0xC2, Filled(0x22), 0x0100A8C0, 0x1235, 2);
 
-	ASSERT_EQUALS(NatRendezvous::kRendezvousEnvelopeWithHintSize, envelope.size());
+	ASSERT_EQUALS(NatRendezvous::kRendezvousEnvelopeWithHintSize + 2, envelope.size());
 	ASSERT_EQUALS(std::uint8_t(0x44), envelope[0]);
 	ASSERT_EQUALS(std::uint8_t(0x33), envelope[15]);
 	for (std::size_t i = 16; i < 32; ++i) {
@@ -630,6 +632,9 @@ TEST(NatRendezvousProtocol, RequesterEnvelopeHasTheSketchedLayout)
 	ASSERT_EQUALS(std::uint8_t(0x35), envelope[70]);
 	ASSERT_EQUALS(std::uint8_t(0x12), envelope[71]);
 	ASSERT_EQUALS(std::uint8_t(2), envelope[72]);
+	// We read a block after the hint: an empty element.
+	ASSERT_EQUALS(NatRendezvous::kExtReadsHintBlock, envelope[73]);
+	ASSERT_EQUALS(std::uint8_t(0), envelope[74]);
 }
 
 TEST(NatRendezvousProtocol, RequesterEnvelopeAlwaysWritesItsTail)
@@ -637,7 +642,7 @@ TEST(NatRendezvousProtocol, RequesterEnvelopeAlwaysWritesItsTail)
 	const Bytes envelope = NatRendezvous::BuildRendezvousEnvelope(
 		BuddyId(0x44), Filled(0x11), 0x80, Filled(0x22), 0, 0, 1);
 
-	ASSERT_EQUALS(NatRendezvous::kRendezvousEnvelopeWithHintSize, envelope.size());
+	ASSERT_EQUALS(NatRendezvous::kRendezvousEnvelopeWithHintSize + 2, envelope.size());
 	for (std::size_t i = 66; i < 72; ++i) {
 		ASSERT_EQUALS(std::uint8_t(0), envelope[i]);
 	}
@@ -661,8 +666,7 @@ TEST(NatRendezvousProtocol, RequesterEnvelopeIsWhatOurBuddyParses)
 }
 
 // The 0x01 element lets the serving buddy hand an IPv6 requester to the target: our own ask
-// carries it only when we actually have a NAT-T IPv6 source; without one the tail ends at the
-// transport hint, as before.
+// carries it only when we actually have a NAT-T IPv6 source.
 TEST(NatRendezvousProtocol, RequesterEnvelopeCarriesOurUdp6WhenWeHaveOne)
 {
 	const auto ourUdp6 =
@@ -670,8 +674,7 @@ TEST(NatRendezvousProtocol, RequesterEnvelopeCarriesOurUdp6WhenWeHaveOne)
 	const Bytes envelope = NatRendezvous::BuildRendezvousEnvelope(
 		BuddyId(0x44), Filled(0x11), 0xC2, Filled(0x22), 0x0100A8C0, 0x1235, 2, ourUdp6);
 
-	ASSERT_EQUALS(
-		NatRendezvous::kRendezvousEnvelopeWithHintSize + 2 + NatRendezvous::kExtRequesterUdp6Size,
+	ASSERT_EQUALS(NatRendezvous::kRendezvousEnvelopeWithHintSize + 2 + NatRendezvous::kExtUdp6Size + 2,
 		envelope.size());
 	const auto parsed = NatRendezvous::ParseRendezvousEnvelope(envelope.data(), envelope.size());
 	ASSERT_TRUE(parsed.has_value());
@@ -699,10 +702,9 @@ TEST(NatRendezvousProtocol, RequesterEnvelopeCarriesOurUdp6WhenWeHaveOne)
 		ASSERT_EQUALS(element[2 + i], forwardedBytes[i]);
 	}
 
-	// Without a hint the tail ends at the transport byte, as before.
 	const Bytes plain = NatRendezvous::BuildRendezvousEnvelope(
 		BuddyId(0x44), Filled(0x11), 0xC2, Filled(0x22), 0x0100A8C0, 0x1235, 2);
-	ASSERT_EQUALS(NatRendezvous::kRendezvousEnvelopeWithHintSize, plain.size());
+	ASSERT_EQUALS(NatRendezvous::kRendezvousEnvelopeWithHintSize + 2, plain.size());
 	const auto plainParsed = NatRendezvous::ParseRendezvousEnvelope(plain.data(), plain.size());
 	ASSERT_TRUE(plainParsed.has_value());
 	ASSERT_FALSE(plainParsed->request.requesterUdp6.has_value());
@@ -840,7 +842,7 @@ TEST(NatRendezvousProtocol, ARequesterReadsTheHintItsBuddyBuilt)
 	ASSERT_EQUALS(std::uint16_t(0x1234), read->udpPort);
 	ASSERT_EQUALS(std::uint8_t(0xC3), read->connectOptions);
 
-	// eMuleAI's size and version only, and an endpoint we could punch.
+	// eMuleAI's version, at least its size, and an endpoint we could punch.
 	ASSERT_FALSE(NatRendezvous::ParseEndpointHint(bytes.data(), bytes.size() - 1).has_value());
 	auto other = bytes;
 	other[0] = 2;
@@ -848,6 +850,117 @@ TEST(NatRendezvousProtocol, ARequesterReadsTheHintItsBuddyBuilt)
 	other = bytes;
 	other[53] = other[54] = 0;
 	ASSERT_FALSE(NatRendezvous::ParseEndpointHint(other.data(), other.size()).has_value());
+}
+
+namespace
+{
+// An element of a type no aMule knows.
+const Bytes kNewElement{ 0x7F, 2, 0xAB, 0xCD };
+
+Bytes ServedElement()
+{
+	return Udp6Element(NatRendezvous::kExtUdp6Size, 0x26, NatRendezvous::kExtServedUdp6);
+}
+
+Bytes Joined(Bytes first, const Bytes &second)
+{
+	first.insert(first.end(), second.begin(), second.end());
+	return first;
+}
+
+Bytes KeptBlock(const Bytes &block)
+{
+	return NatRendezvous::ServedBlock(block.data(), block.size());
+}
+} // namespace
+
+// A buddy adds a block to a hint only for a requester that says it reads one: a reader of exactly 56
+// bytes would drop the whole hint.
+TEST(NatRendezvousProtocol, ARequesterSaysItReadsABlockAfterAHint)
+{
+	const Bytes ours = NatRendezvous::BuildRendezvousEnvelope(
+		BuddyId(0x44), Filled(0x11), 0xC2, Filled(0x22), 0, 0, 2);
+	ASSERT_TRUE(NatRendezvous::ParseRendezvousEnvelope(ours.data(), ours.size())->request.readsHintBlock);
+
+	const Bytes older(ours.begin(), ours.end() - 2);
+	ASSERT_FALSE(
+		NatRendezvous::ParseRendezvousEnvelope(older.data(), older.size())->request.readsHintBlock);
+	// A lone byte at the end voids the block.
+	const Bytes broken = Joined(ours, { 0x7F });
+	ASSERT_FALSE(
+		NatRendezvous::ParseRendezvousEnvelope(broken.data(), broken.size())->request.readsHintBlock);
+	// It is for the buddy: the served node does not get it.
+	ASSERT_TRUE(NatRendezvous::UnknownExtensionElements(ours.data(), ours.size()).empty());
+}
+
+TEST(NatRendezvousProtocol, ABuddyKeepsNewElementsOfAServedNodeUnchecked)
+{
+	ASSERT_TRUE(KeptBlock({}).empty());
+	ASSERT_TRUE(KeptBlock(ServedElement()) == ServedElement());
+	// The checked endpoint goes first, whatever the order.
+	ASSERT_TRUE(KeptBlock(Joined(kNewElement, ServedElement())) == Joined(ServedElement(), kNewElement));
+	// An address no peer could reach (fe80::/10) is dropped, the rest stays.
+	const Bytes linkLocal = Udp6Element(NatRendezvous::kExtUdp6Size, 0xFE, NatRendezvous::kExtServedUdp6);
+	Bytes unusable = linkLocal;
+	unusable[3] = 0x80;
+	ASSERT_TRUE(KeptBlock(Joined(unusable, kNewElement)) == kNewElement);
+	// An element that runs past the end voids the whole block.
+	ASSERT_TRUE(KeptBlock(Joined(ServedElement(), { 0x7F, 9, 0xAB })).empty());
+}
+
+// The limit counts the whole block, so a served node knows what every buddy passes on.
+TEST(NatRendezvousProtocol, ABuddyLimitsWhatItKeepsForARequester)
+{
+	const std::size_t room = NatRendezvous::kMaxServedBlockSize - ServedElement().size();
+	const auto filler = [](std::size_t size) {
+		Bytes element(size, 0xEE);
+		element[0] = 0x7F;
+		element[1] = std::uint8_t(size - 2);
+		return element;
+	};
+	const Bytes full = Joined(ServedElement(), filler(room));
+	ASSERT_EQUALS(NatRendezvous::kMaxServedBlockSize, full.size());
+	ASSERT_TRUE(KeptBlock(full) == full);
+	ASSERT_TRUE(KeptBlock(Joined(ServedElement(), filler(room + 1))) == ServedElement());
+}
+
+TEST(NatRendezvousProtocol, AHintCarriesWhatItsRequesterCanUse)
+{
+	const Bytes served = Joined(ServedElement(), kNewElement);
+	ASSERT_TRUE(NatRendezvous::HintBlock(served, { true, true }) == served);
+	// Without an IPv6 of its own, a requester has no use for the node's.
+	ASSERT_TRUE(NatRendezvous::HintBlock(served, { true, false }) == kNewElement);
+	ASSERT_TRUE(NatRendezvous::HintBlock(served, { false, true }).empty());
+
+	NatRendezvous::EndpointHint sent{
+		Filled(0x11), BuddyId(0x44), Filled(0x22), kPublicIPv4, 0x1234, 0xC3
+	};
+	sent.block = served;
+	const auto bytes = NatRendezvous::BuildEndpointHint(sent);
+	ASSERT_EQUALS(NatRendezvous::kEndpointHintSize + served.size(), bytes.size());
+	const auto read = NatRendezvous::ParseEndpointHint(bytes.data(), bytes.size());
+	ASSERT_TRUE(read.has_value());
+	ASSERT_EQUALS(std::uint16_t(0x1234), read->udpPort);
+	const auto endpoint = NatRendezvous::ParseExtensionUdp6(
+		read->block.data(), read->block.size(), NatRendezvous::kExtServedUdp6);
+	ASSERT_TRUE(endpoint.has_value());
+	ASSERT_TRUE(endpoint->address == CNetworkAddress::FromString(kRequesterIPv6));
+	ASSERT_EQUALS(std::uint16_t(4673), endpoint->port);
+}
+
+// A refresh the rendezvous itself caused can bring the block after the hint went out.
+TEST(NatRendezvousProtocol, AChangedBlockIsHintedAgain)
+{
+	NatRendezvous::CSentEndpointHints sent;
+	const auto hint = *NatRendezvous::MakeServedEndpointHint(
+		Filled(0x11), BuddyId(0x44), Filled(0x22), kPublicIPv4, true, 5000, 0, 0, 0);
+	sent.Record(0x0D0C0B0A, 4662, hint, 1000, std::nullopt, { true, true });
+	sent.Record(0x0D0C0B0A, 4663, hint, 1000, std::nullopt, { false, true });
+	const auto moved = sent.TakeMoved(Filled(0x11), 5000, 1500, ServedElement());
+	ASSERT_EQUALS(static_cast<std::size_t>(1), moved.size());
+	ASSERT_EQUALS(std::uint16_t(4662), moved[0].requesterPort);
+	ASSERT_TRUE(moved[0].hint.block == ServedElement());
+	ASSERT_TRUE(sent.TakeMoved(Filled(0x11), 5000, 1600, ServedElement()).empty());
 }
 
 // OP_NATT_FRAME_FAILED's payload: <ID 16><reason 1>. Surplus bytes are read past, so it can grow; a

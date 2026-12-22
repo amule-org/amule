@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <deque>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace NatRendezvous
@@ -34,10 +35,16 @@ constexpr std::size_t kRendezvousEnvelopeSize = kRendezvousPrefixSize + kRendezv
 constexpr std::size_t kRendezvousTailSize = 4 + 2 + 1;
 constexpr std::size_t kRendezvousEnvelopeWithHintSize = kRendezvousEnvelopeSize + kRendezvousTailSize;
 // The extension block after the tail (ModderMule/emule-qt#265): <type 1><len 1><value len> elements.
-constexpr std::uint8_t kExtRequesterUdp6 = 0x01; // <ipv6 16><udp port 2 LE>
-constexpr std::size_t kExtRequesterUdp6Size = 16 + 2;
-// The largest block whose unknown elements a buddy passes on.
+// The same block follows a served node's refresh and a hint. One table of types for all three.
+constexpr std::uint8_t kExtRequesterUdp6 = 0x01;  // <ipv6 16><udp port 2 LE>
+constexpr std::uint8_t kExtServedUdp6 = 0x02;     // The same, the served node's.
+constexpr std::uint8_t kExtReadsHintBlock = 0x03; // Empty: the requester reads a block after a hint.
+constexpr std::size_t kExtUdp6Size = 16 + 2;
+// The largest block, known elements included, whose unknown ones a buddy passes on to the node it
+// serves.
 constexpr std::size_t kMaxForwardedExtensionSize = 256;
+// The same towards a requester. Smaller: a hint goes over UDP to an address nobody verified.
+constexpr std::size_t kMaxServedBlockSize = 128;
 
 using ServingBuddyId = std::array<std::uint8_t, kHashSize>;
 using UserHash = std::array<std::uint8_t, kHashSize>;
@@ -64,6 +71,8 @@ struct RendezvousRequest
 	// From the extension block. A buddy forwards it; the target starts the IPv6 handoff with it
 	// (#2896), so it names our IPv6 endpoint and the UDP port our IPv6 datagrams leave from.
 	std::optional<RequesterEndpointHint> requesterUdp6;
+	// It sent kExtReadsHintBlock. Without it a hint keeps its 56 bytes, as older readers need.
+	bool readsHintBlock = false;
 };
 
 inline bool IsZeroHash(const std::array<std::uint8_t, kHashSize> &hash) noexcept
@@ -120,15 +129,15 @@ template <typename Visitor> bool WalkExtensionBlock(const std::uint8_t *data, st
 	return true;
 }
 
-// The first usable 0x01 element, as eMuleQt's target reads the block. A longer value is read for
-// its first 18 bytes.
+// The first usable endpoint element of type @a wanted, as eMuleQt's target reads the block. A longer
+// value is read for its first 18 bytes.
 inline std::optional<RequesterEndpointHint> ParseExtensionUdp6(
-	const std::uint8_t *data, std::size_t size) noexcept
+	const std::uint8_t *data, std::size_t size, std::uint8_t wanted = kExtRequesterUdp6) noexcept
 {
 	std::optional<RequesterEndpointHint> found;
 	const bool wellFormed = WalkExtensionBlock(
-		data, size, [&found](std::uint8_t type, const std::uint8_t *value, std::size_t len) {
-			if (type != kExtRequesterUdp6 || len < kExtRequesterUdp6Size || found) {
+		data, size, [&found, wanted](std::uint8_t type, const std::uint8_t *value, std::size_t len) {
+			if (type != wanted || len < kExtUdp6Size || found) {
 				return;
 			}
 			const CNetworkAddress address = CNetworkAddress::FromIPv6Bytes(value);
@@ -138,6 +147,45 @@ inline std::optional<RequesterEndpointHint> ParseExtensionUdp6(
 			}
 		});
 	return wellFormed ? found : std::nullopt;
+}
+
+inline void AppendExtensionUdp6(
+	std::vector<std::uint8_t> &out, std::uint8_t type, const RequesterEndpointHint &endpoint)
+{
+	std::array<std::uint8_t, 16> ipv6{};
+	if (!endpoint.address.ToIPv6Bytes(ipv6.data())) {
+		return;
+	}
+	out.push_back(type);
+	out.push_back(std::uint8_t(kExtUdp6Size));
+	out.insert(out.end(), ipv6.begin(), ipv6.end());
+	out.push_back(std::uint8_t(endpoint.port));
+	out.push_back(std::uint8_t(endpoint.port >> 8));
+}
+
+// The elements whose type @a known does not name, as received. Empty when the block is malformed or
+// over @a maxSize.
+template <typename Known>
+std::vector<std::uint8_t> UnknownElements(
+	const std::uint8_t *block, std::size_t size, std::size_t maxSize, Known known)
+{
+	std::vector<std::uint8_t> unknown;
+	if (!block || size > maxSize) {
+		return unknown;
+	}
+	const bool wellFormed = WalkExtensionBlock(block,
+		size,
+		[&unknown, &known](std::uint8_t type, const std::uint8_t *value, std::size_t len) {
+			if (!known(type)) {
+				unknown.push_back(type);
+				unknown.push_back(std::uint8_t(len));
+				unknown.insert(unknown.end(), value, value + len);
+			}
+		});
+	if (!wellFormed) {
+		unknown.clear();
+	}
+	return unknown;
 }
 
 inline std::optional<RendezvousRequest> ParseRendezvousRequestWithHint(
@@ -164,8 +212,15 @@ inline std::optional<RendezvousRequest> ParseRendezvousRequestWithHint(
 	}
 	result.transportHint = size >= kRendezvousPayloadSize + kRendezvousTailSize ? hint[6] : 0;
 	if (size > kRendezvousPayloadSize + kRendezvousTailSize) {
-		result.requesterUdp6 = ParseExtensionUdp6(
-			hint + kRendezvousTailSize, size - kRendezvousPayloadSize - kRendezvousTailSize);
+		const std::uint8_t *block = hint + kRendezvousTailSize;
+		const std::size_t blockSize = size - kRendezvousPayloadSize - kRendezvousTailSize;
+		result.requesterUdp6 = ParseExtensionUdp6(block, blockSize);
+		bool reads = false;
+		const bool wellFormed = WalkExtensionBlock(
+			block, blockSize, [&reads](std::uint8_t type, const std::uint8_t *, std::size_t) {
+				reads = reads || type == kExtReadsHintBlock;
+			});
+		result.readsHintBlock = wellFormed && reads;
 	}
 	return result;
 }
@@ -206,24 +261,55 @@ inline std::optional<RendezvousEnvelope> ParseRendezvousEnvelope(
 // Empty when the block is malformed or over kMaxForwardedExtensionSize.
 inline std::vector<std::uint8_t> UnknownExtensionElements(const std::uint8_t *envelope, std::size_t size)
 {
-	std::vector<std::uint8_t> unknown;
-	if (!envelope || size <= kRendezvousEnvelopeWithHintSize ||
-		size - kRendezvousEnvelopeWithHintSize > kMaxForwardedExtensionSize) {
-		return unknown;
+	if (!envelope || size <= kRendezvousEnvelopeWithHintSize) {
+		return {};
 	}
-	const bool wellFormed = WalkExtensionBlock(envelope + kRendezvousEnvelopeWithHintSize,
+	return UnknownElements(envelope + kRendezvousEnvelopeWithHintSize,
 		size - kRendezvousEnvelopeWithHintSize,
-		[&unknown](std::uint8_t type, const std::uint8_t *value, std::size_t len) {
-			if (type != kExtRequesterUdp6) {
-				unknown.push_back(type);
-				unknown.push_back(std::uint8_t(len));
-				unknown.insert(unknown.end(), value, value + len);
-			}
-		});
-	if (!wellFormed) {
-		unknown.clear();
+		kMaxForwardedExtensionSize,
+		[](std::uint8_t type) { return type == kExtRequesterUdp6 || type == kExtReadsHintBlock; });
+}
+
+// The block after the 35 bytes of a served node's refresh, as its buddy keeps it: a checked
+// kExtServedUdp6 first, then the elements of a type we do not know, as received, so a new one needs no
+// buddy upgrade. A malformed block is empty, and one over kMaxServedBlockSize keeps only the first.
+inline std::vector<std::uint8_t> ServedBlock(const std::uint8_t *data, std::size_t size)
+{
+	std::vector<std::uint8_t> block;
+	if (const auto endpoint = ParseExtensionUdp6(data, size, kExtServedUdp6)) {
+		AppendExtensionUdp6(block, kExtServedUdp6, *endpoint);
 	}
-	return unknown;
+	const auto unknown = UnknownElements(
+		data, size, kMaxServedBlockSize, [](std::uint8_t type) { return type == kExtServedUdp6; });
+	block.insert(block.end(), unknown.begin(), unknown.end());
+	return block;
+}
+
+// What a requester can use of a served node's block.
+struct HintReader
+{
+	bool readsBlock = false;
+	bool hasIPv6 = false;
+};
+
+inline HintReader HintReaderOf(const RendezvousRequest &request) noexcept
+{
+	return HintReader{ request.readsHintBlock, request.requesterUdp6.has_value() };
+}
+
+// What a hint to @a reader carries of @a served, a ServedBlock(). The node's IPv6 endpoint goes only
+// to a requester that named its own.
+inline std::vector<std::uint8_t> HintBlock(const std::vector<std::uint8_t> &served, const HintReader &reader)
+{
+	if (!reader.readsBlock || served.empty()) {
+		return {};
+	}
+	if (reader.hasIPv6) {
+		return served;
+	}
+	return UnknownElements(served.data(), served.size(), served.size(), [](std::uint8_t type) {
+		return type == kExtServedUdp6;
+	});
 }
 
 // What a buddy forwards after the requester's observed endpoint. The fields we know are written from
@@ -252,13 +338,8 @@ inline std::vector<std::uint8_t> BuildForwardedRendezvous(
 		body.push_back(std::uint8_t(port >> 8));
 		body.push_back(request.transportHint);
 	}
-	std::array<std::uint8_t, 16> ipv6{};
-	if (request.requesterUdp6 && request.requesterUdp6->address.ToIPv6Bytes(ipv6.data())) {
-		body.push_back(kExtRequesterUdp6);
-		body.push_back(std::uint8_t(kExtRequesterUdp6Size));
-		body.insert(body.end(), ipv6.begin(), ipv6.end());
-		body.push_back(std::uint8_t(request.requesterUdp6->port));
-		body.push_back(std::uint8_t(request.requesterUdp6->port >> 8));
+	if (request.requesterUdp6) {
+		AppendExtensionUdp6(body, kExtRequesterUdp6, *request.requesterUdp6);
 	}
 	body.insert(body.end(), unknownElements.begin(), unknownElements.end());
 	return body;
@@ -281,7 +362,8 @@ constexpr std::uint8_t kEndpointHintBit = 0x20;
 // OP_NATT_ENDPOINT_HINT (0xAA), eMuleAI's, sent over UDP from the buddy to the requester, plain or
 // keyed with the requester's hash (CClientUDPSocket::SendEndpointHint()):
 // <version 1><target hash 16><buddy ID 16><file hash 16><IPv4 4><UDP port 2 LE><connect options 1>.
-// eMuleAI drops any other size or version, and an address that is not public.
+// eMuleAI drops any other size or version, and an address that is not public. The served node's block
+// (HintBlock()) follows only for a requester that sent kExtReadsHintBlock.
 constexpr std::uint8_t kEndpointHintVersion = 1;
 constexpr std::size_t kEndpointHintSize = 1 + kHashSize * 3 + 4 + 2 + 1;
 
@@ -293,29 +375,32 @@ struct EndpointHint
 	std::uint32_t ipv4; // aMule's byte order, first octet lowest.
 	std::uint16_t udpPort;
 	std::uint8_t connectOptions;
+	std::vector<std::uint8_t> block{};
 };
 
-inline std::array<std::uint8_t, kEndpointHintSize> BuildEndpointHint(const EndpointHint &hint) noexcept
+inline std::vector<std::uint8_t> BuildEndpointHint(const EndpointHint &hint)
 {
-	std::array<std::uint8_t, kEndpointHintSize> out{};
-	auto it = out.begin();
-	*it++ = kEndpointHintVersion;
-	it = std::copy(hint.target.begin(), hint.target.end(), it);
-	it = std::copy(hint.buddyId.begin(), hint.buddyId.end(), it);
-	it = std::copy(hint.fileHash.begin(), hint.fileHash.end(), it);
+	std::vector<std::uint8_t> out;
+	out.reserve(kEndpointHintSize + hint.block.size());
+	out.push_back(kEndpointHintVersion);
+	out.insert(out.end(), hint.target.begin(), hint.target.end());
+	out.insert(out.end(), hint.buddyId.begin(), hint.buddyId.end());
+	out.insert(out.end(), hint.fileHash.begin(), hint.fileHash.end());
 	for (int shift = 0; shift < 32; shift += 8) {
-		*it++ = std::uint8_t(hint.ipv4 >> shift);
+		out.push_back(std::uint8_t(hint.ipv4 >> shift));
 	}
-	*it++ = std::uint8_t(hint.udpPort);
-	*it++ = std::uint8_t(hint.udpPort >> 8);
-	*it = hint.connectOptions;
+	out.push_back(std::uint8_t(hint.udpPort));
+	out.push_back(std::uint8_t(hint.udpPort >> 8));
+	out.push_back(hint.connectOptions);
+	out.insert(out.end(), hint.block.begin(), hint.block.end());
 	return out;
 }
 
-// A hint a requester received. The caller checks the address; a zero one is refused here.
-inline std::optional<EndpointHint> ParseEndpointHint(const std::uint8_t *data, std::size_t size) noexcept
+// A hint a requester received, with the block after it as received. The caller checks the address; a
+// zero one is refused here.
+inline std::optional<EndpointHint> ParseEndpointHint(const std::uint8_t *data, std::size_t size)
 {
-	if (!data || size != kEndpointHintSize || data[0] != kEndpointHintVersion) {
+	if (!data || size < kEndpointHintSize || data[0] != kEndpointHintVersion) {
 		return std::nullopt;
 	}
 	EndpointHint hint{};
@@ -327,6 +412,7 @@ inline std::optional<EndpointHint> ParseEndpointHint(const std::uint8_t *data, s
 	hint.ipv4 = ReadNetworkIPv4(at);
 	hint.udpPort = std::uint16_t(at[4] | (at[5] << 8));
 	hint.connectOptions = at[6];
+	hint.block.assign(data + kEndpointHintSize, data + size);
 	if (hint.ipv4 == 0 || hint.udpPort == 0) {
 		return std::nullopt;
 	}
@@ -415,7 +501,8 @@ inline const char *NatTFailureText(std::uint8_t reason) noexcept
 	return "an unknown reason";
 }
 
-// How long after a hint a refresh that moves the served node's port sends the requester another.
+// How long after a hint a refresh that moves the served node's port, or changes its block, sends the
+// requester another.
 constexpr std::uint64_t kEndpointRehintMs = 3000;
 constexpr std::size_t kMaxSentEndpointHints = 64;
 
@@ -431,13 +518,15 @@ public:
 		std::uint64_t at;
 		//! The requester's hash when it takes obfuscated packets.
 		std::optional<UserHash> requesterCryptHash;
+		HintReader reader;
 	};
 
 	void Record(std::uint32_t requesterIP,
 		std::uint16_t requesterPort,
 		const EndpointHint &hint,
 		std::uint64_t now,
-		const std::optional<UserHash> &requesterCryptHash = std::nullopt)
+		const std::optional<UserHash> &requesterCryptHash = std::nullopt,
+		const HintReader &reader = {})
 	{
 		Prune(now);
 		m_sent.erase(std::remove_if(m_sent.begin(),
@@ -451,17 +540,26 @@ public:
 		if (m_sent.size() >= kMaxSentEndpointHints) {
 			m_sent.pop_front();
 		}
-		m_sent.push_back({ requesterIP, requesterPort, hint, now, requesterCryptHash });
+		m_sent.push_back({ requesterIP, requesterPort, hint, now, requesterCryptHash, reader });
 	}
 
-	//! The hints for @a target still in the window whose port was not @a udpPort, now at it.
-	std::vector<Sent> TakeMoved(const UserHash &target, std::uint16_t udpPort, std::uint64_t now)
+	//! The hints for @a target still in the window that named another port than @a udpPort, or
+	//! carried another part of @a served, its ServedBlock(); now with both.
+	std::vector<Sent> TakeMoved(const UserHash &target,
+		std::uint16_t udpPort,
+		std::uint64_t now,
+		const std::vector<std::uint8_t> &served = {})
 	{
 		Prune(now);
 		std::vector<Sent> moved;
 		for (Sent &sent : m_sent) {
-			if (sent.hint.target == target && sent.hint.udpPort != udpPort) {
+			if (sent.hint.target != target) {
+				continue;
+			}
+			std::vector<std::uint8_t> block = HintBlock(served, sent.reader);
+			if (sent.hint.udpPort != udpPort || sent.hint.block != block) {
 				sent.hint.udpPort = udpPort;
+				sent.hint.block = std::move(block);
 				moved.push_back(sent);
 			}
 		}
@@ -484,7 +582,8 @@ private:
 // zeros for what we do not know, so the extension block of ModderMule/emule-qt#265 can follow it.
 // @a ourIPv4 is in aMule's byte order, first octet lowest, as BuildForwardedRendezvous writes it.
 // @a ourUdp6, when present and convertible, appends the 0x01 element naming our IPv6 source and
-// UDP port, so the serving buddy can hand an IPv6 requester to the target.
+// UDP port, so the serving buddy can hand an IPv6 requester to the target. kExtReadsHintBlock always
+// follows: we read a block after the hint.
 inline std::vector<std::uint8_t> BuildRendezvousEnvelope(const ServingBuddyId &buddyId,
 	const UserHash &ourHash,
 	std::uint8_t connectOptions,
@@ -506,14 +605,11 @@ inline std::vector<std::uint8_t> BuildRendezvousEnvelope(const ServingBuddyId &b
 	envelope.push_back(std::uint8_t(ourUdpPort));
 	envelope.push_back(std::uint8_t(ourUdpPort >> 8));
 	envelope.push_back(transportHint);
-	std::array<std::uint8_t, 16> ipv6{};
-	if (ourUdp6 && ourUdp6->address.ToIPv6Bytes(ipv6.data())) {
-		envelope.push_back(kExtRequesterUdp6);
-		envelope.push_back(std::uint8_t(kExtRequesterUdp6Size));
-		envelope.insert(envelope.end(), ipv6.begin(), ipv6.end());
-		envelope.push_back(std::uint8_t(ourUdp6->port));
-		envelope.push_back(std::uint8_t(ourUdp6->port >> 8));
+	if (ourUdp6) {
+		AppendExtensionUdp6(envelope, kExtRequesterUdp6, *ourUdp6);
 	}
+	envelope.push_back(kExtReadsHintBlock);
+	envelope.push_back(0);
 	return envelope;
 }
 
