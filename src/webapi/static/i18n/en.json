@@ -354,8 +354,6 @@
   "comments_none": "No comments yet.",
   "comments_no_ratings": "No ratings received yet.",
   "comments_ratings_received": "Ratings received: {n}",
-  "comments_quick_good": "Good file",
-  "comments_quick_fake": "Invalid / corrupt / fake",
   "comments_col_username": "Username",
   "comments_col_rating": "Rating",
   "comments_col_filename": "File name",
