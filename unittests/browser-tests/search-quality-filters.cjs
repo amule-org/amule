@@ -30,6 +30,9 @@ run(async () => {
     row(9, 'sample-pif.webm', 1, {
       alternate_names: [{ ecid: 9, name: 'sample-pif.webm.pif', sources: { total: 1, complete: 1 } }],
     }),
+    row(10, 'sample-poor.webm', 1, { rating: 2 }),
+    row(11, 'sample-poor-vote.webm', 1, { rating: 4, comments: [{ rating: 2, comment: 'poor' }] }),
+    row(12, 'sample-text-only.webm', 1, { comments: [{ rating: 0, comment: 'just a comment' }] }),
   ];
   const kinds = { 7: 'global', 8: 'global', 9: 'kad', 10: 'browse' };
   const names = { 7: 'samples', 8: 'second', 9: 'Kad lookup', 10: 'peer listing' };
@@ -39,6 +42,7 @@ run(async () => {
     let body = {};
     if (endpoint === 'auth/session') body = { role: 'admin' };
     if (endpoint === 'events') return route.fulfill({ contentType: 'text/event-stream', body: ': connected\n\n' });
+    if (endpoint === 'clients') body = { clients: [] };
     if (endpoint === 'categories') body = { categories: [{ index: 0, name: 'Default' }] };
     if (endpoint === 'status') body = { ec_connected: true, search_metadata_supported: true };
     if (endpoint === 'search') body = { searches: Object.keys(kinds).map((id) => ({
@@ -83,15 +87,18 @@ run(async () => {
   await present('sample-unknown.webm', true);
   await present('sample-rated.webm', true);
   await present('sample-noted.webm', true);
+  await present('sample-poor.webm', true);
+  await present('sample-poor-vote.webm', true);
+  await present('sample-text-only.webm', true);
   await present('sample-program.webm', true);
   await present('sample-archive.zip', true);
   await aliasPresent('sample-link.webm', true);
   await aliasPresent('sample-pif.webm', true);
   await page.locator('select[name="alt_name"]').first().waitFor({ state: 'visible' });
   await page.locator('input[title="Select all"]').check();
-  await page.getByText('Selected 9', { exact: true }).waitFor();
+  await page.getByText('Selected 12', { exact: true }).waitFor();
   assert.equal(await summary.textContent(), 'Result filters');
-  assert.equal(await page.locator('input[name="filter"] + details.search-result-filters').count(), 1);
+  assert.equal(await page.locator('input[name="filter"] + .toolbar-pickers').count(), 1);
   assert.equal(await menu.locator('input:visible').count(), 0, 'checkboxes crowd the closed toolbar');
   await summary.press('Enter');
   await complete.waitFor({ state: 'visible' });
@@ -103,6 +110,9 @@ run(async () => {
   assert.equal(await summary.textContent(), 'Result filters (2)');
   await present('sample-rated.webm', false);
   await present('sample-noted.webm', false);
+  await present('sample-poor.webm', true);
+  await present('sample-poor-vote.webm', true);
+  await present('sample-text-only.webm', true);
   await programs.check();
   assert.equal(await summary.textContent(), 'Result filters (3)');
   await present('sample-good.webm', true);
@@ -111,14 +121,14 @@ run(async () => {
   await aliasPresent('sample-link.webm', false);
   await aliasPresent('sample-pif.webm', false);
   await page.locator('select[name="alt_name"]').first().waitFor({ state: 'hidden' });
-  await page.getByText('Selected 2', { exact: true }).waitFor();
+  await page.getByText('Selected 5', { exact: true }).waitFor();
   await complete.uncheck();
   await summary.click();
   assert.equal(await menu.getAttribute('open'), null);
   assert.equal(await summary.textContent(), 'Result filters (2)');
   await present('sample-unknown.webm', true);
   // A result hidden by a filter is not implicitly re-selected on reappearance.
-  await page.getByText('Selected 2', { exact: true }).waitFor();
+  await page.getByText('Selected 5', { exact: true }).waitFor();
 
   await selectTab(/second/);
   await present('sample-rated.webm', true);
@@ -162,16 +172,21 @@ run(async () => {
   // Both toolbar menus must remain horizontally reachable at phone widths.
   const columns = page.locator('.pane-toolbar details.col-picker:not(.search-result-filters)');
   const columnSummary = columns.locator('summary');
-  const assertMenuFits = async (popup, width) => {
+  const assertMenuFits = async (popup, button, width) => {
     await popup.waitFor({ state: 'visible' });
     const box = await popup.boundingBox();
     assert.ok(box && box.x >= 0 && box.x + box.width <= width + 1,
       `Menu extends outside ${width}px viewport: ${JSON.stringify(box)}`);
+    const anchor = await button.boundingBox();
+    assert.ok(anchor && Math.min(box.x + box.width, anchor.x + anchor.width) >
+      Math.max(box.x, anchor.x),
+      `Menu does not overlap its button at ${width}px: ${JSON.stringify({ box, anchor })}`);
   };
-  for (const width of [320, 390, 600, 860, 861, 1024, 1280, 1281, 1366, 1440, 1600]) {
+  const widths = [320, 390, 600, 860, 861, 1024, 1280, 1281, 1366, 1440, 1600];
+  for (const width of widths) {
     await page.setViewportSize({ width, height: 1000 });
     await openMenu();
-    await assertMenuFits(menu.locator('.col-picker-menu'), width);
+    await assertMenuFits(menu.locator('.col-picker-menu'), summary, width);
     if (width === 390) {
       await programs.uncheck();
       await aliasPresent('sample-link.webm', true);
@@ -180,7 +195,7 @@ run(async () => {
     }
     await summary.click();
     await columnSummary.click();
-    await assertMenuFits(columns.locator('.col-picker-menu'), width);
+    await assertMenuFits(columns.locator('.col-picker-menu'), columnSummary, width);
     if (width === 390) {
       const checkbox = columns.locator('input[name="column_toggle"]').first();
       const wasChecked = await checkbox.isChecked();
@@ -194,11 +209,12 @@ run(async () => {
   await openMenu();
 
   // Even a stale selection (e.g. a result updates asynchronously) cannot
-  // download a row hidden by the program filter.
+  // download a row hidden by either filter.
+  await reported.check();
   await page.evaluate(async (hashes) => {
     const { searches } = await import('/js/searches.js');
     searches.setUi(7, { selection: new Set(hashes) });
-  }, [fixtures[0].hash, fixtures[4].hash, fixtures[5].hash]);
+  }, [fixtures[0].hash, fixtures[4].hash, fixtures[5].hash, fixtures[2].hash, fixtures[3].hash]);
   await page.getByText('Selected 1', { exact: true }).waitFor();
   await summary.click();
   const download = page.locator('.pane-toolbar').getByRole('button', { name: 'Download', exact: true });
@@ -207,7 +223,36 @@ run(async () => {
     download.click(),
   ]);
   assert.deepEqual(sent, ['search/results/' + fixtures[0].hash + '/download']);
+  // The grouping needs to work with longer translations and when the same
+  // column picker sits directly in the Clients toolbar, without a wrapper.
+  for (const lang of ['en', 'it', 'ru']) {
+    await page.evaluate(lang => localStorage.setItem('amule.lang', lang), lang);
+    await page.goto(server.origin + '/#/search');
+    await page.reload();
+    await selectTab(/samples/);
+    await page.waitForFunction(lang => document.documentElement.lang === lang, lang);
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 1000 });
+      await openMenu();
+      await assertMenuFits(menu.locator('.col-picker-menu'), summary, width);
+      await summary.click();
+      await columnSummary.click();
+      await assertMenuFits(columns.locator('.col-picker-menu'), columnSummary, width);
+      await columnSummary.click();
+    }
+    await page.goto(server.origin + '/#/clients');
+    const clientsPicker = page.locator('.clients-fill .pane-toolbar > details.col-picker');
+    const clientsButton = clientsPicker.locator('summary');
+    await clientsButton.waitFor({ state: 'visible' });
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 1000 });
+      await clientsButton.click();
+      await assertMenuFits(clientsPicker.locator('.col-picker-menu'), clientsButton, width);
+      await clientsButton.click();
+    }
+    console.log(`PASS: Search and Clients picker anchors at ${widths.length} widths in ${lang}`);
+  }
   assert.deepEqual(errors, []);
-  console.log('PASS: compact per-tab filters, active counts, native program types and .hta/.lnk/.pif aliases, responsive menus, Kad/browse guards and visible-only selection');
+  console.log('PASS: fake ratings and votes only, poor ratings and unrated comments stay visible, compact per-tab filters, native program types and .hta/.lnk/.pif aliases, responsive menus, Kad/browse guards and visible-only selection');
   await page.close();
 });
