@@ -995,12 +995,15 @@ public:
 		ED2KFileTypesMap.insert(SED2KFileTypeMapElement(".js", ED2KFT_PROGRAM)); // Java Script
 		ED2KFileTypesMap.insert(
 			SED2KFileTypeMapElement(".jse", ED2KFT_PROGRAM)); // Encoded  Java Script
+		ED2KFileTypesMap.insert(SED2KFileTypeMapElement(".lnk", ED2KFT_PROGRAM)); // Windows Shortcut
 		ED2KFileTypesMap.insert(
 			SED2KFileTypeMapElement(".msc", ED2KFT_PROGRAM)); // Microsoft Common Console File
 		ED2KFileTypesMap.insert(
 			SED2KFileTypeMapElement(".msi", ED2KFT_PROGRAM)); // Microsoft Installer Package
 		ED2KFileTypesMap.insert(
 			SED2KFileTypeMapElement(".msix", ED2KFT_PROGRAM)); // Windows App Package
+		ED2KFileTypesMap.insert(
+			SED2KFileTypeMapElement(".pif", ED2KFT_PROGRAM)); // Windows Program Information File
 		ED2KFileTypesMap.insert(SED2KFileTypeMapElement(".ps1", ED2KFT_PROGRAM)); // PowerShell Script
 		ED2KFileTypesMap.insert(
 			SED2KFileTypeMapElement(".psd1", ED2KFT_PROGRAM)); // PowerShell Data File

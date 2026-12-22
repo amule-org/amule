@@ -626,6 +626,41 @@ const Action *FallbackDial(const std::vector<Action> &actions)
 }
 } // namespace
 
+// The IPv6 endpoint a hint names is punched for the target's handoff (0x11).
+TEST(NatRendezvousPolicy, RequesterPunchesAHintedIPv6EndpointUntilTheHandoffComes)
+{
+	const CNetworkAddress first = CNetworkAddress::FromString("2606:4700::1111");
+	const CNetworkAddress moved = CNetworkAddress::FromString("2606:4700::2222");
+	const auto hint = [](Requests &requests,
+				  const CNetworkAddress &address,
+				  std::uint64_t now,
+				  std::uint8_t buddyID = 9) {
+		return requests.TakeHintedIPv6(
+			kBuddyIP, kBuddyPort, HashOf(buddyID), HashOf(1), HashOf(7), address, 4673, now);
+	};
+	Requests requests;
+	ASSERT_FALSE(hint(requests, first, 1000).has_value());
+	ASSERT_TRUE(requests.Start(HintedTarget(), 1000));
+	ASSERT_FALSE(hint(requests, first, 1100, 8).has_value());
+	const auto target = hint(requests, first, 1100);
+	ASSERT_TRUE(target.has_value());
+	ASSERT_TRUE(target->hash == HashOf(1));
+	// Once per endpoint, and one more after a move: a buddy cannot aim more punches.
+	ASSERT_FALSE(hint(requests, first, 1200).has_value());
+	ASSERT_TRUE(hint(requests, moved, 1300).has_value());
+	ASSERT_FALSE(hint(requests, CNetworkAddress::FromString("2606:4700::3333"), 1400).has_value());
+
+	Requests answered;
+	ASSERT_TRUE(answered.Start(HintedTarget(), 1000));
+	ASSERT_TRUE(answered.NoteHandoffSource(HashOf(1), first, 1100));
+	ASSERT_FALSE(hint(answered, first, 1200).has_value());
+
+	Requests punched;
+	ASSERT_TRUE(punched.Start(HintedTarget(), 1000));
+	ASSERT_TRUE(punched.TakePunch(kTargetIP, kTargetPort, 1100).has_value());
+	ASSERT_FALSE(hint(punched, first, 1200).has_value());
+}
+
 // A dial with no crypt options would go plain, so a target that requires obfuscation never takes uTP.
 TEST(NatRendezvousPolicy, ATargetNamesItsCryptOptionsForTheDialAsForThePunches)
 {

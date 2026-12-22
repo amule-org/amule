@@ -44,11 +44,15 @@ names an IPv4 endpoint, the requester dials that one first and the IPv6 one only
 the peer is up 2 s later. A served node also
 sends one NAT-T frame over IPv6: the `0x11` handoff to the IPv6 endpoint a forwarded Kad rendezvous
 named, repeating every 2 s until the requester's link, QUIC or uTP, comes up or the punch window
-ends, never dialing it ([NAT_T_Protocol.md](NAT_T_Protocol.md)). As a requester that serves a
+ends, never dialing it ([NAT_T_Protocol.md](NAT_T_Protocol.md)). It also tells its Kad buddy its own
+IPv6 endpoint, also with "Advertise IPv6" set to "Never": the buddy passes it only to a requester that
+named its own, which then punches it, so firewalls on both sides open. That is an extra way beside the
+IPv4 punches and dials, which it neither replaces nor delays. As a requester that serves a
 transport that runs over IPv6, aMule names its IPv6 endpoint in its own Kad rendezvous (the
 `0x01` element), reads a `0x11` only while that rendezvous is pending and names the target's
 hash, and dials the frame's source over a transport the frame's list names, or in the usual
-order when the frame has no list. Every other
+order when the frame has no list. It names its IPv6 endpoint in neither place while a proxy is in use:
+the proxy carries IPv4 only, and the endpoint would show the address behind it. Every other
 NAT-T frame stays on IPv4. The server UDP socket stays on IPv4, with one exception: it is bound
 dual-stack, and once per ping round to the connected server, in the obfuscated branch and in the
 plain one, it also sends one status request to the IPv6 the server announced (`ST_IPV6`): plain
@@ -115,6 +119,8 @@ stable IPv6 address. It applies at once:
 | `0` | When verified (the default) |
 | `1` | Always |
 | `2` | Never |
+
+With `2`, a Kad rendezvous still names our IPv6 endpoint, to our own buddy and to the other side.
 
 `1` is what the old `AdvertiseIPv6=1` meant. Choose it only if the ed2k TCP port accepts inbound
 IPv6 connections, because eMuleAI peers then dial only that address.

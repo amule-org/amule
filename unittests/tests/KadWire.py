@@ -84,6 +84,24 @@ def kad2_hello(*, peer_id=None, tcp_port=1, version=8):
     return (os.urandom(16) if peer_id is None else peer_id) + struct.pack('<HBB', tcp_port, version, 0)
 
 
+# Elements <type 1><len 1><value> after a rendezvous, a served node's refresh and an endpoint hint.
+EXT_REQUESTER_UDP6, EXT_SERVED_UDP6, EXT_READS_HINT_BLOCK = 0x01, 0x02, 0x03
+
+
+def udp6_element(kind, port, address='::1'):
+    return bytes([kind, 18]) + socket.inet_pton(socket.AF_INET6, address) + struct.pack('<H', port)
+
+
+def elements(block):
+    """The value of each element, by type."""
+    found, at = {}, 0
+    while at < len(block):
+        kind, size = block[at], block[at + 1]
+        found[kind] = block[at + 2:at + 2 + size]
+        at += 2 + size
+    return found
+
+
 MAGIC_UDP_SYNC_CLIENT = 0x395F2EC1
 MARKER_KAD_NODE_ID = 0x04
 # The sender key in the packets encrypted() makes: a daemon's answer comes encrypted with it.

@@ -553,7 +553,7 @@ public:
 		if (m_entries.size() >= kMaxIPv6Handoffs) {
 			m_entries.erase(m_entries.begin());
 		}
-		m_entries.push_back({ address, port, userHash, requesterIPv4, cryptHash, now, now });
+		m_entries.push_back({ address, port, userHash, requesterIPv4, cryptHash, now, now, false });
 	}
 	//! The handoffs due at @a now, one per endpoint however late the call.
 	std::vector<IPv6HandoffDue> TakeDue(std::uint64_t now)
@@ -571,6 +571,20 @@ public:
 			}
 		}
 		return due;
+	}
+	//! The endpoint punched us, so its firewall lets us in now: a handoff is due at once. Only once
+	//! per entry, since forged punches from the endpoint a requester named would aim our frames
+	//! there. True when it had a repeat and this was its first punch.
+	bool Hurry(const CNetworkAddress &address, std::uint16_t port, std::uint64_t now)
+	{
+		for (Entry &entry : m_entries) {
+			if (entry.address == address && entry.port == port && !entry.punched) {
+				entry.punched = true;
+				entry.next = now;
+				return true;
+			}
+		}
+		return false;
 	}
 	//! The endpoint's repeats stop: its punch window ended, or a second forward replaced it. True
 	//! when it had a repeat.
@@ -626,6 +640,7 @@ private:
 		std::optional<Hash> cryptHash;
 		std::uint64_t started;
 		std::uint64_t next;
+		bool punched = false;
 	};
 	//! A repeat nobody called for in as long as an expected endpoint lasts is stale, as the punch
 	//! bursts are: the punch window it rides has ended.

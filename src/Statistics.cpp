@@ -216,9 +216,7 @@ CStatTreeItemNativeCounter
 	*CStatistics::s_kadReceiverKeyValid[static_cast<std::size_t>(EKadReceiverKeyHandler::Count)];
 CStatTreeItemNativeCounter
 	*CStatistics::s_kadReceiverKeyMissing[static_cast<std::size_t>(EKadReceiverKeyHandler::Count)];
-#ifdef ENABLE_KAD_NODE_PROTECTION
 CStatTreeItemNativeCounter *CStatistics::s_kadBanned;
-#endif
 
 std::vector<CStatTreeItemSimple *> CStatistics::s_kadBuddyRows;
 #ifdef AMULE_NAT_TRAVERSAL
@@ -1151,13 +1149,8 @@ void CStatistics::InitStatsTree()
 		s_clients->AddChild(new CStatTreeItemNativeCounter(wxTRANSLATE("Filtered: %s")), 2));
 	s_banned = static_cast<CStatTreeItemNativeCounter *>(
 		s_clients->AddChild(new CStatTreeItemNativeCounter(wxTRANSLATE("Banned: %s")), 1));
-#ifdef ENABLE_KAD_NODE_PROTECTION
-	// Only when the protection that fills it is compiled in: adding the row unconditionally
-	// would show a figure that is structurally always zero, which reads as "nothing is being
-	// banned" rather than "nothing here can ban".
 	s_kadBanned = static_cast<CStatTreeItemNativeCounter *>(s_clients->AddChild(
 		new CStatTreeItemNativeCounter(wxTRANSLATE("Kad banned addresses: %s")), 1));
-#endif
 
 	s_clients->AddChild(
 		(new CStatTreeItemTotalClients(wxTRANSLATE("Total: %i Known: %i"), s_clients, s_unknown))
@@ -1505,9 +1498,7 @@ void CStatistics::InitStatsTree()
 	s_unknown->SetKey("clients_unknown");
 	s_filtered->SetKey("clients_filtered");
 	s_banned->SetKey("clients_banned");
-#ifdef ENABLE_KAD_NODE_PROTECTION
 	s_kadBanned->SetKey("clients_kad_banned");
-#endif
 #ifdef AMULE_NAT_TRAVERSAL
 	s_lowIdToLowIdUpload->SetKey("upload_lowid_to_lowid_data");
 	s_lowIdToLowIdDownload->SetKey("download_lowid_to_lowid_data");

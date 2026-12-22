@@ -1153,5 +1153,7 @@
   "search_min_bitrate": "Мин. битрейт (кбит/с)",
   "search_min_duration": "Мин. длительность (с)",
   "prefs_extra_upload_slots_warning": "Дополнительные слоты отдачи требуют заданного предела отдачи чуть ниже реальной скорости вашей линии. Без предела они ничего не делают. Если предел выше скорости линии, они добавляют слоты на и без того насыщенную линию.",
-  "prefs_field_connection_extra_upload_slots_enabled": "Добавлять слоты отдачи, пока отдача ниже предела"
+  "prefs_field_connection_extra_upload_slots_enabled": "Добавлять слоты отдачи, пока отдача ниже предела",
+  "stats_tree_upload_nat_traversal_data": "Данные прохождения NAT (сеанс): %s",
+  "stats_tree_download_nat_traversal_data": "Данные прохождения NAT (сеанс): %s"
 }

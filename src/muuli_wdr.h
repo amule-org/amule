@@ -560,6 +560,7 @@ wxSizer *KadDlg(wxWindow *parent, bool call_fit = TRUE, bool set_sizer = TRUE);
 wxSizer *ED2K_Info(wxWindow *parent, bool call_fit = TRUE, bool set_sizer = TRUE);
 
 #define IDC_SECIDENT 10265
+#define IDC_KADNODEPROTECTION 10551
 #define IDC_SUPPORT_PO 10266
 #define IDC_ENABLE_PO_OUTGOING 10267
 #define IDC_ENFORCE_PO_INCOMING 10268

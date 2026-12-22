@@ -3392,8 +3392,23 @@ msgid "Cannot open '%s': the file is not present on this computer."
 msgstr ""
 
 #: src/FileLaunch.cpp
+#, c-format
+msgid "'%s' appears to contain an executable program rather than media. aMule did not open it. Check the file with your antivirus."
+msgstr ""
+
+#: src/FileLaunch.cpp
 msgid "Previewing an unfinished download needs a video player: the partly-downloaded file has no type the system can open on its own. One can be set in Preferences -> General."
 msgstr ""
+
+#: src/FileLaunch.cpp
+#, c-format
+msgid "The file '%s' is a program. Opening it may execute code on this computer. Do you want to open it?"
+msgstr ""
+
+#: src/FileLaunch.cpp
+#, fuzzy
+msgid "Open executable file?"
+msgstr "Відкрити файл"
 
 #: src/FileLaunch.cpp
 #, c-format
@@ -6476,6 +6491,14 @@ msgstr "Використовувати безпечну ідентифікаці
 #: src/muuli_wdr.cpp
 msgid "It is recommended to enable this option. You will not receive credits if SUI is not enabled."
 msgstr "Рекомендовано ввімкнути цю опцію. Ви не отримаєте довіру якщо безпечна ідентифікація вимкнена."
+
+#: src/muuli_wdr.cpp
+msgid "Protect Kad from nodes that keep changing their ID"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+msgid "Refuses a Kad node that changes its Kad ID more than once an hour, and bans its address from Kad for 4 hours if it keeps doing so. Fake nodes change IDs to take over parts of the network. Disable only if aMule finds too few Kad contacts."
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Protocol Obfuscation"

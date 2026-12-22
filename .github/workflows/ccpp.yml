@@ -301,7 +301,8 @@ jobs:
 
   # The gate-off build is what every other job already covers, because every
   # experimental switch defaults to OFF. This job is the other half: one Linux build
-  # with every switch ON, so the code behind them cannot rot unnoticed. It also names
+  # with every switch ON, so the code behind them cannot rot unnoticed. The list can
+  # be empty; the job stays, because it also runs the daemon tests. It also names
   # uTP, QUIC, NAT traversal and IPv6: every job builds them by default, and naming
   # them keeps this job on the full set if a default changes.
   #

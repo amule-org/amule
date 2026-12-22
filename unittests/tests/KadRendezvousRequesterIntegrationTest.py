@@ -31,9 +31,9 @@ from ECClient import C, integer, string
 from HostAddresses import private_address
 from KadBuddySource import FILE_HASH, NODE_VERSION, SOURCE_ID, SOURCE_PORT, FakeNode
 from KadDaemon import FILE_SIZE, buddy_counters, running_kad_daemon
-from KadWire import (KADEMLIA2_SEARCH_SOURCE_REQ, TAG_BUDDYHASH, TAG_FILESIZE, TAG_SERVERIP,
-                     TAG_SERVERPORT, TAG_SOURCEIP, TAG_SOURCEPORT, TAG_SOURCETYPE, TAG_SOURCEUPORT,
-                     kad_ip, tag as kad_tag)
+from KadWire import (EXT_READS_HINT_BLOCK, KADEMLIA2_SEARCH_SOURCE_REQ, TAG_BUDDYHASH, TAG_FILESIZE,
+                     TAG_SERVERIP, TAG_SERVERPORT, TAG_SOURCEIP, TAG_SOURCEPORT, TAG_SOURCETYPE,
+                     TAG_SOURCEUPORT, kad_ip, tag as kad_tag)
 
 # TEST-NET-2: public to IsGoodIPPort(), so Kad does not run in LAN mode, and never answers.
 UNREACHABLE_CONTACT = '198.51.100.9'
@@ -52,8 +52,9 @@ OP_UDPRESERVEDPROT2, OP_NATT_FRAME_FAILED = 0xB2, 0x04
 FAILURE_REFUSED, FAILURE_UNKNOWN_TARGET = 2, 3
 NATT_UTP, NATT_QUIC, ENDPOINT_HINT_BIT = 0x80, 0x40, 0x20
 HINT_UTP, HINT_QUIC = 1, 2
-# <buddy id 16><zero 16><0xA0 1><our hash 16><opts 1><file hash 16><our ip 4><udp port 2><hint 1>
-ENVELOPE_SIZE = 16 + 16 + 1 + 16 + 1 + 16 + 4 + 2 + 1
+# <buddy id 16><zero 16><0xA0 1><our hash 16><opts 1><file hash 16><our ip 4><udp port 2><hint 1>, then
+# an empty element: we read elements after a hint.
+ENVELOPE_SIZE = 16 + 16 + 1 + 16 + 1 + 16 + 4 + 2 + 1 + 2
 SENDS = 3
 SEND_INTERVAL = 5
 # kPortSweepHalfWidth: a punch also sweeps this many ports on each side of the endpoint.
@@ -151,6 +152,7 @@ def check_envelope(body, udp_port):
     assert body[:16] == BUDDY_ID_ON_WIRE, ('buddy id not as a stock buddy compares it', body[:16].hex())
     assert body[16:32] == bytes(16), ('zero hash marker', body[16:32].hex())
     assert body[32] == OP_RENDEZVOUS, ('opcode', body[32])
+    assert body[-2:] == bytes([EXT_READS_HINT_BLOCK, 0]), ('last element', body[-2:].hex())
     assert body[33:49] != bytes(16), 'no requester hash'
     options = body[49]
     assert options & (NATT_UTP | NATT_QUIC), ('no NAT-T transport declared', hex(options))
@@ -163,9 +165,11 @@ def check_envelope(body, udp_port):
 
 
 def endpoint_hint(buddy_id, endpoint):
-    """An OP_NATT_ENDPOINT_HINT naming the source at endpoint, for the buddy ID the request carried."""
+    """An OP_NATT_ENDPOINT_HINT naming the source at endpoint, for the buddy ID the request carried. An
+    element of a type no aMule knows follows it."""
     return (bytes([OP_EMULEPROT, OP_NATT_ENDPOINT_HINT, 1]) + SOURCE_ID + buddy_id + bytes.fromhex(FILE_HASH)
-            + socket.inet_aton(endpoint.address) + struct.pack('<HB', endpoint.port, NATT_UTP))
+            + socket.inet_aton(endpoint.address) + struct.pack('<HB', endpoint.port, NATT_UTP)
+            + bytes([0x7F, 2, 0xAB, 0xCD]))
 
 
 def failure_frame(failure_id, reason):

@@ -151,6 +151,17 @@ _curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "$API/preferences"
 _assert_json_eq '.connection.extra_upload_slots_enabled' false \
 	'IMMEDIATE GET shows extra_upload_slots_enabled=false'
 
+# --- 3c. Kad node protection boolean round-trip -------------------
+for value in false true; do
+	_curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" \
+		-H "Content-Type: application/json" \
+		-d "{\"security\":{\"kad_node_protection_enabled\":$value}}" "$API/preferences"
+	_assert_status 200 "PATCH kad_node_protection_enabled=$value → 200"
+	_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/preferences"
+	_assert_json_eq '.security.kad_node_protection_enabled' "$value" \
+		"GET shows kad_node_protection_enabled=$value"
+done
+
 # --- 4. Combined PATCH — multiple fields in one body. -------------
 _curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" \
 	-H "Content-Type: application/json" \
@@ -304,6 +315,11 @@ _curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" \
 	-H "Content-Type: application/json" \
 	-d '{"connection":{"extra_upload_slots_enabled":"not-a-bool"}}' "$API/preferences"
 _assert_status 400 "PATCH extra_upload_slots_enabled as string → 400"
+
+_curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" \
+	-H "Content-Type: application/json" \
+	-d '{"security":{"kad_node_protection_enabled":"not-a-bool"}}' "$API/preferences"
+_assert_status 400 "PATCH kad_node_protection_enabled as string → 400"
 
 _curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" \
 	-H "Content-Type: application/json" \

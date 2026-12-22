@@ -65,6 +65,9 @@ function (add_muleunit_test name)
 	add_test (NAME ${name} COMMAND ${name})
 endfunction ()
 
+# Bounded header recognition used before opening or previewing a media file.
+add_muleunit_test (MediaExecutableSignatureTest)
+
 # Forwarding-capability seam shared by the real CEC_Prefs_Packet constructor (emission)
 # and its CLIENT_GUI apply path (decoding), exercised against the real ec library.
 # See ECPcpCapabilityTest.cpp for the seam contract.
@@ -1792,8 +1795,7 @@ target_link_libraries (KadSearchMatchTest
 # The adaptive Kad response-time ceiling. CFastKad takes "now" as a parameter
 # rather than reading a clock, which is what lets the cold start, a known series
 # of samples, the eviction rule and the window bound all be pinned without
-# waiting. Compiled and run regardless of ENABLE_KAD_NODE_PROTECTION: the class
-# is self-contained, so gating the suite would only cost coverage.
+# waiting.
 add_executable (FastKadTest
 	FastKadTest.cpp
 	${CMAKE_SOURCE_DIR}/src/kademlia/net/FastKad.cpp
@@ -3754,13 +3756,13 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 		if (ENABLE_NAT_TRAVERSAL AND ENABLE_UTP)
 			list (APPEND kad_buddy_target_cases utp direct_utp)
 			if (ENABLE_IPV6)
-				list (APPEND kad_buddy_target_cases utp6)
+				list (APPEND kad_buddy_target_cases utp6 utp6_firewalls)
 			endif ()
 		endif ()
 		if (ENABLE_NAT_TRAVERSAL AND ENABLE_QUIC)
 			list (APPEND kad_buddy_target_cases quic direct_quic)
 			if (ENABLE_IPV6)
-				list (APPEND kad_buddy_target_cases quic6)
+				list (APPEND kad_buddy_target_cases quic6 quic6_firewalls quic_blocked_ipv6 quic_proxy)
 			endif ()
 		endif ()
 		foreach (relay IN LISTS kad_buddy_target_cases)
@@ -3815,6 +3817,11 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				${CMAKE_CURRENT_SOURCE_DIR}/KadReceiverKeyLogIntegrationTest.py $<TARGET_FILE:amuled>
 		)
 		set_tests_properties (KadReceiverKeyLogIntegrationTest PROPERTIES LABELS "integration")
+		add_test (NAME KadNodeProtectionIntegrationTest
+			COMMAND ${Python3_EXECUTABLE}
+				${CMAKE_CURRENT_SOURCE_DIR}/KadNodeProtectionIntegrationTest.py $<TARGET_FILE:amuled>
+		)
+		set_tests_properties (KadNodeProtectionIntegrationTest PROPERTIES LABELS "integration")
 		add_test (NAME KadPacketValidationIntegrationTest
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/KadPacketValidationIntegrationTest.py $<TARGET_FILE:amuled>
@@ -4886,6 +4893,7 @@ foreach (ec_wire_test IN ITEMS
 	KadIndexLifecycleECTest
 	KadLanModeIntegrationTest
 	KadLookupECTest
+	KadNodeProtectionIntegrationTest
 	KadPacketValidationIntegrationTest
 	KadPopulatedDistributionECTest
 	KadPopulatedLookupECTest
@@ -4972,6 +4980,9 @@ foreach (long_test IN ITEMS
 	ServerCallbackFailIntegrationTest:70
 	UploadRead-diagnostics:61
 	KadFirewallCheckIntegrationTest-open:65
+	KadCallbackTargetIntegrationTest-quic6_firewalls:70
+	KadCallbackTargetIntegrationTest-quic_proxy:70
+	KadCallbackTargetIntegrationTest-utp6_firewalls:70
 	GlobalSourceRequestIntegrationTest:61
 	ServerIPv6CallbackIntegrationTest:61
 	ServerListFallbackIntegrationTest:45

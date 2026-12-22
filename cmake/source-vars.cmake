@@ -5,9 +5,11 @@ if (BUILD_MONOLITHIC OR BUILD_DAEMON)
 		kademlia/kademlia/Search.cpp
 		kademlia/kademlia/UDPFirewallTester.cpp
 		kademlia/utils/LookupDiagnosticsSnapshot.cpp
+		kademlia/net/FastKad.cpp
 		kademlia/net/KademliaUDPListener.cpp
 		kademlia/net/SearchExpression.cpp
 		kademlia/net/PacketTracking.cpp
+		kademlia/net/SafeKad.cpp
 		kademlia/routing/Contact.cpp
 		kademlia/routing/RoutingZone.cpp
 		amule.cpp
@@ -80,17 +82,6 @@ if (BUILD_MONOLITHIC OR BUILD_DAEMON)
 	endif()
 	if (ENABLE_QUIC)
 		list (APPEND CORE_SOURCES QuicContext.cpp QuicGnuTlsSession.cpp QuicNgtcp2Adapter.cpp QuicSocketTransport.cpp QuicStreamAcceptor.cpp)
-	endif()
-
-	# Only compiled in when the switch is on. Every call site is behind the
-	# same guard, so with the switch off these two would be dead weight in
-	# the binary; the unit tests compile them directly, so gating them here
-	# costs no coverage.
-	if (ENABLE_KAD_NODE_PROTECTION)
-		list (APPEND CORE_SOURCES
-			kademlia/net/FastKad.cpp
-			kademlia/net/SafeKad.cpp
-		)
 	endif()
 endif()
 
