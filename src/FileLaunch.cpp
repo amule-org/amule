@@ -24,6 +24,9 @@
 
 #include "FileLaunch.h" // Interface declarations
 
+#include <algorithm>
+#include <array>
+
 #include <wx/filename.h> // Needed for wxFileName::IsFileExecutable
 #include <wx/msgdlg.h>   // Needed for wxMessageBox
 #include <wx/utils.h>    // Needed for wxExecute, wxLaunchDefaultApplication
@@ -34,7 +37,9 @@
 #include "MacAppHelper.h" // Needed for mac_reveal_in_finder
 #endif
 
+#include "CFile.h"
 #include "Flatpak.h"
+#include "MediaExecutableSignature.h"
 #include "PlayerExecutable.h"
 #include "ExternalCommand.h"    // Needed for template expansion and RunDetached
 #include "amule.h"              // Needed for theApp->glob_prefs (ApplyPathMapping) and theApp->ShowAlert
@@ -129,6 +134,33 @@ bool LaunchWithPlayer(const wxString &player, const CPath &path, wxWindow *paren
 		return false;
 	}
 	return true;
+}
+
+// Only inspect the prefix of a file the user explicitly chose to open. For a
+// part file the whole prefix must be downloaded; holes are not file contents.
+// Failure to read or an unrecognized signature is not a clean bill of health.
+bool IsDisguisedMedia(CKnownFile *file, const CPath &path)
+{
+	try {
+		CFile input(path, CFile::read);
+		if (!input.IsOpened()) {
+			return false;
+		}
+		auto prefix = std::min<uint64>(input.GetLength(), MediaExecutableSignature::PrefixLimit);
+		if (file->IsPartFile()) {
+			prefix = std::min(prefix, file->GetFileSize());
+		}
+		if (prefix == 0 ||
+			(file->IsPartFile() && !static_cast<CPartFile *>(file)->IsComplete(0, prefix - 1))) {
+			return false;
+		}
+		std::array<std::uint8_t, MediaExecutableSignature::PrefixLimit> bytes{};
+		input.Read(bytes.data(), static_cast<std::size_t>(prefix));
+		return MediaExecutableSignature::LooksExecutable(
+			bytes.data(), static_cast<std::size_t>(prefix));
+	} catch (const CSafeIOException &) {
+		return false;
+	}
 }
 
 // The platform's "open this with whatever handles it" action.
@@ -256,6 +288,18 @@ void Open(CKnownFile *file, wxWindow *parent)
 	const FileType type = GetFiletype(file->GetFileName());
 	const bool media = (type == ftVideo || type == ftAudio);
 	const wxString &player = thePrefs::GetVideoPlayer();
+
+	// A file labelled as media must not be handed to the player or to the
+	// desktop opener when its bytes instead start with an executable header.
+	// This is an extra precaution, not a guarantee about other files.
+	if ((media || type == ftPicture) && IsDisguisedMedia(file, path)) {
+		Fail(CFormat(_("%s appears to contain an executable program rather than media. "
+			       "aMule did not open it. Check the file with your antivirus.")) %
+				file->GetFileName().GetPrintable(),
+			parent,
+			true);
+		return;
+	}
 
 	// An unfinished download is "NNNN.part" on disk, and no desktop registers a handler for
 	// that extension, so the platform opener would answer with its own "no application set to
