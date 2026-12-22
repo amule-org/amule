@@ -948,6 +948,7 @@ curl -s -H "Authorization: Bearer $TOKEN" "http://$HOST/api/v1/downloads"
       "transferred_bytes":     1102450000,
       "speed_bytes_per_second":     4500000,
       "status":        "downloading",
+      "rating_allowed": false,
       "priority":      "normal",
       "priority_auto": true,
       "category_index": 0,
@@ -978,6 +979,8 @@ The list shape omits `progress.parts` to keep large libraries compact. Use the d
 `hashed_part_count` is the number of parts hashed so far by a pass running over the file — a `hashing` status, an [`AICH`](#post-apiv1sharedhashverify) hashset rebuild — and `0` when nothing is hashing. It is a count of completed parts, not the index of the part in flight, so it runs `0` → `total_part_count`; divide by `total_part_count`, which is on this row, for a percentage. No detail roundtrip is needed for it.
 
 `source_ecids` are the ECIDs of the clients holding this file as an A4AF source — the same array, under the same name, that [`POST /downloads/{hash}/a4af`](#post-apiv1downloadshasha4af) returns, and `[]` when there are none. It is the one thing a per-file client list needs that [`GET /api/v1/clients`](#get-apiv1clients) and the `clients` SSE channel cannot say: A4AF is a relation between a client and a *file*, so it does not live on the client object. With it on the download event, a Clients panel driven by the `downloads` and `clients` channels can shade its A4AF rows from the stream instead of polling [`GET /downloads/{hash}/clients`](#get-apiv1downloadshashclients--get-apiv1sharedhashclients). Note the name is scoped to A4AF, not to sources at large — the count of *all* sources is `sources.total`.
+
+`rating_allowed` is a boolean on both download list/detail rows and the matching SSE payloads. It is true only for a complete shared file with no known local corruption; a partial file cannot receive a nonzero score even when already uploadable.
 
 The SSE `download_added` / `download_updated` event payload matches this object byte-for-byte.
 
@@ -1011,7 +1014,7 @@ Same envelope as the list item, plus the detail-only fields below (all omitted f
 | `directory` | string | Directory the file lives in on disk — the Temp directory while downloading, the destination directory once completed. |
 | `upload_queue_count` | int | Clients waiting on this file's upload queue. |
 | `my_comment` | string | The user's own comment on this file (`""` if none). Named apart from `comments[].comment`, which are *other clients'*. |
-| `my_rating` | int | The user's own rating, `0`–`5` (`0` = unrated). See the [rating scale](#get-apiv1downloadshashcomments). |
+| `my_rating` | int | The user's own rating, `0`–`5` (`0` = unrated). A saved score is exposed as 0 while the file is ineligible for rating. See the [rating scale](#get-apiv1downloadshashcomments). |
 | `a4af_auto` | bool | Whether automatic A4AF source-swapping is on for this file. See [A4AF](#post-apiv1downloadshasha4af). |
 | `media` | object | Audio/video metadata — see [Media metadata](#media-metadata). **`null`** when the file has no probed metadata; the key is always present. |
 
@@ -1266,7 +1269,7 @@ Mutates one or more fields of a single partfile. `{hash}` is the 32-char MD4 hex
 - `priority` — `"low"` / `"normal"` / `"high"` / `"auto"`. Downloads support only these levels and any other value is a `400`; the reason is that the daemon's `.part.met` loader would clamp it back to `normal` on the next restart. (Shared files support the wider `very_low` … `release` set — see [`PATCH /shared/{hash}`](#patch-apiv1sharedhash) and [Priority levels](#priority-levels).)
 - `category_index` — uint8, the index of a category the daemon has (see [`GET /categories`](#get-apiv1categories)). An index past the list is refused with `400 amuled_rejected`, and the download keeps its category.
 - `a4af_auto` — bool. Turns automatic A4AF source-swapping on or off for this file. A named value, not a flip: sending `true` twice leaves it `true`. This is the only way to set the flag, because a toggle cannot survive a retry (see [Idempotency](#idempotency)).
-- `my_comment` + `my_rating` — set the file's comment (string, ≤ 50 chars) and rating (integer `0`–`5`). Must be sent **together**; only settable when the partfile is also shared (≥ 1 complete chunk), else `409 not_shared`. Primarily a shared-file action — see [`PATCH /shared/{hash}`](#patch-apiv1sharedhash).
+- `my_comment` + `my_rating` — set the file's comment (string, ≤ 50 chars) and rating (integer `0`–`5`). Must be sent **together**; only settable when the partfile is also shared (≥ 1 complete chunk), else `409 not_shared`. A nonzero score additionally requires a complete file without known corruption, else `409 rating_requires_complete`. Rating 0 (unrated comment or reset) remains accepted for shared partfiles. Primarily a shared-file action — see [`PATCH /shared/{hash}`](#patch-apiv1sharedhash).
 - `name` — rename the file (string). Must be non-empty and contain no path separators (`/` or `\`). See the [Takeover flow](#get-apiv1downloadshashfilenames).
 
 ```sh
@@ -1278,9 +1281,9 @@ curl -s -X PATCH -H "Authorization: Bearer $TOKEN" \
 
 **Response:** `200 OK` — the updated download object (full detail envelope including `progress.parts`).
 
-All supplied fields are validated before any commands are sent, so `400 bad_request` or `409 not_shared` leaves the file unchanged by this request; a core rejection (`400 amuled_rejected`) or EC failure (`503 ec_unavailable`) can still leave earlier fields applied.
+All supplied fields are validated before any commands are sent, so `400 bad_request` or `409 not_shared` / `409 rating_requires_complete` leaves the file unchanged by this request; a core rejection (`400 amuled_rejected`) or EC failure (`503 ec_unavailable`) can still leave earlier fields applied.
 
-**Errors:** `400 bad_request` (`{hash}` is not 32 hex characters, no recognised field, invalid enum, or `my_comment`/`my_rating` sent alone), `409 not_shared` (comment/rating on a non-shared file), `400 amuled_rejected`, `404 not_found`, `503 ec_unavailable`.
+**Errors:** `400 bad_request` (`{hash}` is not 32 hex characters, no recognised field, invalid enum, or `my_comment`/`my_rating` sent alone), `409 not_shared` (comment/rating on a non-shared file), `409 rating_requires_complete` (nonzero score on an incomplete or known-corrupt file), `400 amuled_rejected`, `404 not_found`, `503 ec_unavailable`.
 
 #### `DELETE /api/v1/downloads/{hash}`
 
@@ -1704,6 +1707,7 @@ curl -s -H "Authorization: Bearer $TOKEN" "http://$HOST/api/v1/shared"
       "priority":         "normal",
       "priority_auto":    false,
       "incomplete":       false,
+      "rating_allowed":  true,
       "sources":          { "complete": 12 },
       "uploaded_bytes_session":         5242880,
       "uploaded_bytes_total":           314572800,
@@ -1736,6 +1740,8 @@ curl -s -H "Authorization: Bearer $TOKEN" "http://$HOST/api/v1/shared"
 `priority` is the upload priority — `"very_low"` / `"low"` / `"normal"` / `"high"` / `"release"` — and `priority_auto` is `true` when amuled is deriving that level automatically from the upload queue. This mirrors the `/downloads` shape (base `priority` + separate `priority_auto` flag); on an auto file `priority` reports the current derived level, not the literal string `"auto"`. For a file that is both downloading and shared this upload priority is independent of the download priority reported by [`GET /api/v1/downloads`](#get-apiv1downloads).
 
 `incomplete` is a boolean on shared list rows, detail objects, and `shared_added` / `shared_updated` events. It is `true` for an active or completing partfile and `false` for a complete file, including a completed download awaiting Clear. It lets clients disable complete-file actions; a completion emits `shared_updated` even when upload statistics are unchanged.
+
+`rating_allowed` follows the same contract as on downloads; a complete shared file without known local corruption can be rated. A change to this flag emits the corresponding update event.
 
 `hashed_part_count` is the number of parts hashed so far by a pass running over the file — a [`POST /shared/{hash}/verify`](#post-apiv1sharedhashverify) run, or an AICH hashset rebuild — and `0` when nothing is hashing. It is a count of completed parts, not the index of the part in flight, so it runs `0` → `total_part_count`, which is on this row.
 
@@ -1770,7 +1776,7 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 | `parts` | array | Per-part source availability, `[{ "sources": int }, ...]`, exactly `total_part_count` entries in file order. **`null`** until the first decode has landed, so "no data yet" and "no sources for any part" stay distinguishable. The key is always present. See below. |
 | `upload_queue_count` | int | Clients waiting on this file's upload queue. |
 | `my_comment` | string | The user's own comment on this file (`""` if none). |
-| `my_rating` | int | The user's own rating, `0`–`5` (`0` = unrated). |
+| `my_rating` | int | The user's own rating, `0`–`5` (`0` = unrated). A saved score is exposed as 0 while the file is ineligible for rating. |
 | `media` | object | Audio/video metadata — see [Media metadata](#media-metadata). **`null`** when the file has no probed metadata; the key is always present. |
 
 `hashed_part_count` comes through from the list item; pair it with `total_part_count` here for a percentage.
@@ -2092,13 +2098,13 @@ Changes the upload priority and/or the comment+rating of a single shared file. `
 
 Send a bare priority level to pin it (the file's `priority_auto` becomes `false`). Send `"auto"` to hand level selection to amuled — it derives the level from the upload queue, and `GET /api/v1/shared` then reports the derived base `priority` with `priority_auto: true`. The combined `"*_auto"` strings are not accepted as input, since `"auto"` is the level the daemon computes rather than one the caller pins.
 
-`my_comment` and `my_rating` must be sent **together** (both or neither) — the daemon writes them as one atomic operation. `my_comment` is capped at 50 characters; `my_rating` is an integer `0`–`5`. Setting them requires the file to be shared. The same fields are accepted on [`PATCH /downloads/{hash}`](#patch-apiv1downloadshash) for a downloading file that is also shared.
+`my_comment` and `my_rating` must be sent **together** (both or neither) — the daemon writes them as one atomic operation. `my_comment` is capped at 50 characters; `my_rating` is an integer `0`–`5`. Setting them requires the file to be shared. Nonzero scores require a complete file without known corruption (`409 rating_requires_complete` otherwise). A rating of 0 allows a comment or reset on a shared partial file. The same fields are accepted on [`PATCH /downloads/{hash}`](#patch-apiv1downloadshash) for a downloading file that is also shared.
 
 `name` renames the file — a non-empty string with no path separators (`/` or `\`, rejected to prevent the rename escaping the file's directory). Rename works on any known file, so it is accepted on both this endpoint and [`PATCH /downloads/{hash}`](#patch-apiv1downloadshash).
 
-All supplied fields are validated before any commands are sent, so `400 bad_request` or `409 not_shared` leaves the file unchanged by this request; a core rejection (`400 amuled_rejected`) or EC failure (`503 ec_unavailable`) can still leave earlier fields applied.
+All supplied fields are validated before any commands are sent, so `400 bad_request` or `409 not_shared` / `409 rating_requires_complete` leaves the file unchanged by this request; a core rejection (`400 amuled_rejected`) or EC failure (`503 ec_unavailable`) can still leave earlier fields applied.
 
-**Errors:** `400 bad_request` (`{hash}` is not 32 hex characters, missing/invalid fields, `my_comment`/`my_rating` sent alone, or a `name` that is empty or contains a path separator), `404 not_found` (no shared file with that hash), `409 not_shared` (comment/rating on a non-shared file), `400 amuled_rejected`, `503 ec_unavailable`.
+**Errors:** `400 bad_request` (`{hash}` is not 32 hex characters, missing/invalid fields, `my_comment`/`my_rating` sent alone, or a `name` that is empty or contains a path separator), `404 not_found` (no shared file with that hash), `409 not_shared` (comment/rating on a non-shared file), `409 rating_requires_complete` (nonzero score on an incomplete or known-corrupt file), `400 amuled_rejected`, `503 ec_unavailable`.
 
 ---
 
@@ -3736,6 +3742,7 @@ Every error code emitted by `/api/v1/*`, sorted by what triggered it. Two codes 
 | `not_a4af_source` | 409 | The client named on a `POST /downloads/{hash}/a4af` request is not an A4AF source of that download. |
 | `partfile_unsupported` | 409 | Verify Local Data, a content download, or shared-file deletion requested on a file that is still an incomplete partfile. |
 | `not_shared` | 409 | A comment or rating was posted against a file that is not shared. |
+| `rating_requires_complete` | 409 | A nonzero rating was requested for an incomplete or known-corrupt file. |
 | `not_completed` | 409 | `clear_completed` named a `hash` that is not a completed download. |
 | `download_completed` | 409 | DELETE matched a download still completing, or a completed entry without `confirmed_target`; wait for completion and explicitly confirm disk deletion, or clear the completed row to keep its file. |
 | `download_hashing` | 409 | DELETE matched a download that is waiting for or in a hash check; retry once the check has finished. |
