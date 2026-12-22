@@ -2907,6 +2907,10 @@ msgid "Client could not be swapped to that file."
 msgstr "無法將用戶端切換至該檔案。"
 
 #: src/ExternalConn.cpp
+msgid "Rating must be between 0 and 5."
+msgstr ""
+
+#: src/ExternalConn.cpp
 msgid "Duplicate remote-control preference groups are not allowed."
 msgstr "遠端控制的偏好設定群組不得重複。"
 

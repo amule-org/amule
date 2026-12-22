@@ -2917,6 +2917,10 @@ msgid "Client could not be swapped to that file."
 msgstr "Kan de client niet naar dat bestand overschakelen."
 
 #: src/ExternalConn.cpp
+msgid "Rating must be between 0 and 5."
+msgstr ""
+
+#: src/ExternalConn.cpp
 msgid "Duplicate remote-control preference groups are not allowed."
 msgstr "Kopiën van voorkeursgroepen voor afstandsbesturing zijn niet toegestaan."
 

@@ -2916,6 +2916,10 @@ msgid "Client could not be swapped to that file."
 msgstr "无法交换客户端到那个文件。"
 
 #: src/ExternalConn.cpp
+msgid "Rating must be between 0 and 5."
+msgstr ""
+
+#: src/ExternalConn.cpp
 msgid "Duplicate remote-control preference groups are not allowed."
 msgstr "不允许重复的 remote-control 首选项组。"
 
