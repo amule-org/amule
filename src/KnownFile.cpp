@@ -258,22 +258,11 @@ void CAbstractFile::GetShownRatingAndComments(FileRatingList &list) const
 
 bool CAbstractFile::HasFakeKadRating() const
 {
-#ifdef CLIENT_GUI
-	// The daemon already applies the comment filter to the transmitted list.
-	return std::any_of(m_FileRatingList.begin(), m_FileRatingList.end(), [](const SFileRating &entry) {
+	FileRatingList list;
+	GetShownRatingAndComments(list);
+	return std::any_of(list.begin(), list.end(), [](const SFileRating &entry) {
 		return SearchRatingFilter::IsFakeRating(entry.Rating);
 	});
-#else
-	for (const Kademlia::CEntry *note : getNotes()) {
-		std::uint64_t rating = 0;
-		if (note->GetIntTagValue(TAG_FILERATING, rating) &&
-			SearchRatingFilter::IsFakeRating(rating) &&
-			!thePrefs::IsCommentFiltered(note->GetStrTagValue(TAG_DESCRIPTION))) {
-			return true;
-		}
-	}
-	return false;
-#endif
 }
 
 /* Known File */
