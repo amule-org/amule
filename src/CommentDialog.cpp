@@ -31,7 +31,6 @@
 #include "muuli_wdr.h"      // Needed for commentDlg
 
 #include <set>
-#include <wx/msgdlg.h>
 
 // CommentDialog dialog
 
@@ -105,15 +104,6 @@ wxEND_EVENT_TABLE()
 
 void CCommentDialog::OnBnClickedApply(wxCommandEvent &WXUNUSED(evt))
 {
-	if (ratebox->GetSelection() != 0 && !m_file->CanRate()) {
-		ratebox->SetSelection(0);
-		ratebox->Disable();
-		wxMessageBox(_("A rating requires a complete file without known corruption."),
-			_("Rating"),
-			wxOK | wxICON_INFORMATION,
-			this);
-		return;
-	}
 	wxString comment = CastChild(IDC_CMT_TEXT, wxTextCtrl)->GetValue();
 	CoreNotify_KnownFile_Comment_Set(m_file, comment, (int8)ratebox->GetSelection());
 	EndModal(0);
@@ -134,10 +124,6 @@ bool CCommentDialog::OnInitDialog()
 	CastChild(IDC_CMT_TEXT, wxTextCtrl)->SetValue(m_file->GetFileComment());
 	CastChild(IDC_CMT_TEXT, wxTextCtrl)->SetMaxLength(MAXFILECOMMENTLEN);
 	ratebox->SetSelection(m_file->GetFileRating());
-	if (!m_file->CanRate()) {
-		ratebox->Disable();
-		ratebox->SetToolTip(_("A rating requires a complete file without known corruption."));
-	}
 	return TRUE;
 }
 // File_checked_for_headers

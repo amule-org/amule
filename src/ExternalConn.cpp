@@ -4109,13 +4109,6 @@ CECPacket *CECServerSocket::ProcessRequest2(const CECPacket *request)
 					EC_TAG_STRING, wxTRANSLATE("Rating must be between 0 and 5.")));
 				break;
 			}
-			if (newRating != 0 && !file->CanRate()) {
-				response = new CECPacket(EC_OP_FAILED);
-				response->AddTag(CECTag(EC_TAG_STRING,
-					wxTRANSLATE("A rating requires a complete file without known "
-						    "corruption.")));
-				break;
-			}
 			CoreNotify_KnownFile_Comment_Set(file, newComment, static_cast<int8>(newRating));
 		}
 		response = new CECPacket(EC_OP_NOOP);
