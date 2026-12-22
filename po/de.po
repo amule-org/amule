@@ -3400,8 +3400,23 @@ msgid "Cannot open '%s': the file is not present on this computer."
 msgstr "„%s“ kann nicht geöffnet werden: Die Datei ist auf diesem Computer nicht vorhanden."
 
 #: src/FileLaunch.cpp
+#, c-format
+msgid "'%s' appears to contain an executable program rather than media. aMule did not open it. Check the file with your antivirus."
+msgstr ""
+
+#: src/FileLaunch.cpp
 msgid "Previewing an unfinished download needs a video player: the partly-downloaded file has no type the system can open on its own. One can be set in Preferences -> General."
 msgstr "Um einen unvollständigen Download in der Vorschau anzusehen, ist ein Videoplayer erforderlich: Die teilweise heruntergeladene Datei hat keinen Dateityp, den das System eigenständig öffnen kann. Ein solcher Player lässt sich unter \"Einstellungen\" -> \"Allgemein\" festlegen."
+
+#: src/FileLaunch.cpp
+#, c-format
+msgid "The file '%s' is a program. Opening it may execute code on this computer. Do you want to open it?"
+msgstr ""
+
+#: src/FileLaunch.cpp
+#, fuzzy
+msgid "Open executable file?"
+msgstr "&Oeffne diese Datei"
 
 #: src/FileLaunch.cpp
 #, c-format
