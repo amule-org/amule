@@ -51,8 +51,8 @@ from KadBuddySource import NODE_VERSION, RENDEZVOUS_SIZE, SOURCE_PORT, BuddyNode
 from KadDaemon import running_kad_daemon, write_contacts
 from KadWire import EXT_READS_HINT_BLOCK, elements
 from NatTRig import merge_clients, number
+from Proxies import Socks5Proxy
 from SharedFiles import wait_shared
-from Socks5Proxy import Socks5Proxy
 
 # Whether the buddy relays the requester's hash and crypt options, the BuddyNode route, and the
 # NAT-T transport; None for a connection over TCP, which the target dials.
