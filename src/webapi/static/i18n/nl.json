@@ -472,7 +472,7 @@
   "messages_field_ip": "IP-Adres",
   "downloads_peer_empty": "Hier is nog niets te zien.",
   "messages_close_all": "Sluit alle",
-  "comments_disabled_hint": "U kunt een opmerking en waardering toevoegen als het downloaden van ten minste één deel voltooid is.",
+  "comments_disabled_hint": "U kunt een opmerking toevoegen als het downloaden van ten minste één deel voltooid is.",
   "shared_verify": "Verifiëer Lokale Gegevens",
   "downloads_cat_delete": "Verwijderen",
   "stats_tree_servers_deleted": "Verwijderde Servers: %s",

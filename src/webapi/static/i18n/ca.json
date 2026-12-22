@@ -545,7 +545,7 @@
   "messages_close_all": "Tanca-ho tot",
   "client_detail_kad_off": "Desconnectat",
   "common_apierr_Server not added": "No s'ha afegit el servidor",
-  "comments_disabled_hint": "Podreu afegir un comentari i una valoració quan s'hagi acabat de baixar com a mínim una part.",
+  "comments_disabled_hint": "Podreu afegir un comentari quan s’hagi acabat de baixar com a mínim una part.",
   "stats_tree_statistics": "Estadístiques",
   "prefs_shdir_add": "Afegeix",
   "client_detail_uploaded": "Pujat (sessió / total)",
