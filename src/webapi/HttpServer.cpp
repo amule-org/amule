@@ -30,6 +30,7 @@
 #include "PathPatterns.h"
 
 #include <Etag.h> // webcommon::WithCodingSuffix
+#include <boost/core/demangle.hpp>
 
 #include <wx/string.h>
 
@@ -72,6 +73,7 @@
 #include <sstream>
 #include <system_error>
 #include <thread>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -639,13 +641,16 @@ private:
 			try {
 				resp = self->m_handler(*reqp);
 			} catch (const std::exception &e) {
-				// Handler exceptions become 500s; body shape matches the rest of the
-				// error contract. e.what() can carry caller-supplied bytes (picojson
-				// echoes the offending input character; a future header-driven throw
-				// could reflect Authorization fragments), so keep the body generic and
-				// log the detail to stderr.
+				const auto verb = http::string_to_verb(reqp->method);
+				const auto method = verb == http::verb::unknown
+							    ? beast::string_view("UNKNOWN")
+							    : http::to_string(verb);
+				// Exception text can carry request data, so log only fixed diagnostics.
 				webapi::CLogDiagnostic(LogLevel::Error)
-					<< "500 from handler: " << e.what() << "\n";
+					<< "500 from handler: method=" << method
+					<< " route=" << reqp->log_route
+					<< " error=handler_exception exception_type="
+					<< boost::core::demangle(typeid(e).name());
 				resp.status = 500;
 				resp.content_type = "application/json";
 				resp.body = "{\"error\":{\"code\":\"internal_error\","

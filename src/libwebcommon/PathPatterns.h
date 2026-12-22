@@ -113,6 +113,14 @@ bool Match(const RoutePattern &pattern,
 	const std::vector<std::string> &path_segments,
 	std::map<std::string, std::string> &out_captures);
 
+// Match a declared route and, only on success, record its canonical diagnostic label.
+// The label comes from the declaration, never from path segments or capture values.
+bool MatchRoute(const std::string &path, const char *literal, std::string &log_route);
+bool MatchRoute(const RoutePattern &pattern,
+	const std::vector<std::string> &path_segments,
+	std::map<std::string, std::string> &out_captures,
+	std::string &log_route);
+
 // Two patterns are "shape-equivalent" if they match the same set of paths regardless of capture
 // names. Used at route-registration time to flag duplicates.
 bool ShapeEqual(const RoutePattern &a, const RoutePattern &b);
