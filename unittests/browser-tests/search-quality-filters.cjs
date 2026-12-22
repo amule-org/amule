@@ -24,6 +24,12 @@ run(async () => {
     }),
     row(6, 'sample-program.webm', 1, { file_type: 'program' }),
     row(7, 'sample-archive.zip', 1, { file_type: 'archive' }),
+    row(8, 'sample-link.webm', 1, {
+      alternate_names: [{ ecid: 8, name: 'sample-link.webm.LNK', sources: { total: 1, complete: 1 } }],
+    }),
+    row(9, 'sample-pif.webm', 1, {
+      alternate_names: [{ ecid: 9, name: 'sample-pif.webm.pif', sources: { total: 1, complete: 1 } }],
+    }),
   ];
   const kinds = { 7: 'global', 8: 'global', 9: 'kad', 10: 'browse' };
   const names = { 7: 'samples', 8: 'second', 9: 'Kad lookup', 10: 'peer listing' };
@@ -67,6 +73,11 @@ run(async () => {
     await text.waitFor({ state: yes ? 'visible' : 'hidden' });
   };
 
+  const aliasPresent = async (name, yes) => {
+    const picker = page.locator('select[name="alt_name"]').filter({ has: page.getByText(name, { exact: true }) });
+    await picker.waitFor({ state: yes ? 'visible' : 'hidden' });
+  };
+
   await selectTab(/samples/);
   await present('sample-good.webm', true);
   await present('sample-unknown.webm', true);
@@ -74,27 +85,37 @@ run(async () => {
   await present('sample-noted.webm', true);
   await present('sample-program.webm', true);
   await present('sample-archive.zip', true);
-  await page.locator('select[name="alt_name"]').waitFor({ state: 'visible' });
+  await aliasPresent('sample-link.webm', true);
+  await aliasPresent('sample-pif.webm', true);
+  await page.locator('select[name="alt_name"]').first().waitFor({ state: 'visible' });
   await page.locator('input[title="Select all"]').check();
-  await page.getByText('Selected 7', { exact: true }).waitFor();
+  await page.getByText('Selected 9', { exact: true }).waitFor();
   assert.equal(await summary.textContent(), 'Result filters');
   assert.equal(await page.locator('input[name="filter"] + details.search-result-filters').count(), 1);
   assert.equal(await menu.locator('input:visible').count(), 0, 'checkboxes crowd the closed toolbar');
   await summary.press('Enter');
   await complete.waitFor({ state: 'visible' });
   await complete.check();
+  assert.equal(await summary.textContent(), 'Result filters (1)');
   await present('sample-unknown.webm', false);
   await present('sample-rated.webm', true);
   await reported.check();
+  assert.equal(await summary.textContent(), 'Result filters (2)');
   await present('sample-rated.webm', false);
   await present('sample-noted.webm', false);
   await programs.check();
+  assert.equal(await summary.textContent(), 'Result filters (3)');
   await present('sample-good.webm', true);
   await present('sample-archive.zip', true);
   await present('sample-program.webm', false);
-  await page.locator('select[name="alt_name"]').waitFor({ state: 'hidden' });
+  await aliasPresent('sample-link.webm', false);
+  await aliasPresent('sample-pif.webm', false);
+  await page.locator('select[name="alt_name"]').first().waitFor({ state: 'hidden' });
   await page.getByText('Selected 2', { exact: true }).waitFor();
   await complete.uncheck();
+  await summary.click();
+  assert.equal(await menu.getAttribute('open'), null);
+  assert.equal(await summary.textContent(), 'Result filters (2)');
   await present('sample-unknown.webm', true);
   // A result hidden by a filter is not implicitly re-selected on reappearance.
   await page.getByText('Selected 2', { exact: true }).waitFor();
@@ -104,11 +125,13 @@ run(async () => {
   await openMenu();
   assert.equal(await reported.isChecked(), false);
   assert.equal(await programs.isChecked(), false);
+  assert.equal(await summary.textContent(), 'Result filters');
   await selectTab(/samples/);
   await present('sample-rated.webm', false);
   await openMenu();
   assert.equal(await reported.isChecked(), true);
   assert.equal(await programs.isChecked(), true);
+  assert.equal(await summary.textContent(), 'Result filters (2)');
 
   for (const [tab, rated] of [[/Kad lookup/, true], [/peer listing/, false]]) {
     await selectTab(tab);
@@ -129,11 +152,46 @@ run(async () => {
     await page.getByRole('button', { name: 'Update results', exact: true }).click();
     await present('sample-unknown.webm', true);
     assert.equal(await menu.locator('input[name="complete_only"]').count(), 0);
+    assert.equal(await summary.textContent(), kind === 'browse' ? 'Result filters (1)' : 'Result filters (2)');
     kinds[7] = 'global';
     await page.getByRole('button', { name: 'Update results', exact: true }).click();
     await complete.waitFor({ state: 'visible' });
     assert.equal(await complete.isChecked(), false);
   }
+
+  // Both toolbar menus must remain horizontally reachable at phone widths.
+  const columns = page.locator('.pane-toolbar details.col-picker:not(.search-result-filters)');
+  const columnSummary = columns.locator('summary');
+  const assertMenuFits = async (popup, width) => {
+    await popup.waitFor({ state: 'visible' });
+    const box = await popup.boundingBox();
+    assert.ok(box && box.x >= 0 && box.x + box.width <= width + 1,
+      `Menu extends outside ${width}px viewport: ${JSON.stringify(box)}`);
+  };
+  for (const width of [320, 390, 600, 860, 861, 1024, 1280, 1281, 1366, 1440, 1600]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await openMenu();
+    await assertMenuFits(menu.locator('.col-picker-menu'), width);
+    if (width === 390) {
+      await programs.uncheck();
+      await aliasPresent('sample-link.webm', true);
+      await programs.check();
+      await aliasPresent('sample-link.webm', false);
+    }
+    await summary.click();
+    await columnSummary.click();
+    await assertMenuFits(columns.locator('.col-picker-menu'), width);
+    if (width === 390) {
+      const checkbox = columns.locator('input[name="column_toggle"]').first();
+      const wasChecked = await checkbox.isChecked();
+      await checkbox.setChecked(!wasChecked);
+      assert.equal(await checkbox.isChecked(), !wasChecked);
+      await checkbox.setChecked(wasChecked);
+    }
+    await columnSummary.click();
+  }
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await openMenu();
 
   // Even a stale selection (e.g. a result updates asynchronously) cannot
   // download a row hidden by the program filter.
@@ -150,6 +208,6 @@ run(async () => {
   ]);
   assert.deepEqual(sent, ['search/results/' + fixtures[0].hash + '/download']);
   assert.deepEqual(errors, []);
-  console.log('PASS: compact per-tab filters, native program types and .hta aliases, Kad/browse guards and visible-only selection');
+  console.log('PASS: compact per-tab filters, active counts, native program types and .hta/.lnk/.pif aliases, responsive menus, Kad/browse guards and visible-only selection');
   await page.close();
 });
