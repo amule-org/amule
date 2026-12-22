@@ -6000,15 +6000,15 @@ void CUpDownClient::SendSharedFilesOfDirectory(const wxString &strReqDir)
 		}
 	}
 
+	if (!SupportsLargeFiles()) {
+		list.remove_if([](const CKnownFile *file) { return file->IsLargeFile(); });
+	}
+
 	CMemFile tempfile(80);
 	tempfile.WriteString(strReqDir, GetUnicodeSupport());
 	tempfile.WriteUInt32(list.size());
-
-	while (!list.empty()) {
-		if (!list.front()->IsLargeFile() || SupportsLargeFiles()) {
-			list.front()->CreateOfferedFilePacket(&tempfile, NULL, this);
-		}
-		list.pop_front();
+	for (CKnownFile *file : list) {
+		file->CreateOfferedFilePacket(&tempfile, nullptr, this);
 	}
 
 	CPacket *replypacket = new CPacket(tempfile, OP_EDONKEYPROT, OP_ASKSHAREDFILESDIRANS);

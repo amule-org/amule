@@ -50,14 +50,23 @@ def md4(data):
     return struct.pack('<4I', *h)
 
 
-def part_met(file_hash, name, size, gaps=()):
-    """A single-part .part.met. Without gap tags the file loads as fully downloaded."""
+PARTSIZE = 9728000
+# The MD4 of a part of zeros, as a sparse .part file has it.
+ZERO_PART_HASH = bytes.fromhex('d7def262a127cd79096a108e7a9fc138')
+
+
+def part_met(file_hash, name, size, gaps=(), part_hashes=()):
+    """A .part.met, of a single part without part_hashes. Without gap tags the file loads as fully
+    downloaded."""
     name = name.encode()
+    large = size > 0xFFFFFFFF
+    kind, number = (0x0b, '<Q') if large else (0x03, '<I')
     tags = [bytes([0x82, 0x01]) + struct.pack('<H', len(name)) + name,  # FT_FILENAME
-            bytes([0x83, 0x02]) + struct.pack('<I', size)]  # FT_FILESIZE
+            bytes([0x80 | kind, 0x02]) + struct.pack(number, size)]  # FT_FILESIZE
     for i, (start, end) in enumerate(gaps):
         for mark, value in ((0x09, start), (0x0a, end)):  # FT_GAPSTART, FT_GAPEND
             key = bytes([mark]) + str(i).encode()
-            tags.append(b'\x03' + struct.pack('<H', len(key)) + key + struct.pack('<I', value))
-    return (b'\xe0' + struct.pack('<I', 0) + file_hash + struct.pack('<H', 0)
+            tags.append(bytes([kind]) + struct.pack('<H', len(key)) + key + struct.pack(number, value))
+    return ((b'\xe2' if large else b'\xe0') + struct.pack('<I', 0) + file_hash
+            + struct.pack('<H', len(part_hashes)) + b''.join(part_hashes)
             + struct.pack('<I', len(tags)) + b''.join(tags))

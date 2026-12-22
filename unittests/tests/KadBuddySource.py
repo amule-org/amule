@@ -101,6 +101,7 @@ class FakeNode(threading.Thread):
     """The daemon's only Kad contact."""
 
     daemon = True
+    version = NODE_VERSION
 
     def __init__(self, address, with_buddy_hash, source_type=3, forged=False):
         super().__init__()
@@ -122,7 +123,7 @@ class FakeNode(threading.Thread):
 
     def send_hello(self, peer, opcode):
         self.send(peer, opcode,
-                  kad2_hello(peer_id=NODE_ID, tcp_port=SOURCE_PORT, version=NODE_VERSION))
+                  kad2_hello(peer_id=NODE_ID, tcp_port=SOURCE_PORT, version=self.version))
 
     def send_records(self, peer, target, records, source_id=SOURCE_ID):
         """Answer a source search at target with one source_id entry per tag list."""
@@ -132,6 +133,9 @@ class FakeNode(threading.Thread):
 
     def receive(self):
         packet, peer = self.sock.recvfrom(65535)
+        # From version 6 on, a contact gets its packets encrypted with its Kad ID.
+        if self.version > 5 and packet[:1] != bytes([OP_EMULEPROT]):
+            packet = decrypted(packet, NODE_ID)
         return unpack_kad_packet(packet), peer
 
     def run(self):
@@ -158,7 +162,7 @@ class FakeNode(threading.Thread):
     def handle(self, opcode, body, peer):
         if opcode == KADEMLIA2_BOOTSTRAP_REQ:
             self.send(peer, KADEMLIA2_BOOTSTRAP_RES,
-                      NODE_ID + struct.pack('<HBH', SOURCE_PORT, NODE_VERSION, 0))
+                      NODE_ID + struct.pack('<HBH', SOURCE_PORT, self.version, 0))
         elif opcode == KADEMLIA2_HELLO_REQ:
             self.send_hello(peer, KADEMLIA2_HELLO_RES)
         elif opcode == KADEMLIA2_PING:
