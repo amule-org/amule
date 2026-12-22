@@ -40,6 +40,15 @@ let lastAdopt = 0;
 let offs = [];
 let lastResult = null, lastResultRemoved = null, lastProgress = null, lastClosed = null;
 
+// Pure Kad results and peer listings do not report complete-source counts.
+export const supportsCompleteSourceFilter = (kind) => kind !== "kad" && kind !== "browse";
+
+function setTabKind(tab, kind) {
+  tab.kind = kind;
+  if (!supportsCompleteSourceFilter(kind)) tab.ui.completeOnly = false;
+  if (kind === "browse") tab.ui.hideReported = false;
+}
+
 function newTab({ id, query = "", label = "", kind = "global", state = "running", startedAt = 0,
                  percent = 0, count = 0, params = null }) {
   return {
@@ -50,7 +59,7 @@ function newTab({ id, query = "", label = "", kind = "global", state = "running"
     params,
     // Per-tab UI state: switching tabs and coming back must restore it, so it
     // cannot live in the view's component state.
-    ui: { selection: new Set(), filter: "", filterHave: "all", cat: 0, rowCat: {}, rowEcid: {} },
+    ui: { selection: new Set(), filter: "", filterHave: "all", completeOnly: false, hideReported: false, hidePrograms: false, cat: 0, rowCat: {}, rowEcid: {} },
   };
 }
 
@@ -123,7 +132,7 @@ async function refresh(id) {
     if (r.query && !cur.label) cur.label = r.query;
     const pr = r.progress || {};
     if (pr.state) cur.state = pr.state;
-    if (pr.type) cur.kind = pr.type;
+    if (pr.type) setTabKind(cur, pr.type);
     // Adopted tabs: the listing has no filters, only query + type.
     if (!cur.params) cur.params = {};
     if (r.query && !cur.params.query) cur.params.query = r.query;
@@ -284,7 +293,7 @@ function onProgress(p) {
   if (!tab) { nudgeAdopt(); return; }
   const wasRunning = tab.state === "running";
   if (p.state) tab.state = p.state;
-  if (p.type) tab.kind = p.type;
+  if (p.type) setTabKind(tab, p.type);
   tab.percent = p.percent || 0;
   tab.kadActive = p.kad_active === true;
   // The event's count is the backend's own map size and may legitimately run
@@ -388,6 +397,7 @@ export const searches = {
     const tab = tabs.get(id);
     if (!tab) return;
     Object.assign(tab.ui, patch);
+    setTabKind(tab, tab.kind);
     publishTabs();
   },
 

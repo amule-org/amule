@@ -242,6 +242,10 @@ b { font-weight: 600; }
    body is an absolutely-positioned checkbox menu. Native <details> owns
    open/close so there's no outside-click handler. */
 .col-picker { position: relative; display: inline-flex; }
+/* Keep the pickers at the right edge when the toolbar wraps. */
+.pane-toolbar > .col-picker, .toolbar-pickers { margin-left: auto; }
+.toolbar-pickers { position: relative; display: flex; gap: 6px; }
+.toolbar-pickers .col-picker { position: static; }
 .col-picker > summary { list-style: none; cursor: pointer; }
 .col-picker > summary::-webkit-details-marker { display: none; }
 .col-picker-menu {

@@ -10,13 +10,16 @@ import { Badge, checkCell, listPlaceholder, Tabs, CommentsList, ratingLabel, toa
 import { VirtualTable, sortRows, textMatcher, useTablePrefs, ColumnPicker } from "../table.js";
 import { formatBytes, formatDuration, formatInt, fileTypeLabel, SIZE_UNITS } from "../format.js";
 import { Icon } from "../icons.js";
-import { searches } from "../searches.js";
+import { searches, supportsCompleteSourceFilter } from "../searches.js";
 import { categoryOptions } from "./categories.js";
 import { t, tn, terr } from "../i18n.js";
 
 // The file_type tokens the API rows report and accept as a filter; amuleapi
 // maps them to the ed2k terms. "" = any type.
 const FILE_TYPES = ["", "audio", "video", "picture", "text", "program", "archive", "disc_image"];
+// Alternate names carry no file_type. Match only ED2KFT_PROGRAM extensions
+// from src/OtherFunctions.cpp (not archives or disc images published as Pro).
+const PROGRAM_SUFFIX = /\.(?:apk|app|appimage|appx|bat|cmd|com|cpl|deb|exe|flatpak|hta|jar|js|jse|lnk|msc|msi|msix|pif|ps1|psd1|psm1|rpm|scr|sh|snap|vbe|vbs|wsf|wsh|xpi)$/i;
 // The POST /search fields that filter on media metadata. A daemon that does not
 // support them answers 503 ec_unsupported to any request that sets one.
 const MEDIA_KEYS = ["min_bitrate_kilobits_per_second", "min_duration_seconds", "codec", "title", "album", "artist"];
@@ -28,6 +31,9 @@ const usesExtended = (p) =>
 // A tab is as wide as its label, so a long query gets cut; the full string
 // stays in the tab's title attribute.
 const TAB_LABEL_MAX = 24;
+
+// Rating 1 is the explicit invalid/corrupt/fake vote; 2 (Poor) is not.
+const isInvalidRating = (rating) => rating === 1;
 
 export default function Search({ isGuest }) {
   const [query, setQuery] = useState("");
@@ -225,6 +231,7 @@ function ResultsPane({ tab, categories }) {
   const rows = useStore("search:" + tab.id) || [];
   const [commentsFor, setCommentsFor] = useState(null);
   const browse = tab.kind === "browse";
+  const canFilterComplete = supportsCompleteSourceFilter(tab.kind);
   const { sortKey, sortDir, hidden, widths, toggleSort, toggleCol, setWidth, resetPrefs } =
     useTablePrefs(browse ? "search-browse" : "search", browse
       ? { sortKey: "directory", sortDir: 1, hidden: ["sources", "rating", "status", "length", "bitrate_kilobits_per_second", "codec", "artist", "album", "media_title"] }
@@ -232,20 +239,29 @@ function ResultsPane({ tab, categories }) {
 
   // Selection, filters and per-row choices belong to the TAB, not to this
   // component: switching tabs and coming back must restore them.
-  const ui = searches.ui(tab.id) || { selection: new Set(), filter: "", filterHave: "all", cat: 0, rowCat: {}, rowEcid: {} };
+  const ui = searches.ui(tab.id) || { selection: new Set(), filter: "", filterHave: "all", completeOnly: false, hideReported: false, hidePrograms: false, cat: 0, rowCat: {}, rowEcid: {} };
   const setUi = (patch) => searches.setUi(tab.id, patch);
   // Per-row category, falling back to the tab's toolbar default.
   const catFor = (h) => (ui.rowCat[h] != null ? ui.rowCat[h] : Number(ui.cat) || 0);
 
-  const visible = (all, filter, filterHave) => {
+  const visible = (all, { filter, filterHave, completeOnly, hideReported, hidePrograms }) => {
     const m = textMatcher(filter);
     let out = filter
       ? all.filter((r) => m(r.name) || m(r.media?.artist) || m(r.media?.album) || m(r.media?.title))
       : all;
     if (filterHave !== "all") out = out.filter((r) => (filterHave === "have") === !!r.already_downloaded);
+    // Search metadata is advertised by peers or servers, not verified against
+    // file contents. A filter that is not offered for this kind must not apply.
+    if (canFilterComplete && completeOnly) out = out.filter((r) => Number(r.sources?.complete) > 0);
+    if (!browse && hideReported) out = out.filter((r) => !isInvalidRating(r.rating) &&
+      !(r.comments || []).some((c) => isInvalidRating(c.rating)));
+    if (hidePrograms) out = out.filter((r) => r.file_type !== "program" &&
+      !(r.alternate_names || []).some((c) => c.name !== r.name && PROGRAM_SUFFIX.test((c.name || "").trim())));
     return out;
   };
-  const filtered = visible(rows, ui.filter, ui.filterHave);
+  const filtered = visible(rows, ui);
+  const activeFilters = Number(canFilterComplete && !!ui.completeOnly) +
+    Number(!browse && !!ui.hideReported) + Number(!!ui.hidePrograms);
 
   // A hidden row must not stay selected: "Download selected" would queue a
   // file the user cannot see. Prune as the filter changes rather than after.
@@ -255,8 +271,10 @@ function ResultsPane({ tab, categories }) {
     sel.forEach((h) => vis.has(h) && next.add(h));
     return next;
   };
-  const setFilter = (v) => setUi({ filter: v, selection: prune(ui.selection, visible(rows, v, ui.filterHave)) });
-  const setFilterHave = (v) => setUi({ filterHave: v, selection: prune(ui.selection, visible(rows, ui.filter, v)) });
+  const changeFilter = (patch) =>
+    setUi({ ...patch, selection: prune(ui.selection, visible(rows, { ...ui, ...patch })) });
+  const setFilter = (v) => changeFilter({ filter: v });
+  const setFilterHave = (v) => changeFilter({ filterHave: v });
 
   const toggleRow = (hash, checked) => {
     const next = new Set(ui.selection);
@@ -279,7 +297,7 @@ function ResultsPane({ tab, categories }) {
   const afterDownload = () => searches.refresh(tab.id); // status/already_downloaded only move on a read
 
   const downloadSelected = async () => {
-    const hashes = Array.from(ui.selection);
+    const hashes = Array.from(prune(ui.selection, filtered));
     if (!hashes.length) { toast(t("search_toast_no_results_selected"), "warn"); return; }
     try {
       await Promise.all(hashes.map((h) => api.post("search/results/" + h + "/download", downloadBody(h))));
@@ -298,7 +316,7 @@ function ResultsPane({ tab, categories }) {
   };
 
   const relatedSearch = async () => {
-    const hashes = Array.from(ui.selection);
+    const hashes = Array.from(prune(ui.selection, filtered));
     if (!hashes.length) { toast(t("search_toast_no_results_selected"), "warn"); return; }
     // One search over every selected hit, as the desktop does. Naming the tab
     // after one of several files would be a lie, so past one it counts them.
@@ -448,7 +466,32 @@ function ResultsPane({ tab, categories }) {
         <option value="have">${t("search_have_yes")}</option>
       </select>
       <input class="input input-sm" name="filter" type="text" placeholder=${t("search_filter")} value=${ui.filter} onInput=${(e) => setFilter(e.target.value)} />
-      <${ColumnPicker} columns=${columns} hidden=${hidden} onToggle=${toggleCol} onReset=${resetPrefs} />
+      <div class="toolbar-pickers">
+        <details class="col-picker search-result-filters">
+          <summary class="btn btn-sm">${activeFilters > 0
+            ? t("search_result_filters_active", { n: formatInt(activeFilters) }) : t("search_result_filters")}</summary>
+          <div class="col-picker-menu">
+            ${canFilterComplete ? html`
+              <label class="col-picker-item" title=${t("search_complete_only_hint")}>
+                <input type="checkbox" name="complete_only" checked=${!!ui.completeOnly}
+                       onChange=${(e) => changeFilter({ completeOnly: e.target.checked })} />
+                <span>${t("search_complete_only")}</span>
+              </label>` : null}
+            ${!browse ? html`
+              <label class="col-picker-item" title=${t("search_hide_reported_hint")}>
+                <input type="checkbox" name="hide_reported" checked=${!!ui.hideReported}
+                       onChange=${(e) => changeFilter({ hideReported: e.target.checked })} />
+                <span>${t("search_hide_reported")}</span>
+              </label>` : null}
+            <label class="col-picker-item" title=${t("search_hide_programs_hint")}>
+              <input type="checkbox" name="hide_programs" checked=${!!ui.hidePrograms}
+                     onChange=${(e) => changeFilter({ hidePrograms: e.target.checked })} />
+              <span>${t("search_hide_programs")}</span>
+            </label>
+          </div>
+        </details>
+        <${ColumnPicker} columns=${columns} hidden=${hidden} onToggle=${toggleCol} onReset=${resetPrefs} />
+      </div>
     </div>
 
     <${VirtualTable} columns=${shown} rows=${list} rowKey=${(r) => r.hash} rowClass=${rowClass}
