@@ -340,11 +340,54 @@ std::string capped(Reader &r, int64_t p, int64_t end)
 		       : std::string();
 }
 
-// iTunes metadata: ilst items holding 'data' boxes (type 1 is UTF-8, 2 is UTF-16BE).
-void ilst(Reader &r, const Box &list, Result &res)
+// QuickTime/MP4 mdta keys are one-based indices in ilst. Recognize only the
+// existing public text fields, not arbitrary metadata (for example location).
+std::vector<std::string *> metadataKeys(Reader &r, const Box &keys, Result &res)
+{
+	constexpr uint32_t maxKeys = 256;
+	if (keys.end - keys.data < 8 || r.be32(keys.data) != 0) // FullBox, version/flags 0.
+		return {};
+	const uint32_t count = r.be32(keys.data + 4);
+	if (count > maxKeys || count > (keys.end - keys.data - 8) / 8)
+		return {};
+
+	std::vector<std::string *> fields(count, nullptr);
+	int64_t p = keys.data + 8;
+	for (uint32_t i = 0; i < count; ++i) {
+		if (keys.end - p < 8)
+			return {};
+		const uint32_t size = r.be32(p);
+		if (size < 8 || size > keys.end - p)
+			return {};
+		if (size <= 72 && r.match(p + 4, "mdta", 4)) {
+			const auto key = r.bytes(p + 8, size - 8);
+			if (key == "title" || key == "com.apple.quicktime.title")
+				fields[i] = &res.title;
+			else if (key == "artist" || key == "com.apple.quicktime.artist")
+				fields[i] = &res.artist;
+			else if (key == "album" || key == "com.apple.quicktime.album")
+				fields[i] = &res.album;
+		}
+		p += size;
+	}
+	return fields;
+}
+
+// ilst items contain data boxes (type 1 is UTF-8, 2 is UTF-16BE). iTunes uses
+// four-character item types; mdta uses indices into the keys table instead.
+void ilst(Reader &r, const Box &list, Result &res, const std::vector<std::string *> *keys = nullptr)
 {
 	boxes(r, list.data, list.end, [&](const Box &item) {
-		std::string *dst = tagField(item.type, res);
+		std::string *dst = nullptr;
+		if (keys) {
+			uint32_t index = 0;
+			for (unsigned char c : item.type)
+				index = (index << 8) | c;
+			if (index && index <= keys->size())
+				dst = (*keys)[index - 1];
+		} else {
+			dst = tagField(item.type, res);
+		}
 		if (dst && dst->empty())
 			boxes(r, item.data, item.end, [&](const Box &d) {
 				if (!is(d, "data") || d.end - d.data < 8)
@@ -367,12 +410,29 @@ void ilst(Reader &r, const Box &list, Result &res)
 void meta(Reader &r, const Box &m, Result &res)
 {
 	// ISO 'meta' is a FullBox; QuickTime's is not. Detect by the first child type.
+	if (m.end - m.data < 8)
+		return;
 	const int64_t first = r.match(m.data + 4, "hdlr", 4) ? m.data : m.data + 4;
+	bool mdta = false;
+	Box keys{}, list{};
 	boxes(r, first, m.end, [&](const Box &b) {
-		if (is(b, "ilst"))
-			ilst(r, b, res);
+		if (is(b, "hdlr") && b.end - b.data >= 12)
+			mdta = r.match(b.data + 8, "mdta", 4);
+		else if (is(b, "keys") && !keys.end)
+			keys = b;
+		else if (is(b, "ilst") && !list.end)
+			list = b;
 		return true;
 	});
+	if (!list.end)
+		return;
+	if (mdta) {
+		const auto fields = metadataKeys(r, keys, res);
+		if (!fields.empty())
+			ilst(r, list, res, &fields);
+	} else {
+		ilst(r, list, res);
+	}
 }
 
 void udta(Reader &r, const Box &u, Result &res)
