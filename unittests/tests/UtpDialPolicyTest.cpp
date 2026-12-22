@@ -168,6 +168,8 @@ TEST(UtpDialPolicy, ADialTakesOnlyTheTransportsThePeerNamed)
 	ASSERT_TRUE(PeerNamesTransport(NatRendezvous::kNatTQuic, NatRendezvous::kNatTQuic));
 	ASSERT_FALSE(PeerNamesTransport(NatRendezvous::kNatTQuic, NatRendezvous::kNatTUtp));
 	ASSERT_FALSE(PeerNamesTransport(std::uint8_t(0), NatRendezvous::kNatTQuic));
+	ASSERT_TRUE(PeerNamesTransport(NatRendezvous::kNatTTransports, NatRendezvous::kNatTUtp));
+	ASSERT_TRUE(PeerNamesTransport(NatRendezvous::kNatTTransports, NatRendezvous::kNatTQuic));
 
 	// A peer that names uTP alone, as a slice that runs uTP over IPv6 may: QUIC is out even when
 	// it is the preference, and with uTP out too nothing is left.
