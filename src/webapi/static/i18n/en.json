@@ -1060,6 +1060,7 @@
   "prefs_action_ipfilter_update": "Download the IP filter from this URL now and replace the current one",
   "prefs_action_ipfilter_update_toast": "Updating IP filter…",
   "prefs_field_security_secure_identification_enabled": "Use Secure User Identification",
+  "prefs_field_security_kad_node_protection_enabled": "Protect Kad from nodes that keep changing their ID",
   "prefs_field_security_shared_files_visibility": "Who can see my shared files",
   "prefs_field_security_protocol_obfuscation_enabled": "Support Protocol Obfuscation",
   "prefs_field_security_obfuscation_requested": "Use obfuscation for outgoing connections",

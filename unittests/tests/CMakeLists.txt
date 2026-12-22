@@ -1792,8 +1792,7 @@ target_link_libraries (KadSearchMatchTest
 # The adaptive Kad response-time ceiling. CFastKad takes "now" as a parameter
 # rather than reading a clock, which is what lets the cold start, a known series
 # of samples, the eviction rule and the window bound all be pinned without
-# waiting. Compiled and run regardless of ENABLE_KAD_NODE_PROTECTION: the class
-# is self-contained, so gating the suite would only cost coverage.
+# waiting.
 add_executable (FastKadTest
 	FastKadTest.cpp
 	${CMAKE_SOURCE_DIR}/src/kademlia/net/FastKad.cpp
@@ -3815,6 +3814,11 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				${CMAKE_CURRENT_SOURCE_DIR}/KadReceiverKeyLogIntegrationTest.py $<TARGET_FILE:amuled>
 		)
 		set_tests_properties (KadReceiverKeyLogIntegrationTest PROPERTIES LABELS "integration")
+		add_test (NAME KadNodeProtectionIntegrationTest
+			COMMAND ${Python3_EXECUTABLE}
+				${CMAKE_CURRENT_SOURCE_DIR}/KadNodeProtectionIntegrationTest.py $<TARGET_FILE:amuled>
+		)
+		set_tests_properties (KadNodeProtectionIntegrationTest PROPERTIES LABELS "integration")
 		add_test (NAME KadPacketValidationIntegrationTest
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/KadPacketValidationIntegrationTest.py $<TARGET_FILE:amuled>
@@ -4886,6 +4890,7 @@ foreach (ec_wire_test IN ITEMS
 	KadIndexLifecycleECTest
 	KadLanModeIntegrationTest
 	KadLookupECTest
+	KadNodeProtectionIntegrationTest
 	KadPacketValidationIntegrationTest
 	KadPopulatedDistributionECTest
 	KadPopulatedLookupECTest

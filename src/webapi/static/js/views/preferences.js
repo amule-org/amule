@@ -259,6 +259,7 @@ const TABS = [
   { id: "security", labelKey: "prefs_security", cat: "security", groups: [
     { legendKey: "prefs_group_privacy", fields: [
       { key: "secure_identification_enabled", type: "bool" },
+      { key: "kad_node_protection_enabled", type: "bool" },
       { key: "shared_files_visibility", type: "select", int: true, options: SEE_SHARES },
     ] },
     { legendKey: "prefs_group_obfuscation", fields: [

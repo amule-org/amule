@@ -55,9 +55,7 @@ there client on the eMule forum..
 #include "../kademlia/SearchManager.h"
 #include "../kademlia/UDPFirewallTester.h"
 #include "../net/KademliaUDPListener.h"
-#ifdef ENABLE_KAD_NODE_PROTECTION
 #include "../net/SafeKad.h"
-#endif
 #include "../utils/KadUDPKey.h"
 #include "../../amule.h"
 #include "../../CFile.h"
@@ -468,6 +466,17 @@ bool CRoutingZone::Add(const CUInt128 &id,
 	return false;
 }
 
+namespace
+{
+// CSafeKad links against nothing, so its callers log for it.
+void LogKadBan(uint32_t ip)
+{
+	AddDebugLogLineN(logKadNodeTracking,
+		CFormat("Kad: banned %s after a second rejected identity change; %u address(es) now banned") %
+			KadIPToString(ip) % (unsigned)safeKad.GetBannedAddressCount());
+}
+} // namespace
+
 // Returns true if a contact was added or updated, false if the routing table was not touched.
 bool CRoutingZone::AddUnfiltered(const CUInt128 &id,
 	uint32_t ip,
@@ -481,18 +490,15 @@ bool CRoutingZone::AddUnfiltered(const CUInt128 &id,
 	bool selfReported)
 {
 	if (id != me) {
-#ifdef ENABLE_KAD_NODE_PROTECTION
 		// Kad identity protections. This is the routing table's front door, so it is where
 		// an address that rotates Kad IDs faster than once an hour, or one banned for
 		// having done so, has to be turned away.
 		//
 		// No upstream counterpart: eMuleAI and emule-qt each call IsBadNode() in exactly
 		// one place, the search answer, and neither gates routing table admission with it.
-		// That is why the switch must not default to ON without evidence: the table
-		// deciding who may enter is what Kad health rests on, and a heuristic even slightly
-		// too eager fails quietly, as a node that gradually stops finding peers. Measure
-		// routing table size and contact churn against a control node before changing the
-		// default.
+		// A rule here that is even slightly too eager fails quietly, as a node that
+		// gradually stops finding peers: compare the routing table size against a control
+		// node before making it stricter.
 		//
 		// onlyOneNodePerIP is deliberately off: CRoutingBin already caps the table at
 		// MAX_CONTACTS_IP Kad ID per address plus MAX_CONTACTS_SUBNET per /24, and
@@ -503,14 +509,20 @@ bool CRoutingZone::AddUnfiltered(const CUInt128 &id,
 		// also assumed while bootstrapping and read back from nodes.dat, where nobody proved it.
 		const bool ownClaim = fromHello || selfReported;
 		const time_t now = time(nullptr);
-		if (ownClaim ? safeKad.IsBadNode(ip, port, id, version, ipVerified, false, now)
-			     : safeKad.ContradictsProvedIdentity(ip, port, id, now)) {
+		bool newlyBanned = false;
+		const bool refused =
+			ownClaim ? safeKad.IsBadNode(
+					   ip, port, id, version, ipVerified, false, now, &newlyBanned)
+				 : safeKad.ContradictsProvedIdentity(ip, port, id, now);
+		if (newlyBanned) {
+			LogKadBan(ip);
+		}
+		if (refused) {
 			AddDebugLogLineN(logKadRouting,
 				"Ignored kad contact (IP=" + KadIPPortToString(ip, port) +
 					") - rejected by the Kad identity protections");
 			return false;
 		}
-#endif
 
 		CContact *contact = new CContact(id, ip, port, tport, version, key, ipVerified);
 		if (fromHello) {
@@ -921,7 +933,6 @@ void CRoutingZone::OnSmallTimer()
 	m_bin->GetEntries(&entries);
 	for (ContactList::iterator it = entries.begin(); it != entries.end(); ++it) {
 		c = *it;
-#ifdef ENABLE_KAD_NODE_PROTECTION
 		// A banned address is swept out of the table, not merely refused re-entry. Without
 		// this the ban only applies to contacts we have yet to learn, and one already
 		// sitting in the table keeps being asked -- which is the node the ban was about.
@@ -939,7 +950,6 @@ void CRoutingZone::OnSmallTimer()
 			}
 			continue;
 		}
-#endif
 		if (c->GetType() == 4) {
 			if ((c->GetExpireTime() > 0) && (c->GetExpireTime() <= now)) {
 				if (!c->InUse()) {
@@ -1071,23 +1081,14 @@ bool CRoutingZone::VerifyContact(const CUInt128 &id, uint32_t ip)
 		} else {
 			contact->SetIPVerified(true);
 		}
-#ifdef ENABLE_KAD_NODE_PROTECTION
 		// The three-way handshake has just proved that this address stands behind this Kad
 		// ID. Recording it verified is what makes a later unverified claim of a different
 		// ID for the same address rejectable rather than merely rate-limited.
 		bool newlyBanned = false;
 		safeKad.TrackNode(ip, contact->GetUDPPort(), id, true, time(nullptr), &newlyBanned);
 		if (newlyBanned) {
-			// The one event in this subsystem worth a line without debug logging on: a
-			// ban is why a peer stops appearing, and until now it left no trace
-			// anywhere. Logged here rather than in CSafeKad because that class links
-			// against nothing.
-			AddDebugLogLineN(logKadNodeTracking,
-				CFormat("Kad: banned %s after a second rejected identity change; "
-					"%u address(es) now banned") %
-					KadIPToString(ip) % (unsigned)safeKad.GetBannedAddressCount());
+			LogKadBan(ip);
 		}
-#endif
 		return true;
 	}
 }

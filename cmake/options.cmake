@@ -321,28 +321,6 @@ option (ENABLE_NAT_TRAVERSAL "enable NAT traversal between LowID peers (needs EN
 # Standalone / portable / AppImage builds and Windows/macOS want ON.
 option (ENABLE_VERSION_CHECK "compile in the in-app new-version check (startup notification + About 'Check for updates'); OFF for OS-package builds" ON)
 
-# Master switch for the local Kad node-protection heuristics: the adaptive
-# request-timeout estimate (CFastKad) and the Kad identity protections
-# (CSafeKad).
-#
-# Independent of the KadProtocol10 runtime preference, and deliberately not
-# named after a protocol version. Neither class defines a tag, an opcode or a
-# packet field: they consume what the Kad protocol already carries and decide only
-# what we do locally -- whether to admit a contact, whether to believe an
-# answer, how long to wait before treating a request as stalled. A peer cannot
-# observe whether we run them and has nothing to implement in response, so
-# gating them behind a protocol-version switch would imply a wire contract that
-# does not exist.
-#
-# OFF by default, and OFF means inert: every call site is compiled out and the
-# two classes are left out of the build entirely, so a default build is the
-# upstream one. Their unit tests compile the two sources directly and run
-# either way, so nothing is gated out of test coverage.
-#
-# A plain compile definition rather than a config.h entry, so it is visible in
-# the Kad headers that never see config.h.
-option (ENABLE_KAD_NODE_PROTECTION "enable the local Kad node-protection heuristics: adaptive request timeouts and Kad identity protections (no wire-protocol change)" OFF)
-
 # Every experimental switch, named once. A switch belongs here as well as in its
 # own option() above, and that is the only bookkeeping adding one costs: the
 # loop below defines it, and ENABLE_ALL_EXPERIMENTAL turns the whole set on, so
@@ -353,9 +331,9 @@ option (ENABLE_KAD_NODE_PROTECTION "enable the local Kad node-protection heurist
 # Deliberately a list rather than a naming convention or a grep over ENABLE_*:
 # the latter would sweep in ENABLE_UPNP, ENABLE_NLS and the rest, which are
 # ordinary build options rather than unfinished features.
-set (AMULE_EXPERIMENTAL_OPTIONS
-	ENABLE_KAD_NODE_PROTECTION
-)
+#
+# Empty while nothing is experimental.
+set (AMULE_EXPERIMENTAL_OPTIONS)
 
 option (ENABLE_ALL_EXPERIMENTAL "turn on every switch in AMULE_EXPERIMENTAL_OPTIONS at once" OFF)
 
@@ -370,9 +348,8 @@ foreach (experimental_option IN LISTS AMULE_EXPERIMENTAL_OPTIONS)
 	# does not leave the individual switches ON for later ones.
 	if (${experimental_option} OR ENABLE_ALL_EXPERIMENTAL)
 		# The variable is set as well as the definition added, because a
-		# switch may gate more than preprocessor state: ENABLE_KAD_NODE_PROTECTION
-		# also selects source files in cmake/source-vars.cmake, and an if()
-		# there has to see it. Directory scope, so it reaches the
+		# switch may also select source files in cmake/source-vars.cmake, and an
+		# if() there has to see it. Directory scope, so it reaches the
 		# subdirectories included after this and still never touches the cache.
 		set (${experimental_option} ON)
 		add_compile_definitions (${experimental_option})

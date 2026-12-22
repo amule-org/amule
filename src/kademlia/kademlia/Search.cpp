@@ -53,10 +53,8 @@ there client on the eMule forum..
 #include "Defines.h"
 #include "AICHHashList.h"
 #include "UDPFirewallTester.h"
-#ifdef ENABLE_KAD_NODE_PROTECTION
 #include "../net/FastKad.h"
 #include "../net/SafeKad.h"
-#endif
 #include "../routing/RoutingZone.h"
 #include "../routing/Contact.h"
 #include "../net/KademliaUDPListener.h"
@@ -83,9 +81,7 @@ there client on the eMule forum..
 #include "../../IPFilter.h"         // Needed for CIPFilter
 #include "../../KadPublishSeeds.h"  // Needed for KadPublishSeeds
 #include "../../NetworkFunctions.h" // Needed for IsGoodIPPort
-#ifdef ENABLE_KAD_NODE_PROTECTION
-#include "../../GetTickCount.h" // Needed for GetTickCount64
-#endif
+#include "../../GetTickCount.h"     // Needed for GetTickCount64
 #include "../../GuiEvents.h"
 #include "../../KadBuddyIdLayout.h"
 #include "../../KadServedBuddyPolicy.h"
@@ -172,10 +168,7 @@ CSearch::CSearch()
 	m_stopping = false;
 	m_totalLoad = 0;
 	m_totalLoadResponses = 0;
-	m_lastResponse = m_created;
-#ifdef ENABLE_KAD_NODE_PROTECTION
 	m_lastResponseTick = ::GetTickCount64();
-#endif
 	m_nodeSpecialSearchRequester = NULL;
 	m_closestDistantFound = 0;
 }
@@ -442,7 +435,6 @@ void CSearch::PrepareToStop() noexcept
 
 void CSearch::JumpStart()
 {
-#ifdef ENABLE_KAD_NODE_PROTECTION
 	// How long to wait on an outstanding request before treating the search as stalled. Derived
 	// from the response times actually observed (CFastKad) rather than fixed at 3 seconds: on a
 	// fast link the old constant wasted seconds on nodes that were never going to answer, and
@@ -480,14 +472,6 @@ void CSearch::JumpStart()
 	if (m_lastResponseTick + maxPending > nowTick) {
 		return;
 	}
-#else
-	// Gate off: the fixed 3-second ceiling at its usual second granularity, so the moment a
-	// jumpstart goes out is unchanged. m_lastResponse is cast to time_t before the addition,
-	// which in uint32_t would wrap near the 2106 boundary and silently reorder the comparison.
-	if ((time_t)m_lastResponse + SEC(3) > time(NULL)) {
-		return;
-	}
-#endif
 
 	if (m_possible.empty()) {
 		PrepareToStop();
@@ -540,10 +524,7 @@ void CSearch::JumpStart()
 			// count as responses, so without this the next tick would ask it.
 			if (m_seeded && m_storePackets > storesBefore &&
 				AnsweringNodes(m_storePackets, m_fileIDs.size()) > StoreTotal()) {
-				m_lastResponse = time(nullptr);
-#ifdef ENABLE_KAD_NODE_PROTECTION
 				m_lastResponseTick = ::GetTickCount64();
-#endif
 				break;
 			}
 			m_tried[m_possible.begin()->first] = c;
@@ -564,10 +545,7 @@ void CSearch::ProcessResponse(
 		m_delete.push_back(*response);
 	}
 
-	m_lastResponse = time(NULL);
-#ifdef ENABLE_KAD_NODE_PROTECTION
 	m_lastResponseTick = ::GetTickCount64();
-#endif
 
 	CUInt128 fromDistance(0u);
 	CContact *fromContact = NULL;
@@ -580,7 +558,6 @@ void CSearch::ProcessResponse(
 		}
 	}
 
-#ifdef ENABLE_KAD_NODE_PROTECTION
 	if (fromContact != nullptr) {
 		// The answer closes out its pending record: leaving satisfied entries in the map
 		// would only make the timeout sweep in JumpStart walk dead weight.
@@ -605,7 +582,6 @@ void CSearch::ProcessResponse(
 			return;
 		}
 	}
-#endif
 
 	// Make sure the node is not sending more results than we requested, which is not only a protocol
 	// violation but most likely a malicious answer.  When fromContact is in m_requestedMoreNodes we asked
@@ -2075,7 +2051,6 @@ void CSearch::SendFindValue(CContact *contact, bool reaskMore)
 				break;
 			}
 #endif
-#ifdef ENABLE_KAD_NODE_PROTECTION
 			// Start the clock on this request. The answer's round-trip time feeds the
 			// shared response-time estimator, and JumpStart uses the same record to
 			// notice a request that has gone past the estimated ceiling.
@@ -2083,7 +2058,6 @@ void CSearch::SendFindValue(CContact *contact, bool reaskMore)
 				::GetTickCount64(), contact->GetIPAddress(), contact->GetUDPPort()
 			};
 			m_pendingRequests[contact->GetClientID()] = pending;
-#endif
 		} else {
 			wxFAIL;
 		}

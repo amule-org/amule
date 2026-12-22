@@ -44,11 +44,9 @@ there client on the eMule forum..
 #include "Indexed.h"
 #include "UDPFirewallTester.h"
 #include "UDPVerificationExpiry.h"
-#ifdef ENABLE_KAD_NODE_PROTECTION
 #include "../net/FastKad.h"
 #include "../net/SafeKad.h"
 #include "../../Statistics.h" // Needed for theStats::SetKadBannedAddresses
-#endif
 #include "../routing/RoutingZone.h"
 #include "../utils/KadUDPKey.h"
 #include "../utils/KadClientSearcher.h"
@@ -195,13 +193,11 @@ void CKademlia::Stop()
 
 	m_events.clear();
 
-#ifdef ENABLE_KAD_NODE_PROTECTION
 	// The protection tables and the response-time window are keyed on addresses from a Kad
 	// session that has just ended; carrying them into the next one would judge fresh contacts
 	// on stale evidence, and Kad restarts on every reconnect.
 	safeKad.Clear();
 	fastKad.Clear();
-#endif
 }
 
 void CKademlia::Process()
@@ -210,6 +206,8 @@ void CKademlia::Process()
 	if (instance == NULL || !m_running) {
 		return;
 	}
+
+	safeKad.SetEnabled(thePrefs::GetKadNodeProtection());
 
 	instance->m_indexed->ProcessIndexLoad();
 
@@ -302,12 +300,10 @@ void CKademlia::Process()
 		m_nextSearchJumpStart = SEARCH_JUMPSTART + now;
 	}
 
-#ifdef ENABLE_KAD_NODE_PROTECTION
 	// Published as a gauge rather than counted at the ban: these bans lapse inside an aged map,
 	// and entries are also evicted when it is full, so there is no event to hang a decrement
 	// on.
 	theStats::SetKadBannedAddresses((uint32)safeKad.GetBannedAddressCount());
-#endif
 
 	if (m_consolidate <= now) {
 		uint32_t mergedCount = instance->m_routingZone->Consolidate();

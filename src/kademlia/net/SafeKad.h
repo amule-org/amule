@@ -141,8 +141,9 @@ private:
 // problematic list cover those two gaps.
 //
 // The escalation ladder mirrors CPacketTracking's drop-then-ban shape: a first identity rotation
-// marks the address problematic, which arms the ban for 300 s; a rotation while still problematic
-// bans it (4 h). The ban is Kad-routing-local, separate from CClientList's eD2k-wide ban.
+// marks the address problematic, which arms the ban for 300 s; a rotation to yet another ID while
+// still problematic bans it (4 h). The ban is Kad-routing-local, separate from CClientList's
+// eD2k-wide ban.
 //
 // Every table is bounded and evicts by last-reference age, so sustained inbound traffic costs a
 // fixed amount of memory. All entry points take `now`, so the whole ladder is testable without
@@ -151,14 +152,14 @@ private:
 // Deliberate divergences from eMuleAI, listed so they read as decisions rather than transcription
 // slips (emule-qt agrees with eMuleAI on the first seven; the eighth is not checked against it):
 //
-//  - eMuleAI bans on the FIRST verified sub-hour identity change; this needs two inside 300 s. Bans
+//  - eMuleAI bans on the FIRST verified sub-hour identity change; this needs two inside 300 s, to
+//    two different IDs: a node that changed its ID once may well say hello again. Bans
 //    are per address while tracking is per (address, port), so under CGNAT a carrier reusing one
 //    external port for different subscribers legitimately shows different Kad IDs, and eMuleAI's
 //    rule would take out every aMule user behind that address for four hours. Kad's proofs cover
 //    the IP, not the port, so a neighbour behind that address can still make a verified claim for
 //    another user's port; two inside 300 s ban the shared address, as they always could.
-//  - eMuleAI gates banning on a user preference. The compile switch stands in for it while this is
-//    experimental; a runtime equivalent is a precondition for ever defaulting the switch ON.
+//  - eMuleAI's user preference gates banning alone; SetEnabled() turns every check off.
 //  - TrackNode() returns whether it accepted, and IsBadNode() refuses on a rejected rotation.
 //    Upstream's TrackNode() is void and IsBadNode() answers IsBanned() alone, so it ACCEPTS the
 //    first rejected rotation. Refusing at once is what makes a rotation cost the sender its
@@ -214,12 +215,15 @@ public:
 
 	CSafeKad();
 
+	// Off accepts every node and forgets what was recorded, bans included.
+	void SetEnabled(bool enabled);
+
 	// Records the identity `id` the node at this address claims for itself. A verified claim
 	// replaces an unverified record at once, and an unverified claim never replaces a verified
 	// record, at any age. Otherwise a changed ID inside MIN_ID_CHANGE_INTERVAL
 	// is refused and leaves the tracked ID untouched; between two verified identities it also marks
-	// the address problematic, and bans it if it was problematic already. Returns false if the
-	// change was refused.
+	// the address problematic, and bans it if it was problematic already. Repeating the same change
+	// counts once. Returns false if the change was refused.
 	//
 	// `newlyBanned`, when given, reports whether the rejection escalated as far as a ban that
 	// was not already in force. This class deliberately links against nothing, so it cannot log
@@ -251,13 +255,15 @@ public:
 	// `onlyOneNodePerIP` rejects a second port on an address that already has a tracked node --
 	// a real client uses one Kad port. It is gated on `kadVersion` by the caller's choice
 	// because the pre-0x08 handshake could not prove which port a node really listens on.
+	// `newlyBanned` is TrackNode()'s.
 	bool IsBadNode(uint32_t ip,
 		uint16_t port,
 		const CUInt128 &id,
 		uint8_t kadVersion,
 		bool idVerified,
 		bool onlyOneNodePerIP,
-		time_t now);
+		time_t now,
+		bool *newlyBanned = nullptr);
 
 	// For a mention: a Kad response, a bootstrap list, nodes.dat, or a contact we already hold.
 	// True when the address is banned or a verified record there holds another ID. Never records:
@@ -282,6 +288,8 @@ private:
 	struct sTracked
 	{
 		CUInt128 m_lastID;
+		// The last rotation that escalated; m_lastID while there is none.
+		CUInt128 m_escalatedID;
 		time_t m_lastIDChange;
 		time_t m_lastReferenced;
 		bool m_idVerified;
@@ -311,6 +319,7 @@ private:
 	CKadAgedMap<SKadNodeAddress, sProblematic> m_problematicNodes;
 	CKadAgedMap<uint32_t, sBanned> m_bannedAddresses;
 	time_t m_lastCleanup;
+	bool m_enabled;
 };
 
 // The single instance shared by the Kad packet, search and routing paths, like

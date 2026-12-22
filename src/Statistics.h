@@ -461,9 +461,7 @@ public:
 	 * routing table.
 	 */
 
-#ifdef ENABLE_KAD_NODE_PROTECTION
 	static void SetKadBannedAddresses(uint32 value) { s_kadBanned->SetValue(value); }
-#endif
 
 	// Payload exchanged with a peer whose session is LowID to LowID (we and the peer both LowID),
 	// came about by NAT traversal (either side may be HighID), or runs over IPv6. Each figure
@@ -723,9 +721,7 @@ private:
 		*s_kadReceiverKeyValid[static_cast<std::size_t>(EKadReceiverKeyHandler::Count)];
 	static CStatTreeItemNativeCounter
 		*s_kadReceiverKeyMissing[static_cast<std::size_t>(EKadReceiverKeyHandler::Count)];
-#ifdef ENABLE_KAD_NODE_PROTECTION
 	static CStatTreeItemNativeCounter *s_kadBanned;
-#endif
 
 	// Kad buddies, in the order of the row table in Statistics.cpp
 	static std::vector<CStatTreeItemSimple *> s_kadBuddyRows;
