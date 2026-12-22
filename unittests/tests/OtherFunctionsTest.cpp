@@ -216,6 +216,24 @@ TEST(MediaCodec, PassesThroughWhatItDoesNotKnow)
 	ASSERT_EQUALS(wxT(""), FormatMediaCodec(wxT("")));
 }
 
+DECLARE_SIMPLE(FileTypeClassification)
+
+TEST(FileTypeClassification, WindowsShortcutsArePrograms)
+{
+	for (const char *name : { "shortcut.lnk",
+		     "movie.mp4.lnk",
+		     "movie.mp4.LNK",
+		     "program.pif",
+		     "movie.mp4.pif",
+		     "movie.mp4.PIF" }) {
+		const CPath path(wxString::FromUTF8(name));
+		ASSERT_EQUALS(ED2KFT_PROGRAM, GetED2KFileTypeID(path));
+		ASSERT_EQUALS(ftProgram, GetFiletype(path));
+	}
+	ASSERT_EQUALS(ftVideo, GetFiletype(CPath("movie.mp4")));
+	ASSERT_EQUALS(ftAny, GetFiletype(CPath("movie.unknownext")));
+}
+
 DECLARE_SIMPLE(UploadCompression)
 
 static bool Compressible(const char *name)
