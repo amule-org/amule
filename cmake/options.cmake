@@ -277,7 +277,7 @@ if (NEED_LIB_MULEAPPCOMMON)
 	option (ENABLE_UPNP "enable UPnP support in aMule" ON)
 endif()
 
-# IPv4 uTP in amule/amuled only: datagram framing, inbound streams and outbound
+# uTP over IPv4 and IPv6 in amule/amuled only: datagram framing, inbound streams and outbound
 # dials, and one of the two transports NAT traversal connects over.
 option (ENABLE_UTP "enable uTP: datagram framing, inbound streams and outbound dialing" ON)
 
