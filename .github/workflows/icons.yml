@@ -111,6 +111,10 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/amule-artwork-browser/node_modules
         run: node unittests/browser-tests/search-quality-filters.cjs
+      - name: Check WebUI canceled-result filter
+        env:
+          NODE_PATH: ${{ runner.temp }}/amule-artwork-browser/node_modules
+        run: node unittests/browser-tests/search-canceled-filter.cjs
       - name: Check WebUI file rating summaries
         env:
           NODE_PATH: ${{ runner.temp }}/amule-artwork-browser/node_modules
