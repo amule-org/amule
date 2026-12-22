@@ -126,15 +126,18 @@ class FakeNode(threading.Thread):
         self.send(peer, KADEMLIA2_SEARCH_RES,
                   NODE_ID + target + struct.pack('<H', len(records)) + entries)
 
+    def receive(self):
+        packet, peer = self.sock.recvfrom(65535)
+        return unpack_kad_packet(packet), peer
+
     def run(self):
         while self.running:
             try:
-                packet, peer = self.sock.recvfrom(65535)
+                packet, peer = self.receive()
             except socket.timeout:
                 continue
             except OSError:
                 return
-            packet = unpack_kad_packet(packet)
             if packet[:1] == b'\xe4':
                 if not self.greeted:
                     # Otherwise the daemon checks us a minute after Kad starts, and a lookup that

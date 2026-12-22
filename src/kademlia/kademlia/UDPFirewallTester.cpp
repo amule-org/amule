@@ -286,15 +286,15 @@ void CUDPFirewallTester::ReCheckFirewallUDP(bool setUnverified)
 	m_timedOut = false;
 	m_firewalledLastStateUDP = m_firewalledUDP;
 	m_isFWVerifiedUDP = (m_isFWVerifiedUDP && !setUnverified);
-	CSearchManager::FindNodeFWCheckUDP(); // start a lookup for a random node to find suitable IPs
-	m_nodeSearchStarted = true;
+	// Look up a random node, to find suitable IPs. With no contact to ask yet, Connected() does it.
+	m_nodeSearchStarted = CSearchManager::FindNodeFWCheckUDP();
 	CKademlia::GetPrefs()->FindExternKadPort(true);
 }
 
 void CUDPFirewallTester::Connected()
 {
-	if (!m_nodeSearchStarted && IsFWCheckUDPRunning()) {
-		CSearchManager::FindNodeFWCheckUDP(); // start a lookup for a random node to find suitable IPs
+	// A Kad packet arrived. The first ones can come before we have a contact to ask.
+	if (!m_nodeSearchStarted && IsFWCheckUDPRunning() && CSearchManager::FindNodeFWCheckUDP()) {
 		m_nodeSearchStarted = true;
 		m_testStart = ::GetTickCount64();
 		m_verificationExpiry.Start(m_testStart);

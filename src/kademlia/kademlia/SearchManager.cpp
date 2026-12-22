@@ -48,6 +48,7 @@ there client on the eMule forum..
 #include "Indexed.h"
 #include "Defines.h"
 #include "../routing/Contact.h"
+#include "../routing/RoutingZone.h" // Needed for CRoutingZone
 #include "../../MemFile.h"
 #include "../../Logger.h"
 #include "../../RandomFunctions.h"  // Needed for GetRandomUInt128()
@@ -620,6 +621,13 @@ bool CSearchManager::FindNodeFWCheckUDP()
 {
 	CancelNodeFWCheckUDPSearch();
 	CUInt128 id(GetRandomUint128());
+	// The same choice as CSearch::Go(): without a verified contact, the search would end at once.
+	ContactMap toAsk;
+	CKademlia::GetRoutingZone()->GetClosestTo(
+		3, id, CKademlia::GetPrefs()->GetKadID() ^ id, 1, &toAsk, true, false);
+	if (toAsk.empty()) {
+		return false;
+	}
 	AddDebugLogLineN(logKadSearch, "Starting NODEFWCHECKUDP Kad Search");
 	CSearch *search = new CSearch;
 	search->SetSearchTypes(CSearch::NODEFWCHECKUDP);

@@ -4046,6 +4046,32 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			set_tests_properties (TcpDownloadIntegrationTest-${tcp_download}
 				PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
 		endforeach ()
+		set (own_network ${CMAKE_CURRENT_SOURCE_DIR}/own_network.sh)
+		execute_process (COMMAND ${own_network} true
+			RESULT_VARIABLE own_network_result OUTPUT_QUIET ERROR_QUIET)
+		if (NOT own_network_result EQUAL 0)
+			message (STATUS "No unprivileged network namespaces: the NAT-T tests run one at a time, "
+				"and the Kad firewall check tests not at all")
+			set (own_network)
+		endif ()
+		# A daemon checks its own Kad firewall state only among public addresses, which that network has.
+		if (own_network)
+			foreach (kad_check open bootstrap firewalled outside_port)
+				add_test (NAME KadFirewallCheckIntegrationTest-${kad_check}
+					COMMAND ${own_network} ${Python3_EXECUTABLE}
+						${CMAKE_CURRENT_SOURCE_DIR}/KadFirewallCheckIntegrationTest.py
+						$<TARGET_FILE:amuled> ${kad_check}
+				)
+				set_tests_properties (KadFirewallCheckIntegrationTest-${kad_check}
+					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
+			endforeach ()
+		endif ()
+		add_test (NAME KadFirewallCheckerIntegrationTest
+			COMMAND ${Python3_EXECUTABLE}
+				${CMAKE_CURRENT_SOURCE_DIR}/KadFirewallCheckerIntegrationTest.py $<TARGET_FILE:amuled>
+		)
+		set_tests_properties (KadFirewallCheckerIntegrationTest
+			PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
 		if (ENABLE_NAT_TRAVERSAL)
 			add_test (NAME LowIdHolePunchFailIntegrationTest
 				COMMAND ${Python3_EXECUTABLE}
@@ -4056,13 +4082,6 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			# from that address, and every punch sweeps nearby ports, so two of them must not share
 			# it: each gets a network of its own, else they run one at a time on this host's private
 			# IPv4, and skip without one.
-			set (own_network ${CMAKE_CURRENT_SOURCE_DIR}/own_network.sh)
-			execute_process (COMMAND ${own_network} true
-				RESULT_VARIABLE own_network_result OUTPUT_QUIET ERROR_QUIET)
-			if (NOT own_network_result EQUAL 0)
-				message (STATUS "No unprivileged network namespaces: the NAT-T tests run one at a time")
-				set (own_network)
-			endif ()
 			function (add_server_punch_test name script)
 				add_test (NAME ${name}
 					COMMAND ${own_network} ${Python3_EXECUTABLE}
@@ -4953,6 +4972,7 @@ foreach (long_test IN ITEMS
 	UploadDrainTimeoutIntegrationTest:72
 	ServerCallbackFailIntegrationTest:70
 	UploadRead-diagnostics:61
+	KadFirewallCheckIntegrationTest-open:65
 	GlobalSourceRequestIntegrationTest:61
 	ServerIPv6CallbackIntegrationTest:61
 	ServerListFallbackIntegrationTest:45
