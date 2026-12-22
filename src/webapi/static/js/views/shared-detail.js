@@ -114,8 +114,7 @@ export function SharedDetail({ hash, isGuest, mediaBlock }) {
                         defaultSort="uploaded" partsTotal=${s.total_part_count} />
       ` : tab === "comments" ? html`
         <div class="detail-comments">
-          <${CommentEditor} key=${s.hash} hash=${s.hash} kind="shared" comment=${s.my_comment} rating=${s.my_rating}
-                            ratingDisabled=${s.rating_allowed === undefined ? !!s.incomplete : !s.rating_allowed} />
+          <${CommentEditor} key=${s.hash} hash=${s.hash} kind="shared" comment=${s.my_comment} rating=${s.my_rating} />
         </div>
       ` : tab === "filename" ? html`
         <div class="detail-comments">
