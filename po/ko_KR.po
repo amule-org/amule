@@ -4994,6 +4994,14 @@ msgid "Hide Known Files"
 msgstr "알려진 파일을 숨김"
 
 #: src/muuli_wdr.cpp
+msgid "Hide files reported as fake"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+msgid "Uses existing community ratings and Kad votes; this is not malware detection."
+msgstr ""
+
+#: src/muuli_wdr.cpp
 msgid "Reset Filters"
 msgstr "필터 초기화"
 
