@@ -264,23 +264,20 @@ export function ratingLabel(r) {
 // Wrapped in .admin-only so guests never see it (matches the app-wide gate).
 // `disabled` greys the whole form out with an explanatory `disabledHint` — used
 // by Downloads for a file that isn't shared yet (0 complete parts), which the
-// daemon would reject with 409 not_shared. ratingDisabled permits an unrated
-// comment while preventing a score until the file is eligible.
-export function CommentEditor({ hash, kind, comment, rating, onSaved, disabled = false, disabledHint, ratingDisabled = false }) {
+// daemon would reject with 409 not_shared.
+export function CommentEditor({ hash, kind, comment, rating, onSaved, disabled = false, disabledHint }) {
   const [text, setText] = useState(comment || "");
   const [rate, setRate] = useState(Number(rating) || 0);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (ratingDisabled) setRate(0); }, [ratingDisabled]);
 
   const save = async () => {
     setBusy(true);
     try {
-      await api.patch(kind + "/" + hash, { my_comment: text, my_rating: ratingDisabled ? 0 : Number(rate) });
+      await api.patch(kind + "/" + hash, { my_comment: text, my_rating: Number(rate) });
       toast(t("comments_saved"), "success");
       if (onSaved) onSaved();
     } catch (e) {
-      toast(e.code === "not_shared" ? t("comments_not_shared") :
-        e.code === "rating_requires_complete" ? t("comments_rating_requires_complete") : terr(e), "error");
+      toast(e.code === "not_shared" ? t("comments_not_shared") : terr(e), "error");
     } finally {
       setBusy(false);
     }
@@ -293,14 +290,13 @@ export function CommentEditor({ hash, kind, comment, rating, onSaved, disabled =
                 placeholder=${t("comments_placeholder")} disabled=${disabled}
                 value=${text} onInput=${(e) => setText(e.target.value)}></textarea>
       <div class="comment-editor-row">
-        <select class="input input-sm" name="rating" value=${ratingDisabled ? 0 : rate} disabled=${disabled || ratingDisabled}
+        <select class="input input-sm" name="rating" value=${rate} disabled=${disabled}
                 onChange=${(e) => setRate(e.target.value)}>
           ${RATING_OPTIONS.map((r) => html`<option value=${r}>${ratingLabel(r)}</option>`)}
         </select>
         <button class="btn btn-primary btn-sm" type="submit" disabled=${busy || disabled}>${t("comments_save")}</button>
       </div>
       ${disabled && disabledHint ? html`<p class="comment-editor-hint">${disabledHint}</p>` : null}
-      ${!disabled && ratingDisabled ? html`<p class="comment-editor-hint">${t("comments_rating_requires_complete")}</p>` : null}
     </form>`;
 }
 
