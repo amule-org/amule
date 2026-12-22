@@ -128,13 +128,11 @@ public:
 
 	/// Sets the filter deciding which results are shown: @a regExp against the filename (an
 	/// invalid one shows everything), @a invert to reverse the test, @a filterKnown to drop
-	/// files that are queued or already known.
-	void SetFilter(const wxString &regExp, bool invert, bool filterKnown);
+	/// files that are queued or already known, and @a hideFake to hide reports of fake files.
+	void SetFilter(const wxString &regExp, bool invert, bool filterKnown, bool hideFake);
 
 	/// Toggles filtering on and off.
 	void EnableFiltering(bool enabled);
-	void SetHidePoorRatings(bool hide);
-	bool GetHidePoorRatings() const { return m_hidePoorRatings; }
 
 	/// Number of items hidden by the filter.
 	size_t GetHiddenItemCount() const;
@@ -153,10 +151,9 @@ public:
 
 	static wxString DetermineStatusPrintable(CSearchFile *toshow);
 
-	/// Filename/known-status filtering is per row; the rating filter is per file
-	/// group. The model checks the latter once before enumerating a group's aliases.
+	/// True if @a file passes the per-row filename/known-status filter and its result group
+	/// passes the rating filter.
 	bool PassesFilter(const CSearchFile *file) const;
-	bool PassesRatingFilter(const CSearchFile *file) const;
 
 	/**
 	 * Whether a filter is in force, i.e. whether a row's visibility is a live function of its
@@ -167,7 +164,7 @@ public:
 	 * an update can make a row appear or disappear (m_filterKnown drops a result the moment its
 	 * download status stops being NEW), which only a full re-evaluation of the tree catches.
 	 */
-	bool HasActiveFilter() const { return m_hidePoorRatings || (m_filterEnabled && m_filter.IsValid()); }
+	bool HasActiveFilter() const { return m_filterEnabled && m_filter.IsValid(); }
 
 	/// True if @a file belongs in the tree: it passes the filter itself, or for a parent at
 	/// least one child does, in which case the parent is shown as a container whether or not it
@@ -206,7 +203,7 @@ protected:
 	/// True if the filename passes the filter and the row should be shown. @see PassesFilter(),
 	/// the public wrapper the model uses.
 	bool IsFiltered(const CSearchFile *file) const;
-	void RebuildPreservingView();
+	bool PassesRatingFilter(const CSearchFile *file) const;
 
 	/**
 	 * Syncs @a dst's sort column, sort direction and column widths from @a src, resorting @a
@@ -253,12 +250,12 @@ protected:
 	wxString m_filterText;
 	//! Controls if shared/queued results should be shown.
 	bool m_filterKnown;
+	//! Whether to hide results reported as fake while filtering is enabled.
+	bool m_filterReportedFake{ false };
 	//! Controls if the result of filter-hits should be inverted.
 	bool m_invert;
 	//! Specifies if filtering should be used.
 	bool m_filterEnabled;
-	// Local to this search; not inherited by a new query or sent to the daemon.
-	bool m_hidePoorRatings{ false };
 
 	/**
 	 * Results the user queued from this list, exempt from "Hide Known Files" until the filter

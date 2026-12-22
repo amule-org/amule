@@ -29,7 +29,6 @@
 
 #include <algorithm>     // Needed for std::find, std::min, std::sort
 #include <unordered_map> // Needed for std::unordered_map (ECID lookup)
-#include <unordered_set> // Needed for live rows after rebuilding the view
 #include <vector>        // Needed for std::vector
 #include <wx/bmpcbox.h>
 
@@ -245,12 +244,13 @@ CSearchListCtrl::~CSearchListCtrl()
 
 bool CSearchListCtrl::PassesFilter(const CSearchFile *file) const
 {
-	return IsFiltered(file);
+	return PassesRatingFilter(file) && IsFiltered(file);
 }
 
 bool CSearchListCtrl::PassesRatingFilter(const CSearchFile *file) const
 {
-	return !m_hidePoorRatings || !SearchRatingFilter::HidesGroup(true, *file);
+	return !HasActiveFilter() || !m_filterReportedFake || IsBrowse() ||
+	       !SearchRatingFilter::HidesGroup(true, *file);
 }
 
 bool CSearchListCtrl::IsFiltered(const CSearchFile *file) const
@@ -310,20 +310,18 @@ void CSearchListCtrl::UpdateResult(CSearchFile *toupdate)
 void CSearchListCtrl::ShowResults(wxUIntPtr ResultsID)
 {
 	GetMainWindow()->UnsetToolTip();
-	if (m_nResultsID != ResultsID) {
-		m_hidePoorRatings = false;
-	}
 	m_nResultsID = ResultsID;
 	// Different result set entirely; nothing kept for the old one applies.
 	m_userQueued.clear();
 	m_model->NotifyFilterChanged(); // full reset: new search-id, entirely different result set
 }
 
-void CSearchListCtrl::SetFilter(const wxString &regExp, bool invert, bool filterKnown)
+void CSearchListCtrl::SetFilter(const wxString &regExp, bool invert, bool filterKnown, bool hideFake)
 {
 	m_filterText = regExp.IsEmpty() ? wxString(".*") : regExp;
 	m_filter.Compile(m_filterText, wxRE_DEFAULT | wxRE_ICASE);
 	m_filterKnown = filterKnown;
+	m_filterReportedFake = hideFake;
 	m_invert = invert;
 	// Re-applying the filter is the point at which the user asked to see the list filtered
 	// afresh, so the rows held over from earlier downloads collapse away here rather than
@@ -340,15 +338,6 @@ void CSearchListCtrl::EnableFiltering(bool enabled)
 	if (enabled != m_filterEnabled) {
 		m_filterEnabled = enabled;
 		m_model->NotifyFilterChanged();
-	}
-}
-
-void CSearchListCtrl::SetHidePoorRatings(bool hide)
-{
-	if (hide != m_hidePoorRatings) {
-		m_hidePoorRatings = hide;
-		m_model->MarkDirty();
-		RebuildPreservingView();
 	}
 }
 
@@ -717,58 +706,51 @@ void CSearchListCtrl::OnIdleHook()
 			m_lastRebuildRows = 0;
 		}
 
-		RebuildPreservingView();
-	}
-}
+		// The row the user is looking at, so the rebuild can be put back where they left
+		// it: Cleared() drops the view to the top, which on a running search is every idle.
+		// EnsureVisible() afterwards lands on the same row exactly, because the items here
+		// are CSearchFile pointers and stay nameable across the rebuild (the virtual lists
+		// cannot do this: their items are row numbers).
+		const wxDataViewItem topBefore = GetTopItem();
 
-void CSearchListCtrl::RebuildPreservingView()
-{
-	const wxDataViewItem topBefore = GetTopItem();
-	wxDataViewItemArray selected;
-	GetSelections(selected);
-
-	// Items are stable pointers into the search results, but only restore them if
-	// the rebuilt model still exposes them. Never dereference a remembered ID.
-	wxDataViewItemArray roots, expanded;
-	m_model->GetChildren(wxDataViewItem(), roots);
-	for (const auto &root : roots) {
-		if (IsExpanded(root)) {
-			expanded.Add(root);
-		}
-	}
-
-	m_model->FlushPending();
-
-	wxDataViewItemArray liveRoots;
-	m_model->GetChildren(wxDataViewItem(), liveRoots);
-	std::unordered_set<void *> live;
-	std::unordered_set<void *> previouslyExpanded;
-	for (const auto &root : expanded) {
-		previouslyExpanded.insert(root.GetID());
-	}
-	for (const auto &root : liveRoots) {
-		live.insert(root.GetID());
-		if (previouslyExpanded.count(root.GetID()) && m_model->IsContainer(root)) {
-			Expand(root);
-			wxDataViewItemArray children;
-			m_model->GetChildren(root, children);
-			for (const auto &child : children) {
-				live.insert(child.GetID());
+		wxDataViewItemArray selected;
+		GetSelections(selected);
+		wxDataViewItemArray expanded;
+		{
+			wxDataViewItemArray roots;
+			m_model->GetChildren(wxDataViewItem(), roots);
+			for (size_t i = 0; i < roots.GetCount(); ++i) {
+				if (IsExpanded(roots[i])) {
+					expanded.Add(roots[i]);
+				}
 			}
 		}
-	}
 
-	wxDataViewItemArray restore;
-	for (const auto &item : selected) {
-		if (live.count(item.GetID())) {
-			restore.Add(item);
+		m_model->FlushPending();
+
+		wxDataViewItemArray live;
+		m_model->GetChildren(wxDataViewItem(), live);
+		for (size_t i = 0; i < expanded.GetCount(); ++i) {
+			if (live.Index(expanded[i]) != wxNOT_FOUND) {
+				Expand(expanded[i]);
+			}
 		}
-	}
-	if (!restore.IsEmpty()) {
-		SetSelections(restore);
-	}
-	if (topBefore.IsOk() && live.count(topBefore.GetID())) {
-		EnsureVisible(topBefore);
+		wxDataViewItemArray restore;
+		for (size_t i = 0; i < selected.GetCount(); ++i) {
+			if (live.Index(selected[i]) != wxNOT_FOUND) {
+				restore.Add(selected[i]);
+			}
+		}
+		if (!restore.IsEmpty()) {
+			SetSelections(restore);
+		}
+
+		// After the selection, which does not move the view on any backend, so this has the
+		// last word on where the list sits. Checked against the live tree first, like
+		// everything else restored here.
+		if (topBefore.IsOk() && live.Index(topBefore) != wxNOT_FOUND) {
+			EnsureVisible(topBefore);
+		}
 	}
 }
 

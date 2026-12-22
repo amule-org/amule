@@ -256,18 +256,18 @@ void CAbstractFile::GetShownRatingAndComments(FileRatingList &list) const
 #endif
 }
 
-bool CAbstractFile::HasPoorOrInvalidKadRating() const
+bool CAbstractFile::HasFakeKadRating() const
 {
 #ifdef CLIENT_GUI
 	// The daemon already applies the comment filter to the transmitted list.
 	return std::any_of(m_FileRatingList.begin(), m_FileRatingList.end(), [](const SFileRating &entry) {
-		return SearchRatingFilter::IsPoorOrInvalid(entry.Rating);
+		return SearchRatingFilter::IsFakeRating(entry.Rating);
 	});
 #else
 	for (const Kademlia::CEntry *note : getNotes()) {
 		std::uint64_t rating = 0;
 		if (note->GetIntTagValue(TAG_FILERATING, rating) &&
-			SearchRatingFilter::IsPoorOrInvalid(rating) &&
+			SearchRatingFilter::IsFakeRating(rating) &&
 			!thePrefs::IsCommentFiltered(note->GetStrTagValue(TAG_DESCRIPTION))) {
 			return true;
 		}

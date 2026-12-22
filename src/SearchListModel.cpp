@@ -383,9 +383,6 @@ bool CSearchListModel::IsContainer(const wxDataViewItem &item) const
 	// "has children" here for a group whose variants are all filtered out draws an expander
 	// that opens onto nothing (got3nks, PR #796 review).
 	const CSearchFile *file = ToFile(item);
-	if (!m_owner->PassesRatingFilter(file)) {
-		return false;
-	}
 	const CSearchResultList &kids = file->GetChildren();
 	for (const CSearchFile *kid : kids) {
 		if (m_owner->PassesFilter(kid)) {
@@ -419,9 +416,6 @@ unsigned int CSearchListModel::GetChildren(const wxDataViewItem &item, wxDataVie
 	}
 
 	CSearchFile *parent = ToFile(item);
-	if (!m_owner->PassesRatingFilter(parent)) {
-		return 0;
-	}
 	const CSearchResultList &kids = parent->GetChildren();
 	unsigned int count = 0;
 	for (CSearchFile *kid : kids) {

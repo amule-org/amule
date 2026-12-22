@@ -89,7 +89,6 @@ wxBEGIN_EVENT_TABLE(CSearchDlg, wxPanel)
 
 	EVT_CHECKBOX(IDC_EXTENDEDSEARCHCHECK, CSearchDlg::OnExtendedSearchChange)
 	EVT_CHECKBOX(IDC_FILTERCHECK, CSearchDlg::OnFilterCheckChange)
-	EVT_CHECKBOX(ID_HIDE_POOR_RATINGS, CSearchDlg::OnRatingFilterChanged)
 
 	EVT_MULENOTEBOOK_PAGE_CLOSING(ID_NOTEBOOK, CSearchDlg::OnSearchClosing)
 	EVT_NOTEBOOK_PAGE_CHANGED(ID_NOTEBOOK, CSearchDlg::OnSearchPageChanged)
@@ -112,6 +111,7 @@ wxBEGIN_EVENT_TABLE(CSearchDlg, wxPanel)
 	EVT_TEXT_ENTER(ID_FILTER_TEXT, CSearchDlg::OnFilteringChange)
 	EVT_CHECKBOX(ID_FILTER_INVERT, CSearchDlg::OnFilteringChange)
 	EVT_CHECKBOX(ID_FILTER_KNOWN, CSearchDlg::OnFilteringChange)
+	EVT_CHECKBOX(ID_FILTER_HIDE_FAKE, CSearchDlg::OnFilteringChange)
 	EVT_BUTTON(ID_FILTER_RESET, CSearchDlg::OnFilterReset)
 
 	EVT_IDLE(CSearchDlg::OnIdle)
@@ -1009,29 +1009,6 @@ void CSearchDlg::OnFilterCheckChange(wxCommandEvent &event)
 	}
 }
 
-CSearchListCtrl *CSearchDlg::GetRatingFilterPage() const
-{
-	auto *page = dynamic_cast<CSearchListCtrl *>(m_notebook->GetCurrentPage());
-	return page && page->GetSearchId() && !page->IsBrowse() ? page : nullptr;
-}
-
-void CSearchDlg::RefreshRatingFilter()
-{
-	const CSearchListCtrl *page = GetRatingFilterPage();
-	auto *check = CastChild(ID_HIDE_POOR_RATINGS, wxCheckBox);
-	check->Enable(page != nullptr);
-	check->SetValue(page && page->GetHidePoorRatings());
-}
-
-void CSearchDlg::OnRatingFilterChanged(wxCommandEvent &event)
-{
-	if (auto *page = GetRatingFilterPage()) {
-		page->SetHidePoorRatings(event.IsChecked());
-		UpdateHitCount(page);
-		UpdateDownloadButtonState();
-	}
-}
-
 void CSearchDlg::OnSearchClosing(wxBookCtrlEvent &evt)
 {
 	CSearchListCtrl *ctrl = dynamic_cast<CSearchListCtrl *>(m_notebook->GetPage(evt.GetSelection()));
@@ -1055,7 +1032,6 @@ void CSearchDlg::OnSearchClosing(wxBookCtrlEvent &evt)
 
 	// Do cleanups if this was the last tab
 	if (m_notebook->GetPageCount() == 1) {
-		RefreshRatingFilter();
 		FindWindow(IDC_SDOWNLOAD)->Enable(false);
 		FindWindow(IDC_CLEAR_RESULTS)->Enable(false);
 	}
@@ -1154,7 +1130,6 @@ void CSearchDlg::ReuseTab(CSearchListCtrl &page, const wxString &label, wxUIntPt
 	m_notebook->SetPageText(index, label);
 	m_notebook->SetPageImage(index, SearchModeImage(type));
 	m_notebook->SetSelection(index);
-	RefreshRatingFilter();
 	FindWindow(IDC_SEARCHMORE)->Enable(MoreAllowed((uint32_t)searchID));
 	// No tab holds oldID now, so a Search_Removed for it closes nothing.
 	ReleaseSearch(oldID, true);
@@ -1193,7 +1168,6 @@ void CSearchDlg::OnSearchPageChanged(wxBookCtrlEvent &WXUNUSED(evt))
 {
 	// Whether Download is available follows the newly-visible list's selection.
 	UpdateDownloadButtonState();
-	RefreshRatingFilter();
 	RefreshVisibleTabProgress();
 }
 
@@ -1359,12 +1333,13 @@ void CSearchDlg::OnFilterDebounceTimer(wxTimerEvent &WXUNUSED(evt))
 
 void CSearchDlg::OnFilterReset(wxCommandEvent &WXUNUSED(evt))
 {
-	// Back to the state a fresh session starts in: empty expression, both toggles off (issue
-	// #698). "Reset Fields" covers the search parameters only, so before this there was no way
+	// Back to the state a fresh session starts in: empty expression, all filter options off
+	// (issue #698). "Reset Fields" covers the search parameters only. Before this there was no way
 	// to undo a filter except editing each control by hand.
 	CastChild(ID_FILTER_TEXT, wxTextCtrl)->Clear();
 	CastChild(ID_FILTER_INVERT, wxCheckBox)->SetValue(false);
 	CastChild(ID_FILTER_KNOWN, wxCheckBox)->SetValue(false);
+	CastChild(ID_FILTER_HIDE_FAKE, wxCheckBox)->SetValue(false);
 
 	// SetValue()/Clear() do not emit the change events the filter normally reacts to, so push
 	// the cleared state out explicitly -- otherwise the controls would read as reset while the
@@ -1381,6 +1356,7 @@ void CSearchDlg::ApplyFilter()
 	wxString filter = CastChild(ID_FILTER_TEXT, wxTextCtrl)->GetValue();
 	bool invert = CastChild(ID_FILTER_INVERT, wxCheckBox)->GetValue();
 	bool known = CastChild(ID_FILTER_KNOWN, wxCheckBox)->GetValue();
+	bool hideFake = CastChild(ID_FILTER_HIDE_FAKE, wxCheckBox)->GetValue();
 
 	// Check that the expression compiles before we try to assign it
 	// Otherwise we will get an error-dialog for each result-list.
@@ -1389,7 +1365,7 @@ void CSearchDlg::ApplyFilter()
 		for (int i = 0; i < nPages; i++) {
 			CSearchListCtrl *page = dynamic_cast<CSearchListCtrl *>(m_notebook->GetPage(i));
 
-			page->SetFilter(filter, invert, known);
+			page->SetFilter(filter, invert, known, hideFake);
 
 			UpdateHitCount(page);
 		}
@@ -1426,11 +1402,11 @@ void CSearchDlg::CreateNewTab(const wxString &searchString, wxUIntPtr nSearchID,
 	wxString filter = CastChild(ID_FILTER_TEXT, wxTextCtrl)->GetValue();
 	bool invert = CastChild(ID_FILTER_INVERT, wxCheckBox)->GetValue();
 	bool known = CastChild(ID_FILTER_KNOWN, wxCheckBox)->GetValue();
+	bool hideFake = CastChild(ID_FILTER_HIDE_FAKE, wxCheckBox)->GetValue();
 
-	list->SetFilter(filter, invert, known);
+	list->SetFilter(filter, invert, known, hideFake);
 	list->EnableFiltering(enable);
 	list->ShowResults(nSearchID);
-	RefreshRatingFilter();
 
 	Layout();
 	FindWindow(IDC_CLEAR_RESULTS)->Enable(true);
@@ -1512,7 +1488,6 @@ void CSearchDlg::EnsureBrowseTab(uint32 peerEcid, const wxString &userName, wxUI
 	CreateNewTab(userName, searchID, reveal, BrowseSearch);
 	if (CSearchListCtrl *page = GetSearchList(searchID)) {
 		page->SetBrowseEcid(peerEcid);
-		RefreshRatingFilter();
 		page->SetBrowseName(userName);
 		page->SetBrowseStatus(BROWSE_IN_PROGRESS);
 		UpdateHitCount(page);

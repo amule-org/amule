@@ -4758,10 +4758,10 @@ void CSearchListRem::ProcessItemUpdate(const CEC_SearchFile_Tag *tag, CSearchFil
 
 	// The comments dialog polls this cache; notify the results list only if
 	// the newly available votes could change the rating filter.
-	bool lowVoteChanged = false;
+	bool fakeVoteChanged = false;
 	const CECTag *commenttag = tag->GetTagByName(EC_TAG_PARTFILE_COMMENTS);
 	if (commenttag) {
-		const bool hadLowVote = file->HasPoorOrInvalidKadRating();
+		const bool hadFakeVote = file->HasFakeKadRating();
 		file->ClearFileRatingList();
 		for (CECTag::const_iterator it = commenttag->begin(); it != commenttag->end();) {
 			wxString u = (it++)->GetStringData();
@@ -4770,7 +4770,7 @@ void CSearchListRem::ProcessItemUpdate(const CEC_SearchFile_Tag *tag, CSearchFil
 			wxString c = (it++)->GetStringData();
 			file->AddFileRatingList(u, f, r, c);
 		}
-		lowVoteChanged = hadLowVote != file->HasPoorOrInvalidKadRating();
+		fakeVoteChanged = hadFakeVote != file->HasFakeKadRating();
 	}
 	if (const CECTag *kadSearchTag = tag->GetTagByName(EC_TAG_PARTFILE_KAD_COMMENT_SEARCHING)) {
 		file->SetKadCommentSearchRunning(kadSearchTag->GetInt() != 0);
@@ -4782,7 +4782,7 @@ void CSearchListRem::ProcessItemUpdate(const CEC_SearchFile_Tag *tag, CSearchFil
 	// the monolithic client filled those columns in from the same server reply.
 	DecodeMediaTags(tag, file);
 
-	if (lowVoteChanged || networkCountsChanged || file->m_sourceCount != sourceCount ||
+	if (fakeVoteChanged || networkCountsChanged || file->m_sourceCount != sourceCount ||
 		file->m_completeSourceCount != completeSourceCount || file->m_downloadStatus != status) {
 		if (theApp->amuledlg && theApp->amuledlg->m_searchwnd) {
 			theApp->amuledlg->m_searchwnd->UpdateResult(file);

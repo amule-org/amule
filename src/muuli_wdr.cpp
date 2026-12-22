@@ -367,7 +367,12 @@ wxSizer *searchDlg( wxWindow *parent, bool call_fit, bool set_sizer )
     item34->Add( item41, wxSizerFlags().Center().Border(wxALL, 5) );
     wxCheckBox *item42 = new wxCheckBox( item2, ID_FILTER_KNOWN, _("Hide Known Files"), wxDefaultPosition, wxDefaultSize, 0 );
     item34->Add( item42, wxSizerFlags().Center().Border(wxALL, 5) );
-    // Clears the filter text and returns both checkboxes to their defaults. Named in full rather
+    auto *fakeFilterSeparator = new wxStaticLine(item2, -1, wxDefaultPosition, wxSize(-1,20), wxLI_VERTICAL);
+    item34->Add(fakeFilterSeparator, wxSizerFlags().Center().Border(wxALL, 5));
+    auto *hideFake = new wxCheckBox(item2, ID_FILTER_HIDE_FAKE, _("Hide files reported as fake"));
+    hideFake->SetToolTip(_("Uses existing community ratings and Kad votes; this is not malware detection."));
+    item34->Add(hideFake, wxSizerFlags().Center().Border(wxALL, 5));
+    // Clears the filter text and returns the checkboxes to their defaults. Named in full rather
     // than a bare "Reset" so it cannot be read as a second "Reset Fields": that button covers the
     // search parameters, this one covers only the filter row it sits in.
     wxStaticLine *item59 = new wxStaticLine( item2, -1, wxDefaultPosition, wxSize(-1,20), wxLI_VERTICAL );
@@ -439,14 +444,6 @@ wxSizer *searchDlg( wxWindow *parent, bool call_fit, bool set_sizer )
     item0->Add( item1, wxSizerFlags().Expand().CenterVertical().Border(wxALL, 5) );
     wxStaticBox *item56 = new wxStaticBox( parent, -1, _("Results") );
     wxStaticBoxSizer *item55 = new wxStaticBoxSizer( item56, wxVERTICAL );
-
-    auto *ratingFilter = new wxCheckBox(item56, ID_HIDE_POOR_RATINGS,
-        _("Hide poorly rated or reported files"));
-    ratingFilter->SetToolTip(
-        _("Only uses community ratings already available for this search. Unrated files stay visible. "
-          "Community ratings are not an antivirus verdict."));
-    ratingFilter->Disable();
-    item55->Add(ratingFilter, wxSizerFlags().Border(wxLEFT | wxRIGHT, 5));
 
     wxWindow *item57 = new CMuleNotebook(item56, ID_NOTEBOOK, wxDefaultPosition,wxDefaultSize,0);
     wxASSERT( item57 );

@@ -92,7 +92,7 @@ extern wxSizer *s_filter_sizer;
 // row it introduces -- a rule left on its own would sit under the buttons with nothing beneath it.
 // Out of block for the same reason as ID_FILTER_RESET.
 #define ID_FILTER_SEPARATOR 10508
-#define ID_HIDE_POOR_RATINGS 10552
+#define ID_FILTER_HIDE_FAKE 10552
 #define IDC_STARTS 10018
 #define IDC_SEARCHMORE 10019
 #define IDC_CANCELS 10020

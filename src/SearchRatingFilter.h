@@ -25,16 +25,14 @@
 #ifndef SEARCH_RATING_FILTER_H
 #define SEARCH_RATING_FILTER_H
 
-#include <algorithm>
 #include <cstdint>
 
 namespace SearchRatingFilter
 {
-constexpr bool IsPoorOrInvalid(std::uint64_t rating) noexcept
+constexpr bool IsFakeRating(std::uint64_t rating) noexcept
 {
-	// 1 is Invalid / Corrupt / Fake and 2 is Poor (see GetRateString). An absent
-	// vote (0), a text-only comment, and unrecognized values are not negative votes.
-	return rating == 1 || rating == 2;
+	// 1 is Invalid / Corrupt / Fake. 2 (Poor), no vote, and unknown values are not reports.
+	return rating == 1;
 }
 
 template <typename Result> bool HidesGroup(bool enabled, const Result &result)
@@ -46,13 +44,9 @@ template <typename Result> bool HidesGroup(bool enabled, const Result &result)
 	if (root == nullptr) {
 		root = &result;
 	}
-	const auto isRatedPoorly = [](const Result *row) {
-		return IsPoorOrInvalid(row->UserRating()) || row->HasPoorOrInvalidKadRating();
-	};
-	// Aliases in a search group represent the same file. A low vote on any
-	// alias matters even when the displayed average is higher.
-	const auto &aliases = root->GetChildren();
-	return isRatedPoorly(root) || std::any_of(aliases.begin(), aliases.end(), isRatedPoorly);
+	// Match the WebUI's result-level rating. Aliases do not override the displayed rating;
+	// existing Kad notes are already shared by result hash.
+	return IsFakeRating(root->UserRating()) || root->HasFakeKadRating();
 }
 } // namespace SearchRatingFilter
 
