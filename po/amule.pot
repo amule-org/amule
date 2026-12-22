@@ -4842,6 +4842,14 @@ msgid "Results"
 msgstr ""
 
 #: src/muuli_wdr.cpp
+msgid "Hide poorly rated or reported files"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+msgid "Only uses community ratings already available for this search. Unrated files stay visible. Community ratings are not an antivirus verdict."
+msgstr ""
+
+#: src/muuli_wdr.cpp
 msgid "Clears completed downloads"
 msgstr ""
 
