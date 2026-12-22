@@ -30,6 +30,7 @@
 #include "PathPatterns.h"
 
 #include <Etag.h> // webcommon::WithCodingSuffix
+#include <boost/core/demangle.hpp>
 
 #include <wx/string.h>
 
@@ -70,8 +71,10 @@
 #include <memory>
 #include <mutex>
 #include <sstream>
+#include <string_view>
 #include <system_error>
 #include <thread>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -173,6 +176,46 @@ bool AcceptsGzip(const std::string &accept_encoding)
 
 namespace
 {
+
+const char *HandlerRouteForLog(std::string_view target)
+{
+	constexpr std::string_view prefix = "/api/v1/";
+	if (target.substr(0, prefix.size()) != prefix) {
+		return "other";
+	}
+	const auto resource = target.substr(0, target.find_first_of("/?", prefix.size()));
+	constexpr const char *routes[] = { "/api/v1/auth",
+		"/api/v1/categories",
+		"/api/v1/chats",
+		"/api/v1/clients",
+		"/api/v1/downloads",
+		"/api/v1/downloads_clear_completed",
+		"/api/v1/events",
+		"/api/v1/friends",
+		"/api/v1/geoip",
+		"/api/v1/health",
+		"/api/v1/ipfilter",
+		"/api/v1/kad",
+		"/api/v1/known_clients",
+		"/api/v1/logs",
+		"/api/v1/networks",
+		"/api/v1/preferences",
+		"/api/v1/search",
+		"/api/v1/servers",
+		"/api/v1/servers_update",
+		"/api/v1/share_directories",
+		"/api/v1/shared",
+		"/api/v1/shared_reload",
+		"/api/v1/stats",
+		"/api/v1/status",
+		"/api/v1/version" };
+	for (const char *route : routes) {
+		if (resource == route) {
+			return route;
+		}
+	}
+	return "other";
+}
 
 // Process-wide cap on concurrent SSE subscribers. Each session spawns one OS thread, so
 // without a cap a non-loopback bind turns the thread-per-connection model into a DoS
@@ -638,20 +681,17 @@ private:
 			CHttpServer::Response resp;
 			try {
 				resp = self->m_handler(*reqp);
-			} catch (const std::exception &) {
-				// Exception text can carry request data. Keep it out of both
-				// the response and stderr (also persisted by the log tee).
-				// Log only a library-known method and a fixed route family,
-				// never the raw method, path, query, headers or body.
+			} catch (const std::exception &e) {
 				const auto verb = http::string_to_verb(reqp->method);
 				const auto method = verb == http::verb::unknown
 							    ? beast::string_view("UNKNOWN")
 							    : http::to_string(verb);
-				const char *route =
-					reqp->target.compare(0, 8, "/api/v1/") == 0 ? "/api/v1/*" : "other";
+				// Exception text can carry request data, so log only fixed diagnostics.
 				webapi::CLogDiagnostic(LogLevel::Error)
-					<< "500 from handler: method=" << method << " route=" << route
-					<< " error=handler_exception";
+					<< "500 from handler: method=" << method
+					<< " route=" << HandlerRouteForLog(reqp->target)
+					<< " error=handler_exception exception_type="
+					<< boost::core::demangle(typeid(e).name());
 				resp.status = 500;
 				resp.content_type = "application/json";
 				resp.body = "{\"error\":{\"code\":\"internal_error\","
