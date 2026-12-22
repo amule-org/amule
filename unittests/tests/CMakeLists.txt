@@ -67,6 +67,7 @@ endfunction ()
 
 # Bounded header recognition used before opening or previewing a media file.
 add_muleunit_test (MediaExecutableSignatureTest)
+add_muleunit_test (SensitiveShareSelectionTest)
 
 # Forwarding-capability seam shared by the real CEC_Prefs_Packet constructor (emission)
 # and its CLIENT_GUI apply path (decoding), exercised against the real ec library.

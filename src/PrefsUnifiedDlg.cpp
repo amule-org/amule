@@ -90,6 +90,7 @@
 #endif
 #include "FilterSelectionSummary.h"
 #include "SharedDirsApplyTask.h" // Recursive-share expansion worker
+#include "SensitiveShareSelection.h"
 #include "muuli_wdr.h"
 #include "Logger.h"
 #include <common/Format.h> // Needed for CFormat
@@ -3573,7 +3574,6 @@ wxArrayString BuildSensitivePathList()
 	}
 
 #ifdef __WINDOWS__
-	pushIfNotEmpty("C:\\");
 	pushIfNotEmpty("C:\\Windows");
 	pushIfNotEmpty("C:\\Program Files");
 	pushIfNotEmpty("C:\\Program Files (x86)");
@@ -3600,6 +3600,11 @@ bool IsSensitiveSharePath(const CPath &path)
 {
 	static const wxArrayString sensitive = BuildSensitivePathList();
 	const wxString raw = path.GetRaw();
+#ifdef __WINDOWS__
+	if (SensitiveShareSelection::IsWindowsDriveRoot(raw)) {
+		return true;
+	}
+#endif
 	const wxChar sep = wxFileName::GetPathSeparator();
 	for (size_t i = 0; i < sensitive.GetCount(); ++i) {
 		const wxString &root = sensitive[i];
@@ -3607,10 +3612,9 @@ bool IsSensitiveSharePath(const CPath &path)
 			return true;
 		}
 		// Prefix match with a separator boundary so /home does not also flag /home2 or
-		// /homework. The length floor at 4 keeps "filesystem-root" entries -- `/` (1 char) and
-		// `C:\` (3 chars) -- exact-match-only: otherwise every path on the platform would be a
-		// descendant of the root and every share would trip the confirm dialog. Real subtrees
-		// like `/etc`, `/var`, `C:\Windows` keep their prefix-match behaviour.
+		// /homework. Filesystem roots are exact-match only, otherwise every
+		// share would trip the confirmation. The other roots also match their
+		// descendants (drive roots are handled separately above).
 		if (root.length() >= 4 && raw.length() > root.length() && raw.StartsWith(root) &&
 			(root.Last() == sep || raw[root.length()] == sep)) {
 			return true;
@@ -3689,21 +3693,48 @@ PrefsUnifiedDlg::SharedDirsCommitResult PrefsUnifiedDlg::CommitSharedDirsWithPro
 		explicitShares.swap(filtered);
 	}
 
-	// Confirm before expanding sensitive recursive roots.
-	std::vector<CPath> sensitive;
-	for (const CPath &p : recursiveIntents) {
-		if (IsSensitiveSharePath(p)) {
-			sensitive.push_back(p);
+	// Same confirmation for both modes, before persisting a selection or
+	// starting the recursive walk/reload. Keep the existing recursive checks.
+	std::vector<CPath> sensitiveRecursive;
+	for (const CPath &path : recursiveIntents) {
+		if (IsSensitiveSharePath(path)) {
+			sensitiveRecursive.push_back(path);
 		}
 	}
-	if (!sensitive.empty()) {
-		wxString msg = _("The following folders look like system or sensitive locations:\n\n");
-		for (const CPath &p : sensitive) {
-			msg += "  " + p.GetPrintable() + "\n";
+#ifdef __WINDOWS__
+	constexpr wxPathFormat format = wxPATH_DOS;
+#else
+	constexpr wxPathFormat format = wxPATH_UNIX;
+#endif
+	const wxString homeKey = SensitiveShareSelection::DirectoryKey(wxGetHomeDir(), format);
+	std::set<wxString> saved;
+	for (const auto *paths : { &theApp->glob_prefs->shareddir_explicit_list,
+		     &theApp->glob_prefs->shareddir_recursive_list }) {
+		for (const CPath &path : *paths) {
+			saved.insert(SensitiveShareSelection::DirectoryKey(path.GetRaw(), format));
 		}
-		msg += "\n";
-		msg += _("Sharing them recursively will publish every file underneath on the eD2k/Kad "
-			 "networks. Do you really want to do this?");
+	}
+	std::vector<CPath> sensitiveExplicit;
+	for (const CPath &path : explicitShares) {
+		if (SensitiveShareSelection::NeedsConfirmation(path.GetRaw(), homeKey, saved, format)) {
+			sensitiveExplicit.push_back(path);
+		}
+	}
+	if (!sensitiveRecursive.empty() || !sensitiveExplicit.empty()) {
+		wxString msg = _("The following folders look like system or sensitive locations:\n\n");
+		auto append = [&](const wxString &label, const std::vector<CPath> &paths) {
+			if (!paths.empty()) {
+				msg += label + "\n";
+				for (const CPath &path : paths) {
+					msg += "  " + path.GetPrintable() + "\n";
+				}
+				msg += "\n";
+			}
+		};
+		append(_("Folders and their subfolders:"), sensitiveRecursive);
+		append(_("Folders only (without subfolders):"), sensitiveExplicit);
+		msg += _("Files in these folders may become available to other users on the eD2k/Kad "
+			 "networks. Do you want to continue?");
 		const int rv = theApp->ShowAlert(
 			msg, _("Confirm shared folders"), wxICON_QUESTION | wxYES_NO | wxNO_DEFAULT, this);
 		if (rv != wxYES) {
