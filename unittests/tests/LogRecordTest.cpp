@@ -106,6 +106,37 @@ TEST(LogRecord, UtcOffsetUsesRfc3339FormInEveryZone)
 	}
 }
 
+#ifndef _WIN32
+// The POSIX TZ rule describes both transitions without requiring zoneinfo data.
+// Microsoft's CRT accepts simpler TZ strings, not portable transition rules.
+TEST(LogRecord, DaylightSavingTransitionsPreserveInstantAndReplayFlags)
+{
+	const TimeZoneGuard guard("EST5EDT,M3.2.0/2,M11.1.0/2");
+	const struct
+	{
+		time_t utc;
+		const char *stamp;
+	} cases[] = { { 1772953199, "2026-03-08T01:59:59.123-05:00" },
+		{ 1772953200, "2026-03-08T03:00:00.123-04:00" },
+		// These two UTC instants have the same local wall-clock time.
+		{ 1793511000, "2026-11-01T01:30:00.123-04:00" },
+		{ 1793514600, "2026-11-01T01:30:00.123-05:00" } };
+	for (const auto &c : cases) {
+		wxLogRecordInfo info;
+		info.timestampMS = static_cast<wxLongLong_t>(c.utc) * 1000 + 123;
+		const CLogRecord record = RecordFromWx(wxLOG_Warning, "wx", "message", info);
+		const wxString line = FormatLogLines(record);
+		ASSERT_EQUALS(std::string(c.stamp) + " WARN  [wx] message\n", Text(line));
+		ASSERT_TRUE(HasLogRecordHeader(line));
+		wxString wire;
+		ASSERT_TRUE(DecodeLogFileLine(EncodeLogFileLine(line, true, true), wire));
+		ASSERT_EQUALS(Text("!" + line), Text(wire));
+		ASSERT_FALSE(DecodeLogFileLine(EncodeLogFileLine(line, false, false), wire));
+		ASSERT_TRUE(wire.empty());
+	}
+}
+#endif
+
 TEST(LogRecord, FormatsLocalMillisecondsAndUtf8)
 {
 	const CLogRecord record(LogLevel::Warning, "FileIO", wxString::FromUTF8("café"), FixedTime());
