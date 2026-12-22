@@ -215,6 +215,7 @@
   "search_file_type": "File type",
   "search_filter": "Filter…",
   "search_result_filters": "Result filters",
+  "search_result_filters_active": "Result filters ({n})",
   "search_complete_only": "Only files with a complete source",
   "search_complete_only_hint": "Show only files with at least one reported complete source. A report does not guarantee availability.",
   "search_hide_reported": "Hide files reported as fake",
