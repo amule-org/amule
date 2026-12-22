@@ -440,6 +440,14 @@ wxSizer *searchDlg( wxWindow *parent, bool call_fit, bool set_sizer )
     wxStaticBox *item56 = new wxStaticBox( parent, -1, _("Results") );
     wxStaticBoxSizer *item55 = new wxStaticBoxSizer( item56, wxVERTICAL );
 
+    auto *ratingFilter = new wxCheckBox(item56, ID_HIDE_POOR_RATINGS,
+        _("Hide poorly rated or reported files"));
+    ratingFilter->SetToolTip(
+        _("Only uses community ratings already available for this search. Unrated files stay visible. "
+          "Community ratings are not an antivirus verdict."));
+    ratingFilter->Disable();
+    item55->Add(ratingFilter, wxSizerFlags().Border(wxLEFT | wxRIGHT, 5));
+
     wxWindow *item57 = new CMuleNotebook(item56, ID_NOTEBOOK, wxDefaultPosition,wxDefaultSize,0);
     wxASSERT( item57 );
     item55->Add( item57, wxSizerFlags(1).Expand().CenterVertical().Border(wxALL, 5) );

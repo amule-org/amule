@@ -307,6 +307,9 @@ private:
 	void OnBnClickedClear(wxCommandEvent &ev);
 	void OnExtendedSearchChange(wxCommandEvent &ev);
 	void OnFilterCheckChange(wxCommandEvent &ev);
+	void OnRatingFilterChanged(wxCommandEvent &ev);
+	CSearchListCtrl *GetRatingFilterPage() const;
+	void RefreshRatingFilter();
 	void OnFilteringChange(wxCommandEvent &ev);
 	void OnFilterReset(wxCommandEvent &ev);
 

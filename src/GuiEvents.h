@@ -153,6 +153,7 @@ void SearchCancel();
 void SearchLocalEnd();
 void KadSearchEnd(uint32 id);
 void Search_Update_Sources(CSearchFile *result);
+void Search_Update_Result(CSearchFile *result);
 void Search_Add_Result(CSearchFile *result);
 // Browse ("View Files") lifecycle marker for a peer's shared-file tab, keyed by the tab's result-
 // routing search ID. status carries an EBrowseStatus value. Monolithic renders it directly; on the
@@ -511,6 +512,7 @@ inline void DoNotifyAlways(void (*func)(A1A, A2A, A3A), A1B arg1, A2B arg2, A3B 
 #define Notify_SearchLocalEnd() MuleNotify::DoNotify(&MuleNotify::SearchLocalEnd)
 #define Notify_KadSearchEnd(val) MuleNotify::DoNotify(&MuleNotify::KadSearchEnd, val)
 #define Notify_Search_Update_Sources(ptr) MuleNotify::DoNotify(&MuleNotify::Search_Update_Sources, ptr)
+#define Notify_Search_Update_Result(ptr) MuleNotify::DoNotify(&MuleNotify::Search_Update_Result, ptr)
 #define Notify_Search_Add_Result(s) MuleNotify::DoNotify(&MuleNotify::Search_Add_Result, s)
 #define Notify_Browse_Status(ecid, status) MuleNotify::DoNotify(&MuleNotify::Browse_Status, ecid, status)
 #define Notify_Browse_Started(ecid, name, sid) \

@@ -682,6 +682,11 @@ void KadSearchEnd(uint32 id)
 void Search_Update_Sources(CSearchFile *result)
 {
 	result->SetDownloadStatus();
+	Search_Update_Result(result);
+}
+
+void Search_Update_Result(CSearchFile *NOT_ON_DAEMON(result))
+{
 #ifndef AMULE_DAEMON
 	if (theApp->amuledlg && theApp->amuledlg->m_searchwnd) {
 		theApp->amuledlg->m_searchwnd->UpdateResult(result);

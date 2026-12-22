@@ -4756,11 +4756,12 @@ void CSearchListRem::ProcessItemUpdate(const CEC_SearchFile_Tag *tag, CSearchFil
 		ed2kTag ? std::optional<uint32_t>(ed2kTag->GetInt()) : std::nullopt,
 		kadTag ? std::optional<uint32_t>(kadTag->GetInt()) : std::nullopt);
 
-	// On-demand Kad community ratings/comments (same positional encoding as a partfile's;
-	// see CEC_SearchFile_Tag). The comments dialog polls the running flag + rating list
-	// directly, so no explicit UpdateResult is needed here.
+	// The comments dialog polls this cache; notify the results list only if
+	// the newly available votes could change the rating filter.
+	bool lowVoteChanged = false;
 	const CECTag *commenttag = tag->GetTagByName(EC_TAG_PARTFILE_COMMENTS);
 	if (commenttag) {
+		const bool hadLowVote = file->HasPoorOrInvalidKadRating();
 		file->ClearFileRatingList();
 		for (CECTag::const_iterator it = commenttag->begin(); it != commenttag->end();) {
 			wxString u = (it++)->GetStringData();
@@ -4769,6 +4770,7 @@ void CSearchListRem::ProcessItemUpdate(const CEC_SearchFile_Tag *tag, CSearchFil
 			wxString c = (it++)->GetStringData();
 			file->AddFileRatingList(u, f, r, c);
 		}
+		lowVoteChanged = hadLowVote != file->HasPoorOrInvalidKadRating();
 	}
 	if (const CECTag *kadSearchTag = tag->GetTagByName(EC_TAG_PARTFILE_KAD_COMMENT_SEARCHING)) {
 		file->SetKadCommentSearchRunning(kadSearchTag->GetInt() != 0);
@@ -4780,7 +4782,7 @@ void CSearchListRem::ProcessItemUpdate(const CEC_SearchFile_Tag *tag, CSearchFil
 	// the monolithic client filled those columns in from the same server reply.
 	DecodeMediaTags(tag, file);
 
-	if (networkCountsChanged || file->m_sourceCount != sourceCount ||
+	if (lowVoteChanged || networkCountsChanged || file->m_sourceCount != sourceCount ||
 		file->m_completeSourceCount != completeSourceCount || file->m_downloadStatus != status) {
 		if (theApp->amuledlg && theApp->amuledlg->m_searchwnd) {
 			theApp->amuledlg->m_searchwnd->UpdateResult(file);

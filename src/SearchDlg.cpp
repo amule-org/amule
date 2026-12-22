@@ -89,6 +89,7 @@ wxBEGIN_EVENT_TABLE(CSearchDlg, wxPanel)
 
 	EVT_CHECKBOX(IDC_EXTENDEDSEARCHCHECK, CSearchDlg::OnExtendedSearchChange)
 	EVT_CHECKBOX(IDC_FILTERCHECK, CSearchDlg::OnFilterCheckChange)
+	EVT_CHECKBOX(ID_HIDE_POOR_RATINGS, CSearchDlg::OnRatingFilterChanged)
 
 	EVT_MULENOTEBOOK_PAGE_CLOSING(ID_NOTEBOOK, CSearchDlg::OnSearchClosing)
 	EVT_NOTEBOOK_PAGE_CHANGED(ID_NOTEBOOK, CSearchDlg::OnSearchPageChanged)
@@ -1008,6 +1009,29 @@ void CSearchDlg::OnFilterCheckChange(wxCommandEvent &event)
 	}
 }
 
+CSearchListCtrl *CSearchDlg::GetRatingFilterPage() const
+{
+	auto *page = dynamic_cast<CSearchListCtrl *>(m_notebook->GetCurrentPage());
+	return page && page->GetSearchId() && !page->IsBrowse() ? page : nullptr;
+}
+
+void CSearchDlg::RefreshRatingFilter()
+{
+	const CSearchListCtrl *page = GetRatingFilterPage();
+	auto *check = CastChild(ID_HIDE_POOR_RATINGS, wxCheckBox);
+	check->Enable(page != nullptr);
+	check->SetValue(page && page->GetHidePoorRatings());
+}
+
+void CSearchDlg::OnRatingFilterChanged(wxCommandEvent &event)
+{
+	if (auto *page = GetRatingFilterPage()) {
+		page->SetHidePoorRatings(event.IsChecked());
+		UpdateHitCount(page);
+		UpdateDownloadButtonState();
+	}
+}
+
 void CSearchDlg::OnSearchClosing(wxBookCtrlEvent &evt)
 {
 	CSearchListCtrl *ctrl = dynamic_cast<CSearchListCtrl *>(m_notebook->GetPage(evt.GetSelection()));
@@ -1031,6 +1055,7 @@ void CSearchDlg::OnSearchClosing(wxBookCtrlEvent &evt)
 
 	// Do cleanups if this was the last tab
 	if (m_notebook->GetPageCount() == 1) {
+		RefreshRatingFilter();
 		FindWindow(IDC_SDOWNLOAD)->Enable(false);
 		FindWindow(IDC_CLEAR_RESULTS)->Enable(false);
 	}
@@ -1129,6 +1154,7 @@ void CSearchDlg::ReuseTab(CSearchListCtrl &page, const wxString &label, wxUIntPt
 	m_notebook->SetPageText(index, label);
 	m_notebook->SetPageImage(index, SearchModeImage(type));
 	m_notebook->SetSelection(index);
+	RefreshRatingFilter();
 	FindWindow(IDC_SEARCHMORE)->Enable(MoreAllowed((uint32_t)searchID));
 	// No tab holds oldID now, so a Search_Removed for it closes nothing.
 	ReleaseSearch(oldID, true);
@@ -1167,6 +1193,7 @@ void CSearchDlg::OnSearchPageChanged(wxBookCtrlEvent &WXUNUSED(evt))
 {
 	// Whether Download is available follows the newly-visible list's selection.
 	UpdateDownloadButtonState();
+	RefreshRatingFilter();
 	RefreshVisibleTabProgress();
 }
 
@@ -1403,6 +1430,7 @@ void CSearchDlg::CreateNewTab(const wxString &searchString, wxUIntPtr nSearchID,
 	list->SetFilter(filter, invert, known);
 	list->EnableFiltering(enable);
 	list->ShowResults(nSearchID);
+	RefreshRatingFilter();
 
 	Layout();
 	FindWindow(IDC_CLEAR_RESULTS)->Enable(true);
@@ -1484,6 +1512,7 @@ void CSearchDlg::EnsureBrowseTab(uint32 peerEcid, const wxString &userName, wxUI
 	CreateNewTab(userName, searchID, reveal, BrowseSearch);
 	if (CSearchListCtrl *page = GetSearchList(searchID)) {
 		page->SetBrowseEcid(peerEcid);
+		RefreshRatingFilter();
 		page->SetBrowseName(userName);
 		page->SetBrowseStatus(BROWSE_IN_PROGRESS);
 		UpdateHitCount(page);

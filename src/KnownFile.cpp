@@ -29,6 +29,7 @@
 #include "KnownFile.h" // Do_not_auto_remove
 
 #include "CompleteSourcesThrottle.h" // CompleteSourcesNeedRecompute
+#include "SearchRatingFilter.h"
 
 #include <protocol/kad/Constants.h>
 #include <protocol/ed2k/Client2Client/TCP.h>
@@ -252,6 +253,26 @@ void CAbstractFile::GetShownRatingAndComments(FileRatingList &list) const
 	// amulegui receives the list already filtered by the core, with the core's current settings.
 #ifndef CLIENT_GUI
 	list.remove_if([](const SFileRating &entry) { return thePrefs::IsCommentFiltered(entry.Comment); });
+#endif
+}
+
+bool CAbstractFile::HasPoorOrInvalidKadRating() const
+{
+#ifdef CLIENT_GUI
+	// The daemon already applies the comment filter to the transmitted list.
+	return std::any_of(m_FileRatingList.begin(), m_FileRatingList.end(), [](const SFileRating &entry) {
+		return SearchRatingFilter::IsPoorOrInvalid(entry.Rating);
+	});
+#else
+	for (const Kademlia::CEntry *note : getNotes()) {
+		std::uint64_t rating = 0;
+		if (note->GetIntTagValue(TAG_FILERATING, rating) &&
+			SearchRatingFilter::IsPoorOrInvalid(rating) &&
+			!thePrefs::IsCommentFiltered(note->GetStrTagValue(TAG_DESCRIPTION))) {
+			return true;
+		}
+	}
+	return false;
 #endif
 }
 

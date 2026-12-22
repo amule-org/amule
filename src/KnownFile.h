@@ -166,6 +166,9 @@ public:
 	// in the dialog and over EC.
 	void GetShownRatingAndComments(FileRatingList &list) const;
 
+	// Existing, non-muted Kad votes only; never initiates a notes lookup.
+	bool HasPoorOrInvalidKadRating() const;
+
 	// Collect the ratings/comments to display for this file. On the daemon the base version
 	// returns just the Kad notes, and CPartFile overrides it to prepend its connected-source
 	// comments. On amulegui every file type returns the same EC-streamed cache through the
