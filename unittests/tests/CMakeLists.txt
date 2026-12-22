@@ -3126,6 +3126,9 @@ if (BUILD_AMULEAPI)
 		${CMAKE_SOURCE_DIR}/src/webapi/HttpServer.cpp
 	)
 	add_test (NAME HttpServerStopTest COMMAND HttpServerStopTest)
+	# Check the actual console stream as well as the response assertions in
+	# HandlerErrorsDoNotDiscloseRequestData.
+	set_tests_properties (HttpServerStopTest PROPERTIES FAIL_REGULAR_EXPRESSION "fixture-private-marker")
 	target_include_directories (HttpServerStopTest
 		PRIVATE ${CMAKE_SOURCE_DIR}/src
 		PRIVATE ${CMAKE_SOURCE_DIR}/src/webapi
