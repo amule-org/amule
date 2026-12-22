@@ -242,6 +242,10 @@ b { font-weight: 600; }
    body is an absolutely-positioned checkbox menu. Native <details> owns
    open/close so there's no outside-click handler. */
 .col-picker { position: relative; display: inline-flex; }
+/* Keep the pickers at the right edge when the toolbar wraps. */
+.pane-toolbar > .col-picker, .toolbar-pickers { margin-left: auto; }
+.toolbar-pickers { position: relative; display: flex; gap: 6px; }
+.toolbar-pickers .col-picker { position: static; }
 .col-picker > summary { list-style: none; cursor: pointer; }
 .col-picker > summary::-webkit-details-marker { display: none; }
 .col-picker-menu {
@@ -988,13 +992,6 @@ table.data.virtual td.name .name-pick-label { display: none; }
 /* --- responsive --- */
 @media (max-width: 1100px) {
   .prefs-groups { column-count: 2; }
-}
-
-/* A wrapped toolbar can put a picker at its left edge, even above the phone breakpoint. */
-@media (max-width: 1280px) {
-  .pane-toolbar { position: relative; }
-  .pane-toolbar .col-picker { position: static; }
-  .pane-toolbar .col-picker-menu { left: 0; right: auto; }
 }
 
 @media (max-width: 860px) {
