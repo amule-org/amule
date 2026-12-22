@@ -11,9 +11,11 @@ server announces the cross-server NAT callback (SRV_UDPFLG_FOREIGN_NAT_CALLBACK)
 2. a asks that server for b with an OP_NAT_CALLBACKREQUEST whose requester ID is 0.
 3. The server wakes b with an OP_NAT_CALLBACKREQUESTED that names a's endpoint, requester ID 0, and
    answers a with an OP_NAT_CALLBACKREQUESTED_UDP that names b's endpoint, crypt options and hash.
-4. b punches a and waits. a punches b and dials it over QUIC.
+4. b punches a and waits. a punches b and dials it over the transport named after the daemon: utp or
+   quic.
 
-The file must arrive. a must report the foreign NAT callback and b the answered one, over QUIC.
+The file must arrive. a must report the foreign NAT callback and b the answered one, over that
+transport.
 """
 import contextlib
 from pathlib import Path
@@ -94,7 +96,7 @@ def route_of(node, other):
     return number(found[0], 'EC_TAG_CLIENT_CONNECTION_ROUTE') if len(found) == 1 else None
 
 
-def run(binary, timeout=150):
+def run(binary, transport, timeout=150):
     address = private_address()
     if address is None:
         print('SKIP: no private non-loopback IPv4 for the two daemons')
@@ -102,7 +104,7 @@ def run(binary, timeout=150):
     result = {}
     with tempfile.TemporaryDirectory(prefix='amule-foreign-callback-') as directory, \
             contextlib.ExitStack() as stack:
-        a, b = nodes = [Node(Path(directory) / name, address, 300_007, 'quic', 0)
+        a, b = nodes = [Node(Path(directory) / name, address, 300_007, transport, 0)
                         for name in ('a', 'b')]
         home = HomeServer(address, {a.ports[1]: LOWIDS[0]})
         stack.callback(home.close)
@@ -120,7 +122,7 @@ def run(binary, timeout=150):
             result['asked'] = foreign.asked
             assert (LOWIDS[1], 0) in foreign.asked, result
             for node, other, route in ((a, b, FOREIGN_NAT_CALLBACK), (b, a, ANSWERED_NAT_CALLBACK)):
-                expected = route | TRANSPORTS['quic'] << 4
+                expected = route | TRANSPORTS[transport] << 4
                 wait_for(node.proc, lambda n=node, o=other, e=expected: (
                     f'{n.root.name} to report route {e:#x}, not {route_of(n, o)}'),
                     lambda n=node, o=other, e=expected: route_of(n, o) == e, 20)
@@ -131,5 +133,7 @@ def run(binary, timeout=150):
 
 
 if __name__ == '__main__':
-    print(retry_port_collisions(run, sys.argv[1]))
+    if len(sys.argv) != 3 or sys.argv[2] not in TRANSPORTS:
+        sys.exit(f'usage: {sys.argv[0]} AMULED utp|quic')
+    print(retry_port_collisions(run, sys.argv[1], sys.argv[2]))
     print('PASS: the other server woke the source, the downloader dialled it, and the file arrived')
