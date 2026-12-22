@@ -36,7 +36,7 @@ from KadWire import (KADEMLIA2_BOOTSTRAP_REQ, KADEMLIA2_BOOTSTRAP_RES, KADEMLIA2
                      KADEMLIA2_PUBLISH_NOTES_REQ, KADEMLIA2_PUBLISH_RES, KADEMLIA2_SEARCH_NOTES_REQ,
                      KADEMLIA2_SEARCH_RES, TAG_DESCRIPTION, TAG_FILENAME, TAG_FILESIZE, tag, unpack_kad_packet)
 from NatTRig import merge_clients, number
-from SharedFiles import wait_shared
+from SharedFiles import PARTSIZE, ZERO_PART_HASH, md4, part_met, wait_shared
 from StoredSearch import search_record
 
 ED2K, EMULE, PACKED, ED2KV2, KAD, KAD_PACKED = 0xE3, 0xC5, 0xD4, 0xF4, 0xE4, 0xE5
@@ -66,8 +66,11 @@ ST_DESCRIPTION = 0x0B
 # CT_EMULE_MISCOPTIONS1: AICH, Unicode, UDP version 4, zlib, source exchange 3, comments, multipacket.
 OPTIONS = 1 << 29 | 1 << 28 | 4 << 24 | 1 << 20 | 3 << 12 | 2 << 8 | 1 << 4 | 1 << 1
 VERSION = 50 << 10
-SHARED, WANTED = 'shared.bin', 'wanted.bin'
-SHARED_SIZE, WANTED_SIZE = 1 << 20, 20 << 20
+# CT_EMULE_MISCOPTIONS2: files over 4 GB.
+LARGE_FILES = 1 << 4
+SHARED, WANTED, LARGE = 'shared.bin', 'wanted.bin', 'large.bin'
+SHARED_SIZE, WANTED_SIZE, LARGE_SIZE = 1 << 20, 20 << 20, (1 << 32) + 1
+INCOMPLETE = b'!Incomplete Files'  # OP_INCOMPLETE_SHARED_FILES
 BLOCK = 184320
 AICH_SIZE = 20
 ANSWER_S = 10
@@ -96,7 +99,7 @@ def frame(protocol, opcode, body=b''):
 class Client:
     """An eD2k client that has said hello to the daemon."""
 
-    def __init__(self, port):
+    def __init__(self, port, options2=0):
         self.address = next(addresses)
         self.name = f'peer-{self.address}'
         self.sock = socket.socket()
@@ -105,7 +108,8 @@ class Client:
         self.sock.connect(('127.0.0.1', port))
         # A LowID: the daemon takes no source with a loopback address as its HighID.
         self.send(ED2K, 0x01, hello(self.name.encode(), self.address, self.sock.getsockname()[1],
-                                    version=VERSION, options=OPTIONS, lowid=next(low_ids)))
+                                    version=VERSION, options=OPTIONS, lowid=next(low_ids),
+                                    kad=(options2, 0)))
         self.wait(OP_HELLOANSWER)
 
     def send(self, protocol, opcode, body=b''):
@@ -145,13 +149,21 @@ def answered(answers, opcode, label):
 
 
 def client(binary, root):
-    (root / 'Incoming').mkdir()
+    for name in ('Incoming', 'Temp'):
+        (root / name).mkdir()
     (root / 'Incoming' / SHARED).write_bytes(os.urandom(SHARED_SIZE))
+    # A file over 4 GB with its first part downloaded, so it is shared too.
+    part_hashes = [ZERO_PART_HASH] * (LARGE_SIZE // PARTSIZE + 1)
+    large = md4(b''.join(part_hashes))
+    with (root / 'Temp' / '001.part').open('wb') as part:
+        part.truncate(PARTSIZE)
+    (root / 'Temp' / '001.part.met').write_bytes(part_met(
+        large, LARGE, LARGE_SIZE, [(PARTSIZE, LARGE_SIZE)], part_hashes))
     ports = ec_port, peer_port, udp_port = free_ports(3, udp_indices=(2,), peer_index=1)
     # Everybody may see the shared files.
     write_amule_conf(root, ec_port, Port=peer_port, UDPPort=udp_port, FilterLanIPs=0, SeeShare=0)
     with running_daemon(binary, root, ports) as (proc, ec):
-        shared = wait_shared(proc, ec, [SHARED], 60)[SHARED]
+        shared = wait_shared(proc, ec, [SHARED, LARGE], 60)[SHARED]
         wanted = os.urandom(16)
         assert add_link(ec, f'ed2k://|file|{WANTED}|{WANTED_SIZE}|{wanted.hex()}|/') == C['EC_OP_NOOP']
         aich = Client(peer_port).ask(EMULE, OP_AICHFILEHASHREQ, shared)
@@ -179,6 +191,7 @@ def client(binary, root):
             (ED2K, OP_ASKSHAREDFILESANSWER, struct.pack('<I', 1) + record, None),
             (ED2K, OP_ASKSHAREDDIRS, b'', OP_ASKSHAREDDIRSANS),
             (ED2K, OP_ASKSHAREDFILESDIR, text(b'Incoming'), OP_ASKSHAREDFILESDIRANS),
+            (ED2K, OP_ASKSHAREDFILESDIR, text(INCOMPLETE), OP_ASKSHAREDFILESDIRANS),
             (ED2K, OP_ASKSHAREDDIRSANS, struct.pack('<I', 1) + text(b'music'), None),
             (ED2K, OP_ASKSHAREDFILESDIRANS, text(b'music') + struct.pack('<I', 1) + record, None),
             (ED2K, OP_ASKSHAREDDENIEDANS, b'', None),
@@ -222,6 +235,12 @@ def client(binary, root):
             if peer is not None:
                 peer.sock.close()
                 peer = None
+        # Only a client that supports files over 4 GB gets such a file, and only then is it counted.
+        for opcode, body, answer, count in (
+                (OP_ASKSHAREDFILES, b'', OP_ASKSHAREDFILESANSWER, 2),
+                (OP_ASKSHAREDFILESDIR, text(INCOMPLETE), OP_ASKSHAREDFILESDIRANS, 1)):
+            data = answered(Client(peer_port, LARGE_FILES).ask(ED2K, opcode, body), answer, 'a list')
+            assert data[len(body):len(body) + 4] == struct.pack('<I', count) and large in data, data
         total += client_udp(proc, udp_port, shared)
         Client(peer_port).sock.close()
         return f'{total} packets of a client'
@@ -230,6 +249,10 @@ def client(binary, root):
 def check_answer(data, opcode, shared, root_hash):
     if opcode == OP_ASKSHAREDFILESANSWER:
         assert data[:4] == struct.pack('<I', 1) and shared in data and SHARED.encode() in data, data
+    elif opcode == OP_ASKSHAREDFILESDIRANS:
+        name, listed = (INCOMPLETE, 0) if INCOMPLETE in data else (b'Incoming', 1)
+        assert data[:len(name) + 6] == text(name) + struct.pack('<I', listed), data
+        assert (shared in data) == bool(listed), data
     elif opcode == OP_AICHANSWER:
         assert data[:16] == shared and data[18:38] == root_hash and len(data) > 100, (
             f'no recovery data: {len(data)} bytes')

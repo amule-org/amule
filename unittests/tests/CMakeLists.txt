@@ -3854,6 +3854,14 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			set_tests_properties (PacketRobustnessIntegrationTest-${sender}
 				PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
 		endforeach ()
+		foreach (test_name KadSearchIntegrationTest CorruptPartIntegrationTest)
+			add_test (NAME ${test_name}
+				COMMAND ${Python3_EXECUTABLE}
+					${CMAKE_CURRENT_SOURCE_DIR}/${test_name}.py $<TARGET_FILE:amuled>
+			)
+			set_tests_properties (${test_name}
+				PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
+		endforeach ()
 		add_test (NAME KadLookupECTest
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/KadLookupECTest.py $<TARGET_FILE:amuled>
@@ -5035,6 +5043,7 @@ foreach (long_test IN ITEMS
 	CompletedFileDeleteIntegrationTest:29
 	SleepModeDaemonIntegrationTest:26
 	AmuleApiRestartIntegrationTest:24
+	KadSearchIntegrationTest:26
 	KadCallbackTargetIntegrationTest-required_again:25
 	KadCallbackTargetIntegrationTest-required_late:24
 	KadCallbackTargetIntegrationTest-quic6:24

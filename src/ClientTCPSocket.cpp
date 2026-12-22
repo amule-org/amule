@@ -1125,13 +1125,18 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 
 			std::vector<CKnownFile *> list;
 			theApp->sharedfiles->CopyFileList(list);
+			if (!m_client->SupportsLargeFiles()) {
+				list.erase(
+					std::remove_if(list.begin(),
+						list.end(),
+						[](const CKnownFile *file) { return file->IsLargeFile(); }),
+					list.end());
+			}
 
 			CMemFile tempfile(80);
 			tempfile.WriteUInt32(list.size());
-			for (unsigned i = 0; i < list.size(); ++i) {
-				if (!list[i]->IsLargeFile() || m_client->SupportsLargeFiles()) {
-					list[i]->CreateOfferedFilePacket(&tempfile, NULL, m_client);
-				}
+			for (CKnownFile *file : list) {
+				file->CreateOfferedFilePacket(&tempfile, nullptr, m_client);
 			}
 
 			CPacket *replypacket = new CPacket(tempfile, OP_EDONKEYPROT, OP_ASKSHAREDFILESANSWER);
