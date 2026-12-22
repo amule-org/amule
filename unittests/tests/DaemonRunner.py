@@ -232,11 +232,12 @@ def print_console(console):
 def free_ports(n, udp_indices=(), peer_index=None):
     # Reserve TCP ports together, then check any UDP ports the daemon will use.
     # The daemon also binds a server UDP socket at its peer TCP port plus 3.
+    # Probe all addresses: a port free on loopback can be taken on the one the daemon binds.
     for _ in range(32):
         with ExitStack() as stack:
             sockets = [stack.enter_context(socket.socket()) for _ in range(n)]
             for sock in sockets:
-                sock.bind(('127.0.0.1', 0))
+                sock.bind(('0.0.0.0', 0))
             ports = tuple(sock.getsockname()[1] for sock in sockets)
             server_udp_port = ports[peer_index] + 3 if peer_index is not None else None
             if server_udp_port is not None and server_udp_port > 65535:
@@ -249,7 +250,7 @@ def free_ports(n, udp_indices=(), peer_index=None):
             for port in udp_ports:
                 sock = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_DGRAM))
                 try:
-                    sock.bind(('127.0.0.1', port))
+                    sock.bind(('0.0.0.0', port))
                 except OSError as error:
                     if error.errno != errno.EADDRINUSE:
                         raise

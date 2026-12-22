@@ -130,10 +130,10 @@ def run(binary):
             # Separate profiles keep wrong-file rejection from influencing subsequent
             # cases through source/IP tracking. Each peer must reach DS_DOWNLOADING.
             for wrong_length in (None, 16, len(header) - 1, len(header), len(header) + len(data)):
-                run_case(binary, packed, large, wrong_length)
+                retry_port_collisions(run_case, binary, packed, large, wrong_length)
     print('PASS: all four block layouts, every truncated header, valid data, '
           'and wrong-file disconnects at four size boundaries')
 
 
 if __name__ == '__main__':
-    retry_port_collisions(lambda: run(str(Path(sys.argv[1]).resolve())))
+    run(str(Path(sys.argv[1]).resolve()))

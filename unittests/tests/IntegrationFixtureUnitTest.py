@@ -41,12 +41,12 @@ class ReusingSocket:
         self.closed = True
 
     def bind(self, address):
-        assert address == ('127.0.0.1', 0)
+        assert address == ('0.0.0.0', 0)
         occupied = {sock.port for sock in self.sockets if not sock.closed}
         self.port = next(port for port in range(40000, 40004) if port not in occupied)
 
     def getsockname(self):
-        return '127.0.0.1', self.port
+        return '0.0.0.0', self.port
 
 
 class PortConflictSocket:
@@ -68,7 +68,7 @@ class PortConflictSocket:
         self.closed = True
 
     def bind(self, address):
-        assert address[0] == '127.0.0.1'
+        assert address[0] == '0.0.0.0'
         if self.udp:
             self.udp_binds.append(address[1])
             if address[1] == 40012:
@@ -79,7 +79,7 @@ class PortConflictSocket:
             self.port = next(self.tcp_ports)
 
     def getsockname(self):
-        return '127.0.0.1', self.port
+        return '0.0.0.0', self.port
 
 
 class FailedDaemon:
