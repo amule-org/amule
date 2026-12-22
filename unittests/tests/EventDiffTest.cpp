@@ -1769,6 +1769,36 @@ TEST(EventDiff, SharedUpdatedFiresWhenOnlyHashingProgressMoved)
 	ASSERT_TRUE(payload.find("\"hashed_part_count\":2") != std::string::npos);
 }
 
+TEST(EventDiff, RatingEligibilityUpdatesBothRoleEvents)
+{
+	CState state;
+	state.MutateShared([](FileMap &files) {
+		FileSnapshot f;
+		f.ecid = 15;
+		f.hash = "5555555555555555555555555555eeee";
+		f.is_shared = true;
+		f.is_downloading = true;
+		f.download.status = "completed";
+		files.emplace(f.ecid, f);
+	});
+	CEventBus bus;
+	LastSeenState prev;
+	EmitDiffsAndUpdate(bus, prev, state);
+	DrainAll(bus);
+	state.MutateShared([](FileMap &files) { files.find(15)->second.corrupt_md4 = true; });
+	EmitDiffsAndUpdate(bus, prev, state);
+	bool shared = false, download = false;
+	for (const auto &event : DrainAll(bus)) {
+		if (event.name == "shared_updated" || event.name == "download_updated") {
+			ASSERT_TRUE(event.data.find("\"rating_allowed\":false") != std::string::npos);
+			shared |= event.name == "shared_updated";
+			download |= event.name == "download_updated";
+		}
+	}
+	ASSERT_TRUE(shared);
+	ASSERT_TRUE(download);
+}
+
 TEST(EventDiff, DownloadUpdatedFiresWhenOnlyHashingProgressMoved)
 {
 	// The download side needs the same treatment: hashing_progress must be compared in

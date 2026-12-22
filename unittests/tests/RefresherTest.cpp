@@ -1067,6 +1067,30 @@ TEST(Refresher, SharedDetailTagsDecodeIntoSnapshot)
 	ASSERT_EQUALS(static_cast<std::uint32_t>(1699000000), s.shared.shared_since);
 }
 
+TEST(Refresher, KnownCorruptionDisablesRatingsUntilBothTagsClear)
+{
+	FileMap cache;
+	std::map<std::uint32_t, PartFileEncoderData> rle_state;
+	auto update = [&](const char *md4, const char *aich) {
+		CECPacket resp(EC_OP_SHARED_FILES);
+		CECTag kf(EC_TAG_KNOWNFILE, static_cast<std::uint32_t>(202));
+		if (md4)
+			kf.AddTag(CECTag(EC_TAG_KNOWNFILE_VERIFY_CORRUPT_MD4, std::string(md4)));
+		if (aich)
+			kf.AddTag(CECTag(EC_TAG_KNOWNFILE_VERIFY_CORRUPT_AICH, std::string(aich)));
+		resp.AddTag(kf);
+		ApplyGetUpdateToShared(&resp, cache, rle_state);
+	};
+	update("0", "0:0");
+	ASSERT_FALSE(cache.find(202)->second.CanRate());
+	update(nullptr, nullptr); // Incremental silence preserves the result.
+	ASSERT_FALSE(cache.find(202)->second.CanRate());
+	update("", nullptr);
+	ASSERT_FALSE(cache.find(202)->second.CanRate());
+	update(nullptr, "");
+	ASSERT_TRUE(cache.find(202)->second.CanRate());
+}
+
 // Comment/rating (issue #419): the user's own comment and rating land at the top level; the per-
 // source EC_TAG_PARTFILE_COMMENTS container decodes into download.source_comments, 4 index-grouped
 // children per source, rating -1 = unrated.
