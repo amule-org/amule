@@ -1,5 +1,27 @@
-// Copyright (c) 2026 aMule Team
-// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// This file is part of the aMule Project.
+//
+// Copyright (c) 2003-2026 aMule Team ( https://amule-org.github.io )
+//
+// Any parts of this program derived from the xMule, lMule or eMule project,
+// or contributed by third-party developers are copyrighted by their
+// respective authors.
+//
+// This program is free software; you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation; either version 2 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program; if not, write to the Free Software
+// Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301, USA
+//
+
 #ifndef MEDIAEXECUTABLESIGNATURE_H
 #define MEDIAEXECUTABLESIGNATURE_H
 
@@ -38,7 +60,17 @@ inline constexpr bool LooksExecutable(const std::uint8_t *p, std::size_t size)
 	if (size >= 16 && p[0] == 0x7f && p[1] == 'E' && p[2] == 'L' && p[3] == 'F') {
 		return (p[4] == 1 || p[4] == 2) && (p[5] == 1 || p[5] == 2) && p[6] == 1;
 	}
-	// Thin Mach-O headers. Do not classify the ambiguous fat/Java magic as Mach-O.
+	// Universal Mach-O headers are stored big-endian. The 32-bit magic is
+	// shared with Java class files, whose major version starts at 45. A
+	// small, nonzero architecture count distinguishes the likely headers.
+	if (size >= 8) {
+		const auto magic = Read32(p, false);
+		if (magic == 0xcafebabe || magic == 0xcafebabf) {
+			const auto architectures = Read32(p + 4, false);
+			return architectures >= 1 && architectures <= 44;
+		}
+	}
+	// Thin Mach-O headers.
 	if (size >= 28) {
 		const auto magic = Read32(p, false);
 		const bool little = magic == 0xcefaedfe || magic == 0xcffaedfe;
