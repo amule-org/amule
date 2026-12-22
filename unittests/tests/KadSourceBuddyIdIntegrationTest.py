@@ -18,7 +18,7 @@ from pathlib import Path
 from DaemonRunner import retry_port_collisions, wait_for
 from ECClient import C, string
 from HostAddresses import private_address
-from KadBuddySource import FILE_HASH, NODE_VERSION, SOURCE_PORT, FakeNode
+from KadBuddySource import FILE_HASH, NODE_VERSION, POINTER_KEY, SOURCE_PORT, FakeNode
 from KadDaemon import FILE_SIZE, running_kad_daemon, write_private_contacts
 
 ZERO_ID = bytes(16)
@@ -95,8 +95,10 @@ def run(binary):
     assert routes_in_tags.source_searches > 0, 'the daemon never searched Kad for sources'
     assert not routes_in_tags.callbacks, ('callback request for a type 7 source',
                                           [body.hex() for body in routes_in_tags.callbacks])
+    # Without `bpv` there is no pointer to its next buddy either.
+    assert POINTER_KEY not in routes_in_tags.lookups, 'a pointer lookup for a record without bpv'
     print('PASS: a published buddy hash is looked up; a source without one gets no buddy lookup; '
-          'a result with two source IPs is skipped; a type 7 gets no callback')
+          'a result with two source IPs is skipped; a type 7 gets no callback and no pointer lookup')
 
 
 if __name__ == '__main__':

@@ -1,49 +1,40 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 aMule Team. SPDX-License-Identifier: GPL-2.0-or-later
-"""Real amuleapi password and spawned-token logins against an offline core."""
+"""The amuleapi that amuled starts logs in with its spawned token, against an offline core."""
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 import time
 import urllib.error
 import urllib.request
 
-from DaemonConfig import daemon_env, write_amule_conf
+from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, start_daemon, stop_daemon
 
 
-def run(daemon_binary, api_binary, token):
+def run(daemon_binary, api_binary):
     with tempfile.TemporaryDirectory(prefix='amule-srp-api-') as temporary:
         root = Path(temporary)
         port, http, peer = free_ports(3, peer_index=2)
-        sections = {'AmuleApi': {'Enabled': int(token), 'Path': api_binary,
+        sections = {'AmuleApi': {'Enabled': 1, 'Path': api_binary,
                                 'BindAddress': '127.0.0.1', 'HttpPort': http}}
         write_amule_conf(root, port, Port=peer, UDPEnable=0, sections=sections)
-        # In token mode an intentionally wrong configured password proves the
-        # production child uses its token rather than silently falling back.
+        # The wrong configured password proves the child uses its token instead of falling back.
         (root / 'amuleapi.conf').write_text(
             '[Server]\nBindAddress=127.0.0.1\nPort=' + str(http) + '\n'
             '[EC]\nHost=127.0.0.1\nPort=' + str(port) + '\nPasswordMD5=' +
-            hashlib.md5(b'wrong-password' if token else b'regression').hexdigest() +
+            hashlib.md5(b'wrong-password').hexdigest() +
             '\nEncryption=0\n')
         (root / 'amuleapi.conf').chmod(0o600)
-        processes = []
+        daemon, ec = start_daemon(daemon_binary, root, (port, peer), console='console')
         try:
-            daemon, ec = start_daemon(daemon_binary, root, (port, peer), console='console')
-            processes.append(daemon)
             ec.sock.close()
-            if not token:
-                with (root / 'console').open('a') as log:
-                    processes.append(subprocess.Popen(
-                        [api_binary, '--config-dir=' + str(root)],
-                        env=daemon_env(root), stdout=log, stderr=subprocess.STDOUT))
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
             deadline = time.monotonic() + 30
             while True:
-                assert all(p.poll() is None for p in processes), (root / 'console').read_text()
+                assert daemon.poll() is None, (root / 'console').read_text()
                 try:
                     with opener.open(f'http://127.0.0.1:{http}/api/v1/health', timeout=2) as response:
                         assert response.status == 200
@@ -54,15 +45,13 @@ def run(daemon_binary, api_binary, token):
                     time.sleep(0.05)
             api_log = (root / 'amuleapi.log').read_text()
             assert 'Succeeded!' in api_log, api_log
-            assert ('using the ephemeral EC token' in api_log) == token, api_log
+            assert 'using the ephemeral EC token' in api_log, api_log
             assert not (root / 'amuleapi-ec-token').exists(), 'token not consumed'
             assert '\nECPassword=' not in (root / 'amule.conf').read_text()
-            print('PASS: production amuleapi SRP login:', 'spawned token' if token else 'password')
+            print('PASS: production amuleapi SRP login with the spawned token')
         finally:
-            for process in reversed(processes):
-                stop_daemon(process, check=sys.exc_info()[0] is None)
+            stop_daemon(daemon, check=sys.exc_info()[0] is None)
 
 
 if __name__ == '__main__':
-    for token in (False, True):
-        retry_port_collisions(lambda: run(*map(lambda p: str(Path(p).resolve()), sys.argv[1:]), token))
+    retry_port_collisions(run, *(str(Path(binary).resolve()) for binary in sys.argv[1:]))

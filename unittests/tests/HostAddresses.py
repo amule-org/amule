@@ -26,24 +26,15 @@ def private_address():
     return None
 
 
-def local_peer():
-    # Bind to an address owned by this machine; never send to external fixture IPs.
+def public_peer():
+    """A UDP socket on a public address of this host, or None. Only own_network.sh gives one."""
+    peer = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
-        addresses = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET, socket.SOCK_DGRAM)
+        peer.bind(('203.0.113.1', 0))
+        return peer
     except OSError:
+        peer.close()
         return None
-    for address in addresses:
-        ip = address[4][0]
-        octets = tuple(map(int, ip.split('.')))
-        if octets[0] in (10, 127) or octets[:2] == (192, 168) or (octets[0] == 172 and 16 <= octets[1] <= 31):
-            continue
-        peer = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        try:
-            peer.bind((ip, 0))
-            return peer
-        except OSError:
-            peer.close()
-    return None
 
 
 def local_ipv4(*, private_only=False):
