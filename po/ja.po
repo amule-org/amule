@@ -2898,6 +2898,10 @@ msgid "Client could not be swapped to that file."
 msgstr "クライアントをそのファイルへ切り替えできませんでした。"
 
 #: src/ExternalConn.cpp
+msgid "Rating must be between 0 and 5."
+msgstr ""
+
+#: src/ExternalConn.cpp
 msgid "Duplicate remote-control preference groups are not allowed."
 msgstr "同じリモート操作グループを重複して作成することはできません。"
 

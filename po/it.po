@@ -22,7 +22,7 @@ msgstr ""
 "Project-Id-Version: aMule 2.3.3\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-21 09:56+0000\n"
+"PO-Revision-Date: 2026-12-22 17:26+0000\n"
 "Last-Translator: Got3nks <got3nks@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Italian <https://hosted.weblate.org/projects/amule/amule-application/it/>\n"
 "Language: it\n"
@@ -2928,6 +2928,10 @@ msgid "Client could not be swapped to that file."
 msgstr "Non è stato possibile spostare il client su quel file."
 
 #: src/ExternalConn.cpp
+msgid "Rating must be between 0 and 5."
+msgstr ""
+
+#: src/ExternalConn.cpp
 msgid "Duplicate remote-control preference groups are not allowed."
 msgstr "Non sono consentiti gruppi duplicati di preferenze per il controllo remoto."
 
@@ -3357,7 +3361,7 @@ msgstr "Impossibile aprire '%s': il file non è presente su questo computer."
 #: src/FileLaunch.cpp
 #, c-format
 msgid "'%s' appears to contain an executable program rather than media. aMule did not open it. Check the file with your antivirus."
-msgstr ""
+msgstr "'%s' sembra contenere un programma eseguibile anziché un file multimediale. aMule non l'ha aperto. Controlla il file con il tuo antivirus."
 
 #: src/FileLaunch.cpp
 msgid "Previewing an unfinished download needs a video player: the partly-downloaded file has no type the system can open on its own. One can be set in Preferences -> General."
@@ -3366,12 +3370,11 @@ msgstr "Per visualizzare in anteprima un download non completato è necessario u
 #: src/FileLaunch.cpp
 #, c-format
 msgid "The file '%s' is a program. Opening it may execute code on this computer. Do you want to open it?"
-msgstr ""
+msgstr "Il file '%s' è un programma. Aprirlo può eseguire codice su questo computer. Vuoi aprirlo?"
 
 #: src/FileLaunch.cpp
-#, fuzzy
 msgid "Open executable file?"
-msgstr "&Apri file"
+msgstr "Aprire il file eseguibile?"
 
 #: src/FileLaunch.cpp
 #, c-format
@@ -6405,11 +6408,11 @@ msgstr "È consigliato attivare questa opzione. Non riceverai crediti se \" \"l'
 
 #: src/muuli_wdr.cpp
 msgid "Protect Kad from nodes that keep changing their ID"
-msgstr ""
+msgstr "Proteggi Kad dai nodi che continuano a cambiare il loro ID"
 
 #: src/muuli_wdr.cpp
 msgid "Refuses a Kad node that changes its Kad ID more than once an hour, and bans its address from Kad for 4 hours if it keeps doing so. Fake nodes change IDs to take over parts of the network. Disable only if aMule finds too few Kad contacts."
-msgstr ""
+msgstr "Rifiuta un nodo Kad che cambia il suo ID Kad più di una volta all'ora, e banna il suo indirizzo da Kad per 4 ore se continua a farlo. I nodi falsi cambiano ID per impadronirsi di parti della rete. Disattiva solo se aMule trova troppi pochi contatti Kad."
 
 #: src/muuli_wdr.cpp
 msgid "Protocol Obfuscation"

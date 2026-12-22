@@ -1,20 +1,20 @@
 # SOME DESCRIPTIVE TITLE
 # Copyright (C) YEAR Free Software Foundation, Inc.
 # This file is distributed under the same license as the PACKAGE package.
-# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
-#
+# Rihards Priedītis <rprieditis@gmail.com>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "POT-Creation-Date: 2026-11-26 09:43+0100\n"
-"PO-Revision-Date: 2026-10-07 16:32+0000\n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"PO-Revision-Date: 2026-12-22 17:27+0000\n"
+"Last-Translator: Rihards Priedītis <rprieditis@gmail.com>\n"
 "Language-Team: Latvian <https://hosted.weblate.org/projects/amule/application-man-pages/lv/>\n"
 "Language: lv\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n % 10 == 0 || n % 100 >= 11 && n % 100 <= 19) ? 0 : ((n % 10 == 1 && n % 100 != 11) ? 1 : 2);\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 #. type: TH
 #: amule.1.in
@@ -54,10 +54,8 @@ msgstr "NOSAUKUMS"
 
 #. type: Plain text
 #: amule.1.in
-#, fuzzy
-#| msgid "amule - the all-platform eMule p2p client"
 msgid "amule - the all-platform P2P client for the eD2k and Kad networks"
-msgstr "aMule - daudzplatformu eMule P2P klients"
+msgstr "amule - visu platformu P2P klients eD2k un Kad tīkliem"
 
 #. type: SH
 #: amule.1.in amulecmd.1.in amuled.1.in amulegui.1.in ed2k.1.in
@@ -75,9 +73,8 @@ msgstr "[B<-c> I<E<lt>ceļšE<gt>>] [B<-geometry> I<E<lt>ģeometrijaE<gt>>]"
 
 #. type: Plain text
 #: amule.1.in amuled.1.in amulegui.1.in
-#, fuzzy
 msgid "[B<-t> I<E<lt>numE<gt>>] [I<eD2k-link>|I<collection-file>]"
-msgstr "[B<-t> I<E<lt>numursE<gt>>] [I<eD2k-saite>]"
+msgstr "[B<-t> I<E<lt>numursE<gt>>] [I<eD2k-saite>|I<kolekcijas-datne>]"
 
 #. type: SH
 #: amule.1.in amulecmd.1.in amuled.1.in amulegui.1.in ed2k.1.in
@@ -103,15 +100,14 @@ msgstr "Ielādēt norādītā I<E<lt>ceļaE<gt>> konfigurācijas iestatījumu da
 
 #. type: TP
 #: amule.1.in amuled.1.in amulegui.1.in
-#, fuzzy, no-wrap
-#| msgid "B<[ --amule-config-file>=I<E<lt>pathE<gt>> B<]>"
+#, no-wrap
 msgid "B<[ --log-file>=I<E<lt>fileE<gt>> B<]>"
-msgstr "B<[ --amule-config-file>=I<E<lt>ceļšE<gt>> B<]>"
+msgstr "B<[ --log-file>=I<E<lt>datneE<gt>> B<]>"
 
 #. type: Plain text
 #: amule.1.in amuled.1.in
 msgid "Write logs to the specified filename instead of the default log file.  Overrides the B<LogFilePath> setting under B<[eMule]> in I<amule.conf> for this run only.  Relative paths are resolved against the configuration directory.  The parent directory must already exist and be writable; it is not created automatically.  An empty or absent configuration setting uses I<logfile> in the configuration directory.  On startup, the previous log is backed up to the same path with I<.bak> appended.  If the backup cannot be created, a warning is logged and the current session is appended to the existing log.  Configuration changes take effect after restart."
-msgstr ""
+msgstr "Rakstīt žurnālu norādītajā datnē, nevis noklusējuma žurnāldatnē.  Tikai šai palaišanas reizei ignorē iestatījumu B<LogFilePath> sadaļā B<[eMule]> datnē I<amule.conf>.  Relatīvie ceļi tiek atrisināti attiecībā pret konfigurācijas mapi.  Mapei, kurā atrodas datne, jau jāeksistē un jābūt rakstāmai; tā netiek izveidota automātiski.  Ja konfigurācijas iestatījums ir tukšs vai tā nav, tiek izmantota konfigurācijas mapes datne I<logfile>.  Startējot iepriekšējais žurnāls tiek dublēts tajā pašā ceļā ar sufiksu I<.bak>.  Ja dublējumu nevar izveidot, žurnālā tiek ierakstīts brīdinājums un pašreizējā sesija tiek pievienota esošā žurnāla beigās.  Konfigurācijas izmaiņas stājas spēkā pēc pārstartēšanas."
 
 #. type: TP
 #: amule.1.in amulegui.1.in
@@ -122,7 +118,7 @@ msgstr "B<[ -geometry >I<E<lt>ģeometrijaE<gt>> B<]>"
 #. type: Plain text
 #: amule.1.in amulegui.1.in
 msgid "Sets the geometry of the app. I<E<lt>geomE<gt>> uses the same format as standard X11 apps:\t[B<=>][I<E<lt>widthE<gt>>{B<xX>}I<E<lt>heightE<gt>>][{B<+->}I<E<lt>xoffsetE<gt>>{B<+->}I<E<lt>yoffsetE<gt>>]"
-msgstr ""
+msgstr "Iestata programmas loga ģeometriju. I<E<lt>ģeometrijaE<gt>> izmanto to pašu formātu kā standarta X11 programmas:\t[B<=>][I<E<lt>platumsE<gt>>{B<xX>}I<E<lt>augstumsE<gt>>][{B<+->}I<E<lt>x_nobīdeE<gt>>{B<+->}I<E<lt>y_nobīdeE<gt>>]"
 
 #. type: Plain text
 #: amule.1.in amuled.1.in amulegui.1.in
@@ -137,27 +133,27 @@ msgstr "Atiestata konfigurācijas iestatījumus uz to noklusējuma vērtībām."
 #. type: Plain text
 #: amule.1.in
 msgid "Enable or disable starting aMule on user login, then exit.  The OS-specific store is selected automatically: Windows registry Run key, macOS LaunchAgent, Linux XDG I<.desktop> autostart entry."
-msgstr ""
+msgstr "Ieslēgt vai izslēgt aMule palaišanu, lietotājam piesakoties, un iziet.  Operētājsistēmai atbilstošā krātuve tiek izvēlēta automātiski: Windows reģistra Run atslēga, macOS LaunchAgent, Linux XDG I<.desktop> automātiskās palaišanas ieraksts."
 
 #. type: Plain text
 #: amule.1.in amuled.1.in amulegui.1.in
 msgid "Enable or disable aMule as the current user's default handler for ed2k:// and magnet: links, then exit.  I<E<lt>valueE<gt>> is B<on> or B<off> for both kinds of link, or B<ed2k:on>, B<ed2k:off>, B<magnet:on> or B<magnet:off> for one of them.  The OS-specific store is selected automatically: Windows registry, macOS LaunchServices, Linux XDG I<mimeapps.list>."
-msgstr ""
+msgstr "Iestatīt vai noņemt aMule kā pašreizējā lietotāja noklusējuma apstrādātāju ed2k:// un magnet: saitēm un iziet.  I<E<lt>vērtībaE<gt>> ir B<on> vai B<off> abiem saišu veidiem vai B<ed2k:on>, B<ed2k:off>, B<magnet:on> vai B<magnet:off> vienam no tiem.  Operētājsistēmai atbilstošā krātuve tiek izvēlēta automātiski: Windows reģistrs, macOS LaunchServices, Linux XDG I<mimeapps.list>."
 
 #. type: Plain text
 #: amule.1.in amuled.1.in amulegui.1.in
 msgid "Enable or disable aMule as the current user's handler for I<.emulecollection> files, then exit.  The OS-specific store is selected automatically: Windows registry, macOS LaunchServices, Linux XDG I<mimeapps.list>."
-msgstr ""
+msgstr "Iestatīt vai noņemt aMule kā pašreizējā lietotāja apstrādātāju I<.emulecollection> datnēm un iziet.  Operētājsistēmai atbilstošā krātuve tiek izvēlēta automātiski: Windows reģistrs, macOS LaunchServices, Linux XDG I<mimeapps.list>."
 
 #. type: Plain text
 #: amule.1.in amuled.1.in amulegui.1.in
 msgid "Don't catch fatal exceptions and don't block exit on assertions.  Useful for headless / supervised setups (systemd, watchdog scripts)  where the otherwise-modal assertion dialog prevents auto-restart."
-msgstr ""
+msgstr "Neuztvert fatālus izņēmumus un nebloķēt iziešanu apgalvojumu (assertion) kļūmju gadījumā.  Noderīgi konfigurācijās bez grafiskās vides vai ar uzraudzību (systemd, sargskripti), kur citādi modālais apgalvojuma dialogs neļauj automātiski pārstartēt."
 
 #. type: Plain text
 #: amule.1.in amuled.1.in amulegui.1.in
 msgid "Does not disable stdin."
-msgstr ""
+msgstr "Neatspējo stdin."
 
 #. type: TP
 #: amule.1.in amulegui.1.in
@@ -184,15 +180,14 @@ msgstr "Sniedz īsu lietošanas aprakstu."
 
 #. type: TP
 #: amule.1.in amuled.1.in amulegui.1.in
-#, fuzzy, no-wrap
+#, no-wrap
 msgid "B<[ eD2k-link | collection-file ]>"
-msgstr "B<[ eD2k-saite ]>"
+msgstr "B<[ eD2k-saite | kolekcijas-datne ]>"
 
 #. type: Plain text
 #: amule.1.in amuled.1.in
-#, fuzzy
 msgid "Adds an eD2k-link, or every link in an eMule collection file, to the core."
-msgstr "Pievieno eD2k saiti vai magnētsaiti lejupielādes sarakstam."
+msgstr "Pievieno kodolam eD2k saiti vai katru eMule kolekcijas datnē esošo saiti."
 
 #. type: Plain text
 #: amule.1.in amulecmd.1.in amuled.1.in amulegui.1.in ed2k.1.in
@@ -202,12 +197,12 @@ msgstr "Pievienojamā eD2k saite var būt:"
 #. type: Plain text
 #: amule.1.in amulecmd.1.in amuled.1.in amulegui.1.in ed2k.1.in
 msgid "a file link (ed2k://|file|...), it will be added to the download queue;"
-msgstr "datnes saite (ed2k://|datne|…), datne, ko ietver šī saite, tiks pievienota lejupielādes rindai;"
+msgstr "datnes saite (ed2k://|file|…), datne, ko ietver šī saite, tiks pievienota lejupielādes rindai;"
 
 #. type: Plain text
 #: amule.1.in amulecmd.1.in amuled.1.in amulegui.1.in ed2k.1.in
 msgid "a server link (ed2k://|server|...), it will be added to the server list;"
-msgstr "servera saite (ed2k://|serveris|…), serveris, ko ietver šī saite, tiks pievienots serveru sarakstam;"
+msgstr "servera saite (ed2k://|server|…), serveris, ko ietver šī saite, tiks pievienots serveru sarakstam;"
 
 #. type: Plain text
 #: amule.1.in amuled.1.in amulegui.1.in ed2k.1.in
@@ -222,7 +217,7 @@ msgstr "magnētsaite."
 #. type: Plain text
 #: amule.1.in amuled.1.in amulegui.1.in
 msgid "Alternatively the argument can be the path to an .emulecollection file, or a file:// URL naming one, in which case every link it contains is added to the download queue.  This is what lets a file manager open a collection with aMule."
-msgstr ""
+msgstr "Arguments var būt arī ceļš uz .emulecollection datni vai to norādošs file:// URL; tādā gadījumā katra tajā esošā saite tiek pievienota lejupielādes rindai.  Tas ļauj datņu pārvaldniekam atvērt kolekciju ar aMule."
 
 #. type: SH
 #: amule.1.in amulecmd.1.in amulegui.1.in
@@ -294,7 +289,7 @@ msgstr "aMule un visi ar to saistītie rīki tiek izplatīti saskaņā ar GNU Ge
 #: ../../src/utils/cas/docs/cas.1.in ../../src/utils/wxCas/docs/wxcas.1.in
 #, no-wrap
 msgid "SEE ALSO"
-msgstr "SKATIET ARĪ"
+msgstr "SKATĪT ARĪ"
 
 #. type: SH
 #: amule.1.in amulecmd.1.in amuled.1.in amulegui.1.in ed2k.1.in
@@ -311,7 +306,7 @@ msgstr "AUTORS"
 #: ../../src/utils/aLinkCreator/docs/alcc.1.in
 #: ../../src/utils/cas/docs/cas.1.in ../../src/utils/wxCas/docs/wxcas.1.in
 msgid "This manpage was written by Vollstrecker E<lt>amule@vollstreckernet.deE<gt>"
-msgstr ""
+msgstr "Šo man lapu uzrakstīja Vollstrecker E<lt>amule@vollstreckernet.deE<gt>"
 
 #. type: TH
 #: amulecmd.1.in
@@ -340,17 +335,13 @@ msgstr "amulecmd - komandrindas programma aMule vadīšanai"
 
 #. type: Plain text
 #: amulecmd.1.in
-#, fuzzy
-#| msgid "[B<-t> I<E<lt>nameE<gt>>] [B<-s> I<E<lt>portE<gt>>]"
 msgid "[B<-h> I<E<lt>hostE<gt>>] [B<-p> I<E<lt>portE<gt>>]"
-msgstr "[B<-t> I<E<lt>nosaukumsE<gt>>] [B<-s> I<E<lt>portsE<gt>>]"
+msgstr "[B<-h> I<E<lt>resursdatorsE<gt>>] [B<-p> I<E<lt>portsE<gt>>]"
 
 #. type: Plain text
 #: amulecmd.1.in
-#, fuzzy
-#| msgid "[B<-c> I<E<lt>pathE<gt>>]"
 msgid "[B<-f> I<E<lt>pathE<gt>>]"
-msgstr "[B<-c> I<E<lt>ceļšE<gt>>]"
+msgstr "[B<-f> I<E<lt>ceļšE<gt>>]"
 
 #. type: Plain text
 #: amulecmd.1.in
@@ -371,7 +362,7 @@ msgstr "B<[ -h> I<E<lt>resursdatorsE<gt>>, B<--host>=I<E<lt>resursdatorsE<gt>> B
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Host where aMule is running (default: I<127.0.0.1>).  I<E<lt>hostE<gt>> might be an IP address or a DNS name"
-msgstr ""
+msgstr "Resursdators, kurā darbojas aMule (noklusējums: I<127.0.0.1>).  I<E<lt>resursdatorsE<gt>> var būt IP adrese vai DNS nosaukums"
 
 #. type: TP
 #: amulecmd.1.in
@@ -382,12 +373,12 @@ msgstr "B<[ -p> I<E<lt>portsE<gt>>, B<--port>=I<E<lt>portsE<gt>> B<]>"
 #. type: Plain text
 #: amulecmd.1.in
 msgid "aMule's port for External Connections, as set in Preferences-E<gt>Remote Controls (default: I<4712>)"
-msgstr ""
+msgstr "aMule ārējo savienojumu ports, kā iestatīts sadaļā Iestatījumi-E<gt>Attālinātā vadība (noklusējums: I<4712>)"
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Read the External Connections password from the first line of stdin. Input is hidden on a terminal. Later lines stay on stdin, where amulecmd reads its commands. With B<-w> it replaces a saved password, even when an older file holds two. Without this option and without a saved password, amulecmd asks for the password the same way, so piped input then also starts with the password."
-msgstr ""
+msgstr "Nolasīt ārējo savienojumu paroli no stdin pirmās rindas. Terminālī ievade netiek rādīta. Nākamās rindas paliek stdin, no kurienes amulecmd nolasa savas komandas. Ar B<-w> tā aizstāj saglabāto paroli, pat ja vecākā datnē tādas ir divas. Bez šīs opcijas un bez saglabātas paroles amulecmd paroli prasa tādā pašā veidā, tāpēc arī konveijera ievade tad sākas ar paroli."
 
 #. type: TP
 #: amulecmd.1.in
@@ -403,7 +394,7 @@ msgstr "Lietot norādīto konfigurācijas datni. Pēc noklusējuma tiek lietota 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Do not print any output to stdout."
-msgstr "Neizvadīt nekādus datus konsoles/termināļa ekrānā."
+msgstr "Neizvadīt neko standarta izvadē (stdout)."
 
 #. type: Plain text
 #: amulecmd.1.in
@@ -435,17 +426,17 @@ msgstr "B<[ -c> I<E<lt>komandaE<gt>>, B<--command>=I<E<lt>komandaE<gt>> B<]>"
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Execute I<E<lt>commandE<gt>> as if it was entered at amulecmd's prompt and exit."
-msgstr ""
+msgstr "Izpildīt I<E<lt>komanduE<gt>> tā, it kā tā būtu ievadīta amulecmd uzvednē, un iziet."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Force ZLIB compression on the External Connection link regardless of the dialed-IP locality.  Useful when the server side is reachable over a VPN tunnel that resolves to a LAN IP and the heuristic would otherwise skip compression."
-msgstr ""
+msgstr "Piespiedu kārtā izmantot ZLIB saspiešanu ārējā savienojuma saitē neatkarīgi no tā, vai izsauktā IP adrese ir lokāla.  Noderīgi, ja servera puse ir sasniedzama caur VPN tuneli, kas atrisinās uz LAN IP adresi, un heiristika citādi saspiešanu izlaistu."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Separate the fields of the list commands with spaces, as earlier versions did, instead of tabs.  Client names and file names may contain spaces, so the default tab separator is what lets a script split a row back into its fields; use this only for scripts written against the older output."
-msgstr ""
+msgstr "Atdalīt sarakstu komandu laukus ar atstarpēm, kā to darīja vecākas versijas, nevis ar tabulēšanas zīmēm.  Klientu un datņu nosaukumos var būt atstarpes, tāpēc tieši noklusējuma tabulēšanas atdalītājs ļauj skriptam sadalīt rindu atpakaļ laukos; izmantojiet šo tikai skriptiem, kas rakstīti vecākajai izvadei."
 
 #. type: SH
 #: amulecmd.1.in
@@ -466,17 +457,17 @@ msgstr "Pievieno eD2k saiti vai magnētsaiti lejupielādes sarakstam."
 #. type: Plain text
 #: amulecmd.1.in
 msgid "a serverlist link, in which case all servers in the list will be added to the server list."
-msgstr ""
+msgstr "serveru saraksta saite, šajā gadījumā visi sarakstā esošie serveri tiks pievienoti serveru sarakstam."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "The magnet link must contain the eD2k hash and file length."
-msgstr "Magnētsaitei jāsatur eD2k kontrolsumma un datnes izmērs."
+msgstr "Magnētsaitei jāsatur eD2k jaucējvērtība un datnes izmērs."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Cancels the download specified by I<E<lt>hashE<gt>> or I<E<lt>numberE<gt>>. To get the value use B<show>."
-msgstr ""
+msgstr "Atceļ lejupielādi, kas norādīta ar I<E<lt>jaucējvērtībuE<gt>> vai I<E<lt>numuruE<gt>>. Lai iegūtu vērtību, izmantojiet B<show>."
 
 #. type: Plain text
 #: amulecmd.1.in
@@ -486,12 +477,12 @@ msgstr "Pieslēgties tīklam."
 #. type: Plain text
 #: amulecmd.1.in
 msgid "This will connect to all networks that are enabled in Preferences."
-msgstr ""
+msgstr "Tiks izveidots savienojums ar visiem tīkliem, kas iespējoti iestatījumos."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "With the optional parameter you can specify which network to connect to. Giving a server address in the form of IP:Port (where IP is either a dotted decimal IPv4 address or a resolvable DNS name) aMule will connect to that server only."
-msgstr ""
+msgstr "Ar neobligāto parametru varat norādīt, kuram tīklam pieslēgties. Ja norāda servera adresi formā IP:Ports (kur IP ir ar punktiem atdalīta decimāla IPv4 adrese vai atrisināms DNS nosaukums), aMule pieslēgsies tikai šim serverim."
 
 #. type: Plain text
 #: amulecmd.1.in
@@ -506,7 +497,7 @@ msgstr "Sākt datnes lejupielādi."
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Give the I<E<lt>numberE<gt>> of a file as listed by B<results>, optionally followed by a search I<E<lt>idE<gt>> (as printed by B<search>). Without an id, the number refers to the last B<results> output, or to the most recently started search if nothing was listed yet.  Example: 'download 12' downloads file 12 of the last results; 'download 12 3' downloads file 12 of search 3."
-msgstr ""
+msgstr "Norādiet datnes I<E<lt>numuruE<gt>>, kā to uzrāda B<results>, pēc izvēles kopā ar meklēšanas I<E<lt>idE<gt>> (kā to izvada B<search>). Bez ID numurs attiecas uz pēdējo B<results> izvadi vai uz pēdējo sākto meklēšanu, ja vēl nekas nav uzskaitīts.  Piemērs: 'download 12' lejupielādē datni 12 no pēdējiem rezultātiem; 'download 12 3' lejupielādē datni 12 no meklēšanas 3."
 
 #. type: Plain text
 #: amulecmd.1.in
@@ -531,22 +522,22 @@ msgstr "Iegūt datu pārraides ierobežojumu iestatījumus."
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Get IPFilter preferences."
-msgstr ""
+msgstr "Iegūt IPFilter iestatījumus."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Prints a short usage description.  If called without parameter, it shows a list of available commands.  If called with I<E<lt>commandE<gt>>, it shows a short description of the given command."
-msgstr ""
+msgstr "Izvada īsu lietošanas aprakstu.  Ja izsaukta bez parametra, parāda pieejamo komandu sarakstu.  Ja izsaukta ar I<E<lt>komanduE<gt>>, parāda norādītās komandas īsu aprakstu."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Pauses the download specified by I<E<lt>hashE<gt>> or I<E<lt>numberE<gt>>. To get the value use B<show>."
-msgstr ""
+msgstr "Pauzē lejupielādi, kas norādīta ar I<E<lt>jaucējvērtībuE<gt>> vai I<E<lt>numuruE<gt>>. Lai iegūtu vērtību, izmantojiet B<show>."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Set priority of a download specified by I<E<lt>hashE<gt>> or I<E<lt>numberE<gt>>."
-msgstr ""
+msgstr "Iestatīt prioritāti lejupielādei, kas norādīta ar I<E<lt>jaucējvērtībuE<gt>> vai I<E<lt>numuruE<gt>>."
 
 #. type: Plain text
 #: amulecmd.1.in
@@ -571,27 +562,27 @@ msgstr "Zema prioritāte."
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Normal priority."
-msgstr "Normāla prioritāte."
+msgstr "Parasta prioritāte."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Shows the progress of an on-going search. Optionally takes a search I<E<lt>idE<gt>> (as printed by B<search>); with no id, shows the most recently started search."
-msgstr ""
+msgstr "Parāda notiekošas meklēšanas gaitu. Pēc izvēles pieņem meklēšanas I<E<lt>idE<gt>> (kā to izvada B<search>); bez ID parāda pēdējo sākto meklēšanu."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "A synonym of the B<exit> command."
-msgstr "Tas pats, kas B<exit> jeb B<exit> komandas sinonīms."
+msgstr "Komandas B<exit> sinonīms."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Reloads a given object."
-msgstr ""
+msgstr "Pārlādē norādīto objektu."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Reload shared files list."
-msgstr "Pārlādēt kopīgoto datņu sarakstu."
+msgstr "Pārlādēt koplietoto datņu sarakstu."
 
 #. type: Plain text
 #: amulecmd.1.in
@@ -606,37 +597,37 @@ msgstr "Notīrīt žurnālu."
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Shows you the results of a search. Optionally takes a search I<E<lt>idE<gt>> (as printed by B<search>); with no id, shows the most recently started search.  Several searches can be kept on the daemon at once and addressed by id."
-msgstr ""
+msgstr "Parāda meklēšanas rezultātus. Pēc izvēles pieņem meklēšanas I<E<lt>idE<gt>> (kā to izvada B<search>); bez ID parāda pēdējo sākto meklēšanu.  Dēmonā vienlaikus var glabāt vairākas meklēšanas un vērsties pie tām pēc ID."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Resumes the download specified by I<E<lt>hashE<gt>> or I<E<lt>numberE<gt>>. To get the value use B<show>."
-msgstr ""
+msgstr "Atsāk lejupielādi, kas norādīta ar I<E<lt>jaucējvērtībuE<gt>> vai I<E<lt>numuruE<gt>>. Lai iegūtu vērtību, izmantojiet B<show>."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Lists retained search IDs and queries, including searches started by other clients."
-msgstr ""
+msgstr "Uzskaita saglabāto meklēšanu ID un vaicājumus, ieskaitot citu klientu sāktās meklēšanas."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Stops activity for the specified search while retaining its results."
-msgstr ""
+msgstr "Aptur norādītās meklēšanas darbību, saglabājot tās rezultātus."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Requests more Kad results for the specified search. Further results are not guaranteed.  The reply reports whether later requests remain possible, or whether that information is unavailable from an older daemon."
-msgstr ""
+msgstr "Pieprasa vairāk Kad rezultātu norādītajai meklēšanai. Papildu rezultāti netiek garantēti.  Atbildē norādīts, vai turpmāki pieprasījumi joprojām iespējami vai arī vecāks dēmons šo informāciju nesniedz."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "These management commands require daemon support for search listing and multiple searches.  Use an explicit ID from B<search list> for stop and more."
-msgstr ""
+msgstr "Šīm pārvaldības komandām nepieciešams dēmona atbalsts meklēšanu uzskaitīšanai un vairākām meklēšanām.  Komandām stop un more izmantojiet tieši norādītu ID no B<search list>."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Makes a search for the given I<E<lt>keywordE<gt>>. A search type and a keyword to search is mandatory to do this.  Example: 'search kad amule' performs a kad search for 'amule'.  Prints a search id; pass it to B<results> or B<progress> to address this search. Several searches can run at once, each with its own id."
-msgstr ""
+msgstr "Veic meklēšanu pēc norādītā I<E<lt>atslēgvārdaE<gt>>. Lai to darītu, obligāti jānorāda meklēšanas veids un meklējamais atslēgvārds.  Piemērs: 'search kad amule' veic Kad meklēšanu vārdam 'amule'.  Izvada meklēšanas ID; nododiet to komandai B<results> vai B<progress>, lai vērstos pie šīs meklēšanas. Vienlaikus var notikt vairākas meklēšanas, katra ar savu ID."
 
 #. type: Plain text
 #: amulecmd.1.in
@@ -646,7 +637,7 @@ msgstr "Iespējamie meklēšanas veidi:"
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Searches eD2k and Kad together, using the available network if the other cannot start. Requires a daemon advertising All search support; older daemons return a clear error without starting a search. Example: 'search all amule'."
-msgstr ""
+msgstr "Meklē eD2k un Kad tīklā vienlaikus; ja vienā tīklā meklēšanu nevar sākt, izmanto pieejamo tīklu. Nepieciešams dēmons, kas izziņo meklēšanas visos tīklos (All) atbalstu; vecāki dēmoni atgriež skaidru kļūdu, nesākot meklēšanu. Piemērs: 'search all amule'."
 
 #. type: Plain text
 #: amulecmd.1.in
@@ -666,12 +657,12 @@ msgstr "Veic vietējo meklēšanu."
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Optional filters can be placed before, after, or interleaved with the search keyword(s):"
-msgstr ""
+msgstr "Pirms, pēc vai starp meklēšanas atslēgvārdu(-iem) var norādīt papildu filtrus:"
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Restrict results to the given file type."
-msgstr ""
+msgstr "Ierobežot rezultātus līdz norādītajam datnes tipam."
 
 #. type: Plain text
 #: amulecmd.1.in
@@ -681,67 +672,65 @@ msgstr "Atlasīt rezultātus tikai ar noteiktu datnes paplašinājumu (piem.,\\ 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Minimum number of sources a result must report."
-msgstr ""
+msgstr "Minimālais avotu skaits, kas jānorāda rezultātam."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Smallest file size to return. Suffixes use binary multipliers (K = 1024, M = K\\(mu1024, G = M\\(mu1024); no suffix means bytes."
-msgstr ""
+msgstr "Mazākais atgriežamais datnes izmērs. Sufiksi izmanto binārus reizinātājus (K = 1024, M = K\\(mu1024, G = M\\(mu1024); bez sufiksa — baiti."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Largest file size to return. Same suffixes as B<--min-size>."
-msgstr ""
+msgstr "Lielākais atgriežamais datnes izmērs. Sufiksi tādi paši kā B<--min-size>."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Media filters:"
-msgstr ""
+msgstr "Multivides filtri:"
 
 #. type: TP
 #: amulecmd.1.in
-#, fuzzy, no-wrap
-#| msgid "[B<-t> I<E<lt>numE<gt>>]"
+#, no-wrap
 msgid "B<--min-bitrate> I<E<lt>kbpsE<gt>>"
-msgstr "[B<-t> I<E<lt>numursE<gt>>]"
+msgstr "B<--min-bitrate> I<E<lt>kbpsE<gt>>"
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Minimum bitrate as a whole number from 0 to 1000000."
-msgstr ""
+msgstr "Minimālais bitu ātrums kā vesels skaitlis no 0 līdz 1000000."
 
 #. type: TP
 #: amulecmd.1.in
-#, fuzzy, no-wrap
-#| msgid "[B<-t> I<E<lt>numE<gt>>]"
+#, no-wrap
 msgid "B<--min-duration> I<E<lt>secondsE<gt>>"
-msgstr "[B<-t> I<E<lt>numursE<gt>>]"
+msgstr "B<--min-duration> I<E<lt>sekundesE<gt>>"
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Minimum duration as a whole number from 0 to 86400."
-msgstr ""
+msgstr "Minimālais ilgums sekundēs kā vesels skaitlis no 0 līdz 86400."
 
 #. type: TP
 #: amulecmd.1.in
 #, no-wrap
 msgid "B<--codec>, B<--title>, B<--album>, B<--artist> I<E<lt>textE<gt>>"
-msgstr ""
+msgstr "B<--codec>, B<--title>, B<--album>, B<--artist> I<E<lt>tekstsE<gt>>"
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Each option takes a text value. Enclose values containing spaces in single or double quotes.  When using B<-c>, preserve those quotes inside the command string passed by the shell."
-msgstr ""
+msgstr "Katra opcija pieņem teksta vērtību. Vērtības, kas satur atstarpes, ielieciet vienpēdiņās vai dubultpēdiņās.  Lietojot B<-c>, saglabājiet šīs pēdiņas čaulas nodotajā komandas virknē."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Zero or empty media values impose no constraint. Nonempty media filters require daemon support. Kad applies these filters; eD2k servers may ignore them."
-msgstr ""
+msgstr "Nulles vai tukšas multivides vērtības neko neierobežo. Netukšiem multivides filtriem nepieciešams dēmona atbalsts. Kad lieto šos filtrus; eD2k serveri tos var ignorēt."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Example: 'search global linux iso --type Iso --min-size 100M' returns results for 'linux iso' of file-type Iso at least 100 MiB."
-msgstr ""
+msgstr "Piemērs: 'search global linux iso --type Iso --min-size 100M' atgriež Iso tipa datnes vaicājumam 'linux iso', kas ir vismaz 100 MiB lielas."
 
 #. type: Plain text
 #: amulecmd.1.in
@@ -756,12 +745,12 @@ msgstr "Iestatīt datu pārraides ierobežojumus."
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Set IPFilter preferences."
-msgstr ""
+msgstr "Iestatīt IPFilter iestatījumus."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Shows upload/download queue, servers list or shared files list."
-msgstr ""
+msgstr "Parāda augšupielādes/lejupielādes rindu, serveru sarakstu vai koplietoto datņu sarakstu."
 
 #. type: Plain text
 #: amulecmd.1.in
@@ -781,7 +770,7 @@ msgstr "Rādīt serveru sarakstu."
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Show shared files list."
-msgstr "Parādīt kopīgoto datņu sarakstu."
+msgstr "Parādīt koplietoto datņu sarakstu."
 
 #. type: Plain text
 #: amulecmd.1.in
@@ -791,7 +780,7 @@ msgstr "Rādīt augšupielādes rindu."
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Shutdown the remote running core (amule/amuled).  This will also shut down the text client, since it is unusable without a running core."
-msgstr ""
+msgstr "Izslēdz attālināti darbojošos kodolu (amule/amuled).  Tas izslēgs arī teksta klientu, jo bez darbojoša kodola tas nav izmantojams."
 
 #. type: Plain text
 #: amulecmd.1.in
@@ -801,12 +790,12 @@ msgstr "Parādīt statistiku."
 #. type: Plain text
 #: amulecmd.1.in
 msgid "The optional I<E<lt>numberE<gt>> in the range of 0-255 can be passed as argument to this command, which tells how many entries of the client version subtree should be shown. Passing 0, or omitting it means 'unlimited'."
-msgstr ""
+msgstr "Šai komandai kā argumentu var nodot neobligātu I<E<lt>numuruE<gt>> diapazonā 0–255, kas nosaka, cik klientu versiju apakškoka ierakstu rādīt. Ja nodod 0 vai to izlaiž, tas nozīmē „neierobežoti”."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Example: 'statistics 5' will show only the top 5 versions for each client type."
-msgstr ""
+msgstr "Piemērs: 'statistics 5' parādīs tikai 5 populārākās versijas katram klienta tipam."
 
 #. type: Plain text
 #: amulecmd.1.in
@@ -822,7 +811,7 @@ msgstr "Valodas"
 #. type: Plain text
 #: amulecmd.1.in
 msgid "The I<E<lt>langE<gt>> parameter for the B<-l> option has the following form: I<lang>[B<_>I<LANG>][B<.>I<encoding>][B<@>I<modifier>] where I<lang> is the primary language, I<LANG> is a sublanguage/territory, I<encoding> is the character set to use and I<modifier> allows the user to select a specific instance of localization data within a single category."
-msgstr ""
+msgstr "Opcijas B<-l> parametram I<E<lt>valodaE<gt>> ir šāda forma: I<lang>[B<_>I<LANG>][B<.>I<encoding>][B<@>I<modifier>], kur I<lang> ir primārā valoda, I<LANG> ir apakšvaloda/teritorija, I<encoding> ir izmantojamā rakstzīmju kopa un I<modifier> ļauj lietotājam izvēlēties konkrētu lokalizācijas datu instanci vienas kategorijas ietvaros."
 
 #. type: Plain text
 #: amulecmd.1.in
@@ -832,7 +821,7 @@ msgstr "Piemēram, derīgas ir šādas virknes:"
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Though all the above strings are accepted as valid language definitions, I<encoding> and I<modifier> are yet unused."
-msgstr ""
+msgstr "Lai gan visas iepriekš minētās virknes tiek pieņemtas kā derīgas valodas definīcijas, I<encoding> un I<modifier> pagaidām netiek izmantoti."
 
 #. type: Plain text
 #: amulecmd.1.in
@@ -852,7 +841,7 @@ msgstr "~/.aMule/remote.conf"
 #. type: Plain text
 #: amulecmd.1.in
 msgid "The password is saved as an MD5 digest in [EC]/PasswordMD5, the same key as in amuleapi.conf. An [EC]/Password key from an older file is moved there on load."
-msgstr ""
+msgstr "Parole tiek saglabāta kā MD5 jaucējvērtība atslēgā [EC]/PasswordMD5 — tajā pašā atslēgā, kas amuleapi.conf. Atslēga [EC]/Password no vecākas datnes ielādes laikā tiek pārvietota uz turieni."
 
 #. type: SH
 #: amulecmd.1.in
@@ -863,19 +852,17 @@ msgstr "PIEMĒRS"
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Typically amulecmd will be first run as:"
-msgstr ""
+msgstr "Parasti amulecmd pirmo reizi tiek palaista šādi:"
 
 #. type: Plain text
 #: amulecmd.1.in
-#, fuzzy
-#| msgid "B<amulecmd> B<-h> I<hostname> B<-p> I<ECport> B<-P> I<ECpassword> B<-w>"
 msgid "B<amulecmd> B<-h> I<hostname> B<-p> I<ECport> B<--password-stdin> B<-w>"
-msgstr "B<amulecmd> B<-h> I<resursdatora_nosaukums> B<-p> I<EC_ports> B<-P> I<EC_parole> B<-w>"
+msgstr "B<amulecmd> B<-h> I<resursdatora_nosaukums> B<-p> I<EC_ports> B<--password-stdin> B<-w>"
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "This will save settings to I<$HOME/.aMule/remote.conf>, and later you only need to type:"
-msgstr ""
+msgstr "Tas saglabās iestatījumus datnē I<$HOME/.aMule/remote.conf>, un vēlāk jums atliks ierakstīt tikai:"
 
 #. type: Plain text
 #: amulecmd.1.in
@@ -892,20 +879,18 @@ msgstr "AMULED"
 #: amuled.1.in
 #, no-wrap
 msgid "aMule Daemon v@PACKAGE_VERSION@"
-msgstr "aMule fona programma v@PACKAGE_VERSION@"
+msgstr "aMule dēmons v@PACKAGE_VERSION@"
 
 #. type: TH
 #: amuled.1.in
 #, no-wrap
 msgid "aMule Daemon"
-msgstr "aMule fona programma"
+msgstr "aMule dēmons"
 
 #. type: Plain text
 #: amuled.1.in
-#, fuzzy
-#| msgid "amuled - the all-platform eMule p2p client - daemonized version"
 msgid "amuled - the all-platform P2P client for the eD2k and Kad networks - daemonized version"
-msgstr "amuled - visu operētājsistēmu eMule P2P klients - fona programma"
+msgstr "amuled - visu platformu P2P klients eD2k un Kad tīkliem - dēmona versija"
 
 #. type: Plain text
 #: amuled.1.in ../../src/utils/cas/docs/cas.1.in
@@ -920,7 +905,7 @@ msgstr "[B<-p> I<E<lt>ceļšE<gt>>]"
 #. type: Plain text
 #: amuled.1.in
 msgid "Forks to background."
-msgstr ""
+msgstr "Pāriet darbam fonā."
 
 #. type: TP
 #: amuled.1.in
@@ -931,17 +916,17 @@ msgstr "B<[ -p> I<E<lt>ceļšE<gt>>, B<--pid-file>=I<E<lt>ceļšE<gt>> B<]>"
 #. type: Plain text
 #: amuled.1.in
 msgid "After fork, create a pid-file in the I<E<lt>pathE<gt>>.  I<E<lt>pathE<gt>> has to contain the filename."
-msgstr ""
+msgstr "Pēc pāriešanas fonā izveidot pid datni I<E<lt>ceļāE<gt>>.  I<E<lt>CeļāE<gt>> jāiekļauj arī datnes nosaukums."
 
 #. type: Plain text
 #: amuled.1.in
 msgid "Set the External Connections password, enable External Connections, then exit without starting the core. Terminal input is hidden and confirmed; redirected stdin supplies one line without confirmation. An empty password is rejected.  Refused while aMule or another amuled uses the same config dir."
-msgstr ""
+msgstr "Iestatīt ārējo savienojumu paroli, iespējot ārējos savienojumus un iziet, nestartējot kodolu. Termināļa ievade netiek rādīta un tiek apstiprināta; pāradresēts stdin sniedz vienu rindu bez apstiprināšanas. Tukša parole tiek noraidīta.  Atteikts, ja to pašu konfigurācijas mapi izmanto aMule vai cits amuled."
 
 #. type: Plain text
 #: amuled.1.in
 msgid "Enable or disable starting amuled on user login, then exit.  The OS-specific store is selected automatically: Windows registry Run key, macOS LaunchAgent, Linux XDG I<.desktop> autostart entry."
-msgstr ""
+msgstr "Ieslēgt vai izslēgt amuled palaišanu, lietotājam piesakoties, un iziet.  Operētājsistēmai atbilstošā krātuve tiek izvēlēta automātiski: Windows reģistra Run atslēga, macOS LaunchAgent, Linux XDG I<.desktop> automātiskās palaišanas ieraksts."
 
 #. type: TP
 #: amuled.1.in
@@ -951,25 +936,25 @@ msgstr "B<[ -t> I<E<lt>numursE<gt>>, B<--category>=I<E<lt>numursE<gt>> B<]>"
 
 #. type: TP
 #: amuled.1.in
-#, fuzzy, no-wrap
+#, no-wrap
 msgid "I<~/.aMule/allowed-remote-dirs.dat>"
-msgstr "~/.aMule/remote.conf"
+msgstr "I<~/.aMule/allowed-remote-dirs.dat>"
 
 #. type: Plain text
 #: amuled.1.in
 msgid "The folders a remote EC or amuleapi client may point the incoming, temporary, shared or category download folders at, one absolute path per line. Empty or absent (the default) means every such remote folder change is refused. On a daemon-only install, such as a container or the Android port with no monolithic aMule to edit the list in its GUI, create or edit this file and restart B<amuled> to allow remote folder changes; relative lines are ignored."
-msgstr ""
+msgstr "Mapes, uz kurām attālināts EC vai amuleapi klients drīkst norādīt ienākošo, pagaidu, koplietoto vai kategoriju lejupielāžu mapes, pa vienam absolūtajam ceļam rindā. Ja datne ir tukša vai tās nav (noklusējums), jebkuras šādas attālinātas mapju izmaiņas tiek noraidītas. Instalācijā tikai ar dēmonu, piemēram, konteinerā vai Android versijā, kur nav monolītās aMule, kuras GUI varētu rediģēt šo sarakstu, izveidojiet vai rediģējiet šo datni un pārstartējiet B<amuled>, lai atļautu attālinātas mapju izmaiņas; relatīvās rindas tiek ignorētas."
 
 #. type: SH
 #: amuled.1.in
 #, no-wrap
 msgid "MEDIA METADATA"
-msgstr ""
+msgstr "MULTIVIDES METADATI"
 
 #. type: Plain text
 #: amuled.1.in
 msgid "B<amuled> runs its bundled B<amule-media-probe> helper on each received file to extract the length, bitrate and codec tags it then publishes to the network. The helper must sit next to the B<amuled> executable. This is on by default (B<Enabled=1> under B<[MediaMetadata]> in I<amule.conf>); set B<Enabled=0> there and restart to turn it off."
-msgstr ""
+msgstr "B<amuled> katrai saņemtajai datnei palaiž komplektā iekļauto palīgprogrammu B<amule-media-probe>, lai izgūtu garumu, bitu ātrumu un kodeka birkas, ko pēc tam publicē tīklā. Palīgprogrammai jāatrodas blakus B<amuled> izpildāmajai datnei. Pēc noklusējuma tas ir ieslēgts (B<Enabled=1> sadaļā B<[MediaMetadata]> datnē I<amule.conf>); lai to izslēgtu, iestatiet tur B<Enabled=0> un pārstartējiet."
 
 #. type: TH
 #: amulegui.1.in
@@ -987,7 +972,7 @@ msgstr "aMuleGUI v@PACKAGE_VERSION@"
 #: amulegui.1.in
 #, no-wrap
 msgid "aMuleGUI"
-msgstr "aMule grafiskā lietotāja saskarne"
+msgstr "aMuleGUI"
 
 #. type: Plain text
 #: amulegui.1.in
@@ -997,12 +982,12 @@ msgstr "amulegui - aMule vadības programma ar grafisko lietotāja saskarni (GUI
 #. type: Plain text
 #: amulegui.1.in
 msgid "B<amulegui> is a client program, and can be connected to amule or amuled via EC. You can manage your amule program with it. It provides almost the same functionalities as amule, even if the core works on another computer."
-msgstr ""
+msgstr "B<amulegui> ir klientprogramma, ko var pieslēgt amule vai amuled caur EC. Ar to varat pārvaldīt savu amule programmu. Tā nodrošina gandrīz tās pašas funkcijas kā amule, pat ja kodols darbojas citā datorā."
 
 #. type: Plain text
 #: amulegui.1.in
 msgid "Write logs to the specified filename instead of the default log file.  Overrides the B<LogFilePath> setting under B<[eMule]> in I<remote.conf> for this run only.  Relative paths are resolved against the configuration directory.  The parent directory must already exist and be writable; it is not created automatically.  An empty or absent configuration setting uses I<remotelogfile> in the configuration directory.  On startup, the previous log is backed up to the same path with I<.bak> appended.  If the backup cannot be created, a warning is logged and the current session is appended to the existing log.  Configuration changes take effect after restart."
-msgstr ""
+msgstr "Rakstīt žurnālu norādītajā datnē, nevis noklusējuma žurnāldatnē.  Tikai šai palaišanas reizei ignorē iestatījumu B<LogFilePath> sadaļā B<[eMule]> datnē I<remote.conf>.  Relatīvie ceļi tiek atrisināti attiecībā pret konfigurācijas mapi.  Mapei, kurā atrodas datne, jau jāeksistē un jābūt rakstāmai; tā netiek izveidota automātiski.  Ja konfigurācijas iestatījums ir tukšs vai tā nav, tiek izmantota konfigurācijas mapes datne I<remotelogfile>.  Startējot iepriekšējais žurnāls tiek dublēts tajā pašā ceļā ar sufiksu I<.bak>.  Ja dublējumu nevar izveidot, žurnālā tiek ierakstīts brīdinājums un pašreizējā sesija tiek pievienota esošā žurnāla beigās.  Konfigurācijas izmaiņas stājas spēkā pēc pārstartēšanas."
 
 #. type: Plain text
 #: amulegui.1.in
@@ -1012,56 +997,55 @@ msgstr "Izlaist savienojuma logu."
 #. type: Plain text
 #: amulegui.1.in
 msgid "Enable or disable starting amulegui on user login, then exit.  The OS-specific store is selected automatically: Windows registry Run key, macOS LaunchAgent, Linux XDG I<.desktop> autostart entry."
-msgstr ""
+msgstr "Ieslēgt vai izslēgt amulegui palaišanu, lietotājam piesakoties, un iziet.  Operētājsistēmai atbilstošā krātuve tiek izvēlēta automātiski: Windows reģistra Run atslēga, macOS LaunchAgent, Linux XDG I<.desktop> automātiskās palaišanas ieraksts."
 
 #. type: Plain text
 #: amulegui.1.in
 msgid "Sends an eD2k-link, or every link in an eMule collection file, to the connected core."
-msgstr ""
+msgstr "Nosūta pievienotajam kodolam eD2k saiti vai katru eMule kolekcijas datnē esošo saiti."
 
 #. type: TP
 #: amulegui.1.in
-#, fuzzy, no-wrap
+#, no-wrap
 msgid "I<~/.aMule/remote.conf>"
-msgstr "~/.aMule/remote.conf"
+msgstr "I<~/.aMule/remote.conf>"
 
 #. type: Plain text
 #: amulegui.1.in
 msgid "Settings, including the core to connect to."
-msgstr ""
+msgstr "Iestatījumi, tostarp kodols, kuram pieslēgties."
 
 #. type: TP
 #: amulegui.1.in
-#, fuzzy, no-wrap
+#, no-wrap
 msgid "I<~/.aMule/remotelogfile>"
-msgstr "~/.aMule/remote.conf"
+msgstr "I<~/.aMule/remotelogfile>"
 
 #. type: Plain text
 #: amulegui.1.in
-#, fuzzy
 msgid "The log."
-msgstr "Skatīt žurnālu."
+msgstr "Žurnāls."
 
 #. type: TP
 #: amulegui.1.in
-#, fuzzy, no-wrap
+#, no-wrap
 msgid "I<~/.aMule/ED2KLinks>"
-msgstr "~/.aMule/ED2KLinks"
+msgstr "I<~/.aMule/ED2KLinks>"
 
 #. type: Plain text
 #: amulegui.1.in
 msgid "Links passed on the command line, waiting to be sent to the core."
-msgstr ""
+msgstr "Komandrindā nodotās saites, kas gaida nosūtīšanu kodolam."
 
 #. type: Plain text
 #: amulegui.1.in
 msgid "This manpage was written by Julien Delange for Debian E<lt>julien AT gunnm DOT orgE<gt>"
-msgstr ""
+msgstr "Šo man lapu Debian vajadzībām uzrakstīja Julien Delange E<lt>julien AT gunnm DOT orgE<gt>"
 
 #. type: Plain text
 #: amulegui.1.in
 msgid "This manpage was rewritten by Vollstrecker E<lt>amule@vollstreckernet.deE<gt>"
-msgstr ""
+msgstr "Šo man lapu pārrakstīja Vollstrecker E<lt>amule@vollstreckernet.deE<gt>"
 
 #. type: TH
 #: ed2k.1.in
@@ -1093,7 +1077,7 @@ msgstr "I<E<lt>eD2k-saiteE<gt>>"
 #. type: Plain text
 #: ed2k.1.in
 msgid "Sends the given I<E<lt>eD2k-linkE<gt>> to aMule, i.e. writes it to the file ~/.aMule/ED2KLinks, which will be checked by aMule every second for links."
-msgstr ""
+msgstr "Nosūta norādīto I<E<lt>eD2k-saitiE<gt>> uz aMule, t.i., ieraksta to datnē ~/.aMule/ED2KLinks, kurā aMule ik sekundi meklē saites."
 
 #. type: TP
 #: ed2k.1.in
@@ -1104,17 +1088,17 @@ msgstr "B<[ -t> I<E<lt>numursE<gt>>, B<--category> I<E<lt>numursE<gt>> B<]>"
 #. type: Plain text
 #: ed2k.1.in
 msgid "Set category for passed eD2k links to I<E<lt>numE<gt>>.  Unlike B<--config-dir>, the parser reads the value as the next argument and does not accept B<--category>=I<E<lt>numE<gt>> syntax."
-msgstr ""
+msgstr "Iestata nodotajām eD2k saitēm kategorijas I<E<lt>numuruE<gt>>.  Atšķirībā no B<--config-dir> parsētājs nolasa vērtību kā nākamo argumentu un nepieņem sintaksi B<--category>=I<E<lt>numursE<gt>>."
 
 #. type: Plain text
 #: ed2k.1.in
 msgid "Loads all links found in the emulecollection given as I<E<lt>ed2k-linkE<gt>>"
-msgstr ""
+msgstr "Ielādē visas saites, kas atrodamas emulecollection datnē, kura norādīta kā I<E<lt>eD2k-saiteE<gt>>"
 
 #. type: Plain text
 #: ed2k.1.in
 msgid "Lists all links found in the emulecollection given as I<E<lt>ed2k-linkE<gt>>"
-msgstr ""
+msgstr "Uzskaita visas saites, kas atrodamas emulecollection datnē, kura norādīta kā I<E<lt>eD2k-saiteE<gt>>"
 
 #. type: TP
 #: ed2k.1.in
@@ -1140,7 +1124,7 @@ msgstr "emulecollection datne."
 #. type: Plain text
 #: ed2k.1.in
 msgid "B<The order in which you give the parameters is important.> You can give more than one link, and every link can have it's own params.  For example B<ed2k E<lt>link1E<gt> -t2 E<lt>link2E<gt>> will download I<E<lt>link1E<gt>> in standard category and I<E<lt>link2E<gt>> in category 2."
-msgstr ""
+msgstr "B<Parametru norādīšanas secībai ir nozīme.> Varat norādīt vairāk nekā vienu saiti, un katrai saitei var būt savi parametri.  Piemēram, B<ed2k E<lt>saite1E<gt> -t2 E<lt>saite2E<gt>> lejupielādēs I<E<lt>saite1E<gt>> standarta kategorijā un I<E<lt>saite2E<gt>> 2. kategorijā."
 
 #. type: Plain text
 #: ed2k.1.in
@@ -1167,7 +1151,7 @@ msgstr "aLinkCreator - aMule eD2k saites veidotājs"
 #. type: Plain text
 #: ../../src/utils/aLinkCreator/docs/alc.1.in
 msgid "B<alc> is a graphical utility to create an eD2k link to any file on your computer."
-msgstr ""
+msgstr "B<alc> ir grafisks rīks, ar ko izveidot eD2k saiti jebkurai datnei jūsu datorā."
 
 #. type: Plain text
 #: ../../src/utils/aLinkCreator/docs/alc.1.in
@@ -1200,17 +1184,17 @@ msgstr "I<E<lt>ievaddatņu_sarakstsE<gt>>"
 #. type: Plain text
 #: ../../src/utils/aLinkCreator/docs/alcc.1.in
 msgid "Compute the eD2k links of all the input files given in the I<E<lt>inputfiles_listE<gt>> (There can be one or more files)."
-msgstr ""
+msgstr "Aprēķināt eD2k saites visām ievaddatnēm, kas norādītas I<E<lt>ievaddatņu_sarakstsE<gt>> (var būt viena vai vairākas datnes)."
 
 #. type: Plain text
 #: ../../src/utils/aLinkCreator/docs/alcc.1.in
 msgid "Compute and add part hashes to the computed eD2k links."
-msgstr ""
+msgstr "Aprēķināt daļu jaucējvērtības un pievienot tās aprēķinātajām eD2k saitēm."
 
 #. type: Plain text
 #: ../../src/utils/aLinkCreator/docs/alcc.1.in
 msgid "Be verbose - show also calculation steps."
-msgstr ""
+msgstr "Detalizēta izvade — rādīt arī aprēķina soļus."
 
 #. type: TH
 #: ../../src/utils/cas/docs/cas.1.in
@@ -1232,17 +1216,17 @@ msgstr "cas - C programmēšanas valodā veidota aMule statistikas programma"
 #. type: Plain text
 #: ../../src/utils/cas/docs/cas.1.in
 msgid "B<cas> is a program for displaying the contents of your aMule online signature file to console (in a human readable form). For this to work, you must enable the \"Online Signature\" option in aMule's preferences."
-msgstr ""
+msgstr "B<cas> ir programma, kas konsolē (cilvēkam lasāmā formā) parāda jūsu aMule tiešsaistes paraksta datnes saturu. Lai tas darbotos, aMule iestatījumos jāiespējo opcija „Tiešsaistes paraksts”."
 
 #. type: Plain text
 #: ../../src/utils/cas/docs/cas.1.in
 msgid "Writes the online signature picture.  The long form B<--picture> accepts an optional I<=E<lt>PATHE<gt>> to specify the output location; the short forms B<-o> / B<-P> do not (B<-P> requires an immediately following I<E<lt>PATHE<gt>> argument, and B<-o> is a no-argument switch).  Requires GD support compiled in (I<__GD__>); this option is silently ignored otherwise."
-msgstr ""
+msgstr "Ieraksta tiešsaistes paraksta attēlu.  Garā forma B<--picture> pieņem neobligātu I<=E<lt>CEĻŠE<gt>>, lai norādītu izvades vietu; īsās formas B<-o> / B<-P> to nepieņem (B<-P> pieprasa tūlīt sekojošu I<E<lt>CEĻŠE<gt>> argumentu, bet B<-o> ir slēdzis bez argumenta).  Nepieciešams kompilēts GD atbalsts (I<__GD__>); citādi šī opcija tiek klusi ignorēta."
 
 #. type: Plain text
 #: ../../src/utils/cas/docs/cas.1.in
 msgid "HTML page with stats and picture.  The long form B<--html> accepts an optional I<=E<lt>PATHE<gt>> to specify the output location; the short forms B<-p> / B<-H> do not (B<-H> requires an immediately following I<E<lt>PATHE<gt>> argument, and B<-p> is a no-argument switch)."
-msgstr ""
+msgstr "HTML lapa ar statistiku un attēlu.  Garā forma B<--html> pieņem neobligātu I<=E<lt>CEĻŠE<gt>>, lai norādītu izvades vietu; īsās formas B<-p> / B<-H> to nepieņem (B<-H> pieprasa tūlīt sekojošu I<E<lt>CEĻŠE<gt>> argumentu, bet B<-p> ir slēdzis bez argumenta)."
 
 #. type: Plain text
 #: ../../src/utils/cas/docs/cas.1.in
@@ -1284,17 +1268,17 @@ msgstr "wxCas"
 #. type: Plain text
 #: ../../src/utils/wxCas/docs/wxcas.1.in
 msgid "wxcas - wx c aMule statistics"
-msgstr "wxcas - C programmēšanas valodā veidota aMule statistikas programma, izmantojot wxWidgets"
+msgstr "wxcas - aMule statistikas rīks ar wxWidgets saskarni"
 
 #. type: Plain text
 #: ../../src/utils/wxCas/docs/wxcas.1.in
 msgid "B<wxcas> is a program for displaying the contents of your online signature file in a nice wx Window on your Desktop.  For this to work, you must enable the \"Online Signature\" option in aMule's preferences."
-msgstr ""
+msgstr "B<wxcas> ir programma, kas jūsu darbvirsmā glītā wx logā parāda tiešsaistes paraksta datnes saturu.  Lai tas darbotos, aMule iestatījumos jāiespējo opcija „Tiešsaistes paraksts”."
 
 #. type: Plain text
 #: ../../src/utils/wxCas/docs/wxcas.1.in
 msgid "Based on Pedro de Oliveira's B<cas>(1).  B<wxcas> was written by ThePolish E<lt>thepolish@vipmail.ruE<gt>"
-msgstr ""
+msgstr "Balstīts uz Pedro de Oliveira programmu B<cas>(1).  B<wxcas> izveidoja ThePolish E<lt>thepolish@vipmail.ruE<gt>"
 
 #~ msgid "[B<-h> I<E<lt>hostE<gt>>] [B<-p> I<E<lt>portE<gt>>] [B<-P> I<E<lt>passwordE<gt>>] [B<-f> I<E<lt>pathE<gt>>]"
 #~ msgstr "[B<-h> I<E<lt>resursdatorsE<gt>>] [B<-p> I<E<lt>portsE<gt>>] [B<-P> I<E<lt>paroleE<gt>>] [B<-f> I<E<lt>ceļšE<gt>>]"

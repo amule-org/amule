@@ -2922,6 +2922,10 @@ msgid "Client could not be swapped to that file."
 msgstr "O cliente não pôde ser trocado para este arquivo."
 
 #: src/ExternalConn.cpp
+msgid "Rating must be between 0 and 5."
+msgstr ""
+
+#: src/ExternalConn.cpp
 msgid "Duplicate remote-control preference groups are not allowed."
 msgstr "Grupos de preferências de controle remoto duplicados não são permitidos."
 

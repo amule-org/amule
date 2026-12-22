@@ -2917,6 +2917,10 @@ msgid "Client could not be swapped to that file."
 msgstr "No s'ha pogut canviar el client a aquest fitxer."
 
 #: src/ExternalConn.cpp
+msgid "Rating must be between 0 and 5."
+msgstr ""
+
+#: src/ExternalConn.cpp
 msgid "Duplicate remote-control preference groups are not allowed."
 msgstr "No es permeten grups de preferències de control remot duplicats."
 
