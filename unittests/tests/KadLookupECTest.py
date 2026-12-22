@@ -11,13 +11,13 @@ import tempfile
 from DaemonConfig import write_amule_conf
 from DaemonRunner import connect_daemon, free_ports, retry_port_collisions, running_daemon
 from ECClient import C
-from HostAddresses import local_peer
+from HostAddresses import public_peer
 
 
 def run(binary, populated=False):
-    peer = local_peer() if populated else None
+    peer = public_peer() if populated else None
     if populated and peer is None:
-        print('No owned Kad-compatible IPv4 address available')
+        print('SKIP: no public IPv4 address here; run it with own_network.sh')
         return 77
     with tempfile.TemporaryDirectory(prefix='amule-kad-diagnostics-') as directory:
         root = Path(directory)

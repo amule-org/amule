@@ -191,6 +191,6 @@ packets after key setup are rejected in the shared packet reader, including fina
 authentication replies and synchronous command replies, and immediately report
 connection loss to event-driven clients.
 `ECSRPApiIntegrationTest` runs the production amuleapi against an offline core
-with both a configured password and a spawned token, including an obsolete
-`Encryption=0` setting. The token case uses a wrong configured password to rule
-out fallback and checks that the token file was consumed.
+with a spawned token, including an obsolete `Encryption=0` setting. A wrong
+configured password rules out fallback, and the token file must be consumed.
+`AmuleApiEcPasswordIntegrationTest` covers a configured password.

@@ -427,7 +427,8 @@ def main(daemon,cmd,async_probe):
                     with socket.create_connection(('127.0.0.1', port), timeout=10) as sock:
                         try:
                             W.authenticate(sock, hashlib.md5(b'regression').digest(),
-                                capabilities=[W.tag('EC_TAG_CAN_NOTIFY')], proof_prefix=prefix)
+                                capabilities=[W.tag('EC_TAG_CAN_NOTIFY')], proof_prefix=prefix,
+                                proof_followup=[clear])
                         except (EOFError, ConnectionResetError, BrokenPipeError):
                             pass
                         else:
@@ -436,6 +437,23 @@ def main(daemon,cmd,async_probe):
                     assert proc.poll() is None, 'rejected batch killed the daemon'
                     assert (root / 'logfile').read_text().count('Access granted.') == granted, 'buffered proof authorized a dropped socket'
                     EC(port).sock.close()
+                # A packet after AUTH_FAIL must also tear the socket down: a plain local close raises
+                # no lost event, so OnLost would never destroy it.
+                control = EC(port)
+                closed = (root / 'logfile').read_text().count('External connection closed.')
+                with socket.create_connection(('127.0.0.1', port), timeout=10) as sock:
+                    encrypted, op, _ = W.authenticate(sock, hashlib.md5(b'regression').digest(),
+                        proof_mutator=lambda _: W.packet('EC_OP_AUTH_PASSWD', [W.tag('EC_TAG_SRP_M1', bytes(32))]))
+                    assert op == C['EC_OP_AUTH_FAIL']
+                    encrypted.sendall(clear)
+                    try:
+                        assert sock.recv(1) == b'', 'failed login stayed open'
+                    except ConnectionResetError:
+                        pass
+                # A round trip through the main loop, so the daemon has handled the packet.
+                assert control.call(C['EC_OP_STAT_REQ'])[0] == C['EC_OP_STATS']
+                assert (root / 'logfile').read_text().count('External connection closed.') == closed + 1, 'packet after AUTH_FAIL left the socket alive'
+                control.sock.close()
                 saved_m1=[]
                 with socket.create_connection(('127.0.0.1',port),timeout=10) as sock:
                     def capture(m):

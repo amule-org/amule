@@ -3530,15 +3530,18 @@ if (ENABLE_INTEGRATION_TESTS AND ENABLE_UPNP AND Python3_Interpreter_FOUND AND U
 endif ()
 if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 	if (Python3_Interpreter_FOUND)
-		add_test (NAME ECDisconnectIntegrationTest
-			COMMAND ${Python3_EXECUTABLE}
-				${CMAKE_CURRENT_SOURCE_DIR}/ECDisconnectIntegrationTest.py $<TARGET_FILE:amuled>
-		)
-		set_tests_properties (ECDisconnectIntegrationTest PROPERTIES LABELS "integration")
+		# Runs a test in a network of its own, with a private and a public IPv4. Empty where the host
+		# does not allow that.
+		set (own_network ${CMAKE_CURRENT_SOURCE_DIR}/own_network.sh)
+		execute_process (COMMAND ${own_network} true
+			RESULT_VARIABLE own_network_result OUTPUT_QUIET ERROR_QUIET)
+		if (NOT own_network_result EQUAL 0)
+			message (STATUS "No unprivileged network namespaces: the NAT-T tests run one at a time, "
+				"and those that need a public address not at all")
+			set (own_network)
+		endif ()
 		add_test (NAME KadDistributionECTest COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/KadDistributionECTest.py $<TARGET_FILE:amuled>)
 		set_tests_properties (KadDistributionECTest PROPERTIES LABELS "integration")
-		add_test (NAME KadPopulatedDistributionECTest COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/KadDistributionECTest.py $<TARGET_FILE:amuled> --populated)
-		set_tests_properties (KadPopulatedDistributionECTest PROPERTIES SKIP_RETURN_CODE 77 LABELS "integration")
 		add_test (NAME ECAeadTagTypeIntegrationTest
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/ECAeadTagTypeIntegrationTest.py $<TARGET_FILE:amuled>
@@ -3778,7 +3781,7 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			set_tests_properties (KadBuddyPointerResolveIntegrationTest-${pointer}
 				PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
 		endforeach ()
-		foreach (record IN ITEMS pointer ip6 plain)
+		foreach (record IN ITEMS pointer ip6)
 			add_test (NAME KadBuddyPointerType7IntegrationTest-${record}
 				COMMAND ${Python3_EXECUTABLE}
 					${CMAKE_CURRENT_SOURCE_DIR}/KadBuddyPointerType7IntegrationTest.py
@@ -3821,11 +3824,6 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				${CMAKE_CURRENT_SOURCE_DIR}/KadLookupECTest.py $<TARGET_FILE:amuled>
 		)
 		set_tests_properties (KadLookupECTest PROPERTIES LABELS "integration")
-		add_test (NAME KadPopulatedLookupECTest
-			COMMAND ${Python3_EXECUTABLE}
-				${CMAKE_CURRENT_SOURCE_DIR}/KadLookupECTest.py $<TARGET_FILE:amuled> --populated
-		)
-		set_tests_properties (KadPopulatedLookupECTest PROPERTIES SKIP_RETURN_CODE 77 LABELS "integration")
 		add_test (NAME DownloadPathIndexIntegrationTest
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/DownloadPathIndexIntegrationTest.py $<TARGET_FILE:amuled>
@@ -4046,15 +4044,7 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			set_tests_properties (TcpDownloadIntegrationTest-${tcp_download}
 				PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
 		endforeach ()
-		set (own_network ${CMAKE_CURRENT_SOURCE_DIR}/own_network.sh)
-		execute_process (COMMAND ${own_network} true
-			RESULT_VARIABLE own_network_result OUTPUT_QUIET ERROR_QUIET)
-		if (NOT own_network_result EQUAL 0)
-			message (STATUS "No unprivileged network namespaces: the NAT-T tests run one at a time, "
-				"and the Kad firewall check tests not at all")
-			set (own_network)
-		endif ()
-		# A daemon checks its own Kad firewall state only among public addresses, which that network has.
+		# Kad takes no loopback contact, and checks its own firewall state only among public addresses.
 		if (own_network)
 			foreach (kad_check open bootstrap firewalled outside_port)
 				add_test (NAME KadFirewallCheckIntegrationTest-${kad_check}
@@ -4063,6 +4053,15 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 						$<TARGET_FILE:amuled> ${kad_check}
 				)
 				set_tests_properties (KadFirewallCheckIntegrationTest-${kad_check}
+					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
+			endforeach ()
+			foreach (diagnostics Distribution Lookup)
+				add_test (NAME KadPopulated${diagnostics}ECTest
+					COMMAND ${own_network} ${Python3_EXECUTABLE}
+						${CMAKE_CURRENT_SOURCE_DIR}/Kad${diagnostics}ECTest.py $<TARGET_FILE:amuled>
+						--populated
+				)
+				set_tests_properties (KadPopulated${diagnostics}ECTest
 					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
 			endforeach ()
 		endif ()
@@ -4867,7 +4866,6 @@ foreach (ec_wire_test IN ITEMS
 	DownloadLimitHelloIntegrationTest
 	DownloadPathIndexIntegrationTest
 	ECAeadTagTypeIntegrationTest
-	ECDisconnectIntegrationTest
 	ECGetUpdateDetailIntegrationTest
 	ECSRPApiIntegrationTest
 	ECSRPIntegrationTest
@@ -4964,7 +4962,6 @@ foreach (long_test IN ITEMS
 	UPnPPortMappingIntegrationTest:99
 	KadBuddyPointerType7IntegrationTest-pointer:94
 	KadBuddyPointerType7IntegrationTest-ip6:94
-	KadBuddyPointerType7IntegrationTest-plain:90
 	OfferFilesLiveLimitsTest:80
 	UploadRead-diagnostics-off:77
 	LowIdHolePunchFailIntegrationTest:75

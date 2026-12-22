@@ -4,12 +4,13 @@
 """The daemon reports why our IPv6 is or is not advertised, in EC_TAG_CONNSTATE.
 
 The settings that stop advertising are checked on any host: IPv4 only, a proxy, and a listener
-bound to an IPv4 address. With a global IPv6 and a dual-stack listener, a fake server that announces
-the dial-back probe then moves the state from waiting to verified to failed, and the advertising
-mode changes it at once. amulecmd prints the same state.
+bound to an IPv4 address. With ::1 as a global IPv6 and a dual-stack listener, a fake server that
+announces the dial-back probe then moves the state from waiting to verified to failed, and the
+advertising mode changes it at once. amulecmd prints the same state.
 """
 import argparse
 import struct
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -88,13 +89,14 @@ def check_probe(binary, cmd):
                          FilterLanIPs=0)
         # Logs the daemon in and announces the dial-back probe; idents are sent on demand.
         server = FakeServer(client_id=OUR_LOWID, tcp_flags=SRV_TCPFLG_IPV6_PROBE)
-        with running_daemon(binary, root, ports) as (proc, ec):
+        # ::1 counts as the daemon's global IPv6.
+        env = daemon_env(root, AMULE_TEST_LOOPBACK_IPV6=1)
+        with running_daemon(binary, root, ports, env=env) as (proc, ec):
             state, address = ipv6(ec)
-            if state in (LISTENER_IPV4_ONLY, NO_GLOBAL_IP):
-                print(f'no dual-stack listener or no global IPv6 here (state {state}): '
-                      'the probe states are not checked')
-                return
-            assert address, 'a chosen address is reported'
+            if state == LISTENER_IPV4_ONLY:
+                print('SKIP: this host has no IPv6, so the probe states are not checked')
+                sys.exit(77)
+            assert address == '::1', address
             assert state == UNVERIFIED, state
 
             assert ec.call(C['EC_OP_SERVER_ADD'], [

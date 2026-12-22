@@ -265,7 +265,7 @@ jobs:
         if: matrix.build_type == 'Debug'
         run: >-
           ctest ${{ env.ctest_flags }} --timeout 300 --no-tests=error --parallel 12 -L '^integration$'
-          -R '^(CrossedDialIntegrationTest-quic|KadRendezvousRequesterIntegrationTest|LowIdHolePunchFailIntegrationTest)$'
+          -R '^(CrossedDialIntegrationTest-quic|KadCallbackTargetIntegrationTest-quic|LowIdHolePunchFailIntegrationTest)$'
       # amuleapi_curl_smoke drives these two against a live daemon rather than
       # compiling its own copy, with the media helper amuled finds beside itself.
       # Release only: the smoke times SSE windows, and a Debug daemon makes those flaky.
