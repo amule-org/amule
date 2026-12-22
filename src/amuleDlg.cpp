@@ -1729,6 +1729,9 @@ void CamuleDlg::OfferClipboardLinks()
 	auto classify = [](const wxString &link) {
 		wxString uri = link;
 		if (CMagnetURI::IsMagnet(uri)) {
+			if (!ClipboardLinkSuggestion::IsWholeMagnetLink(uri)) {
+				return State::Invalid;
+			}
 			uri = CMagnetED2KConverter(uri).GetED2KLink();
 		}
 		if (!uri.Left(7).IsSameAs("ed2k://", false)) {
@@ -1738,7 +1741,7 @@ void CamuleDlg::OfferClipboardLinks()
 		if (!uri.EndsWith("/")) {
 			uri += "/";
 		}
-		if (!uri.EndsWith("|/") && !uri.Right(4).IsSameAs("%7c/", false)) {
+		if (!ClipboardLinkSuggestion::IsWholeEd2kFileLink(uri)) {
 			return State::Invalid;
 		}
 		try {

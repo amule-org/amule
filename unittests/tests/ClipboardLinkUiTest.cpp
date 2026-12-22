@@ -4,7 +4,6 @@
 #include "ClipboardLinkUi.h"
 #include "GuiTestDiagnostics.h"
 #include <wx/wx.h>
-#include <wx/evtloop.h>
 
 #include <iostream>
 #include <stdexcept>
@@ -36,11 +35,11 @@ void CheckField(wxFrame *frame)
 	sizer->Add(field, wxSizerFlags(1).Expand());
 	frame->SetSizer(sizer);
 	frame->SetClientSize(600, 400);
-	frame->Show();
-	wxYield();
-	other->SetFocus();
-	wxYield();
+	// Install the hint before showing the window, while the entry is unfocused.
 	field->SetPlaceholder("Paste links here");
+	ShowAndWaitForPaint(*frame);
+	other->SetFocus();
+	wxTheApp->Yield(true);
 	Require(field->IsShowingPlaceholder(), "The real empty control displays its placeholder");
 	ClipboardLinkSuggestion suggestion;
 	const wxString link = "ed2k://|file|example.iso|123|d41d8cd98f00b204e9800998ecf8427e|/";
@@ -69,13 +68,18 @@ void CheckField(wxFrame *frame)
 	offer();
 	Require(reads == 0 && field->GetValue() == "typed text", "Never overwrite typed text");
 	field->SetValueReplacingPlaceholder("");
+	Require(field->IsShowingPlaceholder(), "Clearing the unfocused field restores its hint");
+	const auto *focusBefore = wxWindow::FindFocus();
 	offer();
 	Require(reads == 1 && field->GetValue() == link && !field->IsShowingPlaceholder(),
 		"Suggestion replaces the placeholder with actual field content");
 	// Focus must not change to the link entry; its focus handler would discard a stale hint.
-	Require(wxWindow::FindFocus() != field, "Suggestion never changes focus");
-	field->SetFocus();
-	wxYield();
+	Require(wxWindow::FindFocus() == focusBefore, "Suggestion never changes focus");
+	// Drive the real text-control focus handler without relying on native foreground
+	// focus assignment on CI runners, which may have no interactive user session.
+	wxFocusEvent focused(wxEVT_SET_FOCUS, field->GetId());
+	focused.SetEventObject(field);
+	field->GetEventHandler()->ProcessEvent(focused);
 	Require(field->GetValue() == link, "Focusing an offered link does not discard it");
 	field->SetValueReplacingPlaceholder("");
 	offer();
@@ -97,32 +101,23 @@ void CheckField(wxFrame *frame)
 
 int main(int argc, char **argv)
 {
-	InstallGuiTestDiagnostics();
-	if (!wxEntryStart(argc, argv)) {
-		std::cerr << "No GUI display: clipboard checks skipped\n";
-		return 77;
-	}
-	RestoreGuiTestLog();
-	if (!wxTheApp->CallOnInit()) {
-		wxEntryCleanup();
-		return 1;
-	}
-	int status = 0;
-	{
-		wxGUIEventLoop loop;
-		wxEventLoopActivator active(&loop);
-		auto *frame = new wxFrame(nullptr, wxID_ANY, "Clipboard link UI test");
-		try {
-			CheckField(frame);
+	std::cerr << "Starting clipboard UI regression checks\n";
+	return RunGuiTest(
+		argc,
+		argv,
+		"No GUI display: clipboard checks skipped",
+		[] {
+			auto *frame = new wxFrame(nullptr, wxID_ANY, "Clipboard link UI test");
+			try {
+				CheckField(frame);
+			} catch (...) {
+				frame->Destroy();
+				wxTheApp->Yield(true);
+				throw;
+			}
+			frame->Destroy();
+			wxTheApp->Yield(true);
 			std::cout << "Clipboard UI checks passed\n";
-		} catch (const std::exception &error) {
-			std::cerr << error.what() << "\n";
-			status = 1;
-		}
-		frame->Destroy();
-		wxYield();
-	}
-	wxTheApp->OnExit();
-	wxEntryCleanup();
-	return status;
+		},
+		GuiTestEventLoop::Activate);
 }

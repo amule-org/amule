@@ -200,6 +200,11 @@ if (BUILD_MONOLITHIC OR BUILD_REMOTEGUI)
 	)
 	target_include_directories (ClipboardLinkUiTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
 	target_link_libraries (ClipboardLinkUiTest PRIVATE wxWidgets::CORE)
+	if (WIN32)
+		# Match other native wx tests: Common Controls v6 and DPI manifest.
+		target_sources (ClipboardLinkUiTest PRIVATE IconArtworkTest.rc)
+		target_include_directories (ClipboardLinkUiTest PRIVATE ${CMAKE_SOURCE_DIR})
+	endif ()
 	add_test (NAME ClipboardLinkUiTest COMMAND ClipboardLinkUiTest)
 	set_tests_properties (ClipboardLinkUiTest PROPERTIES SKIP_RETURN_CODE 77 LABELS "gui")
 
