@@ -158,9 +158,15 @@ How to use:
       $ ./run-all.sh                          # every script
       $ ./run-all.sh 12-downloads-add-patch.sh  # some scripts only
 
-    Some scripts need a live ed2k or Kad connection. The CI job in
-    .github/workflows/ccpp.yml shows how to start an isolated amuled,
-    and which scripts it skips and why.
+    Some scripts need a live ed2k or Kad connection. run-parallel.py runs
+    all the others, as CI does. It needs no running amuled: each script
+    gets an offline amuled of its own, with its own ports and directory,
+    so 6 of them run at a time (--jobs N changes that):
+
+      $ ./run-parallel.py                     # every offline script
+      $ ./run-parallel.py 37-shared-availability-parts.sh  # some only
+
+    It needs Python 3 with the "cryptography" module.
 
     The scripts share one harness, curl-tests/amuleapi/lib/common.sh:
     counters, _curl, the _assert_* helpers, _login and _summary. A new

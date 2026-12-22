@@ -87,21 +87,21 @@ else
 		"expected 200, got $STATUS (head: $(printf '%s' "$HEAD" | head -3))"
 fi
 
-if printf '%s' "$HEAD" | grep -qi "^content-type: text/event-stream"; then
+if grep -qi "^content-type: text/event-stream" <<<"$HEAD"; then
 	_pass "Content-Type: text/event-stream"
 else
 	_fail "Content-Type" \
 		"expected text/event-stream, got $(printf '%s' "$HEAD" | grep -i ^content-type)"
 fi
 
-if printf '%s' "$HEAD" | grep -qi "^transfer-encoding: chunked"; then
+if grep -qi "^transfer-encoding: chunked" <<<"$HEAD"; then
 	_pass "Transfer-Encoding: chunked (long-lived body)"
 else
 	_fail "Transfer-Encoding" \
 		"expected chunked, got $(printf '%s' "$HEAD" | grep -i ^transfer-encoding)"
 fi
 
-if printf '%s' "$HEAD" | grep -qi "^cache-control: no-cache"; then
+if grep -qi "^cache-control: no-cache" <<<"$HEAD"; then
 	_pass "Cache-Control: no-cache (prevents proxy caching)"
 else
 	_fail "Cache-Control" \
@@ -110,7 +110,7 @@ fi
 
 # X-Accel-Buffering is the nginx-specific hint that disables buffering
 # (relevant for the common deployment where nginx proxies amuleapi).
-if printf '%s' "$HEAD" | grep -qi "^x-accel-buffering: no"; then
+if grep -qi "^x-accel-buffering: no" <<<"$HEAD"; then
 	_pass "X-Accel-Buffering: no (nginx no-buffer hint)"
 else
 	_fail "X-Accel-Buffering" \
@@ -119,7 +119,7 @@ fi
 
 # --- 3. Body — initial `: connected` chunk. -----------------------
 BODY=$(cat "$CURL_BODY_FILE")
-if printf '%s' "$BODY" | grep -q "^: connected$"; then
+if grep -q "^: connected$" <<<"$BODY"; then
 	_pass "Initial chunk is the ': connected' comment line"
 else
 	_fail "Initial chunk" \

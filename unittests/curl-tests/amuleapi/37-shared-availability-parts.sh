@@ -20,8 +20,8 @@
 # no other peer has that part. There is deliberately no `state` key —
 # local completeness is meaningless here.
 #
-# This script tolerates an empty share — every assertion past the auth
-# gate is conditionally skipped if no files are shared.
+# An empty share gets a fixture planted in AMULE_SHARED_DIR; without that
+# directory every assertion past the auth gate is skipped.
 
 set -u
 set -o pipefail
@@ -34,6 +34,7 @@ echo "amuleapi 37-shared-availability-parts smoke @ $HOST"
 
 TOKEN=$(_login "$ADMIN_PASS")
 [ -n "$TOKEN" ] || _die "login failed"
+_need_shared_file "$TOKEN"
 
 # The RLE decoder needs the first EC_TAG_KNOWNFILE frame to seed itself
 # before any later delta can produce a usable decode. Give it 4 s, the
@@ -156,7 +157,7 @@ if [ "$COUNT" -gt 0 ]; then
 		echo "    info: guest login unavailable; guest-visibility check skipped"
 	fi
 else
-	echo "    info: nothing shared; the per-part shape checks need at least one shared file"
+	_skip "per-part shape checks (nothing shared, AMULE_SHARED_DIR unset)"
 fi
 
 # --- 9. 404 on unknown hash. ---------------------------------------
