@@ -156,7 +156,8 @@ TEST(HttpServerStop, HandlerErrorsDoNotDiscloseRequestData)
 			port,
 			[](const CHttpServer::Request &req) -> CHttpServer::Response {
 				// Simulate the real dispatcher's matched canonical route metadata.
-				const auto pattern = web_api_path::ParsePattern("/api/v1/downloads/{hash}/comments");
+				const auto pattern =
+					web_api_path::ParsePattern("/api/v1/downloads/{hash}/comments");
 				const auto path = req.target.substr(0, req.target.find('?'));
 				std::map<std::string, std::string> caps;
 				if (!web_api_path::MatchRoute(
@@ -189,7 +190,8 @@ TEST(HttpServerStop, HandlerErrorsDoNotDiscloseRequestData)
 			"/fixture-private-marker-base/api/v1/downloads/fixture-private-marker-path"
 			"?fixture-private-marker-query" },
 		{ "GET",
-			"/fixture-private-marker-base/api/v1/downloads/fixture_private_marker_lowercase/comments"
+			"/fixture-private-marker-base/api/v1/downloads/fixture_private_marker_lowercase/"
+			"comments"
 			"?fixture-private-marker-query" },
 		{ "GET", "/fixture-private-marker-base/api/v1/fixture_private_marker_unknown" },
 		{ "POST", "/fixture-private-marker-base/api/v1/search?fixture-private-marker-query" },
