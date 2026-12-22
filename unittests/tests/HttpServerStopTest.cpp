@@ -153,42 +153,62 @@ TEST(HttpServerStop, HandlerErrorsDoNotDiscloseRequestData)
 		started = server.Start(
 			"127.0.0.1",
 			port,
-			[](const CHttpServer::Request &) -> CHttpServer::Response {
+			[](const CHttpServer::Request &req) -> CHttpServer::Response {
 				// No real request material; CTest checks this marker is not logged.
-				throw std::runtime_error("fixture-private-marker-exception");
+				if (req.method == "POST") {
+					throw std::logic_error("fixture-private-marker-logic-error");
+				}
+				throw std::runtime_error("fixture-private-marker-runtime-error");
 			},
 			nullptr,
 			nullptr,
 			nullptr,
 			[](std::map<std::string, std::string> &headers, const std::string &origin) {
-				if (origin == "https://fixture.invalid") {
+				if (origin == "https://fixture-private-marker-origin.invalid") {
 					headers["Access-Control-Allow-Origin"] = origin;
 				}
 			},
 			"/fixture-private-marker-base");
 	}
 	ASSERT_TRUE(started);
-	for (const char *method : { "GET", "fixture-private-marker-method" }) {
+	const struct
+	{
+		const char *method;
+		const char *target;
+	} requests[] = {
+		{ "GET",
+			"/fixture-private-marker-base/api/v1/downloads/fixture-private-marker-path"
+			"?fixture-private-marker-query" },
+		{ "POST", "/fixture-private-marker-base/api/v1/search?fixture-private-marker-query" },
+		{ "fixture-private-marker-method",
+			"/fixture-private-marker-base/api/v1/downloads-fixture-private-marker-path"
+			"?fixture-private-marker-query" },
+	};
+	for (const auto &fixture : requests) {
 		asio::io_context ioc;
 		tcp::socket client(ioc);
 		client.connect(
 			tcp::endpoint(asio::ip::address_v4::loopback(), static_cast<unsigned short>(port)));
-		http::request<http::empty_body> request;
-		request.method_string(method);
-		request.target("/fixture-private-marker-base/api/v1/"
-			       "fixture-private-marker-path?fixture-private-marker-query");
+		http::request<http::string_body> request;
+		request.method_string(fixture.method);
+		request.target(fixture.target);
 		request.version(11);
 		request.keep_alive(false);
 		request.set(http::field::host, "localhost");
-		request.set(http::field::origin, "https://fixture.invalid");
-		request.set("X-Fixture", "fixture-private-marker-header");
+		request.set(http::field::origin, "https://fixture-private-marker-origin.invalid");
+		request.set(http::field::authorization, "Bearer fixture-private-marker-header");
+		if (request.method() == http::verb::post) {
+			request.body() = "fixture-private-marker-body";
+			request.prepare_payload();
+		}
 		http::write(client, request);
 		beast::flat_buffer buffer;
 		http::response<http::string_body> response;
 		http::read(client, buffer, response);
 		ASSERT_TRUE(response.result() == http::status::internal_server_error);
 		ASSERT_TRUE(response[http::field::content_type] == "application/json");
-		ASSERT_TRUE(response["Access-Control-Allow-Origin"] == "https://fixture.invalid");
+		ASSERT_TRUE(response["Access-Control-Allow-Origin"] ==
+			    "https://fixture-private-marker-origin.invalid");
 		ASSERT_TRUE(response.body() ==
 			    R"({"error":{"code":"internal_error","message":"internal server error"}})");
 	}
