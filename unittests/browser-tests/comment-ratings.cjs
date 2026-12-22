@@ -25,9 +25,6 @@ run(async () => {
   const browser = await launchBrowser();
   const page = await browser.newPage({ locale: 'en-US' });
   const errors = collectPageErrors(page);
-  await page.route('**/api/v1/**', async route => {
-    await route.fulfill({ json: {} });
-  });
   await page.goto(server.origin);
   await page.waitForFunction(() => window.ready);
   const summary = page.locator('.comments-ratings-summary');
