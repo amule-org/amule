@@ -4955,6 +4955,14 @@ msgid "Hide Known Files"
 msgstr "পরিচিত ফাইল লুকান"
 
 #: src/muuli_wdr.cpp
+msgid "Hide files reported as fake"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+msgid "Uses existing community ratings and Kad votes; this is not malware detection."
+msgstr ""
+
+#: src/muuli_wdr.cpp
 msgid "Reset Filters"
 msgstr ""
 
