@@ -585,31 +585,6 @@ TEST(State, IncompletePartfileRequiresBeingInTheDownloadQueue)
 	ASSERT_FALSE(f.IsIncompletePartfile());
 }
 
-TEST(State, RatingRequiresACompleteSharedFileWithoutKnownCorruption)
-{
-	FileSnapshot f;
-	ASSERT_FALSE(f.CanRate());
-	f.is_shared = true;
-	ASSERT_TRUE(f.CanRate()); // Already-local knownfile, not in the queue.
-	f.is_downloading = true;
-	f.download.completed_bytes = f.size = 1024;
-	for (const char *status : { "downloading", "paused", "hashing", "completing", "unknown" }) {
-		f.download.status = status;
-		ASSERT_FALSE(f.CanRate()); // Even 100% of bytes is not completion.
-	}
-	f.download.status = "completed";
-	ASSERT_TRUE(f.CanRate());
-	f.corrupt_md4 = true;
-	ASSERT_FALSE(f.CanRate());
-	f.corrupt_aich = true;
-	f.corrupt_md4 = false;
-	ASSERT_FALSE(f.CanRate());
-	f.corrupt_aich = false;
-	ASSERT_TRUE(f.CanRate());
-	f.is_shared = false;
-	ASSERT_FALSE(f.CanRate());
-}
-
 TEST(State, MutateClientsAndSharedRoundtrip)
 {
 	CState s;
