@@ -1711,8 +1711,5 @@ struct CHelloFromOtherHost
 // Extended Source Exchange address checks: IsGoodIP, the IP filter and the ban list.
 ExtSX::SAddressFilter MakeExtendedSourceAddressFilter();
 
-#define MAKE_CLIENT_VERSION(mjr, min, upd) \
-	((uint32)(mjr) * 100U * 10U * 100U + (uint32)(min) * 100U * 10U + (uint32)(upd) * 100U)
-
 #endif // UPDOWNCLIENT_H
 // File_checked_for_headers

@@ -1077,6 +1077,30 @@ target_link_libraries (ClientVersionStringTest
 	mulecommon
 )
 
+# Naming a peer's software and version from what it told us.
+add_executable (ClientSoftwareIdentityTest
+	ClientSoftwareIdentityTest.cpp
+	${CMAKE_SOURCE_DIR}/src/ClientSoftwareIdentity.cpp
+	${CMAKE_SOURCE_DIR}/src/ClientVersionString.cpp
+	${CMAKE_SOURCE_DIR}/src/DataToText.cpp
+)
+
+add_test (NAME ClientSoftwareIdentityTest
+	COMMAND ClientSoftwareIdentityTest
+)
+
+target_include_directories (ClientSoftwareIdentityTest
+	PRIVATE ${CMAKE_BINARY_DIR}
+	PRIVATE ${CMAKE_SOURCE_DIR}/src
+	PRIVATE ${CMAKE_SOURCE_DIR}/src/include
+	PRIVATE ${CMAKE_SOURCE_DIR}/src/libs
+)
+
+target_link_libraries (ClientSoftwareIdentityTest
+	muleunit
+	mulecommon
+)
+
 # amulegui's preferences commit: only the fields the user changed reach the core, so values
 # another EC client set are not written back (#1659). EC tag types only, no app.
 add_executable (ECPrefsDiffTest

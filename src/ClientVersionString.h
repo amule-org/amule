@@ -30,6 +30,10 @@
 
 class wxString;
 
+// Packs a version as nested decimal places, not as a bitfield. ClientMetaStruct stores this form.
+#define MAKE_CLIENT_VERSION(mjr, min, upd) \
+	((uint32)(mjr) * 100U * 10U * 100U + (uint32)(min) * 100U * 10U + (uint32)(upd) * 100U)
+
 /**
  * Render a client's version the way that client's own project writes it.
  *

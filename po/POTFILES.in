@@ -22,6 +22,7 @@ src/ClientHistoryListCtrl.cpp
 src/ClientNameCellDrawing.cpp
 src/ClientRef.cpp
 src/ClientRowListCtrl.cpp
+src/ClientSoftwareIdentity.cpp
 src/ClientsListCtrl.cpp
 src/ClientsWnd.cpp
 src/ClientTCPSocket.cpp
