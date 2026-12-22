@@ -29,6 +29,7 @@
 #include <muleunit/test.h>
 
 #include "HttpServer.h"
+#include "PathPatterns.h"
 
 #include "WarningsPush_Asio.h"
 #include <boost/asio/io_context.hpp>
@@ -154,6 +155,14 @@ TEST(HttpServerStop, HandlerErrorsDoNotDiscloseRequestData)
 			"127.0.0.1",
 			port,
 			[](const CHttpServer::Request &req) -> CHttpServer::Response {
+				// Simulate the real dispatcher's matched canonical route metadata.
+				const auto pattern = web_api_path::ParsePattern("/api/v1/downloads/{hash}/comments");
+				const auto path = req.target.substr(0, req.target.find('?'));
+				std::map<std::string, std::string> caps;
+				if (!web_api_path::MatchRoute(
+					    pattern, web_api_path::SplitPath(path), caps, req.log_route)) {
+					web_api_path::MatchRoute(path, "/api/v1/search", req.log_route);
+				}
 				// No real request material; CTest checks this marker is not logged.
 				if (req.method == "POST") {
 					throw std::logic_error("fixture-private-marker-logic-error");
@@ -179,6 +188,10 @@ TEST(HttpServerStop, HandlerErrorsDoNotDiscloseRequestData)
 		{ "GET",
 			"/fixture-private-marker-base/api/v1/downloads/fixture-private-marker-path"
 			"?fixture-private-marker-query" },
+		{ "GET",
+			"/fixture-private-marker-base/api/v1/downloads/fixture_private_marker_lowercase/comments"
+			"?fixture-private-marker-query" },
+		{ "GET", "/fixture-private-marker-base/api/v1/fixture_private_marker_unknown" },
 		{ "POST", "/fixture-private-marker-base/api/v1/search?fixture-private-marker-query" },
 		{ "fixture-private-marker-method",
 			"/fixture-private-marker-base/api/v1/downloads-fixture-private-marker-path"

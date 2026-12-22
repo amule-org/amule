@@ -454,3 +454,20 @@ TEST(PathPatterns, StripBasePath_OutsideIsUntouched)
 	ASSERT_TRUE(StripBasePath("", t) == BasePathMatch::Outside);
 	ASSERT_EQUALS(std::string("/amule/x"), t);
 }
+
+TEST(PathPatterns, DiagnosticLabelsNeverContainCaptures)
+{
+	std::string route = "other";
+	std::map<std::string, std::string> caps;
+	const auto pattern = ParsePattern("/api/v1/downloads/{hash}/comments");
+	ASSERT_TRUE(MatchRoute(pattern, SplitPath("/api/v1/downloads/private_name/comments"), caps, route));
+	ASSERT_EQUALS(std::string("private_name"), caps["hash"]);
+	ASSERT_EQUALS(std::string("/api/v1/downloads/*/comments"), route);
+	route = "other";
+	ASSERT_TRUE(!MatchRoute(pattern, SplitPath("/api/v1/unknown/private_name/comments"), caps, route));
+	ASSERT_EQUALS(std::string("other"), route);
+	ASSERT_TRUE(!MatchRoute("/api/v1/private_name", "/api/v1/search", route));
+	ASSERT_EQUALS(std::string("other"), route);
+	ASSERT_TRUE(MatchRoute("/api/v1/search", "/api/v1/search", route));
+	ASSERT_EQUALS(std::string("/api/v1/search"), route);
+}
