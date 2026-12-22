@@ -316,7 +316,7 @@
   "comments_kad_started": "Busca Kad iniciada — os resultados aparecerão aqui.",
   "detail_tab_clients": "Clientes",
   "identity_copy_path": "Copiar caminho do arquivo",
-  "comments_disabled_hint": "Você poderá adicionar um comentário assim que ao menos uma parte terminar de ser baixada.",
+  "comments_disabled_hint": "Você poderá adicionar um comentário e uma classificação assim que ao menos uma parte terminar de ser baixada.",
   "comments_col_rating": "Classificação",
   "comments_col_username": "Nome do usuário",
   "downloads_detail_last_seen_complete": "Visto completo pela última vez",

@@ -319,7 +319,7 @@
   "comments_save": "Guardar",
   "comments_saved": "Comentario guardado",
   "comments_not_shared": "El comentario solo se puede fijar en un archivo compartido (necesita al menos una parte completa).",
-  "comments_disabled_hint": "Podrás añadir un comentario cuando se haya descargado al menos una parte.",
+  "comments_disabled_hint": "Podrás añadir un comentario y una valoración cuando se haya descargado al menos una parte.",
   "comments_count_one": "{n} comentario",
   "comments_count_many": "{n} comentarios",
   "comments_count_other": "{n} comentarios",

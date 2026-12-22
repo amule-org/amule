@@ -312,7 +312,7 @@
   "comments_save": "Salva",
   "comments_saved": "Commento salvato",
   "comments_not_shared": "I commenti possono essere impostati solo su un file condiviso (serve almeno una parte completa).",
-  "comments_disabled_hint": "Potrai aggiungere un commento quando almeno una parte sarà stata scaricata.",
+  "comments_disabled_hint": "Potrai aggiungere un commento e un giudizio quando almeno una parte sarà stata scaricata.",
   "comments_count_one": "{n} commento",
   "comments_count_many": "{n} commenti",
   "comments_count_other": "{n} commenti",
