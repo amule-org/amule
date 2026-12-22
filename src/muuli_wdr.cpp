@@ -367,7 +367,12 @@ wxSizer *searchDlg( wxWindow *parent, bool call_fit, bool set_sizer )
     item34->Add( item41, wxSizerFlags().Center().Border(wxALL, 5) );
     wxCheckBox *item42 = new wxCheckBox( item2, ID_FILTER_KNOWN, _("Hide Known Files"), wxDefaultPosition, wxDefaultSize, 0 );
     item34->Add( item42, wxSizerFlags().Center().Border(wxALL, 5) );
-    // Clears the filter text and returns both checkboxes to their defaults. Named in full rather
+    auto *fakeFilterSeparator = new wxStaticLine(item2, -1, wxDefaultPosition, wxSize(-1,20), wxLI_VERTICAL);
+    item34->Add(fakeFilterSeparator, wxSizerFlags().Center().Border(wxALL, 5));
+    auto *hideFake = new wxCheckBox(item2, ID_FILTER_HIDE_FAKE, _("Hide files reported as fake"));
+    hideFake->SetToolTip(_("Uses existing community ratings and Kad votes; this is not malware detection."));
+    item34->Add(hideFake, wxSizerFlags().Center().Border(wxALL, 5));
+    // Clears the filter text and returns the checkboxes to their defaults. Named in full rather
     // than a bare "Reset" so it cannot be read as a second "Reset Fields": that button covers the
     // search parameters, this one covers only the filter row it sits in.
     wxStaticLine *item59 = new wxStaticLine( item2, -1, wxDefaultPosition, wxSize(-1,20), wxLI_VERTICAL );

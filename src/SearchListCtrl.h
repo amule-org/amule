@@ -128,8 +128,8 @@ public:
 
 	/// Sets the filter deciding which results are shown: @a regExp against the filename (an
 	/// invalid one shows everything), @a invert to reverse the test, @a filterKnown to drop
-	/// files that are queued or already known.
-	void SetFilter(const wxString &regExp, bool invert, bool filterKnown);
+	/// files that are queued or already known, and @a hideFake to hide reports of fake files.
+	void SetFilter(const wxString &regExp, bool invert, bool filterKnown, bool hideFake);
 
 	/// Toggles filtering on and off.
 	void EnableFiltering(bool enabled);
@@ -151,9 +151,8 @@ public:
 
 	static wxString DetermineStatusPrintable(CSearchFile *toshow);
 
-	/// True if @a file passes this list's own filter test -- its own filename and known status,
-	/// NOT its children. CSearchListModel uses it to decide whether a row, or for a parent at
-	/// least one child, belongs in the tree.
+	/// True if @a file passes the per-row filename/known-status filter and its result group
+	/// passes the rating filter.
 	bool PassesFilter(const CSearchFile *file) const;
 
 	/**
@@ -204,6 +203,7 @@ protected:
 	/// True if the filename passes the filter and the row should be shown. @see PassesFilter(),
 	/// the public wrapper the model uses.
 	bool IsFiltered(const CSearchFile *file) const;
+	bool PassesRatingFilter(const CSearchFile *file) const;
 
 	/**
 	 * Syncs @a dst's sort column, sort direction and column widths from @a src, resorting @a
@@ -250,6 +250,8 @@ protected:
 	wxString m_filterText;
 	//! Controls if shared/queued results should be shown.
 	bool m_filterKnown;
+	//! Whether to hide results reported as fake while filtering is enabled.
+	bool m_filterReportedFake{ false };
 	//! Controls if the result of filter-hits should be inverted.
 	bool m_invert;
 	//! Specifies if filtering should be used.

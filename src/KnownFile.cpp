@@ -29,6 +29,7 @@
 #include "KnownFile.h" // Do_not_auto_remove
 
 #include "CompleteSourcesThrottle.h" // CompleteSourcesNeedRecompute
+#include "SearchRatingFilter.h"
 
 #include <protocol/kad/Constants.h>
 #include <protocol/ed2k/Client2Client/TCP.h>
@@ -253,6 +254,15 @@ void CAbstractFile::GetShownRatingAndComments(FileRatingList &list) const
 #ifndef CLIENT_GUI
 	list.remove_if([](const SFileRating &entry) { return thePrefs::IsCommentFiltered(entry.Comment); });
 #endif
+}
+
+bool CAbstractFile::HasFakeKadRating() const
+{
+	FileRatingList list;
+	GetShownRatingAndComments(list);
+	return std::any_of(list.begin(), list.end(), [](const SFileRating &entry) {
+		return SearchRatingFilter::IsFakeRating(entry.Rating);
+	});
 }
 
 /* Known File */
