@@ -3760,7 +3760,7 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 		if (ENABLE_NAT_TRAVERSAL AND ENABLE_QUIC)
 			list (APPEND kad_buddy_target_cases quic direct_quic)
 			if (ENABLE_IPV6)
-				list (APPEND kad_buddy_target_cases quic6 quic6_firewalls quic_blocked_ipv6)
+				list (APPEND kad_buddy_target_cases quic6 quic6_firewalls quic_blocked_ipv6 quic_proxy)
 			endif ()
 		endif ()
 		foreach (relay IN LISTS kad_buddy_target_cases)
@@ -4973,6 +4973,7 @@ foreach (long_test IN ITEMS
 	UploadRead-diagnostics:61
 	KadFirewallCheckIntegrationTest-open:65
 	KadCallbackTargetIntegrationTest-quic6_firewalls:70
+	KadCallbackTargetIntegrationTest-quic_proxy:70
 	KadCallbackTargetIntegrationTest-utp6_firewalls:70
 	GlobalSourceRequestIntegrationTest:61
 	ServerIPv6CallbackIntegrationTest:61

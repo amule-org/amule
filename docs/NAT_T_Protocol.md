@@ -1439,7 +1439,9 @@ carried in `OP_REASKCALLBACKUDP` (`0x94`), to the node it serves.
   (`kExtReadsHintBlock`) is for the buddy and goes no further.
 - **Served node's block.** The same elements go the other way, from the served
   node to a requester. The node appends them to its refresh, after the 35 bytes,
-  and never to the `0x51` of a buddy search, which goes to strangers. The buddy
+  and never to the `0x51` of a buddy search, which goes to strangers. Behind a
+  proxy, which carries no IPv6, it names no IPv6 endpoint, here or as `0x01` in
+  its own `0xA0`: that would only show the address the proxy hides. The buddy
   keeps the block of the last refresh and appends it to a `0xAA`, after the 56
   bytes, only for a requester whose `0xA0` had a `0x03`: a reader of exactly 56
   bytes would drop the whole hint. It checks a `0x02` (`kExtServedUdp6`), the

@@ -335,6 +335,8 @@ class BuddyNode(FakeNode):
         # The rendezvous waiting for a hint with the target's block: (requester, reask).
         self.unhinted = None
         self.hints = []
+        # The block of each refresh from the target.
+        self.refreshes = []
         self.greeted = set()
         self.user_hash = os.urandom(16)
         # The target's KADEMLIA_FINDBUDDY_REQ: <buddy ID 16><client hash 16><TCP port 2><options 1>.
@@ -377,6 +379,7 @@ class BuddyNode(FakeNode):
 
     def handle(self, opcode, body, peer):
         if opcode == KADEMLIA_FINDBUDDY_REQ and self.linked.is_set():
+            self.refreshes.append(body[35:])
             self.hint(body[35:])
         elif opcode == KADEMLIA_FINDBUDDY_REQ:
             assert len(body) == 35, 'a node that is not its buddy got more than the request'
@@ -384,13 +387,10 @@ class BuddyNode(FakeNode):
             self.target_udp = peer
             if self.route in ('callback', 'rendezvous', 'rendezvous6'):
                 # Echo its buddy ID; then our hash, our TCP port and no crypt, so the link is plain.
+                # Encrypted to its Kad ID, the inverse of its buddy ID, so it has our key for a refresh.
                 offer = (bytes([0xE4, KADEMLIA_FINDBUDDY_RES]) + body[:16] + swap_words(self.user_hash)
                          + struct.pack('<HB', self.tcp_port, 0))
-                if self.firewalls:
-                    # Encrypted to its Kad ID, the inverse of its buddy ID, so it has our key for a
-                    # refresh.
-                    offer = encrypted(offer, bytes(0xFF ^ byte for byte in body[:16]), 0)
-                self.sock.sendto(offer, peer)
+                self.sock.sendto(encrypted(offer, bytes(0xFF ^ byte for byte in body[:16]), 0), peer)
         elif opcode == KADEMLIA2_SEARCH_SOURCE_REQ and self.target is not None:
             self.send(peer, KADEMLIA2_SEARCH_RES, NODE_ID + body[:16] + struct.pack('<H', 1)
                       + self.target[16:32] + self.source_record())

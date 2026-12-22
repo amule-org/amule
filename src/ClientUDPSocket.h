@@ -137,8 +137,8 @@ public:
 	//! arms exactly these, so we never claim a transport the handler would drop. 0 without NAT
 	//! traversal or while the socket is closed; uTP only while it is available.
 	uint8_t ServedNatTTransports();
-	//! The IPv6 source and port our NAT-T datagrams leave from. Nullopt without an IPv6, a transport
-	//! that runs over it, or the IPv6 punch in this build.
+	//! The IPv6 source and port our NAT-T datagrams leave from. Nullopt behind a proxy, and without
+	//! an IPv6, a transport that runs over it, or the IPv6 punch in this build.
 	std::optional<NatRendezvous::RequesterEndpointHint> OwnNatTEndpointIPv6();
 	//! What our buddy passes on to a requester with its hint: our IPv6 NAT-T endpoint. Empty
 	//! without one.

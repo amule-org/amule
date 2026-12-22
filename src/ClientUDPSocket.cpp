@@ -1624,6 +1624,10 @@ uint8_t CClientUDPSocket::ServedNatTTransports()
 std::optional<NatRendezvous::RequesterEndpointHint> CClientUDPSocket::OwnNatTEndpointIPv6()
 {
 #ifdef AMULE_NAT_IPV6_PUNCH
+	// The proxy carries no IPv6, so naming ours would only show the address it hides.
+	if (thePrefs::GetProxyData()->m_proxyEnable) {
+		return std::nullopt;
+	}
 	// The source StartIPv6Handoff() pins, and the bound port, as IPv6 is not translated.
 	const CNetworkAddress own =
 		PeerAddressing::NatTSourceIPv6(GetSocketAdvertisedIPv6(), GetSocketLocalIPv6());
@@ -2475,6 +2479,7 @@ void CClientUDPSocket::HandleEndpointHint(uint32 ip, uint16 port, const uint8_t 
 		return;
 	}
 	const uint64 now = ::GetTickCount64();
+	bool tookIPv6 = false;
 #ifdef AMULE_NAT_IPV6_PUNCH
 	// Our punch to it opens our firewall for the source's 0x11, whose endpoint we then dial.
 	const auto hintedIPv6 = NatRendezvous::ParseExtensionUdp6(
@@ -2498,13 +2503,17 @@ void CClientUDPSocket::HandleEndpointHint(uint32 ip, uint16 port, const uint8_t 
 				now,
 				NatPunch::RendezvousPath::KadRequester,
 				source->Peer());
+			tookIPv6 = true;
 		}
 	}
 #endif
 	const auto target = m_kadRendezvousRequests.TakeEndpointHint(
 		ip, port, hint->buddyId, hint->target, hint->fileHash, { hint->ipv4, hint->udpPort }, now);
 	if (!target) {
-		AddDebugLogLineN(logClientUDP, "Ignored an endpoint hint from " + from);
+		// The source is often at the hinted IPv4 endpoint already.
+		if (!tookIPv6) {
+			AddDebugLogLineN(logClientUDP, "Ignored an endpoint hint from " + from);
+		}
 		return;
 	}
 	AddDebugLogLineN(logClientUDP,

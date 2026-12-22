@@ -24,6 +24,8 @@ picks the case:
   handoff in.
 - quic_blocked_ipv6: as quic, and both know an IPv6 endpoint of the other where every packet is lost.
   They must connect over IPv4, and not later: IPv6 is an extra way, not a step before the others.
+- quic_proxy: as quic, with ::1 as the IPv6 of both, and both behind a SOCKS5 proxy. The proxy carries
+  no IPv6, so neither may name its IPv6 endpoint: that would only show the address the proxy hides.
 - direct: no buddy. The target is a source that takes a direct callback, and the reachable
   downloader sends it OP_DIRECTCALLBACKREQ over UDP. The target dials it over TCP.
 - direct_utp, direct_quic: the same with a firewalled downloader. The source declares its NAT-T
@@ -40,10 +42,12 @@ from DaemonConfig import daemon_env
 from DaemonRunner import retry_port_collisions, wait_for
 from ECClient import C, add_link
 from HostAddresses import private_address
-from KadBuddySource import NODE_VERSION, SOURCE_PORT, BuddyNode, Firewalls
+from KadBuddySource import NODE_VERSION, RENDEZVOUS_SIZE, SOURCE_PORT, BuddyNode, Firewalls
 from KadDaemon import running_kad_daemon, write_contacts
+from KadWire import EXT_READS_HINT_BLOCK, elements
 from NatTRig import merge_clients, number
 from SharedFiles import wait_shared
+from Socks5Proxy import Socks5Proxy
 
 # Whether the buddy relays the requester's hash and crypt options, the BuddyNode route, and the
 # NAT-T transport; None for a connection over TCP, which the target dials.
@@ -57,6 +61,7 @@ CASES = {
     'utp6_firewalls': (True, 'rendezvous6', 'utp'),
     'quic6_firewalls': (True, 'rendezvous6', 'quic'),
     'quic_blocked_ipv6': (True, 'rendezvous', 'quic'),
+    'quic_proxy': (True, 'rendezvous', 'quic'),
     'direct': (True, 'direct', None),
     'direct_utp': (True, 'direct_natt', 'utp'),
     'direct_quic': (True, 'direct_natt', 'quic'),
@@ -111,6 +116,7 @@ def run(binary, case):
     ipv6 = route == 'rendezvous6'
     blocked = case.endswith('_blocked_ipv6')
     firewalls = Firewalls(blocked) if blocked or case.endswith('_firewalls') else None
+    proxy = Socks5Proxy(address) if case.endswith('_proxy') else None
     node = BuddyNode(address, SIZE, relays_crypt, route, firewalls)
     node.start()
     try:
@@ -130,7 +136,9 @@ def run(binary, case):
             conf = dict(Address=address, FilterLanIPs=0, VerboseDebug=1, VerboseDebugLogfile=1,
                         sections={'Debug': {'Cat_Kademlia Buddy': 1, 'Cat_ClientUDPSocket': 1}})
             loopback = {}
-            if ipv6 or blocked:
+            if proxy:
+                conf['sections']['Proxy'] = proxy.section()
+            if ipv6 or blocked or proxy:
                 # Listens on [::]. Always (1) needs no proof of reachability from outside our /48. With
                 # Never (2) a rendezvous names the IPv6 endpoint all the same.
                 conf.update(Address='', AdvertiseIPv6Mode=2 if firewalls else 1)
@@ -148,7 +156,7 @@ def run(binary, case):
                     wait_for(target, 'the buddy search', lambda: node.target is not None, 90)
                 else:
                     wait_for(target, 'the buddy link', node.linked.is_set, 90)
-                    if firewalls and not blocked:
+                    if proxy or (firewalls and not blocked):
                         time.sleep(REFRESH_GATE_S)
                 link = f'ed2k://|file|{NAME}|{SIZE}|{file_hash.hex()}|/'
                 assert add_link(downloader_ec, link) == C['EC_OP_NOOP']
@@ -162,10 +170,15 @@ def run(binary, case):
                 else:
                     assert not node.relayed and not node.forwarded, (
                         'a direct request went through the buddy')
+                if proxy:
+                    assert node.refreshes and not any(node.refreshes), (
+                        f'the refreshes of the target: {[block.hex() for block in node.refreshes]}')
+                    asked = elements(node.forwarded[0][RENDEZVOUS_SIZE:])
+                    assert asked == {EXT_READS_HINT_BLOCK: b''}, f'the request carried {asked}'
+                log = (downloader_root / 'logfile').read_text(errors='replace')
                 if blocked:
                     assert len(node.hints) == 1 and min(firewalls.dropped.values()) > 0, (
                         f'not both sides tried IPv6: {firewalls.dropped}')
-                    log = (downloader_root / 'logfile').read_text(errors='replace')
                     asked, dialled = (logged_at(log, line) for line in (
                         'OP_REASKCALLBACKUDP carrying a rendezvous', f'NAT-T dial to {address}:'))
                     assert 0 <= dialled - asked < FALLBACK_DIAL_S, (
@@ -175,6 +188,8 @@ def run(binary, case):
                     assert firewalls.dropped['target'] > 5, (
                         f"the firewall dropped {firewalls.dropped['target']} packets of the target, not "
                         'its first punches and handoff')
+                    # Its IPv4 endpoint is the one the record named, so only the IPv6 one is taken.
+                    assert 'Ignored an endpoint hint' not in log, 'the hint logs as ignored too'
                 target_route, downloader_route = ROUTES[route]
                 answered = client_on_route(target_ec, target_route, transport, ipv6)
                 source = client_on_route(downloader_ec, downloader_route, transport, ipv6)
@@ -188,8 +203,9 @@ def run(binary, case):
                             f'{side}: obfuscation status {status}, expected {obfuscation}')
     finally:
         node.stop()
-        if firewalls:
-            firewalls.close()
+        for helper in (firewalls, proxy):
+            if helper:
+                helper.close()
     print(f'{case}: the target answered the downloader over the {route} route, and the download ran')
 
 
