@@ -836,49 +836,49 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 	if (path == "/metrics") {
 		return HandleMetrics(req);
 	}
-	if (path == "/api/v1/health") {
+	if (web_api_path::MatchRoute(path, "/api/v1/health", req.log_route)) {
 		if (req.method != "GET" && req.method != "HEAD") {
 			return MethodNotAllowed("GET, HEAD", "only GET / HEAD on /health");
 		}
 		return HandleHealth(req);
 	}
 
-	if (path == "/api/v1/version") {
+	if (web_api_path::MatchRoute(path, "/api/v1/version", req.log_route)) {
 		if (req.method != "GET" && req.method != "HEAD") {
 			return MethodNotAllowed("GET, HEAD", "method not allowed on /api/v1/version");
 		}
 		return HandleVersion(req);
 	}
 
-	if (path == "/api/v1/version/check") {
+	if (web_api_path::MatchRoute(path, "/api/v1/version/check", req.log_route)) {
 		if (req.method != "POST") {
 			return MethodNotAllowed("POST", "only POST on /api/v1/version/check");
 		}
 		return HandleVersionCheck(req);
 	}
 
-	if (path == "/api/v1/auth/login") {
+	if (web_api_path::MatchRoute(path, "/api/v1/auth/login", req.log_route)) {
 		if (req.method != "POST") {
 			return MethodNotAllowed("POST", "only POST on /auth/login");
 		}
 		return HandleLogin(req);
 	}
 
-	if (path == "/api/v1/auth/logout") {
+	if (web_api_path::MatchRoute(path, "/api/v1/auth/logout", req.log_route)) {
 		if (req.method != "POST") {
 			return MethodNotAllowed("POST", "only POST on /auth/logout");
 		}
 		return HandleLogout(req);
 	}
 
-	if (path == "/api/v1/auth/session") {
+	if (web_api_path::MatchRoute(path, "/api/v1/auth/session", req.log_route)) {
 		if (req.method != "GET" && req.method != "HEAD") {
 			return MethodNotAllowed("GET, HEAD", "only GET on /auth/session");
 		}
 		return HandleSession(req);
 	}
 
-	if (path == "/api/v1/auth/passwords") {
+	if (web_api_path::MatchRoute(path, "/api/v1/auth/passwords", req.log_route)) {
 		if (req.method == "GET" || req.method == "HEAD") {
 			return HandleAuthPasswords(req);
 		}
@@ -891,18 +891,18 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 	// /events reaches the dispatcher only on a method the streaming resolver declined,
 	// since it diverts GET and HEAD earlier. Without an arm here it fell to the
 	// catch-all 404 and was the one route to escape the Allow sweep.
-	if (path == "/api/v1/events") {
+	if (web_api_path::MatchRoute(path, "/api/v1/events", req.log_route)) {
 		return MethodNotAllowed("GET, HEAD", "only GET / HEAD on /events");
 	}
 
-	if (path == "/api/v1/status") {
+	if (web_api_path::MatchRoute(path, "/api/v1/status", req.log_route)) {
 		if (req.method != "GET" && req.method != "HEAD") {
 			return MethodNotAllowed("GET, HEAD", "only GET on /status");
 		}
 		return HandleStatus(req);
 	}
 
-	if (path == "/api/v1/downloads") {
+	if (web_api_path::MatchRoute(path, "/api/v1/downloads", req.log_route)) {
 		if (req.method == "GET" || req.method == "HEAD") {
 			return HandleDownloads(req);
 		}
@@ -919,7 +919,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 			"only GET / HEAD / POST / PATCH / DELETE on /downloads");
 	}
 
-	if (path == "/api/v1/downloads_clear_completed") {
+	if (web_api_path::MatchRoute(path, "/api/v1/downloads_clear_completed", req.log_route)) {
 		if (req.method != "POST") {
 			return MethodNotAllowed("POST", "only POST on /downloads_clear_completed");
 		}
@@ -928,7 +928,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 
 	// The whole peer surface, every upload_state including queue waiters.
 	// Consumers filter client-side rather than asking for a pre-filtered view.
-	if (path == "/api/v1/clients") {
+	if (web_api_path::MatchRoute(path, "/api/v1/clients", req.log_route)) {
 		if (req.method != "GET" && req.method != "HEAD") {
 			return MethodNotAllowed("GET, HEAD", "only GET on /clients");
 		}
@@ -939,7 +939,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 	// resource rather than a sub-path of /clients because these are keyed by user
 	// hash, outlive the ECID-issuing process, and carry stored history. Matched before
 	// /clients/{ecid}, which accepts any single segment.
-	if (path == "/api/v1/known_clients") {
+	if (web_api_path::MatchRoute(path, "/api/v1/known_clients", req.log_route)) {
 		if (req.method != "GET" && req.method != "HEAD") {
 			return MethodNotAllowed("GET, HEAD", "only GET on /known_clients");
 		}
@@ -951,7 +951,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		static const auto client_detail = web_api_path::ParsePattern("/api/v1/clients/{ecid}");
 		const auto path_segs = web_api_path::SplitPath(path);
 		std::map<std::string, std::string> caps;
-		if (web_api_path::Match(client_detail, path_segs, caps)) {
+		if (web_api_path::MatchRoute(client_detail, path_segs, caps, req.log_route)) {
 			if (req.method == "GET" || req.method == "HEAD") {
 				return HandleClientDetail(req, caps["ecid"]);
 			}
@@ -965,7 +965,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 			web_api_path::ParsePattern("/api/v1/clients/{ecid}/shared_files");
 		const auto path_segs = web_api_path::SplitPath(path);
 		std::map<std::string, std::string> caps;
-		if (web_api_path::Match(client_browse, path_segs, caps)) {
+		if (web_api_path::MatchRoute(client_browse, path_segs, caps, req.log_route)) {
 			if (req.method == "POST") {
 				return HandleClientBrowse(req, caps["ecid"]);
 			}
@@ -978,7 +978,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		static const auto client_ban = web_api_path::ParsePattern("/api/v1/clients/{ecid}/ban");
 		const auto path_segs = web_api_path::SplitPath(path);
 		std::map<std::string, std::string> caps;
-		if (web_api_path::Match(client_ban, path_segs, caps)) {
+		if (web_api_path::MatchRoute(client_ban, path_segs, caps, req.log_route)) {
 			if (req.method == "POST" || req.method == "DELETE") {
 				return HandleClientBan(req, caps["ecid"], req.method == "POST");
 			}
@@ -986,7 +986,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		}
 	}
 
-	if (path == "/api/v1/shared") {
+	if (web_api_path::MatchRoute(path, "/api/v1/shared", req.log_route)) {
 		if (req.method == "GET" || req.method == "HEAD") {
 			return HandleSharedList(req);
 		}
@@ -996,7 +996,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		return MethodNotAllowed("GET, HEAD, PATCH", "only GET / HEAD / PATCH on /shared");
 	}
 
-	if (path == "/api/v1/shared_reload") {
+	if (web_api_path::MatchRoute(path, "/api/v1/shared_reload", req.log_route)) {
 		if (req.method != "POST") {
 			return MethodNotAllowed("POST", "only POST on /shared_reload");
 		}
@@ -1005,7 +1005,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 
 	// Literal path, so it must be matched before the /shared/{hash} patterns or
 	// "media" would be captured as a hash.
-	if (path == "/api/v1/shared/media/refresh") {
+	if (web_api_path::MatchRoute(path, "/api/v1/shared/media/refresh", req.log_route)) {
 		if (req.method != "POST") {
 			return MethodNotAllowed("POST", "only POST on /shared/media/refresh");
 		}
@@ -1014,7 +1014,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 
 	// The configured share roots, as opposed to /shared, which lists the files those
 	// roots produced. Its own top-level path, so no ordering against /shared/{hash}.
-	if (path == "/api/v1/share_directories") {
+	if (web_api_path::MatchRoute(path, "/api/v1/share_directories", req.log_route)) {
 		if (req.method == "GET" || req.method == "HEAD") {
 			return HandleSharedDirectories(req);
 		}
@@ -1031,7 +1031,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 			"only GET / HEAD / PUT / POST / DELETE on /share_directories");
 	}
 
-	if (path == "/api/v1/servers") {
+	if (web_api_path::MatchRoute(path, "/api/v1/servers", req.log_route)) {
 		if (req.method == "GET" || req.method == "HEAD") {
 			return HandleServers(req);
 		}
@@ -1041,7 +1041,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		return MethodNotAllowed("GET, HEAD, POST", "only GET / HEAD / POST on /servers");
 	}
 
-	if (path == "/api/v1/friends") {
+	if (web_api_path::MatchRoute(path, "/api/v1/friends", req.log_route)) {
 		if (req.method == "GET" || req.method == "HEAD") {
 			return HandleFriends(req);
 		}
@@ -1059,13 +1059,13 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		static const auto friend_one = web_api_path::ParsePattern("/api/v1/friends/{ecid}");
 		const auto path_segs = web_api_path::SplitPath(path);
 		std::map<std::string, std::string> caps;
-		if (web_api_path::Match(friend_browse, path_segs, caps)) {
+		if (web_api_path::MatchRoute(friend_browse, path_segs, caps, req.log_route)) {
 			if (req.method != "POST") {
 				return MethodNotAllowed("POST", "only POST on /friends/{ecid}/shared_files");
 			}
 			return HandleFriendBrowse(req, caps["ecid"]);
 		}
-		if (web_api_path::Match(friend_one, path_segs, caps)) {
+		if (web_api_path::MatchRoute(friend_one, path_segs, caps, req.log_route)) {
 			if (req.method == "DELETE") {
 				return HandleFriendRemove(req, caps["ecid"]);
 			}
@@ -1076,7 +1076,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		}
 	}
 
-	if (path == "/api/v1/chats") {
+	if (web_api_path::MatchRoute(path, "/api/v1/chats", req.log_route)) {
 		if (req.method == "GET" || req.method == "HEAD") {
 			return HandleChats(req);
 		}
@@ -1091,7 +1091,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		static const auto chat_one = web_api_path::ParsePattern("/api/v1/chats/{address}");
 		const auto path_segs = web_api_path::SplitPath(path);
 		std::map<std::string, std::string> caps;
-		if (web_api_path::Match(chat_messages, path_segs, caps)) {
+		if (web_api_path::MatchRoute(chat_messages, path_segs, caps, req.log_route)) {
 			if (req.method == "GET" || req.method == "HEAD") {
 				return HandleChatMessages(req, caps["address"]);
 			}
@@ -1101,7 +1101,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 			return MethodNotAllowed(
 				"GET, HEAD, POST", "only GET / HEAD / POST on /chats/{address}/messages");
 		}
-		if (web_api_path::Match(chat_one, path_segs, caps)) {
+		if (web_api_path::MatchRoute(chat_one, path_segs, caps, req.log_route)) {
 			if (req.method == "DELETE") {
 				return HandleChatClose(req, caps["address"]);
 			}
@@ -1109,7 +1109,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		}
 	}
 
-	if (path == "/api/v1/servers_update") {
+	if (web_api_path::MatchRoute(path, "/api/v1/servers_update", req.log_route)) {
 		if (req.method != "POST") {
 			return MethodNotAllowed("POST", "only POST on /servers_update");
 		}
@@ -1133,14 +1133,14 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		// The address form has its own path rather than sharing {ecid}: one capture with
 		// two identity domains, sniffed apart by a colon, is a dispatch rule invisible
 		// from outside, and forecloses ever accepting an IPv6 literal.
-		if (web_api_path::Match(server_addr_connect, path_segs, caps)) {
+		if (web_api_path::MatchRoute(server_addr_connect, path_segs, caps, req.log_route)) {
 			if (req.method != "POST") {
 				return MethodNotAllowed(
 					"POST", "only POST on /servers/by-address/{address}/connect");
 			}
 			return HandleServerConnectByAddress(req, caps["address"]);
 		}
-		if (web_api_path::Match(server_addr_one, path_segs, caps)) {
+		if (web_api_path::MatchRoute(server_addr_one, path_segs, caps, req.log_route)) {
 			if (req.method != "DELETE" && req.method != "PATCH") {
 				return MethodNotAllowed("PATCH, DELETE",
 					"only DELETE / PATCH on /servers/by-address/{address}");
@@ -1148,13 +1148,13 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 			return req.method == "PATCH" ? HandleServerPatchByAddress(req, caps["address"])
 						     : HandleServerDeleteByAddress(req, caps["address"]);
 		}
-		if (web_api_path::Match(server_connect, path_segs, caps)) {
+		if (web_api_path::MatchRoute(server_connect, path_segs, caps, req.log_route)) {
 			if (req.method != "POST") {
 				return MethodNotAllowed("POST", "only POST on /servers/{ecid}/connect");
 			}
 			return HandleServerConnect(req, caps["ecid"]);
 		}
-		if (web_api_path::Match(server_one, path_segs, caps)) {
+		if (web_api_path::MatchRoute(server_one, path_segs, caps, req.log_route)) {
 			if (req.method != "DELETE" && req.method != "PATCH") {
 				return MethodNotAllowed(
 					"PATCH, DELETE", "only DELETE / PATCH on /servers/{ecid}");
@@ -1164,33 +1164,33 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		}
 	}
 
-	if (path == "/api/v1/kad") {
+	if (web_api_path::MatchRoute(path, "/api/v1/kad", req.log_route)) {
 		if (req.method != "GET" && req.method != "HEAD") {
 			return MethodNotAllowed("GET, HEAD", "only GET on /kad");
 		}
 		return HandleKad(req);
 	}
 
-	if (path == "/api/v1/networks/connect") {
+	if (web_api_path::MatchRoute(path, "/api/v1/networks/connect", req.log_route)) {
 		if (req.method != "POST") {
 			return MethodNotAllowed("POST", "only POST on /networks/connect");
 		}
 		return HandleNetworksConnect(req);
 	}
-	if (path == "/api/v1/networks/disconnect") {
+	if (web_api_path::MatchRoute(path, "/api/v1/networks/disconnect", req.log_route)) {
 		if (req.method != "POST") {
 			return MethodNotAllowed("POST", "only POST on /networks/disconnect");
 		}
 		return HandleNetworksDisconnect(req);
 	}
-	if (path == "/api/v1/kad/update") {
+	if (web_api_path::MatchRoute(path, "/api/v1/kad/update", req.log_route)) {
 		if (req.method != "POST") {
 			return MethodNotAllowed("POST", "only POST on /kad/update");
 		}
 		return HandleKadUpdateFromUrl(req);
 	}
 
-	if (path == "/api/v1/kad/bootstrap") {
+	if (web_api_path::MatchRoute(path, "/api/v1/kad/bootstrap", req.log_route)) {
 		if (req.method != "POST") {
 			return MethodNotAllowed("POST", "only POST on /kad/bootstrap");
 		}
@@ -1200,14 +1200,14 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 	// IP filter actions. The IP-filter *settings* are ordinary preferences; these two
 	// are the operations behind the desktop Security page's "Reload List" and "Update
 	// now" buttons.
-	if (path == "/api/v1/ipfilter/reload") {
+	if (web_api_path::MatchRoute(path, "/api/v1/ipfilter/reload", req.log_route)) {
 		if (req.method != "POST") {
 			return MethodNotAllowed("POST", "only POST on /ipfilter/reload");
 		}
 		return HandleIpfilterReload(req);
 	}
 
-	if (path == "/api/v1/ipfilter/update") {
+	if (web_api_path::MatchRoute(path, "/api/v1/ipfilter/update", req.log_route)) {
 		if (req.method != "POST") {
 			return MethodNotAllowed("POST", "only POST on /ipfilter/update");
 		}
@@ -1217,7 +1217,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 	// GeoIP action. The GeoIP *settings* are ordinary preferences under [geoip]; this
 	// is the standalone "update now" operation, a route rather than a write-only
 	// boolean inside PATCH /preferences.
-	if (path == "/api/v1/geoip/update") {
+	if (web_api_path::MatchRoute(path, "/api/v1/geoip/update", req.log_route)) {
 		if (req.method != "POST") {
 			return MethodNotAllowed("POST", "only POST on /geoip/update");
 		}
@@ -1233,13 +1233,13 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		static const auto shared_verify = web_api_path::ParsePattern("/api/v1/shared/{hash}/verify");
 		const auto path_segs = web_api_path::SplitPath(path);
 		std::map<std::string, std::string> caps;
-		if (web_api_path::Match(shared_media_refresh, path_segs, caps)) {
+		if (web_api_path::MatchRoute(shared_media_refresh, path_segs, caps, req.log_route)) {
 			if (req.method != "POST") {
 				return MethodNotAllowed("POST", "only POST on /shared/{hash}/media/refresh");
 			}
 			return HandleSharedMediaRefreshOne(req, caps["hash"]);
 		}
-		if (web_api_path::Match(shared_verify, path_segs, caps)) {
+		if (web_api_path::MatchRoute(shared_verify, path_segs, caps, req.log_route)) {
 			if (req.method != "POST") {
 				return MethodNotAllowed("POST", "only POST on /shared/{hash}/verify");
 			}
@@ -1254,7 +1254,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 			web_api_path::ParsePattern("/api/v1/shared/{hash}/clients");
 		const auto path_segs = web_api_path::SplitPath(path);
 		std::map<std::string, std::string> caps;
-		if (web_api_path::Match(shared_clients, path_segs, caps)) {
+		if (web_api_path::MatchRoute(shared_clients, path_segs, caps, req.log_route)) {
 			if (req.method != "GET" && req.method != "HEAD") {
 				return MethodNotAllowed(
 					"GET, HEAD", "only GET / HEAD on /shared/{hash}/clients");
@@ -1271,7 +1271,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 			web_api_path::ParsePattern("/api/v1/shared/{hash}/content");
 		const auto path_segs = web_api_path::SplitPath(path);
 		std::map<std::string, std::string> caps;
-		if (web_api_path::Match(shared_content, path_segs, caps)) {
+		if (web_api_path::MatchRoute(shared_content, path_segs, caps, req.log_route)) {
 			if (req.method != "GET" && req.method != "HEAD") {
 				return MethodNotAllowed(
 					"GET, HEAD", "only GET / HEAD on /shared/{hash}/content");
@@ -1286,7 +1286,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		static const auto shared_detail = web_api_path::ParsePattern("/api/v1/shared/{hash}");
 		const auto path_segs = web_api_path::SplitPath(path);
 		std::map<std::string, std::string> caps;
-		if (web_api_path::Match(shared_detail, path_segs, caps)) {
+		if (web_api_path::MatchRoute(shared_detail, path_segs, caps, req.log_route)) {
 			if (req.method == "GET" || req.method == "HEAD") {
 				return HandleSharedDetail(req, caps["hash"]);
 			}
@@ -1300,7 +1300,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		}
 	}
 
-	if (path == "/api/v1/categories") {
+	if (web_api_path::MatchRoute(path, "/api/v1/categories", req.log_route)) {
 		if (req.method == "GET" || req.method == "HEAD") {
 			return HandleCategories(req);
 		}
@@ -1315,7 +1315,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		static const auto category_one = web_api_path::ParsePattern("/api/v1/categories/{index}");
 		const auto path_segs = web_api_path::SplitPath(path);
 		std::map<std::string, std::string> caps;
-		if (web_api_path::Match(category_one, path_segs, caps)) {
+		if (web_api_path::MatchRoute(category_one, path_segs, caps, req.log_route)) {
 			if (req.method == "GET" || req.method == "HEAD") {
 				return HandleCategoryOne(req, caps["index"]);
 			}
@@ -1330,7 +1330,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		}
 	}
 
-	if (path == "/api/v1/preferences") {
+	if (web_api_path::MatchRoute(path, "/api/v1/preferences", req.log_route)) {
 		if (req.method == "GET" || req.method == "HEAD") {
 			return HandlePreferences(req);
 		}
@@ -1340,7 +1340,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		return MethodNotAllowed("GET, HEAD, PATCH", "only GET / HEAD / PATCH on /preferences");
 	}
 
-	if (path == "/api/v1/logs/amule") {
+	if (web_api_path::MatchRoute(path, "/api/v1/logs/amule", req.log_route)) {
 		if (req.method == "GET" || req.method == "HEAD") {
 			return HandleLogAmule(req);
 		}
@@ -1350,7 +1350,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		return MethodNotAllowed("GET, HEAD, DELETE", "only GET / HEAD / DELETE on /logs/amule");
 	}
 
-	if (path == "/api/v1/logs/server_info") {
+	if (web_api_path::MatchRoute(path, "/api/v1/logs/server_info", req.log_route)) {
 		if (req.method == "GET" || req.method == "HEAD") {
 			return HandleLogServerinfo(req);
 		}
@@ -1360,7 +1360,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		return MethodNotAllowed("GET, HEAD, DELETE", "only GET / HEAD / DELETE on /logs/server_info");
 	}
 
-	if (path == "/api/v1/stats/tree") {
+	if (web_api_path::MatchRoute(path, "/api/v1/stats/tree", req.log_route)) {
 		if (req.method != "GET" && req.method != "HEAD") {
 			return MethodNotAllowed("GET, HEAD", "only GET on /stats/tree");
 		}
@@ -1369,7 +1369,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 
 	// search. Every search-scoped operation names its search in the path;
 	// there is no implicit "current search" to fall back to.
-	if (path == "/api/v1/search") {
+	if (web_api_path::MatchRoute(path, "/api/v1/search", req.log_route)) {
 		if (req.method == "GET" || req.method == "HEAD") {
 			return HandleSearchList(req);
 		}
@@ -1391,7 +1391,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 			web_api_path::ParsePattern("/api/v1/search/results/{hash}/download");
 		const auto path_segs = web_api_path::SplitPath(path);
 		std::map<std::string, std::string> caps;
-		if (web_api_path::Match(search_download, path_segs, caps)) {
+		if (web_api_path::MatchRoute(search_download, path_segs, caps, req.log_route)) {
 			if (req.method != "POST") {
 				return MethodNotAllowed(
 					"POST", "only POST on /search/results/{hash}/download");
@@ -1408,7 +1408,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 			web_api_path::ParsePattern("/api/v1/search/results/{hash}/comments");
 		const auto path_segs = web_api_path::SplitPath(path);
 		std::map<std::string, std::string> caps;
-		if (web_api_path::Match(search_comments, path_segs, caps)) {
+		if (web_api_path::MatchRoute(search_comments, path_segs, caps, req.log_route)) {
 			if (req.method == "POST") {
 				return HandleSearchCommentsKadSearch(req, caps["hash"]);
 			}
@@ -1425,7 +1425,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		static const auto search_one = web_api_path::ParsePattern("/api/v1/search/{id}");
 		const auto path_segs = web_api_path::SplitPath(path);
 		std::map<std::string, std::string> caps;
-		if (web_api_path::Match(search_one, path_segs, caps)) {
+		if (web_api_path::MatchRoute(search_one, path_segs, caps, req.log_route)) {
 			std::uint32_t sid = 0;
 			if (!ParseSearchIdSegment(caps["id"], sid)) {
 				return ErrorResponse(400, "bad_request", kBadSearchIdMessage);
@@ -1444,7 +1444,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		static const auto search_action = web_api_path::ParsePattern("/api/v1/search/{id}/{action}");
 		const auto path_segs = web_api_path::SplitPath(path);
 		std::map<std::string, std::string> caps;
-		if (web_api_path::Match(search_action, path_segs, caps)) {
+		if (web_api_path::MatchRoute(search_action, path_segs, caps, req.log_route)) {
 			std::uint32_t sid = 0;
 			if (!ParseSearchIdSegment(caps["id"], sid)) {
 				return ErrorResponse(400, "bad_request", kBadSearchIdMessage);
@@ -1480,7 +1480,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		static const auto graph_pattern = web_api_path::ParsePattern("/api/v1/stats/graphs/{graph}");
 		const auto segs = web_api_path::SplitPath(path);
 		std::map<std::string, std::string> caps;
-		if (web_api_path::Match(graph_pattern, segs, caps)) {
+		if (web_api_path::MatchRoute(graph_pattern, segs, caps, req.log_route)) {
 			if (req.method != "GET" && req.method != "HEAD") {
 				return MethodNotAllowed("GET, HEAD", "only GET on /stats/graphs/{graph}");
 			}
@@ -1495,7 +1495,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 			web_api_path::ParsePattern("/api/v1/downloads/{hash}/comments");
 		const auto path_segs = web_api_path::SplitPath(path);
 		std::map<std::string, std::string> caps;
-		if (web_api_path::Match(dl_comments, path_segs, caps)) {
+		if (web_api_path::MatchRoute(dl_comments, path_segs, caps, req.log_route)) {
 			if (req.method == "POST") {
 				// POST triggers an on-demand Kad NOTES lookup.
 				return HandleDownloadCommentsKadSearch(req, caps["hash"]);
@@ -1514,7 +1514,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 			web_api_path::ParsePattern("/api/v1/downloads/{hash}/filenames");
 		const auto path_segs = web_api_path::SplitPath(path);
 		std::map<std::string, std::string> caps;
-		if (web_api_path::Match(dl_filenames, path_segs, caps)) {
+		if (web_api_path::MatchRoute(dl_filenames, path_segs, caps, req.log_route)) {
 			if (req.method != "GET" && req.method != "HEAD") {
 				return MethodNotAllowed(
 					"GET, HEAD", "only GET / HEAD on /downloads/{hash}/filenames");
@@ -1528,7 +1528,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		static const auto dl_a4af = web_api_path::ParsePattern("/api/v1/downloads/{hash}/a4af");
 		const auto path_segs = web_api_path::SplitPath(path);
 		std::map<std::string, std::string> caps;
-		if (web_api_path::Match(dl_a4af, path_segs, caps)) {
+		if (web_api_path::MatchRoute(dl_a4af, path_segs, caps, req.log_route)) {
 			if (req.method == "POST") {
 				return HandleDownloadA4afAction(req, caps["hash"]);
 			}
@@ -1544,7 +1544,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		static const auto dl_clients = web_api_path::ParsePattern("/api/v1/downloads/{hash}/clients");
 		const auto path_segs = web_api_path::SplitPath(path);
 		std::map<std::string, std::string> caps;
-		if (web_api_path::Match(dl_clients, path_segs, caps)) {
+		if (web_api_path::MatchRoute(dl_clients, path_segs, caps, req.log_route)) {
 			if (req.method != "GET" && req.method != "HEAD") {
 				return MethodNotAllowed(
 					"GET, HEAD", "only GET / HEAD on /downloads/{hash}/clients");
@@ -1559,7 +1559,7 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		static const auto download_detail = web_api_path::ParsePattern("/api/v1/downloads/{hash}");
 		const auto path_segs = web_api_path::SplitPath(path);
 		std::map<std::string, std::string> caps;
-		if (web_api_path::Match(download_detail, path_segs, caps)) {
+		if (web_api_path::MatchRoute(download_detail, path_segs, caps, req.log_route)) {
 			if (req.method == "GET" || req.method == "HEAD") {
 				return HandleDownloadDetail(req, caps["hash"]);
 			}

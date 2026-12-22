@@ -71,7 +71,6 @@
 #include <memory>
 #include <mutex>
 #include <sstream>
-#include <string_view>
 #include <system_error>
 #include <thread>
 #include <typeinfo>
@@ -176,46 +175,6 @@ bool AcceptsGzip(const std::string &accept_encoding)
 
 namespace
 {
-
-const char *HandlerRouteForLog(std::string_view target)
-{
-	constexpr std::string_view prefix = "/api/v1/";
-	if (target.substr(0, prefix.size()) != prefix) {
-		return "other";
-	}
-	const auto resource = target.substr(0, target.find_first_of("/?", prefix.size()));
-	constexpr const char *routes[] = { "/api/v1/auth",
-		"/api/v1/categories",
-		"/api/v1/chats",
-		"/api/v1/clients",
-		"/api/v1/downloads",
-		"/api/v1/downloads_clear_completed",
-		"/api/v1/events",
-		"/api/v1/friends",
-		"/api/v1/geoip",
-		"/api/v1/health",
-		"/api/v1/ipfilter",
-		"/api/v1/kad",
-		"/api/v1/known_clients",
-		"/api/v1/logs",
-		"/api/v1/networks",
-		"/api/v1/preferences",
-		"/api/v1/search",
-		"/api/v1/servers",
-		"/api/v1/servers_update",
-		"/api/v1/share_directories",
-		"/api/v1/shared",
-		"/api/v1/shared_reload",
-		"/api/v1/stats",
-		"/api/v1/status",
-		"/api/v1/version" };
-	for (const char *route : routes) {
-		if (resource == route) {
-			return route;
-		}
-	}
-	return "other";
-}
 
 // Process-wide cap on concurrent SSE subscribers. Each session spawns one OS thread, so
 // without a cap a non-loopback bind turns the thread-per-connection model into a DoS
@@ -689,7 +648,7 @@ private:
 				// Exception text can carry request data, so log only fixed diagnostics.
 				webapi::CLogDiagnostic(LogLevel::Error)
 					<< "500 from handler: method=" << method
-					<< " route=" << HandlerRouteForLog(reqp->target)
+					<< " route=" << reqp->log_route
 					<< " error=handler_exception exception_type="
 					<< boost::core::demangle(typeid(e).name());
 				resp.status = 500;

@@ -85,6 +85,9 @@ public:
 		// Client IP as observed by the accept socket. amuleapi rate-limits by this
 		// string verbatim; an `X-Forwarded-For` honour toggle is a follow-up.
 		std::string remote_addr;
+		// Internal diagnostic label, set only by the dispatcher from a matched route
+		// declaration on this request's handler thread. Never a raw client path.
+		mutable std::string log_route = "other";
 	};
 
 	struct Response
