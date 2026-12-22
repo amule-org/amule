@@ -44,7 +44,10 @@ names an IPv4 endpoint, the requester dials that one first and the IPv6 one only
 the peer is up 2 s later. A served node also
 sends one NAT-T frame over IPv6: the `0x11` handoff to the IPv6 endpoint a forwarded Kad rendezvous
 named, repeating every 2 s until the requester's link, QUIC or uTP, comes up or the punch window
-ends, never dialing it ([NAT_T_Protocol.md](NAT_T_Protocol.md)). As a requester that serves a
+ends, never dialing it ([NAT_T_Protocol.md](NAT_T_Protocol.md)). It also tells its Kad buddy its own
+IPv6 endpoint, also with "Advertise IPv6" set to "Never": the buddy passes it only to a requester that
+named its own, which then punches it, so firewalls on both sides open. That is an extra way beside the
+IPv4 punches and dials, which it neither replaces nor delays. As a requester that serves a
 transport that runs over IPv6, aMule names its IPv6 endpoint in its own Kad rendezvous (the
 `0x01` element), reads a `0x11` only while that rendezvous is pending and names the target's
 hash, and dials the frame's source over a transport the frame's list names, or in the usual

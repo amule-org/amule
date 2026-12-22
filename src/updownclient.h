@@ -1110,6 +1110,9 @@ public:
 	//! The UDP port its buddy request, then its last refresh, came from. Its hello does not set it.
 	void SetServedUdpPort(uint16 port) { m_servedUdpPort = port; }
 	uint16 GetServedUdpPort() const { return m_servedUdpPort; }
+	//! What its last refresh carried for requesters (NatRendezvous::ServedBlock()).
+	void SetServedBlock(std::vector<uint8_t> block) { m_servedBlock = std::move(block); }
+	const std::vector<uint8_t> &GetServedBlock() const { return m_servedBlock; }
 
 	// KadIPCheck
 	bool IsBuddyPingDue() const { return m_buddyLiveness.PingDue(::GetTickCount64()); }
@@ -1584,6 +1587,7 @@ private:
 	bool m_bServedBuddy = false;
 	uint8 m_servedBuddyOptions = 0;
 	uint16 m_servedUdpPort = 0;
+	std::vector<uint8_t> m_servedBlock;
 	uint16 m_buddyKadUDPPort = 0;
 	Kademlia::CKadUDPKey m_buddyKadKey;
 	Kademlia::CBuddyRefreshGate m_buddyRefresh;

@@ -33,6 +33,8 @@ with its field.
 | `0x52` | `KADEMLIA_CALLBACK_REQ` | Kad UDP opcode | A requester asks a source's buddy for a callback; 55 bytes with the crypt fields |
 | `0x99` | `OP_CALLBACK` | Client TCP opcode under `0xC5` | The buddy relays a `0x52` to the served node |
 | `0x01` | `kExtRequesterUdp6` | Element type in the extension block after a `0xA0` | The requester's IPv6 UDP endpoint |
+| `0x02` | `kExtServedUdp6` | Element type in the served node's block, after a refresh (`0x51`) and a `0xAA` | The served node's IPv6 UDP endpoint |
+| `0x03` | `kExtReadsHintBlock` | Element type in the extension block after a `0xA0` | Empty: the requester reads a block after a `0xAA` |
 | `0xB2` | `OP_UDPRESERVEDPROT2` | Client UDP protocol byte | NAT-T frames; the next byte is the frame type ([Datagram envelope](#datagram-envelope)) |
 | `0x00` | `OP_NATT_FRAME_UTP` | Frame type after `0xB2` | uTP datagram |
 | `0x01` | `OP_NATT_FRAME_QUIC` | Frame type after `0xB2` | QUIC datagram |
@@ -1433,7 +1435,22 @@ carried in `OP_REASKCALLBACKUDP` (`0x94`), to the node it serves.
   so a new one needs no buddy upgrade; the served node must check them. A block
   over 256 bytes (`kMaxForwardedExtensionSize`) loses them but keeps its `0x01`.
   An element that runs past the end, or a lone byte at the end, voids the whole
-  block. eMuleAI reads up to the tail, so it ignores the block.
+  block. eMuleAI reads up to the tail, so it ignores the block. A `0x03`
+  (`kExtReadsHintBlock`) is for the buddy and goes no further.
+- **Served node's block.** The same elements go the other way, from the served
+  node to a requester. The node appends them to its refresh, after the 35 bytes,
+  and never to the `0x51` of a buddy search, which goes to strangers. The buddy
+  keeps the block of the last refresh and appends it to a `0xAA`, after the 56
+  bytes, only for a requester whose `0xA0` had a `0x03`: a reader of exactly 56
+  bytes would drop the whole hint. It checks a `0x02` (`kExtServedUdp6`), the
+  node's IPv6 UDP endpoint, as it does a `0x01`, writes it first, and leaves it
+  out for a requester that sent no `0x01` of its own. Elements of any other type
+  follow as received, to every requester that reads a block, so a new one needs
+  no buddy upgrade. The requester must check them, and a node must put nothing
+  there that not every requester may see. The whole block, `0x02` included, may
+  take 128 bytes (`kMaxServedBlockSize`); a longer one loses the elements the
+  buddy does not know. That is less than towards the served node, since a hint
+  goes over UDP to an address nobody verified.
 - **Endpoint hint.** A requester asks for one with `0x20`
   (`CONNECT_OPT_NATT_ENDPOINT_HINT`) in the connect options of its `0xA0`. Once
   the `0xA0` is forwarded, the buddy sends the requester `OP_NATT_ENDPOINT_HINT`
@@ -1457,13 +1474,14 @@ carried in `OP_REASKCALLBACKUDP` (`0x94`), to the node it serves.
   the first fallback dial; the record's endpoint stays punched and comes next
   (see Dial below). A hint that names another endpoint moves it again. Once the
   target has punched, a hint changes nothing.
-- **Refresh.** A served node repeats its `0x51` unchanged, keyed with the
-  buddy's receiver key (ModderMule/emule-qt#281). When the repeat comes from a
+- **Refresh.** A served node repeats its `0x51`, followed by its block, keyed
+  with the buddy's receiver key (ModderMule/emule-qt#281). Buddies that know no
+  block read only the 35 bytes. When the repeat comes from a
   node we serve, with its user hash and from its IP, the buddy takes it as a
   refresh: it updates the port, checks no slot or firewall rule, sends no `0x5A`
   (`KADEMLIA_FINDBUDDY_RES`), and does not count it as a request. When a refresh
-  moves the port within 3 s of a hint, the buddy sends that requester a second
-  `0xAA` with the new port. A later refresh moves the port for the next hint, so
+  moves the port or changes the served node's block within 3 s of a hint, the
+  buddy sends that requester a second `0xAA` with both. A later refresh moves the port for the next hint, so
   the requester's repeated `0xA0` gets it. Any other repeat takes the normal
   request path, so an unkeyed one from a node we serve is refused as an address
   we already serve. aMule as a served node sends a refresh with every
@@ -1578,10 +1596,11 @@ reask.
   caps flag.
 
   The first frame goes with the punch, then one every 2 s until the requester's
-  verified hello ends it, the endpoint answers with a punch (the punch window's
-  own stop), the punch window ends (`kExpectedEndpointTtlMs`, 30 s), or a second
-  forwarded `0xA0` for the endpoint, or for another endpoint in its /64,
-  replaces it. At most 8 endpoints are owed frames; the oldest is dropped for a
+  verified hello ends it, the punch window ends (`kExpectedEndpointTtlMs`,
+  30 s), or a second forwarded `0xA0` for the endpoint, or for another endpoint
+  in its /64, replaces it. The endpoint's first punch brings a frame at once,
+  since its firewall can have dropped the ones before; later punches bring none,
+  as forged ones would aim our frames at an endpoint the requester chose. At most 8 endpoints are owed frames; the oldest is dropped for a
   new one.
   Each frame is keyed with the requester's hash when the request's crypt options
   take it, plain otherwise. When obfuscation is required and the request gave no
@@ -1651,7 +1670,8 @@ says. Before this, a firewalled aMule did not try such a source at all.
   `<buddy id 16><zero 16><0xA0 1><our hash 16><opts 1><file hash 16><our ip 4><udp port 2><hint 1>`.
   When we serve a transport that runs over IPv6 the envelope carries the optional
   `0x01` element `<0x01 1><size 1><our IPv6 16><udp port 2 LE>` naming our bound
-  port, as IPv6 is not translated; the tail keeps the IPv4 outside port.
+  port, as IPv6 is not translated; the tail keeps the IPv4 outside port. An
+  empty `0x03` (`kExtReadsHintBlock`) follows it always.
   The options are our Kad connect options plus the NAT-T transports we serve
   (`0x80` uTP, `0x40` QUIC), and `0x20` (`CONNECT_OPT_NATT_ENDPOINT_HINT`),
   which asks the buddy for an endpoint hint. The tail is always written, with
@@ -1674,6 +1694,12 @@ says. Before this, a firewalled aMule did not try such a source at all.
   sent up to three times, 5 s apart, until the source punches back. It stays
   plain under "require obfuscation" too: the Kad record names the buddy's ID,
   not the user hash that would key it.
+- **IPv6 punch.** The `0x02` (`kExtServedUdp6`) of a hint is the source's IPv6
+  endpoint. The requester expects it and punches it at once: that opens a
+  firewall on its own side, which has dropped the source's `0x11` until then, and
+  the next one gets in. The dial stays the one the `0x11` starts. It punches at
+  most two hinted endpoints per attempt, the second after the source moved, and
+  none once a `0x11` or an IPv4 punch came.
 - **Dial.** On the source's first punch it dials the endpoint the punch came
   from, through the dial the server paths use (QUIC when CAPS confirms it, else
   uTP). Without a punch within 3 s it dials the source's endpoints itself, as

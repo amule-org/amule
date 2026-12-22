@@ -137,6 +137,12 @@ public:
 	//! arms exactly these, so we never claim a transport the handler would drop. 0 without NAT
 	//! traversal or while the socket is closed; uTP only while it is available.
 	uint8_t ServedNatTTransports();
+	//! The IPv6 source and port our NAT-T datagrams leave from. Nullopt without an IPv6, a transport
+	//! that runs over it, or the IPv6 punch in this build.
+	std::optional<NatRendezvous::RequesterEndpointHint> OwnNatTEndpointIPv6();
+	//! What our buddy passes on to a requester with its hint: our IPv6 NAT-T endpoint. Empty
+	//! without one.
+	std::vector<uint8_t> OwnServedBlock();
 	//! An OP_DIRECTCALLBACKREQ (0x95) from @a ip, @a udpPort whose options byte names the NAT-T
 	//! transports in @a sharedTransports that we serve: no TCP dial-back. Counted under
 	//! natt.direct.served in every build; only a build with the punch schedule acts on it: it

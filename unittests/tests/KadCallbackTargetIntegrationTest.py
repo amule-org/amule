@@ -18,21 +18,29 @@ picks the case:
 - utp6, quic6: the same with ::1 as the IPv6 of both daemons (AMULE_TEST_LOOPBACK_IPV6), and a dead
   IPv4 UDP port for each. The downloader's request names its IPv6 endpoint. The target punches it
   and hands over its own with OP_NATT_FRAME_IPV6HANDOFF, and the downloader dials that.
+- utp6_firewalls, quic6_firewalls: the same, and a firewall on each side drops every IPv6 packet from
+  an endpoint its side sent nothing to. The target's refresh tells its buddy its IPv6 endpoint, the
+  buddy passes it on in the endpoint hint, and the downloader punches it. Only that lets the target's
+  handoff in.
+- quic_blocked_ipv6: as quic, and both know an IPv6 endpoint of the other where every packet is lost.
+  They must connect over IPv4, and not later: IPv6 is an extra way, not a step before the others.
 - direct: no buddy. The target is a source that takes a direct callback, and the reachable
   downloader sends it OP_DIRECTCALLBACKREQ over UDP. The target dials it over TCP.
 - direct_utp, direct_quic: the same with a firewalled downloader. The source declares its NAT-T
   transports, so the request asks for a punch, and the downloader dials over its preferred one.
 """
+from datetime import datetime
 import os
 from pathlib import Path
 import sys
 import tempfile
+import time
 
 from DaemonConfig import daemon_env
 from DaemonRunner import retry_port_collisions, wait_for
 from ECClient import C, add_link
 from HostAddresses import private_address
-from KadBuddySource import NODE_VERSION, SOURCE_PORT, BuddyNode
+from KadBuddySource import NODE_VERSION, SOURCE_PORT, BuddyNode, Firewalls
 from KadDaemon import running_kad_daemon, write_contacts
 from NatTRig import merge_clients, number
 from SharedFiles import wait_shared
@@ -46,6 +54,9 @@ CASES = {
     'quic': (True, 'rendezvous', 'quic'),
     'utp6': (True, 'rendezvous6', 'utp'),
     'quic6': (True, 'rendezvous6', 'quic'),
+    'utp6_firewalls': (True, 'rendezvous6', 'utp'),
+    'quic6_firewalls': (True, 'rendezvous6', 'quic'),
+    'quic_blocked_ipv6': (True, 'rendezvous', 'quic'),
     'direct': (True, 'direct', None),
     'direct_utp': (True, 'direct_natt', 'utp'),
     'direct_quic': (True, 'direct_natt', 'quic'),
@@ -62,6 +73,10 @@ NAME = 'kad-callback.bin'
 # TEST-NET-2, which IsGoodIP() accepts and nothing answers.
 UNREACHABLE = '198.51.100.9'
 SIZE = 1 << 20
+# kademlia's CBuddyRefreshGate: a target refreshes its buddy only this long after its last request.
+REFRESH_GATE_S = 45
+# The first fallback dial of a rendezvous without a punch (kRequesterFallbackDialMs).
+FALLBACK_DIAL_S = 3
 
 
 def client_on_route(ec, route, transport, ipv6):
@@ -81,6 +96,12 @@ def client_on_route(ec, route, transport, ipv6):
     return found[0]
 
 
+def logged_at(log, text):
+    """When the first line with text was logged, in seconds."""
+    line = next(line for line in log.splitlines() if text in line)
+    return datetime.fromisoformat(line.split()[0]).timestamp()
+
+
 def run(binary, case):
     address = private_address()
     if address is None:
@@ -88,7 +109,9 @@ def run(binary, case):
         sys.exit(77)
     relays_crypt, route, transport = CASES[case]
     ipv6 = route == 'rendezvous6'
-    node = BuddyNode(address, SIZE, relays_crypt, route)
+    blocked = case.endswith('_blocked_ipv6')
+    firewalls = Firewalls(blocked) if blocked or case.endswith('_firewalls') else None
+    node = BuddyNode(address, SIZE, relays_crypt, route, firewalls)
     node.start()
     try:
         with tempfile.TemporaryDirectory(prefix='amule-kad-callback-') as directory:
@@ -107,9 +130,10 @@ def run(binary, case):
             conf = dict(Address=address, FilterLanIPs=0, VerboseDebug=1, VerboseDebugLogfile=1,
                         sections={'Debug': {'Cat_Kademlia Buddy': 1, 'Cat_ClientUDPSocket': 1}})
             loopback = {}
-            if ipv6:
-                # Listens on [::], and needs no proof of reachability from outside our /48.
-                conf.update(Address='', AdvertiseIPv6Mode=1)
+            if ipv6 or blocked:
+                # Listens on [::]. Always (1) needs no proof of reachability from outside our /48. With
+                # Never (2) a rendezvous names the IPv6 endpoint all the same.
+                conf.update(Address='', AdvertiseIPv6Mode=2 if firewalls else 1)
                 loopback['AMULE_TEST_LOOPBACK_IPV6'] = 1
             env = daemon_env(target_root, AMULE_TEST_FIND_BUDDY_AFTER_S=2, **loopback)
             downloader_env = daemon_env(downloader_root, **loopback)
@@ -124,6 +148,8 @@ def run(binary, case):
                     wait_for(target, 'the buddy search', lambda: node.target is not None, 90)
                 else:
                     wait_for(target, 'the buddy link', node.linked.is_set, 90)
+                    if firewalls and not blocked:
+                        time.sleep(REFRESH_GATE_S)
                 link = f'ed2k://|file|{NAME}|{SIZE}|{file_hash.hex()}|/'
                 assert add_link(downloader_ec, link) == C['EC_OP_NOOP']
                 received = downloader_root / 'Incoming' / NAME
@@ -136,6 +162,19 @@ def run(binary, case):
                 else:
                     assert not node.relayed and not node.forwarded, (
                         'a direct request went through the buddy')
+                if blocked:
+                    assert len(node.hints) == 1 and min(firewalls.dropped.values()) > 0, (
+                        f'not both sides tried IPv6: {firewalls.dropped}')
+                    log = (downloader_root / 'logfile').read_text(errors='replace')
+                    asked, dialled = (logged_at(log, line) for line in (
+                        'OP_REASKCALLBACKUDP carrying a rendezvous', f'NAT-T dial to {address}:'))
+                    assert 0 <= dialled - asked < FALLBACK_DIAL_S, (
+                        f'the IPv4 dial came {dialled - asked:.1f} s after the request')
+                elif firewalls:
+                    assert len(node.hints) == 1, f'{len(node.hints)} refreshes with an IPv6 endpoint'
+                    assert firewalls.dropped['target'] > 5, (
+                        f"the firewall dropped {firewalls.dropped['target']} packets of the target, not "
+                        'its first punches and handoff')
                 target_route, downloader_route = ROUTES[route]
                 answered = client_on_route(target_ec, target_route, transport, ipv6)
                 source = client_on_route(downloader_ec, downloader_route, transport, ipv6)
@@ -149,6 +188,8 @@ def run(binary, case):
                             f'{side}: obfuscation status {status}, expected {obfuscation}')
     finally:
         node.stop()
+        if firewalls:
+            firewalls.close()
     print(f'{case}: the target answered the downloader over the {route} route, and the download ran')
 
 

@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """A firewalled Kad source behind a buddy, its fake nodes, and the waits the buddy tests use."""
 import os
+import select
 import socket
 import struct
 import threading
@@ -11,13 +12,15 @@ from ECClient import exact
 from Ed2kWire import OP_HELLOANSWER, send
 from HostAddresses import DEAD_PORT
 from KadDaemon import FILE_SIZE
-from KadWire import (KADEMLIA2_BOOTSTRAP_REQ, KADEMLIA2_BOOTSTRAP_RES, KADEMLIA2_HELLO_REQ,
+from KadWire import (EXT_READS_HINT_BLOCK, EXT_REQUESTER_UDP6, EXT_SERVED_UDP6,
+                     KADEMLIA2_BOOTSTRAP_REQ, KADEMLIA2_BOOTSTRAP_RES, KADEMLIA2_HELLO_REQ,
                      KADEMLIA2_HELLO_RES, KADEMLIA2_PING, KADEMLIA2_PONG, KADEMLIA2_REQ,
                      KADEMLIA2_RES, KADEMLIA2_SEARCH_RES, KADEMLIA2_SEARCH_SOURCE_REQ,
-                     KADEMLIA_CALLBACK_REQ, KADEMLIA_FINDBUDDY_REQ, KADEMLIA_FINDBUDDY_RES,
+                     KADEMLIA_CALLBACK_REQ, KADEMLIA_FINDBUDDY_REQ, KADEMLIA_FINDBUDDY_RES, SENDER_KEY,
                      TAG_BUDDYHASH, TAG_BUDDYPOINTER, TAG_ENCRYPTION, TAG_FILESIZE, TAG_SERVERIP,
                      TAG_SERVERPORT, TAG_SOURCEIP, TAG_SOURCEPORT, TAG_SOURCETYPE, TAG_SOURCEUPORT,
-                     kad2_hello, kad_ip, tag, unpack_kad_packet)
+                     decrypted, elements, encrypted, kad2_hello, kad_ip, tag, udp6_element,
+                     unpack_kad_packet)
 
 
 # The fake node's Kad ID, as write_private_contacts packs the first contact.
@@ -236,12 +239,64 @@ class Storer(FakeNode):
 OP_EDONKEYPROT, OP_EMULEPROT = 0xE3, 0xC5
 OP_HELLO, OP_CALLBACK, OP_BUDDYPING, OP_BUDDYPONG = 0x01, 0x99, 0x9F, 0xA0
 OP_REASKCALLBACKUDP, OP_REASKCALLBACKTCP, OP_RENDEZVOUS = 0x94, 0x9A, 0xA0
+OP_NATT_ENDPOINT_HINT = 0xAA
 # CT_MOD_MISCOPTIONS, and its bit for a buddy that relays the requester's hash and crypt options.
 CT_MOD_MISCOPTIONS, MOD_MISCOPT_KADCALLBACK_CRYPT = 0xAA, 1 << 12
 # The connect options bit of a source that takes OP_DIRECTCALLBACKREQ.
 DIRECT_CALLBACK = 0x08
 # KadCallbackCrypt.h: a callback request's hint slot, then its crypt fields, then at most this tail.
 HINT_SLOT, CRYPT_FIELDS, MAX_TAIL = 4, 1 + 16, 256
+# <buddy ID 16><zero 16><OP_RENDEZVOUS 1><hash 16><options 1><file hash 16><IPv4 4><UDP port 2><hint 1>
+RENDEZVOUS_SIZE = 73
+# The target punches for 0.5 s (kSteadyPunchWindowMs) with its first handoff. The hint comes later, as
+# over a real path, so all of those are dropped.
+HINT_DELAY_S = 0.7
+
+
+class Firewalls(threading.Thread):
+    """The IPv6 firewalls of a requester and a target, both on ::1. Each side knows the other by the
+    port of a socket here. A packet passes only when the side it goes to sent one to that socket
+    before; with blocked, none does."""
+
+    daemon = True
+
+    def __init__(self, blocked=False):
+        super().__init__()
+        self.blocked = blocked
+        self.target_side, self.requester_side = (
+            socket.socket(socket.AF_INET6, socket.SOCK_DGRAM) for _ in range(2))
+        for sock in (self.target_side, self.requester_side):
+            sock.bind(('::1', 0))
+        # The ports the target and the requester send to, to reach the other.
+        self.to_requester = self.target_side.getsockname()[1]
+        self.to_target = self.requester_side.getsockname()[1]
+        # The UDP ports of the two, from their own elements.
+        self.target = self.requester = None
+        self.open = set()
+        self.dropped = {'target': 0, 'requester': 0}
+        self.start()
+
+    def run(self):
+        while True:
+            try:
+                ready = select.select([self.target_side, self.requester_side], [], [])[0]
+                for sock in ready:
+                    data = sock.recv(65535)
+                    self.open.add(sock)
+                    # What the target sends arrives at the requester from the requester's socket here.
+                    sender, other, port = (('target', self.requester_side, self.requester)
+                                           if sock is self.target_side
+                                           else ('requester', self.target_side, self.target))
+                    if other in self.open and port and not self.blocked:
+                        other.sendto(data, ('::1', port))
+                    else:
+                        self.dropped[sender] += 1
+            except (OSError, ValueError):
+                return
+
+    def close(self):
+        self.target_side.close()
+        self.requester_side.close()
 
 
 def swap_words(value):
@@ -262,16 +317,24 @@ class BuddyNode(FakeNode):
       OP_REASKCALLBACKTCP.
     - rendezvous6: the same, but each side gets DEAD_PORT as the other's IPv4 UDP port, so only the
       IPv6 endpoints they name themselves connect them.
+      With firewalls, a Firewalls, both sides also drop what they did not ask for: each gets the
+      other's endpoint there, and the downloader gets the target's in the endpoint hint, with the
+      block the target's refresh carried. Blocked ones are hinted before the target hears of the
+      downloader.
     - direct, direct_natt: no buddy. The target is a type 6 source, which takes
       OP_DIRECTCALLBACKREQ at its UDP endpoint; direct_natt also declares its NAT-T transports.
     """
 
-    def __init__(self, address, file_size, relays_crypt, route='callback'):
+    def __init__(self, address, file_size, relays_crypt, route='callback', firewalls=None):
         super().__init__(address, with_buddy_hash=False)
         self.address = address
         self.file_size = file_size
         self.relays_crypt = relays_crypt
         self.route = route
+        self.firewalls = firewalls
+        # The rendezvous waiting for a hint with the target's block: (requester, reask).
+        self.unhinted = None
+        self.hints = []
         self.greeted = set()
         self.user_hash = os.urandom(16)
         # The target's KADEMLIA_FINDBUDDY_REQ: <buddy ID 16><client hash 16><TCP port 2><options 1>.
@@ -301,6 +364,8 @@ class BuddyNode(FakeNode):
                 continue
             except OSError:
                 return
+            if packet[:1] not in (b'\xe4', b'\xe5', bytes([OP_EMULEPROT])):
+                packet = decrypted(packet, SENDER_KEY)
             packet = unpack_kad_packet(packet)
             if packet[:1] == b'\xe4':
                 if peer not in self.greeted:
@@ -311,13 +376,21 @@ class BuddyNode(FakeNode):
                 self.forward(packet[2:], peer)
 
     def handle(self, opcode, body, peer):
-        if opcode == KADEMLIA_FINDBUDDY_REQ:
+        if opcode == KADEMLIA_FINDBUDDY_REQ and self.linked.is_set():
+            self.hint(body[35:])
+        elif opcode == KADEMLIA_FINDBUDDY_REQ:
+            assert len(body) == 35, 'a node that is not its buddy got more than the request'
             self.target = body[:35]
             self.target_udp = peer
             if self.route in ('callback', 'rendezvous', 'rendezvous6'):
                 # Echo its buddy ID; then our hash, our TCP port and no crypt, so the link is plain.
-                self.send(peer, KADEMLIA_FINDBUDDY_RES, body[:16] + swap_words(self.user_hash)
-                          + struct.pack('<HB', self.tcp_port, 0))
+                offer = (bytes([0xE4, KADEMLIA_FINDBUDDY_RES]) + body[:16] + swap_words(self.user_hash)
+                         + struct.pack('<HB', self.tcp_port, 0))
+                if self.firewalls:
+                    # Encrypted to its Kad ID, the inverse of its buddy ID, so it has our key for a
+                    # refresh.
+                    offer = encrypted(offer, bytes(0xFF ^ byte for byte in body[:16]), 0)
+                self.sock.sendto(offer, peer)
         elif opcode == KADEMLIA2_SEARCH_SOURCE_REQ and self.target is not None:
             self.send(peer, KADEMLIA2_SEARCH_RES, NODE_ID + body[:16] + struct.pack('<H', 1)
                       + self.target[16:32] + self.source_record())
@@ -373,8 +446,31 @@ class BuddyNode(FakeNode):
             return
         self.forwarded.append(reask)
         port = DEAD_PORT if self.route == 'rendezvous6' else requester[1]
+        if self.firewalls:
+            block = elements(reask[RENDEZVOUS_SIZE:])
+            assert EXT_READS_HINT_BLOCK in block, 'the requester does not read a block after a hint'
+            self.firewalls.requester = struct.unpack_from('<H', block[EXT_REQUESTER_UDP6], 16)[0]
+            reask = reask[:RENDEZVOUS_SIZE] + udp6_element(EXT_REQUESTER_UDP6, self.firewalls.to_requester)
+            self.unhinted = requester, reask
+            if self.firewalls.blocked:
+                self.hint(udp6_element(EXT_SERVED_UDP6, DEAD_PORT), delay=0)
         body = socket.inet_aton(requester[0]) + struct.pack('<H', port) + reask[16:]
         self.link.sendall(struct.pack('<BIB', OP_EMULEPROT, len(body) + 1, OP_REASKCALLBACKTCP) + body)
+
+    def hint(self, block, delay=HINT_DELAY_S):
+        """Pass the block of the target's refresh on to the requester that waits for it."""
+        if self.unhinted is None or EXT_SERVED_UDP6 not in elements(block):
+            return
+        requester, reask = self.unhinted
+        self.unhinted = None
+        self.hints.append(block)
+        time.sleep(delay)
+        self.firewalls.target = struct.unpack_from('<H', elements(block)[EXT_SERVED_UDP6], 16)[0]
+        # <version 1><target hash 16><buddy ID 16><file hash 16><IPv4 4><UDP port 2><options 1>
+        self.sock.sendto(bytes([OP_EMULEPROT, OP_NATT_ENDPOINT_HINT, 1]) + self.target_hash + reask[:16]
+                         + reask[50:66] + socket.inet_aton(self.address)
+                         + struct.pack('<HB', DEAD_PORT if self.route == 'rendezvous6' else self.target_udp[1], 0)
+                         + udp6_element(EXT_SERVED_UDP6, self.firewalls.to_target), requester)
 
     def hello_answer(self):
         name = b'buddy'

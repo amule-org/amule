@@ -19,6 +19,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <utility>
 #include <vector>
 
 /**
@@ -198,6 +199,8 @@ constexpr std::uint64_t kRequesterAttemptMs = 45 * 1000;
 constexpr std::uint64_t kRequesterCooldownMs = 10 * 60 * 1000;
 // A full set refuses a new attempt rather than drop one whose expiry would start its cooldown.
 constexpr std::size_t kMaxRequesterAttempts = 32;
+// Per attempt: the first, and one more when a refresh of the target moved it.
+constexpr std::size_t kMaxHintedIPv6 = 2;
 constexpr std::size_t kMaxRequesterMarks = 256;
 
 using KadRendezvousHash = std::array<std::uint8_t, 16>;
@@ -365,6 +368,8 @@ private:
 		// The first handoff source this attempt accepted: eMuleQt binds the attempt to its first
 		// source, and a frame from any other one is dropped.
 		std::optional<CNetworkAddress> handoffSource;
+		// The target's IPv6 endpoints its buddy hinted.
+		std::vector<std::pair<CNetworkAddress, std::uint16_t>> hintedIPv6;
 
 		// The current endpoint first, then the former ones, newest first.
 		std::optional<SKadEndpoint> NextUndialled() const
@@ -497,16 +502,8 @@ public:
 		const SKadEndpoint &hinted,
 		std::uint64_t now)
 	{
-		const auto match =
-			std::find_if(m_attempts.begin(), m_attempts.end(), [&](const SAttempt &attempt) {
-				return !attempt.target.direct && attempt.target.hash == hash &&
-				       attempt.target.buddyIP == buddyIP &&
-				       attempt.target.buddyPort == buddyPort &&
-				       attempt.target.buddyID == buddyID &&
-				       attempt.target.fileHash == fileHash;
-			});
-		if (match == m_attempts.end() || match->punched ||
-			now - match->startedAt >= kRequesterAttemptMs ||
+		const auto match = FindHinted(buddyIP, buddyPort, buddyID, hash, fileHash, now);
+		if (match == m_attempts.end() ||
 			(match->target.ip == hinted.ip && match->target.udpPort == hinted.port)) {
 			return std::nullopt;
 		}
@@ -518,6 +515,34 @@ public:
 		match->nextFallbackAt = std::max(
 			match->startedAt + target.FallbackDialMs(), std::min(match->nextFallbackAt, now));
 		return target;
+	}
+
+	/**
+	 * The target to punch at @a address and @a port, the IPv6 endpoint the same hint names: that
+	 * opens our firewall for its 0x11. Nullopt once a 0x11 came, for an endpoint already taken, and
+	 * after kMaxHintedIPv6 of them, so a buddy cannot aim more punches.
+	 */
+	std::optional<SKadRendezvousTarget> TakeHintedIPv6(std::uint32_t buddyIP,
+		std::uint16_t buddyPort,
+		const KadRendezvousHash &buddyID,
+		const KadRendezvousHash &hash,
+		const KadRendezvousHash &fileHash,
+		const CNetworkAddress &address,
+		std::uint16_t port,
+		std::uint64_t now)
+	{
+		const auto match = FindHinted(buddyIP, buddyPort, buddyID, hash, fileHash, now);
+		if (match == m_attempts.end() || match->handoffSource.has_value() ||
+			match->hintedIPv6.size() >= kMaxHintedIPv6) {
+			return std::nullopt;
+		}
+		const std::pair<CNetworkAddress, std::uint16_t> endpoint{ address, port };
+		if (std::find(match->hintedIPv6.begin(), match->hintedIPv6.end(), endpoint) !=
+			match->hintedIPv6.end()) {
+			return std::nullopt;
+		}
+		match->hintedIPv6.push_back(endpoint);
+		return match->target;
 	}
 
 	//! The target of the attempt a verified hello from @a ip ends, so the caller counts it under
@@ -620,6 +645,21 @@ private:
 		return PeerAddressing::FindOnlyAtAddress(m_attempts.begin(),
 			m_attempts.end(),
 			[ip](const SAttempt &attempt) { return attempt.target.AtAddress(ip); });
+	}
+	//! The attempt a hint from this buddy may move: it names what we sent, and no punch came yet.
+	std::vector<SAttempt>::iterator FindHinted(std::uint32_t buddyIP,
+		std::uint16_t buddyPort,
+		const KadRendezvousHash &buddyID,
+		const KadRendezvousHash &hash,
+		const KadRendezvousHash &fileHash,
+		std::uint64_t now)
+	{
+		return std::find_if(m_attempts.begin(), m_attempts.end(), [&](const SAttempt &attempt) {
+			return !attempt.target.direct && attempt.target.hash == hash &&
+			       attempt.target.buddyIP == buddyIP && attempt.target.buddyPort == buddyPort &&
+			       attempt.target.buddyID == buddyID && attempt.target.fileHash == fileHash &&
+			       !attempt.punched && now - attempt.startedAt < kRequesterAttemptMs;
+		});
 	}
 	bool IsMarked(const KadRendezvousHash &hash) const
 	{

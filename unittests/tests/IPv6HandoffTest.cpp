@@ -618,3 +618,21 @@ TEST(IPv6Handoff, ServerPathBurstsKeepPerEndpointBehavior)
 	bursts.Start(SamePrefix(), 4673, 1000, HashOf(0x5A), RendezvousPath::ServerPunch);
 	ASSERT_TRUE(bursts.Size() == 2);
 }
+
+// The requester's punch shows that its firewall lets us in now. Only its first one brings a frame at
+// once: forged ones would aim our frames at the endpoint a requester named.
+TEST(IPv6Handoff, AFirstPunchBringsAHandoffAtOnce)
+{
+	IPv6HandoffRepeats repeats;
+	repeats.Start(Global(), kPort, 1000, HashOf(0xA5), RequesterIPv4(192, 0, 2, 1));
+	ASSERT_EQUALS(static_cast<std::size_t>(1), repeats.TakeDue(1000).size());
+	ASSERT_FALSE(repeats.Hurry(OtherPrefix(), kPort, 1200));
+	ASSERT_TRUE(repeats.Hurry(Global(), kPort, 1200));
+	ASSERT_EQUALS(static_cast<std::uint64_t>(1200), repeats.NextDueAt());
+	ASSERT_EQUALS(static_cast<std::size_t>(1), repeats.TakeDue(1200).size());
+	ASSERT_FALSE(repeats.Hurry(Global(), kPort, 1300));
+	ASSERT_TRUE(repeats.TakeDue(1300).empty());
+	// The repeats go on, as that frame can be lost too.
+	ASSERT_EQUALS(static_cast<std::size_t>(1),
+		repeats.TakeDue(1200 + IPv6HandoffRepeats::kHandoffIntervalMs).size());
+}
