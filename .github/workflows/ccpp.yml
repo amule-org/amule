@@ -355,6 +355,10 @@ jobs:
       - uses: ./.github/actions/ngtcp2
         with:
           release: ${{ matrix.ngtcp2 }}
+      # Each NAT-T test runs in a network of its own (unittests/tests/own_network.sh), which Ubuntu
+      # 24.04 refuses to unprivileged programs. Without it they run one at a time, about 10 minutes.
+      - name: allow unprivileged network namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: create build system
         run: |
           cmake \
@@ -392,10 +396,10 @@ jobs:
       # Debug adds asserts and the pinned ngtcp2, Release has the latest ngtcp2, which the
       # Linux packages bundle. QUIC timing differs between ngtcp2 releases. They mostly wait on
       # daemon timers, so they run in parallel; each picks its own free ports and temp dirs.
-      # They use about 6% of one CPU each, so 12 fit on 4 vCPUs. The step then takes about as
+      # They use about 6% of one CPU each, so 20 fit on 4 vCPUs. The step then takes about as
       # long as its longest test (COST in unittests/tests/CMakeLists.txt starts that one first).
       - name: run integration tests
-        run: ctest ${{ env.ctest_flags }} --timeout 300 --no-tests=error --parallel 12 -L '^integration$'
+        run: ctest ${{ env.ctest_flags }} --timeout 300 --no-tests=error --parallel 20 -L '^integration$'
       - name: run shared-file reverify integration test
         if: matrix.build_type == 'Debug'
         run: ctest ${{ env.ctest_flags }} --timeout 300 --no-tests=error -L '^reverify$'

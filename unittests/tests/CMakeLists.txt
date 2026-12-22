@@ -4039,12 +4039,29 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					${CMAKE_CURRENT_SOURCE_DIR}/LowIdHolePunchFailIntegrationTest.py $<TARGET_FILE:amuled>
 			)
 			set_tests_properties (LowIdHolePunchFailIntegrationTest PROPERTIES LABELS "integration")
-			add_test (NAME ForeignCallbackChatIntegrationTest
-				COMMAND ${Python3_EXECUTABLE}
-					${CMAKE_CURRENT_SOURCE_DIR}/ForeignCallbackChatIntegrationTest.py $<TARGET_FILE:amuled>
-			)
-			set_tests_properties (ForeignCallbackChatIntegrationTest
-				PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77 RESOURCE_LOCK private_ipv4_server_punch)
+			# These run daemons on a private IPv4. A daemon waiting on a server punch dials any punch
+			# from that address, and every punch sweeps nearby ports, so two of them must not share
+			# it: each gets a network of its own, else they run one at a time on this host's private
+			# IPv4, and skip without one.
+			set (own_network ${CMAKE_CURRENT_SOURCE_DIR}/own_network.sh)
+			execute_process (COMMAND ${own_network} true
+				RESULT_VARIABLE own_network_result OUTPUT_QUIET ERROR_QUIET)
+			if (NOT own_network_result EQUAL 0)
+				message (STATUS "No unprivileged network namespaces: the NAT-T tests run one at a time")
+				set (own_network)
+			endif ()
+			function (add_server_punch_test name script)
+				add_test (NAME ${name}
+					COMMAND ${own_network} ${Python3_EXECUTABLE}
+						${CMAKE_CURRENT_SOURCE_DIR}/${script} $<TARGET_FILE:amuled> ${ARGN}
+				)
+				set_tests_properties (${name} PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
+				if (NOT own_network)
+					set_tests_properties (${name} PROPERTIES RESOURCE_LOCK private_ipv4_server_punch)
+				endif ()
+			endfunction ()
+			add_server_punch_test (ForeignCallbackChatIntegrationTest
+				ForeignCallbackChatIntegrationTest.py)
 			add_test (NAME LowIdHolePunchLimitIntegrationTest
 				COMMAND ${Python3_EXECUTABLE}
 					${CMAKE_CURRENT_SOURCE_DIR}/LowIdHolePunchLimitIntegrationTest.py $<TARGET_FILE:amuled>
@@ -4070,7 +4087,6 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 						PROPERTIES LABELS "integration")
 				endforeach ()
 			endif ()
-			# Two daemons on a private IPv4 of this host; it skips without one.
 			set (crossed_dial_transports)
 			if (ENABLE_UTP)
 				list (APPEND crossed_dial_transports utp)
@@ -4083,28 +4099,14 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				list (APPEND crossed_dial_transports mixed)
 			endif ()
 			foreach (transport IN LISTS crossed_dial_transports)
-				add_test (NAME CrossedDialIntegrationTest-${transport}
-					COMMAND ${Python3_EXECUTABLE}
-						${CMAKE_CURRENT_SOURCE_DIR}/CrossedDialIntegrationTest.py
-						$<TARGET_FILE:amuled> ${transport}
-				)
-				# A daemon waiting on a server punch dials any punch from the shared private IPv4,
-				# and every punch sweeps nearby ports: these tests run one at a time.
-				set_tests_properties (CrossedDialIntegrationTest-${transport}
-					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
-						RESOURCE_LOCK private_ipv4_server_punch)
+				add_server_punch_test (CrossedDialIntegrationTest-${transport}
+					CrossedDialIntegrationTest.py ${transport})
 			endforeach ()
 			# A dial that fails over one transport goes on over the other; needs both.
 			if (ENABLE_UTP AND ENABLE_QUIC)
 				foreach (fallback quic_to_utp utp_to_quic caps_moves_to_quic)
-					add_test (NAME NatTFallbackIntegrationTest-${fallback}
-						COMMAND ${Python3_EXECUTABLE}
-							${CMAKE_CURRENT_SOURCE_DIR}/NatTFallbackIntegrationTest.py
-							$<TARGET_FILE:amuled> ${fallback}
-					)
-					set_tests_properties (NatTFallbackIntegrationTest-${fallback}
-						PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
-							RESOURCE_LOCK private_ipv4_server_punch)
+					add_server_punch_test (NatTFallbackIntegrationTest-${fallback}
+						NatTFallbackIntegrationTest.py ${fallback})
 				endforeach ()
 			endif ()
 			# With uTP, a peer that does not obfuscate also opens a plain uTP stream.
@@ -4115,47 +4117,22 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			foreach (natt_obfuscation
 				supported unsupported unsupported_required supported_required
 				supported_dot_zero)
-				add_test (NAME NatTObfuscationIntegrationTest-${natt_obfuscation}
-					COMMAND ${Python3_EXECUTABLE}
-						${CMAKE_CURRENT_SOURCE_DIR}/NatTObfuscationIntegrationTest.py
-						$<TARGET_FILE:amuled> ${natt_obfuscation} ${natt_obfuscation_utp}
-				)
-				set_tests_properties (NatTObfuscationIntegrationTest-${natt_obfuscation}
-					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
-						RESOURCE_LOCK private_ipv4_server_punch)
+				add_server_punch_test (NatTObfuscationIntegrationTest-${natt_obfuscation}
+					NatTObfuscationIntegrationTest.py ${natt_obfuscation} ${natt_obfuscation_utp})
 			endforeach ()
 			# Probes both transports, so it needs both.
 			if (ENABLE_UTP AND ENABLE_QUIC)
-				add_test (NAME NatTAdmissionIntegrationTest
-					COMMAND ${Python3_EXECUTABLE}
-						${CMAKE_CURRENT_SOURCE_DIR}/NatTAdmissionIntegrationTest.py
-						$<TARGET_FILE:amuled>
-				)
-				set_tests_properties (NatTAdmissionIntegrationTest
-					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
-						RESOURCE_LOCK private_ipv4_server_punch)
+				add_server_punch_test (NatTAdmissionIntegrationTest NatTAdmissionIntegrationTest.py)
 			endif ()
 			# Under "require obfuscation" no 0x9F goes plain, and an owed one goes once the key arrives.
 			foreach (keepalive supported required)
-				add_test (NAME NatTKeepaliveObfuscationIntegrationTest-${keepalive}
-					COMMAND ${Python3_EXECUTABLE}
-						${CMAKE_CURRENT_SOURCE_DIR}/NatTKeepaliveObfuscationIntegrationTest.py
-						$<TARGET_FILE:amuled> ${keepalive}
-				)
-				set_tests_properties (NatTKeepaliveObfuscationIntegrationTest-${keepalive}
-					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
-						RESOURCE_LOCK private_ipv4_server_punch)
+				add_server_punch_test (NatTKeepaliveObfuscationIntegrationTest-${keepalive}
+					NatTKeepaliveObfuscationIntegrationTest.py ${keepalive})
 			endforeach ()
 			# A forwarded NAT callback makes its target dial the requester.
 			foreach (delivery tcp udp)
-				add_test (NAME NatCallbackIntegrationTest-${delivery}
-					COMMAND ${Python3_EXECUTABLE}
-						${CMAKE_CURRENT_SOURCE_DIR}/NatCallbackIntegrationTest.py
-						$<TARGET_FILE:amuled> ${delivery}
-				)
-				set_tests_properties (NatCallbackIntegrationTest-${delivery}
-					PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
-						RESOURCE_LOCK private_ipv4_server_punch)
+				add_server_punch_test (NatCallbackIntegrationTest-${delivery}
+					NatCallbackIntegrationTest.py ${delivery})
 			endforeach ()
 			# A hello ends a NAT-T dial, whichever stream brings it.
 			if (ENABLE_UTP)
@@ -4167,26 +4144,14 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					list (APPEND dial_ends quic_dial quic_caps_deadline)
 				endif ()
 				foreach (dial_end ${dial_ends})
-					add_test (NAME NatTDialEndIntegrationTest-${dial_end}
-						COMMAND ${Python3_EXECUTABLE}
-							${CMAKE_CURRENT_SOURCE_DIR}/NatTDialEndIntegrationTest.py
-							$<TARGET_FILE:amuled> ${dial_end}
-					)
-					set_tests_properties (NatTDialEndIntegrationTest-${dial_end}
-						PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
-							RESOURCE_LOCK private_ipv4_server_punch)
+					add_server_punch_test (NatTDialEndIntegrationTest-${dial_end}
+						NatTDialEndIntegrationTest.py ${dial_end})
 				endforeach ()
 			endif ()
 			if (ENABLE_QUIC)
 				foreach (rebinding uploader_moves downloader_moves)
-					add_test (NAME QuicRebindingIntegrationTest-${rebinding}
-						COMMAND ${Python3_EXECUTABLE}
-							${CMAKE_CURRENT_SOURCE_DIR}/QuicRebindingIntegrationTest.py
-							$<TARGET_FILE:amuled> ${rebinding}
-					)
-					set_tests_properties (QuicRebindingIntegrationTest-${rebinding}
-						PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77
-							RESOURCE_LOCK private_ipv4_server_punch)
+					add_server_punch_test (QuicRebindingIntegrationTest-${rebinding}
+						QuicRebindingIntegrationTest.py ${rebinding})
 				endforeach ()
 			endif ()
 		endif ()
@@ -4948,6 +4913,7 @@ foreach (long_test IN ITEMS
 	KadBuddyPointerResolveIntegrationTest-hit:157
 	KadBuddyCallbackRetryIntegrationTest-one:157
 	KadSourceBuddyIdIntegrationTest:137
+	ShareWatcherMoveIntegrationTest:117
 	UploadRefillIntegrationTest:117
 	UPnPPortMappingIntegrationTest:99
 	KadBuddyPointerType7IntegrationTest-pointer:94
@@ -4960,6 +4926,20 @@ foreach (long_test IN ITEMS
 	UploadDrainTimeoutIntegrationTest:72
 	ServerCallbackFailIntegrationTest:70
 	UploadRead-diagnostics:61
+	GlobalSourceRequestIntegrationTest:61
+	ServerIPv6CallbackIntegrationTest:61
+	ServerListFallbackIntegrationTest:45
+	ShareExclusionLifecycleIntegrationTest:39
+	StatusEventsIntegrationTest:38
+	UploadEndedIntegrationTest:35
+	CompletedFileDeleteIntegrationTest:29
+	SleepModeDaemonIntegrationTest:26
+	AmuleApiRestartIntegrationTest:24
+	KadCallbackTargetIntegrationTest-quic6:24
+	ClientModHistoryIntegrationTest:24
+	KadCallbackTargetIntegrationTest-utp:23
+	ChatCaptchaIntegrationTest:23
+	SleepInhibitionTest:23
 )
 	string (REPLACE ":" ";" long_test "${long_test}")
 	list (GET long_test 0 long_test_name)
@@ -4968,41 +4948,47 @@ foreach (long_test IN ITEMS
 		set_tests_properties (${long_test_name} PROPERTIES COST ${long_test_seconds})
 	endif ()
 endforeach ()
-# The server-punch tests run one at a time (RESOURCE_LOCK private_ipv4_server_punch), about 573 s
-# in all, so each one's COST is the time left in that chain from its start: the chain starts first.
+# The server-punch tests, last first. Without a network of its own for each they run one at a time
+# (RESOURCE_LOCK private_ipv4_server_punch), so the COST of each is the time left in that chain from
+# its start, and the chain starts first.
+set (chain_seconds 0)
 foreach (chain_test IN ITEMS
-	NatTDialEndIntegrationTest-quic_caps_deadline:571
-	NatTDialEndIntegrationTest-source_hello_on_dial:562
-	NatTDialEndIntegrationTest-syn_winner_hash:554
-	NatTDialEndIntegrationTest-syn_winner_requester:543
-	NatTDialEndIntegrationTest-quic_dial:532
-	NatTDialEndIntegrationTest-syn_winner:510
-	NatTDialEndIntegrationTest-nat_callback:499
-	NatTDialEndIntegrationTest-hello_on_dial:488
-	NatTDialEndIntegrationTest-hole_punch:480
-	CrossedDialIntegrationTest-utp:473
-	CrossedDialIntegrationTest-quic:385
-	CrossedDialIntegrationTest-mixed:297
-	QuicRebindingIntegrationTest-uploader_moves:224
-	QuicRebindingIntegrationTest-downloader_moves:200
-	NatTKeepaliveObfuscationIntegrationTest-required:166
-	NatTFallbackIntegrationTest-utp_to_quic:135
-	NatTFallbackIntegrationTest-quic_to_utp:105
-	NatTFallbackIntegrationTest-caps_moves_to_quic:87
-	NatTObfuscationIntegrationTest-supported:79
-	NatTObfuscationIntegrationTest-supported_required:68
-	NatTObfuscationIntegrationTest-supported_dot_zero:57
-	NatTAdmissionIntegrationTest:46
-	NatCallbackIntegrationTest-tcp:30
-	NatCallbackIntegrationTest-udp:23
-	NatTObfuscationIntegrationTest-unsupported:15
-	NatTObfuscationIntegrationTest-unsupported_required:10
 	NatTKeepaliveObfuscationIntegrationTest-supported:5
+	NatTObfuscationIntegrationTest-unsupported_required:5
+	NatTObfuscationIntegrationTest-unsupported:5
+	NatCallbackIntegrationTest-udp:8
+	NatCallbackIntegrationTest-tcp:7
+	NatTAdmissionIntegrationTest:16
+	NatTObfuscationIntegrationTest-supported_dot_zero:11
+	NatTObfuscationIntegrationTest-supported_required:11
+	NatTObfuscationIntegrationTest-supported:11
+	NatTFallbackIntegrationTest-caps_moves_to_quic:8
+	NatTFallbackIntegrationTest-quic_to_utp:18
+	NatTFallbackIntegrationTest-utp_to_quic:30
+	NatTKeepaliveObfuscationIntegrationTest-required:31
+	QuicRebindingIntegrationTest-downloader_moves:34
+	QuicRebindingIntegrationTest-uploader_moves:24
+	CrossedDialIntegrationTest-mixed:73
+	CrossedDialIntegrationTest-quic:88
+	CrossedDialIntegrationTest-utp:88
+	NatTDialEndIntegrationTest-hole_punch:7
+	NatTDialEndIntegrationTest-hello_on_dial:8
+	NatTDialEndIntegrationTest-nat_callback:11
+	NatTDialEndIntegrationTest-syn_winner:11
+	NatTDialEndIntegrationTest-quic_dial:22
+	NatTDialEndIntegrationTest-syn_winner_requester:11
+	NatTDialEndIntegrationTest-syn_winner_hash:11
+	NatTDialEndIntegrationTest-source_hello_on_dial:8
+	NatTDialEndIntegrationTest-quic_caps_deadline:9
 )
 	string (REPLACE ":" ";" chain_test "${chain_test}")
 	list (GET chain_test 0 chain_test_name)
 	list (GET chain_test 1 chain_test_seconds)
 	if (TEST ${chain_test_name})
+		math (EXPR chain_seconds "${chain_seconds} + ${chain_test_seconds}")
+		if (NOT own_network)
+			set (chain_test_seconds ${chain_seconds})
+		endif ()
 		set_tests_properties (${chain_test_name} PROPERTIES COST ${chain_test_seconds})
 	endif ()
 endforeach ()
