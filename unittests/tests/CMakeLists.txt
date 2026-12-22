@@ -194,6 +194,15 @@ add_test (NAME QuicCMakeConfigTest
 
 # Native icon rendering needs wx core and a display (skipped if unavailable).
 if (BUILD_MONOLITHIC OR BUILD_REMOTEGUI)
+	add_executable (ClipboardLinkUiTest
+		ClipboardLinkUiTest.cpp
+		${CMAKE_SOURCE_DIR}/src/MuleTextCtrl.cpp
+	)
+	target_include_directories (ClipboardLinkUiTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
+	target_link_libraries (ClipboardLinkUiTest PRIVATE wxWidgets::CORE)
+	add_test (NAME ClipboardLinkUiTest COMMAND ClipboardLinkUiTest)
+	set_tests_properties (ClipboardLinkUiTest PROPERTIES SKIP_RETURN_CODE 77 LABELS "gui")
+
 	add_executable (TextClearButtonTest
 		TextClearButtonTest.cpp
 		${CMAKE_SOURCE_DIR}/src/CamuleArtProvider.cpp
@@ -2180,6 +2189,11 @@ target_include_directories (MagnetURITest
 target_link_libraries (MagnetURITest
 	muleunit
 )
+
+add_executable (ClipboardLinkSuggestionTest ClipboardLinkSuggestionTest.cpp)
+add_test (NAME ClipboardLinkSuggestionTest COMMAND ClipboardLinkSuggestionTest)
+target_include_directories (ClipboardLinkSuggestionTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries (ClipboardLinkSuggestionTest muleunit)
 
 add_executable (SearchHistoryTest
 	SearchHistoryTest.cpp

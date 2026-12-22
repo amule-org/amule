@@ -5995,6 +5995,14 @@ msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr ""
 
 #: src/muuli_wdr.cpp
+msgid "Suggest copied eD2k or magnet links when aMule becomes active"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
+msgstr ""
+
+#: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"
 msgstr ""
 

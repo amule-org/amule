@@ -689,6 +689,7 @@ public:
 
 	// Fast ED2K Links Handler Toggling
 	static bool GetFED2KLH() { return s_FastED2KLinksHandler; }
+	static bool SuggestClipboardLinks() { return s_suggestClipboardLinks; }
 
 	// Ip filter
 	static bool IsFilteringClients() { return s_IPFilterClients; }
@@ -1251,6 +1252,7 @@ protected:
 	static wxString s_Skin;
 
 	static bool s_FastED2KLinksHandler; // Madcat - Toggle Fast ED2K Links Handler
+	static bool s_suggestClipboardLinks;
 
 	// Message Filtering
 	static bool s_MustFilterMessages;

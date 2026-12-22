@@ -163,6 +163,15 @@ void CMuleTextCtrl::RefreshPlaceholder()
 	}
 }
 
+void CMuleTextCtrl::SetValueReplacingPlaceholder(const wxString &value)
+{
+	if (m_showingPlaceholder) {
+		RemovePlaceholder();
+	}
+	SetValue(value);
+	RefreshPlaceholder();
+}
+
 void CMuleTextCtrl::ApplyPlaceholder()
 {
 	m_showingPlaceholder = true;

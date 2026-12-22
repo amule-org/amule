@@ -31,6 +31,10 @@
 #include <wx/confbase.h> // Do_not_auto_remove (MacOS 10.3, wx 2.7)
 #include <wx/html/htmlwin.h>
 #include <wx/checkbox.h> // Needed for wxCheckBox (version popup)
+#ifndef __WXMAC__
+#include <wx/clipbrd.h>
+#include <wx/dataobj.h>
+#endif
 #include <wx/combo.h>    // Needed for wxComboCtrl
 #include <wx/mimetype.h> // Do_not_auto_remove (win32)
 #include <wx/statbmp.h>  // Needed for wxStaticBitmap (version popup)
@@ -61,7 +65,14 @@
 #include "SourceListCtrl.h"   // Needed for CSourceListCtrl
 #include "DownloadListCtrl.h" // Needed for CDownloadListCtrl
 #include "DownloadQueue.h"    // Needed for CDownloadQueue
-#include "KadDlg.h"           // Needed for CKadDlg
+#ifndef __WXMAC__
+#include "ClipboardLinkUi.h"
+#include "ED2KLink.h"
+#include "MagnetURI.h"
+#include "PartFile.h"
+#include "SharedFileList.h"
+#endif
+#include "KadDlg.h" // Needed for CKadDlg
 #include "Logger.h"
 #include "MuleTextCtrl.h" // Needed for CMuleTextCtrl (fast-links placeholder)
 #include "MuleLogCtrl.h"  // Needed for CMuleLogCtrl (the log/server-info panes)
@@ -143,6 +154,9 @@ wxBEGIN_EVENT_TABLE(CamuleDlg, wxFrame)
 	EVT_SHOW(CamuleDlg::OnShow)
 
 	EVT_BUTTON(ID_BUTTON_FAST, CamuleDlg::OnBnClickedFast)
+#ifndef __WXMAC__
+	EVT_ACTIVATE(CamuleDlg::OnActivate)
+#endif
 
 	EVT_TIMER(ID_GUI_TIMER_EVENT, CamuleDlg::OnGUITimer)
 
@@ -1683,6 +1697,86 @@ void CamuleDlg::OnClose(wxCloseEvent &evt)
 
 	theApp->ShutDown(evt);
 }
+
+#ifndef __WXMAC__
+void CamuleDlg::OnActivate(wxActivateEvent &evt)
+{
+	evt.Skip();
+	if (evt.GetActive() && m_is_safe_state && thePrefs::SuggestClipboardLinks()) {
+		// Read after the focus event finishes, when Wayland permits clipboard access.
+		CallAfter(&CamuleDlg::OfferClipboardLinks);
+	}
+}
+
+void CamuleDlg::OfferClipboardLinks()
+{
+	auto canRead = [this]() {
+		return m_is_safe_state && IsActive() && !IsIconized() && IsShown() &&
+		       thePrefs::SuggestClipboardLinks();
+	};
+	auto readClipboard = []() -> wxString {
+		wxTextDataObject data;
+		if (wxTheClipboard->IsOpened()) {
+			return {};
+		}
+		wxClipboardLocker locker;
+		if (!locker || !wxTheClipboard->IsSupported(wxDF_TEXT) || !wxTheClipboard->GetData(data)) {
+			return {};
+		}
+		return data.GetText();
+	};
+	using State = ClipboardLinkSuggestion::LinkState;
+	auto classify = [](const wxString &link) {
+		wxString uri = link;
+		if (CMagnetURI::IsMagnet(uri)) {
+			uri = CMagnetED2KConverter(uri).GetED2KLink();
+		}
+		if (!uri.Left(7).IsSameAs("ed2k://", false)) {
+			return State::Invalid;
+		}
+		// Match the normal Add links path, which also supplies a missing final slash.
+		if (!uri.EndsWith("/")) {
+			uri += "/";
+		}
+		if (!uri.EndsWith("|/") && !uri.Right(4).IsSameAs("%7c/", false)) {
+			return State::Invalid;
+		}
+		try {
+			std::unique_ptr<CED2KLink> parsed(CED2KLink::CreateLinkFromUrl(uri));
+			if (!parsed || parsed->GetKind() != CED2KLink::kFile) {
+				return State::Invalid;
+			}
+			const auto &hash = static_cast<const CED2KFileLink *>(parsed.get())->GetHashKey();
+#ifdef CLIENT_GUI
+			for (const auto &entry : *theApp->downloadqueue) {
+				if (entry.second->GetFileHash() == hash) {
+					return State::AlreadyQueued;
+				}
+			}
+			for (const auto &entry : *theApp->sharedfiles) {
+				if (entry.second->GetFileHash() == hash) {
+					return State::AlreadyQueued;
+				}
+			}
+#else
+			if (theApp->downloadqueue->GetFileByID(hash) ||
+				theApp->sharedfiles->GetFileByID(hash)) {
+				return State::AlreadyQueued;
+			}
+#endif
+			return State::Available;
+		} catch (const wxString &) {
+			// Invalid clipboard input is not a user-initiated download: don't log it.
+			return State::Invalid;
+		}
+	};
+	OfferClipboardLinksToField(CastChild("FastEd2kLinks", CMuleTextCtrl),
+		m_clipboardLinkSuggestion,
+		canRead,
+		readClipboard,
+		classify);
+}
+#endif
 
 void CamuleDlg::OnBnClickedFast(wxCommandEvent &WXUNUSED(evt))
 {
