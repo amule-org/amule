@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.10)
 
 # Standalone option-logic test: configures a stub project that includes only
-# cmake/options.cmake, and cmake/ngtcp2.cmake for the last case. No host
+# cmake/options.cmake, and cmake/ngtcp2.cmake for the last three cases. No host
 # toolchain or third-party libraries are required.
 #
 # Checks:
@@ -234,7 +234,7 @@ if (_pkg_config)
 	endif()
 	file(REMOVE_RECURSE "${_nocrypto_pc_dir}")
 else()
-	message(STATUS "No pkg-config: skipped the missing-ngtcp2 case")
+	message(STATUS "No pkg-config: skipped the ngtcp2 cases")
 endif()
 
 # ------------------------------------------------------------------
