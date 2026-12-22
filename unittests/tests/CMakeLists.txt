@@ -3854,7 +3854,8 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			set_tests_properties (PacketRobustnessIntegrationTest-${sender}
 				PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
 		endforeach ()
-		foreach (test_name KadSearchIntegrationTest CorruptPartIntegrationTest)
+		foreach (test_name KadSearchIntegrationTest CorruptPartIntegrationTest
+				PartFileRestartIntegrationTest)
 			add_test (NAME ${test_name}
 				COMMAND ${Python3_EXECUTABLE}
 					${CMAKE_CURRENT_SOURCE_DIR}/${test_name}.py $<TARGET_FILE:amuled>

@@ -23,13 +23,13 @@ from HostAddresses import private_address
 from KadBuddySource import NODE_ID, SOURCE_PORT, FakeNode, swap_words
 from KadDaemon import running_kad_daemon, write_contacts
 from KadWire import (KADEMLIA2_SEARCH_KEY_REQ, KADEMLIA2_SEARCH_NOTES_REQ, KADEMLIA2_SEARCH_RES,
-                     TAG_DESCRIPTION, TAG_FILENAME, TAG_FILESIZE, TAG_SOURCEIP, kad_ip, tag)
+                     TAG_DESCRIPTION, TAG_FILENAME, TAG_FILERATING, TAG_FILESIZE, TAG_SOURCEIP, kad_ip, tag)
 from SearchParamsRestoreIntegrationTest import start_search
 from SharedFiles import md4
 
 KAD_VERSION = 10
 TAG_FILETYPE, TAG_FILEFORMAT, TAG_SOURCES, TAG_PUBLISHINFO = b'\x03', b'\x04', b'\x15', b'\x33'
-TAG_KADAICHHASHRESULT, TAG_FILERATING = b'\x37', b'\xf7'
+TAG_KADAICHHASHRESULT = b'\x37'
 MEDIA = {'ARTIST': (b'\xd0', b'An Artist'), 'ALBUM': (b'\xd1', b'An Album'), 'TITLE': (b'\xd2', b'A Title'),
          'LENGTH': (b'\xd3', 245), 'BITRATE': (b'\xd4', 320), 'CODEC': (b'\xd5', b'mp3')}
 WORD = 'fixtureword'

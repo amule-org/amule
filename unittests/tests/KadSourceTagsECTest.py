@@ -12,7 +12,7 @@ from KadBuddySource import core_tags
 from KadDaemon import FILE_SIZE, kad_id, running_kad_daemon, search, start_kad
 from KadWire import (KADEMLIA2_PUBLISH_NOTES_REQ, KADEMLIA2_PUBLISH_RES,
                      KADEMLIA2_PUBLISH_SOURCE_REQ, TAG_BUDDYHASH, TAG_DESCRIPTION, TAG_ENCRYPTION,
-                     TAG_FILENAME, TAG_FILESIZE, TAG_SERVERIP, TAG_SERVERPORT, TAG_SOURCEIP,
+                     TAG_FILENAME, TAG_FILERATING, TAG_FILESIZE, TAG_SERVERIP, TAG_SERVERPORT, TAG_SOURCEIP,
                      TAG_SOURCEPORT, tag)
 
 # A daemon takes two source publishes a minute from one IP, so each step sends from its own.
@@ -41,7 +41,7 @@ def publish(udp_port, file_id, source_id, tags, opcode=KADEMLIA2_PUBLISH_SOURCE_
         peer.sendto(bytes([0xE4, opcode]) + file_id + source_id
                     + bytes([len(tags)]) + b''.join(tags), ('127.0.0.1', udp_port))
         response, _ = peer.recvfrom(65535)
-        assert response[:2] == bytes([0xE4, KADEMLIA2_PUBLISH_RES]), ('publish', response)
+        assert response[:18] == bytes([0xE4, KADEMLIA2_PUBLISH_RES]) + file_id, ('publish', response)
 
 
 def source_ips(tags):
@@ -111,10 +111,12 @@ def run(binary):
             note_source = b'\x33' * 16
             publish(udp_port, file_id, note_source,
                     [tag(TAG_FILENAME, 0x02, UNICODE_NAME), tag(TAG_FILESIZE, 0x03, FILE_SIZE),
-                     tag(TAG_DESCRIPTION, 0x02, UNICODE_COMMENT)], opcode=KADEMLIA2_PUBLISH_NOTES_REQ)
+                     tag(TAG_DESCRIPTION, 0x02, UNICODE_COMMENT), tag(TAG_FILERATING, 0x09, 4)],
+                    opcode=KADEMLIA2_PUBLISH_NOTES_REQ)
             note = search(udp_port, file_id, notes=True)[note_source]
             assert note[TAG_FILENAME] == UNICODE_NAME, 'note filename changed on publication'
             assert note[TAG_DESCRIPTION] == UNICODE_COMMENT, 'note comment changed on publication'
+            assert note[TAG_FILERATING] == 4, 'note rating changed on publication'
 
             # Only the packet address may become TAG_SOURCEIP: searchers connect to the last one.
             # Names are sent up to a NUL, so one must not hide a TAG_SOURCEIP or TAG_SOURCEPORT.
