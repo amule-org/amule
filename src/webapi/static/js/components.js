@@ -233,22 +233,19 @@ const RATING_OPTIONS = [0, 1, 2, 3, 4, 5];
 export function CommentsList({ comments }) {
   const list = comments || [];
   if (!list.length) return html`<${Placeholder} kind="info">${t("comments_none")}<//>`;
-  // Count only received, valid ratings. A comment without a rating is not a
-  // negative vote, and an average must not hide a report of a fake file.
+  // Both 0 and -1 mean no rating.
   const counts = [0, 0, 0, 0, 0, 0];
   for (const { rating } of list) {
     if (Number.isInteger(rating) && rating >= 1 && rating <= 5) counts[rating]++;
   }
   const total = counts.slice(1).reduce((sum, n) => sum + n, 0);
   return html`
-    <div class="comments-ratings-summary" role="status">
+    <div class="comments-ratings-summary">
       ${total ? html`
         <span>${t("comments_ratings_received", { n: total })}</span>
-        <span class="rating-1">${ratingLabel(1)}: ${counts[1]}</span>
-        <span class="rating-2">${ratingLabel(2)}: ${counts[2]}</span>
-        <span class="rating-3">${ratingLabel(3)}: ${counts[3]}</span>
-        <span class="rating-4">${ratingLabel(4)}: ${counts[4]}</span>
-        <span class="rating-5">${ratingLabel(5)}: ${counts[5]}</span>
+        ${RATING_OPTIONS.filter((r) => r > 0 && counts[r] > 0).map((r) => html`
+          <span key=${r} class=${"rating-" + r}>${ratingLabel(r)}: ${counts[r]}</span>
+        `)}
       ` : t("comments_no_ratings")}
     </div>
     <table class="comments-list">
@@ -307,10 +304,6 @@ export function CommentEditor({ hash, kind, comment, rating, onSaved, disabled =
                 placeholder=${t("comments_placeholder")} disabled=${disabled}
                 value=${text} onInput=${(e) => setText(e.target.value)}></textarea>
       <div class="comment-editor-row">
-        <button class="btn btn-sm" type="button" aria-pressed=${Number(rate) === 4}
-                disabled=${busy || disabled} onClick=${() => setRate(4)}>${t("comments_quick_good")}</button>
-        <button class="btn btn-sm" type="button" aria-pressed=${Number(rate) === 1}
-                disabled=${busy || disabled} onClick=${() => setRate(1)}>${t("comments_quick_fake")}</button>
         <select class="input input-sm" name="rating" value=${rate} disabled=${disabled}
                 onChange=${(e) => setRate(e.target.value)}>
           ${RATING_OPTIONS.map((r) => html`<option value=${r}>${ratingLabel(r)}</option>`)}
