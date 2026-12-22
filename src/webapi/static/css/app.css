@@ -989,6 +989,13 @@ table.data.virtual td.name .name-pick-label { display: none; }
   .prefs-groups { column-count: 2; }
 }
 
+/* A wrapped toolbar can put a picker at its left edge, even above the phone breakpoint. */
+@media (max-width: 1280px) {
+  .pane-toolbar { position: relative; }
+  .pane-toolbar .col-picker { position: static; }
+  .pane-toolbar .col-picker-menu { left: 0; right: auto; }
+}
+
 @media (max-width: 860px) {
   /* header shrinks to: hamburger + logo + section name (tools move into the drawer) */
   .header-tools { display: none; }
