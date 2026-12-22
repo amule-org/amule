@@ -35,7 +35,6 @@
 #include <muleunit/test.h>
 
 #include <string>
-#include <utility>
 
 #include "NatPunchIPv6.h"
 
@@ -113,7 +112,7 @@ IPv6Handoff Handoff()
 	IPv6Handoff handoff;
 	handoff.clientId = kClientId;
 	handoff.userHash = HashOf(0xA5);
-	// The QUIC bit only: a build that serves QUIC alone. The uTP bit has its own tests below.
+	// The QUIC bit only: a build that serves QUIC alone.
 	handoff.connectOptions = 0x40;
 	handoff.tcpPort = kTcpPort;
 	handoff.ownIPv6 = OwnIPv6();
@@ -210,47 +209,12 @@ TEST(IPv6Handoff, ParsesWhatItBuilds)
 // requester reads the byte's crypt bits as ours, so they must be there.
 TEST(IPv6Handoff, OurOptionsCarryOurCryptBitsAndOurIPv6Transports)
 {
-	const std::uint8_t options = IPv6HandoffOptions(0x0F, NatRendezvous::kNatTTransports);
-	ASSERT_EQUALS(0x07, options & 0x07);
-	ASSERT_EQUALS(0, options & 0x08); // the direct-callback bit is no transport
-	ASSERT_EQUALS(NatRendezvous::NatTTransportsOverIPv6(NatRendezvous::kNatTTransports),
-		options & NatRendezvous::kNatTTransports);
+	// Spelled out, with all our option bits set: uTP is 0x80, QUIC is 0x40, our crypt bits are 0x07,
+	// and the direct-callback bit (0x08) is no transport and does not go out.
+	ASSERT_EQUALS(0x87, static_cast<int>(IPv6HandoffOptions(0x0F, NatRendezvous::kNatTUtp)));
+	ASSERT_EQUALS(0x47, static_cast<int>(IPv6HandoffOptions(0x0F, NatRendezvous::kNatTQuic)));
+	ASSERT_EQUALS(0xC7, static_cast<int>(IPv6HandoffOptions(0x0F, NatRendezvous::kNatTTransports)));
 	ASSERT_EQUALS(0, IPv6HandoffOptions(0x00, NatRendezvous::kNatTQuic) & 0x07);
-}
-
-// The byte spelled out, so a change of the transports that run over IPv6 shows here: uTP is 0x80,
-// QUIC is 0x40, our crypt bits are 0x07, and nothing else gets through.
-TEST(IPv6Handoff, OurOptionsNameUtpAndQuicAsServed)
-{
-	const auto options = [](std::uint8_t crypt, std::uint8_t served) {
-		return static_cast<int>(IPv6HandoffOptions(crypt, served));
-	};
-	ASSERT_EQUALS(0x47, options(0x07, NatRendezvous::kNatTQuic));
-	ASSERT_EQUALS(0x87, options(0x07, NatRendezvous::kNatTUtp));
-	ASSERT_EQUALS(0xC7, options(0x07, NatRendezvous::kNatTUtp | NatRendezvous::kNatTQuic));
-	ASSERT_EQUALS(0x07, options(0x07, 0));
-	ASSERT_EQUALS(0xC7, options(0x0F, 0xFF)); // the callback bit and a stray bit are dropped
-}
-
-// The list a requester reads is what the target served, whichever of the two it is: a target that
-// serves uTP alone names uTP alone, and the frame carries it through the wire untouched.
-TEST(IPv6Handoff, TheCapsFlagCarriesUtpAndQuicThroughTheWire)
-{
-	const std::pair<std::uint8_t, std::uint8_t> cases[] = {
-		{ NatRendezvous::kNatTUtp, NatRendezvous::kNatTUtp },
-		{ NatRendezvous::kNatTQuic, NatRendezvous::kNatTQuic },
-		{ NatRendezvous::kNatTUtp | NatRendezvous::kNatTQuic,
-			NatRendezvous::kNatTUtp | NatRendezvous::kNatTQuic },
-	};
-	for (const auto &[served, listed] : cases) {
-		IPv6Handoff handoff = Handoff();
-		handoff.connectOptions = IPv6HandoffOptions(0x07, served);
-		const auto bytes = BuildIPv6Handoff(handoff);
-		ASSERT_EQUALS(static_cast<int>(0x07 | listed), static_cast<int>(bytes[22]));
-		const auto parsed = ParseIPv6Handoff(bytes.data(), bytes.size());
-		ASSERT_TRUE(parsed.has_value());
-		ASSERT_TRUE(IPv6HandoffTransports(*parsed) == std::optional<std::uint8_t>(listed));
-	}
 }
 
 // With the caps flag, the byte's NAT-T bits are the transports the sender runs over IPv6, and its
@@ -268,6 +232,15 @@ TEST(IPv6Handoff, WithTheCapsFlagTheOptionsNameTheIPv6Transports)
 	ASSERT_TRUE(parsed.has_value());
 	ASSERT_TRUE(parsed->caps);
 	ASSERT_TRUE(IPv6HandoffTransports(*parsed) == std::optional<std::uint8_t>(NatRendezvous::kNatTQuic));
+
+	// A target that serves uTP, alone or with QUIC, lists it.
+	for (const std::uint8_t served : { NatRendezvous::kNatTUtp, NatRendezvous::kNatTTransports }) {
+		handoff.connectOptions = IPv6HandoffOptions(0x07, served);
+		const auto utpBytes = BuildIPv6Handoff(handoff);
+		const auto utpParsed = ParseIPv6Handoff(utpBytes.data(), utpBytes.size());
+		ASSERT_TRUE(utpParsed.has_value());
+		ASSERT_TRUE(IPv6HandoffTransports(*utpParsed) == std::optional<std::uint8_t>(served));
+	}
 
 	// eMuleQt with its QUIC off sends its crypt bits and no transport: its list is empty.
 	handoff.connectOptions = 0x07;

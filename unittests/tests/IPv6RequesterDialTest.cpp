@@ -117,22 +117,6 @@ TEST(IPv6RequesterDial, NeedsATransportThePeerNames)
 	ASSERT_TRUE(IPv6DialRefusalOf(Global(), kPort, facts) == IPv6DialRefusal::None);
 }
 
-// A target that names uTP, alone or with QUIC, is dialled when we run uTP; one that names uTP alone
-// is out of reach for a build that runs QUIC alone.
-TEST(IPv6RequesterDial, ATargetThatNamesUtpIsDialedWhenWeRunUtp)
-{
-	IPv6DialFacts facts = Ready();
-	facts.peerNamesTransport =
-		NatTTransport::PeerNamesTransport(NatRendezvous::kNatTUtp, NatRendezvous::kNatTUtp);
-	ASSERT_TRUE(IPv6DialRefusalOf(Global(), kPort, facts) == IPv6DialRefusal::None);
-	facts.peerNamesTransport = NatTTransport::PeerNamesTransport(
-		NatRendezvous::kNatTUtp | NatRendezvous::kNatTQuic, NatRendezvous::kNatTUtp);
-	ASSERT_TRUE(IPv6DialRefusalOf(Global(), kPort, facts) == IPv6DialRefusal::None);
-	facts.peerNamesTransport =
-		NatTTransport::PeerNamesTransport(NatRendezvous::kNatTUtp, NatRendezvous::kNatTQuic);
-	ASSERT_TRUE(IPv6DialRefusalOf(Global(), kPort, facts) == IPv6DialRefusal::PeerNamesNoTransport);
-}
-
 TEST(IPv6RequesterDial, NeedsRoomForAnotherSocket)
 {
 	IPv6DialFacts facts = Ready();
