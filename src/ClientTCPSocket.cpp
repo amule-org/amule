@@ -1170,7 +1170,6 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 			logRemoteClient, "Remote Client: OP_ASKSHAREDDIRS from " + m_client->GetFullIP());
 
 		theStats::AddDownOverheadOther(size);
-		wxASSERT(size == 0);
 		// IP banned, no answer for this request
 		if (m_client->IsBanned()) {
 			break;
@@ -1313,7 +1312,6 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 			"Remote Client: OP_ASKSHAREDDENIEDANS from " + m_client->GetFullIP());
 
 		theStats::AddDownOverheadOther(size);
-		wxASSERT(size == 0);
 		AddLogLineC(CFormat(_("User %s (%u) denied access to shared directories/files list")) %
 			    m_client->GetUserName() % m_client->GetUserIDHybrid());
 
@@ -2208,11 +2206,8 @@ bool CClientTCPSocket::ProcessED2Kv2Packet(const uint8_t *buffer, uint32 size, u
 			AddDebugLogLineN(logRemoteClient,
 				"Remote Client: ED2Kv2 OP_QUEUERANK from " + m_client->GetFullIP());
 
-			uint8 numtags = data.ReadUInt8();
-			wxASSERT(numtags == 1);
-			if (numtags) {
-			} // prevent GCC warning
-
+			// The tag count. Only the first tag, the rank, is read.
+			data.ReadUInt8();
 			m_client->SetRemoteQueueRank(data.GetIntTagValue());
 
 			theStats::AddDownOverheadFileRequest(size);

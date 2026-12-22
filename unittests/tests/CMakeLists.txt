@@ -3826,6 +3826,15 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/KadPacketValidationIntegrationTest.py $<TARGET_FILE:amuled>
 		)
+		foreach (sender IN ITEMS client browse kad server)
+			add_test (NAME PacketRobustnessIntegrationTest-${sender}
+				COMMAND ${Python3_EXECUTABLE}
+					${CMAKE_CURRENT_SOURCE_DIR}/PacketRobustnessIntegrationTest.py
+					$<TARGET_FILE:amuled> ${sender}
+			)
+			set_tests_properties (PacketRobustnessIntegrationTest-${sender}
+				PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
+		endforeach ()
 		add_test (NAME KadLookupECTest
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/KadLookupECTest.py $<TARGET_FILE:amuled>
@@ -4985,7 +4994,9 @@ foreach (long_test IN ITEMS
 	KadCallbackTargetIntegrationTest-utp6_firewalls:70
 	GlobalSourceRequestIntegrationTest:61
 	ServerIPv6CallbackIntegrationTest:61
+	PacketRobustnessIntegrationTest-client:47
 	ServerListFallbackIntegrationTest:45
+	PacketRobustnessIntegrationTest-browse:37
 	ShareExclusionLifecycleIntegrationTest:39
 	StatusEventsIntegrationTest:38
 	UploadEndedIntegrationTest:35
