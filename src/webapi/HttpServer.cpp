@@ -638,14 +638,20 @@ private:
 			CHttpServer::Response resp;
 			try {
 				resp = self->m_handler(*reqp);
-			} catch (const std::exception &e) {
-				// Handler exceptions become 500s; body shape matches the rest of the
-				// error contract. e.what() can carry caller-supplied bytes (picojson
-				// echoes the offending input character; a future header-driven throw
-				// could reflect Authorization fragments), so keep the body generic and
-				// log the detail to stderr.
+			} catch (const std::exception &) {
+				// Exception text can carry request data. Keep it out of both
+				// the response and stderr (also persisted by the log tee).
+				// Log only a library-known method and a fixed route family,
+				// never the raw method, path, query, headers or body.
+				const auto verb = http::string_to_verb(reqp->method);
+				const auto method = verb == http::verb::unknown
+							    ? beast::string_view("UNKNOWN")
+							    : http::to_string(verb);
+				const char *route =
+					reqp->target.compare(0, 8, "/api/v1/") == 0 ? "/api/v1/*" : "other";
 				webapi::CLogDiagnostic(LogLevel::Error)
-					<< "500 from handler: " << e.what() << "\n";
+					<< "500 from handler: method=" << method << " route=" << route
+					<< " error=handler_exception";
 				resp.status = 500;
 				resp.content_type = "application/json";
 				resp.body = "{\"error\":{\"code\":\"internal_error\","
