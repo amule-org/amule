@@ -123,6 +123,7 @@
 #include "SourceRoutePolicy.h"   // Needed for NextSourceRoute
 #include "ExtSourceExchange.h"   // Needed for ExtSX::SRecord
 #ifdef ENABLE_NAT_TRAVERSAL
+#include "GlobalSourceQueue.h"  // Needed for AwaitsFirstServerStatus
 #include "NatCallback.h"        // Needed for ShouldRequestNatCallback
 #include "NatServerHolePunch.h" // Needed for ShouldRequestLowIdHolePunch
 #endif
@@ -2070,7 +2071,11 @@ std::optional<NatCallbackRoute> BuildNatCallbackRoute(const CUpDownClient &clien
 		route.server->IsNatCallbackActive(),
 		thePrefs::IsServerCryptLayerUDPEnabled(),
 		route.serverListEntry->GetServerKeyUDP(),
-		route.serverListEntry->SupportsObfuscationUDP() };
+		route.serverListEntry->SupportsObfuscationUDP(),
+		AwaitsFirstServerStatus(route.serverListEntry->IsUDPStatusKnown(),
+			route.serverListEntry->GetLastPingedTime(),
+			route.serverListEntry->GetRealLastPingedTime(),
+			time(nullptr)) };
 	return route;
 }
 } // namespace

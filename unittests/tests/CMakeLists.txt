@@ -4143,10 +4143,11 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					NatTKeepaliveObfuscationIntegrationTest.py ${keepalive})
 			endforeach ()
 			# A forwarded NAT callback makes its target dial the requester: also after a refused hole
-			# punch, with obfuscation required, and over the other transport when the first fails.
+			# punch, with obfuscation required, over the other transport when the first fails, and when
+			# the server's first status answer comes after the source.
 			set (nat_callbacks)
 			if (ENABLE_QUIC)
-				list (APPEND nat_callbacks tcp udp after_punch require_quic)
+				list (APPEND nat_callbacks tcp udp after_punch require_quic late_status)
 				# The same through the server of a source on another server.
 				add_server_punch_test (ForeignCallbackIntegrationTest ForeignCallbackIntegrationTest.py)
 			endif ()
@@ -4990,6 +4991,7 @@ foreach (chain_test IN ITEMS
 	NatCallbackIntegrationTest-require_utp:7
 	ForeignCallbackIntegrationTest:15
 	NatCallbackIntegrationTest-utp_to_quic:30
+	NatCallbackIntegrationTest-late_status:43
 	NatTAdmissionIntegrationTest:16
 	NatTObfuscationIntegrationTest-supported_dot_zero:11
 	NatTObfuscationIntegrationTest-supported_required:11

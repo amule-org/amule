@@ -1337,7 +1337,9 @@ A server with no status answer yet, one just added or from a `server.met` with n
 `0x9A` (`OP_GLOBGETSOURCES`) while its status ping is due, and for at most 30 s after its last ping
 (`AwaitsFirstServerStatus()`). Asked earlier, it answers with LowID sources that the check above
 drops, and is asked about them again only after `UDPSERVERREASKTIME`, about 22 minutes. A server
-whose next ping is hours away, as saved in `server.met`, is asked without waiting.
+whose next ping is hours away, as saved in `server.met`, is asked without waiting. A NAT callback
+request for a LowID source found in that time counts as held back by the missing key, since the same
+answer brings the key and the flag that the server takes it.
 
 An unanswered plain ping counts as a failure, and `ServerStats()` removes a server after
 `DeadServerRetry` failures. In a round that recovery brought forward it does not

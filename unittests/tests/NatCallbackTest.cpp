@@ -796,4 +796,9 @@ TEST(NatCallback, ACallbackHeldBackOnlyByTheMissingKeyAwaitsIt)
 	CallbackRequestFacts noObfuscation = facts;
 	noObfuscation.serverSupportsObfuscationUdp = false;
 	ASSERT_FALSE(NatCallbackAwaitsServerKey(noObfuscation));
+
+	// Before the server's first status answer, its flags are only not known yet.
+	noObfuscation.awaitsFirstStatus = true;
+	ASSERT_TRUE(NatCallbackAwaitsServerKey(noObfuscation));
+	ASSERT_FALSE(ShouldRequestNatCallback(noObfuscation));
 }

@@ -97,6 +97,8 @@ struct CallbackRequestFacts
 	bool serverCryptLayerUdpEnabled = false;
 	std::uint32_t serverKeyUdp = 0;
 	bool serverSupportsObfuscationUdp = false;
+	//! AwaitsFirstServerStatus(): serverSupportsObfuscationUdp is not known yet.
+	bool awaitsFirstStatus = false;
 };
 
 // Whether to send OP_NAT_CALLBACKREQUEST for a LowID source: both ends must be LowID on the same,
@@ -119,9 +121,11 @@ inline bool ShouldRequestNatCallback(const CallbackRequestFacts &facts)
 }
 
 // The request was held back only because the server's UDP key is missing, so it is owed once the
-// key is recovered.
-inline bool NatCallbackAwaitsServerKey(const CallbackRequestFacts &facts)
+// key is recovered. The first status answer brings the key and the flags, so before it a server
+// may still take the request.
+inline bool NatCallbackAwaitsServerKey(CallbackRequestFacts facts)
 {
+	facts.serverSupportsObfuscationUdp = facts.serverSupportsObfuscationUdp || facts.awaitsFirstStatus;
 	return AwaitsServerKey(facts, ShouldRequestNatCallback);
 }
 

@@ -23,6 +23,8 @@ More cases, forwarded as in tcp:
   up on its SYN, after about 21 s: a answers no CAPS from b, whose reverse callback it never got.
 
 - require_quic, require_utp: both daemons require obfuscation, and dial over that transport.
+- late_status: the server answers no obfuscated status request, only the plain one 20 s later. That
+  first answer brings its flags and its UDP key, long after a found b. a must still ask.
 
 With the relay the server does not forward the reverse callback, so only b dials.
 
@@ -52,6 +54,7 @@ CASES = {
     'utp_to_quic': ('tcp', ['utp', 'quic'], {UTP}, False),
     'require_quic': ('tcp', ['quic'], None, False),
     'require_utp': ('tcp', ['utp'], None, False),
+    'late_status': ('tcp', ['quic'], None, False),
 }
 REQUIRE = {'Obfuscation': {'IsClientCryptLayerRequired': 1}}
 # EC_TAG_CLIENT_CONNECTION_ROUTE: EConnectionRoute in the low nibble, the transport in bits 4-5.
@@ -65,6 +68,7 @@ class CallbackServer(NatCallbackServer):
 
     def __init__(self, address, lowids, delivery, relay, punch):
         self.relay = relay
+        self.late_status = False
         self.refused = []
         if punch:
             self.ID_FLAGS = NatCallbackServer.ID_FLAGS | SRV_TCPFLG_LOWID_HOLEPUNCH
@@ -77,6 +81,10 @@ class CallbackServer(NatCallbackServer):
             session.send(OP_LOWID_HOLEPUNCH_FAIL, struct.pack('<IB', target, REFUSED))
         else:
             super().handle(session, opcode, body)
+
+    def answer_status(self, sock, answer, sender):
+        if not self.late_status or sock is self.status:
+            super().answer_status(sock, answer, sender)
 
     def forward(self, target_id, requester_id, sender):
         if self.relay is not None:
@@ -121,6 +129,7 @@ def run(binary, case, timeout=120):
         lowids = dict(zip((a.ports[1], b.ports[1]), LOWIDS, strict=True))
         server = (ObfuscatedCallbackServer if require else CallbackServer)(
             address, lowids, delivery, relay, punch)
+        server.late_status = case == 'late_status'
         stack.callback(server.close)
         a_id, b_id = LOWIDS
         try:
