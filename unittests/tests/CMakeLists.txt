@@ -55,11 +55,6 @@ foreach (logger_test IN ITEMS LoggerRuntimeTest LoggerConsoleRuntimeTest)
 	add_test (NAME ${logger_test} COMMAND ${logger_test})
 endforeach ()
 
-# Bounded header recognition used before opening or previewing a media file.
-add_executable (MediaExecutableSignatureTest MediaExecutableSignatureTest.cpp)
-target_include_directories (MediaExecutableSignatureTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
-add_test (NAME MediaExecutableSignatureTest COMMAND MediaExecutableSignatureTest)
-
 # A muleunit test of one source file plus any production sources it needs.
 function (add_muleunit_test name)
 	add_executable (${name} ${name}.cpp ${ARGN})
@@ -69,6 +64,9 @@ function (add_muleunit_test name)
 	target_link_libraries (${name} muleunit mulecommon)
 	add_test (NAME ${name} COMMAND ${name})
 endfunction ()
+
+# Bounded header recognition used before opening or previewing a media file.
+add_muleunit_test (MediaExecutableSignatureTest)
 
 # Forwarding-capability seam shared by the real CEC_Prefs_Packet constructor (emission)
 # and its CLIENT_GUI apply path (decoding), exercised against the real ec library.
