@@ -50,7 +50,7 @@ function newTab({ id, query = "", label = "", kind = "global", state = "running"
     params,
     // Per-tab UI state: switching tabs and coming back must restore it, so it
     // cannot live in the view's component state.
-    ui: { selection: new Set(), filter: "", filterHave: "all", cat: 0, rowCat: {}, rowEcid: {} },
+    ui: { selection: new Set(), filter: "", filterHave: "all", completeOnly: false, hideReported: false, hideExecutable: false, cat: 0, rowCat: {}, rowEcid: {} },
   };
 }
 
