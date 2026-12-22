@@ -3,12 +3,12 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The daemon answers each packet type when it comes whole, and runs on when it comes damaged.
 
-These are the packet types no other integration test sends. Each one goes out whole, where the daemon
-must do what it asks for. Then it goes out damaged: cut short at every length, with bytes after it, and
-with each byte in turn set to 0 and to 255, which gives wrong counts, lengths and types. A request the
-daemon always answers follows each, so the test knows that the packet was handled. A failed assertion
-ends the daemon (DAEMON_ARGS), so the test also fails on one. The argument after the daemon picks who
-sends:
+These are the packet types no other integration test sends, and OP_ANSWERSOURCES2, which others send
+only undamaged. Each one goes out whole, where the daemon must do what it asks for. Then it goes out
+damaged: cut short at every length, with bytes after it, and with each byte in turn set to 0 and to
+255, which gives wrong counts, lengths and types. A request the daemon always answers follows each, so
+the test knows that the packet was handled. A failed assertion ends the daemon (DAEMON_ARGS), so the
+test also fails on one. The argument after the daemon picks who sends:
 - client: an eD2k client, over TCP and UDP.
 - browse: a client the user asked for its shared files. Its answers are read only then.
 - kad: a Kad node.
@@ -47,6 +47,7 @@ OP_ASKSHAREDDIRSANS, OP_ASKSHAREDFILESDIRANS, OP_ASKSHAREDDENIEDANS = 0x5F, 0x60
 OP_CHANGE_CLIENT_IP = 0xAC
 # The eMule protocol's.
 OP_QUEUERANKING, OP_FILEDESC, OP_ANSWERSOURCES, OP_REQUESTPREVIEW, OP_PREVIEWANSWER = 0x60, 0x61, 0x82, 0x90, 0x91
+OP_ANSWERSOURCES2 = 0x84
 OP_MULTIPACKET, OP_MULTIPACKETANSWER, OP_PUBLICIP_REQ, OP_PUBLICIP_ANSWER = 0x92, 0x93, 0x97, 0x98
 OP_AICHREQUEST, OP_AICHANSWER, OP_AICHFILEHASHANS, OP_AICHFILEHASHREQ = 0x9B, 0x9C, 0x9D, 0x9E
 OP_BUDDYPING, OP_BUDDYPONG, OP_REQUESTPARTS_I64 = 0x9F, 0xA0, 0xA3
@@ -186,6 +187,7 @@ def client(binary, root):
             (EMULE, OP_REQUESTPARTS_I64, shared + struct.pack('<6Q', 0, 0, 0, BLOCK, 0, 0), None),
             (EMULE, OP_QUEUERANKING, struct.pack('<H', 5) + bytes(10), None),
             (EMULE, OP_ANSWERSOURCES, wanted + sources, None),
+            (EMULE, OP_ANSWERSOURCES2, b'\x03' + wanted + sources, None),
             (EMULE, OP_FILEDESC, b'\x03' + struct.pack('<I', 4) + b'fine', None),
             (EMULE, OP_REQUESTPREVIEW, wanted, None),
             (EMULE, OP_PREVIEWANSWER, wanted + b'\x00', None),

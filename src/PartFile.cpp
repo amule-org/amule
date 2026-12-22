@@ -3510,7 +3510,6 @@ void CPartFile::AddClientSources(CMemFile *sources,
 		}
 
 		if (bError) {
-			wxFAIL;
 			AddDebugLogLineN(logPartFile, "Invalid source exchange data size.");
 			return;
 		}
