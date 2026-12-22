@@ -32,6 +32,9 @@ const usesExtended = (p) =>
 // stays in the tab's title attribute.
 const TAB_LABEL_MAX = 24;
 
+// Rating 1 is the explicit invalid/corrupt/fake vote; 2 (Poor) is not.
+const isInvalidRating = (rating) => rating === 1;
+
 export default function Search({ isGuest }) {
   const [query, setQuery] = useState("");
   const [type, setType] = useState("global");
@@ -250,8 +253,8 @@ function ResultsPane({ tab, categories }) {
     // Search metadata is advertised by peers or servers, not verified against
     // file contents. A filter that is not offered for this kind must not apply.
     if (canFilterComplete && completeOnly) out = out.filter((r) => Number(r.sources?.complete) > 0);
-    if (!browse && hideReported) out = out.filter((r) => r.rating !== 1 &&
-      !(r.comments || []).some((c) => c.rating === 1));
+    if (!browse && hideReported) out = out.filter((r) => !isInvalidRating(r.rating) &&
+      !(r.comments || []).some((c) => isInvalidRating(c.rating)));
     if (hidePrograms) out = out.filter((r) => r.file_type !== "program" &&
       !(r.alternate_names || []).some((c) => c.name !== r.name && PROGRAM_SUFFIX.test((c.name || "").trim())));
     return out;
@@ -463,30 +466,32 @@ function ResultsPane({ tab, categories }) {
         <option value="have">${t("search_have_yes")}</option>
       </select>
       <input class="input input-sm" name="filter" type="text" placeholder=${t("search_filter")} value=${ui.filter} onInput=${(e) => setFilter(e.target.value)} />
-      <details class="col-picker search-result-filters">
-        <summary class="btn btn-sm">${activeFilters > 0
-          ? t("search_result_filters_active", { n: formatInt(activeFilters) }) : t("search_result_filters")}</summary>
-        <div class="col-picker-menu">
-          ${canFilterComplete ? html`
-            <label class="col-picker-item" title=${t("search_complete_only_hint")}>
-              <input type="checkbox" name="complete_only" checked=${!!ui.completeOnly}
-                     onChange=${(e) => changeFilter({ completeOnly: e.target.checked })} />
-              <span>${t("search_complete_only")}</span>
-            </label>` : null}
-          ${!browse ? html`
-            <label class="col-picker-item" title=${t("search_hide_reported_hint")}>
-              <input type="checkbox" name="hide_reported" checked=${!!ui.hideReported}
-                     onChange=${(e) => changeFilter({ hideReported: e.target.checked })} />
-              <span>${t("search_hide_reported")}</span>
-            </label>` : null}
-          <label class="col-picker-item" title=${t("search_hide_programs_hint")}>
-            <input type="checkbox" name="hide_programs" checked=${!!ui.hidePrograms}
-                   onChange=${(e) => changeFilter({ hidePrograms: e.target.checked })} />
-            <span>${t("search_hide_programs")}</span>
-          </label>
-        </div>
-      </details>
-      <${ColumnPicker} columns=${columns} hidden=${hidden} onToggle=${toggleCol} onReset=${resetPrefs} />
+      <div class="toolbar-pickers">
+        <details class="col-picker search-result-filters">
+          <summary class="btn btn-sm">${activeFilters > 0
+            ? t("search_result_filters_active", { n: formatInt(activeFilters) }) : t("search_result_filters")}</summary>
+          <div class="col-picker-menu">
+            ${canFilterComplete ? html`
+              <label class="col-picker-item" title=${t("search_complete_only_hint")}>
+                <input type="checkbox" name="complete_only" checked=${!!ui.completeOnly}
+                       onChange=${(e) => changeFilter({ completeOnly: e.target.checked })} />
+                <span>${t("search_complete_only")}</span>
+              </label>` : null}
+            ${!browse ? html`
+              <label class="col-picker-item" title=${t("search_hide_reported_hint")}>
+                <input type="checkbox" name="hide_reported" checked=${!!ui.hideReported}
+                       onChange=${(e) => changeFilter({ hideReported: e.target.checked })} />
+                <span>${t("search_hide_reported")}</span>
+              </label>` : null}
+            <label class="col-picker-item" title=${t("search_hide_programs_hint")}>
+              <input type="checkbox" name="hide_programs" checked=${!!ui.hidePrograms}
+                     onChange=${(e) => changeFilter({ hidePrograms: e.target.checked })} />
+              <span>${t("search_hide_programs")}</span>
+            </label>
+          </div>
+        </details>
+        <${ColumnPicker} columns=${columns} hidden=${hidden} onToggle=${toggleCol} onReset=${resetPrefs} />
+      </div>
     </div>
 
     <${VirtualTable} columns=${shown} rows=${list} rowKey=${(r) => r.hash} rowClass=${rowClass}
