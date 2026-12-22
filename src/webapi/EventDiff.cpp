@@ -131,7 +131,8 @@ std::string ToJsonDownloadEvent(const FileSnapshot &f)
 	  << ",\"transferred_bytes\":" << f.download.transferred_bytes
 	  << ",\"speed_bytes_per_second\":" << f.download.speed_bytes_per_second << ",\"status\":\""
 	  << EscJson(f.download.status) << "\""
-	  << ",\"priority\":\"" << EscJson(f.download.priority) << "\""
+	  << ",\"rating_allowed\":" << (f.CanRate() ? "true" : "false") << ",\"priority\":\""
+	  << EscJson(f.download.priority) << "\""
 	  << ",\"priority_auto\":" << (f.download.priority_auto ? "true" : "false") << ",\"category_index\":"
 	  << f.download.category
 	  // Null when the daemon gave no stamp, as on REST: a 0 would read as 1970.
@@ -195,8 +196,9 @@ std::string ToJsonSharedEvent(const FileSnapshot &f)
 	  << ",\"name\":\"" << EscJson(f.name) << "\""
 	  << ",\"ed2k_link\":\"" << EscJson(f.ed2k_link) << "\""
 	  << ",\"size_bytes\":" << f.size << ",\"priority\":\"" << EscJson(f.shared.priority) << "\""
-	  << ",\"priority_auto\":" << (f.shared.priority_auto ? "true" : "false") << ",\"incomplete\":"
-	  << (f.IsIncompletePartfile() ? "true" : "false")
+	  << ",\"priority_auto\":" << (f.shared.priority_auto ? "true" : "false")
+	  << ",\"incomplete\":" << (f.IsIncompletePartfile() ? "true" : "false") << ",\"rating_allowed\":"
+	  << (f.CanRate() ? "true" : "false")
 	  // Nested to match the REST row: a stated exception to R11, so `sources.complete` is one
 	  // access path across every endpoint that has the concept. The range is detail-only and does
 	  // not ride the event.
@@ -416,7 +418,7 @@ bool EqualDownload(const FileSnapshot &a, const FileSnapshot &b)
 	       a.download.completed_bytes == b.download.completed_bytes &&
 	       a.download.transferred_bytes == b.download.transferred_bytes &&
 	       a.download.speed_bytes_per_second == b.download.speed_bytes_per_second &&
-	       a.download.status == b.download.status &&
+	       a.download.status == b.download.status && a.CanRate() == b.CanRate() &&
 	       a.download.priority_auto == b.download.priority_auto &&
 	       a.download.category == b.download.category &&
 	       a.download.last_received_at == b.download.last_received_at &&
@@ -454,9 +456,10 @@ bool EqualComments(const FileSnapshot &a, const FileSnapshot &b)
 }
 bool EqualShared(const FileSnapshot &a, const FileSnapshot &b)
 {
-	return a.IsIncompletePartfile() == b.IsIncompletePartfile() && a.ecid == b.ecid && a.hash == b.hash &&
-	       a.name == b.name && a.ed2k_link == b.ed2k_link && a.size == b.size &&
-	       a.shared.priority == b.shared.priority && a.shared.priority_auto == b.shared.priority_auto &&
+	return a.IsIncompletePartfile() == b.IsIncompletePartfile() && a.CanRate() == b.CanRate() &&
+	       a.ecid == b.ecid && a.hash == b.hash && a.name == b.name && a.ed2k_link == b.ed2k_link &&
+	       a.size == b.size && a.shared.priority == b.shared.priority &&
+	       a.shared.priority_auto == b.shared.priority_auto &&
 	       a.shared.complete_sources == b.shared.complete_sources &&
 	       a.shared.uploaded_bytes_session == b.shared.uploaded_bytes_session &&
 	       a.shared.uploaded_bytes_total == b.shared.uploaded_bytes_total &&

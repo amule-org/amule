@@ -89,6 +89,8 @@ struct FileSnapshot
 	std::uint32_t queued_count = 0; // clients on this file's upload queue
 	std::string comment;            // the user's own file comment
 	std::int32_t rating = 0;        // the user's own rating, 0-5 (0 = unrated)
+	bool corrupt_md4 = false;
+	bool corrupt_aich = false;
 
 	// Audio/video media metadata. amuled emits each field only when that field has a
 	// value -- deliberately NOT gated on the aggregate GetMetaDataVer(), which would send
@@ -250,6 +252,7 @@ struct FileSnapshot
 	// would misreport it. "completing" is incomplete on purpose: the data is still in
 	// the temp directory until the move finishes.
 	bool IsIncompletePartfile() const { return is_downloading && download.status != "completed"; }
+	bool CanRate() const { return is_shared && !IsIncompletePartfile() && !corrupt_md4 && !corrupt_aich; }
 };
 
 // One per peer (CUpDownClient) in the daemon's active client list, populated from

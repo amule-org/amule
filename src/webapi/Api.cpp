@@ -2510,6 +2510,8 @@ void WriteDownloadObject(
 	w.ValueInt(static_cast<int64_t>(f.download.speed_bytes_per_second));
 	w.Key("status");
 	w.ValueString(wxString::FromUTF8(f.download.status.c_str()));
+	w.Key("rating_allowed");
+	w.ValueBool(f.CanRate());
 	w.Key("priority");
 	w.ValueString(wxString::FromUTF8(f.download.priority.c_str()));
 	w.Key("priority_auto");
@@ -2614,7 +2616,7 @@ void WriteDownloadObject(
 		w.Key("my_comment");
 		w.ValueString(wxString::FromUTF8(f.comment.c_str()));
 		w.Key("my_rating");
-		w.ValueInt(static_cast<int64_t>(f.rating));
+		w.ValueInt(static_cast<int64_t>(f.CanRate() ? f.rating : 0));
 		w.Key("a4af_auto");
 		w.ValueBool(f.download.a4af_auto);
 		WriteMediaIfPresent(w, f);
@@ -2928,6 +2930,8 @@ void WriteSharedBaseFields(CJsonWriter &w, const webapi::FileSnapshot &f, bool d
 	w.ValueBool(f.shared.priority_auto);
 	w.Key("incomplete");
 	w.ValueBool(f.IsIncompletePartfile());
+	w.Key("rating_allowed");
+	w.ValueBool(f.CanRate());
 	// A stated exception to R11: this wraps a single quantity. The identical figure is
 	// `sources.complete` on a search result, so one access path works on every endpoint
 	// that has the concept.
@@ -3022,7 +3026,7 @@ void WriteSharedDetailObject(CJsonWriter &w, const webapi::FileSnapshot &f)
 	w.Key("my_comment");
 	w.ValueString(wxString::FromUTF8(f.comment.c_str()));
 	w.Key("my_rating");
-	w.ValueInt(static_cast<int64_t>(f.rating));
+	w.ValueInt(static_cast<int64_t>(f.CanRate() ? f.rating : 0));
 	WriteMediaIfPresent(w, f);
 	w.EndObject();
 }
@@ -5101,6 +5105,12 @@ bool PrepareCommentRating(const picojson::object &obj,
 	}
 	if (!f.is_shared) {
 		err = ErrorResponse(409, "not_shared", "comment and rating can only be set on a shared file");
+		return false;
+	}
+	if (rd != 0 && !f.CanRate()) {
+		err = ErrorResponse(409,
+			"rating_requires_complete",
+			"A rating requires a complete file without known corruption.");
 		return false;
 	}
 	std::unique_ptr<CECPacket> ec_req(new CECPacket(EC_OP_SHARED_FILE_SET_COMMENT));

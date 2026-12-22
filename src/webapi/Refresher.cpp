@@ -503,6 +503,11 @@ void MergeKnownFileDetail(const CECTag *t, FileSnapshot &f)
 	std::uint32_t rt = 0;
 	if (t->AssignIfExist(EC_TAG_KNOWNFILE_RATING, rt))
 		f.rating = static_cast<std::int32_t>(rt);
+	// Existing EC verification tags are incremental; empty strings clear a prior failure.
+	if (const CECTag *md4 = t->GetTagByName(EC_TAG_KNOWNFILE_VERIFY_CORRUPT_MD4))
+		f.corrupt_md4 = !md4->GetStringData().IsEmpty();
+	if (const CECTag *aich = t->GetTagByName(EC_TAG_KNOWNFILE_VERIFY_CORRUPT_AICH))
+		f.corrupt_aich = !aich->GetStringData().IsEmpty();
 	// Audio/video media metadata. amuled emits these only for probed files, so
 	// any one present this frame marks the file as having media.
 	{
