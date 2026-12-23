@@ -49,10 +49,11 @@ Copyright: 1992-2025 Julian Smart, Robert Roebling, Vadim Zeitlin and other wxWi
 License: wxWindows
 Comment: wxWidgets 3.4.0, built as a private library. Files under
  wxwidgets/3rdparty and wxwidgets/src carry their own notices; only
- Scintilla and NanoSVG below are built.
+ Scintilla, Lexilla and NanoSVG below are built.
 
 Files: wxwidgets/src/stc/scintilla/*
-Copyright: 1998-2003 Neil Hodgson
+       wxwidgets/src/stc/lexilla/*
+Copyright: 1998-2021 Neil Hodgson
 License: Scintilla
 
 Files: wxwidgets/3rdparty/nanosvg/*

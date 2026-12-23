@@ -325,6 +325,10 @@ modules:
       - --with-libcurl
     post-install:
       - install -Dm644 -t /app/share/licenses/wxwidgets docs/licence.txt docs/licendoc.txt docs/lgpl.txt docs/gpl.txt docs/preamble.txt
+      # The libraries that wx builds in.
+      - install -Dm644 3rdparty/nanosvg/LICENSE.txt /app/share/licenses/wxwidgets/nanosvg.txt
+      - install -Dm644 src/stc/scintilla/License.txt /app/share/licenses/wxwidgets/scintilla.txt
+      - install -Dm644 src/stc/lexilla/License.txt /app/share/licenses/wxwidgets/lexilla.txt
     sources:
       - type: archive
         url: ${WX_TARBALL_URL}

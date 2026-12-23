@@ -171,6 +171,10 @@ RUN wget -q "https://github.com/wxWidgets/wxWidgets/releases/download/v${WX_VERS
     && make install \
     && install -Dm644 -t /usr/local/share/licenses/wxwidgets \
         docs/licence.txt docs/licendoc.txt docs/lgpl.txt docs/gpl.txt docs/preamble.txt \
+    && install -Dm644 3rdparty/libwebp/COPYING /usr/local/share/licenses/wxwidgets/libwebp.txt \
+    && install -Dm644 3rdparty/nanosvg/LICENSE.txt /usr/local/share/licenses/wxwidgets/nanosvg.txt \
+    && install -Dm644 src/stc/scintilla/License.txt /usr/local/share/licenses/wxwidgets/scintilla.txt \
+    && install -Dm644 src/stc/lexilla/License.txt /usr/local/share/licenses/wxwidgets/lexilla.txt \
     && cd / \
     && rm -rf /opt/wxwidgets
 

@@ -481,14 +481,19 @@ or links statically:
 
 | Package | Location |
 |---------|----------|
-| AppImage | `usr/share/licenses/<package>/`: the Debian copyright file of each bundled library, plus wxWidgets, libupnp and libayatana-appindicator, which are built from source |
+| AppImage | `usr/share/licenses/<package>/`: the Debian copyright file of each bundled library, plus wxWidgets, libupnp, ngtcp2 and libayatana-appindicator, which are built from source. The copyright files refer to `/usr/share/common-licenses/` for the GPL, LGPL, Apache and MPL texts, which are in `usr/share/licenses/common-licenses/` |
 | Flatpak | `/app/share/licenses/<module>/` for each module the manifest builds |
-| macOS | `aMule.app/Contents/Resources/licenses/<formula>/` and the same in `aMuleGUI.app`, from the Homebrew kegs |
-| Windows installer and zip | `licenses/<package>/`, from the MSYS2 packages, plus libupnp |
-| Linux static tarball | `licenses/`: Crypto++, wxWidgets and libupnp, plus `alpine-packages.tsv` with the version, SPDX license and upstream of each Alpine package linked in |
+| macOS | `aMule.app/Contents/Resources/licenses/<formula>/` and the same in `aMuleGUI.app`, from the Homebrew kegs, plus ngtcp2 and libgd |
+| Windows installer and zip | `licenses/<package>/`, from the MSYS2 packages, plus wxWidgets, libupnp and libgd |
+| Linux static tarball | `licenses/<library>/`: the libraries built from source (Crypto++, wxWidgets, libupnp, GMP, Nettle, libtasn1, GnuTLS and ngtcp2) and those that Alpine provides, plus `alpine-packages.tsv` with the version, SPDX license and upstream of each Alpine package linked in |
 
-Alpine packages ship no license texts, so the static tarball lists those
-libraries rather than carrying their texts.
+Alpine packages, and some Homebrew and MSYS2 packages, ship no license texts.
+Theirs come from [`packaging/licenses/`](../packaging/licenses/). Packaging fails
+when a library has no license text.
+
+wxWidgets builds some libraries from copies in its own source. The `wxwidgets`
+folder has their license texts too: PCRE2 (static tarball and Windows), libwebp
+(AppImage), and NanoSVG, Scintilla and Lexilla (all packages with a GUI).
 
 Linux builds that find GNU libbfd (the AppImage and the static tarball) use it
 for crash backtraces. libbfd is GPL-3.0-or-later, and aMule's "or later"

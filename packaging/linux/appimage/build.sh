@@ -143,23 +143,26 @@ linuxdeploy \
 LICENSE_DIR="${APPDIR}/usr/share/licenses"
 mkdir -p "${LICENSE_DIR}"
 cp -R /usr/local/share/licenses/. "${LICENSE_DIR}/"
+# Debian's copyright files only point here for the GPL, LGPL, Apache and MPL texts. aMule's own
+# binaries need the GPL-3 as well, as they use libbfd.
+cp -RL /usr/share/common-licenses "${LICENSE_DIR}/"
 PKGS=()
+MISSING=()
 while IFS= read -r lib; do
     name=$(basename "${lib}")
     if owner=$(dpkg -S "*/${name}" 2>/dev/null | sed -n 1p) && [ -n "${owner}" ]; then
         PKGS+=("${owner%%[:,]*}")
     elif [ ! -e "/usr/local/lib/${name}" ]; then
-        echo "warning: no package owns ${name}" >&2
+        MISSING+=("${name}")
     fi
 done < <(find "${APPDIR}/usr/lib" -name '*.so*' \( -type f -o -type l \))
 for header in /usr/include/boost/version.hpp /usr/include/crypto++/config.h; do
     if owner=$(dpkg -S "${header}" 2>/dev/null); then
         PKGS+=("${owner%%[:,]*}")
     else
-        echo "warning: no package owns ${header}" >&2
+        MISSING+=("${header}")
     fi
 done
-MISSING=()
 for pkg in $(printf '%s\n' "${PKGS[@]}" | sort -u); do
     if [ -e "/usr/share/doc/${pkg}/copyright" ]; then
         install -Dm644 "/usr/share/doc/${pkg}/copyright" "${LICENSE_DIR}/${pkg}/copyright"
@@ -169,7 +172,8 @@ for pkg in $(printf '%s\n' "${PKGS[@]}" | sort -u); do
 done
 echo "==> Collected licenses for $(ls "${LICENSE_DIR}" | wc -l) packages"
 if [ ${#MISSING[@]} -gt 0 ]; then
-    echo "warning: no copyright file for: ${MISSING[*]}" >&2
+    echo "fatal: no license file for: ${MISSING[*]}" >&2
+    exit 1
 fi
 
 # The SNI host searches this exported theme path in its own process.

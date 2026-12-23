@@ -172,6 +172,7 @@ RUN for l in bfd opcodes ctf sframe zstd z maxminddb intl curl; do \
 COPY . /src
 WORKDIR /src
 RUN export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:/usr/lib/pkgconfig \
+ && mkdir -p /tmp/linker-maps /tmp/maps \
  && cmake -S . -B build-static \
         -DCMAKE_BUILD_TYPE=Release \
         -DBUILD_MONOLITHIC=OFF \
@@ -190,12 +191,13 @@ RUN export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:/usr/lib/pkgconfig \
         -DwxWidgets_USE_STATIC=ON \
         -DwxWidgets_CONFIG_EXECUTABLE=/usr/local/bin/wx-config \
         -DZLIB_USE_STATIC_LIBS=ON \
-        -DCMAKE_EXE_LINKER_FLAGS="-static -static-libgcc -static-libstdc++" \
+        -DCMAKE_EXE_LINKER_FLAGS="-static -static-libgcc -static-libstdc++ -Wl,-Map=/tmp/linker-maps/" \
         -DCMAKE_CXX_STANDARD_LIBRARIES="$(pkg-config --static --libs libcurl gnutls)" \
  && cmake --build build-static -j"$(nproc)" \
  && mkdir -p /out \
  && for b in amuled amulecmd amuleapi amule-media-probe; do \
-        cp "$(find build-static -type f -name "$b" | head -1)" /out/; \
+        cp "$(find build-static -type f -name "$b" | head -1)" /out/ \
+         && cp "/tmp/linker-maps/$b.map" /tmp/maps/ || exit 1; \
     done \
  && strip /out/amuled /out/amulecmd /out/amuleapi /out/amule-media-probe
 
@@ -210,29 +212,23 @@ RUN for b in amuled amulecmd amuleapi amule-media-probe; do \
         fi; \
     done
 
-# License files for what the binaries link statically. The libraries built
-# from source above keep their own files. Alpine packages ship no license
-# texts, so list each one's version, SPDX license and upstream instead.
+# License files for what the binaries link statically. The libraries built from
+# source above keep their own files, and wx also that of its built-in PCRE2.
+# The rest comes from Alpine, as the linker maps tell.
 RUN mkdir -p /out/licenses/cryptopp /out/licenses/wxwidgets /out/licenses/libupnp \
         /out/licenses/gmp /out/licenses/nettle /out/licenses/libtasn1 /out/licenses/gnutls \
         /out/licenses/ngtcp2 \
  && cp /tmp/cryptopp/License.txt /out/licenses/cryptopp/ \
  && cp /tmp/wx/docs/licence.txt /tmp/wx/docs/licendoc.txt /tmp/wx/docs/lgpl.txt \
         /tmp/wx/docs/gpl.txt /tmp/wx/docs/preamble.txt /out/licenses/wxwidgets/ \
+ && cp /tmp/wx/3rdparty/pcre/LICENCE.md /out/licenses/wxwidgets/pcre2.txt \
  && cp /tmp/libupnp/COPYING /out/licenses/libupnp/ \
  && cp /tmp/gmp/COPYING* /out/licenses/gmp/ \
  && cp /tmp/nettle/COPYING* /out/licenses/nettle/ \
  && cp /tmp/libtasn1/COPYING* /out/licenses/libtasn1/ \
  && cp /tmp/gnutls/COPYING* /out/licenses/gnutls/ \
  && cp /tmp/ngtcp2/COPYING /out/licenses/ngtcp2/ \
- && for p in musl-dev libstdc++-dev libgcc zlib-static curl-static openssl-libs-static \
-        nghttp2-static brotli-static c-ares-dev zstd-static libidn2-static \
-        libunistring-static libpsl-static binutils-dev libmaxminddb-static \
-        gettext-static boost-dev; do \
-        printf '%s\t%s\t%s\n' "$(apk info -e -v "$p" 2>/dev/null)" \
-            "$(apk info --license "$p" 2>/dev/null | sed -n 2p)" \
-            "$(apk info --webpage "$p" 2>/dev/null | sed -n 2p)"; \
-    done > /out/licenses/alpine-packages.tsv \
+ && packaging/linux/static/collect-licenses.sh /tmp/maps packaging/licenses /out/licenses \
  && ! grep -q "^[[:space:]]" /out/licenses/alpine-packages.tsv
 
 FROM scratch AS export
