@@ -21,6 +21,7 @@ if (BUILD_MONOLITHIC OR BUILD_DAEMON)
 		ChatSessionStore.cpp
 		ClientCreditsList.cpp
 		ClientList.cpp
+		ClientSoftwareIdentity.cpp
 		ClientTCPSocket.cpp
 		ClientUDPSocket.cpp
 		CorruptionBlackBox.cpp

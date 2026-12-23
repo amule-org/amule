@@ -54,6 +54,7 @@
 #include "amule.h"            // Needed for theApp
 #include "PartFile.h"         // Needed for SavePartFile
 #include "ClientList.h"       // Needed for clientlist (buddy support)
+#include "ClientVersionString.h"
 #include "SourceExchangePacket.h"
 #include "Logger.h"
 #include "ScopedPtr.h"     // Needed for CScopedArray and CScopedPtr

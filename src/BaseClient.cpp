@@ -70,7 +70,7 @@
 #include "Friend.h"            // Needed for CFriend
 #include "PublicIPAnswerPolicy.h"
 #include "PublicIPv6Corroboration.h"
-#include "ClientVersionString.h"
+#include "ClientSoftwareIdentity.h"
 #include "ClientList.h"       // Needed for CClientList
 #include "ChatSessionStore.h" // Needed for CChatSessionStore
 #include "ChatCaptcha.h"
@@ -106,7 +106,6 @@
 #include "UtpDialPolicy.h" // Needed for file-request recovery after a stream swap
 #endif
 #include "Logger.h"
-#include "DataToText.h"      // Needed for GetSoftName()
 #include "GuiEvents.h"       // Needed for Notify_
 #include "ServerList.h"      // For CServerList
 #include "RandomFunctions.h" // Needed for GetRandomUint32
@@ -4020,167 +4019,32 @@ void CUpDownClient::SetSocket(CClientTCPSocket *socket)
 
 void CUpDownClient::ReGetClientSoft()
 {
-	if (m_Username.IsEmpty()) {
-		m_clientSoft = SO_UNKNOWN;
-		m_clientVerString = m_clientSoftString = m_clientVersionString = m_fullClientVerString =
-			_("Unknown");
-		UpdateStats();
-		return;
-	}
+	ClientSoftwareTraits traits;
+	traits.hashType = GetHashType();
+	traits.compatibleClient = m_byCompatibleClient;
+	traits.muleVersion = m_byEmuleVersion;
+	traits.clientVersion = m_nClientVersion;
+	traits.isMLDonkey = m_bIsML;
+	traits.isHybrid = m_bIsHybrid;
+	traits.userName = m_Username;
+	traits.modVersion = m_strModVersion;
 
-	int iHashType = GetHashType();
-	if (iHashType == SO_EMULE) {
+	const ClientSoftwareIdentity id = IdentifyClientSoftware(traits);
+	m_clientSoft = id.clientSoft;
+	m_nClientVersion = id.clientVersion;
+	m_clientSoftString = id.softwareName;
+	m_clientVerString = id.versionString;
+	m_clientVersionString = id.versionString;
+	m_fullClientVerString = id.fullName;
 
-		m_clientSoft = m_byCompatibleClient;
-		m_clientSoftString = GetSoftName(m_clientSoft, m_strModVersion);
-		// Special issues:
-		// Isn't xMule annoying?
-		if ((m_clientSoft == SO_LXMULE) && (GetMuleVersion() > 0x26) && (GetMuleVersion() != 0x99)) {
-			m_clientSoftString += CFormat(_(" (Fake eMule version %#x)")) % GetMuleVersion();
-		}
-		if ((m_clientSoft == SO_EMULE) &&
-			(wxString(GetClientModString()).MakeLower().Find("xmule") != -1 ||
-				GetUserName().Find("xmule.") != -1)) {
-			// FAKE eMule -a newer xMule faking is ident.
-			m_clientSoft = SO_LXMULE;
-			if (GetClientModString().IsEmpty() == false) {
-				m_clientSoftString = GetClientModString() + _(" (Fake eMule)");
-			} else {
-				m_clientSoftString =
-					_("xMule (Fake eMule)"); // don't use GetSoftName, it's not lmule.
-			}
-		}
-		// Now, what if we don't know this SO_ID?
-		if (m_clientSoftString.IsEmpty()) {
-			if (m_bIsML) {
-				m_clientSoft = SO_MLDONKEY;
-				m_clientSoftString = GetSoftName(m_clientSoft);
-			} else if (m_bIsHybrid) {
-				m_clientSoft = SO_EDONKEYHYBRID;
-				m_clientSoftString = GetSoftName(m_clientSoft);
-			} else if (m_byCompatibleClient != 0) {
-				m_clientSoft = SO_COMPAT_UNK;
 #ifdef __DEBUG__
-				if (
-					// Exceptions:
-					(m_byCompatibleClient != 0xf0) // Chinese leech mod
-					// Placeholder kept so new exception conditions can be ANDed in.
-					// NOLINTNEXTLINE(misc-redundant-expression)
-					&& (1 == 1) // Your ad here
-				) {
-					AddLogLineNS(CFormat("Compatible client found with "
-							     "ET_COMPATIBLECLIENT of %x") %
-						     m_byCompatibleClient);
-				}
-#endif
-				m_clientSoftString =
-					CFormat("%s(%#x)") % GetSoftName(m_clientSoft) % m_byCompatibleClient;
-			} else {
-				// Getting here might mean two things: an eMule, or a Compat Client
-				// that has sent no MuleInfo packet yet.
-				m_clientSoft = SO_EMULE;
-				m_clientSoftString = "eMule";
-			}
-		}
-
-		if (m_byEmuleVersion == 0) {
-			m_nClientVersion = MAKE_CLIENT_VERSION(0, 0, 0);
-		} else if (m_byEmuleVersion != 0x99) {
-			uint32 nClientMinVersion = (m_byEmuleVersion >> 4) * 10 + (m_byEmuleVersion & 0x0f);
-			m_nClientVersion = MAKE_CLIENT_VERSION(0, nClientMinVersion, 0);
-			switch (m_clientSoft) {
-			case SO_AMULE:
-				m_clientVerString =
-					CFormat(_("1.x (based on eMule v0.%u)")) % nClientMinVersion;
-				break;
-			case SO_LPHANT:
-				m_clientVerString = "< v0.05";
-				break;
-			default:
-				m_clientVerString = CFormat("v0.%u") % nClientMinVersion;
-				break;
-			}
-		} else {
-			uint32 nClientMajVersion = (m_nClientVersion >> 17) & 0x7f;
-			uint32 nClientMinVersion = (m_nClientVersion >> 10) & 0x7f;
-			uint32 nClientUpVersion = (m_nClientVersion >> 7) & 0x07;
-
-			m_nClientVersion =
-				MAKE_CLIENT_VERSION(nClientMajVersion, nClientMinVersion, nClientUpVersion);
-
-			// One renderer for every consumer: the history rows derive the same
-			// string from the stored numeric, and used to disagree with this one.
-			m_clientVerString = FormatClientVersion(
-				m_clientSoft, nClientMajVersion, nClientMinVersion, nClientUpVersion);
-		}
-	} else if (m_bIsHybrid) {
-		// seen:
-		// 105010	50.10
-		// 10501	50.1
-		// 1051		51.0
-		// 501		50.1
-
-		m_clientSoft = SO_EDONKEYHYBRID;
-		m_clientSoftString = GetSoftName(m_clientSoft);
-
-		uint32 nClientMajVersion;
-		uint32 nClientMinVersion;
-		uint32 nClientUpVersion;
-		if (m_nClientVersion > 100000) {
-			uint32 uMaj = m_nClientVersion / 100000;
-			nClientMajVersion = uMaj - 1;
-			nClientMinVersion = (m_nClientVersion - uMaj * 100000) / 100;
-			nClientUpVersion = m_nClientVersion % 100;
-		} else if (m_nClientVersion > 10000) {
-			uint32 uMaj = m_nClientVersion / 10000;
-			nClientMajVersion = uMaj - 1;
-			nClientMinVersion = (m_nClientVersion - uMaj * 10000) / 10;
-			nClientUpVersion = m_nClientVersion % 10;
-		} else if (m_nClientVersion > 1000) {
-			uint32 uMaj = m_nClientVersion / 1000;
-			nClientMajVersion = uMaj - 1;
-			nClientMinVersion = m_nClientVersion - uMaj * 1000;
-			nClientUpVersion = 0;
-		} else if (m_nClientVersion > 100) {
-			uint32 uMin = m_nClientVersion / 10;
-			nClientMajVersion = 0;
-			nClientMinVersion = uMin;
-			nClientUpVersion = m_nClientVersion - uMin * 10;
-		} else {
-			nClientMajVersion = 0;
-			nClientMinVersion = m_nClientVersion;
-			nClientUpVersion = 0;
-		}
-		m_nClientVersion =
-			MAKE_CLIENT_VERSION(nClientMajVersion, nClientMinVersion, nClientUpVersion);
-		if (nClientUpVersion) {
-			m_clientVerString = CFormat("v%u.%u.%u") % nClientMajVersion % nClientMinVersion %
-					    nClientUpVersion;
-		} else {
-			m_clientVerString = CFormat("v%u.%u") % nClientMajVersion % nClientMinVersion;
-		}
-	} else if (m_bIsML || (iHashType == SO_MLDONKEY)) {
-		m_clientSoft = SO_MLDONKEY;
-		m_clientSoftString = GetSoftName(m_clientSoft);
-		uint32 nClientMinVersion = m_nClientVersion;
-		m_nClientVersion = MAKE_CLIENT_VERSION(0, nClientMinVersion, 0);
-		m_clientVerString = CFormat("v0.%u") % nClientMinVersion;
-	} else if (iHashType == SO_OLDEMULE) {
-		m_clientSoft = SO_OLDEMULE;
-		m_clientSoftString = GetSoftName(m_clientSoft);
-		uint32 nClientMinVersion = m_nClientVersion;
-		m_nClientVersion = MAKE_CLIENT_VERSION(0, nClientMinVersion, 0);
-		m_clientVerString = CFormat("v0.%u") % nClientMinVersion;
-	} else {
-		m_clientSoft = SO_EDONKEY;
-		m_clientSoftString = GetSoftName(m_clientSoft);
-		m_nClientVersion *= 10;
-		m_clientVerString =
-			CFormat("v%u.%u") % (m_nClientVersion / 100000) % ((m_nClientVersion / 1000) % 100);
+	// Shows a new ET_COMPATIBLECLIENT value. 0xf0 is a known Chinese leech mod.
+	if (m_clientSoft == SO_COMPAT_UNK && static_cast<uint8>(m_byCompatibleClient) != SO_COMPAT_UNK &&
+		m_byCompatibleClient != 0xf0) {
+		AddLogLineNS(CFormat("Compatible client found with ET_COMPATIBLECLIENT of %x") %
+			     m_byCompatibleClient);
 	}
-
-	m_clientVersionString = m_clientVerString;
-	m_fullClientVerString = FormatClientSoftware(m_clientSoftString, m_strModVersion, m_clientVerString);
+#endif
 
 	UpdateStats();
 }
