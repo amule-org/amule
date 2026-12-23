@@ -2119,7 +2119,7 @@ private:
 class CCatDeleteHandler : public CECPacketHandlerBase
 {
 public:
-	explicit CCatDeleteHandler(uint8 cat)
+	explicit CCatDeleteHandler(uint32 cat)
 	: m_cat(cat)
 	{
 	}
@@ -2130,7 +2130,7 @@ public:
 	virtual void AbortPendingRequest() { delete this; }
 
 private:
-	uint8 m_cat;
+	uint32 m_cat;
 };
 
 void CCatDeleteHandler::HandlePacket(const CECPacket *packet)
@@ -2256,8 +2256,12 @@ bool CPreferencesRem::CreateCategory(Category_Struct *&category,
 	return true;
 }
 
-bool CPreferencesRem::UpdateCategory(
-	uint8 cat, const wxString &name, const CPath &path, const wxString &comment, uint32 color, uint8 prio)
+bool CPreferencesRem::UpdateCategory(uint32 cat,
+	const wxString &name,
+	const CPath &path,
+	const wxString &comment,
+	uint32 color,
+	uint8 prio)
 {
 	Category_Struct *category = m_CatList[cat];
 	// Snapshot the pre-change state so the handler can restore it if the daemon refuses the
@@ -2280,14 +2284,14 @@ bool CPreferencesRem::UpdateCategory(
 
 bool CPreferencesRem::RequestRemoveCat(size_t cat)
 {
-	const uint8 cat8 = static_cast<uint8>(cat);
+	const uint32 index = static_cast<uint32>(cat);
 	CECPacket req(EC_OP_DELETE_CATEGORY);
-	CEC_Category_Tag tag(cat8, EC_DETAIL_CMD);
+	CEC_Category_Tag tag(index, EC_DETAIL_CMD);
 	req.AddTag(tag);
 	// SendRequest, not SendPacket: the reply decides whether this happened.
 	// Fire-and-forget updated the local list regardless, so a discarded delete shifted
 	// this client's indices against the core's -- and ids are positional.
-	m_conn->SendRequest(new CCatDeleteHandler(cat8), &req);
+	m_conn->SendRequest(new CCatDeleteHandler(index), &req);
 	return false;
 }
 
@@ -3672,7 +3676,7 @@ void CUpDownClientListRem::ProcessItemUpdate(const CEC_UpDownClient_Tag *tag, CC
 
 // Download queue container: holds PartFiles with progress status.
 
-bool CDownQueueRem::AddLink(const wxString &link, uint8 cat)
+bool CDownQueueRem::AddLink(const wxString &link, uint32 cat)
 {
 	CECPacket req(EC_OP_ADD_LINK);
 	CECTag link_tag(EC_TAG_STRING, link);
@@ -3686,7 +3690,7 @@ bool CDownQueueRem::AddLink(const wxString &link, uint8 cat)
 	return true;
 }
 
-void CDownQueueRem::AddLinks(const wxArrayString &links, uint8 cat)
+void CDownQueueRem::AddLinks(const wxArrayString &links, uint32 cat)
 {
 	// Pack the whole batch into one EC_OP_ADD_LINK packet. The daemon-side handler
 	// already iterates over every child tag and emits a single aggregated response, so
@@ -3914,7 +3918,7 @@ void CDownQueueRem::AutoPrio(CPartFile *file, bool flag)
 	m_conn->SendPacket(&req);
 }
 
-void CDownQueueRem::Category(CPartFile *file, uint8 cat)
+void CDownQueueRem::Category(CPartFile *file, uint32 cat)
 {
 	CECPacket req(EC_OP_PARTFILE_SET_CAT);
 	file->SetCategory(cat);
@@ -3926,7 +3930,7 @@ void CDownQueueRem::Category(CPartFile *file, uint8 cat)
 	m_conn->SendPacket(&req);
 }
 
-void CDownQueueRem::AddSearchToDownload(CSearchFile *file, uint8 category)
+void CDownQueueRem::AddSearchToDownload(CSearchFile *file, uint32 category)
 {
 	CECPacket req(EC_OP_DOWNLOAD_SEARCH_RESULT);
 	CECTag hashtag(EC_TAG_PARTFILE, file->GetFileHash());

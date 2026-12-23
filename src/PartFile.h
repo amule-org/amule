@@ -304,9 +304,9 @@ public:
 	int GetCommonFilePenalty();
 	void UpdateDisplayedInfo(bool force = false, bool deferGUI = false);
 
-	uint8 GetCategory() const { return m_category; }
-	void SetCategory(uint8 cat);
-	void RemoveCategory(uint8 cat);
+	uint32 GetCategory() const { return m_category; }
+	void SetCategory(uint32 cat);
+	void RemoveCategory(uint32 cat);
 
 	void SetDownPriority(uint8 newDownPriority, bool bSave = true, bool bRefresh = true);
 	bool IsAutoDownPriority() const { return m_bAutoDownPriority; }
@@ -564,7 +564,7 @@ private:
 	/// array avoids naming ten fields twice.
 	std::array<uint64, 13> m_ecTickState{};
 
-	uint8 m_category;
+	uint32 m_category;
 	uint32 m_nDlActiveTime;
 	time_t m_tActivated;
 	bool m_is_A4AF_auto;

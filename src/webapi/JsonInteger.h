@@ -18,21 +18,21 @@ inline bool IsIntegralJsonNumber(double value)
 	return std::isfinite(value) && value == std::floor(value);
 }
 
-// JSON category fields use the same byte range and error messages. Presence and
+// JSON category fields use the same uint32 range and error messages. Presence and
 // defaults belong to the caller: an omitted category must not become a PATCH operation.
-inline bool ParseCategoryIndexField(const picojson::value &input, std::uint8_t &category, const char *&error)
+inline bool ParseCategoryIndexField(const picojson::value &input, std::uint32_t &category, const char *&error)
 {
-	constexpr const char *message = "`category_index` must be an integer in 0..255";
+	constexpr const char *message = "`category_index` must be an integer in 0..4294967295";
 	if (!input.is<double>()) {
 		error = message;
 		return false;
 	}
 	const double value = input.get<double>();
-	if (!IsIntegralJsonNumber(value) || value < 0 || value > 255) {
+	if (!IsIntegralJsonNumber(value) || value < 0 || value > 4294967295.0) {
 		error = message;
 		return false;
 	}
-	category = static_cast<std::uint8_t>(value);
+	category = static_cast<std::uint32_t>(value);
 	return true;
 }
 } // namespace webapi

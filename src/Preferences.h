@@ -595,7 +595,7 @@ public:
 	static constexpr uint32 MaxCategories = 99;
 	uint32 GetCatCount();
 	Category_Struct *GetCategory(size_t index);
-	const CPath &GetCatPath(uint8 index);
+	const CPath &GetCatPath(uint32 index);
 	uint32 GetCatColor(size_t index);
 	bool CreateCategory(Category_Struct *&category,
 		const wxString &name,
@@ -603,7 +603,7 @@ public:
 		const wxString &comment,
 		uint32 color,
 		uint8 prio);
-	bool UpdateCategory(uint8 cat,
+	bool UpdateCategory(uint32 cat,
 		const wxString &name,
 		const CPath &path,
 		const wxString &comment,

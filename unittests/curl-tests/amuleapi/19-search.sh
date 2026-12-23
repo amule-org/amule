@@ -12,7 +12,7 @@
 #   DELETE /api/v1/search/{id}                             — stop + free
 #   GET  /api/v1/search/{id}/results                       — read accumulated
 #   POST /api/v1/search/results/{hash}/download           — EC_OP_DOWNLOAD_SEARCH_RESULT
-#       body: {category?: uint8} (optional)
+#       body: {category?: uint32} (optional)
 #   GET  /api/v1/search/results/{hash}/comments           — Kad ratings/comments for a result
 #   POST /api/v1/search/results/{hash}/comments           — EC_OP_SHARED_FILE_SEARCH_KAD_NOTES
 #   POST /api/v1/clients/{ecid}/shared_files              — browse a peer ("View Files"), returns a search_id
@@ -519,9 +519,10 @@ _assert_status 400 "POST download (bad hash format) → 400"
 
 _curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" \
 	-H "Content-Type: application/json" \
-	-d '{"category_index":300}' \
+	-d '{"category_index":4294967296}' \
 	"$API/search/results/baadbaadbaadbaadbaadbaadbaadbaad/download"
 _assert_status 400 "POST download (category out of range) → 400"
+_assert_json_eq '.error.code' bad_request 'category out of range .error.code == bad_request'
 
 # Download-under-name selector (issue #431): `ecid` must be a
 # non-negative integer.

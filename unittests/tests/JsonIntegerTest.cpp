@@ -11,13 +11,13 @@
 using namespace muleunit;
 DECLARE_SIMPLE(JsonInteger)
 
-TEST(JsonInteger, CategoryAcceptsEveryByteValue)
+TEST(JsonInteger, CategoryAcceptsTheWholeUint32Range)
 {
-	for (unsigned value = 0; value <= 255; ++value) {
-		std::uint8_t category = 42;
+	for (std::uint32_t value : { 0u, 1u, 255u, 256u, 65535u, 65536u, 4294967294u, 4294967295u }) {
+		std::uint32_t category = 42;
 		const char *error = nullptr;
 		ASSERT_TRUE(webapi::ParseCategoryIndexField(picojson::value(double(value)), category, error));
-		ASSERT_EQUALS(value, unsigned(category));
+		ASSERT_EQUALS(value, category);
 	}
 }
 
@@ -30,33 +30,34 @@ TEST(JsonInteger, CategoryRejectsOtherJsonTypesWithoutChangingOutput)
 		picojson::value(picojson::array{}),
 		picojson::value(picojson::object{}) };
 	for (const auto &input : inputs) {
-		std::uint8_t category = 42;
+		std::uint32_t category = 42;
 		const char *error = nullptr;
 		ASSERT_FALSE(webapi::ParseCategoryIndexField(input, category, error));
-		ASSERT_EQUALS(unsigned(42), unsigned(category));
-		ASSERT_EQUALS(
-			std::string("`category_index` must be an integer in 0..255"), std::string(error));
+		ASSERT_EQUALS(std::uint32_t(42), category);
+		ASSERT_EQUALS(std::string("`category_index` must be an integer in 0..4294967295"),
+			std::string(error));
 	}
 }
 
 TEST(JsonInteger, CategoryRejectsFractionsAndOutOfRangeNumbers)
 {
 	const std::vector<double> inputs{ -1,
-		256,
+		4294967296,
 		-0.5,
 		0.5,
 		2.9,
-		254.5,
 		255.5,
+		4294967294.5,
+		4294967295.5,
 		std::numeric_limits<double>::lowest(),
 		std::numeric_limits<double>::max() };
 	for (double input : inputs) {
-		std::uint8_t category = 42;
+		std::uint32_t category = 42;
 		const char *error = nullptr;
 		ASSERT_FALSE(webapi::ParseCategoryIndexField(picojson::value(input), category, error));
-		ASSERT_EQUALS(unsigned(42), unsigned(category));
-		ASSERT_EQUALS(
-			std::string("`category_index` must be an integer in 0..255"), std::string(error));
+		ASSERT_EQUALS(std::uint32_t(42), category);
+		ASSERT_EQUALS(std::string("`category_index` must be an integer in 0..4294967295"),
+			std::string(error));
 	}
 }
 
@@ -65,26 +66,30 @@ TEST(JsonInteger, ParsedJsonRetainsIntegerAndFractionSemantics)
 	struct ParsedCategory
 	{
 		const char *body;
-		unsigned expected;
+		std::uint32_t expected;
 	};
 	for (const auto &test : { ParsedCategory{ "0", 0 },
 		     ParsedCategory{ "-0", 0 },
 		     ParsedCategory{ "2.0", 2 },
 		     ParsedCategory{ "2e0", 2 },
-		     ParsedCategory{ "255", 255 } }) {
+		     ParsedCategory{ "255", 255 },
+		     ParsedCategory{ "256", 256 },
+		     ParsedCategory{ "4294967295", 4294967295u } }) {
 		picojson::value input;
 		ASSERT_TRUE(picojson::parse(input, std::string(test.body)).empty());
-		std::uint8_t category = 42;
+		std::uint32_t category = 42;
 		const char *error = nullptr;
 		ASSERT_TRUE(webapi::ParseCategoryIndexField(input, category, error));
-		ASSERT_EQUALS(test.expected, unsigned(category));
+		ASSERT_EQUALS(test.expected, category);
 	}
-	picojson::value input;
-	ASSERT_TRUE(picojson::parse(input, std::string("2.9")).empty());
-	std::uint8_t category = 42;
-	const char *error = nullptr;
-	ASSERT_FALSE(webapi::ParseCategoryIndexField(input, category, error));
-	ASSERT_EQUALS(unsigned(42), unsigned(category));
+	for (const char *body : { "2.9", "4294967296" }) {
+		picojson::value input;
+		ASSERT_TRUE(picojson::parse(input, std::string(body)).empty());
+		std::uint32_t category = 42;
+		const char *error = nullptr;
+		ASSERT_FALSE(webapi::ParseCategoryIndexField(input, category, error));
+		ASSERT_EQUALS(std::uint32_t(42), category);
+	}
 }
 
 TEST(JsonInteger, IntegralityCheckStillSupportsLargeSearchSizes)

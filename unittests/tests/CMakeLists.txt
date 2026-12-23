@@ -4021,6 +4021,12 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					--amuled $<TARGET_FILE:amuled> --amuleapi $<TARGET_FILE:amuleapi>
 			)
 			set_tests_properties (ClientBanIntegrationTest PROPERTIES LABELS "integration")
+			add_test (NAME CategoryIndexWidthIntegrationTest
+				COMMAND ${Python3_EXECUTABLE}
+					${CMAKE_CURRENT_SOURCE_DIR}/CategoryIndexWidthIntegrationTest.py
+					--amuled $<TARGET_FILE:amuled> --amuleapi $<TARGET_FILE:amuleapi>
+			)
+			set_tests_properties (CategoryIndexWidthIntegrationTest PROPERTIES LABELS "integration")
 		endif ()
 		if (BUILD_MONOLITHIC AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
 			find_program (AMULE_XVFB_RUN xvfb-run)
@@ -5002,6 +5008,7 @@ foreach (ec_wire_test IN ITEMS
 	CallbackCooldownIntegrationTest
 	CancelCompletedIntegrationTest
 	CategoryFolderSeparatorIntegrationTest
+	CategoryIndexWidthIntegrationTest
 	CategoryTagECTest
 	ChatCaptchaIntegrationTest
 	ChatSpamFilterIntegrationTest
