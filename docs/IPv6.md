@@ -24,7 +24,10 @@ or off, no direct reask goes to a source's IPv4: at a shared address the uploade
 from another user. A source's IPv6 is still reasked while we advertise a global IPv6, which is
 ours alone and which our TCP connections leave from too. A LowID source we know over IPv6 gets no
 reask through its Kad buddy: it could not match one. Uploading, aMule also matches a reask
-from the IPv6 that a peer known by its IPv4 last said hello from. Obfuscation keys an IPv6 peer with
+from the IPv6 that a peer known by its IPv4 last said hello from. It matches one from an IPv6 that a
+peer only advertised too, if the peer itself did so (one from a source record does not count), the
+UDP port is the peer's, and no other waiting peer advertised it. A peer that said hello from the
+address comes first. Obfuscation keys an IPv6 peer with
 eMuleQt's 35-byte layout, which takes the sender's IPv6. A NAT-T datagram to an IPv6 peer leaves
 from our advertised IPv6 or, with none, from the local IPv6 aMule chose, obfuscated when we have the
 peer's hash. Any other obfuscated datagram to an IPv6 peer leaves from our advertised IPv6 or is not
