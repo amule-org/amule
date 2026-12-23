@@ -4426,6 +4426,11 @@ if (TARGET wxWidgets::CORE)
 	add_test (NAME SearchMetadataPanelTest COMMAND SearchMetadataPanelTest)
 	set_tests_properties (SearchMetadataPanelTest PROPERTIES SKIP_RETURN_CODE 77 LABELS "gui")
 
+	add_gui_test (LicensesDialogTest LABELS gui)
+	target_sources (LicensesDialogTest PRIVATE ${CMAKE_SOURCE_DIR}/src/LicensesDialog.cpp)
+	target_link_libraries (LicensesDialogTest PRIVATE licensetext)
+	target_compile_definitions (LicensesDialogTest PRIVATE SOURCE_ROOT="${CMAKE_SOURCE_DIR}")
+
 	add_gui_test (ConnectionStatusLabelTest LABELS gui)
 	add_gui_test (TransferRateLabelTest LABELS gui)
 	add_gui_test (DownloadPercentageDrawingTest LABELS gui)

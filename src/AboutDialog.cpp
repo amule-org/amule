@@ -26,6 +26,8 @@
 
 #include "config.h" // Needed for VERSION, GITDATE
 
+#include "LicensesDialog.h" // Needed for CLicensesDlg
+
 #include <common/Format.h> // Needed for CFormat
 
 #include <wx/artprov.h>
@@ -146,7 +148,13 @@ CAboutDlg::CAboutDlg(wxWindow *parent)
 
 	wxBoxSizer *top = new wxBoxSizer(wxVERTICAL);
 	top->Add(topRow, wxSizerFlags(1).Expand());
-	top->Add(CreateButtonSizer(wxOK), wxSizerFlags().Right().Border(wxALL, 10));
+	auto *licenses = new wxButton(this, wxID_ANY, _("Licenses"));
+	licenses->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { CLicensesDlg(this).ShowModal(); });
+	auto *buttonRow = new wxBoxSizer(wxHORIZONTAL);
+	buttonRow->Add(licenses, wxSizerFlags().CenterVertical());
+	buttonRow->AddStretchSpacer();
+	buttonRow->Add(CreateButtonSizer(wxOK), wxSizerFlags().CenterVertical());
+	top->Add(buttonRow, wxSizerFlags().Expand().Border(wxALL, 10));
 
 	SetSizerAndFit(top);
 	Centre();

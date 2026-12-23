@@ -128,6 +128,7 @@ The API is versioned in the path. **`/api/v1/` is frozen**: anything that could 
 
 **Assets**
 - [`GET /flags/{code}.png`](#get-flagscodepng) — country-flag artwork for a `country_code`
+- [`GET /licenses.txt`](#get-licensestxt) — aMule's license and the third-party notices
 
 ## Base URL and transport
 
@@ -3570,6 +3571,18 @@ The response is never `Content-Encoding: gzip` — a PNG is already entropy-code
 **Errors:** `404 not_found` for anything that is neither two lowercase letters nor `unknown` (uppercase, wrong length, digits, another extension), and for a well-formed code the bundled set has no artwork for — a newer GeoIP database can legitimately return a code absent from the artwork. Render the code as text, or fall back to `unknown.png`, in that case. `400 bad_request` for paths carrying traversal tokens, per [Path validation](#path-validation).
 
 Clients whose country could not be resolved — GeoIP disabled, unsupported by the build, or a private/unmatched address — come back with `country_code: null`. There is no per-country image to request in that case; draw nothing, or `unknown.png` for parity with the desktop list.
+
+#### `GET /licenses.txt`
+
+**Auth:** `NONE` — public text. `HEAD` is accepted too; any other method is `405 method_not_allowed`.
+
+aMule's license and the notices of the third-party components, as one UTF-8 text: `LICENSE.md`, then `docs/THIRDPARTY.md`. The text is compiled into the binary, so this route never reads the filesystem and works independently of `[Server]/StaticRoot`. The About page of the WebUI links to it.
+
+```sh
+curl -s http://$HOST/licenses.txt
+```
+
+**Response:** `200 OK`, `Content-Type: text/plain; charset=utf-8`, `Cache-Control: public, no-cache`. It carries an `ETag` and honours `If-None-Match`, see [ETag and conditional GET](#etag-and-conditional-get).
 
 ---
 

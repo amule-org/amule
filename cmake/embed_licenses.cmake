@@ -1,0 +1,15 @@
+# Writes the files INPUTS, one after the other, as the C array of src/Licenses.h to OUTPUT.
+# Run with cmake -P at build time.
+set (hex "")
+foreach (input IN LISTS INPUTS)
+	file (READ "${input}" part HEX)
+	if (hex)
+		string (APPEND hex "0a0a")
+	endif()
+	string (APPEND hex "${part}")
+endforeach()
+string (LENGTH "${hex}" length)
+math (EXPR length "${length} / 2")
+string (REGEX REPLACE "(................................)" "\\1\n" hex "${hex}")
+string (REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," hex "${hex}")
+file (WRITE "${OUTPUT}" "#include \"Licenses.h\"\n\nconst unsigned char amule_licenses[] = {\n${hex}\n};\nconst unsigned int amule_licenses_len = ${length};\n")

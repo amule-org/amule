@@ -94,6 +94,19 @@ else()
 	message (STATUS "Icon data: Python3 not found — using checked-in fallback ${AMULE_ICON_DATA_C}")
 endif()
 
+# aMule's license and the third-party notices, for the programs that show them.
+set (LICENSE_FILES ${CMAKE_SOURCE_DIR}/LICENSE.md ${CMAKE_SOURCE_DIR}/docs/THIRDPARTY.md)
+add_custom_command (
+	OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/licenses.c
+	COMMAND ${CMAKE_COMMAND} "-DINPUTS=${LICENSE_FILES}" -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/licenses.c
+		-P ${CMAKE_SOURCE_DIR}/cmake/embed_licenses.cmake
+	DEPENDS ${LICENSE_FILES} ${CMAKE_SOURCE_DIR}/cmake/embed_licenses.cmake
+	COMMENT "Embedding the license texts"
+	VERBATIM
+)
+add_library (licensetext STATIC EXCLUDE_FROM_ALL ${CMAKE_CURRENT_BINARY_DIR}/licenses.c)
+target_include_directories (licensetext PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
 add_custom_command (
 	OUTPUT ${EC_INCLUDE_DIR}/ECCodes.h
 	COMMAND ${CMAKE_COMMAND} -DHEADER_FILE="${CMAKE_CURRENT_BINARY_DIR}/libs/ec/cpp/ECCodes.h" -P ${CMAKE_CURRENT_SOURCE_DIR}/libs/ec/abstracts/CMakeLists.txt
@@ -440,6 +453,7 @@ if (BUILD_MONOLITHIC)
 
 	target_link_libraries (amule
 		PRIVATE ec
+		PRIVATE licensetext
 		PRIVATE muleappcommon
 		PRIVATE muleappcore
 		PRIVATE muleappgui
@@ -642,6 +656,7 @@ if (BUILD_REMOTEGUI)
 
 	target_link_libraries (amulegui
 		PRIVATE ec
+		PRIVATE licensetext
 		PRIVATE muleappcommon
 		PRIVATE muleappgui
 		PRIVATE mulecommon

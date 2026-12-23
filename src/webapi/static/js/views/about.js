@@ -12,6 +12,7 @@ const LINKS = [
   { key: "about_website", href: "https://amule-org.github.io", text: "amule-org.github.io" },
   { key: "about_source", href: "https://github.com/amule-org/amule", text: "github.com/amule-org/amule" },
   { key: "about_license", href: "https://www.gnu.org/licenses/old-licenses/gpl-2.0.html", text: "GPL-2.0-or-later" },
+  { key: "about_license_texts", href: "licenses.txt", text: "licenses.txt" },
   // CC BY 4.0 requires the credit wherever the flags it drives are shown.
   { key: "about_country_data", href: "https://db-ip.com", text: "DB-IP.com (CC BY 4.0)" },
 ];
