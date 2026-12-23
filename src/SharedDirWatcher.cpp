@@ -367,11 +367,7 @@ void CSharedDirWatcher::RegisterAllPaths()
 	// recursive-share button, so the inotify watch count tracks shareddir_list.size() rather
 	// than total subtree depth.
 #ifndef __WXMSW__
-	// inotify keys a watch by inode, so a second path reaching the same directory is refused
-	// rather than watched twice. That happens whenever "Follow symbolic links" pulls in a
-	// symlink whose target is already shared. Skip those instead of letting the add fail: the
-	// watch already in place reports their events, under the target's name.
-	std::set<std::pair<dev_t, ino_t>> seen;
+	m_watchedInodes.clear();
 #endif
 	unsigned aliased = 0;
 	for (size_t i = 0; i < shared.size(); ++i) {
@@ -379,14 +375,10 @@ void CSharedDirWatcher::RegisterAllPaths()
 		if (!p.IsOk() || missing.count(p.GetRaw()) != 0 || !p.DirExists()) {
 			continue;
 		}
-#ifndef __WXMSW__
-		struct stat st;
-		if (stat((const char *)p.GetRaw().utf8_str(), &st) == 0 &&
-			!seen.emplace(st.st_dev, st.st_ino).second) {
+		if (!PrepareWatch(p)) {
 			++aliased;
 			continue;
 		}
-#endif
 		wxFileName fn = wxFileName::DirName(p.GetRaw());
 		if (!m_watcher->Add(fn, kWatchMask)) {
 			note_failure(p);
@@ -526,6 +518,49 @@ void CSharedDirWatcher::OnFileSystemEvent(wxFileSystemWatcherEvent &event)
 	ScheduleProcessing();
 }
 
+#ifndef __WXOSX__
+bool CSharedDirWatcher::PrepareWatch(const CPath &dir)
+{
+#ifdef __WXMSW__
+	(void)dir;
+#else
+	const auto inodeOf = [](const CPath &path) {
+		struct stat st;
+		return stat((const char *)path.GetRaw().utf8_str(), &st) == 0
+			       ? std::pair<dev_t, ino_t>(st.st_dev, st.st_ino)
+			       : std::pair<dev_t, ino_t>();
+	};
+	const auto inode = inodeOf(dir);
+	if (inode == std::pair<dev_t, ino_t>()) {
+		return true;
+	}
+	const auto [entry, added] = m_watchedInodes.emplace(inode, dir);
+	if (added || entry->second.IsSameDir(dir)) {
+		return true;
+	}
+	const CPath known = entry->second;
+	const auto knownInode = inodeOf(known);
+	if (knownInode == inode) {
+		return false;
+	}
+
+	entry->second = dir;
+	const auto other = m_watchedInodes.find(knownInode);
+	if (other != m_watchedInodes.end() && other->second.IsSameDir(known)) {
+		// The old path is watched again, as another folder.
+		return true;
+	}
+	// It moved here, and the event for its old path is still to come or in m_pendingEvents.
+	if (IsInSharedSet(known.GetRaw())) {
+		HandleDirRemoved(known.GetRaw());
+		// Another directory can be at the old path by now.
+		RegisterNewSubdirectory(known.GetRaw());
+	}
+#endif
+	return true;
+}
+#endif
+
 void CSharedDirWatcher::RegisterNewSubdirectory(const wxString &path)
 {
 	CPath p(path);
@@ -545,7 +580,8 @@ void CSharedDirWatcher::RegisterNewSubdirectory(const wxString &path)
 	}
 
 	// Skip if already on the list (defensive -- duplicate inotify
-	// events for the same mkdir are possible).
+	// events for the same mkdir are possible). FlushPendingEvents()
+	// handles a folder made again at a listed path.
 	if (SharedDirKeys().Contains(p)) {
 		return;
 	}
@@ -557,7 +593,7 @@ void CSharedDirWatcher::RegisterNewSubdirectory(const wxString &path)
 	// Linux/BSD/Windows: explicitly register the new subdir so events for its own contents are
 	// observed. On macOS the enclosing tree's FSEvents stream already covers descendants, so
 	// there is nothing to add.
-	if (m_watcher) {
+	if (m_watcher && PrepareWatch(p)) {
 		wxFileName fn = wxFileName::DirName(path);
 		if (!m_watcher->Add(fn, kWatchMask)) {
 			AddDebugLogWarningC(logKnownFiles,
@@ -859,7 +895,7 @@ void CSharedDirWatcher::ColdDiscoverSubdirs()
 		// explicitly. macOS's FSEvents stream from the enclosing AddTree() already covers
 		// descendants.
 		wxFileName fn = wxFileName::DirName(sub.GetRaw());
-		if (!m_watcher->Add(fn, kWatchMask)) {
+		if (PrepareWatch(sub) && !m_watcher->Add(fn, kWatchMask)) {
 			AddDebugLogWarningC(logKnownFiles,
 				CFormat("Shared-dir watcher: failed to add cold-discovered %s") %
 					sub.GetRaw());
@@ -973,6 +1009,29 @@ void CSharedDirWatcher::FlushPendingEvents()
 	std::unordered_map<wxString, PendingPathEvents> drained;
 	drained.swap(m_pendingEvents);
 
+	// Folders that left their path go first, so that a moved one can be watched at its new path. If
+	// a folder is there again, it is a new one, and needs a watch and a scan of its own.
+	std::vector<wxString> replaced;
+	for (const auto &entry : drained) {
+		const wxString &path = entry.first;
+		if (!(entry.second.flags & (wxFSW_EVENT_DELETE | wxFSW_EVENT_RENAME)) ||
+			!IsInSharedSet(path)) {
+			continue;
+		}
+		if (wxFileName::DirExists(path)) {
+#ifdef __WXOSX__
+			// FSEvents watches the whole tree, and can report a delete for a folder still there.
+			continue;
+#else
+			replaced.push_back(path);
+#endif
+		}
+		HandleDirRemoved(path);
+	}
+	for (const wxString &path : replaced) {
+		RegisterNewSubdirectory(path);
+	}
+
 	for (const auto &entry : drained) {
 		const wxString &path = entry.first;
 		const PendingPathEvents &ev = entry.second;
@@ -986,13 +1045,6 @@ void CSharedDirWatcher::FlushPendingEvents()
 			// (watch + walk contents); it only re-shares under a recursive ancestor, so an
 			// explicitly picked folder is not resurrected at its new name.
 			if (!ev.renamedTo.IsEmpty() && wxFileName::DirExists(ev.renamedTo)) {
-				// Tear down the old path only if it is gone (inotify shape). Backends that
-				// report the rename against the still-existing parent deliver the old subtree
-				// via a separate DELETE, so never touch a path that still exists (that is the
-				// parent).
-				if (!wxFileName::DirExists(path) && IsInSharedSet(path)) {
-					HandleDirRemoved(path);
-				}
 				RegisterNewSubdirectory(ev.renamedTo);
 				continue;
 			}
@@ -1010,16 +1062,7 @@ void CSharedDirWatcher::FlushPendingEvents()
 		// and is handled as modified below. The same path can carry several flags, because
 		// fs-watcher fires DELETE for the rename's source on some backends.
 		if ((ev.flags & wxFSW_EVENT_DELETE) && !wxFileName::FileExists(path)) {
-			// A vanished shared *dir* is not in the file index, so NotifyPathRemoved would no-op.
-			// Detach its subtree only when it is a shared dir AND genuinely gone from disk -- a
-			// spurious/transient DELETE, or a delete-then-recreate coalesced into this debounce
-			// window, must not unshare a directory that still exists. The shared-set check also
-			// keeps this off the hot path of ordinary file DELETEs (no O(files) scan per file).
-			if (IsInSharedSet(path) && !wxFileName::DirExists(path)) {
-				HandleDirRemoved(path);
-			} else {
-				m_parent->NotifyPathRemoved(path);
-			}
+			m_parent->NotifyPathRemoved(path);
 			continue;
 		}
 

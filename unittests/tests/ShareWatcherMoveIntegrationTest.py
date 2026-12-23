@@ -10,6 +10,7 @@ Incoming path.
 import os
 from pathlib import Path
 import shutil
+import signal
 import sys
 import tempfile
 import time
@@ -120,7 +121,7 @@ def run_into_tree(binary, root):
 
 
 def run_recreated_dir(binary, root):
-    """A shared folder deleted and made again is shared again.
+    """A shared folder deleted and made again is shared again, at once or later.
 
     The delete must take the folder off the shared list, or the new one looks known and gets no
     watch.
@@ -146,6 +147,15 @@ def run_recreated_dir(binary, root):
         (show / 'new.bin').write_bytes(os.urandom(100_000))
         wait_shared(proc, ec, ['new.bin'], 60)
 
+        # The share root, within one watcher window. Nothing watches its parent.
+        shutil.rmtree(show.parent)
+        show.mkdir(parents=True)
+        (incoming / 'barrier2.bin').write_bytes(os.urandom(50_000))
+        wait_shared(proc, ec, ['barrier2.bin'], 60)
+        (show.parent / 'root.bin').write_bytes(os.urandom(100_000))
+        (show / 'sub.bin').write_bytes(os.urandom(100_000))
+        wait_shared(proc, ec, ['root.bin', 'sub.bin'], 60)
+
 
 def run_renamed_tree(binary, root):
     """A file put in a subfolder of a renamed shared folder is shared.
@@ -170,6 +180,71 @@ def run_renamed_tree(binary, root):
         wait_shared(proc, ec, ['barrier.bin'], 60)
         (tv / 'renamed' / 'season' / 'new.bin').write_bytes(os.urandom(100_000))
         wait_shared(proc, ec, ['new.bin'], 60)
+
+
+def run_moved_and_replaced_dirs(binary, root):
+    """Shared folders moved or made again within one watcher window are all watched.
+
+    inotify refuses a second watch on a folder, so a moved one needs its old watch dropped first,
+    even when its new path is seen before the event for the old one. A folder made again at a
+    shared path has no watch. amuled is stopped meanwhile, so it reads all the events at once.
+    """
+    incoming, tv = root / 'Incoming', root / 'tv'
+    incoming.mkdir()
+    # Eight, because the watcher applies the two renames of each in no fixed order.
+    twice = [f'twice{i}' for i in range(8)]
+    names = ['split', 'nested', 'linked', 'swapped', 'again', *twice]
+    for name in names:
+        (tv / name / 'season').mkdir(parents=True)
+        (tv / name / 'season' / f'{name}-old.bin').write_bytes(os.urandom(10_000))
+    (root / 'shareddir-recursive.dat').write_text(f'{tv}\n')
+    port, peer_port = free_ports(2)
+    write_amule_conf(root, port, Port=peer_port, UDPEnable=0, IncomingDir=incoming,
+                     AutoRescanSharedDirs=1)
+    with running_daemon(binary, root, (port, peer_port)) as (proc, ec):
+        before = wait_shared(proc, ec, [f'{n}-old.bin' for n in names], 60)
+
+        os.kill(proc.pid, signal.SIGSTOP)
+        try:
+            assert os.WIFSTOPPED(os.waitpid(proc.pid, os.WUNTRACED)[1]), 'daemon exited'
+            # wx reads 2048 bytes at a time, and each of these events takes 32: the two halves of
+            # the first rename come in separate reads, which wx reports as a delete and a create.
+            for i in range(63):
+                (incoming / f'fill{i:02}').touch()
+            os.replace(tv / 'split', tv / 'split-new')
+            # Found by the scan of a new folder.
+            (tv / 'new').mkdir()
+            os.replace(tv / 'nested', tv / 'new' / 'nested')
+            for name in twice:
+                os.replace(tv / name, tv / f'{name}-tmp')
+                os.replace(tv / f'{name}-tmp', tv / f'{name}-new')
+            # Not moved: a second path to a watched folder.
+            (tv / 'link').symlink_to(tv / 'linked')
+            os.replace(tv / 'swapped', tv / 'swapped-away')
+            (tv / 'swapped' / 'season').mkdir(parents=True)
+            shutil.rmtree(tv / 'again')
+            (tv / 'again' / 'season').mkdir(parents=True)
+            # Another size: aMule takes a file with the same name, size and date for the known one.
+            (tv / 'again' / 'season' / 'again-old.bin').write_bytes(os.urandom(20_000))
+        finally:
+            os.kill(proc.pid, signal.SIGCONT)
+        # Once it is shared, the changes have been applied, so only a watch can report new files.
+        (incoming / 'barrier.bin').write_bytes(os.urandom(50_000))
+        wait_shared(proc, ec, ['barrier.bin'], 60)
+        after = shared(ec)
+        old_again = before.pop('again-old.bin')
+        lost = sorted(n for n in before if after.get(n) != before[n])
+        assert not lost, f'no longer shared after the move: {lost}'
+
+        folders = {'split': tv / 'split-new', 'nested': tv / 'new' / 'nested', 'linked': tv / 'linked',
+                   'swapped': tv / 'swapped', 'away': tv / 'swapped-away', 'again': tv / 'again',
+                   **{name: tv / f'{name}-new' for name in twice}}
+        for name, folder in folders.items():
+            (folder / f'{name}-top.bin').write_bytes(os.urandom(10_000))
+            (folder / 'season' / f'{name}-sub.bin').write_bytes(os.urandom(10_000))
+        files = wait_shared(proc, ec, ['again-old.bin', *(f'{n}-{part}.bin' for n in folders
+                                                          for part in ('top', 'sub'))], 60)
+        assert files['again-old.bin'] != old_again, 'the file made again kept its old hash'
 
 
 def run_missing_root(binary, root):
@@ -201,7 +276,8 @@ def run_missing_root(binary, root):
 
 def main():
     binary = str(Path(sys.argv[1]).resolve())
-    for test in (run, run_into_tree, run_recreated_dir, run_renamed_tree, run_missing_root):
+    for test in (run, run_into_tree, run_recreated_dir, run_renamed_tree,
+                 run_moved_and_replaced_dirs, run_missing_root):
         def attempt(test=test):
             with tempfile.TemporaryDirectory(prefix='amule-share-watcher-') as scratch:
                 # Resolved: macOS FSEvents reports /private/var for /var.

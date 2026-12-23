@@ -21,9 +21,15 @@
 #include <wx/timer.h>
 #include <wx/fswatcher.h>
 
+#ifndef __WXMSW__
+#include <sys/types.h>
+#endif
+
+#include <map>
 #include <memory>
 #include <set>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include <common/Path.h>
@@ -102,6 +108,14 @@ private:
 	// Append a newly-created directory to shareddir_list, if not already there, and start
 	// watching it. Used for the "auto-share new subdirs of watched parents" behaviour.
 	void RegisterNewSubdirectory(const wxString &path);
+
+#ifndef __WXOSX__
+	// Call before each Add(). inotify keys a watch by inode and refuses a second path to a
+	// watched directory. If `dir` moved from another path, this drops the old one. If `dir` is a
+	// symlink to a watched directory, it returns false: that watch reports the events, under the
+	// target's name.
+	bool PrepareWatch(const CPath &dir);
+#endif
 
 	// Tear down a renamed-away or deleted shared dir: detach its subtree, drop it from the
 	// runtime shared set and its watch. Never touches the user's explicit/recursive config.
@@ -208,6 +222,10 @@ private:
 	// Shared with the check thread, which can outlive this object while blocked on a dead mount.
 	struct RootCheck;
 	std::shared_ptr<RootCheck> m_rootCheck;
+#if !defined(__WXMSW__) && !defined(__WXOSX__)
+	// The path each watched directory was added under.
+	std::map<std::pair<dev_t, ino_t>, CPath> m_watchedInodes;
+#endif
 #ifdef __APPLE__
 	wxTimer m_macPumpTimer;
 #endif
