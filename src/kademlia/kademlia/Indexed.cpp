@@ -288,15 +288,13 @@ void CIndexed::ReadKeywordEntry(CFile &file,
 		entry->ReadPublishTrackingDataFromFile(&file, version >= 4, &cancel);
 	}
 	for (uint32_t tagList = file.ReadUInt8(); tagList; tagList--) {
+		const uint64_t tagStart = file.GetPosition();
 		auto tag = std::unique_ptr<CTag>(file.ReadTag(true));
+		const uint32_t tagBytes = static_cast<uint32_t>(file.GetPosition() - tagStart);
 		if (!tag) {
 			continue;
 		}
-		if (!tag->GetName().Cmp(TAG_FILENAME)) {
-			if (entry->GetCommonFileName().IsEmpty()) {
-				entry->SetFileName(tag->GetStr());
-			}
-		} else if (!tag->GetName().Cmp(TAG_FILESIZE)) {
+		if (!tag->GetName().Cmp(TAG_FILESIZE)) {
 			// Older builds wrongly saved BSOB uint64s to key_index.dat, so those have to be
 			// handled here too.
 			if (tag->IsBsob() && (tag->GetBsobSize() == 8)) {
@@ -305,9 +303,7 @@ void CIndexed::ReadKeywordEntry(CFile &file,
 				entry->m_uSize = tag->GetInt();
 			}
 		} else {
-			ReadAddressTag(*entry, *tag);
-			entry->AddTag(tag.get(), 0);
-			tag.release();
+			entry->AddPublishedTag(std::move(tag), tagBytes, 0);
 		}
 	}
 	// An earlier session could save an entry whose publishers had all expired; it cannot be
@@ -726,19 +722,19 @@ bool CIndexed::AddKeyword(
 	wxCHECK(entry->IsKeyEntry(), false);
 	wxCHECK(entry->m_publishTracking == m_publishTracking, false);
 
-	if (m_totalIndexKeyword > KADEMLIAMAXENTRIES) {
-		load = 100;
-		return false;
-	}
-
 	if (entry->m_uSize == 0 || entry->GetCommonFileName().IsEmpty() || entry->GetTagCount() == 0 ||
 		entry->m_tLifeTime < time(NULL)) {
 		return false;
 	}
 
+	const bool full = IsKeywordIndexFull();
 	KeyHashMap::iterator itKeyHash = m_Keyword_map.find(keyID);
 	KeyHash *currKeyHash = NULL;
 	if (itKeyHash == m_Keyword_map.end()) {
+		if (full) {
+			load = 100;
+			return false;
+		}
 		Source *currSource = new Source;
 		currSource->sourceID = sourceID;
 		entry->MergeIPsAndFilenames(NULL); // IpTracking init
@@ -782,6 +778,10 @@ bool CIndexed::AddKeyword(
 						break;
 					}
 				}
+				if (oldEntry == nullptr && full) {
+					load = 100;
+					return false;
+				}
 				entry->MergeIPsAndFilenames(
 					oldEntry); // oldEntry can be NULL, that's ok and we still need to do
 						   // this call in this case
@@ -793,6 +793,9 @@ bool CIndexed::AddKeyword(
 				}
 				delete oldEntry;
 				oldEntry = NULL;
+			} else if (full) {
+				load = 100;
+				return false;
 			} else {
 				m_totalIndexKeyword++;
 				entry->MergeIPsAndFilenames(NULL); // IpTracking init
@@ -800,6 +803,9 @@ bool CIndexed::AddKeyword(
 			load = (uint8_t)((indexTotal * 100) / KADEMLIAMAXINDEX);
 			currSource->entryList.push_front(entry);
 			return true;
+		} else if (full) {
+			load = 100;
+			return false;
 		} else {
 			currSource = new Source;
 			currSource->sourceID = sourceID;

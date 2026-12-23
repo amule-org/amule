@@ -44,7 +44,7 @@ there client on the eMule forum..
 
 #include "SearchManager.h"
 #include "Entry.h"
-#include <protocol/kad/Constants.h> // Needed for KADEMLIAMAXEXTRATAGBYTES
+#include <protocol/kad/Constants.h> // Needed for KADEMLIAMAXENTRIES and KADEMLIAMAXEXTRATAGBYTES
 #include "../utils/BackgroundLoad.h"
 
 class wxArrayString;
@@ -140,6 +140,8 @@ public:
 		const CUInt128 &keyID, const CUInt128 &sourceID, Kademlia::CEntry *entry, uint8_t &load);
 	bool AddLoad(const CUInt128 &keyID, uint32_t time);
 	size_t GetFileKeyCount() const noexcept { return m_Keyword_map.size(); }
+	//! Full means no new keyword entries; refreshes still go through.
+	bool IsKeywordIndexFull() const noexcept { return m_totalIndexKeyword >= KADEMLIAMAXENTRIES; }
 	void SendValidKeywordResult(const CUInt128 &keyID,
 		const SSearchTerm *pSearchTerms,
 		uint32_t ip,

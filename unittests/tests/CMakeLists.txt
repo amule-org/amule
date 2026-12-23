@@ -3781,6 +3781,11 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/KadSourceTagsECTest.py $<TARGET_FILE:amuled>
 		)
+		add_test (NAME KadKeywordLimitsECTest
+			COMMAND ${Python3_EXECUTABLE}
+				${CMAKE_CURRENT_SOURCE_DIR}/KadKeywordLimitsECTest.py $<TARGET_FILE:amuled>
+		)
+		set_tests_properties (KadKeywordLimitsECTest PROPERTIES LABELS "integration")
 		add_test (NAME KadSourceBuddyIdIntegrationTest
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/KadSourceBuddyIdIntegrationTest.py $<TARGET_FILE:amuled>
@@ -5028,6 +5033,7 @@ foreach (ec_wire_test IN ITEMS
 	KadDistributionECTest
 	KadRendezvousRequesterIntegrationTest
 	KadIndexLifecycleECTest
+	KadKeywordLimitsECTest
 	KadLanModeIntegrationTest
 	KadLookupECTest
 	KadNodeProtectionIntegrationTest
