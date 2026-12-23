@@ -1432,7 +1432,7 @@ void CPreferences::BuildItemList(const wxString &appdir)
 	NewCfgItem(IDC_EXTCATINFO, (new Cfg_Bool("/eMule/ShowInfoOnCatTabs", s_showCatTabInfos, true)));
 	NewCfgItem(IDC_FED2KLH,
 		(new Cfg_Bool("/Razor_Preferences/FastED2KLinksHandler", s_FastED2KLinksHandler, true)));
-#if !defined(AMULE_DAEMON) && !defined(__WXMAC__)
+#ifndef AMULE_DAEMON
 	// This is a local GUI option, never exchanged over EC or loaded by amuled.
 	NewCfgItem(IDC_CLIPBOARD_LINKS,
 		(new Cfg_Bool("/GUI/SuggestClipboardLinks", s_suggestClipboardLinks, false)));

@@ -31,10 +31,8 @@
 #include <wx/confbase.h> // Do_not_auto_remove (MacOS 10.3, wx 2.7)
 #include <wx/html/htmlwin.h>
 #include <wx/checkbox.h> // Needed for wxCheckBox (version popup)
-#ifndef __WXMAC__
 #include <wx/clipbrd.h>
 #include <wx/dataobj.h>
-#endif
 #include <wx/combo.h>    // Needed for wxComboCtrl
 #include <wx/mimetype.h> // Do_not_auto_remove (win32)
 #include <wx/statbmp.h>  // Needed for wxStaticBitmap (version popup)
@@ -65,13 +63,11 @@
 #include "SourceListCtrl.h"   // Needed for CSourceListCtrl
 #include "DownloadListCtrl.h" // Needed for CDownloadListCtrl
 #include "DownloadQueue.h"    // Needed for CDownloadQueue
-#ifndef __WXMAC__
 #include "ClipboardLinkUi.h"
 #include "ED2KLink.h"
 #include "MagnetURI.h"
 #include "PartFile.h"
 #include "SharedFileList.h"
-#endif
 #include "KadDlg.h" // Needed for CKadDlg
 #include "Logger.h"
 #include "MuleTextCtrl.h" // Needed for CMuleTextCtrl (fast-links placeholder)
@@ -154,9 +150,7 @@ wxBEGIN_EVENT_TABLE(CamuleDlg, wxFrame)
 	EVT_SHOW(CamuleDlg::OnShow)
 
 	EVT_BUTTON(ID_BUTTON_FAST, CamuleDlg::OnBnClickedFast)
-#ifndef __WXMAC__
 	EVT_ACTIVATE(CamuleDlg::OnActivate)
-#endif
 
 	EVT_TIMER(ID_GUI_TIMER_EVENT, CamuleDlg::OnGUITimer)
 
@@ -1698,7 +1692,6 @@ void CamuleDlg::OnClose(wxCloseEvent &evt)
 	theApp->ShutDown(evt);
 }
 
-#ifndef __WXMAC__
 void CamuleDlg::OnActivate(wxActivateEvent &evt)
 {
 	evt.Skip();
@@ -1776,7 +1769,6 @@ void CamuleDlg::OfferClipboardLinks()
 		readClipboard,
 		classify);
 }
-#endif
 
 void CamuleDlg::OnBnClickedFast(wxCommandEvent &WXUNUSED(evt))
 {
