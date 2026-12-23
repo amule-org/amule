@@ -10,7 +10,7 @@
 #   DELETE /api/v1/categories/{index}     — remove
 #
 # The default (index=0) "All" category cannot be deleted —
-# DELETE /categories/0 returns 400. Custom categories are 1..98.
+# DELETE /categories/0 returns 400. Custom categories are 1..9999.
 
 set -u
 set -o pipefail
@@ -436,10 +436,10 @@ else
 	fi
 fi
 
-# --- 9. The table is full at 99. ----------------------------------
+# --- 9. Past the old limit of 99. ---------------------------------
 #
-# The GUIs have menu IDs for 99 categories, the default one included, and EC refuses to
-# create more.
+# Up to 3.2.0 amuled refused a 100th category. The limit itself, too many categories to
+# create here, is covered by CategoryLimitIntegrationTest.
 _list_categories() {
 	_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/categories?limit=500"
 }
@@ -447,13 +447,13 @@ _list_categories() {
 _list_categories
 FILL_COUNT=$(printf '%s' "$CURL_BODY" | jq '.categories | length')
 FILL_N=0
-while [ "$FILL_COUNT" -lt 99 ]; do
+while [ "$FILL_COUNT" -lt 100 ]; do
 	FILL_N=$((FILL_N + 1))
 	FILL_CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
 		-H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
 		-d "{\"name\":\"18-fill-$FILL_N\"}" "$API/categories")
 	if [ "$FILL_CODE" != 202 ]; then
-		_fail "fill the category table" "POST /categories answered $FILL_CODE before 99 existed"
+		_fail "fill the category table" "POST /categories answered $FILL_CODE before 100 existed"
 		break
 	fi
 	FILL_COUNT=$((FILL_COUNT + 1))
@@ -462,18 +462,20 @@ done
 _curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
 	-d '{"name":"18-fill-over","comment":"18-over","color":"#112233","priority":"high"}' \
 	"$API/categories"
-_assert_status 400 "POST /categories with 99 categories -> 400"
+_assert_status 202 "POST /categories with 100 categories -> 202"
 
 _list_categories
-_assert_json_eq '.categories | length' 99 'no 100th category was created'
-_assert_json_eq '[.categories[] | select(.name == "18-fill-over")] | length' 0 \
-	'the refused category is not listed'
+_assert_json_eq '.categories | length' 101 'a 101st category was created'
+_assert_json_eq '[.categories[] | select(.name == "18-fill-over")] | .[0].index' 100 \
+	'the 101st category has index 100'
+_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/categories/100"
+_assert_json_eq '.comment' '18-over' 'category 100 keeps its comment'
+_assert_json_eq '.color' '#112233' 'category 100 keeps its color'
+_assert_json_eq '.priority' 'high' 'category 100 keeps its priority'
 
 _curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/categories/0"
 _assert_json_eq '.name' Default 'category 0 keeps its name'
 _assert_json_eq '.save_path' "$INCOMING" 'category 0 keeps its save_path'
-# The API reports category 0's name and path itself, so these are the fields that show
-# whether the refused category's settings reached it.
 _assert_json_eq '.comment' '' 'category 0 keeps its comment'
 _assert_json_eq '.color' '#000000' 'category 0 keeps its color'
 
