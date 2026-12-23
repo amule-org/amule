@@ -17,7 +17,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-22 05:53+0000\n"
+"PO-Revision-Date: 2026-12-23 08:38+0000\n"
 "Last-Translator: Kisnov <kisnov@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Catalan <https://hosted.weblate.org/projects/amule/amule-application/ca/>\n"
 "Language: ca\n"
@@ -1397,9 +1397,10 @@ msgid "The remote core sent inconsistent data for \"%s\" (part status %d, expect
 msgstr "El nucli remot ha enviat dades incoherents per a «%s» (estat de parts %d, s'esperava %d). Pot ser que la llista de fitxers mostri informació incorrecta; torneu a connectar per esborrar-la."
 
 #: src/amule-remote-gui.cpp src/BaseClient.cpp src/ClientDetailDialog.cpp
-#: src/ClientNameCellDrawing.cpp src/DataToText.cpp src/DownloadListCtrl.cpp
-#: src/ExternalConn.cpp src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp
-#: src/HTTPDownload.cpp src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
+#: src/ClientNameCellDrawing.cpp src/ClientSoftwareIdentity.cpp
+#: src/DataToText.cpp src/DownloadListCtrl.cpp src/ExternalConn.cpp
+#: src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp src/HTTPDownload.cpp
+#: src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
 #: src/ServerListCtrl.cpp src/Statistics.cpp
 msgid "Unknown"
 msgstr "Desconegut"
@@ -1411,24 +1412,6 @@ msgstr "El dimoni connectat no admet la cerca a totes les xarxes."
 #: src/BaseClient.cpp
 msgid "Searching buddy for lowid connection"
 msgstr "Buscant amic per connexió amb ID Baixa"
-
-#: src/BaseClient.cpp
-#, c-format
-msgid " (Fake eMule version %#x)"
-msgstr " (Versió d'eMule falsa %#x)"
-
-#: src/BaseClient.cpp
-msgid " (Fake eMule)"
-msgstr " (eMule fals)"
-
-#: src/BaseClient.cpp
-msgid "xMule (Fake eMule)"
-msgstr "xMule (eMule fals)"
-
-#: src/BaseClient.cpp
-#, c-format
-msgid "1.x (based on eMule v0.%u)"
-msgstr "1.x (basat en l'eMule v0.%u)"
 
 #: src/BaseClient.cpp
 #, c-format
@@ -1837,6 +1820,24 @@ msgid "Could not ask %u selected client for its shared files."
 msgid_plural "Could not ask %u selected clients for their shared files."
 msgstr[0] "No s'ha pogut demanar els fitxers compartits a %u client seleccionat."
 msgstr[1] "No s'han pogut demanar els fitxers compartits a %u clients seleccionats."
+
+#: src/ClientSoftwareIdentity.cpp
+#, c-format
+msgid " (Fake eMule version %#x)"
+msgstr " (Versió d'eMule falsa %#x)"
+
+#: src/ClientSoftwareIdentity.cpp
+msgid " (Fake eMule)"
+msgstr " (eMule fals)"
+
+#: src/ClientSoftwareIdentity.cpp
+msgid "xMule (Fake eMule)"
+msgstr "xMule (eMule fals)"
+
+#: src/ClientSoftwareIdentity.cpp
+#, c-format
+msgid "1.x (based on eMule v0.%u)"
+msgstr "1.x (basat en l'eMule v0.%u)"
 
 #: src/ClientsListCtrl.cpp src/PrefsUnifiedDlg.cpp src/ServerListCtrl.cpp
 msgid "Files"
@@ -2918,7 +2919,7 @@ msgstr "No s'ha pogut canviar el client a aquest fitxer."
 
 #: src/ExternalConn.cpp
 msgid "Rating must be between 0 and 5."
-msgstr ""
+msgstr "La valoració ha de ser entre 0 i 5."
 
 #: src/ExternalConn.cpp
 msgid "Duplicate remote-control preference groups are not allowed."
@@ -3350,7 +3351,7 @@ msgstr "No es pot obrir «%s»: el fitxer no és en aquest ordinador."
 #: src/FileLaunch.cpp
 #, c-format
 msgid "'%s' appears to contain an executable program rather than media. aMule did not open it. Check the file with your antivirus."
-msgstr ""
+msgstr "Sembla que «%s» conté un programa executable en lloc d'un fitxer multimèdia. L'aMule no l'ha obert. Comproveu el fitxer amb el vostre antivirus."
 
 #: src/FileLaunch.cpp
 msgid "Previewing an unfinished download needs a video player: the partly-downloaded file has no type the system can open on its own. One can be set in Preferences -> General."
@@ -3359,12 +3360,11 @@ msgstr "Per previsualitzar una baixada inacabada cal un reproductor de vídeo: e
 #: src/FileLaunch.cpp
 #, c-format
 msgid "The file '%s' is a program. Opening it may execute code on this computer. Do you want to open it?"
-msgstr ""
+msgstr "El fitxer «%s» és un programa. Obrir-lo pot executar codi en aquest ordinador. Voleu obrir-lo?"
 
 #: src/FileLaunch.cpp
-#, fuzzy
 msgid "Open executable file?"
-msgstr "&Obre el fitxer"
+msgstr "Voleu obrir el fitxer executable?"
 
 #: src/FileLaunch.cpp
 #, c-format
@@ -4937,11 +4937,11 @@ msgstr "Amaga els fitxers coneguts"
 
 #: src/muuli_wdr.cpp
 msgid "Hide files reported as fake"
-msgstr ""
+msgstr "Amaga els fitxers marcats com a falsos"
 
 #: src/muuli_wdr.cpp
 msgid "Uses existing community ratings and Kad votes; this is not malware detection."
-msgstr ""
+msgstr "Fa servir les valoracions existents de la comunitat i els vots de Kad; no és una detecció de programari maliciós."
 
 #: src/muuli_wdr.cpp
 msgid "Reset Filters"
@@ -6406,11 +6406,11 @@ msgstr "Es recomana activar aquesta opció. No rebreu crèdits (punts) si la Ide
 
 #: src/muuli_wdr.cpp
 msgid "Protect Kad from nodes that keep changing their ID"
-msgstr ""
+msgstr "Protegeix Kad dels nodes que canvien d'ID contínuament"
 
 #: src/muuli_wdr.cpp
 msgid "Refuses a Kad node that changes its Kad ID more than once an hour, and bans its address from Kad for 4 hours if it keeps doing so. Fake nodes change IDs to take over parts of the network. Disable only if aMule finds too few Kad contacts."
-msgstr ""
+msgstr "Rebutja els nodes Kad que canvien el seu ID de Kad més d'una vegada per hora i, si continuen fent-ho, baneja la seva adreça de Kad durant 4 hores. Els nodes falsos canvien d'ID per prendre el control de parts de la xarxa. Desactiveu-ho només si l'aMule troba massa pocs contactes Kad."
 
 #: src/muuli_wdr.cpp
 msgid "Protocol Obfuscation"

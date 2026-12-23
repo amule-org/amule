@@ -15,7 +15,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-22 11:59+0000\n"
+"PO-Revision-Date: 2026-12-23 08:38+0000\n"
 "Last-Translator: Andrei Stepanov <adem@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Russian <https://hosted.weblate.org/projects/amule/amule-application/ru/>\n"
 "Language: ru\n"
@@ -1402,9 +1402,10 @@ msgid "The remote core sent inconsistent data for \"%s\" (part status %d, expect
 msgstr "Удалённое ядро отправило противоречивые данные для «%s» (статус части %d, ожидалось %d). Список файлов может отображать неверную информацию; переподключитесь для очистки."
 
 #: src/amule-remote-gui.cpp src/BaseClient.cpp src/ClientDetailDialog.cpp
-#: src/ClientNameCellDrawing.cpp src/DataToText.cpp src/DownloadListCtrl.cpp
-#: src/ExternalConn.cpp src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp
-#: src/HTTPDownload.cpp src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
+#: src/ClientNameCellDrawing.cpp src/ClientSoftwareIdentity.cpp
+#: src/DataToText.cpp src/DownloadListCtrl.cpp src/ExternalConn.cpp
+#: src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp src/HTTPDownload.cpp
+#: src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
 #: src/ServerListCtrl.cpp src/Statistics.cpp
 msgid "Unknown"
 msgstr "Неизвестно"
@@ -1416,24 +1417,6 @@ msgstr "Подключённый демон не поддерживает пои
 #: src/BaseClient.cpp
 msgid "Searching buddy for lowid connection"
 msgstr "Ищем друга для соединения с Низким ИД"
-
-#: src/BaseClient.cpp
-#, c-format
-msgid " (Fake eMule version %#x)"
-msgstr " (Поддельная версия eMule %#x)"
-
-#: src/BaseClient.cpp
-msgid " (Fake eMule)"
-msgstr " (имитация eMule)"
-
-#: src/BaseClient.cpp
-msgid "xMule (Fake eMule)"
-msgstr "xMule (имитация eMule)"
-
-#: src/BaseClient.cpp
-#, c-format
-msgid "1.x (based on eMule v0.%u)"
-msgstr "1.x (на основе eMule v0.%u)"
 
 #: src/BaseClient.cpp
 #, c-format
@@ -1853,6 +1836,24 @@ msgid_plural "Could not ask %u selected clients for their shared files."
 msgstr[0] "Не удалось запросить список общих файлов у %u выбранного клиента."
 msgstr[1] "Не удалось запросить список общих файлов у %u выбранных клиентов."
 msgstr[2] "Не удалось запросить список общих файлов у %u выбранных клиентов."
+
+#: src/ClientSoftwareIdentity.cpp
+#, c-format
+msgid " (Fake eMule version %#x)"
+msgstr " (Поддельная версия eMule %#x)"
+
+#: src/ClientSoftwareIdentity.cpp
+msgid " (Fake eMule)"
+msgstr " (имитация eMule)"
+
+#: src/ClientSoftwareIdentity.cpp
+msgid "xMule (Fake eMule)"
+msgstr "xMule (имитация eMule)"
+
+#: src/ClientSoftwareIdentity.cpp
+#, c-format
+msgid "1.x (based on eMule v0.%u)"
+msgstr "1.x (на основе eMule v0.%u)"
 
 #: src/ClientsListCtrl.cpp src/PrefsUnifiedDlg.cpp src/ServerListCtrl.cpp
 msgid "Files"
@@ -2940,7 +2941,7 @@ msgstr "Не удалось переключить клиента на этот 
 
 #: src/ExternalConn.cpp
 msgid "Rating must be between 0 and 5."
-msgstr ""
+msgstr "Оценка должна быть от 0 до 5."
 
 #: src/ExternalConn.cpp
 msgid "Duplicate remote-control preference groups are not allowed."
@@ -3372,7 +3373,7 @@ msgstr "Невозможно открыть «%s»: файл отсутству�
 #: src/FileLaunch.cpp
 #, c-format
 msgid "'%s' appears to contain an executable program rather than media. aMule did not open it. Check the file with your antivirus."
-msgstr ""
+msgstr "Похоже, «%s» содержит исполняемую программу, а не медиафайл. aMule не стала его открывать. Проверьте файл антивирусом."
 
 #: src/FileLaunch.cpp
 msgid "Previewing an unfinished download needs a video player: the partly-downloaded file has no type the system can open on its own. One can be set in Preferences -> General."
@@ -3381,12 +3382,11 @@ msgstr "Для предпросмотра незавершённой загру�
 #: src/FileLaunch.cpp
 #, c-format
 msgid "The file '%s' is a program. Opening it may execute code on this computer. Do you want to open it?"
-msgstr ""
+msgstr "Файл «%s» — это программа. Его открытие может выполнить код на этом компьютере. Вы хотите открыть его?"
 
 #: src/FileLaunch.cpp
-#, fuzzy
 msgid "Open executable file?"
-msgstr "&Открыть файл"
+msgstr "Открыть исполняемый файл?"
 
 #: src/FileLaunch.cpp
 #, c-format
@@ -4972,11 +4972,11 @@ msgstr "Скрывать известные файлы"
 
 #: src/muuli_wdr.cpp
 msgid "Hide files reported as fake"
-msgstr ""
+msgstr "Скрывать файлы, помеченные как поддельные"
 
 #: src/muuli_wdr.cpp
 msgid "Uses existing community ratings and Kad votes; this is not malware detection."
-msgstr ""
+msgstr "Использует существующие оценки сообщества и голоса Kad; это не обнаружение вредоносных программ."
 
 #: src/muuli_wdr.cpp
 msgid "Reset Filters"
@@ -6453,7 +6453,7 @@ msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Refuses a Kad node that changes its Kad ID more than once an hour, and bans its address from Kad for 4 hours if it keeps doing so. Fake nodes change IDs to take over parts of the network. Disable only if aMule finds too few Kad contacts."
-msgstr ""
+msgstr "Отклоняет узел Kad, который меняет свой идентификатор Kad чаще раза в час, и на 4 часа запрещает его адрес в Kad, если он продолжает это делать. Поддельные узлы меняют идентификаторы, чтобы захватить части сети. Отключайте, только если aMule находит слишком мало контактов Kad."
 
 #: src/muuli_wdr.cpp
 msgid "Protocol Obfuscation"
