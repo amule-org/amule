@@ -222,6 +222,8 @@
   "search_hide_reported_hint": "Hide files rated invalid/corrupt/fake by a server or a retrieved Kad note. Missing ratings do not mean a file is safe.",
   "search_hide_programs": "Hide programs",
   "search_hide_programs_hint": "Hide results classified as programs or with a program suffix in an alternate name. This is not malware detection.",
+  "search_hide_canceled": "Hide canceled files",
+  "search_hide_canceled_hint": "Hide results recorded as canceled or removed on this aMule. A file queued again remains visible. This does not block downloads.",
   "search_guest_readonly": "You are signed in as guest — commands are disabled.",
   "search_max_size": "Max size",
   "search_media_hint": "Media filters: Kad applies them; eD2k servers may ignore them.",

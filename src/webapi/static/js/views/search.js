@@ -239,17 +239,20 @@ function ResultsPane({ tab, categories }) {
 
   // Selection, filters and per-row choices belong to the TAB, not to this
   // component: switching tabs and coming back must restore them.
-  const ui = searches.ui(tab.id) || { selection: new Set(), filter: "", filterHave: "all", completeOnly: false, hideReported: false, hidePrograms: false, cat: 0, rowCat: {}, rowEcid: {} };
+  const ui = searches.ui(tab.id) || { selection: new Set(), filter: "", filterHave: "all", completeOnly: false, hideReported: false, hidePrograms: false, hideCanceled: false, cat: 0, rowCat: {}, rowEcid: {} };
   const setUi = (patch) => searches.setUi(tab.id, patch);
   // Per-row category, falling back to the tab's toolbar default.
   const catFor = (h) => (ui.rowCat[h] != null ? ui.rowCat[h] : Number(ui.cat) || 0);
 
-  const visible = (all, { filter, filterHave, completeOnly, hideReported, hidePrograms }) => {
+  const visible = (all, { filter, filterHave, completeOnly, hideReported, hidePrograms, hideCanceled }) => {
     const m = textMatcher(filter);
     let out = filter
       ? all.filter((r) => m(r.name) || m(r.media?.artist) || m(r.media?.album) || m(r.media?.title))
       : all;
     if (filterHave !== "all") out = out.filter((r) => (filterHave === "have") === !!r.already_downloaded);
+    // A canceled result is not "already downloaded", but the core reports
+    // its local cancellation history separately. Do not hide queued retries.
+    if (hideCanceled) out = out.filter((r) => r.status !== "canceled");
     // Search metadata is advertised by peers or servers, not verified against
     // file contents. A filter that is not offered for this kind must not apply.
     if (canFilterComplete && completeOnly) out = out.filter((r) => Number(r.sources?.complete) > 0);
@@ -261,7 +264,7 @@ function ResultsPane({ tab, categories }) {
   };
   const filtered = visible(rows, ui);
   const activeFilters = Number(canFilterComplete && !!ui.completeOnly) +
-    Number(!browse && !!ui.hideReported) + Number(!!ui.hidePrograms);
+    Number(!browse && !!ui.hideReported) + Number(!!ui.hidePrograms) + Number(!!ui.hideCanceled);
 
   // A hidden row must not stay selected: "Download selected" would queue a
   // file the user cannot see. Prune as the filter changes rather than after.
@@ -487,6 +490,11 @@ function ResultsPane({ tab, categories }) {
               <input type="checkbox" name="hide_programs" checked=${!!ui.hidePrograms}
                      onChange=${(e) => changeFilter({ hidePrograms: e.target.checked })} />
               <span>${t("search_hide_programs")}</span>
+            </label>
+            <label class="col-picker-item" title=${t("search_hide_canceled_hint")}>
+              <input type="checkbox" name="hide_canceled" checked=${!!ui.hideCanceled}
+                     onChange=${(e) => changeFilter({ hideCanceled: e.target.checked })} />
+              <span>${t("search_hide_canceled")}</span>
             </label>
           </div>
         </details>
