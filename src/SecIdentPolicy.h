@@ -25,6 +25,7 @@
 #ifndef SECIDENTPOLICY_H
 #define SECIDENTPOLICY_H
 
+#include "MD4Hash.h"
 #include "NetworkAddress.h"
 
 namespace SecIdent
@@ -115,6 +116,26 @@ private:
 	bool m_received = false;
 };
 
+//! The user hash that a client proved with its own signature, and the address it had then. The credits
+//! keep that for a hash and an address only, so they hold for every client behind that address.
+class ProvenIdentity
+{
+public:
+	void Set(const CMD4Hash &hash, const CNetworkAddress &address)
+	{
+		m_hash = hash;
+		m_address = address;
+	}
+	bool Is(const CMD4Hash &hash, const CNetworkAddress &address) const
+	{
+		return address.IsPresent() && m_address == address && m_hash == hash;
+	}
+
+private:
+	CMD4Hash m_hash;
+	CNetworkAddress m_address = CNetworkAddress::Absent();
+};
+
 //! Whether a peer is the client whose user hash it uses. Anyone can send a hash, so once we have
 //! the client's public key, only its signature proves that.
 enum class HashProof
@@ -124,12 +145,19 @@ enum class HashProof
 	Missing
 };
 
-inline HashProof ProofOfHash(bool keyKnown, bool identified, bool signatureDue)
+inline HashProof ProofOfHash(bool keyKnown, bool proven, bool signatureDue)
 {
-	if (!keyKnown || identified) {
+	if (!keyKnown || proven) {
 		return HashProof::Given;
 	}
 	return signatureDue ? HashProof::Pending : HashProof::Missing;
+}
+
+//! Whether a friend entry moves to another client with the hash of the friend. A client that proved
+//! its identity gives way only to one that did too.
+inline bool FriendMovesTo(bool currentProven, bool otherProven)
+{
+	return otherProven || !currentProven;
 }
 } // namespace SecIdent
 

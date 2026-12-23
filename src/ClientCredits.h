@@ -127,7 +127,6 @@ public:
 	void SetLastSeen();
 	bool SetSecureIdent(const uint8_t *pachIdent,
 		uint8 nIdentLen); // Public key cannot change, use only if there is not public key yet
-	uint32 m_dwCryptRndChallengeFor;
 	uint32 m_dwCryptRndChallengeFrom;
 	EIdentState GetCurrentIdentState(const CNetworkAddress &address) const; // can be != m_identState
 	uint64 GetSecureWaitStartTime(const CNetworkAddress &address);

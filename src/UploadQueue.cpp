@@ -692,9 +692,11 @@ bool CUploadQueue::IsWithinUploadScopeLimit(CUpDownClient *client)
 
 void CUploadQueue::AddClientToQueue(CUpDownClient *client)
 {
+	// The hash of a friend is enough here: a friend asks before its signature can be here, and this
+	// gives only a place in the queue.
 	if (theApp->serverconnect->IsConnected() && theApp->serverconnect->IsLowID() &&
 		!theApp->serverconnect->IsLocalServer(client->GetServerIP(), client->GetServerPort()) &&
-		client->GetDownloadState() == DS_NONE && !client->IsFriend() &&
+		client->GetDownloadState() == DS_NONE && !client->HasFriendHash() &&
 		theStats::GetWaitingUserCount() > 50) {
 		// Well, all that issues finish in the same: don't allow to add to the queue
 		return;

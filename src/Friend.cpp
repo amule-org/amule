@@ -63,10 +63,10 @@ CFriend::CFriend(CClientRef client)
 	// and LinkClient() copies those across only when the client carries a real value. Without
 	// this they start indeterminate and get written to emfriends.met on the next save.
 	Init();
-	LinkClient(client);
+	LinkClient(client, true);
 }
 
-void CFriend::LinkClient(CClientRef client)
+void CFriend::LinkClient(const CClientRef &client, bool takeDetails)
 {
 	wxASSERT(client.IsLinked());
 
@@ -103,8 +103,8 @@ void CFriend::LinkClient(CClientRef client)
 		}
 	}
 
-	// always update (even if client stays the same)
-	if (!client.GetUserName().IsEmpty()) {
+	// Also when the client stays the same.
+	if (takeDetails && !client.GetUserName().IsEmpty()) {
 		m_strName = client.GetUserName();
 	} else if (m_strName.IsEmpty()) {
 		m_strName = "?";
@@ -117,7 +117,7 @@ void CFriend::LinkClient(CClientRef client)
 	if (!client.GetUserHash().IsEmpty()) {
 		m_UserHash = client.GetUserHash();
 	}
-	if (client.GetIP() != 0) {
+	if (takeDetails && client.GetIP() != 0) {
 		m_dwLastUsedIP = client.GetIP();
 		m_nLastUsedPort = client.GetUserPort();
 	}

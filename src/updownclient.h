@@ -835,10 +835,16 @@ public:
 	void ProcessCaptchaReqRes(uint8 nStatus);
 	void ProcessChatMessage(wxString message);
 	// message filtering
-	uint8 GetMessagesReceived() const { return m_cMessagesReceived; }
-	void IncMessagesReceived() { m_cMessagesReceived < 255 ? ++m_cMessagesReceived : 255; }
-	uint8 GetMessagesSent() const { return m_cMessagesSent; }
-	void IncMessagesSent() { m_cMessagesSent < 255 ? ++m_cMessagesSent : 255; }
+	struct SChatCount
+	{
+		uint8 received = 0; // messages from this client that we showed
+		uint8 sent = 0;     // our messages to it
+	};
+	//! The messages that the filters count. This object outlives a connection, and another client with
+	//! the hash of a friend can take it over. So without the proof only this connection counts.
+	const SChatCount &GetChatCount() const { return IsUnprovenFriend() ? m_connectionChat : m_chat; }
+	//! Whether we are in a chat with this client, by the same rule.
+	bool IsChatting() const;
 	bool IsSpammer() const { return m_fIsSpammer; }
 	void SetSpammer(bool bVal);
 	bool IsMessageFiltered(const wxString &message);
@@ -931,6 +937,10 @@ public:
 
 	/// Sets the client's current socket, which may be NULL. Does NOT delete the old one.
 	void SetSocket(CClientTCPSocket *socket);
+	//! Drops the proof of an earlier connection. To call before the first packet of a new one is
+	//! processed: another client with the same hash can be at its other end. Until then the proof stays,
+	//! so a dial that fails does not cost a friend its slot.
+	void ForgetOldIdentityProof();
 
 	/// Replaces a disconnected current socket, deleting it before installing the replacement.
 	/// Returns false when the current socket is still connected.
@@ -1206,11 +1216,25 @@ public:
 	void SetFriend(CFriend *newfriend) { m_Friend = newfriend; }
 
 	bool IsIdentified() const;
+	//! Whether this client proved its identity itself, the last time it was connected. IsIdentified() is
+	//! also true for another client with the same hash and address.
+	bool HasProvenIdentity() const { return m_provenIdentity.Is(GetUserHash(), GetUserAddress()); }
 	SecIdent::HashProof GetHashProof() const;
+	//! Whether this client has the user hash of a friend, which anyone can send.
+	bool HasFriendHash() const;
+	//! Whether this client is a friend, as far as we can tell. A friend can have two connections, but
+	//! IsFriend() is true for one only.
+	bool IsProvenFriend() const;
+	//! Whether this client has the hash of a friend and did not prove, so far, that it is the friend.
+	bool IsUnprovenFriend() const;
+	//! Whether only a signature on its way tells if this client is a friend.
+	bool IsFriendOnceProven() const;
 	//! Whether this client may see our shares.
 	bool MaySeeShares() const;
 	//! Whether only a signature on its way tells if it may.
 	bool MaySeeSharesOnceProven() const;
+	//! Whether only a signature on its way tells how to filter its messages.
+	bool MessagesAwaitProof() const;
 
 	bool IsBadGuy() const;
 
@@ -1392,6 +1416,9 @@ private:
 	void SendHelloTypePacket(CMemFile *data);
 	void SendFirewallCheckUDPRequest();
 	void ClearHelloProperties(); // eMule 0.42
+	//! Links the friend entry with our user hash to this client, unless another client proved to be that
+	//! friend and this one did not.
+	void UpdateFriendLink();
 	void UpdateClientMeta(bool countSession);
 
 	CNetworkAddress m_userAddress;
@@ -1451,6 +1478,9 @@ private:
 	uint8 m_byInfopacketsReceived; // have we received the edonkeyprot and emuleprot packet already (see
 				       // InfoPacketsReceived() )
 	SecIdent::SignatureAddressGuard m_signatureGuard;
+	uint32 m_secIdentChallenge = 0; // what we asked this client to sign, 0 for nothing
+	SecIdent::ProvenIdentity m_provenIdentity;
+	bool m_identityProofIsOld = false; // from a connection before the current one
 	uint8 m_bySupportSecIdent;
 
 	uint32 m_byCompatibleClient;
@@ -1550,12 +1580,12 @@ private:
 	// chat
 	wxString m_strComment;
 	uint8 m_byChatstate;
-	uint8 m_nChatCaptchaState;
+	uint8 m_nChatCaptchaState = CA_NONE;
 	uint32 m_chatCaptchaId = 0;
 	uint8 m_cCaptchasSent;
 	int8 m_iRating;
-	uint8 m_cMessagesReceived; // count of chatmessages he sent to me
-	uint8 m_cMessagesSent;     // count of chatmessages I sent to him
+	SChatCount m_chat;
+	SChatCount m_connectionChat; // on the current connection only
 	wxString m_strCaptchaChallenge;
 	wxString m_strCaptchaPendingMsg;
 

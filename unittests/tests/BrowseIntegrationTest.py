@@ -156,10 +156,12 @@ def text(value):
     return struct.pack('<H', len(value)) + value
 
 
-def write_credits(root, user_hash, public_key):
-    """clients.met with one client whose key the daemon knows, as after a restart."""
-    credit = user_hash + struct.pack('<IIIIIHB', 1 << 20, 1 << 20, int(time.time()), 0, 0, 0, len(public_key))
-    (root / 'clients.met').write_bytes(b'\x12' + struct.pack('<I', 1) + credit + public_key.ljust(80, b'\0'))
+def write_credits(root, *clients):
+    """clients.met with the clients the daemon knows, as after a restart: the hash, the public key and the bytes
+    transferred each way of each."""
+    (root / 'clients.met').write_bytes(b'\x12' + struct.pack('<I', len(clients)) + b''.join(
+        user_hash + struct.pack('<IIIIIHB', transferred, transferred, int(time.time()), 0, 0, 0, len(public_key))
+        + public_key.ljust(80, b'\0') for user_hash, public_key, transferred in clients))
 
 
 def friends(proc, ec, port, friend_hash, key, new_hash, new_key):
@@ -296,7 +298,7 @@ def run(binary, case):
                          SeeShare=FRIENDS if case == 'friends' else EVERYBODY)
         if case == 'friends':
             friend_hash, key, new_hash, new_key = os.urandom(16), Key(), os.urandom(16), Key()
-            write_credits(root, friend_hash, key.public)
+            write_credits(root, (friend_hash, key.public, 1 << 20))
             with running_daemon(binary, root, ports) as (proc, ec):
                 friends(proc, ec, peer_port, friend_hash, key, new_hash, new_key)
             # The new friend transferred nothing, but its key stays.

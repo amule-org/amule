@@ -441,6 +441,7 @@ uint8 CClientCreditsList::CreateSignature(CClientCredits *pTarget,
 }
 
 bool CClientCreditsList::VerifyIdent(CClientCredits *pTarget,
+	uint32 challenge,
 	const uint8_t *pachSignature,
 	uint8 nInputSize,
 	const CNetworkAddress &address,
@@ -465,7 +466,6 @@ bool CClientCreditsList::VerifyIdent(CClientCredits *pTarget,
 		// 4 additional bytes random data send from this client +5 bytes v2
 		uint8_t abyBuffer[MAXPUBKEYSIZE + 9];
 		memcpy(abyBuffer, m_abyMyPublicKey, m_nMyPublicKeyLen);
-		uint32 challenge = pTarget->m_dwCryptRndChallengeFor;
 		wxASSERT(challenge != 0);
 		PokeUInt32(abyBuffer + m_nMyPublicKeyLen, challenge);
 
@@ -554,7 +554,6 @@ bool CClientCreditsList::Debug_CheckCrypting()
 	// next fake client uses the random created public key
 	CreditStruct *newcstruct2 = new CreditStruct();
 	CClientCredits newcredits2(newcstruct2);
-	newcredits2.m_dwCryptRndChallengeFor = challenge;
 
 	// Uncommenting any of abyPublicKey[5] = 34, m_abyMyPublicKey[5] = 22 or
 	// pachSignature[5] = 232 makes the check below fail, as it should.
@@ -562,7 +561,8 @@ bool CClientCreditsList::Debug_CheckCrypting()
 	newcredits2.SetSecureIdent(abyPublicKey, PublicKeyLen);
 
 	// now verify this signature - if it's true everything is fine
-	return VerifyIdent(&newcredits2, pachSignature, sigsize, CNetworkAddress::FromIPv4NetworkOrder(0), 0);
+	return VerifyIdent(
+		&newcredits2, challenge, pachSignature, sigsize, CNetworkAddress::FromIPv4NetworkOrder(0), 0);
 }
 #endif
 // File_checked_for_headers

@@ -503,7 +503,7 @@ bool CClientList::AttachToAlreadyKnown(
 				if (found_client->IsConnected() &&
 					(found_client->GetUserAddress() != tocheck->GetUserAddress() ||
 						found_client->GetUserPort() != tocheck->GetUserPort())) {
-					// if found_client is connected and has the IS_IDENTIFIED, it's safe
+					// if found_client is connected and proved its identity, it's safe
 					// to say that the other one is a bad guy -- unless it arrived from
 					// another address of the same host, which a ban by address would
 					// lock out for good. That connection is still refused below; only
@@ -515,7 +515,7 @@ bool CClientList::AttachToAlreadyKnown(
 							: CNetworkAddress::Absent();
 					// A dual-stack peer reaches us over either family, and its IPv4 and
 					// IPv6 cannot be matched to one host: refused below, but no ban.
-					if (found_client->IsIdentified() &&
+					if (found_client->HasProvenIdentity() &&
 						!PeerAddressing::IsSameHostAddress(
 							found_client->GetUserAddress(),
 							tocheck->GetUserAddress(),
@@ -1216,20 +1216,24 @@ void CClientList::RecallRequestScore(const CMD4Hash &userHash, unsigned &score, 
 	m_requestScores.Recall(userHash, ::GetTickCount64(), score, lastPacedRequest);
 }
 
+static bool IsChatClient(const CUpDownClient &client, const CChatPeer &peer)
+{
+	return !peer.IsEmpty() && client.GetChatPeer() == peer &&
+	       (!client.HasValidHash() || client.GetUserHash() == peer.Hash());
+}
+
 CUpDownClient *CClientList::FindChatClient(const CChatPeer &peer) const
 {
-	if (peer.IsEmpty()) {
-		return nullptr;
-	}
+	// Several clients can have the hash of the peer. A connected one comes first, and of those one that
+	// proved its identity.
 	CUpDownClient *found = nullptr;
+	int foundRank = -1;
 	for (const auto &entry : m_clientList) {
 		CUpDownClient *client = entry.second.GetClient();
-		if (client->GetChatPeer() == peer &&
-			(!client->HasValidHash() || client->GetUserHash() == peer.Hash())) {
-			if (client->IsConnected()) {
-				return client;
-			}
+		const int rank = (client->IsConnected() ? 2 : 0) + (client->HasProvenIdentity() ? 1 : 0);
+		if (rank > foundRank && IsChatClient(*client, peer)) {
 			found = client;
+			foundRank = rank;
 		}
 	}
 	return found;
@@ -1346,9 +1350,11 @@ void CClientList::CloseChatSession(const CChatPeer &peer)
 
 void CClientList::SetChatState(const CChatPeer &peer, uint8 state)
 {
-	CUpDownClient *client = FindChatClient(peer);
-	if (client) {
-		client->SetChatState(state);
+	for (const auto &entry : m_clientList) {
+		CUpDownClient *client = entry.second.GetClient();
+		if (IsChatClient(*client, peer)) {
+			client->SetChatState(state);
+		}
 	}
 }
 

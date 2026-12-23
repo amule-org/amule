@@ -180,4 +180,30 @@ TEST(SecIdent, AHashIsProvenBySignatureOnceItsKeyIsKnown)
 	ASSERT_TRUE(ProofOfHash(true, false, true) == HashProof::Pending);
 	ASSERT_TRUE(ProofOfHash(true, false, false) == HashProof::Missing);
 }
+
+TEST(SecIdent, AnIdentityIsProvenForOneHashAtOneAddress)
+{
+	const CMD4Hash hash(reinterpret_cast<const unsigned char *>("0123456789abcdef"));
+	const CMD4Hash otherHash(reinterpret_cast<const unsigned char *>("fedcba9876543210"));
+	const CNetworkAddress address = CNetworkAddress::FromIPv4NetworkOrder(0x017100cb);
+	SecIdent::ProvenIdentity proven;
+	ASSERT_FALSE(proven.Is(hash, address));
+	ASSERT_FALSE(proven.Is(CMD4Hash(), CNetworkAddress::Absent()));
+	proven.Set(hash, address);
+	ASSERT_TRUE(proven.Is(hash, address));
+	ASSERT_FALSE(proven.Is(otherHash, address));
+	ASSERT_FALSE(proven.Is(hash, CNetworkAddress::FromIPv4NetworkOrder(0x027100cb)));
+	ASSERT_FALSE(proven.Is(hash, CNetworkAddress::Absent()));
+	proven = SecIdent::ProvenIdentity();
+	ASSERT_FALSE(proven.Is(hash, address));
+}
+
+TEST(SecIdent, AFriendWithProofGivesWayOnlyToProof)
+{
+	ASSERT_FALSE(SecIdent::FriendMovesTo(true, false));
+	ASSERT_TRUE(SecIdent::FriendMovesTo(true, true));
+	// A friend can have no key, or no secure identification.
+	ASSERT_TRUE(SecIdent::FriendMovesTo(false, false));
+	ASSERT_TRUE(SecIdent::FriendMovesTo(false, true));
+}
 // File_checked_for_headers

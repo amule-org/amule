@@ -254,8 +254,8 @@ CFriendList::BrowseResult CFriendList::RequestSharedFileList(CFriend *cur_friend
 					    cur_friend->GetName());
 				return BrowseResult::Unreachable;
 			}
-			cur_friend->LinkClient(ref);
 			client = ref.GetClient();
+			cur_friend->LinkClient(ref, client->GetHashProof() == SecIdent::HashProof::Given);
 		}
 		// A browse already running for this peer will decline the request below, so say so
 		// rather than reporting a browse that never starts. Reusing an existing client
@@ -312,7 +312,8 @@ void CFriendList::StartChatSession(CFriend *Friend)
 				// whether the chat tab could be opened afterwards.
 				return;
 			}
-			Friend->LinkClient(ref);
+			Friend->LinkClient(
+				ref, ref.GetClient()->GetHashProof() == SecIdent::HashProof::Given);
 		}
 	} else {
 		AddLogErrorC(_("CRITICAL - no client on StartChatSession"));

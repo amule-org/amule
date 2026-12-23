@@ -139,7 +139,8 @@ bool CChatWnd::StartSession(CFriend *friend_client, bool setfocus)
 		if (!client.IsLinked()) {
 			return false;
 		}
-		friend_client->LinkClient(client);
+		friend_client->LinkClient(
+			client, client.GetClient()->GetHashProof() == SecIdent::HashProof::Given);
 		target = client.GetClient()->GetChatPeer();
 	}
 #endif
