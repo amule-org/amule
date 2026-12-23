@@ -3887,6 +3887,15 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			set_tests_properties (${test_name}
 				PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
 		endforeach ()
+		foreach (proxy IN ITEMS socks5 socks4 socks4a http)
+			add_test (NAME ProxyServerConnectIntegrationTest-${proxy}
+				COMMAND ${Python3_EXECUTABLE}
+					${CMAKE_CURRENT_SOURCE_DIR}/ProxyServerConnectIntegrationTest.py
+					$<TARGET_FILE:amuled> ${proxy}
+			)
+			set_tests_properties (ProxyServerConnectIntegrationTest-${proxy}
+				PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
+		endforeach ()
 		add_test (NAME KadLookupECTest
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/KadLookupECTest.py $<TARGET_FILE:amuled>
