@@ -48,8 +48,10 @@ public:
 		uint32 ChallengeIP,
 		uint8 byChaIPKind,
 		void *sigkey = NULL);
-	//! @a ownIPAsSeen: the IPv4 this peer sees us at, when not our public IP; else 0.
+	//! @a challenge: what the peer had to sign. @a ownIPAsSeen: the IPv4 this peer sees us at, when not
+	//! our public IP; else 0.
 	bool VerifyIdent(CClientCredits *pTarget,
+		uint32 challenge,
 		const uint8_t *pachSignature,
 		uint8 nInputSize,
 		const CNetworkAddress &address,

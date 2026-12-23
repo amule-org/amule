@@ -463,22 +463,17 @@ void EndRendezvousDialsAnsweredElsewhere(const CUpDownClient &answered)
 } // namespace
 #endif
 
-bool CClientTCPSocket::HoldUntilProven(const uint8_t *packet, uint32 size, uint8 opcode)
+bool CClientTCPSocket::HoldUntilSigned(const uint8_t *packet, uint32 size, uint8 opcode)
 {
-	if (!m_client->MaySeeSharesOnceProven()) {
-		return false;
-	}
-	// A friend asks as soon as it is connected, before its signature can be here. It can even ask
-	// for every folder by then.
+	// A friend asks as soon as it is connected, before its signature can be here. Within this limit it
+	// can even ask for every folder by then.
 	static constexpr size_t MAX_HELD_BYTES = 1024 * 1024;
-	size_t held = size + sizeof(SHeldRequest);
-	for (const SHeldRequest &request : m_heldBrowseRequests) {
-		held += request.payload.size() + sizeof(SHeldRequest);
-	}
-	if (held > MAX_HELD_BYTES) {
+	const size_t bytes = size + sizeof(SHeldPacket);
+	if (m_heldBytes + bytes > MAX_HELD_BYTES) {
 		return false;
 	}
-	m_heldBrowseRequests.push_back({ opcode, { packet, packet + size } });
+	m_heldBytes += bytes;
+	m_heldPackets.push_back({ opcode, { packet, packet + size } });
 	return true;
 }
 
@@ -1120,6 +1115,10 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 			throw wxString("invalid message packet");
 		}
 
+		if (m_client->MessagesAwaitProof() && HoldUntilSigned(buffer, size, opcode)) {
+			break;
+		}
+
 		static const uint16 MAX_CLIENT_MSG_LEN = 450;
 
 		if (length > MAX_CLIENT_MSG_LEN) {
@@ -1148,7 +1147,7 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 			break;
 		}
 
-		if (HoldUntilProven(buffer, size, opcode)) {
+		if (m_client->MaySeeSharesOnceProven() && HoldUntilSigned(buffer, size, opcode)) {
 			break;
 		}
 		if (m_client->MaySeeShares()) {
@@ -1200,7 +1199,7 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 		if (m_client->IsBanned()) {
 			break;
 		}
-		if (HoldUntilProven(buffer, size, opcode)) {
+		if (m_client->MaySeeSharesOnceProven() && HoldUntilSigned(buffer, size, opcode)) {
 			break;
 		}
 		if (m_client->MaySeeShares()) {
@@ -1235,7 +1234,7 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 		CMemFile data(buffer, size);
 
 		wxString strReqDir = data.ReadString((m_client->GetUnicodeSupport() != utf8strNone));
-		if (HoldUntilProven(buffer, size, opcode)) {
+		if (m_client->MaySeeSharesOnceProven() && HoldUntilSigned(buffer, size, opcode)) {
 			break;
 		}
 		if (m_client->MaySeeShares()) {
@@ -1677,13 +1676,17 @@ bool CClientTCPSocket::ProcessExtPacket(const uint8_t *buffer, uint32 size, uint
 		}
 
 		m_client->ProcessSignaturePacket(buffer, size);
-		std::vector<SHeldRequest> held;
-		held.swap(m_heldBrowseRequests);
-		for (const SHeldRequest &request : held) {
+		if (m_client->GetHashProof() == SecIdent::HashProof::Pending) {
+			break; // Not a valid packet, so the signature is still due.
+		}
+		std::vector<SHeldPacket> held;
+		held.swap(m_heldPackets);
+		m_heldBytes = 0;
+		for (const SHeldPacket &waiting : held) {
 			if (!m_client) {
 				break;
 			}
-			ProcessPacket(request.payload.data(), request.payload.size(), request.opcode);
+			ProcessPacket(waiting.payload.data(), waiting.payload.size(), waiting.opcode);
 		}
 		break;
 	}
@@ -2394,6 +2397,10 @@ bool CClientTCPSocket::PacketReceived(CPacket *packet)
 		CFormat("Packet with protocol %x, opcode %x, size %u received from %s") %
 			packet->GetProtocol() % packet->GetOpCode() % packet->GetPacketSize() %
 			(m_client ? m_client->GetFullIP() : "Unknown Client"));
+
+	if (m_client) {
+		m_client->ForgetOldIdentityProof();
+	}
 
 	wxString exception;
 

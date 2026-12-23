@@ -156,12 +156,13 @@ protected:
 private:
 	CUpDownClient *m_client;
 	uint32 m_pinnedStreamPeerIP = 0;
-	struct SHeldRequest
+	struct SHeldPacket
 	{
 		uint8 opcode;
 		std::vector<uint8_t> payload;
 	};
-	std::vector<SHeldRequest> m_heldBrowseRequests;
+	std::vector<SHeldPacket> m_heldPackets;
+	size_t m_heldBytes = 0;
 	bool m_connectionCountPending = false;
 	EConnectionOpener m_opener = EConnectionOpener::Accepted;
 	bool m_viaProxy = false;
@@ -184,9 +185,8 @@ private:
 	void AnswerSourceRequest(
 		CKnownFile *file, uint8 requestedVersion, uint16 requestedOptions, bool setUploadFile);
 	bool ProcessED2Kv2Packet(const uint8_t *packet, uint32 size, uint8 opcode);
-	//! Keeps a browse request of a friend until its signature is here. False if the request can be
-	//! answered or refused now.
-	bool HoldUntilProven(const uint8_t *packet, uint32 size, uint8 opcode);
+	//! Keeps a packet until the signature of the client is here. False if there is no room for it.
+	bool HoldUntilSigned(const uint8_t *packet, uint32 size, uint8 opcode);
 	void ResetTimeOutTimer();
 	void SetClient(CUpDownClient *client);
 	void TrackUploadSendQueue(uint64 timerStart, uint64 now);

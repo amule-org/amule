@@ -223,7 +223,6 @@ void CClientCredits::InitalizeIdent()
 		memcpy(m_abyPublicKey, m_pCredits->abySecureIdent, m_nPublicKeyLen);
 		m_identState = IS_IDNEEDED;
 	}
-	m_dwCryptRndChallengeFor = 0;
 	m_dwCryptRndChallengeFrom = 0;
 	m_identAddress = CNetworkAddress::Absent();
 }

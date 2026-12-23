@@ -536,6 +536,7 @@ bool CUpDownClient::ProcessHelloAnswer(const uint8_t *pachPacket, uint32 nSize)
 
 bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 {
+	ForgetOldIdentityProof();
 	m_strModVersion.Clear();
 	uint32 dwEmuleTags = 0;
 
@@ -938,24 +939,7 @@ bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 		Ban();
 	}
 
-	// A friend record can already be linked to this client from before the handshake, matched
-	// on address alone, and an address gets recycled. Now that the peer has said who it is, a
-	// record that turns out to be about somebody else has to let go: clearing only this
-	// client's side would leave that record pointing here and showing its friend as connected.
-	// Unlink first, because UnLinkClient() clears m_Friend as it goes.
-	CFriend *previous = m_Friend;
-	CFriend *found = theApp->friendlist->FindFriend(m_UserHash, GetIP(), m_nUserPort);
-	if (previous != nullptr && previous != found) {
-		previous->UnLinkClient();
-	}
-	m_Friend = found;
-	if (m_Friend != nullptr) {
-		m_Friend->LinkClient(
-			CCLIENTREF(this, "CUpDownClient::ProcessHelloTypePacket m_Friend->LinkClient"));
-	} else {
-		// avoid that an unwanted client instance keeps a friend slot
-		SetFriendSlot(false);
-	}
+	UpdateFriendLink();
 
 	ReGetClientSoft();
 
@@ -990,6 +974,35 @@ bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 	}
 
 	return bIsMule;
+}
+
+void CUpDownClient::UpdateFriendLink()
+{
+	// A friend record can already be linked to this client from before the handshake, matched
+	// on address alone, and an address gets recycled. Now that the peer has said who it is, a
+	// record that turns out to be about somebody else has to let go: clearing only this
+	// client's side would leave that record pointing here and showing its friend as connected.
+	// Unlink first, because UnLinkClient() clears m_Friend as it goes.
+	CFriend *previous = m_Friend;
+	CFriend *found = theApp->friendlist->FindFriend(m_UserHash, GetIP(), m_nUserPort);
+	if (found != nullptr) {
+		const CUpDownClient *current = found->GetLinkedClient().GetClient();
+		if (current != nullptr && current != this &&
+			!SecIdent::FriendMovesTo(current->HasProvenIdentity(), HasProvenIdentity())) {
+			found = nullptr;
+		}
+	}
+	if (previous != nullptr && previous != found) {
+		previous->UnLinkClient();
+	}
+	m_Friend = found;
+	if (m_Friend != nullptr) {
+		m_Friend->LinkClient(
+			CCLIENTREF(this, "CUpDownClient::UpdateFriendLink m_Friend->LinkClient"));
+	} else {
+		// avoid that an unwanted client instance keeps a friend slot
+		SetFriendSlot(false);
+	}
 }
 
 void CUpDownClient::UpdateClientMeta(bool countSession)
@@ -1644,12 +1657,6 @@ bool CUpDownClient::Disconnected(const wxString &strReason, bool bFromSocket)
 			theApp->clientlist->AddDeadSource(this);
 			theApp->downloadqueue->RemoveSource(this);
 		}
-	}
-
-	// One signature for each connection. Else a client that failed once, or that identified at
-	// another address since, could not prove its identity again.
-	if (!IsIdentified()) {
-		m_signatureGuard = SecIdent::SignatureAddressGuard();
 	}
 
 	// we had still an AICH request pending, handle it
@@ -4021,6 +4028,20 @@ void CUpDownClient::SetSocket(CClientTCPSocket *socket)
 	}
 #endif
 	m_socket = socket;
+	if (m_socket != nullptr) {
+		m_identityProofIsOld = true;
+	}
+}
+
+void CUpDownClient::ForgetOldIdentityProof()
+{
+	if (!m_identityProofIsOld) {
+		return;
+	}
+	m_identityProofIsOld = false;
+	m_signatureGuard = SecIdent::SignatureAddressGuard();
+	m_secIdentChallenge = 0;
+	m_provenIdentity = SecIdent::ProvenIdentity();
 }
 
 void CUpDownClient::ReGetClientSoft()
@@ -4420,7 +4441,7 @@ void CUpDownClient::ProcessSignaturePacket(const uint8_t *pachPacket, uint32 nSi
 		return;
 	}
 	// and one more check: did we ask for a signature and sent a challenge packet?
-	if (credits->m_dwCryptRndChallengeFor == 0) {
+	if (m_secIdentChallenge == 0) {
 		AddDebugLogLineN(logClient,
 			"received signature for client with invalid challenge value - User " + GetUserName());
 		return;
@@ -4434,9 +4455,17 @@ void CUpDownClient::ProcessSignaturePacket(const uint8_t *pachPacket, uint32 nSi
 	}
 #endif
 	// cppcheck-suppress duplicateBranch
-	if (theApp->clientcredits->VerifyIdent(
-		    credits, pachPacket + 1, pachPacket[0], GetUserAddress(), byChaIPKind, ownIPAsSeen)) {
-		// result is saved in function above
+	if (theApp->clientcredits->VerifyIdent(credits,
+		    m_secIdentChallenge,
+		    pachPacket + 1,
+		    pachPacket[0],
+		    GetUserAddress(),
+		    byChaIPKind,
+		    ownIPAsSeen)) {
+		m_provenIdentity.Set(GetUserHash(), GetUserAddress());
+		if (!IsFriend()) {
+			UpdateFriendLink();
+		}
 		AddDebugLogLineN(logClient,
 			CFormat("'%s' has passed the secure identification, V2 State: %i") % GetUserName() %
 				byChaIPKind);
@@ -4471,7 +4500,7 @@ void CUpDownClient::SendSecIdentStatePacket()
 	if (dwRandom == 0) {
 		dwRandom = 1;
 	}
-	credits->m_dwCryptRndChallengeFor = dwRandom;
+	m_secIdentChallenge = dwRandom;
 
 	CMemFile data;
 	data.WriteUInt8(nValue);
@@ -5471,10 +5500,25 @@ SecIdent::HashProof CUpDownClient::GetHashProof() const
 	}
 	const bool keyKnown = theApp->CryptoAvailable() && GetCurrentIdentState() != IS_NOTAVAILABLE;
 	const bool signatureDue =
-		credits->m_dwCryptRndChallengeFor != 0 &&
+		m_secIdentChallenge != 0 &&
 		SecIdent::SignatureVersion(m_bySupportSecIdent, HasPeerIPv4()) != SecIdent::Unavailable &&
 		!m_signatureGuard.IsRepeat(GetUserAddress());
-	return SecIdent::ProofOfHash(keyKnown, IsIdentified(), signatureDue);
+	return SecIdent::ProofOfHash(keyKnown, HasProvenIdentity(), signatureDue);
+}
+
+bool CUpDownClient::HasFriendHash() const
+{
+	return theApp->friendlist->LookupFriend(GetUserHash(), GetIP(), GetUserPort()) != nullptr;
+}
+
+bool CUpDownClient::IsProvenFriend() const
+{
+	return GetHashProof() == SecIdent::HashProof::Given && HasFriendHash();
+}
+
+bool CUpDownClient::IsFriendOnceProven() const
+{
+	return GetHashProof() == SecIdent::HashProof::Pending && HasFriendHash();
 }
 
 bool CUpDownClient::MaySeeShares() const
@@ -5482,22 +5526,27 @@ bool CUpDownClient::MaySeeShares() const
 	if (thePrefs::CanSeeShares() != vsfaFriends) {
 		return thePrefs::CanSeeShares() == vsfaEverybody;
 	}
-	if (!IsFriend()) {
-		return false;
+	if (IsProvenFriend()) {
+		return true;
 	}
-	if (GetHashProof() != SecIdent::HashProof::Given) {
+	if (HasFriendHash()) {
 		AddDebugLogLineN(logClient,
 			CFormat("'%s' (%s) has the user hash of a friend, but did not prove its identity") %
 				GetUserName() % GetFullIP());
-		return false;
 	}
-	return true;
+	return false;
 }
 
 bool CUpDownClient::MaySeeSharesOnceProven() const
 {
-	return thePrefs::CanSeeShares() == vsfaFriends && IsFriend() &&
-	       GetHashProof() == SecIdent::HashProof::Pending;
+	return thePrefs::CanSeeShares() == vsfaFriends && IsFriendOnceProven();
+}
+
+bool CUpDownClient::MessagesAwaitProof() const
+{
+	return (thePrefs::IsAdvancedSpamfilterEnabled() ||
+		       (thePrefs::MustFilterMessages() && thePrefs::MsgOnlyFriends())) &&
+	       IsFriendOnceProven();
 }
 
 bool CUpDownClient::IsBadGuy() const
@@ -5652,7 +5701,8 @@ void CUpDownClient::ProcessChatMessage(wxString message)
 	}
 
 	// advanced spamfilter check
-	if (thePrefs::IsAdvancedSpamfilterEnabled() && thePrefs::IsChatCaptchaEnabled() && !IsFriend()) {
+	if (thePrefs::IsAdvancedSpamfilterEnabled() && thePrefs::IsChatCaptchaEnabled() &&
+		!IsProvenFriend()) {
 		// captcha checks outrank any further checks - if the captcha has been solved, we assume it's
 		// not spam first check if we need to send a captcha request to this client
 		if (GetMessagesSent() == 0 && GetMessagesReceived() == 0 &&
@@ -5759,8 +5809,8 @@ void CUpDownClient::ProcessChatMessage(wxString message)
 		}
 	}
 
-	if (thePrefs::IsAdvancedSpamfilterEnabled() &&
-		!IsFriend()) { // friends are never spammer... (but what if two spammers are friends :P )
+	// friends are never spammer... (but what if two spammers are friends :P )
+	if (thePrefs::IsAdvancedSpamfilterEnabled() && !IsProvenFriend()) {
 		bool bIsSpam = m_fIsSpammer;
 		if (!bIsSpam) {
 			// First fixed criteria: a client that sends an URL in its first message before I
@@ -5825,7 +5875,7 @@ bool CUpDownClient::IsMessageFiltered(const wxString &message)
 	// unknown-client rules are presented as sub-options of that switch by both
 	// the desktop dialog and the Web UI, which grey them out while it is off.
 	if (GetChatState() != MS_CHATTING && thePrefs::MustFilterMessages()) {
-		if (thePrefs::MsgOnlyFriends() && !IsFriend()) {
+		if (thePrefs::MsgOnlyFriends() && !IsProvenFriend()) {
 			filtered = true;
 		} else if (thePrefs::MsgOnlySecure() && GetUserName().IsEmpty()) {
 			filtered = true;

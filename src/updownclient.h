@@ -933,6 +933,10 @@ public:
 
 	/// Sets the client's current socket, which may be NULL. Does NOT delete the old one.
 	void SetSocket(CClientTCPSocket *socket);
+	//! Drops the proof of an earlier connection. To call before the first packet of a new one is
+	//! processed: another client with the same hash can be at its other end. Until then the proof stays,
+	//! so a dial that fails does not cost a friend its slot.
+	void ForgetOldIdentityProof();
 
 	/// Replaces a disconnected current socket, deleting it before installing the replacement.
 	/// Returns false when the current socket is still connected.
@@ -1205,11 +1209,23 @@ public:
 	void SetFriend(CFriend *newfriend) { m_Friend = newfriend; }
 
 	bool IsIdentified() const;
+	//! Whether this client proved its identity itself, the last time it was connected. IsIdentified() is
+	//! also true for another client with the same hash and address.
+	bool HasProvenIdentity() const { return m_provenIdentity.Is(GetUserHash(), GetUserAddress()); }
 	SecIdent::HashProof GetHashProof() const;
+	//! Whether this client has the user hash of a friend, which anyone can send.
+	bool HasFriendHash() const;
+	//! Whether this client is a friend, as far as we can tell. A friend can have two connections, but
+	//! IsFriend() is true for one only.
+	bool IsProvenFriend() const;
+	//! Whether only a signature on its way tells if this client is a friend.
+	bool IsFriendOnceProven() const;
 	//! Whether this client may see our shares.
 	bool MaySeeShares() const;
 	//! Whether only a signature on its way tells if it may.
 	bool MaySeeSharesOnceProven() const;
+	//! Whether only a signature on its way tells how to filter its messages.
+	bool MessagesAwaitProof() const;
 
 	bool IsBadGuy() const;
 
@@ -1391,6 +1407,9 @@ private:
 	void SendHelloTypePacket(CMemFile *data);
 	void SendFirewallCheckUDPRequest();
 	void ClearHelloProperties(); // eMule 0.42
+	//! Links the friend entry with our user hash to this client, unless another client proved to be that
+	//! friend and this one did not.
+	void UpdateFriendLink();
 	void UpdateClientMeta(bool countSession);
 
 	CNetworkAddress m_userAddress;
@@ -1451,6 +1470,9 @@ private:
 	uint8 m_byInfopacketsReceived; // have we received the edonkeyprot and emuleprot packet already (see
 				       // InfoPacketsReceived() )
 	SecIdent::SignatureAddressGuard m_signatureGuard;
+	uint32 m_secIdentChallenge = 0; // what we asked this client to sign, 0 for nothing
+	SecIdent::ProvenIdentity m_provenIdentity;
+	bool m_identityProofIsOld = false; // from a connection before the current one
 	uint8 m_bySupportSecIdent;
 
 	uint32 m_byCompatibleClient;
