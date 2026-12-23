@@ -104,17 +104,17 @@ function useSwipeBetweenPages() {
 // password, and signing out of amuleapi alone would sign them straight back in.
 let proxyUser = null;
 let proxyLogoutUrl = null;
-let authBypassed = false;
+let addressSession = false;
 // When the last dead session was replaced without a form. A second death soon
-// after means the proxy signs the user in but other requests still fail, and
-// retrying again would loop and spend the rate limit of everyone behind it.
+// after means sign-in worked but other requests still fail, and
+// retrying again would loop and spend the rate limit for this address.
 let lastSilentSignInAt = 0;
 const SILENT_SIGN_IN_INTERVAL_MS = 60 * 1000;
 
 function rememberSession(s) {
   proxyUser = s.user || null;
   proxyLogoutUrl = s.logout_url || null;
-  authBypassed = s.auth_bypassed === true;
+  addressSession = s.address_session === true;
 }
 
 // --- root ---------------------------------------------------------------
@@ -128,11 +128,9 @@ function App() {
   useEffect(() => {
     let alive = true;
     setUnauthorizedHandler((reason) => {
-      // The session is gone — an amuleapi restart invalidates the cookie.
-      // Stop the live-data layer before anything else: its poll timer and SSE
-      // stream are module-level and outlive the shell unmounting below, and
-      // each retry is another failed-auth strike the server counts towards
-      // banning this IP.
+      // Stop the live-data layer before trying to sign in again. Its poll
+      // timer and SSE stream are module-level and outlive the shell unmounting
+      // below. Retrying a rejected cookie can lock out the whole IP.
       data.stop();
       searches.reset(); // its poll timer and tabs are module-level too
       chats.reset();
@@ -142,12 +140,12 @@ function App() {
         setAuth("out");
       };
       const now = Date.now();
-      if (!proxyUser || reason === "rate_limited" ||
+      if ((!proxyUser && !addressSession) || reason === "rate_limited" ||
           now - lastSilentSignInAt < SILENT_SIGN_IN_INTERVAL_MS) {
         showLogin();
         return;
       }
-      // If the proxy still signs the user in, carry on without a form.
+      // Try the proxy or address sign-in once before asking for a password.
       // "checking" unmounts the shell, so nothing can be clicked against the
       // gated client meanwhile, and the new role mounts a fresh one.
       lastSilentSignInAt = now;
@@ -305,7 +303,7 @@ function Toolbar({ route, onLogout }) {
                    onInput=${(e) => setLink(e.target.value)} />
             <button class="btn admin-only" type="submit">${t("app_add")}</button>
           </form>
-          ${!authBypassed && html`<button class="btn btn-ghost" title=${t("app_logout")} onClick=${doLogout}>
+          ${!addressSession && html`<button class="btn btn-ghost" title=${t("app_logout")} onClick=${doLogout}>
             <${Icon} name="logout" /><span class="sr-only">${t("app_logout")}</span>
           </button>`}
         </div>
@@ -317,7 +315,7 @@ function Toolbar({ route, onLogout }) {
                  onInput=${(e) => setLink(e.target.value)} />
           <button class="btn admin-only" type="submit">${t("app_add")}</button>
         </form>
-        ${!authBypassed && html`<button class="btn btn-ghost" title=${t("app_logout")} onClick=${doLogout}>
+        ${!addressSession && html`<button class="btn btn-ghost" title=${t("app_logout")} onClick=${doLogout}>
           <${Icon} name="logout" /><span class="sr-only">${t("app_logout")}</span>
         </button>`}
       </div>

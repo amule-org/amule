@@ -38,10 +38,12 @@ namespace webapi
 class AuthBypass
 {
 public:
-	// Optional exact Host for a named virtual host, including a non-default port.
+	// Optional case-insensitive Host for a named virtual host, including a non-default port.
 	std::string extra_host;
 	bool Add(const std::string &entry);
-	bool Empty() const { return m_v4.empty() && m_v6.empty(); }
+	bool HasIPv4Entries() const { return !m_v4.empty(); }
+	bool HasIPv6Entries() const { return !m_v6.empty(); }
+	bool Empty() const { return !HasIPv4Entries() && !HasIPv6Entries(); }
 	bool HasIPv4Wildcard() const;
 	bool HasIPv6Wildcard() const;
 	bool Contains(const std::string &peer) const;
@@ -51,7 +53,7 @@ private:
 	std::vector<boost::asio::ip::network_v6> m_v6;
 };
 
-// Without a SameSite cookie, reads need the same origin checks as writes.
+// Check the browser origin before issuing a session without a password.
 bool AllowBypassOrigin(const std::string &host,
 	const std::string &origin,
 	const std::string &site,

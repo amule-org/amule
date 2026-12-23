@@ -239,7 +239,7 @@ The API is then at `http://127.0.0.1:4713` on your own machine.
 
 ### Passwordless access from trusted addresses
 
-To skip the Web UI and API login on the same machine, add the following
+To sign in automatically on the same machine, add the following
 to `amuleapi.conf` and restart amuleapi.
 
 ```ini
@@ -250,30 +250,48 @@ AuthBypassAllowlist=127.0.0.1,::1
 
 **Anyone connecting from a listed address can read shared files and delete
 completed files.** This includes other users on the same machine and anyone
-connecting through the SSH tunnel above. There is no session to sign out of.
-Remove the address or set `AuthBypassEnabled=0` and restart to revoke access.
+connecting through the SSH tunnel above.
 
-The bypass is off by default. An empty list grants no access. You can mix
-IPv4 and IPv6 addresses and networks, e.g. `192.0.2.15,2001:db8:42::/64`.
+The Web UI gets a session cookie automatically. It hides the sign-out
+button because a listed client can immediately start another session.
+If the session ends, the UI tries to sign in again once. To revoke access,
+remove the address or set `AuthBypassEnabled=0` and restart amuleapi.
+
+Scripts can request a token without sending a password. Use it on subsequent
+requests, including the event stream.
+
+```sh
+API=http://127.0.0.1:4713/api/v1
+TOKEN=$(curl -fsS "$API/auth/session?include_token=true" | jq -er .token)
+curl -fsS -H "Authorization: Bearer $TOKEN" "$API/status"
+```
+
+Automatic sign-in is off by default. An empty list grants no access.
+You can mix IPv4 and IPv6 addresses and networks, e.g. `192.0.2.15,2001:db8:42::/64`.
 Use `192.0.2.0/24` for the network and `192.0.2.15` for one machine.
 When enabled, amuleapi refuses to start if an entry is invalid or a network
-has host bits set, even if another entry is `*`.
+has host bits set.
 
-| `AuthBypassAllowlist` | Who can connect without a password |
+| `AuthBypassAllowlist` | Who can sign in without a password |
 | --- | --- |
 | `0.0.0.0/0` | All IPv4 clients, including IPv4-mapped IPv6 peers |
 | `::/0` | All native IPv6 clients |
-| `*` | Both families, equivalent to `0.0.0.0/0,::/0` |
+| `0.0.0.0/0,::/0` | All clients in both families |
 
-**With `*`, anyone who can reach amuleapi can administer it.** Restrict
-access to the listener before enabling this setting. amuleapi logs a
-startup warning naming the affected address families for `*` and explicit
-`/0` entries. Smaller networks can also cover the entire address space
-when combined.
+**With both ranges, anyone who can reach amuleapi can administer it.**
+Restrict access to the listener before enabling them. Smaller networks can
+also cover the entire address space when combined.
+
+When automatic sign-in is enabled and the list is nonempty, amuleapi logs
+one warning at startup. It identifies each address family with an explicit
+`/0` entry and mentions any configured addresses or subnets in the other
+family. For example, `192.0.2.0/24,::/0` allows all IPv6 clients and only
+the configured IPv4 subnet. The warning omits individual addresses.
 
 Open the UI by IP address or `localhost`. To use a hostname, set
 `AuthBypassHost=amule.example.com` to match the browser's `Host` header,
-including any non-default port. The client still has to be on the list.
+including any non-default port. The comparison ignores case. The client
+still has to be on the list each time it uses the session.
 The listener, EC login and password requirement for non-loopback binds
 stay the same.
 
@@ -385,8 +403,8 @@ TokenFailureWindowSeconds=60
 TokenFailureThreshold=30  ; same, for rejected tokens on any other endpoint
 TokenLockoutSeconds=300
 AuthBypassEnabled=0
-AuthBypassAllowlist=      ; comma-separated addresses or CIDRs, * for all clients
-AuthBypassHost=           ; optional exact named Host, including non-default port
+AuthBypassAllowlist=      ; comma-separated addresses or CIDRs
+AuthBypassHost=           ; optional named Host, including non-default port
 ProxyAuthHeader=          ; user header from a signed-in proxy, e.g. Remote-User
 ProxyAuthTrustedAddresses= ; the proxy's addresses, e.g. 127.0.0.1,::1
 ProxyAuthRole=admin       ; role for every user the proxy lets in

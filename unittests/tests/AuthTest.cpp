@@ -445,6 +445,7 @@ TEST(Auth, AuthBypassStrictNetworkParsing)
 		     "0.0.0.0/00",
 		     "192.0.2.1/0",
 		     "::1/0",
+		     "*",
 		     "*/0",
 		     "192.0.2.*",
 		     "::/129",
@@ -477,11 +478,13 @@ TEST(Auth, AuthBypassWildcards)
 	ASSERT_TRUE(v6.HasIPv6Wildcard());
 	ASSERT_FALSE(v6.HasIPv4Wildcard());
 	ASSERT_TRUE(v6.Contains("ffff::1"));
+	ASSERT_TRUE(v6.Contains("fe80::1%eth0"));
 	ASSERT_FALSE(v6.Contains("192.0.2.1"));
 	ASSERT_FALSE(v6.Contains("::ffff:192.0.2.1"));
 
 	AuthBypass both;
-	ASSERT_TRUE(both.Add("*"));
+	ASSERT_TRUE(both.Add("0.0.0.0/0"));
+	ASSERT_TRUE(both.Add("::/0"));
 	ASSERT_FALSE(both.Empty());
 	ASSERT_TRUE(both.HasIPv4Wildcard());
 	ASSERT_TRUE(both.HasIPv6Wildcard());
@@ -491,10 +494,25 @@ TEST(Auth, AuthBypassWildcards)
 	ASSERT_FALSE(both.Contains("invalid"));
 }
 
+TEST(Auth, AuthBypassScopedPeer)
+{
+	AuthBypass list;
+	ASSERT_TRUE(list.Add("fe80::1"));
+	ASSERT_TRUE(list.Contains("fe80::1%eth0"));
+	ASSERT_TRUE(list.Contains("fe80::1%3"));
+	ASSERT_FALSE(list.Contains("fe80::2%eth0"));
+	ASSERT_TRUE(list.Add("127.0.0.1"));
+	ASSERT_FALSE(list.Contains("127.0.0.1%eth0"));
+}
+
 TEST(Auth, AuthBypassBrowserOrigin)
 {
 	ASSERT_TRUE(AllowBypassOrigin("localhost:4713", "http://localhost:4713", "same-origin"));
 	ASSERT_TRUE(AllowBypassOrigin("[::1]:4713", "", ""));
+	ASSERT_TRUE(AllowBypassOrigin(
+		"nas.local:4713", "http://nas.local:4713", "same-origin", "NAS.local:4713"));
+	ASSERT_TRUE(AllowBypassOrigin("NAS.local:4713", "http://nas.local:4713", "", "nas.local:4713"));
+	ASSERT_FALSE(AllowBypassOrigin("nas.local:4714", "", "", "NAS.local:4713"));
 	ASSERT_TRUE(AllowBypassOrigin("192.0.2.1", "", "none"));
 	ASSERT_FALSE(AllowBypassOrigin("", "", ""));
 	ASSERT_FALSE(AllowBypassOrigin("127.1:4713", "", ""));

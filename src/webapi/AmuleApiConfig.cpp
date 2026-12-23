@@ -402,7 +402,7 @@ bool CAmuleApiConfig::LoadAuthBypass(wxFileConfig &cfg)
 			const std::string item(tk.GetNextToken().Trim(true).Trim(false).utf8_str());
 			if (!bypass.Add(item)) {
 				m_lastError = "invalid [Auth]/AuthBypassAllowlist entry '" + item +
-					      "': use an IP address, a CIDR network or '*'";
+					      "': use an IP address or a CIDR network";
 				return false;
 			}
 		}

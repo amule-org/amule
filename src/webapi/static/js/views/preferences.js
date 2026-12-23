@@ -486,7 +486,7 @@ function AmuleApiCredentials({ isGuest }) {
     if (settingGuestPw) body.guest_password = guestPw;
     setBusy(true);
     try {
-      const res = await api.patch("auth/passwords", body);
+      const res = await api.changePasswords(body);
       setKnown(res);
       setGuestOn(!!res.guest_access_enabled);
       setCurrent(""); setAdmin(""); setGuestPw("");

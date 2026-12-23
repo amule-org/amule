@@ -723,9 +723,9 @@ TEST(AmuleApiConfig, AuthBypassRejectsInvalidOrOverlappingGrants)
 	ASSERT_TRUE(cfg.LastError().find("ProxyAuthTrustedAddresses") != std::string::npos);
 	ASSERT_TRUE(cfg.AuthCfg().bypass.Empty());
 	ASSERT_FALSE(LoadHandWrittenConf("bypass-wildcard-proxy",
-		base + "*\nProxyAuthHeader=Remote-User\nProxyAuthTrustedAddresses=::1",
+		base + "::/0\nProxyAuthHeader=Remote-User\nProxyAuthTrustedAddresses=::1",
 		cfg));
 	ASSERT_TRUE(cfg.LastError().find("ProxyAuthTrustedAddresses") != std::string::npos);
-	ASSERT_FALSE(LoadHandWrittenConf("bypass-wildcard-invalid", base + "*,bad", cfg));
+	ASSERT_FALSE(LoadHandWrittenConf("bypass-wildcard-invalid", base + "*", cfg));
 	ASSERT_TRUE(cfg.AuthCfg().bypass.Empty());
 }

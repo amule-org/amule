@@ -50,7 +50,6 @@ class CJsonWriter;
 struct AuthOutcome
 {
 	bool ok = false;
-	bool bypassed = false;
 	CHttpServer::Response rejection;
 	CJwt::VerifyResult verified{};
 };
@@ -112,19 +111,19 @@ private:
 	CHttpServer::Response HandleAuthPasswords(const CHttpServer::Request &);
 	CHttpServer::Response HandleAuthPasswordsPatch(const CHttpServer::Request &);
 
-	bool CanBypassAuth(const CHttpServer::Request &req) const;
-
-	// A bearer token or session cookie always goes through the usual checks, even
-	// when the peer is on the allowlist.
+	// The one way every protected handler authenticates: bearer/cookie lookup, signature and
+	// expiry, per-IP failure limiter, revocation list, and the rule that a token older than the
+	// last credential change is dead.
 	AuthOutcome Authenticate(const CHttpServer::Request &req);
 
 	void BeginSession(const CHttpServer::Request &req,
 		Role role,
 		const std::string &user,
+		bool address_session,
 		CHttpServer::Response &r,
 		CJsonWriter &w);
-	// The session's `user` and `logout_url` keys.
-	void WriteSessionUser(CJsonWriter &w, const std::string &user) const;
+	// The session's `address_session`, `user` and `logout_url` keys.
+	void WriteSessionSource(CJsonWriter &w, const std::string &user, bool address_session) const;
 	CHttpServer::Response HandleStatus(const CHttpServer::Request &);
 	CHttpServer::Response HandleDownloads(const CHttpServer::Request &);
 	// `key` accepts the lowercase 32-char hex hash OR the decimal ECID.

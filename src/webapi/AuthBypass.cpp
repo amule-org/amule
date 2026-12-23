@@ -24,6 +24,7 @@
 
 #include "AuthBypass.h"
 
+#include <boost/algorithm/string/predicate.hpp>
 #include <boost/asio/ip/address.hpp>
 
 #include <algorithm>
@@ -62,11 +63,6 @@ bool ParseLiteral(const std::string &text, ip::address &addr)
 
 bool AuthBypass::Add(const std::string &entry)
 {
-	if (entry == "*") {
-		m_v4.emplace_back(ip::address_v4(), 0);
-		m_v6.emplace_back(ip::address_v6(), 0);
-		return true;
-	}
 	const auto slash = entry.find('/');
 	ip::address addr;
 	if (!ParseLiteral(entry.substr(0, slash), addr)) {
@@ -126,8 +122,15 @@ bool AuthBypass::HasIPv6Wildcard() const
 
 bool AuthBypass::Contains(const std::string &peer) const
 {
+	if (Empty()) {
+		return false;
+	}
 	ip::address addr;
-	if (!ParseLiteral(peer, addr)) {
+	// The socket may report a link-local IPv6 peer as fe80::1%eth0.
+	// The zone is local to the server and never part of a configured network.
+	const auto zone = peer.find('%');
+	if (!ParseLiteral(peer.substr(0, zone), addr) ||
+		(zone != std::string::npos && (!addr.is_v6() || zone + 1 == peer.size()))) {
 		return false;
 	}
 	if (addr.is_v4() || addr.to_v6().is_v4_mapped()) {
@@ -154,7 +157,8 @@ bool AllowBypassOrigin(const std::string &host,
 	const std::string &extra_host)
 {
 	if ((!site.empty() && site != "same-origin" && site != "none") ||
-		(!origin.empty() && origin != "http://" + host && origin != "https://" + host)) {
+		(!origin.empty() && !boost::iequals(origin, "http://" + host) &&
+			!boost::iequals(origin, "https://" + host))) {
 		return false;
 	}
 	// A DNS-rebound page also looks same-origin. Only trust a name the operator
@@ -162,7 +166,7 @@ bool AllowBypassOrigin(const std::string &host,
 	if (host.empty() || host.find('%') != std::string::npos) {
 		return false;
 	}
-	if (host == extra_host) {
+	if (boost::iequals(host, extra_host)) {
 		return true;
 	}
 	const bool bracketed = !host.empty() && host.front() == '[';
@@ -173,7 +177,7 @@ bool AllowBypassOrigin(const std::string &host,
 		return false;
 	}
 	const auto name = host.substr(0, colon);
-	if (name == "localhost") {
+	if (boost::iequals(name, "localhost")) {
 		return true;
 	}
 	ip::address addr;

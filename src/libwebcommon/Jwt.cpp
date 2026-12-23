@@ -191,7 +191,7 @@ CJwt::CJwt(std::vector<unsigned char> secret)
 	}
 }
 
-CJwt::IssuedToken CJwt::Issue(Role role, const std::string &sub)
+CJwt::IssuedToken CJwt::Issue(Role role, const std::string &sub, bool address_session)
 {
 	IssuedToken out;
 	const std::time_t now = std::time(nullptr);
@@ -212,6 +212,9 @@ CJwt::IssuedToken CJwt::Issue(Role role, const std::string &sub)
 	payload["jti"] = picojson::value(out.jti);
 	if (!sub.empty()) {
 		payload["sub"] = picojson::value(sub);
+	}
+	if (address_session) {
+		payload["address_session"] = picojson::value(true);
 	}
 	const std::string payload_json = picojson::value(payload).serialize();
 
@@ -369,6 +372,13 @@ bool CJwt::Verify(const std::string &token, VerifyResult &out) const
 		if (!sub_it->second.is<std::string>() || sub_it->second.get<std::string>().empty())
 			return false;
 		out.sub = sub_it->second.get<std::string>();
+	}
+
+	const auto address = obj.find("address_session");
+	out.address_session = address != obj.end();
+	if (out.address_session && (!address->second.is<bool>() || !address->second.get<bool>() ||
+					   !out.sub.empty() || out.role != Role::ADMIN)) {
+		return false;
 	}
 
 	// nbf (RFC 7519 4.1.5, "not before") is intentionally not enforced: Issue() never emits the

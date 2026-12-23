@@ -161,4 +161,54 @@ run(async () => {
   await selected(tab('aMule log'));
   assert.deepEqual(errors, []);
   console.log('PASS: a page reload restores defaults; no browser runtime errors');
+
+  // A password change elsewhere can expire an address session mid-navigation.
+  // The Web UI should retry once without a login form or a full page reload.
+  await page.locator('.header-tools button[title="Log out"]').waitFor();
+  let sessions = 0;
+  await page.route('**/api/v1/auth/session', route => {
+    sessions++;
+    return route.fulfill({ json: { role: 'admin', address_session: true } });
+  });
+  const unauthorized = route => route.fulfill({ status: 401, json: { error: { code: 'unauthorized' } } });
+  const login = page.locator('#login-password');
+  const logout = page.locator('button[title="Log out"]');
+  await page.reload();
+  await tab('Kad').click();
+  assert.equal(sessions, 1);
+  assert.equal(await logout.count(), 0, 'neither toolbar offers logout for an address session');
+
+  // Downloads fetches both lists together. Reject one request immediately and
+  // the other only after the replacement session has loaded the downloads.
+  let captureCategories;
+  const oldCategories = new Promise(resolve => { captureCategories = resolve; });
+  await page.route('**/api/v1/categories*', captureCategories, { times: 1 });
+  await page.route('**/api/v1/downloads*', async route => {
+    await oldCategories;
+    await unauthorized(route);
+  }, { times: 1 });
+  const [staleRequest] = await Promise.all([
+    oldCategories,
+    page.waitForResponse(r => new URL(r.url()).pathname === '/api/v1/downloads' && r.status() === 200),
+    go('downloads'),
+  ]);
+  await Promise.all([
+    page.waitForResponse(r => new URL(r.url()).pathname === '/api/v1/categories' && r.status() === 401),
+    unauthorized(staleRequest),
+  ]);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.equal(await login.count(), 0, 'a late 401 from the old session must not end the new one');
+  await go('networks');
+  await selected(tab('Kad'));
+  assert.equal(sessions, 2, 'one silent sign-in');
+  assert.equal(await login.count(), 0);
+  assert.equal(await logout.count(), 0);
+  console.log('PASS: the selected Networks tab survives address session renewal');
+
+  await page.route('**/api/v1/clients*', unauthorized);
+  await page.locator('nav a[data-route="clients"]').click();
+  await login.waitFor();
+  assert.equal(sessions, 2, 'a 401 from the new session must stop the retry loop');
+  assert.deepEqual(errors, []);
+  console.log('PASS: only a rejection of the new session shows the login form');
 });

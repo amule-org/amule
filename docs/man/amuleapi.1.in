@@ -110,6 +110,29 @@ older file is replaced by its digest on load. amuleapi refuses to start if both
 keys are nonempty or PasswordMD5 is not 32 hexadecimal characters.
 The digest logs in to amuled just like the password, so keep this file private.
 .IP
+To let selected clients start an admin session without a password, set
+[Auth]/AuthBypassEnabled=1 and list their IP addresses or CIDR networks in
+[Auth]/AuthBypassAllowlist, separated by commas. For example, use 127.0.0.1,::1
+for loopback. Automatic sign\-in is off by default. An empty list allows
+no passwordless sign\-ins.
+.IP
+The web interface starts a session automatically. Existing sessions keep
+their role, including guest access. Scripts can request a token by calling
+GET /api/v1/auth/session?include_token=true without an existing session.
+Each use of an address session requires a listed peer address.
+amuleapi ignores forwarded client addresses.
+.IP
+Use an IP address or localhost in the URL, or set [Auth]/AuthBypassHost to
+the host name including any non\-default port. The comparison ignores case.
+Listing a proxy grants admin access to everyone it forwards. The allowlist
+must not overlap with [Auth]/ProxyAuthTrustedAddresses when proxy sign\-in
+is enabled. Restart amuleapi after changing the list.
+.IP
+With automatic sign\-in enabled and a nonempty list, amuleapi logs a warning
+at startup. The networks 0.0.0.0/0 and ::/0 allow all IPv4 and all native
+IPv6 clients respectively. If one family has a /0 entry and the other has
+specific addresses or networks, the warning describes both.
+.IP
 To let a reverse proxy that signs users in itself start sessions, set
 [Auth]/ProxyAuthHeader to the header that holds the user name, for example
 Remote\-User, and [Auth]/ProxyAuthTrustedAddresses to the proxy's IP
@@ -128,8 +151,9 @@ out everyone.
 The admin and guest passwords, stored so they cannot be read back, only
 replaced. This is the only place they are kept. Set them with
 \fB\-\-set\-admin\-pass\-stdin\fR / \fB\-\-set\-guest\-pass\-stdin\fR, from the REST API, or
-from the Remote Controls preferences in \fBamule\fR(1). A change applies at
-the next login and signs out anyone already logged in.
+from the Remote Controls preferences in \fBamule\fR(1). A change invalidates
+older password and address sessions. A listed client can sign in again
+automatically. Proxy sessions are unaffected.
 .TP
 \fI~/.aMule/amuleapi\-ec\-token\fR
 Short\-lived login token, written by \fBamule\fR(1) / \fBamuled\fR(1) when

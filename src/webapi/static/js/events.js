@@ -52,8 +52,7 @@ export const data = {
   isLive() { return es !== null && es.readyState === EventSource.OPEN; },
 
   // Full teardown: no SSE, no poll timer, no pending publish, nothing
-  // seeded. Called when the session dies (an amuleapi restart invalidates
-  // the cookie) and on logout. Everything here is module-level and survives
+  // seeded. Called on session loss or logout. Module-level state survives
   // the shell unmounting, so without this the poll loop keeps firing one
   // request per active resource every 4 s against a session the server has
   // already rejected — which is exactly what earns the IP a ban. Leaves the
@@ -152,7 +151,7 @@ function openSse() {
     sseFails++;
     store.set("live", false);
     // ...except when the browser gave up for good. A response it refuses to
-    // stream — a 401 once amuleapi has been restarted, a wrong content type —
+    // stream — a 401 after the session expires, a wrong content type —
     // fails the connection permanently (readyState CLOSED, no retry), so
     // waiting out a retry budget that will never be spent would leave the UI
     // frozen on stale data. Fall back now; polling's first request is what
@@ -271,7 +270,7 @@ function startPolling() {
       // Status goes first and is awaited: it is the cheapest probe we have,
       // so a dead session latches the api gate (and tears this loop down)
       // before the same tick's resource fetches go out — one rejected
-      // request per restart instead of one per active resource.
+      // request per expired session instead of one per active resource.
       if (statusActive) await refreshStatus();
       for (const k of active) seed(k);
     } finally {

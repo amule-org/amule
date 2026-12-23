@@ -23,7 +23,7 @@ The API is versioned in the path. **`/api/v1/` is frozen**: anything that could 
 **Authentication**
 - [`POST /api/v1/auth/login`](#post-apiv1authlogin) — mint a JWT, optionally return it in the body
 - [`POST /api/v1/auth/logout`](#post-apiv1authlogout) — revoke the bearer's `jti`
-- [`GET /api/v1/auth/session`](#get-apiv1authsession) — verified bearer's role and expiry; starts a reverse proxy sign-in
+- [`GET /api/v1/auth/session`](#get-apiv1authsession) — verified bearer's role and expiry; starts a reverse proxy or address-based sign-in
 - [`GET /api/v1/auth/passwords`](#get-apiv1authpasswords) — which roles have a password configured
 - [`PATCH /api/v1/auth/passwords`](#patch-apiv1authpasswords) — change the admin password, enable/disable guest
 
@@ -139,7 +139,7 @@ JSON in, JSON out. Every request body that carries a payload is `Content-Type: a
 
 ## Authentication
 
-Two carriers, one token. amuleapi mints HS256 JWTs at `/auth/login`, or at `/auth/session` for a [reverse proxy sign-in](#reverse-proxy-sign-in), and accepts them either as:
+Two carriers, one token. amuleapi mints HS256 JWTs at `/auth/login`, or at `/auth/session` for [address](#address-based-authentication-bypass) or [reverse proxy](#reverse-proxy-sign-in) sign-in, and accepts them either as:
 
 - An `Authorization: Bearer <jwt>` header (SDK / curl / server-to-server clients).
 - An HttpOnly session cookie named `amuleapi_token` (browser clients).
@@ -149,20 +149,22 @@ If both arrive on the same request, the bearer header wins. The cookie attribute
 ### Address-based authentication bypass
 
 An operator can [enable passwordless admin access](../QUICKSTART-AMULEAPI.md#passwordless-access-from-trusted-addresses)
-for selected TCP peers. With no Authorization header or session cookie, a matching
-request has admin access to protected API routes and the event stream. The server
-issues no token or cookie. Explicit credentials retain their normal role and
-validation, including expiry and revocation. Password changes still require the
-current password. The separate metrics credential is unaffected.
+for selected TCP peers. Only the `/auth/session` endpoint can start an address session.
+The Web UI uses the session cookie. Scripts can request a bearer token when
+starting a session. Protected routes, including the event stream, require
+a valid cookie or token even from a listed address.
 
-`AuthBypassAllowlist=*` matches all IPv4 and IPv6 peers. Use `0.0.0.0/0` or
-`::/0` to match just one family. IPv4-mapped IPv6 peers count as IPv4.
-An empty list matches no peers. The wildcard applies only to client addresses.
+amuleapi checks the current TCP peer against `AuthBypassAllowlist` on every use
+of an address session. Forwarded addresses are ignored. An empty list matches
+no peers. `0.0.0.0/0` covers all IPv4 clients, including IPv4-mapped IPv6 peers.
+`::/0` covers all native IPv6 clients. Remove an address from the list and
+restart amuleapi to deny that address further use of existing address sessions.
 
-The bypass requires a literal IP, `localhost` or the exact configured
-`AuthBypassHost` in Host. When present, Origin must match that authority and
-Sec-Fetch-Site must be `same-origin` or `none`. These checks apply to reads too,
-even with CORS enabled. Bypassed API responses use `Cache-Control: private, no-store`.
+To start an address session, `Host` must be a literal IP, `localhost` or the
+configured `AuthBypassHost` (case-insensitive, including any non-default port).
+When present, `Origin` must match that authority and `Sec-Fetch-Site` must be
+`same-origin` or `none`, even with CORS enabled. Password changes still require
+the current password. The separate metrics credential is unaffected.
 
 ### Cross-origin writes
 
@@ -186,23 +188,24 @@ The two are equivalent.
 
 | Mode | Body keys | Set-Cookie |
 |------|-----------|------------|
-| Default (cookie) | `role`, `expires_at`, `session_id`, `user`, `logout_url` | yes |
-| Token opt-in | `token`, `role`, `expires_at`, `session_id`, `user`, `logout_url` | yes (cookie also goes out so a hybrid client can use either) |
+| Default (cookie) | `role`, `expires_at`, `session_id`, `address_session`, `user`, `logout_url` | yes |
+| Token opt-in | `token`, `role`, `expires_at`, `session_id`, `address_session`, `user`, `logout_url` | yes (cookie also goes out so a hybrid client can use either) |
 
 `include_token` adds exactly the one key it names: `session_id` and `expires_at` are unconditional, so a cookie client can identify and expire its own session without asking for a token it will not use.
 
-`user` and `logout_url` are `null` for a password session. They are set only for a session that a reverse proxy started (see [Reverse proxy sign-in](#reverse-proxy-sign-in)).
+`address_session` is always present. It is `true` only for a session started by address.
+`user` and `logout_url` are `null` for password and address sessions. They are set only for a session that a reverse proxy started (see [Reverse proxy sign-in](#reverse-proxy-sign-in)).
 
 ### Role model
 
-Two roles, each gated by its own password:
+The API supports two roles.
 
 - `admin` — full surface, including every mutation (`POST`, `PATCH`, `DELETE`).
 - `guest` — read-only surface. Any `admin`-only endpoint returns `403 forbidden`.
 
-A role is implicitly assigned at login based on which password matched; the verified role is encoded in the JWT and surfaced on `/auth/session`.
+Password sign-in assigns the role whose password matched. Address sign-in grants admin access and reverse proxy sign-in uses `ProxyAuthRole`. The JWT carries the role and `/auth/session` reports it.
 
-Guest access is on exactly when a guest password is configured — there is no separate switch. Clearing the guest password is how guest access is turned off.
+A guest password enables password sign-in as a guest. Clear it to disable that sign-in method.
 
 **What `guest` is, and is not.** It is a read-only role for someone you already trust on the network, not a sandbox for a hostile party. A guest reads the whole read surface, and that surface includes things an operator may not think of as public: the daemon's incoming, temp and shared **filesystem paths**; the node's `user_hash`; and the raw daemon **log**, which carries peer addresses and file names as they are logged. None of that is a defect - a read-only API that hid the paths it is reading from would be hard to use - but it means guest credentials should be handed out on the same basis as read access to the machine, and a guest password is not a way to expose amuleapi to the open internet safely. If a caller should not see those, do not give them a credential at all. Credentials for other services are the exception: [`GET /preferences`](#get-apiv1preferences) does not return `connection.proxy_user`, `geoip.maxmind_license` or `geoip.custom_update_url` to a guest.
 
@@ -223,11 +226,11 @@ A change made through any of them takes effect on the next login without restart
 
 Because the stored form is not reversible, a configured password can never be read back — only replaced. Every interface therefore treats its password field as write-only: leaving it empty means "keep the current password", and `GET /auth/passwords` reports only *whether* each role is configured.
 
-### Changing a password ends other sessions
+### How password changes affect sessions
 
-Any credential change invalidates every token issued before it, whichever entry point made the change. A token whose `iat` predates the credential file's modification time is rejected with `401 unauthorized` (`credentials changed; please sign in again`).
+Changing the admin or guest credentials invalidates older password and address sessions, whichever entry point made the change. Protected routes reject a token from either kind of session with `401 unauthorized` (`credentials changed; please sign in again`) if its issue time (`iat`) predates the credential file's modification time.
 
-This is what makes rotating a leaked password effective: without it, whoever held the old password would stay signed in for up to the full token lifetime. `PATCH /auth/passwords` issues the caller a replacement token in the same response, so the operator making the change is not signed out by their own request.
+Without this check, someone who signed in with a leaked password could stay signed in until the token expired, even after the password was changed. `PATCH /auth/passwords` sets a replacement session cookie so the caller stays signed in. A replacement address session still requires a listed peer.
 
 A session that a reverse proxy started does not depend on a password, so a password change does not end it.
 
@@ -265,11 +268,13 @@ When the bucket fills, the next request from that IP returns `429 rate_limited` 
 
 A successful login does **not** clear the login limiter's bucket. One bucket, keyed by IP, guards both passwords, so clearing it on any success would let a holder of the guest password erase the admin-password failure streak at will and brute-force it without ever arming the lockout. The practical effect is that failed attempts from an IP keep counting for `LoginFailureWindowSeconds` even after a correct login. The generic 401 limiter does clear on success: a valid token is not a guess at another credential.
 
-A polling client must treat its first `401` as terminal for that session and stop sending until it has re-authenticated. Restarting amuleapi invalidates every issued token, so a client that keeps a poll loop and an SSE reconnect running against the old cookie spends the generic limiter's whole budget within seconds and locks its own IP out for five minutes. Retrying a `401` never succeeds — only `POST /auth/login` clears it.
+On the first `401`, stop polling and reconnecting the event stream. Repeated
+requests with an invalid token can lock out the whole IP. Sign in again with
+`POST /auth/login` or, for address and proxy sessions, try `GET /auth/session` once.
 
 ### JWT structure
 
-Header: `{"alg":"HS256","typ":"JWT"}`. Payload: `{"role":"admin"|"guest","iat":<unix>,"exp":<unix>,"jti":"<base64url>"}`, plus `"sub":"<user>"` for a reverse proxy sign-in. The signing secret is auto-generated as 32 random bytes into `${config_dir}/amuleapi-jwt-secret` on first launch (mode 0600). Delete that file and restart to invalidate every issued token. The `jti` claim drives the server-side revocation list (`/auth/logout`), the `iat` claim drives the credential-change cutoff described above, and `sub` is the user name the proxy must keep sending.
+Header: `{"alg":"HS256","typ":"JWT"}`. Payload: `{"role":"admin"|"guest","iat":<unix>,"exp":<unix>,"jti":"<base64url>"}`, plus `"sub":"<user>"` for a reverse proxy sign-in or `"address_session":true` for an address session. The signing secret is auto-generated as 32 random bytes into `${config_dir}/amuleapi-jwt-secret` on first launch (mode 0600). Delete that file and restart to invalidate every issued token. The `jti` claim drives the server-side revocation list (`/auth/logout`), the `iat` claim drives the credential-change cutoff described above, and `sub` is the user name the proxy must keep sending.
 
 ## Response model
 
@@ -778,7 +783,7 @@ HTTP/1.1 200 OK
 Set-Cookie: amuleapi_token=eyJhbGciOi...; HttpOnly; SameSite=Strict; Path=/api/v1; Max-Age=86400
 Content-Type: application/json
 
-{"role":"admin","expires_at":1781434800,"session_id":"b3iY9oA1tUW2pK...","user":null,"logout_url":null}
+{"role":"admin","expires_at":1781434800,"session_id":"b3iY9oA1tUW2pK...","address_session":false,"user":null,"logout_url":null}
 ```
 
 **Token opt-in request:**
@@ -795,6 +800,7 @@ curl -s -X POST "http://$HOST/api/v1/auth/login?include_token=true" \
   "role": "admin",
   "expires_at": 1781434800,
   "session_id": "b3iY9oA1tUW2pK...",
+  "address_session": false,
   "user": null,
   "logout_url": null
 }
@@ -829,10 +835,19 @@ curl -i -X POST -H "Authorization: Bearer $TOKEN" http://$HOST/api/v1/auth/logou
 
 Returns the verified bearer's role and expiry. Useful for SPA bootstrap.
 
-With [address-based bypass](#address-based-authentication-bypass), the response
-includes `"auth_bypassed": true` and `"role": "admin"`. The fields `session_id`,
-`expires_at`, `user` and `logout_url` are null. Even with `include_token=true`,
-this response carries no token. There is no session for `POST /auth/logout` to revoke.
+With [address-based sign-in](#address-based-authentication-bypass), a listed
+peer with a missing, expired or rejected cookie gets a new admin session and
+a `Set-Cookie` header. A valid session keeps its role, including `guest`.
+`HEAD` can also start a session and returns the same headers without a response body.
+To get a token in the JSON response, start a session without sending an existing
+cookie or bearer token. Use `GET` with `?include_token=true` or `Accept: application/jwt`.
+
+```sh
+TOKEN=$(curl -fsS "http://$HOST/api/v1/auth/session?include_token=true" | jq -er .token)
+```
+
+Using that token returns the details of the same address session without
+issuing another token.
 
 ```sh
 curl -s -H "Authorization: Bearer $TOKEN" http://$HOST/api/v1/auth/session
@@ -843,12 +858,13 @@ curl -s -H "Authorization: Bearer $TOKEN" http://$HOST/api/v1/auth/session
   "role": "admin",
   "session_id": "b3iY9oA1tUW2pK...",
   "expires_at": 1781434800,
+  "address_session": true,
   "user": null,
   "logout_url": null
 }
 ```
 
-`user` is the name a reverse proxy signed in, and `logout_url` is `[Auth]/ProxyAuthLogoutUrl`. Both are `null` for a password session, and `logout_url` is also `null` when it is not configured.
+`user` is the name a reverse proxy signed in, and `logout_url` is `[Auth]/ProxyAuthLogoutUrl`. Both are `null` for password and address sessions, and `logout_url` is also `null` when it is not configured.
 
 With [reverse proxy sign-in](#reverse-proxy-sign-in) on, a request from a trusted address that carries the user header but no valid session for that user starts one. The answer is then `200` with a `Set-Cookie`, the same keys, and the same `?include_token=true` / `Accept: application/jwt` opt-in as `/auth/login`:
 
@@ -861,10 +877,10 @@ HTTP/1.1 200 OK
 Set-Cookie: amuleapi_token=eyJhbGciOi...; HttpOnly; SameSite=Strict; Path=/api/v1; Max-Age=86400
 Content-Type: application/json
 
-{"role":"admin","expires_at":1781434800,"session_id":"Xc1v8sQ0Wm3kLp...","user":"alice","logout_url":"https://auth.example.com/logout"}
+{"role":"admin","expires_at":1781434800,"session_id":"Xc1v8sQ0Wm3kLp...","address_session":false,"user":"alice","logout_url":"https://auth.example.com/logout"}
 ```
 
-**Errors:** `401 unauthorized` when there is no valid session and no usable proxy header.
+**Errors:** `401 unauthorized` when there is no valid session and neither address nor proxy sign-in applies.
 
 ---
 
@@ -923,12 +939,13 @@ curl -s -X PATCH -H "Authorization: Bearer $TOKEN" \
   "role": "admin",
   "expires_at": 1781521200,
   "session_id": "9pQ2xR7mLk4vTn...",
+  "address_session": false,
   "user": null,
   "logout_url": null
 }
 ```
 
-The response re-issues the caller's session — same shape and same `?include_token=true` / `Accept: application/jwt` opt-in as `/auth/login`, cookie included. Every *other* session is now invalid — unconditionally, which is why the body carries no key for it. Clients that ignore the new token will get `401 unauthorized` on their next request.
+The response re-issues the caller's session — same shape and same `?include_token=true` / `Accept: application/jwt` opt-in as `/auth/login`, cookie included. The replacement preserves the session source. Bearer clients should request and use the replacement token. Older password and address tokens are subject to the [credential change cutoff](#how-password-changes-affect-sessions).
 
 **Errors**
 

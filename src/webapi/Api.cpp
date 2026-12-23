@@ -194,14 +194,16 @@ std::string ExtractSessionToken(const CHttpServer::Request &req, const std::stri
 	return token;
 }
 
-// Verifies the token ExtractSessionToken picks and rejects revoked tokens, proxy
-// sessions the proxy no longer names, and sessions older than a password change.
+// Verifies the token ExtractSessionToken picks and rejects revoked tokens.
+// A proxy session requires the same user and role from a trusted proxy.
+// An address session requires a listed peer. A password change invalidates
+// older password and address sessions.
 AuthOutcome AuthenticateRequest(const CHttpServer::Request &req,
 	CJwt &jwt,
 	webapi::CRevocationSet &revocations,
 	const std::string &cookie_name,
 	std::time_t credentials_changed_at,
-	const webapi::ProxyAuthPolicy &proxy)
+	const CAmuleApiConfig::Auth &auth)
 {
 	AuthOutcome out;
 
@@ -218,11 +220,17 @@ AuthOutcome AuthenticateRequest(const CHttpServer::Request &req,
 		out.rejection = ErrorResponse(401, "unauthorized", "token has been revoked");
 		return out;
 	}
+	if (out.verified.address_session && !auth.bypass.Contains(req.remote_addr)) {
+		out.rejection =
+			ErrorResponse(401, "unauthorized", "address no longer allowed for this session");
+		return out;
+	}
 	// A proxy session lives only while the proxy keeps naming the same user. This ends
 	// it on SSO sign-out, stops a cookie left in a shared browser, and stops a route
 	// that skips the proxy's own auth. A changed ProxyAuthRole ends it too, as a
 	// password change ends password sessions.
 	if (!out.verified.sub.empty()) {
+		const auto &proxy = auth.proxy;
 		if (webapi::ProxyAuthUser(proxy, req.remote_addr, req.headers, req.repeated_headers) !=
 				out.verified.sub ||
 			out.verified.role != proxy.role) {
@@ -233,7 +241,7 @@ AuthOutcome AuthenticateRequest(const CHttpServer::Request &req,
 		out.ok = true;
 		return out;
 	}
-	// A password change ends the sessions the old password opened. The cutoff is the
+	// A password change ends older password and address sessions. The cutoff is the
 	// credential file's own mtime, so it holds however the change was made -- REST,
 	// CLI, preferences dialog, amulegui -- and survives a restart.
 	if (credentials_changed_at > 0 && out.verified.iat < credentials_changed_at) {
@@ -298,7 +306,7 @@ AuthOutcome AuthenticateRequestRateLimited(const CHttpServer::Request &req,
 	webapi::CRateLimiter &limiter,
 	const std::string &cookie_name,
 	std::time_t credentials_changed_at,
-	const webapi::ProxyAuthPolicy &proxy)
+	const CAmuleApiConfig::Auth &auth)
 {
 	AuthOutcome out;
 	const std::string &ip = req.remote_addr;
@@ -317,7 +325,7 @@ AuthOutcome AuthenticateRequestRateLimited(const CHttpServer::Request &req,
 		return out;
 	}
 
-	out = AuthenticateRequest(req, jwt, revocations, cookie_name, credentials_changed_at, proxy);
+	out = AuthenticateRequest(req, jwt, revocations, cookie_name, credentials_changed_at, auth);
 	if (out.ok) {
 		limiter.NoteSuccess(ip);
 	} else {
@@ -801,11 +809,8 @@ CHttpServer::Response CApiDispatcher::Dispatch(const CHttpServer::Request &req)
 	// If-None-Match would ever arrive and the validator and memo machinery here would
 	// be dead weight; it also lands on 304s, telling a cache to drop the entry it was
 	// just told is good. private alone stops a SHARED cache storing it.
-	if (CanBypassAuth(req) && req.target.compare(0, 5, "/api/") == 0) {
-		// A cache cannot vary on the TCP peer.
-		resp.headers["Cache-Control"] = "private, no-store";
-	} else if (RequestCarriesCredentials(req, kSessionCookieName) &&
-		   resp.headers.find("Cache-Control") == resp.headers.end()) {
+	if (RequestCarriesCredentials(req, kSessionCookieName) &&
+		resp.headers.find("Cache-Control") == resp.headers.end()) {
 		resp.headers["Cache-Control"] = "private";
 		// Vary is the half that matters to a cache which stores anyway.
 		AppendHeaderToken(resp.headers, "Vary", "Cookie");
@@ -1849,7 +1854,7 @@ CHttpServer::Response CApiDispatcher::HandleVersion(const CHttpServer::Request &
 	// that IS presented and rejected still counts: the `update` block is an oracle a
 	// token guesser could otherwise read for free.
 	AuthOutcome auth;
-	if (RequestCarriesCredentials(req, kSessionCookieName) || CanBypassAuth(req)) {
+	if (RequestCarriesCredentials(req, kSessionCookieName)) {
 		auth = Authenticate(req);
 	}
 
@@ -1988,7 +1993,7 @@ CHttpServer::Response CApiDispatcher::HandleLogin(const CHttpServer::Request &re
 
 	CJsonWriter w;
 	w.BeginObject();
-	BeginSession(req, role, std::string(), r, w);
+	BeginSession(req, role, std::string(), false, r, w);
 	w.EndObject();
 	FinalizeJsonBody(w, r);
 	return r;
@@ -1997,15 +2002,17 @@ CHttpServer::Response CApiDispatcher::HandleLogin(const CHttpServer::Request &re
 // Issues a session for `role`, attaches the cookie to `r`, and writes the standard
 // session fields into the object `w` is building. Shared with the password change,
 // which re-issues so that changing a password does not sign the caller out of the
-// request they are making. `user` is the name a reverse proxy sent, empty for a
-// password session.
+// request they are making. `user` is the name a reverse proxy sent, empty for
+// password and address sessions. Preserve `address_session` on re-issue so the
+// new token still requires a listed peer.
 void CApiDispatcher::BeginSession(const CHttpServer::Request &req,
 	Role role,
 	const std::string &user,
+	bool address_session,
 	CHttpServer::Response &r,
 	CJsonWriter &w)
 {
-	const CJwt::IssuedToken issued = m_jwt.Issue(role, user);
+	const CJwt::IssuedToken issued = m_jwt.Issue(role, user, address_session);
 	r.headers["Set-Cookie"] = MakeSetCookie(
 		kSessionCookieName, issued.token, issued.expires_at, m_config.ServerCfg().base_path);
 
@@ -2049,11 +2056,13 @@ void CApiDispatcher::BeginSession(const CHttpServer::Request &req,
 	// returns for the same session.
 	w.Key("session_id");
 	w.ValueString(wxString::FromUTF8(issued.jti.c_str()));
-	WriteSessionUser(w, user);
+	WriteSessionSource(w, user, address_session);
 }
 
-void CApiDispatcher::WriteSessionUser(CJsonWriter &w, const std::string &user) const
+void CApiDispatcher::WriteSessionSource(CJsonWriter &w, const std::string &user, bool address_session) const
 {
+	w.Key("address_session");
+	w.ValueBool(address_session);
 	const std::string &logout_url = m_config.AuthCfg().proxy.logout_url;
 	WriteStringOrNull(w, "user", !user.empty(), user);
 	WriteStringOrNull(w, "logout_url", !user.empty() && !logout_url.empty(), logout_url);
@@ -2089,7 +2098,8 @@ CHttpServer::Response CApiDispatcher::HandleLogout(const CHttpServer::Request &r
 		return ErrorResponse(401, "unauthorized", "missing bearer token or session cookie");
 	}
 	CJwt::VerifyResult v;
-	if (!m_jwt.Verify(token, v)) {
+	if (!m_jwt.Verify(token, v) ||
+		(v.address_session && !m_config.AuthCfg().bypass.Contains(req.remote_addr))) {
 		m_authRateLimiter.NoteFailure(ip);
 		return ErrorResponse(401, "unauthorized", "invalid or expired token");
 	}
@@ -2112,36 +2122,15 @@ CHttpServer::Response CApiDispatcher::HandleLogout(const CHttpServer::Request &r
 	return r;
 }
 
-bool CApiDispatcher::CanBypassAuth(const CHttpServer::Request &req) const
-{
-	const auto &bypass = m_config.AuthCfg().bypass;
-	// Never upgrade a guest or turn a rejected credential into admin access.
-	if (bypass.Empty() || RequestCarriesCredentials(req, kSessionCookieName) ||
-		!bypass.Contains(req.remote_addr)) {
-		return false;
-	}
-	return webapi::AllowBypassOrigin(FindHeaderCaseInsensitive(req.headers, "Host"),
-		FindHeaderCaseInsensitive(req.headers, "Origin"),
-		FindHeaderCaseInsensitive(req.headers, "Sec-Fetch-Site"),
-		bypass.extra_host);
-}
-
 AuthOutcome CApiDispatcher::Authenticate(const CHttpServer::Request &req)
 {
-	if (CanBypassAuth(req)) {
-		AuthOutcome out;
-		out.ok = true;
-		out.bypassed = true;
-		out.verified.role = Role::ADMIN;
-		return out;
-	}
 	return AuthenticateRequestRateLimited(req,
 		m_jwt,
 		m_revocations,
 		m_authRateLimiter,
 		kSessionCookieName,
 		m_config.CredentialsChangedAt(),
-		m_config.AuthCfg().proxy);
+		m_config.AuthCfg());
 }
 
 CHttpServer::Response CApiDispatcher::HandleSession(const CHttpServer::Request &req)
@@ -2154,25 +2143,33 @@ CHttpServer::Response CApiDispatcher::HandleSession(const CHttpServer::Request &
 	r.headers["Cache-Control"] = "private, no-store";
 	CJsonWriter w;
 
-	// The only place a proxy sign-in starts a session. The header alone never
-	// authenticates a request: the proxy adds it to cross-site requests too, and the
-	// SameSite cookie is what keeps those out.
-	const webapi::ProxyAuthPolicy &proxy = m_config.AuthCfg().proxy;
+	// Only this endpoint can start a session without a password. The proxy
+	// header alone never authenticates a request. The proxy adds it to
+	// cross-site requests too, and the SameSite=Strict cookie keeps those out.
+	const auto &auth = m_config.AuthCfg();
+	const auto &proxy = auth.proxy;
 	const std::string proxy_user =
 		webapi::ProxyAuthUser(proxy, req.remote_addr, req.headers, req.repeated_headers);
+	const bool address_sign_in = auth.bypass.Contains(req.remote_addr) &&
+				     webapi::AllowBypassOrigin(FindHeaderCaseInsensitive(req.headers, "Host"),
+					     FindHeaderCaseInsensitive(req.headers, "Origin"),
+					     FindHeaderCaseInsensitive(req.headers, "Sec-Fetch-Site"),
+					     auth.bypass.extra_host);
 	AuthOutcome a;
-	if (!proxy_user.empty()) {
-		// Not rate limited: the proxy has already signed this user in, and every
-		// user behind it shares one address.
-		a = AuthenticateRequest(req,
-			m_jwt,
-			m_revocations,
-			kSessionCookieName,
-			m_config.CredentialsChangedAt(),
-			proxy);
+	if (!proxy_user.empty() || address_sign_in) {
+		// A missing or stale cookie here is normal and must not spend the
+		// token failure budget of everyone behind the same address.
+		a = AuthenticateRequest(
+			req, m_jwt, m_revocations, kSessionCookieName, m_config.CredentialsChangedAt(), auth);
+		// Keep a valid session, even a guest's, when the peer qualifies for admin.
 		if (!a.ok) {
 			w.BeginObject();
-			BeginSession(req, proxy.role, proxy_user, r, w);
+			BeginSession(req,
+				address_sign_in ? Role::ADMIN : proxy.role,
+				proxy_user,
+				address_sign_in,
+				r,
+				w);
 			w.EndObject();
 			FinalizeJsonBody(w, r);
 			return r;
@@ -2186,20 +2183,11 @@ CHttpServer::Response CApiDispatcher::HandleSession(const CHttpServer::Request &
 	w.BeginObject();
 	w.Key("role");
 	w.ValueString(a.verified.role == Role::ADMIN ? wxT("admin") : wxT("guest"));
-	if (a.bypassed) {
-		w.Key("auth_bypassed");
-		w.ValueBool(true);
-		w.Key("session_id");
-		w.ValueNull();
-		w.Key("expires_at");
-		w.ValueNull();
-	} else {
-		w.Key("session_id");
-		w.ValueString(wxString::FromUTF8(a.verified.jti.c_str()));
-		w.Key("expires_at");
-		w.ValueInt(static_cast<int64_t>(a.verified.exp));
-	}
-	WriteSessionUser(w, a.verified.sub);
+	w.Key("session_id");
+	w.ValueString(wxString::FromUTF8(a.verified.jti.c_str()));
+	w.Key("expires_at");
+	w.ValueInt(static_cast<int64_t>(a.verified.exp));
+	WriteSessionSource(w, a.verified.sub, a.verified.address_session);
 	w.EndObject();
 	FinalizeJsonBody(w, r);
 	return r;
@@ -2366,7 +2354,7 @@ CHttpServer::Response CApiDispatcher::HandleAuthPasswordsPatch(const CHttpServer
 	// Writing the file invalidated every token issued before it, this caller's
 	// included. Re-issuing theirs keeps the operator who changed the password signed
 	// in while everyone else is signed out, which is the point of changing it.
-	BeginSession(req, Role::ADMIN, a.verified.sub, r, w);
+	BeginSession(req, Role::ADMIN, a.verified.sub, a.verified.address_session, r, w);
 	w.EndObject();
 	FinalizeJsonBody(w, r);
 	return r;
@@ -11518,7 +11506,7 @@ boost::optional<CHttpServer::Response> CApiDispatcher::PreflightEvents(
 		CHttpServer::Response probe;
 		probe.status = 200;
 		probe.content_type = "text/event-stream";
-		probe.headers["Cache-Control"] = a.bypassed ? "private, no-store" : "no-cache";
+		probe.headers["Cache-Control"] = "no-cache";
 		probe.headers["X-Accel-Buffering"] = "no";
 		// Mirror the encoding the GET would negotiate. The probe body is empty, so
 		// nothing downstream will compress it and the header has to be stated: without
@@ -11588,7 +11576,7 @@ void CApiDispatcher::DispatchEvents(const CHttpServer::Request &req,
 
 	http_status = 200;
 	content_type = "text/event-stream";
-	response_headers["Cache-Control"] = a.bypassed ? "private, no-store" : "no-cache";
+	response_headers["Cache-Control"] = "no-cache";
 	response_headers["X-Accel-Buffering"] = "no"; // disable nginx buffering
 
 	// CORS on the SSE response too: EventSource sends `Origin` and reads the
@@ -11767,14 +11755,13 @@ void CApiDispatcher::DispatchEvents(const CHttpServer::Request &req,
 		// Auth ran once, when the stream opened. Check it again on every wake, so a logout,
 		// revocation, credential change or expiry ends the stream before it delivers more.
 		// Not through Authenticate(): its limiter would reset the IP's failure count each pass.
-		// The peer and startup policy are fixed for the lifetime of this stream.
-		if (!a.bypassed && !AuthenticateRequest(req,
-					   m_jwt,
-					   m_revocations,
-					   kSessionCookieName,
-					   m_config.CredentialsChangedAt(),
-					   m_config.AuthCfg().proxy)
-					    .ok)
+		if (!AuthenticateRequest(req,
+			    m_jwt,
+			    m_revocations,
+			    kSessionCookieName,
+			    m_config.CredentialsChangedAt(),
+			    m_config.AuthCfg())
+				.ok)
 			break;
 
 		// Live-path gap detection. The reconnect handler above only catches gaps at
