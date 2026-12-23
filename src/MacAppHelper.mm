@@ -64,3 +64,18 @@ bool mac_reveal_in_finder(const char *path)
 	[pool drain];
 	return revealed;
 }
+
+void mac_mark_host_field(void *windowHandle)
+{
+// GCC does not support @available.
+#if defined(__clang__) && __MAC_OS_X_VERSION_MAX_ALLOWED >= 140000
+	NSView *view = (NSView *)windowHandle;
+	if (@available(macOS 14.0, *)) {
+		if ([view isKindOfClass:[NSTextField class]]) {
+			((NSTextField *)view).contentType = NSTextContentTypeURL;
+		}
+	}
+#else
+	(void)windowHandle;
+#endif
+}

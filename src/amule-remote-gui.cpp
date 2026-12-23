@@ -91,6 +91,9 @@
 #include "StatisticsDlg.h" // Needed for CStatisticsDlg
 #include "KadDlg.h"        // Needed for CKadDlg::UpdateGraph
 #include "ArchSpecific.h"  // Needed for ENDIAN_NTOHL
+#ifdef __WXMAC__
+#include "MacAppHelper.h" // Needed for mac_mark_host_field
+#endif
 
 CEConnectDlg::CEConnectDlg()
 : wxDialog(theApp->amuledlg, -1, _("Connect to remote amule"), wxDefaultPosition)
@@ -111,6 +114,9 @@ CEConnectDlg::CEConnectDlg()
 	CastChild(ID_REMOTE_PORT, wxTextCtrl)->SetValue(pref_port);
 	CastChild(ID_EC_PASSWD, wxTextCtrl)->SetValue(pwd_hash);
 	CastChild(ID_EC_FORCE_ZLIB, wxCheckBox)->SetValue(pref_force_zlib != 0);
+#ifdef __WXMAC__
+	mac_mark_host_field(CastChild(ID_REMOTE_HOST, wxTextCtrl)->GetHandle());
+#endif
 
 	CentreOnParent();
 }
