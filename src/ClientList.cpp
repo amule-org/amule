@@ -503,7 +503,7 @@ bool CClientList::AttachToAlreadyKnown(
 				if (found_client->IsConnected() &&
 					(found_client->GetUserAddress() != tocheck->GetUserAddress() ||
 						found_client->GetUserPort() != tocheck->GetUserPort())) {
-					// if found_client is connected and has the IS_IDENTIFIED, it's safe
+					// if found_client is connected and proved its identity, it's safe
 					// to say that the other one is a bad guy -- unless it arrived from
 					// another address of the same host, which a ban by address would
 					// lock out for good. That connection is still refused below; only
@@ -515,7 +515,7 @@ bool CClientList::AttachToAlreadyKnown(
 							: CNetworkAddress::Absent();
 					// A dual-stack peer reaches us over either family, and its IPv4 and
 					// IPv6 cannot be matched to one host: refused below, but no ban.
-					if (found_client->IsIdentified() &&
+					if (found_client->HasProvenIdentity() &&
 						!PeerAddressing::IsSameHostAddress(
 							found_client->GetUserAddress(),
 							tocheck->GetUserAddress(),
@@ -1221,18 +1221,23 @@ CUpDownClient *CClientList::FindChatClient(const CChatPeer &peer) const
 	if (peer.IsEmpty()) {
 		return nullptr;
 	}
-	CUpDownClient *found = nullptr;
+	// Several clients can have the hash of the peer, so one that proved its identity comes first.
+	CUpDownClient *connected = nullptr;
+	CUpDownClient *offline = nullptr;
 	for (const auto &entry : m_clientList) {
 		CUpDownClient *client = entry.second.GetClient();
 		if (client->GetChatPeer() == peer &&
 			(!client->HasValidHash() || client->GetUserHash() == peer.Hash())) {
-			if (client->IsConnected()) {
+			if (!client->IsConnected()) {
+				offline = client;
+			} else if (client->HasProvenIdentity()) {
 				return client;
+			} else if (connected == nullptr) {
+				connected = client;
 			}
-			found = client;
 		}
 	}
-	return found;
+	return connected != nullptr ? connected : offline;
 }
 
 CChatPeer CClientList::ResolveLegacyChatPeer(uint64 gui_id) const

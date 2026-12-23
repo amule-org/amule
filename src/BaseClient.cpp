@@ -333,8 +333,6 @@ void CUpDownClient::Init()
 	m_hasbeenobfuscatinglately = false;
 
 	m_cCaptchasSent = 0;
-	m_cMessagesReceived = 0;
-	m_cMessagesSent = 0;
 }
 
 CUpDownClient::~CUpDownClient()
@@ -997,8 +995,8 @@ void CUpDownClient::UpdateFriendLink()
 	}
 	m_Friend = found;
 	if (m_Friend != nullptr) {
-		m_Friend->LinkClient(
-			CCLIENTREF(this, "CUpDownClient::UpdateFriendLink m_Friend->LinkClient"));
+		m_Friend->LinkClient(CCLIENTREF(this, "CUpDownClient::UpdateFriendLink m_Friend->LinkClient"),
+			GetHashProof() == SecIdent::HashProof::Given);
 	} else {
 		// avoid that an unwanted client instance keeps a friend slot
 		SetFriendSlot(false);
@@ -4030,6 +4028,11 @@ void CUpDownClient::SetSocket(CClientTCPSocket *socket)
 	m_socket = socket;
 	if (m_socket != nullptr) {
 		m_identityProofIsOld = true;
+		m_connectionChat = SChatCount();
+		// From here on the message that the captcha let through counts instead.
+		if (m_nChatCaptchaState == CA_CAPTCHASOLVED) {
+			m_nChatCaptchaState = CA_NONE;
+		}
 	}
 }
 
@@ -4463,9 +4466,7 @@ void CUpDownClient::ProcessSignaturePacket(const uint8_t *pachPacket, uint32 nSi
 		    byChaIPKind,
 		    ownIPAsSeen)) {
 		m_provenIdentity.Set(GetUserHash(), GetUserAddress());
-		if (!IsFriend()) {
-			UpdateFriendLink();
-		}
+		UpdateFriendLink();
 		AddDebugLogLineN(logClient,
 			CFormat("'%s' has passed the secure identification, V2 State: %i") % GetUserName() %
 				byChaIPKind);
@@ -4867,6 +4868,13 @@ uint8 CUpDownClient::GetSecureIdentState()
 	return m_SecureIdentState;
 }
 
+static void CountChatMessage(uint8 &count)
+{
+	if (count < 255) {
+		++count;
+	}
+}
+
 bool CUpDownClient::SendChatMessage(const wxString &message)
 {
 	if (GetChatCaptchaState() == CA_CAPTCHARECV) {
@@ -4876,7 +4884,7 @@ bool CUpDownClient::SendChatMessage(const wxString &message)
 	}
 
 	SetSpammer(false);
-	IncMessagesSent();
+	CountChatMessage(m_chat.sent);
 	// Already connecting?
 	if (GetChatState() == MS_CONNECTING) {
 		// Queue all messages till we're able to send them (or discard them)
@@ -4893,6 +4901,7 @@ bool CUpDownClient::SendChatMessage(const wxString &message)
 		// If we are already connected when we send the first message,
 		// we have to update the chat status.
 		SetChatState(MS_CHATTING);
+		CountChatMessage(m_connectionChat.sent);
 		SendChatPacket(message);
 		return true;
 	} else {
@@ -5516,6 +5525,11 @@ bool CUpDownClient::IsProvenFriend() const
 	return GetHashProof() == SecIdent::HashProof::Given && HasFriendHash();
 }
 
+bool CUpDownClient::IsUnprovenFriend() const
+{
+	return GetHashProof() != SecIdent::HashProof::Given && HasFriendHash();
+}
+
 bool CUpDownClient::IsFriendOnceProven() const
 {
 	return GetHashProof() == SecIdent::HashProof::Pending && HasFriendHash();
@@ -5544,9 +5558,13 @@ bool CUpDownClient::MaySeeSharesOnceProven() const
 
 bool CUpDownClient::MessagesAwaitProof() const
 {
-	return (thePrefs::IsAdvancedSpamfilterEnabled() ||
-		       (thePrefs::MustFilterMessages() && thePrefs::MsgOnlyFriends())) &&
+	return (thePrefs::IsAdvancedSpamfilterEnabled() || thePrefs::MustFilterMessages()) &&
 	       IsFriendOnceProven();
+}
+
+bool CUpDownClient::IsChatting() const
+{
+	return m_byChatstate == MS_CHATTING && (m_connectionChat.sent != 0 || !IsUnprovenFriend());
 }
 
 bool CUpDownClient::IsBadGuy() const
@@ -5705,7 +5723,7 @@ void CUpDownClient::ProcessChatMessage(wxString message)
 		!IsProvenFriend()) {
 		// captcha checks outrank any further checks - if the captcha has been solved, we assume it's
 		// not spam first check if we need to send a captcha request to this client
-		if (GetMessagesSent() == 0 && GetMessagesReceived() == 0 &&
+		if (GetChatCount().sent == 0 && GetChatCount().received == 0 &&
 			GetChatCaptchaState() != CA_CAPTCHASOLVED) {
 			// we have never sent a message to this client, and no message from him has ever
 			// passed our filters
@@ -5816,7 +5834,7 @@ void CUpDownClient::ProcessChatMessage(wxString message)
 			// First fixed criteria: a client that sends an URL in its first message before I
 			// respond has a 99.9% chance of being some poor guy advertising his leech mod, or
 			// selling you something.
-			if (GetMessagesSent() == 0) {
+			if (GetChatCount().sent == 0) {
 				static wxArrayString urlindicators(wxStringTokenize(
 					"http:|www.|.de |.net |.com |.org |.to |.tk |.cc |.fr "
 					"|ftp:|ed2k:|https:|ftp.|.info|.biz|.uk|.eu|.es|.tv|.cn|.tw|.ws|.nu|."
@@ -5830,7 +5848,7 @@ void CUpDownClient::ProcessChatMessage(wxString message)
 				}
 				// second fixed criteria: he sent me 4 or more messages and I didn't answer
 				// him once
-				if (GetMessagesReceived() > 3) {
+				if (GetChatCount().received > 3) {
 					bIsSpam = true;
 				}
 			}
@@ -5839,7 +5857,10 @@ void CUpDownClient::ProcessChatMessage(wxString message)
 			AddDebugLogLineN(
 				logClient, CFormat("'%s' has been marked as spammer") % GetUserName());
 			SetSpammer(true);
-			theApp->clientlist->CloseChatSession(GetChatPeer());
+			// A chat with the hash of a friend is the one with the friend.
+			if (!HasFriendHash()) {
+				theApp->clientlist->CloseChatSession(GetChatPeer());
+			}
 			return;
 		}
 	}
@@ -5849,7 +5870,8 @@ void CUpDownClient::ProcessChatMessage(wxString message)
 		logMsg += ": " + message;
 	}
 	AddLogLineC(logMsg);
-	IncMessagesReceived();
+	CountChatMessage(m_chat.received);
+	CountChatMessage(m_connectionChat.received);
 
 	// Record in the core store BEFORE the GUI notify. Both builds reach this line -- it is the
 	// single inbound choke point -- so this is what gives amulegui and amuleapi a transcript at
@@ -5874,7 +5896,7 @@ bool CUpDownClient::IsMessageFiltered(const wxString &message)
 	// MustFilterMessages() gates every rule below it: the friends-only and
 	// unknown-client rules are presented as sub-options of that switch by both
 	// the desktop dialog and the Web UI, which grey them out while it is off.
-	if (GetChatState() != MS_CHATTING && thePrefs::MustFilterMessages()) {
+	if (!IsChatting() && thePrefs::MustFilterMessages()) {
 		if (thePrefs::MsgOnlyFriends() && !IsProvenFriend()) {
 			filtered = true;
 		} else if (thePrefs::MsgOnlySecure() && GetUserName().IsEmpty()) {

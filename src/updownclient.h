@@ -837,10 +837,16 @@ public:
 	void ProcessCaptchaReqRes(uint8 nStatus);
 	void ProcessChatMessage(wxString message);
 	// message filtering
-	uint8 GetMessagesReceived() const { return m_cMessagesReceived; }
-	void IncMessagesReceived() { m_cMessagesReceived < 255 ? ++m_cMessagesReceived : 255; }
-	uint8 GetMessagesSent() const { return m_cMessagesSent; }
-	void IncMessagesSent() { m_cMessagesSent < 255 ? ++m_cMessagesSent : 255; }
+	struct SChatCount
+	{
+		uint8 received = 0; // messages from this client that we showed
+		uint8 sent = 0;     // our messages to it
+	};
+	//! The messages that the filters count. This object outlives a connection, and another client with
+	//! the hash of a friend can take it over. So without the proof only this connection counts.
+	const SChatCount &GetChatCount() const { return IsUnprovenFriend() ? m_connectionChat : m_chat; }
+	//! Whether we are in a chat with this client, by the same rule.
+	bool IsChatting() const;
 	bool IsSpammer() const { return m_fIsSpammer; }
 	void SetSpammer(bool bVal);
 	bool IsMessageFiltered(const wxString &message);
@@ -1218,6 +1224,8 @@ public:
 	//! Whether this client is a friend, as far as we can tell. A friend can have two connections, but
 	//! IsFriend() is true for one only.
 	bool IsProvenFriend() const;
+	//! Whether this client has the hash of a friend and did not prove, so far, that it is the friend.
+	bool IsUnprovenFriend() const;
 	//! Whether only a signature on its way tells if this client is a friend.
 	bool IsFriendOnceProven() const;
 	//! Whether this client may see our shares.
@@ -1576,8 +1584,8 @@ private:
 	uint32 m_chatCaptchaId = 0;
 	uint8 m_cCaptchasSent;
 	int8 m_iRating;
-	uint8 m_cMessagesReceived; // count of chatmessages he sent to me
-	uint8 m_cMessagesSent;     // count of chatmessages I sent to him
+	SChatCount m_chat;
+	SChatCount m_connectionChat; // on the current connection only
 	wxString m_strCaptchaChallenge;
 	wxString m_strCaptchaPendingMsg;
 
