@@ -122,7 +122,7 @@ private:
 		bool address_session,
 		CHttpServer::Response &r,
 		CJsonWriter &w);
-	// The session's `address_session`, `user` and `logout_url` keys.
+	// The session's `allowlisted`, `user` and `logout_url` keys.
 	void WriteSessionSource(CJsonWriter &w, const std::string &user, bool address_session) const;
 	CHttpServer::Response HandleStatus(const CHttpServer::Request &);
 	CHttpServer::Response HandleDownloads(const CHttpServer::Request &);

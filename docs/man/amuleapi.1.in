@@ -114,19 +114,23 @@ To let selected clients start an admin session without a password, set
 [Auth]/AuthBypassEnabled=1 and list their IP addresses or CIDR networks in
 [Auth]/AuthBypassAllowlist, separated by commas. For example, use 127.0.0.1,::1
 for loopback. Automatic sign\-in is off by default. An empty list allows
-no passwordless sign\-ins.
+no address\-based sign\-ins.
+Do not list loopback addresses if a reverse proxy runs on the same machine.
 .IP
 The web interface starts a session automatically. Existing sessions keep
 their role, including guest access. Scripts can request a token by calling
 GET /api/v1/auth/session?include_token=true without an existing session.
 Each use of an address session requires a listed peer address.
 amuleapi ignores forwarded client addresses.
+Requests with recognized forwarding headers cannot start or use an address
+session. Password and proxy sign\-in still work.
+Listing a proxy that sends none of these headers can grant admin access
+to all its clients.
 .IP
 Use an IP address or localhost in the URL, or set [Auth]/AuthBypassHost to
 the host name including any non\-default port. The comparison ignores case.
-Listing a proxy grants admin access to everyone it forwards. The allowlist
-must not overlap with [Auth]/ProxyAuthTrustedAddresses when proxy sign\-in
-is enabled. Restart amuleapi after changing the list.
+The allowlist must not overlap with [Auth]/ProxyAuthTrustedAddresses when
+proxy sign\-in is enabled. Restart amuleapi after changing the list.
 .IP
 With automatic sign\-in enabled and a nonempty list, amuleapi logs a warning
 at startup. The networks 0.0.0.0/0 and ::/0 allow all IPv4 and all native

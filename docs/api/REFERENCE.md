@@ -160,6 +160,12 @@ no peers. `0.0.0.0/0` covers all IPv4 clients, including IPv4-mapped IPv6 peers.
 `::/0` covers all native IPv6 clients. Remove an address from the list and
 restart amuleapi to deny that address further use of existing address sessions.
 
+Requests carrying `Forwarded`, `Via`, `X-Forwarded-For`, `X-Forwarded-Host`,
+`X-Forwarded-Proto`, `X-Forwarded-Port` or `X-Real-IP` cannot start or use
+an address session. Header names are case-insensitive and even an empty value
+counts. Password and reverse proxy sign-in still work. A proxy that sends none
+of these headers cannot be detected.
+
 To start an address session, `Host` must be a literal IP, `localhost` or the
 configured `AuthBypassHost` (case-insensitive, including any non-default port).
 When present, `Origin` must match that authority and `Sec-Fetch-Site` must be
@@ -188,12 +194,12 @@ The two are equivalent.
 
 | Mode | Body keys | Set-Cookie |
 |------|-----------|------------|
-| Default (cookie) | `role`, `expires_at`, `session_id`, `address_session`, `user`, `logout_url` | yes |
-| Token opt-in | `token`, `role`, `expires_at`, `session_id`, `address_session`, `user`, `logout_url` | yes (cookie also goes out so a hybrid client can use either) |
+| Default (cookie) | `role`, `expires_at`, `session_id`, `allowlisted`, `user`, `logout_url` | yes |
+| Token opt-in | `token`, `role`, `expires_at`, `session_id`, `allowlisted`, `user`, `logout_url` | yes (cookie also goes out so a hybrid client can use either) |
 
 `include_token` adds exactly the one key it names: `session_id` and `expires_at` are unconditional, so a cookie client can identify and expire its own session without asking for a token it will not use.
 
-`address_session` is always present. It is `true` only for a session started by address.
+`allowlisted` is always present. It is `true` only for a session started by address.
 `user` and `logout_url` are `null` for password and address sessions. They are set only for a session that a reverse proxy started (see [Reverse proxy sign-in](#reverse-proxy-sign-in)).
 
 ### Role model
@@ -783,7 +789,7 @@ HTTP/1.1 200 OK
 Set-Cookie: amuleapi_token=eyJhbGciOi...; HttpOnly; SameSite=Strict; Path=/api/v1; Max-Age=86400
 Content-Type: application/json
 
-{"role":"admin","expires_at":1781434800,"session_id":"b3iY9oA1tUW2pK...","address_session":false,"user":null,"logout_url":null}
+{"role":"admin","expires_at":1781434800,"session_id":"b3iY9oA1tUW2pK...","allowlisted":false,"user":null,"logout_url":null}
 ```
 
 **Token opt-in request:**
@@ -800,7 +806,7 @@ curl -s -X POST "http://$HOST/api/v1/auth/login?include_token=true" \
   "role": "admin",
   "expires_at": 1781434800,
   "session_id": "b3iY9oA1tUW2pK...",
-  "address_session": false,
+  "allowlisted": false,
   "user": null,
   "logout_url": null
 }
@@ -835,9 +841,10 @@ curl -i -X POST -H "Authorization: Bearer $TOKEN" http://$HOST/api/v1/auth/logou
 
 Returns the verified bearer's role and expiry. Useful for SPA bootstrap.
 
-With [address-based sign-in](#address-based-authentication-bypass), a listed
-peer with a missing, expired or rejected cookie gets a new admin session and
-a `Set-Cookie` header. A valid session keeps its role, including `guest`.
+With [address-based sign-in](#address-based-authentication-bypass), a directly
+connected, listed peer with a missing, expired or rejected cookie gets a new
+admin session and a `Set-Cookie` header. A valid session keeps its role,
+including `guest`.
 `HEAD` can also start a session and returns the same headers without a response body.
 To get a token in the JSON response, start a session without sending an existing
 cookie or bearer token. Use `GET` with `?include_token=true` or `Accept: application/jwt`.
@@ -858,7 +865,7 @@ curl -s -H "Authorization: Bearer $TOKEN" http://$HOST/api/v1/auth/session
   "role": "admin",
   "session_id": "b3iY9oA1tUW2pK...",
   "expires_at": 1781434800,
-  "address_session": true,
+  "allowlisted": true,
   "user": null,
   "logout_url": null
 }
@@ -877,7 +884,7 @@ HTTP/1.1 200 OK
 Set-Cookie: amuleapi_token=eyJhbGciOi...; HttpOnly; SameSite=Strict; Path=/api/v1; Max-Age=86400
 Content-Type: application/json
 
-{"role":"admin","expires_at":1781434800,"session_id":"Xc1v8sQ0Wm3kLp...","address_session":false,"user":"alice","logout_url":"https://auth.example.com/logout"}
+{"role":"admin","expires_at":1781434800,"session_id":"Xc1v8sQ0Wm3kLp...","allowlisted":false,"user":"alice","logout_url":"https://auth.example.com/logout"}
 ```
 
 **Errors:** `401 unauthorized` when there is no valid session and neither address nor proxy sign-in applies.
@@ -939,7 +946,7 @@ curl -s -X PATCH -H "Authorization: Bearer $TOKEN" \
   "role": "admin",
   "expires_at": 1781521200,
   "session_id": "9pQ2xR7mLk4vTn...",
-  "address_session": false,
+  "allowlisted": false,
   "user": null,
   "logout_url": null
 }

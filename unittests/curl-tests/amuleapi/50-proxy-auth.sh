@@ -97,11 +97,11 @@ else
 	_fail "startup log warns that proxy sign-in is on" "log: $(head -c 600 "$LOG")"
 fi
 
-_curl -H "Remote-User: alice" "$P/auth/session"
-_assert_status 200 "GET /auth/session with Remote-User starts a session"
+_curl -H "Remote-User: alice" -H "X-Forwarded-Host: web.example" "$P/auth/session"
+_assert_status 200 "GET /auth/session with Remote-User starts a session even with a forwarding header"
 _assert_json_eq '.user' alice "session user is the header value"
 _assert_json_eq '.role' admin "session role is ProxyAuthRole"
-_assert_json_eq '.address_session == false' true "a new proxy session reports address_session=false"
+_assert_json_eq '.allowlisted == false' true "a new proxy session reports allowlisted=false"
 _assert_json_eq '.logout_url' "$LOGOUT_URL" "session carries ProxyAuthLogoutUrl"
 _assert_json_eq 'has("token")' false "the token is not in the body"
 _assert_header_contains "HttpOnly; SameSite=Strict" "session cookie is HttpOnly, SameSite=Strict"
@@ -113,10 +113,10 @@ ALICE_SID=$(_jq '.session_id')
 _curl -H "Cookie: amuleapi_token=$ALICE" -H "Remote-User: alice" "$P/auth/session"
 _assert_status 200 "GET /auth/session with the cookie and the same user"
 _assert_json_eq '.session_id' "$ALICE_SID" "the existing session is kept"
-_assert_json_eq '.address_session == false' true "an existing proxy session reports address_session=false"
+_assert_json_eq '.allowlisted == false' true "an existing proxy session reports allowlisted=false"
 _assert_eq "" "$(_cookie)" "no new cookie for a session that is still valid"
 
-_curl -H "Cookie: amuleapi_token=$ALICE" -H "Remote-User: alice" "$P/auth/passwords"
+_curl -H "Cookie: amuleapi_token=$ALICE" -H "Remote-User: alice" -H "Via: 1.1 proxy" "$P/auth/passwords"
 _assert_status 200 "admin route with the proxy cookie and header"
 
 _curl -H "Remote-User: alice" "$P/auth/passwords"
@@ -207,7 +207,7 @@ _assert_json_eq '.user' bob "the new session is for the same user"
 _curl -H "Remote-User: carol" "$P/auth/session"
 _assert_status 200 "GET /auth/session as guest"
 _assert_json_eq '.role' guest "session role is guest"
-_assert_json_eq '.address_session == false' true "a guest proxy session reports address_session=false"
+_assert_json_eq '.allowlisted == false' true "a guest proxy session reports allowlisted=false"
 _assert_json_eq '.logout_url' null "logout_url is null when not configured"
 CAROL=$(_cookie)
 _curl -H "Cookie: amuleapi_token=$CAROL" -H "Remote-User: carol" "$P/auth/passwords"

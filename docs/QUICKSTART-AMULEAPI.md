@@ -248,12 +248,19 @@ AuthBypassEnabled=1
 AuthBypassAllowlist=127.0.0.1,::1
 ```
 
+**Do not list loopback addresses if a reverse proxy runs on the same machine.**
+If the proxy sends none of the [recognized headers](api/REFERENCE.md#address-based-authentication-bypass),
+every visitor can appear local and get admin access.
+
 **Anyone connecting from a listed address can read shared files and delete
 completed files.** This includes other users on the same machine and anyone
 connecting through the SSH tunnel above.
 
-The Web UI gets a session cookie automatically. It hides the sign-out
-button because a listed client can immediately start another session.
+A valid guest session stays guest, but a listed client can start an admin
+session simply by omitting the guest cookie.
+
+The Web UI gets a session cookie automatically. For address sessions it hides
+the sign-out button because a listed client can immediately start another session.
 If the session ends, the UI tries to sign in again once. To revoke access,
 remove the address or set `AuthBypassEnabled=0` and restart amuleapi.
 
@@ -278,7 +285,7 @@ has host bits set.
 | `::/0` | All native IPv6 clients |
 | `0.0.0.0/0,::/0` | All clients in both families |
 
-**With both ranges, anyone who can reach amuleapi can administer it.**
+**With both ranges, anyone who can reach amuleapi directly can administer it.**
 Restrict access to the listener before enabling them. Smaller networks can
 also cover the entire address space when combined.
 
@@ -288,6 +295,9 @@ one warning at startup. It identifies each address family with an explicit
 family. For example, `192.0.2.0/24,::/0` allows all IPv6 clients and only
 the configured IPv4 subnet. The warning omits individual addresses.
 
+With a nonempty list and automatic sign-in enabled, amuleapi also sends
+`frame-ancestors 'self'`. Dashboards on other origins cannot embed the Web UI.
+
 Open the UI by IP address or `localhost`. To use a hostname, set
 `AuthBypassHost=amule.example.com` to match the browser's `Host` header,
 including any non-default port. The comparison ignores case. The client
@@ -296,7 +306,8 @@ The listener, EC login and password requirement for non-loopback binds
 stay the same.
 
 amuleapi sees the proxy's address, regardless of `X-Forwarded-For`.
-Listing a proxy gives admin access to everyone it forwards. Have it check
+Requests with recognized forwarding headers cannot start or use an address
+session. Password and proxy sign-in still work. Have the proxy check
 every request, including file downloads and events, preserve `Host` and
 `Origin`, and strip its own login credentials. To pass a user name or
 assign the guest role, use the proxy settings below. An address cannot

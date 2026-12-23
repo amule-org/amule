@@ -552,7 +552,7 @@ void CamuleapiApp::TextShell(const wxString & /*prompt*/)
 		}
 		webapi::CLogDiagnostic(LogLevel::Warning, "Auth")
 			<< "AuthBypassAllowlist enables passwordless admin sign-in for " << scope
-			<< ". All clients behind a listed proxy share this access.\n";
+			<< ". Clients behind a listed proxy may inherit this access.\n";
 	}
 	const webapi::ProxyAuthPolicy &proxy = m_apiConfig.AuthCfg().proxy;
 	if (proxy.Enabled()) {

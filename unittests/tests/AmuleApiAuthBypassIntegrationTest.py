@@ -47,7 +47,7 @@ def run(daemon, api):
                     headers = {**(headers or {}), 'Connection': 'close'}
                 conn.request(method, '/api/v1' + path, headers=headers or {})
                 response = conn.getresponse()
-                assert response.status == status, (path, response.status, status)
+                assert response.status == status, (path, tuple(headers or ()), response.status, status)
                 cookie = response.getheader('Set-Cookie')
                 assert bool(cookie) == new_cookie, path
                 if path.startswith('/auth/session') and status == 200:
@@ -62,8 +62,10 @@ def run(daemon, api):
                 if status != 200:
                     return
                 data = json.load(response)
+                if path.startswith('/auth/session'):
+                    assert 'address_session' not in data
                 if new_cookie:
-                    assert data['role'] == 'admin' and data['address_session'] is True
+                    assert data['role'] == 'admin' and data['allowlisted'] is True
                     assert data['session_id'] and data['expires_at'] > time.time()
                     assert data['user'] is None and data['logout_url'] is None
                     if 'token' in data:
@@ -103,7 +105,7 @@ def run(daemon, api):
                     warnings = [line for line in output.splitlines() if 'AuthBypassAllowlist' in line]
                     if scope:
                         expected = (f'[Auth] AuthBypassAllowlist enables passwordless admin sign-in for {scope}. '
-                                    'All clients behind a listed proxy share this access.')
+                                    'Clients behind a listed proxy may inherit this access.')
                         assert len(warnings) == 1 and warnings[0].endswith(expected), output
                     else:
                         assert not warnings, output
@@ -124,7 +126,7 @@ def run(daemon, api):
                 valid = address_cookie(web, now - 120, now + 60)
                 expired = address_cookie(web, now - 120, now - 60)
                 current = request('/auth/session', 200, headers=valid)
-                assert current['session_id'] == 'expiry-test' and current['address_session'] is True
+                assert current['session_id'] == 'expiry-test' and current['allowlisted'] is True
                 request('/status', 401, headers=expired)
                 renewed = request('/auth/session', 200, headers=expired, new_cookie=True)
                 assert renewed['session_id'] != current['session_id']
@@ -138,10 +140,32 @@ def run(daemon, api):
                 bearer = {'Authorization': 'Bearer ' + session['token']}
                 cookie = {'Cookie': 'amuleapi_token=' + session['token']}
                 current = request('/auth/session', 200, headers=cookie)
-                assert current['address_session'] and current['session_id'] == session['session_id']
+                assert current['allowlisted'] and current['session_id'] == session['session_id']
                 request('/status', 200, headers=bearer)
                 request('/auth/passwords', 200, headers=cookie)
                 request('/events', 200, 'HEAD', cookie)
+
+                # A proxy on loopback must not grant or use an address session.
+                # Any one header is enough, even with mixed case or an empty value.
+                for name, value in (
+                    ('Forwarded', 'for=127.0.0.1'),
+                    ('Via', '1.1 proxy'),
+                    ('X-Forwarded-For', '127.0.0.1'),
+                    ('X-Forwarded-Host', 'localhost'),
+                    ('X-Forwarded-Proto', 'https'),
+                    ('X-Forwarded-Port', '443'),
+                    ('X-Real-IP', '127.0.0.1'),
+                    ('x-FoRwArDeD-hOsT', ''),
+                ):
+                    forwarded = {name: value}
+                    request('/auth/session?include_token=true', 401, headers=forwarded)
+                    request('/auth/session', 401, headers={**cookie, **forwarded})
+                    request('/status', 401, headers={**bearer, **forwarded})
+                    request('/auth/logout', 401, 'POST', {**cookie, **forwarded})
+                    # A refused logout must not revoke the direct client's token.
+                    request('/status', 200, headers=bearer)
+                request('/events', 401, 'HEAD', dict(bearer, Via='1.1 proxy'))
+
                 request('/status', 401, headers={'Authorization': 'Bearer invalid'})
                 # A rejected cookie cannot start a new session on other routes.
                 request('/status', 401, headers={'Cookie': 'amuleapi_token=invalid'})
@@ -151,11 +175,12 @@ def run(daemon, api):
 
                 status, guest = http(base, '/auth/login?include_token=true', method='POST',
                                      body={'password': 'guestpass'})
-                assert status == 200 and guest['address_session'] is False
+                assert status == 200 and guest['allowlisted'] is False
                 for headers in ({'Authorization': 'Bearer ' + guest['token']},
-                                {'Cookie': 'amuleapi_token=' + guest['token']}):
+                                {'Cookie': 'amuleapi_token=' + guest['token']},
+                                {'Cookie': 'amuleapi_token=' + guest['token'], 'X-Forwarded-Host': 'localhost'}):
                     current = request('/auth/session', 200, headers=headers)
-                    assert current['role'] == 'guest' and current['address_session'] is False
+                    assert current['role'] == 'guest' and current['allowlisted'] is False
                     request('/auth/passwords', 403, headers=headers)
 
                 # Logging out revokes this token. Only the session endpoint can
@@ -174,7 +199,7 @@ def run(daemon, api):
                 time.sleep(1.1)
                 status, changed = http(base, '/auth/passwords?include_token=true', other['token'], 'PATCH',
                                        {'current_password': 'adminpass', 'admin_password': 'newpass'})
-                assert status == 200 and changed['address_session'] is True
+                assert status == 200 and changed['allowlisted'] is True
                 replacement = {'Authorization': 'Bearer ' + changed['token']}
                 request('/status', 200, headers=replacement)
                 request('/status', 401, headers=cookie)
@@ -189,7 +214,7 @@ def run(daemon, api):
 
                 status, login = http(base, '/auth/login?include_token=true', method='POST',
                                      body={'password': 'newpass'})
-                assert status == 200 and login['address_session'] is False
+                assert status == 200 and login['allowlisted'] is False
 
             # Same signing key and credentials. Only the allowed network changed.
             with start(1, '192.0.2.0/24'):

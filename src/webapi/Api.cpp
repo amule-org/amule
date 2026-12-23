@@ -79,6 +79,7 @@
 #endif
 
 #include <algorithm>
+#include <boost/beast/core/string.hpp>
 #include <cerrno>
 #include <fstream>
 #include <optional>
@@ -180,6 +181,35 @@ std::string FindHeaderCaseInsensitive(
 	return std::string();
 }
 
+// A local proxy can make every visitor look like a loopback client. Check
+// header names only. Even an empty value rules out address-based access.
+bool AllowAddressSession(const CHttpServer::Request &req, const webapi::AuthBypass &bypass)
+{
+	if (!bypass.Contains(req.remote_addr)) {
+		return false;
+	}
+
+	// The examples below depend on proxy configuration. A proxy that sends
+	// none of these headers looks like a direct client.
+	static constexpr boost::beast::string_view proxy_headers[] = {
+		"Forwarded",         // IETF RFC 7239, HAProxy
+		"Via",               // IETF RFC 9110, Squid, Apache, Varnish
+		"X-Forwarded-For",   // Squid, NGINX, HAProxy, Apache, Envoy, Traefik
+		"X-Forwarded-Host",  // Apache, NGINX, Traefik, HAProxy
+		"X-Forwarded-Proto", // NGINX, HAProxy, Envoy, Traefik
+		"X-Forwarded-Port",  // Traefik, HAProxy
+		"X-Real-IP",         // NGINX, Traefik
+	};
+	for (const auto &header : req.headers) {
+		for (const auto name : proxy_headers) {
+			if (boost::beast::iequals(header.first, name)) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
 // Authentication and logout select credentials identically, but apply different
 // revocation rules. A nonempty bearer takes precedence even if verification later
 // fails; an absent or empty bearer falls back to the named session cookie.
@@ -196,7 +226,7 @@ std::string ExtractSessionToken(const CHttpServer::Request &req, const std::stri
 
 // Verifies the token ExtractSessionToken picks and rejects revoked tokens.
 // A proxy session requires the same user and role from a trusted proxy.
-// An address session requires a listed peer. A password change invalidates
+// An address session requires a direct, listed peer. A password change invalidates
 // older password and address sessions.
 AuthOutcome AuthenticateRequest(const CHttpServer::Request &req,
 	CJwt &jwt,
@@ -220,7 +250,7 @@ AuthOutcome AuthenticateRequest(const CHttpServer::Request &req,
 		out.rejection = ErrorResponse(401, "unauthorized", "token has been revoked");
 		return out;
 	}
-	if (out.verified.address_session && !auth.bypass.Contains(req.remote_addr)) {
+	if (out.verified.address_session && !AllowAddressSession(req, auth.bypass)) {
 		out.rejection =
 			ErrorResponse(401, "unauthorized", "address no longer allowed for this session");
 		return out;
@@ -2061,7 +2091,7 @@ void CApiDispatcher::BeginSession(const CHttpServer::Request &req,
 
 void CApiDispatcher::WriteSessionSource(CJsonWriter &w, const std::string &user, bool address_session) const
 {
-	w.Key("address_session");
+	w.Key("allowlisted");
 	w.ValueBool(address_session);
 	const std::string &logout_url = m_config.AuthCfg().proxy.logout_url;
 	WriteStringOrNull(w, "user", !user.empty(), user);
@@ -2090,8 +2120,8 @@ CHttpServer::Response CApiDispatcher::HandleLogout(const CHttpServer::Request &r
 
 	// Logout is idempotent: a revoked-but-unexpired token still gets a 204, because
 	// what it asked for has already happened. Otherwise a tab that fires logout twice
-	// sees a 401 and renders a spurious "session expired". Softer than
-	// AuthenticateRequest: reject only bad-sig, expired or missing; revoked is a noop.
+	// sees a 401 and renders a spurious "session expired". Still verify the token
+	// and enforce the same peer restrictions for address sessions.
 	const std::string token = ExtractSessionToken(req, kSessionCookieName);
 	if (token.empty()) {
 		m_authRateLimiter.NoteFailure(ip);
@@ -2099,7 +2129,7 @@ CHttpServer::Response CApiDispatcher::HandleLogout(const CHttpServer::Request &r
 	}
 	CJwt::VerifyResult v;
 	if (!m_jwt.Verify(token, v) ||
-		(v.address_session && !m_config.AuthCfg().bypass.Contains(req.remote_addr))) {
+		(v.address_session && !AllowAddressSession(req, m_config.AuthCfg().bypass))) {
 		m_authRateLimiter.NoteFailure(ip);
 		return ErrorResponse(401, "unauthorized", "invalid or expired token");
 	}
@@ -2150,7 +2180,7 @@ CHttpServer::Response CApiDispatcher::HandleSession(const CHttpServer::Request &
 	const auto &proxy = auth.proxy;
 	const std::string proxy_user =
 		webapi::ProxyAuthUser(proxy, req.remote_addr, req.headers, req.repeated_headers);
-	const bool address_sign_in = auth.bypass.Contains(req.remote_addr) &&
+	const bool address_sign_in = AllowAddressSession(req, auth.bypass) &&
 				     webapi::AllowBypassOrigin(FindHeaderCaseInsensitive(req.headers, "Host"),
 					     FindHeaderCaseInsensitive(req.headers, "Origin"),
 					     FindHeaderCaseInsensitive(req.headers, "Sec-Fetch-Site"),

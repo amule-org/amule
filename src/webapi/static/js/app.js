@@ -114,7 +114,7 @@ const SILENT_SIGN_IN_INTERVAL_MS = 60 * 1000;
 function rememberSession(s) {
   proxyUser = s.user || null;
   proxyLogoutUrl = s.logout_url || null;
-  addressSession = s.address_session === true;
+  addressSession = s.allowlisted === true;
 }
 
 // --- root ---------------------------------------------------------------

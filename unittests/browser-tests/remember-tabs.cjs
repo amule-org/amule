@@ -168,7 +168,7 @@ run(async () => {
   let sessions = 0;
   await page.route('**/api/v1/auth/session', route => {
     sessions++;
-    return route.fulfill({ json: { role: 'admin', address_session: true } });
+    return route.fulfill({ json: { role: 'admin', allowlisted: true } });
   });
   const unauthorized = route => route.fulfill({ status: 401, json: { error: { code: 'unauthorized' } } });
   const login = page.locator('#login-password');
