@@ -4543,12 +4543,12 @@ CECPacket *CECServerSocket::ProcessRequest2(const CECPacket *request)
 				*static_cast<const CEC_Category_Tag *>(request->GetFirstTagSafe()));
 			const CPath catPath(tag.Path());
 			if (theApp->glob_prefs->GetCatCount() >= CPreferences::MaxCategories) {
-				// The GUIs have menu IDs for no more categories, see
-				// CPreferences::MaxCategories. No EC_TAG_CATEGORY_PATH, as with the refusal
-				// below.
+				// See CPreferences::MaxCategories. No EC_TAG_CATEGORY_PATH, as with the
+				// refusal below.
 				response = new CECPacket(EC_OP_FAILED);
-				response->AddTag(CECTag(
-					EC_TAG_STRING, wxTRANSLATE("Only 99 categories are supported.")));
+				response->AddTag(CECTag(EC_TAG_STRING,
+					CFormat(wxString(wxTRANSLATE("Only %u categories are supported."))) %
+						CPreferences::MaxCategories));
 				break;
 			}
 			if (catPath.IsOk() && !theApp->glob_prefs->IsRemoteDirChangeAllowed(catPath)) {

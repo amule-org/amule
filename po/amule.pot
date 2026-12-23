@@ -2895,7 +2895,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr ""
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, c-format
+msgid "Only %u categories are supported."
 msgstr ""
 
 #: src/ExternalConn.cpp
