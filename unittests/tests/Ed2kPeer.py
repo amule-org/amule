@@ -9,8 +9,8 @@ import threading
 import time
 import zlib
 
-from Ed2kWire import (OP_HELLOANSWER, OP_SETREQFILEID, OP_STARTUPLOADREQ, hello, packet, send,
-                      wait_packet)
+from Ed2kWire import (OP_ACCEPTUPLOADREQ, OP_HELLOANSWER, OP_SETREQFILEID, OP_STARTUPLOADREQ, hello, packet,
+                      send, wait_packet)
 from HostAddresses import local_ipv4
 
 
@@ -34,6 +34,32 @@ class Peer:
 
     def close(self):
         self.sock.close()
+
+
+class SlotHolder(Peer):
+    """A Peer that takes an upload slot and keeps it. The daemon closes a connection that gets nothing for
+    40 seconds, and the slot goes with it."""
+
+    TRAFFIC_S = 10
+
+    def __init__(self, address, target, port, name, file_hash):
+        super().__init__(address, target, port, name, file_hash)
+        self.file_hash, self.closing = file_hash, threading.Event()
+        if not self.wait_for(OP_ACCEPTUPLOADREQ, 10):
+            self.close()
+            raise AssertionError(f'{name} got no slot')
+        threading.Thread(target=self._keep, daemon=True).start()
+
+    def _keep(self):
+        while not self.closing.wait(self.TRAFFIC_S):
+            try:
+                send(self.sock, OP_SETREQFILEID, self.file_hash)
+            except OSError:
+                return
+
+    def close(self):
+        self.closing.set()
+        super().close()
 
 
 class Sources:

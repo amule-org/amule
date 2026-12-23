@@ -29,7 +29,7 @@ class ReusingSocket:
     """Model an allocator that reuses a port immediately after socket close."""
     sockets = []
 
-    def __init__(self):
+    def __init__(self, *_):
         self.port = None
         self.closed = False
         self.sockets.append(self)
@@ -40,7 +40,13 @@ class ReusingSocket:
     def __exit__(self, *_):
         self.closed = True
 
+    def setsockopt(self, *_):
+        pass
+
     def bind(self, address):
+        if address[0] == '::':
+            self.port = address[1]
+            return
         assert address == ('0.0.0.0', 0)
         occupied = {sock.port for sock in self.sockets if not sock.closed}
         self.port = next(port for port in range(40000, 40004) if port not in occupied)
@@ -50,13 +56,19 @@ class ReusingSocket:
 
 
 class PortConflictSocket:
-    """Force a peer+3 collision and an occupied client UDP port."""
+    """Force a peer+3 collision and an occupied client UDP port. ipv6 has the (UDP, port) pairs that are taken
+    on IPv6 only, or None for a host without IPv6."""
     tcp_ports = iter(())
     sockets = []
     udp_binds = []
+    ipv6 = frozenset()
 
     def __init__(self, *args):
         self.udp = len(args) > 1 and args[1] == DaemonRunner.socket.SOCK_DGRAM
+        self.family = args[0] if args else DaemonRunner.socket.AF_INET
+        self.v6only = False
+        if self.family == DaemonRunner.socket.AF_INET6 and self.ipv6 is None:
+            raise OSError(errno.EAFNOSUPPORT, 'no IPv6')
         self.port = None
         self.closed = False
         self.sockets.append(self)
@@ -67,7 +79,17 @@ class PortConflictSocket:
     def __exit__(self, *_):
         self.closed = True
 
+    def setsockopt(self, level, option, value):
+        assert (level, option) == (DaemonRunner.socket.IPPROTO_IPV6, DaemonRunner.socket.IPV6_V6ONLY)
+        self.v6only = bool(value)
+
     def bind(self, address):
+        if self.family == DaemonRunner.socket.AF_INET6:
+            assert address[0] == '::' and self.v6only, 'this clashes with the IPv4 socket'
+            if (self.udp, address[1]) in self.ipv6:
+                raise OSError(errno.EADDRINUSE, 'port occupied on IPv6')
+            self.port = address[1]
+            return
         assert address[0] == '0.0.0.0'
         if self.udp:
             self.udp_binds.append(address[1])
@@ -114,13 +136,26 @@ class IntegrationFixtureUnitTest(unittest.TestCase):
         self.assertEqual(PortConflictSocket.udp_binds, [40012, 40022, 40024])
         self.assertTrue(all(sock.closed for sock in PortConflictSocket.sockets))
 
+    def test_ports_taken_on_ipv6_only_are_skipped(self):
+        # The TCP port 40001 and the server UDP port 40014 are taken, each by a socket on [::].
+        for ipv6, expected in ((frozenset({(False, 40001), (True, 40014)}), (40020, 40021)),
+                               (None, (40000, 40001))):
+            with self.subTest(ipv6=ipv6):
+                PortConflictSocket.tcp_ports = iter((40000, 40001, 40010, 40011, 40020, 40021))
+                PortConflictSocket.sockets = []
+                PortConflictSocket.udp_binds = []
+                with patch.object(DaemonRunner.socket, 'socket', PortConflictSocket), \
+                        patch.object(PortConflictSocket, 'ipv6', ipv6):
+                    self.assertEqual(DaemonRunner.free_ports(2, peer_index=1), expected)
+                self.assertTrue(all(sock.closed for sock in PortConflictSocket.sockets))
+
     def test_persistent_udp_conflict_fails_without_hanging(self):
         PortConflictSocket.tcp_ports = cycle((40010, 40011, 40012))
         PortConflictSocket.sockets = []
         PortConflictSocket.udp_binds = []
         with patch.object(DaemonRunner.socket, 'socket', PortConflictSocket):
             with self.assertRaisesRegex(DaemonRunner.PortCollision,
-                                        'Could not select available fixture UDP ports'):
+                                        'Could not select available fixture ports'):
                 DaemonRunner.free_ports(3, udp_indices=(2,), peer_index=1)
         self.assertEqual(PortConflictSocket.udp_binds, [40012] * 32)
         self.assertTrue(all(sock.closed for sock in PortConflictSocket.sockets))

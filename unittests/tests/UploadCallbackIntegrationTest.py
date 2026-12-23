@@ -27,7 +27,7 @@ import time
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
 from ECClient import C, string
-from Ed2kPeer import Peer
+from Ed2kPeer import SlotHolder
 from Ed2kServer import OP_CALLBACKREQUEST, FakeServer
 from Ed2kWire import (OP_ACCEPTUPLOADREQ, OP_CANCELTRANSFER, OP_HELLOANSWER, OP_SETREQFILEID,
                       OP_STARTUPLOADREQ, hello, packet, send, wait_packet)
@@ -77,9 +77,8 @@ def take_slots(stack, address, peer_port, file_hash):
     """Two scripted peers that hold both upload slots of the daemon at peer_port."""
     holders = []
     for name in ('callback-holder-1', 'callback-holder-2'):
-        holders.append(Peer(address, address, peer_port, name, file_hash))
+        holders.append(SlotHolder(address, address, peer_port, name, file_hash))
         stack.callback(holders[-1].close)
-        assert holders[-1].wait_for(OP_ACCEPTUPLOADREQ, 10), f'{name} got no slot'
     return holders
 
 
@@ -152,13 +151,8 @@ def check_server_punch(binary):
                      lambda: [number(fields, 'EC_TAG_CLIENT_REMOTE_QUEUE_RANK')
                               for fields in b.peer_clients(a)] == [1], 60)
 
-            def queued_alone():
-                # Traffic keeps the holders' connections, and with them their slots.
-                for holder in holders:
-                    send(holder.sock, OP_SETREQFILEID, file_hash)
-                return not connected(a, b) and not connected(b, a)
-
-            wait_for(a.proc, "b's connection to end", queued_alone, 90, interval=5)
+            wait_for(a.proc, "b's connection to end", lambda: not connected(a, b) and not connected(b, a), 90,
+                     interval=5)
             result['requests'] = set(server.requests)
             assert server.requests == {(LOWIDS[1], LOWIDS[0])}, 'a punch with no free slot'
 

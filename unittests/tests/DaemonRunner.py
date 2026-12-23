@@ -232,7 +232,8 @@ def print_console(console):
 def free_ports(n, udp_indices=(), peer_index=None):
     # Reserve TCP ports together, then check any UDP ports the daemon will use.
     # The daemon also binds a server UDP socket at its peer TCP port plus 3.
-    # Probe all addresses: a port free on loopback can be taken on the one the daemon binds.
+    # Probe all addresses: a port free on loopback can be taken on the one the daemon binds. That
+    # can be [::] too.
     for _ in range(32):
         with ExitStack() as stack:
             sockets = [stack.enter_context(socket.socket()) for _ in range(n)]
@@ -247,14 +248,22 @@ def free_ports(n, udp_indices=(), peer_index=None):
                 udp_ports.append(server_udp_port)
             if len(set(udp_ports)) != len(udp_ports):
                 continue
-            for port in udp_ports:
-                sock = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_DGRAM))
+            probes = [(socket.AF_INET6, socket.SOCK_STREAM, port) for port in ports]
+            probes += [(family, socket.SOCK_DGRAM, port) for port in udp_ports
+                       for family in (socket.AF_INET, socket.AF_INET6)]
+            for family, kind, port in probes:
                 try:
-                    sock.bind(('0.0.0.0', port))
+                    sock = stack.enter_context(socket.socket(family, kind))
+                    if family == socket.AF_INET6:
+                        # Else it would clash with the socket that holds the port on IPv4.
+                        sock.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+                    sock.bind(('::' if family == socket.AF_INET6 else '0.0.0.0', port))
                 except OSError as error:
-                    if error.errno != errno.EADDRINUSE:
+                    if error.errno == errno.EADDRINUSE:
+                        break
+                    # A host without IPv6 has nothing to probe there.
+                    if family != socket.AF_INET6 or error.errno not in (errno.EAFNOSUPPORT, errno.EADDRNOTAVAIL):
                         raise
-                    break
             else:
                 return ports
-    raise PortCollision('Could not select available fixture UDP ports after 32 attempts')
+    raise PortCollision('Could not select available fixture ports after 32 attempts')
