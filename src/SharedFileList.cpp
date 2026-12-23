@@ -1540,6 +1540,12 @@ void CSharedFileList::NotifyPathModified(const wxString &fullPath)
 	if (file == NULL) {
 		if (!m_rehashDelay.IsWaiting(key)) {
 			NotifyPathAdded(fullPath);
+			return;
+		}
+		time_t date;
+		sint64 size;
+		if (CPath(fullPath).GetFileStat(date, size)) {
+			HashAgainWhenQuiet(fullPath, date, size);
 		}
 		return;
 	}
@@ -1558,23 +1564,26 @@ void CSharedFileList::NotifyPathModified(const wxString &fullPath)
 
 	// Same size, same mtime: content unchanged, and the event is dropped.
 	if (DetachIfChanged(file, fullPath, fdiskDate, fdiskSize)) {
-		m_rehashDelay.OnChanged(key, fullPath, fdiskDate, fdiskSize, ::GetTickCount64());
+		HashAgainWhenQuiet(fullPath, fdiskDate, fdiskSize);
 	}
 }
 
-bool CSharedFileList::HashAgainWhenQuiet(const wxString &fullPath, time_t date, sint64 size)
+void CSharedFileList::HashAgainWhenQuiet(const wxString &fullPath, time_t date, sint64 size)
 {
-	if (!m_dirWatcher || !m_dirWatcher->IsEnabled()) {
-		return false;
+	if (m_rehashDelay.OnChanged(NormalizePathKey(fullPath), fullPath, date, size, ::GetTickCount64())) {
+		AddLogLineN(CFormat(_("File changed, not shared until it stays unchanged: %s")) % fullPath);
 	}
-	m_rehashDelay.OnChanged(NormalizePathKey(fullPath), fullPath, date, size, ::GetTickCount64());
-	return true;
 }
 
 void CSharedFileList::HashQuietFiles()
 {
 	const auto stat = [](const wxString &path, time_t &date, sint64 &size) {
-		return CPath(path).GetFileStat(date, size);
+		const CPath file(path);
+		if (file.GetFileStat(date, size)) {
+			return CRehashDelay::DiskState::Read;
+		}
+		return file.FileExists() ? CRehashDelay::DiskState::Unreadable
+					 : CRehashDelay::DiskState::Gone;
 	};
 	for (const wxString &path : m_rehashDelay.TakeDue(::GetTickCount64(), stat)) {
 		NotifyPathModified(path);
@@ -1588,8 +1597,7 @@ bool CSharedFileList::DetachIfChanged(CKnownFile *file, const wxString &path, ti
 	}
 
 	// Size or mtime moved: the content has changed and the existing hashes are stale.
-	AddDebugLogLineN(logKnownFiles,
-		CFormat("Content changed on '%s' (size/mtime delta), not shared until hashed again") % path);
+	AddDebugLogLineN(logKnownFiles, CFormat("Content changed on '%s' (size/mtime delta)") % path);
 	RemoveFile(file);
 	return true;
 }

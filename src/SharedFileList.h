@@ -284,9 +284,9 @@ public:
 	void NotifyPathRemoved(const wxString &fullPath);
 	void NotifyPathModified(const wxString &fullPath);
 
-	//! For a file written to while it was hashed, `date` and `size` being the ones on the disk.
-	//! False when the watcher is off: nothing would tell when the file changes again.
-	bool HashAgainWhenQuiet(const wxString &fullPath, time_t date, sint64 size);
+	//! For a changed file that is not shared any more, `date` and `size` being the ones on the
+	//! disk. See CRehashDelay.
+	void HashAgainWhenQuiet(const wxString &fullPath, time_t date, sint64 size);
 
 	// Detach every shared file under `dirPath`, for a renamed or deleted dir whose subtree
 	// moves with no per-file events. The prefix match is separator-anchored, so ".../Season 1"

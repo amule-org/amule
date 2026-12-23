@@ -27,6 +27,7 @@
 
 #include <algorithm>
 #include <ctime>
+#include <iterator>
 #include <unordered_map>
 #include <vector>
 #include <wx/string.h>
@@ -34,23 +35,35 @@
 #include "Types.h"
 
 // When to hash a changed shared file again. Each hash reads the whole file, so one that another
-// program is still writing has to stay unchanged for a while first (issue #3028). The wait doubles
-// after each hash, so a file written now and then is not read again after every write either.
+// program is still writing has to stay unchanged for a while first. The wait doubles after each
+// hash, so a file written now and then is not read again after every write either.
 class CRehashDelay
 {
 public:
 	static constexpr uint64 kFirstQuietMs = 10 * 1000;
 	static constexpr uint64 kMaxQuietMs = 60 * 60 * 1000;
 
-	// The file no longer matches its last hash; `date` and `size` are the ones on the disk.
-	void OnChanged(const wxString &key, const wxString &path, time_t date, sint64 size, uint64 now)
+	enum class DiskState
+	{
+		Read,
+		Unreadable, // On Windows, while another program holds the file.
+		Gone,
+	};
+
+	// The file no longer matches its last hash; `date` and `size` are the ones on the disk. The
+	// wait counts from the last change. True when it starts, false when it goes on.
+	bool OnChanged(const wxString &key, const wxString &path, time_t date, sint64 size, uint64 now)
 	{
 		Entry &entry = m_entries[key];
-		entry.path = path;
-		entry.date = date;
-		entry.size = size;
-		entry.since = now;
-		entry.waiting = true;
+		const bool starts = !entry.waiting;
+		if (starts || date != entry.date || size != entry.size) {
+			entry.path = path;
+			entry.date = date;
+			entry.size = size;
+			entry.since = now;
+			entry.waiting = true;
+		}
+		return starts;
 	}
 
 	bool IsWaiting(const wxString &key) const
@@ -59,9 +72,9 @@ public:
 		return it != m_entries.end() && it->second.waiting;
 	}
 
-	// The files to hash now. `stat(path, date, size)` reads the disk and is false for a file that
-	// is gone. The disk decides, not the watcher's events: those are held back while they keep
-	// coming.
+	// The files to hash now. `stat(path, date, size)` reads the disk and returns a DiskState. The
+	// watcher's events are not enough: they are held back while they keep coming, and there are
+	// none with the watcher off.
 	template <typename Stat> std::vector<wxString> TakeDue(uint64 now, Stat stat)
 	{
 		std::vector<wxString> due;
@@ -73,20 +86,23 @@ public:
 				continue;
 			}
 			if (elapsed >= entry.quietMs) {
-				time_t date;
-				sint64 size;
-				if (!stat(entry.path, date, size)) {
+				time_t date = 0;
+				sint64 size = 0;
+				const DiskState state = stat(entry.path, date, size);
+				if (state == DiskState::Gone) {
 					it = m_entries.erase(it);
 					continue;
 				}
 				entry.since = now;
-				if (date == entry.date && size == entry.size) {
-					entry.waiting = false;
-					entry.quietMs = std::min(entry.quietMs * 2, kMaxQuietMs);
-					due.push_back(entry.path);
-				} else {
-					entry.date = date;
-					entry.size = size;
+				if (state == DiskState::Read) {
+					if (date == entry.date && size == entry.size) {
+						entry.waiting = false;
+						entry.quietMs = std::min(entry.quietMs * 2, kMaxQuietMs);
+						due.push_back(entry.path);
+					} else {
+						entry.date = date;
+						entry.size = size;
+					}
 				}
 			}
 			++it;

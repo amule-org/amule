@@ -39,28 +39,28 @@ struct Disk
 	CRehashDelay delay;
 	uint64 now = 5000;
 	sint64 size = 100;
-	bool exists = true;
+	CRehashDelay::DiskState state = CRehashDelay::DiskState::Read;
 	unsigned hashes = 0;
 
-	void Change()
+	// True when a wait starts, as the watcher reports the change.
+	bool Change()
 	{
 		++size;
-		// The watcher reports a change only for a file that is shared, so not while it waits.
-		if (!delay.IsWaiting(kFile)) {
-			delay.OnChanged(kFile, kFile, 1, size, now);
-		}
+		return delay.OnChanged(kFile, kFile, 1, size, now);
 	}
+
+	void ChangeUnreported() { ++size; }
 
 	void Run(uint64 seconds)
 	{
+		const auto stat = [this](const wxString &, time_t &date, sint64 &onDisk) {
+			date = 1;
+			onDisk = size;
+			return state;
+		};
 		for (uint64 i = 0; i < seconds; ++i) {
 			now += 1000;
-			hashes += static_cast<unsigned>(
-				delay.TakeDue(now, [this](const wxString &, time_t &date, sint64 &onDisk) {
-					     date = 1;
-					     onDisk = size;
-					     return exists;
-				     }).size());
+			hashes += static_cast<unsigned>(delay.TakeDue(now, stat).size());
 		}
 	}
 
@@ -78,7 +78,7 @@ struct Disk
 TEST(RehashDelay, OneChangeIsHashedOnceAfterTheFirstWait)
 {
 	Disk disk;
-	disk.Change();
+	ASSERT_TRUE(disk.Change());
 	ASSERT_TRUE(disk.delay.IsWaiting(kFile));
 	disk.Run(9);
 	ASSERT_EQUALS(0u, disk.hashes);
@@ -89,10 +89,38 @@ TEST(RehashDelay, OneChangeIsHashedOnceAfterTheFirstWait)
 	ASSERT_EQUALS(1u, disk.hashes);
 }
 
+TEST(RehashDelay, WaitCountsFromTheLastChange)
+{
+	Disk disk;
+	ASSERT_TRUE(disk.Change());
+	disk.Run(4);
+	ASSERT_FALSE(disk.Change());
+	disk.Run(3);
+	// An event without a change on the disk does not count.
+	ASSERT_FALSE(disk.delay.OnChanged(kFile, kFile, 1, disk.size, disk.now));
+	disk.Run(6);
+	ASSERT_EQUALS(0u, disk.hashes);
+	disk.Run(1);
+	ASSERT_EQUALS(1u, disk.hashes);
+}
+
 TEST(RehashDelay, FileBeingWrittenIsHashedOnlyOnceQuiet)
 {
 	Disk disk;
 	disk.WriteEvery(9, 1000);
+	ASSERT_EQUALS(0u, disk.hashes);
+	disk.Run(1);
+	ASSERT_EQUALS(1u, disk.hashes);
+}
+
+TEST(RehashDelay, ChangesTheWatcherDoesNotReportCountToo)
+{
+	Disk disk;
+	disk.Change();
+	for (unsigned i = 0; i < 1000; ++i) {
+		disk.ChangeUnreported();
+		disk.Run(9);
+	}
 	ASSERT_EQUALS(0u, disk.hashes);
 	disk.Run(20);
 	ASSERT_EQUALS(1u, disk.hashes);
@@ -103,12 +131,9 @@ TEST(RehashDelay, SlowWriterIsNotHashedAfterEveryWrite)
 	Disk disk;
 	disk.WriteEvery(60, 1000);
 	// After waits of 10, 20 and 40 s; the next one is longer than the gap between writes.
-	ASSERT_TRUE(disk.hashes <= 4);
-	disk.Run(3600);
-	const unsigned afterwards = disk.hashes;
-	ASSERT_TRUE(afterwards >= 1 && afterwards <= 5);
-	disk.Run(3600);
-	ASSERT_EQUALS(afterwards, disk.hashes);
+	ASSERT_EQUALS(3u, disk.hashes);
+	disk.Run(7200);
+	ASSERT_EQUALS(4u, disk.hashes);
 }
 
 TEST(RehashDelay, WaitStartsShortAgainAfterAnHourWithoutChanges)
@@ -122,16 +147,29 @@ TEST(RehashDelay, WaitStartsShortAgainAfterAnHourWithoutChanges)
 	ASSERT_EQUALS(before + 1, disk.hashes);
 }
 
+TEST(RehashDelay, UnreadableFileKeepsWaiting)
+{
+	Disk disk;
+	disk.Change();
+	disk.state = CRehashDelay::DiskState::Unreadable;
+	disk.Run(100);
+	ASSERT_EQUALS(0u, disk.hashes);
+	ASSERT_TRUE(disk.delay.IsWaiting(kFile));
+	disk.state = CRehashDelay::DiskState::Read;
+	disk.Run(10);
+	ASSERT_EQUALS(1u, disk.hashes);
+}
+
 TEST(RehashDelay, MissingAndForgottenFilesAreDropped)
 {
 	Disk disk;
 	disk.Change();
-	disk.exists = false;
+	disk.state = CRehashDelay::DiskState::Gone;
 	disk.Run(10);
 	ASSERT_EQUALS(0u, disk.hashes);
 	ASSERT_FALSE(disk.delay.IsWaiting(kFile));
 
-	disk.exists = true;
+	disk.state = CRehashDelay::DiskState::Read;
 	disk.Change();
 	disk.delay.ForgetIf([](const wxString &key) { return key == "/share/other.mkv"; });
 	ASSERT_TRUE(disk.delay.IsWaiting(kFile));
