@@ -81,6 +81,7 @@ target_link_libraries (amuleapi
 	PRIVATE mulesocket
 	PRIVATE webcommon
 	PRIVATE picojson_header
+	PRIVATE licensetext
 	PRIVATE wxWidgets::NET
 	PRIVATE ${Boost_LIBRARIES}
 	# zlib powers the on-the-wire gzip encoder in HttpServer (Content-

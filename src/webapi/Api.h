@@ -209,6 +209,8 @@ private:
 	// Accept lowercase alpha-2 codes or unknown; missing or malformed names are 404.
 
 	CHttpServer::Response ServeCountryFlag(const CHttpServer::Request &, const std::string &url_path);
+	// Public /licenses.txt: aMule's license and the third-party notices, compiled in.
+	CHttpServer::Response ServeLicenses(const CHttpServer::Request &);
 	// Rescan shared directories -- amuled re-walks the configured share roots.
 	// EC_OP_SHAREDFILES_RELOAD, with an optional folder in the body.
 	CHttpServer::Response HandleSharedReload(const CHttpServer::Request &);

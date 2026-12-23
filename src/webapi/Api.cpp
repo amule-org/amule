@@ -24,6 +24,7 @@
 
 #include "Api.h"
 #include "ServerListSources.h"
+#include "Licenses.h"
 #include "Metrics.h"
 #include <ConstantTime.h>
 #include "Ed2kFileLink.h"
@@ -1584,6 +1585,14 @@ CHttpServer::Response CApiDispatcher::DispatchToHandler(const CHttpServer::Reque
 		return ServeCountryFlag(req, path);
 	}
 
+	// Compiled in and public, like the flags.
+	if (path == "/licenses.txt") {
+		if (req.method != "GET" && req.method != "HEAD") {
+			return MethodNotAllowed("GET, HEAD", "only GET / HEAD on /licenses.txt");
+		}
+		return ServeLicenses(req);
+	}
+
 	// Anything that matched no /api/v1 route and is a safe method for a non-API path.
 	// ServeStaticFile 404s when StaticRoot is unset, so API-only deployments are
 	// unaffected. Auth is deliberately NOT required: the shell is public, and the API
@@ -1698,6 +1707,17 @@ CHttpServer::Response CApiDispatcher::ServeStaticFile(
 	// to an Authorization-bearing request unless it is public, must-revalidate or
 	// s-maxage. That is the bearer-token client, not the cookie-authenticated WebUI,
 	// which is why the credential stamp above needs Vary: Cookie instead.
+	r.headers["Cache-Control"] = "public, no-cache";
+	return r;
+}
+
+CHttpServer::Response CApiDispatcher::ServeLicenses(const CHttpServer::Request &)
+{
+	CHttpServer::Response r;
+	r.status = 200;
+	r.content_type = "text/plain; charset=utf-8";
+	r.body.assign(reinterpret_cast<const char *>(amule_licenses), amule_licenses_len);
+	// Same policy as the static files: an upgraded daemon must not show the old text.
 	r.headers["Cache-Control"] = "public, no-cache";
 	return r;
 }

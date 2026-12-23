@@ -103,6 +103,7 @@ if (BUILD_MONOLITHIC OR BUILD_REMOTEGUI)
 		AppImageIntegration.cpp
 		amuleDlg.cpp
 		AboutDialog.cpp
+		LicensesDialog.cpp
 		VersionCheck.cpp
 		BrowseListModel.cpp
 		CatDialog.cpp

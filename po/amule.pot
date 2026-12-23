@@ -78,6 +78,10 @@ msgstr ""
 msgid "Check for updates"
 msgstr ""
 
+#: src/AboutDialog.cpp src/LicensesDialog.cpp
+msgid "Licenses"
+msgstr ""
+
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
 msgstr ""

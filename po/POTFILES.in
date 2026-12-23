@@ -64,6 +64,7 @@ src/KnownFile.cpp
 src/KnownFileList.cpp
 src/LanguageList.cpp
 src/libs/common/Format.cpp
+src/LicensesDialog.cpp
 src/libs/ec/cpp/ECSpecialTags.cpp
 src/libs/ec/cpp/RemoteConnect.cpp
 src/LibSocketAsio.cpp
