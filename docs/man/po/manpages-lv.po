@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "POT-Creation-Date: 2026-11-26 09:43+0100\n"
-"PO-Revision-Date: 2026-12-22 17:27+0000\n"
+"PO-Revision-Date: 2026-12-23 12:29+0000\n"
 "Last-Translator: Rihards Priedītis <rprieditis@gmail.com>\n"
 "Language-Team: Latvian <https://hosted.weblate.org/projects/amule/application-man-pages/lv/>\n"
 "Language: lv\n"
@@ -133,7 +133,7 @@ msgstr "Atiestata konfigurācijas iestatījumus uz to noklusējuma vērtībām."
 #. type: Plain text
 #: amule.1.in
 msgid "Enable or disable starting aMule on user login, then exit.  The OS-specific store is selected automatically: Windows registry Run key, macOS LaunchAgent, Linux XDG I<.desktop> autostart entry."
-msgstr "Ieslēgt vai izslēgt aMule palaišanu, lietotājam piesakoties, un iziet.  Operētājsistēmai atbilstošā krātuve tiek izvēlēta automātiski: Windows reģistra Run atslēga, macOS LaunchAgent, Linux XDG I<.desktop> automātiskās palaišanas ieraksts."
+msgstr "Ieslēgt vai izslēgt aMule palaišanu, lietotājam pierakstoties, un iziet.  Operētājsistēmai atbilstošā krātuve tiek izvēlēta automātiski: Windows reģistra Run atslēga, macOS LaunchAgent, Linux XDG I<.desktop> automātiskās palaišanas ieraksts."
 
 #. type: Plain text
 #: amule.1.in amuled.1.in amulegui.1.in
@@ -926,7 +926,7 @@ msgstr "Iestatīt ārējo savienojumu paroli, iespējot ārējos savienojumus un
 #. type: Plain text
 #: amuled.1.in
 msgid "Enable or disable starting amuled on user login, then exit.  The OS-specific store is selected automatically: Windows registry Run key, macOS LaunchAgent, Linux XDG I<.desktop> autostart entry."
-msgstr "Ieslēgt vai izslēgt amuled palaišanu, lietotājam piesakoties, un iziet.  Operētājsistēmai atbilstošā krātuve tiek izvēlēta automātiski: Windows reģistra Run atslēga, macOS LaunchAgent, Linux XDG I<.desktop> automātiskās palaišanas ieraksts."
+msgstr "Ieslēgt vai izslēgt amuled palaišanu, lietotājam pierakstoties, un iziet.  Operētājsistēmai atbilstošā krātuve tiek izvēlēta automātiski: Windows reģistra Run atslēga, macOS LaunchAgent, Linux XDG I<.desktop> automātiskās palaišanas ieraksts."
 
 #. type: TP
 #: amuled.1.in
@@ -997,7 +997,7 @@ msgstr "Izlaist savienojuma logu."
 #. type: Plain text
 #: amulegui.1.in
 msgid "Enable or disable starting amulegui on user login, then exit.  The OS-specific store is selected automatically: Windows registry Run key, macOS LaunchAgent, Linux XDG I<.desktop> autostart entry."
-msgstr "Ieslēgt vai izslēgt amulegui palaišanu, lietotājam piesakoties, un iziet.  Operētājsistēmai atbilstošā krātuve tiek izvēlēta automātiski: Windows reģistra Run atslēga, macOS LaunchAgent, Linux XDG I<.desktop> automātiskās palaišanas ieraksts."
+msgstr "Ieslēgt vai izslēgt amulegui palaišanu, lietotājam pierakstoties, un iziet.  Operētājsistēmai atbilstošā krātuve tiek izvēlēta automātiski: Windows reģistra Run atslēga, macOS LaunchAgent, Linux XDG I<.desktop> automātiskās palaišanas ieraksts."
 
 #. type: Plain text
 #: amulegui.1.in

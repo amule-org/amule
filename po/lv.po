@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: aMule GIT\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-23 09:19+0000\n"
+"PO-Revision-Date: 2026-12-23 12:29+0000\n"
 "Last-Translator: Rihards Priedītis <rprieditis@gmail.com>\n"
 "Language-Team: Latvian <https://hosted.weblate.org/projects/amule/amule-application/lv/>\n"
 "Language: lv\n"
@@ -3578,7 +3578,7 @@ msgstr ""
 
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
 msgid "Start aMule automatically when I log in"
-msgstr "Automātiski palaist aMule pieteikšanās brīdī"
+msgstr "Automātiski palaist aMule pierakstīšanās brīdī"
 
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
 #: packaging/windows/installer_strings.c
@@ -5381,7 +5381,7 @@ msgstr "Ja iespējots, aMule pārbaudīs, vai nav jaunas versijas, startējot un
 
 #: src/muuli_wdr.cpp
 msgid "Registers a per-user autostart entry with the OS so aMule launches at login. If you move the aMule binary, launch aMule once manually afterwards to refresh the entry."
-msgstr "Reģistrē operētājsistēmā lietotāja automātiskās palaišanas ierakstu, lai aMule tiktu palaista pieteikšanās brīdī. Ja pārvietojat aMule izpildāmo datni, pēc tam vienreiz palaidiet aMule manuāli, lai atjauninātu šo ierakstu."
+msgstr "Reģistrē operētājsistēmā lietotāja automātiskās palaišanas ierakstu, lai aMule tiktu palaista pierakstīšanās brīdī. Ja pārvietojat aMule izpildāmo datni, pēc tam vienreiz palaidiet aMule manuāli, lai atjauninātu šo ierakstu."
 
 #: src/muuli_wdr.cpp
 msgid "Start minimized"
@@ -6778,7 +6778,7 @@ msgstr "Pieslēgties:"
 
 #: src/muuli_wdr.cpp
 msgid "Login to remote amule"
-msgstr "Pieteikties attālinātajā aMule"
+msgstr "Pierakstīties attālinātajā aMule"
 
 #: src/muuli_wdr.cpp
 msgid "Remember those settings"
@@ -7715,11 +7715,11 @@ msgstr ""
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Could not register aMule for autostart at login. The autostart store may be read-only."
-msgstr "Neizdevās reģistrēt aMule automātiskai palaišanai pieteikšanās laikā. Iespējams, automātiskās palaišanas krātuve ir tikai lasāma."
+msgstr "Neizdevās reģistrēt aMule automātiskai palaišanai pierakstīšanās laikā. Iespējams, automātiskās palaišanas krātuve ir tikai lasāma."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Could not remove the autostart-at-login entry."
-msgstr "Neizdevās noņemt automātiskās palaišanas pieteikšanās ierakstu."
+msgstr "Neizdevās noņemt automātiskās palaišanas pierakstīšanās ierakstu."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Autostart"
@@ -8398,7 +8398,7 @@ msgstr "Serveru sarakstā nav atrasts neviens derīgs serveris, ar kuru izveidot
 #: src/ServerConnect.cpp
 #, c-format
 msgid "Connected to %s (%s:%i), sending login request"
-msgstr "Pieslēgts %s (%s:%i), sūta pieteikšanās pieprasījumu"
+msgstr "Pieslēgts %s (%s:%i), sūta pierakstīšanās pieprasījumu"
 
 #: src/ServerConnect.cpp
 #, c-format
@@ -8682,7 +8682,7 @@ msgstr "BRĪDINĀJUMS: %s (%s) - %s"
 #: src/ServerSocket.cpp
 #, c-format
 msgid "Server %s (%s) rejected our login (no client ID assigned). Disconnecting."
-msgstr "Serveris %s (%s) noraidīja pieteikšanos (nav piešķirts klienta ID). Atslēdzas."
+msgstr "Serveris %s (%s) noraidīja pierakstīšanos (nav piešķirts klienta ID). Atslēdzas."
 
 #: src/ServerSocket.cpp
 #, c-format
@@ -10858,11 +10858,11 @@ msgstr "Lietotājs"
 
 #: src/utils/wxCas/src/wxcasprefs.cpp
 msgid "Enter here the User name to log into your FTP server"
-msgstr "Šeit ievadiet lietotājvārdu, lai pieteiktos jūsu FTP serverī"
+msgstr "Šeit ievadiet lietotājvārdu, lai pierakstītos jūsu FTP serverī"
 
 #: src/utils/wxCas/src/wxcasprefs.cpp
 msgid "Enter here the User password to log into your FTP server"
-msgstr "Šeit ievadiet lietotāja paroli, lai pieteiktos jūsu FTP serverī"
+msgstr "Šeit ievadiet lietotāja paroli, lai pierakstītos jūsu FTP serverī"
 
 #: src/utils/wxCas/src/wxcasprefs.cpp
 msgid "FTP update rate interval in minutes"
@@ -10890,7 +10890,7 @@ msgstr "Darbvirsmas saīsne"
 
 #: packaging/windows/installer_strings.c
 msgid "Start aMule when I log in"
-msgstr "Palaist aMule, kad es piesakos"
+msgstr "Palaist aMule, kad es pierakstos"
 
 #: packaging/windows/installer_strings.c
 msgid "Associate .emulecollection files"
@@ -10914,7 +10914,7 @@ msgstr "Izveido aMule saīsni uz darbvirsmas."
 
 #: packaging/windows/installer_strings.c
 msgid "Launch aMule automatically when the current user logs in (per-user setting)."
-msgstr "Automātiski palaidīs aMule, kad pašreizējais lietotājs, kas uzstāda aMule, pieteiksies (katra lietotāja atsevišķs iestatījums)."
+msgstr "Automātiski palaidīs aMule, kad pašreizējais lietotājs, kas uzstāda aMule, pierakstīsies (katra lietotāja atsevišķs iestatījums)."
 
 #: packaging/windows/installer_strings.c
 msgid "Adds aMule to the \"Open with\" list for .emulecollection files, and makes it the default if no other program has claimed them. Opening a collection queues every eD2k link it contains."
