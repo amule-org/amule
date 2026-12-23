@@ -1121,6 +1121,7 @@ void CKademliaUDPListener::Process2PublishKeyRequest(const uint8_t *packetData,
 	// Each entry carries at least a 16-byte source ID plus a tag-count byte.
 	CheckTagRecords(bio, count);
 	uint8_t load = 0;
+	bool refusedFull = false;
 	while (count > 0) {
 		DEBUG_ONLY(strInfo.Clear();)
 
@@ -1136,16 +1137,11 @@ void CKademliaUDPListener::Process2PublishKeyRequest(const uint8_t *packetData,
 			entry->m_bSource = false;
 			uint32_t tags = bio.ReadUInt8();
 			while (tags > 0) {
+				const uint64_t tagStart = bio.GetPosition();
 				CTag *tag = bio.ReadTag(true);
+				const uint32_t tagBytes = static_cast<uint32_t>(bio.GetPosition() - tagStart);
 				if (tag) {
-					if (!tag->GetName().Cmp(TAG_FILENAME)) {
-						if (entry->GetCommonFileName().IsEmpty()) {
-							entry->SetFileName(tag->GetStr());
-							DEBUG_ONLY(strInfo += CFormat("  Name=\"%s\"") %
-									      entry->GetCommonFileName();)
-						}
-						delete tag; // tag is no longer stored, but membervar is used
-					} else if (!tag->GetName().Cmp(TAG_FILESIZE)) {
+					if (!tag->GetName().Cmp(TAG_FILESIZE)) {
 						if (entry->m_uSize == 0) {
 							if (tag->IsBsob() && tag->GetBsobSize() == 8) {
 								entry->m_uSize = PeekUInt64(tag->GetBsob());
@@ -1220,16 +1216,15 @@ void CKademliaUDPListener::Process2PublishKeyRequest(const uint8_t *packetData,
 						}
 						delete tag; // tag is no longer stored, but membervar is used
 					} else {
-						// TODO: Filter tags
-						entry->AddTag(tag, ip);
+						entry->AddPublishedTag(
+							std::unique_ptr<CTag>(tag), tagBytes, ip);
 					}
 				}
 				tags--;
 			}
 #ifdef __DEBUG__
-			if (!strInfo.IsEmpty()) {
-				AddDebugLogLineN(logClientKadUDP, strInfo);
-			}
+			strInfo += CFormat("  Name=\"%s\"") % entry->GetCommonFileName();
+			AddDebugLogLineN(logClientKadUDP, strInfo);
 #endif
 		} catch (...) {
 			delete entry;
@@ -1244,8 +1239,13 @@ void CKademliaUDPListener::Process2PublishKeyRequest(const uint8_t *packetData,
 			// periodically clean our list until we can store again.
 			delete entry;
 			entry = NULL;
+			refusedFull = refusedFull || (load == 100 && indexed->IsKeywordIndexFull());
 		}
 		count--;
+	}
+	if (refusedFull) {
+		// A refresh after the refused entry must not hide that this node is full.
+		load = 100;
 	}
 	CMemFile packetdata(17);
 	packetdata.WriteUInt128(file);

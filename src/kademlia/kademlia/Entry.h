@@ -160,6 +160,10 @@ public:
 	// is where the hash gets attached to this publisher and the popularity counts of the merged
 	// list are maintained.
 	void SetPublishedAICHHash(const CKadAICHHash &hash);
+	// Takes a tag of a published or saved entry within the KADEMLIAMAXKEYWORD* limits. tagBytes
+	// is its size as sent. A name that is too long is not taken, and CIndexed::AddKeyword()
+	// refuses an entry without a name.
+	void AddPublishedTag(std::unique_ptr<CTag> tag, uint32_t tagBytes, uint32_t dbgSourceIP);
 	uint16_t GetAICHHashCount() const { return m_aichHashes.GetSlotCount(); }
 	void DirtyDeletePublishData();
 	void WriteTagListWithPublishInfo(CFileDataIO *data);

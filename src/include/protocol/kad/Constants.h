@@ -42,7 +42,7 @@
 #define KADEMLIAREPUBLISHTIMEK HR2S(24)   // 24 hours
 #define KADEMLIADISCONNECTDELAY MIN2S(20) // 20 mins
 #define KADEMLIAMAXINDEX 50000            // Total keyword indexes.
-#define KADEMLIAMAXENTRIES 60000          // Total keyword entries.
+#define KADEMLIAMAXENTRIES 100000         // Total keyword entries, ~1.7 KB of RAM each.
 #define KADEMLIAMAXSOURCEPERFILE 1000     // Max number of sources per file in index.
 #define KADEMLIAMAXNOTESPERFILE 150       // Max number of notes per entry in index.
 #define KADEMLIAMAXSOURCES 100000         // Total source entries in index (~820 bytes each).
@@ -52,6 +52,9 @@
 #define KADEMLIAMAXEXTRATAGBYTES 8388608  // Unknown source tag bytes kept index-wide, as sent.
 #define KADEMLIAMAXNOTENAMELEN 255        // Characters in a published note's file name.
 #define KADEMLIAMAXNOTECOMMENTLEN 128     // Characters in a published note's comment, as eMule.
+#define KADEMLIAMAXKEYWORDNAMELEN 768     // Characters in a keyword entry's file name.
+#define KADEMLIAMAXKEYWORDSTRLEN 128      // Characters in a known string tag of a keyword entry.
+#define KADEMLIAMAXKEYWORDEXTRABYTES 256  // Unknown tag bytes kept per keyword entry, as sent.
 #define KADEMLIAFIREWALLCHECKS 4          // Firewallcheck Request at a time
 // MOD Note: end
 

@@ -822,6 +822,38 @@ void CKeyEntry::SetPublishedAICHHash(const CKadAICHHash &hash)
 	m_aichHashes.AddReference(hash);
 }
 
+void CKeyEntry::AddPublishedTag(std::unique_ptr<CTag> tag, uint32_t tagBytes, uint32_t dbgSourceIP)
+{
+	const wxString &name = tag->GetName();
+	if (name == TAG_FILENAME) {
+		if (GetCommonFileName().IsEmpty() && tag->GetStr().length() <= KADEMLIAMAXKEYWORDNAMELEN) {
+			SetFileName(tag->GetStr());
+		}
+		return;
+	}
+
+	const bool isText = name == TAG_FILETYPE || name == TAG_FILEFORMAT || name == TAG_MEDIA_ARTIST ||
+			    name == TAG_MEDIA_ALBUM || name == TAG_MEDIA_TITLE || name == TAG_MEDIA_CODEC;
+	const bool isNumber = name == TAG_SOURCES || name == TAG_MEDIA_LENGTH || name == TAG_MEDIA_BITRATE;
+	bool keep;
+	if (isText || isNumber) {
+		// Known tags skip the extra-tag budget, so each is kept once: the first usable one.
+		const bool usable =
+			isText ? tag->IsStr() && tag->GetStr().length() <= KADEMLIAMAXKEYWORDSTRLEN
+			       : tag->IsInt();
+		keep = usable && std::none_of(m_taglist.begin(), m_taglist.end(), [&name](const CTag *kept) {
+			return kept->GetName() == name;
+		});
+	} else {
+		keep = m_extraTagBytes + tagBytes <= KADEMLIAMAXKEYWORDEXTRABYTES;
+		// Once one does not fit, the budget is spent, so none after it is kept.
+		m_extraTagBytes = keep ? m_extraTagBytes + tagBytes : KADEMLIAMAXKEYWORDEXTRABYTES;
+	}
+	if (keep) {
+		AddTag(tag.release(), dbgSourceIP);
+	}
+}
+
 void CKeyEntry::WritePublishTrackingDataToFile(CFileDataIO *data, bool includesAICH)
 {
 	// format: <AICH_HashCount 2><{<AICH Hash 20>} AICH_HashCount>
@@ -911,7 +943,10 @@ void CKeyEntry::ReadPublishTrackingDataFromFile(
 		sFileNameEntry toAdd;
 		toAdd.m_filename = data->ReadString(true, 2);
 		toAdd.m_popularityIndex = data->ReadUInt32();
-		m_filenames.push_back(toAdd);
+		// Older builds saved names of any length.
+		if (toAdd.m_filename.length() <= KADEMLIAMAXKEYWORDNAMELEN) {
+			m_filenames.push_back(toAdd);
+		}
 	}
 
 	wxASSERT(m_publishingIPs == NULL);
