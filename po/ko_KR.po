@@ -1390,9 +1390,10 @@ msgid "The remote core sent inconsistent data for \"%s\" (part status %d, expect
 msgstr ""
 
 #: src/amule-remote-gui.cpp src/BaseClient.cpp src/ClientDetailDialog.cpp
-#: src/ClientNameCellDrawing.cpp src/DataToText.cpp src/DownloadListCtrl.cpp
-#: src/ExternalConn.cpp src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp
-#: src/HTTPDownload.cpp src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
+#: src/ClientNameCellDrawing.cpp src/ClientSoftwareIdentity.cpp
+#: src/DataToText.cpp src/DownloadListCtrl.cpp src/ExternalConn.cpp
+#: src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp src/HTTPDownload.cpp
+#: src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
 #: src/ServerListCtrl.cpp src/Statistics.cpp
 msgid "Unknown"
 msgstr "알수없는"
@@ -1404,24 +1405,6 @@ msgstr ""
 #: src/BaseClient.cpp
 msgid "Searching buddy for lowid connection"
 msgstr "lowid 연결을 위한 버디를 검색하는 중"
-
-#: src/BaseClient.cpp
-#, c-format
-msgid " (Fake eMule version %#x)"
-msgstr " (가짜 이뮬 버젼 %#x)"
-
-#: src/BaseClient.cpp
-msgid " (Fake eMule)"
-msgstr " (가짜 이뮬)"
-
-#: src/BaseClient.cpp
-msgid "xMule (Fake eMule)"
-msgstr "엑스뮬(가짜 이뮬)"
-
-#: src/BaseClient.cpp
-#, c-format
-msgid "1.x (based on eMule v0.%u)"
-msgstr "1.x (이뮬 v0.%u 기반)"
 
 #: src/BaseClient.cpp
 #, c-format
@@ -1839,6 +1822,24 @@ msgid "Could not ask %u selected client for its shared files."
 msgid_plural "Could not ask %u selected clients for their shared files."
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/ClientSoftwareIdentity.cpp
+#, c-format
+msgid " (Fake eMule version %#x)"
+msgstr " (가짜 이뮬 버젼 %#x)"
+
+#: src/ClientSoftwareIdentity.cpp
+msgid " (Fake eMule)"
+msgstr " (가짜 이뮬)"
+
+#: src/ClientSoftwareIdentity.cpp
+msgid "xMule (Fake eMule)"
+msgstr "엑스뮬(가짜 이뮬)"
+
+#: src/ClientSoftwareIdentity.cpp
+#, c-format
+msgid "1.x (based on eMule v0.%u)"
+msgstr "1.x (이뮬 v0.%u 기반)"
 
 #: src/ClientsListCtrl.cpp src/PrefsUnifiedDlg.cpp src/ServerListCtrl.cpp
 msgid "Files"

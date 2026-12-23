@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: aMule GIT\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-22 21:16+0000\n"
+"PO-Revision-Date: 2026-12-23 09:19+0000\n"
 "Last-Translator: Rihards Priedītis <rprieditis@gmail.com>\n"
 "Language-Team: Latvian <https://hosted.weblate.org/projects/amule/amule-application/lv/>\n"
 "Language: lv\n"
@@ -1388,9 +1388,10 @@ msgid "The remote core sent inconsistent data for \"%s\" (part status %d, expect
 msgstr "Attālinātais kodols nosūtīja nekonsekventus datus par „%s” (daļas statuss %d, gaidītais %d). Datņu sarakstā var būt nepareiza informācija; lai to notīrītu, pieslēdzieties no jauna."
 
 #: src/amule-remote-gui.cpp src/BaseClient.cpp src/ClientDetailDialog.cpp
-#: src/ClientNameCellDrawing.cpp src/DataToText.cpp src/DownloadListCtrl.cpp
-#: src/ExternalConn.cpp src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp
-#: src/HTTPDownload.cpp src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
+#: src/ClientNameCellDrawing.cpp src/ClientSoftwareIdentity.cpp
+#: src/DataToText.cpp src/DownloadListCtrl.cpp src/ExternalConn.cpp
+#: src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp src/HTTPDownload.cpp
+#: src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
 #: src/ServerListCtrl.cpp src/Statistics.cpp
 msgid "Unknown"
 msgstr "Nezināms"
@@ -1402,24 +1403,6 @@ msgstr "Pievienotais dēmons neatbalsta meklēšanu visos tīklos."
 #: src/BaseClient.cpp
 msgid "Searching buddy for lowid connection"
 msgstr "Meklē starpnieku (buddy) lowid savienojumam"
-
-#: src/BaseClient.cpp
-#, c-format
-msgid " (Fake eMule version %#x)"
-msgstr " (Viltus eMule %#x versija)"
-
-#: src/BaseClient.cpp
-msgid " (Fake eMule)"
-msgstr " (Viltus eMule)"
-
-#: src/BaseClient.cpp
-msgid "xMule (Fake eMule)"
-msgstr "xMule (Viltus eMule)"
-
-#: src/BaseClient.cpp
-#, c-format
-msgid "1.x (based on eMule v0.%u)"
-msgstr "1.x (balstīts uz eMule v0.%u)"
 
 #: src/BaseClient.cpp
 #, c-format
@@ -1837,6 +1820,24 @@ msgid_plural "Could not ask %u selected clients for their shared files."
 msgstr[0] "Neizdevās pieprasīt %u atlasītajiem klientiem to koplietotās datnes."
 msgstr[1] "Neizdevās pieprasīt %u atlasītajam klientam tā koplietotās datnes."
 msgstr[2] "Neizdevās pieprasīt %u atlasītajiem klientiem to koplietotās datnes."
+
+#: src/ClientSoftwareIdentity.cpp
+#, c-format
+msgid " (Fake eMule version %#x)"
+msgstr " (Viltus eMule %#x versija)"
+
+#: src/ClientSoftwareIdentity.cpp
+msgid " (Fake eMule)"
+msgstr " (Viltus eMule)"
+
+#: src/ClientSoftwareIdentity.cpp
+msgid "xMule (Fake eMule)"
+msgstr "xMule (Viltus eMule)"
+
+#: src/ClientSoftwareIdentity.cpp
+#, c-format
+msgid "1.x (based on eMule v0.%u)"
+msgstr "1.x (balstīts uz eMule v0.%u)"
 
 #: src/ClientsListCtrl.cpp src/PrefsUnifiedDlg.cpp src/ServerListCtrl.cpp
 msgid "Files"
@@ -2921,7 +2922,7 @@ msgstr "Klientu nevarēja pārslēgt uz šo datni."
 
 #: src/ExternalConn.cpp
 msgid "Rating must be between 0 and 5."
-msgstr ""
+msgstr "Vērtējumam jābūt no 0 līdz 5."
 
 #: src/ExternalConn.cpp
 msgid "Duplicate remote-control preference groups are not allowed."
@@ -4948,11 +4949,11 @@ msgstr "Slēpt zināmās datnes"
 
 #: src/muuli_wdr.cpp
 msgid "Hide files reported as fake"
-msgstr ""
+msgstr "Slēpt datnes, kas novērtētas kā viltotas"
 
 #: src/muuli_wdr.cpp
 msgid "Uses existing community ratings and Kad votes; this is not malware detection."
-msgstr ""
+msgstr "Izmanto esošos kopienas vērtējumus un Kad balsojumus; tā nav ļaunatūras noteikšana."
 
 #: src/muuli_wdr.cpp
 msgid "Reset Filters"

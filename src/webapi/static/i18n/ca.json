@@ -1155,5 +1155,16 @@
   "prefs_extra_upload_slots_warning": "Les ranures de pujada addicionals necessiten un límit de pujada definit just per sota de la velocitat real de la vostra línia. Sense límit, no fan res. Amb un límit superior a la velocitat de la línia, afegeixen ranures a una línia saturada.",
   "prefs_field_connection_extra_upload_slots_enabled": "Afegeix ranures de pujada mentre la pujada sigui inferior al límit",
   "stats_tree_upload_nat_traversal_data": "Dades de travessia de NAT (sessió): %s",
-  "stats_tree_download_nat_traversal_data": "Dades de travessia de NAT (sessió): %s"
+  "stats_tree_download_nat_traversal_data": "Dades de travessia de NAT (sessió): %s",
+  "prefs_field_security_kad_node_protection_enabled": "Protegeix Kad dels nodes que canvien d'ID contínuament",
+  "comments_no_ratings": "Encara no s'ha rebut cap valoració.",
+  "comments_ratings_received": "Valoracions rebudes: {n}",
+  "search_result_filters": "Filtres de resultats",
+  "search_result_filters_active": "Filtres de resultats ({n})",
+  "search_complete_only": "Només fitxers amb una font completa",
+  "search_complete_only_hint": "Mostra només els fitxers amb almenys una font completa notificada. Que s'hagi notificat no en garanteix la disponibilitat.",
+  "search_hide_reported": "Amaga els fitxers marcats com a falsos",
+  "search_hide_reported_hint": "Amaga els fitxers valorats com a no vàlids/malmesos/falsos per un servidor o per una nota de Kad obtinguda. Que no hi hagi valoracions no vol dir que un fitxer sigui segur.",
+  "search_hide_programs": "Amaga els programes",
+  "search_hide_programs_hint": "Amaga els resultats classificats com a programes o amb una extensió de programa en un nom alternatiu. No és una detecció de programari maliciós."
 }

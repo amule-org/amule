@@ -1402,9 +1402,10 @@ msgid "The remote core sent inconsistent data for \"%s\" (part status %d, expect
 msgstr "O núcleo remoto mandou dados inconsistentes para \"%s\" (estado da parte %d, esperado %d). A lista de arquivos pode estar mostrando a informação errada; reconecte para limpar."
 
 #: src/amule-remote-gui.cpp src/BaseClient.cpp src/ClientDetailDialog.cpp
-#: src/ClientNameCellDrawing.cpp src/DataToText.cpp src/DownloadListCtrl.cpp
-#: src/ExternalConn.cpp src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp
-#: src/HTTPDownload.cpp src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
+#: src/ClientNameCellDrawing.cpp src/ClientSoftwareIdentity.cpp
+#: src/DataToText.cpp src/DownloadListCtrl.cpp src/ExternalConn.cpp
+#: src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp src/HTTPDownload.cpp
+#: src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
 #: src/ServerListCtrl.cpp src/Statistics.cpp
 msgid "Unknown"
 msgstr "Desconhecido"
@@ -1416,24 +1417,6 @@ msgstr "O daemon conectado não suporta \"Todas as buscas\"."
 #: src/BaseClient.cpp
 msgid "Searching buddy for lowid connection"
 msgstr "Procurando amigo para conexão lowid"
-
-#: src/BaseClient.cpp
-#, c-format
-msgid " (Fake eMule version %#x)"
-msgstr " (versão de eMule falsa %#x)"
-
-#: src/BaseClient.cpp
-msgid " (Fake eMule)"
-msgstr " (eMule Falso)"
-
-#: src/BaseClient.cpp
-msgid "xMule (Fake eMule)"
-msgstr "xMule (eMule Falso)"
-
-#: src/BaseClient.cpp
-#, c-format
-msgid "1.x (based on eMule v0.%u)"
-msgstr "1.x (baseado no eMule v0.%u)"
 
 #: src/BaseClient.cpp
 #, c-format
@@ -1842,6 +1825,24 @@ msgid "Could not ask %u selected client for its shared files."
 msgid_plural "Could not ask %u selected clients for their shared files."
 msgstr[0] "Não foi possível pedir a lista de arquivos compartilhados de %u cliente selecionado."
 msgstr[1] "Não foi possível pedir a lista de arquivos compartilhados de %u clientes selecionados."
+
+#: src/ClientSoftwareIdentity.cpp
+#, c-format
+msgid " (Fake eMule version %#x)"
+msgstr " (versão de eMule falsa %#x)"
+
+#: src/ClientSoftwareIdentity.cpp
+msgid " (Fake eMule)"
+msgstr " (eMule Falso)"
+
+#: src/ClientSoftwareIdentity.cpp
+msgid "xMule (Fake eMule)"
+msgstr "xMule (eMule Falso)"
+
+#: src/ClientSoftwareIdentity.cpp
+#, c-format
+msgid "1.x (based on eMule v0.%u)"
+msgstr "1.x (baseado no eMule v0.%u)"
 
 #: src/ClientsListCtrl.cpp src/PrefsUnifiedDlg.cpp src/ServerListCtrl.cpp
 msgid "Files"

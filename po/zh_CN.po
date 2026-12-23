@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-22 05:53+0000\n"
+"PO-Revision-Date: 2026-12-23 08:38+0000\n"
 "Last-Translator: Hosted Weblate user 54392 <hamburger2048@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/projects/amule/amule-application/zh_Hans/>\n"
 "Language: zh_CN\n"
@@ -1396,9 +1396,10 @@ msgid "The remote core sent inconsistent data for \"%s\" (part status %d, expect
 msgstr "远程核心发送了不一致的 \"%s\" 数据（part 状态 %d，预期 %d）。 文件列表可能显示错误信息；重连清除它。"
 
 #: src/amule-remote-gui.cpp src/BaseClient.cpp src/ClientDetailDialog.cpp
-#: src/ClientNameCellDrawing.cpp src/DataToText.cpp src/DownloadListCtrl.cpp
-#: src/ExternalConn.cpp src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp
-#: src/HTTPDownload.cpp src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
+#: src/ClientNameCellDrawing.cpp src/ClientSoftwareIdentity.cpp
+#: src/DataToText.cpp src/DownloadListCtrl.cpp src/ExternalConn.cpp
+#: src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp src/HTTPDownload.cpp
+#: src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
 #: src/ServerListCtrl.cpp src/Statistics.cpp
 msgid "Unknown"
 msgstr "未知"
@@ -1410,24 +1411,6 @@ msgstr "已连接的 daemon 不支持 All 搜索类型。"
 #: src/BaseClient.cpp
 msgid "Searching buddy for lowid connection"
 msgstr "正在搜索搭档进行 Low ID 连接"
-
-#: src/BaseClient.cpp
-#, c-format
-msgid " (Fake eMule version %#x)"
-msgstr " (假冒 eMule 版本 %#x)"
-
-#: src/BaseClient.cpp
-msgid " (Fake eMule)"
-msgstr " (假冒 eMule)"
-
-#: src/BaseClient.cpp
-msgid "xMule (Fake eMule)"
-msgstr "xMule (假冒 eMule)"
-
-#: src/BaseClient.cpp
-#, c-format
-msgid "1.x (based on eMule v0.%u)"
-msgstr "1.x (基于 eMule v0.%u)"
 
 #: src/BaseClient.cpp
 #, c-format
@@ -1836,6 +1819,24 @@ msgid "Could not ask %u selected client for its shared files."
 msgid_plural "Could not ask %u selected clients for their shared files."
 msgstr[0] "无法请求 %u 个所选客户端的共享文件。"
 msgstr[1] "无法请求 %u 个所选客户端的共享文件。"
+
+#: src/ClientSoftwareIdentity.cpp
+#, c-format
+msgid " (Fake eMule version %#x)"
+msgstr " (假冒 eMule 版本 %#x)"
+
+#: src/ClientSoftwareIdentity.cpp
+msgid " (Fake eMule)"
+msgstr " (假冒 eMule)"
+
+#: src/ClientSoftwareIdentity.cpp
+msgid "xMule (Fake eMule)"
+msgstr "xMule (假冒 eMule)"
+
+#: src/ClientSoftwareIdentity.cpp
+#, c-format
+msgid "1.x (based on eMule v0.%u)"
+msgstr "1.x (基于 eMule v0.%u)"
 
 #: src/ClientsListCtrl.cpp src/PrefsUnifiedDlg.cpp src/ServerListCtrl.cpp
 msgid "Files"
@@ -2917,7 +2918,7 @@ msgstr "无法交换客户端到那个文件。"
 
 #: src/ExternalConn.cpp
 msgid "Rating must be between 0 and 5."
-msgstr ""
+msgstr "评级须在 0 到 5 间。"
 
 #: src/ExternalConn.cpp
 msgid "Duplicate remote-control preference groups are not allowed."
@@ -3349,7 +3350,7 @@ msgstr "无法打开'%s'： 该文件不存在于此计算机上。"
 #: src/FileLaunch.cpp
 #, c-format
 msgid "'%s' appears to contain an executable program rather than media. aMule did not open it. Check the file with your antivirus."
-msgstr ""
+msgstr "“%s”似乎包含可执行程序，而非媒体文件。aMule 未将其打开。请使用反病毒软件检查该文件。"
 
 #: src/FileLaunch.cpp
 msgid "Previewing an unfinished download needs a video player: the partly-downloaded file has no type the system can open on its own. One can be set in Preferences -> General."
@@ -3358,12 +3359,11 @@ msgstr "预览未完成的下载需要视频播放器：部分下载的文件没
 #: src/FileLaunch.cpp
 #, c-format
 msgid "The file '%s' is a program. Opening it may execute code on this computer. Do you want to open it?"
-msgstr ""
+msgstr "“%s” 文件是一个程序。打开它可能会在这台计算机上执行代码。要打开它吗？"
 
 #: src/FileLaunch.cpp
-#, fuzzy
 msgid "Open executable file?"
-msgstr "打开文件 (&O)"
+msgstr "打开可执行文件？"
 
 #: src/FileLaunch.cpp
 #, c-format
@@ -4936,11 +4936,11 @@ msgstr "隐藏已知文件"
 
 #: src/muuli_wdr.cpp
 msgid "Hide files reported as fake"
-msgstr ""
+msgstr "隐藏被报告为虚假的文件"
 
 #: src/muuli_wdr.cpp
 msgid "Uses existing community ratings and Kad votes; this is not malware detection."
-msgstr ""
+msgstr "使用现有的社区评级和 Kad 投票；这非恶意软件检测。"
 
 #: src/muuli_wdr.cpp
 msgid "Reset Filters"
@@ -6405,11 +6405,11 @@ msgstr "建议使用此选项，如果安全用户认证没有启用，将不会
 
 #: src/muuli_wdr.cpp
 msgid "Protect Kad from nodes that keep changing their ID"
-msgstr ""
+msgstr "保护 Kad 免受不断更改 ID 的节点的影响"
 
 #: src/muuli_wdr.cpp
 msgid "Refuses a Kad node that changes its Kad ID more than once an hour, and bans its address from Kad for 4 hours if it keeps doing so. Fake nodes change IDs to take over parts of the network. Disable only if aMule finds too few Kad contacts."
-msgstr ""
+msgstr "拒绝那些每小时多次更改 Kad ID 的 Kad 节点；如果此类行为持续发生，则将其地址从 Kad 网络中封禁 4 小时。虚假节点会通过频繁更改 ID 来接管网络的部分区域。仅当 aMule 发现的 Kad 联系人数量过少时，才禁用此功能。"
 
 #: src/muuli_wdr.cpp
 msgid "Protocol Obfuscation"

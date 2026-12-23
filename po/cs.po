@@ -12,7 +12,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-18 23:58+0000\n"
+"PO-Revision-Date: 2026-12-23 08:38+0000\n"
 "Last-Translator: mslr8 <hosted.weblate.org.poncho089@passmail.net>\n"
 "Language-Team: Czech <https://hosted.weblate.org/projects/amule/amule-application/cs/>\n"
 "Language: cs\n"
@@ -1394,9 +1394,10 @@ msgid "The remote core sent inconsistent data for \"%s\" (part status %d, expect
 msgstr "Vzdálené jádro odeslalo nekonzistentní data pro \"%s\" (částečný stav %d, očekáváno %d). Seznam souborů může zobrazovat nesprávné informace; opět se připojte pro vyčištění."
 
 #: src/amule-remote-gui.cpp src/BaseClient.cpp src/ClientDetailDialog.cpp
-#: src/ClientNameCellDrawing.cpp src/DataToText.cpp src/DownloadListCtrl.cpp
-#: src/ExternalConn.cpp src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp
-#: src/HTTPDownload.cpp src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
+#: src/ClientNameCellDrawing.cpp src/ClientSoftwareIdentity.cpp
+#: src/DataToText.cpp src/DownloadListCtrl.cpp src/ExternalConn.cpp
+#: src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp src/HTTPDownload.cpp
+#: src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
 #: src/ServerListCtrl.cpp src/Statistics.cpp
 msgid "Unknown"
 msgstr "Neznámý"
@@ -1408,24 +1409,6 @@ msgstr "Připojený daemon nepodporuje Vyhledávání všude."
 #: src/BaseClient.cpp
 msgid "Searching buddy for lowid connection"
 msgstr "Vyhledávání kamaráda pro připojení s LowID"
-
-#: src/BaseClient.cpp
-#, c-format
-msgid " (Fake eMule version %#x)"
-msgstr " (podvržená verze eMule %#x)"
-
-#: src/BaseClient.cpp
-msgid " (Fake eMule)"
-msgstr " (podvržený klient eMule)"
-
-#: src/BaseClient.cpp
-msgid "xMule (Fake eMule)"
-msgstr "xMule (podvržený klient eMule)"
-
-#: src/BaseClient.cpp
-#, c-format
-msgid "1.x (based on eMule v0.%u)"
-msgstr "1.x (založená na eMule 0.%u)"
 
 #: src/BaseClient.cpp
 #, c-format
@@ -1843,6 +1826,24 @@ msgid_plural "Could not ask %u selected clients for their shared files."
 msgstr[0] "Nešlo požádat %u vybraného klienta o jeho sdílené soubory."
 msgstr[1] "Nešlo požádat %u vybrané klienty o jejich sdílené soubory."
 msgstr[2] "Nešlo požádat %u vybraných klientů o jejich sdílené soubory."
+
+#: src/ClientSoftwareIdentity.cpp
+#, c-format
+msgid " (Fake eMule version %#x)"
+msgstr " (podvržená verze eMule %#x)"
+
+#: src/ClientSoftwareIdentity.cpp
+msgid " (Fake eMule)"
+msgstr " (podvržený klient eMule)"
+
+#: src/ClientSoftwareIdentity.cpp
+msgid "xMule (Fake eMule)"
+msgstr "xMule (podvržený klient eMule)"
+
+#: src/ClientSoftwareIdentity.cpp
+#, c-format
+msgid "1.x (based on eMule v0.%u)"
+msgstr "1.x (založená na eMule 0.%u)"
 
 #: src/ClientsListCtrl.cpp src/PrefsUnifiedDlg.cpp src/ServerListCtrl.cpp
 msgid "Files"
@@ -2927,7 +2928,7 @@ msgstr "Klient nemohl být vyměněn do tohoto souboru."
 
 #: src/ExternalConn.cpp
 msgid "Rating must be between 0 and 5."
-msgstr ""
+msgstr "Hodnocení musí být mezi 0 a 5."
 
 #: src/ExternalConn.cpp
 msgid "Duplicate remote-control preference groups are not allowed."
@@ -3359,7 +3360,7 @@ msgstr "Nelze otevřít '%s': soubor není přítomen v tomto počítači."
 #: src/FileLaunch.cpp
 #, c-format
 msgid "'%s' appears to contain an executable program rather than media. aMule did not open it. Check the file with your antivirus."
-msgstr ""
+msgstr "'%s' se zdá, že obsahuje spustitelný program spíše než média. aMule neprovedl otevření. Zkontrolujte soubor antivirem."
 
 #: src/FileLaunch.cpp
 msgid "Previewing an unfinished download needs a video player: the partly-downloaded file has no type the system can open on its own. One can be set in Preferences -> General."
@@ -3368,12 +3369,11 @@ msgstr "Náhled nedokončeného stahování potřebuje video přehrávač: čás
 #: src/FileLaunch.cpp
 #, c-format
 msgid "The file '%s' is a program. Opening it may execute code on this computer. Do you want to open it?"
-msgstr ""
+msgstr "Soubor '%s' je program. Otevření může spustit kód v tomto počítači. Skutečně ho chcete otevřít?"
 
 #: src/FileLaunch.cpp
-#, fuzzy
 msgid "Open executable file?"
-msgstr "&Otevřít soubor"
+msgstr "Otevřít spustitelný soubor?"
 
 #: src/FileLaunch.cpp
 #, c-format
@@ -4230,7 +4230,7 @@ msgstr "Baskičtina"
 
 #: src/LanguageList.cpp
 msgid "Bengali"
-msgstr ""
+msgstr "Bengálština"
 
 #: src/LanguageList.cpp
 msgid "Bulgarian"
@@ -4369,9 +4369,8 @@ msgid "Ukrainian"
 msgstr "Ukrajinština"
 
 #: src/LanguageList.cpp
-#, fuzzy
 msgid "Vietnamese"
-msgstr "Název souboru"
+msgstr "Vietnamština"
 
 #: src/libs/common/Format.cpp
 #, c-format
@@ -4956,11 +4955,11 @@ msgstr "Skrýt známé soubory"
 
 #: src/muuli_wdr.cpp
 msgid "Hide files reported as fake"
-msgstr ""
+msgstr "Skrýt soubory nahlášené jako falešné"
 
 #: src/muuli_wdr.cpp
 msgid "Uses existing community ratings and Kad votes; this is not malware detection."
-msgstr ""
+msgstr "Využít existující komunitní hodnocení a hlasování Kad; toto není detekce škodlivého software."
 
 #: src/muuli_wdr.cpp
 msgid "Reset Filters"
@@ -6425,11 +6424,11 @@ msgstr "Doporučuje se tuto možnost povolit. Pokud SUI není povoleno, nebudete
 
 #: src/muuli_wdr.cpp
 msgid "Protect Kad from nodes that keep changing their ID"
-msgstr ""
+msgstr "Chránit Kad před uzly, které si mění své ID"
 
 #: src/muuli_wdr.cpp
 msgid "Refuses a Kad node that changes its Kad ID more than once an hour, and bans its address from Kad for 4 hours if it keeps doing so. Fake nodes change IDs to take over parts of the network. Disable only if aMule finds too few Kad contacts."
-msgstr ""
+msgstr "Odmítá Kad uzel, který změní své Kad ID častěji než jednou za hodinu, a pokud to dělá dál, zablokuje jeho adresu v Kad na 4 hodiny. Falešné uzly mění ID, aby převzaly části sítě. Vypněte pouze v případě, že aMule najde příliš málo Kad kontaktů."
 
 #: src/muuli_wdr.cpp
 msgid "Protocol Obfuscation"
@@ -7353,7 +7352,7 @@ msgstr "Vynechává neznámé štítky výměny zdrojů"
 
 #: src/PeerCapabilities.h
 msgid "Kad callback obfuscation"
-msgstr ""
+msgstr "Kad zamaskování zpětného volání"
 
 #: src/Preferences.cpp
 msgid "Media metadata: FFProbePath is obsolete; aMule now uses its bundled media parser. Removing the old setting."
@@ -9285,9 +9284,9 @@ msgid "LowID to LowID Data (Session): %s"
 msgstr "LowID na LowID Data (relace): %s"
 
 #: src/Statistics.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "NAT Traversal Data (Session): %s"
-msgstr "NAT Traversal (relace)"
+msgstr "NAT Traversal data (relace): %s"
 
 #: src/Statistics.cpp
 #, c-format
