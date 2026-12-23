@@ -466,9 +466,8 @@ bool CAICHHashTree::SetHash(CFileDataIO *fileInput, uint32 wHashIdent, sint8 nLe
 		m_Hash.Read(fileInput);
 		m_bHashValid = true;
 		return true;
-	} else if (m_nDataSize <= m_nBaseSize) { // sanity
-		// this is already the last level, can't go deeper
-		wxFAIL;
+	} else if (m_nDataSize <= m_nBaseSize) {
+		// The last level already: the identifier, which a peer sends, is too deep.
 		return false;
 	} else {
 		// adjust ident to point the path to the next node

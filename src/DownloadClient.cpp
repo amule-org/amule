@@ -1846,7 +1846,10 @@ void CUpDownClient::ProcessAICHAnswer(const uint8_t *packet, uint32 size)
 	m_fAICHRequested = FALSE;
 
 	CMemFile data(packet, size);
-	if (size <= 16) {
+	// <file hash 16><part 2><root hash 20><hash count 2>. A shorter one must fail the request here: an
+	// exception while reading it would leave the request open, and the part would never be asked for
+	// again.
+	if (size < 16 + 2 + CAICHHash::GetHashSize() + 2) {
 		CAICHHashSet::ClientAICHRequestFailed(this);
 		return;
 	}

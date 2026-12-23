@@ -76,7 +76,7 @@ public:
 	};
 	uint8 GetConState() { return byConnected; }
 	// Re-trigger OnReceive if this socket suspended its read loop last tick because
-	// CDownloadBandwidthThrottler's bucket was empty.
+	// CDownloadBandwidthThrottler's bucket was empty, or because the peer read too few answers.
 	//
 	// Two callers, once per tick each. CDownloadBandwidthThrottler::WakePaused() drives the
 	// sockets the bucket itself parked, the only wake a socket gets when it belongs to no
@@ -123,6 +123,10 @@ public:
 	// and would stall silently under a download cap tight enough to exhaust the throttler bucket.
 	virtual bool IsDownloadThrottled() const { return true; }
 
+	// How many bytes of answers may wait for the peer before OnReceive stops reading its requests,
+	// 0 for no limit. Without one a peer that only asks makes the queue grow without end.
+	virtual size_t MaxUnreadAnswers() const { return 0; }
+
 	// protected:
 	//  these functions are public on our code because of the amuleDlg::socketHandler
 	void OnError(int WXUNUSED(nErrorCode)) override {};
@@ -151,13 +155,19 @@ private:
 	virtual SocketSentBytes Send(
 		uint32 maxNumberOfBytesToSend, uint32 minFragSize, bool onlyAllowedToSendControlPacket);
 	void ClearQueues();
+	//! Whether the peer must read our answers before its next request.
+	bool HasTooManyUnreadAnswers();
+	//! What a packet in m_control_queue counts for: small ones take more memory than they send.
+	static size_t QueueCost(const CPacket &packet);
+	//! False once the connection failed or ended.
+	bool CanStillSend() const { return IsOk() && !LastError(); }
 
 	uint32 GetNextFragSize(uint32 current, uint32 minFragSize);
 
 	// Download rate control: the global cap is enforced by CDownloadBandwidthThrottler.
 	// pendingOnReceive is the only per-socket bit -- set when OnReceive() suspended its read
-	// loop because the throttler's bucket was empty, cleared on the next successful read or
-	// when WakeIfPaused() retries the loop.
+	// loop because the throttler's bucket was empty or the peer left too many answers unread,
+	// cleared on the next successful read or when WakeIfPaused() retries the loop.
 	bool pendingOnReceive;
 
 	// Download partial header
@@ -175,6 +185,8 @@ private:
 
 	typedef std::list<CPacket *> CPacketQueue;
 	CPacketQueue m_control_queue;
+	// QueueCost() of all of m_control_queue, under m_sendLocker.
+	size_t m_controlQueueCost = 0;
 
 	struct StandardPacketQueueEntry
 	{

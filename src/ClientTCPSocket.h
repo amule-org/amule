@@ -148,6 +148,7 @@ public:
 	// Implemented out of line in the .cpp because it needs theApp / CServerConnect, which the
 	// header cannot see.
 	bool IsDownloadThrottled() const override;
+	size_t MaxUnreadAnswers() const override;
 
 protected:
 	bool PacketReceived(CPacket *packet) override;

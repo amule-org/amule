@@ -232,8 +232,10 @@ void CUpDownClient::ProcessExtendedInfo(const CMemFile *data, CKnownFile *tempre
 		}
 
 		m_upPartStatus.setsize(tempreqfile->GetPartCount(), 0);
+	}
 
-		try {
+	try {
+		if (nED2KUpPartCount) {
 			uint16 done = 0;
 			while (done != m_upPartStatus.size()) {
 				uint8 toread = data->ReadUInt8();
@@ -249,19 +251,17 @@ void CUpDownClient::ProcessExtendedInfo(const CMemFile *data, CKnownFile *tempre
 					}
 				}
 			}
-		} catch (...) {
-			// We want the increment the frequency even if we didn't read everything
-			m_uploadingfile->UpdateUpPartsFrequency(this, true); // Increment
-
-			throw;
 		}
 
+		// Also sent with a part count of 0.
 		if (GetExtendedRequestsVersion() > 1) {
-			// Still guarded, because this is where the count is read off the wire. The
-			// recompute it used to gate has moved below: the peer's self-reported total
-			// staying put says nothing about its part bitmap.
 			SetUpCompleteSourcesCount(data->ReadUInt16());
 		}
+	} catch (...) {
+		// We want the increment the frequency even if we didn't read everything
+		m_uploadingfile->UpdateUpPartsFrequency(this, true); // Increment
+
+		throw;
 	}
 
 	m_uploadingfile->UpdateUpPartsFrequency(this, true); // Increment
@@ -343,14 +343,7 @@ void CUpDownClient::AddReqBlock(Requested_Block_Struct *reqblock, bool bSignalIO
 		return;
 	}
 
-	if (srcfile->IsPartFile() && !static_cast<CPartFile *>(srcfile)->IsComplete(
-					     reqblock->StartOffset, reqblock->EndOffset - 1)) {
-		AddDebugLogLineN(logRemoteClient,
-			CFormat("AddReqBlock: Requested block not complete (%llu - %llu)") %
-				reqblock->StartOffset % (reqblock->EndOffset - 1));
-		return;
-	}
-
+	// Before IsComplete(), which asserts that the range is in the file.
 	if (reqblock->StartOffset >= reqblock->EndOffset || reqblock->EndOffset > srcfile->GetFileSize()) {
 		AddDebugLogLineN(logRemoteClient,
 			"AddReqBlock: Invalid block request (out of range or negative size)");
@@ -359,6 +352,14 @@ void CUpDownClient::AddReqBlock(Requested_Block_Struct *reqblock, bool bSignalIO
 
 	if (reqblock->EndOffset - reqblock->StartOffset > EMBLOCKSIZE * 3) {
 		AddDebugLogLineN(logRemoteClient, "AddReqBlock: Block request too large");
+		return;
+	}
+
+	if (srcfile->IsPartFile() && !static_cast<CPartFile *>(srcfile)->IsComplete(
+					     reqblock->StartOffset, reqblock->EndOffset - 1)) {
+		AddDebugLogLineN(logRemoteClient,
+			CFormat("AddReqBlock: Requested block not complete (%llu - %llu)") %
+				reqblock->StartOffset % (reqblock->EndOffset - 1));
 		return;
 	}
 
@@ -416,6 +417,13 @@ void CUpDownClient::AddReqBlock(Requested_Block_Struct *reqblock, bool bSignalIO
 					return;
 				}
 			}
+		}
+
+		// eMule and aMule have fewer than 30 requests open. Each new one is compared with all of
+		// them, so a peer must not add more without end.
+		static constexpr size_t MAX_BLOCK_REQUESTS = 256;
+		if (m_BlockRequests_queue.size() >= MAX_BLOCK_REQUESTS) {
+			return;
 		}
 
 		m_BlockRequests_queue.push_back(reqblockOwner.get());

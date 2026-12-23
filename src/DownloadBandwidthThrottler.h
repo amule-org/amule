@@ -54,7 +54,8 @@ public:
 	void Refund(uint32 bytes);
 
 	// A socket that suspended its read because Reserve() came back empty, and the counterpart
-	// for one that goes away while suspended.
+	// for one that goes away while suspended. A socket whose peer left too many answers unread
+	// (CEMSocket::MaxUnreadAnswers()) uses the same wake to look again.
 	//
 	// The throttler is what stopped these reads, so it is what has to restart them. Leaving
 	// that to whoever happens to tick the socket means a socket nobody ticks -- one we are
