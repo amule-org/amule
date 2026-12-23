@@ -3,12 +3,12 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The daemon answers each packet type when it comes whole, and runs on when it comes damaged.
 
-These are the packet types no other integration test sends, and OP_ANSWERSOURCES2, which others send
-only undamaged. Each one goes out whole, where the daemon must do what it asks for. Then it goes out
-damaged: cut short at every length, with bytes after it, and with each byte in turn set to 0 and to
-255, which gives wrong counts, lengths and types. A request the daemon always answers follows each, so
-the test knows that the packet was handled. A failed assertion ends the daemon (DAEMON_ARGS), so the
-test also fails on one. The argument after the daemon picks who sends:
+These are packet types that other integration tests send only undamaged or not at all. Each one goes out
+whole, where the daemon must keep the connection, and give the answer if there is one. Then it goes out
+damaged: cut short at every length, with bytes after it, and with each byte in turn set to 0 and to 255,
+which gives wrong counts, lengths and types. A request the daemon always answers follows each, so the test
+knows that the packet was handled. A failed assertion ends the daemon (DAEMON_ARGS), so the test also fails
+on one. The argument after the daemon picks who sends:
 - client: an eD2k client, over TCP and UDP.
 - browse: a client the user asked for its shared files. Its answers are read only then.
 - kad: a Kad node.
@@ -30,7 +30,7 @@ from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait
 from ECClient import C, add_link, exact, integer, string, tag as ec_tag
 from Ed2kServer import (OP_SEARCHREQUEST, OP_SEARCHRESULT, OP_SERVERLIST, OP_SERVERMESSAGE,
                         ST_SERVERNAME, FakeServer, string_tag)
-from Ed2kWire import OP_HELLOANSWER, OP_SETREQFILEID, hello
+from Ed2kWire import OP_ACCEPTUPLOADREQ, OP_HELLOANSWER, OP_SETREQFILEID, OP_STARTUPLOADREQ, hello
 from KadDaemon import kad_id, running_kad_daemon
 from KadWire import (KADEMLIA2_BOOTSTRAP_REQ, KADEMLIA2_BOOTSTRAP_RES, KADEMLIA2_PING, KADEMLIA2_PONG,
                      KADEMLIA2_PUBLISH_NOTES_REQ, KADEMLIA2_PUBLISH_RES, KADEMLIA2_SEARCH_NOTES_REQ,
@@ -44,10 +44,10 @@ OP_FILEREQANSNOFIL, OP_END_OF_DOWNLOAD, OP_ASKSHAREDFILES, OP_ASKSHAREDFILESANSW
 OP_CHANGE_CLIENT_ID, OP_FILESTATUS, OP_OUTOFPARTREQS, OP_REQUESTFILENAME = 0x4D, 0x50, 0x57, 0x58
 OP_CHANGE_SLOT, OP_QUEUERANK, OP_ASKSHAREDDIRS, OP_ASKSHAREDFILESDIR = 0x5B, 0x5C, 0x5D, 0x5E
 OP_ASKSHAREDDIRSANS, OP_ASKSHAREDFILESDIRANS, OP_ASKSHAREDDENIEDANS = 0x5F, 0x60, 0x61
-OP_CHANGE_CLIENT_IP = 0xAC
+OP_CHANGE_CLIENT_IP, OP_SENDINGPART = 0xAC, 0x46
 # The eMule protocol's.
 OP_QUEUERANKING, OP_FILEDESC, OP_ANSWERSOURCES, OP_REQUESTPREVIEW, OP_PREVIEWANSWER = 0x60, 0x61, 0x82, 0x90, 0x91
-OP_ANSWERSOURCES2 = 0x84
+OP_COMPRESSEDPART, OP_REQUESTSOURCES, OP_ANSWERSOURCES2 = 0x40, 0x81, 0x84
 OP_MULTIPACKET, OP_MULTIPACKETANSWER, OP_PUBLICIP_REQ, OP_PUBLICIP_ANSWER = 0x92, 0x93, 0x97, 0x98
 OP_AICHREQUEST, OP_AICHANSWER, OP_AICHFILEHASHANS, OP_AICHFILEHASHREQ = 0x9B, 0x9C, 0x9D, 0x9E
 OP_BUDDYPING, OP_BUDDYPONG, OP_REQUESTPARTS_I64 = 0x9F, 0xA0, 0xA3
@@ -160,8 +160,9 @@ def client(binary, root):
     (root / 'Temp' / '001.part.met').write_bytes(part_met(
         large, LARGE, LARGE_SIZE, [(PARTSIZE, LARGE_SIZE)], part_hashes))
     ports = ec_port, peer_port, udp_port = free_ports(3, udp_indices=(2,), peer_index=1)
-    # Everybody may see the shared files.
-    write_amule_conf(root, ec_port, Port=peer_port, UDPPort=udp_port, FilterLanIPs=0, SeeShare=0)
+    # Everybody may see the shared files, and many clients may connect at once.
+    write_amule_conf(root, ec_port, Port=peer_port, UDPPort=udp_port, FilterLanIPs=0, SeeShare=0,
+                     MaxConnectionsPerFiveSeconds=1000)
     with running_daemon(binary, root, ports) as (proc, ec):
         shared = wait_shared(proc, ec, [SHARED, LARGE], 60)[SHARED]
         wanted = os.urandom(16)
@@ -174,10 +175,32 @@ def client(binary, root):
                   + tag(TAG_FILENAME, 0x02, b'song.mp3') + tag(TAG_FILESIZE, 0x03, 4096))
         sources = struct.pack('<H', 1) + struct.pack('<IHIH', 0x03643312, 4662, 0, 0) + os.urandom(16)
 
+        # The file name request carries the asker's part status, none here, and its count of complete
+        # sources. That count must not be read as two more requests.
+        name_request = bytes([OP_REQUESTFILENAME, 0, 0, OP_REQUESTFILENAME, OP_REQUESTFILENAME])
+
         def asks(file_hash):
-            # The file name request carries the asker's part status and its count of complete sources.
-            return (file_hash + bytes([OP_REQUESTFILENAME]) + bytes(4)
-                    + bytes([OP_SETREQFILEID, OP_AICHFILEHASHREQ]))
+            return file_hash + name_request + bytes([OP_SETREQFILEID, OP_AICHFILEHASHREQ])
+
+        def asked(file_hash, options2=0):
+            """A client that asked for a file. If the daemon downloads the file, it is a source now, and
+            some answers are read only from a source."""
+            peer = Client(peer_port, options2)
+            peer.ask(EMULE, OP_MULTIPACKET, asks(file_hash))
+            return peer
+
+        def downloading():
+            """A client with an upload slot, for a file that the daemon has one part of."""
+            peer = asked(large, LARGE_FILES)
+            peer.send(ED2K, OP_STARTUPLOADREQ, large)
+            peer.wait(OP_ACCEPTUPLOADREQ)
+            return peer
+
+        def sender(opcode, complete):
+            """The client that can make the daemon read all of this packet."""
+            if opcode == OP_REQUESTPARTS_I64 and complete:
+                return downloading()
+            return asked(shared if opcode == OP_END_OF_DOWNLOAD else wanted)
         # (protocol, opcode, body, the opcode of the answer to the whole packet, or None)
         packets = [
             (ED2K, OP_FILEREQANSNOFIL, wanted, None),
@@ -197,7 +220,7 @@ def client(binary, root):
             (ED2K, OP_ASKSHAREDDENIEDANS, b'', None),
             (EMULE, OP_MULTIPACKET, asks(shared), OP_MULTIPACKETANSWER),
             (EMULE, OP_MULTIPACKETANSWER, wanted + bytes([OP_FILESTATUS]) + struct.pack('<HB', 3, 7), None),
-            (EMULE, OP_REQUESTPARTS_I64, shared + struct.pack('<6Q', 0, 0, 0, BLOCK, 0, 0), None),
+            (EMULE, OP_REQUESTPARTS_I64, large + struct.pack('<6Q', 0, 0, 0, BLOCK, 0, 0), None),
             (EMULE, OP_QUEUERANKING, struct.pack('<H', 5) + bytes(10), None),
             (EMULE, OP_ANSWERSOURCES, wanted + sources, None),
             (EMULE, OP_ANSWERSOURCES2, b'\x03' + wanted + sources, None),
@@ -220,21 +243,39 @@ def client(binary, root):
             label = f'packet {protocol:#x}/{opcode:#x}'
             for data in [body, *damaged(body)]:
                 if peer is None:
-                    peer = Client(peer_port)
-                    # A client that asks for a file the daemon downloads becomes a source of it, and
-                    # some answers are read only from a source.
-                    peer.ask(EMULE, OP_MULTIPACKET, asks(wanted))
+                    # A slot takes a second, and a packet that is cut short needs none.
+                    peer = sender(opcode, len(data) >= len(body))
                 answers = peer.ask(protocol, opcode, data)
                 total += 1
                 alive(proc, f'{label} of {len(data)} of {len(body)} bytes: {data.hex()}', answers is None)
+                if data is body:
+                    # The daemon asked for no recovery data; AICHAnswerIntegrationTest answers a request.
+                    assert answers is not None or opcode == OP_AICHANSWER, f'{label}: disconnected'
+                    if answer is not None:
+                        check_answer(answered(answers, answer, label), answer, shared, root_hash)
+                    if opcode == OP_REQUESTPARTS_I64:
+                        while not any(received in (OP_COMPRESSEDPART, OP_SENDINGPART)
+                                      for _, received, _ in answers):
+                            answers = [peer.receive()]
+                if opcode == OP_AICHREQUEST:
+                    if len(data) == len(body):
+                        answered(answers, OP_AICHANSWER, f'{label}: {data.hex()}')
+                    # The fifth request in a row gets a client banned.
+                    if answers is not None:
+                        peer.sock.close()
+                        answers = None
                 if answers is None:
                     peer = None
-                if data is body and answer is not None:
-                    check_answer(answered(answers, answer, label), answer, shared, root_hash)
             # A repeated request can get a client banned.
             if peer is not None:
                 peer.sock.close()
                 peer = None
+        # The answers to a repeated request would make a small packet large.
+        for request in (name_request, bytes([OP_SETREQFILEID]), bytes([OP_AICHFILEHASHREQ]),
+                        bytes([OP_REQUESTSOURCES])):
+            for count in (1, 2):
+                answers = Client(peer_port).ask(EMULE, OP_MULTIPACKET, shared + request * count)
+                assert (answers is None) == (count == 2), f'{count} of {request.hex()}: {answers}'
         # Only a client that supports files over 4 GB gets such a file, and only then is it counted.
         for opcode, body, answer, count in (
                 (OP_ASKSHAREDFILES, b'', OP_ASKSHAREDFILESANSWER, 2),
@@ -249,6 +290,7 @@ def client(binary, root):
 def check_answer(data, opcode, shared, root_hash):
     if opcode == OP_ASKSHAREDFILESANSWER:
         assert data[:4] == struct.pack('<I', 1) and shared in data and SHARED.encode() in data, data
+        assert LARGE.encode() not in data, 'a file over 4 GB for a client that does not support it'
     elif opcode == OP_ASKSHAREDFILESDIRANS:
         name, listed = (INCOMPLETE, 0) if INCOMPLETE in data else (b'Incoming', 1)
         assert data[:len(name) + 6] == text(name) + struct.pack('<I', listed), data
@@ -257,7 +299,8 @@ def check_answer(data, opcode, shared, root_hash):
         assert data[:16] == shared and data[18:38] == root_hash and len(data) > 100, (
             f'no recovery data: {len(data)} bytes')
     elif opcode == OP_MULTIPACKETANSWER:
-        assert data[:16] == shared and SHARED.encode() in data and root_hash in data, data
+        assert data[:16] == shared and root_hash in data, data
+        assert data.count(SHARED.encode()) == 1, data
 
 
 def client_udp(proc, udp_port, shared):

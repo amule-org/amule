@@ -120,6 +120,7 @@ void CEMSocket::ClearQueues()
 	std::lock_guard<std::mutex> lock(m_sendLocker);
 
 	DeleteContents(m_control_queue);
+	m_controlQueueCost = 0;
 
 	{
 		CStdPacketQueue::iterator it = m_standard_queue.begin();
@@ -183,6 +184,18 @@ void CEMSocket::OnReceive(int nErrorCode)
 
 	uint32 ret;
 	do {
+		if (HasTooManyUnreadAnswers()) {
+			if (!CanStillSend()) {
+				// These answers will never leave, and the requests still to read would add
+				// more.
+				OnLost(0);
+				return;
+			}
+			pendingOnReceive = true;
+			CDownloadBandwidthThrottler::Get().PauseUntilRefill(this);
+			return;
+		}
+
 		uint32 readMax;
 		uint8_t *buf;
 		if (pendingHeaderSize < PACKET_HEADER_SIZE) {
@@ -293,9 +306,28 @@ void CEMSocket::OnReceive(int nErrorCode)
 	} while (ret && pendingHeaderSize >= PACKET_HEADER_SIZE);
 }
 
+size_t CEMSocket::QueueCost(const CPacket &packet)
+{
+	static constexpr size_t OVERHEAD = 128;
+	return packet.GetRealPacketSize() + OVERHEAD;
+}
+
+bool CEMSocket::HasTooManyUnreadAnswers()
+{
+	const size_t limit = MaxUnreadAnswers();
+	std::lock_guard<std::mutex> lock(m_sendLocker);
+	return limit != 0 && m_controlQueueCost > limit;
+}
+
 void CEMSocket::WakeIfPaused()
 {
 	if (pendingOnReceive) {
+		if (CanStillSend() && HasTooManyUnreadAnswers()) {
+			// Not through OnReceive(), which would restart the idle timeout of a peer that never
+			// reads.
+			CDownloadBandwidthThrottler::Get().PauseUntilRefill(this);
+			return;
+		}
 		// Re-enter the read loop. OnReceive() consults the global
 		// CDownloadBandwidthThrottler for fresh budget; if the bucket is still empty,
 		// pendingOnReceive stays set and we retry next tick.
@@ -340,6 +372,7 @@ bool CEMSocket::TrySendPacket(CPacket *packet, bool delpacket, bool controlpacke
 
 		if (controlpacket) {
 			m_control_queue.push_back(packet);
+			m_controlQueueCost += QueueCost(*packet);
 
 			// queue up for controlpacket
 			theApp->uploadBandwidthThrottler->QueueForSendingControlPacket(this, HasSent());
@@ -549,6 +582,7 @@ SocketSentBytes CEMSocket::Send(
 					m_currentPacket_is_controlpacket = true;
 					curPacket = m_control_queue.front();
 					m_control_queue.pop_front();
+					m_controlQueueCost -= QueueCost(*curPacket);
 				} else if (!m_standard_queue
 						    .empty() /*&& onlyAllowedToSendControlPacket == false*/) {
 					m_currentPacket_is_controlpacket = false;

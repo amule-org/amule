@@ -26,6 +26,7 @@
 #include "HelloTieBreak.h" // Needed for the tie-break loser grace
 
 #include <algorithm>
+#include <set>
 
 #ifdef ENABLE_NAT_TRAVERSAL
 #include "NatTTransportPolicy.h" // Needed for NatTTransport::IsUnansweredUtpDial
@@ -269,6 +270,16 @@ bool CClientTCPSocket::IsDownloadThrottled() const
 	// downloads when the cap is saturated: a LowID source calling us back gets its hello read
 	// too late and the callback times out, and the server's HighID probe (#778) misses its timer.
 	return m_client && m_client->GetDownloadState() == DS_DOWNLOADING;
+}
+
+size_t CClientTCPSocket::MaxUnreadAnswers() const
+{
+	static constexpr size_t MIB = 1024 * 1024;
+	// While we wait for data of this peer, a pause would hold that back too. Two clients that browse
+	// each other could even both wait. So then there is room for the lists of a very large share.
+	const bool weWait = m_client && (m_client->GetDownloadState() == DS_DOWNLOADING ||
+						theApp->browsemanager->SearchIdFor(m_client) != 0);
+	return weWait ? 16 * MIB : 2 * MIB;
 }
 
 void CClientTCPSocket::ResetTimeOutTimer()
@@ -1423,6 +1434,13 @@ bool CClientTCPSocket::ProcessExtPacket(const uint8_t *buffer, uint32 size, uint
 		m_client->SetUploadFileID(reqfile);
 		CMemFile data_out(128);
 		data_out.WriteHash(reqfile->GetFileHash());
+		// Clients ask each thing once. Answering every repeat turns a small packet into megabytes.
+		std::set<uint8> answered;
+		const auto answerOnce = [&answered](uint8 request) {
+			if (!answered.insert(request).second) {
+				throw wxString("Client repeats a request in OP_MULTIPACKET");
+			}
+		};
 		while (data_in.GetLength() - data_in.GetPosition()) {
 			if (!m_client) {
 				throw wxString("Client suddenly disconnected");
@@ -1430,6 +1448,7 @@ bool CClientTCPSocket::ProcessExtPacket(const uint8_t *buffer, uint32 size, uint
 			uint8 opcode_in = data_in.ReadUInt8();
 			switch (opcode_in) {
 			case OP_REQUESTFILENAME: {
+				answerOnce(opcode_in);
 				AddDebugLogLineN(logRemoteClient,
 					"Remote Client: OP_MULTIPACKET has OP_REQUESTFILENAME");
 				m_client->ProcessExtendedInfo(&data_in, reqfile);
@@ -1442,6 +1461,7 @@ bool CClientTCPSocket::ProcessExtPacket(const uint8_t *buffer, uint32 size, uint
 				break;
 			}
 			case OP_AICHFILEHASHREQ: {
+				answerOnce(opcode_in);
 				AddDebugLogLineN(logRemoteClient,
 					"Remote Client: OP_MULTIPACKET has OP_AICHFILEHASHANS");
 				if (m_client->IsSupportingAICH() &&
@@ -1453,6 +1473,7 @@ bool CClientTCPSocket::ProcessExtPacket(const uint8_t *buffer, uint32 size, uint
 				break;
 			}
 			case OP_SETREQFILEID: {
+				answerOnce(opcode_in);
 				AddDebugLogLineN(
 					logRemoteClient, "Remote Client: OP_MULTIPACKET has OP_SETREQFILEID");
 				data_out.WriteUInt8(OP_FILESTATUS);
@@ -1463,6 +1484,7 @@ bool CClientTCPSocket::ProcessExtPacket(const uint8_t *buffer, uint32 size, uint
 			// We could send it within this packet.. If agreeded, I will fix it..
 			case OP_REQUESTSOURCES2:
 			case OP_REQUESTSOURCES: {
+				answerOnce(opcode_in);
 				AddDebugLogLineN(logRemoteClient,
 					"Remote Client: OP_MULTIPACKET has OP_REQUESTSOURCES(2)");
 				uint8 byRequestedVersion = 0;
