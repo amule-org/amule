@@ -1721,7 +1721,8 @@ void CamuleDlg::OfferClipboardLinks()
 		}
 		wxClipboardLocker locker;
 		if (!locker ||
-			(!wxTheClipboard->IsSupported(wxDF_UNICODETEXT) && !wxTheClipboard->IsSupported(wxDF_TEXT)) ||
+			(!wxTheClipboard->IsSupported(wxDF_UNICODETEXT) &&
+				!wxTheClipboard->IsSupported(wxDF_TEXT)) ||
 			!wxTheClipboard->GetData(data)) {
 			return {};
 		}
