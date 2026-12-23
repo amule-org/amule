@@ -94,8 +94,9 @@ inline uint32_t RemoteClientChallengeIP(
 	return publicIP;
 }
 
-//! One signature per peer address: a repeat from the same address is not verified again, so a
-//! peer cannot keep us busy with crypto. The first one is always verified, whatever the address.
+//! One signature per peer address and connection: a repeat from the same address is not verified
+//! again, so a peer cannot keep us busy with crypto. The first one is always verified, whatever the
+//! address.
 class SignatureAddressGuard
 {
 public:
@@ -113,6 +114,23 @@ private:
 	CNetworkAddress m_last = CNetworkAddress::Absent();
 	bool m_received = false;
 };
+
+//! Whether a peer is the client whose user hash it uses. Anyone can send a hash, so once we have
+//! the client's public key, only its signature proves that.
+enum class HashProof
+{
+	Given,
+	Pending, //!< We asked for the signature, and it can still come.
+	Missing
+};
+
+inline HashProof ProofOfHash(bool keyKnown, bool identified, bool signatureDue)
+{
+	if (!keyKnown || identified) {
+		return HashProof::Given;
+	}
+	return signatureDue ? HashProof::Pending : HashProof::Missing;
+}
 } // namespace SecIdent
 
 #endif // SECIDENTPOLICY_H

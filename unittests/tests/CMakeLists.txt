@@ -3878,6 +3878,15 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			set_tests_properties (PacketRobustnessIntegrationTest-${sender}
 				PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
 		endforeach ()
+		foreach (case IN ITEMS friends folders long)
+			add_test (NAME BrowseIntegrationTest-${case}
+				COMMAND ${Python3_EXECUTABLE}
+					${CMAKE_CURRENT_SOURCE_DIR}/BrowseIntegrationTest.py
+					$<TARGET_FILE:amuled> ${case}
+			)
+			set_tests_properties (BrowseIntegrationTest-${case}
+				PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
+		endforeach ()
 		foreach (test_name KadSearchIntegrationTest CorruptPartIntegrationTest
 				PartFileRestartIntegrationTest)
 			add_test (NAME ${test_name}

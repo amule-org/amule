@@ -127,7 +127,9 @@ def run(binary):
                             fields['comments'] = {
                                 (file_name.decode(), int.from_bytes(rating, 'big'), comment.decode())
                                 for _, file_name, rating, comment in zip(*[iter(notes)] * 4)}
-                            found[fields[C['EC_TAG_PARTFILE_HASH']]] = fields
+                            file_hash = fields[C['EC_TAG_PARTFILE_HASH']]
+                            assert file_hash not in found, f'{text(fields, "EC_TAG_PARTFILE_NAME")} is listed twice'
+                            found[file_hash] = fields
                     return found
 
                 sid = start_search(ec, WORD)
@@ -151,7 +153,7 @@ def run(binary):
                 # The daemon looks up the longest word, and one search at a time per word.
                 start_search(ec, f'{WORD} longer{WORD}', min_size=1 << 20)
                 wait_for(proc, 'the second search', lambda: len(node.key_requests) > 1, 30)
-                # AND, the other word, and a size of at least 1 MiB.
+                # AND, the other word, and a size above 1 MiB.
                 expression = (b'\0\0' + b'\x01' + struct.pack('<H', len(WORD)) + WORD.encode()
                               + b'\x03' + struct.pack('<IB', 1 << 20, 1) + b'\x01\0' + TAG_FILESIZE)
                 assert node.key_requests[1][16:] == struct.pack('<H', HAS_EXPRESSION) + expression, (

@@ -121,7 +121,7 @@ uint32 CUpDownClient::CalculateScoreInternal()
 	}
 
 	// friend slot
-	if (IsFriend() && GetFriendSlot() && !HasLowID()) {
+	if (IsFriend() && HasProvenFriendSlot() && !HasLowID()) {
 		return 0x0FFFFFFF;
 	}
 

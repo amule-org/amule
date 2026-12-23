@@ -580,6 +580,8 @@ private:
 public:
 	void ProcessSharedFileList(const uint8_t *pachPacket, uint32 nSize, wxString &pszDirectory);
 	void SendSharedDirectories();
+	//! Writes a file count and an entry for each file that this client supports.
+	void WriteSharedFiles(CMemFile &packet, const std::vector<CKnownFile *> &files);
 	void SendSharedFilesOfDirectory(const wxString &strReqDir);
 
 	wxString GetUploadFileInfo();
@@ -603,6 +605,11 @@ public:
 	uint64 GetLastSrcAnswerTime() const { return m_dwLastSourceAnswer; }
 	uint64 GetLastAskedForSources() const { return m_dwLastAskedForSources; }
 	bool GetFriendSlot() const { return m_bFriendSlot; }
+	//! Whether the friend slot applies: the peer must also be the friend whose hash it uses.
+	bool HasProvenFriendSlot() const
+	{
+		return m_bFriendSlot && GetHashProof() == SecIdent::HashProof::Given;
+	}
 	void SetFriendSlot(bool bNV) { m_bFriendSlot = bNV; }
 	void SetCommentDirty(bool bDirty = true) { m_bCommentDirty = bDirty; }
 	uint8 GetSourceExchange1Version() const { return m_bySourceExchange1Ver; }
@@ -1198,6 +1205,11 @@ public:
 	void SetFriend(CFriend *newfriend) { m_Friend = newfriend; }
 
 	bool IsIdentified() const;
+	SecIdent::HashProof GetHashProof() const;
+	//! Whether this client may see our shares.
+	bool MaySeeShares() const;
+	//! Whether only a signature on its way tells if it may.
+	bool MaySeeSharesOnceProven() const;
 
 	bool IsBadGuy() const;
 

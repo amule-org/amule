@@ -452,6 +452,25 @@ void EndRendezvousDialsAnsweredElsewhere(const CUpDownClient &answered)
 } // namespace
 #endif
 
+bool CClientTCPSocket::HoldUntilProven(const uint8_t *packet, uint32 size, uint8 opcode)
+{
+	if (!m_client->MaySeeSharesOnceProven()) {
+		return false;
+	}
+	// A friend asks as soon as it is connected, before its signature can be here. It can even ask
+	// for every folder by then.
+	static constexpr size_t MAX_HELD_BYTES = 1024 * 1024;
+	size_t held = size + sizeof(SHeldRequest);
+	for (const SHeldRequest &request : m_heldBrowseRequests) {
+		held += request.payload.size() + sizeof(SHeldRequest);
+	}
+	if (held > MAX_HELD_BYTES) {
+		return false;
+	}
+	m_heldBrowseRequests.push_back({ opcode, { packet, packet + size } });
+	return true;
+}
+
 bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 opcode)
 {
 #ifdef __PACKET_RECV_DUMP__
@@ -1118,26 +1137,17 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 			break;
 		}
 
-		if (thePrefs::CanSeeShares() == vsfaEverybody ||
-			(thePrefs::CanSeeShares() == vsfaFriends && m_client->IsFriend())) {
+		if (HoldUntilProven(buffer, size, opcode)) {
+			break;
+		}
+		if (m_client->MaySeeShares()) {
 			AddLogLineC(CFormat(_("User %s (%u) requested your sharedfiles-list -> Accepted")) %
 				    m_client->GetUserName() % m_client->GetUserIDHybrid());
 
 			std::vector<CKnownFile *> list;
 			theApp->sharedfiles->CopyFileList(list);
-			if (!m_client->SupportsLargeFiles()) {
-				list.erase(
-					std::remove_if(list.begin(),
-						list.end(),
-						[](const CKnownFile *file) { return file->IsLargeFile(); }),
-					list.end());
-			}
-
 			CMemFile tempfile(80);
-			tempfile.WriteUInt32(list.size());
-			for (CKnownFile *file : list) {
-				file->CreateOfferedFilePacket(&tempfile, nullptr, m_client);
-			}
+			m_client->WriteSharedFiles(tempfile, list);
 
 			CPacket *replypacket = new CPacket(tempfile, OP_EDONKEYPROT, OP_ASKSHAREDFILESANSWER);
 			AddDebugLogLineN(logLocalClient,
@@ -1179,8 +1189,10 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 		if (m_client->IsBanned()) {
 			break;
 		}
-		if ((thePrefs::CanSeeShares() == vsfaEverybody) ||
-			((thePrefs::CanSeeShares() == vsfaFriends) && m_client->IsFriend())) {
+		if (HoldUntilProven(buffer, size, opcode)) {
+			break;
+		}
+		if (m_client->MaySeeShares()) {
 			AddLogLineC(
 				CFormat(_("User %s (%u) requested your shareddirectories-list -> Accepted")) %
 				m_client->GetUserName() % m_client->GetUserIDHybrid());
@@ -1212,8 +1224,10 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 		CMemFile data(buffer, size);
 
 		wxString strReqDir = data.ReadString((m_client->GetUnicodeSupport() != utf8strNone));
-		if (thePrefs::CanSeeShares() == vsfaEverybody ||
-			(thePrefs::CanSeeShares() == vsfaFriends && m_client->IsFriend())) {
+		if (HoldUntilProven(buffer, size, opcode)) {
+			break;
+		}
+		if (m_client->MaySeeShares()) {
 			AddLogLineC(CFormat(_("User %s (%u) requested your sharedfiles-list for directory "
 					      "'%s' -> accepted")) %
 				    m_client->GetUserName() % m_client->GetUserIDHybrid() % strReqDir);
@@ -1641,6 +1655,14 @@ bool CClientTCPSocket::ProcessExtPacket(const uint8_t *buffer, uint32 size, uint
 		}
 
 		m_client->ProcessSignaturePacket(buffer, size);
+		std::vector<SHeldRequest> held;
+		held.swap(m_heldBrowseRequests);
+		for (const SHeldRequest &request : held) {
+			if (!m_client) {
+				break;
+			}
+			ProcessPacket(request.payload.data(), request.payload.size(), request.opcode);
+		}
 		break;
 	}
 	case OP_SENDINGPART_I64:

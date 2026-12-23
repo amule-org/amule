@@ -38,8 +38,6 @@
 #include "Preferences.h"
 #include "ScopedPtr.h"
 
-const uint32 MAX_PACKET_SIZE = 2000000;
-
 // cppcheck-suppress uninitMemberVar CEMSocket::pendingHeader
 CEMSocket::CEMSocket(const CProxyData *ProxyData)
 : CEncryptedStreamSocket(MULE_SOCKET_NOWAIT, ProxyData)

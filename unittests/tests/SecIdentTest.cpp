@@ -168,4 +168,16 @@ TEST(SecIdent, AnUnboundSignatureDoesNotBlockTheNextOne)
 	ASSERT_FALSE(guard.IsRepeat(CNetworkAddress::FromIPv4NetworkOrder(0x017100cb)));
 }
 
+TEST(SecIdent, AHashIsProvenBySignatureOnceItsKeyIsKnown)
+{
+	using SecIdent::HashProof;
+	using SecIdent::ProofOfHash;
+	// Without a key there is nothing to check a signature with.
+	ASSERT_TRUE(ProofOfHash(false, false, false) == HashProof::Given);
+	ASSERT_TRUE(ProofOfHash(false, false, true) == HashProof::Given);
+	ASSERT_TRUE(ProofOfHash(true, true, false) == HashProof::Given);
+	ASSERT_TRUE(ProofOfHash(true, true, true) == HashProof::Given);
+	ASSERT_TRUE(ProofOfHash(true, false, true) == HashProof::Pending);
+	ASSERT_TRUE(ProofOfHash(true, false, false) == HashProof::Missing);
+}
 // File_checked_for_headers

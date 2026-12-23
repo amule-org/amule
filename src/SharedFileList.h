@@ -215,6 +215,8 @@ public:
 	 * @return The public name, made only of subdirectories that are shared, so the client's own
 	 * directory structure stays hidden: /ed2k/shared/games/tetris -> "games/tetris" when
 	 * /ed2k/shared is not itself shared.
+	 *
+	 * Empty for a folder without one: it is missing, or too many others have the same name.
 	 */
 	wxString GetPublicSharedDirName(const CPath &dir);
 	const CPath *GetDirForPublicSharedDirName(const wxString &strSharedDir) const;
