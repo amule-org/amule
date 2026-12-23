@@ -1580,7 +1580,7 @@ private:
 	// chat
 	wxString m_strComment;
 	uint8 m_byChatstate;
-	uint8 m_nChatCaptchaState;
+	uint8 m_nChatCaptchaState = CA_NONE;
 	uint32 m_chatCaptchaId = 0;
 	uint8 m_cCaptchasSent;
 	int8 m_iRating;

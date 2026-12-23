@@ -24,8 +24,8 @@ import tempfile
 import time
 
 from BrowseIntegrationTest import (ANSWER_S, ED2K, EMULE, FRIENDS, KEY_AND_SIGNATURE_NEEDED, OP_ASKSHAREDDENIEDANS,
-                                   OP_ASKSHAREDDIRSANS, OP_SIGNATURE, SILENCE_S, SIGNATURE_NEEDED, Client, Key,
-                                   write_credits)
+                                   OP_ASKSHAREDDIRS, OP_ASKSHAREDDIRSANS, OP_SIGNATURE, SILENCE_S, SIGNATURE_NEEDED,
+                                   Client, Key, write_credits)
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
 from ECClient import C, EC, integer, string, tag
@@ -37,6 +37,8 @@ from SharedFiles import wait_shared
 OP_MESSAGE = 0x4E
 FRIEND, OTHER, THIRD, MOVED = '127.0.0.3', '127.0.0.4', '127.0.0.5', '127.0.0.6'
 STRANGER_HASH = os.urandom(16)
+# The daemon knows the keys of these two, and they never sign.
+PICKED_HASH, ADDED_HASH = os.urandom(16), os.urandom(16)
 
 
 def add_friend(ec, user_hash):
@@ -45,16 +47,22 @@ def add_friend(ec, user_hash):
         integer(C['EC_TAG_FRIEND_PORT'], 0), string(C['EC_TAG_FRIEND_NAME'], 'friend')])])[0] == C['EC_OP_NOOP']
 
 
-def details(ec_port, user_hash):
-    """The name, the IP and the port that the daemon keeps for a friend."""
+def find_entry(ec_port, user_hash):
+    """The ID and the fields of a friend entry."""
     # A new connection gets every field, not only what changed.
     _, tags = EC(ec_port).call_list(C['EC_OP_GET_UPDATE'], [
         integer(C['EC_TAG_DETAIL_LEVEL'], C['EC_DETAIL_INC_UPDATE'])])
-    entries = [{key: value for key, value, _ in fields} for name, _, children in tags if name == C['EC_TAG_FRIEND']
-               for _, _, fields in children]
-    [entry] = [entry for entry in entries if entry[C['EC_TAG_FRIEND_HASH']] == user_hash]
-    return (entry[C['EC_TAG_FRIEND_NAME']].rstrip(b'\0').decode(),
-            socket.inet_ntoa(struct.pack('<I', number(entry, 'EC_TAG_FRIEND_IP'))), number(entry, 'EC_TAG_FRIEND_PORT'))
+    entries = [(int.from_bytes(entry_id, 'big'), {key: value for key, value, _ in fields})
+               for name, _, children in tags if name == C['EC_TAG_FRIEND'] for _, entry_id, fields in children]
+    [found] = [found for found in entries if found[1][C['EC_TAG_FRIEND_HASH']] == user_hash]
+    return found
+
+
+def details(ec_port, user_hash):
+    """The name, the IP and the port that the daemon keeps for a friend."""
+    _, fields = find_entry(ec_port, user_hash)
+    address = socket.inet_ntoa(struct.pack('<I', number(fields, 'EC_TAG_FRIEND_IP')))
+    return fields[C['EC_TAG_FRIEND_NAME']].rstrip(b'\0').decode(), address, number(fields, 'EC_TAG_FRIEND_PORT')
 
 
 def details_of(client):
@@ -62,7 +70,8 @@ def details_of(client):
 
 
 def may_browse(client):
-    return client.browse()[0] == OP_ASKSHAREDDIRSANS
+    answer = client.browse()
+    return answer is not None and answer[0] == OP_ASKSHAREDDIRSANS
 
 
 def sign_wrong(client, daemon_key):
@@ -113,11 +122,19 @@ def entry(proc, ec, ec_port, port, friend_hash, key):
             assert details(ec_port, friend_hash) == details_of(again)
 
     # The user picks this client, so the entry takes its details without a signature.
-    new_hash = os.urandom(16)
-    with Client('127.0.0.7', port, new_hash) as picked:
+    with Client('127.0.0.7', port, PICKED_HASH) as picked:
         assert ec.call(C['EC_OP_FRIEND'], [tag(C['EC_TAG_FRIEND_ADD'], children=[
             integer(C['EC_TAG_CLIENT'], int.from_bytes(listed(picked)[0], 'big'))])])[0] == C['EC_OP_NOOP']
-        assert details(ec_port, new_hash) == details_of(picked)
+        assert details(ec_port, PICKED_HASH) == details_of(picked)
+    # The user adds a connected client by its hash, and browses it. Without a key the hash is the proof.
+    for user_hash, proven in ((os.urandom(16), True), (ADDED_HASH, False)):
+        with Client('127.0.0.8', port, user_hash) as added:
+            add_friend(ec, user_hash)
+            assert details(ec_port, user_hash) == ('friend', '0.0.0.0', 0)
+            ec.call(C['EC_OP_FRIEND'], [tag(C['EC_TAG_FRIEND_SHARED'], children=[
+                integer(C['EC_TAG_FRIEND'], find_entry(ec_port, user_hash)[0])])])
+            assert added.wait((ED2K, OP_ASKSHAREDDIRS)) is not None, 'the daemon did not browse the friend'
+            assert details(ec_port, user_hash) == (details_of(added) if proven else ('friend', '0.0.0.0', 0))
 
 
 def address(proc, ec, ec_port, port, friend_hash, key):
@@ -249,7 +266,6 @@ def messages(proc, ec, ec_port, port, friend_hash, key):
 
 
 def chat(proc, ec, ec_port, port, friend_hash, key):
-    # The filters ban the address of a stranger, so each client has its own.
     addresses = (f'127.0.3.{number_}' for number_ in itertools.count(1))
     expected = []
 
@@ -257,7 +273,7 @@ def chat(proc, ec, ec_port, port, friend_hash, key):
         """The user writes to the friend, and client gets it."""
         assert ec.call(C['EC_OP_CHAT_SEND'], [tag(C['EC_TAG_CHAT_PEER_HASH'], friend_hash, 9),
                                               string(C['EC_TAG_CHAT'], words)])[0] == C['EC_OP_NOOP']
-        message = client.wait((ED2K, OP_MESSAGE), seconds=SILENCE_S)
+        message = client.wait((ED2K, OP_MESSAGE))
         assert message is not None and message[1][2:] == words.encode(), f'{words}: {message}'
         expected.append(words)
 
@@ -278,26 +294,30 @@ def chat(proc, ec, ec_port, port, friend_hash, key):
 
     def intrude(words, noticed):
         """Another client takes the place of the friend that has left."""
-        with Client(next(addresses), port, friend_hash, identifies=False) as other:
+        address = next(addresses)
+        with Client(address, port, friend_hash, identifies=False) as other:
             say(other, words)
             noticed(other)
         assert shown(ec, friend_hash) == expected, 'another client joined the chat with the friend'
+        # The friend can be behind the same address.
+        assert not refused(address, port, '127.0.0.1'), 'a ban for the address'
 
     def told_of_captcha(client):
         notice = client.wait((ED2K, OP_MESSAGE))
         assert notice is not None and b'captcha' in notice[1], notice
 
-    def banned(client):
-        address = client.sock.getsockname()[0]
-        wait_for(proc, f'{address} banned', lambda: refused(address, port, '127.0.0.1'), ANSWER_S)
+    def has_read(client):
+        assert client.browse() is not None
 
     for filters, words, noticed in (
             (dict(enabled=1, friends_only=1), 'friends only', lambda client: wait_filtered(proc, ec, client)),
             (dict(enabled=1, keyword='secret'), 'a secret', lambda client: wait_filtered(proc, ec, client)),
             (dict(advanced=1, captcha=1), 'captcha', told_of_captcha),
-            (dict(advanced=1), 'www.example.com', banned)):
+            (dict(advanced=1), 'www.example.com', has_read)):
         set_filters(ec, **filters)
         talk()
+        # Twice: what the first one did, such as use up the captcha notice, must not count for the next.
+        intrude(words, noticed)
         intrude(words, noticed)
         # The friend takes its place again. In a chat no filter applies to it, also not before it signs.
         with Client(next(addresses), port, friend_hash) as friend:
@@ -308,6 +328,9 @@ def chat(proc, ec, ec_port, port, friend_hash, key):
             expected.append(words)
             wait_shown(proc, ec, friend_hash, expected)
 
+    # What the other clients wrote does not count against a friend that cannot sign.
+    with Client(next(addresses), port, friend_hash, identifies=False) as friend:
+        answer(friend, 'I cannot sign')
     set_filters(ec, enabled=1, friends_only=1, advanced=1, captcha=1)
     with Client(next(addresses), port, friend_hash, identifies=False) as friend:
         write(friend, 'can you sign?')
@@ -318,6 +341,17 @@ def chat(proc, ec, ec_port, port, friend_hash, key):
         write(friend, 'only for the friend')
         assert other.wait((ED2K, OP_MESSAGE), seconds=SILENCE_S) is None, 'a message for the friend'
 
+    # The user closes a chat that two clients are in.
+    with Client(next(addresses), port, friend_hash, identifies=False) as other:
+        write(other, 'who are you?')
+        with Client(next(addresses), port, friend_hash) as friend:
+            sign(friend)
+            write(friend, 'and you?')
+            assert ec.call(C['EC_OP_CHAT_CLOSE_SESSION'], [
+                tag(C['EC_TAG_CHAT_PEER_HASH'], friend_hash, 9)])[0] == C['EC_OP_NOOP']
+            say(other, 'still here')
+            wait_filtered(proc, ec, other)
+
 
 def run(binary, case):
     with tempfile.TemporaryDirectory(prefix=f'amule-friend-{case}-') as directory:
@@ -327,7 +361,8 @@ def run(binary, case):
         (root / 'Incoming' / 'shared.bin').write_bytes(os.urandom(200000))
         friend_hash, key = os.urandom(16), Key()
         # The stranger has the better score, so only the friend slot brings the friend before it.
-        write_credits(root, (friend_hash, key.public, 1000), (STRANGER_HASH, b'', 100 << 20))
+        write_credits(root, (friend_hash, key.public, 1000), (STRANGER_HASH, b'', 100 << 20),
+                      (PICKED_HASH, Key().public, 1000), (ADDED_HASH, Key().public, 1000))
         ports = ec_port, peer_port, udp_port = free_ports(3, udp_indices=(2,), peer_index=1)
         # Below 10 kB/s the daemon has two upload slots.
         write_amule_conf(root, ec_port, Port=peer_port, UDPPort=udp_port, FilterLanIPs=0, MaxUpload=5,

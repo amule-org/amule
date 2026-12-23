@@ -66,7 +66,7 @@ CFriend::CFriend(CClientRef client)
 	LinkClient(client, true);
 }
 
-void CFriend::LinkClient(CClientRef client, bool takeDetails)
+void CFriend::LinkClient(const CClientRef &client, bool takeDetails)
 {
 	wxASSERT(client.IsLinked());
 
@@ -103,7 +103,7 @@ void CFriend::LinkClient(CClientRef client, bool takeDetails)
 		}
 	}
 
-	// always update (even if client stays the same)
+	// Also when the client stays the same.
 	if (takeDetails && !client.GetUserName().IsEmpty()) {
 		m_strName = client.GetUserName();
 	} else if (m_strName.IsEmpty()) {

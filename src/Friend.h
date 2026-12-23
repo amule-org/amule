@@ -65,7 +65,7 @@ public:
 
 	//! @a takeDetails: also take the name and the address of the client. Only for one that proved to be
 	//! this friend, or that the user picked: another client can have the hash.
-	void LinkClient(CClientRef client, bool takeDetails = false);
+	void LinkClient(const CClientRef &client, bool takeDetails = false);
 	const CClientRef &GetLinkedClient() const { return m_LinkedClient; }
 	void UnLinkClient(bool notify = true);
 

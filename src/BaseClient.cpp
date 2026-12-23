@@ -4029,10 +4029,6 @@ void CUpDownClient::SetSocket(CClientTCPSocket *socket)
 	if (m_socket != nullptr) {
 		m_identityProofIsOld = true;
 		m_connectionChat = SChatCount();
-		// From here on the message that the captcha let through counts instead.
-		if (m_nChatCaptchaState == CA_CAPTCHASOLVED) {
-			m_nChatCaptchaState = CA_NONE;
-		}
 	}
 }
 
@@ -4045,6 +4041,16 @@ void CUpDownClient::ForgetOldIdentityProof()
 	m_signatureGuard = SecIdent::SignatureAddressGuard();
 	m_secIdentChallenge = 0;
 	m_provenIdentity = SecIdent::ProvenIdentity();
+
+	// The captcha we sent can have gone to another client with the hash of the friend.
+	if (HasFriendHash()) {
+		if (m_nChatCaptchaState == CA_CHALLENGESENT || m_nChatCaptchaState == CA_CAPTCHASOLVED) {
+			m_nChatCaptchaState = CA_NONE;
+		}
+		m_strCaptchaChallenge.Clear();
+		m_strCaptchaPendingMsg.Clear();
+		m_cCaptchasSent = 0;
+	}
 }
 
 void CUpDownClient::ReGetClientSoft()
@@ -5855,10 +5861,10 @@ void CUpDownClient::ProcessChatMessage(wxString message)
 		}
 		if (bIsSpam) {
 			AddDebugLogLineN(
-				logClient, CFormat("'%s' has been marked as spammer") % GetUserName());
-			SetSpammer(true);
-			// A chat with the hash of a friend is the one with the friend.
+				logClient, CFormat("Message from '%s' blocked as spam") % GetUserName());
+			// The chat and the address can be those of the friend whose hash this client has.
 			if (!HasFriendHash()) {
+				SetSpammer(true);
 				theApp->clientlist->CloseChatSession(GetChatPeer());
 			}
 			return;
@@ -5905,7 +5911,8 @@ bool CUpDownClient::IsMessageFiltered(const wxString &message)
 			filtered = thePrefs::IsMessageFiltered(message);
 		}
 	}
-	if (filtered) {
+	// That bans the address, which can be the one of the friend too.
+	if (filtered && !IsUnprovenFriend()) {
 		SetSpammer(true);
 	}
 	return filtered;

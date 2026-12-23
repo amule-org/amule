@@ -1216,28 +1216,27 @@ void CClientList::RecallRequestScore(const CMD4Hash &userHash, unsigned &score, 
 	m_requestScores.Recall(userHash, ::GetTickCount64(), score, lastPacedRequest);
 }
 
+static bool IsChatClient(const CUpDownClient &client, const CChatPeer &peer)
+{
+	return !peer.IsEmpty() && client.GetChatPeer() == peer &&
+	       (!client.HasValidHash() || client.GetUserHash() == peer.Hash());
+}
+
 CUpDownClient *CClientList::FindChatClient(const CChatPeer &peer) const
 {
-	if (peer.IsEmpty()) {
-		return nullptr;
-	}
-	// Several clients can have the hash of the peer, so one that proved its identity comes first.
-	CUpDownClient *connected = nullptr;
-	CUpDownClient *offline = nullptr;
+	// Several clients can have the hash of the peer. A connected one comes first, and of those one that
+	// proved its identity.
+	CUpDownClient *found = nullptr;
+	int foundRank = -1;
 	for (const auto &entry : m_clientList) {
 		CUpDownClient *client = entry.second.GetClient();
-		if (client->GetChatPeer() == peer &&
-			(!client->HasValidHash() || client->GetUserHash() == peer.Hash())) {
-			if (!client->IsConnected()) {
-				offline = client;
-			} else if (client->HasProvenIdentity()) {
-				return client;
-			} else if (connected == nullptr) {
-				connected = client;
-			}
+		const int rank = (client->IsConnected() ? 2 : 0) + (client->HasProvenIdentity() ? 1 : 0);
+		if (rank > foundRank && IsChatClient(*client, peer)) {
+			found = client;
+			foundRank = rank;
 		}
 	}
-	return connected != nullptr ? connected : offline;
+	return found;
 }
 
 CChatPeer CClientList::ResolveLegacyChatPeer(uint64 gui_id) const
@@ -1351,9 +1350,11 @@ void CClientList::CloseChatSession(const CChatPeer &peer)
 
 void CClientList::SetChatState(const CChatPeer &peer, uint8 state)
 {
-	CUpDownClient *client = FindChatClient(peer);
-	if (client) {
-		client->SetChatState(state);
+	for (const auto &entry : m_clientList) {
+		CUpDownClient *client = entry.second.GetClient();
+		if (IsChatClient(*client, peer)) {
+			client->SetChatState(state);
+		}
 	}
 }
 
