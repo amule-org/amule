@@ -655,6 +655,10 @@ void CKeyEntry::MergeIPsAndFilenames(CKeyEntry *fromEntry)
 		// popularity beats the weakest survivor, rather than pushing and then immediately
 		// re-evicting. O(N) per insert via std::min_element.
 		auto pushBounded = [&](const sFileNameEntry &candidate) {
+			// The stored names come first and fit, so only the new one can be dropped.
+			if (!HasRoomForName(candidate.m_filename)) {
+				return;
+			}
 			if (m_filenames.size() < MAX_FILENAMES) {
 				m_filenames.push_back(candidate);
 				return;
@@ -822,11 +826,20 @@ void CKeyEntry::SetPublishedAICHHash(const CKadAICHHash &hash)
 	m_aichHashes.AddReference(hash);
 }
 
+bool CKeyEntry::HasRoomForName(const wxString &name) const
+{
+	size_t total = name.length();
+	for (const sFileNameEntry &kept : m_filenames) {
+		total += kept.m_filename.length();
+	}
+	return name.length() <= KADEMLIAMAXKEYWORDNAMELEN && total <= KADEMLIAMAXKEYWORDNAMESLEN;
+}
+
 void CKeyEntry::AddPublishedTag(std::unique_ptr<CTag> tag, uint32_t tagBytes, uint32_t dbgSourceIP)
 {
 	const wxString &name = tag->GetName();
 	if (name == TAG_FILENAME) {
-		if (GetCommonFileName().IsEmpty() && tag->GetStr().length() <= KADEMLIAMAXKEYWORDNAMELEN) {
+		if (GetCommonFileName().IsEmpty() && HasRoomForName(tag->GetStr())) {
 			SetFileName(tag->GetStr());
 		}
 		return;
@@ -845,9 +858,11 @@ void CKeyEntry::AddPublishedTag(std::unique_ptr<CTag> tag, uint32_t tagBytes, ui
 			return kept->GetName() == name;
 		});
 	} else {
-		keep = m_extraTagBytes + tagBytes <= KADEMLIAMAXKEYWORDEXTRABYTES;
+		// A small tag takes more memory than its size as sent.
+		const uint32_t counted = std::max<uint32_t>(tagBytes, KADEMLIAMINKEYWORDEXTRABYTES);
+		keep = m_extraTagBytes + counted <= KADEMLIAMAXKEYWORDEXTRABYTES;
 		// Once one does not fit, the budget is spent, so none after it is kept.
-		m_extraTagBytes = keep ? m_extraTagBytes + tagBytes : KADEMLIAMAXKEYWORDEXTRABYTES;
+		m_extraTagBytes = keep ? m_extraTagBytes + counted : KADEMLIAMAXKEYWORDEXTRABYTES;
 	}
 	if (keep) {
 		AddTag(tag.release(), dbgSourceIP);
@@ -944,7 +959,7 @@ void CKeyEntry::ReadPublishTrackingDataFromFile(
 		toAdd.m_filename = data->ReadString(true, 2);
 		toAdd.m_popularityIndex = data->ReadUInt32();
 		// Older builds saved names of any length.
-		if (toAdd.m_filename.length() <= KADEMLIAMAXKEYWORDNAMELEN) {
+		if (HasRoomForName(toAdd.m_filename)) {
 			m_filenames.push_back(toAdd);
 		}
 	}

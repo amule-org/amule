@@ -53,8 +53,10 @@
 #define KADEMLIAMAXNOTENAMELEN 255        // Characters in a published note's file name.
 #define KADEMLIAMAXNOTECOMMENTLEN 128     // Characters in a published note's comment, as eMule.
 #define KADEMLIAMAXKEYWORDNAMELEN 768     // Characters in a keyword entry's file name.
+#define KADEMLIAMAXKEYWORDNAMESLEN 4096   // Characters in all file names of a keyword entry.
 #define KADEMLIAMAXKEYWORDSTRLEN 128      // Characters in a known string tag of a keyword entry.
-#define KADEMLIAMAXKEYWORDEXTRABYTES 256  // Unknown tag bytes kept per keyword entry, as sent.
+#define KADEMLIAMAXKEYWORDEXTRABYTES 256  // Unknown tag bytes kept per keyword entry, as sent,
+#define KADEMLIAMINKEYWORDEXTRABYTES 32   // but each tag counts as at least this many.
 #define KADEMLIAFIREWALLCHECKS 4          // Firewallcheck Request at a time
 // MOD Note: end
 

@@ -171,6 +171,8 @@ public:
 protected:
 	struct MatchState;
 	bool MatchTerm(const SSearchTerm *searchTerm, MatchState &state) const;
+	//! Whether @a name fits in the limits for one name and for all names of the entry.
+	bool HasRoomForName(const wxString &name) const;
 	void ReCalculateTrustValue();
 	void AdjustGlobalPublishTracking(uint32_t ip, bool increase, const wxString &dbgReason);
 

@@ -303,7 +303,6 @@ void CIndexed::ReadKeywordEntry(CFile &file,
 				entry->m_uSize = tag->GetInt();
 			}
 		} else {
-			ReadAddressTag(*entry, *tag);
 			entry->AddPublishedTag(std::move(tag), tagBytes, 0);
 		}
 	}
