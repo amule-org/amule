@@ -1168,5 +1168,6 @@
   "search_hide_programs": "Nascondi programmi",
   "search_hide_programs_hint": "Nasconde i risultati classificati come programmi o con un'estensione di programma in un nome alternativo. Non è un rilevamento di malware.",
   "search_hide_canceled": "Nascondi file annullati",
-  "search_hide_canceled_hint": "Nasconde i risultati registrati come annullati o rimossi su questo aMule. Un file rimesso in coda resta visibile. Non blocca i download."
+  "search_hide_canceled_hint": "Nasconde i risultati registrati come annullati o rimossi su questo aMule. Un file rimesso in coda resta visibile. Non blocca i download.",
+  "about_license_texts": "Testi delle licenze"
 }
