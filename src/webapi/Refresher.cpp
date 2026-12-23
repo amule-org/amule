@@ -605,7 +605,7 @@ void MergePartFileTag(const CEC_PartFile_Tag *pf, FileSnapshot &f, bool is_new)
 		}
 	}
 	{
-		std::uint8_t cat = 0;
+		std::uint32_t cat = 0;
 		if (pf->AssignIfExist(EC_TAG_PARTFILE_CAT, cat))
 			f.download.category = cat;
 	}

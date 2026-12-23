@@ -931,7 +931,7 @@ Lists the current transfer queue. Completed entries (status `completed`) are exc
 **Query parameters:**
 
 - `status=active|all|completed` -- which part of the queue to list. Defaults to `active`, which is what is currently transferring; `completed` selects only finished downloads awaiting a clear, and `all` is both. Anything else is a `400`.
-- `category_index=<index>` -- only the downloads in that category, by the `category_index` each download reports (`0` to `255`; anything else is a `400`). `0` is the default category, not "all": leave the parameter out for every category. An index no category has gives an empty list. It combines with `status`, and `total` counts the filtered set.
+- `category_index=<index>` -- only the downloads in that category, by the `category_index` each download reports (`0` to `4294967295`; anything else is a `400`). `0` is the default category, not "all": leave the parameter out for every category. An index no category has gives an empty list. It combines with `status`, and `total` counts the filtered set.
 
 ```sh
 curl -s -H "Authorization: Bearer $TOKEN" "http://$HOST/api/v1/downloads"
@@ -1225,7 +1225,7 @@ Per-item `error.code` is `already_shared` (`409`: the link is for a finished fil
 
 Bulk pause/resume, priority, or category change over multiple downloads — the same patch applied to every listed hash.
 
-**Body:** `{ "hashes": ["<md4>", …], … }` — a non-empty `hashes` array (max 500) plus at least one of the single-item PATCH fields: `action` (`"pause"` | `"resume"` | `"stop"`), `priority` (`low` | `normal` | `high` | `auto`), `category_index` (integer 0–255; an index past the daemon's category list fails that item with `amuled_rejected`).
+**Body:** `{ "hashes": ["<md4>", …], … }` — a non-empty `hashes` array (max 500) plus at least one of the single-item PATCH fields: `action` (`"pause"` | `"resume"` | `"stop"`), `priority` (`low` | `normal` | `high` | `auto`), `category_index` (integer 0–4294967295; an index past the daemon's category list fails that item with `amuled_rejected`).
 
 ```sh
 curl -s -X PATCH -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
@@ -1265,7 +1265,7 @@ Mutates one or more fields of a single partfile. `{hash}` is the 32-char MD4 hex
 
 - `action` — `"pause"`, `"resume"` or `"stop"`. A command, not a state, which is why it is not spelled `status`: the read-side `status` has eleven values and this accepts three of them, in a different tense. `"pause"` halts transfer but keeps the file's sources; `"stop"` additionally drops all known sources and resets the Kad source search (a stopped file must rediscover sources from scratch on resume); `"resume"` clears either state. A stopped file reports `status: "stopped"` in the download object (see [`GET /downloads`](#get-apiv1downloads)).
 - `priority` — `"low"` / `"normal"` / `"high"` / `"auto"`. Downloads support only these levels and any other value is a `400`; the reason is that the daemon's `.part.met` loader would clamp it back to `normal` on the next restart. (Shared files support the wider `very_low` … `release` set — see [`PATCH /shared/{hash}`](#patch-apiv1sharedhash) and [Priority levels](#priority-levels).)
-- `category_index` — uint8, the index of a category the daemon has (see [`GET /categories`](#get-apiv1categories)). An index past the list is refused with `400 amuled_rejected`, and the download keeps its category.
+- `category_index` — uint32, the index of a category the daemon has (see [`GET /categories`](#get-apiv1categories)). An index past the list is refused with `400 amuled_rejected`, and the download keeps its category.
 - `a4af_auto` — bool. Turns automatic A4AF source-swapping on or off for this file. A named value, not a flip: sending `true` twice leaves it `true`. This is the only way to set the flag, because a toggle cannot survive a retry (see [Idempotency](#idempotency)).
 - `my_comment` + `my_rating` — set the file's comment (string, ≤ 50 chars) and rating (integer `0`–`5`). Must be sent **together**; only settable when the partfile is also shared (≥ 1 complete chunk), else `409 not_shared`. Primarily a shared-file action — see [`PATCH /shared/{hash}`](#patch-apiv1sharedhash).
 - `name` — rename the file (string). Must be non-empty and contain no path separators (`/` or `\`). See the [Takeover flow](#get-apiv1downloadshashfilenames).
@@ -2458,7 +2458,7 @@ amuled holds at most 99 categories, index `0` included. A create past that is re
 
 Returns the single category object, the same shape [`PATCH`](#patch-apiv1categoriesindex) returns. Like every other resource with a member path, it has a member `GET`, so a client that has just created a category can read the stored result here instead of re-fetching the whole collection and searching by index.
 
-`{index}` is a uint8. A non-numeric or out-of-range segment is `400 bad_request`; an index no category holds is `404 not_found`. Index `0` is always present, synthesised when amuled omits it and carrying the same `name` / `save_path` fill-in, exactly as on the collection: the two routes cannot disagree about which categories exist or about what they hold.
+`{index}` is a uint32. A non-numeric or out-of-range segment is `400 bad_request`; an index no category holds is `404 not_found`. Index `0` is always present, synthesised when amuled omits it and carrying the same `name` / `save_path` fill-in, exactly as on the collection: the two routes cannot disagree about which categories exist or about what they hold.
 
 **Errors:** `400 bad_request`, `404 not_found`, `503 ec_unavailable`.
 

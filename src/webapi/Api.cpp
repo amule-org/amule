@@ -3948,7 +3948,7 @@ CHttpServer::Response CApiDispatcher::HandleDownloads(const CHttpServer::Request
 			}
 		}
 		std::uint64_t wanted = 0;
-		if (auto err = ParseUintParam(qmap, "category_index", 0, 255, wanted))
+		if (auto err = ParseUintParam(qmap, "category_index", 0, 4294967295ull, wanted))
 			return *err;
 		if (qmap.count("category_index")) {
 			by_category = true;
@@ -4919,7 +4919,7 @@ CHttpServer::Response CApiDispatcher::HandleDownloadAdd(const CHttpServer::Reque
 			}
 		}
 	}
-	std::uint8_t category = 0;
+	std::uint32_t category = 0;
 	{
 		const auto it = obj.find("category_index");
 		if (it != obj.end()) {
@@ -4980,7 +4980,7 @@ struct DownloadPatchOp
 {
 	ec_opcode_t opcode;
 	std::optional<ec_tagname_t> tag;
-	std::uint8_t value = 0;
+	std::uint32_t value = 0;
 };
 
 // The single and bulk endpoints share these fields and apply them in this order.
@@ -5032,7 +5032,7 @@ std::unique_ptr<CHttpServer::Response> ParseDownloadPatchOps(
 	{
 		const auto it = obj.find("category_index");
 		if (it != obj.end()) {
-			std::uint8_t category = 0;
+			std::uint32_t category = 0;
 			const char *error = nullptr;
 			if (!webapi::ParseCategoryIndexField(it->second, category, error)) {
 				return BadRequestPtr(error);
@@ -5851,10 +5851,10 @@ std::vector<webapi::CategorySnapshot> CategoriesWithDefault(const webapi::CState
 
 // Category counterpart to the FindXByEcid family above; three handlers walked
 // m_state.Categories() with the same loop.
-bool FindCategoryByIndex(const webapi::CState &state, std::uint8_t index, webapi::CategorySnapshot &out)
+bool FindCategoryByIndex(const webapi::CState &state, std::uint32_t index, webapi::CategorySnapshot &out)
 {
 	for (const auto &c : state.Categories()) {
-		if (static_cast<std::uint8_t>(c.index) == index) {
+		if (c.index == index) {
 			out = c;
 			return true;
 		}
@@ -10350,19 +10350,14 @@ CHttpServer::Response CApiDispatcher::HandleSharedReload(const CHttpServer::Requ
 namespace
 {
 
-// Parse a uint8 index from a URL capture. Categories are 0..255 (the EC tag
-// stores them as uint8). Returns false on overflow, negative or non-digits.
-bool ParseCategoryIndex(const std::string &s, std::uint8_t &out)
+// Parse a category index from a URL capture, 0..4294967295 like every other category
+// index. Digits only, so a sign, a space or an overflow is refused.
+bool ParseCategoryIndex(const std::string &s, std::uint32_t &out)
 {
-	if (s.empty())
+	std::uint64_t v = 0;
+	if (!web_api_path::ParseBoundedUint(s, 0, 0xFFFFFFFF, v))
 		return false;
-	char *end = nullptr;
-	const unsigned long v = std::strtoul(s.c_str(), &end, 10);
-	if (end == s.c_str() || *end != '\0')
-		return false;
-	if (v > 255)
-		return false;
-	out = static_cast<std::uint8_t>(v);
+	out = static_cast<std::uint32_t>(v);
 	return true;
 }
 
@@ -10549,9 +10544,10 @@ CHttpServer::Response CApiDispatcher::HandleCategoryOne(
 	if (!a.ok)
 		return a.rejection;
 
-	std::uint8_t idx = 0;
+	std::uint32_t idx = 0;
 	if (!ParseCategoryIndex(index_str, idx)) {
-		return ErrorResponse(400, "bad_request", "path `{index}` must be a uint8 in [0, 255]");
+		return ErrorResponse(
+			400, "bad_request", "path `{index}` must be an integer in [0, 4294967295]");
 	}
 	if (auto r = RequireSnapshot(m_state))
 		return *r;
@@ -10561,7 +10557,7 @@ CHttpServer::Response CApiDispatcher::HandleCategoryOne(
 	bool found = false;
 	webapi::CategorySnapshot cat;
 	for (const auto &c : CategoriesWithDefault(m_state)) {
-		if (static_cast<std::uint8_t>(c.index) == idx) {
+		if (c.index == idx) {
 			cat = c;
 			found = true;
 			break;
@@ -10589,9 +10585,10 @@ CHttpServer::Response CApiDispatcher::HandleCategoryUpdate(
 	if (auto rej = RequireAdmin(a))
 		return *rej;
 
-	std::uint8_t idx = 0;
+	std::uint32_t idx = 0;
 	if (!ParseCategoryIndex(index_str, idx)) {
-		return ErrorResponse(400, "bad_request", "path `{index}` must be a uint8 in [0, 255]");
+		return ErrorResponse(
+			400, "bad_request", "path `{index}` must be an integer in [0, 4294967295]");
 	}
 	if (auto r = RequireSnapshot(m_state))
 		return *r;
@@ -10670,9 +10667,10 @@ CHttpServer::Response CApiDispatcher::HandleCategoryDelete(
 	if (auto rej = RequireAdmin(a))
 		return *rej;
 
-	std::uint8_t idx = 0;
+	std::uint32_t idx = 0;
 	if (!ParseCategoryIndex(index_str, idx)) {
-		return ErrorResponse(400, "bad_request", "path `{index}` must be a uint8 in [0, 255]");
+		return ErrorResponse(
+			400, "bad_request", "path `{index}` must be an integer in [0, 4294967295]");
 	}
 	if (auto r = RequireSnapshot(m_state))
 		return *r;
@@ -11257,11 +11255,11 @@ CHttpServer::Response CApiDispatcher::HandleSearchDownload(
 		return *RequireHashPath(needle);
 	}
 
-	// Optional body: {"category_index": uint8, "ecid": uint32}. Defaults to category 0
+	// Optional body: {"category_index": uint32, "ecid": uint32}. Defaults to category 0
 	// when none is supplied, matching amulegui's CDownQueueRem::AddSearchToDownload.
 	// `ecid` selects one same-hash/different-name grouped child (from a result's
 	// `children[].ecid`) so it downloads under that filename; omitted means the parent.
-	std::uint8_t category = 0;
+	std::uint32_t category = 0;
 	bool has_ecid = false;
 	std::uint32_t ecid = 0;
 	if (!req.body.empty()) {
