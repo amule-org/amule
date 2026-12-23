@@ -349,7 +349,7 @@ public:
 	 * Finds the search-result (by hash) and downloads it in the given category.
 	 * @return false when no open search holds the hash.
 	 */
-	bool AddFileToDownloadByHash(const CMD4Hash &hash, uint8 category = 0);
+	bool AddFileToDownloadByHash(const CMD4Hash &hash, uint32 category = 0);
 
 	/**
 	 * Returns the first search result (across every search, parents and their children)
@@ -373,7 +373,7 @@ public:
 	 * ecid is gone.
 	 * @return false when the ecid is gone.
 	 */
-	bool AddFileToDownloadByEcid(uint32 ecid, uint8 category = 0);
+	bool AddFileToDownloadByEcid(uint32 ecid, uint32 category = 0);
 
 	/**
 	 * Processes a list of shared files from a client.

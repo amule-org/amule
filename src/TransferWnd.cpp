@@ -376,7 +376,7 @@ void CTransferWnd::OnCategoryChanged(wxNotebookEvent &evt)
 static const CPath &CategoryFolder(int category)
 {
 	return category == 0 ? thePrefs::GetIncomingDir()
-			     : theApp->glob_prefs->GetCatPath(static_cast<uint8>(category));
+			     : theApp->glob_prefs->GetCatPath(static_cast<uint32>(category));
 }
 
 void CTransferWnd::OnOpenCategoryFolder(wxCommandEvent &WXUNUSED(event))

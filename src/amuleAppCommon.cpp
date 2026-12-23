@@ -358,7 +358,7 @@ void CamuleAppCommon::AddLinksFromFile()
 		// collection expands to hundreds of lines, and the per-link path costs one EC round
 		// trip, and possibly one error dialog, each on the remote GUI. Order within a
 		// category is preserved.
-		std::vector<std::pair<uint8, wxArrayString>> batches;
+		std::vector<std::pair<uint32, wxArrayString>> batches;
 
 		for (unsigned int i = 0; i < file.GetLineCount(); i++) {
 			wxString line = file.GetLine(i).Strip(wxString::both);
@@ -379,7 +379,7 @@ void CamuleAppCommon::AddLinksFromFile()
 				category = 0;
 			}
 
-			const uint8 cat = static_cast<uint8>(category);
+			const uint32 cat = static_cast<uint32>(category);
 			size_t slot = 0;
 			while (slot < batches.size() && batches[slot].first != cat) {
 				++slot;

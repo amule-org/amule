@@ -202,7 +202,7 @@ protected:
 	//! The full path to the .met-file
 	CPath m_metPath;
 	//! The category of the download.
-	uint8 m_category;
+	uint32 m_category;
 	//! Owner of the file, used when sending completion-event.
 	const CPartFile *m_owner;
 	//! The owner's .part.met saves, which must be written before the files move.

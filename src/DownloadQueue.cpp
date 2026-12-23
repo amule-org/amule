@@ -231,7 +231,7 @@ void CDownloadQueue::LoadSourceSeeds()
 	}
 }
 
-void CDownloadQueue::AddSearchToDownload(CSearchFile *toadd, uint8 category)
+void CDownloadQueue::AddSearchToDownload(CSearchFile *toadd, uint32 category)
 {
 	if (IsFileExisting(toadd->GetFileHash(), toadd->GetFileName().GetPrintable())) {
 		return;
@@ -351,7 +351,7 @@ void CDownloadQueue::StartNextFile(CPartFile *oldfile)
 	}
 }
 
-void CDownloadQueue::AddDownload(CPartFile *file, bool paused, uint8 category)
+void CDownloadQueue::AddDownload(CPartFile *file, bool paused, uint32 category)
 {
 	wxCHECK_RET(!IsFileExisting(file->GetFileHash()), "Adding duplicate part-file");
 
@@ -1258,7 +1258,7 @@ void CDownloadQueue::SendLocalSrcRequest(CPartFile *sender)
 	}
 }
 
-void CDownloadQueue::ResetCatParts(uint8 cat)
+void CDownloadQueue::ResetCatParts(uint32 cat)
 {
 	for (FileQueue::iterator it = m_filelist.begin(); it != m_filelist.end(); ++it) {
 		CPartFile *file = *it;
@@ -1270,7 +1270,7 @@ void CDownloadQueue::ResetCatParts(uint8 cat)
 	}
 }
 
-void CDownloadQueue::SetCatPrio(uint8 cat, uint8 newprio)
+void CDownloadQueue::SetCatPrio(uint32 cat, uint8 newprio)
 {
 	for (uint16 i = 0; i < GetFileCount(); i++) {
 		CPartFile *file = GetFileByIndex(i);
@@ -1286,7 +1286,7 @@ void CDownloadQueue::SetCatPrio(uint8 cat, uint8 newprio)
 	}
 }
 
-void CDownloadQueue::SetCatStatus(uint8 cat, int newstatus)
+void CDownloadQueue::SetCatStatus(uint32 cat, int newstatus)
 {
 	std::list<CPartFile *> files;
 
@@ -1527,7 +1527,7 @@ void CDownloadQueue::OnHostnameResolved(uint32 ip)
 	}
 }
 
-bool CDownloadQueue::AddLink(const wxString &link, uint8 category)
+bool CDownloadQueue::AddLink(const wxString &link, uint32 category)
 {
 	wxString uri(link);
 
@@ -1547,7 +1547,7 @@ bool CDownloadQueue::AddLink(const wxString &link, uint8 category)
 	}
 }
 
-void CDownloadQueue::AddLinks(const wxArrayString &links, uint8 category)
+void CDownloadQueue::AddLinks(const wxArrayString &links, uint32 category)
 {
 	unsigned failed = 0;
 	for (size_t i = 0; i < links.GetCount(); ++i) {
@@ -1566,7 +1566,7 @@ void CDownloadQueue::AddLinks(const wxArrayString &links, uint8 category)
 	theApp->ShowAlertLater(msg, _("ERROR"), wxOK | wxICON_ERROR);
 }
 
-bool CDownloadQueue::AddED2KLink(const wxString &link, uint8 category)
+bool CDownloadQueue::AddED2KLink(const wxString &link, uint32 category)
 {
 	wxASSERT(!link.IsEmpty());
 	wxString URI = link;
@@ -1587,7 +1587,7 @@ bool CDownloadQueue::AddED2KLink(const wxString &link, uint8 category)
 	return false;
 }
 
-bool CDownloadQueue::AddED2KLink(const CED2KLink *link, uint8 category)
+bool CDownloadQueue::AddED2KLink(const CED2KLink *link, uint32 category)
 {
 	switch (link->GetKind()) {
 	case CED2KLink::kFile:
@@ -1604,7 +1604,7 @@ bool CDownloadQueue::AddED2KLink(const CED2KLink *link, uint8 category)
 	}
 }
 
-bool CDownloadQueue::AddED2KLink(const CED2KFileLink *link, uint8 category)
+bool CDownloadQueue::AddED2KLink(const CED2KFileLink *link, uint32 category)
 {
 	CPartFile *file = NULL;
 	if (IsFileExisting(link->GetHashKey(), link->GetName())) {

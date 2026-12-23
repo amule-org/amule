@@ -170,10 +170,10 @@ public:
 
 	/// Starts a download from search result @a toadd in @a category, unless an identical file
 	/// is already being downloaded or shared.
-	void AddSearchToDownload(CSearchFile *toadd, uint8 category);
+	void AddSearchToDownload(CSearchFile *toadd, uint32 category);
 
 	/// Adds existing partfile @a newfile to the queue in @a category, stopped if @a paused.
-	void AddDownload(CPartFile *newfile, bool paused, uint8 category);
+	void AddDownload(CPartFile *newfile, bool paused, uint32 category);
 
 	/// Removes @a toremove from the queue, adding it to the completed list if @a
 	/// keepAsCompleted.
@@ -219,13 +219,13 @@ public:
 	void StartNextFile(CPartFile *oldfile);
 
 	/// Resets the category of every file in category @a cat.
-	void ResetCatParts(uint8 cat);
+	void ResetCatParts(uint32 cat);
 
 	/// Sets the priority of every file in category @a cat.
-	void SetCatPrio(uint8 cat, uint8 newprio);
+	void SetCatPrio(uint32 cat, uint8 newprio);
 
 	/// Sets the status of every file in category @a cat.
-	void SetCatStatus(uint8 cat, int newstatus);
+	void SetCatStatus(uint32 cat, int newstatus);
 
 	/// Current number of queued files.
 	uint16 GetFileCount() const;
@@ -263,15 +263,15 @@ public:
 	void OnHostnameResolved(uint32 ip);
 
 	/// Adds an ed2k or magnet link to the download queue.
-	bool AddLink(const wxString &link, uint8 category = 0);
+	bool AddLink(const wxString &link, uint32 category = 0);
 
 	/// Batch variant of AddLink. Per-link failures are still logged with the protocol reason,
 	/// plus one aggregated dialog at the end of the batch.
-	void AddLinks(const wxArrayString &links, uint8 category = 0);
+	void AddLinks(const wxArrayString &links, uint32 category = 0);
 
-	bool AddED2KLink(const wxString &link, uint8 category = 0);
-	bool AddED2KLink(const CED2KLink *link, uint8 category = 0);
-	bool AddED2KLink(const CED2KFileLink *link, uint8 category = 0);
+	bool AddED2KLink(const wxString &link, uint32 category = 0);
+	bool AddED2KLink(const CED2KLink *link, uint32 category = 0);
+	bool AddED2KLink(const CED2KFileLink *link, uint32 category = 0);
 	bool AddED2KLink(const CED2KServerLink *link);
 	bool AddED2KLink(const CED2KServerListLink *link);
 

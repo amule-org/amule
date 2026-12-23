@@ -70,7 +70,7 @@ CEC_Category_Tag::CEC_Category_Tag(
 bool CEC_Category_Tag::Apply()
 {
 	// The index arrives from an EC client and the protocol does not constrain it: the tag
-	// admits any uint8 while only GetCatCount() categories exist. Refused here rather than only
+	// admits any uint32 while only GetCatCount() categories exist. Refused here rather than only
 	// inside UpdateCategory, because BOTH calls below index with it -- the failure branch reads
 	// GetCatPath(), guarded by a wxASSERT that vanishes in a release build. Unchecked,
 	// UpdateCategory indexed m_CatList out of range and took the daemon down with SIGABRT

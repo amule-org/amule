@@ -114,7 +114,7 @@ void HandleNotificationAlways(const CMuleNotiferBase &ntf)
 	wxQueueEvent(wxTheApp, (evt).Clone());
 }
 
-void Search_Add_Download(CSearchFile *file, uint8 category)
+void Search_Add_Download(CSearchFile *file, uint32 category)
 {
 	theApp->downloadqueue->AddSearchToDownload(file, category);
 }
@@ -405,7 +405,7 @@ void KnownFile_Comment_Set(CKnownFile *file, wxString comment, int8 rating)
 	theApp->sharedfiles->SetFileCommentRating(file, comment, rating);
 }
 
-void Download_Set_Cat_Prio(uint8 cat, uint8 newprio)
+void Download_Set_Cat_Prio(uint32 cat, uint8 newprio)
 {
 	// EC has no per-category bulk priority opcode. Mirror the daemon's
 	// CDownloadQueue::SetCatPrio predicate (all files if cat == 0, else exact category match)
@@ -428,7 +428,7 @@ void Download_Set_Cat_Prio(uint8 cat, uint8 newprio)
 	}
 }
 
-void Download_Set_Cat_Status(uint8 cat, int newstatus)
+void Download_Set_Cat_Status(uint32 cat, int newstatus)
 {
 	// EC has no per-category bulk status opcode. Mirror the daemon's
 	// CDownloadQueue::SetCatStatus: snapshot the files CheckShowItemInGivenCat() admits for
@@ -951,12 +951,12 @@ void KnownFile_Transferred(CMD4Hash hash, uint64 bytes)
 	}
 }
 
-void Download_Set_Cat_Prio(uint8 cat, uint8 newprio)
+void Download_Set_Cat_Prio(uint32 cat, uint8 newprio)
 {
 	theApp->downloadqueue->SetCatPrio(cat, newprio);
 }
 
-void Download_Set_Cat_Status(uint8 cat, int newstatus)
+void Download_Set_Cat_Status(uint32 cat, int newstatus)
 {
 	theApp->downloadqueue->SetCatStatus(cat, newstatus);
 }

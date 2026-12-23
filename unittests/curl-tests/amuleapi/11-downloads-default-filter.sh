@@ -265,7 +265,7 @@ if [ -n "$CAT" ]; then
 	_assert_json_eq '.total' 0 "and nothing is listed"
 fi
 
-for bad in 256 -1 abc "" 1.5; do
+for bad in 4294967296 -1 abc "" 1.5; do
 	_curl -H "$(_auth)" "$API/downloads?category_index=$bad"
 	_assert_status 400 "category_index=$bad -> 400"
 done

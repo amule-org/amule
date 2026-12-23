@@ -90,19 +90,19 @@ assert state(download)['a4af_auto'] is False
 print('PASS: empty download PATCH lists the independently writable A4AF field')
 
 for invalid in ({'priority': []}, {'category_index': 2.9}, {'category_index': '2'},
-                {'category_index': 256}, {'a4af_auto': 'false'}, {'my_comment': 'missing rating'},
+                {'category_index': 4294967296}, {'a4af_auto': 'false'}, {'my_comment': 'missing rating'},
                 {'my_comment': 'x', 'my_rating': 2.9}, {'my_comment': 'x', 'my_rating': 1e100},
                 {'name': ''}, {'name': '../outside'}):
     body = dict(action='pause', priority='high', category_index=category, a4af_auto=True)
     body.update(invalid)
     result = rejected_without_change(download, body)
     if 'category_index' in invalid:
-        assert result['error']['message'] == '`category_index` must be an integer in 0..255'
+        assert result['error']['message'] == '`category_index` must be an integer in 0..4294967295'
 print('PASS: invalid later download fields leave action, priority, category, A4AF and name unchanged')
-for value in (2.9, '2', 256):
+for value in (2.9, '2', 4294967296):
     result = expect('POST', '/search/results/' + file_hash + '/download',
                     {'category_index': value}, 400, 'bad_request')
-    assert result['error']['message'] == '`category_index` must be an integer in 0..255'
+    assert result['error']['message'] == '`category_index` must be an integer in 0..4294967295'
 print('PASS: search downloads use the same explicit integer-range error')
 rejected_without_change(download, {'action': 'pause', 'my_comment': 'x', 'my_rating': 2},
                         409, 'not_shared')

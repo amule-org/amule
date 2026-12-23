@@ -2514,7 +2514,7 @@ Category_Struct *CPreferences::GetCategory(size_t index)
 
 // The index can come from a link or an EC client before AddDownload() validates it, which files
 // an unknown category under the default one: answer for that.
-const CPath &CPreferences::GetCatPath(uint8 index)
+const CPath &CPreferences::GetCatPath(uint32 index)
 {
 	if (index >= m_CatList.size()) {
 		return thePrefs::GetIncomingDir();
@@ -2543,8 +2543,12 @@ bool CPreferences::CreateCategory(Category_Struct *&category,
 	return UpdateCategory(cat, name, path, comment, color, prio);
 }
 
-bool CPreferences::UpdateCategory(
-	uint8 cat, const wxString &name, const CPath &path, const wxString &comment, uint32 color, uint8 prio)
+bool CPreferences::UpdateCategory(uint32 cat,
+	const wxString &name,
+	const CPath &path,
+	const wxString &comment,
+	uint32 color,
+	uint8 prio)
 {
 	// Backstop for the index. CreateCategory and the category dialog both pass one that is
 	// valid by construction; the EC handler does not, and its value comes straight off the

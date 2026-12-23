@@ -10,7 +10,7 @@
 #   DELETE /api/v1/categories/{index}     — remove
 #
 # The default (index=0) "All" category cannot be deleted —
-# DELETE /categories/0 returns 400. Custom categories are 1..255.
+# DELETE /categories/0 returns 400. Custom categories are 1..98.
 
 set -u
 set -o pipefail
@@ -69,8 +69,16 @@ _assert_json_eq '(.color | test("^#[0-9a-f]{6}$"))' true \
 _curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/categories/250"
 _assert_status 404 "GET /categories/{absent} → 404"
 
+# An index past a byte is a category like any other: absent here, so 404.
 _curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/categories/999"
+_assert_status 404 "GET /categories/999 → 404"
+
+_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/categories/4294967296"
 _assert_status 400 "GET /categories/{out-of-range} → 400"
+
+# Digits only: strtoul wrapped this one to 1.
+_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/categories/-18446744073709551615"
+_assert_status 400 "GET /categories/{negative} → 400"
 
 _curl -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" "$API/categories/0"
 _assert_status 405 "PUT /categories/0 → 405"
@@ -430,9 +438,8 @@ fi
 
 # --- 9. The table is full at 99. ----------------------------------
 #
-# The GUIs have menu IDs for 99 categories, the default one included. EC used to accept
-# more, and a 257th was numbered 256, which wraps to 0 in UpdateCategory and put its
-# settings on category 0.
+# The GUIs have menu IDs for 99 categories, the default one included, and EC refuses to
+# create more.
 _list_categories() {
 	_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/categories?limit=500"
 }

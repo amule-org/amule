@@ -242,7 +242,7 @@ _assert_json_eq '.status'   paused 'combined PATCH response status=paused'
 _assert_json_eq '.priority' low    'combined PATCH response priority=low'
 _assert_json_eq '.category_index' 0      'combined PATCH response category_index=0'
 
-# A category must be an integer in 0..255: fractional values are refused,
+# A category must be an integer in 0..4294967295: fractional values are refused,
 # rather than silently truncated to another category.
 _curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" \
 	-H "Content-Type: application/json" \

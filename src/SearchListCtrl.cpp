@@ -809,7 +809,11 @@ void CSearchListCtrl::OnRightClick(wxDataViewEvent &event)
 
 		wxMenu *cats = new wxMenu(_("Category"));
 		cats->Append(MP_ASSIGNCAT, _("Main"));
-		for (unsigned i = 1; i < theApp->glob_prefs->GetCatCount(); i++) {
+		// One menu ID per category, and the IDs past MP_ASSIGNCAT's range belong to other
+		// commands (MP_CAT_SET0), so the categories past it are not listed.
+		const unsigned listed =
+			std::min<unsigned>(theApp->glob_prefs->GetCatCount(), MP_CAT_SET0 - MP_ASSIGNCAT);
+		for (unsigned i = 1; i < listed; i++) {
 			cats->Append(MP_ASSIGNCAT + static_cast<int>(i),
 				theApp->glob_prefs->GetCategory(i)->title);
 		}

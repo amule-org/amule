@@ -2493,7 +2493,7 @@ static CECPacket *Get_EC_Response_PartFile_Cmd(const CECPacket *request)
 				}
 				break;
 			}
-			pfile->SetCategory(static_cast<uint8>(cat));
+			pfile->SetCategory(static_cast<uint32>(cat));
 		} break;
 
 		default:
@@ -3342,7 +3342,7 @@ static CECPacket *Get_EC_Response_Search_Results_Download(const CECPacket *reque
 		// Read the category by name (both amulegui and amuleapi send it as
 		// EC_TAG_PARTFILE_CAT) rather than "first child", so an optional EC_TAG_SEARCHFILE
 		// selector below can ride alongside it.
-		uint8 category = 0;
+		uint32 category = 0;
 		if (const CECTag *catTag = tag.GetTagByName(EC_TAG_PARTFILE_CAT)) {
 			category = catTag->GetInt();
 		}
@@ -4543,10 +4543,9 @@ CECPacket *CECServerSocket::ProcessRequest2(const CECPacket *request)
 				*static_cast<const CEC_Category_Tag *>(request->GetFirstTagSafe()));
 			const CPath catPath(tag.Path());
 			if (theApp->glob_prefs->GetCatCount() >= CPreferences::MaxCategories) {
-				// Past 255 a category would be numbered 256, which wraps to 0 in
-				// UpdateCategory and lands its settings on the default category. The GUIs
-				// stop earlier, see CPreferences::MaxCategories. No EC_TAG_CATEGORY_PATH,
-				// as with the refusal below.
+				// The GUIs have menu IDs for no more categories, see
+				// CPreferences::MaxCategories. No EC_TAG_CATEGORY_PATH, as with the refusal
+				// below.
 				response = new CECPacket(EC_OP_FAILED);
 				response->AddTag(CECTag(
 					EC_TAG_STRING, wxTRANSLATE("Only 99 categories are supported.")));
