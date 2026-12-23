@@ -132,7 +132,8 @@ void CFriend::UnLinkClient(bool notify)
 		// avoid that an unwanted client instance keeps a friend slot
 		if (m_LinkedClient.GetFriendSlot()) {
 			m_LinkedClient.SetFriendSlot(false);
-			CoreNotify_Upload_Resort_Queue();
+			// Later: the sort can delete the client that we unlink here.
+			NotifyAlways_Upload_Resort_Queue();
 		}
 		m_LinkedClient.SetFriend(NULL);
 		m_LinkedClient.Unlink();

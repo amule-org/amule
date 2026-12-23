@@ -619,6 +619,9 @@ inline void DoNotifyAlways(void (*func)(A1A, A2A, A3A), A1B arg1, A2B arg2, A3B 
 
 // Notifications that always create an event
 
+// upload queue
+#define NotifyAlways_Upload_Resort_Queue() MuleNotify::DoNotifyAlways(&MuleNotify::Upload_Resort_Queue)
+
 // IP filter
 #define NotifyAlways_IPFilter_Reload() MuleNotify::DoNotifyAlways(&MuleNotify::IPFilter_Reload)
 #define NotifyAlways_IPFilter_Update(url) MuleNotify::DoNotifyAlways(&MuleNotify::IPFilter_Update, url)

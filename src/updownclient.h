@@ -820,10 +820,12 @@ public:
 	void SetChatState(uint8 nNewS)
 	{
 		m_byChatstate = nNewS;
-		if (nNewS == MS_NONE &&
-			(m_nChatCaptchaState == CA_ACCEPTING || m_nChatCaptchaState == CA_CAPTCHARECV ||
-				m_nChatCaptchaState == CA_SOLUTIONSENT)) {
-			m_nChatCaptchaState = CA_NONE;
+		if (nNewS == MS_NONE) {
+			m_pendingMessage.Clear();
+			if (m_nChatCaptchaState == CA_ACCEPTING || m_nChatCaptchaState == CA_CAPTCHARECV ||
+				m_nChatCaptchaState == CA_SOLUTIONSENT) {
+				m_nChatCaptchaState = CA_NONE;
+			}
 		}
 	}
 	EChatCaptchaState GetChatCaptchaState() const { return (EChatCaptchaState)m_nChatCaptchaState; }
@@ -834,6 +836,11 @@ public:
 	void ProcessCaptchaRequest(CMemFile *data);
 	void ProcessCaptchaReqRes(uint8 nStatus);
 	void ProcessChatMessage(wxString message);
+	//! Sends what the user wrote while we were connecting, once ChatAwaitsPeer() is false.
+	void SendQueuedChat();
+	//! Whether we do not know yet who is at the other end of this connection: before its first packet,
+	//! and for a client with the hash of a friend until its signature.
+	bool ChatAwaitsPeer() const;
 	// message filtering
 	struct SChatCount
 	{
@@ -1229,6 +1236,8 @@ public:
 	bool IsUnprovenFriend() const;
 	//! Whether only a signature on its way tells if this client is a friend.
 	bool IsFriendOnceProven() const;
+	//! Whether this client has the hash of a friend, but signed with another key.
+	bool HasWrongKeyOfFriend() const;
 	//! Whether this client may see our shares.
 	bool MaySeeShares() const;
 	//! Whether only a signature on its way tells if it may.

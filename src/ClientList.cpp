@@ -110,15 +110,26 @@ CUpDownClient *CClientList::FindReusableClient(
 	return nullptr;
 }
 
+// Several clients can have one user hash. A higher rank is more likely the one the user means: a
+// connected client, and of those one that proved its identity. Last comes one with a wrong key.
+static int HashOwnerRank(const CUpDownClient &client)
+{
+	if (client.IsConnected() && client.HasWrongKeyOfFriend()) {
+		return 0;
+	}
+	return 1 + (client.IsConnected() ? 2 : 0) + (client.HasProvenIdentity() ? 1 : 0);
+}
+
 CClientRef CClientList::CreateForAddress(const CMD4Hash &hash, uint32 ip, uint16 port, const wxString &name)
 {
 	// Reuse the client we already hold for this peer, so a repeated action
 	// does not stack up objects that no later lookup matches.
 	CUpDownClient *client = nullptr;
 	if (!hash.IsEmpty()) {
-		const SourceList byHash = GetClientsByHash(hash);
-		if (!byHash.empty()) {
-			client = byHash.front().GetClient();
+		for (const CClientRef &ref : GetClientsByHash(hash)) {
+			if (client == nullptr || HashOwnerRank(*ref.GetClient()) > HashOwnerRank(*client)) {
+				client = ref.GetClient();
+			}
 		}
 	}
 	if (client == nullptr) {
@@ -1224,16 +1235,12 @@ static bool IsChatClient(const CUpDownClient &client, const CChatPeer &peer)
 
 CUpDownClient *CClientList::FindChatClient(const CChatPeer &peer) const
 {
-	// Several clients can have the hash of the peer. A connected one comes first, and of those one that
-	// proved its identity.
 	CUpDownClient *found = nullptr;
-	int foundRank = -1;
 	for (const auto &entry : m_clientList) {
 		CUpDownClient *client = entry.second.GetClient();
-		const int rank = (client->IsConnected() ? 2 : 0) + (client->HasProvenIdentity() ? 1 : 0);
-		if (rank > foundRank && IsChatClient(*client, peer)) {
+		if (IsChatClient(*client, peer) &&
+			(found == nullptr || HashOwnerRank(*client) > HashOwnerRank(*found))) {
 			found = client;
-			foundRank = rank;
 		}
 	}
 	return found;
@@ -1326,7 +1333,8 @@ CClientList::ChatSendResult CClientList::SendChatMessage(
 			}
 		}
 	}
-	if (!client || (client->HasValidHash() && client->GetUserHash() != peer.Hash())) {
+	if (!client || (client->HasValidHash() && client->GetUserHash() != peer.Hash()) ||
+		(client->IsConnected() && client->HasWrongKeyOfFriend())) {
 		return ChatSendResult::Unavailable;
 	}
 	// Record before sending, and regardless of the result: a false return from

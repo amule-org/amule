@@ -3888,7 +3888,7 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			set_tests_properties (BrowseIntegrationTest-${case}
 				PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
 		endforeach ()
-		foreach (case IN ITEMS entry address messages chat)
+		foreach (case IN ITEMS entry address messages chat queued unlink)
 			add_test (NAME FriendIdentityIntegrationTest-${case}
 				COMMAND ${Python3_EXECUTABLE}
 					${CMAKE_CURRENT_SOURCE_DIR}/FriendIdentityIntegrationTest.py
