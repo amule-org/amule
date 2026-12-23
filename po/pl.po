@@ -9114,6 +9114,11 @@ msgstr[1] "Nie znaleziono plików do udostępniania w katalogu: %s"
 msgstr[2] "Nie znaleziono plików do udostępniania w katalogu: %s"
 
 #: src/SharedFileList.cpp
+#, c-format
+msgid "File changed, not shared until it stays unchanged: %s"
+msgstr ""
+
+#: src/SharedFileList.cpp
 #, fuzzy, c-format
 msgid "Now sharing %u file found in a new shared directory"
 msgid_plural "Now sharing %u files found in new shared directories"

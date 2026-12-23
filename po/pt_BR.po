@@ -8979,6 +8979,11 @@ msgstr[1] "Parou de compartilhar %u arquivos sob a pasta removida: %s"
 
 #: src/SharedFileList.cpp
 #, c-format
+msgid "File changed, not shared until it stays unchanged: %s"
+msgstr ""
+
+#: src/SharedFileList.cpp
+#, c-format
 msgid "Now sharing %u file found in a new shared directory"
 msgid_plural "Now sharing %u files found in new shared directories"
 msgstr[0] "Compartilhando %u arquivo encontrado em uma nova pasta compartilhada"
