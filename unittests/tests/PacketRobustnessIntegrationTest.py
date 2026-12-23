@@ -17,7 +17,6 @@ on one. The argument after the daemon picks who sends:
 import itertools
 import os
 from pathlib import Path
-import select
 import socket
 import struct
 import subprocess
@@ -489,8 +488,7 @@ def server(binary, root):
                         pass
 
                     def handled():
-                        return (session.sock.fileno() == -1 or closed(session.sock)
-                                or any(number == count for number, _ in servers().values()))
+                        return session.ended or any(number == count for number, _ in servers().values())
                     label = f'server packet {opcode:#x} of {len(data)} of {len(body)} bytes: {data.hex()}'
                     wait_for(proc, label, handled, ANSWER_S, 0.01)
                     alive(proc, label)
@@ -502,14 +500,6 @@ def server(binary, root):
     finally:
         login.close()
         other.close()
-
-
-def closed(sock):
-    """Whether the peer closed sock."""
-    try:
-        return bool(select.select([sock], [], [], 0)[0]) and not sock.recv(1, socket.MSG_PEEK)
-    except OSError:
-        return True
 
 
 def server_udp(proc, ec, sock, add, servers):

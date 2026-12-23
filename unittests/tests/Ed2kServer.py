@@ -78,6 +78,7 @@ class Session:
         self.udp_port = fields.get(CT_EMULE_UDPPORTS, 0) & 0xffff
         self.crypt = (fields[CT_SERVER_FLAGS] >> 9) & 7
         self.send_lock = threading.Lock()
+        self.ended = False  # The daemon closed the connection.
 
     def send(self, opcode, body=b''):
         with self.send_lock:
@@ -132,7 +133,8 @@ class FakeServer:
                 elif session is not None:
                     self.handle(session, opcode, body)
         except (EOFError, OSError):
-            pass
+            if session is not None:
+                session.ended = True
 
     def log_in(self, peer, body):
         session = Session(peer, self.client_id, body)
