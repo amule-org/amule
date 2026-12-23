@@ -81,6 +81,11 @@ msgstr "নতুন সংস্করণ পরীক্ষা করতে �
 msgid "Check for updates"
 msgstr "আপডেট পরীক্ষা করুন"
 
+#: src/AboutDialog.cpp src/LicensesDialog.cpp
+#, fuzzy
+msgid "Licenses"
+msgstr "লাইসেন্স কী:"
+
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
 msgstr "আপডেট পরীক্ষা করা হচ্ছে…"
@@ -6158,6 +6163,15 @@ msgstr "ব্যবহারের জন্য স্কিন: "
 #: src/muuli_wdr.cpp
 msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "প্রতিটি উইন্ডোতে \"Fast eD2k Links Handler\" দেখান।"
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Suggest copied eD2k or magnet links when aMule becomes active"
+msgstr "এখানে eD2k বা ম্যাগনেট লিংক পেস্ট করুন"
+
+#: src/muuli_wdr.cpp
+msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"

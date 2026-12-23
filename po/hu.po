@@ -85,6 +85,11 @@ msgstr "Kattints ide egy újabb verzió kereséséhez."
 msgid "Check for updates"
 msgstr "Frissítések keresése"
 
+#: src/AboutDialog.cpp src/LicensesDialog.cpp
+#, fuzzy
+msgid "Licenses"
+msgstr "Licenckulcs:"
+
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
 msgstr "Frissítések keresése folyamatban..."
@@ -6186,6 +6191,15 @@ msgstr "Használt felület: "
 #: src/muuli_wdr.cpp
 msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "A \"Gyors eD2k hivatkozás kezelő\" mutatása minden ablakban."
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Suggest copied eD2k or magnet links when aMule becomes active"
+msgstr "Illessz be eD2k vagy magnet hivatkozásokat ide"
+
+#: src/muuli_wdr.cpp
+msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"

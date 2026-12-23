@@ -87,6 +87,11 @@ msgstr "Verifică la pornire dacă au apărut versiuni noi"
 msgid "Check for updates"
 msgstr ""
 
+#: src/AboutDialog.cpp src/LicensesDialog.cpp
+#, fuzzy
+msgid "Licenses"
+msgstr "Cheie de licență:"
+
 #: src/AboutDialog.cpp
 #, fuzzy
 msgid "Checking for updates..."
@@ -6229,6 +6234,15 @@ msgstr "Aspect interfață de utilizat:"
 #: src/muuli_wdr.cpp
 msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "Arată \"Manipulator linkuri rapide eD2k\" în fiecare fereastră."
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Suggest copied eD2k or magnet links when aMule becomes active"
+msgstr "Adaugă la nucleu un link eD2k sau magnet."
+
+#: src/muuli_wdr.cpp
+msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"

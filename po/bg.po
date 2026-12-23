@@ -86,6 +86,11 @@ msgstr "Натиснете, за да проверите за по-нова ве
 msgid "Check for updates"
 msgstr "Проверка за обновления"
 
+#: src/AboutDialog.cpp src/LicensesDialog.cpp
+#, fuzzy
+msgid "Licenses"
+msgstr "Лицензен ключ:"
+
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
 msgstr "Проверка за обновления..."
@@ -6217,6 +6222,15 @@ msgstr "Използвана тема: "
 #: src/muuli_wdr.cpp
 msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "Показване на „Бърз манипулатор на eD2k връзки“ във всеки прозорец."
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Suggest copied eD2k or magnet links when aMule becomes active"
+msgstr "Поставете тук eD2k или magnet връзки"
+
+#: src/muuli_wdr.cpp
+msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"
