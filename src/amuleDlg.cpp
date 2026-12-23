@@ -1720,7 +1720,9 @@ void CamuleDlg::OfferClipboardLinks()
 			return {};
 		}
 		wxClipboardLocker locker;
-		if (!locker || !wxTheClipboard->IsSupported(wxDF_TEXT) || !wxTheClipboard->GetData(data)) {
+		if (!locker ||
+			(!wxTheClipboard->IsSupported(wxDF_UNICODETEXT) && !wxTheClipboard->IsSupported(wxDF_TEXT)) ||
+			!wxTheClipboard->GetData(data)) {
 			return {};
 		}
 		return data.GetText();
@@ -1729,9 +1731,6 @@ void CamuleDlg::OfferClipboardLinks()
 	auto classify = [](const wxString &link) {
 		wxString uri = link;
 		if (CMagnetURI::IsMagnet(uri)) {
-			if (!ClipboardLinkSuggestion::IsWholeMagnetLink(uri)) {
-				return State::Invalid;
-			}
 			uri = CMagnetED2KConverter(uri).GetED2KLink();
 		}
 		if (!uri.Left(7).IsSameAs("ed2k://", false)) {
@@ -1740,9 +1739,6 @@ void CamuleDlg::OfferClipboardLinks()
 		// Match the normal Add links path, which also supplies a missing final slash.
 		if (!uri.EndsWith("/")) {
 			uri += "/";
-		}
-		if (!ClipboardLinkSuggestion::IsWholeEd2kFileLink(uri)) {
-			return State::Invalid;
 		}
 		try {
 			std::unique_ptr<CED2KLink> parsed(CED2KLink::CreateLinkFromUrl(uri));
