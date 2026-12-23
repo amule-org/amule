@@ -206,7 +206,8 @@ if (BUILD_MONOLITHIC OR BUILD_REMOTEGUI)
 		target_include_directories (ClipboardLinkUiTest PRIVATE ${CMAKE_SOURCE_DIR})
 	endif ()
 	add_test (NAME ClipboardLinkUiTest COMMAND ClipboardLinkUiTest)
-	set_tests_properties (ClipboardLinkUiTest PROPERTIES SKIP_RETURN_CODE 77 LABELS "gui")
+	# 60 s lane. The first GUI test can stall on Windows runners.
+	set_tests_properties (ClipboardLinkUiTest PROPERTIES SKIP_RETURN_CODE 77 LABELS "gui;slow")
 
 	add_executable (TextClearButtonTest
 		TextClearButtonTest.cpp
