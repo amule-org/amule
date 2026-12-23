@@ -189,16 +189,17 @@ bool AllowAddressSession(const CHttpServer::Request &req, const webapi::AuthBypa
 		return false;
 	}
 
-	// The examples below depend on proxy configuration. A proxy that sends
-	// none of these headers looks like a direct client.
+	// Without a forwarding header, a proxied request looks like a direct request.
+	//
+	// The examples below show which headers some proxies add by default.
 	static constexpr boost::beast::string_view proxy_headers[] = {
-		"Forwarded",         // IETF RFC 7239, HAProxy
-		"Via",               // IETF RFC 9110, Squid, Apache, Varnish
-		"X-Forwarded-For",   // Squid, NGINX, HAProxy, Apache, Envoy, Traefik
-		"X-Forwarded-Host",  // Apache, NGINX, Traefik, HAProxy
-		"X-Forwarded-Proto", // NGINX, HAProxy, Envoy, Traefik
-		"X-Forwarded-Port",  // Traefik, HAProxy
-		"X-Real-IP",         // NGINX, Traefik
+		"Forwarded",         // IETF RFC 7239
+		"Via",               // IETF RFC 9110, Squid, Varnish
+		"X-Forwarded-For",   // Squid, Varnish, Apache, Traefik
+		"X-Forwarded-Host",  // Apache, Traefik
+		"X-Forwarded-Proto", // Envoy, Traefik
+		"X-Forwarded-Port",  // Traefik
+		"X-Real-IP",         // Traefik
 	};
 	for (const auto &header : req.headers) {
 		for (const auto name : proxy_headers) {
