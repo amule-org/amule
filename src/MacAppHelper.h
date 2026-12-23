@@ -36,6 +36,11 @@ double mac_tab_view_buttons_mid_y(void *windowHandle);
 // rather than merely having its folder opened. False when the path is gone.
 bool mac_reveal_in_finder(const char *path);
 
+// Tells macOS that the text field behind the passed wxWindow handle holds a host, not a user name.
+// Without it, the AutoFill popup flashes when the field gets focus next to a password field.
+// No effect before macOS 14.
+void mac_mark_host_field(void *windowHandle);
+
 #ifdef __cplusplus
 }
 #endif
