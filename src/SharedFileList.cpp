@@ -35,6 +35,7 @@
 #include <protocol/kad/Constants.h>
 #include <tags/FileTags.h>
 
+#include <wx/log.h> // Needed for wxLogNull
 #include <wx/utils.h>
 
 #include "Packet.h"           // Needed for CPacket
@@ -1515,6 +1516,14 @@ void CSharedFileList::NotifyDirRemoved(const wxString &dirPath)
 	}
 }
 
+// For a file that waits to be hashed again, which is read after every wait. On Windows it cannot be
+// opened while another program holds it, and wx would log an error each time.
+static bool StatWaitingFile(const wxString &path, time_t &date, sint64 &size)
+{
+	wxLogNull quiet;
+	return CPath(path).GetFileStat(date, size);
+}
+
 void CSharedFileList::NotifyPathModified(const wxString &fullPath)
 {
 	if (fullPath.IsEmpty()) {
@@ -1544,7 +1553,7 @@ void CSharedFileList::NotifyPathModified(const wxString &fullPath)
 		}
 		time_t date;
 		sint64 size;
-		if (CPath(fullPath).GetFileStat(date, size)) {
+		if (StatWaitingFile(fullPath, date, size)) {
 			HashAgainWhenQuiet(fullPath, date, size);
 		}
 		return;
@@ -1578,12 +1587,11 @@ void CSharedFileList::HashAgainWhenQuiet(const wxString &fullPath, time_t date, 
 void CSharedFileList::HashQuietFiles()
 {
 	const auto stat = [](const wxString &path, time_t &date, sint64 &size) {
-		const CPath file(path);
-		if (file.GetFileStat(date, size)) {
+		if (StatWaitingFile(path, date, size)) {
 			return CRehashDelay::DiskState::Read;
 		}
-		return file.FileExists() ? CRehashDelay::DiskState::Unreadable
-					 : CRehashDelay::DiskState::Gone;
+		return CPath(path).FileExists() ? CRehashDelay::DiskState::Unreadable
+						: CRehashDelay::DiskState::Gone;
 	};
 	for (const wxString &path : m_rehashDelay.TakeDue(::GetTickCount64(), stat)) {
 		NotifyPathModified(path);
