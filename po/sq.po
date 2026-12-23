@@ -8070,7 +8070,16 @@ msgstr ""
 "\n"
 
 #: src/PrefsUnifiedDlg.cpp
-msgid "Sharing them recursively will publish every file underneath on the eD2k/Kad networks. Do you really want to do this?"
+msgid "Folders and their subfolders:"
+msgstr ""
+
+#: src/PrefsUnifiedDlg.cpp
+msgid "Folders only (without subfolders):"
+msgstr ""
+
+#: src/PrefsUnifiedDlg.cpp
+#, fuzzy
+msgid "Files in these folders may become available to other users on the eD2k/Kad networks. Do you want to continue?"
 msgstr "Ndarja e tyre në mënyrë rekursive do të publikojë çdo skedar brenda tyre në rrjetet eD2k/Kad. A dëshironi vërtet ta bëni këtë?"
 
 #: src/PrefsUnifiedDlg.cpp

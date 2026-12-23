@@ -1145,5 +1145,18 @@
   "prefs_extra_upload_slots_warning": "Extra uploadslots hebben een uploadlimiet die net onde uw echte verbindingsnelheid is ingesteld. Zonder limiet doen ze niets. Met een limiet boven uw verbindingsnelheid voegen ze slots zou aan een verzadigde verbinding.",
   "prefs_field_connection_extra_upload_slots_enabled": "Voeg uploadslots toe terwijl upload onder de limiet is",
   "stats_tree_upload_nat_traversal_data": "NAT Traversal Gegevens (Sessie): %s",
-  "stats_tree_download_nat_traversal_data": "NAT Traversal Gegevens (Sessie): %s"
+  "stats_tree_download_nat_traversal_data": "NAT Traversal Gegevens (Sessie): %s",
+  "search_result_filters": "Resultatenfilters",
+  "search_result_filters_active": "Resultatenfilters ({n})",
+  "search_complete_only": "Alleen bestanden met een complete bron",
+  "search_complete_only_hint": "Toon alleen bestanden waarvan ten minste één bron gerapporteerd is als compleet. Een rapport garandeert geen beschikbaarheid.",
+  "search_hide_reported": "Verberg bestanden die gerapporteerd zijn als nep",
+  "search_hide_reported_hint": "Verberg bestanden die beoordeeld zijn als ongeldig/beschadigd/nep door een server of een aangetroffen Kad-node. Het ontbreken van beoordelingen betekent niet dat een bestand veilig is.",
+  "search_hide_programs": "Verberg programma's",
+  "search_hide_programs_hint": "Verberg resultaten die zijn geclassificeerd als programma's of met een programma-achtervoegsel in een alternatieve naam. Dit is geen malware detectie.",
+  "comments_no_ratings": "Nog geen beoordelingen ontvangen.",
+  "comments_ratings_received": "Beoordelingen ontvangen: {n}",
+  "prefs_field_security_kad_node_protection_enabled": "Bescherm Kad van nodes die hun ID steeds wijzigen",
+  "search_hide_canceled_hint": "Verberg resultaten die zijn opgeslagen als geannuleerd of verwijderd op deze aMule. Een opnieuw in de wachtrij geplaatst bestand blijft zichtbaar. Dit blokkeert downloads niet.",
+  "search_hide_canceled": "Verberg geannuleerde bestanden"
 }
