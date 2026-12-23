@@ -135,7 +135,11 @@ class FakeNode(threading.Thread):
         packet, peer = self.sock.recvfrom(65535)
         # From version 6 on, a contact gets its packets encrypted with its Kad ID.
         if self.version > 5 and packet[:1] != bytes([OP_EMULEPROT]):
-            packet = decrypted(packet, NODE_ID)
+            try:
+                packet = decrypted(packet, NODE_ID)
+            except (AssertionError, struct.error):
+                # Not for us: another test's daemon can send to this port.
+                return b'', peer
         return unpack_kad_packet(packet), peer
 
     def run(self):

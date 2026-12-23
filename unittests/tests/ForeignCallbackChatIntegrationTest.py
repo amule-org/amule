@@ -23,7 +23,7 @@ import threading
 import time
 
 from DaemonConfig import write_amule_conf
-from DaemonRunner import free_ports, running_daemon
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon
 from ECClient import C, exact, integer, string, tag
 from Ed2kObfuscation import encode_to_client
 from Ed2kServer import FakeServer
@@ -226,7 +226,7 @@ def main():
     if len(sys.argv) != 2:
         print(f'usage: {sys.argv[0]} <amuled>')
         return 2
-    return run(sys.argv[1])
+    return retry_port_collisions(run, sys.argv[1])
 
 
 if __name__ == '__main__':

@@ -12,7 +12,7 @@ import urllib.request
 
 from AmuleApiClient import configure_amuleapi, start_amuleapi
 from DaemonConfig import daemon_env
-from DaemonRunner import free_ports, stop_daemon
+from DaemonRunner import PortCollision, free_ports, stop_daemon
 from ECClient import C, integer, tag
 from ECWire import accept, read_request, send_reply
 
@@ -80,7 +80,11 @@ def api_fixture(binary, root, ec_port, enabled=True, configured=True, token=TOKE
         try:
             # Not wait_amuleapi: the fake core may hold EC, so wait for HTTP only.
             def listening():
-                assert proc.poll() is None, (root / 'api.log').read_text()
+                if proc.poll() is not None:
+                    text = (root / 'api.log').read_text()
+                    if 'HTTP server failed to start:' in text:
+                        raise PortCollision('amuleapi could not bind its HTTP port')
+                    raise AssertionError(text)
                 return request(base, '/api/v1/health')[0] == 200
             eventually(listening)
             yield base, proc

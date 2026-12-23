@@ -127,6 +127,19 @@ void DrainSocketContexts()
 	} while (handled);
 }
 
+//! Runs the captured notifications in order, as the main thread does.
+void DeliverNotifications()
+{
+	std::vector<std::unique_ptr<MuleNotify::CMuleNotiferBase>> notifications;
+	{
+		std::lock_guard<std::mutex> lock(s_notificationMutex);
+		notifications.swap(s_notifications);
+	}
+	for (const auto &notification : notifications) {
+		notification->Notify();
+	}
+}
+
 class CSendEventSocket : public CLibSocket
 {
 public:
@@ -201,14 +214,7 @@ public:
 		// workers, then drain ready handlers on this thread before checking events.
 		m_service->Stop();
 		DrainSocketContexts();
-		std::vector<std::unique_ptr<MuleNotify::CMuleNotiferBase>> notifications;
-		{
-			std::lock_guard<std::mutex> lock(s_notificationMutex);
-			notifications.swap(s_notifications);
-		}
-		for (const auto &notification : notifications) {
-			notification->Notify();
-		}
+		DeliverNotifications();
 	}
 
 	CSendEventSocket socket;
@@ -1120,46 +1126,124 @@ public:
 };
 } // namespace
 
-TEST(LibSocketTransport, ACleanEndWaitsForItsUnreadBytes)
+TEST(LibSocketTransport, TheEndWaitsForUnreadBytes)
 {
 	// One packet per read event: an end reported at once would overtake the read events still
 	// owed for bytes already received, and those bytes would be lost with the socket.
 	CDirectNotifications directNotifications;
-	CEndProbe socket;
-	CFakeTransport *fake = Attach(socket);
-	fake->lastError = 0;
-	fake->readable = true;
-	socket.OnStreamLost();
-	ASSERT_EQUALS(0, socket.lost);
-	ASSERT_EQUALS(1, socket.reads);
+	for (const int error : { 0, 0x7501 }) {
+		CEndProbe socket;
+		CFakeTransport *fake = Attach(socket);
+		fake->lastError = error;
+		fake->readable = true;
+		socket.OnStreamLost();
+		ASSERT_EQUALS(0, socket.lost);
+		ASSERT_EQUALS(1, socket.reads);
 
-	char out[4];
-	fake->blocksRead = false;
-	socket.EventProcessed();
-	socket.Read(out, sizeof(out));
-	ASSERT_EQUALS(0, socket.lost);
+		char out[4];
+		fake->blocksRead = false;
+		socket.EventProcessed();
+		socket.Read(out, sizeof(out));
+		ASSERT_EQUALS(0, socket.lost);
 
-	// The read that empties the transport is the end.
-	fake->readable = false;
-	socket.Read(out, sizeof(out));
-	ASSERT_EQUALS(1, socket.lost);
+		// The read that empties the transport is the end.
+		fake->readable = false;
+		socket.Read(out, sizeof(out));
+		ASSERT_EQUALS(1, socket.lost);
 
-	// With nothing unread, the end is reported at once.
-	CEndProbe drained;
-	Attach(drained);
-	drained.OnStreamLost();
-	ASSERT_EQUALS(1, drained.lost);
+		// With nothing unread, the end is reported at once.
+		CEndProbe drained;
+		Attach(drained)->lastError = error;
+		drained.OnStreamLost();
+		ASSERT_EQUALS(1, drained.lost);
+	}
 }
 
-TEST(LibSocketTransport, AFailedEndIsReportedAtOnce)
+namespace
 {
-	CDirectNotifications directNotifications;
-	CEndProbe socket;
-	CFakeTransport *fake = Attach(socket);
-	fake->readable = true;
-	socket.OnStreamLost();
+//! Takes one five-byte packet per read event, as CEMSocket may.
+class CPacketPerEventSocket : public CLibSocket
+{
+public:
+	void OnReceive(int error) override
+	{
+		ASSERT_EQUALS(0, error);
+		char data[5];
+		if (Read(data, sizeof(data)) == sizeof(data)) {
+			packets += wxString(data, sizeof(data)) + " ";
+		}
+	}
+	void OnLost(int) override { ++lost; }
+	wxString packets;
+	int lost = 0;
+};
+} // namespace
+
+TEST(LibSocketTransport, AFailedSendLosesNoReceivedData)
+{
+	const auto drainUntil = [](const std::function<bool()> &done, std::chrono::milliseconds limit) {
+		const auto deadline = std::chrono::steady_clock::now() + limit;
+		do {
+			DrainSocketContexts();
+			if (done()) {
+				return true;
+			}
+			std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		} while (std::chrono::steady_clock::now() < deadline);
+		return false;
+	};
+	boost::asio::io_context io;
+	boost::asio::ip::tcp::acceptor listener(io, { boost::asio::ip::address_v4::loopback(), 0 });
+	amuleIPV4Address address;
+	address.Hostname(wxString("127.0.0.1"));
+	address.Service(listener.local_endpoint().port());
+	{
+		std::lock_guard<std::mutex> lock(s_notificationMutex);
+		s_captureNotifications = true;
+	}
+
+	CPacketPerEventSocket socket;
+	ASSERT_FALSE(socket.Connect(address, false));
+	ASSERT_TRUE(drainUntil([&] { return socket.IsConnected(); }, std::chrono::seconds(2)));
+	boost::asio::ip::tcp::socket peer(io);
+	listener.accept(peer);
+
+	wxString expected = "first again ";
+	const int before = s_queuedNotifications.load();
+	boost::asio::write(peer, boost::asio::buffer("firstagain", 10));
+	ASSERT_TRUE(
+		drainUntil([&] { return s_queuedNotifications.load() > before; }, std::chrono::seconds(2)));
+#ifndef _WIN32
+	// Waits in the kernel, because the first two are still unread. Windows drops it on a reset.
+	boost::asio::write(peer, boost::asio::buffer("later", 5));
+	expected += "later ";
+#endif
+	drainUntil([] { return false; }, std::chrono::milliseconds(50));
+
+	// The peer resets the connection, so the reply fails before anything is read.
+	peer.set_option(boost::asio::socket_base::linger(true, 0));
+	peer.close();
+	ASSERT_TRUE(drainUntil(
+		[&] {
+			socket.Write("reply", 5);
+			return socket.LastError() != 0;
+		},
+		std::chrono::seconds(2)));
+
+	ASSERT_TRUE(drainUntil(
+		[&] {
+			DeliverNotifications();
+			return socket.lost > 0;
+		},
+		std::chrono::seconds(2)));
+	ASSERT_EQUALS(expected, socket.packets);
 	ASSERT_EQUALS(1, socket.lost);
-	ASSERT_EQUALS(0, socket.reads);
+
+	socket.Close();
+	DrainSocketContexts();
+	std::lock_guard<std::mutex> lock(s_notificationMutex);
+	s_captureNotifications = false;
+	s_notifications.clear();
 }
 
 namespace

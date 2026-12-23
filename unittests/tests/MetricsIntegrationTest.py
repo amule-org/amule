@@ -12,7 +12,7 @@ import tempfile
 import threading
 
 from DaemonConfig import daemon_env, write_amule_conf
-from DaemonRunner import free_ports, running_daemon
+from DaemonRunner import free_ports, retry_port_collisions, running_daemon
 from ECClient import C
 # Preflight in the parent before starting fixtures.
 from FakeCore import TOKEN, Core, StatsCoreHandler, api_fixture, eventually, request
@@ -21,7 +21,12 @@ from FakeCore import TOKEN, Core, StatsCoreHandler, api_fixture, eventually, req
 WARN_METRICS = r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2} WARN  \[Metrics\] '
 
 
-def fake_core_checks(binary, root):
+def fake_core_checks(binary):
+    with tempfile.TemporaryDirectory(prefix='amule-metrics-fake-') as directory:
+        check_fake_core(binary, Path(directory))
+
+
+def check_fake_core(binary, root):
     with Core(('127.0.0.1', 0), StatsCoreHandler) as core:
         core.ops = []
         core.populated = False
@@ -164,7 +169,12 @@ def fake_core_checks(binary, root):
             core.shutdown()
 
 
-def real_daemon_checks(daemon, binary, root):
+def real_daemon_checks(daemon, binary):
+    with tempfile.TemporaryDirectory(prefix='amule-metrics-') as directory:
+        check_real_daemon(daemon, binary, Path(directory))
+
+
+def check_real_daemon(daemon, binary, root):
     core_dir = root / 'core'
     core_dir.mkdir()
     ec, peer, udp = free_ports(3, udp_indices=(2,), peer_index=1)
@@ -206,7 +216,6 @@ def real_daemon_checks(daemon, binary, root):
 
 
 if __name__ == '__main__':
-    with tempfile.TemporaryDirectory(prefix='amule-metrics-') as temporary:
-        root = Path(temporary)
-        fake_core_checks(str(Path(sys.argv[2]).resolve()), root)
-        real_daemon_checks(str(Path(sys.argv[1]).resolve()), str(Path(sys.argv[2]).resolve()), root)
+    amuled, amuleapi = (str(Path(argument).resolve()) for argument in sys.argv[1:3])
+    retry_port_collisions(fake_core_checks, amuleapi)
+    retry_port_collisions(real_daemon_checks, amuled, amuleapi)
