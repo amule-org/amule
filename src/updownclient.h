@@ -820,10 +820,12 @@ public:
 	void SetChatState(uint8 nNewS)
 	{
 		m_byChatstate = nNewS;
-		if (nNewS == MS_NONE &&
-			(m_nChatCaptchaState == CA_ACCEPTING || m_nChatCaptchaState == CA_CAPTCHARECV ||
-				m_nChatCaptchaState == CA_SOLUTIONSENT)) {
-			m_nChatCaptchaState = CA_NONE;
+		if (nNewS == MS_NONE) {
+			m_pendingMessage.Clear();
+			if (m_nChatCaptchaState == CA_ACCEPTING || m_nChatCaptchaState == CA_CAPTCHARECV ||
+				m_nChatCaptchaState == CA_SOLUTIONSENT) {
+				m_nChatCaptchaState = CA_NONE;
+			}
 		}
 	}
 	EChatCaptchaState GetChatCaptchaState() const { return (EChatCaptchaState)m_nChatCaptchaState; }
@@ -834,6 +836,11 @@ public:
 	void ProcessCaptchaRequest(CMemFile *data);
 	void ProcessCaptchaReqRes(uint8 nStatus);
 	void ProcessChatMessage(wxString message);
+	//! Sends what the user wrote while we were connecting, once ChatAwaitsPeer() is false.
+	void SendQueuedChat();
+	//! Whether we do not know yet who is at the other end of this connection: before its first packet,
+	//! and for a client with the hash of a friend until its signature.
+	bool ChatAwaitsPeer() const;
 	// message filtering
 	struct SChatCount
 	{
@@ -1219,6 +1226,11 @@ public:
 	//! Whether this client proved its identity itself, the last time it was connected. IsIdentified() is
 	//! also true for another client with the same hash and address.
 	bool HasProvenIdentity() const { return m_provenIdentity.Is(GetUserHash(), GetUserAddress()); }
+	//! The same, but not while a new connection has no hello yet: another client can be at its other end.
+	bool HasProvenIdentityNow() const
+	{
+		return HasProvenIdentity() && !(m_identityProofIsOld && IsConnected());
+	}
 	SecIdent::HashProof GetHashProof() const;
 	//! Whether this client has the user hash of a friend, which anyone can send.
 	bool HasFriendHash() const;
@@ -1229,6 +1241,11 @@ public:
 	bool IsUnprovenFriend() const;
 	//! Whether only a signature on its way tells if this client is a friend.
 	bool IsFriendOnceProven() const;
+	//! Whether the last signature of this client was not the one of the friend whose hash it has. Its
+	//! address is then not the one of the friend. True until its next hello.
+	bool FailedAsFriend() const;
+	//! Whether it signed with a wrong key on the current connection.
+	bool HasWrongKeyOfFriend() const { return FailedAsFriend() && !m_identityProofIsOld; }
 	//! Whether this client may see our shares.
 	bool MaySeeShares() const;
 	//! Whether only a signature on its way tells if it may.

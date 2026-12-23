@@ -354,7 +354,11 @@ void CChatSelector::ConnectionResult(bool success, const wxString &message, cons
 	}
 
 	if (!success) {
-		ci->AddText(_("*** Failed to Connect to client / Connection lost ***"), COLOR_RED);
+		// With a text the client is connected, but it is not the one we wrote to.
+		ci->AddText(message.IsEmpty()
+				    ? _("*** Failed to Connect to client / Connection lost ***")
+				    : _("*** Chat unavailable: peer identity or route is not available ***"),
+			COLOR_RED);
 
 		ci->m_active = false;
 	} else {

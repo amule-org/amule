@@ -13,7 +13,11 @@ friend, and only friends may see the shares. The argument after the daemon picks
   the friends-only filter and for the captcha.
 - chat: the user has a chat with the friend. Another client with its hash cannot join it, and does not get
   what the user writes. A friend that cannot sign can answer once the user has written to it.
+- queued: the user writes to the friend while it is offline. The text waits for the signature of the client
+  that the daemon reaches, or that connects first.
+- unlink: the friend leaves its place in the queue for a new connection, when the file it waited for is gone.
 """
+import contextlib
 import itertools
 import os
 from pathlib import Path
@@ -24,21 +28,58 @@ import tempfile
 import time
 
 from BrowseIntegrationTest import (ANSWER_S, ED2K, EMULE, FRIENDS, KEY_AND_SIGNATURE_NEEDED, OP_ASKSHAREDDENIEDANS,
-                                   OP_ASKSHAREDDIRS, OP_ASKSHAREDDIRSANS, OP_SIGNATURE, SILENCE_S, SIGNATURE_NEEDED,
-                                   Client, Key, write_credits)
+                                   OP_ASKSHAREDDIRS, OP_ASKSHAREDDIRSANS, OP_HELLO, OP_PUBLICKEY, OP_SECIDENTSTATE,
+                                   OP_SIGNATURE, OPTIONS, SILENCE_S, SIGNATURE_NEEDED, VERSION, Client, Key,
+                                   write_credits)
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
 from ECClient import C, EC, integer, string, tag
 from Ed2kPeer import Peer, refused
-from Ed2kWire import OP_ACCEPTUPLOADREQ
+from Ed2kWire import OP_ACCEPTUPLOADREQ, OP_HELLOANSWER, hello
 from NatTRig import merge_clients, number
-from SharedFiles import wait_shared
+from SharedFiles import shared, wait_shared
 
-OP_MESSAGE = 0x4E
+OP_MESSAGE, OP_CHATCAPTCHAREQ = 0x4E, 0xA5
 FRIEND, OTHER, THIRD, MOVED = '127.0.0.3', '127.0.0.4', '127.0.0.5', '127.0.0.6'
 STRANGER_HASH = os.urandom(16)
 # The daemon knows the keys of these two, and they never sign.
 PICKED_HASH, ADDED_HASH = os.urandom(16), os.urandom(16)
+
+
+class CalledClient(Client):
+    """A client that the daemon connects to. before_answer gets it before it answers the hello."""
+
+    def __init__(self, listener, user_hash, identifies=True, before_answer=None):
+        listener.settimeout(ANSWER_S)
+        self.sock = listener.accept()[0]
+        assert self.wait((ED2K, OP_HELLO)) is not None, 'no hello'
+        if before_answer:
+            before_answer(self)
+        address, port = listener.getsockname()
+        # Unlike a hello, the answer to one has no size byte before the hash.
+        self.send(ED2K, OP_HELLOANSWER, hello(b'called', address, port, user_hash=user_hash, version=VERSION,
+                                              options=OPTIONS if identifies else OPTIONS & ~(1 << 16))[1:])
+        if identifies:
+            state = self.wait((EMULE, OP_SECIDENTSTATE), (ED2K, OP_MESSAGE))
+            assert state is not None and state[0] == OP_SECIDENTSTATE, 'text for the friend before its signature'
+            self.asked_for, self.challenge = state[1][0], state[1][1:]
+
+
+@contextlib.contextmanager
+def unreachable(endpoint):
+    """An endpoint where a connection is neither accepted nor refused: the queue of its listener is full."""
+    with socket.create_server(endpoint, backlog=0) as listener:
+        waiting = []
+        try:
+            while True:
+                waiting.append(socket.socket())
+                waiting[-1].settimeout(0.5)
+                waiting[-1].connect(listener.getsockname())
+        except TimeoutError:
+            yield
+        finally:
+            for sock in waiting:
+                sock.close()
 
 
 def add_friend(ec, user_hash):
@@ -353,6 +394,203 @@ def chat(proc, ec, ec_port, port, friend_hash, key):
             wait_filtered(proc, ec, other)
 
 
+def queued(proc, ec, ec_port, port, friend_hash, key):
+    def write(words):
+        return ec.call(C['EC_OP_CHAT_SEND'], [tag(C['EC_TAG_CHAT_PEER_HASH'], friend_hash, 9),
+                                              string(C['EC_TAG_CHAT'], words)])[0] == C['EC_OP_NOOP']
+
+    def gets(client, words):
+        message = client.wait((ED2K, OP_MESSAGE))
+        return message is not None and message[1][2:] == words.encode()
+
+    def gets_nothing(client):
+        return client.wait((ED2K, OP_MESSAGE), seconds=SILENCE_S) is None
+
+    def signs_for_nothing(client, signing_key, reason):
+        """Sign, and get no text for it before the answer to the next request."""
+        client.sign(signing_key, client.daemon_key())
+        client.send(EMULE, OP_SECIDENTSTATE, bytes([KEY_AND_SIGNATURE_NEEDED]) + bytes(4))
+        answer = client.wait((ED2K, OP_MESSAGE), (EMULE, OP_PUBLICKEY))
+        assert answer is not None and answer[0] == OP_PUBLICKEY, reason
+
+    def fails_to_sign(client):
+        signs_for_nothing(client, Key(), 'text for the friend after a wrong signature')
+
+    def send_captcha(client):
+        """The smallest picture that the daemon takes: 1 bit for each pixel, two colours."""
+        width, height = 36, 12
+        pixels = bytes((width + 31) // 32 * 4 * height)
+        header = struct.pack('<IiiHHIIiiII', 40, width, height, 1, 1, 0, len(pixels), 0, 0, 2, 0)
+        picture = struct.pack('<2sIII', b'BM', 62 + len(pixels), 0, 62) + header + bytes(4) + b'\xff' * 4 + pixels
+        client.send(EMULE, OP_CHATCAPTCHAREQ, b'\0' + picture)
+
+    def browse(kind, id_):
+        ec.call(C['EC_OP_FRIEND'], [tag(C['EC_TAG_FRIEND_SHARED'], children=[integer(C[kind], id_)])])
+
+    def browse_friend():
+        browse('EC_TAG_FRIEND', find_entry(ec_port, friend_hash)[0])
+
+    def write_early(words):
+        """Write to a client that did not answer the hello yet."""
+        def before_answer(client):
+            assert write(words), 'the chat is unavailable while the daemon connects'
+            assert gets_nothing(client), 'text for a client that did not say who it is'
+        return before_answer
+
+    def leave(client):
+        """The endpoint of a client that is about to disconnect."""
+        # Lets a listener have this port while the closed connection still holds it.
+        client.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        return client.sock.getsockname()
+
+    with Client(FRIEND, port, friend_hash) as friend:
+        friend.sign(key, friend.daemon_key())
+        assert may_browse(friend)
+        # A chat partner stays in the list of clients, so the daemon can call it.
+        assert write('hello') and gets(friend, 'hello')
+        endpoint = leave(friend)
+    with socket.create_server(endpoint) as listener:
+        # Another client takes the only client entry of the friend. A call to it that fails changes nothing.
+        with Client(OTHER, port, friend_hash) as other:
+            fails_to_sign(other)
+            other_port = other.sock.getsockname()[1]
+        [other_id] = [client_id for client_id, fields in merge_clients(ec, {}).items()
+                      if number(fields, 'EC_TAG_CLIENT_USER_PORT') == other_port]
+        browse('EC_TAG_CLIENT', int.from_bytes(other_id, 'big'))
+        browse_friend()
+        with CalledClient(listener, friend_hash) as friend:
+            assert friend.wait((ED2K, OP_ASKSHAREDDIRS)) is not None, 'the daemon browses another client'
+        assert write('is it you?')
+        with CalledClient(listener, friend_hash) as friend:
+            friend.sign(key, friend.daemon_key())
+            assert gets(friend, 'is it you?'), 'the daemon called another client'
+
+        assert write('for the friend')
+        with CalledClient(listener, friend_hash) as friend:
+            assert gets_nothing(friend), 'text for the friend before its signature'
+            assert write('and more')
+            friend.sign(key, friend.daemon_key())
+            assert gets(friend, 'for the friend\nand more')
+            assert write('at once') and gets(friend, 'at once')
+
+        assert write('for the friend only')
+        with CalledClient(listener, friend_hash) as other:
+            fails_to_sign(other)
+            assert not write('again'), 'the user can write to a client with a wrong key'
+            assert gets_nothing(other)
+
+        # What the last connection proved, or failed to prove, says nothing about who answers now.
+        assert write('are you')
+        with CalledClient(listener, friend_hash, before_answer=write_early('back?')) as friend:
+            friend.sign(key, friend.daemon_key())
+            assert gets(friend, 'are you\nback?')
+        browse_friend()
+        with CalledClient(listener, friend_hash, before_answer=write_early('while it browses')) as friend:
+            friend.sign(key, friend.daemon_key())
+            assert gets(friend, 'while it browses')
+            # With a wrong key a connected client comes after the friend that is offline.
+            other = Client('127.0.0.9', port, friend_hash, identifies=True)
+        with other:
+            fails_to_sign(other)
+            assert write('call me')
+            with CalledClient(listener, friend_hash) as friend:
+                friend.sign(key, friend.daemon_key())
+                assert gets(friend, 'call me')
+            assert gets_nothing(other), 'text for the friend that is offline'
+
+        assert write('can you sign?')
+        with CalledClient(listener, friend_hash, identifies=False) as friend:
+            assert gets(friend, 'can you sign?'), 'no text for a friend that cannot sign'
+
+    # The call gets no answer, and a client with the hash connects.
+    with unreachable(endpoint):
+        assert write('for the friend that calls')
+        with Client(THIRD, port, friend_hash) as friend:
+            assert gets_nothing(friend), 'text for the friend that called, before its signature'
+            friend.sign(key, friend.daemon_key())
+            assert gets(friend, 'for the friend that calls')
+            endpoint = leave(friend)
+            # A CAPTCHA answers a text, so one from this client counts.
+            before = len(shown(ec, friend_hash))
+            send_captcha(friend)
+            wait_for(proc, 'the CAPTCHA of the friend', lambda: len(shown(ec, friend_hash)) == before + 1, ANSWER_S)
+    with unreachable(endpoint):
+        assert write('not for another client')
+        before = shown(ec, friend_hash)
+        with Client(OTHER, port, friend_hash) as other:
+            send_captcha(other)
+            fails_to_sign(other)
+            send_captcha(other)
+            other.daemon_key()
+            assert shown(ec, friend_hash) == before, 'a CAPTCHA from another client, in the chat with the friend'
+    # The daemon now knows the friend at the address of the other client, but its entry has the right one.
+    with socket.create_server(endpoint) as listener:
+        assert write('where are you?')
+        with CalledClient(listener, friend_hash) as friend:
+            friend.sign(key, friend.daemon_key())
+            assert gets(friend, 'where are you?'), 'the daemon called another client'
+        with Client(OTHER, port, friend_hash) as other:
+            fails_to_sign(other)
+            assert write('and now?')
+            with CalledClient(listener, friend_hash) as friend:
+                friend.sign(key, friend.daemon_key())
+                assert gets(friend, 'and now?'), 'the daemon called another client'
+            assert gets_nothing(other)
+
+        # The friend moved. The daemon calls its old address, where somebody takes the call and says nothing.
+        browse_friend()
+        with listener.accept()[0], Client(MOVED, port, friend_hash) as friend:
+            friend.sign(key, friend.daemon_key())
+            assert may_browse(friend), 'the friend is banned for its own hash'
+            assert write('there you are') and gets(friend, 'there you are'), 'text for the old address'
+
+    with Client(FRIEND, port, friend_hash) as friend:
+        assert write('before you sign')
+        assert gets_nothing(friend), 'text for a client that is connected, before its signature'
+        friend.sign(key, friend.daemon_key())
+        assert gets(friend, 'before you sign')
+    with Client(THIRD, port, friend_hash) as friend:
+        assert write('never mind')
+        assert ec.call(C['EC_OP_CHAT_CLOSE_SESSION'], [
+            tag(C['EC_TAG_CHAT_PEER_HASH'], friend_hash, 9)])[0] == C['EC_OP_NOOP']
+        friend.sign(key, friend.daemon_key())
+        assert write('a new chat') and gets(friend, 'a new chat')
+        signs_for_nothing(friend, key, 'text from a chat that the user closed')
+        endpoint = leave(friend)
+    with socket.create_server(endpoint) as listener:
+        browse_friend()
+        try:
+            CalledClient(listener, os.urandom(16), before_answer=write_early('for nobody else'))
+        except (EOFError, ConnectionError):
+            pass  # The daemon closes the connection.
+        else:
+            raise AssertionError('the daemon took a client with another hash for the friend')
+
+
+def unlink(proc, ec, ec_port, port, friend_hash, key, root):
+    file_hash = wait_shared(proc, ec, ['shared.bin'], 30)['shared.bin']
+    holders = [Peer(f'127.0.1.{index}', '127.0.0.1', port, f'holder-{index}', file_hash) for index in (1, 2)]
+    for holder in holders:
+        assert holder.wait_for(OP_ACCEPTUPLOADREQ, 10), 'a slot holder got no slot'
+    entry_id, _ = find_entry(ec_port, friend_hash)
+    assert ec.call(C['EC_OP_FRIEND'], [tag(C['EC_TAG_FRIEND_FRIENDSLOT'], b'\1', 2, children=[
+        integer(C['EC_TAG_FRIEND'], entry_id)])])[0] == C['EC_OP_NOOP']
+    with Client(FRIEND, port, friend_hash) as waiting:
+        daemon_key = waiting.daemon_key()
+        waiting.sign(key, daemon_key)
+        waiting.ask_for_slot(file_hash)
+        friend = Client(FRIEND, port, friend_hash)
+    # The first connection is gone but keeps its place, until the next sort finds that its file is gone.
+    (root / 'Incoming' / 'shared.bin').unlink()
+    assert ec.call(C['EC_OP_SHAREDFILES_RELOAD'])[0] == C['EC_OP_NOOP']
+    wait_for(proc, 'the file is no longer shared', lambda: 'shared.bin' not in shared(ec), 30)
+    with friend:
+        friend.sign(key, daemon_key)
+        assert may_browse(friend), 'no answer after the signature'
+    for holder in holders:
+        holder.close()
+
+
 def run(binary, case):
     with tempfile.TemporaryDirectory(prefix=f'amule-friend-{case}-') as directory:
         root = Path(directory)
@@ -369,8 +607,9 @@ def run(binary, case):
                          SeeShare=FRIENDS)
         with running_daemon(binary, root, ports) as (proc, ec):
             add_friend(ec, friend_hash)
-            {'entry': entry, 'address': address, 'messages': messages, 'chat': chat}[case](
-                proc, ec, ec_port, peer_port, friend_hash, key)
+            {'entry': entry, 'address': address, 'messages': messages, 'chat': chat, 'queued': queued,
+             'unlink': unlink}[case](proc, ec, ec_port, peer_port, friend_hash, key,
+                                     *([root] if case == 'unlink' else []))
     print(f'{case}: as expected')
 
 

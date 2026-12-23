@@ -670,7 +670,13 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 				false, true); // Send the OS Info tag on the recycled Mule Info
 		}
 
-		// Client might die from Sending in SendMuleInfoPacket, so check
+		// Start secure identification if we have received an eMule OP_HELLO (new eMule). Before
+		// ConnectionEstablished(), which holds the text for a friend while its signature is due.
+		if (m_client && m_client->GetInfoPacketsReceived() == IP_BOTH) {
+			m_client->InfoPacketsReceived();
+		}
+
+		// Client might die from sending, so check
 		if (m_client) {
 			m_client->ConnectionEstablished();
 		}
@@ -682,12 +688,6 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 			theApp->uploadqueue->AdmitUploadCallbackAnswer(m_client);
 		}
 #endif
-
-		// start secure identification, if
-		//	- we have received eMule-OP_HELLO (new eMule)
-		if (m_client && m_client->GetInfoPacketsReceived() == IP_BOTH) {
-			m_client->InfoPacketsReceived();
-		}
 
 		break;
 	}
@@ -1679,6 +1679,7 @@ bool CClientTCPSocket::ProcessExtPacket(const uint8_t *buffer, uint32 size, uint
 		if (m_client->GetHashProof() == SecIdent::HashProof::Pending) {
 			break; // Not a valid packet, so the signature is still due.
 		}
+		m_client->SendQueuedChat();
 		std::vector<SHeldPacket> held;
 		held.swap(m_heldPackets);
 		m_heldBytes = 0;

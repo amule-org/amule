@@ -3896,18 +3896,7 @@ void CUpDownClient::ConnectionEstablished()
 	}
 
 	// ok we have a connection, lets see if we want anything from this client
-	if (GetChatState() == MS_CONNECTING) {
-		SetChatState(MS_CHATTING);
-	}
-
-	if (GetChatState() == MS_CHATTING) {
-		bool result = true;
-		if (!m_pendingMessage.IsEmpty()) {
-			result = SendChatMessage(m_pendingMessage);
-		}
-		Notify_ChatConnResult(result, GetChatPeer(), m_pendingMessage);
-		m_pendingMessage.Clear();
-	}
+	SendQueuedChat();
 
 	if (m_kadPointerBuddyAsked &&
 		(GetDownloadState() == DS_WAITCALLBACKKAD || m_kadCallbackRetryTime != 0)) {
@@ -4883,6 +4872,22 @@ uint8 CUpDownClient::GetSecureIdentState()
 	return m_SecureIdentState;
 }
 
+void CUpDownClient::SendQueuedChat()
+{
+	if (GetChatState() == MS_CONNECTING) {
+		if (ChatAwaitsPeer()) {
+			return; // Called again after the hello, and after the signature.
+		}
+		SetChatState(MS_CHATTING);
+	}
+	if (GetChatState() == MS_CHATTING) {
+		const wxString queued = m_pendingMessage;
+		m_pendingMessage.Clear();
+		const bool result = queued.IsEmpty() || SendChatMessage(queued);
+		Notify_ChatConnResult(result, GetChatPeer(), queued);
+	}
+}
+
 static void CountChatMessage(uint8 &count)
 {
 	if (count < 255) {
@@ -4913,6 +4918,14 @@ bool CUpDownClient::SendChatMessage(const wxString &message)
 		return false;
 	}
 	if (IsConnected()) {
+		if (HasWrongKeyOfFriend()) {
+			return false;
+		}
+		if (ChatAwaitsPeer()) {
+			m_pendingMessage = message;
+			SetChatState(MS_CONNECTING);
+			return false;
+		}
 		// If we are already connected when we send the first message,
 		// we have to update the chat status.
 		SetChatState(MS_CHATTING);
@@ -5550,6 +5563,16 @@ bool CUpDownClient::IsFriendOnceProven() const
 	return GetHashProof() == SecIdent::HashProof::Pending && HasFriendHash();
 }
 
+bool CUpDownClient::FailedAsFriend() const
+{
+	return IsUnprovenFriend() && m_signatureGuard.IsRepeat(GetUserAddress());
+}
+
+bool CUpDownClient::ChatAwaitsPeer() const
+{
+	return m_identityProofIsOld || IsFriendOnceProven();
+}
+
 bool CUpDownClient::MaySeeShares() const
 {
 	if (thePrefs::CanSeeShares() != vsfaFriends) {
@@ -5669,8 +5692,9 @@ bool CUpDownClient::ShouldObfuscateUtpFrames() const
 void CUpDownClient::ProcessCaptchaRequest(CMemFile *data)
 {
 	const CChatPeer peer = GetChatPeer();
-	if (GetChatCaptchaState() != CA_ACCEPTING || GetChatState() == MS_NONE || !theApp->chatsessions ||
-		!theApp->chatsessions->Find(peer)) {
+	// A CAPTCHA answers a text that this client got on this connection.
+	if (GetChatCaptchaState() != CA_ACCEPTING || m_connectionChat.sent == 0 ||
+		GetChatState() == MS_NONE || !theApp->chatsessions || !theApp->chatsessions->Find(peer)) {
 		AddDebugLogLineN(logClient, "Received unexpected chat CAPTCHA request from " + GetFullIP());
 		return;
 	}
