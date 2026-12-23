@@ -39,6 +39,7 @@ if shutil.which('curl') is None:
     print('SKIP: status event integration requires curl')
     sys.exit(77)
 
+from DaemonRunner import retry_port_collisions
 from ECClient import C
 from FakeCore import Core, StatsCoreHandler, api_fixture, eventually, request
 
@@ -250,4 +251,4 @@ def run(binary):
 
 
 if __name__ == '__main__':
-    run(sys.argv[1])
+    retry_port_collisions(run, sys.argv[1])

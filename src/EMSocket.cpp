@@ -166,15 +166,8 @@ void CEMSocket::OnClose(int WXUNUSED(nErrorCode))
 	ClearQueues();
 }
 
-void CEMSocket::OnReceive(int nErrorCode)
+void CEMSocket::OnReceive(int WXUNUSED(nErrorCode))
 {
-	if (nErrorCode) {
-		if (LastError()) {
-			OnError(nErrorCode);
-			return;
-		}
-	}
-
 	if (byConnected == ES_DISCONNECTED) {
 		return;
 	} else {
@@ -478,7 +471,8 @@ SocketSentBytes CEMSocket::Send(
 {
 	std::lock_guard<std::mutex> lock(m_sendLocker);
 
-	if (byConnected == ES_DISCONNECTED) {
+	// A failed connection stays until its received data is read, and must not take more to send.
+	if (byConnected == ES_DISCONNECTED || LastError()) {
 		SocketSentBytes returnVal = { false, 0, 0 };
 		return returnVal;
 	} else if (m_bBusy && onlyAllowedToSendControlPacket) {
@@ -725,7 +719,8 @@ SocketSentBytes CEMSocket::Send(
 		}
 	}
 
-	if (onlyAllowedToSendControlPacket &&
+	// Not after an error or the end: nothing can leave, so the throttler would only spin.
+	if (onlyAllowedToSendControlPacket && !anErrorHasOccured && !streamIsGone &&
 		(!m_control_queue.empty() || (sendbuffer != NULL && m_currentPacket_is_controlpacket))) {
 		// Enter the control packet send queue. We may enter it several times for the same
 		// package, but that costs less overhead than ensuring we enter it only once.

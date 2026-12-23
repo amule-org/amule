@@ -875,15 +875,17 @@ public:
 			return ReadSync(buf, bytesToRead);
 		}
 
-		if (m_ErrorCode) {
-			AddDebugLogLineF(logAsio, CFormat("Read1 %s %d - Error") % m_IP % bytesToRead);
-			return 0;
-		}
-
 		// Acquire, pairing with the release in HandleRead: seeing false here
 		// means the buffer state published alongside it is visible too.
 		if (m_readPending.load(std::memory_order_acquire) // Background read hasn't completed.
 			|| m_readBufferContent == 0) {            // shouldn't be if it's not pending
+
+			// Only here: a failed send sets the error while received data still waits.
+			if (m_ErrorCode) {
+				AddDebugLogLineF(
+					logAsio, CFormat("Read1 %s %d - Error") % m_IP % bytesToRead);
+				return 0;
+			}
 
 			m_blocksRead = true;
 			AddDebugLogLineF(logAsio, CFormat("Read1 %s %d - Block") % m_IP % bytesToRead);
@@ -1201,7 +1203,10 @@ private:
 			if (SetError(err)) {
 				AddDebugLogLineN(logAsio,
 					CFormat("HandleSend Error %d %s") % bytes_transferred % m_IP);
-				PostLostEvent();
+				// The read side ends too, and reports it after the last byte the peer sent.
+				if (!IsConnectionOver(err)) {
+					PostLostEvent();
+				}
 			} else {
 				AddDebugLogLineF(
 					logAsio, CFormat("HandleSend %d %s") % bytes_transferred % m_IP);
@@ -1289,7 +1294,8 @@ private:
 
 		if (!m_eventPending.exchange(true, std::memory_order_acq_rel)) {
 			AddDebugLogLineF(logAsio, CFormat("Post read event %d %s") % from % m_IP);
-			CoreNotify_LibSocketReceive(wrapper, m_ErrorCode.load());
+			// No error: there is data, and m_ErrorCode can only be a failed send's.
+			CoreNotify_LibSocketReceive(wrapper, 0);
 		}
 	}
 
@@ -1299,6 +1305,14 @@ private:
 		if (wrapper && !m_destroying.load(std::memory_order_acquire) && !m_closed) {
 			CoreNotify_LibSocketLost(wrapper);
 		}
+	}
+
+	//! Whether a failed send means that the connection is gone in both directions.
+	static bool IsConnectionOver(const error_code &err)
+	{
+		return err == boost::asio::error::broken_pipe ||
+		       err == boost::asio::error::connection_reset ||
+		       err == boost::asio::error::connection_aborted || err == boost::asio::error::timed_out;
 	}
 
 	void SetError() { m_ErrorCode = 2; }
@@ -1855,10 +1869,9 @@ void CLibSocket::OnStreamWritable()
 
 void CLibSocket::OnStreamLost()
 {
-	// A packet reader takes one packet per read event, so a clean end would overtake the read
-	// events still owed for bytes already received; TCP reports EOF only once they are read.
-	// A failure is reported at once.
-	if (m_transport && m_transport->LastError() == 0 && m_transport->HasReadableBytes()) {
+	// A packet reader takes one packet per read event, so the end would overtake the read events
+	// still owed for bytes already received; TCP reports it only once they are read.
+	if (m_transport && m_transport->HasReadableBytes()) {
 		m_transportLostDeferred = true;
 		PostTransportReadEvent();
 		return;

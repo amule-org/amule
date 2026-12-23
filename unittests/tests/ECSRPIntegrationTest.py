@@ -13,7 +13,8 @@ import tempfile
 import threading
 import time
 
-from DaemonRunner import DAEMON_ARGS, amulecmd, free_ports, running_daemon
+from DaemonRunner import (DAEMON_ARGS, amulecmd, free_ports, retry_port_collisions,
+                          running_daemon)
 from ECClient import C, EC, tag
 from DaemonConfig import daemon_env, write_amule_conf
 from ConnectorConfigPathTest import read_config
@@ -555,4 +556,4 @@ def main(daemon,cmd,async_probe):
         print('PASS: old daemon and removed encryption switch fail clearly')
     set_ec_pass_enables_ec(daemon, cmd)
 
-if __name__=='__main__': main(*sys.argv[1:])
+if __name__=='__main__': retry_port_collisions(main, *sys.argv[1:])

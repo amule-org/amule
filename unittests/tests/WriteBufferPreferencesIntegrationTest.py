@@ -8,7 +8,7 @@ import tempfile
 import threading
 
 from AmuleApiClient import configure_amuleapi, http, start_amuleapi, wait_amuleapi
-from DaemonRunner import free_ports, stop_daemon
+from DaemonRunner import free_ports, retry_port_collisions, stop_daemon
 from DaemonConfig import daemon_env
 from FakeCore import Core, PreferencesCoreHandler
 
@@ -62,4 +62,4 @@ def run(api_binary, supported):
 
 if __name__ == '__main__':
     for supported in (False, True):
-        run(str(Path(sys.argv[1]).resolve()), supported)
+        retry_port_collisions(run, str(Path(sys.argv[1]).resolve()), supported)

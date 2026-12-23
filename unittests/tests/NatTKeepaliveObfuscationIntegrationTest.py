@@ -124,7 +124,9 @@ class KeepaliveServer(ObfuscatedLogin, NatCallbackServer):
             except OSError:
                 return
             if offset == IPV6_PORT_OFFSET:
-                self.keepalives6.append(('obfuscated', (decode_from_client(datagram, IPV6_KEY) or b'')[2:]))
+                payload = decode_from_client(datagram, IPV6_KEY)
+                self.keepalives6.append(('unreadable', datagram) if payload is None else
+                                        ('obfuscated', payload[2:]))
             elif offset == OBFUSCATED_PORT_OFFSET:
                 self.requests6.append('obfuscated')
                 # The IPv4 answer first, so the user count of this one stays.

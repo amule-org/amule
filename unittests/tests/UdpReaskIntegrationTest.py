@@ -10,8 +10,9 @@ The argument after the daemon picks the side it plays:
   that asks too often. The daemon is firewalled, and gets the same questions through its Kad buddy.
 - ask: the daemon downloads, from sources that put it in their queue and close the connection. Each
   answers its UDP reask differently: with a new rank, plain or obfuscated, with "queue full", with "file
-  not found", or not at all. Only then may the daemon connect again. One source is firewalled, so its
-  reask goes to its Kad buddy.
+  not found", or not at all. The daemon may connect again only to a source that does not answer, or that
+  says its queue is full although the daemon is in it. One source is firewalled, so its reask goes to its
+  Kad buddy.
 
 With ipv6 as the third argument some clients and sources are on ::1, which the daemon takes for a public
 address (AMULE_TEST_LOOPBACK_IPV6).
@@ -284,11 +285,14 @@ class Source(threading.Thread):
 
     def call(self, daemon):
         """Connect to the daemon, as a firewalled source its buddy asked to."""
-        with socket.socket() as sock:
-            sock.bind((self.address, 0))
-            sock.connect(daemon)
-            send(sock, OP_HELLO, self.hello())
-            self.queue(sock)
+        try:
+            with socket.socket() as sock:
+                sock.bind((self.address, 0))
+                sock.connect(daemon)
+                send(sock, OP_HELLO, self.hello())
+                self.queue(sock)
+        except (OSError, EOFError, ValueError, AssertionError) as error:
+            self.errors.append(f'{self.name}: {error!r}')
 
     def queue(self, sock):
         """Put the daemon in our queue: up to its upload request and our rank."""
@@ -354,7 +358,10 @@ class SourceNode(FakeNode):
     def handle_client(self, opcode, body, peer):
         # <buddy ID 16>, then the reask.
         if opcode == OP_REASKCALLBACKUDP:
-            self.firewalled.answer(body[16:], peer)
+            try:
+                self.firewalled.answer(body[16:], peer)
+            except (OSError, AssertionError) as error:
+                self.firewalled.errors.append(f'{self.firewalled.name}: {error!r}')
 
 
 def ask(binary, root, ipv6):
