@@ -5563,9 +5563,9 @@ bool CUpDownClient::IsFriendOnceProven() const
 	return GetHashProof() == SecIdent::HashProof::Pending && HasFriendHash();
 }
 
-bool CUpDownClient::HasWrongKeyOfFriend() const
+bool CUpDownClient::FailedAsFriend() const
 {
-	return !m_identityProofIsOld && IsUnprovenFriend() && m_signatureGuard.IsRepeat(GetUserAddress());
+	return IsUnprovenFriend() && m_signatureGuard.IsRepeat(GetUserAddress());
 }
 
 bool CUpDownClient::ChatAwaitsPeer() const
@@ -5692,8 +5692,9 @@ bool CUpDownClient::ShouldObfuscateUtpFrames() const
 void CUpDownClient::ProcessCaptchaRequest(CMemFile *data)
 {
 	const CChatPeer peer = GetChatPeer();
-	if (GetChatCaptchaState() != CA_ACCEPTING || GetChatState() == MS_NONE || !theApp->chatsessions ||
-		!theApp->chatsessions->Find(peer)) {
+	// A CAPTCHA answers a text that this client got on this connection.
+	if (GetChatCaptchaState() != CA_ACCEPTING || m_connectionChat.sent == 0 ||
+		GetChatState() == MS_NONE || !theApp->chatsessions || !theApp->chatsessions->Find(peer)) {
 		AddDebugLogLineN(logClient, "Received unexpected chat CAPTCHA request from " + GetFullIP());
 		return;
 	}

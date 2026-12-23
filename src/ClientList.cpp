@@ -51,6 +51,8 @@
 #include "UploadQueue.h"    // Needed for CUploadQueue
 #include "SharedFileList.h" // Needed for CSharedFileList
 #include "IPFilter.h"       // Needed for CIPFIlter
+#include "Friend.h"         // Needed for CFriend
+#include "FriendList.h"     // Needed for CFriendList
 #include "updownclient.h"   // Needed for CUpDownClient
 #include "UserHash.h"       // Needed for IsBadUserHash
 #include "Preferences.h"    // Needed for thePrefs
@@ -114,10 +116,10 @@ CUpDownClient *CClientList::FindReusableClient(
 // connected client, and of those one that proved its identity. Last comes one with a wrong key.
 static int HashOwnerRank(const CUpDownClient &client)
 {
-	if (client.IsConnected() && client.HasWrongKeyOfFriend()) {
+	if (client.FailedAsFriend()) {
 		return 0;
 	}
-	return 1 + (client.IsConnected() ? 2 : 0) + (client.HasProvenIdentity() ? 1 : 0);
+	return 1 + (client.IsConnected() ? 2 : 0) + (client.HasProvenIdentityNow() ? 1 : 0);
 }
 
 CClientRef CClientList::CreateForAddress(const CMD4Hash &hash, uint32 ip, uint16 port, const wxString &name)
@@ -127,7 +129,7 @@ CClientRef CClientList::CreateForAddress(const CMD4Hash &hash, uint32 ip, uint16
 	CUpDownClient *client = nullptr;
 	if (!hash.IsEmpty()) {
 		for (const CClientRef &ref : GetClientsByHash(hash)) {
-			if (client == nullptr || HashOwnerRank(*ref.GetClient()) > HashOwnerRank(*client)) {
+			if (HashOwnerRank(*ref.GetClient()) > (client ? HashOwnerRank(*client) : 0)) {
 				client = ref.GetClient();
 			}
 		}
@@ -526,7 +528,7 @@ bool CClientList::AttachToAlreadyKnown(
 							: CNetworkAddress::Absent();
 					// A dual-stack peer reaches us over either family, and its IPv4 and
 					// IPv6 cannot be matched to one host: refused below, but no ban.
-					if (found_client->HasProvenIdentity() &&
+					if (found_client->HasProvenIdentityNow() &&
 						!PeerAddressing::IsSameHostAddress(
 							found_client->GetUserAddress(),
 							tocheck->GetUserAddress(),
@@ -1303,6 +1305,18 @@ CClientList::ChatSendResult CClientList::SendChatMessage(
 	}
 	CUpDownClient *client = FindChatClient(peer);
 	CClientRef routeClient;
+	const CFriend *const entry = theApp->friendlist->LookupFriend(peer.Hash(), 0, 0);
+	if (client && client->FailedAsFriend() && entry && entry->GetIP() && entry->GetPort() &&
+		(client->GetIP() != entry->GetIP() || client->GetUserPort() != entry->GetPort())) {
+		// Not the friend. Call the address in the friend entry, which such a client cannot change.
+		client->SetChatState(MS_NONE);
+		routeClient =
+			CreateForAddress(peer.Hash(), entry->GetIP(), entry->GetPort(), entry->GetName());
+		client = routeClient.GetClient();
+		if (client && !client->HasValidHash()) {
+			client->BindChatPeer(peer);
+		}
+	}
 	if (!client && theApp->chatsessions) {
 		const auto *session = theApp->chatsessions->Find(peer);
 		const auto address = session ? session->address : peer.Address();

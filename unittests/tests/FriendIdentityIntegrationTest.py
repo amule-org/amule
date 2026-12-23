@@ -39,7 +39,7 @@ from Ed2kWire import OP_ACCEPTUPLOADREQ, OP_HELLOANSWER, hello
 from NatTRig import merge_clients, number
 from SharedFiles import shared, wait_shared
 
-OP_MESSAGE = 0x4E
+OP_MESSAGE, OP_CHATCAPTCHAREQ = 0x4E, 0xA5
 FRIEND, OTHER, THIRD, MOVED = '127.0.0.3', '127.0.0.4', '127.0.0.5', '127.0.0.6'
 STRANGER_HASH = os.urandom(16)
 # The daemon knows the keys of these two, and they never sign.
@@ -416,6 +416,14 @@ def queued(proc, ec, ec_port, port, friend_hash, key):
     def fails_to_sign(client):
         signs_for_nothing(client, Key(), 'text for the friend after a wrong signature')
 
+    def send_captcha(client):
+        """The smallest picture that the daemon takes: 1 bit for each pixel, two colours."""
+        width, height = 36, 12
+        pixels = bytes((width + 31) // 32 * 4 * height)
+        header = struct.pack('<IiiHHIIiiII', 40, width, height, 1, 1, 0, len(pixels), 0, 0, 2, 0)
+        picture = struct.pack('<2sIII', b'BM', 62 + len(pixels), 0, 62) + header + bytes(4) + b'\xff' * 4 + pixels
+        client.send(EMULE, OP_CHATCAPTCHAREQ, b'\0' + picture)
+
     def browse_friend():
         entry_id, _ = find_entry(ec_port, friend_hash)
         ec.call(C['EC_OP_FRIEND'], [tag(C['EC_TAG_FRIEND_SHARED'], children=[integer(C['EC_TAG_FRIEND'], entry_id)])])
@@ -440,6 +448,15 @@ def queued(proc, ec, ec_port, port, friend_hash, key):
         assert write('hello') and gets(friend, 'hello')
         endpoint = leave(friend)
     with socket.create_server(endpoint) as listener:
+        # Another client takes the only client entry of the friend. A call to it that fails changes nothing.
+        with Client(OTHER, port, friend_hash) as other:
+            fails_to_sign(other)
+        browse_friend()
+        assert write('is it you?')
+        with CalledClient(listener, friend_hash) as friend:
+            friend.sign(key, friend.daemon_key())
+            assert gets(friend, 'is it you?'), 'the daemon called another client'
+
         assert write('for the friend')
         with CalledClient(listener, friend_hash) as friend:
             assert gets_nothing(friend), 'text for the friend before its signature'
@@ -485,10 +502,39 @@ def queued(proc, ec, ec_port, port, friend_hash, key):
             friend.sign(key, friend.daemon_key())
             assert gets(friend, 'for the friend that calls')
             endpoint = leave(friend)
+            # A CAPTCHA answers a text, so one from this client counts.
+            before = len(shown(ec, friend_hash))
+            send_captcha(friend)
+            wait_for(proc, 'the CAPTCHA of the friend', lambda: len(shown(ec, friend_hash)) == before + 1, ANSWER_S)
     with unreachable(endpoint):
         assert write('not for another client')
+        before = shown(ec, friend_hash)
+        with Client(OTHER, port, friend_hash) as other:
+            send_captcha(other)
+            fails_to_sign(other)
+            send_captcha(other)
+            other.daemon_key()
+            assert shown(ec, friend_hash) == before, 'a CAPTCHA from another client, in the chat with the friend'
+    # The daemon now knows the friend at the address of the other client, but its entry has the right one.
+    with socket.create_server(endpoint) as listener:
+        assert write('where are you?')
+        with CalledClient(listener, friend_hash) as friend:
+            friend.sign(key, friend.daemon_key())
+            assert gets(friend, 'where are you?'), 'the daemon called another client'
         with Client(OTHER, port, friend_hash) as other:
             fails_to_sign(other)
+            assert write('and now?')
+            with CalledClient(listener, friend_hash) as friend:
+                friend.sign(key, friend.daemon_key())
+                assert gets(friend, 'and now?'), 'the daemon called another client'
+            assert gets_nothing(other)
+
+        # The friend moved. The daemon calls its old address, where somebody takes the call and says nothing.
+        browse_friend()
+        with listener.accept()[0], Client(MOVED, port, friend_hash) as friend:
+            friend.sign(key, friend.daemon_key())
+            assert may_browse(friend), 'the friend is banned for its own hash'
+            assert write('there you are') and gets(friend, 'there you are'), 'text for the old address'
 
     with Client(FRIEND, port, friend_hash) as friend:
         assert write('before you sign')
