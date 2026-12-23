@@ -220,11 +220,11 @@ void KnownFile_Up_Prio_Auto(CKnownFile *file);
 void KnownFile_Comment_Set(CKnownFile *file, wxString comment, int8 rating);
 void KnownFile_Transferred(CMD4Hash hash, uint64 bytes);
 
-void Search_Add_Download(CSearchFile *result, uint8 category);
+void Search_Add_Download(CSearchFile *result, uint32 category);
 void Search_Update_Progress(uint32 value);
 
-void Download_Set_Cat_Prio(uint8 cat, uint8 newprio);
-void Download_Set_Cat_Status(uint8 cat, int newstatus);
+void Download_Set_Cat_Prio(uint32 cat, uint8 newprio);
+void Download_Set_Cat_Status(uint32 cat, int newstatus);
 
 void Upload_Resort_Queue();
 

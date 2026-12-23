@@ -45,7 +45,6 @@
 #include "SearchList.h"             // Needed for CSearchFile
 #include "kademlia/utils/UInt128.h" // Needed for CUInt128
 
-class CED2KFileLink;
 class CServer;
 class CAbstractFile;
 class CKnownFile;
@@ -122,7 +121,7 @@ public:
 		const wxString &comment,
 		uint32 color,
 		uint8 prio);
-	bool UpdateCategory(uint8 cat,
+	bool UpdateCategory(uint32 cat,
 		const wxString &name,
 		const CPath &path,
 		const wxString &comment,
@@ -500,17 +499,16 @@ public:
 	// User actions
 	void Prio(CPartFile *file, uint8 prio);
 	void AutoPrio(CPartFile *file, bool flag);
-	void Category(CPartFile *file, uint8 cat);
+	void Category(CPartFile *file, uint32 cat);
 
 	void SendFileCommand(CPartFile *file, ec_tagname_t cmd, uint32 expectedId = 0);
 	// Actions
 	void StopUDPRequests() {}
-	void AddFileLinkToDownload(CED2KFileLink *, uint8);
-	bool AddLink(const wxString &link, uint8 category = 0);
-	void AddLinks(const wxArrayString &links, uint8 category = 0);
+	bool AddLink(const wxString &link, uint32 category = 0);
+	void AddLinks(const wxArrayString &links, uint32 category = 0);
 	void UnsetCompletedFilesExist();
 	void ResetCatParts(int cat);
-	void AddSearchToDownload(CSearchFile *toadd, uint8 category);
+	void AddSearchToDownload(CSearchFile *toadd, uint32 category);
 	void ClearCompleted(const ListOfUInts32 &ecids);
 };
 

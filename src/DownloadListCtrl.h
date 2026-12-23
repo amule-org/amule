@@ -100,7 +100,7 @@ public:
 	//! Queue a periodic row update for the GUI's one-second RefreshDeferred() tick.
 	void DeferUpdateItem(const void *item);
 
-	uint8 GetCategory() const { return m_category; }
+	uint32 GetCategory() const { return m_category; }
 
 	/// Changes the displayed category to @a newCategory and updates the shown files.
 	void ChangeCategory(int newCategory);
@@ -232,7 +232,7 @@ private:
 	wxMenu *m_menu = nullptr;
 
 	//! The currently displayed category
-	uint8 m_category = 0;
+	uint32 m_category = 0;
 
 	//! The number of displayed files
 	int m_filecount = 0;

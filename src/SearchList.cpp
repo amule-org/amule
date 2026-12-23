@@ -1276,7 +1276,7 @@ bool CSearchList::AddToList(std::unique_ptr<CSearchFile> owned, bool clientRespo
 	return true;
 }
 
-bool CSearchList::AddFileToDownloadByHash(const CMD4Hash &hash, uint8 cat)
+bool CSearchList::AddFileToDownloadByHash(const CMD4Hash &hash, uint32 cat)
 {
 	for (const auto &entry : AllResults()) {
 		for (CSearchFile *sf : entry.second) {
@@ -1327,7 +1327,7 @@ void CSearchList::GetAllSearchFilesByID(const CMD4Hash &hash, std::vector<CSearc
 	}
 }
 
-bool CSearchList::AddFileToDownloadByEcid(uint32 ecid, uint8 cat)
+bool CSearchList::AddFileToDownloadByEcid(uint32 ecid, uint32 cat)
 {
 	// Match against parents and their same-hash/different-name children (issue #431 grouping);
 	// downloading the specific CSearchFile lands the partfile under that result's own filename.

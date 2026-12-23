@@ -1009,7 +1009,7 @@ bool CDownloadListCtrl::GetItemAttr(wxUIntPtr item, unsigned WXUNUSED(column), w
 
 	// Category 0 is "all"; a file in it has no category of its own to take a
 	// colour from, which is the test the pre-wxDataView code used too.
-	const uint8 cat = file->GetCategory();
+	const uint32 cat = file->GetCategory();
 	if (!cat) {
 		return false;
 	}

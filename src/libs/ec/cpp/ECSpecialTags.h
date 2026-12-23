@@ -554,7 +554,7 @@ public:
 	// Older daemons supply only SPEED, which was already smoothed before live rates.
 	void UpdateDownloadRates(uint32 &displayRate, float &smoothedRate, bool &hasSmoothedRate) const;
 	uint8 DownPrio(uint8 *target = 0) const { return AssignIfExist(EC_TAG_PARTFILE_PRIO, target); }
-	uint8 FileCat(uint8 *target = 0) const { return AssignIfExist(EC_TAG_PARTFILE_CAT, target); }
+	uint32 FileCat(uint32 *target = nullptr) const { return AssignIfExist(EC_TAG_PARTFILE_CAT, target); }
 	time_t LastSeenComplete(time_t *target = 0) const
 	{
 		return AssignIfExist(EC_TAG_PARTFILE_LAST_SEEN_COMP, target);

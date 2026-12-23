@@ -4390,7 +4390,7 @@ void CPartFile::UpdateFileRatingCommentAvail()
 	}
 }
 
-void CPartFile::SetCategory(uint8 cat)
+void CPartFile::SetCategory(uint32 cat)
 {
 	// Callers may pass an index from an EC client; completion reads that category's path.
 	if (cat >= theApp->glob_prefs->GetCatCount()) {
@@ -4836,7 +4836,7 @@ CPartFile::~CPartFile() {}
 // GetRatingAndComments on amulegui is inherited from CAbstractFile (returns the
 // EC-streamed m_FileRatingList) -- no CPartFile override needed here.
 
-void CPartFile::SetCategory(uint8 cat)
+void CPartFile::SetCategory(uint32 cat)
 {
 	m_category = cat;
 }
@@ -5096,7 +5096,7 @@ bool CPartFile::CheckShowItemInGivenCat(int inCategory)
 	return show;
 }
 
-void CPartFile::RemoveCategory(uint8 cat)
+void CPartFile::RemoveCategory(uint32 cat)
 {
 	if (m_category == cat) {
 		// Reset the category
