@@ -7995,7 +7995,16 @@ msgstr ""
 "\n"
 
 #: src/PrefsUnifiedDlg.cpp
-msgid "Sharing them recursively will publish every file underneath on the eD2k/Kad networks. Do you really want to do this?"
+msgid "Folders and their subfolders:"
+msgstr ""
+
+#: src/PrefsUnifiedDlg.cpp
+msgid "Folders only (without subfolders):"
+msgstr ""
+
+#: src/PrefsUnifiedDlg.cpp
+#, fuzzy
+msgid "Files in these folders may become available to other users on the eD2k/Kad networks. Do you want to continue?"
 msgstr "Compartir-les recursivament publicarà tots els fitxers que contenen a les xarxes eD2k/Kad. Segur que ho voleu fer?"
 
 #: src/PrefsUnifiedDlg.cpp

@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-21 12:33+0000\n"
+"PO-Revision-Date: 2026-12-23 09:34+0000\n"
 "Last-Translator: Watchman89 <watchman89@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Dutch <https://hosted.weblate.org/projects/amule/amule-application/nl/>\n"
 "Language: nl\n"
@@ -2919,7 +2919,7 @@ msgstr "Kan de client niet naar dat bestand overschakelen."
 
 #: src/ExternalConn.cpp
 msgid "Rating must be between 0 and 5."
-msgstr ""
+msgstr "Waardering moet tussen de 0 en 5 zijn."
 
 #: src/ExternalConn.cpp
 msgid "Duplicate remote-control preference groups are not allowed."
@@ -3351,7 +3351,7 @@ msgstr "Kan '%s' niet openen: het bestand is niet aanwezig op deze computer."
 #: src/FileLaunch.cpp
 #, c-format
 msgid "'%s' appears to contain an executable program rather than media. aMule did not open it. Check the file with your antivirus."
-msgstr ""
+msgstr "'%s' lijkt een uitvoerbaar programma te bevatten in plaats van media. aMule heeft het niet geopend. Controleer het bestand met uw antivirus."
 
 #: src/FileLaunch.cpp
 msgid "Previewing an unfinished download needs a video player: the partly-downloaded file has no type the system can open on its own. One can be set in Preferences -> General."
@@ -3360,12 +3360,11 @@ msgstr "Voorbeeldweergave van een onvoltooide download heeft een videospeler nod
 #: src/FileLaunch.cpp
 #, c-format
 msgid "The file '%s' is a program. Opening it may execute code on this computer. Do you want to open it?"
-msgstr ""
+msgstr "Het bestand '%s' is een programma. Het openen kan code uitvoeren op deze computer. Wilt u het alsnog openen?"
 
 #: src/FileLaunch.cpp
-#, fuzzy
 msgid "Open executable file?"
-msgstr "&Open het bestand"
+msgstr "Open het uitvoerbare bestand?"
 
 #: src/FileLaunch.cpp
 #, c-format
@@ -4939,11 +4938,11 @@ msgstr "Verberg bekende bestanden"
 
 #: src/muuli_wdr.cpp
 msgid "Hide files reported as fake"
-msgstr ""
+msgstr "Verberg bestanden die gerapporteerd zijn als nep"
 
 #: src/muuli_wdr.cpp
 msgid "Uses existing community ratings and Kad votes; this is not malware detection."
-msgstr ""
+msgstr "Gebruikt bestaande beoordelingen van de gemeenschap en stemmen op Kad. Dit is geen malware-detectie."
 
 #: src/muuli_wdr.cpp
 msgid "Reset Filters"
@@ -6408,11 +6407,11 @@ msgstr "Het is aan te raden om deze optie in te schakelen. U ontvangt geen credi
 
 #: src/muuli_wdr.cpp
 msgid "Protect Kad from nodes that keep changing their ID"
-msgstr ""
+msgstr "Bescherm Kad van nodes die hun ID steeds wijzigen"
 
 #: src/muuli_wdr.cpp
 msgid "Refuses a Kad node that changes its Kad ID more than once an hour, and bans its address from Kad for 4 hours if it keeps doing so. Fake nodes change IDs to take over parts of the network. Disable only if aMule finds too few Kad contacts."
-msgstr ""
+msgstr "Weigert een Kad-node die zijn Kad-node-ID meer dan één keer per uur wijzigt en verbant het adres voor 4 uur van Kad als die node dat blijft doen. Nep-nodes wijzigen hun IDs om delen van het netwerk over te nemen. Schakel dit alleen uit als aMule te weinig Kad-contactpunten vind."
 
 #: src/muuli_wdr.cpp
 msgid "Protocol Obfuscation"
@@ -7997,7 +7996,16 @@ msgstr ""
 "\n"
 
 #: src/PrefsUnifiedDlg.cpp
-msgid "Sharing them recursively will publish every file underneath on the eD2k/Kad networks. Do you really want to do this?"
+msgid "Folders and their subfolders:"
+msgstr ""
+
+#: src/PrefsUnifiedDlg.cpp
+msgid "Folders only (without subfolders):"
+msgstr ""
+
+#: src/PrefsUnifiedDlg.cpp
+#, fuzzy
+msgid "Files in these folders may become available to other users on the eD2k/Kad networks. Do you want to continue?"
 msgstr "Als u ze recursief deelt, wordt elk bestand daaronder gepubliceerd op de eD2k/Kad-netwerken. Wilt u dit echt doen?"
 
 #: src/PrefsUnifiedDlg.cpp
