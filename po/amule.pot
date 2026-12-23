@@ -1449,6 +1449,10 @@ msgstr ""
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr ""
 
+#: src/CatDialog.cpp
+msgid "Choose a category:"
+msgstr ""
+
 #: src/ChatSelector.cpp
 #, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2414,6 +2418,10 @@ msgstr ""
 
 #: src/DownloadListCtrl.cpp
 msgid "unassign"
+msgstr ""
+
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp
+msgid "Other..."
 msgstr ""
 
 #: src/DownloadListCtrl.cpp

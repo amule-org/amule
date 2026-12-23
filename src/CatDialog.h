@@ -87,5 +87,14 @@ private:
 	wxDECLARE_EVENT_TABLE();
 };
 
+/**
+ * Asks for a category in a dialog, for the assign menus, which list only the first ones.
+ *
+ * @param parent The parent of the dialog.
+ * @param firstTitle What the default category is called in the menu it replaces.
+ * @return The chosen category's index, or -1 when the dialog was cancelled.
+ */
+int ChooseCategory(wxWindow *parent, const wxString &firstTitle);
+
 #endif
 // File_checked_for_headers
