@@ -219,7 +219,8 @@ run(async () => {
   await summary.click();
   const download = page.locator('.pane-toolbar').getByRole('button', { name: 'Download', exact: true });
   await Promise.all([
-    page.waitForRequest((req) => req.method() === 'POST' && req.url().endsWith('/download')),
+    // Not waitForRequest: it can return before the route handler has filled `sent`.
+    page.waitForResponse(res => res.request().method() === 'POST' && res.url().endsWith('/download')),
     download.click(),
   ]);
   assert.deepEqual(sent, ['search/results/' + fixtures[0].hash + '/download']);
