@@ -10,7 +10,7 @@ import tempfile
 import unittest
 
 from corpus import save
-from fixtures import chunk, riff, wav
+from fixtures import box, chunk, riff, wav
 
 HELPER = str(Path(sys.argv.pop(1)).resolve())
 
@@ -19,11 +19,6 @@ MAGICS = (b'RIFF\xff\xff\xff\x7fWAVE', b'RIFF\xff\xff\xff\x7fAVI ', b'FORM\xff\x
           b'0&\xb2u\x8ef\xcf\x11\xa6\xd9\x00\xaa\x00b\xcel', b'FLV\x01\x05\x00\x00\x00\x09',
           b'#!AMR\n', b'TTA1', b'wvpk', b'\x00\x00\x01\xba', b'\x47\x40\x00\x10', b'\xff\xfb\x90\x64',
           b'\xff\xf1\x50\x80', b'\x00\x00\x00\x01\x67', b'.RMF\x00\x00\x00\x12\x00\x00')
-
-
-def box(kind, *payload):
-    body = b''.join(payload)
-    return struct.pack('>I', 8 + len(body)) + kind + body
 
 
 def full(kind, version_flags, *payload):

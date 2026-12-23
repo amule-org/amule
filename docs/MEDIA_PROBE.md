@@ -201,10 +201,10 @@ remain on the network:
 | Raw audio streams | `.aac` `.mp2` `.tta` `.wv` `.amr` | ADTS AAC, MP1/MP2, TTA, WavPack, AMR | `audio.cpp` |
 
 Tags are read from ID3v1, ID3v2, APEv2, Vorbis comments, Matroska Tags, ASF,
-RealMedia, FLV and the iTunes, QuickTime and 3GPP atoms. Indexed QuickTime/MP4
-(`mdta`) text tags are limited to the same artist, album and title fields. Codec
-names follow FFmpeg's vocabulary; an identifier missing from the parser tables
-leaves the codec empty.
+RealMedia, FLV and the iTunes, QuickTime and 3GPP atoms (`tags.cpp`). Indexed
+QuickTime/MP4 (`mdta`) text tags are limited to the same artist, album and title
+fields. Codec names follow FFmpeg's vocabulary; an identifier missing from the
+parser tables leaves the codec empty.
 
 Out of scope: disc images and structures (ISO, `VIDEO_TS`, `BDMV`), archives,
 subtitle and HDR metadata, and codecs not yet widely used for sharing, such as

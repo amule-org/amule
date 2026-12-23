@@ -11,29 +11,24 @@ import unittest
 import wave
 
 from corpus import save
-from fixtures import chunk, wav
+from fixtures import box, chunk, wav
 
 HELPER = str(Path(sys.argv.pop(1)).resolve())
-
-
-def iso_box(kind, *parts):
-    payload = b''.join(parts)
-    return struct.pack('>I', len(payload) + 8) + kind + payload
 
 
 def mp4_metadata_fixture(meta):
     """Minimal supported video headers followed by global metadata, no media payload."""
     timing = b'\0' * 12 + struct.pack('>II', 1000, 2000) + b'\0' * 4
-    sample = iso_box(b'stsd', struct.pack('>II', 0, 1), iso_box(b'avc1'))
-    track = iso_box(b'trak', iso_box(b'mdia',
-        iso_box(b'hdlr', b'\0' * 8, b'vide'), iso_box(b'mdhd', timing),
-        iso_box(b'minf', iso_box(b'stbl', sample))))
-    return iso_box(b'ftyp', b'isom\0\0\0\0') + iso_box(
-        b'moov', iso_box(b'mvhd', timing), track, iso_box(b'udta', meta))
+    sample = box(b'stsd', struct.pack('>II', 0, 1), box(b'avc1'))
+    track = box(b'trak', box(b'mdia',
+        box(b'hdlr', b'\0' * 8, b'vide'), box(b'mdhd', timing),
+        box(b'minf', box(b'stbl', sample))))
+    return box(b'ftyp', b'isom\0\0\0\0') + box(
+        b'moov', box(b'mvhd', timing), track, box(b'udta', meta))
 
 
 def meta_data_item(kind, value, encoding=1):
-    return iso_box(kind, iso_box(b'data', struct.pack('>II', encoding, 0), value))
+    return box(kind, box(b'data', struct.pack('>II', encoding, 0), value))
 
 class HelperTests(unittest.TestCase):
     def setUp(self):
@@ -94,12 +89,12 @@ class HelperTests(unittest.TestCase):
         self.assertLessEqual(len(data['title'].encode('utf-8')), 4096)
 
     def test_indexed_mp4_metadata(self):
-        handler = iso_box(b'hdlr', b'\0' * 8, b'mdta')
-        keys = iso_box(b'keys', struct.pack('>II', 0, 5),
-            iso_box(b'test', b'title'), iso_box(b'mdta', b'artist'),
-            iso_box(b'mdta', b'com.apple.quicktime.album'),
-            iso_box(b'mdta', b'com.apple.quicktime.location.ISO6709'),
-            iso_box(b'mdta', b'com.apple.quicktime.title'))
+        handler = box(b'hdlr', b'\0' * 8, b'mdta')
+        keys = box(b'keys', struct.pack('>II', 0, 5),
+            box(b'test', b'title'), box(b'mdta', b'artist'),
+            box(b'mdta', b'com.apple.quicktime.album'),
+            box(b'mdta', b'com.apple.quicktime.location.ISO6709'),
+            box(b'mdta', b'com.apple.quicktime.title'))
         entries = (
             (1, b'Unrecognized namespace', 1),
             (2, b'Fixture Artist', 1),
@@ -108,11 +103,11 @@ class HelperTests(unittest.TestCase):
             (5, 'Titre d’essai'.encode('utf-8'), 1),
             (6, b'Unknown key index', 1),
         )
-        items = iso_box(b'ilst', *(meta_data_item(struct.pack('>I', index), value, encoding)
-                                 for index, value, encoding in entries))
+        items = box(b'ilst', *(meta_data_item(struct.pack('>I', index), value, encoding)
+                             for index, value, encoding in entries))
         for full_box, children in ((b'\0' * 4, (keys, items)), (b'', (items, keys))):
             with self.subTest(full_box=bool(full_box)):
-                self.path.write_bytes(mp4_metadata_fixture(iso_box(b'meta', full_box, handler, *children)))
+                self.path.write_bytes(mp4_metadata_fixture(box(b'meta', full_box, handler, *children)))
                 p = self.run_probe()
                 self.assertEqual(p.returncode, 0, p.stderr)
                 data = json.loads(p.stdout)
@@ -125,22 +120,22 @@ class HelperTests(unittest.TestCase):
                 self.assertIn('format.tags.title="Titre d’essai"', flat)
 
     def test_indexed_mp4_metadata_requires_bounded_keys(self):
-        handler = iso_box(b'hdlr', b'\0' * 8, b'mdta')
-        items = iso_box(b'ilst', meta_data_item(struct.pack('>I', 1), b'Must stay empty'))
-        for keys in (b'', iso_box(b'keys', struct.pack('>II', 0, 257)),
-                     iso_box(b'keys', struct.pack('>II', 0, 2), iso_box(b'mdta', b'title'))):
+        handler = box(b'hdlr', b'\0' * 8, b'mdta')
+        items = box(b'ilst', meta_data_item(struct.pack('>I', 1), b'Must stay empty'))
+        for keys in (b'', box(b'keys', struct.pack('>II', 0, 257)),
+                     box(b'keys', struct.pack('>II', 0, 2), box(b'mdta', b'title'))):
             with self.subTest(keys=keys):
-                self.path.write_bytes(mp4_metadata_fixture(iso_box(b'meta', b'\0' * 4, handler, keys, items)))
+                self.path.write_bytes(mp4_metadata_fixture(box(b'meta', b'\0' * 4, handler, keys, items)))
                 p = self.run_probe()
                 self.assertEqual(p.returncode, 0, p.stderr)
                 data = json.loads(p.stdout)
                 self.assertEqual((data['codec'], data['length_seconds'], data['title']), ('h264', 2, ''))
 
     def test_itunes_mp4_metadata_keeps_fourcc_fields(self):
-        handler = iso_box(b'hdlr', b'\0' * 8, b'mdir')
-        items = iso_box(b'ilst', meta_data_item(b'\xa9nam', b'Fixture Title'),
+        handler = box(b'hdlr', b'\0' * 8, b'mdir')
+        items = box(b'ilst', meta_data_item(b'\xa9nam', b'Fixture Title'),
             meta_data_item(b'\xa9ART', b'Fixture Artist'), meta_data_item(b'\xa9alb', b'Fixture Album'))
-        self.path.write_bytes(mp4_metadata_fixture(iso_box(b'meta', b'\0' * 4, handler, items)))
+        self.path.write_bytes(mp4_metadata_fixture(box(b'meta', b'\0' * 4, handler, items)))
         p = self.run_probe()
         self.assertEqual(p.returncode, 0, p.stderr)
         data = json.loads(p.stdout)

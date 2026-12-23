@@ -16,3 +16,8 @@ def wav(samples, rate, bits, format_tag=1, channels=1):
     align = channels * ((bits + 7) // 8)
     fmt = struct.pack('<HHIIHH', format_tag, channels, rate, rate * align, align, bits)
     return riff(b'WAVE', chunk(b'fmt ', fmt), chunk(b'data', samples))
+
+
+def box(kind, *payload):
+    body = b''.join(payload)
+    return struct.pack('>I', 8 + len(body)) + kind + body
