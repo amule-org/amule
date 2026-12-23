@@ -85,6 +85,11 @@ msgstr "Klõpsa, et kontrollida uuema versiooni olemasolu."
 msgid "Check for updates"
 msgstr "Kontrolli uuendusi"
 
+#: src/AboutDialog.cpp src/LicensesDialog.cpp
+#, fuzzy
+msgid "Licenses"
+msgstr "Litsentsivõti:"
+
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
 msgstr "Uuenduste kontrollimine..."
@@ -6201,6 +6206,15 @@ msgstr "Kasutatav rüü: "
 #: src/muuli_wdr.cpp
 msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "Näita igas aknas \"Kiiret eD2k lingi käsitlejat\". "
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Suggest copied eD2k or magnet links when aMule becomes active"
+msgstr "Kleebi eD2k või magnet-lingid siia"
+
+#: src/muuli_wdr.cpp
+msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"

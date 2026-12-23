@@ -22,7 +22,7 @@ msgstr ""
 "Project-Id-Version: aMule 2.3.3\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-22 17:26+0000\n"
+"PO-Revision-Date: 2026-12-23 16:09+0000\n"
 "Last-Translator: Got3nks <got3nks@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Italian <https://hosted.weblate.org/projects/amule/amule-application/it/>\n"
 "Language: it\n"
@@ -95,6 +95,11 @@ msgstr "Fai clic per verificare la disponibilità di una versione più recente."
 #: src/AboutDialog.cpp
 msgid "Check for updates"
 msgstr "Controlla la presenza di aggiornamenti"
+
+#: src/AboutDialog.cpp src/LicensesDialog.cpp
+#, fuzzy
+msgid "Licenses"
+msgstr "License key:"
 
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
@@ -2930,7 +2935,7 @@ msgstr "Non è stato possibile spostare il client su quel file."
 
 #: src/ExternalConn.cpp
 msgid "Rating must be between 0 and 5."
-msgstr ""
+msgstr "Il giudizio deve essere compreso tra 0 e 5."
 
 #: src/ExternalConn.cpp
 msgid "Duplicate remote-control preference groups are not allowed."
@@ -4948,11 +4953,11 @@ msgstr "Nascondi file conosciuti"
 
 #: src/muuli_wdr.cpp
 msgid "Hide files reported as fake"
-msgstr ""
+msgstr "Nascondi file segnalati come falsi"
 
 #: src/muuli_wdr.cpp
 msgid "Uses existing community ratings and Kad votes; this is not malware detection."
-msgstr ""
+msgstr "Usa i giudizi della comunità e i voti Kad già presenti; non è un rilevamento di malware."
 
 #: src/muuli_wdr.cpp
 msgid "Reset Filters"
@@ -6150,6 +6155,15 @@ msgstr "Skin da usare: "
 #: src/muuli_wdr.cpp
 msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "Mostra il \"Gestore rapido dei collegamenti eD2k\" in ogni finestra."
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Suggest copied eD2k or magnet links when aMule becomes active"
+msgstr "Incolla qui un link eD2k o un magnet link"
+
+#: src/muuli_wdr.cpp
+msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"
@@ -8007,16 +8021,15 @@ msgstr ""
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Folders and their subfolders:"
-msgstr ""
+msgstr "Cartelle e relative sottocartelle:"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Folders only (without subfolders):"
-msgstr ""
+msgstr "Solo cartelle (senza sottocartelle):"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Files in these folders may become available to other users on the eD2k/Kad networks. Do you want to continue?"
-msgstr "Condividerle ricorsivamente pubblicherà ogni file al loro interno sulle reti eD2k/Kad. Vuoi davvero procedere?"
+msgstr "I file in queste cartelle potrebbero diventare disponibili ad altri utenti sulle reti eD2k/Kad. Vuoi continuare?"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Confirm shared folders"
@@ -8986,7 +8999,7 @@ msgstr[1] "Interrotta la condivisione di %u files nella cartella rimossa: %s"
 #: src/SharedFileList.cpp
 #, c-format
 msgid "File changed, not shared until it stays unchanged: %s"
-msgstr ""
+msgstr "File modificato, non condiviso finché non resta invariato: %s"
 
 #: src/SharedFileList.cpp
 #, c-format

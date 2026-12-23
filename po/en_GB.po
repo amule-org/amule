@@ -2,21 +2,21 @@
 # Copyright (c) 2003-2011 aMule Team
 # This file is distributed under the same license as the aMule package.
 # Kry <elkry@users.sourceforge.net>, 2004.
-#
+# Andi Chandler <andibing@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-10-25 09:57+0000\n"
-"Last-Translator: Dévai Tamás <devait@vnet.hu>\n"
+"PO-Revision-Date: 2026-12-23 17:43+0000\n"
+"Last-Translator: Andi Chandler <andibing@users.noreply.hosted.weblate.org>\n"
 "Language-Team: English (United Kingdom) <https://hosted.weblate.org/projects/amule/amule-application/en_GB/>\n"
 "Language: en_GB\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Poedit 2.3\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 #: src/AboutDialog.cpp
 msgid "About aMule"
@@ -80,15 +80,20 @@ msgstr "Click to check for a newer version."
 
 #: src/AboutDialog.cpp
 msgid "Check for updates"
-msgstr ""
+msgstr "Check for updates"
+
+#: src/AboutDialog.cpp src/LicensesDialog.cpp
+#, fuzzy
+msgid "Licenses"
+msgstr "Licence key:"
 
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
-msgstr ""
+msgstr "Checking for updates..."
 
 #: src/AboutDialog.cpp
 msgid "You are running the latest version."
-msgstr ""
+msgstr "You are running the latest version."
 
 #: src/AboutDialog.cpp
 #, c-format
@@ -101,7 +106,7 @@ msgstr "Could not check for updates. Please try again later."
 
 #: src/AddFriend.cpp
 msgid "Add a Friend"
-msgstr ""
+msgstr "Add a Friend"
 
 #: src/AddFriend.cpp
 msgid "You have to enter a valid IP and port!"
@@ -196,11 +201,11 @@ msgstr "Later"
 
 #: src/GuiEvents.cpp src/ExternalConn.cpp
 msgid "The selected download has changed. Refresh and try again."
-msgstr ""
+msgstr "The selected download has changed. Refresh and try again."
 
 #: src/GuiEvents.cpp src/amule-remote-gui.cpp
 msgid "The connected core does not support deleting complete files from disk."
-msgstr ""
+msgstr "The connected core does not support deleting complete files from disk."
 
 #: src/GuiEvents.cpp src/amule-remote-gui.cpp
 #, fuzzy
@@ -319,11 +324,8 @@ msgid "Saving window settings..."
 msgstr ""
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Saving client credits..."
-msgstr ""
-"\n"
-"Creating client...\n"
+msgstr "Saving client credits..."
 
 #: src/amule.cpp
 #, fuzzy
@@ -351,9 +353,8 @@ msgid "aMule OnExit: Terminating core."
 msgstr "aMule OnExit: Terminating core."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Saving search results..."
-msgstr "Search Result"
+msgstr "Saving search results..."
 
 #: src/amule.cpp
 #, fuzzy
@@ -377,14 +378,13 @@ msgid "Finishing shutdown..."
 msgstr ""
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not read the EC password: %s"
-msgstr "Could not save the amuleapi password: %s"
+msgstr "Could not read the EC password: %s"
 
 #: src/amule.cpp src/ExternalConnector.cpp
-#, fuzzy
 msgid "The EC password must not be empty."
-msgstr "- TCP port changed.\n"
+msgstr "The EC password must not be empty."
 
 #: src/amule.cpp
 msgid "Could not save AcceptExternalConnections to amule.conf."
@@ -527,9 +527,9 @@ msgid "ERROR"
 msgstr "ERROR"
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not remove the amuleapi EC token file: %s"
-msgstr "Could not save the amuleapi password: %s"
+msgstr "Could not remove the amuleapi EC token file: %s"
 
 #: src/amule.cpp
 #, c-format
@@ -594,9 +594,9 @@ msgid "Could not rebind the server UDP port %u; no sockets were changed.\n"
 msgstr ""
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not rebind the P2P TCP port %u. %s"
-msgstr "ERROR: Could not listen to TCP port."
+msgstr "Could not rebind the P2P TCP port %u. %s"
 
 #: src/amule.cpp
 msgid "The previous listener and server UDP socket remain active.\n"
@@ -619,9 +619,9 @@ msgid "Some previous P2P sockets could not be restored; restart aMule.\n"
 msgstr ""
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not rebind the client UDP port %u. %s"
-msgstr "Could not save the amuleapi password: %s"
+msgstr "Could not rebind the client UDP port %u. %s"
 
 #: src/amule.cpp
 msgid "P2P listening sockets rebound; established peer connections were kept."
@@ -700,18 +700,16 @@ msgid "Stopping network services..."
 msgstr ""
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Saving source seeds..."
-msgstr "Source Seeds"
+msgstr "Saving source seeds..."
 
 #: src/amule.cpp
 msgid "Stopping background downloads and workers..."
 msgstr ""
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Closing connections..."
-msgstr " is connecting..."
+msgstr "Closing connections..."
 
 #: src/amule.cpp
 msgid "Saving known files and statistics..."
@@ -6159,6 +6157,15 @@ msgstr "Skin to use: "
 #: src/muuli_wdr.cpp
 msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "Show \"Fast eD2k Links Handler\" in every window."
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Suggest copied eD2k or magnet links when aMule becomes active"
+msgstr "Paste eD2k or magnet links here"
+
+#: src/muuli_wdr.cpp
+msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"

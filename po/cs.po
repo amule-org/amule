@@ -87,6 +87,11 @@ msgstr "Kliknutím zkontrolujete dostupnost novější verze."
 msgid "Check for updates"
 msgstr "Zkontrolovat aktualizace"
 
+#: src/AboutDialog.cpp src/LicensesDialog.cpp
+#, fuzzy
+msgid "Licenses"
+msgstr "Licenční klíč:"
+
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
 msgstr "Kontrola aktualizací..."
@@ -6157,6 +6162,15 @@ msgstr "Vzhled: "
 #: src/muuli_wdr.cpp
 msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "Zobrazit \"Rychlý ovladač eD2k odkazů\" v každém okně."
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Suggest copied eD2k or magnet links when aMule becomes active"
+msgstr "Vložte sem odkazy eD2k nebo magnet"
+
+#: src/muuli_wdr.cpp
+msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"
