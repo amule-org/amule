@@ -1158,5 +1158,15 @@
   "stats_tree_download_nat_traversal_data": "Dati di attraversamento NAT (sessione): %s",
   "comments_no_ratings": "Ancora nessun giudizio ricevuto.",
   "comments_ratings_received": "Giudizi ricevuti: {n}",
-  "prefs_field_security_kad_node_protection_enabled": "Proteggi Kad dai nodi che continuano a cambiare il loro ID"
+  "prefs_field_security_kad_node_protection_enabled": "Proteggi Kad dai nodi che continuano a cambiare il loro ID",
+  "search_result_filters": "Filtri sui risultati",
+  "search_result_filters_active": "Filtri sui risultati ({n})",
+  "search_complete_only": "Solo file con una fonte completa",
+  "search_complete_only_hint": "Mostra solo i file con almeno una fonte completa segnalata. Una segnalazione non garantisce la disponibilità.",
+  "search_hide_reported": "Nascondi file segnalati come falsi",
+  "search_hide_reported_hint": "Nasconde i file giudicati non validi, corrotti o falsi da un server o da una nota Kad recuperata. L'assenza di giudizi non significa che un file sia sicuro.",
+  "search_hide_programs": "Nascondi programmi",
+  "search_hide_programs_hint": "Nasconde i risultati classificati come programmi o con un'estensione di programma in un nome alternativo. Non è un rilevamento di malware.",
+  "search_hide_canceled": "Nascondi file annullati",
+  "search_hide_canceled_hint": "Nasconde i risultati registrati come annullati o rimossi su questo aMule. Un file rimesso in coda resta visibile. Non blocca i download."
 }

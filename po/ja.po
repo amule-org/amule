@@ -85,6 +85,11 @@ msgstr "クリックして新しいバージョンを確認します。"
 msgid "Check for updates"
 msgstr "更新を確認"
 
+#: src/AboutDialog.cpp src/LicensesDialog.cpp
+#, fuzzy
+msgid "Licenses"
+msgstr "ライセンスキー："
+
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
 msgstr "更新を確認中…"
@@ -6111,6 +6116,15 @@ msgstr "使用するスキン： "
 #: src/muuli_wdr.cpp
 msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "すべてのウィンドウに「高速eD2kリンクハンドラー」を表示する。"
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Suggest copied eD2k or magnet links when aMule becomes active"
+msgstr "eD2k リンクまたはマグネットリンクをここに貼り付けてください"
+
+#: src/muuli_wdr.cpp
+msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"

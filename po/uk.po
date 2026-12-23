@@ -85,6 +85,11 @@ msgstr "Натисніть, щоб перевірити наявність но�
 msgid "Check for updates"
 msgstr "Перевірити оновлення"
 
+#: src/AboutDialog.cpp src/LicensesDialog.cpp
+#, fuzzy
+msgid "Licenses"
+msgstr "Ліцензійний ключ:"
+
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
 msgstr "Перевірка оновлень..."
@@ -6232,6 +6237,15 @@ msgstr "Використати шкіру: "
 #: src/muuli_wdr.cpp
 msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "Показати \"Швидкий оброблювач eD2k-посилань\" в кожному вікні."
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Suggest copied eD2k or magnet links when aMule becomes active"
+msgstr "Вставте сюди посилання eD2k або magnet"
+
+#: src/muuli_wdr.cpp
+msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"

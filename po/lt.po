@@ -85,6 +85,11 @@ msgstr "Spustelėkite, jei norite patikrinti, ar yra naujesnė versija."
 msgid "Check for updates"
 msgstr "Tikrinti, ar yra atnaujinimų"
 
+#: src/AboutDialog.cpp src/LicensesDialog.cpp
+#, fuzzy
+msgid "Licenses"
+msgstr "Licencijos raktas:"
+
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
 msgstr "Tikrinama, ar yra atnaujinimų..."
@@ -6225,6 +6230,15 @@ msgstr "Naudojama tema: "
 #: src/muuli_wdr.cpp
 msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "Rodyti „Greitą eD2k nuorodų tvarkytuvą“ kiekviename lange."
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Suggest copied eD2k or magnet links when aMule becomes active"
+msgstr "Įklijuokite eD2k arba magneto nuorodas čia"
+
+#: src/muuli_wdr.cpp
+msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"

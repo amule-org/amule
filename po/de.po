@@ -88,6 +88,10 @@ msgstr "Klicken, um nach einer neueren Version zu suchen."
 msgid "Check for updates"
 msgstr "Nach Updates suchen"
 
+#: src/AboutDialog.cpp src/LicensesDialog.cpp
+msgid "Licenses"
+msgstr ""
+
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
 msgstr "Suche nach Updates..."
@@ -6264,6 +6268,15 @@ msgstr "benutztes Aussehen:"
 #: src/muuli_wdr.cpp
 msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "Zeige \"schnelle eD2k-Linkverarbeitung\" in jedem Fenster"
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Suggest copied eD2k or magnet links when aMule becomes active"
+msgstr "Sendet einen eD2k- oder Magnet-Verweis an den Kern."
+
+#: src/muuli_wdr.cpp
+msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"

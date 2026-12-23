@@ -86,6 +86,11 @@ msgstr "Kliknite za preverjanje novejše različice."
 msgid "Check for updates"
 msgstr "Preveri za posodobitve"
 
+#: src/AboutDialog.cpp src/LicensesDialog.cpp
+#, fuzzy
+msgid "Licenses"
+msgstr "Licenčni ključ:"
+
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
 msgstr "Preverjanje posodobitev ..."
@@ -6249,6 +6254,15 @@ msgstr "Uporabljena preobleka: "
 #: src/muuli_wdr.cpp
 msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "Prikaži hitri rokovalnik s povezavami eD2k v vsakem oknu."
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Suggest copied eD2k or magnet links when aMule becomes active"
+msgstr "Prilepite povezave eD2k ali magnet tukaj"
+
+#: src/muuli_wdr.cpp
+msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"

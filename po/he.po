@@ -85,6 +85,11 @@ msgstr "לחץ כדי לבדוק אם קיימת גרסה חדשה יותר."
 msgid "Check for updates"
 msgstr "בדוק עדכונים"
 
+#: src/AboutDialog.cpp src/LicensesDialog.cpp
+#, fuzzy
+msgid "Licenses"
+msgstr "מפתח רישיון:"
+
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
 msgstr "בודק עדכונים..."
@@ -6202,6 +6207,15 @@ msgstr "ערכת נושא לשימוש: "
 #: src/muuli_wdr.cpp
 msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "הראה \"מטפל קישורי eD2k מהיר\" בכל חלון."
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Suggest copied eD2k or magnet links when aMule becomes active"
+msgstr "הדבק כאן קישורי eD2k או מגנט"
+
+#: src/muuli_wdr.cpp
+msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"

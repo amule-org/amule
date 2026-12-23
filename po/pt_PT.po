@@ -12,21 +12,21 @@
 # Helder Correia <helder.pereira.correia@gmail.com>, 2007.
 # Miguel Almeida <miguel@almeida.at>, 2008.
 # Luís Picciochi Oliveira <Pitxyoki@Gmail.com>, 2009-2011.
-#
+# Hosted Weblate user 15935 <mansil_alfalb@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-10-25 09:58+0000\n"
-"Last-Translator: Luís Picciochi Oliveira <Pitxyoki@Gmail.com>\n"
+"PO-Revision-Date: 2026-12-23 16:09+0000\n"
+"Last-Translator: Hosted Weblate user 15935 <mansil_alfalb@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Portuguese (Portugal) <https://hosted.weblate.org/projects/amule/amule-application/pt_PT/>\n"
 "Language: pt_PT\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Poedit 2.3\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 #: src/AboutDialog.cpp
 msgid "About aMule"
@@ -91,6 +91,11 @@ msgstr "Clique para verificar se existe uma versão mais recente."
 #: src/AboutDialog.cpp
 msgid "Check for updates"
 msgstr "Verificar atualizações"
+
+#: src/AboutDialog.cpp src/LicensesDialog.cpp
+#, fuzzy
+msgid "Licenses"
+msgstr "Chave de licença:"
 
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
@@ -245,6 +250,10 @@ msgid ""
 "%s\n"
 "The files are deleted and no longer shared. This cannot be undone."
 msgstr ""
+"Tem a certeza de que deseja eliminar os ficheiros selecionados (%i) do disco?\n"
+"\n"
+"%s\n"
+"Os ficheiros são eliminados e deixam de ser partilhados. Esta ação não pode ser anulada."
 
 #: src/GuiEvents.cpp
 #, c-format
@@ -257,14 +266,21 @@ msgid ""
 "Yes: stop sharing and remove the list entries. A later share scan may share the files again.\n"
 "No: keep the files shared and listed."
 msgstr ""
+"Não foi possível eliminar estes ficheiros do disco:\n"
+"\n"
+"%s\n"
+"Mesmo assim, removê-los das partilhas e da lista de transferências concluídas?\n"
+"\n"
+"Sim: parar a partilha e removê-los da lista. Uma pesquisa posterior das partilhas poderá voltar a partilhar os ficheiros.\n"
+"Não: manter os ficheiros partilhados e listados."
 
 #: src/amuleAppCommon.cpp
 msgid "Failed to open ED2KLinks file."
-msgstr "Falha ao abrir ficheiro de ligações eD2k."
+msgstr "Não foi possível abrir o ficheiro de ligações eD2k."
 
 #: src/amuleAppCommon.cpp
 msgid "WARNING: You can't add yourself as a source for an eD2k link while having a lowid."
-msgstr "AVISO: Não se pode adicionar a si próprio como fonte para um link eD2k enquanto tiver lowid."
+msgstr "AVISO: Não pode adicionar a si próprio como uma fonte para uma ligação eD2k enquanto tem um 'lowid'."
 
 #: src/amuleAppCommon.cpp
 #, c-format
@@ -275,6 +291,11 @@ msgid ""
 "\n"
 "That is not a running copy of aMule, so there is nothing to bring to the front. Close the other program, or delete the lock file while aMule is not running."
 msgstr ""
+"Outro programa está a manter o ficheiro de bloqueio do aMule:\n"
+"\n"
+"%s\n"
+"\n"
+"Isso não é uma cópia do aMule em execução, por isso não há nada para trazer para o primeiro plano. Feche o outro programa, ou elimine o ficheiro de bloqueio enquanto o aMule não estiver em execução."
 
 #: src/amuleAppCommon.cpp
 #, c-format
@@ -285,24 +306,23 @@ msgid ""
 msgstr ""
 
 #: src/amuleAppCommon.cpp
-#, fuzzy
 msgid "aMule cannot start"
-msgstr "Caixa de diálogo do aMule destruída"
+msgstr "O aMule não consegue iniciar"
 
 #: src/amuleAppCommon.cpp
 #, c-format
 msgid "Restricted permissions on %s to owner-only."
-msgstr ""
+msgstr "Permissões em %s restringidas apenas para o proprietário."
 
 #: src/amuleAppCommon.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Collection file not found: %s"
-msgstr "Ficheiro de índice não encontrado: "
+msgstr "Ficheiro de coleção não encontrado: %s"
 
 #: src/amuleAppCommon.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Invalid or empty collection file: %s"
-msgstr "Erro ao receber ficheiros partilhados do utilizador '%s'"
+msgstr "Ficheiro de coleção inválido ou vazio: %s"
 
 #: src/amuleAppCommon.cpp
 #, fuzzy, c-format
@@ -6217,6 +6237,15 @@ msgstr "Tema a utilizar: "
 #: src/muuli_wdr.cpp
 msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "Mostrar a barra de adição rápida de ligações eD2k em todas as janelas."
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Suggest copied eD2k or magnet links when aMule becomes active"
+msgstr "Cole aqui ligações eD2k ou magnet"
+
+#: src/muuli_wdr.cpp
+msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"

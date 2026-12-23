@@ -85,6 +85,11 @@ msgstr "Klikk for å sjå etter ei nyare utgåve."
 msgid "Check for updates"
 msgstr "Sjå etter oppdateringar"
 
+#: src/AboutDialog.cpp src/LicensesDialog.cpp
+#, fuzzy
+msgid "Licenses"
+msgstr "Lisensnøkkel:"
+
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
 msgstr "Ser etter oppdateringar..."
@@ -6205,6 +6210,15 @@ msgstr "Utsjånad å bruke: "
 #: src/muuli_wdr.cpp
 msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "Syne «Rask eD2k-lenkjehandsamar» i alle vindauge."
+
+#: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Suggest copied eD2k or magnet links when aMule becomes active"
+msgstr "Lim inn eD2k- eller magnet-lenkjer her"
+
+#: src/muuli_wdr.cpp
+msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
+msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"

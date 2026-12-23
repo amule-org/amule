@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: aMule GIT\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-23 12:29+0000\n"
+"PO-Revision-Date: 2026-12-23 17:07+0000\n"
 "Last-Translator: Rihards Priedītis <rprieditis@gmail.com>\n"
 "Language-Team: Latvian <https://hosted.weblate.org/projects/amule/amule-application/lv/>\n"
 "Language: lv\n"
@@ -80,6 +80,11 @@ msgstr "Noklikšķiniet, lai pārbaudītu, vai nav pieejama jaunāka versija."
 #: src/AboutDialog.cpp
 msgid "Check for updates"
 msgstr "Pārbaudīt atjauninājumus"
+
+#: src/AboutDialog.cpp src/LicensesDialog.cpp
+#, fuzzy
+msgid "Licenses"
+msgstr "Licences atslēga:"
 
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
@@ -6153,6 +6158,14 @@ msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "Rādīt „Ātro eD2k saišu apstrādātāju” katrā logā."
 
 #: src/muuli_wdr.cpp
+msgid "Suggest copied eD2k or magnet links when aMule becomes active"
+msgstr "Ieteikt nokopētās eD2k vai magnet saites, kad aMule kļūst aktīva"
+
+#: src/muuli_wdr.cpp
+msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
+msgstr "Nolasa starpliktuvi tikai tad, ja saišu lauks ir redzams un tukšs. Lai lejupielādētu, noklikšķiniet uz „Pievienot saites”."
+
+#: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"
 msgstr "Rādīt paplašinātu informāciju kategoriju cilnēs"
 
@@ -8020,16 +8033,15 @@ msgstr ""
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Folders and their subfolders:"
-msgstr ""
+msgstr "Mapes un to apakšmapes:"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Folders only (without subfolders):"
-msgstr ""
+msgstr "Tikai mapes (bez apakšmapēm):"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Files in these folders may become available to other users on the eD2k/Kad networks. Do you want to continue?"
-msgstr "To rekursīva koplietošana publicēs katru tajās esošo datni eD2k/Kad tīklos. Vai tiešām vēlaties to darīt?"
+msgstr "Šajās mapēs esošās datnes var kļūt pieejamas citiem eD2k/Kad tīklu lietotājiem. Vai vēlaties turpināt?"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Confirm shared folders"
@@ -9007,7 +9019,7 @@ msgstr[2] "Pārtraukta %u datņu koplietošana noņemtajā mapē: %s"
 #: src/SharedFileList.cpp
 #, c-format
 msgid "File changed, not shared until it stays unchanged: %s"
-msgstr ""
+msgstr "Datne ir mainījusies un netiks koplietota, kamēr nepārstās mainīties: %s"
 
 #: src/SharedFileList.cpp
 #, c-format
