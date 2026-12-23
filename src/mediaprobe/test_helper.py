@@ -11,9 +11,24 @@ import unittest
 import wave
 
 from corpus import save
-from fixtures import chunk, wav
+from fixtures import box, chunk, wav
 
 HELPER = str(Path(sys.argv.pop(1)).resolve())
+
+
+def mp4_metadata_fixture(meta):
+    """Minimal supported video headers followed by global metadata, no media payload."""
+    timing = b'\0' * 12 + struct.pack('>II', 1000, 2000) + b'\0' * 4
+    sample = box(b'stsd', struct.pack('>II', 0, 1), box(b'avc1'))
+    track = box(b'trak', box(b'mdia',
+        box(b'hdlr', b'\0' * 8, b'vide'), box(b'mdhd', timing),
+        box(b'minf', box(b'stbl', sample))))
+    return box(b'ftyp', b'isom\0\0\0\0') + box(
+        b'moov', box(b'mvhd', timing), track, box(b'udta', meta))
+
+
+def meta_data_item(kind, value, encoding=1):
+    return box(kind, box(b'data', struct.pack('>II', encoding, 0), value))
 
 class HelperTests(unittest.TestCase):
     def setUp(self):
@@ -72,6 +87,60 @@ class HelperTests(unittest.TestCase):
         self.assertEqual(data['codec'], 'pcm_s16le')
         self.assertLess(len(p.stdout), 64 * 1024)
         self.assertLessEqual(len(data['title'].encode('utf-8')), 4096)
+
+    def test_indexed_mp4_metadata(self):
+        handler = box(b'hdlr', b'\0' * 8, b'mdta')
+        keys = box(b'keys', struct.pack('>II', 0, 5),
+            box(b'test', b'title'), box(b'mdta', b'artist'),
+            box(b'mdta', b'com.apple.quicktime.album'),
+            box(b'mdta', b'com.apple.quicktime.location.ISO6709'),
+            box(b'mdta', b'com.apple.quicktime.title'))
+        entries = (
+            (1, b'Unrecognized namespace', 1),
+            (2, b'Fixture Artist', 1),
+            (3, 'Album d’été'.encode('utf-16be'), 2),
+            (4, b'Ignored location', 1),
+            (5, 'Titre d’essai'.encode('utf-8'), 1),
+            (6, b'Unknown key index', 1),
+        )
+        items = box(b'ilst', *(meta_data_item(struct.pack('>I', index), value, encoding)
+                             for index, value, encoding in entries))
+        for full_box, children in ((b'\0' * 4, (keys, items)), (b'', (items, keys))):
+            with self.subTest(full_box=bool(full_box)):
+                self.path.write_bytes(mp4_metadata_fixture(box(b'meta', full_box, handler, *children)))
+                p = self.run_probe()
+                self.assertEqual(p.returncode, 0, p.stderr)
+                data = json.loads(p.stdout)
+                self.assertEqual((data['artist'], data['album'], data['title']),
+                                 ('Fixture Artist', 'Album d’été', 'Titre d’essai'))
+                self.assertEqual((data['codec'], data['length_seconds']), ('h264', 2))
+                self.assertNotIn(b'Ignored location', p.stdout)
+                flat = self.run_probe(False).stdout.decode().splitlines()
+                self.assertEqual(len(flat), 9)
+                self.assertIn('format.tags.title="Titre d’essai"', flat)
+
+    def test_indexed_mp4_metadata_requires_bounded_keys(self):
+        handler = box(b'hdlr', b'\0' * 8, b'mdta')
+        items = box(b'ilst', meta_data_item(struct.pack('>I', 1), b'Must stay empty'))
+        for keys in (b'', box(b'keys', struct.pack('>II', 0, 257)),
+                     box(b'keys', struct.pack('>II', 0, 2), box(b'mdta', b'title'))):
+            with self.subTest(keys=keys):
+                self.path.write_bytes(mp4_metadata_fixture(box(b'meta', b'\0' * 4, handler, keys, items)))
+                p = self.run_probe()
+                self.assertEqual(p.returncode, 0, p.stderr)
+                data = json.loads(p.stdout)
+                self.assertEqual((data['codec'], data['length_seconds'], data['title']), ('h264', 2, ''))
+
+    def test_itunes_mp4_metadata_keeps_fourcc_fields(self):
+        handler = box(b'hdlr', b'\0' * 8, b'mdir')
+        items = box(b'ilst', meta_data_item(b'\xa9nam', b'Fixture Title'),
+            meta_data_item(b'\xa9ART', b'Fixture Artist'), meta_data_item(b'\xa9alb', b'Fixture Album'))
+        self.path.write_bytes(mp4_metadata_fixture(box(b'meta', b'\0' * 4, handler, items)))
+        p = self.run_probe()
+        self.assertEqual(p.returncode, 0, p.stderr)
+        data = json.loads(p.stdout)
+        self.assertEqual((data['artist'], data['album'], data['title']),
+                         ('Fixture Artist', 'Fixture Album', 'Fixture Title'))
 
     def test_extracts_wav(self):
         p = self.run_probe()
