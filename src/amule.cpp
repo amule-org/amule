@@ -3138,6 +3138,19 @@ void CamuleApp::OnFinishedHashing(CHashingEvent &evt)
 			delete result;
 			return;
 		}
+		// Written to while it was read: the hash can match neither the old content nor the new.
+		time_t date;
+		sint64 size;
+		if (hashedFullPath.GetFileStat(date, size) &&
+			(date != result->GetLastChangeDatetime() ||
+				size != static_cast<sint64>(result->GetFileSize()))) {
+			AddDebugLogLineN(logKnownFiles,
+				CFormat("File changed while it was hashed, dropping the hash: %s") %
+					hashedFullPath);
+			sharedfiles->HashAgainWhenQuiet(hashedFullPath.GetRaw(), date, size);
+			delete result;
+			return;
+		}
 
 		if (knownfiles->SafeAddKFile(result, true)) {
 			AddDebugLogLineN(logKnownFiles,

@@ -2497,6 +2497,11 @@ add_test (NAME SharedFileVerifyScheduleTest COMMAND SharedFileVerifyScheduleTest
 target_include_directories (SharedFileVerifyScheduleTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries (SharedFileVerifyScheduleTest muleunit mulecommon)
 
+add_executable (RehashDelayTest RehashDelayTest.cpp)
+add_test (NAME RehashDelayTest COMMAND RehashDelayTest)
+target_include_directories (RehashDelayTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries (RehashDelayTest muleunit mulecommon)
+
 add_executable (MediaProbeParseTest
 	MediaProbeParseTest.cpp
 	${CMAKE_SOURCE_DIR}/src/MediaProbe.cpp
@@ -3961,6 +3966,11 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				${CMAKE_CURRENT_SOURCE_DIR}/ShareWatcherMoveIntegrationTest.py $<TARGET_FILE:amuled>
 		)
 		set_tests_properties (ShareWatcherMoveIntegrationTest PROPERTIES LABELS "integration")
+		add_test (NAME ShareWatcherGrowingFileIntegrationTest
+			COMMAND ${Python3_EXECUTABLE}
+				${CMAKE_CURRENT_SOURCE_DIR}/ShareWatcherGrowingFileIntegrationTest.py $<TARGET_FILE:amuled>
+		)
+		set_tests_properties (ShareWatcherGrowingFileIntegrationTest PROPERTIES LABELS "integration")
 		add_test (NAME ChatSpamFilterIntegrationTest
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/ChatSpamFilterIntegrationTest.py
@@ -5030,6 +5040,7 @@ foreach (ec_wire_test IN ITEMS
 	ServerTrustIntegrationTest
 	ShareExcludeDefaultsIntegrationTest
 	ShareExclusionLifecycleIntegrationTest
+	ShareWatcherGrowingFileIntegrationTest
 	ShareWatcherMoveIntegrationTest
 	SharedDirFilesIntegrationTest
 	SharedFileReverifyIntegrationTest

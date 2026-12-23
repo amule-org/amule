@@ -39,14 +39,14 @@ def run(binary, root):
     incoming, outside = root / 'Incoming', root / 'outside'
     for d in (incoming, outside, root / 'Temp'):
         d.mkdir()
-    (incoming / 'a.bin').write_bytes(os.urandom(300_000))
-    (incoming / 'c.bin').write_bytes(os.urandom(150_000))
+    for name, size in (('a.bin', 300_000), ('c.bin', 150_000), ('d.bin', 140_000), ('e.bin', 130_000)):
+        (incoming / name).write_bytes(os.urandom(size))
     port, peer_port = free_ports(2)
     write_amule_conf(root, port, Port=peer_port, UDPEnable=0, IncomingDir=incoming,
                      AutoRescanSharedDirs=1)
     with running_daemon(binary, root, (port, peer_port)) as (proc, ec):
-        wait_for(proc, 'a.bin and c.bin shared', lambda: {'a.bin', 'c.bin'} <= shared(ec).keys())
-        original, c_hash = shared(ec)['a.bin'], shared(ec)['c.bin']
+        before = wait_shared(proc, ec, ['a.bin', 'c.bin', 'd.bin', 'e.bin'], 60)
+        original, c_hash = before['a.bin'], before['c.bin']
 
         # The completion shape: a byte-identical file with the same mtime arrives over the
         # shared path. b.bin moves in alongside it; once b.bin is being hashed, the watcher has
@@ -66,21 +66,20 @@ def run(binary, root):
         wait_for(proc, 'b.bin unshared', lambda: 'b.bin' not in shared(ec))
         assert f'Stopped sharing removed file: {incoming / "b.bin"}' in log(ec)
 
+        # A file each: one that changes again waits longer for its next hash.
         # Moved in over a shared file with different content: re-hashed.
         (outside / 'a.bin').write_bytes(os.urandom(250_000))
         os.replace(outside / 'a.bin', incoming / 'a.bin')
-        wait_for(proc, 'a.bin re-hashed', lambda: shared(ec).get('a.bin') not in (None, original))
-
         # Renamed over another shared file: that path now shares the renamed file's content.
-        os.replace(incoming / 'c.bin', incoming / 'a.bin')
-        wait_for(proc, 'c.bin content shared as a.bin',
-                 lambda: shared(ec).get('a.bin') == c_hash and 'c.bin' not in shared(ec))
-
+        os.replace(incoming / 'c.bin', incoming / 'd.bin')
         # Deleted and written again within one watcher window: shared with the new content.
-        os.remove(incoming / 'a.bin')
-        (incoming / 'a.bin').write_bytes(os.urandom(120_000))
-        wait_for(proc, 'a.bin re-hashed after delete and rewrite',
-                 lambda: shared(ec).get('a.bin') not in (None, c_hash))
+        os.remove(incoming / 'e.bin')
+        (incoming / 'e.bin').write_bytes(os.urandom(120_000))
+        wait_for(proc, 'a.bin re-hashed', lambda: shared(ec).get('a.bin') not in (None, original))
+        wait_for(proc, 'c.bin content shared as d.bin',
+                 lambda: shared(ec).get('d.bin') == c_hash and 'c.bin' not in shared(ec))
+        wait_for(proc, 'e.bin re-hashed after delete and rewrite',
+                 lambda: shared(ec).get('e.bin') not in (None, before['e.bin']))
 
 
 def run_into_tree(binary, root):

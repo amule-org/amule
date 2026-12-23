@@ -1025,8 +1025,8 @@ void CSharedDirWatcher::FlushPendingEvents()
 
 		// The file is on disk: created, modified, or replaced. Not NotifyPathAdded(): a file that
 		// replaced a shared one keeps that path in the index, so it would keep the old hash.
-		// NotifyPathModified() re-hashes on a size or mtime change -- cheap when nothing changed --
-		// and adds a path not shared yet.
+		// NotifyPathModified() has a file hashed again, once it stays unchanged, on a size or mtime
+		// change -- cheap when nothing changed -- and adds a path not shared yet.
 		if (!IsInExcludedFolder(path)) {
 			m_parent->NotifyPathModified(path);
 		}
