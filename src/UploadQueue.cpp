@@ -293,7 +293,7 @@ void CUploadQueue::SortGetBestClient(CClientRef *bestClient)
 unsigned CUploadQueue::UploadSlotsInScope(const CUpDownClient *client) const
 {
 	// A friend slot is the user's own grant, so no scope cap applies.
-	if (client->GetFriendSlot()) {
+	if (client->HasProvenFriendSlot()) {
 		return 0;
 	}
 	return UploadQueueAddressPolicy::UploadSlotsInScope(client->GetUserAddress(),
@@ -860,7 +860,7 @@ bool CUploadQueue::CheckForTimeOver(CUpDownClient *client)
 		return false;
 	}
 	// First, check if it is a VIP slot (friend or Release-Prio).
-	if (client->GetFriendSlot()) {
+	if (client->HasProvenFriendSlot()) {
 		return false; // never drop the friend
 	}
 	// Release-Prio and nobody on queue for it?
@@ -870,7 +870,7 @@ bool CUploadQueue::CheckForTimeOver(CUpDownClient *client)
 		for (CClientRefList::iterator it = m_uploadinglist.begin(); it != m_uploadinglist.end();
 			++it) {
 			CUpDownClient *cur_client = it->GetClient();
-			if (cur_client->GetFriendSlot() ||
+			if (cur_client->HasProvenFriendSlot() ||
 				cur_client->GetUploadFile()->GetUpPriority() == PR_POWERSHARE) {
 				vips++;
 			}

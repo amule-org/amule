@@ -35,6 +35,7 @@
 #include "Preferences.h"       // Needed for thePrefs
 #include "ClientCredits.h"     // Needed for CClientCredits
 #include "ClientMetaTrailer.h" // Needed for ClientMetaTrailer
+#include "FriendList.h"        // Needed for CFriendList
 #include "amule.h"             // Needed for theApp
 #include "CFile.h"             // Needed for CFile
 #include "Logger.h"            // Needed for Add(Debug)LogLine
@@ -189,6 +190,18 @@ void CClientCreditsList::LoadMetaTrailer(CFile &file)
 	}
 }
 
+namespace
+{
+//! Whether clients.met keeps this client: it has traffic, or it is a friend whose key we know, which
+//! is what proves who the friend is.
+bool IsSaved(const CClientCredits &credits)
+{
+	return credits.GetUploadedTotal() || credits.GetDownloadedTotal() ||
+	       (credits.GetDataStruct()->nKeySize != 0 &&
+		       theApp->friendlist->LookupFriend(credits.GetKey(), 0, 0) != nullptr);
+}
+} // namespace
+
 void CClientCreditsList::SaveList()
 {
 	AddDebugLogLineN(logCredits, "Saved Credit list");
@@ -213,7 +226,7 @@ void CClientCreditsList::SaveList()
 			for (; it != m_mapClients.end(); ++it) {
 				CClientCredits *cur_credit = it->second;
 
-				if (cur_credit->GetUploadedTotal() || cur_credit->GetDownloadedTotal()) {
+				if (IsSaved(*cur_credit)) {
 					const CreditStruct *const cstruct = cur_credit->GetDataStruct();
 					file.WriteHash(cstruct->key);
 					file.WriteUInt32(static_cast<uint32>(cstruct->uploaded));
@@ -253,9 +266,8 @@ void CClientCreditsList::SaveMetaTrailer(CFile &file)
 	std::vector<ClientMetaTrailer::Entry> entries;
 	for (const auto &entry : m_mapClients) {
 		const CClientCredits *cur = entry.second;
-		// Mirrors the record loop's own filter: a client with no traffic is not written
-		// above, so metadata for it would have no record to attach to on the next load.
-		if (cur->HasMeta() && (cur->GetUploadedTotal() || cur->GetDownloadedTotal())) {
+		// Without a record, metadata would have nothing to attach to on the next load.
+		if (cur->HasMeta() && IsSaved(*cur)) {
 			entries.push_back({ cur->GetKey(), cur->GetMeta() });
 		}
 	}

@@ -1646,6 +1646,12 @@ bool CUpDownClient::Disconnected(const wxString &strReason, bool bFromSocket)
 		}
 	}
 
+	// One signature for each connection. Else a client that failed once, or that identified at
+	// another address since, could not prove its identity again.
+	if (!IsIdentified()) {
+		m_signatureGuard = SecIdent::SignatureAddressGuard();
+	}
+
 	// we had still an AICH request pending, handle it
 	if (IsAICHReqPending()) {
 		m_fAICHRequested = FALSE;
@@ -5458,6 +5464,42 @@ bool CUpDownClient::IsIdentified() const
 	return GetCurrentIdentState() == IS_IDENTIFIED;
 }
 
+SecIdent::HashProof CUpDownClient::GetHashProof() const
+{
+	if (credits == nullptr) {
+		return SecIdent::HashProof::Missing; // No hello yet, so not even a hash.
+	}
+	const bool keyKnown = theApp->CryptoAvailable() && GetCurrentIdentState() != IS_NOTAVAILABLE;
+	const bool signatureDue =
+		credits->m_dwCryptRndChallengeFor != 0 &&
+		SecIdent::SignatureVersion(m_bySupportSecIdent, HasPeerIPv4()) != SecIdent::Unavailable &&
+		!m_signatureGuard.IsRepeat(GetUserAddress());
+	return SecIdent::ProofOfHash(keyKnown, IsIdentified(), signatureDue);
+}
+
+bool CUpDownClient::MaySeeShares() const
+{
+	if (thePrefs::CanSeeShares() != vsfaFriends) {
+		return thePrefs::CanSeeShares() == vsfaEverybody;
+	}
+	if (!IsFriend()) {
+		return false;
+	}
+	if (GetHashProof() != SecIdent::HashProof::Given) {
+		AddDebugLogLineN(logClient,
+			CFormat("'%s' (%s) has the user hash of a friend, but did not prove its identity") %
+				GetUserName() % GetFullIP());
+		return false;
+	}
+	return true;
+}
+
+bool CUpDownClient::MaySeeSharesOnceProven() const
+{
+	return thePrefs::CanSeeShares() == vsfaFriends && IsFriend() &&
+	       GetHashProof() == SecIdent::HashProof::Pending;
+}
+
 bool CUpDownClient::IsBadGuy() const
 {
 	return GetCurrentIdentState() == IS_IDBADGUY;
@@ -5817,15 +5859,21 @@ void CUpDownClient::SendSharedDirectories()
 	foldersToSend.sort();
 	foldersToSend.unique();
 
-	// Build packet
-	CMemFile tempfile(80);
-	tempfile.WriteUInt32(foldersToSend.size() + 1); // + 1 for the incomplete files
-
-	PathList::iterator it = foldersToSend.begin();
-	for (; it != foldersToSend.end(); ++it) {
+	std::vector<wxString> names;
+	for (const CPath &folder : foldersToSend) {
 		// Note: the public shared name contains the 'raw' path, so we can recognize it again.
 		//       the 'raw' path is determined using CPath::GetRaw()
-		tempfile.WriteString(theApp->sharedfiles->GetPublicSharedDirName(*it), GetUnicodeSupport());
+		const wxString name = theApp->sharedfiles->GetPublicSharedDirName(folder);
+		if (!name.IsEmpty()) {
+			names.push_back(name);
+		}
+	}
+
+	// Build packet
+	CMemFile tempfile(80);
+	tempfile.WriteUInt32(names.size() + 1); // + 1 for the incomplete files
+	for (const wxString &name : names) {
+		tempfile.WriteString(name, GetUnicodeSupport());
 	}
 
 	// ... and the Magic thing from the eDonkey Hybrids...
@@ -5836,6 +5884,32 @@ void CUpDownClient::SendSharedDirectories()
 	theStats::AddUpOverheadOther(replypacket->GetPacketSize());
 	AddDebugLogLineN(logLocalClient, "Local Client: OP_ASKSHAREDDIRSANS to " + GetFullIP());
 	SendPacket(replypacket, true, true);
+}
+
+void CUpDownClient::WriteSharedFiles(CMemFile &packet, const std::vector<CKnownFile *> &files)
+{
+	const auto countPosition = static_cast<sint64>(packet.GetPosition());
+	uint32 count = 0;
+	packet.WriteUInt32(count);
+	for (const CKnownFile *file : files) {
+		if (file->IsLargeFile() && !SupportsLargeFiles()) {
+			continue;
+		}
+		const uint64 end = packet.GetPosition();
+		file->CreateOfferedFilePacket(&packet, nullptr, this);
+		// The peer closes the connection on a larger packet, so a part of the list is better.
+		if (packet.GetPosition() > MAX_PACKET_SIZE) {
+			packet.SetLength(end);
+			AddDebugLogLineN(logClient,
+				CFormat("The list of %u shared files ends after %u, to fit in one packet") %
+					files.size() % count);
+			break;
+		}
+		++count;
+	}
+	packet.Seek(countPosition);
+	packet.WriteUInt32(count);
+	packet.Seek(0, wxFromEnd);
 }
 
 void CUpDownClient::SendSharedFilesOfDirectory(const wxString &strReqDir)
@@ -5864,16 +5938,9 @@ void CUpDownClient::SendSharedFilesOfDirectory(const wxString &strReqDir)
 		}
 	}
 
-	if (!SupportsLargeFiles()) {
-		list.remove_if([](const CKnownFile *file) { return file->IsLargeFile(); });
-	}
-
 	CMemFile tempfile(80);
 	tempfile.WriteString(strReqDir, GetUnicodeSupport());
-	tempfile.WriteUInt32(list.size());
-	for (CKnownFile *file : list) {
-		file->CreateOfferedFilePacket(&tempfile, nullptr, this);
-	}
+	WriteSharedFiles(tempfile, { list.begin(), list.end() });
 
 	CPacket *replypacket = new CPacket(tempfile, OP_EDONKEYPROT, OP_ASKSHAREDFILESDIRANS);
 	theStats::AddUpOverheadOther(replypacket->GetPacketSize());

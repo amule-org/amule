@@ -46,6 +46,8 @@ class CPacket;
 #define ES_CONNECTED 0x01
 
 const uint32 PACKET_HEADER_SIZE = 6;
+// A larger packet ends the connection, in eMule too.
+const uint32 MAX_PACKET_SIZE = 2000000;
 
 class CEMSocket : public CEncryptedStreamSocket, public ThrottledFileSocket
 {

@@ -3032,9 +3032,8 @@ const CPath *CSharedFileList::GetDirForPublicSharedDirName(const wxString &strSh
 
 wxString CSharedFileList::GetPublicSharedDirName(const CPath &dir)
 {
-	// safety check: is the directory supposed to be shared after all?
+	// The list of shared folders keeps one that is missing, as on an unplugged disk.
 	if (!IsShared(dir)) {
-		wxFAIL;
 		return "";
 	}
 	// Check if the public name for the directory is cached in our map. Keyed rather than
@@ -3079,9 +3078,8 @@ wxString CSharedFileList::GetPublicSharedDirName(const CPath &dir)
 		wxASSERT(strPublicName.GetChar(0) == cPathSeparator);
 		strPublicName = strPublicName.Right(strPublicName.Length() - 1);
 	} else {
-		// must be a rootdirectory on Windows
-		wxASSERT(strDirectoryTmp.Length() == 2);
-		strPublicName = strDirectoryTmp;
+		// A root directory: "C:" on Windows, and nothing is left of "/".
+		strPublicName = strDirectoryTmp.IsEmpty() ? wxString(cPathSeparator) : strDirectoryTmp;
 	}
 	// Now that we have the name, make it unique by appending an index if necessary. Under
 	// list_mut for the same reason as the lookup above, and covering both maps together so
@@ -3110,7 +3108,6 @@ wxString CSharedFileList::GetPublicSharedDirName(const CPath &dir)
 			// be the same. Here for safety, so we do not run out of memory.
 			else if (iPos > 200) // Only 200 identical names are indexed.
 			{
-				wxASSERT(false);
 				return "";
 			}
 		}
