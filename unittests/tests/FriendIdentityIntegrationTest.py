@@ -424,9 +424,11 @@ def queued(proc, ec, ec_port, port, friend_hash, key):
         picture = struct.pack('<2sIII', b'BM', 62 + len(pixels), 0, 62) + header + bytes(4) + b'\xff' * 4 + pixels
         client.send(EMULE, OP_CHATCAPTCHAREQ, b'\0' + picture)
 
+    def browse(kind, id_):
+        ec.call(C['EC_OP_FRIEND'], [tag(C['EC_TAG_FRIEND_SHARED'], children=[integer(C[kind], id_)])])
+
     def browse_friend():
-        entry_id, _ = find_entry(ec_port, friend_hash)
-        ec.call(C['EC_OP_FRIEND'], [tag(C['EC_TAG_FRIEND_SHARED'], children=[integer(C['EC_TAG_FRIEND'], entry_id)])])
+        browse('EC_TAG_FRIEND', find_entry(ec_port, friend_hash)[0])
 
     def write_early(words):
         """Write to a client that did not answer the hello yet."""
@@ -451,7 +453,13 @@ def queued(proc, ec, ec_port, port, friend_hash, key):
         # Another client takes the only client entry of the friend. A call to it that fails changes nothing.
         with Client(OTHER, port, friend_hash) as other:
             fails_to_sign(other)
+            other_port = other.sock.getsockname()[1]
+        [other_id] = [client_id for client_id, fields in merge_clients(ec, {}).items()
+                      if number(fields, 'EC_TAG_CLIENT_USER_PORT') == other_port]
+        browse('EC_TAG_CLIENT', int.from_bytes(other_id, 'big'))
         browse_friend()
+        with CalledClient(listener, friend_hash) as friend:
+            assert friend.wait((ED2K, OP_ASKSHAREDDIRS)) is not None, 'the daemon browses another client'
         assert write('is it you?')
         with CalledClient(listener, friend_hash) as friend:
             friend.sign(key, friend.daemon_key())

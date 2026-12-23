@@ -240,7 +240,7 @@ CFriendList::BrowseResult CFriendList::RequestSharedFileList(CFriend *cur_friend
 {
 	if (cur_friend) {
 		CUpDownClient *client = cur_friend->GetLinkedClient().GetClient();
-		if (!client) {
+		if (!client || client->FailedAsFriend()) {
 			// Asked before deciding there is nothing to reach: this finds a client
 			// already held for the hash even when the record carries no address, and
 			// answers empty only when there is genuinely neither.
