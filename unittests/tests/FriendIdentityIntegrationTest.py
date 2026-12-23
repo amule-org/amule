@@ -34,8 +34,8 @@ from BrowseIntegrationTest import (ANSWER_S, ED2K, EMULE, FRIENDS, KEY_AND_SIGNA
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
 from ECClient import C, EC, integer, string, tag
-from Ed2kPeer import Peer, refused
-from Ed2kWire import OP_ACCEPTUPLOADREQ, OP_HELLOANSWER, hello
+from Ed2kPeer import SlotHolder, refused
+from Ed2kWire import OP_HELLOANSWER, hello
 from NatTRig import merge_clients, number
 from SharedFiles import shared, wait_shared
 
@@ -193,9 +193,7 @@ def address(proc, ec, ec_port, port, friend_hash, key):
         assert may_browse(friend), 'the friend is banned for the hash that another client uses'
 
     # With both slots taken the friend waits in the queue, where it keeps its place when it disconnects.
-    holders = [Peer(f'127.0.1.{index}', '127.0.0.1', port, f'holder-{index}', file_hash) for index in (1, 2)]
-    for holder in holders:
-        assert holder.wait_for(OP_ACCEPTUPLOADREQ, 10), 'a slot holder got no slot'
+    holders = [SlotHolder(f'127.0.1.{index}', '127.0.0.1', port, f'holder-{index}', file_hash) for index in (1, 2)]
     clients = {}
     _, tags = ec.call_list(C['EC_OP_GET_UPDATE'], [integer(C['EC_TAG_DETAIL_LEVEL'], C['EC_DETAIL_INC_UPDATE'])])
     [friend_id] = [value for name, _, children in tags if name == C['EC_TAG_FRIEND'] for _, value, _ in children]
@@ -569,9 +567,7 @@ def queued(proc, ec, ec_port, port, friend_hash, key):
 
 def unlink(proc, ec, ec_port, port, friend_hash, key, root):
     file_hash = wait_shared(proc, ec, ['shared.bin'], 30)['shared.bin']
-    holders = [Peer(f'127.0.1.{index}', '127.0.0.1', port, f'holder-{index}', file_hash) for index in (1, 2)]
-    for holder in holders:
-        assert holder.wait_for(OP_ACCEPTUPLOADREQ, 10), 'a slot holder got no slot'
+    holders = [SlotHolder(f'127.0.1.{index}', '127.0.0.1', port, f'holder-{index}', file_hash) for index in (1, 2)]
     entry_id, _ = find_entry(ec_port, friend_hash)
     assert ec.call(C['EC_OP_FRIEND'], [tag(C['EC_TAG_FRIEND_FRIENDSLOT'], b'\1', 2, children=[
         integer(C['EC_TAG_FRIEND'], entry_id)])])[0] == C['EC_OP_NOOP']

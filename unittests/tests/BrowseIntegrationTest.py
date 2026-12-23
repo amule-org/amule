@@ -24,8 +24,8 @@ import time
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
 from ECClient import C, integer, string, tag
-from Ed2kPeer import Peer
-from Ed2kWire import OP_ACCEPTUPLOADREQ, OP_HELLOANSWER, OP_SETREQFILEID, OP_STARTUPLOADREQ, hello, packet
+from Ed2kPeer import SlotHolder
+from Ed2kWire import OP_HELLOANSWER, OP_SETREQFILEID, OP_STARTUPLOADREQ, hello, packet
 from NatTRig import merge_clients, number
 from SharedFiles import shared, wait_shared
 
@@ -211,9 +211,7 @@ def friends(proc, ec, port, friend_hash, key, new_hash, new_key):
         integer(C['EC_TAG_DETAIL_LEVEL'], C['EC_DETAIL_INC_UPDATE'])])
     [friend_id] = [value for name, _, children in tags if name == C['EC_TAG_FRIEND'] for _, value, fields in children
                    if (C['EC_TAG_FRIEND_HASH'], friend_hash) in [(name, value) for name, value, _ in fields]]
-    holders = [Peer(f'127.0.1.{index}', '127.0.0.1', port, f'holder-{index}', file_hash) for index in (1, 2)]
-    for holder in holders:
-        assert holder.wait_for(OP_ACCEPTUPLOADREQ, 10), 'a slot holder got no slot'
+    holders = [SlotHolder(f'127.0.1.{index}', '127.0.0.1', port, f'holder-{index}', file_hash) for index in (1, 2)]
     with Client('127.0.0.6', port) as stranger:
         stranger.ask_for_slot(file_hash)
         # The same address for both: a wrong signature must not keep the friend from signing.

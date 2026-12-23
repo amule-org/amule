@@ -19,7 +19,7 @@ import tempfile
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
 from ECClient import C
-from Ed2kPeer import Peer
+from Ed2kPeer import SlotHolder
 from Ed2kWire import (OP_ACCEPTUPLOADREQ, OP_CANCELTRANSFER, OP_HELLOANSWER, OP_STARTUPLOADREQ,
                       hello, packet, send)
 from SharedFiles import shared, wait_shared
@@ -75,9 +75,7 @@ def run(binary, address):
             try:
                 file_hash = wait_shared(proc, ec, ['shared.bin'], 30)['shared.bin']
                 for name in ('reask-holder-1', 'reask-holder-2'):
-                    holder = Peer(address, address, peer_port, name, file_hash)
-                    holders.append(holder)
-                    assert holder.wait_for(OP_ACCEPTUPLOADREQ, 10), f'{name} got no slot'
+                    holders.append(SlotHolder(address, address, peer_port, name, file_hash))
 
                 for attempt in (1, 2):
                     sock, rank = ask(address, peer_port, file_hash)

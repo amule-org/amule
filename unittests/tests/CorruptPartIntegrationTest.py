@@ -21,7 +21,7 @@ import threading
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
 from ECClient import C, add_link, integer, tag
-from Ed2kPeer import Peer, refused
+from Ed2kPeer import SlotHolder, refused
 from Ed2kServer import FakeServer
 from Ed2kWire import (BLOCK, OP_ACCEPTUPLOADREQ, OP_HELLOANSWER, OP_SETREQFILEID, OP_STARTUPLOADREQ, hello,
                       packet, send, wait_packet)
@@ -138,9 +138,8 @@ def run(binary):
                 good_port, down_port = ports[0][1], ports[1][1]
                 hashset = hashset_of(address, good_port, file_hash)
                 for index in (2, 3):
-                    holders.append(Peer(f'127.0.0.{index}', address, good_port, f'holder-{index}',
-                                        file_hash))
-                    assert holders[-1].wait_for(OP_ACCEPTUPLOADREQ, 10), 'a slot holder got no slot'
+                    holders.append(SlotHolder(f'127.0.0.{index}', address, good_port, f'holder-{index}',
+                                              file_hash))
                 log_in(down_ec, server, address)
                 # A root from the link is trusted.
                 assert add_link(down_ec, f'ed2k://|file|{NAME}|{SIZE}|{file_hash.hex()}|h={aich_root}|/'

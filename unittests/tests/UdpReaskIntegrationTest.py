@@ -35,7 +35,7 @@ from DaemonConfig import daemon_env, write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
 from ECClient import C, add_link, integer, string, tag as ec_tag
 from Ed2kObfuscation import decode, encode
-from Ed2kPeer import Peer, refused
+from Ed2kPeer import SlotHolder, refused
 from Ed2kServer import OP_IDCHANGE, FakeServer, packet as server_packet
 from Ed2kWire import (OP_ACCEPTUPLOADREQ, OP_HELLOANSWER, OP_SETREQFILEID, OP_STARTUPLOADREQ, hello, packet,
                       send)
@@ -179,8 +179,7 @@ def answer(binary, root, ipv6):
             hashes = wait_shared(proc, ec, [NAME, 'other.bin'], 60)
             wanted, other = hashes[NAME], hashes['other.bin']
             for index in (2, 3):
-                holders.append(Peer(f'127.0.0.{index}', '127.0.0.1', peer_port, f'holder-{index}', wanted))
-                assert holders[-1].wait_for(OP_ACCEPTUPLOADREQ, 10), 'a slot holder got no slot'
+                holders.append(SlotHolder(f'127.0.0.{index}', '127.0.0.1', peer_port, f'holder-{index}', wanted))
             waiting = []
 
             def waiter(address=None, **options):
@@ -427,8 +426,8 @@ def ask(binary, root, ipv6):
             if ipv6:
                 shared = wait_shared(proc, ec, ['shared.bin'], 60)['shared.bin']
                 for index in (2, 3):
-                    holders.append(Peer(f'127.0.0.{index}', '127.0.0.1', peer_port, f'holder-{index}', shared))
-                    assert holders[-1].wait_for(OP_ACCEPTUPLOADREQ, 10), 'a slot holder got no slot'
+                    holders.append(SlotHolder(f'127.0.0.{index}', '127.0.0.1', peer_port, f'holder-{index}',
+                                              shared))
                 # The stranger takes the daemon's connection and says nothing, so nothing proves its address.
                 # The client in the queue has the same ports, so only the address tells them apart.
                 holders.append(socket.create_server(('::1', 0), family=socket.AF_INET6))
