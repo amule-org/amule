@@ -30,6 +30,8 @@
 #include <common/Format.h> // Needed for CFormat
 #include <common/MenuIDs.h>
 
+#include <algorithm> // Needed for std::min
+
 #include "amule.h"            // Needed for theApp
 #include "amuleDlg.h"         // Needed for CamuleDlg
 #include "CommentDialog.h"    // Needed for CCommentDialog
@@ -501,7 +503,11 @@ void CDownloadListCtrl::OnItemRightClicked(wxDataViewEvent &event)
 
 	wxMenu *cats = new wxMenu(_("Category"));
 	if (theApp->glob_prefs->GetCatCount() > 1) {
-		for (uint32 i = 0; i < theApp->glob_prefs->GetCatCount(); i++) {
+		// One menu ID per category, and the IDs past MP_ASSIGNCAT's range belong to the view
+		// filters (MP_CAT_SET0), so the categories past it are not listed.
+		const uint32 listed =
+			std::min<uint32>(theApp->glob_prefs->GetCatCount(), MP_CAT_SET0 - MP_ASSIGNCAT);
+		for (uint32 i = 0; i < listed; i++) {
 			if (i == 0) {
 				cats->Append(MP_ASSIGNCAT, _("unassign"));
 			} else {
