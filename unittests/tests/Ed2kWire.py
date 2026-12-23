@@ -42,11 +42,11 @@ def wait_packet(sock, opcode, seconds):
 
 
 def hello(name, address, port, *, user_hash=None, version=None, options=None, mod=None, udp_port=None,
-          lowid=None, server=None, kad=None, buddy=None):
+          lowid=None, server=None, kad=None, buddy=None, ipv6=None):
     """OP_HELLO payload; optional version is the packed CT_EMULE_VERSION value, options the
     CT_EMULE_MISCOPTIONS1 one. lowid replaces the address as the client ID; server is the (address,
     port) of the peer's server; kad is the peer's (Kad version, Kad port); buddy is the (address, UDP
-    port) of its Kad buddy."""
+    port) of its Kad buddy; ipv6 is the address it advertises."""
     tags = [b'\x02\x01\x00\x01' + struct.pack('<H', len(name)) + name]
     if version is not None:
         tags.append(b'\x03\x01\x00\xfb' + struct.pack('<I', version))
@@ -63,6 +63,8 @@ def hello(name, address, port, *, user_hash=None, version=None, options=None, mo
         # 0xFC (CT_EMULE_BUDDYIP) and 0xFD (CT_EMULE_BUDDYUDP).
         tags.append(b'\x03\x01\x00\xfc' + socket.inet_aton(buddy[0]))
         tags.append(b'\x03\x01\x00\xfd' + struct.pack('<I', buddy[1]))
+    if ipv6 is not None:
+        tags.append(b'\x01\x01\x00\xae' + socket.inet_pton(socket.AF_INET6, ipv6))  # CT_MOD_IP_V6
     if mod is not None:
         tags.append(b'\x02\x01\x00\x55' + struct.pack('<H', len(mod)) + mod)
     identity = hashlib.md5(name).digest() if user_hash is None else user_hash

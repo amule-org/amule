@@ -244,7 +244,6 @@ void CUpDownClient::Init()
 	m_nRemoteQueueRank = 0;
 	m_nOldRemoteQueueRank = 0;
 	m_dwLastSourceRequest = 0;
-	m_dwLastSourceAnswer = 0;
 	m_dwLastAskedForSources = 0;
 
 	m_SecureIdentState = IS_UNAVAILABLE;
@@ -4700,6 +4699,16 @@ void CUpDownClient::UpdateModIPv6(const CNetworkAddress &address)
 	m_modIPv6FromRecord = false;
 }
 #endif
+
+CNetworkAddress CUpDownClient::GetAdvertisedIPv6() const
+{
+#ifdef ENABLE_IPV6
+	if (m_hasModIPv6 && !m_modIPv6FromRecord) {
+		return CNetworkAddress::FromIPv6Bytes(m_modIPv6);
+	}
+#endif
+	return CNetworkAddress::Absent();
+}
 
 CNetworkAddress CUpDownClient::GetConductAddress() const
 {

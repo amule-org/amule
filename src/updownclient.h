@@ -599,10 +599,8 @@ public:
 	void ProcessMuleCommentPacket(const uint8_t *pachPacket, uint32 nSize);
 	bool Compare(const CUpDownClient *tocomp, bool bIgnoreUserhash = false) const;
 	void SetLastSrcReqTime() { m_dwLastSourceRequest = ::GetTickCount64(); }
-	void SetLastSrcAnswerTime() { m_dwLastSourceAnswer = ::GetTickCount64(); }
 	void SetLastAskedForSources() { m_dwLastAskedForSources = ::GetTickCount64(); }
 	uint64 GetLastSrcReqTime() const { return m_dwLastSourceRequest; }
-	uint64 GetLastSrcAnswerTime() const { return m_dwLastSourceAnswer; }
 	uint64 GetLastAskedForSources() const { return m_dwLastAskedForSources; }
 	bool GetFriendSlot() const { return m_bFriendSlot; }
 	//! Whether the friend slot applies: the peer must also be the friend whose hash it uses.
@@ -1160,6 +1158,9 @@ public:
 	//! Only meaningful while HasModIPv6() is true.
 	const uint8_t *GetModIPv6() const { return m_modIPv6; }
 	bool HasModIPv6() const { return m_hasModIPv6; }
+	//! The same IPv6, only if the peer itself advertised it; Absent for one from a source record,
+	//! which another peer named.
+	CNetworkAddress GetAdvertisedIPv6() const;
 #ifdef ENABLE_IPV6
 	//! Replaces a peer's advertised IPv6 after OP_CHANGE_CLIENT_IP validation.
 	void UpdateModIPv6(const CNetworkAddress &address);
@@ -1427,7 +1428,6 @@ private:
 	uint8 m_byExtendedRequestsVer;
 	uint8 m_clientSoft;
 	uint64 m_dwLastSourceRequest;
-	uint64 m_dwLastSourceAnswer;
 	uint64 m_dwLastAskedForSources;
 	uint32 m_browseSearchId;
 	//! See IsBrowseEcInitiated.

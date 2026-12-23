@@ -8,11 +8,14 @@ The argument after the daemon picks the side it plays:
   rank, and with the part status for UDP version 4. It also answers for a file it does not share, tells
   a stranger when its queue is full, obfuscates the answer to a client that wants that, and bans a client
   that asks too often. The daemon is firewalled, and gets the same questions through its Kad buddy.
+  With ipv6, it also knows a client by the IPv6 the client advertised.
 - ask: the daemon downloads, from sources that put it in their queue and close the connection. Each
   answers its UDP reask differently: with a new rank, plain or obfuscated, with "queue full", with "file
   not found", or not at all. The daemon may connect again only to a source that does not answer, or that
   says its queue is full although the daemon is in it. One source is firewalled, so its reask goes to its
-  Kad buddy.
+  Kad buddy. One source knows no other source, so it never answers when it is asked for some. The daemon
+  must not connect to it at each reask only to ask again. With ipv6, a Kad record also names a client in
+  the daemon's upload queue, with the IPv6 of a stranger, who must not get that client's place.
 
 With ipv6 as the third argument some clients and sources are on ::1, which the daemon takes for a public
 address (AMULE_TEST_LOOPBACK_IPV6).
@@ -45,12 +48,12 @@ from NatTRig import merge_clients, number
 from SharedFiles import wait_shared
 
 OP_HELLO, OP_REQUESTFILENAME, OP_REQFILENAMEANSWER, OP_FILESTATUS = 0x01, 0x58, 0x59, 0x50
-OP_EMULEPROT, OP_QUEUERANKING = 0xC5, 0x60
+OP_EMULEPROT, OP_QUEUERANKING, OP_REQUESTSOURCES = 0xC5, 0x60, 0x81
 OP_REASKFILEPING, OP_REASKACK, OP_FILENOTFOUND, OP_QUEUEFULL = 0x90, 0x91, 0x92, 0x93
 VERSION = 50 << 10  # CT_EMULE_VERSION 0.50
 # CT_EMULE_MISCOPTIONS1: Unicode, the UDP version, extended requests 2.
 OPTIONS = 1 << 28 | 2 << 8
-UDP_VERSION_SHIFT = 24
+UDP_VERSION_SHIFT, SOURCE_EXCHANGE = 24, 3 << 12
 # CT_EMULE_MISCOPTIONS2: supports and requests the crypt layer.
 CRYPT = 1 << 7 | 1 << 8
 NAME, SIZE = 'reasked.bin', 1 << 20
@@ -109,11 +112,13 @@ class Asker:
 
 
 class Waiter(Asker):
-    """A client in the daemon's upload queue, with a UDP socket for its reasks."""
+    """A client in the daemon's upload queue, with a UDP socket for its reasks. advertises is an (IPv6
+    or None, UDP port) and tcp_port a port that it tells the daemon in its hello."""
 
-    def __init__(self, address, daemon, peer_port, udp_port, file_hash, udp_version=4, crypt=0):
+    def __init__(self, address, daemon, peer_port, udp_port, file_hash, udp_version=4, crypt=0,
+                 advertises=None, tcp_port=None):
         super().__init__(address, daemon, udp_port, crypt)
-        port = self.udp.getsockname()[1]
+        ipv6, port = advertises or (None, self.udp.getsockname()[1])
         with socket.socket(self.udp.family) as sock:
             sock.bind((address, 0))
             sock.settimeout(10)
@@ -121,9 +126,9 @@ class Waiter(Asker):
             # Its client ID is its IPv4, or a LowID.
             identity = dict(lowid=port) if ':' in address else {}
             send(sock, OP_HELLO, hello(os.urandom(4).hex().encode(), '0.0.0.0' if identity else address,
-                                       sock.getsockname()[1], user_hash=self.hash, version=VERSION,
+                                       tcp_port or sock.getsockname()[1], user_hash=self.hash, version=VERSION,
                                        options=OPTIONS | udp_version << UDP_VERSION_SHIFT,
-                                       kad=(crypt, port), **identity))
+                                       kad=(crypt, port), ipv6=ipv6, **identity))
             while (answer := packet(sock))[1] != OP_HELLOANSWER:
                 pass
             self.daemon_hash = answer[2][:16]
@@ -205,9 +210,22 @@ def answer(binary, root, ipv6):
                 moved.connect(('127.0.0.1', udp_port))
                 check(old, ('plain', OP_REASKACK, struct.pack('<H', 2)), wanted, moved)
             if ipv6:
-                plain6, private6 = waiter('::1'), waiter('::1', crypt=CRYPT)
-                check(plain6, rank(4), wanted)
-                check(private6, rank(5, 'obfuscated'), wanted)
+                with udp_socket('::1') as sock, udp_socket('::1') as elsewhere:
+                    for each in (sock, elsewhere):
+                        each.connect(('::1', udp_port))
+                    # It queued over IPv4 and asks from the IPv6 it advertised.
+                    moved = waiter(advertises=sock.getsockname()[:2])
+                    check(moved, rank(4), wanted, sock)
+                    # That address is not proven, so it counts only with the right port, and for one client.
+                    check(moved, None, wanted, elsewhere)
+                    waiter(advertises=sock.getsockname()[:2])
+                    check(moved, None, wanted, sock)
+                    # A client that said hello from the address comes before both, also from a new port.
+                    plain6 = waiter('::1')
+                    check(plain6, rank(6), wanted, sock)
+                check(plain6, rank(6), wanted)
+                private6 = waiter('::1', crypt=CRYPT)
+                check(private6, rank(7, 'obfuscated'), wanted)
             # Each reask so far came early. The daemon bans at a score of 10, 3 for each.
             hasty = waiter()
             for number_ in (1, 2, 3):
@@ -241,12 +259,14 @@ class Source(threading.Thread):
     """A source of the file that puts the daemon in its queue, closes the connection, and answers its
     UDP reask with reply: an opcode and a body, or None. Without a rank it says nothing over TCP, as a
     source with a full queue. With a buddy, a (address, UDP port), it is firewalled: it has a LowID, and
-    connects only when the buddy calls it."""
+    connects only when the buddy calls it. With exchange it can be asked for sources, and never answers."""
 
-    def __init__(self, name, address, file_hash, reply, rank=5, crypt=0, buddy=None):
+    def __init__(self, name, address, file_hash, reply, rank=5, crypt=0, buddy=None, exchange=False):
         super().__init__(daemon=True)
         self.name, self.address, self.file_hash = name, address, file_hash
         self.reply, self.rank, self.crypt, self.buddy = reply, rank, crypt, buddy
+        self.options = OPTIONS | 4 << UDP_VERSION_SHIFT | (SOURCE_EXCHANGE if exchange else 0)
+        self.asked_for_sources = 0
         self.hash = hashlib.md5(name.encode()).digest()
         self.udp = udp_socket(address)
         self.listener = socket.socket(self.udp.family)
@@ -280,7 +300,7 @@ class Source(threading.Thread):
     def hello(self):
         identity = {'lowid': self.port} if self.buddy or ':' in self.address else {}
         return hello(self.name.encode(), '0.0.0.0' if identity else self.address, self.port,
-                     user_hash=self.hash, version=VERSION, options=OPTIONS | 4 << UDP_VERSION_SHIFT,
+                     user_hash=self.hash, version=VERSION, options=self.options,
                      kad=(self.crypt, self.udp.getsockname()[1]), buddy=self.buddy, **identity)
 
     def call(self, daemon):
@@ -309,6 +329,8 @@ class Source(threading.Thread):
                      self.file_hash + struct.pack('<H', len(NAME)) + NAME.encode())
             elif opcode == OP_SETREQFILEID:
                 send(sock, OP_FILESTATUS, self.file_hash + bytes(2))
+            elif opcode == OP_REQUESTSOURCES:
+                self.asked_for_sources += 1
             elif opcode == OP_STARTUPLOADREQ:
                 if self.rank is not None:
                     sock.sendall(struct.pack('<BIBH', OP_EMULEPROT, 13, OP_QUEUERANKING, self.rank)
@@ -336,6 +358,7 @@ class SourceNode(FakeNode):
         super().__init__(address, with_buddy_hash=False)
         self.firewalled = Source('firewalled', address, file_hash, ACK, buddy=(address, self.port))
         self.sources = [self.firewalled]
+        self.named = None  # (user hash, TCP port) of a record for ::1, sent before the others
         if ipv6:
             self.sources += [Source('ranked6', '::1', file_hash, ACK),
                              Source('private6', '::1', file_hash, ACK, crypt=CRYPT),
@@ -343,11 +366,17 @@ class SourceNode(FakeNode):
 
     def handle(self, opcode, body, peer):
         if opcode == KADEMLIA2_SEARCH_SOURCE_REQ:
-            for source in self.sources:
+            def on_ipv6(port):
                 # A source on IPv6 is one no buddy serves (type 7), with its address in hexadecimal.
-                tags = record(self.sock.getsockname()[0], self.port, with_size=False) if source.buddy else [
-                    tag(TAG_SOURCETYPE, 0x09, 7), tag(TAG_SOURCEPORT, 0x08, source.port),
-                    tag(b'ip6', 0x02, socket.inet_pton(socket.AF_INET6, source.address).hex().encode())]
+                return [tag(TAG_SOURCETYPE, 0x09, 7), tag(TAG_SOURCEPORT, 0x08, port),
+                        tag(b'ip6', 0x02, socket.inet_pton(socket.AF_INET6, '::1').hex().encode())]
+
+            if self.named:
+                user_hash, port = self.named
+                self.send_records(peer, body[:16], [on_ipv6(port)], swap_words(user_hash))
+            for source in self.sources:
+                tags = (record(self.sock.getsockname()[0], self.port, with_size=False) if source.buddy
+                        else on_ipv6(source.port))
                 self.send_records(peer, body[:16], [tags], swap_words(source.hash))
         elif opcode == KADEMLIA_CALLBACK_REQ:
             threading.Thread(target=self.firewalled.call, daemon=True,
@@ -367,9 +396,10 @@ class SourceNode(FakeNode):
 def ask(binary, root, ipv6):
     address = private_address()
     file_hash = os.urandom(16)
+    (root / 'Incoming' / 'shared.bin').write_bytes(os.urandom(SIZE))
     ports = ec_port, peer_port, udp_port = free_ports(3, udp_indices=(2,), peer_index=1)
     write_amule_conf(root, ec_port, **{'Address': address, **ipv6_conf(ipv6)}, Port=peer_port,
-                     UDPPort=udp_port, ConnectToED2K=1, ConnectToKad=1, FilterLanIPs=0)
+                     UDPPort=udp_port, ConnectToED2K=1, ConnectToKad=1, FilterLanIPs=0, MaxUpload=5)
     sources = {name: Source(name, address, file_hash, *behaviour) for name, behaviour in {
         'ranked': (ACK,),
         'private': (ACK, 5, CRYPT),
@@ -378,6 +408,7 @@ def ask(binary, root, ipv6):
         'confused': ((OP_QUEUEFULL,),),
         'gone': ((OP_FILENOTFOUND,),),
         'silent': (None,),
+        'lone': (ACK, 5, 0, None, True),
     }.items()}
     listed = ','.join(f'{address}:{source.port}' for source in sources.values())
     node = SourceNode(address, file_hash, ipv6)
@@ -385,6 +416,7 @@ def ask(binary, root, ipv6):
     write_contacts(root, [(address, node.port, SOURCE_PORT, NODE_VERSION), UNREACHABLE])
     # The daemon asks for sources only while it is connected.
     server = FakeServer(address, client_id=ipv4_int(address))
+    holders, stranger = [], udp_socket('::1') if ipv6 else None
     node.start()
     try:
         with running_daemon(binary, root, ports,
@@ -392,6 +424,18 @@ def ask(binary, root, ipv6):
                                            AMULE_TEST_LOOPBACK_IPV6=int(ipv6))) as (proc, ec):
             log_in(ec, server, address)
             start_kad(ec, proc)
+            if ipv6:
+                shared = wait_shared(proc, ec, ['shared.bin'], 60)['shared.bin']
+                for index in (2, 3):
+                    holders.append(Peer(f'127.0.0.{index}', '127.0.0.1', peer_port, f'holder-{index}', shared))
+                    assert holders[-1].wait_for(OP_ACCEPTUPLOADREQ, 10), 'a slot holder got no slot'
+                # The stranger takes the daemon's connection and says nothing, so nothing proves its address.
+                # The client in the queue has the same ports, so only the address tells them apart.
+                holders.append(socket.create_server(('::1', 0), family=socket.AF_INET6))
+                port = holders[-1].getsockname()[1]
+                waiting = Waiter('127.0.1.1', '127.0.0.1', peer_port, udp_port, shared, tcp_port=port,
+                                 advertises=(None, stranger.getsockname()[1]))
+                node.named = waiting.hash, port
             link = f'ed2k://|file|{NAME}|{SIZE}|{file_hash.hex()}|sources,{listed}|/'
             assert add_link(ec, link) == C['EC_OP_NOOP']
 
@@ -414,10 +458,20 @@ def ask(binary, root, ipv6):
 
             wait_for(proc, lambda: f'every source connected; not: {without("connected")}',
                      lambda: healthy(lambda: not without('connected')), 60)
+            if ipv6:
+                assert select.select([holders[-1]], [], [], 10)[0], 'the daemon did not take the record'
+                stranger.connect(('::1', udp_port))
+                got = waiting.reask(shared, stranger)
+                assert got is None, f'the daemon took a stranger for a client in its queue: {got}'
+                got = waiting.reask(shared)
+                assert got == ('plain', OP_REASKACK, struct.pack('<HH', 0, 1)), got
             # Each closed right after its rank, the last packet it sent.
             first = {name: source.rank or QUEUE_IS_FULL for name, source in sources.items()}
             wait_for(proc, lambda: f'the first ranks {first}; ranks: {ranks()}',
                      lambda: healthy(lambda: first.items() <= ranks().items()), 10)
+            # Asked again at each reask, it would get none over UDP. This shows only on a machine that has
+            # been up for longer than the 160 minutes between two such requests.
+            assert sources['lone'].asked_for_sources == 1, sources['lone'].asked_for_sources
             wait_for(proc, lambda: f'every source asked over UDP; not: {without("reasks")}',
                      lambda: healthy(lambda: not without('reasks')), REASK_S)
             for name, source in sources.items():
@@ -436,8 +490,8 @@ def ask(binary, root, ipv6):
     finally:
         server.close()
         node.stop()
-        for source in sources.values():
-            source.close()
+        for each in (*sources.values(), *holders, *([stranger] if stranger else [])):
+            each.close()
 
 
 CASES = {'answer': answer, 'ask': ask}

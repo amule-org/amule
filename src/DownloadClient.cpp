@@ -272,7 +272,9 @@ bool CUpDownClient::HasPartWeNeed() const
 bool CUpDownClient::IsSourceRequestAllowed()
 {
 	uint64 dwTickCount = ::GetTickCount64() + CONNECTION_LATENCY;
-	uint64 nTimePassedClient = dwTickCount - GetLastSrcAnswerTime();
+	// Since we asked, not since it answered: a client that knows no other source never answers, and
+	// each reask would then ask it again, over TCP.
+	uint64 nTimePassedClient = dwTickCount - GetLastAskedForSources();
 	uint64 nTimePassedFile = dwTickCount - m_reqfile->GetLastAnsweredTime();
 	bool bNeverAskedBefore = (GetLastAskedForSources() == 0);
 

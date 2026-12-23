@@ -549,8 +549,10 @@ CUpDownClient *CUploadQueue::GetWaitingClientByIP_UDP(
 	const CNetworkAddress &address, uint16 nUDPPort, bool bIgnorePortOnUniqueIP, bool *pbMultipleIPs)
 {
 	CUpDownClient *pMatchingIPClient = NULL;
+	CUpDownClient *advertised = nullptr;
 
 	int cMatches = 0;
+	int advertisedMatches = 0;
 
 	// Hoisted: the requester is one value for the whole walk, and the list runs to
 	// thePrefs::GetQueueSize() entries. The out-parameter is answered on the way out,
@@ -581,9 +583,19 @@ CUpDownClient *CUploadQueue::GetWaitingClientByIP_UDP(
 		} else if (sameAddress && bIgnorePortOnUniqueIP) {
 			pMatchingIPClient = cur_client;
 			cMatches++;
+		} else if (PeerAddressing::MatchesUdpSource(
+				   { cur_client->GetAdvertisedIPv6(), cur_client->GetUDPPort() }, source)) {
+			// It queued over IPv4 and only told us this IPv6, which nothing proves. So its port
+			// must match too, and a client known by the address comes first.
+			advertised = cur_client;
+			++advertisedMatches;
 		}
 	}
 
+	if (cMatches == 0) {
+		pMatchingIPClient = advertised;
+		cMatches = advertisedMatches;
+	}
 	if (pbMultipleIPs) {
 		*pbMultipleIPs = cMatches > 1;
 	}
