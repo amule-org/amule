@@ -72,7 +72,7 @@ collect_licenses() {
     rm -rf "${dest}"
     mkdir -p "${dest}"
 
-    local pkgs=() dll name pkg
+    local pkgs=() missing=() dll name pkg
     for dll in "${PORTABLE_DIR}"/bin/*.dll; do
         name=$(basename "${dll}")
         if pkg=$(pacman -Qqo "${MINGW_PREFIX}/bin/${name}" 2>/dev/null); then
@@ -83,9 +83,9 @@ collect_licenses() {
                 # installs their COPYING under share/licenses/<name>.
                 libupnp*.dll|libixml*.dll) pkgs+=(libupnp) ;;
                 libgd.dll) pkgs+=(libgd) ;;
-                # Built by .github/actions/msys2-wx; the licence is in packaging/licenses.
+                # Built by packaging/windows/build-wx.sh, which installs the same.
                 wxbase*.dll|wxmsw*.dll) pkgs+=(wxwidgets) ;;
-                *) echo "warning: no package owns ${name}" >&2 ;;
+                *) missing+=("${name}") ;;
             esac
         fi
     done
@@ -93,11 +93,11 @@ collect_licenses() {
         pkgs+=("${MINGW_PACKAGE_PREFIX}-${pkg}")
     done
 
-    local file short missing=()
+    local file short
     for pkg in $(printf '%s\n' "${pkgs[@]}" | sort -u); do
         short=${pkg#"${MINGW_PACKAGE_PREFIX}-"}
         local files=()
-        if [[ "${pkg}" == libupnp || "${pkg}" == libgd ]]; then
+        if [[ "${pkg}" == libupnp || "${pkg}" == libgd || "${pkg}" == wxwidgets ]]; then
             files=("${MINGW_PREFIX}/share/licenses/${pkg}"/*)
         elif pacman -Q "${pkg}" >/dev/null 2>&1; then
             mapfile -t files < <(pacman -Qql "${pkg}" | grep "/share/licenses/.*[^/]$" || true)
@@ -106,7 +106,6 @@ collect_licenses() {
             # Some MSYS2 packages ship no license files, or ship them in a
             # sibling package; use the copy in packaging/licenses.
             local fallback="${REPO_ROOT}/packaging/licenses/${short}"
-            [[ "${short}" == wxwidgets* ]] && fallback="${REPO_ROOT}/packaging/licenses/wxwidgets"
             if [[ -d "${fallback}" ]]; then
                 files=("${fallback}"/*)
             else
@@ -121,7 +120,8 @@ collect_licenses() {
     done
     echo "==> Collected licenses for $(ls "${dest}" | wc -l) packages"
     if [[ ${#missing[@]} -gt 0 ]]; then
-        echo "warning: no license files found for: ${missing[*]}" >&2
+        echo "fatal: no license files found for: ${missing[*]}" >&2
+        exit 1
     fi
 }
 

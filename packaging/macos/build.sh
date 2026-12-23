@@ -218,7 +218,7 @@ collect_licenses() {
     mkdir -p "${dest}/ngtcp2"
     cp -f "${NGTCP2_PREFIX}"/share/licenses/ngtcp2/* "${dest}/ngtcp2/"
 
-    local formulae=(boost cryptopp) lib keg
+    local formulae=(boost cryptopp) missing=() lib keg
     for lib in "${app}"/Contents/libs/*.dylib; do
         if [[ -n "${LIBGD_PREFIX:-}" && -e "${LIBGD_PREFIX}/lib/$(basename "${lib}")" ]]; then
             mkdir -p "${dest}/libgd"
@@ -227,14 +227,14 @@ collect_licenses() {
         fi
         keg=$(find "${BREW_PREFIX}/Cellar" -path "*/lib/$(basename "${lib}")" -print -quit)
         if [[ -z "${keg}" ]]; then
-            echo "warning: no keg holds $(basename "${lib}")" >&2
+            missing+=("$(basename "${lib}")")
             continue
         fi
         keg=${keg#"${BREW_PREFIX}/Cellar/"}
         formulae+=("${keg%%/*}")
     done
 
-    local formula root file missing=()
+    local formula root file
     for formula in $(printf '%s\n' "${formulae[@]}" | sort -u); do
         root=$(brew --prefix "${formula}")
         local files=()
@@ -256,7 +256,8 @@ collect_licenses() {
     done
     echo "==> Collected licenses for $(ls "${dest}" | wc -l | tr -d ' ') formulae in $(basename "${app}")"
     if [[ ${#missing[@]} -gt 0 ]]; then
-        echo "warning: no license files in the kegs of: ${missing[*]}" >&2
+        echo "fatal: no license files for: ${missing[*]}" >&2
+        exit 1
     fi
 }
 

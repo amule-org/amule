@@ -69,6 +69,15 @@ cmake --build "${WORK}/build"
 DESTDIR=$(cygpath -m "${WORK}/stage") cmake --install "${WORK}/build"
 
 STAGED="${WORK}/stage${MINGW_PREFIX}"
+# wx's own license files, and those of the libraries it builds in. Not Expat's: only wx's XML
+# library has it, which aMule does not use.
+LICENSES="${STAGED}/share/licenses/wxwidgets"
+mkdir -p "${LICENSES}"
+cp "${WORK}"/src/docs/{licence,licendoc,lgpl,gpl,preamble}.txt "${LICENSES}/"
+cp "${WORK}/src/3rdparty/pcre/LICENCE.md" "${LICENSES}/pcre2.txt"
+cp "${WORK}/src/3rdparty/nanosvg/LICENSE.txt" "${LICENSES}/nanosvg.txt"
+cp "${WORK}/src/src/stc/scintilla/License.txt" "${LICENSES}/scintilla.txt"
+cp "${WORK}/src/src/stc/lexilla/License.txt" "${LICENSES}/lexilla.txt"
 grep -q 'wxUSE_UNICODE_UTF8 0' "${STAGED}"/lib/wx/include/msw-unicode-*/wx/setup.h
 tar -czf "${OUT}" -C "${STAGED}" .
 echo "==> wxWidgets ${WX_VERSION} for ${MSYSTEM}: ${OUT}"
