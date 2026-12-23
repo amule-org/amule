@@ -444,6 +444,7 @@ wxSizer *PreferencesaMuleTweaksTab(wxWindow *parent, bool call_fit = TRUE, bool 
 
 #define IDC_SKIN 10199
 #define IDC_FED2KLH 10200
+#define IDC_CLIPBOARD_LINKS 10553
 #define IDC_EXTCATINFO 10201
 #define IDC_APPEARANCE 10520
 // Connection tab, ENABLE_IPV6 only (#1177).

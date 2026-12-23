@@ -27,6 +27,7 @@
 #define AMULEDLG_H
 
 #include "WindowGeometry.h"
+#include "ClipboardLinkSuggestion.h"
 
 #include "config.h" // for ENABLE_VERSION_CHECK (gates the startup version-check members)
 
@@ -313,6 +314,7 @@ protected:
 	void OnMinimize(wxIconizeEvent &evt);
 	void OnShow(wxShowEvent &evt);
 	void OnBnClickedFast(wxCommandEvent &evt);
+	void OnActivate(wxActivateEvent &evt);
 	void OnGUITimer(wxTimerEvent &evt);
 	void LogGuiHeartbeat();
 	void OnMainGUISizeChange(wxSizeEvent &evt);
@@ -324,6 +326,8 @@ protected:
 	void OnExit(wxCommandEvent &evt);
 
 private:
+	ClipboardLinkSuggestion m_clipboardLinkSuggestion;
+	void OfferClipboardLinks();
 	//! Specifies if the prefs-dialog was shown before minimizing.
 	bool m_prefsVisible;
 	wxToolBar *m_wndToolbar;

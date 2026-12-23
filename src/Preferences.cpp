@@ -239,6 +239,7 @@ bool CPreferences::s_BrowserTab;
 CPath CPreferences::s_OSDirectory;
 wxString CPreferences::s_Skin;
 bool CPreferences::s_FastED2KLinksHandler;
+bool CPreferences::s_suggestClipboardLinks = false;
 bool CPreferences::s_ToolbarOrientation;
 bool CPreferences::s_liveListSort;
 bool CPreferences::s_AICHTrustEveryHash;
@@ -1431,6 +1432,11 @@ void CPreferences::BuildItemList(const wxString &appdir)
 	NewCfgItem(IDC_EXTCATINFO, (new Cfg_Bool("/eMule/ShowInfoOnCatTabs", s_showCatTabInfos, true)));
 	NewCfgItem(IDC_FED2KLH,
 		(new Cfg_Bool("/Razor_Preferences/FastED2KLinksHandler", s_FastED2KLinksHandler, true)));
+#ifndef AMULE_DAEMON
+	// This is a local GUI option, never exchanged over EC or loaded by amuled.
+	NewCfgItem(IDC_CLIPBOARD_LINKS,
+		(new Cfg_Bool("/GUI/SuggestClipboardLinks", s_suggestClipboardLinks, false)));
+#endif
 	NewCfgItem(IDC_PROGBAR, (new Cfg_Bool("/ExternalConnect/ShowProgressBar", s_ProgBar, true)));
 	NewCfgItem(IDC_PERCENT, (new Cfg_Bool("/ExternalConnect/ShowPercent", s_Percent, true)));
 	NewCfgItem(IDC_SKIN, (new Cfg_Skin("/SkinGUIOptions/Skin", s_Skin, "")));

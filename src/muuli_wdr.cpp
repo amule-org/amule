@@ -2424,6 +2424,10 @@ wxSizer *PreferencesGuiTweaksTab( wxWindow *parent, bool call_fit, bool set_size
     wxCheckBox *item4 = new wxCheckBox( parent, IDC_FED2KLH, _("Show \"Fast eD2k Links Handler\" in every window."), wxDefaultPosition, wxDefaultSize, 0 );
     item4->SetValue( TRUE );
     item0->Add( item4, wxSizerFlags().Expand().CenterVertical() );
+    auto *clipboardLinks = new wxCheckBox(parent, IDC_CLIPBOARD_LINKS,
+        _("Suggest copied eD2k or magnet links when aMule becomes active"));
+    clipboardLinks->SetToolTip(_("Reads the clipboard only when the links box is visible and empty. Click Add links to download."));
+    item0->Add(clipboardLinks, wxSizerFlags().Expand().CenterVertical());
     wxCheckBox *item5 = new wxCheckBox( parent, IDC_EXTCATINFO, _("Show extended info on categories tabs"), wxDefaultPosition, wxDefaultSize, 0 );
     item5->SetValue( TRUE );
     item0->Add( item5, wxSizerFlags().Expand().CenterVertical() );

@@ -72,6 +72,9 @@ public:
 	 */
 	void RefreshPlaceholder();
 
+	// Programmatically fill the field without changing its focus or leaving a stale hint.
+	void SetValueReplacingPlaceholder(const wxString &value);
+
 #ifdef __WXMAC__
 	/**
 	 * Hack to fix fonts getting reset when Clear() is called.
