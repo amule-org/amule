@@ -760,15 +760,8 @@ bool CUpDownClient::IsBanned() const
 
 std::array<CNetworkAddress, 3> CUpDownClient::BanAddresses() const
 {
-	CNetworkAddress advertised = CNetworkAddress::Absent();
-#ifdef ENABLE_IPV6
-	// Not one from a source record: that one another peer named.
-	if (m_hasModIPv6 && !m_modIPv6FromRecord) {
-		advertised = CNetworkAddress::FromIPv6Bytes(m_modIPv6);
-	}
-#endif
 	return PeerAddressing::BanAddresses(
-		GetConductAddress(), GetUserAddress(), IsIdentityFromFallback(), advertised);
+		GetConductAddress(), GetUserAddress(), IsIdentityFromFallback(), GetAdvertisedIPv6());
 }
 
 void CUpDownClient::CheckForAggressive()

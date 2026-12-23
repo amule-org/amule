@@ -1835,7 +1835,6 @@ bool CClientTCPSocket::ProcessExtPacket(const uint8_t *buffer, uint32 size, uint
 		CKnownFile *file = theApp->downloadqueue->GetFileByID(hash);
 		if (file) {
 			if (file->IsPartFile()) {
-				m_client->SetLastSrcAnswerTime();
 				static_cast<CPartFile *>(file)->SetLastAnsweredTime();
 				static_cast<CPartFile *>(file)->AddClientSources(&data,
 					SF_SOURCE_EXCHANGE,
@@ -1859,7 +1858,6 @@ bool CClientTCPSocket::ProcessExtPacket(const uint8_t *buffer, uint32 size, uint
 		CKnownFile *file = theApp->downloadqueue->GetFileByID(hash);
 		if (file) {
 			if (file->IsPartFile()) {
-				m_client->SetLastSrcAnswerTime();
 				static_cast<CPartFile *>(file)->SetLastAnsweredTime();
 				static_cast<CPartFile *>(file)->AddClientSources(
 					&data, SF_SOURCE_EXCHANGE, byVersion, true, m_client);

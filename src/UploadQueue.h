@@ -71,6 +71,8 @@ public:
 	// iteration
 	wxMutex &GetUploadingListLock() { return m_uploadingListMutex; }
 
+	//! The queued client a UDP datagram comes from: by the address it said hello from, else by the
+	//! IPv6 it advertised. Null when there is none, or more than one.
 	CUpDownClient *GetWaitingClientByIP_UDP(const CNetworkAddress &address,
 		uint16 nUDPPort,
 		bool bIgnorePortOnUniqueIP,
