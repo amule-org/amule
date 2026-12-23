@@ -3537,94 +3537,6 @@ void PrefsUnifiedDlg::CreateEventPanels(const int idx, const wxString &vars, wxW
 	RefreshPreferencesPage(parent);
 }
 
-namespace
-{
-
-// Hard-coded list of paths that look like obvious "did you really mean to share this?"
-// candidates. Matched by IsSensitiveSharePath as either the exact path or a strict
-// descendant (separator-boundary aware), so e.g. ~/Documents/Tax2024 is flagged because
-// ~/Documents is on the list. Empty list entries are skipped.
-//
-// This is not meant to be exhaustive -- its job is to catch the most common "accidental
-// right-click" cases (issue #592) by raising a confirmation dialog, not to be a privacy
-// boundary. Users can always say "Yes I really do want this" and proceed.
-wxArrayString BuildSensitivePathList()
-{
-	wxArrayString out;
-
-	auto pushIfNotEmpty = [&out](const wxString &s) {
-		if (!s.IsEmpty()) {
-			out.Add(s);
-		}
-	};
-
-	const wxString home = wxGetUserHome();
-	pushIfNotEmpty(home);
-	if (!home.IsEmpty()) {
-		const wxChar sep = wxFileName::GetPathSeparator();
-		pushIfNotEmpty(home + sep + "Documents");
-		pushIfNotEmpty(home + sep + "Desktop");
-		pushIfNotEmpty(home + sep + "Pictures");
-		pushIfNotEmpty(home + sep + "Library"); // macOS
-		pushIfNotEmpty(home + sep + "AppData"); // Windows
-		pushIfNotEmpty(home + sep + ".aMule");
-		pushIfNotEmpty(home + sep + ".config");
-		pushIfNotEmpty(home + sep + ".ssh");
-		pushIfNotEmpty(home + sep + ".gnupg");
-	}
-
-#ifdef __WINDOWS__
-	pushIfNotEmpty("C:\\Windows");
-	pushIfNotEmpty("C:\\Program Files");
-	pushIfNotEmpty("C:\\Program Files (x86)");
-	pushIfNotEmpty("C:\\ProgramData");
-	pushIfNotEmpty("C:\\Users"); // parent of every user's home
-#else
-	pushIfNotEmpty("/");
-	pushIfNotEmpty("/etc");
-	pushIfNotEmpty("/var");
-	pushIfNotEmpty("/tmp");
-	pushIfNotEmpty("/boot");
-	pushIfNotEmpty("/usr");
-	pushIfNotEmpty("/home");         // parent of every user's home on Linux
-	pushIfNotEmpty("/root");         // root user's home on Linux
-	pushIfNotEmpty("/Applications"); // macOS
-	pushIfNotEmpty("/System");       // macOS
-	pushIfNotEmpty("/Users");        // parent of every user's home on macOS
-#endif
-
-	return out;
-}
-
-bool IsSensitiveSharePath(const CPath &path)
-{
-	static const wxArrayString sensitive = BuildSensitivePathList();
-	const wxString raw = path.GetRaw();
-#ifdef __WINDOWS__
-	if (SensitiveShareSelection::IsWindowsDriveRoot(raw)) {
-		return true;
-	}
-#endif
-	const wxChar sep = wxFileName::GetPathSeparator();
-	for (size_t i = 0; i < sensitive.GetCount(); ++i) {
-		const wxString &root = sensitive[i];
-		if (raw == root) {
-			return true;
-		}
-		// Prefix match with a separator boundary so /home does not also flag /home2 or
-		// /homework. Filesystem roots are exact-match only, otherwise every
-		// share would trip the confirmation. The other roots also match their
-		// descendants (drive roots are handled separately above).
-		if (root.length() >= 4 && raw.length() > root.length() && raw.StartsWith(root) &&
-			(root.Last() == sep || raw[root.length()] == sep)) {
-			return true;
-		}
-	}
-	return false;
-}
-
-} // namespace
-
 PrefsUnifiedDlg::SharedDirsCommitResult PrefsUnifiedDlg::CommitSharedDirsWithProgress()
 {
 #ifdef CLIENT_GUI
@@ -3693,30 +3605,35 @@ PrefsUnifiedDlg::SharedDirsCommitResult PrefsUnifiedDlg::CommitSharedDirsWithPro
 		explicitShares.swap(filtered);
 	}
 
-	// Same confirmation for both modes, before persisting a selection or
-	// starting the recursive walk/reload. Keep the existing recursive checks.
-	std::vector<CPath> sensitiveRecursive;
-	for (const CPath &path : recursiveIntents) {
-		if (IsSensitiveSharePath(path)) {
-			sensitiveRecursive.push_back(path);
-		}
-	}
+	// Same confirmation for both modes, using their saved selections. Turning
+	// a direct share into a recursive one exposes more files and must warn;
+	// an already saved recursive root must not warn again on unrelated edits.
 #ifdef __WINDOWS__
 	constexpr wxPathFormat format = wxPATH_DOS;
 #else
 	constexpr wxPathFormat format = wxPATH_UNIX;
 #endif
-	const wxString homeKey = SensitiveShareSelection::DirectoryKey(wxGetHomeDir(), format);
-	std::set<wxString> saved;
-	for (const auto *paths : { &theApp->glob_prefs->shareddir_explicit_list,
-		     &theApp->glob_prefs->shareddir_recursive_list }) {
-		for (const CPath &path : *paths) {
-			saved.insert(SensitiveShareSelection::DirectoryKey(path.GetRaw(), format));
+	const wxString homeKey = SensitiveShareSelection::DirectoryKey(wxGetUserHome(), format);
+	std::set<wxString> savedRecursive;
+	for (const CPath &path : theApp->glob_prefs->shareddir_recursive_list) {
+		savedRecursive.insert(SensitiveShareSelection::DirectoryKey(path.GetRaw(), format));
+	}
+	std::set<wxString> savedExplicit = savedRecursive;
+	for (const CPath &path : theApp->glob_prefs->shareddir_explicit_list) {
+		savedExplicit.insert(SensitiveShareSelection::DirectoryKey(path.GetRaw(), format));
+	}
+
+	std::vector<CPath> sensitiveRecursive;
+	for (const CPath &path : recursiveIntents) {
+		if (SensitiveShareSelection::NeedsConfirmation(
+			    path.GetRaw(), homeKey, savedRecursive, format, true)) {
+			sensitiveRecursive.push_back(path);
 		}
 	}
 	std::vector<CPath> sensitiveExplicit;
 	for (const CPath &path : explicitShares) {
-		if (SensitiveShareSelection::NeedsConfirmation(path.GetRaw(), homeKey, saved, format)) {
+		if (SensitiveShareSelection::NeedsConfirmation(
+			    path.GetRaw(), homeKey, savedExplicit, format)) {
 			sensitiveExplicit.push_back(path);
 		}
 	}

@@ -45,7 +45,7 @@ TEST(SensitiveShareSelection, WarnsForUnixRootsAndCredentialFolders)
 	ASSERT_TRUE(NeedsConfirmation("/people/demo/.ssh/keys", home, {}, format));
 	ASSERT_TRUE(NeedsConfirmation("/people/demo/.gnupg", home, {}, format));
 	ASSERT_TRUE(NeedsConfirmation("/people/demo/Library/Keychains", home, {}, format));
-	ASSERT_FALSE(NeedsConfirmation("/people/demo/Library/Media", home, {}, format));
+	ASSERT_TRUE(NeedsConfirmation("/people/demo/Library/Media", home, {}, format));
 	ASSERT_FALSE(NeedsConfirmation("/home/another/Music", home, {}, format));
 	ASSERT_FALSE(NeedsConfirmation("/homework", home, {}, format));
 	ASSERT_FALSE(NeedsConfirmation("/etcetera", home, {}, format));
@@ -86,4 +86,64 @@ TEST(SensitiveShareSelection, WarnsOnlyForNewExplicitSelections)
 	const auto windows = wxPATH_DOS;
 	const std::set<wxString> savedWindows{ DirectoryKey(R"(C:\Users\Demo\.ssh)", windows) };
 	ASSERT_FALSE(NeedsConfirmation("c:/users/demo/.SSH/", {}, savedWindows, windows));
+}
+
+TEST(SensitiveShareSelection, BothModesUseTheSameSensitiveSubtrees)
+{
+	const auto format = wxPATH_UNIX;
+	const auto home = DirectoryKey("/people/demo", format);
+	for (const char *path : { "/people/demo/Documents",
+		     "/people/demo/Desktop",
+		     "/people/demo/Pictures/Travel",
+		     "/people/demo/.config",
+		     "/people/demo/.aMule",
+		     "/var/log",
+		     "/usr/local",
+		     "/other/.aws/keys",
+		     "/other/.kube",
+		     "/home/another/Documents",
+		     "/Users/other/Library" }) {
+		ASSERT_TRUE(NeedsConfirmation(path, home, {}, format));
+		ASSERT_TRUE(NeedsConfirmation(path, home, {}, format, true));
+	}
+	ASSERT_FALSE(NeedsConfirmation("/people/demo/Music", home, {}, format));
+	ASSERT_TRUE(NeedsConfirmation("/people/demo/Music", home, {}, format, true));
+	ASSERT_FALSE(NeedsConfirmation("/home/another/Music", home, {}, format));
+	ASSERT_TRUE(NeedsConfirmation("/home/another/Music", home, {}, format, true));
+	ASSERT_FALSE(NeedsConfirmation("/people/demo/Documents-old", home, {}, format));
+	ASSERT_FALSE(NeedsConfirmation("/variable", home, {}, format, true));
+
+	const auto windows = wxPATH_DOS;
+	const auto windowsHome = DirectoryKey(R"(D:\Profiles\Demo)", windows);
+	for (const char *path : { R"(D:\Profiles\Demo\Documents)",
+		     R"(D:\Profiles\Demo\Desktop)",
+		     R"(D:\Profiles\Demo\PICTURES)",
+		     R"(D:\Profiles\Demo\.config)",
+		     R"(D:\Profiles\Demo\.aMule)",
+		     R"(C:\Program Files)",
+		     R"(D:\Windows)",
+		     R"(C:\Users\Other\AppData\Roaming)" }) {
+		ASSERT_TRUE(NeedsConfirmation(path, windowsHome, {}, windows));
+		ASSERT_TRUE(NeedsConfirmation(path, windowsHome, {}, windows, true));
+	}
+	ASSERT_FALSE(NeedsConfirmation(R"(D:\Profiles\Demo\Music)", windowsHome, {}, windows));
+	ASSERT_TRUE(NeedsConfirmation(R"(D:\Profiles\Demo\Music)", windowsHome, {}, windows, true));
+	ASSERT_FALSE(NeedsConfirmation(R"(C:\Program Files-Movies)", windowsHome, {}, windows, true));
+}
+
+TEST(SensitiveShareSelection, RecursiveConfirmationOnlyForNewRecursiveRoots)
+{
+	const auto format = wxPATH_UNIX;
+	const auto home = DirectoryKey("/home/demo", format);
+	const std::set<wxString> savedRecursive{ DirectoryKey("/home/demo/Music/", format) };
+	const std::set<wxString> savedExplicit{ DirectoryKey("/home/demo/Documents/", format) };
+	ASSERT_FALSE(NeedsConfirmation("/home/demo/./Music", home, savedRecursive, format, true));
+	ASSERT_TRUE(NeedsConfirmation("/home/demo/Documents", home, savedRecursive, format, true));
+	ASSERT_FALSE(NeedsConfirmation("/home/demo/Documents", home, savedExplicit, format));
+	ASSERT_TRUE(NeedsConfirmation("/home/demo/Music", home, {}, format, true));
+
+	const auto windows = wxPATH_DOS;
+	const std::set<wxString> savedDrive{ DirectoryKey("D:", windows) };
+	ASSERT_FALSE(NeedsConfirmation("d:/", {}, savedDrive, windows, true));
+	ASSERT_TRUE(NeedsConfirmation("E:", {}, savedDrive, windows, true));
 }

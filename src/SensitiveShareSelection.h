@@ -26,6 +26,7 @@
 #define SENSITIVESHARESELECTION_H
 
 #include <set>
+#include <vector>
 #include <wx/filename.h>
 
 namespace SensitiveShareSelection
@@ -61,40 +62,109 @@ inline wxString DirectoryKey(const wxString &raw, wxPathFormat format)
 	return format == wxPATH_DOS ? key.Lower() : key;
 }
 
-inline bool NeedsConfirmation(
-	const wxString &raw, const wxString &homeKey, const std::set<wxString> &saved, wxPathFormat format)
+struct SensitiveRoot
+{
+	wxString key;
+	bool recursiveDescendantsOnly;
+};
+
+// A single advisory list for recursive and direct selections. Home directories
+// and their parents warn for recursive descendants; ordinary direct children
+// such as Music do not. Specific private subtrees warn in either mode.
+inline std::vector<SensitiveRoot> BuildSensitivePathList(
+	const wxString &key, const wxString &homeKey, wxPathFormat format)
+{
+	std::vector<SensitiveRoot> roots;
+	const bool windows = format == wxPATH_DOS;
+	const wxString sep = windows ? "\\" : "/";
+	auto add = [&](const wxString &path, bool recursiveDescendantsOnly = false) {
+		const wxString root = DirectoryKey(path, format);
+		if (!root.empty()) {
+			roots.push_back({ root, recursiveDescendantsOnly });
+		}
+	};
+	auto addProfile = [&](const wxString &profile) {
+		if (profile.empty()) {
+			return;
+		}
+		add(profile, true);
+		for (const char *folder :
+			{ "Documents", "Desktop", "Pictures", "Library", "AppData", ".aMule", ".config" }) {
+			add(profile + folder);
+		}
+	};
+	addProfile(homeKey);
+
+	// Recognize conventional home parents and the selected user's home below
+	// them, not only the current user's home.
+	auto addProfileParent = [&](const wxString &path) {
+		const wxString parent = DirectoryKey(path, format);
+		add(parent, true);
+		if (key.StartsWith(parent)) {
+			const wxString relative = key.Mid(parent.length());
+			const int boundary = relative.Find(sep);
+			if (boundary > 0) {
+				addProfile(parent + relative.Left(boundary) + sep);
+			}
+		}
+	};
+
+	if (windows) {
+		// DOS keys start with the actual drive, so system folders on a
+		// non-C: drive also retain the existing warning.
+		if (key.length() >= 3 && key[1] == ':') {
+			const wxString drive = key.Left(3);
+			for (const char *folder :
+				{ "Windows", "Program Files", "Program Files (x86)", "ProgramData" }) {
+				add(drive + folder);
+			}
+			addProfileParent(drive + "Users");
+		}
+	} else {
+		for (const char *folder :
+			{ "/etc", "/var", "/tmp", "/boot", "/usr", "/root", "/Applications", "/System" }) {
+			add(folder);
+		}
+		addProfileParent("/home");
+		addProfileParent("/Users");
+	}
+
+	// Conventional credential directory names anywhere in the selected path.
+	// Match a complete component rather than, for example, ".ssh-backup".
+	for (const char *folder : { ".ssh", ".gnupg", ".aws", ".kube" }) {
+		const wxString component = sep + folder + sep;
+		const int position = key.Find(component);
+		if (position != wxNOT_FOUND) {
+			add(key.Left(position + component.length()));
+		}
+	}
+	return roots;
+}
+
+inline bool NeedsConfirmation(const wxString &raw,
+	const wxString &homeKey,
+	const std::set<wxString> &saved,
+	wxPathFormat format,
+	bool recursive = false)
 {
 	const wxString key = DirectoryKey(raw, format);
-	// The core already excludes the current home itself from sharing.
-	if (key.empty() || key == homeKey || saved.count(key) != 0) {
+	// The core already excludes the current home itself from direct sharing.
+	if (key.empty() || (!recursive && key == homeKey) || saved.count(key) != 0) {
 		return false;
 	}
-	const auto dirs = wxFileName::DirName(key, format).GetDirs();
-	if (dirs.empty()) {
-		return true; // filesystem root
+	if (wxFileName::DirName(key, format).GetDirs().empty()) {
+		return true; // filesystem or drive root, not every descendant
 	}
 
-	// Non-recursive sharing does not expose nested folders: don't warn for
-	// the ordinary Music/Videos subfolders of a user profile.
-	const bool windows = format == wxPATH_DOS;
-	const wxString &first = dirs[0];
-	if (windows) {
-		if (first == "windows" || first == "programdata" ||
-			(first == "users" && (dirs.size() <= 2 || dirs[2] == "appdata")) ||
-			(!homeKey.empty() && key.StartsWith(homeKey + "appdata\\"))) {
+	for (const SensitiveRoot &root : BuildSensitivePathList(key, homeKey, format)) {
+		// DirectoryKey includes a trailing separator, so prefix matching
+		// cannot confuse a sibling with a descendant.
+		if (key == root.key ||
+			((recursive || !root.recursiveDescendantsOnly) && key.StartsWith(root.key))) {
 			return true;
 		}
-	} else if (first == "etc" || first == "boot" || first == "System" || first == "root" ||
-		   ((first == "home" || first == "Users") && dirs.size() <= 2)) {
-		return true;
 	}
-
-	for (const wxString &part : dirs) {
-		if (part == ".ssh" || part == ".gnupg" || part == ".aws" || part == ".kube") {
-			return true; // conventional credential directories, not similarly named files
-		}
-	}
-	return !windows && !homeKey.empty() && key.StartsWith(homeKey + "Library/Keychains/");
+	return false;
 }
 
 } // namespace SensitiveShareSelection
