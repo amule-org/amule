@@ -31,6 +31,7 @@
 #include "KadPointerPolicy.h" // Needed for SKadPointerState
 #include "KadPublishPolicy.h" // Needed for SKadPublishFacts
 #include "MD4Hash.h"
+#include "RehashDelay.h"            // Needed for CRehashDelay
 #include "SharedFilesReloadLatch.h" // Needed for CSharedFilesReloadLatch
 #include <atomic>                   // Needed for std::atomic (m_listGeneration, reloading)
 #include <functional>
@@ -269,8 +270,8 @@ public:
 	// without re-walking every shared dir. fullPath is the raw filesystem path of the affected
 	// entry. NotifyPathAdded queues hashing for an unknown file and no-ops if it is already
 	// shared. NotifyPathRemoved detaches the CKnownFile m_pathIndex maps the path to.
-	// NotifyPathModified treats a content change as remove-then-add when mtime/size have
-	// shifted, and adds a path that is not shared yet.
+	// NotifyPathModified stops sharing a file whose mtime/size have shifted and hashes it again
+	// once it stays unchanged (CRehashDelay), and adds a path that is not shared yet.
 	//
 	// All three are safe to call from the wxFileSystemWatcher event thread (wx's main thread on
 	// every supported backend) and take list_mut internally.
@@ -282,6 +283,10 @@ public:
 	void NotifyPathAdded(const wxString &fullPath, bool bulkScan = false);
 	void NotifyPathRemoved(const wxString &fullPath);
 	void NotifyPathModified(const wxString &fullPath);
+
+	//! For a file written to while it was hashed, `date` and `size` being the ones on the disk.
+	//! False when the watcher is off: nothing would tell when the file changes again.
+	bool HashAgainWhenQuiet(const wxString &fullPath, time_t date, sint64 size);
 
 	// Detach every shared file under `dirPath`, for a renamed or deleted dir whose subtree
 	// moves with no per-file events. The prefix match is separator-anchored, so ".../Season 1"
@@ -417,9 +422,11 @@ private:
 	bool AddNewFilesInDirectory(const CPath &directory, TaskList &hashTasks);
 	//! Hands `hashTasks` to the scheduler and counts the new files they stand for.
 	void StartHashing(TaskList &hashTasks);
-	//! Hashes `file` again when its size or date on the disk, `size` and `date`, differ from
-	//! the ones known. True when it did.
-	bool RehashIfChanged(CKnownFile *file, const wxString &path, time_t date, sint64 size);
+	//! Stops sharing `file` when its size or date on the disk, `size` and `date`, differ from the
+	//! ones known. True when they do; the caller has it hashed again.
+	bool DetachIfChanged(CKnownFile *file, const wxString &path, time_t date, sint64 size);
+	CRehashDelay m_rehashDelay;
+	void HashQuietFiles();
 	//! Stops sharing the files directly in `directory`, not those of its subfolders.
 	size_t RemoveFilesInDirectory(const CPath &directory);
 	//! Looks again at the files directly in each of `directories`, not those of their subfolders.

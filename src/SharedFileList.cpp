@@ -1525,9 +1525,10 @@ void CSharedFileList::NotifyPathModified(const wxString &fullPath)
 	// writes. Only a size/mtime delta warrants re-hashing. Look up the file in the path index
 	// and compare its known mtime/size against what is on disk.
 	CKnownFile *file = NULL;
+	const wxString key = NormalizePathKey(fullPath);
 	{
 		wxMutexLocker lock(list_mut);
-		auto it = m_pathIndex.find(NormalizePathKey(fullPath));
+		auto it = m_pathIndex.find(key);
 		if (it == m_pathIndex.end()) {
 			// Path appeared via MODIFY but was not already shared -- treat as add. list_mut is
 			// dropped at scope exit before NotifyPathAdded re-acquires it.
@@ -1537,7 +1538,9 @@ void CSharedFileList::NotifyPathModified(const wxString &fullPath)
 		}
 	}
 	if (file == NULL) {
-		NotifyPathAdded(fullPath);
+		if (!m_rehashDelay.IsWaiting(key)) {
+			NotifyPathAdded(fullPath);
+		}
 		return;
 	}
 
@@ -1554,21 +1557,40 @@ void CSharedFileList::NotifyPathModified(const wxString &fullPath)
 	}
 
 	// Same size, same mtime: content unchanged, and the event is dropped.
-	RehashIfChanged(file, fullPath, fdiskDate, fdiskSize);
+	if (DetachIfChanged(file, fullPath, fdiskDate, fdiskSize)) {
+		m_rehashDelay.OnChanged(key, fullPath, fdiskDate, fdiskSize, ::GetTickCount64());
+	}
 }
 
-bool CSharedFileList::RehashIfChanged(CKnownFile *file, const wxString &path, time_t date, sint64 size)
+bool CSharedFileList::HashAgainWhenQuiet(const wxString &fullPath, time_t date, sint64 size)
+{
+	if (!m_dirWatcher || !m_dirWatcher->IsEnabled()) {
+		return false;
+	}
+	m_rehashDelay.OnChanged(NormalizePathKey(fullPath), fullPath, date, size, ::GetTickCount64());
+	return true;
+}
+
+void CSharedFileList::HashQuietFiles()
+{
+	const auto stat = [](const wxString &path, time_t &date, sint64 &size) {
+		return CPath(path).GetFileStat(date, size);
+	};
+	for (const wxString &path : m_rehashDelay.TakeDue(::GetTickCount64(), stat)) {
+		NotifyPathModified(path);
+	}
+}
+
+bool CSharedFileList::DetachIfChanged(CKnownFile *file, const wxString &path, time_t date, sint64 size)
 {
 	if (date == file->GetLastChangeDatetime() && size == static_cast<sint64>(file->GetFileSize())) {
 		return false;
 	}
 
-	// Size or mtime moved. Content has changed and the existing
-	// hashes are stale. Detach + re-add forces a fresh CHashingTask.
-	AddDebugLogLineN(
-		logKnownFiles, CFormat("Content changed on '%s' (size/mtime delta), re-hashing") % path);
+	// Size or mtime moved: the content has changed and the existing hashes are stale.
+	AddDebugLogLineN(logKnownFiles,
+		CFormat("Content changed on '%s' (size/mtime delta), not shared until hashed again") % path);
 	RemoveFile(file);
-	NotifyPathAdded(path);
 	return true;
 }
 
@@ -1697,12 +1719,16 @@ size_t CSharedFileList::RemoveFilesInDirectory(const CPath &directory)
 	const wxString prefix =
 		NormalizePathKey(StripSeparators(directory.GetRaw(), wxString::trailing)) + sep;
 
+	const auto inFolder = [&](const wxString &key) {
+		return key.StartsWith(prefix) && key.find(sep, prefix.length()) == wxString::npos;
+	};
+	m_rehashDelay.ForgetIf(inFolder);
+
 	std::vector<CKnownFile *> victims;
 	{
 		wxMutexLocker lock(list_mut);
 		for (const auto &entry : m_pathIndex) {
-			if (entry.first.StartsWith(prefix) &&
-				entry.first.find(sep, prefix.length()) == wxString::npos) {
+			if (inFolder(entry.first)) {
 				victims.push_back(entry.second);
 			}
 		}
@@ -1755,6 +1781,8 @@ bool CSharedFileList::Reload(ReloadYieldCb yieldCb)
 	// abort hands them back below as a request for the next walk.
 	const bool servingFolderUpdates = !m_folderUpdates.empty();
 	m_folderUpdates.clear();
+	// It also hashes the changed files still waiting, if their folder is still shared.
+	m_rehashDelay.Clear();
 
 	// Info, not debug: now that EC callers get an immediate reply instead of blocking until
 	// the walk ends, the log is how they observe it starting. The end-of-walk summary is
@@ -2242,8 +2270,8 @@ void CSharedFileList::RescanFilesInDirectories(const std::vector<CPath> &directo
 					file = it->second;
 				}
 			}
-			if (file) {
-				RehashIfChanged(file, path, date, size);
+			if (file && DetachIfChanged(file, path, date, size)) {
+				NotifyPathAdded(path);
 			}
 		}
 	}
@@ -2395,6 +2423,10 @@ void CSharedFileList::Process()
 		// Changed category folders, applied on their own. A full reload above takes them with
 		// it.
 		ApplyFolderUpdates();
+	}
+
+	if (!reloading && !m_applyingFolderUpdates) {
+		HashQuietFiles();
 	}
 
 	// Flushed after the drain above, so that when a reload runs on this tick its count is

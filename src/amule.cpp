@@ -3132,9 +3132,21 @@ void CamuleApp::OnFinishedHashing(CHashingEvent &evt)
 		// deleted, or renamed to a different final path -- drop the result. Surfacing it
 		// would leave a shared-list entry under a filename that does not exist on disk.
 		const CPath hashedFullPath = result->GetFilePath().JoinPaths(result->GetFileName());
-		if (!hashedFullPath.FileExists()) {
+		time_t date;
+		sint64 size;
+		if (!hashedFullPath.GetFileStat(date, size)) {
 			AddDebugLogLineN(logKnownFiles,
 				CFormat("Hashed file vanished before share, dropping: %s") % hashedFullPath);
+			delete result;
+			return;
+		}
+		// Written to while it was read: the hash can match neither the old content nor the new.
+		if ((date != result->GetLastChangeDatetime() ||
+			    size != static_cast<sint64>(result->GetFileSize())) &&
+			sharedfiles->HashAgainWhenQuiet(hashedFullPath.GetRaw(), date, size)) {
+			AddDebugLogLineN(logKnownFiles,
+				CFormat("File changed while it was hashed, dropping the hash: %s") %
+					hashedFullPath);
 			delete result;
 			return;
 		}
