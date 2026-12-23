@@ -8924,6 +8924,11 @@ msgstr[0] "削除されたディレクトリ: %2$s 配下の %1$u ファイル�
 
 #: src/SharedFileList.cpp
 #, c-format
+msgid "File changed, not shared until it stays unchanged: %s"
+msgstr ""
+
+#: src/SharedFileList.cpp
+#, c-format
 msgid "Now sharing %u file found in a new shared directory"
 msgid_plural "Now sharing %u files found in new shared directories"
 msgstr[0] "新たな共有ディレクトリで検出した %u ファイルを現在共有中です"

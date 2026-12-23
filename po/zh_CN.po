@@ -8972,6 +8972,11 @@ msgstr[1] "已停止分享已删除目录下的 %u 个文件：%s"
 
 #: src/SharedFileList.cpp
 #, c-format
+msgid "File changed, not shared until it stays unchanged: %s"
+msgstr ""
+
+#: src/SharedFileList.cpp
+#, c-format
 msgid "Now sharing %u file found in a new shared directory"
 msgid_plural "Now sharing %u files found in new shared directories"
 msgstr[0] "正分享在新共享目录中发现的 %u 个文件"

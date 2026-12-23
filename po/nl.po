@@ -8974,6 +8974,11 @@ msgstr[1] "Gestopt met delen van %u bestanden in verwijderde map: %s"
 
 #: src/SharedFileList.cpp
 #, c-format
+msgid "File changed, not shared until it stays unchanged: %s"
+msgstr ""
+
+#: src/SharedFileList.cpp
+#, c-format
 msgid "Now sharing %u file found in a new shared directory"
 msgid_plural "Now sharing %u files found in new shared directories"
 msgstr[0] "%u bestand gevonden in een nieuwe gedeelde map wordt nu gedeeld"

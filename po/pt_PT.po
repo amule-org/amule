@@ -9082,6 +9082,11 @@ msgstr[0] "Não foram encontrados ficheiros partilhados no directório: %s"
 msgstr[1] "Não foram encontrados ficheiros partilhados no directório: %s"
 
 #: src/SharedFileList.cpp
+#, c-format
+msgid "File changed, not shared until it stays unchanged: %s"
+msgstr ""
+
+#: src/SharedFileList.cpp
 #, fuzzy, c-format
 msgid "Now sharing %u file found in a new shared directory"
 msgid_plural "Now sharing %u files found in new shared directories"

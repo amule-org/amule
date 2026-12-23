@@ -9159,6 +9159,11 @@ msgstr[2] "V mapi ni bilo moč najti datotek za deliti: %s"
 msgstr[3] "V mapi ni bilo moč najti datotek za deliti: %s"
 
 #: src/SharedFileList.cpp
+#, c-format
+msgid "File changed, not shared until it stays unchanged: %s"
+msgstr ""
+
+#: src/SharedFileList.cpp
 #, fuzzy, c-format
 msgid "Now sharing %u file found in a new shared directory"
 msgid_plural "Now sharing %u files found in new shared directories"
