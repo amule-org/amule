@@ -1164,6 +1164,12 @@ if (WIN32 AND MINGW AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.16)
 		message (STATUS \"Resolving Windows runtime dependencies...\")
 		file (GLOB _exes \"\${CMAKE_INSTALL_PREFIX}/bin/*.exe\")
 		${_media_probe_dependency}
+		# The filters below do not depend on path separators. Normalize paths
+		# when supported, without changing the policy for other install code.
+		cmake_policy (PUSH)
+		if (POLICY CMP0207)
+			cmake_policy (SET CMP0207 NEW)
+		endif()
 		file (GET_RUNTIME_DEPENDENCIES
 			EXECUTABLES \${_exes}
 			RESOLVED_DEPENDENCIES_VAR _resolved
@@ -1176,6 +1182,7 @@ if (WIN32 AND MINGW AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.16)
 				\".*[Ss]ystem32.*\"
 				\".*SysWOW64.*\"
 		)
+		cmake_policy (POP)
 		foreach (_dll \${_resolved})
 			file (INSTALL \${_dll} DESTINATION \"\${CMAKE_INSTALL_PREFIX}/bin\" FOLLOW_SYMLINK_CHAIN)
 		endforeach()
