@@ -1,20 +1,20 @@
 # SOME DESCRIPTIVE TITLE
 # Copyright (C) YEAR Free Software Foundation, Inc.
 # This file is distributed under the same license as the PACKAGE package.
-# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
-#
+# Hosted Weblate user 15935 <mansil_alfalb@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "POT-Creation-Date: 2026-11-26 09:43+0100\n"
-"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"PO-Revision-Date: 2026-12-24 01:22+0000\n"
+"Last-Translator: Hosted Weblate user 15935 <mansil_alfalb@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Portuguese (Portugal) <https://hosted.weblate.org/projects/amule/application-man-pages/pt_PT/>\n"
 "Language: pt_PT\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n > 1;\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 #. type: TH
 #: amule.1.in
@@ -64,17 +64,17 @@ msgstr ""
 #: ../../src/utils/cas/docs/cas.1.in ../../src/utils/wxCas/docs/wxcas.1.in
 #, no-wrap
 msgid "SYNOPSIS"
-msgstr ""
+msgstr "SINOPSE"
 
 #. type: Plain text
 #: amule.1.in amulegui.1.in
 msgid "[B<-c> I<E<lt>pathE<gt>>] [B<-geometry> I<E<lt>geomE<gt>>]"
-msgstr ""
+msgstr "[B<-c> I<E<lt>pathE<gt>>] [B<-geometry> I<E<lt>geomE<gt>>]"
 
 #. type: Plain text
 #: amule.1.in amuled.1.in amulegui.1.in
 msgid "[B<-t> I<E<lt>numE<gt>>] [I<eD2k-link>|I<collection-file>]"
-msgstr ""
+msgstr "[B<-t> I<E<lt>numE<gt>>] [I<eD2k-link>|I<collection-file>]"
 
 #. type: SH
 #: amule.1.in amulecmd.1.in amuled.1.in amulegui.1.in ed2k.1.in
@@ -83,14 +83,14 @@ msgstr ""
 #: ../../src/utils/cas/docs/cas.1.in ../../src/utils/wxCas/docs/wxcas.1.in
 #, no-wrap
 msgid "DESCRIPTION"
-msgstr ""
+msgstr "DESCRIÇÃO"
 
 #. type: TP
 #: amule.1.in amuled.1.in amulegui.1.in ed2k.1.in
 #: ../../src/utils/cas/docs/cas.1.in
 #, no-wrap
 msgid "B<[ -c> I<E<lt>pathE<gt>>, B<--config-dir>=I<E<lt>pathE<gt>> B<]>"
-msgstr ""
+msgstr "B<[ -c> I<E<lt>pathE<gt>>, B<--config-dir>=I<E<lt>pathE<gt>> B<]>"
 
 #. type: Plain text
 #: amule.1.in amuled.1.in amulegui.1.in ed2k.1.in
@@ -113,7 +113,7 @@ msgstr ""
 #: amule.1.in amulegui.1.in
 #, no-wrap
 msgid "B<[ -geometry >I<E<lt>geomE<gt>> B<]>"
-msgstr ""
+msgstr "B<[ -geometry >I<E<lt>geomE<gt>> B<]>"
 
 #. type: Plain text
 #: amule.1.in amulegui.1.in
@@ -123,12 +123,12 @@ msgstr ""
 #. type: Plain text
 #: amule.1.in amuled.1.in amulegui.1.in
 msgid "Prints log messages to stdout."
-msgstr ""
+msgstr "Imprime as mensagens de registo para 'stdout'."
 
 #. type: Plain text
 #: amule.1.in amuled.1.in amulegui.1.in
 msgid "Resets config to default values."
-msgstr ""
+msgstr "Reinicia a configuração para os valores predefinidos."
 
 #. type: Plain text
 #: amule.1.in
@@ -153,13 +153,13 @@ msgstr ""
 #. type: Plain text
 #: amule.1.in amuled.1.in amulegui.1.in
 msgid "Does not disable stdin."
-msgstr ""
+msgstr "Não desativa 'stdin'."
 
 #. type: TP
 #: amule.1.in amulegui.1.in
 #, no-wrap
 msgid "B<[ -t>, B<--category>=I<E<lt>numE<gt>> B<]>"
-msgstr ""
+msgstr "B<[ -t>, B<--category>=I<E<lt>numE<gt>> B<]>"
 
 #. type: Plain text
 #: amule.1.in amuled.1.in amulegui.1.in
@@ -169,7 +169,7 @@ msgstr ""
 #. type: Plain text
 #: amule.1.in amulecmd.1.in amuled.1.in amulegui.1.in ed2k.1.in
 msgid "Displays the current version number."
-msgstr ""
+msgstr "Exibe o número da versão atual."
 
 #. type: Plain text
 #: amule.1.in amulecmd.1.in amuled.1.in amulegui.1.in ed2k.1.in
@@ -223,13 +223,13 @@ msgstr ""
 #: amule.1.in amulecmd.1.in amulegui.1.in
 #, no-wrap
 msgid "NOTES"
-msgstr ""
+msgstr "NOTAS"
 
 #. type: SS
 #: amule.1.in amulecmd.1.in amulegui.1.in
 #, no-wrap
 msgid "Paths"
-msgstr ""
+msgstr "Caminhos"
 
 #. type: Plain text
 #: amule.1.in amulecmd.1.in amulegui.1.in
@@ -241,12 +241,12 @@ msgstr ""
 #: ../../src/utils/cas/docs/cas.1.in
 #, no-wrap
 msgid "FILES"
-msgstr ""
+msgstr "FICHEIROS"
 
 #. type: Plain text
 #: amule.1.in amuled.1.in
 msgid "~/.aMule/*"
-msgstr ""
+msgstr "~/.aMule/*"
 
 #. type: SH
 #: amule.1.in amulecmd.1.in amuled.1.in amulegui.1.in ed2k.1.in
@@ -255,7 +255,7 @@ msgstr ""
 #: ../../src/utils/cas/docs/cas.1.in ../../src/utils/wxCas/docs/wxcas.1.in
 #, no-wrap
 msgid "REPORTING BUGS"
-msgstr ""
+msgstr "COMUNICAR ERROS"
 
 #. type: Plain text
 #: amule.1.in amulecmd.1.in amuled.1.in amulegui.1.in ed2k.1.in
@@ -272,7 +272,7 @@ msgstr ""
 #: ../../src/utils/cas/docs/cas.1.in ../../src/utils/wxCas/docs/wxcas.1.in
 #, no-wrap
 msgid "COPYRIGHT"
-msgstr ""
+msgstr "DIREITOS DE AUTOR"
 
 #. type: Plain text
 #: amule.1.in amulecmd.1.in amuled.1.in amulegui.1.in ed2k.1.in
@@ -280,7 +280,7 @@ msgstr ""
 #: ../../src/utils/aLinkCreator/docs/alcc.1.in
 #: ../../src/utils/cas/docs/cas.1.in ../../src/utils/wxCas/docs/wxcas.1.in
 msgid "aMule and all of its related utilities are distributed under the GNU General Public License."
-msgstr ""
+msgstr "aMule e todos os seus utilitários relacionados são distribuídos sob a Licença Pública Geral GNU."
 
 #. type: SH
 #: amule.1.in amulecmd.1.in amuled.1.in amulegui.1.in ed2k.1.in
@@ -289,7 +289,7 @@ msgstr ""
 #: ../../src/utils/cas/docs/cas.1.in ../../src/utils/wxCas/docs/wxcas.1.in
 #, no-wrap
 msgid "SEE ALSO"
-msgstr ""
+msgstr "CONSULTE TAMBÉM"
 
 #. type: SH
 #: amule.1.in amulecmd.1.in amuled.1.in amulegui.1.in ed2k.1.in
@@ -298,7 +298,7 @@ msgstr ""
 #: ../../src/utils/cas/docs/cas.1.in ../../src/utils/wxCas/docs/wxcas.1.in
 #, no-wrap
 msgid "AUTHOR"
-msgstr ""
+msgstr "AUTOR"
 
 #. type: Plain text
 #: amule.1.in amulecmd.1.in amuled.1.in ed2k.1.in
@@ -306,19 +306,19 @@ msgstr ""
 #: ../../src/utils/aLinkCreator/docs/alcc.1.in
 #: ../../src/utils/cas/docs/cas.1.in ../../src/utils/wxCas/docs/wxcas.1.in
 msgid "This manpage was written by Vollstrecker E<lt>amule@vollstreckernet.deE<gt>"
-msgstr ""
+msgstr "Esta página principal foi escrita por Vollstrecker E<lt>amule@vollstreckernet.deE<gt>"
 
 #. type: TH
 #: amulecmd.1.in
 #, no-wrap
 msgid "AMULECMD"
-msgstr ""
+msgstr "AMULECMD"
 
 #. type: TH
 #: amulecmd.1.in
 #, no-wrap
 msgid "aMuleCmd v@PACKAGE_VERSION@"
-msgstr ""
+msgstr "aMuleCmd v@PACKAGE_VERSION@"
 
 #. type: TH
 #: amulecmd.1.in ed2k.1.in ../../src/utils/aLinkCreator/docs/alc.1.in
@@ -326,38 +326,38 @@ msgstr ""
 #: ../../src/utils/cas/docs/cas.1.in ../../src/utils/wxCas/docs/wxcas.1.in
 #, no-wrap
 msgid "aMule utilities"
-msgstr ""
+msgstr "Utilitários de aMule"
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "amulecmd - Console-based program to control aMule"
-msgstr ""
+msgstr "amulecmd - Programa baseado em consola para controlar o aMule"
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "[B<-h> I<E<lt>hostE<gt>>] [B<-p> I<E<lt>portE<gt>>]"
-msgstr ""
+msgstr "[B<-h> I<E<lt>hostE<gt>>] [B<-p> I<E<lt>portE<gt>>]"
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "[B<-f> I<E<lt>pathE<gt>>]"
-msgstr ""
+msgstr "[B<-f> I<E<lt>pathE<gt>>]"
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "[B<-l> I<E<lt>langE<gt>>] {B< >[B<-w>]B< >|B< >[B<-c> I<E<lt>commandE<gt>>]B< >}"
-msgstr ""
+msgstr "[B<-l> I<E<lt>langE<gt>>] {B< >[B<-w>]B< >|B< >[B<-c> I<E<lt>commandE<gt>>]B< >}"
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "B<amulecmd> is a console-based client to control aMule."
-msgstr ""
+msgstr "B<amulecmd> é um cliente baseado em consola para controlar o aMule."
 
 #. type: TP
 #: amulecmd.1.in
 #, no-wrap
 msgid "B<[ -h> I<E<lt>hostE<gt>>, B<--host>=I<E<lt>hostE<gt>> B<]>"
-msgstr ""
+msgstr "B<[ -h> I<E<lt>hostE<gt>>, B<--host>=I<E<lt>hostE<gt>> B<]>"
 
 #. type: Plain text
 #: amulecmd.1.in
@@ -410,18 +410,18 @@ msgstr ""
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Sets program locale (language).  See the B<NOTES> section for the description of the I<E<lt>langE<gt>> parameter."
-msgstr ""
+msgstr "Define o idioma do programa.  Consulte a B<NOTES> secção para a descrição do parâmetro I<E<lt>langE<gt>>."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Write command line options to config file and exit"
-msgstr ""
+msgstr "Escrever as opções da linha de comandos no ficheiro de configuração e sair"
 
 #. type: TP
 #: amulecmd.1.in
 #, no-wrap
 msgid "B<[ -c> I<E<lt>commandE<gt>>, B<--command>=I<E<lt>commandE<gt>> B<]>"
-msgstr ""
+msgstr "B<[ -c> I<E<lt>commandE<gt>>, B<--command>=I<E<lt>commandE<gt>> B<]>"
 
 #. type: Plain text
 #: amulecmd.1.in
@@ -442,12 +442,12 @@ msgstr ""
 #: amulecmd.1.in
 #, no-wrap
 msgid "COMMANDS"
-msgstr ""
+msgstr "COMANDOS"
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "All commands are case insensitive."
-msgstr ""
+msgstr "Todos os comandos são sensíveis a maiúsculas e minúsculas."
 
 #. type: Plain text
 #: amulecmd.1.in
@@ -467,12 +467,12 @@ msgstr ""
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Cancels the download specified by I<E<lt>hashE<gt>> or I<E<lt>numberE<gt>>. To get the value use B<show>."
-msgstr ""
+msgstr "Cancela a transferência especificada por I<E<lt>hashE<gt>> ou I<E<lt>numberE<gt>>. Para obter o valor, utilize B<show>."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "Connect to the network."
-msgstr ""
+msgstr "Ligue a uma rede."
 
 #. type: Plain text
 #: amulecmd.1.in
