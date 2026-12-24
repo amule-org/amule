@@ -1126,8 +1126,8 @@ firewalls to open. It belongs to the same contact step, whose 60 s answer window
 goes out, so the next step, a Kad rendezvous, waits that much longer.
 
 - offer: a server names its IPv6 (`0xAE`, `ST_IPV6`) and sets bit `0x04` of `0xA7`
-  (`ST_NATT_IPV6`) in its `0xA3` (`OP_SERVER_DESC_RES`), the only answer it gives to clients that
-  are not logged in to it. aMule keeps both until the next description, not in `server.met`, and
+  (`ST_NATT_IPV6`) in its `0xA3` (`OP_SERVER_DESC_RES`), the only answer that names it to clients
+  that are not logged in. aMule keeps both until the next description, not in `server.met`, and
   needs bit `0x02` too, as the request is obfuscated. A description follows a status answer, which
   after a restart can be hours away, so when a source needs one that has not come yet, aMule asks
   for it at once, at most every 10 minutes (`ServerUDPIPv6::NextDescriptionStep()`);
