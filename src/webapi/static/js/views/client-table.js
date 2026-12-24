@@ -375,10 +375,9 @@ export function ClientTable({ rows, cols = COLS, prefsKey, defaultHidden, defaul
 // `files` (the downloads list) only matter for the download side: the first
 // fills the "n / total" parts cell, the second resolves an A4AF row's other
 // file name.
-export function FileClients({ hash, prefsKey, defaultHidden, defaultSort, a4afEcids = [], partsTotal, files = [] }) {
+export function FileClients({ hash, prefsKey, defaultHidden, defaultSort, ident, setIdent, q, setQ,
+                              a4afEcids = [], partsTotal, files = [] }) {
   const clients = useClients();
-  const [ident, setIdent] = useState("all");
-  const [q, setQ] = useState("");
 
   const a4afSet = new Set(a4afEcids);
   const nameByHash = new Map((files || []).map((f) => [f.hash, f.name]));
