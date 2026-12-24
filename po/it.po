@@ -22,7 +22,7 @@ msgstr ""
 "Project-Id-Version: aMule 2.3.3\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-23 16:09+0000\n"
+"PO-Revision-Date: 2026-12-23 20:57+0000\n"
 "Last-Translator: Got3nks <got3nks@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Italian <https://hosted.weblate.org/projects/amule/amule-application/it/>\n"
 "Language: it\n"
@@ -97,9 +97,8 @@ msgid "Check for updates"
 msgstr "Controlla la presenza di aggiornamenti"
 
 #: src/AboutDialog.cpp src/LicensesDialog.cpp
-#, fuzzy
 msgid "Licenses"
-msgstr "License key:"
+msgstr "Licenze"
 
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
@@ -6157,13 +6156,12 @@ msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "Mostra il \"Gestore rapido dei collegamenti eD2k\" in ogni finestra."
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Suggest copied eD2k or magnet links when aMule becomes active"
-msgstr "Incolla qui un link eD2k o un magnet link"
+msgstr "Quando aMule diventa attivo, suggerisci i link eD2k o magnet copiati"
 
 #: src/muuli_wdr.cpp
 msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
-msgstr ""
+msgstr "Legge gli appunti solo quando la casella dei link è visibile e vuota. Clicca su \"Aggiungi collegamenti\" per scaricare."
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"
