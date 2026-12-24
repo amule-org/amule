@@ -2420,7 +2420,7 @@ msgstr ""
 msgid "unassign"
 msgstr ""
 
-#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
 msgid "Other..."
 msgstr ""
 
@@ -10009,6 +10009,10 @@ msgstr ""
 
 #: src/TransferWnd.cpp
 msgid "Remove category"
+msgstr ""
+
+#: src/TransferWnd.cpp
+msgid "Show another category..."
 msgstr ""
 
 #: src/UploadClient.cpp
