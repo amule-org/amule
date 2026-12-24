@@ -590,9 +590,9 @@ public:
 	//! amulegui hides this to defer until the daemon replies (amule-org/amule#1231); bound by
 	//! static type, like RemoveCat already is.
 	bool RequestRemoveCat(size_t) { return true; }
-	//! The most categories there can be, the default one included. The GUIs' assign menus list
-	//! the first ones and offer the rest through ChooseCategory().
-	static constexpr uint32 MaxCategories = 10000;
+	//! The most categories there can be, the default one included. The GUIs' assign menus and
+	//! category tabs list the first ones and offer the rest through ChooseCategory().
+	static constexpr uint32 MaxCategories = 1000;
 	uint32 GetCatCount();
 	Category_Struct *GetCategory(size_t index);
 	const CPath &GetCatPath(uint32 index);
