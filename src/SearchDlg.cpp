@@ -112,6 +112,7 @@ wxBEGIN_EVENT_TABLE(CSearchDlg, wxPanel)
 	EVT_CHECKBOX(ID_FILTER_INVERT, CSearchDlg::OnFilteringChange)
 	EVT_CHECKBOX(ID_FILTER_KNOWN, CSearchDlg::OnFilteringChange)
 	EVT_CHECKBOX(ID_FILTER_HIDE_FAKE, CSearchDlg::OnFilteringChange)
+	EVT_CHECKBOX(ID_FILTER_HIDE_CANCELED, CSearchDlg::OnFilteringChange)
 	EVT_BUTTON(ID_FILTER_RESET, CSearchDlg::OnFilterReset)
 
 	EVT_IDLE(CSearchDlg::OnIdle)
@@ -1340,6 +1341,7 @@ void CSearchDlg::OnFilterReset(wxCommandEvent &WXUNUSED(evt))
 	CastChild(ID_FILTER_INVERT, wxCheckBox)->SetValue(false);
 	CastChild(ID_FILTER_KNOWN, wxCheckBox)->SetValue(false);
 	CastChild(ID_FILTER_HIDE_FAKE, wxCheckBox)->SetValue(false);
+	CastChild(ID_FILTER_HIDE_CANCELED, wxCheckBox)->SetValue(false);
 
 	// SetValue()/Clear() do not emit the change events the filter normally reacts to, so push
 	// the cleared state out explicitly -- otherwise the controls would read as reset while the
@@ -1357,6 +1359,7 @@ void CSearchDlg::ApplyFilter()
 	bool invert = CastChild(ID_FILTER_INVERT, wxCheckBox)->GetValue();
 	bool known = CastChild(ID_FILTER_KNOWN, wxCheckBox)->GetValue();
 	bool hideFake = CastChild(ID_FILTER_HIDE_FAKE, wxCheckBox)->GetValue();
+	bool hideCanceled = CastChild(ID_FILTER_HIDE_CANCELED, wxCheckBox)->GetValue();
 
 	// Check that the expression compiles before we try to assign it
 	// Otherwise we will get an error-dialog for each result-list.
@@ -1365,7 +1368,7 @@ void CSearchDlg::ApplyFilter()
 		for (int i = 0; i < nPages; i++) {
 			CSearchListCtrl *page = dynamic_cast<CSearchListCtrl *>(m_notebook->GetPage(i));
 
-			page->SetFilter(filter, invert, known, hideFake);
+			page->SetFilter(filter, invert, known, hideFake, hideCanceled);
 
 			UpdateHitCount(page);
 		}
@@ -1403,8 +1406,9 @@ void CSearchDlg::CreateNewTab(const wxString &searchString, wxUIntPtr nSearchID,
 	bool invert = CastChild(ID_FILTER_INVERT, wxCheckBox)->GetValue();
 	bool known = CastChild(ID_FILTER_KNOWN, wxCheckBox)->GetValue();
 	bool hideFake = CastChild(ID_FILTER_HIDE_FAKE, wxCheckBox)->GetValue();
+	bool hideCanceled = CastChild(ID_FILTER_HIDE_CANCELED, wxCheckBox)->GetValue();
 
-	list->SetFilter(filter, invert, known, hideFake);
+	list->SetFilter(filter, invert, known, hideFake, hideCanceled);
 	list->EnableFiltering(enable);
 	list->ShowResults(nSearchID);
 

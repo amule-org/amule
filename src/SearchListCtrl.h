@@ -128,8 +128,11 @@ public:
 
 	/// Sets the filter deciding which results are shown: @a regExp against the filename (an
 	/// invalid one shows everything), @a invert to reverse the test, @a filterKnown to drop
-	/// files that are queued or already known, and @a hideFake to hide reports of fake files.
-	void SetFilter(const wxString &regExp, bool invert, bool filterKnown, bool hideFake);
+	/// files that are downloaded or queued (including queued again), @a hideFake to hide
+	/// reports of fake files, and @a hideCanceled to hide canceled results that have not
+	/// been queued again.
+	void SetFilter(
+		const wxString &regExp, bool invert, bool filterKnown, bool hideFake, bool hideCanceled);
 
 	/// Toggles filtering on and off.
 	void EnableFiltering(bool enabled);
@@ -152,7 +155,7 @@ public:
 	static wxString DetermineStatusPrintable(CSearchFile *toshow);
 
 	/// True if @a file passes the per-row filename/known-status filter and its result group
-	/// passes the rating filter.
+	/// passes the rating and canceled-status filters.
 	bool PassesFilter(const CSearchFile *file) const;
 
 	/**
@@ -161,8 +164,9 @@ public:
 	 *
 	 * CSearchListModel asks before deciding how to report a change. With no filter every result
 	 * is shown, so an arrival is purely an addition and an update keeps its row; with a filter,
-	 * an update can make a row appear or disappear (m_filterKnown drops a result the moment its
-	 * download status stops being NEW), which only a full re-evaluation of the tree catches.
+	 * an update can make a row appear or disappear (e.g. m_filterKnown drops downloaded or
+	 * queued results, and m_filterCanceled drops canceled results), which only a full
+	 * re-evaluation of the tree catches.
 	 */
 	bool HasActiveFilter() const { return m_filterEnabled && m_filter.IsValid(); }
 
@@ -203,7 +207,7 @@ protected:
 	/// True if the filename passes the filter and the row should be shown. @see PassesFilter(),
 	/// the public wrapper the model uses.
 	bool IsFiltered(const CSearchFile *file) const;
-	bool PassesRatingFilter(const CSearchFile *file) const;
+	bool PassesGroupFilters(const CSearchFile *file) const;
 
 	/**
 	 * Syncs @a dst's sort column, sort direction and column widths from @a src, resorting @a
@@ -252,6 +256,7 @@ protected:
 	bool m_filterKnown;
 	//! Whether to hide results reported as fake while filtering is enabled.
 	bool m_filterReportedFake{ false };
+	bool m_filterCanceled{ false };
 	//! Controls if the result of filter-hits should be inverted.
 	bool m_invert;
 	//! Specifies if filtering should be used.

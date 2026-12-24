@@ -4825,6 +4825,14 @@ msgid "Hide Known Files"
 msgstr ""
 
 #: src/muuli_wdr.cpp
+msgid "Hide Canceled Files"
+msgstr ""
+
+#: src/muuli_wdr.cpp
+msgid "Hides files you previously canceled, unless queued again."
+msgstr ""
+
+#: src/muuli_wdr.cpp
 msgid "Hide files reported as fake"
 msgstr ""
 

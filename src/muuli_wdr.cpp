@@ -366,7 +366,12 @@ wxSizer *searchDlg( wxWindow *parent, bool call_fit, bool set_sizer )
     wxStaticLine *item41 = new wxStaticLine( item2, -1, wxDefaultPosition, wxSize(-1,20), wxLI_VERTICAL );
     item34->Add( item41, wxSizerFlags().Center().Border(wxALL, 5) );
     wxCheckBox *item42 = new wxCheckBox( item2, ID_FILTER_KNOWN, _("Hide Known Files"), wxDefaultPosition, wxDefaultSize, 0 );
-    item34->Add( item42, wxSizerFlags().Center().Border(wxALL, 5) );
+    auto *statusFilters = new wxBoxSizer(wxVERTICAL);
+    statusFilters->Add(item42, wxSizerFlags().Left().Border(wxBOTTOM, 3));
+    auto *hideCanceled = new wxCheckBox(item2, ID_FILTER_HIDE_CANCELED, _("Hide Canceled Files"));
+    hideCanceled->SetToolTip(_("Hides files you previously canceled, unless queued again."));
+    statusFilters->Add(hideCanceled, wxSizerFlags().Left());
+    item34->Add(statusFilters, wxSizerFlags().Center().Border(wxALL, 5));
     auto *fakeFilterSeparator = new wxStaticLine(item2, -1, wxDefaultPosition, wxSize(-1,20), wxLI_VERTICAL);
     item34->Add(fakeFilterSeparator, wxSizerFlags().Center().Border(wxALL, 5));
     auto *hideFake = new wxCheckBox(item2, ID_FILTER_HIDE_FAKE, _("Hide files reported as fake"));
