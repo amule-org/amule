@@ -4825,7 +4825,7 @@ msgid "Hide Known Files"
 msgstr ""
 
 #: src/muuli_wdr.cpp
-msgid "Hide canceled files"
+msgid "Hide Canceled Files"
 msgstr ""
 
 #: src/muuli_wdr.cpp

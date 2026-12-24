@@ -266,11 +266,9 @@ bool CSearchListCtrl::IsFiltered(const CSearchFile *file) const
 		result = m_filter.Matches(file->GetFileName().GetPrintable());
 		result = ((result && !m_invert) || (!result && m_invert));
 		if (result && m_filterKnown) {
-			// Keep downloaded and queued results hidden, with canceled results handled
-			// separately by Hide canceled files. Never hide the ones the user just queued
-			// from this list, which
-			// would otherwise disappear under the click that queued them (see
-			// m_userQueued).
+			// Hide downloaded and queued results, but never the ones the user just queued
+			// from this list, which would otherwise disappear under the click that queued
+			// them (see m_userQueued).
 			const bool queuedHere = m_userQueued.count(file->GetFileHash()) != 0;
 			result = queuedHere || !SearchGroupFilter::IsKnown(*file);
 		}
