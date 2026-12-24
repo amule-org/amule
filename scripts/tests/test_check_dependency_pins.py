@@ -66,6 +66,33 @@ class FlathubDriftTest(unittest.TestCase):
         self.assertEqual([p.split(":")[0] for p in problems], ["runtime-version"])
 
 
+class PupnpOptionsTest(unittest.TestCase):
+    def test_bundled_pupnp_builds_skip_tests_and_keep_network_options(self):
+        paths = (
+            ".github/workflows/ccpp.yml",
+            ".github/workflows/packaging.yml",
+            "packaging/linux/appimage/Dockerfile",
+            "packaging/linux/static/Dockerfile",
+            "packaging/linux/flatpak/org.amule.aMule.yaml.in",
+            "packaging/flathub/org.amule.aMule.yaml",
+        )
+        expected = (
+            "-DUPNP_BUILD_SAMPLES=OFF",
+            "-DUPNP_ENABLE_TESTING=OFF",
+            "-DUPNP_ENABLE_TESTING_INTEGRATION=OFF",
+            "-DUPNP_ENABLE_IPV6=ON",
+            "-DUPNP_MINISERVER_REUSEADDR=ON",
+        )
+        obsolete = ("-DUPNP_BUILD_TESTS=", "-Dreuseaddr=", "-Dipv6=")
+        for path in paths:
+            with self.subTest(path=path):
+                text = (pins_check.ROOT / path).read_text(encoding="utf-8")
+                for option in expected:
+                    self.assertIn(option, text)
+                for option in obsolete:
+                    self.assertNotIn(option, text)
+
+
 class CandidatesTest(unittest.TestCase):
     def test_compares_numerically_and_skips_prereleases(self):
         tags = ["v0.9.0", "v0.10.0", "v0.11.0-rc1", "v0.11.0.beta", "backup"]

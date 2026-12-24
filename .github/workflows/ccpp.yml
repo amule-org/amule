@@ -657,7 +657,8 @@ jobs:
           tar -xf /tmp/libupnp.tar.gz -C /tmp/libupnp --strip-components=1
           cmake -S /tmp/libupnp -B /tmp/libupnp/build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release -DUPNP_BUILD_SHARED=ON -DUPNP_BUILD_STATIC=OFF \
-            -DUPNP_BUILD_SAMPLES=OFF -DUPNP_BUILD_TESTS=OFF -Dreuseaddr=ON -Dipv6=ON \
+            -DUPNP_BUILD_SAMPLES=OFF -DUPNP_ENABLE_TESTING=OFF -DUPNP_ENABLE_TESTING_INTEGRATION=OFF \
+            -DUPNP_MINISERVER_REUSEADDR=ON -DUPNP_ENABLE_IPV6=ON \
             -DCMAKE_INSTALL_PREFIX="$MINGW_PREFIX"
           cmake --build /tmp/libupnp/build
           cmake --install /tmp/libupnp/build

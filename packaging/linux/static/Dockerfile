@@ -104,7 +104,8 @@ RUN wget -qO /tmp/libupnp.tar.gz "${LIBUPNP_TARBALL_URL}" \
  && cd /tmp/libupnp \
  && cmake -B build -DCMAKE_BUILD_TYPE=Release \
         -DUPNP_BUILD_SHARED=OFF -DUPNP_BUILD_STATIC=ON \
-        -DUPNP_BUILD_SAMPLES=OFF -DUPNP_BUILD_TESTS=OFF -Dreuseaddr=ON -Dipv6=ON \
+        -DUPNP_BUILD_SAMPLES=OFF -DUPNP_ENABLE_TESTING=OFF -DUPNP_ENABLE_TESTING_INTEGRATION=OFF \
+        -DUPNP_MINISERVER_REUSEADDR=ON -DUPNP_ENABLE_IPV6=ON \
         -DCMAKE_INSTALL_PREFIX=/usr/local -DCMAKE_INSTALL_LIBDIR=lib \
  && cmake --build build -j"$(nproc)" && cmake --install build \
  && rm -rf /usr/local/lib/cmake/UPNP /usr/local/lib/cmake/IXML
