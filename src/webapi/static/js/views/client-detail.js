@@ -8,9 +8,8 @@
 // A Known-tab row that is offline has no live ecid, so only the stored
 // credit-store fields (`known`) are shown -- the desktop opens no detail there.
 
-import { api } from "../api.js";
-import { html, useState, useEffect, useStore } from "../dom.js";
-import { Section, statRow, Placeholder, CountryCell, Tabs } from "../components.js";
+import { html, useStore } from "../dom.js";
+import { Section, statRow, Placeholder, CountryCell, Tabs, useSelectedDetail } from "../components.js";
 import { formatBytes, formatSpeed, formatInt, formatPercent, formatTimestamp, twin } from "../format.js";
 import { softLabel, identLabel, stateBadge, connectionLabel, peerAddress } from "./client-table.js";
 import { t } from "../i18n.js";
@@ -113,17 +112,7 @@ function clientSections(c) {
 
 export function ClientDetail({ ecid, known }) {
   const clients = useStore("clients") || []; // live tick source (SSE)
-  const [detail, setDetail] = useState(null);
-  const [gone, setGone] = useState(false);
-
-  useEffect(() => {
-    if (ecid == null) { setDetail(null); setGone(false); return; }
-    let alive = true;
-    api.get("clients/" + ecid)
-      .then((d) => { if (alive) { setDetail(d); setGone(false); } })
-      .catch(() => { if (alive) setGone(true); });
-    return () => { alive = false; };
-  }, [ecid, clients]);
+  const { detail, gone } = useSelectedDetail(ecid == null ? null : "clients/" + ecid, clients);
 
   if (ecid == null) return known ? panel(known.name, clientSections(known)) : null;
   if (gone) return html`<div class="detail-panel"><${Placeholder} kind="info">${t("client_detail_gone")}<//></div>`;

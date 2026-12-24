@@ -115,6 +115,23 @@ export function prioLabel(d) {
 // --- detail-panel building blocks --------------------------------------
 // Shared by the Downloads and Shared Files detail panels (see split-detail.js).
 
+// Keep a live response only for the item it describes. Changing the selected
+// row must not leave the previous item's details or actions visible until the
+// next request finishes; refreshing the same item keeps its current snapshot.
+export function useSelectedDetail(path, liveTick, reload = 0) {
+  const [result, setResult] = useState(null);
+  useEffect(() => {
+    if (path == null) { setResult(null); return; }
+    let alive = true;
+    api.get(path)
+      .then((detail) => { if (alive) setResult({ path, detail, gone: false }); })
+      .catch(() => { if (alive) setResult({ path, detail: null, gone: true }); });
+    return () => { alive = false; };
+  }, [path, liveTick, reload]);
+
+  return result && result.path === path ? result : { detail: null, gone: false };
+}
+
 // Build a stat row tuple: [label, value, tooltip] with label/tooltip resolved
 // from i18n keys. Consumed by Section() below.
 export const statRow = (labelKey, value, tipKey) => [t(labelKey), value, t(tipKey)];

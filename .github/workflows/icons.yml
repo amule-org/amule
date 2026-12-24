@@ -99,6 +99,10 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/amule-artwork-browser/node_modules
         run: node unittests/browser-tests/remember-tabs.cjs
+      - name: Check WebUI detail panels follow the selected row
+        env:
+          NODE_PATH: ${{ runner.temp }}/amule-artwork-browser/node_modules
+        run: node unittests/browser-tests/detail-selection.cjs
       - name: Check WebUI sideways scrolling between pages
         env:
           NODE_PATH: ${{ runner.temp }}/amule-artwork-browser/node_modules
