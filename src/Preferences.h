@@ -592,7 +592,7 @@ public:
 	bool RequestRemoveCat(size_t) { return true; }
 	//! The most categories there can be, the default one included. The GUIs' assign menus and
 	//! category tabs list the first ones and offer the rest through ChooseCategory().
-	static constexpr uint32 MaxCategories = 1000;
+	static constexpr uint32 MaxCategories = 2000;
 	uint32 GetCatCount();
 	Category_Struct *GetCategory(size_t index);
 	const CPath &GetCatPath(uint32 index);
