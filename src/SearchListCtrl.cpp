@@ -50,7 +50,7 @@
 #include "SearchModeIcons.h"
 #include "SearchRatingFilter.h"
 #include "SearchSourceFormat.h"
-#include "amuleDlg.h" // Needed for CamuleDlg
+#include "amuleDlg.h"  // Needed for CamuleDlg
 #include "CatDialog.h" // Needed for ChooseCategory
 #ifndef CLIENT_GUI
 #include "TransferWnd.h"      // Needed for CTransferWnd (download-list batching)
