@@ -128,8 +128,9 @@ public:
 
 	/// Sets the filter deciding which results are shown: @a regExp against the filename (an
 	/// invalid one shows everything), @a invert to reverse the test, @a filterKnown to drop
-	/// files that are queued or already known, @a hideFake to hide reports of fake files, and
-	/// @a hideCanceled to hide previously canceled results that have not been queued again.
+	/// files that are downloaded or queued (including queued again), @a hideFake to hide
+	/// reports of fake files, and @a hideCanceled to hide canceled results that have not
+	/// been queued again.
 	void SetFilter(
 		const wxString &regExp, bool invert, bool filterKnown, bool hideFake, bool hideCanceled);
 
@@ -163,8 +164,9 @@ public:
 	 *
 	 * CSearchListModel asks before deciding how to report a change. With no filter every result
 	 * is shown, so an arrival is purely an addition and an update keeps its row; with a filter,
-	 * an update can make a row appear or disappear (m_filterKnown drops a result the moment its
-	 * download status stops being NEW), which only a full re-evaluation of the tree catches.
+	 * an update can make a row appear or disappear (e.g. m_filterKnown drops downloaded or
+	 * queued results, and m_filterCanceled drops canceled results), which only a full
+	 * re-evaluation of the tree catches.
 	 */
 	bool HasActiveFilter() const { return m_filterEnabled && m_filter.IsValid(); }
 

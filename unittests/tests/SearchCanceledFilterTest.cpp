@@ -73,3 +73,23 @@ TEST(SearchCanceledFilter, TheDisplayedGroupStatusAppliesToAliases)
 	ASSERT_FALSE(SearchCanceledFilter::HidesGroup(true, alias));
 	ASSERT_FALSE(SearchCanceledFilter::HidesGroup(false, alias));
 }
+
+TEST(SearchCanceledFilter, KnownAndCanceledFiltersAreComplementary)
+{
+	Result result;
+	for (auto status : { Result::NEW,
+		     Result::DOWNLOADED,
+		     Result::QUEUED,
+		     Result::CANCELED,
+		     Result::QUEUEDCANCELED }) {
+		result.status = status;
+		const bool known = SearchGroupFilter::IsKnown(result);
+		const bool canceled = SearchCanceledFilter::HidesGroup(true, result);
+		ASSERT_EQUALS(status == Result::DOWNLOADED || status == Result::QUEUED ||
+				      status == Result::QUEUEDCANCELED,
+			known);
+		ASSERT_EQUALS(status == Result::CANCELED, canceled);
+		ASSERT_FALSE(known && canceled);
+		ASSERT_EQUALS(status == Result::NEW, !known && !canceled);
+	}
+}

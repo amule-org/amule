@@ -25,6 +25,8 @@
 #ifndef SEARCH_CANCELED_FILTER_H
 #define SEARCH_CANCELED_FILTER_H
 
+#include "SearchGroupFilter.h"
+
 namespace SearchCanceledFilter
 {
 template <typename Result> bool HidesGroup(bool enabled, const Result &result)
@@ -32,13 +34,10 @@ template <typename Result> bool HidesGroup(bool enabled, const Result &result)
 	if (!enabled) {
 		return false;
 	}
-	const Result *root = result.GetParent();
-	if (root == nullptr) {
-		root = &result;
-	}
+	const Result &root = SearchGroupFilter::GetRoot(result);
 	// The same hash may have been queued again. Match the displayed result status,
 	// not its past cancellation, just as the Web UI does.
-	return root->GetDownloadStatus() == Result::CANCELED;
+	return root.GetDownloadStatus() == Result::CANCELED;
 }
 } // namespace SearchCanceledFilter
 

@@ -27,6 +27,8 @@
 
 #include <cstdint>
 
+#include "SearchGroupFilter.h"
+
 namespace SearchRatingFilter
 {
 constexpr bool IsFakeRating(std::uint64_t rating) noexcept
@@ -40,13 +42,10 @@ template <typename Result> bool HidesGroup(bool enabled, const Result &result)
 	if (!enabled) {
 		return false;
 	}
-	const Result *root = result.GetParent();
-	if (root == nullptr) {
-		root = &result;
-	}
+	const Result &root = SearchGroupFilter::GetRoot(result);
 	// Match the WebUI's result-level rating. Aliases do not override the displayed rating;
 	// existing Kad notes are already shared by result hash.
-	return IsFakeRating(root->UserRating()) || root->HasFakeKadRating();
+	return IsFakeRating(root.UserRating()) || root.HasFakeKadRating();
 }
 } // namespace SearchRatingFilter
 
