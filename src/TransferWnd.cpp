@@ -79,6 +79,7 @@ wxBEGIN_EVENT_TABLE(CTransferWnd, wxPanel)
 	EVT_MENU(MP_CAT_ADD, CTransferWnd::OnAddCategory)
 	EVT_MENU(MP_CAT_EDIT, CTransferWnd::OnEditCategory)
 	EVT_MENU(MP_CAT_REMOVE, CTransferWnd::OnDelCategory)
+	EVT_MENU(MP_ASSIGNCAT_OTHER, CTransferWnd::OnChooseOtherCategory)
 	EVT_MENU(MP_SHOWINFOLDER, CTransferWnd::OnOpenCategoryFolder)
 	EVT_MENU(MP_PRIOLOW, CTransferWnd::OnSetCatPriority)
 	EVT_MENU(MP_PRIONORMAL, CTransferWnd::OnSetCatPriority)
@@ -89,6 +90,10 @@ wxBEGIN_EVENT_TABLE(CTransferWnd, wxPanel)
 	EVT_MENU(MP_CANCEL, CTransferWnd::OnSetCatStatus)
 	EVT_MENU(MP_RESUME, CTransferWnd::OnSetCatStatus)
 wxEND_EVENT_TABLE()
+
+// One tab per category, for as many as the assign menus list. Each tab makes the notebook slower,
+// so the categories past those share one last tab, which shows one of them at a time.
+static const int TabbedCategories = MP_ASSIGNCAT_OTHER - MP_ASSIGNCAT;
 
 CTransferWnd::CTransferWnd(wxWindow *pParent)
 : wxPanel(pParent, -1)
@@ -124,9 +129,7 @@ CTransferWnd::CTransferWnd(wxWindow *pParent)
 	theApp->glob_prefs->GetCategory(0)->title = GetCatTitle(thePrefs::GetAllcatFilter());
 	theApp->glob_prefs->GetCategory(0)->path = thePrefs::GetIncomingDir();
 
-	for (uint32 i = 0; i < theApp->glob_prefs->GetCatCount(); i++) {
-		m_dlTab->AddPage(new wxPanel(m_dlTab), theApp->glob_prefs->GetCategory(i)->title);
-	}
+	SyncCategoryTabs();
 
 	m_menu = NULL;
 	m_splitter = 0;
@@ -163,13 +166,54 @@ CTransferWnd::~CTransferWnd()
 	}
 }
 
-void CTransferWnd::AddCategory(Category_Struct *category)
+void CTransferWnd::AddCategory(Category_Struct *WXUNUSED(category))
 {
-	m_dlTab->AddPage(new wxPanel(m_dlTab), category->title);
+	SyncCategoryTabs();
 
-	UpdateCategory(m_dlTab->GetPageCount() - 1);
+	UpdateCategory(theApp->glob_prefs->GetCatCount() - 1);
 
 	theApp->amuledlg->m_searchwnd->UpdateCatChoice();
+}
+
+void CTransferWnd::SyncCategoryTabs()
+{
+	const int count = static_cast<int>(theApp->glob_prefs->GetCatCount());
+	int tabs = static_cast<int>(m_dlTab->GetPageCount()) - (m_hasOtherTab ? 1 : 0);
+	for (; tabs < std::min(count, TabbedCategories); tabs++) {
+		m_dlTab->InsertPage(static_cast<size_t>(tabs),
+			new wxPanel(m_dlTab),
+			theApp->glob_prefs->GetCategory(static_cast<size_t>(tabs))->title);
+	}
+	const bool other = count > TabbedCategories;
+	if (other && !m_hasOtherTab) {
+		m_dlTab->AddPage(new wxPanel(m_dlTab), _("Other..."));
+	} else if (!other && m_hasOtherTab) {
+		m_dlTab->RemovePage(m_dlTab->GetPageCount() - 1);
+		m_otherCategory = -1;
+	}
+	m_hasOtherTab = other;
+	if (m_hasOtherTab && m_otherCategory < 0) {
+		m_dlTab->SetPageText(TabbedCategories, _("Other..."));
+	}
+}
+
+bool CTransferWnd::IsOtherPage(int page) const
+{
+	return m_hasOtherTab && page == TabbedCategories;
+}
+
+int CTransferWnd::CategoryPage(int category) const
+{
+	if (category < TabbedCategories) {
+		return category;
+	}
+	return category == m_otherCategory ? TabbedCategories : -1;
+}
+
+int CTransferWnd::SelectedCategory() const
+{
+	const int page = m_dlTab->GetSelection();
+	return IsOtherPage(page) ? m_otherCategory : page;
 }
 
 void CTransferWnd::UpdateCategory(int index)
@@ -218,11 +262,15 @@ void CTransferWnd::UpdateCategory(int index)
 		end = index;
 	}
 	for (int i = start; i <= end; i++) {
+		const int page = CategoryPage(i);
+		if (page < 0) {
+			continue;
+		}
 		wxString label = theApp->glob_prefs->GetCategory(i)->title;
 		if (showCatTabInfos) {
 			label += CFormat(" (%u/%u)") % downloads[i] % files[i];
 		}
-		m_dlTab->SetPageText(i, label);
+		m_dlTab->SetPageText(page, label);
 	}
 }
 
@@ -238,7 +286,7 @@ void CTransferWnd::OnSetCatStatus(wxCommandEvent &event)
 		}
 	}
 
-	CoreNotify_Download_Set_Cat_Status(m_dlTab->GetSelection(), event.GetId());
+	CoreNotify_Download_Set_Cat_Status(SelectedCategory(), event.GetId());
 }
 
 void CTransferWnd::OnSetCatPriority(wxCommandEvent &event)
@@ -262,7 +310,7 @@ void CTransferWnd::OnSetCatPriority(wxCommandEvent &event)
 		return;
 	}
 
-	CoreNotify_Download_Set_Cat_Prio(m_dlTab->GetSelection(), priority);
+	CoreNotify_Download_Set_Cat_Prio(SelectedCategory(), priority);
 }
 
 void CTransferWnd::OnAddCategory(wxCommandEvent &WXUNUSED(event))
@@ -290,7 +338,7 @@ void CTransferWnd::OnAddCategory(wxCommandEvent &WXUNUSED(event))
 
 void CTransferWnd::OnDelCategory(wxCommandEvent &WXUNUSED(event))
 {
-	RemoveCategory(m_dlTab->GetSelection());
+	RemoveCategory(SelectedCategory());
 }
 
 void CTransferWnd::RemoveCategory(int index)
@@ -327,7 +375,20 @@ void CTransferWnd::CommitRemoveCategory(int index)
 
 void CTransferWnd::RemoveCategoryPage(int index)
 {
-	m_dlTab->RemovePage(index);
+	if (index < TabbedCategories) {
+		m_dlTab->RemovePage(index);
+	}
+	// The categories after it moved down by one, and the first past the tabs into the freed one.
+	if (m_otherCategory == index) {
+		m_otherCategory = -1;
+	} else if (m_otherCategory > index) {
+		m_otherCategory--;
+	}
+	if (m_otherCategory < TabbedCategories) {
+		m_otherCategory = -1;
+	}
+	SyncCategoryTabs();
+	UpdateCatTabTitles();
 	m_dlTab->SetSelection(0);
 	downloadlistctrl->ChangeCategory(0);
 }
@@ -342,7 +403,7 @@ void CTransferWnd::OnEditCategory(wxCommandEvent &WXUNUSED(event))
 		true
 #endif
 		,
-		m_dlTab->GetSelection());
+		SelectedCategory());
 
 	dialog.ShowModal();
 	// As in OnAddCategory. Only a change to the default category's folder still owes a walk.
@@ -365,12 +426,54 @@ void CTransferWnd::OnSetDefaultCat(wxCommandEvent &event)
 
 void CTransferWnd::OnCategoryChanged(wxNotebookEvent &evt)
 {
+	const int page = evt.GetSelection();
+	if (!IsOtherPage(page)) {
+		ShowCategory(page);
+	} else if (m_otherCategory >= 0) {
+		ShowCategory(m_otherCategory);
+	} else {
+		// The last tab shows nothing until a category is chosen. Ask once the tab has changed,
+		// unless it changed again meanwhile.
+		const int back = evt.GetOldSelection();
+		CallAfter([this, back]() {
+			if (IsOtherPage(m_dlTab->GetSelection()) && m_otherCategory < 0) {
+				ChooseOtherCategory(back);
+			}
+		});
+	}
+}
+
+void CTransferWnd::ShowCategory(int category)
+{
 	// First remove currently showing sources (switching cat will deselect all)
 	CKnownFileVector filesVector;
 	clientlistctrl->ShowSources(filesVector);
 	// Then change cat
-	downloadlistctrl->ChangeCategory(evt.GetSelection());
+	downloadlistctrl->ChangeCategory(category);
 	downloadlistctrl->SortList();
+}
+
+void CTransferWnd::ChooseOtherCategory(int back)
+{
+	const int chosen = ChooseCategory(this, theApp->glob_prefs->GetCategory(0)->title);
+	if (chosen < 0) {
+		if (IsOtherPage(m_dlTab->GetSelection()) && m_otherCategory < 0) {
+			const bool valid = back >= 0 && back < static_cast<int>(m_dlTab->GetPageCount());
+			m_dlTab->ChangeSelection(valid ? back : 0);
+		}
+		return;
+	}
+	if (chosen >= TabbedCategories) {
+		m_otherCategory = chosen;
+		UpdateCategory(chosen);
+	}
+	m_dlTab->ChangeSelection(CategoryPage(chosen));
+	ShowCategory(chosen);
+}
+
+void CTransferWnd::OnChooseOtherCategory(wxCommandEvent &WXUNUSED(event))
+{
+	ChooseOtherCategory(m_dlTab->GetSelection());
 }
 
 // Category zero's stored path is set only at startup, and the Incoming preference may have changed.
@@ -382,7 +485,7 @@ static const CPath &CategoryFolder(int category)
 
 void CTransferWnd::OnOpenCategoryFolder(wxCommandEvent &WXUNUSED(event))
 {
-	FileLaunch::OpenDirectory(CategoryFolder(m_dlTab->GetSelection()));
+	FileLaunch::OpenDirectory(CategoryFolder(SelectedCategory()));
 }
 
 void CTransferWnd::OnNMRclickDLtab(wxMouseEvent &evt)
@@ -391,7 +494,8 @@ void CTransferWnd::OnNMRclickDLtab(wxMouseEvent &evt)
 	if (evt.GetEventObject() != (wxObject *)m_dlTab)
 		return;
 
-	if (m_dlTab->GetSelection() == -1) {
+	const int category = SelectedCategory();
+	if (category < 0) {
 		return;
 	}
 
@@ -399,7 +503,7 @@ void CTransferWnd::OnNMRclickDLtab(wxMouseEvent &evt)
 	if (m_menu == NULL) {
 		m_menu = new wxMenu(_("Category"));
 
-		if (m_dlTab->GetSelection() == 0) {
+		if (category == 0) {
 			wxMenu *catmenu = new wxMenu();
 
 			catmenu->Append(MP_CAT_SET0, _("All"));
@@ -429,15 +533,18 @@ void CTransferWnd::OnNMRclickDLtab(wxMouseEvent &evt)
 		}
 
 		AppendMenuIcon(m_menu, MP_SHOWINFOLDER, _("Show in file manager"), MenuIcon::Folder);
-		m_menu->Enable(MP_SHOWINFOLDER,
-			FileLaunch::CanOpenDirectory(CategoryFolder(m_dlTab->GetSelection())));
+		m_menu->Enable(MP_SHOWINFOLDER, FileLaunch::CanOpenDirectory(CategoryFolder(category)));
 		m_menu->AppendSeparator();
 
 		m_menu->Append(MP_CAT_ADD, _("Add category"));
 
-		if (m_dlTab->GetSelection()) {
+		if (category) {
 			m_menu->Append(MP_CAT_EDIT, _("Edit category"));
 			m_menu->Append(MP_CAT_REMOVE, _("Remove category"));
+		}
+
+		if (m_hasOtherTab) {
+			m_menu->Append(MP_ASSIGNCAT_OTHER, _("Show another category..."));
 		}
 
 		m_menu->AppendSeparator();
