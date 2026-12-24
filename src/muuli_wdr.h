@@ -93,6 +93,7 @@ extern wxSizer *s_filter_sizer;
 // Out of block for the same reason as ID_FILTER_RESET.
 #define ID_FILTER_SEPARATOR 10508
 #define ID_FILTER_HIDE_FAKE 10552
+#define ID_FILTER_HIDE_CANCELED 10554
 #define IDC_STARTS 10018
 #define IDC_SEARCHMORE 10019
 #define IDC_CANCELS 10020

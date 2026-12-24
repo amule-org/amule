@@ -48,6 +48,7 @@
 #include "CommentDialogLst.h" // Needed for CCommentDialogLst (Kad comments/ratings)
 #include "SearchDlg.h"        // Needed for CSearchDlg
 #include "SearchModeIcons.h"
+#include "SearchCanceledFilter.h"
 #include "SearchRatingFilter.h"
 #include "SearchSourceFormat.h"
 #include "amuleDlg.h" // Needed for CamuleDlg
@@ -244,13 +245,14 @@ CSearchListCtrl::~CSearchListCtrl()
 
 bool CSearchListCtrl::PassesFilter(const CSearchFile *file) const
 {
-	return PassesRatingFilter(file) && IsFiltered(file);
+	return PassesGroupFilters(file) && IsFiltered(file);
 }
 
-bool CSearchListCtrl::PassesRatingFilter(const CSearchFile *file) const
+bool CSearchListCtrl::PassesGroupFilters(const CSearchFile *file) const
 {
-	return !HasActiveFilter() || !m_filterReportedFake || IsBrowse() ||
-	       !SearchRatingFilter::HidesGroup(true, *file);
+	return !HasActiveFilter() ||
+	       (!SearchCanceledFilter::HidesGroup(m_filterCanceled, *file) &&
+		       !SearchRatingFilter::HidesGroup(m_filterReportedFake && !IsBrowse(), *file));
 }
 
 bool CSearchListCtrl::IsFiltered(const CSearchFile *file) const
@@ -277,7 +279,7 @@ bool CSearchListCtrl::IsFiltered(const CSearchFile *file) const
 
 bool CSearchListCtrl::ShouldShow(const CSearchFile *file) const
 {
-	if (!PassesRatingFilter(file)) {
+	if (!PassesGroupFilters(file)) {
 		return false;
 	}
 	if (IsFiltered(file)) {
@@ -316,12 +318,14 @@ void CSearchListCtrl::ShowResults(wxUIntPtr ResultsID)
 	m_model->NotifyFilterChanged(); // full reset: new search-id, entirely different result set
 }
 
-void CSearchListCtrl::SetFilter(const wxString &regExp, bool invert, bool filterKnown, bool hideFake)
+void CSearchListCtrl::SetFilter(
+	const wxString &regExp, bool invert, bool filterKnown, bool hideFake, bool hideCanceled)
 {
 	m_filterText = regExp.IsEmpty() ? wxString(".*") : regExp;
 	m_filter.Compile(m_filterText, wxRE_DEFAULT | wxRE_ICASE);
 	m_filterKnown = filterKnown;
 	m_filterReportedFake = hideFake;
+	m_filterCanceled = hideCanceled;
 	m_invert = invert;
 	// Re-applying the filter is the point at which the user asked to see the list filtered
 	// afresh, so the rows held over from earlier downloads collapse away here rather than
@@ -395,7 +399,7 @@ std::vector<CSearchFile *> CSearchListCtrl::GetSelectedFiles() const
 		if (m_model->IsFolder(item)) {
 			continue;
 		}
-		if (CSearchFile *file = CSearchListModel::ToFile(item); file && PassesRatingFilter(file)) {
+		if (CSearchFile *file = CSearchListModel::ToFile(item); file && PassesGroupFilters(file)) {
 			files.push_back(file);
 		}
 	}
@@ -955,7 +959,7 @@ std::vector<CSearchFile *> CSearchListCtrl::ContextFiles()
 	}
 	for (uint32 id : m_contextFileIds) {
 		const auto it = current.find(id);
-		if (it != current.end() && PassesRatingFilter(it->second)) {
+		if (it != current.end() && PassesGroupFilters(it->second)) {
 			validated.push_back(it->second);
 		}
 	}
