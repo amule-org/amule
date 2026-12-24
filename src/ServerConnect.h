@@ -242,6 +242,10 @@ public:
 	//! crypt ping is past its window and unanswered: the tick's clock, before the full window
 	//! check of IPv6ObfuscatedCryptPingTimedOut() could flip it.
 	void PingServerOverIPv6(const CServer *server, uint32 challenge, bool plainFallback = false);
+	//! Whether @a server, not ours, takes a cross-server NAT callback request over IPv6 and we have an
+	//! IPv6 to ask from. Asks it for the key of our /64 when that is missing or old, and first for its
+	//! description when it gave none yet: true too while that answer is awaited.
+	bool PrepareForeignCallbackIPv6(CServer &server);
 	//! Whether the IPv6 obfuscated crypt ping in flight went unanswered past its ~20 s window --
 	//! the window the IPv4 obfuscated ping gets before its plain fallback (ServerList.cpp). False
 	//! when no crypt ping is in flight. ChooseStatusRoute() reads it as the route fallback.
@@ -312,6 +316,8 @@ private:
 	bool m_announcedWakeKeepalive = false;
 #endif
 #ifdef ENABLE_IPV6
+	//! ShouldPingServerOverIPv6() for a server at @a serverIPv6, ours or another.
+	bool CanPingServerIPv6(const CNetworkAddress &serverIPv6) const;
 	void SendIPv6Update(const SServerIPv6UpdateDecision &decision);
 #endif
 };

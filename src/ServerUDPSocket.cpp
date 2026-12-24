@@ -57,10 +57,10 @@
 
 // (TCP+3) UDP socket
 
-// With IPv6 the socket takes the dual-stack bind, for one exchange only: the status request to the
-// connected server's ST_IPV6 and its answer. IPv4 datagrams are handled exactly as before; every
-// other IPv6 datagram is dropped in OnIPv6PacketReceived(). Without IPv6 the socket stays
-// IPv4-only.
+// With IPv6 the socket takes the dual-stack bind, for status requests only: to the connected server's
+// ST_IPV6, and to another server's for the key of a cross-server NAT callback. IPv4 datagrams are
+// handled exactly as before; every other IPv6 datagram is dropped in OnIPv6PacketReceived(). Without
+// IPv6 the socket stays IPv4-only.
 CServerUDPSocket::CServerUDPSocket(amuleIPV4Address &address, const CProxyData *ProxyData)
 : CMuleUDPSocket("Server UDP-Socket",
 	  ID_SERVERUDPSOCKET_EVENT,
@@ -178,6 +178,25 @@ void CServerUDPSocket::OnPacketReceived(
 	}
 }
 
+void CServerUDPSocket::RequestDescription(CServer &server)
+{
+	// eserver 16.45+ answers OP_SERVER_DESC_REQ with extra info when the request carries a uint32
+	// challenge. To tell the old and new OP_SERVER_DESC_RES apart, the challenge has to be chosen
+	// carefully: its first 2 bytes, in network byte order, MUST NOT be a valid string-len-int16.
+	CPacket *packet = new CPacket(OP_SERVER_DESC_REQ, 4, OP_EDONKEYPROT);
+	const uint32 challenge =
+		((uint32)GetRandomUint16() << 16) + INV_SERV_DESC_LEN; // 0xF0FF = an 'invalid' string length.
+	server.SetDescReqChallenge(challenge);
+#ifdef ENABLE_IPV6
+	server.SetDescriptionAskedAt(::GetTickCount64());
+#endif
+	packet->CopyUInt32ToDataBuffer(challenge);
+	AddDebugLogLineN(logServerUDP,
+		CFormat(">>> Sending OP__ServDescReq     to server %s:%u, challenge %08x\n") %
+			server.GetAddress() % server.GetPort() % challenge);
+	theApp->serverconnect->SendUDPPacket(packet, &server, true);
+}
+
 void CServerUDPSocket::ProcessPacket(CMemFile &packet, uint8 opcode, uint32 ip, uint16 port)
 {
 	CServer *update = theApp->serverlist->GetServerByIPUDP(ip, port, true);
@@ -288,22 +307,7 @@ void CServerUDPSocket::ProcessPacket(CMemFile &packet, uint8 opcode, uint32 ip, 
 
 			update->SetLastDescPingedCount(false);
 			if (update->GetLastDescPingedCount() < 2) {
-				// eserver 16.45+ answers OP_SERVER_DESC_REQ with extra info when
-				// the request carries a uint32 challenge. To tell the old and new
-				// OP_SERVER_DESC_RES apart, the challenge has to be chosen
-				// carefully: its first 2 bytes, in network byte order, MUST NOT be
-				// a valid string-len-int16.
-				CPacket *sendpacket = new CPacket(OP_SERVER_DESC_REQ, 4, OP_EDONKEYPROT);
-				uint32 uDescReqChallenge =
-					((uint32)GetRandomUint16() << 16) +
-					INV_SERV_DESC_LEN; // 0xF0FF = an 'invalid' string length.
-				update->SetDescReqChallenge(uDescReqChallenge);
-				sendpacket->CopyUInt32ToDataBuffer(uDescReqChallenge);
-				AddDebugLogLineN(logServerUDP,
-					CFormat(">>> Sending OP__ServDescReq     to server %s:%u, challenge "
-						"%08x\n") %
-						update->GetAddress() % update->GetPort() % uDescReqChallenge);
-				theApp->serverconnect->SendUDPPacket(sendpacket, update, true);
+				RequestDescription(*update);
 			} else {
 				update->SetLastDescPingedCount(true);
 			}
@@ -333,6 +337,10 @@ void CServerUDPSocket::ProcessPacket(CMemFile &packet, uint8 opcode, uint32 ip, 
 					update->SetDescReqChallenge(0);
 
 					uint32 uTags = packet.ReadUInt32();
+#ifdef ENABLE_IPV6
+					CNetworkAddress ipv6 = CNetworkAddress::Absent();
+					uint8 nattIPv6Flags = 0;
+#endif
 					for (uint32 i = 0; i < uTags; ++i) {
 						// Force Unicode=true rather than relying on the
 						// server's SRV_TCPFLG_UNICODE bit: many real-world
@@ -363,11 +371,29 @@ void CServerUDPSocket::ProcessPacket(CMemFile &packet, uint8 opcode, uint32 ip, 
 						case ST_AUXPORTSLIST:
 							update->SetAuxPortsList(tag.GetStr());
 							break;
+#ifdef ENABLE_IPV6
+						case ST_IPV6:
+							// GetHash() asserts on another type.
+							if (tag.IsHash()) {
+								ipv6 = ServerNatTIPv6::ParseGlobalIPv6(
+									tag.GetHash().GetHash());
+							}
+							break;
+						case ST_NATT_IPV6:
+							if (tag.IsInt() && tag.GetInt() <= 0xFF) {
+								nattIPv6Flags =
+									static_cast<uint8>(tag.GetInt());
+							}
+							break;
+#endif
 						default:
 							// Unknown tag
 							;
 						}
 					}
+#ifdef ENABLE_IPV6
+					update->SetDescribedNattIPv6(ipv6, nattIPv6Flags);
+#endif
 				} else {
 					// A server sent a new-style description packet, with a
 					// challenge, although we did not ask for one. That happens
@@ -448,9 +474,68 @@ bool CServerUDPSocket::SendCryptPingIPv6(
 	return true;
 }
 
+bool CServerUDPSocket::MaySendForeignKeyPing(const CServer &server) const
+{
+	return m_foreignKeyPings.MaySend({ server.GetIP(), server.GetPort() }, ::GetTickCount64());
+}
+
+bool CServerUDPSocket::SendForeignKeyPing(CPacket *packet, const CServer &server, uint32 challenge)
+{
+	// Pinned as SendCryptPingIPv6(): the key is for the /64 the ping leaves from.
+	const CNetworkAddress &address = server.GetDescribedIPv6();
+	const uint16 port = static_cast<uint16>(server.GetPort() + ServerUDPIPv6::kCryptPingPortOffset);
+	if (!CMuleUDPSocket::TrySendPacket(packet, address, port, false, nullptr, false, 0, true)) {
+		return false;
+	}
+	m_foreignKeyPings.NoteSent(
+		{ server.GetIP(), server.GetPort() }, address, challenge, ::GetTickCount64());
+	return true;
+}
+
+bool CServerUDPSocket::TakeForeignKeyAnswer(
+	const CNetworkAddress &address, uint16 port, uint8_t *buffer, size_t length)
+{
+	uint8_t *payload = buffer;
+	const int bufLen = static_cast<int>(length);
+	const int decryptedLen = DecryptWithServerUdpKeys(
+		m_foreignKeyPings.ChallengesFor(address, port), bufLen, [&](std::uint32_t challenge) {
+			return CEncryptedDatagramSocket::DecryptReceivedServer(
+				buffer, bufLen, &payload, challenge, 0);
+		});
+	if (decryptedLen >= bufLen || decryptedLen < 2) {
+		return false;
+	}
+	theStats::AddDownOverheadOther(length);
+	CMemFile packet(payload + 2, decryptedLen - 2);
+	const unsigned size = packet.GetLength();
+	// The key and the port it goes to are the last fields of the extended answer.
+	if (payload[0] != OP_EDONKEYPROT || payload[1] != OP_GLOBSERVSTATRES || size < 40) {
+		return true;
+	}
+	const auto answered = m_foreignKeyPings.Take(address, port, packet.ReadUInt32());
+	CServer *server =
+		answered ? theApp->serverlist->GetServerByIPTCP(answered->ip, answered->port) : nullptr;
+	// The description may have named another address since the ping.
+	if (server == nullptr || server->GetDescribedIPv6() != address) {
+		return true;
+	}
+	const ServerStatusReply::ServerStatus status = ReadServerStatus(packet, size);
+	server->SetServerKeyUDP64(status.udpKey,
+		status.udpObfuscationPort,
+		PeerAddressing::NatTSourceIPv6(GetSocketAdvertisedIPv6(), GetSocketLocalIPv6()));
+	server->NoteServerKeyUDP64Source(address, ::GetTickCount64());
+	AddDebugLogLineN(logServerUDP,
+		"IPv6 UDP key of " + server->GetListName() + " from " +
+			AddressWithPort(address.ToWxString(), port));
+	return true;
+}
+
 void CServerUDPSocket::OnIPv6PacketReceived(
 	const CNetworkAddress &address, uint16 port, uint8_t *buffer, size_t length)
 {
+	if (TakeForeignKeyAnswer(address, port, buffer, length)) {
+		return;
+	}
 	CServerConnect *connect = theApp->serverconnect;
 	CServer *server = connect->GetCurrentServer();
 	ServerUDPIPv6::StatusReplyFacts facts;
@@ -546,6 +631,7 @@ void CServerUDPSocket::OnIPv6PacketReceived(
 			PeerAddressing::NatTSourceIPv6(GetSocketAdvertisedIPv6(), GetSocketLocalIPv6());
 		ServerStatusReply::ApplyServerStatus(
 			*entry, ReadServerStatus(packet, size), true, ::GetTickCount64(), sourceIPv6);
+		entry->NoteServerKeyUDP64Source(address, ::GetTickCount64());
 		Notify_ServerRefresh(entry);
 		theApp->ShowUserCount();
 	} catch (const wxString &error) {

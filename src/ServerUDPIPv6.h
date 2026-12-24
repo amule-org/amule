@@ -22,8 +22,9 @@
 //
 // The server UDP socket over IPv6, for one exchange only: OP_GLOBSERVSTATREQ out to the connected
 // server's ST_IPV6, OP_GLOBSERVSTATRES back, plain on TCP+4 or as the obfuscated crypt ping on
-// TCP+12. Pure decisions, no socket. Searches and source requests of every server stay on IPv4,
-// and so does the failure counter.
+// TCP+12. Another server gets the crypt ping only, for the key a cross-server NAT callback over IPv6
+// needs (ForeignKeyPings). Pure decisions, no socket. Searches and source requests of every server
+// stay on IPv4, and so does the failure counter.
 
 #ifndef AMULE_SERVER_UDP_IPV6_H
 #define AMULE_SERVER_UDP_IPV6_H
@@ -31,12 +32,18 @@
 #include "NetworkAddress.h"
 #include "PeerAddressing.h" // Needed for CanKeyEd2kUdpOnIPv6
 #include "ServerNatTIPv6.h" // Needed for ObfuscatedOverIPv6
+#include "Types.h"          // Needed by Constants.h
 
+#include <common/Macros.h>                   // Needed for SEC2MS
 #include <protocol/Protocols.h>              // Needed for OP_EDONKEYPROT
 #include <protocol/ed2k/Client2Server/UDP.h> // Needed for OP_GLOBSERVSTATRES
+#include <protocol/ed2k/Constants.h>         // Needed for UDPSERVSTATREASKTIME
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
+#include <optional>
 #include <vector>
 
 namespace ServerUDPIPv6
@@ -225,6 +232,130 @@ inline void RetirePlainOnObfuscatedAnswer(StatusChallenges &challenges)
 {
 	challenges.plain = 0;
 }
+
+// Where a server answers the crypt ping, and where the ping goes: its TCP port + 12.
+constexpr std::uint16_t kCryptPingPortOffset = 12;
+
+// What a cross-server request over IPv6 does about a server that has not described itself since aMule
+// started. Its description, which names its IPv6, follows a status round, and after a restart that can
+// be hours away while the IPv4 request already works from server.met.
+enum class DescriptionStep
+{
+	Ask,
+	Wait,
+	GiveUp
+};
+constexpr std::uint64_t kDescriptionWaitMs = 15'000;
+constexpr std::uint64_t kDescriptionReaskMs = 600'000;
+inline DescriptionStep NextDescriptionStep(std::uint64_t askedAtMs, std::uint64_t nowMs)
+{
+	if (askedAtMs == 0 || (nowMs >= askedAtMs && nowMs - askedAtMs >= kDescriptionReaskMs)) {
+		return DescriptionStep::Ask;
+	}
+	return nowMs < askedAtMs + kDescriptionWaitMs ? DescriptionStep::Wait : DescriptionStep::GiveUp;
+}
+
+// Whether the key another server gave us for our /64 is due for a new ping. No status round renews it,
+// as one does the IPv4 key, and a restarted server may use another one. The old key is used meanwhile.
+inline bool ForeignKeyIsOld(std::uint64_t keyAtMs, std::uint64_t nowMs)
+{
+	return nowMs >= keyAtMs &&
+	       nowMs - keyAtMs >= SEC2MS(static_cast<std::uint64_t>(UDPSERVSTATREASKTIME));
+}
+
+// The crypt pings to servers we are not connected to, sent when a source of theirs needs the key for our
+// /64. The address comes from the server and may be a third party's, so a few unanswered ones end in a
+// pause.
+class ForeignKeyPings
+{
+public:
+	struct ServerId
+	{
+		std::uint32_t ip = 0;
+		std::uint16_t port = 0;
+		bool operator==(const ServerId &other) const { return ip == other.ip && port == other.port; }
+	};
+
+	static constexpr std::uint64_t kRetryMs = 5'000;
+	static constexpr unsigned kTries = 3;
+	static constexpr std::uint64_t kPauseMs = 600'000;
+	static constexpr std::size_t kMaxServers = 64;
+
+	// Whether a ping to @a server may go now.
+	bool MaySend(const ServerId &server, std::uint64_t now) const
+	{
+		const auto entry = Find(server);
+		return entry == m_entries.end() ||
+		       Elapsed(*entry, now) >= (entry->unanswered < kTries ? kRetryMs : kPauseMs);
+	}
+	void NoteSent(const ServerId &server,
+		const CNetworkAddress &address,
+		std::uint32_t challenge,
+		std::uint64_t now)
+	{
+		Entry sent{ server, address, challenge, now, 1 };
+		const auto entry = Find(server);
+		if (entry != m_entries.end()) {
+			sent.unanswered = entry->unanswered < kTries ? entry->unanswered + 1 : 1;
+			m_entries.erase(entry);
+		} else if (m_entries.size() >= kMaxServers) {
+			m_entries.pop_front();
+		}
+		m_entries.push_back(sent);
+	}
+	// The challenges that may key a datagram from @a source: listed servers can share an IPv6 address.
+	std::vector<std::uint32_t> ChallengesFor(
+		const CNetworkAddress &source, std::uint16_t sourcePort) const
+	{
+		std::vector<std::uint32_t> challenges;
+		for (const Entry &entry : m_entries) {
+			if (SentTo(entry, source, sourcePort)) {
+				challenges.push_back(entry.challenge);
+			}
+		}
+		return challenges;
+	}
+	// The server whose ping this answers, once.
+	std::optional<ServerId> Take(
+		const CNetworkAddress &source, std::uint16_t sourcePort, std::uint32_t challenge)
+	{
+		const auto entry = std::find_if(m_entries.begin(), m_entries.end(), [&](const Entry &sent) {
+			return SentTo(sent, source, sourcePort) && sent.challenge == challenge;
+		});
+		if (entry == m_entries.end()) {
+			return std::nullopt;
+		}
+		const ServerId server = entry->server;
+		m_entries.erase(entry);
+		return server;
+	}
+
+private:
+	struct Entry
+	{
+		ServerId server;
+		CNetworkAddress address;
+		std::uint32_t challenge;
+		std::uint64_t sentAt;
+		unsigned unanswered;
+	};
+	static std::uint64_t Elapsed(const Entry &entry, std::uint64_t now)
+	{
+		return now >= entry.sentAt ? now - entry.sentAt : 0;
+	}
+	static bool SentTo(const Entry &entry, const CNetworkAddress &source, std::uint16_t sourcePort)
+	{
+		return entry.address == source &&
+		       sourcePort == static_cast<std::uint16_t>(entry.server.port + kCryptPingPortOffset);
+	}
+	std::deque<Entry>::const_iterator Find(const ServerId &server) const
+	{
+		return std::find_if(m_entries.begin(), m_entries.end(), [&server](const Entry &entry) {
+			return entry.server == server;
+		});
+	}
+	std::deque<Entry> m_entries;
+};
 
 struct StatusReplyFacts
 {

@@ -56,7 +56,7 @@ transport that runs over IPv6, aMule names its IPv6 endpoint in its own Kad rend
 hash, and dials the frame's source over a transport the frame's list names, or in the usual
 order when the frame has no list. It names its IPv6 endpoint in neither place while a proxy is in use:
 the proxy carries IPv4 only, and the endpoint would show the address behind it. Every other
-NAT-T frame stays on IPv4. The server UDP socket stays on IPv4, with one exception: it is bound
+NAT-T frame stays on IPv4. The server UDP socket stays on IPv4, with two exceptions. It is bound
 dual-stack, and once per ping round to the connected server, in the obfuscated branch and in the
 plain one, it also sends one status request to the IPv6 the server announced (`ST_IPV6`): plain
 (`0x96`) at its UDP port (TCP port + 4) or, when the server announces bit `0x02` of `ST_NATT_IPV6`,
@@ -73,10 +73,13 @@ aMule chose). Only that server's `0x97` answer, from that address and the port o
 taken. It writes users, files, ping, maximum users, soft and hard file limits and LowID users, and,
 apart from the IPv4 fields, the /64 key and the UDP obfuscation port; it does not write the IPv4 UDP
 key, flags, IPv4 obfuscation ports, failure counter or description, which stay with the IPv4
-exchange. A receive error without an IPv4 address is ignored. Searches, source requests and every
-other server stay on IPv4. This needs no NAT-T. It is not sent for an address the server IP filter
-refuses or without a usable IPv6 of our own; with a proxy the datagram is discarded on the way out
-(`CMuleUDPSocket::SendTo`), so it does not leave.
+exchange. A receive error without an IPv4 address is ignored. The other exception is a server we are
+not logged in to: when one of its sources needs a cross-server NAT callback over IPv6, the raw crypt
+ping goes to the IPv6 it describes, and its answer brings only the /64 key and the port
+([NAT_T_Protocol.md](NAT_T_Protocol.md#cross-server-nat-callback-over-ipv6-ed2k-server-0992)).
+Searches and source requests stay on IPv4. The ping to the connected server needs no NAT-T. It is
+not sent for an address the server IP filter refuses or without a usable IPv6 of our own; with a
+proxy the datagram is discarded on the way out (`CMuleUDPSocket::SendTo`), so it does not leave.
 One datagram also goes to a server over IPv6: when the server announces that it takes the NAT-T
 keepalive over IPv6, and its own IPv6 address, a LowID client in a build with IPv6, QUIC and NAT-T
 also sends its proof keepalive there from the client UDP socket, so the server can pass our IPv6

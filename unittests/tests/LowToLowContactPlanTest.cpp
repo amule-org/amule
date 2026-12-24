@@ -206,6 +206,59 @@ TEST(LowToLowContactPlan, NoServerStepWhileAKadRendezvousIsAwaited)
 	ASSERT_EQUALS(1u, PlanLowToLowRetry(facts, std::ref(sends)).steps);
 }
 
+namespace
+{
+SLowToLowFacts AwaitingTheCrossServerAnswer()
+{
+	SLowToLowFacts facts;
+	facts.lastStep = EContactRouteReport::ForeignNatCallback;
+	facts.lastStepAgeMs = NatCallback::kForeignIPv6DelayMs;
+	facts.foreignIPv6Due = true;
+	return facts;
+}
+} // namespace
+
+// The IPv4 request brought no stream: the same step goes on over IPv6, before any Kad rendezvous.
+TEST(LowToLowContactPlan, AnUnansweredCrossServerRequestGoesOverIPv6Too)
+{
+	SFakeSends sends;
+	sends.sent = { ELowToLowTry::ForeignNatCallbackIPv6, ELowToLowTry::KadBuddyRendezvous };
+	const SLowToLowPlan plan = PlanLowToLowRetry(AwaitingTheCrossServerAnswer(), std::ref(sends));
+	ASSERT_EQUALS(1u, plan.steps);
+	ASSERT_TRUE(plan.step == EContactRouteReport::ForeignNatCallback);
+	ASSERT_EQUALS(1u, sends.tried.size());
+}
+
+// While the server's key is missing it does not go, and the Kad rendezvous still waits its turn.
+TEST(LowToLowContactPlan, AHeldBackRequestOverIPv6LeavesTheStepAsItWas)
+{
+	SFakeSends sends;
+	sends.sent = { ELowToLowTry::KadBuddyRendezvous };
+	const SLowToLowPlan plan = PlanLowToLowRetry(AwaitingTheCrossServerAnswer(), std::ref(sends));
+	ASSERT_EQUALS(0u, plan.steps);
+	ASSERT_EQUALS(1u, sends.tried.size());
+	ASSERT_TRUE(sends.tried[0] == ELowToLowTry::ForeignNatCallbackIPv6);
+}
+
+// Not before it is due, not once the step's window is over, and not for another step.
+TEST(LowToLowContactPlan, TheRequestOverIPv6GoesOnlyInItsStep)
+{
+	SLowToLowFacts early = AwaitingTheCrossServerAnswer();
+	early.foreignIPv6Due = false;
+	SLowToLowFacts late = AwaitingTheCrossServerAnswer();
+	late.lastStepAgeMs = kNatStepAnswerWindowMs;
+	SLowToLowFacts other = AwaitingTheCrossServerAnswer();
+	other.lastStep = EContactRouteReport::NatCallback;
+	for (const SLowToLowFacts &facts : { early, late, other }) {
+		SFakeSends sends;
+		sends.sent = { ELowToLowTry::ForeignNatCallbackIPv6 };
+		ASSERT_EQUALS(0u, PlanLowToLowRetry(facts, std::ref(sends)).steps);
+	}
+	SFakeSends sends;
+	sends.sent = { ELowToLowTry::ForeignNatCallbackIPv6 };
+	ASSERT_EQUALS(0u, PlanLowToLowRound(AwaitingTheCrossServerAnswer(), std::ref(sends)).steps);
+}
+
 // Every state of a LowID-to-LowID wait, and every answer its sends can get, against the rules of
 // the step chain.
 namespace
@@ -233,6 +286,8 @@ enum class EKadSource
 struct SOutcomes
 {
 	bool foreign = false;
+	//! The same over IPv6: the server's key is there and the request limits let it out.
+	bool foreignIPv6 = false;
 	//! The hole punch's request limits let it out (it also needs ShouldRequestLowIdHolePunch()).
 	bool punchAdmitted = false;
 	ENatCallbackOutcome natCallback = ENatCallbackOutcome::NotSent;
@@ -250,6 +305,7 @@ struct SCall
 	SLowToLowPlan plan;
 	bool natCallbackSent = false;
 	bool natCallbackResent = false;
+	bool foreignIPv6Sent = false;
 };
 
 // The sends as the production calls behave, with the guards they keep themselves.
@@ -278,6 +334,9 @@ SCall Run(bool round, const SLowToLowFacts &facts, const SOutcomes &outcomes)
 		switch (step) {
 		case ELowToLowTry::ForeignNatCallback:
 			result.sent = outcomes.foreign && !foreignHeld;
+			break;
+		case ELowToLowTry::ForeignNatCallbackIPv6:
+			result.sent = call.foreignIPv6Sent = outcomes.foreignIPv6;
 			break;
 		case ELowToLowTry::ServerHolePunch:
 			result.sent = facts.holePunchAllowed && outcomes.punchAdmitted;
@@ -349,6 +408,9 @@ void CheckChainRules(bool round,
 	rule(plan.steps <= 1, "at most one new step per call");
 	rule(!call.natCallbackResent || facts.lastStep == EContactRouteReport::NatCallback,
 		"copies of the NAT callback request only while it is the step");
+	rule(!call.foreignIPv6Sent || (facts.lastStep == EContactRouteReport::ForeignNatCallback &&
+					      LowToLowStepInWindow(facts.lastStep, facts.lastStepAgeMs)),
+		"the cross-server request over IPv6 only while the IPv4 one is awaited");
 	// Nothing in flight on the Kad side: the punch was the last step.
 	if (!round && facts.lastStep == EContactRouteReport::ServerHolePunch && facts.punchRefused &&
 		outcomes.kad != EKadSource::None) {
@@ -367,9 +429,9 @@ void CheckChainRules(bool round,
 		"the buddy rendezvous only for a source with a buddy");
 	rule(step != EContactRouteReport::DirectNatT || outcomes.kad == EKadSource::Type6,
 		"the direct NAT-T request only for a type 6 source");
-	rule(step == EContactRouteReport::NatCallback || step != facts.lastStep ||
+	rule(step == EContactRouteReport::NatCallback || call.foreignIPv6Sent || step != facts.lastStep ||
 			!LowToLowStepInWindow(facts.lastStep, facts.lastStepAgeMs),
-		"no step again inside its answer window, but the NAT callback");
+		"no step again inside its answer window, but the NAT callback and the request over IPv6");
 	if (!round && facts.fallbackDue && outcomes.natCallback != ENatCallbackOutcome::NotSent) {
 		rule(!IsKadStep(step), "a refused or unanswered punch moves to the NAT callback");
 	}
@@ -403,7 +465,7 @@ const EKadSource kKadSources[] = { EKadSource::None, EKadSource::Buddy, EKadSour
 
 template <typename Visit> void ForEachOutcome(Visit visit)
 {
-	for (int bits = 0; bits < 32; ++bits) {
+	for (int bits = 0; bits < 64; ++bits) {
 		for (ENatCallbackOutcome natCallback : kNatOutcomes) {
 			for (EKadSource kad : kKadSources) {
 				SOutcomes outcomes;
@@ -412,6 +474,7 @@ template <typename Visit> void ForEachOutcome(Visit visit)
 				outcomes.keyStillMissing = (bits & 4) != 0;
 				outcomes.slotReady = (bits & 8) != 0;
 				outcomes.resendDue = (bits & 16) != 0;
+				outcomes.foreignIPv6 = (bits & 32) != 0;
 				outcomes.natCallback = natCallback;
 				outcomes.kad = kad;
 				visit(outcomes, bits);
@@ -436,7 +499,7 @@ TEST(LowToLowContactPlan, EveryRetryKeepsTheChainRules)
 {
 	BrokenRules broken;
 	long cases = 0;
-	for (int bits = 0; bits < (1 << 9); ++bits) {
+	for (int bits = 0; bits < (1 << 10); ++bits) {
 		for (EContactRouteReport last : kLastSteps) {
 			for (std::uint64_t age : kAges) {
 				SLowToLowFacts facts;
@@ -449,6 +512,7 @@ TEST(LowToLowContactPlan, EveryRetryKeepsTheChainRules)
 				facts.fallbackDue = (bits & 64) != 0;
 				facts.punchRefused = (bits & 128) != 0;
 				facts.serverCallbackPending = (bits & 256) != 0;
+				facts.foreignIPv6Due = (bits & 512) != 0;
 				facts.lastStep = last;
 				facts.lastStepAgeMs = age;
 				if (!Reachable(facts)) {

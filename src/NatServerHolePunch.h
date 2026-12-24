@@ -107,6 +107,24 @@ inline InfoEndpoints PlanInfoEndpoints(const Info &info, bool canExpectIPv6)
 	return plan;
 }
 
+// The peer ID of a 0x61 that wakes us for a requester on another server (ed2k-server 0.9.92). No client
+// has it, so it never reads as the answer to a 0x60 of ours.
+constexpr std::uint32_t kForeignWakePeerId = 0xFFFFFFFF;
+
+// The rendezvous a 0x61 starts: the server's punch, or a cross-server NAT callback's.
+inline NatPunch::RendezvousPath InfoPath(const Info &info)
+{
+	return info.peerId == kForeignWakePeerId ? NatPunch::RendezvousPath::NatCallback
+						 : NatPunch::RendezvousPath::ServerPunch;
+}
+
+// Whether a 0x61 says where the server sees our IPv4 UDP. Without the endpoint, one that names an IPv4
+// peer says that the server has no fresh view, and we forget ours. An IPv6-only one says nothing.
+inline bool TellsOurUdpEndpoint(bool ipv6Only, bool hasOwnEndpoint)
+{
+	return hasOwnEndpoint || !ipv6Only;
+}
+
 struct Failure
 {
 	std::uint32_t targetId;

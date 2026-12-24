@@ -55,7 +55,7 @@ with its field.
 | `0x40` | `CONNECT_OPT_NAT_TRAVERSAL_QUIC` (eMuleAI) | Connect options bit | QUIC NAT-T ([Availability and discovery](#availability-and-discovery)) |
 | `0x80` | `CONNECT_OPT_NAT_TRAVERSAL_UTP` (eMuleAI) | Connect options bit | uTP NAT-T |
 | `0x60` | `OP_LOWID_HOLEPUNCH_REQUEST` | Server TCP, client to server | Ask for a punch to a LowID ([ed2k-server LowID hole punch](#ed2k-server-lowid-hole-punch)) |
-| `0x61` | `OP_LOWID_HOLEPUNCH_INFO` | Server TCP, server to client | The other side's endpoint; 25, 29, 30 or 36 bytes |
+| `0x61` | `OP_LOWID_HOLEPUNCH_INFO` | Server TCP, server to client | The other side's endpoint; 25, 29, 30, 36 or 54 bytes |
 | `0x62` | `OP_LOWID_HOLEPUNCH_FAIL` | Server TCP, server to client | The server can't punch |
 | `0x1C` | `OP_CALLBACKREQUEST` | Server TCP, client to server | Stock server callback request |
 | `0x36` | `OP_CALLBACK_FAIL` | Server TCP, server to client | The server refuses a callback |
@@ -74,8 +74,8 @@ with its field.
 | `0x100000` | `SRV_TCPFLG_PUNCH_WAKE` | `OP_IDCHANGE` TCP flag | A `0x60` wakes the target first and waits for its `0x9F` (hole-punch extension) |
 | `0x100000` | `SRV_UDPFLG_FOREIGN_NAT_CALLBACK` | Server status UDP flag | Takes a cross-server `0xA6`; its wake waits for the target's `0x9F`. ed2k-server sets it only with the TCP bit |
 | `0xAC` | `ST_NATT_TOKEN` | `OP_SERVERIDENT` tag | Session token, new at every login; never on UDP |
-| `0xA7` | `ST_NATT_IPV6` | `OP_SERVERIDENT` tag | u8 bit mask. `0x01`: the server takes the proof `0x9F` over IPv6 into a separate slot and appends the peer's IPv6 endpoint to `0x61`. `0x02`: IPv6 obfuscated UDP, which ed2k-server 0.9.91 announces once both of its IPv6 listeners bind. aMule uses `0x01` for the plain proof `0x9F` over IPv6 and `0x02` for the obfuscated one under "require obfuscation" |
-| `0xAE` | `ST_IPV6` | `OP_SERVERIDENT` tag | hash16, the server's own IPv6 in 16 network-order bytes. aMule stores it only when it is a global unicast address with no scope, and does not use it yet. The same id is `CT_MOD_IP_V6` in a client hello |
+| `0xA7` | `ST_NATT_IPV6` | `OP_SERVERIDENT` tag; also in `0xA3` (`OP_SERVER_DESC_RES`), to clients of other servers | u8 bit mask. `0x01`: the server takes the proof `0x9F` over IPv6 into a separate slot and appends the peer's IPv6 endpoint to `0x61`. `0x02`: IPv6 obfuscated UDP, which ed2k-server 0.9.91 announces once both of its IPv6 listeners bind. aMule uses `0x01` for the plain proof `0x9F` over IPv6 and `0x02` for the obfuscated one under "require obfuscation". `0x04`: the [cross-server NAT callback over IPv6](#cross-server-nat-callback-over-ipv6-ed2k-server-0992) |
+| `0xAE` | `ST_IPV6` | `OP_SERVERIDENT` tag; also in `0xA3` (`OP_SERVER_DESC_RES`), to clients of other servers | hash16, the server's own IPv6 in 16 network-order bytes. aMule uses it only when it is a global unicast address with no scope. The same id is `CT_MOD_IP_V6` in a client hello |
 | `0xA9` | `ST_NATT_PROOF` | `OP_SERVERIDENT` tag | u32 = 1: the server takes a proof `0x9F` |
 | `0x92` | `ST_UDPFLAGS` | `OP_SERVERIDENT` tag | The server's UDP flags, the same word as in its status answer |
 | `0xAA` | `CT_MOD_MISCOPTIONS` | Hello tag | Bit 1 (`0x02`, `MOD_MISCOPT_NAT_TRAVERSAL`) uTP NAT-T, bit 4 (`0x10`, `MOD_MISCOPT_NAT_TRAVERSAL_QUIC`) QUIC NAT-T, bit 12 (`0x1000`, `MOD_MISCOPT_KADCALLBACK_CRYPT`) a buddy that relays a Kad callback's crypt fields |
@@ -1118,6 +1118,50 @@ peer on another server then gets the `0xA6` (`OP_NAT_CALLBACKREQUEST`), before t
 its `OP_HELLO`, and the server is chosen as above. The upload side adds a new target only while that
 server has fewer than 15 of its 30 targets, so the download side keeps at least half.
 
+### Cross-server NAT callback over IPv6 (ed2k-server 0.9.92)
+
+The same request goes over IPv6 when the IPv4 one brings no stream (andrey23127/ed2k-server#70). A
+carrier NAT that maps a port per destination defeats the IPv4 punch, while native IPv6 has only
+firewalls to open. It belongs to the same contact step, whose 60 s answer window starts again when it
+goes out, so the next step, a Kad rendezvous, waits that much longer.
+
+- offer: a server names its IPv6 (`0xAE`, `ST_IPV6`) and sets bit `0x04` of `0xA7`
+  (`ST_NATT_IPV6`) in its `0xA3` (`OP_SERVER_DESC_RES`), the only answer it gives to clients that
+  are not logged in to it. aMule keeps both until the next description, not in `server.met`, and
+  needs bit `0x02` too, as the request is obfuscated. A description follows a status answer, which
+  after a restart can be hours away, so when a source needs one that has not come yet, aMule asks
+  for it at once, at most every 10 minutes (`ServerUDPIPv6::NextDescriptionStep()`);
+- key: the server keys the request to our /64. aMule has no such key for a server it is not logged
+  in to, so it sends the obfuscated status request to that server's IPv6 at TCP port + 12, pinned to
+  the source its NAT-T datagrams use, and takes the UDP key and the obfuscation port from the
+  answer. It asks when it sends the IPv4 request, so only when a source needs it. The server chooses
+  that address, so it must be a global one that the IP filter lets through, and after 3 unanswered
+  requests aMule waits 10 minutes (`ServerUDPIPv6::ForeignKeyPings`). A key is asked for again after
+  4.5 hours, when our /64 changes, or when the server describes another address;
+- requester: 6 s after the IPv4 request (the server's 3 s wait for the target, then the IPv4 dial),
+  if the source is still not connected, `0xA6` (`OP_NAT_CALLBACKREQUEST`) goes from the client UDP
+  socket to the server's IPv6 obfuscation port. It has the same bytes, always with our user hash:
+  the server refuses it without. While the key is missing, or the request limits hold it back, it is
+  tried again every 5 s inside the step's 60 s. The limits are those of the IPv4 request, counted
+  apart, as the server does;
+- target: its server wakes it with a 54-byte `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) that names the
+  requester's IPv6 endpoint and hash, no IPv4 one, and peer ID `0xFFFFFFFF`
+  (`NatServerHolePunch::kForeignWakePeerId`), which no client has. The target punches and waits, as
+  for any `0x61` it did not ask for. Its server needs a fresh IPv6 endpoint of it, from the proof
+  `0x9F` (`OP_NATT_KEEPALIVE`) over IPv6, and answers nothing without. The target counts and shows it
+  as a cross-server NAT callback, as it does the IPv4 wake;
+- answer: `0xA7` (`OP_NAT_CALLBACKREQUESTED_UDP`) from the server's IPv6, 45 bytes: `<0 4><0 2>
+  <target_id 4><crypt 1><hash 16><target_ip6 16, network order><target_udp6 2>`. The checks are those
+  of the IPv4 answer. The requester then punches and dials that endpoint, unless a stream to the
+  source is up by then.
+
+Only a LowID-to-LowID contact of a download uses it. A HighID requester, which the target reaches
+over IPv4, and the upload side send the IPv4 request alone.
+
+An IPv6-only `0x61` with zeros for our own UDP endpoint leaves the one we know alone: it says nothing
+about our IPv4. One that names an IPv4 peer without our endpoint still makes aMule forget it, as the
+server then has no fresh view.
+
 ### LowID sources in source exchange
 
 A source-exchange answer normally offers a LowID only in the extended format, with a Kad buddy
@@ -1364,7 +1408,8 @@ stable `key`.
   we act on, counted once per peer: a `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) we punch for, or a NAT
   callback we dial. The extension counts under the ed2k-server punch, and its 5 s fallback dial
   under the NAT callback, as does a cross-server request: on the requester the attempt is the
-  request and the success that source's hello, on the target the wake and the requester's hello.
+  request, one over IPv6 being its own, and the success that source's hello, on the target the wake
+  and the requester's hello.
   A success is a stream to or from that peer, on either side, whose hello is processed within 60
   s (`NatPunch::RendezvousOutcomes`, at most 64 pending). A stream over IPv6 has no IPv4 to match,
   so it completes the rendezvous that named its hash. In every uTP build it holds

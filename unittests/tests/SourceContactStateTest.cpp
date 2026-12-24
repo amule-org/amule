@@ -109,7 +109,9 @@ TEST(SourceContactState, AnAnswerStartsTheChainOver)
 	StartSourceRoute(state, ESourceRoute::Dial, false);
 	state.refreshedRoutes = SourceRouteBit(ESourceRoute::Dial);
 	StartLowToLowRound(state, 5'000);
+	state.nextForeignIPv6Try = 6'000;
 	ASSERT_FALSE(AnswerContact(state));
+	ASSERT_EQUALS(std::uint64_t{ 0 }, state.nextForeignIPv6Try);
 	ASSERT_TRUE(state.route == ESourceRoute::None);
 	ASSERT_EQUALS(0u, state.refreshedRoutes);
 	ASSERT_EQUALS(0u, state.lowToLowRounds);
@@ -136,8 +138,10 @@ TEST(SourceContactState, ARoundStartsWithNothingOut)
 	state.holePunchSentThisRound = true;
 	state.natCallbackHeldBack = true;
 	state.natCallbackAwaitsServerKey = true;
+	state.nextForeignIPv6Try = 6'000;
 	state.holePunchFallback.OnPunchSent(1'000);
 	StartLowToLowRound(state, 7'000);
+	ASSERT_EQUALS(std::uint64_t{ 0 }, state.nextForeignIPv6Try);
 	ASSERT_FALSE(state.holePunchSentThisRound);
 	ASSERT_FALSE(state.natCallbackHeldBack);
 	ASSERT_FALSE(state.natCallbackAwaitsServerKey);

@@ -33,7 +33,9 @@
 #include "ArchSpecific.h"
 #include "NetworkFunctions.h"                        // Needed for IsLowID
 #include "NatPunch.h"                                // Needed for the rendezvous outcome bounds
+#include "NetworkAddress.h"                          // Needed for CNetworkAddress
 #include "ServerIdChange.h"                          // Needed for IdChangeFields
+#include "ServerNatTIPv6.h"                          // Needed for ParseGlobalIPv6
 #include "UdpObfuscationPolicy.h"                    // Needed for ServerWayUdpReady, AwaitsServerKey
 #include "include/protocol/ed2k/Client2Server/TCP.h" // Needed for SRV_TCPFLG_NAT_CALLBACK
 #include "include/protocol/ed2k/Client2Server/UDP.h" // Needed for SRV_UDPFLG_FOREIGN_NAT_CALLBACK
@@ -646,6 +648,18 @@ inline std::vector<std::uint8_t> BuildForeignCallbackRequest(
 	return bytes;
 }
 
+// The request over IPv6 (ed2k-server 0.9.92): the same bytes, always with our hash. The server refuses
+// it without, as it names us to the target by that hash and our IPv6 endpoint.
+inline std::vector<std::uint8_t> BuildForeignCallbackRequestIPv6(
+	std::uint32_t targetId, std::uint8_t crypt, const Hash &ourHash)
+{
+	std::vector<std::uint8_t> bytes = BuildForeignCallbackRequest(targetId, crypt, ourHash);
+	if (bytes.size() == 9) {
+		bytes.insert(bytes.end(), ourHash.begin(), ourHash.end());
+	}
+	return bytes;
+}
+
 struct ForeignCallbackAnswer
 {
 	std::uint32_t targetIp = 0;
@@ -653,6 +667,8 @@ struct ForeignCallbackAnswer
 	std::uint32_t targetId = 0;
 	std::uint8_t crypt = 0;
 	Hash targetHash{};
+	//! The target's address in an answer over IPv6, whose targetIp is 0.
+	CNetworkAddress targetIPv6 = CNetworkAddress::Absent();
 
 	//! The punches and the dial are keyed as for a forward that carries its hash.
 	NatPunch::VouchedPeer Peer() const
@@ -678,7 +694,26 @@ inline std::optional<ForeignCallbackAnswer> ParseForeignCallbackAnswer(
 		forward.seenUdpPort,
 		forward.requesterId,
 		forward.obfuscationSettings,
-		forward.userHash };
+		forward.userHash,
+		CNetworkAddress::Absent() };
+}
+
+// The answer over IPv6: the IPv4 one with address and port zero, then <target_ip6 16><target_udp6 2>.
+inline std::optional<ForeignCallbackAnswer> ParseForeignCallbackAnswerIPv6(
+	const std::uint8_t *data, std::size_t size)
+{
+	if (data == nullptr || size != 45) {
+		return std::nullopt;
+	}
+	const NatCallback::ForwardedCallback forward = NatCallback::ParseForwardedCallback(data, 27);
+	const CNetworkAddress address = ServerNatTIPv6::ParseGlobalIPv6(data + 27);
+	const std::uint16_t udpPort = PeekUInt16(data + 43);
+	if (address.IsAbsent() || udpPort == 0) {
+		return std::nullopt;
+	}
+	return ForeignCallbackAnswer{
+		0, udpPort, forward.requesterId, forward.obfuscationSettings, forward.userHash, address
+	};
 }
 
 struct ForeignRequestFacts
@@ -791,12 +826,20 @@ constexpr std::uint64_t kForeignAnswerResendMs = 5'000;
 // A target that never answered (Lugdunum-only, gone) is not asked again for a while, so source
 // re-asks do not use up the server's per-IP target budget.
 constexpr std::uint64_t kForeignTargetCooldownMs = 600'000;
+// A request over IPv6 follows the IPv4 one that brought no stream by then: the server waits up to 3 s
+// for the target's 0x9F, and the dial after its answer gets NatServerHolePunch::kIPv6FallbackDialDelayMs,
+// with a second for the round trips.
+constexpr std::uint64_t kForeignIPv6DelayMs = 6'000;
+// It is tried again this long after, while the server's key for our /64 is still missing or the request
+// limits hold it back.
+constexpr std::uint64_t kForeignIPv6RetryMs = 5'000;
 constexpr std::size_t kMaxForeignPending = 32;
 constexpr std::size_t kMaxForeignServers = 64;
 constexpr std::size_t kMaxForeignCooldowns = 256;
 
-// Cross-server requests in flight, their per-server limits, and the cooldown of unanswered targets.
-class ForeignCallbackRequests
+// Cross-server requests in flight, their per-server limits, and the cooldown of unanswered targets. A
+// server limits the requests of our IPv4 and of our IPv6 apart, so each family has its own instance.
+template <typename ServerAddress> class BasicForeignCallbackRequests
 {
 public:
 	struct Pending
@@ -805,7 +848,7 @@ public:
 	};
 
 	// True when the request may go out now; it is then pending for its answer.
-	bool TryStart(std::uint32_t serverIp,
+	bool TryStart(const ServerAddress &serverIp,
 		std::uint32_t serverKeyUdp,
 		std::uint32_t targetId,
 		std::uint16_t sourceTcpPort,
@@ -836,8 +879,10 @@ public:
 	// The pending request an answer completes, taken once: a resent copy finds nothing. An answer
 	// whose hash differs from the source's known one is dropped and the request stays pending. The
 	// target then cools down, so a dial that fails is not asked again on the next retry.
-	std::optional<Pending> TakeAnswer(
-		std::uint32_t serverIp, std::uint32_t targetId, const Hash &targetHash, std::uint64_t now)
+	std::optional<Pending> TakeAnswer(const ServerAddress &serverIp,
+		std::uint32_t targetId,
+		const Hash &targetHash,
+		std::uint64_t now)
 	{
 		Expire(now);
 		const auto match = FindPending(serverIp, targetId);
@@ -855,8 +900,10 @@ public:
 	}
 
 	// Whether TakeAnswer() would take this answer, without taking it.
-	bool AnswersPending(
-		std::uint32_t serverIp, std::uint32_t targetId, const Hash &targetHash, std::uint64_t now)
+	bool AnswersPending(const ServerAddress &serverIp,
+		std::uint32_t targetId,
+		const Hash &targetHash,
+		std::uint64_t now)
 	{
 		Expire(now);
 		const auto match = FindPending(serverIp, targetId);
@@ -865,11 +912,11 @@ public:
 
 	// The UDP keys our pending or just-answered requests to that server IP were sent with, each
 	// once. Two listed servers can share an IP with different ports, and so different keys.
-	std::vector<std::uint32_t> PendingKeysFrom(std::uint32_t serverIp, std::uint64_t now)
+	std::vector<std::uint32_t> PendingKeysFrom(const ServerAddress &serverIp, std::uint64_t now)
 	{
 		Expire(now);
 		std::vector<std::uint32_t> keys;
-		const auto add = [&keys, serverIp](std::uint32_t ip, std::uint32_t key) {
+		const auto add = [&keys, &serverIp](const ServerAddress &ip, std::uint32_t key) {
 			if (ip == serverIp && std::find(keys.begin(), keys.end(), key) == keys.end()) {
 				keys.push_back(key);
 			}
@@ -886,7 +933,7 @@ public:
 private:
 	struct PendingEntry
 	{
-		std::uint32_t serverIp;
+		ServerAddress serverIp;
 		std::uint32_t serverKeyUdp;
 		std::uint32_t targetId;
 		std::uint16_t sourceTcpPort;
@@ -900,32 +947,33 @@ private:
 	};
 	struct ServerBudget
 	{
-		std::uint32_t serverIp;
+		ServerAddress serverIp;
 		ServerRequestPacer pacer;
 		std::deque<TargetSeen> targets;
 	};
 	struct Cooldown
 	{
-		std::uint32_t serverIp;
+		ServerAddress serverIp;
 		std::uint32_t targetId;
 		std::uint64_t until;
 	};
 	struct AnsweredKey
 	{
-		std::uint32_t serverIp;
+		ServerAddress serverIp;
 		std::uint32_t serverKeyUdp;
 		std::uint64_t until;
 	};
 
-	std::vector<PendingEntry>::iterator FindPending(std::uint32_t serverIp, std::uint32_t targetId)
+	typename std::vector<PendingEntry>::iterator FindPending(
+		const ServerAddress &serverIp, std::uint32_t targetId)
 	{
 		return std::find_if(
-			m_pending.begin(), m_pending.end(), [serverIp, targetId](const PendingEntry &entry) {
+			m_pending.begin(), m_pending.end(), [&serverIp, targetId](const PendingEntry &entry) {
 				return entry.serverIp == serverIp && entry.targetId == targetId;
 			});
 	}
 
-	bool IsCoolingDown(std::uint32_t serverIp, std::uint32_t targetId, std::uint64_t now) const
+	bool IsCoolingDown(const ServerAddress &serverIp, std::uint32_t targetId, std::uint64_t now) const
 	{
 		return std::any_of(m_cooldowns.begin(), m_cooldowns.end(), [&](const Cooldown &cooldown) {
 			return cooldown.serverIp == serverIp && cooldown.targetId == targetId &&
@@ -955,7 +1003,7 @@ private:
 		}
 	}
 
-	void AddCooldown(std::uint32_t serverIp, std::uint32_t targetId, std::uint64_t until)
+	void AddCooldown(const ServerAddress &serverIp, std::uint32_t targetId, std::uint64_t until)
 	{
 		if (m_cooldowns.size() >= kMaxForeignCooldowns) {
 			m_cooldowns.pop_front();
@@ -963,11 +1011,11 @@ private:
 		m_cooldowns.push_back({ serverIp, targetId, until });
 	}
 
-	ServerBudget &BudgetFor(std::uint32_t serverIp, std::uint64_t now)
+	ServerBudget &BudgetFor(const ServerAddress &serverIp, std::uint64_t now)
 	{
 		const auto found = std::find_if(m_budgets.begin(),
 			m_budgets.end(),
-			[serverIp](const ServerBudget &budget) { return budget.serverIp == serverIp; });
+			[&serverIp](const ServerBudget &budget) { return budget.serverIp == serverIp; });
 		if (found != m_budgets.end()) {
 			return *found;
 		}
@@ -991,6 +1039,9 @@ private:
 	std::deque<Cooldown> m_cooldowns;
 	std::deque<AnsweredKey> m_answeredKeys;
 };
+
+using ForeignCallbackRequests = BasicForeignCallbackRequests<std::uint32_t>;
+using ForeignCallbackRequestsIPv6 = BasicForeignCallbackRequests<CNetworkAddress>;
 
 } // namespace NatCallback
 

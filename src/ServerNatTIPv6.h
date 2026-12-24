@@ -20,9 +20,9 @@
 // along with this program; if not, write to the Free Software
 // Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
 //
-// What an ed2k server announces in OP_SERVERIDENT for the IPv6 hole punch: its own IPv6
-// (ST_IPV6) and the ST_NATT_IPV6 bit mask, and the /64 the IPv6 status answer's key is keyed to.
-// Pure decoding and comparison, no socket.
+// What an ed2k server announces for NAT traversal over IPv6, in OP_SERVERIDENT to its own clients and
+// in OP_SERVER_DESC_RES to those of other servers: its own IPv6 (ST_IPV6) and the ST_NATT_IPV6 bit
+// mask, and the /64 the IPv6 status answer's key is keyed to. Pure decoding and comparison, no socket.
 #ifndef AMULE_SERVER_NATT_IPV6_H
 #define AMULE_SERVER_NATT_IPV6_H
 
@@ -41,6 +41,9 @@ constexpr std::uint8_t NATT_IPV6_KEEPALIVE = 0x01;
 // the IPv6 status answer. ed2k-server 0.9.91 announces it once both of its IPv6 listeners bind.
 constexpr std::uint8_t NATT_IPV6_OBFUSCATED = 0x02;
 
+// The server takes the cross-server NAT callback request over IPv6 (ed2k-server 0.9.92).
+constexpr std::uint8_t NATT_IPV6_FOREIGN = 0x04;
+
 inline bool KeepaliveOverIPv6(std::uint8_t flags) noexcept
 {
 	return (flags & NATT_IPV6_KEEPALIVE) != 0;
@@ -49,6 +52,12 @@ inline bool KeepaliveOverIPv6(std::uint8_t flags) noexcept
 inline bool ObfuscatedOverIPv6(std::uint8_t flags) noexcept
 {
 	return (flags & NATT_IPV6_OBFUSCATED) != 0;
+}
+
+// The request goes obfuscated, so the server's obfuscated IPv6 listeners are needed too.
+inline bool ForeignCallbackOverIPv6(std::uint8_t flags) noexcept
+{
+	return (flags & NATT_IPV6_FOREIGN) != 0 && ObfuscatedOverIPv6(flags);
 }
 
 // Whether the /64 key an IPv6 status answer carried is still ours. The server keys it to the /64 it

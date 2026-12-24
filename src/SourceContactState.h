@@ -75,6 +75,8 @@ struct SSourceContactState
 	//! The source's own target dials us, so our request's success is that source's hello.
 	NatCallback::PendingCallbackRequest natCallbackRequest;
 	std::uint64_t nextForeignRetry = 0;
+	//! When the cross-server request goes over IPv6 too, or 0: not asked, or it went out.
+	std::uint64_t nextForeignIPv6Try = 0;
 	//! LowID-to-LowID rounds started since our last connection with this client.
 	unsigned lowToLowRounds = 0;
 	//! When the last LowID-to-LowID round started: its TCP ask, or its IPv6 callback.
@@ -194,6 +196,7 @@ inline bool AnswerContact(SSourceContactState &state)
 #ifdef ENABLE_NAT_TRAVERSAL
 	state.holePunchFallback.Reset();
 	state.natCallbackHeldBack = false;
+	state.nextForeignIPv6Try = 0;
 	state.lowToLowRounds = 0;
 #endif
 	return afterFailure;
@@ -209,6 +212,7 @@ inline void StartLowToLowRound(SSourceContactState &state, std::uint64_t askedAt
 	state.natCallbackHeldBack = false;
 	state.holePunchFallback.Reset();
 	state.natCallbackAwaitsServerKey = false;
+	state.nextForeignIPv6Try = 0;
 	++state.lowToLowRounds;
 	state.lowToLowRoundStart = askedAt;
 }

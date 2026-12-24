@@ -4302,15 +4302,22 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			# punch, with obfuscation required, over the other transport when the first fails, and when
 			# the server's first status answer comes after the source.
 			set (nat_callbacks)
-			# The same through the server of a source on another server.
+			# The same through the server of a source on another server, also over IPv6 when IPv4 leads
+			# nowhere.
 			set (foreign_callbacks)
 			if (ENABLE_QUIC)
 				list (APPEND nat_callbacks tcp udp after_punch require_quic late_status)
 				list (APPEND foreign_callbacks quic)
+				if (ENABLE_IPV6)
+					list (APPEND foreign_callbacks quic_ipv6 quic_ipv6_known)
+				endif ()
 			endif ()
 			if (ENABLE_UTP)
 				list (APPEND nat_callbacks require_utp)
 				list (APPEND foreign_callbacks utp)
+				if (ENABLE_IPV6)
+					list (APPEND foreign_callbacks utp_ipv6)
+				endif ()
 			endif ()
 			if (ENABLE_UTP AND ENABLE_QUIC)
 				list (APPEND nat_callbacks quic_to_utp utp_to_quic)
