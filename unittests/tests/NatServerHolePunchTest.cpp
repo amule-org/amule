@@ -1562,6 +1562,104 @@ TEST(NatServerHolePunch, ACrossServerAnswerCanBeCheckedWithoutTakingIt)
 	ASSERT_FALSE(requests.AnswersPending(kForeignServer, 201, ForeignHash(7), 40));
 }
 
+TEST(NatServerHolePunch, TheCrossServerRequestOverIPv6AlwaysCarriesOurHash)
+{
+	const auto ours = ForeignHash(0x5A);
+	for (const std::uint8_t crypt : { 0x00, 0x03 }) {
+		const auto bytes = NatCallback::BuildForeignCallbackRequestIPv6(0x01020305, crypt, ours);
+		ASSERT_EQUALS(25, static_cast<int>(bytes.size()));
+		ASSERT_EQUALS(static_cast<int>(crypt), static_cast<int>(bytes[8]));
+		ASSERT_TRUE(std::equal(ours.begin(), ours.end(), bytes.begin() + 9));
+	}
+}
+
+namespace
+{
+// ed2k-server's own test vector: LowID 13 at 2001:db8:cafe::42, here with a global address.
+std::array<std::uint8_t, 46> IPv6Answer()
+{
+	std::array<std::uint8_t, 46> bytes{};
+	PokeUInt32(bytes.data() + 6, 13);
+	bytes[10] = 0x87;
+	std::fill(bytes.begin() + 11, bytes.begin() + 27, 0x44);
+	const std::array<std::uint8_t, 16> address{
+		0x26, 0x06, 0x47, 0, 0x47, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x42
+	};
+	std::copy(address.begin(), address.end(), bytes.begin() + 27);
+	PokeUInt16(bytes.data() + 43, 51234);
+	return bytes;
+}
+} // namespace
+
+TEST(NatServerHolePunch, ParsesACrossServerAnswerOverIPv6)
+{
+	const auto bytes = IPv6Answer();
+	const auto answer = NatCallback::ParseForeignCallbackAnswerIPv6(bytes.data(), 45);
+	ASSERT_TRUE(answer.has_value());
+	ASSERT_TRUE(answer->targetIPv6 == CNetworkAddress::FromString("2606:4700:4700::42"));
+	ASSERT_EQUALS((std::uint16_t)51234, answer->targetUdpPort);
+	ASSERT_EQUALS(13u, answer->targetId);
+	ASSERT_EQUALS(0u, answer->targetIp);
+	ASSERT_TRUE(answer->Peer().cryptOptions == std::optional<std::uint8_t>(0x07));
+	ASSERT_TRUE(answer->Peer().userHash == ForeignHash(0x44));
+	ASSERT_FALSE(NatCallback::ParseForeignCallbackAnswerIPv6(bytes.data(), 44).has_value());
+	ASSERT_FALSE(NatCallback::ParseForeignCallbackAnswerIPv6(bytes.data(), 46).has_value());
+	ASSERT_FALSE(NatCallback::ParseForeignCallbackAnswerIPv6(nullptr, 45).has_value());
+}
+
+TEST(NatServerHolePunch, RefusesACrossServerAnswerOverIPv6WithoutAUsableEndpoint)
+{
+	auto noPort = IPv6Answer();
+	PokeUInt16(noPort.data() + 43, 0);
+	ASSERT_FALSE(NatCallback::ParseForeignCallbackAnswerIPv6(noPort.data(), 45).has_value());
+	auto linkLocal = IPv6Answer();
+	linkLocal[27] = 0xFE;
+	linkLocal[28] = 0x80;
+	ASSERT_FALSE(NatCallback::ParseForeignCallbackAnswerIPv6(linkLocal.data(), 45).has_value());
+}
+
+TEST(NatServerHolePunch, CrossServerRequestsOverIPv6AreKeyedByTheServersAddress)
+{
+	const CNetworkAddress server = CNetworkAddress::FromString("2606:4700:4700::1");
+	const CNetworkAddress other = CNetworkAddress::FromString("2606:4700:4700::2");
+	NatCallback::ForeignCallbackRequestsIPv6 requests;
+	ASSERT_TRUE(requests.TryStart(server, 42, 201, 0, ForeignHash(7), 0));
+	ASSERT_FALSE(requests.TryStart(server, 42, 201, 0, ForeignHash(7), 10));
+	ASSERT_TRUE(requests.PendingKeysFrom(other, 10).empty());
+	ASSERT_EQUALS(42u, requests.PendingKeysFrom(server, 10).front());
+	ASSERT_FALSE(requests.TakeAnswer(other, 201, ForeignHash(7), 20).has_value());
+	ASSERT_FALSE(requests.TakeAnswer(server, 201, ForeignHash(8), 20).has_value());
+	ASSERT_TRUE(requests.TakeAnswer(server, 201, ForeignHash(7), 20).has_value());
+}
+
+// The IPv6 request waits out the IPv4 answer and its dial, and still fits the step's window.
+TEST(NatServerHolePunch, TheRequestOverIPv6WaitsForTheIPv4DialToEnd)
+{
+	ASSERT_TRUE(NatCallback::kForeignIPv6DelayMs >= 3'000 + kIPv6FallbackDialDelayMs);
+	ASSERT_TRUE(NatCallback::kForeignIPv6DelayMs + NatCallback::kForeignIPv6RetryMs <
+		    NatCallback::kForeignRequestTimeoutMs);
+}
+
+TEST(NatServerHolePunch, AWakeForACrossServerRequesterIsANatCallback)
+{
+	Info info{};
+	ASSERT_TRUE(InfoPath(info) == RendezvousPath::ServerPunch);
+	info.peerId = 0x1001;
+	ASSERT_TRUE(InfoPath(info) == RendezvousPath::ServerPunch);
+	info.peerId = kForeignWakePeerId;
+	ASSERT_TRUE(InfoPath(info) == RendezvousPath::NatCallback);
+}
+
+// Before, an IPv6-only 0x61, whose own endpoint is zero, made us forget the IPv4 one we knew.
+TEST(NatServerHolePunch, AnIPv6OnlyInfoWithoutOurEndpointLeavesOursAlone)
+{
+	ASSERT_FALSE(TellsOurUdpEndpoint(true, false));
+	ASSERT_TRUE(TellsOurUdpEndpoint(true, true));
+	// One that names an IPv4 peer: the server has no fresh view of us.
+	ASSERT_TRUE(TellsOurUdpEndpoint(false, false));
+	ASSERT_TRUE(TellsOurUdpEndpoint(false, true));
+}
+
 TEST(NatServerHolePunch, AListedFlaggedServerWithoutAKeyNeedsOnlyItsKey)
 {
 	NatCallback::ForeignServerFacts facts;

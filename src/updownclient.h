@@ -483,6 +483,13 @@ private:
 	//! the request went out; the request limits can hold it back.
 	bool TrySendForeignNatCallbackRequest(unsigned maxTargets = NatCallback::kForeignTargetsPerWindow);
 #endif
+#if defined(ENABLE_IPV6) && defined(AMULE_NAT_TRAVERSAL)
+	//! CServerConnect::PrepareForeignCallbackIPv6() for the ForeignNatCallbackServer().
+	bool PrepareForeignNatCallbackIPv6() const;
+	//! The cross-server request over IPv6, after the IPv4 one brought no stream. Returns whether it
+	//! went out: the server's key can be missing, and the request limits can hold it back.
+	bool TrySendForeignNatCallbackRequestIPv6();
+#endif
 #ifdef AMULE_NAT_TRAVERSAL
 	//! Whether the NAT callback request was held back only by the server's missing UDP key; that key
 	//! is then being recovered. Sent once from RetryLowIdHolePunchRequest() when it arrives.

@@ -795,3 +795,98 @@ TEST(ServerUDPIPv6, AChallengeAnswersOnceAndOnlyItsOwnSlot)
 	ASSERT_EQUALS(0u, challenges.obfuscated);
 	ASSERT_FALSE(challenges.TakeObfuscated(0x12345678));
 }
+
+namespace
+{
+const ForeignKeyPings::ServerId kListed{ 0x0A000001, 4661 };
+const ForeignKeyPings::ServerId kListedToo{ 0x0A000002, 4661 };
+constexpr std::uint16_t kListedCryptPort = 4673;
+
+CNetworkAddress ListedIPv6()
+{
+	return CNetworkAddress::FromString("2606:4700:4700::1111");
+}
+} // namespace
+
+TEST(ServerUDPIPv6, AForeignKeyPingIsAnsweredOnceFromWhereItWent)
+{
+	ForeignKeyPings pings;
+	pings.NoteSent(kListed, ListedIPv6(), 42, 0);
+	const CNetworkAddress other = CNetworkAddress::FromString("2606:4700:4700::1112");
+	ASSERT_TRUE(pings.ChallengesFor(other, kListedCryptPort).empty());
+	ASSERT_TRUE(pings.ChallengesFor(ListedIPv6(), kListedCryptPort - 8).empty());
+	ASSERT_EQUALS(1u, pings.ChallengesFor(ListedIPv6(), kListedCryptPort).size());
+	ASSERT_FALSE(pings.Take(ListedIPv6(), kListedCryptPort, 43).has_value());
+	ASSERT_FALSE(pings.Take(other, kListedCryptPort, 42).has_value());
+	const auto server = pings.Take(ListedIPv6(), kListedCryptPort, 42);
+	ASSERT_TRUE(server.has_value());
+	ASSERT_TRUE(*server == kListed);
+	ASSERT_FALSE(pings.Take(ListedIPv6(), kListedCryptPort, 42).has_value());
+}
+
+// The same server listed under two IPv4 addresses, or two servers behind one IPv6.
+TEST(ServerUDPIPv6, TwoServersThatShareAnIPv6AreToldApartByTheirChallenge)
+{
+	ForeignKeyPings pings;
+	pings.NoteSent(kListed, ListedIPv6(), 42, 0);
+	pings.NoteSent(kListedToo, ListedIPv6(), 43, 0);
+	ASSERT_EQUALS(2u, pings.ChallengesFor(ListedIPv6(), kListedCryptPort).size());
+	const auto server = pings.Take(ListedIPv6(), kListedCryptPort, 43);
+	ASSERT_TRUE(server.has_value());
+	ASSERT_TRUE(*server == kListedToo);
+	ASSERT_EQUALS(1u, pings.ChallengesFor(ListedIPv6(), kListedCryptPort).size());
+}
+
+// A server can name any address, so one that never answers is not pinged for long.
+TEST(ServerUDPIPv6, UnansweredForeignKeyPingsEndInAPause)
+{
+	ForeignKeyPings pings;
+	std::uint64_t now = 0;
+	for (unsigned sent = 0; sent < ForeignKeyPings::kTries; ++sent) {
+		ASSERT_TRUE(pings.MaySend(kListed, now));
+		pings.NoteSent(kListed, ListedIPv6(), 42 + sent, now);
+		ASSERT_FALSE(pings.MaySend(kListed, now + ForeignKeyPings::kRetryMs - 1));
+		// Another server has its own count.
+		ASSERT_TRUE(pings.MaySend(kListedToo, now));
+		now += ForeignKeyPings::kRetryMs;
+	}
+	ASSERT_FALSE(pings.MaySend(kListed, now));
+	const std::uint64_t lastSent = now - ForeignKeyPings::kRetryMs;
+	ASSERT_FALSE(pings.MaySend(kListed, lastSent + ForeignKeyPings::kPauseMs - 1));
+	ASSERT_TRUE(pings.MaySend(kListed, lastSent + ForeignKeyPings::kPauseMs));
+	// Then it starts over.
+	pings.NoteSent(kListed, ListedIPv6(), 50, lastSent + ForeignKeyPings::kPauseMs);
+	ASSERT_TRUE(pings.MaySend(kListed, lastSent + ForeignKeyPings::kPauseMs + ForeignKeyPings::kRetryMs));
+}
+
+TEST(ServerUDPIPv6, ForeignKeyPingsStayBounded)
+{
+	ForeignKeyPings pings;
+	for (std::uint32_t ip = 1; ip <= 1'000; ++ip) {
+		pings.NoteSent({ ip, 4661 }, ListedIPv6(), ip, 0);
+	}
+	ASSERT_EQUALS(
+		ForeignKeyPings::kMaxServers, pings.ChallengesFor(ListedIPv6(), kListedCryptPort).size());
+}
+
+// Asked for again as often as a status round renews an IPv4 key.
+TEST(ServerUDPIPv6, AForeignKeyIsRenewedAfterAStatusRound)
+{
+	const std::uint64_t round = static_cast<std::uint64_t>(UDPSERVSTATREASKTIME) * 1'000;
+	ASSERT_FALSE(ForeignKeyIsOld(5'000, 5'000));
+	ASSERT_FALSE(ForeignKeyIsOld(5'000, 5'000 + round - 1));
+	ASSERT_TRUE(ForeignKeyIsOld(5'000, 5'000 + round));
+	ASSERT_FALSE(ForeignKeyIsOld(5'000, 4'000));
+}
+
+// After a restart the description can be hours away: it is asked for at once, waited for, and not asked
+// for again soon when the server gives none.
+TEST(ServerUDPIPv6, AMissingDescriptionIsAskedForAndWaitedFor)
+{
+	ASSERT_TRUE(NextDescriptionStep(0, 5'000) == DescriptionStep::Ask);
+	ASSERT_TRUE(NextDescriptionStep(5'000, 5'000) == DescriptionStep::Wait);
+	ASSERT_TRUE(NextDescriptionStep(5'000, 5'000 + kDescriptionWaitMs - 1) == DescriptionStep::Wait);
+	ASSERT_TRUE(NextDescriptionStep(5'000, 5'000 + kDescriptionWaitMs) == DescriptionStep::GiveUp);
+	ASSERT_TRUE(NextDescriptionStep(5'000, 5'000 + kDescriptionReaskMs - 1) == DescriptionStep::GiveUp);
+	ASSERT_TRUE(NextDescriptionStep(5'000, 5'000 + kDescriptionReaskMs) == DescriptionStep::Ask);
+}

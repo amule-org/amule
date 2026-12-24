@@ -1007,10 +1007,11 @@ void CClientUDPSocket::OnPacketReceived(
 
 #ifdef ENABLE_NAT_TRAVERSAL
 	if (ipv6Source) {
-		AddDebugLogLineN(logClientUDP,
-			"Client UDP socket: not probing server-way or foreign NAT callbacks for IPv6 "
-			"source " +
-				wxString(source.ToString()) + " (IPv4 only)");
+#ifdef AMULE_NAT_IPV6_PUNCH
+		if (TryProcessForeignNatCallbackIPv6(source, buffer, length)) {
+			return;
+		}
+#endif
 	} else {
 		if (TryProcessServerWayNatCallback(ip, buffer, length)) {
 			return;
@@ -1224,9 +1225,11 @@ struct SServerWayCallback
 // never a client's, so another opcode is logged and dropped.
 template <typename Keys>
 std::optional<SServerWayCallback> DecryptServerWayCallback(
-	uint32 ip, uint8_t *buffer, size_t length, const Keys &keys)
+	const CNetworkAddress &source, uint8_t *buffer, size_t length, const Keys &keys)
 {
 	uint8_t *decrypted = buffer;
+	// Only named in a log line; 0 for an IPv6 server.
+	const uint32 ip = source.ToIPv4NetworkOrderOrZero();
 	const int decryptedLen =
 		DecryptWithServerUdpKeys(keys, static_cast<int>(length), [&](std::uint32_t key) {
 			return CEncryptedDatagramSocket::DecryptReceivedServer(
@@ -1239,7 +1242,7 @@ std::optional<SServerWayCallback> DecryptServerWayCallback(
 	if (decrypted[0] != OP_EDONKEYPROT || decrypted[1] != OP_NAT_CALLBACKREQUESTED_UDP) {
 		AddDebugLogLineN(logClientUDP,
 			CFormat("Unexpected server UDP packet 0x%02x/0x%02x from %s on the client socket") %
-				decrypted[0] % decrypted[1] % Uint32toStringIP(ip));
+				decrypted[0] % decrypted[1] % PeerAddressText(source));
 		return SServerWayCallback{};
 	}
 	return SServerWayCallback{ decrypted + 2, static_cast<size_t>(decryptedLen - 2) };
@@ -1267,12 +1270,13 @@ bool CClientUDPSocket::TryProcessServerWayNatCallback(uint32 ip, uint8_t *buffer
 		return false;
 	}
 
-	const std::optional<SServerWayCallback> body = DecryptServerWayCallback(ip,
-		buffer,
-		length,
-		ServerUdpReceiveKeys(serverListEntry->GetCryptPingReplyPending(),
-			serverListEntry->GetChallenge(),
-			serverListEntry->GetServerKeyUDP()));
+	const std::optional<SServerWayCallback> body =
+		DecryptServerWayCallback(CNetworkAddress::FromIPv4NetworkOrder(ip),
+			buffer,
+			length,
+			ServerUdpReceiveKeys(serverListEntry->GetCryptPingReplyPending(),
+				serverListEntry->GetChallenge(),
+				serverListEntry->GetServerKeyUDP()));
 	if (!body || body->data == nullptr) {
 		return body.has_value();
 	}
@@ -2213,7 +2217,7 @@ void CClientUDPSocket::StartIPv6Handoff(const CNetworkAddress &address,
 	// The datagram from this endpoint is recognised, and the punch burst goes to it, as the IPv4
 	// handling above does for the endpoint the buddy saw.
 	ExpectNatTPeer(address, port, &peer.userHash);
-	m_rendezvousOutcomes.NoteIPv6(NatPunch::RendezvousPath::KadBuddy, peer.userHash, address);
+	NoteRendezvousIPv6(NatPunch::RendezvousPath::KadBuddy, peer.userHash, address);
 	NatPunch::IPv4 requester{};
 	PokeUInt32(requester.data(), requesterIPv4);
 	StartIPv6Punch(address, port, now, NatPunch::RendezvousPath::KadBuddy, peer);
@@ -2823,7 +2827,10 @@ bool CClientUDPSocket::TryProcessForeignNatCallback(uint32 ip, uint8_t *buffer, 
 	const std::uint64_t now = ::GetTickCount64();
 	// Decrypted with the key each request was sent with.
 	const std::optional<SServerWayCallback> body =
-		DecryptServerWayCallback(ip, buffer, length, m_foreignCallbacks.PendingKeysFrom(ip, now));
+		DecryptServerWayCallback(CNetworkAddress::FromIPv4NetworkOrder(ip),
+			buffer,
+			length,
+			m_foreignCallbacks.PendingKeysFrom(ip, now));
 	if (!body || body->data == nullptr) {
 		return body.has_value();
 	}
@@ -2865,6 +2872,79 @@ bool CClientUDPSocket::TryProcessForeignNatCallback(uint32 ip, uint8_t *buffer, 
 	DialRendezvousPeer(answer->targetIp, pending->sourceTcpPort, answer->targetUdpPort, peer);
 	return true;
 }
+
+#ifdef AMULE_NAT_IPV6_PUNCH
+bool CClientUDPSocket::SendForeignNatCallbackRequestIPv6(const CServer &server,
+	uint32 targetId,
+	uint8_t ourCrypt,
+	const std::optional<NatPunch::Hash> &knownHash)
+{
+	const uint32 key = server.GetDescribedServerKeyUDP64();
+	const uint16 port = server.GetObfuscationPortUDP64();
+	if (!Ok() || key == 0 || port == 0 ||
+		!m_foreignCallbacksIPv6.TryStart(
+			server.GetDescribedIPv6(), key, targetId, 0, knownHash, ::GetTickCount64())) {
+		return false;
+	}
+	const auto payload = NatCallback::BuildForeignCallbackRequestIPv6(targetId, ourCrypt, OwnUserHash());
+	CMemFile data(payload.data(), payload.size());
+	CPacket *packet = new CPacket(data, OP_EDONKEYPROT, OP_NAT_CALLBACKREQUEST);
+	AddDebugLogLineN(logClientUDP,
+		CFormat("Client UDP socket: cross-server OP_NAT_CALLBACKREQUEST for source %u to %s") %
+			targetId % AddressWithPort(server.GetDescribedIPv6().ToWxString(), port));
+	theStats::AddUpOverheadOther(
+		SendServerWayObfuscatedIPv6(packet, server.GetDescribedIPv6(), port, key));
+	return true;
+}
+
+bool CClientUDPSocket::TryProcessForeignNatCallbackIPv6(
+	const CNetworkAddress &source, uint8_t *buffer, size_t length)
+{
+	const std::uint64_t now = ::GetTickCount64();
+	const std::optional<SServerWayCallback> body = DecryptServerWayCallback(
+		source, buffer, length, m_foreignCallbacksIPv6.PendingKeysFrom(source, now));
+	if (!body || body->data == nullptr) {
+		return body.has_value();
+	}
+	const std::optional<NatCallback::ForeignCallbackAnswer> answer =
+		NatCallback::ParseForeignCallbackAnswerIPv6(body->data, body->size);
+	if (!answer ||
+		!m_foreignCallbacksIPv6.AnswersPending(source, answer->targetId, answer->targetHash, now)) {
+		AddDebugLogLineN(logClientUDP,
+			"Dropped a cross-server 0xA7 from " + PeerAddressText(source) +
+				": not an answer to a pending request");
+		return true;
+	}
+	// The checks of the IPv4 answer, in its order: a refusal leaves the request for the resend.
+	const wxString target = AddressWithPort(answer->targetIPv6.ToWxString(), answer->targetUdpPort);
+	if (!IsRendezvousPeerAllowed(answer->targetIPv6)) {
+		AddDebugLogLineN(logClientUDP,
+			"Ignored a cross-server 0xA7 from " + PeerAddressText(source) + ": target " + target +
+				" is not allowed");
+		return true;
+	}
+	// The IPv4 dial can still have brought its stream since the request: nothing is left to do.
+	const bool connected = theApp->clientlist->IsConnectedByHash(CMD4Hash(answer->targetHash.data()));
+	CServerConnect *connect = theApp->serverconnect;
+	if (connect == nullptr || (!connected && !connect->RendezvousActionLimiter().Admit(now))) {
+		return true;
+	}
+	if (!m_foreignCallbacksIPv6.TakeAnswer(source, answer->targetId, answer->targetHash, now) ||
+		connected) {
+		return true;
+	}
+	AddDebugLogLineN(logClientUDP,
+		CFormat("Cross-server answer from %s: source %u at %s; dialling") % PeerAddressText(source) %
+			answer->targetId % target);
+	// Both sides punch and the requester dials, as over IPv4.
+	const NatPunch::VouchedPeer peer = answer->Peer();
+	ExpectNatTPeer(answer->targetIPv6, answer->targetUdpPort, &answer->targetHash);
+	StartIPv6Punch(
+		answer->targetIPv6, answer->targetUdpPort, now, NatPunch::RendezvousPath::NatCallback, peer);
+	DialRendezvousPeerIPv6(answer->targetIPv6, answer->targetUdpPort, peer);
+	return true;
+}
+#endif
 
 void CClientUDPSocket::NoteRendezvousDialIn(uint32 ip, uint16 port)
 {

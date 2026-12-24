@@ -1182,6 +1182,15 @@ CClientList::SourceList CClientList::GetClientsByHash(const CMD4Hash &hash)
 	return results;
 }
 
+bool CClientList::IsConnectedByHash(const CMD4Hash &hash)
+{
+	const SourceList clients = GetClientsByHash(hash);
+	return std::any_of(clients.begin(), clients.end(), [](const CClientRef &ref) {
+		const CUpDownClient *client = ref.GetClient();
+		return client != nullptr && client->IsConnected();
+	});
+}
+
 CClientList::SourceList CClientList::GetClientsByIP(unsigned long ip)
 {
 	return GetClientsByIP(CNetworkAddress::FromIPv4NetworkOrderOrAbsent(ip));

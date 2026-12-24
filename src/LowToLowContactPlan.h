@@ -33,6 +33,8 @@
 enum class ELowToLowTry : std::uint8_t
 {
 	ForeignNatCallback,
+	//! The same request over IPv6, when the IPv4 one brought no stream.
+	ForeignNatCallbackIPv6,
 	ServerHolePunch,
 	NatCallback,
 	//! The NAT callback request the server's pacer held back, once a slot is free.
@@ -60,6 +62,8 @@ struct SLowToLowFacts
 	bool holePunchSentThisRound = false;
 	//! The cross-server NAT callback request may be asked again.
 	bool foreignRetryDue = false;
+	//! The cross-server request went out over IPv4 long enough ago to go over IPv6 too.
+	bool foreignIPv6Due = false;
 	bool natCallbackHeldBack = false;
 	bool natCallbackAwaitsServerKey = false;
 	//! Whether the server's UDP key has arrived may be checked again.
@@ -124,11 +128,11 @@ inline void Note(SLowToLowPlan &plan, SState &state, EContactRouteReport step)
 
 /**
  * The next step of a LowID-to-LowID round, at its start or on a tick of its wait: the cross-server
- * request when due; the NAT callback request once the server's key or a pacer slot lets it, or a
- * copy when its answer is late; this round's punch while it is allowed and not out; the NAT
- * callback once the punch is refused or unanswered, or at once when no punch is allowed; the Kad
- * rendezvous while no server path works on the source (MayRetryKadRendezvous()). Nothing goes out
- * while a Kad rendezvous is awaited.
+ * request when due, then over IPv6 while the IPv4 one has brought no stream; the NAT callback request once
+ * the server's key or a pacer slot lets it, or a copy when its answer is late; this round's punch while it is
+ * allowed and not out; the NAT callback once the punch is refused or unanswered, or at once when no punch is
+ * allowed; the Kad rendezvous while no server path works on the source (MayRetryKadRendezvous()). Nothing
+ * goes out while a Kad rendezvous is awaited.
  */
 template <typename Try> SLowToLowPlan PlanLowToLow(const SLowToLowFacts &facts, Try tryStep)
 {
@@ -143,6 +147,12 @@ template <typename Try> SLowToLowPlan PlanLowToLow(const SLowToLowFacts &facts, 
 		return plan;
 	}
 	if (facts.foreignRetryDue && Take(state, tryStep, ELowToLowTry::ForeignNatCallback).sent) {
+		Note(plan, state, EContactRouteReport::ForeignNatCallback);
+		return plan;
+	}
+	if (facts.foreignIPv6Due && state.last == EContactRouteReport::ForeignNatCallback &&
+		LowToLowStepInWindow(state.last, state.ageMs) &&
+		Take(state, tryStep, ELowToLowTry::ForeignNatCallbackIPv6).sent) {
 		Note(plan, state, EContactRouteReport::ForeignNatCallback);
 		return plan;
 	}
@@ -215,6 +225,7 @@ template <typename Try> SLowToLowPlan PlanLowToLowRound(const SLowToLowFacts &fa
 {
 	SLowToLowFacts start = facts;
 	start.foreignRetryDue = true;
+	start.foreignIPv6Due = false;
 	start.holePunchSentThisRound = false;
 	start.natCallbackHeldBack = false;
 	start.natCallbackAwaitsServerKey = false;

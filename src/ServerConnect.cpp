@@ -519,12 +519,8 @@ void CServerConnect::FallbackIPv6CryptPingIfPastWindow()
 	PingServerOverIPv6(entry, 0x55AA0000 + GetRandomUint16(), true);
 }
 
-void CServerConnect::PingServerOverIPv6(const CServer *server, uint32 challenge, bool plainFallback)
+bool CServerConnect::CanPingServerIPv6(const CNetworkAddress &serverIPv6) const
 {
-	if (server == nullptr || !IsCurrentServer(server) || !serverudpsocket) {
-		return;
-	}
-	const CNetworkAddress serverIPv6 = GetConnectedServerIPv6();
 	const bool canPing = PeerAddressing::CanKeyEd2kUdpOnIPv6(serverIPv6);
 	ServerUDPIPv6::PingFacts facts;
 	facts.serverIPv6 = serverIPv6;
@@ -536,7 +532,37 @@ void CServerConnect::PingServerOverIPv6(const CServer *server, uint32 challenge,
 	// source the /64 key is stamped with: a firewalled host advertises none, and the chosen local
 	// one is what the obfuscated keepalive leaves from.
 	facts.ownIPv6 = PeerAddressing::NatTSourceIPv6(GetSocketAdvertisedIPv6(), GetSocketLocalIPv6());
-	if (!ServerUDPIPv6::ShouldPingServerOverIPv6(facts)) {
+	return ServerUDPIPv6::ShouldPingServerOverIPv6(facts);
+}
+
+namespace
+{
+// The crypt ping: its reply is keyed with the challenge, so that must not be guessable.
+CPacket *NewCryptPing(uint32 &challenge)
+{
+	challenge = GetRandomUint32();
+	if (challenge == 0) {
+		challenge++;
+	}
+	std::vector<uint8_t> padding(rand() % 16);
+	for (uint8_t &byte : padding) {
+		byte = static_cast<uint8_t>(rand());
+	}
+	const std::vector<uint8_t> ping = ServerUDPIPv6::BuildCryptPing(challenge, padding);
+	// CPacket only carries the raw bytes: they are not read as a protocol and an opcode.
+	CPacket *packet = new CPacket(ping[1], ping.size() - 2, ping[0]);
+	packet->CopyToDataBuffer(0, ping.data() + 2, ping.size() - 2);
+	return packet;
+}
+} // namespace
+
+void CServerConnect::PingServerOverIPv6(const CServer *server, uint32 challenge, bool plainFallback)
+{
+	if (server == nullptr || !IsCurrentServer(server) || !serverudpsocket) {
+		return;
+	}
+	const CNetworkAddress serverIPv6 = GetConnectedServerIPv6();
+	if (!CanPingServerIPv6(serverIPv6)) {
 		// Do not leave an old challenge armed.
 		serverudpsocket->ClearStatusChallengeIPv6();
 		return;
@@ -552,23 +578,13 @@ void CServerConnect::PingServerOverIPv6(const CServer *server, uint32 challenge,
 	route.obfuscatedInFlightTimedOut =
 		ServerUDPIPv6::RequestRouteIsPlain(plainFallback, IPv6ObfuscatedCryptPingTimedOut());
 	if (ServerUDPIPv6::ChooseStatusRoute(route) == ServerUDPIPv6::StatusRoute::Obfuscated) {
-		// The crypt ping of the IPv4 round, to the server's obfuscation port TCP + 12. Its reply
-		// is keyed with this challenge, so it must not be guessable, and it has its own slot: the
-		// plain request keeps working beside it.
-		uint32 cryptChallenge = GetRandomUint32();
-		if (cryptChallenge == 0) {
-			cryptChallenge++;
-		}
-		std::vector<uint8_t> padding(rand() % 16);
-		for (uint8_t &byte : padding) {
-			byte = static_cast<uint8_t>(rand());
-		}
-		const std::vector<uint8_t> ping = ServerUDPIPv6::BuildCryptPing(cryptChallenge, padding);
-		// CPacket only carries the raw bytes: they are not read as a protocol and an opcode.
-		CPacket *cryptPacket = new CPacket(ping[1], ping.size() - 2, ping[0]);
-		cryptPacket->CopyToDataBuffer(0, ping.data() + 2, ping.size() - 2);
+		// The crypt ping of the IPv4 round, to the server's obfuscation port TCP + 12. Its
+		// challenge has its own slot: the plain request keeps working beside it.
+		uint32 cryptChallenge = 0;
+		CPacket *cryptPacket = NewCryptPing(cryptChallenge);
 		const uint32 cryptSize = cryptPacket->GetPacketSize();
-		const uint16 cryptPort = static_cast<uint16>(server->GetPort() + 12);
+		const uint16 cryptPort =
+			static_cast<uint16>(server->GetPort() + ServerUDPIPv6::kCryptPingPortOffset);
 		AddDebugLogLineN(logServerUDP,
 			CFormat(">> Sending OP__GlobServStatReq (obfuscated) over IPv6 to %s") %
 				AddressWithPort(serverIPv6.ToWxString(), cryptPort));
@@ -589,6 +605,47 @@ void CServerConnect::PingServerOverIPv6(const CServer *server, uint32 challenge,
 	if (serverudpsocket->SendStatusRequestIPv6(packet, serverIPv6, port, challenge)) {
 		theStats::AddUpOverheadServer(size);
 	}
+}
+
+bool CServerConnect::PrepareForeignCallbackIPv6(CServer &server)
+{
+	if (!serverudpsocket || !PeerAddressing::CanKeyEd2kUdpOnIPv6(PeerAddressing::NatTSourceIPv6(
+					GetSocketAdvertisedIPv6(), GetSocketLocalIPv6()))) {
+		return false;
+	}
+	if (!server.IsDescribed()) {
+		switch (ServerUDPIPv6::NextDescriptionStep(
+			server.GetDescriptionAskedAt(), ::GetTickCount64())) {
+		case ServerUDPIPv6::DescriptionStep::Ask:
+			serverudpsocket->RequestDescription(server);
+			return true;
+		case ServerUDPIPv6::DescriptionStep::Wait:
+			return true;
+		case ServerUDPIPv6::DescriptionStep::GiveUp:
+			return false;
+		}
+	}
+	if (!ServerNatTIPv6::ForeignCallbackOverIPv6(server.GetDescribedNattIPv6Flags()) ||
+		!CanPingServerIPv6(server.GetDescribedIPv6())) {
+		return false;
+	}
+	const bool keyIsGood =
+		server.GetDescribedServerKeyUDP64() != 0 &&
+		!ServerUDPIPv6::ForeignKeyIsOld(server.GetServerKeyUDP64Time(), ::GetTickCount64());
+	if (keyIsGood || !serverudpsocket->MaySendForeignKeyPing(server)) {
+		return true;
+	}
+	uint32 challenge = 0;
+	CPacket *ping = NewCryptPing(challenge);
+	const uint32 size = ping->GetPacketSize();
+	AddDebugLogLineN(logServerUDP,
+		"Asking " + server.GetListName() + " for its IPv6 UDP key at " +
+			AddressWithPort(server.GetDescribedIPv6().ToWxString(),
+				static_cast<uint16>(server.GetPort() + ServerUDPIPv6::kCryptPingPortOffset)));
+	if (serverudpsocket->SendForeignKeyPing(ping, server, challenge)) {
+		theStats::AddUpOverheadServer(size);
+	}
+	return true;
 }
 #endif
 
@@ -1141,12 +1198,7 @@ namespace
 // Over either family: a stream the IPv4 dial brought up, or any other one from that peer.
 bool PeerConnected(const NatPunch::VouchedPeer &peer)
 {
-	const CClientList::SourceList clients =
-		theApp->clientlist->GetClientsByHash(CMD4Hash(peer.userHash.data()));
-	return std::any_of(clients.begin(), clients.end(), [](const CClientRef &ref) {
-		const CUpDownClient *client = ref.GetClient();
-		return client != nullptr && client->IsConnected();
-	});
+	return theApp->clientlist->IsConnectedByHash(CMD4Hash(peer.userHash.data()));
 }
 #endif
 

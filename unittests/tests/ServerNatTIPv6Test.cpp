@@ -85,3 +85,14 @@ TEST(ServerNatTIPv6, ObfuscatedFlagLooksAtItsOwnBitOnly)
 	ASSERT_TRUE(ObfuscatedOverIPv6(0xFC | 0x02));
 	ASSERT_FALSE(ObfuscatedOverIPv6(0xFD));
 }
+
+// The request goes obfuscated, so bit 0x04 alone offers nothing we can use.
+TEST(ServerNatTIPv6, ACrossServerCallbackNeedsTheObfuscatedListenersToo)
+{
+	ASSERT_TRUE(ForeignCallbackOverIPv6(0x07));
+	ASSERT_TRUE(ForeignCallbackOverIPv6(0x06));
+	ASSERT_FALSE(ForeignCallbackOverIPv6(0x04));
+	ASSERT_FALSE(ForeignCallbackOverIPv6(0x05));
+	ASSERT_FALSE(ForeignCallbackOverIPv6(0x03));
+	ASSERT_FALSE(ForeignCallbackOverIPv6(0x00));
+}

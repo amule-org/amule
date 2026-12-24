@@ -2325,6 +2325,29 @@ bool CUpDownClient::CryptOptionsUnknown() const
 	return GetSourceFrom() == SF_REMOTE_SERVER && !HasValidHash();
 }
 
+#ifdef AMULE_NAT_TRAVERSAL
+namespace
+{
+// Our CT_SERVER_FLAGS crypt bits, shifted down as the server encodes them.
+uint8_t OurServerCryptBits()
+{
+	return static_cast<uint8_t>((thePrefs::IsClientCryptLayerSupported() ? 0x01 : 0) |
+				    (thePrefs::IsClientCryptLayerRequested() ? 0x02 : 0) |
+				    (thePrefs::IsClientCryptLayerRequired() ? 0x04 : 0));
+}
+
+std::optional<NatPunch::Hash> KnownHash(const CUpDownClient &client)
+{
+	if (!client.HasValidHash()) {
+		return std::nullopt;
+	}
+	NatPunch::Hash hash{};
+	std::copy_n(client.GetUserHash().GetHash(), hash.size(), hash.begin());
+	return hash;
+}
+} // namespace
+#endif
+
 bool CUpDownClient::TrySendForeignNatCallbackRequest(unsigned maxTargets)
 {
 #ifndef AMULE_NAT_TRAVERSAL
@@ -2334,18 +2357,12 @@ bool CUpDownClient::TrySendForeignNatCallbackRequest(unsigned maxTargets)
 	if (server == nullptr) {
 		return false;
 	}
-	// Our CT_SERVER_FLAGS crypt bits, shifted down as the server encodes them.
-	const uint8_t ourCrypt = static_cast<uint8_t>((thePrefs::IsClientCryptLayerSupported() ? 0x01 : 0) |
-						      (thePrefs::IsClientCryptLayerRequested() ? 0x02 : 0) |
-						      (thePrefs::IsClientCryptLayerRequired() ? 0x04 : 0));
-	std::optional<NatPunch::Hash> knownHash;
-	if (HasValidHash()) {
-		NatPunch::Hash hash{};
-		std::copy_n(GetUserHash().GetHash(), hash.size(), hash.begin());
-		knownHash = hash;
-	}
-	if (!theApp->clientudp->SendForeignNatCallbackRequest(
-		    server, GetUserIDHybrid(), ourCrypt, GetUserPort(), knownHash, maxTargets)) {
+	if (!theApp->clientudp->SendForeignNatCallbackRequest(server,
+		    GetUserIDHybrid(),
+		    OurServerCryptBits(),
+		    GetUserPort(),
+		    KnownHash(*this),
+		    maxTargets)) {
 		return false;
 	}
 	// As a NAT callback request: the attempt is the request, its success this source's hello.
@@ -2355,6 +2372,27 @@ bool CUpDownClient::TrySendForeignNatCallbackRequest(unsigned maxTargets)
 #endif
 }
 
+#ifdef AMULE_NAT_IPV6_PUNCH
+bool CUpDownClient::PrepareForeignNatCallbackIPv6() const
+{
+	CServer *server = ForeignNatCallbackServer();
+	return server != nullptr && theApp->serverconnect->PrepareForeignCallbackIPv6(*server);
+}
+
+bool CUpDownClient::TrySendForeignNatCallbackRequestIPv6()
+{
+	const CServer *server = ForeignNatCallbackServer();
+	if (server == nullptr ||
+		!theApp->clientudp->SendForeignNatCallbackRequestIPv6(
+			*server, GetUserIDHybrid(), OurServerCryptBits(), KnownHash(*this))) {
+		return false;
+	}
+	theStats::AddNatCallbackAttempt();
+	m_contact.natCallbackRequest.NoteSent(::GetTickCount64());
+	return true;
+}
+#endif
+
 #ifdef AMULE_NAT_TRAVERSAL
 SLowToLowFacts CUpDownClient::LowToLowFacts(uint64 now) const
 {
@@ -2363,6 +2401,7 @@ SLowToLowFacts CUpDownClient::LowToLowFacts(uint64 now) const
 		NatServerHolePunch::ShouldRequestLowIdHolePunch(BuildLowIdHolePunchRequestFacts(*this));
 	facts.holePunchSentThisRound = m_contact.holePunchSentThisRound;
 	facts.foreignRetryDue = now >= m_contact.nextForeignRetry;
+	facts.foreignIPv6Due = m_contact.nextForeignIPv6Try != 0 && now >= m_contact.nextForeignIPv6Try;
 	facts.natCallbackHeldBack = m_contact.natCallbackHeldBack;
 	facts.natCallbackAwaitsServerKey = m_contact.natCallbackAwaitsServerKey;
 	facts.serverKeyCheckDue = now >= m_contact.nextServerKeyCheck;
@@ -2385,6 +2424,26 @@ SLowToLowTryResult CUpDownClient::TryLowToLowStep(ELowToLowTry step, uint64 now,
 			m_contact.nextForeignRetry = now + NatCallback::kForeignRequestTimeoutMs;
 		}
 		result.sent = TrySendForeignNatCallbackRequest();
+#ifdef AMULE_NAT_IPV6_PUNCH
+		if (result.sent) {
+			// Asks for the server's key now, so the request over IPv6 finds it when it is due.
+			PrepareForeignNatCallbackIPv6();
+			m_contact.nextForeignIPv6Try = now + NatCallback::kForeignIPv6DelayMs;
+		}
+#endif
+		break;
+	case ELowToLowTry::ForeignNatCallbackIPv6:
+#ifdef AMULE_NAT_IPV6_PUNCH
+		// Done once it is out, or when the server takes none. Its description or its key may
+		// still be on the way.
+		m_contact.nextForeignIPv6Try = 0;
+		if (PrepareForeignNatCallbackIPv6()) {
+			result.sent = TrySendForeignNatCallbackRequestIPv6();
+			if (!result.sent) {
+				m_contact.nextForeignIPv6Try = now + NatCallback::kForeignIPv6RetryMs;
+			}
+		}
+#endif
 		break;
 	case ELowToLowTry::ServerHolePunch:
 		result.sent = TrySendLowIdHolePunchRequest();

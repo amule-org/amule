@@ -268,6 +268,13 @@ public:
 		uint32 ip,
 		const std::array<std::uint8_t, 16> *peerHash,
 		bool countAttempt = true);
+	//! The IPv6 address of a rendezvous just noted, so a stream accepted from it names that rendezvous.
+	void NoteRendezvousIPv6(NatPunch::RendezvousPath path,
+		const std::array<std::uint8_t, 16> &peerHash,
+		const CNetworkAddress &address)
+	{
+		m_rendezvousOutcomes.NoteIPv6(path, peerHash, address);
+	}
 	//! Statistics: we sent a NAT callback request for this target, which counted the attempt.
 	void NoteNatCallbackRequested(uint32 targetId);
 	//! No reverse forward from @a targetId has answered our latest request for it yet.
@@ -293,6 +300,14 @@ public:
 		uint16 sourceTcpPort,
 		const std::optional<NatPunch::Hash> &knownHash,
 		unsigned maxTargets = NatCallback::kForeignTargetsPerWindow);
+#endif
+#ifdef AMULE_NAT_IPV6_PUNCH
+	//! The same request over IPv6, to the address @a server describes. False too while the key for our
+	//! /64 is missing (CServerConnect::PrepareForeignCallbackIPv6()).
+	bool SendForeignNatCallbackRequestIPv6(const CServer &server,
+		uint32 targetId,
+		uint8_t ourCrypt,
+		const std::optional<NatPunch::Hash> &knownHash);
 #endif
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 	//! A rendezvous says this peer is about to contact us from this UDP endpoint; only such an
@@ -469,6 +484,7 @@ private:
 	NatPunch::SweepBudget m_kadRequesterHolePunchSweeps;
 	NatCallback::RequestedCallbackTargets m_requestedCallbackTargets;
 	NatCallback::ForeignCallbackRequests m_foreignCallbacks;
+	NatCallback::ForeignCallbackRequestsIPv6 m_foreignCallbacksIPv6;
 	// The Kad buddy's rendezvous limits, apart from the server paths' action budget.
 	NatRendezvous::CServedRendezvousGate m_servedRendezvous;
 	// The served OP_DIRECTCALLBACKREQ: 20 punch schedules a minute. The stock per-IP limit
@@ -581,6 +597,9 @@ private:
 	//! A foreign server's 0xA7 answer to our cross-server request: true once it decrypted with that
 	//! server's key, whether or not it matched a pending request.
 	bool TryProcessForeignNatCallback(uint32 ip, uint8_t *buffer, size_t length);
+#ifdef AMULE_NAT_IPV6_PUNCH
+	bool TryProcessForeignNatCallbackIPv6(const CNetworkAddress &source, uint8_t *buffer, size_t length);
+#endif
 	void HandleHolePunch(uint32 host, uint16 port);
 	bool AnswerWakeWithKeepalive(const NatCallback::ForwardedCallback &callback);
 	//! Whether a rendezvous can punch @a ip now: the socket is up, and @a ip is an address we may

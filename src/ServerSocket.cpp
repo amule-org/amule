@@ -149,27 +149,28 @@ void HandleLowIdHolePunchInfo(
 	}
 	serverconnect->LowIdHolePunchDuplicates().Record(info.userHash, now);
 	// An IPv6-only frame is noted with no IPv4: its stream comes over IPv6 and matches the hash.
-	theApp->clientudp->NoteRendezvousAttempt(
-		NatPunch::RendezvousPath::ServerPunch, ipv6Only ? 0 : peerIP, &info.userHash);
+	const NatPunch::RendezvousPath path = NatServerHolePunch::InfoPath(info);
+	theApp->clientudp->NoteRendezvousAttempt(path, ipv6Only ? 0 : peerIP, &info.userHash);
+	if (ipv6Only) {
+		theApp->clientudp->NoteRendezvousIPv6(path, info.userHash, *endpoints.ipv6);
+	}
 	// A 0x61 without the field means the server has no fresh view of our UDP, not an unchanged one.
 	uint32 ownUdpIP = 0;
 	if (info.ownUdpIP) {
 		const uint32 seen = PeekUInt32(info.ownUdpIP->data());
 		ownUdpIP = IsGoodIP(seen, true) ? seen : 0;
 	}
-	theApp->clientudp->NoteServerSeenUdpIP(ownUdpIP);
-	// For uTP's simultaneous-open tie-break and the port a Kad rendezvous names.
-	theApp->clientudp->NoteServerSeenUdpPort(ownUdpIP != 0 ? info.ownUdpPort : 0, now);
+	if (NatServerHolePunch::TellsOurUdpEndpoint(ipv6Only, ownUdpIP != 0)) {
+		theApp->clientudp->NoteServerSeenUdpIP(ownUdpIP);
+		// For uTP's simultaneous-open tie-break and the port a Kad rendezvous names.
+		theApp->clientudp->NoteServerSeenUdpPort(ownUdpIP != 0 ? info.ownUdpPort : 0, now);
+	}
 	const NatPunch::VouchedPeer peer{ info.userHash, info.peerCrypt };
 	if (ipv6Only) {
 		// The datagram from this endpoint is recognised, and a burst of punches goes to it.
 		theApp->clientudp->ExpectNatTPeer(*endpoints.ipv6, endpoints.udpPort6, &info.userHash);
 #ifdef AMULE_NAT_IPV6_PUNCH
-		theApp->clientudp->StartIPv6Punch(*endpoints.ipv6,
-			endpoints.udpPort6,
-			now,
-			NatPunch::RendezvousPath::ServerPunch,
-			peer);
+		theApp->clientudp->StartIPv6Punch(*endpoints.ipv6, endpoints.udpPort6, now, path, peer);
 		// The punch is out first. The dial has no ExpectedEndpoints entry to mark: it is keyed by an
 		// IPv4 endpoint this frame does not have. The dial follows the usual transport order, the
 		// preferred transport first unless the peer is known to lack it (NextTransport()), as the

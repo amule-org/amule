@@ -244,6 +244,8 @@ public:
 	 * An empty hash simply finds nothing.
 	 */
 	SourceList GetClientsByHash(const CMD4Hash &hash);
+	//! Whether a client with that user hash is connected, over either family.
+	bool IsConnectedByHash(const CMD4Hash &hash);
 
 	/**
 	 * Returns clients with the canonical address. Absence finds nothing;

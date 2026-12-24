@@ -176,6 +176,37 @@ public:
 	// The UDP obfuscation port of the same answer: where the obfuscated 0x9F over IPv6 goes. Not
 	// lazy like the key: the predicate that sends it already stops when the key is gone.
 	uint16 GetObfuscationPortUDP64() const { return m_nObfuscationPortUDP64; }
+#ifdef ENABLE_IPV6
+	// The server's address that gave the key above, and when (GetTickCount64()).
+	void NoteServerKeyUDP64Source(const CNetworkAddress &address, uint64 now)
+	{
+		m_serverKeyUDP64Source = address;
+		m_serverKeyUDP64Time = now;
+	}
+	uint64 GetServerKeyUDP64Time() const { return m_serverKeyUDP64Time; }
+	// The IPv6 and the ST_NATT_IPV6 bits this server announces to clients of other servers, from its
+	// last OP_SERVER_DESC_RES. Not saved: the next one renews them.
+	const CNetworkAddress &GetDescribedIPv6() const { return m_describedIPv6; }
+	uint8 GetDescribedNattIPv6Flags() const { return m_describedNattIPv6Flags; }
+	void SetDescribedNattIPv6(const CNetworkAddress &address, uint8 flags)
+	{
+		m_describedIPv6 = address;
+		m_describedNattIPv6Flags = flags;
+		m_described = true;
+	}
+	//! Such a description came in this session.
+	bool IsDescribed() const { return m_described; }
+	//! When we last asked for one (GetTickCount64()), or 0.
+	uint64 GetDescriptionAskedAt() const { return m_descriptionAskedAt; }
+	void SetDescriptionAskedAt(uint64 now) { m_descriptionAskedAt = now; }
+	//! The /64 key, if it came from the described address: another one has to answer a ping first.
+	uint32 GetDescribedServerKeyUDP64() const
+	{
+		return m_describedIPv6.IsPresent() && m_describedIPv6 == m_serverKeyUDP64Source
+			       ? GetServerKeyUDP64()
+			       : 0;
+	}
+#endif
 
 	bool GetUnicodeSupport() const { return (GetTCPFlags() & SRV_TCPFLG_UNICODE) != 0; }
 	bool GetRelatedSearchSupport() const { return (GetTCPFlags() & SRV_TCPFLG_RELATEDSEARCH) != 0; }
@@ -293,6 +324,12 @@ private:
 	CNetworkAddress m_addrServerKeyUDP64Prefix;
 	uint16 m_nObfuscationPortUDP64;
 #ifdef ENABLE_IPV6
+	uint64 m_serverKeyUDP64Time = 0;
+	CNetworkAddress m_serverKeyUDP64Source = CNetworkAddress::Absent();
+	uint64 m_descriptionAskedAt = 0;
+	bool m_described = false;
+	CNetworkAddress m_describedIPv6 = CNetworkAddress::Absent();
+	uint8 m_describedNattIPv6Flags = 0;
 	EServerIPv6Verdict m_ipv6Verdict = EServerIPv6Verdict::Unknown;
 	bool m_ipv6CallbackOffered = false;
 	CNetworkAddress m_ipv6VerdictAddress;

@@ -43,6 +43,8 @@ public:
 	CServerUDPSocket(amuleIPV4Address &addr, const CProxyData *ProxyData = NULL);
 
 	void SendPacket(CPacket *packet, CServer *host, bool delPacket, bool rawpacket, uint16 port_offset);
+	//! Asks @a server for its name, description and what else OP_SERVER_DESC_RES carries.
+	void RequestDescription(CServer &server);
 	void OnHostnameResolved(uint32 ip);
 	void OnReceiveError(int errorCode, uint32 ip, uint16 port) override;
 #ifdef ENABLE_IPV6
@@ -60,6 +62,14 @@ public:
 	 */
 	bool SendCryptPingIPv6(
 		CPacket *packet, const CNetworkAddress &address, uint16 port, uint32 challenge);
+	/**
+	 * Sends @a packet, the raw crypt ping that carries @a challenge, to the IPv6 that @a server, which
+	 * we are not connected to, describes; takes ownership. Its answer brings the key for our /64
+	 * (CServer::GetDescribedServerKeyUDP64()). False when it was not queued.
+	 */
+	bool SendForeignKeyPing(CPacket *packet, const CServer &server, uint32 challenge);
+	//! Whether no such ping to @a server is awaited, and it left few enough unanswered.
+	bool MaySendForeignKeyPing(const CServer &server) const;
 	//! Forgets the IPv6 requests in flight, so a late answer to either is refused.
 	void ClearStatusChallengeIPv6() { m_statusChallengesIPv6.Clear(); }
 	//! When SendCryptPingIPv6() armed the obfuscated slot (GetTickCount64(); 0 when none is in
@@ -78,7 +88,11 @@ private:
 		const CNetworkAddress &address, uint16 port, uint8_t *buffer, size_t length) override;
 	void ProcessPacket(CMemFile &packet, uint8 opcode, uint32 ip, uint16 port);
 #ifdef ENABLE_IPV6
-	//! A datagram from an IPv6 source: only the connected server's status answer is taken.
+	//! The answer to a SendForeignKeyPing(): true once it decrypted with that ping's challenge.
+	bool TakeForeignKeyAnswer(
+		const CNetworkAddress &address, uint16 port, uint8_t *buffer, size_t length);
+	//! A datagram from an IPv6 source: only the connected server's status answer is taken, and the
+	//! answer to a SendForeignKeyPing().
 	void OnIPv6PacketReceived(
 		const CNetworkAddress &address, uint16 port, uint8_t *buffer, size_t length);
 #endif
@@ -92,6 +106,7 @@ private:
 	//! CServer's, which the IPv4 answer clears: whichever answer came second would otherwise be
 	//! refused, and apart from each other, so one request never disarms the other.
 	ServerUDPIPv6::StatusChallenges m_statusChallengesIPv6;
+	ServerUDPIPv6::ForeignKeyPings m_foreignKeyPings;
 #endif
 };
 
