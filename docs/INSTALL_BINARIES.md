@@ -96,8 +96,8 @@ your distro.
    ```
 
    The candidate must be a 3.x version from `dl.cloudsmith.io`. If it
-   is 2.3.3 from your distro, our repository has no packages for the
-   release that step 1 found. On a distro based on Ubuntu or Debian,
+   comes from your distro instead, our repository has no packages for
+   the release that step 1 found. On a distro based on Ubuntu or Debian,
    do step 1 again and give the release as shown there. On any other
    system, use the [AppImage](#appimage).
 
@@ -228,7 +228,10 @@ what your package manager offers and compare it with the
 [Releases page][rel] if you want the latest upstream version.
 Distro packages are maintained and updated by your distro.
 
-* Debian / Ubuntu: `sudo apt install amule amule-daemon`
+* Debian / Ubuntu: `sudo apt install amule amule-daemon`. Stable
+  releases often have an old version; our
+  [APT repository](#debian-and-ubuntu-apt-repository) has the
+  current one.
 * Fedora: `sudo dnf install amule`
 
 
