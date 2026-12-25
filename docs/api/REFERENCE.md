@@ -1598,16 +1598,16 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 
 **Auth:** `ADMIN`
 
-`POST` bans a client for uploads, the way amuled bans an aggressive one: the client's address is refused, the client counts in the `amule_banned_clients` gauge on [`GET /metrics`](#get-metrics), and its `upload_state` becomes `banned`. A client that holds an upload slot loses it, so the next client in the queue gets the slot. The ban lasts two hours, as an automatic one does. `DELETE` lifts it and clears the client's aggressiveness count, so its next request does not ban it again. `{ecid}` is the client's `ecid` from [`GET /clients`](#get-apiv1clients).
+`POST` bans a client for uploads, the way amuled bans an aggressive one: its `upload_state` becomes `banned` and, when its address can be recorded, that address is refused and counted once in the `amule_banned_clients` gauge on [`GET /metrics`](#get-metrics). A client that holds an upload slot loses it, so the next client in the queue gets the slot. The address ban lasts two hours from the latest ban, as an automatic one does. `DELETE` lifts it and clears the client's aggressiveness count, so its next request does not ban it again. `{ecid}` is the client's `ecid` from [`GET /clients`](#get-apiv1clients).
 
 ```sh
 curl -s -X POST -H "Authorization: Bearer $TOKEN" \
   "http://$HOST/api/v1/clients/4382/ban"
 ```
 
-**Response:** `204 No Content`, whether or not the state moved. `POST` on a banned client and `DELETE` on one that is not banned both succeed and change nothing: a client that is uploading keeps its slot when `DELETE` finds no ban. The change reaches [`GET /clients`](#get-apiv1clients) and the `client_updated` event on the next refresher tick, which this call runs.
+**Response:** `204 No Content`, whether or not the state moved. `POST` on a banned client succeeds and refreshes the recorded address ban without incrementing the gauge again. `DELETE` on a client that is not banned succeeds without changing it: a client that is uploading keeps its slot when `DELETE` finds no ban. The change reaches [`GET /clients`](#get-apiv1clients) and the `client_updated` event on the next refresher tick, which this call runs.
 
-The ban follows the address, not the client. Once the client has disconnected its `ecid` is gone, so `DELETE` answers `404` and the ban ends by itself two hours after it began.
+A recorded ban follows the address, not the client. Once the client has disconnected its `ecid` is gone, so `DELETE` answers `404` and the ban expires two hours after it was last set. Without a usable address the upload state can still be `banned`, but there is no address record to recognize on reconnection.
 
 **Errors:** `400 bad_request` (`{ecid}` is not a non-negative integer), `403 forbidden` (guest token), `404 not_found` (no live client with that ecid), `405 method_not_allowed`, `503 ec_unsupported` (the connected amuled predates the ban operations — they are never sent to a daemon that does not advertise them), `503 ec_unavailable`.
 
@@ -2930,7 +2930,7 @@ Standalone view of the Kad subtree from `/status`, plus the detail fields the st
 
 ### IP filter
 
-The IP-filter *settings* are ordinary preferences (`security.ipfilter_*` on [`GET`/`PATCH /api/v1/preferences`](#get-apiv1preferences)). The two endpoints here are the standalone operations behind the desktop client's Security page buttons: reloading the filter files amuled already has on disk, and downloading a new one.
+The IP-filter *settings* are ordinary preferences (`security.ipfilter_*` on [`GET`/`PATCH /api/v1/preferences`](#get-apiv1preferences)). The two endpoints here are the standalone operations behind the desktop client's Security page buttons: reloading the filter files amuled already has on disk, and downloading a new one. The desktop Statistics filtered-client count records filtering decisions, not distinct connected clients or addresses; repeated refusals can increase it more than once.
 
 Neither reports its outcome in the response — amuled answers both immediately and does the work asynchronously. What actually happened shows up only in the amule log, readable through [`GET /api/v1/logs/amule`](#get-apiv1logsamule) or the `logs` SSE channel. The lines to watch for:
 
@@ -3833,7 +3833,7 @@ Each scrape reads a compact snapshot that amuleapi publishes after a successful 
 | `amule_upload_queue_length` | gauge | Waiting upload clients |
 | `amule_sources_found` | gauge | Download sources found |
 | `amule_shared_files` | gauge | Daemon's shared-file count |
-| `amule_banned_clients` | gauge | Currently banned clients |
+| `amule_banned_clients` | gauge | Recorded banned addresses, not a count of connected client objects; expired records are removed on lookup or cleanup |
 | `amule_downloads` | gauge, `status` | Download rows per status, including completed rows awaiting removal |
 | `amule_disk_free_bytes` | gauge, `dir="temp\|incoming"` | Filesystem free space; unknown values omitted |
 | `amule_ed2k_network_users`, `amule_ed2k_network_files` | gauge | Totals across the known server list, only while connected |
