@@ -178,6 +178,36 @@ class CheckPlatformsTest(unittest.TestCase):
         self.assertEqual(rows["LIBUPNP"], ("LIBUPNP", "1.0", "1.0", "-"))
         self.assertFalse(pins_check.differs(rows["BOOST"]))
 
+    def test_platform_lookups_are_independent(self):
+        for brew_fails in (False, True):
+            for msys2_fails in (False, True):
+                with self.subTest(brew=brew_fails, msys2=msys2_fails):
+                    brew_url = pins_check.HOMEBREW.format("boost")
+                    msys2_url = pins_check.MSYS2.format("boost")
+                    calls = []
+
+                    def fetch(url):
+                        calls.append(url)
+                        if url == brew_url and brew_fails:
+                            raise OSError("brew unavailable")
+                        if url == msys2_url and msys2_fails:
+                            raise OSError("msys2 unavailable")
+                        return platform_fetch(url)
+
+                    pins = {name: "1.0" for name in pins_check.PLATFORM_PACKAGES}
+                    rows, errors = pins_check.check_platforms(pins, fetch)
+                    rows = {row[0]: row for row in rows}
+                    self.assertIn(brew_url, calls)
+                    self.assertIn(msys2_url, calls)
+                    self.assertEqual(rows["BOOST"], ("BOOST", "1.0",
+                                                     "-" if brew_fails else "1.0",
+                                                     "-" if msys2_fails else "1.0"))
+                    self.assertEqual(len(errors), int(brew_fails or msys2_fails))
+                    if errors:
+                        self.assertIn("BOOST", errors[0])
+                        self.assertEqual("Homebrew" in errors[0], brew_fails)
+                        self.assertEqual("MSYS2" in errors[0], msys2_fails)
+
     def test_failed_lookup_keeps_the_row(self):
         def fetch(url):
             raise OSError("offline")
