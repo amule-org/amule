@@ -8,9 +8,8 @@
 // A Known-tab row that is offline has no live ecid, so only the stored
 // credit-store fields (`known`) are shown -- the desktop opens no detail there.
 
-import { api } from "../api.js";
-import { html, useState, useEffect, useStore } from "../dom.js";
-import { Section, statRow, Placeholder, CountryCell, Tabs } from "../components.js";
+import { html, useStore } from "../dom.js";
+import { Section, statRow, Placeholder, CountryCell, Tabs, useSelectedDetail, useDetailScroll } from "../components.js";
 import { formatBytes, formatSpeed, formatInt, formatPercent, formatTimestamp, twin } from "../format.js";
 import { softLabel, identLabel, stateBadge, connectionLabel, peerAddress } from "./client-table.js";
 import { t } from "../i18n.js";
@@ -24,7 +23,7 @@ const yesNo = (v) => v ? t("common_yes") : t("common_no");
 const obfuscation = (c) => c.obfuscation_state && c.obfuscation_state !== "undefined"
   ? t("client_detail_obf_" + c.obfuscation_state) : "—";
 
-function panel(name, sections) {
+function panel(name, sections, bodyScroll) {
   // A single "General" tab: a client has one view, but the tab strip keeps the
   // panel visually consistent with the Downloads / Shared Files detail panels.
   return html`
@@ -36,7 +35,7 @@ function panel(name, sections) {
       </div>
       <${Tabs} tabs=${[{ key: "general", label: t("client_detail_tab_general") }]}
                active="general" onSelect=${() => {}} />
-      <div class="detail-body">
+      <div class="detail-body" ...${bodyScroll}>
         <div class="detail-sections">${sections}</div>
       </div>
     </div>`;
@@ -113,20 +112,12 @@ function clientSections(c) {
 
 export function ClientDetail({ ecid, known }) {
   const clients = useStore("clients") || []; // live tick source (SSE)
-  const [detail, setDetail] = useState(null);
-  const [gone, setGone] = useState(false);
+  const { detail, gone } = useSelectedDetail(ecid == null ? null : "clients/" + ecid, clients);
 
-  useEffect(() => {
-    if (ecid == null) { setDetail(null); setGone(false); return; }
-    let alive = true;
-    api.get("clients/" + ecid)
-      .then((d) => { if (alive) { setDetail(d); setGone(false); } })
-      .catch(() => { if (alive) setGone(true); });
-    return () => { alive = false; };
-  }, [ecid, clients]);
+  const bodyScroll = useDetailScroll();
 
-  if (ecid == null) return known ? panel(known.name, clientSections(known)) : null;
+  if (ecid == null) return known ? panel(known.name, clientSections(known), bodyScroll) : null;
   if (gone) return html`<div class="detail-panel"><${Placeholder} kind="info">${t("client_detail_gone")}<//></div>`;
   if (!detail) return html`<div class="detail-panel"><${Placeholder} kind="loading">${t("client_detail_loading")}<//></div>`;
-  return panel(detail.name, clientSections(detail));
+  return panel(detail.name, clientSections(detail), bodyScroll);
 }

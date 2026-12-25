@@ -2,7 +2,7 @@
 // the two imperative helpers (toast, confirmDialog) reused across views.
 // Class names match app.css.
 
-import { html, render, useState, useEffect, useRef } from "./dom.js";
+import { html, render, useState, useEffect, useLayoutEffect, useRef, useCallback } from "./dom.js";
 import { formatPercent } from "./format.js";
 import { t, tn, terr, getLang } from "./i18n.js";
 import { api, apiUrl } from "./api.js";
@@ -114,6 +114,47 @@ export function prioLabel(d) {
 
 // --- detail-panel building blocks --------------------------------------
 // Shared by the Downloads and Shared Files detail panels (see split-detail.js).
+
+// Keep a live response only for the item it describes. Changing the selected
+// row must not leave the previous item's details or actions visible until the
+// next request finishes; refreshing the same item keeps its current snapshot.
+export function useSelectedDetail(path, liveTick, reload = 0) {
+  const [result, setResult] = useState(null);
+  const selected = useRef(null);
+  // A new visit to the same path is a new selection too (A -> B -> A).
+  if (!selected.current || selected.current.path !== path) {
+    selected.current = { path, next: 0, shown: 0 };
+  }
+  const selection = selected.current;
+  useLayoutEffect(() => () => {
+    if (selected.current === selection) selected.current = null;
+  }, [selection]);
+
+  useEffect(() => {
+    if (path == null) return;
+    const seq = ++selection.next;
+    const show = (detail, gone) => {
+      // A newer request alone must not discard this one: on a slow link the
+      // next live tick can arrive before every answer. Only a newer result
+      // already accepted for this visit or a different selection wins.
+      if (selected.current !== selection || seq <= selection.shown) return;
+      selection.shown = seq;
+      setResult({ selection, detail, gone });
+    };
+    api.get(path).then((detail) => show(detail, false)).catch(() => show(null, true));
+  }, [selection, liveTick, reload]);
+
+  return result && result.selection === selection ? result : { detail: null, gone: false };
+}
+
+// The loading placeholder unmounts the scrolling body, not the detail panel.
+// Keep the last position in the panel and restore it only when the body mounts.
+export function useDetailScroll() {
+  const scrollTop = useRef(0);
+  const ref = useCallback((el) => { if (el) el.scrollTop = scrollTop.current; }, []);
+  const onScroll = (e) => { scrollTop.current = e.currentTarget.scrollTop; };
+  return { ref, onScroll };
+}
 
 // Build a stat row tuple: [label, value, tooltip] with label/tooltip resolved
 // from i18n keys. Consumed by Section() below.

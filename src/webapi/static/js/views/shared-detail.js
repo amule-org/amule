@@ -12,8 +12,8 @@
 
 import { deleteSharedFile } from "../shared-delete.js";
 import { api } from "../api.js";
-import { html, useState, useEffect, useStore } from "../dom.js";
-import { Placeholder, PiecesBar, PiecesLegend, toast, confirmDialog, Section, statRow, IdentityLine, copyText, Tabs, CommentEditor, RenameForm, DownloadLink } from "../components.js";
+import { html, useState, useStore } from "../dom.js";
+import { Placeholder, PiecesBar, PiecesLegend, toast, confirmDialog, Section, statRow, IdentityLine, copyText, Tabs, CommentEditor, RenameForm, DownloadLink, useSelectedDetail, useDetailScroll } from "../components.js";
 import { formatBytes, formatInt, formatDuration, formatSpeed, formatTimestamp, twin, fileTypeLabel } from "../format.js";
 import { FileClients, HIDDEN_EVERYWHERE } from "./client-table.js";
 import { t, terr } from "../i18n.js";
@@ -45,18 +45,12 @@ function completeSources(s) {
 
 export function SharedDetail({ hash, isGuest, mediaBlock }) {
   const shared = useStore("shared") || []; // live tick source (SSE)
-  const [detail, setDetail] = useState(null);
-  const [gone, setGone] = useState(false);
   const [tab, setTab] = useState("details");
+  const [ident, setIdent] = useState("all");
+  const [q, setQ] = useState("");
+  const bodyScroll = useDetailScroll();
 
-  useEffect(() => {
-    if (!hash) { setDetail(null); return; }
-    let alive = true;
-    api.get("shared/" + hash)
-      .then((d) => { if (alive) { setDetail(d); setGone(false); } })
-      .catch(() => { if (alive) setGone(true); });
-    return () => { alive = false; };
-  }, [hash, shared]);
+  const { detail, gone } = useSelectedDetail(hash ? "shared/" + hash : null, shared);
 
   if (!hash) return null;
   if (gone) return html`<div class="detail-panel"><${Placeholder} kind="info">${t("shared_detail_gone")}<//></div>`;
@@ -108,9 +102,10 @@ export function SharedDetail({ hash, isGuest, mediaBlock }) {
         { key: "comments", label: t("detail_tab_comments") },
       ]} active=${tab} onSelect=${setTab} />
 
-      <div class="detail-body">
+      <div class="detail-body" ...${bodyScroll}>
       ${tab === "clients" ? html`
-        <${FileClients} hash=${s.hash} prefsKey="shared_clients" defaultHidden=${SH_HIDDEN}
+        <${FileClients} hash=${s.hash} ident=${ident} setIdent=${setIdent} q=${q} setQ=${setQ}
+                        prefsKey="shared_clients" defaultHidden=${SH_HIDDEN}
                         defaultSort="uploaded" partsTotal=${s.total_part_count} />
       ` : tab === "comments" ? html`
         <div class="detail-comments">

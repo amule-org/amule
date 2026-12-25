@@ -8,7 +8,7 @@
 import { api } from "../api.js";
 import { store } from "../store.js";
 import { html, useState, useEffect, useStore } from "../dom.js";
-import { ProgressBar, Placeholder, PiecesBar, PiecesLegend, toast, confirmDialog, Section, statRow, IdentityLine, copyText, Tabs, CommentEditor, CommentsList, RenameForm, DownloadLink, PRIORITIES, prioValue, prioLabel } from "../components.js";
+import { ProgressBar, Placeholder, PiecesBar, PiecesLegend, toast, confirmDialog, Section, statRow, IdentityLine, copyText, Tabs, CommentEditor, CommentsList, RenameForm, DownloadLink, PRIORITIES, prioValue, prioLabel, useSelectedDetail, useDetailScroll } from "../components.js";
 import { formatBytes, formatSpeed, formatDuration, formatInt, formatPercent, formatTimestamp } from "../format.js";
 import { Icon } from "../icons.js";
 import { FileClients, HIDDEN_EVERYWHERE } from "./client-table.js";
@@ -21,23 +21,17 @@ const DL_HIDDEN = [...HIDDEN_EVERYWHERE, "file", "ul_state", "ul_speed", "upload
 
 export function DownloadDetail({ hash, isGuest, categories = [], onPatch, onDelete, onClear }) {
   const downloads = useStore("downloads") || []; // live tick source (SSE ~500ms)
-  const [detail, setDetail] = useState(null);
-  const [gone, setGone] = useState(false);
   const [tab, setTab] = useState("details");
+  const [ident, setIdent] = useState("all");
+  const [q, setQ] = useState("");
+  const bodyScroll = useDetailScroll();
   const [reload, setReload] = useState(0); // bumped after a rename to refresh the name
 
   // The live re-fetch feeds the Details tab (%, speed, ETA, pieces). The
   // Comments tab needs none of that, so only tick there — elsewhere the detail
   // loads once per file (and once more when returning to Details).
   const liveTick = tab === "details" ? downloads : 0;
-  useEffect(() => {
-    if (!hash) { setDetail(null); return; }
-    let alive = true;
-    api.get("downloads/" + hash)
-      .then((d) => { if (alive) { setDetail(d); setGone(false); } })
-      .catch(() => { if (alive) setGone(true); });
-    return () => { alive = false; };
-  }, [hash, liveTick, reload]);
+  const { detail, gone } = useSelectedDetail(hash ? "downloads/" + hash : null, liveTick, reload);
 
   if (!hash) return null;
   if (gone) return html`<div class="detail-panel"><${Placeholder} kind="info">${t("downloads_detail_gone")}<//></div>`;
@@ -93,9 +87,10 @@ export function DownloadDetail({ hash, isGuest, categories = [], onPatch, onDele
         { key: "comments", label: t("detail_tab_comments") },
       ]} active=${tab} onSelect=${setTab} />
 
-      <div class="detail-body">
+      <div class="detail-body" ...${bodyScroll}>
       ${tab === "clients" ? html`
-        <${FileClients} hash=${d.hash} prefsKey="download_clients" defaultHidden=${DL_HIDDEN}
+        <${FileClients} hash=${d.hash} ident=${ident} setIdent=${setIdent} q=${q} setQ=${setQ}
+                        prefsKey="download_clients" defaultHidden=${DL_HIDDEN}
                         defaultSort="downloaded" a4afEcids=${live.source_ecids || []}
                         partsTotal=${d.total_part_count} files=${downloads} />
       ` : tab === "comments" ? html`
