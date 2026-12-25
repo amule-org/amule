@@ -84,6 +84,7 @@ void CUpDownClient::SetUploadState(uint8 eNewState)
 			m_fSentOutOfPartReqs = 0;
 			m_bDisableCompression = false;
 			m_bIOError = false;
+			m_uploadTurnFailures = 0;
 		}
 
 		// don't add any final cleanups for US_NONE here
@@ -466,6 +467,23 @@ void CUpDownClient::ClearWaitStartTime()
 	if (credits) {
 		credits->ClearWaitStartTime();
 	}
+}
+
+uint64 CUpDownClient::GetUploadWaitStartedAt() const
+{
+	if (!IsInUploadQueue() || m_uploadingfile == nullptr || credits == nullptr) {
+		return 0;
+	}
+	const uint64 waitStart = credits->GetStoredWaitStartTime(GetUserAddress());
+	return waitStart ? TickToUnixTime(waitStart) : 0;
+}
+
+uint64 CUpDownClient::GetLastUploadRequestAt() const
+{
+	if (!IsInUploadQueue() || m_uploadingfile == nullptr || m_dwLastUpRequest == 0) {
+		return 0;
+	}
+	return TickToUnixTime(m_dwLastUpRequest);
 }
 
 void CUpDownClient::ResetSessionUp()
