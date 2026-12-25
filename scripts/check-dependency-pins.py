@@ -238,13 +238,19 @@ def check_platforms(pins, fetch_json):
     rows, errors = [], []
     for name, (formula, package) in PLATFORM_PACKAGES.items():
         brew = msys2 = "-"
-        try:
-            if formula:
+        failures = []
+        if formula:
+            try:
                 brew = fetch_json(HOMEBREW.format(formula))["versions"]["stable"]
-            if package:
+            except FETCH_ERRORS as error:
+                failures.append(f"Homebrew: {error!r}")
+        if package:
+            try:
                 msys2 = msys2_versions(fetch_json, package)[package]
-        except FETCH_ERRORS as error:
-            errors.append(f"{name} on Homebrew or MSYS2: {error!r}")
+            except FETCH_ERRORS as error:
+                failures.append(f"MSYS2: {error!r}")
+        if failures:
+            errors.append(f"{name}: {'; '.join(failures)}")
         rows.append((name, pins[name], brew, msys2))
     return rows, errors
 
