@@ -226,12 +226,25 @@ run(async () => {
         await route.fulfill({ status, json: { error: { code: 'not_found' } } });
         return;
       }
-      // A third file with fewer detail sections exercises scroll clamping.
+      // A third item with fewer detail sections exercises scroll clamping.
       const media = resource !== 'clients' && index < 2 ? {
         title: 'Fixture title', artist: 'Fixture artist', album: 'Fixture album',
         duration_seconds: 45, bitrate_kilobits_per_second: 128, codec: 'fixture',
       } : undefined;
-      await route.fulfill({ json: { ...rows[index], media, name: reply.name || rows[index].name } });
+      const clientFields = resource === 'clients' && index < 2 ? {
+        ed2k_user_id: 12345, high_id: true, ident_state: 'identified',
+        ip: '192.0.2.1', port: 4662, kad_port: 4672, country_code: 'FR',
+        server_ip: '192.0.2.2', server_port: 4661, server_name: 'Fixture server',
+        connection_route: 'dial', software: 'amule', reported_os: 'Linux',
+        client_mod_name: 'Fixture mod', source_origin: 'local_server', obfuscation_state: 'enabled',
+        download_speed_bytes_per_second: 1024, upload_speed_bytes_per_second: 2048,
+        downloaded_bytes_session: 4096, downloaded_bytes_total: 8192,
+        uploaded_bytes_session: 4096, uploaded_bytes_total: 8192,
+        credit_ratio: 1.0, part_progress_percent: 50, upload_queue_position: 2,
+        upload_queue_score: 100, download_file_name: 'Fixture download', upload_file_name: 'Fixture upload',
+        friend: false, friend_slot: false, shared_files_browsable: false,
+      } : {};
+      await route.fulfill({ json: { ...rows[index], media, ...clientFields, name: reply.name || rows[index].name } });
     });
     try {
       await page.goto(server.origin + '/#/' + resource);
@@ -278,40 +291,41 @@ run(async () => {
         assert.equal(await ident.inputValue(), 'identified');
         assert.equal(await q.inputValue(), 'matching peer');
       });
-
-      await check(resource, 'restores details scroll through loading', async ({ panel, select, titled, hold, frames }) => {
-        const body = panel.locator('.detail-body');
-        // Real scrollable panel at its default split height; the first two
-        // files have the same sections, while the third is shorter.
-        const position = await body.evaluate(el => {
-          el.scrollTop = el.scrollHeight;
-          return el.scrollTop;
-        });
-        assert.ok(position > 0, 'fixture must have a scrollable Details tab');
-        await frames();
-        const delayed = hold(1);
-        await select(1);
-        await waitForGate(delayed);
-        await panel.locator('.placeholder-loading').waitFor();
-        delayed.release({ status: 200 });
-        await titled(files[1].name);
-        await frames();
-        assert.equal(await body.evaluate(el => el.scrollTop), position);
-
-        const shorter = hold(2);
-        await select(2);
-        await waitForGate(shorter);
-        await panel.locator('.placeholder-loading').waitFor();
-        shorter.release({ status: 200 });
-        await titled(files[2].name);
-        await frames();
-        const { top, max } = await body.evaluate(el => ({
-          top: el.scrollTop, max: Math.max(0, el.scrollHeight - el.clientHeight),
-        }));
-        assert.ok(max < position, 'the third fixture must have less scrollable content');
-        assert.equal(top, max, 'restored position clamps to the shorter body');
-      });
     }
+
+    await check(resource, 'restores details scroll through loading', async ({ panel, select, titled, hold, frames }) => {
+      const rows = resource === 'clients' ? clients : files;
+      const body = panel.locator('.detail-body');
+      // Real scrollable panel at its default split height; the first two
+      // items have the same sections, while the third is shorter.
+      const position = await body.evaluate(el => {
+        el.scrollTop = el.scrollHeight;
+        return el.scrollTop;
+      });
+      assert.ok(position > 0, 'fixture must have a scrollable detail body');
+      await frames();
+      const delayed = hold(1);
+      await select(1);
+      await waitForGate(delayed);
+      await panel.locator('.placeholder-loading').waitFor();
+      delayed.release({ status: 200 });
+      await titled(rows[1].name);
+      await frames();
+      assert.equal(await body.evaluate(el => el.scrollTop), position);
+
+      const shorter = hold(2);
+      await select(2);
+      await waitForGate(shorter);
+      await panel.locator('.placeholder-loading').waitFor();
+      shorter.release({ status: 200 });
+      await titled(rows[2].name);
+      await frames();
+      const { top, max } = await body.evaluate(el => ({
+        top: el.scrollTop, max: Math.max(0, el.scrollHeight - el.clientHeight),
+      }));
+      assert.ok(max < position, 'the third fixture must have less scrollable content');
+      assert.equal(top, max, 'restored position clamps to the shorter body');
+    });
 
     await check(resource, 'shows responses slower than live updates', async ({ page, select, titled, setSimulation }) => {
       let count = 0;
