@@ -141,6 +141,10 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/amule-artwork-browser/node_modules
         run: node unittests/browser-tests/about-licenses.cjs
+      - name: Check the WebUI Queue tab
+        env:
+          NODE_PATH: ${{ runner.temp }}/amule-artwork-browser/node_modules
+        run: node unittests/browser-tests/upload-queue-tab.cjs
       - uses: actions/upload-artifact@v7
         if: always()
         with:

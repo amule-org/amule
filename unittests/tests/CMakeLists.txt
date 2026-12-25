@@ -4150,11 +4150,13 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 		set_tests_properties (ServerCallbackFailIntegrationTest PROPERTIES LABELS "integration")
 		# A free upload slot goes to a waiting LowID peer that the uploader calls back, here through
 		# its server; with NAT traversal also through a hole punch, below.
-		add_test (NAME UploadCallbackIntegrationTest-server
-			COMMAND ${Python3_EXECUTABLE}
-				${CMAKE_CURRENT_SOURCE_DIR}/UploadCallbackIntegrationTest.py $<TARGET_FILE:amuled> server
-		)
-		set_tests_properties (UploadCallbackIntegrationTest-server PROPERTIES LABELS "integration")
+		foreach (case server refused)
+			add_test (NAME UploadCallbackIntegrationTest-${case}
+				COMMAND ${Python3_EXECUTABLE}
+					${CMAKE_CURRENT_SOURCE_DIR}/UploadCallbackIntegrationTest.py $<TARGET_FILE:amuled> ${case}
+			)
+			set_tests_properties (UploadCallbackIntegrationTest-${case} PROPERTIES LABELS "integration")
+		endforeach ()
 		# A LowID source dials the downloader back when their server relays the callback request.
 		set (server_callbacks ipv4)
 		if (ENABLE_IPV6)

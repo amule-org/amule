@@ -63,6 +63,7 @@ run(async () => {
   await page.locator('#view .clients-fill').waitFor();
 
   const tabByPrefix = text => page.getByRole('tab', { name: new RegExp('^' + text) });
+  await page.getByRole('tab', { name: /^Queue\s*3$/ }).waitFor();
   assert.match(await tabByPrefix('Uploading').innerText(), /1/);
   assert.match(await tabByPrefix('Queue').innerText(), /3/);
 
@@ -92,6 +93,7 @@ run(async () => {
   await page.locator('tbody tr:not(.spacer)', { hasText: 'QueuedLong' }).click();
   const detail = page.locator('.split-bottom');
   await detail.waitFor();
+  await detail.getByText(/^00:02:/).waitFor();
   const before = await detail.innerText();
   assert.ok(before.includes('00:02:'), `expected ticking wait time in detail: ${before}`);
   await delay(1300);
