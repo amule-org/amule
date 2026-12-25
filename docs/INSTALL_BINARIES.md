@@ -16,7 +16,7 @@ For building from source, see [INSTALL.md](INSTALL.md).
   - [AppImage](#appimage)
   - [Flatpak](#flatpak)
   - [Static binaries (headless)](#static-binaries-headless)
-  - [Distro packages (older release)](#distro-packages-older-release)
+  - [Distro packages](#distro-packages)
 - [macOS](#macos)
 - [Windows](#windows)
   - [NSIS installer (recommended)](#nsis-installer-recommended)
@@ -96,8 +96,8 @@ your distro.
    ```
 
    The candidate must be a 3.x version from `dl.cloudsmith.io`. If it
-   is 2.3.3 from your distro, our repository has no packages for the
-   release that step 1 found. On a distro based on Ubuntu or Debian,
+   comes from your distro instead, our repository has no packages for
+   the release that step 1 found. On a distro based on Ubuntu or Debian,
    do step 1 again and give the release as shown there. On any other
    system, use the [AppImage](#appimage).
 
@@ -217,14 +217,21 @@ State lives in `~/.aMule/` exactly as it does for every other
 package, so a static daemon picks up an existing config, shared
 files and partfiles without conversion.
 
-### Distro packages (older release)
+<a name="distro-packages-older-release"></a>
 
-Major distros ship aMule via their official repos, but the version
-is typically the older 2.3.3 (2021) release rather than the
-upstream 3.0.0+ binaries above. Use distro packages only if you
-specifically want the distro-maintained build.
+### Distro packages
 
-* Debian / Ubuntu: `sudo apt install amule amule-daemon`
+Major distros ship aMule via their official repos. The available
+version depends on the distro and its release: some carry recent
+aMule releases, while others may offer an older version. Check
+what your package manager offers and compare it with the
+[Releases page][rel] if you want the latest upstream version.
+Distro packages are maintained and updated by your distro.
+
+* Debian / Ubuntu: `sudo apt install amule amule-daemon`. Stable
+  releases often have an old version; our
+  [APT repository](#debian-and-ubuntu-apt-repository) has the
+  current one.
 * Fedora: `sudo dnf install amule`
 
 
