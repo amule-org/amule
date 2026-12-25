@@ -4110,6 +4110,11 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				${CMAKE_CURRENT_SOURCE_DIR}/GlobalSearchSilentServerIntegrationTest.py $<TARGET_FILE:amuled>
 		)
 		set_tests_properties (GlobalSearchSilentServerIntegrationTest PROPERTIES LABELS "integration")
+		add_test (NAME SearchPagesIntegrationTest
+			COMMAND ${Python3_EXECUTABLE} -u
+				${CMAKE_CURRENT_SOURCE_DIR}/SearchPagesIntegrationTest.py $<TARGET_FILE:amuled>
+		)
+		set_tests_properties (SearchPagesIntegrationTest PROPERTIES LABELS "integration")
 		add_test (NAME PacketReceiveIntegrationTest
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/PacketReceiveIntegrationTest.py $<TARGET_FILE:amuled>
@@ -5075,6 +5080,7 @@ foreach (ec_wire_test IN ITEMS
 	PartialUpdatePollingIntegrationTest
 	PublishMetrics-kad2
 	PathDefaultsIntegrationTest
+	SearchPagesIntegrationTest
 	SearchParamsRestoreIntegrationTest
 	SearchResultDownloadIntegrationTest
 	ServerCallbackFailIntegrationTest
@@ -5152,6 +5158,7 @@ foreach (long_test IN ITEMS
 	ShareExclusionLifecycleIntegrationTest:39
 	StatusEventsIntegrationTest:38
 	UploadEndedIntegrationTest:35
+	SearchPagesIntegrationTest:43
 	CompletedFileDeleteIntegrationTest:29
 	SleepModeDaemonIntegrationTest:26
 	AmuleApiRestartIntegrationTest:24

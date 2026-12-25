@@ -54,6 +54,7 @@
 #include "Packet.h"      // Needed for CPacket
 #include "Tag.h"         // Needed for CTag (StoredSearches.met parameter tags)
 #include "GuiEvents.h"   // Needed for Notify_*
+#include "GetTickCount.h"
 
 #ifndef AMULE_DAEMON
 #include "amuleDlg.h"  // Needed for CamuleDlg
@@ -67,12 +68,20 @@
 ///////////////////////////////////////////////////////////
 // CSearchList
 
+namespace
+{
+constexpr int SEARCH_TIMER_ID = 1;
+constexpr int PAGE_TIMER_ID = 2;
+} // namespace
+
 wxBEGIN_EVENT_TABLE(CSearchList, wxEvtHandler)
-	EVT_MULE_TIMER(wxID_ANY, CSearchList::OnGlobalSearchTimer)
+	EVT_MULE_TIMER(SEARCH_TIMER_ID, CSearchList::OnGlobalSearchTimer)
+	EVT_MULE_TIMER(PAGE_TIMER_ID, CSearchList::OnPageTimer)
 wxEND_EVENT_TABLE()
 
 CSearchList::CSearchList()
-: m_searchTimer(this, 0 /* Timer-id doesn't matter. */)
+: m_searchTimer(this, SEARCH_TIMER_ID)
+, m_pageTimer(this, PAGE_TIMER_ID)
 , m_searchType(LocalSearch)
 , m_searchInProgress(false)
 , m_currentSearch(-1)
@@ -80,6 +89,9 @@ CSearchList::CSearchList()
 , m_KadSearchFinished(true)
 , m_ed2kSearchFinished(true)
 , m_awaitingServerAnswer(false)
+, m_pageRequest(PageRequest::None)
+, m_pagesAsked(0)
+, m_skipAnswer(false)
 , m_searchStart(0)
 , m_shuttingDown(false)
 , m_storedSearchesDirty(false)
@@ -95,6 +107,7 @@ CSearchList::~CSearchList()
 	m_shuttingDown = true;
 	StopSearch();
 	m_searchTimer.Stop();
+	m_pageTimer.Stop();
 	m_searchPacket.reset();
 	// Searches with zero hits still own Kad work and per-search bookkeeping.
 	while (!m_searchStrings.empty()) {
@@ -761,6 +774,10 @@ wxString CSearchList::StartNewSearch(uint32 *searchID, SearchType type, CSearchP
 			// other terminal path, and a global one's sweep is armed by the very answer we are
 			// waiting for.
 			m_awaitingServerAnswer = true;
+			m_pagesAsked = 0;
+			// The server answers in order, so a page of an earlier search comes first.
+			m_skipAnswer = m_pageAskedAt &&
+				       ::GetTickCount64() - *m_pageAskedAt < SERVER_ANSWER_TIMEOUT_MS;
 			m_searchTimer.Start(SERVER_ANSWER_TIMEOUT_MS, true /* one shot */);
 
 			if (type == GlobalSearch || type == AllSearch) {
@@ -809,6 +826,65 @@ wxString CSearchList::StartNewSearch(uint32 *searchID, SearchType type, CSearchP
 	return "";
 }
 
+void CSearchList::ServerConnected()
+{
+	m_pageAskedAt.reset();
+	m_skipAnswer = false;
+}
+
+void CSearchList::ServerAnswered(bool moreAvailable)
+{
+	const bool firstPage = m_searchInProgress && m_awaitingServerAnswer;
+	if (!firstPage && m_pageRequest != PageRequest::Sent) {
+		// A late answer. Its results are kept, but it asks for nothing more.
+		return;
+	}
+
+	StopPages();
+	if (moreAvailable && m_pagesAsked < MAX_EXTRA_PAGES) {
+		m_pageRequest = PageRequest::Due;
+		m_pageTimer.Start(PAGE_INTERVAL_MS, true /* one shot */);
+	}
+
+	if (firstPage) {
+		LocalSearchEnd();
+	} else if (m_pageRequest == PageRequest::None) {
+		PagesEnd();
+	}
+}
+
+void CSearchList::OnPageTimer(CTimerEvent &WXUNUSED(evt))
+{
+	if (m_pageRequest == PageRequest::Due && theApp->IsConnectedED2K()) {
+		CPacket *packet = new CPacket(OP_QUERY_MORE_RESULT, 0, OP_EDONKEYPROT);
+		theStats::AddUpOverheadServer(packet->GetPacketSize());
+		AddDebugLogLineN(logServer, "Asking the server for more search results");
+		theApp->serverconnect->SendPacket(packet, true);
+		++m_pagesAsked;
+		m_pageAskedAt = ::GetTickCount64();
+		m_pageRequest = PageRequest::Sent;
+		m_pageTimer.Start(SERVER_ANSWER_TIMEOUT_MS, true /* one shot */);
+	} else if (m_pageRequest != PageRequest::None) {
+		// Not connected any more, or no answer in time.
+		StopPages();
+		PagesEnd();
+	}
+}
+
+void CSearchList::StopPages()
+{
+	m_pageRequest = PageRequest::None;
+	m_pageTimer.Stop();
+}
+
+void CSearchList::PagesEnd()
+{
+	// A global search ends with its sweep, which waits for the pages.
+	if (m_searchInProgress && m_searchType == LocalSearch) {
+		FinalizeLocalSearch();
+	}
+}
+
 void CSearchList::LocalSearchEnd()
 {
 	if (!m_searchInProgress || !m_awaitingServerAnswer) {
@@ -830,14 +906,17 @@ void CSearchList::LocalSearchEnd()
 		// Ensure that every global search starts over.
 		theApp->serverlist->RemoveObserver(&m_serverQueue);
 		m_searchTimer.Start(750);
-	} else {
+	} else if (m_pageRequest == PageRequest::None) {
 		FinalizeLocalSearch();
+	} else {
+		m_searchTimer.Stop();
 	}
 }
 
 void CSearchList::FinalizeLocalSearch()
 {
 	m_searchTimer.Stop();
+	StopPages();
 	m_awaitingServerAnswer = false;
 	m_searchInProgress = false;
 	m_ed2kSearchFinished = true;
@@ -958,7 +1037,7 @@ uint8 CSearchList::GetSearchLifecyclePercent() const
 		return (pct > 100) ? 100 : (uint8)pct;
 	}
 
-	// LocalSearch is instantaneous and never observed RUNNING here.
+	// LocalSearch has no measurable progress.
 	return 0;
 }
 
@@ -1068,6 +1147,10 @@ void CSearchList::OnGlobalSearchTimer(CTimerEvent &WXUNUSED(evt))
 			}
 		}
 	}
+	if (m_pageRequest != PageRequest::None) {
+		// The connected server still has results for us. This timer ticks again.
+		return;
+	}
 	// No more servers left to ask. Natural completion -- preserve m_currentSearch so
 	// GetSearchLifecycleState reports FINISHED, not IDLE.
 	FinalizeGlobalSearch();
@@ -1169,6 +1252,12 @@ bool CSearchList::CanFileServerAnswer() const
 void CSearchList::ProcessSearchAnswer(
 	const uint8_t *in_packet, uint32_t size, bool optUTF8, uint32_t serverIP, uint16_t serverPort)
 {
+	m_pageAskedAt.reset();
+	if (m_skipAnswer) {
+		m_skipAnswer = false;
+		AddDebugLogLineN(logServer, "Dropped more search results of an earlier search");
+		return;
+	}
 	if (!CanFileServerAnswer()) {
 		return;
 	}
@@ -1180,6 +1269,8 @@ void CSearchList::ProcessSearchAnswer(
 			std::make_unique<CSearchFile>(packet, optUTF8, m_currentSearch, serverIP, serverPort);
 		AddToList(std::move(file), false);
 	}
+
+	ServerAnswered(packet.GetLength() - packet.GetPosition() == 1 && packet.ReadUInt8() == 1);
 }
 
 void CSearchList::ProcessUDPSearchAnswer(
@@ -1660,6 +1751,7 @@ void CSearchList::FinalizeGlobalSearch()
 	m_searchPacket.reset();
 	m_searchInProgress = false;
 	m_searchTimer.Stop();
+	StopPages();
 	m_awaitingServerAnswer = false;
 	if (!m_shuttingDown) {
 		// Discard the completed sweep before another request starts waiting for TCP.

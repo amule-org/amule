@@ -660,7 +660,6 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 				true /*(cur_srv && cur_srv->GetUnicodeSupport())*/,
 				cur_srv ? cur_srv->GetIP() : 0,
 				cur_srv ? cur_srv->GetPort() : 0);
-			theApp->searchlist->LocalSearchEnd();
 			break;
 		}
 		case OP_FOUNDSOURCES_OBFU:

@@ -407,6 +407,7 @@ void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 			    sender->cur_server->GetListName() % sender->cur_server->GetFullIP() %
 			    sender->GetConnectPort());
 		connectedsocket = sender;
+		theApp->searchlist->ServerConnected();
 #ifdef ENABLE_IPV6
 		// The IPv6 status challenges belong to the connection that asked: a crypt ping that timed
 		// out on the previous server must not force this server's first IPv6 request to the plain

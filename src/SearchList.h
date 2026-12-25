@@ -32,6 +32,7 @@
 #include "SearchResultIndex.h" // Needed for CSearchResultIndex
 #include <common/SmartPtr.h>   // Needed for CSmartPtr
 #include <memory>
+#include <optional>
 #include <set>    // Needed for std::set (per-search Kad completion)
 #include <map>    // Needed for std::map (per-search start times)
 #include <vector> // Needed for std::vector (same-hash result fan-out)
@@ -298,8 +299,8 @@ public:
 	// lifetime, which the FINISHED state snaps to 100.
 	uint8 GetSearchLifecyclePercent() const;
 
-	/** This function is called once the local (ed2k) search has ended. */
-	void LocalSearchEnd();
+	/** A server logged us in. No answer to a request of an earlier connection can come now. */
+	void ServerConnected();
 
 	// GetSearchResults() is inherited from CSearchResultIndex, which holds the
 	// per-search result index this class fills through IndexResult().
@@ -391,7 +392,8 @@ public:
 		const wxString &directory);
 
 	/**
-	 * Processes a search result sent via TCP from the local server. All results are added.
+	 * Processes a search result sent via TCP from the local server. All results are added,
+	 * unless they are a page of an earlier search.
 	 *
 	 * @param packet The packet containing one or more search results.
 	 * @param size the length of the packet.
@@ -477,6 +479,21 @@ private:
 	/** Event-handler for global searches. */
 	void OnGlobalSearchTimer(CTimerEvent &evt);
 
+	/** Asks for the next page of results if there is one, up to MAX_EXTRA_PAGES. */
+	void ServerAnswered(bool moreAvailable);
+
+	/** Sends the page request that is due, or gives up on one that got no answer. */
+	void OnPageTimer(CTimerEvent &evt);
+
+	/** Forgets a page request that is due or sent. */
+	void StopPages();
+
+	/** No more pages will come: ends a local search. */
+	void PagesEnd();
+
+	/** The connected server answered, or its time ran out: starts the sweep or ends the search. */
+	void LocalSearchEnd();
+
 	/**
 	 * Shared cleanup for global-search completion. Releases the search packet, stops the
 	 * timer, notifies 100% progress, and sets m_ed2kSearchFinished. Callers decide whether
@@ -519,6 +536,18 @@ private:
 	static const int SERVER_ANSWER_TIMEOUT_MS = 12000;
 
 	/**
+	 * How many pages to ask for after the first. A Lugdunum server answers two at once, but
+	 * holds back the next ones for up to 15 s.
+	 */
+	static const unsigned MAX_EXTRA_PAGES = 2;
+
+	/**
+	 * The pause between an answer and the next page request. A Lugdunum server answers a request
+	 * that comes within a second with an empty page, which says that there are no more.
+	 */
+	static const int PAGE_INTERVAL_MS = 2000;
+
+	/**
 	 * Adds the specified file to the current search's results.
 	 *
 	 * @param toadd The result to add.
@@ -535,6 +564,9 @@ private:
 
 	//! Timer used for global search intervals.
 	CTimer m_searchTimer;
+
+	//! One-shot timer for the pause before a page request, then for the wait for its answer.
+	CTimer m_pageTimer;
 
 	//! The current search-type, regarding the last/current search.
 	SearchType m_searchType;
@@ -611,6 +643,24 @@ private:
 	 * the observer), so it cannot say.
 	 */
 	bool m_awaitingServerAnswer;
+
+	//! The request for the next page of the connected server's results.
+	enum class PageRequest
+	{
+		None,
+		Due,
+		Sent
+	};
+	PageRequest m_pageRequest;
+
+	//! Page requests sent for the current search.
+	unsigned m_pagesAsked;
+
+	//! When the last page request went out, until an answer comes. Kept when its search stops.
+	std::optional<uint64_t> m_pageAskedAt;
+
+	//! The next answer is a page of an earlier search.
+	bool m_skipAnswer;
 
 	//! Wall-clock start of the current/last search. Stamped in StartNewSearch; feeds the Kad
 	//! cosmetic progress ramp in GetSearchLifecyclePercent.
