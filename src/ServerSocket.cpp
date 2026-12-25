@@ -260,6 +260,15 @@ void HandleLowIdHolePunchFailure(
 } // namespace
 #endif
 
+// An idle server connection is silent both ways, so without probes nothing notices that it died.
+// Windows ignores the count and sends 10.
+namespace
+{
+constexpr int SERVER_KEEPALIVE_IDLE_SEC = 300;
+constexpr int SERVER_KEEPALIVE_INTERVAL_SEC = 30;
+constexpr int SERVER_KEEPALIVE_PROBE_COUNT = 4;
+} // namespace
+
 // CServerSocket
 
 CServerSocket::CServerSocket(CServerConnect *in_serverconnect, const CProxyData *ProxyData)
@@ -288,6 +297,9 @@ void CServerSocket::OnConnect(int nErrorCode)
 {
 	switch (nErrorCode) {
 	case boost::system::errc::success:
+		EnableTcpKeepalive(SERVER_KEEPALIVE_IDLE_SEC,
+			SERVER_KEEPALIVE_INTERVAL_SEC,
+			SERVER_KEEPALIVE_PROBE_COUNT);
 		if (cur_server->HasDynIP()) {
 			uint32 server_ip = GetPeerInt();
 			cur_server->SetID(server_ip);

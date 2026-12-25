@@ -4143,6 +4143,13 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/ServerTrustIntegrationTest.py $<TARGET_FILE:amuled>
 		)
+		if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+			add_test (NAME ServerKeepaliveIntegrationTest
+				COMMAND ${Python3_EXECUTABLE}
+					${CMAKE_CURRENT_SOURCE_DIR}/ServerKeepaliveIntegrationTest.py $<TARGET_FILE:amuled>
+			)
+			set_tests_properties (ServerKeepaliveIntegrationTest PROPERTIES LABELS "integration")
+		endif ()
 		add_test (NAME ServerCallbackFailIntegrationTest
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/ServerCallbackFailIntegrationTest.py $<TARGET_FILE:amuled>
@@ -5087,6 +5094,7 @@ foreach (ec_wire_test IN ITEMS
 	SearchResultDownloadIntegrationTest
 	ServerCallbackFailIntegrationTest
 	ServerIPv6CallbackIntegrationTest
+	ServerKeepaliveIntegrationTest
 	ServerListFallbackApiIntegrationTest
 	ServerListFallbackIntegrationTest
 	ServerListGuiIntegrationTest
