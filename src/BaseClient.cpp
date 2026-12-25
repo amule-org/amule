@@ -219,6 +219,7 @@ void CUpDownClient::Init()
 	m_uploadCallbackSentAt = 0;
 	m_uploadCallbackSpent = false;
 	m_uploadCallbackExpected = false;
+	m_uploadTurnFailures = 0;
 	m_bEmuleProtocol = false;
 	m_bCompleteSource = false;
 	m_bFriendSlot = false;
@@ -1567,7 +1568,11 @@ bool CUpDownClient::Disconnected(const wxString &strReason, bool bFromSocket)
 {
 	// wxASSERT(theApp->clientlist->IsValidClient(this));
 
-	ClearUploadCallbackInFlight();
+	if (m_nUploadState == US_ONUPLOADQUEUE || m_nUploadState == US_CONNECTING) {
+		FailUploadCallbackInFlight();
+	} else {
+		ClearUploadCallbackInFlight();
+	}
 	if (HasBeenDeleted()) {
 		AddDebugLogLineN(logClient,
 			"Disconnected() called for already deleted client on ip " +
@@ -2515,7 +2520,7 @@ void CUpDownClient::LowIdHolePunchRefused()
 	}
 	// The 0x60 can be the upload side's: its callback stops holding an in-flight slot.
 	if (m_uploadCallbackRoute == EContactRouteReport::ServerHolePunch) {
-		ClearUploadCallbackInFlight();
+		FailUploadCallbackInFlight();
 	}
 	if (RefusePunch(m_contact, GetDownloadState() == DS_LOWTOLOWIP)) {
 		RetryLowIdHolePunchRequest();
@@ -2741,7 +2746,7 @@ bool CUpDownClient::ServerCallbackRefused()
 	theApp->clientlist->RemoveServerCallbacks(this);
 	const bool contactEnds = RefuseServerCallback(m_contact, GetDownloadState() == DS_WAITCALLBACK);
 	if (m_uploadCallbackRoute == EContactRouteReport::ServerCallback) {
-		ClearUploadCallbackInFlight();
+		FailUploadCallbackInFlight();
 	}
 	// A connected socket means the peer reached us after all; its own handling decides.
 	if ((m_socket != nullptr && m_socket->IsConnected()) || !contactEnds) {

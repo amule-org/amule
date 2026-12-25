@@ -367,6 +367,9 @@ struct ClientSnapshot
 	// Upload queue position (for peers in US_ONUPLOADQUEUE).
 	// 0 when not queued.
 	std::uint32_t upload_queue_position = 0;
+	std::uint64_t upload_wait_started_at = 0;
+	std::uint64_t last_upload_request_at = 0;
+	std::uint16_t upload_turn_failures = 0;
 	// Remote queue rank -- our position in THE PEER's upload queue. Carries amuled's
 	// queue-full sentinel as well as a real position; see kRemoteQueueFullSentinel.
 	std::uint16_t remote_queue_position = 0;

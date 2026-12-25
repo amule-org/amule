@@ -11,7 +11,7 @@
 import { html, useStore } from "../dom.js";
 import { Section, statRow, Placeholder, CountryCell, Tabs, useSelectedDetail, useDetailScroll } from "../components.js";
 import { formatBytes, formatSpeed, formatInt, formatPercent, formatTimestamp, twin } from "../format.js";
-import { softLabel, identLabel, stateBadge, connectionLabel, peerAddress } from "./client-table.js";
+import { ElapsedClock, softLabel, identLabel, stateBadge, connectionLabel, peerAddress } from "./client-table.js";
 import { t } from "../i18n.js";
 
 const hashCell = (h) => html`<span class="mono">${(h || "").toUpperCase() || "—"}</span>`;
@@ -88,6 +88,9 @@ function clientSections(c) {
     has("part_progress_percent") ? statRow("client_detail_progress", c.part_progress_percent != null ? formatPercent(c.part_progress_percent) : "—") : null,
     has("upload_queue_position") ? statRow("client_detail_queue", c.upload_queue_position || "—") : null,
     has("upload_queue_score") ? statRow("client_detail_score", c.upload_queue_score || "—") : null,
+    has("upload_wait_started_at") ? statRow("client_detail_wait_time", c.upload_wait_started_at ? html`<${ElapsedClock} since=${c.upload_wait_started_at} />` : "—") : null,
+    has("last_upload_request_at") ? statRow("client_detail_last_reask", c.last_upload_request_at ? html`<${ElapsedClock} since=${c.last_upload_request_at} />` : "—") : null,
+    has("upload_turn_failures") ? statRow("client_detail_turn_failures", c.upload_turn_failures || "—") : null,
     has("first_seen_at") ? statRow("client_detail_first_seen", formatTimestamp(c.first_seen_at)) : null,
     has("last_seen_at") ? statRow("client_detail_last_seen", formatTimestamp(c.last_seen_at)) : null,
     has("session_count") ? statRow("client_detail_sessions", c.session_count == null ? "—" : formatInt(c.session_count)) : null,

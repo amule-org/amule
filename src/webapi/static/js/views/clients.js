@@ -8,7 +8,7 @@
 import { html, useTabState, useState } from "../dom.js";
 import { Tabs } from "../components.js";
 import { ClientFilters, ClientTable, HIDDEN_EVERYWHERE, KNOWN_COLS, KNOWN_HIDDEN,
-         fileNameOf, isDown, isUp, useClients, useKnownClients } from "./client-table.js";
+         fileNameOf, isDown, isQueued, isUp, useClients, useKnownClients } from "./client-table.js";
 import { ClientDetail } from "./client-detail.js";
 import { SplitDetail } from "./split-detail.js";
 import { textMatcher } from "../table.js";
@@ -18,13 +18,15 @@ import { t } from "../i18n.js";
 // columns start hidden here -- they answer "for which file?", which the global
 // list has no single answer for.
 const ACTIVE_HIDDEN = [...HIDDEN_EVERYWHERE, "shares", "avail"];
+const QUEUE_COLS = ["queue_pos", "score", "wait_time", "last_reask", "turn_failures"];
 const TAB_HIDDEN = {
-  active: [...ACTIVE_HIDDEN, "dl_session", "remote_rank", "ul_session", "queue_pos", "score"],
-  downloading: [...ACTIVE_HIDDEN, "ul_state", "ul_speed", "uploaded", "ul_session", "queue_pos", "score"],
-  uploading: [...ACTIVE_HIDDEN, "dl_state", "dl_speed", "downloaded", "dl_session", "remote_rank"],
+  active: [...ACTIVE_HIDDEN, "dl_session", "remote_rank", "ul_session", ...QUEUE_COLS],
+  downloading: [...ACTIVE_HIDDEN, "ul_state", "ul_speed", "uploaded", "ul_session", ...QUEUE_COLS],
+  uploading: [...ACTIVE_HIDDEN, "dl_state", "dl_speed", "downloaded", "dl_session", "remote_rank", ...QUEUE_COLS],
+  queue: [...ACTIVE_HIDDEN, "dl_state", "dl_speed", "downloaded", "dl_session", "remote_rank", "ul_speed", "ul_session"],
   known: KNOWN_HIDDEN,
 };
-const TAB_SORT = { active: "downloaded", downloading: "downloaded", uploading: "uploaded", known: "downloaded" };
+const TAB_SORT = { active: "downloaded", downloading: "downloaded", uploading: "uploaded", queue: "score", known: "downloaded" };
 
 export default function ClientsPanel() {
   const raw = useClients(); // undefined until the first snapshot lands
@@ -40,6 +42,7 @@ export default function ClientsPanel() {
 
   const nDown = clients.filter(isDown).length;
   const nUp = clients.filter(isUp).length;
+  const nQueued = clients.filter(isQueued).length;
 
   let list;
   if (isKnown) {
@@ -63,6 +66,7 @@ export default function ClientsPanel() {
     list = clients.slice();
     if (filter === "downloading") list = list.filter(isDown);
     else if (filter === "uploading") list = list.filter(isUp);
+    else if (filter === "queue") list = list.filter(isQueued);
     if (ident !== "all") list = list.filter((c) => c.ident_state === ident);
   }
   if (q) { const match = textMatcher(q); list = list.filter((c) => match((c.name || "") + " " + fileNameOf(c))); }
@@ -71,6 +75,7 @@ export default function ClientsPanel() {
     { key: "active", label: t("clients_tab_active"), badge: clients.length },
     { key: "downloading", label: t("clients_tab_downloading"), badge: nDown },
     { key: "uploading", label: t("clients_tab_uploading"), badge: nUp },
+    { key: "queue", label: t("clients_tab_queue"), badge: nQueued },
     { key: "known", label: t("clients_tab_known"), badge: knownRaw ? knownRaw.length : null },
   ];
 

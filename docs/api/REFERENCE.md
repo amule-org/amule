@@ -1387,6 +1387,9 @@ curl -s -H "Authorization: Bearer $TOKEN" \
       "upload_speed_bytes_per_second": 22000,
       "download_speed_bytes_per_second": 0,
       "upload_queue_position": 0,
+      "upload_wait_started_at": null,
+      "last_upload_request_at": null,
+      "upload_turn_failures": 0,
       "remote_queue_position": 0,
       "upload_queue_score": 150,
       "obfuscation_state": "enabled",
@@ -1447,6 +1450,8 @@ Every one of them falls back to `"unknown"` for a code the daemon does not map, 
 
 `connected` says whether a socket to this peer is up right now. A row existing in this list does not answer that: the daemon holds a client object from the first contact attempt, so a peer it is still trying to reach - or can never reach - appears here with `connected: false`. It is `null` on a daemon that does not report peer connectivity. [`GET /friends`](#get-apiv1friends), [`GET /chats`](#get-apiv1chats) and [`GET /known_clients`](#get-apiv1known_clients) carry the same fact under the same key, so joining any of them against this list does not meet it under a second name.
 
+`upload_wait_started_at` is the unix time at which a queued peer entered the upload queue, and `last_upload_request_at` the unix time of its last upload re-ask. Both are `null` when the peer is not in the upload queue (or for `last_upload_request_at`, before its first request), and on a daemon that does not report them. `upload_turn_failures` counts failed connection or callback attempts while the peer waited for its slot since its last re-ask; it reports `0` outside the upload queue.
+
 `next_ask_at` is the unix time at which the daemon asks an `"idle"` source again, while it waits for that ask: for example after a failed completion rehash, while it waits for a missing hashset, or while a request would push the peer's aggressive-client score past the daemon's limit. It is `null` when no ask is scheduled, including for every source that is not `"idle"`, and on a daemon that does not report it. The time is the daemon's clock, and it moves only when the ask is rescheduled, so a countdown is the caller's to draw.
 
 `friend` is `true` when the peer is in your friends list (`CUpDownClient::IsFriend()`). It is **distinct** from `friend_slot`, the *reserved upload slot*, which can be granted to a peer that is not a friend - a row carries either flag without the other, and a front-end that renders one as the other will mislabel both. Grant and clear the slot through [`PATCH /friends/{ecid}`](#patch-apiv1friendsecid); neither flag is writable here. Both read `false` against a daemon predating the EC tags that carry them.
@@ -1501,6 +1506,9 @@ curl -s -H "Authorization: Bearer $TOKEN" \
   "upload_speed_bytes_per_second": 22000,
   "download_speed_bytes_per_second": 0,
   "upload_queue_position": 0,
+  "upload_wait_started_at": null,
+  "last_upload_request_at": null,
+  "upload_turn_failures": 0,
   "remote_queue_position": 0,
   "upload_queue_score": 150,
   "obfuscation_state": "enabled",

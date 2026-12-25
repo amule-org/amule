@@ -17,7 +17,8 @@ import { t, terr } from "../i18n.js";
 
 const ACTIVE = (s) => s && s !== "idle" && s !== "unknown";
 export const isDown = (c) => (c.download_speed_bytes_per_second || 0) > 0 || ACTIVE(c.download_state);
-export const isUp = (c) => (c.upload_speed_bytes_per_second || 0) > 0 || ACTIVE(c.upload_state);
+export const isQueued = (c) => c.upload_state === "queued" || (c.upload_state === "banned" && (c.upload_queue_position || 0) > 0);
+export const isUp = (c) => (c.upload_speed_bytes_per_second || 0) > 0 || c.upload_state === "uploading" || c.upload_state === "connecting";
 // An IPv6 address is bracketed, or its port reads as one more group.
 export const peerAddress = (c) =>
   c.ip ? c.ip + ":" + c.port : c.ipv6 ? "[" + c.ipv6 + "]:" + c.port : "—";
@@ -121,10 +122,18 @@ export const COLS = [
   { key: "ul_session", th: "downloads_peer_col_uploaded_session", num: true, width: "100px", sortable: true,
     sortVal: (c) => c.uploaded_bytes_session || 0, cell: (c) => bytesOf(c, "uploaded_bytes_session") },
   RATIO_COL,
-  { key: "queue_pos", th: "downloads_peer_col_queue_pos", num: true, width: "90px", sortable: true,
+  { key: "queue_pos", th: "downloads_peer_col_queue_pos", num: true, width: "95px", sortable: true,
     sortVal: (c) => c.upload_queue_position || 0, cell: (c) => c.upload_queue_position || "—" },
-  { key: "score", th: "downloads_peer_col_score", num: true, width: "80px", sortable: true,
+  { key: "score", th: "downloads_peer_col_score", num: true, width: "90px", sortable: true,
     sortVal: (c) => c.upload_queue_score || 0, cell: (c) => c.upload_queue_score || "—" },
+  { key: "wait_time", th: "downloads_peer_col_wait_time", num: true, width: "105px", sortable: true,
+    sortVal: (c) => c.upload_wait_started_at ? -c.upload_wait_started_at : -Infinity,
+    cell: (c) => c.upload_wait_started_at ? html`<${ElapsedClock} since=${c.upload_wait_started_at} />` : "—" },
+  { key: "last_reask", th: "downloads_peer_col_last_reask", num: true, width: "110px", sortable: true,
+    sortVal: (c) => c.last_upload_request_at ? -c.last_upload_request_at : -Infinity,
+    cell: (c) => c.last_upload_request_at ? html`<${ElapsedClock} since=${c.last_upload_request_at} />` : "—" },
+  { key: "turn_failures", th: "downloads_peer_col_turn_failures", num: true, width: "115px", sortable: true,
+    sortVal: (c) => c.upload_turn_failures || 0, cell: (c) => c.upload_turn_failures || "—" },
   // Whether the peer lets us browse its shared list (desktop "Shares File List").
   { key: "shares", th: "downloads_peer_col_shares", width: "80px", sortable: true,
     sortVal: (c) => c.shared_files_browsable ? 1 : 0,
@@ -313,6 +322,15 @@ function WaitingToAsk({ at }) {
     return () => clearInterval(timer);
   }, []);
   return html`<${Badge} kind="waiting">${t("downloads_peer_state_waiting_to_ask", { time: formatClock(at - now) })}<//>`;
+}
+
+export function ElapsedClock({ since }) {
+  const [now, setNow] = useState(() => Date.now() / 1000);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now() / 1000), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return formatClock(now - since);
 }
 
 export function stateBadge(s, c) {

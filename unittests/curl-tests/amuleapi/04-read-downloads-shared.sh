@@ -752,6 +752,16 @@ if [ "$(echo "$CURL_BODY" | jq -r '.clients | length')" != "0" ]; then
 		"/clients: next_ask_at is null or a positive unix time"
 	_assert_json_eq '[.clients[] | select(.next_ask_at != null and .download_state != "idle")] | length' 0 \
 		"/clients: next_ask_at is set only on idle sources"
+	for k in upload_wait_started_at last_upload_request_at; do
+		_assert_json_eq "[.clients[] | select(has(\"$k\") | not)] | length" 0 \
+			"/clients: $k is present on every row"
+		_assert_json_eq "[.clients[] | select(.$k != null and ((.$k|type) != \"number\" or .$k <= 0))] | length" 0 \
+			"/clients: $k is null or a positive unix time"
+	done
+	_assert_json_eq '[.clients[] | select(has("upload_turn_failures") | not)] | length' 0 \
+		"/clients: upload_turn_failures is present on every row"
+	_assert_json_eq '[.clients[] | select((.upload_turn_failures|type) != "number" or .upload_turn_failures < 0)] | length' 0 \
+		"/clients: upload_turn_failures is a non-negative integer"
 else
 	_skip "/clients: no rows, cannot check next_ask_at"
 fi

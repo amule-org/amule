@@ -300,6 +300,14 @@ uint64 CClientCredits::GetSecureWaitStartTime(const CNetworkAddress &address)
 	}
 }
 
+uint64 CClientCredits::GetStoredWaitStartTime(const CNetworkAddress &address) const
+{
+	if (m_pCredits->nKeySize != 0 && GetCurrentIdentState(address) == IS_IDENTIFIED) {
+		return m_dwSecureWaitTime;
+	}
+	return m_dwUnSecureWaitTime;
+}
+
 void CClientCredits::SetSecWaitStartTime(const CNetworkAddress &address)
 {
 	m_dwUnSecureWaitTime = m_dwSecureWaitTime = ::GetTickCount64() - 1;

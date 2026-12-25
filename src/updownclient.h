@@ -650,6 +650,15 @@ public:
 
 	uint64 GetUpStartTimeDelay() const { return ::GetTickCount64() - m_dwUploadTime; }
 	uint64 GetWaitStartTime() const;
+	uint64 GetUploadWaitStartedAt() const;
+	uint64 GetLastUploadRequestAt() const;
+	bool IsInUploadQueue() const
+	{
+		return m_nUploadState == US_ONUPLOADQUEUE ||
+		       (m_nUploadState == US_BANNED && m_waitingPosition > 0);
+	}
+	uint16 GetUploadTurnFailures() const { return IsInUploadQueue() ? m_uploadTurnFailures : 0; }
+	void RecordUploadTurnFailure() { ++m_uploadTurnFailures; }
 
 	bool IsDownloading() const { return (m_nUploadState == US_UPLOADING); }
 
@@ -709,6 +718,7 @@ public:
 	void SetLastUpRequest()
 	{
 		m_dwLastUpRequest = ::GetTickCount64();
+		m_uploadTurnFailures = 0;
 		ClearUploadCallbackRecord();
 	}
 	uint64 GetLastUpRequest() const { return m_dwLastUpRequest; }
@@ -739,6 +749,22 @@ public:
 		m_uploadCallbackSentAt = 0;
 		m_uploadCallbackExpected = false;
 	}
+	void FailUploadCallbackInFlight()
+	{
+		if (m_uploadCallbackExpected) {
+			++m_uploadTurnFailures;
+		}
+		ClearUploadCallbackInFlight();
+	}
+	bool ExpireTimedOutUploadCallback(uint64 now)
+	{
+		if (m_uploadCallbackExpected && !HasUploadCallbackInFlight(now)) {
+			++m_uploadTurnFailures;
+			ClearUploadCallbackInFlight();
+			return true;
+		}
+		return false;
+	}
 	void ClearUploadCallbackRecord()
 	{
 		ClearUploadCallbackInFlight();
@@ -766,6 +792,7 @@ public:
 	uint64 GetLastPacedRequest() const { return m_lastPacedRequest; }
 	// Unix time of the next ask while the source waits in DS_NONE for it, else 0.
 	uint64 GetNextAskTime() const;
+	static uint64 TickToUnixTime(uint64 tick);
 
 	// The source has a part the requested file still misses.
 	bool HasPartWeNeed() const;
@@ -1523,6 +1550,7 @@ private:
 	bool m_uploadDirectCallbackTried = false;
 	bool m_uploadKadBuddyCallbackTried = false;
 	bool m_uploadCallbackExpected = false;
+	uint16 m_uploadTurnFailures = 0;
 	uint32 m_nCurSessionUp;
 	uint16 m_nUpPartCount;
 	CMD4Hash m_requpfileid;

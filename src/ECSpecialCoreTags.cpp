@@ -485,6 +485,9 @@ CEC_UpDownClient_Tag::CEC_UpDownClient_Tag(
 	AddDiffTag(this, EC_TAG_CLIENT_UPLOAD_STATE, client->GetUploadState(), valuemap);
 	AddDiffTag(this, EC_TAG_CLIENT_DOWNLOAD_STATE, client->GetDownloadState(), valuemap);
 	AddDiffTag(this, EC_TAG_CLIENT_NEXT_ASK_AT, client->GetNextAskTime(), valuemap);
+	AddDiffTag(this, EC_TAG_CLIENT_UPLOAD_WAIT_STARTED_AT, client->GetUploadWaitStartedAt(), valuemap);
+	AddDiffTag(this, EC_TAG_CLIENT_LAST_UPLOAD_REQUEST_AT, client->GetLastUploadRequestAt(), valuemap);
+	AddDiffTag(this, EC_TAG_CLIENT_UPLOAD_TURN_FAILURES, client->GetUploadTurnFailures(), valuemap);
 	AddDiffTag(this, EC_TAG_CLIENT_IDENT_STATE, (uint64)client->GetCurrentIdentState(), valuemap);
 	// Whether a socket to this peer is actually up, as opposed to a client object merely
 	// existing for it. A consumer inferring "online" from the ECID alone called a peer online

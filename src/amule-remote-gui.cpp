@@ -3571,6 +3571,21 @@ void CUpDownClientListRem::ProcessItemUpdate(const CEC_UpDownClient_Tag *tag, CC
 		client->m_nextAskTime = nextAskTime;
 	}
 
+	uint64 uploadWaitStartedAt = 0;
+	if (tag->GetUploadWaitStartedAt(uploadWaitStartedAt)) {
+		client->m_uploadWaitStartedAt = uploadWaitStartedAt;
+	}
+
+	uint64 lastUploadRequestAt = 0;
+	if (tag->GetLastUploadRequestAt(lastUploadRequestAt)) {
+		client->m_lastUploadRequestAt = lastUploadRequestAt;
+	}
+
+	uint16 uploadTurnFailures = 0;
+	if (tag->GetUploadTurnFailures(uploadTurnFailures)) {
+		client->m_uploadTurnFailures = uploadTurnFailures;
+	}
+
 	uint8 contactRoute = 0;
 	if (tag->GetContactRoute(contactRoute)) {
 		client->SetContactRoute(contactRoute);

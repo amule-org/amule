@@ -206,7 +206,9 @@ void CUploadQueue::SortGetBestClient(CClientRef *bestClient)
 	const unsigned callbackCeiling = MaxInflightUploadCallbacks(freeSlots, lastupslotHighID);
 	unsigned inFlightCallbacks = 0;
 	for (const CClientRef &waiting : m_waitinglist) {
-		if (waiting.GetClient()->HasUploadCallbackInFlight(tick)) {
+		CUpDownClient *waitingClient = waiting.GetClient();
+		waitingClient->ExpireTimedOutUploadCallback(tick);
+		if (waitingClient->HasUploadCallbackInFlight(tick)) {
 			++inFlightCallbacks;
 		}
 	}
@@ -863,6 +865,7 @@ void CUploadQueue::RequeueUnreachable(CUpDownClient *client)
 		theStats::AddWaitingClient();
 		client->SetUploadState(US_ONUPLOADQUEUE);
 	}
+	client->RecordUploadTurnFailure();
 	client->m_bAddNextConnect = true;
 	SortGetBestClient();
 }

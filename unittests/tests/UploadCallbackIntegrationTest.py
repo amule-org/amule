@@ -9,12 +9,15 @@ for that peer. The argument after the daemon picks the case:
 - server: the daemon is a HighID and the third peer is scripted. The daemon asks its server for a
   callback (OP_CALLBACKREQUEST), the peer dials in and must get the slot without asking again. The
   daemon must report the server callback.
+- refused: as server, but the server refuses the callback (OP_CALLBACK_FAIL). The daemon must count one
+  turn failure, and none once the peer connects and gets the slot.
 - punch: the daemon is a LowID and the third peer a daemon too, on a server that runs the hole punch.
   The peer's own punch brings it into the queue, and its connection there ends for lack of traffic.
   For the slot the uploader asks for a punch (OP_LOWID_HOLEPUNCH_REQUEST) and dials the peer, and the
   file must arrive. Both must report the server hole punch.
 """
 from contextlib import ExitStack
+from functools import partial
 import os
 from pathlib import Path
 import queue
@@ -28,7 +31,7 @@ from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
 from ECClient import C, string
 from Ed2kPeer import SlotHolder
-from Ed2kServer import OP_CALLBACKREQUEST, FakeServer
+from Ed2kServer import OP_CALLBACK_FAIL, OP_CALLBACKREQUEST, FakeServer, packet as server_packet
 from Ed2kWire import (OP_ACCEPTUPLOADREQ, OP_CANCELTRANSFER, OP_HELLOANSWER, OP_SETREQFILEID,
                       OP_STARTUPLOADREQ, hello, packet, send, wait_packet)
 from HostAddresses import local_ipv4, private_address
@@ -66,11 +69,18 @@ class Waiter:
                 return struct.unpack('<H', payload[:2])[0]
 
 
-def route_of(ec):
+def route_of(ec, clients):
     """The daemon's route to the waiting peer, if it lists it."""
-    found = [fields for fields in merge_clients(ec, {}).values()
+    found = [fields for fields in merge_clients(ec, clients).values()
              if fields.get(C['EC_TAG_CLIENT_HASH']) == WAITER_HASH]
     return number(found[0], 'EC_TAG_CLIENT_CONNECTION_ROUTE') if len(found) == 1 else None
+
+
+def failures_of(ec, clients):
+    """The daemon's turn failure count for the waiting peer."""
+    found = [fields for fields in merge_clients(ec, clients).values()
+             if fields.get(C['EC_TAG_CLIENT_HASH']) == WAITER_HASH]
+    return number(found[0], 'EC_TAG_CLIENT_UPLOAD_TURN_FAILURES') if len(found) == 1 else None
 
 
 def take_slots(stack, address, peer_port, file_hash):
@@ -88,7 +98,7 @@ def connected(node, other):
             if number(fields, 'EC_TAG_CLIENT_CONNECTED') == 1]
 
 
-def check_server_callback(binary):
+def check_server_callback(binary, refuse=False):
     # The daemon adds no server on loopback.
     address = local_ipv4()
     with tempfile.TemporaryDirectory(prefix='amule-upload-callback-') as directory:
@@ -114,14 +124,22 @@ def check_server_callback(binary):
             time.sleep(2)
             assert server.inbox[OP_CALLBACKREQUEST].empty(), 'a callback went out with no free slot'
 
+            clients = {}
             send(holders[0].sock, OP_CANCELTRANSFER)
             body, _ = server.wait_request(OP_CALLBACKREQUEST, 15)
             assert struct.unpack('<I', body[:4])[0] == WAITER_ID, body.hex()
+            if refuse:
+                server.send(server_packet(OP_CALLBACK_FAIL, struct.pack('<I', WAITER_ID)))
+                wait_for(proc, lambda: f'turn failures 1, not {failures_of(ec, clients)}',
+                         lambda: failures_of(ec, clients) == 1, 10)
             waiter = Waiter(address, peer_port, (address, server.port))
             assert wait_packet(waiter.sock, OP_ACCEPTUPLOADREQ, 10) is not None, (
                 'the peer that answered the callback got no slot')
-            wait_for(proc, lambda: f'route {SERVER_CALLBACK}, not {route_of(ec)}',
-                     lambda: route_of(ec) == SERVER_CALLBACK, 10)
+            if not refuse:
+                wait_for(proc, lambda: f'route {SERVER_CALLBACK}, not {route_of(ec, clients)}',
+                         lambda: route_of(ec, clients) == SERVER_CALLBACK, 10)
+            wait_for(proc, lambda: f'turn failures 0, not {failures_of(ec, clients)}',
+                     lambda: failures_of(ec, clients) == 0, 10)
             waiter.sock.close()
             try:
                 server.wait_request(OP_CALLBACKREQUEST, REPEAT_S)
@@ -170,7 +188,8 @@ def check_server_punch(binary):
             raise
 
 
-CASES = {'server': check_server_callback, 'punch': check_server_punch}
+CASES = {'server': check_server_callback, 'refused': partial(check_server_callback, refuse=True),
+         'punch': check_server_punch}
 
 
 if __name__ == '__main__':

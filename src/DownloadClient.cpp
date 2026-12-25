@@ -226,7 +226,7 @@ bool CUpDownClient::MaySendPacedRequest()
 	return FitsRequestBudget(m_requestScore, ::GetTickCount64(), m_lastPacedRequest);
 }
 
-static uint64 TickToUnixTime(uint64 tick)
+uint64 CUpDownClient::TickToUnixTime(uint64 tick)
 {
 	using namespace std::chrono;
 	// int64_t, not int64: aMule's int64 is unsigned.

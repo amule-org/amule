@@ -2695,6 +2695,16 @@ void WriteClientBaseFields(CJsonWriter &w, const webapi::ClientSnapshot &c)
 	w.ValueInt(static_cast<int64_t>(c.download_speed_bytes_per_second));
 	w.Key("upload_queue_position");
 	w.ValueInt(static_cast<int64_t>(c.upload_queue_position));
+	WriteIntOrNull(w,
+		"upload_wait_started_at",
+		c.upload_wait_started_at != 0,
+		static_cast<std::int64_t>(c.upload_wait_started_at));
+	WriteIntOrNull(w,
+		"last_upload_request_at",
+		c.last_upload_request_at != 0,
+		static_cast<std::int64_t>(c.last_upload_request_at));
+	w.Key("upload_turn_failures");
+	w.ValueInt(static_cast<int64_t>(c.upload_turn_failures));
 	// 0xffff is amuled's "that peer's queue is full" sentinel
 	// (ECSpecialCoreTags.cpp), not a position. Relayed verbatim it renders as
 	// "position 65535", and sorting by it buries full queues at the far end as though

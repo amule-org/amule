@@ -25,6 +25,8 @@
 #include "ClientsListCtrl.h" // Interface declarations
 
 #include <algorithm>
+#include <ctime>
+#include <limits>
 #include <unordered_map>
 
 #include <common/Format.h> // Needed for CFormat
@@ -38,35 +40,99 @@
 #include "OtherFunctions.h"     // Needed for CastItoXBytes, CastItoSpeed
 #include "muuli_wdr.h"          // Needed for ID_CLIENTSLIST
 
-CClientsListCtrl::CClientsListCtrl(
-	wxWindow *parent, int id, const wxPoint &pos, wxSize size, int flags, const wxString &tableName)
+namespace
+{
+wxString FormatElapsedHMS(uint64 startUnix)
+{
+	if (startUnix == 0) {
+		return wxEmptyString;
+	}
+	const std::time_t now = std::time(nullptr);
+	const uint32 elapsed = now > static_cast<std::time_t>(startUnix)
+				       ? static_cast<uint32>(now - static_cast<std::time_t>(startUnix))
+				       : 0;
+	return CastSecondsToHM(elapsed);
+}
+} // namespace
+
+CClientsListCtrl::CClientsListCtrl(wxWindow *parent,
+	int id,
+	const wxPoint &pos,
+	wxSize size,
+	int flags,
+	const wxString &tableName,
+	bool isQueueList)
 : CClientRowListCtrl(parent, id, pos, size, flags)
+, m_isQueueList(isQueueList)
 {
 	const int colFlags = wxDATAVIEW_COL_RESIZABLE | wxDATAVIEW_COL_SORTABLE;
 	// Sorts and compares on the plain name text.
-	AddNameColumn(_("Name"), COLUMN_CLIENTS_NAME, "N", 250, colFlags);
-	AddTextColumn(_("Software"), COLUMN_CLIENTS_SOFTWARE, "S", 110, wxALIGN_LEFT, colFlags);
-	AddTextColumn(_("Version"), COLUMN_CLIENTS_VERSION, "V", 90, wxALIGN_LEFT, colFlags);
-	AddTextColumn(_("IP Address"), COLUMN_CLIENTS_ADDRESS, "I", 140, wxALIGN_LEFT, colFlags);
+	AddNameColumn(_("Name"), COLUMN_CLIENTS_NAME, "N", isQueueList ? 180 : 250, colFlags);
+	AddTextColumn(
+		_("Software"), COLUMN_CLIENTS_SOFTWARE, "S", isQueueList ? 95 : 110, wxALIGN_LEFT, colFlags);
+	AddTextColumn(
+		_("Version"), COLUMN_CLIENTS_VERSION, "V", isQueueList ? 75 : 90, wxALIGN_LEFT, colFlags);
+	AddTextColumn(_("IP Address"),
+		COLUMN_CLIENTS_ADDRESS,
+		"I",
+		isQueueList ? 125 : 140,
+		wxALIGN_LEFT,
+		colFlags);
 	AddTextColumn(_("Origin"), COLUMN_CLIENTS_ORIGIN, "O", 110, wxALIGN_LEFT, colFlags);
-	AddTextColumn(_("Files"), COLUMN_CLIENTS_FILES, "F", 220, wxALIGN_LEFT, colFlags);
+	AddTextColumn(_("Files"), COLUMN_CLIENTS_FILES, "F", isQueueList ? 180 : 220, wxALIGN_LEFT, colFlags);
 	AddTextColumn(_("Upload Speed"), COLUMN_CLIENTS_UP_SPEED, "U", 100, wxALIGN_LEFT, colFlags);
 	AddTextColumn(_("Download Speed"), COLUMN_CLIENTS_DOWN_SPEED, "D", 100, wxALIGN_LEFT, colFlags);
 	AddTextColumn(_("Uploaded"), COLUMN_CLIENTS_SESSION_UP, "u", 100, wxALIGN_LEFT, colFlags);
 	AddTextColumn(_("Downloaded"), COLUMN_CLIENTS_SESSION_DOWN, "d", 100, wxALIGN_LEFT, colFlags);
-	AddTextColumn(_("Total Uploaded"), COLUMN_CLIENTS_TOTAL_UP, "T", 110, wxALIGN_LEFT, colFlags);
+	AddTextColumn(_("Total Uploaded"),
+		COLUMN_CLIENTS_TOTAL_UP,
+		"T",
+		isQueueList ? 95 : 110,
+		wxALIGN_LEFT,
+		colFlags);
 	AddTextColumn(_("Total Downloaded"), COLUMN_CLIENTS_TOTAL_DOWN, "t", 110, wxALIGN_LEFT, colFlags);
 	// Named for what the value is, not what it looks like: it is the credit modifier the
 	// detail dialog already labels this way, with a 2x on the downloaded side, so "Ratio"
 	// invited reading it as uploaded-vs-downloaded.
-	AddTextColumn(_("DL/UP modifier"), COLUMN_CLIENTS_RATIO, "R", 120, wxALIGN_LEFT, colFlags);
-	AddTextColumn(_("Connection"), COLUMN_CLIENTS_CONNECTION_ROUTE, "C", 170, wxALIGN_LEFT, colFlags);
+	AddTextColumn(_("DL/UP modifier"),
+		COLUMN_CLIENTS_RATIO,
+		"R",
+		isQueueList ? 90 : 120,
+		wxALIGN_LEFT,
+		colFlags);
+	AddTextColumn(_("Connection"),
+		COLUMN_CLIENTS_CONNECTION_ROUTE,
+		"C",
+		isQueueList ? 140 : 170,
+		wxALIGN_LEFT,
+		colFlags);
+	AddTextColumn(_("Queue Position"), COLUMN_CLIENTS_QUEUE_RANK, "Q", 75, wxALIGN_LEFT, colFlags);
+	AddTextColumn(_("Score"), COLUMN_CLIENTS_SCORE, "s", 70, wxALIGN_LEFT, colFlags);
+	AddTextColumn(_("Wait Time"), COLUMN_CLIENTS_WAIT_TIME, "W", 85, wxALIGN_LEFT, colFlags);
+	AddTextColumn(_("Last Re-ask"), COLUMN_CLIENTS_LAST_REASK, "L", 90, wxALIGN_LEFT, colFlags);
+	AddTextColumn(_("Turn Failures"), COLUMN_CLIENTS_TURN_FAILURES, "A", 90, wxALIGN_LEFT, colFlags);
 
 	AppendSpacerColumn(COLUMN_CLIENTS_SPACER);
 
 	AssociateVirtualModel();
 
-	ApplySorting(COLUMN_CLIENTS_NAME, 0);
+	ApplySorting(isQueueList ? COLUMN_CLIENTS_QUEUE_RANK : COLUMN_CLIENTS_NAME, 0);
+
+	// Set default hidden columns before LoadColumnSettings() so anything the user saved wins.
+	if (isQueueList) {
+		SetColumnHidden(COLUMN_CLIENTS_ORIGIN, true, 0);
+		SetColumnHidden(COLUMN_CLIENTS_UP_SPEED, true, 0);
+		SetColumnHidden(COLUMN_CLIENTS_DOWN_SPEED, true, 0);
+		SetColumnHidden(COLUMN_CLIENTS_SESSION_UP, true, 0);
+		SetColumnHidden(COLUMN_CLIENTS_SESSION_DOWN, true, 0);
+		SetColumnHidden(COLUMN_CLIENTS_TOTAL_DOWN, true, 0);
+	} else {
+		SetColumnHidden(COLUMN_CLIENTS_QUEUE_RANK, true, 0);
+		SetColumnHidden(COLUMN_CLIENTS_SCORE, true, 0);
+		SetColumnHidden(COLUMN_CLIENTS_WAIT_TIME, true, 0);
+		SetColumnHidden(COLUMN_CLIENTS_LAST_REASK, true, 0);
+		SetColumnHidden(COLUMN_CLIENTS_TURN_FAILURES, true, 0);
+	}
 
 	m_columnStore.SetTableName(tableName);
 	LoadColumnSettings();
@@ -81,6 +147,18 @@ const CClientsListCtrl::Row *CClientsListCtrl::RowFor(wxUIntPtr item) const
 	// 1, so it never collides with 0, which the base returns for "no item".
 	const auto it = m_rowOfEcid.find(static_cast<uint32>(item));
 	return it != m_rowOfEcid.end() ? &m_rows[it->second] : nullptr;
+}
+
+void CClientsListCtrl::RefreshLiveTimers()
+{
+	if (!m_isQueueList) {
+		return;
+	}
+	for (const Row &row : m_rows) {
+		if (row.waitStartedAt != 0 || row.lastUpRequestAt != 0) {
+			RefreshItemData(static_cast<wxUIntPtr>(row.ecid));
+		}
+	}
 }
 
 void CClientsListCtrl::ReindexRows()
@@ -257,6 +335,21 @@ wxString CClientsListCtrl::GetItemColumnText(wxUIntPtr item, unsigned column) co
 		}
 		return CFormat(wxT("%.2f")) % row->creditRatio;
 
+	case COLUMN_CLIENTS_QUEUE_RANK:
+		return row->queueRank ? wxString(CFormat(wxT("%u")) % row->queueRank) : wxString();
+
+	case COLUMN_CLIENTS_SCORE:
+		return row->score ? wxString(CFormat(wxT("%u")) % row->score) : wxString();
+
+	case COLUMN_CLIENTS_WAIT_TIME:
+		return FormatElapsedHMS(row->waitStartedAt);
+
+	case COLUMN_CLIENTS_LAST_REASK:
+		return FormatElapsedHMS(row->lastUpRequestAt);
+
+	case COLUMN_CLIENTS_TURN_FAILURES:
+		return row->turnFailures ? wxString(CFormat(wxT("%u")) % row->turnFailures) : wxString();
+
 	default:
 		return wxEmptyString;
 	}
@@ -275,6 +368,11 @@ bool CClientsListCtrl::IsLiveSortColumn() const
 	case COLUMN_CLIENTS_TOTAL_UP:
 	case COLUMN_CLIENTS_TOTAL_DOWN:
 	case COLUMN_CLIENTS_RATIO:
+	case COLUMN_CLIENTS_QUEUE_RANK:
+	case COLUMN_CLIENTS_SCORE:
+	case COLUMN_CLIENTS_WAIT_TIME:
+	case COLUMN_CLIENTS_LAST_REASK:
+	case COLUMN_CLIENTS_TURN_FAILURES:
 		return true;
 	default:
 		return false;
@@ -307,6 +405,27 @@ int CClientsListCtrl::CompareItemData(
 	// "9.50". Same fix as the Known tab's Ratio column.
 	case COLUMN_CLIENTS_RATIO:
 		return modifier * CmpAny(r1->creditRatio, r2->creditRatio);
+	case COLUMN_CLIENTS_QUEUE_RANK: {
+		const uint32 k1 = r1->queueRank ? r1->queueRank : std::numeric_limits<uint32>::max();
+		const uint32 k2 = r2->queueRank ? r2->queueRank : std::numeric_limits<uint32>::max();
+		return modifier * CmpAny(k1, k2);
+	}
+	case COLUMN_CLIENTS_SCORE:
+		return modifier * CmpAny(r1->score, r2->score);
+	case COLUMN_CLIENTS_WAIT_TIME: {
+		if ((r1->waitStartedAt == 0) != (r2->waitStartedAt == 0)) {
+			return r1->waitStartedAt == 0 ? 1 : -1;
+		}
+		return modifier * CmpAny(r2->waitStartedAt, r1->waitStartedAt);
+	}
+	case COLUMN_CLIENTS_LAST_REASK: {
+		if ((r1->lastUpRequestAt == 0) != (r2->lastUpRequestAt == 0)) {
+			return r1->lastUpRequestAt == 0 ? 1 : -1;
+		}
+		return modifier * CmpAny(r2->lastUpRequestAt, r1->lastUpRequestAt);
+	}
+	case COLUMN_CLIENTS_TURN_FAILURES:
+		return modifier * CmpAny(r1->turnFailures, r2->turnFailures);
 	default:
 		return modifier *
 		       GetItemColumnText(data1, column).CmpNoCase(GetItemColumnText(data2, column));

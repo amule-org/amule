@@ -130,6 +130,7 @@ public:
 	uint32 m_dwCryptRndChallengeFrom;
 	EIdentState GetCurrentIdentState(const CNetworkAddress &address) const; // can be != m_identState
 	uint64 GetSecureWaitStartTime(const CNetworkAddress &address);
+	uint64 GetStoredWaitStartTime(const CNetworkAddress &address) const;
 	void SetSecWaitStartTime(const CNetworkAddress &address);
 	bool Verified(const CNetworkAddress &address);
 	EIdentState GetIdentState() const { return m_identState; }
