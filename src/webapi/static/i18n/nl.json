@@ -1158,5 +1158,6 @@
   "comments_ratings_received": "Beoordelingen ontvangen: {n}",
   "prefs_field_security_kad_node_protection_enabled": "Bescherm Kad van nodes die hun ID steeds wijzigen",
   "search_hide_canceled_hint": "Verberg resultaten die zijn opgeslagen als geannuleerd of verwijderd op deze aMule. Een opnieuw in de wachtrij geplaatst bestand blijft zichtbaar. Dit blokkeert downloads niet.",
-  "search_hide_canceled": "Verberg geannuleerde bestanden"
+  "search_hide_canceled": "Verberg geannuleerde bestanden",
+  "about_license_texts": "Licentieteksten"
 }

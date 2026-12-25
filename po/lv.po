@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: aMule GIT\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-23 17:07+0000\n"
+"PO-Revision-Date: 2026-12-25 13:32+0000\n"
 "Last-Translator: Rihards Priedītis <rprieditis@gmail.com>\n"
 "Language-Team: Latvian <https://hosted.weblate.org/projects/amule/amule-application/lv/>\n"
 "Language: lv\n"
@@ -82,9 +82,8 @@ msgid "Check for updates"
 msgstr "Pārbaudīt atjauninājumus"
 
 #: src/AboutDialog.cpp src/LicensesDialog.cpp
-#, fuzzy
 msgid "Licenses"
-msgstr "Licences atslēga:"
+msgstr "Licences"
 
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
@@ -4951,6 +4950,14 @@ msgstr "Apgriezt rezultātu"
 #: src/muuli_wdr.cpp
 msgid "Hide Known Files"
 msgstr "Slēpt zināmās datnes"
+
+#: src/muuli_wdr.cpp
+msgid "Hide Canceled Files"
+msgstr "Slēpt atceltās datnes"
+
+#: src/muuli_wdr.cpp
+msgid "Hides files you previously canceled, unless queued again."
+msgstr "Slēpj datnes, kuras iepriekš atcēlāt, ja vien tās nav atkārtoti ievietotas rindā."
 
 #: src/muuli_wdr.cpp
 msgid "Hide files reported as fake"

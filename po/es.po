@@ -22,8 +22,8 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-11 20:36+0000\n"
-"Last-Translator: Francisco José Juan Quintanilla <frnjjq@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-25 10:17+0000\n"
+"Last-Translator: apemay <apemay@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Spanish <https://hosted.weblate.org/projects/amule/amule-application/es/>\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
@@ -51,7 +51,7 @@ msgid ""
 "'All-Platform' p2p client based on eMule \n"
 "\n"
 msgstr ""
-"Cliente p2p multiplataforma basado en eMule \n"
+"Cliente P2P multiplataforma basado en eMule \n"
 "\n"
 
 #: src/AboutDialog.cpp
@@ -99,9 +99,8 @@ msgid "Check for updates"
 msgstr "Buscar actualizaciones"
 
 #: src/AboutDialog.cpp src/LicensesDialog.cpp
-#, fuzzy
 msgid "Licenses"
-msgstr "Clave de licencia:"
+msgstr "Licencias"
 
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
@@ -285,7 +284,7 @@ msgstr "Error al abrir el archivo de enlaces ED2K."
 
 #: src/amuleAppCommon.cpp
 msgid "WARNING: You can't add yourself as a source for an eD2k link while having a lowid."
-msgstr "AVISO: no puede añadirse a sí mismo como fuente para un enlace eD2k teniendo Id Baja."
+msgstr "AVISO: no puedes añadirte a ti mismo como fuente para un enlace eD2k teniendo ID baja."
 
 #: src/amuleAppCommon.cpp
 #, c-format
@@ -434,7 +433,7 @@ msgstr "Contraseña fijada y conexiones externas habilitadas."
 #: src/amule.cpp
 #, c-format
 msgid "Binding aMule's peer-to-peer and HTTP traffic to interface: %s"
-msgstr "Vinculando el tráfico peer-to-peer y HTTP de aMule a la interfaz: %s"
+msgstr "Vinculando el tráfico P2P y HTTP de aMule a la interfaz: %s"
 
 #: src/amule.cpp
 #, c-format
@@ -449,7 +448,7 @@ msgstr "ADVERTENCIA: la interfaz de red configurada '%s' no se encontró; el tr�
 #: src/amule.cpp
 #, c-format
 msgid "WARNING: binding to network interface '%s' requires elevated privileges and was NOT applied - traffic may leave via the default route. Grant the capability (e.g. 'sudo setcap cap_net_raw+ep' on the aMule binary) or run with sufficient privileges."
-msgstr "ADVERTENCIA: vincularse a la interfaz de red '%s' requiere privilegios elevados y NO se aplicó; el tráfico puede salir por la ruta predeterminada. Conceda la capacidad (por ejemplo, 'sudo setcap capnetraw+ep' al binario de aMule) o ejecute con privilegios suficientes."
+msgstr "ADVERTENCIA: vincularse a la interfaz de red '%s' requiere privilegios elevados y NO se aplicó; el tráfico puede salir por la ruta predeterminada. Concede la capacidad (por ejemplo, 'sudo setcap cap_net_raw+ep' al binario de aMule) o ejecútalo con privilegios suficientes."
 
 #: src/amule.cpp src/LibSocketAsio.cpp
 #, c-format
@@ -458,7 +457,7 @@ msgstr "ADVERTENCIA: no se pudo vincular a la interfaz de red '%s'; el tráfico 
 
 #: src/amule.cpp
 msgid "Your locale has been changed to System Default due to a configuration change. Sorry."
-msgstr "Su configuración regional se ha cambiado a la predefinida del sistema debido a un cambio en la configuración. Disculpe."
+msgstr "Tu configuración regional se ha cambiado a la predeterminada del sistema debido a un cambio en la configuración. Disculpa."
 
 #: src/amule.cpp src/CatDialog.cpp src/muuli_wdr.cpp src/ServerListCtrl.cpp
 msgid "Info"
@@ -591,7 +590,7 @@ msgstr "Conexión externa: imposible conectarse a '%s', escuchando solo en 127.0
 #: src/amule.cpp
 #, c-format
 msgid "Port %u is not available. You will be LOWID\n"
-msgstr "El puerto %u no está disponible. Tendrás Id Baja\n"
+msgstr "El puerto %u no está disponible. Tendrás ID Baja\n"
 
 #: src/amule.cpp
 #, c-format
@@ -604,7 +603,7 @@ msgid ""
 msgstr ""
 "¡El puerto %u no está disponible!\n"
 "\n"
-"Eso significa que tendrás Id Baja.\n"
+"Eso significa que tendrás ID Baja.\n"
 "\n"
 "Comprueba la red y asegúrate de que el puerto está abierto para salida y entrada."
 
@@ -1071,7 +1070,7 @@ msgstr "Las velocidades de transferencia las proporciona el demonio. La subida t
 
 #: src/amuleDlg.cpp
 msgid "Live speeds are averaged over the last second. Total upload includes control traffic; peer upload speeds include file packets only. Values in parentheses show protocol overhead in KiB/s."
-msgstr "Las velocidades en tiempo real son el promedio del último segundo. La subida total incluye el tráfico de control; las velocidades de subida entre pares incluyen únicamente los paquetes de archivos. Los valores entre paréntesis indican la sobrecarga del protocolo en KiB/s."
+msgstr "Las velocidades en tiempo real se calculan como el promedio del último segundo. La subida total incluye el tráfico de control; las velocidades de subida de los pares incluyen únicamente los paquetes de archivos. Los valores entre paréntesis indican la sobrecarga del protocolo en KiB/s."
 
 #: src/amuleDlg.cpp
 #, c-format
@@ -1296,15 +1295,15 @@ msgstr "No se pudo iniciar la reconexión; se reintentará en breve."
 #: src/amule-remote-gui.cpp
 #, c-format
 msgid "The core is preparing the file list (%s)"
-msgstr ""
+msgstr "El núcleo está preparando el listado de archivos (%s)"
 
 #. TRANSLATORS:
 #. The list of downloads and shared files arriving from aMule. The two %s are sizes,
 #. such as "1.20 MiB" and "6.61 MiB".
 #: src/amule-remote-gui.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Receiving the file list (%s of %s)"
-msgstr "Cargando archivos temporales (%u de %u)"
+msgstr "Recibiendo el listado de archivos (%s de %s)"
 
 #: src/amule-remote-gui.cpp
 msgid "Ready"
@@ -1423,7 +1422,7 @@ msgstr "El demonio conectado no admite búsquedas en todas las redes."
 
 #: src/BaseClient.cpp
 msgid "Searching buddy for lowid connection"
-msgstr "Buscando un compañero para conexión con Id Baja"
+msgstr "Buscando un compañero para conexión con ID baja"
 
 #: src/BaseClient.cpp
 #, c-format
@@ -1583,7 +1582,7 @@ msgstr "Borrar de Amigos"
 
 #: src/ClientContextActions.cpp src/FriendListCtrl.cpp
 msgid "Establish Friend Slot"
-msgstr "Asignar un puesto reservado de amigo"
+msgstr "Establecer ranura de amigo"
 
 #: src/ClientContextActions.cpp src/FriendListCtrl.cpp
 msgid "View Files"
@@ -1614,8 +1613,8 @@ msgid ""
 "You are not allowed to set more than one friend slot.\n"
 " Only one slot was assigned."
 msgstr ""
-"No se le permite asignar más de un puesto reservado.\n"
-" Solo se ha asignado uno."
+"No se permite asignar más de una ranura de amigo.\n"
+" Solo se ha asignado una."
 
 #: src/ClientContextActions.cpp src/FriendListCtrl.cpp
 msgid "Multiple selection"
@@ -1678,7 +1677,7 @@ msgstr "Detalles del cliente"
 #: src/ClientDetailDialog.cpp src/ServerWnd.cpp
 #: src/utils/wxCas/src/onlinesig.cpp
 msgid "LowID"
-msgstr "Id Baja"
+msgstr "ID baja"
 
 #: src/ClientDetailDialog.cpp src/ServerWnd.cpp
 #: src/utils/wxCas/src/onlinesig.cpp
@@ -2074,7 +2073,7 @@ msgstr "Partes no necesitadas"
 
 #: src/DataToText.cpp
 msgid "Cannot connect LowID to LowID"
-msgstr "No se puede conectar Id Baja con Id Baja"
+msgstr "No se puede conectar ID baja con ID baja"
 
 #: src/DataToText.cpp
 msgid "Too many connections"
@@ -2899,16 +2898,15 @@ msgstr "La comprobación de versión no está disponible en este demonio."
 
 #: src/ExternalConn.cpp
 msgid "Use GET_UPDATE for incremental detail."
-msgstr ""
+msgstr "Utiliza GET_UPDATE para obtener detalle incremental."
 
 #: src/ExternalConn.cpp
 msgid "GET_UPDATE requires incremental detail."
-msgstr ""
+msgstr "GET_UPDATE requiere detalle incremental."
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "Folder is not shared."
-msgstr "Encontrado %i archivo compartido"
+msgstr "La carpeta no está compartida."
 
 #: src/ExternalConn.cpp
 msgid "Invalid complete-file deletion target."
@@ -2932,7 +2930,7 @@ msgstr "No se pudo reasignar el cliente a ese archivo."
 
 #: src/ExternalConn.cpp
 msgid "Rating must be between 0 and 5."
-msgstr ""
+msgstr "La valoración debe estar entre 0 y 5."
 
 #: src/ExternalConn.cpp
 msgid "Duplicate remote-control preference groups are not allowed."
@@ -3119,8 +3117,8 @@ msgid ""
 "Type '%s <command>' to get detailed info on <command>.\n"
 msgstr ""
 "\n"
-"Todos los comandos distinguen mayúsculas de minúsculas.\n"
-"Escriba '%s <comando>' para obtener información detallada de <comando>.\n"
+"Todos los comandos no distinguen entre mayúsculas y minúsculas.\n"
+"Escribe '%s <comando>' para obtener información detallada de <comando>.\n"
 
 #: src/ExternalConnector.cpp
 msgid "Exits from the application."
@@ -3368,7 +3366,7 @@ msgstr "No se puede abrir '%s': el archivo no está presente en este ordenador."
 #: src/FileLaunch.cpp
 #, c-format
 msgid "'%s' appears to contain an executable program rather than media. aMule did not open it. Check the file with your antivirus."
-msgstr ""
+msgstr "Parece que \"%s\" contiene un programa ejecutable en lugar de un archivo multimedia. aMule no lo ha abierto. Comprueba el archivo con tu antivirus."
 
 #: src/FileLaunch.cpp
 msgid "Previewing an unfinished download needs a video player: the partly-downloaded file has no type the system can open on its own. One can be set in Preferences -> General."
@@ -3377,12 +3375,11 @@ msgstr "Previsualizar una descarga sin terminar necesita un reproductor de víde
 #: src/FileLaunch.cpp
 #, c-format
 msgid "The file '%s' is a program. Opening it may execute code on this computer. Do you want to open it?"
-msgstr ""
+msgstr "El archivo \"%s\" es un programa. Al abrirlo, es posible que se ejecute código en este ordenador. ¿Deseas abrirlo?"
 
 #: src/FileLaunch.cpp
-#, fuzzy
 msgid "Open executable file?"
-msgstr "&Abrir el archivo"
+msgstr "¿Abrir archivo ejecutable?"
 
 #: src/FileLaunch.cpp
 #, c-format
@@ -3489,7 +3486,7 @@ msgstr ""
 
 #: src/FirstRunWizard.cpp
 msgid "Choose a nickname other peers will see:"
-msgstr "Elija un apodo que otros pares verán:"
+msgstr "Elige un apodo que puedan ver otros pares:"
 
 #: src/FirstRunWizard.cpp
 msgid "Connection & bandwidth"
@@ -3555,8 +3552,8 @@ msgid ""
 "neither UPnP nor PCP, or you set up the router yourself."
 msgstr ""
 "Permite que aMule solicite a tu router que redirija los puertos anteriores y\n"
-"los abra en su cortafuegos IPv6, para que otros pares puedan \n"
-"conectarse contigo (obtener «ID alta»). Desactívalo si tu router no admite\n"
+"los abra en su cortafuegos IPv6 para que otros pares puedan \n"
+"conectarse contigo (obtener una «ID alta»). Desactívalo si tu router no admite\n"
 "UPnP ni PCP, o si lo has configurado tú mismo."
 
 #: src/FirstRunWizard.cpp
@@ -3568,12 +3565,12 @@ msgid ""
 "To get started, aMule needs to know about some peers.\n"
 "Select which lists to download now:"
 msgstr ""
-"Para empezar, aMule necesita saber sobre algunos pares.\n"
-"Seleccione las listas para descargar ahora:"
+"Para empezar, aMule necesita conocer algunos pares.\n"
+"Selecciona qué listas quieres descargar ahora:"
 
 #: src/FirstRunWizard.cpp
 msgid "Your peer lists are already in place - nothing to download."
-msgstr "Sus listas de pares ya existen - nada que descargar."
+msgstr "Tus listas de pares ya están disponibles. No hay nada que descargar."
 
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
 msgid "Auto-update server list at startup"
@@ -3588,8 +3585,8 @@ msgid ""
 "Choose how aMule integrates with your system. You can\n"
 "change any of these later in Preferences."
 msgstr ""
-"Elija cómo unMule se integra con su sistema. Puedes\n"
-"cambiar cualquiera más adelante en Preferencias."
+"Elige cómo se integra aMule con tu sistema. Puedes\n"
+"cambiar cualquiera de estas opciones más adelante en Preferencias."
 
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
 msgid "Start aMule automatically when I log in"
@@ -3706,8 +3703,8 @@ msgid ""
 "You are not allowed to set more than one friendslot.\n"
 " Only one slot was assigned."
 msgstr ""
-"No se le permite asignar más de un puesto reservado.\n"
-" Solo se ha asignado uno."
+"No se permite asignar más de una ranura de amigo.\n"
+" Solo se ha asignado una."
 
 #: src/GenericClientListCtrl.cpp
 msgid "Swap to this file"
@@ -3724,7 +3721,7 @@ msgstr "En la cola: %u (%i)"
 
 #: src/GenericClientListCtrl.cpp
 msgid "Waiting for upload slot"
-msgstr "Esperando un puesto de subida"
+msgstr "Esperando una ranura de subida"
 
 #: src/GenericClientListCtrl.cpp
 #, c-format
@@ -4234,7 +4231,7 @@ msgstr "Euskera"
 
 #: src/LanguageList.cpp
 msgid "Bengali"
-msgstr ""
+msgstr "Bengalí"
 
 #: src/LanguageList.cpp
 msgid "Bulgarian"
@@ -4373,9 +4370,8 @@ msgid "Ukrainian"
 msgstr "Ucraniano"
 
 #: src/LanguageList.cpp
-#, fuzzy
 msgid "Vietnamese"
-msgstr "Nombre del archivo"
+msgstr "Vietnamita"
 
 #: src/libs/common/Format.cpp
 #, c-format
@@ -4629,7 +4625,7 @@ msgstr "eD2k: "
 
 #: src/MuleTrayIcon.cpp
 msgid "Connected (LowID)"
-msgstr "Conectado (Id Baja)"
+msgstr "Conectado (ID baja)"
 
 #: src/MuleTrayIcon.cpp
 msgid "Connected (HighID)"
@@ -4955,12 +4951,20 @@ msgid "Hide Known Files"
 msgstr "Ocultar los archivos conocidos"
 
 #: src/muuli_wdr.cpp
+msgid "Hide Canceled Files"
+msgstr "Ocultar los archivos cancelados"
+
+#: src/muuli_wdr.cpp
+msgid "Hides files you previously canceled, unless queued again."
+msgstr "Oculta los archivos que hayas cancelado anteriormente, a menos que se vuelvan a poner en cola."
+
+#: src/muuli_wdr.cpp
 msgid "Hide files reported as fake"
-msgstr ""
+msgstr "Ocultar los archivos reportados como falsos"
 
 #: src/muuli_wdr.cpp
 msgid "Uses existing community ratings and Kad votes; this is not malware detection."
-msgstr ""
+msgstr "Utiliza las valoraciones de la comunidad y los votos existentes en Kad; no se trata de una detección de malware."
 
 #: src/muuli_wdr.cpp
 msgid "Reset Filters"
@@ -5196,7 +5200,7 @@ msgstr "Calidad del archivo"
 
 #: src/muuli_wdr.cpp src/OtherFunctions.cpp
 msgid "Not rated"
-msgstr "Sin evaluar"
+msgstr "Sin valorar"
 
 #: src/muuli_wdr.cpp src/OtherFunctions.cpp
 msgid "Invalid / Corrupt / Fake"
@@ -5536,7 +5540,7 @@ msgstr "Activar el límite de subida"
 
 #: src/muuli_wdr.cpp
 msgid "Slot Allocation"
-msgstr "Asignación de puesto reservado"
+msgstr "Asignación de ranuras"
 
 #: src/muuli_wdr.cpp
 msgid "Bandwidth calculator..."
@@ -5544,16 +5548,16 @@ msgstr "Calculadora de ancho de banda..."
 
 #: src/muuli_wdr.cpp
 msgid "Add upload slots while upload is below the limit"
-msgstr ""
+msgstr "Añadir ranuras de subida mientras la subida esté por debajo del límite"
 
 #: src/muuli_wdr.cpp
 #, no-c-format
 msgid "While upload stays below 95% of the limit for 5 seconds, aMule opens one more slot every 2 seconds, up to 50% more slots."
-msgstr ""
+msgstr "Mientras la velocidad de subida se mantenga por debajo del 95 % del límite durante 5 segundos, aMule abre una ranura más cada 2 segundos, hasta un 50 % más de ranuras."
 
 #: src/muuli_wdr.cpp
 msgid "Extra upload slots need an upload limit set just below your real line speed. With no limit they do nothing. With a limit above your line speed, they add slots to a saturated line."
-msgstr ""
+msgstr "Las ranuras de subida adicionales requieren que se establezca un límite de subida ligeramente inferior a la velocidad real de tu línea. Si no se establece ningún límite, no hacen nada. Si el límite es superior a la velocidad de tu línea, se añaden ranuras a una línea saturada."
 
 #: src/muuli_wdr.cpp
 msgid "Ports"
@@ -5697,7 +5701,7 @@ msgstr "Usar el sistema de prioridades"
 
 #: src/muuli_wdr.cpp
 msgid "Use smart LowID check on connect"
-msgstr "Usar el control inteligente de Id Baja al conectar"
+msgstr "Usar la comprobación inteligente de ID baja al conectarse"
 
 #: src/muuli_wdr.cpp
 msgid "Safe connect"
@@ -5781,7 +5785,7 @@ msgstr "Guardar hasta 10 fuentes Id Alta de archivos raros (20 o menos fuentes) 
 
 #: src/muuli_wdr.cpp
 msgid "The saved sources are used again only if aMule restarts within 2 hours. LowID sources are not saved: a LowID only identifies a peer on the server that assigned it."
-msgstr "Las fuentes guardadas son usadas otra vez sólo si aMule se reinicia en menos de dos horas. Las fuentes LowID no se guardan: un LowID sólo identifica a un par en el servidor que lo asignó."
+msgstr "Las fuentes guardadas solo se reutilizan si aMule se reinicia en un plazo de dos horas. Las fuentes con ID baja no se guardan: una ID baja solo identifica a un par en el servidor que la asignó."
 
 #: src/muuli_wdr.cpp src/Statistics.cpp
 msgid "Uploads"
@@ -5833,13 +5837,13 @@ msgid ""
 "\n"
 "Technical detail: enabling this advertises Kad protocol version 0x0a and adds AICH hashes to keyword publish and search results."
 msgstr ""
-"Comparta hashes de reparación de archivos con otros nodos Kad y apréndalos de las búsquedas Kad. Estos hashes pueden ayudar a aMule a reparar datos de descarga dañados sin volver a descargar una parte entera. aMule usa un hash para la reparación solo cuando suficientes pares independientes notifican el mismo.\n"
+"Comparte hashes de reparación de archivos con otros nodos Kad y obténlos mediante búsquedas en Kad. Estos hashes pueden ayudar a aMule a reparar datos de descarga dañados sin tener que volver a descargar una parte entera. aMule usa un hash para la reparación solo cuando suficientes pares independientes notifican el mismo.\n"
 "\n"
-"Los clientes Kad muy antiguos (anteriores a eMule 0.49b) podrían perderse resultados de búsqueda que contengan estos hashes. Si nota que faltan resultados, pruebe a desactivar esta opción.\n"
+"Los clientes Kad muy antiguos (anteriores a eMule 0.49b) podrían no mostrar resultados de búsqueda que contengan estos hashes. Si notas que faltan resultados, prueba a desactivar esta opción.\n"
 "\n"
-"Desactivar esta opción descarta los hashes de reparación almacenados en su índice Kad en el próximo guardado. Volver a activarla inicia de nuevo su recopilación.\n"
+"Al desactivar esta opción se descartan los hashes de reparación almacenados en tu índice Kad la próxima vez que se guarde. Si la vuelves a activar, comenzarán a recopilarse de nuevo.\n"
 "\n"
-"Detalle técnico: activar esto anuncia la versión 0x0a del protocolo Kad y añade hashes AICH a la publicación de palabras clave y a los resultados de búsqueda."
+"Detalle técnico: activar esta opción anuncia la versión 0x0a del protocolo Kad y añade hashes AICH a las publicaciones de palabras clave y a los resultados de búsqueda."
 
 #: src/muuli_wdr.cpp
 msgid "Ignore repair hashes from Kad nodes too old to support them"
@@ -5865,7 +5869,7 @@ msgstr "Extracción de metadatos multimedia"
 
 #: src/muuli_wdr.cpp
 msgid "Extract length / bitrate / codec from shared audio and video files"
-msgstr "Extraer la duración, el bitrate y el códec de los archivos multimedia compartidos"
+msgstr "Extraer la duración, la tasa de bits y el códec de los archivos de audio y vídeo compartidos"
 
 #: src/muuli_wdr.cpp
 msgid "When enabled, aMule uses its bundled media parser to extract metadata from shared media files."
@@ -5876,12 +5880,12 @@ msgid ""
 "Completed downloads are stored here. All files in this folder are automatically shared with other peers.\n"
 "If this folder also holds files you don't want to share, point it at an aMule-only sub-folder."
 msgstr ""
-"Las descargas completadas se guardan aquí. Todos los archivos de esta carpeta se compartirán automáticamente con otros usuarios.\n"
-"Si esta carpeta contiene archivos que no quiere compartir, apúntelo a un sub-directorio exclusivo para aMule."
+"Las descargas completadas se guardan aquí. Todos los archivos de esta carpeta se compartirán automáticamente con otros pares.\n"
+"Si esta carpeta también contiene archivos que no quieres compartir, selecciona una subcarpeta exclusiva para aMule."
 
 #: src/muuli_wdr.cpp
 msgid "Pick the folder where completed downloads will be stored. All files in that folder will be shared with other peers."
-msgstr "Elija la carpeta donde se guardarán las descargas terminadas. Todos los archivos de esa carpeta se compartirán con otros usuarios."
+msgstr "Elige la carpeta donde se guardarán las descargas terminadas. Todos los archivos de esa carpeta se compartirán con otros pares."
 
 #: src/muuli_wdr.cpp
 msgid "Shared folders"
@@ -5941,7 +5945,7 @@ msgstr "Los patrones son expresiones regulares"
 
 #: src/muuli_wdr.cpp
 msgid "When set, the whole field is one regular expression: '|' is alternation, and '*' and '?' take their regular-expression meaning rather than the wildcard one. When unset, it is a list of '|'-separated wildcards."
-msgstr "i está activada, todo el campo será una expresión regular: '|' representa alternancia, y '*' y '?' adoptan su significado de expresión regular en lugar del de comodín. Si está desactivada, será una lista de comodines separados por '|'."
+msgstr "Si está activada, todo el campo será una expresión regular: '|' representa alternancia, y '*' y '?' adoptan su significado de expresión regular en lugar del de comodín. Si está desactivada, será una lista de comodines separados por '|'."
 
 #: src/muuli_wdr.cpp
 msgid "Show how many of the files and folders in your shared folders the current pattern would exclude, counted over the last scan."
@@ -5957,7 +5961,7 @@ msgstr "(Solo lectura. Se configura en el demonio; si está vacío, el demonio r
 
 #: src/muuli_wdr.cpp
 msgid "When the connected core's files live on a different machine, map a path prefix it reports to where that filesystem is reachable from here (a network share, say) so \"Open\" and \"Show in folder\" work."
-msgstr "Cuando los archivos del núcleo conectado están en una máquina diferente, mapee un prefijo de ruta que informe desde donde ese sistema de archivos es accesible(p. e. una comparición de red) para que \"Abrir\" y \"Mostrar en carpeta\" funcionen."
+msgstr "Cuando los archivos del núcleo conectado estén en otra máquina, asigna un prefijo de ruta de los que comunica al punto donde ese sistema de archivos sea accesible desde aquí (p. ej., una carpeta compartida en red) para que funcionen «Abrir» y «Mostrar en carpeta»."
 
 #: src/muuli_wdr.cpp src/PrefsUnifiedDlg.cpp
 msgid "Path Mappings"
@@ -6160,13 +6164,12 @@ msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "Mostrar el \"Gestor rápido de enlaces eD2k\" en todas las ventanas."
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Suggest copied eD2k or magnet links when aMule becomes active"
-msgstr "Pegar eD2k o enlaces magnet aquí"
+msgstr "Sugerir enlaces eD2k o magnet copiados cuando aMule se active"
 
 #: src/muuli_wdr.cpp
 msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
-msgstr ""
+msgstr "Lee el portapapeles solo cuando el cuadro de enlaces está visible y vacío. Haz clic en «Añadir enlaces» para descargarlos."
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"
@@ -6274,7 +6277,7 @@ msgstr "Puerto HTTP:"
 
 #: src/muuli_wdr.cpp
 msgid "The interface amuleapi's HTTP server listens on. 127.0.0.1 (default) accepts only local connections; use 0.0.0.0 or a specific IP to expose it to other hosts (set an admin password below)."
-msgstr "La interfaz en la que escucha el servidor HTTP de amuleapi es 127.0.0.1 (por defecto), que solo acepta conexiones locales; utilice 0.0.0.0 o una IP específica para exponerla a otros hosts (establezca una contraseña de administrador a continuación)."
+msgstr "La interfaz en la que escucha el servidor HTTP de amuleapi. 127.0.0.1 (predeterminada) solo acepta conexiones locales; usa 0.0.0.0 o una IP específica para exponerlo a otros equipos (establece una contraseña de administrador más abajo)."
 
 #: src/muuli_wdr.cpp
 msgid "Type a password to set or change it. Stored passwords cannot be shown, so leaving this empty keeps the current one."
@@ -6434,11 +6437,11 @@ msgstr "Se recomienda activar esta opción. No recibirá créditos si la ISU no 
 
 #: src/muuli_wdr.cpp
 msgid "Protect Kad from nodes that keep changing their ID"
-msgstr ""
+msgstr "Proteger Kad de nodos que cambian constantemente su ID"
 
 #: src/muuli_wdr.cpp
 msgid "Refuses a Kad node that changes its Kad ID more than once an hour, and bans its address from Kad for 4 hours if it keeps doing so. Fake nodes change IDs to take over parts of the network. Disable only if aMule finds too few Kad contacts."
-msgstr ""
+msgstr "Rechaza cualquier nodo Kad que cambie su ID de Kad más de una vez por hora y bloquea su dirección en Kad durante 4 horas si sigue haciéndolo. Los nodos falsos cambian de ID para hacerse con el control de partes de la red. Desactivar solo si aMule encuentra muy pocos contactos Kad."
 
 #: src/muuli_wdr.cpp
 msgid "Protocol Obfuscation"
@@ -6450,7 +6453,7 @@ msgstr "Permitir la ofuscación de protocolo"
 
 #: src/muuli_wdr.cpp
 msgid "This option enables Protocol Obfuscation for ed2k clients and servers, and makes aMule accept obfuscated connections. Kad UDP is always obfuscated, because the key that proves your address to a peer travels in the obfuscation header."
-msgstr "Esta opción activa la ofuscación de protocolo para los clientes y servidores eD2k, y hace que aMule acepte conexiones ofuscadas. El tráfico UDP de Kad siempre va ofuscado, ya que la clave que demuestra su dirección ante un par viaja en la cabecera de ofuscación."
+msgstr "Esta opción activa la ofuscación del protocolo para los clientes y servidores eD2k, y permite que aMule acepte conexiones ofuscadas. El tráfico UDP de Kad siempre está ofuscado, ya que la clave que permite verificar tu dirección ante un par se transmite en la cabecera de ofuscación."
 
 #: src/muuli_wdr.cpp
 msgid "Use obfuscation for outgoing connections"
@@ -6728,7 +6731,7 @@ msgstr "Comentarios del archivo"
 
 #: src/muuli_wdr.cpp
 msgid "Filter file comments containing (use ',' as separator):"
-msgstr "Filtrar los comentarios archivados que contengan (utilice «,» como separador):"
+msgstr "Filtrar los comentarios de archivos que contengan (utiliza «,» como separador):"
 
 #: src/muuli_wdr.cpp
 msgid ""
@@ -6991,7 +6994,7 @@ msgstr "%s:"
 
 #: src/OtherFunctions.cpp
 msgid "(All files in this folder are shared with other peers)"
-msgstr "(Todos los archivos de esta carpeta se comparten con otros usuarios)"
+msgstr "(Todos los archivos de esta carpeta se comparten con otros pares)"
 
 #: src/OtherFunctions.cpp
 msgid "all"
@@ -7342,7 +7345,7 @@ msgstr "Intercambio de fuentes extendido"
 
 #: src/PeerCapabilities.h
 msgid "NAT traversal (uTP)"
-msgstr "Superación de NAT (uTP)"
+msgstr "Atravesamiento de NAT (uTP)"
 
 #: src/PeerCapabilities.h
 msgid "Buddy info pull"
@@ -7350,7 +7353,7 @@ msgstr "Solicitud de información del compañero"
 
 #: src/PeerCapabilities.h
 msgid "NAT traversal (QUIC)"
-msgstr "Superación de NAT (QUIC)"
+msgstr "Atravesamiento de NAT (QUIC)"
 
 #: src/PeerCapabilities.h
 msgid "Skips unknown source exchange tags"
@@ -7358,7 +7361,7 @@ msgstr "Omite etiquetas desconocidas de intercambio de fuentes"
 
 #: src/PeerCapabilities.h
 msgid "Kad callback obfuscation"
-msgstr ""
+msgstr "Ofuscación de devolución de llamada de Kad"
 
 #: src/Preferences.cpp
 msgid "Media metadata: FFProbePath is obsolete; aMule now uses its bundled media parser. Removing the old setting."
@@ -7810,7 +7813,7 @@ msgstr ""
 "- todos los pares que no puedan ofuscar, en ambos sentidos;\n"
 "- las fuentes cuya compatibilidad con la ofuscación no pueda detectar aMule, como las que se encuentran en otros servidores;\n"
 "- servidores que no admitan la ofuscación;\n"
-"- si tanto tu puerto TCP como tu puerto UDP están tras contafuegos: solo los pares con atravesamiento de NAT podrán alcanzarte a través de Kad sobre IPv4, y ninguno si este aMule no dispone de atravesamiento de NAT;\n"
+"- si tanto tu puerto TCP como tu puerto UDP están tras cortafuegos: solo los pares con atravesamiento de NAT podrán alcanzarte a través de Kad sobre IPv4, y ninguno si este aMule no dispone de atravesamiento de NAT;\n"
 "- el atravesamiento de NAT con pares y servidores que no puedan ofuscar.\n"
 "\n"
 "Las descargas pueden volverse más lentas, sobre todo con ID baja. ¿Deseas activarla?"
@@ -8024,16 +8027,15 @@ msgstr ""
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Folders and their subfolders:"
-msgstr ""
+msgstr "Carpetas y sus subcarpetas:"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Folders only (without subfolders):"
-msgstr ""
+msgstr "Carpetas solo (sin subcarpetas):"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Files in these folders may become available to other users on the eD2k/Kad networks. Do you want to continue?"
-msgstr "Compartirlas recursivamente publicará todos los archivos en las redes eD2k/Kad. ¿Realmente quiere hacerlo?"
+msgstr "Es posible que los archivos de estas carpetas queden a disposición de otros usuarios de las redes eD2k/Kad. ¿Deseas continuar?"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Confirm shared folders"
@@ -8220,7 +8222,7 @@ msgstr "La búsqueda superó el tiempo de espera: el servidor no respondió."
 
 #: src/SearchList.cpp
 msgid "Kad search: requested wider results from one more peer."
-msgstr "Búsqueda Kad: solicitados más resultados a otro par."
+msgstr "Búsqueda Kad: se han solicitado más resultados a otro par."
 
 #: src/SearchList.cpp
 msgid "Kad search: no peer left to reask for more results (cap reached or no responses yet)."
@@ -8692,7 +8694,7 @@ msgstr "El nuevo ID de cliente es %u"
 
 #: src/ServerSocket.cpp
 msgid "WARNING: You have received Low-ID!"
-msgstr "AVISO: ¡ha recibido Id Baja!"
+msgstr "AVISO: ¡has recibido una ID baja!"
 
 #: src/ServerSocket.cpp
 msgid "\tMost likely this is because you're behind a firewall or router."
@@ -9002,7 +9004,7 @@ msgstr[1] "\"Se ha dejado de compartir %u archivos de la carpeta eliminada: %s\"
 #: src/SharedFileList.cpp
 #, c-format
 msgid "File changed, not shared until it stays unchanged: %s"
-msgstr ""
+msgstr "Archivo modificado; no se compartirá hasta que quede sin cambios: %s"
 
 #: src/SharedFileList.cpp
 #, c-format
@@ -9278,9 +9280,9 @@ msgid "LowID to LowID Data (Session): %s"
 msgstr "Datos de LowID a LowID (sesión): %s"
 
 #: src/Statistics.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "NAT Traversal Data (Session): %s"
-msgstr "NAT Traversal (sesión)"
+msgstr "Datos de atravesamiento de NAT (sesión): %s"
 
 #: src/Statistics.cpp
 #, c-format

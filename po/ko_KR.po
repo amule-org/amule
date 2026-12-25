@@ -5000,6 +5000,15 @@ msgid "Hide Known Files"
 msgstr "알려진 파일을 숨김"
 
 #: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Hide Canceled Files"
+msgstr "알려진 파일을 숨김"
+
+#: src/muuli_wdr.cpp
+msgid "Hides files you previously canceled, unless queued again."
+msgstr ""
+
+#: src/muuli_wdr.cpp
 msgid "Hide files reported as fake"
 msgstr ""
 

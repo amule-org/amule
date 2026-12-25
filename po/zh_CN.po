@@ -11,12 +11,13 @@
 # Maria Lee <mariali@users.noreply.hosted.weblate.org>, 2026.
 # Hosted Weblate user 54392 <hamburger2048@users.noreply.hosted.weblate.org>, 2026.
 # reducedradius <137701630+flytothehighest@users.noreply.github.com>, 2026.
+# TSNEZHJ <tsnezhj@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-23 08:38+0000\n"
+"PO-Revision-Date: 2026-12-25 10:18+0000\n"
 "Last-Translator: Hosted Weblate user 54392 <hamburger2048@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/projects/amule/amule-application/zh_Hans/>\n"
 "Language: zh_CN\n"
@@ -91,9 +92,8 @@ msgid "Check for updates"
 msgstr "检查更新"
 
 #: src/AboutDialog.cpp src/LicensesDialog.cpp
-#, fuzzy
 msgid "Licenses"
-msgstr "许可证密钥："
+msgstr "许可证"
 
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
@@ -4940,6 +4940,14 @@ msgid "Hide Known Files"
 msgstr "隐藏已知文件"
 
 #: src/muuli_wdr.cpp
+msgid "Hide Canceled Files"
+msgstr "隐藏已取消的文件"
+
+#: src/muuli_wdr.cpp
+msgid "Hides files you previously canceled, unless queued again."
+msgstr "隐藏之前取消的文件，除非再次加入队列。"
+
+#: src/muuli_wdr.cpp
 msgid "Hide files reported as fake"
 msgstr "隐藏被报告为虚假的文件"
 
@@ -6145,13 +6153,12 @@ msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "在全部窗口都显示“快捷 eD2k 链接处理栏”。"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Suggest copied eD2k or magnet links when aMule becomes active"
-msgstr "在此添加 eD2k 或 magnet 链接"
+msgstr "切换到 aMule 时，提示添加剪贴板中的 eD2k 或磁力链接"
 
 #: src/muuli_wdr.cpp
 msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
-msgstr ""
+msgstr "仅在链接输入框显示且未填写内容时读取剪贴板。单击“添加链接”开始下载。"
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"
@@ -8013,12 +8020,11 @@ msgstr ""
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Folders only (without subfolders):"
-msgstr ""
+msgstr "仅文件夹（不含子文件夹）："
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Files in these folders may become available to other users on the eD2k/Kad networks. Do you want to continue?"
-msgstr "递归共享会将每个子文件发布到 eD2k/Kad 网络上。您确定要这样做吗？"
+msgstr "这些文件夹中的文件可能变得对 eD2k/Kad 网络上的其他用户可用。要继续吗？"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Confirm shared folders"
@@ -8987,7 +8993,7 @@ msgstr[1] "已停止分享已删除目录下的 %u 个文件：%s"
 #: src/SharedFileList.cpp
 #, c-format
 msgid "File changed, not shared until it stays unchanged: %s"
-msgstr ""
+msgstr "文件已更改，保持不变前不会分享：%s"
 
 #: src/SharedFileList.cpp
 #, c-format

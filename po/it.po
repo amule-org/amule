@@ -22,7 +22,7 @@ msgstr ""
 "Project-Id-Version: aMule 2.3.3\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-23 20:57+0000\n"
+"PO-Revision-Date: 2026-12-25 10:17+0000\n"
 "Last-Translator: Got3nks <got3nks@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Italian <https://hosted.weblate.org/projects/amule/amule-application/it/>\n"
 "Language: it\n"
@@ -4949,6 +4949,14 @@ msgstr "Inverti risultati"
 #: src/muuli_wdr.cpp
 msgid "Hide Known Files"
 msgstr "Nascondi file conosciuti"
+
+#: src/muuli_wdr.cpp
+msgid "Hide Canceled Files"
+msgstr "Nascondi file annullati"
+
+#: src/muuli_wdr.cpp
+msgid "Hides files you previously canceled, unless queued again."
+msgstr "Nasconde i file che hai annullato in precedenza, a meno che non siano stati rimessi in coda."
 
 #: src/muuli_wdr.cpp
 msgid "Hide files reported as fake"

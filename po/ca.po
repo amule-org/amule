@@ -17,7 +17,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-23 08:38+0000\n"
+"PO-Revision-Date: 2026-12-25 10:17+0000\n"
 "Last-Translator: Kisnov <kisnov@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Catalan <https://hosted.weblate.org/projects/amule/amule-application/ca/>\n"
 "Language: ca\n"
@@ -92,9 +92,8 @@ msgid "Check for updates"
 msgstr "Comprova si hi ha actualitzacions"
 
 #: src/AboutDialog.cpp src/LicensesDialog.cpp
-#, fuzzy
 msgid "Licenses"
-msgstr "Clau de llicència:"
+msgstr "Llicències"
 
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
@@ -4941,6 +4940,14 @@ msgid "Hide Known Files"
 msgstr "Amaga els fitxers coneguts"
 
 #: src/muuli_wdr.cpp
+msgid "Hide Canceled Files"
+msgstr "Amaga els fitxers cancel·lats"
+
+#: src/muuli_wdr.cpp
+msgid "Hides files you previously canceled, unless queued again."
+msgstr "Amaga els fitxers que heu cancel·lat anteriorment, tret que es tornin a posar a la cua."
+
+#: src/muuli_wdr.cpp
 msgid "Hide files reported as fake"
 msgstr "Amaga els fitxers marcats com a falsos"
 
@@ -6146,13 +6153,12 @@ msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "Mostra \"Gestor ràpid de links eD2k\" en totes les finestres."
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Suggest copied eD2k or magnet links when aMule becomes active"
-msgstr "Enganxeu aquí enllaços eD2k o magnet"
+msgstr "Suggereix els enllaços eD2k o magnet copiats quan l'aMule passi a estar actiu"
 
 #: src/muuli_wdr.cpp
 msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
-msgstr ""
+msgstr "Llegeix el porta-retalls només quan el quadre d'enllaços és visible i buit. Feu clic a «Afegeix enllaços» per a baixar-los."
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"
@@ -8010,16 +8016,15 @@ msgstr ""
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Folders and their subfolders:"
-msgstr ""
+msgstr "Carpetes i les seves subcarpetes:"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Folders only (without subfolders):"
-msgstr ""
+msgstr "Només les carpetes (sense subcarpetes):"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Files in these folders may become available to other users on the eD2k/Kad networks. Do you want to continue?"
-msgstr "Compartir-les recursivament publicarà tots els fitxers que contenen a les xarxes eD2k/Kad. Segur que ho voleu fer?"
+msgstr "Els fitxers d'aquestes carpetes poden quedar disponibles per a altres usuaris de les xarxes eD2k/Kad. Voleu continuar?"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Confirm shared folders"
@@ -8988,7 +8993,7 @@ msgstr[1] "S'han deixat de compartir %u fitxers d'un directori eliminat: %s"
 #: src/SharedFileList.cpp
 #, c-format
 msgid "File changed, not shared until it stays unchanged: %s"
-msgstr ""
+msgstr "Fitxer modificat; no es compartirà fins que deixi de canviar: %s"
 
 #: src/SharedFileList.cpp
 #, c-format
