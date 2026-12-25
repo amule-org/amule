@@ -1166,5 +1166,8 @@
   "search_hide_reported": "Amaga els fitxers marcats com a falsos",
   "search_hide_reported_hint": "Amaga els fitxers valorats com a no vàlids/malmesos/falsos per un servidor o per una nota de Kad obtinguda. Que no hi hagi valoracions no vol dir que un fitxer sigui segur.",
   "search_hide_programs": "Amaga els programes",
-  "search_hide_programs_hint": "Amaga els resultats classificats com a programes o amb una extensió de programa en un nom alternatiu. No és una detecció de programari maliciós."
+  "search_hide_programs_hint": "Amaga els resultats classificats com a programes o amb una extensió de programa en un nom alternatiu. No és una detecció de programari maliciós.",
+  "search_hide_canceled": "Amaga els fitxers cancel·lats",
+  "search_hide_canceled_hint": "Amaga els resultats registrats com a cancel·lats o eliminats en aquest aMule. Un fitxer que es torna a posar a la cua continua visible. Això no bloqueja les baixades.",
+  "about_license_texts": "Textos de les llicències"
 }

@@ -1168,5 +1168,6 @@
   "search_hide_programs": "Slēpt programmas",
   "search_hide_programs_hint": "Slēpt rezultātus, kas klasificēti kā programmas vai kuru alternatīvajā nosaukumā ir programmas sufikss. Tā nav ļaunatūras noteikšana.",
   "search_hide_canceled": "Slēpt atceltās datnes",
-  "search_hide_canceled_hint": "Slēpt rezultātus, kas šajā aMule reģistrēti kā atcelti vai noņemti. Datne, kas atkārtoti ievietota rindā, paliek redzama. Lejupielādes tas nebloķē."
+  "search_hide_canceled_hint": "Slēpt rezultātus, kas šajā aMule reģistrēti kā atcelti vai noņemti. Datne, kas atkārtoti ievietota rindā, paliek redzama. Lejupielādes tas nebloķē.",
+  "about_license_texts": "Licenču teksti"
 }

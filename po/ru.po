@@ -10,12 +10,14 @@
 # Nick Shaforostoff <shaforostoff@kde.ru>, 2008.
 # Radist Morse <radist.morse@gmail.com>, 2008.
 # Andrei Stepanov <adem@users.noreply.hosted.weblate.org>, 2026.
+# Alexey Carterline <carterline@users.noreply.hosted.weblate.org>, 2026.
+# max <maxnew420@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-23 08:38+0000\n"
+"PO-Revision-Date: 2026-12-25 10:18+0000\n"
 "Last-Translator: Andrei Stepanov <adem@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Russian <https://hosted.weblate.org/projects/amule/amule-application/ru/>\n"
 "Language: ru\n"
@@ -92,9 +94,8 @@ msgid "Check for updates"
 msgstr "Проверить обновления"
 
 #: src/AboutDialog.cpp src/LicensesDialog.cpp
-#, fuzzy
 msgid "Licenses"
-msgstr "Ключ лицензии:"
+msgstr "Лицензии"
 
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
@@ -4388,9 +4389,8 @@ msgid "Ukrainian"
 msgstr "Украинский"
 
 #: src/LanguageList.cpp
-#, fuzzy
 msgid "Vietnamese"
-msgstr "Имя файла"
+msgstr "Вьетнамский"
 
 #: src/libs/common/Format.cpp
 #, c-format
@@ -4974,6 +4974,14 @@ msgstr "Обратить результаты"
 #: src/muuli_wdr.cpp
 msgid "Hide Known Files"
 msgstr "Скрывать известные файлы"
+
+#: src/muuli_wdr.cpp
+msgid "Hide Canceled Files"
+msgstr "Скрывать отменённые файлы"
+
+#: src/muuli_wdr.cpp
+msgid "Hides files you previously canceled, unless queued again."
+msgstr "Скрывает файлы, которые вы ранее отменили, если только они снова не окажутся в очереди."
 
 #: src/muuli_wdr.cpp
 msgid "Hide files reported as fake"
@@ -6185,13 +6193,12 @@ msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "Показывать «Быстрый обработчик ссылок eD2k» в каждом окне"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Suggest copied eD2k or magnet links when aMule becomes active"
-msgstr "Вставьте сюда ссылки eD2k или магнит-ссылки"
+msgstr "Предлагать скопированные ссылки eD2k или магнит-ссылки при активации aMule"
 
 #: src/muuli_wdr.cpp
 msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
-msgstr ""
+msgstr "Читает буфер обмена, только когда поле ссылок видно и пусто. Нажмите «Добавить ссылки», чтобы скачать."
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"
@@ -6463,7 +6470,7 @@ msgstr "Рекомендуется включить этот параметр. �
 
 #: src/muuli_wdr.cpp
 msgid "Protect Kad from nodes that keep changing their ID"
-msgstr ""
+msgstr "Защищать Kad от узлов, постоянно меняющих свой идентификатор"
 
 #: src/muuli_wdr.cpp
 msgid "Refuses a Kad node that changes its Kad ID more than once an hour, and bans its address from Kad for 4 hours if it keeps doing so. Fake nodes change IDs to take over parts of the network. Disable only if aMule finds too few Kad contacts."
@@ -8069,16 +8076,15 @@ msgstr ""
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Folders and their subfolders:"
-msgstr ""
+msgstr "Папки и их подпапки:"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Folders only (without subfolders):"
-msgstr ""
+msgstr "Только папки (без подпапок):"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Files in these folders may become available to other users on the eD2k/Kad networks. Do you want to continue?"
-msgstr "Рекурсивный общий доступ к ним опубликует все находящиеся внутри файлы в сетях eD2k/Kad. Вы действительно хотите это сделать?"
+msgstr "Файлы в этих папках могут стать доступны другим пользователям в сетях eD2k/Kad. Вы хотите продолжить?"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Confirm shared folders"
@@ -9060,7 +9066,7 @@ msgstr[2] "Прекращена публикация %u файлов в удал
 #: src/SharedFileList.cpp
 #, c-format
 msgid "File changed, not shared until it stays unchanged: %s"
-msgstr ""
+msgstr "Файл изменён и не публикуется, пока не перестанет меняться: %s"
 
 #: src/SharedFileList.cpp
 #, c-format
@@ -9347,9 +9353,9 @@ msgid "LowID to LowID Data (Session): %s"
 msgstr "Данные LowID–LowID (за сеанс): %s"
 
 #: src/Statistics.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "NAT Traversal Data (Session): %s"
-msgstr "Обход NAT (за сеанс)"
+msgstr "Данные прохождения NAT (сеанс): %s"
 
 #: src/Statistics.cpp
 #, c-format

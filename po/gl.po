@@ -5013,6 +5013,15 @@ msgid "Hide Known Files"
 msgstr "Agochar ficheiros coñecidos"
 
 #: src/muuli_wdr.cpp
+#, fuzzy
+msgid "Hide Canceled Files"
+msgstr "Agochar ficheiros coñecidos"
+
+#: src/muuli_wdr.cpp
+msgid "Hides files you previously canceled, unless queued again."
+msgstr ""
+
+#: src/muuli_wdr.cpp
 msgid "Hide files reported as fake"
 msgstr ""
 

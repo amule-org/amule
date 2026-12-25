@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-23 09:34+0000\n"
+"PO-Revision-Date: 2026-12-25 10:18+0000\n"
 "Last-Translator: Watchman89 <watchman89@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Dutch <https://hosted.weblate.org/projects/amule/amule-application/nl/>\n"
 "Language: nl\n"
@@ -91,9 +91,8 @@ msgid "Check for updates"
 msgstr "Controleer op updates"
 
 #: src/AboutDialog.cpp src/LicensesDialog.cpp
-#, fuzzy
 msgid "Licenses"
-msgstr "Licentiesleutel:"
+msgstr "Licenties"
 
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
@@ -4942,6 +4941,14 @@ msgid "Hide Known Files"
 msgstr "Verberg bekende bestanden"
 
 #: src/muuli_wdr.cpp
+msgid "Hide Canceled Files"
+msgstr "Verberg Geannuleerde Bestanden"
+
+#: src/muuli_wdr.cpp
+msgid "Hides files you previously canceled, unless queued again."
+msgstr "Verbergt bestanden die u hiervoor heeft geannuleerd behalve als ze weer in de wachtrij staan."
+
+#: src/muuli_wdr.cpp
 msgid "Hide files reported as fake"
 msgstr "Verberg bestanden die gerapporteerd zijn als nep"
 
@@ -6147,13 +6154,12 @@ msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "Toon \"Snelle eD2k-links afhandelaar\" in elk venster."
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Suggest copied eD2k or magnet links when aMule becomes active"
-msgstr "Plak hier eD2k- of magnet-koppelingen"
+msgstr "Stel gekopieerde eD2k- of magnet-link voor wanneer aMule weer actief wordt"
 
 #: src/muuli_wdr.cpp
 msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
-msgstr ""
+msgstr "Leest het plakbord alleen wanneer het 'links'-veld zichtbaar en leeg is. Klik op Links toevoegen om te downloaden."
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"
@@ -8011,16 +8017,15 @@ msgstr ""
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Folders and their subfolders:"
-msgstr ""
+msgstr "Mappen en hun submappen:"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Folders only (without subfolders):"
-msgstr ""
+msgstr "Alleen mappen (zonder submappen):"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Files in these folders may become available to other users on the eD2k/Kad networks. Do you want to continue?"
-msgstr "Als u ze recursief deelt, wordt elk bestand daaronder gepubliceerd op de eD2k/Kad-netwerken. Wilt u dit echt doen?"
+msgstr "Bestanden in deze mappen kunnen beschikbaar worden voor andere gebruikers op de eD2k-/Kad-netwerken. Wilt u doorgaan?"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Confirm shared folders"
@@ -8989,7 +8994,7 @@ msgstr[1] "Gestopt met delen van %u bestanden in verwijderde map: %s"
 #: src/SharedFileList.cpp
 #, c-format
 msgid "File changed, not shared until it stays unchanged: %s"
-msgstr ""
+msgstr "Bestand gewijzigd, niet gedeeld totdat het ongewijzigd blijft: %s"
 
 #: src/SharedFileList.cpp
 #, c-format
