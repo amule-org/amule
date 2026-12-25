@@ -150,6 +150,9 @@ public:
 	uint64 GetUploadedTotal() const;
 	const CKnownFile *GetUploadFile() const { return m_uploadingfile; }
 	uint16 GetUploadQueueWaitingPosition() const { return m_waitingPosition; }
+	uint64 GetUploadWaitStartedAt() const { return m_uploadWaitStartedAt; }
+	uint64 GetLastUploadRequestAt() const { return m_lastUploadRequestAt; }
+	uint16 GetUploadTurnFailures() const { return m_uploadTurnFailures; }
 	uint8 GetUploadState() const { return m_nUploadState; }
 	size_t GetUpPartCount() const { return m_upPartStatus.size(); }
 	const CMD4Hash &GetUserHash() const { return m_UserHash; }
@@ -236,6 +239,9 @@ private:
 	uint32 m_nUpDatarate;
 	CKnownFile *m_uploadingfile;
 	uint16 m_waitingPosition;
+	uint64 m_uploadWaitStartedAt = 0;
+	uint64 m_lastUploadRequestAt = 0;
+	uint16 m_uploadTurnFailures = 0;
 	uint8 m_nUploadState;
 	BitVector m_upPartStatus;
 	CMD4Hash m_UserHash;

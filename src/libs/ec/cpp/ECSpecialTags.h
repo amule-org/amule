@@ -651,6 +651,18 @@ public:
 	}
 	//! Unix time of the next ask, 0 if none; absent on a core older than the tag.
 	bool GetNextAskTime(uint64 &target) const { return AssignIfExist(EC_TAG_CLIENT_NEXT_ASK_AT, target); }
+	bool GetUploadWaitStartedAt(uint64 &target) const
+	{
+		return AssignIfExist(EC_TAG_CLIENT_UPLOAD_WAIT_STARTED_AT, target);
+	}
+	bool GetLastUploadRequestAt(uint64 &target) const
+	{
+		return AssignIfExist(EC_TAG_CLIENT_LAST_UPLOAD_REQUEST_AT, target);
+	}
+	bool GetUploadTurnFailures(uint16 &target) const
+	{
+		return AssignIfExist(EC_TAG_CLIENT_UPLOAD_TURN_FAILURES, target);
+	}
 
 	// uint32 WaitTime(uint32 *target = 0) const { return AssignIfExist(EC_TAG_CLIENT_WAIT_TIME, target);
 	// } uint32 XferTime(uint32 *target = 0) const { return AssignIfExist(EC_TAG_CLIENT_XFER_TIME,

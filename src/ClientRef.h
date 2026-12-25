@@ -169,6 +169,9 @@ public:
 	uint64 GetUploadedTotal() const;
 	const CKnownFile *GetUploadFile() const;
 	uint16 GetUploadQueueWaitingPosition() const;
+	uint64 GetUploadWaitStartedAt() const;
+	uint64 GetLastUploadRequestAt() const;
+	uint16 GetUploadTurnFailures() const;
 	uint8 GetUploadState() const;
 	size_t GetUpPartCount() const;
 	const CMD4Hash &GetUserHash() const;
