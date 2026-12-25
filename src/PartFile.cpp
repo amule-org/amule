@@ -5101,12 +5101,15 @@ void CPartFile::RemoveCategory(uint32 cat)
 	if (m_category == cat) {
 		// Reset the category
 		m_category = 0;
-		MarkMetDirty();
 	} else if (m_category > cat) {
 		// Set to the new position of the original category
 		m_category--;
-		MarkMetDirty();
+	} else {
+		return;
 	}
+	MarkMetDirty();
+	// EC exports the category via EC_TAG_PARTFILE_CAT.
+	MarkECChanged();
 }
 
 void CPartFile::SetActive(bool bActive)
