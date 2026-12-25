@@ -16,7 +16,7 @@ For building from source, see [INSTALL.md](INSTALL.md).
   - [AppImage](#appimage)
   - [Flatpak](#flatpak)
   - [Static binaries (headless)](#static-binaries-headless)
-  - [Distro packages (older release)](#distro-packages-older-release)
+  - [Distro packages](#distro-packages)
 - [macOS](#macos)
 - [Windows](#windows)
   - [NSIS installer (recommended)](#nsis-installer-recommended)
@@ -217,12 +217,16 @@ State lives in `~/.aMule/` exactly as it does for every other
 package, so a static daemon picks up an existing config, shared
 files and partfiles without conversion.
 
-### Distro packages (older release)
+<a name="distro-packages-older-release"></a>
 
-Major distros ship aMule via their official repos, but the version
-is typically the older 2.3.3 (2021) release rather than the
-upstream 3.0.0+ binaries above. Use distro packages only if you
-specifically want the distro-maintained build.
+### Distro packages
+
+Major distros ship aMule via their official repos. The available
+version depends on the distro and its release: some carry recent
+aMule releases, while others may offer an older version. Check
+what your package manager offers and compare it with the
+[Releases page][rel] if you want the latest upstream version.
+Distro packages are maintained and updated by your distro.
 
 * Debian / Ubuntu: `sudo apt install amule amule-daemon`
 * Fedora: `sudo dnf install amule`
