@@ -33,6 +33,7 @@
 #include <wx/splitter.h>
 #include <wx/stattext.h>
 
+#include "Constants.h"             // Needed for US_*
 #include "ClientsListCtrl.h"       // Needed for CClientsListCtrl
 #include "ClientHistoryListCtrl.h" // Needed for CClientHistoryListCtrl
 #include "muuli_wdr.h"             // Needed for ID_CLIENTSLIST
@@ -69,41 +70,47 @@ CClientsWnd::CClientsWnd(wxWindow *parent)
 , m_historyHandler(this)
 #endif
 {
-	// Two tabs rather than a split: the lists answer different questions -- "who am I talking
-	// to now" and "who have I ever talked to" -- and share most of their columns, so showing
-	// both at once would mostly duplicate headers.
-	wxNotebook *book = new wxNotebook(this, -1);
 	const long listStyle = wxDV_MULTIPLE | wxDV_ROW_LINES | wxDV_VERT_RULES;
 
-	// Split rather than one list: a peer is either giving us a file or taking one, and often
-	// both, so a single list has to render each row's direction into a column. Two panes state
-	// it structurally, and a peer swapping with us appears in both, once as a source and once
-	// as a destination.
-	wxSplitterWindow *split = new wxSplitterWindow(
-		book, ID_CLIENTSSPLITTER, wxDefaultPosition, wxDefaultSize, wxSP_LIVE_UPDATE | wxSP_3DSASH);
-	split->SetMinimumPaneSize(60);
+	// Split with the notebook above and Uploading to below: Active and Queue keep
+	// Uploading to visible so promotions from queue to upload can be watched live,
+	// while Known unsplits to take the full height.
+	m_split = new wxSplitterWindow(
+		this, ID_CLIENTSSPLITTER, wxDefaultPosition, wxDefaultSize, wxSP_LIVE_UPDATE | wxSP_3DSASH);
+	m_split->SetMinimumPaneSize(60);
 
-	wxPanel *downPanel = new wxPanel(split, -1);
+	m_book = new wxNotebook(m_split, -1);
+
+	m_downPanel = new wxPanel(m_book, -1);
 	downclientsctrl = new CClientsListCtrl(
-		downPanel, ID_CLIENTSLIST, wxDefaultPosition, wxDefaultSize, listStyle, "ClientsDown");
+		m_downPanel, ID_CLIENTSLIST, wxDefaultPosition, wxDefaultSize, listStyle, "ClientsDown");
 	wxBoxSizer *downSizer = new wxBoxSizer(wxVERTICAL);
-	downSizer->Add(new wxStaticText(downPanel, -1, _("Downloading from")), 0, wxALL, 3);
+	downSizer->Add(new wxStaticText(m_downPanel, -1, _("Downloading from")), 0, wxALL, 3);
 	downSizer->Add(downclientsctrl, 1, wxEXPAND);
-	downPanel->SetSizer(downSizer);
+	m_downPanel->SetSizer(downSizer);
+	m_book->AddPage(m_downPanel, _("Active"), true);
 
-	wxPanel *upPanel = new wxPanel(split, -1);
+	m_queuePanel = new wxPanel(m_book, -1);
+	queueclientsctrl = new CClientsListCtrl(
+		m_queuePanel, wxID_ANY, wxDefaultPosition, wxDefaultSize, listStyle, "ClientsQueue", true);
+	wxBoxSizer *queueSizer = new wxBoxSizer(wxVERTICAL);
+	queueSizer->Add(new wxStaticText(m_queuePanel, -1, _("Upload queue")), 0, wxALL, 3);
+	queueSizer->Add(queueclientsctrl, 1, wxEXPAND);
+	m_queuePanel->SetSizer(queueSizer);
+	m_book->AddPage(m_queuePanel, _("Queue"), false);
+
+	m_upPanel = new wxPanel(m_split, -1);
 	upclientsctrl = new CClientsListCtrl(
-		upPanel, ID_CLIENTSUPLIST, wxDefaultPosition, wxDefaultSize, listStyle, "ClientsUp");
+		m_upPanel, ID_CLIENTSUPLIST, wxDefaultPosition, wxDefaultSize, listStyle, "ClientsUp");
 	wxBoxSizer *upSizer = new wxBoxSizer(wxVERTICAL);
-	upSizer->Add(new wxStaticText(upPanel, -1, _("Uploading to")), 0, wxALL, 3);
+	upSizer->Add(new wxStaticText(m_upPanel, -1, _("Uploading to")), 0, wxALL, 3);
 	upSizer->Add(upclientsctrl, 1, wxEXPAND);
-	upPanel->SetSizer(upSizer);
+	m_upPanel->SetSizer(upSizer);
 
-	split->SplitHorizontally(downPanel, upPanel);
+	m_split->SplitHorizontally(m_book, m_upPanel);
 	// Even halves. The two sides carry comparable numbers of peers and neither
 	// is the subordinate detail pane the Transfers splitter's ratio assumes.
-	split->SetSashGravity(0.5);
-	book->AddPage(split, _("Active"), true);
+	m_split->SetSashGravity(0.5);
 
 	// Only offered when there is a history to show. A daemon that does not advertise
 	// EC_TAG_CAN_CLIENT_HISTORY cannot answer the request, so the tab would sit permanently
@@ -117,21 +124,29 @@ CClientsWnd::CClientsWnd(wxWindow *parent)
 #endif
 	if (historyAvailable) {
 		historylistctrl = new CClientHistoryListCtrl(
-			book, ID_CLIENTHISTORYLIST, wxDefaultPosition, wxDefaultSize, listStyle);
-		book->AddPage(historylistctrl, _("Known"), false);
+			m_book, ID_CLIENTHISTORYLIST, wxDefaultPosition, wxDefaultSize, listStyle);
+		m_book->AddPage(historylistctrl, _("Known"), false);
 	}
 
-	// Rebuilt on every switch to the Known tab rather than once, so a peer that has
-	// reconnected since you last looked shows its new totals and last-seen.
-	book->Bind(wxEVT_NOTEBOOK_PAGE_CHANGED, [this](wxBookCtrlEvent &event) {
-		if (event.GetSelection() == 1 && historylistctrl != nullptr) {
+	m_book->Bind(wxEVT_NOTEBOOK_PAGE_CHANGED, [this](wxBookCtrlEvent &event) {
+		const int sel = event.GetSelection();
+		wxWindow *page = sel != wxNOT_FOUND ? m_book->GetPage(sel) : nullptr;
+		const bool isKnown = historylistctrl != nullptr && page == historylistctrl;
+		if (isKnown) {
+			if (m_split->IsSplit()) {
+				m_sashPos = m_split->GetSashPosition();
+				m_split->Unsplit(m_upPanel);
+			}
 			EnsureHistoryLoaded();
+		} else if (!m_split->IsSplit()) {
+			m_split->SplitHorizontally(m_book, m_upPanel, m_sashPos);
 		}
+		UpdateAll();
 		event.Skip();
 	});
 
 	wxBoxSizer *sizer = new wxBoxSizer(wxVERTICAL);
-	sizer->Add(book, 1, wxEXPAND);
+	sizer->Add(m_split, 1, wxEXPAND);
 	SetSizer(sizer);
 	sizer->SetSizeHints(this);
 	sizer->Fit(this);
@@ -349,14 +364,22 @@ void CClientsWnd::UpdateAll()
 	//
 	// Each peer's values are copied here, while we know they are alive: the list is painted
 	// later.
+	const int sel = m_book != nullptr ? m_book->GetSelection() : wxNOT_FOUND;
+	wxWindow *page = sel != wxNOT_FOUND ? m_book->GetPage(sel) : nullptr;
+	const bool showDown = page == m_downPanel;
+	const bool showQueue = page == m_queuePanel;
+	const bool showUp = m_split != nullptr && m_split->IsSplit();
+
 	std::vector<CClientsListCtrl::Row> downRows;
+	std::vector<CClientsListCtrl::Row> queueRows;
 	std::vector<CClientsListCtrl::Row> upRows;
 	// Every connected peer, for the history reconcile below -- not just the ones that pass the
 	// pane filter. A peer holding no file is still online, and the Known tab says so.
 	std::unordered_map<CMD4Hash, CClientHistoryListCtrl::LiveClient> live;
 	const bool wantLive = historylistctrl != nullptr && historylistctrl->IsLoaded();
 
-	auto snapshot = [&downRows, &upRows, &live, wantLive](const CUpDownClient *c) {
+	auto snapshot = [&downRows, &queueRows, &upRows, &live, wantLive, showDown, showQueue, showUp](
+				const CUpDownClient *c) {
 		if (c == nullptr) {
 			return;
 		}
@@ -397,13 +420,21 @@ void CClientsWnd::UpdateAll()
 			live[c->GetUserHash()] = entry;
 		}
 		// Which pane(s) this peer belongs in. A peer holds at most one file in each
-		// direction, and a peer swapping with us holds one of each, so it is listed twice
-		// rather than forced into a single row that has to explain itself. Membership is
-		// the relationship, not whether bytes are moving this second: a queued source is
-		// still someone we are downloading from.
+		// direction, and a peer swapping with us holds one of each, so it is listed in
+		// each relevant pane. On the download side any requested file qualifies; on the
+		// upload side the upload state splits waiting/banned peers (Queue) from active
+		// or connecting uploads (Uploading to).
 		const CKnownFile *requested = c->GetRequestFile();
 		const CKnownFile *uploading = c->GetUploadFile();
-		if (requested == nullptr && uploading == nullptr) {
+		const uint8 uploadState = c->GetUploadState();
+		const bool wantDown = showDown && requested != nullptr;
+		const bool onQueue = uploadState == US_ONUPLOADQUEUE ||
+				     (uploadState == US_BANNED && c->GetUploadQueueWaitingPosition() > 0);
+		const bool wantQueue = showQueue && uploading != nullptr && onQueue;
+		const bool wantUp = showUp && uploading != nullptr &&
+				    (uploadState == US_UPLOADING || uploadState == US_CONNECTING ||
+					    c->GetDisplayUploadDatarate() > 0);
+		if (!wantDown && !wantQueue && !wantUp) {
 			return;
 		}
 		CClientsListCtrl::Row row;
@@ -423,14 +454,23 @@ void CClientsWnd::UpdateAll()
 		row.totalUp = c->GetUploadedTotal();
 		row.totalDown = c->GetDownloadedTotal();
 		row.creditRatio = c->GetCreditRatio();
+		row.queueRank = c->GetUploadQueueWaitingPosition();
+		row.score = c->GetScore();
+		row.waitStartedAt = c->GetUploadWaitStartedAt();
+		row.lastUpRequestAt = c->GetLastUploadRequestAt();
+		row.turnFailures = c->GetUploadTurnFailures();
 
 		// The Files column names one file, not a list, because which file it is
 		// follows from which pane the row is in.
-		if (requested != nullptr) {
+		if (wantDown) {
 			row.files = requested->GetFileName().GetPrintable();
 			downRows.push_back(row);
 		}
-		if (uploading != nullptr) {
+		if (wantQueue) {
+			row.files = uploading->GetFileName().GetPrintable();
+			queueRows.push_back(row);
+		}
+		if (wantUp) {
 			row.files = uploading->GetFileName().GetPrintable();
 			upRows.push_back(row);
 		}
@@ -449,8 +489,16 @@ void CClientsWnd::UpdateAll()
 		}
 	}
 #endif
-	downclientsctrl->SetClients(std::move(downRows));
-	upclientsctrl->SetClients(std::move(upRows));
+	if (showDown) {
+		downclientsctrl->SetClients(std::move(downRows));
+	}
+	if (showQueue) {
+		queueclientsctrl->SetClients(std::move(queueRows));
+		queueclientsctrl->RefreshLiveTimers();
+	}
+	if (showUp) {
+		upclientsctrl->SetClients(std::move(upRows));
+	}
 
 	// Fold this tick's peers into the history, so rows for connected peers keep up instead of
 	// standing at whatever they were when the tab was opened. One lookup per connected peer;

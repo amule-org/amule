@@ -44,9 +44,14 @@
 #define COLUMN_CLIENTS_TOTAL_DOWN 11
 #define COLUMN_CLIENTS_RATIO 12
 #define COLUMN_CLIENTS_CONNECTION_ROUTE 13
+#define COLUMN_CLIENTS_QUEUE_RANK 14
+#define COLUMN_CLIENTS_SCORE 15
+#define COLUMN_CLIENTS_WAIT_TIME 16
+#define COLUMN_CLIENTS_LAST_REASK 17
+#define COLUMN_CLIENTS_TURN_FAILURES 18
 //! Always empty. Absorbs the macOS trailing-column sizing; see
 //! CMuleDataViewCtrl::AppendSpacerColumn().
-#define COLUMN_CLIENTS_SPACER 14
+#define COLUMN_CLIENTS_SPACER 19
 
 /**
  * Every peer we are currently talking to, once each.
@@ -76,7 +81,8 @@ public:
 		const wxPoint &pos,
 		wxSize size,
 		int flags,
-		const wxString &tableName);
+		const wxString &tableName,
+		bool isQueueList = false);
 	~CClientsListCtrl();
 
 	/**
@@ -115,6 +121,11 @@ public:
 		uint64 totalDown = 0;
 		//! Credit modifier from the core, the same value the Known tab and the API show.
 		double creditRatio = 0.0;
+		uint16 queueRank = 0;
+		uint32 score = 0;
+		uint64 waitStartedAt = 0;
+		uint64 lastUpRequestAt = 0;
+		uint16 turnFailures = 0;
 
 		/**
 		 * Whole-row comparison, so a caller asking "did this row change" cannot test a
@@ -131,7 +142,10 @@ public:
 			       files == other.files && upSpeed == other.upSpeed &&
 			       downSpeed == other.downSpeed && sessionUp == other.sessionUp &&
 			       sessionDown == other.sessionDown && totalUp == other.totalUp &&
-			       totalDown == other.totalDown && creditRatio == other.creditRatio;
+			       totalDown == other.totalDown && creditRatio == other.creditRatio &&
+			       queueRank == other.queueRank && score == other.score &&
+			       waitStartedAt == other.waitStartedAt &&
+			       lastUpRequestAt == other.lastUpRequestAt && turnFailures == other.turnFailures;
 		}
 		bool operator!=(const Row &other) const { return !(*this == other); }
 	};
@@ -143,6 +157,8 @@ public:
 	 * allocation and a removed one already freed. Nothing is held between calls.
 	 */
 	void SetClients(std::vector<Row> &&rows);
+	//! Repaint visible queue rows whose elapsed-time cells tick every second.
+	void RefreshLiveTimers();
 
 protected:
 	wxString GetItemColumnText(wxUIntPtr item, unsigned column) const override;
@@ -164,6 +180,7 @@ private:
 	//! Rebuild m_rowOfEcid from m_rows. Call after any change to the vector.
 	void ReindexRows();
 
+	bool m_isQueueList = false;
 	std::vector<Row> m_rows;
 	/**
 	 * ECID to position in m_rows. Item data is the ECID, not the row position, so a selection

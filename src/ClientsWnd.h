@@ -31,6 +31,8 @@
 #include <ec/cpp/RemoteConnect.h> // Needed for CECPacketHandlerBase
 #endif
 
+class wxNotebook;
+class wxSplitterWindow;
 class CClientsListCtrl;
 class CClientHistoryListCtrl;
 
@@ -46,9 +48,11 @@ public:
 	~CClientsWnd();
 
 	//! Peers holding a file we are downloading.
-	CClientsListCtrl *downclientsctrl;
+	CClientsListCtrl *downclientsctrl = nullptr;
+	//! Peers queued for an upload slot.
+	CClientsListCtrl *queueclientsctrl = nullptr;
 	//! Peers we are sending a file to.
-	CClientsListCtrl *upclientsctrl;
+	CClientsListCtrl *upclientsctrl = nullptr;
 	//! Null when the core cannot answer for the history, in which case the
 	//! Known tab is not offered at all.
 	CClientHistoryListCtrl *historylistctrl = nullptr;
@@ -116,6 +120,14 @@ public:
 #endif
 	//! Whether the history has been loaded at all in this dialog's lifetime.
 	bool m_historyLoaded = false;
+
+private:
+	wxSplitterWindow *m_split = nullptr;
+	wxNotebook *m_book = nullptr;
+	wxPanel *m_downPanel = nullptr;
+	wxPanel *m_queuePanel = nullptr;
+	wxPanel *m_upPanel = nullptr;
+	int m_sashPos = 0;
 };
 
 #endif // CLIENTSWND_H
