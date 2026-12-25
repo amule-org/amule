@@ -94,9 +94,10 @@ modules:
     buildsystem: cmake-ninja
     config-opts:
       - -DUPNP_BUILD_SAMPLES=OFF
-      - -DUPNP_BUILD_TESTS=OFF
-      - -Dreuseaddr=ON
-      - -Dipv6=ON
+      - -DUPNP_ENABLE_TESTING=OFF
+      - -DUPNP_ENABLE_TESTING_INTEGRATION=OFF
+      - -DUPNP_MINISERVER_REUSEADDR=ON
+      - -DUPNP_ENABLE_IPV6=ON
       - -DCMAKE_INSTALL_LIBDIR=lib
     post-install:
       - install -Dm644 -t /app/share/licenses/libupnp COPYING

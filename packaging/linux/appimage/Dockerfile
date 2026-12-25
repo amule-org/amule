@@ -123,7 +123,8 @@ RUN wget -qO /tmp/libupnp.tar.gz "${LIBUPNP_TARBALL_URL}" \
     && mkdir -p /tmp/libupnp && tar -xf /tmp/libupnp.tar.gz -C /tmp/libupnp --strip-components=1 \
     && cmake -S /tmp/libupnp -B /tmp/libupnp/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
         -DUPNP_BUILD_SHARED=ON -DUPNP_BUILD_STATIC=OFF \
-        -DUPNP_BUILD_SAMPLES=OFF -DUPNP_BUILD_TESTS=OFF -Dreuseaddr=ON -Dipv6=ON \
+        -DUPNP_BUILD_SAMPLES=OFF -DUPNP_ENABLE_TESTING=OFF -DUPNP_ENABLE_TESTING_INTEGRATION=OFF \
+        -DUPNP_MINISERVER_REUSEADDR=ON -DUPNP_ENABLE_IPV6=ON \
         -DCMAKE_INSTALL_PREFIX=/usr/local -DCMAKE_INSTALL_LIBDIR=lib \
     && cmake --build /tmp/libupnp/build && cmake --install /tmp/libupnp/build \
     && install -Dm644 -t /usr/local/share/licenses/libupnp /tmp/libupnp/COPYING \
