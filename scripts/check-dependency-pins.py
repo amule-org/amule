@@ -9,6 +9,7 @@ check, or when the Flathub manifest no longer matches the Flatpak build.
 """
 
 import datetime
+import http.client
 import json
 import os
 import re
@@ -175,7 +176,7 @@ def fetch_json(url):
     return json.loads(http_get(url))
 
 
-FETCH_ERRORS = (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError)
+FETCH_ERRORS = (OSError, http.client.HTTPException, subprocess.SubprocessError, ValueError, KeyError, TypeError)
 
 
 def check(pins, fetch):
