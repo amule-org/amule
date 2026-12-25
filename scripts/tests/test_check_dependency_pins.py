@@ -1,5 +1,6 @@
 """Exercise check-dependency-pins.py without touching the network."""
 
+import http.client
 import importlib.util
 import subprocess
 import unittest
@@ -207,6 +208,30 @@ class CheckPlatformsTest(unittest.TestCase):
                         self.assertIn("BOOST", errors[0])
                         self.assertEqual("Homebrew" in errors[0], brew_fails)
                         self.assertEqual("MSYS2" in errors[0], msys2_fails)
+
+    def test_incomplete_platform_response_keeps_checking(self):
+        brew_url = pins_check.HOMEBREW.format("boost")
+        msys2_url = pins_check.MSYS2.format("boost")
+        for failed_url, failed_provider, expected in (
+                (brew_url, "Homebrew", ("BOOST", "1.0", "-", "1.0")),
+                (msys2_url, "MSYS2", ("BOOST", "1.0", "1.0", "-"))):
+            with self.subTest(provider=failed_provider):
+                calls = []
+
+                def fetch(url):
+                    calls.append(url)
+                    if url == failed_url:
+                        raise http.client.IncompleteRead(b"")
+                    return platform_fetch(url)
+
+                pins = {name: "1.0" for name in pins_check.PLATFORM_PACKAGES}
+                rows, errors = pins_check.check_platforms(pins, fetch)
+                self.assertIn(brew_url, calls)
+                self.assertIn(msys2_url, calls)
+                self.assertEqual(len(rows), len(pins_check.PLATFORM_PACKAGES))
+                self.assertEqual({row[0]: row for row in rows}["BOOST"], expected)
+                self.assertEqual(len(errors), 1)
+                self.assertIn(failed_provider, errors[0])
 
     def test_failed_lookup_keeps_the_row(self):
         def fetch(url):
