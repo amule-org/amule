@@ -179,6 +179,7 @@ Common `-D` options (`YES` / `NO` unless noted otherwise):
 | `BUILD_EVERYTHING`       | NO      | every program above (`cas` only on Unix)                                 |
 | `BUILD_TESTING`          | NO      | unit tests, run with `ctest` ([unittests/README](../unittests/README))    |
 | `ENABLE_NLS`             | YES     | native-language support (gettext)                                        |
+| `BUNDLE_WX_CATALOGS`     | ON on macOS and Windows; OFF elsewhere | bundle available wxWidgets translations alongside aMule's. Only effective with `ENABLE_NLS`; when both are enabled, a wxWidgets locale directory is required. AppImage packaging enables it explicitly. |
 | `ENABLE_UPNP`            | YES     | UPnP port forwarding                                                     |
 | `ENABLE_IP2COUNTRY`      | YES     | libmaxminddb country flags ([docs/IP2Country.md](IP2Country.md))         |
 | `ENABLE_UTP`             | YES     | uTP over IPv4 and IPv6 in `amule` and `amuled`: datagram framing, inbound streams, and dialing a peer that advertises uTP. With `ENABLE_NAT_TRAVERSAL`, it also dials forwarded NAT callbacks; `OP_HELLO` remains the peer-identity authority |
