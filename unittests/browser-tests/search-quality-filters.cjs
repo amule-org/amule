@@ -226,7 +226,8 @@ run(async () => {
   assert.deepEqual(sent, ['search/results/' + fixtures[0].hash + '/download']);
   // The grouping needs to work with longer translations and when the same
   // column picker sits directly in the Clients toolbar, without a wrapper.
-  for (const lang of ['en', 'it', 'ru']) {
+  const langs = await page.evaluate(async () => (await import('/js/i18n.js')).LANGS);
+  for (const lang of langs) {
     await page.evaluate(lang => localStorage.setItem('amule.lang', lang), lang);
     await page.goto(server.origin + '/#/search');
     await page.reload();

@@ -250,14 +250,15 @@ b { font-weight: 600; }
 .col-picker > summary::-webkit-details-marker { display: none; }
 .col-picker-menu {
   position: absolute; right: 0; top: calc(100% + 4px); z-index: 20;
-  min-width: 160px; max-height: 60vh; overflow-y: auto; padding: 6px;
+  width: max-content; min-width: 160px; max-width: calc(100vw - 32px);
+  max-height: 60vh; overflow-y: auto; padding: 6px;
   background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius); box-shadow: var(--shadow);
   display: flex; flex-direction: column; gap: 2px;
 }
 .col-picker-item {
   display: flex; align-items: center; gap: 8px; padding: 4px 6px;
-  border-radius: var(--radius); cursor: pointer; white-space: nowrap; font-size: 13px;
+  border-radius: var(--radius); cursor: pointer; font-size: 13px;
 }
 .col-picker-item:hover { background: var(--surface-2); }
 .col-picker-item input { margin: 0; }
