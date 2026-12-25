@@ -334,7 +334,11 @@ std::string ToJson(const ClientSnapshot &c)
 	  << ",\"downloaded_bytes_total\":" << c.downloaded_bytes_total
 	  << ",\"upload_speed_bytes_per_second\":" << c.upload_speed_bytes_per_second
 	  << ",\"download_speed_bytes_per_second\":" << c.download_speed_bytes_per_second
-	  << ",\"upload_queue_position\":" << c.upload_queue_position << ",\"remote_queue_position\":"
+	  << ",\"upload_queue_position\":" << c.upload_queue_position << ",\"upload_wait_started_at\":"
+	  << (c.upload_wait_started_at != 0 ? std::to_string(c.upload_wait_started_at) : std::string("null"))
+	  << ",\"last_upload_request_at\":"
+	  << (c.last_upload_request_at != 0 ? std::to_string(c.last_upload_request_at) : std::string("null"))
+	  << ",\"upload_turn_failures\":" << c.upload_turn_failures << ",\"remote_queue_position\":"
 	  << (c.remote_queue_position == kRemoteQueueFullSentinel ? std::string("null")
 								  : std::to_string(c.remote_queue_position))
 	  << ",\"upload_queue_score\":" << c.score
@@ -515,6 +519,9 @@ bool Equal(const ClientSnapshot &a, const ClientSnapshot &b)
 	       a.upload_speed_bytes_per_second == b.upload_speed_bytes_per_second &&
 	       a.download_speed_bytes_per_second == b.download_speed_bytes_per_second &&
 	       a.upload_queue_position == b.upload_queue_position &&
+	       a.upload_wait_started_at == b.upload_wait_started_at &&
+	       a.last_upload_request_at == b.last_upload_request_at &&
+	       a.upload_turn_failures == b.upload_turn_failures &&
 	       a.remote_queue_position == b.remote_queue_position && a.score == b.score &&
 	       a.obfuscation_state == b.obfuscation_state && a.protocol_extensions == b.protocol_extensions &&
 	       a.friend_slot == b.friend_slot && a.is_friend == b.is_friend &&

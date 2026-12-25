@@ -2325,6 +2325,9 @@ TEST(Refresher, ClientDetailFieldsDecode)
 	hi.AddTag(CECTag(EC_TAG_CLIENT_COUNTRY, wxString::FromUTF8("de")));
 	// Waiting in DS_NONE for an ask the core has scheduled.
 	hi.AddTag(CECTag(EC_TAG_CLIENT_NEXT_ASK_AT, static_cast<std::uint64_t>(1783675590)));
+	hi.AddTag(CECTag(EC_TAG_CLIENT_UPLOAD_WAIT_STARTED_AT, static_cast<std::uint64_t>(1783675000)));
+	hi.AddTag(CECTag(EC_TAG_CLIENT_LAST_UPLOAD_REQUEST_AT, static_cast<std::uint64_t>(1783675100)));
+	hi.AddTag(CECTag(EC_TAG_CLIENT_UPLOAD_TURN_FAILURES, static_cast<std::uint16_t>(3)));
 	container.AddTag(hi);
 
 	// A LowID peer (hybrid id < 0x1000000) with no section-B tags.
@@ -2375,6 +2378,9 @@ TEST(Refresher, ClientDetailFieldsDecode)
 	ASSERT_TRUE(cs.has_credit_ratio);
 	ASSERT_TRUE(cs.credit_ratio > 2.4 && cs.credit_ratio < 2.6);
 	ASSERT_EQUALS(static_cast<std::uint64_t>(1783675590), cs.next_ask_at);
+	ASSERT_EQUALS(static_cast<std::uint64_t>(1783675000), cs.upload_wait_started_at);
+	ASSERT_EQUALS(static_cast<std::uint64_t>(1783675100), cs.last_upload_request_at);
+	ASSERT_EQUALS(static_cast<std::uint16_t>(3), cs.upload_turn_failures);
 
 	const auto it2 = cache.find(51);
 	ASSERT_TRUE(it2 != cache.end());
@@ -2382,6 +2388,9 @@ TEST(Refresher, ClientDetailFieldsDecode)
 	ASSERT_TRUE(!it2->second.has_parts_offered_count);
 	// No tag: no ask scheduled, as on a core older than the tag.
 	ASSERT_EQUALS(static_cast<std::uint64_t>(0), it2->second.next_ask_at);
+	ASSERT_EQUALS(static_cast<std::uint64_t>(0), it2->second.upload_wait_started_at);
+	ASSERT_EQUALS(static_cast<std::uint64_t>(0), it2->second.last_upload_request_at);
+	ASSERT_EQUALS(static_cast<std::uint16_t>(0), it2->second.upload_turn_failures);
 	// No attempt, as on a core older than the tag: nothing reads as ended.
 	ASSERT_TRUE(it2->second.contact_route.empty());
 	ASSERT_TRUE(!it2->second.route_attempt_ended);

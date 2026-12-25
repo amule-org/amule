@@ -1029,6 +1029,21 @@ void MergeClientTag(const CEC_UpDownClient_Tag *c, ClientSnapshot &cs, bool is_n
 			cs.upload_queue_position = v;
 	}
 	{
+		std::uint64_t v = cs.upload_wait_started_at;
+		if (c->AssignIfExist(EC_TAG_CLIENT_UPLOAD_WAIT_STARTED_AT, v))
+			cs.upload_wait_started_at = v;
+	}
+	{
+		std::uint64_t v = cs.last_upload_request_at;
+		if (c->AssignIfExist(EC_TAG_CLIENT_LAST_UPLOAD_REQUEST_AT, v))
+			cs.last_upload_request_at = v;
+	}
+	{
+		std::uint16_t v = cs.upload_turn_failures;
+		if (c->AssignIfExist(EC_TAG_CLIENT_UPLOAD_TURN_FAILURES, v))
+			cs.upload_turn_failures = v;
+	}
+	{
 		std::uint16_t v = cs.remote_queue_position;
 		if (c->AssignIfExist(EC_TAG_CLIENT_REMOTE_QUEUE_RANK, v))
 			cs.remote_queue_position = v;
