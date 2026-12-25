@@ -65,13 +65,13 @@ run(async () => {
   await go('clients');
   const clientTabs = page.getByRole('tablist').first().getByRole('tab');
   await selected(clientTabs.nth(0));
-  for (const index of [1, 2, 3]) {
+  for (const index of [1, 2, 3, 4]) {
     await clientTabs.nth(index).click();
     await go('networks');
     await go('clients');
     await selected(clientTabs.nth(index));
   }
-  console.log('PASS: Downloading, Uploading and Known clients survive menu navigation');
+  console.log('PASS: Downloading, Uploading, Queue and Known clients survive menu navigation');
 
   await go('downloads');
   const books = page.getByRole('tab', { name: /^Books/ });
