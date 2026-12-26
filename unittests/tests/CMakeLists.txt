@@ -3588,7 +3588,8 @@ endif ()
 if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 	if (Python3_Interpreter_FOUND)
 		# Runs a test in a network of its own, with a private and a public IPv4. Empty where the host
-		# does not allow that.
+		# does not allow that. A test whose daemon punches this host's private IPv4 needs it: the
+		# punch also sweeps the 16 ports on each side, where another test's sockets may be.
 		set (own_network ${CMAKE_CURRENT_SOURCE_DIR}/own_network.sh)
 		execute_process (COMMAND ${own_network} true
 			RESULT_VARIABLE own_network_result OUTPUT_QUIET ERROR_QUIET)
@@ -3827,7 +3828,7 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 		endif ()
 		foreach (relay IN LISTS kad_buddy_target_cases)
 			add_test (NAME KadCallbackTargetIntegrationTest-${relay}
-				COMMAND ${Python3_EXECUTABLE}
+				COMMAND ${own_network} ${Python3_EXECUTABLE}
 					${CMAKE_CURRENT_SOURCE_DIR}/KadCallbackTargetIntegrationTest.py
 					$<TARGET_FILE:amuled> ${relay}
 			)
@@ -3860,7 +3861,7 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 		# The requester side needs the punch schedule and a NAT-T transport to declare.
 		if (ENABLE_NAT_TRAVERSAL)
 			add_test (NAME KadRendezvousRequesterIntegrationTest
-				COMMAND ${Python3_EXECUTABLE}
+				COMMAND ${own_network} ${Python3_EXECUTABLE}
 					${CMAKE_CURRENT_SOURCE_DIR}/KadRendezvousRequesterIntegrationTest.py
 					$<TARGET_FILE:amuled>
 			)
