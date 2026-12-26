@@ -3893,9 +3893,10 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 		if (ENABLE_IPV6)
 			set (udp_reask_ipv6 ipv6)
 		endif ()
+		# Its sources take any datagram but a reask as an error, so no other test's daemon may reach them.
 		foreach (side IN ITEMS answer ask)
 			add_test (NAME UdpReaskIntegrationTest-${side}
-				COMMAND ${Python3_EXECUTABLE}
+				COMMAND ${own_network} ${Python3_EXECUTABLE}
 					${CMAKE_CURRENT_SOURCE_DIR}/UdpReaskIntegrationTest.py $<TARGET_FILE:amuled> ${side}
 					${udp_reask_ipv6}
 			)
