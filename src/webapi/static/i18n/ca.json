@@ -1169,5 +1169,12 @@
   "search_hide_programs_hint": "Amaga els resultats classificats com a programes o amb una extensió de programa en un nom alternatiu. No és una detecció de programari maliciós.",
   "search_hide_canceled": "Amaga els fitxers cancel·lats",
   "search_hide_canceled_hint": "Amaga els resultats registrats com a cancel·lats o eliminats en aquest aMule. Un fitxer que es torna a posar a la cua continua visible. Això no bloqueja les baixades.",
-  "about_license_texts": "Textos de les llicències"
+  "about_license_texts": "Textos de les llicències",
+  "clients_tab_queue": "Cua",
+  "downloads_peer_col_wait_time": "Temps d'espera",
+  "downloads_peer_col_last_reask": "Última sol·licitud",
+  "downloads_peer_col_turn_failures": "Torns fallits",
+  "client_detail_wait_time": "Temps d'espera",
+  "client_detail_last_reask": "Última sol·licitud",
+  "client_detail_turn_failures": "Torns fallits"
 }

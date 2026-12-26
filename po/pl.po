@@ -7,21 +7,22 @@
 # Ogon <ogon@interia.pl>, 2004, 2005.
 # Mateusz Butowski <>, 2007, 2008.
 # Michał Trzebiatowski <hippie_1968@hotmail.com>, 2008, 2009, 2010.
-#
+# konrad <konradek@users.noreply.hosted.weblate.org>, 2026.
+# Diego Heras <ngosang@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-10-07 16:28+0000\n"
-"Last-Translator: Michał Trzebiatowski <hippie_1968@hotmail.com>\n"
+"PO-Revision-Date: 2026-12-26 13:22+0000\n"
+"Last-Translator: Diego Heras <ngosang@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Polish <https://hosted.weblate.org/projects/amule/amule-application/pl/>\n"
 "Language: pl\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
-"X-Generator: Poedit 2.3\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 #: src/AboutDialog.cpp
 msgid "About aMule"
@@ -2195,135 +2196,119 @@ msgid "Search Result"
 msgstr "Wynik wyszukiwania"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "a direct IPv6 connection"
-msgstr "Aktywnych połączeń"
+msgstr "bezpośrednie połączenie IPv6"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "a direct connection"
-msgstr "Aktywnych połączeń"
+msgstr "bezpośrednie połączenie"
 
 #: src/DataToText.cpp
 msgid "a direct callback"
-msgstr ""
+msgstr "bezpośrednie połączenie zwrotne"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "our server"
-msgstr "Usuń serwer"
+msgstr "nasz serwer"
 
 #: src/DataToText.cpp
 msgid "a Kad buddy rendezvous"
-msgstr ""
+msgstr "spotkanie przez kolegę z Kad"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "the Kad buddy"
-msgstr "Brak kolegów"
+msgstr "kolegę z Kad"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "the source's own server"
-msgstr "Lista serwerów eD2k (server.met)"
+msgstr "własny serwer źródła"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "a server hole punch"
-msgstr "Narzut serwera (Pakiety): %s"
+msgstr "przebicie NAT przez serwer"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "a NAT callback"
-msgstr "Pomyślnie zaktualizowany %s"
+msgstr "połączenie zwrotne NAT"
 
 #: src/DataToText.cpp
 msgid "a direct NAT-T request"
-msgstr ""
+msgstr "bezpośrednie żądanie NAT-T"
 
 #: src/DataToText.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Connecting via %s, on a fallback route"
-msgstr "Połączenie przez serwer"
+msgstr "Łączenie przez %s, na trasie zapasowej"
 
 #: src/DataToText.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Connecting via %s, on an unproven route"
-msgstr "Połączenie przez serwer"
+msgstr "Łączenie przez %s, na niesprawdzonej trasie"
 
 #: src/DataToText.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Connecting via %s"
-msgstr "Połączenie przez Kad"
+msgstr "Łączenie przez %s"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Direct"
-msgstr "Katalogi"
+msgstr "Bezpośrednie"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Incoming"
-msgstr "Katalog przychodzących"
+msgstr "Przychodzące"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Server callback"
-msgstr "Nazwa serwera"
+msgstr "Połączenie zwrotne przez serwer"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Kad buddy callback"
-msgstr "Pomyślnie zaktualizowany %s"
+msgstr "Połączenie zwrotne przez kolegę z Kad"
 
 #: src/DataToText.cpp
 msgid "Direct UDP callback"
-msgstr ""
+msgstr "Bezpośrednie połączenie zwrotne UDP"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Callback by the source's server"
-msgstr "Lista serwerów eD2k (server.met)"
+msgstr "Połączenie zwrotne przez serwer źródła"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Server hole punch"
-msgstr "Narzut serwera (Pakiety): %s"
+msgstr "Przebicie NAT przez serwer"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "NAT callback"
-msgstr "Nazwa serwera"
+msgstr "Połączenie zwrotne NAT"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
-msgstr ""
+msgstr "Odpowiedź na połączenie zwrotne przez serwer"
 
 #: src/DataToText.cpp
 msgid "Answered Kad buddy callback"
-msgstr ""
+msgstr "Odpowiedź na połączenie zwrotne przez kolegę z Kad"
 
 #: src/DataToText.cpp
 msgid "Answered direct UDP callback"
-msgstr ""
+msgstr "Odpowiedź na bezpośrednie połączenie zwrotne UDP"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Answered NAT callback"
-msgstr "Pomyślnie zaktualizowany %s"
+msgstr "Odpowiedź na połączenie zwrotne NAT"
 
 #: src/DataToText.cpp
 msgid "Kad buddy rendezvous"
-msgstr ""
+msgstr "Spotkanie przez kolegę z Kad"
 
 #: src/DataToText.cpp
 msgid "Answered Kad buddy rendezvous"
-msgstr ""
+msgstr "Odpowiedź na spotkanie przez kolegę z Kad"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "proxy"
-msgstr "Proxy"
+msgstr "proxy"
 
 #: src/DataToText.cpp src/DownloadListCtrl.cpp src/OtherFunctions.cpp
 #: src/TransferWnd.cpp
@@ -2335,13 +2320,12 @@ msgid "In progress"
 msgstr "W trakcie"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "ERROR: Out of disk space"
-msgstr "BŁĄD: Brak przestrzeni dyskowej"
+msgstr "BŁĄD: Brak miejsca na dysku"
 
 #: src/DataToText.cpp
 msgid "ERROR: Partmet not found"
-msgstr "BŁĄD: Nie znaleziono partmet"
+msgstr "BŁĄD: Nie znaleziono part.met"
 
 #: src/DataToText.cpp
 msgid "ERROR: IO error!"
@@ -2365,68 +2349,67 @@ msgstr "Nieznany lub błędny format pliku tymczasowego."
 
 #: src/DataToText.cpp
 msgid "Off: IPv4 only"
-msgstr ""
+msgstr "Wyłączone: tylko IPv4"
 
 #: src/DataToText.cpp
 msgid "Off: a proxy is in use"
-msgstr ""
+msgstr "Wyłączone: proxy w użyciu"
 
 #: src/DataToText.cpp
 msgid "Off: the listener does not accept IPv6"
-msgstr ""
+msgstr "Wyłączone: nasłuch nie przyjmuje IPv6"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "No global IPv6 address"
-msgstr "Adres IP:"
+msgstr "Brak globalnego adresu IPv6"
 
 #: src/DataToText.cpp
 msgid "Not advertised: set to Never"
-msgstr ""
+msgstr "Bez rozgłaszania: ustawione na Nigdy"
 
 #: src/DataToText.cpp
 msgid "Not advertised: peers see us from another prefix"
-msgstr ""
+msgstr "Bez rozgłaszania: inni użytkownicy widzą nas pod innym prefiksem"
 
 #: src/DataToText.cpp
 msgid "Not advertised: the server could not reach this address"
-msgstr ""
+msgstr "Bez rozgłaszania: serwer nie może osiągnąć tego adresu"
 
 #: src/DataToText.cpp
 msgid "Advertised: verified by the server"
-msgstr ""
+msgstr "Rozgłaszanie: sprawdzony przez serwer"
 
 #: src/DataToText.cpp
 msgid "Advertised: verified by an incoming connection"
-msgstr ""
+msgstr "Rozgłaszanie: sprawdzony przez połączenie przychodzące"
 
 #: src/DataToText.cpp
 msgid "Waiting for the server's probe"
-msgstr ""
+msgstr "Oczekiwanie na sprawdzenie przez serwer"
 
 #: src/DataToText.cpp
 msgid "Not advertised: not verified yet"
-msgstr ""
+msgstr "Bez rozgłaszania: jeszcze nie sprawdzony"
 
 #: src/DataToText.cpp
 msgid "Advertised (Always), but the server could not reach it"
-msgstr ""
+msgstr "Rozgłaszanie (zawsze), ale serwer nie może go osiągnąć"
 
 #: src/DataToText.cpp
 msgid "Advertised: set to Always"
-msgstr ""
+msgstr "Rozgłaszanie: ustawione na Zawsze"
 
 #: src/DirectoryTreeCtrl.cpp
 msgid "This directory is part of a recursive share. To remove it, un-share or modify the recursive share root above it."
-msgstr ""
+msgstr "Ten katalog jest częścią udziału rekursywnego. Aby go usunąć, znieś udostępnianie nadrzędnego katalogu głównego udziału rekursywnego lub go zmień."
 
 #: src/DirectoryTreeCtrl.cpp
 msgid "Cannot unshare inside a recursive share"
-msgstr ""
+msgstr "Nie można znieść udostępnienia wewnątrz udziału rekursywnego"
 
 #: src/DirectoryTreeCtrl.cpp
 msgid "Cannot modify inside a recursive share"
-msgstr ""
+msgstr "Nie można zmieniać wewnątrz udziału rekursywnego"
 
 #: src/DownloadListCtrl.cpp
 msgid "Part"
@@ -2488,7 +2471,7 @@ msgstr "&Zatrzymaj"
 
 #: src/DownloadListCtrl.cpp src/TransferWnd.cpp
 msgid "&Pause"
-msgstr "&Pauza"
+msgstr "W&strzymaj"
 
 #: src/DownloadListCtrl.cpp src/TransferWnd.cpp
 msgid "&Resume"
@@ -2499,9 +2482,8 @@ msgid "C&lear completed"
 msgstr "Wyczyść s&kończone"
 
 #: src/DownloadListCtrl.cpp src/SharedFilesCtrl.cpp
-#, fuzzy
 msgid "Delete file from &disk"
-msgstr "Usuwanie pliku: %s"
+msgstr "Usuń plik z &dysku"
 
 #: src/DownloadListCtrl.cpp
 msgid "Swap every A4AF to this file now"
@@ -2585,7 +2567,7 @@ msgstr ""
 #: src/SharedFilesCtrl.cpp
 #, c-format
 msgid "%.1f MiB/s"
-msgstr ""
+msgstr "%.1f MiB/s"
 
 #: src/DownloadListCtrl.cpp
 #, c-format
@@ -2777,9 +2759,9 @@ msgid "External connection refused due to empty password in preferences!"
 msgstr "Zewnętrzne połączenia odrzucone, ze względu na brak hasła w preferencjach!"
 
 #: src/ExternalConn.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Too many failed connection attempts; try again in %d seconds."
-msgstr "Automatyczne łączenie do serwera nastąpi za %d sekundę"
+msgstr "Za dużo nieudanych prób połączeń; spróbuj ponownie za %d sekund."
 
 #: src/ExternalConn.cpp
 #, c-format
@@ -2833,7 +2815,7 @@ msgstr "Dostęp udzielony."
 #: src/ExternalConn.cpp
 #, c-format
 msgid "Sent error message \"%s\" to client."
-msgstr "Wyślij wiadomość błędu \"%s\" do klienta."
+msgstr "Wysłano wiadomość błędu \"%s\" do klienta."
 
 #: src/ExternalConn.cpp
 #, c-format
@@ -2865,9 +2847,9 @@ msgid "The selected download has changed or is completing. Refresh and try again
 msgstr ""
 
 #: src/ExternalConn.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "No such category: %u"
-msgstr "Zamknij tę sesję czata."
+msgstr "Nie ma takiej kategorii: %u"
 
 #: src/ExternalConn.cpp
 msgid "OOPS! OpCode processing error!"
@@ -2974,9 +2956,8 @@ msgid "GET_UPDATE requires incremental detail."
 msgstr ""
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "Folder is not shared."
-msgstr "Znaleziono %i znany udostępniony plik"
+msgstr "Folder nie jest udostępniony."
 
 #: src/ExternalConn.cpp
 #, fuzzy

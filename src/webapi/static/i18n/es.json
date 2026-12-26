@@ -1169,5 +1169,12 @@
   "search_hide_canceled_hint": "Ocultar los resultados registrados como cancelados o eliminados en este aMule. Un archivo que se vuelve a poner en cola sigue siendo visible. Esto no bloquea las descargas.",
   "about_license_texts": "Textos de las licencias",
   "stats_tree_upload_nat_traversal_data": "Datos de atravesamiento de NAT (sesión): %s",
-  "stats_tree_download_nat_traversal_data": "Datos de atravesamiento de NAT (sesión): %s"
+  "stats_tree_download_nat_traversal_data": "Datos de atravesamiento de NAT (sesión): %s",
+  "clients_tab_queue": "Cola",
+  "downloads_peer_col_wait_time": "Tiempo de espera",
+  "downloads_peer_col_last_reask": "Última petición",
+  "client_detail_wait_time": "Tiempo de espera",
+  "client_detail_last_reask": "Última petición",
+  "downloads_peer_col_turn_failures": "Intentos fallidos",
+  "client_detail_turn_failures": "Intentos fallidos"
 }

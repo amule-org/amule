@@ -17,13 +17,14 @@
 # Martín Müller <slack0@users.noreply.hosted.weblate.org>, 2026.
 # Jose Manuel <joselp@users.noreply.hosted.weblate.org>, 2026.
 # apemay <apemay@users.noreply.hosted.weblate.org>, 2026.
+# Diego Heras <ngosang@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-25 10:17+0000\n"
-"Last-Translator: apemay <apemay@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-26 13:21+0000\n"
+"Last-Translator: thorin <thorin@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Spanish <https://hosted.weblate.org/projects/amule/amule-application/es/>\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
@@ -1870,28 +1871,24 @@ msgid "Connection"
 msgstr "Conexión"
 
 #: src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Queue Position"
-msgstr "Puntuación de cola"
+msgstr "Posición en la cola"
 
 #: src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Score"
-msgstr "Resultados"
+msgstr "Puntuación"
 
 #: src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Wait Time"
-msgstr "Esperando"
+msgstr "Tiempo de espera"
 
 #: src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Last Re-ask"
-msgstr "Visto por última vez"
+msgstr "Última petición"
 
 #: src/ClientsListCtrl.cpp
 msgid "Turn Failures"
-msgstr ""
+msgstr "Intentos fallidos"
 
 #: src/ClientsWnd.cpp
 msgid "Downloading from"
@@ -1902,14 +1899,12 @@ msgid "Active"
 msgstr "Activo"
 
 #: src/ClientsWnd.cpp
-#, fuzzy
 msgid "Upload queue"
-msgstr "Velocidad de subida"
+msgstr "Cola de subida"
 
 #: src/ClientsWnd.cpp
-#, fuzzy
 msgid "Queue"
-msgstr "En la cola"
+msgstr "Cola"
 
 #: src/ClientsWnd.cpp
 msgid "Uploading to"
@@ -5382,7 +5377,7 @@ msgstr "Descargado (total)"
 
 #: src/muuli_wdr.cpp
 msgid "Scores"
-msgstr "Resultados"
+msgstr "Puntuaciones"
 
 #: src/muuli_wdr.cpp
 msgid "Queue rank"

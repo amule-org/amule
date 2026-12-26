@@ -4,21 +4,22 @@
 # This file is distributed under the same license as the aMule package.
 #
 # saleh alhathal <hathalsal@hotmail.com>, 2004.
-#
+# Eisa as-Sayyid <n3xngreen@users.noreply.hosted.weblate.org>, 2026.
+# Diego Heras <ngosang@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-10-27 11:00+0000\n"
-"Last-Translator: saleh alhathal <hathalsal@hotmail.com>\n"
+"PO-Revision-Date: 2026-12-26 13:21+0000\n"
+"Last-Translator: Diego Heras <ngosang@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Arabic <https://hosted.weblate.org/projects/amule/amule-application/ar/>\n"
 "Language: ar\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
-"X-Generator: Poedit 2.3\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 "X-Poedit-SourceCharset: UTF-8\n"
 
 #: src/AboutDialog.cpp
@@ -203,9 +204,8 @@ msgid "Later"
 msgstr "لاحقًا"
 
 #: src/GuiEvents.cpp src/ExternalConn.cpp
-#, fuzzy
 msgid "The selected download has changed. Refresh and try again."
-msgstr "تغير التحميل المحدد أو أنه يقترب من الاكتمال. يرجى التحديث وإعادة المحاولة."
+msgstr "لقد تغيّر التحميل المُحدَّد. حدّث وحاول مرّةً أخرى."
 
 #: src/GuiEvents.cpp src/amule-remote-gui.cpp
 msgid "The connected core does not support deleting complete files from disk."
@@ -403,18 +403,17 @@ msgid "Finishing shutdown..."
 msgstr "جارٍ إنهاء الإغلاق..."
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not read the EC password: %s"
-msgstr "تعذر حفظ كلمة مرور amuleapi: %s"
+msgstr "يتعذّر قراءة كلمة مرور EC: %s"
 
 #: src/amule.cpp src/ExternalConnector.cpp
-#, fuzzy
 msgid "The EC password must not be empty."
-msgstr "- تم تغيير منفذ TCP.\n"
+msgstr "يجب ألا تكون كلمة مرور EC فارغة."
 
 #: src/amule.cpp
 msgid "Could not save AcceptExternalConnections to amule.conf."
-msgstr ""
+msgstr "يتعذّر حفظ AcceptExternalConnections في ملف amule.conf."
 
 #: src/amule.cpp
 msgid "Password set and external connections enabled."
@@ -565,7 +564,7 @@ msgstr "سيعاد تشغيل amuleapi بعد %u ثانية."
 #: src/amule.cpp
 #, c-format
 msgid "Could not bind ports to %s: \"Bind local address to IP\" takes an IPv4 address only. Listening on all IPv4 addresses, without IPv6."
-msgstr ""
+msgstr "يتعذّر ربط المنافذ بـ%s: ”ربط العنوان المحلي بعنوان IP“ يقبل عنوان IPv4 فقط. يتم الاستماع على جميع عناوين IPv4، بدون IPv6."
 
 #: src/amule.cpp
 #, c-format
@@ -600,7 +599,7 @@ msgstr ""
 #: src/amule.cpp
 #, c-format
 msgid "IPv6 is off: \"Bind local address to IP\" is set to %s. Clear it, or use \"Bind to network interface\" instead, to use IPv6."
-msgstr ""
+msgstr "تم تعطيل IPv6: تم ضبط ”ربط العنوان المحلي بعنوان IP“ على %s. امسحه، أو استخدم ”الربط بواجهة الشبكة“ بدلًا من ذلك، لاستخدام IPv6."
 
 #: src/amule.cpp
 msgid "The P2P TCP port conflicts with the External Connections port. No sockets were changed.\n"
@@ -759,9 +758,9 @@ msgid "ServerMessage: %s"
 msgstr "رسالة الخادم: %s"
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Failed to replace nodes.dat: %s"
-msgstr "فشل استبدال قاعدة بيانات MaxMindDB '%s': %s"
+msgstr "فشل استبدال ملف nodes.dat: %s"
 
 #: src/amule.cpp src/IP2Country.cpp src/IPFilter.cpp src/ServerList.cpp
 #, c-format
@@ -875,17 +874,16 @@ msgid "Kad network disabled on preferences, not connecting."
 msgstr "شبكة Kad معطلة في الإعدادات، لن يتم الاتصال."
 
 #: src/amuled.cpp
-#, fuzzy
 msgid "ERROR: aMule daemon cannot be used when external connections are disabled. To enable External Connections, use either a normal aMule, run amuled once with the option --set-ec-pass-stdin or set the key \"AcceptExternalConnections\" to 1 in the file ~/.aMule/amule.conf"
-msgstr "خطأ: لا يمكن استخدام خدمة aMule daemon عندما تكون الاتصالات الخارجية معطلة. لتفعيل الاتصالات الخارجية، استخدم إما aMule العادي أو شغّل amuled بالخيار --ec-config أو عيّن المفتاح \"AcceptExternalConnections\" إلى 1 في الملف ~/.aMule/amule.conf"
+msgstr "خطأ: لا يمكن استخدام برنامج aMule في وضع الخدمة (daemon) عندما تكون الاتصالات الخارجية مُعطَّلة. لتفعيل الاتصالات الخارجية، يمكنك استخدام برنامج aMule العادي، أو تشغيل amuled لمرّةٍ واحدةٍ مع إضافة الخيار --set-ec-pass-stdin، أو ضبط قيمة المفتاح \"AcceptExternalConnections\" على 1 في الملف ~/.aMule/amule.conf"
 
 #: src/amuled.cpp
 msgid "ERROR: An EC password is required. Run amuled --set-ec-pass-stdin to set it."
-msgstr ""
+msgstr "خطأ: كلمة مرور EC مطلوبة. شغّل الأمر amuled --set-ec-pass-stdin لتعيينها."
 
 #: src/amuled.cpp
 msgid "ERROR: Invalid ECPasswordVerifier in amule.conf. Run amuled --set-ec-pass-stdin to set a new EC password."
-msgstr ""
+msgstr "خطأ: قيمة ECPasswordVerifier غير صالحة في ملف amule.conf. شغّل الأمر amuled --set-ec-pass-stdin لتعيين كلمة مرور EC جديدة."
 
 #: src/amuled.cpp
 msgid "amuled: OnInit - starting timer"
@@ -1286,15 +1284,15 @@ msgstr "تعذر بدء إعادة الاتصال؛ تتم إعادة المحا
 #: src/amule-remote-gui.cpp
 #, c-format
 msgid "The core is preparing the file list (%s)"
-msgstr ""
+msgstr "تُعِدّ النواة قائمة الملفات (%s)"
 
 #. TRANSLATORS:
 #. The list of downloads and shared files arriving from aMule. The two %s are sizes,
 #. such as "1.20 MiB" and "6.61 MiB".
 #: src/amule-remote-gui.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Receiving the file list (%s of %s)"
-msgstr "جاري تحميل الملفات المؤقتة (%u من %u)"
+msgstr "استلام قائمة الملفات جارٍ (%s من %s)"
 
 #: src/amule-remote-gui.cpp
 msgid "Ready"
@@ -1322,16 +1320,16 @@ msgstr "الكل"
 
 #: src/amule-remote-gui.cpp
 msgid "The EC password changed on the daemon, but the saved client password could not be updated."
-msgstr ""
+msgstr "غُيِّرت كلمة مرور EC على البرنامج الخفي، ولكن لم يكُن من الممكن تحديث كلمة مرور العميل المحفوظة."
 
 #: src/amule-remote-gui.cpp src/muuli_wdr.cpp
 msgid "To allow a folder, add it to allowed-remote-dirs.dat in the daemon's configuration folder, one absolute path per line, then restart the daemon."
-msgstr ""
+msgstr "للسماح لمُجلَّدٍ، أضفه إلى ملف allowed-remote-dirs.dat في مُجلَّد تكوين البرنامج الخفي، مسارٌ مُطلَقٌ واحدٌ لكل سطرٍ، ثم أعد تشغيل البرنامج الخفي."
 
 #: src/amule-remote-gui.cpp
 #, c-format
 msgid "The daemon refused these folders because they are outside the folders it allows (configured on the daemon):%s"
-msgstr ""
+msgstr "رفض البرنامج الخفي هذه المُجلَّدات لأنها خارج نطاق المُجلَّدات المسموح بها (المُهيّأة على البرنامج الخفي):%s"
 
 #: src/amule-remote-gui.cpp src/ExternalConn.cpp
 #, fuzzy

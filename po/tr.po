@@ -4,21 +4,23 @@
 # This file is distributed under the same license as the aMule package.
 #
 # Atilla ÖNTAŞ <atilla_ontas@mandriva.org>, 2009.
-#
+# Jack <rifkican@users.noreply.hosted.weblate.org>, 2026.
+# Cenk Yıldızlı <whereby32@users.noreply.hosted.weblate.org>, 2026.
+# Diego Heras <ngosang@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-10-07 16:30+0000\n"
-"Last-Translator: \n"
+"PO-Revision-Date: 2026-12-26 13:22+0000\n"
+"Last-Translator: Diego Heras <ngosang@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Turkish <https://hosted.weblate.org/projects/amule/amule-application/tr/>\n"
 "Language: tr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Poedit 3.9\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 #: src/AboutDialog.cpp
 msgid "About aMule"
@@ -203,16 +205,15 @@ msgstr "Daha sonra"
 
 #: src/GuiEvents.cpp src/ExternalConn.cpp
 msgid "The selected download has changed. Refresh and try again."
-msgstr ""
+msgstr "Seçilen indirme değişti. Yenileyip tekrar deneyin."
 
 #: src/GuiEvents.cpp src/amule-remote-gui.cpp
 msgid "The connected core does not support deleting complete files from disk."
-msgstr ""
+msgstr "Bağlı çekirdek, tamamlanmış dosyaların diskten silinmesini desteklemiyor."
 
 #: src/GuiEvents.cpp src/amule-remote-gui.cpp
-#, fuzzy
 msgid "Delete from disk"
-msgstr "Kad üzerinden al"
+msgstr "Diskten sil"
 
 #: src/GuiEvents.cpp
 #, c-format
@@ -223,11 +224,16 @@ msgid ""
 "\n"
 "The file is deleted and no longer shared. This cannot be undone."
 msgstr ""
+"'%s' dosyasını diskten silmek istediğinizden emin misiniz?\n"
+"\n"
+"Dosya: %s\n"
+"\n"
+"Dosya silinecek ve artık paylaşılmayacak. Bu işlem geri alınamaz."
 
 #: src/GuiEvents.cpp
 #, c-format
 msgid "... and %i more"
-msgstr ""
+msgstr "... ve %i tane daha"
 
 #: src/GuiEvents.cpp
 #, c-format
@@ -237,6 +243,10 @@ msgid ""
 "%s\n"
 "The files are deleted and no longer shared. This cannot be undone."
 msgstr ""
+"Seçilen %i dosyayı diskten silmek istediğinizden emin misiniz?\n"
+"\n"
+"%s\n"
+"Dosyalar silinir ve artık paylaşılmaz. Bu işlem geri alınamaz."
 
 #: src/GuiEvents.cpp
 #, c-format
@@ -249,6 +259,13 @@ msgid ""
 "Yes: stop sharing and remove the list entries. A later share scan may share the files again.\n"
 "No: keep the files shared and listed."
 msgstr ""
+"Bu dosyalar diskten silinemedi:\n"
+"\n"
+"%s\n"
+"Yine de paylaşımlardan ve tamamlanmış aktarım listesinden kaldırılsın mı?\n"
+"\n"
+"Evet: Paylaşımı durdurun ve liste girişlerini kaldırın. Daha sonraki bir paylaşım taraması dosyaları tekrar paylaşabilir.\n"
+"Hayır: Dosyaları paylaşımda ve listede tutun."
 
 #: src/amuleAppCommon.cpp
 msgid "Failed to open ED2KLinks file."
@@ -331,19 +348,15 @@ msgstr "Ana uygulamadan çıkılıyor…"
 
 #: src/amule.cpp
 msgid "Saving window settings..."
-msgstr ""
+msgstr "Pencere ayarları kaydediliyor..."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Saving client credits..."
-msgstr ""
-"\n"
-"Yazılım oluşturuluyor…\n"
+msgstr "İstemci kredileri kaydediliyor..."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Stopping helper applications..."
-msgstr "Uygulamadan çıkar."
+msgstr "Yardımcı uygulamalar durduruluyor..."
 
 #: src/amule.cpp
 #, c-format
@@ -366,19 +379,16 @@ msgid "aMule OnExit: Terminating core."
 msgstr "aMule Çıkışında: Çekirdek imha ediliyor."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Saving search results..."
-msgstr "Arama Sonucu"
+msgstr "Arama sonuçları kaydediliyor..."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Saving downloads and shared files..."
-msgstr "Paylaşılan dosyalar yeniden yükleniyor…"
+msgstr "İndirmeler ve paylaşılan dosyalar kaydediliyor..."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Flushing download buffers..."
-msgstr "İndirilen dosyanın karma değeri hesaplanıyor: %s"
+msgstr "İndirme arabellekleri boşaltılıyor..."
 
 #: src/amule.cpp
 msgid "aMule shutdown completed."
@@ -390,30 +400,29 @@ msgstr "aMule çıkışı için hafıza hata raporlama sonuçları:"
 
 #: src/amule.cpp
 msgid "Finishing shutdown..."
-msgstr ""
+msgstr "Kapatma işlemi tamamlanıyor..."
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not read the EC password: %s"
-msgstr "amuleapi parolası kaydedilemedi: %s"
+msgstr "EC şifresi okunamadı: %s"
 
 #: src/amule.cpp src/ExternalConnector.cpp
-#, fuzzy
 msgid "The EC password must not be empty."
-msgstr "- TCP portu değişti.\n"
+msgstr "EC şifresi boş bırakılmamalıdır."
 
 #: src/amule.cpp
 msgid "Could not save AcceptExternalConnections to amule.conf."
-msgstr ""
+msgstr "AcceptExternalConnections ayarı amule.conf dosyasına kaydedilemedi."
 
 #: src/amule.cpp
 msgid "Password set and external connections enabled."
 msgstr "Parola ayarlandı ve dış bağlantılar etkinleştirildi."
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Binding aMule's peer-to-peer and HTTP traffic to interface: %s"
-msgstr "Tüm ağ trafiği şu arayüze bağlanıyor: %s"
+msgstr "aMule'ün eşler arası ve HTTP trafiği şu arayüze bağlanıyor: %s"
 
 #: src/amule.cpp
 #, c-format
@@ -448,24 +457,21 @@ msgid "WARNING"
 msgstr "UYARI"
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Loading known files"
-msgstr "Geçici dosyalar yükleniyor"
+msgstr "Bilinen dosyalar yükleniyor"
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Loading known files (%u of %u)"
-msgstr "Geçici dosyalar yükleniyor (%u, toplam %u üzerinden)"
+msgstr "Bilinen dosyalar yükleniyor (%u / %u)"
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Loading credits"
-msgstr "Paylaşılan dosyalar yükleniyor"
+msgstr "Krediler yükleniyor"
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Loading IP filter"
-msgstr "Geçici dosyalar yükleniyor"
+msgstr "IP filtresi yükleniyor"
 
 #: src/amule.cpp
 msgid "Initializing network"
@@ -516,7 +522,7 @@ msgstr "Kad başlangıç düğümleri (nodes.dat)"
 #: src/amule.cpp
 #, c-format
 msgid "Not starting %s: it is neither next to aMule nor on PATH."
-msgstr ""
+msgstr "%s başlatılmıyor: ne aMule'ün yanında ne de PATH'te bulunuyor."
 
 #: src/amule.cpp
 #, c-format
@@ -525,7 +531,7 @@ msgstr "amuleapi Harici Bağlantı jetonu %s konumuna yazılamadı; amuleapi yap
 
 #: src/amule.cpp
 msgid "An exception occurred while launching amuleapi."
-msgstr ""
+msgstr "amuleapi çalıştırılırken bir hata oluştu."
 
 #: src/amule.cpp
 #, c-format
@@ -534,7 +540,7 @@ msgstr "amuleapi pid %d üzerinde çalışıyor"
 
 #: src/amule.cpp
 msgid "Could not launch amuleapi during automatic restart."
-msgstr ""
+msgstr "Otomatik yeniden başlatma sırasında amuleapi başlatılamadı."
 
 #: src/amule.cpp
 msgid "You requested to run amuleapi on startup, but the amuleapi binary cannot be run. Please install the package containing aMule's REST API server, or build aMule from source with -DBUILD_AMULEAPI=YES and install it."
@@ -553,7 +559,7 @@ msgstr "amuleapi parolası kaydedilemedi: %s"
 #: src/amule.cpp
 #, c-format
 msgid "amuleapi will restart in %u seconds."
-msgstr ""
+msgstr "amuleapi %u saniye içinde yeniden başlatılacak."
 
 #: src/amule.cpp
 #, c-format

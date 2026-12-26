@@ -10,21 +10,24 @@
 # Youpla <Youpla@boum.fr>, 2008.
 # Olivier Sannier <obones att altern dott org>, 2009, 2010.
 # Dylan Aïssi <bob.dybian@gmail.com>, 2008 - 2016.
-#
+# Lina <linadeden62@users.noreply.hosted.weblate.org>, 2026.
+# HvK Oklawingu <hvkokla@users.noreply.hosted.weblate.org>, 2026.
+# Mondher Njehi <njehimondher@gmail.com>, 2026.
+# Diego Heras <ngosang@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-10-16 23:24+0000\n"
-"Last-Translator: Dylan Aïssi <bob.dybian@gmail.com>\n"
+"PO-Revision-Date: 2026-12-26 13:22+0000\n"
+"Last-Translator: Diego Heras <ngosang@users.noreply.hosted.weblate.org>\n"
 "Language-Team: French <https://hosted.weblate.org/projects/amule/amule-application/fr/>\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n > 1;\n"
-"X-Generator: Poedit 3.9\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 #: src/AboutDialog.cpp
 msgid "About aMule"
@@ -209,12 +212,11 @@ msgstr "Plus tard"
 
 #: src/GuiEvents.cpp src/ExternalConn.cpp
 msgid "The selected download has changed. Refresh and try again."
-msgstr ""
+msgstr "Le téléchargement sélectionné a changé. Actualisez et réessayez."
 
 #: src/GuiEvents.cpp src/amule-remote-gui.cpp
-#, fuzzy
 msgid "The connected core does not support deleting complete files from disk."
-msgstr "Le noyau connecté ne prend pas en charge les diagnostics de recherche Kad."
+msgstr "Le noyau connecté ne prend pas en charge la suppression des fichiers terminés à partir du disque."
 
 #: src/GuiEvents.cpp src/amule-remote-gui.cpp
 msgid "Delete from disk"
@@ -353,19 +355,15 @@ msgstr "Et maintenant on quitte l'application principale…"
 
 #: src/amule.cpp
 msgid "Saving window settings..."
-msgstr ""
+msgstr "Enregistrement des paramètres de la fenêtre..."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Saving client credits..."
-msgstr ""
-"\n"
-"Création du client en cours…\n"
+msgstr "Enregistrement des crédits des clients..."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Stopping helper applications..."
-msgstr "Quitte l'application."
+msgstr "Arrêt des applications auxiliaires..."
 
 #: src/amule.cpp
 #, c-format
@@ -388,14 +386,12 @@ msgid "aMule OnExit: Terminating core."
 msgstr "aMule OnExit : Arrêt du noyau."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Saving search results..."
-msgstr "Résultat de la recherche"
+msgstr "Enregistrement des résultats de recherche..."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Saving downloads and shared files..."
-msgstr "Rechargement des fichiers partagés…"
+msgstr "Sauvegarde des téléchargements et fichiers partagés..."
 
 #: src/amule.cpp
 #, fuzzy
@@ -420,13 +416,12 @@ msgid "Could not read the EC password: %s"
 msgstr "Impossible d’enregistrer le mot de passe d’amuleapi : %s"
 
 #: src/amule.cpp src/ExternalConnector.cpp
-#, fuzzy
 msgid "The EC password must not be empty."
-msgstr "- Port TCP changé.\n"
+msgstr "Le mot de passe EC ne doit pas être vide."
 
 #: src/amule.cpp
 msgid "Could not save AcceptExternalConnections to amule.conf."
-msgstr ""
+msgstr "Impossible d'enregistrer « AcceptExternalConnections » dans le fichier amule.conf."
 
 #: src/amule.cpp
 msgid "Password set and external connections enabled."
@@ -736,25 +731,23 @@ msgstr "Erreur lors de la réserve d'espace pour le fichier '%s' : %s"
 
 #: src/amule.cpp
 msgid "Stopping network services..."
-msgstr ""
+msgstr "Arrêt des services réseau..."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Saving source seeds..."
-msgstr "Source Seeds"
+msgstr "Enregistrement des sources..."
 
 #: src/amule.cpp
 msgid "Stopping background downloads and workers..."
-msgstr ""
+msgstr "Arrêt des téléchargements en arrière-plan et des processus d'exécution..."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Closing connections..."
-msgstr " se connecte…"
+msgstr "Fermeture des connexions..."
 
 #: src/amule.cpp
 msgid "Saving known files and statistics..."
-msgstr ""
+msgstr "Enregistrement des fichiers connus et des statistiques..."
 
 #: src/amule.cpp
 msgid "ERROR: can't open logfile"
@@ -774,9 +767,9 @@ msgid "ServerMessage: %s"
 msgstr "ServerMessage : %s"
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Failed to replace nodes.dat: %s"
-msgstr "Échec du remplacement de la base de données MaxMindDB '%s' : %s"
+msgstr "Échec du remplacement du fichier nodes.dat : %s"
 
 #: src/amule.cpp src/IP2Country.cpp src/IPFilter.cpp src/ServerList.cpp
 #, c-format

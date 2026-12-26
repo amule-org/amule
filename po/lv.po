@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: aMule GIT\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-25 13:32+0000\n"
+"PO-Revision-Date: 2026-12-26 13:22+0000\n"
 "Last-Translator: Rihards Priedītis <rprieditis@gmail.com>\n"
 "Language-Team: Latvian <https://hosted.weblate.org/projects/amule/amule-application/lv/>\n"
 "Language: lv\n"
@@ -3285,7 +3285,7 @@ msgstr "Ierakstīt komandrindas opcijas konfigurācijas datnē."
 
 #: src/ExternalConnector.cpp
 msgid "Print program version."
-msgstr "Izdrukāt programmas versiju."
+msgstr "Parādīt programmas versiju."
 
 #: src/ExternalConnector.cpp
 msgid "Force ZLIB compression regardless of dialed-IP locality (useful when the server is reachable over a VPN tunnel that resolves to a LAN IP)."
@@ -9095,7 +9095,7 @@ msgstr "Atteikts pārdēvēt „%s” par „%s”: jaunajam nosaukumam jābūt 
 
 #: src/SharedFilePeersListCtrl.cpp src/SourceListCtrl.cpp
 msgid "User Name"
-msgstr "Dalībniekvārds"
+msgstr "Dalībnieka vārds"
 
 #: src/SharedFilePeersListCtrl.cpp
 msgid "Parts on Peer"

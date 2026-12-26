@@ -7,13 +7,14 @@
 # mslr8 <hosted.weblate.org.poncho089@passmail.net>, 2026.
 # Tomáš Homola <molekula2000@users.noreply.hosted.weblate.org>, 2026.
 # Jakub Svatuška <kuba.svatuska@users.noreply.hosted.weblate.org>, 2026.
+# Diego Heras <ngosang@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-23 08:38+0000\n"
-"Last-Translator: mslr8 <hosted.weblate.org.poncho089@passmail.net>\n"
+"PO-Revision-Date: 2026-12-26 13:21+0000\n"
+"Last-Translator: Diego Heras <ngosang@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Czech <https://hosted.weblate.org/projects/amule/amule-application/cs/>\n"
 "Language: cs\n"
 "MIME-Version: 1.0\n"
@@ -88,9 +89,8 @@ msgid "Check for updates"
 msgstr "Zkontrolovat aktualizace"
 
 #: src/AboutDialog.cpp src/LicensesDialog.cpp
-#, fuzzy
 msgid "Licenses"
-msgstr "Licenční klíč:"
+msgstr "Licence"
 
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
@@ -6207,13 +6207,12 @@ msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "Zobrazit \"Rychlý ovladač eD2k odkazů\" v každém okně."
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Suggest copied eD2k or magnet links when aMule becomes active"
-msgstr "Vložte sem odkazy eD2k nebo magnet"
+msgstr "Nabídnout zkopírované odkazy eD2k nebo magnet, když se aMule stane aktivním"
 
 #: src/muuli_wdr.cpp
 msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
-msgstr ""
+msgstr "Čte schránku pouze tehdy, když je pole pro odkazy viditelné a prázdné. Stahování spustíte kliknutím na Přidat odkazy."
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"
@@ -8083,16 +8082,15 @@ msgstr ""
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Folders and their subfolders:"
-msgstr ""
+msgstr "Složky a jejich podsložky:"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Folders only (without subfolders):"
-msgstr ""
+msgstr "Pouze složky (bez podsložek):"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Files in these folders may become available to other users on the eD2k/Kad networks. Do you want to continue?"
-msgstr "Jejich rekurzivní sdílení zveřejní všechny soubory pod nimi v sítích eD2k/Kad. Opravdu to chcete udělat?"
+msgstr "Soubory v těchto složkách mohou být zpřístupněny ostatním uživatelům v sítích eD2k/Kad. Chcete pokračovat?"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Confirm shared folders"
@@ -9070,7 +9068,7 @@ msgstr[2] "Zastaveno sdílení %u souborů v odebraném adresáři: %s"
 #: src/SharedFileList.cpp
 #, c-format
 msgid "File changed, not shared until it stays unchanged: %s"
-msgstr ""
+msgstr "Soubor změněn, nebude sdílen, dokud nezůstane beze změny: %s"
 
 #: src/SharedFileList.cpp
 #, c-format

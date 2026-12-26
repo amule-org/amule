@@ -13,12 +13,13 @@
 # Jens Burbach <jensburbach809@users.noreply.hosted.weblate.org>, 2026.
 # Franziska <iznarf@users.noreply.hosted.weblate.org>, 2026.
 # Diego Heras <ngosang@users.noreply.hosted.weblate.org>, 2026.
+# Deleted User <deleted-177275@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-26 00:15+0000\n"
+"PO-Revision-Date: 2026-12-26 13:21+0000\n"
 "Last-Translator: Diego Heras <ngosang@users.noreply.hosted.weblate.org>\n"
 "Language-Team: German <https://hosted.weblate.org/projects/amule/amule-application/de/>\n"
 "Language: de\n"
@@ -361,9 +362,8 @@ msgid "Saving client credits..."
 msgstr "Client-Credits werden gespeichert..."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Stopping helper applications..."
-msgstr "Programm verlassen."
+msgstr "Hilfsprogramme werden beendet..."
 
 #: src/amule.cpp
 #, c-format
@@ -395,9 +395,8 @@ msgid "Saving downloads and shared files..."
 msgstr "Freigegebene Dateien neu laden..."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Flushing download buffers..."
-msgstr "Lösche Datei: %s"
+msgstr "Download-Puffer werden geschrieben..."
 
 #: src/amule.cpp
 msgid "aMule shutdown completed."
@@ -485,7 +484,7 @@ msgstr "Lade IP-Filter"
 
 #: src/amule.cpp
 msgid "Initializing network"
-msgstr ""
+msgstr "Netzwerk wird eingerichtet"
 
 #: src/amule.cpp
 msgid "Loading temp files"
@@ -542,7 +541,7 @@ msgstr "Das amuleapi-EC-Token konnte nicht in %s geschrieben werden; amuleapi wi
 
 #: src/amule.cpp
 msgid "An exception occurred while launching amuleapi."
-msgstr ""
+msgstr "Beim Starten von amuleapi ist ein Fehler aufgetreten."
 
 #: src/amule.cpp
 #, fuzzy, c-format
