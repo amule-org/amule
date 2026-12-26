@@ -1598,16 +1598,16 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 
 **Auth:** `ADMIN`
 
-`POST` bans a client for uploads, the way amuled bans an aggressive one: the client's address is refused, the client counts in the `amule_banned_clients` gauge on [`GET /metrics`](#get-metrics), and its `upload_state` becomes `banned`. A client that holds an upload slot loses it, so the next client in the queue gets the slot. The ban lasts two hours, as an automatic one does. `DELETE` lifts it and clears the client's aggressiveness count, so its next request does not ban it again. `{ecid}` is the client's `ecid` from [`GET /clients`](#get-apiv1clients).
+`POST` bans a client for uploads, the way amuled bans an aggressive one: its `upload_state` becomes `banned` and, when its address can be recorded, that address is refused and counted once in the `amule_banned_clients` gauge on [`GET /metrics`](#get-metrics). A client that holds an upload slot loses it, so the next client in the queue gets the slot. The address ban lasts two hours from the latest ban, as an automatic one does. `DELETE` lifts it and clears the client's aggressiveness count, so its next request does not ban it again. `{ecid}` is the client's `ecid` from [`GET /clients`](#get-apiv1clients).
 
 ```sh
 curl -s -X POST -H "Authorization: Bearer $TOKEN" \
   "http://$HOST/api/v1/clients/4382/ban"
 ```
 
-**Response:** `204 No Content`, whether or not the state moved. `POST` on a banned client and `DELETE` on one that is not banned both succeed and change nothing: a client that is uploading keeps its slot when `DELETE` finds no ban. The change reaches [`GET /clients`](#get-apiv1clients) and the `client_updated` event on the next refresher tick, which this call runs.
+**Response:** `204 No Content`, whether or not the state moved. `POST` on a banned client succeeds and refreshes the recorded address ban without incrementing the gauge again. `DELETE` on a client that is not banned succeeds without changing it: a client that is uploading keeps its slot when `DELETE` finds no ban. The change reaches [`GET /clients`](#get-apiv1clients) and the `client_updated` event on the next refresher tick, which this call runs.
 
-The ban follows the address, not the client. Once the client has disconnected its `ecid` is gone, so `DELETE` answers `404` and the ban ends by itself two hours after it began.
+A recorded ban follows the address, not the client. Once the client has disconnected its `ecid` is gone, so `DELETE` answers `404` and the ban expires two hours after it was last set. Without a usable address the upload state can still be `banned`, but there is no address record to recognize on reconnection.
 
 **Errors:** `400 bad_request` (`{ecid}` is not a non-negative integer), `403 forbidden` (guest token), `404 not_found` (no live client with that ecid), `405 method_not_allowed`, `503 ec_unsupported` (the connected amuled predates the ban operations — they are never sent to a daemon that does not advertise them), `503 ec_unavailable`.
 
@@ -3095,6 +3095,8 @@ The ed2k server-info log buffer. Unlike `/logs/amule`, amuled ships this one as 
 
 A tree mirroring amuled's "Statistics" tree (transfers, connections, clients, servers, shared files, diagnostics). Cached with a 1 s TTL. The `diagnostics` node holds counters meant for bug reports, with English-only labels: `kad_buddies` (a summary of the buddy counters in [`GET /kad`](#get-apiv1kad), split into `kad_buddies_serving` and `kad_buddies_own`; in NAT-traversal builds `kad_buddies_own` also holds the rendezvous counters, `kad_buddies_own_rendezvous_*` and `kad_buddies_own_requested_rendezvous_*`), `kad_receiver_keys`, `nat_traversal` in uTP, QUIC and NAT-traversal builds (in NAT-traversal builds it also holds the direct-path counters: `natt_direct_served_*` for the requests we served as source, `natt_direct_requested_*` for our own requests), `ipv6` in IPv6 builds, `source_routes`, which counts how sources were reached when a contact route failed (next route tried, fallbacks used, merges of source copies, sources that turned up on another origin, other hosts on an unproven route), `publishing`, `source_exchange` and `kad_pointer`. `publishing` has a `publishing_kad` and a `publishing_ed2k` node. Each starts with the current state, then counts this session's work. A file counts as published on Kad (`publishing_kad_published`, and its share of the shared files) while a node acknowledged its source entry less than 5 hours ago, the time nodes keep it, and the entry names the buddy that relays for us now. `publishing_kad_published_5_nodes` counts those that 5 or more nodes acknowledged. `publishing_ed2k_offered` counts the files offered to the connected server, 0 without one. `source_exchange` counts the source requests peers sent us this session: answered, or not answered because they asked again too soon, we had no sources to give, the file was unknown, or the request used an unsupported version, and how many sources and extended (ExtSX) answers we sent. `kad_pointer` is the Kad buddy pointer: `kad_pointer_reachable`, and its share of the shared files (`kad_pointer_reachable_share`), counts the files reachable by pointer now, those whose last source entries a node acknowledged with `bpv` less than 5 hours ago, whatever buddy and record type they name, while our pointer names the buddy we have and a node acknowledged it. The other keys count this session's lookups of other sources' pointers: started (`kad_pointer_lookups`), found a buddy (`kad_pointer_lookups_found`), found none (`kad_pointer_lookups_missed`), not started with too many running (`kad_pointer_lookups_busy`), and sources reached through a pointer (`kad_pointer_sources_reached`).
 
+`clients_filtered` counts refusals by the IP filter in this session, not distinct clients: one address can count many times. `clients_banned` is the number of banned addresses, as in `amule_banned_clients`.
+
 The envelope is `{ "nodes": [...] }`. Each node is `{ "key": "<id>", "label_value": "<value>", "label": "<template>", "values": [...], "children": [...] }`. A leaf is a node whose `children` array is empty. `key` is optional; `label_value` is always present, `null` unless the node's `label` is itself data (see below).
 
 `label` is the **untranslated English template** (e.g. `"Total uploaded: %s"`), and `values` are the **typed, raw** values that fill its `%s` placeholders in order — the client formats and localizes them. This keeps the response identical regardless of the amuleapi/amuled `--locale` (see [Response model](#response-model)). A container node (one that only groups children) has an empty `values` array.
@@ -3833,7 +3835,7 @@ Each scrape reads a compact snapshot that amuleapi publishes after a successful 
 | `amule_upload_queue_length` | gauge | Waiting upload clients |
 | `amule_sources_found` | gauge | Download sources found |
 | `amule_shared_files` | gauge | Daemon's shared-file count |
-| `amule_banned_clients` | gauge | Currently banned clients |
+| `amule_banned_clients` | gauge | Banned addresses, not connected clients; an expired ban can stay in the count for up to 20 minutes |
 | `amule_downloads` | gauge, `status` | Download rows per status, including completed rows awaiting removal |
 | `amule_disk_free_bytes` | gauge, `dir="temp\|incoming"` | Filesystem free space; unknown values omitted |
 | `amule_ed2k_network_users`, `amule_ed2k_network_files` | gauge | Totals across the known server list, only while connected |

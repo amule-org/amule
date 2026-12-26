@@ -967,7 +967,9 @@ using an outdated snapshot.
 `EC_OP_CLIENT_UNBAN`. Do not send either without the capability.
 Each carries one `EC_TAG_CLIENT` whose value is the client's ECID, as in
 `EC_OP_CLIENT_SWAP_TO_ANOTHER_FILE`. Both return `EC_OP_NOOP`, also when the
-client is already in the asked state, so a repeated request changes nothing.
+client is already in the requested state. Repeating `EC_OP_CLIENT_BAN` on a
+banned address restarts its two-hour ban; repeating `EC_OP_CLIENT_UNBAN` on
+an unbanned client changes nothing.
 An ECID that names no live client returns `EC_OP_FAILED` with `EC_TAG_STRING`.
 
 A ban is the one the core applies to an aggressive client: its address is
@@ -980,7 +982,7 @@ nothing, and a client that is uploading keeps its slot.
 
 The ban follows the address, not the client object: once the client has
 disconnected and its ECID is gone, the ban can no longer be lifted by this
-operation and ends with its two hours.
+operation. The address ban expires two hours after the last ban request.
 
 ### Chat spam preferences
 
