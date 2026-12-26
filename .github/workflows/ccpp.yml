@@ -19,6 +19,8 @@ on:
       - '.github/apt-ci.conf'
       - '.github/actions/apt-install/**'
       - '.github/actions/msys2-wx/**'
+      - '.github/actions/ngtcp2/**'
+      - 'packaging/linux/versions.env'
       - 'packaging/windows/build-ngtcp2.sh'
       - 'packaging/windows/build-wx.sh'
   pull_request:
@@ -39,6 +41,8 @@ on:
       - '.github/apt-ci.conf'
       - '.github/actions/apt-install/**'
       - '.github/actions/msys2-wx/**'
+      - '.github/actions/ngtcp2/**'
+      - 'packaging/linux/versions.env'
       - 'packaging/windows/build-ngtcp2.sh'
       - 'packaging/windows/build-wx.sh'
 

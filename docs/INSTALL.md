@@ -26,8 +26,8 @@ alone.
 To build it on Ubuntu 24.04 (this needs `libgnutls28-dev`):
 
 ```bash
-wget https://github.com/ngtcp2/ngtcp2/releases/download/v1.26.0/ngtcp2-1.26.0.tar.xz
-tar -xf ngtcp2-1.26.0.tar.xz && cd ngtcp2-1.26.0
+wget https://github.com/ngtcp2/ngtcp2/releases/download/v1.27.0/ngtcp2-1.27.0.tar.xz
+tar -xf ngtcp2-1.27.0.tar.xz && cd ngtcp2-1.27.0
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DENABLE_GNUTLS=ON -DENABLE_OPENSSL=OFF \
       -DBUILD_TESTING=OFF
 cmake --build build -j"$(nproc)" && sudo cmake --install build && sudo ldconfig
