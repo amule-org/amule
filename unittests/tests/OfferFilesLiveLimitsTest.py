@@ -12,6 +12,7 @@ import threading
 import time
 import zlib
 
+from DaemonRunner import retry_port_collisions
 from ECClient import C, exact
 from OfferFilesInteropTest import connect, daemon, shared, stop, wait_for
 from OfferFilesInteropPeer import login_tags
@@ -104,10 +105,10 @@ def live_limits(binary):
     with tempfile.TemporaryDirectory(prefix='amule-offerfiles-live-limits-') as tmp:
         root = Path(tmp) / 'client'
         server = Server()
-        process = stream = None
+        process = None
         try:
-            process, stream, ec = daemon(binary, root, 6, 'live-limits', True,
-                                         sections={'Obfuscation': {'IsClientCryptLayerSupported': 0}})
+            process, ec = daemon(binary, root, 6, 'live-limits', True,
+                                 sections={'Obfuscation': {'IsClientCryptLayerSupported': 0}})
             config = configparser.ConfigParser()
             config.read(root / 'amule.conf')
             server.destination = ('127.0.0.1', config.getint('eMule', 'Port') + 3)
@@ -136,17 +137,15 @@ def live_limits(binary):
             server.close()
             if process:
                 stop(process)
-            if stream:
-                stream.close()
 
 
 def empty_library(binary):
     with tempfile.TemporaryDirectory(prefix='amule-offerfiles-empty-library-') as tmp:
         root = Path(tmp) / 'client'
         server = Server()
-        process = stream = None
+        process = None
         try:
-            process, stream, ec = daemon(binary, root, 0, 'empty-library', False)
+            process, ec = daemon(binary, root, 0, 'empty-library', False)
             config = configparser.ConfigParser()
             config.read(root / 'amule.conf')
             server.destination = ('127.0.0.1', config.getint('eMule', 'Port') + 3)
@@ -171,15 +170,13 @@ def empty_library(binary):
             server.close()
             if process:
                 stop(process)
-            if stream:
-                stream.close()
 
 
 def known_file_after_idle(binary, enabled):
     with tempfile.TemporaryDirectory(prefix='amule-offerfiles-known-file-') as tmp:
         root = Path(tmp) / 'client'
         server = Server()
-        process = stream = None
+        process = None
         parked = root / 'parked.bin'
         original = None
 
@@ -189,8 +186,8 @@ def known_file_after_idle(binary, enabled):
             original.rename(parked)
 
         try:
-            process, stream, ec = daemon(binary, root, 2, 'known-file', enabled, prepare,
-                                         sections={'Debug': {'Cat_KnownFileList': 1}})
+            process, ec = daemon(binary, root, 2, 'known-file', enabled, prepare,
+                                 sections={'Debug': {'Cat_KnownFileList': 1}})
             config = configparser.ConfigParser()
             config.read(root / 'amule.conf')
             server.destination = ('127.0.0.1', config.getint('eMule', 'Port') + 3)
@@ -224,15 +221,14 @@ def known_file_after_idle(binary, enabled):
             server.close()
             if process:
                 stop(process)
-            if stream:
-                stream.close()
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('daemon')
     args = parser.parse_args()
-    live_limits(args.daemon)
-    known_file_after_idle(args.daemon, True)
-    empty_library(args.daemon)
-    known_file_after_idle(args.daemon, False)
+    # Each on its own, so a port collision repeats one scenario, not all four.
+    retry_port_collisions(live_limits, args.daemon)
+    retry_port_collisions(known_file_after_idle, args.daemon, True)
+    retry_port_collisions(empty_library, args.daemon)
+    retry_port_collisions(known_file_after_idle, args.daemon, False)
