@@ -15,13 +15,15 @@
 # Douglas Pimentel <douglaspimentel@users.noreply.hosted.weblate.org>, 2026.
 # Silva Dirac <traduxbr@users.noreply.hosted.weblate.org>, 2026.
 # Gabriel <gabriel26@users.noreply.hosted.weblate.org>, 2026.
+# EasterEggMorto <eastereggmorto@users.noreply.hosted.weblate.org>, 2026.
+# Diego Heras <ngosang@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-21 12:33+0000\n"
-"Last-Translator: Marcelo Roberto Jimenez <mrjimenez@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-26 13:22+0000\n"
+"Last-Translator: Diego Heras <ngosang@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Portuguese (Brazil) <https://hosted.weblate.org/projects/amule/amule-application/pt_BR/>\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
@@ -2963,7 +2965,7 @@ msgstr "O cliente não pôde ser trocado para este arquivo."
 
 #: src/ExternalConn.cpp
 msgid "Rating must be between 0 and 5."
-msgstr ""
+msgstr "A avaliação deve estar entre 0 e 5."
 
 #: src/ExternalConn.cpp
 msgid "Duplicate remote-control preference groups are not allowed."
@@ -3395,7 +3397,7 @@ msgstr "Não foi possível abrir '%s': o arquivo não está presente neste compu
 #: src/FileLaunch.cpp
 #, c-format
 msgid "'%s' appears to contain an executable program rather than media. aMule did not open it. Check the file with your antivirus."
-msgstr ""
+msgstr "'%s' parece conter um programa executável, em vez de mídia. O aMule não o abriu. Verifique o arquivo com seu antivírus."
 
 #: src/FileLaunch.cpp
 msgid "Previewing an unfinished download needs a video player: the partly-downloaded file has no type the system can open on its own. One can be set in Preferences -> General."
@@ -3404,12 +3406,11 @@ msgstr "Visualizar antecipadamente um download incompleto necessita de um tocado
 #: src/FileLaunch.cpp
 #, c-format
 msgid "The file '%s' is a program. Opening it may execute code on this computer. Do you want to open it?"
-msgstr ""
+msgstr "O arquivo '%s' é um programa. Ao abri-lo, código pode ser executado neste computador. Deseja abri-lo?"
 
 #: src/FileLaunch.cpp
-#, fuzzy
 msgid "Open executable file?"
-msgstr "Abrir &o arquivo"
+msgstr "Abrir arquivo executável?"
 
 #: src/FileLaunch.cpp
 #, c-format
@@ -4991,11 +4992,11 @@ msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Hide files reported as fake"
-msgstr ""
+msgstr "Ocultar arquivos relatados como falsos"
 
 #: src/muuli_wdr.cpp
 msgid "Uses existing community ratings and Kad votes; this is not malware detection."
-msgstr ""
+msgstr "Utiliza avaliações existentes da comunidade e votos da rede Kad; não se trata de detecção de malware."
 
 #: src/muuli_wdr.cpp
 msgid "Reset Filters"
@@ -6469,11 +6470,11 @@ msgstr "É recomendável ativar essa opção. Você não receberá seus crédito
 
 #: src/muuli_wdr.cpp
 msgid "Protect Kad from nodes that keep changing their ID"
-msgstr ""
+msgstr "Proteger o Kad de nós que mudam constantemente de ID"
 
 #: src/muuli_wdr.cpp
 msgid "Refuses a Kad node that changes its Kad ID more than once an hour, and bans its address from Kad for 4 hours if it keeps doing so. Fake nodes change IDs to take over parts of the network. Disable only if aMule finds too few Kad contacts."
-msgstr ""
+msgstr "Rejeita um nó Kad que altera seu ID Kad mais de uma vez por hora e, caso ele continue fazendo isso, bane seu endereço da rede Kad por 4 horas. Nós falsos alteram seus IDs para assumir o controle de partes da rede. Desative apenas se o aMule encontrar um número insuficiente de contatos Kad."
 
 #: src/muuli_wdr.cpp
 msgid "Protocol Obfuscation"
@@ -8059,16 +8060,15 @@ msgstr ""
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Folders and their subfolders:"
-msgstr ""
+msgstr "Pastas e suas subpastas:"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Folders only (without subfolders):"
-msgstr ""
+msgstr "Apenas pastas (sem subpastas):"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Files in these folders may become available to other users on the eD2k/Kad networks. Do you want to continue?"
-msgstr "Compartilhá-las recursivamente vai publicar todos os arquivos contidos nelas nas redes eD2k/Kad. Você realmente quer fazer isso?"
+msgstr "Os arquivos nestas pastas podem se tornar disponíveis para outros usuários nas redes eD2k/Kad. Deseja continuar?"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Confirm shared folders"
@@ -9037,7 +9037,7 @@ msgstr[1] "Parou de compartilhar %u arquivos sob a pasta removida: %s"
 #: src/SharedFileList.cpp
 #, c-format
 msgid "File changed, not shared until it stays unchanged: %s"
-msgstr ""
+msgstr "Arquivo alterado; não será compartilhado até que permaneça inalterado: %s"
 
 #: src/SharedFileList.cpp
 #, c-format

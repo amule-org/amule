@@ -17,7 +17,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-25 10:18+0000\n"
+"PO-Revision-Date: 2026-12-26 13:22+0000\n"
 "Last-Translator: Andrei Stepanov <adem@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Russian <https://hosted.weblate.org/projects/amule/amule-application/ru/>\n"
 "Language: ru\n"
@@ -1881,28 +1881,24 @@ msgid "Connection"
 msgstr "Соединение"
 
 #: src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Queue Position"
-msgstr "Счёт очереди"
+msgstr "Позиция в очереди"
 
 #: src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Score"
-msgstr "Счёт"
+msgstr "Рейтинг"
 
 #: src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Wait Time"
-msgstr "Ожидает"
+msgstr "Время ожидания"
 
 #: src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Last Re-ask"
-msgstr "Последнее появление"
+msgstr "Последний повторный запрос"
 
 #: src/ClientsListCtrl.cpp
 msgid "Turn Failures"
-msgstr ""
+msgstr "Неудачи обмена"
 
 #: src/ClientsWnd.cpp
 msgid "Downloading from"
@@ -1913,14 +1909,12 @@ msgid "Active"
 msgstr "Активные"
 
 #: src/ClientsWnd.cpp
-#, fuzzy
 msgid "Upload queue"
-msgstr "Скорость отдачи"
+msgstr "Очередь отдачи"
 
 #: src/ClientsWnd.cpp
-#, fuzzy
 msgid "Queue"
-msgstr "В очереди"
+msgstr "Очередь"
 
 #: src/ClientsWnd.cpp
 msgid "Uploading to"

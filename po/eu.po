@@ -5,21 +5,22 @@
 #
 # Piarres Beobide <pi@beobide.net>, 2005, 2007, 2008, 2010, 2011.
 # Administrator <pi@beobide.net>, 2011.
-#
+# thorin <thorin@users.noreply.hosted.weblate.org>, 2026.
+# Diego Heras <ngosang@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-10-07 16:25+0000\n"
-"Last-Translator: Piarres Beobide <pi@beobide.net>\n"
+"PO-Revision-Date: 2026-12-26 13:22+0000\n"
+"Last-Translator: Diego Heras <ngosang@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Basque <https://hosted.weblate.org/projects/amule/amule-application/eu/>\n"
 "Language: eu\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Poedit 2.3\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 "X-Poedit-SourceCharset: UTF-8\n"
 
 #: src/AboutDialog.cpp
@@ -385,7 +386,7 @@ msgstr "aMule ixtearen memoria arazte irteera:"
 
 #: src/amule.cpp
 msgid "Finishing shutdown..."
-msgstr ""
+msgstr "Itxiera amaitzen..."
 
 #: src/amule.cpp
 #, fuzzy, c-format
@@ -1011,7 +1012,7 @@ msgstr "Kad: Itzalia"
 
 #: src/amuleDlg.cpp
 msgid "Core"
-msgstr ""
+msgstr "Muina"
 
 #: src/amuleDlg.cpp src/ClientHistoryListCtrl.cpp src/ClientsListCtrl.cpp
 #: src/ServerListCtrl.cpp src/SharedFilePeersListCtrl.cpp
@@ -1032,23 +1033,21 @@ msgid "Address"
 msgstr "Helbidea"
 
 #: src/amuleDlg.cpp
-#, fuzzy
 msgid "Encryption"
-msgstr "Azalpena"
+msgstr "Zifratzea"
 
 #: src/amuleDlg.cpp
-#, fuzzy
 msgid "aMuleGUI"
-msgstr "aMule erregistroa"
+msgstr "aMuleGUI"
 
 #: src/amuleDlg.cpp src/MuleTrayIcon.cpp src/TransferRateLabel.h
 msgid " MiB/s"
-msgstr ""
+msgstr " MiB/s"
 
 #: src/amuleDlg.cpp src/MuleTrayIcon.cpp src/TransferRateLabel.h
 #: src/utils/wxCas/src/wxcasframe.cpp
 msgid " KiB/s"
-msgstr ""
+msgstr " KiB/s"
 
 #: src/amuleDlg.cpp
 msgid "Transfer speeds are reported by the daemon. Total upload includes control traffic; peer upload speeds include file packets only. Values in parentheses show protocol overhead in KiB/s."
@@ -1707,7 +1706,7 @@ msgstr "Izena"
 #: src/ClientHistoryListCtrl.cpp src/ClientNameCellDrawing.cpp
 #: src/ClientsListCtrl.cpp
 msgid "Software"
-msgstr ""
+msgstr "Softwarea"
 
 #: src/ClientHistoryListCtrl.cpp src/ClientsListCtrl.cpp src/muuli_wdr.cpp
 msgid "IP Address"
@@ -1728,9 +1727,8 @@ msgid "Last seen"
 msgstr "Azkenez jasoa"
 
 #: src/ClientHistoryListCtrl.cpp
-#, fuzzy
 msgid "Sessions"
-msgstr "Bertsioa"
+msgstr "Saioak"
 
 #: src/ClientHistoryListCtrl.cpp src/ClientsListCtrl.cpp
 #: src/SharedFilePeersListCtrl.cpp
@@ -1801,9 +1799,8 @@ msgid "Moves up faster in our upload queue"
 msgstr ""
 
 #: src/ClientNameCellDrawing.cpp
-#, fuzzy
 msgid "Country"
-msgstr "IP2Country"
+msgstr "Herrialdea"
 
 #: src/ClientNameCellDrawing.cpp
 msgid "Does not support the eMule extended protocol"
@@ -2245,9 +2242,8 @@ msgid "Connecting via %s"
 msgstr "Kad bidez Konektatzen"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Direct"
-msgstr "Direktorioak"
+msgstr "Zuzenekoa"
 
 #: src/DataToText.cpp
 #, fuzzy
@@ -2309,7 +2305,6 @@ msgid "Answered Kad buddy rendezvous"
 msgstr ""
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "proxy"
 msgstr "Proxy-a"
 
@@ -2572,7 +2567,7 @@ msgstr ""
 #: src/SharedFilesCtrl.cpp
 #, c-format
 msgid "%.1f MiB/s"
-msgstr ""
+msgstr "%.1f MiB/s"
 
 #: src/DownloadListCtrl.cpp
 #, c-format
@@ -4088,9 +4083,8 @@ msgstr[0] "Idatzi Kad kontaktu %d"
 msgstr[1] "Idatzi %d Kad kontaktu"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "Node"
-msgstr "Nodoak (0)"
+msgstr "Nodoa"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 #, fuzzy
@@ -4108,7 +4102,7 @@ msgstr ""
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 msgid "Notes"
-msgstr ""
+msgstr "Oharrak"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 msgid "Publish file"
@@ -4123,9 +4117,8 @@ msgid "Publish notes"
 msgstr ""
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "Find buddy"
-msgstr "Laguna ez"
+msgstr "Laguna aurkitu"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 #, fuzzy
@@ -4443,9 +4436,8 @@ msgid "Ukrainian"
 msgstr "Ukraniera"
 
 #: src/LanguageList.cpp
-#, fuzzy
 msgid "Vietnamese"
-msgstr "Fitxategia"
+msgstr "Vietnamera"
 
 #: src/libs/common/Format.cpp
 #, c-format
@@ -4683,7 +4675,7 @@ msgstr "Hautatu dena"
 #: src/MuleTrayIcon.cpp src/muuli_wdr.cpp src/OtherFunctions.cpp
 #: src/StatisticsDlg.cpp
 msgid "KiB/s"
-msgstr ""
+msgstr "KiB/s"
 
 #: src/MuleTrayIcon.cpp src/BandwidthLimitSlider.h src/PrefsUnifiedDlg.cpp
 msgid "Unlimited"
@@ -5002,15 +4994,15 @@ msgstr "Byte"
 
 #: src/muuli_wdr.cpp src/OtherFunctions.cpp
 msgid "KiB"
-msgstr ""
+msgstr "KiB"
 
 #: src/muuli_wdr.cpp src/OtherFunctions.cpp src/PrefsUnifiedDlg.cpp
 msgid "MiB"
-msgstr ""
+msgstr "MiB"
 
 #: src/muuli_wdr.cpp src/OtherFunctions.cpp
 msgid "GiB"
-msgstr ""
+msgstr "GiB"
 
 #: src/muuli_wdr.cpp
 msgid "Max Size"
@@ -5059,9 +5051,8 @@ msgid "Start"
 msgstr "Hasi"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Extend"
-msgstr "Hedapena"
+msgstr "Luzatu"
 
 #: src/muuli_wdr.cpp
 msgid "Ask already-responded Kad peers to widen the search. Each click queries the next-closest peer for more contacts (KADEMLIA_FIND_VALUE_MORE), surfacing additional file matches that the search's initial alpha frontier missed."
@@ -5232,12 +5223,12 @@ msgstr "Kodeka"
 #: src/muuli_wdr.cpp src/SearchMetadataPanel.cpp src/SearchListCtrl.cpp
 #: src/SharedFilesCtrl.cpp
 msgid "Artist"
-msgstr ""
+msgstr "Artista"
 
 #: src/muuli_wdr.cpp src/SearchMetadataPanel.cpp src/SearchListCtrl.cpp
 #: src/SharedFilesCtrl.cpp
 msgid "Album"
-msgstr ""
+msgstr "Albuma"
 
 #: src/muuli_wdr.cpp src/SearchMetadataPanel.cpp src/SearchListCtrl.cpp
 #: src/SharedFilesCtrl.cpp
@@ -5509,7 +5500,7 @@ msgstr "Bilduma bat irekitzeak barruan dituen eD2k esteka guztiak ilaratzen ditu
 
 #: src/muuli_wdr.cpp
 msgid "Behavior"
-msgstr ""
+msgstr "Portaera"
 
 #: src/muuli_wdr.cpp
 msgid "Prompt on exit"
@@ -5552,9 +5543,8 @@ msgid "Prevent automatic sleep: "
 msgstr ""
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Off"
-msgstr "deskonektaturik"
+msgstr "Itzalita"
 
 #: src/muuli_wdr.cpp
 #, fuzzy
@@ -5722,7 +5712,7 @@ msgstr "birkonektatu konexioa galtzean"
 
 #: src/muuli_wdr.cpp src/PeerCapabilities.h src/TextClient.cpp
 msgid "IPv6"
-msgstr ""
+msgstr "IPv6"
 
 #: src/muuli_wdr.cpp
 msgid "Address families:"
@@ -5730,7 +5720,7 @@ msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "IPv4 only"
-msgstr ""
+msgstr "Bakarrik IPv4"
 
 #: src/muuli_wdr.cpp
 msgid "IPv4 and IPv6"
@@ -5750,7 +5740,7 @@ msgstr ""
 
 #: src/muuli_wdr.cpp
 msgid "Always"
-msgstr ""
+msgstr "Beti"
 
 #: src/muuli_wdr.cpp src/StatTree.cpp
 msgid "Never"
@@ -6089,7 +6079,6 @@ msgid "Connections Graph Scale: 100 "
 msgstr "Konexio graf eskala: 100 "
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Colors: "
 msgstr "Koloreak: "
 
@@ -6227,7 +6216,7 @@ msgstr "Zerbitzari konexio berritze aldia: Ezgaiturik"
 
 #: src/muuli_wdr.cpp
 msgid "Appearance: "
-msgstr ""
+msgstr "Itxura: "
 
 #: src/muuli_wdr.cpp
 msgid "Follow system"
@@ -6910,13 +6899,12 @@ msgid "Debug"
 msgstr "Araztena"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Warning"
-msgstr "Martxan"
+msgstr "Abisua"
 
 #: src/muuli_wdr.cpp
 msgid "Error"
-msgstr ""
+msgstr "Errorea"
 
 #: src/muuli_wdr.cpp
 msgid "Only to Logfile"
@@ -7010,9 +6998,9 @@ msgid "Disconnect %s"
 msgstr "Deskonektatu"
 
 #: src/muuli_wdr.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Connect %s"
-msgstr "Konektatu"
+msgstr "Konektatu %s"
 
 #: src/OScopeCtrl.cpp
 #, c-format
@@ -7027,7 +7015,7 @@ msgstr[1] "byte"
 
 #: src/OtherFunctions.cpp
 msgid "TiB"
-msgstr ""
+msgstr "TiB"
 
 #: src/OtherFunctions.cpp
 msgid "k"
@@ -7053,7 +7041,7 @@ msgstr[1] "byte/seg"
 
 #: src/OtherFunctions.cpp
 msgid "MiB/s"
-msgstr ""
+msgstr "MiB/s"
 
 #: src/OtherFunctions.cpp
 msgid "secs"
@@ -8250,7 +8238,7 @@ msgstr "Nagusia"
 
 #: src/SearchMetadataPanel.cpp
 msgid "minutes"
-msgstr ""
+msgstr "minutuak"
 
 #: src/SearchMetadataPanel.cpp
 msgid "Duration unit"
@@ -8410,14 +8398,12 @@ msgid "Error %u: %s\n"
 msgstr "Huts GeoIP.dat deskargatzean"
 
 #: src/SearchProgressReport.cpp
-#, fuzzy
 msgid "running"
-msgstr "Martxan"
+msgstr "martxan"
 
 #: src/SearchProgressReport.cpp
-#, fuzzy
 msgid "finished"
-msgstr "Finlandiera"
+msgstr "amaituta"
 
 #: src/SearchProgressReport.cpp
 msgid "idle"
@@ -8692,9 +8678,8 @@ msgid "Users"
 msgstr "Erabi."
 
 #: src/ServerListCtrl.cpp
-#, fuzzy
 msgid "Max Users"
-msgstr "Erabi."
+msgstr "Erabiltzaile maximoak"
 
 #: src/ServerListCtrl.cpp
 msgid "Static"
@@ -8732,9 +8717,8 @@ msgid "Are you sure you want to delete the static server %s"
 msgstr "Ziur al zaude %s zerbitzari tinkoa ezabatu nahi duzula"
 
 #: src/ServerListCtrl.cpp
-#, fuzzy
 msgid "ms"
-msgstr "min"
+msgstr "ms"
 
 #: src/ServerListCtrl.cpp
 #, c-format
@@ -9363,9 +9347,8 @@ msgid "A4AF"
 msgstr "A4AF"
 
 #: src/SplashScreen.cpp
-#, fuzzy
 msgid "Closing aMule"
-msgstr "aMule erakutsi"
+msgstr "aMule ixten"
 
 #: src/Statistics.cpp
 #, c-format
@@ -9604,7 +9587,7 @@ msgstr "Bataz besteko fitxategi tamaina: %s"
 
 #: src/Statistics.cpp
 msgid "Diagnostics"
-msgstr ""
+msgstr "Diagnostikoa"
 
 #: src/Statistics.cpp
 msgid "Operating System"
@@ -10725,12 +10708,12 @@ msgstr ""
 #: src/utils/wxCas/src/onlinesig.cpp
 #, c-format
 msgid "%.2f GiB"
-msgstr ""
+msgstr "%.2f GiB"
 
 #: src/utils/wxCas/src/onlinesig.cpp
 #, c-format
 msgid "%.2f TiB"
-msgstr ""
+msgstr "%.2f TiB"
 
 #: src/utils/wxCas/src/wxcas.cpp
 msgid "wxCas, aMule Online Statistics"

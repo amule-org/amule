@@ -1,21 +1,21 @@
 # SOME DESCRIPTIVE TITLE.
 # Copyright (C) 2026 Free Software Foundation, Inc.
 # This file is distributed under the same license as the aMule package.
-# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
-#
+# Shahin Jamader <shahinjamader@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule GIT\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-10-07 16:31+0000\n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"PO-Revision-Date: 2026-12-26 13:22+0000\n"
+"Last-Translator: Shahin Jamader <shahinjamader@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Bengali <https://hosted.weblate.org/projects/amule/amule-application/bn/>\n"
 "Language: bn\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n > 1;\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 #: src/AboutDialog.cpp
 msgid "About aMule"
@@ -200,16 +200,15 @@ msgstr "পরে"
 
 #: src/GuiEvents.cpp src/ExternalConn.cpp
 msgid "The selected download has changed. Refresh and try again."
-msgstr ""
+msgstr "নির্বাচিত ডাউনলোডটি পরিবর্তিত হয়েছে। রিফ্রেশ করে আবার চেষ্টা করুন।"
 
 #: src/GuiEvents.cpp src/amule-remote-gui.cpp
 msgid "The connected core does not support deleting complete files from disk."
-msgstr ""
+msgstr "সংযুক্ত কোর সিস্টেম ডিস্ক থেকে সম্পূর্ণ ফাইল মুছে ফেলা সমর্থন করে না।"
 
 #: src/GuiEvents.cpp src/amule-remote-gui.cpp
-#, fuzzy
 msgid "Delete from disk"
-msgstr "Kad থেকে সংগ্রহ করুন"
+msgstr "ডিস্ক থেকে মুছে ফেলুন"
 
 #: src/GuiEvents.cpp
 #, c-format
@@ -275,22 +274,22 @@ msgstr ""
 
 #: src/amuleAppCommon.cpp
 msgid "aMule cannot start"
-msgstr ""
+msgstr "aMule চালু করা যাচ্ছে না"
 
 #: src/amuleAppCommon.cpp
 #, c-format
 msgid "Restricted permissions on %s to owner-only."
-msgstr ""
+msgstr "%s-এর অনুমতি শুধু মালিকের জন্য সীমাবদ্ধ করা হয়েছে।"
 
 #: src/amuleAppCommon.cpp
 #, c-format
 msgid "Collection file not found: %s"
-msgstr ""
+msgstr "কালেকশন ফাইলটি পাওয়া যায়নি: %s"
 
 #: src/amuleAppCommon.cpp
 #, c-format
 msgid "Invalid or empty collection file: %s"
-msgstr ""
+msgstr "কালেকশন ফাইলটি ত্রুটিপূর্ণ অথবা ফাঁকা: %s"
 
 #: src/amuleAppCommon.cpp
 #, c-format

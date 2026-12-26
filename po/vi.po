@@ -1,21 +1,22 @@
 # SOME DESCRIPTIVE TITLE.
 # Copyright (C) 2026 Free Software Foundation, Inc.
 # This file is distributed under the same license as the aMule package.
-# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
-#
+# Nguyễn Tiến Dũng Nguyễn <nguyentiendungnguyen88@users.noreply.hosted.weblate.org>, 2026.
+# Diego Heras <ngosang@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule GIT\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-10-07 16:32+0000\n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"PO-Revision-Date: 2026-12-26 13:22+0000\n"
+"Last-Translator: Diego Heras <ngosang@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Vietnamese <https://hosted.weblate.org/projects/amule/amule-application/vi/>\n"
 "Language: vi\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 #: src/AboutDialog.cpp
 msgid "About aMule"
@@ -207,9 +208,8 @@ msgid "The connected core does not support deleting complete files from disk."
 msgstr ""
 
 #: src/GuiEvents.cpp src/amule-remote-gui.cpp
-#, fuzzy
 msgid "Delete from disk"
-msgstr "Lấy từ Kad"
+msgstr "Xóa khỏi ổ đĩa"
 
 #: src/GuiEvents.cpp
 #, c-format
@@ -220,6 +220,11 @@ msgid ""
 "\n"
 "The file is deleted and no longer shared. This cannot be undone."
 msgstr ""
+"Bạn có chắc chắn muốn xóa '%s' khỏi ổ đĩa không?\n"
+"\n"
+"Tệp: %s\n"
+"\n"
+"Tệp sẽ bị xóa và không còn được chia sẻ nữa. Thao tác này không thể hoàn tác."
 
 #: src/GuiEvents.cpp
 #, c-format
@@ -11003,7 +11008,7 @@ msgstr ""
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
-msgstr ""
+msgstr "Đang di chuyển ECPassword cũ đã được thay đổi sau khi hạ cấp; trình xác thực trước đó không còn xác thực được lần chạy này nữa."
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "Bật ghi nhật ký gỡ lỗi chi tiết."

@@ -1169,5 +1169,12 @@
   "search_hide_canceled_hint": "Скрывать результаты, записанные как отменённые или удалённые в этой aMule. Файл, поставленный в очередь снова, остаётся видимым. Это не блокирует скачивание.",
   "comments_no_ratings": "Оценки ещё не получены.",
   "comments_ratings_received": "Получено оценок: {n}",
-  "prefs_field_security_kad_node_protection_enabled": "Защищать Kad от узлов, постоянно меняющих свой идентификатор"
+  "prefs_field_security_kad_node_protection_enabled": "Защищать Kad от узлов, постоянно меняющих свой идентификатор",
+  "clients_tab_queue": "Очередь",
+  "downloads_peer_col_wait_time": "Время ожидания",
+  "downloads_peer_col_last_reask": "Последний повторный запрос",
+  "downloads_peer_col_turn_failures": "Неудачи обмена",
+  "client_detail_wait_time": "Время ожидания",
+  "client_detail_last_reask": "Последний повторный запрос",
+  "client_detail_turn_failures": "Неудачи обмена"
 }
