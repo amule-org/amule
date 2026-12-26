@@ -336,3 +336,31 @@ TEST(RequestPacing, AsksAtAChosenTime)
 	ASSERT_EQUALS(0u, LastAskedTimeToAskAt(kNow, kNow, kReask));
 	ASSERT_EQUALS(0u, LastAskedTimeToAskAt(kNow, kNow - 1, kReask));
 }
+
+TEST(RequestPacing, SlowSourcesKeepTheSmallestDepth)
+{
+	ASSERT_EQUALS(size_t(3), BlockRequestDepth(0, 0, 3)); // no rate and no RTT sample yet
+	ASSERT_EQUALS(size_t(3), BlockRequestDepth(0, 300, 3));
+	ASSERT_EQUALS(size_t(3), BlockRequestDepth(100, 300, 3));
+}
+
+TEST(RequestPacing, DepthGrowsBelowOneBlockInFlight)
+{
+	// 3.5 MiB/s at 45 ms is 0.9 of a block.
+	ASSERT_EQUALS(size_t(6), BlockRequestDepth(3584, 45, 3));
+	ASSERT_EQUALS(size_t(4), BlockRequestDepth(1024, 45, 3));
+}
+
+TEST(RequestPacing, DepthStaysShallowOnALan)
+{
+	ASSERT_EQUALS(size_t(5), BlockRequestDepth(120 * 1024, 1, 3));
+	ASSERT_EQUALS(size_t(5), BlockRequestDepth(120 * 1024, 0, 3)); // under 1 ms
+	ASSERT_EQUALS(size_t(8), BlockRequestDepth(120 * 1024, 2, 3));
+}
+
+TEST(RequestPacing, DepthCoversAFastWanLinkUpToTheLimit)
+{
+	ASSERT_EQUALS(size_t(14), BlockRequestDepth(10 * 1024, 50, 3));
+	ASSERT_EQUALS(MAX_REQUEST_DEPTH, BlockRequestDepth(40 * 1024, 100, 3));
+	ASSERT_EQUALS(MAX_REQUEST_DEPTH, BlockRequestDepth(1e30f, 60000, 3));
+}

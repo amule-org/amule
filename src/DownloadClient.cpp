@@ -689,32 +689,8 @@ void CUpDownClient::SendBlockRequests()
 		return;
 	}
 
-	// RTT/BDP-adaptive request-pipeline depth. The number of outstanding block requests needed
-	// to keep a link busy is the bandwidth-delay product, rate * RTT: on a LAN that is a
-	// fraction of a 180 KB block, so we stay shallow and avoid the burst/starve oscillation a
-	// deep pipeline provokes against a fast local peer; on a high-latency link it is large, so
-	// we go deep and hide the round-trip. Unlike a speed-only ladder this tells a fast LAN peer
-	// from a fast WAN one. m_minRTT is the min-filtered request->first-byte round-trip (see
-	// ProcessBlockPacket).
-	//
-	// The flat cap of 24 is deliberate: the WAN ceiling is the OS TCP socket-buffer autotune
-	// limit (~4 MB by default), which pins throughput near 40 MB/s at 100 ms RTT however deep
-	// the pipeline runs, and 24 blocks is already 4.3 MB of authorised in-flight data. A deeper
-	// pipe buys no throughput, and 24 still sits inside eMule's own pending range.
-	const float rttMs = (m_minRTT > 0) ? (float)m_minRTT : 1.0f;
-	const float bdpBlocks = ((float)GetKBpsDown() * 1024.0f) * (rttMs / 1000.0f) / (float)EMBLOCKSIZE;
-	// 2x overshoot plus margin: sizing the pipe to exactly the current BDP is self-limiting,
-	// since the measured rate is itself capped by the current pipe and can never grow past a
-	// low equilibrium. Over-provisioning lets the rate climb to the link's real ceiling, where
-	// the depth settles at the BDP.
-	size_t pendingCap = 2 * (size_t)bdpBlocks + STANDARD_BLOCKS_REQUEST;
-	if (pendingCap < STANDARD_BLOCKS_REQUEST) {
-		// The floor doubles as the slow-source guard: a trickle source, or one with
-		// no RTT sample yet, has a near-zero BDP and is never handed a deep pipe.
-		pendingCap = STANDARD_BLOCKS_REQUEST;
-	} else if (pendingCap > 24) {
-		pendingCap = 24; // OS-buffer ceiling (see above); still within eMule's pending range
-	}
+	// m_minRTT is the min-filtered request->first-byte round-trip (see ProcessBlockPacket).
+	const size_t pendingCap = BlockRequestDepth(GetKBpsDown(), m_minRTT, STANDARD_BLOCKS_REQUEST);
 
 	// Smooth continuous refill: top the in-flight plus staged block count up to pendingCap by
 	// the exact shortfall each call, never in bursts. Bursty refill emits requests in clusters
@@ -1041,7 +1017,9 @@ void CUpDownClient::ProcessBlockPacket(const uint8_t *packet, uint32 size, bool 
 					// for this block. Min-filtered so pipeline queuing delay
 					// never inflates the estimate; sizes the request pipeline.
 					if (cur_block->sentTime != 0) {
-						uint64 sample = m_last_block_start - cur_block->sentTime;
+						// At least 1 ms: 0 would mean "no sample yet".
+						const uint64 sample = std::max<uint64>(
+							m_last_block_start - cur_block->sentTime, 1);
 						if (m_minRTT == 0 || sample < m_minRTT) {
 							m_minRTT = sample;
 						}
