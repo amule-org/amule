@@ -33,13 +33,14 @@ import threading
 import time
 import urllib.request
 import zlib
+from functools import partial
 from pathlib import Path
 
-from DaemonConfig import daemon_env, write_amule_conf
+from DaemonConfig import write_amule_conf
 from SharedFiles import shared
 
-from DaemonRunner import DAEMON_ARGS, free_ports, stop_daemon
-from ECClient import C, EC, exact, string, tag
+from DaemonRunner import free_ports, retry_port_collisions, start_daemon, stop_daemon
+from ECClient import C, exact, string, tag
 from OfferFilesInteropPeer import CompletionSource, SearchObserver, login_tags
 
 
@@ -206,7 +207,7 @@ def daemon(binary, root, count, seed, enabled, prepare=None, sections=None):
     library(root, count, seed)
     if prepare:
         prepare(root)
-    ec_port, peer_port, udp_port = free_ports(3, udp_indices=(2,), peer_index=1)
+    ports = ec_port, peer_port, udp_port = free_ports(3, udp_indices=(2,), peer_index=1)
     config_sections = {'Debug': {'Cat_Servers': 1}}
     for name, values in (sections or {}).items():
         config_sections.setdefault(name, {}).update(values)
@@ -216,20 +217,8 @@ def daemon(binary, root, count, seed, enabled, prepare=None, sections=None):
                      VerboseDebugLogfile=1, ED2KAcceleratedPublication=int(enabled),
                      sections=config_sections)
     (root / 'nodes.dat').write_bytes(struct.pack('<III', 0, 1, 0))
-    log = (root / 'stdout.log').open('w')
-    process = subprocess.Popen([binary, '-c', str(root), *DAEMON_ARGS], env=daemon_env(root), stdout=log, stderr=log)
-    def connect():
-        assert process.poll() is None, (root / 'stdout.log').read_text()[-4000:]
-        try:
-            return EC(ec_port, timeout=max(60, count / 100))
-        except ConnectionRefusedError:
-            return None
-    try:
-        return process, log, wait_for(connect, timeout=max(60, count / 100))
-    except BaseException:
-        stop(process)
-        log.close()
-        raise
+    return start_daemon(binary, root, ports, console='stdout.log', server_udp=True,
+                        timeout=max(60, count / 100))
 
 
 def connect(ec, port, seeded=False):
@@ -246,8 +235,7 @@ def scenario(args, root, name, *, enabled=True, client_enabled=True, plain=False
              records=1200, reconnect=False, republish=False, completion=False,
              unsolicited=False, delay_ident=0, idle_before_connect=0, ident_before_id=False,
              hard=201, seed_legacy_limits=False, drop_ident=False, late_ident=0):
-    root = root / name
-    root.mkdir()
+    root = Path(tempfile.mkdtemp(prefix=f'{name}-', dir=root))
     port, admin = free_ports(2)
     config = root / 'server.toml'
     config.write_text(f'''[server]
@@ -323,9 +311,9 @@ level="info"
                 record = bytes(4) + struct.pack('<HI', relay.port, 3) + tags
                 (client_root / 'server.met').write_bytes(b'\xe0' + struct.pack('<I', 1) + record)
         for i in range(clients):
-            process, stream, ec = daemon(args.daemon, root / f'client-{i}', records, f'{name}-{i}', client_enabled,
-                                         prepare if completion or seed_legacy_limits else None)
-            daemons.append((process, stream, ec))
+            process, ec = daemon(args.daemon, root / f'client-{i}', records, f'{name}-{i}', client_enabled,
+                                 prepare if completion or seed_legacy_limits else None)
+            daemons.append((process, ec))
             if idle_before_connect:
                 # Let the legacy minute timer become due during the delayed identity.
                 end = time.monotonic() + idle_before_connect
@@ -369,7 +357,7 @@ level="info"
         refresh_records = 0
         if republish:
             assert capable and clients == 1 and records > soft
-            ec = daemons[0][2]
+            ec = daemons[0][1]
             first_hash = relay.offer_payloads[0][4:20]
             original = next(name for name, digest in shared(ec).items() if digest == first_hash)
             observer = SearchObserver(port)
@@ -429,10 +417,10 @@ level="info"
             assert len(relay.offers) == previous + 1, relay.offers
         if reconnect:
             previous = len(relay.offers)
-            for _, _, ec in daemons:
+            for _, ec in daemons:
                 assert ec.call(C['EC_OP_SERVER_DISCONNECT'])[0] == C['EC_OP_NOOP']
             wait_for(lambda: not json_get(admin, 'clients'))
-            for _, _, ec in daemons:
+            for _, ec in daemons:
                 assert ec.call(C['EC_OP_SERVER_CONNECT'])[0] == C['EC_OP_NOOP']
             wait_for(lambda: len(relay.offers) > previous)
             wait_for(indexed)
@@ -491,10 +479,9 @@ level="info"
         if sys.exc_info()[0]:
             for path in root.rglob('*.log'):
                 print(f'{path.name}:\n{path.read_text(errors="replace")[-4000:]}', file=sys.stderr)
-        for process, stream, ec in daemons:
+        for process, ec in daemons:
             ec.sock.close()
             stop(process)
-            stream.close()
         if relay:
             relay.close()
         stop(server)
@@ -538,7 +525,7 @@ def main():
             assert set(args.case) <= {name for name, _ in cases}, args.case
             cases = [(name, options) for name, options in cases if name in args.case]
         for name, options in cases:
-            results.append(scenario(args, root, name, **options))
+            results.append(retry_port_collisions(partial(scenario, **options), args, root, name))
         if args.output:
             args.output.write_text(json.dumps(results, indent=2) + '\n')
 
