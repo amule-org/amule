@@ -1876,19 +1876,53 @@ msgstr "Pobrano"
 msgid "Connection"
 msgstr "Połączenie"
 
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Queue Position"
+msgstr "Punkty kolejki"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Score"
+msgstr "Punkty"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Wait Time"
+msgstr "Czeka"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Last Re-ask"
+msgstr "Ostatnio widziany"
+
+#: src/ClientsListCtrl.cpp
+msgid "Turn Failures"
+msgstr ""
+
 #: src/ClientsWnd.cpp
 #, fuzzy
 msgid "Downloading from"
 msgstr "Pobieranie"
 
+#: src/ClientsWnd.cpp src/OtherFunctions.cpp src/TransferWnd.cpp
+msgid "Active"
+msgstr "Aktywny"
+
+#: src/ClientsWnd.cpp
+#, fuzzy
+msgid "Upload queue"
+msgstr "Prędkość wysyłania"
+
+#: src/ClientsWnd.cpp
+#, fuzzy
+msgid "Queue"
+msgstr "W kolejce"
+
 #: src/ClientsWnd.cpp
 #, fuzzy
 msgid "Uploading to"
 msgstr "Wysyłanie"
-
-#: src/ClientsWnd.cpp src/OtherFunctions.cpp src/TransferWnd.cpp
-msgid "Active"
-msgstr "Aktywny"
 
 #: src/ClientsWnd.cpp
 #, fuzzy

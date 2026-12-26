@@ -1864,19 +1864,53 @@ msgstr "Allalaetud"
 msgid "Connection"
 msgstr "Ühendus"
 
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Queue Position"
+msgstr "Järjekorra skoor"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Score"
+msgstr "Skoorid"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Wait Time"
+msgstr "Ootan"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Last Re-ask"
+msgstr "Viimane vastuvõtt"
+
+#: src/ClientsListCtrl.cpp
+msgid "Turn Failures"
+msgstr ""
+
 #: src/ClientsWnd.cpp
 #, fuzzy
 msgid "Downloading from"
 msgstr "Tõmban"
 
+#: src/ClientsWnd.cpp src/OtherFunctions.cpp src/TransferWnd.cpp
+msgid "Active"
+msgstr "Aktiivne"
+
+#: src/ClientsWnd.cpp
+#, fuzzy
+msgid "Upload queue"
+msgstr "Saatmise kiirus"
+
+#: src/ClientsWnd.cpp
+#, fuzzy
+msgid "Queue"
+msgstr "Järjekorras"
+
 #: src/ClientsWnd.cpp
 #, fuzzy
 msgid "Uploading to"
 msgstr "Saadan"
-
-#: src/ClientsWnd.cpp src/OtherFunctions.cpp src/TransferWnd.cpp
-msgid "Active"
-msgstr "Aktiivne"
 
 #: src/ClientsWnd.cpp
 #, fuzzy

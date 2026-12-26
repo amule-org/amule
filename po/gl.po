@@ -1879,19 +1879,53 @@ msgstr "Descargado"
 msgid "Connection"
 msgstr "Conexión"
 
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Queue Position"
+msgstr "Puntuación na cola"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Score"
+msgstr "Resultados"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Wait Time"
+msgstr "Agardando"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Last Re-ask"
+msgstr "Última recepción"
+
+#: src/ClientsListCtrl.cpp
+msgid "Turn Failures"
+msgstr ""
+
 #: src/ClientsWnd.cpp
 #, fuzzy
 msgid "Downloading from"
 msgstr "Descargando"
 
+#: src/ClientsWnd.cpp src/OtherFunctions.cpp src/TransferWnd.cpp
+msgid "Active"
+msgstr "Activo"
+
+#: src/ClientsWnd.cpp
+#, fuzzy
+msgid "Upload queue"
+msgstr "Velocidade de envío"
+
+#: src/ClientsWnd.cpp
+#, fuzzy
+msgid "Queue"
+msgstr "En cola"
+
 #: src/ClientsWnd.cpp
 #, fuzzy
 msgid "Uploading to"
 msgstr "Enviando"
-
-#: src/ClientsWnd.cpp src/OtherFunctions.cpp src/TransferWnd.cpp
-msgid "Active"
-msgstr "Activo"
 
 #: src/ClientsWnd.cpp
 #, fuzzy

@@ -1861,19 +1861,52 @@ msgstr "Изтеглено"
 msgid "Connection"
 msgstr "Връзка"
 
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Queue Position"
+msgstr "Опашката е пълна"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Score"
+msgstr "Точки"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Wait Time"
+msgstr "Изчакване"
+
+#: src/ClientsListCtrl.cpp
+msgid "Last Re-ask"
+msgstr ""
+
+#: src/ClientsListCtrl.cpp
+msgid "Turn Failures"
+msgstr ""
+
 #: src/ClientsWnd.cpp
 #, fuzzy
 msgid "Downloading from"
 msgstr "Изтегляне"
 
+#: src/ClientsWnd.cpp src/OtherFunctions.cpp src/TransferWnd.cpp
+msgid "Active"
+msgstr "Активен"
+
+#: src/ClientsWnd.cpp
+#, fuzzy
+msgid "Upload queue"
+msgstr "Скорост на качване"
+
+#: src/ClientsWnd.cpp
+#, fuzzy
+msgid "Queue"
+msgstr "В опашката"
+
 #: src/ClientsWnd.cpp
 #, fuzzy
 msgid "Uploading to"
 msgstr "Качване"
-
-#: src/ClientsWnd.cpp src/OtherFunctions.cpp src/TransferWnd.cpp
-msgid "Active"
-msgstr "Активен"
 
 #: src/ClientsWnd.cpp
 #, fuzzy

@@ -1865,17 +1865,51 @@ msgstr "تم التحميل"
 msgid "Connection"
 msgstr "اتصال"
 
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Queue Position"
+msgstr "نقاط قائمة الانتظار"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Score"
+msgstr "مصدر"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Wait Time"
+msgstr "انتظار"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Last Re-ask"
+msgstr "آخر ظهور"
+
+#: src/ClientsListCtrl.cpp
+msgid "Turn Failures"
+msgstr ""
+
 #: src/ClientsWnd.cpp
 msgid "Downloading from"
 msgstr "جارٍ التحميل من"
 
-#: src/ClientsWnd.cpp
-msgid "Uploading to"
-msgstr "جارٍ الرفع إلى"
-
 #: src/ClientsWnd.cpp src/OtherFunctions.cpp src/TransferWnd.cpp
 msgid "Active"
 msgstr "نشط"
+
+#: src/ClientsWnd.cpp
+#, fuzzy
+msgid "Upload queue"
+msgstr "سرعة الرفع"
+
+#: src/ClientsWnd.cpp
+#, fuzzy
+msgid "Queue"
+msgstr "في قائمة الانتظار"
+
+#: src/ClientsWnd.cpp
+msgid "Uploading to"
+msgstr "جارٍ الرفع إلى"
 
 #: src/ClientsWnd.cpp
 msgid "Known"

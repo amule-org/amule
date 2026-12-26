@@ -1862,17 +1862,51 @@ msgstr "已下载"
 msgid "Connection"
 msgstr "连接"
 
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Queue Position"
+msgstr "队列积分"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Score"
+msgstr "得分"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Wait Time"
+msgstr "等待中"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Last Re-ask"
+msgstr "上次看到"
+
+#: src/ClientsListCtrl.cpp
+msgid "Turn Failures"
+msgstr ""
+
 #: src/ClientsWnd.cpp
 msgid "Downloading from"
 msgstr "当前下载源"
 
-#: src/ClientsWnd.cpp
-msgid "Uploading to"
-msgstr "正在上传到"
-
 #: src/ClientsWnd.cpp src/OtherFunctions.cpp src/TransferWnd.cpp
 msgid "Active"
 msgstr "活动"
+
+#: src/ClientsWnd.cpp
+#, fuzzy
+msgid "Upload queue"
+msgstr "上传速度"
+
+#: src/ClientsWnd.cpp
+#, fuzzy
+msgid "Queue"
+msgstr "已加入队列"
+
+#: src/ClientsWnd.cpp
+msgid "Uploading to"
+msgstr "正在上传到"
 
 #: src/ClientsWnd.cpp
 msgid "Known"

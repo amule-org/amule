@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-05 11:47+0000\n"
+"PO-Revision-Date: 2026-12-25 22:47+0000\n"
 "Last-Translator: Lee Vincent <leevincent@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Traditional Han script) <https://hosted.weblate.org/projects/amule/amule-application/zh_Hant/>\n"
 "Language: zh_TW\n"
@@ -24,7 +24,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
-"X-Generator: Weblate 2026.12.2.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 "X-Poedit-SourceCharset: utf-8\n"
 
 #: src/AboutDialog.cpp
@@ -92,9 +92,8 @@ msgid "Check for updates"
 msgstr "檢查更新"
 
 #: src/AboutDialog.cpp src/LicensesDialog.cpp
-#, fuzzy
 msgid "Licenses"
-msgstr "授權金鑰："
+msgstr "授權條款"
 
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
@@ -568,7 +567,7 @@ msgstr "amuleapi 將在 %u 秒後重新啟動。"
 #: src/amule.cpp
 #, c-format
 msgid "Could not bind ports to %s: \"Bind local address to IP\" takes an IPv4 address only. Listening on all IPv4 addresses, without IPv6."
-msgstr ""
+msgstr "無法將連接埠繫結至 %s：「繫結本機 IP 位址」只接受 IPv4 位址。目前會在所有 IPv4 位址上接聽，不使用 IPv6。"
 
 #: src/amule.cpp
 #, c-format
@@ -603,7 +602,7 @@ msgstr ""
 #: src/amule.cpp
 #, c-format
 msgid "IPv6 is off: \"Bind local address to IP\" is set to %s. Clear it, or use \"Bind to network interface\" instead, to use IPv6."
-msgstr ""
+msgstr "IPv6 已停用：「繫結本機 IP 位址」設為 %s。若要使用 IPv6，請清空這個欄位，或改用「繫結至網路介面」。"
 
 #: src/amule.cpp
 msgid "The P2P TCP port conflicts with the External Connections port. No sockets were changed.\n"
@@ -1288,15 +1287,15 @@ msgstr "無法開始重新連線；稍後將重試。"
 #: src/amule-remote-gui.cpp
 #, c-format
 msgid "The core is preparing the file list (%s)"
-msgstr ""
+msgstr "核心程式正在準備檔案清單 (已等候 %s)"
 
 #. TRANSLATORS:
 #. The list of downloads and shared files arriving from aMule. The two %s are sizes,
 #. such as "1.20 MiB" and "6.61 MiB".
 #: src/amule-remote-gui.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Receiving the file list (%s of %s)"
-msgstr "正在載入暫存檔 (%u/%u)"
+msgstr "正在接收檔案清單 (已收到 %s，共 %s)"
 
 #: src/amule-remote-gui.cpp
 msgid "Ready"
@@ -1762,9 +1761,8 @@ msgid "Status"
 msgstr "狀態"
 
 #: src/ClientNameCellDrawing.cpp
-#, fuzzy
 msgid "On your friend list"
-msgstr "要將 %u 個用戶端加到好友清單嗎？"
+msgstr "在您的好友清單中"
 
 #: src/ClientNameCellDrawing.cpp src/ClientRef.cpp
 msgid "Verified - OK"
@@ -1792,9 +1790,8 @@ msgid "Moves up faster in our upload queue"
 msgstr "會在本機的上傳佇列中更快往前排"
 
 #: src/ClientNameCellDrawing.cpp
-#, fuzzy
 msgid "Country"
-msgstr "IP2Country"
+msgstr "國家／地區"
 
 #: src/ClientNameCellDrawing.cpp
 msgid "Does not support the eMule extended protocol"
@@ -1855,17 +1852,51 @@ msgstr "已下載"
 msgid "Connection"
 msgstr "連線"
 
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Queue Position"
+msgstr "佇列分數"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Score"
+msgstr "分數"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Wait Time"
+msgstr "正在等候"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Last Re-ask"
+msgstr "上次出現"
+
+#: src/ClientsListCtrl.cpp
+msgid "Turn Failures"
+msgstr ""
+
 #: src/ClientsWnd.cpp
 msgid "Downloading from"
 msgstr "下載來源"
 
-#: src/ClientsWnd.cpp
-msgid "Uploading to"
-msgstr "上傳對象"
-
 #: src/ClientsWnd.cpp src/OtherFunctions.cpp src/TransferWnd.cpp
 msgid "Active"
 msgstr "使用中"
+
+#: src/ClientsWnd.cpp
+#, fuzzy
+msgid "Upload queue"
+msgstr "上傳速度"
+
+#: src/ClientsWnd.cpp
+#, fuzzy
+msgid "Queue"
+msgstr "已排入佇列"
+
+#: src/ClientsWnd.cpp
+msgid "Uploading to"
+msgstr "上傳對象"
 
 #: src/ClientsWnd.cpp
 msgid "Known"
@@ -2620,7 +2651,7 @@ msgstr "無法儲存 %s，本次執行期間會使用移轉後的密碼。"
 #: src/ECSpecialMuleTags.cpp
 #, c-format
 msgid "Ignoring %s for \"Bind local address to IP\": it takes an IPv4 address or a host name, not an IPv6 address."
-msgstr ""
+msgstr "「繫結本機 IP 位址」只接受 IPv4 位址或主機名稱，已忽略 IPv6 位址 %s。"
 
 #: src/ECSpecialMuleTags.cpp
 msgid "Refused a remote request to change the online-signature folder: it can only be set in the daemon's own configuration."
@@ -2881,16 +2912,15 @@ msgstr "這個背景服務不支援版本檢查。"
 
 #: src/ExternalConn.cpp
 msgid "Use GET_UPDATE for incremental detail."
-msgstr ""
+msgstr "請使用 GET_UPDATE 取得增量明細。"
 
 #: src/ExternalConn.cpp
 msgid "GET_UPDATE requires incremental detail."
-msgstr ""
+msgstr "GET_UPDATE 必須使用增量明細模式。"
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "Folder is not shared."
-msgstr "找到 %i 個已知的分享檔案"
+msgstr "這個資料夾未分享。"
 
 #: src/ExternalConn.cpp
 msgid "Invalid complete-file deletion target."
@@ -2914,7 +2944,7 @@ msgstr "無法將用戶端切換至該檔案。"
 
 #: src/ExternalConn.cpp
 msgid "Rating must be between 0 and 5."
-msgstr ""
+msgstr "評分必須在 0 到 5 之間。"
 
 #: src/ExternalConn.cpp
 msgid "Duplicate remote-control preference groups are not allowed."
@@ -3346,7 +3376,7 @@ msgstr "無法開啟「%s」：此電腦上沒有這個檔案。"
 #: src/FileLaunch.cpp
 #, c-format
 msgid "'%s' appears to contain an executable program rather than media. aMule did not open it. Check the file with your antivirus."
-msgstr ""
+msgstr "「%s」看起來含有可執行程式，並非媒體檔案。aMule 未開啟此檔案，請用防毒軟體掃描。"
 
 #: src/FileLaunch.cpp
 msgid "Previewing an unfinished download needs a video player: the partly-downloaded file has no type the system can open on its own. One can be set in Preferences -> General."
@@ -3355,12 +3385,11 @@ msgstr "預覽尚未下載完成的檔案需要影片播放器，因為系統無
 #: src/FileLaunch.cpp
 #, c-format
 msgid "The file '%s' is a program. Opening it may execute code on this computer. Do you want to open it?"
-msgstr ""
+msgstr "「%s」是程式。開啟這個檔案可能會在這台電腦上執行程式碼。要開啟嗎？"
 
 #: src/FileLaunch.cpp
-#, fuzzy
 msgid "Open executable file?"
-msgstr "開啟檔案(&O)"
+msgstr "要開啟可執行檔嗎？"
 
 #: src/FileLaunch.cpp
 #, c-format
@@ -3526,17 +3555,16 @@ msgid "Open ports on the router (UPnP, PCP)"
 msgstr "在路由器上開放連接埠 (UPnP、PCP)"
 
 #: src/FirstRunWizard.cpp
-#, fuzzy
 msgid ""
 "Lets aMule ask your router to forward the ports above and to\n"
 "open them in its IPv6 firewall, so other peers can\n"
 "reach you (a \"HighID\"). Turn off if your router supports\n"
 "neither UPnP nor PCP, or you set up the router yourself."
 msgstr ""
-"aMule 會請路由器轉送上述連接埠，並在其 IPv6 防火牆開放\n"
-"TCP 連接埠，讓其他對等端能連到您 (取得 HighID)。\n"
-"如果路由器既不支援 UPnP，也不支援 PCP，\n"
-"或您會自行設定路由器，請關閉這個選項。"
+"讓 aMule 請路由器轉送上述連接埠，並在路由器的 IPv6 防火牆中\n"
+"開放這些連接埠，讓其他對等端能連到您 (取得 HighID)。\n"
+"如果路由器既不支援 UPnP 也不支援 PCP，\n"
+"或您已自行設定路由器，請關閉這個選項。"
 
 #: src/FirstRunWizard.cpp
 msgid "Bootstrap files"
@@ -4208,7 +4236,7 @@ msgstr "巴斯克語"
 
 #: src/LanguageList.cpp
 msgid "Bengali"
-msgstr ""
+msgstr "孟加拉文"
 
 #: src/LanguageList.cpp
 msgid "Bulgarian"
@@ -4347,9 +4375,8 @@ msgid "Ukrainian"
 msgstr "烏克蘭語"
 
 #: src/LanguageList.cpp
-#, fuzzy
 msgid "Vietnamese"
-msgstr "檔案名稱"
+msgstr "越南文"
 
 #: src/libs/common/Format.cpp
 #, c-format
@@ -4925,21 +4952,20 @@ msgid "Hide Known Files"
 msgstr "隱藏已知檔案"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Hide Canceled Files"
-msgstr "隱藏已知檔案"
+msgstr "隱藏已取消的檔案"
 
 #: src/muuli_wdr.cpp
 msgid "Hides files you previously canceled, unless queued again."
-msgstr ""
+msgstr "隱藏您先前取消下載的檔案，重新加入下載佇列後會再次顯示。"
 
 #: src/muuli_wdr.cpp
 msgid "Hide files reported as fake"
-msgstr ""
+msgstr "隱藏被回報為假檔的項目"
 
 #: src/muuli_wdr.cpp
 msgid "Uses existing community ratings and Kad votes; this is not malware detection."
-msgstr ""
+msgstr "依據現有的社群評分與 Kad 投票篩選，無法偵測惡意軟體。"
 
 #: src/muuli_wdr.cpp
 msgid "Reset Filters"
@@ -5523,16 +5549,16 @@ msgstr "頻寬計算工具……"
 
 #: src/muuli_wdr.cpp
 msgid "Add upload slots while upload is below the limit"
-msgstr ""
+msgstr "上傳速率低於上限時增加上傳名額"
 
 #: src/muuli_wdr.cpp
 #, no-c-format
 msgid "While upload stays below 95% of the limit for 5 seconds, aMule opens one more slot every 2 seconds, up to 50% more slots."
-msgstr ""
+msgstr "上傳速率連續 5 秒低於上限的 95% 時，aMule 每 2 秒增加 1 個上傳名額，最多增加 50%。"
 
 #: src/muuli_wdr.cpp
 msgid "Extra upload slots need an upload limit set just below your real line speed. With no limit they do nothing. With a limit above your line speed, they add slots to a saturated line."
-msgstr ""
+msgstr "要讓額外的上傳名額發揮作用，請將上傳速率上限設得比實際線路速率稍低。未設定上限時不會增加名額。上限若高於線路速率，線路滿載時仍會增加名額。"
 
 #: src/muuli_wdr.cpp
 msgid "Ports"
@@ -5555,9 +5581,8 @@ msgid "This UDP port is used for extended eD2k requests and Kad network"
 msgstr "這個 UDP 埠用於 eD2k 擴充要求與 Kad 網路"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP and UDP ports in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
-msgstr "透過 UPnP 請路由器轉送 IPv4 的連接埠，並透過 UPnP 或 PCP 在路由器的 IPv6 防火牆開放 TCP 連接埠。這樣其他對等端就能連到您。"
+msgstr "透過 UPnP 請路由器轉送 IPv4 連接埠，並透過 UPnP 或 PCP 在路由器的 IPv6 防火牆開放 TCP 和 UDP 連接埠。這樣其他對等端就能連到您。"
 
 #: src/muuli_wdr.cpp
 msgid "UPnP TCP Port (Optional):"
@@ -5568,9 +5593,8 @@ msgid "Bind local address to IP (empty for any):"
 msgstr "繫結本機 IP 位址 (留白表示不限)："
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Advanced users only: If you have multiple network interfaces, enter the IPv4 address of the interface to which aMule should be bound. IPv6 stays off while an address is set; to keep IPv6, use \"Bind to network interface\" instead."
-msgstr "僅供進階使用者：若有多個網路介面，請輸入 aMule 要繫結的介面位址。"
+msgstr "僅供進階使用者：如果有多個網路介面，請輸入要讓 aMule 繫結的網路介面的 IPv4 位址。設定這個位址期間會停用 IPv6。若要繼續使用 IPv6，請改用「繫結至網路介面」。"
 
 #: src/muuli_wdr.cpp
 msgid "Bind to network interface (empty for any):"
@@ -6141,13 +6165,12 @@ msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "在各視窗顯示「快速新增 eD2k 連結」欄位。"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Suggest copied eD2k or magnet links when aMule becomes active"
-msgstr "在此貼上 eD2k 或 magnet 連結"
+msgstr "切換到 aMule 時，提示加入已複製的 eD2k 或 magnet 連結"
 
 #: src/muuli_wdr.cpp
 msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
-msgstr ""
+msgstr "只有在連結輸入框可見且空白時才會讀取剪貼簿。按一下「新增連結」即可下載。"
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"
@@ -6415,11 +6438,11 @@ msgstr "建議啟用此選項。停用安全身分識別 (SUI) 時，將無法�
 
 #: src/muuli_wdr.cpp
 msgid "Protect Kad from nodes that keep changing their ID"
-msgstr ""
+msgstr "保護 Kad，防止節點頻繁變更 ID"
 
 #: src/muuli_wdr.cpp
 msgid "Refuses a Kad node that changes its Kad ID more than once an hour, and bans its address from Kad for 4 hours if it keeps doing so. Fake nodes change IDs to take over parts of the network. Disable only if aMule finds too few Kad contacts."
-msgstr ""
+msgstr "Kad 節點一小時內變更 Kad ID 超過一次時，aMule 會拒絕該節點。若節點繼續變更 ID，Kad 會封鎖其位址 4 小時。假節點會藉由變更 ID 控制部分網路。只有在 aMule 找到的 Kad 聯絡節點太少時，才需要停用此功能。"
 
 #: src/muuli_wdr.cpp
 msgid "Protocol Obfuscation"
@@ -6787,21 +6810,19 @@ msgstr "強制使用 ZLIB 壓縮"
 
 #: src/muuli_wdr.cpp
 msgid "Log level:"
-msgstr ""
+msgstr "記錄層級："
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Debug"
-msgstr "除錯"
+msgstr "偵錯"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Warning"
-msgstr "進行中"
+msgstr "警告"
 
 #: src/muuli_wdr.cpp
 msgid "Error"
-msgstr ""
+msgstr "錯誤"
 
 #: src/muuli_wdr.cpp
 msgid "Only to Logfile"
@@ -7337,7 +7358,7 @@ msgstr "略過無法識別的來源交換標籤"
 
 #: src/PeerCapabilities.h
 msgid "Kad callback obfuscation"
-msgstr ""
+msgstr "Kad 回呼混淆"
 
 #: src/Preferences.cpp
 msgid "Media metadata: FFProbePath is obsolete; aMule now uses its bundled media parser. Removing the old setting."
@@ -7569,11 +7590,11 @@ msgstr "無法從控制項讀取資料以更新設定 (ID %d，設定鍵 %s)"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "\"Bind local address to IP\" takes an IPv4 address only, so aMule ignores this one and listens on all IPv4 addresses, without IPv6."
-msgstr ""
+msgstr "「繫結本機 IP 位址」只接受 IPv4 位址。aMule 會忽略這個值，改在所有 IPv4 位址上接聽，且停用 IPv6。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "IPv6 stays off while \"Bind local address to IP\" is set. To keep IPv6, use \"Bind to network interface\" instead."
-msgstr ""
+msgstr "設定「繫結本機 IP 位址」時，IPv6 會維持停用。若要繼續使用 IPv6，請改用「繫結至網路介面」。"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "No password set."
@@ -7995,16 +8016,15 @@ msgstr ""
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Folders and their subfolders:"
-msgstr ""
+msgstr "資料夾及其子資料夾："
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Folders only (without subfolders):"
-msgstr ""
+msgstr "僅資料夾本身 (不含子資料夾)："
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Files in these folders may become available to other users on the eD2k/Kad networks. Do you want to continue?"
-msgstr "遞迴分享這些資料夾會將其底下的每個檔案發布到 eD2k/Kad 網路上。您真的要這麼做嗎？"
+msgstr "這些資料夾裡的檔案可能會開放給 eD2k/Kad 網路上的其他使用者。要繼續嗎？"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Confirm shared folders"
@@ -8069,9 +8089,8 @@ msgid "Load into search form"
 msgstr "填入搜尋表單"
 
 #: src/SearchDlg.cpp
-#, fuzzy
 msgid "Repeat search"
-msgstr "執行搜尋。"
+msgstr "重新搜尋"
 
 #: src/SearchDlg.cpp
 msgid "Search warning"
@@ -8965,7 +8984,7 @@ msgstr[0] "已停止分享 %u 個檔案，原本位於已移除的資料夾：%s
 #: src/SharedFileList.cpp
 #, c-format
 msgid "File changed, not shared until it stays unchanged: %s"
-msgstr ""
+msgstr "檔案已變更，暫停分享，等檔案不再變動後才會重新分享：%s"
 
 #: src/SharedFileList.cpp
 #, c-format
@@ -9232,9 +9251,9 @@ msgid "LowID to LowID Data (Session): %s"
 msgstr "LowID 用戶端之間的資料量 (本次執行)：%s"
 
 #: src/Statistics.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "NAT Traversal Data (Session): %s"
-msgstr "IPv6 資料量 (本次執行)：%s"
+msgstr "NAT 穿透資料量 (本次執行)：%s"
 
 #: src/Statistics.cpp
 #, c-format
