@@ -39,6 +39,7 @@ generally adopted into aMule shortly after.
 | [![openSUSE Tumbleweed (Packman)](https://repology.org/badge/version-for-repo/packman_opensuse_tumbleweed/amule.svg)](http://packman.links2linux.org/package/aMule) | [![Slackware](https://repology.org/badge/version-for-repo/slackbuilds/amule.svg)](https://slackbuilds.org/result/?search=amule) | [![Solus](https://repology.org/badge/version-for-repo/solus/amule.svg)](https://repology.org/project/amule/versions) |
 | [![Ubuntu 22.04 LTS](https://repology.org/badge/version-for-repo/ubuntu_22_04/amule.svg)](https://repology.org/project/amule/versions) | [![Ubuntu 24.04 LTS](https://repology.org/badge/version-for-repo/ubuntu_24_04/amule.svg)](https://packages.ubuntu.com/noble/amule) | [![Ubuntu 25.04](https://repology.org/badge/version-for-repo/ubuntu_25_04/amule.svg)](https://packages.ubuntu.com/plucky/amule) |
 | [![Ubuntu 25.10](https://repology.org/badge/version-for-repo/ubuntu_25_10/amule.svg)](https://repology.org/project/amule/versions) | [![Ubuntu 26.04 LTS](https://repology.org/badge/version-for-repo/ubuntu_26_04/amule.svg)](https://repology.org/project/amule/versions) | [![Ubuntu 26.10](https://repology.org/badge/version-for-repo/ubuntu_26_10/amule.svg)](https://repology.org/project/amule/versions) |
+| [![Winget (Portable)](https://img.shields.io/winget/v/aMule.aMule.Portable)](https://github.com/microsoft/winget-pkgs/tree/master/manifests/a/aMule/aMule/Portable) |
 
 ---
 
