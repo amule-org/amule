@@ -42,6 +42,8 @@
 #include "ModalEventPump.h"         // Needed for CModalEventPump
 #include "muuli_wdr.h"              // Needed for CategoriesEditWindow
 
+#include <wx/choicdlg.h> // Needed for wxGetSingleChoiceIndex
+
 wxBEGIN_EVENT_TABLE(CCatDialog, wxDialog)
 	EVT_BUTTON(wxID_OK, CCatDialog::OnBnClickedOk)
 	EVT_BUTTON(IDC_CATCOLOR, CCatDialog::OnBnClickColor)
@@ -212,3 +214,13 @@ void CCatDialog::OnBnClickColor(wxCommandEvent &WXUNUSED(evt))
 	}
 }
 // File_checked_for_headers
+
+int ChooseCategory(wxWindow *parent, const wxString &firstTitle)
+{
+	wxArrayString titles;
+	titles.Add(firstTitle);
+	for (uint32 i = 1; i < theApp->glob_prefs->GetCatCount(); i++) {
+		titles.Add(theApp->glob_prefs->GetCategory(i)->title);
+	}
+	return wxGetSingleChoiceIndex(_("Choose a category:"), _("Category"), titles, parent);
+}

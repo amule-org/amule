@@ -34,6 +34,7 @@
 
 #include "amule.h"            // Needed for theApp
 #include "amuleDlg.h"         // Needed for CamuleDlg
+#include "CatDialog.h"        // Needed for ChooseCategory
 #include "CommentDialog.h"    // Needed for CCommentDialog
 #include "CommentDialogLst.h" // Needed for CCommentDialogLst
 #include "DataToText.h"       // Needed for PriorityToStr
@@ -503,10 +504,10 @@ void CDownloadListCtrl::OnItemRightClicked(wxDataViewEvent &event)
 
 	wxMenu *cats = new wxMenu(_("Category"));
 	if (theApp->glob_prefs->GetCatCount() > 1) {
-		// One menu ID per category, and the IDs past MP_ASSIGNCAT's range belong to the view
-		// filters (MP_CAT_SET0), so the categories past it are not listed.
-		const uint32 listed =
-			std::min<uint32>(theApp->glob_prefs->GetCatCount(), MP_CAT_SET0 - MP_ASSIGNCAT);
+		// One menu ID per category up to MP_ASSIGNCAT_OTHER; the IDs past it belong to the
+		// view filters (MP_CAT_SET0), so the other categories are offered in a dialog.
+		const uint32 listed = std::min<uint32>(
+			theApp->glob_prefs->GetCatCount(), MP_ASSIGNCAT_OTHER - MP_ASSIGNCAT);
 		for (uint32 i = 0; i < listed; i++) {
 			if (i == 0) {
 				cats->Append(MP_ASSIGNCAT, _("unassign"));
@@ -514,6 +515,10 @@ void CDownloadListCtrl::OnItemRightClicked(wxDataViewEvent &event)
 				cats->Append(MP_ASSIGNCAT + static_cast<int>(i),
 					theApp->glob_prefs->GetCategory(i)->title);
 			}
+		}
+		if (listed < theApp->glob_prefs->GetCatCount()) {
+			cats->AppendSeparator();
+			cats->Append(MP_ASSIGNCAT_OTHER, _("Other..."));
 		}
 	}
 	m_menu->Append(MP_MENU_CATS, _("Assign to category"), cats);
@@ -669,9 +674,16 @@ void CDownloadListCtrl::OnSwapSources(wxCommandEvent &event)
 
 void CDownloadListCtrl::OnSetCategory(wxCommandEvent &event)
 {
+	int category = event.GetId() - MP_ASSIGNCAT;
+	if (event.GetId() == MP_ASSIGNCAT_OTHER) {
+		category = ChooseCategory(this, _("unassign"));
+		if (category < 0) {
+			return;
+		}
+	}
 	for (wxUIntPtr data : GetSelectedItemData()) {
 		CPartFile *file = reinterpret_cast<CPartFile *>(data);
-		CoreNotify_PartFile_SetCat(file, event.GetId() - MP_ASSIGNCAT);
+		CoreNotify_PartFile_SetCat(file, static_cast<uint32>(category));
 		ShowFile(file, false);
 	}
 	DoItemSelectionChanged(); // clear clients that may have been shown
