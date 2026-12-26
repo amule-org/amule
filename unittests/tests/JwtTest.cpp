@@ -516,3 +516,18 @@ TEST(Jwt, EmptyOrNonStringSubRejected)
 		CraftToken(secret, "{\"alg\":\"HS256\",\"typ\":\"JWT\"}", claims + "\"bob\"}"), r));
 	ASSERT_EQUALS(std::string("bob"), r.sub);
 }
+
+TEST(Jwt, AddressSession)
+{
+	CJwt auth(MakeSecret(0x18));
+	CJwt::VerifyResult r;
+	ASSERT_TRUE(auth.Verify(auth.Issue(Role::ADMIN, {}, true).token, r));
+	ASSERT_TRUE(r.address_session);
+	ASSERT_TRUE(r.sub.empty());
+	ASSERT_TRUE(auth.Verify(auth.Issue(Role::ADMIN).token, r));
+	ASSERT_FALSE(r.address_session);
+	ASSERT_TRUE(auth.Verify(auth.Issue(Role::ADMIN, "alice").token, r));
+	ASSERT_FALSE(r.address_session);
+	ASSERT_FALSE(auth.Verify(auth.Issue(Role::ADMIN, "alice", true).token, r));
+	ASSERT_FALSE(auth.Verify(auth.Issue(Role::GUEST, {}, true).token, r));
+}

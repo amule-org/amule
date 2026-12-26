@@ -45,21 +45,29 @@ export function setUnauthorizedHandler(fn) { onUnauthorized = fn; }
 
 // Session gate.
 //
-// amuleapi counts every 401 against the calling IP and locks the IP out for
-// five minutes once it sees 30 within 60 s. Restarting amuleapi invalidates
-// the session cookie, so without a latch the live-data layer walks straight
-// into that ban: its fallback poll loop fires GET status plus one GET per
-// active resource every 4 s, and the SSE stream reconnects on its own — every
-// one of those a fresh 401.
+// By default, amuleapi locks an IP out for five minutes after 30 token
+// failures within 60 s. Once a session expires, the live-data layer can
+// quickly hit that limit. Its fallback poll loop fires GET status plus
+// one GET per active resource every 4 s, and the SSE stream reconnects on
+// its own — every one of those a fresh 401.
 //
 // So the first rejection latches the client as logged out and every later
 // call fails locally, with no fetch at all, until a successful login clears
 // it. Only the auth endpoints bypass the gate (`noGate`), so signing back in
 // still works.
 let sessionDead = false;
+let sessionGeneration = 0;
 
-function markSessionDead(reason) {
-  if (sessionDead) return;
+function acceptSession(response) {
+  sessionGeneration++;
+  sessionDead = false;
+  return response;
+}
+
+function markSessionDead(generation, reason) {
+  // A request sent with the previous cookie can finish after sign-in.
+  // Reject that request without signing out the new session.
+  if (sessionDead || generation !== sessionGeneration) return;
   sessionDead = true;
   if (onUnauthorized) onUnauthorized(reason);
 }
@@ -69,6 +77,7 @@ async function request(method, path, { body, useEtag = false, noGate = false } =
     throw new ApiError(401, "unauthorized", "session ended");
   }
 
+  const generation = sessionGeneration;
   const url = BASE + "/" + path.replace(/^\//, "");
   const headers = {};
   let cacheKey = null;
@@ -115,7 +124,7 @@ async function request(method, path, { body, useEtag = false, noGate = false } =
     // user out. POST /version/check is the one that bit -- it answered
     // `rate_limited` too, so "Check now" ended the session.
     if (!noGate && (resp.status === 401 || (resp.status === 429 && err.code === "rate_limited"))) {
-      markSessionDead(resp.status === 429 ? "rate_limited" : "unauthorized");
+      markSessionDead(generation, resp.status === 429 ? "rate_limited" : "unauthorized");
     }
     throw new ApiError(resp.status, err.code, err.message);
   }
@@ -158,16 +167,11 @@ export const api = {
   // 401, and the caller treats a failure as "logged out" anyway.
   login: async (password) => {
     const res = await request("POST", "auth/login", { body: { password }, noGate: true });
-    sessionDead = false;
     etagCache.clear(); // fresh backend, possibly a fresh dataset
-    return res;
+    return acceptSession(res);
   },
   logout: () => request("POST", "auth/logout"),
-  // A reverse proxy sign-in comes back through here, so a winning check
-  // re-arms the client too.
-  session: async () => {
-    const res = await request("GET", "auth/session", { noGate: true });
-    sessionDead = false;
-    return res;
-  },
+  session: () => request("GET", "auth/session", { noGate: true }).then(acceptSession),
+  // A successful password change also replaces the session cookie.
+  changePasswords: body => request("PATCH", "auth/passwords", { body }).then(acceptSession),
 };

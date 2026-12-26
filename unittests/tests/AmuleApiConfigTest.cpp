@@ -684,3 +684,48 @@ TEST(AmuleApiConfig, ProxyAuthResetsOnReload)
 	ASSERT_FALSE(cfg.AuthCfg().proxy.Enabled());
 	ASSERT_TRUE(cfg.AuthCfg().proxy.trusted_addresses.empty());
 }
+
+TEST(AmuleApiConfig, AuthBypassRequiresBothSettings)
+{
+	CAmuleApiConfig cfg;
+	ASSERT_TRUE(cfg.Load(MakeTmpDir("bypass-default")));
+	ASSERT_TRUE(cfg.AuthCfg().bypass.Empty());
+	const std::string enabled = "[Auth]\nAuthBypassEnabled=1\n";
+	ASSERT_TRUE(LoadHandWrittenConf("bypass-empty", enabled, cfg));
+	ASSERT_TRUE(cfg.AuthCfg().bypass.Empty());
+	ASSERT_TRUE(LoadHandWrittenConf("bypass-on",
+		enabled + "AuthBypassAllowlist=127.0.0.1, ::1, 192.0.2.0/24, 2001:db8::/32",
+		cfg));
+	const auto &list = cfg.AuthCfg().bypass;
+	ASSERT_TRUE(list.Contains("127.0.0.1"));
+	ASSERT_FALSE(list.Contains("127.0.0.2"));
+	ASSERT_TRUE(list.Contains("::ffff:127.0.0.1"));
+	ASSERT_TRUE(list.Contains("0:0:0:0:0:0:0:1"));
+	ASSERT_TRUE(list.Contains("192.0.2.255"));
+	ASSERT_FALSE(list.Contains("192.0.3.0"));
+	ASSERT_TRUE(list.Contains("2001:db8:ffff::1"));
+	ASSERT_FALSE(list.Contains("2001:db9::1"));
+	ASSERT_FALSE(list.Contains(""));
+	ASSERT_TRUE(LoadHandWrittenConf("bypass-off", "[Auth]\nAuthBypassAllowlist=127.0.0.1", cfg));
+	ASSERT_TRUE(cfg.AuthCfg().bypass.Empty());
+}
+
+TEST(AmuleApiConfig, AuthBypassRejectsInvalidOrOverlappingGrants)
+{
+	CAmuleApiConfig cfg;
+	const std::string base = "[Auth]\nAuthBypassEnabled=1\nAuthBypassAllowlist=127.0.0.1,";
+	ASSERT_FALSE(LoadHandWrittenConf("bypass-invalid", base + "bad", cfg));
+	ASSERT_TRUE(cfg.AuthCfg().bypass.Empty());
+	ASSERT_FALSE(LoadHandWrittenConf("bypass-proxy",
+		base + "192.0.2.0/24\nProxyAuthHeader=Remote-User\n"
+		       "ProxyAuthRole=guest\nProxyAuthTrustedAddresses=::ffff:192.0.2.5",
+		cfg));
+	ASSERT_TRUE(cfg.LastError().find("ProxyAuthTrustedAddresses") != std::string::npos);
+	ASSERT_TRUE(cfg.AuthCfg().bypass.Empty());
+	ASSERT_FALSE(LoadHandWrittenConf("bypass-wildcard-proxy",
+		base + "::/0\nProxyAuthHeader=Remote-User\nProxyAuthTrustedAddresses=::1",
+		cfg));
+	ASSERT_TRUE(cfg.LastError().find("ProxyAuthTrustedAddresses") != std::string::npos);
+	ASSERT_FALSE(LoadHandWrittenConf("bypass-wildcard-invalid", base + "*", cfg));
+	ASSERT_TRUE(cfg.AuthCfg().bypass.Empty());
+}

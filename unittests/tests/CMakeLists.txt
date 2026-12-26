@@ -2758,6 +2758,7 @@ endif ()
 add_executable (AmuleApiConfigTest
 	AmuleApiConfigTest.cpp
 	${CMAKE_SOURCE_DIR}/src/webapi/AmuleApiConfig.cpp
+	${CMAKE_SOURCE_DIR}/src/webapi/AuthBypass.cpp
 	${CMAKE_SOURCE_DIR}/src/webapi/ProxyAuth.cpp
 )
 add_test (NAME AmuleApiConfigTest COMMAND AmuleApiConfigTest)
@@ -2782,6 +2783,7 @@ target_link_libraries (AmuleApiConfigTest
 add_executable (AuthTest
 	AuthTest.cpp
 	${CMAKE_SOURCE_DIR}/src/webapi/Auth.cpp
+	${CMAKE_SOURCE_DIR}/src/webapi/AuthBypass.cpp
 	${CMAKE_SOURCE_DIR}/src/webapi/ProxyAuth.cpp
 )
 add_test (NAME AuthTest COMMAND AuthTest)
@@ -4868,6 +4870,11 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND BUILD_AMULEAPI AND Python3_Int
 		)
 		set_tests_properties (NetworkPreferencesIntegrationTest PROPERTIES LABELS "integration")
 	endif ()
+	add_test (NAME AmuleApiAuthBypassIntegrationTest
+		COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/AmuleApiAuthBypassIntegrationTest.py
+			$<TARGET_FILE:amuled> $<TARGET_FILE:amuleapi>
+	)
+	set_tests_properties (AmuleApiAuthBypassIntegrationTest PROPERTIES LABELS "integration")
 	add_test (NAME AmuleApiEcPasswordIntegrationTest
 		COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/AmuleApiEcPasswordIntegrationTest.py
 			$<TARGET_FILE:amuled> $<TARGET_FILE:amuleapi>
@@ -5025,6 +5032,7 @@ set_tests_properties (ECSRPConfigTest PROPERTIES LABELS "slow")
 foreach (ec_wire_test IN ITEMS
 	AllSearchClientCapabilityTest
 	AllSearchIntegrationTest
+	AmuleApiAuthBypassIntegrationTest
 	AmuleApiEcPasswordIntegrationTest
 	AmuleApiRestartIntegrationTest
 	AmulecmdShutdownTest
