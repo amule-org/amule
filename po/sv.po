@@ -5,20 +5,23 @@
 #
 # raffe, 2016.
 #
+# Daniel Nylander <yeagersthlm2@users.noreply.hosted.weblate.org>, 2026.
+# bittin1ddc447d824349b2 <bittin1ddc447d824349b2@users.noreply.hosted.weblate.org>, 2026.
+# Diego Heras <ngosang@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-10-07 16:30+0000\n"
-"Last-Translator: raffe <raffe@localhost.se>\n"
+"PO-Revision-Date: 2026-12-26 00:16+0000\n"
+"Last-Translator: Diego Heras <ngosang@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/amule/amule-application/sv/>\n"
 "Language: sv\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Poedit 2.3\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 #: src/AboutDialog.cpp
 msgid "About aMule"
@@ -26,7 +29,7 @@ msgstr "Om aMule"
 
 #: src/AboutDialog.cpp
 msgid "aMule remote control "
-msgstr "aMule fjärrkontroll"
+msgstr "aMule fjärrkontroll "
 
 #: src/AboutDialog.cpp
 msgid "Snapshot:"
@@ -85,9 +88,8 @@ msgid "Check for updates"
 msgstr "Kontrollera uppdateringar"
 
 #: src/AboutDialog.cpp src/LicensesDialog.cpp
-#, fuzzy
 msgid "Licenses"
-msgstr "Licensnyckel:"
+msgstr "Licenser"
 
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
@@ -203,16 +205,15 @@ msgstr "Senare"
 
 #: src/GuiEvents.cpp src/ExternalConn.cpp
 msgid "The selected download has changed. Refresh and try again."
-msgstr ""
+msgstr "Den valda hämtningen har ändrats. Uppdatera och försök igen."
 
 #: src/GuiEvents.cpp src/amule-remote-gui.cpp
 msgid "The connected core does not support deleting complete files from disk."
-msgstr ""
+msgstr "Den anslutna kärnan stöder inte radering av fullständiga filer från disken."
 
 #: src/GuiEvents.cpp src/amule-remote-gui.cpp
-#, fuzzy
 msgid "Delete from disk"
-msgstr "Hämta från Kad"
+msgstr "Ta bort från disken"
 
 #: src/GuiEvents.cpp
 #, c-format
@@ -223,11 +224,16 @@ msgid ""
 "\n"
 "The file is deleted and no longer shared. This cannot be undone."
 msgstr ""
+"Är du säker på att du vill ta bort '%s' från disken?\n"
+"\n"
+"Fil: %s\n"
+"\n"
+"Filen raderas och delas inte längre. Detta kan inte ångras."
 
 #: src/GuiEvents.cpp
 #, c-format
 msgid "... and %i more"
-msgstr ""
+msgstr "... och %i till"
 
 #: src/GuiEvents.cpp
 #, c-format
@@ -237,6 +243,10 @@ msgid ""
 "%s\n"
 "The files are deleted and no longer shared. This cannot be undone."
 msgstr ""
+"Är du säker på att du vill ta bort de %i valda filerna från disken?\n"
+"\n"
+"%s\n"
+"Filerna raderas och delas inte längre. Detta kan inte ångras."
 
 #: src/GuiEvents.cpp
 #, c-format
@@ -249,10 +259,17 @@ msgid ""
 "Yes: stop sharing and remove the list entries. A later share scan may share the files again.\n"
 "No: keep the files shared and listed."
 msgstr ""
+"Det gick inte att ta bort dessa filer från disken:\n"
+"\n"
+"%s\n"
+"Vill du ändå ta bort dem från delningarna och listan över slutförda överföringar?\n"
+"\n"
+"Ja: sluta dela och ta bort listposterna. En senare genomsökning kan dela filerna igen.\n"
+"Nej: behåll filerna delade och i listan."
 
 #: src/amuleAppCommon.cpp
 msgid "Failed to open ED2KLinks file."
-msgstr "Kunde inte öppna ED2KLinks-filen"
+msgstr "Kunde inte öppna ED2KLinks-filen."
 
 #: src/amuleAppCommon.cpp
 msgid "WARNING: You can't add yourself as a source for an eD2k link while having a lowid."
@@ -280,9 +297,9 @@ msgid ""
 "\n"
 "It has no window to bring to the front. Connect to it with amuleGUI, or stop the daemon before starting aMule."
 msgstr ""
-"aMule-demonen (amuled) körs redan som processen %d och använder den här konfigurationen.\n"
+"aMule-bakgrundstjänsten (amuled) körs redan som processen %d och använder den här konfigurationen.\n"
 "\n"
-"Den har inget fönster att ta fram. Anslut till den med amuleGUI eller stoppa demonprocessen innan du startar aMule."
+"Den har inget fönster att ta fram. Anslut till den med amuleGUI eller stoppa bakgrundstjänsten innan du startar aMule."
 
 #: src/amuleAppCommon.cpp
 msgid "aMule cannot start"
@@ -331,19 +348,15 @@ msgstr "Nu, avslutar huvudapplikationen..."
 
 #: src/amule.cpp
 msgid "Saving window settings..."
-msgstr ""
+msgstr "Sparar fönsterinställningar..."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Saving client credits..."
-msgstr ""
-"\n"
-"Skapar klient...\n"
+msgstr "Sparar klientkrediter..."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Stopping helper applications..."
-msgstr "Avslutar programmet."
+msgstr "Stoppar hjälpprogram..."
 
 #: src/amule.cpp
 #, c-format
@@ -366,54 +379,50 @@ msgid "aMule OnExit: Terminating core."
 msgstr "aMule VidAvslut: Avslutar huvudprogrammet."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Saving search results..."
-msgstr "Sökresultat"
+msgstr "Sparar sökresultat..."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Saving downloads and shared files..."
-msgstr "Läser in delade filer igen..."
+msgstr "Sparar hämtningar och delade filer..."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Flushing download buffers..."
-msgstr "Beräknar hash för hämtad fil: %s"
+msgstr "Tömmer hämtningsbuffertar..."
 
 #: src/amule.cpp
 msgid "aMule shutdown completed."
-msgstr "aMules avslutning slutförd"
+msgstr "Avslutningen av aMule är klar."
 
 #: src/amule.cpp
 msgid "Memory debug results for aMule exit:"
-msgstr "Minnes-debug-resultat för aMules avslut"
+msgstr "Resultat från minnesfelsökningen när aMule avslutas:"
 
 #: src/amule.cpp
 msgid "Finishing shutdown..."
-msgstr ""
+msgstr "Slutför avstängningen..."
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not read the EC password: %s"
-msgstr "Kunde inte spara amuleapi-lösenordet: %s"
+msgstr "Det gick inte att läsa EC-lösenordet: %s"
 
 #: src/amule.cpp src/ExternalConnector.cpp
-#, fuzzy
 msgid "The EC password must not be empty."
-msgstr "- TCP-port ändrad.\n"
+msgstr "EC-lösenordet får inte vara tomt."
 
 #: src/amule.cpp
 msgid "Could not save AcceptExternalConnections to amule.conf."
-msgstr ""
+msgstr "Kunde inte spara AcceptExternalConnections till amule.conf."
 
 #: src/amule.cpp
 msgid "Password set and external connections enabled."
 msgstr "Lösenord sparad och extern anslutning aktiverad."
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Binding aMule's peer-to-peer and HTTP traffic to interface: %s"
-msgstr "Binder all nätverkstrafik till gränssnittet: %s"
+msgstr "Binder aMules P2P- och HTTP-trafik till gränssnittet: %s"
 
 #: src/amule.cpp
 #, c-format
@@ -448,24 +457,21 @@ msgid "WARNING"
 msgstr "VARNING"
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Loading known files"
-msgstr "Läser in tillfälliga filer"
+msgstr "Läser in kända filer"
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Loading known files (%u of %u)"
-msgstr "Läser in tillfälliga filer (%u av %u)"
+msgstr "Läser in kända filer (%u av %u)"
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Loading credits"
-msgstr "Läser in delade filer"
+msgstr "Läser in krediter"
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Loading IP filter"
-msgstr "Läser in tillfälliga filer"
+msgstr "Läser in IP-filter"
 
 #: src/amule.cpp
 msgid "Initializing network"
@@ -516,7 +522,7 @@ msgstr "Kad-bootstrapnoder (nodes.dat)"
 #: src/amule.cpp
 #, c-format
 msgid "Not starting %s: it is neither next to aMule nor on PATH."
-msgstr ""
+msgstr "Startar inte %s: programmet finns varken bredvid aMule eller i PATH."
 
 #: src/amule.cpp
 #, c-format
@@ -525,16 +531,16 @@ msgstr "Kunde inte skriva amuleapis EC-token till %s; amuleapi faller tillbaka t
 
 #: src/amule.cpp
 msgid "An exception occurred while launching amuleapi."
-msgstr ""
+msgstr "Ett undantag inträffade när amuleapi startade."
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "amuleapi running on pid %d"
-msgstr "webbservern kör på pid %d"
+msgstr "amuleapi körs på pid %d"
 
 #: src/amule.cpp
 msgid "Could not launch amuleapi during automatic restart."
-msgstr ""
+msgstr "Det gick inte att starta amuleapi under automatisk omstart."
 
 #: src/amule.cpp
 msgid "You requested to run amuleapi on startup, but the amuleapi binary cannot be run. Please install the package containing aMule's REST API server, or build aMule from source with -DBUILD_AMULEAPI=YES and install it."
@@ -546,19 +552,19 @@ msgid "ERROR"
 msgstr "FEL"
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not remove the amuleapi EC token file: %s"
-msgstr "Kunde inte spara amuleapi-lösenordet: %s"
+msgstr "Det gick inte att ta bort amuleapis EC-tokenfil: %s"
 
 #: src/amule.cpp
 #, c-format
 msgid "amuleapi will restart in %u seconds."
-msgstr ""
+msgstr "amuleapi kommer att starta om om %u sekunder."
 
 #: src/amule.cpp
 #, c-format
 msgid "Could not bind ports to %s: \"Bind local address to IP\" takes an IPv4 address only. Listening on all IPv4 addresses, without IPv6."
-msgstr ""
+msgstr "Kunde inte binda portar till %s: \"Bind lokal adress till IP\" tar endast en IPv4-adress. Lyssnar på alla IPv4-adresser, utan IPv6."
 
 #: src/amule.cpp
 #, c-format
@@ -593,58 +599,58 @@ msgstr ""
 #: src/amule.cpp
 #, c-format
 msgid "IPv6 is off: \"Bind local address to IP\" is set to %s. Clear it, or use \"Bind to network interface\" instead, to use IPv6."
-msgstr ""
+msgstr "IPv6 är avstängd: \"Bind lokal adress till IP\" är inställd på %s. Rensa den, eller använd \"Bind till nätverksgränssnitt\" istället för att använda IPv6."
 
 #: src/amule.cpp
 msgid "The P2P TCP port conflicts with the External Connections port. No sockets were changed.\n"
-msgstr ""
+msgstr "P2P-TCP-porten står i konflikt med porten för externa anslutningar. Inga socklar ändrades.\n"
 
 #: src/amule.cpp
 msgid "The P2P TCP port is too high for its associated server UDP port. No sockets were changed.\n"
-msgstr ""
+msgstr "P2P-TCP-porten är för hög för den tillhörande server-UDP-porten. Inga socklar ändrades.\n"
 
 #: src/amule.cpp
 msgid "The client UDP port conflicts with the server UDP port (TCP+3). No sockets were changed.\n"
-msgstr ""
+msgstr "Klientens UDP-port står i konflikt med serverns UDP-port (TCP+3). Inga socklar ändrades.\n"
 
 #: src/amule.cpp
 #, c-format
 msgid "Could not rebind the server UDP port %u; no sockets were changed.\n"
-msgstr ""
+msgstr "Det gick inte att binda om serverns UDP-port %u. Inga socklar ändrades.\n"
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not rebind the P2P TCP port %u. %s"
-msgstr "FEL: Det gick inte att lyssna på TCP-port."
+msgstr "Det gick inte att binda om P2P-TCP-porten %u. %s"
 
 #: src/amule.cpp
 msgid "The previous listener and server UDP socket remain active.\n"
-msgstr ""
+msgstr "Den tidigare lyssnaren och serverns UDP-sockel förblir aktiva.\n"
 
 #: src/amule.cpp
 msgid "The server UDP socket could not be restored; restart aMule.\n"
-msgstr ""
+msgstr "Serverns UDP-sockel kunde inte återställas. Starta om aMule.\n"
 
 #: src/amule.cpp
 msgid "The previous P2P listeners remain active.\n"
-msgstr ""
+msgstr "De tidigare P2P-lyssnarna förblir aktiva.\n"
 
 #: src/amule.cpp
 msgid "The previous client UDP socket remains active.\n"
-msgstr ""
+msgstr "Klientens tidigare UDP-sockel förblir aktiv.\n"
 
 #: src/amule.cpp
 msgid "Some previous P2P sockets could not be restored; restart aMule.\n"
-msgstr ""
+msgstr "Vissa tidigare P2P-socklar kunde inte återställas. Starta om aMule.\n"
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not rebind the client UDP port %u. %s"
-msgstr "Kunde inte ta bort kategorin: %s"
+msgstr "Det gick inte att binda om klientens UDP-port %u. %s"
 
 #: src/amule.cpp
 msgid "P2P listening sockets rebound; established peer connections were kept."
-msgstr ""
+msgstr "P2P-lyssnarsocklarna bands om. Befintliga klientanslutningar behölls."
 
 #: src/amule.cpp
 msgid "Failed to create OnlineSig File"
@@ -656,7 +662,7 @@ msgstr "Misslyckades med att skapa aMule OnlineSig-fil"
 
 #: src/amule.cpp
 msgid "The selected locale seems not to be installed on your box. (Note: I'll try to set it anyway)"
-msgstr "Den valda platsen verkar inte vara installerad på din burk. (OBS: Jag försöker ändå)"
+msgstr "Den valda lokalinställningen verkar inte vara installerad på datorn. (Obs! Jag försöker ändå ange den.)"
 
 #: src/amule.cpp
 #, c-format
@@ -707,7 +713,7 @@ msgstr "Mediemetadata: den undersökta filen är inte längre känd, resultatet 
 #: src/amule.cpp
 #, c-format
 msgid "Verify Local Data: another file named '%s' in your shared folders has the same content as '%s' and may be an intact copy of it."
-msgstr ""
+msgstr "Verifiera lokala data: en annan fil med namnet '%s' i dina delade mappar har samma innehåll som '%s' och kan vara en intakt kopia av den."
 
 #: src/amule.cpp
 #, c-format
@@ -716,25 +722,23 @@ msgstr "Förallokerad diskutrymme för filen '%s' misslyckades: %s"
 
 #: src/amule.cpp
 msgid "Stopping network services..."
-msgstr ""
+msgstr "Stoppar nätverkstjänster..."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Saving source seeds..."
-msgstr "Käll-frön"
+msgstr "Sparar källfrön..."
 
 #: src/amule.cpp
 msgid "Stopping background downloads and workers..."
-msgstr ""
+msgstr "Stoppar bakgrundshämtningar och arbetsprocesser..."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Closing connections..."
-msgstr " ansluter..."
+msgstr "Stänger anslutningar..."
 
 #: src/amule.cpp
 msgid "Saving known files and statistics..."
-msgstr ""
+msgstr "Sparar kända filer och statistik..."
 
 #: src/amule.cpp
 msgid "ERROR: can't open logfile"
@@ -754,14 +758,14 @@ msgid "ServerMessage: %s"
 msgstr "Servermeddelande: %s"
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Failed to replace nodes.dat: %s"
-msgstr "Kunde inte öppna MaxMindDB-databasen ”%s”: %s"
+msgstr "Det gick inte att ersätta nodes.dat: %s"
 
 #: src/amule.cpp src/IP2Country.cpp src/IPFilter.cpp src/ServerList.cpp
 #, c-format
 msgid "Skipped download of %s, because requested file is not newer."
-msgstr "Avslutade nerladdningen av %s eftersom begärd fil inte är nyare."
+msgstr "Hoppade över hämtningen av %s eftersom begärd fil inte är nyare."
 
 #: src/amule.cpp
 msgid "Failed to download the nodes list."
@@ -870,17 +874,16 @@ msgid "Kad network disabled on preferences, not connecting."
 msgstr "Kadnätverket är inaktiverad i inställningarna, ansluter inte."
 
 #: src/amuled.cpp
-#, fuzzy
 msgid "ERROR: aMule daemon cannot be used when external connections are disabled. To enable External Connections, use either a normal aMule, run amuled once with the option --set-ec-pass-stdin or set the key \"AcceptExternalConnections\" to 1 in the file ~/.aMule/amule.conf"
-msgstr "FEL: aMule-deamon kan inte användas när externa anslutningar är inaktiverade. För att aktivera Externa Anslutningar, använd en normal aMule, starta amuled med optionen --ec-config eller sätt nyckeln \"AcceptExternalConnections\" till 1 i filen ~/.aMule/amule.conf"
+msgstr "FEL: aMule-bakgrundstjänsten kan inte användas när externa anslutningar är inaktiverade. Aktivera externa anslutningar i vanliga aMule, kör amuled en gång med alternativet --set-ec-pass-stdin eller sätt nyckeln \"AcceptExternalConnections\" till 1 i filen ~/.aMule/amule.conf"
 
 #: src/amuled.cpp
 msgid "ERROR: An EC password is required. Run amuled --set-ec-pass-stdin to set it."
-msgstr ""
+msgstr "FEL: Ett EC-lösenord krävs. Kör amuled --set-ec-pass-stdin för att ange det."
 
 #: src/amuled.cpp
 msgid "ERROR: Invalid ECPasswordVerifier in amule.conf. Run amuled --set-ec-pass-stdin to set a new EC password."
-msgstr ""
+msgstr "FEL: Ogiltig ECPasswordVerifier i amule.conf. Kör amuled --set-ec-pass-stdin för att ställa in ett nytt EC-lösenord."
 
 #: src/amuled.cpp
 msgid "amuled: OnInit - starting timer"
@@ -1052,11 +1055,11 @@ msgstr " KiB/s"
 
 #: src/amuleDlg.cpp
 msgid "Transfer speeds are reported by the daemon. Total upload includes control traffic; peer upload speeds include file packets only. Values in parentheses show protocol overhead in KiB/s."
-msgstr ""
+msgstr "Överföringshastigheter rapporteras av bakgrundstjänsten. Total uppladdning omfattar kontrolltrafik, medan klienternas uppladdningshastigheter bara omfattar filpaket. Värden inom parentes visar protokollpåslag i KiB/s."
 
 #: src/amuleDlg.cpp
 msgid "Live speeds are averaged over the last second. Total upload includes control traffic; peer upload speeds include file packets only. Values in parentheses show protocol overhead in KiB/s."
-msgstr ""
+msgstr "Aktuella hastigheter är ett medelvärde för den senaste sekunden. Total uppladdning omfattar kontrolltrafik, medan klienternas uppladdningshastigheter bara omfattar filpaket. Värden inom parentes visar protokollpåslag i KiB/s."
 
 #: src/amuleDlg.cpp
 #, c-format
@@ -1089,7 +1092,7 @@ msgstr "Bekräfta avslutning"
 
 #: src/amuleDlg.cpp
 msgid "Launch Command: "
-msgstr "Kör kommando:"
+msgstr "Kör kommando: "
 
 #: src/amuleDlg.cpp src/muuli_wdr.cpp src/Preferences.cpp
 msgid "- default -"
@@ -1281,15 +1284,15 @@ msgstr "Kunde inte starta återanslutning; försöker igen snart."
 #: src/amule-remote-gui.cpp
 #, c-format
 msgid "The core is preparing the file list (%s)"
-msgstr ""
+msgstr "Kärnan förbereder fillistan (%s)"
 
 #. TRANSLATORS:
 #. The list of downloads and shared files arriving from aMule. The two %s are sizes,
 #. such as "1.20 MiB" and "6.61 MiB".
 #: src/amule-remote-gui.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Receiving the file list (%s of %s)"
-msgstr "Läser in tillfälliga filer (%u av %u)"
+msgstr "Tar emot fillistan (%s av %s)"
 
 #: src/amule-remote-gui.cpp
 msgid "Ready"
@@ -1297,19 +1300,19 @@ msgstr "Färdig"
 
 #: src/amule-remote-gui.cpp
 msgid "*** Solve the CAPTCHA and send its text as a message."
-msgstr ""
+msgstr "*** Lös CAPTCHA och skicka dess text som ett meddelande."
 
 #: src/amule-remote-gui.cpp
 msgid "*** CAPTCHA passed; your message was delivered."
-msgstr ""
+msgstr "*** CAPTCHA godkänd; ditt meddelande levererades."
 
 #: src/amule-remote-gui.cpp
 msgid "*** CAPTCHA failed; send another message to try again."
-msgstr ""
+msgstr "*** CAPTCHA misslyckades; skicka ett annat meddelande för att försöka igen."
 
 #: src/amule-remote-gui.cpp
 msgid "*** CAPTCHA failed; no attempts remain."
-msgstr ""
+msgstr "*** CAPTCHA misslyckades; inga försök återstår."
 
 #: src/amule-remote-gui.cpp src/TransferWnd.cpp
 msgid "All"
@@ -1317,25 +1320,24 @@ msgstr "Alla"
 
 #: src/amule-remote-gui.cpp
 msgid "The EC password changed on the daemon, but the saved client password could not be updated."
-msgstr ""
+msgstr "EC-lösenordet ändrades på bakgrundstjänsten, men det sparade klientlösenordet kunde inte uppdateras."
 
 #: src/amule-remote-gui.cpp src/muuli_wdr.cpp
 msgid "To allow a folder, add it to allowed-remote-dirs.dat in the daemon's configuration folder, one absolute path per line, then restart the daemon."
-msgstr ""
+msgstr "För att tillåta en mapp, lägg till den i allowed-remote-dirs.dat i bakgrundstjänstens konfigurationsmapp, en absolut sökväg per rad, och starta sedan om bakgrundstjänsten."
 
 #: src/amule-remote-gui.cpp
 #, c-format
 msgid "The daemon refused these folders because they are outside the folders it allows (configured on the daemon):%s"
-msgstr ""
+msgstr "Bakgrundstjänsten nekade dessa mappar eftersom de ligger utanför de mappar som tillåts i dess inställningar:%s"
 
 #: src/amule-remote-gui.cpp src/ExternalConn.cpp
-#, fuzzy
 msgid "The EC password was not changed."
-msgstr "- TCP-port ändrad.\n"
+msgstr "EC-lösenordet ändrades inte."
 
 #: src/amule-remote-gui.cpp
 msgid "The daemon could not apply the preference changes."
-msgstr ""
+msgstr "Bakgrundstjänsten kunde inte tillämpa ändringarna av inställningarna."
 
 #: src/amule-remote-gui.cpp
 msgid "not readable"
@@ -1343,7 +1345,7 @@ msgstr "inte läsbar"
 
 #: src/amule-remote-gui.cpp
 msgid "outside the folders the daemon allows (configured on the daemon)"
-msgstr ""
+msgstr "utanför de mappar som bakgrundstjänsten tillåter (konfigurerad på bakgrundstjänsten)"
 
 #: src/amule-remote-gui.cpp
 msgid "not found"
@@ -1360,7 +1362,7 @@ msgstr "Felaktig länk eller redan i listan."
 
 #: src/amule-remote-gui.cpp
 msgid "The daemon refused the request."
-msgstr "Demonprocessen avvisade begäran."
+msgstr "Bakgrundstjänsten avvisade begäran."
 
 #: src/amule-remote-gui.cpp
 #, c-format
@@ -1373,14 +1375,13 @@ msgid "Can't create directory '%s' for category '%s', keeping directory '%s'."
 msgstr "Kan inte skapa mappen '%s' för kategori '%s', behåller mappen '%s'."
 
 #: src/amule-remote-gui.cpp
-#, fuzzy
 msgid "the daemon refused the request"
-msgstr "Demonprocessen avvisade begäran."
+msgstr "bakgrundstjänsten avslog begäran"
 
 #: src/amule-remote-gui.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "The daemon refused the category: %s"
-msgstr "Demonprocessen avvisade begäran."
+msgstr "Bakgrundstjänsten nekade kategorin: %s"
 
 #: src/amule-remote-gui.cpp src/ExternalConn.cpp src/ServerList.cpp
 msgid "Invalid URL"
@@ -1388,7 +1389,7 @@ msgstr "Ogiltig URL"
 
 #: src/amule-remote-gui.cpp
 msgid "The core did not confirm deleting the file. Refresh and try again."
-msgstr ""
+msgstr "Kärnan bekräftade inte borttagningen av filen. Uppdatera och försök igen."
 
 #: src/amule-remote-gui.cpp
 #, c-format
@@ -1406,11 +1407,11 @@ msgstr "Okänd"
 
 #: src/amule-remote-gui.cpp
 msgid "The connected daemon does not support All searches."
-msgstr ""
+msgstr "Den anslutna bakgrundstjänsten stöder inte sökningar på alla nätverk."
 
 #: src/BaseClient.cpp
 msgid "Searching buddy for lowid connection"
-msgstr "Letar efter en kompis för lowid-anslutning"
+msgstr "Letar efter en hjälpnod för lowid-anslutning"
 
 #: src/BaseClient.cpp
 #, c-format
@@ -1426,15 +1427,15 @@ msgstr "Begärd: %s\n"
 #, c-format
 msgid "Filestats for this session: Accepted %d of %d request, %s transferred\n"
 msgid_plural "Filestats for this session: Accepted %d of %d requests, %s transferred\n"
-msgstr[0] "Filstatistik för den här gången: Accepterat %d av %d begäran, %s överfört\n"
-msgstr[1] "Filstatistik för den här gången: Accepterat %d av %d begäran, %s överfört\n"
+msgstr[0] "Filstatistik för den här sessionen: %d av %d förfrågan accepterades, %s överfördes\n"
+msgstr[1] "Filstatistik för den här sessionen: %d av %d förfrågningar accepterades, %s överfördes\n"
 
 #: src/BaseClient.cpp
 #, c-format
 msgid "Filestats for all sessions: Accepted %d of %d request, %s transferred\n"
 msgid_plural "Filestats for all sessions: Accepted %d of %d requests, %s transferred\n"
-msgstr[0] "Filstatistik sedan början: Accepterat %d av %d begäran, %s överfört\n"
-msgstr[1] "Filstatistik sedan början: Accepterat %d av %d begäran, %s överfört\n"
+msgstr[0] "Filstatistik för alla sessioner: %d av %d förfrågan accepterades, %s överfördes\n"
+msgstr[1] "Filstatistik för alla sessioner: %d av %d förfrågningar accepterades, %s överfördes\n"
 
 #: src/BaseClient.cpp
 msgid "Requested unknown file"
@@ -1512,9 +1513,9 @@ msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "Kunde inte skapa inkommande-mapp för kategorin. Ange giltig sökväg!"
 
 #: src/ChatSelector.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Chat-Session Started: %s - %s %s"
-msgstr "Chat startad: %s (%s:%u) - %s %s"
+msgstr "Chattsession startad: %s - %s %s"
 
 #: src/ChatSelector.cpp
 msgid "*** Connected to Client ***"
@@ -1522,7 +1523,7 @@ msgstr "*** Ansluten till klient ***"
 
 #: src/ChatSelector.cpp
 msgid "*** Chat unavailable: peer identity or route is not available ***"
-msgstr ""
+msgstr "*** Chatten är inte tillgänglig: klientidentitet eller rutt är inte tillgänglig ***"
 
 #: src/ChatSelector.cpp
 msgid "*** Connecting to Client ***"
@@ -1570,7 +1571,7 @@ msgstr "Ta bort från vänner"
 
 #: src/ClientContextActions.cpp src/FriendListCtrl.cpp
 msgid "Establish Friend Slot"
-msgstr "Skapa vän-spår"
+msgstr "Upprätta vänplats"
 
 #: src/ClientContextActions.cpp src/FriendListCtrl.cpp
 msgid "View Files"
@@ -1582,12 +1583,11 @@ msgstr "Skicka meddelande"
 
 #: src/ClientContextActions.cpp
 msgid "Chat is unavailable until the peer supplies a valid identity."
-msgstr ""
+msgstr "Chatten är inte tillgänglig förrän klienten tillhandahåller en giltig identitet."
 
 #: src/ClientContextActions.cpp
-#, fuzzy
 msgid "Chat unavailable"
-msgstr "Inte tillgänglig"
+msgstr "Chatten är inte tillgänglig"
 
 #: src/ClientContextActions.cpp
 msgid "Send message to user"
@@ -1602,8 +1602,8 @@ msgid ""
 "You are not allowed to set more than one friend slot.\n"
 " Only one slot was assigned."
 msgstr ""
-"Du får inte ange mer än ett vän-spår.\n"
-" Endast ett spår tilldelades."
+"Du får inte ange mer än en vänplats.\n"
+" Endast en plats tilldelades."
 
 #: src/ClientContextActions.cpp src/FriendListCtrl.cpp
 msgid "Multiple selection"
@@ -1766,9 +1766,8 @@ msgid "Status"
 msgstr "Status"
 
 #: src/ClientNameCellDrawing.cpp
-#, fuzzy
 msgid "On your friend list"
-msgstr "Lägga till %u klient i din vänlista?"
+msgstr "På din vänlista"
 
 #: src/ClientNameCellDrawing.cpp src/ClientRef.cpp
 msgid "Verified - OK"
@@ -1776,7 +1775,7 @@ msgstr "Verifierad - OK"
 
 #: src/ClientNameCellDrawing.cpp src/ClientRef.cpp
 msgid "Bad Guy"
-msgstr "Bad Guy"
+msgstr "Opålitlig klient"
 
 #: src/ClientNameCellDrawing.cpp src/muuli_wdr.cpp
 msgid "Secure ident"
@@ -1789,20 +1788,19 @@ msgstr "Fördunkling"
 #. TRANSLATORS: the upload credit a peer has earned by sending us data.
 #: src/ClientNameCellDrawing.cpp
 msgid "Credits"
-msgstr ""
+msgstr "Krediter"
 
 #: src/ClientNameCellDrawing.cpp
 msgid "Moves up faster in our upload queue"
-msgstr ""
+msgstr "Går upp snabbare i vår uppladdningskö"
 
 #: src/ClientNameCellDrawing.cpp
-#, fuzzy
 msgid "Country"
-msgstr "IP2Country"
+msgstr "Land"
 
 #: src/ClientNameCellDrawing.cpp
 msgid "Does not support the eMule extended protocol"
-msgstr ""
+msgstr "Stöder inte det utökade eMule-protokollet"
 
 #: src/ClientRef.cpp
 msgid "Not complete"
@@ -1853,24 +1851,52 @@ msgstr "Uppladdad"
 #: src/ClientsListCtrl.cpp src/PartFile.cpp src/SearchListCtrl.cpp
 #: src/SharedFilePeersListCtrl.cpp src/SourceListCtrl.cpp
 msgid "Downloaded"
-msgstr "Nedladdad"
+msgstr "Hämtad"
 
 #: src/ClientsListCtrl.cpp src/PrefsUnifiedDlg.cpp
 #: src/SharedFilePeersListCtrl.cpp src/SourceListCtrl.cpp src/Statistics.cpp
 msgid "Connection"
 msgstr "Anslutning"
 
+#: src/ClientsListCtrl.cpp
+msgid "Queue Position"
+msgstr "Köposition"
+
+#: src/ClientsListCtrl.cpp
+msgid "Score"
+msgstr "Poäng"
+
+#: src/ClientsListCtrl.cpp
+msgid "Wait Time"
+msgstr "Väntetid"
+
+#: src/ClientsListCtrl.cpp
+msgid "Last Re-ask"
+msgstr "Senaste förfrågan"
+
+#: src/ClientsListCtrl.cpp
+msgid "Turn Failures"
+msgstr "Misslyckade försök"
+
 #: src/ClientsWnd.cpp
 msgid "Downloading from"
 msgstr "Hämtar från"
 
-#: src/ClientsWnd.cpp
-msgid "Uploading to"
-msgstr "Laddar upp till"
-
 #: src/ClientsWnd.cpp src/OtherFunctions.cpp src/TransferWnd.cpp
 msgid "Active"
 msgstr "Aktiv"
+
+#: src/ClientsWnd.cpp
+msgid "Upload queue"
+msgstr "Uppladdningskö"
+
+#: src/ClientsWnd.cpp
+msgid "Queue"
+msgstr "Kö"
+
+#: src/ClientsWnd.cpp
+msgid "Uploading to"
+msgstr "Laddar upp till"
 
 #: src/ClientsWnd.cpp
 msgid "Known"
@@ -1899,12 +1925,12 @@ msgstr "Användare %s (%u) begärde lista på utdelade mappar -> Nekad"
 #: src/ClientTCPSocket.cpp
 #, c-format
 msgid "User %s (%u) requested your sharedfiles-list for directory '%s' -> accepted"
-msgstr "Användare %s (%u) begärde din sharedfiles-lista för mapp '%s'  -> Accepterad"
+msgstr "Användare %s (%u) begärde listan över delade filer för mappen '%s' -> accepterad"
 
 #: src/ClientTCPSocket.cpp
 #, c-format
 msgid "User %s (%u) requested your sharedfiles-list for directory '%s' -> denied"
-msgstr "Användare %s (%u) begärde din sharedfiles-lista för mapp '%s'  -> Nekad"
+msgstr "Användare %s (%u) begärde listan över delade filer för mappen '%s' -> nekad"
 
 #: src/ClientTCPSocket.cpp
 #, c-format
@@ -2030,7 +2056,7 @@ msgstr "Mycket hög"
 
 #: src/DataToText.cpp src/SharedFilesCtrl.cpp
 msgid "Release"
-msgstr "Version"
+msgstr "Release"
 
 #: src/DataToText.cpp
 msgid "Asking"
@@ -2091,9 +2117,9 @@ msgid "Remote Queue Full"
 msgstr "Fjärrkö full"
 
 #: src/DataToText.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Waiting to ask (%s)"
-msgstr "Väntande uppladdningar: %s"
+msgstr "Väntar på att fråga (%s)"
 
 #: src/DataToText.cpp
 msgid "Old MLDonkey"
@@ -2141,135 +2167,119 @@ msgid "Search Result"
 msgstr "Sökresultat"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "a direct IPv6 connection"
-msgstr "Aktiva anslutningar"
+msgstr "en direkt IPv6-anslutning"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "a direct connection"
-msgstr "Aktiva anslutningar"
+msgstr "en direkt anslutning"
 
 #: src/DataToText.cpp
 msgid "a direct callback"
-msgstr ""
+msgstr "ett direkt återanrop"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "our server"
-msgstr "Ta bort server"
+msgstr "vår server"
 
 #: src/DataToText.cpp
 msgid "a Kad buddy rendezvous"
-msgstr ""
+msgstr "ett möte via en Kad-hjälpnod"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "the Kad buddy"
-msgstr "Ingen kompis"
+msgstr "Kad-hjälpnoden"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "the source's own server"
-msgstr "eD2k-serverlista (server.met)"
+msgstr "källans egen server"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "a server hole punch"
-msgstr "Server Overhead (paket): %s"
+msgstr "en hålslagning via en server"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "a NAT callback"
-msgstr "Lyckad uppdatering av %s"
+msgstr "ett NAT-återanrop"
 
 #: src/DataToText.cpp
 msgid "a direct NAT-T request"
-msgstr ""
+msgstr "en direkt NAT-T-förfrågan"
 
 #: src/DataToText.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Connecting via %s, on a fallback route"
-msgstr "Ansluter via server"
+msgstr "Ansluter via %s, på en reservrutt"
 
 #: src/DataToText.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Connecting via %s, on an unproven route"
-msgstr "Ansluter via server"
+msgstr "Ansluter via %s, på en oprövad rutt"
 
 #: src/DataToText.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Connecting via %s"
-msgstr "Ansluter via Kad"
+msgstr "Ansluter via %s"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Direct"
-msgstr "Kataloger"
+msgstr "Direkt"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Incoming"
-msgstr "Inkommande mapp"
+msgstr "Inkommande"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Server callback"
-msgstr "Servernamn"
+msgstr "Serveråteranrop"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Kad buddy callback"
-msgstr "Lyckad uppdatering av %s"
+msgstr "Återanrop från Kad-hjälpnod"
 
 #: src/DataToText.cpp
 msgid "Direct UDP callback"
-msgstr ""
+msgstr "Direkt UDP-återanrop"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Callback by the source's server"
-msgstr "eD2k-serverlista (server.met)"
+msgstr "Återanrop av källans server"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Server hole punch"
-msgstr "Server Overhead (paket): %s"
+msgstr "Hålslagning via server"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "NAT callback"
-msgstr "Servernamn"
+msgstr "NAT-återanrop"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
-msgstr ""
+msgstr "Besvarat serveråteranrop"
 
 #: src/DataToText.cpp
 msgid "Answered Kad buddy callback"
-msgstr ""
+msgstr "Besvarat återanrop från Kad-hjälpnod"
 
 #: src/DataToText.cpp
 msgid "Answered direct UDP callback"
-msgstr ""
+msgstr "Besvarat direkt UDP-återanrop"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "Answered NAT callback"
-msgstr "Lyckad uppdatering av %s"
+msgstr "Besvarat NAT-återanrop"
 
 #: src/DataToText.cpp
 msgid "Kad buddy rendezvous"
-msgstr ""
+msgstr "Möte via Kad-hjälpnod"
 
 #: src/DataToText.cpp
 msgid "Answered Kad buddy rendezvous"
-msgstr ""
+msgstr "Besvarat möte via Kad-hjälpnod"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "proxy"
-msgstr "Proxy"
+msgstr "proxy"
 
 #: src/DataToText.cpp src/DownloadListCtrl.cpp src/OtherFunctions.cpp
 #: src/TransferWnd.cpp
@@ -2290,7 +2300,7 @@ msgstr "FEL: Hittade inte Partmet"
 
 #: src/DataToText.cpp
 msgid "ERROR: IO error!"
-msgstr "FEL: IO-fel"
+msgstr "FEL: I/O-fel!"
 
 #: src/DataToText.cpp
 msgid "ERROR: Failed!"
@@ -2306,60 +2316,59 @@ msgstr "Laddar redan ner"
 
 #: src/DataToText.cpp
 msgid "Unknown or bad tempfile format."
-msgstr "Okänd eller trasig temp-fil-format"
+msgstr "Okänt eller felaktigt format på temporärfilen."
 
 #: src/DataToText.cpp
 msgid "Off: IPv4 only"
-msgstr ""
+msgstr "Av: Endast IPv4"
 
 #: src/DataToText.cpp
 msgid "Off: a proxy is in use"
-msgstr ""
+msgstr "Av: en proxy används"
 
 #: src/DataToText.cpp
 msgid "Off: the listener does not accept IPv6"
-msgstr ""
+msgstr "Av: lyssnaren accepterar inte IPv6"
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "No global IPv6 address"
-msgstr "IP-adress:"
+msgstr "Ingen global IPv6-adress"
 
 #: src/DataToText.cpp
 msgid "Not advertised: set to Never"
-msgstr ""
+msgstr "Ej annonserad: inställd på Aldrig"
 
 #: src/DataToText.cpp
 msgid "Not advertised: peers see us from another prefix"
-msgstr ""
+msgstr "Ej annonserad: klienter ser oss med ett annat prefix"
 
 #: src/DataToText.cpp
 msgid "Not advertised: the server could not reach this address"
-msgstr ""
+msgstr "Ej annonserad: servern kunde inte nå denna adress"
 
 #: src/DataToText.cpp
 msgid "Advertised: verified by the server"
-msgstr ""
+msgstr "Annonserad: verifierad av servern"
 
 #: src/DataToText.cpp
 msgid "Advertised: verified by an incoming connection"
-msgstr ""
+msgstr "Annonserad: verifierad av en inkommande anslutning"
 
 #: src/DataToText.cpp
 msgid "Waiting for the server's probe"
-msgstr ""
+msgstr "Väntar på serverns kontroll"
 
 #: src/DataToText.cpp
 msgid "Not advertised: not verified yet"
-msgstr ""
+msgstr "Ej annonserad: inte verifierad ännu"
 
 #: src/DataToText.cpp
 msgid "Advertised (Always), but the server could not reach it"
-msgstr ""
+msgstr "Annonserad (alltid), men servern kunde inte nå den"
 
 #: src/DataToText.cpp
 msgid "Advertised: set to Always"
-msgstr ""
+msgstr "Annonserad: inställd på Alltid"
 
 #: src/DirectoryTreeCtrl.cpp
 msgid "This directory is part of a recursive share. To remove it, un-share or modify the recursive share root above it."
@@ -2444,9 +2453,8 @@ msgid "C&lear completed"
 msgstr "Ta bort färdiga"
 
 #: src/DownloadListCtrl.cpp src/SharedFilesCtrl.cpp
-#, fuzzy
 msgid "Delete file from &disk"
-msgstr "Tar bort fil: %s"
+msgstr "Ta bort filen från &disken"
 
 #: src/DownloadListCtrl.cpp
 msgid "Swap every A4AF to this file now"
@@ -2495,7 +2503,7 @@ msgstr "Kopiera återkoppling till urklipp"
 #: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/SharedFilesCtrl.cpp
 #, c-format
 msgid "Get %s for this file"
-msgstr "Hämta %s för den här filen:"
+msgstr "Hämta %s för den här filen"
 
 #: src/DownloadListCtrl.cpp
 msgid "unassign"
@@ -2632,53 +2640,54 @@ msgstr "Felaktig eD2k-länk! FEL: %s"
 
 #: src/ECClientPassword.h
 msgid "[EC]/Password and [EC]/PasswordMD5 cannot both be nonempty; remove one"
-msgstr ""
+msgstr "[EC]/Password och [EC]/PasswordMD5 får inte båda ha värden; ta bort den ena"
 
 #: src/ECClientPassword.h
 msgid "To replace both, run amulecmd -w --password-stdin."
-msgstr ""
+msgstr "För att ersätta båda, kör amulecmd -w --password-stdin."
 
 #: src/ECClientPassword.h
 #, c-format
 msgid "Cannot save %s; using its migrated password for this run only."
-msgstr ""
+msgstr "Kan inte spara %s; använder det migrerade lösenordet endast för denna körning."
 
 #: src/ECSpecialMuleTags.cpp
 #, c-format
 msgid "Ignoring %s for \"Bind local address to IP\": it takes an IPv4 address or a host name, not an IPv6 address."
-msgstr ""
+msgstr "Ignorerar %s för \"Bind lokal adress till IP\": det tar en IPv4-adress eller ett värdnamn, inte en IPv6-adress."
 
 #: src/ECSpecialMuleTags.cpp
 msgid "Refused a remote request to change the online-signature folder: it can only be set in the daemon's own configuration."
-msgstr ""
+msgstr "Avvisade en fjärrbegäran om att ändra online-signaturmappen: den kan bara ställas in i bakgrundstjänstens egen konfiguration."
 
 #: src/ECSpecialMuleTags.cpp
 msgid "Refused a remote request to change the follow-symlinks-in-shares setting: it can only be set in the daemon's own configuration."
-msgstr ""
+msgstr "Avvisade en fjärrbegäran om att ändra inställningen för att följa symboliska länkar i delade mappar: den kan bara ställas in i bakgrundstjänstens egen konfiguration."
 
 #: src/EditServerListDlg.cpp
-#, fuzzy
 msgid "Edit server list sources"
-msgstr "Redigera serverlista"
+msgstr "Redigera serverlistans källor"
 
 #: src/EditServerListDlg.cpp
 msgid ""
 "Enter one server.met URL per line.\n"
 "Saving replaces the source list and removes comment lines."
 msgstr ""
+"Ange en server.met-URL per rad.\n"
+"När du sparar ersätts källistan och kommentarsrader tas bort."
 
 #: src/EditServerListDlg.cpp src/ExternalConn.cpp
 #, c-format
 msgid "Could not save server list sources to %s. Check the URLs and file permissions."
-msgstr ""
+msgstr "Kunde inte spara serverlistans källor till %s. Kontrollera webbadresserna och filbehörigheterna."
 
 #: src/EditServerListDlg.cpp
 msgid "addresses.dat in the daemon configuration directory"
-msgstr ""
+msgstr "addresses.dat i bakgrundstjänstens konfigurationskatalog"
 
 #: src/ExternalConn.cpp
 msgid "Client sent packet after authentication failed."
-msgstr "Klienten skickade paket efter att autentisering misslyckades. "
+msgstr "Klienten skickade ett paket efter att autentiseringen misslyckats."
 
 #: src/ExternalConn.cpp
 msgid "External connection closed."
@@ -2689,19 +2698,17 @@ msgid "External connections disabled due to empty password!"
 msgstr "Externa anslutningar inaktiverade pga. tomt lösenord!"
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "External connections disabled due to invalid ECPasswordVerifier!"
-msgstr "Externa anslutningar inaktiverade pga. tomt lösenord!"
+msgstr "Externa anslutningar inaktiverade på grund av ogiltig ECPasswordVerifier!"
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "External connections disabled: could not prepare the EC token verifier."
-msgstr "Externa anslutningar inaktiverade i konfigfilen"
+msgstr "Externa anslutningar inaktiverade: kunde inte förbereda EC-tokenverifieraren."
 
 #: src/ExternalConn.cpp
 #, c-format
 msgid "Remote clients cannot change folders: no folder is listed in %s"
-msgstr ""
+msgstr "Fjärrklienter kan inte ändra mappar: ingen mapp är listad i %s"
 
 #: src/ExternalConn.cpp
 msgid "External connections disabled in config file"
@@ -2735,7 +2742,7 @@ msgstr "Okänd version"
 
 #: src/ExternalConn.cpp
 msgid "An EC client of version 3.3.0 or later is required."
-msgstr ""
+msgstr "En EC-klient med version 3.3.0 eller senare krävs."
 
 #: src/ExternalConn.cpp
 msgid "Incorrect EC version ID, there might be binary incompatibility. Use core and remote from same snapshot."
@@ -2743,27 +2750,27 @@ msgstr "Fel EC-versions-ID, kanske är det inkompatibla binärfiler. Använd cor
 
 #: src/ExternalConn.cpp
 msgid "You cannot connect to a release version from an arbitrary development snapshot! *sigh* possible crash prevented"
-msgstr "Du kan inte ansluta en release-version från en godtycklig utvecklings-snapshot! *suck* Trolig krasch förhindrad "
+msgstr "Du kan inte ansluta från en godtycklig utvecklingsversion till en släppt version! *suck* En möjlig krasch förhindrades"
 
 #: src/ExternalConn.cpp
 msgid "Invalid SRP handshake or EC verifier."
-msgstr ""
+msgstr "Ogiltig SRP-handskakning eller EC-verifierare."
 
 #: src/ExternalConn.cpp
 msgid "Invalid protocol version."
-msgstr "Fel protokoll-version"
+msgstr "Ogiltig protokollversion."
 
 #: src/ExternalConn.cpp
 msgid "Missing protocol version tag."
-msgstr "Saknar tag för protokoll-version"
+msgstr "Tagg för protokollversion saknas."
 
 #: src/ExternalConn.cpp
 msgid "Authentication failed: wrong password."
-msgstr "Autentisering misslyckades: fel lösenord"
+msgstr "Autentisering misslyckades: fel lösenord."
 
 #: src/ExternalConn.cpp
 msgid "Authentication failed: missing password."
-msgstr "Autentisering misslyckades: saknar lösenord"
+msgstr "Autentisering misslyckades: lösenord saknas."
 
 #: src/ExternalConn.cpp
 msgid "Invalid request, please authenticate first."
@@ -2784,9 +2791,8 @@ msgid "Unauthorized access attempt from %s. Connection closed."
 msgstr "Obehörigt åtkomstförsök från %s. Anslutning stängd."
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "Invalid partfile command target."
-msgstr "Ogiltigt filnamn."
+msgstr "Ogiltigt mål för partfile-kommandot."
 
 #: src/ExternalConn.cpp
 #, c-format
@@ -2799,22 +2805,22 @@ msgid "FileHash not found: %s"
 msgstr "FileHash hittades inte: %s"
 
 #: src/ExternalConn.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Cannot cancel a hashing or finished download: %s"
-msgstr "Hämtat färdigt: %s"
+msgstr "Det går inte att avbryta en hashning eller en avslutad hämtning: %s"
 
 #: src/ExternalConn.cpp
 msgid "The selected download has changed or is completing. Refresh and try again."
-msgstr ""
+msgstr "Den valda hämtningen har ändrats eller håller på att slutföras. Uppdatera och försök igen."
 
 #: src/ExternalConn.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "No such category: %u"
-msgstr "Ingen sådan kategori."
+msgstr "Ingen sådan kategori: %u"
 
 #: src/ExternalConn.cpp
 msgid "OOPS! OpCode processing error!"
-msgstr "HOPPSAN!  OpCode-bearbetningsfel!"
+msgstr "HOPPSAN! OpCode-bearbetningsfel!"
 
 #: src/ExternalConn.cpp
 msgid "Server not added"
@@ -2854,9 +2860,8 @@ msgid "EC_TAG_FRIEND_SHARED requires EC_TAG_FRIEND or EC_TAG_CLIENT."
 msgstr "EC_TAG_FRIEND_SHARED kräver EC_TAG_FRIEND eller EC_TAG_CLIENT."
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "No open search holds this result."
-msgstr "Ingen annan källa har den här delen"
+msgstr "Ingen öppen sökning innehåller det här resultatet."
 
 #: src/ExternalConn.cpp
 msgid "WebSearch from remote interface makes no sense."
@@ -2864,7 +2869,7 @@ msgstr "Websök från fjärrgränssnitt är meningslöst."
 
 #: src/ExternalConn.cpp
 msgid "Invalid media search filter."
-msgstr ""
+msgstr "Ogiltigt mediesökningsfilter."
 
 #: src/ExternalConn.cpp
 msgid "A browse is not a search that can be started."
@@ -2906,25 +2911,23 @@ msgstr "Versionskontroll begränsad; försök igen om en stund."
 
 #: src/ExternalConn.cpp
 msgid "Version check is not available on this daemon."
-msgstr "Versionskontroll är inte tillgänglig på den här demonprocessen."
+msgstr "Versionskontroll är inte tillgänglig på den här bakgrundstjänsten."
 
 #: src/ExternalConn.cpp
 msgid "Use GET_UPDATE for incremental detail."
-msgstr ""
+msgstr "Använd GET_UPDATE för inkrementell information."
 
 #: src/ExternalConn.cpp
 msgid "GET_UPDATE requires incremental detail."
-msgstr ""
+msgstr "GET_UPDATE kräver inkrementell information."
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "Folder is not shared."
-msgstr "Hittade %i känd delad fil"
+msgstr "Mappen delas inte."
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "Invalid complete-file deletion target."
-msgstr "Ogiltigt filnamn."
+msgstr "Ogiltigt mål för borttagning av fullständig fil."
 
 #: src/ExternalConn.cpp
 msgid "File not found."
@@ -2944,25 +2947,23 @@ msgstr "Klienten kunde inte växlas till den filen."
 
 #: src/ExternalConn.cpp
 msgid "Rating must be between 0 and 5."
-msgstr ""
+msgstr "Betyg måste vara mellan 0 och 5."
 
 #: src/ExternalConn.cpp
 msgid "Duplicate remote-control preference groups are not allowed."
-msgstr ""
+msgstr "Dubbletter av inställningsgrupper för fjärrkontroll är inte tillåtna."
 
 #: src/ExternalConn.cpp
 msgid "Only password-authenticated sessions may change the EC password."
-msgstr ""
+msgstr "Endast lösenordsautentiserade sessioner kan ändra EC-lösenordet."
 
 #: src/ExternalConn.cpp src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Could not update EC password verifier."
-msgstr "Kunde inte spara amuleapi-lösenordet: %s"
+msgstr "Det gick inte att uppdatera EC-lösenordsverifieraren."
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "Could not apply preferences."
-msgstr "Kad inaktiverad i inställningarna."
+msgstr "Det gick inte att tillämpa inställningarna."
 
 #: src/ExternalConn.cpp
 #, c-format
@@ -2970,18 +2971,17 @@ msgid "Could not save the amuleapi password: %s"
 msgstr "Kunde inte spara amuleapi-lösenordet: %s"
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "Could not update EC password verifier. The other preferences were saved."
-msgstr "Lösenord sparad och extern anslutning aktiverad."
+msgstr "Det gick inte att uppdatera EC-lösenordsverifieraren. Övriga inställningar sparades."
 
 #: src/ExternalConn.cpp
 #, c-format
 msgid "EC password changed by %s"
-msgstr ""
+msgstr "EC-lösenord ändrat av %s"
 
 #: src/ExternalConn.cpp
 msgid "One or more folders were outside the allowed remote directories and were left unchanged."
-msgstr ""
+msgstr "En eller flera mappar låg utanför de tillåtna fjärrkatalogerna och lämnades oförändrade."
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
 msgid "Only 99 categories are supported."
@@ -2989,7 +2989,7 @@ msgstr "Endast 99 kategorier stöds."
 
 #: src/ExternalConn.cpp
 msgid "The category folder is outside the allowed remote directories."
-msgstr ""
+msgstr "Kategorimappen ligger utanför de tillåtna fjärrkatalogerna."
 
 #: src/ExternalConn.cpp
 msgid "No such category."
@@ -3017,7 +3017,7 @@ msgstr "Extrahering av mediemetadata är inaktiverad i inställningarna"
 
 #: src/ExternalConn.cpp src/PrefsUnifiedDlg.cpp src/SharedFileList.cpp
 msgid "Media metadata extraction is unavailable: the helper is missing or its OS restrictions failed. See the core log for details."
-msgstr ""
+msgstr "Extrahering av mediemetadata är inte tillgänglig. Hjälpprogrammet saknas eller dess OS-begränsningar kunde inte tillämpas. Se kärnans logg för mer information."
 
 #: src/ExternalConn.cpp
 msgid "File is not eligible for media metadata extraction (not an audio/video file, or an incomplete download)"
@@ -3029,7 +3029,7 @@ msgstr "Tomt chattmeddelande"
 
 #: src/ExternalConn.cpp
 msgid "CAPTCHA challenge is no longer pending"
-msgstr ""
+msgstr "CAPTCHA-utmaningen väntar inte längre"
 
 #: src/ExternalConn.cpp
 msgid "Unknown chat target"
@@ -3037,7 +3037,7 @@ msgstr "Okänt chattmål"
 
 #: src/ExternalConn.cpp
 msgid "Chat unavailable: peer identity or route is not available"
-msgstr ""
+msgstr "Chatten är inte tillgänglig: klientidentitet eller rutt är inte tillgänglig"
 
 #: src/ExternalConn.cpp
 msgid "Kad is disabled in preferences."
@@ -3229,6 +3229,10 @@ msgid ""
 "\n"
 "Exiting...\n"
 msgstr ""
+"Kan inte ansluta med ett tomt lösenord.\n"
+"Ange ett med --set-ec-pass-stdin.\n"
+"\n"
+"Avslutar...\n"
 
 #: src/ExternalConnector.cpp
 msgid "Show this help text."
@@ -3244,7 +3248,7 @@ msgstr "aMules port for extern anslutning. (standard: 4712)"
 
 #: src/ExternalConnector.cpp
 msgid "Read the External Connection password from the first line of stdin (hidden on a terminal)."
-msgstr ""
+msgstr "Läs lösenordet för extern anslutning från den första raden i stdin (dold på en terminal)."
 
 #: src/ExternalConnector.cpp
 msgid "Read configuration from file."
@@ -3283,9 +3287,9 @@ msgid "Do not write a log file; print to the console only."
 msgstr "Skriv ingen loggfil; skriv endast till konsolen."
 
 #: src/ExternalConnector.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Cannot read the password: %s\n"
-msgstr "Kunde inte spara amuleapi-lösenordet: %s"
+msgstr "Det gick inte att läsa lösenordet: %s\n"
 
 #: src/FileDetailDialog.cpp
 msgid "File Details"
@@ -3316,27 +3320,27 @@ msgstr "Byt namn på fil"
 
 #: src/ExternalCommand.cpp
 msgid "The command has no executable."
-msgstr ""
+msgstr "Kommandot har ingen körbar fil."
 
 #: src/ExternalCommand.cpp
 msgid "The command template or an argument contains a NUL character."
-msgstr ""
+msgstr "Kommandomallen eller ett argument innehåller ett NUL-tecken."
 
 #: src/ExternalCommand.cpp
 msgid "An event value cannot select the executable."
-msgstr ""
+msgstr "Ett händelsevärde kan inte välja den körbara filen."
 
 #: src/ExternalCommand.cpp
 msgid "An event value would be used as interpreter code, a script name, or an unsupported launcher argument."
-msgstr ""
+msgstr "Ett händelsevärde skulle användas som tolkkod, ett skriptnamn eller ett startargument som inte stöds."
 
 #: src/ExternalCommand.cpp
 msgid "A command-shell argument contains a double quote, percent sign, exclamation mark, or line break."
-msgstr ""
+msgstr "Ett kommandoskalsargument innehåller ett dubbelt citattecken, procenttecken, utropstecken eller radbrytning."
 
 #: src/ExternalCommand.cpp
 msgid "cmd.exe requires a fixed builtin or an explicit .exe, .com, .bat, or .cmd target followed by separate data arguments."
-msgstr ""
+msgstr "cmd.exe kräver ett fast inbyggt kommando eller ett explicit .exe-, .com-, .bat- eller .cmd-mål följt av separata dataargument."
 
 #: src/FileLaunch.cpp
 msgid "File preview"
@@ -3345,12 +3349,12 @@ msgstr "Förhandsvisning av fil"
 #: src/FileLaunch.cpp
 #, c-format
 msgid "Media-player command '%s' was not run: %s"
-msgstr ""
+msgstr "Mediespelarkommandot '%s' kördes inte: %s"
 
 #: src/FileLaunch.cpp
 #, c-format
 msgid "The configured video player is unavailable inside aMule's Flatpak sandbox: %s. Programs installed on the host are not directly available here. Completed files can still open with the desktop's default application; previewing an unfinished download needs a player the sandbox can run, such as a self-contained player saved in your home folder."
-msgstr ""
+msgstr "Den konfigurerade videospelaren är inte tillgänglig i aMules Flatpak-sandlåda: %s. Program installerade på värden är inte direkt tillgängliga här. Färdiga filer kan fortfarande öppnas med skrivbordets standardprogram; för att förhandsgranska en oavslutad hämtning krävs en spelare som sandlådan kan köra, till exempel en fristående spelare som är sparad i din hemmapp."
 
 #: src/FileLaunch.cpp
 #, c-format
@@ -3375,7 +3379,7 @@ msgstr "Kan inte öppna ”%s”: filen finns inte på den här datorn."
 #: src/FileLaunch.cpp
 #, c-format
 msgid "'%s' appears to contain an executable program rather than media. aMule did not open it. Check the file with your antivirus."
-msgstr ""
+msgstr "'%s' verkar innehålla ett exekverbart program snarare än media. aMule öppnade det inte. Kontrollera filen med ditt antivirusprogram."
 
 #: src/FileLaunch.cpp
 msgid "Previewing an unfinished download needs a video player: the partly-downloaded file has no type the system can open on its own. One can be set in Preferences -> General."
@@ -3384,12 +3388,11 @@ msgstr "Förhandsvisning av en ofullständig hämtning kräver en videospelare: 
 #: src/FileLaunch.cpp
 #, c-format
 msgid "The file '%s' is a program. Opening it may execute code on this computer. Do you want to open it?"
-msgstr ""
+msgstr "Filen '%s' är ett program. Om du öppnar den kan kod köras på den här datorn. Vill du öppna den?"
 
 #: src/FileLaunch.cpp
-#, fuzzy
 msgid "Open executable file?"
-msgstr "&Öppna filen"
+msgstr "Öppna exekverbar fil?"
 
 #: src/FileLaunch.cpp
 #, c-format
@@ -3398,65 +3401,61 @@ msgstr "FEL: Kunde inte öppna ”%s” med standardprogrammet."
 
 #: src/FilterSelectionSummary.h
 msgid "The message filter is off; its selected rules are saved."
-msgstr ""
+msgstr "Meddelandefiltret är avstängt; dess valda regler sparas."
 
 #: src/FilterSelectionSummary.h
-#, fuzzy
 msgid "All incoming messages outside current chats will be discarded."
-msgstr "Filtrera inkommande meddelanden (utom nuvarande chatt):"
+msgstr "Alla inkommande meddelanden utanför nuvarande chattar kommer att kasseras."
 
 #: src/FilterSelectionSummary.h
-#, fuzzy
 msgid "Messages from people not on your friend list will be discarded."
-msgstr "Filtrera meddelanden från folk som inte finns i din kompislista"
+msgstr "Meddelanden från personer som inte finns på din vänlista kommer att slängas."
 
 #: src/FilterSelectionSummary.h
-#, fuzzy
 msgid "Messages from unknown clients will be discarded."
-msgstr "Filtrera meddelanden från okända klienter"
+msgstr "Meddelanden från okända klienter kommer att kasseras."
 
 #: src/FilterSelectionSummary.h
 #, c-format
 msgid "Messages containing any of these terms will be discarded (ignoring case): %s."
-msgstr ""
+msgstr "Meddelanden som innehåller någon av dessa termer kasseras (utan hänsyn till skiftläge): %s."
 
 #: src/FilterSelectionSummary.h
 msgid "No messages will be discarded by the message filter: the word list is empty."
-msgstr ""
+msgstr "Inga meddelanden kommer att kasseras av meddelandefiltret: ordlistan är tom."
 
 #: src/FilterSelectionSummary.h
 msgid "No messages will be discarded by the message filter: select at least one option."
-msgstr ""
+msgstr "Inga meddelanden kommer att kasseras av meddelandefiltret: välj minst ett alternativ."
 
 #: src/FilterSelectionSummary.h
 msgid "Current chats are exempt from these rules."
-msgstr ""
+msgstr "Aktuella chattar är undantagna från dessa regler."
 
 #: src/FilterSelectionSummary.h
 msgid "Advanced spam filtering for non-friends is also enabled."
-msgstr ""
+msgstr "Avancerad spamfiltrering för icke-vänner är också aktiverad."
 
 #: src/FilterSelectionSummary.h
 msgid "First messages from non-friends require a CAPTCHA."
-msgstr ""
+msgstr "Första meddelanden från icke-vänner kräver en CAPTCHA."
 
 #: src/FilterSelectionSummary.h
-#, fuzzy
 msgid "Received message text will also be written to the log."
-msgstr "Visa mottagna meddelanden i loggen"
+msgstr "Mottagen meddelandetext kommer också att skrivas till loggen."
 
 #: src/FilterSelectionSummary.h
 msgid "File comment filtering is off."
-msgstr ""
+msgstr "Filkommentarfiltrering är avstängd."
 
 #: src/FilterSelectionSummary.h
 msgid "No file comments will be hidden: the word list is empty."
-msgstr ""
+msgstr "Inga filkommentarer kommer att döljas: ordlistan är tom."
 
 #: src/FilterSelectionSummary.h
 #, c-format
 msgid "File comments containing any of these literal terms will be hidden (ignoring case): %s."
-msgstr ""
+msgstr "Filkommentarer som innehåller någon av dessa exakta termer kommer att döljas (utan hänsyn till skiftläge): %s."
 
 #: src/FirstRunWizard.cpp
 msgid "Mobile / 4G-5G (20 / 5 Mbit)"
@@ -3556,19 +3555,19 @@ msgstr "Utökad UDP-port (Kad / global sökning) "
 
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
 msgid "Open ports on the router (UPnP, PCP)"
-msgstr ""
+msgstr "Öppna portar på routern (UPnP, PCP)"
 
 #: src/FirstRunWizard.cpp
-#, fuzzy
 msgid ""
 "Lets aMule ask your router to forward the ports above and to\n"
 "open them in its IPv6 firewall, so other peers can\n"
 "reach you (a \"HighID\"). Turn off if your router supports\n"
 "neither UPnP nor PCP, or you set up the router yourself."
 msgstr ""
-"Låter aMule be din router vidarebefordra portarna ovan så att andra\n"
-"noder kan nå dig (ett ”HighID”). Stäng av om routern\n"
-"inte stöder UPnP eller om du vidarebefordrar portar manuellt."
+"Låter aMule be routern vidarebefordra portarna ovan och\n"
+"öppna dem i routerns IPv6-brandvägg så att andra klienter kan\n"
+"nå dig (”HighID”). Stäng av om routern varken stöder\n"
+"UPnP eller PCP, eller om du har konfigurerat routern själv."
 
 #: src/FirstRunWizard.cpp
 msgid "Bootstrap files"
@@ -3647,7 +3646,7 @@ msgstr "Bläddra"
 
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
 msgid "Folder for temporary download files"
-msgstr "Mapp för temporära nerladdningsfiler"
+msgstr "Mapp för temporära hämtningsfiler"
 
 #: src/FirstRunWizard.cpp
 #, c-format
@@ -3717,8 +3716,8 @@ msgid ""
 "You are not allowed to set more than one friendslot.\n"
 " Only one slot was assigned."
 msgstr ""
-"Du kan endast ha ett vän-spår.\n"
-" Endast ett spår tilldelades. "
+"Du kan inte ha fler än en vänplats.\n"
+" Endast en plats tilldelades."
 
 #: src/GenericClientListCtrl.cpp
 msgid "Swap to this file"
@@ -3735,7 +3734,7 @@ msgstr "På kö: %u (%i)"
 
 #: src/GenericClientListCtrl.cpp
 msgid "Waiting for upload slot"
-msgstr "Väntar på ett uppladdningsspår"
+msgstr "Väntar på en uppladdningsplats"
 
 #: src/GenericClientListCtrl.cpp
 #, c-format
@@ -3764,9 +3763,9 @@ msgid "Failed to open MaxMindDB database '%s': %s"
 msgstr "Kunde inte öppna MaxMindDB-databasen ”%s”: %s"
 
 #: src/geoip/MaxMindDBDatabase.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Failed to replace MaxMindDB database '%s': %s"
-msgstr "Kunde inte öppna MaxMindDB-databasen ”%s”: %s"
+msgstr "Det gick inte att ersätta MaxMindDB-databasen '%s': %s"
 
 #: src/HTTPDownload.cpp
 msgid "Downloading..."
@@ -3779,12 +3778,12 @@ msgstr "HTTP-hämtning avbryten"
 #: src/HTTPDownload.cpp
 #, c-format
 msgid "Refusing to download %s: only http and https URLs are supported."
-msgstr ""
+msgstr "Hämtar inte %s: endast http- och https-URL:er stöds."
 
 #: src/HTTPDownload.cpp
 #, c-format
 msgid "HTTP download of %s stopped: it is larger than %u MiB."
-msgstr ""
+msgstr "HTTP-hämtning av %s stoppad: den är större än %u MiB."
 
 #: src/HTTPDownload.cpp
 msgid "The URL to download can't be empty"
@@ -3905,9 +3904,9 @@ msgstr[0] "%u felaktigt linje kastades."
 msgstr[1] "%u felaktiga linjer kastades."
 
 #: src/IPFilter.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Failed to replace %s file, aborting update: %s"
-msgstr "Kunde inte byta namn på %s filen, avbryter uppdateringen."
+msgstr "Det gick inte att ersätta filen %s, avbryter uppdateringen: %s"
 
 #: src/IPFilter.cpp
 msgid "IP filter is ready"
@@ -3915,32 +3914,32 @@ msgstr "IP-filter är redo"
 
 #: src/KadContactHistogram.h
 msgid "Contacts grouped by the first twelve bits of their KadID. Blue: all contacts; green: verified addresses. The marker shows your own KadID; clustering near it is expected."
-msgstr ""
+msgstr "Kontakter grupperade efter de första tolv bitarna i deras KadID. Blå: alla kontakter; grön: verifierade adresser. Markören visar ditt eget KadID. Det är väntat att kontakter samlas nära det."
 
 #: src/KadContactHistogram.h
 msgid "Loading contact distribution..."
-msgstr ""
+msgstr "Läser in kontaktfördelningen..."
 
 #: src/KadContactHistogram.h
 msgid "This core does not send the contact distribution. Update the core to see the chart."
-msgstr ""
+msgstr "Denna kärna skickar inte kontaktfördelningen. Uppdatera kärnan för att se diagrammet."
 
 #: src/KadContactHistogram.h
 msgid "The core sent contact distribution data that could not be read."
-msgstr ""
+msgstr "Kärnan skickade data om kontaktfördelningen som inte kunde läsas."
 
 #: src/KadContactHistogram.h
 #, c-format
 msgid "Routing-table contacts: %u; verified: %u; distinct /24s: %u"
-msgstr ""
+msgstr "Kontakter i routningstabellen: %u; verifierade: %u; distinkta /24-nät: %u"
 
 #: src/KadDlg.cpp
 msgid "Requesting Kad lookup diagnostics..."
-msgstr ""
+msgstr "Begär diagnostik för Kad-sökning..."
 
 #: src/KadDlg.cpp
 msgid "The connected core does not support Kad lookup diagnostics."
-msgstr ""
+msgstr "Den anslutna kärnan stöder inte Kad-sökningsdiagnostik."
 
 #: src/KadDlg.cpp src/muuli_wdr.cpp src/StatisticsDlg.cpp
 msgid "Current"
@@ -3989,19 +3988,19 @@ msgstr "Fortsätt?"
 
 #: src/KadLookupView.h
 msgid "Kad lookup diagnostics"
-msgstr ""
+msgstr "Diagnostik för Kad-sökningar"
 
 #: src/KadLookupView.h
 msgid "The core does not support Kad lookup diagnostics."
-msgstr ""
+msgstr "Kärnan stöder inte diagnostik för Kad-sökningar."
 
 #: src/KadLookupView.h
 msgid "Invalid Kad lookup diagnostics reply."
-msgstr ""
+msgstr "Ogiltigt svar för Kad-sökningsdiagnostik."
 
 #: src/KadLookupView.h
 msgid "Connection lost. Reconnect and request lookup diagnostics again."
-msgstr ""
+msgstr "Anslutningen förlorades. Återanslut och begär sökdiagnostik igen."
 
 #: src/kademlia/kademlia/SearchManager.cpp
 msgid "Kademlia: search keyword too short"
@@ -4024,7 +4023,7 @@ msgstr[1] "Läs %u Kad-kontakter"
 
 #: src/kademlia/routing/RoutingZone.cpp
 msgid "No contacts found, please bootstrap, or download a nodes.dat file."
-msgstr "Inga kontakter hittades, vänligen bootstrappa, eller ladda ner en nodes.dat fil."
+msgstr "Inga kontakter hittades, vänligen bootstrappa, eller hämta en nodes.dat-fil."
 
 #: src/kademlia/routing/RoutingZone.cpp
 #, c-format
@@ -4041,129 +4040,117 @@ msgstr[0] "Skrev %d Kad kontakt"
 msgstr[1] "Skrev %d Kad kontakter"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "Node"
-msgstr "Noder (0)"
+msgstr "Nod"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "Complete node"
-msgstr "Färdig"
+msgstr "Komplett nod"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "File"
-msgstr "Filer"
+msgstr "Fil"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 msgid "Keyword"
-msgstr ""
+msgstr "Nyckelord"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 msgid "Notes"
-msgstr ""
+msgstr "Anteckningar"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 msgid "Publish file"
-msgstr ""
+msgstr "Publicera filen"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 msgid "Publish keyword"
-msgstr ""
+msgstr "Publicera nyckelord"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 msgid "Publish notes"
-msgstr ""
+msgstr "Publicera anteckningar"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "Find buddy"
-msgstr "Ingen kompis"
+msgstr "Hitta hjälpnod"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "Find source"
-msgstr "Filkällor:"
+msgstr "Hitta källa"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "Special node"
-msgstr "Ny nod"
+msgstr "Speciell nod"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "UDP firewall check"
-msgstr "via brandvägg"
+msgstr "UDP-brandväggskontroll"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 msgid "Publish buddy pointer"
-msgstr ""
+msgstr "Publicera hjälpnodpekare"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "Find buddy pointer"
-msgstr "Ingen kompis"
+msgstr "Hitta hjälpnodpekare"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 #, c-format
 msgid "type %u"
-msgstr ""
+msgstr "typ %u"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 #, c-format
 msgid "Lookup %s (%s, %s): %u peers, %u overdue routing requests, %u omitted peers, %u evicted referrals"
-msgstr ""
+msgstr "Sökning %s (%s, %s): %u klienter, %u försenade routningsbegäranden, %u utelämnade klienter, %u borttagna hänvisningar"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 msgid "active lookup"
-msgstr ""
+msgstr "aktiv sökning"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "finished lookup"
-msgstr "klar"
+msgstr "avslutad sökning"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Keyword: %s"
-msgstr "Filtrerade: %s"
+msgstr "Nyckelord: %s"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 #, c-format
 msgid "%s [%s], distance %s, Kad version %u (%s): %u routing requests, %u replies, last RTT %u ms, %u item requests, %u result packets, %u result records"
-msgstr ""
+msgstr "%s [%s], avstånd %s, Kad-version %u (%s): %u routningsbegäranden, %u svar, senaste RTT %u ms, %u objektbegäranden, %u resultatpaket, %u resultatposter"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 msgid "awaiting reply"
-msgstr ""
+msgstr "väntar på svar"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "reply received"
-msgstr "Inte mottagen"
+msgstr "svar mottaget"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 #, c-format
 msgid "+%u ms: %s referred %s (distance %s, %s)"
-msgstr ""
+msgstr "+%u ms: %s hänvisade till %s (avstånd %s, %s)"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 msgid "closer to target"
-msgstr ""
+msgstr "närmare målet"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "no closer to target"
-msgstr "Okänt chattmål"
+msgstr "inte närmare målet"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 msgid "Overdue means a routing request unanswered for at least 3 seconds; late replies may still arrive. Result records are received records, not unique files. Only bounded recent history is retained."
-msgstr ""
+msgstr "Försenad innebär att en routningsbegäran har varit obesvarad i minst 3 sekunder. Sena svar kan fortfarande komma. Resultatposter är mottagna poster, inte unika filer. Endast en begränsad historik sparas."
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "No Kad lookup history available."
-msgstr "Inga alternativ tillgängliga"
+msgstr "Ingen historik för Kad-sökningar finns tillgänglig."
 
 #: src/KnownFile.cpp
 msgid "Kad user"
@@ -4172,7 +4159,7 @@ msgstr "Kad-användare"
 #: src/KnownFile.cpp
 #, c-format
 msgid "Verify Local Data: %s is still downloading, so it was not checked."
-msgstr ""
+msgstr "Verifiera lokala data: %s hämtas fortfarande, så den kontrollerades inte."
 
 #: src/KnownFile.cpp
 #, c-format
@@ -4257,7 +4244,7 @@ msgstr "Baskiska"
 
 #: src/LanguageList.cpp
 msgid "Bengali"
-msgstr ""
+msgstr "Bengaliska"
 
 #: src/LanguageList.cpp
 msgid "Bulgarian"
@@ -4396,9 +4383,8 @@ msgid "Ukrainian"
 msgstr "Ukraina"
 
 #: src/LanguageList.cpp
-#, fuzzy
 msgid "Vietnamese"
-msgstr "Filnamn"
+msgstr "Vietnamesiska"
 
 #: src/libs/common/Format.cpp
 #, c-format
@@ -4412,7 +4398,7 @@ msgstr "Det går inte att få felbeskrivning för fel %d"
 
 #: src/libs/ec/cpp/ECSpecialTags.cpp src/PartFile.cpp
 msgid "Hashing"
-msgstr "Hashing"
+msgstr "Beräknar hashvärde"
 
 #: src/libs/ec/cpp/ECSpecialTags.cpp src/PartFile.cpp
 msgid "Allocating"
@@ -4459,9 +4445,8 @@ msgid "Invalid password, not a MD5 hash!"
 msgstr "Ogiltigt lösenord, inte en MD5-hash!"
 
 #: src/libs/ec/cpp/RemoteConnect.cpp
-#, fuzzy
 msgid "Could not generate SRP credentials."
-msgstr "Kunde inte ta bort kategorin: %s"
+msgstr "Det gick inte att skapa SRP-inloggningsuppgifter."
 
 #: src/libs/ec/cpp/RemoteConnect.cpp
 #, c-format
@@ -4481,17 +4466,16 @@ msgid "EC connection failed. Empty reply."
 msgstr "EC-anslutningen misslyckades. Tomt svar."
 
 #: src/libs/ec/cpp/RemoteConnect.cpp
-#, fuzzy
 msgid "Invalid SRP handshake or unsupported profile. Connection closed."
-msgstr "Extern Anslutning: Fel svar, handskakning misslyckades. Anslutning stängd."
+msgstr "Ogiltig SRP-handskakning eller profil som inte stöds. Anslutningen stängdes."
 
 #: src/libs/ec/cpp/RemoteConnect.cpp
 msgid "An EC daemon of version 3.3.0 or later is required."
-msgstr ""
+msgstr "En EC-bakgrundstjänst av version 3.3.0 eller senare krävs."
 
 #: src/libs/ec/cpp/RemoteConnect.cpp
 msgid "External Connection: the daemon failed to prove it knows the password. Connection closed."
-msgstr "Extern anslutning: demonprocessen kunde inte bevisa att den känner till lösenordet. Anslutningen stängdes."
+msgstr "Extern anslutning: bakgrundstjänsten kunde inte bevisa att den känner till lösenordet. Anslutningen stängdes."
 
 #: src/libs/ec/cpp/RemoteConnect.cpp
 msgid "Succeeded! Connection established to aMule "
@@ -4510,9 +4494,9 @@ msgid "External Connection: Handshake failed."
 msgstr "Extern anslutning: Handskakning misslyckades."
 
 #: src/LibSocketAsio.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "WARNING: network interface '%s' is gone - traffic is no longer bound to it and may leave via the default route."
-msgstr "VARNING: kunde inte binda till nätverksgränssnittet ”%s” – trafiken kan lämna via standardrutten."
+msgstr "VARNING: nätverksgränssnittet '%s' finns inte längre – trafiken är inte längre bunden till det och kan gå via standardrutten."
 
 #: src/LibSocketAsio.cpp
 #, c-format
@@ -4522,7 +4506,7 @@ msgstr "Fel vid skapande av UDP-socket %s %d: %s"
 #: src/LibSocketAsio.cpp
 #, c-format
 msgid "net.core.rmem_max limits the UDP receive buffer to %d bytes, so bursts of uTP and QUIC data can be lost. To avoid that, run as root, on the host if aMule runs in a container: %s"
-msgstr ""
+msgstr "net.core.rmem_max begränsar UDP-mottagningsbufferten till %d byte, så skurar av uTP- och QUIC-data kan gå förlorade. För att undvika det, kör som root, på värden om aMule körs i en behållare: %s"
 
 #: src/LibSocketAsio.cpp
 #, c-format
@@ -4539,12 +4523,12 @@ msgstr "FEL: Det gick inte att lyssna på TCP-port."
 
 #: src/MediaProbe.cpp
 msgid "Media metadata: bundled amule-media-probe helper is unavailable."
-msgstr ""
+msgstr "Mediemetadata: det medföljande hjälpprogrammet amule-media-probe är inte tillgängligt."
 
 #: src/MediaProbe.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Media metadata: no result for %s: %s"
-msgstr "Mediemetadata: ffprobe misslyckades (kod %d) för %s"
+msgstr "Mediemetadata: inget resultat för %s: %s"
 
 #: src/MediaProbe.cpp
 #, c-format
@@ -4552,14 +4536,14 @@ msgid "Media metadata: %s is gone, nothing to extract"
 msgstr "Mediemetadata: %s är borta, inget att extrahera"
 
 #: src/MediaProbe.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Extracting media metadata: %s"
-msgstr "Extraherar mediemetadata med ffprobe: %s"
+msgstr "Extraherar mediemetadata: %s"
 
 #: src/MediaProbe.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Media metadata extraction disabled until restart: %s"
-msgstr "Extrahering av mediemetadata är inaktiverad i inställningarna"
+msgstr "Extrahering av mediemetadata inaktiverad tills omstart: %s"
 
 #: src/MediaProbeThread.cpp
 #, c-format
@@ -4595,20 +4579,19 @@ msgstr "Stäng"
 
 #: src/MuleDataViewCtrl.cpp
 msgid "Fit column to contents"
-msgstr ""
+msgstr "Anpassa kolumnen till innehållet"
 
 #: src/MuleDataViewCtrl.cpp
 msgid "Fit visible columns to contents"
-msgstr ""
+msgstr "Anpassa synliga kolumner till innehållet"
 
 #: src/MuleDataViewCtrl.cpp
-#, fuzzy
 msgid "Show all columns (keep widths)"
-msgstr "Visa alla kommentarer"
+msgstr "Visa alla kolumner (behåll bredder)"
 
 #: src/MuleDataViewCtrl.cpp
 msgid "Restore default columns and widths"
-msgstr ""
+msgstr "Återställ standardkolumner och -bredder"
 
 #: src/MuleTextCtrl.cpp
 msgid "Cut"
@@ -4714,7 +4697,7 @@ msgstr "Uppladdningsbegränsning"
 
 #: src/MuleTrayIcon.cpp src/BandwidthLimitSlider.h
 msgid "Download limit"
-msgstr "Nerladdningsbegränsning"
+msgstr "Hämtningsbegränsning"
 
 #: src/MuleTrayIcon.cpp
 msgid "Disconnect"
@@ -4866,12 +4849,11 @@ msgstr "Användare som är anslutna till den aktuella servern och en uppskattnin
 
 #: src/muuli_wdr.cpp
 msgid "Up:"
-msgstr ""
+msgstr "Upp:"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Down:"
-msgstr "Hämta: "
+msgstr "Ner:"
 
 #: src/muuli_wdr.cpp
 msgid "Displays the connected status and active transfers. Red arrows signifies that you are currently not connected, yellow arrows signify that you have low ID (firewalled) and green arrows signify that you have high ID (The optimal connection type)."
@@ -4890,9 +4872,8 @@ msgid "Type"
 msgstr "Typ"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Search network"
-msgstr "Sökfel"
+msgstr "Söknätverk"
 
 #: src/muuli_wdr.cpp
 msgid "Extended Parameters"
@@ -4983,21 +4964,20 @@ msgid "Hide Known Files"
 msgstr "Dölj kända filer"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Hide Canceled Files"
-msgstr "Dölj kända filer"
+msgstr "Dölj avbrutna filer"
 
 #: src/muuli_wdr.cpp
 msgid "Hides files you previously canceled, unless queued again."
-msgstr ""
+msgstr "Döljer filer som du tidigare avbrutit, om de inte placeras i kö igen."
 
 #: src/muuli_wdr.cpp
 msgid "Hide files reported as fake"
-msgstr ""
+msgstr "Dölj filer som rapporterats som falska"
 
 #: src/muuli_wdr.cpp
 msgid "Uses existing community ratings and Kad votes; this is not malware detection."
-msgstr ""
+msgstr "Använder befintliga betyg från andra användare och Kad-röster; detta är inte identifiering av skadlig kod."
 
 #: src/muuli_wdr.cpp
 msgid "Reset Filters"
@@ -5025,7 +5005,7 @@ msgstr "Hämta"
 
 #: src/muuli_wdr.cpp src/SearchListCtrl.cpp
 msgid "Download in category"
-msgstr "Nedladdning i kategori"
+msgstr "Hämta i kategori"
 
 #: src/muuli_wdr.cpp
 msgid "Clear Search Results"
@@ -5041,7 +5021,7 @@ msgstr "Resultat"
 
 #: src/muuli_wdr.cpp
 msgid "Clears completed downloads"
-msgstr "Rensar färdiga nedladdningar"
+msgstr "Rensar färdiga hämtningar"
 
 #: src/muuli_wdr.cpp
 msgid "Filter:"
@@ -5105,7 +5085,7 @@ msgstr "Datahastighet"
 
 #: src/muuli_wdr.cpp
 msgid "Download Active Time"
-msgstr "Aktiv nedladdningstid"
+msgstr "Aktiv hämtningstid"
 
 #: src/muuli_wdr.cpp
 msgid "Completed Size"
@@ -5289,7 +5269,7 @@ msgstr "Ytterligare information"
 
 #: src/muuli_wdr.cpp
 msgid "Userhash"
-msgstr "Userhash"
+msgstr "Användarhash"
 
 #: src/muuli_wdr.cpp src/utils/aLinkCreator/src/alcframe.cpp
 msgid "Add"
@@ -5297,7 +5277,7 @@ msgstr "Lägg till"
 
 #: src/muuli_wdr.cpp
 msgid "Download-Speed"
-msgstr "Nedladdningshastighet"
+msgstr "Hämtningshastighet"
 
 #: src/muuli_wdr.cpp
 msgid "Upload-Speed"
@@ -5361,7 +5341,7 @@ msgstr "Genomsnittlig uppladdningshastighet"
 
 #: src/muuli_wdr.cpp
 msgid "Average download rate"
-msgstr "Genomsnittlig nedladdningshastighet"
+msgstr "Genomsnittlig hämtningshastighet"
 
 #: src/muuli_wdr.cpp
 msgid "Uploaded (session)"
@@ -5412,9 +5392,8 @@ msgid "This specifies the language used on controls."
 msgstr "Detta anger det språk som används på kontroller."
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Startup"
-msgstr "Starta"
+msgstr "Uppstart"
 
 #: src/muuli_wdr.cpp
 msgid "Periodically check for a new version"
@@ -5430,16 +5409,15 @@ msgstr "Registrerar en autostartpost per användare i operativsystemet så att a
 
 #: src/muuli_wdr.cpp
 msgid "Start minimized"
-msgstr "Starta minimerad."
+msgstr "Starta minimerat"
 
 #: src/muuli_wdr.cpp
 msgid "Enabling this makes aMule minimize itself upon start."
 msgstr "Vid aktivering av detta startar aMule minimerad vid start."
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Links"
-msgstr "Länk"
+msgstr "Länkar"
 
 #: src/muuli_wdr.cpp packaging/windows/installer_strings.c
 msgid "Makes aMule the default handler for ed2k:// links so clicking one in your browser or file manager opens it here."
@@ -5455,7 +5433,7 @@ msgstr "Att öppna en samling lägger varje eD2k-länk den innehåller i kö. I 
 
 #: src/muuli_wdr.cpp
 msgid "Behavior"
-msgstr ""
+msgstr "Beteende"
 
 #: src/muuli_wdr.cpp
 msgid "Prompt on exit"
@@ -5495,26 +5473,23 @@ msgstr "När detta är aktiverat visar aMule aviseringar när hämtningen är kl
 
 #: src/muuli_wdr.cpp
 msgid "Prevent automatic sleep: "
-msgstr ""
+msgstr "Förhindra automatiskt viloläge: "
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Off"
-msgstr "av"
+msgstr "Av"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "While downloading"
-msgstr "Laddar redan ner"
+msgstr "Under hämtning"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "While aMule is running"
-msgstr "aMule körs"
+msgstr "Medan aMule är igång"
 
 #: src/muuli_wdr.cpp
 msgid "While downloading: stay awake while a download is queued and not paused, stopped or in error, or until session uploads match session downloads. While running: stay awake even when idle, disconnected or minimized to the tray. The screen can still turn off."
-msgstr ""
+msgstr "Vid hämtning: håll systemet vaket medan en hämtning står i kö och varken är pausad, stoppad eller har ett fel, eller tills sessionens uppladdningar motsvarar dess hämtningar. Vid körning: håll systemet vaket även när aMule är inaktivt, frånkopplat eller minimerat till systemfältet. Skärmen kan fortfarande stängas av."
 
 #: src/muuli_wdr.cpp
 msgid "Remember search history"
@@ -5558,7 +5533,7 @@ msgstr "Videouppspelare"
 
 #: src/muuli_wdr.cpp
 msgid "Line capacities"
-msgstr ""
+msgstr "Linjekapacitet"
 
 #: src/muuli_wdr.cpp
 msgid "Upload"
@@ -5569,36 +5544,33 @@ msgid "Bandwidth limits"
 msgstr "Bandbreddsbegränsningar"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Enable download limit"
-msgstr "Nerladdningsbegränsning"
+msgstr "Aktivera hämtningsgräns"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Enable upload limit"
-msgstr "Uppladdningsbegränsning"
+msgstr "Aktivera uppladdningsgräns"
 
 #: src/muuli_wdr.cpp
 msgid "Slot Allocation"
-msgstr "Spårallokering"
+msgstr "Platstilldelning"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Bandwidth calculator..."
-msgstr "Bandbreddsbegränsningar"
+msgstr "Bandbreddskalkylator..."
 
 #: src/muuli_wdr.cpp
 msgid "Add upload slots while upload is below the limit"
-msgstr ""
+msgstr "Lägg till uppladdningsplatser medan uppladdningen är under gränsen"
 
 #: src/muuli_wdr.cpp
 #, no-c-format
 msgid "While upload stays below 95% of the limit for 5 seconds, aMule opens one more slot every 2 seconds, up to 50% more slots."
-msgstr ""
+msgstr "Medan uppladdningen ligger under 95% av gränsen i 5 sekunder öppnar aMule ytterligare en plats varannan sekund, upp till 50% fler platser."
 
 #: src/muuli_wdr.cpp
 msgid "Extra upload slots need an upload limit set just below your real line speed. With no limit they do nothing. With a limit above your line speed, they add slots to a saturated line."
-msgstr ""
+msgstr "Extra uppladdningsplatser kräver en uppladdningsgräns strax under din faktiska linjehastighet. Utan gräns har de ingen effekt. Med en gräns över linjehastigheten lägger de till platser på en redan fullbelagd anslutning."
 
 #: src/muuli_wdr.cpp
 msgid "Ports"
@@ -5622,7 +5594,7 @@ msgstr "Denna UDP-port används under utökade ed2k-förfrågningar och Kadnätv
 
 #: src/muuli_wdr.cpp
 msgid "Asks the router to forward the IPv4 ports with UPnP, and to open the TCP and UDP ports in its IPv6 firewall with UPnP or PCP. Other peers can then connect to you."
-msgstr ""
+msgstr "Ber routern att vidarebefordra IPv4-portarna med UPnP och att öppna TCP- och UDP-portarna i sin IPv6-brandvägg med UPnP eller PCP. Andra klienter kan sedan ansluta till dig."
 
 #: src/muuli_wdr.cpp
 msgid "UPnP TCP Port (Optional):"
@@ -5633,18 +5605,16 @@ msgid "Bind local address to IP (empty for any):"
 msgstr "Bind lokal adress till IP (tom för alla):"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Advanced users only: If you have multiple network interfaces, enter the IPv4 address of the interface to which aMule should be bound. IPv6 stays off while an address is set; to keep IPv6, use \"Bind to network interface\" instead."
-msgstr "Endast avancerade användare: Om du har flera nätverksgränssnitt, ange adressen för gränssnittet till vilket aMule ska bindas."
+msgstr "Endast för avancerade användare. Om du har flera nätverksgränssnitt anger du IPv4-adressen för det gränssnitt som aMule ska bindas till. IPv6 förblir avstängt när en adress anges. Använd i stället \"Bind till nätverksgränssnitt\" för att behålla IPv6."
 
 #: src/muuli_wdr.cpp
 msgid "Bind to network interface (empty for any):"
 msgstr "Bind till nätverksgränssnitt (tomt för alla):"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Advanced users only: pin aMule's peer-to-peer traffic, and its HTTP updates where the platform allows, to one network interface, chosen from the list or typed in by name (e.g. tun0, eth0, en0) or index. Unlike binding to an IP, this stops traffic leaking out via the default route - useful with a VPN. On Linux before kernel 5.7 it needs the CAP_NET_RAW capability."
-msgstr "Endast för avancerade användare: fäst all aMule-trafik vid ett nätverksgränssnitt, valt i listan eller angivet med namn (till exempel tun0, eth0, en0) eller index. Till skillnad från bindning till en IP-adress förhindrar detta trafikläckage via standardrutten – användbart med VPN. Kräver inga förhöjda behörigheter."
+msgstr "Endast för avancerade användare. Bind aMules P2P-trafik och, där plattformen tillåter det, dess HTTP-uppdateringar till ett nätverksgränssnitt. Välj det i listan eller ange dess namn (t.ex. tun0, eth0, en0) eller index. Till skillnad från bindning till en IP-adress hindrar detta trafiken från att läcka ut via standardrutten, vilket är användbart med VPN. På Linux före kärnversion 5.7 krävs CAP_NET_RAW."
 
 #: src/muuli_wdr.cpp
 msgid "Max sources per downloading file:"
@@ -5672,48 +5642,47 @@ msgstr "IPv6"
 
 #: src/muuli_wdr.cpp
 msgid "Address families:"
-msgstr ""
+msgstr "Adressfamiljer:"
 
 #: src/muuli_wdr.cpp
 msgid "IPv4 only"
-msgstr ""
+msgstr "Endast IPv4"
 
 #: src/muuli_wdr.cpp
 msgid "IPv4 and IPv6"
-msgstr ""
+msgstr "IPv4 och IPv6"
 
 #: src/muuli_wdr.cpp
 msgid "Takes effect after restarting aMule."
-msgstr ""
+msgstr "Träder i kraft efter omstart av aMule."
 
 #: src/muuli_wdr.cpp
 msgid "Advertise my IPv6 address:"
-msgstr ""
+msgstr "Annonsera min IPv6-adress:"
 
 #: src/muuli_wdr.cpp
 msgid "When verified"
-msgstr ""
+msgstr "När verifierad"
 
 #: src/muuli_wdr.cpp
 msgid "Always"
-msgstr ""
+msgstr "Alltid"
 
 #: src/muuli_wdr.cpp src/StatTree.cpp
 msgid "Never"
 msgstr "Aldrig"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "NAT traversal"
-msgstr "NAT-traversering (uTP)"
+msgstr "NAT-traversering"
 
 #: src/muuli_wdr.cpp
 msgid "Preferred transport:"
-msgstr ""
+msgstr "Föredragen transport:"
 
 #: src/muuli_wdr.cpp
 msgid "The other transport is tried when the first one fails."
-msgstr ""
+msgstr "Den andra transporten prövas när den första misslyckas."
 
 #: src/muuli_wdr.cpp
 msgid "Remove dead server after"
@@ -5728,9 +5697,8 @@ msgid "retries"
 msgstr "försök"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Edit sources..."
-msgstr "Filkällor:"
+msgstr "Redigera källor..."
 
 #: src/muuli_wdr.cpp
 msgid "Update server list when connecting to a server"
@@ -5762,19 +5730,19 @@ msgstr "Ställ in hög prioritet på manuellt tillagda servrar"
 
 #: src/muuli_wdr.cpp
 msgid "Publish shared files faster on servers that allow it"
-msgstr ""
+msgstr "Publicera delade filer snabbare på servrar som tillåter det"
 
 #: src/muuli_wdr.cpp
 msgid "Follow the publication pace that the server advertises. Other servers get the standard pace."
-msgstr ""
+msgstr "Följ publiceringstakten som servern annonserar. Andra servrar får standardtakten."
 
 #: src/muuli_wdr.cpp
 msgid "Add files to download in pause mode"
-msgstr "Lägg till filer för nerladdning i pausläge"
+msgstr "Lägg till filer för hämtning i pausläge"
 
 #: src/muuli_wdr.cpp
 msgid "Add files to download with auto priority"
-msgstr "Lägg till filer för nerladdning med automatisk prioritet"
+msgstr "Lägg till filer för hämtning med automatisk prioritet"
 
 #: src/muuli_wdr.cpp
 msgid "Try to download first and last chunks first"
@@ -5814,7 +5782,7 @@ msgstr "Glesa delfiler använder bara diskutrymme för de delar som redan hämta
 
 #: src/muuli_wdr.cpp
 msgid "Stop downloads when free disk space reaches "
-msgstr "Stoppa nedladdningar när ledigt diskutrymme når "
+msgstr "Stoppa hämtningar när ledigt diskutrymme når "
 
 #: src/muuli_wdr.cpp
 msgid "Select this if you want aMule to check your disk space"
@@ -5825,13 +5793,12 @@ msgid "Enter here the min disk space desired."
 msgstr "Ange här min diskutrymme."
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Save up to 10 HighID sources of rare files (20 or fewer sources) on exit"
-msgstr "Spara 10 källor för sällsynta filer (<20 källor)"
+msgstr "Spara upp till 10 HighID-källor för sällsynta filer (20 eller färre källor) vid avslut"
 
 #: src/muuli_wdr.cpp
 msgid "The saved sources are used again only if aMule restarts within 2 hours. LowID sources are not saved: a LowID only identifies a peer on the server that assigned it."
-msgstr ""
+msgstr "De sparade källorna används igen endast om aMule startas om inom 2 timmar. LowID-källor sparas inte eftersom ett LowID bara identifierar en klient på servern som tilldelade det."
 
 #: src/muuli_wdr.cpp src/Statistics.cpp
 msgid "Uploads"
@@ -5843,19 +5810,19 @@ msgstr "Lägg till nya delade filer med automatisk prioritet"
 
 #: src/muuli_wdr.cpp
 msgid "Verify local data of requested shared files every"
-msgstr ""
+msgstr "Verifiera lokala data för begärda delade filer med ett intervall på"
 
 #: src/muuli_wdr.cpp
 msgid "Re-read requested complete files in the background and compare them with their stored MD4/AICH hashes, as Verify Local Data does. Corrupt parts stop being shared. Uploads continue during the check."
-msgstr ""
+msgstr "Läs om begärda fullständiga filer i bakgrunden och jämför dem med deras lagrade MD4/AICH-hashar, precis som funktionen Verifiera lokala data. Skadade delar slutar delas. Uppladdningar fortsätter under kontrollen."
 
 #: src/muuli_wdr.cpp
 msgid "days (0 = off)"
-msgstr ""
+msgstr "dagar (0 = av)"
 
 #: src/muuli_wdr.cpp
 msgid "Intelligent Corruption Handling (I.C.H.)"
-msgstr "Intelligent Corruption Handling (I.C.H.)"
+msgstr "Intelligent hantering av filskador (I.C.H.)"
 
 #: src/muuli_wdr.cpp
 msgid "Enable"
@@ -5867,11 +5834,11 @@ msgstr "Avancerad I.C.H. litar på varje hash (rekommenderas inte)"
 
 #: src/muuli_wdr.cpp
 msgid "File repair hashes over Kad"
-msgstr ""
+msgstr "Filreparationshashar över Kad"
 
 #: src/muuli_wdr.cpp
 msgid "Share and use file repair hashes (AICH) over Kad"
-msgstr ""
+msgstr "Dela och använd filreparationshashar (AICH) över Kad"
 
 #: src/muuli_wdr.cpp
 msgid ""
@@ -5883,10 +5850,17 @@ msgid ""
 "\n"
 "Technical detail: enabling this advertises Kad protocol version 0x0a and adds AICH hashes to keyword publish and search results."
 msgstr ""
+"Dela filreparationshashar med andra Kad-noder och hämta dem från Kad-sökningar. Hasharna kan hjälpa aMule att reparera skadade hämtningsdata utan att hämta om en hel del. aMule använder en hash för reparation först när tillräckligt många oberoende klienter rapporterar samma hash.\n"
+"\n"
+"Mycket gamla Kad-klienter (före eMule 0.49b) kan missa sökresultat som innehåller dessa hashar. Om resultat saknas kan du prova att stänga av alternativet.\n"
+"\n"
+"Om du stänger av alternativet tas reparationshasharna i ditt Kad-index bort nästa gång det sparas. När du aktiverar det igen börjar de samlas in på nytt.\n"
+"\n"
+"Teknisk information: När alternativet aktiveras annonseras Kad-protokollversion 0x0a och AICH-hashar läggs till när nyckelord publiceras och sökresultat returneras."
 
 #: src/muuli_wdr.cpp
 msgid "Ignore repair hashes from Kad nodes too old to support them"
-msgstr ""
+msgstr "Ignorera reparationshashar från Kad-noder som är för gamla för att stödja dem"
 
 #: src/muuli_wdr.cpp
 msgid ""
@@ -5896,6 +5870,11 @@ msgid ""
 "\n"
 "Technical detail: rejects AICH publish tags from nodes advertising Kad protocol versions below 0x09."
 msgstr ""
+"Gäller endast när delning och användning av filreparationshashar över Kad är aktiverat. Ignorera hashar som publicerats av noder som anger en Kad-version som är för gammal för att stödja dem.\n"
+"\n"
+"En nods angivna version kan vara inaktuell eller felaktig. Därför kan giltiga hashar kasseras, och godtagna hashar blir inte automatiskt tillförlitliga. Noder med okänd version godtas fortfarande.\n"
+"\n"
+"Teknisk information: avvisar AICH-publiceringstaggar från noder som anger Kad-protokollversioner under 0x09."
 
 #: src/muuli_wdr.cpp
 msgid "Media metadata extraction"
@@ -5907,7 +5886,7 @@ msgstr "Extrahera längd/bithastighet/kodek från delade ljud- och videofiler"
 
 #: src/muuli_wdr.cpp
 msgid "When enabled, aMule uses its bundled media parser to extract metadata from shared media files."
-msgstr ""
+msgstr "När det är aktiverat använder aMule sin medföljande medieparser för att extrahera metadata från delade mediefiler."
 
 #: src/muuli_wdr.cpp
 msgid ""
@@ -5947,11 +5926,11 @@ msgstr "Ta bort"
 
 #: src/muuli_wdr.cpp
 msgid "Double-click: share or unshare this folder. Right-click: share it with all subfolders, including new ones."
-msgstr ""
+msgstr "Dubbelklicka för att dela eller sluta dela mappen. Högerklicka för att dela den med alla undermappar, även nya."
 
 #: src/muuli_wdr.cpp
 msgid "Bold: shared. Bold italic: shared with all subfolders. Red folder: contains shared folders."
-msgstr ""
+msgstr "Fet: delad. Fet kursiv: delas med alla undermappar. Röd mapp: innehåller delade mappar."
 
 #: src/muuli_wdr.cpp
 msgid "Share hidden files"
@@ -5966,13 +5945,12 @@ msgid "Follow symbolic links in shared folders"
 msgstr "Följ symboliska länkar i delade mappar"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Exclude files and folders matching:"
-msgstr "Uteslut filer som matchar:"
+msgstr "Uteslut filer och mappar som matchar:"
 
 #: src/muuli_wdr.cpp
 msgid "Files and folders whose name matches are not shared. A matching folder inside a share that includes its subfolders is skipped with everything in it; a folder you share yourself is always shared. Matching is case-insensitive. As wildcards: patterns separated by '|', e.g. .DS_Store|Thumbs.db|*.tmp, where '*' matches any run of characters and '?' a single one. Tick the box below to write one regular expression instead."
-msgstr ""
+msgstr "Filer och mappar vars namn matchar mönstret delas inte. En matchande undermapp i en delning som omfattar undermappar hoppas över tillsammans med allt innehåll. En mapp som du delar uttryckligen delas alltid. Matchningen tar inte hänsyn till skiftläge. Som jokertecken används mönster avgränsade med '|', t.ex. .DS_Store|Thumbs.db|*.tmp, där '*' matchar valfri teckenföljd och '?' ett enda tecken. Markera rutan nedan om du i stället vill skriva ett reguljärt uttryck."
 
 #: src/muuli_wdr.cpp
 msgid "Patterns are regular expressions"
@@ -5980,20 +5958,19 @@ msgstr "Mönster är reguljära uttryck"
 
 #: src/muuli_wdr.cpp
 msgid "When set, the whole field is one regular expression: '|' is alternation, and '*' and '?' take their regular-expression meaning rather than the wildcard one. When unset, it is a list of '|'-separated wildcards."
-msgstr ""
+msgstr "När alternativet är aktiverat tolkas hela fältet som ett reguljärt uttryck. '|' anger alternativ och '*' och '?' har sin betydelse i reguljära uttryck. När det är avstängt är fältet en lista med jokerteckenmönster avgränsade med '|'."
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Show how many of the files and folders in your shared folders the current pattern would exclude, counted over the last scan."
-msgstr "Visa hur många delade filer det aktuella mönstret skulle utesluta."
+msgstr "Visa hur många av filerna och mapparna i dina delade mappar det aktuella mönstret skulle utesluta, räknat under den senaste skanningen."
 
 #: src/muuli_wdr.cpp
 msgid "Folders the daemon allows remote changes in"
-msgstr ""
+msgstr "Mappar som bakgrundstjänsten tillåter fjärrändringar i"
 
 #: src/muuli_wdr.cpp
 msgid "(Read-only. Configured on the daemon; if empty, the daemon refuses every remote folder change.)"
-msgstr ""
+msgstr "(Skrivskyddad. Konfigurerad på bakgrundstjänsten; om den är tom vägrar bakgrundstjänsten varje ändring av fjärrmapp.)"
 
 #: src/muuli_wdr.cpp
 msgid "When the connected core's files live on a different machine, map a path prefix it reports to where that filesystem is reachable from here (a network share, say) so \"Open\" and \"Show in folder\" work."
@@ -6129,11 +6106,11 @@ msgstr "Samtidiga uppslag av Kad-källor"
 
 #: src/muuli_wdr.cpp
 msgid "Firewalled Kad nodes served as buddy"
-msgstr ""
+msgstr "Kad-noder bakom brandvägg som får hjälp av den här noden"
 
 #: src/muuli_wdr.cpp
 msgid "How many firewalled Kad nodes this node relays callbacks for. Each one holds a connection, so at most a tenth of the connection limit is served."
-msgstr ""
+msgstr "Antal Kad-noder bakom en brandvägg som denna nod vidarebefordrar återanrop åt. Var och en håller en anslutning öppen, så högst en tiondel av anslutningsgränsen används."
 
 #: src/muuli_wdr.cpp
 msgid "Kad source re-search interval (minutes)"
@@ -6145,11 +6122,11 @@ msgstr "Intervall för att fråga källor igen (minuter)"
 
 #: src/muuli_wdr.cpp
 msgid "Download write buffer limit (MiB)"
-msgstr ""
+msgstr "Gräns för skrivbuffert vid hämtning (MiB)"
 
 #: src/muuli_wdr.cpp
 msgid "Total received download data waiting to be written. A larger limit can smooth short disk stalls at the cost of more memory. Already requested data can exceed this limit."
-msgstr ""
+msgstr "Totalt mottagna hämtningsdata som väntar på att skrivas. En större gräns kan jämna ut korta avbrott i diskåtkomsten men kräver mer minne. Redan begärda data kan överskrida gränsen."
 
 #: src/muuli_wdr.cpp
 msgid "File Buffer Size: 240000 bytes"
@@ -6173,23 +6150,23 @@ msgstr "Serveranslutningsuppdateringsintervall: Inaktivera"
 
 #: src/muuli_wdr.cpp
 msgid "Appearance: "
-msgstr ""
+msgstr "Utseende: "
 
 #: src/muuli_wdr.cpp
 msgid "Follow system"
-msgstr ""
+msgstr "Följ systemet"
 
 #: src/muuli_wdr.cpp
 msgid "Light mode"
-msgstr ""
+msgstr "Ljust läge"
 
 #: src/muuli_wdr.cpp
 msgid "Dark mode"
-msgstr ""
+msgstr "Mörkt läge"
 
 #: src/muuli_wdr.cpp
 msgid "Appearance changes take effect after restarting aMule."
-msgstr ""
+msgstr "Utseendeändringar träder i kraft efter omstart av aMule."
 
 #: src/muuli_wdr.cpp
 msgid "Skin to use: "
@@ -6200,13 +6177,12 @@ msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "Visa \"Snabb eD2k-Länkhanterare\" i varje fönster."
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Suggest copied eD2k or magnet links when aMule becomes active"
-msgstr "Klistra in eD2k- eller magnetlänkar här"
+msgstr "Föreslå kopierade eD2k- eller magnetlänkar när aMule aktiveras"
 
 #: src/muuli_wdr.cpp
 msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
-msgstr ""
+msgstr "Läser urklipp endast när länkrutan är synlig och tom. Klicka på Lägg till länkar för att hämta."
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"
@@ -6242,7 +6218,7 @@ msgstr "Direktsortering av kolumner (ordna om rader automatiskt när deras värd
 
 #: src/muuli_wdr.cpp
 msgid "Download Queue Files"
-msgstr "Nedladdningsköfiler"
+msgstr "Filer i hämtningskön"
 
 #: src/muuli_wdr.cpp
 msgid "Show progress percentage"
@@ -6262,7 +6238,7 @@ msgstr "Rund"
 
 #: src/muuli_wdr.cpp
 msgid "External Connection Parameters"
-msgstr "Externa Anslutningsparametrar "
+msgstr "Parametrar för externa anslutningar"
 
 #: src/muuli_wdr.cpp
 msgid "Accept external connections"
@@ -6290,15 +6266,15 @@ msgstr "Lösenord"
 
 #: src/muuli_wdr.cpp
 msgid "Folders remote clients may use"
-msgstr ""
+msgstr "Mappar som fjärrklienter kan använda"
 
 #: src/muuli_wdr.cpp
 msgid "(Remote clients may set the incoming, temp, shared and category folders only inside these. Empty means no remote folder change is allowed. Local changes here are never restricted.)"
-msgstr ""
+msgstr "(Fjärrklienter kan bara ange mappar för inkommande, temporära och delade filer samt kategorier inuti dessa. Tomt betyder att inga fjärrändringar av mappar tillåts. Lokala ändringar här begränsas aldrig.)"
 
 #: src/muuli_wdr.cpp
 msgid "Absolute path of a folder, e.g. /home/user/aMule. A remote client may then set any folder at or below it."
-msgstr ""
+msgstr "Absolut sökväg till en mapp, t.ex. /home/user/aMule. En fjärrklient kan sedan ställa in vilken mapp som helst på eller under den."
 
 #: src/muuli_wdr.cpp
 msgid "aMule API server parameters"
@@ -6341,13 +6317,12 @@ msgid "Guest password"
 msgstr "Gästlösenord"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Search settings"
-msgstr "Sökningar"
+msgstr "Sökinställningar"
 
 #: src/muuli_wdr.cpp
 msgid "Find a setting by name. Matching pages stay in the list below, and the matching options on them are shown in bold."
-msgstr ""
+msgstr "Sök efter en inställning med dess namn. Sidor med träffar ligger kvar i listan nedan, och de matchande alternativen på dem visas i fetstil."
 
 #: src/muuli_wdr.cpp
 msgid "Reset page to defaults"
@@ -6386,18 +6361,16 @@ msgid "Click this button to reset the log."
 msgstr "Klicka på den här knappen för att återställa loggen."
 
 #: src/muuli_wdr.cpp src/ServerWnd.cpp
-#, fuzzy
 msgid "Update server list"
-msgstr "Redigera serverlista"
+msgstr "Uppdatera serverlistan"
 
 #: src/muuli_wdr.cpp
 msgid "One-off URL:"
-msgstr ""
+msgstr "Engångs-URL:"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Download once"
-msgstr "Nedladdad"
+msgstr "Hämta en gång"
 
 #: src/muuli_wdr.cpp
 msgid "Add server manually: Name"
@@ -6449,11 +6422,11 @@ msgstr "Noder (0)"
 
 #: src/muuli_wdr.cpp
 msgid "Enter the url to a nodes.dat file here and press the button to the left to update the list of known nodes."
-msgstr "Ange URL till en nodes.dat fil här och tryck på knappen till vänster för att uppdatera listan över kända noder."
+msgstr "Ange webbadressen till filen nodes.dat här och klicka på knappen till vänster för att uppdatera listan över kända noder."
 
 #: src/muuli_wdr.cpp
 msgid "Lookup diagnostics"
-msgstr ""
+msgstr "Sökdiagnostik"
 
 #: src/muuli_wdr.cpp
 msgid "Nodes stats"
@@ -6477,11 +6450,11 @@ msgstr "Det rekommenderas att aktivera det här alternativet. Du kommer inte att
 
 #: src/muuli_wdr.cpp
 msgid "Protect Kad from nodes that keep changing their ID"
-msgstr ""
+msgstr "Skydda Kad mot noder som ständigt ändrar sitt ID"
 
 #: src/muuli_wdr.cpp
 msgid "Refuses a Kad node that changes its Kad ID more than once an hour, and bans its address from Kad for 4 hours if it keeps doing so. Fake nodes change IDs to take over parts of the network. Disable only if aMule finds too few Kad contacts."
-msgstr ""
+msgstr "Avvisar en Kad-nod som ändrar sitt Kad-ID mer än en gång i timmen, och blockerar dess adress från Kad i 4 timmar om den fortsätter med detta. Falska noder ändrar sina ID:n för att ta kontroll över delar av nätverket. Inaktivera endast om aMule hittar för få Kad-kontakter."
 
 #: src/muuli_wdr.cpp
 msgid "Protocol Obfuscation"
@@ -6492,17 +6465,16 @@ msgid "Support Protocol Obfuscation"
 msgstr "Stöd protokollfördunkling"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "This option enables Protocol Obfuscation for ed2k clients and servers, and makes aMule accept obfuscated connections. Kad UDP is always obfuscated, because the key that proves your address to a peer travels in the obfuscation header."
-msgstr "Det här alternativet aktiverat protokollffördunkling och låter aMule acceptera dålda anslutningar från andra klienter."
+msgstr "Det här alternativet aktiverar protokollfördunkling för eD2k-klienter och servrar och låter aMule acceptera fördunklade anslutningar. Kad UDP är alltid fördunklat eftersom nyckeln som styrker din adress för en klient överförs i fördunklingshuvudet."
 
 #: src/muuli_wdr.cpp
 msgid "Use obfuscation for outgoing connections"
-msgstr "Använd obfuscation (fördunkling) för utgående anslutningar"
+msgstr "Använd fördunkling för utgående anslutningar"
 
 #: src/muuli_wdr.cpp
 msgid "This option makes aMule use Protocol Obfuscation when connecting other clients/servers."
-msgstr "Det här alternativet gör aMule använder protokoll-Obfuscation (fördunkling) vid anslutning till andra klienter/servrar."
+msgstr "Det här alternativet gör att aMule använder protokollfördunkling vid anslutning till andra klienter/servrar."
 
 #: src/muuli_wdr.cpp
 msgid "Accept only obfuscated connections"
@@ -6518,7 +6490,7 @@ msgstr "Alla"
 
 #: src/muuli_wdr.cpp
 msgid "No one"
-msgstr "Ingen."
+msgstr "Ingen"
 
 #: src/muuli_wdr.cpp
 msgid "Who can see my shared files:"
@@ -6699,18 +6671,16 @@ msgid "Download the GeoIP database from the selected source."
 msgstr "Hämta GeoIP-databasen från den valda källan."
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Auto-update on startup and weekly"
-msgstr "Uppdatera automatiskt vid start"
+msgstr "Automatisk uppdatering vid start och veckovis"
 
 #: src/muuli_wdr.cpp
 msgid "Check for a newer GeoIP database at startup and every week while aMule is running."
-msgstr ""
+msgstr "Sök efter en nyare GeoIP-databas vid uppstart och varje vecka medan aMule körs."
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Enable incoming message filtering (except current chat):"
-msgstr "Filtrera inkommande meddelanden (utom nuvarande chatt):"
+msgstr "Aktivera filtrering av inkommande meddelanden (förutom aktuell chatt):"
 
 #: src/muuli_wdr.cpp
 msgid ""
@@ -6718,6 +6688,9 @@ msgid ""
 "Turning this off keeps your selected options and word list.\n"
 "Filtered messages are discarded without opening a chat or replying to the sender."
 msgstr ""
+"Aktivera filteralternativen nedan. Välj minst ett alternativ för att filtrera meddelanden.\n"
+"Att stänga av detta behåller dina valda alternativ och ordlista.\n"
+"Filtrerade meddelanden kasseras utan att öppna en chatt eller svara till avsändaren."
 
 #: src/muuli_wdr.cpp
 msgid "Filter all messages"
@@ -6725,7 +6698,7 @@ msgstr "Filtrera alla meddelanden"
 
 #: src/muuli_wdr.cpp
 msgid "Filter messages from people not on your friend list"
-msgstr "Filtrera meddelanden från folk som inte finns i din kompislista"
+msgstr "Filtrera meddelanden från folk som inte finns i din vänlista"
 
 #: src/muuli_wdr.cpp
 msgid "Filter messages from unknown clients"
@@ -6741,36 +6714,37 @@ msgid ""
 "Terms match anywhere in a message: dog matches hotdog and black dog spotted.\n"
 "Wildcards are not supported. A * is literal, except that a word list of exactly * blocks every message."
 msgstr ""
+"Kassera chattmeddelanden som innehåller någon av de kommaseparerade termerna. Matchningen tar inte hänsyn till skiftläge eller blanksteg runt varje term.\n"
+"Termer matchas var som helst i ett meddelande: dog matchar hotdog och black dog spotted.\n"
+"Jokertecken stöds inte. * matchas bokstavligen, men en ordlista som enbart innehåller * blockerar alla meddelanden."
 
 #: src/muuli_wdr.cpp
 msgid "Enable advanced spam filter"
-msgstr ""
+msgstr "Aktivera avancerat spamfilter"
 
 #: src/muuli_wdr.cpp
 msgid "Block unsolicited links and repeated messages from non-friends."
-msgstr ""
+msgstr "Blockera oönskade länkar och upprepade meddelanden från icke-vänner."
 
 #: src/muuli_wdr.cpp
 msgid "Require a CAPTCHA for first messages from non-friends"
-msgstr ""
+msgstr "Kräv en CAPTCHA för första meddelanden från icke-vänner"
 
 #: src/muuli_wdr.cpp
 msgid "Withhold the message until the sender solves the challenge. Clients without CAPTCHA support cannot start a chat."
-msgstr ""
+msgstr "Håll inne meddelandet tills avsändaren löst utmaningen. Klienter utan CAPTCHA-stöd kan inte starta en chatt."
 
 #: src/muuli_wdr.cpp
 msgid "Show received messages in the log"
 msgstr "Visa mottagna meddelanden i loggen"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "File comments"
 msgstr "Filkommentarer"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Filter file comments containing (use ',' as separator):"
-msgstr "Filtrera kommentarer som innehåller (använd ',' som separator):"
+msgstr "Filtrera filkommentarer som innehåller (använd ',' som avgränsare):"
 
 #: src/muuli_wdr.cpp
 msgid ""
@@ -6778,11 +6752,13 @@ msgid ""
 "Matching ignores case and spaces around each term. Terms match anywhere in a comment: dog matches hotdog and black dog spotted.\n"
 "Wildcards are not supported; * is matched literally."
 msgstr ""
+"Dölj filkommentarer från andra användare som innehåller någon av de kommaseparerade termerna. Detta filtrerar inte chattmeddelanden.\n"
+"Matchningen tar inte hänsyn till skiftläge eller blanksteg runt varje term. Termer matchas var som helst i en kommentar: dog matchar hotdog och black dog spotted.\n"
+"Jokertecken stöds inte. * matchas bokstavligen."
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "With these settings"
-msgstr "Kom ihåg dessa inställningar"
+msgstr "Med dessa inställningar"
 
 #: src/muuli_wdr.cpp
 msgid "Enable Proxy"
@@ -6846,21 +6822,19 @@ msgstr "Tvinga ZLIB-komprimering"
 
 #: src/muuli_wdr.cpp
 msgid "Log level:"
-msgstr ""
+msgstr "Loggnivå:"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Debug"
 msgstr "Felsökning"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Warning"
-msgstr "körs"
+msgstr "Varning"
 
 #: src/muuli_wdr.cpp
 msgid "Error"
-msgstr ""
+msgstr "Fel"
 
 #: src/muuli_wdr.cpp
 msgid "Only to Logfile"
@@ -6871,13 +6845,12 @@ msgid "Message Categories:"
 msgstr "Meddelandekategorier:"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Connected Core:"
-msgstr "Ansluten sedan:"
+msgstr "Ansluten kärna:"
 
 #: src/muuli_wdr.cpp
 msgid "This Remote GUI:"
-msgstr ""
+msgstr "Det här fjärrgränssnittet:"
 
 #: src/muuli_wdr.cpp src/PartFileConvertDlg.cpp
 msgid "Waiting..."
@@ -7021,7 +6994,7 @@ msgstr "dagar"
 #: src/OtherFunctions.cpp
 #, c-format
 msgid "%u kbps"
-msgstr ""
+msgstr "%u kbps"
 
 #. TRANSLATORS:
 #. Punctuation for a "label: value" pair. %s is the already-translated
@@ -7149,7 +7122,7 @@ msgstr "Läsa temp-mappen"
 
 #: src/PartFileConvert.cpp
 msgid "Retrieving basic information from download info file"
-msgstr "Hämta grundläggande information från nedladdnings-infofil"
+msgstr "Läser grundläggande information från hämtningens infofil"
 
 #: src/PartFileConvert.cpp
 msgid "Creating destination file"
@@ -7163,7 +7136,7 @@ msgstr "Ladda data från gamla hämtade filen (%u av %u)"
 #: src/PartFileConvert.cpp
 #, c-format
 msgid "Saving data block into new single download file (%u of %u)"
-msgstr "Spara datablock till ny enskilld nerladdningsfil (%u av %u)"
+msgstr "Sparar datablock till ny enskild hämtningsfil (%u av %u)"
 
 #: src/PartFileConvert.cpp
 msgid "Retrieving source downloadfile information"
@@ -7171,7 +7144,7 @@ msgstr "Hämtar källor nerladningasfilsinformation"
 
 #: src/PartFileConvert.cpp
 msgid "Adding download and saving new partfile"
-msgstr "Lägger till nerladdning och sparar ny partfile"
+msgstr "Lägger till hämtning och sparar ny partfile"
 
 #: src/PartFileConvertDlg.cpp
 msgid "Import partfiles"
@@ -7183,7 +7156,7 @@ msgstr "Tillstånd"
 
 #: src/PartFileConvertDlg.cpp
 msgid "Filehash"
-msgstr "Filehash"
+msgstr "Filhash"
 
 #: src/PartFileConvertDlg.cpp
 #, c-format
@@ -7303,7 +7276,7 @@ msgstr[1] "Hittade skadade delen (%d) i %d dels fil %s - FileResultHash |%s| Fil
 #: src/PartFile.cpp
 #, c-format
 msgid "'%s' does not match its file hash, and without the part hashset the corrupt part cannot be found. Waiting for the hashset."
-msgstr ""
+msgstr "'%s' stämmer inte med sin filhash, och utan delarnas hashuppsättning går det inte att hitta den skadade delen. Väntar på hashuppsättningen."
 
 #: src/PartFile.cpp
 #, c-format
@@ -7342,12 +7315,12 @@ msgstr "Tar bort fil: %s"
 #: src/PartFile.cpp
 #, c-format
 msgid "WARNING: Unable to hash downloaded part - hashset incomplete for '%s'"
-msgstr "VARNING: Det går inte att hasha nedladdade delen - hashset ofullständig för '%s'"
+msgstr "VARNING: Det går inte att hasha den hämtade delen - hashset ofullständig för '%s'"
 
 #: src/PartFile.cpp
 #, c-format
 msgid "ERROR: Unable to hash downloaded part - hashset incomplete (%s). This should never happen"
-msgstr "FEL: Det går inte att hasha nedladdade delen - hashset ofullständig (%s). Detta bör aldrig hända"
+msgstr "FEL: Det går inte att hasha den hämtade delen - hashset ofullständig (%s). Detta bör aldrig hända"
 
 #: src/PartFile.cpp
 #, c-format
@@ -7367,7 +7340,7 @@ msgstr "VARNING: Inte tillräckligt med ledigt diskutrymme! Pausa fil: %s"
 #: src/PartFile.cpp
 #, c-format
 msgid "Downloaded part %i is corrupt in file: %s"
-msgstr "Nedladdade del %i är skadad i fil: %s"
+msgstr "Hämtad del %i är skadad i fil: %s"
 
 #: src/PartFile.cpp
 #, c-format
@@ -7389,7 +7362,7 @@ msgstr "NAT-traversering (uTP)"
 
 #: src/PeerCapabilities.h
 msgid "Buddy info pull"
-msgstr "Hämtning av väninformation"
+msgstr "Hämtning av hjälpnodsinformation"
 
 #: src/PeerCapabilities.h
 msgid "NAT traversal (QUIC)"
@@ -7397,15 +7370,15 @@ msgstr "NAT-traversering (QUIC)"
 
 #: src/PeerCapabilities.h
 msgid "Skips unknown source exchange tags"
-msgstr ""
+msgstr "Hoppar över okända källutbytestaggar"
 
 #: src/PeerCapabilities.h
 msgid "Kad callback obfuscation"
-msgstr ""
+msgstr "Fördunkling av Kad-återanrop"
 
 #: src/Preferences.cpp
 msgid "Media metadata: FFProbePath is obsolete; aMule now uses its bundled media parser. Removing the old setting."
-msgstr ""
+msgstr "Mediemetadata: FFProbePath är föråldrad; aMule använder nu sin medföljande medieparser. Tar bort den gamla inställningen."
 
 #: src/Preferences.cpp
 msgid "Invalid path mapping found, skipping"
@@ -7427,52 +7400,52 @@ msgstr "Standardporten kommer att användas ( %d )"
 #: src/Preferences.cpp
 #, c-format
 msgid "Moved the shared folders from %s to shareddir-explicit.dat"
-msgstr ""
+msgstr "Flyttade de delade mapparna från %s till shareddir-explicit.dat"
 
 #: src/Preferences.cpp
 #, c-format
 msgid "Could not read %s. It is left in place and ignored."
-msgstr ""
+msgstr "Kunde inte läsa %s. Den lämnas på plats och ignoreras."
 
 #: src/Preferences.cpp
 #, c-format
 msgid "Removing %s: its folders are already in shareddir-explicit.dat and shareddir-recursive.dat"
-msgstr ""
+msgstr "Tar bort %s: dess mappar finns redan i shareddir-explicit.dat och shareddir-recursive.dat"
 
 #: src/Preferences.cpp
 #, c-format
 msgid "Ignoring %s: shared folders are kept in shareddir-explicit.dat and shareddir-recursive.dat. The file will be removed."
-msgstr ""
+msgstr "Ignorerar %s: delade mappar sparas i shareddir-explicit.dat och shareddir-recursive.dat. Filen kommer att tas bort."
 
 #: src/Preferences.cpp
 #, c-format
 msgid "%u folder listed only there is not shared:%s"
 msgid_plural "%u folders listed only there are not shared:%s"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%u mapp som bara finns angiven där delas inte:%s"
+msgstr[1] "%u mappar som bara finns angivna där delas inte:%s"
 
 #: src/Preferences.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not remove %s"
-msgstr "Kunde inte flytta den hämtade filen till %s"
+msgstr "Det gick inte att ta bort %s"
 
 #: src/Preferences.cpp
 #, c-format
 msgid "Ignoring a relative path in allowed-remote-dirs.dat (only absolute paths are accepted): %s"
-msgstr ""
+msgstr "Ignorerar en relativ sökväg i allowed-remote-dirs.dat (endast absoluta sökvägar godtas): %s"
 
 #: src/BandwidthLimitSlider.h
 msgid "Adjust the enabled limit from 1 KiB/s to line capacity."
-msgstr ""
+msgstr "Justera den aktiverade gränsen från 1 KiB/s till linjekapaciteten."
 
 #: src/BandwidthLimitSlider.h src/PrefsUnifiedDlg.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "KiB/s (%.2f MiB/s)"
-msgstr "%.1f MiB/s"
+msgstr "KiB/s (%.2f MiB/s)"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Your nickname and language, how aMule starts and closes, and the programs it opens links and previews with."
-msgstr ""
+msgstr "Ditt smeknamn och språk, hur aMule startar och stänger, och de program som den öppnar länkar och förhandsvisningar med."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Interface"
@@ -7480,11 +7453,11 @@ msgstr "Gränssnitt"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Appearance, the window title and how the transfer lists are drawn."
-msgstr ""
+msgstr "Utseende, fönstertiteln och hur överföringslistorna ritas."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Line capacity, bandwidth limits, ports and the networks aMule joins."
-msgstr ""
+msgstr "Linjekapacitet, bandbreddsgränser, portar och de nätverk som aMule ansluter sig till."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Proxy"
@@ -7492,7 +7465,7 @@ msgstr "Proxy"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Send aMule's connections through a proxy server."
-msgstr ""
+msgstr "Skicka aMules anslutningar via en proxyserver."
 
 #: src/PrefsUnifiedDlg.cpp src/Statistics.cpp
 msgid "Servers"
@@ -7500,7 +7473,7 @@ msgstr "Servrar"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "How aMule keeps its eD2k server list and chooses the servers it connects to."
-msgstr ""
+msgstr "Hur aMule håller sin eD2k-serverlista och väljer vilka servrar den ansluter till."
 
 #: src/PrefsUnifiedDlg.cpp src/SearchListCtrl.cpp
 msgid "Directories"
@@ -7508,16 +7481,15 @@ msgstr "Kataloger"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Where downloads are stored and which folders you share."
-msgstr ""
+msgstr "Var hämtningar lagras och vilka mappar du delar."
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Where the core's folders can be reached from this computer."
-msgstr "Där samma mapp nås från den här datorn, till exempel en monterad nätverksresurs"
+msgstr "Var kärnans mappar kan nås från den här datorn."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "How downloads and uploads are handled, corruption recovery and media details."
-msgstr ""
+msgstr "Hur hämtningar, uppladdningar och återställning av skadade data hanteras samt information om medier."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Events"
@@ -7525,11 +7497,11 @@ msgstr "Händelser"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Run your own commands when something happens in aMule."
-msgstr ""
+msgstr "Kör dina egna kommandon när något händer i aMule."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Graph timing and colors, and what the statistics tree shows."
-msgstr ""
+msgstr "Diagrammens tidsinställningar och färger samt vad statistikträdet visar."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Filters"
@@ -7537,7 +7509,7 @@ msgstr "Filter"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Keep spam and unwanted words out of your chat messages and file comments."
-msgstr ""
+msgstr "Håll skräppost och oönskade ord borta från dina chattmeddelanden och filkommentarer."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Security"
@@ -7545,7 +7517,7 @@ msgstr "Säkerhet"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Secure identification, protocol obfuscation, IP filtering and who may browse your shared files."
-msgstr ""
+msgstr "Säker identifiering, protokollfördunkling, IP-filtrering och vem som får bläddra bland dina delade filer."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Remote Controls"
@@ -7553,7 +7525,7 @@ msgstr "Fjärrkontroller"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Let amulegui, amuleapi and other tools control aMule."
-msgstr ""
+msgstr "Låt amulegui, amuleapi och andra verktyg styra aMule."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Online Signature"
@@ -7561,7 +7533,7 @@ msgstr "Onlinesignatur"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Save aMule's status to a file that other programs can show."
-msgstr ""
+msgstr "Spara aMules status till en fil som andra program kan visa."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "IP2Country"
@@ -7569,7 +7541,7 @@ msgstr "IP2Country"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Show each client's country, looked up in a GeoIP database."
-msgstr ""
+msgstr "Visa varje klients land, hämtat från en GeoIP-databas."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Advanced"
@@ -7577,16 +7549,15 @@ msgstr "Avancerad"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Connection rates, source lookups, buffers and queues, for fine-tuning."
-msgstr ""
+msgstr "Anslutningshastigheter, källsökningar, buffertar och köer, för finjustering."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Debugging"
 msgstr "Felsökning"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Choose which kinds of debug messages are written to the log."
-msgstr "Visa mottagna meddelanden i loggen"
+msgstr "Välj vilka typer av felsökningsmeddelanden som skrivs till loggen."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid ""
@@ -7600,7 +7571,7 @@ msgstr ""
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "No system tray found. Use a desktop with a system tray, or build aMule with libayatana-appindicator3."
-msgstr ""
+msgstr "Inget systemfält hittades. Använd ett skrivbord med ett systemfält, eller bygg aMule med libayatana-appindicator3."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Not available on Wayland: the protocol does not report when a window is minimized, so this option cannot intercept the system minimize button. Workaround: launch aMule with `GDK_BACKEND=x11` to use XWayland instead."
@@ -7614,7 +7585,7 @@ msgstr "Det gick inte att ansluta Cfg till widget med ID %d och nyckel %s"
 #: src/PrefsUnifiedDlg.cpp
 #, c-format
 msgid "No settings match \"%s\". Try a shorter or different word."
-msgstr ""
+msgstr "Inga inställningar matchar \"%s\". Prova ett kortare eller annat ord."
 
 #: src/PrefsUnifiedDlg.cpp
 #, c-format
@@ -7627,7 +7598,7 @@ msgstr "Den typen av proxy du ansluter till"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Set in the daemon's own configuration (amule.conf); not editable remotely."
-msgstr ""
+msgstr "Ställs in i bakgrundstjänstens egen konfiguration (amule.conf); kan inte fjärrredigeras."
 
 #: src/PrefsUnifiedDlg.cpp
 #, c-format
@@ -7636,11 +7607,11 @@ msgstr "Det gick inte att överföra data från widget till Cfg med ID %d och ny
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "\"Bind local address to IP\" takes an IPv4 address only, so aMule ignores this one and listens on all IPv4 addresses, without IPv6."
-msgstr ""
+msgstr "\"Bind lokal adress till IP\" tar endast en IPv4-adress, så aMule ignorerar denna och lyssnar på alla IPv4-adresser, utan IPv6."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "IPv6 stays off while \"Bind local address to IP\" is set. To keep IPv6, use \"Bind to network interface\" instead."
-msgstr ""
+msgstr "IPv6 förblir avstängd medan \"Bind lokal adress till IP\" är inställt. För att behålla IPv6, använd \"Bind till nätverksgränssnitt\" istället."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "No password set."
@@ -7679,9 +7650,8 @@ msgid "- Network interface binding changed.\n"
 msgstr "- Bindning till nätverksgränssnitt ändrad.\n"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "- Local address binding changed.\n"
-msgstr "- Bindning till nätverksgränssnitt ändrad.\n"
+msgstr "- Lokal adressbindning ändrad.\n"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "- TCP port changed.\n"
@@ -7696,9 +7666,8 @@ msgid "- External connect port changed.\n"
 msgstr "- Extern anslutningsport ändrad.\n"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "- Address families changed.\n"
-msgstr "- Bindning till nätverksgränssnitt ändrad.\n"
+msgstr "- Adressfamiljer ändrade.\n"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "- External connect acceptance changed.\n"
@@ -7824,23 +7793,21 @@ msgstr "Kunde inte ta bort URL-hanterarregistreringen."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "macOS does not let an application stop being the default handler. To stop aMule opening these, make another application the default."
-msgstr ""
+msgstr "macOS tillåter inte att ett program avregistrerar sig som standardhanterare. Gör ett annat program till standard för att hindra aMule från att öppna dessa."
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "The aMule API requires external connections to be enabled."
-msgstr "Webbservern och aMule API kräver att externa anslutningar är aktiverade."
+msgstr "aMule-API:et kräver att externa anslutningar är aktiverade."
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid ""
 "Your server list sources are empty.\n"
 "Please add at least one URL of a valid server.met file.\n"
 "Click the \"Edit sources...\" button next to this checkbox to add one."
 msgstr ""
-"Ditt automatiska uppdateringsserverlista är i tomt.\n"
-"Vänligen fylla i åtminstone en URL för att peka på en giltig server.met-fil.\n"
-"Klicka på knappen \"lista\" i denna kryssruta för att ange en URL."
+"Inga källor för serverlistan har angetts.\n"
+"Lägg till minst en webbadress till en giltig server.met-fil.\n"
+"Klicka på knappen ”Redigera källor…” bredvid kryssrutan för att lägga till en."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid ""
@@ -7854,11 +7821,19 @@ msgid ""
 "\n"
 "Downloads can get slower, most of all with a LowID. Turn it on?"
 msgstr ""
+"Med det här alternativet ansluter aMule endast till klienter och servrar som stöder protokollfördunkling. Då förlorar du:\n"
+"\n"
+"- alla klienter som inte kan fördunkla trafiken, i båda riktningarna;\n"
+"- källor vars stöd för fördunkling aMule inte kan avgöra, till exempel källor som hittas på andra servrar;\n"
+"- servrar som inte stöder fördunkling;\n"
+"- om både TCP- och UDP-portarna skyddas av en brandvägg når bara klienter med NAT-traversering dig via Kad över IPv4, och inga om denna aMule-version saknar NAT-traversering;\n"
+"- NAT-traversering med klienter och servrar som inte kan fördunkla trafiken.\n"
+"\n"
+"Hämtningar kan bli långsammare, särskilt med LowID. Vill du aktivera alternativet?"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Accept only obfuscated connections?"
-msgstr "Accepterar endast fördunklade anslutningar"
+msgstr "Acceptera endast fördunklade anslutningar?"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Temporary files"
@@ -7878,28 +7853,28 @@ msgid "Choose a folder for %s"
 msgstr "Välj en mapp för %s"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Would exclude %u or more of the files in your shared folders"
-msgstr "Skulle utesluta %u av %u delad fil"
+msgstr "Skulle utesluta %u eller fler av filerna i dina delade mappar"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Would exclude %u of %u file in your shared folders"
 msgid_plural "Would exclude %u of %u files in your shared folders"
-msgstr[0] "Skulle utesluta %u av %u delad fil"
-msgstr[1] "Skulle utesluta %u av %u delade filer"
+msgstr[0] "Skulle utesluta %u av %u filer i dina delade mappar"
+msgstr[1] "Skulle utesluta %u av %u filer i dina delade mappar"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Would also exclude %u or more folders, with everything in them"
-msgstr "Skulle utesluta %u av %u delad fil"
+msgstr "Skulle också utesluta %u eller fler mappar, med allt i dem"
 
 #: src/PrefsUnifiedDlg.cpp
 #, c-format
 msgid "Would also exclude %u folder, with everything in it"
 msgid_plural "Would also exclude %u folders, with everything in them"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Skulle också utesluta %u mapp, med allt i den"
+msgstr[1] "Skulle också utesluta %u mappar, med allt i dem"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Browse for videoplayer"
@@ -8001,23 +7976,20 @@ msgid "Server connection refresh interval: Disabled"
 msgstr "Serveranslutningsuppdateringsintervall: Inaktiverad"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Bandwidth calculator"
-msgstr "Bandbreddsbegränsningar"
+msgstr "Bandbreddskalkylator"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Enter limits in Mbit/s. Zero means unlimited."
-msgstr ""
+msgstr "Ange gränser i Mbit/s. Noll betyder obegränsat."
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Download (Mbit/s)"
-msgstr "Hämtningar (%i)"
+msgstr "Hämtning (Mbit/s)"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Upload (Mbit/s)"
-msgstr "Uppladdningsbegränsning"
+msgstr "Uppladdning (Mbit/s)"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "disabled"
@@ -8050,6 +8022,9 @@ msgid ""
 "Chat and observed download completions support GUI commands with a remote core.\n"
 "Already completed downloads do not run commands at first sync or reconnect."
 msgstr ""
+"Kärnkommandon måste konfigureras i bakgrundstjänstens amule.conf.\n"
+"Chatt och observerade slutförda hämtningar stöder GUI-kommandon med en fjärrkärna.\n"
+"Redan slutförda hämtningar kör inga kommandon vid den första synkroniseringen eller vid återanslutning."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "The following variables will be replaced:"
@@ -8065,16 +8040,15 @@ msgstr ""
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Folders and their subfolders:"
-msgstr ""
+msgstr "Mappar och deras undermappar:"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Folders only (without subfolders):"
-msgstr ""
+msgstr "Endast mappar (utan undermappar):"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Files in these folders may become available to other users on the eD2k/Kad networks. Do you want to continue?"
-msgstr "Att dela dem rekursivt publicerar alla underliggande filer på eD2k- och Kad-nätverken. Vill du verkligen göra detta?"
+msgstr "Filer i dessa mappar kan komma att göras tillgängliga för andra användare på eD2k/Kad-nätverken. Vill du fortsätta?"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Confirm shared folders"
@@ -8116,16 +8090,15 @@ msgstr "Välj den lokala mappen"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Please enter an absolute path. A relative path would be resolved against the daemon's working directory, so it is not accepted."
-msgstr ""
+msgstr "Ange en absolut sökväg. En relativ sökväg skulle tolkas utifrån bakgrundstjänstens arbetskatalog, så den accepteras inte."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Allowed folders for remote clients"
-msgstr ""
+msgstr "Tillåtna mappar för fjärrklienter"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Choose a folder remote clients may use"
-msgstr "Välj en mapp för inkommande filer"
+msgstr "Välj en mapp som fjärrklienter kan använda"
 
 #: src/SearchDlg.cpp
 msgid "Clear Search History"
@@ -8137,12 +8110,11 @@ msgstr "Rensa den sparade sökhistoriken? Detta kan inte ångras."
 
 #: src/SearchDlg.cpp
 msgid "Load into search form"
-msgstr ""
+msgstr "Ladda in i sökformuläret"
 
 #: src/SearchDlg.cpp
-#, fuzzy
 msgid "Repeat search"
-msgstr "Utför en sökning."
+msgstr "Upprepa sökningen"
 
 #: src/SearchDlg.cpp
 msgid "Search warning"
@@ -8176,7 +8148,7 @@ msgstr "Sökning pågår"
 
 #: src/SearchDlg.cpp
 msgid "Enter whole, non-negative sizes and availability within the supported range."
-msgstr ""
+msgstr "Ange storlekar och tillgänglighet som icke-negativa heltal inom det intervall som stöds."
 
 #: src/SearchDlg.cpp
 msgid "Min size must be smaller than max size. Max size ignored."
@@ -8188,27 +8160,27 @@ msgstr "Huvud"
 
 #: src/SearchMetadataPanel.cpp
 msgid "minutes"
-msgstr ""
+msgstr "minuter"
 
 #: src/SearchMetadataPanel.cpp
 msgid "Duration unit"
-msgstr ""
+msgstr "Varaktighetsenhet"
 
 #: src/SearchMetadataPanel.cpp
 msgid "Minimum duration"
-msgstr ""
+msgstr "Minsta varaktighet"
 
 #: src/SearchMetadataPanel.cpp
 msgid "Minimum bitrate (kbps)"
-msgstr ""
+msgstr "Minsta bithastighet (kbps)"
 
 #: src/SearchMetadataPanel.cpp
 msgid "Kad applies these filters; eD2k servers may ignore them"
-msgstr ""
+msgstr "Kad tillämpar dessa filter; eD2k-servrar kan ignorera dem"
 
 #: src/SearchMetadataPanel.cpp
 msgid "The connected daemon does not support media filters. Update the daemon to use these fields."
-msgstr ""
+msgstr "Den anslutna bakgrundstjänsten stöder inte mediefilter. Uppdatera bakgrundstjänsten för att använda dessa fält."
 
 #: src/SearchList.cpp
 #, c-format
@@ -8221,9 +8193,9 @@ msgid "Only saving the first %u of %u results for search \"%s\"."
 msgstr "Sparar bara de första %u av %u resultat för sökningen ”%s”."
 
 #: src/SearchList.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "IO error while saving %s: %s"
-msgstr "IO-fel vid läsning av %s fil: %s"
+msgstr "IO-fel när %s sparas: %s"
 
 #: src/SearchList.cpp
 msgid "WARNING: Stored search list corrupted, contains invalid header."
@@ -8234,9 +8206,8 @@ msgid "Invalid entry in stored search list, file may be corrupt"
 msgstr "Ogiltig post i sparad söklista; filen kan vara skadad"
 
 #: src/SearchList.cpp
-#, fuzzy
 msgid "All search can't be done if neither eD2k nor Kad is available"
-msgstr "Kad-sökning kan inte göras om Kad inte är igång"
+msgstr "Sökning i alla nätverk kan inte utföras om varken eD2k eller Kad är tillgängligt"
 
 #: src/SearchList.cpp
 msgid "eD2k search can't be done if eD2k is not connected"
@@ -8244,7 +8215,7 @@ msgstr "eD2k-sökning kan inte göras om eD2k inte är ansluten"
 
 #: src/SearchList.cpp
 msgid "All search: no usable Kad keyword; continuing with eD2k."
-msgstr ""
+msgstr "Sökning i alla nätverk: inget användbart Kad-sökord, fortsätter med eD2k."
 
 #: src/SearchList.cpp
 msgid "No keyword for Kad search - aborting"
@@ -8256,7 +8227,7 @@ msgstr "Oväntat fel vid försöket med Kadsökningen: "
 
 #: src/SearchList.cpp
 msgid "All search: Kad component could not start: "
-msgstr ""
+msgstr "Sökning i alla nätverk: Kad-komponenten kunde inte starta: "
 
 #: src/SearchList.cpp
 msgid "Search timed out: the server did not answer."
@@ -8272,7 +8243,7 @@ msgstr "Kad-sökning: det finns ingen nod kvar att fråga om fler resultat (grä
 
 #: src/SearchListCtrl.cpp
 msgid "FileID"
-msgstr "FileID"
+msgstr "Fil-ID"
 
 #: src/SearchListCtrl.cpp
 msgid "Expand all"
@@ -8307,37 +8278,32 @@ msgid "New"
 msgstr "Ny"
 
 #: src/SearchModeIcons.h
-#, fuzzy
 msgid "eD2k: Current server"
-msgstr "eD2k-serverlista (server.met)"
+msgstr "eD2k: Aktuell server"
 
 #: src/SearchModeIcons.h
-#, fuzzy
 msgid "eD2k: All servers"
-msgstr "Ta bort alla servrar"
+msgstr "eD2k: Alla servrar"
 
 #: src/SearchModeIcons.h
-#, fuzzy
 msgid "All networks"
-msgstr "Inget nätverk"
+msgstr "Alla nätverk"
 
 #: src/SearchModeIcons.h
-#, fuzzy
 msgid "Search the connected eD2k server."
-msgstr "Just nu ansluten server."
+msgstr "Sök på den anslutna eD2k-servern."
 
 #: src/SearchModeIcons.h
 msgid "Search the connected eD2k server and other servers in the server list."
-msgstr ""
+msgstr "Sök på den anslutna eD2k-servern och andra servrar i serverlistan."
 
 #: src/SearchModeIcons.h
-#, fuzzy
 msgid "Search the Kad network."
-msgstr "Anslut till nätverket."
+msgstr "Sök i Kad-nätverket."
 
 #: src/SearchModeIcons.h
 msgid "Search eD2k servers and Kad, using whichever networks are available."
-msgstr ""
+msgstr "Sök på eD2k-servrar och i Kad med de nätverk som är tillgängliga."
 
 #: src/SearchPacket.cpp
 #, c-format
@@ -8354,7 +8320,7 @@ msgstr "klar"
 
 #: src/SearchProgressReport.cpp
 msgid "idle"
-msgstr ""
+msgstr "inaktiv"
 
 #: src/SearchProgressReport.cpp
 #, c-format
@@ -8386,44 +8352,43 @@ msgstr "Ingen sökning att rapportera om.\n"
 #: src/SearchSourceFormat.h
 #, c-format
 msgid "Estimated availability: %u"
-msgstr ""
+msgstr "Beräknad tillgänglighet: %u"
 
 #: src/SearchSourceFormat.h
-#, fuzzy, c-format
+#, c-format
 msgid "eD2k sources: %u"
-msgstr "Filkällor:"
+msgstr "eD2k-källor: %u"
 
 #: src/SearchSourceFormat.h
-#, fuzzy, c-format
+#, c-format
 msgid "Kad sources: %u"
-msgstr "Hittade Källor: %s"
+msgstr "Kad-källor: %u"
 
 #: src/SearchSourceFormat.h
 msgid "Network counts may overlap; they are not added together."
-msgstr ""
+msgstr "Nätverksantalet kan överlappa varandra; de läggs inte ihop."
 
 #: src/SearchSourceFormat.h
-#, fuzzy
 msgid "Network breakdown unavailable."
-msgstr "Ny version tillgänglig"
+msgstr "Fördelning per nätverk är inte tillgänglig."
 
 #: src/SearchSourceFormat.h
-#, fuzzy, c-format
+#, c-format
 msgid "Complete sources: %u"
-msgstr "Kompletta källor"
+msgstr "Kompletta källor: %u"
 
 #: src/SearchSourceFormat.h
-#, fuzzy, c-format
+#, c-format
 msgid "Direct client endpoints: %u"
-msgstr "Ny clientid är %u"
+msgstr "Direkta klientslutpunkter: %u"
 
 #: src/ServerConnect.cpp
 msgid "Failed to connect to all obfuscated static servers listed. Making another pass without obfuscation."
-msgstr "Kunde inte ansluta till någon av de listade obfuskerade statiska servrarna. Gör ett nytt försök utan obfuskering."
+msgstr "Kunde inte ansluta till någon av de listade fördunklade statiska servrarna. Gör ett nytt försök utan fördunkling."
 
 #: src/ServerConnect.cpp
 msgid "Failed to connect to all obfuscated servers listed. Making another pass without obfuscation."
-msgstr "Det gick inte att ansluta till några fördunkliade servrar i listan. Gör ett nytt försök utan obfuscation."
+msgstr "Det gick inte att ansluta till några fördunklade servrar i listan. Gör ett nytt försök utan fördunkling."
 
 #: src/ServerConnect.cpp
 msgid "Failed to connect to all static servers listed."
@@ -8449,19 +8414,19 @@ msgid "No valid servers to which to connect found in server list"
 msgstr "Inga giltiga servrar att ansluta till finns i serverlista"
 
 #: src/ServerConnect.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Connected to %s (%s:%i), sending login request"
-msgstr "Ansluten till %s (%s:%i)"
+msgstr "Ansluten till %s (%s:%i), skickar inloggningsförfrågan"
 
 #: src/ServerConnect.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Obfuscated connection established on: %s (%s:%i)"
-msgstr "Anslutning etablerad med: %s"
+msgstr "Fördunklad anslutning upprättad på: %s (%s:%i)"
 
 #: src/ServerConnect.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Connection established on: %s (%s:%i)"
-msgstr "Anslutning etablerad med: %s"
+msgstr "Anslutning upprättad på: %s (%s:%i)"
 
 #: src/ServerConnect.cpp
 msgid "Fatal Error while trying to connect. Internet connection might be down"
@@ -8492,9 +8457,9 @@ msgid "ERROR: Socket invalid at timeout check"
 msgstr "FEL: Socket ogiltig vid timeout-kontroll"
 
 #: src/ServerConnect.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Connection attempt to %s (%s:%i) timed out; retrying without obfuscation."
-msgstr "Anslutningsförsöket till %s (%s:%i) tog för lång tid."
+msgstr "Anslutningsförsöket till %s (%s:%i) tog för lång tid. Försöker igen utan fördunkling."
 
 #: src/ServerConnect.cpp
 #, c-format
@@ -8586,16 +8551,16 @@ msgstr "I/O-fel vid skrivning av ”server.met”: %s"
 
 #: src/ServerList.cpp
 msgid "A server list download is already in progress."
-msgstr ""
+msgstr "En hämtning av serverlistan pågår redan."
 
 #: src/ServerList.cpp
 msgid "No server list sources configured"
-msgstr ""
+msgstr "Inga serverlistkällor har konfigurerats"
 
 #: src/ServerList.cpp
 #, c-format
 msgid "Start downloading server list from %s"
-msgstr "Börja ladda ner serverlista från %s"
+msgstr "Börja hämta serverlista från %s"
 
 #: src/ServerList.cpp
 #, c-format
@@ -8631,14 +8596,12 @@ msgid "Static"
 msgstr "Statisk"
 
 #: src/ServerListCtrl.cpp
-#, fuzzy
 msgid "Soft Files"
-msgstr "Filer"
+msgstr "Mjuka filgränser"
 
 #: src/ServerListCtrl.cpp
-#, fuzzy
 msgid "Hard Files"
-msgstr "Utdelade filer"
+msgstr "Hårda filgränser"
 
 #: src/ServerListCtrl.cpp
 msgid "TCP Flags"
@@ -8813,11 +8776,11 @@ msgstr "aMuleGUI-logg"
 
 #: src/ServerWnd.cpp
 msgid "Download and merge every saved source"
-msgstr ""
+msgstr "Hämta och slå samman alla sparade källor"
 
 #: src/ServerWnd.cpp
 msgid "Download this server.met URL once without saving it."
-msgstr ""
+msgstr "Hämta den här server.met-URL:en en gång utan att spara den."
 
 #: src/ServerWnd.cpp
 msgid "Server not added: No IP or hostname specified."
@@ -8844,14 +8807,12 @@ msgid "Connected since:"
 msgstr "Ansluten sedan:"
 
 #: src/ServerWnd.cpp
-#, fuzzy
 msgid "IPv6 address:"
-msgstr "IP-adress:"
+msgstr "IPv6-adress:"
 
 #: src/ServerWnd.cpp
-#, fuzzy
 msgid "IPv6 status:"
-msgstr "Status:"
+msgstr "IPv6-status:"
 
 #: src/ServerWnd.cpp
 msgid "Kademlia Status:"
@@ -8897,34 +8858,33 @@ msgstr "Brandväggstillstånd: "
 
 #: src/ServerWnd.cpp
 msgid "No buddy required - TCP port open"
-msgstr "Ingen kompis krävs - TCP-port öppen"
+msgstr "Ingen hjälpnod behövs - TCP-porten är öppen"
 
 #: src/ServerWnd.cpp
 msgid "No buddy required - UDP port open"
-msgstr "Ingen kompis krävs - UDP-port öppen"
+msgstr "Ingen hjälpnod behövs - UDP-porten är öppen"
 
 #: src/ServerWnd.cpp
 msgid "No buddy"
-msgstr "Ingen kompis"
+msgstr "Ingen hjälpnod"
 
 #: src/ServerWnd.cpp
 msgid "Connecting to buddy"
-msgstr "Ansluter till vän"
+msgstr "Ansluter till hjälpnod"
 
 #: src/ServerWnd.cpp
 #, c-format
 msgid "Connected to buddy at %s"
-msgstr "Ansluten till vän på %s"
+msgstr "Ansluten till hjälpnoden på %s"
 
 #: src/ServerWnd.cpp
-#, fuzzy
 msgid "Served buddies:"
-msgstr "Serverlista"
+msgstr "Betjänade hjälpnoder:"
 
 #: src/ServerWnd.cpp
 #, c-format
 msgid "%u of %u"
-msgstr ""
+msgstr "%u av %u"
 
 #: src/ServerWnd.cpp
 msgid "IP address:"
@@ -8961,7 +8921,7 @@ msgstr "Kör inte"
 #: src/SharedDirWatcher.cpp
 #, c-format
 msgid "Shared-dir watcher: backend overflow/error (%s); falling back to full reload"
-msgstr ""
+msgstr "Övervakning av delade mappar: fel eller överflöde i bakänden (%s); läser om allt"
 
 #: src/SharedDirWatcher.cpp
 #, c-format
@@ -8971,13 +8931,12 @@ msgstr[0] "Övervakare av delade mappar: %u ny underkatalog hittades sedan senas
 msgstr[1] "Övervakare av delade mappar: %u nya underkataloger hittades sedan senaste körningen; läser om delningar"
 
 #: src/SharedDirWatcher.cpp
-#, fuzzy
 msgid "Shared-dir watcher: a shared volume was unmounted, rescanning shares"
-msgstr "Övervakare av delade mappar: %u ny underkatalog hittades sedan senaste körningen; läser om delningar"
+msgstr "Övervakning av delade mappar: en delad volym avmonterades, söker igenom delningarna på nytt"
 
 #: src/SharedDirWatcher.cpp
 msgid "Shared-dir watcher: events dropped by backend, forcing a full shared-files reload to resync"
-msgstr ""
+msgstr "Övervakning av delade mappar: händelser förlorades i bakänden, läser om alla delade filer för att synkronisera"
 
 #: src/SharedFileList.cpp
 #, c-format
@@ -9026,17 +8985,17 @@ msgstr[1] "Extraherar mediemetadata igen för %u delade filer"
 
 #: src/SharedFileList.cpp
 msgid "The selected file has changed or is not a complete file."
-msgstr ""
+msgstr "Den valda filen har ändrats eller är inte en komplett fil."
 
 #: src/SharedFileList.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not delete '%s' from disk."
-msgstr "Kunde inte ta bort kategorin: %s"
+msgstr "Det gick inte att ta bort '%s' från disken."
 
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Deleted '%s' from disk."
-msgstr ""
+msgstr "Raderade '%s' från disken."
 
 #: src/SharedFileList.cpp
 #, c-format
@@ -9058,7 +9017,7 @@ msgstr[1] "Slutade dela %u filer under borttagen katalog: %s"
 #: src/SharedFileList.cpp
 #, c-format
 msgid "File changed, not shared until it stays unchanged: %s"
-msgstr ""
+msgstr "Fil ändrad, delas inte förrän den förblir oförändrad: %s"
 
 #: src/SharedFileList.cpp
 #, c-format
@@ -9077,17 +9036,17 @@ msgstr[1] "Hittade %u nya delade filer"
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Your %zu shared files need %u Kad source publish slots, but /eMule/KadMaxSourcePublishes in amule.conf allows %u. Some files will be republished late."
-msgstr ""
+msgstr "Dina %zu delade filer behöver %u Kad-källpubliceringsplatser, men /eMule/KadMaxSourcePublishes i amule.conf tillåter %u. Vissa filer kommer att återpubliceras sent."
 
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Your %zu Kad keywords need %u keyword publish slots, but /eMule/KadMaxKeywordPublishes in amule.conf allows %u. Some keywords will be republished late."
-msgstr ""
+msgstr "Dina %zu Kad-nyckelord behöver %u publiceringsplatser för nyckelord, men /eMule/KadMaxKeywordPublishes i amule.conf tillåter %u. Vissa nyckelord kommer att återpubliceras sent."
 
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Refused to rename '%s' to '%s': the new name must be a plain file name, not a path."
-msgstr ""
+msgstr "Namnbytet från '%s' till '%s' nekades. Det nya namnet måste vara ett vanligt filnamn, inte en sökväg."
 
 #: src/SharedFilePeersListCtrl.cpp src/SourceListCtrl.cpp
 msgid "User Name"
@@ -9290,9 +9249,8 @@ msgid "A4AF"
 msgstr "A4AF"
 
 #: src/SplashScreen.cpp
-#, fuzzy
 msgid "Closing aMule"
-msgstr "Visa aMule"
+msgstr "Stänger aMule"
 
 #: src/Statistics.cpp
 #, c-format
@@ -9330,19 +9288,19 @@ msgid "Crypt overhead (UDP): %s"
 msgstr "Crypt overhead (UDP): %s"
 
 #: src/Statistics.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "LowID to LowID Data (Session): %s"
-msgstr "Nedladdad data (Session (Total)): %s"
+msgstr "LowID till LowID-data (session): %s"
 
 #: src/Statistics.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "NAT Traversal Data (Session): %s"
-msgstr "NAT-traversering (uTP)"
+msgstr "NAT-traverseringsdata (session): %s"
 
 #: src/Statistics.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "IPv6 Data (Session): %s"
-msgstr "Överförd data (Session (Total)): %s"
+msgstr "IPv6-data (session): %s"
 
 #: src/Statistics.cpp
 #, c-format
@@ -9372,7 +9330,7 @@ msgstr "Genomsnittlig uppladdningstid: %s"
 #: src/Statistics.cpp
 #, c-format
 msgid "Downloaded Data (Session (Total)): %s"
-msgstr "Nedladdad data (Session (Total)): %s"
+msgstr "Hämtad data (Session (Total)): %s"
 
 #: src/Statistics.cpp
 #, c-format
@@ -9382,7 +9340,7 @@ msgstr "Hittade Källor: %s"
 #: src/Statistics.cpp
 #, c-format
 msgid "Active Downloads (chunks): %s"
-msgstr "Aktiva nedladdningar (chunks): %s"
+msgstr "Aktiva hämtningar (chunks): %s"
 
 #: src/Statistics.cpp
 #, c-format
@@ -9392,7 +9350,7 @@ msgstr "Session UL: DL förhållande (Total): %s"
 #: src/Statistics.cpp
 #, c-format
 msgid "Average download rate (Session): %s"
-msgstr "Genomsnittliga nedladdningshastighet (Session): %s"
+msgstr "Genomsnittlig hämtningshastighet (Session): %s"
 
 #: src/Statistics.cpp
 #, c-format
@@ -9402,7 +9360,7 @@ msgstr "Genomsnittlig uppladdningshastighet (Session): %s"
 #: src/Statistics.cpp
 #, c-format
 msgid "Max download rate (Session): %s"
-msgstr "Max nedladdningshastighet (Session): %s"
+msgstr "Max hämtningshastighet (Session): %s"
 
 #: src/Statistics.cpp
 #, c-format
@@ -9531,7 +9489,7 @@ msgstr "Genomsnittlig filstorlek: %s"
 
 #: src/Statistics.cpp
 msgid "Diagnostics"
-msgstr ""
+msgstr "Diagnostik"
 
 #: src/Statistics.cpp
 msgid "Operating System"
@@ -9593,7 +9551,7 @@ msgstr "Inte ett giltigt hash (längd ska vara exakt 32 tecken)\n"
 
 #: src/TextClient.cpp
 msgid "The connected daemon does not support All searches.\n"
-msgstr ""
+msgstr "Den anslutna bakgrundstjänsten stöder inte sökningar på alla nätverk.\n"
 
 #. TRANSLATORS:
 #. 'help search' is a command to the program, do not translate it.
@@ -9617,7 +9575,7 @@ msgstr ""
 
 #: src/TextClient.cpp
 msgid "The connected daemon does not support media search filters.\n"
-msgstr ""
+msgstr "Den anslutna bakgrundstjänsten stöder inte mediesökfilter.\n"
 
 #. TRANSLATORS:
 #. 'help search' is a command to the program, do not translate it.
@@ -9631,11 +9589,11 @@ msgstr ""
 
 #: src/TextClient.cpp
 msgid "The connected daemon does not support search management.\n"
-msgstr ""
+msgstr "Den anslutna bakgrundstjänsten stöder inte sökhantering.\n"
 
 #: src/TextClient.cpp
 msgid "A search ID from 'search list' is required.\n"
-msgstr ""
+msgstr "Ett sök-ID från 'search list' krävs.\n"
 
 #: src/TextClient.cpp
 #, c-format
@@ -9752,24 +9710,23 @@ msgstr "[PartFile]"
 
 #: src/TextClient.cpp
 msgid "No retained searches.\n"
-msgstr ""
+msgstr "Inga bibehållna sökningar.\n"
 
 #: src/TextClient.cpp
 msgid "More-results request processed; availability is unknown.\n"
-msgstr ""
+msgstr "Begäran om fler resultat har behandlats; tillgängligheten är okänd.\n"
 
 #: src/TextClient.cpp
 msgid "More-results request processed; further requests remain possible.\n"
-msgstr ""
+msgstr "Begäran om fler resultat har behandlats; ytterligare förfrågningar är fortfarande möjliga.\n"
 
 #: src/TextClient.cpp
-#, fuzzy
 msgid "No further results can be requested for this search.\n"
-msgstr "Returnera resultaten från föregående sökningen.\n"
+msgstr "Det går inte att begära fler resultat för den här sökningen.\n"
 
 #: src/TextClient.cpp
 msgid "Search stop request processed; retained results were not removed.\n"
-msgstr ""
+msgstr "Begäran om att stoppa sökningen har behandlats; bevarade resultat togs inte bort.\n"
 
 #: src/TextClient.cpp
 #, c-format
@@ -9787,7 +9744,7 @@ msgstr "Visa kort statusinformation."
 
 #: src/TextClient.cpp
 msgid "Show connection status, current up/download speeds, etc.\n"
-msgstr "Visa anslutningsstatus, nuvarande upp/nedladdningshastigheter, etc.\n"
+msgstr "Visa anslutningsstatus, nuvarande uppladdnings- och hämtningshastigheter, etc.\n"
 
 #: src/TextClient.cpp
 msgid "Show full statistics tree."
@@ -9900,7 +9857,7 @@ msgid ""
 "The magnet link must contain the eD2k hash and file length.\n"
 msgstr ""
 "eD2k-länk som ska läggas till kan vara:\n"
-"*) en fillänk (ed2k://|file|...), det kommer att läggas till i nedladdningskön,\n"
+"*) en fillänk (ed2k://|file|...), det kommer att läggas till i hämtningskön,\n"
 "*) en serverlänk (ed2k://|server|...), kommer att läggas till i serverlistan,\n"
 "*) eller en serverlist länk, i vilket fall alla servrar i listan kommer att läggas till\n"
 "   serverlistan\n"
@@ -9977,7 +9934,7 @@ msgstr "Det givna värdet måste vara i kilobyte/sekund.\n"
 
 #: src/TextClient.cpp
 msgid "Set download bandwidth limit."
-msgstr "Sätt gräns för nedladdningsbandbredd."
+msgstr "Sätt gräns för hämtningsbandbredd."
 
 #: src/TextClient.cpp
 msgid "Enable or disable endgame source rotation."
@@ -10024,7 +9981,6 @@ msgid "Execute a search."
 msgstr "Utför en sökning."
 
 #: src/TextClient.cpp
-#, fuzzy
 msgid ""
 "A search type has to be specified by giving the type:\n"
 "    GLOBAL\n"
@@ -10048,21 +10004,27 @@ msgid ""
 "Example: 'search global linux iso --type Iso --min-size 100M' returns\n"
 "results for \"linux iso\" of file-type Iso at least 100 MiB.\n"
 msgstr ""
-"En söktyp måste anges genom att ange typen:\n"
+"En söktyp måste anges:\n"
 "    GLOBAL\n"
 "    LOCAL\n"
 "    KAD\n"
-"Exempel: ”search kad file” utför en Kad-sökning efter ”file”.\n"
+"    ALL: Alla nätverk (kräver stöd i bakgrundstjänsten)\n"
+"Exempel: 'search kad file' gör en Kad-sökning efter \"file\".\n"
 "\n"
-"Valfria filter kan läggas till före, efter eller mellan\n"
-"sökord(en):\n"
+"Valfria filter kan anges före, efter eller mellan\n"
+"sökorden:\n"
 "    --type <Audio|Video|Image|Doc|Pro|Arc|Iso>\n"
 "    --extension <ext>      (alias: --ext)\n"
 "    --avail <N>            minsta antal källor\n"
 "    --min-size <N[KMG]>    minsta filstorlek; K=1024, M=K*1024, G=M*1024\n"
 "    --max-size <N[KMG]>    största filstorlek; samma suffix\n"
-"Exempel: ”search global linux iso --type Iso --min-size 100M” returnerar\n"
-"resultat för ”linux iso” av filtypen Iso som är minst 100 MiB.\n"
+"    --min-bitrate <kbps>   heltal, 0-1000000\n"
+"    --min-duration <sec>   heltal, 0-86400\n"
+"    --codec <text> --title <text> --album <text> --artist <text>\n"
+"Sätt medietext som innehåller blanksteg inom citattecken.\n"
+"Kad använder mediefilter; eD2k-servrar kan ignorera dem.\n"
+"Exempel: 'search global linux iso --type Iso --min-size 100M' ger\n"
+"resultat för ”linux iso” av filtypen Iso på minst 100 MiB.\n"
 
 #: src/TextClient.cpp
 msgid "Execute a global search."
@@ -10077,31 +10039,28 @@ msgid "Execute a kad search"
 msgstr "Utför en kadsökning"
 
 #: src/TextClient.cpp
-#, fuzzy
 msgid "Execute an eD2k and Kad search"
-msgstr "Utför en kadsökning"
+msgstr "Utför en eD2k- och Kad-sökning"
 
 #: src/TextClient.cpp
 msgid "List retained search IDs and queries."
-msgstr ""
+msgstr "Lista bevarade sök-ID och frågor."
 
 #: src/TextClient.cpp
-#, fuzzy
 msgid "Stop a search, keeping its results."
-msgstr "Ingen annan källa har den här delen"
+msgstr "Stoppa en sökning och behåll resultaten."
 
 #: src/TextClient.cpp
 msgid "Requires a search ID from 'search list'."
-msgstr ""
+msgstr "Kräver ett sök-ID från 'search list'."
 
 #: src/TextClient.cpp
-#, fuzzy
 msgid "Request more Kad search results."
-msgstr "Antal sökresultat: %i\n"
+msgstr "Begär fler Kad-sökresultat."
 
 #: src/TextClient.cpp
 msgid "Requires a search ID from 'search list'. Further results are not guaranteed."
-msgstr ""
+msgstr "Kräver ett sök-ID från 'search list'. Ytterligare resultat är inte garanterade."
 
 #: src/TextClient.cpp
 msgid "Show the results of a search."
@@ -10112,8 +10071,8 @@ msgid ""
 "Return the results of a search.\n"
 "Optionally takes a search id (from 'search ...'); with no id, returns the results of the most recently started search.\n"
 msgstr ""
-"Returnera resultatet av en sökning.\n"
-"Tar valfritt ett sök-ID (från ”search ...”); utan ID returneras resultatet av den senast startade sökningen.\n"
+"Visa sökresultaten.\n"
+"Du kan ange ett sök-ID (från 'search ...'); om inget ID anges visas resultaten från den senast startade sökningen.\n"
 
 #: src/TextClient.cpp
 msgid "Show the progress of a search."
@@ -10125,11 +10084,11 @@ msgid ""
 "Optionally takes a search id; with no id, shows the progress of the most recently started search.\n"
 msgstr ""
 "Visa förloppet för en sökning.\n"
-"Tar valfritt ett sök-ID; utan ID visas förloppet för den senast startade sökningen.\n"
+"Du kan ange ett sök-ID. Om inget ID anges visas förloppet för den senast startade sökningen.\n"
 
 #: src/TextClient.cpp
 msgid "Start downloading a file"
-msgstr "Börja ladda ner en fil"
+msgstr "Börja hämta en fil"
 
 #: src/TextClient.cpp
 msgid ""
@@ -10137,6 +10096,9 @@ msgid ""
 "Without an id, the number refers to the last 'results' output, or to the most recently started search if nothing was listed yet.\n"
 "Example: 'download 12' downloads file 12 of the last results; 'download 12 3' downloads file 12 of search 3.\n"
 msgstr ""
+"Ange numret på en fil från 'results', eventuellt följt av ett sök-ID.\n"
+"Utan ID avser numret den senaste utmatningen från 'results', eller den senast startade sökningen om inga resultat har listats ännu.\n"
+"Exempel: 'download 12' hämtar fil 12 från de senaste resultaten. 'download 12 3' hämtar fil 12 från sökning 3.\n"
 
 #: src/TextClient.cpp
 msgid "Pause download."
@@ -10156,7 +10118,7 @@ msgstr "Ställ in hämtningsprioritet."
 
 #: src/TextClient.cpp
 msgid "Set priority of a download to Low, Normal, High or Auto.\n"
-msgstr "Sätt prioritet för en nedladdning till Låg, Normal, Hög eller Auto.\n"
+msgstr "Sätt prioritet för en hämtning till Låg, Normal, Hög eller Auto.\n"
 
 #: src/TextClient.cpp
 msgid "Set priority to low."
@@ -10257,42 +10219,42 @@ msgstr "Verifiera lokala data (%s): FEL HITTADES! %s Misslyckade block: MD4: %s.
 #: src/ThreadTasks.cpp
 #, c-format
 msgid "Verify Local Data: file %s was removed before it could be checked."
-msgstr ""
+msgstr "Verifiera lokala data: filen %s togs bort innan den kunde kontrolleras."
 
 #: src/ThreadTasks.cpp
 #, c-format
 msgid "Verify Local Data: could not read %s, so it was not checked."
-msgstr ""
+msgstr "Verifiera lokala data: kunde inte läsa %s, så den kontrollerades inte."
 
 #: src/ThreadTasks.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Verify Local Data: ERRORS FOUND! %s Size on disk: %u bytes, expected: %u bytes."
-msgstr "Verifiera lokala data (%s): FEL HITTADES! %s Misslyckade block: MD4: %s. %s %s"
+msgstr "Verifiera lokala data: FEL HITTADE! %s Storlek på disk: %u byte, förväntad: %u byte."
 
 #: src/ThreadTasks.cpp
 #, c-format
 msgid "Verify Local Data: %s is larger than aMule supports, so it was not checked."
-msgstr ""
+msgstr "Verifiera lokala data: %s är större än vad aMule stöder, så den kontrollerades inte."
 
 #: src/ThreadTasks.cpp
 #, c-format
 msgid "Verify Local Data: %s is empty, so there is nothing to check."
-msgstr ""
+msgstr "Verifiera lokala data: %s är tom, så det finns inget att kontrollera."
 
 #: src/ThreadTasks.cpp
 #, c-format
 msgid "Verify Local Data: missing MD4 hashes for %s, so it was not checked."
-msgstr ""
+msgstr "Verifiera lokala data: MD4-hashar saknas för %s, så den kontrollerades inte."
 
 #: src/ThreadTasks.cpp
 #, c-format
 msgid "Verify Local Data: %s was removed or changed during the check, which did not finish."
-msgstr ""
+msgstr "Verifiera lokala data: %s togs bort eller ändrades under kontrollen, som inte avslutades."
 
 #: src/ThreadTasks.cpp
 #, c-format
 msgid "Verify Local Data: could not read %s, so the check did not finish: %s"
-msgstr ""
+msgstr "Verifiera lokala data: kunde inte läsa %s, så kontrollen slutfördes inte: %s"
 
 #: src/ThreadTasks.cpp
 #, c-format
@@ -10342,14 +10304,14 @@ msgid "Hashset requested for unknown file: %s"
 msgstr "HashSet begärd för okänd fil: %s"
 
 #: src/UploadDiskIOThread.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not start the upload disk readers: %s"
-msgstr "Kunde inte starta en Kad-sökning"
+msgstr "Kunde inte starta uppladdningsdiskläsarna: %s"
 
 #: src/UploadDiskIOThread.cpp
 #, c-format
 msgid "Upload disk reader error: %s"
-msgstr ""
+msgstr "Fel vid diskläsning för uppladdning: %s"
 
 #: src/UploadDiskIOThread.cpp
 #, c-format
@@ -10369,7 +10331,7 @@ msgstr "Uppskjuter uppladdning av filen: %s"
 #: src/UserEvents.cpp
 #, c-format
 msgid "Command '%s' was not run on '%s' event: %s"
-msgstr ""
+msgstr "Kommandot '%s' kördes inte vid händelsen '%s': %s"
 
 #: src/UserEvents.cpp
 #, c-format
@@ -10378,12 +10340,11 @@ msgstr "Det gick inte att köra kommandot '%s' på '%s' händelsen."
 
 #: src/UserEvents.h
 msgid "Download completed"
-msgstr "Nedladdning avslutad"
+msgstr "Hämtning avslutad"
 
 #: src/UserEvents.h
-#, fuzzy
 msgid "The full path to the file (empty in remote GUI mode)."
-msgstr "Den fullständiga sökvägen till filen."
+msgstr "Den fullständiga sökvägen till filen (tom i fjärrstyrt GUI-läge)."
 
 #: src/UserEvents.h
 msgid "The name of the file without path component."
@@ -10399,7 +10360,7 @@ msgstr "Storleken på filen i bytes."
 
 #: src/UserEvents.h
 msgid "Cumulative download activity time."
-msgstr "Ackumulerad nedladdningsaktivitetstid."
+msgstr "Ackumulerad aktiv hämtningstid."
 
 #: src/UserEvents.h
 msgid "New chat session started"
@@ -10505,7 +10466,7 @@ msgstr "Öppna en fil för att beräkna dess ed2k-länk"
 
 #: src/utils/aLinkCreator/src/alcframe.cpp
 msgid "Copy computed eD2k link to clipboard"
-msgstr "Kopiera beräknad ED2K-adress till urklipp"
+msgstr "Kopiera den beräknade eD2k-länken till urklipp"
 
 #: src/utils/aLinkCreator/src/alcframe.cpp
 msgid "Save as"
@@ -10513,7 +10474,7 @@ msgstr "Spara som"
 
 #: src/utils/aLinkCreator/src/alcframe.cpp
 msgid "Save computed eD2k link to file"
-msgstr "Spara beräknad ED2K-länk till fil"
+msgstr "Spara den beräknade eD2k-länken i en fil"
 
 #: src/utils/aLinkCreator/src/alcframe.cpp
 msgid "About aLinkCreator"
@@ -10521,7 +10482,7 @@ msgstr "Om aLinkCreator"
 
 #: src/utils/aLinkCreator/src/alcframe.cpp
 msgid "Select the file you want to compute the eD2k link"
-msgstr "Välj den fil du vill beräkna ED2K-länk för"
+msgstr "Välj filen som du vill beräkna en eD2k-länk för"
 
 #: src/utils/aLinkCreator/src/alcframe.cpp
 msgid "Can't open the clipboard"
@@ -10533,7 +10494,7 @@ msgstr "Inget att kopiera just nu!"
 
 #: src/utils/aLinkCreator/src/alcframe.cpp
 msgid "Select the file to your computed eD2k link"
-msgstr "Välj filen för din beräknade ED2K-länk"
+msgstr "Välj filen där den beräknade eD2k-länken ska sparas"
 
 #: src/utils/aLinkCreator/src/alcframe.cpp
 msgid "Unable to open "
@@ -10581,7 +10542,7 @@ msgstr "Räknar ut MD4-Hash ..."
 
 #: src/utils/aLinkCreator/src/alcframe.cpp
 msgid "Computing eD2k Hashes..."
-msgstr "Räknar ut ED2K-Hashar ..."
+msgstr "Beräknar eD2k-hashvärden..."
 
 #: src/utils/aLinkCreator/src/alcframe.cpp src/utils/aLinkCreator/src/md4.cpp
 msgid "Cancelled !"
@@ -10815,7 +10776,7 @@ msgstr " med "
 
 #: src/utils/wxCas/src/wxcasframe.cpp
 msgid "Total Download: "
-msgstr "Totalt Laddat ner: "
+msgstr "Totalt hämtat: "
 
 #: src/utils/wxCas/src/wxcasframe.cpp
 msgid ", Upload: "
@@ -10823,7 +10784,7 @@ msgstr ", Ladda upp: "
 
 #: src/utils/wxCas/src/wxcasframe.cpp
 msgid "Session Download: "
-msgstr "Session nerladdning: "
+msgstr "Hämtat under sessionen: "
 
 #: src/utils/wxCas/src/wxcasframe.cpp
 msgid "Download: "
@@ -10986,7 +10947,7 @@ msgid ""
 "aMule daemon (amuled.exe) appears to be running from $INSTDIR.\n"
 "Please stop it and try again."
 msgstr ""
-"aMule-demonen (amuled.exe) verkar köras från $INSTDIR.\n"
+"aMule-bakgrundstjänsten (amuled.exe) verkar köras från $INSTDIR.\n"
 "Stoppa den och försök igen."
 
 #: packaging/windows/installer_strings.c
@@ -11012,61 +10973,60 @@ msgstr "Tar bort användardata vid $APPDATA\\aMule..."
 #: src/kademlia/kademlia/Indexed.cpp
 #, c-format
 msgid "Kad could not read %s. It was renamed to %s.bad, and a new index will be saved at shutdown."
-msgstr ""
+msgstr "Kad kunde inte läsa %s. Filen döptes om till %s.bad, och ett nytt index kommer att sparas vid avstängning."
 
 #: src/kademlia/kademlia/Indexed.cpp
 #, c-format
 msgid "Kad could not preserve the unreadable index %s as %s.bad: %s. Its original file will not be overwritten."
-msgstr ""
+msgstr "Kad kunde inte bevara det oläsbara indexet %s som %s.bad: %s. Dess originalfil kommer inte att skrivas över."
 
 #: src/kademlia/kademlia/Indexed.cpp
 msgid "Kad could not load its saved index. Existing index files were preserved."
-msgstr ""
+msgstr "Kad kunde inte ladda sitt sparade index. Befintliga indexfiler bevarades."
 
 #: src/kademlia/kademlia/Indexed.cpp
 msgid "Kad could not save an index. The previous copy of that file was preserved."
-msgstr ""
+msgstr "Kad kunde inte spara ett index. Den tidigare kopian av den filen bevarades."
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Could not remove legacy ECPassword; cleanup will be retried on restart."
-msgstr ""
+msgstr "Kunde inte ta bort äldre ECPassword; rensning kommer att göras om vid omstart."
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Could not persist ECPasswordVerifier; using the legacy ECPassword in memory for this run. Migration will be retried on restart."
-msgstr ""
+msgstr "Det gick inte att lagra ECPasswordVerifier. Det äldre ECPassword används i minnet under denna körning. Migreringen görs om vid omstart."
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
-#, fuzzy
 msgid "Could not generate ECPasswordVerifier; external connections are disabled."
-msgstr "Lösenord sparad och extern anslutning aktiverad."
+msgstr "Kunde inte generera ECPasswordVerifier; externa anslutningar är inaktiverade."
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "EC password change rejected: could not generate ECPasswordVerifier. The active credential is unchanged."
-msgstr ""
+msgstr "Ändring av EC-lösenord avvisades. Det gick inte att skapa ECPasswordVerifier. De aktiva inloggningsuppgifterna är oförändrade."
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "EC password change rejected: could not persist ECPasswordVerifier. The active credential is unchanged."
-msgstr ""
+msgstr "Ändring av EC-lösenord avvisades. Det gick inte att lagra ECPasswordVerifier. De aktiva inloggningsuppgifterna är oförändrade."
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "EC password change rejected: could not store ECPasswordVerifier. The active credential is unchanged."
-msgstr ""
+msgstr "Ändring av EC-lösenord avvisades. Det gick inte att lagra ECPasswordVerifier. De aktiva inloggningsuppgifterna är oförändrade."
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "ECPassword contains an invalid or empty-password digest. Run amuled --set-ec-pass-stdin to set a new EC password."
-msgstr ""
+msgstr "ECPassword innehåller ett ogiltigt eller tomt lösenordssammandrag. Kör amuled --set-ec-pass-stdin för att ställa in ett nytt EC-lösenord."
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Invalid or unsupported ECPasswordVerifier; refusing external connections."
-msgstr ""
+msgstr "Ogiltig eller ej stödd ECPasswordVerifier; vägrar externa anslutningar."
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Could not compare legacy ECPassword with ECPasswordVerifier; refusing external connections."
-msgstr ""
+msgstr "Kunde inte jämföra äldre ECPassword med ECPasswordVerifier; vägrar externa anslutningar."
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
-msgstr ""
+msgstr "Migrerar ett ändrat äldre ECPassword efter nedgradering. Den tidigare verifieraren autentiserar inte längre denna körning."
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "Aktivera Utförlig Debug-loggning."

@@ -1865,19 +1865,53 @@ msgstr "Έχει κατεβεί"
 msgid "Connection"
 msgstr "Σύνδεση"
 
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Queue Position"
+msgstr "Βαθμολογία αναμονής"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Score"
+msgstr "Σκορ"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Wait Time"
+msgstr "Εν αναμονή"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Last Re-ask"
+msgstr "Τελευταία λήψη"
+
+#: src/ClientsListCtrl.cpp
+msgid "Turn Failures"
+msgstr ""
+
 #: src/ClientsWnd.cpp
 #, fuzzy
 msgid "Downloading from"
 msgstr "Κατεβαίνει"
 
+#: src/ClientsWnd.cpp src/OtherFunctions.cpp src/TransferWnd.cpp
+msgid "Active"
+msgstr "Ενεργό"
+
+#: src/ClientsWnd.cpp
+#, fuzzy
+msgid "Upload queue"
+msgstr "Ταχύτητα ανεβάσματος"
+
+#: src/ClientsWnd.cpp
+#, fuzzy
+msgid "Queue"
+msgstr "Εν αναμονή"
+
 #: src/ClientsWnd.cpp
 #, fuzzy
 msgid "Uploading to"
 msgstr "Ανέβασμα"
-
-#: src/ClientsWnd.cpp src/OtherFunctions.cpp src/TransferWnd.cpp
-msgid "Active"
-msgstr "Ενεργό"
 
 #: src/ClientsWnd.cpp
 #, fuzzy

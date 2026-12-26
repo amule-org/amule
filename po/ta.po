@@ -1794,16 +1794,44 @@ msgstr ""
 msgid "Connection"
 msgstr ""
 
+#: src/ClientsListCtrl.cpp
+msgid "Queue Position"
+msgstr ""
+
+#: src/ClientsListCtrl.cpp
+msgid "Score"
+msgstr ""
+
+#: src/ClientsListCtrl.cpp
+msgid "Wait Time"
+msgstr ""
+
+#: src/ClientsListCtrl.cpp
+msgid "Last Re-ask"
+msgstr ""
+
+#: src/ClientsListCtrl.cpp
+msgid "Turn Failures"
+msgstr ""
+
 #: src/ClientsWnd.cpp
 msgid "Downloading from"
 msgstr ""
 
-#: src/ClientsWnd.cpp
-msgid "Uploading to"
-msgstr ""
-
 #: src/ClientsWnd.cpp src/OtherFunctions.cpp src/TransferWnd.cpp
 msgid "Active"
+msgstr ""
+
+#: src/ClientsWnd.cpp
+msgid "Upload queue"
+msgstr ""
+
+#: src/ClientsWnd.cpp
+msgid "Queue"
+msgstr ""
+
+#: src/ClientsWnd.cpp
+msgid "Uploading to"
 msgstr ""
 
 #: src/ClientsWnd.cpp

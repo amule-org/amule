@@ -1842,17 +1842,49 @@ msgstr "ডাউনলোড করা হয়েছে"
 msgid "Connection"
 msgstr "সংযোগ"
 
-#: src/ClientsWnd.cpp
-msgid "Downloading from"
+#: src/ClientsListCtrl.cpp
+msgid "Queue Position"
+msgstr ""
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Score"
+msgstr "স্কোর"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Wait Time"
+msgstr "অপেক্ষমাণ"
+
+#: src/ClientsListCtrl.cpp
+msgid "Last Re-ask"
+msgstr ""
+
+#: src/ClientsListCtrl.cpp
+msgid "Turn Failures"
 msgstr ""
 
 #: src/ClientsWnd.cpp
-msgid "Uploading to"
+msgid "Downloading from"
 msgstr ""
 
 #: src/ClientsWnd.cpp src/OtherFunctions.cpp src/TransferWnd.cpp
 msgid "Active"
 msgstr "সক্রিয়"
+
+#: src/ClientsWnd.cpp
+#, fuzzy
+msgid "Upload queue"
+msgstr "আপলোড গতি"
+
+#: src/ClientsWnd.cpp
+#, fuzzy
+msgid "Queue"
+msgstr "সারিবদ্ধ"
+
+#: src/ClientsWnd.cpp
+msgid "Uploading to"
+msgstr ""
 
 #: src/ClientsWnd.cpp
 msgid "Known"

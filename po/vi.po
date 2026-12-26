@@ -1832,17 +1832,49 @@ msgstr "Đã tải xuống"
 msgid "Connection"
 msgstr "Kết nối"
 
-#: src/ClientsWnd.cpp
-msgid "Downloading from"
+#: src/ClientsListCtrl.cpp
+msgid "Queue Position"
+msgstr ""
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Score"
+msgstr "Điểm số"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Wait Time"
+msgstr "Đang chờ"
+
+#: src/ClientsListCtrl.cpp
+msgid "Last Re-ask"
+msgstr ""
+
+#: src/ClientsListCtrl.cpp
+msgid "Turn Failures"
 msgstr ""
 
 #: src/ClientsWnd.cpp
-msgid "Uploading to"
+msgid "Downloading from"
 msgstr ""
 
 #: src/ClientsWnd.cpp src/OtherFunctions.cpp src/TransferWnd.cpp
 msgid "Active"
 msgstr "Đang hoạt động"
+
+#: src/ClientsWnd.cpp
+#, fuzzy
+msgid "Upload queue"
+msgstr "Tốc độ tải lên"
+
+#: src/ClientsWnd.cpp
+#, fuzzy
+msgid "Queue"
+msgstr "Đang xếp hàng"
+
+#: src/ClientsWnd.cpp
+msgid "Uploading to"
+msgstr ""
 
 #: src/ClientsWnd.cpp
 msgid "Known"

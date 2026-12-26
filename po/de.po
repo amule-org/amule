@@ -8,21 +8,25 @@
 # Michael Weyershäuser <thedude0001@gmx.de>, 2005.
 # ihmselbst <griesotron@tiscalinet.de>, 2005, 2006.
 # SPDX-FileCopyrightText: 2007, 2026 Werner Mahr <werner@vollstreckernet.de>
-#
+# Paul Reit <paulreit77@users.noreply.hosted.weblate.org>, 2026.
+# Tobias Macher <psswitchg@users.noreply.hosted.weblate.org>, 2026.
+# Jens Burbach <jensburbach809@users.noreply.hosted.weblate.org>, 2026.
+# Franziska <iznarf@users.noreply.hosted.weblate.org>, 2026.
+# Diego Heras <ngosang@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-10-27 11:03+0000\n"
-"Last-Translator: Werner Mahr <werner@vollstreckernet.de>\n"
+"PO-Revision-Date: 2026-12-26 00:15+0000\n"
+"Last-Translator: Diego Heras <ngosang@users.noreply.hosted.weblate.org>\n"
 "Language-Team: German <https://hosted.weblate.org/projects/amule/amule-application/de/>\n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Lokalize 26.04.0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 #: src/AboutDialog.cpp
 msgid "About aMule"
@@ -126,7 +130,6 @@ msgid "The specified userhash is not valid!"
 msgstr "Die angegebene Benutzerprüfsumme ist nicht gültig!"
 
 #: src/AppImageIntegration.cpp
-#, fuzzy
 msgid ""
 "aMule can install desktop launchers, icons, and shell command shortcuts into your home directory so it appears in your application menu like a regularly installed app.\n"
 "\n"
@@ -134,7 +137,9 @@ msgid ""
 "\n"
 "Install desktop integration now?"
 msgstr ""
-"aMule kann einen Desktop-Starter und ein Icon in Ihrem persönlichen Verzeichnis installieren, damit es im Anwendungsmenü wie eine normal installierte Anwendung erscheint. Dies ist reversibel — die Dateien liegen unter ~/.local/share/applications und ~/.local/share/icons und können jederzeit entfernt werden.\n"
+"aMule kann Desktop-Starter, Symbole und Verknüpfungen für Shell-Befehle in deinem Home-Verzeichnis installieren, sodass es in deinem Anwendungsmenü wie eine regulär installierte Anwendung erscheint.\n"
+"\n"
+"Dies ist umkehrbar - die Dateien befinden sich unter ~/.local/share/applications, ~/.local/share/icons und ~/.local/bin und können jederzeit entfernt werden.\n"
 "\n"
 "Desktop-Integration jetzt installieren?"
 
@@ -173,9 +178,9 @@ msgid "Cannot install desktop integration: failed to write %s. Check that your h
 msgstr "Desktop-Integration konnte nicht installiert werden: Schreiben von %s fehlgeschlagen. Prüfen Sie, ob Ihr persönliches Verzeichnis schreibbar ist."
 
 #: src/AppImageIntegration.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "AppImage integration: aMule added to your application menu (%d shell shortcuts under ~/.local/bin)."
-msgstr "AppImage-Integration: aMule wurde zu Ihrem Anwendungsmenü hinzugefügt."
+msgstr "AppImage-Integration: aMule wurde deinem Anwendungsmenü hinzugefügt (%d Shell-Verknüpfungen unter ~/.local/bin)."
 
 #: src/AppImageIntegration.cpp
 msgid ""
@@ -212,9 +217,8 @@ msgid "The connected core does not support deleting complete files from disk."
 msgstr "Der verbundene Kern unterstützt das Löschen vollständiger Dateien von der Festplatte nicht."
 
 #: src/GuiEvents.cpp src/amule-remote-gui.cpp
-#, fuzzy
 msgid "Delete from disk"
-msgstr "Kad getrennt"
+msgstr "Von der Festplatte löschen"
 
 #: src/GuiEvents.cpp
 #, c-format
@@ -285,6 +289,11 @@ msgid ""
 "\n"
 "That is not a running copy of aMule, so there is nothing to bring to the front. Close the other program, or delete the lock file while aMule is not running."
 msgstr ""
+"Ein anderes Programm hält die Sperrdatei von aMule:\n"
+"\n"
+"%s\n"
+"\n"
+"Das ist keine laufende Instanz von aMule, daher gibt es kein Fenster, das in den Vordergrund geholt werden könnte. Schließe das andere Programm oder lösche die Sperrdatei, während aMule nicht läuft."
 
 #: src/amuleAppCommon.cpp
 #, c-format
@@ -308,9 +317,9 @@ msgid "Restricted permissions on %s to owner-only."
 msgstr "Zugriffsrechte für %s auf \"nur Eigentümer\" eingeschränkt."
 
 #: src/amuleAppCommon.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Collection file not found: %s"
-msgstr "Index-Datei nicht gefunden: "
+msgstr "Sammlungsdatei nicht gefunden: %s"
 
 #: src/amuleAppCommon.cpp
 #, fuzzy, c-format
@@ -318,9 +327,9 @@ msgid "Invalid or empty collection file: %s"
 msgstr "Konnte Liste der freigegebenen Dateien von Benutzer '%s' nicht abrufen"
 
 #: src/amuleAppCommon.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "No usable links in collection: %s"
-msgstr "Keine freigebbaren Dateien im Ordner gefunden: %s"
+msgstr "Keine verwendbaren Verweise in der Sammlung: %s"
 
 #: src/amuleAppCommon.cpp
 #, c-format
@@ -335,9 +344,9 @@ msgid "Cannot convert magnet link to eD2k: %s"
 msgstr "Kann Magnet-Verweis nicht in eD2k umwandeln: %s"
 
 #: src/amuleAppCommon.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Invalid eD2k link \"%s\" - ERROR: %s"
-msgstr "Ungültiger eD2k-Link! Fehler: %s"
+msgstr "Ungültiger eD2k-Verweis \"%s\" - FEHLER: %s"
 
 #: src/amule.cpp
 msgid "Now, exiting main app..."
@@ -362,9 +371,9 @@ msgid "Terminating amuleapi instance with pid '%d' ... "
 msgstr "Beende amuleapi-Instanz mit pid '%d' ... "
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Killing amuleapi instance with pid '%d' ... "
-msgstr "Erzwinge Beenden der amuleweb-Instanz mit pid '%d' ... "
+msgstr "Erzwinge Beenden der amuleapi-Instanz mit pid '%d' ... "
 
 #: src/amule.cpp src/ClientNameCellDrawing.cpp src/ClientRef.cpp
 #: src/FileDetailDialog.cpp src/SearchDlg.cpp src/ServerListCtrl.cpp
@@ -377,9 +386,8 @@ msgid "aMule OnExit: Terminating core."
 msgstr "aMule OnExit: Beende Programmkern."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Saving search results..."
-msgstr "Suchresultate:"
+msgstr "Suchergebnisse werden gespeichert..."
 
 #: src/amule.cpp
 #, fuzzy
@@ -415,7 +423,7 @@ msgstr "- TCP-Port geändert.\n"
 
 #: src/amule.cpp
 msgid "Could not save AcceptExternalConnections to amule.conf."
-msgstr ""
+msgstr "AcceptExternalConnections konnte nicht in amule.conf gespeichert werden."
 
 #: src/amule.cpp
 msgid "Password set and external connections enabled."
@@ -434,7 +442,7 @@ msgstr "Peer-to-Peer-Datenverkehr von aMule wird an Schnittstelle gebunden: %s (
 #: src/amule.cpp
 #, c-format
 msgid "WARNING: configured network interface '%s' was not found - traffic is NOT bound to it and may leave via the default route. Check the interface name in Preferences."
-msgstr ""
+msgstr "WARNUNG: Die konfigurierte Netzwerkschnittstelle '%s' wurde nicht gefunden - der Datenverkehr ist NICHT an sie gebunden und läuft möglicherweise über die Standardroute. Überprüfe den Namen der Schnittstelle in den Einstellungen."
 
 #: src/amule.cpp
 #, c-format
@@ -444,7 +452,7 @@ msgstr ""
 #: src/amule.cpp src/LibSocketAsio.cpp
 #, c-format
 msgid "WARNING: could not bind to network interface '%s' - traffic may leave via the default route."
-msgstr ""
+msgstr "WARNUNG: Bindung an Netzwerkschnittstelle '%s' nicht möglich - Datenverkehr könnte über die Standardroute laufen."
 
 #: src/amule.cpp
 msgid "Your locale has been changed to System Default due to a configuration change. Sorry."
@@ -459,48 +467,43 @@ msgid "WARNING"
 msgstr "WARNUNG"
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Loading known files"
-msgstr "Lade temporäre Dateien von %s."
+msgstr "Lade bekannte Dateien"
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Loading known files (%u of %u)"
-msgstr "Lade temporäre Dateien von %s."
+msgstr "Lade bekannte Dateien (%u von %u)"
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Loading credits"
-msgstr "Freigegebene Dateien neu laden..."
+msgstr "Lade Credits"
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Loading IP filter"
-msgstr "Lade temporäre Dateien von %s."
+msgstr "Lade IP-Filter"
 
 #: src/amule.cpp
 msgid "Initializing network"
 msgstr ""
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Loading temp files"
-msgstr "Lade temporäre Dateien von %s."
+msgstr "Lade temporäre Dateien"
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Loading temp files (%u of %u)"
-msgstr "Lade temporäre Dateien von %s."
+msgstr "Lade temporäre Dateien (%u von %u)"
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Loading shared files"
-msgstr "Freigegebene Dateien neu laden..."
+msgstr "Lade freigegebene Dateien"
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Loading shared files (%u)"
-msgstr "Freigegebene Dateien neu laden..."
+msgstr "Lade freigegebene Dateien (%u)"
 
 #: src/amule.cpp
 #, fuzzy
@@ -535,7 +538,7 @@ msgstr ""
 #: src/amule.cpp
 #, c-format
 msgid "Could not write the amuleapi EC token to %s; amuleapi will fall back to its configured password."
-msgstr ""
+msgstr "Das amuleapi-EC-Token konnte nicht in %s geschrieben werden; amuleapi wird auf das konfigurierte Passwort zurückgreifen."
 
 #: src/amule.cpp
 msgid "An exception occurred while launching amuleapi."
@@ -551,9 +554,8 @@ msgid "Could not launch amuleapi during automatic restart."
 msgstr "amuleapi konnte während des automatischen Neustarts nicht gestartet werden."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "You requested to run amuleapi on startup, but the amuleapi binary cannot be run. Please install the package containing aMule's REST API server, or build aMule from source with -DBUILD_AMULEAPI=YES and install it."
-msgstr "Du hast \"amuleweb zusammen mit aMule starten\" aktiviert, allerdings kann die amuleweb-Programmdatei nicht gestartet werden. Bitte installiere das Paket, das amuleweb enthält, oder kompiliere aMule mit -DBUILD_WEBSERVER=YES  neu und installiere dies."
+msgstr "Du hast angefordert, amuleapi beim Start auszuführen, allerdings kann die amuleapi-Programmdatei nicht gestartet werden. Bitte installiere das Paket, das den REST-API-Server von aMule enthält, oder kompiliere aMule mit -DBUILD_AMULEAPI=YES neu und installiere es."
 
 #: src/amule.cpp src/amule-remote-gui.cpp src/DownloadQueue.cpp
 #: src/EditServerListDlg.cpp src/PrefsUnifiedDlg.cpp src/SearchDlg.cpp
@@ -561,9 +563,9 @@ msgid "ERROR"
 msgstr "FEHLER"
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not remove the amuleapi EC token file: %s"
-msgstr "Konnte den Autostart-Bei-Login Eintrag nicht entfernen."
+msgstr "Die amuleapi-EC-Token-Datei konnte nicht entfernt werden: %s"
 
 #: src/amule.cpp
 #, c-format
@@ -628,9 +630,9 @@ msgid "Could not rebind the server UDP port %u; no sockets were changed.\n"
 msgstr "Der Server-UDP-Port %u konnte nicht neu gebunden werden; es wurden keine Sockets geändert.\n"
 
 #: src/amule.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not rebind the P2P TCP port %u. %s"
-msgstr "FEHLER: Kann nicht auf TCP-Port lauschen."
+msgstr "Der P2P-TCP-Port %u konnte nicht neu gebunden werden. %s"
 
 #: src/amule.cpp
 msgid "The previous listener and server UDP socket remain active.\n"
@@ -671,7 +673,7 @@ msgstr "Erstellen der aMule OnlineSig-Datei gescheitert"
 
 #: src/amule.cpp
 msgid "The selected locale seems not to be installed on your box. (Note: I'll try to set it anyway)"
-msgstr "Die ausgewählte Locale scheint nicht auf dem System installiert zu sein.(INFO: Ich werde trotzdem versuchen, sie zu setzen)"
+msgstr "Die ausgewählte Locale scheint auf deinem System nicht installiert zu sein. (Hinweis: Ich werde trotzdem versuchen, sie zu setzen)"
 
 #: src/amule.cpp
 #, c-format
@@ -967,7 +969,7 @@ msgstr "Einstellungen"
 
 #: src/amuleDlg.cpp
 msgid "Navigate"
-msgstr ""
+msgstr "Navigieren"
 
 #: src/amuleDlg.cpp
 #, fuzzy, c-format
@@ -980,14 +982,19 @@ msgid "New version available"
 msgstr "Nicht verfügbar"
 
 #: src/amuleDlg.cpp
-#, fuzzy, c-format
+#, c-format
 msgid ""
 "A new version of aMule (%s) is available.\n"
 "\n"
 "You are running %s.\n"
 "\n"
 "Would you like to open the download page?"
-msgstr "Die neueste Version kann man immer auf https://github.com/amule-org/amule/releases/latest finden."
+msgstr ""
+"Eine neue Version von aMule (%s) ist verfügbar.\n"
+"\n"
+"Du verwendest Version %s.\n"
+"\n"
+"Möchtest du die Downloadseite öffnen?"
 
 #: src/amuleDlg.cpp
 msgid "aMule dialog destroyed"
@@ -1333,21 +1340,20 @@ msgstr "Alle"
 
 #: src/amule-remote-gui.cpp
 msgid "The EC password changed on the daemon, but the saved client password could not be updated."
-msgstr ""
+msgstr "Das EC-Passwort auf dem Daemon wurde geändert, aber das gespeicherte Client-Passwort konnte nicht aktualisiert werden."
 
 #: src/amule-remote-gui.cpp src/muuli_wdr.cpp
 msgid "To allow a folder, add it to allowed-remote-dirs.dat in the daemon's configuration folder, one absolute path per line, then restart the daemon."
-msgstr ""
+msgstr "Um einen Ordner zuzulassen, füge ihn zu allowed-remote-dirs.dat im Konfigurationsordner des Daemons hinzu, ein absoluter Pfad pro Zeile, und starte dann den Daemon neu."
 
 #: src/amule-remote-gui.cpp
 #, c-format
 msgid "The daemon refused these folders because they are outside the folders it allows (configured on the daemon):%s"
-msgstr ""
+msgstr "Der Daemon hat diese Ordner abgelehnt, da sie außerhalb der (im Daemon konfigurierten) zulässigen Ordner liegen:%s"
 
 #: src/amule-remote-gui.cpp src/ExternalConn.cpp
-#, fuzzy
 msgid "The EC password was not changed."
-msgstr "- TCP-Port geändert.\n"
+msgstr "Das EC-Passwort wurde nicht geändert."
 
 #: src/amule-remote-gui.cpp
 #, fuzzy
@@ -1361,7 +1367,7 @@ msgstr "Nicht verfügbar"
 
 #: src/amule-remote-gui.cpp
 msgid "outside the folders the daemon allows (configured on the daemon)"
-msgstr ""
+msgstr "außerhalb der Ordner, die der Daemon zulässt (im Daemon konfiguriert)"
 
 #: src/amule-remote-gui.cpp
 #, fuzzy
@@ -1636,11 +1642,11 @@ msgstr[0] "%u Client zur Freundesliste hinzufügen?"
 msgstr[1] "%u Clients zur Freundesliste hinzufügen?"
 
 #: src/ClientContextActions.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Remove %u client from your friend list?"
 msgid_plural "Remove %u clients from your friend list?"
-msgstr[0] "Entferne von Freundesliste"
-msgstr[1] "Entferne von Freundesliste"
+msgstr[0] "%u Client aus deiner Freundesliste entfernen?"
+msgstr[1] "%u Clients aus deiner Freundesliste entfernen?"
 
 #: src/ClientContextActions.cpp
 #, c-format
@@ -1650,11 +1656,11 @@ msgstr[0] "%u ausgewählter Client konnte nicht zu deiner Freundesliste hinzugef
 msgstr[1] "%u ausgewählte Clients konnten nicht zu deiner Freundesliste hinzugefügt werden: Es ist keine Adresse für sie bekannt."
 
 #: src/ClientContextActions.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Request the shared files of %u client?"
 msgid_plural "Request the shared files of %u clients?"
-msgstr[0] "Liste freigegebener Dateien neu laden."
-msgstr[1] "Liste freigegebener Dateien neu laden."
+msgstr[0] "Die freigegebenen Dateien von %u Client anfordern?"
+msgstr[1] "Die freigegebenen Dateien von %u Clients anfordern?"
 
 #: src/ClientContextActions.cpp
 msgid "A connection is opened to each of them."
@@ -1767,9 +1773,8 @@ msgid "Total Uploaded"
 msgstr "Hochgeladen"
 
 #: src/ClientHistoryListCtrl.cpp src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Total Downloaded"
-msgstr "Gesamtdownload: "
+msgstr "Gesamtdownload"
 
 #: src/ClientHistoryListCtrl.cpp src/ClientsListCtrl.cpp src/muuli_wdr.cpp
 msgid "DL/UP modifier"
@@ -1884,19 +1889,53 @@ msgstr "Heruntergeladen"
 msgid "Connection"
 msgstr "Verbindung"
 
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Queue Position"
+msgstr "Wartepunkte"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Score"
+msgstr "Punkte"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Wait Time"
+msgstr "Warten"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Last Re-ask"
+msgstr "Letzter Empfang"
+
+#: src/ClientsListCtrl.cpp
+msgid "Turn Failures"
+msgstr ""
+
 #: src/ClientsWnd.cpp
 #, fuzzy
 msgid "Downloading from"
 msgstr "Herunterladen"
 
+#: src/ClientsWnd.cpp src/OtherFunctions.cpp src/TransferWnd.cpp
+msgid "Active"
+msgstr "Aktiv"
+
+#: src/ClientsWnd.cpp
+#, fuzzy
+msgid "Upload queue"
+msgstr "Upload-Geschwindigkeit"
+
+#: src/ClientsWnd.cpp
+#, fuzzy
+msgid "Queue"
+msgstr "In Warteschlange"
+
 #: src/ClientsWnd.cpp
 #, fuzzy
 msgid "Uploading to"
 msgstr "Hochladen"
-
-#: src/ClientsWnd.cpp src/OtherFunctions.cpp src/TransferWnd.cpp
-msgid "Active"
-msgstr "Aktiv"
 
 #: src/ClientsWnd.cpp
 #, fuzzy
@@ -2001,9 +2040,8 @@ msgid "Kad search can't be done if Kad is not running"
 msgstr "Kad-Suche kann nicht ausgeführt werden, wenn Kad nicht läuft"
 
 #: src/CommentDialogLst.cpp
-#, fuzzy
 msgid "Searching Kad for comments..."
-msgstr "Suche Kumpel für Verbindung mit niedriger ID"
+msgstr "Suche in Kad nach Kommentaren..."
 
 #: src/CommentDialogLst.cpp src/muuli_wdr.cpp
 msgid "No comments"
@@ -2567,9 +2605,9 @@ msgid "Downloads (%i)"
 msgstr "Downloads (%i)"
 
 #: src/DownloadListCtrl.cpp src/TransferWnd.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Total queue size: %s"
-msgstr "Gesamt-DL: %s"
+msgstr "Gesamtgröße der Warteschlange: %s"
 
 #: src/DownloadQueue.cpp
 #, c-format
@@ -2679,11 +2717,11 @@ msgstr ""
 
 #: src/ECSpecialMuleTags.cpp
 msgid "Refused a remote request to change the online-signature folder: it can only be set in the daemon's own configuration."
-msgstr ""
+msgstr "Eine Remote-Anfrage zur Änderung des Ordners für Online-Signaturen wurde abgelehnt: Dieser lässt sich ausschließlich in der Konfiguration des Daemons selbst festlegen."
 
 #: src/ECSpecialMuleTags.cpp
 msgid "Refused a remote request to change the follow-symlinks-in-shares setting: it can only be set in the daemon's own configuration."
-msgstr ""
+msgstr "Eine Remote-Anfrage zur Änderung der Einstellung, symbolischen Links in Freigaben zu folgen, wurde abgelehnt: Diese kann ausschließlich in der Konfiguration des Daemons selbst festgelegt werden."
 
 #: src/EditServerListDlg.cpp
 #, fuzzy
@@ -2732,7 +2770,7 @@ msgstr "Externe Verbindungen in der Konfigurationsdatei deaktiviert"
 #: src/ExternalConn.cpp
 #, c-format
 msgid "Remote clients cannot change folders: no folder is listed in %s"
-msgstr ""
+msgstr "Remote-Clients können keine Ordner ändern: In %s ist kein Ordner aufgeführt"
 
 #: src/ExternalConn.cpp
 msgid "External connections disabled in config file"
@@ -2766,7 +2804,7 @@ msgstr "Unbekannte Version"
 
 #: src/ExternalConn.cpp
 msgid "An EC client of version 3.3.0 or later is required."
-msgstr ""
+msgstr "Es ist ein EC-Client der Version 3.3.0 oder neuer erforderlich."
 
 #: src/ExternalConn.cpp
 msgid "Incorrect EC version ID, there might be binary incompatibility. Use core and remote from same snapshot."
@@ -2778,7 +2816,7 @@ msgstr "Du kannst nicht zu einer Release-Version von einer beliebigen Entwicklun
 
 #: src/ExternalConn.cpp
 msgid "Invalid SRP handshake or EC verifier."
-msgstr ""
+msgstr "Ungültiger SRP-Handshake oder EC-Verifier."
 
 #: src/ExternalConn.cpp
 msgid "Invalid protocol version."
@@ -2979,11 +3017,11 @@ msgstr ""
 
 #: src/ExternalConn.cpp
 msgid "Duplicate remote-control preference groups are not allowed."
-msgstr ""
+msgstr "Doppelte Einstellungsgruppen für die Fernsteuerung sind nicht zulässig."
 
 #: src/ExternalConn.cpp
 msgid "Only password-authenticated sessions may change the EC password."
-msgstr ""
+msgstr "Nur per Passwort authentifizierte Sitzungen dürfen das EC-Passwort ändern."
 
 #: src/ExternalConn.cpp src/PrefsUnifiedDlg.cpp
 #, fuzzy
@@ -3008,11 +3046,11 @@ msgstr "Passwort eingestellt und externe Verbindungen aktiviert."
 #: src/ExternalConn.cpp
 #, c-format
 msgid "EC password changed by %s"
-msgstr ""
+msgstr "EC-Passwort durch %s geändert"
 
 #: src/ExternalConn.cpp
 msgid "One or more folders were outside the allowed remote directories and were left unchanged."
-msgstr ""
+msgstr "Ein oder mehrere Ordner befanden sich außerhalb der zulässigen Remote-Verzeichnisse und wurden unverändert belassen."
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
 msgid "Only 99 categories are supported."
@@ -3020,7 +3058,7 @@ msgstr "Es werden nur 99 Kategorien unterstützt."
 
 #: src/ExternalConn.cpp
 msgid "The category folder is outside the allowed remote directories."
-msgstr ""
+msgstr "Der Kategorieordner liegt außerhalb der zulässigen Remote-Verzeichnisse."
 
 #: src/ExternalConn.cpp
 #, fuzzy
@@ -3434,7 +3472,7 @@ msgstr "FEHLER: '%s' konnte nicht mit der Standardanwendung geöffnet werden."
 
 #: src/FilterSelectionSummary.h
 msgid "The message filter is off; its selected rules are saved."
-msgstr ""
+msgstr "Der Nachrichtenfilter ist deaktiviert; die ausgewählten Regeln sind gespeichert."
 
 #: src/FilterSelectionSummary.h
 #, fuzzy
@@ -3454,27 +3492,27 @@ msgstr "Filtere Nachrichten von unbekannten Clients"
 #: src/FilterSelectionSummary.h
 #, c-format
 msgid "Messages containing any of these terms will be discarded (ignoring case): %s."
-msgstr ""
+msgstr "Nachrichten, die einen dieser Begriffe enthalten, werden verworfen (Groß-/Kleinschreibung wird ignoriert): %s."
 
 #: src/FilterSelectionSummary.h
 msgid "No messages will be discarded by the message filter: the word list is empty."
-msgstr ""
+msgstr "Es werden keine Nachrichten durch den Nachrichtenfilter verworfen: Die Wortliste ist leer."
 
 #: src/FilterSelectionSummary.h
 msgid "No messages will be discarded by the message filter: select at least one option."
-msgstr ""
+msgstr "Es werden keine Nachrichten durch den Nachrichtenfilter verworfen: Wähle mindestens eine Option aus."
 
 #: src/FilterSelectionSummary.h
 msgid "Current chats are exempt from these rules."
-msgstr ""
+msgstr "Aktuelle Chats sind von diesen Regeln ausgenommen."
 
 #: src/FilterSelectionSummary.h
 msgid "Advanced spam filtering for non-friends is also enabled."
-msgstr ""
+msgstr "Eine erweiterte Spam-Filterung für Nicht-Freunde ist ebenfalls aktiviert."
 
 #: src/FilterSelectionSummary.h
 msgid "First messages from non-friends require a CAPTCHA."
-msgstr ""
+msgstr "Für erste Nachrichten von Personen, mit denen man nicht befreundet ist, ist ein CAPTCHA erforderlich."
 
 #: src/FilterSelectionSummary.h
 #, fuzzy
@@ -3483,16 +3521,16 @@ msgstr "Zeige empfangene Nachrichten im Log an"
 
 #: src/FilterSelectionSummary.h
 msgid "File comment filtering is off."
-msgstr ""
+msgstr "Die Filterung von Dateikommentaren ist deaktiviert."
 
 #: src/FilterSelectionSummary.h
 msgid "No file comments will be hidden: the word list is empty."
-msgstr ""
+msgstr "Es werden keine Dateikommentare ausgeblendet: Die Wortliste ist leer."
 
 #: src/FilterSelectionSummary.h
 #, c-format
 msgid "File comments containing any of these literal terms will be hidden (ignoring case): %s."
-msgstr ""
+msgstr "Dateikommentare, die einen dieser Begriffe wörtlich enthalten, werden ausgeblendet (Groß-/Kleinschreibung wird ignoriert): %s."
 
 #: src/FirstRunWizard.cpp
 msgid "Mobile / 4G-5G (20 / 5 Mbit)"
@@ -3588,11 +3626,11 @@ msgstr "Kademlia"
 
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
 msgid "Standard TCP Port "
-msgstr "Standard-TCP-Port"
+msgstr "Standard-TCP-Port "
 
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
 msgid "Extended UDP port (Kad / global search) "
-msgstr "Erweiterter UDP-Port (Kad / globale Suche)"
+msgstr "Erweiterter UDP-Port (Kad / globale Suche) "
 
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
 msgid "Open ports on the router (UPnP, PCP)"
@@ -3821,7 +3859,7 @@ msgstr "HTTP-Download abgebrochen"
 #: src/HTTPDownload.cpp
 #, c-format
 msgid "Refusing to download %s: only http and https URLs are supported."
-msgstr ""
+msgstr "Herunterladen von %s verweigert: Es werden nur http- und https-URLs unterstützt."
 
 #: src/HTTPDownload.cpp
 #, c-format
@@ -4051,7 +4089,7 @@ msgstr "Kademlia: Suchbegriff zu kurz"
 
 #: src/kademlia/kademlia/SearchManager.cpp
 msgid "Kademlia: Search keyword is already on search list: "
-msgstr "Kademlia: Das Suchwort ist bereits auf der Suchliste."
+msgstr "Kademlia: Das Suchwort ist bereits auf der Suchliste: "
 
 #: src/kademlia/routing/RoutingZone.cpp
 msgid "Failed to read nodes.dat file - too old. This version (0) is not supported anymore."
@@ -4241,7 +4279,7 @@ msgstr "Kad-Anmerkungssuche für '%s' nicht gestartet: Eine andere Kad-Suche (z.
 #: src/KnownFile.cpp
 #, c-format
 msgid "Kad note search for '%s' not started: PrepareLookup failed"
-msgstr ""
+msgstr "Kad-Suche nach Anmerkungen für '%s' nicht gestartet: PrepareLookup fehlgeschlagen"
 
 #: src/KnownFile.cpp src/PartFileConvertDlg.cpp
 msgid "File name"
@@ -4340,9 +4378,8 @@ msgid "English (U.K.)"
 msgstr "Englisch (UK)"
 
 #: src/LanguageList.cpp
-#, fuzzy
 msgid "English (U.S.)"
-msgstr "Englisch (UK)"
+msgstr "Englisch (U.S.)"
 
 #: src/LanguageList.cpp
 msgid "Estonian"
@@ -4533,7 +4570,7 @@ msgstr "Externe Verbindungen: Falsche Antwort, Verhandlung fehlgeschlagen. Verbi
 
 #: src/libs/ec/cpp/RemoteConnect.cpp
 msgid "An EC daemon of version 3.3.0 or later is required."
-msgstr ""
+msgstr "Es ist ein EC-Daemon der Version 3.3.0 oder neuer erforderlich."
 
 #: src/libs/ec/cpp/RemoteConnect.cpp
 #, fuzzy
@@ -4550,7 +4587,7 @@ msgstr "Verbindung hergestellt."
 
 #: src/libs/ec/cpp/RemoteConnect.cpp
 msgid "External Connection: Access denied because: "
-msgstr "Externe Verbindungen: Zugriff verweigert wegen:"
+msgstr "Externe Verbindungen: Zugriff verweigert wegen: "
 
 #: src/libs/ec/cpp/RemoteConnect.cpp
 msgid "External Connection: Handshake failed."
@@ -4586,7 +4623,7 @@ msgstr "FEHLER: Kann nicht auf TCP-Port lauschen."
 
 #: src/MediaProbe.cpp
 msgid "Media metadata: bundled amule-media-probe helper is unavailable."
-msgstr ""
+msgstr "Medienmetadaten: Das mitgelieferte Hilfsprogramm amule-media-probe ist nicht verfügbar."
 
 #: src/MediaProbe.cpp
 #, fuzzy, c-format
@@ -4891,7 +4928,7 @@ msgstr "Zu Freunden hinzufügen"
 
 #: src/muuli_wdr.cpp
 msgid "Click here to add the eD2k link in the text control to your download queue."
-msgstr "Hier klicken, um den eD2k-Verweis im Texteingabefeld zur Download-Liste hinzuzufügen. "
+msgstr "Hier klicken, um den eD2k-Verweis im Texteingabefeld zur Download-Liste hinzuzufügen."
 
 #: src/muuli_wdr.cpp
 #, fuzzy
@@ -4969,9 +5006,8 @@ msgid "Audio"
 msgstr "Audio"
 
 #: src/muuli_wdr.cpp src/OtherFunctions.cpp src/TransferWnd.cpp
-#, fuzzy
 msgid "Disc images"
-msgstr "CD-Abbilder"
+msgstr "Datenträgerabbilder"
 
 #: src/muuli_wdr.cpp src/OtherFunctions.cpp src/TransferWnd.cpp
 msgid "Pictures"
@@ -5182,9 +5218,8 @@ msgid "Packages saved by I.C.H."
 msgstr "Durch I.C.H. gesparte Pakete"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Sharing"
-msgstr "Freigegeben: "
+msgstr "Freigabe"
 
 #: src/muuli_wdr.cpp src/SharedFilesCtrl.cpp
 msgid "Requests"
@@ -5212,9 +5247,8 @@ msgid "Shared since"
 msgstr "Freigegebene Dateien"
 
 #: src/muuli_wdr.cpp src/SharedFilesCtrl.cpp
-#, fuzzy
 msgid "Last upload"
-msgstr ", Upload: "
+msgstr "Letzter Upload"
 
 #: src/muuli_wdr.cpp
 #, fuzzy
@@ -5466,7 +5500,7 @@ msgstr "https://amule-org.github.io - der multiplattform Muli"
 
 #: src/muuli_wdr.cpp
 msgid "Language: "
-msgstr "Sprache:"
+msgstr "Sprache: "
 
 #: src/muuli_wdr.cpp
 msgid "This specifies the language used on controls."
@@ -5497,7 +5531,7 @@ msgstr "minimiert starten"
 
 #: src/muuli_wdr.cpp
 msgid "Enabling this makes aMule minimize itself upon start."
-msgstr "Wenn dies aktiviert ist, wird aMule sofort nach dem Start minimiert. "
+msgstr "Wenn dies aktiviert ist, wird aMule sofort nach dem Start minimiert."
 
 #: src/muuli_wdr.cpp
 #, fuzzy
@@ -5590,11 +5624,11 @@ msgstr "Speichert eine Dropdown-Liste deiner früheren Suchbegriffe im Feld \"Na
 
 #: src/muuli_wdr.cpp
 msgid "Tooltip delay time: "
-msgstr "Tooltip-Verzögerungszeit:"
+msgstr "Tooltip-Verzögerungszeit: "
 
 #: src/muuli_wdr.cpp
 msgid "The delay before showing tool-tips."
-msgstr "Verzögerung vor dem Anzeigen der Tooltips. "
+msgstr "Verzögerung vor dem Anzeigen der Tooltips."
 
 #: src/muuli_wdr.cpp src/SearchMetadataPanel.cpp
 msgid "seconds"
@@ -5827,11 +5861,11 @@ msgstr "Setze manuell hinzugefügte Server auf hohe Priorität"
 
 #: src/muuli_wdr.cpp
 msgid "Publish shared files faster on servers that allow it"
-msgstr ""
+msgstr "Freigegebene Dateien auf Servern, die es zulassen, schneller veröffentlichen"
 
 #: src/muuli_wdr.cpp
 msgid "Follow the publication pace that the server advertises. Other servers get the standard pace."
-msgstr ""
+msgstr "Hält sich an die vom Server angekündigte Veröffentlichungsgeschwindigkeit. Für andere Server gilt die Standardgeschwindigkeit."
 
 #: src/muuli_wdr.cpp
 msgid "Add files to download in pause mode"
@@ -5879,7 +5913,7 @@ msgstr "Sparse-Dateien belegen nur für die bereits heruntergeladenen Teile Spei
 
 #: src/muuli_wdr.cpp
 msgid "Stop downloads when free disk space reaches "
-msgstr "Stoppe Downloads wenn freier Speicherplatz folgenden Wert erreicht:"
+msgstr "Stoppe Downloads, wenn der freie Speicherplatz folgenden Wert erreicht "
 
 #: src/muuli_wdr.cpp
 msgid "Select this if you want aMule to check your disk space"
@@ -6064,11 +6098,11 @@ msgstr "Anzeigen, wie viele der Dateien und Ordner in deinen freigegebenen Ordne
 
 #: src/muuli_wdr.cpp
 msgid "Folders the daemon allows remote changes in"
-msgstr ""
+msgstr "Ordner, in denen der Daemon Änderungen aus der Ferne zulässt"
 
 #: src/muuli_wdr.cpp
 msgid "(Read-only. Configured on the daemon; if empty, the daemon refuses every remote folder change.)"
-msgstr ""
+msgstr "(Schreibgeschützt. Im Daemon konfiguriert; wenn leer, lehnt der Daemon jede Ordneränderung aus der Ferne ab.)"
 
 #: src/muuli_wdr.cpp
 msgid "When the connected core's files live on a different machine, map a path prefix it reports to where that filesystem is reachable from here (a network share, say) so \"Open\" and \"Show in folder\" work."
@@ -6110,7 +6144,7 @@ msgstr "Durchschnittsgraphen in Minuten berechnen: 100 min"
 
 #: src/muuli_wdr.cpp
 msgid "Connections Graph Scale: 100 "
-msgstr "Verbindungsgraphenskalierung: 100"
+msgstr "Verbindungsgraphenskalierung: 100 "
 
 #: src/muuli_wdr.cpp
 msgid "Colors: "
@@ -6213,14 +6247,12 @@ msgid "How many firewalled Kad nodes this node relays callbacks for. Each one ho
 msgstr ""
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Kad source re-search interval (minutes)"
-msgstr "FTP-Aktualisierungsintervall in Minuten"
+msgstr "Intervall für erneute Kad-Quellensuche (Minuten)"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Source re-ask interval (minutes)"
-msgstr "FTP-Aktualisierungsintervall in Minuten"
+msgstr "Intervall für erneute Quellenabfrage (Minuten)"
 
 #: src/muuli_wdr.cpp
 msgid "Download write buffer limit (MiB)"
@@ -6272,7 +6304,7 @@ msgstr "Änderungen am Erscheinungsbild werden nach einem Neustart von aMule wir
 
 #: src/muuli_wdr.cpp
 msgid "Skin to use: "
-msgstr "benutztes Aussehen:"
+msgstr "benutztes Aussehen: "
 
 #: src/muuli_wdr.cpp
 msgid "Show \"Fast eD2k Links Handler\" in every window."
@@ -6369,15 +6401,15 @@ msgstr "Passwort"
 
 #: src/muuli_wdr.cpp
 msgid "Folders remote clients may use"
-msgstr ""
+msgstr "Ordner, die Remote-Clients verwenden dürfen"
 
 #: src/muuli_wdr.cpp
 msgid "(Remote clients may set the incoming, temp, shared and category folders only inside these. Empty means no remote folder change is allowed. Local changes here are never restricted.)"
-msgstr ""
+msgstr "(Remote-Clients dürfen die Ordner für eingehende, temporäre und freigegebene Dateien sowie für Kategorien nur innerhalb dieser Ordner festlegen. Leer bedeutet, dass keine Ordneränderung aus der Ferne zulässig ist. Lokale Änderungen sind hier niemals eingeschränkt.)"
 
 #: src/muuli_wdr.cpp
 msgid "Absolute path of a folder, e.g. /home/user/aMule. A remote client may then set any folder at or below it."
-msgstr ""
+msgstr "Absoluter Pfad eines Ordners, z. B. /home/user/aMule. Ein Remote-Client kann daraufhin einen beliebigen Ordner auf dieser oder einer darunterliegenden Ebene festlegen."
 
 #: src/muuli_wdr.cpp
 #, fuzzy
@@ -6695,7 +6727,7 @@ msgstr "Ändern des Online-Signatur-Aktualisierungsintervalls (in Sekunden)."
 
 #: src/muuli_wdr.cpp
 msgid "Save online signature file in: "
-msgstr "Speichere Online-Signatur-Datei in:"
+msgstr "Speichere Online-Signatur-Datei in: "
 
 #: src/muuli_wdr.cpp
 msgid "Click here to select the directory containing the the Online Signature files."
@@ -6758,9 +6790,8 @@ msgid ""
 msgstr ""
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Download URL:"
-msgstr "Download: "
+msgstr "Download-URL:"
 
 #: src/muuli_wdr.cpp
 msgid ""
@@ -6777,13 +6808,12 @@ msgid "Download the GeoIP database from the selected source."
 msgstr ""
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Auto-update on startup and weekly"
-msgstr "IP-Filter beim Start automatisch aktualisieren"
+msgstr "Automatische Aktualisierung beim Start und wöchentlich"
 
 #: src/muuli_wdr.cpp
 msgid "Check for a newer GeoIP database at startup and every week while aMule is running."
-msgstr ""
+msgstr "Suche beim Start und jede Woche, während aMule ausgeführt wird, nach einer neueren GeoIP-Datenbank."
 
 #: src/muuli_wdr.cpp
 #, fuzzy
@@ -6796,6 +6826,9 @@ msgid ""
 "Turning this off keeps your selected options and word list.\n"
 "Filtered messages are discarded without opening a chat or replying to the sender."
 msgstr ""
+"Aktiviert die untenstehenden Filteroptionen. Wähle mindestens eine Option aus, um Nachrichten zu filtern.\n"
+"Wenn du dies deaktivierst, bleiben deine ausgewählten Optionen und die Wortliste erhalten.\n"
+"Gefilterte Nachrichten werden verworfen, ohne dass ein Chat geöffnet oder dem Absender geantwortet wird."
 
 #: src/muuli_wdr.cpp
 msgid "Filter all messages"
@@ -6819,22 +6852,25 @@ msgid ""
 "Terms match anywhere in a message: dog matches hotdog and black dog spotted.\n"
 "Wildcards are not supported. A * is literal, except that a word list of exactly * blocks every message."
 msgstr ""
+"Verwirft Chatnachrichten, die einen der durch Kommas getrennten Begriffe enthalten. Groß-/Kleinschreibung und Leerzeichen um die einzelnen Begriffe werden ignoriert.\n"
+"Begriffe werden an beliebiger Stelle in einer Nachricht gefunden: dog passt auf hotdog und black dog spotted.\n"
+"Platzhalter werden nicht unterstützt. Ein * wird wörtlich interpretiert, außer dass eine Wortliste, die nur aus * besteht, alle Nachrichten blockiert."
 
 #: src/muuli_wdr.cpp
 msgid "Enable advanced spam filter"
-msgstr ""
+msgstr "Erweiterten Spamfilter aktivieren"
 
 #: src/muuli_wdr.cpp
 msgid "Block unsolicited links and repeated messages from non-friends."
-msgstr ""
+msgstr "Blockiert unerwünschte Verweise und wiederholte Nachrichten von Personen, mit denen du nicht befreundet bist."
 
 #: src/muuli_wdr.cpp
 msgid "Require a CAPTCHA for first messages from non-friends"
-msgstr ""
+msgstr "CAPTCHA für erste Nachrichten von Nicht-Freunden verlangen"
 
 #: src/muuli_wdr.cpp
 msgid "Withhold the message until the sender solves the challenge. Clients without CAPTCHA support cannot start a chat."
-msgstr ""
+msgstr "Hält die Nachricht zurück, bis der Absender die CAPTCHA-Abfrage gelöst hat. Clients ohne CAPTCHA-Unterstützung können keinen Chat starten."
 
 #: src/muuli_wdr.cpp
 msgid "Show received messages in the log"
@@ -6856,6 +6892,9 @@ msgid ""
 "Matching ignores case and spaces around each term. Terms match anywhere in a comment: dog matches hotdog and black dog spotted.\n"
 "Wildcards are not supported; * is matched literally."
 msgstr ""
+"Blendet Dateikommentare anderer Benutzer aus, die einen der durch Kommas getrennten Begriffe enthalten. Chatnachrichten werden dadurch nicht gefiltert.\n"
+"Groß-/Kleinschreibung und Leerzeichen um die einzelnen Begriffe werden ignoriert. Begriffe werden an beliebiger Stelle in einem Kommentar gefunden: dog passt auf hotdog und black dog spotted.\n"
+"Platzhalter werden nicht unterstützt; * wird wörtlich interpretiert."
 
 #: src/muuli_wdr.cpp
 #, fuzzy
@@ -7348,7 +7387,7 @@ msgstr "FEHLER beim Speichern der Part-Datei: %s (%s ==> %s)"
 
 #: src/PartFile.cpp
 msgid "IO failure while saving partfile: "
-msgstr "Eingabe/Ausgabe-Fehler beim Speicher der unfertigen Dateien:"
+msgstr "Eingabe/Ausgabe-Fehler beim Speichern der unfertigen Datei: "
 
 #: src/PartFile.cpp
 #, c-format
@@ -7381,13 +7420,13 @@ msgstr "Fehler beim Lesen der Partfile-Einstiegsquellendatei (%s - %s): %s"
 #, c-format
 msgid "Found corrupted part (%d) in %d part file %s - FileResultHash |%s| FileHash |%s|"
 msgid_plural "Found corrupted part (%d) in %d parts file %s - FileResultHash |%s| FileHash |%s|"
-msgstr[0] "korrumpierter Teil (%d) in %d-teiliger Datei %s gefunden - Dateiergebnishash |%s| Dateihash |%s|"
-msgstr[1] "korrumpierter Teil (%d) in %d-teiliger Datei %s gefunden - Dateiergebnishash |%s| Dateihash |%s|"
+msgstr[0] "Beschädigter Teil (%d) in %d-teiliger Datei %s gefunden - Dateiergebnishash |%s| Dateihash |%s|"
+msgstr[1] "Beschädigter Teil (%d) in %d-teiliger Datei %s gefunden - Dateiergebnishash |%s| Dateihash |%s|"
 
 #: src/PartFile.cpp
 #, c-format
 msgid "'%s' does not match its file hash, and without the part hashset the corrupt part cannot be found. Waiting for the hashset."
-msgstr ""
+msgstr "'%s' stimmt nicht mit seiner Prüfsumme überein, und ohne den Prüfsummensatz der Teile kann der beschädigte Teil nicht gefunden werden. Warte auf den Prüfsummensatz."
 
 #: src/PartFile.cpp
 #, c-format
@@ -7545,7 +7584,7 @@ msgstr "Konnte heruntergeladene Datei nicht nach %s verschieben"
 #: src/Preferences.cpp
 #, c-format
 msgid "Ignoring a relative path in allowed-remote-dirs.dat (only absolute paths are accepted): %s"
-msgstr ""
+msgstr "Ein relativer Pfad in allowed-remote-dirs.dat wird ignoriert (nur absolute Pfade werden akzeptiert): %s"
 
 #: src/BandwidthLimitSlider.h
 msgid "Adjust the enabled limit from 1 KiB/s to line capacity."
@@ -7713,7 +7752,7 @@ msgstr "Der Typ des Proxy, zu dem du verbindest"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Set in the daemon's own configuration (amule.conf); not editable remotely."
-msgstr ""
+msgstr "Wird in der Konfiguration des Daemons selbst (amule.conf) festgelegt; kann nicht aus der Ferne bearbeitet werden."
 
 #: src/PrefsUnifiedDlg.cpp
 #, c-format
@@ -8216,11 +8255,11 @@ msgstr "Wähle einen Ordner für %s"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Please enter an absolute path. A relative path would be resolved against the daemon's working directory, so it is not accepted."
-msgstr ""
+msgstr "Bitte gib einen absoluten Pfad ein. Ein relativer Pfad würde anhand des Arbeitsverzeichnisses des Daemons aufgelöst und wird daher nicht akzeptiert."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Allowed folders for remote clients"
-msgstr ""
+msgstr "Zulässige Ordner für Remote-Clients"
 
 #: src/PrefsUnifiedDlg.cpp
 #, fuzzy
@@ -8333,9 +8372,8 @@ msgid "WARNING: Stored search list corrupted, contains invalid header."
 msgstr "WARNUNG: Liste der bekannten Dateien korrumpiert, enthält ungültigen Header."
 
 #: src/SearchList.cpp
-#, fuzzy
 msgid "Invalid entry in stored search list, file may be corrupt"
-msgstr "Ungültiger Eintrag in der Liste bekannter Dateien, Datei möglicherweise beschädigt: "
+msgstr "Ungültiger Eintrag in der Liste gespeicherter Suchvorgänge; die Datei ist möglicherweise beschädigt"
 
 #: src/SearchList.cpp
 #, fuzzy
@@ -8356,7 +8394,7 @@ msgstr "Kein Schlüsselwort für Kad-Suche – abgebrochen"
 
 #: src/SearchList.cpp
 msgid "Unexpected error while attempting Kad search: "
-msgstr "Unerwarteter Fehler bei der Kad-Suche:"
+msgstr "Unerwarteter Fehler bei der Kad-Suche: "
 
 #: src/SearchList.cpp
 msgid "All search: Kad component could not start: "
@@ -8521,9 +8559,9 @@ msgid "Complete sources: %u"
 msgstr "vollständige Quellen"
 
 #: src/SearchSourceFormat.h
-#, fuzzy, c-format
+#, c-format
 msgid "Direct client endpoints: %u"
-msgstr "Neue Benutzer-ID ist %u"
+msgstr "Direkte Client-Endpunkte: %u"
 
 #: src/ServerConnect.cpp
 #, fuzzy
@@ -8691,9 +8729,9 @@ msgid "Failed to save server.met!"
 msgstr "Speichern der server.met fehlgeschlagen!"
 
 #: src/ServerList.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "IO failure while writing 'server.met': %s"
-msgstr "IO-Fehler beim Lesen der 'server.met' Datei: "
+msgstr "IO-Fehler beim Schreiben der 'server.met': %s"
 
 #: src/ServerList.cpp
 msgid "A server list download is already in progress."
@@ -9164,11 +9202,11 @@ msgid "Stopped sharing removed file: %s"
 msgstr "Lade Datei server.met: %s"
 
 #: src/SharedFileList.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Stopped sharing %u file under removed directory: %s"
 msgid_plural "Stopped sharing %u files under removed directory: %s"
-msgstr[0] "Keine freigebbaren Dateien im Ordner gefunden: %s"
-msgstr[1] "Keine freigebbaren Dateien im Ordner gefunden: %s"
+msgstr[0] "Freigabe von %u Datei im entfernten Verzeichnis beendet: %s"
+msgstr[1] "Freigabe von %u Dateien im entfernten Verzeichnis beendet: %s"
 
 #: src/SharedFileList.cpp
 #, c-format
@@ -9176,11 +9214,11 @@ msgid "File changed, not shared until it stays unchanged: %s"
 msgstr ""
 
 #: src/SharedFileList.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Now sharing %u file found in a new shared directory"
 msgid_plural "Now sharing %u files found in new shared directories"
-msgstr[0] "Keine freigebbaren Dateien im Ordner gefunden: %s"
-msgstr[1] "Keine freigebbaren Dateien im Ordner gefunden: %s"
+msgstr[0] "%u Datei in einem neuen freigegebenen Verzeichnis gefunden und freigegeben"
+msgstr[1] "%u Dateien in neuen freigegebenen Verzeichnissen gefunden und freigegeben"
 
 #: src/SharedFileList.cpp
 #, fuzzy, c-format
@@ -9202,7 +9240,7 @@ msgstr ""
 #: src/SharedFileList.cpp
 #, c-format
 msgid "Refused to rename '%s' to '%s': the new name must be a plain file name, not a path."
-msgstr ""
+msgstr "Umbenennung von '%s' in '%s' verweigert: Der neue Name muss ein einfacher Dateiname sein, kein Pfad."
 
 #: src/SharedFilePeersListCtrl.cpp src/SourceListCtrl.cpp
 msgid "User Name"
@@ -9361,11 +9399,11 @@ msgid "Failed to write the collection file '%s'."
 msgstr "Konnte Liste der freigegebenen Dateien von Benutzer '%s' nicht abrufen"
 
 #: src/SharedFilesCtrl.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Exported %u shared file to '%s'."
 msgid_plural "Exported %u shared files to '%s'."
-msgstr[0] "Freigegebene Dateien neu laden"
-msgstr[1] "Freigegebene Dateien neu laden"
+msgstr[0] "%u freigegebene Datei nach '%s' exportiert."
+msgstr[1] "%u freigegebene Dateien nach '%s' exportiert."
 
 #: src/SharedFilesCtrl.cpp
 #, fuzzy, c-format
@@ -9378,11 +9416,11 @@ msgid "Total size of Shared Files: %s"
 msgstr "Gesamtgröße der freigegebenen Dateien: %s"
 
 #: src/SharedFilesCtrl.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Shared Files (%i, hashing %u more)"
 msgid_plural "Shared Files (%i, hashing %u more)"
-msgstr[0] "Freigegebene Dateien (%i)"
-msgstr[1] "Freigegebene Dateien (%i)"
+msgstr[0] "Freigegebene Dateien (%i, berechne Prüfsumme für %u weitere)"
+msgstr[1] "Freigegebene Dateien (%i, berechne Prüfsumme für %u weitere)"
 
 #: src/SharedFilesCtrl.cpp
 #, c-format
@@ -9692,11 +9730,11 @@ msgstr "Dieser Befehl benötigt ein Argument. Mögliche Argumente sind 'all', ei
 
 #: src/TextClient.cpp
 msgid "Processing by hash: "
-msgstr "Verarbeite Datei nach Hash:"
+msgstr "Verarbeite Datei nach Hash: "
 
 #: src/TextClient.cpp
 msgid "Processing by filename: "
-msgstr "Verarbeite Datei nach Namen:"
+msgstr "Verarbeite Datei nach Namen: "
 
 #: src/TextClient.cpp
 msgid "This command requires an argument. Valid arguments: a file hash.\n"
@@ -10140,7 +10178,7 @@ msgstr "Bandbreiteneinstellungen holen."
 
 #: src/TextClient.cpp
 msgid "Get endgame source rotation state."
-msgstr ""
+msgstr "Hole Status der Endgame-Quellenrotation."
 
 #: src/TextClient.cpp
 msgid "Execute a search."
@@ -10248,6 +10286,8 @@ msgid ""
 "Show the progress of a search.\n"
 "Optionally takes a search id; with no id, shows the progress of the most recently started search.\n"
 msgstr ""
+"Zeigt den Fortschritt einer Suche an.\n"
+"Kann optional mit einer Such-ID aufgerufen werden; ohne Angabe einer ID wird der Fortschritt der zuletzt gestarteten Suche angezeigt.\n"
 
 #: src/TextClient.cpp
 msgid "Start downloading a file"
@@ -11092,13 +11132,12 @@ msgid "Adds aMule to the \"Open with\" list for .emulecollection files, and make
 msgstr "Fügt aMule zur Liste \"Öffnen mit\" für .emulecollection-Dateien hinzu und legt es als Standard fest, falls noch kein anderes Programm diesem Dateityp zugewiesen wurde. Beim Öffnen einer Sammlung werden alle darin enthaltenen eD2k-Verweise in die Warteschlange aufgenommen."
 
 #: packaging/windows/installer_strings.c
-#, fuzzy
 msgid "Remove aMule application files, Start Menu / desktop shortcuts, autostart Run-key entry, URL scheme registrations, and Add/Remove Programs entry (required)."
-msgstr "Entferne aMule Programmdateien, Startmenü / Desktopverknüpfungen, Autostarteintrag, und Programm Hinzufügen/Entfernen  Eintrag (benötigt)."
+msgstr "Entfernt die aMule-Programmdateien, Startmenü-/Desktop-Verknüpfungen, den Autostart-Eintrag (Run-Schlüssel), die URL-Schema-Registrierungen und den Eintrag unter \"Programme hinzufügen/entfernen\" (erforderlich)."
 
 #: packaging/windows/installer_strings.c
 msgid "Permanently delete %APPDATA%\\aMule for the current user (aMule.conf, ED2K server list, Kad nodes, partfiles, IP filters, friends list). Leave unchecked to keep your settings."
-msgstr "%APPDATA%\\aMule für den aktuellen Benutzer endgültig  löschen (aMule.conf, ED2K Serverliste, Kad Nodes, Part-Dateien, IP Filter, Freundeliste). Unmarkiert lassen, um die Einstellungen zu behalten."
+msgstr "%APPDATA%\\aMule für den aktuellen Benutzer endgültig löschen (aMule.conf, ED2K-Serverliste, Kad-Knoten, Part-Dateien, IP-Filter, Freundesliste). Unmarkiert lassen, um die Einstellungen zu behalten."
 
 #: packaging/windows/installer_strings.c
 msgid ""
@@ -11156,11 +11195,11 @@ msgstr "Kad konnte einen Index nicht speichern. Die vorherige Kopie dieser Datei
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Could not remove legacy ECPassword; cleanup will be retried on restart."
-msgstr ""
+msgstr "Veraltetes ECPassword konnte nicht entfernt werden; die Bereinigung wird beim Neustart erneut versucht."
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Could not persist ECPasswordVerifier; using the legacy ECPassword in memory for this run. Migration will be retried on restart."
-msgstr ""
+msgstr "ECPasswordVerifier konnte nicht dauerhaft gespeichert werden; für diesen Durchlauf wird das veraltete ECPassword im Arbeitsspeicher verwendet. Die Migration wird beim Neustart erneut versucht."
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 #, fuzzy
@@ -11169,15 +11208,15 @@ msgstr "Passwort eingestellt und externe Verbindungen aktiviert."
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "EC password change rejected: could not generate ECPasswordVerifier. The active credential is unchanged."
-msgstr ""
+msgstr "Änderung des EC-Passworts abgelehnt: ECPasswordVerifier konnte nicht generiert werden. Die aktiven Anmeldedaten bleiben unverändert."
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "EC password change rejected: could not persist ECPasswordVerifier. The active credential is unchanged."
-msgstr ""
+msgstr "Änderung des EC-Passworts abgelehnt: ECPasswordVerifier konnte nicht dauerhaft gespeichert werden. Die aktiven Anmeldedaten bleiben unverändert."
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "EC password change rejected: could not store ECPasswordVerifier. The active credential is unchanged."
-msgstr ""
+msgstr "Änderung des EC-Passworts abgelehnt: ECPasswordVerifier konnte nicht gespeichert werden. Die aktiven Anmeldedaten bleiben unverändert."
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "ECPassword contains an invalid or empty-password digest. Run amuled --set-ec-pass-stdin to set a new EC password."
@@ -11185,15 +11224,15 @@ msgstr ""
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Invalid or unsupported ECPasswordVerifier; refusing external connections."
-msgstr ""
+msgstr "Ungültiger oder nicht unterstützter ECPasswordVerifier; externe Verbindungen werden abgelehnt."
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Could not compare legacy ECPassword with ECPasswordVerifier; refusing external connections."
-msgstr ""
+msgstr "Veraltetes ECPassword konnte nicht mit ECPasswordVerifier verglichen werden; externe Verbindungen werden abgelehnt."
 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
-msgstr ""
+msgstr "Migration eines geänderten veralteten ECPassword nach einem Downgrade; der bisherige Verifier authentifiziert diesen Durchlauf nicht mehr."
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "Aktiviere ausführliche Debug-Protokollierung"

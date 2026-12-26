@@ -1880,17 +1880,51 @@ msgstr "Загружено"
 msgid "Connection"
 msgstr "Соединение"
 
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Queue Position"
+msgstr "Счёт очереди"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Score"
+msgstr "Счёт"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Wait Time"
+msgstr "Ожидает"
+
+#: src/ClientsListCtrl.cpp
+#, fuzzy
+msgid "Last Re-ask"
+msgstr "Последнее появление"
+
+#: src/ClientsListCtrl.cpp
+msgid "Turn Failures"
+msgstr ""
+
 #: src/ClientsWnd.cpp
 msgid "Downloading from"
 msgstr "С кого загружается"
 
-#: src/ClientsWnd.cpp
-msgid "Uploading to"
-msgstr "Кому отдаётся"
-
 #: src/ClientsWnd.cpp src/OtherFunctions.cpp src/TransferWnd.cpp
 msgid "Active"
 msgstr "Активные"
+
+#: src/ClientsWnd.cpp
+#, fuzzy
+msgid "Upload queue"
+msgstr "Скорость отдачи"
+
+#: src/ClientsWnd.cpp
+#, fuzzy
+msgid "Queue"
+msgstr "В очереди"
+
+#: src/ClientsWnd.cpp
+msgid "Uploading to"
+msgstr "Кому отдаётся"
 
 #: src/ClientsWnd.cpp
 msgid "Known"
