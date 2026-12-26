@@ -59,6 +59,22 @@ inline uint64_t NextAskTick(uint64_t lastAsked, uint64_t reaskTime, uint64_t now
 	return askAt > now ? askAt : 0;
 }
 
+// 24 blocks are 4.3 MB. The default TCP socket buffers (~4 MB) allow no more in flight, and eMule's own
+// pending range reaches this far.
+const size_t MAX_REQUEST_DEPTH = 24;
+
+// How many blocks to keep requested from a source: minBlocks plus 4 times the bandwidth-delay
+// product. The product alone is self-limiting: what is requested caps the rate that is measured, and
+// after a lost packet nothing arrives until the resend does. It is small on a LAN, where a deep queue
+// makes a fast peer burst and starve, and for a slow source, which must not hold many blocks.
+inline size_t BlockRequestDepth(float rateKBps, uint64_t minRttMs, size_t minBlocks)
+{
+	const float rttSeconds = static_cast<float>(std::max<uint64_t>(minRttMs, 1)) / 1000.0f;
+	const float bdpBlocks = std::max(0.0f, rateKBps) * 1024.0f * rttSeconds / EMBLOCKSIZE;
+	const float depth = static_cast<float>(minBlocks) + 4 * bdpBlocks;
+	return static_cast<size_t>(std::min(depth, static_cast<float>(MAX_REQUEST_DEPTH)));
+}
+
 // How far the clock may move against the tick count before the offset between them is taken again.
 const int64_t CLOCK_STEP_TOLERANCE = 2000; // ms
 
