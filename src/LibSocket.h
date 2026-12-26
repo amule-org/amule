@@ -145,9 +145,10 @@ public:
 
 	// Turn on TCP keepalive with per-socket timings, so a half-open connection (peer gone,
 	// FIN/RST lost or never sent) is torn down at the TCP layer instead of sitting idle
-	// forever. Used by the EC sockets on both ends. Effective only on POSIX (TCP_KEEPIDLE /
-	// TCP_KEEPINTVL / TCP_KEEPCNT) and Windows (SIO_KEEPALIVE_VALS, where only idle and
-	// interval are settable). No-op if the underlying socket is not open.
+	// forever. Used by the EC sockets on both ends and by the eD2k server socket. Effective
+	// only on POSIX (TCP_KEEPIDLE / TCP_KEEPINTVL / TCP_KEEPCNT) and Windows
+	// (SIO_KEEPALIVE_VALS, where only idle and interval are settable). No-op if the
+	// underlying socket is not open.
 	void EnableTcpKeepalive(int idleSec, int probeIntervalSec, int probeCount);
 
 	// Turn off Nagle. Every TCP socket gets this once connected or accepted: aMule writes whole
