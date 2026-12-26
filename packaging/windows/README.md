@@ -195,7 +195,11 @@ the portable .zip and the installer .exe when both exist in `dist/`.
 - `WINDOWS_MSYSTEM` - toolchain selection (CLANG64 or CLANGARM64), from the shell by default
 - Signing variable name documentation
 
-wxWidgets, cryptopp, ngtcp2, GnuTLS etc. come from MSYS2's
+`packaging/windows/build.sh` builds ngtcp2 from source, at the
+`NGTCP2_LATEST` pin in `packaging/linux/versions.env` that the Linux and
+macOS packages use, and links it statically.
+
+wxWidgets, cryptopp, GnuTLS etc. come from MSYS2's
 currently-installed versions; we rely on MSYS2 as source of truth on
 Windows dev machines.
 CI runners pin via `pacman -S --needed mingw-w64-<arch>-<pkg>` after

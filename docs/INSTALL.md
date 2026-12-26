@@ -123,6 +123,11 @@ with `packaging/windows/build-wx.sh` and unpack the result into
 `$MINGW_PREFIX`, as CI does. wxWidgets 3.3 or later is needed for the
 system light and dark appearance.
 
+MSYS2's CMake always brings in MSYS2's own ngtcp2. To build with the version
+that the packages use, run `packaging/windows/build-ngtcp2.sh PREFIX` and put
+`PREFIX/lib/pkgconfig` first in `PKG_CONFIG_PATH`. `packaging/windows/build.sh`
+does this for you.
+
 MINGW64 is not supported: MSYS2 deprecated it and no longer packages
 wxWidgets for it. CI does not test UCRT64.
 

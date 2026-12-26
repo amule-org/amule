@@ -64,14 +64,14 @@ HOMEBREW = "https://formulae.brew.sh/api/formula/{}.json"
 MSYS2 = "https://packages.msys2.org/api/search?query={}&qtype=pkg"
 
 # versions.env prefix -> Homebrew formula and MSYS2 package; None where that platform
-# builds the library itself or does not use it. Windows builds wx from the Linux pin.
+# builds the library itself or does not use it. Windows builds wx and
+# ngtcp2 from the Linux pins.
 PLATFORM_PACKAGES = {
     "WX": ("wxwidgets", None),
     "BOOST": ("boost", "boost"),
     "CRYPTOPP": ("cryptopp", "crypto++"),
     "LIBUPNP": ("libupnp", None),
     "LIBMAXMINDDB": ("libmaxminddb", "libmaxminddb"),
-    "NGTCP2_LATEST": (None, "ngtcp2"),
     "GNUTLS": ("gnutls", None),
 }
 

@@ -878,11 +878,11 @@ jobs:
             ${{ matrix.pkg_prefix }}-crypto++
             ${{ matrix.pkg_prefix }}-freetype
             ${{ matrix.pkg_prefix }}-gettext
+            ${{ matrix.pkg_prefix }}-gnutls
             ${{ matrix.pkg_prefix }}-libjpeg-turbo
             ${{ matrix.pkg_prefix }}-libmaxminddb
             ${{ matrix.pkg_prefix }}-libpng
             ${{ matrix.pkg_prefix }}-make
-            ${{ matrix.pkg_prefix }}-ngtcp2
             ${{ matrix.pkg_prefix }}-ninja
             ${{ matrix.pkg_prefix }}-pkgconf
             ${{ matrix.pkg_prefix }}-python
@@ -970,6 +970,9 @@ jobs:
           cmake --build /tmp/libgd/build
           cmake --install /tmp/libgd/build
           install -Dm644 /tmp/libgd/COPYING "$MINGW_PREFIX/share/licenses/libgd/COPYING"
+      # build.sh does this too, for local builds, and skips it when it finds this one.
+      - name: Build ngtcp2 from source
+        run: packaging/windows/build-ngtcp2.sh "build-windows-${{ matrix.arch }}/ngtcp2"
       - name: Build portable .zip
         env:
           WINDOWS_MSYSTEM: ${{ matrix.msystem }}

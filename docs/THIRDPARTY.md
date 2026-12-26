@@ -136,10 +136,9 @@ Upstream: <https://github.com/ngtcp2/ngtcp2>.
 > WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ngtcp2 is not vendored; it is located at build time through pkg-config. The
-Linux and macOS packages link the version pinned in
-`packaging/linux/versions.env` (`NGTCP2_LATEST_*`) statically, and the Windows
-packages ship MSYS2's DLLs. Each ships this notice. A build with
-`-DENABLE_QUIC=NO` neither compiles nor ships it.
+Linux, macOS and Windows packages link the version pinned in
+`packaging/linux/versions.env` (`NGTCP2_LATEST_*`) statically. Each ships this
+notice. A build with `-DENABLE_QUIC=NO` neither compiles nor ships it.
 
 ## GnuTLS, Nettle, GMP (QUIC builds only)
 
@@ -484,7 +483,7 @@ or links statically:
 | AppImage | `usr/share/licenses/<package>/`: the Debian copyright file of each bundled library, plus wxWidgets, libupnp, ngtcp2 and libayatana-appindicator, which are built from source. The copyright files refer to `/usr/share/common-licenses/` for the GPL, LGPL, Apache and MPL texts, which are in `usr/share/licenses/common-licenses/` |
 | Flatpak | `/app/share/licenses/<module>/` for each module the manifest builds |
 | macOS | `aMule.app/Contents/Resources/licenses/<formula>/` and the same in `aMuleGUI.app`, from the Homebrew kegs, plus ngtcp2 and libgd |
-| Windows installer and zip | `licenses/<package>/`, from the MSYS2 packages, plus wxWidgets, libupnp and libgd |
+| Windows installer and zip | `licenses/<package>/`, from the MSYS2 packages, plus wxWidgets, libupnp, libgd and ngtcp2 |
 | Linux static tarball | `licenses/<library>/`: the libraries built from source (Crypto++, wxWidgets, libupnp, GMP, Nettle, libtasn1, GnuTLS and ngtcp2) and those that Alpine provides, plus `alpine-packages.tsv` with the version, SPDX license and upstream of each Alpine package linked in |
 
 Alpine packages, and some Homebrew and MSYS2 packages, ship no license texts.
