@@ -19,6 +19,7 @@ on:
       - '.github/apt-ci.conf'
       - '.github/actions/apt-install/**'
       - '.github/actions/msys2-wx/**'
+      - 'packaging/windows/build-ngtcp2.sh'
       - 'packaging/windows/build-wx.sh'
   pull_request:
     branches: [ "**" ]
@@ -38,6 +39,7 @@ on:
       - '.github/apt-ci.conf'
       - '.github/actions/apt-install/**'
       - '.github/actions/msys2-wx/**'
+      - 'packaging/windows/build-ngtcp2.sh'
       - 'packaging/windows/build-wx.sh'
 
 concurrency:
@@ -110,11 +112,11 @@ env:
     mingw-w64-clang-x86_64-cmake
     mingw-w64-clang-x86_64-crypto++
     mingw-w64-clang-x86_64-gettext
+    mingw-w64-clang-x86_64-gnutls
     mingw-w64-clang-x86_64-libgd
     mingw-w64-clang-x86_64-libjpeg-turbo
     mingw-w64-clang-x86_64-libmaxminddb
     mingw-w64-clang-x86_64-libpng
-    mingw-w64-clang-x86_64-ngtcp2
     mingw-w64-clang-x86_64-ninja
     mingw-w64-clang-x86_64-pkgconf
     mingw-w64-clang-x86_64-readline
@@ -592,9 +594,8 @@ jobs:
         # snapshot that does not build on Windows to a single job.
         #
         # QUIC and NAT traversal ride on the same leg for the same reason: nothing
-        # else builds the QUIC sources and their tests on Windows. ngtcp2 comes from
-        # MSYS2 here, not from the source build pinned for the Linux jobs. Both
-        # legs install it, so they share one package list, and both name the three
+        # else builds the QUIC sources and their tests on Windows. ngtcp2 is the pinned
+        # one that the Windows packages link, not MSYS2's. Both legs name the three
         # switches, so a change of CMake default changes neither. IPv6 rides on the
         # Debug leg too: the Windows packages build it, and nothing else in CI does.
         include:
@@ -662,8 +663,12 @@ jobs:
             -DCMAKE_INSTALL_PREFIX="$MINGW_PREFIX"
           cmake --build /tmp/libupnp/build
           cmake --install /tmp/libupnp/build
+      - name: build ngtcp2 from source
+        if: contains(matrix.extra_config_flags, 'ENABLE_QUIC=YES')
+        run: packaging/windows/build-ngtcp2.sh /tmp/ngtcp2
       - name: create build system
         run: |
+          export PKG_CONFIG_PATH="/tmp/ngtcp2/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
           cmake \
             -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
             ${{ env.cmake_common_config_flags }} \

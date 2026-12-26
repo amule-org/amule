@@ -70,7 +70,9 @@ require_tool() {
 collect_licenses() {
     local dest="${PORTABLE_DIR}/licenses"
     rm -rf "${dest}"
-    mkdir -p "${dest}"
+    # Linked statically, so no DLL below names it.
+    mkdir -p "${dest}/ngtcp2"
+    cp -f "${NGTCP2_PREFIX}"/share/licenses/ngtcp2/* "${dest}/ngtcp2/"
 
     local pkgs=() missing=() dll name pkg
     for dll in "${PORTABLE_DIR}"/bin/*.dll; do
@@ -138,6 +140,11 @@ build() {
     require_tool mingw32-make "${MINGW_PACKAGE_PREFIX}-make"
     require_tool zip   "zip"
 
+    echo "==> Building ngtcp2"
+    NGTCP2_PREFIX="${BUILD_DIR}/ngtcp2"
+    "${SCRIPT_DIR}/build-ngtcp2.sh" "${NGTCP2_PREFIX}"
+    export PKG_CONFIG_PATH="${NGTCP2_PREFIX}/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+
     echo "==> Configuring cmake (Windows ${ARCH}, ${WINDOWS_MSYSTEM})"
     # Generator choice: "MinGW Makefiles" picks mingw32-make.exe from
     # the clangarm64 toolchain — matching the native Windows compiler.
@@ -150,7 +157,9 @@ build() {
     #                      every libc header check fails.
     # ccache also gets disabled here; on CLANGARM64 it triggered the
     # same family of try_compile crashes that pushed us off Ninja.
+    # -U: a reused build directory would keep the ngtcp2 it found before.
     cmake -B "${BUILD_DIR}" -S "${REPO_ROOT}" -G "MinGW Makefiles" \
+        -U '*NGTCP2*' \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_C_COMPILER_LAUNCHER= \
         -DCMAKE_CXX_COMPILER_LAUNCHER= \
