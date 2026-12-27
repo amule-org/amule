@@ -29,7 +29,7 @@
 #include <set>
 
 #ifdef ENABLE_NAT_TRAVERSAL
-#include "NatTTransportPolicy.h" // Needed for NatTTransport::IsUnansweredUtpDial
+#include "NatTTransportPolicy.h" // Needed for NatTTransport::IsUnansweredUtpDial, MayFinishAfterPeerHello
 #endif
 
 #include "BrowseManager.h"
@@ -460,6 +460,52 @@ void EndRendezvousDialsAnsweredElsewhere(const CUpDownClient &answered)
 		}
 	}
 }
+
+std::optional<NatTTransport::ETransport> TransportOf(const CClientTCPSocket *socket)
+{
+	if (socket == nullptr || !socket->HasTransport()) {
+		return std::nullopt;
+	}
+	return socket->GetTransport()->IsUtp() ? NatTTransport::ETransport::Utp
+					       : NatTTransport::ETransport::Quic;
+}
+
+// The peer said hello on @a stream, its own: our dials to it end, or may only finish the try that is out
+// (NatTTransport::MayFinishAfterPeerHello()).
+//
+// A hello's hash is only a claim, so only a dial to the address it came from counts. One for a NAT
+// callback without a hash is known by the ID that the server gave.
+void SettleRendezvousDialsToGreeter(const CUpDownClient &greeter, const CClientTCPSocket &stream)
+{
+	const uint32 id = greeter.GetUserIDHybrid();
+	const CNetworkAddress &address = stream.GetRemoteAddress();
+	CClientList::SourceList dials = theApp->clientlist->GetClientsByHash(greeter.GetUserHash());
+	for (const CClientRef &ref : theApp->clientlist->GetClientsByIP(address)) {
+		const CUpDownClient *const client = ref.GetClient();
+		if (client != nullptr && client->IsNatCallbackDial() && !client->HasValidHash() && id != 0 &&
+			client->GetNatCallbackFailureKey().requesterId == id) {
+			dials.push_back(ref);
+		}
+	}
+	for (const CClientRef &ref : dials) {
+		CUpDownClient *const client = ref.GetClient();
+		if (client == nullptr || client == &greeter ||
+			!PeerAddressing::IsSameHostAddress(
+				client->GetConnectAddress(), address, CNetworkAddress::Absent())) {
+			continue;
+		}
+		// A QUIC dial has no socket until its stream opens.
+		const NatTTransport::ETransport dial =
+			TransportOf(client->GetSocket()).value_or(NatTTransport::ETransport::Quic);
+		if (client->IsConnected() ||
+			NatTTransport::MayFinishAfterPeerHello(
+				TransportOf(&stream), dial, thePrefs::IsUtpPreferredForNatT())) {
+			client->LimitDialToCurrentTry(id);
+		} else {
+			client->EndRendezvousDialAnsweredElsewhere(id);
+		}
+	}
+}
 } // namespace
 #endif
 
@@ -629,8 +675,9 @@ bool CClientTCPSocket::ProcessPacket(const uint8_t *buffer, uint32 size, uint8 o
 			bIsMuleHello = m_client->ProcessHelloPacket(buffer, size);
 #ifdef AMULE_NAT_TRAVERSAL
 			// It may be our dial to this peer, still in its handshake: the peer's own stream
-			// reached us first, and ends that dial.
+			// reached us first, and ends that dial. A dial may have a client of its own too.
 			m_client->EndNatTDialOnHello(m_client->GetUserIDHybrid());
+			SettleRendezvousDialsToGreeter(*m_client, *this);
 #endif
 		} else {
 			theApp->clientlist->AddClient(m_client);

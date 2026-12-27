@@ -7,12 +7,14 @@ Two real daemons log in to a fake ed2k-server that gives both a LowID, announces
 (0x20000) and lists each as the other's source, with its user hash as ed2k-server does. Each shares
 two files and downloads the other's first one, so each asks the server to punch the other
 (OP_LOWID_HOLEPUNCH_REQUEST, 0x60). The server answers only once both requests are in, with one
-OP_LOWID_HOLEPUNCH_INFO (0x61) to each: both are requesters, so both dial and two streams cross.
-CClientList::AttachToAlreadyKnown() then has to keep the same stream on both sides.
+OP_LOWID_HOLEPUNCH_INFO (0x61) to each: both are requesters, so both dial. When two streams cross,
+CClientList::AttachToAlreadyKnown() has to keep the same one on both sides.
 
 Four cases:
-- simultaneous: both 0x61s at once. The SYNs usually cross while both handshakes are open, and each
-  side's hello answer decides; a few ms apart, the first hello may decide alone.
+- simultaneous: both 0x61s at once. A first hello over QUIC ends the other side's dial while that is
+  still in its handshake, so one stream opens. Not in mixed, where that side prefers uTP. One stream
+  opens too when a SYN comes once the peer's own dial is connected: the peer refuses it. Else both
+  open, and each side's hello answer decides.
 - idle: the second daemon's own 0x61 once both files went over the first stream, to the daemon with
   the larger user hash. The first dialler keeps its stream when the second one's hello comes.
 - mid_transfer: the second daemon's own 0x61 while the files are on their way, to the daemon with
@@ -31,10 +33,10 @@ socket, over the transport expected, and every file arrives.
 
 The second argument picks the transports: utp, or quic with QUIC NAT-T on in both daemons, and every
 dial goes over it: each peer was named to the other first, so it answers the dialler's CAPS and takes
-its stream. Or mixed: a prefers QUIC and b uTP, so each dials its own, and a QUIC and a uTP stream
-cross (all cases but second_file). Idle keeps the first dialler's transport and mid_transfer the
-second's; simultaneous may keep either, since a dial still in its handshake loses to the stream that
-already brought a hello, but both sides keep the same one.
+its stream. Or mixed: a prefers QUIC and b uTP, so each dials its own (all cases but second_file).
+Idle keeps the first dialler's transport and mid_transfer the second's; simultaneous may keep either,
+since a dial still in its handshake loses to the stream that already brought a hello, but both sides
+keep the same one.
 
 The daemons listen on a private non-loopback IPv4: a rendezvous never dials a loopback address.
 """
@@ -52,6 +54,8 @@ from NatTRig import ACCEPTED, LOWIDS, Node, PunchServer, log_in, number, print_f
 # Each mode's preferred transport for daemons a and b.
 PREFERENCES = {'utp': ('utp', 'utp'), 'quic': ('quic', 'quic'), 'mixed': ('quic', 'utp')}
 STABLE_S = 1
+# A dial whose SYN the peer refused ends after about 21 s.
+SETTLE_S = 40
 TIE_BREAK = 'Hello tie-break with '
 # Odd sizes under one part, so no hashset is asked for. In mid_transfer, an upload limit (KB/s) keeps
 # them on their way for some 20 s, so the second dial comes during the transfer.
@@ -124,7 +128,7 @@ def wait_settled(a, b, transport):
     for node, other in ((a, b), (b, a)):
         wait_for(node.proc, lambda n=node, o=other: f'{n.root.name} to hold one {transport or "NAT-T"} '
                  f'client and one socket for the other: {n.peer_clients(o)}, {n.sockets()} sockets',
-                 lambda n=node, o=other: n.settled(o, transport), 20)
+                 lambda n=node, o=other: n.settled(o, transport), SETTLE_S)
     kept = transport or a.transport_to(b)
     deadline = time.monotonic() + STABLE_S
     while time.monotonic() < deadline:
@@ -135,8 +139,23 @@ def wait_settled(a, b, transport):
     return kept
 
 
+def check_one_stream(setup, early, result):
+    """One side dialled and the other took that stream: no tie-break."""
+    a, b = result['a'], result['b']
+    dialler, taker = (a, b) if a['dialled'] else (b, a)
+    transport = setup['dials'][0 if dialler is early else 1]
+    # It may have accepted the other's stream, which the peer then ended before its hello.
+    assert dialler['dialled'] == 1 and sum(dialler['accepted'].values()) <= 1, result
+    assert taker['accepted'] == {name: int(name == transport) for name in ACCEPTED}, result
+    assert result['kept'] == transport and not a['kept'] and not b['kept'], result
+
+
 def check_tie_break(case, setup, early, result):
     a, b = result['a'], result['b']
+    # In mixed, neither hello ends the other side's dial.
+    if case == 'simultaneous' and result['mode'] != 'mixed' and a['dialled'] + b['dialled'] == 1:
+        check_one_stream(setup, early, result)
+        return
     for side in (a, b):
         assert side['dialled'] == 1 and sum(side['accepted'].values()) == 1, result
         assert len(side['kept']) <= 1, result
@@ -206,7 +225,8 @@ def run(binary, case='simultaneous', mode='utp', timeout=90, keep=None):
                 result['transfer_s'] = exchange(a, b, timeout)
                 if gate is not None:
                     gate.set()
-                wait_streams(a, b, timeout)
+                if case != 'simultaneous':
+                    wait_streams(a, b, timeout)
                 result['kept'] = wait_settled(a, b, setup['kept'])
                 result.update(a=streams(a), b=streams(b))
                 check_tie_break(case, setup, result[early], result)

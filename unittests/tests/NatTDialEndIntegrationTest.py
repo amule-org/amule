@@ -4,8 +4,8 @@
 """A hello ends a NAT-T dial: the client that holds the stream is an ordinary one from then on.
 
 A fake ed2k-server gives one daemon a LowID and names a scripted peer to it, which the daemon dials.
-Eight cases, by what starts the dial and which stream brings the peer's OP_HELLO, and one on how
-the dial goes on without a CAPS answer:
+Fourteen cases, by what starts the dial and which stream brings the peer's OP_HELLO, and one on how the
+dial goes on without a CAPS answer:
 
 - hole_punch: a 0x61 (OP_LOWID_HOLEPUNCH_INFO), and the peer's punch back. The daemon dials over
   uTP. The peer leaves the dial's SYN unanswered and opens its own uTP stream from another UDP port.
@@ -17,6 +17,21 @@ the dial goes on without a CAPS answer:
   LowID and server, then answers the daemon's hello, as eMuleAI does. The dial's client is listed
   under the peer's address and hash, so the hello must not match it: the stream goes to the source,
   which asks for the file on it.
+- source_tcp_hello: as source_hello_on_dial, but the peer leaves the dial's SYN unanswered, as when it
+  was lost, and sends OP_HELLO over TCP from its own address. The connection goes to the source. The
+  dial has a client of its own, which must go at once.
+- other_host_hello: as source_tcp_hello, but from another address. A hello's hash is only a claim, so
+  the dial goes on.
+- source_own_hello: as source_tcp_hello, but over the peer's own uTP stream, on which the source asks
+  for the file. The dial may finish its try, since the peer may be on it. libutp gives up on the SYN
+  after about 21 s. The dial's client must go then, and not dial the peer over QUIC.
+- source_answered_dial: as source_own_hello, but the peer accepts the dial after its hello. The daemon
+  says hello on it, and the tie-break leaves one client.
+- source_quic_dial_hello: as source_own_hello, but the daemon prefers QUIC. The peer answers its CAPS
+  with QUIC and uTP, then ignores the QUIC dial. No uTP dial may follow it.
+- source_callback_hello: as source_own_hello, but a 0x37 (OP_NAT_CALLBACKREQUESTED) without a user
+  hash starts the dial, so only the requester's ID ties the dial's client to the peer. The dial's end
+  is no failed callback: a second 0x37 makes the daemon dial again.
 - nat_callback: a 0x37 (OP_NAT_CALLBACKREQUESTED), and the peer's own stream as in hole_punch.
 - syn_winner: a 0x37 (OP_NAT_CALLBACKREQUESTED) with no requester ID. The peer sends its own SYN
   from the port the daemon dials. The server gave the daemon a public IP above the peer's, so the
@@ -67,9 +82,16 @@ from DotZeroPeerIntegrationTest import gui_id
 from UtpWire import (FRAME_QUIC, NATT_FRAME, ST_DATA, ST_RESET, ST_STATE, ST_SYN, ack_of, framed,
                      parse, utp_packet, utp_syn)
 
-CASES = ('hole_punch', 'hello_on_dial', 'source_hello_on_dial', 'nat_callback', 'syn_winner',
-         'syn_winner_requester', 'syn_winner_hash', 'quic_dial', 'quic_caps_deadline')
-QUIC_CASES = ('quic_dial', 'quic_caps_deadline')
+CASES = ('hole_punch', 'hello_on_dial', 'source_hello_on_dial', 'source_tcp_hello', 'other_host_hello',
+         'source_own_hello', 'source_answered_dial', 'source_quic_dial_hello',
+         'source_callback_hello', 'nat_callback',
+         'syn_winner', 'syn_winner_requester', 'syn_winner_hash', 'quic_dial', 'quic_caps_deadline')
+# The clients the daemon lists for the peer after its hello over TCP.
+TCP_HELLO_CASES = {'source_tcp_hello': 1, 'other_host_hello': 2}
+OWN_HELLO_CASES = ('source_own_hello', 'source_answered_dial', 'source_quic_dial_hello',
+                   'source_callback_hello')
+SOURCE_CASES = ('source_hello_on_dial', *TCP_HELLO_CASES, *OWN_HELLO_CASES)
+QUIC_CASES = ('quic_dial', 'source_quic_dial_hello', 'quic_caps_deadline')
 NAT_CALLBACK_CASES = ('nat_callback', 'syn_winner', 'syn_winner_requester', 'syn_winner_hash')
 CAP_QUIC = 0x40
 LOWID = 0x1001
@@ -87,8 +109,12 @@ DIAL_S = 10
 STEP_S = 5
 # kHandshakeTimeoutMs, and some margin.
 QUIC_HANDSHAKE_S = 14
+# When libutp gives up on a SYN, and some margin.
+SYN_GIVE_UP_S = 32
 # kQuicCapsHoldoffDeadlineMs.
 CAPS_DEADLINE_S = 1.5
+# In TEST-NET-3, which own_network.sh makes local.
+OTHER_HOST = '203.0.113.9'
 # Supports, requests and requires obfuscation.
 CRYPT_REQUIRED = 0x07
 
@@ -375,6 +401,47 @@ def caps_deadline(peer, result):
     assert result['quic_after_s'] >= CAPS_DEADLINE_S - 0.1 and result['syns'] == 0, result
 
 
+def tcp_hello(node, peer, source_ip, result):
+    """Says the peer's hello from source_ip over TCP, which the daemon's source takes."""
+    with socket.create_connection((peer.ip, node.ports[1]), STEP_S, (source_ip, 0)) as conn:
+        conn.sendall(packet(OP_HELLO, peer.hello()))
+        while read_packet(conn)[0] != OP_HELLOANSWER:
+            pass
+        wait('the TCP connection', lambda: connected(node, peer))
+        result['clients'] = len(clients(node, peer))
+        assert result['clients'] == TCP_HELLO_CASES[result['case']], result
+
+
+def answer_dial(node, peer, daemon, syn, result):
+    """Accepts the dial and answers the daemon's hello on it: the tie-break leaves one client."""
+    dial = Stream.accept(peer.main, daemon, syn)
+    assert dial.wait_packet(OP_HELLO, STEP_S), 'no OP_HELLO on the dial'
+    dial.send(ST_DATA, packet(OP_HELLOANSWER, peer.hello()[1:]))
+    wait('the tie-break', lambda: 'Hello tie-break with ' in node.log())
+    wait('one client', lambda: len(merge_clients(node.ec, node.cache)) == 1)
+    assert connected(node, peer) and dials(node, peer) == 1, result
+
+
+def last_try(node, peer, stream, result):
+    """The dial's client goes when its try ends, and dials the peer over no other transport."""
+    deadline = time.monotonic() + SYN_GIVE_UP_S
+    # The source is the only client left. No packet has opcode None: this only acks what comes.
+    while len(merge_clients(node.ec, node.cache)) > 1 and time.monotonic() < deadline:
+        stream.wait_packet(None, 0.5)
+    result['clients'] = len(node.cache)
+    result['dials'] = dials(node, peer)
+    assert result['clients'] == 1 and result['dials'] == 1 and connected(node, peer), result
+
+
+def can_bind(address):
+    with socket.socket() as sock:
+        try:
+            sock.bind((address, 0))
+        except OSError:
+            return False
+        return True
+
+
 def drive(binary, address, case):
     result = {'case': case}
     with tempfile.TemporaryDirectory(prefix='amule-natt-dial-end-') as directory, \
@@ -383,7 +450,9 @@ def drive(binary, address, case):
         node = Node(Path(directory) / 'a', address, 1001, transport, 0, OBFUSCATION_OFF)
         server = Server(address, {node.ports[1]: LOWID}, 'tcp')
         stack.callback(server.close)
-        if case == 'source_hello_on_dial':
+        if case == 'source_callback_hello':
+            server.ID_FLAGS = NatCallbackServer.ID_FLAGS
+        elif case in SOURCE_CASES:
             # The hole punch alone, so the daemon asks the server to punch its LowID source.
             server.ID_FLAGS = PunchServer.ID_FLAGS
         peer = Peer(address)
@@ -406,16 +475,24 @@ def drive(binary, address, case):
                 session = server.sessions[LOWID]
             session.udp_port = session.udp_port or node.ports[2]
             daemon = (address, node.ports[2])
-            if case == 'source_hello_on_dial':
+            if case in SOURCE_CASES:
                 peer.announce_lowid = True
                 peer.server = (address, server.port)
                 server.source = peer
                 link = f'ed2k://|file|source.bin|{SOURCE_SIZE}|{os.urandom(16).hex()}|/'
                 assert node.ec.call(C['EC_OP_ADD_LINK'], [
                     string(C['EC_TAG_STRING'], link)])[0] == C['EC_OP_NOOP']
-                assert server.punched.wait(30), 'no 0x60 (OP_LOWID_HOLEPUNCH_REQUEST)'
-                time.sleep(1.0)
-                peer.main.sock.sendto(PUNCH, daemon)
+                if case == 'source_callback_hello':
+                    wait('the source', lambda: merge_clients(node.ec, node.cache), 30)
+                    result.update(requester=peer.lowid, forward_hash=False)
+                    forwarded = time.monotonic()
+                    forward(session, peer, peer.lowid, False)
+                else:
+                    assert server.punched.wait(30), 'no 0x60 (OP_LOWID_HOLEPUNCH_REQUEST)'
+                    # The dial waits only CAPS_DEADLINE_S for the peer's CAPS answer.
+                    if case != 'source_quic_dial_hello':
+                        time.sleep(1.0)
+                        peer.main.sock.sendto(PUNCH, daemon)
             elif case in NAT_CALLBACK_CASES:
                 if case.startswith('syn_winner'):
                     chat_by_address(node, peer)
@@ -434,7 +511,7 @@ def drive(binary, address, case):
             if case == 'quic_caps_deadline':
                 caps_deadline(peer, result)
                 return result
-            if case == 'quic_dial':
+            if case in ('quic_dial', 'source_quic_dial_hello'):
                 # So that a uTP dial after the QUIC one would reach the peer.
                 peer.announce_udp = True
                 quic_start = answer_caps(peer, daemon)
@@ -442,9 +519,12 @@ def drive(binary, address, case):
             else:
                 syn = peer.main.wait(lambda p: p[0] == ST_SYN, DIAL_S)
                 assert syn, 'the daemon did not dial the peer'
+            if case in TCP_HELLO_CASES:
+                tcp_hello(node, peer, OTHER_HOST if case == 'other_host_hello' else peer.ip, result)
+                return result
             if case in ('hello_on_dial', 'source_hello_on_dial'):
                 stream = Stream.accept(peer.main, daemon, syn)
-            elif case.startswith('syn_winner'):
+            elif case.startswith('syn_winner') or case in OWN_HELLO_CASES:
                 stream = Stream.open(peer.main, daemon)
             else:
                 stream = Stream.open(peer.own, daemon)
@@ -456,6 +536,17 @@ def drive(binary, address, case):
                 assert stream.wait_packet(OP_REQUESTFILENAME, STEP_S), 'no file request'
                 result['clients'] = len(clients(node, peer))
                 assert result['clients'] == 1, result
+                return result
+            if case in OWN_HELLO_CASES:
+                assert stream.wait_packet(OP_REQUESTFILENAME, STEP_S), 'no file request'
+                # The source and the dial, which goes on.
+                assert len(merge_clients(node.ec, node.cache)) == 2, 'the dial ended at the hello'
+                if case == 'source_answered_dial':
+                    answer_dial(node, peer, daemon, syn, result)
+                    return result
+                last_try(node, peer, stream, result)
+                if case == 'source_callback_hello':
+                    redial_after_forward(node, peer, session, stream, forwarded, syn, result)
                 return result
             if case.startswith('syn_winner'):
                 kept = f'Simultaneous uTP open with {peer.ip}:{peer.udp_port}: '
@@ -480,9 +571,14 @@ def main():
     if address is None:
         print('SKIP: no private non-loopback IPv4 for the daemon and its peer')
         sys.exit(77)
+    if sys.argv[2] == 'other_host_hello' and not can_bind(OTHER_HOST):
+        print(f'SKIP: {OTHER_HOST} is not a local address')
+        sys.exit(77)
     print(retry_port_collisions(drive, sys.argv[1], address, sys.argv[2]))
     if sys.argv[2] == 'quic_caps_deadline':
         print(f'PASS: {sys.argv[2]}: the CAPS wait went on over QUIC')
+    elif sys.argv[2] == 'other_host_hello':
+        print(f'PASS: {sys.argv[2]}: a hello from another address left the NAT-T dial alone')
     else:
         print(f'PASS: {sys.argv[2]}: the hello ended the NAT-T dial')
 

@@ -3646,21 +3646,27 @@ void CUpDownClient::MoveUtpDialToQuic()
 }
 #endif
 
+void CUpDownClient::CompleteNatCallbackOnHello(uint32 helloUserId)
+{
+	if (!IsNatCallbackDial()) {
+		return;
+	}
+	const NatCallback::CallbackFailureKey failureKey = GetNatCallbackFailureKey();
+	NatCallback::ClearCallbackFailureAfterHello(
+		failureKey, helloUserId, [](const NatCallback::CallbackFailureKey &key) {
+			if (theApp->clientudp != nullptr) {
+				theApp->clientudp->ClearNatCallbackFailure(key);
+			}
+		});
+	CompleteNatCallbackDial();
+	if (theApp->clientudp != nullptr) {
+		theApp->clientudp->CompleteNatCallbackRendezvous(failureKey);
+	}
+}
+
 bool CUpDownClient::EndNatTDialOnHello(uint32 helloUserId)
 {
-	if (IsNatCallbackDial()) {
-		const NatCallback::CallbackFailureKey failureKey = GetNatCallbackFailureKey();
-		NatCallback::ClearCallbackFailureAfterHello(
-			failureKey, helloUserId, [](const NatCallback::CallbackFailureKey &key) {
-				if (theApp->clientudp != nullptr) {
-					theApp->clientudp->ClearNatCallbackFailure(key);
-				}
-			});
-		CompleteNatCallbackDial();
-		if (theApp->clientudp != nullptr) {
-			theApp->clientudp->CompleteNatCallbackRendezvous(failureKey);
-		}
-	}
+	CompleteNatCallbackOnHello(helloUserId);
 	return TakeRendezvousDial();
 }
 
@@ -3675,6 +3681,16 @@ void CUpDownClient::EndRendezvousDialAnsweredElsewhere(uint32 helloUserId)
 	if (Disconnected("another stream to the peer answered")) {
 		Safe_Delete();
 	}
+}
+
+void CUpDownClient::LimitDialToCurrentTry(uint32 helloUserId)
+{
+	if (HasBeenDeleted() || !IsRendezvousDial()) {
+		return;
+	}
+	CompleteNatCallbackOnHello(helloUserId);
+	m_natTUtpTried = true;
+	m_natTQuicTried = true;
 }
 
 void CUpDownClient::EndNatTDialOnFailure()

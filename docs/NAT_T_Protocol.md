@@ -1277,8 +1277,18 @@ dial still in its handshake loses to the stream that brought the `OP_HELLO`, sin
 never answer it (eMuleQt has no uTP). Whichever stream brings it, that hello ends the dial, as an
 `OP_HELLOANSWER` on our own stream does: the client is an ordinary one from then on, and a NAT
 callback's rendezvous is complete. The `OP_HELLOANSWER` of one rendezvous dial also ends our other
-dial to that hash while it has no stream, over either family; its client goes, so its dead path
-stores no QUIC cooldown. No TCP fallback is available between two LowID peers.
+dial to that hash while it has no stream, over either family. Such a dial's client goes, so its dead
+path stores no QUIC cooldown. No TCP fallback is available between two LowID peers.
+
+**A dial that the hello leaves behind.** When the `OP_HELLO` on the peer's own stream goes to a
+known client, such as the download source, our dial can still be out with a client of its own. A
+hello over TCP ends that dial. One over QUIC does too, except for a uTP dial of a user who prefers
+uTP. After a hello over uTP, the try that is out may finish, since QUIC copes better with loss and
+eMuleAI may have moved to our uTP stream already (`NatTTransport::MayFinishAfterPeerHello()`). No
+other transport follows a dial that goes on, and its end is no failed NAT callback. If it connects,
+the hash order picks one of the two streams. All this holds only for a dial to the address the hello
+came from, as its hash is only a claim. A NAT callback dial without a hash is matched by its
+requester ID.
 
 ### When the punch fails
 

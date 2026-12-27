@@ -114,6 +114,18 @@ inline bool IsUnansweredUtpDial(bool utp, bool inbound, bool connected) noexcept
 	return utp && !inbound && !connected;
 }
 
+//! Whether our dial to a peer that said hello on a stream of its own may finish the try that is out.
+//! @a hello is what that stream runs over, nullopt for TCP. If the dial connects, the tie-break by user
+//! hash picks one of the two streams.
+//!
+//! After a hello over uTP it may, since QUIC copes better with loss and eMuleAI may have moved to our
+//! uTP stream. After one over QUIC, only a uTP dial of a user who prefers uTP.
+constexpr bool MayFinishAfterPeerHello(
+	const std::optional<ETransport> &hello, ETransport dial, bool preferUtp) noexcept
+{
+	return hello && (*hello == ETransport::Utp || (dial == ETransport::Utp && preferUtp));
+}
+
 } // namespace NatTTransport
 
 #endif // NATT_TRANSPORT_POLICY_H

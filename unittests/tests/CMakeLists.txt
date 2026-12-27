@@ -4296,7 +4296,7 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			endforeach ()
 			# A dial that fails over one transport goes on over the other; needs both.
 			if (ENABLE_UTP AND ENABLE_QUIC)
-				foreach (fallback quic_to_utp utp_to_quic caps_moves_to_quic)
+				foreach (fallback quic_to_utp utp_to_quic caps_moves_to_quic prefers_utp)
 					add_server_punch_test (NatTFallbackIntegrationTest-${fallback}
 						NatTFallbackIntegrationTest.py ${fallback})
 				endforeach ()
@@ -4363,11 +4363,14 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			# A hello ends a NAT-T dial, whichever stream brings it.
 			if (ENABLE_UTP)
 				set (dial_ends
-					hole_punch hello_on_dial source_hello_on_dial nat_callback syn_winner
-					syn_winner_requester syn_winner_hash)
+					hole_punch hello_on_dial source_hello_on_dial source_tcp_hello
+					other_host_hello source_own_hello source_answered_dial
+					source_callback_hello nat_callback syn_winner syn_winner_requester
+					syn_winner_hash)
 				# Its QUIC dial would go on over uTP.
 				if (ENABLE_QUIC)
-					list (APPEND dial_ends quic_dial quic_caps_deadline)
+					list (APPEND dial_ends
+						quic_dial source_quic_dial_hello quic_caps_deadline)
 				endif ()
 				foreach (dial_end ${dial_ends})
 					add_server_punch_test (NatTDialEndIntegrationTest-${dial_end}
@@ -5230,6 +5233,7 @@ foreach (chain_test IN ITEMS
 	NatTFallbackIntegrationTest-caps_moves_to_quic:8
 	NatTFallbackIntegrationTest-quic_to_utp:18
 	NatTFallbackIntegrationTest-utp_to_quic:30
+	NatTFallbackIntegrationTest-prefers_utp:29
 	NatTKeepaliveObfuscationIntegrationTest-required:34
 	QuicRebindingIntegrationTest-downloader_moves:34
 	QuicRebindingIntegrationTest-uploader_moves:24
@@ -5244,6 +5248,12 @@ foreach (chain_test IN ITEMS
 	NatTDialEndIntegrationTest-syn_winner_requester:11
 	NatTDialEndIntegrationTest-syn_winner_hash:11
 	NatTDialEndIntegrationTest-source_hello_on_dial:8
+	NatTDialEndIntegrationTest-source_tcp_hello:8
+	NatTDialEndIntegrationTest-other_host_hello:8
+	NatTDialEndIntegrationTest-source_own_hello:29
+	NatTDialEndIntegrationTest-source_answered_dial:8
+	NatTDialEndIntegrationTest-source_quic_dial_hello:18
+	NatTDialEndIntegrationTest-source_callback_hello:29
 	NatTDialEndIntegrationTest-quic_caps_deadline:9
 )
 	string (REPLACE ":" ";" chain_test "${chain_test}")
