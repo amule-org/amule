@@ -4152,6 +4152,11 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			)
 			set_tests_properties (ServerKeepaliveIntegrationTest PROPERTIES LABELS "integration")
 		endif ()
+		add_test (NAME ServerLoginRejectedIntegrationTest
+			COMMAND ${Python3_EXECUTABLE}
+				${CMAKE_CURRENT_SOURCE_DIR}/ServerLoginRejectedIntegrationTest.py $<TARGET_FILE:amuled>
+		)
+		set_tests_properties (ServerLoginRejectedIntegrationTest PROPERTIES LABELS "integration")
 		add_test (NAME ServerCallbackFailIntegrationTest
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/ServerCallbackFailIntegrationTest.py $<TARGET_FILE:amuled>
@@ -5101,6 +5106,7 @@ foreach (ec_wire_test IN ITEMS
 	ServerListFallbackIntegrationTest
 	ServerListGuiIntegrationTest
 	ServerListSourcesIntegrationTest
+	ServerLoginRejectedIntegrationTest
 	ServerTrustIntegrationTest
 	ShareExcludeDefaultsIntegrationTest
 	ShareExclusionLifecycleIntegrationTest
@@ -5166,6 +5172,7 @@ foreach (long_test IN ITEMS
 	ServerIPv6CallbackIntegrationTest:61
 	PacketRobustnessIntegrationTest-client:47
 	ServerListFallbackIntegrationTest:45
+	ServerLoginRejectedIntegrationTest:29
 	PacketRobustnessIntegrationTest-browse:37
 	ShareExclusionLifecycleIntegrationTest:39
 	StatusEventsIntegrationTest:38
