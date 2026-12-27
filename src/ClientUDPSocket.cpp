@@ -2375,7 +2375,8 @@ void CClientUDPSocket::TickKadRendezvous(uint64 now)
 					NatRendezvous::RequesterConnectOptions(
 						Kademlia::CPrefs::GetMyConnectOptions(), localTransports),
 					target.fileHash,
-					theApp->GetPublicIP(),
+					// 0 while we do not know it, not our local address.
+					theApp->GetPublicIP(true),
 					NatRendezvous::RequesterUdpPort(ExternalUdpPortForPeers(now),
 						thePrefs::GetEffectiveUDPPort()),
 					NatRendezvous::RequesterTransportHint(localTransports),

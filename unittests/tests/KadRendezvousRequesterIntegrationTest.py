@@ -158,6 +158,8 @@ def check_envelope(body, udp_port):
     assert options & (NATT_UTP | NATT_QUIC), ('no NAT-T transport declared', hex(options))
     assert options & ENDPOINT_HINT_BIT, ('no endpoint hint asked for', hex(options))
     assert body[50:66] == bytes.fromhex(FILE_HASH), ('file hash', body[50:66].hex())
+    # No server and no Kad node told the daemon its public address.
+    assert body[66:70] == bytes(4), ('tail address', socket.inet_ntoa(body[66:70]))
     port, hint = struct.unpack('<HB', body[70:73])
     assert port == udp_port, ('tail port', port, udp_port)
     expected_hint = HINT_QUIC if options & NATT_QUIC else HINT_UTP
