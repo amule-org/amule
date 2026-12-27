@@ -101,6 +101,8 @@ struct SSearchTerm
 
 	CTag *tag;
 	wxArrayString *astr;
+	// The quoted parts of a String term, as CKeyEntry::JoinWords() returns them.
+	wxArrayString phrases;
 
 	SSearchTerm *left;
 	SSearchTerm *right;

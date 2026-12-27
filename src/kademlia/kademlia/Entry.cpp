@@ -38,11 +38,13 @@ there client on the eMule forum..
 
 #include "Entry.h"
 #include <algorithm>
+#include <array>
 #include <stdexcept>
 #include <common/Macros.h>
 #include <tags/FileTags.h>
 #include <protocol/kad/Constants.h>
 #include "Indexed.h"
+#include "SearchManager.h"
 #include "../../SafeFile.h"
 #include "../../Preferences.h"
 #include "../../GetTickCount.h"
@@ -259,6 +261,8 @@ static const uint64_t NODE_COST = 64;
 static const uint64_t LOOKUP_COST = 128;
 static const uint64_t NAME_COST = 64;
 static const uint64_t LOWER_CHAR_COST = 20;
+// Per character of a name read by JoinWords().
+static const uint64_t JOIN_CHAR_COST = 24;
 // Per character scanned or compared.
 static const uint64_t CHAR_COST = 3;
 // Per position where the word's first character occurs: a compare call, plus the compare.
@@ -274,6 +278,8 @@ struct CKeyEntry::MatchState
 	const CKeyEntry &entry;
 	wxString nameLower;
 	bool haveName = false;
+	wxString nameWords;
+	bool haveNameWords = false;
 	wxString extension;
 	bool haveExtension = false;
 	bool hasExtension = false;
@@ -307,6 +313,21 @@ struct CKeyEntry::MatchState
 			}
 		}
 		return exhausted ? nullptr : &nameLower;
+	}
+
+	// The words of the lowercased name, built when the first phrase needs them. Null once the
+	// budget is spent.
+	const wxString *NameWords()
+	{
+		if (!haveNameWords) {
+			const wxString *name = NameLower();
+			if (name == nullptr || !Spend(NAME_COST + JOIN_CHAR_COST * name->length())) {
+				return nullptr;
+			}
+			nameWords = JoinWords(*name);
+			haveNameWords = true;
+		}
+		return exhausted ? nullptr : &nameWords;
 	}
 
 	// The extension of the lowercased name, built once per entry. Null when the name has none
@@ -364,6 +385,34 @@ struct CKeyEntry::MatchState
 	}
 };
 
+wxString CKeyEntry::JoinWords(const wxString &text)
+{
+	// The separators are all ASCII.
+	static const std::array<bool, 128> separators = [] {
+		std::array<bool, 128> table{};
+		for (const wxChar *c = CSearchManager::GetInvalidKeywordChars(); *c != 0; ++c) {
+			table[*c] = true;
+		}
+		return table;
+	}();
+
+	wxString words;
+	words.reserve(text.length());
+	bool gap = false;
+	for (const wxUniChar c : text) {
+		if (c.IsAscii() && separators[c.GetValue()]) {
+			gap = !words.empty();
+			continue;
+		}
+		if (gap) {
+			words += ' ';
+			gap = false;
+		}
+		words += c;
+	}
+	return words;
+}
+
 bool CKeyEntry::SearchTermsMatch(const SSearchTerm *searchTerm, uint64_t &budget) const
 {
 	MatchState state(budget, *this);
@@ -393,7 +442,7 @@ bool CKeyEntry::MatchTerm(const SSearchTerm *searchTerm, MatchState &state) cons
 	// servers???)
 	if (searchTerm->type == SSearchTerm::String) {
 		int strSearchTerms = searchTerm->astr->GetCount();
-		if (strSearchTerms == 0) {
+		if (strSearchTerms == 0 && searchTerm->phrases.empty()) {
 			return false;
 		}
 		// With more than one search string (e.g. "aaa bbb ccc") the whole thing is handled
@@ -407,6 +456,12 @@ bool CKeyEntry::MatchTerm(const SSearchTerm *searchTerm, MatchState &state) cons
 			// this will not give the same results as when tokenizing the filename string, but it
 			// is 20 times faster.
 			if (!state.Contains(*nameLower, (*(searchTerm->astr))[i])) {
+				return false;
+			}
+		}
+		for (const wxString &phrase : searchTerm->phrases) {
+			const wxString *nameWords = state.NameWords();
+			if (nameWords == nullptr || !state.Contains(*nameWords, phrase)) {
 				return false;
 			}
 		}
