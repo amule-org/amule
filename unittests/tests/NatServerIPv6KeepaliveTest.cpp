@@ -254,8 +254,8 @@ TEST(NatServerIPv6Keepalive, ReaskFollowsTheObfuscatedKeepaliveConditions)
 	ASSERT_FALSE(ShouldReaskIPv6ServerStatus(facts, std::nullopt, 100'000));
 }
 
-// At most one ask per UDPSERVSTATMINREASKTIME, as the IPv4 key recovery paces its premature pings;
-// a login resets the clock, so the first ask after one goes at once (no last ask).
+// At most one ask per UDPSERVSTATMINREASKTIME, the longest wait of the IPv4 key recovery; a login
+// resets the clock, so the first ask after one goes at once (no last ask).
 TEST(NatServerIPv6Keepalive, ReaskWaitsTheMinimumReaskTimeAfterTheLastAsk)
 {
 	const std::uint64_t lastAsked = 100'000;

@@ -1716,9 +1716,12 @@ plain, and one without a proof is sent again, obfuscated, once the key arrives.
 
 **Recovery.** When one of them waits only for the key (`NatCallbackAwaitsServerKey()`,
 `KeepaliveAwaitsServerKey()`, `ForeignCallbackServerAwaitsKey()`, the last also from the LowID
-source check), `CServerList::RecoverServerKeyUDP()` brings that server's next status ping forward to
-now, or to 20 minutes after its last one (`UDPSERVSTATMINREASKTIME`), as `CheckForExpiredUDPKeys()`
-does after a public IP change (`ServerKeyRecovery::RecoveryLastPingedTime()`).
+source check), `CServerList::RecoverServerKeyUDP()` brings that server's next status ping forward
+(`ServerKeyRecovery::RecoveryLastPingedTime()`): to now, but not within a wait after its last one
+(`RecoveryReaskWait()`). After one unanswered obfuscated ping, which may only have been lost, that
+wait is 15 s, so a running rendezvous can still use the key. It doubles with each further one, up to
+20 minutes (`UDPSERVSTATMINREASKTIME`). When the last obfuscated ping was answered, it is 20 minutes
+at once, as in `CheckForExpiredUDPKeys()` after a public IP change.
 
 - The ping goes out as an ordinary status ping, obfuscated first. No other packet is sent and
   nothing is queued: the waiting sources are the queue, and their own retries send once the key
@@ -1728,8 +1731,8 @@ does after a public IP change (`ServerKeyRecovery::RecoveryLastPingedTime()`).
 - It never pushes a ping later. It does nothing while an obfuscated ping still waits for its answer,
   when the server does not support UDP obfuscation, when our public IP is unknown (the ping would go
   plain), or when the server crypt layer is off.
-- A server that still gives no key is asked again 20 minutes later, while something still needs its
-  key.
+- A server that still gives no key is asked again after the next wait, while something still needs
+  its key.
 
 **Dead servers.** An unanswered plain ping counts as a failure, and `ServerStats()` removes a server
 after `DeadServerRetry` failures. In a round that recovery brought forward it does not count

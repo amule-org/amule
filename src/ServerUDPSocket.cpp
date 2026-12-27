@@ -293,6 +293,10 @@ void CServerUDPSocket::ProcessPacket(CMemFile &packet, uint8 opcode, uint32 ip, 
 			}
 
 			update->SetChallenge(0);
+			// While it is pending, the challenge above is the obfuscated ping's.
+			if (update->GetCryptPingReplyPending()) {
+				update->NoteCryptPing(true);
+			}
 			update->SetCryptPingReplyPending(false);
 			update->SetKeyRecoveryPing(false);
 			time_t currentTime = time(NULL);
