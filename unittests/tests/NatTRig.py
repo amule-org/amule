@@ -426,7 +426,7 @@ def log_in(binary, nodes, server, address, stack, env=None, connect=True):
     server in its server.met."""
     for node in nodes:
         node.proc, node.ec = stack.enter_context(running_daemon(
-            binary, node.root, node.ports, env=daemon_env(node.root, **(env or {}))))
+            binary, node.root, node.ports, server_udp=True, env=daemon_env(node.root, **(env or {}))))
     for node in nodes:
         node.hashes = wait_shared(node.proc, node.ec, [name for name, _ in node.files], 60)
         if not connect:

@@ -19,6 +19,7 @@ PUNCH = bytes([0xC5, 0xA1])
 LOWID = 0x1001
 PEER_LOWID = 0x1003
 TAGTYPE_UINT32 = 0x03
+ST_LASTPING = 0x90
 ST_TCPPORTOBFUSCATION = 0x97
 ST_UDPPORTOBFUSCATION = 0x98
 SRV_UDPFLG_TCPOBFUSCATION = 0x400
@@ -105,10 +106,11 @@ class Peer:
         self.sock.close()
 
 
-def write_server_met(root, address, port, udp_obfuscation_port=0):
+def write_server_met(root, address, port, udp_obfuscation_port=0, last_ping=0):
     """The server, listed as taking obfuscated TCP on its one port: "require" connects to no other.
 
     With udp_obfuscation_port, also obfuscated UDP there, so the daemon knows it before any status.
+    last_ping is when the daemon last asked for the status: it asks again only hours later.
     """
     udp_flags = SRV_UDPFLG_TCPOBFUSCATION | (SRV_UDPFLG_UDPOBFUSCATION if udp_obfuscation_port else 0)
     tags = (struct.pack('<BHBI', TAGTYPE_UINT32, 1, ST_UDPFLAGS, udp_flags) +
@@ -116,6 +118,9 @@ def write_server_met(root, address, port, udp_obfuscation_port=0):
     count = 2
     if udp_obfuscation_port:
         tags += struct.pack('<BHBI', TAGTYPE_UINT32, 1, ST_UDPPORTOBFUSCATION, udp_obfuscation_port)
+        count += 1
+    if last_ping:
+        tags += struct.pack('<BHBI', TAGTYPE_UINT32, 1, ST_LASTPING, last_ping)
         count += 1
     (root / 'server.met').write_bytes(b'\xe0' + struct.pack('<I', 1) + socket.inet_aton(address) +
                                       struct.pack('<HI', port, count) + tags)

@@ -74,6 +74,8 @@ enum class ERequestSend
 	Sent,
 	//! The server's pacer had no slot: it can go with the next free one.
 	Paced,
+	//! A reverse callback only: the server's UDP key is missing, and it can go once the key is there.
+	AwaitsServerKey,
 	//! ShouldRequestNatCallback() refused it.
 	NotSent
 };
@@ -326,6 +328,9 @@ public:
 	static constexpr std::uint64_t KeepaliveIntervalMs = 3'000;
 	static constexpr std::uint64_t LifetimeMs = 60'000;
 	static constexpr std::size_t MaxPending = 20;
+	//! How often a reverse that waits for the server's UDP key looks for it: each look finds the
+	//! server in the list, and the requester's dial has only the rest of the minute.
+	static constexpr std::uint64_t ServerKeyCheckMs = 1'000;
 
 	bool Start(const CallbackFailureKey &key,
 		std::uint32_t ip,
@@ -345,12 +350,13 @@ public:
 
 	bool Complete(const CallbackFailureKey &key) { return m_pending.erase(key) != 0; }
 	bool IsActive(const CallbackFailureKey &key) const { return m_pending.find(key) != m_pending.end(); }
-	//! The pacer held back the reverse callback of @a key; it goes with a later free slot.
-	void OweReverse(const CallbackFailureKey &key)
+	//! The reverse callback of @a key was held back. It is tried again from @a notBeforeMs on.
+	void OweReverse(const CallbackFailureKey &key, std::uint64_t notBeforeMs = 0)
 	{
 		const auto entry = m_pending.find(key);
 		if (entry != m_pending.end()) {
 			entry->second.reverseOwed = true;
+			entry->second.reverseNotBeforeMs = notBeforeMs;
 		}
 	}
 	void SettleReverse(const CallbackFailureKey &key)
@@ -360,11 +366,11 @@ public:
 			entry->second.reverseOwed = false;
 		}
 	}
-	std::vector<CallbackFailureKey> OwedReverses() const
+	std::vector<CallbackFailureKey> OwedReverses(std::uint64_t nowMs) const
 	{
 		std::vector<CallbackFailureKey> owed;
 		for (const auto &[key, pending] : m_pending) {
-			if (pending.reverseOwed) {
+			if (pending.reverseOwed && nowMs >= pending.reverseNotBeforeMs) {
 				owed.push_back(key);
 			}
 		}
@@ -410,6 +416,7 @@ private:
 		std::uint64_t startedAtMs;
 		std::uint64_t nextKeepaliveAtMs = startedAtMs + KeepaliveIntervalMs;
 		bool reverseOwed = false;
+		std::uint64_t reverseNotBeforeMs = 0;
 		std::optional<Hash> cryptHash;
 	};
 

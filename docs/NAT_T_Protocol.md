@@ -1531,7 +1531,8 @@ hash when there is one), sweep included, under the server paths' budget. The ren
 requester, so the server forwards the target's endpoint to the requester, which then dials it too.
 The dial goes first, so the target's NAT already maps towards the requester when the requester's
 dial comes. Behind most NATs the target's first dial cannot get in, so a wait before the request
-only loses time.
+only loses time. While the server's UDP key is missing, the reverse waits for it as long as the
+rendezvous runs, with a look every second.
 
 - **None is asked** for a forward with requester ID 0, or for one that answers our own request
   (`NatCallback::RequestedCallbackTargets`): every forward from that target within 60 s of our
@@ -1702,10 +1703,10 @@ from the answer to the server's status ping, which `CServerList::ServerStats()` 
 obfuscated answer always carries the key; the plain one does on ed2k-server but not on Lugdunum. So
 a lost obfuscated ping to Lugdunum, or a round where both pings are lost, leaves no key for hours.
 
-Meanwhile the NAT callback request and the cross-server `0xA6` (`OP_NAT_CALLBACKREQUEST`) to that
-server are held back, and so is the extension `0x9F` (`OP_NATT_KEEPALIVE`) under
-"require obfuscation". Without "require obfuscation" the `0x9F` goes plain, and one without a proof
-is sent again, obfuscated, once the key arrives.
+Meanwhile the NAT callback request, the reverse callback of a target and the cross-server `0xA6`
+(`OP_NAT_CALLBACKREQUEST`) to that server are held back, and so is the extension `0x9F`
+(`OP_NATT_KEEPALIVE`) under "require obfuscation". Without "require obfuscation" the `0x9F` goes
+plain, and one without a proof is sent again, obfuscated, once the key arrives.
 
 **Recovery.** When one of them waits only for the key (`NatCallbackAwaitsServerKey()`,
 `KeepaliveAwaitsServerKey()`, `ForeignCallbackServerAwaitsKey()`, the last also from the LowID
@@ -1716,7 +1717,8 @@ does after a public IP change (`ServerKeyRecovery::RecoveryLastPingedTime()`).
 - The ping goes out as an ordinary status ping, obfuscated first. No other packet is sent and
   nothing is queued: the waiting sources are the queue, and their own retries send once the key
   exists. They, and a waiting `0x9F`, check for the key at most once per 30 s, since each check
-  looks the server up in the list.
+  looks the server up in the list. A waiting reverse callback looks every second, as its rendezvous
+  lasts only 60 s.
 - It never pushes a ping later. It does nothing while an obfuscated ping still waits for its answer,
   when the server does not support UDP obfuscation, when our public IP is unknown (the ping would go
   plain), or when the server crypt layer is off.

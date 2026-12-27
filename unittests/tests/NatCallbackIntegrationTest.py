@@ -23,26 +23,39 @@ More cases, forwarded as in tcp:
   up on its SYN, after about 21 s: a answers no CAPS from b, whose reverse callback it never got.
 
 - require_quic, require_utp: both daemons require obfuscation, and dial over that transport.
-- late_status: the server answers no obfuscated status request, only the plain one 20 s later. That
-  first answer brings its flags and its UDP key, long after a found b. a must still ask.
+- late_status: the server answers none of a's obfuscated status requests, only the plain one 20 s
+  later. That first answer brings its flags and its UDP key, long after a found b. a must still ask.
+- late_target_key: b gets the server's UDP key only after the forward, as just after a login. Its
+  reverse callback must wait for the key.
+- lost_target_key: b's server.met lists the server as asked for its status just now, without a UDP
+  key, as after a lost answer. b must ask for the status again, since its reverse callback needs the
+  key.
+
+In the last two, the server forwards only a's first request, since another one would remind b. A
+relay drops every NAT-T frame, so b's dial does not end the wait.
 
 With the relay the server does not forward the reverse callback, so only b dials.
 
-a must report the NAT callback and b the answered one, over the transport that brought the stream.
+In the other cases a must report the NAT callback and b the answered one, over the transport that
+brought the stream. a's download starts once each daemon whose key is not late has the server's UDP
+key. With a late key b's reverse callback comes late too, and until then a does not expect b and
+answers no CAPS.
 """
 import contextlib
 from pathlib import Path
 import struct
 import sys
 import tempfile
+import threading
+import time
 
 from DaemonRunner import retry_port_collisions, wait_for
 from Ed2kServer import (OP_LOWID_HOLEPUNCH_FAIL, OP_LOWID_HOLEPUNCH_REQUEST,
                         SRV_TCPFLG_LOWID_HOLEPUNCH)
 from HostAddresses import private_address
 from NatTObfuscatedRig import ObfuscatedLogin, write_server_met
-from NatTRig import (LOWIDS, OBFUSCATED_PORT_OFFSET, QUIC, TRANSPORTS, UTP, NatCallbackServer, Node,
-                     Relay, log_in, number, print_failure)
+from NatTRig import (CAPS, LOWIDS, OBFUSCATED_PORT_OFFSET, QUIC, TRANSPORTS, UTP, NatCallbackServer,
+                     Node, Relay, log_in, number, print_failure)
 
 # The delivery of the forward, b's transports in the order it dials them, the NAT-T frames the relay
 # drops, None without a relay, and whether the server refuses a hole punch first.
@@ -55,7 +68,14 @@ CASES = {
     'require_quic': ('tcp', ['quic'], None, False),
     'require_utp': ('tcp', ['utp'], None, False),
     'late_status': ('tcp', ['quic'], None, False),
+    'late_target_key': ('tcp', ['quic'], {UTP, QUIC, CAPS}, False),
+    'lost_target_key': ('tcp', ['quic'], {UTP, QUIC, CAPS}, False),
 }
+TARGET_KEY_CASES = ('late_target_key', 'lost_target_key')
+# aMule asks a server for its status from its TCP port + 3.
+SERVER_UDP_OFFSET = 3
+# From the forward to b's key in late_target_key, so b's first try finds none.
+KEY_DELAY_S = 1
 REQUIRE = {'Obfuscation': {'IsClientCryptLayerRequired': 1}}
 # EC_TAG_CLIENT_CONNECTION_ROUTE: EConnectionRoute in the low nibble, the transport in bits 4-5.
 NAT_CALLBACK, ANSWERED_NAT_CALLBACK = 8, 12
@@ -64,11 +84,22 @@ REFUSED = 1  # A reason of OP_LOWID_HOLEPUNCH_FAIL; aMule goes on after any.
 
 class CallbackServer(NatCallbackServer):
     """With relay, forwards only a's requests and names the relay in them. With punch, offers the
-    hole punch and refuses it."""
+    hole punch and refuses it. The daemon that asks for the status from late_port gets no answer to an
+    obfuscated request, or with after_forward each answer KEY_DELAY_S after the first forward. With
+    once, forwards only the first request."""
 
     def __init__(self, address, lowids, delivery, relay, punch):
         self.relay = relay
-        self.late_status = False
+        self.late_port = None
+        self.after_forward = False
+        self.once = False
+        self.forwarded = threading.Event()
+        # The ports that sent OP_SERVER_DESC_REQ (0xA2) with the server's UDP key, which a daemon does
+        # as soon as it stores the key, and those that had by the first forward.
+        self.keyed = set()
+        self.keyed_before = None
+        # Every callback request, (requester, target).
+        self.asked = []
         self.refused = []
         if punch:
             self.ID_FLAGS = NatCallbackServer.ID_FLAGS | SRV_TCPFLG_LOWID_HOLEPUNCH
@@ -83,10 +114,30 @@ class CallbackServer(NatCallbackServer):
             super().handle(session, opcode, body)
 
     def answer_status(self, sock, answer, sender):
-        if not self.late_status or sock is self.status:
+        if sender[1] == self.late_port and (self.after_forward or sock is not self.status):
+            if self.after_forward:
+                threading.Thread(target=self.answer_late, args=(sock, answer, sender), daemon=True).start()
+            return
+        super().answer_status(sock, answer, sender)
+
+    def received(self, form, payload, sender):
+        if form == 'obfuscated':
+            self.keyed.add(sender[1])
+        super().received(form, payload, sender)
+
+    def answer_late(self, sock, answer, sender):
+        self.forwarded.wait()
+        time.sleep(KEY_DELAY_S)
+        with contextlib.suppress(OSError):
             super().answer_status(sock, answer, sender)
 
     def forward(self, target_id, requester_id, sender):
+        self.asked.append((requester_id, target_id))
+        if self.keyed_before is None:
+            self.keyed_before = set(self.keyed)
+        elif self.once:
+            return
+        self.forwarded.set()
         if self.relay is not None:
             if requester_id != LOWIDS[0]:
                 return
@@ -116,6 +167,9 @@ def run(binary, case, timeout=120):
         sys.exit(77)
     delivery, transports, drop, punch = CASES[case]
     require = case.startswith('require')
+    target_key = case in TARGET_KEY_CASES
+    # The daemons that log in obfuscated find the server in their server.met.
+    server_met = require or case == 'lost_target_key'
     result = {'case': case}
     with tempfile.TemporaryDirectory(prefix='amule-nat-callback-') as directory, \
             contextlib.ExitStack() as stack:
@@ -127,20 +181,36 @@ def run(binary, case, timeout=120):
             stack.callback(relay.close)
             relay.start({'a': (address, a.ports[2]), 'b': (address, b.ports[2])})
         lowids = dict(zip((a.ports[1], b.ports[1]), LOWIDS, strict=True))
-        server = (ObfuscatedCallbackServer if require else CallbackServer)(
+        server = (ObfuscatedCallbackServer if server_met else CallbackServer)(
             address, lowids, delivery, relay, punch)
-        server.late_status = case == 'late_status'
+        late = {'late_status': a, 'late_target_key': b, 'lost_target_key': b}.get(case)
+        if case.startswith('late'):
+            server.late_port = late.ports[1] + SERVER_UDP_OFFSET
+            server.after_forward = case == 'late_target_key'
+        server.once = target_key
         stack.callback(server.close)
         a_id, b_id = LOWIDS
         try:
-            if require:
+            if server_met:
                 for node in nodes:
                     write_server_met(node.root, address, server.port,
-                                     server.port + OBFUSCATED_PORT_OFFSET)
-            log_in(binary, nodes, server, address, stack, connect=not require)
+                                     server.port + OBFUSCATED_PORT_OFFSET,
+                                     int(time.time()) if case == 'lost_target_key' and node is b else 0)
+            log_in(binary, nodes, server, address, stack, connect=not server_met)
             if relay is not None:
                 relay.hashes = {'a': a.user_hash, 'b': b.user_hash}
+            for node in nodes:
+                if node is not late:
+                    wait_for(node.proc, f'{node.root.name} to get the server\'s UDP key', lambda n=node: (
+                        n.ports[1] + SERVER_UDP_OFFSET in server.keyed), 60)
             a.download(b)
+            if target_key:
+                wait_for(b.proc, 'b to ask for the reverse callback',
+                         lambda: (b_id, a_id) in server.asked, 30)
+                result.update(forwards=list(server.forwards), asked=list(server.asked))
+                assert result['forwards'] == [(a_id, b_id)], result
+                assert b.ports[1] + SERVER_UDP_OFFSET not in server.keyed_before, result
+                return result
             wait_for(a.proc, 'a to receive b\'s file', lambda: a.received(b), timeout)
             opcode = 'OP_NAT_CALLBACKREQUESTED' + ('_UDP' if delivery == 'udp' else '')
             result.update(
@@ -172,7 +242,10 @@ def main():
     if len(sys.argv) != 3 or sys.argv[2] not in CASES:
         sys.exit(f'usage: {sys.argv[0]} AMULED {"|".join(CASES)}')
     print(retry_port_collisions(run, sys.argv[1], sys.argv[2]))
-    print(f'PASS: {sys.argv[2]}: the target of the NAT callback dialled, and the file arrived')
+    if sys.argv[2] in TARGET_KEY_CASES:
+        print('PASS: the target asked for the reverse callback once it had the server\'s UDP key')
+    else:
+        print(f'PASS: {sys.argv[2]}: the target of the NAT callback dialled, and the file arrived')
 
 
 if __name__ == '__main__':
