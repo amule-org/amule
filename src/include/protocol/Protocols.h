@@ -55,9 +55,9 @@ enum Protocols
 // OP_UDPRESERVEDPROT2 frame types.
 //
 // 0xB2 is the one UDP protocol byte not followed by an eD2k opcode: the next byte selects a frame
-// type and the rest is that frame's payload. eMuleAI defines these types, all but aMule's 0x04, and
-// they are a separate namespace from Protocols above -- OP_NATT_FRAME_UTP and OP_MLDONKEYPROT are
-// both 0x00 and mean unrelated things at different offsets.
+// type and the rest is that frame's payload. eMuleAI defines these types, all but aMule's 0x04 and
+// eMuleQt's 0x11, and they are a separate namespace from Protocols above -- OP_NATT_FRAME_UTP and
+// OP_MLDONKEYPROT are both 0x00 and mean unrelated things at different offsets.
 //
 // aMule serves the uTP and QUIC frames in builds with ENABLE_UTP and ENABLE_QUIC, with the CAPS and
 // key frames. A build without a transport still recognises its frames, so an eMuleAI peer's NAT
@@ -77,7 +77,7 @@ enum ReservedProt2FrameTypes
 	//! for the shared namespace in eMuleAI/eMuleAI#191.
 	OP_NATT_FRAME_FAILED = 0x04,
 	//! The IPv6 handoff a served node sends to a requester whose forwarded 0xA0 carried its IPv6
-	//! endpoint, under eMuleQt's frame of the same name. aMule sends it and never reads it.
+	//! endpoint, under eMuleQt's frame of the same name. As a requester, aMule dials the frame's source.
 	OP_NATT_FRAME_IPV6HANDOFF = 0x11,
 	//! NAT-T key frame.
 	OP_NATT_FRAME_KEY = 0xFF

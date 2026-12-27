@@ -122,9 +122,9 @@ inline CNetworkAddress PromotePeerIPv6ForDial(const CNetworkAddress &current,
  *
  * Legacy is the path an IPv4 or absent contact has always taken: the connected socket, an IPv4
  * dial, or a callback for a LowID. A native IPv6 contact is dialled directly even though its zero
- * hybrid ID makes it a LowID, because every callback route carries IPv4 only. It is refused, as
- * before, without IPv6 support or permission, or with a proxy configured: the proxy protocols
- * here carry IPv4 only, and dialling around the proxy would bypass it.
+ * hybrid ID makes it a LowID: it needs no callback. It is refused, as before, without IPv6 support
+ * or permission, or with a proxy configured: the proxy protocols here carry IPv4 only, and dialling
+ * around the proxy would bypass it.
  */
 inline EContactRoute DecideContactRoute(const SContactFacts &facts)
 {

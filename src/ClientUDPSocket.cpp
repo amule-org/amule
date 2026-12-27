@@ -1556,7 +1556,7 @@ void CClientUDPSocket::ProcessReservedProt2Frame(const uint8_t *frame,
 
 	case OP_NATT_FRAME_IPV6HANDOFF: {
 #ifdef AMULE_NAT_IPV6_PUNCH
-		// The served side hands our IPv6 endpoint back to us: parse it strictly, dial its source
+		// The served side hands us its own IPv6 endpoint: parse it strictly, dial its source
 		// only while the rendezvous we sent with our 0x01 is pending, the frame names that
 		// target's hash, and this is the first source the attempt accepted (a spoofed source
 		// would otherwise make us send QUIC Initials to a third party), admit the source once per

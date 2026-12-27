@@ -646,8 +646,7 @@ private:
 	CFrameLogThrottle m_utpUnprovenFrameLog{ 60 * 1000 };
 	// Failure frames that answer no attempt of ours: a forged one costs a line a minute at most.
 	CFrameLogThrottle m_ignoredFailureLog{ 60 * 1000 };
-	// A received 0x11 handoff frame: we send them and never read one, so it is dropped with its
-	// own rate-limited line rather than the unknown-type one.
+	// 0x11 handoff frames that do not parse, or that this build does not read.
 	CFrameLogThrottle m_ipv6HandoffFrameLog{ 60 * 1000 };
 
 	/**
