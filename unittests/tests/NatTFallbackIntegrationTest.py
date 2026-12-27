@@ -19,6 +19,10 @@ Three cases:
 
 In each, b dials each transport at most once, in the expected order, a accepts one stream over the
 other transport, and the file arrives.
+
+In a fourth case, prefers_utp, both daemons download, so both dial. a prefers QUIC and b uTP, and the
+relay drops uTP. a's hello comes over QUIC, which does not end b's uTP dial, since b's user prefers
+uTP: b keeps a client for the dial until libutp gives up on the SYN, and then dials nothing else.
 """
 import contextlib
 import sys
@@ -36,6 +40,9 @@ CASES = {
     'utp_to_quic': {'prefer': 'utp', 'drop': {UTP}, 'clear_utp': False, 'dials': ['uTP', 'QUIC']},
     'caps_moves_to_quic': {'prefer': 'utp', 'drop': {UTP}, 'clear_utp': True, 'dials': ['uTP', 'QUIC']},
 }
+PREFERS_UTP = 'prefers_utp'
+# When libutp gives up on a SYN, and some margin.
+SYN_GIVE_UP_S = 32
 DIAL = 'NAT-T dial to '
 MOVED = 'names QUIC but not uTP: dropping our uTP dial for QUIC'
 
@@ -120,9 +127,53 @@ def run(binary, case, timeout=120):
     return result
 
 
+def run_prefers_utp(binary, timeout=60):
+    address = private_address()
+    if address is None:
+        print('SKIP: no private non-loopback IPv4 for the two daemons')
+        sys.exit(77)
+    result = {'case': PREFERS_UTP}
+    with tempfile.TemporaryDirectory(prefix='amule-natt-prefers-') as directory, contextlib.ExitStack() as stack:
+        nodes = [Node(Path(directory) / name, address, size, prefer, 0, OBFUSCATION_OFF)
+                 for name, size, prefer in (('a', 300_007, 'quic'), ('b', 200_003, 'utp'))]
+        a, b = nodes
+        relay = Relay(address, {UTP}, False)
+        stack.callback(relay.close)
+        relay.start({'a': (address, a.ports[2]), 'b': (address, b.ports[2])})
+        server = RelayedPunchServer(relay, {a.ports[1]: 'a', b.ports[1]: 'b'}, address,
+                                    dict(zip((a.ports[1], b.ports[1]), LOWIDS, strict=True)))
+        stack.callback(server.close)
+        try:
+            log_in(binary, nodes, server, address, stack)
+            a.download(b)
+            b.download(a)
+            # Looked at as soon as b is connected: the dial lives only about 20 s.
+            wait_for(b.proc, 'b to hold a over a stream', lambda: any(
+                number(fields, 'EC_TAG_CLIENT_CONNECTED') == 1 for fields in b.peer_clients(a)), timeout)
+            # The source, connected over QUIC, and the dial.
+            result['clients'] = len(b.peer_clients(a))
+            assert result['clients'] == 2, result
+            for node, other in ((a, b), (b, a)):
+                wait_for(node.proc, f'{node.root.name} to receive its file: dials {dials(node)}',
+                         lambda n=node, o=other: n.received(o), timeout)
+            wait_for(b.proc, 'the uTP dial to end', lambda: len(b.peer_clients(a)) == 1, SYN_GIVE_UP_S)
+            result['dials'] = {node.root.name: dials(node) for node in nodes}
+            assert result['dials'] == {'a': ['QUIC'], 'b': ['uTP']}, result
+            assert b.transport_to(a) == 'quic', result
+        except BaseException:
+            print_failure(result, nodes)
+            raise
+    return result
+
+
 def main():
-    if len(sys.argv) != 3 or sys.argv[2] not in CASES:
-        sys.exit(f'usage: {sys.argv[0]} AMULED {"|".join(CASES)}')
+    names = (*CASES, PREFERS_UTP)
+    if len(sys.argv) != 3 or sys.argv[2] not in names:
+        sys.exit(f'usage: {sys.argv[0]} AMULED {"|".join(names)}')
+    if sys.argv[2] == PREFERS_UTP:
+        print(retry_port_collisions(run_prefers_utp, sys.argv[1]))
+        print('PASS: a hello over QUIC left the dial of a user who prefers uTP alone')
+        return
     print(retry_port_collisions(run, sys.argv[1], sys.argv[2]))
     print(f'PASS: the NAT-T dial went on over the other transport ({sys.argv[2]})')
 

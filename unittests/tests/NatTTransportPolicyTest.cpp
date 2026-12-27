@@ -143,3 +143,28 @@ TEST(NatTTransportPolicy, OnlyOurOwnUnansweredUtpDialMovesOn)
 	ASSERT_FALSE(IsUnansweredUtpDial(true, true, false));
 	ASSERT_FALSE(IsUnansweredUtpDial(false, false, false));
 }
+
+TEST(NatTTransportPolicy, AHelloOverTcpEndsEveryDial)
+{
+	for (const bool preferUtp : { false, true }) {
+		ASSERT_FALSE(MayFinishAfterPeerHello(std::nullopt, ETransport::Utp, preferUtp));
+		ASSERT_FALSE(MayFinishAfterPeerHello(std::nullopt, ETransport::Quic, preferUtp));
+	}
+}
+
+TEST(NatTTransportPolicy, AHelloOverUtpLetsEveryDialFinish)
+{
+	for (const bool preferUtp : { false, true }) {
+		ASSERT_TRUE(MayFinishAfterPeerHello(ETransport::Utp, ETransport::Utp, preferUtp));
+		ASSERT_TRUE(MayFinishAfterPeerHello(ETransport::Utp, ETransport::Quic, preferUtp));
+	}
+}
+
+// A second QUIC stream brings nothing, whatever the user prefers.
+TEST(NatTTransportPolicy, AHelloOverQuicSparesOnlyTheUtpDialOfAUserWhoPrefersUtp)
+{
+	ASSERT_TRUE(MayFinishAfterPeerHello(ETransport::Quic, ETransport::Utp, true));
+	ASSERT_FALSE(MayFinishAfterPeerHello(ETransport::Quic, ETransport::Utp, false));
+	ASSERT_FALSE(MayFinishAfterPeerHello(ETransport::Quic, ETransport::Quic, true));
+	ASSERT_FALSE(MayFinishAfterPeerHello(ETransport::Quic, ETransport::Quic, false));
+}
