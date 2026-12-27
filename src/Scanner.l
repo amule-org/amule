@@ -161,9 +161,13 @@ keywordchar		[^ \"()]
 						}
 					}
 					psz[i] = '\0';
-					yylval.pstr = new wxString(UTF82unicode(psz));
+					wxString phrase(UTF82unicode(psz));
 					free(psz);
-					return TOK_STRING;
+					if (!phrase.IsEmpty()) {
+						/* Servers and eMule's Kad nodes match a phrase only in quotes. */
+						yylval.pstr = new wxString("\"" + phrase + "\"");
+						return TOK_STRING;
+					}
 				}
 
 .				{ return yytext[0]; }

@@ -998,22 +998,26 @@ YY_RULE_SETUP
 						}
 					}
 					psz[i] = '\0';
-					yylval.pstr = new wxString(UTF82unicode(psz));
+					wxString phrase(UTF82unicode(psz));
 					free(psz);
-					return TOK_STRING;
+					if (!phrase.IsEmpty()) {
+						/* Servers and eMule's Kad nodes match a phrase only in quotes. */
+						yylval.pstr = new wxString("\"" + phrase + "\"");
+						return TOK_STRING;
+					}
 				}
 	YY_BREAK
 case 8:
 YY_RULE_SETUP
-#line 169 "Scanner.l"
+#line 173 "Scanner.l"
 { return yytext[0]; }
 	YY_BREAK
 case 9:
 YY_RULE_SETUP
-#line 171 "Scanner.l"
+#line 175 "Scanner.l"
 ECHO;
 	YY_BREAK
-#line 1016 "Scanner.cpp"
+#line 1020 "Scanner.cpp"
 case YY_STATE_EOF(INITIAL):
 	yyterminate();
 
@@ -2018,7 +2022,7 @@ void yyfree (void * ptr )
 
 #define YYTABLES_NAME "yytables"
 
-#line 171 "Scanner.l"
+#line 175 "Scanner.l"
 
 
 static void ReadLexBuff(char* pcBuff, int& riResult, size_t uMaxSize)

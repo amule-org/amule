@@ -184,6 +184,39 @@ TEST(SearchPacket, NestedOrNotQueryKeepsItsGrouping)
 	}
 }
 
+TEST(SearchPacket, QuotedPhraseKeepsItsQuotes)
+{
+	const Bytes phrase = Text("\"big buck\"");
+	CSearchList::CSearchParams params;
+	params.searchString = "\"big buck\"";
+	params.strKeyword = "big";
+	for (const auto type : { LocalSearch, GlobalSearch, KadSearch }) {
+		ASSERT_TRUE(CSearchPacketTestFixture::Packet(params, type) == phrase);
+	}
+
+	params.searchString = "bunny \"big buck\"";
+	params.strKeyword = "bunny";
+	ASSERT_TRUE(CSearchPacketTestFixture::Packet(params, GlobalSearch) == Text("bunny \"big buck\""));
+	// Kad leaves out the routing keyword, and a phrase never becomes one.
+	ASSERT_TRUE(CSearchPacketTestFixture::Packet(params, KadSearch) == phrase);
+
+	params.searchString = "\"big buck\" NOT trailer";
+	params.strKeyword = "big";
+	for (const auto type : { GlobalSearch, KadSearch }) {
+		ASSERT_TRUE(CSearchPacketTestFixture::Packet(params, type) ==
+			    Join({ Not, phrase, Text("trailer") }));
+	}
+}
+
+TEST(SearchPacket, EmptyQuotesAreLeftOut)
+{
+	CSearchList::CSearchParams params;
+	params.searchString = "song \"\"";
+	ASSERT_TRUE(CSearchPacketTestFixture::Packet(params, GlobalSearch) == Text("song"));
+	params.searchString = "\"\"";
+	ASSERT_TRUE(CSearchPacketTestFixture::Rejected(params, GlobalSearch));
+}
+
 TEST(SearchPacket, AllExistingFiltersKeepTheirOrderingAndComparisons)
 {
 	for (const bool booleanQuery : { false, true }) {
