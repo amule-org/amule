@@ -10,7 +10,7 @@
 #   DELETE /api/v1/categories/{index}     — remove
 #
 # The default (index=0) "All" category cannot be deleted —
-# DELETE /categories/0 returns 400. Custom categories are 1..9999.
+# DELETE /categories/0 returns 400. Custom categories are 1..1999.
 
 set -u
 set -o pipefail
