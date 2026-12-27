@@ -4369,7 +4369,7 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					hole_punch hello_on_dial source_hello_on_dial source_tcp_hello
 					other_host_hello source_own_hello source_answered_dial
 					source_callback_hello nat_callback syn_winner syn_winner_requester
-					syn_winner_hash)
+					syn_winner_hash syn_loser)
 				# Its QUIC dial would go on over uTP.
 				if (ENABLE_QUIC)
 					list (APPEND dial_ends
@@ -5252,6 +5252,7 @@ foreach (chain_test IN ITEMS
 	NatTDialEndIntegrationTest-quic_dial:22
 	NatTDialEndIntegrationTest-syn_winner_requester:11
 	NatTDialEndIntegrationTest-syn_winner_hash:11
+	NatTDialEndIntegrationTest-syn_loser:8
 	NatTDialEndIntegrationTest-source_hello_on_dial:8
 	NatTDialEndIntegrationTest-source_tcp_hello:8
 	NatTDialEndIntegrationTest-other_host_hello:8

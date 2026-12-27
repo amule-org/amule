@@ -64,6 +64,7 @@ struct SLoopback
 	std::deque<std::vector<uint8_t>> toServer, toClient;
 	std::vector<uint8_t> clientRead;
 	bool clientConnected = false;
+	int clientAccepts = 0;
 	bool sawChangedPortDatagram = false;
 	bool sawRemapCandidate = false;
 	//! The last datagram the peer put on the wire, so a test can replay it or a copy of it.
@@ -206,6 +207,7 @@ uint64 ClientSendTo(utp_callback_arguments *args)
 uint64 ClientOnAccept(utp_callback_arguments *args)
 {
 	g_loop->clientSocket = args->socket;
+	++g_loop->clientAccepts;
 	return 0;
 }
 
@@ -566,6 +568,118 @@ TEST(UtpLibraryAdapter, IncomingSynRejectsAfterTheAcceptorKeepsTheOutgoingAttemp
 	ASSERT_EQUALS(0, acceptor.offers);
 	ASSERT_TRUE(outgoing != nullptr);
 	ASSERT_FALSE(outgoing->IsConnected());
+	outgoing.reset();
+	Teardown(loop);
+}
+
+TEST(UtpLibraryAdapter, ASynThatLosesToOurDialGetsNoAnswerAndOurSynGoesAgain)
+{
+	SLoopback loop;
+	g_loop = &loop;
+	CServerSink sink;
+	CFakeAcceptor acceptor;
+	acceptor.synDecision.disposition = EUtpIncomingSynDisposition::IgnoreKeepOutgoing;
+	loop.server = CreateUtpLibrary();
+	ASSERT_TRUE(loop.server->Create(sink));
+	loop.server->SetAcceptor(&acceptor);
+	StartClient(loop);
+
+	std::unique_ptr<IStreamTransport> outgoing;
+	const SUtpDialOptions options{ true, loop.nowMs };
+	const std::array<uint8_t, 16> dialKey{ 0x11 };
+	const std::array<uint8_t, 16> datagramKey{ 0x22 };
+	ASSERT_TRUE(loop.server->Dial(kPeerIp, kPeerPort, true, dialKey.data(), options, outgoing));
+	const std::vector<uint8_t> ourSyn = sink.lastPayload;
+	RedialClientClearOf(loop, ourSyn);
+	const std::vector<uint8_t> theirSyn = loop.toServer.front();
+	loop.toServer.pop_front();
+	// The peer's NAT dropped our first SYN.
+	loop.toClient.clear();
+	sink.lastPayload.clear();
+	sink.datagrams = 0;
+	const auto receiveTheirSyn = [&] {
+		loop.server->ProcessDatagram(theirSyn.data(),
+			theirSyn.size(),
+			kPeerIp,
+			kPeerPort,
+			loop.nowMs,
+			true,
+			datagramKey.data());
+	};
+
+	receiveTheirSyn();
+	ASSERT_EQUALS(0, acceptor.offers);
+	ASSERT_EQUALS(1u, sink.datagrams);
+	ASSERT_TRUE(sink.lastPayload == ourSyn);
+	ASSERT_EQUALS(kPeerIp, sink.lastIp);
+	ASSERT_EQUALS(kPeerPort, sink.lastPort);
+	// Obfuscated as the dial is, not as an answer to that datagram would be.
+	ASSERT_TRUE(sink.lastUserHash == std::vector<uint8_t>(dialKey.begin(), dialKey.end()));
+
+	// Two sides that both keep their dial must not answer each other's SYN without end.
+	loop.nowMs += kUtpSynResendPauseMs - 1;
+	receiveTheirSyn();
+	ASSERT_EQUALS(1u, sink.datagrams);
+	loop.nowMs += 1;
+	receiveTheirSyn();
+	ASSERT_EQUALS(2u, sink.datagrams);
+
+	// Both copies reach the peer, which opens one stream. Its own dial is still pending.
+	Pump(loop);
+	ASSERT_TRUE(outgoing->IsConnected());
+	ASSERT_EQUALS(1, loop.clientAccepts);
+	ASSERT_FALSE(loop.clientConnected);
+
+	// It resends its SYN until it closes that dial. Only another SYN may open a stream.
+	acceptor.synDecision = {};
+	sink.datagrams = 0;
+	receiveTheirSyn();
+	ASSERT_EQUALS(0, acceptor.offers);
+	ASSERT_EQUALS(0u, sink.datagrams);
+	const auto otherId = static_cast<uint16_t>(FrameNumbers(theirSyn).connectionId + 0x100);
+	const std::vector<uint8_t> otherSyn = UtpFrame(kUtpTypeSyn, otherId, 1, 0);
+	loop.server->ProcessDatagram(otherSyn.data(), otherSyn.size(), kPeerIp, kPeerPort, loop.nowMs);
+	ASSERT_EQUALS(1, acceptor.offers);
+	outgoing.reset();
+	Teardown(loop);
+}
+
+TEST(UtpLibraryAdapter, OurSynGoesAgainToThePortThePeersSynCameFrom)
+{
+	SLoopback loop;
+	g_loop = &loop;
+	CServerSink sink;
+	CFakeAcceptor acceptor;
+	acceptor.synDecision.disposition = EUtpIncomingSynDisposition::IgnoreKeepOutgoing;
+	loop.server = CreateUtpLibrary();
+	ASSERT_TRUE(loop.server->Create(sink));
+	loop.server->SetAcceptor(&acceptor);
+	StartClient(loop);
+	std::unique_ptr<IStreamTransport> outgoing;
+	const SUtpDialOptions options{ true, loop.nowMs };
+	ASSERT_TRUE(loop.server->Dial(kPeerIp, kPeerPort, false, nullptr, options, outgoing));
+	const std::vector<uint8_t> ourSyn = sink.lastPayload;
+	RedialClientClearOf(loop, ourSyn);
+	loop.toClient.clear();
+	const std::vector<uint8_t> theirSyn = loop.toServer.front();
+	loop.toServer.pop_front();
+
+	// The peer's NAT gave its dial another port, and lets us in only there.
+	loop.clientSourcePort = kPeerPort + 7;
+	sink.dropOldPort = true;
+	loop.server->ProcessDatagram(
+		theirSyn.data(), theirSyn.size(), kPeerIp, loop.clientSourcePort, loop.nowMs);
+	ASSERT_TRUE(sink.lastPayload == ourSyn);
+	ASSERT_EQUALS(loop.clientSourcePort, sink.lastPort);
+	Pump(loop);
+	ASSERT_TRUE(outgoing->IsConnected());
+	ASSERT_TRUE(loop.server->HasRegisteredPeer(kPeerIp, loop.clientSourcePort));
+
+	// The copies of its SYN come from there too.
+	acceptor.synDecision = {};
+	loop.server->ProcessDatagram(
+		theirSyn.data(), theirSyn.size(), kPeerIp, loop.clientSourcePort, loop.nowMs);
+	ASSERT_EQUALS(0, acceptor.offers);
 	outgoing.reset();
 	Teardown(loop);
 }
