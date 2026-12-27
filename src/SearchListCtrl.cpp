@@ -172,6 +172,12 @@ CSearchListCtrl::CSearchListCtrl(
 		80,
 		wxALIGN_LEFT,
 		wxDATAVIEW_COL_RESIZABLE | wxDATAVIEW_COL_SORTABLE);
+	AddTextColumn(_("Resolution"),
+		CSearchListModel::COL_RESOLUTION,
+		"r",
+		85,
+		wxALIGN_LEFT,
+		wxDATAVIEW_COL_RESIZABLE | wxDATAVIEW_COL_SORTABLE);
 	// Visible like the three media columns above rather than hidden like the shared-files
 	// list's: a search result is read once, and a user hunting a track by artist wants the
 	// answer without opening the column picker.
@@ -545,6 +551,21 @@ int CSearchListCtrl::CompareFilesByColumn(
 		const wxString c1 = FormatMediaCodec(f1->GetStrTagValue(FT_MEDIA_CODEC));
 		const wxString c2 = FormatMediaCodec(f2->GetStrTagValue(FT_MEDIA_CODEC));
 		return CompareMediaStr(c1, c2, modifier);
+	}
+
+	case CSearchListModel::COL_RESOLUTION: {
+		uint32 v1 = ExtractVideoResolution(f1->GetFileName());
+		uint32 v2 = ExtractVideoResolution(f2->GetFileName());
+		if (!v1 && !v2) {
+			return 0;
+		}
+		if (!v1) {
+			return 1;
+		}
+		if (!v2) {
+			return -1;
+		}
+		return modifier * CmpAny(v1, v2);
 	}
 
 	case CSearchListModel::COL_ARTIST:

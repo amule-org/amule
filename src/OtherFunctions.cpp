@@ -158,6 +158,252 @@ wxString FormatMediaCodec(const wxString &raw)
 	return wxString::FromUTF8(MediaCodecLabel(std::string(raw.utf8_str())).c_str());
 }
 
+namespace
+{
+
+bool IsStandardResolutionHeight(uint32 h)
+{
+	switch (h) {
+	case 4320:
+	case 2160:
+	case 1440:
+	case 1080:
+	case 720:
+	case 576:
+	case 540:
+	case 480:
+	case 360:
+	case 240:
+		return true;
+	default:
+		return false;
+	}
+}
+
+bool ParseAsciiUInt(const wxString &s, size_t start, size_t len, uint32 &out)
+{
+	if (len < 3 || len > 4 || start + len > s.Length()) {
+		return false;
+	}
+	uint32 val = 0;
+	for (size_t i = 0; i < len; ++i) {
+		const wxUniChar ch = s[start + i];
+		if (ch < wxT('0') || ch > wxT('9')) {
+			return false;
+		}
+		val = val * 10u + static_cast<uint32>(ch.GetValue() - static_cast<wxUint32>('0'));
+	}
+	out = val;
+	return true;
+}
+
+// Parse an explicit vertical-resolution token such as "1080P", "720I",
+// "M1080P", "HD720P", "UHD2160P", "1080P60", or "2160P60FPS". Input is
+// already uppercased.
+uint32 ParseExplicitHeightToken(const wxString &tok)
+{
+	enum PrefixKind
+	{
+		kNone,
+		kMicro,
+		kHd,
+		kUhd
+	};
+
+	PrefixKind prefix = kNone;
+	size_t pos = 0;
+	if (tok.StartsWith(wxT("UHD")) && tok.Length() > 3 && tok[3] >= wxT('0') && tok[3] <= wxT('9')) {
+		prefix = kUhd;
+		pos = 3;
+	} else if (tok.StartsWith(wxT("HD")) && tok.Length() > 2 && tok[2] >= wxT('0') &&
+		tok[2] <= wxT('9')) {
+		prefix = kHd;
+		pos = 2;
+	} else if (tok.StartsWith(wxT("M")) && tok.Length() > 1 && tok[1] >= wxT('0') &&
+		tok[1] <= wxT('9')) {
+		prefix = kMicro;
+		pos = 1;
+	}
+
+	const size_t digitStart = pos;
+	while (pos < tok.Length() && tok[pos] >= wxT('0') && tok[pos] <= wxT('9')) {
+		++pos;
+	}
+	uint32 h = 0;
+	if (!ParseAsciiUInt(tok, digitStart, pos - digitStart, h) || !IsStandardResolutionHeight(h)) {
+		return 0;
+	}
+	if (prefix == kUhd && h != 2160) {
+		return 0;
+	}
+	if (prefix == kHd && h != 720 && h != 1080) {
+		return 0;
+	}
+	if (prefix == kMicro && h != 720 && h != 1080 && h != 2160) {
+		return 0;
+	}
+
+	if (pos >= tok.Length() || (tok[pos] != wxT('P') && tok[pos] != wxT('I'))) {
+		return 0;
+	}
+	++pos;
+
+	wxString rest = tok.Mid(pos);
+	if (rest.IsEmpty()) {
+		return h;
+	}
+	if (rest.EndsWith(wxT("FPS"))) {
+		rest.RemoveLast(3);
+	}
+	if (rest == wxT("24") || rest == wxT("25") || rest == wxT("30") || rest == wxT("50") ||
+		rest == wxT("60") || rest == wxT("120")) {
+		return h;
+	}
+	return 0;
+}
+
+// Parse explicit "WxH" dimensions (with U+00D7 already normalized to 'X').
+// Maps cropped CinemaScope aspect ratios (e.g. 1920x800 -> 1080) to their
+// standard tier. Input is already uppercased.
+uint32 ParseDimensionsToken(const wxString &tok)
+{
+	const size_t xPos = tok.find(wxT('X'));
+	if (xPos == wxString::npos) {
+		return 0;
+	}
+	if (tok.find(wxT('X'), xPos + 1) != wxString::npos) {
+		return 0;
+	}
+
+	uint32 w = 0;
+	uint32 h = 0;
+	if (!ParseAsciiUInt(tok, 0, xPos, w) ||
+		!ParseAsciiUInt(tok, xPos + 1, tok.Length() - xPos - 1, h)) {
+		return 0;
+	}
+	if (w < 320 || w > 8192 || h < 200 || h > 4608 || w <= h) {
+		return 0;
+	}
+
+	if (w >= 7600 || h >= 4320) {
+		return 4320;
+	}
+	if (w >= 3800 || h >= 2160) {
+		return 2160;
+	}
+	if (w >= 2500 || h >= 1440) {
+		return 1440;
+	}
+	if (w >= 1900 || h >= 1080) {
+		return 1080;
+	}
+	if (w >= 1260 || h >= 720) {
+		return 720;
+	}
+	if (h >= 570) {
+		return 576;
+	}
+	if (h >= 530) {
+		return 540;
+	}
+	if (h >= 470) {
+		return 480;
+	}
+	if (h >= 350) {
+		return 360;
+	}
+	if (h >= 230) {
+		return 240;
+	}
+	return 0;
+}
+
+uint32 ParseResolutionAlias(const wxString &tok, const wxString &prevTok)
+{
+	if (tok == wxT("8K") || tok == wxT("8KUHD")) {
+		return 4320;
+	}
+	if (tok == wxT("4K") || tok == wxT("4KUHD") || tok == wxT("UHD") || tok == wxT("UHDRIP") ||
+		tok == wxT("UHDREMUX") || tok == wxT("UHDBLURAY") || tok == wxT("ULTRAHD")) {
+		return 2160;
+	}
+	if (prevTok == wxT("ULTRA") && tok == wxT("HD")) {
+		return 2160;
+	}
+	if (tok == wxT("QHD") || tok == wxT("WQHD")) {
+		return 1440;
+	}
+	if (tok == wxT("FULLHD") || tok == wxT("FHD")) {
+		return 1080;
+	}
+	if (prevTok == wxT("FULL") && tok == wxT("HD")) {
+		return 1080;
+	}
+	return 0;
+}
+
+} // anonymous namespace
+
+uint32 ExtractVideoResolution(const CPath &filename)
+{
+	if (GetFiletype(filename) != ftVideo) {
+		return 0;
+	}
+
+	const wxString stem = filename.GetFullName().RemoveExt().GetPrintable();
+	uint32 dimRes = 0;
+	uint32 aliasRes = 0;
+	wxString tok;
+	wxString prevTok;
+
+	auto flushToken = [&]() -> uint32 {
+		if (tok.IsEmpty()) {
+			return 0;
+		}
+		if (uint32 explicitRes = ParseExplicitHeightToken(tok)) {
+			return explicitRes;
+		}
+		if (!dimRes) {
+			dimRes = ParseDimensionsToken(tok);
+		}
+		if (!dimRes && !aliasRes) {
+			aliasRes = ParseResolutionAlias(tok, prevTok);
+		}
+		prevTok = tok;
+		tok.clear();
+		return 0;
+	};
+
+	for (wxUniChar ch : stem) {
+		if (wxIsalnum(ch) || ch == wxUniChar(0x00D7)) {
+			if (ch == wxUniChar(0x00D7)) {
+				tok += wxT('X');
+			} else if (ch >= wxT('a') && ch <= wxT('z')) {
+				tok += static_cast<wxChar>(ch.GetValue() - wxT('a') + wxT('A'));
+			} else {
+				tok += ch;
+			}
+		} else {
+			if (uint32 explicitRes = flushToken()) {
+				return explicitRes;
+			}
+		}
+	}
+	if (uint32 explicitRes = flushToken()) {
+		return explicitRes;
+	}
+
+	return dimRes ? dimRes : aliasRes;
+}
+
+wxString FormatVideoResolution(uint32 height)
+{
+	if (height == 0) {
+		return wxEmptyString;
+	}
+	return CFormat(wxT("%up")) % height;
+}
+
 // Examines a filename and determines the filetype
 FileType GetFiletype(const CPath &filename)
 {

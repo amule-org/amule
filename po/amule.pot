@@ -8060,6 +8060,10 @@ msgid "FileID"
 msgstr ""
 
 #: src/SearchListCtrl.cpp
+msgid "Resolution"
+msgstr ""
+
+#: src/SearchListCtrl.cpp
 msgid "Expand all"
 msgstr ""
 

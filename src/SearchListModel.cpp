@@ -300,6 +300,10 @@ void CSearchListModel::GetValue(wxVariant &variant, const wxDataViewItem &item, 
 		break;
 	}
 
+	case COL_RESOLUTION:
+		variant = FormatVideoResolution(ExtractVideoResolution(file->GetFileName()));
+		break;
+
 	// Artist / album / title ride in on the same result tags as the three above -- CSearchFile
 	// keeps every tag it does not consume itself -- and are published by both the ed2k offer
 	// and Kad. Shown verbatim: unlike codec there is no vocabulary to normalise.

@@ -204,6 +204,14 @@ wxString FormatLocalDate(const wxDateTime &when);
 //! Codec id to its display label, e.g. "h264" to "H.264". Thin wrapper over
 //! MediaCodecLabel() (common/MediaCodecName.h), which amuleapi calls directly.
 wxString FormatMediaCodec(const wxString &raw);
+// Extracts a standard vertical video resolution (e.g. 2160, 1080, 720) from a
+// video filename, or 0 if the file is not a video or no resolution tag is found.
+// Used by SearchListModel / SearchListCtrl to display and numerically sort the
+// Resolution column.
+uint32 ExtractVideoResolution(const CPath &filename);
+// Formats a resolution height from ExtractVideoResolution() as a standard label
+// (e.g. 1080 -> "1080p"), or empty string for 0.
+wxString FormatVideoResolution(uint32 height);
 // Returns the string associated with a file-rating value.
 wxString GetRateString(uint16 rate);
 

@@ -294,3 +294,104 @@ TEST(UploadCompression, KeepsCompressibleFormats)
 	ASSERT_TRUE(Compressible("README"));
 	ASSERT_TRUE(Compressible("data.unknownext"));
 }
+
+DECLARE_SIMPLE(VideoResolution)
+
+TEST(VideoResolution, ExplicitHeightLabels)
+{
+	ASSERT_EQUALS(4320u, ExtractVideoResolution(CPath(wxT("Doc.4320p.mkv"))));
+	ASSERT_EQUALS(2160u, ExtractVideoResolution(CPath(wxT("Movie.2024.2160p.WEB-DL.mkv"))));
+	ASSERT_EQUALS(1440u, ExtractVideoResolution(CPath(wxT("Clip-1440p.mp4"))));
+	ASSERT_EQUALS(1080u, ExtractVideoResolution(CPath(wxT("Film_1080p_x264.avi"))));
+	ASSERT_EQUALS(1080u, ExtractVideoResolution(CPath(wxT("Concert [1080i].ts"))));
+	ASSERT_EQUALS(720u, ExtractVideoResolution(CPath(wxT("Show (720P).mkv"))));
+	ASSERT_EQUALS(576u, ExtractVideoResolution(CPath(wxT("DVD.576p.mpg"))));
+	ASSERT_EQUALS(576u, ExtractVideoResolution(CPath(wxT("Broadcast.576i.ts"))));
+	ASSERT_EQUALS(540u, ExtractVideoResolution(CPath(wxT("Video.540p.mp4"))));
+	ASSERT_EQUALS(480u, ExtractVideoResolution(CPath(wxT("Episode 480p.avi"))));
+	ASSERT_EQUALS(480u, ExtractVideoResolution(CPath(wxT("VHS.480i.mpg"))));
+	ASSERT_EQUALS(360u, ExtractVideoResolution(CPath(wxT("Stream.360p.webm"))));
+	ASSERT_EQUALS(240u, ExtractVideoResolution(CPath(wxT("Old.240p.flv"))));
+}
+
+TEST(VideoResolution, PrefixedAndFramerateVariants)
+{
+	ASSERT_EQUALS(1080u, ExtractVideoResolution(CPath(wxT("Pelicula.[m1080p].mkv"))));
+	ASSERT_EQUALS(720u, ExtractVideoResolution(CPath(wxT("Serie.m720p.mkv"))));
+	ASSERT_EQUALS(2160u, ExtractVideoResolution(CPath(wxT("Film.m2160p.mkv"))));
+	ASSERT_EQUALS(1080u, ExtractVideoResolution(CPath(wxT("Trailer.HD1080p.mov"))));
+	ASSERT_EQUALS(720u, ExtractVideoResolution(CPath(wxT("Trailer.HD720p.mp4"))));
+	ASSERT_EQUALS(2160u, ExtractVideoResolution(CPath(wxT("Demo.UHD2160p.mkv"))));
+	ASSERT_EQUALS(1080u, ExtractVideoResolution(CPath(wxT("Game.1080p60.mp4"))));
+	ASSERT_EQUALS(2160u, ExtractVideoResolution(CPath(wxT("Demo.2160p60fps.mkv"))));
+}
+
+TEST(VideoResolution, ExplicitDimensionsAndCinemaScope)
+{
+	ASSERT_EQUALS(2160u, ExtractVideoResolution(CPath(wxT("Movie.3840x2160.mkv"))));
+	ASSERT_EQUALS(2160u, ExtractVideoResolution(CPath(wxT("Movie.3840x1600.mkv"))));
+	ASSERT_EQUALS(1080u, ExtractVideoResolution(CPath(wxT("Movie.1920x1080.mp4"))));
+	ASSERT_EQUALS(1080u, ExtractVideoResolution(CPath(wxT("Movie.1920x800.mkv"))));
+	ASSERT_EQUALS(720u, ExtractVideoResolution(CPath(wxT("Movie.1280x720.avi"))));
+	ASSERT_EQUALS(720u, ExtractVideoResolution(CPath(wxT("Movie.1280x534.mkv"))));
+	ASSERT_EQUALS(576u, ExtractVideoResolution(CPath(wxT("Movie.720x576.mpg"))));
+	ASSERT_EQUALS(480u, ExtractVideoResolution(CPath(wxT("Movie.640x480.avi"))));
+	ASSERT_EQUALS(240u, ExtractVideoResolution(CPath(wxT("Movie.320x240.avi"))));
+	ASSERT_EQUALS(1080u,
+		ExtractVideoResolution(CPath(wxString::FromUTF8("Movie.1920\xC3\x97" "1080.mkv"))));
+}
+
+TEST(VideoResolution, NamedAliases)
+{
+	ASSERT_EQUALS(4320u, ExtractVideoResolution(CPath(wxT("Nature.8K.mkv"))));
+	ASSERT_EQUALS(2160u, ExtractVideoResolution(CPath(wxT("Movie.4K.HDR.mkv"))));
+	ASSERT_EQUALS(2160u, ExtractVideoResolution(CPath(wxT("Movie.4KUHD.mkv"))));
+	ASSERT_EQUALS(2160u, ExtractVideoResolution(CPath(wxT("Movie.UHD.BluRay.mkv"))));
+	ASSERT_EQUALS(2160u, ExtractVideoResolution(CPath(wxT("Movie.UHDRip.mkv"))));
+	ASSERT_EQUALS(2160u, ExtractVideoResolution(CPath(wxT("Movie.UHDremux.mkv"))));
+	ASSERT_EQUALS(2160u, ExtractVideoResolution(CPath(wxT("Movie.UltraHD.mkv"))));
+	ASSERT_EQUALS(2160u, ExtractVideoResolution(CPath(wxT("Movie.Ultra.HD.mkv"))));
+	ASSERT_EQUALS(1440u, ExtractVideoResolution(CPath(wxT("Gameplay.QHD.mp4"))));
+	ASSERT_EQUALS(1440u, ExtractVideoResolution(CPath(wxT("Gameplay.WQHD.mp4"))));
+	ASSERT_EQUALS(1080u, ExtractVideoResolution(CPath(wxT("Film.FullHD.mkv"))));
+	ASSERT_EQUALS(1080u, ExtractVideoResolution(CPath(wxT("Film.Full-HD.mkv"))));
+	ASSERT_EQUALS(1080u, ExtractVideoResolution(CPath(wxT("Film.Full HD.mkv"))));
+	ASSERT_EQUALS(1080u, ExtractVideoResolution(CPath(wxT("Film.FHD.mkv"))));
+}
+
+TEST(VideoResolution, PrecedenceRules)
+{
+	ASSERT_EQUALS(1080u, ExtractVideoResolution(CPath(wxT("Movie.1999.4K.Remaster.1080p.BluRay.mkv"))));
+	ASSERT_EQUALS(1080u, ExtractVideoResolution(CPath(wxT("Movie.4K.1920x1080.mkv"))));
+}
+
+TEST(VideoResolution, RejectsNonVideoAndFalsePositives)
+{
+	ASSERT_EQUALS(0u, ExtractVideoResolution(CPath(wxT("Song.4K.Remaster.mp3"))));
+	ASSERT_EQUALS(0u, ExtractVideoResolution(CPath(wxT("Wallpaper.1920x1080.jpg"))));
+	ASSERT_EQUALS(0u, ExtractVideoResolution(CPath(wxT("Manual.1080p.pdf"))));
+	ASSERT_EQUALS(0u, ExtractVideoResolution(CPath(wxT("Game.4K.exe"))));
+	ASSERT_EQUALS(0u, ExtractVideoResolution(CPath(wxT("Wallpapers.4K.zip"))));
+
+	ASSERT_EQUALS(0u, ExtractVideoResolution(CPath(wxT("2001.A.Space.Odyssey.1968.x264.mkv"))));
+	ASSERT_EQUALS(0u, ExtractVideoResolution(CPath(wxT("Series.10x24.H265.mkv"))));
+	ASSERT_EQUALS(0u, ExtractVideoResolution(CPath(wxT("Movie.1080.x264.mkv"))));
+	ASSERT_EQUALS(0u, ExtractVideoResolution(CPath(wxT("Movie.1080px.mkv"))));
+	ASSERT_EQUALS(0u, ExtractVideoResolution(CPath(wxT("Movie.720part1.mkv"))));
+	ASSERT_EQUALS(0u, ExtractVideoResolution(CPath(wxT("Movie.4kids.mkv"))));
+	ASSERT_EQUALS(0u, ExtractVideoResolution(CPath(wxT("Movie.HDTV.mkv"))));
+}
+
+TEST(VideoResolution, IgnoresDirectoryComponents)
+{
+	ASSERT_EQUALS(720u, ExtractVideoResolution(CPath(wxT("/4K/Movie.720p.mkv"))));
+	ASSERT_EQUALS(0u, ExtractVideoResolution(CPath(wxT("/4K/Movie.mkv"))));
+}
+
+TEST(VideoResolution, FormatsResolutionLabel)
+{
+	ASSERT_EQUALS(wxEmptyString, FormatVideoResolution(0));
+	ASSERT_EQUALS(wxString(wxT("2160p")), FormatVideoResolution(2160));
+	ASSERT_EQUALS(wxString(wxT("1080p")), FormatVideoResolution(1080));
+	ASSERT_EQUALS(wxString(wxT("720p")), FormatVideoResolution(720));
+}
