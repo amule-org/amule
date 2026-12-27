@@ -36,6 +36,7 @@
 #include <cstdint>
 #include <cstring>
 #include <map>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -277,6 +278,8 @@ public:
 		m_ingress = { ip, port };
 		const Endpoint observed{ ip, port };
 		const std::optional<SUtpMoveHeader> header = ReadUtpWireHeader(payload, length);
+		m_ingressConnectionId =
+			header.has_value() ? static_cast<std::uint16_t>(header->connectionId) : 0;
 		Endpoint expected = observed;
 		utp_socket *remappedSocket = nullptr;
 		// A non-SYN frame that a handshake or a connected stream could own but that does not prove
@@ -423,6 +426,10 @@ public:
 			utp_close(refused);
 		}
 		m_refused.clear();
+		// After the datagram, whose key SendTo() would otherwise give our SYN.
+		if (utp_socket *dial = std::exchange(m_resendSynOf, nullptr)) {
+			ResendSyn(dial, observed);
+		}
 		return claimed;
 	}
 	bool ApplyAnnouncedKey(PeerAddressing::PeerIp ip, uint16_t port, const uint8_t *userHash) override
@@ -491,6 +498,11 @@ private:
 		//! The connection ids libutp gave this socket, so a reset can be matched to it.
 		std::uint16_t ownReceiveId = 0;
 		std::uint16_t ownSendId = 0;
+		//! A dial's SYN as libutp sent it, and when ResendSyn() last sent it again.
+		std::vector<std::uint8_t> syn;
+		std::optional<std::uint64_t> synResentAtMs;
+		//! The connection id of the peer's SYN that lost to this dial.
+		std::optional<std::uint16_t> ignoredSynId;
 		std::uint16_t abandonedPort = 0;
 		std::uint64_t abandonedAtMs = 0;
 		//! Whether this stream has received ST_DATA, when, and when it was last probed.
@@ -777,6 +789,7 @@ private:
 			if (header->type == kUtpTypeSyn) {
 				state.ownReceiveId = connectionId;
 				state.ownSendId = static_cast<std::uint16_t>(connectionId + 1);
+				state.syn.assign(payload, payload + length);
 			} else if (!state.hasSent) {
 				state.ownSendId = connectionId;
 				state.ownReceiveId = static_cast<std::uint16_t>(connectionId + 1);
@@ -804,6 +817,44 @@ private:
 			sent.hasSyn = true;
 			sent.synSequenceNumber = header->sequenceNumber;
 		}
+	}
+
+	//! Sends a dial's SYN again at once, to where the peer's SYN came from: its NAT may have moved the
+	//! port we dialled. libutp has no call for that and waits 3 s or more. A peer that already has the
+	//! SYN ignores the copy.
+	void ResendSyn(utp_socket *socket, const Endpoint &peer)
+	{
+		const CUtpSocketTransport *transport = TransportOf(socket);
+		const auto state = m_peerStreams.find(socket);
+		if (transport == nullptr || state == m_peerStreams.end() || state->second.syn.empty()) {
+			return;
+		}
+		std::optional<std::uint64_t> &resentAtMs = state->second.synResentAtMs;
+		if (resentAtMs && m_nowMs - *resentAtMs < kUtpSynResendPauseMs) {
+			return;
+		}
+		resentAtMs = m_nowMs;
+		const uint8_t *userHash = nullptr;
+		const bool encrypt = transport->CryptParameters(&userHash);
+		m_sink->SendUtpDatagram(state->second.syn.data(),
+			state->second.syn.size(),
+			peer.first.ToNetworkAddress(),
+			peer.second,
+			encrypt,
+			userHash);
+	}
+
+	//! Whether the SYN in hand lost to a dial of ours that is connected by now. The peer's libutp goes
+	//! on resending it until its dial is closed, and a stream opened for it would stay empty.
+	bool IsIgnoredSynAgain() const
+	{
+		const auto at = m_socketsAtEndpoint.find(m_ingress);
+		return at != m_socketsAtEndpoint.end() &&
+		       std::any_of(at->second.begin(), at->second.end(), [this](utp_socket *socket) {
+			       const auto state = m_peerStreams.find(socket);
+			       return state != m_peerStreams.end() &&
+				      state->second.ignoredSynId == m_ingressConnectionId;
+		       });
 	}
 
 	//! The socket a frame from this endpoint belongs to: the one that receives on its connection id,
@@ -1076,8 +1127,32 @@ private:
 		if (self.m_acceptor == nullptr || !ReadAddress(args->address, args->address_len, ip, port)) {
 			return 1;
 		}
-		return self.m_acceptor->AdmitsSyn(ip, port, self.ExpireAndCountHalfOpen(self.m_nowMs)) ? 0
-												       : 1;
+		if (!self.m_acceptor->AdmitsSyn(ip, port, self.ExpireAndCountHalfOpen(self.m_nowMs))) {
+			return 1;
+		}
+		const SUtpSynCandidateMatch candidateMatch =
+			FindUniqueUtpSynCandidate(self.m_remapCandidates, ip, port, self.m_nowMs);
+		SUtpSynCandidateInfo candidateInfo;
+		candidateInfo.status = candidateMatch.status;
+		utp_socket *dial = nullptr;
+		if (candidateMatch.status == EUtpSynCandidateStatus::Unique) {
+			const SPendingHandshake &candidate = self.m_remapCandidates[candidateMatch.index];
+			candidateInfo.ip = candidate.ip;
+			candidateInfo.port = candidate.port;
+			candidateInfo.clientToken = candidate.clientToken;
+			dial = candidate.socket;
+		} else if (self.IsIgnoredSynAgain()) {
+			return 1;
+		}
+		self.m_synDecision = self.m_acceptor->DecideIncomingSyn(ip, port, candidateInfo);
+		if (self.m_synDecision.disposition != EUtpIncomingSynDisposition::IgnoreKeepOutgoing) {
+			return 0;
+		}
+		if (dial != nullptr) {
+			self.m_peerStreams[dial].ignoredSynId = self.m_ingressConnectionId;
+			self.m_resendSynOf = dial;
+		}
+		return 1;
 	}
 
 	static uint64 OnAccept(utp_callback_arguments *args)
@@ -1092,18 +1167,8 @@ private:
 			}
 			return 0;
 		}
-		const SUtpSynCandidateMatch candidateMatch =
-			FindUniqueUtpSynCandidate(self.m_remapCandidates, ip, port, self.m_nowMs);
-		SUtpSynCandidateInfo candidateInfo;
-		candidateInfo.status = candidateMatch.status;
-		if (candidateMatch.status == EUtpSynCandidateStatus::Unique) {
-			const SPendingHandshake &candidate = self.m_remapCandidates[candidateMatch.index];
-			candidateInfo.ip = candidate.ip;
-			candidateInfo.port = candidate.port;
-			candidateInfo.clientToken = candidate.clientToken;
-		}
-		const SUtpIncomingSynDecision decision =
-			self.m_acceptor->DecideIncomingSyn(ip, port, candidateInfo);
+		// OnFirewall() decided for this same SYN.
+		const SUtpIncomingSynDecision decision = std::exchange(self.m_synDecision, {});
 		if (decision.disposition == EUtpIncomingSynDisposition::RejectKeepOutgoing) {
 			// Close only after utp_process_udp returns; utp_close re-enters callbacks.
 			self.m_refused.push_back(args->socket);
@@ -1303,6 +1368,7 @@ private:
 	// Borrowed for the span of one ProcessDatagram() call, like m_datagramObfuscated.
 	const uint8_t *m_ingressKey = nullptr;
 	Endpoint m_ingress;
+	std::uint16_t m_ingressConnectionId = 0;
 	CUtpPeerRegistry m_peers;
 	// Which endpoint each socket holds, so the registry can be kept until the
 	// socket is destroyed rather than until its userdata is cleared.
@@ -1339,6 +1405,10 @@ private:
 	std::map<utp_socket *, std::uint64_t> m_acceptedAtMs;
 	// Refused streams, destroyed at the same point. Destruction is the close.
 	std::vector<std::unique_ptr<IStreamTransport>> m_refusedStreams;
+	//! What OnFirewall() decided for the SYN in hand, for OnAccept().
+	SUtpIncomingSynDecision m_synDecision;
+	//! The dial that won over it, whose SYN goes again after the datagram.
+	utp_socket *m_resendSynOf = nullptr;
 };
 } // namespace
 

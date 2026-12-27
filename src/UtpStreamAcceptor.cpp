@@ -119,7 +119,7 @@ SUtpIncomingSynDecision CUtpStreamAcceptor::DecideIncomingSyn(
 	if (keepIncoming) {
 		return { EUtpIncomingSynDisposition::AcceptKeepIncoming, candidate.clientToken };
 	}
-	return { EUtpIncomingSynDisposition::RejectKeepOutgoing, 0 };
+	return { EUtpIncomingSynDisposition::IgnoreKeepOutgoing, 0 };
 }
 
 bool CUtpStreamAcceptor::AcceptStream(

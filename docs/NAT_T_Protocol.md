@@ -588,8 +588,8 @@ Both sides of a rendezvous may dial, so a SYN can arrive while our own dial to t
   rejected, and the outgoing connection kept: it is ambiguous, has no client token, comes for a peer
   already connected, or finds no outgoing transport.
 - **We know our external UDP port.** The two endpoints order, by address and then by port. The
-  smaller one keeps its outgoing connection and rejects the incoming socket; the larger one keeps
-  the incoming. If endpoints are unavailable or equal, the user hashes order them when both are
+  smaller one keeps its outgoing connection and refuses the incoming SYN; the larger one keeps the
+  incoming. If endpoints are unavailable or equal, the user hashes order them when both are
   valid; otherwise the outgoing connection is kept.
 - **We do not know it.** A configured port does not prove the NAT's mapping
   (`CanRejectIncomingUtpSynForSimultaneousOpen()`), so only the addresses can order: when ours is
@@ -598,9 +598,15 @@ Both sides of a rendezvous may dial, so a SYN can arrive while our own dial to t
   accepted with no winner token and `OP_HELLO` decides by the hash order.
 - **Over IPv6** the address and port order nothing: the hashes decide at the SYN when we know our
   external port, else `OP_HELLO` does.
+- **When our dial wins,** the peer's SYN gets no answer, so its dial stays pending and its own
+  tie-break accepts ours. Our SYN goes again at once, at most once a second, to the port the peer's
+  came from: the first one may have met a closed NAT, and that port is open now. libutp alone
+  resends it only 3 s and 9 s after the dial, and gives up at 21 s. Once our dial is connected, a
+  copy of the SYN that lost still opens no stream.
 
-Two pairings still depend on the hash order at the hello: a side that does not know its own address
-against one that orders at the SYN, and two sides at one address where only one knows its port.
+Two pairings still depend on the hash order at the hello, when the side that orders at the SYN keeps
+the incoming: the other side does not know its own address, or both are at one address and the other
+does not know its port.
 
 **Our address and port.** The address is the one `NatSourceEcho::LocalUdpIP()` gives; requiring the
 peer's echo would not help, since an echo equal to our login address keeps no key IP. The port is

@@ -197,7 +197,11 @@ struct SUtpSynCandidateInfo
 enum class EUtpIncomingSynDisposition
 {
 	Accept,
+	//! Refused after libutp's SYN-ACK: no dial of ours can be named the winner.
 	RejectKeepOutgoing,
+	//! Our dial wins. The SYN gets no answer, so the peer's dial stays pending, as its tie-break
+	//! needs, and our SYN goes again: the peer's own shows that its NAT now lets ours in.
+	IgnoreKeepOutgoing,
 	AcceptKeepIncoming
 };
 
@@ -220,7 +224,7 @@ public:
 	 */
 	virtual bool AdmitsSyn(PeerAddressing::PeerIp, uint16_t, std::size_t) { return true; }
 
-	//! Selects the simultaneous-open disposition before a transport is transferred.
+	//! Selects the simultaneous-open disposition, before libutp answers the SYN.
 	virtual SUtpIncomingSynDecision DecideIncomingSyn(
 		PeerAddressing::PeerIp, uint16_t, const SUtpSynCandidateInfo &)
 	{

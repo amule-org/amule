@@ -331,6 +331,10 @@ inline std::optional<EUtpSimultaneousOpenDecision> DecideUtpSynTieBreak(const SU
 								: EUtpSimultaneousOpenDecision::KeepIncoming;
 }
 
+//! Between two resends of a dial's SYN. Two sides that both keep their own dial would otherwise answer
+//! each other's SYN without end.
+constexpr std::uint64_t kUtpSynResendPauseMs = 1'000;
+
 constexpr std::uint64_t kUtpPortRemapExpectedPeerTtlMs = PeerAddressing::kRendezvousEndpointTtlMs;
 constexpr std::uint16_t kUtpPortRemapWindow = 512;
 
