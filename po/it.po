@@ -22,7 +22,7 @@ msgstr ""
 "Project-Id-Version: aMule 2.3.3\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-27 10:38+0000\n"
+"PO-Revision-Date: 2026-12-27 23:04+0000\n"
 "Last-Translator: Got3nks <got3nks@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Italian <https://hosted.weblate.org/projects/amule/amule-application/it/>\n"
 "Language: it\n"
@@ -1526,9 +1526,8 @@ msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "Impossibile creare una directory per i file in ingresso per questa categoria. Specificare un percorso valido!"
 
 #: src/CatDialog.cpp
-#, fuzzy
 msgid "Choose a category:"
-msgstr "Elimina categoria"
+msgstr "Scegli una categoria:"
 
 #: src/ChatSelector.cpp
 #, c-format
@@ -2531,7 +2530,7 @@ msgstr "rimuovi"
 
 #: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
 msgid "Other..."
-msgstr ""
+msgstr "Altro..."
 
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
@@ -3008,9 +3007,9 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr "Una o più cartelle si trovavano all'esterno delle directory remote consentite e sono state lasciate invariate."
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Only %u categories are supported."
-msgstr "Solo 99 categorie sono accettate."
+msgstr "Solo %u categorie sono accettate."
 
 #: src/ExternalConn.cpp
 msgid "The category folder is outside the allowed remote directories."
@@ -10325,9 +10324,8 @@ msgid "Remove category"
 msgstr "Elimina categoria"
 
 #: src/TransferWnd.cpp
-#, fuzzy
 msgid "Show another category..."
-msgstr "Categoria inesistente."
+msgstr "Visualizza un'altra categoria..."
 
 #: src/UploadClient.cpp
 #, c-format
