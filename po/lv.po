@@ -1509,6 +1509,11 @@ msgstr "Jānorāda kategorijas mape!"
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "Neizdevās izveidot kategorijas ienākošo datņu mapi. Lūdzu, norādiet derīgu ceļu!"
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "Dzēst kategoriju"
+
 #: src/ChatSelector.cpp
 #, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2520,6 +2525,10 @@ msgstr "Iegūt %s šai datnei"
 msgid "unassign"
 msgstr "Bez kategorijas"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "Piešķirt kategoriju"
@@ -2997,7 +3006,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr "Viena vai vairākas mapes atradās ārpus atļautajām attālinātajām mapēm un netika mainītas."
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "Atbalstītas tikai 99 kategorijas."
 
 #: src/ExternalConn.cpp
@@ -10349,6 +10359,11 @@ msgstr "Rediģēt kategoriju"
 #: src/TransferWnd.cpp
 msgid "Remove category"
 msgstr "Dzēst kategoriju"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
+msgstr "Šāda kategorija nepastāv."
 
 #: src/UploadClient.cpp
 #, c-format

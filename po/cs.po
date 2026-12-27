@@ -1516,6 +1516,11 @@ msgstr "Musíte zadat cestu pro kategorii!"
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "Příchozí adresář pro kategorii se nepodařilo vytvořit. Zadejte prosím platnou cestu!"
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "Odebrat kategorii"
+
 #: src/ChatSelector.cpp
 #, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2527,6 +2532,10 @@ msgstr "Získat %s pro tento soubor"
 msgid "unassign"
 msgstr "Zrušit přiřazení"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "Přiřadit ke kategorii"
@@ -3004,7 +3013,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr "Jedna nebo více složek byly mimo povolené vzdálené složky a zůstaly nezměněny."
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "Je podporováno pouze 99 kategorií."
 
 #: src/ExternalConn.cpp
@@ -10357,6 +10367,11 @@ msgstr "Upravit kategorii"
 #: src/TransferWnd.cpp
 msgid "Remove category"
 msgstr "Odebrat kategorii"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
+msgstr "Tato kategorie neexistuje."
 
 #: src/UploadClient.cpp
 #, c-format

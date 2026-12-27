@@ -1509,6 +1509,11 @@ msgstr "Du mp skrive inn ein sti for kategorien!"
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "Greidde ikkje å skape innkomande katalog for kategorien. Vér god å skrive inn ein gangbar sti!"
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "Ta bort kategori"
+
 #: src/ChatSelector.cpp
 #, fuzzy, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2543,6 +2548,10 @@ msgstr "Hent %s for denne fila"
 msgid "unassign"
 msgstr "ortildele"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "Vel kategori"
@@ -3027,7 +3036,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr ""
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "Berre 99 kategoriar er støtta."
 
 #: src/ExternalConn.cpp
@@ -10413,6 +10423,11 @@ msgstr "Redigér kategori"
 #: src/TransferWnd.cpp
 msgid "Remove category"
 msgstr "Ta bort kategori"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
+msgstr "Stengje denne lynmeldingsøkta."
 
 #: src/UploadClient.cpp
 #, c-format

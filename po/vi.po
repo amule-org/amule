@@ -1497,6 +1497,11 @@ msgstr "Bạn phải chỉ định đường dẫn cho danh mục!"
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "Không thể tạo thư mục đến cho danh mục. Vui lòng chỉ định đường dẫn hợp lệ!"
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "Xóa danh mục"
+
 #: src/ChatSelector.cpp
 #, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2509,6 +2514,10 @@ msgstr "Lấy %s cho tệp này"
 msgid "unassign"
 msgstr "bỏ gán"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "Gán vào danh mục"
@@ -2989,7 +2998,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr ""
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "Chỉ hỗ trợ tối đa 99 danh mục."
 
 #: src/ExternalConn.cpp
@@ -10283,6 +10293,11 @@ msgstr "Sửa danh mục"
 #: src/TransferWnd.cpp
 msgid "Remove category"
 msgstr "Xóa danh mục"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
+msgstr "Cùng danh mục"
 
 #: src/UploadClient.cpp
 #, c-format

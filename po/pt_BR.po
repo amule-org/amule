@@ -22,8 +22,8 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-26 13:22+0000\n"
-"Last-Translator: Diego Heras <ngosang@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-27 10:38+0000\n"
+"Last-Translator: Marcelo Roberto Jimenez <mrjimenez@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Portuguese (Brazil) <https://hosted.weblate.org/projects/amule/amule-application/pt_BR/>\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
@@ -98,9 +98,8 @@ msgid "Check for updates"
 msgstr "Conferir existência de atualizações"
 
 #: src/AboutDialog.cpp src/LicensesDialog.cpp
-#, fuzzy
 msgid "Licenses"
-msgstr "Chave de licença:"
+msgstr "Licenças"
 
 #: src/AboutDialog.cpp
 msgid "Checking for updates..."
@@ -1067,7 +1066,7 @@ msgstr " KiB/s"
 
 #: src/amuleDlg.cpp
 msgid "Transfer speeds are reported by the daemon. Total upload includes control traffic; peer upload speeds include file packets only. Values in parentheses show protocol overhead in KiB/s."
-msgstr "Velocidades de transferências são relatadas pelo daemon. O upload total inclui controle de trafego; as velocidade de controle por pares incluem apenas pastas de arquivos. Valores em parênteses indicam sobrecarga de protocolo em KiB/s."
+msgstr "As velocidades de transferência são informadas pelo daemon. O upload total inclui o tráfego de controle; as velocidades de upload dos clientes incluem apenas pacotes de arquivos. Os valores entre parênteses mostram o overhead do protocolo em KiB/s."
 
 #: src/amuleDlg.cpp
 msgid "Live speeds are averaged over the last second. Total upload includes control traffic; peer upload speeds include file packets only. Values in parentheses show protocol overhead in KiB/s."
@@ -1524,6 +1523,11 @@ msgstr "Você precisa definir um caminho para a categoria!"
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "Falha ao definir pasta para a categoria. Favor informar um caminho válido!"
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "Remover categoria"
+
 #: src/ChatSelector.cpp
 #, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -1871,28 +1875,24 @@ msgid "Connection"
 msgstr "Conexão"
 
 #: src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Queue Position"
-msgstr "Pontuação na fila"
+msgstr "Posição na fila"
 
 #: src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Score"
 msgstr "Pontuação"
 
 #: src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Wait Time"
-msgstr "Esperando"
+msgstr "Tempo de espera"
 
 #: src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Last Re-ask"
-msgstr "Visto por último"
+msgstr "Último pedido"
 
 #: src/ClientsListCtrl.cpp
 msgid "Turn Failures"
-msgstr ""
+msgstr "Falhas na vez"
 
 #: src/ClientsWnd.cpp
 msgid "Downloading from"
@@ -1903,14 +1903,12 @@ msgid "Active"
 msgstr "Ativos"
 
 #: src/ClientsWnd.cpp
-#, fuzzy
 msgid "Upload queue"
-msgstr "Velocidade de Upload"
+msgstr "Fila de upload"
 
 #: src/ClientsWnd.cpp
-#, fuzzy
 msgid "Queue"
-msgstr "Na fila de espera"
+msgstr "Fila"
 
 #: src/ClientsWnd.cpp
 msgid "Uploading to"
@@ -2527,6 +2525,10 @@ msgstr "Obter %s para este arquivo"
 msgid "unassign"
 msgstr "Sem categoria"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "Atribuir à categoria"
@@ -3002,7 +3004,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr "Uma ou mais pastas estavam fora das pastas remotas permitidas e não foram alteradas."
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "Somente 99 categorias são suportadas."
 
 #: src/ExternalConn.cpp
@@ -4982,13 +4985,12 @@ msgid "Hide Known Files"
 msgstr "Ocultar arquivos conhecidos"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Hide Canceled Files"
-msgstr "Ocultar arquivos conhecidos"
+msgstr "Ocultar arquivos cancelados"
 
 #: src/muuli_wdr.cpp
 msgid "Hides files you previously canceled, unless queued again."
-msgstr ""
+msgstr "Oculta os arquivos que você cancelou anteriormente, a menos que tenham sido enfileirados de novo."
 
 #: src/muuli_wdr.cpp
 msgid "Hide files reported as fake"
@@ -5380,7 +5382,7 @@ msgstr "Download (total)"
 
 #: src/muuli_wdr.cpp
 msgid "Scores"
-msgstr "Pontuação"
+msgstr "Pontuações"
 
 #: src/muuli_wdr.cpp
 msgid "Queue rank"
@@ -6196,13 +6198,12 @@ msgid "Show \"Fast eD2k Links Handler\" in every window."
 msgstr "Mostrar o \"Manipulador rápido de links eD2k\" em todas as janelas."
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Suggest copied eD2k or magnet links when aMule becomes active"
-msgstr "Cole links eD2k ou magnet aqui"
+msgstr "Sugerir links eD2k ou magnet copiados quando o aMule ficar ativo"
 
 #: src/muuli_wdr.cpp
 msgid "Reads the clipboard only when the links box is visible and empty. Click Add links to download."
-msgstr ""
+msgstr "Lê a área de transferência somente quando a caixa de links está visível e vazia. Clique em Adicionar links para baixar."
 
 #: src/muuli_wdr.cpp
 msgid "Show extended info on categories tabs"
@@ -10317,6 +10318,11 @@ msgstr "Editar categoria"
 #: src/TransferWnd.cpp
 msgid "Remove category"
 msgstr "Remover categoria"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
+msgstr "Não existe tal categoria."
 
 #: src/UploadClient.cpp
 #, c-format

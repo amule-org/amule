@@ -1510,6 +1510,11 @@ msgstr "עליך לציין נתיב עבור הקטיגוריה!"
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "יצירת תיקיית הקבצים הנכנסים עבור הקטיגוריה נכשלה. אנא ציין נתיב תקין!"
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "הסר קטיגוריה"
+
 #: src/ChatSelector.cpp
 #, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2544,6 +2549,10 @@ msgstr "שלוף %s עבור קובץ זה"
 msgid "unassign"
 msgstr "לא מיוחס"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "ייחס לקטיגוריה"
@@ -3026,7 +3035,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr ""
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "נתמכות רק 99 קטיגוריות."
 
 #: src/ExternalConn.cpp
@@ -10400,6 +10410,11 @@ msgstr "ערוך קטיגוריה"
 #: src/TransferWnd.cpp
 msgid "Remove category"
 msgstr "הסר קטיגוריה"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
+msgstr "סגור את הצ'אט הנוכחי."
 
 #: src/UploadClient.cpp
 #, c-format

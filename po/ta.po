@@ -1449,6 +1449,10 @@ msgstr ""
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr ""
 
+#: src/CatDialog.cpp
+msgid "Choose a category:"
+msgstr ""
+
 #: src/ChatSelector.cpp
 #, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2445,6 +2449,10 @@ msgstr ""
 msgid "unassign"
 msgstr ""
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr ""
@@ -2916,7 +2924,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr ""
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, c-format
+msgid "Only %u categories are supported."
 msgstr ""
 
 #: src/ExternalConn.cpp
@@ -10062,6 +10071,10 @@ msgstr ""
 
 #: src/TransferWnd.cpp
 msgid "Remove category"
+msgstr ""
+
+#: src/TransferWnd.cpp
+msgid "Show another category..."
 msgstr ""
 
 #: src/UploadClient.cpp

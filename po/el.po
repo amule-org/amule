@@ -1509,6 +1509,11 @@ msgstr "Πρέπει να προσδιορίσετε μία διαδρομή γ�
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "Αποτυχία δημιουργίας καταλόγου εισερχομένων για την κατηγορία. Παρακαλώ προσδιορίστε μία έγκυρη διαδρομή!"
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "Διαγραφή κατηγορίας"
+
 #: src/ChatSelector.cpp
 #, fuzzy, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2543,6 +2548,10 @@ msgstr "Λήψη %s για αυτό το αρχείο"
 msgid "unassign"
 msgstr "μη ανάθεση"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "Ανάθεση σε κατηγορία"
@@ -3026,7 +3035,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr ""
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "Υποστηρίζονται μόνο 99 κατηγορίες."
 
 #: src/ExternalConn.cpp
@@ -10415,6 +10425,11 @@ msgstr "Επεξεργασία κατηγορίας"
 #: src/TransferWnd.cpp
 msgid "Remove category"
 msgstr "Διαγραφή κατηγορίας"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
+msgstr "Κλείσιμο της συνομιλίας."
 
 #: src/UploadClient.cpp
 #, c-format

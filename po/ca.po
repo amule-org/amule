@@ -1516,6 +1516,11 @@ msgstr "Heu d'especificar un directori per a la categoria!"
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "No s'ha pogut crear el carpeta d'entrada per a la categoria. Si us plau, especifiqueu un directori vàlid!"
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "Elimina la categoria"
+
 #: src/ChatSelector.cpp
 #, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2513,6 +2518,10 @@ msgstr "Obté %s per aquest fitxer"
 msgid "unassign"
 msgstr "Cap categoria"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "Assigna a una categoria"
@@ -2988,7 +2997,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr "Una o més carpetes eren fora de les carpetes remotes permeses i s'han deixat sense canvis."
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "Només s'admeten 99 categories."
 
 #: src/ExternalConn.cpp
@@ -10301,6 +10311,11 @@ msgstr "Edita la categoria"
 #: src/TransferWnd.cpp
 msgid "Remove category"
 msgstr "Elimina la categoria"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
+msgstr "No existeix aquesta categoria."
 
 #: src/UploadClient.cpp
 #, c-format

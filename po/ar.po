@@ -1515,6 +1515,11 @@ msgstr "يجب عليك تحديد مسار للفئة!"
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "فشل إنشاء مجلد الوارد للفئة. الرجاء تحديد مسار صالح!"
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "الغاء المجموعة"
+
 #: src/ChatSelector.cpp
 #, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2538,6 +2543,10 @@ msgstr "الحصول على %s لهذا الملف"
 msgid "unassign"
 msgstr "إلغاء التعيين"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "تعيين إلى فئة"
@@ -3019,7 +3028,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr ""
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "يُدعم 99 فئة كحد أقصى فقط."
 
 #: src/ExternalConn.cpp
@@ -10362,6 +10372,11 @@ msgstr "عرض المجموعة"
 #: src/TransferWnd.cpp
 msgid "Remove category"
 msgstr "الغاء المجموعة"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
+msgstr "لا توجد فئة كهذه."
 
 #: src/UploadClient.cpp
 #, c-format

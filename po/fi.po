@@ -1520,6 +1520,11 @@ msgstr "Sinun on annettava polku luokalle!"
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "Saapuvien kansion luonti luokalle epäonnistui. Anna kelvollinen polku!"
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "Poista luokka"
+
 #: src/ChatSelector.cpp
 #, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2552,6 +2557,10 @@ msgstr "Hanki %s tälle tiedostolle"
 msgid "unassign"
 msgstr "poista luokittelu"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "Luokittele"
@@ -3035,7 +3044,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr ""
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "Luokittelujen maksimimäärä on 99."
 
 #: src/ExternalConn.cpp
@@ -10411,6 +10421,11 @@ msgstr "Muokkaa luokkaa"
 #: src/TransferWnd.cpp
 msgid "Remove category"
 msgstr "Poista luokka"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
+msgstr "Sulje tämä keskustelu."
 
 #: src/UploadClient.cpp
 #, c-format

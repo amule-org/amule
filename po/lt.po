@@ -1513,6 +1513,11 @@ msgstr "Nurodykite kategorijos kelią!"
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "Nepavyko sukurti atsiųstų failų aplanko šiai kategorijai. Nurodykite teisingą kelią!"
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "Pašalinti kategoriją"
+
 #: src/ChatSelector.cpp
 #, fuzzy, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2555,6 +2560,10 @@ msgstr "Gauti %s šiam failui"
 msgid "unassign"
 msgstr "Nepriskirti niekur"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "Priskirti į kategoriją"
@@ -3040,7 +3049,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr ""
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "Palaikomos tik 99 kategorijos."
 
 #: src/ExternalConn.cpp
@@ -10462,6 +10472,11 @@ msgstr "Keisti kategoriją"
 #: src/TransferWnd.cpp
 msgid "Remove category"
 msgstr "Pašalinti kategoriją"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
+msgstr "Baigti pokalbį ir užverti pokalbio kortelę."
 
 #: src/UploadClient.cpp
 #, c-format

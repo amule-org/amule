@@ -1489,6 +1489,11 @@ msgstr ""
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr ""
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "Odstrani kategoriju"
+
 #: src/ChatSelector.cpp
 #, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2525,6 +2530,10 @@ msgstr "Upitao za drugi fajl"
 msgid "unassign"
 msgstr "neodredjeno"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "Odredi u kategoriju"
@@ -3007,7 +3016,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr ""
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, c-format
+msgid "Only %u categories are supported."
 msgstr ""
 
 #: src/ExternalConn.cpp
@@ -10333,6 +10343,11 @@ msgstr "Editiraj kategoriju"
 
 #: src/TransferWnd.cpp
 msgid "Remove category"
+msgstr "Odstrani kategoriju"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
 msgstr "Odstrani kategoriju"
 
 #: src/UploadClient.cpp

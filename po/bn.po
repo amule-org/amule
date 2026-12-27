@@ -1494,6 +1494,11 @@ msgstr "আপনাকে বিভাগের জন্য একটি প�
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "বিভাগের জন্য ইনকামিং ডিরেক্টরি তৈরি করতে ব্যর্থ। অনুগ্রহ করে একটি বৈধ পাথ উল্লেখ করুন!"
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "বিভাগ অপসারণ করুন"
+
 #: src/ChatSelector.cpp
 #, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2514,6 +2519,10 @@ msgstr "এই ফাইলের জন্য %s পান"
 msgid "unassign"
 msgstr "বরাদ্দ বাতিল করুন"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "বিভাগে বরাদ্দ করুন"
@@ -2996,7 +3005,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr ""
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "শুধুমাত্র 99টি বিভাগ সমর্থিত।"
 
 #: src/ExternalConn.cpp
@@ -10329,6 +10339,11 @@ msgstr "বিভাগ সম্পাদনা করুন"
 #: src/TransferWnd.cpp
 msgid "Remove category"
 msgstr "বিভাগ অপসারণ করুন"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
+msgstr "একই বিভাগ থেকে"
 
 #: src/UploadClient.cpp
 #, c-format

@@ -1505,6 +1505,11 @@ msgstr "Trebuie să specificați o cale pentru categorie!"
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "A eșuat crearea directorului de primire pentru categorie. Specificați o cale validă!"
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "Elimină categoria"
+
 #: src/ChatSelector.cpp
 #, fuzzy, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2547,6 +2552,10 @@ msgstr "Obține %s pentru acest fișier"
 msgid "unassign"
 msgstr "neatribuit"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "Atribuit la categoria"
@@ -3033,7 +3042,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr ""
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "Sunt suportate numai 99 de categorii."
 
 #: src/ExternalConn.cpp
@@ -10464,6 +10474,11 @@ msgstr "Editează categoria"
 #: src/TransferWnd.cpp
 msgid "Remove category"
 msgstr "Elimină categoria"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
+msgstr "Închide această sesiune de chat."
 
 #: src/UploadClient.cpp
 #, c-format
