@@ -636,7 +636,9 @@ does not take the seconds between the two for a delay of the path.
 A stream that a tie-break gives up, at the SYN or at the hello, is not closed at once: the peer may
 still hold its source on it, and a close that reached the peer before the hello on the kept stream
 would make it drop that source as dead. So the stream is detached from its client, ignores what
-still arrives, and closes after `kTieBreakLoserGraceMs` (5 s).
+still arrives, and closes after `kTieBreakLoserGraceMs` (5 s). A uTP dial that is not connected yet
+holds no source of the peer, so it closes at once. Otherwise libutp's next SYN could open an empty
+stream at a peer whose NAT let none of the earlier ones in.
 
 When the swap moves a source, a transfer on the stream given up ends, as after a reconnect (our
 upload slot to that peer too). The file request is sent again, once, on the kept stream, from

@@ -567,8 +567,8 @@ bool CClientList::AttachToAlreadyKnown(
 				if (foundSocket->HasTransport() && sender->HasTransport() &&
 					foundSocket->IsTransportInbound() != sender->IsTransportInbound()) {
 					const bool foundInbound = foundSocket->IsTransportInbound();
-					// The stream given up may carry the peer's client, so it is
-					// abandoned, not closed: see AbandonAfterTieBreak().
+					// The stream given up may carry the peer's client, which closing it
+					// at once would cost: see AbandonAfterTieBreak().
 					const SHelloAttachmentResult attachment =
 						AttachStreamAfterVerifiedHello(
 							incomingSynWinner,

@@ -426,6 +426,12 @@ void CClientTCPSocket::Safe_Delete()
 #if defined(AMULE_UTP_TRANSPORT) || defined(AMULE_QUIC_TRANSPORT)
 void CClientTCPSocket::AbandonAfterTieBreak()
 {
+	// The peer holds no client on a uTP dial that is not connected yet. If it stayed open, its next
+	// SYN could pass the peer's NAT and leave an empty stream there.
+	if (HasTransport() && GetTransport()->IsUtp() && !GetTransport()->IsConnected()) {
+		Safe_Delete();
+		return;
+	}
 	if (m_client) {
 		m_client->SetSocket(nullptr);
 		m_client = nullptr;
