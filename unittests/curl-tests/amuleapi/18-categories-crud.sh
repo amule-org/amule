@@ -438,7 +438,8 @@ fi
 
 # --- 9. Past the old limit of 99. ---------------------------------
 #
-# Up to 3.2.0 amuled refused a 100th category. The limit itself, too many categories to
+# Before this change amuled refused a 100th category. That check came after 3.2.0, where only
+# the desktop GUI refused it. The limit itself, too many categories to
 # create here, is covered by CategoryLimitIntegrationTest.
 _list_categories() {
 	_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/categories?limit=500"
