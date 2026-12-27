@@ -331,8 +331,8 @@ inline std::optional<EUtpSimultaneousOpenDecision> DecideUtpSynTieBreak(const SU
 								: EUtpSimultaneousOpenDecision::KeepIncoming;
 }
 
-//! Between two resends of a dial's SYN. Two sides that both keep their own dial would otherwise answer
-//! each other's SYN without end.
+//! Between two resends of a SYN or SYN-ACK of ours. Two sides that both keep their own dial would
+//! otherwise answer each other's SYN without end.
 constexpr std::uint64_t kUtpSynResendPauseMs = 1'000;
 
 constexpr std::uint64_t kUtpPortRemapExpectedPeerTtlMs = PeerAddressing::kRendezvousEndpointTtlMs;
@@ -641,8 +641,9 @@ inline bool IsPlausibleUtpReset(const SUtpMoveHeader &header, bool hasSent, std:
 /**
  * How long an accepted stream may wait for its peer's first data. An honest dialer sends its hello
  * one round trip after our SYN-ACK. libutp arms no timer for a socket in CS_SYN_RECV
- * (utp_internal.cpp:2593, :1181) and never resends the SYN-ACK, since a repeated SYN is dropped
- * (:2951-2957). Waiting longer only lets forged SYNs hold the half-open budget.
+ * (utp_internal.cpp:2593, :1181). The adapter resends the SYN-ACK on a copy of the SYN, which does
+ * not extend this limit: waiting longer only lets forged SYNs hold the half-open budget. A stream
+ * ended too early costs little, as the dialer's next SYN opens a new one.
  */
 constexpr std::uint64_t kUtpHalfOpenLimitMs = 5'000;
 

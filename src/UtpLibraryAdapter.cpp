@@ -365,6 +365,11 @@ public:
 			}
 		}
 		const SSockAddr address = MakeAddress(expected.first, expected.second);
+		// libutp drops a copy of a SYN it has a socket for, although its SYN-ACK, which it never
+		// sends again, may have been lost: the peer's dial could then not connect at all.
+		utp_socket *halfOpen = header.has_value() && header->type == kUtpTypeSyn
+					       ? FindHalfOpenStream(expected)
+					       : nullptr;
 		// A frame that a candidate could own but that did not prove itself stops here.
 		bool claimed = false;
 		if (!unproven) {
@@ -428,7 +433,15 @@ public:
 		m_refused.clear();
 		// After the datagram, whose key SendTo() would otherwise give our SYN.
 		if (utp_socket *dial = std::exchange(m_resendSynOf, nullptr)) {
-			ResendSyn(dial, observed);
+			ResendOpeningFrame(dial, observed);
+		}
+		if (halfOpen != nullptr) {
+			CUtpSocketTransport *transport = TransportOf(halfOpen);
+			// The key may have come after the first SYN.
+			if (transport != nullptr && preHelloKey != nullptr) {
+				transport->SetPreHelloKey(preHelloKey);
+			}
+			ResendOpeningFrame(halfOpen, observed);
 		}
 		return claimed;
 	}
@@ -498,9 +511,11 @@ private:
 		//! The connection ids libutp gave this socket, so a reset can be matched to it.
 		std::uint16_t ownReceiveId = 0;
 		std::uint16_t ownSendId = 0;
-		//! A dial's SYN as libutp sent it, and when ResendSyn() last sent it again.
-		std::vector<std::uint8_t> syn;
-		std::optional<std::uint64_t> synResentAtMs;
+		//! This socket's first frame, a dial's SYN or an accepted stream's SYN-ACK, and when
+		//! ResendOpeningFrame() last sent it again. Its send time is 0, which tells libutp to take no
+		//! delay from it: a copy goes out seconds later.
+		std::vector<std::uint8_t> openingFrame;
+		std::optional<std::uint64_t> openingResentAtMs;
 		//! The connection id of the peer's SYN that lost to this dial.
 		std::optional<std::uint16_t> ignoredSynId;
 		std::uint16_t abandonedPort = 0;
@@ -789,10 +804,13 @@ private:
 			if (header->type == kUtpTypeSyn) {
 				state.ownReceiveId = connectionId;
 				state.ownSendId = static_cast<std::uint16_t>(connectionId + 1);
-				state.syn.assign(payload, payload + length);
 			} else if (!state.hasSent) {
 				state.ownSendId = connectionId;
 				state.ownReceiveId = static_cast<std::uint16_t>(connectionId + 1);
+			}
+			if (!state.hasSent) {
+				state.openingFrame.assign(payload, payload + length);
+				std::fill_n(state.openingFrame.begin() + kUtpSendTimeOffset, 4, 0);
 			}
 			// Only forwards: a resend carries an older number, and letting it lower the mark
 			// would refuse the ack that actually arrives for the newer frame.
@@ -819,29 +837,49 @@ private:
 		}
 	}
 
-	//! Sends a dial's SYN again at once, to where the peer's SYN came from: its NAT may have moved the
-	//! port we dialled. libutp has no call for that and waits 3 s or more. A peer that already has the
-	//! SYN ignores the copy.
-	void ResendSyn(utp_socket *socket, const Endpoint &peer)
+	//! Sends a socket's first frame again, to where the peer's SYN came from: its NAT may have moved the
+	//! port we dialled. libutp has no call for it: it repeats a SYN only after 3 s or more, and a SYN-ACK
+	//! never. A peer that already has the frame ignores the copy.
+	void ResendOpeningFrame(utp_socket *socket, const Endpoint &peer)
 	{
 		const CUtpSocketTransport *transport = TransportOf(socket);
 		const auto state = m_peerStreams.find(socket);
-		if (transport == nullptr || state == m_peerStreams.end() || state->second.syn.empty()) {
+		if (transport == nullptr || state == m_peerStreams.end() ||
+			state->second.openingFrame.empty()) {
 			return;
 		}
-		std::optional<std::uint64_t> &resentAtMs = state->second.synResentAtMs;
+		std::optional<std::uint64_t> &resentAtMs = state->second.openingResentAtMs;
 		if (resentAtMs && m_nowMs - *resentAtMs < kUtpSynResendPauseMs) {
 			return;
 		}
 		resentAtMs = m_nowMs;
 		const uint8_t *userHash = nullptr;
 		const bool encrypt = transport->CryptParameters(&userHash);
-		m_sink->SendUtpDatagram(state->second.syn.data(),
-			state->second.syn.size(),
+		m_sink->SendUtpDatagram(state->second.openingFrame.data(),
+			state->second.openingFrame.size(),
 			peer.first.ToNetworkAddress(),
 			peer.second,
 			encrypt,
 			userHash);
+	}
+
+	//! The stream we accepted for the SYN in hand, if its peer has sent no data yet. It is listed under
+	//! the address that libutp was given, also when the peer's NAT moved the port.
+	utp_socket *FindHalfOpenStream(const Endpoint &libutpPeer) const
+	{
+		const auto at = m_socketsAtEndpoint.find(libutpPeer);
+		if (at == m_socketsAtEndpoint.end()) {
+			return nullptr;
+		}
+		const auto found =
+			std::find_if(at->second.begin(), at->second.end(), [this](utp_socket *socket) {
+				const CUtpSocketTransport *transport = TransportOf(socket);
+				const auto state = m_peerStreams.find(socket);
+				return transport != nullptr && transport->IsHalfOpen() &&
+				       state != m_peerStreams.end() &&
+				       state->second.ownSendId == m_ingressConnectionId;
+			});
+		return found == at->second.end() ? nullptr : *found;
 	}
 
 	//! Whether the SYN in hand lost to a dial of ours that is connected by now. The peer's libutp goes
@@ -1394,6 +1432,8 @@ private:
 	//! The SYN and the data we last sent to one destination, keyed by where the packet went.
 	std::map<Endpoint, SSentToEndpoint> m_sentTo;
 	static constexpr std::size_t kMaxSentEndpoints = 512;
+	//! tv_usec in PacketFormatV1 (utp_internal.cpp:113-136).
+	static constexpr std::size_t kUtpSendTimeOffset = 4;
 	// Sockets refused before a transport existed, closed once libutp has
 	// finished with the datagram.
 	std::vector<utp_socket *> m_refused;

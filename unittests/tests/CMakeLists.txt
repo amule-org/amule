@@ -4366,7 +4366,7 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			# A hello ends a NAT-T dial, whichever stream brings it.
 			if (ENABLE_UTP)
 				set (dial_ends
-					hole_punch hello_on_dial source_hello_on_dial source_tcp_hello
+					hole_punch syn_ack_lost hello_on_dial source_hello_on_dial source_tcp_hello
 					other_host_hello source_own_hello source_answered_dial
 					source_callback_hello nat_callback syn_winner syn_winner_requester
 					syn_winner_hash syn_loser)
@@ -5247,6 +5247,7 @@ foreach (chain_test IN ITEMS
 	CrossedDialIntegrationTest-utp:88
 	NatTDialEndIntegrationTest-hole_punch:7
 	NatTDialEndIntegrationTest-hello_on_dial:8
+	NatTDialEndIntegrationTest-syn_ack_lost:7
 	NatTDialEndIntegrationTest-nat_callback:11
 	NatTDialEndIntegrationTest-syn_winner:11
 	NatTDialEndIntegrationTest-quic_dial:22

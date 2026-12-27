@@ -4,12 +4,14 @@
 """A hello ends a NAT-T dial: the client that holds the stream is an ordinary one from then on.
 
 A fake ed2k-server gives one daemon a LowID and names a scripted peer to it, which the daemon dials.
-Fourteen cases, by what starts the dial and which stream brings the peer's OP_HELLO, and two on how the
+Fifteen cases, by what starts the dial and which stream brings the peer's OP_HELLO, and two on how the
 dial goes on, without a CAPS answer and when the peer dials too:
 
 - hole_punch: a 0x61 (OP_LOWID_HOLEPUNCH_INFO), and the peer's punch back. The daemon dials over
   uTP. The peer leaves the dial's SYN unanswered and opens its own uTP stream from another UDP port.
   The dial is still in its handshake, so its client takes the peer's stream.
+- syn_ack_lost: as hole_punch, but the peer never got the answer to the SYN of its stream, and sends
+  the SYN again. It must get another answer: libutp gives none.
 - hello_on_dial: as hole_punch, but the peer accepts the dial and sends OP_HELLO on it.
 - source_hello_on_dial: the server lists the peer as the LowID source of a file the daemon
   downloads, and answers the daemon's 0x60 (OP_LOWID_HOLEPUNCH_REQUEST) with the 0x61
@@ -86,11 +88,10 @@ from DotZeroPeerIntegrationTest import gui_id
 from UtpWire import (FRAME_QUIC, NATT_FRAME, ST_DATA, ST_RESET, ST_STATE, ST_SYN, ack_of, framed,
                      parse, utp_packet, utp_syn)
 
-CASES = ('hole_punch', 'hello_on_dial', 'source_hello_on_dial', 'source_tcp_hello', 'other_host_hello',
-         'source_own_hello', 'source_answered_dial', 'source_quic_dial_hello',
-         'source_callback_hello', 'nat_callback',
-         'syn_winner', 'syn_winner_requester', 'syn_winner_hash', 'syn_loser', 'quic_dial',
-         'quic_caps_deadline')
+CASES = ('hole_punch', 'syn_ack_lost', 'hello_on_dial', 'source_hello_on_dial', 'source_tcp_hello',
+         'other_host_hello', 'source_own_hello', 'source_answered_dial', 'source_quic_dial_hello',
+         'source_callback_hello', 'nat_callback', 'syn_winner', 'syn_winner_requester',
+         'syn_winner_hash', 'syn_loser', 'quic_dial', 'quic_caps_deadline')
 # The clients the daemon lists for the peer after its hello over TCP.
 TCP_HELLO_CASES = {'source_tcp_hello': 1, 'other_host_hello': 2}
 OWN_HELLO_CASES = ('source_own_hello', 'source_answered_dial', 'source_quic_dial_hello',
@@ -199,12 +200,13 @@ class Stream:
         self.opcodes = []
 
     @classmethod
-    def open(cls, endpoint, daemon):
+    def open(cls, endpoint, daemon, syns=1):
         connection = int.from_bytes(os.urandom(2), 'big') & 0x7FFF
-        start = len(endpoint.packets)
-        endpoint.sock.sendto(framed(utp_syn(connection)), daemon)
-        syn_ack = endpoint.wait(lambda p: p[0] == ST_STATE and p[1] == connection, STEP_S, start)
-        assert syn_ack, 'no SYN-ACK'
+        for sent in range(syns):
+            start = len(endpoint.packets)
+            endpoint.sock.sendto(framed(utp_syn(connection)), daemon)
+            syn_ack = endpoint.wait(lambda p: p[0] == ST_STATE and p[1] == connection, STEP_S, start)
+            assert syn_ack, f'no answer to SYN {sent + 1}'
         # A STATE carries the seq its sender sends next.
         return cls(endpoint, daemon, connection + 1, connection, 2, syn_ack[2])
 
@@ -557,7 +559,7 @@ def drive(binary, address, case):
             elif case.startswith('syn_winner') or case in OWN_HELLO_CASES:
                 stream = Stream.open(peer.main, daemon)
             else:
-                stream = Stream.open(peer.own, daemon)
+                stream = Stream.open(peer.own, daemon, 2 if case == 'syn_ack_lost' else 1)
             stream.send(ST_DATA, packet(OP_HELLO, peer.hello()))
             assert stream.wait_packet(OP_HELLOANSWER, STEP_S), 'no OP_HELLOANSWER'
             wait('one connected client for the peer', lambda: len(connected(node, peer)) == 1)
