@@ -26,6 +26,7 @@
 #include "Types.h"                   // Needed for the uint32 that Constants.h uses
 #include <protocol/ed2k/Constants.h> // Needed for UDPSERVSTATREASKTIME and UDPSERVSTATMINREASKTIME
 
+#include <algorithm>
 #include <cstdint>
 #include <ctime>
 #include <optional>
@@ -46,11 +47,27 @@ struct Facts
 	bool cryptPingReplyPending = false;
 	time_t lastPingedTime = 0;
 	time_t realLastPingedTime = 0;
+	// CServer::GetUnansweredCryptPings().
+	unsigned unansweredCryptPings = 0;
 };
 
+// Soon after one unanswered obfuscated ping, since it may only have been lost: a NAT callback waits
+// 60 s for the key. Then twice as long each time, for a server that never answers one.
+constexpr time_t kFirstReaskWait = 15;
+
+// How long after the last status ping recovery may send the next one.
+inline time_t RecoveryReaskWait(unsigned unansweredCryptPings)
+{
+	if (unansweredCryptPings == 0) {
+		return UDPSERVSTATMINREASKTIME;
+	}
+	return std::min<time_t>(
+		kFirstReaskWait << std::min(unansweredCryptPings - 1, 7u), UDPSERVSTATMINREASKTIME);
+}
+
 // The LastPingedTime that makes CServerList::ServerStats() send the server its next status ping,
-// obfuscated first, as soon as UDPSERVSTATMINREASKTIME allows, as CheckForExpiredUDPKeys() does. No
-// value when the key is there, cannot be had, is already being asked for, or the ping is no later.
+// obfuscated first, as soon as RecoveryReaskWait() allows. No value when the key is there, cannot be
+// had, is already being asked for, or the ping is no later.
 inline std::optional<time_t> RecoveryLastPingedTime(const Facts &facts, time_t now)
 {
 	if (!facts.cryptLayerUdpEnabled || !facts.publicIpKnown || !facts.serverSupportsObfuscationUdp ||
@@ -60,8 +77,9 @@ inline std::optional<time_t> RecoveryLastPingedTime(const Facts &facts, time_t n
 	// HR2S(4.5) is a double.
 	constexpr time_t reaskTime = static_cast<time_t>(UDPSERVSTATREASKTIME);
 	time_t earliest = now;
-	if (facts.realLastPingedTime != 0 && facts.realLastPingedTime + UDPSERVSTATMINREASKTIME > now) {
-		earliest = facts.realLastPingedTime + UDPSERVSTATMINREASKTIME;
+	const time_t reaskWait = RecoveryReaskWait(facts.unansweredCryptPings);
+	if (facts.realLastPingedTime != 0 && facts.realLastPingedTime + reaskWait > now) {
+		earliest = facts.realLastPingedTime + reaskWait;
 	}
 	if (facts.lastPingedTime + reaskTime <= earliest) {
 		return std::nullopt;

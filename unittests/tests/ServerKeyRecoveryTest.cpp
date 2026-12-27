@@ -25,6 +25,8 @@
 
 #include "ServerKeyRecovery.h"
 
+#include <array>
+
 using namespace muleunit;
 using namespace ServerKeyRecovery;
 
@@ -66,6 +68,24 @@ TEST(ServerKeyRecovery, ARecentPingDelaysRecoveryToTheMinimumReaskTime)
 
 	ASSERT_TRUE(lastPinged.has_value());
 	ASSERT_EQUALS(kNow + MIN2S(15), *lastPinged + UDPSERVSTATREASKTIME);
+}
+
+TEST(ServerKeyRecovery, AnUnansweredObfuscatedPingIsRepeatedSoonAndThenEverMoreRarely)
+{
+	// A server that answered but gave no key waits the longest.
+	ASSERT_EQUALS((time_t)UDPSERVSTATMINREASKTIME, RecoveryReaskWait(0));
+	const std::array<time_t, 9> waits{ 15, 30, 60, 120, 240, 480, 960, 1200, 1200 };
+	for (unsigned i = 0; i < waits.size(); ++i) {
+		ASSERT_EQUALS(waits[i], RecoveryReaskWait(i + 1));
+	}
+	ASSERT_EQUALS((time_t)UDPSERVSTATMINREASKTIME, RecoveryReaskWait(1'000'000));
+
+	Facts facts = MissingKey();
+	facts.unansweredCryptPings = 1;
+	facts.realLastPingedTime = kNow - 10;
+	const std::optional<time_t> lastPinged = RecoveryLastPingedTime(facts, kNow);
+	ASSERT_TRUE(lastPinged.has_value());
+	ASSERT_EQUALS(kNow + 5, *lastPinged + UDPSERVSTATREASKTIME);
 }
 
 TEST(ServerKeyRecovery, NeverPushesAnEarlierPingLater)

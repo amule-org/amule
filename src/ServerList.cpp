@@ -368,6 +368,7 @@ void CServerList::ServerStats()
 				thePrefs::IsServerCryptLayerUDPEnabled()) {
 				AddDebugLogLineN(logServerUDP,
 					"CryptPing failed for server " + ping_server->GetListName());
+				ping_server->NoteCryptPing(false);
 			} else if (thePrefs::IsServerCryptLayerUDPEnabled()) {
 				AddDebugLogLineN(logServerUDP,
 					"CryptPing skipped because our public IP is unknown for server " +
@@ -1038,6 +1039,7 @@ void CServerList::RecoverServerKeyUDP(CServer *server)
 	facts.cryptPingReplyPending = server->GetCryptPingReplyPending();
 	facts.lastPingedTime = server->GetLastPingedTime();
 	facts.realLastPingedTime = server->GetRealLastPingedTime();
+	facts.unansweredCryptPings = server->GetUnansweredCryptPings();
 	const time_t now = time(nullptr);
 	if (const std::optional<time_t> lastPinged = ServerKeyRecovery::RecoveryLastPingedTime(facts, now)) {
 		AddDebugLogLineN(logServerUDP,

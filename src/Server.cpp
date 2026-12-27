@@ -100,6 +100,7 @@ CServer::CServer(CServer *pOld)
 	m_auxPorts = pOld->m_auxPorts;
 	m_dwServerKeyUDP = pOld->m_dwServerKeyUDP;
 	m_bCryptPingReplyPending = pOld->m_bCryptPingReplyPending;
+	m_unansweredCryptPings = pOld->m_unansweredCryptPings;
 	m_bKeyRecoveryPing = pOld->m_bKeyRecoveryPing;
 	m_dwIPServerKeyUDP = pOld->m_dwIPServerKeyUDP;
 	m_nObfuscationPortTCP = pOld->m_nObfuscationPortTCP;

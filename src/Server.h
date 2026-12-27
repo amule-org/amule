@@ -160,6 +160,12 @@ public:
 
 	bool GetCryptPingReplyPending() const { return m_bCryptPingReplyPending; }
 	void SetCryptPingReplyPending(bool bVal) { m_bCryptPingReplyPending = bVal; }
+	// How many obfuscated status pings in a row got no answer.
+	unsigned GetUnansweredCryptPings() const { return m_unansweredCryptPings; }
+	void NoteCryptPing(bool answered)
+	{
+		m_unansweredCryptPings = answered ? 0 : m_unansweredCryptPings + 1;
+	}
 	// Key recovery brought this status ping forward: its unanswered plain ping is no failure.
 	bool IsKeyRecoveryPing() const { return m_bKeyRecoveryPing; }
 	void SetKeyRecoveryPing(bool bVal) { m_bKeyRecoveryPing = bVal; }
@@ -312,6 +318,7 @@ private:
 	bool m_dnsfailure;
 
 	bool m_bCryptPingReplyPending;
+	unsigned m_unansweredCryptPings = 0;
 	bool m_bKeyRecoveryPing;
 	bool m_bUDPStatusKnown = false;
 	uint32 m_dwServerKeyUDP;

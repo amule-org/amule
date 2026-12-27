@@ -30,8 +30,11 @@ More cases, forwarded as in tcp:
 - lost_target_key: b's server.met lists the server as asked for its status just now, without a UDP
   key, as after a lost answer. b must ask for the status again, since its reverse callback needs the
   key.
+- unanswered_target_ping: b's first obfuscated status request gets no answer, and the plain one 20 s
+  later no key, as a Lugdunum server answers it. b must send another obfuscated one while the
+  rendezvous of the forward still runs, 60 s, not 20 minutes later.
 
-In the last two, the server forwards only a's first request, since another one would remind b. A
+In the last three, the server forwards only a's first request, since another one would remind b. A
 relay drops every NAT-T frame, so b's dial does not end the wait.
 
 With the relay the server does not forward the reverse callback, so only b dials.
@@ -70,8 +73,9 @@ CASES = {
     'late_status': ('tcp', ['quic'], None, False),
     'late_target_key': ('tcp', ['quic'], {UTP, QUIC, CAPS}, False),
     'lost_target_key': ('tcp', ['quic'], {UTP, QUIC, CAPS}, False),
+    'unanswered_target_ping': ('tcp', ['quic'], {UTP, QUIC, CAPS}, False),
 }
-TARGET_KEY_CASES = ('late_target_key', 'lost_target_key')
+TARGET_KEY_CASES = ('late_target_key', 'lost_target_key', 'unanswered_target_ping')
 # aMule asks a server for its status from its TCP port + 3.
 SERVER_UDP_OFFSET = 3
 # From the forward to b's key in late_target_key, so b's first try finds none.
@@ -85,17 +89,20 @@ REFUSED = 1  # A reason of OP_LOWID_HOLEPUNCH_FAIL; aMule goes on after any.
 class CallbackServer(NatCallbackServer):
     """With relay, forwards only a's requests and names the relay in them. With punch, offers the
     hole punch and refuses it. The daemon that asks for the status from late_port gets no answer to an
-    obfuscated request, or with after_forward each answer KEY_DELAY_S after the first forward. With
-    once, forwards only the first request."""
+    obfuscated request, or with after_forward each answer KEY_DELAY_S after the first forward. The one
+    on keyless_port gets none until its plain request, whose answer has no key. With once, forwards
+    only the first request."""
 
     def __init__(self, address, lowids, delivery, relay, punch):
         self.relay = relay
-        self.late_port = None
+        self.late_port = self.keyless_port = None
+        self.keyless_answer = threading.Event()
         self.after_forward = False
         self.once = False
         self.forwarded = threading.Event()
         # The ports that sent OP_SERVER_DESC_REQ (0xA2) with the server's UDP key, which a daemon does
-        # as soon as it stores the key, and those that had by the first forward.
+        # as soon as it stores the key, or that got the key on keyless_port, and those that had by the
+        # first forward.
         self.keyed = set()
         self.keyed_before = None
         # Every callback request, (requester, target).
@@ -114,6 +121,14 @@ class CallbackServer(NatCallbackServer):
             super().handle(session, opcode, body)
 
     def answer_status(self, sock, answer, sender):
+        if sender[1] == self.keyless_port:
+            if sock is self.status:
+                answer = self.status_answer(struct.unpack_from('<I', answer, 2)[0], key=0)
+                self.keyless_answer.set()
+            elif self.keyless_answer.is_set():
+                self.keyed.add(sender[1])
+            else:
+                return
         if sender[1] == self.late_port and (self.after_forward or sock is not self.status):
             if self.after_forward:
                 threading.Thread(target=self.answer_late, args=(sock, answer, sender), daemon=True).start()
@@ -183,10 +198,13 @@ def run(binary, case, timeout=120):
         lowids = dict(zip((a.ports[1], b.ports[1]), LOWIDS, strict=True))
         server = (ObfuscatedCallbackServer if server_met else CallbackServer)(
             address, lowids, delivery, relay, punch)
-        late = {'late_status': a, 'late_target_key': b, 'lost_target_key': b}.get(case)
+        late = {'late_status': a, 'late_target_key': b, 'lost_target_key': b,
+                'unanswered_target_ping': b}.get(case)
         if case.startswith('late'):
             server.late_port = late.ports[1] + SERVER_UDP_OFFSET
             server.after_forward = case == 'late_target_key'
+        elif case == 'unanswered_target_ping':
+            server.keyless_port = late.ports[1] + SERVER_UDP_OFFSET
         server.once = target_key
         stack.callback(server.close)
         a_id, b_id = LOWIDS
@@ -203,10 +221,13 @@ def run(binary, case, timeout=120):
                 if node is not late:
                     wait_for(node.proc, f'{node.root.name} to get the server\'s UDP key', lambda n=node: (
                         n.ports[1] + SERVER_UDP_OFFSET in server.keyed), 60)
+            if server.keyless_port:
+                wait_for(b.proc, 'b to ask for the status without obfuscation',
+                         server.keyless_answer.is_set, 60)
             a.download(b)
             if target_key:
                 wait_for(b.proc, 'b to ask for the reverse callback',
-                         lambda: (b_id, a_id) in server.asked, 30)
+                         lambda: (b_id, a_id) in server.asked, 60 if server.keyless_port else 30)
                 result.update(forwards=list(server.forwards), asked=list(server.asked))
                 assert result['forwards'] == [(a_id, b_id)], result
                 assert b.ports[1] + SERVER_UDP_OFFSET not in server.keyed_before, result

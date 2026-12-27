@@ -363,11 +363,10 @@ inline bool ShouldSendObfuscatedIPv6Keepalive(const IPv6KeepaliveFacts &facts)
 
 // Whether to ask the connected server for its IPv6 status now, to recover the /64 key and the UDP
 // obfuscation port the obfuscated 0x9F waits for: the keepalive is due but for them, one of them is
-// missing, and the last ask is at least UDPSERVSTATMINREASKTIME ago, pacing the asks as the IPv4
-// key recovery paces its premature pings (ServerKeyRecovery.h). @a lastAskedMs is when the last
-// ask went, on the monotonic clock (GetTickCount64()), so a wall clock set back does not stop the
-// asks; empty when none went this login, so the first keepalive after a login asks at once, which
-// also covers the start.
+// missing, and the last ask is at least UDPSERVSTATMINREASKTIME ago, the longest wait of the IPv4
+// key recovery (ServerKeyRecovery.h). @a lastAskedMs is when the last ask went, on the monotonic
+// clock (GetTickCount64()), so a wall clock set back does not stop the asks; empty when none went
+// this login, so the first keepalive after a login asks at once, which also covers the start.
 inline bool ShouldReaskIPv6ServerStatus(
 	const IPv6KeepaliveFacts &facts, const std::optional<std::uint64_t> &lastAskedMs, std::uint64_t nowMs)
 {
