@@ -3,13 +3,14 @@
 # This file is distributed under the same license as the aMule package.
 # Kry <elkry@users.sourceforge.net>, 2004.
 # Andi Chandler <andibing@users.noreply.hosted.weblate.org>, 2026.
+# Carissa Ung <crwiby@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-23 18:32+0000\n"
-"Last-Translator: Andi Chandler <andibing@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-27 19:14+0000\n"
+"Last-Translator: Carissa Ung <crwiby@users.noreply.hosted.weblate.org>\n"
 "Language-Team: English (United Kingdom) <https://hosted.weblate.org/projects/amule/amule-application/en_GB/>\n"
 "Language: en_GB\n"
 "MIME-Version: 1.0\n"
@@ -207,9 +208,8 @@ msgid "The connected core does not support deleting complete files from disk."
 msgstr "The connected core does not support deleting complete files from disk."
 
 #: src/GuiEvents.cpp src/amule-remote-gui.cpp
-#, fuzzy
 msgid "Delete from disk"
-msgstr "Get from Kad"
+msgstr "Delete from disk"
 
 #: src/GuiEvents.cpp
 #, c-format
@@ -224,7 +224,7 @@ msgstr ""
 #: src/GuiEvents.cpp
 #, c-format
 msgid "... and %i more"
-msgstr ""
+msgstr "... and %i more"
 
 #: src/GuiEvents.cpp
 #, c-format
