@@ -88,6 +88,22 @@ TEST(ServerKeyRecovery, AnUnansweredObfuscatedPingIsRepeatedSoonAndThenEverMoreR
 	ASSERT_EQUALS(kNow + 5, *lastPinged + UDPSERVSTATREASKTIME);
 }
 
+TEST(ServerKeyRecovery, AKeyOfAnEarlierPublicIpIsReplacedSoon)
+{
+	Facts facts = MissingKey();
+	facts.keyOfOtherIp = true;
+	facts.realLastPingedTime = kNow - 10;
+	const std::optional<time_t> soon = RecoveryLastPingedTime(facts, kNow);
+	ASSERT_TRUE(soon.has_value());
+	ASSERT_EQUALS(kNow + 5, *soon + UDPSERVSTATREASKTIME);
+
+	// Once pings for the new IP go unanswered, their wait grows as for any other.
+	facts.unansweredCryptPings = 3;
+	const std::optional<time_t> later = RecoveryLastPingedTime(facts, kNow);
+	ASSERT_TRUE(later.has_value());
+	ASSERT_EQUALS(kNow + 50, *later + UDPSERVSTATREASKTIME);
+}
+
 TEST(ServerKeyRecovery, NeverPushesAnEarlierPingLater)
 {
 	Facts dueNow = MissingKey();

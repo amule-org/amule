@@ -33,8 +33,12 @@ More cases, forwarded as in tcp:
 - unanswered_target_ping: b's first obfuscated status request gets no answer, and the plain one 20 s
   later no key, as a Lugdunum server answers it. b must send another obfuscated one while the
   rendezvous of the forward still runs, 60 s, not 20 minutes later.
+- new_target_ip: b has the key, then reconnects with a new public IP, for which the key is void. With
+  the forward it must ask for the status again soon, not 20 minutes after its last request.
+- new_target_ip_twice: as new_target_ip, but that request gets no answer, and b reconnects with
+  another IP while it waits for one. b must still send the plain request that follows after 20 s.
 
-In the last three, the server forwards only a's first request, since another one would remind b. A
+In the last five, the server forwards only a's first request, since another one would remind b. A
 relay drops every NAT-T frame, so b's dial does not end the wait.
 
 With the relay the server does not forward the reverse callback, so only b dials.
@@ -53,6 +57,7 @@ import threading
 import time
 
 from DaemonRunner import retry_port_collisions, wait_for
+from ECClient import C
 from Ed2kServer import (OP_LOWID_HOLEPUNCH_FAIL, OP_LOWID_HOLEPUNCH_REQUEST,
                         SRV_TCPFLG_LOWID_HOLEPUNCH)
 from HostAddresses import private_address
@@ -74,8 +79,13 @@ CASES = {
     'late_target_key': ('tcp', ['quic'], {UTP, QUIC, CAPS}, False),
     'lost_target_key': ('tcp', ['quic'], {UTP, QUIC, CAPS}, False),
     'unanswered_target_ping': ('tcp', ['quic'], {UTP, QUIC, CAPS}, False),
+    'new_target_ip': ('tcp', ['quic'], {UTP, QUIC, CAPS}, False),
+    'new_target_ip_twice': ('tcp', ['quic'], {UTP, QUIC, CAPS}, False),
 }
-TARGET_KEY_CASES = ('late_target_key', 'lost_target_key', 'unanswered_target_ping')
+TARGET_KEY_CASES = ('late_target_key', 'lost_target_key', 'unanswered_target_ping', 'new_target_ip',
+                    'new_target_ip_twice')
+# In TEST-NET-3.
+NEW_IPS = ('203.0.113.21', '203.0.113.22')
 # aMule asks a server for its status from its TCP port + 3.
 SERVER_UDP_OFFSET = 3
 # From the forward to b's key in late_target_key, so b's first try finds none.
@@ -97,6 +107,9 @@ class CallbackServer(NatCallbackServer):
         self.relay = relay
         self.late_port = self.keyless_port = None
         self.keyless_answer = threading.Event()
+        self.unanswered = threading.Event()
+        # The public IP that OP_IDCHANGE reports, by LowID, when it is not the session's.
+        self.public_ips = {}
         self.after_forward = False
         self.once = False
         self.forwarded = threading.Event()
@@ -128,12 +141,16 @@ class CallbackServer(NatCallbackServer):
             elif self.keyless_answer.is_set():
                 self.keyed.add(sender[1])
             else:
+                self.unanswered.set()
                 return
         if sender[1] == self.late_port and (self.after_forward or sock is not self.status):
             if self.after_forward:
                 threading.Thread(target=self.answer_late, args=(sock, answer, sender), daemon=True).start()
             return
         super().answer_status(sock, answer, sender)
+
+    def reported_ip(self, session):
+        return self.public_ips.get(session.lowid) or super().reported_ip(session)
 
     def received(self, form, payload, sender):
         if form == 'obfuscated':
@@ -169,6 +186,15 @@ def route_of(node, other):
     found = [fields for fields in node.peer_clients(other)
              if number(fields, 'EC_TAG_CLIENT_CONNECTED') == 1]
     return number(found[0], 'EC_TAG_CLIENT_CONNECTION_ROUTE') if len(found) == 1 else None
+
+
+def reconnect(server, node, lowid, ip):
+    """Makes node log in again, and the server report ip as its public one."""
+    server.public_ips[lowid] = ip
+    logins = server.logins
+    for opcode in ('EC_OP_SERVER_DISCONNECT', 'EC_OP_SERVER_CONNECT'):
+        assert node.ec.call(C[opcode])[0] == C['EC_OP_NOOP'], opcode
+    assert server.wait_login(30, logins + 1), 'no second login'
 
 
 def lines_with(node, text):
@@ -221,10 +247,24 @@ def run(binary, case, timeout=120):
                 if node is not late:
                     wait_for(node.proc, f'{node.root.name} to get the server\'s UDP key', lambda n=node: (
                         n.ports[1] + SERVER_UDP_OFFSET in server.keyed), 60)
-            if server.keyless_port:
+            if case == 'unanswered_target_ping':
                 wait_for(b.proc, 'b to ask for the status without obfuscation',
                          server.keyless_answer.is_set, 60)
+            if case.startswith('new_target_ip'):
+                reconnect(server, b, b_id, NEW_IPS[0])
+                # From now on, answers only a plain request, or with new_target_ip each one.
+                b_port = b.ports[1] + SERVER_UDP_OFFSET
+                server.keyed.discard(b_port)
+                if case == 'new_target_ip':
+                    server.keyless_answer.set()
+                server.keyless_port = b_port
             a.download(b)
+            if case == 'new_target_ip_twice':
+                wait_for(b.proc, 'b to ask for the status', server.unanswered.is_set, 40)
+                reconnect(server, b, b_id, NEW_IPS[1])
+                wait_for(b.proc, 'b to ask for the status without obfuscation',
+                         server.keyless_answer.is_set, 40)
+                return result
             if target_key:
                 wait_for(b.proc, 'b to ask for the reverse callback',
                          lambda: (b_id, a_id) in server.asked, 60 if server.keyless_port else 30)
@@ -263,7 +303,9 @@ def main():
     if len(sys.argv) != 3 or sys.argv[2] not in CASES:
         sys.exit(f'usage: {sys.argv[0]} AMULED {"|".join(CASES)}')
     print(retry_port_collisions(run, sys.argv[1], sys.argv[2]))
-    if sys.argv[2] in TARGET_KEY_CASES:
+    if sys.argv[2] == 'new_target_ip_twice':
+        print('PASS: the target sent the plain status request that was due')
+    elif sys.argv[2] in TARGET_KEY_CASES:
         print('PASS: the target asked for the reverse callback once it had the server\'s UDP key')
     else:
         print(f'PASS: {sys.argv[2]}: the target of the NAT callback dialled, and the file arrived')

@@ -1730,7 +1730,12 @@ source check), `CServerList::RecoverServerKeyUDP()` brings that server's next st
 (`RecoveryReaskWait()`). After one unanswered obfuscated ping, which may only have been lost, that
 wait is 15 s, so a running rendezvous can still use the key. It doubles with each further one, up to
 20 minutes (`UDPSERVSTATMINREASKTIME`). When the last obfuscated ping was answered, it is 20 minutes
-at once, as in `CheckForExpiredUDPKeys()` after a public IP change.
+at once.
+
+A new public IP voids the key. `CheckForExpiredUDPKeys()` then sets the next ping to 20 minutes after
+the last one, but recovery asks 15 s after it when something waits for the key: that ping asked for
+the key of the earlier IP. Only earlier pings without an answer make the wait longer. A plain ping
+that is still due after an unanswered obfuscated one keeps its time.
 
 - The ping goes out as an ordinary status ping, obfuscated first. No other packet is sent and
   nothing is queued: the waiting sources are the queue, and their own retries send once the key

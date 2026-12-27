@@ -1040,6 +1040,7 @@ void CServerList::RecoverServerKeyUDP(CServer *server)
 	facts.lastPingedTime = server->GetLastPingedTime();
 	facts.realLastPingedTime = server->GetRealLastPingedTime();
 	facts.unansweredCryptPings = server->GetUnansweredCryptPings();
+	facts.keyOfOtherIp = server->GetServerKeyUDP() == 0 && server->GetServerKeyUDP(true) != 0;
 	const time_t now = time(nullptr);
 	if (const std::optional<time_t> lastPinged = ServerKeyRecovery::RecoveryLastPingedTime(facts, now)) {
 		AddDebugLogLineN(logServerUDP,
@@ -1071,6 +1072,10 @@ void CServerList::CheckForExpiredUDPKeys()
 			pServer->GetServerKeyUDPIP() != dwIP) {
 			cKeysTotal++;
 			cKeysExpired++;
+			// ServerStats() is due 20 s after the obfuscated ping, to send the plain one.
+			if (pServer->GetCryptPingReplyPending()) {
+				continue;
+			}
 			if (currentTime < pServer->GetRealLastPingedTime() + UDPSERVSTATMINREASKTIME) {
 				cPingDelayed++;
 				// next ping: Now + (MinimumDelay - already elapsed time)

@@ -49,6 +49,8 @@ struct Facts
 	time_t realLastPingedTime = 0;
 	// CServer::GetUnansweredCryptPings().
 	unsigned unansweredCryptPings = 0;
+	// The server gave us a key, but it is bound to another IP than our public one.
+	bool keyOfOtherIp = false;
 };
 
 // Soon after one unanswered obfuscated ping, since it may only have been lost: a NAT callback waits
@@ -77,7 +79,9 @@ inline std::optional<time_t> RecoveryLastPingedTime(const Facts &facts, time_t n
 	// HR2S(4.5) is a double.
 	constexpr time_t reaskTime = static_cast<time_t>(UDPSERVSTATREASKTIME);
 	time_t earliest = now;
-	const time_t reaskWait = RecoveryReaskWait(facts.unansweredCryptPings);
+	// No ping has asked for the key of a new IP yet, so the last one is no reason to wait long.
+	const time_t reaskWait =
+		RecoveryReaskWait(std::max(facts.unansweredCryptPings, facts.keyOfOtherIp ? 1u : 0u));
 	if (facts.realLastPingedTime != 0 && facts.realLastPingedTime + reaskWait > now) {
 		earliest = facts.realLastPingedTime + reaskWait;
 	}

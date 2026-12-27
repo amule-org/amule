@@ -4337,7 +4337,8 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			if (ENABLE_QUIC)
 				list (APPEND nat_callbacks
 					tcp udp after_punch require_quic late_status late_target_key
-					lost_target_key unanswered_target_ping)
+					lost_target_key unanswered_target_ping new_target_ip
+					new_target_ip_twice)
 				list (APPEND foreign_callbacks quic)
 				if (ENABLE_IPV6)
 					list (APPEND foreign_callbacks quic_ipv6 quic_ipv6_known)
@@ -5231,6 +5232,8 @@ foreach (chain_test IN ITEMS
 	NatCallbackIntegrationTest-late_target_key:14
 	NatCallbackIntegrationTest-lost_target_key:16
 	NatCallbackIntegrationTest-unanswered_target_ping:64
+	NatCallbackIntegrationTest-new_target_ip:34
+	NatCallbackIntegrationTest-new_target_ip_twice:52
 	UploadCallbackIntegrationTest-punch:63
 	NatTAdmissionIntegrationTest:16
 	NatTObfuscationIntegrationTest-supported_dot_zero:11
