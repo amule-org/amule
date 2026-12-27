@@ -1509,6 +1509,11 @@ msgstr "Трябва да въведете път за категорията!"
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "Неуспешно създаване на входяща директория за категорията. Моля, въведете валиден път!"
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "Премахване на категория"
+
 #: src/ChatSelector.cpp
 #, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2538,6 +2543,10 @@ msgstr "Вземане на %s за този файл"
 msgid "unassign"
 msgstr "премахване на присвояване"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "Присвояване към категория"
@@ -3020,7 +3029,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr ""
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "Поддържат се само 99 категории."
 
 #: src/ExternalConn.cpp
@@ -10398,6 +10408,11 @@ msgstr "Промяна на категория"
 
 #: src/TransferWnd.cpp
 msgid "Remove category"
+msgstr "Премахване на категория"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
 msgstr "Премахване на категория"
 
 #: src/UploadClient.cpp

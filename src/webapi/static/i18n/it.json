@@ -1169,5 +1169,12 @@
   "search_hide_programs_hint": "Nasconde i risultati classificati come programmi o con un'estensione di programma in un nome alternativo. Non è un rilevamento di malware.",
   "search_hide_canceled": "Nascondi file annullati",
   "search_hide_canceled_hint": "Nasconde i risultati registrati come annullati o rimossi su questo aMule. Un file rimesso in coda resta visibile. Non blocca i download.",
-  "about_license_texts": "Testi delle licenze"
+  "about_license_texts": "Testi delle licenze",
+  "clients_tab_queue": "Coda",
+  "downloads_peer_col_wait_time": "Tempo di attesa",
+  "downloads_peer_col_last_reask": "Ultima richiesta",
+  "downloads_peer_col_turn_failures": "Turni falliti",
+  "client_detail_wait_time": "Tempo di attesa",
+  "client_detail_last_reask": "Ultima richiesta",
+  "client_detail_turn_failures": "Turni falliti"
 }

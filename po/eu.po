@@ -1510,6 +1510,11 @@ msgstr "Kategoriarentzat bide bat ezarri behar duzu!"
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "Huts kategoriarentzat sarrera karpeta sortzerakoan. Mesedez ezarri baliozko bide bat!"
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "Ezabatu kategoria"
+
 #: src/ChatSelector.cpp
 #, fuzzy, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2538,6 +2543,10 @@ msgstr "Eskuratu %s fitxategi honentzat"
 msgid "unassign"
 msgstr "ezarri gabea"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "Ezarri kategoria bat"
@@ -3021,7 +3030,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr ""
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "99 kategoria soilik onartzen dira."
 
 #: src/ExternalConn.cpp
@@ -10391,6 +10401,11 @@ msgstr "Editatu kategoria"
 #: src/TransferWnd.cpp
 msgid "Remove category"
 msgstr "Ezabatu kategoria"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
+msgstr "Itxi elkarrizketa saio hau."
 
 #: src/UploadClient.cpp
 #, c-format

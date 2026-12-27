@@ -1507,6 +1507,11 @@ msgstr "カテゴリにパスを与えなければなりません！"
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "カテゴリに受信ディレクトリを生成するのに失敗しました。正当なパスを指示してください！"
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "カテゴリを削除します"
+
 #: src/ChatSelector.cpp
 #, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2502,6 +2507,10 @@ msgstr "このファイルの %s を取得"
 msgid "unassign"
 msgstr "割り当てない"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "カテゴリに割り当てる"
@@ -2975,7 +2984,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr "許可済リモートディレクトリの範囲外に１つ以上のフォルダが存在したため変更がされませんでした。"
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "カテゴリは 99 個までしかサポートされていません。"
 
 #: src/ExternalConn.cpp
@@ -10249,6 +10259,11 @@ msgstr "カテゴリを編集します"
 #: src/TransferWnd.cpp
 msgid "Remove category"
 msgstr "カテゴリを削除します"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
+msgstr "そのようなカテゴリーはありません。"
 
 #: src/UploadClient.cpp
 #, c-format

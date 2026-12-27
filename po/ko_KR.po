@@ -1510,6 +1510,11 @@ msgstr "분류 경로를 정하세요"
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "분류를 저장할 폴더를 생성하지 못했습니다. 유효한 경로를 지정하세요."
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "분류 삭제"
+
 #: src/ChatSelector.cpp
 #, fuzzy, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2543,6 +2548,10 @@ msgstr "이 파일에 대해 %s 가져오기"
 msgid "unassign"
 msgstr "할당되지않은"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "분류로 할당"
@@ -3026,7 +3035,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr ""
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "분류는 최대 99개까지만 지원됩니다."
 
 #: src/ExternalConn.cpp
@@ -10400,6 +10410,11 @@ msgstr "분류 수정"
 #: src/TransferWnd.cpp
 msgid "Remove category"
 msgstr "분류 삭제"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
+msgstr "이 채팅세션을 닫습니다."
 
 #: src/UploadClient.cpp
 #, c-format

@@ -1512,6 +1512,11 @@ msgstr "Du måste ange en sökväg för kategorin!"
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "Kunde inte skapa inkommande-mapp för kategorin. Ange giltig sökväg!"
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "Ta bort kategori"
+
 #: src/ChatSelector.cpp
 #, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2509,6 +2514,10 @@ msgstr "Hämta %s för den här filen"
 msgid "unassign"
 msgstr "Otilldela"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "Koppla till kategori"
@@ -2984,7 +2993,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr "En eller flera mappar låg utanför de tillåtna fjärrkatalogerna och lämnades oförändrade."
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "Endast 99 kategorier stöds."
 
 #: src/ExternalConn.cpp
@@ -10297,6 +10307,11 @@ msgstr "Redigera kategori"
 #: src/TransferWnd.cpp
 msgid "Remove category"
 msgstr "Ta bort kategori"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
+msgstr "Ingen sådan kategori."
 
 #: src/UploadClient.cpp
 #, c-format

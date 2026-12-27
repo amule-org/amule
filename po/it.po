@@ -22,7 +22,7 @@ msgstr ""
 "Project-Id-Version: aMule 2.3.3\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-25 10:17+0000\n"
+"PO-Revision-Date: 2026-12-27 10:38+0000\n"
 "Last-Translator: Got3nks <got3nks@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Italian <https://hosted.weblate.org/projects/amule/amule-application/it/>\n"
 "Language: it\n"
@@ -1525,6 +1525,11 @@ msgstr "Devi specificare un percorso per la categoria!"
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "Impossibile creare una directory per i file in ingresso per questa categoria. Specificare un percorso valido!"
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "Elimina categoria"
+
 #: src/ChatSelector.cpp
 #, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -1872,28 +1877,24 @@ msgid "Connection"
 msgstr "Connessione"
 
 #: src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Queue Position"
-msgstr "Punteggio in coda"
+msgstr "Posizione in coda"
 
 #: src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Score"
-msgstr "Punteggi"
+msgstr "Punteggio"
 
 #: src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Wait Time"
-msgstr "In attesa"
+msgstr "Tempo di attesa"
 
 #: src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Last Re-ask"
-msgstr "Ultimo contatto"
+msgstr "Ultima richiesta"
 
 #: src/ClientsListCtrl.cpp
 msgid "Turn Failures"
-msgstr ""
+msgstr "Turni falliti"
 
 #: src/ClientsWnd.cpp
 msgid "Downloading from"
@@ -1904,14 +1905,12 @@ msgid "Active"
 msgstr "Attivo"
 
 #: src/ClientsWnd.cpp
-#, fuzzy
 msgid "Upload queue"
-msgstr "Velocità upload"
+msgstr "Coda di upload"
 
 #: src/ClientsWnd.cpp
-#, fuzzy
 msgid "Queue"
-msgstr "In coda"
+msgstr "Coda"
 
 #: src/ClientsWnd.cpp
 msgid "Uploading to"
@@ -2530,6 +2529,10 @@ msgstr "Ottieni %s per questo file"
 msgid "unassign"
 msgstr "rimuovi"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "Assegna a categoria"
@@ -3005,7 +3008,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr "Una o più cartelle si trovavano all'esterno delle directory remote consentite e sono state lasciate invariate."
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "Solo 99 categorie sono accettate."
 
 #: src/ExternalConn.cpp
@@ -5386,7 +5390,7 @@ msgstr "Punteggi"
 
 #: src/muuli_wdr.cpp
 msgid "Queue rank"
-msgstr "Punteggio in coda"
+msgstr "Posizione in coda"
 
 #: src/muuli_wdr.cpp
 msgid "Queue score"
@@ -10319,6 +10323,11 @@ msgstr "Modifica categoria"
 #: src/TransferWnd.cpp
 msgid "Remove category"
 msgstr "Elimina categoria"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
+msgstr "Categoria inesistente."
 
 #: src/UploadClient.cpp
 #, c-format

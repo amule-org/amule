@@ -1509,6 +1509,11 @@ msgstr "Ju duhet te specifikoni nje rruge per kategorine!"
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "E pamundur te krijoje nje kartele per failet ne hyrje per kete kategori.Ju lutem specifikoni nje rruge te vlefshme!"
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "Zhvendos kategorine"
+
 #: src/ChatSelector.cpp
 #, fuzzy, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2542,6 +2547,10 @@ msgstr "Merr %s për këtë skedar"
 msgid "unassign"
 msgstr "hiq"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "Vendos tek kategoria"
@@ -3025,7 +3034,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr ""
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "Mbështeten vetëm 99 kategori."
 
 #: src/ExternalConn.cpp
@@ -10405,6 +10415,11 @@ msgstr "Redakto kategorine"
 #: src/TransferWnd.cpp
 msgid "Remove category"
 msgstr "Zhvendos kategorine"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
+msgstr "Mbylle kete sesion chati."
 
 #: src/UploadClient.cpp
 #, c-format

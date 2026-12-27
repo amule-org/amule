@@ -17,8 +17,8 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-26 13:22+0000\n"
-"Last-Translator: Hosted Weblate user 54392 <hamburger2048@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-27 10:38+0000\n"
+"Last-Translator: reducedradius <137701630+flytothehighest@users.noreply.github.com>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/projects/amule/amule-application/zh_Hans/>\n"
 "Language: zh_CN\n"
 "MIME-Version: 1.0\n"
@@ -1516,6 +1516,11 @@ msgstr "必须定义分类路径！"
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "无法建立该分类的接收文件夹，请给出一个有效的分类路径！"
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "删除分类"
+
 #: src/ChatSelector.cpp
 #, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -1880,7 +1885,7 @@ msgstr "上次重新询问"
 
 #: src/ClientsListCtrl.cpp
 msgid "Turn Failures"
-msgstr ""
+msgstr "转换失败"
 
 #: src/ClientsWnd.cpp
 msgid "Downloading from"
@@ -2513,6 +2518,10 @@ msgstr "获取此文件的 %s"
 msgid "unassign"
 msgstr "取消分类"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "指定到分类"
@@ -2988,7 +2997,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr "一个或多个文件夹不在允许的远程目录中，未进行改动。"
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "仅支持 99 个分类。"
 
 #: src/ExternalConn.cpp
@@ -10298,6 +10308,11 @@ msgstr "编辑分类"
 #: src/TransferWnd.cpp
 msgid "Remove category"
 msgstr "删除分类"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
+msgstr "没有这样的分类。"
 
 #: src/UploadClient.cpp
 #, c-format

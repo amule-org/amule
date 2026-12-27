@@ -715,5 +715,22 @@
   "search_media_title": "标题",
   "search_media_unsupported": "已连接的 aMule 守护进程不支持媒体过滤器。请清除过滤条件后重新搜索。",
   "search_min_bitrate": "最小比特率 (kbit/s)",
-  "search_min_duration": "最短持续时间 (s)"
+  "search_min_duration": "最短持续时间 (s)",
+  "prefs_field_files_on_finished_start_next_alphabetically": "按字母顺序",
+  "prefs_field_connection_proxy_host": "Proxy主机",
+  "prefs_field_files_prioritize_first_last_chunks": "尝试优先下载文件的第一个和最后一个分段",
+  "networks_server_country": "国家",
+  "networks_kad_indexed_keywords": "已建立索引的关键词",
+  "networks_kad_indexed_sources": "已索引来源",
+  "prefs_field_directories_temp_path": "临时文件夹",
+  "shared_detail_tip_last_upload": "上次为此文件发送的数据。破折号表示它从未上传过。",
+  "prefs_field_files_on_finished_start_next_paused": "下载完成后，开始下载下一个已暂停的文件",
+  "shared_detail_tip_uploaded": "数据是本次会话/文件生命周期内上传的。",
+  "networks_kad_in_lan_mode": "局域网模式",
+  "prefs_field_connection_proxy_port": "Proxy 端口",
+  "networks_kad_group_index": "索引",
+  "prefs_field_files_on_finished_start_next_in_same_category": "从同一分类中选取",
+  "prefs_field_directories_share_hidden": "分享隐藏文件",
+  "prefs_field_files_new_shared_files_auto_priority_enabled": "添加新的共享文件并自动决定优先级",
+  "about_license_texts": "许可全文"
 }

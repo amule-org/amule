@@ -1515,6 +1515,11 @@ msgstr "U moet een pad opgeven voor de categorie!"
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "Maken van binnenkomende map voor categorie mislukt. Geef een geldig pad op!"
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "Verwijder categorie"
+
 #: src/ChatSelector.cpp
 #, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2512,6 +2517,10 @@ msgstr "Verkrijg %s voor dit bestand"
 msgid "unassign"
 msgstr "verwijder toewijzing"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "Toewijzen aan catgorie"
@@ -2988,7 +2997,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr "Één of meerdere mappen zijn buiten de toegestane externe mappen en zijn niet veranderd."
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "Slechts 99 categorieën worden ondersteund."
 
 #: src/ExternalConn.cpp
@@ -10303,6 +10313,11 @@ msgstr "Bewerk categorie"
 #: src/TransferWnd.cpp
 msgid "Remove category"
 msgstr "Verwijder categorie"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
+msgstr "Categorie onvindbaar."
 
 #: src/UploadClient.cpp
 #, c-format

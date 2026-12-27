@@ -1513,6 +1513,11 @@ msgstr "請輸入此分類的路徑！"
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "無法建立此分類存放下載完成檔案的資料夾。請指定有效路徑！"
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "移除分類"
+
 #: src/ChatSelector.cpp
 #, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2508,6 +2513,10 @@ msgstr "取得這個檔案的 %s"
 msgid "unassign"
 msgstr "取消分類"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "指定分類"
@@ -2981,7 +2990,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr "有一或多個資料夾超出遠端操作的允許範圍，已保留原設定。"
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "最多只支援 99 個分類。"
 
 #: src/ExternalConn.cpp
@@ -10255,6 +10265,11 @@ msgstr "編輯分類"
 #: src/TransferWnd.cpp
 msgid "Remove category"
 msgstr "移除分類"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
+msgstr "找不到這個分類。"
 
 #: src/UploadClient.cpp
 #, c-format

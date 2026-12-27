@@ -1513,6 +1513,11 @@ msgstr "Meg kell adnod a kategória elérési útvonalát!"
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "Bejövő könyvtár létrehozása sikertelen a kategóriához. Kérlek érvényes elérési utat adj meg!"
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "Kategória törlése"
+
 #: src/ChatSelector.cpp
 #, fuzzy, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2537,6 +2542,10 @@ msgstr "%s lekérése ehez a fájlhoz"
 msgid "unassign"
 msgstr "hozzárendelés megszüntetése"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "Hozzárendelés kategórához"
@@ -3018,7 +3027,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr ""
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "Csak 99 kategória támogatott."
 
 #: src/ExternalConn.cpp
@@ -10364,6 +10374,11 @@ msgstr "Kategória szerkesztése"
 #: src/TransferWnd.cpp
 msgid "Remove category"
 msgstr "Kategória törlése"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
+msgstr "Csevegési folyamat bezárása."
 
 #: src/UploadClient.cpp
 #, c-format

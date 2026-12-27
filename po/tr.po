@@ -1517,6 +1517,11 @@ msgstr "Sınıf için bir yol girmelisiniz!"
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "Sınıf için gelen dizini oluşturma başarısız. Lütfen geçerli bir yol giriniz!"
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "Sınıfı Kaldır"
+
 #: src/ChatSelector.cpp
 #, fuzzy, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2541,6 +2546,10 @@ msgstr "Bu dosya için %s iste"
 msgid "unassign"
 msgstr "atamayı kaldır"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "Sınıfa Ekle"
@@ -3024,7 +3033,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr ""
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "Sadece 99 kategori desteklenir."
 
 #: src/ExternalConn.cpp
@@ -10374,6 +10384,11 @@ msgstr "Sınıfı Düzenle"
 #: src/TransferWnd.cpp
 msgid "Remove category"
 msgstr "Sınıfı Kaldır"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
+msgstr "Böyle bir kategori yok."
 
 #: src/UploadClient.cpp
 #, c-format

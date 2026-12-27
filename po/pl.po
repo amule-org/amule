@@ -1516,6 +1516,11 @@ msgstr "Musisz określić ścieżkę dla kategorii!"
 msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "Nie udało się utworzyć katalogu przychodzących dla kategorii. Proszę podać właściwą ścieżkę!"
 
+#: src/CatDialog.cpp
+#, fuzzy
+msgid "Choose a category:"
+msgstr "Usuń kategorię"
+
 #: src/ChatSelector.cpp
 #, fuzzy, c-format
 msgid "Chat-Session Started: %s - %s %s"
@@ -2538,6 +2543,10 @@ msgstr "Pobierz %s dla tego pliku"
 msgid "unassign"
 msgstr "nieprzydzielony"
 
+#: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
+msgid "Other..."
+msgstr ""
+
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
 msgstr "Przydziel do kategorii"
@@ -3022,7 +3031,8 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr ""
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-msgid "Only 99 categories are supported."
+#, fuzzy, c-format
+msgid "Only %u categories are supported."
 msgstr "Obsługiwanych jest tylko 99 kategorii."
 
 #: src/ExternalConn.cpp
@@ -10444,6 +10454,11 @@ msgstr "Edytuj kategorię"
 #: src/TransferWnd.cpp
 msgid "Remove category"
 msgstr "Usuń kategorię"
+
+#: src/TransferWnd.cpp
+#, fuzzy
+msgid "Show another category..."
+msgstr "Zamknij tę sesję czata."
 
 #: src/UploadClient.cpp
 #, c-format
