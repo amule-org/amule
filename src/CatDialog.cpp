@@ -42,6 +42,8 @@
 #include "ModalEventPump.h"         // Needed for CModalEventPump
 #include "muuli_wdr.h"              // Needed for CategoriesEditWindow
 
+#include <wx/choicdlg.h> // Needed for wxGetSingleChoiceIndex
+
 wxBEGIN_EVENT_TABLE(CCatDialog, wxDialog)
 	EVT_BUTTON(wxID_OK, CCatDialog::OnBnClickedOk)
 	EVT_BUTTON(IDC_CATCOLOR, CCatDialog::OnBnClickColor)
@@ -212,3 +214,26 @@ void CCatDialog::OnBnClickColor(wxCommandEvent &WXUNUSED(evt))
 	}
 }
 // File_checked_for_headers
+
+int ChooseCategory(wxWindow *parent, const wxString &firstTitle)
+{
+	// A client can remove categories while the dialog is open, which shifts the indexes:
+	// remember each entry's category and find it again once the dialog closes.
+	std::vector<Category_Struct *> categories;
+	wxArrayString titles;
+	for (uint32 i = 0; i < theApp->glob_prefs->GetCatCount(); i++) {
+		Category_Struct *category = theApp->glob_prefs->GetCategory(i);
+		categories.push_back(category);
+		titles.Add(i == 0 ? firstTitle : category->title);
+	}
+	const int chosen = wxGetSingleChoiceIndex(_("Choose a category:"), _("Category"), titles, parent);
+	if (chosen < 0) {
+		return -1;
+	}
+	for (uint32 i = 0; i < theApp->glob_prefs->GetCatCount(); i++) {
+		if (theApp->glob_prefs->GetCategory(i) == categories[static_cast<size_t>(chosen)]) {
+			return static_cast<int>(i);
+		}
+	}
+	return -1;
+}

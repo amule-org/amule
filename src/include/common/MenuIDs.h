@@ -143,8 +143,9 @@ enum
 	MP_LISTCOL_24,
 	MP_LISTCOL_25,
 
-	MP_ASSIGNCAT = MP_LISTCOL_25 + 1, // reserve some for categories (about 100)
-	MP_CAT_SET0 = MP_ASSIGNCAT + 100, // reserve some for change all-cats (about 50)
+	MP_ASSIGNCAT = MP_LISTCOL_25 + 1,       // reserve some for categories (about 100)
+	MP_ASSIGNCAT_OTHER = MP_ASSIGNCAT + 99, // the categories past those, in a dialog
+	MP_CAT_SET0 = MP_ASSIGNCAT + 100,       // reserve some for change all-cats (about 50)
 	MP_SWITCHCTRL_0 = MP_CAT_SET0 + 50,
 	MP_SWITCHCTRL_9 = MP_SWITCHCTRL_0 + 9,
 

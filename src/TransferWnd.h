@@ -57,13 +57,14 @@ public:
 
 	/**
 	 * Adds @a category to the end of the list. Call after the category has been added to the
-	 * lists of categories: the new one is assumed to be the last, and is appended to the end of
-	 * the tabs on the category notebook.
+	 * lists of categories: the new one is assumed to be the last, and gets the next tab on the
+	 * category notebook, or is reached from its last tab once the tabs are all taken.
 	 */
 	void AddCategory(Category_Struct *category);
 
 	/**
-	 * Updates the title of the category at notebook index @a index; -1 updates all of them.
+	 * Updates the tab title of the category @a index, when it is shown in a tab; -1 updates all
+	 * of them.
 	 */
 	void UpdateCategory(int index);
 
@@ -149,6 +150,35 @@ private:
 	void OnCategoryChanged(wxBookCtrlEvent &evt);
 
 	/**
+	 * Gives the tabs the categories they show: one each for the first ones, then, when there are
+	 * more, a last tab for one of the others at a time.
+	 */
+	void SyncCategoryTabs();
+
+	//! Whether @a page is the last tab, which shows a category past the others.
+	bool IsOtherPage(int page) const;
+
+	//! The tab showing @a category, or -1 when none does.
+	int CategoryPage(int category) const;
+
+	//! The category shown by the selected tab, or -1 when it shows none yet.
+	int SelectedCategory() const;
+
+	//! Shows the downloads of @a category in the list.
+	void ShowCategory(int category);
+
+	/**
+	 * Asks for a category in a dialog and shows it: in its own tab, or in the last one. When the
+	 * dialog is cancelled while the last tab shows nothing, goes back to the tab @a back.
+	 */
+	void ChooseOtherCategory(int back);
+
+	/**
+	 * Handler for the menu item that shows another category in the last tab.
+	 */
+	void OnChooseOtherCategory(wxCommandEvent &event);
+
+	/**
 	 * Handler for displaying the category popup menu.
 	 */
 	void OnNMRclickDLtab(wxMouseEvent &evt);
@@ -168,6 +198,12 @@ private:
 
 	//! Pointer to the category tabs.
 	CMuleNotebook *m_dlTab;
+
+	//! Whether the last tab is the one for the categories past the others.
+	bool m_hasOtherTab = false;
+
+	//! The category that last tab shows, or -1 before one is chosen.
+	int m_otherCategory = -1;
 
 	wxDECLARE_EVENT_TABLE();
 };

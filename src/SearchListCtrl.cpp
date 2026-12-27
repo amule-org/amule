@@ -52,7 +52,8 @@
 #include "SearchGroupFilter.h"
 #include "SearchRatingFilter.h"
 #include "SearchSourceFormat.h"
-#include "amuleDlg.h" // Needed for CamuleDlg
+#include "amuleDlg.h"  // Needed for CamuleDlg
+#include "CatDialog.h" // Needed for ChooseCategory
 #ifndef CLIENT_GUI
 #include "TransferWnd.h"      // Needed for CTransferWnd (download-list batching)
 #include "DownloadListCtrl.h" // Needed for CDownloadListCtrl (download-list batching)
@@ -813,13 +814,17 @@ void CSearchListCtrl::OnRightClick(wxDataViewEvent &event)
 
 		wxMenu *cats = new wxMenu(_("Category"));
 		cats->Append(MP_ASSIGNCAT, _("Main"));
-		// One menu ID per category, and the IDs past MP_ASSIGNCAT's range belong to other
-		// commands (MP_CAT_SET0), so the categories past it are not listed.
-		const unsigned listed =
-			std::min<unsigned>(theApp->glob_prefs->GetCatCount(), MP_CAT_SET0 - MP_ASSIGNCAT);
+		// One menu ID per category up to MP_ASSIGNCAT_OTHER; the IDs past it belong to other
+		// commands (MP_CAT_SET0), so the other categories are offered in a dialog.
+		const unsigned listed = std::min<unsigned>(
+			theApp->glob_prefs->GetCatCount(), MP_ASSIGNCAT_OTHER - MP_ASSIGNCAT);
 		for (unsigned i = 1; i < listed; i++) {
 			cats->Append(MP_ASSIGNCAT + static_cast<int>(i),
 				theApp->glob_prefs->GetCategory(i)->title);
+		}
+		if (listed < theApp->glob_prefs->GetCatCount()) {
+			cats->AppendSeparator();
+			cats->Append(MP_ASSIGNCAT_OTHER, _("Other..."));
 		}
 
 		menu.Append(MP_MENU_CATS, _("Download in category"), cats);
@@ -1070,6 +1075,11 @@ void CSearchListCtrl::OnPopupDownload(wxCommandEvent &event)
 {
 	if (event.GetId() == MP_RESUME) {
 		DownloadFiles(-1, ContextFiles());
+	} else if (event.GetId() == MP_ASSIGNCAT_OTHER) {
+		const int category = ChooseCategory(this, _("Main"));
+		if (category >= 0) {
+			DownloadFiles(category, ContextFiles());
+		}
 	} else {
 		DownloadFiles(event.GetId() - MP_ASSIGNCAT, ContextFiles());
 	}
