@@ -163,8 +163,8 @@ inline bool RetryFileRequestAfterUtpSocketSwap(
 	return true;
 }
 
-//! The simultaneous-open endpoints stay IPv4 (SUtpEndpoint, UtpOrderAddress, SUtpSynTieBreakFacts): the
-//! tie-break is only reached for a dial the libutp boundary accepts, and that refuses a native IPv6.
+//! The simultaneous-open endpoints stay IPv4 (SUtpEndpoint, UtpOrderAddress, SUtpSynTieBreakFacts): a
+//! native IPv6 peer is address 0 here, which orders nothing, so the hashes or the hello decide.
 struct SUtpEndpoint
 {
 	std::array<uint8_t, 4> address;

@@ -122,8 +122,7 @@ CQuicEphemeralCredentials::~CQuicEphemeralCredentials()
 CQuicGnuTlsSession::CQuicGnuTlsSession()
 {
 	EnsureGnuTlsInitialized();
-	// Server-only for this slice: CQuicNgtcp2Factory only ever creates inbound connections, and
-	// an outbound QUIC dial does not exist yet.
+	// Server side only: a dial uses CQuicGnuTlsClientSession.
 	if (gnutls_init(&m_session, GNUTLS_SERVER) != GNUTLS_E_SUCCESS) {
 		m_session = nullptr;
 	}

@@ -2067,7 +2067,7 @@ bool CClientTCPSocket::ProcessExtPacket(const uint8_t *buffer, uint32 size, uint
 		uint32 destip = data_in.ReadUInt32();
 		if (destip == 0xFFFFFFFF) {
 			// eMuleAI and eMule-Qt send an IPv6 requester as this plus 16 address bytes and the
-			// port. Client UDP sends to IPv4 only, and reading it as IPv4 would aim at
+			// port. We serve no such requester, and reading it as IPv4 would aim at
 			// 255.255.255.255.
 			constexpr size_t kIPv6RequesterSize = 16 + 2;
 			const size_t controlOffset = data_in.GetPosition() + kIPv6RequesterSize;

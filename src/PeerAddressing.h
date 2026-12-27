@@ -447,7 +447,7 @@ inline CNetworkAddress ContactCheckAddress(const CNetworkAddress &userAddress,
 	return CNetworkAddress::FromIPv4NetworkOrderOrAbsent(userIDNetworkOrder);
 }
 
-/** Callback wire formats remain IPv4-only, independently of contact security support. */
+/** OP_DIRECTCALLBACKREQ is taken over IPv4 only, independently of contact security support. */
 inline bool CanRequestCallback(const CNetworkAddress &address) noexcept
 {
 	return HasEd2kWireForm(address);
@@ -544,7 +544,7 @@ struct NatTDialAdmission
 /**
  * Who may open a uTP or QUIC stream to us.
  *
- * A native IPv6 is admitted only by a live QUIC-registry expectation: the callback and invite windows
+ * A native IPv6 is admitted only by a live registry expectation: the callback and invite windows
  * exist because someone invited a dial to our IPv4, so they must not admit an IPv6 nobody invited.
  * An IPv4 (a mapped one included) is admitted by its rendezvous record, either window, or our own
  * type 6 record, which @p kadType6 answers only when none of the others did.
@@ -560,8 +560,8 @@ inline bool AdmitsNatTDialPeer(
 }
 
 /** Whether an OP_UDPRESERVEDPROT2 frame type may be delivered from a native IPv6 source: the QUIC
- * frames, the uTP frame, the key frame, and the IPv6 handoff (0x11), which names our endpoint back to
- * us. FAILED and any unknown type stay IPv4-only. */
+ * frames, the uTP frame, the key frame, and the IPv6 handoff (0x11), which names the served node's
+ * endpoint. FAILED and any unknown type stay IPv4-only. */
 inline bool MayDeliverReservedProt2FromIPv6(std::uint8_t frameType) noexcept
 {
 	return frameType == OP_NATT_FRAME_QUIC || frameType == OP_NATT_FRAME_UTP ||
@@ -607,8 +607,8 @@ inline bool IsDirectlyReachable(const CNetworkAddress &address) noexcept
  *
  * Global routability answers it: loopback, NAT64 and the unspecified address cannot name a peer
  * across hosts either. Unique-local is the one excluded on the other ground -- a ULA is globally
- * unique by construction and names a peer fine, but nothing here can dial one, and whether the
- * dual-stack change serves site-local peers is a decision for it. Absence is honest until then.
+ * unique by construction and names a peer fine, but we dial an advertised IPv6 only when it is
+ * globally routable.
  *
  * Same body as IsDirectlyReachable() above by choice rather than coincidence: this adopts the
  * stricter of the two rules. Loosening one is not a reason to loosen the other.

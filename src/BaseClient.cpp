@@ -755,17 +755,9 @@ bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 			dwEmuleTags |= 4;
 			break;
 
-		// eMuleAI vendor capability tags. aMule acts on bits 0 and 5 (Extended Source Exchange);
-		// the bit meanings are wire format and live in src/PeerCapabilities.h.
+		// eMuleAI vendor capability bits: see src/PeerCapabilities.h. SetFromWire() masks off the
+		// ones we do not know.
 		case CT_MOD_MISCOPTIONS:
-			//  1 Extended source exchange
-			//  1 Legacy uTP NAT traversal
-			//  1 IPv6
-			//  1 Serving-buddy pull
-			//  1 QUIC NAT traversal
-			//  1 Skips unknown extended source exchange tags (emule-qt)
-			// 26 Reserved -- masked off by SetFromWire, so nothing can be inferred from a peer
-			//    that sets them.
 			if (temptag.IsInt()) {
 				m_modCapabilities.SetFromWire((uint32)temptag.GetInt());
 				AddDebugLogLineN(logClient,
@@ -776,8 +768,7 @@ bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 			break;
 
 		case CT_MOD_IP_V6:
-			// 16 bytes, big-endian. aMule has no IPv6 stack yet, so this is stored for the
-			// dual-stack change and otherwise unused.
+			// 16 bytes, big-endian: the peer's own IPv6, which we may dial instead of its IPv4.
 			//
 			// Kept only when this edge can name it unambiguously: a tag carries no scope id,
 			// so a link-local address here and the same peer's socket address are two
@@ -795,12 +786,8 @@ bool CUpDownClient::ProcessHelloTypePacket(const CMemFile &data, bool inbound)
 			break;
 
 		case CT_EMULE_SERVINGBUDDYIPV6:
-			// 16 bytes, big-endian: the v6 counterpart of CT_EMULE_BUDDYIP above. aMule has no
-			// IPv6 stack yet, so like CT_MOD_IP_V6 this is stored for the dual-stack change and
-			// otherwise unused. Without it the buddy's v6 address arrives over Kad ("bi6") and
-			// is dropped in the hello.
-			// Same rule as CT_MOD_IP_V6: a buddy is an address aMule dials, so one it cannot
-			// name unambiguously is worse than none.
+			// 16 bytes, big-endian: the v6 counterpart of CT_EMULE_BUDDYIP above. Stored, but not
+			// used: we reach a buddy over IPv4. Kept under the same rule as CT_MOD_IP_V6.
 			if (temptag.IsHash() &&
 				PeerAddressing::IsUsableTagIdentity(
 					CNetworkAddress::FromIPv6Bytes(temptag.GetHash().GetHash()))) {
@@ -3204,7 +3191,7 @@ EContactResult CUpDownClient::TryToContact(bool bIgnoreMaxCon)
 		refused != EContactResult::Contacting) {
 		return refused;
 	}
-	// Every callback route carries IPv4 only, so a native IPv6 contact skips them and is dialled.
+	// A contact we can dial at its IPv6 needs no callback.
 	// A LowID whose IPv6 dial failed is called back instead.
 	const bool dialIPv6 =
 		ContactRoute() == EContactRoute::DialIPv6 &&

@@ -82,9 +82,9 @@ struct Info
 	std::uint16_t peerUdpPort6 = 0;
 };
 
-// Which of a 0x61's endpoints we act on. The IPv4 one is acted on as always; the IPv6 one only
-// registers the expected peer (ExpectNatTPeer) so its NAT-T datagram is recognised. No punch is
-// sent to it yet. Decided per frame from the frame alone: a repeat that omits the IPv6 plans none.
+// Which of a 0x61's endpoints we act on: each is expected and punched. A requester also dials, the IPv6
+// one by PlanIPv6Dial() when both are there. Decided per frame from the frame alone: a repeat that
+// omits the IPv6 plans none.
 struct InfoEndpoints
 {
 	bool ipv4 = false;
@@ -679,7 +679,7 @@ private:
 // The side that did not request the punch dials back only when the peer's own stream has not
 // arrived by then, which normally leaves a single connection. Our NAT often drops the peer's
 // first packet, sent before our punch opened it, so wait out its resend: libutp resends a SYN
-// at 3 s, ngtcp2 an Initial at about 1 s and 3 s.
+// at 3 s, a QUIC dial its Initial every 250 ms.
 constexpr std::uint64_t kDialBackDelayMs = 5'000;
 constexpr std::size_t kMaxDialBacks = 16;
 
