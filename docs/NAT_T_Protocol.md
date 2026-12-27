@@ -42,14 +42,15 @@ with its field.
 | `0x03` | `OP_NATT_FRAME_CAPS_ACK` | Frame type after `0xB2` | Capability answer |
 | `0x04` | `OP_NATT_FRAME_FAILED` | Frame type after `0xB2` | A NAT-T request that will not be served ([Failure frame](#failure-frame)) |
 | `0xFF` | `OP_NATT_FRAME_KEY` | Frame type after `0xB2` | Key frame ([Key frame](#key-frame-quic-and-utp-datagram-obfuscation)) |
-| `0x11` | `OP_NATT_FRAME_IPV6HANDOFF` (eMuleQt) | Frame type after `0xB2` | The IPv6 handoff a served node sends to a requester whose forwarded `0xA0` carried its IPv6 endpoint ([Kad buddy rendezvous](#kad-buddy-rendezvous)); aMule sends it and drops what it receives unread |
+| `0x11` | `OP_NATT_FRAME_IPV6HANDOFF` (eMuleQt) | Frame type after `0xB2` | The IPv6 handoff a served node sends to a requester whose forwarded `0xA0` carried its IPv6 endpoint ([Kad buddy rendezvous](#kad-buddy-rendezvous)); aMule sends it, and as a requester reads it and dials its source, only while the rendezvous it sent is pending |
 | `0x08` | `EAQC_CAP_DIRECT_CALLBACK` | CAPS options bit | Direct UDP callback ([Options](#options)) |
 | `0x40` | `EAQC_CAP_QUIC` | CAPS options bit | QUIC NAT-T |
 | `0x80` | `EAQC_CAP_UTP` | CAPS options bit | uTP NAT-T |
 | `0x0B` | `INVALID_TOKEN` | QUIC CONNECTION_CLOSE error code | An expired or foreign Retry token ([Inbound QUIC admission](#inbound-quic-admission)) |
 | `0x51` | `KADEMLIA_FINDBUDDY_REQ` | Kad UDP | Buddy request; its connect options declare NAT-T |
 | `0x5A` | `KADEMLIA_FINDBUDDY_RES` | Kad UDP | Buddy offer |
-| `0x52` | `KADEMLIA_CALLBACK_REQ` | Kad UDP | Callback request through a buddy |
+| `0x60` | `KADEMLIA2_PING` | Kad UDP | Keeps our NAT mapping open ([Requester](#requester)) |
+| `0x61` | `KADEMLIA2_PONG` | Kad UDP | Names our UDP port as the contact saw it |
 | `0x08` | `CONNECT_OPT_DIRECT_UDP_CALLBACK` (eMuleAI) | Connect options bit | Direct UDP callback |
 | `0x20` | `CONNECT_OPT_NATT_ENDPOINT_HINT` (eMuleAI) | Connect options bit of a `0xA0` | Asks the buddy for an endpoint hint |
 | `0x40` | `CONNECT_OPT_NAT_TRAVERSAL_QUIC` (eMuleAI) | Connect options bit | QUIC NAT-T ([Availability and discovery](#availability-and-discovery)) |
@@ -344,7 +345,7 @@ a peer we expect:
   from a cross-server target that speaks only the Lugdunum callback. Each copy starts the
   30 s again: a request to our own server goes up to five times, 5 s apart, so it keeps
   the window open up to 50 s. A LowID node that keeps asking for NAT callbacks takes any
-  dial while it does; a HighID node never asks;
+  dial while it does; a HighID node asks only cross-server;
 - anyone, while we are type 6 with NAT-T transports, and while a type 6 record we sent
   with them may still be stored (`InvitesDirectNatTDial()` in
   [`src/KadPublishPolicy.h`](../src/KadPublishPolicy.h)): a firewalled eMuleAI dials such
@@ -353,6 +354,9 @@ a peer we expect:
   lasts up to 5 h after we leave type 6: after we turn HighID, or after Kad stops or our
   UDP check expires while UDP is still open. A restart forgets the records sent before it,
   so after one we take these dials only while we are type 6.
+
+These three are for IPv4. A native IPv6 peer is taken only from an endpoint a rendezvous named in
+the last 30 s, at that port, or at another port when its address has one live entry.
 
 Anything else is dropped without an answer: no uTP reset, which eMuleAI would answer with
 another dial at once, and no QUIC Retry. Each SYN or Initial is judged on its own, so a
@@ -363,8 +367,7 @@ Past that gate, TCP, uTP and QUIC streams meet the same limits, in one decision
 facts gathered by `CListenSocket::AdmitInbound()`): the connection limit and the new
 connections per five seconds (a stream a rendezvous asked for is held to the first only),
 an address the transport can carry, the IP filter and the ban list. Each transport adds
-what its handshake needs: TCP's kernel backlog, at most 8 uTP streams that have not sent
-data yet (a SYN proves no address), and QUIC's address proof and limits below.
+what its handshake needs: TCP's kernel backlog, at most 8 uTP streams that have not sent data yet, those a rendezvous announced aside (a SYN proves no address), and QUIC's address proof and limits below.
 
 ## Inbound QUIC admission
 
@@ -449,9 +452,7 @@ What aMule does with it, in QUIC builds:
   also sends it in the clear when it has no key, which exposes the sender's user hash to anyone on the
   path. With either prerequisite unavailable, datagrams go plain and no key frame is sent. Under
   "require obfuscation", a datagram that cannot be obfuscated is dropped instead, never sent plain.
-- **Receiving.** A key frame is honoured only from an endpoint a rendezvous announced (the
-  ed2k-server `0x61` (`OP_LOWID_HOLEPUNCH_INFO`), the cross-server `0xA7` answer or the
-  forwarded NAT callback) in the last 30 s, and only when that rendezvous did not provide a peer hash.
+- **Receiving.** A key frame is honoured only from an endpoint a rendezvous announced (any path of [Who may open a uTP or QUIC stream](#who-may-open-a-utp-or-quic-stream)) in the last 30 s, and only when that rendezvous did not provide a peer hash.
   The server-vouched hash remains authoritative when present. An accepted key frame can replace an
   earlier announced hash but never the identity aMule dialled; nothing authenticates the frame. A
   learned hash (including a server-vouched hash) expires after 120 s without outbound use; active
@@ -491,8 +492,7 @@ The same prerequisites apply, and aMule's own key frame never leaves in the clea
   a dialler that did not know aMule's hash can switch.
 - **Switching.** A key frame from the peer of a plain dial still in its handshake keys that dial's later
   frames, with the server-vouched hash when there is one, else with the announced hash, but only from an
-  endpoint a rendezvous announced in the last 30 s. This covers the ed2k-server punch, where both dials
-  are plain but each side has the other's `0x61` hash.
+  endpoint a rendezvous announced in the last 30 s. This covers a server punch whose `0x61` has no `peer_crypt` (25 or 29 bytes): the dial is plain, but each side has the other's hash.
 
 In every case the hello replaces the key-frame hash with the crypt parameters it establishes.
 
@@ -539,9 +539,11 @@ yet, in either direction. Both directions are described in
 The [ed2k-server LowID hole punch](#ed2k-server-lowid-hole-punch) is tested live (December 2026).
 On public eNode-go v0.5.41 servers it ran over QUIC and uTP, over QUIC with "require obfuscation" on
 both peers, and with the IPv6 extension: the source's 54-byte `0x61` (`OP_LOWID_HOLEPUNCH_INFO`)
-named the requester's IPv6 endpoint, and the requester's IPv6 punches reached it. On the public
-ed2k-rust server its IPv6 extension ran with the plain and the obfuscated proof `0x9F`
-(`OP_NATT_KEEPALIVE`).
+named the requester's IPv6 endpoint, and the requester's IPv6 punches reached it. On the public ed2k-rust server its IPv6 extension ran with the plain and the obfuscated proof `0x9F` (`OP_NATT_KEEPALIVE`).
+
+The [cross-server NAT callback over IPv6](#cross-server-nat-callback-over-ipv6-ed2k-server-0992) is tested live (December 2026) on
+a public ed2k-server and a public eNode-go server: over QUIC, over uTP, and with "require
+obfuscation" on both peers.
 
 ## Live check of the direct path
 
@@ -654,8 +656,7 @@ eNode-go runs the same exchange from v0.5.41 (`0a04922`), with its option
 `natTraversal.holePunch`, on by default: the same flags, frame sizes, failure reasons, wake and
 resend timing, and the IPv6 endpoint of the 54-byte `0x61` when it announces its own IPv6. It
 differs in three details: it has no per-address port fallback, it sends a `0x62`
-(`OP_LOWID_HOLEPUNCH_FAIL`) once, and it takes a HighID target ID as connected when any connection
-comes from that address.
+(`OP_LOWID_HOLEPUNCH_FAIL`) once, and it takes a HighID target ID as connected when any connection comes from that address. From v0.5.45 it also runs the [cross-server NAT callback over IPv6](#cross-server-nat-callback-over-ipv6-ed2k-server-0992).
 
 aMule implements this only when `ENABLE_NAT_TRAVERSAL` is built, as it is by default. It has no
 runtime switch. Configure refuses
@@ -707,7 +708,7 @@ dropped:
   `0x9F` is the user hash alone, which the server takes only from the session's own address. 0.9.87
   also took `<user hash 16><token 16>` from any address; aMule does not send that form, because
   anyone on the path can read the token and move the session's endpoint for the whole login;
-- keepalive over IPv6: in a build with IPv6, QUIC and NAT-T, `CServerConnect` sends one more proof
+- keepalive over IPv6: in a build with IPv6 and NAT traversal, `CServerConnect` sends one more proof
   `0x9F`, a few seconds after a regular IPv4 one, to
   `[ST_IPV6]` at the server's TCP port + 4 from the client UDP socket. ed2k-server stores the
   datagram's source, address and port, as our IPv6 endpoint (a fresh `natt_udp6` slot, 600 s) and
@@ -787,20 +788,20 @@ dropped:
   `<peer_ip6 16, network order><peer_udp6 2 LE>` at offset 36, when the server has a fresh IPv6
   slot for both peers; bytes 30..35 are always written before it, six zero bytes when absent. When
   the pair has no IPv4, bytes 0..3 are zero. aMule parses the endpoint (a global unicast address
-  with no scope and a nonzero port, else absent) and, in a build with IPv6 and QUIC, registers it
+  with no scope and a nonzero port, else absent) and, in a build with IPv6 and NAT traversal, registers it
   as an expected NAT-T peer (`ExpectNatTPeer`, 30 s) beside the IPv4 one, so the NAT-T datagram
   that arrives from it is recognised. A `0x61` with such an IPv6 and no usable IPv4 (zero address,
   or a zero UDP or TCP port, as the server writes for an IPv6-only pair) is no longer dropped; one
   without a valid IPv6 is dropped on a zero port as before.
   The same limiters apply (10 s duplicates, server actions), and an IPv6 that is banned or filtered
   by the IP filter is refused: it is neither expected nor punched, and with a valid IPv4 the frame
-  goes on with that alone. In a build with IPv6 and QUIC, the client sends a short burst of
+  goes on with that alone. In a build with IPv6 and NAT traversal, the client sends a short burst of
   `OP_HOLEPUNCH` to the IPv6 endpoint (one every 100 ms for 0.5 s, 5 in all; no port sweep, since
   IPv6 has no port remapping), only when it can key and pin the datagrams (and obfuscate them, when
   it requires that), and accepts an empty `OP_HOLEPUNCH` from that endpoint alone, which ends the
   burst. A second `0x61` for the same endpoint replaces the burst, at most 8 bursts run (the oldest
-  is dropped), and a new server session drops them all. The requester of a `0x61` with only an
-  IPv6 endpoint, once the burst is out, dials it with no TCP port needed,
+  is dropped), and a new server session drops the server paths' bursts. The requester of a `0x61` with only an
+  IPv6 endpoint dials it right after the burst's first punch, with no TCP port needed,
   only when it can key its UDP, the peer passes the IP filter and ban list, a NAT-T transport that
   runs over IPv6 is served (QUIC or uTP), the listen socket has room and the `0x61` gave a valid
   hash.
@@ -845,7 +846,7 @@ dropped:
   resend of a first packet our NAT dropped before our punch opened it: a uTP SYN at 3 s, a QUIC
   Initial every 250 ms. The dial-back and that check go by the hash the `0x61` vouched
   for, since two peers behind one IP can also share a TCP port, so a newer punch from the same
-  peer replaces its dial-back. The ordinary uTP connection and `OP_HELLO` perform the rest;
+  peer replaces its dial-back. The ordinary uTP or QUIC connection and `OP_HELLO` perform the rest;
   `ShouldKeepFoundStream()` remains the collision backstop. The stream it gives up is not closed at
   once: the peer may still hold its source on it, and a close that reached the peer before the
   hello on the kept stream would make it drop that source as dead. So the stream is detached from
@@ -864,8 +865,7 @@ dropped:
   not, since the source dials us. So a source moves on to the
   [NAT callback](#nat-callback-eserver-1715) once per punch
   (`NatServerHolePunch::HolePunchFallback`): at once on a `0x62`, else when it is still not
-  connected 60 s (`kHolePunchFallbackMs`) after its `0x60`, because no `0x61` came or the dial
-  never completed its uTP handshake. A NAT callback request held for the server's UDP key counts as
+  connected 60 s (`kHolePunchFallbackMs`) after its `0x60`, because no `0x61` came or the dial never completed its uTP or QUIC handshake. A NAT callback request held for the server's UDP key counts as
   sent. One that cannot go out, for example when the server runs no NAT callback, does not use up
   the fallback: it is tried again 60 s later. When neither reaches a source with a Kad buddy, it is
   asked through that buddy ([Kad buddy rendezvous](#kad-buddy-rendezvous), "Retry");
@@ -971,8 +971,7 @@ obfuscated punch.
   by scanning at all. The whole window takes 5.6 s; the same live check found a port 3 away in about
   1 s and one 8 away in 2.4 s. It happens once per schedule;
 - sweep budget (`NatPunch::SweepBudget`): one sweep per destination address every five
-  minutes, since a scan aims at one address and that is what stops it, plus ten a minute overall. It
-  is asked once when the sweep starts, before any of its ports leaves
+  minutes, since a scan aims at one address and that is what stops it, plus ten a minute overall. The server paths, the served Kad buddy side and our own Kad rendezvous each have their own. It is asked once when the sweep starts, before any of its ports leaves
   (`PunchScheduleSet::TakeDue()`). A refused sweep spends neither budget, and the schedule then
   punches only the given endpoint, once a step. Schedules start under each path's own limit: the
   server paths, the NAT callback among them, under the 20 actions a minute they share
@@ -1120,7 +1119,7 @@ server has fewer than 15 of its 30 targets, so the download side keeps at least 
 
 ### Cross-server NAT callback over IPv6 (ed2k-server 0.9.92)
 
-The same request goes over IPv6 when the IPv4 one brings no stream (andrey23127/ed2k-server#70). A
+The same request goes over IPv6 when the IPv4 one brings no stream (andrey23127/ed2k-server#70). ed2k-server runs it from 0.9.92 and eNode-go from v0.5.45; eNode-go gives no answer to a requester whose hash is logged in there. A
 carrier NAT that maps a port per destination defeats the IPv4 punch, while native IPv6 has only
 firewalls to open. It belongs to the same contact step, whose 60 s answer window starts again when it
 goes out, so the next step, a Kad rendezvous, waits that much longer.
@@ -1158,8 +1157,7 @@ goes out, so the next step, a Kad rendezvous, waits that much longer.
 Only a LowID-to-LowID contact of a download uses it. A HighID requester, which the target reaches
 over IPv4, and the upload side send the IPv4 request alone.
 
-An IPv6-only `0x61` with zeros for our own UDP endpoint leaves the one we know alone: it says nothing
-about our IPv4. One that names an IPv4 peer without our endpoint still makes aMule forget it, as the
+The wake also carries our own IPv4 UDP endpoint when the server has a fresh one. An IPv6-only `0x61` with zeros there leaves the one we know alone: it says nothing about our IPv4. One that names an IPv4 peer without our endpoint still makes aMule forget it, as the
 server then has no fresh view.
 
 ### LowID sources in source exchange
@@ -1189,9 +1187,11 @@ and eNode uses that bit for meta search; aMule does not define it.
 | Opcode | Value | Direction | Payload |
 | --- | --- | --- | --- |
 | `OP_NAT_CALLBACKREQUEST` | `0xA6` | client UDP socket to server UDP | `<target ID 4><requester ID 4>` |
-| `OP_NAT_CALLBACKREQUEST`, cross-server (ed2k-server 0.9.86) | `0xA6` | client UDP socket to the source's server UDP | `<target ID 4><0 4><crypt 1>` |
+| `OP_NAT_CALLBACKREQUEST`, cross-server (ed2k-server 0.9.86) | `0xA6` | client UDP socket to the source's server UDP | `<target ID 4><0 4><crypt 1>[<user hash 16>]` |
+| `OP_NAT_CALLBACKREQUEST`, cross-server over IPv6 (ed2k-server 0.9.92) | `0xA6` | client UDP socket to the source's server, IPv6 UDP | `<target ID 4><0 4><crypt 1><user hash 16>` |
 | `OP_NAT_CALLBACKREQUESTED_UDP` | `0xA7` | server UDP to client UDP socket | `<seen IP 4><seen UDP port 2><requester ID 4>[<obfuscation settings 1><user hash 16>]` |
 | `OP_NAT_CALLBACKREQUESTED_UDP`, cross-server answer (ed2k-server 0.9.86) | `0xA7` | the source's server UDP to client UDP socket | `<target IP 4><target UDP port 2><target ID 4><crypt 1><user hash 16>`, exactly 27 bytes |
+| `OP_NAT_CALLBACKREQUESTED_UDP`, cross-server answer over IPv6 (ed2k-server 0.9.92) | `0xA7` | the source's server, IPv6 UDP, to client UDP socket | `<0 4><0 2><target ID 4><crypt 1><user hash 16><target IPv6 16><target UDP port 2>`, exactly 45 bytes |
 | `OP_NAT_CALLBACKREQUESTED` | `0x37` | server TCP to client | as `0xA7` |
 
 `OP_IDCHANGE` with the extra field is
@@ -1204,8 +1204,7 @@ no runtime switch:
 
 - what it runs, with UDP on: the login opt-in, sending `OP_NAT_CALLBACKREQUEST` and keeping LowID
   sources.
-  `0x37` only arrives after opting in. A server-way `0xA7` is decrypted only when the current
-  server's callback is active and the datagram comes from that server;
+  `0x37` only arrives after opting in. A server-way `0xA7` is decrypted only when the current server's callback is active and the datagram comes from that server, or when it comes from a server with a pending cross-server request of ours;
 - login opt-in: `CT_SERVER_FLAGS` ORs in `SRVCAP_NAT_CALLBACK` (`ServerConnect.cpp`);
 - callback-active state for the session: `CServer::IsNatCallbackActive()`, set only
   when one `OP_IDCHANGE` both comes in the 24-byte form and carries the `0x1000` TCP flag
@@ -1261,7 +1260,7 @@ no runtime switch:
   (`RequestedCallbackTargets::Awaits()`). The copies count no new attempt, and each restarts the
   step's 60 s answer window. A target whose dial to us failed still sends its reverse again while
   that rendezvous runs; after it, the target's 10-minute failure cooldown below drops the copies;
-- receiving `0xA7` server-way on the client UDP socket: `ClientUDPSocket.cpp` tries a pending crypt-ping challenge first and then the established server key (`ServerUdpReceiveKeys()` in `UdpObfuscationPolicy.h`, which `CServerUDPSocket::OnPacketReceived` uses too), and dispatches only after successful decryption; `0x37` on the server TCP link uses the same callback action. In a uTP build, either opcode starts a temporary dial to the observed IP/UDP port, except on a server where the hole-punch extension is active: there a `0x37`, and a `0xA7` with requester ID 0, are a wake (see [Hole-punch extension](#hole-punch-extension-ed2k-server-0985)). The dial uses QUIC when the forward carries a user hash and [Sender behavior](#sender-behavior) allows it, otherwise uTP. The requester ID is a routing hint; a forwarded hash is the expected identity for CAPS/QUIC, while `OP_HELLO` still decides which source the stream attaches to. A zero requester ID still permits this dial but forbids another callback request after failure;
+- receiving `0xA7` server-way on the client UDP socket: `ClientUDPSocket.cpp` tries a pending crypt-ping challenge first and then the established server key (`ServerUdpReceiveKeys()` in `UdpObfuscationPolicy.h`, which `CServerUDPSocket::OnPacketReceived` uses too), and dispatches only after successful decryption; `0x37` on the server TCP link uses the same callback action. Either opcode starts a temporary dial to the observed IP/UDP port, except on a server where the hole-punch extension is active: there a `0x37`, and a `0xA7` with requester ID 0, are a wake (see [Hole-punch extension](#hole-punch-extension-ed2k-server-0985)). The dial uses QUIC when the forward carries a user hash and [Sender behavior](#sender-behavior) allows it, otherwise uTP; a build with QUIC alone cannot dial a forward without a hash. The requester ID is a routing hint; a forwarded hash is the expected identity for CAPS/QUIC, while `OP_HELLO` still decides which source the stream attaches to. A zero requester ID still permits this dial but forbids another callback request after failure;
 - reverse callback: right after that dial goes out, the target sends its own `0xA6`
   (`OP_NAT_CALLBACKREQUEST`) naming the requester, so the server forwards the target's endpoint to
   the requester, which then dials it too. The dial goes first, so the target's NAT already maps
@@ -1285,11 +1284,11 @@ no runtime switch:
   an empty `0xA1` (`OP_HOLEPUNCH`) every 3 s, until the peer's hello or for 60 s, skipped while the
   schedule still runs;
 - after the stream's `OP_HELLO` identifies a known source, `ClientList.cpp` attaches the temporary socket to that verified peer. A SYN-time winner token is one-shot and authorizes the incoming socket only for the peer whose outgoing attempt it matched;
-- incoming-SYN arbitration in `UtpStreamAcceptor.cpp`: a SYN that matches an outgoing dial but not as one clear candidate (ambiguous, without a client token, for a peer already connected, or with no outgoing transport) is rejected and the outgoing connection kept. Without an external UDP port, a configured port does not prove the NAT's mapping (`CanRejectIncomingUtpSynForSimultaneousOpen()`), so only the addresses can order: when our address is known and differs from the peer's, the smaller address keeps its outgoing connection, as a peer that knows its port orders by address first (`DecideUtpSynTieBreak()`). When the addresses are equal, or ours is unknown, the incoming socket is accepted with no winner token and `OP_HELLO` decides by the hash order. Two pairings still depend on that order: a side that does not know its own address against one that orders at the SYN, and two sides at one address where only one knows its port. Our address is the one `NatSourceEcho::LocalUdpIP()` gives, the same the port rule uses; requiring the peer's echo would not help, since an echo equal to our login address keeps no key IP. The external port is Kad's verified one, else the one our server saw in a 36-byte `0x61` in the last 5 minutes; the next login forgets it. eMuleAI's `GetBestExternalUdpPort()` falls back the same way, to the port its eServer buddy saw. The server's port is not used when our NAT maps a port per destination; Kad's still is. Otherwise the observed remote IPv4/port is compared with the local public IPv4 and that port: the smaller endpoint tuple keeps its outgoing connection and rejects the incoming socket; the larger tuple keeps incoming. If endpoints are unavailable or equal, compare hashes only when both are valid; otherwise keep outgoing. A local outgoing-client token identifies the candidate through the dial and adapter but is never peer identity. The accepted winner carries that token until verified `OP_HELLO`; only then is the matching outgoing attempt retired, outside the libutp callback. If HELLO cannot be matched to the candidate, retain the outgoing attempt and apply the ordinary fail-closed source-socket policy. A stream a tie-break gives up, at the SYN token or at the hello, stays open and deaf for `kTieBreakLoserGraceMs` (5 s) before it closes, since the peer may still hold its source on it. When an incoming winner replaces a connected download socket, a transfer on the replaced stream ends, and the lost file request is sent again once after connection establishment, from `DS_CONNECTED` or `DS_ONQUEUE`;
-- callback actions share a guard across TCP `0x37` and UDP `0xA7`: an identical routing tuple is suppressed for 10 seconds (up to 256 entries, `RecentDuplicates`), and each dial spends one of the 20 actions a minute that every server-ordered punch and dial shares (`ActionRateLimiter`, `CServerConnect::RendezvousActionLimiter()`). Failed callback dials are separately remembered for 10 minutes by server, requester (endpoint-only for requester ID zero), and observed endpoint. A forward for a tuple whose rendezvous still runs starts no dial, cooldown or not: a second dial to one endpoint makes the requester's SYN ambiguous, which the incoming-SYN arbitration above refuses. It sends the reverse callback again instead, under the request pacer, and spends no action (`NatCallback::ChooseForwardedCallbackAction()`). A changed endpoint can retry immediately after the duplicate window, and a successful verified HELLO clears the matching failure record; the source remains eligible for a later callback after cooldown;
-- NAT source-port remapping is limited to one live expected outgoing callback/punch peer on the same IPv4 address and within ±512 ports, with the existing 30-second expectation lifetime. The adapter gives upstream libutp the original handshake tuple and redirects that socket's sends to the observed source port; it updates adapter transport state only after the frame is claimed. Incoming SYNs keep normal admission so the tie-break still runs. For a handshake remap the reply must also acknowledge the SYN that candidate sent: `utp_process_udp()` answers 1 for every non-SYN frame it is given -- processed, stale or unmatched alike -- so its return value is not evidence. Established traffic is therefore not bound to its exact tuple: the only connected stream on that address, whether we dialled it or the peer opened it, may follow a source-port change within ±512 ports of the port we hold, once per ten seconds, keeping the socket's original tuple translated both ways for the socket's life so that its sends follow the move. Because libutp cannot re-key a live socket and answers 1 regardless, the adapter decides before handing the frame over, from the header alone: the peer's own `connection_id` (learned from frames on that socket's tuple), an `ack_nr` from one below the peer's last acknowledgement - a keepalive sends exactly that - up to the last sequence number that socket sent, a `seq_nr` within 1024 of the peer's last one in either direction, and never a reset or a SYN. Zero apart is admitted on purpose: an ack-only `ST_STATE` carries the number the peer's next data frame will use, so a stream that only downloads never advances its `seq_nr`, and a keepalive repeats both numbers. Behind is admitted as well, because the frame that recovers a stalled bulk transfer is exactly the peer's resend of its OLDEST unacked packet, which sits behind the highest number we have seen; libutp measures the same distance against the packet it expects next and accepts it (`utp_internal.cpp:1894-1907`). Both ranges are compared modulo 2^16, so a stream can still move while its numbers wrap. What stops a replay from dragging a stream back to a port it left is the abandoned-port refusal - itself limited to the same ten seconds - and the one-move-per-stream limit, not the sequence window. A frame that a candidate could own but that does not prove itself is dropped rather than passed on, because libutp would answer an unmatched non-SYN with an RST to that source, which is the reflection the ingress gate exists to prevent; that includes a reply the gate admitted because a handshake expected it, which then fails to acknowledge our SYN. The new pair is installed before the frame is handed to libutp, as the handshake path does, because libutp sends frames of its own while it handles that frame and without the pair they leave for the port the peer has already abandoned; a move libutp still refuses restores the previous pair, so a stream is never left without one. A quiet stream would otherwise never move at all: a receiver whose NAT dropped the incoming data has nothing to acknowledge, so it stays silent until its 29 s keepalive while the sender gives up around 16.5 s. So when a connected stream received `ST_DATA` within the last 15 s but not in the last 3 s, has not sent `ST_DATA` in the last 3 s (the uploader keeps its own mapping alive and stays quiet), and has not been probed in the last 3 s, `CheckTimeouts()` grows its receive buffer by one and calls `utp_read_drained()`: a larger window makes libutp schedule an ack (`utp_internal.cpp:3232-3239`) that `utp_issue_deferred_acks()` then sends through the new mapping. That ack is what tells the peer where the stream went. The last sequence number recorded for a socket only ever advances, since a resend carries an older number and an ack above it must still be admitted. `UTP_SENDTO` carries no socket, so the adapter takes it from the overhead statistics libutp reports just before each send; two sockets to one peer, as a simultaneous open leaves, number their frames from unrelated starts. The client UDP socket admits such a frame only when exactly one connected stream on that address is in range and the frame is not a SYN. Two or more connected streams on that address, a change outside the window, an unproven peer header, or a refused rate limit still lose the stream;
+- incoming-SYN arbitration in `UtpStreamAcceptor.cpp`: a SYN that matches an outgoing dial but not as one clear candidate (ambiguous, without a client token, for a peer already connected, or with no outgoing transport) is rejected and the outgoing connection kept. Without an external UDP port, a configured port does not prove the NAT's mapping (`CanRejectIncomingUtpSynForSimultaneousOpen()`), so only the addresses can order: when our address is known and differs from the peer's, the smaller address keeps its outgoing connection, as a peer that knows its port orders by address first (`DecideUtpSynTieBreak()`). When the addresses are equal, or ours is unknown, the incoming socket is accepted with no winner token and `OP_HELLO` decides by the hash order. Two pairings still depend on that order: a side that does not know its own address against one that orders at the SYN, and two sides at one address where only one knows its port. Our address is the one `NatSourceEcho::LocalUdpIP()` gives, the same the port rule uses; requiring the peer's echo would not help, since an echo equal to our login address keeps no key IP. The external port is Kad's verified one, else the one our server saw in a 36-byte `0x61` in the last 5 minutes; the next login forgets it. eMuleAI's `GetBestExternalUdpPort()` falls back the same way, to the port its eServer buddy saw. The server's port is not used when our NAT maps a port per destination; Kad's still is. Otherwise the observed remote IPv4/port is compared with the local public IPv4 and that port: the smaller endpoint tuple keeps its outgoing connection and rejects the incoming socket; the larger tuple keeps incoming. If endpoints are unavailable or equal, compare hashes only when both are valid; otherwise keep outgoing. Over IPv6 the address and port order nothing: the hashes decide at the SYN when we know our external port, else `OP_HELLO` does. A local outgoing-client token identifies the candidate through the dial and adapter but is never peer identity. The accepted winner carries that token until verified `OP_HELLO`; only then is the matching outgoing attempt retired, outside the libutp callback. If HELLO cannot be matched to the candidate, retain the outgoing attempt and apply the ordinary fail-closed source-socket policy. A stream a tie-break gives up, at the SYN token or at the hello, stays open and deaf for `kTieBreakLoserGraceMs` (5 s) before it closes, since the peer may still hold its source on it. When an incoming winner replaces a connected download socket, a transfer on the replaced stream ends, and the lost file request is sent again once after connection establishment, from `DS_CONNECTED` or `DS_ONQUEUE`;
+- callback actions share a guard across TCP `0x37` and UDP `0xA7`: an identical routing tuple is suppressed for 10 seconds (up to 256 entries, `RecentDuplicates`), and each dial spends one of the 20 actions a minute that every server-ordered punch and dial shares, except a `0x61` that answers our own `0x60` (`ActionRateLimiter`, `CServerConnect::RendezvousActionLimiter()`). Failed callback dials are separately remembered for 10 minutes by server, requester (endpoint-only for requester ID zero), and observed endpoint. A forward for a tuple whose rendezvous still runs starts no dial, cooldown or not: a second dial to one endpoint makes the requester's SYN ambiguous, which the incoming-SYN arbitration above refuses. It sends the reverse callback again instead, under the request pacer, and spends no action (`NatCallback::ChooseForwardedCallbackAction()`). A changed endpoint can retry immediately after the duplicate window, and a successful verified HELLO clears the matching failure record; the source remains eligible for a later callback after cooldown;
+- NAT source-port remapping is limited to one live expected outgoing callback/punch peer on the same address, IPv4 or IPv6, and within ±512 ports, with the existing 30-second expectation lifetime. The adapter gives upstream libutp the original handshake tuple and redirects that socket's sends to the observed source port; it updates adapter transport state only after the frame is claimed. Incoming SYNs keep normal admission so the tie-break still runs. For a handshake remap the reply must also acknowledge the SYN that candidate sent: `utp_process_udp()` answers 1 for every non-SYN frame it is given -- processed, stale or unmatched alike -- so its return value is not evidence. Established traffic is therefore not bound to its exact tuple: the only connected stream on that address, whether we dialled it or the peer opened it, may follow a source-port change within ±512 ports of the port we hold, once per ten seconds, keeping the socket's original tuple translated both ways for the socket's life so that its sends follow the move. Because libutp cannot re-key a live socket and answers 1 regardless, the adapter decides before handing the frame over, from the header alone: the peer's own `connection_id` (learned from frames on that socket's tuple), an `ack_nr` from one below the peer's last acknowledgement - a keepalive sends exactly that - up to the last sequence number that socket sent, a `seq_nr` within 1024 of the peer's last one in either direction, and never a reset or a SYN. Zero apart is admitted on purpose: an ack-only `ST_STATE` carries the number the peer's next data frame will use, so a stream that only downloads never advances its `seq_nr`, and a keepalive repeats both numbers. Behind is admitted as well, because the frame that recovers a stalled bulk transfer is exactly the peer's resend of its OLDEST unacked packet, which sits behind the highest number we have seen; libutp measures the same distance against the packet it expects next and accepts it (`utp_internal.cpp:1894-1907`). Both ranges are compared modulo 2^16, so a stream can still move while its numbers wrap. What stops a replay from dragging a stream back to a port it left is the abandoned-port refusal - itself limited to the same ten seconds - and the one-move-per-stream limit, not the sequence window. A frame that a candidate could own but that does not prove itself is dropped rather than passed on, because libutp would answer an unmatched non-SYN with an RST to that source, which is the reflection the ingress gate exists to prevent; that includes a reply the gate admitted because a handshake expected it, which then fails to acknowledge our SYN. The new pair is installed before the frame is handed to libutp, as the handshake path does, because libutp sends frames of its own while it handles that frame and without the pair they leave for the port the peer has already abandoned; a move libutp still refuses restores the previous pair, so a stream is never left without one. A quiet stream would otherwise never move at all: a receiver whose NAT dropped the incoming data has nothing to acknowledge, so it stays silent until its 29 s keepalive while the sender gives up around 16.5 s. So when a connected stream received `ST_DATA` within the last 15 s but not in the last 3 s, has not sent `ST_DATA` in the last 3 s (the uploader keeps its own mapping alive and stays quiet), and has not been probed in the last 3 s, `CheckTimeouts()` grows its receive buffer by one and calls `utp_read_drained()`: a larger window makes libutp schedule an ack (`utp_internal.cpp:3232-3239`) that `utp_issue_deferred_acks()` then sends through the new mapping. That ack is what tells the peer where the stream went. The last sequence number recorded for a socket only ever advances, since a resend carries an older number and an ack above it must still be admitted. `UTP_SENDTO` carries no socket, so the adapter takes it from the overhead statistics libutp reports just before each send; two sockets to one peer, as a simultaneous open leaves, number their frames from unrelated starts. The client UDP socket admits such a frame only when exactly one connected stream on that address is in range and the frame is not a SYN. Two or more connected streams in range on that address, a change outside the window, an unproven peer header, or a refused rate limit still lose the stream;
 - a connected stream that hears nothing from its peer for 75 s, keep-alives included, is ended as a timeout (`kUtpSilentStreamMs`, checked in `CheckTimeouts()`). libutp times out only on its own unacknowledged sends, so a downloader whose path died, for example because our address changed, would otherwise keep the stream to the 100 s download timeout. When the reask is due then, the file request goes over the dead stream, and the source is lost. libutp sends a keep-alive after 29 s without sending, so a live peer stays under 75 s even with one keep-alive lost. The stream ends while the client still downloads, so the source is kept and the reask dials it again, as after a QUIC connection's idle timeout;
-- a `ST_RESET` reaches libutp only if it names one of our sockets on its source endpoint, by the connection id libutp looks it up with, and its `ack_nr` is at most 1024 behind the last sequence number that socket sent (`kUtpResetAckSpan`). libutp ends a stream on any reset that carries its connection id, so the ack makes a blind forgery guess the send position too. libutp's own reset echoes the `seq_nr` of the frame it could not match;
+- a `ST_RESET` reaches libutp only if it names one of our sockets on its source endpoint, by the connection id libutp looks it up with, and its `ack_nr` is less than 1024 behind the last sequence number that socket sent (`kUtpResetAckSpan`). libutp ends a stream on any reset that carries its connection id, so the ack makes a blind forgery guess the send position too. libutp's own reset echoes the `seq_nr` of the frame it could not match;
 - pure callback codecs and shared failure policy live in `src/NatCallback.h`; endpoint and candidate decisions live in `src/UtpDialPolicy.h`; tie-break and attachment decisions live in `src/HelloTieBreak.h`.
 
 `ENABLE_NAT_TRAVERSAL` is on by default. The policy and the adapter have deterministic test coverage.
@@ -1328,9 +1327,8 @@ the server field below while logged in, else Kad's view (`NatSourceEcho::IdentUd
 is the peer's own word, and a peer that relays another's signature would echo its own IP. Two
 sources fill the key IP:
 
-- **The server field.** The `own_ip` of a 36-byte `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) is the key IP
-  toward every peer punched in that login (`ExpectNatTPeer()`). A shorter `0x61` means the server
-  has no fresh view, so it clears the value, and so does a new login. It covers
+- **The server field.** The `own_ip` of a `0x61` of 36 bytes or more (`OP_LOWID_HOLEPUNCH_INFO`) is the key IP
+  toward every peer punched in that login (`ExpectNatTPeer()`). A `0x61` without it, except an IPv6-only one, means the server has no fresh view, so it clears the value, and so does a new login. It covers
   both peers split, where neither can decode the other's echo, and a peer that never sends an echo.
 - **The source echo.** When a datagram from an endpoint punched in the last 30 s fails every key,
   the receiver answers with `0xAB` (`OP_NATT_SOURCE_ECHO`) under `0xC5`, payload
@@ -1364,10 +1362,9 @@ from the answer to the server's status ping, which `CServerList::ServerStats()` 
 4.5 hours: obfuscated first, then plain when the obfuscated one is not answered within 20 s. The
 obfuscated answer always carries the key; the plain one does on ed2k-server but not on Lugdunum. So
 a lost obfuscated ping to Lugdunum, or a round where both pings are lost, leaves no key for hours,
-and the NAT callback request, the extension `0x9F` (`OP_NATT_KEEPALIVE`) and the cross-server `0xA6`
-(`OP_NAT_CALLBACKREQUEST`) to that server are held back meanwhile.
+and the NAT callback request and the cross-server `0xA6` (`OP_NAT_CALLBACKREQUEST`) to that server are held back meanwhile. So is the extension `0x9F` (`OP_NATT_KEEPALIVE`) under "require obfuscation"; otherwise it goes plain, and one without a proof is sent again, obfuscated, once the key arrives.
 
-When one of them is held back only by the missing key (`NatCallbackAwaitsServerKey()`,
+When one of them waits only for the key (`NatCallbackAwaitsServerKey()`,
 `KeepaliveAwaitsServerKey()`, `ForeignCallbackServerAwaitsKey()`, the last also from the LowID
 source check, which drops such a server's sources until the key exists),
 `CServerList::RecoverServerKeyUDP()` brings that server's next status ping forward to now, or to 20
@@ -1405,15 +1402,13 @@ stable `key`.
   uTP, QUIC or NAT traversal. With `ENABLE_NAT_TRAVERSAL` it holds attempts and successes for the
   ed2k-server punch (`natt_server_punch_attempts`, `natt_server_punch_successes`) and the NAT
   callback (`natt_callback_attempts`, `natt_callback_successes`). An attempt is each rendezvous
-  we act on, counted once per peer: a `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) we punch for, or a NAT
-  callback we dial. The extension counts under the ed2k-server punch, and its 5 s fallback dial
+  we act on, counted once per peer: a `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) we punch for, or a NAT callback we dial for a peer's request. For our own NAT callback request the attempt is the request. The extension counts under the ed2k-server punch, and its 5 s fallback dial
   under the NAT callback, as does a cross-server request: on the requester the attempt is the
   request, one over IPv6 being its own, and the success that source's hello, on the target the wake
   and the requester's hello.
   A success is a stream to or from that peer, on either side, whose hello is processed within 60
   s (`NatPunch::RendezvousOutcomes`, at most 64 pending). A stream over IPv6 has no IPv4 to match,
-  so it completes the rendezvous that named its hash. In every uTP build it holds
-  `natt_utp_stream_moves`: connected uTP streams that followed their peer to a new source port,
+  so it completes the rendezvous that named its hash. It also holds the direct NAT-T counters (`natt_direct_served_*`, `natt_direct_requested_*`). In every uTP build it holds `natt_utp_stream_moves`: connected uTP streams that followed their peer to a new source port,
   counted once per move libutp accepted. A refused or rate-limited move, and the port a handshake
   settles on, are not counted. In every QUIC build it holds `natt_quic_connection_moves`: QUIC
   connections that followed their peer to a new source port (see
@@ -1544,18 +1539,13 @@ carried in `OP_REASKCALLBACKUDP` (`0x94`), to the node it serves.
   serve and do not answer, so a refresh to them changes nothing.
 - **Slots.** A third of the buddy slots is kept for nodes that declared a
   transport, so a node that serves buddies keeps room for NAT-T nodes.
-- **Interop.** An eMuleAI buddy forwards without this check. A drop on our side
-  only stops a rendezvous that would fail anyway: the requester sees a timeout
-  in both cases, because the `0xB2` frames have no failure frame.
+- **Interop.** An eMuleAI buddy forwards without this check. A drop on our side only ends a rendezvous that would fail anyway: the requester gets a [failure frame](#failure-frame) from our buddy or, behind an eMuleAI buddy, from the served node.
 - **Under "require obfuscation".** Stock eMule, and aMule before, look for no
-  buddy then: a classic callback (`OP_CALLBACK`) carries the caller's address
-  but not its user hash, so only a plain dial can answer it. aMule looks for one
+  buddy then: a classic callback (`OP_CALLBACK`) from an older client carries the caller's address but not its user hash, so only a plain dial can answer it. aMule looks for one
   while it serves a NAT-T transport (`Kademlia::MaySearchBuddy()`): the `0xA0`
   names the requester's user hash and crypt options, so the punch, the CAPS and
   the stream go obfuscated. Any buddy forwards it, since stock eMule and aMule
-  2.3.3 copy a `0x94` (`OP_REASKCALLBACKUDP`) after the buddy ID unchanged. A
-  classic callback stays refused (`CryptSettingsForbidDial()`), unless the
-  caller is a client we already know at that address with its crypt support.
+  2.3.3 copy a `0x94` (`OP_REASKCALLBACKUDP`) after the buddy ID unchanged. A classic callback stays refused (`CryptSettingsForbidDial()`), unless its [crypt fields](#obfuscated-kad-buddy-callbacks) came or the caller is a client we already know at that address with its crypt support.
   An offer from a node we could reach only plain is not taken; the next offer
   is.
 
@@ -1570,11 +1560,7 @@ before. A rendezvous for an IPv6 requester counts only in `received`, not as a
 reask.
 
 - **No reask.** A forwarded control payload is not answered as a reask, so the
-  requester gets no `OP_FILENOTFOUND`. Only `0xA0` is handled; any other
-  embedded opcode, a request that does not parse, or an unusable endpoint is
-  dropped as malformed. A payload with an all-zero file hash and no `0xA0` is
-  dropped the same way: it gets no `OP_FILENOTFOUND` and does not count as a
-  reask.
+  requester gets no `OP_FILENOTFOUND`. `0xA0` and `0xAD` ([Obfuscated Kad buddy callbacks](#obfuscated-kad-buddy-callbacks)) are handled. A `0xA0` that does not parse, or an unusable endpoint, is dropped as malformed. Any other opcode is logged and dropped, with no `OP_FILENOTFOUND` and no count.
 - **Who dials.** The requester. The served node waits: it does not choose a
   transport, it arms every one both sides declared and lets the requester pick.
   With none in common it drops the `0xA0`, even after the buddy's check,
@@ -1593,7 +1579,7 @@ reask.
   counted only in `received`.
 - **IPv6 handoff.** The `0x01` (`kExtRequesterUdp6`) element after the 7-byte
   tail, the requester's IPv6 UDP endpoint, is a second endpoint the request
-  named. In a build with IPv6, QUIC and NAT traversal, when
+  named. In a build with IPv6 and NAT traversal, when
   `IPv6HandoffRefusalOf()` lets the handoff through (a nonzero port, a global
   unscoped address, the peer allowed, an IPv6 of our own to name, a transport that
   runs over IPv6 in the transports both sides declared, and keyable when we require obfuscation),
@@ -1669,9 +1655,7 @@ reask.
   alone would not stop a sender that forges a new one each time.
 - **Statistics.** `buddy.own.rendezvous` counts what the buddy forwarded:
   `received`, `malformed`, `no_shared_transport`, `accepted`, and `connected`
-  when the requester's verified hello completes it. `ipv6_endpoint` counts the
-  forwarded `0xA0` whose `0x01` endpoint went ahead, and `handoffs_sent` each
-  `0x11` frame sent. The Kad buddy path counts apart from the ed2k-server punch
+  when the requester's verified hello completes it. The statistics tree alone also has `kad_buddies_own_rendezvous_ipv6_endpoint`, the forwarded `0xA0` whose `0x01` endpoint went ahead, and `kad_buddies_own_rendezvous_handoffs_sent`, each `0x11` frame sent. The Kad buddy path counts apart from the ed2k-server punch
   and the NAT callback. Each outcome is logged under Kad buddy.
 - **Build.** The action needs `ENABLE_NAT_TRAVERSAL`, as the punch schedule
   does. Without it the `0xA0` is still recognised and counted, and dropped as
@@ -1785,8 +1769,7 @@ says. Before this, a firewalled aMule did not try such a source at all.
   that connected to us before does; any other one, behind the same shared
   address, answers its own reask and is handled as before.
 - **Statistics.** `buddy.own.requested_rendezvous` counts `started`, `sent`
-  (each `0x94`), `punched`, `fallback_dials` (each dial without a punch, up to
-  five per attempt), and how attempts end: `connected`, `timed_out`,
+  (each `0x94`), `punched`, `fallback_dials` (each dial without a punch, usually up to five per attempt; each further hint that moves the endpoint adds one), and how attempts end: `connected`, `timed_out`,
   `no_rendezvous` or `failed` (a [failure frame](#failure-frame)). Each step is
   logged under client UDP.
 - **Build.** As the served side: `ENABLE_NAT_TRAVERSAL`, and a node that serves

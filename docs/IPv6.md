@@ -81,7 +81,7 @@ Searches and source requests stay on IPv4. The ping to the connected server need
 not sent for an address the server IP filter refuses or without a usable IPv6 of our own; with a
 proxy the datagram is discarded on the way out (`CMuleUDPSocket::SendTo`), so it does not leave.
 One datagram also goes to a server over IPv6: when the server announces that it takes the NAT-T
-keepalive over IPv6, and its own IPv6 address, a LowID client in a build with IPv6, QUIC and NAT-T
+keepalive over IPv6, and its own IPv6 address, a LowID client in a build with IPv6 and NAT traversal
 also sends its proof keepalive there from the client UDP socket, so the server can pass our IPv6
 UDP endpoint to peers.
 The same `0x97` answer carries the /64 key and the UDP obfuscation port an obfuscated keepalive over
