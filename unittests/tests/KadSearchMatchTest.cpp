@@ -91,6 +91,13 @@ public:
 		return t;
 	}
 
+	SSearchTerm *Phrase(const wxString &words)
+	{
+		SSearchTerm *t = Words(wxT(""));
+		t->phrases.Add(CKeyEntry::JoinWords(words));
+		return t;
+	}
+
 	// A string tag condition, "tag == value" compared without case.
 	SSearchTerm *StrEquals(const wxString &tag, const wxString &value)
 	{
@@ -446,6 +453,8 @@ TEST(KadSearchMatch, HonestSearchesFitTheBudget)
 		tree.Words(wxT("matrix 1999 1080p x264 dts bluray remastered edition english subs")),
 		tree.Op(SSearchTerm::AND, tree.Words(wxT("star wars")), tree.FileFormat(wxT("mkv"))),
 		tree.Words(wxT("the of and")),
+		tree.Phrase(wxT("star wars")),
+		tree.Op(SSearchTerm::AND, tree.Phrase(wxT("the lord")), EpisodeSearch(tree)),
 	};
 	for (const SSearchTerm *search : searches) {
 		uint64_t unlimited = UNLIMITED;
@@ -562,4 +571,91 @@ TEST(KadSearchMatch, ParserLimitsTheMetaValueLength)
 {
 	ASSERT_TRUE(Parses(WriteMetaValue, 256));
 	ASSERT_FALSE(Parses(WriteMetaValue, 257));
+}
+
+namespace
+{
+
+// Parses @a term as it arrives in a search request, and matches it against a file name.
+bool Matches(const wxString &term, const wxString &name)
+{
+	CMemFile packet;
+	packet.WriteUInt8(0x01); // string
+	packet.WriteString(term, utf8strRaw);
+	packet.Seek(0, wxFromStart);
+	SSearchTerm *tree = Kademlia::ParseSearchExpression(packet);
+	CKeyEntry entry;
+	entry.SetFileName(name);
+	uint64_t budget = CKeyEntry::SEARCH_BUDGET;
+	const bool matches = entry.SearchTermsMatch(tree, budget);
+	Kademlia::FreeSearchExpression(tree);
+	return matches;
+}
+
+} // namespace
+
+TEST(KadSearchMatch, PhraseMatchesAcrossSeparators)
+{
+	for (const wxChar *name : { wxT("Big Buck Bunny.mkv"),
+		     wxT("the.big.buck.bunny.2008.mkv"),
+		     wxT("Big_Buck_Bunny.mkv"),
+		     wxT("[Big] - (Buck) - Bunny.mkv") }) {
+		ASSERT_TRUE(Matches(wxT("\"Big Buck\""), name));
+		ASSERT_TRUE(Matches(wxT("\"big.buck - bunny\""), name));
+		ASSERT_FALSE(Matches(wxT("\"buck big\""), name));
+		ASSERT_FALSE(Matches(wxT("\"big bunny\""), name));
+		ASSERT_TRUE(Matches(wxT("bunny big"), name));
+	}
+	// The first and the last word may be part of a longer one, as a single word may.
+	ASSERT_TRUE(Matches(wxT("\"linux mint\""), wxT("OpenLinux.Mintcinnamon.iso")));
+	ASSERT_FALSE(Matches(wxT("\"linux mint\""), wxT("Linux.Xmint.iso")));
+}
+
+TEST(KadSearchMatch, PhraseCombinesWithWords)
+{
+	const wxString name = wxT("Big.Buck.Bunny.1080p.mkv");
+	ASSERT_TRUE(Matches(wxT("1080p \"big buck\" bunny"), name));
+	ASSERT_FALSE(Matches(wxT("720p \"big buck\" bunny"), name));
+	ASSERT_TRUE(Matches(wxT("\"big buck\" \"bunny 1080p\""), name));
+	ASSERT_FALSE(Matches(wxT("\"big buck\" \"1080p bunny\""), name));
+	ASSERT_TRUE(Matches(wxT("\"bunny\""), name));
+	// Empty quotes add nothing, and without a partner a quote only separates words.
+	ASSERT_TRUE(Matches(wxT("\"\" bunny \" - \""), name));
+	ASSERT_TRUE(Matches(wxT("\"bunny big"), name));
+	ASSERT_FALSE(Matches(wxT("\"\""), name));
+}
+
+TEST(KadSearchMatch, PhraseCostGrowsWithTheName)
+{
+	CTree tree;
+	CKeyEntry words;
+	words.SetFileName(wxString(wxT('x'), 8000));
+	CKeyEntry separators;
+	separators.SetFileName(wxString(wxT('.'), 8000));
+	for (const CKeyEntry *entry : { &words, &separators }) {
+		const uint64_t word = Cost(*entry, tree.Words(wxT("zq")));
+		ASSERT_TRUE(Cost(*entry, tree.Phrase(wxT("zq zq"))) >= word + uint64_t(8000) * 10);
+	}
+}
+
+// Phrases that almost match everywhere: every second position is a compare.
+TEST(KadSearchMatch, WidePhraseSearchStopsTheScan)
+{
+	wxString name;
+	for (int i = 0; i < 4000; ++i) {
+		name += wxT("a.");
+	}
+	std::vector<std::unique_ptr<CKeyEntry>> index;
+	for (int i = 0; i < 200; ++i) {
+		index.push_back(std::make_unique<CKeyEntry>());
+		index.back()->SetFileName(name);
+	}
+	CTree tree;
+	SSearchTerm *wide = tree.Phrase(wxT("a a a b"));
+	for (int i = 1; i < 128; ++i) {
+		wide = tree.Op(SSearchTerm::OR, wide, tree.Phrase(wxT("a a a b")));
+	}
+	uint64_t budget = CKeyEntry::SEARCH_BUDGET;
+	ASSERT_TRUE(Scanned(index, wide, budget) < 50);
+	ASSERT_EQUALS(0u, budget);
 }

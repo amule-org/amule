@@ -23,6 +23,7 @@
 
 #include "SearchExpression.h"
 
+#include "../kademlia/Entry.h"
 #include "../kademlia/Indexed.h"
 #include "../kademlia/SearchManager.h"
 #include "../../Logger.h"
@@ -41,6 +42,34 @@ static void Free(SSearchTerm *pSearchTerms)
 		Free(pSearchTerms->left);
 		Free(pSearchTerms->right);
 		delete pSearchTerms;
+	}
+}
+
+static void AddWords(const wxString &text, wxArrayString &words)
+{
+	wxStringTokenizer tokens(CKeyEntry::JoinWords(text), " ", wxTOKEN_STRTOK);
+	while (tokens.HasMoreTokens()) {
+		words.Add(tokens.GetNextToken());
+	}
+}
+
+// Splits a string term into words and quoted phrases. A quote without a partner only separates words.
+static void AddWordsAndPhrases(const wxString &str, SSearchTerm &term)
+{
+	size_t pos = 0;
+	for (;;) {
+		const size_t open = str.find('"', pos);
+		const size_t close = open == wxString::npos ? open : str.find('"', open + 1);
+		if (close == wxString::npos) {
+			AddWords(str.substr(pos), *term.astr);
+			return;
+		}
+		AddWords(str.substr(pos, open - pos), *term.astr);
+		const wxString phrase = CKeyEntry::JoinWords(str.substr(open + 1, close - open - 1));
+		if (!phrase.empty()) {
+			term.phrases.Add(phrase);
+		}
+		pos = close + 1;
 	}
 }
 
@@ -145,16 +174,7 @@ static SSearchTerm *CreateSearchExpressionTree(CMemFile &bio, int iLevel, unsign
 		pSearchTerm->type = SSearchTerm::String;
 		pSearchTerm->astr = new wxArrayString;
 
-		// pre-tokenize the string term
-		// #warning TODO: TokenizeOptQuotedSearchTerm
-		wxStringTokenizer token(str, CSearchManager::GetInvalidKeywordChars(), wxTOKEN_DEFAULT);
-		while (token.HasMoreTokens()) {
-			wxString strTok(token.GetNextToken());
-			if (!strTok.IsEmpty()) {
-				pSearchTerm->astr->Add(strTok);
-			}
-		}
-
+		AddWordsAndPhrases(str, *pSearchTerm);
 		return pSearchTerm;
 	} else if (op == 0x02) { // Meta tag
 		wxString strValue(bio.ReadString(true));

@@ -145,6 +145,9 @@ public:
 	// Takes the cost of the nodes visited, words looked up and tags scanned from budget. A tree
 	// that runs out of budget does not match, and the caller stops when it reaches 0.
 	bool SearchTermsMatch(const SSearchTerm *searchTerm, uint64_t &budget) const;
+	// The words of a text with one space between them, so that "Big.Buck" and "big - buck" compare
+	// alike as phrases.
+	static wxString JoinWords(const wxString &text);
 	void MergeIPsAndFilenames(CKeyEntry *fromEntry);
 	void CleanUpTrackedPublishers();
 	double GetTrustValue();
