@@ -608,6 +608,8 @@ private:
 	bool CanDialRendezvous(uint32 ip);
 	//! A forward for @a key while its rendezvous runs: the reverse callback goes again, if any.
 	void RepeatReverseNatCallback(const NatCallback::CallbackFailureKey &key);
+	//! Asks for the reverse callback of a rendezvous that runs, which owes it while it is held back.
+	void SendReverseNatCallback(const NatCallback::CallbackFailureKey &key);
 	void TickNatCallbackRendezvous();
 #endif
 #endif

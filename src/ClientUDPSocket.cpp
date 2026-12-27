@@ -74,7 +74,8 @@
 #include "QuicCapsRequestLedger.h"
 #include "QuicCapabilityCache.h"
 #endif
-#include "IPFilter.h" // Needed for IsFiltered
+#include "GlobalSourceQueue.h" // Needed for AwaitsFirstServerStatus
+#include "IPFilter.h"          // Needed for IsFiltered
 #ifdef ENABLE_NAT_TRAVERSAL
 #include "NatCallback.h"        // Needed for IsServerWayDatagramFromOurServer, ParseForwardedCallback
 #include "NatCallbackLog.h"     // Needed for LogForwardedCallback
@@ -3030,9 +3031,17 @@ NatCallback::ERequestSend CClientUDPSocket::SendNatCallbackRequest(const NatCall
 		server->IsNatCallbackActive(),
 		thePrefs::IsServerCryptLayerUDPEnabled(),
 		serverListEntry->GetServerKeyUDP(),
-		serverListEntry->SupportsObfuscationUDP() };
+		serverListEntry->SupportsObfuscationUDP(),
+		AwaitsFirstServerStatus(serverListEntry->IsUDPStatusKnown(),
+			serverListEntry->GetLastPingedTime(),
+			serverListEntry->GetRealLastPingedTime(),
+			time(nullptr)) };
 	if (!NatCallback::ShouldRequestNatCallback(facts)) {
-		return ERequestSend::NotSent;
+		if (!NatCallback::NatCallbackAwaitsServerKey(facts)) {
+			return ERequestSend::NotSent;
+		}
+		theApp->serverlist->RecoverServerKeyUDP(serverListEntry);
+		return ERequestSend::AwaitsServerKey;
 	}
 	// A reverse may take the slots our own requests leave free.
 	if (!theApp->serverconnect->NatCallbackRequestPacer().TryTake(::GetTickCount64())) {
@@ -3052,18 +3061,30 @@ NatCallback::ERequestSend CClientUDPSocket::SendNatCallbackRequest(const NatCall
 	return ERequestSend::Sent;
 }
 
+void CClientUDPSocket::SendReverseNatCallback(const NatCallback::CallbackFailureKey &key)
+{
+	const NatCallback::ERequestSend sent = SendNatCallbackRequest(key);
+	if (sent == NatCallback::ERequestSend::Paced) {
+		m_natCallbackRendezvous.OweReverse(key);
+	} else if (sent == NatCallback::ERequestSend::AwaitsServerKey) {
+		m_natCallbackRendezvous.OweReverse(
+			key, ::GetTickCount64() + NatCallback::CCallbackRendezvous::ServerKeyCheckMs);
+	} else {
+		m_natCallbackRendezvous.SettleReverse(key);
+	}
+}
+
 void CClientUDPSocket::TickNatCallbackRendezvous()
 {
-	// A reverse the pacer held back goes with the next free slot; a ready pacer is checked first,
-	// so a waiting reverse looks no server up.
+	// An owed reverse goes with the next free slot. The pacer is asked first, so one it holds back
+	// looks no server up.
 	CServerConnect *connect = theApp->serverconnect;
-	for (const NatCallback::CallbackFailureKey &key : m_natCallbackRendezvous.OwedReverses()) {
-		if (connect == nullptr || !connect->NatCallbackRequestPacer().Ready(::GetTickCount64())) {
+	const std::uint64_t now = ::GetTickCount64();
+	for (const NatCallback::CallbackFailureKey &key : m_natCallbackRendezvous.OwedReverses(now)) {
+		if (connect == nullptr || !connect->NatCallbackRequestPacer().Ready(now)) {
 			break;
 		}
-		if (SendNatCallbackRequest(key) != NatCallback::ERequestSend::Paced) {
-			m_natCallbackRendezvous.SettleReverse(key);
-		}
+		SendReverseNatCallback(key);
 	}
 	const auto scheduled = [this](uint32 ip, uint16 udpPort) {
 		NatPunch::IPv4 peerIP{};
@@ -3212,15 +3233,13 @@ bool CClientUDPSocket::DialNatCallbackPeer(const NatCallback::ForwardedCallback 
 		[this](const NatCallback::CallbackFailureKey &key) { RecordNatCallbackFailure(key); },
 		[this, &failureKey, &target, &callback](std::uint32_t) {
 			// The requester's dial is now the only one. The rendezvous keeps our mapping open for
-			// it, owes a reverse the pacer holds back, and sends it again on a copy.
+			// it, owes a reverse that is held back, and sends it again on a copy.
 			m_natCallbackRendezvous.Start(failureKey,
 				target.ip,
 				target.udpPort,
 				::GetTickCount64(),
 				callback.Peer().CryptHash());
-			if (SendNatCallbackRequest(failureKey) == NatCallback::ERequestSend::Paced) {
-				m_natCallbackRendezvous.OweReverse(failureKey);
-			}
+			SendReverseNatCallback(failureKey);
 		},
 		[&ref]() { DeleteTemporaryClient(ref); },
 		ownRequest);
@@ -3232,9 +3251,8 @@ bool CClientUDPSocket::DialNatCallbackPeer(const NatCallback::ForwardedCallback 
 			callback.Peer().CryptHash());
 		// After the dial, so our NAT already maps towards the requester when the server hands
 		// it our endpoint. Our first dial rarely gets through a NAT, so waiting gains nothing.
-		if (NatCallback::ShouldRequestReverseCallback(callback.requesterId, ownRequest) &&
-			SendNatCallbackRequest(failureKey) == NatCallback::ERequestSend::Paced) {
-			m_natCallbackRendezvous.OweReverse(failureKey);
+		if (NatCallback::ShouldRequestReverseCallback(callback.requesterId, ownRequest)) {
+			SendReverseNatCallback(failureKey);
 		}
 	}
 	return started;
@@ -3250,11 +3268,7 @@ void CClientUDPSocket::RepeatReverseNatCallback(const NatCallback::CallbackFailu
 		CFormat("NAT callback forward from requester %u while our rendezvous with it runs: no second "
 			"dial, the reverse goes again") %
 			key.requesterId);
-	if (SendNatCallbackRequest(key) == NatCallback::ERequestSend::Paced) {
-		m_natCallbackRendezvous.OweReverse(key);
-	} else {
-		m_natCallbackRendezvous.SettleReverse(key);
-	}
+	SendReverseNatCallback(key);
 }
 
 void CClientUDPSocket::HandleHolePunch(uint32 host, uint16 port)

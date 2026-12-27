@@ -82,24 +82,39 @@ TEST(NatCallback, AReverseThePacerHeldBackStaysOwedUntilSettled)
 	const CallbackFailureKey other{ 1, 2, 5, 0x0200007F, 4672 };
 	ASSERT_TRUE(rendezvous.Start(key, 0x0100007F, 4672, 0));
 	ASSERT_TRUE(rendezvous.Start(other, 0x0200007F, 4672, 0));
-	ASSERT_TRUE(rendezvous.OwedReverses().empty());
+	ASSERT_TRUE(rendezvous.OwedReverses(0).empty());
 
 	rendezvous.OweReverse(key);
 	// Owed only for a rendezvous that runs.
 	rendezvous.OweReverse(CallbackFailureKey{ 1, 2, 7, 0x0300007F, 4672 });
-	std::vector<CallbackFailureKey> owed = rendezvous.OwedReverses();
+	std::vector<CallbackFailureKey> owed = rendezvous.OwedReverses(0);
 	ASSERT_EQUALS(1, (int)owed.size());
 	ASSERT_TRUE(owed[0] == key);
 	rendezvous.SettleReverse(key);
-	ASSERT_TRUE(rendezvous.OwedReverses().empty());
+	ASSERT_TRUE(rendezvous.OwedReverses(0).empty());
 
 	// A hello or the end of the rendezvous ends the debt too.
 	rendezvous.OweReverse(key);
 	ASSERT_TRUE(rendezvous.Complete(key));
 	rendezvous.OweReverse(other);
-	ASSERT_EQUALS(1, (int)rendezvous.OwedReverses().size());
+	ASSERT_EQUALS(1, (int)rendezvous.OwedReverses(0).size());
 	ASSERT_TRUE(rendezvous.Tick(CCallbackRendezvous::LifetimeMs).empty());
-	ASSERT_TRUE(rendezvous.OwedReverses().empty());
+	ASSERT_TRUE(rendezvous.OwedReverses(0).empty());
+}
+
+TEST(NatCallback, AReverseThatWaitsForTheServerKeyIsTriedAgainLater)
+{
+	CCallbackRendezvous rendezvous;
+	const CallbackFailureKey key{ 1, 2, 3, 0x0100007F, 4672 };
+	ASSERT_TRUE(rendezvous.Start(key, 0x0100007F, 4672, 0));
+
+	rendezvous.OweReverse(key, CCallbackRendezvous::ServerKeyCheckMs);
+	ASSERT_TRUE(rendezvous.OwedReverses(CCallbackRendezvous::ServerKeyCheckMs - 1).empty());
+	ASSERT_EQUALS(1, (int)rendezvous.OwedReverses(CCallbackRendezvous::ServerKeyCheckMs).size());
+
+	// Held back by the pacer once the key is there: due at once again.
+	rendezvous.OweReverse(key);
+	ASSERT_EQUALS(1, (int)rendezvous.OwedReverses(0).size());
 }
 
 TEST(NatCallback, CallbackRendezvousExpiresAfterItsLifetime)
