@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-26 13:22+0000\n"
+"PO-Revision-Date: 2026-12-27 19:14+0000\n"
 "Last-Translator: Watchman89 <watchman89@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Dutch <https://hosted.weblate.org/projects/amule/amule-application/nl/>\n"
 "Language: nl\n"
@@ -1516,9 +1516,8 @@ msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "Maken van binnenkomende map voor categorie mislukt. Geef een geldig pad op!"
 
 #: src/CatDialog.cpp
-#, fuzzy
 msgid "Choose a category:"
-msgstr "Verwijder categorie"
+msgstr "Kies een categorie:"
 
 #: src/ChatSelector.cpp
 #, c-format
@@ -2519,7 +2518,7 @@ msgstr "verwijder toewijzing"
 
 #: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
 msgid "Other..."
-msgstr ""
+msgstr "Andere..."
 
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
@@ -2997,9 +2996,9 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr "Één of meerdere mappen zijn buiten de toegestane externe mappen en zijn niet veranderd."
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Only %u categories are supported."
-msgstr "Slechts 99 categorieën worden ondersteund."
+msgstr "Slechts %u categorieën worden ondersteund."
 
 #: src/ExternalConn.cpp
 msgid "The category folder is outside the allowed remote directories."
@@ -10315,9 +10314,8 @@ msgid "Remove category"
 msgstr "Verwijder categorie"
 
 #: src/TransferWnd.cpp
-#, fuzzy
 msgid "Show another category..."
-msgstr "Categorie onvindbaar."
+msgstr "Toon een andere categorie..."
 
 #: src/UploadClient.cpp
 #, c-format
