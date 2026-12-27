@@ -337,8 +337,8 @@ TEST(VideoResolution, ExplicitDimensionsAndCinemaScope)
 	ASSERT_EQUALS(576u, ExtractVideoResolution(CPath(wxT("Movie.720x576.mpg"))));
 	ASSERT_EQUALS(480u, ExtractVideoResolution(CPath(wxT("Movie.640x480.avi"))));
 	ASSERT_EQUALS(240u, ExtractVideoResolution(CPath(wxT("Movie.320x240.avi"))));
-	ASSERT_EQUALS(1080u,
-		ExtractVideoResolution(CPath(wxString::FromUTF8("Movie.1920\xC3\x97" "1080.mkv"))));
+	const wxString timesName = wxString::FromUTF8("Movie.1920\xC3\x97" "1080.mkv");
+	ASSERT_EQUALS(1080u, ExtractVideoResolution(CPath(timesName)));
 }
 
 TEST(VideoResolution, NamedAliases)

@@ -180,6 +180,11 @@ bool IsStandardResolutionHeight(uint32 h)
 	}
 }
 
+bool IsAsciiDigit(wxUniChar ch)
+{
+	return ch >= wxT('0') && ch <= wxT('9');
+}
+
 bool ParseAsciiUInt(const wxString &s, size_t start, size_t len, uint32 &out)
 {
 	if (len < 3 || len > 4 || start + len > s.Length()) {
@@ -212,15 +217,13 @@ uint32 ParseExplicitHeightToken(const wxString &tok)
 
 	PrefixKind prefix = kNone;
 	size_t pos = 0;
-	if (tok.StartsWith(wxT("UHD")) && tok.Length() > 3 && tok[3] >= wxT('0') && tok[3] <= wxT('9')) {
+	if (tok.StartsWith(wxT("UHD")) && tok.Length() > 3 && IsAsciiDigit(tok[3])) {
 		prefix = kUhd;
 		pos = 3;
-	} else if (tok.StartsWith(wxT("HD")) && tok.Length() > 2 && tok[2] >= wxT('0') &&
-		tok[2] <= wxT('9')) {
+	} else if (tok.StartsWith(wxT("HD")) && tok.Length() > 2 && IsAsciiDigit(tok[2])) {
 		prefix = kHd;
 		pos = 2;
-	} else if (tok.StartsWith(wxT("M")) && tok.Length() > 1 && tok[1] >= wxT('0') &&
-		tok[1] <= wxT('9')) {
+	} else if (tok.StartsWith(wxT("M")) && tok.Length() > 1 && IsAsciiDigit(tok[1])) {
 		prefix = kMicro;
 		pos = 1;
 	}
@@ -277,8 +280,7 @@ uint32 ParseDimensionsToken(const wxString &tok)
 
 	uint32 w = 0;
 	uint32 h = 0;
-	if (!ParseAsciiUInt(tok, 0, xPos, w) ||
-		!ParseAsciiUInt(tok, xPos + 1, tok.Length() - xPos - 1, h)) {
+	if (!ParseAsciiUInt(tok, 0, xPos, w) || !ParseAsciiUInt(tok, xPos + 1, tok.Length() - xPos - 1, h)) {
 		return 0;
 	}
 	if (w < 320 || w > 8192 || h < 200 || h > 4608 || w <= h) {
