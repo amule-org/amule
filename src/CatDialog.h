@@ -92,7 +92,8 @@ private:
  *
  * @param parent The parent of the dialog.
  * @param firstTitle What the default category is called in the menu it replaces.
- * @return The chosen category's index, or -1 when the dialog was cancelled.
+ * @return The chosen category's index, or -1 when the dialog was cancelled or the chosen
+ *         category was removed while it was open.
  */
 int ChooseCategory(wxWindow *parent, const wxString &firstTitle);
 

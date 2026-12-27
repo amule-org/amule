@@ -217,10 +217,23 @@ void CCatDialog::OnBnClickColor(wxCommandEvent &WXUNUSED(evt))
 
 int ChooseCategory(wxWindow *parent, const wxString &firstTitle)
 {
+	// A client can remove categories while the dialog is open, which shifts the indexes:
+	// remember each entry's category and find it again once the dialog closes.
+	std::vector<Category_Struct *> categories;
 	wxArrayString titles;
-	titles.Add(firstTitle);
-	for (uint32 i = 1; i < theApp->glob_prefs->GetCatCount(); i++) {
-		titles.Add(theApp->glob_prefs->GetCategory(i)->title);
+	for (uint32 i = 0; i < theApp->glob_prefs->GetCatCount(); i++) {
+		Category_Struct *category = theApp->glob_prefs->GetCategory(i);
+		categories.push_back(category);
+		titles.Add(i == 0 ? firstTitle : category->title);
 	}
-	return wxGetSingleChoiceIndex(_("Choose a category:"), _("Category"), titles, parent);
+	const int chosen = wxGetSingleChoiceIndex(_("Choose a category:"), _("Category"), titles, parent);
+	if (chosen < 0) {
+		return -1;
+	}
+	for (uint32 i = 0; i < theApp->glob_prefs->GetCatCount(); i++) {
+		if (theApp->glob_prefs->GetCategory(i) == categories[static_cast<size_t>(chosen)]) {
+			return static_cast<int>(i);
+		}
+	}
+	return -1;
 }
