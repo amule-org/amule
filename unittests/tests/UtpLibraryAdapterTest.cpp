@@ -391,6 +391,13 @@ SFrameNumbers FrameNumbers(const std::vector<uint8_t> &frame)
 		static_cast<uint16_t>((frame[18] << 8) | frame[19]) };
 }
 
+//! A frame as the adapter sends it again: tv_usec 0, from which libutp takes no delay.
+std::vector<uint8_t> WithoutSendTime(std::vector<uint8_t> frame)
+{
+	std::fill_n(frame.begin() + 4, 4, 0);
+	return frame;
+}
+
 //! Dials the client again, before its SYN reaches us, until its connection ID is clear of the one
 //! in @a ourSyn. libutp refuses a SYN whose ID is one below a socket's on that address
 //! (utp_internal.cpp:2949), and with equal IDs one stream's send ID is the other's receive ID, so a
@@ -610,7 +617,7 @@ TEST(UtpLibraryAdapter, ASynThatLosesToOurDialGetsNoAnswerAndOurSynGoesAgain)
 	receiveTheirSyn();
 	ASSERT_EQUALS(0, acceptor.offers);
 	ASSERT_EQUALS(1u, sink.datagrams);
-	ASSERT_TRUE(sink.lastPayload == ourSyn);
+	ASSERT_TRUE(sink.lastPayload == WithoutSendTime(ourSyn));
 	ASSERT_EQUALS(kPeerIp, sink.lastIp);
 	ASSERT_EQUALS(kPeerPort, sink.lastPort);
 	// Obfuscated as the dial is, not as an answer to that datagram would be.
@@ -669,7 +676,7 @@ TEST(UtpLibraryAdapter, OurSynGoesAgainToThePortThePeersSynCameFrom)
 	sink.dropOldPort = true;
 	loop.server->ProcessDatagram(
 		theirSyn.data(), theirSyn.size(), kPeerIp, loop.clientSourcePort, loop.nowMs);
-	ASSERT_TRUE(sink.lastPayload == ourSyn);
+	ASSERT_TRUE(sink.lastPayload == WithoutSendTime(ourSyn));
 	ASSERT_EQUALS(loop.clientSourcePort, sink.lastPort);
 	Pump(loop);
 	ASSERT_TRUE(outgoing->IsConnected());
@@ -2150,6 +2157,77 @@ TEST(UtpLibraryAdapter, AnAcceptedStreamIsHalfOpenUntilItsPeerSendsData)
 	ASSERT_EQUALS(1, (int)ClientSendsAByte(loop));
 	ASSERT_TRUE(first->IsConnected());
 	ASSERT_FALSE(acceptor.accepted->IsConnected());
+	Teardown(loop);
+}
+
+TEST(UtpLibraryAdapter, ACopyOfTheSynOfAHalfOpenStreamGetsTheSynAckAgain)
+{
+	SLoopback loop;
+	g_loop = &loop;
+	CServerSink sink;
+	CFakeAcceptor acceptor;
+	loop.server = CreateUtpLibrary();
+	ASSERT_TRUE(loop.server->Create(sink));
+	loop.server->SetAcceptor(&acceptor);
+	StartClient(loop);
+	const std::vector<uint8_t> syn = loop.toServer.front();
+	loop.toServer.pop_front();
+	const std::array<uint8_t, 16> key{ 0x11 };
+	const auto receiveSyn = [&](const uint8_t *preHelloKey) {
+		loop.server->ProcessDatagram(
+			syn.data(), syn.size(), kPeerIp, kPeerPort, loop.nowMs, true, preHelloKey);
+	};
+	receiveSyn(nullptr);
+	ASSERT_EQUALS(1u, sink.datagrams);
+	ASSERT_FALSE(sink.lastEncrypt);
+	const std::vector<uint8_t> synAck = sink.lastPayload;
+	// It never reaches the peer, whose libutp sends the SYN again.
+	loop.toClient.clear();
+	// Its key frame came only after its first SYN.
+	receiveSyn(key.data());
+	ASSERT_EQUALS(2u, sink.datagrams);
+	ASSERT_TRUE(sink.lastPayload == WithoutSendTime(synAck));
+	ASSERT_TRUE(sink.lastUserHash == std::vector<uint8_t>(key.begin(), key.end()));
+	ASSERT_EQUALS(1, acceptor.offers);
+	// At most one within the pause.
+	receiveSyn(nullptr);
+	ASSERT_EQUALS(2u, sink.datagrams);
+	loop.nowMs += kUtpSynResendPauseMs;
+	receiveSyn(nullptr);
+	ASSERT_EQUALS(3u, sink.datagrams);
+	ASSERT_TRUE(sink.lastUserHash == std::vector<uint8_t>(key.begin(), key.end()));
+
+	Pump(loop);
+	ASSERT_EQUALS(1, (int)ClientSendsAByte(loop));
+	ASSERT_TRUE(acceptor.accepted->IsConnected());
+	// With the peer's data in, a late copy of the SYN gets no answer.
+	sink.datagrams = 0;
+	loop.nowMs += kUtpSynResendPauseMs;
+	receiveSyn(nullptr);
+	ASSERT_EQUALS(0u, sink.datagrams);
+	Teardown(loop);
+}
+
+TEST(UtpLibraryAdapter, TheSynAckGoesAgainToAPeerWhoseNatMovedThePort)
+{
+	// libutp knows the peer by the port we dialled, so it lists the peer's own stream there too.
+	SLoopback loop;
+	g_loop = &loop;
+	CServerSink sink;
+	CFakeAcceptor acceptor;
+	std::unique_ptr<IStreamTransport> transport;
+	const uint16_t movedPort = DialRemapped(loop, sink, transport);
+	ASSERT_TRUE(transport->IsConnected());
+	loop.server->SetAcceptor(&acceptor);
+	const std::vector<uint8_t> syn = UtpFrame(kUtpTypeSyn, 0x4242, 1, 0);
+	for (unsigned answers = 1; answers <= 2; ++answers) {
+		sink.datagrams = 0;
+		loop.server->ProcessDatagram(syn.data(), syn.size(), kPeerIp, movedPort, loop.nowMs);
+		ASSERT_EQUALS(1, acceptor.offers);
+		ASSERT_EQUALS(1u, sink.datagrams);
+		ASSERT_EQUALS(movedPort, sink.lastPort);
+	}
+	transport.reset();
 	Teardown(loop);
 }
 

@@ -74,6 +74,7 @@ The user can only choose the preferred transport.
 - [A QUIC connection follows its peer to a new port](#a-quic-connection-follows-its-peer-to-a-new-port)
 - [uTP streams](#utp-streams)
   - [When both sides dial](#when-both-sides-dial)
+  - [A lost SYN-ACK](#a-lost-syn-ack)
   - [The stream that loses](#the-stream-that-loses)
   - [A uTP stream follows its peer to a new port](#a-utp-stream-follows-its-peer-to-a-new-port)
   - [Silent streams](#silent-streams)
@@ -621,6 +622,14 @@ and it authorizes the incoming socket only for the peer whose outgoing attempt i
 that hello is the matching outgoing attempt retired, outside the libutp callback. If the hello
 cannot be matched to the candidate, the outgoing attempt stays and the ordinary fail-closed
 source-socket policy applies.
+
+### A lost SYN-ACK
+
+libutp answers a SYN once: it drops every copy of a SYN that it has a socket for. If the SYN-ACK is
+lost, the peer's dial could then never connect, although it sends its SYN again after 3 s and 9 s. So
+while an accepted stream has no data from its peer, the adapter answers a copy of its SYN with the
+same SYN-ACK, at most once a second (`ResendOpeningFrame()`). Its send time is 0, so that libutp
+does not take the seconds between the two for a delay of the path.
 
 ### The stream that loses
 
