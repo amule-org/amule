@@ -39,8 +39,8 @@ inline bool ShouldKeepFoundStream(bool foundInbound, const uint8_t *localHash, c
 	return foundInbound == (std::memcmp(localHash, peerHash, 16) > 0);
 }
 
-// How long the stream a hello tie-break gave up stays open, deaf. Its peer moves off it when the
-// hello or answer on the stream kept arrives, about a round trip later; one or two lost frames fit.
+// How long the stream a hello tie-break gave up stays open, deaf, if it was connected. Its peer moves off it
+// when the hello or answer on the stream kept arrives, about a round trip later; one or two lost frames fit.
 constexpr std::uint64_t kTieBreakLoserGraceMs = 5'000;
 
 struct SHelloAttachmentDecision

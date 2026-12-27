@@ -61,7 +61,9 @@ In hole_punch and hello_on_dial we chat with the peer, so its client stays when 
 stream. The next chat dials the peer's TCP port. That is an ordinary dial: the Connection column
 must show route 1 (Dial), not 7 (ServerHolePunch). In the NAT callback cases the peer closes the
 stream. That is no failed callback, and no rendezvous runs on: after the duplicate window, a second
-0x37 (OP_NAT_CALLBACKREQUESTED) from the same requester makes the daemon dial the peer again. In
+0x37 (OP_NAT_CALLBACKREQUESTED) from the same requester makes the daemon dial the peer again. Until
+then the daemon must not repeat the first dial's SYN: a peer whose NAT is open by now would accept
+it, and hold an empty stream. In
 quic_dial the QUIC dial times out after the reset. The hello ended that dial, so the daemon must
 not go on with it over uTP.
 """
@@ -562,6 +564,7 @@ def drive(binary, address, case):
                 stream = Stream.open(peer.own, daemon, 2 if case == 'syn_ack_lost' else 1)
             stream.send(ST_DATA, packet(OP_HELLO, peer.hello()))
             assert stream.wait_packet(OP_HELLOANSWER, STEP_S), 'no OP_HELLOANSWER'
+            answered = len(peer.main.packets)
             wait('one connected client for the peer', lambda: len(connected(node, peer)) == 1)
             if case == 'source_hello_on_dial':
                 stream.send(ST_DATA, packet(OP_HELLOANSWER, peer.hello()[1:]))
@@ -586,6 +589,9 @@ def drive(binary, address, case):
                            for line in node.log().splitlines()), 'the daemon did not keep our SYN'
             if case in NAT_CALLBACK_CASES:
                 redial_after_forward(node, peer, session, stream, forwarded, syn, result)
+                result['late_syns'] = sum(p[0] == ST_SYN and p[1] == syn[1]
+                                          for p in peer.main.packets[answered:])
+                assert result['late_syns'] == 0, result
             elif case == 'quic_dial':
                 quic_timeout(node, peer, stream, quic_start, result)
             else:

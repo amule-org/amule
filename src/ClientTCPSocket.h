@@ -100,7 +100,8 @@ public:
 	void ClearUtpIncomingSynWinner() { m_utpIncomingSynWinner.Clear(); }
 	//! Leaves the stream the hello tie-break gave up: detached, deaf, and closed only after
 	//! kTieBreakLoserGraceMs. Its peer may still hold a client on it, and a close reaching
-	//! the peer before the hello on the stream kept would cost the peer that source.
+	//! the peer before the hello on the stream kept would cost the peer that source. A uTP dial
+	//! that is not connected yet holds none, and is closed at once.
 	void AbandonAfterTieBreak();
 #endif
 
