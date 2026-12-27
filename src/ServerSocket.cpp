@@ -599,7 +599,10 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 					(pServer ? pServer->GetListName() : wxString(_("Server"))) %
 					Uint32_16toStringIP_Port(cur_server->GetIP(), cur_server->GetPort()));
 				m_bIsDeleting = true;
-				SetConnectionState(CS_DISCONNECTED);
+				// CS_DISCONNECTED ends an established connection only: a login
+				// attempt would stay listed, with a pointer to this freed socket.
+				SetConnectionState(
+					connectionstate == CS_CONNECTED ? CS_DISCONNECTED : CS_ERROR);
 				serverconnect->DestroySocket(this);
 				return true;
 			}
