@@ -170,7 +170,7 @@ void CTransferWnd::AddCategory(Category_Struct *WXUNUSED(category))
 {
 	SyncCategoryTabs();
 
-	UpdateCategory(theApp->glob_prefs->GetCatCount() - 1);
+	UpdateCategory(static_cast<int>(theApp->glob_prefs->GetCatCount()) - 1);
 
 	theApp->amuledlg->m_searchwnd->UpdateCatChoice();
 }
