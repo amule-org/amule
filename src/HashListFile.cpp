@@ -84,7 +84,7 @@ bool CHashListFile::Init()
 
 void CHashListFile::Save()
 {
-	CFile file(thePrefs::GetConfigDir() + m_filename, CFile::write);
+	CFile file(thePrefs::GetConfigDir() + m_filename, CFile::write_safe);
 	if (!file.IsOpened()) {
 		return;
 	}
@@ -95,7 +95,8 @@ void CHashListFile::Save()
 		for (const CMD4Hash &hash : m_hashes) {
 			file.Write(hash.GetHash(), 16);
 		}
-		// Explicit so a buffered write error is caught here, not in the destructor.
+		// Explicit so a buffered write error is caught here, not in the destructor. Replaces the
+		// old file.
 		file.Close();
 	} catch (const CIOFailureException &e) {
 		AddLogErrorC(CFormat(_("Error while saving %s file: %s")) % m_filename % e.what());

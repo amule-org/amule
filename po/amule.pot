@@ -7233,6 +7233,11 @@ msgid "Media metadata: FFProbePath is obsolete; aMule now uses its bundled media
 msgstr ""
 
 #: src/Preferences.cpp
+#, c-format
+msgid "Could not save %s"
+msgstr ""
+
+#: src/Preferences.cpp
 msgid "Invalid path mapping found, skipping"
 msgstr ""
 

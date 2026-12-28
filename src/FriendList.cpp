@@ -159,7 +159,7 @@ void CFriendList::SaveList()
 	}
 
 	CFile file;
-	if (file.Create(thePrefs::GetConfigDir() + "emfriends.met", true)) {
+	if (file.Open(thePrefs::GetConfigDir() + "emfriends.met", CFile::write_safe)) {
 		try {
 			file.WriteUInt8(MET_HEADER);
 			file.WriteUInt32(m_FriendList.size());
@@ -167,6 +167,7 @@ void CFriendList::SaveList()
 			for (FriendList::iterator it = m_FriendList.begin(); it != m_FriendList.end(); ++it) {
 				(*it)->WriteToFile(&file);
 			}
+			file.Close(); // replaces the old file
 		} catch (const CIOFailureException &e) {
 			AddDebugLogErrorC(logGeneral, "IO failure while saving 'emfriends.met': " + e.what());
 		}

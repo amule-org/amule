@@ -801,9 +801,9 @@ bool CAICHHashSet::SaveHashSet()
 	// Byte offset at which the new entry's root hash will be appended; used after
 	// the try block to update the cache once the write has succeeded.
 	uint64 newEntryOffset = 0;
+	const wxString fullpath = thePrefs::GetConfigDir() + KNOWN2_MET_FILENAME;
 
 	try {
-		const wxString fullpath = thePrefs::GetConfigDir() + KNOWN2_MET_FILENAME;
 		const bool exists = wxFile::Exists(fullpath);
 
 		CFile file(fullpath, exists ? CFile::read_write : CFile::write);
@@ -860,6 +860,18 @@ bool CAICHHashSet::SaveHashSet()
 				nHashCount);
 	} catch (const CSafeIOException &e) {
 		AddDebugLogErrorC(logSHAHashSet, "IO error while saving AICH HashSet: " + e.what());
+		// Cut off half an entry, or the next check drops every entry after it. With a new handle:
+		// SetLength() on the old one would first try to write the rest again.
+		if (newEntryOffset) {
+			try {
+				CFile partial(fullpath, CFile::read_write);
+				if (partial.IsOpened() && partial.GetLength() > newEntryOffset) {
+					partial.SetLength(newEntryOffset);
+				}
+			} catch (const CSafeIOException &) {
+				// CAICHSyncTask cuts it off at the next start.
+			}
+		}
 		return false;
 	}
 

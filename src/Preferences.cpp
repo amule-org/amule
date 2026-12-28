@@ -2021,23 +2021,36 @@ void CPreferences::Save()
 #endif
 }
 
-bool CPreferences::SaveSharedFolders()
+// Replaces the file only once the whole list is written, so a full disk leaves the old one.
+static bool SavePathList(const wxString &filename, const CPreferences::PathList &list)
 {
-#ifndef CLIENT_GUI
-	auto writeList = [](const wxString &filename, const PathList &list) {
-		CTextFile f;
-		if (!f.Open(filename, CTextFile::write)) {
-			return false;
-		}
-		bool ok = true;
+	const CPath path(filename);
+	const CPath temp = path.AppendExt(".new");
+	CTextFile f;
+	bool ok = f.Open(temp, CTextFile::write);
+	if (ok) {
 		for (const CPath &dir : list) {
 			ok &= f.WriteLine(dir.GetRaw(), wxConvUTF8);
 		}
-		return ok;
-	};
-	const bool explicitSaved = writeList(s_configDir + "shareddir-explicit.dat", shareddir_explicit_list);
+		ok &= f.Close(); // writes the last lines
+		ok = ok && CPath::ReplaceEntry(temp, path);
+		if (!ok) {
+			CPath::RemoveFile(temp);
+		}
+	}
+	if (!ok) {
+		AddLogErrorC(CFormat(_("Could not save %s")) % path);
+	}
+	return ok;
+}
+
+bool CPreferences::SaveSharedFolders()
+{
+#ifndef CLIENT_GUI
+	const bool explicitSaved =
+		SavePathList(s_configDir + "shareddir-explicit.dat", shareddir_explicit_list);
 	const bool recursiveSaved =
-		writeList(s_configDir + "shareddir-recursive.dat", shareddir_recursive_list);
+		SavePathList(s_configDir + "shareddir-recursive.dat", shareddir_recursive_list);
 	return explicitSaved && recursiveSaved;
 #else
 	return true;
@@ -2848,12 +2861,7 @@ void CPreferences::LoadAllowedRemoteDirRoots()
 
 void CPreferences::SaveAllowedRemoteDirRoots()
 {
-	CTextFile f;
-	if (f.Open(GetAllowedRemoteDirsFile(), CTextFile::write)) {
-		for (const CPath &root : allowed_remote_dir_roots) {
-			f.WriteLine(root.GetRaw(), wxConvUTF8);
-		}
-	}
+	SavePathList(GetAllowedRemoteDirsFile(), allowed_remote_dir_roots);
 }
 
 bool CPreferences::IsRemoteDirChangeAllowed(const CPath &dir) const
