@@ -4266,13 +4266,6 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					${CMAKE_CURRENT_SOURCE_DIR}/ServerFilterReconnectIntegrationTest.py $<TARGET_FILE:amuled>
 			)
 			set_tests_properties (ServerFilterReconnectIntegrationTest PROPERTIES LABELS "integration")
-			if (ENABLE_UPNP)
-				add_test (NAME HeldConnectIntegrationTest
-					COMMAND ${own_network} ${Python3_EXECUTABLE}
-						${CMAKE_CURRENT_SOURCE_DIR}/HeldConnectIntegrationTest.py $<TARGET_FILE:amuled>
-				)
-				set_tests_properties (HeldConnectIntegrationTest PROPERTIES LABELS "integration")
-			endif ()
 			foreach (case IN ITEMS early_filter login timeout)
 				add_test (NAME ServerAttemptsIntegrationTest-${case}
 					COMMAND ${own_network} ${Python3_EXECUTABLE}
@@ -4280,6 +4273,13 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				)
 				set_tests_properties (ServerAttemptsIntegrationTest-${case} PROPERTIES LABELS "integration")
 			endforeach ()
+			if (ENABLE_UPNP)
+				add_test (NAME HeldConnectIntegrationTest
+					COMMAND ${own_network} ${Python3_EXECUTABLE}
+						${CMAKE_CURRENT_SOURCE_DIR}/HeldConnectIntegrationTest.py $<TARGET_FILE:amuled>
+				)
+				set_tests_properties (HeldConnectIntegrationTest PROPERTIES LABELS "integration")
+			endif ()
 			foreach (kad_check open bootstrap firewalled outside_port)
 				add_test (NAME KadFirewallCheckIntegrationTest-${kad_check}
 					COMMAND ${own_network} ${Python3_EXECUTABLE}
@@ -5167,6 +5167,7 @@ foreach (ec_wire_test IN ITEMS
 	GlobalSourceRequestIntegrationTest
 	HashingCancelIntegrationTest
 	HashsetAnswerIntegrationTest
+	HeldConnectIntegrationTest
 	HelloAnswerIdChangeIntegrationTest
 	IntegrationFixtureUnitTest
 	IPv6AdvertisingStateIntegrationTest
