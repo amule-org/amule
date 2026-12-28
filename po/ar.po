@@ -7098,6 +7098,11 @@ msgstr "نص"
 msgid "Using config dir: %s"
 msgstr "استخدام مجلد الإعدادات: %s"
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "تعذر نقل الملف الذي تم تحميله إلى %s"
+
 #: src/PartBarLegendUI.cpp
 msgid "This source does not have the part"
 msgstr ""
@@ -8606,11 +8611,6 @@ msgstr "لم تتم إضافة الخادم: تم العثور على خادم �
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "تمت إضافة الخادم: الخادم على [%s:%d] باستخدام الاسم '%s'."
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr "فشل فتح '%s'"
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"
@@ -11108,6 +11108,10 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#, c-format
+#~ msgid "Failed to open '%s'"
+#~ msgstr "فشل فتح '%s'"
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "تفعيل سجل تصحيح الأخطاء المفصّل."

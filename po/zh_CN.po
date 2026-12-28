@@ -7051,6 +7051,11 @@ msgstr "文本"
 msgid "Using config dir: %s"
 msgstr "使用配置目录：%s"
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "无法删除 %s"
+
 #: src/PartBarLegendUI.cpp
 msgid "This source does not have the part"
 msgstr "这个源没有该部分"
@@ -8552,11 +8557,6 @@ msgstr "没有添加服务器： 服务器列表中已有[%s:%d]"
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "成功添加服务器：[%s:%d] 服务器名为 '%s'。"
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr "无法打开“%s”"
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"
@@ -11046,6 +11046,10 @@ msgstr "无法将旧的 ECPassword 和 ECPasswordVerifier 进行比较；拒绝�
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "降级后迁移已更改的旧的 ECPassword；之前的验证器不再对本次运行进行身份认证。"
+
+#, c-format
+#~ msgid "Failed to open '%s'"
+#~ msgstr "无法打开“%s”"
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "启用详细调试日志。"

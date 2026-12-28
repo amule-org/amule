@@ -7119,6 +7119,11 @@ msgstr "Testua"
 msgid "Using config dir: %s"
 msgstr "Konfigurazio direktorioa: %s"
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "Ezin izan da deskargatutako fitxategia %s(e)ra eraman"
+
 #: src/PartBarLegendUI.cpp
 #, fuzzy
 msgid "This source does not have the part"
@@ -8639,11 +8644,6 @@ msgstr "Zerbitzaria ez da gehitu: [%s:%d] IP:Ataka dun zerbitzaria aurkitu da ze
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "Zerbitzaria gehiturik: [%s:%d] zerbitzaria '%s' izena erabiltzen."
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr "Huts '%s' irekitzerakoan"
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"
@@ -11137,6 +11137,10 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#, c-format
+#~ msgid "Failed to open '%s'"
+#~ msgstr "Huts '%s' irekitzerakoan"
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "Gaitu arazten luzeko saio hasiera."

@@ -7116,6 +7116,11 @@ msgstr "Belge"
 msgid "Using config dir: %s"
 msgstr "Kullanılan yapılandırma dizini: %s"
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "İndirilen dosyanın %s konumuna taşınması başarısız oldu."
+
 #: src/PartBarLegendUI.cpp
 msgid "This source does not have the part"
 msgstr "Bu kaynakta parça mevcut değil"
@@ -8625,11 +8630,6 @@ msgstr "Sunucu eklenmedi: Listede IP:Portu [%s:%d] eşleşen bir sunucu bulundu.
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "Sunucu eklendi: [%s:%d] adresindeki sunucu '%s' adını kullanıyor."
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr "'%s' açma başarısız"
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"
@@ -11126,6 +11126,10 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#, c-format
+#~ msgid "Failed to open '%s'"
+#~ msgstr "'%s' açma başarısız"
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "Fazladan Hata Çıktısı Kaydını Etkinleştir."

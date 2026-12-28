@@ -7126,6 +7126,11 @@ msgstr "Tekst"
 msgid "Using config dir: %s"
 msgstr "Kasutan seadete kataloogi: %s"
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "Allalaaditud faili ei õnnestunud liigutada asukohta %s"
+
 #: src/PartBarLegendUI.cpp
 #, fuzzy
 msgid "This source does not have the part"
@@ -8648,11 +8653,6 @@ msgstr "Serverit ei lisatud: Sama server IP:Port [%s:%d] on juba loetelus."
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "Lisati server: Server [%s:%d] kasutab nime *%s*."
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr "Ei suuda avada '%s'"
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"
@@ -11144,6 +11144,10 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#, c-format
+#~ msgid "Failed to open '%s'"
+#~ msgstr "Ei suuda avada '%s'"
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "Võimalda inimkieelne Veajälitus-Logimine"

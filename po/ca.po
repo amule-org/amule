@@ -7051,6 +7051,11 @@ msgstr "Documents"
 msgid "Using config dir: %s"
 msgstr "Directori de configuració: %s"
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "No s'ha pogut eliminar %s"
+
 #: src/PartBarLegendUI.cpp
 msgid "This source does not have the part"
 msgstr "Aquesta font no té la part"
@@ -8552,11 +8557,6 @@ msgstr "No s'ha afegit el servidor: S'ha trobat un servidor amb IP:Port [%s:%d] 
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "S'ha afegit un Servidor: [%s:%d] s'està usant el nom '%s'."
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr "No s'ha pogut obrir '%s'"
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"
@@ -11049,6 +11049,10 @@ msgstr "No s'ha pogut comparar l'ECPassword antic amb l'ECPasswordVerifier; es r
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "S'està migrant un ECPassword antic modificat després de tornar a una versió anterior; el verificador anterior ja no autentica aquesta execució."
+
+#, c-format
+#~ msgid "Failed to open '%s'"
+#~ msgstr "No s'ha pogut obrir '%s'"
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "Habilita la depuració-registre detallats."

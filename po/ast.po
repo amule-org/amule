@@ -7134,6 +7134,11 @@ msgstr "Testu"
 msgid "Using config dir: %s"
 msgstr "Usando'l direutoriu de configuración: %s"
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "Nun se pudo mover el ficheru descargáu a %s"
+
 #: src/PartBarLegendUI.cpp
 #, fuzzy
 msgid "This source does not have the part"
@@ -8655,11 +8660,6 @@ msgstr "Sirvidor non amestáu: Sirvidor IP:Puertu [%s:%d] alcontráu na llista."
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "Sirvidor amestáu: Sirvidor en [%s:%d] usando'l nome '%s'."
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr "Fallu al abrir '%s'"
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"
@@ -11140,6 +11140,10 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#, c-format
+#~ msgid "Failed to open '%s'"
+#~ msgstr "Fallu al abrir '%s'"
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "Habilita mou estendíu de depuración al aniciu"

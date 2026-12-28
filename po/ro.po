@@ -7158,6 +7158,11 @@ msgstr "Text"
 msgid "Using config dir: %s"
 msgstr "Utilizând directorul de configurare: %s"
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "Nu s-a putut muta fișierul descărcat la %s"
+
 #: src/PartBarLegendUI.cpp
 #, fuzzy
 msgid "This source does not have the part"
@@ -8694,11 +8699,6 @@ msgstr "Serverul nu s-a adăugat: S-a găsit în listă un server care se potriv
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "Serverul s-a adăugat: Server la [%s:%d] utilizând numele '%s'."
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr "A eșuat deschiderea '%s'"
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"
@@ -11210,6 +11210,10 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#, c-format
+#~ msgid "Failed to open '%s'"
+#~ msgstr "A eșuat deschiderea '%s'"
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "Activează jurnalizarea de depanare detaliată."

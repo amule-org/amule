@@ -7116,6 +7116,11 @@ msgstr "Texte"
 msgid "Using config dir: %s"
 msgstr "Utilisation du répertoire de config : %s"
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "Impossible de déplacer le fichier téléchargé vers %s"
+
 #: src/PartBarLegendUI.cpp
 msgid "This source does not have the part"
 msgstr "Cette source n'a pas la partie"
@@ -8621,11 +8626,6 @@ msgstr "Serveur non ajouté : un serveur avec une IP : Port [%s : %d] correspon
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "Serveur ajouté : serveur à [%s : %d] utilisant le nom '%s'."
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr "Échec de l'ouverture de '%s'"
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"
@@ -11127,6 +11127,10 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#, c-format
+#~ msgid "Failed to open '%s'"
+#~ msgstr "Échec de l'ouverture de '%s'"
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "Activer l'historique du mode de débogage bavard."

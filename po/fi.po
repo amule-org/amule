@@ -7134,6 +7134,11 @@ msgstr "Teksti"
 msgid "Using config dir: %s"
 msgstr "Asetuskansio: %s"
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "Ladattua tiedostoa ei voitu siirtää kohteeseen %s"
+
 #: src/PartBarLegendUI.cpp
 #, fuzzy
 msgid "This source does not have the part"
@@ -8656,11 +8661,6 @@ msgstr "Palvelinta ei lisätty: IP:porttia [%s:%d] vastaava palvelin on jo lista
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "Palvelin lisätty: Palvelin [%s:%d] on nimeltään '%s'."
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr "Kohteen '%s' avaaminen ei onnistunut"
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"
@@ -11157,6 +11157,10 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#, c-format
+#~ msgid "Failed to open '%s'"
+#~ msgstr "Kohteen '%s' avaaminen ei onnistunut"
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "Käytä monisanaista lokiin kirjausta."

@@ -7097,6 +7097,11 @@ msgstr "Текст"
 msgid "Using config dir: %s"
 msgstr "Используемый каталог конфигурации: %s"
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "Не удалось удалить %s"
+
 #: src/PartBarLegendUI.cpp
 msgid "This source does not have the part"
 msgstr "У этого источника нет части"
@@ -8617,11 +8622,6 @@ msgstr "Сервер не был добавлен: сервер с такими 
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "Сервер добавлен: сервер [%s:%d] использует имя «%s»."
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr "Невозможно открыть %s"
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"
@@ -11136,6 +11136,10 @@ msgstr "Не удалось сравнить устаревший ECPassword с 
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "Выполняется миграция изменённого устаревшего ECPassword после отката версии; предыдущий верификатор больше не действует в этом запуске."
+
+#, c-format
+#~ msgid "Failed to open '%s'"
+#~ msgstr "Невозможно открыть %s"
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "Записывать в журнал подробные сообщения отладчика"

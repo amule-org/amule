@@ -7131,6 +7131,11 @@ msgstr "Κείμενο "
 msgid "Using config dir: %s"
 msgstr "Χρήση καταλόγου ρυθμίσεων: %s"
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "Δεν ήταν δυνατή η μετακίνηση του κατεβασμένου αρχείου στο %s"
+
 #: src/PartBarLegendUI.cpp
 #, fuzzy
 msgid "This source does not have the part"
@@ -8652,11 +8657,6 @@ msgstr "Ο διακομιστής δεν προστέθηκε: Διακομισ�
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "Ο διακομιστής προστέθηκε: Διακομιστής στην [%s:%d] με όνομα '%s'."
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr "Αποτυχημένη προσπάθεια να ανοίξει '%s'"
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"
@@ -11161,6 +11161,10 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#, c-format
+#~ msgid "Failed to open '%s'"
+#~ msgstr "Αποτυχημένη προσπάθεια να ανοίξει '%s'"
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "Ενεργοποίηση λεπτομερούς καταγραφής για έλεγχο σφαλμάτων"

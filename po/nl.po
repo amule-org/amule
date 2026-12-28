@@ -7052,6 +7052,11 @@ msgstr "Tekst"
 msgid "Using config dir: %s"
 msgstr "Gebruikte configdir: %s"
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "Kon %s niet verwijderen"
+
 #: src/PartBarLegendUI.cpp
 msgid "This source does not have the part"
 msgstr "Deze bron heeft het deel niet"
@@ -8553,11 +8558,6 @@ msgstr "Server niet toegevoegd: Server met IP:Poort [%s:%d] al gevonden in lijst
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "Server toegevoegd: Server op [%s:%d] met naam '%s'."
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr "Openen '%s' mislukt"
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"
@@ -11054,6 +11054,10 @@ msgstr "Kon verouderde ECPassword niet vergelijken met ECPasswordVerifier. Exter
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "Migreren van een vernaderde ECPassword na downgrade. De vorige verificatie authenticeert deze uitvoer niet meer."
+
+#, c-format
+#~ msgid "Failed to open '%s'"
+#~ msgstr "Openen '%s' mislukt"
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "Schakel Loggen van Uitgebreide Foutopsporing in."

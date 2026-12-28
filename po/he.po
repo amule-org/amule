@@ -7132,6 +7132,11 @@ msgstr "טקסט"
 msgid "Using config dir: %s"
 msgstr "משתמש בתיקיית תצורה: %s"
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "לא ניתן היה להעביר את הקובץ שהורד אל %s"
+
 #: src/PartBarLegendUI.cpp
 msgid "This source does not have the part"
 msgstr ""
@@ -8644,11 +8649,6 @@ msgstr "השרת לא נוסף: נמצא ברשימה שרת עם IP:מבואה 
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "שרת נוסף: שרת בכתובת [%s:%d] בשם '%s'."
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr "נכשל בפתיחת '%s'"
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"
@@ -11145,6 +11145,10 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#, c-format
+#~ msgid "Failed to open '%s'"
+#~ msgstr "נכשל בפתיחת '%s'"
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "הפעל רישום ניפוי שגיאות מפורט."

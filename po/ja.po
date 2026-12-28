@@ -7021,6 +7021,11 @@ msgstr "テキスト"
 msgid "Using config dir: %s"
 msgstr "設定ディレクトリを使用: %s"
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "%s を削除できませんでした"
+
 #: src/PartBarLegendUI.cpp
 msgid "This source does not have the part"
 msgstr "このソースにパーツがありません"
@@ -8509,11 +8514,6 @@ msgstr "サーバーは追加されていません: 同じ[%s:%d]のIP:ポート
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "サーバーは追加されました: [%s:%d]は'%s'という名前を使用しています。"
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr "'%s'を開くことができませんでした"
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"
@@ -10991,6 +10991,10 @@ msgstr "レガシーな ECPassword を ECPasswordVerifier と比較できませ�
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "ダウングレード後変更されたレガシーECPasswordを移行中です; 今回の実行の認証は以前の検証ツールではできなくなっています。"
+
+#, c-format
+#~ msgid "Failed to open '%s'"
+#~ msgstr "'%s'を開くことができませんでした"
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "冗長なデバッグ・ロギングを有効にする"

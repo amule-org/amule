@@ -7062,6 +7062,11 @@ msgstr "Testo"
 msgid "Using config dir: %s"
 msgstr "Directory di configurazione in uso: %s"
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "Impossibile rimuovere %s"
+
 #: src/PartBarLegendUI.cpp
 msgid "This source does not have the part"
 msgstr "Questa fonte non ha la parte"
@@ -8564,11 +8569,6 @@ msgstr "Server non aggiunto: server con corrispondente IP:Porta [%s:%d] trovato 
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "Server aggiunto: server [%s:%d] con il nome '%s'."
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr "Impossibile aprire '%s'"
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"
@@ -11061,6 +11061,10 @@ msgstr "Impossibile confrontare la vecchia ECPassword con ECPasswordVerifier; co
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "Migrazione di una vecchia ECPassword modificata dopo un downgrade; il verificatore precedente non autentica più questa esecuzione."
+
+#, c-format
+#~ msgid "Failed to open '%s'"
+#~ msgstr "Impossibile aprire '%s'"
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "Abilita il log dettagliato dei messaggi di debug."

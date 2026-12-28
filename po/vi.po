@@ -7061,6 +7061,11 @@ msgstr "Văn bản"
 msgid "Using config dir: %s"
 msgstr "Đang sử dụng thư mục cấu hình: %s"
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "Không thể di chuyển tệp đã tải xuống tới %s"
+
 #: src/PartBarLegendUI.cpp
 msgid "This source does not have the part"
 msgstr ""
@@ -8551,11 +8556,6 @@ msgstr "Không thêm máy chủ: Đã tìm thấy máy chủ có IP:Port trùng 
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "Đã thêm máy chủ: Máy chủ tại [%s:%d] sử dụng tên '%s'."
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr "Không thể mở '%s'"
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"
@@ -11029,6 +11029,10 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "Đang di chuyển ECPassword cũ đã được thay đổi sau khi hạ cấp; trình xác thực trước đó không còn xác thực được lần chạy này nữa."
+
+#, c-format
+#~ msgid "Failed to open '%s'"
+#~ msgstr "Không thể mở '%s'"
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "Bật ghi nhật ký gỡ lỗi chi tiết."
