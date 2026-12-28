@@ -486,7 +486,7 @@ jobs:
         with:
           packages: jq
           satisfy: ${{ steps.runtime-deps.outputs.depends }}
-      # Each phase gets an amuled of its own that joins no ed2k server and no Kad and opens no
+      # Each phase gets an amuled of its own that joins no public ed2k server and no Kad and opens no
       # UPnP mapping. run-parallel.py lists the phases that cannot run that way; it runs every
       # other one on disk, so a new phase is covered without being listed anywhere.
       # The phases mostly wait on daemon timers and SSE windows and use about 8% of one CPU

@@ -158,10 +158,11 @@ How to use:
       $ ./run-all.sh                          # every script
       $ ./run-all.sh 12-downloads-add-patch.sh  # some scripts only
 
-    Some scripts need a live ed2k or Kad connection. run-parallel.py runs
-    all the others, as CI does. It needs no running amuled: each script
-    gets an offline amuled of its own, with its own ports and directory,
-    so 6 of them run at a time (--jobs N changes that):
+    run-parallel.py runs them without a network, as CI does, except 00
+    and 99, which need a real download. It needs no running amuled: each
+    script gets an amuled of its own, with its own ports and directory,
+    so 6 of them run at a time (--jobs N changes that). For the scripts
+    that search or change a connection, it logs in to a fake ed2k server:
 
       $ ./run-parallel.py                     # every offline script
       $ ./run-parallel.py 37-shared-availability-parts.sh  # some only

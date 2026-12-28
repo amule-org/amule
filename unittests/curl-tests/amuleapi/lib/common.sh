@@ -56,6 +56,8 @@ _die()  { echo "FATAL: $*" >&2; exit 2; }
 _canon() { (cd "$1" 2>/dev/null && pwd -P); }
 _pass() { TEST_COUNT=$((TEST_COUNT+1)); echo "  PASS  $1"; }
 _skip() { SKIP_COUNT=$((SKIP_COUNT+1)); echo "  SKIP  $1"; }
+# A search without hits is normal on a real network. run-parallel.py's fake server always has some.
+_no_hits() { if [ -n "${SMOKE_SERVER:-}" ]; then _fail "$1"; else _skip "$1"; fi; }
 _fail() {
 	TEST_COUNT=$((TEST_COUNT+1)); FAIL_COUNT=$((FAIL_COUNT+1))
 	echo "  FAIL  $1"
