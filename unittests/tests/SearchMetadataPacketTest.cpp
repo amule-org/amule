@@ -96,8 +96,8 @@ bool Evaluate(CMemFile &packet, const MediaFile &file)
 	if (found == file.numbers.end()) {
 		return false;
 	}
-	ASSERT_EQUALS(ED2K_SEARCH_OP_GREATER_EQUAL, op);
-	return found->second >= value;
+	ASSERT_TRUE(op == ED2K_SEARCH_OP_GREATER_EQUAL || op == ED2K_SEARCH_OP_LESS_EQUAL);
+	return op == ED2K_SEARCH_OP_GREATER_EQUAL ? found->second >= value : found->second <= value;
 }
 
 bool Matches(const std::string &bytes, const MediaFile &file)
@@ -148,9 +148,9 @@ TEST(SearchMetadataPacket, LegacyPacketsKeepExactBytes)
 	params.availability = 3;
 	params.extension = "mp3";
 	const std::string filters =
-		"0301000000010100020302000000020100020303000000010100150203006d7033010004";
-	ASSERT_EQUALS(std::string("00000103006361740000030100000001010002000003020000000201000200000303000000"
-				  "010100150203006d7033010004"),
+		"0301000000030100020302000000040100020303000000030100150203006d7033010004";
+	ASSERT_EQUALS(std::string("00000103006361740000030100000003010002000003020000000401000200000303000000"
+				  "030100150203006d7033010004"),
 		Hex(Packet(params, expr)));
 	expr.Clear();
 	expr.Add(SEARCHOPTOK_OR);
@@ -158,6 +158,43 @@ TEST(SearchMetadataPacket, LegacyPacketsKeepExactBytes)
 	expr.Add("dog");
 	ASSERT_EQUALS(std::string("00000000000000000001010300636174010300646f67") + filters,
 		Hex(Packet(params, expr)));
+}
+
+TEST(SearchMetadataPacket, SizeAndSourceLimitsIncludeTheLimitItself)
+{
+	wxArrayString simple;
+	simple.Add("cat");
+	wxArrayString boolean;
+	boolean.Add(SEARCHOPTOK_OR);
+	boolean.Add("cat");
+	boolean.Add("dog");
+	for (const auto &expr : { simple, boolean }) {
+		for (const uint64 limit : { UINT64_C(1024), UINT64_C(0xFFFFFFFF), UINT64_C(1) << 32 }) {
+			CSearchList::CSearchParams params;
+			MediaFile file;
+			file.name = "cat";
+			const auto matches = [&](uint64 size) {
+				file.numbers = { { FT_FILESIZE, size }, { FT_SOURCES, 1 } };
+				return Matches(Packet(params, expr), file);
+			};
+			params.minSize = limit;
+			ASSERT_TRUE(!matches(limit - 1));
+			ASSERT_TRUE(matches(limit));
+			ASSERT_TRUE(matches(limit + 1));
+			params.maxSize = limit;
+			ASSERT_TRUE(!matches(limit - 1));
+			ASSERT_TRUE(matches(limit));
+			ASSERT_TRUE(!matches(limit + 1));
+			params.minSize = 0;
+			ASSERT_TRUE(matches(limit - 1));
+			ASSERT_TRUE(matches(limit));
+			ASSERT_TRUE(!matches(limit + 1));
+			params.availability = 1;
+			ASSERT_TRUE(matches(limit));
+			params.availability = 2;
+			ASSERT_TRUE(!matches(limit));
+		}
+	}
 }
 
 TEST(SearchMetadataPacket, MetadataUsesNumericTagsAndInclusiveMinimums)
@@ -201,9 +238,9 @@ TEST(SearchMetadataPacket, LargeSizeEncodingAndClampingRemainIntact)
 	params.minSize = UINT64_C(1) << 32;
 	wxArrayString expr;
 	bool large = false;
-	ASSERT_EQUALS(std::string("08000000000100000001010002"), Hex(Packet(params, expr, true, &large)));
+	ASSERT_EQUALS(std::string("08000000000100000003010002"), Hex(Packet(params, expr, true, &large)));
 	ASSERT_TRUE(large);
-	ASSERT_EQUALS(std::string("03ffffffff01010002"), Hex(Packet(params, expr, false, &large)));
+	ASSERT_EQUALS(std::string("03ffffffff03010002"), Hex(Packet(params, expr, false, &large)));
 	ASSERT_TRUE(!large);
 }
 

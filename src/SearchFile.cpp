@@ -72,6 +72,8 @@ CSearchFile::CSearchFile(const CMemFile &data,
 {
 	uint32 sourceCount = 0;
 	uint32 completeSourceCount = 0;
+	uint64 fileSize = 0;
+	uint64 fileSizeHigh = 0;
 	m_abyFileHash = data.ReadHash();
 	SetDownloadStatus();
 	m_clientID = data.ReadUInt32();
@@ -90,10 +92,10 @@ CSearchFile::CSearchFile(const CMemFile &data,
 			SetFileName(CPath(RepairSearchResultFilename(tag.GetStr())));
 			break;
 		case FT_FILESIZE:
-			SetFileSize(tag.GetInt());
+			fileSize = tag.GetInt();
 			break;
 		case FT_FILESIZE_HI:
-			SetFileSize((((uint64)tag.GetInt()) << 32) + GetFileSize());
+			fileSizeHigh = tag.GetInt();
 			break;
 		case FT_FILERATING:
 			if (kademlia) {
@@ -101,9 +103,9 @@ CSearchFile::CSearchFile(const CMemFile &data,
 				// server-side packing. Clamp defensively against malformed values.
 				m_iUserRating = static_cast<int8>(std::min<uint64>(tag.GetInt(), 5));
 			} else {
-				// ed2k servers relay the rating packed (low byte = rating * 51); the
-				// low nibble recovers rating * 3, hence the /3.
-				m_iUserRating = (tag.GetInt() & 0xF) / 3;
+				// ed2k servers pack the rating: the low byte is the average * 51, the high
+				// byte the share of sources that rated the file.
+				m_iUserRating = static_cast<int8>((tag.GetInt() & 0xFF) / 51);
 			}
 			break;
 		case FT_SOURCES:
@@ -124,6 +126,12 @@ CSearchFile::CSearchFile(const CMemFile &data,
 			}
 		}
 	}
+
+	// The two halves come in any order. A 64-bit FT_FILESIZE is already complete.
+	if (fileSize <= UINT32_MAX) {
+		fileSize |= fileSizeHigh << 32;
+	}
+	SetFileSize(fileSize);
 
 	if (kademlia && kadAICHResponderIP != 0) {
 		if (!kadAICHKey) {

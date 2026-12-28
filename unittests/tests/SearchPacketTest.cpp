@@ -98,8 +98,8 @@ TEST(SearchPacket, DefaultBitrateKeepsExistingPackets)
 		params.minSize = 100;
 		params.extension = "mp3";
 		const Bytes expected = type == KadSearch
-					       ? Join({ And, Number(100, 1, 0x02), Extension() })
-					       : Join({ And, query, And, Number(100, 1, 0x02), Extension() });
+					       ? Join({ And, Number(100, 3, 0x02), Extension() })
+					       : Join({ And, query, And, Number(100, 3, 0x02), Extension() });
 		ASSERT_TRUE(CSearchPacketTestFixture::Packet(params, type) == expected);
 		params.minSize = 0;
 		params.extension.Clear();
@@ -134,7 +134,7 @@ TEST(SearchPacket, SimpleQueryCountsBitrateAlongsideExistingFilters)
 	params.extension = "mp3";
 	params.minBitrateKbps = 320;
 	for (const auto type : { GlobalSearch, KadSearch }) {
-		const Bytes filters = Join({ And, Number(100, 1, 0x02), And, Extension(), Bitrate(320) });
+		const Bytes filters = Join({ And, Number(100, 3, 0x02), And, Extension(), Bitrate(320) });
 		const Bytes expected = type == KadSearch ? filters : Join({ And, Text("song"), filters });
 		ASSERT_TRUE(CSearchPacketTestFixture::Packet(params, type) == expected);
 	}
@@ -159,7 +159,7 @@ TEST(SearchPacket, BooleanQueriesKeepTheirTreeAndAndTheBitrateFilter)
 					    And,
 					    And,
 					    query,
-					    Number(100, 1, 0x02),
+					    Number(100, 3, 0x02),
 					    Extension(),
 					    Bitrate(320) }));
 			params.minBitrateKbps = 0;
@@ -244,9 +244,9 @@ TEST(SearchPacket, AllExistingFiltersKeepTheirOrderingAndComparisons)
 						And,
 						query,
 						fileType,
-						Number(100, 1, 0x02),
-						Number(1000, 2, 0x02),
-						Number(3, 1, 0x15),
+						Number(100, 3, 0x02),
+						Number(1000, 4, 0x02),
+						Number(3, 3, 0x15),
 						Extension() });
 					if (bitrate) {
 						expected = Join({ And, expected, Bitrate(bitrate) });
@@ -255,11 +255,11 @@ TEST(SearchPacket, AllExistingFiltersKeepTheirOrderingAndComparisons)
 					expected = Join({ And,
 						fileType,
 						And,
-						Number(100, 1, 0x02),
+						Number(100, 3, 0x02),
 						And,
-						Number(1000, 2, 0x02),
+						Number(1000, 4, 0x02),
 						And,
-						Number(3, 1, 0x15),
+						Number(3, 3, 0x15),
 						bitrate ? Join({ And, Extension(), Bitrate(bitrate) })
 							: Extension() });
 					if (!query.empty()) {
@@ -293,10 +293,10 @@ TEST(SearchPacket, LargeSizeStillControls64BitEncodingWhenBitrateIsPresent)
 	params.strKeyword = "song";
 	params.minSize = UINT64_C(1) << 32;
 	params.minBitrateKbps = 320;
-	const Bytes largeSize{ 8, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0x02 };
+	const Bytes largeSize{ 8, 0, 0, 0, 0, 1, 0, 0, 0, 3, 1, 0, 0x02 };
 	for (const auto type : { GlobalSearch, KadSearch }) {
 		for (const bool supports64bit : { false, true }) {
-			const Bytes size = supports64bit ? largeSize : Number(UINT32_MAX, 1, 0x02);
+			const Bytes size = supports64bit ? largeSize : Number(UINT32_MAX, 3, 0x02);
 			const Bytes filters = Join({ And, size, Bitrate(320) });
 			const Bytes expected =
 				type == KadSearch ? filters : Join({ And, Text("song"), filters });
