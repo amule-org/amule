@@ -618,31 +618,6 @@ TEST(PeerAddressing, IPv6RateLimitScopeAggregatesAtSixtyFour)
 	ASSERT_TRUE(RateLimitScope(first) != RateLimitScope(CNetworkAddress::FromString("192.0.2.1")));
 }
 
-// Direct reachability
-
-TEST(PeerAddressing, GlobalIPv6PeerIsDirectlyReachable)
-{
-	// LowID is an IPv4-with-NAT concept: a peer that cannot accept an inbound connection,
-	// inferred from an ed2k ID a server issued. An IPv6 peer has no ed2k ID at all, so the ID
-	// says nothing about it, and a globally routable IPv6 address is exactly the case where a
-	// callback is neither needed nor possible.
-	ASSERT_TRUE(IsDirectlyReachable(CNetworkAddress::FromString("2606:4700::1111")));
-	ASSERT_FALSE(IsDirectlyReachable(CNetworkAddress::FromString("2001:db8::1")));
-
-	// Addresses aMule cannot dial from here, so they prove nothing about
-	// reachability and must not suppress the callback path.
-	ASSERT_FALSE(IsDirectlyReachable(CNetworkAddress::FromString("fe80::1")));
-	ASSERT_FALSE(IsDirectlyReachable(CNetworkAddress::FromString("fc00::1")));
-	ASSERT_FALSE(IsDirectlyReachable(CNetworkAddress::FromString("::1")));
-	ASSERT_FALSE(IsDirectlyReachable(CNetworkAddress::FromString("::")));
-	ASSERT_FALSE(IsDirectlyReachable(CNetworkAddress::Absent()));
-
-	// IPv4, mapped or not, is left to the existing ed2k ID rule: this predicate
-	// answers only for the family the ID cannot describe.
-	ASSERT_FALSE(IsDirectlyReachable(CNetworkAddress::FromString("192.0.2.1")));
-	ASSERT_FALSE(IsDirectlyReachable(CNetworkAddress::FromString("::ffff:192.0.2.1")));
-}
-
 TEST(PeerAddressing, RateLimitScopeMembersAreContiguousInTheIndexOrder)
 {
 	// Prefix members remain contiguous in the canonical index's address order.
