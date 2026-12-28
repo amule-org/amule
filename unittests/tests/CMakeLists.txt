@@ -4271,6 +4271,20 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					${CMAKE_CURRENT_SOURCE_DIR}/ServerFilterReconnectIntegrationTest.py $<TARGET_FILE:amuled>
 			)
 			set_tests_properties (ServerFilterReconnectIntegrationTest PROPERTIES LABELS "integration")
+			if (ENABLE_IPV6)
+				add_test (NAME IPv6AddressChangeIntegrationTest
+					COMMAND ${own_network} ${Python3_EXECUTABLE}
+						${CMAKE_CURRENT_SOURCE_DIR}/IPv6AddressChangeIntegrationTest.py $<TARGET_FILE:amuled>
+				)
+				set_tests_properties (IPv6AddressChangeIntegrationTest PROPERTIES LABELS "integration")
+				if (ENABLE_UPNP)
+					add_test (NAME IPv6PinholeLossIntegrationTest
+						COMMAND ${own_network} ${Python3_EXECUTABLE}
+							${CMAKE_CURRENT_SOURCE_DIR}/IPv6PinholeLossIntegrationTest.py $<TARGET_FILE:amuled>
+					)
+					set_tests_properties (IPv6PinholeLossIntegrationTest PROPERTIES LABELS "integration")
+				endif ()
+			endif ()
 			foreach (case IN ITEMS early_filter login timeout)
 				add_test (NAME ServerAttemptsIntegrationTest-${case}
 					COMMAND ${own_network} ${Python3_EXECUTABLE}
@@ -5168,7 +5182,9 @@ foreach (ec_wire_test IN ITEMS
 	HashsetAnswerIntegrationTest
 	HelloAnswerIdChangeIntegrationTest
 	IntegrationFixtureUnitTest
+	IPv6AddressChangeIntegrationTest
 	IPv6AdvertisingStateIntegrationTest
+	IPv6PinholeLossIntegrationTest
 	KadBuddyLifecycleIntegrationTest
 	KadDistributionECTest
 	KadRendezvousRequesterIntegrationTest

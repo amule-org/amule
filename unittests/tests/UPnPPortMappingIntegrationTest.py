@@ -13,8 +13,10 @@ import tempfile
 import threading
 import time
 from contextlib import suppress
+from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, spawn_daemon, stop_daemon
@@ -158,6 +160,8 @@ class FakeGateway:
         self.last_pinhole_client = ''
         self.requests = []
         self.subscribed = set()
+        self.callbacks = {}
+        self.events = 0
         self.registered = threading.Event()
         self.http = ThreadingHTTPServer(('127.0.0.1', 0), self.handler())
         self.ssdp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -260,6 +264,20 @@ class FakeGateway:
             expected.add(('ipv6fw', True))
         if expected.issubset(self.subscribed):
             self.registered.set()
+
+    def event(self, service, variable, value):
+        """Tells the control point that a state variable of the service changed."""
+        url = urlsplit(self.callbacks[service])
+        body = ('<?xml version="1.0"?><e:propertyset xmlns:e="urn:schemas-upnp-org:event-1-0"><e:property>'
+                f'<{variable}>{value}</{variable}></e:property></e:propertyset>')
+        connection = HTTPConnection(url.hostname, url.port, timeout=10)
+        connection.request('NOTIFY', url.path or '/', body, {
+            'Content-Type': 'text/xml; charset="utf-8"', 'NT': 'upnp:event', 'NTS': 'upnp:propchange',
+            'SID': f'uuid:fake-{service}', 'SEQ': str(self.events)})
+        self.events += 1
+        status = connection.getresponse().status
+        connection.close()
+        assert status == 200, f'the control point answered an event with {status}'
 
     def description(self):
         prefix, url_base = '/', ''
@@ -439,6 +457,7 @@ class FakeGateway:
 
             def do_SUBSCRIBE(self):
                 service = self.path.rsplit('/', 1)[-1]
+                gateway.callbacks[service] = self.headers.get('CALLBACK', '').strip('<>')
                 gateway.on_subscribe(service, isinstance(self.server, ThreadingHTTPServer6))
                 self.send_response(200)
                 self.send_header('SID', f'uuid:fake-{service}')

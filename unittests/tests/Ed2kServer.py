@@ -33,9 +33,12 @@ OP_FOUNDSOURCES_OBFU = 0x44
 OP_LOWID_HOLEPUNCH_REQUEST = 0x60
 OP_LOWID_HOLEPUNCH_INFO = 0x61
 OP_LOWID_HOLEPUNCH_FAIL = 0x62
+OP_IPV6_UPDATE = 0x63
 OP_IPV6_CALLBACK_REQUEST = 0x64
 OP_IPV6_CALLBACK_OPTIN = 0x65
 SRV_TCPFLG_TCPOBFUSCATION = 0x400
+SRV_TCPFLG_IPV6 = 0x4000
+SRV_TCPFLG_IPV6_UPDATE = 0x8000
 SRV_TCPFLG_NAT_CALLBACK = 0x1000
 SRV_TCPFLG_LOWID_HOLEPUNCH = 0x20000
 SRV_TCPFLG_IPV6_PROBE = 0x00400000
@@ -77,9 +80,9 @@ class Session:
         self.lowid = lowid
         self.hash = body[:16]
         self.tcp_port = struct.unpack_from('<H', body, 20)[0]
-        fields = login_tags(body)
-        self.udp_port = fields.get(CT_EMULE_UDPPORTS, 0) & 0xffff
-        self.crypt = (fields[CT_SERVER_FLAGS] >> 9) & 7
+        self.tags = login_tags(body)
+        self.udp_port = self.tags.get(CT_EMULE_UDPPORTS, 0) & 0xffff
+        self.crypt = (self.tags[CT_SERVER_FLAGS] >> 9) & 7
         self.send_lock = threading.Lock()
         self.ended = False  # The daemon closed the connection.
 
