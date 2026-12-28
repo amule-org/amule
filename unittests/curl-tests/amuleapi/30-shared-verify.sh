@@ -107,7 +107,7 @@ if [ -n "$PART_HASH" ]; then
 	_assert_json_eq '.error.code' partfile_unsupported \
 		"partfile → error.code=partfile_unsupported"
 else
-	echo "    info: no shared partfile present; skipping the 409 guard check"
+	_missing "no shared partfile present; skipping the 409 guard check"
 fi
 
 # --- 6. Outcome in the amule log. --------------------------------------

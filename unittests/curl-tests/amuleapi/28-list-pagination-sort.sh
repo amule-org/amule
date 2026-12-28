@@ -227,7 +227,7 @@ if [ "$SWEEP_TOTAL" -gt 0 ]; then
 	_curl "${AUTH[@]}" "$API/shared?sort=hash&order=desc&after=x"
 	_assert_status 400 "after= with order=desc → 400"
 else
-	echo "    info: nothing shared; keyset sweep skipped"
+	_missing "nothing shared; keyset sweep skipped"
 fi
 
 # --- Numeric identity anchor. /shared above walks a string `hash`; a numeric

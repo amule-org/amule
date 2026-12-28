@@ -402,7 +402,7 @@ if [ -n "$RESULT_HASH" ]; then
 	_assert_json_eq '.progress.percent >= 0 and .progress.percent <= 100' \
 		true 'search progress.percent stays in [0, 100]'
 else
-	_no_hits "0 search results after 10 s — daemon may not be connected to ed2k/kad"
+	_missing "0 search results after 10 s — daemon may not be connected to ed2k/kad"
 	echo "    info: skipping /search/results/{hash}/download path (no hash to target)"
 fi
 
@@ -745,7 +745,7 @@ if [ -n "$CMT_HASH" ]; then
 	curl -s -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" \
 		"$API/search/$CMT_SID" > /dev/null 2>&1
 else
-	_no_hits "0 results — skipping search-comments happy path (daemon not connected)"
+	_missing "0 results — skipping search-comments happy path (daemon not connected)"
 fi
 
 # --- 11. Multi-search: concurrent searches, per-id addressing. ----
@@ -807,7 +807,7 @@ if [ -n "$SID_G" ] && [ -n "$SID_K" ] && [ "$SID_G" != "null" ] && [ "$SID_K" !=
 	if [ "$GN" -gt 0 ]; then
 		_pass "In-flight global search still harvests alongside a Kad search ($GN hits)"
 	else
-		_no_hits "global search returned 0 alongside Kad — daemon may lack ed2k hits for '$TEST_QUERY'"
+		_missing "global search returned 0 alongside Kad — daemon may lack ed2k hits for '$TEST_QUERY'"
 	fi
 
 	# --- 11.1 Two searches stay separate across the incremental union poll. ---
@@ -1309,20 +1309,25 @@ if [ -n "$PEER_ECID" ]; then
 				"first=$BROWSE_SID (state $FIRST_STATE) second=$DUP_SID"
 		fi
 
-		# Give the peer a moment to answer, then check the browse-only
-		# folder field. An unreachable/denying peer returns nothing, which
+		# Give the peer time to answer, then check the browse-only folder
+		# field. A peer that uploads answers between its data packets, which
+		# takes seconds. An unreachable/denying peer returns nothing, which
 		# is not a failure of this contract.
-		sleep 3
-		_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/search/$BROWSE_SID/results"
+		for _ in $(seq 1 20); do
+			sleep 1
+			_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/search/$BROWSE_SID/results"
+			BN=$(printf '%s' "$CURL_BODY" | jq '.results | length')
+			[ "${BN:-0}" -gt 0 ] && break
+			[ "$(printf '%s' "$CURL_BODY" | jq -r '.progress.state')" = "finished" ] && break
+		done
 		_assert_status 200 "GET /search/{browse id}/results → 200"
-		BN=$(printf '%s' "$CURL_BODY" | jq '.results | length')
 		if [ "$BN" -gt 0 ]; then
 			_assert_json_eq '[.results[] | has("directory")] | all' true \
 				'every browse result carries a directory'
 			_assert_json_eq '.results[0].directory | type' string \
 				'browse directory is a string'
 		else
-			echo "    info: peer returned no files — skipping the directory assertions"
+			_missing "peer returned no files — skipping the directory assertions"
 		fi
 		_curl -H "Authorization: Bearer $ADMIN_TOKEN" \
 			"$API/search/$BROWSE_SID/results?sort=directory"
@@ -1344,10 +1349,10 @@ if [ -n "$PEER_ECID" ]; then
 		curl -s -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" \
 			"$API/search/$BROWSE_SID" >/dev/null 2>&1
 	else
-		echo "    info: browse of peer $PEER_ECID returned $CURL_STATUS — skipping browse happy path"
+		_missing "browse of peer $PEER_ECID returned $CURL_STATUS — skipping browse happy path"
 	fi
 else
-	echo "    info: no connected peer — skipping the browse happy path"
+	_missing "no connected peer — skipping the browse happy path"
 fi
 
 # --- Browse of a peer the daemon declines to contact. --------------
@@ -1524,7 +1529,7 @@ if [ "$HAVE_SECOND_INSTANCE" -eq 1 ]; then
 				_assert_json_eq '[.results[]] | length > 0' true \
 					'late-discovery: the seeded results survive the next union polls'
 			else
-				_no_hits "late-discovery: the daemon holds no results for the late search"
+				_missing "late-discovery: the daemon holds no results for the late search"
 			fi
 			curl -s -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" \
 				"$API/search/$LATE_SID" >/dev/null 2>&1

@@ -251,7 +251,7 @@ if [ "$COUNT" -gt 0 ]; then
 		_assert_json_eq '[.clients[] | select(has("next_requested_part_index") or has("downloading_part_index"))] | length' \
 			0 "no part indices without include_parts"
 	else
-		_skip "row-shape checks: no peer is connected to the download"
+		_missing "row-shape checks: no peer is connected to the download"
 	fi
 
 	# Opt-in bitmaps are exactly total_part_count long for a row that has one.
@@ -339,7 +339,7 @@ if [ "$COUNT" -gt 0 ]; then
 		# cannot be read as having seen a live peer feeding a chunk.
 		echo "  --- non-null part indices observed: next=$(printf '%s' "$CURL_BODY" | jq '[.clients[] | select(.next_requested_part_index != null)] | length') last=$(printf '%s' "$CURL_BODY" | jq '[.clients[] | select(.downloading_part_index != null)] | length') of $DLIDXROWS row(s) ---"
 	else
-		_skip "part-index checks: no peer is connected to the download"
+		_missing "part-index checks: no peer is connected to the download"
 	fi
 
 	_curl -H "Authorization: Bearer $TOKEN" "$API/downloads/$HASH/clients?include_parts=maybe"
@@ -607,7 +607,7 @@ if [ "$SHCOUNT" -gt 0 ]; then
 		_assert_json_eq '[.clients[] | {ecid, role, a4af}] | sort | tojson' "$DL_ROWS" \
 			"both routes return the same rows for a downloading+shared hash"
 	else
-		_skip "same-rows check: no hash is both downloading and shared"
+		_missing "same-rows check: no hash is both downloading and shared"
 	fi
 
 	# The 404 pair is the only difference between the two routes: each hash
@@ -675,7 +675,7 @@ if [ "$(echo "$CURL_BODY" | jq -r '.clients | length')" != "0" ]; then
 			"/clients/{ecid}: $k is never an empty string"
 	done
 else
-	_skip "no connected peer, cannot check the client null-string contract"
+	_missing "no connected peer, cannot check the client null-string contract"
 fi
 
 # --- 9. source_origin is always a documented token, on the live clients and
@@ -688,7 +688,7 @@ for path in clients known_clients; do
 		_assert_json_eq "[.$path[].source_origin | select(. != null)] - $ORIGIN_TOKENS | length" 0 \
 			"/$path: every source_origin is a documented token"
 	else
-		_skip "/$path: no rows, cannot check the source_origin tokens"
+		_missing "/$path: no rows, cannot check the source_origin tokens"
 	fi
 done
 
@@ -722,7 +722,7 @@ if [ "$(echo "$CURL_BODY" | jq -r '.clients | length')" != "0" ]; then
 	_assert_json_eq '[.clients[] | select(.contact_route == null and .route_attempt_ended)] | length' 0 \
 		"/clients: no attempt reads as ended before the first one"
 else
-	_skip "/clients: no rows, cannot check the contact_route tokens"
+	_missing "/clients: no rows, cannot check the contact_route tokens"
 fi
 
 # --- 12. source_origins is every channel a source was seen on: the same
@@ -735,10 +735,10 @@ if [ "$(echo "$CURL_BODY" | jq -r '.clients | length')" != "0" ]; then
 		"/clients: source_origins is an array on every row"
 	_assert_json_eq "[.clients[].source_origins[]] - $ORIGIN_TOKENS | length" 0 \
 		"/clients: every source_origins entry is a documented token"
-	_assert_json_eq '[.clients[] | select(.source_origin != null and (.source_origins | length) > 0 and ((.source_origins | index(.source_origin)) == null))] | length' 0 \
+	_assert_json_eq '[.clients[] | . as $c | select($c.source_origin != null and ($c.source_origins | length) > 0 and (($c.source_origins | index($c.source_origin)) == null))] | length' 0 \
 		"/clients: source_origins contains source_origin"
 else
-	_skip "/clients: no rows, cannot check source_origins"
+	_missing "/clients: no rows, cannot check source_origins"
 fi
 
 # --- 13. next_ask_at is a unix time on an "idle" source waiting for its next
@@ -763,7 +763,7 @@ if [ "$(echo "$CURL_BODY" | jq -r '.clients | length')" != "0" ]; then
 	_assert_json_eq '[.clients[] | select((.upload_turn_failures|type) != "number" or .upload_turn_failures < 0)] | length' 0 \
 		"/clients: upload_turn_failures is a non-negative integer"
 else
-	_skip "/clients: no rows, cannot check next_ask_at"
+	_missing "/clients: no rows, cannot check next_ask_at"
 fi
 
 # --- 14. connection_route says how the current or last connection came about:
@@ -784,7 +784,7 @@ if [ "$(echo "$CURL_BODY" | jq -r '.clients | length')" != "0" ]; then
 	_assert_json_eq '[.clients[] | select((.connection_ipv6|type) != "boolean" or (.connection_proxied|type) != "boolean")] | length' 0 \
 		"/clients: the two connection flags are booleans on every row"
 else
-	_skip "/clients: no rows, cannot check connection_route"
+	_missing "/clients: no rows, cannot check connection_route"
 fi
 
 # --- Summary. -----------------------------------------------------

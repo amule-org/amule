@@ -168,7 +168,7 @@ if [ -n "$COMPLETED_HASH" ]; then
 	_assert_json_eq '.hash' "$COMPLETED_HASH" \
 		'/downloads/{completed-hash} echoes the requested hash'
 else
-	echo "    info: no completed downloads in this daemon's queue; detail-not-filtered check skipped"
+	_missing "no completed downloads in this daemon's queue; detail-not-filtered check skipped"
 fi
 
 # --- 6. ?category_index= narrows the list to one category. --------

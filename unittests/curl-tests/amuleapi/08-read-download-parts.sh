@@ -165,7 +165,7 @@ if [ "$COUNT" -gt 0 ]; then
 	_assert_json_eq '.progress.parts | type' array \
 		'/downloads/{HASH} uppercase still carries progress.parts'
 else
-	echo "    info: no active downloads; the per-part shape checks need a live download"
+	_missing "no active downloads; the per-part shape checks need a live download"
 	echo "    info: passing the auth-gate + list-shape sweep only — run again with a downloading file for full coverage"
 fi
 

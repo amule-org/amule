@@ -14,7 +14,7 @@ from DaemonConfig import daemon_env, write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
 from ECClient import C, add_link, integer, tag
 from NatTRig import number
-from SharedFiles import md4, part_met
+from SharedFiles import md4, part_met, seed_download
 from WriteBackpressureIntegrationTest import Source
 
 PARTSIZE = 9728000
@@ -34,13 +34,6 @@ def profile(directory, name, **conf):
     return root, ports
 
 
-def seed(root, content, met):
-    """A download whose .part.met carries the date of its .part, so the daemon trusts it."""
-    part = root / 'Temp/001.part'
-    part.write_bytes(content)
-    part.with_suffix('.part.met').write_bytes(met[:1] + struct.pack('<I', int(part.stat().st_mtime)) + met[5:])
-
-
 def quit_with_unwritten_data(binary, shim, directory, full_disk):
     """The daemon receives data and cannot write it, until it quits."""
     answer = threading.Event()
@@ -48,8 +41,8 @@ def quit_with_unwritten_data(binary, shim, directory, full_disk):
     root, ports = profile(directory, 'full' if full_disk else 'error', Address=source.address)
     # An empty download whose .part has its full size: what lies past its end is always a gap.
     hashes = [source.hashes[i:i + 16] for i in range(0, len(source.hashes), 16)]
-    seed(root, bytes(SIZE), part_met(source.file_hash, source.name.decode(), SIZE, gaps=[(0, SIZE)],
-                                     part_hashes=hashes))
+    seed_download(root, bytes(SIZE), part_met(source.file_hash, source.name.decode(), SIZE, gaps=[(0, SIZE)],
+                                              part_hashes=hashes))
     env = {}
     if not full_disk:
         failure = root / 'fail-writes'
@@ -84,7 +77,7 @@ def cut_part_met(binary, directory):
     size = 2 * PARTSIZE + 1000
     met = part_met(md4(b''.join(hashes)), 'cut.bin', size,
                    gaps=[(2 * PARTSIZE, size), (PARTSIZE, 2 * PARTSIZE)], part_hashes=hashes)
-    seed(root, good + bytes(size - PARTSIZE), met[:-3])
+    seed_download(root, good + bytes(size - PARTSIZE), met[:-3])
     with running_daemon(binary, root, ports) as (proc, ec):
         wait_for(proc, 'the check of the parts', lambda: done(ec) == PARTSIZE, 30)
     print('PASS: a cut .part.met: only the part that is on the disk counts')

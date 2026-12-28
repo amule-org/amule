@@ -117,7 +117,7 @@ if [ "$(_status)" = "202" ]; then
 	_expect "$(_hdr Location)" "$BASE/api/v1/search/$SID" "POST /search Location has the prefix"
 	_curl -b "$JAR" -X DELETE "$API/search/$SID"
 else
-	_skip "POST /search Location (search not accepted: $(_status))"
+	_missing "POST /search Location (search not accepted: $(_status))"
 fi
 
 # --- Logout clears the cookie on the same path. ---------------------

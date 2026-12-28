@@ -60,6 +60,34 @@ _curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" \
 	"$API/downloads/baadbaadbaadbaadbaadbaadbaadbaad"
 _assert_status 404 "DELETE /downloads/{nonexistent} → 404"
 
+# --- 2b. Clear an existing completed entry without deleting its file.
+# Before 3, which clears every completed entry.
+_curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+	"$API/downloads?status=all"
+COMPLETED_HASH=$(printf '%s' "$CURL_BODY" \
+	| jq -r '[.downloads[] | select(.status == "completed") | .hash][0] // empty')
+if [ -n "$COMPLETED_HASH" ]; then
+	# clear_completed {hash:completed} → 200, exactly 1 cleared.
+	_curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" \
+		-H "Content-Type: application/json" \
+		-d "{\"hash\":\"$COMPLETED_HASH\"}" \
+		"$API/downloads_clear_completed"
+	_assert_status 200 "POST clear_completed {hash:completed} → 200"
+	_assert_json_eq '.results | length' 1 'per-hash clear_completed cleared exactly 1'
+	_assert_json_eq '.results[0].id' "$COMPLETED_HASH" \
+		'results[0].id echoes the input hash'
+	_assert_json_eq '.results[0].ok' true 'results[0] reports success'
+
+	# Second call → 404 (entry is gone).
+	_curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" \
+		-H "Content-Type: application/json" \
+		-d "{\"hash\":\"$COMPLETED_HASH\"}" \
+		"$API/downloads_clear_completed"
+	_assert_status 404 "POST clear_completed {hash:already-cleared} → 404"
+else
+	_missing "POST clear_completed {hash:completed} → 200 (no completed entry)"
+fi
+
 # --- 3. Bulk clear_completed on a clean queue (no completed). ------
 #
 # Pre-seed: clear anything that's already completed so we measure
@@ -193,33 +221,6 @@ _assert_json_eq '.error.code' not_completed \
 _curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" \
 	"$API/downloads/$TEST_HASH"
 _assert_status 204 "Cleanup: DELETE /downloads/{Ubuntu ISO hash} (2nd) → 204"
-
-# --- 9. Clear an existing completed entry without deleting its file.
-_curl -H "Authorization: Bearer $ADMIN_TOKEN" \
-	"$API/downloads?status=all"
-COMPLETED_HASH=$(printf '%s' "$CURL_BODY" \
-	| jq -r '[.downloads[] | select(.status == "completed") | .hash][0] // empty')
-if [ -n "$COMPLETED_HASH" ]; then
-	# clear_completed {hash:completed} → 200, exactly 1 cleared.
-	_curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" \
-		-H "Content-Type: application/json" \
-		-d "{\"hash\":\"$COMPLETED_HASH\"}" \
-		"$API/downloads_clear_completed"
-	_assert_status 200 "POST clear_completed {hash:completed} → 200"
-	_assert_json_eq '.results | length' 1 'per-hash clear_completed cleared exactly 1'
-	_assert_json_eq '.results[0].id' "$COMPLETED_HASH" \
-		'results[0].id echoes the input hash'
-	_assert_json_eq '.results[0].ok' true 'results[0] reports success'
-
-	# Second call → 404 (entry is gone).
-	_curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" \
-		-H "Content-Type: application/json" \
-		-d "{\"hash\":\"$COMPLETED_HASH\"}" \
-		"$API/downloads_clear_completed"
-	_assert_status 404 "POST clear_completed {hash:already-cleared} → 404"
-else
-	_skip "POST clear_completed {hash:completed} → 200 (no completed entry)"
-fi
 
 # --- Summary. -----------------------------------------------------
 _summary

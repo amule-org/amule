@@ -162,7 +162,9 @@ How to use:
     and 99, which need a real download. It needs no running amuled: each
     script gets an amuled of its own, with its own ports and directory,
     so 6 of them run at a time (--jobs N changes that). For the scripts
-    that search or change a connection, it logs in to a fake ed2k server:
+    that search or change a connection, it logs in to a fake ed2k server.
+    For those that look at a client, a second amuled exchanges files with
+    it (second_amule.py):
 
       $ ./run-parallel.py                     # every offline script
       $ ./run-parallel.py 37-shared-availability-parts.sh  # some only

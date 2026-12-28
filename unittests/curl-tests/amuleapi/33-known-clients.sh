@@ -101,7 +101,7 @@ if [ "$(_jq '.known_clients | length')" -gt 0 ]; then
 			"a record reports a modifier the core could not have produced"
 	fi
 else
-	_skip "credit_ratio shape check (credit store is empty)"
+	_missing "credit_ratio shape check (credit store is empty)"
 fi
 
 # --- 2. Pagination, through the shared helpers. -------------------
@@ -192,7 +192,7 @@ if [ "${TOTAL:-0}" -gt 0 ]; then
 		_fail "metadata pairing" "$MISMATCH record(s) have one without the other"
 	fi
 else
-	_skip "record-shape assertions (the store is empty)"
+	_missing "record-shape assertions (the store is empty)"
 fi
 
 # --- 4b. The store is maintained, not re-read. ---------------------
@@ -223,7 +223,7 @@ if [ -n "$ACTIVE_HASH" ] && [ "$ACTIVE_HASH" != "null" ]; then
 		_skip "live-total check (the online peer is not transferring)"
 	fi
 else
-	_skip "live-total check (no peer is connected)"
+	_missing "live-total check (no peer is connected)"
 fi
 
 # --- 4c. Every connected peer has a row. ---------------------------
@@ -279,15 +279,16 @@ elif [ "${LIVE_TOTAL:-0}" -gt 0 ]; then
 	# this is exactly the population the filter exists for.
 	_skip "per-peer row check ($LIVE_TOTAL peer(s) connected, none identified yet)"
 else
-	_skip "per-peer row check (no peer is connected)"
+	_missing "per-peer row check (no peer is connected)"
 fi
 
 # --- 5. Caching. ---------------------------------------------------
-_curl "$API/known_clients?limit=1"
+# A page past the end: the row of a connected client changes every second.
+_curl "$API/known_clients?offset=99999999"
 ETAG=$(_header etag)
 if [ -n "$ETAG" ]; then
 	_pass "response carries an ETag"
-	_curl -H "If-None-Match: $ETAG" "$API/known_clients?limit=1"
+	_curl -H "If-None-Match: $ETAG" "$API/known_clients?offset=99999999"
 	_assert_status 304 "If-None-Match on the same ETag is a 304"
 else
 	_fail "caching" "no ETag on /known_clients"
