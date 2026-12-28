@@ -41,7 +41,7 @@
 #include "Server.h"          // Needed for CServer
 #include "amule.h"           // Needed for theApp
 #include "ServerList.h"      // Needed for CServerList
-#include "ServerEndpoint.h"  // Needed for ServerEndpoint::Matches
+#include "ServerEndpoint.h"  // Needed for ServerEndpoint::Matches and IsLoginAttemptTo
 #include "Preferences.h"     // Needed for CPreferences
 #include "Statistics.h"      // Needed for theStats
 #include "Logger.h"
@@ -221,7 +221,7 @@ void CServerConnect::ConnectToServer(CServer *server, bool multiconnect, bool bN
 	CServerSocket *newsocket = new CServerSocket(this, thePrefs::GetProxyData());
 	m_lstOpenSockets.push_back(newsocket);
 	// Before the call: it ends the attempt itself when the server is refused.
-	connectionattemps[GetTickCount64()] = newsocket;
+	connectionattemps.emplace(GetTickCount64(), newsocket);
 	newsocket->ConnectToServer(server, bNoCrypt);
 }
 
@@ -777,10 +777,10 @@ void CServerConnect::CheckForTimeout()
 			return;
 		}
 
-		if (dwCurTick - it->first > CONSERVTIMEOUT) {
-			uint64 key = it->first;
-			CServerSocket *value = it->second;
-			++it;
+		// Not the difference: an attempt that this sweep has started is newer than dwCurTick.
+		if (dwCurTick > it->first + CONSERVTIMEOUT) {
+			const ServerSocketMap::iterator attempt = it++;
+			CServerSocket *value = attempt->second;
 			if (!value->IsSolving()) {
 				// Retry with the server-list entry, not the socket-owned copy
 				// which DestroySocket() deletes.
@@ -804,7 +804,7 @@ void CServerConnect::CheckForTimeout()
 						value->cur_server->GetPort());
 				}
 
-				connectionattemps.erase(key);
+				connectionattemps.erase(attempt);
 				if (retryServer) {
 					DestroySocket(value);
 					ConnectToServer(retryServer, false, true);
@@ -1091,6 +1091,15 @@ bool CServerConnect::IsConnectedObfuscated() const
 	return connectedsocket != NULL && connectedsocket->IsObfusicating();
 }
 
+bool CServerConnect::IsLoggingInTo(uint32 dwIP, uint16 nPort) const
+{
+	return ServerEndpoint::IsLoginAttemptTo(
+		connectionattemps,
+		[](const CServerSocket &socket) { return socket.cur_server; },
+		dwIP,
+		nPort);
+}
+
 #ifdef ENABLE_NAT_TRAVERSAL
 void CServerConnect::ResetLowIdHolePunchState()
 {
@@ -1113,15 +1122,6 @@ void CServerConnect::ResetLowIdHolePunchState()
 	m_natCallbackRequestPacer = NatCallback::MakeNatCallbackRequestPacer();
 	m_holePunchKeepaliveAwaitsServerKey = false;
 	m_nextAwaitedServerKeyCheck = 0;
-}
-
-bool CServerConnect::IsLoggingInTo(uint32 dwIP, uint16 nPort) const
-{
-	return NatCallback::IsLoginAttemptTo(
-		connectionattemps,
-		[](const CServerSocket &socket) { return socket.cur_server; },
-		dwIP,
-		nPort);
 }
 
 CServer *CServerConnect::ForeignCallbackServer(uint32 serverIp, uint16 serverPort, bool *awaitsKey)

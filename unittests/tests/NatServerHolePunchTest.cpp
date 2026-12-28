@@ -26,6 +26,7 @@
 #include "NatCallback.h"
 #include "NatPunchIPv6.h"
 #include "NatServerHolePunch.h"
+#include "ServerEndpoint.h"
 #include "UploadCallbackPolicy.h" // Needed for kUploadCallbackForeignTargetShare
 
 #include <algorithm>
@@ -748,17 +749,17 @@ TEST(NatServerHolePunch, AServerWeAreLoggingInToIsNotAskedAcrossServers)
 	FakeServerSocket unresolved{ nullptr };
 	std::map<std::uint64_t, FakeServerSocket *> attempts;
 	const auto serverOf = [](const FakeServerSocket &socket) { return socket.cur_server; };
-	ASSERT_FALSE(NatCallback::IsLoginAttemptTo(attempts, serverOf, target.ip, target.port));
+	ASSERT_FALSE(ServerEndpoint::IsLoginAttemptTo(attempts, serverOf, target.ip, target.port));
 
 	attempts[1] = &toOther;
 	attempts[2] = &unresolved;
 	attempts[3] = nullptr;
-	ASSERT_FALSE(NatCallback::IsLoginAttemptTo(attempts, serverOf, target.ip, target.port));
+	ASSERT_FALSE(ServerEndpoint::IsLoginAttemptTo(attempts, serverOf, target.ip, target.port));
 	// The same address on another port is another server.
-	ASSERT_FALSE(NatCallback::IsLoginAttemptTo(attempts, serverOf, other.ip, 4242));
+	ASSERT_FALSE(ServerEndpoint::IsLoginAttemptTo(attempts, serverOf, other.ip, 4242));
 
 	attempts[4] = &toTarget;
-	ASSERT_TRUE(NatCallback::IsLoginAttemptTo(attempts, serverOf, target.ip, target.port));
+	ASSERT_TRUE(ServerEndpoint::IsLoginAttemptTo(attempts, serverOf, target.ip, target.port));
 }
 
 TEST(NatServerHolePunch, AServerTakesCrossServerRequestsOnlyWithItsFlagAndAKey)

@@ -1175,12 +1175,14 @@ void CServerSocket::ConnectToServer(CServer *server, bool bNoCrypt)
 		if (dns->Create() == wxTHREAD_NO_ERROR) {
 			if (dns->Run() != wxTHREAD_NO_ERROR) {
 				dns->Delete();
+				m_IsSolving = false; // or the attempt never times out
 				AddLogLineN(
 					CFormat(_("Cannot create DNS solving thread for connecting to %s")) %
 					cur_server->GetAddress());
 			}
 		} else {
 			dns->Delete();
+			m_IsSolving = false;
 			AddLogLineN(CFormat(_("Cannot create DNS solving thread for connecting to %s")) %
 				    cur_server->GetAddress());
 		}

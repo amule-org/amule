@@ -68,7 +68,7 @@ struct SServerIPv6UpdateDecision;
 #define CS_WAITFORLOGIN 3
 #define CS_RETRYCONNECTTIME 30 // seconds
 
-typedef std::map<uint64, CServerSocket *> ServerSocketMap;
+typedef std::multimap<uint64, CServerSocket *> ServerSocketMap; // two can start in one tick
 
 class CServerConnect
 {
@@ -125,6 +125,8 @@ public:
 
 	bool AwaitingTestFromIP(uint32 ip);
 	bool IsConnectedObfuscated() const;
+	//! A login to this server is under way.
+	bool IsLoggingInTo(uint32 dwIP, uint16 nPort) const;
 
 #ifdef ENABLE_NAT_TRAVERSAL
 	//! Sends OP_NATT_KEEPALIVE from the client UDP socket when connected to a server that
@@ -159,8 +161,6 @@ public:
 	//! Clears the pending requests, expected endpoints and waiting dial backs: called on a new
 	//! login, since a previous connection's target IDs mean nothing on a different server.
 	void ResetLowIdHolePunchState();
-	//! A login to this server is under way.
-	bool IsLoggingInTo(uint32 dwIP, uint16 nPort) const;
 	//! The listed server at that TCP address, when it is not ours, nor one we are logging in to, and
 	//! takes a cross-server NAT callback request from us
 	//! (NatCallback::ServerTakesForeignCallback()). A server that

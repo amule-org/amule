@@ -4266,6 +4266,13 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					${CMAKE_CURRENT_SOURCE_DIR}/ServerFilterReconnectIntegrationTest.py $<TARGET_FILE:amuled>
 			)
 			set_tests_properties (ServerFilterReconnectIntegrationTest PROPERTIES LABELS "integration")
+			foreach (case IN ITEMS early_filter login timeout)
+				add_test (NAME ServerAttemptsIntegrationTest-${case}
+					COMMAND ${own_network} ${Python3_EXECUTABLE}
+						${CMAKE_CURRENT_SOURCE_DIR}/ServerAttemptsIntegrationTest.py $<TARGET_FILE:amuled> ${case}
+				)
+				set_tests_properties (ServerAttemptsIntegrationTest-${case} PROPERTIES LABELS "integration")
+			endforeach ()
 			foreach (kad_check open bootstrap firewalled outside_port)
 				add_test (NAME KadFirewallCheckIntegrationTest-${kad_check}
 					COMMAND ${own_network} ${Python3_EXECUTABLE}
@@ -5193,6 +5200,9 @@ foreach (ec_wire_test IN ITEMS
 	SearchResultDownloadIntegrationTest
 	SearchResultTagsIntegrationTest
 	ServerCallbackFailIntegrationTest
+	ServerAttemptsIntegrationTest-early_filter
+	ServerAttemptsIntegrationTest-login
+	ServerAttemptsIntegrationTest-timeout
 	ServerFilterReconnectIntegrationTest
 	ServerIPv6CallbackIntegrationTest
 	ServerKeepaliveIntegrationTest
@@ -5270,6 +5280,7 @@ foreach (long_test IN ITEMS
 	PacketRobustnessIntegrationTest-client:47
 	ServerListFallbackIntegrationTest:45
 	ServerFilterReconnectIntegrationTest:32
+	ServerAttemptsIntegrationTest-timeout:30
 	ServerLoginRejectedIntegrationTest:29
 	PacketRobustnessIntegrationTest-browse:37
 	ShareExclusionLifecycleIntegrationTest:39
