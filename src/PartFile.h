@@ -161,6 +161,7 @@ public:
 	// partfile on every served chunk. See m_statsGen.
 	void MarkStatsDirty() { ++m_statsGen; }
 	void ClearStatsDirty() { m_statsSavedGen = m_statsGen.load(); }
+	//! result is NULL if the file could not be read.
 	void PartFileHashFinished(CKnownFile *result);
 	bool HashSinglePart(uint16 partnumber); // true = ok , false = corrupted
 
@@ -577,6 +578,7 @@ private:
 	// The downloaded data failed the whole-file hash and there was no part hashset to tell
 	// which part is bad, so completion waits for one.
 	bool m_completionAwaitsHashset = false;
+	bool m_hashFailed = false; //!< The file could not be read, so it is not checked yet.
 	// Corrupt parts whose AICH sources may not be asked yet, retried at m_aichRetryAt.
 	std::set<uint16> m_aichWaitingParts;
 	uint64 m_aichRetryAt = 0;

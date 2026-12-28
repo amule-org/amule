@@ -3109,10 +3109,9 @@ void CamuleApp::FinishStartupHashing()
 
 void CamuleApp::OnFinishedHashing(CHashingEvent &evt)
 {
-	wxCHECK_RET(evt.GetResult(), "No result of hashing");
-
 	CKnownFile *owner = const_cast<CKnownFile *>(evt.GetOwner());
 	CKnownFile *result = evt.GetResult();
+	wxCHECK_RET(result || owner, "No result of hashing");
 
 	if (owner) {
 		// Check if the partfile still exists, as it might have

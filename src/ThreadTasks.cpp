@@ -81,13 +81,21 @@ CHashingTask::CHashingTask(const CKnownFile *toAICHHash)
 
 void CHashingTask::Entry()
 {
+	if (!HashFile() && m_owner && (m_toHash & EH_MD4) && !TestDestroy()) {
+		// Without an answer the part file would stay in "Hashing" or "Completing".
+		wxQueueEvent(wxTheApp, new CHashingEvent(MULE_EVT_HASHING, nullptr, m_owner));
+	}
+}
+
+bool CHashingTask::HashFile()
+{
 	CFileAutoClose file;
 
 	CPath fullPath = m_path.JoinPaths(m_filename);
 	if (!file.Open(fullPath, CFile::read)) {
 		AddDebugLogWarningC(
 			logHasher, CFormat("Warning, failed to open file, skipping: %s") % fullPath);
-		return;
+		return false;
 	}
 
 	uint64 fileLength = 0;
@@ -96,13 +104,13 @@ void CHashingTask::Entry()
 	} catch (const CIOFailureException &) {
 		AddDebugLogWarningC(logHasher,
 			CFormat("Warning, failed to retrieve file-length, skipping: %s") % fullPath);
-		return;
+		return false;
 	}
 
 	if (fileLength > MAX_FILE_SIZE) {
 		AddDebugLogWarningC(logHasher,
 			CFormat("Warning, file is larger than supported size, skipping: %s") % fullPath);
-		return;
+		return false;
 	} else if (fileLength == 0) {
 		if (m_owner) {
 			// It makes no sense to try to hash empty partfiles ...
@@ -113,7 +121,7 @@ void CHashingTask::Entry()
 				logHasher, CFormat("Warning, 0-size file, skipping: %s") % fullPath);
 		}
 
-		return;
+		return false;
 	}
 
 	// For thread-safety, results are passed via a temporary file object.
@@ -162,8 +170,9 @@ void CHashingTask::Entry()
 		AddDebugLogLineN(
 			logHasher, CFormat("Starting to create AICH hash for file: %s") % m_filename);
 	} else {
-		wxCHECK_RET(
-			0, (CFormat("No hashes requested for file, skipping: %s") % m_filename).GetString());
+		wxCHECK_MSG(0,
+			false,
+			(CFormat("No hashes requested for file, skipping: %s") % m_filename).GetString());
 	}
 
 	try {
@@ -174,13 +183,13 @@ void CHashingTask::Entry()
 					CFormat("Error while hashing file, skipping: %s") % m_filename);
 
 				SetHashingProgress(0);
-				return;
+				return false;
 			}
 		}
 	} catch (const CSafeIOException &e) {
 		AddDebugLogErrorC(logHasher, "IO exception while hashing file: " + e.what());
 		SetHashingProgress(0);
-		return;
+		return false;
 	}
 	SetHashingProgress(0);
 
@@ -225,6 +234,7 @@ void CHashingTask::Entry()
 
 		wxQueueEvent(wxTheApp, (evt).Clone());
 	}
+	return true;
 }
 
 void CHashingTask::SetHashingProgress(uint16 part)
