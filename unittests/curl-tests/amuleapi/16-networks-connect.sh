@@ -64,12 +64,31 @@ if [ "$HAVE_GUEST" = "1" ]; then
 	_assert_status 403 "POST /networks/disconnect (guest) → 403"
 fi
 
+# _wait_ed2k STATE: the daemon did what it accepted. Only with the fake server of run-parallel.py: a
+# real one may refuse us, or take long.
+_wait_ed2k() {
+	[ -n "${SMOKE_SERVER:-}" ] || return 0
+	local state
+	for _ in $(seq 1 40); do
+		_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/status"
+		state=$(printf '%s' "$CURL_BODY" | jq -r '.ed2k.state')
+		[ "$state" = "$1" ] && break
+		sleep 0.5
+	done
+	if [ "$state" = "$1" ]; then
+		_pass "and the ed2k state becomes $1"
+	else
+		_fail "ed2k state after the request" "expected $1, got $state"
+	fi
+}
+
 # --- 2. networks/disconnect → 202 + message. -----------------------
 _curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" \
 	"$API/networks/disconnect"
 _assert_status 202 "POST /networks/disconnect → 202"
 _assert_json_eq '.message | type' string 'disconnect response carries .message'
 _assert_json_eq '. | has("ok")' false 'disconnect response has no constant ok field'
+_wait_ed2k disconnected
 
 # --- 3. networks/connect → 202 + message. --------------------------
 _curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" \
@@ -77,6 +96,7 @@ _curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" \
 _assert_status 202 "POST /networks/connect → 202"
 _assert_json_eq '. | has("ok")' false 'connect response has no constant ok field'
 _assert_json_eq '.message | type' string 'connect response carries .message'
+_wait_ed2k connected
 
 # --- 4. networks/{disconnect,connect} (Kad-only via selector). ----
 # Kad connect/disconnect go through /networks/{connect,disconnect} with
@@ -96,11 +116,20 @@ _assert_status 202 "POST /networks/connect {network:kad} → 202"
 _assert_no_body_or_message 'networks/connect(kad)'
 
 # ed2k-only selector should also round-trip via the network field.
+if [ -n "${SMOKE_SERVER:-}" ]; then
+	_curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" \
+		-H "Content-Type: application/json" \
+		-d '{"network":"ed2k"}' \
+		"$API/networks/disconnect"
+	_assert_status 202 "POST /networks/disconnect {network:ed2k} → 202"
+	_wait_ed2k disconnected
+fi
 _curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" \
 	-H "Content-Type: application/json" \
 	-d '{"network":"ed2k"}' \
 	"$API/networks/connect"
 _assert_status 202 "POST /networks/connect {network:ed2k} → 202"
+_wait_ed2k connected
 
 # Bogus selector → 400 on both directions.
 _curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" \

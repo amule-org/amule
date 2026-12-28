@@ -31,7 +31,7 @@ from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
 from ECClient import C, add_link, exact, integer, string, tag as ec_tag
 from Ed2kServer import (OP_SEARCHREQUEST, OP_SEARCHRESULT, OP_SERVERLIST, OP_SERVERMESSAGE,
-                        ST_SERVERNAME, FakeServer, string_tag)
+                        OP_SERVERSTATUS, ST_SERVERNAME, FakeServer, string_tag)
 from Ed2kWire import OP_ACCEPTUPLOADREQ, OP_HELLOANSWER, OP_SETREQFILEID, OP_STARTUPLOADREQ, hello
 from KadDaemon import UDP_KEY_SECRET, kad_id, running_kad_daemon, verify_key
 from KadWire import (KADEMLIA2_BOOTSTRAP_REQ, KADEMLIA2_BOOTSTRAP_RES, KADEMLIA2_HELLO_REQ, KADEMLIA2_HELLO_RES,
@@ -61,7 +61,7 @@ OP_NATT_SOURCE_ECHO = 0xAB
 KADEMLIA2_HELLO_RES_ACK, KADEMLIA_SEARCH_RES, KADEMLIA_SEARCH_NOTES_RES = 0x22, 0x38, 0x3A
 KADEMLIA_SEARCH_NOTES_REQ, KADEMLIA_PUBLISH_RES = 0x32, 0x48
 # A server's.
-OP_REJECT, OP_SERVERSTATUS = 0x05, 0x34
+OP_REJECT = 0x05
 OP_GLOBSERVSTATREQ, OP_GLOBSERVSTATRES, OP_GLOBSEARCHRES = 0x96, 0x97, 0x99
 OP_SERVER_DESC_REQ, OP_SERVER_DESC_RES = 0xA2, 0xA3
 OP_GLOBSEARCHREQS = (0x90, 0x92, 0x98)

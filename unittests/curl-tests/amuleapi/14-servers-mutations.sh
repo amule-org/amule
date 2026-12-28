@@ -30,7 +30,7 @@ set -o pipefail
 # Test server (host:port). The operator's daemon has a few dozen
 # servers configured; the smoke adds a name we can target by string
 # search and cleans it up at the end.
-TEST_ADDRESS="185.65.45.144:4232"
+TEST_ADDRESS="${SMOKE_SERVER:-185.65.45.144:4232}"
 TEST_NAME="14-servers-mutations-smoke-tag"
 
 _preflight

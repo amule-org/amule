@@ -13,9 +13,12 @@ and AMULED_BIN name the binaries; the default is the newest build tree, as for r
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import hashlib
+import itertools
 import os
 from pathlib import Path
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -27,17 +30,23 @@ sys.path.insert(0, str(HERE.parents[1] / 'tests'))
 
 from DaemonConfig import EC_PASSWORD, write_amule_conf  # noqa: E402
 from DaemonRunner import spawn_daemon, stop_daemon, wait_daemon_started  # noqa: E402
+from Ed2kServer import (OP_SEARCHREQUEST, OP_SEARCHRESULT, OP_SERVERSTATUS, FakeServer,  # noqa: E402
+                        packet)
+from HostAddresses import private_address  # noqa: E402
+from StoredSearch import search_record  # noqa: E402
 
 # Phases an offline amuled cannot serve. A phase that is not here runs, so a new one needs no
 # entry; if it needs the network it fails, and gets a line here with the reason.
 #
-# 07, 10, 19, 20, 22 and 28 need a real ed2k search to come back with hits; 14 and 16 need a
-# live ed2k or Kad connection; 24 needs enough event churn to be handed a cursor, which a
-# daemon with no peers never produces, so it sees resync(gap) where it asserts resync(idle).
 # 00 and 99 bracket the full suite with a peer fixture built from a real search hit.
-# 26 and 45 bring an offline fixture, so channel filtering and type=all stay covered.
 NEEDS_NETWORK = (
     '00-peer-fixture.sh',
+    '99-peer-fixture-teardown.sh',
+)
+
+# Phases that search, or change a connection: their amuled logs in to a fake ed2k server, and runs a
+# Kad without contacts.
+NEEDS_SERVER = (
     '07-read-stats-and-search-results.sh',
     '10-refresher-lazy-ondemand.sh',
     '14-servers-mutations.sh',
@@ -47,8 +56,10 @@ NEEDS_NETWORK = (
     '22-sse-diff-emission.sh',
     '24-sse-resync.sh',
     '28-list-pagination-sort.sh',
-    '99-peer-fixture-teardown.sh',
 )
+
+# 24 waits for amuleapi to notice that a subscriber is gone, which it does when a write fails.
+NEEDS_EVENTS = ('24-sse-resync.sh',)
 
 # amule.conf keys a phase needs on top of DaemonConfig.OFFLINE, which has every startup download
 # off. POST /version/check answers 409 while the update check is off.
@@ -57,12 +68,15 @@ AMULE_CONF = {'01-version-and-errors.sh': {'NewVersionCheck': 1}}
 # Started first, longest first, so that no long phase runs alone at the end. Only the total time
 # depends on this list.
 LONGEST = (
+    '19-search.sh',
     '52-category-folder-shares.sh',
+    '24-sse-resync.sh',
     '21-sse-heartbeat.sh',
     '40-http-conformance.sh',
     '26-rfc-followup-endpoints.sh',
     '45-all-search.sh',
     '46-sse-session-end.sh',
+    '22-sse-diff-emission.sh',
     '23-sse-replay.sh',
 )
 
@@ -98,6 +112,27 @@ def phase_ports():
     raise RuntimeError('no free ports between 14000 and 20000')
 
 
+def search(session, body):
+    """Finds a few files, one of them under two names. 19 has a keyword that must find none."""
+    records = []
+    if b'nosuchkeyword' not in body:
+        for name, content in (('smoke one.iso', b'1'), ('smoke two.avi', b'2'), ('smoke 2.avi', b'2'),
+                              ('smoke three.mp3', b'3')):
+            records.append(hashlib.md5(content).digest() + search_record(name)[16:])
+    session.send(OP_SEARCHRESULT, struct.pack('<I', len(records)) + b''.join(records))
+
+
+def report_users(server):
+    """The user count of the server changes every second, so amuleapi always has an event to send."""
+    try:
+        server.wait_login(60)
+        for users in itertools.count(1):
+            server.send(packet(OP_SERVERSTATUS, struct.pack('<II', users, 1000)))
+            time.sleep(1)
+    except (AttributeError, OSError):
+        pass  # The phase is over, or amuled never logged in.
+
+
 def run_phase(phase, amuled, amuleapi):
     """Run one phase; returns (passed, seconds, output)."""
     start = time.monotonic()
@@ -110,18 +145,41 @@ def run_phase(phase, amuled, amuleapi):
         (core / 'Temp').mkdir()
         (core / 'allowed-remote-dirs.dat').write_text(f'/tmp\n{tempfile.gettempdir()}\n')
         ec_port, http_port, peer_port, udp_port = phase_ports()
+        conf = dict(UDPEnable=0, Autoconnect=0, **AMULE_CONF.get(phase, {}))
+        servers, sections = [], {}
+        if phase in NEEDS_SERVER:
+            # amuled connects to the first. 14 adds the second to the list, and connects to it.
+            # Not on loopback, which amuled refuses for a server.
+            address = private_address()
+            if address is None:
+                return False, 0, f'{phase}: this host has no private IPv4 for the fake server'
+            servers = [FakeServer(address, handlers={OP_SEARCHREQUEST: search}) for _ in range(2)]
+            (core / 'staticservers.dat').write_text(f'{address}:{servers[0].port},0,smoke fixture\n')
+            (core / 'nodes.dat').write_bytes(struct.pack('<III', 0, 1, 0))
+            for name in ('one', 'two', 'three'):  # for 28, which walks the shared files page by page
+                (incoming / f'shared {name}.bin').write_bytes(name.encode() * 100)
+            if phase in NEEDS_EVENTS:
+                threading.Thread(target=report_users, args=servers[:1], daemon=True).start()
+            conf.update(UDPEnable=1, Autoconnect=1, ConnectToED2K=1, ConnectToKad=1, FilterLanIPs=0)
+            # Or amuled tries servers with an obfuscation port first, and these have none.
+            sections = {'Obfuscation': {'IsClientCryptLayerSupported': 0}}
         write_amule_conf(core, ec_port, Address=None, Port=peer_port, UDPPort=udp_port,
-                         UDPEnable=0, Autoconnect=0, **AMULE_CONF.get(phase, {}))
+                         sections=sections, **conf)
         output = root / 'output'
         daemon = spawn_daemon(amuled, core)
         error = None
         try:
             wait_daemon_started(daemon, ec_port, core, peer_port)
+            if servers and not servers[0].wait_login(30):
+                raise RuntimeError('amuled did not log in to the fake server')
             with output.open('w') as log:
                 env = dict(os.environ, AMULEAPI_BIN=str(amuleapi), AMULED_BIN=str(amuled),
                            EC_HOST='127.0.0.1', EC_PORT=str(ec_port), EC_PASSWORD=EC_PASSWORD,
                            HTTP_PORT=str(http_port), SMOKE_DIR=str(root),
-                           AMULE_SHARED_DIR=str(incoming), AMULEAPI_SMOKE_OFFLINE='1')
+                           AMULE_SHARED_DIR=str(incoming), AMULE_CONFIG_DIR=str(core),
+                           AMULEAPI_SMOKE_OFFLINE='1')
+                if servers:
+                    env['SMOKE_SERVER'] = f'{address}:{servers[1].port}'
                 run_all = subprocess.Popen([str(HERE / 'run-all.sh'), phase], env=env, stdout=log,
                                            stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
                 try:
@@ -142,6 +200,8 @@ def run_phase(phase, amuled, amuleapi):
                 stop_daemon(daemon, timeout=30, check=error is None)
             except AssertionError as exception:
                 error = str(exception)
+            for server in servers:
+                server.close()
         text = output.read_text(errors='replace') if output.exists() else ''
         if error is not None:
             for path in (root / 'amuleapi.log', core / 'console.log', core / 'logfile'):
@@ -167,7 +227,7 @@ def main():
 
     on_disk = sorted(path.name for path in HERE.glob('[0-9]*.sh'))
     # A stale name here would quietly shrink what runs.
-    unknown = {*NEEDS_NETWORK, *AMULE_CONF, *LONGEST, *args.phases}.difference(on_disk)
+    unknown = {*NEEDS_NETWORK, *NEEDS_SERVER, *NEEDS_EVENTS, *AMULE_CONF, *LONGEST, *args.phases}.difference(on_disk)
     if unknown:
         parser.error('no such phase: ' + ', '.join(sorted(unknown)))
     phases = args.phases or [name for name in on_disk if name not in NEEDS_NETWORK]

@@ -402,7 +402,7 @@ if [ -n "$RESULT_HASH" ]; then
 	_assert_json_eq '.progress.percent >= 0 and .progress.percent <= 100' \
 		true 'search progress.percent stays in [0, 100]'
 else
-	echo "    info: 0 search results after 10 s — daemon may not be connected to ed2k/kad"
+	_no_hits "0 search results after 10 s — daemon may not be connected to ed2k/kad"
 	echo "    info: skipping /search/results/{hash}/download path (no hash to target)"
 fi
 
@@ -745,7 +745,7 @@ if [ -n "$CMT_HASH" ]; then
 	curl -s -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" \
 		"$API/search/$CMT_SID" > /dev/null 2>&1
 else
-	echo "    info: 0 results — skipping search-comments happy path (daemon not connected)"
+	_no_hits "0 results — skipping search-comments happy path (daemon not connected)"
 fi
 
 # --- 11. Multi-search: concurrent searches, per-id addressing. ----
@@ -807,7 +807,7 @@ if [ -n "$SID_G" ] && [ -n "$SID_K" ] && [ "$SID_G" != "null" ] && [ "$SID_K" !=
 	if [ "$GN" -gt 0 ]; then
 		_pass "In-flight global search still harvests alongside a Kad search ($GN hits)"
 	else
-		echo "    info: global search returned 0 alongside Kad — daemon may lack ed2k hits for '$TEST_QUERY'"
+		_no_hits "global search returned 0 alongside Kad — daemon may lack ed2k hits for '$TEST_QUERY'"
 	fi
 
 	# --- 11.1 Two searches stay separate across the incremental union poll. ---
@@ -850,7 +850,7 @@ if [ -n "$SID_G" ] && [ -n "$SID_K" ] && [ "$SID_G" != "null" ] && [ "$SID_K" !=
 		# this is looking for.
 		_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/search"
 		if [ "$(printf '%s' "$CURL_BODY" | jq --argjson g "$SID_G" --argjson k "$SID_K" \
-			'[.searches[] | select(.search_id == $g or .id == $k) | select(has("result_count"))] | length')" -eq 2 ]; then
+			'[.searches[] | select(.search_id == $g or .search_id == $k) | select(has("result_count"))] | length')" -eq 2 ]; then
 			for _pair in "$SID_G:$G_TOTAL:global" "$SID_K:$K_TOTAL:kad"; do
 				_sid=${_pair%%:*}; _rest=${_pair#*:}; _cached=${_rest%%:*}; _label=${_rest#*:}
 				_held=$(printf '%s' "$CURL_BODY" | jq -r --argjson s "$_sid" \
@@ -1524,7 +1524,7 @@ if [ "$HAVE_SECOND_INSTANCE" -eq 1 ]; then
 				_assert_json_eq '[.results[]] | length > 0' true \
 					'late-discovery: the seeded results survive the next union polls'
 			else
-				_skip "late-discovery: the daemon holds no results for the late search"
+				_no_hits "late-discovery: the daemon holds no results for the late search"
 			fi
 			curl -s -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" \
 				"$API/search/$LATE_SID" >/dev/null 2>&1

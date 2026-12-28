@@ -290,8 +290,10 @@ wait $PID 2>/dev/null
 IDLE_CURSOR=$(grep "^id: " "$SSE" | tail -1 | sed 's/^id: //')
 [ -n "$IDLE_CURSOR" ] || IDLE_CURSOR=1
 
+# The daemon notices that the subscriber above is gone when a write to it fails, so this needs a
+# daemon with events. Five ticks without a subscriber then suspend the diff.
 echo "    info: idling past the suspend threshold (cursor $IDLE_CURSOR)..."
-sleep 9
+sleep 15
 
 : > "$SSE"
 (curl -s -m 6 -N \
