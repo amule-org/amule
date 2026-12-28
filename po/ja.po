@@ -11,8 +11,8 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-25 16:01+0000\n"
-"Last-Translator: Got3nks <got3nks@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-28 15:13+0000\n"
+"Last-Translator: Liner Seven <linerseven@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Japanese <https://hosted.weblate.org/projects/amule/amule-application/ja/>\n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -1508,9 +1508,8 @@ msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "カテゴリに受信ディレクトリを生成するのに失敗しました。正当なパスを指示してください！"
 
 #: src/CatDialog.cpp
-#, fuzzy
 msgid "Choose a category:"
-msgstr "カテゴリを削除します"
+msgstr "カテゴリーを選択:"
 
 #: src/ChatSelector.cpp
 #, c-format
@@ -1852,28 +1851,24 @@ msgid "Connection"
 msgstr "接続"
 
 #: src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Queue Position"
-msgstr "キュースコア"
+msgstr "キューの順序"
 
 #: src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Score"
 msgstr "スコア"
 
 #: src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Wait Time"
-msgstr "待機"
+msgstr "待ち時間"
 
 #: src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Last Re-ask"
-msgstr "最終確認日時"
+msgstr "最終再応答"
 
 #: src/ClientsListCtrl.cpp
 msgid "Turn Failures"
-msgstr ""
+msgstr "応答失敗"
 
 #: src/ClientsWnd.cpp
 msgid "Downloading from"
@@ -1884,14 +1879,12 @@ msgid "Active"
 msgstr "アクティブ"
 
 #: src/ClientsWnd.cpp
-#, fuzzy
 msgid "Upload queue"
-msgstr "アップロード速度"
+msgstr "アップロードの順序"
 
 #: src/ClientsWnd.cpp
-#, fuzzy
 msgid "Queue"
-msgstr "キューに追加しました"
+msgstr "キュー"
 
 #: src/ClientsWnd.cpp
 msgid "Uploading to"
@@ -2509,7 +2502,7 @@ msgstr "割り当てない"
 
 #: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
 msgid "Other..."
-msgstr ""
+msgstr "その他..."
 
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
@@ -2984,9 +2977,9 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr "許可済リモートディレクトリの範囲外に１つ以上のフォルダが存在したため変更がされませんでした。"
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Only %u categories are supported."
-msgstr "カテゴリは 99 個までしかサポートされていません。"
+msgstr "カテゴリは %u 個までしかサポートされません。"
 
 #: src/ExternalConn.cpp
 msgid "The category folder is outside the allowed remote directories."
@@ -7257,6 +7250,11 @@ msgstr "パーツファイルのシード読取時にエラーが発生しまし
 
 #: src/PartFile.cpp
 #, c-format
+msgid "Cannot read %s to check its data. File paused"
+msgstr ""
+
+#: src/PartFile.cpp
+#, c-format
 msgid "Found corrupted part (%d) in %d part file %s - FileResultHash |%s| FileHash |%s|"
 msgid_plural "Found corrupted part (%d) in %d parts file %s - FileResultHash |%s| FileHash |%s|"
 msgstr[0] "分割ファイル %d 中の破損パーツ (%d) を検出しました %s - FileResultHash |%s| FileHash |%s|"
@@ -10261,9 +10259,8 @@ msgid "Remove category"
 msgstr "カテゴリを削除します"
 
 #: src/TransferWnd.cpp
-#, fuzzy
 msgid "Show another category..."
-msgstr "そのようなカテゴリーはありません。"
+msgstr "別なカテゴリーを表示します..."
 
 #: src/UploadClient.cpp
 #, c-format

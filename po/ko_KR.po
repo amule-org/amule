@@ -7363,6 +7363,11 @@ msgstr "부분파일의 핵심파일(%s - %s)을 읽는중 오류: %s"
 
 #: src/PartFile.cpp
 #, c-format
+msgid "Cannot read %s to check its data. File paused"
+msgstr ""
+
+#: src/PartFile.cpp
+#, c-format
 msgid "Found corrupted part (%d) in %d part file %s - FileResultHash |%s| FileHash |%s|"
 msgid_plural "Found corrupted part (%d) in %d parts file %s - FileResultHash |%s| FileHash |%s|"
 msgstr[0] "손상된 부분(%d)을 %d개 부분으로 된 파일 %s에서 발견함 - FileResultHash |%s| FileHash |%s|"

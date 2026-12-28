@@ -17,8 +17,8 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-27 10:38+0000\n"
-"Last-Translator: reducedradius <137701630+flytothehighest@users.noreply.github.com>\n"
+"PO-Revision-Date: 2026-12-28 15:13+0000\n"
+"Last-Translator: Hosted Weblate user 54392 <hamburger2048@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/projects/amule/amule-application/zh_Hans/>\n"
 "Language: zh_CN\n"
 "MIME-Version: 1.0\n"
@@ -1517,9 +1517,8 @@ msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "无法建立该分类的接收文件夹，请给出一个有效的分类路径！"
 
 #: src/CatDialog.cpp
-#, fuzzy
 msgid "Choose a category:"
-msgstr "删除分类"
+msgstr "选择分类："
 
 #: src/ChatSelector.cpp
 #, c-format
@@ -2520,7 +2519,7 @@ msgstr "取消分类"
 
 #: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
 msgid "Other..."
-msgstr ""
+msgstr "其他…"
 
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
@@ -2997,9 +2996,9 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr "一个或多个文件夹不在允许的远程目录中，未进行改动。"
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Only %u categories are supported."
-msgstr "仅支持 99 个分类。"
+msgstr "仅支持 %u 个分类。"
 
 #: src/ExternalConn.cpp
 msgid "The category folder is outside the allowed remote directories."
@@ -7282,6 +7281,11 @@ msgstr "读取 part 文件的种子文件出错（%s - %s）：%s"
 
 #: src/PartFile.cpp
 #, c-format
+msgid "Cannot read %s to check its data. File paused"
+msgstr ""
+
+#: src/PartFile.cpp
+#, c-format
 msgid "Found corrupted part (%d) in %d part file %s - FileResultHash |%s| FileHash |%s|"
 msgid_plural "Found corrupted part (%d) in %d parts file %s - FileResultHash |%s| FileHash |%s|"
 msgstr[0] "发现损坏的数据块 (%d) 于%d段文件 %s - 文件结果校检码 |%s| 文件校检码 |%s|"
@@ -10310,9 +10314,8 @@ msgid "Remove category"
 msgstr "删除分类"
 
 #: src/TransferWnd.cpp
-#, fuzzy
 msgid "Show another category..."
-msgstr "没有这样的分类。"
+msgstr "显示其他的分类…"
 
 #: src/UploadClient.cpp
 #, c-format

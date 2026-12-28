@@ -7263,6 +7263,11 @@ msgstr "讀取部分下載檔的種子檔案 (%s - %s) 時發生錯誤：%s"
 
 #: src/PartFile.cpp
 #, c-format
+msgid "Cannot read %s to check its data. File paused"
+msgstr ""
+
+#: src/PartFile.cpp
+#, c-format
 msgid "Found corrupted part (%d) in %d part file %s - FileResultHash |%s| FileHash |%s|"
 msgid_plural "Found corrupted part (%d) in %d parts file %s - FileResultHash |%s| FileHash |%s|"
 msgstr[0] "發現第 %d 段已損毀 (分段雜湊值數量 %d，檔案「%s」) - 算出的雜湊值 |%s|，預期雜湊值 |%s|"

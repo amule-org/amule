@@ -17,7 +17,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-26 13:22+0000\n"
+"PO-Revision-Date: 2026-12-28 15:13+0000\n"
 "Last-Translator: Andrei Stepanov <adem@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Russian <https://hosted.weblate.org/projects/amule/amule-application/ru/>\n"
 "Language: ru\n"
@@ -1526,9 +1526,8 @@ msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "Не удалось создать каталог для загружаемых файлов категории. Укажите верный путь!"
 
 #: src/CatDialog.cpp
-#, fuzzy
 msgid "Choose a category:"
-msgstr "Удалить категорию"
+msgstr "Выберите категорию:"
 
 #: src/ChatSelector.cpp
 #, c-format
@@ -2541,7 +2540,7 @@ msgstr "убрать категорию"
 
 #: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
 msgid "Other..."
-msgstr ""
+msgstr "Другое..."
 
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
@@ -3021,9 +3020,9 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr "Одна или несколько папок находились вне разрешённых удалённых каталогов и остались без изменений."
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Only %u categories are supported."
-msgstr "Поддерживается только 99 категорий."
+msgstr "Поддерживается только %u категорий."
 
 #: src/ExternalConn.cpp
 msgid "The category folder is outside the allowed remote directories."
@@ -7332,6 +7331,11 @@ msgstr "Ошибка при чтении источников частично �
 
 #: src/PartFile.cpp
 #, c-format
+msgid "Cannot read %s to check its data. File paused"
+msgstr ""
+
+#: src/PartFile.cpp
+#, c-format
 msgid "Found corrupted part (%d) in %d part file %s - FileResultHash |%s| FileHash |%s|"
 msgid_plural "Found corrupted part (%d) in %d parts file %s - FileResultHash |%s| FileHash |%s|"
 msgstr[0] "Найдена повреждённая часть (%d) в %d части файла %s — Результат хеша файла |%s| Хеш файла |%s|"
@@ -10399,9 +10403,8 @@ msgid "Remove category"
 msgstr "Удалить категорию"
 
 #: src/TransferWnd.cpp
-#, fuzzy
 msgid "Show another category..."
-msgstr "Нет такой категории."
+msgstr "Показать другую категорию..."
 
 #: src/UploadClient.cpp
 #, c-format
