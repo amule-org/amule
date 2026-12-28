@@ -597,14 +597,15 @@ private:
 	//! and the remote GUI's optimistic placeholder range.
 	uint32 m_nextEd2kId = 0;
 
-	//! The current packet used for searches.
+	//! The request of the current global search, with full size limits, for servers with large files.
 	std::unique_ptr<CPacket> m_searchPacket;
+
+	//! The same for the other servers: a maximum size over 32 bits is cut, as they have no larger
+	//! files. Null if no file there can reach the minimum size.
+	std::unique_ptr<CPacket> m_smallFilesSearchPacket;
 
 	//! ECIDs of the servers the current global search sent a UDP request to.
 	std::set<uint32> m_askedServers;
-
-	//! Does the current search packet contain 64bit values?
-	bool m_64bitSearchPacket;
 
 	//! If the current search is a KAD search this signals if it is finished.
 	bool m_KadSearchFinished;

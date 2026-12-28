@@ -4161,6 +4161,11 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				${CMAKE_CURRENT_SOURCE_DIR}/GlobalSearchSilentServerIntegrationTest.py $<TARGET_FILE:amuled>
 		)
 		set_tests_properties (GlobalSearchSilentServerIntegrationTest PROPERTIES LABELS "integration")
+		add_test (NAME GlobalSearchSizeLimitIntegrationTest
+			COMMAND ${Python3_EXECUTABLE} -u
+				${CMAKE_CURRENT_SOURCE_DIR}/GlobalSearchSizeLimitIntegrationTest.py $<TARGET_FILE:amuled>
+		)
+		set_tests_properties (GlobalSearchSizeLimitIntegrationTest PROPERTIES LABELS "integration")
 		add_test (NAME SearchPagesIntegrationTest
 			COMMAND ${Python3_EXECUTABLE} -u
 				${CMAKE_CURRENT_SOURCE_DIR}/SearchPagesIntegrationTest.py $<TARGET_FILE:amuled>
@@ -5157,6 +5162,7 @@ foreach (ec_wire_test IN ITEMS
 	ED2KLinkIntegrationTest
 	ED2KLinksAlertGuiIntegrationTest
 	GlobalSearchSilentServerIntegrationTest
+	GlobalSearchSizeLimitIntegrationTest
 	GlobalSourceRequestIntegrationTest
 	HashingCancelIntegrationTest
 	HashsetAnswerIntegrationTest
@@ -5283,6 +5289,7 @@ foreach (long_test IN ITEMS
 	ServerAttemptsIntegrationTest-timeout:30
 	ServerLoginRejectedIntegrationTest:29
 	PacketRobustnessIntegrationTest-browse:37
+	GlobalSearchSizeLimitIntegrationTest:37
 	ShareExclusionLifecycleIntegrationTest:39
 	StatusEventsIntegrationTest:38
 	UploadEndedIntegrationTest:35

@@ -85,7 +85,6 @@ CSearchList::CSearchList()
 , m_searchType(LocalSearch)
 , m_searchInProgress(false)
 , m_currentSearch(-1)
-, m_64bitSearchPacket(false)
 , m_KadSearchFinished(true)
 , m_ed2kSearchFinished(true)
 , m_awaitingServerAnswer(false)
@@ -108,6 +107,7 @@ CSearchList::~CSearchList()
 	m_searchTimer.Stop();
 	m_pageTimer.Stop();
 	m_searchPacket.reset();
+	m_smallFilesSearchPacket.reset();
 	// Searches with zero hits still own Kad work and per-search bookkeeping.
 	while (!m_searchStrings.empty()) {
 		RemoveResults(m_searchStrings.begin()->first);
@@ -772,15 +772,25 @@ wxString CSearchList::StartNewSearch(uint32 *searchID, SearchType type, CSearchP
 			if (wait == 0) {
 				SendSearchRequest(*searchPacket);
 			} else {
-				m_heldRequest = std::make_unique<CPacket>(*searchPacket);
+				m_heldRequest = std::move(searchPacket);
 				m_searchTimer.Start(static_cast<int>(wait), true /* one shot */);
 			}
 
 			if (type == GlobalSearch || type == AllSearch) {
-				m_searchPacket = std::move(searchPacket);
-				m_64bitSearchPacket = packetUsing64bit;
-				m_searchPacket->SetOpCode(OP_GLOBSEARCHREQ); // will be changed later when
-									     // actually sending the packet!!
+				// The size limits above depend on the connected server, and these must not.
+				// The opcode is set for each server.
+				const auto encode = [&params](bool largeFiles) {
+					bool using64bit;
+					return std::make_unique<CPacket>(
+						*CreateSearchData(
+							params, GlobalSearch, largeFiles, using64bit),
+						OP_EDONKEYPROT,
+						OP_GLOBSEARCHREQ);
+				};
+				m_searchPacket = encode(true);
+				if (params.minSize <= UINT32_MAX) {
+					m_smallFilesSearchPacket = encode(false);
+				}
 			}
 		}
 	}
@@ -1120,8 +1130,17 @@ void CSearchList::OnGlobalSearchTimer(CTimerEvent &WXUNUSED(evt))
 				// We've already requested from the local server.
 				continue;
 			} else {
-				if (server->SupportsLargeFilesUDP() &&
-					(server->GetUDPFlags() & SRV_UDPFLG_EXT_GETFILES)) {
+				const bool largeFiles = server->SupportsLargeFilesUDP();
+				const bool extended = (server->GetUDPFlags() & SRV_UDPFLG_EXT_GETFILES) != 0;
+				const wxString address =
+					Uint32_16toStringIP_Port(server->GetIP(), server->GetPort());
+				CPacket *packet =
+					largeFiles ? m_searchPacket.get() : m_smallFilesSearchPacket.get();
+				if (!packet) {
+					AddDebugLogLineN(logServerUDP,
+						"Skipped UDP search on server " + address +
+							": No large file support");
+				} else if (largeFiles && extended) {
 					CMemFile data(50);
 					uint32_t tagCount = 1;
 					data.WriteUInt32(tagCount);
@@ -1129,58 +1148,27 @@ void CSearchList::OnGlobalSearchTimer(CTimerEvent &WXUNUSED(evt))
 						CT_SERVER_UDPSEARCH_FLAGS, SRVCAP_UDP_NEWTAGS_LARGEFILES);
 					flags.WriteNewEd2kTag(&data);
 					CPacket *extSearchPacket = new CPacket(OP_GLOBSEARCHREQ3,
-						m_searchPacket->GetPacketSize() + (uint32_t)data.GetLength(),
+						packet->GetPacketSize() + (uint32_t)data.GetLength(),
 						OP_EDONKEYPROT);
 					extSearchPacket->CopyToDataBuffer(
 						0, data.GetRawBuffer(), data.GetLength());
 					extSearchPacket->CopyToDataBuffer(data.GetLength(),
-						m_searchPacket->GetDataBuffer(),
-						m_searchPacket->GetPacketSize());
+						packet->GetDataBuffer(),
+						packet->GetPacketSize());
 					theStats::AddUpOverheadServer(extSearchPacket->GetPacketSize());
 					theApp->serverconnect->SendUDPPacket(extSearchPacket, server, true);
 					m_askedServers.insert(server->ECID());
 					AddDebugLogLineN(logServerUDP,
-						"Sending OP_GLOBSEARCHREQ3 to server " +
-							Uint32_16toStringIP_Port(
-								server->GetIP(), server->GetPort()));
-				} else if (server->GetUDPFlags() & SRV_UDPFLG_EXT_GETFILES) {
-					if (!m_64bitSearchPacket || server->SupportsLargeFilesUDP()) {
-						m_searchPacket->SetOpCode(OP_GLOBSEARCHREQ2);
-						AddDebugLogLineN(logServerUDP,
-							"Sending OP_GLOBSEARCHREQ2 to server " +
-								Uint32_16toStringIP_Port(
-									server->GetIP(), server->GetPort()));
-						theStats::AddUpOverheadServer(
-							m_searchPacket->GetPacketSize());
-						theApp->serverconnect->SendUDPPacket(
-							m_searchPacket.get(), server, false);
-						m_askedServers.insert(server->ECID());
-					} else {
-						AddDebugLogLineN(logServerUDP,
-							"Skipped UDP search on server " +
-								Uint32_16toStringIP_Port(
-									server->GetIP(), server->GetPort()) +
-								": No large file support");
-					}
+						"Sending OP_GLOBSEARCHREQ3 to server " + address);
 				} else {
-					if (!m_64bitSearchPacket || server->SupportsLargeFilesUDP()) {
-						m_searchPacket->SetOpCode(OP_GLOBSEARCHREQ);
-						AddDebugLogLineN(logServerUDP,
-							"Sending OP_GLOBSEARCHREQ to server " +
-								Uint32_16toStringIP_Port(
-									server->GetIP(), server->GetPort()));
-						theStats::AddUpOverheadServer(
-							m_searchPacket->GetPacketSize());
-						theApp->serverconnect->SendUDPPacket(
-							m_searchPacket.get(), server, false);
-						m_askedServers.insert(server->ECID());
-					} else {
-						AddDebugLogLineN(logServerUDP,
-							"Skipped UDP search on server " +
-								Uint32_16toStringIP_Port(
-									server->GetIP(), server->GetPort()) +
-								": No large file support");
-					}
+					packet->SetOpCode(extended ? OP_GLOBSEARCHREQ2 : OP_GLOBSEARCHREQ);
+					AddDebugLogLineN(logServerUDP,
+						(extended ? "Sending OP_GLOBSEARCHREQ2 to server "
+							  : "Sending OP_GLOBSEARCHREQ to server ") +
+							address);
+					theStats::AddUpOverheadServer(packet->GetPacketSize());
+					theApp->serverconnect->SendUDPPacket(packet, server, false);
+					m_askedServers.insert(server->ECID());
 				}
 				CoreNotify_Search_Update_Progress(GetSearchProgress());
 				return;
@@ -1790,6 +1778,7 @@ void CSearchList::FinalizeGlobalSearch()
 	// the packet has to be deleted first, so that OnGlobalSearchTimer() returns immediately
 	// (packet-null early return) without re-entering this path.
 	m_searchPacket.reset();
+	m_smallFilesSearchPacket.reset();
 	m_searchInProgress = false;
 	m_searchTimer.Stop();
 	m_heldRequest.reset();
