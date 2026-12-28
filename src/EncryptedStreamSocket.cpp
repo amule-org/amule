@@ -475,8 +475,9 @@ void CEncryptedStreamSocket::StartNegotiation(bool bOutgoing)
 		const uint8_t bySemiRandomNotProtocolMarker = GetSemiRandomNotProtocolMarker();
 		fileRequest.WriteUInt8(bySemiRandomNotProtocolMarker);
 
-		m_cryptDHA.Randomize((CryptoPP::AutoSeededRandomPool &)GetRandomPool(),
-			DHAGREEMENT_A_BITS); // our random a
+		uint8_t randomA[DHAGREEMENT_A_BITS / 8]; // our random a
+		GetRandomBlock(randomA, sizeof(randomA));
+		m_cryptDHA.Decode(randomA, sizeof(randomA));
 		wxASSERT(m_cryptDHA.MinEncodedSize() <= DHAGREEMENT_A_BITS / 8);
 		CryptoPP::Integer cryptDHPrime((uint8_t *)dh768_p, PRIMESIZE_BYTES); // our fixed prime
 		// calculate g^a % p

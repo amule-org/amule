@@ -2833,12 +2833,13 @@ void CUpDownClient::SendKadBuddyCallbackRequest()
 	bio.WriteUInt8(Kademlia::CPrefs::GetMyConnectOptions(true, false));
 	bio.WriteHash(thePrefs::GetUserHash());
 	CPacket *packet = new CPacket(bio, OP_KADEMLIAHEADER, KADEMLIA_CALLBACK_REQ);
-	// eMule FIXME: We don't know which kadversion the buddy has, so we need to send unencrypted
-	theApp->clientudp->SendPacket(packet, GetBuddyIP(), GetBuddyPort(), false, nullptr, true, 0);
 	AddDebugLogLineN(logClientKadUDP,
 		CFormat("KadCallbackReq (size=%i) to %s") % packet->GetPacketSize() %
 			Uint32_16toStringIP_Port(GetBuddyIP(), GetBuddyPort()));
 	theStats::AddUpOverheadKad(packet->GetRealPacketSize());
+	// The upload thread deletes the packet once sent, so nothing may read it after this.
+	// eMule FIXME: We don't know which kadversion the buddy has, so we need to send unencrypted
+	theApp->clientudp->SendPacket(packet, GetBuddyIP(), GetBuddyPort(), false, nullptr, true, 0);
 }
 
 bool CUpDownClient::StartKadBuddyCallback()

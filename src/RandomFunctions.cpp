@@ -28,36 +28,43 @@
 #include "RandomFunctions.h" // Interface declarations
 #include "CryptoPP_Inc.h"    // Needed for Crypto functions
 
-static CryptoPP::AutoSeededRandomPool cryptRandomGen;
+#include <mutex>
 
-const CryptoPP::AutoSeededRandomPool &GetRandomPool()
+void GetRandomBlock(uint8_t *buffer, size_t length)
 {
-	return cryptRandomGen;
+	// The upload thread draws too, and the pool has no lock of its own.
+	static std::mutex mutex;
+	static CryptoPP::AutoSeededRandomPool pool;
+
+	const std::lock_guard<std::mutex> lock(mutex);
+	pool.GenerateBlock(buffer, length);
+}
+
+template <typename T> static T GetRandomInteger()
+{
+	T value;
+	GetRandomBlock(reinterpret_cast<uint8_t *>(&value), sizeof(value));
+	return value;
 }
 
 uint8_t GetRandomUint8()
 {
-	return cryptRandomGen.GenerateByte();
+	return GetRandomInteger<uint8_t>();
 }
 
 uint16_t GetRandomUint16()
 {
-	return (uint16_t)cryptRandomGen.GenerateWord32(0x0000, 0xFFFF);
+	return GetRandomInteger<uint16_t>();
 }
 
 uint32_t GetRandomUint32()
 {
-	return cryptRandomGen.GenerateWord32();
+	return GetRandomInteger<uint32_t>();
 }
 
 uint64_t GetRandomUint64()
 {
-	return ((uint64_t)GetRandomUint32() << 32) + GetRandomUint32();
-}
-
-void GetRandomBlock(uint8_t *buffer, size_t length)
-{
-	cryptRandomGen.GenerateBlock(buffer, length);
+	return GetRandomInteger<uint64_t>();
 }
 
 namespace Kademlia
@@ -65,7 +72,7 @@ namespace Kademlia
 CUInt128 GetRandomUint128()
 {
 	uint8_t randomBytes[16];
-	cryptRandomGen.GenerateBlock(randomBytes, 16);
+	GetRandomBlock(randomBytes, sizeof(randomBytes));
 	return CUInt128(randomBytes);
 }
 } // namespace Kademlia

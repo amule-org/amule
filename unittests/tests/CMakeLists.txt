@@ -2338,6 +2338,29 @@ target_link_libraries (LanguageListTest
 	CRYPTOPP::CRYPTOPP
 )
 
+add_executable (RandomFunctionsTest
+	RandomFunctionsTest.cpp
+	${CMAKE_SOURCE_DIR}/src/RandomFunctions.cpp
+	${CMAKE_SOURCE_DIR}/src/kademlia/utils/UInt128.cpp
+)
+
+add_test (NAME RandomFunctionsTest
+	COMMAND RandomFunctionsTest
+)
+
+target_include_directories (RandomFunctionsTest
+	PRIVATE ${CMAKE_BINARY_DIR}
+	PRIVATE ${CMAKE_SOURCE_DIR}/src
+	PRIVATE ${CMAKE_SOURCE_DIR}/src/include
+)
+
+target_link_libraries (RandomFunctionsTest
+	muleunit
+	mulecommon
+	CRYPTOPP::CRYPTOPP
+	Threads::Threads
+)
+
 add_executable (UserHashTest
 	UserHashTest.cpp
 	${CMAKE_SOURCE_DIR}/src/UserHash.cpp
