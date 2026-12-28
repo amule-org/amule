@@ -24,6 +24,9 @@
 //
 
 #include "UploadQueue.h" // Interface declarations
+#include "NetworkFunctions.h"
+#include "UploadQueueKeepAlivePolicy.h"
+#include <set>
 #include "UploadQueueAddressPolicy.h"
 #include "UploadCallbackPolicy.h"
 #include "PeerAddressing.h"   // Needed for kCallbackRequestThrottleMs
@@ -376,7 +379,100 @@ void CUploadQueue::AddUpNextClient(CUpDownClient *directadd)
 		reqfile->statistic.AddAccepted();
 	}
 
+	if (newclient->GetUploadKeepAlivePings() > 0) {
+		AddDebugLogLineN(logLocalClient,
+			CFormat(wxT("[KeepAlive] Rescued %s (%s %s) after %u pings nick=%s")) %
+				newclient->GetFullIP() % newclient->GetSoftStr() %
+				newclient->GetVersionString() %
+				static_cast<unsigned>(newclient->GetUploadKeepAlivePings()) %
+				newclient->GetUserName());
+		newclient->ClearUploadKeepAlive();
+	}
 	Notify_SharedCtrlRefreshClient(newclient->ECID(), AVAILABLE_SOURCE);
+}
+
+void CUploadQueue::ProcessUploadKeepAlives(uint64 now)
+{
+	if (!theApp->serverconnect || !theApp->listensocket) {
+		return;
+	}
+	if (now < m_lastKeepAliveCheck || now - m_lastKeepAliveCheck < kUploadKeepAliveTickMs) {
+		return;
+	}
+	m_lastKeepAliveCheck = now;
+
+	if (theApp->listensocket->TooManySockets()) {
+		return;
+	}
+
+	std::set<CNetworkAddress> seenScopes;
+
+	for (const CClientRef &ref : m_waitinglist) {
+		CUpDownClient *client = ref.GetClient();
+		if (!client) {
+			continue;
+		}
+		if (!client->IsConnected()) {
+			if (client->GetUploadKeepAlivePings() > 0) {
+				AddDebugLogLineN(logLocalClient,
+					CFormat(wxT("[KeepAlive] Disconnected %s (%s %s) after %u pings "
+						    "nick=%s")) %
+						client->GetFullIP() % client->GetSoftStr() %
+						client->GetVersionString() %
+						static_cast<unsigned>(client->GetUploadKeepAlivePings()) %
+						client->GetUserName());
+				client->ClearUploadKeepAlive();
+			}
+			continue;
+		}
+
+		SUploadKeepAliveFacts facts;
+		facts.hasLowId = client->HasLowID();
+		facts.connected = true;
+		facts.extProtocol = client->ExtProtocolAvailable();
+		facts.inQueue = client->GetUploadState() == US_ONUPLOADQUEUE && !client->IsBanned();
+		facts.queuePosition = client->GetUploadQueueWaitingPosition();
+		facts.hasDirectCallback = client->IsDirectCallbackPossible();
+		facts.onOurServer =
+			client->GetUserIDHybrid() != 0 &&
+			theApp->serverconnect->IsLocalServer(client->GetServerIP(), client->GetServerPort());
+		facts.hasKadBuddyCallback = client->IsUploadKadBuddyCallbackPossible();
+		facts.hasCallableIPv6 = client->IsCallableIPv6Contact();
+		facts.hasHelloBuddy = client->GetBuddyIP() != 0 && client->GetBuddyPort() != 0;
+		facts.unaskedRankings = client->GetUnaskedRankingsSent();
+
+		if (!IsUploadKeepAliveEligible(facts)) {
+			continue;
+		}
+
+		const CNetworkAddress clientAddress = client->GetUserAddress();
+		if (UploadQueueAddressPolicy::IsMatchable(clientAddress)) {
+			const CNetworkAddress clientScope = PeerAddressing::RateLimitScope(clientAddress);
+			if (!seenScopes.insert(clientScope).second) {
+				continue;
+			}
+		}
+
+		const uint64 lastActivity =
+			std::max<uint64>(client->GetLastUpRequest(), client->GetLastQueueRankKeepAliveAt());
+		if (!IsUploadKeepAliveDue(lastActivity, now)) {
+			continue;
+		}
+		const bool firstPing = client->GetUploadKeepAlivePings() == 0;
+		client->SendRankingInfo();
+		client->MarkUnaskedRankingSent(now);
+		client->MarkUploadKeepAlivePingSent();
+		if (firstPing) {
+			AddDebugLogLineN(logLocalClient,
+				CFormat(wxT("[KeepAlive] Retaining %s (%s %s) pos=%u buddy=%s nick=%s")) %
+					client->GetFullIP() % client->GetSoftStr() %
+					client->GetVersionString() %
+					static_cast<unsigned>(client->GetUploadQueueWaitingPosition()) %
+					Uint32_16toStringIP_Port(
+						client->GetBuddyIP(), client->GetBuddyPort()) %
+					client->GetUserName());
+		}
+	}
 }
 
 void CUploadQueue::Process()
@@ -390,6 +486,7 @@ void CUploadQueue::Process()
 	// straight back if it has HighID.) Running out of sockets stops new clients being added,
 	// but does not kick existing ones, or uploading would cease at once.
 	UpdateUnderfillState(tick);
+	ProcessUploadKeepAlives(tick);
 
 #if EXTENDED_UPLOADQUEUE
 	if (tick - m_nLastStartUpload < 1000
@@ -626,6 +723,7 @@ void CUploadQueue::AdmitUploadCallbackAnswer(CUpDownClient *client)
 	client->ClearUploadCallbackInFlight();
 	if (!TryTakeLowIdAlternationSlot(client)) {
 		client->SendRankingInfo();
+		client->MarkUnaskedRankingSent(GetTickCount64());
 	}
 }
 
@@ -969,6 +1067,7 @@ uint16 CUploadQueue::SuspendUpload(const CMD4Hash &filehash, bool terminate)
 				}
 				potential->SetUploadState(US_ONUPLOADQUEUE);
 				potential->SendRankingInfo();
+				potential->MarkUnaskedRankingSent(GetTickCount64());
 				Notify_SharedCtrlRefreshClient(potential->ECID(), AVAILABLE_SOURCE);
 			}
 			removed++;

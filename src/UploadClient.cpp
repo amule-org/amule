@@ -583,6 +583,7 @@ void CUpDownClient::SendOutOfPartReqsAndAddToWaitingQueue()
 	SendPacket(pPacket, true, true);
 
 	theApp->uploadqueue->AddClientToQueue(this);
+	MarkUnaskedRankingSent(GetTickCount64());
 }
 
 void CUpDownClient::EndUploadSessionWithStatus(CKnownFile *file)
