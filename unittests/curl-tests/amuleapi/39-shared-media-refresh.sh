@@ -142,7 +142,7 @@ if [ -n "$HASH" ]; then
 		_fail "uppercase hash" "expected 202 or 409, got $CURL_STATUS"
 	fi
 else
-	echo "    info: no audio/video file shared; single-file checks skipped"
+	_missing "no audio/video file shared; single-file checks skipped"
 fi
 
 _summary

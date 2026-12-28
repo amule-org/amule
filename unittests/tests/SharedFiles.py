@@ -70,3 +70,10 @@ def part_met(file_hash, name, size, gaps=(), part_hashes=()):
     return ((b'\xe2' if large else b'\xe0') + struct.pack('<I', 0) + file_hash
             + struct.pack('<H', len(part_hashes)) + b''.join(part_hashes)
             + struct.pack('<I', len(tags)) + b''.join(tags))
+
+
+def seed_download(root, content, met):
+    """A download whose .part.met carries the date of its .part, so the daemon trusts it."""
+    part = root / 'Temp/001.part'
+    part.write_bytes(content)
+    part.with_suffix('.part.met').write_bytes(met[:1] + struct.pack('<I', int(part.stat().st_mtime)) + met[5:])

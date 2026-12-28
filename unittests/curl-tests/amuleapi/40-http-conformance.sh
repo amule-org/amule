@@ -980,7 +980,7 @@ fi
 curl -s -o "$BODY_FILE" --max-time 10 "${AUTH[@]}" "$API/status" >/dev/null
 SRV_IP=$(jq -r '.ed2k.server_ip // ""' < "$BODY_FILE" 2>/dev/null)
 if [ -z "$SRV_IP" ]; then
-	_skip "status.ed2k.server_ip shape (not connected to a server)"
+	_missing "status.ed2k.server_ip shape (not connected to a server)"
 elif printf '%s' "$SRV_IP" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'; then
 	_pass "status.ed2k.server_ip is a bare dotted quad ($SRV_IP)"
 else

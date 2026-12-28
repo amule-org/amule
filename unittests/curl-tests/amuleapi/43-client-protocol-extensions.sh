@@ -125,8 +125,8 @@ if [ "$COUNT" -gt 0 ]; then
 
 	ECID=$(_jq '.clients[0].ecid')
 else
-	_skip "list row shape (no peer connected)"
-	_skip "every list row carries the key (no peer connected)"
+	_missing "list row shape (no peer connected)"
+	_missing "every list row carries the key (no peer connected)"
 	ECID=""
 fi
 
@@ -156,8 +156,8 @@ if [ -n "$ECID" ] && [ "$ECID" != "null" ]; then
 		_fail "list vs detail" "list says '$LIST_WORD', detail says '$DETAIL_WORD'"
 	fi
 else
-	_skip "detail object shape (no peer connected)"
-	_skip "list and detail agree (no peer connected)"
+	_missing "detail object shape (no peer connected)"
+	_missing "list and detail agree (no peer connected)"
 fi
 
 # --- 3. The SSE payload. -------------------------------------------
@@ -189,8 +189,8 @@ if [ -n "$CLIENT_FRAME" ]; then
 			"the REST row and the diff writer have drifted apart"
 	fi
 else
-	_skip "SSE payload shape (no client event within the listen window)"
-	_skip "SSE payload word (no client event within the listen window)"
+	_missing "SSE payload shape (no client event within the listen window)"
+	_missing "SSE payload word (no client event within the listen window)"
 fi
 
 _summary

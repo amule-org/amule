@@ -12,6 +12,7 @@ Without a phase it runs every [0-9]*.sh in this directory except NEEDS_NETWORK. 
 and AMULED_BIN name the binaries; the default is the newest build tree, as for run-all.sh.
 """
 import argparse
+import contextlib
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib
 import itertools
@@ -34,6 +35,7 @@ from Ed2kServer import (OP_SEARCHREQUEST, OP_SEARCHRESULT, OP_SERVERSTATUS, Fake
                         packet)
 from HostAddresses import private_address  # noqa: E402
 from StoredSearch import search_record  # noqa: E402
+import second_amule  # noqa: E402
 
 # Phases an offline amuled cannot serve. A phase that is not here runs, so a new one needs no
 # entry; if it needs the network it fails, and gets a line here with the reason.
@@ -55,8 +57,36 @@ NEEDS_SERVER = (
     '20-etag-conditional-get.sh',
     '22-sse-diff-emission.sh',
     '24-sse-resync.sh',
+    '26-rfc-followup-endpoints.sh',
     '28-list-pagination-sort.sh',
+    '40-http-conformance.sh',
+    '44-base-path.sh',
 )
+
+# Phases that look at a connected client: these also get a second amuled, see second_amule.py.
+NEEDS_CLIENT = (
+    '04-read-downloads-shared.sh',
+    '08-read-download-parts.sh',
+    '19-search.sh',
+    '26-rfc-followup-endpoints.sh',
+    '33-known-clients.sh',
+    '42-path-and-body-contracts.sh',
+    '43-client-protocol-extensions.sh',
+)
+
+# Phases that look at a download in a given state.
+NEEDS_HALF_DONE = (
+    '17-shared-priority-patch.sh',
+    '30-shared-verify.sh',
+    '41-shared-content.sh',
+)
+NEEDS_FINISHED = (
+    '11-downloads-default-filter.sh',
+    '13-downloads-delete-clear.sh',
+)
+
+# Phases that need a shared audio file. Its extension makes it one.
+NEEDS_AUDIO = ('39-shared-media-refresh.sh',)
 
 # 24 waits for amuleapi to notice that a subscriber is gone, which it does when a write fails.
 NEEDS_EVENTS = ('24-sse-resync.sh',)
@@ -147,39 +177,60 @@ def run_phase(phase, amuled, amuleapi):
         ec_port, http_port, peer_port, udp_port = phase_ports()
         conf = dict(UDPEnable=0, Autoconnect=0, **AMULE_CONF.get(phase, {}))
         servers, sections = [], {}
-        if phase in NEEDS_SERVER:
+        if phase in NEEDS_SERVER + NEEDS_HALF_DONE:
+            for name in ('one', 'two', 'three'):  # 28 walks the shared files page by page.
+                (incoming / f'shared {name}.bin').write_bytes(name.encode() * 100)
+        if phase in NEEDS_CLIENT + NEEDS_HALF_DONE:
+            second_amule.seed_half_done(core)
+        if phase in NEEDS_AUDIO:
+            (incoming / 'smoke.mp3').write_bytes(b'smoke')
+        if phase in NEEDS_FINISHED:
+            second_amule.seed_finished(core)
+        if phase in NEEDS_SERVER + NEEDS_CLIENT:
             # amuled connects to the first. 14 adds the second to the list, and connects to it.
             # Not on loopback, which amuled refuses for a server.
             address = private_address()
             if address is None:
                 return False, 0, f'{phase}: this host has no private IPv4 for the fake server'
-            servers = [FakeServer(address, handlers={OP_SEARCHREQUEST: search}) for _ in range(2)]
+            handlers = {OP_SEARCHREQUEST: search}
+            servers = [FakeServer(address, handlers=handlers) for _ in range(2)]
+            if phase in NEEDS_CLIENT:
+                second_ec, _, second_port, second_udp = phase_ports()
+                servers.insert(0, second_amule.introducing_server(address, peer_port, second_port, handlers))
+                (incoming / second_amule.UPLOAD).write_bytes(second_amule.contents()[2])
+                conf['MaxUpload'] = second_amule.UPLOAD_LIMIT
             (core / 'staticservers.dat').write_text(f'{address}:{servers[0].port},0,smoke fixture\n')
             (core / 'nodes.dat').write_bytes(struct.pack('<III', 0, 1, 0))
-            for name in ('one', 'two', 'three'):  # for 28, which walks the shared files page by page
-                (incoming / f'shared {name}.bin').write_bytes(name.encode() * 100)
             if phase in NEEDS_EVENTS:
                 threading.Thread(target=report_users, args=servers[:1], daemon=True).start()
-            conf.update(UDPEnable=1, Autoconnect=1, ConnectToED2K=1, ConnectToKad=1, FilterLanIPs=0)
+            conf.update(UDPEnable=1, Autoconnect=1, ConnectToED2K=1, FilterLanIPs=0,
+                        ConnectToKad=int(phase in NEEDS_SERVER))
             # Or amuled tries servers with an obfuscation port first, and these have none.
             sections = {'Obfuscation': {'IsClientCryptLayerSupported': 0}}
         write_amule_conf(core, ec_port, Address=None, Port=peer_port, UDPPort=udp_port,
                          sections=sections, **conf)
         output = root / 'output'
-        daemon = spawn_daemon(amuled, core)
-        error = None
+        daemon = error = None
+        second = contextlib.ExitStack()
         try:
+            if phase in NEEDS_CLIENT:
+                wait_transfers = second.enter_context(second_amule.second_amule(
+                    amuled, root / 'second', (second_ec, second_port, second_udp), address, servers[0]))
+            daemon = spawn_daemon(amuled, core)
             wait_daemon_started(daemon, ec_port, core, peer_port)
-            if servers and not servers[0].wait_login(30):
+            if servers and not servers[0].wait_login(30, logins=2 if phase in NEEDS_CLIENT else 1):
                 raise RuntimeError('amuled did not log in to the fake server')
+            if phase in NEEDS_CLIENT:
+                wait_transfers()
             with output.open('w') as log:
                 env = dict(os.environ, AMULEAPI_BIN=str(amuleapi), AMULED_BIN=str(amuled),
                            EC_HOST='127.0.0.1', EC_PORT=str(ec_port), EC_PASSWORD=EC_PASSWORD,
                            HTTP_PORT=str(http_port), SMOKE_DIR=str(root),
-                           AMULE_SHARED_DIR=str(incoming), AMULE_CONFIG_DIR=str(core),
-                           AMULEAPI_SMOKE_OFFLINE='1')
+                           AMULE_SHARED_DIR=str(incoming), AMULE_CONFIG_DIR=str(core))
+                if phase in NEEDS_SERVER + NEEDS_CLIENT + NEEDS_HALF_DONE + NEEDS_FINISHED + NEEDS_AUDIO:
+                    env['SMOKE_FIXTURE'] = '1'
                 if servers:
-                    env['SMOKE_SERVER'] = f'{address}:{servers[1].port}'
+                    env['SMOKE_SERVER'] = f'{address}:{servers[-1].port}'
                 run_all = subprocess.Popen([str(HERE / 'run-all.sh'), phase], env=env, stdout=log,
                                            stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
                 try:
@@ -193,21 +244,23 @@ def run_phase(phase, amuled, amuleapi):
                 error = f'run-all.sh exited with {run_all.returncode}'
             elif daemon.poll() is not None:
                 error = f'amuled exited with {daemon.returncode} during the phase'
-        except RuntimeError as exception:
-            error = str(exception)
+        except (AssertionError, EOFError, OSError, RuntimeError) as exception:
+            error = str(exception) or repr(exception)
         finally:
-            try:
-                stop_daemon(daemon, timeout=30, check=error is None)
-            except AssertionError as exception:
-                error = str(exception)
+            for stop in (second.close, lambda: daemon and stop_daemon(daemon, timeout=30, check=error is None)):
+                try:
+                    stop()
+                except AssertionError as exception:
+                    error = error or str(exception)
             for server in servers:
                 server.close()
         text = output.read_text(errors='replace') if output.exists() else ''
         if error is not None:
-            for path in (root / 'amuleapi.log', core / 'console.log', core / 'logfile'):
+            for path in (root / 'amuleapi.log', core / 'console.log', core / 'logfile',
+                         root / 'second' / 'logfile'):
                 if path.exists():
                     tail = path.read_text(errors='replace').splitlines()[-200:]
-                    text += '\n'.join(['', f'----- {path.name} -----', *tail])
+                    text += '\n'.join(['', f'----- {path.relative_to(root)} -----', *tail])
             text += f'\n{phase}: {error}\n'
     return error is None, time.monotonic() - start, text
 
@@ -227,7 +280,8 @@ def main():
 
     on_disk = sorted(path.name for path in HERE.glob('[0-9]*.sh'))
     # A stale name here would quietly shrink what runs.
-    unknown = {*NEEDS_NETWORK, *NEEDS_SERVER, *NEEDS_EVENTS, *AMULE_CONF, *LONGEST, *args.phases}.difference(on_disk)
+    unknown = {*NEEDS_NETWORK, *NEEDS_SERVER, *NEEDS_CLIENT, *NEEDS_HALF_DONE, *NEEDS_FINISHED, *NEEDS_AUDIO,
+               *NEEDS_EVENTS, *AMULE_CONF, *LONGEST, *args.phases}.difference(on_disk)
     if unknown:
         parser.error('no such phase: ' + ', '.join(sorted(unknown)))
     phases = args.phases or [name for name in on_disk if name not in NEEDS_NETWORK]

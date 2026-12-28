@@ -21,17 +21,6 @@
 set -u
 set -o pipefail
 
-# The isolated search fixture enables Kad with an empty nodes.dat and never
-# joins a public network. Reuse it so a real accepted search drives the SSE test.
-SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
-if [ "${1:-}" = "--offline" ]; then
-	: "${AMULEAPI_BIN:?Run through run-all.sh or set AMULEAPI_BIN}"
-	. "$SCRIPT_DIR/lib/amuleapi-bin.sh"
-	AMULED_BIN=${AMULED_BIN:-$(_find_amuled_bin "$AMULEAPI_BIN")}
-	exec python3 "$SCRIPT_DIR/../../tests/AllSearchApiSmoke.py" \
-		"$AMULED_BIN" "$AMULEAPI_BIN" "$SCRIPT_DIR/26-rfc-followup-endpoints.sh"
-fi
-
 . "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 
 SSE_PROBE_HASH="0031c9cba65c50dd2015c184b2ca2c90"
@@ -211,7 +200,7 @@ if [ -n "$ADDR" ] && [ "$ADDR" != "null" ]; then
 		_fail "address alias connect" "expected 200/202, got $RC"
 	fi
 else
-	_skip "address-keyed server connect (no servers in cache)"
+	_missing "address-keyed server connect (no servers in cache)"
 fi
 
 # --- 5. DELETE /logs/amule + freshness. --------------------------
@@ -423,7 +412,7 @@ if [ -n "$FIRST_CLIENT" ]; then
 			"a /clients object is missing upload_file_name/download_file_name or it is neither string nor null"
 	fi
 else
-	_skip "/clients base filename-field check (no peers connected)"
+	_missing "/clients base filename-field check (no peers connected)"
 fi
 
 # --- 9a-ter. friends-list flag on the LIST object (issue #1475) ---
@@ -457,7 +446,7 @@ if [ -n "$FIRST_CLIENT" ]; then
 			"a /clients object is missing credit_ratio, has the wrong type, or is out of range"
 	fi
 else
-	_skip "/clients friend-field check (no peers connected)"
+	_missing "/clients friend-field check (no peers connected)"
 fi
 
 # --- 9b. /clients/{ecid} detail (issue #422). --------------------
@@ -483,7 +472,7 @@ if [ -n "$FIRST_ECID" ]; then
 		_fail "clients detail shape" "missing detail fields: $DETAIL"
 	fi
 else
-	_skip "/clients/{ecid} detail 200 (no peers connected)"
+	_missing "/clients/{ecid} detail 200 (no peers connected)"
 fi
 # Unknown ecid → 404 (0xFFFFFFFF is effectively never a live ECID)
 RC=$(curl -s -o /dev/null -w "%{http_code}" "${H_AUTH[@]}" "$API/clients/4294967295")
@@ -531,18 +520,13 @@ _wait_for_diff_resume() {
 
 # --- 10. /events ?channels= filter. ------------------------------
 # Test 8 left the daemon disconnected. Restore both networks for subsequent
-# live phases. The fixture only restarts its contact-free Kad component, which
-# accepts an All search without joining the public network.
-CONNECT_NETWORK=both
-if [ "${1:-}" = "--fixture-ready" ]; then
-	CONNECT_NETWORK=kad
-fi
+# live phases.
 RC=$(curl -s -o /dev/null -w "%{http_code}" -X POST "${H_AUTH[@]}" \
-	-H "Content-Type: application/json" -d "{\"network\":\"$CONNECT_NETWORK\"}" "$API/networks/connect")
+	-H "Content-Type: application/json" -d '{"network":"both"}' "$API/networks/connect")
 if [ "$RC" = "202" ]; then
-	_pass "reconnect $CONNECT_NETWORK → 202"
+	_pass "reconnect both → 202"
 else
-	_fail "reconnect $CONNECT_NETWORK" "expected 202, got $RC"
+	_fail "reconnect both" "expected 202, got $RC"
 fi
 : > "$SSE"
 ( curl -s -m 20 -N "${H_AUTH[@]}" \
@@ -625,7 +609,7 @@ kill $PID 2>/dev/null
 wait $PID 2>/dev/null
 PID=
 
-# Match the newly accepted search, not progress from the fixture's restored one.
+# Match the newly accepted search, not progress from an older one.
 if awk '/^event: / { progress = ($0 == "event: search_progress") }
 	progress && /^data: / { sub(/^data: /, ""); print }' "$SSE" \
 	| jq -es --argjson sid "${SEARCH_ID:-0}" 'any(.[]; .search_id == $sid and .type == "all")' >/dev/null 2>&1; then

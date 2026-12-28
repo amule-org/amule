@@ -205,7 +205,7 @@ if [ -n "$NOADDR_ECID" ]; then
 	_curl -H "$AUTH" "$API/clients/$NOADDR_ECID"
 	_assert_json_eq '.kad_port' null 'client detail nulls kad_port with the address and port'
 else
-	_skip 'client detail kad_port check: every connected client has an address'
+	_missing 'client detail kad_port check: every connected client has an address'
 fi
 
 # `last_received_at` is the partfile's last-changed stamp, which amuled reads

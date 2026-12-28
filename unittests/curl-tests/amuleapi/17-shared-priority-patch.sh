@@ -34,13 +34,18 @@ sleep 4
 
 # Pick the first shared file for testing — order-independent across
 # operator's libraries. /shared is the broader surface (completed
-# knownfiles + downloading-and-shared partfiles).
+# knownfiles + downloading-and-shared partfiles). A finished one if there
+# is any: renaming a download renames no file on the disk.
 _need_shared_file "$ADMIN_TOKEN" \
 	|| _die "set AMULE_SHARED_DIR to a directory amuled shares so the smoke can plant a fixture"
-TEST_HASH=$(printf '%s' "$CURL_BODY" | jq -r '.shared[0].hash')
-SAVED_PRIORITY=$(printf '%s' "$CURL_BODY" | jq -r '.shared[0].priority')
-SAVED_AUTO=$(printf '%s' "$CURL_BODY" | jq -r '.shared[0].priority_auto')
-SAVED_NAME=$(printf '%s' "$CURL_BODY" | jq -r '.shared[0].name')
+SHARED=$CURL_BODY
+_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/downloads"
+PICK=$(jq -cn --argjson d "$CURL_BODY" --argjson s "$SHARED" \
+	'first($s.shared[] | select(.hash | IN($d.downloads[].hash) | not)) // $s.shared[0]')
+TEST_HASH=$(printf '%s' "$PICK" | jq -r '.hash')
+SAVED_PRIORITY=$(printf '%s' "$PICK" | jq -r '.priority')
+SAVED_AUTO=$(printf '%s' "$PICK" | jq -r '.priority_auto')
+SAVED_NAME=$(printf '%s' "$PICK" | jq -r '.name')
 echo "    info: saved hash=$TEST_HASH priority=$SAVED_PRIORITY priority_auto=$SAVED_AUTO name=$SAVED_NAME"
 
 # --- 1. Auth + admin gate. -----------------------------------------
@@ -206,7 +211,7 @@ SH_BODY=$CURL_BODY
 BOTH_HASH=$(jq -rn --argjson d "$DL_BODY" --argjson s "$SH_BODY" \
 	'([$d.downloads[].hash] - ([$d.downloads[].hash] - [$s.shared[].hash]))[0] // ""')
 if [ -z "$BOTH_HASH" ]; then
-	echo "    info: no downloading-and-shared partfile present; skipping independence check"
+	_missing "no downloading-and-shared partfile present; skipping independence check"
 else
 	echo "    info: both-file hash=$BOTH_HASH"
 	B_DL_PRIO=$(jq -rn --argjson d "$DL_BODY" --arg h "$BOTH_HASH" \

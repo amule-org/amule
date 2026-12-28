@@ -782,7 +782,7 @@ if [ -n "$PART_HASH" ]; then
 	_assert_json_eq '.error.code' partfile_unsupported \
 		"partfile → error.code=partfile_unsupported"
 else
-	_skip "partfile 409 guard (no incomplete shared file in the library)"
+	_missing "partfile 409 guard (no incomplete shared file in the library)"
 fi
 
 # --- Summary. -----------------------------------------------------
