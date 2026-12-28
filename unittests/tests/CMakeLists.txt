@@ -5038,6 +5038,10 @@ if (BUILD_DAEMON AND ENABLE_INTEGRATION_TESTS AND CMAKE_SYSTEM_NAME STREQUAL "Li
 		COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/WriteBackpressureIntegrationTest.py
 			$<TARGET_FILE:amuled> $<TARGET_FILE:WriteBufferStall>)
 	set_tests_properties (WriteBackpressureIntegrationTest PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE)
+	add_test (NAME PartFileLostDataIntegrationTest
+		COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/PartFileLostDataIntegrationTest.py
+			$<TARGET_FILE:amuled> $<TARGET_FILE:WriteBufferStall>)
+	set_tests_properties (PartFileLostDataIntegrationTest PROPERTIES LABELS "integration")
 endif ()
 
 # Production Kad policies with deterministic clocks.
@@ -5139,6 +5143,7 @@ foreach (ec_wire_test IN ITEMS
 	OfferFilesLiveLimitsTest
 	PacketReceiveIntegrationTest
 	PagedFirstUpdateIntegrationTest
+	PartFileLostDataIntegrationTest
 	PartialUpdatePollingIntegrationTest
 	PublishMetrics-kad2
 	PathDefaultsIntegrationTest

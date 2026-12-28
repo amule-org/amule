@@ -393,6 +393,7 @@ CPartFile::~CPartFile()
 		// FlushBuffer drains buffered writes / harvests Phase 2's PB_WRITTEN items into
 		// m_aChangedPart. Phase 3 itself returns early due to m_inDestructor.
 		FlushBuffer();
+		DropUnwrittenData(); // on a full disk, say
 
 		// Sync-hash any parts still flagged dirty in m_aChangedPart.
 		//
@@ -852,6 +853,8 @@ uint8 CPartFile::LoadPartFile(
 			}
 
 			repaired = true;
+			// Gap tags may be missing, and their ranges would count as complete: rehash.
+			m_lastDateChanged = 0;
 			AddLogLineC(_("Recovered all available file info :D - Trying to use it..."));
 		} else {
 			AddLogErrorC(_("Unable to recover file info :("));
@@ -3245,6 +3248,24 @@ bool CPartFile::CachedFreeSpaceAllows() const
 	return FreeSpaceAllows(free, 0, thePrefs::IsCheckDiskspaceEnabled(), thePrefs::GetMinFreeDiskSpace());
 }
 
+void CPartFile::DropUnwrittenData()
+{
+	for (const auto &entry : m_BufferedData_list) {
+		const PartFileBufferedData *item = entry.second;
+		if (item->flushed == PB_WRITTEN) {
+			for (uint64 part = item->start / PARTSIZE; part <= item->end / PARTSIZE; ++part) {
+				m_aChangedPart[part] = true; // to be hashed
+			}
+		} else {
+			// WriteToBuffer() marked it as filled, and the .part.met would keep it so.
+			AddGap(item->start, item->end);
+		}
+	}
+	DeleteContents(m_BufferedData_list);
+	m_nTotalBufferData = 0;
+	m_iWrites = 0;
+}
+
 void CPartFile::PauseForSpace()
 {
 	AddLogWarningC(CFormat(_("WARNING: Not enough free disk-space! Pausing file: %s")) % GetFileName());
@@ -3961,9 +3982,7 @@ void CPartFile::FlushBuffer(bool fromAICHRecoveryDataAvailable)
 					AddDebugLogErrorC(
 						logPartFile, "Error while saving part-file: " + e.what());
 					SetStatus(PS_ERROR);
-					DeleteContents(m_BufferedData_list);
-					m_nTotalBufferData = 0;
-					m_iWrites = 0;
+					DropUnwrittenData();
 					return;
 				}
 				delete item;

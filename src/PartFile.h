@@ -424,6 +424,8 @@ private:
 	bool PutBackRefusedWrites();
 	//! Logs the warning and pauses the file as insufficient.
 	void PauseForSpace();
+	// Write buffers that did not reach the disk: free them, and open their ranges again.
+	void DropUnwrittenData();
 
 	bool IsCorruptedPart(uint16 partnumber);
 
