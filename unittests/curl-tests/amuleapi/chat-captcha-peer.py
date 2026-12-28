@@ -18,17 +18,12 @@ import urllib.error
 import urllib.request
 
 
-# Reuse the suite's EC codec, without its daemon-start or English-log helpers.
+# The helpers of the integration tests.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests"))
-from AmuleApiClient import configure_amuleapi
-from DaemonConfig import EC_PASSWORD, write_amule_conf
-from ECClient import EC, C, integer
-
-
-def unused_port():
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
+from AmuleApiClient import configure_amuleapi, start_amuleapi, wait_amuleapi
+from DaemonConfig import daemon_env, write_amule_conf
+from DaemonRunner import DAEMON_ARGS, free_ports, retry_port_collisions, start_daemon
+from ECClient import C, integer
 
 
 def wait_for(fn, description):
@@ -73,7 +68,7 @@ def send_packet(sock, protocol, opcode, payload):
 
 
 def run(build, work, daemon_override=None, api_override=None):
-    ec_port, http_port, tcp_port = (unused_port() for _ in range(3))
+    ec_port, tcp_port, http_port = free_ports(3, peer_index=1)
     daemon_dir, api_dir = work / "daemon", work / "api"
     daemon_dir.mkdir()
     api_dir.mkdir()
@@ -94,39 +89,28 @@ StaticRoot={Path(__file__).resolve().parents[3] / 'src/webapi/static'}
 """)
     daemon = daemon_override or build / "src/amuled"
     api = api_override or build / "src/webapi/amuleapi"
+    env = daemon_env(work)
     processes = []
-    logs = []
+    api_log = (work / "amuleapi.log").open("w")
     stream = None
     ec = None
     try:
-        for executable, directory, args in [(daemon, daemon_dir, ["-o"]),
-                                             (api, api_dir, ["--foreground"])]:
-            log = (work / (executable.name + ".log")).open("w")
-            logs.append(log)
-            if executable == api:
-                configure_amuleapi(api, api_dir, None, log, admin="captcha-admin")
-            processes.append(subprocess.Popen([str(executable), "--config-dir", str(directory), *args],
-                                               stdout=log, stderr=log))
-            if executable == daemon:
-                def ec_ready():
-                    with socket.create_connection(("127.0.0.1", ec_port), timeout=0.2):
-                        return True
-                wait_for(ec_ready, "daemon EC listener")
+        proc, ec = start_daemon(str(daemon), daemon_dir, (ec_port, tcp_port), env=env,
+                                args=(*DAEMON_ARGS, "-o"), console="../amuled.log")
+        processes.append(proc)
+        configure_amuleapi(api, api_dir, env, api_log, admin="captcha-admin")
+        processes.append(start_amuleapi(api, api_dir, ec_port, http_port, env, api_log))
         root = f"http://127.0.0.1:{http_port}/api/v1"
-        token = ""
+        token = wait_amuleapi(processes[-1], root, api_log.name, password="captcha-admin")
 
         def request(path, body=None, method=None):
-            headers = {"Content-Type": "application/json"}
-            if token:
-                headers["Authorization"] = "Bearer " + token
+            headers = {"Content-Type": "application/json", "Authorization": "Bearer " + token}
             req = urllib.request.Request(root + path, headers=headers, method=method,
                                          data=None if body is None else json.dumps(body).encode())
             with urllib.request.urlopen(req, timeout=3) as resp:
                 data = resp.read()
                 return json.loads(data) if data else None
 
-        wait_for(lambda: request("/health"), "API startup")
-        token = request("/auth/login?include_token=true", {"password": "captcha-admin"})["token"]
         # The daemon defaults on when the keys are absent; API writes preserve the
         # CAPTCHA sub-option independently of its advanced-filter parent.
         prefs = request("/preferences")["message_filter"]
@@ -139,7 +123,6 @@ StaticRoot={Path(__file__).resolve().parents[3] / 'src/webapi/static'}
             assert all(current[key] == value for key, value in values.items()), current
         stream = urllib.request.urlopen(urllib.request.Request(root + "/events",
             headers={"Authorization": "Bearer " + token}), timeout=15)
-        ec = EC(ec_port, password=EC_PASSWORD)
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))
             listener.listen()
@@ -322,7 +305,7 @@ StaticRoot={Path(__file__).resolve().parents[3] / 'src/webapi/static'}
                     last_challenge = messages[-1]["id"]
                     request(f"/chats/{address}", method="DELETE")
                     rejected_answer(last_challenge)
-                    rejected_answer(last_challenge, target=f"127.0.0.1:{unused_port()}")
+                    rejected_answer(last_challenge, target=f"127.0.0.1:{free_ports(1)[0]}")
                     # Session closure must not allow the peer to recreate a transcript.
                     send_packet(sock, 0xC5, 0xA5, b"\x00" + bmp)
                     time.sleep(1.2)
@@ -355,8 +338,6 @@ StaticRoot={Path(__file__).resolve().parents[3] / 'src/webapi/static'}
                     request(f"/chats/{address}", method="DELETE")
         print("PASS: local peer challenge, image validation, retry, success, exhausted attempts, duplicate/unsolicited packets, REST, SSE, reconnect, close/reopen, delayed results and stale answers")
     except Exception:
-        for log in logs:
-            log.flush()
         for file in work.glob("*.log"):
             print(file.name + ":\n" + file.read_text()[-6000:])
         raise
@@ -372,8 +353,7 @@ StaticRoot={Path(__file__).resolve().parents[3] / 'src/webapi/static'}
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait()
-        for log in logs:
-            log.close()
+        api_log.close()
 
 
 if __name__ == "__main__":
@@ -382,7 +362,11 @@ if __name__ == "__main__":
     parser.add_argument("--amuled", type=Path, help="Explicit daemon executable (CTest)")
     parser.add_argument("--amuleapi", type=Path, help="Explicit API executable (CTest)")
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix="amule-captcha-test-") as directory:
-        run(args.build_dir.resolve(), Path(directory),
-            args.amuled.resolve() if args.amuled else None,
-            args.amuleapi.resolve() if args.amuleapi else None)
+
+    def attempt():
+        with tempfile.TemporaryDirectory(prefix="amule-captcha-test-") as directory:
+            run(args.build_dir.resolve(), Path(directory),
+                args.amuled.resolve() if args.amuled else None,
+                args.amuleapi.resolve() if args.amuleapi else None)
+
+    retry_port_collisions(attempt)
