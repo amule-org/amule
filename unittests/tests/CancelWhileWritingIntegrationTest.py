@@ -31,7 +31,8 @@ def run(binary, shim):
         gate.touch()
         preload = ':'.join(filter(None, [os.environ.get('AMULE_TEST_PRELOAD_RUNTIME'), shim]))
         # MALLOC_PERTURB_: freed memory changes, so its use shows.
-        env = daemon_env(root, LD_PRELOAD=preload, AMULE_TEST_WRITE_GATE=gate, MALLOC_PERTURB_=165)
+        env = daemon_env(root, LD_PRELOAD=preload, AMULE_TEST_WRITE_GATE=gate, MALLOC_PERTURB_=165,
+                         AMULE_TEST_WRITE_HOLD_AFTER=LIMIT // 8 + (4 << 20))
         try:
             with running_daemon(binary, root, ports, env=env) as (proc, ec):
                 # Once an eighth of the buffer limit is full, aMule hands data to the write thread:
@@ -42,14 +43,11 @@ def run(binary, shim):
                     source.start(ports[1])
                     wait_for(proc, 'the data', lambda: source.requested > received, 60)
                 parts = [root / 'Temp/001.part', root / 'Temp/002.part']
-                # Hold the write thread again in the next batch.
+                # The writes go on, and are held again in the data of the first download that is in
+                # the next batch.
                 gate.unlink()
-                deadline = time.monotonic() + 20
-                while parts[0].stat().st_blocks * 512 < LIMIT // 8 + (1 << 20):
-                    assert time.monotonic() < deadline, 'nothing was written'
-                gate.touch()
-                time.sleep(0.5)
-                assert parts[1].stat().st_blocks == 0, 'the batch was over too soon'
+                wait_for(proc, 'the next hold', gate.exists, 60)
+                assert parts[1].stat().st_blocks == 0, 'the second download was written too'
                 # The cancel of the second waits for the write of the first, which is held.
                 threading.Timer(1, lambda: gate.unlink(missing_ok=True)).start()
                 assert ec.call(C['EC_OP_PARTFILE_DELETE'], [
