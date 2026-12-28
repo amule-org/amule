@@ -43,6 +43,8 @@ struct ServerStatus
 	std::uint32_t udpFlags = 0;
 	std::uint32_t lowIDUsers = 0;
 	std::uint32_t udpKey = 0;
+	// Lugdunum's answer to a plain ping has neither port.
+	bool hasObfuscationPorts = false;
 	std::uint16_t tcpObfuscationPort = 0;
 	std::uint16_t udpObfuscationPort = 0;
 };
@@ -72,8 +74,10 @@ void ApplyServerStatus(Server &server,
 		server.SetUDPFlags(status.udpFlags);
 		server.SetUDPStatusKnown();
 		server.SetServerKeyUDP(status.udpKey);
-		server.SetObfuscationPortTCP(status.tcpObfuscationPort);
-		server.SetObfuscationPortUDP(status.udpObfuscationPort);
+		if (status.hasObfuscationPorts) {
+			server.SetObfuscationPortTCP(status.tcpObfuscationPort);
+			server.SetObfuscationPortUDP(status.udpObfuscationPort);
+		}
 	} else {
 		// The /64 key and the IPv6 UDP obfuscation port, apart from the IPv4 key and the IPv4 ports
 		// above: an IPv6 answer must not disturb the IPv4 exchange, and the key is the server's for

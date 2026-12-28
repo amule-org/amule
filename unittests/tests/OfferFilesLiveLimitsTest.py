@@ -24,7 +24,9 @@ def uint32_tag(name, value):
 
 
 class Server:
-    def __init__(self):
+    def __init__(self, fields=None):
+        """fields: the tags of OP_SERVERIDENT when the daemon asks for v1, and then no UDP limits."""
+        self.fields = fields
         # Reserve the ED2K UDP port (TCP + 4) along with the TCP listener.
         while True:
             self.tcp = socket.socket()
@@ -57,7 +59,7 @@ class Server:
         try:
             while True:
                 data, address = self.udp.recvfrom(4096)
-                if data[:2] == b'\xe3\x96' and len(data) >= 6:
+                if data[:2] == b'\xe3\x96' and len(data) >= 6 and self.fields is None:
                     self.destination = address
                     self.limits(struct.unpack_from('<I', data, 2)[0])
         except OSError:
@@ -70,8 +72,9 @@ class Server:
                 protocol, length = struct.unpack('<BI', exact(self.peer, 5))
                 body = exact(self.peer, length)
                 if body[0] == 1:
-                    fields = [('offerfiles_v', 1), ('offerfiles_batch_max', 2),
-                              ('offerfiles_min_interval_ms', 500), (0x88, 6), (0x89, 201)]
+                    fields = self.fields or [
+                        ('offerfiles_v', 1), ('offerfiles_batch_max', 2),
+                        ('offerfiles_min_interval_ms', 500), (0x88, 6), (0x89, 201)]
                     if login_tags(body[1:]).get(b'offerfiles_v') == 1:
                         identity = (bytes(22) + struct.pack('<I', len(fields))
                                     + b''.join(uint32_tag(*field) for field in fields))
@@ -85,7 +88,7 @@ class Server:
                 elif body[0] == 0x15:
                     payload = zlib.decompress(body[1:]) if protocol == 0xd4 else body[1:]
                     self.offers.append(struct.unpack_from('<I', payload)[0])
-                    if len(self.offers) == 1:
+                    if len(self.offers) == 1 and self.fields is None:
                         self.limits()
         except (OSError, EOFError) as error:
             if not self.stopping:
@@ -129,6 +132,32 @@ def live_limits(binary):
             assert server.offers == [2, 2, 2], server.offers
             assert not server.errors, server.errors
             print('Idle publication resumed after live UDP soft limit increased: PASS')
+        except BaseException:
+            if (root / 'logfile').exists():
+                print((root / 'logfile').read_text(errors='replace')[-12000:])
+            raise
+        finally:
+            server.close()
+            if process:
+                stop(process)
+
+
+def login_limits(binary, soft, hard, first_offer):
+    """The limits of a server without v1 come with its OP_SERVERIDENT and bound the first offer."""
+    with tempfile.TemporaryDirectory(prefix='amule-offerfiles-login-limits-') as tmp:
+        root = Path(tmp) / 'client'
+        server = Server([(0x88, soft), (0x89, hard)])
+        process = None
+        try:
+            process, ec = daemon(binary, root, 6, 'login-limits', True)
+            connect(ec, server.port)
+            wait_for(lambda: server.offers, timeout=15)
+            fields = ec.call(C['EC_OP_GET_SERVER_LIST'])[1][C['EC_TAG_SERVER']][1]
+            listed = [fields.get(C[f'EC_TAG_SERVER_FILES_{name}'], (0, {}))[0] for name in ('SOFT', 'HARD')]
+            assert listed == [soft, hard], listed
+            assert server.offers == [first_offer], server.offers
+            assert not server.errors, server.errors
+            print(f'First offer within the login limits {soft} and {hard}: PASS')
         except BaseException:
             if (root / 'logfile').exists():
                 print((root / 'logfile').read_text(errors='replace')[-12000:])
@@ -227,8 +256,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('daemon')
     args = parser.parse_args()
-    # Each on its own, so a port collision repeats one scenario, not all four.
+    # Each on its own, so a port collision repeats one scenario, not all of them.
     retry_port_collisions(live_limits, args.daemon)
+    retry_port_collisions(login_limits, args.daemon, 4, 100, 4)
+    retry_port_collisions(login_limits, args.daemon, 5, 3, 2)
     retry_port_collisions(known_file_after_idle, args.daemon, True)
     retry_port_collisions(empty_library, args.daemon)
     retry_port_collisions(known_file_after_idle, args.daemon, False)

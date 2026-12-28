@@ -94,6 +94,7 @@ ServerStatusReply::ServerStatus ReadServerStatus(CMemFile &packet, unsigned size
 				if (size >= 32) {
 					status.lowIDUsers = packet.ReadUInt32();
 					if (size >= 40) {
+						status.hasObfuscationPorts = true;
 						status.udpObfuscationPort = packet.ReadUInt16();
 						status.tcpObfuscationPort = packet.ReadUInt16();
 						status.udpKey = packet.ReadUInt32();

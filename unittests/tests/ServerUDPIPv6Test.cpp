@@ -174,6 +174,7 @@ ServerStatus SampleStatus()
 	s.udpFlags = 0x66;
 	s.lowIDUsers = 77;
 	s.udpKey = 0x88;
+	s.hasObfuscationPorts = true;
 	s.tcpObfuscationPort = 99;
 	s.udpObfuscationPort = 111;
 	return s;
@@ -390,6 +391,27 @@ TEST(ServerUDPIPv6, IPv4AnswerWritesEveryField)
 	ASSERT_EQUALS(0x88u, server.udpKey);
 	ASSERT_EQUALS(99u, static_cast<std::uint32_t>(server.tcpPort));
 	ASSERT_EQUALS(111u, static_cast<std::uint32_t>(server.udpPort));
+}
+
+TEST(ServerUDPIPv6, IPv4AnswerWithoutPortsKeepsThePortsButNotTheKey)
+{
+	FakeServer server;
+	ApplyServerStatus(server, SampleStatus(), false, 0);
+	ServerStatus plain;
+	plain.users = 12;
+	plain.udpFlags = 0x67;
+	ApplyServerStatus(server, plain, false, 0);
+	ASSERT_EQUALS(12u, server.users);
+	ASSERT_EQUALS(0x67u, server.flags);
+	ASSERT_EQUALS(0u, server.udpKey);
+	ASSERT_EQUALS(99u, static_cast<std::uint32_t>(server.tcpPort));
+	ASSERT_EQUALS(111u, static_cast<std::uint32_t>(server.udpPort));
+
+	// An answer that has the ports, both 0, clears them.
+	plain.hasObfuscationPorts = true;
+	ApplyServerStatus(server, plain, false, 0);
+	ASSERT_EQUALS(0u, static_cast<std::uint32_t>(server.tcpPort));
+	ASSERT_EQUALS(0u, static_cast<std::uint32_t>(server.udpPort));
 }
 
 TEST(ServerUDPIPv6, IPv6AnswerLeavesTheIPv4FieldsAlone)

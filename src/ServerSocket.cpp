@@ -774,6 +774,8 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 				// The same for the callback offer.
 				bool ipv6CallbackOffered = false;
 #endif
+				uint32 softFiles = 0;
+				uint32 hardFiles = 0;
 				for (uint32 i = 0; i < nTags; i++) {
 					// Force Unicode=true rather than relying on the server's
 					// SRV_TCPFLG_UNICODE bit: many real-world servers ship
@@ -789,6 +791,10 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 						update->SetListName(tag.GetStr());
 					} else if (update && tag.GetNameID() == ST_DESCRIPTION) {
 						update->SetDescription(tag.GetStr());
+					} else if (tag.GetNameID() == ST_SOFTFILES && tag.IsInt()) {
+						softFiles = static_cast<uint32>(tag.GetInt());
+					} else if (tag.GetNameID() == ST_HARDFILES && tag.IsInt()) {
+						hardFiles = static_cast<uint32>(tag.GetInt());
 					} else if (tag.GetNameID() == ST_IPV6 && tag.IsHash()) {
 						// A mistyped tag is skipped like a missing one: GetHash()
 						// asserts on it.
@@ -868,6 +874,17 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 					m_offerFilesPolicy.Commit(data.GetPosition() == data.GetLength()
 									  ? offerFiles
 									  : COfferFilesAdvertisement());
+				}
+				if (!m_offerFilesPolicy.Get()) {
+					// The limits hold for a server without OFFERFILES v1 too.
+					for (CServer *server : { cur_server, update }) {
+						if (server && softFiles) {
+							server->SetSoftFiles(softFiles);
+						}
+						if (server && hardFiles) {
+							server->SetHardFiles(hardFiles);
+						}
+					}
 				}
 				if (firstIdent && m_offerFilesPolicy.Get()) {
 					if (m_offerFilesPublication.EarlyBatchExceeds(

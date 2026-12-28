@@ -4128,6 +4128,11 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				${CMAKE_CURRENT_SOURCE_DIR}/SearchResultTagsIntegrationTest.py $<TARGET_FILE:amuled>
 		)
 		set_tests_properties (SearchResultTagsIntegrationTest PROPERTIES LABELS "integration")
+		add_test (NAME ServerObfuscationPortIntegrationTest
+			COMMAND ${Python3_EXECUTABLE} -u
+				${CMAKE_CURRENT_SOURCE_DIR}/ServerObfuscationPortIntegrationTest.py $<TARGET_FILE:amuled>
+		)
+		set_tests_properties (ServerObfuscationPortIntegrationTest PROPERTIES LABELS "integration")
 		add_test (NAME PacketReceiveIntegrationTest
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/PacketReceiveIntegrationTest.py $<TARGET_FILE:amuled>
@@ -5127,6 +5132,7 @@ foreach (ec_wire_test IN ITEMS
 	ServerListGuiIntegrationTest
 	ServerListSourcesIntegrationTest
 	ServerLoginRejectedIntegrationTest
+	ServerObfuscationPortIntegrationTest
 	ServerTrustIntegrationTest
 	ShareExcludeDefaultsIntegrationTest
 	ShareExclusionLifecycleIntegrationTest
