@@ -104,8 +104,10 @@ bool CUploadQueue::TryStartUploadCallback(
 	facts.directThrottled = IsDirectCallbackThrottled(
 		client->GetLastDirectCallbackRequest(), now, PeerAddressing::kCallbackRequestThrottleMs);
 	facts.directTried = client->m_uploadDirectCallbackTried;
-	facts.onOurServer =
-		theApp->serverconnect->IsLocalServer(client->GetServerIP(), client->GetServerPort());
+	// A HighID met over IPv6 has ID 0 here, which no server can call.
+	const bool serverCanCallIt = client->GetUserIDHybrid() != 0;
+	facts.onOurServer = serverCanCallIt && theApp->serverconnect->IsLocalServer(
+						       client->GetServerIP(), client->GetServerPort());
 	facts.kadBuddyCallback = client->IsUploadKadBuddyCallbackPossible();
 	facts.kadBuddyThrottled = Kademlia::IsKadCallbackThrottled(client->GetKadCallbackSentTime(), now);
 	facts.kadBuddyTried = client->m_uploadKadBuddyCallbackTried;
@@ -124,6 +126,9 @@ bool CUploadQueue::TryStartUploadCallback(
 			logLocalClient, "Started Kad buddy upload callback to " + client->GetFullIP());
 	} else {
 #ifdef ENABLE_NAT_TRAVERSAL
+		if (!serverCanCallIt) {
+			return false;
+		}
 		// Each route reports whether it actually sent: with no route, or with the NAT-T
 		// settings off, the peer must not be marked spent nor fill the in-flight ceiling.
 		if (client->TrySendForeignNatCallbackRequest(kUploadCallbackForeignTargetShare)) {

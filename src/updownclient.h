@@ -413,6 +413,11 @@ public:
 	bool IsCallableIPv6Contact() const;
 
 private:
+	//! Whether a LowID's dial failed in this round of contact attempts: it is called back instead.
+	bool IPv6DialFailedThisRound() const
+	{
+		return HasLowID() && (m_contact.failedRoutes & SourceRouteBit(ESourceRoute::Dial)) != 0;
+	}
 	//! How this client is reached: Refuse exactly where CheckContactPreconditions() declines it.
 	EContactRoute ContactRoute() const;
 	SContactFacts ContactFactsFor(const CNetworkAddress &address) const;
@@ -723,6 +728,8 @@ public:
 		m_dwLastUpRequest = ::GetTickCount64();
 		m_uploadTurnFailures = 0;
 		ClearUploadCallbackRecord();
+		// The peer is there: worth one more dial at its turn.
+		m_unansweredNativeIPv6 = CNetworkAddress::Absent();
 	}
 	uint64 GetLastUpRequest() const { return m_dwLastUpRequest; }
 	//! @a route: how the request went out, which names the connection that answers it.
@@ -1483,6 +1490,9 @@ private:
 	CNetworkAddress m_preparedDialAddress;
 	CNetworkAddress m_dialledIPv6Address;
 	CNetworkAddress m_unansweredIPv6Address;
+	//! Our dial to the native IPv6 this peer is known by went unanswered. Apart from the field above:
+	//! an unanswered advertisement falls back to this address, so one field would alternate.
+	CNetworkAddress m_unansweredNativeIPv6;
 	uint32 m_dwServerIP;
 	uint32 m_nUserIDHybrid;
 	uint16_t m_nUserPort;

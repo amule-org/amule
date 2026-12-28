@@ -200,6 +200,7 @@ void CUpDownClient::Init()
 	m_preparedDialAddress = CNetworkAddress::Absent();
 	m_dialledIPv6Address = CNetworkAddress::Absent();
 	m_unansweredIPv6Address = CNetworkAddress::Absent();
+	m_unansweredNativeIPv6 = CNetworkAddress::Absent();
 	credits = NULL;
 	m_byChatstate = MS_NONE;
 	m_nKadState = KS_NONE;
@@ -1630,6 +1631,8 @@ bool CUpDownClient::Disconnected(const wxString &strReason, bool bFromSocket)
 #endif
 	if (failedAdvertisedIPv6) {
 		m_unansweredIPv6Address = m_dialledIPv6Address;
+	} else if (m_dialingIPv6) {
+		m_unansweredNativeIPv6 = m_dialledIPv6Address;
 	}
 	if (m_dialingIPv6 && GetUploadState() == US_CONNECTING) {
 		theApp->uploadqueue->RequeueUnreachable(this);
@@ -1943,7 +1946,9 @@ bool CUpDownClient::IsCallableIPv6Contact() const
 {
 	// Asked of the target TryToContact() will freeze and dial. ContactAddress() is the IPv4 identity
 	// for a greeted LowID, which would hide an advertised IPv6 behind a callback that is not needed.
-	return IsDialableWithoutCallback(ContactFactsFor(GetDialAddress()), m_unansweredIPv6Address);
+	const CNetworkAddress target = GetDialAddress();
+	return !IPv6DialFailedThisRound() && target != m_unansweredNativeIPv6 &&
+	       IsDialableWithoutCallback(ContactFactsFor(target), m_unansweredIPv6Address);
 }
 
 // Re-check the standing reasons to refuse this peer, disconnecting it on a hit:
@@ -3193,9 +3198,7 @@ EContactResult CUpDownClient::TryToContact(bool bIgnoreMaxCon)
 	}
 	// A contact we can dial at its IPv6 needs no callback.
 	// A LowID whose IPv6 dial failed is called back instead.
-	const bool dialIPv6 =
-		ContactRoute() == EContactRoute::DialIPv6 &&
-		!(HasLowID() && (m_contact.failedRoutes & SourceRouteBit(ESourceRoute::Dial)) != 0);
+	const bool dialIPv6 = ContactRoute() == EContactRoute::DialIPv6 && !IPv6DialFailedThisRound();
 	if (!dialIPv6) {
 		m_preparedDialAddress = CNetworkAddress::Absent();
 	}
@@ -3900,6 +3903,7 @@ void CUpDownClient::ConnectionEstablished()
 #ifdef ENABLE_IPV6
 	if (m_dialingIPv6) {
 		theStats::AddIPv6Event(EIPv6Event::DialAnswered);
+		m_unansweredNativeIPv6 = CNetworkAddress::Absent();
 	}
 #endif
 	m_dialingIPv6 = false;
