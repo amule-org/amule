@@ -5098,6 +5098,10 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND Python3_Interpreter_FOUND)
 		COMMAND ${Python3_EXECUTABLE}
 			${CMAKE_CURRENT_SOURCE_DIR}/AICHPruneIntegrationTest.py $<TARGET_FILE:amuled>)
 	set_tests_properties (AICHPruneIntegrationTest PROPERTIES SKIP_RETURN_CODE 77 LABELS "integration")
+	add_test (NAME FullDiskIntegrationTest
+		COMMAND ${Python3_EXECUTABLE}
+			${CMAKE_CURRENT_SOURCE_DIR}/FullDiskIntegrationTest.py $<TARGET_FILE:amuled>)
+	set_tests_properties (FullDiskIntegrationTest PROPERTIES SKIP_RETURN_CODE 77 LABELS "integration")
 endif ()
 
 add_executable (ECSRPTest ECSRPTest.cpp ${CMAKE_SOURCE_DIR}/src/LoggerConsole.cpp)

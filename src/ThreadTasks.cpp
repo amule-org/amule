@@ -377,7 +377,7 @@ void CAICHSyncTask::Entry()
 			}
 		}
 
-		uint32 nLastVerifiedPos = 0;
+		uint64 nLastVerifiedPos = 0;
 		try {
 			if (file.ReadUInt8() != KNOWN2_MET_VERSION) {
 				throw CEOFException("Invalid met-file header found, removing file.");
@@ -417,7 +417,7 @@ void CAICHSyncTask::Entry()
 							remaining -= chunk;
 						}
 						++keptCount;
-						nLastVerifiedPos = static_cast<uint32>(file.GetPosition());
+						nLastVerifiedPos = file.GetPosition();
 					} else {
 						nLastVerifiedPos =
 							file.Seek(static_cast<wxFileOffset>(hashsetBytes),

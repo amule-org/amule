@@ -210,12 +210,7 @@ void CClientCreditsList::SaveList()
 	wxString name(thePrefs::GetConfigDir() + CLIENTS_MET_FILENAME);
 	CFile file;
 
-	if (!file.Create(name, true)) {
-		AddDebugLogErrorC(logCredits, "Failed to create creditfile");
-		return;
-	}
-
-	if (file.Open(name, CFile::write)) {
+	if (file.Open(name, CFile::write_safe)) {
 		try {
 			uint32 count = 0;
 
@@ -250,11 +245,12 @@ void CClientCreditsList::SaveList()
 			// byte 5.
 			file.Seek(0, wxFromEnd);
 			SaveMetaTrailer(file);
+			file.Close(); // replaces the old file
 		} catch (const CIOFailureException &e) {
 			AddDebugLogErrorC(logCredits, "IO failure while saving clients.met: " + e.what());
 		}
 	} else {
-		AddDebugLogErrorC(logCredits, "Failed to open existing creditfile!");
+		AddDebugLogErrorC(logCredits, "Failed to create creditfile");
 	}
 }
 

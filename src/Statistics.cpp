@@ -574,16 +574,18 @@ void CStatistics::Save()
 		CFile f;
 
 		try {
-			if (f.Open(JoinPaths(thePrefs::GetConfigDir(), "statistics.dat"), CFile::write)) {
+			if (f.Open(JoinPaths(thePrefs::GetConfigDir(), "statistics.dat"),
+				    CFile::write_safe)) {
 				f.WriteUInt8(0); /* version */
 				f.WriteUInt64(s_totalSent);
 				f.WriteUInt64(s_totalReceived);
 				// Explicit so a buffered write error surfaces here, not in the destructor.
-				f.Close();
+				// Replaces the old file. After a failure, the next tick tries again.
+				if (f.Close()) {
+					s_statsNeedSave = false;
+				}
 			}
-			s_statsNeedSave = false;
 		} catch (const CIOFailureException &e) {
-			// Leave s_statsNeedSave set so the next tick retries.
 			AddDebugLogErrorC(logGeneral, "IO failure while saving statistics: " + e.what());
 		}
 	}

@@ -122,12 +122,12 @@ void CPrefs::WriteFile()
 {
 	try {
 		CFile file;
-		if (file.Open(m_filename, CFile::write)) {
+		if (file.Open(m_filename, CFile::write_safe)) {
 			file.WriteUInt32(m_publicIP.Get());
 			file.WriteUInt16(0); // This is no longer used.
 			file.WriteUInt128(m_clientID);
 			file.WriteUInt8(0); // This is to tell older clients there are no tags..
-			file.Close();
+			file.Close();       // replaces the old file
 		}
 	} catch (const CIOFailureException &e) {
 		AddDebugLogErrorC(logKadPrefs, "IO failure while saving kad-prefs: " + e.what());

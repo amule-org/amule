@@ -63,7 +63,6 @@
 #include <common/Format.h>
 #include "IPFilter.h"
 #include <common/FileFunctions.h> // Needed for UnpackArchive
-#include <common/TextFile.h>      // Needed for CTextFile
 
 CServerList::CServerList()
 {
@@ -586,22 +585,16 @@ void CServerList::LoadStaticServers()
 
 void CServerList::SaveStaticServers()
 {
-	CTextFile file;
-	if (!file.Open(m_staticServersConfig, CTextFile::write)) {
-		AddLogLineN(CFormat(_("Failed to open '%s'")) % m_staticServersConfig);
-		return;
-	}
-
+	wxArrayString lines;
 	for (CInternalList::const_iterator it = m_servers.begin(); it != m_servers.end(); ++it) {
 		const CServer *server = *it;
 
 		if (server->IsStaticMember()) {
-			file.WriteLine(CFormat("%s:%u,%u,%s") % server->GetAddress() % server->GetPort() %
-				       server->GetPreferences() % server->GetListName());
+			lines.Add(CFormat("%s:%u,%u,%s") % server->GetAddress() % server->GetPort() %
+				  server->GetPreferences() % server->GetListName());
 		}
 	}
-
-	file.Close();
+	SaveTextLines(m_staticServersConfig, lines);
 }
 
 struct ServerPriorityComparator

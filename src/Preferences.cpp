@@ -2021,23 +2021,22 @@ void CPreferences::Save()
 #endif
 }
 
+static bool SavePathList(const wxString &filename, const CPreferences::PathList &list)
+{
+	wxArrayString lines;
+	for (const CPath &dir : list) {
+		lines.Add(dir.GetRaw());
+	}
+	return SaveTextLines(filename, lines);
+}
+
 bool CPreferences::SaveSharedFolders()
 {
 #ifndef CLIENT_GUI
-	auto writeList = [](const wxString &filename, const PathList &list) {
-		CTextFile f;
-		if (!f.Open(filename, CTextFile::write)) {
-			return false;
-		}
-		bool ok = true;
-		for (const CPath &dir : list) {
-			ok &= f.WriteLine(dir.GetRaw(), wxConvUTF8);
-		}
-		return ok;
-	};
-	const bool explicitSaved = writeList(s_configDir + "shareddir-explicit.dat", shareddir_explicit_list);
+	const bool explicitSaved =
+		SavePathList(s_configDir + "shareddir-explicit.dat", shareddir_explicit_list);
 	const bool recursiveSaved =
-		writeList(s_configDir + "shareddir-recursive.dat", shareddir_recursive_list);
+		SavePathList(s_configDir + "shareddir-recursive.dat", shareddir_recursive_list);
 	return explicitSaved && recursiveSaved;
 #else
 	return true;
@@ -2848,12 +2847,7 @@ void CPreferences::LoadAllowedRemoteDirRoots()
 
 void CPreferences::SaveAllowedRemoteDirRoots()
 {
-	CTextFile f;
-	if (f.Open(GetAllowedRemoteDirsFile(), CTextFile::write)) {
-		for (const CPath &root : allowed_remote_dir_roots) {
-			f.WriteLine(root.GetRaw(), wxConvUTF8);
-		}
-	}
+	SavePathList(GetAllowedRemoteDirsFile(), allowed_remote_dir_roots);
 }
 
 bool CPreferences::IsRemoteDirChangeAllowed(const CPath &dir) const

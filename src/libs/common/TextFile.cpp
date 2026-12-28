@@ -72,7 +72,11 @@ bool CTextFile::Eof() const
 
 bool CTextFile::Close()
 {
-	return m_file.Close();
+	// Not wxFFile::Close(): when fclose() fails, on a full disk say, it keeps the pointer, and its
+	// destructor closes the freed stream again.
+	FILE *fp = m_file.fp();
+	m_file.Detach();
+	return !fp || fclose(fp) == 0;
 }
 
 wxString CTextFile::GetNextLine(EReadTextFile flags, const wxMBConv &conv, bool *result)
