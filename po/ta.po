@@ -6893,6 +6893,11 @@ msgstr ""
 msgid "Using config dir: %s"
 msgstr ""
 
+#: src/OtherFunctions.cpp
+#, c-format
+msgid "Could not save %s"
+msgstr ""
+
 #: src/PartBarLegendUI.cpp
 msgid "This source does not have the part"
 msgstr ""
@@ -8354,11 +8359,6 @@ msgstr ""
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "சேவையகம் சேர்க்கப்பட்டது: [%s:%d] இல் உள்ள சேவையகம் '%s' என்ற பெயரைப் பயன்படுத்தி."
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr ""
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"

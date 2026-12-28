@@ -7092,6 +7092,11 @@ msgstr "Tekst"
 msgid "Using config dir: %s"
 msgstr ""
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "Vec pokusavate downloadovati fajl %s"
+
 #: src/PartBarLegendUI.cpp
 msgid "This source does not have the part"
 msgstr ""
@@ -8601,11 +8606,6 @@ msgstr ""
 #: src/ServerList.cpp
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
-msgstr ""
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
 msgstr ""
 
 #: src/ServerList.cpp

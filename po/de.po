@@ -7191,6 +7191,11 @@ msgstr "Text"
 msgid "Using config dir: %s"
 msgstr "Verwende Konfigurationsverzeichnis: %s"
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "Konnte heruntergeladene Datei nicht nach %s verschieben"
+
 #: src/PartBarLegendUI.cpp
 #, fuzzy
 msgid "This source does not have the part"
@@ -8732,11 +8737,6 @@ msgstr "Server nicht hinzugefügt: Server mit gleicher IP:Port [%s:%d] bereits v
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "Server hinzugefügt: Server bei [%s:%d] mit Namen '%s'."
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr "Konnte '%s' nicht öffnen"
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"
@@ -11252,6 +11252,10 @@ msgstr "Veraltetes ECPassword konnte nicht mit ECPasswordVerifier verglichen wer
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "Migration eines geänderten veralteten ECPassword nach einem Downgrade; der bisherige Verifier authentifiziert diesen Durchlauf nicht mehr."
+
+#, c-format
+#~ msgid "Failed to open '%s'"
+#~ msgstr "Konnte '%s' nicht öffnen"
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "Aktiviere ausführliche Debug-Protokollierung"

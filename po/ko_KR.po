@@ -7127,6 +7127,11 @@ msgstr "문자"
 msgid "Using config dir: %s"
 msgstr "환경설정 폴더 사용: %s"
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "내려받은 파일을 %s(으)로 이동할 수 없습니다"
+
 #: src/PartBarLegendUI.cpp
 #, fuzzy
 msgid "This source does not have the part"
@@ -8647,11 +8652,6 @@ msgstr "서버 추가되지 않음: IP:포트[%s:%d]와 같은 서버가 목록�
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "서버 추가됨: [%s:%d]서버 '%s'이름을 사용"
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr "'%s'을(를) 열지 못했습니다."
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"
@@ -11148,6 +11148,10 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#, c-format
+#~ msgid "Failed to open '%s'"
+#~ msgstr "'%s'을(를) 열지 못했습니다."
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "상세한 디버그-로깅 활성화"

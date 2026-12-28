@@ -7158,6 +7158,11 @@ msgstr "Teksto failai"
 msgid "Using config dir: %s"
 msgstr "Naudojamas konfigūracijos aplankas: %s"
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "Nepavyko perkelti atsiųsto failo į %s"
+
 #: src/PartBarLegendUI.cpp
 #, fuzzy
 msgid "This source does not have the part"
@@ -8692,11 +8697,6 @@ msgstr "Serveris neįdėtas: [%s:%d] toks serveris jau yra."
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "Serveris įdėtas: [%s:%d] pavadinimas %s."
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr "Nepavyko atverti %s"
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"
@@ -11208,6 +11208,10 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#, c-format
+#~ msgid "Failed to open '%s'"
+#~ msgstr "Nepavyko atverti %s"
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "Įjungti išsamų klaidų taisymo žurnalą."

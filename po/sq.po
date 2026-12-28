@@ -7131,6 +7131,11 @@ msgstr "Tekst"
 msgid "Using config dir: %s"
 msgstr "Duke përdorur dosjen e konfigurimit: %s"
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "Nuk mund të lëvizej skedari i shkarkuar te %s"
+
 #: src/PartBarLegendUI.cpp
 #, fuzzy
 msgid "This source does not have the part"
@@ -8651,11 +8656,6 @@ msgstr "Serveri nuk u shtua: Servera me Ip qe mungon:Porta [%s:%d] u gjet ne lis
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "Serveri u shtua: Server tek é%s.%d* duke perdorur emrin '%s'."
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr "Deshtoi te hapi '%s'"
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"
@@ -11151,6 +11151,10 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#, c-format
+#~ msgid "Failed to open '%s'"
+#~ msgstr "Deshtoi te hapi '%s'"
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "Aktivizon logging-un e detajuar te mesazheve te debug-ut."

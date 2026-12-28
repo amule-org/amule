@@ -7182,6 +7182,11 @@ msgstr "Besedilo"
 msgid "Using config dir: %s"
 msgstr "Uporaba mape z nastavitvami: %s"
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "Prenesene datoteke ni bilo mogoče premakniti v %s"
+
 #: src/PartBarLegendUI.cpp
 #, fuzzy
 msgid "This source does not have the part"
@@ -8731,11 +8736,6 @@ msgstr "Strežnik ni bil dodan: Strežnik z IP:vrata [%s:%d] že obstaja na sezn
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "Strežnik dodan: Strežnik na [%s:%d], z imenom »%s«."
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr "Ni bilo mogoče odpreti »%s«"
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"
@@ -11258,6 +11258,10 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#, c-format
+#~ msgid "Failed to open '%s'"
+#~ msgstr "Ni bilo mogoče odpreti »%s«"
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "Omogoči podrobno beleženje za razhroščevanje."

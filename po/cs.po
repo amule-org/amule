@@ -7080,6 +7080,11 @@ msgstr "Text"
 msgid "Using config dir: %s"
 msgstr "Konfigurační adresář: %s"
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "Nepodařilo se odebrat %s"
+
 #: src/PartBarLegendUI.cpp
 msgid "This source does not have the part"
 msgstr "Tento zdroj nemá část"
@@ -8594,11 +8599,6 @@ msgstr "Server nebyl přidán: v seznamu již je server se stejnou adresou IP a 
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "Server [%s:%d] byl přidán pod názvem '%s'."
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr "Soubor '%s' se nepodařilo otevřít"
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"
@@ -11107,6 +11107,10 @@ msgstr "Nelze porovnat zastaralé ECPassword s ECPasswordVerifier; odmítám ext
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr "Migrace změněného zastaralého ECPassword po přechodu na starší verzi; předchozí ověřovač již tuto relaci neověřuje."
+
+#, c-format
+#~ msgid "Failed to open '%s'"
+#~ msgstr "Soubor '%s' se nepodařilo otevřít"
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "Povolit podrobné ladicí protokolování."

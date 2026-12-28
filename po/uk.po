@@ -7165,6 +7165,11 @@ msgstr "Текст"
 msgid "Using config dir: %s"
 msgstr "Використовується тека налаштувань: %s"
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "Не вдалося перемістити звантажений файл до %s"
+
 #: src/PartBarLegendUI.cpp
 #, fuzzy
 msgid "This source does not have the part"
@@ -8699,11 +8704,6 @@ msgstr "Сервер не додано: сервер з такими ж IP:по�
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "Сервер додано: сервер на [%s:%d] використовуючи назву '%s'."
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr "Не вдалося відкрити '%s'"
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"
@@ -11224,6 +11224,10 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#, c-format
+#~ msgid "Failed to open '%s'"
+#~ msgstr "Не вдалося відкрити '%s'"
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "Ввімкнути докладне ведення часопису."

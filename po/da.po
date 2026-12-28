@@ -7132,6 +7132,11 @@ msgstr "Tekst"
 msgid "Using config dir: %s"
 msgstr "Bruger konfigurationsmappe: %s"
 
+#: src/OtherFunctions.cpp
+#, fuzzy, c-format
+msgid "Could not save %s"
+msgstr "Kunne ikke flytte den downloadede fil til %s"
+
 #: src/PartBarLegendUI.cpp
 msgid "This source does not have the part"
 msgstr ""
@@ -8641,11 +8646,6 @@ msgstr "Server ikke tilføjet: En server med matchende IP:port [%s:%d] blev fund
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
 msgstr "Server tilføjet: Server på [%s:%d] med navnet '%s'."
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
-msgstr "Kunne ikke åbne '%s'"
 
 #: src/ServerList.cpp
 msgid "Failed to save server.met!"
@@ -11138,6 +11138,10 @@ msgstr ""
 #: src/libs/ec/cpp/ECSRPConfig.cpp
 msgid "Migrating a changed legacy ECPassword after downgrade; the previous verifier no longer authenticates this run."
 msgstr ""
+
+#, c-format
+#~ msgid "Failed to open '%s'"
+#~ msgstr "Kunne ikke åbne '%s'"
 
 #~ msgid "Enable Verbose Debug-Logging."
 #~ msgstr "Aktiver detaljeret fejlretningslogning."
