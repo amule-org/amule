@@ -495,6 +495,15 @@ private:
 	void LocalSearchEnd();
 
 	/**
+	 * How long a new search request must wait, 0 for none. An answer carries no search ID, so
+	 * the server gets one request at a time: until its answer comes or its time runs out.
+	 */
+	uint64_t RequestWait(uint64_t now) const;
+
+	/** Sends a search request to the connected server and waits for its answer. */
+	void SendSearchRequest(CPacket &packet);
+
+	/**
 	 * Shared cleanup for global-search completion. Releases the search packet, stops the
 	 * timer, notifies 100% progress, and sets m_ed2kSearchFinished. Callers decide whether
 	 * to also reset m_currentSearch: StopSearch does (explicit abort), the natural-drain
@@ -526,8 +535,8 @@ private:
 	 * either. A server that never replies therefore leaves either kind RUNNING for as long
 	 * as it stays the most recent search.
 	 *
-	 * Disconnection does not cover it: CServerConnect passes globalOnly, and StopSearch
-	 * ignores a local search entirely.
+	 * Disconnection does not always cover it: a lost connection ends the search through
+	 * StopSearch, but CServerConnect::Disconnect() ends none.
 	 *
 	 * Long enough that a slow-but-alive server is not cut off, short enough that the
 	 * progress bar, the Stop button and EC_TAG_SEARCH_LIFECYCLE_STATE do not sit wrong for
@@ -546,6 +555,12 @@ private:
 	 * that comes within a second with an empty page, which says that there are no more.
 	 */
 	static const int PAGE_INTERVAL_MS = 2000;
+
+	/**
+	 * The pause between an answer and the next search request. A Lugdunum server gives an empty
+	 * page to a request that comes in the same clock second as the one before.
+	 */
+	static const int REQUEST_GAP_MS = 1000;
 
 	/**
 	 * Adds the specified file to the current search's results.
@@ -637,7 +652,7 @@ private:
 	//! RUNNING vs FINISHED signal for the ED2K branch.
 	bool m_ed2kSearchFinished;
 	/**
-	 * True from an ed2k search going out until the connected server answers. Tells
+	 * True from the start of an ed2k search until the connected server answers. Tells
 	 * OnGlobalSearchTimer whether a tick is the answer-timeout one-shot or a sweep tick:
 	 * m_serverQueue is still inactive on the sweep's first tick (that tick is what attaches
 	 * the observer), so it cannot say.
@@ -656,11 +671,15 @@ private:
 	//! Page requests sent for the current search.
 	unsigned m_pagesAsked;
 
-	//! When the last page request went out, until an answer comes. Kept when its search stops.
-	std::optional<uint64_t> m_pageAskedAt;
+	//! When the last search or page request went out, until an answer comes. Kept when its
+	//! search stops: the answer still comes.
+	std::optional<uint64_t> m_requestSentAt;
 
-	//! The next answer is a page of an earlier search.
-	bool m_skipAnswer;
+	//! When the connected server last answered a search or page request.
+	std::optional<uint64_t> m_lastAnswerAt;
+
+	//! The request of the current search while it waits for RequestWait(); m_searchTimer sends it.
+	std::unique_ptr<CPacket> m_heldRequest;
 
 	//! Wall-clock start of the current/last search. Stamped in StartNewSearch; feeds the Kad
 	//! cosmetic progress ramp in GetSearchLifecyclePercent.
