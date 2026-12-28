@@ -2777,6 +2777,16 @@ void CPartFile::CompleteFileEnded(bool errorOccured, const CPath &newname)
 	theApp->downloadqueue->StartNextFile(this);
 }
 
+void CPartFile::WaitForWrites()
+{
+	// Not m_iWrites: the write thread sets `flushed` after it, as the last thing it does.
+	for (const auto &entry : m_BufferedData_list) {
+		while (entry.second->flushed == PB_PENDING) {
+			wxMilliSleep(1);
+		}
+	}
+}
+
 void CPartFile::WaitForUploadReads()
 {
 	if (m_pendingUploadReads > 0) {
@@ -2907,6 +2917,7 @@ void CPartFile::Delete()
 	// SuspendUpload above dropped this file's uploaders under the uploading-list lock, so no
 	// new upload read can start.
 	WaitForUploadReads();
+	WaitForWrites();
 
 	// Same reasoning as PerformFileComplete: the upload reader holds
 	// m_hpartfileMutex around its Seek+Read, so the close takes it too.

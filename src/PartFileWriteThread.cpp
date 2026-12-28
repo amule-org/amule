@@ -120,10 +120,15 @@ void CPartFileWriteThread::DropReferencesTo(const CKnownFile *file)
 	//
 	// pBuffer is NOT deleted here: ownership stays with CPartFile::m_BufferedData_list, which
 	// ~CPartFile frees, so deleting it here too would double-free.
+	//
+	// The write loop lets go of a batch it has already taken, for a file that is being deleted.
+	// CPartFile::WaitForWrites() waits for that.
+	m_fileDeleted = true;
 	wxMutexLocker lock(m_mutex);
 	for (std::list<ToWrite>::iterator it = m_flushList.begin(); it != m_flushList.end();
 		/* manual ++ */) {
 		if (static_cast<const CKnownFile *>(it->pFile) == file) {
+			it->pBuffer->flushed = PB_READY; // no longer pending
 			it = m_flushList.erase(it);
 		} else {
 			++it;
@@ -166,6 +171,26 @@ void *CPartFileWriteThread::Entry()
 		// half-drained.
 		// eMule ref: WriteBuffers() -- line 122
 		for (std::list<ToWrite>::iterator it = workList.begin(); it != workList.end(); ++it) {
+			// Let go of a file that Delete() waits to free, wherever it is in the batch: the
+			// main thread must not wait for the data of other files.
+			if (m_fileDeleted.exchange(false)) {
+				for (auto rest = it; rest != workList.end();) {
+					if (!rest->pFile->m_deleting) {
+						++rest;
+						continue;
+					}
+					if (rest == it) {
+						++it;
+					}
+					--rest->pFile->m_iWrites;
+					rest->pBuffer->flushed = PB_READY;
+					rest = workList.erase(rest);
+				}
+				if (it == workList.end()) {
+					break;
+				}
+			}
+
 			PartFileBufferedData *pBuffer = it->pBuffer;
 			uint32 lenData = (uint32)(pBuffer->end - pBuffer->start + 1);
 
