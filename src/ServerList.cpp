@@ -1003,6 +1003,7 @@ std::vector<const CServer *> CServerList::CopySnapshot() const
 
 void CServerList::FilterServers()
 {
+	bool reconnect = false;
 	CInternalList::iterator it = m_servers.begin();
 	while (it != m_servers.end()) {
 		CServer *server = *it++;
@@ -1017,12 +1018,14 @@ void CServerList::FilterServers()
 					_("Local server is filtered by the IPFilters, reconnecting to a "
 					  "different server!"));
 				theApp->serverconnect->Disconnect();
-				RemoveServer(server);
-				theApp->serverconnect->ConnectToAnyServer();
-			} else {
-				RemoveServer(server);
+				reconnect = true;
 			}
+			RemoveServer(server);
 		}
+	}
+	// Last: it sorts the list, and must not pick a server that is about to go.
+	if (reconnect) {
+		theApp->serverconnect->ConnectToAnyServer();
 	}
 }
 

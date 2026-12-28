@@ -220,9 +220,9 @@ void CServerConnect::ConnectToServer(CServer *server, bool multiconnect, bool bN
 
 	CServerSocket *newsocket = new CServerSocket(this, thePrefs::GetProxyData());
 	m_lstOpenSockets.push_back(newsocket);
-	newsocket->ConnectToServer(server, bNoCrypt);
-
+	// Before the call: it ends the attempt itself when the server is refused.
 	connectionattemps[GetTickCount64()] = newsocket;
+	newsocket->ConnectToServer(server, bNoCrypt);
 }
 
 void CServerConnect::StopConnectionTry()
