@@ -606,6 +606,11 @@ void CIPFilter::StartPendingNetworks()
 		// OnIPFilterEvent runs this again once loading finishes.
 		return;
 	}
+	if (m_connectToAnyServerWhenReady && theApp->serverconnect->IsConnected() &&
+		!theApp->serverconnect->IsLowID()) {
+		// The user connected meanwhile. Only a LowID gains from another login.
+		m_connectToAnyServerWhenReady = false;
+	}
 	if (!m_connectToAnyServerWhenReady && !m_startKADWhenReady) {
 		return;
 	}
