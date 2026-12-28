@@ -986,6 +986,10 @@ bool CPartFile::SavePartFile(bool now)
 	case PS_COMPLETE:
 		return false;
 	}
+	// A save stores the .part's current date, and the next start would trust the unchecked data.
+	if (m_hashFailed && !m_gaplist.IsComplete()) {
+		return false;
+	}
 	// Delete removes the files.
 	if (m_deleting) {
 		return false;
@@ -1400,6 +1404,18 @@ void CPartFile::LoadSourceSeeds()
 
 void CPartFile::PartFileHashFinished(CKnownFile *result)
 {
+	if (!result) {
+		const bool wasPaused = m_paused;
+		m_hashFailed = true;
+		m_paused = true;
+		SetActive(false);
+		SetStatus(PS_ERROR);
+		AddLogErrorC(CFormat(_("Cannot read %s to check its data. File paused")) % GetFileName());
+		if (!wasPaused) {
+			theApp->downloadqueue->StartNextFile(this);
+		}
+		return;
+	}
 	m_lastDateChanged = result->m_lastDateChanged;
 	bool errorfound = false;
 	// Parts that pass their per-part hash during download but fail this final full-file
@@ -2670,6 +2686,7 @@ void CPartFile::CompleteFile(bool bIsHashingDone)
 		}
 		kBpsDown = 0.0;
 		m_displayDownloadRate = 0;
+		m_hashFailed = false;
 		SetStatus(PS_COMPLETING);
 
 		CPath partFile = m_partmetfilename.RemoveExt();
@@ -3222,9 +3239,15 @@ void CPartFile::ResumeFile()
 	SetStatus(status);
 	SetActive(theApp->IsConnected());
 
-	if (m_gaplist.IsComplete() && (GetStatus() == PS_ERROR)) {
+	if (m_hashFailed && !m_gaplist.IsComplete()) {
+		m_hashFailed = false;
+		SetStatus(PS_WAITING_FOR_HASH);
+		CThreadScheduler::AddTask(
+			new CHashingTask(GetFilePath(), m_partmetfilename.RemoveExt(), this));
+	} else if (m_gaplist.IsComplete() && (GetStatus() == PS_ERROR)) {
 		// Already hashed, unless its parts were never checked against a part hashset.
-		CompleteFile(GetED2KPartHashCount() == 0 || GetHashCount() == GetED2KPartHashCount());
+		CompleteFile(!m_hashFailed &&
+			     (GetED2KPartHashCount() == 0 || GetHashCount() == GetED2KPartHashCount()));
 	}
 
 	UpdateDisplayedInfo(true);
@@ -4499,10 +4522,13 @@ void CPartFile::SetStatus(uint8 in)
 	// - they are never to be stored in status
 	wxASSERT(in != PS_PAUSED && in != PS_INSUFFICIENT);
 
-	if (status != in) {
-		MarkMetDirty();
-	}
+	const bool changed = status != in;
 	status = in;
+	if (changed) {
+		MarkMetDirty();
+		// Process() marks active files only, not one that ends in an error.
+		MarkECChanged();
+	}
 
 	if (theApp->IsRunning()) {
 		UpdateDisplayedInfo(true);

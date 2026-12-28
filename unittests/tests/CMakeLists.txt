@@ -3948,7 +3948,7 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 		endforeach ()
 		foreach (test_name KadSearchIntegrationTest CorruptPartIntegrationTest
 				AICHAnswerIntegrationTest PartFileRestartIntegrationTest
-				UnreadAnswersIntegrationTest)
+				UnreadAnswersIntegrationTest UnreadablePartFileIntegrationTest)
 			add_test (NAME ${test_name}
 				COMMAND ${Python3_EXECUTABLE}
 					${CMAKE_CURRENT_SOURCE_DIR}/${test_name}.py $<TARGET_FILE:amuled>

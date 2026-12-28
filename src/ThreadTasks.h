@@ -96,6 +96,9 @@ protected:
 	 */
 	bool CreateNextPartHash(CFileAutoClose &file, uint16 part, CKnownFile *owner, EHashes toHash);
 
+	//! Hashes the file and posts the result. False if the file could not be read.
+	bool HashFile();
+
 	//! The path to the file to be hashed (shared or part), without filename.
 	CPath m_path;
 	//! The filename of the file to be hashed (filename only).
@@ -256,7 +259,8 @@ public:
 
 	/** Returns the owner (may be NULL) of the hashing result. */
 	const CKnownFile *GetOwner() const;
-	/** Returns a CKnownfile used to store the results of the hashing. */
+	/** Returns a CKnownfile used to store the results of the hashing. NULL if the owner, a part file,
+	 * could not be read. */
 	CKnownFile *GetResult() const;
 
 private:
