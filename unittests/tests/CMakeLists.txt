@@ -4452,6 +4452,11 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/UnwritableTagIntegrationTest.py $<TARGET_FILE:amuled>
 		)
+		add_test (NAME DuplicatePartFileIntegrationTest
+			COMMAND ${Python3_EXECUTABLE}
+				${CMAKE_CURRENT_SOURCE_DIR}/DuplicatePartFileIntegrationTest.py $<TARGET_FILE:amuled>
+		)
+		set_tests_properties (DuplicatePartFileIntegrationTest PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
 		if (BUILD_AMULECMD)
 			add_test (NAME RemoteConfPermissionsTest
 				COMMAND ${Python3_EXECUTABLE}
