@@ -28,9 +28,7 @@ echo "amuleapi 30-shared-verify smoke @ $HOST"
 ADMIN_TOKEN=$(_login "$ADMIN_PASS")
 [ -n "$ADMIN_TOKEN" ] || _die "admin login failed"
 
-GUEST_TOKEN=$(_login "$GUEST_PASS")
-HAVE_GUEST=0
-[ -n "$GUEST_TOKEN" ] && HAVE_GUEST=1
+_guest_login
 
 sleep 4
 
@@ -159,7 +157,7 @@ if [ -n "$AMULE_SHARED_DIR" ]; then
 	rm -f "$VFILE"
 	curl -s -o /dev/null -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$API/shared_reload"
 else
-	echo "    info: AMULE_SHARED_DIR unset; skipping the outcome checks"
+	_skip "AMULE_SHARED_DIR unset; skipping the outcome checks"
 fi
 
 # --- Summary. -----------------------------------------------------

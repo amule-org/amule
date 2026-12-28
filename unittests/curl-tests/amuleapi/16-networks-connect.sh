@@ -48,9 +48,7 @@ echo "amuleapi 16-networks-connect smoke @ $HOST"
 ADMIN_TOKEN=$(_login "$ADMIN_PASS")
 [ -n "$ADMIN_TOKEN" ] || _die "admin login failed"
 
-GUEST_TOKEN=$(_login "$GUEST_PASS")
-HAVE_GUEST=0
-[ -n "$GUEST_TOKEN" ] && HAVE_GUEST=1
+_guest_login
 
 sleep 4
 
@@ -67,7 +65,10 @@ fi
 # _wait_ed2k STATE: the daemon did what it accepted. Only with the fake server of run-parallel.py: a
 # real one may refuse us, or take long.
 _wait_ed2k() {
-	[ -n "${SMOKE_SERVER:-}" ] || return 0
+	if [ -z "${SMOKE_SERVER:-}" ]; then
+		_skip "whether the ed2k state becomes $1: only with a fake server"
+		return
+	fi
 	local state
 	for _ in $(seq 1 40); do
 		_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/status"
@@ -123,6 +124,8 @@ if [ -n "${SMOKE_SERVER:-}" ]; then
 		"$API/networks/disconnect"
 	_assert_status 202 "POST /networks/disconnect {network:ed2k} → 202"
 	_wait_ed2k disconnected
+else
+	_skip "POST /networks/disconnect {network:ed2k}: only with a fake server"
 fi
 _curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" \
 	-H "Content-Type: application/json" \

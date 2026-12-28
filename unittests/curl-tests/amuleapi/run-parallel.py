@@ -25,6 +25,7 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / 'tests'))
@@ -49,6 +50,7 @@ NEEDS_NETWORK = (
 # Phases that search, or change a connection: their amuled logs in to a fake ed2k server, and runs a
 # Kad without contacts.
 NEEDS_SERVER = (
+    '05-read-servers-kad-categories-prefs.sh',
     '07-read-stats-and-search-results.sh',
     '10-refresher-lazy-ondemand.sh',
     '14-servers-mutations.sh',
@@ -67,7 +69,10 @@ NEEDS_SERVER = (
 NEEDS_CLIENT = (
     '04-read-downloads-shared.sh',
     '08-read-download-parts.sh',
+    '09-refresher-consolidation.sh',
+    '10-refresher-lazy-ondemand.sh',
     '19-search.sh',
+    '22-sse-diff-emission.sh',
     '26-rfc-followup-endpoints.sh',
     '33-known-clients.sh',
     '42-path-and-body-contracts.sh',
@@ -85,8 +90,14 @@ NEEDS_FINISHED = (
     '13-downloads-delete-clear.sh',
 )
 
-# Phases that need a shared audio file. Its extension makes it one.
-NEEDS_AUDIO = ('39-shared-media-refresh.sh',)
+# Phases that need a shared audio file.
+NEEDS_AUDIO = (
+    '04-read-downloads-shared.sh',
+    '22-sse-diff-emission.sh',
+    '39-shared-media-refresh.sh',
+)
+# Silence: 100 frames of MPEG-1 Layer III at 128 kbit/s and 44.1 kHz.
+MP3 = (bytes.fromhex('fffb9000') + bytes(413)) * 100
 
 # 24 waits for amuleapi to notice that a subscriber is gone, which it does when a write fails.
 NEEDS_EVENTS = ('24-sse-resync.sh',)
@@ -183,7 +194,7 @@ def run_phase(phase, amuled, amuleapi):
         if phase in NEEDS_CLIENT + NEEDS_HALF_DONE:
             second_amule.seed_half_done(core)
         if phase in NEEDS_AUDIO:
-            (incoming / 'smoke.mp3').write_bytes(b'smoke')
+            (incoming / 'smoke.mp3').write_bytes(MP3)
         if phase in NEEDS_FINISHED:
             second_amule.seed_finished(core)
         if phase in NEEDS_SERVER + NEEDS_CLIENT:
@@ -226,9 +237,8 @@ def run_phase(phase, amuled, amuleapi):
                 env = dict(os.environ, AMULEAPI_BIN=str(amuleapi), AMULED_BIN=str(amuled),
                            EC_HOST='127.0.0.1', EC_PORT=str(ec_port), EC_PASSWORD=EC_PASSWORD,
                            HTTP_PORT=str(http_port), SMOKE_DIR=str(root),
-                           AMULE_SHARED_DIR=str(incoming), AMULE_CONFIG_DIR=str(core))
-                if phase in NEEDS_SERVER + NEEDS_CLIENT + NEEDS_HALF_DONE + NEEDS_FINISHED + NEEDS_AUDIO:
-                    env['SMOKE_FIXTURE'] = '1'
+                           AMULE_SHARED_DIR=str(incoming), AMULE_CONFIG_DIR=str(core),
+                           SMOKE_FIXTURE='1')
                 if servers:
                     env['SMOKE_SERVER'] = f'{address}:{servers[-1].port}'
                 run_all = subprocess.Popen([str(HERE / 'run-all.sh'), phase], env=env, stdout=log,
@@ -289,22 +299,30 @@ def main():
 
     print(f'running {len(phases)} phases, {args.jobs} at a time: {" ".join(phases)}', flush=True)
     start = time.monotonic()
-    results = {}
+    results, skips = {}, []
     pool = ThreadPoolExecutor(args.jobs)
     try:
         running = {pool.submit(run_phase, phase, amuled, amuleapi): phase for phase in phases}
         for future in as_completed(running):
             phase = running[future]
-            results[phase], seconds, text = future.result()
+            try:
+                results[phase], seconds, text = future.result()
+            except Exception:  # Or the other phases, and the report, are lost.
+                results[phase], seconds, text = False, 0, traceback.format_exc()
+            skips += [f'{phase}: {line[8:]}' for line in text.splitlines() if line.startswith('  SKIP  ')]
             print(f'{text}\n{phase}: {"passed" if results[phase] else "FAILED"} in '
                   f'{seconds:.1f} s\n', flush=True)
     finally:
         pool.shutdown(cancel_futures=True)
     failed = [phase for phase in phases if not results[phase]]
-    print(f'{len(phases) - len(failed)} of {len(phases)} phases passed in '
-          f'{time.monotonic() - start:.0f} s')
+    report = [f'{len(phases) - len(failed)} of {len(phases)} phases passed in {time.monotonic() - start:.0f} s',
+              f'{len(skips)} checks skipped', *(f'  {skip}' for skip in sorted(skips))]
     if failed:
-        print('FAILED: ' + ', '.join(failed))
+        report.append('FAILED: ' + ', '.join(failed))
+    print('\n'.join(report))
+    if summary := os.environ.get('GITHUB_STEP_SUMMARY'):  # the page of a CI run
+        with open(summary, 'a', encoding='utf-8') as page:
+            page.write('\n'.join(['### amuleapi curl phases', '```', *report, '```', '']))
     return 1 if failed else 0
 
 

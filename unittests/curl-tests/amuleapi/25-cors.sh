@@ -245,7 +245,7 @@ if command -v python3 >/dev/null 2>&1 &&
 		_fail "transport-built 413" "expected 413, got '$BIG_STATUS'"
 	fi
 else
-	_pass "SKIPPED transport-built 413 CORS (python3 unavailable)"
+	_skip "transport-built 413 CORS (python3 unavailable)"
 fi
 rm -f "$BIG_BODY"
 

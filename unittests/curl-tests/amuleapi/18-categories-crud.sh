@@ -30,9 +30,7 @@ echo "amuleapi 18-categories-crud smoke @ $HOST"
 ADMIN_TOKEN=$(_login "$ADMIN_PASS")
 [ -n "$ADMIN_TOKEN" ] || _die "admin login failed"
 
-GUEST_TOKEN=$(_login "$GUEST_PASS")
-HAVE_GUEST=0
-[ -n "$GUEST_TOKEN" ] && HAVE_GUEST=1
+_guest_login
 
 sleep 4
 
@@ -152,8 +150,8 @@ if [ "$CURL_STATUS" = "403" ]; then
 	CREATED_WITH_PATH=0
 	_assert_json_eq '.error.code' path_not_allowed \
 		"POST /categories with an out-of-root save_path → 403 path_not_allowed"
-	echo "  SKIP  the save_path round-trip ($TEST_PATH is outside the daemon's allowed roots;"
-	echo "        add it to allowed-remote-dirs.dat on the daemon to exercise it)"
+	_skip "the save_path round-trip ($TEST_PATH is outside the daemon's allowed roots)" \
+		"(add it to allowed-remote-dirs.dat on the daemon to exercise it)"
 	_curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" \
 		-H "Content-Type: application/json" \
 		-d "{\"name\":\"$TEST_NAME\",\"comment\":\"18-categories-crud test\",\"priority\":\"high\"}" \

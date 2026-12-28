@@ -40,9 +40,7 @@ echo "amuleapi 14-servers-mutations smoke @ $HOST"
 ADMIN_TOKEN=$(_login "$ADMIN_PASS")
 [ -n "$ADMIN_TOKEN" ] || _die "admin login failed"
 
-GUEST_TOKEN=$(_login "$GUEST_PASS")
-HAVE_GUEST=0
-[ -n "$GUEST_TOKEN" ] && HAVE_GUEST=1
+_guest_login
 
 sleep 4
 
@@ -73,7 +71,7 @@ if [ "$N" -gt 0 ]; then
 			"$BAD_ECID entries lack the ecid field"
 	fi
 else
-	echo "    info: daemon has 0 servers configured; parse-bug check skipped"
+	_missing "daemon has 0 servers configured; parse-bug check skipped"
 fi
 
 # --- 2. Auth + admin gate. -----------------------------------------
@@ -98,8 +96,6 @@ if [ "$HAVE_GUEST" = "1" ]; then
 	_curl -X POST -H "Authorization: Bearer $GUEST_TOKEN" \
 		"$API/servers/1/connect"
 	_assert_status 403 "POST /servers/{ecid}/connect (guest) → 403"
-else
-	echo "    info: no guest pass; admin-gate skipped"
 fi
 
 # --- 3. POST /servers happy path — add the tagged server. ---------

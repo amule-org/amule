@@ -48,9 +48,7 @@ echo "amuleapi 36-shared-reload smoke @ $HOST"
 ADMIN_TOKEN=$(_login "$ADMIN_PASS")
 [ -n "$ADMIN_TOKEN" ] || _die "admin login failed"
 
-GUEST_TOKEN=$(_login "$GUEST_PASS")
-HAVE_GUEST=0
-[ -n "$GUEST_TOKEN" ] && HAVE_GUEST=1
+_guest_login
 
 sleep 4
 
@@ -61,8 +59,6 @@ _assert_status 401 "POST /shared_reload (no creds) → 401"
 if [ "$HAVE_GUEST" -eq 1 ]; then
 	_curl -X POST -H "Authorization: Bearer $GUEST_TOKEN" "$API/shared_reload"
 	_assert_status 403 "POST /shared_reload (guest) → 403"
-else
-	echo "    info: no guest password configured; skipping the 403 guard check"
 fi
 
 # --- 2. Accept path. -----------------------------------------------

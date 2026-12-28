@@ -3,7 +3,7 @@
 set -euo pipefail
 API="${HOST:-localhost:4713}/api/v1"
 if [[ -z "${AMULE_SHARED_DIR:-}" ]]; then
-  echo 'SKIP: shared deletion requires AMULE_SHARED_DIR for a disposable fixture'
+  echo '  SKIP  shared deletion requires AMULE_SHARED_DIR for a disposable fixture'
   exit 0
 fi
 command -v jq >/dev/null

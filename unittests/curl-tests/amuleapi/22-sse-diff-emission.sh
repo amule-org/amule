@@ -362,7 +362,7 @@ if [ -n "$SSE_SID" ]; then
 			"DELETE /search/$SSE_SID produced no matching search_closed; got: $CLOSED_JSON"
 	fi
 else
-	echo "    info: no search_id from POST /search — skipping search_closed"
+	_skip "no search_id from POST /search — skipping search_closed"
 fi
 
 # --- comments_updated shape (issue #434). ---------------------------
@@ -403,7 +403,7 @@ if [ "$KAD_NOTES_STATUS" = "202" ]; then
 		# tick. What this rules out is the old silent case -- the trigger
 		# was accepted, so the path was exercised even when the edge was not
 		# visible.
-		echo "    info: Kad-notes lookup accepted but finished within a tick - no observable comments_updated"
+		_skip "Kad-notes lookup accepted but finished within a tick - no observable comments_updated"
 	elif echo "$CU" | jq -e '(.hash|type=="string") and (.total|type=="number") and (.comments|type=="array")' >/dev/null 2>&1; then
 		_pass "comments_updated fired on the Kad-notes lookup, payload shape valid"
 	else
@@ -421,7 +421,7 @@ if [ "$KAD_NOTES_STATUS" = "202" ]; then
 	fi
 else
 	wait $SSE_PID 2>/dev/null
-	echo "    info: Kad-notes lookup unavailable (POST returned $KAD_NOTES_STATUS) - comments_updated not provoked"
+	_skip "Kad-notes lookup unavailable (POST returned $KAD_NOTES_STATUS) - comments_updated not provoked"
 fi
 # Leave the queue as this section found it.
 curl -s -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" \
@@ -450,7 +450,8 @@ for _ in $(seq 1 40); do
 	if grep -q "^event: status_changed$" "$SSE_OUT"; then
 		STATUS_JSON=$(grep -A2 "^event: status_changed$" "$SSE_OUT" \
 			| grep "^data: " | sed 's/^data: //' | head -1)
-		[ -n "$STATUS_JSON" ] && break
+		# The client events are read from this stream too, below.
+		[ -n "$STATUS_JSON" ] && grep -qE "^event: client_(added|updated)$" "$SSE_OUT" && break
 	fi
 	sleep 0.25
 done
@@ -471,7 +472,7 @@ if [ -n "$STATUS_JSON" ]; then
 		_fail "status_changed / GET /status key parity" "$DIFF"
 	fi
 else
-	_pass "status_changed not emitted this run (nothing in the envelope moved; shape asserted when it fires)"
+	_skip "status_changed not emitted this run (nothing in the envelope moved; shape asserted when it fires)"
 fi
 
 # --- client_added / client_updated carry the promoted peer fields, and
@@ -530,7 +531,7 @@ if [ -n "$CLIENT_JSON" ]; then
 		_fail "client payload credit_ratio" "absent or wrong type in: $CLIENT_JSON"
 	fi
 else
-	_pass "no client frame this run (no peer changed; shape asserted when one fires)"
+	_missing "client frame shape: no peer changed this run"
 fi
 
 # --- shared_added / shared_updated carry the same keys as the GET
@@ -590,12 +591,12 @@ if [ -n "$PARITY_HASH" ] && curl -s -H "Authorization: Bearer $ADMIN_TOKEN" \
 fi
 SHARED_JSON=""
 if [ -z "$PARITY_HASH" ]; then
-	_pass "nothing shared; shared-event parity check skipped"
+	_missing "nothing shared; shared-event parity check skipped"
 else
 if [ "$PARITY_HAS_MEDIA" = "1" ]; then
 	echo "    info: parity subject carries media (the key this check guards)"
 else
-	echo "    info: no shared file carries media; parity checked on the common keys only"
+	_skip "media key parity: no shared file carries media, so only the common keys are checked"
 fi
 SSE_PID=$(_sse_start 25)
 # Wait for the stream to exist rather than sleeping a fixed second: _sse_start
@@ -628,7 +629,7 @@ if [ -n "$SHARED_JSON" ]; then
 	if [ -z "$REST_ITEM" ]; then
 		# The file left the share between the frame and the GET; no contract
 		# to check, and failing here would be a flake, not a finding.
-		_pass "shared frame's file no longer listed (shape asserted when both are present)"
+		_skip "shared frame's file no longer listed (shape asserted when both are present)"
 	else
 		DIFF=$(jq -n --argjson a "$REST_ITEM" --argjson b "$SHARED_JSON" \
 			'def keys_: [paths | join(".")] | sort;
@@ -656,7 +657,7 @@ if [ -n "$SHARED_JSON" ]; then
 		if [ "$(echo "$SHARED_JSON" | jq -r '.last_upload_at')" = "null" ]; then
 			_pass "a never-uploaded file arrives over SSE with last_upload_at null, not 0"
 		else
-			_pass "file has uploaded before; null-for-zero case not exercised this run"
+			_skip "last_upload_at null, not 0: the file has uploaded before"
 		fi
 	fi
 else
@@ -764,7 +765,7 @@ if [ -n "$UPD_HASH" ]; then
 	curl -s -o /dev/null -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" \
 		"$API/search/$SSE_SEARCH_SID" 2>/dev/null
 else
-	echo "    info: no search results available; search_result_updated check skipped"
+	_missing "no search results available; search_result_updated check skipped"
 fi
 
 # --- Summary. -----------------------------------------------------

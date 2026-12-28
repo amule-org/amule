@@ -48,16 +48,8 @@ if [ "$CURL_STATUS" = "503" ]; then
 	# failure, which is also what keeps the FAIL_COUNT consult below live.
 	_assert_json_eq '.error.code' ec_unsupported \
 		'503 carries error.code=ec_unsupported (daemon predates the op)'
-	echo "    info: connected amuled does not implement media refresh; rest skipped"
-	echo
-	# Consult FAIL_COUNT: the assertion above can fail, and printing OK over
-	# a failed assertion is how a broken gate looks green.
-	if [ "$FAIL_COUNT" -eq 0 ]; then
-		echo "OK: $TEST_COUNT/$TEST_COUNT passed"
-		exit 0
-	fi
-	echo "FAIL: $FAIL_COUNT/$TEST_COUNT failed"
-	exit 1
+	_skip "connected amuled does not implement media refresh; the rest"
+	_summary
 fi
 if [ "$AVAILABLE" = "false" ]; then
 	_assert_status 400 "POST /shared/media/refresh without a media helper → 400"
@@ -82,7 +74,7 @@ if [ -n "$GUEST_TOKEN" ]; then
 	_curl -X POST -H "Authorization: Bearer $GUEST_TOKEN" "$API/shared/media/refresh"
 	_assert_status 403 "POST as guest → 403 (refresh is admin-only)"
 else
-	echo "    info: guest login unavailable; guest check skipped"
+	_skip "guest login unavailable; guest check skipped"
 fi
 
 # --- 3. Unknown hash. ----------------------------------------------

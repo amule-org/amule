@@ -31,7 +31,6 @@ TEST_COUNT=0
 # Kept out of TEST_COUNT: a skipped check is coverage that did not happen,
 # so it is neither a pass nor a failure.
 SKIP_COUNT=0
-SKIP_NOTE=""
 
 CURL_STATUS=""
 CURL_SIZE=""
@@ -55,9 +54,15 @@ _die()  { echo "FATAL: $*" >&2; exit 2; }
 # /private/tmp. Fails when the directory does not exist.
 _canon() { (cd "$1" 2>/dev/null && pwd -P); }
 _pass() { TEST_COUNT=$((TEST_COUNT+1)); echo "  PASS  $1"; }
-_skip() { SKIP_COUNT=$((SKIP_COUNT+1)); echo "  SKIP  $1"; }
+# Every check that is left out goes through here, or nobody notices when one never runs.
+_skip() {
+	SKIP_COUNT=$((SKIP_COUNT+1))
+	echo "  SKIP  $1"
+	shift
+	for arg in "$@"; do echo "        $arg"; done
+}
 # _missing WHY: the daemon has no hit, client or download for a check. Normal on a real network, but
-# run-parallel.py sets SMOKE_FIXTURE for a phase it gives them to.
+# run-parallel.py provides them, and sets SMOKE_FIXTURE.
 _missing() { if [ -n "${SMOKE_FIXTURE:-}" ]; then _fail "$1"; else _skip "$1"; fi; }
 _fail() {
 	TEST_COUNT=$((TEST_COUNT+1)); FAIL_COUNT=$((FAIL_COUNT+1))
@@ -153,6 +158,13 @@ _login() {
 		| jq -r '.token // empty'
 }
 
+# Sets GUEST_TOKEN, and HAVE_GUEST to 1 when the guest can log in.
+_guest_login() {
+	GUEST_TOKEN=$(_login "$GUEST_PASS")
+	HAVE_GUEST=0
+	if [ -n "$GUEST_TOKEN" ]; then HAVE_GUEST=1; else _missing "the guest checks: no guest login"; fi
+}
+
 # _need_shared_file TOKEN: leaves GET /shared in CURL_BODY with at least one
 # file in it. When amuled shares nothing, plants one in $AMULE_SHARED_DIR (see
 # run-all.sh) and waits until it is hashed: /shared lists only finished files,
@@ -181,10 +193,9 @@ _preflight() {
 		|| _die "amuleapi at $API is not reachable. Start amuleapi first."
 }
 
-# Set SKIP_NOTE first to replace the default skip suffix.
 _summary() {
-	local note=$SKIP_NOTE
-	if [ -z "$note" ] && [ "$SKIP_COUNT" -gt 0 ]; then
+	local note=""
+	if [ "$SKIP_COUNT" -gt 0 ]; then
 		note=" ($SKIP_COUNT check(s) skipped)"
 	fi
 	echo

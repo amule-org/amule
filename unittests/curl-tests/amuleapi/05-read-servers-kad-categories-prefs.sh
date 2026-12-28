@@ -85,6 +85,8 @@ if [ "$COUNT" -gt 0 ]; then
 	# Each decoded boolean must agree with the bitmask it came from.
 	_assert_json_eq '.servers[0].tcp_flags | (.bitmask / 64 | floor | . % 2 == 1) == .related_search' \
 		true '/servers[0].tcp_flags.related_search matches bit 0x0040 of the bitmask'
+else
+	_missing "/servers is empty; per-item shape"
 fi
 
 # --- 2. /kad -------------------------------------------------------
@@ -210,6 +212,8 @@ if [ "$CATCOUNT" -gt 0 ]; then
 	_assert_json_eq '.categories[0].name  | type' string '/categories[0].name is string'
 	_assert_json_eq '.categories[0].priority | test("^(very_low|low|normal|high|release|auto)$")' \
 		true '/categories[0].priority is a known enum value'
+else
+	_missing "/categories is empty; per-item shape"
 fi
 
 # --- 4. /preferences ----------------------------------------------
