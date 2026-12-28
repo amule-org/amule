@@ -1003,6 +1003,10 @@ std::vector<const CServer *> CServerList::CopySnapshot() const
 
 void CServerList::FilterServers()
 {
+	if (!theApp->ipfilter->IsReady()) {
+		return; // It would filter them all. Once loaded, it calls this itself.
+	}
+
 	bool reconnect = false;
 	CInternalList::iterator it = m_servers.begin();
 	while (it != m_servers.end()) {
@@ -1013,10 +1017,12 @@ void CServerList::FilterServers()
 		}
 
 		if (theApp->ipfilter->IsFiltered(server->GetIP(), true)) {
-			if (theApp->serverconnect->IsCurrentServer(server)) {
+			if (theApp->serverconnect->IsCurrentServer(server) ||
+				theApp->serverconnect->IsLoggingInTo(server->GetIP(), server->GetPort())) {
 				AddLogWarningC(
 					_("Local server is filtered by the IPFilters, reconnecting to a "
 					  "different server!"));
+				theApp->serverconnect->StopConnectionTry();
 				theApp->serverconnect->Disconnect();
 				reconnect = true;
 			}
