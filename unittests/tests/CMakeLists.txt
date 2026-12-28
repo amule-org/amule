@@ -4228,6 +4228,12 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 		endforeach ()
 		# Kad takes no loopback contact, and checks its own firewall state only among public addresses.
 		if (own_network)
+			# Its servers have public addresses, which the IP filter needs.
+			add_test (NAME ServerFilterReconnectIntegrationTest
+				COMMAND ${own_network} ${Python3_EXECUTABLE}
+					${CMAKE_CURRENT_SOURCE_DIR}/ServerFilterReconnectIntegrationTest.py $<TARGET_FILE:amuled>
+			)
+			set_tests_properties (ServerFilterReconnectIntegrationTest PROPERTIES LABELS "integration")
 			foreach (kad_check open bootstrap firewalled outside_port)
 				add_test (NAME KadFirewallCheckIntegrationTest-${kad_check}
 					COMMAND ${own_network} ${Python3_EXECUTABLE}
@@ -5136,6 +5142,7 @@ foreach (ec_wire_test IN ITEMS
 	SearchResultDownloadIntegrationTest
 	SearchResultTagsIntegrationTest
 	ServerCallbackFailIntegrationTest
+	ServerFilterReconnectIntegrationTest
 	ServerIPv6CallbackIntegrationTest
 	ServerKeepaliveIntegrationTest
 	ServerListFallbackApiIntegrationTest
@@ -5211,6 +5218,7 @@ foreach (long_test IN ITEMS
 	ServerIPv6CallbackIntegrationTest:61
 	PacketRobustnessIntegrationTest-client:47
 	ServerListFallbackIntegrationTest:45
+	ServerFilterReconnectIntegrationTest:32
 	ServerLoginRejectedIntegrationTest:29
 	PacketRobustnessIntegrationTest-browse:37
 	ShareExclusionLifecycleIntegrationTest:39
