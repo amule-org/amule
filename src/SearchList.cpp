@@ -826,6 +826,10 @@ void CSearchList::ServerConnected()
 {
 	m_requestSentAt.reset();
 	m_lastAnswerAt.reset();
+	if (m_heldRequest) {
+		// Nothing is due on this connection.
+		m_searchTimer.Start(1, true /* one shot */);
+	}
 }
 
 uint64_t CSearchList::RequestWait(uint64_t now) const
@@ -1063,7 +1067,18 @@ uint8 CSearchList::GetSearchLifecyclePercent() const
 
 void CSearchList::OnGlobalSearchTimer(CTimerEvent &WXUNUSED(evt))
 {
+	if (m_awaitingServerAnswer) {
+		if (const uint64_t wait = RequestWait(::GetTickCount64())) {
+			// A tick left in the queue by the timer's last use: Stop() does not remove it.
+			m_searchTimer.Start(static_cast<int>(wait), true /* one shot */);
+			return;
+		}
+	}
 	if (m_heldRequest) {
+		if (!theApp->IsConnectedED2K()) {
+			StopInFlightEd2kSearch();
+			return;
+		}
 		const std::unique_ptr<CPacket> request = std::move(m_heldRequest);
 		SendSearchRequest(*request);
 		return;

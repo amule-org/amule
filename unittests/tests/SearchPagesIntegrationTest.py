@@ -193,6 +193,30 @@ def run(binary):
             ended(search([b'\x00']), PAGE, 0, 'a search on a new connection, with an answer due on the old one')
             assert server.searched[0] - asked < ANSWER_TIMEOUT_S / 2, 'a search on a new connection waited'
 
+            def reconnect():
+                logins = server.logins
+                assert ec.call(C['EC_OP_SERVER_CONNECT'])[0] == C['EC_OP_NOOP']
+                assert server.wait_login(30, logins + 1), 'the daemon did not log in again'
+                return time.monotonic()
+
+            held_first_answer([b'\x00', b'\x00'])
+            waiting = start()
+            assert ec.call(C['EC_OP_SERVER_DISCONNECT'])[0] == C['EC_OP_NOOP']
+            login = reconnect()
+            server.searching.set()
+            ended(waiting, PAGE, 0, 'a search that waited across a reconnect')
+            assert server.searched[1] - login < ANSWER_TIMEOUT_S / 2, 'a waiting search waited out the old connection'
+
+            held_first_answer([b'\x00'])
+            waiting = start()
+            assert ec.call(C['EC_OP_SERVER_DISCONNECT'])[0] == C['EC_OP_NOOP']
+            wait_for(proc, 'the end of a search that waited offline', lambda: state(waiting)[0], 30, 0.05)
+            took = time.monotonic() - server.searched[0]
+            assert took < ANSWER_TIMEOUT_S + 3, f'a search that could not go out ended after {took:.1f} s'
+            assert state(waiting) == (True, 0), state(waiting)
+            server.searching.set()
+            reconnect()
+
             held_first_answer([b'\x00', b'\x00'])
             replaced = start()
             last = start()

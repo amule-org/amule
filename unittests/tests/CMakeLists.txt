@@ -5229,7 +5229,7 @@ foreach (long_test IN ITEMS
 	ShareExclusionLifecycleIntegrationTest:39
 	StatusEventsIntegrationTest:38
 	UploadEndedIntegrationTest:35
-	SearchPagesIntegrationTest:43
+	SearchPagesIntegrationTest:89
 	CompletedFileDeleteIntegrationTest:29
 	SleepModeDaemonIntegrationTest:26
 	AmuleApiRestartIntegrationTest:24

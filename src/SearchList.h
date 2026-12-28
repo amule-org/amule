@@ -535,8 +535,8 @@ private:
 	 * either. A server that never replies therefore leaves either kind RUNNING for as long
 	 * as it stays the most recent search.
 	 *
-	 * Disconnection does not cover it: CServerConnect passes globalOnly, and StopSearch
-	 * ignores a local search entirely.
+	 * Disconnection does not always cover it: a lost connection ends the search through
+	 * StopSearch, but CServerConnect::Disconnect() ends none.
 	 *
 	 * Long enough that a slow-but-alive server is not cut off, short enough that the
 	 * progress bar, the Stop button and EC_TAG_SEARCH_LIFECYCLE_STATE do not sit wrong for
