@@ -183,6 +183,8 @@ _assert_json_eq '.session | has("kad_bytes")' false \
 if [ "$(printf '%s' "$CURL_BODY" | jq '.points | length')" -gt 0 ]; then
 	_assert_json_eq '[.points[] | has("active_upload_count")] | (all(.) or (any(.) | not))' true \
 		'/stats/graphs/connections active_uploads is present on all points or none'
+else
+	_skip "/stats/graphs/connections has no points yet; per-point shape"
 fi
 _curl -H "Authorization: Bearer $TOKEN" "$API/stats/graphs/download_speed"
 _assert_json_eq '[.points[]? | has("active_upload_count")] | any(.) | not' true \
@@ -225,6 +227,8 @@ if [ "$(printf '%s' "$CURL_BODY" | jq '.points | length')" -gt 0 ]; then
 		'/stats/graphs point carries no ISO-8601 twin'
 	_assert_json_eq '.points[0].value | type' number \
 		'/stats/graphs/download_speed point.value is numeric'
+else
+	_skip "/stats/graphs/download_speed has no points yet; per-point shape"
 fi
 
 # --- 5. Unknown graph name → 404. ----------------------------------
@@ -234,7 +238,11 @@ _assert_json_eq '.error.code' not_found \
 	'/stats/graphs/{unknown} carries error.code=not_found'
 
 # --- 6. /search/{id}/results. --------------------------------------
-_curl -H "Authorization: Bearer $TOKEN" "$API/search/$SID/results"
+for _ in $(seq 1 20); do
+	_curl -H "Authorization: Bearer $TOKEN" "$API/search/$SID/results"
+	[ "$(_jq '.results | length')" = "0" ] || break
+	sleep 0.25
+done
 _assert_status 200 "GET /search/{id}/results → 200"
 _assert_json_eq '.results | type'  array  '/search/{id}/results .results is array'
 _assert_json_eq '.search_id'       "$SID" '/search/{id}/results echoes its search_id'
@@ -251,6 +259,8 @@ if [ "$COUNT" -gt 0 ]; then
 		'/search/{id}/results[0].sources is object'
 	_assert_json_eq '.results[0].directory | type' string \
 		'/search/{id}/results[0].directory is string'
+else
+	_missing "/search/{id}/results is empty; per-item shape"
 fi
 
 # --- 7. Method gate. -----------------------------------------------

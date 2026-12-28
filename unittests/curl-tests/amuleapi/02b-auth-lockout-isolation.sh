@@ -49,9 +49,7 @@ echo "amuleapi 02b-auth-lockout-isolation smoke @ $HOST"
 _try_login "$GUEST_PASS"
 if [ "$CURL_STATUS" != "200" ]; then
 	_skip "guest login unavailable (HTTP $CURL_STATUS) - cannot test cross-credential reset"
-	echo
-	echo "PASS: $((TEST_COUNT-FAIL_COUNT))/$TEST_COUNT passed ($SKIP_COUNT skipped)"
-	exit 0
+	_summary
 fi
 _pass "precondition: guest can log in"
 

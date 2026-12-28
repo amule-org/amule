@@ -65,9 +65,7 @@ echo "amuleapi 35-ipfilter-actions smoke @ $HOST"
 ADMIN_TOKEN=$(_login "$ADMIN_PASS")
 [ -n "$ADMIN_TOKEN" ] || _die "admin login failed"
 
-GUEST_TOKEN=$(_login "$GUEST_PASS")
-HAVE_GUEST=0
-[ -n "$GUEST_TOKEN" ] && HAVE_GUEST=1
+_guest_login
 
 sleep 4
 

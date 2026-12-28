@@ -69,9 +69,7 @@ echo "amuleapi 15-preferences-patch smoke @ $HOST"
 ADMIN_TOKEN=$(_login "$ADMIN_PASS")
 [ -n "$ADMIN_TOKEN" ] || _die "admin login failed"
 
-GUEST_TOKEN=$(_login "$GUEST_PASS")
-HAVE_GUEST=0
-[ -n "$GUEST_TOKEN" ] && HAVE_GUEST=1
+_guest_login
 
 sleep 4
 
@@ -93,8 +91,6 @@ if [ "$HAVE_GUEST" = "1" ]; then
 		-H "Content-Type: application/json" \
 		-d '{"connection":{"max_upload_kibibytes_per_second":42}}' "$API/preferences"
 	_assert_status 403 "PATCH /preferences (guest) → 403"
-else
-	echo "    info: no guest pass; admin-gate skipped"
 fi
 
 # --- 2. PATCH numeric field — response + no-stale GET. -------------
@@ -295,7 +291,7 @@ PY
 		PORT_HOLDER_PID=
 		;;
 	*)
-		echo "    info: live port-rebind failure test skipped for non-local HOST=$HOST"
+		_skip "live port-rebind failure test skipped for non-local HOST=$HOST"
 		;;
 esac
 
@@ -488,7 +484,7 @@ else
 fi
 ROOT_IS_SLASH=$(printf '%s' "$ALLOWED_ROOTS" | jq -r 'any(.[]; . == "/")' 2>/dev/null)
 if [ "$ROOT_IS_SLASH" = "true" ]; then
-	echo "  SKIP  allowed_remote_roots contains \"/\", so no path is outside it"
+	_skip "allowed_remote_roots contains \"/\", so no path is outside it"
 else
 	SIBLING_OSFREQ=$([ "$CUR_OSFREQ" = "321" ] && echo 322 || echo 321)
 	_curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
@@ -961,8 +957,6 @@ _assert_status 401 "POST /geoip/update without auth -> 401"
 if [ "$HAVE_GUEST" = "1" ]; then
 	_curl -X POST -H "Authorization: Bearer $GUEST_TOKEN" "$API/geoip/update"
 	_assert_status 403 "POST /geoip/update as guest -> 403"
-else
-	echo "    info: no guest pass; /geoip/update admin-gate skipped"
 fi
 
 # --- upload_slot_min_kibibytes_per_second has a floor of 1. --------
@@ -1052,8 +1046,6 @@ if [ "$HAVE_GUEST" = "1" ]; then
 	else
 		_pass 'guest GET /preferences carries no credential value'
 	fi
-else
-	echo "    info: no guest pass; guest credential checks skipped"
 fi
 _curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
 	-d "{\"geoip\":{\"maxmind_license\":$SAVED_LICENSE,\"custom_update_url\":$SAVED_CUSTOM_URL},\"connection\":{\"proxy_user\":$SAVED_PXUSER}}" \

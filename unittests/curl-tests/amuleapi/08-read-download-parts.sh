@@ -95,7 +95,7 @@ if [ "$COUNT" -gt 0 ]; then
 			# detail handler still emits the array shape but the underlying
 			# decoded_part_sources vector is empty. This is a transient
 			# warmup state, not a failure: the second tick fills it in.
-			_pass "/downloads/{hash}.progress.parts.length == 0 (decoder warming up; expected on first tick)"
+			_skip "/downloads/{hash}.progress.parts.length: 0, the decoder is warming up"
 		else
 			_fail "/downloads/{hash}.progress.parts.length sanity" \
 				"size=$FIRST_SIZE → expected $EXPECTED_PARTS, got $PARTS_LEN"
@@ -151,10 +151,10 @@ if [ "$COUNT" -gt 0 ]; then
 					"size=$FIRST_SIZE percent=$(printf '%s' "$CURL_BODY" | jq '.progress.percent')"
 			fi
 		else
-			echo "    info: download status=$STATUS, skipping live-decoder non-complete-parts check"
+			_skip "download status=$STATUS, skipping live-decoder non-complete-parts check"
 		fi
 	else
-		echo "    info: parts array empty (decoder warming up or file size=0); per-part shape checks skipped"
+		_skip "parts array empty (decoder warming up or file size=0); per-part shape checks skipped"
 	fi
 
 	# --- 8. URL hash case-insensitive (already covered in 4b but

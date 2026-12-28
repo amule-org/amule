@@ -77,8 +77,7 @@ if [ "$COUNT" -gt 0 ]; then
 	# all-zero array.
 	HAS_PARTS=$(printf '%s' "$CURL_BODY" | jq '.parts != null')
 	if [ "$HAS_PARTS" != "true" ]; then
-		echo "    info: no decode has landed for this file yet; \`parts\` correctly null"
-		echo "    info: per-part shape checks skipped — re-run once the refresher has ticked"
+		_skip "per-part shape checks: no decode has landed for this file yet; \`parts\` correctly null"
 	else
 		_assert_json_eq '.parts | type' array '/shared/{hash}.parts is array'
 		PARTS_LEN=$(printf '%s' "$CURL_BODY" | jq '.parts | length')
@@ -154,7 +153,7 @@ if [ "$COUNT" -gt 0 ]; then
 		_curl -H "Authorization: Bearer $GUEST_TOKEN" "$API/shared/$FIRST_HASH"
 		_assert_status 200 "GET /shared/{hash} as guest → 200"
 	else
-		echo "    info: guest login unavailable; guest-visibility check skipped"
+		_skip "guest login unavailable; guest-visibility check skipped"
 	fi
 else
 	_skip "per-part shape checks (nothing shared, AMULE_SHARED_DIR unset)"

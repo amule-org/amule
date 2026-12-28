@@ -93,6 +93,8 @@ if [ "$CCOUNT" -gt 0 ]; then
 		_fail "/clients download_state enum allowlist" \
 			"$BOGUS_DS peers have an out-of-enum download_state"
 	fi
+else
+	_missing "/clients is empty; per-peer shape"
 fi
 
 # --- 3. Lazy-fetch endpoints — fresh per-endpoint snapshot_at. -----

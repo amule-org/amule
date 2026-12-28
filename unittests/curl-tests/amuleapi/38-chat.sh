@@ -48,10 +48,8 @@ if [ "$CURL_STATUS" = "503" ]; then
 	CODE=$(printf '%s' "$CURL_BODY" | jq -r '.error.code')
 	if [ "$CODE" = "ec_unsupported" ]; then
 		_pass "GET /chats → 503 ec_unsupported (daemon predates the chat ops)"
-		echo "    info: connected amuled does not serve chat; remaining checks skipped"
-		echo
-		echo "OK: $TEST_COUNT/$TEST_COUNT passed"
-		exit 0
+		_skip "connected amuled does not serve chat; remaining checks"
+		_summary
 	fi
 	_fail "GET /chats 503 shape" "expected error.code=ec_unsupported, got $CODE"
 fi
@@ -228,7 +226,7 @@ if [ -n "$GUEST_TOKEN" ]; then
 	_curl -X DELETE -H "Authorization: Bearer $GUEST_TOKEN" "$API/chats/$PEER"
 	_assert_status 403 "DELETE as guest → 403"
 else
-	echo "    info: guest login unavailable; guest checks skipped"
+	_skip "guest login unavailable; guest checks skipped"
 fi
 
 # --- 9. Closing is global and actually removes it. ----------------

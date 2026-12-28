@@ -361,6 +361,8 @@ if [ "$COUNT" -gt 0 ]; then
 		for k in source_origin parts_offered_count client_mod_name shared_files_browsable; do
 			_assert_json_eq ".clients[0] | has(\"$k\")" true "/clients row carries $k"
 		done
+	else
+		_missing "/clients: no rows, cannot check the promoted fields"
 	fi
 
 	# The a4af path exists for POST only, so a GET is 405 rather than 404:
@@ -409,7 +411,11 @@ if [ "$COUNT" -gt 0 ]; then
 			_assert_status 409 "POST a4af for a non-A4AF client → 409"
 			_assert_json_eq '.error.code' not_a4af_source \
 				'the 409 names not_a4af_source, not a bare conflict'
+		else
+			_skip "a4af for a non-A4AF client: the first client is an A4AF source"
 		fi
+	else
+		_missing "a4af for a non-A4AF client: no peer is connected"
 	fi
 
 	# Valid action → 200 (no-op on a download with no A4AF sources, but
@@ -426,7 +432,7 @@ if [ "$COUNT" -gt 0 ]; then
 	_curl -H "Authorization: Bearer $TOKEN" "$API/downloads/$HASH_UPPER"
 	_assert_status 200 "GET /downloads/{HASH-UPPERCASE} → 200 (case-insensitive)"
 else
-	echo "  --- /downloads is empty; skipping per-item shape + detail checks ---"
+	_missing "/downloads is empty; per-item shape + detail checks"
 fi
 
 # --- 5. Missing-hash 404. -----------------------------------------
@@ -472,7 +478,9 @@ if [ "$SHCOUNT" -gt 0 ]; then
 		'/shared[0].hashed_part_count is numeric (#1054)'
 
 	# --- 6b. GET /shared/{hash} detail endpoint (issue #417 Part B). ---
-	SHASH=$(printf '%s' "$CURL_BODY" | jq -r '.shared[0].hash')
+	# One that a client downloads from us, if any: only that one has client rows below.
+	SHASH=$(printf '%s' "$CURL_BODY" \
+		| jq -r '(first(.shared[] | select(.uploading_client_count > 0)) // .shared[0]).hash')
 	_curl -H "Authorization: Bearer $TOKEN" "$API/shared/$SHASH"
 	_assert_status 200 "GET /api/v1/shared/{hash} → 200 (new detail endpoint)"
 	_assert_json_eq '.hash' "$SHASH" \
@@ -524,7 +532,7 @@ if [ "$SHCOUNT" -gt 0 ]; then
 		_assert_json_eq '[.clients[] | select(has("next_requested_part_index") or has("downloading_part_index"))] | length' \
 			0 "no part indices on the shared route without include_parts"
 	else
-		_skip "shared-side row-shape checks: no peer is downloading the shared file"
+		_missing "shared-side row-shape checks: no peer is downloading the shared file"
 	fi
 
 	# Same two keys on the shared route, which is the same handler. A shared
@@ -563,7 +571,7 @@ if [ "$SHCOUNT" -gt 0 ]; then
 			_skip "shared-side idle-source downloading_part_index check: no idle source row"
 		fi
 	else
-		_skip "shared-side part-index checks: no peer is downloading the shared file"
+		_missing "shared-side part-index checks: no peer is downloading the shared file"
 	fi
 
 	_curl -H "Authorization: Bearer $TOKEN" "$API/shared/$SHASH/clients?include_parts=true"
@@ -619,6 +627,8 @@ if [ "$SHCOUNT" -gt 0 ]; then
 	else
 		_skip "shared-only 404 check: every shared file is also downloading"
 	fi
+else
+	_missing "/shared is empty; per-item shape + detail checks"
 fi
 
 # --- 6d. Missing-hash 404s on the shared routes. -------------------

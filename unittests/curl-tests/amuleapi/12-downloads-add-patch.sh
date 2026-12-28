@@ -44,11 +44,7 @@ ADMIN_TOKEN=$(_login "$ADMIN_PASS")
 [ -n "$ADMIN_TOKEN" ] \
 	|| _die "admin login failed (need --set-admin-pass-stdin with $ADMIN_PASS on the daemon)"
 
-GUEST_TOKEN=$(_login "$GUEST_PASS")
-HAVE_GUEST=0
-if [ -n "$GUEST_TOKEN" ]; then
-	HAVE_GUEST=1
-fi
+_guest_login
 
 sleep 4
 
@@ -84,8 +80,6 @@ if [ "$HAVE_GUEST" = "1" ]; then
 	_assert_status 403 "POST /downloads/{hash}/comments (guest token) → 403"
 	_assert_json_eq '.error.code' forbidden \
 		'POST downloads comments guest carries error.code=forbidden'
-else
-	echo "    info: no guest password set on daemon; admin-gate test skipped"
 fi
 
 # --- 3. POST /downloads happy: add the test ISO. -------------------

@@ -222,7 +222,7 @@ if [ -n "$GUEST_TOKEN" ]; then
 	_assert_status 403 "guest may not POST a friend"
 	AUTH=("${SAVED[@]}")
 else
-	echo "        (no guest account configured — skipping the guest assertions)"
+	_skip "no guest account configured; guest assertions"
 fi
 
 # --- 8. Remove, and prove a stale id does not answer 200. ----------

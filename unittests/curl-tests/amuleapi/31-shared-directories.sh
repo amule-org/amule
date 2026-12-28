@@ -51,9 +51,7 @@ echo "amuleapi 31-shared-directories smoke @ $HOST"
 ADMIN_TOKEN=$(_login "$ADMIN_PASS")
 [ -n "$ADMIN_TOKEN" ] || _die "admin login failed"
 
-GUEST_TOKEN=$(_login "$GUEST_PASS")
-HAVE_GUEST=0
-[ -n "$GUEST_TOKEN" ] && HAVE_GUEST=1
+_guest_login
 
 # --- 1. Auth + method gates. ----------------------------------------
 _curl "$API/share_directories"
@@ -148,10 +146,10 @@ SHARE_FS_VISIBLE=1
 case "$SCRATCH_REJECTION" in
 not_found | not_readable)
 	SHARE_FS_VISIBLE=0
-	echo "  SKIP  the assertions that need amuled to take $SCRATCH_DIR ($SCRATCH_REJECTION)"
-	echo "        (it stats paths itself; run this against a daemon on this host"
-	echo "         and as a user that can read the path, or set the scratch path"
-	echo "         to one the daemon can reach)"
+	_skip "the assertions that need amuled to take $SCRATCH_DIR ($SCRATCH_REJECTION)" \
+		"(it stats paths itself; run this against a daemon on this host" \
+		" and as a user that can read the path, or set the scratch path" \
+		" to one the daemon can reach)"
 	;;
 path_not_allowed)
 	# The daemon can see the directory but its allowed-roots gate refuses it: either the
@@ -168,8 +166,8 @@ path_not_allowed)
 	_assert_json_eq \
 		"[.directories[] | select(.path==\"$SCRATCH_DIR\")] | length" '0' \
 		"the refused folder was not stored"
-	echo "  SKIP  the positive add/remove assertions ($SCRATCH_DIR is outside the daemon's"
-	echo "        allowed roots; add it to allowed-remote-dirs.dat on the daemon to exercise them)"
+	_skip "the positive add/remove assertions ($SCRATCH_DIR is outside the daemon's allowed roots)" \
+		"(add it to allowed-remote-dirs.dat on the daemon to exercise them)"
 	;;
 esac
 
@@ -241,5 +239,4 @@ _curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" \
 _assert_status 404 "DELETE (path not configured) → 404"
 
 # --- Summary. -------------------------------------------------------
-[ "$SHARE_FS_VISIBLE" -eq 0 ] && SKIP_NOTE=" (local-filesystem share assertions skipped)"
 _summary

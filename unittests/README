@@ -169,7 +169,10 @@ How to use:
       $ ./run-parallel.py                     # every offline script
       $ ./run-parallel.py 37-shared-availability-parts.sh  # some only
 
-    It needs Python 3 with the "cryptography" module.
+    It needs Python 3 with the "cryptography" module, and ends with the
+    list of the checks that were skipped. Each check that a script leaves
+    out must go through _skip or _missing (lib/common.sh), or it is not
+    in that list.
 
     The scripts share one harness, curl-tests/amuleapi/lib/common.sh:
     counters, _curl, the _assert_* helpers, _login and _summary. A new

@@ -63,9 +63,7 @@ echo "amuleapi 19-search smoke @ $HOST"
 ADMIN_TOKEN=$(_login "$ADMIN_PASS")
 [ -n "$ADMIN_TOKEN" ] || _die "admin login failed"
 
-GUEST_TOKEN=$(_login "$GUEST_PASS")
-HAVE_GUEST=0
-[ -n "$GUEST_TOKEN" ] && HAVE_GUEST=1
+_guest_login
 
 sleep 4
 
@@ -242,7 +240,7 @@ if [ "$LIST_STATE" = "finished" ]; then
 	_assert_json_eq '.total' "$LIST_COUNT" \
 		'result_count equals the results endpoint total for a finished search'
 else
-	echo "    info: search still $LIST_STATE; skipping the result_count/total comparison"
+	_skip "search still $LIST_STATE; skipping the result_count/total comparison"
 fi
 
 if [ "$HAVE_GUEST" = "1" ]; then
@@ -301,7 +299,7 @@ if [ -n "$SECOND_TOKEN" ]; then
 		_assert_json_eq '.progress.percent' 100 \
 			'an adopted finished search reports percent 100, not 0'
 	else
-		echo "    info: adopted search still $ADOPTED_STATE; skipping the finished-percent check"
+		_skip "adopted search still $ADOPTED_STATE; skipping the finished-percent check"
 	fi
 else
 	_fail "second amuleapi instance: admin login" "could not obtain a token; log: $(tail -c 300 "$SECOND_LOG")"
@@ -459,8 +457,7 @@ if [ "$CURL_STATUS" = "202" ]; then
 		_assert_json_eq '.error.code' kad_more_exhausted \
 			'a search that can no longer be widened reports kad_more_exhausted'
 	else
-		echo "    info: Kad search reached state=$MORE_STATE percent=$MORE_PCT;" \
-			"skipping the stopping-window 409 check"
+		_skip "the stopping-window 409 check: the Kad search reached state=$MORE_STATE percent=$MORE_PCT"
 	fi
 	if [ "$HAVE_GUEST" = "1" ]; then
 		_curl -X POST -H "Authorization: Bearer $GUEST_TOKEN" \
@@ -470,7 +467,7 @@ if [ "$CURL_STATUS" = "202" ]; then
 	curl -s -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" \
 		"$API/search/$KAD_SID" > /dev/null
 else
-	echo "    info: Kad search would not start (Kad down?) — skipping /more happy path"
+	_skip "Kad search would not start (Kad down?) — skipping /more happy path"
 fi
 
 # --- 5. POST /search/{id}/stop. -----------------------------------
@@ -579,8 +576,7 @@ done
 echo "    kad samples: states=[$KAD_STATES ] percents=[$KAD_PCTS ]"
 
 if [ "$SAW_RUNNING_KAD" -eq 0 ]; then
-	echo "    info: Kad search never went 'running' — amuled likely not"
-	echo "    info: connected to Kad; skipping ramp assertions."
+	_skip "ramp assertions: the Kad search never went 'running' — amuled likely not connected to Kad"
 else
 	CAP_OK=1; MONO=1; PREV=-1; FIRST_RUN=""; LAST_RUN=""; SAW_FINISHED=0
 	set -- $KAD_PCTS; KAD_PC_ARR=("$@")
@@ -645,8 +641,6 @@ if [ "$HAVE_GUEST" = "1" ]; then
 	_assert_status 403 "POST /search/results/{hash}/comments (guest token) → 403"
 	_assert_json_eq '.error.code' forbidden \
 		'POST search comments guest carries error.code=forbidden'
-else
-	echo "    info: no guest password set on daemon; admin-gate test skipped"
 fi
 
 _curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" \
@@ -734,8 +728,7 @@ if [ -n "$CMT_HASH" ]; then
 		sleep 2
 	done
 	if [ "$SAW_FLAG" = "0" ]; then
-		echo "    info: kad_comment_lookup_running never turned on — Kad likely down;"
-		echo "    info: skipping the finished-search comments reporting assertion."
+		_skip "the finished-search comments: no Kad lookup ran (Kad is down, or knows no other node)"
 	elif [ "$REPORTED" = "1" ]; then
 		_pass "kad notes lookup on a FINISHED search reports back (running=$RUNNING notes=$NOTES)"
 	else
@@ -863,7 +856,7 @@ if [ -n "$SID_G" ] && [ -n "$SID_K" ] && [ "$SID_G" != "null" ] && [ "$SID_K" !=
 				fi
 			done
 		else
-			echo "    info: daemon reported no result_count for one of the searches; cross-wiring check skipped"
+			_skip "daemon reported no result_count for one of the searches; cross-wiring check skipped"
 		fi
 
 		# Every row still carries the fields that only travel on a result's FIRST
@@ -882,10 +875,10 @@ if [ -n "$SID_G" ] && [ -n "$SID_K" ] && [ "$SID_G" != "null" ] && [ "$SID_K" !=
 			_assert_json_eq '[.results[] | select(.file_type == "" or .file_type == null)] | length' 0 \
 				'union: no result lost its file_type across diffed polls'
 		else
-			echo "    info: global search returned no rows; per-field retention checks skipped"
+			_skip "global search returned no rows; per-field retention checks skipped"
 		fi
 	else
-		echo "    info: no two distinct searches available; union separation check skipped"
+		_skip "no two distinct searches available; union separation check skipped"
 	fi
 
 	# DELETE the global search: its slot is freed (404), the Kad search
@@ -937,10 +930,10 @@ if [ "$CURL_STATUS" = "200" ]; then
 		_assert_json_eq '[.results[] | select(.already_downloaded | type != "boolean")] | length' 0 \
 			'union: a finished search still reports already_downloaded as a boolean'
 	else
-		echo "    info: search $FIRST_SID not finished-with-results; finished-poll check skipped"
+		_skip "search $FIRST_SID not finished-with-results; finished-poll check skipped"
 	fi
 else
-	echo "    info: search $FIRST_SID no longer readable; finished-poll check skipped"
+	_skip "search $FIRST_SID no longer readable; finished-poll check skipped"
 fi
 
 # --- 12. Close actually frees the search on the daemon. ------------
@@ -1261,6 +1254,8 @@ if [ -n "$PEER_ECID" ]; then
 				_fail "listing vs progress state disagree" \
 					"GET /search said running, results said $PROG_STATE"
 			fi
+		else
+			_skip "listing and progress.state of a running browse: it has finished already"
 		fi
 
 		# A second browse of the same peer while the first is in flight joins
@@ -1300,8 +1295,7 @@ if [ -n "$PEER_ECID" ]; then
 					"before=$BROWSE_COUNT_BEFORE after=$BROWSE_COUNT_AFTER"
 			fi
 		elif [ "$FIRST_STATE" = "finished" ]; then
-			echo "    info: first browse already settled before the duplicate was"
-			echo "          sent — a new id is correct; skipping the join check"
+			_skip "the join check: the first browse settled before the duplicate was sent, so a new id is correct"
 			curl -s -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" \
 				"$API/search/$DUP_SID" >/dev/null 2>&1
 		else
@@ -1433,10 +1427,10 @@ if [ -n "$UNREACHABLE_ECID" ]; then
 				"$API/search/$SID_TO_FREE" >/dev/null 2>&1
 		done
 	else
-		echo "    info: browse of $UNREACHABLE_ECID returned $CURL_STATUS — skipping"
+		_skip "browse of $UNREACHABLE_ECID returned $CURL_STATUS — skipping"
 	fi
 else
-	echo "    info: no uncontactable (low_to_low_ip) peer — skipping the dead-browse check"
+	_skip "no uncontactable (low_to_low_ip) peer — skipping the dead-browse check"
 fi
 
 # --- Related-files search (docs contract). -------------------------

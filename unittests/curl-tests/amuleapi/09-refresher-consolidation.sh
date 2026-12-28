@@ -90,6 +90,8 @@ if [ "$DCOUNT" -gt 0 ]; then
 	_assert_status 200 "GET /downloads/{hash} → 200"
 	_assert_json_eq '.progress.parts | type' array \
 		'/downloads/{hash}.progress.parts is array (RLE decoder still wired)'
+else
+	_missing "/downloads is empty; per-item shape"
 fi
 
 # --- 3. /shared — list endpoint shape preserved. -------------------
@@ -111,6 +113,8 @@ if [ "$SCOUNT" -gt 0 ]; then
 		'/shared[0].priority is string'
 	_assert_json_eq '.shared[0].priority_auto | type' boolean \
 		'/shared[0].priority_auto is boolean'
+else
+	_missing "/shared is empty; per-item shape"
 fi
 
 # --- 4. /servers — list endpoint shape preserved. ------------------
@@ -136,6 +140,8 @@ if [ "$NSERV" -gt 0 ]; then
 		'/servers[0].address is string'
 	_assert_json_eq '.servers[0].priority | type' string \
 		'/servers[0].priority is string'
+else
+	_missing "/servers is empty; per-item shape"
 fi
 
 # --- 5. /status, /kad, /preferences — unaffected by the consolidation

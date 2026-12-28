@@ -155,24 +155,20 @@ _preflight
 echo "amuleapi 41-shared-content smoke @ $HOST"
 
 if [ -z "$AMULE_SHARED_DIR" ]; then
-	echo
-	echo "SKIP: AMULE_SHARED_DIR is unset, so the fixture cannot be planted."
-	echo "      Point it at a directory the connected amuled shares (its"
-	echo "      Incoming, typically) and re-run. run-all.sh forwards it."
-	exit 0
+	_skip "AMULE_SHARED_DIR is unset, so the fixture cannot be planted." \
+		"Point it at a directory the connected amuled shares (its" \
+		"Incoming, typically) and re-run. run-all.sh forwards it."
+	_summary
 fi
 if [ ! -d "$AMULE_SHARED_DIR" ] || [ ! -w "$AMULE_SHARED_DIR" ]; then
-	echo
-	echo "SKIP: AMULE_SHARED_DIR=$AMULE_SHARED_DIR is not a writable directory."
-	exit 0
+	_skip "AMULE_SHARED_DIR=$AMULE_SHARED_DIR is not a writable directory."
+	_summary
 fi
 
 ADMIN_TOKEN=$(_login "$ADMIN_PASS")
 [ -n "$ADMIN_TOKEN" ] || _die "admin login failed"
 
-GUEST_TOKEN=$(_login "$GUEST_PASS")
-HAVE_GUEST=0
-[ -n "$GUEST_TOKEN" ] && HAVE_GUEST=1
+_guest_login
 
 AUTH=(-H "Authorization: Bearer $ADMIN_TOKEN")
 
@@ -198,8 +194,7 @@ elif head -c 1024 /dev/urandom > "$ODD_PATH" 2>/dev/null && [ -f "$ODD_PATH" ]; 
 	echo "    info: planted header-injection fixture $ODD_PATH"
 else
 	rm -f "$ODD_PATH" 2>/dev/null
-	echo "    info: filesystem refused a filename containing a quote/semicolon;" \
-		"the Content-Disposition injection case is skipped"
+	echo "    info: the filesystem refused a name with a quote/semicolon"
 fi
 
 # The concurrency probe's own fixture (see CAP_FIXTURE_SIZE above). Planted
@@ -216,8 +211,7 @@ elif head -c "$CAP_FIXTURE_SIZE" /dev/urandom > "$CAP_FIXTURE_PATH" 2>/dev/null 
 	echo "    info: planted concurrency fixture $CAP_FIXTURE_PATH ($CAP_FIXTURE_SIZE bytes)"
 else
 	rm -f "$CAP_FIXTURE_PATH" 2>/dev/null
-	echo "    info: could not plant the $CAP_FIXTURE_SIZE-byte concurrency fixture;" \
-		"the file-response cap check is skipped"
+	echo "    info: could not plant the $CAP_FIXTURE_SIZE-byte concurrency fixture"
 fi
 
 # Ask amuled to re-walk its shares, then wait for the fixture to be hashed
@@ -253,15 +247,14 @@ if [ "$HAVE_CAP_FIXTURE" = "1" ]; then
 		_curl "${AUTH[@]}" "$API/shared"
 	done
 	[ -n "$CAP_HASH" ] \
-		|| echo "    info: $CAP_FIXTURE_NAME never appeared in /shared;" \
-			"the file-response cap check is skipped"
+		|| echo "    info: $CAP_FIXTURE_NAME never appeared in /shared"
 fi
 
 if [ "$HAVE_ODD" = "1" ]; then
 	ODD_HASH=$(printf '%s' "$CURL_BODY" \
 		| jq -r --arg n "$ODD_NAME" '.shared[] | select(.name == $n) | .hash' | head -1)
 	if [ -z "$ODD_HASH" ]; then
-		echo "    info: the odd-named fixture is not shared yet; skipping its case"
+		echo "    info: the odd-named fixture is not shared yet"
 		HAVE_ODD=0
 	fi
 fi
@@ -692,8 +685,8 @@ PYEOF
 		# daemon quick enough to finish each write between connects. That
 		# is an untested cap, not a broken one, and reporting it as a
 		# failure is how a green suite gets ignored.
-		_skip "concurrent-file-response cap: all $CAP_TOTAL answered 200," \
-			"so the requests never overlapped (raise CAP_FIXTURE_SIZE above" \
+		_skip "concurrent-file-response cap: all $CAP_TOTAL answered 200, so they never overlapped" \
+			"(raise CAP_FIXTURE_SIZE above" \
 			"this host's socket buffers)"
 	else
 		_fail "$CAP_TOTAL simultaneous file requests split at the configured cap" \
