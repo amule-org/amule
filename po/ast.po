@@ -7370,6 +7370,11 @@ msgstr "Fallu lleendo semientes del ficheru part (%s - %s): %s"
 
 #: src/PartFile.cpp
 #, c-format
+msgid "Cannot read %s to check its data. File paused"
+msgstr ""
+
+#: src/PartFile.cpp
+#, c-format
 msgid "Found corrupted part (%d) in %d part file %s - FileResultHash |%s| FileHash |%s|"
 msgid_plural "Found corrupted part (%d) in %d parts file %s - FileResultHash |%s| FileHash |%s|"
 msgstr[0] "Parte toyía alcontrada (%i) en %d parte del ficheru %s - Resultáu del hash del ficheru |%s| Hash del ficheru |%s|"

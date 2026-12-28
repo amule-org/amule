@@ -7367,6 +7367,11 @@ msgstr "Gabim ne leximin e failit seeds tek partfile-t (%s - %s): %s"
 
 #: src/PartFile.cpp
 #, c-format
+msgid "Cannot read %s to check its data. File paused"
+msgstr ""
+
+#: src/PartFile.cpp
+#, c-format
 msgid "Found corrupted part (%d) in %d part file %s - FileResultHash |%s| FileHash |%s|"
 msgid_plural "Found corrupted part (%d) in %d parts file %s - FileResultHash |%s| FileHash |%s|"
 msgstr[0] "U gjend pjese e prishur (%d) ne %d pjesen e failit %s - Rezultati Hash i Failit |%s| Hash i Failit |%s|"

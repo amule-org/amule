@@ -17,7 +17,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-26 13:21+0000\n"
+"PO-Revision-Date: 2026-12-28 15:13+0000\n"
 "Last-Translator: Kisnov <kisnov@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Catalan <https://hosted.weblate.org/projects/amule/amule-application/ca/>\n"
 "Language: ca\n"
@@ -1517,9 +1517,8 @@ msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "No s'ha pogut crear el carpeta d'entrada per a la categoria. Si us plau, especifiqueu un directori vàlid!"
 
 #: src/CatDialog.cpp
-#, fuzzy
 msgid "Choose a category:"
-msgstr "Elimina la categoria"
+msgstr "Trieu una categoria:"
 
 #: src/ChatSelector.cpp
 #, c-format
@@ -2520,7 +2519,7 @@ msgstr "Cap categoria"
 
 #: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
 msgid "Other..."
-msgstr ""
+msgstr "Altres..."
 
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
@@ -2997,9 +2996,9 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr "Una o més carpetes eren fora de les carpetes remotes permeses i s'han deixat sense canvis."
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Only %u categories are supported."
-msgstr "Només s'admeten 99 categories."
+msgstr "Només s'admeten %u categories."
 
 #: src/ExternalConn.cpp
 msgid "The category folder is outside the allowed remote directories."
@@ -7282,6 +7281,11 @@ msgstr "Error en llegir el fitxer de llavors del fitxer de parts (%s - %s): %s"
 
 #: src/PartFile.cpp
 #, c-format
+msgid "Cannot read %s to check its data. File paused"
+msgstr ""
+
+#: src/PartFile.cpp
+#, c-format
 msgid "Found corrupted part (%d) in %d part file %s - FileResultHash |%s| FileHash |%s|"
 msgid_plural "Found corrupted part (%d) in %d parts file %s - FileResultHash |%s| FileHash |%s|"
 msgstr[0] "S'ha trobat una part corrupta (%d) en el fitxer de parts %d %s - FileResultHash |%s| FileHash |%s|"
@@ -10313,9 +10317,8 @@ msgid "Remove category"
 msgstr "Elimina la categoria"
 
 #: src/TransferWnd.cpp
-#, fuzzy
 msgid "Show another category..."
-msgstr "No existeix aquesta categoria."
+msgstr "Mostra una altra categoria..."
 
 #: src/UploadClient.cpp
 #, c-format

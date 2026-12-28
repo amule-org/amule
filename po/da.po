@@ -7362,6 +7362,11 @@ msgstr "Fejl ved læsning af partfilens seeds-fil (%s - %s): %s"
 
 #: src/PartFile.cpp
 #, c-format
+msgid "Cannot read %s to check its data. File paused"
+msgstr ""
+
+#: src/PartFile.cpp
+#, c-format
 msgid "Found corrupted part (%d) in %d part file %s - FileResultHash |%s| FileHash |%s|"
 msgid_plural "Found corrupted part (%d) in %d parts file %s - FileResultHash |%s| FileHash |%s|"
 msgstr[0] "Fandt beskadiget del (%d) i %d-delt fil %s - FileResultHash |%s| FileHash |%s|"
