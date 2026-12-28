@@ -91,7 +91,6 @@ CSearchList::CSearchList()
 , m_awaitingServerAnswer(false)
 , m_pageRequest(PageRequest::None)
 , m_pagesAsked(0)
-, m_skipAnswer(false)
 , m_searchStart(0)
 , m_shuttingDown(false)
 , m_storedSearchesDirty(false)
@@ -767,18 +766,15 @@ wxString CSearchList::StartNewSearch(uint32 *searchID, SearchType type, CSearchP
 			auto searchPacket =
 				std::make_unique<CPacket>(*data, OP_EDONKEYPROT, OP_SEARCHREQUEST);
 
-			theStats::AddUpOverheadServer(searchPacket->GetPacketSize());
-			theApp->serverconnect->SendPacket(searchPacket.get(), false);
-
-			// Bound the wait for the server's answer, for either kind: a local search has no
-			// other terminal path, and a global one's sweep is armed by the very answer we are
-			// waiting for.
 			m_awaitingServerAnswer = true;
 			m_pagesAsked = 0;
-			// The server answers in order, so a page of an earlier search comes first.
-			m_skipAnswer = m_pageAskedAt &&
-				       ::GetTickCount64() - *m_pageAskedAt < SERVER_ANSWER_TIMEOUT_MS;
-			m_searchTimer.Start(SERVER_ANSWER_TIMEOUT_MS, true /* one shot */);
+			const uint64_t wait = RequestWait(::GetTickCount64());
+			if (wait == 0) {
+				SendSearchRequest(*searchPacket);
+			} else {
+				m_heldRequest = std::make_unique<CPacket>(*searchPacket);
+				m_searchTimer.Start(static_cast<int>(wait), true /* one shot */);
+			}
 
 			if (type == GlobalSearch || type == AllSearch) {
 				m_searchPacket = std::move(searchPacket);
@@ -828,8 +824,31 @@ wxString CSearchList::StartNewSearch(uint32 *searchID, SearchType type, CSearchP
 
 void CSearchList::ServerConnected()
 {
-	m_pageAskedAt.reset();
-	m_skipAnswer = false;
+	m_requestSentAt.reset();
+	m_lastAnswerAt.reset();
+}
+
+uint64_t CSearchList::RequestWait(uint64_t now) const
+{
+	const uint64_t timeout = SERVER_ANSWER_TIMEOUT_MS;
+	if (m_requestSentAt && now - *m_requestSentAt < timeout) {
+		return *m_requestSentAt + timeout - now;
+	}
+	const uint64_t gap = REQUEST_GAP_MS;
+	if (m_lastAnswerAt && now - *m_lastAnswerAt < gap) {
+		return *m_lastAnswerAt + gap - now;
+	}
+	return 0;
+}
+
+void CSearchList::SendSearchRequest(CPacket &packet)
+{
+	theStats::AddUpOverheadServer(packet.GetPacketSize());
+	theApp->serverconnect->SendPacket(&packet, false);
+	m_requestSentAt = ::GetTickCount64();
+	// Bound the wait for the server's answer, for either kind: a local search has no other
+	// terminal path, and a global one's sweep is armed by the very answer we are waiting for.
+	m_searchTimer.Start(SERVER_ANSWER_TIMEOUT_MS, true /* one shot */);
 }
 
 void CSearchList::ServerAnswered(bool moreAvailable)
@@ -861,7 +880,7 @@ void CSearchList::OnPageTimer(CTimerEvent &WXUNUSED(evt))
 		AddDebugLogLineN(logServer, "Asking the server for more search results");
 		theApp->serverconnect->SendPacket(packet, true);
 		++m_pagesAsked;
-		m_pageAskedAt = ::GetTickCount64();
+		m_requestSentAt = ::GetTickCount64();
 		m_pageRequest = PageRequest::Sent;
 		m_pageTimer.Start(SERVER_ANSWER_TIMEOUT_MS, true /* one shot */);
 	} else if (m_pageRequest != PageRequest::None) {
@@ -916,6 +935,7 @@ void CSearchList::LocalSearchEnd()
 void CSearchList::FinalizeLocalSearch()
 {
 	m_searchTimer.Stop();
+	m_heldRequest.reset();
 	StopPages();
 	m_awaitingServerAnswer = false;
 	m_searchInProgress = false;
@@ -1043,8 +1063,13 @@ uint8 CSearchList::GetSearchLifecyclePercent() const
 
 void CSearchList::OnGlobalSearchTimer(CTimerEvent &WXUNUSED(evt))
 {
+	if (m_heldRequest) {
+		const std::unique_ptr<CPacket> request = std::move(m_heldRequest);
+		SendSearchRequest(*request);
+		return;
+	}
 	if (m_awaitingServerAnswer && m_searchInProgress) {
-		// The one-shot armed at StartNewSearch: the connected server never sent OP_SEARCHRESULT.
+		// The one-shot armed by SendSearchRequest: the connected server never sent OP_SEARCHRESULT.
 		// Lugdunum servers send nothing when they have no match, so a global search still asks
 		// the other servers, as if the answer had been empty. Tested before the packet check
 		// below, which a local search would otherwise fall into.
@@ -1252,10 +1277,11 @@ bool CSearchList::CanFileServerAnswer() const
 void CSearchList::ProcessSearchAnswer(
 	const uint8_t *in_packet, uint32_t size, bool optUTF8, uint32_t serverIP, uint16_t serverPort)
 {
-	m_pageAskedAt.reset();
-	if (m_skipAnswer) {
-		m_skipAnswer = false;
-		AddDebugLogLineN(logServer, "Dropped more search results of an earlier search");
+	m_requestSentAt.reset();
+	m_lastAnswerAt = ::GetTickCount64();
+	if (m_heldRequest) {
+		AddDebugLogLineN(logServer, "Dropped the answer to an earlier search");
+		m_searchTimer.Start(REQUEST_GAP_MS, true /* one shot */);
 		return;
 	}
 	if (!CanFileServerAnswer()) {
@@ -1751,6 +1777,7 @@ void CSearchList::FinalizeGlobalSearch()
 	m_searchPacket.reset();
 	m_searchInProgress = false;
 	m_searchTimer.Stop();
+	m_heldRequest.reset();
 	StopPages();
 	m_awaitingServerAnswer = false;
 	if (!m_shuttingDown) {

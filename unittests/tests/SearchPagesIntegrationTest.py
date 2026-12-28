@@ -6,7 +6,8 @@
 The last byte of an OP_SEARCHRESULT says whether the server has more. The daemon then asks for up to
 two more pages, one at a time and not at once after an answer. A local search runs until the last page,
 or until a page request gets no answer. A global search, and one on all networks, asks the other
-servers meanwhile. A page that comes after a new search started is dropped.
+servers meanwhile. An answer carries no search ID, so a new search goes out only once the server
+answered the last request, or its time ran out, and 1 s after an answer.
 """
 from pathlib import Path
 import os
@@ -26,27 +27,34 @@ from StoredSearch import search_record
 OP_GLOBSEARCHREQS = (0x90, 0x92, 0x98)
 PAGE = 3  # Results on each page.
 FINISHED = 2
-# Below the pause of 2 s, so that a slow machine cannot fail the check.
+# Below the pauses of 2 s and 1 s, so that a slow machine cannot fail the checks.
 MIN_PAUSE_S = 1.9
+MIN_GAP_S = 0.9
 ANSWER_TIMEOUT_S = 12
 
 
 class PagedServer(FakeServer):
     """Answers a search and each page request with the next of pages: the bytes after its results, or
-    None for no answer. It answers one request at a time, and a page request only while free is set."""
+    None for no answer. It answers one request at a time, a page request only while free is set, and a
+    search only while searching is set."""
 
     def __init__(self):
         self.free = threading.Event()
         self.free.set()
+        self.searching = threading.Event()
+        self.searching.set()
         super().__init__(handlers={OP_SEARCHREQUEST: self.search, OP_QUERY_MORE_RESULT: self.more})
         self.prepare([b''])
 
     def prepare(self, pages):
         self.pages = iter(pages)
-        self.answered, self.asked = [], []
+        self.answered, self.asked, self.searched = [], [], []
 
     def search(self, session, _):
-        self.answer(session, next(self.pages, None))
+        tail = next(self.pages, None)
+        self.searched.append(time.monotonic())
+        self.searching.wait()
+        self.answer(session, tail)
 
     def more(self, session, body):
         assert body == b'', body
@@ -144,6 +152,62 @@ def run(binary):
             assert server.wait_login(30, 2), 'the daemon did not log in again'
             ended(search([b'\x00']), PAGE, 0, 'a search on a new connection')
             server.free.set()
+
+            def start():
+                return ec.start('pages', kind=C['EC_SEARCH_LOCAL'], wait=True)
+
+            def held_first_answer(pages):
+                """A search whose first answer the server holds."""
+                server.prepare(pages)
+                server.searching.clear()
+                sid = start()
+                wait_for(proc, 'a search request', lambda: server.searched, 10, 0.05)
+                return sid
+
+            first = held_first_answer([b'\x00', b'\x01', b'\x00'])
+            second = start()
+            time.sleep(0.5)
+            assert len(server.searched) == 1, 'a search went out before the answer to the last one'
+            server.searching.set()
+            ended(second, 2 * PAGE, 1, 'a search started before the last answer')
+            gap = server.searched[1] - server.answered[0]
+            assert gap >= MIN_GAP_S, f'a search went out {gap:.2f} s after an answer'
+            assert state(first) == (True, 0), f'the earlier search: {state(first)}'
+
+            stopped = held_first_answer([b'\x00', b'\x00'])
+            ec.call(C['EC_OP_SEARCH_STOP'], [integer(C['EC_TAG_SEARCH_ID'], stopped)])
+            after = start()
+            time.sleep(0.5)
+            server.searching.set()
+            ended(after, PAGE, 0, 'a search after a stopped one')
+            gap = server.searched[1] - server.answered[0]
+            assert gap >= MIN_GAP_S, f'a search went out {gap:.2f} s after the answer to a stopped one'
+
+            # The wait ends with its connection.
+            held_first_answer([b'\x00'])
+            assert ec.call(C['EC_OP_SERVER_DISCONNECT'])[0] == C['EC_OP_NOOP']
+            assert ec.call(C['EC_OP_SERVER_CONNECT'])[0] == C['EC_OP_NOOP']
+            assert server.wait_login(30, 3), 'the daemon did not log in a third time'
+            server.searching.set()
+            asked = time.monotonic()
+            ended(search([b'\x00']), PAGE, 0, 'a search on a new connection, with an answer due on the old one')
+            assert server.searched[0] - asked < ANSWER_TIMEOUT_S / 2, 'a search on a new connection waited'
+
+            held_first_answer([b'\x00', b'\x00'])
+            replaced = start()
+            last = start()
+            server.searching.set()
+            ended(last, PAGE, 0, 'the last of three searches')
+            time.sleep(MIN_GAP_S + 0.5)
+            assert len(server.searched) == 2, f'{len(server.searched)} search requests, a replaced one went out'
+            assert state(replaced) == (True, 0), f'the replaced search: {state(replaced)}'
+
+            server.prepare([None, b'\x00'])
+            start()
+            wait_for(proc, 'a search request', lambda: server.searched, 10, 0.05)
+            ended(start(), PAGE, 0, 'a search after one that got no answer')
+            wait = server.searched[1] - server.searched[0]
+            assert wait >= ANSWER_TIMEOUT_S - 0.5, f'a search went out {wait:.2f} s after one with no answer'
 
             add(other.getsockname()[1] - 4)
             for kind in ('EC_SEARCH_GLOBAL', 'EC_SEARCH_ALL'):
