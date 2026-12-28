@@ -42,6 +42,46 @@ def authenticate_token(host, port, token):
         ec.sock.close()
 
 
+def refuse_password_edit(root, port, token):
+    """A session of the child's token changes settings, but never the EC password."""
+    def verifier():
+        return next(line for line in (root / 'amule.conf').read_text().splitlines()
+                    if line.startswith('ECPasswordVerifier='))
+
+    before = verifier()
+    ec = EC.__new__(EC)
+    ec.sock = socket.create_connection(('127.0.0.1', port), timeout=10)
+    try:
+        ec.sock, op, _ = authenticate(ec.sock, bytes.fromhex(token), credential=1)
+        assert op == C['EC_OP_AUTH_OK'], op
+
+        def nickname():
+            return ec.call(C['EC_OP_GET_PREFERENCES'], [
+                integer(C['EC_TAG_DETAIL_LEVEL'], C['EC_DETAIL_FULL']),
+                integer(C['EC_TAG_SELECT_PREFS'], C['EC_PREFS_GENERAL']),
+            ])[1][C['EC_TAG_PREFS_GENERAL']][1][C['EC_TAG_USER_NICK']][0]
+
+        def edit(name, *groups):
+            return ec.call(C['EC_OP_SET_PREFERENCES'], [
+                tag(C['EC_TAG_PREFS_GENERAL'], children=[string(C['EC_TAG_USER_NICK'], name)]), *groups])
+
+        original = nickname()
+        password = tag(C['EC_TAG_PREFS_REMOTECTRL'], children=[
+            tag(C['EC_TAG_EXTERNALCONN_PASSWD'], hashlib.md5(b'from-a-token').digest(), 9)])
+        op, error = edit('must-not-apply', password)
+        assert op == C['EC_OP_FAILED'], 'a token session changed the EC password'
+        assert b'Only password-authenticated sessions' in error[C['EC_TAG_STRING']][0], error
+        assert nickname() == original, 'the refused edit changed another setting'
+        # Another setting of the same group is no password. This one has the value already.
+        assert edit('from-a-token', tag(C['EC_TAG_PREFS_REMOTECTRL'], children=[
+            integer(C['EC_TAG_AMULEAPI_AUTORUN'], 1)]))[0] == C['EC_OP_NOOP']
+        assert nickname().rstrip(b'\0') == b'from-a-token'
+    finally:
+        ec.sock.close()
+    assert verifier() == before, 'the stored EC password changed'
+    EC(port).sock.close()  # logs in with the password
+
+
 def helper():
     args = dict(arg[2:].split('=', 1) for arg in sys.argv[1:] if arg.startswith('--'))
     root = Path(args['config-dir'])
@@ -164,6 +204,9 @@ def run(binary, root, scenario):
                 assert not (root / 'amuleapi-ec-token').exists(), 'dead child left a live token file'
                 token = (root / 'retired-token').read_text()
                 assert_refused(*authenticate_token('127.0.0.1', ec_port, token), 'EC_AUTH_FAIL_REJECTED', label='dead child token still accepted')
+            if scenario == 'active-shutdown':
+                # Here the child stays, so its token is valid.
+                refuse_password_edit(root, ec_port, (root / 'retired-token').read_text())
             if scenario in ('shutdown', 'active-shutdown'):
                 proc.terminate()
                 assert proc.wait(timeout=20) == 0
