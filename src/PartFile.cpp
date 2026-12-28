@@ -917,6 +917,12 @@ uint8 CPartFile::LoadPartFile(
 	// now close the file again until needed
 	m_hpartfile.Release(true);
 
+	// A duplicate, which LoadMetFiles() deletes: queue no hash task that would keep a pointer to it.
+	if (theApp->downloadqueue->GetFileByID(GetFileHash())) {
+		m_hpartfile.Close(); // or ~CPartFile saves the .part.met as if the data had been checked
+		return true;
+	}
+
 	// check hashcount, file status etc
 	if (GetHashCount() != GetED2KPartHashCount()) {
 		m_hashsetneeded = true;
