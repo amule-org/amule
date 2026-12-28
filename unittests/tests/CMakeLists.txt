@@ -4123,6 +4123,11 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				${CMAKE_CURRENT_SOURCE_DIR}/SearchPagesIntegrationTest.py $<TARGET_FILE:amuled>
 		)
 		set_tests_properties (SearchPagesIntegrationTest PROPERTIES LABELS "integration")
+		add_test (NAME SearchResultTagsIntegrationTest
+			COMMAND ${Python3_EXECUTABLE} -u
+				${CMAKE_CURRENT_SOURCE_DIR}/SearchResultTagsIntegrationTest.py $<TARGET_FILE:amuled>
+		)
+		set_tests_properties (SearchResultTagsIntegrationTest PROPERTIES LABELS "integration")
 		add_test (NAME PacketReceiveIntegrationTest
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/PacketReceiveIntegrationTest.py $<TARGET_FILE:amuled>
@@ -5113,6 +5118,7 @@ foreach (ec_wire_test IN ITEMS
 	SearchPagesIntegrationTest
 	SearchParamsRestoreIntegrationTest
 	SearchResultDownloadIntegrationTest
+	SearchResultTagsIntegrationTest
 	ServerCallbackFailIntegrationTest
 	ServerIPv6CallbackIntegrationTest
 	ServerKeepaliveIntegrationTest

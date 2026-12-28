@@ -159,9 +159,9 @@ inline void WriteSearchPacket(
 			terms.emplace_back([&, tag, value] { target.WriteMetaDataSearchParam(tag, value); });
 		}
 	};
-	numeric(FT_FILESIZE, ED2K_SEARCH_OP_GREATER, params.minSize);
-	numeric(FT_FILESIZE, ED2K_SEARCH_OP_LESS, params.maxSize);
-	numeric(FT_SOURCES, ED2K_SEARCH_OP_GREATER, params.availability);
+	numeric(FT_FILESIZE, ED2K_SEARCH_OP_GREATER_EQUAL, params.minSize);
+	numeric(FT_FILESIZE, ED2K_SEARCH_OP_LESS_EQUAL, params.maxSize);
+	numeric(FT_SOURCES, ED2K_SEARCH_OP_GREATER_EQUAL, params.availability);
 	text(FT_FILEFORMAT, params.extension);
 	numeric(FT_MEDIA_BITRATE, ED2K_SEARCH_OP_GREATER_EQUAL, params.minBitrateKbps);
 	numeric(FT_MEDIA_LENGTH, ED2K_SEARCH_OP_GREATER_EQUAL, params.minLength);
