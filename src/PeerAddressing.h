@@ -578,25 +578,6 @@ inline bool IsCallbackRequestThrottled(
 }
 
 /**
- * Whether this address alone establishes that the peer accepts inbound connections.
- *
- * Answers only for native IPv6, and only for globally routable addresses.
- *
- * LowID is an IPv4 concept: it is inferred from the ed2k ID a server issued, and it means "behind
- * something that will not accept an inbound connection". An IPv6 peer has no ed2k ID, so the ID
- * carries no information about it -- and a peer whose ID field is zero would otherwise be read as
- * firewalled and sent down the callback path, which for an IPv6 peer cannot work: the callback goes
- * through an ed2k server or a Kad buddy, both of which speak 32-bit addresses.
- *
- * A link-local, unique-local, loopback or unspecified address proves nothing -- aMule cannot dial
- * it from here -- so those keep the existing rule rather than overriding it.
- */
-inline bool IsDirectlyReachable(const CNetworkAddress &address) noexcept
-{
-	return address.IsGloballyRoutableIPv6();
-}
-
-/**
  * Whether an address arriving in a wire tag may be kept as a peer's identity.
  *
  * A tag carries sixteen bytes and no scope id; the same peer seen from a socket carries one. So a
@@ -609,9 +590,6 @@ inline bool IsDirectlyReachable(const CNetworkAddress &address) noexcept
  * across hosts either. Unique-local is the one excluded on the other ground -- a ULA is globally
  * unique by construction and names a peer fine, but we dial an advertised IPv6 only when it is
  * globally routable.
- *
- * Same body as IsDirectlyReachable() above by choice rather than coincidence: this adopts the
- * stricter of the two rules. Loosening one is not a reason to loosen the other.
  */
 inline bool IsUsableTagIdentity(const CNetworkAddress &address) noexcept
 {
