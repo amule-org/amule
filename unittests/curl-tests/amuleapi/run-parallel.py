@@ -18,6 +18,7 @@ import hashlib
 import itertools
 import os
 from pathlib import Path
+import re
 import socket
 import struct
 import subprocess
@@ -121,6 +122,9 @@ LONGEST = (
     '23-sse-replay.sh',
 )
 
+# Of one phase, in the report at the end. The output has them all.
+MAX_FAILED_CHECKS = 10
+
 # A hung phase fails with its output instead of running into the CI job's timeout.
 PHASE_TIMEOUT = 300
 
@@ -175,7 +179,7 @@ def report_users(server):
 
 
 def run_phase(phase, amuled, amuleapi):
-    """Run one phase; returns (passed, seconds, output)."""
+    """Run one phase; returns (error, seconds, output). error is None when it passed."""
     start = time.monotonic()
     # Under /tmp, which allowed-remote-dirs.dat opens to the phases that create folders.
     with tempfile.TemporaryDirectory(prefix='amuleapi-smoke-', dir='/tmp') as temporary:
@@ -202,7 +206,7 @@ def run_phase(phase, amuled, amuleapi):
             # Not on loopback, which amuled refuses for a server.
             address = private_address()
             if address is None:
-                return False, 0, f'{phase}: this host has no private IPv4 for the fake server'
+                return 'this host has no private IPv4 for the fake server', 0, ''
             handlers = {OP_SEARCHREQUEST: search}
             servers = [FakeServer(address, handlers=handlers) for _ in range(2)]
             if phase in NEEDS_CLIENT:
@@ -252,16 +256,18 @@ def run_phase(phase, amuled, amuleapi):
                     error = f'no result after {PHASE_TIMEOUT} s'
             if error is None and run_all.returncode != 0:
                 error = f'run-all.sh exited with {run_all.returncode}'
-            elif daemon.poll() is not None:
-                error = f'amuled exited with {daemon.returncode} during the phase'
         except (AssertionError, EOFError, OSError, RuntimeError) as exception:
             error = str(exception) or repr(exception)
         finally:
-            for stop in (second.close, lambda: daemon and stop_daemon(daemon, timeout=30, check=error is None)):
+            # First: every other error follows from this one.
+            if daemon and daemon.poll() is not None:
+                error = f'amuled exited with {daemon.returncode} during the phase'
+            for name, stop in (('second amuled', second.close), ('amuled', lambda: daemon and stop_daemon(
+                    daemon, timeout=30, check=error is None))):
                 try:
                     stop()
                 except AssertionError as exception:
-                    error = error or str(exception)
+                    error = f'{error}; {name}: {exception}' if error else f'{name}: {exception}'
             for server in servers:
                 server.close()
         text = output.read_text(errors='replace') if output.exists() else ''
@@ -272,7 +278,25 @@ def run_phase(phase, amuled, amuleapi):
                     tail = path.read_text(errors='replace').splitlines()[-200:]
                     text += '\n'.join(['', f'----- {path.relative_to(root)} -----', *tail])
             text += f'\n{phase}: {error}\n'
-    return error is None, time.monotonic() - start, text
+    return error, time.monotonic() - start, text
+
+
+def failed_checks(text):
+    """The failed checks in the output of a phase, each with the start of its details. Without any, the
+    end of the output: a few phases do not use lib/common.sh."""
+    lines = text.split('\n----- ', 1)[0].splitlines()  # not the logs after it
+    # "FAIL: 1/95 failed" is only the count.
+    found = [n for n, line in enumerate(lines)
+             if re.match(r'  FAIL  |FATAL: |FAIL: (?!\d+/\d+ failed)', line)]
+    report = []
+    for n in found[:MAX_FAILED_CHECKS]:
+        report.append(f'  {lines[n].removeprefix("  FAIL  ")[:200]}')
+        details = itertools.takewhile(lambda line: line.startswith(' ' * 8), lines[n + 1:n + 4])
+        report += [f'    {detail.strip()[:200]}' for detail in details]
+    if len(found) > MAX_FAILED_CHECKS:
+        report.append(f'  and {len(found) - MAX_FAILED_CHECKS} more')
+    return report or [f'  {line.strip()[:200]}' for line in lines
+                      if line.strip(' ^') and not line.startswith('OVERALL: ')][-5:]
 
 
 def main():
@@ -299,26 +323,27 @@ def main():
 
     print(f'running {len(phases)} phases, {args.jobs} at a time: {" ".join(phases)}', flush=True)
     start = time.monotonic()
-    results, skips = {}, []
+    errors, failures, skips = {}, {}, []
     pool = ThreadPoolExecutor(args.jobs)
     try:
         running = {pool.submit(run_phase, phase, amuled, amuleapi): phase for phase in phases}
         for future in as_completed(running):
             phase = running[future]
             try:
-                results[phase], seconds, text = future.result()
-            except Exception:  # Or the other phases, and the report, are lost.
-                results[phase], seconds, text = False, 0, traceback.format_exc()
+                errors[phase], seconds, text = future.result()
+            except Exception as exception:  # Or the other phases, and the report, are lost.
+                errors[phase], seconds, text = repr(exception), 0, traceback.format_exc()
+            failures[phase] = failed_checks(text)
             skips += [f'{phase}: {line[8:]}' for line in text.splitlines() if line.startswith('  SKIP  ')]
-            print(f'{text}\n{phase}: {"passed" if results[phase] else "FAILED"} in '
+            print(f'{text}\n{phase}: {"passed" if errors[phase] is None else "FAILED"} in '
                   f'{seconds:.1f} s\n', flush=True)
     finally:
         pool.shutdown(cancel_futures=True)
-    failed = [phase for phase in phases if not results[phase]]
-    report = [f'{len(phases) - len(failed)} of {len(phases)} phases passed in {time.monotonic() - start:.0f} s',
-              f'{len(skips)} checks skipped', *(f'  {skip}' for skip in sorted(skips))]
-    if failed:
-        report.append('FAILED: ' + ', '.join(failed))
+    failed = [phase for phase in phases if errors[phase] is not None]
+    report = [f'{len(phases) - len(failed)} of {len(phases)} phases passed in {time.monotonic() - start:.0f} s']
+    for phase in failed:
+        report += [f'FAILED: {phase}: {errors[phase].splitlines()[0][:200]}', *failures[phase]]
+    report += [f'{len(skips)} checks skipped', *(f'  {skip}' for skip in sorted(skips))]
     print('\n'.join(report))
     if summary := os.environ.get('GITHUB_STEP_SUMMARY'):  # the page of a CI run
         with open(summary, 'a', encoding='utf-8') as page:
