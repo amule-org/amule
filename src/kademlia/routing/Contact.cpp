@@ -39,6 +39,7 @@ there client on the eMule forum..
 #include "Contact.h"
 
 #include <common/Macros.h>
+#include <protocol/kad2/Constants.h> // Needed for KADEMLIA_VERSION6_49aBETA
 
 #include "../../Statistics.h"
 
@@ -72,7 +73,7 @@ CContact::CContact(const CUInt128 &clientID,
 , m_version(version)
 , m_ipVerified(ipVerified)
 , m_receivedHelloPacket(false)
-, m_udpKey(key)
+, m_udpKey(version >= KADEMLIA_VERSION6_49aBETA ? key : CKadUDPKey(0)) // older ones have none
 {
 	wxASSERT(udpPort);
 	theStats::AddKadNode();
