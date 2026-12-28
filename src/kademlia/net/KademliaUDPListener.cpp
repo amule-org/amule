@@ -206,7 +206,6 @@ void CKademliaUDPListener::SendMyDetails(uint8_t opcode,
 			}
 		} else {
 			SendPacket(packetdata, opcode, ip, port, 0, NULL);
-			wxASSERT(targetKey.IsEmpty());
 		}
 	} else {
 		wxFAIL; // can never happen

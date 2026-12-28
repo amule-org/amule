@@ -3914,9 +3914,14 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			set_tests_properties (UdpReaskIntegrationTest-${side}
 				PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
 		endforeach ()
-		foreach (sender IN ITEMS client browse kad server)
+		foreach (sender IN ITEMS client browse kad kad_hello server)
+			# kad_hello needs public addresses.
+			set (sender_network)
+			if (sender STREQUAL kad_hello)
+				set (sender_network ${own_network})
+			endif ()
 			add_test (NAME PacketRobustnessIntegrationTest-${sender}
-				COMMAND ${Python3_EXECUTABLE}
+				COMMAND ${sender_network} ${Python3_EXECUTABLE}
 					${CMAKE_CURRENT_SOURCE_DIR}/PacketRobustnessIntegrationTest.py
 					$<TARGET_FILE:amuled> ${sender}
 			)

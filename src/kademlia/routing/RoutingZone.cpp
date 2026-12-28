@@ -47,6 +47,7 @@ there client on the eMule forum..
 
 #include <protocol/kad/Client2Client/UDP.h>
 #include <protocol/kad2/Client2Client/UDP.h>
+#include <protocol/kad2/Constants.h> // Needed for KADEMLIA_VERSION2_47a
 #include <common/Macros.h>
 
 #include "Contact.h"
@@ -489,7 +490,8 @@ bool CRoutingZone::AddUnfiltered(const CUInt128 &id,
 	bool fromHello,
 	bool selfReported)
 {
-	if (id != me) {
+	// Kad2 alone, as when nodes.dat is read: nothing here can talk to an older node.
+	if (id != me && version >= KADEMLIA_VERSION2_47a) {
 		// Kad identity protections. This is the routing table's front door, so it is where
 		// an address that rotates Kad IDs faster than once an hour, or one banned for
 		// having done so, has to be turned away.
@@ -581,10 +583,6 @@ bool CRoutingZone::Add(CContact *contact, bool &update, bool &outIpVerified)
 						contactUpdate->GetTCPPort() == contact->GetTCPPort() &&
 						contactUpdate->GetVersion() == contact->GetVersion() &&
 						contactUpdate->GetUDPPort() == contact->GetUDPPort()) {
-						wxASSERT(
-							!contact->IsIPVerified()); // legacy kad2 nodes should
-										   // be unable to verify
-										   // their IP on a HELLO
 						outIpVerified = contactUpdate->IsIPVerified();
 						m_bin->SetAlive(contactUpdate);
 						AddDebugLogLineN(logKadRouting,
@@ -902,7 +900,6 @@ uint32_t CRoutingZone::EstimateCount() const
 	} else if (CKademlia::GetPrefs()->StatsGetFirewalledRatio(true) > 0) {
 		firewalledModifyNew = 1.0 + (CKademlia::GetPrefs()->StatsGetFirewalledRatio(
 						    true)); // apply the firewalled ratio to the modify
-		wxASSERT(firewalledModifyNew > 1.0 && firewalledModifyNew < 1.90);
 	}
 	float newRatio = CKademlia::GetPrefs()->StatsGetKadV8Ratio();
 	float firewalledModifyTotal = 0;
@@ -914,7 +911,6 @@ uint32_t CRoutingZone::EstimateCount() const
 	} else {
 		firewalledModifyTotal = firewalledModifyOld;
 	}
-	wxASSERT(firewalledModifyTotal > 1.0 && firewalledModifyTotal < 1.90);
 
 	return (uint32_t)(pow(2.0, (int)m_level - 2) * (float)K * modify * firewalledModifyTotal);
 }

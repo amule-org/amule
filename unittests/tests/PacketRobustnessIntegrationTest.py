@@ -12,16 +12,19 @@ on one. The argument after the daemon picks who sends:
 - client: an eD2k client, over TCP and UDP.
 - browse: a client the user asked for its shared files. Its answers are read only then.
 - kad: a Kad node.
+- kad_hello: Kad nodes of every version, each with hellos that carry a UDP key. Lookups then ask them.
 - server: the connected eD2k server over TCP, and the others over UDP.
 """
 import itertools
 import os
 from pathlib import Path
+import select
 import socket
 import struct
 import subprocess
 import sys
 import tempfile
+import time
 import zlib
 
 from DaemonConfig import write_amule_conf
@@ -30,10 +33,12 @@ from ECClient import C, add_link, exact, integer, string, tag as ec_tag
 from Ed2kServer import (OP_SEARCHREQUEST, OP_SEARCHRESULT, OP_SERVERLIST, OP_SERVERMESSAGE,
                         ST_SERVERNAME, FakeServer, string_tag)
 from Ed2kWire import OP_ACCEPTUPLOADREQ, OP_HELLOANSWER, OP_SETREQFILEID, OP_STARTUPLOADREQ, hello
-from KadDaemon import kad_id, running_kad_daemon
-from KadWire import (KADEMLIA2_BOOTSTRAP_REQ, KADEMLIA2_BOOTSTRAP_RES, KADEMLIA2_PING, KADEMLIA2_PONG,
-                     KADEMLIA2_PUBLISH_NOTES_REQ, KADEMLIA2_PUBLISH_RES, KADEMLIA2_SEARCH_NOTES_REQ,
-                     KADEMLIA2_SEARCH_RES, TAG_DESCRIPTION, TAG_FILENAME, TAG_FILESIZE, tag, unpack_kad_packet)
+from KadDaemon import UDP_KEY_SECRET, kad_id, running_kad_daemon, verify_key
+from KadWire import (KADEMLIA2_BOOTSTRAP_REQ, KADEMLIA2_BOOTSTRAP_RES, KADEMLIA2_HELLO_REQ, KADEMLIA2_HELLO_RES,
+                     KADEMLIA2_PING, KADEMLIA2_PONG, KADEMLIA2_PUBLISH_NOTES_REQ, KADEMLIA2_PUBLISH_RES,
+                     KADEMLIA2_REQ, KADEMLIA2_SEARCH_NOTES_REQ, KADEMLIA2_SEARCH_RES, SENDER_KEY,
+                     TAG_DESCRIPTION, TAG_FILENAME, TAG_FILESIZE, decrypted, encrypted, kad2_hello, tag,
+                     unpack_kad_packet)
 from NatTRig import merge_clients, number
 from SharedFiles import PARTSIZE, ZERO_PART_HASH, md4, part_met, wait_shared
 from StoredSearch import search_record
@@ -434,6 +439,77 @@ def kad(binary, root):
         return f'{total} packets of a Kad node'
 
 
+def kad_hello(binary, root):
+    # Only a node with a public address becomes a contact: these are own_network.sh's.
+    try:
+        login = FakeServer('203.0.113.2')
+    except OSError:
+        print('SKIP: needs own_network.sh')
+        sys.exit(77)
+    nodes = {}
+    try:
+        # The login tells the daemon its public IP. Without one it takes every UDP key for empty.
+        with running_kad_daemon(binary, root, Address='203.0.113.1', ConnectToED2K=1, sections={
+                'Obfuscation': {'CryptoKadUDPKey': UDP_KEY_SECRET}}) as (proc, ec, udp_port, _):
+            assert ec.call(C['EC_OP_SERVER_ADD'], [
+                string(C['EC_TAG_SERVER_ADDRESS'], f'203.0.113.2:{login.port}')])[0] == C['EC_OP_NOOP']
+            assert ec.call(C['EC_OP_SERVER_CONNECT'])[0] == C['EC_OP_NOOP']
+            assert login.wait_login(30), 'the daemon did not log in'
+            own_id = kad_id(ec)
+            asked = set()  # by a lookup
+
+            def receive(version):
+                """The opcode of the next packet to this node, and whether it is plain."""
+                sock, peer_id = nodes[version]
+                data = sock.recv(65535)
+                # The marker's second bit: encrypted with our UDP key, not with our Kad ID.
+                opcode = unpack_kad_packet(decrypted(data, SENDER_KEY if data[0] & 2 else peer_id))[1]
+                if opcode == KADEMLIA2_REQ:
+                    asked.add(version)
+                return opcode, data[0] in (KAD, KAD_PACKED)
+
+            for version in range(1, 11):
+                address, peer_id = f'203.0.113.{10 + version}', os.urandom(16)
+                sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                nodes[version] = sock, peer_id
+                sock.bind((address, 0))
+                sock.settimeout(ANSWER_S)
+                sock.connect(('203.0.113.1', udp_port))
+                # With this receiver key the first hello proves the address, so the daemon keeps the contact.
+                greeting = encrypted(bytes([KAD, KADEMLIA2_HELLO_REQ]) + kad2_hello(peer_id=peer_id, version=version),
+                                     own_id, verify_key(address))
+                for which in ('first', 'second'):
+                    label = f'the {which} hello of version {version} with a UDP key'
+                    sock.send(greeting)
+                    sock.send(bytes([KAD, KADEMLIA2_PING]))
+                    answers = {}
+                    while KADEMLIA2_PONG not in answers:
+                        try:
+                            opcode, plain = receive(version)
+                        except TimeoutError:
+                            alive(proc, label)
+                            raise
+                        answers[opcode] = plain
+                    alive(proc, label)
+                    # Kad2 starts at version 2, and UDP keys at version 6.
+                    expected = None if version < 2 else version < 6
+                    assert answers.get(KADEMLIA2_HELLO_RES) == expected, f'{label}: {answers}'
+            # The routing table takes two contacts from one /24: versions 2 and 3. Lookups ask both.
+            ec.start('robustness', C['EC_SEARCH_KAD'], wait=True)
+            end = time.monotonic() + 40
+            while asked != {2, 3} and time.monotonic() < end:
+                for version, (sock, _) in nodes.items():
+                    if select.select([sock], [], [], 0.05)[0]:
+                        receive(version)
+                alive(proc, f'a lookup that had asked the nodes of versions {sorted(asked)}')
+            assert asked == {2, 3}, f'the lookups asked versions {sorted(asked)}'
+            return 'hellos with a UDP key from Kad versions 1 to 10, and lookups that ask them'
+    finally:
+        login.close()
+        for sock, _ in nodes.values():
+            sock.close()
+
+
 def server(binary, root):
     ports = ec_port, peer_port, _ = free_ports(3, udp_indices=(2,), peer_index=1)
     # No crypt layer: the status request is then the plain one we can answer.
@@ -560,7 +636,7 @@ def alive(proc, label, closed_connection=False):
     assert proc.poll() is None, f'the daemon ended on {label}'
 
 
-CASES = {'client': client, 'browse': browse, 'kad': kad, 'server': server}
+CASES = {'client': client, 'browse': browse, 'kad': kad, 'kad_hello': kad_hello, 'server': server}
 
 
 def run(binary, case):
