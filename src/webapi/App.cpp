@@ -94,7 +94,10 @@ void RequestShutdown(int)
 // tee) on its own thread, avoiding the static-destructor race _exit() dodges.
 void HandleEcConnectionLost()
 {
-	g_ecConnectionLost.store(true, std::memory_order_release);
+	// Losing it while stopping is no reason for a supervisor to restart us.
+	if (!g_shutdownRequested.load(std::memory_order_acquire)) {
+		g_ecConnectionLost.store(true, std::memory_order_release);
+	}
 	g_shutdownRequested.store(true, std::memory_order_release);
 }
 
@@ -745,6 +748,8 @@ void CamuleapiApp::TextShell(const wxString & /*prompt*/)
 	}
 
 	Show(_("shutdown signal received; stopping...\n"));
+	// ConnectAndRun() closes the EC socket once this returns, so let a running roundtrip end first.
+	m_ec_service.Stop();
 }
 
 const CECPacket *CamuleapiApp::SendRecvSerialized(const CECPacket *request)
@@ -794,10 +799,7 @@ int CamuleapiApp::OnExit()
 		m_http->Stop();
 		m_http.reset();
 	}
-	// HTTP is fully stopped, so no handler can submit any more. Stop the EC worker (joins,
-	// bounded by the read timeout if a roundtrip is in flight) before the base tears down
-	// m_ECClient, which the worker uses. Any refresher-loop submit already returned:
-	// TextShell's loop exited before OnExit runs.
+	// Still running when TextShell() returned early. The base tears down m_ECClient, which it uses.
 	m_ec_service.Stop();
 	m_dispatcher.reset();
 	m_jwt.reset();
