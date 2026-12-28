@@ -423,7 +423,8 @@ inline bool ShouldRequestLowIdHolePunch(const RequestFacts &facts)
 	if (!facts.sameServer || !facts.serverAnnouncesHolePunch || facts.ourUdpPort == 0 || !facts.canDial) {
 		return false;
 	}
-	return IsLowID(facts.ourId) && IsLowID(facts.sourceId);
+	// IsLowID() takes 0, the ID of a HighID known by its IPv6. The server knows no such client.
+	return IsLowID(facts.ourId) && IsLowID(facts.sourceId) && facts.sourceId != 0;
 }
 
 struct LowIdServerSourceFacts

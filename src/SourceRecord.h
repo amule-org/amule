@@ -638,7 +638,9 @@ inline SSourceRouteFacts SourceRouteFactsOf(
 	facts.hasBuddyID = record.buddy.idValid || UsesKadPointerRoute(record, context.kadPointerEnabled);
 	facts.kadConnected = context.own.kadConnected;
 	if (context.connectionsKnown) {
-		facts.onOurServer = context.own.serverConnected && record.serverIP == context.own.serverIP &&
+		// A HighID known by its IPv6 has ID 0 here, which no server can call.
+		facts.onOurServer = record.id != 0 && context.own.serverConnected &&
+				    record.serverIP == context.own.serverIP &&
 				    record.serverPort == context.own.serverPort;
 		facts.canTakeCallback = CanTakeCallback(context.own, record.serverIP, record.serverPort);
 		facts.foreignNatCallback = callbackOnly && context.foreignNatCallback;

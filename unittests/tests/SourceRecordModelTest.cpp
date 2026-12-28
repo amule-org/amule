@@ -693,6 +693,25 @@ TEST(SourceRecordModel, OnlyOurServersAnswerIsTrusted)
 	ASSERT_FALSE(RouteMergeFactsOf(incoming, context).incomingTrusted);
 }
 
+// A HighID source known by its IPv6 has ID 0. Once its dial failed, our server cannot call it.
+TEST(SourceRecordModel, AServerCallbackNeedsAnID)
+{
+	SSourceContactContext context;
+	context.own.serverConnected = true;
+	context.own.serverIP = 0x01020304;
+	context.own.serverPort = 4661;
+	SSourceRecord record;
+	record.serverIP = context.own.serverIP;
+	record.serverPort = context.own.serverPort;
+	record.failedRoutes = SourceRouteBit(ESourceRoute::Dial);
+
+	record.id = 4321;
+	ASSERT_TRUE(
+		NextSourceRoute(SourceRouteFactsOf(record, context, true)) == ESourceRoute::ServerCallback);
+	record.id = 0;
+	ASSERT_TRUE(NextSourceRoute(SourceRouteFactsOf(record, context, true)) == ESourceRoute::None);
+}
+
 TEST(SourceRecordModel, EveryRouteASourceCanAnswer)
 {
 	SFindings findings;

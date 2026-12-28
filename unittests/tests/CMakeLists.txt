@@ -3714,6 +3714,17 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					${CMAKE_CURRENT_SOURCE_DIR}/UploadQueueReaskIntegrationTest.py $<TARGET_FILE:amuled>
 			)
 			set_tests_properties (UploadQueueReaskIntegrationTest PROPERTIES LABELS "integration")
+			if (ENABLE_IPV6)
+				foreach (peer_id IN ITEMS lowid highid)
+					add_test (NAME UploadQueueIPv6IntegrationTest-${peer_id}
+						COMMAND ${Python3_EXECUTABLE} -u
+							${CMAKE_CURRENT_SOURCE_DIR}/UploadQueueIPv6IntegrationTest.py
+							$<TARGET_FILE:amuled> ${peer_id}
+					)
+					set_tests_properties (UploadQueueIPv6IntegrationTest-${peer_id}
+						PROPERTIES LABELS "integration")
+				endforeach ()
+			endif ()
 		endif()
 		add_test (NAME HashsetAnswerIntegrationTest
 			COMMAND ${Python3_EXECUTABLE} -u
@@ -5151,6 +5162,8 @@ foreach (ec_wire_test IN ITEMS
 	UnwritableTagIntegrationTest
 	UpdateUrlPrivacyTest
 	UploadDrainTimeoutIntegrationTest
+	UploadQueueIPv6IntegrationTest-highid
+	UploadQueueIPv6IntegrationTest-lowid
 	UploadQueueReaskIntegrationTest
 	UploadRefillCompressedIntegrationTest
 	UploadRefillIntegrationTest

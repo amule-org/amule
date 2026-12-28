@@ -104,7 +104,9 @@ bool CUploadQueue::TryStartUploadCallback(
 	facts.directThrottled = IsDirectCallbackThrottled(
 		client->GetLastDirectCallbackRequest(), now, PeerAddressing::kCallbackRequestThrottleMs);
 	facts.directTried = client->m_uploadDirectCallbackTried;
+	// A HighID known by its IPv6 has ID 0 here, which no server can call.
 	facts.onOurServer =
+		client->GetUserIDHybrid() != 0 &&
 		theApp->serverconnect->IsLocalServer(client->GetServerIP(), client->GetServerPort());
 	facts.kadBuddyCallback = client->IsUploadKadBuddyCallbackPossible();
 	facts.kadBuddyThrottled = Kademlia::IsKadCallbackThrottled(client->GetKadCallbackSentTime(), now);

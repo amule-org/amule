@@ -255,6 +255,11 @@ TEST(NatServerHolePunch, RequestsHolePunchOnlyWhenEveryPreconditionHolds)
 	highIdSource.sourceId = 20000000;
 	ASSERT_FALSE(ShouldRequestLowIdHolePunch(highIdSource));
 
+	// A HighID source known by its IPv6.
+	RequestFacts noIdSource = facts;
+	noIdSource.sourceId = 0;
+	ASSERT_FALSE(ShouldRequestLowIdHolePunch(noIdSource));
+
 	RequestFacts highIdUs = facts;
 	highIdUs.ourId = 20000000;
 	ASSERT_FALSE(ShouldRequestLowIdHolePunch(highIdUs));
