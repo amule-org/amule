@@ -4266,6 +4266,13 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 					${CMAKE_CURRENT_SOURCE_DIR}/ServerFilterReconnectIntegrationTest.py $<TARGET_FILE:amuled>
 			)
 			set_tests_properties (ServerFilterReconnectIntegrationTest PROPERTIES LABELS "integration")
+			if (ENABLE_UPNP)
+				add_test (NAME HeldConnectIntegrationTest
+					COMMAND ${own_network} ${Python3_EXECUTABLE}
+						${CMAKE_CURRENT_SOURCE_DIR}/HeldConnectIntegrationTest.py $<TARGET_FILE:amuled>
+				)
+				set_tests_properties (HeldConnectIntegrationTest PROPERTIES LABELS "integration")
+			endif ()
 			foreach (case IN ITEMS early_filter login timeout)
 				add_test (NAME ServerAttemptsIntegrationTest-${case}
 					COMMAND ${own_network} ${Python3_EXECUTABLE}
