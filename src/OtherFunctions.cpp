@@ -41,6 +41,7 @@
 #include <common/MediaCodecName.h> // Needed for MediaCodecLabel
 #include <common/MD5Sum.h>
 #include <common/Path.h>
+#include <common/TextFile.h>
 #include "Logger.h"
 #include "BitVector.h" // Needed for BitVector
 
@@ -1540,6 +1541,26 @@ wxString GetConfigDir(const wxString &configFileBase)
 	configPath += wxFileName::GetPathSeparator();
 
 	return configPath;
+}
+
+bool SaveTextLines(const wxString &filename, const wxArrayString &lines)
+{
+	const CPath path(filename);
+	const CPath temp = path.AppendExt(".new");
+	CTextFile file;
+	bool ok = file.Open(temp, CTextFile::write);
+	if (ok) {
+		ok = file.WriteLines(lines, wxConvUTF8);
+		ok &= file.Close(); // writes the last lines
+		ok = ok && CPath::ReplaceEntry(temp, path);
+		if (!ok) {
+			CPath::RemoveFile(temp);
+		}
+	}
+	if (!ok) {
+		AddLogErrorC(CFormat(_("Could not save %s")) % path);
+	}
+	return ok;
 }
 
 /*************************** Locale specific stuff ***************************/

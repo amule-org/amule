@@ -2021,27 +2021,13 @@ void CPreferences::Save()
 #endif
 }
 
-// Replaces the file only once the whole list is written, so a full disk leaves the old one.
 static bool SavePathList(const wxString &filename, const CPreferences::PathList &list)
 {
-	const CPath path(filename);
-	const CPath temp = path.AppendExt(".new");
-	CTextFile f;
-	bool ok = f.Open(temp, CTextFile::write);
-	if (ok) {
-		for (const CPath &dir : list) {
-			ok &= f.WriteLine(dir.GetRaw(), wxConvUTF8);
-		}
-		ok &= f.Close(); // writes the last lines
-		ok = ok && CPath::ReplaceEntry(temp, path);
-		if (!ok) {
-			CPath::RemoveFile(temp);
-		}
+	wxArrayString lines;
+	for (const CPath &dir : list) {
+		lines.Add(dir.GetRaw());
 	}
-	if (!ok) {
-		AddLogErrorC(CFormat(_("Could not save %s")) % path);
-	}
-	return ok;
+	return SaveTextLines(filename, lines);
 }
 
 bool CPreferences::SaveSharedFolders()

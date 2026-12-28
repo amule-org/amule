@@ -6892,6 +6892,11 @@ msgstr ""
 msgid "Using config dir: %s"
 msgstr ""
 
+#: src/OtherFunctions.cpp
+#, c-format
+msgid "Could not save %s"
+msgstr ""
+
 #: src/PartBarLegendUI.cpp
 msgid "This source does not have the part"
 msgstr ""
@@ -7230,11 +7235,6 @@ msgstr ""
 
 #: src/Preferences.cpp
 msgid "Media metadata: FFProbePath is obsolete; aMule now uses its bundled media parser. Removing the old setting."
-msgstr ""
-
-#: src/Preferences.cpp
-#, c-format
-msgid "Could not save %s"
 msgstr ""
 
 #: src/Preferences.cpp
@@ -8352,11 +8352,6 @@ msgstr ""
 #: src/ServerList.cpp
 #, c-format
 msgid "Server added: Server at [%s:%d] using the name '%s'."
-msgstr ""
-
-#: src/ServerList.cpp
-#, c-format
-msgid "Failed to open '%s'"
 msgstr ""
 
 #: src/ServerList.cpp

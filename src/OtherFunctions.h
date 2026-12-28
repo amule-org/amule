@@ -335,6 +335,12 @@ CVersionCompareResult CompareLatestReleaseVersion(const wxString &json);
 
 wxString GetConfigDir(const wxString &configFile);
 
+/**
+ * Saves the lines as UTF-8. The file is replaced only once all of it is written, so a full disk
+ * leaves the old one. A failure is logged.
+ */
+bool SaveTextLines(const wxString &filename, const wxArrayString &lines);
+
 /// Adds aMule's custom languages to db.
 void InitCustomLanguages();
 
