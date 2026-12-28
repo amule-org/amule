@@ -468,6 +468,8 @@ private:
 
 	void PerformFileComplete();
 	void WaitForUploadReads();
+	//! Until the write thread uses neither this file nor its buffers. After DropReferencesTo().
+	void WaitForWrites();
 
 	// Handles the .part.met saves CPartMetWriter finished: logs failures, and clears the dirty
 	// bits once the file on disk holds the current state. Main thread.
@@ -537,7 +539,7 @@ private:
 	std::shared_ptr<class CPartMetSaveSlot> m_metSave;
 
 	// Set by Delete, which removes the files: no save is worth writing then.
-	bool m_deleting = false;
+	std::atomic<bool> m_deleting{ false }; // read by the write thread
 
 	// Count of HashJobs in flight on CPartFileHashThread for this file. Incremented before
 	// enqueue, decremented by the worker after HashSinglePart and the event post complete.

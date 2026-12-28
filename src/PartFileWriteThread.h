@@ -95,7 +95,8 @@ private:
 	wxMutex m_mutex;
 	wxCondition m_condition;
 
-	std::list<ToWrite> m_flushList; // protected by m_mutex
+	std::list<ToWrite> m_flushList;           // protected by m_mutex
+	std::atomic<bool> m_fileDeleted{ false }; // the batch may have data of a deleted file
 };
 
 #endif // PARTFILEWRITETHREAD_H

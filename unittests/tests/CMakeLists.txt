@@ -5034,6 +5034,10 @@ target_link_libraries (WriteBufferBudgetTest muleunit mulecommon)
 if (BUILD_DAEMON AND ENABLE_INTEGRATION_TESTS AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
 	add_library (WriteBufferStall SHARED WriteBufferStall.cpp)
 	target_link_libraries (WriteBufferStall PRIVATE ${CMAKE_DL_LIBS})
+	add_test (NAME CancelWhileWritingIntegrationTest
+		COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/CancelWhileWritingIntegrationTest.py
+			$<TARGET_FILE:amuled> $<TARGET_FILE:WriteBufferStall>)
+	set_tests_properties (CancelWhileWritingIntegrationTest PROPERTIES LABELS "integration")
 	add_test (NAME WriteBackpressureIntegrationTest
 		COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/WriteBackpressureIntegrationTest.py
 			$<TARGET_FILE:amuled> $<TARGET_FILE:WriteBufferStall>)
@@ -5081,6 +5085,7 @@ foreach (ec_wire_test IN ITEMS
 	AmulecmdShutdownTest
 	CallbackCooldownIntegrationTest
 	CancelCompletedIntegrationTest
+	CancelWhileWritingIntegrationTest
 	CategoryFolderSeparatorIntegrationTest
 	CategoryIndexWidthIntegrationTest
 	CategoryLimitIntegrationTest
