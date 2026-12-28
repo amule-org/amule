@@ -569,13 +569,8 @@ bool CFile::SetLength(uint64 new_len)
 	DrainWriteBuffer();
 
 #ifdef __WINDOWS__
-#ifdef _MSC_VER
-	// MSVC has a 64bit version
+	// Not chsize(): its length is 32 bits.
 	bool result = _chsize_s(m_fd, new_len) == 0;
-#else
-	// MingW has an old runtime without it
-	bool result = chsize(m_fd, new_len) == 0;
-#endif
 #else
 	bool result = ftruncate(m_fd, new_len) != -1;
 #endif
