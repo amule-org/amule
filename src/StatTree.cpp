@@ -25,6 +25,7 @@
 
 #include "StatTree.h"
 
+#include <atomic>
 #include <wx/intl.h>
 #include "OtherFunctions.h"
 
@@ -45,7 +46,7 @@
 
 uint32_t NewStatTreeItemId()
 {
-	static uint32_t lastid = 0;
+	static std::atomic<uint32_t> lastid{ 0 }; // the upload disk thread adds items too
 
 	return ++lastid;
 }
