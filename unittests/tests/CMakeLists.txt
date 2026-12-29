@@ -3643,6 +3643,14 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				${CMAKE_CURRENT_SOURCE_DIR}/AmuleApiRestartIntegrationTest.py $<TARGET_FILE:amuled>
 		)
 		set_tests_properties (AmuleApiRestartIntegrationTest PROPERTIES LABELS "integration")
+		if (BUILD_AMULEAPI)
+			add_test (NAME AmuleApiPortRetryIntegrationTest
+				COMMAND ${Python3_EXECUTABLE}
+					${CMAKE_CURRENT_SOURCE_DIR}/AmuleApiPortRetryIntegrationTest.py
+					$<TARGET_FILE:amuled> $<TARGET_FILE:amuleapi>
+			)
+			set_tests_properties (AmuleApiPortRetryIntegrationTest PROPERTIES LABELS "integration")
+		endif ()
 		if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
 			add_library (UploadReadDelay MODULE UploadReadDelay.cpp)
 			target_link_libraries (UploadReadDelay ${CMAKE_DL_LIBS} ZLIB::ZLIB)
@@ -5159,6 +5167,7 @@ foreach (ec_wire_test IN ITEMS
 	AllSearchClientCapabilityTest
 	AllSearchIntegrationTest
 	AmuleApiEcPasswordIntegrationTest
+	AmuleApiPortRetryIntegrationTest
 	AmuleApiRestartIntegrationTest
 	AmulecmdShutdownTest
 	CallbackCooldownIntegrationTest
