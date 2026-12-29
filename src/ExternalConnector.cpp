@@ -568,14 +568,15 @@ void CaMuleExternalConnector::AddLogFileOptions(wxCmdLineParser &parser)
 
 bool CaMuleExternalConnector::OnCmdLineParsed(wxCmdLineParser &parser)
 {
+	// Both exit here: wx turns a false return into status 255.
 	if (parser.Found("version")) {
 		printf("%s %s\n", m_appname, (const char *)GetMuleVersion().utf8_str());
-		return false;
+		exit(0);
 	}
 	// Before the config load, which can refuse or rewrite remote.conf.
 	if (parser.Found("help")) {
 		parser.Usage();
-		return false;
+		exit(0);
 	}
 
 	// The config *directory* is resolved either way -- subclasses without a
