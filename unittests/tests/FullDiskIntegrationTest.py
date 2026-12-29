@@ -15,7 +15,6 @@ import time
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, running_daemon, wait_for
 from ECClient import C
-from SharedFiles import wait_shared
 
 
 def profile(directory, name):
@@ -80,7 +79,10 @@ def hash_set(binary, directory):
     with running_daemon(limited(binary, root, 1 << 20), root, ports) as (proc, ec):
         (root / 'Incoming/new.bin').write_bytes(os.urandom(400000))
         assert ec.call(C['EC_OP_SHAREDFILES_RELOAD'])[0] == C['EC_OP_NOOP']
-        wait_shared(proc, ec, ['new.bin'], 60)
+        # amuled hashes the file again when the save fails. Each try leaves half a hash set in the
+        # file for a moment, so look at it after the last one.
+        wait_for(proc, 'the second failed save', lambda: (root / 'logfile').read_text(
+            errors='replace').count('failed to save AICH hashset for file: new.bin') == 2, 60)
         after = known.read_bytes()
         assert after == before, f'{len(after) - len(before)} bytes of half a hash set are left'
     print('PASS: no half hash set is left behind')
