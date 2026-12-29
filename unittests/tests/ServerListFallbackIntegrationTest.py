@@ -8,15 +8,14 @@ import json
 import os
 import socket
 import struct
-import subprocess
 import sys
 import tempfile
 import threading
 import time
-from urllib.error import URLError, HTTPError
+from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
 
-from AmuleApiClient import configure_amuleapi
+from AmuleApiClient import configure_amuleapi, start_amuleapi, wait_amuleapi
 from DaemonConfig import daemon_env, write_amule_conf
 from DaemonRunner import (free_ports, retry_port_collisions, running_daemon, start_daemon,
                           stop_daemon)
@@ -44,7 +43,7 @@ def wait_for(proc, predicate, root):
 
 
 def api_post(endpoint, path, payload, token=None):
-    headers = {'Content-Type': 'application/json', 'Accept': 'application/jwt'}
+    headers = {'Content-Type': 'application/json'}
     if token:
         headers['Authorization'] = 'Bearer ' + token
     req = Request(endpoint + path, json.dumps(payload).encode(), headers)
@@ -55,32 +54,14 @@ def api_post(endpoint, path, payload, token=None):
 def start_api(binary, root, ec_port):
     root.mkdir()
     port = free_ports(1)[0]
-    config = root / 'amuleapi.conf'
-    config.write_text(f'[Server]\nBindAddress=127.0.0.1\nPort={port}\n'
-                      f'[EC]\nHost=127.0.0.1\nPort={ec_port}\n')
-    config.chmod(0o600)
-    env = daemon_env(root, LANG='C.UTF-8')
-    with (root / 'console.log').open('w') as output:
-        configure_amuleapi(binary, root, env, output, admin='fallback-test')
-        proc = subprocess.Popen([binary, '--config-dir=' + str(root), '--foreground', '--no-log-file'],
-                                env=env, stdout=output, stderr=subprocess.STDOUT)
     endpoint = f'http://127.0.0.1:{port}/api/v1'
+    console = root / 'console.log'
+    env = daemon_env(root)
+    with console.open('w') as output:
+        configure_amuleapi(binary, root, env, output)
+        proc = start_amuleapi(binary, root, ec_port, port, env, output)
     try:
-        deadline = time.monotonic() + 20
-        while True:
-            try:
-                status, data = api_post(endpoint, '/auth/login', {'password': 'fallback-test'})
-                assert status == 200, data
-                token = json.loads(data)['token']
-                ready = Request(endpoint + '/preferences', headers={'Authorization': 'Bearer ' + token})
-                with build_opener(ProxyHandler({})).open(ready, timeout=2) as response:
-                    assert response.status == 200
-                    response.read()
-                return proc, endpoint, token
-            except (URLError, HTTPError):
-                if proc.poll() is not None or time.monotonic() > deadline:
-                    raise AssertionError((root / 'console.log').read_text(errors='replace'))
-                time.sleep(0.05)
+        return proc, endpoint, wait_amuleapi(proc, endpoint, console)
     except BaseException:
         stop_daemon(proc, check=False)
         raise
