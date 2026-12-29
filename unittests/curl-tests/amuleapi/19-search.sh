@@ -440,6 +440,13 @@ if [ "$CURL_STATUS" = "202" ]; then
 	# Deliberately NOT trying to exhaust the 4-reask budget: that needs four
 	# distinct responded peers inside the first 25 s and is not reproducible
 	# on a test daemon.
+	#
+	# 65 is comfortably past the ~55% PrepareToStop point without waiting
+	# for the search to finish (which a finished search rejects with 400).
+	# With the one Kad node of run-parallel.py, a search is out of nodes and
+	# calls PrepareToStop after about 4 s (9%), and ends after about 18 s.
+	MORE_PAST=65
+	[ -z "${SMOKE_FIXTURE:-}" ] || MORE_PAST=20
 	MORE_PCT=0
 	for _ in $(seq 1 40); do
 		sleep 2
@@ -447,11 +454,9 @@ if [ "$CURL_STATUS" = "202" ]; then
 		MORE_PCT=$(printf '%s' "$CURL_BODY" | jq -r '.progress.percent // 0')
 		MORE_STATE=$(printf '%s' "$CURL_BODY" | jq -r '.progress.state')
 		[ "$MORE_STATE" = "finished" ] && break
-		# 65 is comfortably past the ~55% PrepareToStop point without waiting
-		# for the search to finish (which a finished search rejects with 400).
-		awk -v p="$MORE_PCT" 'BEGIN { exit !(p > 65) }' && break
+		awk -v p="$MORE_PCT" -v past="$MORE_PAST" 'BEGIN { exit !(p > past) }' && break
 	done
-	if [ "$MORE_STATE" = "running" ] && awk -v p="$MORE_PCT" 'BEGIN { exit !(p > 65) }'; then
+	if [ "$MORE_STATE" = "running" ]; then
 		_curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$API/search/$KAD_SID/more"
 		_assert_status 409 "POST /search/{id}/more past the stopping window → 409"
 		_assert_json_eq '.error.code' kad_more_exhausted \
@@ -665,7 +670,10 @@ for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
 	_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/search/$CMT_SID/results"
 	N=$(printf '%s' "$CURL_BODY" | jq '.results | length')
 	if [ "$N" -gt 0 ]; then
-		CMT_HASH=$(printf '%s' "$CURL_BODY" | jq -r '.results[0].hash')
+		# Not the one that was downloaded above, if there is another: its search for Kad sources
+		# may still run, and Kad runs one search for a hash at a time.
+		CMT_HASH=$(printf '%s' "$CURL_BODY" | jq -r --arg used "$RESULT_HASH" \
+			'first(.results[].hash | select(. != $used)) // .results[0].hash')
 		break
 	fi
 	sleep 0.25
@@ -728,7 +736,7 @@ if [ -n "$CMT_HASH" ]; then
 		sleep 2
 	done
 	if [ "$SAW_FLAG" = "0" ]; then
-		_skip "the finished-search comments: no Kad lookup ran (Kad is down, or knows no other node)"
+		_missing "the finished-search comments: no Kad lookup ran (Kad is down, or knows no other node)"
 	elif [ "$REPORTED" = "1" ]; then
 		_pass "kad notes lookup on a FINISHED search reports back (running=$RUNNING notes=$NOTES)"
 	else

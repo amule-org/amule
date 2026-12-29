@@ -20,11 +20,13 @@ from DaemonRunner import running_daemon, wait_for
 from ECClient import C
 from Ed2kServer import (OP_FOUNDSOURCES, OP_GETSOURCES, OP_GETSOURCES_OBFU, OP_OFFERFILES, FakeServer,
                         packet)
+from KadDaemon import kad_id, wait_ready, write_contacts
 from SharedFiles import PARTSIZE, ZERO_PART_HASH, md4, part_met, seed_download, wait_shared
 
 DOWNLOAD, UPLOAD = 'smoke half done.bin', 'smoke upload.bin'
 TAIL_SIZE = 1500 * 1024
 UPLOAD_LIMIT = 5  # kB/s
+KAD_CONNECTED = 0x04  # in EC_TAG_CONNSTATE
 UNREACHABLE_LOWID = 0x202  # The server never answers a callback request for it.
 
 
@@ -76,8 +78,9 @@ def introducing_server(address, port, second_port, handlers):
 
 
 @contextlib.contextmanager
-def second_amule(amuled, root, ports, address, server):
-    """Starts it. Yields a function that returns once both transfers run."""
+def second_amule(amuled, root, ports, address, server, kad_core=None):
+    """Starts it. Yields a function that returns once both transfers run. With the directory of the tested
+    amuled as kad_core, the two are also each other's only Kad contact."""
     root = Path(root)
     for folder in ('Incoming', 'Temp'):
         (root / folder).mkdir(parents=True)
@@ -86,21 +89,30 @@ def second_amule(amuled, root, ports, address, server):
     seed_download(root, b'', part_met(upload_hash, UPLOAD, len(upload), [(0, len(upload))]))
     (root / 'staticservers.dat').write_text(f'{address}:{server.port},0,smoke fixture\n')
     write_amule_conf(root, ports[0], Address=address, Port=ports[1], UDPPort=ports[2], Autoconnect=1,
-                     ConnectToED2K=1, FilterLanIPs=0, MaxUpload=UPLOAD_LIMIT, SeeShare=0,  # to everybody
+                     ConnectToED2K=1, ConnectToKad=int(kad_core is not None), FilterLanIPs=0,
+                     MaxUpload=UPLOAD_LIMIT, SeeShare=0,  # to everybody
                      sections={'Obfuscation': {'IsClientCryptLayerSupported': 0}})
     with running_daemon(amuled, root, ports, stop_timeout=30) as (daemon, ec):
         wait_shared(daemon, ec, [DOWNLOAD], 60)
+        if kad_core is not None:
+            wait_ready(ec, daemon)
+            write_contacts(kad_core, [(address, ports[2], ports[1], 8, kad_id(ec))])
 
         def total(opcode, kind, field):
             _, tags = ec.call_list(C[opcode])
             return sum(int.from_bytes(value, 'big') for name, _, children in tags if name == C[kind]
                        for key, value, _ in children if key == C[field])
 
+        def kad_connected():
+            return ec.call(C['EC_OP_GET_CONNSTATE'])[1][C['EC_TAG_CONNSTATE']][0] & KAD_CONNECTED
+
         def wait_transfers():
             wait_for(daemon, 'the upload to the tested amuled', lambda: total(
                 'EC_OP_GET_SHARED_FILES', 'EC_TAG_KNOWNFILE', 'EC_TAG_KNOWNFILE_XFERRED'), 60)
             wait_for(daemon, 'the download from the tested amuled', lambda: total(
                 'EC_OP_GET_DLOAD_QUEUE', 'EC_TAG_PARTFILE', 'EC_TAG_PARTFILE_SOURCE_COUNT_XFER'), 60)
+            if kad_core is not None:
+                wait_for(daemon, 'the tested amuled in Kad', kad_connected, 60)
             # Now, because the tested amuled, which logged in last, forgets this source after 40 s.
             server.send(packet(OP_FOUNDSOURCES, found_sources(md4(b''.join(hashes)), (UNREACHABLE_LOWID, 4662))))
         yield wait_transfers

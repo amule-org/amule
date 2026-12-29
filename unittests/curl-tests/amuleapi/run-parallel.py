@@ -48,8 +48,8 @@ NEEDS_NETWORK = (
     '99-peer-fixture-teardown.sh',
 )
 
-# Phases that search, or change a connection: their amuled logs in to a fake ed2k server, and runs a
-# Kad without contacts.
+# Phases that search, or change a connection: their amuled logs in to a fake ed2k server, and runs Kad.
+# Without contacts, unless the phase is in NEEDS_CLIENT too.
 NEEDS_SERVER = (
     '05-read-servers-kad-categories-prefs.sh',
     '07-read-stats-and-search-results.sh',
@@ -230,7 +230,8 @@ def run_phase(phase, amuled, amuleapi):
         try:
             if phase in NEEDS_CLIENT:
                 wait_transfers = second.enter_context(second_amule.second_amule(
-                    amuled, root / 'second', (second_ec, second_port, second_udp), address, servers[0]))
+                    amuled, root / 'second', (second_ec, second_port, second_udp), address, servers[0],
+                    core if phase in NEEDS_SERVER else None))
             daemon = spawn_daemon(amuled, core)
             wait_daemon_started(daemon, ec_port, core, peer_port)
             if servers and not servers[0].wait_login(30, logins=2 if phase in NEEDS_CLIENT else 1):
