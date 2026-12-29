@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: aMule GIT\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-26 13:22+0000\n"
+"PO-Revision-Date: 2026-12-29 10:44+0000\n"
 "Last-Translator: Rihards Priedītis <rprieditis@gmail.com>\n"
 "Language-Team: Latvian <https://hosted.weblate.org/projects/amule/amule-application/lv/>\n"
 "Language: lv\n"
@@ -1510,9 +1510,8 @@ msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "Neizdevās izveidot kategorijas ienākošo datņu mapi. Lūdzu, norādiet derīgu ceļu!"
 
 #: src/CatDialog.cpp
-#, fuzzy
 msgid "Choose a category:"
-msgstr "Dzēst kategoriju"
+msgstr "Izvēlieties kategoriju:"
 
 #: src/ChatSelector.cpp
 #, c-format
@@ -1868,28 +1867,24 @@ msgid "Connection"
 msgstr "Savienojums"
 
 #: src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Queue Position"
-msgstr "Rindas punkti"
+msgstr "Vieta rindā"
 
 #: src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Score"
 msgstr "Punkti"
 
 #: src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Wait Time"
-msgstr "Gaida"
+msgstr "Gaidīšanas laiks"
 
 #: src/ClientsListCtrl.cpp
-#, fuzzy
 msgid "Last Re-ask"
-msgstr "Pēdējoreiz redzēts"
+msgstr "Pēdējoreiz pieprasīts"
 
 #: src/ClientsListCtrl.cpp
 msgid "Turn Failures"
-msgstr ""
+msgstr "Neizdevušās kārtas"
 
 #: src/ClientsWnd.cpp
 msgid "Downloading from"
@@ -1900,14 +1895,12 @@ msgid "Active"
 msgstr "Aktīvs"
 
 #: src/ClientsWnd.cpp
-#, fuzzy
 msgid "Upload queue"
-msgstr "Augšupielādes ātrums"
+msgstr "Augšupielādes rinda"
 
 #: src/ClientsWnd.cpp
-#, fuzzy
 msgid "Queue"
-msgstr "Rindā"
+msgstr "Rinda"
 
 #: src/ClientsWnd.cpp
 msgid "Uploading to"
@@ -2527,7 +2520,7 @@ msgstr "Bez kategorijas"
 
 #: src/DownloadListCtrl.cpp src/SearchListCtrl.cpp src/TransferWnd.cpp
 msgid "Other..."
-msgstr ""
+msgstr "Cita…"
 
 #: src/DownloadListCtrl.cpp
 msgid "Assign to category"
@@ -3006,9 +2999,9 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr "Viena vai vairākas mapes atradās ārpus atļautajām attālinātajām mapēm un netika mainītas."
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Only %u categories are supported."
-msgstr "Atbalstītas tikai 99 kategorijas."
+msgstr "Atbalstītas tikai %u kategorijas."
 
 #: src/ExternalConn.cpp
 msgid "The category folder is outside the allowed remote directories."
@@ -7073,9 +7066,9 @@ msgid "Using config dir: %s"
 msgstr "Tiek izmantota konfigurācijas mape: %s"
 
 #: src/OtherFunctions.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not save %s"
-msgstr "Neizdevās noņemt %s"
+msgstr "Neizdevās saglabāt %s"
 
 #: src/PartBarLegendUI.cpp
 msgid "This source does not have the part"
@@ -7309,7 +7302,7 @@ msgstr "Kļūda, nolasot daļējās datnes sēklu datni (%s - %s): %s"
 #: src/PartFile.cpp
 #, c-format
 msgid "Cannot read %s to check its data. File paused"
-msgstr ""
+msgstr "Nevar nolasīt %s, lai pārbaudītu datus. Datne pauzēta"
 
 #: src/PartFile.cpp
 #, c-format
@@ -10366,9 +10359,8 @@ msgid "Remove category"
 msgstr "Dzēst kategoriju"
 
 #: src/TransferWnd.cpp
-#, fuzzy
 msgid "Show another category..."
-msgstr "Šāda kategorija nepastāv."
+msgstr "Rādīt citu kategoriju…"
 
 #: src/UploadClient.cpp
 #, c-format

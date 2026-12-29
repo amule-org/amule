@@ -17,7 +17,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-28 15:13+0000\n"
+"PO-Revision-Date: 2026-12-29 10:44+0000\n"
 "Last-Translator: Hosted Weblate user 54392 <hamburger2048@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/projects/amule/amule-application/zh_Hans/>\n"
 "Language: zh_CN\n"
@@ -7052,9 +7052,9 @@ msgid "Using config dir: %s"
 msgstr "使用配置目录：%s"
 
 #: src/OtherFunctions.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not save %s"
-msgstr "无法删除 %s"
+msgstr "无法保存 %s"
 
 #: src/PartBarLegendUI.cpp
 msgid "This source does not have the part"
@@ -7287,7 +7287,7 @@ msgstr "读取 part 文件的种子文件出错（%s - %s）：%s"
 #: src/PartFile.cpp
 #, c-format
 msgid "Cannot read %s to check its data. File paused"
-msgstr ""
+msgstr "无法读取 %s 检查其数据。文件已暂停"
 
 #: src/PartFile.cpp
 #, c-format
