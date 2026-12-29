@@ -15,8 +15,8 @@ for that peer. The argument after the daemon picks the case:
   The peer's own punch brings it into the queue, and its connection there ends for lack of traffic.
   For the slot the uploader asks for a punch (OP_LOWID_HOLEPUNCH_REQUEST) and dials the peer, and the
   file must arrive. Both must report the server hole punch.
-- buddy: the daemon is a HighID and the third peer is a LowID waiting on another server, but announcing a
-  Kad buddy. The daemon keeps the connection alive for exactly two unasked rankings, then closes it.
+- buddy: the daemon is on no server, and the third peer is a LowID that announces a server and a Kad buddy.
+  The daemon keeps the connection alive for exactly two unasked rankings, then closes it.
 """
 from contextlib import ExitStack
 from functools import partial
