@@ -506,8 +506,11 @@ int CamuleapiApp::OnRun()
 	// returns without ever entering TextShell.
 	ConnectAndRun(wxT("amuleapi"), wxString::FromAscii(VERSION));
 
-	// Non-zero when we stopped because EC died, so a supervisor restarts us.
-	return g_ecConnectionLost.load(std::memory_order_acquire) ? 1 : 0;
+	// Zero only for a requested stop: after any failure, such as a taken HTTP port, a supervisor
+	// must restart us.
+	const bool stopped = g_shutdownRequested.load(std::memory_order_acquire) &&
+			     !g_ecConnectionLost.load(std::memory_order_acquire);
+	return stopped ? 0 : 1;
 }
 
 void CamuleapiApp::TextShell(const wxString & /*prompt*/)
