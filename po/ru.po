@@ -17,7 +17,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-28 15:13+0000\n"
+"PO-Revision-Date: 2026-12-29 10:44+0000\n"
 "Last-Translator: Andrei Stepanov <adem@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Russian <https://hosted.weblate.org/projects/amule/amule-application/ru/>\n"
 "Language: ru\n"
@@ -7098,9 +7098,9 @@ msgid "Using config dir: %s"
 msgstr "Используемый каталог конфигурации: %s"
 
 #: src/OtherFunctions.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not save %s"
-msgstr "Не удалось удалить %s"
+msgstr "Не удалось сохранить %s"
 
 #: src/PartBarLegendUI.cpp
 msgid "This source does not have the part"
@@ -7337,7 +7337,7 @@ msgstr "Ошибка при чтении источников частично �
 #: src/PartFile.cpp
 #, c-format
 msgid "Cannot read %s to check its data. File paused"
-msgstr ""
+msgstr "Не удалось прочитать %s для проверки данных. Файл приостановлен"
 
 #: src/PartFile.cpp
 #, c-format

@@ -17,7 +17,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-28 15:13+0000\n"
+"PO-Revision-Date: 2026-12-29 10:44+0000\n"
 "Last-Translator: Kisnov <kisnov@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Catalan <https://hosted.weblate.org/projects/amule/amule-application/ca/>\n"
 "Language: ca\n"
@@ -7052,9 +7052,9 @@ msgid "Using config dir: %s"
 msgstr "Directori de configuració: %s"
 
 #: src/OtherFunctions.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not save %s"
-msgstr "No s'ha pogut eliminar %s"
+msgstr "No s'ha pogut desar %s"
 
 #: src/PartBarLegendUI.cpp
 msgid "This source does not have the part"
@@ -7287,7 +7287,7 @@ msgstr "Error en llegir el fitxer de llavors del fitxer de parts (%s - %s): %s"
 #: src/PartFile.cpp
 #, c-format
 msgid "Cannot read %s to check its data. File paused"
-msgstr ""
+msgstr "No es pot llegir %s per comprovar-ne les dades. S'ha posat el fitxer en pausa"
 
 #: src/PartFile.cpp
 #, c-format

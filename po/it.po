@@ -22,7 +22,7 @@ msgstr ""
 "Project-Id-Version: aMule 2.3.3\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-27 23:04+0000\n"
+"PO-Revision-Date: 2026-12-29 10:44+0000\n"
 "Last-Translator: Got3nks <got3nks@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Italian <https://hosted.weblate.org/projects/amule/amule-application/it/>\n"
 "Language: it\n"
@@ -7063,9 +7063,9 @@ msgid "Using config dir: %s"
 msgstr "Directory di configurazione in uso: %s"
 
 #: src/OtherFunctions.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not save %s"
-msgstr "Impossibile rimuovere %s"
+msgstr "Impossibile salvare %s"
 
 #: src/PartBarLegendUI.cpp
 msgid "This source does not have the part"
@@ -7298,7 +7298,7 @@ msgstr "Errore nella lettura del file delle fonti del partfile (%s - %s): %s"
 #: src/PartFile.cpp
 #, c-format
 msgid "Cannot read %s to check its data. File paused"
-msgstr ""
+msgstr "Impossibile leggere %s per controllare i dati. File messo in pausa"
 
 #: src/PartFile.cpp
 #, c-format

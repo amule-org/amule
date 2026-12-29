@@ -4,13 +4,14 @@
 # Kry <elkry@users.sourceforge.net>, 2004.
 # Andi Chandler <andibing@users.noreply.hosted.weblate.org>, 2026.
 # Carissa Ung <crwiby@users.noreply.hosted.weblate.org>, 2026.
+# Tom Golden <tmgldn@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-27 19:14+0000\n"
-"Last-Translator: Carissa Ung <crwiby@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-29 10:44+0000\n"
+"Last-Translator: Andi Chandler <andibing@users.noreply.hosted.weblate.org>\n"
 "Language-Team: English (United Kingdom) <https://hosted.weblate.org/projects/amule/amule-application/en_GB/>\n"
 "Language: en_GB\n"
 "MIME-Version: 1.0\n"
@@ -220,6 +221,11 @@ msgid ""
 "\n"
 "The file is deleted and no longer shared. This cannot be undone."
 msgstr ""
+"Are you sure you want to delete '%s' from disk?\n"
+"\n"
+"File: %s\n"
+"\n"
+"The file is deleted and no longer shared. This cannot be undone."
 
 #: src/GuiEvents.cpp
 #, c-format
@@ -234,6 +240,10 @@ msgid ""
 "%s\n"
 "The files are deleted and no longer shared. This cannot be undone."
 msgstr ""
+"Are you sure you want to delete the selected %i files from disk?\n"
+"\n"
+"%s\n"
+"The files are deleted and no longer shared. This cannot be undone."
 
 #: src/GuiEvents.cpp
 #, c-format
@@ -246,6 +256,13 @@ msgid ""
 "Yes: stop sharing and remove the list entries. A later share scan may share the files again.\n"
 "No: keep the files shared and listed."
 msgstr ""
+"Could not delete these files from disk:\n"
+"\n"
+"%s\n"
+"Remove them from shares and the completed transfer list anyway?\n"
+"\n"
+"Yes: stop sharing and remove the list entries. A later share scan may share the files again.\n"
+"No: keep the files shared and listed."
 
 #: src/amuleAppCommon.cpp
 msgid "Failed to open ED2KLinks file."
@@ -264,6 +281,11 @@ msgid ""
 "\n"
 "That is not a running copy of aMule, so there is nothing to bring to the front. Close the other program, or delete the lock file while aMule is not running."
 msgstr ""
+"Another program is holding aMule's lock file:\n"
+"\n"
+"%s\n"
+"\n"
+"That is not a running copy of aMule, so there is nothing to bring to the front. Close the other program, or delete the lock file while aMule is not running."
 
 #: src/amuleAppCommon.cpp
 #, c-format
@@ -272,37 +294,40 @@ msgid ""
 "\n"
 "It has no window to bring to the front. Connect to it with amuleGUI, or stop the daemon before starting aMule."
 msgstr ""
+"The aMule daemon (amuled) is already running as process %d and is using this configuration.\n"
+"\n"
+"It has no window to bring to the front. Connect to it with amuleGUI, or stop the daemon before starting aMule."
 
 #: src/amuleAppCommon.cpp
 msgid "aMule cannot start"
-msgstr ""
+msgstr "aMule cannot start"
 
 #: src/amuleAppCommon.cpp
 #, c-format
 msgid "Restricted permissions on %s to owner-only."
-msgstr ""
+msgstr "Restricted permissions on %s to owner-only."
 
 #: src/amuleAppCommon.cpp
 #, c-format
 msgid "Collection file not found: %s"
-msgstr ""
+msgstr "Collection file not found: %s"
 
 #: src/amuleAppCommon.cpp
 #, c-format
 msgid "Invalid or empty collection file: %s"
-msgstr ""
+msgstr "Invalid or empty collection file: %s"
 
 #: src/amuleAppCommon.cpp
 #, c-format
 msgid "No usable links in collection: %s"
-msgstr ""
+msgstr "No usable links in collection: %s"
 
 #: src/amuleAppCommon.cpp
 #, c-format
 msgid "Skipped %u unusable link in collection: %s"
 msgid_plural "Skipped %u unusable links in collection: %s"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Skipped %u unusable link in collection: %s"
+msgstr[1] "Skipped %u unusable links in collection: %s"
 
 #: src/amuleAppCommon.cpp src/DownloadQueue.cpp
 #, c-format
@@ -312,7 +337,7 @@ msgstr "Cannot convert magnet link to eD2k: %s"
 #: src/amuleAppCommon.cpp
 #, c-format
 msgid "Invalid eD2k link \"%s\" - ERROR: %s"
-msgstr ""
+msgstr "Invalid eD2k link \"%s\" - ERROR: %s"
 
 #: src/amule.cpp
 msgid "Now, exiting main app..."
@@ -1488,9 +1513,8 @@ msgid "Failed to create incoming dir for category. Please specify a valid path!"
 msgstr "Failed to create incoming dir for category. Please specify a valid path!"
 
 #: src/CatDialog.cpp
-#, fuzzy
 msgid "Choose a category:"
-msgstr "Remove category"
+msgstr "Choose a category:"
 
 #: src/ChatSelector.cpp
 #, c-format
@@ -2128,7 +2152,7 @@ msgstr "Remote Server"
 #: src/DataToText.cpp src/KadDlg.cpp src/muuli_wdr.cpp src/SearchModeIcons.h
 #: src/TextClient.cpp
 msgid "Kad"
-msgstr ""
+msgstr "Kad"
 
 #: src/DataToText.cpp
 msgid "Source Exchange"
@@ -2198,19 +2222,19 @@ msgid "a direct NAT-T request"
 msgstr ""
 
 #: src/DataToText.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Connecting via %s, on a fallback route"
-msgstr "Connecting via server"
+msgstr "Connecting via %s, on a fallback route"
 
 #: src/DataToText.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Connecting via %s, on an unproven route"
-msgstr "Connecting via server"
+msgstr "Connecting via %s, on an unproven route"
 
 #: src/DataToText.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Connecting via %s"
-msgstr "Connecting via Kad"
+msgstr "Connecting via %s"
 
 #: src/DataToText.cpp
 #, fuzzy
@@ -2331,9 +2355,8 @@ msgid "Off: the listener does not accept IPv6"
 msgstr ""
 
 #: src/DataToText.cpp
-#, fuzzy
 msgid "No global IPv6 address"
-msgstr "IP address:"
+msgstr "No global IPv6 address"
 
 #: src/DataToText.cpp
 msgid "Not advertised: set to Never"
@@ -2708,9 +2731,8 @@ msgid "External connections disabled due to invalid ECPasswordVerifier!"
 msgstr "External connections disabled due to empty password!"
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "External connections disabled: could not prepare the EC token verifier."
-msgstr "External connections disabled in config file"
+msgstr "External connections disabled: could not prepare the EC token verifier."
 
 #: src/ExternalConn.cpp
 #, c-format
@@ -2930,9 +2952,8 @@ msgid "GET_UPDATE requires incremental detail."
 msgstr ""
 
 #: src/ExternalConn.cpp
-#, fuzzy
 msgid "Folder is not shared."
-msgstr "Found %i known shared file"
+msgstr "Folder is not shared."
 
 #: src/ExternalConn.cpp
 #, fuzzy
@@ -2968,9 +2989,8 @@ msgid "Only password-authenticated sessions may change the EC password."
 msgstr ""
 
 #: src/ExternalConn.cpp src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Could not update EC password verifier."
-msgstr "Could not save the amuleapi password: %s"
+msgstr "Could not update EC password verifier."
 
 #: src/ExternalConn.cpp
 #, fuzzy
@@ -2997,9 +3017,9 @@ msgid "One or more folders were outside the allowed remote directories and were 
 msgstr ""
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Only %u categories are supported."
-msgstr "Only 99 categories are supported."
+msgstr "Only %u categories are supported."
 
 #: src/ExternalConn.cpp
 msgid "The category folder is outside the allowed remote directories."
@@ -3297,9 +3317,9 @@ msgid "Do not write a log file; print to the console only."
 msgstr "Do not write a log file; print to the console only."
 
 #: src/ExternalConnector.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Cannot read the password: %s\n"
-msgstr "Could not save the amuleapi password: %s"
+msgstr "Cannot read the password: %s\n"
 
 #: src/FileDetailDialog.cpp
 msgid "File Details"
@@ -3401,9 +3421,8 @@ msgid "The file '%s' is a program. Opening it may execute code on this computer.
 msgstr ""
 
 #: src/FileLaunch.cpp
-#, fuzzy
 msgid "Open executable file?"
-msgstr "&Open the file"
+msgstr "Open executable file?"
 
 #: src/FileLaunch.cpp
 #, c-format
@@ -3415,19 +3434,16 @@ msgid "The message filter is off; its selected rules are saved."
 msgstr ""
 
 #: src/FilterSelectionSummary.h
-#, fuzzy
 msgid "All incoming messages outside current chats will be discarded."
-msgstr "Filter incoming messages (except current chat):"
+msgstr "All incoming messages outside current chats will be discarded."
 
 #: src/FilterSelectionSummary.h
-#, fuzzy
 msgid "Messages from people not on your friend list will be discarded."
-msgstr "Filter messages from people not on your friend list"
+msgstr "Messages from people not on your friend list will be discarded."
 
 #: src/FilterSelectionSummary.h
-#, fuzzy
 msgid "Messages from unknown clients will be discarded."
-msgstr "Filter messages from unknown clients"
+msgstr "Messages from unknown clients will be discarded."
 
 #: src/FilterSelectionSummary.h
 #, c-format
@@ -3455,9 +3471,8 @@ msgid "First messages from non-friends require a CAPTCHA."
 msgstr ""
 
 #: src/FilterSelectionSummary.h
-#, fuzzy
 msgid "Received message text will also be written to the log."
-msgstr "Show received messages in the log"
+msgstr "Received message text will also be written to the log."
 
 #: src/FilterSelectionSummary.h
 msgid "File comment filtering is off."
@@ -3558,7 +3573,7 @@ msgstr "eD2k"
 
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
 msgid "Kademlia"
-msgstr ""
+msgstr "Kademlia"
 
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
 msgid "Standard TCP Port "
@@ -3573,16 +3588,16 @@ msgid "Open ports on the router (UPnP, PCP)"
 msgstr ""
 
 #: src/FirstRunWizard.cpp
-#, fuzzy
 msgid ""
 "Lets aMule ask your router to forward the ports above and to\n"
 "open them in its IPv6 firewall, so other peers can\n"
 "reach you (a \"HighID\"). Turn off if your router supports\n"
 "neither UPnP nor PCP, or you set up the router yourself."
 msgstr ""
-"Lets aMule ask your router to forward the ports above so other\n"
-"peers can reach you (a \"HighID\"). Turn off if your router\n"
-"doesn't support UPnP or you forward ports manually."
+"Lets aMule ask your router to forward the ports above and to\n"
+"open them in its IPv6 firewall, so other peers can\n"
+"reach you (a \"HighID\"). Turn off if your router supports\n"
+"neither UPnP nor PCP, or you set up the router yourself."
 
 #: src/FirstRunWizard.cpp
 msgid "Bootstrap files"
@@ -3919,9 +3934,9 @@ msgstr[0] "%u malformed line was discarded."
 msgstr[1] "%u malformed lines were discarded."
 
 #: src/IPFilter.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Failed to replace %s file, aborting update: %s"
-msgstr "Failed to rename %s file, aborting update."
+msgstr "Failed to replace %s file, aborting update: %s"
 
 #: src/IPFilter.cpp
 msgid "IP filter is ready"
@@ -4095,9 +4110,8 @@ msgid "Find buddy"
 msgstr "No buddy"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "Find source"
-msgstr "File sources:"
+msgstr "Find source"
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
 msgid "Special node"
@@ -4172,9 +4186,8 @@ msgid "Overdue means a routing request unanswered for at least 3 seconds; late r
 msgstr ""
 
 #: src/kademlia/utils/LookupDiagnostics.cpp
-#, fuzzy
 msgid "No Kad lookup history available."
-msgstr "no options available"
+msgstr "No Kad lookup history available."
 
 #: src/KnownFile.cpp
 msgid "Kad user"
@@ -4470,9 +4483,8 @@ msgid "Invalid password, not a MD5 hash!"
 msgstr "Invalid password, not a MD5 hash!"
 
 #: src/libs/ec/cpp/RemoteConnect.cpp
-#, fuzzy
 msgid "Could not generate SRP credentials."
-msgstr "Get from Kad"
+msgstr "Could not generate SRP credentials."
 
 #: src/libs/ec/cpp/RemoteConnect.cpp
 #, c-format
@@ -4553,9 +4565,9 @@ msgid "Media metadata: bundled amule-media-probe helper is unavailable."
 msgstr ""
 
 #: src/MediaProbe.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Media metadata: no result for %s: %s"
-msgstr "Media metadata extraction"
+msgstr "Media metadata: no result for %s: %s"
 
 #: src/MediaProbe.cpp
 #, c-format
@@ -4568,9 +4580,9 @@ msgid "Extracting media metadata: %s"
 msgstr ""
 
 #: src/MediaProbe.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Media metadata extraction disabled until restart: %s"
-msgstr "Media metadata extraction"
+msgstr "Media metadata extraction disabled until restart: %s"
 
 #: src/MediaProbeThread.cpp
 #, c-format
@@ -4880,9 +4892,8 @@ msgid "Up:"
 msgstr ""
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Down:"
-msgstr "Download: "
+msgstr "Down:"
 
 #: src/muuli_wdr.cpp
 msgid "Displays the connected status and active transfers. Red arrows signifies that you are currently not connected, yellow arrows signify that you have low ID (firewalled) and green arrows signify that you have high ID (The optimal connection type)."
@@ -5594,9 +5605,8 @@ msgid "Slot Allocation"
 msgstr "Slot Allocation"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Bandwidth calculator..."
-msgstr "Bandwidth limits"
+msgstr "Bandwidth calculator..."
 
 #: src/muuli_wdr.cpp
 msgid "Add upload slots while upload is below the limit"
@@ -5737,9 +5747,8 @@ msgid "retries"
 msgstr "retries"
 
 #: src/muuli_wdr.cpp
-#, fuzzy
 msgid "Edit sources..."
-msgstr "File sources:"
+msgstr "Edit sources..."
 
 #: src/muuli_wdr.cpp
 msgid "Update server list when connecting to a server"
@@ -6386,7 +6395,7 @@ msgstr "Don't change"
 
 #: src/muuli_wdr.cpp
 msgid "Select color for this Category (currently selected)"
-msgstr ""
+msgstr "Select colour for this Category (currently selected)"
 
 #: src/muuli_wdr.cpp
 msgid "Click this button to reset the log."
@@ -7544,7 +7553,7 @@ msgstr ""
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Graph timing and colors, and what the statistics tree shows."
-msgstr ""
+msgstr "Graph timing and colours, and what the statistics tree shows."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Filters"
@@ -7599,9 +7608,8 @@ msgid "Debugging"
 msgstr "Debugging"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Choose which kinds of debug messages are written to the log."
-msgstr "Show received messages in the log"
+msgstr "Choose which kinds of debug messages are written to the log."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid ""
@@ -7871,9 +7879,8 @@ msgid ""
 msgstr ""
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Accept only obfuscated connections?"
-msgstr "Accept only obfuscated connections"
+msgstr "Accept only obfuscated connections?"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Temporary files"
@@ -8016,9 +8023,8 @@ msgid "Server connection refresh interval: Disabled"
 msgstr "Server connection refresh interval: Disabled"
 
 #: src/PrefsUnifiedDlg.cpp
-#, fuzzy
 msgid "Bandwidth calculator"
-msgstr "Bandwidth limits"
+msgstr "Bandwidth calculator"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Enter limits in Mbit/s. Zero means unlimited."
@@ -8155,9 +8161,8 @@ msgid "Load into search form"
 msgstr ""
 
 #: src/SearchDlg.cpp
-#, fuzzy
 msgid "Repeat search"
-msgstr "Execute a search."
+msgstr "Repeat search"
 
 #: src/SearchDlg.cpp
 msgid "Search warning"
@@ -8399,28 +8404,27 @@ msgid "Estimated availability: %u"
 msgstr ""
 
 #: src/SearchSourceFormat.h
-#, fuzzy, c-format
+#, c-format
 msgid "eD2k sources: %u"
-msgstr "File sources:"
+msgstr "eD2k sources: %u"
 
 #: src/SearchSourceFormat.h
-#, fuzzy, c-format
+#, c-format
 msgid "Kad sources: %u"
-msgstr "Found Sources: %s"
+msgstr "Kad sources: %u"
 
 #: src/SearchSourceFormat.h
 msgid "Network counts may overlap; they are not added together."
 msgstr ""
 
 #: src/SearchSourceFormat.h
-#, fuzzy
 msgid "Network breakdown unavailable."
-msgstr "New version available"
+msgstr "Network breakdown unavailable."
 
 #: src/SearchSourceFormat.h
-#, fuzzy, c-format
+#, c-format
 msgid "Complete sources: %u"
-msgstr "Complete sources"
+msgstr "Complete sources: %u"
 
 #: src/SearchSourceFormat.h
 #, fuzzy, c-format
@@ -8464,14 +8468,14 @@ msgid "Connected to %s (%s:%i), sending login request"
 msgstr "Connected to %s (%s:%i)"
 
 #: src/ServerConnect.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Obfuscated connection established on: %s (%s:%i)"
-msgstr "Connection established on: %s"
+msgstr "Obfuscated connection established on: %s (%s:%i)"
 
 #: src/ServerConnect.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Connection established on: %s (%s:%i)"
-msgstr "Connection established on: %s"
+msgstr "Connection established on: %s (%s:%i)"
 
 #: src/ServerConnect.cpp
 msgid "Fatal Error while trying to connect. Internet connection might be down"
@@ -8847,9 +8851,8 @@ msgid "Connected since:"
 msgstr "Connected since:"
 
 #: src/ServerWnd.cpp
-#, fuzzy
 msgid "IPv6 address:"
-msgstr "IP address:"
+msgstr "IPv6 address:"
 
 #: src/ServerWnd.cpp
 #, fuzzy
@@ -8920,9 +8923,8 @@ msgid "Connected to buddy at %s"
 msgstr "Connected to buddy at %s"
 
 #: src/ServerWnd.cpp
-#, fuzzy
 msgid "Served buddies:"
-msgstr "Server list"
+msgstr "Served buddies:"
 
 #: src/ServerWnd.cpp
 #, c-format
@@ -9031,9 +9033,9 @@ msgid "The selected file has changed or is not a complete file."
 msgstr ""
 
 #: src/SharedFileList.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not delete '%s' from disk."
-msgstr "Get from Kad"
+msgstr "Could not delete '%s' from disk."
 
 #: src/SharedFileList.cpp
 #, c-format
@@ -10025,7 +10027,6 @@ msgid "Execute a search."
 msgstr "Execute a search."
 
 #: src/TextClient.cpp
-#, fuzzy
 msgid ""
 "A search type has to be specified by giving the type:\n"
 "    GLOBAL\n"
@@ -10053,6 +10054,7 @@ msgstr ""
 "    GLOBAL\n"
 "    LOCAL\n"
 "    KAD\n"
+"    ALL: All networks (requires daemon support)\n"
 "Example: 'search kad file' will execute a kad search for \"file\".\n"
 "\n"
 "Optional filters can be added before, after, or interleaved with\n"
@@ -10062,6 +10064,11 @@ msgstr ""
 "    --avail <N>            minimum number of sources\n"
 "    --min-size <N[KMG]>    smallest file size; K=1024, M=K*1024, G=M*1024\n"
 "    --max-size <N[KMG]>    largest file size; same suffixes\n"
+"    --min-bitrate <kbps>   whole number, 0-1000000\n"
+"    --min-duration <sec>   whole number, 0-86400\n"
+"    --codec <text> --title <text> --album <text> --artist <text>\n"
+"Quote media text values containing spaces.\n"
+"Kad applies media filters; eD2k servers may ignore them.\n"
 "Example: 'search global linux iso --type Iso --min-size 100M' returns\n"
 "results for \"linux iso\" of file-type Iso at least 100 MiB.\n"
 
@@ -10087,18 +10094,16 @@ msgid "List retained search IDs and queries."
 msgstr ""
 
 #: src/TextClient.cpp
-#, fuzzy
 msgid "Stop a search, keeping its results."
-msgstr "Search Result"
+msgstr "Stop a search, keeping its results."
 
 #: src/TextClient.cpp
 msgid "Requires a search ID from 'search list'."
 msgstr ""
 
 #: src/TextClient.cpp
-#, fuzzy
 msgid "Request more Kad search results."
-msgstr "Number of search results: %i\n"
+msgstr "Request more Kad search results."
 
 #: src/TextClient.cpp
 msgid "Requires a search ID from 'search list'. Further results are not guaranteed."
@@ -10338,9 +10343,8 @@ msgid "Remove category"
 msgstr "Remove category"
 
 #: src/TransferWnd.cpp
-#, fuzzy
 msgid "Show another category..."
-msgstr "From the same category"
+msgstr "Show another category..."
 
 #: src/UploadClient.cpp
 #, c-format
@@ -10348,9 +10352,9 @@ msgid "Hashset requested for unknown file: %s"
 msgstr "Hashset requested for unknown file: %s"
 
 #: src/UploadDiskIOThread.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not start the upload disk readers: %s"
-msgstr "Could not start a Kad search"
+msgstr "Could not start the upload disk readers: %s"
 
 #: src/UploadDiskIOThread.cpp
 #, c-format
