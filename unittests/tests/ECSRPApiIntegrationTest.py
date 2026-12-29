@@ -7,11 +7,11 @@ from pathlib import Path
 import sys
 import tempfile
 import time
-import urllib.error
 import urllib.request
 
 from DaemonConfig import write_amule_conf
-from DaemonRunner import free_ports, retry_port_collisions, start_daemon, stop_daemon
+from DaemonRunner import (PortCollision, free_ports, retry_port_collisions, start_daemon,
+                          stop_daemon)
 
 
 def run(daemon_binary, api_binary):
@@ -32,6 +32,7 @@ def run(daemon_binary, api_binary):
         try:
             ec.sock.close()
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            log_path = root / 'amuleapi.log'
             deadline = time.monotonic() + 30
             while True:
                 assert daemon.poll() is None, (root / 'console').read_text()
@@ -40,10 +41,12 @@ def run(daemon_binary, api_binary):
                         assert response.status == 200
                         json.load(response)
                     break
-                except urllib.error.URLError:
+                except OSError:
+                    if log_path.exists() and 'HTTP server failed to start:' in log_path.read_text():
+                        raise PortCollision('amuleapi could not bind its HTTP port')
                     assert time.monotonic() < deadline, (root / 'console').read_text()
                     time.sleep(0.05)
-            api_log = (root / 'amuleapi.log').read_text()
+            api_log = log_path.read_text()
             assert 'Succeeded!' in api_log, api_log
             assert 'using the ephemeral EC token' in api_log, api_log
             assert not (root / 'amuleapi-ec-token').exists(), 'token not consumed'
