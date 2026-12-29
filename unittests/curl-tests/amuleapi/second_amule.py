@@ -17,17 +17,17 @@ import threading
 from CompletedFiles import FIXTURES, seed_part
 from DaemonConfig import write_amule_conf
 from DaemonRunner import running_daemon, wait_for
-from ECClient import C
+from ECClient import C, EC
 from Ed2kServer import (OP_FOUNDSOURCES, OP_GETSOURCES, OP_GETSOURCES_OBFU, OP_OFFERFILES, FakeServer,
-                        packet)
+                        id_change, packet)
 from KadDaemon import kad_id, wait_ready, write_contacts
 from SharedFiles import PARTSIZE, ZERO_PART_HASH, md4, part_met, seed_download, wait_shared
 
 DOWNLOAD, UPLOAD = 'smoke half done.bin', 'smoke upload.bin'
 TAIL_SIZE = 1500 * 1024
 UPLOAD_LIMIT = 5  # kB/s
-KAD_CONNECTED = 0x04  # in EC_TAG_CONNSTATE
-UNREACHABLE_LOWID = 0x202  # The server never answers a callback request for it.
+KAD_CONNECTED, KAD_FIREWALLED = 0x04, 0x08  # in EC_TAG_CONNSTATE
+LOWID, UNREACHABLE_LOWID = 0x101, 0x202  # The server never answers a callback request for it.
 
 
 @functools.cache
@@ -78,9 +78,10 @@ def introducing_server(address, port, second_port, handlers):
 
 
 @contextlib.contextmanager
-def second_amule(amuled, root, ports, address, server, kad_core=None):
-    """Starts it. Yields a function that returns once both transfers run. With the directory of the tested
-    amuled as kad_core, the two are also each other's only Kad contact."""
+def second_amule(amuled, root, ports, address, server, kad_core=None, lowid=False):
+    """Starts it. Yields a function that takes the EC port of the tested amuled, and returns once both
+    transfers run. With the directory of the tested amuled as kad_core, the two are also each other's only
+    Kad contact. With lowid, the tested amuled ends up with a LowID."""
     root = Path(root)
     for folder in ('Incoming', 'Temp'):
         (root / folder).mkdir(parents=True)
@@ -103,16 +104,24 @@ def second_amule(amuled, root, ports, address, server, kad_core=None):
             return sum(int.from_bytes(value, 'big') for name, _, children in tags if name == C[kind]
                        for key, value, _ in children if key == C[field])
 
-        def kad_connected():
-            return ec.call(C['EC_OP_GET_CONNSTATE'])[1][C['EC_TAG_CONNSTATE']][0] & KAD_CONNECTED
-
-        def wait_transfers():
+        def wait_transfers(core_ec_port):
             wait_for(daemon, 'the upload to the tested amuled', lambda: total(
                 'EC_OP_GET_SHARED_FILES', 'EC_TAG_KNOWNFILE', 'EC_TAG_KNOWNFILE_XFERRED'), 60)
             wait_for(daemon, 'the download from the tested amuled', lambda: total(
                 'EC_OP_GET_DLOAD_QUEUE', 'EC_TAG_PARTFILE', 'EC_TAG_PARTFILE_SOURCE_COUNT_XFER'), 60)
             if kad_core is not None:
-                wait_for(daemon, 'the tested amuled in Kad', kad_connected, 60)
-            # Now, because the tested amuled, which logged in last, forgets this source after 40 s.
+                core_ec = EC(core_ec_port)
+
+                def kad_open():
+                    state = core_ec.call(C['EC_OP_GET_CONNSTATE'])[1][C['EC_TAG_CONNSTATE']][0]
+                    return state & (KAD_CONNECTED | KAD_FIREWALLED) == KAD_CONNECTED
+
+                # Until then, a tested amuled with a LowID drops the source below.
+                with contextlib.closing(core_ec.sock):
+                    wait_for(daemon, 'the open Kad of the tested amuled', kad_open, 60)
+            if lowid:
+                # Not at login: with a LowID, amuled drops a source at its own IP, such as the second one.
+                server.send(id_change(LOWID))
+            # Now, because with a HighID the tested amuled, which logged in last, forgets it after 40 s.
             server.send(packet(OP_FOUNDSOURCES, found_sources(md4(b''.join(hashes)), (UNREACHABLE_LOWID, 4662))))
         yield wait_transfers

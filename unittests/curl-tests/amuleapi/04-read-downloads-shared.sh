@@ -322,19 +322,6 @@ if [ "$COUNT" -gt 0 ]; then
 		DLNOBITS=$(printf '%s' "$CURL_BODY" | jq '[.clients[] | select(has("parts") | not)] | length')
 		_assert_json_eq '[.clients[] | select(has("parts") | not) | select(.next_requested_part_index != null or .downloading_part_index != null)] | length' \
 			0 "a row without a parts bitmap reports both part indices as null ($DLNOBITS such row(s))"
-		# The state guard: the daemon reports downloading_part_index as a
-		# stale 0 for a source that is merely connected or queued, which
-		# would have a renderer paint "downloading now" on chunk 0 of
-		# every idle row. Anything but download_state "downloading" must
-		# come back null -- and null, not 0, is what distinguishes it
-		# from a peer genuinely feeding chunk 0.
-		DLIDLE=$(printf '%s' "$CURL_BODY" | jq '[.clients[] | select(.role == "downloading_from" or .role == "both") | select(.download_state != "downloading")] | length')
-		if [ "$DLIDLE" -gt 0 ]; then
-			_assert_json_eq '[.clients[] | select(.role == "downloading_from" or .role == "both") | select(.download_state != "downloading") | select(.downloading_part_index != null)] | length' \
-				0 "a source that is not downloading reports downloading_part_index null, not 0 ($DLIDLE such row(s))"
-		else
-			_skip "idle-source downloading_part_index check: every source row is actively downloading"
-		fi
 		# Report which path the run actually exercised, so a green run
 		# cannot be read as having seen a live peer feeding a chunk.
 		echo "  --- non-null part indices observed: next=$(printf '%s' "$CURL_BODY" | jq '[.clients[] | select(.next_requested_part_index != null)] | length') last=$(printf '%s' "$CURL_BODY" | jq '[.clients[] | select(.downloading_part_index != null)] | length') of $DLIDXROWS row(s) ---"
@@ -563,13 +550,6 @@ if [ "$SHCOUNT" -gt 0 ]; then
 		SHNOBITS=$(printf '%s' "$CURL_BODY" | jq '[.clients[] | select(has("parts") | not)] | length')
 		_assert_json_eq '[.clients[] | select(has("parts") | not) | select(.next_requested_part_index != null or .downloading_part_index != null)] | length' \
 			0 "a shared-side row without a parts bitmap reports both part indices as null ($SHNOBITS such row(s))"
-		SHIDLE=$(printf '%s' "$CURL_BODY" | jq '[.clients[] | select(.role == "downloading_from" or .role == "both") | select(.download_state != "downloading")] | length')
-		if [ "$SHIDLE" -gt 0 ]; then
-			_assert_json_eq '[.clients[] | select(.role == "downloading_from" or .role == "both") | select(.download_state != "downloading") | select(.downloading_part_index != null)] | length' \
-				0 "a shared-side source that is not downloading reports downloading_part_index null ($SHIDLE such row(s))"
-		else
-			_skip "shared-side idle-source downloading_part_index check: no idle source row"
-		fi
 	else
 		_missing "shared-side part-index checks: no peer is downloading the shared file"
 	fi
@@ -614,6 +594,37 @@ if [ "$SHCOUNT" -gt 0 ]; then
 		_assert_status 200 "the same hash is served by /shared/{hash}/clients"
 		_assert_json_eq '[.clients[] | {ecid, role, a4af}] | sort | tojson' "$DL_ROWS" \
 			"both routes return the same rows for a downloading+shared hash"
+
+		# The daemon sends the index of the last part for a queued source too, which a
+		# renderer would paint as "downloading now". Pausing the download queues a source
+		# that has just sent a part.
+		_curl -H "Authorization: Bearer $TOKEN" "$API/downloads/$BOTH_HASH"
+		if [ "$(printf '%s' "$CURL_BODY" | jq -r '.status')" = "downloading" ]; then
+			_resume() {
+				curl -s -o /dev/null --max-time 10 -X PATCH -H "Authorization: Bearer $TOKEN" \
+					-H 'Content-Type: application/json' -d '{"action":"resume"}' "$API/downloads/$BOTH_HASH"
+			}
+			_on_exit _resume
+			_curl -X PATCH -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+				-d '{"action":"pause"}' "$API/downloads/$BOTH_HASH"
+			_assert_status 200 "PATCH /downloads/{hash} action=pause → 200"
+			QUEUED='[.clients[] | select(.role == "downloading_from" or .role == "both")
+				| select(has("parts") and .download_state == "queued")]'
+			for _ in 1 2 3 4 5 6 7 8 9 10; do
+				_curl -H "Authorization: Bearer $TOKEN" "$API/shared/$BOTH_HASH/clients?include_parts=true"
+				NQUEUED=$(printf '%s' "$CURL_BODY" | jq "$QUEUED | length")
+				[ "$NQUEUED" -gt 0 ] && break
+				sleep 0.5
+			done
+			if [ "$NQUEUED" -gt 0 ]; then
+				_assert_json_eq "$QUEUED | map(select(.downloading_part_index != null)) | length" 0 \
+					"a queued source reports downloading_part_index null ($NQUEUED such row(s))"
+			else
+				_missing "downloading_part_index of a queued source: no source is queued"
+			fi
+		else
+			_missing "downloading_part_index of a queued source: $BOTH_HASH is not downloading"
+		fi
 	else
 		_missing "same-rows check: no hash is both downloading and shared"
 	fi

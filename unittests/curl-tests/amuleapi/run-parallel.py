@@ -80,6 +80,9 @@ NEEDS_CLIENT = (
     '43-client-protocol-extensions.sh',
 )
 
+# Of those, the ones that need a client amuled can't contact: amuled gets a LowID.
+NEEDS_LOWID = ('19-search.sh',)
+
 # Phases that look at a download in a given state.
 NEEDS_HALF_DONE = (
     '17-shared-priority-patch.sh',
@@ -222,6 +225,8 @@ def run_phase(phase, amuled, amuleapi):
                         ConnectToKad=int(phase in NEEDS_SERVER))
             # Or amuled tries servers with an obfuscation port first, and these have none.
             sections = {'Obfuscation': {'IsClientCryptLayerSupported': 0}}
+            if phase in NEEDS_LOWID:
+                conf['SmartIdCheck'] = 0  # Or amuled ignores a LowID that follows a HighID.
         write_amule_conf(core, ec_port, Address=None, Port=peer_port, UDPPort=udp_port,
                          sections=sections, **conf)
         output = root / 'output'
@@ -231,13 +236,13 @@ def run_phase(phase, amuled, amuleapi):
             if phase in NEEDS_CLIENT:
                 wait_transfers = second.enter_context(second_amule.second_amule(
                     amuled, root / 'second', (second_ec, second_port, second_udp), address, servers[0],
-                    core if phase in NEEDS_SERVER else None))
+                    core if phase in NEEDS_SERVER else None, phase in NEEDS_LOWID))
             daemon = spawn_daemon(amuled, core)
             wait_daemon_started(daemon, ec_port, core, peer_port)
             if servers and not servers[0].wait_login(30, logins=2 if phase in NEEDS_CLIENT else 1):
                 raise RuntimeError('amuled did not log in to the fake server')
             if phase in NEEDS_CLIENT:
-                wait_transfers()
+                wait_transfers(ec_port)
             with output.open('w') as log:
                 env = dict(os.environ, AMULEAPI_BIN=str(amuleapi), AMULED_BIN=str(amuled),
                            EC_HOST='127.0.0.1', EC_PORT=str(ec_port), EC_PASSWORD=EC_PASSWORD,
@@ -315,8 +320,8 @@ def main():
 
     on_disk = sorted(path.name for path in HERE.glob('[0-9]*.sh'))
     # A stale name here would quietly shrink what runs.
-    unknown = {*NEEDS_NETWORK, *NEEDS_SERVER, *NEEDS_CLIENT, *NEEDS_HALF_DONE, *NEEDS_FINISHED, *NEEDS_AUDIO,
-               *NEEDS_EVENTS, *AMULE_CONF, *LONGEST, *args.phases}.difference(on_disk)
+    unknown = {*NEEDS_NETWORK, *NEEDS_SERVER, *NEEDS_CLIENT, *NEEDS_LOWID, *NEEDS_HALF_DONE, *NEEDS_FINISHED,
+               *NEEDS_AUDIO, *NEEDS_EVENTS, *AMULE_CONF, *LONGEST, *args.phases}.difference(on_disk)
     if unknown:
         parser.error('no such phase: ' + ', '.join(sorted(unknown)))
     phases = args.phases or [name for name in on_disk if name not in NEEDS_NETWORK]
