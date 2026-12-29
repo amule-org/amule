@@ -35,8 +35,11 @@ _on_exit '
 	# survive a failed run and block the next one (Windows VM disk-
 	# pressure mitigation per feedback_clean_temp_partfiles_after_test).
 	if [ -n "${ADMIN_TOKEN:-}" ]; then
-		curl -s -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" \
-			"$API/downloads/$TEST_HASH" > /dev/null 2>&1 || true
+		for hash in $TEST_HASH ${NOTES_HASH:-}; do
+			curl -s -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" \
+				"$API/downloads/$hash" > /dev/null 2>&1 || true
+		done
+		[ "${SAVED_PAUSED:-}" != false ] || _add_paused false
 	fi
 '
 
@@ -375,35 +378,48 @@ fi
 #
 # Still conditional, but on something specific and reported: a daemon with Kad
 # down answers 400 amuled_rejected and there is no lookup to start.
-# Section 4 deleted the ISO to prove download_removed, so re-add it: the
-# lookup is addressed by download hash and 404s without one.
+# The lookup is addressed by download hash and 404s without one. Kad runs one
+# search for a hash at a time, so this takes a download of its own, added
+# paused: an active one searches Kad for sources.
+NOTES_HASH=0031c9cba65c50dd2015c184b2ca2c87
+_add_paused() {
+	curl -s -o /dev/null -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" \
+		-H "Content-Type: application/json" \
+		-d "{\"files\":{\"add_new_downloads_paused\":$1}}" "$API/preferences"
+}
+SAVED_PAUSED=$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$API/preferences" \
+	| jq -r '.files.add_new_downloads_paused')
+_add_paused true
 curl -s -X POST -H "Authorization: Bearer $ADMIN_TOKEN" \
 	-H "Content-Type: application/json" \
-	-d "{\"links\":[\"$TEST_LINK\"]}" \
+	-d "{\"links\":[\"ed2k://|file|amuleapi-notes-probe.bin|4096|$NOTES_HASH|/\"]}" \
 	"$API/downloads" > /dev/null
 sleep 3
-SSE_PID=$(_sse_start 8)
-sleep 1
+[ "$SAVED_PAUSED" != false ] || _add_paused false
+SSE_PID=$(_sse_start 12)
+for _ in $(seq 1 40); do
+	[ -s "$SSE_OUT" ] && break
+	sleep 0.25
+done
 KAD_NOTES_STATUS=$(curl -s -o /dev/null -w '%{http_code}' \
 	-X POST -H "Authorization: Bearer $ADMIN_TOKEN" \
-	"$API/downloads/$TEST_HASH/comments")
+	"$API/downloads/$NOTES_HASH/comments")
 if [ "$KAD_NOTES_STATUS" = "202" ]; then
 	CU=""
 	for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
-		CU=$(grep -A1 "^event: comments_updated$" "$SSE_OUT" \
+		CU=$(grep -A2 "^event: comments_updated$" "$SSE_OUT" \
 			| grep "^data: " | sed 's/^data: //' | head -1)
 		[ -n "$CU" ] && break
 		sleep 0.25
 	done
+	kill $SSE_PID 2>/dev/null
 	wait $SSE_PID 2>/dev/null
 	if [ -z "$CU" ]; then
-		# Not a failure: `kad_comment_searching` is only observable if the
-		# lookup is still running when the refresher next samples it, and a
-		# firewalled or note-less lookup can start and finish inside one
-		# tick. What this rules out is the old silent case -- the trigger
-		# was accepted, so the path was exercised even when the edge was not
-		# visible.
-		_skip "Kad-notes lookup accepted but finished within a tick - no observable comments_updated"
+		# Not a failure on a real network: `kad_comment_searching` is only
+		# observable if the lookup is still running when the refresher next
+		# samples it, and Kad may refuse to start one. With the one Kad node
+		# of run-parallel.py it runs for about 18 s.
+		_missing "comments_updated: no event for an accepted Kad-notes lookup"
 	elif echo "$CU" | jq -e '(.hash|type=="string") and (.total|type=="number") and (.comments|type=="array")' >/dev/null 2>&1; then
 		_pass "comments_updated fired on the Kad-notes lookup, payload shape valid"
 	else
@@ -425,7 +441,7 @@ else
 fi
 # Leave the queue as this section found it.
 curl -s -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" \
-	"$API/downloads/$TEST_HASH" > /dev/null 2>&1 || true
+	"$API/downloads/$NOTES_HASH" > /dev/null 2>&1 || true
 
 # --- status_changed carries the same keys as GET /status. ----------
 # EVENTS.md promises the payload is "identical to the REST /status
