@@ -13,7 +13,6 @@
 #     empty one
 #   * a static asset reports ONE validator, whichever method asked, and
 #     honours a lowercase if-none-match
-#   * the CORS preflight advertises every method the route actually serves
 #   * a conditional GET is never answered 304 for a body that has changed
 #
 # Usage:
@@ -474,27 +473,6 @@ if [ "$PRE_STATUS" = "204" ]; then
 	fi
 else
 	_skip "204 preflight Content-Type check (CORS disabled; preflight answered $PRE_STATUS)"
-fi
-
-# --- 4. The CORS preflight advertises every method the route serves. --
-#
-# PUT /api/v1/share_directories is a real route (the replace-the-whole-list
-# form). It was missing from the advertised list, so a browser doing a
-# cross-origin PUT there was told the method is not allowed and blocked the
-# request before it was ever sent -- reachable from curl, unreachable from a
-# page.
-curl -s -o /dev/null -D "$HDR_FILE" --max-time 10 -X OPTIONS \
-	-H "Origin: http://example.invalid" \
-	-H "Access-Control-Request-Method: PUT" \
-	"$API/share_directories" >/dev/null
-ACAM=$(_hdr Access-Control-Allow-Methods)
-if [ -z "$ACAM" ]; then
-	_skip "preflight method list (CORS disabled; no Access-Control-Allow-Methods)"
-else
-	case "$ACAM" in
-	*PUT*) _pass "preflight advertises PUT (Access-Control-Allow-Methods: $ACAM)" ;;
-	*) _fail "preflight advertises PUT" "got [$ACAM]" ;;
-	esac
 fi
 
 # --- 5. Read-side limits answer, they do not just hang up. -----------

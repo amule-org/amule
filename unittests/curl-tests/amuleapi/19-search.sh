@@ -194,9 +194,7 @@ _assert_json_eq "[.searches[] | select(.search_id == $FIRST_SID)][0].started_at 
 # fetching every search's results just to learn one integer each.
 _assert_json_eq "[.searches[] | select(.search_id == $FIRST_SID)][0].result_count | type" number \
 	'GET /search entry carries a numeric result_count'
-# ...and it agrees with what the results endpoint reports as `total` -- but only
-# once the search has settled. While it runs, result_count is the daemon's live
-# index and `total` is whatever amuleapi last pulled into its cache, so the two
+
 # --- GET /search is a list endpoint like the others. ---------------
 #
 # It was the one collection with no envelope: no total, no offset, no limit and
@@ -222,26 +220,6 @@ for bad in "limit=abc" "limit=1000000001" "order=sideways" "sort=nonexistent_fie
 	_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/search?$bad"
 	_assert_status 400 "GET /search?$bad → 400"
 done
-
-# result_count on the list row against total on the results endpoint. Re-read
-# the list first: the four 400-probes above each overwrote CURL_BODY, so this
-# used to parse the last error body, find no .searches, and skip itself with an
-# empty state in the message.
-#
-# Only compared for a finished search: while one is running the two can
-# legitimately differ by a fetch.
-_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/search"
-LIST_COUNT=$(printf '%s' "$CURL_BODY" \
-	| jq -r "[.searches[] | select(.search_id == $FIRST_SID)][0].result_count")
-LIST_STATE=$(printf '%s' "$CURL_BODY" \
-	| jq -r "[.searches[] | select(.search_id == $FIRST_SID)][0].state")
-if [ "$LIST_STATE" = "finished" ]; then
-	_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/search/$FIRST_SID/results"
-	_assert_json_eq '.total' "$LIST_COUNT" \
-		'result_count equals the results endpoint total for a finished search'
-else
-	_skip "search still $LIST_STATE; skipping the result_count/total comparison"
-fi
 
 if [ "$HAVE_GUEST" = "1" ]; then
 	_curl -H "Authorization: Bearer $GUEST_TOKEN" "$API/search"
@@ -402,6 +380,23 @@ if [ -n "$RESULT_HASH" ]; then
 else
 	_missing "0 search results after 10 s — daemon may not be connected to ed2k/kad"
 	echo "    info: skipping /search/results/{hash}/download path (no hash to target)"
+fi
+
+# result_count on the list row against total on the results endpoint. Only for a
+# finished search: while it runs, total can be a fetch behind.
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+	_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/search/$FIRST_SID/results"
+	FIRST_STATE=$(printf '%s' "$CURL_BODY" | jq -r '.progress.state')
+	[ "$FIRST_STATE" = "finished" ] && break
+	sleep 1
+done
+if [ "$FIRST_STATE" = "finished" ]; then
+	FIRST_TOTAL=$(printf '%s' "$CURL_BODY" | jq -r '.total')
+	_curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/search"
+	_assert_json_eq "[.searches[] | select(.search_id == $FIRST_SID)][0].result_count" "$FIRST_TOTAL" \
+		'result_count equals the results endpoint total for a finished search'
+else
+	_missing "search still $FIRST_STATE; skipping the result_count/total comparison"
 fi
 
 # --- 4.5 POST /search/{id}/more — Kad-only, running-only. ---------
@@ -1365,9 +1360,7 @@ fi
 # contact sets DS_LOWTOLOWIP and the cleanup skips anything not DS_NONE
 # (amule-org/amule#1071). It must now reach a terminal state at once.
 #
-# Needs a peer in exactly that state, which no CI environment can guarantee,
-# so probe for one and skip -- not fail -- when there is none, like the other
-# peer-dependent assertions in this suite.
+# run-parallel.py provides such a peer. On a real network there may be none.
 _curl -H "Authorization: Bearer $ADMIN_TOKEN" "$API/clients"
 UNREACHABLE_ECID=$(printf '%s' "$CURL_BODY" \
 	| jq -r '[.clients[] | select(.download_state == "low_to_low_ip")][0].ecid // empty')
@@ -1435,10 +1428,10 @@ if [ -n "$UNREACHABLE_ECID" ]; then
 				"$API/search/$SID_TO_FREE" >/dev/null 2>&1
 		done
 	else
-		_skip "browse of $UNREACHABLE_ECID returned $CURL_STATUS — skipping"
+		_missing "browse of $UNREACHABLE_ECID returned $CURL_STATUS — skipping"
 	fi
 else
-	_skip "no uncontactable (low_to_low_ip) peer — skipping the dead-browse check"
+	_missing "no uncontactable (low_to_low_ip) peer — skipping the dead-browse check"
 fi
 
 # --- Related-files search (docs contract). -------------------------
