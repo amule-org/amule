@@ -15,6 +15,8 @@ for that peer. The argument after the daemon picks the case:
   The peer's own punch brings it into the queue, and its connection there ends for lack of traffic.
   For the slot the uploader asks for a punch (OP_LOWID_HOLEPUNCH_REQUEST) and dials the peer, and the
   file must arrive. Both must report the server hole punch.
+- buddy: the daemon is on no server, and the third peer is a LowID that announces a server and a Kad buddy.
+  The daemon keeps the connection alive for exactly two unasked rankings, then closes it.
 """
 from contextlib import ExitStack
 from functools import partial
@@ -188,12 +190,59 @@ def check_server_punch(binary):
             raise
 
 
+def check_buddy_keepalive(binary):
+    address = local_ipv4()
+    with tempfile.TemporaryDirectory(prefix='amule-upload-callback-') as directory:
+        root = Path(directory)
+        for name in ('Incoming', 'Temp'):
+            (root / name).mkdir()
+        (root / 'Incoming' / 'shared.bin').write_bytes(os.urandom(1 << 20))
+        ec_port, peer_port, udp_port = free_ports(3, udp_indices=(2,), peer_index=1)
+        write_amule_conf(root, ec_port, Address=address, Port=peer_port, UDPPort=udp_port,
+                         ConnectToED2K=0, FilterLanIPs=0, MaxUpload=UPLOAD_LIMIT)
+        with running_daemon(binary, root, (ec_port, peer_port, udp_port)) as (proc, ec), \
+                ExitStack() as stack:
+            file_hash = wait_shared(proc, ec, ['shared.bin'], 30)['shared.bin']
+            take_slots(stack, address, peer_port, file_hash)
+
+            sock = socket.create_connection((address, peer_port), 10)
+            stack.callback(sock.close)
+            sock.settimeout(10)
+            other_server = (address, 4661)
+            send(sock, 0x01, hello(b'upload-callback', address, WAITER_PORT, user_hash=WAITER_HASH,
+                                   version=EMULE_050, lowid=WAITER_ID, server=other_server,
+                                   buddy=(address, 4672)))
+            while packet(sock)[1] != OP_HELLOANSWER:
+                pass
+
+            send(sock, OP_STARTUPLOADREQ, file_hash)
+            protocol, opcode, payload = packet(sock)
+            assert (protocol, opcode) == (OP_EMULEPROT, OP_QUEUERANKING), (protocol, opcode)
+            assert struct.unpack('<H', payload[:2])[0] == 1, 'LowID peer is not first in queue'
+
+            for i in (1, 2):
+                body = wait_packet(sock, OP_QUEUERANKING, 35)
+                assert body is not None, f'keep-alive ranking {i} did not arrive'
+
+            try:
+                p = wait_packet(sock, OP_QUEUERANKING, 55)
+                if p is not None:
+                    assert False, 'aMule sent a third keep-alive ranking'
+                else:
+                    assert False, 'aMule kept the connection open past the idle timeout'
+            except (EOFError, ConnectionResetError):
+                pass
+
+
 CASES = {'server': check_server_callback, 'refused': partial(check_server_callback, refuse=True),
-         'punch': check_server_punch}
+         'punch': check_server_punch, 'buddy': check_buddy_keepalive}
 
 
 if __name__ == '__main__':
     if len(sys.argv) != 3 or sys.argv[2] not in CASES:
         sys.exit(f'usage: {sys.argv[0]} <amuled> {"|".join(CASES)}')
     retry_port_collisions(CASES[sys.argv[2]], sys.argv[1])
-    print(f'{sys.argv[2]}: the free slot brought one callback request for the waiting LowID peer')
+    if sys.argv[2] == 'buddy':
+        print('buddy: the waiting LowID peer got exactly two keep-alive rankings before timeout')
+    else:
+        print(f'{sys.argv[2]}: the free slot brought one callback request for the waiting LowID peer')

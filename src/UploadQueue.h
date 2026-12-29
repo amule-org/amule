@@ -119,6 +119,8 @@ private:
 	uint64 m_nLastStartUpload;
 	uint64 m_lastSort;
 	uint64 m_lastDisplayUpdate = 0;
+	uint64 m_lastKeepAliveCheck = 0;
+	void ProcessUploadKeepAlives(uint64 now);
 	uint64 m_lastDisplaySample;
 	bool lastupslotHighID; // VQB lowID alternation
 	bool m_allowKicking;

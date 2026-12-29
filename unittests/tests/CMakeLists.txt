@@ -623,6 +623,11 @@ target_include_directories (UploadCallbackPolicyTest PRIVATE ${CMAKE_SOURCE_DIR}
 target_link_libraries (UploadCallbackPolicyTest muleunit mulecommon)
 add_test (NAME UploadCallbackPolicyTest COMMAND UploadCallbackPolicyTest)
 
+add_executable (UploadQueueKeepAlivePolicyTest UploadQueueKeepAlivePolicyTest.cpp)
+target_include_directories (UploadQueueKeepAlivePolicyTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries (UploadQueueKeepAlivePolicyTest muleunit mulecommon)
+add_test (NAME UploadQueueKeepAlivePolicyTest COMMAND UploadQueueKeepAlivePolicyTest)
+
 add_executable (ServerCallbackRequestsTest ServerCallbackRequestsTest.cpp)
 target_include_directories (ServerCallbackRequestsTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries (ServerCallbackRequestsTest muleunit mulecommon)
@@ -4228,7 +4233,7 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 		set_tests_properties (ServerCallbackFailIntegrationTest PROPERTIES LABELS "integration")
 		# A free upload slot goes to a waiting LowID peer that the uploader calls back, here through
 		# its server; with NAT traversal also through a hole punch, below.
-		foreach (case server refused)
+		foreach (case server refused buddy)
 			add_test (NAME UploadCallbackIntegrationTest-${case}
 				COMMAND ${Python3_EXECUTABLE}
 					${CMAKE_CURRENT_SOURCE_DIR}/UploadCallbackIntegrationTest.py $<TARGET_FILE:amuled> ${case}
@@ -5361,6 +5366,7 @@ foreach (chain_test IN ITEMS
 	NatCallbackIntegrationTest-new_target_ip:34
 	NatCallbackIntegrationTest-new_target_ip_twice:52
 	UploadCallbackIntegrationTest-punch:63
+	UploadCallbackIntegrationTest-buddy:100
 	NatTAdmissionIntegrationTest:16
 	NatTObfuscationIntegrationTest-supported_dot_zero:11
 	NatTObfuscationIntegrationTest-supported_required:11

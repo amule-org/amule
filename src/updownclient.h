@@ -667,6 +667,21 @@ public:
 	}
 	uint16 GetUploadTurnFailures() const { return IsInUploadQueue() ? m_uploadTurnFailures : 0; }
 	void RecordUploadTurnFailure() { ++m_uploadTurnFailures; }
+	uint64 GetLastQueueRankKeepAliveAt() const { return m_lastQueueRankKeepAliveAt; }
+	uint16 GetUnaskedRankingsSent() const { return m_unaskedRankingsSent; }
+	uint16 GetUploadKeepAlivePings() const { return m_uploadKeepAlivePings; }
+	void MarkUnaskedRankingSent(uint64 now)
+	{
+		m_lastQueueRankKeepAliveAt = now;
+		++m_unaskedRankingsSent;
+	}
+	void MarkUploadKeepAlivePingSent() { ++m_uploadKeepAlivePings; }
+	void ClearUploadKeepAlive()
+	{
+		m_lastQueueRankKeepAliveAt = 0;
+		m_unaskedRankingsSent = 0;
+		m_uploadKeepAlivePings = 0;
+	}
 
 	bool IsDownloading() const { return (m_nUploadState == US_UPLOADING); }
 
@@ -730,6 +745,7 @@ public:
 		ClearUploadCallbackRecord();
 		// The peer is there: worth one more dial at its turn.
 		m_unansweredNativeIPv6 = CNetworkAddress::Absent();
+		ClearUploadKeepAlive();
 	}
 	uint64 GetLastUpRequest() const { return m_dwLastUpRequest; }
 	//! @a route: how the request went out, which names the connection that answers it.
@@ -1564,6 +1580,9 @@ private:
 	bool m_uploadKadBuddyCallbackTried = false;
 	bool m_uploadCallbackExpected = false;
 	uint16 m_uploadTurnFailures = 0;
+	uint64 m_lastQueueRankKeepAliveAt = 0;
+	uint16 m_unaskedRankingsSent = 0;
+	uint16 m_uploadKeepAlivePings = 0;
 	uint32 m_nCurSessionUp;
 	uint16 m_nUpPartCount;
 	CMD4Hash m_requpfileid;
