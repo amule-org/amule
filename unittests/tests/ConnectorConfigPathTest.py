@@ -106,10 +106,12 @@ def check_password_config(binary, root):
     assert 'amulecmd -w --password-stdin' in out, ('no repair hint', out)
     assert 'remote.conf: ' in out, ('no file name', out)
     assert remote.read_text() == text, 'conflicting keys were changed'
-    # --help must still work, and must not touch the file.
-    out = run(binary, root, '--help', expect_failure=None)
+    # --help and --version must still work, and must not touch the file.
+    out = run(binary, root, '--help')
     assert '--password-stdin' in out, ('no usage text', out)
-    assert remote.read_text() == text, '--help changed the file'
+    out = run(binary, root, '--version')
+    assert out.startswith('amulecmd '), ('no version', out)
+    assert remote.read_text() == text, '--help or --version changed the file'
     # A new password from stdin replaces both.
     run(binary, root, '--write-config', '--password-stdin', stdin='repaired\n')
     config = read_config(remote)

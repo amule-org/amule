@@ -116,6 +116,13 @@ class PasswordInputTest(unittest.TestCase):
             self.assertIn(b'exactly one', result.stderr)
             self.assertEqual(list(self.root.iterdir()), [])
 
+    def test_version_and_help_succeed(self):
+        for option, text in (('--version', b'amuleapi '), ('--help', b'--set-admin-pass-stdin')):
+            result = self.run_cli(option)
+            self.assert_ok(result)
+            self.assertIn(text, result.stdout + result.stderr)
+            self.assertEqual(list(self.root.iterdir()), [])
+
     def test_argv_passwords_are_refused(self):
         for option in ('--set-admin-pass=literal', '--set-guest-pass=literal'):
             result = self.run_cli(option)
