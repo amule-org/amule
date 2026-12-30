@@ -29,9 +29,18 @@
 #include <cstdlib>
 
 #ifdef __WINDOWS__
+#include "Types.h" // Needed for uint8 in MD5Sum.h
+
+#include <common/MD5Sum.h>
+#include <common/Path.h>
+
 #include <wx/filefn.h>
 #include <wx/snglinst.h>
 #include <wx/utils.h>
+#include <windows.h> // Needed for OpenMutexW
+
+#include <filesystem>
+#include <system_error>
 #else
 #include <cerrno>
 #include <climits>
@@ -95,6 +104,29 @@ void WriteHolderFile(const wxString &path, const wxString &kind)
 	(void)fclose(f);
 }
 
+// All aMules of a session share one namespace of mutexes, so the folder goes into the name: each
+// folder can have its own instance. canonical() gives one name for every spelling of a folder.
+wxString MutexName(const wxString &filename, const wxString &dir)
+{
+	std::error_code error;
+	const std::filesystem::path folder = std::filesystem::canonical(dir.ToStdWstring(), error);
+	const wxString key = CPath(error ? dir : wxString(folder.wstring())).GetDirKey();
+	const wxScopedCharBuffer utf8 = key.utf8_str();
+	return filename + "-" + MD5Sum(reinterpret_cast<const uint8 *>(utf8.data()), utf8.length()).GetHash();
+}
+
+// aMule 3.1.0 and 3.2.0 take the plain name, whatever their folder. The record is in the folder that
+// they use.
+bool HeldByOldVersion(const wxString &filename, const wxString &path)
+{
+	const HANDLE mutex = ::OpenMutexW(SYNCHRONIZE, FALSE, filename.wc_str());
+	if (mutex == NULL) {
+		return false;
+	}
+	::CloseHandle(mutex);
+	return wxFileExists(path);
+}
+
 #endif // __WINDOWS__
 
 } // namespace
@@ -127,12 +159,12 @@ InstanceLock::Result InstanceLock::Acquire(
 	m_holderKind.clear();
 
 	m_wxImpl = new wxSingleInstanceChecker();
-	if (!m_wxImpl->Create(filename, dir)) {
+	if (!m_wxImpl->Create(MutexName(filename, dir))) {
 		delete m_wxImpl;
 		m_wxImpl = NULL;
 		return LOCK_ERROR;
 	}
-	m_anotherRunning = m_wxImpl->IsAnotherRunning();
+	m_anotherRunning = m_wxImpl->IsAnotherRunning() || HeldByOldVersion(filename, m_path);
 
 	// The mutex answers "is another instance running" but says nothing about WHICH: amuled
 	// shares this name with the monolithic GUI, and only one of them has a window to raise.
@@ -152,12 +184,14 @@ InstanceLock::Result InstanceLock::Acquire(
 
 void InstanceLock::Release()
 {
+	// Without the lock, the file is the holder's. Removed before the mutex goes, so it cannot be
+	// the file of the next aMule.
+	if (m_wxImpl != NULL && !m_anotherRunning) {
+		(void)wxRemoveFile(m_path);
+	}
 	delete m_wxImpl;
 	m_wxImpl = NULL;
 	m_anotherRunning = false;
-	if (!m_path.IsEmpty()) {
-		(void)wxRemoveFile(m_path);
-	}
 }
 
 #else // POSIX

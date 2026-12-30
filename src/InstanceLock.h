@@ -44,7 +44,7 @@ class wxSingleInstanceChecker;
 // the next start.
 //
 // On Windows the wxSingleInstanceChecker path is retained: it uses a named mutex, which is already
-// namespace-aware.
+// namespace-aware. wx leaves the folder out of that name, so Acquire() puts it in.
 
 class InstanceLock
 {
