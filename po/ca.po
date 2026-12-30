@@ -12,13 +12,14 @@
 # Kisnov <kisnov@users.noreply.hosted.weblate.org>, 2026.
 # Aniol <aniol@users.noreply.hosted.weblate.org>, 2026.
 # Toni Gurguí <tgurgui@users.noreply.hosted.weblate.org>, 2026.
+# Jaume Casado Ruiz <minterior@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-29 10:44+0000\n"
-"Last-Translator: Kisnov <kisnov@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-30 09:26+0000\n"
+"Last-Translator: Jaume Casado Ruiz <minterior@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Catalan <https://hosted.weblate.org/projects/amule/amule-application/ca/>\n"
 "Language: ca\n"
 "MIME-Version: 1.0\n"
@@ -5579,7 +5580,7 @@ msgstr "Afegeix ranures de pujada mentre la pujada sigui inferior al límit"
 #: src/muuli_wdr.cpp
 #, no-c-format
 msgid "While upload stays below 95% of the limit for 5 seconds, aMule opens one more slot every 2 seconds, up to 50% more slots."
-msgstr ""
+msgstr "Mentre la velocitat de pujada es mantingui per sota del 95 % del límit durant 5 segons, l'aMule obre un espai (slot) addicional cada 2 segons, fins un 50% més d'espais."
 
 #: src/muuli_wdr.cpp
 msgid "Extra upload slots need an upload limit set just below your real line speed. With no limit they do nothing. With a limit above your line speed, they add slots to a saturated line."
