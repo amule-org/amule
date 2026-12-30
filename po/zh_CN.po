@@ -17,7 +17,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-29 10:44+0000\n"
+"PO-Revision-Date: 2026-12-30 09:27+0000\n"
 "Last-Translator: Hosted Weblate user 54392 <hamburger2048@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/projects/amule/amule-application/zh_Hans/>\n"
 "Language: zh_CN\n"
@@ -2184,7 +2184,7 @@ msgstr "直接连接"
 
 #: src/DataToText.cpp
 msgid "a direct callback"
-msgstr "直接回馈"
+msgstr "直接回传"
 
 #: src/DataToText.cpp
 msgid "our server"
@@ -2208,7 +2208,7 @@ msgstr "服务器打洞"
 
 #: src/DataToText.cpp
 msgid "a NAT callback"
-msgstr "NAT 回馈"
+msgstr "NAT 回传"
 
 #: src/DataToText.cpp
 msgid "a direct NAT-T request"
@@ -2239,19 +2239,19 @@ msgstr "下载目录"
 
 #: src/DataToText.cpp
 msgid "Server callback"
-msgstr "服务器回馈"
+msgstr "服务器回传"
 
 #: src/DataToText.cpp
 msgid "Kad buddy callback"
-msgstr "Kad 搭档回馈"
+msgstr "Kad 搭档回传"
 
 #: src/DataToText.cpp
 msgid "Direct UDP callback"
-msgstr "直接 UDP 回馈"
+msgstr "直接 UDP 回传"
 
 #: src/DataToText.cpp
 msgid "Callback by the source's server"
-msgstr "源服务器的回馈"
+msgstr "源服务器的回传"
 
 #: src/DataToText.cpp
 msgid "Server hole punch"
@@ -2259,23 +2259,23 @@ msgstr "服务器打洞"
 
 #: src/DataToText.cpp
 msgid "NAT callback"
-msgstr "NAT 回馈"
+msgstr "NAT 回传"
 
 #: src/DataToText.cpp
 msgid "Answered server callback"
-msgstr "回应了服务器回馈"
+msgstr "响应了服务器回传"
 
 #: src/DataToText.cpp
 msgid "Answered Kad buddy callback"
-msgstr "回应了 Kad 搭档回馈"
+msgstr "响应了 Kad 搭档回传"
 
 #: src/DataToText.cpp
 msgid "Answered direct UDP callback"
-msgstr "回应了直接 UDP 回馈"
+msgstr "响应了直接 UDP 回传"
 
 #: src/DataToText.cpp
 msgid "Answered NAT callback"
-msgstr "回应了 NAT 回馈"
+msgstr "响应了 NAT 回传"
 
 #: src/DataToText.cpp
 msgid "Kad buddy rendezvous"
@@ -6123,7 +6123,7 @@ msgstr "作为搭档提供的防火墙后面的 Kad 节点"
 
 #: src/muuli_wdr.cpp
 msgid "How many firewalled Kad nodes this node relays callbacks for. Each one holds a connection, so at most a tenth of the connection limit is served."
-msgstr "这个节点为多少个防火墙后面的 Kad 节点传输回馈。每个这样的 Kad 节点持有一个链接，因此最多提供连接上限的 10%。"
+msgstr "这个节点为多少个防火墙后面的 Kad 节点传输回传。每个这样的 Kad 节点持有一个链接，因此最多提供连接上限的 10%。"
 
 #: src/muuli_wdr.cpp
 msgid "Kad source re-search interval (minutes)"
@@ -7397,7 +7397,7 @@ msgstr "跳过未知来源交换标签"
 
 #: src/PeerCapabilities.h
 msgid "Kad callback obfuscation"
-msgstr "Kad 回馈混淆"
+msgstr "Kad 回传混淆"
 
 #: src/Preferences.cpp
 msgid "Media metadata: FFProbePath is obsolete; aMule now uses its bundled media parser. Removing the old setting."
