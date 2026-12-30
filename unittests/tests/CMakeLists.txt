@@ -128,6 +128,9 @@ endif ()
 add_muleunit_test (PowerManagementTest)
 add_muleunit_test (SearchRatingFilterTest)
 add_muleunit_test (SearchCanceledFilterTest)
+# One aMule per profile folder.
+add_muleunit_test (InstanceLockTest ${CMAKE_SOURCE_DIR}/src/InstanceLock.cpp)
+target_link_libraries (InstanceLockTest CRYPTOPP::CRYPTOPP)
 
 # Shared application anchors for headless tests that link production core code.
 function (add_application_test_stubs target)
