@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "POT-Creation-Date: 2026-11-26 09:43+0100\n"
-"PO-Revision-Date: 2026-12-23 12:29+0000\n"
+"PO-Revision-Date: 2026-12-30 02:24+0000\n"
 "Last-Translator: Rihards Priedītis <rprieditis@gmail.com>\n"
 "Language-Team: Latvian <https://hosted.weblate.org/projects/amule/application-man-pages/lv/>\n"
 "Language: lv\n"
@@ -133,7 +133,7 @@ msgstr "Atiestata konfigurācijas iestatījumus uz to noklusējuma vērtībām."
 #. type: Plain text
 #: amule.1.in
 msgid "Enable or disable starting aMule on user login, then exit.  The OS-specific store is selected automatically: Windows registry Run key, macOS LaunchAgent, Linux XDG I<.desktop> autostart entry."
-msgstr "Ieslēgt vai izslēgt aMule palaišanu, lietotājam pierakstoties, un iziet.  Operētājsistēmai atbilstošā krātuve tiek izvēlēta automātiski: Windows reģistra Run atslēga, macOS LaunchAgent, Linux XDG I<.desktop> automātiskās palaišanas ieraksts."
+msgstr "Iespējot vai atspējot aMule palaišanu, lietotājam pierakstoties, un iziet.  Operētājsistēmai atbilstošā krātuve tiek izvēlēta automātiski: Windows reģistra Run atslēga, macOS LaunchAgent, Linux XDG I<.desktop> automātiskās palaišanas ieraksts."
 
 #. type: Plain text
 #: amule.1.in amuled.1.in amulegui.1.in
@@ -373,7 +373,7 @@ msgstr "B<[ -p> I<E<lt>portsE<gt>>, B<--port>=I<E<lt>portsE<gt>> B<]>"
 #. type: Plain text
 #: amulecmd.1.in
 msgid "aMule's port for External Connections, as set in Preferences-E<gt>Remote Controls (default: I<4712>)"
-msgstr "aMule ārējo savienojumu ports, kā iestatīts sadaļā Iestatījumi-E<gt>Attālinātā vadība (noklusējums: I<4712>)"
+msgstr "aMule ārējo savienojumu ports, kā iestatīts sadaļā Iestatījumi-E<gt>Attālā vadība (noklusējums: I<4712>)"
 
 #. type: Plain text
 #: amulecmd.1.in
@@ -926,7 +926,7 @@ msgstr "Iestatīt ārējo savienojumu paroli, iespējot ārējos savienojumus un
 #. type: Plain text
 #: amuled.1.in
 msgid "Enable or disable starting amuled on user login, then exit.  The OS-specific store is selected automatically: Windows registry Run key, macOS LaunchAgent, Linux XDG I<.desktop> autostart entry."
-msgstr "Ieslēgt vai izslēgt amuled palaišanu, lietotājam pierakstoties, un iziet.  Operētājsistēmai atbilstošā krātuve tiek izvēlēta automātiski: Windows reģistra Run atslēga, macOS LaunchAgent, Linux XDG I<.desktop> automātiskās palaišanas ieraksts."
+msgstr "Iespējot vai atspējot amuled palaišanu, lietotājam pierakstoties, un iziet.  Operētājsistēmai atbilstošā krātuve tiek izvēlēta automātiski: Windows reģistra Run atslēga, macOS LaunchAgent, Linux XDG I<.desktop> automātiskās palaišanas ieraksts."
 
 #. type: TP
 #: amuled.1.in
@@ -943,7 +943,7 @@ msgstr "I<~/.aMule/allowed-remote-dirs.dat>"
 #. type: Plain text
 #: amuled.1.in
 msgid "The folders a remote EC or amuleapi client may point the incoming, temporary, shared or category download folders at, one absolute path per line. Empty or absent (the default) means every such remote folder change is refused. On a daemon-only install, such as a container or the Android port with no monolithic aMule to edit the list in its GUI, create or edit this file and restart B<amuled> to allow remote folder changes; relative lines are ignored."
-msgstr "Mapes, uz kurām attālināts EC vai amuleapi klients drīkst norādīt ienākošo, pagaidu, koplietoto vai kategoriju lejupielāžu mapes, pa vienam absolūtajam ceļam rindā. Ja datne ir tukša vai tās nav (noklusējums), jebkuras šādas attālinātas mapju izmaiņas tiek noraidītas. Instalācijā tikai ar dēmonu, piemēram, konteinerā vai Android versijā, kur nav monolītās aMule, kuras GUI varētu rediģēt šo sarakstu, izveidojiet vai rediģējiet šo datni un pārstartējiet B<amuled>, lai atļautu attālinātas mapju izmaiņas; relatīvās rindas tiek ignorētas."
+msgstr "Mapes, uz kurām attāls EC vai amuleapi klients drīkst norādīt ienākošo, pagaidu, koplietoto vai kategoriju lejupielāžu mapes, pa vienam absolūtajam ceļam rindā. Ja datne ir tukša vai tās nav (noklusējums), jebkuras šādas attālas mapju izmaiņas tiek noraidītas. Instalācijā tikai ar dēmonu, piemēram, konteinerā vai Android versijā, kur nav monolītās aMule, kuras GUI varētu rediģēt šo sarakstu, izveidojiet vai rediģējiet šo datni un pārstartējiet B<amuled>, lai atļautu attālas mapju izmaiņas; relatīvās rindas tiek ignorētas."
 
 #. type: SH
 #: amuled.1.in
@@ -997,7 +997,7 @@ msgstr "Izlaist savienojuma logu."
 #. type: Plain text
 #: amulegui.1.in
 msgid "Enable or disable starting amulegui on user login, then exit.  The OS-specific store is selected automatically: Windows registry Run key, macOS LaunchAgent, Linux XDG I<.desktop> autostart entry."
-msgstr "Ieslēgt vai izslēgt amulegui palaišanu, lietotājam pierakstoties, un iziet.  Operētājsistēmai atbilstošā krātuve tiek izvēlēta automātiski: Windows reģistra Run atslēga, macOS LaunchAgent, Linux XDG I<.desktop> automātiskās palaišanas ieraksts."
+msgstr "Iespējot vai atspējot amulegui palaišanu, lietotājam pierakstoties, un iziet.  Operētājsistēmai atbilstošā krātuve tiek izvēlēta automātiski: Windows reģistra Run atslēga, macOS LaunchAgent, Linux XDG I<.desktop> automātiskās palaišanas ieraksts."
 
 #. type: Plain text
 #: amulegui.1.in

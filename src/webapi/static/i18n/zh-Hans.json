@@ -732,5 +732,20 @@
   "prefs_field_files_on_finished_start_next_in_same_category": "从同一分类中选取",
   "prefs_field_directories_share_hidden": "分享隐藏文件",
   "prefs_field_files_new_shared_files_auto_priority_enabled": "添加新的共享文件并自动决定优先级",
-  "about_license_texts": "许可全文"
+  "about_license_texts": "许可全文",
+  "shared_detail_tip_upload_speed": "此文件当前的总上传速率，即向各对等节点上传的速率之和。",
+  "shared_detail_tip_uploading": "该文件当前正在上传的对等节点。",
+  "search_result_filters": "结果筛选器",
+  "search_result_filters_active": "结果筛选器 ({n})",
+  "search_complete_only": "仅显示具有完整源的文件",
+  "search_complete_only_hint": "仅显示至少有一个已报告有完整来源的文件。报告并不保证该来源可用。",
+  "search_hide_reported": "隐藏被报告为虚假的文件",
+  "search_hide_reported_hint": "隐藏被服务器或已获取的 Kad 备注标记为无效/损坏/伪造的文件。没有评级并不代表文件是安全的。",
+  "search_hide_programs": "隐藏程序",
+  "search_hide_programs_hint": "隐藏被归类为程序的结果，或隐藏在其他名称中带有程序后缀的结果。这并非恶意软件检测。",
+  "search_hide_canceled": "隐藏已取消的文件",
+  "search_hide_canceled_hint": "隐藏本 aMule 上记录为已取消或已移除的结果。再次加入队列的文件仍会显示。这不会阻止下载。",
+  "comments_no_ratings": "尚未收到评分。",
+  "comments_ratings_received": "已收到评分：{n}",
+  "clients_tab_queue": "队列"
 }

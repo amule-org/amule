@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-27 19:14+0000\n"
+"PO-Revision-Date: 2026-12-30 02:24+0000\n"
 "Last-Translator: Watchman89 <watchman89@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Dutch <https://hosted.weblate.org/projects/amule/amule-application/nl/>\n"
 "Language: nl\n"
@@ -7053,9 +7053,9 @@ msgid "Using config dir: %s"
 msgstr "Gebruikte configdir: %s"
 
 #: src/OtherFunctions.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not save %s"
-msgstr "Kon %s niet verwijderen"
+msgstr "Kon %s niet opslaan"
 
 #: src/PartBarLegendUI.cpp
 msgid "This source does not have the part"
@@ -7288,7 +7288,7 @@ msgstr "Fout bij het lezen van deelbestands seeds-bestand (%s - %s): %s"
 #: src/PartFile.cpp
 #, c-format
 msgid "Cannot read %s to check its data. File paused"
-msgstr ""
+msgstr "Kan %s niet lezen om de gegevens te valideren. Bestand gepauzeerd"
 
 #: src/PartFile.cpp
 #, c-format

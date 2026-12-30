@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: aMule GIT\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-29 10:44+0000\n"
+"PO-Revision-Date: 2026-12-30 02:24+0000\n"
 "Last-Translator: Rihards Priedītis <rprieditis@gmail.com>\n"
 "Language-Team: Latvian <https://hosted.weblate.org/projects/amule/amule-application/lv/>\n"
 "Language: lv\n"
@@ -23,7 +23,7 @@ msgstr "Par aMule"
 
 #: src/AboutDialog.cpp
 msgid "aMule remote control "
-msgstr "aMule attālinātā vadība "
+msgstr "aMule attālā vadība "
 
 #: src/AboutDialog.cpp
 msgid "Snapshot:"
@@ -1165,7 +1165,7 @@ msgstr "Nav tīkla"
 
 #: src/amule-gui.cpp
 msgid "aMule remote control"
-msgstr "aMule attālinātā vadība"
+msgstr "aMule attālā vadība"
 
 #: src/amule-gui.cpp src/utils/wxCas/src/wxcasframe.cpp
 msgid "aMule"
@@ -1177,7 +1177,7 @@ msgstr "Kritiska kļūda: neizdevās izveidot kodola taimeri"
 
 #: src/amule-remote-gui.cpp
 msgid "Connect to remote amule"
-msgstr "Pieslēgties attālinātam aMule"
+msgstr "Pieslēgties attālam aMule"
 
 #: src/amule-remote-gui.cpp src/ServerConnect.cpp
 msgid "Connection lost"
@@ -1224,7 +1224,7 @@ msgstr "Savienojums neizdevās. Lūdzu, pārbaudiet resursdatoru, portu un parol
 
 #: src/amule-remote-gui.cpp
 msgid "Remote GUI EC event handler"
-msgstr "Attālinātās GUI EC notikumu apstrādātājs"
+msgstr "Attālās GUI EC notikumu apstrādātājs"
 
 #: src/amule-remote-gui.cpp src/ExternalConnector.cpp
 #, c-format
@@ -1250,7 +1250,7 @@ msgstr ""
 
 #: src/amule-remote-gui.cpp
 msgid "Connection to the remote core was lost. Trying to reconnect..."
-msgstr "Savienojums ar attālināto kodolu tika zaudēts. Mēģina pieslēgties no jauna…"
+msgstr "Savienojums ar attālo kodolu tika zaudēts. Mēģina pieslēgties no jauna…"
 
 #: src/amule-remote-gui.cpp src/ClientDetailDialog.cpp
 msgid "Disabled"
@@ -1258,11 +1258,11 @@ msgstr "Atspējots"
 
 #: src/amule-remote-gui.cpp
 msgid "Reconnected to the remote core."
-msgstr "Atkārtoti izveidots savienojums ar attālināto kodolu."
+msgstr "Atkārtoti izveidots savienojums ar attālo kodolu."
 
 #: src/amule-remote-gui.cpp
 msgid "The remote core was restarted; reloading."
-msgstr "Attālinātais kodols tika pārstartēts; pārlādē."
+msgstr "Attālais kodols tika pārstartēts; pārlādē."
 
 #: src/amule-remote-gui.cpp
 #, c-format
@@ -1389,7 +1389,7 @@ msgstr "Kodols neapstiprināja datnes dzēšanu. Atsvaidziniet un mēģiniet vē
 #: src/amule-remote-gui.cpp
 #, c-format
 msgid "The remote core sent inconsistent data for \"%s\" (part status %d, expected %d). The file list may be showing the wrong information; reconnect to clear it."
-msgstr "Attālinātais kodols nosūtīja nekonsekventus datus par „%s” (daļas statuss %d, gaidītais %d). Datņu sarakstā var būt nepareiza informācija; lai to notīrītu, pieslēdzieties no jauna."
+msgstr "Attālais kodols nosūtīja nekonsekventus datus par „%s” (daļas statuss %d, gaidītais %d). Datņu sarakstā var būt nepareiza informācija; lai to notīrītu, pieslēdzieties no jauna."
 
 #: src/amule-remote-gui.cpp src/BaseClient.cpp src/ClientDetailDialog.cpp
 #: src/ClientNameCellDrawing.cpp src/ClientSoftwareIdentity.cpp
@@ -2123,7 +2123,7 @@ msgstr "Savienojuma kļūda"
 
 #: src/DataToText.cpp
 msgid "Remote Queue Full"
-msgstr "Attālinātā rinda pilna"
+msgstr "Attālā rinda pilna"
 
 #: src/DataToText.cpp
 #, c-format
@@ -2148,7 +2148,7 @@ msgstr "Vietējais serveris"
 
 #: src/DataToText.cpp
 msgid "Remote Server"
-msgstr "Attālinātais serveris"
+msgstr "Attālais serveris"
 
 #: src/DataToText.cpp src/KadDlg.cpp src/muuli_wdr.cpp src/SearchModeIcons.h
 #: src/TextClient.cpp
@@ -2673,11 +2673,11 @@ msgstr "Vērtība %s iestatījumam „Piesaistīt lokālo adresi IP adresei” t
 
 #: src/ECSpecialMuleTags.cpp
 msgid "Refused a remote request to change the online-signature folder: it can only be set in the daemon's own configuration."
-msgstr "Noraidīts attālināts pieprasījums mainīt tiešsaistes paraksta mapi: to var iestatīt tikai dēmona paša konfigurācijā."
+msgstr "Noraidīts attāls pieprasījums mainīt tiešsaistes paraksta mapi: to var iestatīt tikai dēmona paša konfigurācijā."
 
 #: src/ECSpecialMuleTags.cpp
 msgid "Refused a remote request to change the follow-symlinks-in-shares setting: it can only be set in the daemon's own configuration."
-msgstr "Noraidīts attālināts pieprasījums mainīt simbolisko saišu izsekošanas iestatījumu koplietojumos: to var iestatīt tikai dēmona paša konfigurācijā."
+msgstr "Noraidīts attāls pieprasījums mainīt simbolisko saišu izsekošanas iestatījumu koplietojumos: to var iestatīt tikai dēmona paša konfigurācijā."
 
 #: src/EditServerListDlg.cpp
 msgid "Edit server list sources"
@@ -2723,7 +2723,7 @@ msgstr "Ārējie savienojumi atspējoti: neizdevās sagatavot EC marķiera pārb
 #: src/ExternalConn.cpp
 #, c-format
 msgid "Remote clients cannot change folders: no folder is listed in %s"
-msgstr "Attālinātie klienti nevar mainīt mapes: %s nav norādīta neviena mape"
+msgstr "Attālie klienti nevar mainīt mapes: %s nav norādīta neviena mape"
 
 #: src/ExternalConn.cpp
 msgid "External connections disabled in config file"
@@ -2761,7 +2761,7 @@ msgstr "Nepieciešams EC klients ar versiju 3.3.0 vai jaunāku."
 
 #: src/ExternalConn.cpp
 msgid "Incorrect EC version ID, there might be binary incompatibility. Use core and remote from same snapshot."
-msgstr "Nepareizs EC versijas ID, iespējama bināra nesaderība. Izmantojiet kodolu un attālināto klientu no viena un tā paša momentuzņēmuma."
+msgstr "Nepareizs EC versijas ID, iespējama bināra nesaderība. Izmantojiet kodolu un attālo klientu no viena un tā paša momentuzņēmuma."
 
 #: src/ExternalConn.cpp
 msgid "You cannot connect to a release version from an arbitrary development snapshot! *sigh* possible crash prevented"
@@ -2812,7 +2812,7 @@ msgstr "Nederīgs daļējās datnes komandas mērķis."
 #: src/ExternalConn.cpp
 #, c-format
 msgid "Remote PartFile command failed: FileHash not found: %s"
-msgstr "Attālinātā daļējās datnes komanda neizdevās: FileHash nav atrasts: %s"
+msgstr "Attālā daļējās datnes komanda neizdevās: FileHash nav atrasts: %s"
 
 #: src/ExternalConn.cpp
 #, c-format
@@ -2880,7 +2880,7 @@ msgstr "Neviena atvērtā meklēšana nesatur šo rezultātu."
 
 #: src/ExternalConn.cpp
 msgid "WebSearch from remote interface makes no sense."
-msgstr "WebSearch no attālinātas saskarnes nav jēgpilna."
+msgstr "WebSearch no attālas saskarnes nav jēgpilna."
 
 #: src/ExternalConn.cpp
 msgid "Invalid media search filter."
@@ -2966,7 +2966,7 @@ msgstr "Vērtējumam jābūt no 0 līdz 5."
 
 #: src/ExternalConn.cpp
 msgid "Duplicate remote-control preference groups are not allowed."
-msgstr "Dublētas attālinātās vadības iestatījumu grupas nav atļautas."
+msgstr "Dublētas attālās vadības iestatījumu grupas nav atļautas."
 
 #: src/ExternalConn.cpp
 msgid "Only password-authenticated sessions may change the EC password."
@@ -2996,7 +2996,7 @@ msgstr "EC paroli mainīja %s"
 
 #: src/ExternalConn.cpp
 msgid "One or more folders were outside the allowed remote directories and were left unchanged."
-msgstr "Viena vai vairākas mapes atradās ārpus atļautajām attālinātajām mapēm un netika mainītas."
+msgstr "Viena vai vairākas mapes atradās ārpus atļautajām attālajām mapēm un netika mainītas."
 
 #: src/ExternalConn.cpp src/TransferWnd.cpp
 #, c-format
@@ -3005,7 +3005,7 @@ msgstr "Atbalstītas tikai %u kategorijas."
 
 #: src/ExternalConn.cpp
 msgid "The category folder is outside the allowed remote directories."
-msgstr "Kategorijas mape atrodas ārpus atļautajām attālinātajām mapēm."
+msgstr "Kategorijas mape atrodas ārpus atļautajām attālajām mapēm."
 
 #: src/ExternalConn.cpp
 msgid "No such category."
@@ -3653,7 +3653,7 @@ msgstr ""
 
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
 msgid "Destination folder for downloads"
-msgstr "Lejupielāžu mērķa mape"
+msgstr "Lejupielāžu galamērķa mape"
 
 #: src/FirstRunWizard.cpp src/muuli_wdr.cpp
 #: src/utils/aLinkCreator/src/alcframe.cpp src/utils/wxCas/src/wxcasprefs.cpp
@@ -5991,11 +5991,11 @@ msgstr "Parādīt, cik datņu un mapju jūsu koplietotajās mapēs pašreizējai
 
 #: src/muuli_wdr.cpp
 msgid "Folders the daemon allows remote changes in"
-msgstr "Mapes, kurās dēmons atļauj attālinātas izmaiņas"
+msgstr "Mapes, kurās dēmons atļauj attālas izmaiņas"
 
 #: src/muuli_wdr.cpp
 msgid "(Read-only. Configured on the daemon; if empty, the daemon refuses every remote folder change.)"
-msgstr "(Tikai lasāms. Konfigurēts dēmonā; ja tukšs, dēmons noraida jebkādas attālinātas mapju izmaiņas.)"
+msgstr "(Tikai lasāms. Konfigurēts dēmonā; ja tukšs, dēmons noraida jebkādas attālas mapju izmaiņas.)"
 
 #: src/muuli_wdr.cpp
 msgid "When the connected core's files live on a different machine, map a path prefix it reports to where that filesystem is reachable from here (a network share, say) so \"Open\" and \"Show in folder\" work."
@@ -6007,7 +6007,7 @@ msgstr "Ceļu piesaistes"
 
 #: src/muuli_wdr.cpp src/PrefsUnifiedDlg.cpp
 msgid "Remote prefix"
-msgstr "Attālinātais prefikss"
+msgstr "Attālais prefikss"
 
 #: src/muuli_wdr.cpp
 msgid "A path prefix as the core reports it, e.g. /home/user/downloads/incoming"
@@ -6291,15 +6291,15 @@ msgstr "Parole"
 
 #: src/muuli_wdr.cpp
 msgid "Folders remote clients may use"
-msgstr "Mapes, ko var izmantot attālinātie klienti"
+msgstr "Mapes, ko var izmantot attālie klienti"
 
 #: src/muuli_wdr.cpp
 msgid "(Remote clients may set the incoming, temp, shared and category folders only inside these. Empty means no remote folder change is allowed. Local changes here are never restricted.)"
-msgstr "(Attālinātie klienti var iestatīt ienākošo, pagaidu, koplietoto un kategoriju mapes tikai šo mapju iekšienē. Tukšs nozīmē, ka attālinātas mapju izmaiņas nav atļautas. Lokālās izmaiņas šeit nekad netiek ierobežotas.)"
+msgstr "(Attālie klienti var iestatīt ienākošo, pagaidu, koplietoto un kategoriju mapes tikai šo mapju iekšienē. Tukšs nozīmē, ka attālas mapju izmaiņas nav atļautas. Lokālās izmaiņas šeit nekad netiek ierobežotas.)"
 
 #: src/muuli_wdr.cpp
 msgid "Absolute path of a folder, e.g. /home/user/aMule. A remote client may then set any folder at or below it."
-msgstr "Absolūtais mapes ceļš, piemēram, /home/user/aMule. Attālinātais klients tad var iestatīt jebkuru mapi šajā vietā vai zem tās."
+msgstr "Absolūtais mapes ceļš, piemēram, /home/user/aMule. Attālais klients tad var iestatīt jebkuru mapi šajā vietā vai zem tās."
 
 #: src/muuli_wdr.cpp
 msgid "aMule API server parameters"
@@ -6835,7 +6835,7 @@ msgstr "Pieslēgties:"
 
 #: src/muuli_wdr.cpp
 msgid "Login to remote amule"
-msgstr "Pierakstīties attālinātajā aMule"
+msgstr "Pierakstīties attālajā aMule"
 
 #: src/muuli_wdr.cpp
 msgid "Remember those settings"
@@ -6875,7 +6875,7 @@ msgstr "Pievienotais kodols:"
 
 #: src/muuli_wdr.cpp
 msgid "This Remote GUI:"
-msgstr "Šī attālinātā GUI:"
+msgstr "Šī attālā GUI:"
 
 #: src/muuli_wdr.cpp src/PartFileConvertDlg.cpp
 msgid "Waiting..."
@@ -7158,7 +7158,7 @@ msgstr "Iegūst pamatinformāciju no lejupielādes informācijas datnes"
 
 #: src/PartFileConvert.cpp
 msgid "Creating destination file"
-msgstr "Izveido mērķa datni"
+msgstr "Izveido galamērķa datni"
 
 #: src/PartFileConvert.cpp
 #, c-format
@@ -7561,7 +7561,7 @@ msgstr "Droša identifikācija, protokola maskēšana, IP filtrēšana un tas, k
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Remote Controls"
-msgstr "Attālinātā vadība"
+msgstr "Attālā vadība"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Let amulegui, amuleapi and other tools control aMule."
@@ -8070,7 +8070,7 @@ msgid ""
 "Already completed downloads do not run commands at first sync or reconnect."
 msgstr ""
 "Kodola komandas jākonfigurē dēmona amule.conf.\n"
-"Tērzēšana un novērotā lejupielāžu pabeigšana atbalsta GUI komandas ar attālinātu kodolu.\n"
+"Tērzēšana un novērotā lejupielāžu pabeigšana atbalsta GUI komandas ar attālu kodolu.\n"
 "Jau pabeigtās lejupielādes nepalaiž komandas pirmajā sinhronizācijā vai atkārtotā pieslēgšanās reizē."
 
 #: src/PrefsUnifiedDlg.cpp
@@ -8125,11 +8125,11 @@ msgstr "Koplietotā mape"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Both the remote and local prefix must be filled in."
-msgstr "Jāaizpilda gan attālinātais, gan lokālais prefikss."
+msgstr "Jāaizpilda gan attālais, gan lokālais prefikss."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "This remote prefix is already mapped."
-msgstr "Šis attālinātais prefikss jau ir piesaistīts."
+msgstr "Šis attālais prefikss jau ir piesaistīts."
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Choose the local folder"
@@ -8141,11 +8141,11 @@ msgstr "Lūdzu, ievadiet absolūtu ceļu. Relatīvs ceļš tiktu atrisināts att
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Allowed folders for remote clients"
-msgstr "Atļautās mapes attālinātajiem klientiem"
+msgstr "Atļautās mapes attālajiem klientiem"
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Choose a folder remote clients may use"
-msgstr "Izvēlieties mapi, ko var izmantot attālinātie klienti"
+msgstr "Izvēlieties mapi, ko var izmantot attālie klienti"
 
 #: src/SearchDlg.cpp
 msgid "Clear Search History"
@@ -9302,7 +9302,7 @@ msgstr "Daļu statuss"
 
 #: src/SourceListCtrl.cpp
 msgid "Remote File Name"
-msgstr "Attālinātās datnes nosaukums"
+msgstr "Attālās datnes nosaukums"
 
 #: src/SourceListCtrl.cpp
 msgid "A4AF"
@@ -9942,7 +9942,7 @@ msgstr "Izslēgt IP filtrēšanu gan klientiem, gan serveriem."
 
 #: src/TextClient.cpp
 msgid "Enable/Disable IP filtering for clients."
-msgstr "Ieslēgt/izslēgt IP filtrēšanu klientiem."
+msgstr "Iespējot/atspējot IP filtrēšanu klientiem."
 
 #: src/TextClient.cpp
 msgid "Turn IP filtering on for clients."
@@ -9954,7 +9954,7 @@ msgstr "Izslēgt IP filtrēšanu klientiem."
 
 #: src/TextClient.cpp
 msgid "Enable/Disable IP filtering for servers."
-msgstr "Ieslēgt/izslēgt IP filtrēšanu serveriem."
+msgstr "Iespējot/atspējot IP filtrēšanu serveriem."
 
 #: src/TextClient.cpp
 msgid "Turn IP filtering on for servers."
@@ -9998,11 +9998,11 @@ msgstr "Iestatīt lejupielādes datu pārraides ātruma ierobežojumu."
 
 #: src/TextClient.cpp
 msgid "Enable or disable endgame source rotation."
-msgstr "Ieslēgt vai izslēgt nobeiguma avotu rotāciju."
+msgstr "Iespējot vai atspējot nobeiguma avotu rotāciju."
 
 #: src/TextClient.cpp
 msgid "The given value must be 1/ON (enable) or 0/OFF (disable).\n"
-msgstr "Norādītajai vērtībai jābūt 1/ON (ieslēgt) vai 0/OFF (izslēgt).\n"
+msgstr "Norādītajai vērtībai jābūt 1/ON (iespējot) vai 0/OFF (atspējot).\n"
 
 #: src/TextClient.cpp
 msgid "Get and display a preference value."
@@ -10408,7 +10408,7 @@ msgstr "Lejupielāde pabeigta"
 
 #: src/UserEvents.h
 msgid "The full path to the file (empty in remote GUI mode)."
-msgstr "Pilns ceļš uz datni (tukšs attālinātā GUI režīmā)."
+msgstr "Pilns ceļš uz datni (tukšs attālā GUI režīmā)."
 
 #: src/UserEvents.h
 msgid "The name of the file without path component."
