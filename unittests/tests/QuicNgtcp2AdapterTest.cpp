@@ -558,6 +558,52 @@ TEST(QuicNgtcp2Adapter, OutboundHandoffSignalsConnectedExactlyOnce)
 	QuicClientRefTestForget(owner);
 }
 
+// The connect event sends our hello, so it must come before the peer's first bytes are read:
+// eMuleAI greets on a stream it accepts, at times in the same datagram as its proof.
+TEST(QuicNgtcp2Adapter, ADialIsConnectedBeforeThePeersFirstBytesAreReadable)
+{
+	Session s;
+	Credentials c;
+	Verifier v;
+	auto sink = std::make_shared<Sink>();
+	auto engine = std::make_shared<Engine>();
+	struct OrderedEvents : IStreamTransportEvents
+	{
+		std::string order;
+		void OnStreamConnected() override { order += 'c'; }
+		void OnStreamReadable() override { order += 'r'; }
+		void OnStreamWritable() override { order += 'w'; }
+		void OnStreamLost() override {}
+		void OnFlushRequested() override {}
+	} events;
+	std::unique_ptr<IStreamTransport> handedOff;
+	CQuicNgtcp2Factory factory(Policy(s, c, v),
+		sink,
+		engine,
+		kTestIdentity,
+		nullptr,
+		[&](CUpDownClient *, std::unique_ptr<IStreamTransport> transport) {
+			auto *raw = static_cast<CQuicSocketTransport *>(transport.get());
+			raw->SetEvents(&events);
+			handedOff = std::move(transport);
+			return raw;
+		});
+	auto *owner = reinterpret_cast<CUpDownClient *>(static_cast<uintptr_t>(1));
+	auto connection = factory.CreateOutboundForClient(kPeer, 4672, kTestPeerIdentity, 0, owner);
+	ASSERT_TRUE(connection != nullptr);
+	engine->hasOpenStream = true;
+	const auto matchingProof = QuicNatt::BuildEaqn1Proof(kTestPeerIdentity, &kTestIdentity);
+	engine->streamData.assign(matchingProof.begin(), matchingProof.end());
+	engine->streamData.insert(engine->streamData.end(), { 0xE3, 0x01, 0x00, 0x00, 0x00, 0x01 });
+
+	ASSERT_TRUE(connection->ProcessDatagram(Initial().data(), Initial().size(), 0));
+	ASSERT_EQUALS(std::string("cwr"), events.order);
+	uint8_t buffer[16];
+	ASSERT_EQUALS(6u, handedOff->Read(buffer, sizeof(buffer)));
+	handedOff->SetEvents(nullptr);
+	QuicClientRefTestForget(owner);
+}
+
 TEST(QuicNgtcp2Adapter, OutboundProofIsNotResentWhilePeerProofIsPending)
 {
 	Session s;
