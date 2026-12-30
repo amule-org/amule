@@ -4562,6 +4562,12 @@ void CUpDownClient::SendSecIdentStatePacket()
 		AddDebugLogLineN(logClient, "Not sending SecIdentState Packet, because State is Zero");
 		return;
 	}
+	// When both sides greet on one connection, the peer's hello and its hello answer each bring us
+	// here. The signature for the first challenge is on its way by then: a second one would replace
+	// that challenge, and the signature would fail.
+	if (m_secIdentChallenge != 0) {
+		return;
+	}
 	// crypt: send random data to sign. 0 means no challenge.
 	uint32 dwRandom = GetRandomUint32();
 	if (dwRandom == 0) {
