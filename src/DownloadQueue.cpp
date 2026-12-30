@@ -64,6 +64,7 @@
 #include "MagnetURI.h"        // Needed for CMagnetED2KConverter
 #include "ScopedPtr.h"        // Needed for CScopedPtr
 #include "PlatformSpecific.h" // Needed for CanFSHandleLargeFiles
+#include "SourceCountThresholds.h"
 
 #ifdef ENABLE_IPV6
 #include "AddressFamilyPolicy.h"    // Needed for AddressFamilyPolicy::Permits
@@ -433,10 +434,6 @@ bool CDownloadQueue::IsFileExisting(const CMD4Hash &fileid, const wxString &requ
 	return false;
 }
 
-#define RARITY_FACTOR 4    // < 25%
-#define NORMALITY_FACTOR 2 // <50%
-// x > NORMALITY_FACTOR -> High availability.
-
 void CDownloadQueue::Process()
 {
 	ProcessLocalRequests();
@@ -467,7 +464,8 @@ void CDownloadQueue::Process()
 		uint32 cur_datarate = 0;
 		uint32 cur_udcounter = m_udcounter;
 
-		std::list<int> m_sourcecountlist;
+		std::vector<int> m_sourcecountlist;
+		m_sourcecountlist.reserve(m_filelist.size());
 
 		bool mustPreventSleep = false;
 
@@ -520,37 +518,11 @@ void CDownloadQueue::Process()
 			}
 		}
 
-		int nSourceGroups = m_sourcecountlist.size();
-		if (nSourceGroups) {
-			m_sourcecountlist.sort();
-			if (nSourceGroups == 1) {
-				// High anyway.
-				m_rareFileThreshold = m_sourcecountlist.front() + 1;
-				m_commonFileThreshold = m_rareFileThreshold + 1;
-			} else if (nSourceGroups == 2) {
-				// One high, one low (unless they're both 0, then both high)
-				m_rareFileThreshold =
-					(m_sourcecountlist.back() > 0) ? (m_sourcecountlist.back() - 1) : 1;
-				m_commonFileThreshold = m_rareFileThreshold + 1;
-			} else {
-				// More than two, time to do some math.
-
-				// Lower 25% with the current #define values.
-				int rare_cut_point = (nSourceGroups / RARITY_FACTOR);
-				for (int i = 0; i < rare_cut_point; ++i) {
-					m_sourcecountlist.pop_front();
-				}
-				m_rareFileThreshold =
-					(m_sourcecountlist.front() > 0) ? (m_sourcecountlist.front() - 1) : 1;
-
-				// 50% of the non-rare ones, with the current #define values.
-				int common_cut_point = (nSourceGroups - rare_cut_point) / NORMALITY_FACTOR;
-				for (int i = 0; i < common_cut_point; ++i) {
-					m_sourcecountlist.pop_front();
-				}
-				m_commonFileThreshold =
-					(m_sourcecountlist.front() > 0) ? (m_sourcecountlist.front() - 1) : 1;
-			}
+		if (!m_sourcecountlist.empty()) {
+			const SourceCountThresholds::Thresholds thresholds =
+				SourceCountThresholds::Compute(m_sourcecountlist);
+			m_rareFileThreshold = thresholds.rare;
+			m_commonFileThreshold = thresholds.common;
 		} else {
 			m_rareFileThreshold = RARE_FILE;
 			m_commonFileThreshold = 100;
