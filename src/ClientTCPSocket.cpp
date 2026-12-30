@@ -29,7 +29,7 @@
 #include <set>
 
 #ifdef ENABLE_NAT_TRAVERSAL
-#include "NatTTransportPolicy.h" // Needed for NatTTransport::IsUnansweredUtpDial, MayFinishAfterPeerHello
+#include "NatTTransportPolicy.h" // Needed for NatTTransport::MayFinishAfterPeerHello
 #endif
 
 #include "BrowseManager.h"
@@ -385,9 +385,9 @@ void CClientTCPSocket::Disconnect(const wxString &strReason)
 	if (m_client) {
 #ifdef AMULE_NAT_TRAVERSAL
 #ifdef AMULE_UTP_TRANSPORT
-		// A rendezvous dial whose uTP SYN was never answered goes on over QUIC before it fails.
-		if (NatTTransport::IsUnansweredUtpDial(
-			    HasUtpTransport(), IsUtpInbound(), m_streamConnected) &&
+		// A rendezvous dial goes on over QUIC when the peer sends no packet over uTP. eMuleAI takes
+		// the stream and then resets it once it has prepared QUIC for us.
+		if (HasUtpTransport() && !IsUtpInbound() && !m_packetReceived &&
 			m_client->UtpDialFailed(this)) {
 			m_client = nullptr;
 			Safe_Delete();
@@ -2443,6 +2443,9 @@ bool CClientTCPSocket::PacketReceived(CPacket *packet)
 		theStats::AddDownOverheadOther(uRawSize);
 		return true;
 	}
+#endif
+#ifdef AMULE_UTP_TRANSPORT
+	m_packetReceived = true;
 #endif
 
 	AddDebugLogLineN(logRemoteClient,

@@ -4401,7 +4401,7 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			endforeach ()
 			# A dial that fails over one transport goes on over the other; needs both.
 			if (ENABLE_UTP AND ENABLE_QUIC)
-				foreach (fallback quic_to_utp utp_to_quic caps_moves_to_quic prefers_utp)
+				foreach (fallback quic_to_utp utp_to_quic caps_moves_to_quic utp_refused prefers_utp)
 					add_server_punch_test (NatTFallbackIntegrationTest-${fallback}
 						NatTFallbackIntegrationTest.py ${fallback})
 				endforeach ()
@@ -5381,6 +5381,7 @@ foreach (chain_test IN ITEMS
 	NatTObfuscationIntegrationTest-supported_required:11
 	NatTObfuscationIntegrationTest-supported:11
 	NatTFallbackIntegrationTest-caps_moves_to_quic:8
+	NatTFallbackIntegrationTest-utp_refused:8
 	NatTFallbackIntegrationTest-quic_to_utp:18
 	NatTFallbackIntegrationTest-utp_to_quic:30
 	NatTFallbackIntegrationTest-prefers_utp:29

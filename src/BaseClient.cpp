@@ -3613,6 +3613,17 @@ bool CUpDownClient::UtpDialFailed(CClientTCPSocket *socket)
 		m_socket != socket) {
 		return false;
 	}
+	// The peer also ends our stream when another one between us won. A hash is only a claim, so the
+	// address must match too.
+	for (const CClientRef &ref : theApp->clientlist->GetClientsByHash(GetUserHash())) {
+		const CUpDownClient *const known = ref.GetClient();
+		if (known != nullptr && known->IsConnected() &&
+			PeerAddressing::IsSameHostAddress(GetConnectAddress(),
+				known->GetSocket()->GetRemoteAddress(),
+				CNetworkAddress::Absent())) {
+			return false;
+		}
+	}
 	// The failed socket deletes itself; the dial goes on without it.
 	m_socket = nullptr;
 	if (TryNatTDial()) {
