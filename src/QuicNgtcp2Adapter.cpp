@@ -627,6 +627,15 @@ private:
 			return;
 		}
 		m_streamOffered = true;
+		// Before the bytes below: the connect event sends our hello, and they may hold the peer's
+		// (eMuleAI greets on a stream it accepts). Sent after our answer to that one, our hello
+		// would reopen the handshake, and the peer's next packet would be refused. An accepted
+		// stream gets no connect event: its peer speaks first.
+		if (owner != nullptr) {
+			raw->MarkConnected();
+		} else {
+			raw->MarkAccepted();
+		}
 		// Deliver whatever arrived after the proof (held back from the stream buffer while this
 		// connection was still waiting on TryExchangeEaqn1Proof()), then everything from here on
 		// goes straight to it (see AttachTransport()'s contract).
@@ -640,17 +649,6 @@ private:
 		}
 		m_engine->AttachTransport(m_handle, raw);
 		m_attachedTransport = raw;
-		// The handshake that had to complete before a stream could even open already proved
-		// connectivity, as CUtpSocketTransport::MarkConnected() does for a dial. Only the dialing
-		// client's socket gets the connect event, which sends its eD2k hello. An accepted stream's
-		// peer speaks first, and its hello may already be delivered above: a connect event would
-		// then send ours after our answer, and the peer's next packet would be refused as sent
-		// before the handshake finished.
-		if (owner != nullptr) {
-			raw->MarkConnected();
-		} else {
-			raw->MarkAccepted();
-		}
 	}
 
 	//! The peer we called, or the one a rendezvous vouched for; null if we know neither.
