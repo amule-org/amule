@@ -486,8 +486,10 @@ the SYN is out. An answer that names QUIC but not uTP shows a peer that will nev
 such as eMuleQt: aMule drops the unanswered uTP dial and only then dials QUIC, so one dial at a time
 is in flight. A uTP stream that connected keeps the dial.
 
-Otherwise the dial goes on over QUIC only once libutp gives up on the SYN, after about 21 s (resends
-at 3 s and 9 s). `CClientTCPSocket::Disconnect()` hands such a dial on instead of ending it.
+Otherwise the dial goes on over QUIC once libutp gives up on the SYN, after about 21 s (resends at
+3 s and 9 s), or at once when the peer resets the stream before it sent a packet. eMuleAI does that
+when it has prepared QUIC for us. `CClientTCPSocket::Disconnect()` hands such a dial on instead of
+ending it, unless another stream to the peer's address is up.
 
 ### When a uTP dial is left
 
@@ -1706,7 +1708,9 @@ The target endpoint is a foreign server's word, so it passes the LAN, IP-filter 
 first. A target that fails them gets no punch and no dial, and its request expires unanswered. An
 answer the action limit refuses is not taken, so the server's resend can still be used. The
 requester then [punches](#punch-schedule-and-port-sweep) and dials as on the server punch, keyed
-with the target's hash and crypt options.
+with the target's hash and crypt options. It also [expects the target's punch](#receiving-a-punch),
+with or without a server session of its own: when the target's NAT maps a port per destination, the
+punch comes from another port than the one the server named, and the requester dials that one.
 
 **Unknown crypt options.** A server's UDP source answer (`0x9B`, `OP_GLOBFOUNDSOURCES`) gives no
 crypt options and no user hash. Under "require obfuscation" such a LowID source is kept as long as
@@ -1749,9 +1753,8 @@ answer to a requester whose hash is logged in there).
 
 It belongs to the same step of the round, whose 60 s answer window starts again when it goes out, so
 the next step waits that much longer. Only a LowID-to-LowID contact of a download uses it. A HighID
-requester and the upload side send the IPv4 request alone. So a HighID does not reach a source on
-another server whose NAT maps a port per destination: the source's punches arrive, but from another
-port than the one the server named, and this path dials only that one.
+requester and the upload side send the IPv4 request alone. A HighID needs no more: the source's
+punches reach it, and it dials the port they come from.
 
 1. **Offer.** A server names its IPv6 (`0xAE`, `ST_IPV6`) and sets flag `0x04` of `0xA7`
    (`ST_NATT_IPV6`) in its `0xA3` (`OP_SERVER_DESC_RES`), the only answer that names it to clients
@@ -2470,9 +2473,10 @@ crafted peer or a library failure.
 - **from the upload side,** when a slot frees for a queued peer: a dial, the server callback, the
   hole punch and the cross-server callback.
 
-Every case connected by its expected route but two: a HighID requester with a source behind a
-symmetric NAT [on another server](#cross-server-nat-callback-over-ipv6-ed2k-server-0992), and
-eMuleQt as the requester when both NATs are symmetric, since it asks another server over IPv4 only.
+Every case connected by its expected route but two. A HighID requester did not reach a source behind
+a symmetric NAT [on another server](#cross-server-nat-callback-over-ipv6-ed2k-server-0992). That is
+fixed, and ran again on the same three servers. eMuleQt as the requester does not connect when both
+NATs are symmetric, since it asks another server over IPv4 only (ModderMule/emule-qt#363).
 
 ### What the runs showed
 
@@ -2485,8 +2489,8 @@ eMuleQt as the requester when both NATs are symmetric, since it asks another ser
   requester's first punch, just when that firewall would let its punches in, so the requester gets
   none. This is why a dial over IPv6 does not wait for the peer's punch.
 - **eMuleAI and a requester that prefers uTP.** Through the Kad buddy, eMuleAI 1.6 as the source
-  prepares QUIC when the requester names both transports, and then refuses its uTP stream. That
-  stream had connected, so aMule tries no other transport. With QUIC first, the default, it works.
+  prepares QUIC when the requester names both transports, and then resets its uTP stream. aMule
+  [goes on over QUIC](#utp-first) at once.
 - **A direct callback** waits 45 s, but the socket opened for it times out after 40 s
   (`CONNECTION_TIMEOUT`) and usually ends the wait first, as in eMule 0.70b. A chat with that peer
   doubles that socket's timeout, and then the 45 s expiry ends the wait.
