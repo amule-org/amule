@@ -15,6 +15,8 @@ friend, and only friends may see the shares. The argument after the daemon picks
   what the user writes. A friend that cannot sign can answer once the user has written to it.
 - queued: the user writes to the friend while it is offline. The text waits for the signature of the client
   that the daemon reaches, or that connects first.
+- greets: the friend says hello on the connection of the daemon before it answers the daemon's hello, as
+  eMuleAI does. The daemon asks it to sign once, so the signature counts.
 - unlink: the friend leaves its place in the queue for a new connection, when the file it waited for is gone.
 """
 import contextlib
@@ -565,6 +567,32 @@ def queued(proc, ec, ec_port, port, friend_hash, key):
             raise AssertionError('the daemon took a client with another hash for the friend')
 
 
+def greets(proc, ec, ec_port, port, friend_hash, key):
+    def write(words):
+        assert ec.call(C['EC_OP_CHAT_SEND'], [tag(C['EC_TAG_CHAT_PEER_HASH'], friend_hash, 9),
+                                              string(C['EC_TAG_CHAT'], words)])[0] == C['EC_OP_NOOP']
+
+    def greet(client):
+        client.send(ED2K, OP_HELLO, hello(b'called', *endpoint, user_hash=friend_hash, version=VERSION,
+                                          options=OPTIONS))
+        assert client.wait((ED2K, OP_HELLOANSWER)) is not None, 'no hello answer'
+
+    with Client(FRIEND, port, friend_hash) as friend:
+        friend.sign(key, friend.daemon_key())
+        # A chat partner stays in the list of clients, so the daemon can call it.
+        write('hello')
+        assert friend.wait((ED2K, OP_MESSAGE)) is not None, 'no text for the friend'
+        # Lets the listener have this port while the closed connection still holds it.
+        friend.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        endpoint = friend.sock.getsockname()
+    with socket.create_server(endpoint) as listener:
+        write('call')
+        with CalledClient(listener, friend_hash, before_answer=greet) as friend:
+            assert friend.wait((EMULE, OP_SECIDENTSTATE), seconds=SILENCE_S) is None, 'asked to sign twice'
+            friend.sign(key, friend.daemon_key())
+            assert friend.wait((ED2K, OP_MESSAGE)) is not None, 'the signature did not count'
+
+
 def unlink(proc, ec, ec_port, port, friend_hash, key, root):
     file_hash = wait_shared(proc, ec, ['shared.bin'], 30)['shared.bin']
     holders = [SlotHolder(f'127.0.1.{index}', '127.0.0.1', port, f'holder-{index}', file_hash) for index in (1, 2)]
@@ -604,8 +632,8 @@ def run(binary, case):
         with running_daemon(binary, root, ports) as (proc, ec):
             add_friend(ec, friend_hash)
             {'entry': entry, 'address': address, 'messages': messages, 'chat': chat, 'queued': queued,
-             'unlink': unlink}[case](proc, ec, ec_port, peer_port, friend_hash, key,
-                                     *([root] if case == 'unlink' else []))
+             'greets': greets, 'unlink': unlink}[case](proc, ec, ec_port, peer_port, friend_hash, key,
+                                                       *([root] if case == 'unlink' else []))
     print(f'{case}: as expected')
 
 
