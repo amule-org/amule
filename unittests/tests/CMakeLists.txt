@@ -132,6 +132,9 @@ add_muleunit_test (SearchCanceledFilterTest)
 add_muleunit_test (InstanceLockTest ${CMAKE_SOURCE_DIR}/src/InstanceLock.cpp)
 target_link_libraries (InstanceLockTest CRYPTOPP::CRYPTOPP)
 
+# The rare and common source-count thresholds, against the sorted list they were read from before.
+add_muleunit_test (SourceCountThresholdsTest)
+
 # Shared application anchors for headless tests that link production core code.
 function (add_application_test_stubs target)
 	target_sources (${target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/ApplicationTestStubs.cpp)
