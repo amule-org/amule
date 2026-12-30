@@ -2871,7 +2871,13 @@ bool CClientUDPSocket::TryProcessForeignNatCallback(uint32 ip, uint8_t *buffer, 
 	PokeUInt32(targetIP.data(), answer->targetIp);
 	const NatPunch::VouchedPeer peer = answer->Peer();
 	StartPunchSchedule(targetIP, answer->targetUdpPort, now, NatPunch::RendezvousPath::NatCallback, peer);
-	DialRendezvousPeer(answer->targetIp, pending->sourceTcpPort, answer->targetUdpPort, peer);
+	// The server names the port the target's NAT uses towards it. A NAT that maps a port per
+	// destination punches us from another one, which HandleHolePunch() dials.
+	NatServerHolePunch::ExpectedEndpointRegistry &expected = connect->LowIdHolePunchExpectedEndpoints();
+	expected.Register(targetIP, answer->targetUdpPort, pending->sourceTcpPort, now, peer);
+	if (DialRendezvousPeer(answer->targetIp, pending->sourceTcpPort, answer->targetUdpPort, peer)) {
+		expected.NoteDialled(targetIP, answer->targetUdpPort);
+	}
 	return true;
 }
 
@@ -3295,15 +3301,10 @@ void CClientUDPSocket::HandleHolePunch(uint32 host, uint16 port)
 		DialKadRendezvousTarget(*target, host, port);
 		return;
 	}
+	// An endpoint is expected only after a server's 0x61, or its answer to our own cross-server
+	// request, for which we need no session with a server of our own.
 	CServerConnect *connect = theApp->serverconnect;
-	if (connect == nullptr) {
-		return;
-	}
-	if (!connect->IsConnected() || thePrefs::GetEffectiveUDPPort() == 0) {
-		return;
-	}
-	CServer *server = connect->GetCurrentServer();
-	if (server == nullptr || !server->SupportsLowIdHolePunch() || !IsRendezvousPeerAllowed(host)) {
+	if (connect == nullptr || thePrefs::GetEffectiveUDPPort() == 0 || !IsRendezvousPeerAllowed(host)) {
 		return;
 	}
 	const std::uint64_t now = ::GetTickCount64();

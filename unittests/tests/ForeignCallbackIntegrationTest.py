@@ -17,6 +17,9 @@ server announces the cross-server NAT callback (SRV_UDPFLG_FOREIGN_NAT_CALLBACK)
 The file must arrive. a must report the foreign NAT callback and b the answered one, over that
 transport.
 
+With _moved_port after the transport, the server names a port of b where nothing answers, as when b's NAT
+maps a port per destination. b's punches then come from another port, and a must dial that one.
+
 With _ipv6 after the transport, both daemons take ::1 as their IPv6 (AMULE_TEST_LOOPBACK_IPV6), and the
 IPv4 endpoints that the server names in step 3 are ones where nothing answers. The server describes its
 IPv6 and the cross-server callback over it (ST_IPV6 and ST_NATT_IPV6 in OP_SERVER_DESC_RES), so a:
@@ -70,7 +73,8 @@ IPV6_PORT_OFFSET, IPV6_KEY = 14, 0x64C0FFEE
 LOOPBACK6 = socket.inet_pton(socket.AF_INET6, '::1')
 # The peer ID of a wake for a requester on another server.
 FOREIGN_WAKE = 0xFFFFFFFF
-CASES = [transport + suffix for transport in TRANSPORTS for suffix in ('', '_ipv6', '_ipv6_known')]
+CASES = [transport + suffix for transport in TRANSPORTS
+         for suffix in ('', '_moved_port', '_ipv6', '_ipv6_known')]
 
 
 class HomeServer(PunchServer):
@@ -122,6 +126,13 @@ class ForeignServer(NatCallbackServer):
                   + struct.pack('<HIB', target_port or target.udp_port, target_id, target.crypt)
                   + target.hash)
         self.obfuscated.sendto(encode_to_client(answer, SERVER_UDP_KEY), sender)
+
+
+class MovedPortServer(ForeignServer):
+    """Names a dead UDP port of b to a."""
+
+    def wake(self, target_id, requester_id, crypt, requester_hash, sender):
+        super().wake(target_id, requester_id, crypt, requester_hash, sender, target_port=DEAD_PORT)
 
 
 class ForeignIPv6Server(ForeignServer):
@@ -229,7 +240,7 @@ def log_in_to(binary, node, server, address, stack, env):
 
 def run(binary, case, timeout=150):
     transport, _, variant = case.partition('_')
-    over_ipv6, known = variant != '', variant == 'ipv6_known'
+    over_ipv6, known = variant.startswith('ipv6'), variant == 'ipv6_known'
     address = private_address()
     if address is None:
         print('SKIP: no private non-loopback IPv4 for the two daemons')
@@ -244,7 +255,8 @@ def run(binary, case, timeout=150):
         env = {'AMULE_TEST_LOOPBACK_IPV6': '1'} if over_ipv6 else None
         home = HomeServer(address, {a.ports[1]: LOWIDS[0]})
         stack.callback(home.close)
-        foreign = (ForeignIPv6Server if over_ipv6 else ForeignServer)(address, {b.ports[1]: LOWIDS[1]})
+        kind = {'': ForeignServer, 'moved_port': MovedPortServer}.get(variant, ForeignIPv6Server)
+        foreign = kind(address, {b.ports[1]: LOWIDS[1]})
         stack.callback(foreign.close)
         try:
             log_in(binary, [b], foreign, address, stack, env)

@@ -4436,22 +4436,22 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			# server's first status answer comes after the source, and when the target has no UDP key of
 			# the server yet.
 			set (nat_callbacks)
-			# The same through the server of a source on another server, also over IPv6 when IPv4 leads
-			# nowhere.
+			# The same through the server of a source on another server, also when the source's NAT maps
+			# a port per destination, and over IPv6 when IPv4 leads nowhere.
 			set (foreign_callbacks)
 			if (ENABLE_QUIC)
 				list (APPEND nat_callbacks
 					tcp udp after_punch require_quic late_status late_target_key
 					lost_target_key unanswered_target_ping new_target_ip
 					new_target_ip_twice)
-				list (APPEND foreign_callbacks quic)
+				list (APPEND foreign_callbacks quic quic_moved_port)
 				if (ENABLE_IPV6)
 					list (APPEND foreign_callbacks quic_ipv6 quic_ipv6_known)
 				endif ()
 			endif ()
 			if (ENABLE_UTP)
 				list (APPEND nat_callbacks require_utp)
-				list (APPEND foreign_callbacks utp)
+				list (APPEND foreign_callbacks utp utp_moved_port)
 				if (ENABLE_IPV6)
 					list (APPEND foreign_callbacks utp_ipv6)
 				endif ()
@@ -5366,7 +5366,9 @@ foreach (chain_test IN ITEMS
 	NatCallbackIntegrationTest-quic_to_utp:9
 	NatCallbackIntegrationTest-require_utp:7
 	ForeignCallbackIntegrationTest-quic:15
+	ForeignCallbackIntegrationTest-quic_moved_port:15
 	ForeignCallbackIntegrationTest-utp:15
+	ForeignCallbackIntegrationTest-utp_moved_port:15
 	NatCallbackIntegrationTest-utp_to_quic:30
 	NatCallbackIntegrationTest-late_status:43
 	NatCallbackIntegrationTest-late_target_key:14
