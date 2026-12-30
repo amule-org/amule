@@ -10,7 +10,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-29 10:44+0000\n"
+"PO-Revision-Date: 2026-12-30 02:24+0000\n"
 "Last-Translator: Andi Chandler <andibing@users.noreply.hosted.weblate.org>\n"
 "Language-Team: English (United Kingdom) <https://hosted.weblate.org/projects/amule/amule-application/en_GB/>\n"
 "Language: en_GB\n"
@@ -345,16 +345,15 @@ msgstr "Now, exiting main app..."
 
 #: src/amule.cpp
 msgid "Saving window settings..."
-msgstr ""
+msgstr "Saving window settings..."
 
 #: src/amule.cpp
 msgid "Saving client credits..."
 msgstr "Saving client credits..."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Stopping helper applications..."
-msgstr "Exits from the application."
+msgstr "Stopping helper applications..."
 
 #: src/amule.cpp
 #, c-format
@@ -381,13 +380,12 @@ msgid "Saving search results..."
 msgstr "Saving search results..."
 
 #: src/amule.cpp
-#, fuzzy
 msgid "Saving downloads and shared files..."
-msgstr "Reloading shared files..."
+msgstr "Saving downloads and shared files..."
 
 #: src/amule.cpp
 msgid "Flushing download buffers..."
-msgstr ""
+msgstr "Flushing download buffers..."
 
 #: src/amule.cpp
 msgid "aMule shutdown completed."
@@ -399,7 +397,7 @@ msgstr "Memory debug results for aMule exit:"
 
 #: src/amule.cpp
 msgid "Finishing shutdown..."
-msgstr ""
+msgstr "Finishing shutdown..."
 
 #: src/amule.cpp
 #, c-format
@@ -412,7 +410,7 @@ msgstr "The EC password must not be empty."
 
 #: src/amule.cpp
 msgid "Could not save AcceptExternalConnections to amule.conf."
-msgstr ""
+msgstr "Could not save AcceptExternalConnections to amule.conf."
 
 #: src/amule.cpp
 msgid "Password set and external connections enabled."
@@ -421,7 +419,7 @@ msgstr "Password set and external connections enabled."
 #: src/amule.cpp
 #, c-format
 msgid "Binding aMule's peer-to-peer and HTTP traffic to interface: %s"
-msgstr ""
+msgstr "Binding aMule's peer-to-peer and HTTP traffic to interface: %s"
 
 #: src/amule.cpp
 #, c-format
@@ -457,20 +455,20 @@ msgstr "WARNING"
 
 #: src/amule.cpp
 msgid "Loading known files"
-msgstr ""
+msgstr "Loading known files"
 
 #: src/amule.cpp
 #, c-format
 msgid "Loading known files (%u of %u)"
-msgstr ""
+msgstr "Loading known files (%u of %u)"
 
 #: src/amule.cpp
 msgid "Loading credits"
-msgstr ""
+msgstr "Loading credits"
 
 #: src/amule.cpp
 msgid "Loading IP filter"
-msgstr ""
+msgstr "Loading IP filter"
 
 #: src/amule.cpp
 msgid "Initializing network"

@@ -11,7 +11,7 @@ msgstr ""
 "Project-Id-Version: aMule\n"
 "Report-Msgid-Bugs-To: https://github.com/amule-org/amule/issues\n"
 "POT-Creation-Date: 2026-10-09 12:39+0000\n"
-"PO-Revision-Date: 2026-12-28 15:13+0000\n"
+"PO-Revision-Date: 2026-12-30 02:24+0000\n"
 "Last-Translator: Liner Seven <linerseven@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Japanese <https://hosted.weblate.org/projects/amule/amule-application/ja/>\n"
 "Language: ja\n"
@@ -7022,9 +7022,9 @@ msgid "Using config dir: %s"
 msgstr "設定ディレクトリを使用: %s"
 
 #: src/OtherFunctions.cpp
-#, fuzzy, c-format
+#, c-format
 msgid "Could not save %s"
-msgstr "%s を削除できませんでした"
+msgstr "%s を保存できませんでした"
 
 #: src/PartBarLegendUI.cpp
 msgid "This source does not have the part"
@@ -7256,7 +7256,7 @@ msgstr "パーツファイルのシード読取時にエラーが発生しまし
 #: src/PartFile.cpp
 #, c-format
 msgid "Cannot read %s to check its data. File paused"
-msgstr ""
+msgstr "データ確認に %s が読み込めません。ファイルは一時的に停止されています"
 
 #: src/PartFile.cpp
 #, c-format
