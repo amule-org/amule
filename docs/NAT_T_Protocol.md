@@ -2471,7 +2471,12 @@ crafted peer or a library failure.
 - **on a private Kad,** the buddy rendezvous, its IPv6 handoff, the direct path, both callbacks over
   TCP and an aMule source with only an IPv6 route;
 - **from the upload side,** when a slot frees for a queued peer: a dial, the server callback, the
-  hole punch and the cross-server callback.
+  hole punch and the cross-server callback;
+- **behind a phone's carrier NAT,** over IPv4 on `73f4d6476`, with the other side behind a home
+  router or on a public host: the hole punch and the cross-server callback, with the source or the
+  requester on the phone's network, also after almost four minutes without traffic; the buddy
+  rendezvous in both directions; the direct path as the requester; and eMuleAI as the source. The
+  carrier NAT changed each UDP port, but kept the new one for every destination.
 
 Every case connected by its expected route but two. A HighID requester did not reach a source behind
 a symmetric NAT [on another server](#cross-server-nat-callback-over-ipv6-ed2k-server-0992). That is
