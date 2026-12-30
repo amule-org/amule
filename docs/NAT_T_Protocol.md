@@ -50,6 +50,7 @@ The user can only choose the preferred transport.
 ## Contents
 
 - [Wire values](#wire-values)
+  - [How to read them](#how-to-read-them)
   - [Client opcodes](#client-opcodes)
   - [NAT-T frames](#nat-t-frames)
   - [Options and extension elements](#options-and-extension-elements)
@@ -133,19 +134,46 @@ The user can only choose the preferred transport.
 - [Statistics](#statistics)
 - [Interoperability and tests](#interoperability-and-tests)
   - [Tested live](#tested-live)
-  - [Still to check: the direct path with other clients](#still-to-check-the-direct-path-with-other-clients)
   - [Lab coverage](#lab-coverage)
   - [What the runs showed](#what-the-runs-showed)
 
 ## Wire values
 
-Every value on the wire that this document uses, with its name in the source. One value can mean
-different things in different fields (`0x100000` is three different flags below), so always read it
-with its field.
+The values on the wire that aMule uses for NAT traversal, with their names in the source.
+
+### How to read them
+
+| Kind | Size | Meaning |
+| --- | --- | --- |
+| Opcode, frame type, element type | 1 byte | The whole number says which message, frame or element this is |
+| Tag ID | 1 byte | The whole number says which field of a hello, a login, an `OP_SERVERIDENT` or an `OP_SERVER_DESC_RES` this is |
+| Flag | 1 bit of a field of 1 or 4 bytes | A yes or no of its own. Flags add up: `0x41` is `0x40` and `0x01` |
+
+A flag is written as its hex value, not as a bit number: `0x10` is the fifth bit.
+
+**One number can have several meanings.** `0xAA` is an opcode and a tag ID, `0x60` is a server
+opcode and a Kad opcode, and `0x100000` is a flag in three fields. So read an opcode with the
+protocol byte before it, and a tag ID or a flag with the message or field it is in. On UDP the
+opcode is the byte after the protocol byte. On TCP a 4-byte length comes between them.
+
+**A tag** is a type, a name and a value. In these messages the name is one byte, the tag ID; a Kad
+tag can have a longer name, such as `nat`. The type says what the value is: `0x03` a 32-bit integer,
+little-endian, `0x09` an 8-bit integer, and `0x01` a hash16, 16 bytes. Two tags of a hello, the
+first with flags and the second without:
+
+```text
+<type 1><name length 2><tag ID 1><value>
+
+03 01 00 AA 33 10 00 00      CT_MOD_MISCOPTIONS = 0x1033: 0x1000, 0x20, 0x10, 0x02 and 0x01
+01 01 00 AE <16 bytes>       CT_MOD_IP_V6, an IPv6 address
+```
+
+A shorter form adds `0x80` to the type and leaves out the name length. aMule reads both.
 
 ### Client opcodes
 
-Client UDP and TCP, after the protocol byte `0xC5` (`OP_EMULEPROT`).
+Client UDP and TCP, after the protocol byte `0xC5` (`OP_EMULEPROT`). `0xA0` and `0xAD` are the
+exception: they come inside a `0x94` or `0x9A`, after a zero file hash.
 
 | Value | Name | Transport | Use |
 | --- | --- | --- | --- |
@@ -158,7 +186,9 @@ Client UDP and TCP, after the protocol byte `0xC5` (`OP_EMULEPROT`).
 | `0x99` | `OP_CALLBACK` | TCP | The buddy relays a Kad callback request to the served node |
 | `0xA0` | `OP_RENDEZVOUS` | Control opcode inside a `0x94` or `0x9A` | NAT-T rendezvous request |
 | `0xAD` | `OP_KADCALLBACK_CRYPT` | Control opcode inside a `0x94` or `0x9A` | A Kad callback requester's crypt fields ([Obfuscated Kad buddy callbacks](#obfuscated-kad-buddy-callbacks)) |
-| `0xFFFFFFFF` | none | IPv4 field of a `0x9A` | An IPv6 requester follows: 16 address bytes and the port. aMule ignores this form |
+
+`0xFFFFFFFF` in the IPv4 field of a `0x9A` says that an IPv6 requester follows: 16 address bytes and
+the port. aMule ignores this form.
 
 ### NAT-T frames
 
@@ -180,21 +210,47 @@ Retry token ([Inbound QUIC admission](#inbound-quic-admission)).
 
 ### Options and extension elements
 
-| Value | Name | Field | Use |
+**Connect options,** one byte of flags. Among others, a Kad source record (`TAG_ENCRYPTION`), a
+source-exchange answer, `KADEMLIA_FINDBUDDY_REQ`, `OP_DIRECTCALLBACKREQ`, `OP_RENDEZVOUS` and
+`OP_NATT_ENDPOINT_HINT` carry it. The names are eMuleAI's:
+
+| Flag | Name | Use |
+| --- | --- | --- |
+| `0x01` | `CONNECT_OPT_CRYPT_SUPPORTED` | Supports obfuscation |
+| `0x02` | `CONNECT_OPT_CRYPT_REQUESTED` | Requests obfuscation |
+| `0x04` | `CONNECT_OPT_CRYPT_REQUIRED` | Requires obfuscation |
+| `0x08` | `CONNECT_OPT_DIRECT_UDP_CALLBACK` | Direct UDP callback |
+| `0x20` | `CONNECT_OPT_NATT_ENDPOINT_HINT` | Only in a `0xA0`: asks the buddy for an [endpoint hint](#endpoint-hint) |
+| `0x40` | `CONNECT_OPT_NAT_TRAVERSAL_QUIC` | QUIC NAT-T ([Availability and discovery](#availability-and-discovery)) |
+| `0x80` | `CONNECT_OPT_NAT_TRAVERSAL_UTP` | uTP NAT-T |
+
+- **In a server's source answer** over TCP (`OP_FOUNDSOURCES_OBFU`), `0x80` says that the source's
+  user hash follows. In the crypt byte of a server's `0x37` or `0xA7`, it says to use obfuscation
+  with the hash after that byte. aMule reads no NAT-T transport from either.
+- **The CAPS options** byte uses `0x08`, `0x40` and `0x80` in the same way. aMule names them
+  `EAQC_CAP_DIRECT_CALLBACK`, `EAQC_CAP_QUIC` and `EAQC_CAP_UTP` ([Options](#options)).
+
+**Hello flags** in `CT_MOD_MISCOPTIONS` (tag `0xAA`), 32 bits. Those for NAT traversal are:
+
+| Flag | Name | Use |
+| --- | --- | --- |
+| `0x02` | `MOD_MISCOPT_NAT_TRAVERSAL` | uTP NAT-T |
+| `0x10` | `MOD_MISCOPT_NAT_TRAVERSAL_QUIC` | QUIC NAT-T |
+| `0x1000` | `MOD_MISCOPT_KADCALLBACK_CRYPT` | A buddy that relays a Kad callback's crypt fields |
+
+aMule also always sets `0x01` and `0x20`, which are about source exchange.
+
+**Element types** in an [extension block](#extension-block):
+
+| Value | Name | After | Use |
 | --- | --- | --- | --- |
-| `0x08` | `EAQC_CAP_DIRECT_CALLBACK` | CAPS options bit | Direct UDP callback ([Options](#options)) |
-| `0x40` | `EAQC_CAP_QUIC` | CAPS options bit | QUIC NAT-T |
-| `0x80` | `EAQC_CAP_UTP` | CAPS options bit | uTP NAT-T |
-| `0x08` | `CONNECT_OPT_DIRECT_UDP_CALLBACK` (eMuleAI) | Connect options bit | Direct UDP callback |
-| `0x20` | `CONNECT_OPT_NATT_ENDPOINT_HINT` (eMuleAI) | Connect options bit of a `0xA0` | Asks the buddy for an endpoint hint |
-| `0x40` | `CONNECT_OPT_NAT_TRAVERSAL_QUIC` (eMuleAI) | Connect options bit | QUIC NAT-T ([Availability and discovery](#availability-and-discovery)) |
-| `0x80` | `CONNECT_OPT_NAT_TRAVERSAL_UTP` (eMuleAI) | Connect options bit | uTP NAT-T |
-| `0x01` | `kExtRequesterUdp6` | Element type after a `0xA0` | The requester's IPv6 UDP endpoint |
-| `0x02` | `kExtServedUdp6` | Element type after a refresh (`0x51`) and a `0xAA` | The served node's IPv6 UDP endpoint |
-| `0x03` | `kExtReadsHintBlock` | Element type after a `0xA0` | Empty: the requester reads a block after a `0xAA` |
-| `0xAA` | `CT_MOD_MISCOPTIONS` | Hello tag | Bit 1 (`0x02`, `MOD_MISCOPT_NAT_TRAVERSAL`) uTP NAT-T, bit 4 (`0x10`, `MOD_MISCOPT_NAT_TRAVERSAL_QUIC`) QUIC NAT-T, bit 12 (`0x1000`, `MOD_MISCOPT_KADCALLBACK_CRYPT`) a buddy that relays a Kad callback's crypt fields |
+| `0x01` | `kExtRequesterUdp6` | A `0xA0` | The requester's IPv6 UDP endpoint |
+| `0x02` | `kExtServedUdp6` | A refresh (`0x51`) and a `0xAA` | The served node's IPv6 UDP endpoint |
+| `0x03` | `kExtReadsHintBlock` | A `0xA0` | Empty: the requester reads a block after a `0xAA` |
 
 ### Kad opcodes
+
+Kad UDP, after the protocol byte `0xE4` (`OP_KADEMLIAHEADER`).
 
 | Value | Name | Use |
 | --- | --- | --- |
@@ -206,8 +262,13 @@ Retry token ([Inbound QUIC admission](#inbound-quic-admission)).
 
 ### Server opcodes
 
+Server TCP and UDP, after the protocol byte `0xE3` (`OP_EDONKEYPROT`).
+
 | Value | Name | Transport and direction | Use |
 | --- | --- | --- | --- |
+| `0x40` | `OP_IDCHANGE` | TCP, server to client | Login answer: our ID and the server's TCP flags ([layout](#opt-in-and-support)) |
+| `0x41` | `OP_SERVERIDENT` | TCP, server to client | The server's tags, below |
+| `0x44` | `OP_FOUNDSOURCES_OBFU` | TCP, server to client | Source answer with a connect options byte for each source |
 | `0x60` | `OP_LOWID_HOLEPUNCH_REQUEST` | TCP, client to server | Ask for a punch to a LowID ([ed2k-server LowID hole punch](#ed2k-server-lowid-hole-punch)) |
 | `0x61` | `OP_LOWID_HOLEPUNCH_INFO` | TCP, server to client | The other side's endpoint; 25, 29, 30, 36 or 54 bytes ([layout](#receiving-0x61)) |
 | `0x62` | `OP_LOWID_HOLEPUNCH_FAIL` | TCP, server to client | The server cannot punch |
@@ -219,31 +280,43 @@ Retry token ([Inbound QUIC admission](#inbound-quic-admission)).
 | `0x9F` | `OP_NATT_KEEPALIVE` | UDP, client UDP socket to server | Tells the server our UDP endpoint; user hash alone or proof ([Keepalive](#keepalive-0x9f)) |
 | `0x9A` | `OP_GLOBGETSOURCES` | UDP, client to server | Source request ([Missing server UDP key](#missing-server-udp-key)) |
 | `0x9B` | `OP_GLOBFOUNDSOURCES` | UDP, server to client | Source answer |
+| `0x96` | `OP_GLOBSERVSTATREQ` | UDP, client to server | Status request |
+| `0x97` | `OP_GLOBSERVSTATRES` | UDP, server to client | Status answer: the UDP flags, the server's UDP key and its obfuscation ports |
+| `0xA3` | `OP_SERVER_DESC_RES` | UDP, server to client | Server description; can carry the tags `ST_IPV6` and `ST_NATT_IPV6` |
 
 The server takes a plain `0x9F` at its TCP port + 4, and the server-way obfuscated datagrams at the
 obfuscation UDP port it advertises.
 
 ### Server flags and tags
 
-| Value | Name | Field | Use |
+**Tags:**
+
+| Tag ID | Name | In | Use |
 | --- | --- | --- | --- |
-| `0xF9` | `CT_EMULE_UDPPORTS` | Login tag | Our UDP ports, so a `0x60` can name us |
-| `0x20` | `CT_SERVER_FLAGS` | Login tag | The next two bits; bits 9-11 are our crypt options |
-| `0x1000` | `SRVCAP_NAT_CALLBACK` | `CT_SERVER_FLAGS` bit | NAT callback opt-in |
-| `0x100000` | `SRVCAP_WAKE_KEEPALIVE` | `CT_SERVER_FLAGS` bit | We answer a wake with a `0x9F` burst (hole-punch extension opt-in) |
-| `0x1000` | `SRV_TCPFLG_NAT_CALLBACK` | `OP_IDCHANGE` TCP flag | NAT callback support |
-| `0x20000` | `SRV_TCPFLG_LOWID_HOLEPUNCH` | `OP_IDCHANGE` TCP flag | ed2k-server hole punch support |
-| `0x100000` | `SRV_TCPFLG_PUNCH_WAKE` | `OP_IDCHANGE` TCP flag | A `0x60` wakes the target first and waits for its `0x9F` (hole-punch extension) |
-| `0x100000` | `SRV_UDPFLG_FOREIGN_NAT_CALLBACK` | Server status UDP flag | Takes a cross-server `0xA6`; its wake waits for the target's `0x9F`. ed2k-server sets it only with the TCP bit |
-| `0x92` | `ST_UDPFLAGS` | `OP_SERVERIDENT` tag | The server's UDP flags, the same word as in its status answer |
-| `0xAC` | `ST_NATT_TOKEN` | `OP_SERVERIDENT` tag | Session token, new at every login; never on UDP |
-| `0xA9` | `ST_NATT_PROOF` | `OP_SERVERIDENT` tag | u32 = 1: the server takes a proof `0x9F` |
-| `0xAE` | `ST_IPV6` | `OP_SERVERIDENT` tag; also in `0xA3` (`OP_SERVER_DESC_RES`), to clients of other servers | hash16, the server's own IPv6 in network order. aMule uses it only when it is a global unicast address with no scope. The same id is `CT_MOD_IP_V6` in a client hello |
-| `0xA7` | `ST_NATT_IPV6` | As `ST_IPV6` | u8 bit mask, below |
+| `0xF9` | `CT_EMULE_UDPPORTS` | Login | Our UDP ports, so a `0x60` can name us |
+| `0x20` | `CT_SERVER_FLAGS` | Login | Our capabilities, 32 bits of flags, below |
+| `0x92` | `ST_UDPFLAGS` | `OP_SERVERIDENT` | The server's UDP flags, the same word as in its status answer |
+| `0xAC` | `ST_NATT_TOKEN` | `OP_SERVERIDENT` | Session token, new at every login; never on UDP |
+| `0xA9` | `ST_NATT_PROOF` | `OP_SERVERIDENT` | u32 = 1: the server takes a proof `0x9F` |
+| `0xAE` | `ST_IPV6` | `OP_SERVERIDENT`; also `OP_SERVER_DESC_RES`, to clients of other servers | hash16, the server's own IPv6 in network order. aMule uses it only when it is a global unicast address with no scope. The same ID is `CT_MOD_IP_V6` in a client hello |
+| `0xA7` | `ST_NATT_IPV6` | As `ST_IPV6` | 1 byte of flags, below |
 
-The bits of `ST_NATT_IPV6`:
+**Server flags.** The login's `CT_SERVER_FLAGS`, the TCP flags in `OP_IDCHANGE` and the UDP flags in
+the status answer are three separate fields of 32 bits:
 
-| Bit | The server | aMule uses it for |
+| Flag | Name | Field | Use |
+| --- | --- | --- | --- |
+| `0x200`, `0x400`, `0x800` | `SRVCAP_SUPPORTCRYPT`, `SRVCAP_REQUESTCRYPT`, `SRVCAP_REQUIRECRYPT` | `CT_SERVER_FLAGS` | Our crypt options: `0x01`, `0x02` and `0x04` of the connect options, shifted left by 9 bits |
+| `0x1000` | `SRVCAP_NAT_CALLBACK` | `CT_SERVER_FLAGS` | NAT callback opt-in |
+| `0x100000` | `SRVCAP_WAKE_KEEPALIVE` | `CT_SERVER_FLAGS` | We answer a wake with a `0x9F` burst (hole-punch extension opt-in) |
+| `0x1000` | `SRV_TCPFLG_NAT_CALLBACK` | TCP flags | NAT callback support |
+| `0x20000` | `SRV_TCPFLG_LOWID_HOLEPUNCH` | TCP flags | ed2k-server hole punch support |
+| `0x100000` | `SRV_TCPFLG_PUNCH_WAKE` | TCP flags | A `0x60` wakes the target first and waits for its `0x9F` (hole-punch extension) |
+| `0x100000` | `SRV_UDPFLG_FOREIGN_NAT_CALLBACK` | UDP flags | Takes a cross-server `0xA6`; its wake waits for the target's `0x9F`. ed2k-server sets it only with the TCP flag |
+
+The flags of `ST_NATT_IPV6`:
+
+| Flag | The server | aMule uses it for |
 | --- | --- | --- |
 | `0x01` | takes the proof `0x9F` over IPv6 into a separate slot, and appends the peer's IPv6 endpoint to `0x61` | the plain proof `0x9F` over IPv6 |
 | `0x02` | takes obfuscated UDP over IPv6; ed2k-server 0.9.91 announces it once both of its IPv6 listeners bind | the obfuscated proof `0x9F` over IPv6 under "require obfuscation", the crypt status ping, and, with `0x04`, the cross-server request |
@@ -251,14 +324,14 @@ The bits of `ST_NATT_IPV6`:
 
 aMule names the server flags after what they do. The servers' own sources use other names:
 
-| Value | Field | aMule | ed2k-server | eNode-go |
+| Flag | Field | aMule | ed2k-server | eNode-go |
 | --- | --- | --- | --- | --- |
-| `0x1000` | `CT_SERVER_FLAGS` bit | `SRVCAP_NAT_CALLBACK` | `SRVCAP_NATTRAVERSAL` | `SrvCapNatTraversal` |
-| `0x1000` | `OP_IDCHANGE` TCP flag | `SRV_TCPFLG_NAT_CALLBACK` | `SRVCAP_NATTRAVERSAL` | `FlagNatCallback` |
-| `0x20000` | `OP_IDCHANGE` TCP flag | `SRV_TCPFLG_LOWID_HOLEPUNCH` | `SRVFLG_LOWID_HOLEPUNCH` | `FlagHolePunch` |
-| `0x100000` | `CT_SERVER_FLAGS` bit | `SRVCAP_WAKE_KEEPALIVE` | `SRVFLG_HOLEPUNCH_EXT` | `SrvCapHolePunchExt` |
-| `0x100000` | `OP_IDCHANGE` TCP flag | `SRV_TCPFLG_PUNCH_WAKE` | `SRVFLG_HOLEPUNCH_EXT` | `FlagHolePunchExt` |
-| `0x100000` | Server status UDP flag | `SRV_UDPFLG_FOREIGN_NAT_CALLBACK` | `SRVFLG_HOLEPUNCH_EXT` | `FlagForeignCallback` |
+| `0x1000` | `CT_SERVER_FLAGS` | `SRVCAP_NAT_CALLBACK` | `SRVCAP_NATTRAVERSAL` | `SrvCapNatTraversal` |
+| `0x1000` | TCP flags | `SRV_TCPFLG_NAT_CALLBACK` | `SRVCAP_NATTRAVERSAL` | `FlagNatCallback` |
+| `0x20000` | TCP flags | `SRV_TCPFLG_LOWID_HOLEPUNCH` | `SRVFLG_LOWID_HOLEPUNCH` | `FlagHolePunch` |
+| `0x100000` | `CT_SERVER_FLAGS` | `SRVCAP_WAKE_KEEPALIVE` | `SRVFLG_HOLEPUNCH_EXT` | `SrvCapHolePunchExt` |
+| `0x100000` | TCP flags | `SRV_TCPFLG_PUNCH_WAKE` | `SRVFLG_HOLEPUNCH_EXT` | `FlagHolePunchExt` |
+| `0x100000` | UDP flags | `SRV_UDPFLG_FOREIGN_NAT_CALLBACK` | `SRVFLG_HOLEPUNCH_EXT` | `FlagForeignCallback` |
 
 ## Availability and discovery
 
@@ -277,7 +350,7 @@ stream's transport. Without the bit it closes the stream and dials again. A High
 
 - eMuleAI sets `0x80` (uTP) and `0x40` (QUIC) in the connect options of its Kad source records
   (`TAG_ENCRYPTION`), and in a source-exchange answer to a peer whose hello declares NAT-T.
-- eMuleQt sets `0x40` in its Kad records too. It also adds a Kad tag `nat` (uint8, bit 0 for QUIC),
+- eMuleQt sets `0x40` in its Kad records too. It also adds a Kad tag `nat` (uint8, `0x01` for QUIC),
   which aMule does not need.
 - aMule sets `0x80` and `0x40` in the `TAG_ENCRYPTION` of its type 3, 5 and 6 file records while
   firewalled, for the transports it serves. It publishes no `nat` tag, since eMuleQt reads `0x40`
@@ -413,8 +486,10 @@ the SYN is out. An answer that names QUIC but not uTP shows a peer that will nev
 such as eMuleQt: aMule drops the unanswered uTP dial and only then dials QUIC, so one dial at a time
 is in flight. A uTP stream that connected keeps the dial.
 
-Otherwise the dial goes on over QUIC only once libutp gives up on the SYN, after about 21 s (resends
-at 3 s and 9 s). `CClientTCPSocket::Disconnect()` hands such a dial on instead of ending it.
+Otherwise the dial goes on over QUIC once libutp gives up on the SYN, after about 21 s (resends at
+3 s and 9 s), or at once when the peer resets the stream before it sent a packet. eMuleAI does that
+when it has prepared QUIC for us. `CClientTCPSocket::Disconnect()` hands such a dial on instead of
+ending it, unless another stream to the peer's address is up.
 
 ### When a uTP dial is left
 
@@ -1133,7 +1208,7 @@ UDP socket and from the source the punches use, `PeerAddressing::NatTSourceIPv6(
 All of this must hold:
 
 - the IPv4 `0x9F` is due and carries a proof;
-- the server announced bit `0x01` of `ST_NATT_IPV6`;
+- the server announced flag `0x01` of `ST_NATT_IPV6`;
 - `ST_IPV6` is a global unicast address with no scope that the server IP filter does not refuse;
 - we have such a source, and obfuscation is not required.
 
@@ -1151,7 +1226,7 @@ It goes only with the regular keepalive: login, the 60 s tick, or an `OP_SERVERI
 the proof or the key. The IPv6 slot lasts 600 s, so the wake burst after a `0x60` needs no IPv6
 copy. The pending mark is cleared at every login and on disconnect.
 
-**Under "require obfuscation"** the plain route sends nothing. When the server also announces bit
+**Under "require obfuscation"** the plain route sends nothing. When the server also announces flag
 `0x02` of `ST_NATT_IPV6`, the same proof goes obfuscated instead
 (`NatServerHolePunch::ShouldSendObfuscatedIPv6Keepalive()`), on the same conditions and gap. It is
 encrypted with the /64 key of the server's IPv6 `0x97` answer and sent to the UDP obfuscation port
@@ -1170,7 +1245,7 @@ once per `UDPSERVSTATMINREASKTIME` (20 min). The request leaves from the source 
 from, so the answer's key is keyed to its /64. It goes by the route of every IPv6 status ping
 (`ServerUDPIPv6::ChooseStatusRoute()`):
 
-- **Crypt ping,** with bit `0x02` and the server UDP crypt layer enabled: to TCP port + 12, a
+- **Crypt ping,** with flag `0x02` and the server UDP crypt layer enabled: to TCP port + 12, a
   nonzero 4-byte challenge plus 0 to 15 random bytes, unencrypted. Its `0xE3 0x97` reply comes from
   TCP port + 12, encrypted with that challenge as base key
   (`EncryptSendServer`/`DecryptReceivedServer` are unchanged).
@@ -1403,8 +1478,8 @@ no dial and no reverse callback. The `0x61` that follows decides who dials, as a
 
 A source-exchange answer normally offers a LowID only in the extended format, with a Kad buddy
 route, or with the direct callback to a peer that skips unknown tags. A peer whose hello declares a
-NAT-T transport (`CT_MOD_MISCOPTIONS` bit 1 or bit 4) also gets a LowID that has an IPv4 server,
-since it reaches that source through the server paths.
+NAT-T transport (`0x02` or `0x10` in `CT_MOD_MISCOPTIONS`) also gets a LowID that has an IPv4
+server, since it reaches that source through the server paths.
 
 The extended format carries it, and the classic one from version 3, whose hybrid IDs keep a LowID
 apart from an IP. For that peer each source's connect options also carry the NAT-T transports the
@@ -1440,7 +1515,7 @@ Requester            Server               Target
 
 ### Opt-in and support
 
-aMule opts in with `CT_SERVER_FLAGS` bit `0x1000` (`SRVCAP_NAT_CALLBACK`, `ServerConnect.cpp`), with
+aMule opts in with `0x1000` in `CT_SERVER_FLAGS` (`SRVCAP_NAT_CALLBACK`, `ServerConnect.cpp`), with
 UDP on. The server then assigns an odd LowID and appends "your port" to `OP_IDCHANGE`:
 
 ```text
@@ -1633,7 +1708,9 @@ The target endpoint is a foreign server's word, so it passes the LAN, IP-filter 
 first. A target that fails them gets no punch and no dial, and its request expires unanswered. An
 answer the action limit refuses is not taken, so the server's resend can still be used. The
 requester then [punches](#punch-schedule-and-port-sweep) and dials as on the server punch, keyed
-with the target's hash and crypt options.
+with the target's hash and crypt options. It also [expects the target's punch](#receiving-a-punch),
+with or without a server session of its own: when the target's NAT maps a port per destination, the
+punch comes from another port than the one the server named, and the requester dials that one.
 
 **Unknown crypt options.** A server's UDP source answer (`0x9B`, `OP_GLOBFOUNDSOURCES`) gives no
 crypt options and no user hash. Under "require obfuscation" such a LowID source is kept as long as
@@ -1643,15 +1720,15 @@ brings the crypt options and the hash that key the dial. Any other source withou
 
 ### Woken by a cross-server request
 
-On a `0x100000` server, a `0x37` (`OP_NAT_CALLBACKREQUESTED`) with requester ID 0 comes from a
-client logged in elsewhere. So does a `0xA7` with requester ID 0 when we sent an `0xA6` ourselves
-less than 20 s before. No `0x61` (`OP_LOWID_HOLEPUNCH_INFO`) follows it. The target punches the
-requester's endpoint, sends its `0x9F` (`OP_NATT_KEEPALIVE`) burst and waits to be dialled, with no
-fallback dial of its own.
+While the session uses the [hole-punch extension](#hole-punch-extension-ed2k-server-0985), a `0x37`
+(`OP_NAT_CALLBACKREQUESTED`) with requester ID 0 comes from a client logged in elsewhere. So does a
+`0xA7` with requester ID 0 when we sent an `0xA6` ourselves less than 20 s before. No `0x61`
+(`OP_LOWID_HOLEPUNCH_INFO`) follows it. The target punches the requester's endpoint, sends its
+`0x9F` (`OP_NATT_KEEPALIVE`) burst and waits to be dialled, with no fallback dial of its own.
 
 The punches are keyed with the requester's hash when the wake carries one; without it they go plain,
-and none go under "require obfuscation". On a server without `0x100000`, requester ID 0 keeps its
-NAT callback meaning, a reverse callback.
+and none go under "require obfuscation". Without the extension, requester ID 0 keeps its NAT
+callback meaning, a reverse callback.
 
 ### From the upload side
 
@@ -1676,11 +1753,12 @@ answer to a requester whose hash is logged in there).
 
 It belongs to the same step of the round, whose 60 s answer window starts again when it goes out, so
 the next step waits that much longer. Only a LowID-to-LowID contact of a download uses it. A HighID
-requester, which the target reaches over IPv4, and the upload side send the IPv4 request alone.
+requester and the upload side send the IPv4 request alone. A HighID needs no more: the source's
+punches reach it, and it dials the port they come from.
 
-1. **Offer.** A server names its IPv6 (`0xAE`, `ST_IPV6`) and sets bit `0x04` of `0xA7`
+1. **Offer.** A server names its IPv6 (`0xAE`, `ST_IPV6`) and sets flag `0x04` of `0xA7`
    (`ST_NATT_IPV6`) in its `0xA3` (`OP_SERVER_DESC_RES`), the only answer that names it to clients
-   that are not logged in. aMule needs bit `0x02` too, as the request is obfuscated. It keeps both
+   that are not logged in. aMule needs flag `0x02` too, as the request is obfuscated. It keeps both
    until the next description, not in `server.met`. A description follows a status answer, which
    after a restart can be hours away, so when a source needs one that has not come yet, aMule asks
    for it at once, at most every 10 minutes (`ServerUDPIPv6::NextDescriptionStep()`).
@@ -2170,7 +2248,8 @@ QUIC when the record declares it, else over uTP on its next attempt after its CA
 - **A source that does not serve the request.** A stock eMule or an older aMule is never asked: its
   type 6 record declares no NAT-T bit, so it is dropped. eMuleAI 1.6 is asked: its records declare
   the bits, but its `0x95` handler does not act on them and dials our TCP port, which fails while we
-  are firewalled. Our dial to its open UDP port after 1 s is what reaches it.
+  are firewalled. Our dial to its open UDP port after 1 s is what reaches it, once it is a uTP dial:
+  eMuleAI ignores the QUIC one here.
 
 ## Obfuscated Kad buddy callbacks
 
@@ -2206,9 +2285,9 @@ usually reach the target before the `0x99`. An `OP_FILENOTFOUND` from the target
 record's address until its hello) in the next 30 s answers that reask, from a target without the
 extension, and keeps the source (`KadCallbackCrypt::SentReasks`).
 
-**Buddy.** Every hello sets bit 12 of `CT_MOD_MISCOPTIONS` (`MOD_MISCOPT_KADCALLBACK_CRYPT`). From a
-`0x52` of 55 bytes or more it builds the extended `0x99` and copies the tail unread; a tail over 256
-bytes is dropped and the fields are kept. A shorter `0x52`, a partial extension too, gives the
+**Buddy.** Every hello sets `0x1000` (`MOD_MISCOPT_KADCALLBACK_CRYPT`) in `CT_MOD_MISCOPTIONS`. From
+a `0x52` of 55 bytes or more it builds the extended `0x99` and copies the tail unread; a tail over
+256 bytes is dropped and the fields are kept. A shorter `0x52`, a partial extension too, gives the
 legacy 38-byte `0x99`. The relay budget counts the real size. A `0xAD` reask goes on as any
 zero-hash control message does.
 
@@ -2219,7 +2298,7 @@ zero-hash control message does.
 | has the fields, in the `0x99` or from a `0xAD` of the same requester (its IPv4 and TCP port as the buddy saw them) in the last 10 s | Dials with that hash and those crypt options, through the same guards as a server callback (`CClientList::AnswerCallback()`): a client known by that hash at that endpoint first, and a known client with another hash is not trusted with the crypt options |
 | has no fields, but knows the requester at that endpoint with a valid hash, and can dial it under our crypt settings (an older one in our queue, for example) | Dials it with that hash, as before; a later `0xAD` acts as in the next row |
 | has no fields and does not require obfuscation | Dials plain, and again with the hash if a `0xAD` arrives in the next 10 s and the plain dial did not connect |
-| has no fields, requires obfuscation and knows no such client | Waits up to 3 s for the `0xAD`, and with no hash does not dial. Behind a buddy with bit 12 it does not wait, as that buddy would have relayed the fields |
+| has no fields, requires obfuscation and knows no such client | Waits up to 3 s for the `0xAD`, and with no hash does not dial. Behind a buddy whose hello sets `0x1000` it does not wait, as that buddy would have relayed the fields |
 
 A `0xAD` alone dials nothing, and one for a file we neither share nor download is dropped
 (`KadCallbackCrypt::Pending`).
@@ -2341,29 +2420,21 @@ The Kad buddy rendezvous counts apart: `buddy.own.rendezvous` ([Served node](#se
 | Path | Result (up to December 2026) |
 | --- | --- |
 | QUIC dial | aMule, eMuleQt and eMuleAI 1.6 |
-| [ed2k-server LowID hole punch](#ed2k-server-lowid-hole-punch) | On public eNode-go v0.5.41 servers over QUIC and uTP, over QUIC with "require obfuscation" on both peers, and with the IPv6 extension: the source's 54-byte `0x61` named the requester's IPv6 endpoint, and the requester's IPv6 punches reached it. On ed2k-rust, a public ed2k-server, the IPv6 extension ran with the plain and the obfuscated proof `0x9F` |
-| [NAT callback](#nat-callback-eserver-1715) | On eMule Sunrise (`17.15 (lugdunum)`) the opt-in and the relay: the server handed an opted-in LowID requester a `DS_LOWTOLOWIP` source, and the forwarded callback arrived as `0x37` over TCP, not `0xA7` over UDP. This predates the current uTP code |
-| [Cross-server NAT callback over IPv6](#cross-server-nat-callback-over-ipv6-ed2k-server-0992) | On a public ed2k-server and a public eNode-go server: over QUIC, over uTP, and with "require obfuscation" on both peers |
-| [Kad buddy rendezvous](#kad-buddy-rendezvous) | eMuleAI 1.6.0 and eMuleQt 0.7.41, as requesters on a mobile network, download from a firewalled aMule behind a home NAT over QUIC, and eMuleAI also over uTP. Both follow aMule's QUIC Retry |
-| [Direct NAT-T path](#direct-nat-t-path-kad-type-6) | Between aMule nodes: a firewalled requester by `0x95` with the NAT-T transports, a punch and a dial, and an open requester by a plain direct callback. Not yet against eMuleAI or eMuleQt, in either direction |
+| [ed2k-server LowID hole punch](#ed2k-server-lowid-hole-punch) | On ed2k-rust, a public ed2k-server, and on public eNode-go servers: over QUIC, over uTP and with "require obfuscation" on both peers. On ed2k-rust with IPv4 UDP blocked between the peers, the same three over IPv6: the source's 54-byte `0x61` named the requester's IPv6 endpoint |
+| [NAT callback](#nat-callback-eserver-1715) | On eMule Sunrise (`17.15 (lugdunum)`) the opt-in and the relay: the server handed an opted-in LowID requester a `DS_LOWTOLOWIP` source, and the forwarded callback arrived as `0x37` over TCP, not `0xA7` over UDP. This predates the current uTP code, which ran on 17.15 in the lab |
+| [Cross-server NAT callback](#cross-server-nat-callback-ed2k-server-0986) | With the source on a public ed2k-server and the requester on a public eNode-go server: over QUIC, over uTP and with "require obfuscation" on both peers. With IPv4 UDP blocked, the same three [over IPv6](#cross-server-nat-callback-over-ipv6-ed2k-server-0992) |
+| [Kad buddy rendezvous](#kad-buddy-rendezvous) | From a firewalled aMule source: aMule over QUIC, over uTP and with "require obfuscation", and eMuleQt 0.8.31 and eMuleAI 1.6.0 over QUIC. On a mobile network, eMuleAI also over uTP. Both follow aMule's QUIC Retry. From a firewalled eMuleAI source: aMule over QUIC. Between two aMule nodes, also through an eMuleQt buddy, and with IPv4 UDP blocked over IPv6, by the buddy's endpoint hint |
+| [Direct NAT-T path](#direct-nat-t-path-kad-type-6) | aMule with aMule, with eMuleQt 0.8.31 and with eMuleAI 1.6.0, in both directions, see below |
 
-### Still to check: the direct path with other clients
+**The direct path.** Every requester was firewalled, and every source had passed its UDP check:
 
-Each direction needs a firewalled requester and a firewalled source whose UDP check has passed, with
-Kad running, so that the source publishes a type 6 record and has no Kad buddy, and no server path
-between them. Record both peers' UDP endpoints, timestamps and a packet capture with each result.
-eMuleAI's defaults are `EnableNatTraversal=1` and `NatTraversalProtocolMode=0` (QUIC first);
-`LogNatTraversalEvents=1` logs its NAT-T events.
-
-1. **eMuleAI requests, aMule is the type 6 source.** eMuleAI sends no `0x95`: it sends a CAPS, which
-   aMule leaves unanswered because no rendezvous announced eMuleAI, and then dials over QUIC when
-   the record declares it, else over uTP. aMule takes the dial while its record
-   [invites it](#who-may-open-a-utp-or-quic-stream). Pass: aMule logs `Accepted QUIC stream from`
-   (or uTP) for eMuleAI's address, the hello completes, and the download finishes.
-2. **aMule requests, eMuleAI or eMuleQt is the type 6 source.** aMule sends `0x95` with the NAT-T
-   transports both sides share and dials the endpoint the source punches from. Pass:
-   `natt.direct.requested` counts the attempt as `connected`, the source list shows the
-   `direct_natt` step, and the download finishes.
+| Requester | Type 6 source | Result |
+| --- | --- | --- |
+| aMule | aMule | over QUIC and over uTP |
+| eMuleQt | aMule | over QUIC |
+| eMuleAI | aMule | over QUIC. eMuleAI sends no `0x95`: aMule takes its dial by the [type 6 rule](#who-may-open-a-utp-or-quic-stream) |
+| aMule | eMuleQt | over QUIC |
+| aMule | eMuleAI | over uTP. eMuleAI's record and CAPS declare QUIC, but after a `0x95` it takes only uTP, so a dial that starts with QUIC connects about 10 s later (eMuleAI/eMuleAI#190) |
 
 ### Lab coverage
 
@@ -2389,16 +2460,37 @@ Lab-only builds shortened waits, counted the Kad UDP check as passed (in a Kad o
 never verifies) and turned Kad's LAN mode off. The lines no run reached cannot run, or need a
 crafted peer or a library failure.
 
+**Before 3.3.0** the paths ran again on `bec8e7091`, also with eMuleQt 0.8.31 on either side:
+
+- **on ed2k-server 0.9.93, eNode-go 0.5.47 and JEmuleServer 1.7.11,** about 40 cases each: the hole
+  punch and the cross-server callback behind port-keeping and symmetric NATs, over QUIC, over uTP
+  and with obfuscation required, and the direct dial and the server callback over IPv4 and IPv6
+  (JEmuleServer has no IPv6 server callback: the hole punch takes its place);
+- **on eserver 17.15,** the NAT callback over QUIC and over uTP, also with the first request or the
+  first reverse request lost;
+- **on a private Kad,** the buddy rendezvous, its IPv6 handoff, the direct path, both callbacks over
+  TCP and an aMule source with only an IPv6 route;
+- **from the upload side,** when a slot frees for a queued peer: a dial, the server callback, the
+  hole punch and the cross-server callback.
+
+Every case connected by its expected route but two. A HighID requester did not reach a source behind
+a symmetric NAT [on another server](#cross-server-nat-callback-over-ipv6-ed2k-server-0992). That is
+fixed, and ran again on the same three servers. eMuleQt as the requester does not connect when both
+NATs are symmetric, since it asks another server over IPv4 only (ModderMule/emule-qt#363).
+
 ### What the runs showed
 
 - **Our own address changes during a transfer.** Neither stream follows it. Each ended 75 s after
   the move: the QUIC connection by its idle timeout, the uTP stream by the
-  [silent-stream rule](#silent-streams). Both ended while the client still counted as downloading,
-  so it dialled the source again and the transfer went on.
+  [silent-stream rule](#silent-streams). The source stays, and the transfer goes on when aMule asks
+  it again, at its next reask.
 - **IPv6 behind a stateful firewall** that admits only an endpoint it sent to first. The served node
   punches first, and the requester's firewall drops those punches. The served node stops at the
   requester's first punch, just when that firewall would let its punches in, so the requester gets
   none. This is why a dial over IPv6 does not wait for the peer's punch.
+- **eMuleAI and a requester that prefers uTP.** Through the Kad buddy, eMuleAI 1.6 as the source
+  prepares QUIC when the requester names both transports, and then resets its uTP stream. aMule
+  [goes on over QUIC](#utp-first) at once.
 - **A direct callback** waits 45 s, but the socket opened for it times out after 40 s
   (`CONNECTION_TIMEOUT`) and usually ends the wait first, as in eMule 0.70b. A chat with that peer
   doubles that socket's timeout, and then the 45 s expiry ends the wait.
