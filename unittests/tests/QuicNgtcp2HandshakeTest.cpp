@@ -1886,6 +1886,37 @@ TEST(QuicNgtcp2Handshake, ClosingAnOpenConnectionTellsThePeer)
 	acceptor.accepted.reset();
 }
 
+// A transport closes its stream at the current time, and the connection can end after that at the time
+// of the datagram it is working on, which is earlier. ngtcp2 takes no time that goes backwards.
+TEST(QuicNgtcp2Handshake, AConnectionMayEndAtAnEarlierTimeThanItsStream)
+{
+	CQuicEphemeralCredentials credentials;
+	CQuicTlsPolicy policy{ &credentials };
+	auto sink = std::make_shared<CollectingSink>();
+	auto engine = CreateProductionQuicNgtcp2Engine();
+	uint64_t nowMs = 0;
+	uint64_t streamMs = 0;
+	CQuicNgtcp2Factory factory(
+		policy, sink, engine, kTestServerIdentity, [&streamMs] { return streamMs; });
+	AcceptingAcceptor acceptor;
+	factory.SetAcceptor(&acceptor);
+	CTestQuicClient client;
+	ASSERT_TRUE(client.Init());
+	std::unique_ptr<IQuicConnection> connection;
+	ASSERT_TRUE(DriveHandshake(client, factory, *sink, connection, nowMs));
+	ASSERT_TRUE(ExchangeEaqn1Proof(client, connection, *sink, nowMs));
+
+	streamMs = nowMs + 1;
+	acceptor.accepted->Close();
+	connection->Close();
+	ASSERT_TRUE(!sink->sent.empty());
+	for (const auto &datagram : sink->sent) {
+		client.Receive(datagram, streamMs);
+	}
+	ASSERT_TRUE(client.Draining());
+	acceptor.accepted.reset();
+}
+
 TEST(QuicNgtcp2Handshake, ShutdownEndsAConnectionWithoutSending)
 {
 	CQuicEphemeralCredentials credentials;

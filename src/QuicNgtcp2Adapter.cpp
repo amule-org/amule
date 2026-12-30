@@ -1093,7 +1093,7 @@ public:
 			conn == nullptr) {
 			return nullptr;
 		}
-		return RegisterConnection(conn, scid, std::move(tlsSession));
+		return RegisterConnection(conn, scid, std::move(tlsSession), nowMs);
 	}
 
 	// This endpoint dials out and opens its one local application stream first. It sends the
@@ -1156,7 +1156,7 @@ public:
 			conn == nullptr) {
 			return nullptr;
 		}
-		Handle handle = RegisterConnection(conn, scid, std::move(tlsSession));
+		Handle handle = RegisterConnection(conn, scid, std::move(tlsSession), nowMs);
 		m_connections.at(handle).dial = true;
 		return handle;
 	}
@@ -1170,8 +1170,7 @@ public:
 		it->second.heardPeer = true;
 		it->second.handshakeResendsLeft = 0;
 		it->second.handshakeResend.clear();
-		const ngtcp2_tstamp ts = NanosecondsFromMs(nowMs);
-		CloseBurstBefore(it->second, ts);
+		const ngtcp2_tstamp ts = AdvanceTime(it->second, nowMs);
 		ngtcp2_path_storage path;
 		InitZeroPath(path);
 		// RFC 9000 never requires this engine to know the peer's real address to process a
@@ -1212,8 +1211,7 @@ public:
 		if (it == m_connections.end()) {
 			return false;
 		}
-		const ngtcp2_tstamp ts = NanosecondsFromMs(nowMs);
-		CloseBurstBefore(it->second, ts);
+		const ngtcp2_tstamp ts = AdvanceTime(it->second, nowMs);
 		return FlushConnection(it->second, sink, address, port, ts);
 	}
 
@@ -1227,9 +1225,8 @@ public:
 		if (it == m_connections.end()) {
 			return false;
 		}
-		const ngtcp2_tstamp ts = NanosecondsFromMs(nowMs);
 		// First, so the expiry below includes the pacing deadline of the burst it closes.
-		CloseBurstBefore(it->second, ts);
+		const ngtcp2_tstamp ts = AdvanceTime(it->second, nowMs);
 		ResendHandshakeIfDue(it->second, sink, address, port, nowMs);
 		// "Nothing due yet" is the overwhelmingly common case on every tick: UINT64_MAX means no
 		// timer is armed at all, and an unexpired one is simply not this tick's problem.
@@ -1368,8 +1365,7 @@ public:
 			return -1;
 		}
 		ConnectionInfo &info = it->second;
-		const ngtcp2_tstamp ts = NanosecondsFromMs(nowMs);
-		CloseBurstBefore(info, ts);
+		const ngtcp2_tstamp ts = AdvanceTime(info, nowMs);
 		// Packet after packet in the one burst NoteBurstWrite() keeps open, until ngtcp2 takes
 		// nothing more (pacing, congestion, flow control) or the data runs out. Bounded like
 		// FlushConnection(), so a caller with a large queue cannot hold this thread indefinitely.
@@ -1414,8 +1410,7 @@ public:
 		if (it == m_connections.end() || it->second.streamId < 0) {
 			return;
 		}
-		const ngtcp2_tstamp ts = NanosecondsFromMs(nowMs);
-		CloseBurstBefore(it->second, ts);
+		const ngtcp2_tstamp ts = AdvanceTime(it->second, nowMs);
 		if (!TryWriteGracefulFin(it->second, sink, address, port, ts)) {
 			// Pacing/congestion kept this from fitting into a packet right now: ngtcp2 does not
 			// record the FIN until it actually serializes, so retry on the next real
@@ -1462,8 +1457,7 @@ public:
 			} else {
 				ngtcp2_ccerr_default(&ccerr);
 			}
-			const ngtcp2_tstamp ts = NanosecondsFromMs(nowMs);
-			CloseBurstBefore(it->second, ts);
+			const ngtcp2_tstamp ts = AdvanceTime(it->second, nowMs);
 			// A best-effort courtesy, not a requirement for correctness on this side: Destroy()
 			// below reclaims the slot either way, whether or not the peer ever sees this.
 			const ngtcp2_ssize written = ngtcp2_conn_write_connection_close(
@@ -1547,6 +1541,8 @@ private:
 		//! FlushConnection() clears this once a real FlushConnection() call -- with a later,
 		//! genuinely advanced ts -- gets it out.
 		bool pendingGracefulFin = false;
+		//! The latest time given to ngtcp2 for this connection. See AdvanceTime().
+		ngtcp2_tstamp lastTs = 0;
 		//! The write burst still open: everything written at burstTs since the last
 		//! ngtcp2_conn_update_pkt_tx_time(). See NoteBurstWrite().
 		bool burstOpen = false;
@@ -1608,8 +1604,10 @@ private:
 		return settings;
 	}
 
-	Handle RegisterConnection(
-		ngtcp2_conn *conn, const ngtcp2_cid &scid, std::unique_ptr<IQuicNgtcp2TlsSession> tlsSession)
+	Handle RegisterConnection(ngtcp2_conn *conn,
+		const ngtcp2_cid &scid,
+		std::unique_ptr<IQuicNgtcp2TlsSession> tlsSession,
+		uint64_t nowMs)
 	{
 		ngtcp2_conn_set_tls_native_handle(conn, tlsSession->NativeGnuTlsSession());
 		ngtcp2_conn_set_keep_alive_timeout(conn, NanosecondsFromMs(kKeepAliveMs));
@@ -1617,6 +1615,7 @@ private:
 		Handle handle = conn;
 		ConnectionInfo info;
 		info.conn = conn;
+		info.lastTs = NanosecondsFromMs(nowMs);
 		info.issuedCid.assign(reinterpret_cast<const char *>(scid.data), scid.datalen);
 		info.tlsSession = std::move(tlsSession);
 		info.connRef.get_conn = GetConnFromRef;
@@ -1645,19 +1644,22 @@ private:
 		}
 	}
 
-	//! Closes the open burst once time has moved on. Must run before any ngtcp2 call at @p ts:
-	//! update_pkt_tx_time() takes the burst's own timestamp, and ngtcp2 requires timestamps that
-	//! never go backwards.
-	static void CloseBurstBefore(ConnectionInfo &connection, ngtcp2_tstamp ts)
+	//! The time for the next ngtcp2 call on @p connection, never earlier than the last one, as
+	//! ngtcp2 requires. A stream takes the current time and a datagram the time it came, so they
+	//! can cross. Closes the open burst once time has moved on: update_pkt_tx_time() takes the
+	//! burst's own timestamp.
+	static ngtcp2_tstamp AdvanceTime(ConnectionInfo &connection, uint64_t nowMs)
 	{
-		if (connection.burstOpen && ts > connection.burstTs) {
+		connection.lastTs = std::max(connection.lastTs, NanosecondsFromMs(nowMs));
+		if (connection.burstOpen && connection.lastTs > connection.burstTs) {
 			ngtcp2_conn_update_pkt_tx_time(connection.conn, connection.burstTs);
 			connection.burstOpen = false;
 		}
+		return connection.lastTs;
 	}
 
 	//! Every writev_stream() at one timestamp is one burst, which ngtcp2 paces as a whole once
-	//! CloseBurstBefore() ends it. Ending it after each packet instead means the next packet at
+	//! AdvanceTime() ends it. Ending it after each packet instead means the next packet at
 	//! that timestamp is always paced on ngtcp2 1.13 and later, which leaves this engine one
 	//! packet per datagram or tick. Not capped at the send quantum: this engine runs on a datagram
 	//! or a tick, never at the pacing deadline, so the cap would allow one quantum per event.
