@@ -134,7 +134,6 @@ The user can only choose the preferred transport.
 - [Statistics](#statistics)
 - [Interoperability and tests](#interoperability-and-tests)
   - [Tested live](#tested-live)
-  - [Still to check: the direct path with other clients](#still-to-check-the-direct-path-with-other-clients)
   - [Lab coverage](#lab-coverage)
   - [What the runs showed](#what-the-runs-showed)
 
@@ -1750,7 +1749,9 @@ answer to a requester whose hash is logged in there).
 
 It belongs to the same step of the round, whose 60 s answer window starts again when it goes out, so
 the next step waits that much longer. Only a LowID-to-LowID contact of a download uses it. A HighID
-requester, which the target reaches over IPv4, and the upload side send the IPv4 request alone.
+requester and the upload side send the IPv4 request alone. So a HighID does not reach a source on
+another server whose NAT maps a port per destination: the source's punches arrive, but from another
+port than the one the server named, and this path dials only that one.
 
 1. **Offer.** A server names its IPv6 (`0xAE`, `ST_IPV6`) and sets flag `0x04` of `0xA7`
    (`ST_NATT_IPV6`) in its `0xA3` (`OP_SERVER_DESC_RES`), the only answer that names it to clients
@@ -2244,7 +2245,8 @@ QUIC when the record declares it, else over uTP on its next attempt after its CA
 - **A source that does not serve the request.** A stock eMule or an older aMule is never asked: its
   type 6 record declares no NAT-T bit, so it is dropped. eMuleAI 1.6 is asked: its records declare
   the bits, but its `0x95` handler does not act on them and dials our TCP port, which fails while we
-  are firewalled. Our dial to its open UDP port after 1 s is what reaches it.
+  are firewalled. Our dial to its open UDP port after 1 s is what reaches it, once it is a uTP dial:
+  eMuleAI ignores the QUIC one here.
 
 ## Obfuscated Kad buddy callbacks
 
@@ -2415,29 +2417,21 @@ The Kad buddy rendezvous counts apart: `buddy.own.rendezvous` ([Served node](#se
 | Path | Result (up to December 2026) |
 | --- | --- |
 | QUIC dial | aMule, eMuleQt and eMuleAI 1.6 |
-| [ed2k-server LowID hole punch](#ed2k-server-lowid-hole-punch) | On public eNode-go v0.5.41 servers over QUIC and uTP, over QUIC with "require obfuscation" on both peers, and with the IPv6 extension: the source's 54-byte `0x61` named the requester's IPv6 endpoint, and the requester's IPv6 punches reached it. On ed2k-rust, a public ed2k-server, the IPv6 extension ran with the plain and the obfuscated proof `0x9F` |
-| [NAT callback](#nat-callback-eserver-1715) | On eMule Sunrise (`17.15 (lugdunum)`) the opt-in and the relay: the server handed an opted-in LowID requester a `DS_LOWTOLOWIP` source, and the forwarded callback arrived as `0x37` over TCP, not `0xA7` over UDP. This predates the current uTP code |
-| [Cross-server NAT callback over IPv6](#cross-server-nat-callback-over-ipv6-ed2k-server-0992) | On a public ed2k-server and a public eNode-go server: over QUIC, over uTP, and with "require obfuscation" on both peers |
-| [Kad buddy rendezvous](#kad-buddy-rendezvous) | eMuleAI 1.6.0 and eMuleQt 0.7.41, as requesters on a mobile network, download from a firewalled aMule behind a home NAT over QUIC, and eMuleAI also over uTP. Both follow aMule's QUIC Retry |
-| [Direct NAT-T path](#direct-nat-t-path-kad-type-6) | Between aMule nodes: a firewalled requester by `0x95` with the NAT-T transports, a punch and a dial, and an open requester by a plain direct callback. Not yet against eMuleAI or eMuleQt, in either direction |
+| [ed2k-server LowID hole punch](#ed2k-server-lowid-hole-punch) | On ed2k-rust, a public ed2k-server, and on public eNode-go servers: over QUIC, over uTP and with "require obfuscation" on both peers. On ed2k-rust with IPv4 UDP blocked between the peers, the same three over IPv6: the source's 54-byte `0x61` named the requester's IPv6 endpoint |
+| [NAT callback](#nat-callback-eserver-1715) | On eMule Sunrise (`17.15 (lugdunum)`) the opt-in and the relay: the server handed an opted-in LowID requester a `DS_LOWTOLOWIP` source, and the forwarded callback arrived as `0x37` over TCP, not `0xA7` over UDP. This predates the current uTP code, which ran on 17.15 in the lab |
+| [Cross-server NAT callback](#cross-server-nat-callback-ed2k-server-0986) | With the source on a public ed2k-server and the requester on a public eNode-go server: over QUIC, over uTP and with "require obfuscation" on both peers. With IPv4 UDP blocked, the same three [over IPv6](#cross-server-nat-callback-over-ipv6-ed2k-server-0992) |
+| [Kad buddy rendezvous](#kad-buddy-rendezvous) | From a firewalled aMule source: aMule over QUIC, over uTP and with "require obfuscation", and eMuleQt 0.8.31 and eMuleAI 1.6.0 over QUIC. On a mobile network, eMuleAI also over uTP. Both follow aMule's QUIC Retry. From a firewalled eMuleAI source: aMule over QUIC. Between two aMule nodes, also through an eMuleQt buddy, and with IPv4 UDP blocked over IPv6, by the buddy's endpoint hint |
+| [Direct NAT-T path](#direct-nat-t-path-kad-type-6) | aMule with aMule, with eMuleQt 0.8.31 and with eMuleAI 1.6.0, in both directions, see below |
 
-### Still to check: the direct path with other clients
+**The direct path.** Every requester was firewalled, and every source had passed its UDP check:
 
-Each direction needs a firewalled requester and a firewalled source whose UDP check has passed, with
-Kad running, so that the source publishes a type 6 record and has no Kad buddy, and no server path
-between them. Record both peers' UDP endpoints, timestamps and a packet capture with each result.
-eMuleAI's defaults are `EnableNatTraversal=1` and `NatTraversalProtocolMode=0` (QUIC first);
-`LogNatTraversalEvents=1` logs its NAT-T events.
-
-1. **eMuleAI requests, aMule is the type 6 source.** eMuleAI sends no `0x95`: it sends a CAPS, which
-   aMule leaves unanswered because no rendezvous announced eMuleAI, and then dials over QUIC when
-   the record declares it, else over uTP. aMule takes the dial while its record
-   [invites it](#who-may-open-a-utp-or-quic-stream). Pass: aMule logs `Accepted QUIC stream from`
-   (or uTP) for eMuleAI's address, the hello completes, and the download finishes.
-2. **aMule requests, eMuleAI or eMuleQt is the type 6 source.** aMule sends `0x95` with the NAT-T
-   transports both sides share and dials the endpoint the source punches from. Pass:
-   `natt.direct.requested` counts the attempt as `connected`, the source list shows the
-   `direct_natt` step, and the download finishes.
+| Requester | Type 6 source | Result |
+| --- | --- | --- |
+| aMule | aMule | over QUIC and over uTP |
+| eMuleQt | aMule | over QUIC |
+| eMuleAI | aMule | over QUIC. eMuleAI sends no `0x95`: aMule takes its dial by the [type 6 rule](#who-may-open-a-utp-or-quic-stream) |
+| aMule | eMuleQt | over QUIC |
+| aMule | eMuleAI | over uTP. eMuleAI's record and CAPS declare QUIC, but after a `0x95` it takes only uTP, so a dial that starts with QUIC connects about 10 s later (eMuleAI/eMuleAI#190) |
 
 ### Lab coverage
 
@@ -2463,16 +2457,36 @@ Lab-only builds shortened waits, counted the Kad UDP check as passed (in a Kad o
 never verifies) and turned Kad's LAN mode off. The lines no run reached cannot run, or need a
 crafted peer or a library failure.
 
+**Before 3.3.0** the paths ran again on `bec8e7091`, also with eMuleQt 0.8.31 on either side:
+
+- **on ed2k-server 0.9.93, eNode-go 0.5.47 and JEmuleServer 1.7.11,** about 40 cases each: the hole
+  punch and the cross-server callback behind port-keeping and symmetric NATs, over QUIC, over uTP
+  and with obfuscation required, and the direct dial and the server callback over IPv4 and IPv6
+  (JEmuleServer has no IPv6 server callback: the hole punch takes its place);
+- **on eserver 17.15,** the NAT callback over QUIC and over uTP, also with the first request or the
+  first reverse request lost;
+- **on a private Kad,** the buddy rendezvous, its IPv6 handoff, the direct path, both callbacks over
+  TCP and an aMule source with only an IPv6 route;
+- **from the upload side,** when a slot frees for a queued peer: a dial, the server callback, the
+  hole punch and the cross-server callback.
+
+Every case connected by its expected route but two: a HighID requester with a source behind a
+symmetric NAT [on another server](#cross-server-nat-callback-over-ipv6-ed2k-server-0992), and
+eMuleQt as the requester when both NATs are symmetric, since it asks another server over IPv4 only.
+
 ### What the runs showed
 
 - **Our own address changes during a transfer.** Neither stream follows it. Each ended 75 s after
   the move: the QUIC connection by its idle timeout, the uTP stream by the
-  [silent-stream rule](#silent-streams). Both ended while the client still counted as downloading,
-  so it dialled the source again and the transfer went on.
+  [silent-stream rule](#silent-streams). The source stays, and the transfer goes on when aMule asks
+  it again, at its next reask.
 - **IPv6 behind a stateful firewall** that admits only an endpoint it sent to first. The served node
   punches first, and the requester's firewall drops those punches. The served node stops at the
   requester's first punch, just when that firewall would let its punches in, so the requester gets
   none. This is why a dial over IPv6 does not wait for the peer's punch.
+- **eMuleAI and a requester that prefers uTP.** Through the Kad buddy, eMuleAI 1.6 as the source
+  prepares QUIC when the requester names both transports, and then refuses its uTP stream. That
+  stream had connected, so aMule tries no other transport. With QUIC first, the default, it works.
 - **A direct callback** waits 45 s, but the socket opened for it times out after 40 s
   (`CONNECTION_TIMEOUT`) and usually ends the wait first, as in eMule 0.70b. A chat with that peer
   doubles that socket's timeout, and then the 45 s expiry ends the wait.
