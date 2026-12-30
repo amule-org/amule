@@ -1656,6 +1656,27 @@ void CPartFile::WriteCompleteSourcesCount(CMemFile *file)
 
 uint32 CPartFile::Process(uint8 m_icounter)
 {
+	// The passes between two one-second passes only serve the sources this file is reading from.
+	// A download with none, nothing buffered and no hash work pending gives them nothing to do,
+	// yet reading its state ten times a second was most of the daemon's work when idle with
+	// thousands of downloads. What else they would notice -- a field the EC change mark below
+	// watches, the flush time limit, the hashset timeout, the file handle to release -- waits for
+	// the next one-second pass, which runs everything.
+	if (m_icounter < 10 && transferingsrc == 0 && m_downloadingSourcesList.empty() &&
+		m_nTotalBufferData == 0 && !HasPendingHashWork()) {
+		// The same count as at the end, so the periodic updates keep their pace.
+		if (++m_count >= 30) {
+			m_count = 0;
+			UpdateAutoDownPriority();
+			if (m_bPercentUpdated == false) {
+				UpdateCompletedInfos();
+			}
+			m_bPercentUpdated = false;
+		}
+		// No source is downloading, so the rate the full pass would return is 0 as well.
+		return 0;
+	}
+
 	// Partfiles have ~20 EC-exported fields that change frequently and independently.
 	// Per-field hooks have diminishing returns when the file is actively transferring
 	// anyway, so the mark here stays coarse -- but it is not unconditional. "Process() ran"
