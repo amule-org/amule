@@ -254,7 +254,7 @@ public:
 #ifdef AMULE_UTP_TRANSPORT
 	//! StartNatTUtpDial() would start a uTP dial.
 	bool CanStartNatTUtpDial() const;
-	//! The uTP SYN of this rendezvous dial, on @a socket, was never answered. True when the dial
+	//! The uTP try of this rendezvous dial, on @a socket, ended without a packet. True when the dial
 	//! goes on over QUIC.
 	bool UtpDialFailed(CClientTCPSocket *socket);
 	//! A CAPS answer shows that the peer has QUIC but no uTP: drops our unanswered uTP dial for QUIC.

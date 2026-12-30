@@ -178,6 +178,7 @@ private:
 #endif
 #ifdef AMULE_UTP_TRANSPORT
 	bool m_streamConnected = false;
+	bool m_packetReceived = false;
 #endif
 
 	bool ProcessPacket(const uint8_t *packet, uint32 size, uint8 opcode);
