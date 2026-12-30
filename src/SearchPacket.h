@@ -12,7 +12,11 @@
 CSmartPtr<CMemFile> CreateSearchData(
 	CSearchList::CSearchParams &params, SearchType type, bool supports64bit, bool &packetUsing64bit);
 
-// Parser diagnostics from the most recent CreateSearchData call.
+/** The words of a query that can be its Kad keyword, the best first. A query that does not parse
+ * comes back as it is: CreateSearchData reports the error. */
+wxString GetKadKeywordTerms(const wxString &searchString);
+
+// Parser diagnostics from the most recent call above.
 extern wxArrayString _astrParserErrors;
 
 #endif // SEARCHPACKET_H

@@ -286,6 +286,32 @@ TEST(SearchPacket, KadKeywordRearrangementAndNetworkSwitchKeepBitrate)
 		    Join({ And, Text("song instrumental"), Bitrate(320) }));
 }
 
+TEST(SearchPacket, KadKeywordTermsAreWordsThatAMatchCanHave)
+{
+	const std::pair<const char *, const char *> cases[] = {
+		{ "HD MP3", "HD MP3" },
+		{ "HD AND MP3", "HD MP3" },
+		{ "HD AND linux NOT ubuntu", "HD linux" },
+		{ "TV NOT linux", "TV" },
+		{ "TV NOT (linux NOT ubuntu)", "TV" },
+		{ "TV NOT (linux OR ubuntu)", "TV" },
+		// The words that every match has come first.
+		{ "(linux OR ubuntu) AND debian", "debian linux ubuntu" },
+		{ "linux OR ubuntu", "linux ubuntu" },
+		{ "linux OR ubuntu AND debian", "linux ubuntu debian" },
+		{ "(linux NOT debian) OR ubuntu", "linux ubuntu" },
+		// Not operators.
+		{ "rock and roll", "rock and roll" },
+		{ "\"rock AND roll\"", "\"rock AND roll\"" },
+		// Not valid.
+		{ "linux OR", "linux OR" },
+		{ "(", "(" },
+	};
+	for (const auto &[query, terms] : cases) {
+		ASSERT_EQUALS(wxString(terms), GetKadKeywordTerms(query).Trim());
+	}
+}
+
 TEST(SearchPacket, LargeSizeStillControls64BitEncodingWhenBitrateIsPresent)
 {
 	CSearchList::CSearchParams params;
