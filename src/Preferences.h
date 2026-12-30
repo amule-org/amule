@@ -1045,6 +1045,13 @@ protected:
 	CatList m_CatList;
 
 private:
+	//! Writes the config group of category `index`, past the default one, without a flush.
+	void WriteCat(uint32 index);
+	// How many categories past the default one the config holds as m_CatList holds them, by the
+	// same numbers; -1 when that is not known, as before the first SaveCats() or once RemoveCat()
+	// has renumbered the list. A change to one category then has only its own group to write.
+	long m_savedCatCount = -1;
+
 	void LoadPreferences();
 	void SavePreferences();
 
