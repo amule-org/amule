@@ -48,11 +48,13 @@ def run(binary):
             assert op == C['EC_OP_FAILED'], op
             # Kad-only fallback must not wait for a nonexistent server response.
             assert ec.call(C['EC_OP_KAD_START'])[0] == C['EC_OP_NOOP']
-            # A short query cannot use Kad when it is the only network.
-            for kind in (C['EC_SEARCH_KAD'], C['EC_SEARCH_ALL']):
-                op, _ = ec.call(C['EC_OP_SEARCH_START'], [tag(C['EC_TAG_SEARCH_TYPE'], bytes([kind]), 2,
-                    [string(C['EC_TAG_SEARCH_NAME'], 'go'), string(C['EC_TAG_SEARCH_FILE_TYPE'], '')])])
-                assert op == C['EC_OP_FAILED'], (kind, op)
+            # A short query cannot use Kad when it is the only network. An operator does not make it
+            # longer, nor does an excluded word.
+            for query in ('go', 'go AND tv', 'tv NOT ubuntu'):
+                for kind in (C['EC_SEARCH_KAD'], C['EC_SEARCH_ALL']):
+                    op, _ = ec.call(C['EC_OP_SEARCH_START'], [tag(C['EC_TAG_SEARCH_TYPE'], bytes([kind]), 2,
+                        [string(C['EC_TAG_SEARCH_NAME'], query), string(C['EC_TAG_SEARCH_FILE_TYPE'], '')])])
+                    assert op == C['EC_OP_FAILED'], (query, kind, op)
             sid = ec.start('ubuntu linux')
             state = ec.progress(sid)
             assert state[C['EC_TAG_SEARCH_LIFECYCLE_KIND']][0] == C['EC_SEARCH_ALL'] and state[C['EC_TAG_SEARCH_KAD_ACTIVE']][0] == 1, state
@@ -172,11 +174,12 @@ def run(binary):
                 local_counts = ec.call(C['EC_OP_SEARCH_RESULTS'], [integer(C['EC_TAG_SEARCH_ID'], pending)])[1][C['EC_TAG_SEARCHFILE']][1]
                 assert C['EC_TAG_SEARCHFILE_ED2K_SOURCES'] not in local_counts and C['EC_TAG_SEARCHFILE_KAD_SOURCES'] not in local_counts, local_counts
                 # Kad's minimum keyword length must not block eD2k fallback.
-                short = ec.start('go')
-                assert b'go' in queries.get(timeout=5)
-                state = ec.progress(short)
-                assert state[C['EC_TAG_SEARCH_LIFECYCLE_KIND']][0] == C['EC_SEARCH_ALL'] and state[C['EC_TAG_SEARCH_KAD_ACTIVE']][0] == 0, state
-                ec.call(C['EC_OP_SEARCH_STOP'], [integer(C['EC_TAG_SEARCH_ID'], short)])
+                for query in ('go', 'go AND tv'):
+                    short = ec.start(query)
+                    assert b'go' in queries.get(timeout=5)
+                    state = ec.progress(short)
+                    assert state[C['EC_TAG_SEARCH_LIFECYCLE_KIND']][0] == C['EC_SEARCH_ALL'] and state[C['EC_TAG_SEARCH_KAD_ACTIVE']][0] == 0, state
+                    ec.call(C['EC_OP_SEARCH_STOP'], [integer(C['EC_TAG_SEARCH_ID'], short)])
                 # ALL falls back to eD2k without preempting another client's Kad search.
                 previous = ec.start('fedora workstation', kind=C['EC_SEARCH_KAD'])
                 unrelated = ec.start('debian regression', kind=C['EC_SEARCH_KAD'])

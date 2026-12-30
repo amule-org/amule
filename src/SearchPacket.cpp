@@ -34,6 +34,8 @@
 
 #include "SearchExpr.h"
 
+#include <vector>
+
 #include "Scanner.h"
 void LexInit(const wxString &pszInput);
 void LexFree();
@@ -43,9 +45,44 @@ int yyerror(wxString errstr);
 
 static wxString s_strCurKadKeyword;
 
+static wxString s_kadKeywordTerms;
+
 static CSearchExpr _SearchExpr;
 
 wxArrayString _astrParserErrors;
+
+// The terms that can supply the Kad keyword: first those that every match has, then those of an OR.
+// Terms after a NOT are left out, no match has them.
+static wxString FindKadKeywordTerms(const wxArrayString &expr)
+{
+	enum class Use
+	{
+		Required,
+		Alternative,
+		Excluded
+	};
+	wxString required;
+	wxString alternative;
+	// Prefix order: the operator, its left side, its right side.
+	std::vector<Use> pending{ Use::Required };
+	for (const wxString &item : expr) {
+		const Use use = pending.back();
+		pending.pop_back();
+		if (item == SEARCHOPTOK_AND) {
+			pending.insert(pending.end(), 2, use);
+		} else if (item == SEARCHOPTOK_OR) {
+			pending.insert(pending.end(), 2, use == Use::Required ? Use::Alternative : use);
+		} else if (item == SEARCHOPTOK_NOT) {
+			pending.push_back(Use::Excluded);
+			pending.push_back(use);
+		} else if (use == Use::Required) {
+			required += item + ' ';
+		} else if (use == Use::Alternative) {
+			alternative += item + ' ';
+		}
+	}
+	return required + alternative;
+}
 
 // Helper function for lexer.
 void ParsedSearchExpression(const CSearchExpr *pexpr)
@@ -73,6 +110,7 @@ void ParsedSearchExpression(const CSearchExpr *pexpr)
 	}
 
 	_SearchExpr.m_aExpr.Empty();
+	s_kadKeywordTerms = FindKadKeywordTerms(pexpr->m_aExpr);
 
 	// optimize search expression, if no OR nor NOT specified
 	if (iOpAnd > 0 && iOpOr == 0 && iOpNot == 0) {
@@ -119,13 +157,27 @@ void ParsedSearchExpression(const CSearchExpr *pexpr)
 	}
 }
 
+static int ParseSearchString(const wxString &searchString)
+{
+	_astrParserErrors.Empty();
+	_SearchExpr.m_aExpr.Empty();
+
+	LexInit(searchString);
+	const int result = yyparse();
+	LexFree();
+	return result;
+}
+
+wxString GetKadKeywordTerms(const wxString &searchString)
+{
+	const bool parsed = ParseSearchString(searchString) == 0 && _astrParserErrors.IsEmpty();
+	return parsed ? s_kadKeywordTerms : searchString;
+}
+
 CSmartPtr<CMemFile> CreateSearchData(
 	CSearchList::CSearchParams &params, SearchType type, bool supports64bit, bool &packetUsing64bit)
 {
 	CSmartPtr<CMemFile> data(new CMemFile(100));
-
-	_astrParserErrors.Empty();
-	_SearchExpr.m_aExpr.Empty();
 
 	s_strCurKadKeyword.Clear();
 	if (type == KadSearch) {
@@ -133,9 +185,7 @@ CSmartPtr<CMemFile> CreateSearchData(
 		s_strCurKadKeyword = params.strKeyword;
 	}
 
-	LexInit(params.searchString);
-	int iParseResult = yyparse();
-	LexFree();
+	const int iParseResult = ParseSearchString(params.searchString);
 
 	if (_astrParserErrors.GetCount() > 0) {
 		for (unsigned int i = 0; i < _astrParserErrors.GetCount(); ++i) {

@@ -9,6 +9,8 @@ One fake node, of Kad version 10, is the daemon's only contact and holds the key
   name or a size must be left out.
 - A search with more words and a size limit sends these as the search expression, so that the node can
   apply it.
+- In a search with AND, OR or NOT, it asks for a word that every match has: never for an operator, and
+  not for an excluded word.
 - A comment search on one of the files sends its size, and lists the ratings and comments.
 """
 import os
@@ -160,6 +162,14 @@ def run(binary):
                               + b'\x03' + struct.pack('<IB', 1 << 20, 3) + b'\x01\0' + TAG_FILESIZE)
                 assert node.key_requests[1][16:] == struct.pack('<H', HAS_EXPRESSION) + expression, (
                     node.key_requests[1].hex())
+
+                operators = {'HD AND mp3': 'mp3', 'HD AND linux NOT windows': 'linux',
+                             '(ubuntu OR fedora) AND debian': 'debian'}
+                for query in operators:
+                    start_search(ec, query)
+                targets = {swap_words(md4(word.encode())) for word in operators.values()}
+                wait_for(proc, 'a request for the right word of each search with operators',
+                         lambda: targets <= {body[:16] for body in node.key_requests}, 30)
 
                 request = ec_tag(C['EC_TAG_KNOWNFILE'], song, 9)
                 assert ec.call(C['EC_OP_SHARED_FILE_SEARCH_KAD_NOTES'], [request])[0] == C['EC_OP_NOOP']

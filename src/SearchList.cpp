@@ -656,7 +656,8 @@ wxString CSearchList::StartNewSearch(uint32 *searchID, SearchType type, CSearchP
 	bool startKad = type == KadSearch || (type == AllSearch && Kademlia::CKademlia::IsRunning());
 	if (startKad) {
 		Kademlia::WordList words;
-		Kademlia::CSearchManager::GetWords(params.searchString, &words);
+		// Keep duplicates: dropping them moves a repeated word to the end.
+		Kademlia::CSearchManager::GetWords(GetKadKeywordTerms(params.searchString), &words, true);
 		if (!words.empty()) {
 			params.strKeyword = words.front();
 		} else if (type == AllSearch && theApp->IsConnectedED2K()) {
