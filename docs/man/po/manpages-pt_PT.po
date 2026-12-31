@@ -2,11 +2,12 @@
 # Copyright (C) YEAR Free Software Foundation, Inc.
 # This file is distributed under the same license as the PACKAGE package.
 # Hosted Weblate user 15935 <mansil_alfalb@users.noreply.hosted.weblate.org>, 2026.
+# ssantos <ssantos@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "POT-Creation-Date: 2026-11-26 09:43+0100\n"
-"PO-Revision-Date: 2026-12-24 01:22+0000\n"
+"PO-Revision-Date: 2026-12-31 15:52+0000\n"
 "Last-Translator: Hosted Weblate user 15935 <mansil_alfalb@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Portuguese (Portugal) <https://hosted.weblate.org/projects/amule/application-man-pages/pt_PT/>\n"
 "Language: pt_PT\n"
@@ -462,7 +463,7 @@ msgstr ""
 #. type: Plain text
 #: amulecmd.1.in
 msgid "The magnet link must contain the eD2k hash and file length."
-msgstr ""
+msgstr "A ligação magnética deve conter o \"hash\" eD2k e o tamanho do ficheiro."
 
 #. type: Plain text
 #: amulecmd.1.in
@@ -477,12 +478,12 @@ msgstr "Ligue a uma rede."
 #. type: Plain text
 #: amulecmd.1.in
 msgid "This will connect to all networks that are enabled in Preferences."
-msgstr ""
+msgstr "Isto irá ligar a todas as redes que estão ativadas nas 'Preferências'."
 
 #. type: Plain text
 #: amulecmd.1.in
 msgid "With the optional parameter you can specify which network to connect to. Giving a server address in the form of IP:Port (where IP is either a dotted decimal IPv4 address or a resolvable DNS name) aMule will connect to that server only."
-msgstr ""
+msgstr "Com o parâmetro opcional, pode especificar a que rede se pretende ligar. Ao indicar um endereço de servidor no formato de IP:Porta (em que IP é um endereço IPv4 em notação decimal com pontos ou um nome DNS resolúvel), o aMule ligar-se-á apenas a esse servidor."
 
 #. type: Plain text
 #: amulecmd.1.in
