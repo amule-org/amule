@@ -276,6 +276,11 @@ Use `192.0.2.0/24` for the network and `192.0.2.15` for one machine.
 amuleapi refuses to start if an entry is invalid, a network has host bits
 set or the prefix is `/0`.
 
+List individual devices where possible. **Do not list a proxy, router or
+container gateway, even as part of a subnet.** In Docker, amuleapi may see
+the same gateway address (such as `172.17.0.1`) for several clients.
+Listing that address can give all of them admin access.
+
 With a nonempty list, amuleapi logs a warning at startup and sends
 `frame-ancestors 'self'`. Dashboards on other origins cannot embed the Web UI.
 
@@ -310,15 +315,14 @@ if the list includes any part of `127.0.0.0/8` or `::1`, even within a wider
 network. A connection from the server's own LAN address to that same
 address also requires the switch and a matching entry.
 
+### Signing in at the proxy
+
 amuleapi sees the proxy's address, regardless of `X-Forwarded-For`.
 Requests with recognized forwarding headers cannot start or use an address
-session. Password and proxy sign-in still work. Have the proxy check
-every request, including file downloads and events, preserve `Host` and
-`Origin`, and strip its own login credentials. To pass a user name or
+session. Password and proxy sign-in still work. To pass a user name or
 assign the guest role, use the proxy settings below. An address cannot
-appear in both lists while both features are active.
-
-### Signing in at the proxy
+appear in both `AuthBypassAllowlist` and `ProxyAuthTrustedAddresses` while
+both features are active.
 
 If the proxy already asks users to sign in (nginx basic auth, or a single
 sign-on service such as Authelia, Authentik or oauth2-proxy), amuleapi can take
