@@ -1391,15 +1391,6 @@ msgstr "Kodols neapstiprināja datnes dzēšanu. Atsvaidziniet un mēģiniet vē
 msgid "The remote core sent inconsistent data for \"%s\" (part status %d, expected %d). The file list may be showing the wrong information; reconnect to clear it."
 msgstr "Attālais kodols nosūtīja nekonsekventus datus par „%s” (daļas statuss %d, gaidītais %d). Datņu sarakstā var būt nepareiza informācija; lai to notīrītu, pieslēdzieties no jauna."
 
-#: src/amule-remote-gui.cpp src/BaseClient.cpp src/ClientDetailDialog.cpp
-#: src/ClientNameCellDrawing.cpp src/ClientSoftwareIdentity.cpp
-#: src/DataToText.cpp src/DownloadListCtrl.cpp src/ExternalConn.cpp
-#: src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp src/HTTPDownload.cpp
-#: src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
-#: src/ServerListCtrl.cpp src/Statistics.cpp
-msgid "Unknown"
-msgstr "Nezināms"
-
 #: src/amule-remote-gui.cpp
 msgid "The connected daemon does not support All searches."
 msgstr "Pievienotais dēmons neatbalsta meklēšanu visos tīklos."
@@ -1437,6 +1428,14 @@ msgstr[2] "Visu sesiju datņu statistika: pieņemts %d no %d pieprasījumiem, p�
 #: src/BaseClient.cpp
 msgid "Requested unknown file"
 msgstr "Pieprasīta nezināma datne"
+
+#: src/BaseClient.cpp src/ClientDetailDialog.cpp src/ClientNameCellDrawing.cpp
+#: src/ClientSoftwareIdentity.cpp src/DataToText.cpp src/DownloadListCtrl.cpp
+#: src/ExternalConn.cpp src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp
+#: src/HTTPDownload.cpp src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
+#: src/ServerListCtrl.cpp src/Statistics.cpp
+msgid "Unknown"
+msgstr "Nezināms"
 
 #: src/BaseClient.cpp
 #, c-format

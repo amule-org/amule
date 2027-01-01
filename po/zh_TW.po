@@ -1399,15 +1399,6 @@ msgstr "核心程式未確認檔案已刪除。請重新整理後再試一次。
 msgid "The remote core sent inconsistent data for \"%s\" (part status %d, expected %d). The file list may be showing the wrong information; reconnect to clear it."
 msgstr "遠端核心程式傳來的「%s」資料不一致 (收到 %d 筆分段狀態，預期 %d 筆)。檔案清單可能顯示錯誤的資訊，請重新連線以清除異常。"
 
-#: src/amule-remote-gui.cpp src/BaseClient.cpp src/ClientDetailDialog.cpp
-#: src/ClientNameCellDrawing.cpp src/ClientSoftwareIdentity.cpp
-#: src/DataToText.cpp src/DownloadListCtrl.cpp src/ExternalConn.cpp
-#: src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp src/HTTPDownload.cpp
-#: src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
-#: src/ServerListCtrl.cpp src/Statistics.cpp
-msgid "Unknown"
-msgstr "不明"
-
 #: src/amule-remote-gui.cpp
 msgid "The connected daemon does not support All searches."
 msgstr "目前連線的背景服務不支援搜尋所有網路。"
@@ -1441,6 +1432,14 @@ msgstr[0] "歷次檔案統計：共接受 %d/%d 筆要求，已傳輸 %s\n"
 #: src/BaseClient.cpp
 msgid "Requested unknown file"
 msgstr "已要求不明檔案"
+
+#: src/BaseClient.cpp src/ClientDetailDialog.cpp src/ClientNameCellDrawing.cpp
+#: src/ClientSoftwareIdentity.cpp src/DataToText.cpp src/DownloadListCtrl.cpp
+#: src/ExternalConn.cpp src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp
+#: src/HTTPDownload.cpp src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
+#: src/ServerListCtrl.cpp src/Statistics.cpp
+msgid "Unknown"
+msgstr "不明"
 
 #: src/BaseClient.cpp
 #, c-format

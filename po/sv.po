@@ -1396,15 +1396,6 @@ msgstr "Kärnan bekräftade inte borttagningen av filen. Uppdatera och försök 
 msgid "The remote core sent inconsistent data for \"%s\" (part status %d, expected %d). The file list may be showing the wrong information; reconnect to clear it."
 msgstr "Fjärrkärnan skickade inkonsekventa data för ”%s” (delstatus %d, förväntade %d). Fillistan kan visa felaktig information; återanslut för att rensa den."
 
-#: src/amule-remote-gui.cpp src/BaseClient.cpp src/ClientDetailDialog.cpp
-#: src/ClientNameCellDrawing.cpp src/ClientSoftwareIdentity.cpp
-#: src/DataToText.cpp src/DownloadListCtrl.cpp src/ExternalConn.cpp
-#: src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp src/HTTPDownload.cpp
-#: src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
-#: src/ServerListCtrl.cpp src/Statistics.cpp
-msgid "Unknown"
-msgstr "Okänd"
-
 #: src/amule-remote-gui.cpp
 msgid "The connected daemon does not support All searches."
 msgstr "Den anslutna bakgrundstjänsten stöder inte sökningar på alla nätverk."
@@ -1440,6 +1431,14 @@ msgstr[1] "Filstatistik för alla sessioner: %d av %d förfrågningar accepterad
 #: src/BaseClient.cpp
 msgid "Requested unknown file"
 msgstr "Begärde okänd fil"
+
+#: src/BaseClient.cpp src/ClientDetailDialog.cpp src/ClientNameCellDrawing.cpp
+#: src/ClientSoftwareIdentity.cpp src/DataToText.cpp src/DownloadListCtrl.cpp
+#: src/ExternalConn.cpp src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp
+#: src/HTTPDownload.cpp src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
+#: src/ServerListCtrl.cpp src/Statistics.cpp
+msgid "Unknown"
+msgstr "Okänd"
 
 #: src/BaseClient.cpp
 #, c-format
