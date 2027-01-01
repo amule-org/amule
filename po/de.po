@@ -1419,15 +1419,6 @@ msgstr "Der Kern hat das Löschen der Datei nicht bestätigt. Aktualisiere die A
 msgid "The remote core sent inconsistent data for \"%s\" (part status %d, expected %d). The file list may be showing the wrong information; reconnect to clear it."
 msgstr "Der entfernte Kern hat inkonsistente Daten für \"%s\" gesendet (Teilstatus %d, erwartet %d). Die Dateiliste zeigt möglicherweise falsche Informationen an; verbinde dich erneut, um dies zu beheben."
 
-#: src/amule-remote-gui.cpp src/BaseClient.cpp src/ClientDetailDialog.cpp
-#: src/ClientNameCellDrawing.cpp src/ClientSoftwareIdentity.cpp
-#: src/DataToText.cpp src/DownloadListCtrl.cpp src/ExternalConn.cpp
-#: src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp src/HTTPDownload.cpp
-#: src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
-#: src/ServerListCtrl.cpp src/Statistics.cpp
-msgid "Unknown"
-msgstr "Unbekannt"
-
 #: src/amule-remote-gui.cpp
 msgid "The connected daemon does not support All searches."
 msgstr "Der verbundene Daemon unterstützt keine Gesamtsuche."
@@ -1463,6 +1454,14 @@ msgstr[1] "Dateistatistik aller Sitzungen: %d von %d Anfragen akzeptiert, %s üb
 #: src/BaseClient.cpp
 msgid "Requested unknown file"
 msgstr "Unbekannte Datei angefordert"
+
+#: src/BaseClient.cpp src/ClientDetailDialog.cpp src/ClientNameCellDrawing.cpp
+#: src/ClientSoftwareIdentity.cpp src/DataToText.cpp src/DownloadListCtrl.cpp
+#: src/ExternalConn.cpp src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp
+#: src/HTTPDownload.cpp src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
+#: src/ServerListCtrl.cpp src/Statistics.cpp
+msgid "Unknown"
+msgstr "Unbekannt"
 
 #: src/BaseClient.cpp
 #, c-format

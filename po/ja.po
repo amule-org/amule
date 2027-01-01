@@ -1393,15 +1393,6 @@ msgstr "コアがファイルの削除を確認できませんでした。更新
 msgid "The remote core sent inconsistent data for \"%s\" (part status %d, expected %d). The file list may be showing the wrong information; reconnect to clear it."
 msgstr "リモートコアから %s に関する不整合なデータが送信されました (パーツの状態 %d、期待値 %d )。ファイル一覧に誤った情報が表示されている可能性があります; 再接続して情報を刷新してください。"
 
-#: src/amule-remote-gui.cpp src/BaseClient.cpp src/ClientDetailDialog.cpp
-#: src/ClientNameCellDrawing.cpp src/ClientSoftwareIdentity.cpp
-#: src/DataToText.cpp src/DownloadListCtrl.cpp src/ExternalConn.cpp
-#: src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp src/HTTPDownload.cpp
-#: src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
-#: src/ServerListCtrl.cpp src/Statistics.cpp
-msgid "Unknown"
-msgstr "不明"
-
 #: src/amule-remote-gui.cpp
 msgid "The connected daemon does not support All searches."
 msgstr "接続されたデーモンは全検索に未対応です。"
@@ -1435,6 +1426,14 @@ msgstr[0] "全セッションのファイル統計: %d / %d の要求を受容�
 #: src/BaseClient.cpp
 msgid "Requested unknown file"
 msgstr "不明なファイルが要求されました"
+
+#: src/BaseClient.cpp src/ClientDetailDialog.cpp src/ClientNameCellDrawing.cpp
+#: src/ClientSoftwareIdentity.cpp src/DataToText.cpp src/DownloadListCtrl.cpp
+#: src/ExternalConn.cpp src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp
+#: src/HTTPDownload.cpp src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
+#: src/ServerListCtrl.cpp src/Statistics.cpp
+msgid "Unknown"
+msgstr "不明"
 
 #: src/BaseClient.cpp
 #, c-format

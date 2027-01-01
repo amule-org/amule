@@ -1401,15 +1401,6 @@ msgstr "El nucli no ha confirmat que s'hagi esborrat el fitxer. Refresqueu i tor
 msgid "The remote core sent inconsistent data for \"%s\" (part status %d, expected %d). The file list may be showing the wrong information; reconnect to clear it."
 msgstr "El nucli remot ha enviat dades incoherents per a «%s» (estat de parts %d, s'esperava %d). Pot ser que la llista de fitxers mostri informació incorrecta; torneu a connectar per esborrar-la."
 
-#: src/amule-remote-gui.cpp src/BaseClient.cpp src/ClientDetailDialog.cpp
-#: src/ClientNameCellDrawing.cpp src/ClientSoftwareIdentity.cpp
-#: src/DataToText.cpp src/DownloadListCtrl.cpp src/ExternalConn.cpp
-#: src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp src/HTTPDownload.cpp
-#: src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
-#: src/ServerListCtrl.cpp src/Statistics.cpp
-msgid "Unknown"
-msgstr "Desconegut"
-
 #: src/amule-remote-gui.cpp
 msgid "The connected daemon does not support All searches."
 msgstr "El dimoni connectat no admet la cerca a totes les xarxes."
@@ -1445,6 +1436,14 @@ msgstr[1] "Estadístiques dels fitxers per a totes les sessions: %d peticions ac
 #: src/BaseClient.cpp
 msgid "Requested unknown file"
 msgstr "S'ha demanat un fitxer desconegut"
+
+#: src/BaseClient.cpp src/ClientDetailDialog.cpp src/ClientNameCellDrawing.cpp
+#: src/ClientSoftwareIdentity.cpp src/DataToText.cpp src/DownloadListCtrl.cpp
+#: src/ExternalConn.cpp src/FileDetailDialog.cpp src/GenericClientListCtrl.cpp
+#: src/HTTPDownload.cpp src/KnownFile.cpp src/MuleTrayIcon.cpp src/PartFile.cpp
+#: src/ServerListCtrl.cpp src/Statistics.cpp
+msgid "Unknown"
+msgstr "Desconegut"
 
 #: src/BaseClient.cpp
 #, c-format
