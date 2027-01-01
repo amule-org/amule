@@ -129,6 +129,9 @@ public:
 	/// Shows the clients of @a files. WARNING: the vector *MUST* be ordered with std::sort.
 	void ShowSources(const CKnownFileVector &files);
 
+	/// Makes the A4AF rows match the A4AF lists of the shown files, see A4AFRows().
+	void SyncA4AFRows();
+
 	/// Updates the state of client @a toupdate of @a type, possibly causing a redraw.
 	void UpdateItem(uint32 toupdate, SourceItemType type);
 	// Repaints the sources waiting for a scheduled ask, so their countdown moves, and the
@@ -269,6 +272,9 @@ private:
 
 	void RawAddSource(CKnownFile *owner, CClientRef source, SourceItemType type);
 	void RawRemoveSource(ListItems::iterator &it);
+
+	//! The type of a row under @a owner: A4AF while the source is asked for another file.
+	SourceItemType RowType(const CKnownFile *owner, const CClientRef &source, SourceItemType type) const;
 
 	virtual bool IsShowingDownloadSources() const = 0;
 };
