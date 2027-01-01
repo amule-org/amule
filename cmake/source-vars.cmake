@@ -21,7 +21,6 @@ if (BUILD_MONOLITHIC OR BUILD_DAEMON)
 		ChatSessionStore.cpp
 		ClientCreditsList.cpp
 		ClientList.cpp
-		ClientSoftwareIdentity.cpp
 		ClientTCPSocket.cpp
 		ClientUDPSocket.cpp
 		CorruptionBlackBox.cpp
@@ -172,6 +171,7 @@ if (BUILD_MONOLITHIC OR BUILD_DAEMON OR BUILD_REMOTEGUI)
 		ProtocolHandlerManager.cpp
 		$<$<BOOL:${APPLE}>:ProtocolHandlerManager_mac.mm>
 		ClientRef.cpp
+		ClientSoftwareIdentity.cpp
 		ClientVersionString.cpp
 		ECSpecialMuleTags.cpp
 		ExternalCommand.cpp

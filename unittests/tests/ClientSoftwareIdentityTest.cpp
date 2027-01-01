@@ -176,3 +176,24 @@ TEST(ClientSoftwareIdentity, TheOtherHashTypesAreOldEMuleAndEDonkey)
 	traits.clientVersion = 105200;
 	AssertIdentity(traits, SO_EDONKEY, 1052000, "eDonkey", "v10.52");
 }
+
+// An Italian core sends "Sconosciuto". Added to the name, it gave "Unknown Sconosciuto".
+TEST(ClientSoftwareIdentity, AnUnknownRemotePeerIsNamedOnceInOurLanguage)
+{
+	const ClientSoftwareIdentity id = NameIdentifiedSoftware(SO_UNKNOWN, "", "Sconosciuto");
+	ASSERT_EQUALS(wxString("Unknown"), id.softwareName);
+	ASSERT_EQUALS(wxString("Unknown"), id.versionString);
+	ASSERT_EQUALS(wxString("Unknown"), id.fullName);
+}
+
+TEST(ClientSoftwareIdentity, AKnownRemotePeerKeepsItsVersion)
+{
+	ClientSoftwareIdentity id = NameIdentifiedSoftware(SO_AMULE, "", "v2.3.1");
+	ASSERT_EQUALS(wxString("aMule"), id.softwareName);
+	ASSERT_EQUALS(wxString("v2.3.1"), id.versionString);
+	ASSERT_EQUALS(wxString("aMule v2.3.1"), id.fullName);
+
+	id = NameIdentifiedSoftware(SO_EMULE, "MyMod", "v0.50a");
+	ASSERT_EQUALS(wxString("eMule"), id.softwareName);
+	ASSERT_EQUALS(wxString("eMule (MyMod) v0.50a"), id.fullName);
+}
