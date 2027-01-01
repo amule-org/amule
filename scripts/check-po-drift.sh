@@ -16,7 +16,7 @@ cd "$(dirname "$0")/.." || exit 1
 
 normalize() {
 	msgcat --no-wrap - \
-		| grep -vE '^("(POT-Creation-Date|PO-Revision-Date|Last-Translator|Language-Team)|#: )'
+		| grep -vE '^("(POT-Creation-Date|PO-Revision-Date|Last-Translator|Language-Team)|#: |# Copyright \(C\) [0-9]{4} )'
 }
 
 REPORT=$(mktemp) || exit 1
