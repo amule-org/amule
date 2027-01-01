@@ -196,6 +196,42 @@ TEST(IndexedLoad, SourcesAndLoadEntriesAreAdopted)
 	ASSERT_EQUALS(1u, index.m_totalIndexSource);
 	ASSERT_EQUALS(1u, index.m_totalIndexLoad);
 }
+// Another client on the same address and port replaces the record, and its ID must follow it to disk.
+TEST(IndexedLoad, ReplacedSourceIsSavedUnderItsNewID)
+{
+	TempIndex temp;
+	const CUInt128 fileID(2u);
+	const auto publish = [&fileID](CIndexed &index, const CUInt128 &sourceID) {
+		auto entry = std::make_unique<CEntry>();
+		entry->m_bSource = true;
+		entry->m_uIP = 0x01020304;
+		entry->m_uTCPport = 4662;
+		entry->m_uUDPport = 4672;
+		entry->m_uKeyID = fileID;
+		entry->m_uSourceID = sourceID;
+		entry->m_tLifeTime = time(nullptr) + 3600;
+		entry->AddTag(new CTagVarInt(TAG_SOURCEIP, entry->m_uIP), 0);
+		entry->AddTag(new CTagVarInt(TAG_SOURCEPORT, entry->m_uTCPport), 0);
+		entry->AddTag(new CTagVarInt(TAG_SOURCEUPORT, entry->m_uUDPport), 0);
+		uint8_t load = 0;
+		ASSERT_TRUE(index.AddSources(fileID, sourceID, entry.get(), load));
+		entry.release();
+	};
+	{
+		CIndexed index(temp.path, CUInt128(1u));
+		ASSERT_TRUE(WaitForLoad(index));
+		publish(index, CUInt128(3u));
+		publish(index, CUInt128(4u));
+		ASSERT_EQUALS(1u, index.m_totalIndexSource);
+	}
+	CFile file(temp.path + "src_index.dat");
+	ASSERT_EQUALS(2u, file.ReadUInt32());
+	file.ReadUInt32(); // save time
+	ASSERT_EQUALS(1u, file.ReadUInt32());
+	ASSERT_TRUE(file.ReadUInt128() == fileID);
+	ASSERT_EQUALS(1u, file.ReadUInt32());
+	ASSERT_TRUE(file.ReadUInt128() == CUInt128(4u));
+}
 TEST(IndexedLoad, TruncatedIndexIsQuarantinedAndReplaced)
 {
 	TempIndex temp;

@@ -875,6 +875,8 @@ bool CIndexed::AddSources(
 					CEntry *currName = currSource->entryList.front();
 					currSource->entryList.pop_front();
 					delete currName;
+					// The saved index keeps only this ID, not the entry's.
+					currSource->sourceID = sourceID;
 					currSource->entryList.push_front(entry);
 					load = (size * 100) / KADEMLIAMAXSOURCEPERFILE;
 					return stored();
