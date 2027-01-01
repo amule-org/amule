@@ -61,4 +61,12 @@ struct ClientSoftwareIdentity
  */
 ClientSoftwareIdentity IdentifyClientSoftware(const ClientSoftwareTraits &traits);
 
+/**
+ * Name a peer's software as the core identified it, for a remote GUI; clientVersion is 0.
+ *
+ * The core sends the version of SO_UNKNOWN as "Unknown" in its own language, so it is not used.
+ */
+ClientSoftwareIdentity NameIdentifiedSoftware(
+	uint8 clientSoft, const wxString &modVersion, const wxString &versionString);
+
 #endif // CLIENTSOFTWAREIDENTITY_H

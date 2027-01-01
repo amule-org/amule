@@ -58,11 +58,11 @@
 #include <wx/stattext.h> // CReconnectDialog status label
 #include <wx/button.h>   // CReconnectDialog abort button
 #include "ClientCredits.h"
+#include "ClientSoftwareIdentity.h"
 #include "SourceListCtrl.h"
 #include "ChatSelector.h" // Needed for ChatPeerFallbackName
 #include "ChatWnd.h"
 #include "ClientsWnd.h"       // Needed for CClientsWnd
-#include "DataToText.h"       // Needed for GetSoftName()
 #include "DownloadListCtrl.h" // Needed for CDownloadListCtrl
 #include "ECPrefsDiff.h"      // Needed for MakePrefsDiffPacket
 #include "ECClientPassword.h"
@@ -3491,19 +3491,14 @@ void CUpDownClientListRem::ProcessItemUpdate(const CEC_UpDownClient_Tag *tag, CC
 	const bool sw_updated = tag->ClientSoftware(client->m_clientSoft);
 	const bool version_updated = tag->SoftVerStr(client->m_clientVerString);
 	const bool mod_updated = tag->ModVersion(client->m_strModVersion);
-	if (sw_updated || mod_updated) {
-		client->m_clientSoftString = GetSoftName(client->m_clientSoft, client->m_strModVersion);
-	}
-	if (version_updated || mod_updated || sw_updated) {
-		client->m_clientVerString = CEC_UpDownClient_Tag::StripModSuffix(
-			client->m_clientVerString, client->m_strModVersion);
-		if (client->m_clientSoftString == _("Unknown")) {
-			client->m_fullClientVerString = client->m_clientSoftString;
-		} else {
-			client->m_fullClientVerString = FormatClientSoftware(client->m_clientSoftString,
-				client->m_strModVersion,
-				client->m_clientVerString);
-		}
+	if (sw_updated || version_updated || mod_updated) {
+		const ClientSoftwareIdentity id = NameIdentifiedSoftware(client->m_clientSoft,
+			client->m_strModVersion,
+			CEC_UpDownClient_Tag::StripModSuffix(
+				client->m_clientVerString, client->m_strModVersion));
+		client->m_clientSoftString = id.softwareName;
+		client->m_clientVerString = id.versionString;
+		client->m_fullClientVerString = id.fullName;
 	}
 	// User hash
 	tag->UserHash(&client->m_UserHash);

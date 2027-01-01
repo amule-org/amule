@@ -183,3 +183,17 @@ ClientSoftwareIdentity IdentifyClientSoftware(const ClientSoftwareTraits &traits
 	wxString fullName = FormatClientSoftware(softwareName, traits.modVersion, versionString);
 	return { clientSoft, nClientVersion, softwareName, versionString, fullName };
 }
+
+ClientSoftwareIdentity NameIdentifiedSoftware(
+	uint8 clientSoft, const wxString &modVersion, const wxString &versionString)
+{
+	if (clientSoft == SO_UNKNOWN) {
+		return { SO_UNKNOWN, 0, _("Unknown"), _("Unknown"), _("Unknown") };
+	}
+	const wxString softwareName = GetSoftName(clientSoft, modVersion);
+	return { clientSoft,
+		0,
+		softwareName,
+		versionString,
+		FormatClientSoftware(softwareName, modVersion, versionString) };
+}
