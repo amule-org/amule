@@ -4264,9 +4264,9 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			)
 			set_tests_properties (ServerCallbackIntegrationTest-${family} PROPERTIES LABELS "integration")
 		endforeach ()
-		# A HighID downloads from another daemon over TCP from its own dial, plain and obfuscated,
-		# and over TCP6 on ::1.
-		set (tcp_downloads plain obfuscated required mismatch)
+		# A daemon downloads from another over TCP from its own dial, plain and obfuscated, as a LowID
+		# with the same public IP, and over TCP6 on ::1.
+		set (tcp_downloads plain obfuscated required mismatch shared_ip)
 		if (ENABLE_IPV6)
 			list (APPEND tcp_downloads ipv6)
 		endif ()

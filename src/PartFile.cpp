@@ -2027,7 +2027,8 @@ bool CPartFile::CanAddSource(uint32 userid,
 				theApp->serverconnect->GetCurrentServer()->GetPort() == serverport) {
 				return false;
 			}
-			if (theApp->GetPublicIP() == userid) {
+			// Another client can share our public IP: only our own port is us.
+			if (theApp->GetPublicIP() == userid && thePrefs::GetPort() == port) {
 				return false;
 			}
 		} else {
