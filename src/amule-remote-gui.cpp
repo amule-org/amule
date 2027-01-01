@@ -2744,6 +2744,7 @@ void CKnownFilesRem::DeleteItem(CKnownFile *file)
 {
 	uint32 id = file->ECID();
 	m_downloadEvents.Forget(id);
+	m_a4afSources.Forget(id);
 	// Broadcast to every subscriber that holds a raw CKnownFile* to this object --
 	// CUpDownClient::m_uploadingfile / m_reqfile, CGenericClientListCtrl's own list, and
 	// the open-dialog registry. Subscribers strip their refs using pointer-value
@@ -3222,6 +3223,8 @@ void CKnownFilesRem::ProcessUpdate(const CECTag *reply, CECPacket *, int)
 		}
 	}
 
+	ProcessA4AFSources();
+
 	if (more) {
 		// Nothing is missing until the last page is in.
 		deferReconcile = true;
@@ -3279,6 +3282,18 @@ void CKnownFilesRem::ProcessUpdate(const CECTag *reply, CECPacket *, int)
 	if (more) {
 		DoRequery(m_full_req_cmd, m_full_req_tag);
 	}
+}
+
+void CKnownFilesRem::ProcessA4AFSources()
+{
+	m_a4afSources.Process([](uint32 client) { return theApp->clientlist->GetByID(client) != nullptr; },
+		[this](uint32 id, const CRemoteA4AFSources::IDSet &clients) {
+			CPartFile *file = static_cast<CPartFile *>(GetByID(id));
+			file->ClearA4AFList();
+			for (uint32 client : clients) {
+				file->AddA4AFSource(theApp->clientlist->GetByID(client)->GetClient());
+			}
+		});
 }
 
 CKnownFilesRem::CKnownFilesRem(CRemoteConnect *conn)
@@ -3844,36 +3859,15 @@ void CKnownFilesRem::ProcessItemUpdatePartfile(const CEC_PartFile_Tag *tag, CPar
 	// file in CKnownFilesRem::ProcessItemUpdate, so there is nothing partfile-specific
 	// to do here.
 
-	// Update A4AF sources
-	ListOfUInts32 &clientIDs = file->GetA4AFClientIDs();
-	const CECTag *a4aftag = tag->GetTagByName(EC_TAG_PARTFILE_A4AF_SOURCES);
-	if (a4aftag) {
-		file->ClearA4AFList();
-		clientIDs.clear();
-		for (CECTag::const_iterator it = a4aftag->begin(); it != a4aftag->end(); ++it) {
-			if (it->GetTagName() != EC_TAG_ECID) { // should always be this
-				continue;
-			}
-			uint32 id = it->GetInt();
-			CClientRef *src = theApp->clientlist->GetByID(id);
-			if (src) {
-				file->AddA4AFSource(src->GetClient());
-			} else {
-				// client wasn't transmitted yet, try it later
-				clientIDs.push_back(id);
+	// The clients follow the files, so ProcessA4AFSources() links them after the whole reply.
+	if (const CECTag *a4aftag = tag->GetTagByName(EC_TAG_PARTFILE_A4AF_SOURCES)) {
+		CRemoteA4AFSources::IDSet clients;
+		for (const CECTag &client : *a4aftag) {
+			if (client.GetTagName() == EC_TAG_ECID) { // should always be this
+				clients.insert(client.GetInt());
 			}
 		}
-	} else if (!clientIDs.empty()) {
-		// Process clients from the last pass whose ids were still unknown then
-		for (ListOfUInts32::iterator it = clientIDs.begin(); it != clientIDs.end();) {
-			ListOfUInts32::iterator it1 = it++;
-			uint32 id = *it1;
-			CClientRef *src = theApp->clientlist->GetByID(id);
-			if (src) {
-				file->AddA4AFSource(src->GetClient());
-				clientIDs.erase(it1);
-			}
-		}
+		m_a4afSources.Set(file->ECID(), std::move(clients));
 	}
 
 	if (!m_initialUpdate && theApp->amuledlg) {

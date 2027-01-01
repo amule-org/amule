@@ -2071,6 +2071,7 @@ void CamuleDlg::OnGUITimer(wxTimerEvent &WXUNUSED(evt))
 		if (m_transferwnd && m_transferwnd->clientlistctrl &&
 			m_activewnd == static_cast<wxWindow *>(m_transferwnd) &&
 			m_transferwnd->clientlistctrl->GetShowing()) {
+			m_transferwnd->clientlistctrl->SyncA4AFRows();
 			m_transferwnd->clientlistctrl->RefreshWaitingSources();
 		}
 

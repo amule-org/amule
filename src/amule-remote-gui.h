@@ -25,6 +25,7 @@
 #ifndef AMULE_REMOTE_GUI_H
 #define AMULE_REMOTE_GUI_H
 
+#include "A4AFSources.h"
 #include "RemoteDownloadEvents.h"
 #include "SearchEd2kSlot.h"
 #include "SearchStartRequests.h"
@@ -579,6 +580,7 @@ class CKnownFilesRem : public CRemoteContainer<CKnownFile, uint32, CEC_SharedFil
 	CPartFile *CreatePartFile(const CEC_PartFile_Tag *tag);
 
 	CRemoteDownloadEvents m_downloadEvents;
+	CRemoteA4AFSources m_a4afSources;
 
 	bool m_initialUpdate; // improved handling for first data transfer
 
@@ -631,6 +633,7 @@ public:
 	void ProcessUpdate(const CECTag *reply, CECPacket *full_req, int req_type);
 
 	void ProcessItemUpdatePartfile(const CEC_PartFile_Tag *, CPartFile *);
+	void ProcessA4AFSources();
 
 	bool FirstUpdateInFlight() const { return m_state == STATUS_REQ_SENT && m_firstUpdatePending; }
 };

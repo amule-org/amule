@@ -599,9 +599,6 @@ private:
 	bool m_isShared;
 	SourcenameItemMap m_SourcenameItemMap;
 
-	ListOfUInts32 m_A4AFClientIDs;
-	ListOfUInts32 &GetA4AFClientIDs() { return m_A4AFClientIDs; }
-
 public:
 	bool IsShared() const { return m_isShared; }
 	SourcenameItemMap &GetSourcenameItemMap() { return m_SourcenameItemMap; }
@@ -622,8 +619,21 @@ public:
 	bool IsLocalSrcRequestQueued() const { return m_localSrcReqQueued; }
 	void SetLocalSrcRequestQueued(bool value) { m_localSrcReqQueued = value; }
 
-	void AddA4AFSource(CUpDownClient *src) { m_A4AFsrclist.insert(CCLIENTREF(src, "A4AFSource")); }
-	bool RemoveA4AFSource(CUpDownClient *src) { return (m_A4AFsrclist.erase(CCLIENTREF(src, "")) > 0); }
+	// EC exports the list via EC_TAG_PARTFILE_A4AF_SOURCES; mark on change.
+	void AddA4AFSource(CUpDownClient *src)
+	{
+		if (m_A4AFsrclist.insert(CCLIENTREF(src, "A4AFSource")).second) {
+			MarkECChanged();
+		}
+	}
+	bool RemoveA4AFSource(CUpDownClient *src)
+	{
+		if (m_A4AFsrclist.erase(CCLIENTREF(src, "")) == 0) {
+			return false;
+		}
+		MarkECChanged();
+		return true;
+	}
 
 	uint64 GetLastSearchTime() const { return m_lastsearchtime; }
 	void SetLastSearchTime(uint64 time) { m_lastsearchtime = time; }

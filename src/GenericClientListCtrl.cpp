@@ -27,6 +27,7 @@
 #include <common/MenuIDs.h>
 
 #include <common/Format.h> // Needed for CFormat
+#include "A4AFSources.h"   // Needed for A4AFRows
 #include "amule.h"         // Needed for theApp
 #include "amuleDlg.h"      // Needed for CamuleDlg
 #include "SearchDlg.h"     // Needed for CSearchDlg (View Files browse tab)
@@ -244,6 +245,58 @@ void CGenericClientListCtrl::RawAddSource(CKnownFile *owner, CClientRef source, 
 	AppendItemDataNow(reinterpret_cast<wxUIntPtr>(newitem));
 }
 
+SourceItemType CGenericClientListCtrl::RowType(
+	const CKnownFile *owner, const CClientRef &source, SourceItemType type) const
+{
+	if (!IsShowingDownloadSources()) {
+		return type;
+	}
+	// A4AF_SOURCE also stands for a source on our queue: the caller does not know the owner.
+	if (source.GetRequestFile() == owner) {
+		return type == A4AF_SOURCE ? AVAILABLE_SOURCE : type;
+	}
+	return A4AF_SOURCE;
+}
+
+void CGenericClientListCtrl::SyncA4AFRows()
+{
+	if (!IsShowingDownloadSources()) {
+		return;
+	}
+
+	auto missing = A4AFRows<CClientRef>(
+		m_knownfiles,
+		[](CKnownFile *file) -> const CKnownFile::SourceSet & {
+			return dynamic_cast<CPartFile *>(file)->GetA4AFList();
+		},
+		[](const CClientRef &source) -> CKnownFile * { return source.GetRequestFile(); });
+	int itemDiff = 0;
+
+	for (ListItems::iterator it = m_ListItems.begin(); it != m_ListItems.end();) {
+		ListItems::iterator tmp = it++;
+		ClientCtrlItem_Struct *item = tmp->second;
+		if (item->GetSource().GetRequestFile() == item->GetOwner()) {
+			continue;
+		}
+		if (missing.erase({ item->GetOwner(), item->GetSource() }) == 0) {
+			RawRemoveSource(tmp);
+			--itemDiff;
+		} else if (item->GetType() != A4AF_SOURCE) {
+			item->SetType(A4AF_SOURCE);
+			RefreshItemData(reinterpret_cast<wxUIntPtr>(item));
+		}
+	}
+
+	for (const auto &row : missing) {
+		RawAddSource(row.first, row.second, A4AF_SOURCE);
+		++itemDiff;
+	}
+
+	if (itemDiff != 0) {
+		ShowSourcesCount(itemDiff);
+	}
+}
+
 void CGenericClientListCtrl::AddSource(CKnownFile *owner, const CClientRef &source, SourceItemType type)
 {
 	wxCHECK_RET(owner, "NULL owner in CGenericClientListCtrl::AddSource");
@@ -257,14 +310,7 @@ void CGenericClientListCtrl::AddSource(CKnownFile *owner, const CClientRef &sour
 		// Check if this source has been already added to this file => to be sure
 		if (cur_item->GetOwner() == owner) {
 			// Update this instance with its new setting
-			if ((type == A4AF_SOURCE) && cur_item->GetSource().GetRequestFile() &&
-				std::binary_search(m_knownfiles.begin(),
-					m_knownfiles.end(),
-					cur_item->GetSource().GetRequestFile())) {
-				cur_item->SetContents(owner, source, AVAILABLE_SOURCE);
-			} else {
-				cur_item->SetContents(owner, source, type);
-			}
+			cur_item->SetContents(owner, source, RowType(owner, source, type));
 			bFound = true;
 		} else if (type == AVAILABLE_SOURCE) {
 			// The state 'Available' is exclusive
@@ -277,7 +323,7 @@ void CGenericClientListCtrl::AddSource(CKnownFile *owner, const CClientRef &sour
 	}
 
 	if (std::binary_search(m_knownfiles.begin(), m_knownfiles.end(), owner)) {
-		RawAddSource(owner, source, type);
+		RawAddSource(owner, source, RowType(owner, source, type));
 
 		ShowSourcesCount(1);
 	}
@@ -337,15 +383,7 @@ void CGenericClientListCtrl::UpdateItem(uint32 toupdate, SourceItemType type)
 		for (ListItems::iterator it = rangeIt.first; it != rangeIt.second; ++it) {
 			ClientCtrlItem_Struct *item = it->second;
 
-			if ((type == A4AF_SOURCE) && item->GetSource().GetRequestFile() &&
-				std::binary_search(m_knownfiles.begin(),
-					m_knownfiles.end(),
-					item->GetSource().GetRequestFile())) {
-
-				item->SetType(AVAILABLE_SOURCE);
-			} else {
-				item->SetType(type);
-			}
+			item->SetType(RowType(item->GetOwner(), item->GetSource(), type));
 
 			// Repaints the row and, if sorted by a live column, schedules
 			// the throttled+idle-gated re-sort.
@@ -402,8 +440,6 @@ void CGenericClientListCtrl::ShowSources(const CKnownFileVector &files)
 				if (IsShowingDownloadSources()) {
 					const CKnownFile::SourceSet &normSources =
 						(dynamic_cast<CPartFile *>(file))->GetSourceList();
-					const CKnownFile::SourceSet &a4afSources =
-						(dynamic_cast<CPartFile *>(file))->GetA4AFList();
 
 					for (it = normSources.begin(); it != normSources.end(); ++it) {
 						switch (it->GetDownloadState()) {
@@ -415,16 +451,6 @@ void CGenericClientListCtrl::ShowSources(const CKnownFileVector &files)
 						default:
 							// Any other state
 							RawAddSource(file, *it, UNAVAILABLE_SOURCE);
-							++itemDiff;
-						}
-					}
-
-					for (it = a4afSources.begin(); it != a4afSources.end(); ++it) {
-						// Only add if the A4AF file is not in the shown list.
-						if (!std::binary_search(files.begin(),
-							    files.end(),
-							    it->GetRequestFile())) {
-							RawAddSource(file, *it, A4AF_SOURCE);
 							++itemDiff;
 						}
 					}
@@ -451,6 +477,7 @@ void CGenericClientListCtrl::ShowSources(const CKnownFileVector &files)
 	m_knownfiles = files;
 
 	ShowSourcesCount(itemDiff);
+	SyncA4AFRows();
 
 	SortList();
 

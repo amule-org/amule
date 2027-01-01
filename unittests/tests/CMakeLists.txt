@@ -4829,6 +4829,11 @@ add_test (NAME RemoteDownloadEventsTest COMMAND RemoteDownloadEventsTest)
 target_include_directories (RemoteDownloadEventsTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries (RemoteDownloadEventsTest muleunit mulecommon)
 
+add_executable (A4AFSourcesTest A4AFSourcesTest.cpp)
+add_test (NAME A4AFSourcesTest COMMAND A4AFSourcesTest)
+target_include_directories (A4AFSourcesTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries (A4AFSourcesTest muleunit mulecommon)
+
 # Download block reservations: no peer objects or network state.
 add_executable (BlockReservationTest BlockReservationTest.cpp)
 target_include_directories (BlockReservationTest PRIVATE ${CMAKE_SOURCE_DIR}/src)
