@@ -536,23 +536,14 @@ void CamuleapiApp::TextShell(const wxString & /*prompt*/)
 
 	const auto &bypass = m_apiConfig.AuthCfg().bypass;
 	if (!bypass.Empty()) {
-		const bool all_v4 = bypass.HasIPv4Wildcard();
-		const bool all_v6 = bypass.HasIPv6Wildcard();
-		const char *scope = "configured IP addresses and subnets";
-		if (all_v4 && all_v6) {
-			scope = "all IPv4 and IPv6 addresses";
-		} else if (all_v4) {
-			scope = bypass.HasIPv6Entries()
-					? "all IPv4 addresses and configured IPv6 addresses and subnets"
-					: "all IPv4 addresses";
-		} else if (all_v6) {
-			scope = bypass.HasIPv4Entries()
-					? "all IPv6 addresses and configured IPv4 addresses and subnets"
-					: "all IPv6 addresses";
-		}
 		webapi::CLogDiagnostic(LogLevel::Warning, "Auth")
-			<< "AuthBypassAllowlist enables passwordless admin sign-in for " << scope
-			<< ". Clients behind a listed proxy may inherit this access.\n";
+			<< "AuthBypassAllowlist enables passwordless admin sign-in for configured IP "
+			   "addresses and subnets. Clients behind a listed proxy may inherit this access.\n";
+		if (bypass.allow_loopback) {
+			webapi::CLogDiagnostic(LogLevel::Warning, "Auth")
+				<< "AuthBypassAllowLoopback=1 permits listed local addresses. A local proxy "
+				   "or SSH tunnel can give remote clients admin access.\n";
+		}
 	}
 	const webapi::ProxyAuthPolicy &proxy = m_apiConfig.AuthCfg().proxy;
 	if (proxy.Enabled()) {

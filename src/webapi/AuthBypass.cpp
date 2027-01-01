@@ -25,7 +25,6 @@
 #include "AuthBypass.h"
 
 #include <boost/algorithm/string/predicate.hpp>
-#include <boost/asio/ip/address.hpp>
 
 #include <algorithm>
 
@@ -59,6 +58,21 @@ bool ParseLiteral(const std::string &text, ip::address &addr)
 	addr = ip::make_address_v6(text, ec);
 	return !ec;
 }
+
+bool ParseEndpoint(const std::string &peer, ip::address &addr)
+{
+	// The socket may report a link-local IPv6 peer as fe80::1%eth0.
+	// The zone is local to the server and never part of a configured network.
+	const auto zone = peer.find('%');
+	if (!ParseLiteral(peer.substr(0, zone), addr) ||
+		(zone != std::string::npos && (!addr.is_v6() || zone + 1 == peer.size()))) {
+		return false;
+	}
+	if (addr.is_v6() && addr.to_v6().is_v4_mapped()) {
+		addr = ip::make_address_v4(ip::v4_mapped, addr.to_v6());
+	}
+	return true;
+}
 } // namespace
 
 bool AuthBypass::Add(const std::string &entry)
@@ -81,8 +95,8 @@ bool AuthBypass::Add(const std::string &entry)
 				return false;
 			}
 		}
-		if (bits == 0 && entry.substr(slash + 1) != "0") {
-			return false; // Require an explicit /0, never a missing prefix.
+		if (bits == 0) {
+			return false; // Reject both a missing prefix and /0.
 		}
 	}
 
@@ -108,34 +122,37 @@ bool AuthBypass::Add(const std::string &entry)
 	return true;
 }
 
-bool AuthBypass::HasIPv4Wildcard() const
+bool AuthBypass::CoversLoopback() const
 {
-	return std::any_of(
-		m_v4.begin(), m_v4.end(), [](const auto &net) { return net.prefix_length() == 0; });
+	// A network can contain all of 127/8 or be a smaller range anywhere inside it.
+	return Contains(ip::address_v4::loopback()) || Contains(ip::address_v6::loopback()) ||
+	       std::any_of(
+		       m_v4.begin(), m_v4.end(), [](const auto &net) { return net.network().is_loopback(); });
 }
 
-bool AuthBypass::HasIPv6Wildcard() const
+bool AuthBypass::AllowsPeer(const std::string &peer, const std::string &local) const
 {
-	return std::any_of(
-		m_v6.begin(), m_v6.end(), [](const auto &net) { return net.prefix_length() == 0; });
+	ip::address remoteAddr, localAddr;
+	if (Empty() || !ParseEndpoint(peer, remoteAddr) || !ParseEndpoint(local, localAddr)) {
+		return false;
+	}
+	// A local proxy can also connect to the server's own LAN address.
+	if (!allow_loopback && (remoteAddr.is_loopback() || remoteAddr == localAddr)) {
+		return false;
+	}
+	return Contains(remoteAddr);
 }
 
 bool AuthBypass::Contains(const std::string &peer) const
 {
-	if (Empty()) {
-		return false;
-	}
 	ip::address addr;
-	// The socket may report a link-local IPv6 peer as fe80::1%eth0.
-	// The zone is local to the server and never part of a configured network.
-	const auto zone = peer.find('%');
-	if (!ParseLiteral(peer.substr(0, zone), addr) ||
-		(zone != std::string::npos && (!addr.is_v6() || zone + 1 == peer.size()))) {
-		return false;
-	}
-	if (addr.is_v4() || addr.to_v6().is_v4_mapped()) {
-		const auto v4 =
-			addr.is_v4() ? addr.to_v4() : ip::make_address_v4(ip::v4_mapped, addr.to_v6());
+	return ParseEndpoint(peer, addr) && Contains(addr);
+}
+
+bool AuthBypass::Contains(const ip::address &addr) const
+{
+	if (addr.is_v4()) {
+		const auto v4 = addr.to_v4();
 		for (const auto &net : m_v4) {
 			if (ip::network_v4(v4, net.prefix_length()).network() == net.network()) {
 				return true;

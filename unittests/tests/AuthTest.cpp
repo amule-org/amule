@@ -442,6 +442,8 @@ TEST(Auth, AuthBypassStrictNetworkParsing)
 		     "192.0.2.0/24x",
 		     "0.0.0.0/",
 		     "::/",
+		     "0.0.0.0/0",
+		     "::/0",
 		     "0.0.0.0/00",
 		     "192.0.2.1/0",
 		     "::1/0",
@@ -463,35 +465,56 @@ TEST(Auth, AuthBypassStrictNetworkParsing)
 	ASSERT_FALSE(list.Contains("2001:db8::7fff:0:0:1"));
 }
 
-TEST(Auth, AuthBypassWildcards)
+TEST(Auth, AuthBypassLoopbackCoverage)
 {
-	AuthBypass v4;
-	ASSERT_TRUE(v4.Add("0.0.0.0/0"));
-	ASSERT_TRUE(v4.HasIPv4Wildcard());
-	ASSERT_FALSE(v4.HasIPv6Wildcard());
-	ASSERT_TRUE(v4.Contains("255.255.255.255"));
-	ASSERT_TRUE(v4.Contains("::ffff:192.0.2.1"));
-	ASSERT_FALSE(v4.Contains("::1"));
+	for (const char *entry : { "127.0.0.1",
+		     "127.255.255.255",
+		     "127.2.0.0/16",
+		     "127.0.0.0/8",
+		     "126.0.0.0/7",
+		     "0.0.0.0/1",
+		     "::ffff:127.2.0.0/112",
+		     "::1",
+		     "::/127",
+		     "::/1" }) {
+		AuthBypass list;
+		ASSERT_TRUE(list.Add(entry));
+		ASSERT_TRUE_M(list.CoversLoopback(), wxString("Missed loopback in ") + entry);
+	}
+	AuthBypass list;
+	for (const char *entry : { "126.0.0.0/8", "128.0.0.0/1", "192.0.2.1", "::", "::2/127", "8000::/1" }) {
+		ASSERT_TRUE(list.Add(entry));
+	}
+	ASSERT_FALSE(list.CoversLoopback());
+}
 
-	AuthBypass v6;
-	ASSERT_TRUE(v6.Add("::/0"));
-	ASSERT_TRUE(v6.HasIPv6Wildcard());
-	ASSERT_FALSE(v6.HasIPv4Wildcard());
-	ASSERT_TRUE(v6.Contains("ffff::1"));
-	ASSERT_TRUE(v6.Contains("fe80::1%eth0"));
-	ASSERT_FALSE(v6.Contains("192.0.2.1"));
-	ASSERT_FALSE(v6.Contains("::ffff:192.0.2.1"));
+TEST(Auth, AuthBypassRequiresBothSocketAddresses)
+{
+	AuthBypass list;
+	ASSERT_TRUE(list.Add("192.0.2.0/24"));
+	ASSERT_TRUE(list.Add("fe80::/64"));
+	ASSERT_TRUE(list.Add("127.0.0.1"));
+	ASSERT_TRUE(list.Add("::1"));
+	ASSERT_TRUE(list.AllowsPeer("192.0.2.5", "192.0.2.6"));
+	ASSERT_TRUE(list.AllowsPeer("::ffff:192.0.2.5", "192.0.2.6"));
+	ASSERT_TRUE(list.AllowsPeer("fe80::1%eth0", "fe80::2%eth0"));
+	ASSERT_FALSE(list.AllowsPeer("192.0.2.5", "192.0.2.5"));
+	ASSERT_FALSE(list.AllowsPeer("192.0.2.5", "::ffff:192.0.2.5"));
+	ASSERT_FALSE(list.AllowsPeer("::ffff:192.0.2.5", "192.0.2.5"));
+	ASSERT_FALSE(list.AllowsPeer("fe80::1%eth0", "fe80:0::1%3"));
+	ASSERT_FALSE(list.AllowsPeer("127.0.0.1", "127.0.0.2"));
+	ASSERT_FALSE(list.AllowsPeer("::1", "2001:db8::1"));
 
-	AuthBypass both;
-	ASSERT_TRUE(both.Add("0.0.0.0/0"));
-	ASSERT_TRUE(both.Add("::/0"));
-	ASSERT_FALSE(both.Empty());
-	ASSERT_TRUE(both.HasIPv4Wildcard());
-	ASSERT_TRUE(both.HasIPv6Wildcard());
-	ASSERT_TRUE(both.Contains("127.0.0.1"));
-	ASSERT_TRUE(both.Contains("2001:db8::1"));
-	ASSERT_FALSE(both.Contains(""));
-	ASSERT_FALSE(both.Contains("invalid"));
+	list.allow_loopback = true;
+	ASSERT_TRUE(list.AllowsPeer("192.0.2.5", "::ffff:192.0.2.5"));
+	ASSERT_TRUE(list.AllowsPeer("::1", "::1"));
+	ASSERT_TRUE(list.AllowsPeer("::ffff:127.0.0.1", "127.0.0.1"));
+	ASSERT_FALSE(list.AllowsPeer("127.0.0.2", "127.0.0.2"));
+	ASSERT_FALSE(list.AllowsPeer("192.0.3.1", "192.0.3.1"));
+	ASSERT_FALSE(list.AllowsPeer("192.0.2.5", ""));
+	ASSERT_FALSE(list.AllowsPeer("192.0.2.5", "invalid"));
+	ASSERT_FALSE(list.AllowsPeer("", "192.0.2.5"));
+	ASSERT_FALSE(list.AllowsPeer("invalid", "192.0.2.5"));
 }
 
 TEST(Auth, AuthBypassScopedPeer)

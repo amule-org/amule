@@ -185,7 +185,7 @@ std::string FindHeaderCaseInsensitive(
 // header names only. Even an empty value rules out address-based access.
 bool AllowAddressSession(const CHttpServer::Request &req, const webapi::AuthBypass &bypass)
 {
-	if (!bypass.Contains(req.remote_addr)) {
+	if (!bypass.AllowsPeer(req.remote_addr, req.local_addr)) {
 		return false;
 	}
 

@@ -82,6 +82,8 @@ public:
 		// only the first copy of those.
 		std::set<std::string> repeated_headers;
 		std::string body;
+		// Local IP of the accepted socket, even when listening on all interfaces.
+		std::string local_addr;
 		// Client IP as observed by the accept socket. amuleapi rate-limits by this
 		// string verbatim; an `X-Forwarded-For` honour toggle is a follow-up.
 		std::string remote_addr;

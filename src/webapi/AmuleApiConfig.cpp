@@ -194,8 +194,8 @@ bool CAmuleApiConfig::LoadAmuleapiConf(const wxString &path)
 			       "TokenFailureWindowSeconds=60\n"
 			       "TokenFailureThreshold=30\n"
 			       "TokenLockoutSeconds=300\n"
-			       "AuthBypassEnabled=0\n"
 			       "AuthBypassAllowlist=\n"
+			       "AuthBypassAllowLoopback=0\n"
 			       "AuthBypassHost=\n"
 			       "ProxyAuthHeader=\n"
 			       "ProxyAuthTrustedAddresses=\n"
@@ -320,7 +320,9 @@ bool CAmuleApiConfig::LoadAmuleapiConf(const wxString &path)
 		m_auth.token_lockout_seconds = static_cast<unsigned>(n);
 	}
 
-	if (!LoadProxyAuth(cfg) || !LoadAuthBypass(cfg)) {
+	if (!LoadAuthBypass(cfg) || !LoadProxyAuth(cfg)) {
+		m_auth.bypass = webapi::AuthBypass{};
+		m_auth.proxy = webapi::ProxyAuthPolicy{};
 		return false;
 	}
 
@@ -382,17 +384,17 @@ bool CAmuleApiConfig::LoadAmuleapiConf(const wxString &path)
 
 bool CAmuleApiConfig::LoadAuthBypass(wxFileConfig &cfg)
 {
-	m_auth.bypass = webapi::AuthBypass{};
+	webapi::AuthBypass bypass;
 	wxString s;
-	if (!cfg.Read("/Auth/AuthBypassEnabled", &s) || s.Trim(true).Trim(false) == "0") {
-		return true;
-	}
-	if (s != "1") {
-		m_lastError = "[Auth]/AuthBypassEnabled must be 0 or 1";
-		return false;
+	if (cfg.Read("/Auth/AuthBypassAllowLoopback", &s)) {
+		s.Trim(true).Trim(false);
+		if (s != "0" && s != "1") {
+			m_lastError = "[Auth]/AuthBypassAllowLoopback must be 0 or 1";
+			return false;
+		}
+		bypass.allow_loopback = (s == "1");
 	}
 
-	webapi::AuthBypass bypass;
 	if (cfg.Read("/Auth/AuthBypassHost", &s)) {
 		bypass.extra_host = std::string(s.Trim(true).Trim(false).utf8_str());
 	}
@@ -402,18 +404,16 @@ bool CAmuleApiConfig::LoadAuthBypass(wxFileConfig &cfg)
 			const std::string item(tk.GetNextToken().Trim(true).Trim(false).utf8_str());
 			if (!bypass.Add(item)) {
 				m_lastError = "invalid [Auth]/AuthBypassAllowlist entry '" + item +
-					      "': use an IP address or a CIDR network";
+					      "': use an IP address or a CIDR network (/0 is not allowed)";
 				return false;
 			}
 		}
 	}
-	// A proxy must not get admin access when its user header is missing.
-	for (const auto &peer : m_auth.proxy.trusted_addresses) {
-		if (bypass.Contains(peer)) {
-			m_lastError =
-				"[Auth]/AuthBypassAllowlist overlaps ProxyAuthTrustedAddresses: " + peer;
-			return false;
-		}
+	if (!bypass.allow_loopback && bypass.CoversLoopback()) {
+		m_lastError = "[Auth]/AuthBypassAllowlist includes loopback. A local proxy could grant "
+			      "admin access to every client. Use proxy sign-in or set "
+			      "AuthBypassAllowLoopback=1 for direct local access.";
+		return false;
 	}
 	m_auth.bypass = std::move(bypass);
 	return true;
@@ -428,7 +428,9 @@ bool CAmuleApiConfig::LoadProxyAuth(wxFileConfig &cfg)
 	if (cfg.Read("/Auth/ProxyAuthHeader", &s)) {
 		proxy.header = std::string(s.Trim(true).Trim(false).utf8_str());
 	}
-	if (!proxy.Enabled()) {
+	const auto &bypass = m_auth.bypass;
+	// A configured loopback proxy rules out local bypass even with an empty user header.
+	if (!proxy.Enabled() && !bypass.allow_loopback) {
 		return true;
 	}
 	// RFC 9110 token characters, so the name can never match a header split or folded in transit.
@@ -447,12 +449,34 @@ bool CAmuleApiConfig::LoadProxyAuth(wxFileConfig &cfg)
 			}
 			std::string canonical;
 			if (!webapi::CanonicalIpAddress(item, canonical)) {
+				if (!proxy.Enabled()) {
+					continue;
+				}
 				m_lastError = "invalid address '" + item +
 					      "' in [Auth]/ProxyAuthTrustedAddresses: list IP addresses only";
 				return false;
 			}
+			// A local proxy may connect over either address family.
+			if (bypass.allow_loopback && boost::asio::ip::make_address(canonical).is_loopback()) {
+				m_lastError = "[Auth]/AuthBypassAllowLoopback=1 conflicts with loopback in "
+					      "ProxyAuthTrustedAddresses. Use proxy sign-in instead.";
+				return false;
+			}
+			if (!proxy.Enabled()) {
+				continue;
+			}
+			// A proxy must not get admin access when its user header is missing.
+			if (bypass.Contains(canonical)) {
+				m_lastError =
+					"[Auth]/AuthBypassAllowlist overlaps ProxyAuthTrustedAddresses: " +
+					canonical;
+				return false;
+			}
 			proxy.trusted_addresses.push_back(canonical);
 		}
+	}
+	if (!proxy.Enabled()) {
+		return true;
 	}
 	// Without the list any client could name itself.
 	if (proxy.trusted_addresses.empty()) {

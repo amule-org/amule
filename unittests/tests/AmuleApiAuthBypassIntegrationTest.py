@@ -79,42 +79,38 @@ def run(daemon, api):
             config = web / 'amuleapi.conf'
             defaults = config.read_text()
 
-            def start(enabled, peers):
+            def start(allow_loopback, peers):
                 log.seek(0)
                 log.truncate()
-                config.write_text(defaults.replace('AuthBypassEnabled=0', f'AuthBypassEnabled={enabled}')
+                config.write_text(defaults.replace('AuthBypassAllowLoopback=0',
+                                                   f'AuthBypassAllowLoopback={allow_loopback}')
                                   .replace('AuthBypassHost=', 'AuthBypassHost=Web.Example:4443')
                                   .replace('AuthBypassAllowlist=', f'AuthBypassAllowlist={peers}'))
                 return running_amuleapi(api, web, ec, port, env, log, password=None)
 
-            for enabled, peers, allowed, scope in [
-                (0, '127.0.0.1', False, None),
-                (1, '', False, None),
-                (1, '192.0.2.0/24', False, 'configured IP addresses and subnets'),
-                (1, '127.0.0.0/8', True, 'configured IP addresses and subnets'),
-                (1, '::/0', False, 'all IPv6 addresses'),
-                (1, '0.0.0.0/0', True, 'all IPv4 addresses'),
-                (1, '0.0.0.0/0, ::/0', True, 'all IPv4 and IPv6 addresses'),
-                (1, '0.0.0.0/0, fd00::/8', True,
-                 'all IPv4 addresses and configured IPv6 addresses and subnets'),
-                (1, '192.0.2.0/24, ::/0', False,
-                 'all IPv6 addresses and configured IPv4 addresses and subnets'),
+            for allow_loopback, peers, allowed in [
+                (0, '', False),
+                (1, '', False),
+                (0, '192.0.2.0/24', False),
+                (1, '192.0.2.0/24', False),
+                (1, '::1', False),
+                (1, '127.0.0.0/8', True),
+                (1, '::ffff:127.0.0.1', True),
             ]:
-                with start(enabled, peers):
+                with start(allow_loopback, peers):
                     output = Path(log.name).read_text(errors='replace')
-                    warnings = [line for line in output.splitlines() if 'AuthBypassAllowlist' in line]
-                    if scope:
-                        expected = (f'[Auth] AuthBypassAllowlist enables passwordless admin sign-in for {scope}. '
-                                    'Clients behind a listed proxy may inherit this access.')
-                        assert len(warnings) == 1 and warnings[0].endswith(expected), output
-                    else:
-                        assert not warnings, output
+                    warning = ('[Auth] AuthBypassAllowlist enables passwordless admin sign-in for configured '
+                               'IP addresses and subnets. Clients behind a listed proxy may inherit this access.')
+                    local_warning = '[Auth] AuthBypassAllowLoopback=1 permits listed local addresses.'
+                    assert output.count(warning) == (1 if peers else 0), output
+                    assert output.count(local_warning) == (allow_loopback if peers else 0), output
                     request('/status', 401)
                     request('/events', 401, 'HEAD')
                     if allowed:
                         session = request('/auth/session', 200, new_cookie=True)
                         assert 'token' not in session
                     else:
+                        request('/auth/session', 401)
                         request('/auth/session', 401, headers={'X-Forwarded-For': '192.0.2.1',
                                                               'Forwarded': 'for=192.0.2.1'})
 

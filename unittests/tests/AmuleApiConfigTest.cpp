@@ -685,47 +685,91 @@ TEST(AmuleApiConfig, ProxyAuthResetsOnReload)
 	ASSERT_TRUE(cfg.AuthCfg().proxy.trusted_addresses.empty());
 }
 
-TEST(AmuleApiConfig, AuthBypassRequiresBothSettings)
+TEST(AmuleApiConfig, AuthBypassAllowlistEnablesSignIn)
 {
 	CAmuleApiConfig cfg;
 	ASSERT_TRUE(cfg.Load(MakeTmpDir("bypass-default")));
-	ASSERT_TRUE(cfg.AuthCfg().bypass.Empty());
-	const std::string enabled = "[Auth]\nAuthBypassEnabled=1\n";
-	ASSERT_TRUE(LoadHandWrittenConf("bypass-empty", enabled, cfg));
-	ASSERT_TRUE(cfg.AuthCfg().bypass.Empty());
-	ASSERT_TRUE(LoadHandWrittenConf("bypass-on",
-		enabled + "AuthBypassAllowlist=127.0.0.1, ::1, 192.0.2.0/24, 2001:db8::/32",
-		cfg));
 	const auto &list = cfg.AuthCfg().bypass;
-	ASSERT_TRUE(list.Contains("127.0.0.1"));
-	ASSERT_FALSE(list.Contains("127.0.0.2"));
-	ASSERT_TRUE(list.Contains("::ffff:127.0.0.1"));
-	ASSERT_TRUE(list.Contains("0:0:0:0:0:0:0:1"));
-	ASSERT_TRUE(list.Contains("192.0.2.255"));
+	ASSERT_TRUE(list.Empty());
+	ASSERT_FALSE(list.allow_loopback);
+	ASSERT_TRUE(LoadHandWrittenConf(
+		"bypass-lan", "[Auth]\nAuthBypassAllowlist=192.0.2.0/24, 2001:db8::/32", cfg));
+	ASSERT_TRUE(list.AllowsPeer("192.0.2.255", "192.0.2.1"));
+	ASSERT_FALSE(list.AllowsPeer("192.0.2.1", "192.0.2.1"));
 	ASSERT_FALSE(list.Contains("192.0.3.0"));
 	ASSERT_TRUE(list.Contains("2001:db8:ffff::1"));
 	ASSERT_FALSE(list.Contains("2001:db9::1"));
-	ASSERT_FALSE(list.Contains(""));
-	ASSERT_TRUE(LoadHandWrittenConf("bypass-off", "[Auth]\nAuthBypassAllowlist=127.0.0.1", cfg));
-	ASSERT_TRUE(cfg.AuthCfg().bypass.Empty());
+
+	const std::string local = "[Auth]\nAuthBypassAllowLoopback=1\n";
+	ASSERT_TRUE(LoadHandWrittenConf("bypass-empty", local + "AuthBypassAllowlist=", cfg));
+	ASSERT_TRUE(list.Empty());
+	ASSERT_FALSE(list.AllowsPeer("::1", "::1"));
+	ASSERT_TRUE(LoadHandWrittenConf("bypass-local", local + "AuthBypassAllowlist=127.0.0.1, ::1", cfg));
+	ASSERT_TRUE(list.AllowsPeer("127.0.0.1", "127.0.0.1"));
+	ASSERT_FALSE(list.Contains("127.0.0.2"));
+	ASSERT_TRUE(list.Contains("::ffff:127.0.0.1"));
+	ASSERT_TRUE(list.Contains("0:0:0:0:0:0:0:1"));
+	ASSERT_TRUE(LoadHandWrittenConf("bypass-off", "[Auth]\nAuthBypassAllowlist=", cfg));
+	ASSERT_TRUE(list.Empty());
+	ASSERT_FALSE(list.allow_loopback);
+}
+
+TEST(AmuleApiConfig, AuthBypassRequiresLoopbackOptIn)
+{
+	CAmuleApiConfig cfg;
+	for (const char *entry :
+		{ "127.0.0.1", "::1", "127.2.0.0/16", "::ffff:127.0.0.2", "0.0.0.0/1", "::/1" }) {
+		const std::string list = std::string("AuthBypassAllowlist=192.0.2.5,") + entry;
+		ASSERT_FALSE(LoadHandWrittenConf("bypass-local-off", "[Auth]\n" + list, cfg));
+		ASSERT_TRUE(cfg.AuthCfg().bypass.Empty());
+		ASSERT_TRUE(cfg.LastError().find("AuthBypassAllowLoopback=1") != std::string::npos);
+		ASSERT_TRUE(cfg.LastError().find("proxy sign-in") != std::string::npos);
+		ASSERT_TRUE(LoadHandWrittenConf(
+			"bypass-local-on", "[Auth]\nAuthBypassAllowLoopback=1\n" + list, cfg));
+	}
+	for (const char *value : { "", "2", "01", "true", "-1" }) {
+		ASSERT_FALSE(LoadHandWrittenConf("bypass-invalid-switch",
+			std::string("[Auth]\nAuthBypassAllowLoopback=") + value,
+			cfg));
+		ASSERT_TRUE(cfg.LastError().find("AuthBypassAllowLoopback") != std::string::npos);
+	}
 }
 
 TEST(AmuleApiConfig, AuthBypassRejectsInvalidOrOverlappingGrants)
 {
 	CAmuleApiConfig cfg;
-	const std::string base = "[Auth]\nAuthBypassEnabled=1\nAuthBypassAllowlist=127.0.0.1,";
-	ASSERT_FALSE(LoadHandWrittenConf("bypass-invalid", base + "bad", cfg));
-	ASSERT_TRUE(cfg.AuthCfg().bypass.Empty());
+	const std::string base = "[Auth]\nAuthBypassAllowLoopback=1\nAuthBypassAllowlist=127.0.0.1,";
+	for (const char *entry : { "bad", "*", "0.0.0.0/0", "::/0" }) {
+		ASSERT_FALSE(LoadHandWrittenConf("bypass-invalid", base + entry, cfg));
+		ASSERT_TRUE(cfg.AuthCfg().bypass.Empty());
+	}
 	ASSERT_FALSE(LoadHandWrittenConf("bypass-proxy",
 		base + "192.0.2.0/24\nProxyAuthHeader=Remote-User\n"
 		       "ProxyAuthRole=guest\nProxyAuthTrustedAddresses=::ffff:192.0.2.5",
 		cfg));
 	ASSERT_TRUE(cfg.LastError().find("ProxyAuthTrustedAddresses") != std::string::npos);
 	ASSERT_TRUE(cfg.AuthCfg().bypass.Empty());
-	ASSERT_FALSE(LoadHandWrittenConf("bypass-wildcard-proxy",
-		base + "::/0\nProxyAuthHeader=Remote-User\nProxyAuthTrustedAddresses=::1",
+	ASSERT_FALSE(cfg.AuthCfg().proxy.Enabled());
+}
+
+TEST(AmuleApiConfig, AuthBypassRejectsLoopbackProxyAcrossFamilies)
+{
+	CAmuleApiConfig cfg;
+	const std::string base = "[Auth]\nAuthBypassAllowLoopback=1\nProxyAuthTrustedAddresses=";
+	for (const char *settings : { "127.0.0.1\nProxyAuthHeader=Remote-User\nAuthBypassAllowlist=::1",
+		     "::1\nProxyAuthHeader=Remote-User\nAuthBypassAllowlist=127.0.0.1",
+		     "192.0.2.5, ::ffff:127.0.0.2\nAuthBypassAllowlist=::1",
+		     "::1" }) {
+		ASSERT_FALSE(LoadHandWrittenConf("bypass-proxy-local", base + settings, cfg));
+		ASSERT_TRUE(cfg.LastError().find("ProxyAuthTrustedAddresses") != std::string::npos);
+		ASSERT_TRUE(cfg.LastError().find("AuthBypassAllowLoopback") != std::string::npos);
+		ASSERT_TRUE(cfg.AuthCfg().bypass.Empty());
+	}
+	ASSERT_TRUE(LoadHandWrittenConf("bypass-proxy-remote",
+		base + "192.0.2.5\nProxyAuthHeader=Remote-User\nAuthBypassAllowlist=::1",
 		cfg));
-	ASSERT_TRUE(cfg.LastError().find("ProxyAuthTrustedAddresses") != std::string::npos);
-	ASSERT_FALSE(LoadHandWrittenConf("bypass-wildcard-invalid", base + "*", cfg));
-	ASSERT_TRUE(cfg.AuthCfg().bypass.Empty());
+	ASSERT_TRUE(LoadHandWrittenConf("bypass-proxy-local-lan",
+		"[Auth]\nProxyAuthTrustedAddresses=::1\nProxyAuthHeader=Remote-User\n"
+		"AuthBypassAllowlist=192.0.2.5",
+		cfg));
 }

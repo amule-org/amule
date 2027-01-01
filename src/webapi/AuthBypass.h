@@ -25,6 +25,7 @@
 #ifndef WEBAPI_AUTHBYPASS_H
 #define WEBAPI_AUTHBYPASS_H
 
+#include <boost/asio/ip/address.hpp>
 #include <boost/asio/ip/network_v4.hpp>
 #include <boost/asio/ip/network_v6.hpp>
 
@@ -40,15 +41,16 @@ class AuthBypass
 public:
 	// Optional case-insensitive Host for a named virtual host, including a non-default port.
 	std::string extra_host;
+	bool allow_loopback = false;
+
 	bool Add(const std::string &entry);
-	bool HasIPv4Entries() const { return !m_v4.empty(); }
-	bool HasIPv6Entries() const { return !m_v6.empty(); }
-	bool Empty() const { return !HasIPv4Entries() && !HasIPv6Entries(); }
-	bool HasIPv4Wildcard() const;
-	bool HasIPv6Wildcard() const;
+	bool Empty() const { return m_v4.empty() && m_v6.empty(); }
+	bool CoversLoopback() const;
 	bool Contains(const std::string &peer) const;
+	bool AllowsPeer(const std::string &peer, const std::string &local) const;
 
 private:
+	bool Contains(const boost::asio::ip::address &addr) const;
 	std::vector<boost::asio::ip::network_v4> m_v4;
 	std::vector<boost::asio::ip::network_v6> m_v6;
 };

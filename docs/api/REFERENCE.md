@@ -155,16 +155,21 @@ starting a session. Protected routes, including the event stream, require
 a valid cookie or token even from a listed address.
 
 amuleapi checks the current TCP peer against `AuthBypassAllowlist` on every use
-of an address session. Forwarded addresses are ignored. An empty list matches
-no peers. `0.0.0.0/0` covers all IPv4 clients, including IPv4-mapped IPv6 peers.
-`::/0` covers all native IPv6 clients. Remove an address from the list and
-restart amuleapi to deny that address further use of existing address sessions.
+of an address session. Forwarded addresses are ignored. An empty list disables
+address-based sign-in. Remove an address from the list and restart amuleapi
+to deny that address further use of existing address sessions.
+
+amuleapi rejects `/0` networks. Listing any part of `127.0.0.0/8` or `::1`
+requires `AuthBypassAllowLoopback=1`. This switch is also required when
+the peer IP equals the socket's local IP, including a LAN address. The peer
+must still be listed. The switch cannot be used if `ProxyAuthTrustedAddresses`
+includes a loopback address.
 
 Requests carrying `Forwarded`, `Via`, `X-Forwarded-For`, `X-Forwarded-Host`,
 `X-Forwarded-Proto`, `X-Forwarded-Port` or `X-Real-IP` cannot start or use
 an address session. Header names are case-insensitive and even an empty value
-counts. Password and reverse proxy sign-in still work. A proxy that sends none
-of these headers cannot be detected.
+counts. Password and reverse proxy sign-in still work. This check cannot
+detect SSH tunnels or TCP proxies that send no forwarding headers.
 
 To start an address session, `Host` must be a literal IP, `localhost` or the
 configured `AuthBypassHost` (case-insensitive, including any non-default port).
@@ -837,9 +842,10 @@ curl -i -X POST -H "Authorization: Bearer $TOKEN" http://$HOST/api/v1/auth/logou
 
 #### `GET /api/v1/auth/session`
 
-**Auth:** `GUEST`
+**Auth:** `GUEST` for an existing session. Address-based and reverse proxy
+sign-in can start a session without a cookie or bearer token.
 
-Returns the verified bearer's role and expiry. Useful for SPA bootstrap.
+Returns the session's role and expiry. Useful for SPA bootstrap.
 
 With [address-based sign-in](#address-based-authentication-bypass), a directly
 connected, listed peer with a missing, expired or rejected cookie gets a new
