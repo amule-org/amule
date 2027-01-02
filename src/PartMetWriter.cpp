@@ -284,7 +284,7 @@ void CPartMetWriter::Run()
 			slot->m_inFlight = false;
 			slot->m_results.emplace_back(gen, std::move(result));
 			if (slot->m_results.size() > CPartMetSaveSlot::kMaxResults) {
-				slot->m_results.pop_front();
+				slot->m_results.erase(slot->m_results.begin());
 			}
 		}
 		slot->m_idle.notify_all();

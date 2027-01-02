@@ -146,7 +146,8 @@ private:
 	CPartMetSaveRequest m_request;
 	CPartMetGen m_requestGen;
 	CPartMetGen m_inFlightGen;
-	std::deque<std::pair<CPartMetGen, CPartMetSaveResult>> m_results;
+	//! A vector: a deque allocates about 600 bytes per download even when empty.
+	std::vector<std::pair<CPartMetGen, CPartMetSaveResult>> m_results;
 };
 
 /**
