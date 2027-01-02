@@ -37,10 +37,8 @@ struct Thresholds
 	int common;
 };
 
-// Only two order statistics of the counts are read, so two partial selections give the values a
-// full sort did, in linear time: the queue sorted a linked list of every download's count ten
-// times a second, which with tens of thousands of downloads was most of an idle core's work.
-// The counts are reordered; they must not be empty.
+// This runs on every tick over every download, so select the two counts instead of sorting them
+// all. The counts are reordered; they must not be empty.
 inline Thresholds Compute(std::vector<int> &counts)
 {
 	const int n = static_cast<int>(counts.size());

@@ -1656,12 +1656,9 @@ void CPartFile::WriteCompleteSourcesCount(CMemFile *file)
 
 uint32 CPartFile::Process(uint8 m_icounter)
 {
-	// The passes between two one-second passes only serve the sources this file is reading from.
-	// A download with none, nothing buffered and no hash work pending gives them nothing to do,
-	// yet reading its state ten times a second was most of the daemon's work when idle with
-	// thousands of downloads. What else they would notice -- a field the EC change mark below
-	// watches, the flush time limit, the hashset timeout, the file handle to release -- waits for
-	// the next one-second pass, which runs everything.
+	// Only every tenth tick is a full pass; the others just serve the downloading sources. With
+	// thousands of downloads it costs a lot to find out that there are none. Everything else waits
+	// for the full pass: up to 0.9 s in amule, 2.7 s in amuled.
 	if (m_icounter < 10 && transferingsrc == 0 && m_downloadingSourcesList.empty() &&
 		m_nTotalBufferData == 0 && !HasPendingHashWork()) {
 		// The same count as at the end, so the periodic updates keep their pace.
