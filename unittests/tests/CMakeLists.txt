@@ -3847,6 +3847,11 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				${CMAKE_CURRENT_SOURCE_DIR}/KadSourceBuddyIdIntegrationTest.py $<TARGET_FILE:amuled>
 		)
 		set_tests_properties (KadSourceBuddyIdIntegrationTest PROPERTIES LABELS "integration")
+		add_test (NAME KadSourceOwnAddressIntegrationTest
+			COMMAND ${Python3_EXECUTABLE}
+				${CMAKE_CURRENT_SOURCE_DIR}/KadSourceOwnAddressIntegrationTest.py $<TARGET_FILE:amuled>
+		)
+		set_tests_properties (KadSourceOwnAddressIntegrationTest PROPERTIES LABELS "integration")
 		add_test (NAME KadSourceNatTransportsIntegrationTest
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/KadSourceNatTransportsIntegrationTest.py $<TARGET_FILE:amuled>
@@ -5229,6 +5234,7 @@ foreach (ec_wire_test IN ITEMS
 	KadReceiverKeyLogIntegrationTest
 	KadSourceBuddyIdIntegrationTest
 	KadSourceNatTransportsIntegrationTest
+	KadSourceOwnAddressIntegrationTest
 	KadSourceTagsECTest
 	KnownHistoryIntegrationTest
 	KnownMetKadAckIntegrationTest
