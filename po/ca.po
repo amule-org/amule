@@ -8490,6 +8490,10 @@ msgid "Connection attempt to %s (%s:%i) timed out."
 msgstr "L'intent de connexió a %s (%s:%i) ha excedit el temps."
 
 #: src/ServerConnect.cpp
+msgid "Asking the server to test your TCP port again."
+msgstr ""
+
+#: src/ServerConnect.cpp
 msgid "Received late result of DNS lookup, discarding."
 msgstr "S'ha rebut una resposta de DNS a destemps; es descarta."
 
@@ -8717,6 +8721,10 @@ msgstr "AVÍS: %s (%s) - %s"
 #, c-format
 msgid "Server %s (%s) rejected our login (no client ID assigned). Disconnecting."
 msgstr "El servidor %s (%s) ha rebutjat el nostre inici de sessió (no s'ha assignat cap ID de client). S'està desconnectant."
+
+#: src/ServerSocket.cpp
+msgid "The server still cannot reach your TCP port."
+msgstr ""
 
 #: src/ServerSocket.cpp
 #, c-format

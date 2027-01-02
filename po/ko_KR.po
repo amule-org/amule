@@ -8584,6 +8584,10 @@ msgid "Connection attempt to %s (%s:%i) timed out."
 msgstr "%s(%s:%i)에 접속을 시도하는데 시간이 지났습니다."
 
 #: src/ServerConnect.cpp
+msgid "Asking the server to test your TCP port again."
+msgstr ""
+
+#: src/ServerConnect.cpp
 msgid "Received late result of DNS lookup, discarding."
 msgstr "지연된 DNS 조회 결과를 받아 폐기합니다."
 
@@ -8815,6 +8819,10 @@ msgstr "경고: %s (%s) - %s"
 #, c-format
 msgid "Server %s (%s) rejected our login (no client ID assigned). Disconnecting."
 msgstr "서버 %s (%s)이(가) 로그인을 거부했습니다(클라이언트 ID가 할당되지 않음). 연결을 끊습니다."
+
+#: src/ServerSocket.cpp
+msgid "The server still cannot reach your TCP port."
+msgstr ""
 
 #: src/ServerSocket.cpp
 #, c-format

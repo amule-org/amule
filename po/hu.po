@@ -8559,6 +8559,10 @@ msgid "Connection attempt to %s (%s:%i) timed out."
 msgstr "Kapcsolódási kísérlet %s-hez (%s:%i): időtúllépés."
 
 #: src/ServerConnect.cpp
+msgid "Asking the server to test your TCP port again."
+msgstr ""
+
+#: src/ServerConnect.cpp
 msgid "Received late result of DNS lookup, discarding."
 msgstr "Elkésett válasz érkezett egy DNS tudakozáshoz, figyelmen kívül hagyva."
 
@@ -8788,6 +8792,10 @@ msgstr "FIGYELEM: %s (%s) - %s"
 #, c-format
 msgid "Server %s (%s) rejected our login (no client ID assigned). Disconnecting."
 msgstr "A(z) %s (%s) szerver elutasította a bejelentkezésünket (nem lett kliensazonosító hozzárendelve). Kapcsolat bontása."
+
+#: src/ServerSocket.cpp
+msgid "The server still cannot reach your TCP port."
+msgstr ""
 
 #: src/ServerSocket.cpp
 #, c-format

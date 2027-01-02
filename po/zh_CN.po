@@ -8489,6 +8489,10 @@ msgid "Connection attempt to %s (%s:%i) timed out."
 msgstr "连接 %s（%s:%i）的尝试超时。"
 
 #: src/ServerConnect.cpp
+msgid "Asking the server to test your TCP port again."
+msgstr ""
+
+#: src/ServerConnect.cpp
 msgid "Received late result of DNS lookup, discarding."
 msgstr "获取更新的DNS查询结果，丢弃。"
 
@@ -8716,6 +8720,10 @@ msgstr "警告: %s (%s) - %s"
 #, c-format
 msgid "Server %s (%s) rejected our login (no client ID assigned). Disconnecting."
 msgstr "服务器 %s（%s）拒绝了我们的登录（未分配客户端 ID）。正在断开连接。"
+
+#: src/ServerSocket.cpp
+msgid "The server still cannot reach your TCP port."
+msgstr ""
 
 #: src/ServerSocket.cpp
 #, c-format

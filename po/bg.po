@@ -8584,6 +8584,10 @@ msgid "Connection attempt to %s (%s:%i) timed out."
 msgstr "Опитът за свързване с %s (%s:%i) изтече."
 
 #: src/ServerConnect.cpp
+msgid "Asking the server to test your TCP port again."
+msgstr ""
+
+#: src/ServerConnect.cpp
 msgid "Received late result of DNS lookup, discarding."
 msgstr "Получен е закъснял резултат от DNS справка, отхвърля се."
 
@@ -8815,6 +8819,10 @@ msgstr "ПРЕДУПРЕЖДЕНИЕ: %s (%s) - %s"
 #, c-format
 msgid "Server %s (%s) rejected our login (no client ID assigned). Disconnecting."
 msgstr "Сървърът %s (%s) отхвърли влизането ни (не е зададен ID на клиент). Разкачане."
+
+#: src/ServerSocket.cpp
+msgid "The server still cannot reach your TCP port."
+msgstr ""
 
 #: src/ServerSocket.cpp
 #, c-format

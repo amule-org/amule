@@ -8529,6 +8529,10 @@ msgid "Connection attempt to %s (%s:%i) timed out."
 msgstr "Vypršel časový limit pokusu o připojení k %s (%s:%i)."
 
 #: src/ServerConnect.cpp
+msgid "Asking the server to test your TCP port again."
+msgstr ""
+
+#: src/ServerConnect.cpp
 msgid "Received late result of DNS lookup, discarding."
 msgstr "Přijat pozdní výsledek DNS vyhledávání, zahazuji."
 
@@ -8758,6 +8762,10 @@ msgstr "VAROVÁNÍ: %s (%s) - %s"
 #, c-format
 msgid "Server %s (%s) rejected our login (no client ID assigned). Disconnecting."
 msgstr "Server %s (%s) odmítl naše přihlášení (nebylo přiděleno ID klienta). Odpojuji se."
+
+#: src/ServerSocket.cpp
+msgid "The server still cannot reach your TCP port."
+msgstr ""
 
 #: src/ServerSocket.cpp
 #, c-format

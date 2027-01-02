@@ -8581,6 +8581,10 @@ msgid "Connection attempt to %s (%s:%i) timed out."
 msgstr "פג הזמן עבור ניסיון ההתחברות ל %s·(%s:%i)"
 
 #: src/ServerConnect.cpp
+msgid "Asking the server to test your TCP port again."
+msgstr ""
+
+#: src/ServerConnect.cpp
 msgid "Received late result of DNS lookup, discarding."
 msgstr "התקבלה תוצאה מאוחרת של חיפוש DNS, מבטל אותה."
 
@@ -8812,6 +8816,10 @@ msgstr "אזהרה: %s (%s) - %s"
 #, c-format
 msgid "Server %s (%s) rejected our login (no client ID assigned). Disconnecting."
 msgstr "השרת %s (%s) דחה את ההתחברות שלנו (לא הוקצה מזהה לקוח). מתנתק."
+
+#: src/ServerSocket.cpp
+msgid "The server still cannot reach your TCP port."
+msgstr ""
 
 #: src/ServerSocket.cpp
 #, c-format

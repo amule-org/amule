@@ -8490,6 +8490,10 @@ msgid "Connection attempt to %s (%s:%i) timed out."
 msgstr "Nỗ lực kết nối đến %s (%s:%i) đã hết thời gian chờ."
 
 #: src/ServerConnect.cpp
+msgid "Asking the server to test your TCP port again."
+msgstr ""
+
+#: src/ServerConnect.cpp
 msgid "Received late result of DNS lookup, discarding."
 msgstr "Nhận được kết quả tra cứu DNS trễ, đang loại bỏ."
 
@@ -8715,6 +8719,10 @@ msgstr "CẢNH BÁO: %s (%s) - %s"
 #, c-format
 msgid "Server %s (%s) rejected our login (no client ID assigned). Disconnecting."
 msgstr "Máy chủ %s (%s) từ chối đăng nhập của chúng ta (không được cấp client ID). Đang ngắt kết nối."
+
+#: src/ServerSocket.cpp
+msgid "The server still cannot reach your TCP port."
+msgstr ""
 
 #: src/ServerSocket.cpp
 #, c-format
