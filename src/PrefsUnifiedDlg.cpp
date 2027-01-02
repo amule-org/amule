@@ -831,6 +831,12 @@ PrefsUnifiedDlg::PrefsUnifiedDlg(wxWindow *parent)
 						       "cannot intercept the system minimize button. "
 						       "Workaround: launch aMule with `GDK_BACKEND=x11` "
 						       "to use XWayland instead."));
+				FindWindow(IDC_STARTMIN)
+					->SetToolTip(_(
+						"Enabling this makes aMule minimize itself upon start. "
+						"Some Wayland desktops cannot minimize a window. To start "
+						"in the tray instead, also turn on the tray icon and "
+						"\"Hide application window when close button is pressed\"."));
 			}
 #endif
 		} else if (pages[i].m_function == PreferencesEventsTab) {

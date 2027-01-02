@@ -481,14 +481,27 @@ static void DisableFrameSync(wxWindow *window)
 }
 #endif
 
-// Madcat - Sets Fast ED2K Links Handler on/off.
-void CamuleDlg::ShowStartupWindow(bool allowMinimized)
+// eMule's rule: Start minimized goes to the tray if Minimize to Tray is on. Wayland turns that option
+// off, and some of its compositors ignore a minimize request, so there the hide-on-close option counts.
+bool CamuleDlg::StartsInTray() const
 {
-	if (IsShown()) {
+	if (!m_wndTaskbarNotifier) {
+		return false;
+	}
+#ifdef __WXGTK__
+	if (CamuleAppCommon::IsWaylandSession()) {
+		return thePrefs::HideOnClose();
+	}
+#endif
+	return thePrefs::DoMinToTray();
+}
+
+void CamuleDlg::SetUpFirstShow()
+{
+	if (m_wasShown) {
 		return;
 	}
-
-	Show(true);
+	m_wasShown = true;
 
 #if defined(__WXGTK__) && !defined(__APPLE__)
 	DisableFrameSync(this);
@@ -503,10 +516,23 @@ void CamuleDlg::ShowStartupWindow(bool allowMinimized)
 	if (m_wndToolbar) {
 		m_wndToolbar->Realize();
 	}
+}
 
-	// Must we start minimized?
-	if (allowMinimized && thePrefs::GetStartMinimized()) {
-		Iconize(true);
+void CamuleDlg::ShowStartupWindow(bool allowMinimized)
+{
+	if (IsShown()) {
+		return;
+	}
+
+	const bool minimized = allowMinimized && thePrefs::GetStartMinimized();
+	if (minimized && StartsInTray()) {
+		HideToTray();
+	} else {
+		Show(true);
+		SetUpFirstShow();
+		if (minimized) {
+			Iconize(true);
+		}
 	}
 
 #if defined(ENABLE_VERSION_CHECK) && defined(CLIENT_GUI)
@@ -518,6 +544,7 @@ void CamuleDlg::ShowStartupWindow(bool allowMinimized)
 #endif
 }
 
+// Madcat - Sets Fast ED2K Links Handler on/off.
 void CamuleDlg::ShowED2KLinksHandler(bool show)
 {
 	// Errorchecking in case the pointer becomes invalid ...
@@ -830,6 +857,7 @@ void CamuleDlg::RestoreMainWindow()
 	// mid-transition.
 	Iconize(false);
 	Show(true);
+	SetUpFirstShow();
 	Raise();
 }
 
@@ -1878,7 +1906,8 @@ bool CamuleDlg::SaveGUIPrefs()
 	wxString section = "/Razor_Preferences/";
 
 	CacheLastShownGeometry();
-	if (m_windowGeometry.IsValid()) {
+	// A window that never left the tray has not applied its saved state, so keep what is in the file.
+	if (m_wasShown && m_windowGeometry.IsValid()) {
 		const wxRect &normal = m_windowGeometry.GetNormalRect();
 		config->Write(section + "MAIN_X_POS", (long)normal.x);
 		config->Write(section + "MAIN_Y_POS", (long)normal.y);
