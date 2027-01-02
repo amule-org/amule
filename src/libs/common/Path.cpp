@@ -421,8 +421,8 @@ wxString CPath::GetExt() const
 CPath CPath::GetPath() const
 {
 	CPath path;
-	::DoSplitPath(Printable(), &path.m_printable, NULL);
-	::DoSplitPath(m_filesystem, &path.m_filesystem, NULL);
+	::DoSplitPath(Printable(), &path.m_printable, nullptr);
+	::DoSplitPath(m_filesystem, &path.m_filesystem, nullptr);
 	path.Squash();
 
 	return path;
@@ -431,8 +431,8 @@ CPath CPath::GetPath() const
 CPath CPath::GetFullName() const
 {
 	CPath path;
-	::DoSplitPath(Printable(), NULL, &path.m_printable);
-	::DoSplitPath(m_filesystem, NULL, &path.m_filesystem);
+	::DoSplitPath(Printable(), nullptr, &path.m_printable);
+	::DoSplitPath(m_filesystem, nullptr, &path.m_filesystem);
 	path.Squash();
 
 	return path;
