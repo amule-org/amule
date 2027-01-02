@@ -7652,6 +7652,10 @@ msgid "Not available on Wayland: the protocol does not report when a window is m
 msgstr "Недоступно в Wayland: протокол не сообщает о сворачивании окна, поэтому эта опция не может перехватывать системную кнопку сворачивания. Обходной путь: запустите aMule с `GDK_BACKEND=x11`, чтобы использовать XWayland."
 
 #: src/PrefsUnifiedDlg.cpp
+msgid "Enabling this makes aMule minimize itself upon start. Some Wayland desktops cannot minimize a window. To start in the tray instead, also turn on the tray icon and \"Hide application window when close button is pressed\"."
+msgstr ""
+
+#: src/PrefsUnifiedDlg.cpp
 #, c-format
 msgid "Failed to connect Cfg to widget with the ID %d and key %s"
 msgstr "Не удалось подключить Cfg к widget с ID %d и ключом %s"

@@ -7601,6 +7601,10 @@ msgid "Not available on Wayland: the protocol does not report when a window is m
 msgstr "Niet beschikbaar op Wayland: het protocol meldt niet wanneer een venster wordt geminimaliseerd, waardoor deze optie de systeemknop voor minimaliseren niet kan onderscheppen. Workaround: start aMule met `GDK_BACKEND=x11` om in plaats daarvan XWayland te gebruiken."
 
 #: src/PrefsUnifiedDlg.cpp
+msgid "Enabling this makes aMule minimize itself upon start. Some Wayland desktops cannot minimize a window. To start in the tray instead, also turn on the tray icon and \"Hide application window when close button is pressed\"."
+msgstr ""
+
+#: src/PrefsUnifiedDlg.cpp
 #, c-format
 msgid "Failed to connect Cfg to widget with the ID %d and key %s"
 msgstr "Verbinden van Cfg met widget met ID %d en sleutel %s mislukt"
