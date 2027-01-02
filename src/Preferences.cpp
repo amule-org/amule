@@ -2163,7 +2163,7 @@ void CPreferences::SaveCats()
 		}
 
 		cfg->Flush();
-		m_savedCatCount = m_CatList.size() - 1;
+		m_savedCatCount = static_cast<long>(m_CatList.size()) - 1;
 	}
 }
 
@@ -2598,9 +2598,10 @@ bool CPreferences::UpdateCategory(uint32 cat,
 	// Only this category's group when the config holds the others already, as it does after a
 	// first SaveCats(): writing every group made each change cost as much as the whole list,
 	// and a burst of new categories cost the square of it. A new category is the one past them.
-	const long count = m_CatList.size() - 1;
+	const long count = static_cast<long>(m_CatList.size()) - 1;
+	const bool isNewest = static_cast<long>(cat) == count;
 	if (m_savedCatCount >= 0 &&
-		(count == m_savedCatCount || (count == m_savedCatCount + 1 && cat == count))) {
+		(count == m_savedCatCount || (count == m_savedCatCount + 1 && isNewest))) {
 		wxConfigBase *cfg = wxConfigBase::Get();
 		cfg->Write("/eMule/AllcatType", (int)s_allcatFilter);
 		cfg->Write("/General/Count", count);
