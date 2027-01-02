@@ -479,17 +479,19 @@ namespace
 //! depend on how the platform normalises a name for display.
 void CheckDisplayForms(const wxString &dirName, const wxString &baseName)
 {
-	const wxString dir = "/tmp/" + dirName;
+	// RemoveExt(), AddPostfix() and JoinPaths() return the separator of the system.
+	const wxString sep = wxFileName::GetPathSeparator();
+	const wxString dir = sep + "tmp" + sep + dirName;
 	const wxString file = baseName + ".avi";
-	const CPath path(dir + "/" + file);
+	const CPath path(dir + sep + file);
 
 	ASSERT_EQUALS(CPath(dir).GetPrintable(), path.GetPath().GetPrintable());
 	ASSERT_EQUALS(CPath(file).GetPrintable(), path.GetFullName().GetPrintable());
 	ASSERT_EQUALS(path.GetPrintable() + ".new", path.AppendExt("new").GetPrintable());
 	ASSERT_EQUALS(path.GetPrintable() + ".new", path.AppendExt(".new").GetPrintable());
-	ASSERT_EQUALS(CPath(dir + "/" + baseName).GetPrintable(), path.RemoveExt().GetPrintable());
+	ASSERT_EQUALS(CPath(dir + sep + baseName).GetPrintable(), path.RemoveExt().GetPrintable());
 	ASSERT_EQUALS(
-		CPath(dir + "/" + baseName + "_1.avi").GetPrintable(), path.AddPostfix("_1").GetPrintable());
+		CPath(dir + sep + baseName + "_1.avi").GetPrintable(), path.AddPostfix("_1").GetPrintable());
 	ASSERT_EQUALS(CPath(file).GetPrintable(), CPath(file).Cleanup(true, false).GetPrintable());
 	ASSERT_EQUALS(path.GetPrintable(), CPath(dir).JoinPaths(CPath(file)).GetPrintable());
 }
