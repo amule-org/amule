@@ -126,8 +126,8 @@ public:
 	//! Asks the connected server to test our TCP port again when something says that it is open and
 	//! we have a LowID. Called once a second from CamuleApp::OnCoreTimer.
 	void ProcessPortRecheck();
-	//! Asks for that test now, in place of the new login that would bring it. False when we need the
-	//! login; it also follows when the server does not answer.
+	//! Asks for that test now, in place of the new login that would bring it, unless the server has just
+	//! answered one. False when we need the login; it also follows when the server does not answer.
 	bool RecheckPortInsteadOfLogin();
 
 	bool AwaitingTestFromIP(uint32 ip);

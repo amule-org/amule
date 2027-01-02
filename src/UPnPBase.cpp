@@ -1109,11 +1109,7 @@ bool CUPnPControlPoint::AddPortMappings(const std::vector<CUPnPPortMapping> &upn
 		if (mapping.getEnabled() == "1") {
 			m_ActivePortMappingsMap[mapping.getKey()] = mapping;
 			// Send every mapping, even after one fails.
-			const bool mapped = PrivateAddPortMapping(mapping);
-			if (mapped && mapping.getProtocol() == "TCP") {
-				++m_tcpPortMappings;
-			}
-			ok = mapped && ok;
+			ok = PrivateAddPortMapping(mapping) && ok;
 		}
 	}
 
@@ -1459,7 +1455,11 @@ static std::vector<CUPnPArgumentValue> AddPortMappingArguments(const CUPnPPortMa
 
 bool CUPnPControlPoint::PrivateAddPortMapping(const CUPnPPortMapping &upnpPortMapping)
 {
-	return ExecuteOnAnyService("AddPortMapping", AddPortMappingArguments(upnpPortMapping));
+	const bool ok = ExecuteOnAnyService("AddPortMapping", AddPortMappingArguments(upnpPortMapping));
+	if (ok && upnpPortMapping.getProtocol() == "TCP") {
+		++m_tcpPortMappings;
+	}
+	return ok;
 }
 
 bool CUPnPControlPoint::DeletePortMappings(const std::vector<CUPnPPortMapping> &upnpPortMapping)

@@ -29,10 +29,13 @@ LOWID = 0x101
 SETTLED_S = 3
 # CServerPortRecheck::kAnswerTimeoutMs
 ANSWER_S = 30
+# Long enough for the daemon, which looks once a second, to ask and get the answer before the wait ends.
+SLOW_S = 3
 
 
-def run(binary, client_id, logins, recheck=None):
-    """recheck: None for a server without OP_RECHECKFIREWALL, else the ID it answers with, 0 for none."""
+def run(binary, client_id, logins, recheck=None, event_delay=0):
+    """recheck: None for a server without OP_RECHECKFIREWALL, else the ID it answers with, 0 for none.
+    event_delay: how long the router takes from the mapping to the event subscription that ends the wait."""
     asked = []
 
     def test_port(session, body):
@@ -53,7 +56,7 @@ def run(binary, client_id, logins, recheck=None):
         flags = 0 if recheck is None else SRV_TCPFLG_FIREWALL_RECHECK
         with FakeServer(host, client_id=client_id, tcp_flags=flags,
                         handlers={OP_RECHECKFIREWALL: test_port}) as server, \
-                FakeGateway(services=('ip', 'ppp'), held='ppp') as router, \
+                FakeGateway(services=('ip', 'ppp'), held='ppp', event_delay=event_delay) as router, \
                 running_daemon(binary, root, (ec_port, peer_port), stop_timeout=30) as (daemon, ec):
             assert router.first_registered.wait(15), 'the daemon did not find the router'
             assert ec.call(C['EC_OP_SERVER_ADD'], [
@@ -75,6 +78,7 @@ def run(binary, client_id, logins, recheck=None):
 if __name__ == '__main__':
     # libupnp takes no other interface.
     subprocess.run(['ip', 'link', 'set', 'private0', 'multicast', 'on'], check=True)
-    for case in ((HIGH_ID, 1), (LOWID, 2), (LOWID, 1, HIGH_ID), (LOWID, 1, LOWID), (LOWID, 2, 0)):
+    for case in ((HIGH_ID, 1), (LOWID, 2), (LOWID, 1, HIGH_ID), (LOWID, 1, LOWID), (LOWID, 2, 0),
+                 (LOWID, 1, LOWID, SLOW_S)):
         retry_port_collisions(run, Path(sys.argv[1]), *case)
     print('A HighID connection stays, and a LowID one is made again once the router answered')

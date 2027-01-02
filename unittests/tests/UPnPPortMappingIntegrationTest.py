@@ -131,12 +131,20 @@ class FakeGateway:
     announces over IPv6, first and with an IPv6 location. It refuses each action sent there with
     606, as miniupnpd in secure mode does. A url_base gateway sends a URLBase with no path and URLs
     with no leading '/', so each URL resolves only with a '/' added between them.
+
+    A held service answers its event subscription event_delay seconds late, after it took the mappings.
+    subscription is the length in seconds that it grants; libupnp renews 10 seconds before the end. A
+    gateway with restarted set knows no subscription, and refuses each renewal.
     """
 
     def __init__(self, services=('ip',), mappings=(), reject=(), reject_pinhole_actions=(),
                  firewall_ipv4_actions=False, answer_delay: float = 0.0, silent=False, held=None,
-                 ipv6=False, pinhole_mode=None, url_base=False):
+                 ipv6=False, pinhole_mode=None, url_base=False, event_delay: float = 0.0,
+                 subscription=1800):
         self.services = services
+        self.event_delay = event_delay
+        self.subscription = subscription
+        self.restarted = threading.Event()
         self.url_base = url_base
         self.reject = set(reject)
         self.reject_pinhole_actions = set(reject_pinhole_actions)
@@ -457,11 +465,16 @@ class FakeGateway:
 
             def do_SUBSCRIBE(self):
                 service = self.path.rsplit('/', 1)[-1]
+                if 'SID' in self.headers and gateway.restarted.is_set():
+                    self.reply(412)
+                    return
+                if service == gateway.held:
+                    time.sleep(gateway.event_delay)
                 gateway.callbacks[service] = self.headers.get('CALLBACK', '').strip('<>')
                 gateway.on_subscribe(service, isinstance(self.server, ThreadingHTTPServer6))
                 self.send_response(200)
                 self.send_header('SID', f'uuid:fake-{service}')
-                self.send_header('TIMEOUT', 'Second-1800')
+                self.send_header('TIMEOUT', f'Second-{gateway.subscription}')
                 self.send_header('Content-Length', '0')
                 self.end_headers()
 

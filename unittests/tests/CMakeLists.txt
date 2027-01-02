@@ -4322,7 +4322,7 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 						${CMAKE_CURRENT_SOURCE_DIR}/HeldConnectIntegrationTest.py $<TARGET_FILE:amuled>
 				)
 				set_tests_properties (HeldConnectIntegrationTest PROPERTIES LABELS "integration")
-				foreach (case IN ITEMS mapped kad refused silent old high port dropped plain_test)
+				foreach (case IN ITEMS mapped remapped kad refused silent old high port dropped plain_test)
 					add_test (NAME ServerPortRecheckIntegrationTest-${case}
 						COMMAND ${own_network} ${Python3_EXECUTABLE}
 							${CMAKE_CURRENT_SOURCE_DIR}/ServerPortRecheckIntegrationTest.py

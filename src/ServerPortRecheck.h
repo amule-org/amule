@@ -88,6 +88,8 @@ public:
 	//! The server answers with OP_IDCHANGE. It may also say nothing.
 	bool IsPending(uint64_t now) const { return m_pending && now < m_lastTry + kAnswerTimeoutMs; }
 	void Answered() { m_pending = m_loginIfSilent = false; }
+	//! Whether the server answered our last request, so that another login would bring nothing new.
+	bool WasAnswered() const { return m_asked && !m_pending; }
 
 	//! The request replaces a login, which must still come when the server does not answer.
 	void LoginIfSilent() { m_loginIfSilent = true; }

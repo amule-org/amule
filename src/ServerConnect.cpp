@@ -1144,7 +1144,7 @@ bool CServerConnect::RecheckPortInsteadOfLogin()
 	const uint64 now = ::GetTickCount64();
 	if (!connectedsocket->m_portRecheck.IsPending(now)) {
 		if (!connectedsocket->m_portRecheck.IsAnswerable(now)) {
-			return false;
+			return connectedsocket->m_portRecheck.WasAnswered();
 		}
 		SendPortRecheck();
 	}

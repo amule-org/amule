@@ -118,6 +118,19 @@ TEST(ServerPortRecheck, AServerAnswersOneRequestInItsInterval)
 	ASSERT_TRUE(recheck.IsAnswerable(kLogin + 150000));
 }
 
+// A silent server never counts as one that answered, also when its time is over.
+TEST(ServerPortRecheck, KnowsWhetherTheServerAnswered)
+{
+	CServerPortRecheck recheck = LoggedIn();
+	ASSERT_FALSE(recheck.WasAnswered());
+	recheck.Ask(kNone, kLogin);
+	ASSERT_FALSE(recheck.WasAnswered());
+	ASSERT_FALSE(recheck.IsPending(kLogin + 30000));
+	ASSERT_FALSE(recheck.WasAnswered());
+	recheck.Answered();
+	ASSERT_TRUE(recheck.WasAnswered());
+}
+
 TEST(ServerPortRecheck, StopsWhenKadClosesAgain)
 {
 	CServerPortRecheck recheck = LoggedIn();

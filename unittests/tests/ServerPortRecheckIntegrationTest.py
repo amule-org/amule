@@ -7,6 +7,7 @@ A server tests the port only at login, so a port that opens later leaves the dae
 with SRV_TCPFLG_FIREWALL_RECHECK takes OP_RECHECKFIREWALL and answers with a new OP_IDCHANGE.
 
 - mapped: the router maps the port after the login, and the daemon gets a HighID.
+- remapped: the same when the router restarts after the login, and the daemon maps the port again.
 - kad: the same when Kad peers reach the port.
 - refused: the server still cannot reach the port. The daemon says so once, and waits.
 - silent: the server does not answer. The daemon stays.
@@ -69,17 +70,18 @@ class RecheckServer(FakeServer):
 class Daemon:
     """An amuled logged in to server, on a network whose router still has to map the port."""
 
-    def __init__(self, stack, binary, server, **conf):
+    def __init__(self, stack, binary, server, router=None, **conf):
         self.server = server
         self.root = make_root(stack)
         self.ec_port, self.port = free_ports(2, peer_index=1)
-        self.router = stack.enter_context(FakeGateway(services=('ip', 'ppp'), held='ppp'))
+        self.router = stack.enter_context(router or FakeGateway(services=('ip', 'ppp'), held='ppp'))
         conf = {'sections': {'Obfuscation': {'IsClientCryptLayerSupported': 0}}, **conf}
         write_amule_conf(self.root, self.ec_port, Address=None, Port=self.port, UDPEnable=0,
                          ConnectToED2K=1, Autoconnect=0, FilterLanIPs=0, UPnPEnabled=1, **conf)
         self.proc, self.ec = stack.enter_context(
             running_daemon(binary, self.root, (self.ec_port, self.port), stop_timeout=30))
-        assert self.router.first_registered.wait(15), 'the daemon did not find the router'
+        registered = self.router.first_registered if self.router.held else self.router.registered
+        assert registered.wait(15), 'the daemon did not find the router'
         connect(self.ec, server)
 
     def map_port(self):
@@ -132,6 +134,20 @@ def check_mapped(stack, binary):
     daemon.map_port()
     wait_for(daemon.proc, 'the HighID', lambda: client_id(daemon.ec) == HIGH_ID, 15)
     time.sleep(QUIET_S)
+    assert server.asked == [daemon.port], server.asked
+    assert_same_session(server)
+
+
+def check_remapped(stack, binary):
+    server = stack.enter_context(RecheckServer(private_address(), answer=HIGH_ID))
+    # libupnp renews 2 seconds after each subscription.
+    router = FakeGateway(subscription=12)
+    daemon = Daemon(stack, binary, server, router)
+    wait_for(daemon.proc, 'the LowID', lambda: client_id(daemon.ec) == LOWID, 10)
+    time.sleep(QUIET_S)
+    assert not server.asked, 'asked although the router kept the mapping'
+    router.restarted.set()
+    wait_for(daemon.proc, 'the HighID', lambda: client_id(daemon.ec) == HIGH_ID, 20)
     assert server.asked == [daemon.port], server.asked
     assert_same_session(server)
 

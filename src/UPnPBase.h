@@ -441,8 +441,8 @@ public:
 	//! Whether a gateway exposes IGD2 WANIPv6FirewallControl, which is what an inbound IPv6
 	//! pinhole needs; a gateway that only maps IPv4 ports cannot open one.
 	bool IPv6FirewallDetected() const;
-	//! How many times a gateway accepted a new TCP port mapping, the External Connections one too. The
-	//! repeats of RefreshPortMappings() say nothing new. Read by the main thread.
+	//! How many times a gateway accepted a TCP port mapping, the External Connections one too. A mapping
+	//! sent again counts too: a router restart may have dropped it. Read by the main thread.
 	unsigned int TCPPortMappings() const { return m_tcpPortMappings.load(); }
 	//! How many AddPinhole requests a gateway granted for the TCP pinhole. A re-add after a failed
 	//! renewal counts too: a router restart may have closed it. Read by the main thread.
