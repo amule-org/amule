@@ -123,6 +123,13 @@ public:
 	CServerSocket *GetConnectedSocket() const { return connected ? connectedsocket : nullptr; }
 	void KeepConnectionAlive();
 
+	//! Asks the connected server to test our TCP port again when something says that it is open and
+	//! we have a LowID. Called once a second from CamuleApp::OnCoreTimer.
+	void ProcessPortRecheck();
+	//! Asks for that test now, in place of the new login that would bring it, unless the server has just
+	//! answered one. False when we need the login; it also follows when the server does not answer.
+	bool RecheckPortInsteadOfLogin();
+
 	bool AwaitingTestFromIP(uint32 ip);
 	bool IsConnectedObfuscated() const;
 	//! A login to this server is under way.
@@ -265,6 +272,10 @@ public:
 #endif
 
 private:
+	//! Whether the connected server takes OP_RECHECKFIREWALL and can turn our LowID into a HighID.
+	bool MayRecheckPort();
+	void SendPortRecheck();
+
 	bool connecting;
 	bool singleconnecting;
 	bool connected;

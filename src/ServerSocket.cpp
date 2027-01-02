@@ -606,6 +606,14 @@ bool CServerSocket::ProcessPacket(const uint8_t *packet, uint32 size, int8 opcod
 				serverconnect->DestroySocket(this);
 				return true;
 			}
+			const bool portRechecked = connectionstate == CS_CONNECTED &&
+						   m_portRecheck.IsPending(::GetTickCount64());
+			m_portRecheck.Answered();
+			if (portRechecked && new_id == serverconnect->GetClientID()) {
+				AddLogLineN(_("The server still cannot reach your TCP port."));
+				break;
+			}
+
 			if (thePrefs::GetSmartIdCheck()) {
 				if (!IsLowID(new_id)) {
 					thePrefs::SetSmartIdState(1);

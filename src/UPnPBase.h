@@ -405,6 +405,7 @@ private:
 	mutable CUPnPMutex m_ServiceMapMutex;
 	std::atomic<bool> m_gatewayMapped;
 	std::atomic<int> m_registering;
+	std::atomic<unsigned int> m_tcpPortMappings{ 0 };
 	std::atomic<unsigned int> m_IPv6PinholeOpenings{ 0 };
 	std::atomic<bool> m_IPv6TCPPinholeHeld{ false };
 	std::atomic<bool> m_IPv6UDPPinholeHeld{ false };
@@ -440,6 +441,9 @@ public:
 	//! Whether a gateway exposes IGD2 WANIPv6FirewallControl, which is what an inbound IPv6
 	//! pinhole needs; a gateway that only maps IPv4 ports cannot open one.
 	bool IPv6FirewallDetected() const;
+	//! How many times a gateway accepted a TCP port mapping, the External Connections one too. A mapping
+	//! sent again counts too: a router restart may have dropped it. Read by the main thread.
+	unsigned int TCPPortMappings() const { return m_tcpPortMappings.load(); }
 	//! How many AddPinhole requests a gateway granted for the TCP pinhole. A re-add after a failed
 	//! renewal counts too: a router restart may have closed it. Read by the main thread.
 	unsigned int IPv6PinholeOpenings() const { return m_IPv6PinholeOpenings.load(); }

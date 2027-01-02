@@ -37,6 +37,7 @@
 #include <vector>
 #endif
 #include "OfferFilesPolicy.h"
+#include "ServerPortRecheck.h"
 
 // CServerSocket
 
@@ -167,6 +168,7 @@ private:
 	COfferFilesConnectionPolicy m_offerFilesPolicy;
 	COfferFilesPublication m_offerFilesPublication;
 	uint16 m_connectPort = 0;
+	CServerPortRecheck m_portRecheck;
 	CNetworkAddress m_serverIPv6;
 	uint8 m_nattIPv6Flags = 0;
 #ifdef ENABLE_NAT_TRAVERSAL

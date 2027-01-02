@@ -45,6 +45,9 @@ enum OP_ClientToServerTCP
 	OP_GETSOURCES_OBFU = 0x23,
 	// <ipv6 16><port 2>[<crypt options 1><user hash 16>] server->client: dial this IPv6, as 0x35
 	OP_IPV6_CALLBACKREQUESTED = 0x26,
+	// <port 2>, 0 for the login port: test our TCP port again. Answered with OP_IDCHANGE, or not at
+	// all. Only to a server that sent SRV_TCPFLG_FIREWALL_RECHECK in this session.
+	OP_RECHECKFIREWALL = 0x27,
 	OP_SERVERLIST = 0x32,        // <count 1>(<IP 4><PORT 2>)[count] server->client
 	OP_SEARCHRESULT = 0x33,      // <count 4>(<HASH 16><ID 4><PORT 2><1 Tag_set>)[count]
 	OP_SERVERSTATUS = 0x34,      // <USER 4><FILES 4>
@@ -90,5 +93,7 @@ enum OP_ClientToServerTCP
 #define SRV_TCPFLG_PUNCH_WAKE 0x00100000
 // Server dials an address back before publishing it (ed2k-server 0.9.86+).
 #define SRV_TCPFLG_IPV6_PROBE 0x00400000
+// Server accepts OP_RECHECKFIREWALL (eNode-go, ed2k-server 0.9.95+). TCP flags only.
+#define SRV_TCPFLG_FIREWALL_RECHECK 0x00800000
 
 #endif // ED2KC2STCP_H

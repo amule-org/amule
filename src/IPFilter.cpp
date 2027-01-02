@@ -614,10 +614,16 @@ void CIPFilter::StartPendingNetworks()
 	if (!m_connectToAnyServerWhenReady && !m_startKADWhenReady) {
 		return;
 	}
-	// A server checks the port at login and nothing retries a LowID, so map first. The core timer
-	// runs this again.
+	// A server checks the port at login, and only some can check it again, so map first. The core
+	// timer runs this again.
 	if (theApp->UPnPDiscoveryPending()) {
 		return;
+	}
+	if (m_connectToAnyServerWhenReady && theApp->serverconnect->RecheckPortInsteadOfLogin()) {
+		m_connectToAnyServerWhenReady = false;
+		if (!m_startKADWhenReady) {
+			return;
+		}
 	}
 	AddLogLineC(_("Connecting"));
 	if (m_connectToAnyServerWhenReady) {

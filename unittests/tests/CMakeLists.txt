@@ -376,6 +376,9 @@ target_include_directories (KadFirewallRecheckTest PRIVATE
 )
 target_link_libraries (KadFirewallRecheckTest muleunit mulecommon)
 
+# When to ask the server for another test of our TCP port, with the clock passed in.
+add_muleunit_test (ServerPortRecheckTest)
+
 # Firewall-check replies: each peer we asked answers each kind once.
 add_executable (KadFirewallCheckRequestsTest KadFirewallCheckRequestsTest.cpp)
 add_test (NAME KadFirewallCheckRequestsTest COMMAND KadFirewallCheckRequestsTest)
@@ -4321,6 +4324,15 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 						${CMAKE_CURRENT_SOURCE_DIR}/HeldConnectIntegrationTest.py $<TARGET_FILE:amuled>
 				)
 				set_tests_properties (HeldConnectIntegrationTest PROPERTIES LABELS "integration")
+				foreach (case IN ITEMS mapped remapped kad refused silent old high port dropped plain_test)
+					add_test (NAME ServerPortRecheckIntegrationTest-${case}
+						COMMAND ${own_network} ${Python3_EXECUTABLE}
+							${CMAKE_CURRENT_SOURCE_DIR}/ServerPortRecheckIntegrationTest.py
+							$<TARGET_FILE:amuled> ${case}
+					)
+					set_tests_properties (ServerPortRecheckIntegrationTest-${case}
+						PROPERTIES LABELS "integration" SKIP_RETURN_CODE 77)
+				endforeach ()
 			endif ()
 			foreach (kad_check open bootstrap firewalled outside_port)
 				add_test (NAME KadFirewallCheckIntegrationTest-${kad_check}
@@ -5343,6 +5355,7 @@ foreach (long_test IN ITEMS
 	UdpReaskIntegrationTest-ask:70
 	GlobalSourceRequestIntegrationTest:61
 	ServerIPv6CallbackIntegrationTest:61
+	HeldConnectIntegrationTest:65
 	PacketRobustnessIntegrationTest-client:47
 	ServerListFallbackIntegrationTest:45
 	ServerFilterReconnectIntegrationTest:32
@@ -5353,6 +5366,7 @@ foreach (long_test IN ITEMS
 	ShareExclusionLifecycleIntegrationTest:39
 	StatusEventsIntegrationTest:38
 	UploadEndedIntegrationTest:35
+	ServerPortRecheckIntegrationTest-silent:36
 	SearchPagesIntegrationTest:89
 	CompletedFileDeleteIntegrationTest:29
 	SleepModeDaemonIntegrationTest:26
