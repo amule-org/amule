@@ -17,7 +17,7 @@ import time
 from DaemonConfig import daemon_env, write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, start_daemon, stop_daemon
 
-# name: amule.conf [eMule], [GUI] and environment
+# name: settings of the eMule section, of the GUI section, and the environment
 CASES = {
     'X11, Minimize to Tray': ({'MinToTray': 1}, {'HideOnClose': 0}, {'GDK_BACKEND': 'x11'}),
     # aMule takes this for a Wayland session. GTK finds no Wayland display and falls back to X11.
