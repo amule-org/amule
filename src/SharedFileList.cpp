@@ -80,7 +80,8 @@
 #include <CoreFoundation/CoreFoundation.h>
 #endif
 
-typedef std::deque<CKnownFile *> KnownFileArray;
+// A vector: a deque allocates about 600 bytes per keyword however few files it holds.
+typedef std::vector<CKnownFile *> KnownFileArray;
 
 // m_pathIndex key canonicalization. macOS hands the same filename to different subsystems
 // in different Unicode normalization forms: known.met / download names arrive decomposed
