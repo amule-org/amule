@@ -1754,8 +1754,14 @@ void CDownloadQueue::KademliaSearchFile(uint32_t searchID,
 		return;
 	}
 
-	if ((ip == Kademlia::CKademlia::GetIPAddress() || ED2KID == theApp->GetED2KID()) &&
-		tcp == thePrefs::GetPort()) {
+	// Only where we would contact the source at this address: by TCP, or by UDP for a direct callback.
+	// Any other can be a client that shares our IP. Our own record is refused by its hash.
+	const Kademlia::CPrefs *kadPrefs = Kademlia::CKademlia::GetPrefs();
+	const uint16_t verifiedPort = kadPrefs->GetVerifiedExternKadPort();
+	const uint16_t ourUdpPort = verifiedPort ? verifiedPort : kadPrefs->GetInternKadPort();
+	const bool contactedThere = type == 1 || type == 4 || (type == 6 && udp == ourUdpPort);
+	if (contactedThere && tcp == thePrefs::GetPort() &&
+		(ip == Kademlia::CKademlia::GetIPAddress() || ED2KID == theApp->GetED2KID())) {
 		AddDebugLogLineN(logKadSearch, "Trying to add myself as source, ignore");
 		return;
 	}

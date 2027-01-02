@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 aMule Team
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""A HighID downloads a file from another daemon over TCP, plain, obfuscated or on IPv6.
+"""A daemon downloads a file from another over TCP, plain, obfuscated, as a LowID with the same public IP, or on IPv6.
 
-A fake server logs both daemons in with the HighID of their address on this host. It answers the
-downloader's source request with the seeder, its crypt options and its user hash, as ed2k-server
-does. The downloader then dials the seeder. The server.met lists the server as taking obfuscated
-logins, as "require" connects to no other server. The argument after the daemon picks the case:
+A fake server logs both daemons in with the HighID of their address on this host, except the
+downloader in shared_ip. It answers the downloader's source request with the seeder, its crypt options
+and its user hash, as ed2k-server does. The downloader then dials the seeder. The server.met lists the
+server as taking obfuscated logins, as "require" connects to no other server. The argument after the
+daemon picks the case:
 - plain: neither daemon supports the crypt layer.
 - obfuscated: both support and request it, the defaults.
 - required: both require it, and the seeder refuses a plain hello.
 - mismatch: the downloader requires it and the seeder does not support it, so the downloader drops
   the source and never dials.
+- shared_ip: the downloader has a LowID behind the seeder's public IP. It dials the seeder, whose port
+  is another, and ignores the record with its own port.
 - ipv6: both daemons take ::1 as their IPv6 (AMULE_TEST_LOOPBACK_IPV6) and send it at login. The
   server lists the seeder by its IPv6 alone, so the downloader dials it over TCP6.
 """
@@ -27,7 +30,7 @@ from DaemonRunner import retry_port_collisions, running_daemon, wait_for
 from Ed2kObfuscation import ServerStream
 from Ed2kPeer import refused
 from Ed2kServer import (OP_FOUNDSOURCES, OP_FOUNDSOURCES_OBFU, OP_GETSOURCES, OP_GETSOURCES_OBFU,
-                        SRV_TCPFLG_TCPOBFUSCATION, FakeServer)
+                        OP_IDCHANGE, SRV_TCPFLG_TCPOBFUSCATION, FakeServer, Session)
 from HostAddresses import local_ipv4
 from NatTObfuscatedRig import write_server_met
 from NatTRig import OP_EDONKEYPROT, Node, number, print_failure
@@ -39,6 +42,7 @@ CASES = {
     'obfuscated': ({}, {}),
     'required': ({'IsClientCryptLayerRequired': 1}, {'IsClientCryptLayerRequired': 1}),
     'mismatch': ({'IsClientCryptLayerSupported': 0}, {'IsClientCryptLayerRequired': 1}),
+    'shared_ip': ({}, {}),
     'ipv6': ({}, {}),
 }
 # EC_TAG_CLIENT_OBFUSCATION_STATUS: OBST_ENABLED, OBST_DISABLED.
@@ -48,16 +52,19 @@ DIAL, INBOUND, TCP = 1, 2, 0
 IPV6_ROUTE = 0x40
 # A source record with this ID carries an IPv6 address after its other fields.
 IPV6_SENTINEL = 0xFFFFFFFF
+LOW_ID = 0x101
 SIZE = 1 << 20
 
 
 class SourceServer(FakeServer):
     """Logs each daemon in with the HighID of address, and gives each the other as the source: by
-    that HighID, or by ::1 alone when ipv6."""
+    that HighID, or by ::1 alone when ipv6. The daemon on lowid_port gets a LowID and address as its
+    public IP instead, and its own endpoint as one more source."""
 
-    def __init__(self, address, ipv6):
+    def __init__(self, address, ipv6, lowid_port=None):
         self.by_port = {}
         self.ipv6 = ipv6
+        self.lowid_port = lowid_port
         super().__init__(address, client_id=int.from_bytes(socket.inet_aton(address), 'little'),
                          tcp_flags=SRV_TCPFLG_TCPOBFUSCATION, backlog=2)
 
@@ -75,8 +82,15 @@ class SourceServer(FakeServer):
         super().serve(peer)
 
     def log_in(self, peer, body):
-        # Both daemons have the same HighID, so their TCP port tells them apart.
-        session = super().log_in(peer, body)
+        # Both daemons have the same IP, so their TCP port tells them apart.
+        session = Session(peer, LOW_ID, body)
+        if session.tcp_port == self.lowid_port:
+            # ID, flags, aux port, reported IP.
+            session.send(OP_IDCHANGE, struct.pack(
+                '<4I', LOW_ID, SRV_TCPFLG_TCPOBFUSCATION, 0, self.client_id))
+            self.add_session(session)
+        else:
+            session = super().log_in(peer, body)
         with self.lock:
             self.by_port[session.tcp_port] = session
         return session
@@ -88,7 +102,9 @@ class SourceServer(FakeServer):
         with self.lock:
             other = next(s for s in self.by_port.values() if s is not session)
         source_id = IPV6_SENTINEL if self.ipv6 else other.lowid
+        own = struct.pack('<IH', self.client_id, session.tcp_port)
         if opcode == OP_GETSOURCES_OBFU:
+            own += b'\0'  # No crypt options and no user hash.
             # The crypt options, with 0x80 for the user hash after them.
             record = struct.pack('<IHB', source_id, other.tcp_port, other.crypt | 0x80) + other.hash
             reply = OP_FOUNDSOURCES_OBFU
@@ -97,7 +113,8 @@ class SourceServer(FakeServer):
             reply = OP_FOUNDSOURCES
         if self.ipv6:
             record += socket.inet_pton(socket.AF_INET6, '::1')
-        session.send(reply, body[:16] + b'\x01' + record)
+        records = [own, record] if session.tcp_port == self.lowid_port else [record]
+        session.send(reply, body[:16] + bytes([len(records)]) + b''.join(records))
 
 
 def log_in(binary, nodes, server, address, stack, env):
@@ -138,13 +155,14 @@ def run(binary, case):
                         else (address, {}, {}))
     with tempfile.TemporaryDirectory(prefix='amule-tcp-download-') as directory, ExitStack() as stack:
         root = Path(directory)
-        debug = {'Debug': {'Cat_DownloadQueue': 1}}
+        debug = {'Debug': {'Cat_DownloadQueue': 1, 'Cat_PartFiles': 1}}
         seeder = Node(root / 'seeder', bind, SIZE, None, 0,
                       sections={'Obfuscation': seeder_crypt, **debug}, **emule)
         downloader = Node(root / 'downloader', bind, SIZE, None, 0,
                           sections={'Obfuscation': downloader_crypt, **debug}, **emule)
         nodes = (seeder, downloader)
-        server = stack.enter_context(SourceServer(address, ipv6))
+        server = stack.enter_context(SourceServer(
+            address, ipv6, downloader.ports[1] if case == 'shared_ip' else None))
         try:
             log_in(binary, nodes, server, address, stack, env)
             downloader.download(seeder)
@@ -160,6 +178,9 @@ def run(binary, case):
             obfuscation = CRYPT_DISABLED if case == 'plain' else OBFUSCATED
             check_connection(downloader, seeder, DIAL, obfuscation, ipv6)
             check_connection(seeder, downloader, INBOUND, obfuscation, ipv6)
+            if case == 'shared_ip':
+                ignored = f'Ignored source {address}:{downloader.ports[1]}'
+                assert ignored in downloader.log(), 'the downloader took itself as a source'
             plain_refused = refused(address, seeder.ports[1])
             assert plain_refused == (case == 'required'), (
                 f'a plain hello was {"refused" if plain_refused else "answered"}')

@@ -3847,6 +3847,11 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				${CMAKE_CURRENT_SOURCE_DIR}/KadSourceBuddyIdIntegrationTest.py $<TARGET_FILE:amuled>
 		)
 		set_tests_properties (KadSourceBuddyIdIntegrationTest PROPERTIES LABELS "integration")
+		add_test (NAME KadSourceOwnAddressIntegrationTest
+			COMMAND ${Python3_EXECUTABLE}
+				${CMAKE_CURRENT_SOURCE_DIR}/KadSourceOwnAddressIntegrationTest.py $<TARGET_FILE:amuled>
+		)
+		set_tests_properties (KadSourceOwnAddressIntegrationTest PROPERTIES LABELS "integration")
 		add_test (NAME KadSourceNatTransportsIntegrationTest
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/KadSourceNatTransportsIntegrationTest.py $<TARGET_FILE:amuled>
@@ -4264,9 +4269,9 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			)
 			set_tests_properties (ServerCallbackIntegrationTest-${family} PROPERTIES LABELS "integration")
 		endforeach ()
-		# A HighID downloads from another daemon over TCP from its own dial, plain and obfuscated,
-		# and over TCP6 on ::1.
-		set (tcp_downloads plain obfuscated required mismatch)
+		# A daemon downloads from another over TCP from its own dial, plain and obfuscated, as a LowID
+		# with the same public IP, and over TCP6 on ::1.
+		set (tcp_downloads plain obfuscated required mismatch shared_ip)
 		if (ENABLE_IPV6)
 			list (APPEND tcp_downloads ipv6)
 		endif ()
@@ -5229,6 +5234,7 @@ foreach (ec_wire_test IN ITEMS
 	KadReceiverKeyLogIntegrationTest
 	KadSourceBuddyIdIntegrationTest
 	KadSourceNatTransportsIntegrationTest
+	KadSourceOwnAddressIntegrationTest
 	KadSourceTagsECTest
 	KnownHistoryIntegrationTest
 	KnownMetKadAckIntegrationTest
