@@ -518,7 +518,6 @@ void CamuleDlg::SetUpFirstShow()
 	}
 }
 
-// Madcat - Sets Fast ED2K Links Handler on/off.
 void CamuleDlg::ShowStartupWindow(bool allowMinimized)
 {
 	if (IsShown()) {
@@ -545,6 +544,7 @@ void CamuleDlg::ShowStartupWindow(bool allowMinimized)
 #endif
 }
 
+// Madcat - Sets Fast ED2K Links Handler on/off.
 void CamuleDlg::ShowED2KLinksHandler(bool show)
 {
 	// Errorchecking in case the pointer becomes invalid ...

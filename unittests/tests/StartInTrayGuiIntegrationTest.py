@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 aMule Team
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Start minimized with Minimize to Tray on must never show the main window, until it is asked for.
+"""Start minimized with the tray icon must never show the main window, until it is asked for.
 
 The window used to be shown and then minimized. Without a window manager, as here, or on a Wayland
 compositor that ignores the minimize request, it stayed on the screen.
 """
 import ctypes
-import os
 from pathlib import Path
 import re
 import subprocess
@@ -18,6 +17,13 @@ import time
 from DaemonConfig import daemon_env, write_amule_conf
 from DaemonRunner import free_ports, retry_port_collisions, start_daemon, stop_daemon
 
+# name: amule.conf [eMule], [GUI] and environment
+CASES = {
+    'X11, Minimize to Tray': ({'MinToTray': 1}, {'HideOnClose': 0}, {'GDK_BACKEND': 'x11'}),
+    # aMule takes this for a Wayland session. GTK finds no Wayland display and falls back to X11.
+    'Wayland, hide on close': ({'MinToTray': 0}, {'HideOnClose': 1},
+                               {'GDK_BACKEND': 'wayland,x11', 'WAYLAND_DISPLAY': 'none'}),
+}
 ERROR_HANDLER = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)
 
 
@@ -84,16 +90,17 @@ def start_hidden(gui, root, env, screen):
     return proc
 
 
-def run(gui, daemon, root):
+def run(gui, daemon, root, case):
+    emule, gui_section, backend = CASES[case]
     (root / 'Incoming').mkdir()
     (root / 'Temp').mkdir()
     ports = free_ports(2, peer_index=1)
     write_amule_conf(root, ports[0], Port=ports[1], UDPEnable=0, ConfirmExit=0,
-                     StartupMinimized=1, EnableTrayIcon=1, MinToTray=1,
-                     sections={'Razor_Preferences': {
+                     StartupMinimized=1, EnableTrayIcon=1, **emule,
+                     sections={'GUI': gui_section, 'Razor_Preferences': {
                          'MAIN_X_POS': 20, 'MAIN_Y_POS': 20, 'MAIN_X_SIZE': 620,
                          'MAIN_Y_SIZE': 440, 'Maximized': 1}})
-    env = daemon_env(root, LANG='C.UTF-8', GDK_BACKEND='x11')
+    env = daemon_env(root, LANG='C.UTF-8', **backend)
     # Seed version notices and the user hash, so no first-run dialog opens.
     seed, ec = start_daemon(daemon, root, ports, env=env, console='seed-console.log')
     ec.sock.close()
@@ -117,20 +124,16 @@ def run(gui, daemon, root):
 
 
 def main():
-    if not os.environ.get('DISPLAY'):
-        print('SKIP: needs an X display (use xvfb-run).')
-        return 77
     gui, daemon = (str(Path(arg).resolve()) for arg in sys.argv[1:3])
-    if b'appindicator' not in subprocess.run(['ldd', gui], capture_output=True, check=True).stdout:
-        print('SKIP: without libayatana-appindicator, aMule turns the tray icon off here.')
-        return 77
 
-    def attempt():
+    def attempt(case):
         with tempfile.TemporaryDirectory(prefix='amule-start-in-tray-') as temporary:
-            run(gui, daemon, Path(temporary))
+            run(gui, daemon, Path(temporary), case)
 
-    retry_port_collisions(attempt)
-    print('PASS: the window stays hidden, keeps its saved state and comes back when asked for')
+    for case in CASES:
+        retry_port_collisions(attempt, case)
+        print(f'PASS: {case}: the window stays hidden, keeps its saved state and comes back when asked for',
+              flush=True)
     return 0
 
 

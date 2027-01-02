@@ -4128,16 +4128,14 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 				add_test (NAME ED2KLinksAlertGuiIntegrationTest COMMAND ${LINKS_ALERT_GUI_TEST_COMMAND})
 			endif ()
 			set_tests_properties (ED2KLinksAlertGuiIntegrationTest PROPERTIES SKIP_RETURN_CODE 77 LABELS "integration")
-			set (START_IN_TRAY_GUI_TEST_COMMAND ${Python3_EXECUTABLE}
-				${CMAKE_CURRENT_SOURCE_DIR}/StartInTrayGuiIntegrationTest.py
-				$<TARGET_FILE:amule> $<TARGET_FILE:amuled>)
-			if (AMULE_XVFB_RUN)
+			# The test needs a screen without a window manager, and a tray icon aMule keeps without a tray.
+			if (AMULE_XVFB_RUN AND WITH_LIBAYATANA_APPINDICATOR)
 				add_test (NAME StartInTrayGuiIntegrationTest
-					COMMAND ${AMULE_XVFB_RUN} -a ${START_IN_TRAY_GUI_TEST_COMMAND})
-			else ()
-				add_test (NAME StartInTrayGuiIntegrationTest COMMAND ${START_IN_TRAY_GUI_TEST_COMMAND})
+					COMMAND ${AMULE_XVFB_RUN} -a ${Python3_EXECUTABLE}
+						${CMAKE_CURRENT_SOURCE_DIR}/StartInTrayGuiIntegrationTest.py
+						$<TARGET_FILE:amule> $<TARGET_FILE:amuled>)
+				set_tests_properties (StartInTrayGuiIntegrationTest PROPERTIES LABELS "integration")
 			endif ()
-			set_tests_properties (StartInTrayGuiIntegrationTest PROPERTIES SKIP_RETURN_CODE 77 LABELS "integration")
 		endif ()
 		if (BUILD_REMOTEGUI AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
 			find_program (AMULE_XVFB_RUN xvfb-run)
