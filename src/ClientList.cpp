@@ -789,6 +789,16 @@ bool IsQuicDialPending(const CUpDownClient *client)
 	return false;
 #endif
 }
+
+//! Keeps the connection to this buddy in the tables of the routers between us.
+void KeepBuddyLinkKnown(const CUpDownClient &buddy)
+{
+	if (CClientTCPSocket *socket = buddy.GetSocket()) {
+		socket->EnableTcpKeepalive(Kademlia::CBuddyLiveness::KeepaliveIdleSeconds,
+			Kademlia::CBuddyLiveness::KeepaliveIntervalSeconds,
+			Kademlia::CBuddyLiveness::KeepaliveProbes);
+	}
+}
 } // namespace
 
 void CClientList::Process()
@@ -979,6 +989,7 @@ void CClientList::Process()
 				m_servedRefs.emplace(cur_client,
 					CCLIENTREF(cur_client, "CClientList::Process served buddy"));
 				StartServedLink(cur_client, cur_tick);
+				KeepBuddyLinkKnown(*cur_client);
 				Notify_ServerUpdateED2KInfo();
 				break;
 			}
@@ -1005,6 +1016,7 @@ void CClientList::Process()
 					"CClientList::Process KS_CONNECTED_BUDDY m_pBuddy.Link"));
 				m_nBuddyStatus = Connected;
 				m_buddyLinkedAt = cur_tick;
+				KeepBuddyLinkKnown(*cur_client);
 				++m_buddyStats.own.connected;
 				AddDebugLogLineN(logKadBuddy,
 					"Connected to buddy " + cur_client->GetFullIP() + " (" +

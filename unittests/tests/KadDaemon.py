@@ -10,7 +10,7 @@ import struct
 import time
 
 from DaemonConfig import write_amule_conf
-from DaemonRunner import free_ports, running_daemon, wait_for
+from DaemonRunner import free_ports, running_daemon, wait_for, wait_keepalive
 from ECClient import C, tag
 from KadWire import (KADEMLIA2_PING, KADEMLIA2_PONG, KADEMLIA2_SEARCH_KEY_REQ, KADEMLIA2_SEARCH_NOTES_REQ,
                      KADEMLIA2_SEARCH_RES, KADEMLIA2_SEARCH_SOURCE_REQ, parse_tags, unpack_kad_packet)
@@ -130,6 +130,12 @@ def write_private_contacts(root, count=1, *, address=None, udp_port=4672, tcp_po
         struct.pack('<4IIHHB2IB', 0xA0000000 + index, 0, 0, 1, first_ip + index, udp_port, tcp_port, version, 0, 0, 1)
         for index in range(count))
     (Path(root) / 'nodes.dat').write_bytes(struct.pack('<III', 0, 2, count) + contacts)
+
+
+def check_buddy_keepalive(proc, daemon_port, peer_port):
+    """Kademlia::CBuddyLiveness::KeepaliveIdleSeconds is set on this buddy link. Only Linux can tell."""
+    if Path('/proc/net/tcp').exists():
+        wait_keepalive(proc, daemon_port, peer_port, 240)
 
 
 def kad_stats(ec):

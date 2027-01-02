@@ -185,6 +185,29 @@ def wait_for(proc, what, check, timeout=120, interval=0.2):
     return result
 
 
+def socket_timer(local_port, remote_port):
+    """The kind of the socket's pending timer and the seconds left on it, from Linux's /proc."""
+    for name in ('tcp', 'tcp6'):
+        for line in Path('/proc/net', name).read_text().splitlines()[1:]:
+            fields = line.split()
+            if [int(address.rsplit(':', 1)[1], 16) for address in fields[1:3]] == [local_port, remote_port]:
+                kind, ticks = (int(value, 16) for value in fields[5].split(':'))
+                return kind, ticks / os.sysconf('SC_CLK_TCK')
+    raise AssertionError(f'no socket from port {local_port} to {remote_port}')
+
+
+def wait_keepalive(proc, local_port, remote_port, idle):
+    """Check that TCP keepalive sends the first probe after idle seconds, and return the seconds left."""
+    def timer():
+        return socket_timer(local_port, remote_port)
+
+    # Data just sent can still have its retransmission timer pending.
+    wait_for(proc, lambda: f'the keepalive timer; timer: {timer()}', lambda: timer()[0] == 2, 10)
+    left = timer()[1]
+    assert idle - 60 < left <= idle, f'the first probe is due in {left} s'
+    return left
+
+
 def amulecmd(binary, port, *args, env, password='regression', script='', timeout=20,
              check=False):
     """Run amulecmd against 127.0.0.1:port and return the CompletedProcess.

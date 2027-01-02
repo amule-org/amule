@@ -18,8 +18,8 @@ from pathlib import Path
 from DaemonRunner import retry_port_collisions, wait_for
 from Ed2kWire import OP_HELLOANSWER, hello, send, wait_packet
 from HostAddresses import private_address
-from KadDaemon import (LAN_MODE_TIMEOUT, UDP_KEY_SECRET, buddy_counters, kad_id, running_kad_daemon,
-                       stat, verify_key, wait_stat, write_private_contacts)
+from KadDaemon import (LAN_MODE_TIMEOUT, UDP_KEY_SECRET, buddy_counters, check_buddy_keepalive, kad_id,
+                       running_kad_daemon, stat, verify_key, wait_stat, write_private_contacts)
 from KadWire import (EXT_READS_HINT_BLOCK, EXT_REQUESTER_UDP6, EXT_SERVED_UDP6, KADEMLIA2_HELLO_REQ,
                      KADEMLIA_CALLBACK_REQ, KADEMLIA_FINDBUDDY_REQ, KADEMLIA_FINDBUDDY_RES,
                      KADEMLIA_FIREWALLED2_REQ, KADEMLIA_FIREWALLED_ACK_RES, encrypted, kad2_hello,
@@ -139,10 +139,11 @@ def wait_served(proc, ec, expected):
 
 
 def leave(proc, ec, buddies):
-    before = buddy_counters(ec)['SERVING_ENDED']
+    before = buddy_counters(ec)
     for buddy in buddies:
         buddy.sock.close()
-    wait_counter(proc, ec, 'SERVING_ENDED', before + len(buddies))
+    wait_counter(proc, ec, 'SERVING_ENDED', before['SERVING_ENDED'] + len(buddies))
+    assert buddy_counters(ec)['SERVING_TIMED_OUT'] == before['SERVING_TIMED_OUT'], 'a buddy that left timed out'
 
 
 def check_slots_fill(proc, ec, udp_port, peer_port):
@@ -151,6 +152,8 @@ def check_slots_fill(proc, ec, udp_port, peer_port):
         buddy.connect()
     wait_served(proc, ec, SERVED_LIMIT)
     assert stat(ec, 'EC_TAG_STATS_BUDDY_SERVED_LIMIT') == SERVED_LIMIT, 'served buddy limit'
+    for buddy in buddies:
+        check_buddy_keepalive(proc, peer_port, buddy.port)
     # Served buddies are not this node's own buddy.
     assert stat(ec, 'EC_TAG_STATS_BUDDY_STATUS') == BUDDY_DISCONNECTED, 'a served buddy became our own'
     counters = buddy_counters(ec)

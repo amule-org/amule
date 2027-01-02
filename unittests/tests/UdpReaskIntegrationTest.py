@@ -42,7 +42,7 @@ from Ed2kWire import (OP_ACCEPTUPLOADREQ, OP_HELLOANSWER, OP_SETREQFILEID, OP_ST
 from HostAddresses import private_address
 from KadBuddySource import (NODE_VERSION, OP_REASKCALLBACKUDP, SOURCE_PORT, BuddyNode, FakeNode, record,
                             swap_words)
-from KadDaemon import kad_stats, start_kad, write_contacts
+from KadDaemon import check_buddy_keepalive, kad_stats, start_kad, write_contacts
 from KadWire import KADEMLIA2_SEARCH_SOURCE_REQ, KADEMLIA_CALLBACK_REQ, TAG_SOURCEPORT, TAG_SOURCETYPE, tag
 from NatTRig import merge_clients, number
 from SharedFiles import wait_shared
@@ -235,6 +235,7 @@ def answer(binary, root, ipv6):
             # What comes through its buddy does not count towards a ban.
             wait_for(proc, 'the buddy link', lambda: kad_stats(ec).get(
                 C['EC_TAG_STATS_BUDDY_STATUS'], (None,))[0] == BUDDY_CONNECTED, 60)
+            check_buddy_keepalive(proc, buddy.link.getpeername()[1], buddy.tcp_port)
             check(first, rank(1), wanted, buddy=buddy)
             check(old, ('plain', OP_REASKACK, struct.pack('<H', 2)), wanted, buddy=buddy)
             check(private, rank(3, 'obfuscated'), wanted, buddy=buddy)

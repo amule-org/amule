@@ -64,6 +64,7 @@
 #include "DownloadQueue.h"              // Needed for CDownloadQueue
 #include "Server.h"                     // Needed for CServer
 #include "ServerList.h"                 // Needed for CServerList
+#include "SocketErrors.h"               // Needed for PeerStoppedAnswering
 #include "IPFilter.h"                   // Needed for CIPFilter
 #include "ListenSocket.h"               // Needed for CListenSocket
 #include "GuiEvents.h"                  // Needed for Notify_*
@@ -374,6 +375,11 @@ void CClientTCPSocket::OnClose(int nErrorCode)
 	CEMSocket::OnClose(nErrorCode);
 	if (nErrorCode) {
 		Disconnect(CFormat("Closed: %u") % nErrorCode);
+	} else if (m_client && m_client->GetKadState() == KS_CONNECTED_BUDDY &&
+		   PeerStoppedAnswering(LastError())) {
+		// TCP keepalive ends the link before the receive timeout does.
+		theApp->clientlist->RecordBuddyTimeout(m_client);
+		Disconnect("Buddy stopped answering");
 	} else {
 		Disconnect("Close");
 	}
