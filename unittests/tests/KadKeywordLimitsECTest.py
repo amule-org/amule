@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 aMule Team
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Publish Kad keyword entries to an isolated daemon: the size limits of one entry, and a full index."""
+"""Publish Kad keyword entries to an isolated daemon: the size limits of one entry, a full index and its answer."""
 import os
 import socket
 import struct
@@ -20,6 +20,7 @@ TEXT_TAGS = (TAG_FILETYPE, TAG_FILEFORMAT, TAG_MEDIA_ARTIST, TAG_MEDIA_ALBUM, TA
 NUMBER_TAGS = (TAG_SOURCES, TAG_MEDIA_LENGTH, TAG_MEDIA_BITRATE)
 FULL = 100000  # KADEMLIAMAXENTRIES
 FILES_PER_KEYWORD = 1000
+MAX_RESULTS = 300  # of one keyword search
 
 
 def named(name, *tags):
@@ -108,6 +109,8 @@ def check_full_index(ec, proc, root, udp_port, keyword):
     write_full_index(root / 'key_index.dat', keyword, files)
     start_kad(ec, proc)
     assert stat(ec, 'EC_TAG_STATS_KAD_INDEXED_KEYWORDS') == FULL
+    found = search(udp_port, keyword, keyword=True)
+    assert len(found) == MAX_RESULTS and found.keys() <= set(files), ('results of a full keyword', len(found))
 
     program = tag(TAG_FILETYPE, 0x02, b'Program')
     refresh = (files[0], named(b'full.bin', program))
@@ -129,7 +132,8 @@ def run(binary):
             check_full_index(ec, proc, root, udp_port, keyword)
     print('PASS: entries with a name over the limit skipped, the others in the packet stored; '
           'known tags kept once and within their limits, unknown tags within the budget; '
-          'a full index took a refresh and reported load 100 for a new file')
+          'a full index took a refresh and reported load 100 for a new file; '
+          'the most results of one search came in packets within the size limit')
 
 
 if __name__ == '__main__':

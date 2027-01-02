@@ -3,6 +3,7 @@
 """amuled with Kad on: start it, read its Kad state and ask it over Kad UDP."""
 from contextlib import contextmanager
 import hashlib
+import itertools
 from pathlib import Path
 import socket
 import struct
@@ -11,12 +12,14 @@ import time
 from DaemonConfig import write_amule_conf
 from DaemonRunner import free_ports, running_daemon, wait_for
 from ECClient import C, tag
-from KadWire import (KADEMLIA2_SEARCH_KEY_REQ, KADEMLIA2_SEARCH_NOTES_REQ, KADEMLIA2_SEARCH_RES,
-                     KADEMLIA2_SEARCH_SOURCE_REQ, parse_tags, unpack_kad_packet)
+from KadWire import (KADEMLIA2_PING, KADEMLIA2_PONG, KADEMLIA2_SEARCH_KEY_REQ, KADEMLIA2_SEARCH_NOTES_REQ,
+                     KADEMLIA2_SEARCH_RES, KADEMLIA2_SEARCH_SOURCE_REQ, parse_tags, unpack_kad_packet)
 
 
 FILE_SIZE = 9728000
 UDP_KEY_SECRET = 0x5eed1234
+MAX_ANSWER = 1420  # bytes of a search answer before compression, unless it holds one result
+pingers = itertools.count(1)
 
 
 def wait_ready(ec, proc):
@@ -59,23 +62,40 @@ def running_kad_daemon(binary, root, *, console='console.log', env=None, **conf)
 
 def search(udp_port, file_id, notes=False, repeats=False, keyword=False):
     """Tags per source ID, or per file for a keyword: a dict, or with repeats the (name, value) pairs as sent."""
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as peer:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as peer, \
+            socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as pinger:
         peer.bind(('127.0.0.1', 0))
-        peer.settimeout(10)
+        # A daemon takes two pings a minute from one IP.
+        pinger.bind((f'127.1.0.{next(pingers)}', 0))
+        pinger.settimeout(10)
         request = (bytes([0xE4, KADEMLIA2_SEARCH_KEY_REQ]) + file_id + struct.pack('<H', 0) if keyword
                    else bytes([0xE4, KADEMLIA2_SEARCH_NOTES_REQ]) + file_id + struct.pack('<Q', FILE_SIZE) if notes
                    else bytes([0xE4, KADEMLIA2_SEARCH_SOURCE_REQ]) + file_id
                    + struct.pack('<HQ', 0, FILE_SIZE))
         peer.sendto(request, ('127.0.0.1', udp_port))
-        response, _ = peer.recvfrom(65535)
-    response = unpack_kad_packet(response)
-    assert response[:2] == bytes([0xE4, KADEMLIA2_SEARCH_RES]), ('search', response)
-    count = struct.unpack_from('<H', response, 34)[0]
-    offset, results = 36, {}
-    for _ in range(count):
-        answer = response[offset:offset + 16]
-        tags, offset = parse_tags(response, offset + 17, response[offset + 16])
-        results[answer] = tags if repeats else dict(tags)
+        # The daemon sends in order: once the pong is here, so is the whole answer.
+        pinger.sendto(bytes([0xE4, KADEMLIA2_PING]), ('127.0.0.1', udp_port))
+        assert pinger.recvfrom(65535)[0][:2] == bytes([0xE4, KADEMLIA2_PONG])
+        peer.setblocking(False)
+        responses = []
+        try:
+            while True:
+                responses.append(unpack_kad_packet(peer.recvfrom(65535)[0]))
+        except BlockingIOError:
+            pass
+    assert responses, 'search not answered'
+    results = {}
+    for response in responses:
+        assert response[:2] == bytes([0xE4, KADEMLIA2_SEARCH_RES]), ('search', response)
+        count = struct.unpack_from('<H', response, 34)[0]
+        assert count and (count == 1 or len(response) <= MAX_ANSWER), ('answer size', count, len(response))
+        offset = 36
+        for _ in range(count):
+            answer = response[offset:offset + 16]
+            assert answer not in results, ('result sent twice', answer)
+            tags, offset = parse_tags(response, offset + 17, response[offset + 16])
+            results[answer] = tags if repeats else dict(tags)
+        assert offset == len(response), ('bytes after the last result', response[offset:])
     return results
 
 
