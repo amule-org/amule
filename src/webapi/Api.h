@@ -51,7 +51,7 @@ struct AuthOutcome
 {
 	bool ok = false;
 	CHttpServer::Response rejection;
-	CJwt::VerifyResult verified;
+	CJwt::VerifyResult verified{};
 };
 
 namespace webapi
@@ -119,10 +119,11 @@ private:
 	void BeginSession(const CHttpServer::Request &req,
 		Role role,
 		const std::string &user,
+		bool address_session,
 		CHttpServer::Response &r,
 		CJsonWriter &w);
-	// The session's `user` and `logout_url` keys.
-	void WriteSessionUser(CJsonWriter &w, const std::string &user) const;
+	// The session's `allowlisted`, `user` and `logout_url` keys.
+	void WriteSessionSource(CJsonWriter &w, const std::string &user, bool address_session) const;
 	CHttpServer::Response HandleStatus(const CHttpServer::Request &);
 	CHttpServer::Response HandleDownloads(const CHttpServer::Request &);
 	// `key` accepts the lowercase 32-char hex hash OR the decimal ECID.

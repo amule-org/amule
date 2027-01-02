@@ -614,6 +614,9 @@ private:
 			const auto ep = m_stream.socket().remote_endpoint(ec);
 			if (!ec)
 				r.remote_addr = ep.address().to_string();
+			const auto local = m_stream.socket().local_endpoint(ec);
+			if (!ec)
+				r.local_addr = local.address().to_string();
 		}
 
 		if (web_api_path::StripBasePath(m_base_path, r.target) == web_api_path::BasePathMatch::Bare) {

@@ -25,6 +25,7 @@
 #include <muleunit/test.h>
 
 #include "Auth.h"
+#include "AuthBypass.h"
 #include "ProxyAuth.h"
 
 #include "Jwt.h"
@@ -419,4 +420,129 @@ TEST(Auth, ProxyAuthUser_RepeatedHeaderRejected)
 			    .empty());
 	ASSERT_EQUALS(std::string("alice"),
 		ProxyAuthUser(p, "127.0.0.1", UserHeader("Remote-User", "alice"), { "cookie" }));
+}
+
+TEST(Auth, AuthBypassStrictNetworkParsing)
+{
+	AuthBypass list;
+	for (const char *invalid : { "",
+		     "localhost",
+		     "127.1",
+		     "127.0.1",
+		     "2130706433",
+		     "0177.0.0.1",
+		     "0x7f.0.0.1",
+		     "127.0.0.1:4713",
+		     "[::1]:4713",
+		     "::ffff:127.1",
+		     "127.0.0.1/",
+		     "192.0.2.1/24",
+		     "192.0.2.0/-1",
+		     "192.0.2.0/33",
+		     "192.0.2.0/24x",
+		     "0.0.0.0/",
+		     "::/",
+		     "0.0.0.0/0",
+		     "::/0",
+		     "0.0.0.0/00",
+		     "192.0.2.1/0",
+		     "::1/0",
+		     "*",
+		     "*/0",
+		     "192.0.2.*",
+		     "::/129",
+		     "::1/64",
+		     "fe80::1%1",
+		     "::ffff:0.0.0.0/96" }) {
+		ASSERT_TRUE_M(!list.Add(invalid), wxString("Accepted invalid address: ") + invalid);
+	}
+	ASSERT_TRUE(list.Empty());
+	ASSERT_TRUE(list.Add("::ffff:192.0.2.128/121"));
+	ASSERT_TRUE(list.Contains("192.0.2.128"));
+	ASSERT_FALSE(list.Contains("::ffff:192.0.2.127"));
+	ASSERT_TRUE(list.Add("2001:db8:0:0:8000::/65"));
+	ASSERT_TRUE(list.Contains("2001:db8::8000:0:0:1"));
+	ASSERT_FALSE(list.Contains("2001:db8::7fff:0:0:1"));
+}
+
+TEST(Auth, AuthBypassLoopbackCoverage)
+{
+	for (const char *entry : { "127.0.0.1",
+		     "127.255.255.255",
+		     "127.2.0.0/16",
+		     "127.0.0.0/8",
+		     "126.0.0.0/7",
+		     "0.0.0.0/1",
+		     "::ffff:127.2.0.0/112",
+		     "::1",
+		     "::/127",
+		     "::/1" }) {
+		AuthBypass list;
+		ASSERT_TRUE(list.Add(entry));
+		ASSERT_TRUE_M(list.CoversLoopback(), wxString("Missed loopback in ") + entry);
+	}
+	AuthBypass list;
+	for (const char *entry : { "126.0.0.0/8", "128.0.0.0/1", "192.0.2.1", "::", "::2/127", "8000::/1" }) {
+		ASSERT_TRUE(list.Add(entry));
+	}
+	ASSERT_FALSE(list.CoversLoopback());
+}
+
+TEST(Auth, AuthBypassRequiresBothSocketAddresses)
+{
+	AuthBypass list;
+	ASSERT_TRUE(list.Add("192.0.2.0/24"));
+	ASSERT_TRUE(list.Add("fe80::/64"));
+	ASSERT_TRUE(list.Add("127.0.0.1"));
+	ASSERT_TRUE(list.Add("::1"));
+	ASSERT_TRUE(list.AllowsPeer("192.0.2.5", "192.0.2.6"));
+	ASSERT_TRUE(list.AllowsPeer("::ffff:192.0.2.5", "192.0.2.6"));
+	ASSERT_TRUE(list.AllowsPeer("fe80::1%eth0", "fe80::2%eth0"));
+	ASSERT_FALSE(list.AllowsPeer("192.0.2.5", "192.0.2.5"));
+	ASSERT_FALSE(list.AllowsPeer("192.0.2.5", "::ffff:192.0.2.5"));
+	ASSERT_FALSE(list.AllowsPeer("::ffff:192.0.2.5", "192.0.2.5"));
+	ASSERT_FALSE(list.AllowsPeer("fe80::1%eth0", "fe80:0::1%3"));
+	ASSERT_FALSE(list.AllowsPeer("127.0.0.1", "127.0.0.2"));
+	ASSERT_FALSE(list.AllowsPeer("::1", "2001:db8::1"));
+
+	list.allow_loopback = true;
+	ASSERT_TRUE(list.AllowsPeer("192.0.2.5", "::ffff:192.0.2.5"));
+	ASSERT_TRUE(list.AllowsPeer("::1", "::1"));
+	ASSERT_TRUE(list.AllowsPeer("::ffff:127.0.0.1", "127.0.0.1"));
+	ASSERT_FALSE(list.AllowsPeer("127.0.0.2", "127.0.0.2"));
+	ASSERT_FALSE(list.AllowsPeer("192.0.3.1", "192.0.3.1"));
+	ASSERT_FALSE(list.AllowsPeer("192.0.2.5", ""));
+	ASSERT_FALSE(list.AllowsPeer("192.0.2.5", "invalid"));
+	ASSERT_FALSE(list.AllowsPeer("", "192.0.2.5"));
+	ASSERT_FALSE(list.AllowsPeer("invalid", "192.0.2.5"));
+}
+
+TEST(Auth, AuthBypassScopedPeer)
+{
+	AuthBypass list;
+	ASSERT_TRUE(list.Add("fe80::1"));
+	ASSERT_TRUE(list.Contains("fe80::1%eth0"));
+	ASSERT_TRUE(list.Contains("fe80::1%3"));
+	ASSERT_FALSE(list.Contains("fe80::2%eth0"));
+	ASSERT_TRUE(list.Add("127.0.0.1"));
+	ASSERT_FALSE(list.Contains("127.0.0.1%eth0"));
+}
+
+TEST(Auth, AuthBypassBrowserOrigin)
+{
+	ASSERT_TRUE(AllowBypassOrigin("localhost:4713", "http://localhost:4713", "same-origin"));
+	ASSERT_TRUE(AllowBypassOrigin("[::1]:4713", "", ""));
+	ASSERT_TRUE(AllowBypassOrigin(
+		"nas.local:4713", "http://nas.local:4713", "same-origin", "NAS.local:4713"));
+	ASSERT_TRUE(AllowBypassOrigin("NAS.local:4713", "http://nas.local:4713", "", "nas.local:4713"));
+	ASSERT_FALSE(AllowBypassOrigin("nas.local:4714", "", "", "NAS.local:4713"));
+	ASSERT_TRUE(AllowBypassOrigin("192.0.2.1", "", "none"));
+	ASSERT_FALSE(AllowBypassOrigin("", "", ""));
+	ASSERT_FALSE(AllowBypassOrigin("127.1:4713", "", ""));
+	ASSERT_FALSE(AllowBypassOrigin("[127.0.0.1]", "", ""));
+	ASSERT_FALSE(AllowBypassOrigin("site.example", "http://site.example", "same-origin"));
+	ASSERT_FALSE(AllowBypassOrigin("127.0.0.1", "null", ""));
+	ASSERT_FALSE(AllowBypassOrigin("127.0.0.1", "http://localhost", ""));
+	ASSERT_FALSE(AllowBypassOrigin("localhost", "", "same-site"));
+	ASSERT_FALSE(AllowBypassOrigin("localhost", "", "cross-site"));
 }

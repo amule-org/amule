@@ -176,6 +176,7 @@ server {
         proxy_pass http://127.0.0.1:4713;
         proxy_http_version 1.1;
         proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
     }
 }
 ```
@@ -221,6 +222,7 @@ location /amule/ {
     proxy_pass http://127.0.0.1:4713;
     proxy_http_version 1.1;
     proxy_set_header X-Forwarded-Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
 }
 ```
 
@@ -237,7 +239,90 @@ ssh -N -L 4713:127.0.0.1:4713 you@your-amule-box
 
 The API is then at `http://127.0.0.1:4713` on your own machine.
 
+### Passwordless access from trusted addresses
+
+Suppose amuleapi listens on `192.168.1.10:4713` and you want to sign in
+automatically from a trusted computer at `192.168.1.20`. Add the client's
+address to `amuleapi.conf` and restart amuleapi.
+
+```ini
+[Auth]
+AuthBypassAllowlist=192.168.1.20
+```
+
+**Anyone connecting from a listed address can read shared files and delete
+completed files.** This includes other users of the listed computer.
+
+A valid guest session stays guest, but a listed client can start an admin
+session simply by omitting the guest cookie.
+
+The Web UI gets a session cookie automatically. For address sessions it hides
+the sign-out button because a listed client can immediately start another session.
+If the session ends, the UI tries to sign in again once. To revoke access,
+remove the address or clear `AuthBypassAllowlist` and restart amuleapi.
+
+Scripts can request a token without sending a password. Use it on subsequent
+requests, including the event stream.
+
+```sh
+API=http://192.168.1.10:4713/api/v1
+TOKEN=$(curl -fsS "$API/auth/session?include_token=true" | jq -er .token)
+curl -fsS -H "Authorization: Bearer $TOKEN" "$API/status"
+```
+
+Automatic sign-in is off by default. An empty list grants no access.
+You can mix IPv4 and IPv6 addresses and networks, e.g. `192.0.2.15,2001:db8:42::/64`.
+Use `192.0.2.0/24` for the network and `192.0.2.15` for one machine.
+amuleapi refuses to start if an entry is invalid, a network has host bits
+set or the prefix is `/0`.
+
+List individual devices where possible. **Do not list a proxy, router or
+container gateway, even as part of a subnet.** In Docker, amuleapi may see
+the same gateway address (such as `172.17.0.1`) for several clients.
+Listing that address can give all of them admin access.
+
+With a nonempty list, amuleapi logs a warning at startup and sends
+`frame-ancestors 'self'`. Dashboards on other origins cannot embed the Web UI.
+
+Open the UI by IP address or `localhost`. To use a hostname, set
+`AuthBypassHost=amule.example.com` to match the browser's `Host` header,
+including any non-default port. The comparison ignores case. The client
+still has to be on the list each time it uses the session.
+The listener, EC login and password requirement for non-loopback binds
+stay the same.
+
+#### Signing in on the same machine
+
+For direct access through `localhost`, list the loopback addresses you use
+and explicitly allow local connections.
+
+```ini
+[Auth]
+AuthBypassAllowlist=127.0.0.1,::1
+AuthBypassAllowLoopback=1
+```
+
+**Do not enable this switch if a reverse proxy runs on the same machine.**
+Anyone connecting through a local proxy or SSH tunnel can appear local and
+get admin access. SSH tunnels and TCP proxies send no forwarding headers, so the
+[header check](api/REFERENCE.md#address-based-authentication-bypass) cannot
+detect them. Use [proxy sign-in](#signing-in-at-the-proxy) for a reverse
+proxy. amuleapi refuses to start with `AuthBypassAllowLoopback=1` if
+`ProxyAuthTrustedAddresses` contains any loopback address.
+
+The switch alone grants no access. By default, amuleapi refuses to start
+if the list includes any part of `127.0.0.0/8` or `::1`, even within a wider
+network. A connection from the server's own LAN address to that same
+address also requires the switch and a matching entry.
+
 ### Signing in at the proxy
+
+amuleapi sees the proxy's address, regardless of `X-Forwarded-For`.
+Requests with recognized forwarding headers cannot start or use an address
+session. Password and proxy sign-in still work. To pass a user name or
+assign the guest role, use the proxy settings below. An address cannot
+appear in both `AuthBypassAllowlist` and `ProxyAuthTrustedAddresses` while
+both features are active.
 
 If the proxy already asks users to sign in (nginx basic auth, or a single
 sign-on service such as Authelia, Authentik or oauth2-proxy), amuleapi can take
@@ -277,6 +362,7 @@ location / {
     proxy_pass http://127.0.0.1:4713;
     proxy_http_version 1.1;
     proxy_set_header X-Forwarded-Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header Remote-User $remote_user;
 }
 ```
@@ -293,6 +379,7 @@ location / {
     proxy_pass http://127.0.0.1:4713;
     proxy_http_version 1.1;
     proxy_set_header X-Forwarded-Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header Remote-User $auth_user;
 }
 
@@ -337,6 +424,9 @@ LoginLockoutSeconds=300   ; ...locks that address out for this long
 TokenFailureWindowSeconds=60
 TokenFailureThreshold=30  ; same, for rejected tokens on any other endpoint
 TokenLockoutSeconds=300
+AuthBypassAllowlist=      ; comma-separated IPs or CIDRs, empty to disable
+AuthBypassAllowLoopback=0 ; permit listed addresses on the same machine
+AuthBypassHost=           ; optional named Host, including non-default port
 ProxyAuthHeader=          ; user header from a signed-in proxy, e.g. Remote-User
 ProxyAuthTrustedAddresses= ; the proxy's addresses, e.g. 127.0.0.1,::1
 ProxyAuthRole=admin       ; role for every user the proxy lets in

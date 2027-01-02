@@ -31,6 +31,7 @@
 
 #include <wx/string.h>
 
+#include "AuthBypass.h"
 #include "Credentials.h"
 #include "ProxyAuth.h"
 
@@ -94,6 +95,7 @@ public:
 		unsigned token_failure_threshold = 30;
 		unsigned token_lockout_seconds = 300;
 		webapi::ProxyAuthPolicy proxy;
+		webapi::AuthBypass bypass;
 	};
 
 	struct Metrics
@@ -207,6 +209,7 @@ private:
 
 	bool LoadAmuleapiConf(const wxString &path);
 	bool LoadProxyAuth(wxFileConfig &cfg);
+	bool LoadAuthBypass(wxFileConfig &cfg);
 	bool LoadJwtSecret(const wxString &path);
 	bool LoadPasswords(const wxString &path);
 

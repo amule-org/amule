@@ -540,6 +540,17 @@ void CamuleapiApp::TextShell(const wxString & /*prompt*/)
 		return;
 	}
 
+	const auto &bypass = m_apiConfig.AuthCfg().bypass;
+	if (!bypass.Empty()) {
+		webapi::CLogDiagnostic(LogLevel::Warning, "Auth")
+			<< "AuthBypassAllowlist enables passwordless admin sign-in for configured IP "
+			   "addresses and subnets. Clients behind a listed proxy may inherit this access.\n";
+		if (bypass.allow_loopback) {
+			webapi::CLogDiagnostic(LogLevel::Warning, "Auth")
+				<< "AuthBypassAllowLoopback=1 permits listed local addresses. A local proxy "
+				   "or SSH tunnel can give remote clients admin access.\n";
+		}
+	}
 	const webapi::ProxyAuthPolicy &proxy = m_apiConfig.AuthCfg().proxy;
 	if (proxy.Enabled()) {
 		std::string trusted;
