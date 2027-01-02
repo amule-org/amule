@@ -188,8 +188,8 @@ void CPartMetSaveSlot::WaitIdle()
 std::vector<std::pair<CPartMetGen, CPartMetSaveResult>> CPartMetSaveSlot::TakeResults()
 {
 	std::lock_guard<std::mutex> lock(m_mutex);
-	std::vector<std::pair<CPartMetGen, CPartMetSaveResult>> results(m_results.begin(), m_results.end());
-	m_results.clear();
+	std::vector<std::pair<CPartMetGen, CPartMetSaveResult>> results;
+	results.swap(m_results);
 	return results;
 }
 
