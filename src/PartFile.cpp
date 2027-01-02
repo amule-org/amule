@@ -1656,6 +1656,24 @@ void CPartFile::WriteCompleteSourcesCount(CMemFile *file)
 
 uint32 CPartFile::Process(uint8 m_icounter)
 {
+	// Only every tenth tick is a full pass; the others just serve the downloading sources. With
+	// thousands of downloads it costs a lot to find out that there are none. Everything else waits
+	// for the full pass: up to 0.9 s in amule, 2.7 s in amuled.
+	if (m_icounter < 10 && transferingsrc == 0 && m_downloadingSourcesList.empty() &&
+		m_nTotalBufferData == 0 && !HasPendingHashWork()) {
+		// The same count as at the end, so the periodic updates keep their pace.
+		if (++m_count >= 30) {
+			m_count = 0;
+			UpdateAutoDownPriority();
+			if (m_bPercentUpdated == false) {
+				UpdateCompletedInfos();
+			}
+			m_bPercentUpdated = false;
+		}
+		// No source is downloading, so the rate the full pass would return is 0 as well.
+		return 0;
+	}
+
 	// Partfiles have ~20 EC-exported fields that change frequently and independently.
 	// Per-field hooks have diminishing returns when the file is actively transferring
 	// anyway, so the mark here stays coarse -- but it is not unconditional. "Process() ran"

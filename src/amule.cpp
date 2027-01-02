@@ -2886,9 +2886,18 @@ void CamuleApp::OnCoreTimer(CTimerEvent &WXUNUSED(evt))
 		// the tree does, and a wxString read concurrently with an assignment is a race
 		// whatever the value.
 		if (freeSpaceThread) {
-			freeSpaceThread->SetPaths(thePrefs::GetTempDir(),
-				thePrefs::GetIncomingDir(),
-				downloadqueue->GetPartFileDirs());
+			// A part file keeps its folder while it is in the queue, so look again only when the
+			// list changes. Read the generation first: a change during the walk is then seen a
+			// second later.
+			static uint64 partFileDirsGeneration = ~(uint64)0;
+			static std::vector<CPath> partFileDirs;
+			const uint64 generation = downloadqueue->GetListGeneration();
+			if (generation != partFileDirsGeneration) {
+				partFileDirsGeneration = generation;
+				partFileDirs = downloadqueue->GetPartFileDirs();
+			}
+			freeSpaceThread->SetPaths(
+				thePrefs::GetTempDir(), thePrefs::GetIncomingDir(), partFileDirs);
 		}
 		clientcredits->Process();
 		clientlist->Process();
