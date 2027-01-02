@@ -233,6 +233,15 @@ public:
 private:
 	//! Contains the printable filename, for use in the UI.
 	wxString m_printable;
+	//! m_printable is left empty when it equals m_filesystem, which it nearly always does, instead of
+	//! holding a second copy of the name. Read it through Printable().
+	const wxString &Printable() const { return m_printable.empty() ? m_filesystem : m_printable; }
+	void Squash()
+	{
+		if (m_printable == m_filesystem) {
+			m_printable.clear();
+		}
+	}
 	//! Contains the "raw" filename, for use in system-calls,
 	//! as well as in wxWidgets file functions.
 	wxString m_filesystem;
@@ -253,7 +262,7 @@ template <> inline CFormat &CFormat::operator%(CPath value)
  */
 inline int CmpAny(const CPath &ArgA, const CPath &ArgB)
 {
-	return ArgA.m_printable.CmpNoCase(ArgB.m_printable);
+	return ArgA.Printable().CmpNoCase(ArgB.Printable());
 }
 
 /**

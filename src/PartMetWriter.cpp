@@ -188,8 +188,8 @@ void CPartMetSaveSlot::WaitIdle()
 std::vector<std::pair<CPartMetGen, CPartMetSaveResult>> CPartMetSaveSlot::TakeResults()
 {
 	std::lock_guard<std::mutex> lock(m_mutex);
-	std::vector<std::pair<CPartMetGen, CPartMetSaveResult>> results(m_results.begin(), m_results.end());
-	m_results.clear();
+	std::vector<std::pair<CPartMetGen, CPartMetSaveResult>> results;
+	results.swap(m_results);
 	return results;
 }
 
@@ -284,7 +284,7 @@ void CPartMetWriter::Run()
 			slot->m_inFlight = false;
 			slot->m_results.emplace_back(gen, std::move(result));
 			if (slot->m_results.size() > CPartMetSaveSlot::kMaxResults) {
-				slot->m_results.pop_front();
+				slot->m_results.erase(slot->m_results.begin());
 			}
 		}
 		slot->m_idle.notify_all();

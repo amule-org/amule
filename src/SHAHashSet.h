@@ -75,6 +75,7 @@ CAICHHashSet::CreatePartRecoveryData
 #include <deque>
 #include <set>
 #include <unordered_map>
+#include <vector>
 
 #include <wx/thread.h> // Needed for wxMutex
 
@@ -296,7 +297,8 @@ private:
 	// The owner's file name for log lines, or empty without an owner.
 	wxString OwnerName() const;
 	EAICHStatus m_eStatus;
-	deque<CAICHUntrustedHash> m_aUntrustedHashs;
+	// A vector: libstdc++ gives an empty deque about 600 bytes, and most files have no untrusted hash.
+	std::vector<CAICHUntrustedHash> m_aUntrustedHashs;
 
 	//! @a key is a signing key, stored as given.
 	void HashReceived(const CAICHHash &Hash, uint32 key, bool fromKad);
