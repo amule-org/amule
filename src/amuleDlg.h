@@ -201,8 +201,8 @@ public:
 	}
 
 	/**
-	 * Makes the main window visible, and applies the settings that only take effect once it is
-	 * (the toolbar re-realize, start-minimized unless @a allowMinimized is false).
+	 * Makes the main window visible. With Start minimized on, and unless @a allowMinimized is
+	 * false, it is minimized, or stays hidden in the tray if StartsInTray().
 	 *
 	 * Called when the startup wait is over: the monolithic build's splash closing, or amulegui's
 	 * first file list arriving. The window appears ready rather than sitting unresponsive
@@ -266,7 +266,7 @@ public:
 	 * hide path has to perform and every show path has to undo.
 	 *
 	 * Named for the tray where its counterpart is not, because every caller of this one really
-	 * is a tray path -- the tray menu, and minimize-to-tray, which only runs when the icon
+	 * is a tray path -- the tray menu, minimize-to-tray and starting in the tray -- and the icon
 	 * exists. The close-button HideOnClose path deliberately does not come here; see OnClose().
 	 */
 	void HideToTray();
@@ -383,7 +383,12 @@ public:
 #endif
 
 private:
+	bool StartsInTray() const;
+	/// Setup that needs the window on screen. Does nothing after the first time.
+	void SetUpFirstShow();
+
 	bool m_iconized_logical = false;
+	bool m_wasShown = false;
 #if defined(__WXGTK__) && !defined(__APPLE__)
 	bool m_restoreFullScreen = false; // fullscreen when last hidden
 #endif
