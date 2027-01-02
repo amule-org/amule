@@ -1887,6 +1887,12 @@ bool CamuleDlg::LoadGUIPrefs(bool override_pos, bool override_size)
 	if (!override_size && !override_pos && maximized) {
 		Maximize();
 	}
+#ifdef __WXMAC__
+	// The maximize event comes before the new bounds.
+	if (IsMaximized()) {
+		m_windowGeometry.Remember(GetRect(), true, false);
+	}
+#endif
 
 	return true;
 }
@@ -2489,8 +2495,13 @@ void CamuleDlg::CacheLastShownGeometry()
 	if (!IsShown() || IsFullScreen()) {
 		return;
 	}
+	const wxRect rect = GetRect();
+	bool maximized = IsMaximized();
+#ifdef __WXMAC__
+	maximized = maximized || m_windowGeometry.IsStillMaximized(rect);
+#endif
 	// wxGTK may deliver the iconize event before IsIconized() reflects it.
-	m_windowGeometry.Remember(GetRect(), IsMaximized(), IsIconized() || m_iconized_logical);
+	m_windowGeometry.Remember(rect, maximized, IsIconized() || m_iconized_logical);
 }
 
 void CamuleDlg::OnMainGUIMaximize(wxMaximizeEvent &evt)
