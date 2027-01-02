@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 aMule Team
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""A HighID downloads a file from another daemon over TCP, plain, obfuscated or on IPv6.
+"""A daemon downloads a file from another over TCP, plain, obfuscated, as a LowID with the same public IP, or on IPv6.
 
-A fake server logs both daemons in with the HighID of their address on this host. It answers the
-downloader's source request with the seeder, its crypt options and its user hash, as ed2k-server
-does. The downloader then dials the seeder. The server.met lists the server as taking obfuscated
-logins, as "require" connects to no other server. The argument after the daemon picks the case:
+A fake server logs both daemons in with the HighID of their address on this host, except the
+downloader in shared_ip. It answers the downloader's source request with the seeder, its crypt options
+and its user hash, as ed2k-server does. The downloader then dials the seeder. The server.met lists the
+server as taking obfuscated logins, as "require" connects to no other server. The argument after the
+daemon picks the case:
 - plain: neither daemon supports the crypt layer.
 - obfuscated: both support and request it, the defaults.
 - required: both require it, and the seeder refuses a plain hello.
