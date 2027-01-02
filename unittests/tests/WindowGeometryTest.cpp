@@ -190,6 +190,20 @@ TEST(WindowGeometry, MaximizedAndMinimizedStatesKeepNormalBounds)
 	ASSERT_TRUE((wxRect(50, 60, 900, 700)) == (state.GetNormalRect()));
 }
 
+TEST(WindowGeometry, StillMaximizedUntilTheBoundsChange)
+{
+	CWindowGeometry state;
+	const wxRect normal(30, 40, 800, 600);
+	const wxRect full(0, 0, 1920, 1080);
+	state.Remember(normal, false, false);
+	ASSERT_FALSE(state.IsStillMaximized(normal));
+	state.Remember(full, true, false);
+	ASSERT_TRUE(state.IsStillMaximized(full));
+	ASSERT_FALSE(state.IsStillMaximized(normal));
+	state.Remember(normal, false, false);
+	ASSERT_FALSE(state.IsStillMaximized(full));
+}
+
 TEST(WindowGeometry, MinusOneIsAValidSavedCoordinate)
 {
 	CWindowRestoreOptions options;

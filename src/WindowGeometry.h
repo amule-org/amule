@@ -143,17 +143,23 @@ public:
 			return;
 		}
 		m_maximized = maximized;
-		if (!maximized) {
+		if (maximized) {
+			m_maximizedRect = rect;
+		} else {
 			m_normal = rect;
 			m_valid = true;
 		}
 	}
+	// On macOS "maximized" means "fills the work area", so it also ends when the Dock moves. Leaving
+	// it by hand always changes the bounds.
+	bool IsStillMaximized(const wxRect &rect) const { return m_maximized && rect == m_maximizedRect; }
 	bool IsValid() const { return m_valid; }
 	const wxRect &GetNormalRect() const { return m_normal; }
 	bool IsMaximized() const { return m_maximized; }
 
 private:
 	wxRect m_normal;
+	wxRect m_maximizedRect;
 	bool m_valid = false;
 	bool m_maximized = false;
 };
