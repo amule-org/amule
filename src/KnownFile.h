@@ -376,7 +376,8 @@ public:
 	{
 		kadFileSearchID = id;
 	} // John - Don't use this unless you know what your are DOING!! (Hopefully I do.. :)
-	const Kademlia::WordList &GetKadKeywords() const { return wordlist; }
+	//! The keywords of the current name, as Kad publishes them.
+	Kademlia::WordList GetKadKeywords() const;
 	// KAD TODO: If we add the proper column to SharedFilesCtrl, this is the function.
 	uint32 GetLastPublishTimeKadSrc() const { return m_lastPublishTimeKadSrc; }
 	void SetLastPublishTimeKadSrc(uint32 time, uint32 buddyip, uint16 buddyport = 0)
@@ -534,7 +535,6 @@ protected:
 	mutable uint16 m_hashingProgress;
 
 	/* Kad stuff */
-	Kademlia::WordList wordlist;
 	uint32 kadFileSearchID;
 	uint32 m_lastPublishTimeKadSrc;
 	uint32 m_lastPublishTimeKadNotes;

@@ -304,7 +304,7 @@ void CPublishKeywordList::AddKeyword(const wxString &keyword, CKnownFile *file)
 
 void CPublishKeywordList::AddKeywords(CKnownFile *pFile)
 {
-	const Kademlia::WordList &wordlist = pFile->GetKadKeywords();
+	const Kademlia::WordList wordlist = pFile->GetKadKeywords();
 
 	Kademlia::WordList::const_iterator it;
 	for (it = wordlist.begin(); it != wordlist.end(); ++it) {
@@ -331,7 +331,7 @@ void CPublishKeywordList::RemoveKeyword(const wxString &keyword, CKnownFile *fil
 
 void CPublishKeywordList::RemoveKeywords(CKnownFile *pFile)
 {
-	const Kademlia::WordList &wordlist = pFile->GetKadKeywords();
+	const Kademlia::WordList wordlist = pFile->GetKadKeywords();
 	Kademlia::WordList::const_iterator it;
 	for (it = wordlist.begin(); it != wordlist.end(); ++it) {
 		RemoveKeyword(*it, pFile);
@@ -3006,7 +3006,7 @@ bool CSharedFileList::RenameFile(CKnownFile *file, const CPath &newName)
 		CPath newPath = file->GetFilePath().JoinPaths(newName);
 
 		if (CPath::RenameFile(oldPath, newPath)) {
-			// Copy the word list, because it is reset on SetFileName() and we want to edit it.
+			// Take the words of the old name first: they follow the name, and we edit them.
 			Kademlia::WordList oldwords = file->GetKadKeywords();
 			{
 				wxMutexLocker lock(theApp->knownfiles->GetRecordLock());
@@ -3021,8 +3021,7 @@ bool CSharedFileList::RenameFile(CKnownFile *file, const CPath &newName)
 			}
 			RefreshPathIndex(file);
 			if (thePrefs::IsShareExcluded(newName.GetPrintable())) {
-				// Remove the old keywords too: SetFileName has already replaced the word
-				// list.
+				// Remove the old keywords too: SetFileName has already replaced the name.
 				{
 					wxMutexLocker lock(list_mut);
 					for (const wxString &word : oldwords) {
@@ -3035,7 +3034,7 @@ bool CSharedFileList::RenameFile(CKnownFile *file, const CPath &newName)
 			}
 			RepublishFile(file);
 
-			const Kademlia::WordList &newwords = file->GetKadKeywords();
+			const Kademlia::WordList newwords = file->GetKadKeywords();
 			Kademlia::WordList::iterator it_old;
 			Kademlia::WordList::const_iterator it_new;
 			// compare keywords in old and new names

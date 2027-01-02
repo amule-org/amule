@@ -1758,11 +1758,18 @@ void CKnownFile::SetFileName(const CPath &filename)
 	// EC exports the filename printable (EC_TAG_PARTFILE_NAME) and the
 	// ed2k:// link, which is filename-derived.
 	MarkECChanged();
-	wordlist.clear();
+}
+
+Kademlia::WordList CKnownFile::GetKadKeywords() const
+{
+	// Worked out from the current name when asked for, instead of keeping one list of strings for every
+	// shared file. A caller that changes the name must take the old words before it does.
+	Kademlia::WordList words;
 	// Don't publish extension. That'd kill the node indexing e.g. "avi".
 	CPath tmpName = GetFileName();
 	GuessAndRemoveExt(tmpName);
-	Kademlia::CSearchManager::GetWords(tmpName.GetPrintable(), &wordlist);
+	Kademlia::CSearchManager::GetWords(tmpName.GetPrintable(), &words);
+	return words;
 }
 
 const wxString &CKnownFile::GetCachedED2kLinkBase() const
