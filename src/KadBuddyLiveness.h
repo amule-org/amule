@@ -78,6 +78,14 @@ public:
 	// throttle shares the next-ping timestamp. Allow twenty minutes plus a grace period.
 	static constexpr uint64_t ReceiveTimeout = 25 * 60 * 1000;
 
+	// Some routers and mobile networks forget a TCP connection after 5 to 10 idle minutes, and then
+	// drop what the buddy sends. The system's probes keep it known, at both ends, so it works with an
+	// old client too. Not a ping more often: Windows and macOS can end a connection after about 20
+	// seconds without an answer to data. Probes give an outage 10 minutes.
+	static constexpr int KeepaliveIdleSeconds = 4 * 60;
+	static constexpr int KeepaliveIntervalSeconds = 60;
+	static constexpr int KeepaliveProbes = 10;
+
 private:
 	void Renew(uint64_t now)
 	{
