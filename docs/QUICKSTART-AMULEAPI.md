@@ -1,22 +1,58 @@
 # amuleapi — quick start
 
-amuleapi gives aMule an HTTP interface: a JSON REST API and a live event
-stream, so other programs can drive a running `amuled`. It connects to
-amuled the same way `amulecmd` does and listens on its own port.
+amuleapi gives aMule a Web UI and an HTTP interface: a JSON REST API and a
+live event stream, so other programs can drive a running `amuled`. It connects
+to amuled the same way `amulecmd` does and listens on its own port.
 
 Endpoint details are in [`docs/api/REFERENCE.md`](api/REFERENCE.md), and the
 event stream in [`docs/api/EVENTS.md`](api/EVENTS.md).
 
-## Let aMule start it
+## Contents
+
+- [Getting started](#getting-started)
+  - [Let aMule start it](#let-amule-start-it)
+  - [Running it yourself](#running-it-yourself)
+  - [Open the Web UI](#open-the-web-ui)
+  - [Checking it works](#checking-it-works)
+- [Passwords](#passwords)
+- [Reaching it from another machine](#reaching-it-from-another-machine)
+  - [On your home network](#on-your-home-network)
+  - [Through an SSH tunnel](#through-an-ssh-tunnel)
+  - [Through a reverse proxy](#through-a-reverse-proxy)
+  - [Sharing a hostname with other apps](#sharing-a-hostname-with-other-apps)
+- [Other ways to sign in](#other-ways-to-sign-in)
+  - [Passwordless access from trusted addresses](#passwordless-access-from-trusted-addresses)
+    - [Signing in on the same machine](#signing-in-on-the-same-machine)
+  - [Signing in at the proxy](#signing-in-at-the-proxy)
+- [Settings and files](#settings-and-files)
+  - [Files](#files)
+  - [`amuleapi.conf`](#amuleapiconf)
+  - [Web frontend](#web-frontend)
+  - [Changing download folders](#changing-download-folders)
+- [Using the API](#using-the-api)
+  - [What you get](#what-you-get)
+  - [CORS](#cors)
+- [Prometheus metrics](#prometheus-metrics)
+  - [Grafana dashboard](#grafana-dashboard)
+
+## Getting started
+
+### Let aMule start it
 
 The simplest setup, and the safest: aMule launches amuleapi for you and
 hands it a one-off login token, so amuleapi never needs a copy of your EC
 password.
 
-In the GUI, under *Preferences → Remote Controls*, tick **Run amuleapi
-(REST API) on startup** and set the listening interface, HTTP port and admin
-password. A remote amulegui can do the same over EC. That is all — amuleapi
-then starts and stops with aMule.
+In the GUI, open *Preferences → Remote Controls*:
+
+1. Tick **Accept external connections** and set its password, if you have not
+   done so yet. amuleapi needs it to talk to aMule.
+2. Tick **Run amuleapi (REST API) on startup** and set the listening interface,
+   HTTP port and admin password.
+3. Restart aMule.
+
+amuleapi now starts and stops with aMule. A remote amulegui can change the same
+settings over EC.
 
 Headless, with no GUI: stop amuled (it rewrites `amule.conf` when it exits),
 add this to `amule.conf`, and set a password:
@@ -36,10 +72,10 @@ The password command writes its file and exits. It needs no path, because
 amuleapi looks in the same place amuled does. Start amuled and amuleapi
 comes up with it.
 
-An admin password is required before you can bind anything other than
-`127.0.0.1` — amuleapi refuses to start otherwise.
+When aMule starts amuleapi, the listening address and port come from these
+settings, not from `amuleapi.conf`.
 
-## Running it yourself
+### Running it yourself
 
 If you start amuleapi by hand, give it amuled's EC password once:
 
@@ -70,60 +106,18 @@ clients use.
 aMule ships no systemd or launchd units. Wrap the command in your own if you
 want one.
 
-## Passwords
+### Open the Web UI
 
-Two roles: **admin** (full control) and **guest** (read-only, off unless you
-give it a password). Set them from the preferences panel, or:
+On the same machine, open `http://127.0.0.1:4713/` and log in with the admin
+password. To use it from another device, see
+[Reaching it from another machine](#reaching-it-from-another-machine).
 
-```sh
-amuleapi --set-admin-pass-stdin
-amuleapi --set-guest-pass-stdin
-```
+If the page answers 404, amuleapi did not find the Web UI files: see
+[Web frontend](#web-frontend).
 
-Each command asks for the new password twice without echoing it. A script can
-pipe it in instead, with no confirmation:
+### Checking it works
 
-```sh
-printf '%s\n' "$PW" | amuleapi --set-admin-pass-stdin
-```
-
-An empty guest password turns guest access off; EOF or failed input leaves it
-unchanged. Passwords are stored so they cannot be read back, only replaced.
-That is why the preference fields open blank, and why leaving one empty keeps
-the current password. Changes apply at the next login, with no restart.
-
-Guest is read-only, not a sandbox: it can see the daemon's incoming, temp and
-shared folder paths, this node's user hash, the configured proxy user, and the
-raw amuled log with the peer addresses and filenames in it. Hand a guest
-password to someone you would give read access to the machine, and not to
-anyone else.
-
-If amuleapi runs on a different machine from aMule, set its password there:
-the preferences panel only writes the file on aMule's own host.
-
-## Files
-
-amuleapi keeps its files beside amuled's, in the same folder:
-
-| Platform | Folder                                 |
-| -------- | -------------------------------------- |
-| Linux    | `~/.aMule/`                            |
-| macOS    | `~/Library/Application Support/aMule/` |
-| Windows  | `%APPDATA%\aMule\`                     |
-
-Use `--config-dir` to point somewhere else.
-
-| File                  | What it is                                                          |
-| --------------------- | ------------------------------------------------------------------- |
-| `amuleapi.conf`       | Settings — see [below](#amuleapiconf).                              |
-| `amuleapi-passwords`  | The admin and guest passwords.                                      |
-| `amuleapi-jwt-secret` | Signs login tokens. Delete it to sign everyone out.                 |
-| `amuleapi-ec-token`   | The one-off login token, when aMule starts amuleapi. Lasts seconds. |
-| `amuleapi.log`        | A copy of the console output. `--no-log-file` turns it off.         |
-
-All are readable only by you.
-
-## Checking it works
+To test the API from a terminal:
 
 ```sh
 # Is it up? /health is the probe: no login, and it answers from amuleapi's own
@@ -146,11 +140,90 @@ curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:4713/api/v1/version
 Browsers should call `/auth/login` *without* `?include_token=true` — they get a
 cookie instead, which keeps the token out of reach of page scripts.
 
+## Passwords
+
+Two roles: **admin** (full control) and **guest** (read-only, off unless you
+give it a password). Set them from the preferences panel, or:
+
+```sh
+amuleapi --set-admin-pass-stdin
+amuleapi --set-guest-pass-stdin
+```
+
+Each command asks for the new password twice without echoing it. A script can
+pipe it in instead, with no confirmation:
+
+```sh
+printf '%s\n' "$PW" | amuleapi --set-admin-pass-stdin
+```
+
+An empty guest password turns guest access off; EOF or failed input leaves it
+unchanged. Passwords are stored so they cannot be read back, only replaced.
+That is why the preference fields open blank, and why leaving one empty keeps
+the current password. Changes apply at the next login, with no restart.
+
+**An admin can do anything aMule can**, including asking amuled to fetch a server
+list from a URL. Treat the admin password like the password to the machine.
+
+**Guest is read-only, not a sandbox.** A guest can see the daemon's incoming,
+temp and shared folder paths, this node's user hash, and the raw amuled log
+with the peer addresses and filenames in it. Give a guest password only to
+someone you would give read access to the machine.
+
+If amuleapi runs on a different machine from aMule, set its password there:
+the preferences panel only writes the file on aMule's own host.
+
 ## Reaching it from another machine
 
-Keep `BindAddress` on `127.0.0.1` and put a reverse proxy in front. The proxy
-holds the certificate and speaks HTTPS to the outside world; amuleapi stays on
-loopback, where nothing else can reach it.
+By default amuleapi listens on `127.0.0.1`, so only the same machine can reach
+it. Keep it that way unless you need more. To connect from elsewhere, choose one
+of these:
+
+| You want to connect from          | Use                                                    |
+| --------------------------------- | ------------------------------------------------------ |
+| Devices on your home network      | [A LAN address](#on-your-home-network)                 |
+| A computer that has SSH access    | [An SSH tunnel](#through-an-ssh-tunnel)                |
+| Anywhere on the Internet          | [A reverse proxy with HTTPS](#through-a-reverse-proxy) |
+
+### On your home network
+
+Set an admin password, then set the listening interface to the machine's LAN
+address, such as `192.168.1.10`, or to `0.0.0.0` for all interfaces, which also
+keeps `127.0.0.1` working. amuleapi refuses to start on a non-loopback address
+until a password is set.
+
+- If aMule starts amuleapi, use *Preferences → Remote Controls*, or
+  `BindAddress` under `[AmuleApi]` in `amule.conf`, and restart aMule.
+- If you start it yourself, use `BindAddress` under `[Server]` in
+  `amuleapi.conf`, and restart amuleapi.
+
+Then open `http://192.168.1.10:4713/` on the other device. If it does not load,
+check that the machine's firewall allows TCP port 4713.
+
+**Do this only on a network you trust, and never forward this port on your
+router.** The connection is not encrypted, and amuleapi starts a thread for each
+event stream listener, so it is not built to face the Internet directly.
+
+### Through an SSH tunnel
+
+If you can log in to the machine over SSH, a tunnel encrypts the connection with
+no domain name and no certificate. Keep the listening interface on `127.0.0.1`
+and run this on your own computer:
+
+```sh
+ssh -N -L 4713:127.0.0.1:4713 you@your-amule-box
+```
+
+Then open `http://127.0.0.1:4713/` on your own computer.
+
+### Through a reverse proxy
+
+Keep the listening interface on `127.0.0.1` and put a reverse proxy in front.
+The proxy holds the certificate and speaks HTTPS to the outside world; amuleapi
+stays on loopback, where nothing else can reach it.
+
+You need a domain name that points at the machine, with ports 80 and 443
+reachable. That is how the certificate authority checks you own the name.
 
 With [Caddy](https://caddyserver.com) that is the entire config file, and the
 certificate is obtained and renewed for you:
@@ -187,8 +260,6 @@ when the browser does not send `Sec-Fetch-Site`.
 
 `certbot --nginx` will get you those two certificate files.
 
-Either way you need a domain name pointing at the machine, with ports 80 and
-443 reachable — that is how the certificate authority checks you own the name.
 Event streams need no extra buffering or timeout settings: amuleapi already
 sends the header that turns nginx buffering off, and its 15-second heartbeat
 keeps idle connections from being dropped. File downloads from
@@ -230,14 +301,11 @@ amuleapi accepts requests with the prefix and without it, so a proxy that
 strips the prefix (Caddy's `handle_path`, or nginx's `proxy_pass` with a
 trailing `/`) works too. No cookie or header rewriting is needed.
 
-On a home network, with no domain name, an SSH tunnel does the same job with
-no certificate at all:
+## Other ways to sign in
 
-```sh
-ssh -N -L 4713:127.0.0.1:4713 you@your-amule-box
-```
-
-The API is then at `http://127.0.0.1:4713` on your own machine.
+amuleapi can skip its password form in two cases: for devices you list by
+address, and for users a reverse proxy has already signed in. Both are off by
+default, and password login keeps working.
 
 ### Passwordless access from trusted addresses
 
@@ -253,13 +321,34 @@ AuthBypassAllowlist=192.168.1.20
 **Anyone connecting from a listed address can read shared files and delete
 completed files.** This includes other users of the listed computer.
 
-A valid guest session stays guest, but a listed client can start an admin
-session simply by omitting the guest cookie.
+`AuthBypassAllowlist` takes IPv4 and IPv6 addresses and networks, separated by
+commas, e.g. `192.0.2.15,2001:db8:42::/64`. Use `192.0.2.0/24` for the network
+and `192.0.2.15` for one machine. An empty list, the default, turns the feature
+off. amuleapi refuses to start if an entry is invalid, a network has host bits
+set or the prefix is `/0`.
+
+List individual devices where possible. **Do not list a proxy, router or
+container gateway, even as part of a subnet.** In Docker, amuleapi may see
+the same gateway address (such as `172.17.0.1`) for several clients.
+Listing that address can give all of them admin access.
+
+Open the UI by IP address or `localhost`. To use a hostname, set
+`AuthBypassHost=amule.example.com` to match the browser's `Host` header,
+including any non-default port. The comparison ignores case. The client
+still has to be on the list each time it uses the session.
+The listener, EC login and password requirement for non-loopback binds
+stay the same.
 
 The Web UI gets a session cookie automatically. For address sessions it hides
 the sign-out button because a listed client can immediately start another session.
 If the session ends, the UI tries to sign in again once. To revoke access,
 remove the address or clear `AuthBypassAllowlist` and restart amuleapi.
+
+A valid guest session stays guest, but a listed client can start an admin
+session simply by omitting the guest cookie.
+
+With a nonempty list, amuleapi logs a warning at startup and sends
+`frame-ancestors 'self'`. Dashboards on other origins cannot embed the Web UI.
 
 Scripts can request a token without sending a password. Use it on subsequent
 requests, including the event stream.
@@ -269,27 +358,6 @@ API=http://192.168.1.10:4713/api/v1
 TOKEN=$(curl -fsS "$API/auth/session?include_token=true" | jq -er .token)
 curl -fsS -H "Authorization: Bearer $TOKEN" "$API/status"
 ```
-
-Automatic sign-in is off by default. An empty list grants no access.
-You can mix IPv4 and IPv6 addresses and networks, e.g. `192.0.2.15,2001:db8:42::/64`.
-Use `192.0.2.0/24` for the network and `192.0.2.15` for one machine.
-amuleapi refuses to start if an entry is invalid, a network has host bits
-set or the prefix is `/0`.
-
-List individual devices where possible. **Do not list a proxy, router or
-container gateway, even as part of a subnet.** In Docker, amuleapi may see
-the same gateway address (such as `172.17.0.1`) for several clients.
-Listing that address can give all of them admin access.
-
-With a nonempty list, amuleapi logs a warning at startup and sends
-`frame-ancestors 'self'`. Dashboards on other origins cannot embed the Web UI.
-
-Open the UI by IP address or `localhost`. To use a hostname, set
-`AuthBypassHost=amule.example.com` to match the browser's `Host` header,
-including any non-default port. The comparison ignores case. The client
-still has to be on the list each time it uses the session.
-The listener, EC login and password requirement for non-loopback binds
-stay the same.
 
 #### Signing in on the same machine
 
@@ -317,13 +385,6 @@ address also requires the switch and a matching entry.
 
 ### Signing in at the proxy
 
-amuleapi sees the proxy's address, regardless of `X-Forwarded-For`.
-Requests with recognized forwarding headers cannot start or use an address
-session. Password and proxy sign-in still work. To pass a user name or
-assign the guest role, use the proxy settings below. An address cannot
-appear in both `AuthBypassAllowlist` and `ProxyAuthTrustedAddresses` while
-both features are active.
-
 If the proxy already asks users to sign in (nginx basic auth, or a single
 sign-on service such as Authelia, Authentik or oauth2-proxy), amuleapi can take
 the user name from a header the proxy sets and skip its own login form:
@@ -341,9 +402,9 @@ amuleapi reads the header only on connections from an address in
 runs on another host or in another container, list that address. amuleapi
 refuses to start when the header is set and the list is empty. Every user the
 proxy lets in gets `ProxyAuthRole`. `ProxyAuthLogoutUrl` is optional: when it is
-set, the WebUI sign-out goes there. Without it, sign-out ends the amuleapi
+set, the Web UI sign-out goes there. Without it, sign-out ends the amuleapi
 session, and the next page load starts a new one from the header. When a
-session ends on its own, for example after 24 hours, the WebUI asks for a new
+session ends on its own, for example after 24 hours, the Web UI asks for a new
 one before it shows the password form.
 
 **The proxy must replace the header on every request.** If it passes on a
@@ -398,10 +459,40 @@ and you want the link between the two authenticated with client certificates,
 put a TLS sidecar such as ghostunnel or stunnel in front of amuleapi and trust
 the sidecar's address.
 
-## `amuleapi.conf`
+**With `AuthBypassAllowlist` in use:** amuleapi sees the proxy's address,
+regardless of `X-Forwarded-For`, and a request with a recognized forwarding
+header cannot start or use an address session. Password and proxy sign-in still
+work. An address cannot appear in both `AuthBypassAllowlist` and
+`ProxyAuthTrustedAddresses` while both features are active.
+
+## Settings and files
+
+### Files
+
+amuleapi keeps its files beside amuled's, in the same folder:
+
+| Platform | Folder                                 |
+| -------- | -------------------------------------- |
+| Linux    | `~/.aMule/`                            |
+| macOS    | `~/Library/Application Support/aMule/` |
+| Windows  | `%APPDATA%\aMule\`                     |
+
+Use `--config-dir` to point somewhere else.
+
+| File                  | What it is                                                          |
+| --------------------- | ------------------------------------------------------------------- |
+| `amuleapi.conf`       | Settings — see [below](#amuleapiconf).                              |
+| `amuleapi-passwords`  | The admin and guest passwords.                                      |
+| `amuleapi-jwt-secret` | Signs login tokens. Delete it to sign everyone out.                 |
+| `amuleapi-ec-token`   | The one-off login token, when aMule starts amuleapi. Lasts seconds. |
+| `amuleapi.log`        | A copy of the console output. `--no-log-file` turns it off.         |
+
+All are readable only by you.
+
+### `amuleapi.conf`
 
 Created with sensible defaults on first run. Your edits and comments survive
-restarts.
+restarts. Restart amuleapi to apply a change.
 
 ```ini
 [Server]
@@ -430,65 +521,79 @@ AuthBypassHost=           ; optional named Host, including non-default port
 ProxyAuthHeader=          ; user header from a signed-in proxy, e.g. Remote-User
 ProxyAuthTrustedAddresses= ; the proxy's addresses, e.g. 127.0.0.1,::1
 ProxyAuthRole=admin       ; role for every user the proxy lets in
-ProxyAuthLogoutUrl=       ; where the WebUI sign-out goes
+ProxyAuthLogoutUrl=       ; where the Web UI sign-out goes
 
 [Streaming]
-EventBusRingCapacity=16384
+EventBusRingCapacity=16384     ; recent events kept for clients that reconnect
 MaxConcurrentFileResponses=6   ; simultaneous downloads from /shared/{hash}/content
+
+[Metrics]                 ; see Prometheus metrics below
+Enabled=0
+Token=
+FailureWindowSeconds=60
+FailureThreshold=30
+LockoutSeconds=300
 ```
 
-`MaxConcurrentFileResponses` is how many clients can be pulling file content
-out of amuleapi at once; over it, the extra requests get a `503` telling them
-to retry rather than joining an unbounded queue. It accepts `1` to `256` and
-falls back to `6` for anything else. Six is sized for one mechanical disk that
-aMule is already hashing and uploading from — raise it on an SSD-backed box
-with several devices in the house, lower it on a Pi that downloads to the same
-USB disk it serves from. Note that it is a budget for the whole machine, not
-per client: behind a reverse proxy every request arrives from one address, so
-there is nothing to divide it up by.
-
 `--bind`, `--http-port`, `--host`, `--port` and `--config-dir` override the
-matching settings for one run.
+matching settings for one run. aMule uses them when it starts amuleapi, so
+`BindAddress`, both `Port` keys and `Host` only count when you start it yourself.
 
-## Web frontend
+`MaxConcurrentFileResponses` limits how many clients can download file content
+at once. Over the limit, a request gets a `503` that tells the client to retry.
+It accepts `1` to `256` and falls back to `6` for anything else. Six suits one
+mechanical disk that aMule is already hashing and uploading from. Raise it on an
+SSD with several devices in the house; lower it on a Pi that downloads to the
+same USB disk it serves from. The limit is for the whole machine, not per
+client, because behind a reverse proxy every request comes from one address.
 
-amuleapi serves a web frontend at `/` when it can find one. Leave `StaticRoot` empty and it looks for an `amuleapi-static` folder in the usual places: inside the macOS `.app` bundle, next to its own executable, at the path it was configured with at build time, and in the platform's shared-data directory. A package install and the Linux static tarball both need no configuration — open `http://127.0.0.1:4713/` and it is there. If nothing is found, `/` answers 404 and the REST API still works; an API-only deployment needs no frontend.
+### Web frontend
 
-"Next to its own executable" is what makes the Linux static tarball work: it extracts to three binaries and an `amuleapi-static/` folder beside them, and amuleapi finds that folder wherever you put the directory. Keep them together and rename nothing. Note that this is the directory the binary lives in, not the directory you happen to run it from -- starting the daemon from elsewhere changes nothing.
+The Web UI is a folder of static files, `amuleapi-static`, that amuleapi serves
+at `/`. Leave `StaticRoot` empty and amuleapi looks for the folder inside the
+macOS `.app` bundle, next to its own executable, at the path set at build time,
+and in the platform's shared-data directory. Packages and the Linux static
+tarball need no configuration. If amuleapi finds no folder, `/` answers 404 and
+the REST API still works.
 
-To serve the frontend from a location of your own, or to keep a modified copy separate from the installed one, copy the folder somewhere readable and point `StaticRoot` at it:
+In the static tarball, keep the three binaries and `amuleapi-static/` together
+and do not rename them. amuleapi looks in the directory that holds its binary,
+not the one you run it from.
+
+To serve the Web UI from a location of your own, or to keep a modified copy
+separate from the installed one, copy the folder somewhere readable and point
+`StaticRoot` at it:
 
 ```ini
 [Server]
 StaticRoot=/opt/amule/amuleapi-static
 ```
 
-Copy it as a unit and leave the layout alone. The page loads its stylesheet, its modules, the translations and the images by relative path, so moving or renaming anything inside the folder breaks it.
+Copy the whole folder and keep its layout. The page loads its stylesheet,
+modules, translations and images by relative path, so it breaks if you move or
+rename a file.
 
-## CORS
+### Changing download folders
 
-Off by default, so only pages served from the same origin can call the API.
-To allow others:
+The API can only point the incoming, temporary and shared folders, and a
+category's `save_path`, at folders under a list that the daemon keeps in
+`allowed-remote-dirs.dat`. The file is in the [config folder](#files), with one
+absolute path per line.
 
-```ini
-[Server]
-AllowCORS=1
-CorsOriginAllowlist=https://your-app.example.com, http://localhost:5173
-```
+The list is **empty by default**, so every such change is refused with
+`403 path_not_allowed`. In the aMule GUI, edit the list under *Preferences →
+Remote Controls*, **Folders remote clients may use**. On a daemon-only install,
+such as a container or the Android port, add the folders to the file and restart
+amuled. `GET /preferences` reports the current list as
+the read-only `directories.allowed_remote_roots`.
 
-The allowlist is comma-separated and matched exactly against the browser's
-`Origin`: scheme, host and port, no path and no wildcards. So
-`https://example.com` does not cover `https://www.example.com`, and two ports
-on one host are two entries.
+The online-signature folder can only be changed on the daemon: a `PATCH` that
+would change it answers `400 read_only_field` (sending the current value back is
+accepted). The reserved `files.ffprobe_path` behaves the same way.
 
-**List the origins you actually use.** Leaving the allowlist empty still
-accepts any origin, but only for anonymous requests: a cross-origin page
-cannot then send the session cookie or a bearer token, because amuleapi
-withholds `Access-Control-Allow-Credentials` on that path. Otherwise any site
-your browser visits could call the API as you. A web frontend that logs in
-needs its origin listed.
+## Using the API
 
-## What you get
+### What you get
 
 Everything under `/api/v1/`, with full details in
 [`docs/api/REFERENCE.md`](api/REFERENCE.md):
@@ -511,28 +616,28 @@ actions report each item's outcome separately rather than one overall result.
 left off after a dropped connection — see
 [`docs/api/EVENTS.md`](api/EVENTS.md).
 
-## Worth knowing
+### CORS
 
-- **Keep `BindAddress` on `127.0.0.1` unless you need otherwise.** amuleapi
-  starts a thread per event-stream listener, so exposing it directly to a
-  network is not something to do casually. For remote access, put a reverse
-  proxy in front — see [above](#reaching-it-from-another-machine).
-- **An admin token can do anything aMule can**, including asking amuled to
-  fetch a server list from a URL you supply. Treat the admin password like
-  the password to the machine.
-- **Changing a download folder needs the daemon to allow it first.** The
-  incoming, temporary and shared folders, and a category's `save_path`, can
-  only be pointed at folders under a list the daemon keeps locally in
-  `allowed-remote-dirs.dat` (one absolute path per line, in the config
-  folder above). The list is **empty by default**, so out of the box every
-  such change is refused with `403 path_not_allowed` — `GET /preferences`
-  reports the current list as the read-only `directories.allowed_remote_roots`.
-  On a daemon-only install (a container, or the Android port, with no
-  monolithic aMule whose GUI edits the list for you) add the folders you want
-  to permit to that file and restart amuled. The online-signature folder is
-  daemon-local in the same spirit: a `PATCH` that would change it answers
-  `400 read_only_field` (sending the current value back is accepted). The
-  reserved `files.ffprobe_path` behaves the same way.
+Off by default, so only pages served from the same origin can call the API.
+To allow others:
+
+```ini
+[Server]
+AllowCORS=1
+CorsOriginAllowlist=https://your-app.example.com, http://localhost:5173
+```
+
+The allowlist is comma-separated and matched exactly against the browser's
+`Origin`: scheme, host and port, no path and no wildcards. So
+`https://example.com` does not cover `https://www.example.com`, and two ports
+on one host are two entries.
+
+**List the origins you actually use.** Leaving the allowlist empty still
+accepts any origin, but only for anonymous requests: a cross-origin page
+cannot then send the session cookie or a bearer token, because amuleapi
+withholds `Access-Control-Allow-Credentials` on that path. Otherwise any site
+your browser visits could call the API as you. A web frontend that logs in
+needs its origin listed.
 
 ## Prometheus metrics
 
