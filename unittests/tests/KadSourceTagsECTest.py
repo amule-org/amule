@@ -113,7 +113,16 @@ def run(binary):
                     [tag(TAG_FILENAME, 0x02, UNICODE_NAME), tag(TAG_FILESIZE, 0x03, FILE_SIZE),
                      tag(TAG_DESCRIPTION, 0x02, UNICODE_COMMENT), tag(TAG_FILERATING, 0x09, 4)],
                     opcode=KADEMLIA2_PUBLISH_NOTES_REQ)
-            note = search(udp_port, file_id, notes=True)[note_source]
+            # Two notes too large for one packet.
+            large_notes = {b'\x66' * 16: '127.0.0.2', b'\x77' * 16: '127.0.0.4'}
+            for large_note, sender in large_notes.items():
+                publish(udp_port, file_id, large_note,
+                        [tag(TAG_FILENAME, 0x02, '東'.encode() * 255), tag(TAG_FILESIZE, 0x03, FILE_SIZE),
+                         tag(TAG_DESCRIPTION, 0x02, '東'.encode() * 128), tag(TAG_FILERATING, 0x09, 4)],
+                        opcode=KADEMLIA2_PUBLISH_NOTES_REQ, sender=sender)
+            notes = search(udp_port, file_id, notes=True)
+            assert notes.keys() == {note_source, *large_notes}, ('stored notes', sorted(notes))
+            note = notes[note_source]
             assert note[TAG_FILENAME] == UNICODE_NAME, 'note filename changed on publication'
             assert note[TAG_DESCRIPTION] == UNICODE_COMMENT, 'note comment changed on publication'
             assert note[TAG_FILERATING] == 4, 'note rating changed on publication'

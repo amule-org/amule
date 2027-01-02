@@ -60,6 +60,63 @@ there client on the eMule forum..
 using namespace Kademlia;
 ////////////////////////////////////////
 
+namespace
+{
+
+// Answers one search, in packets small enough not to be fragmented: a path that drops one fragment
+// loses the whole packet.
+class CSearchAnswer
+{
+public:
+	CSearchAnswer(const CUInt128 &target, uint32_t ip, uint16_t port, const CKadUDPKey &senderKey)
+	: m_ip(ip)
+	, m_port(port)
+	, m_senderKey(senderKey)
+	{
+		m_packet.WriteUInt128(CKademlia::GetPrefs()->GetKadID());
+		m_packet.WriteUInt128(target);
+		m_packet.WriteUInt16(0);
+	}
+
+	void Add(const CMemFile &result)
+	{
+		if (m_count > 0 && 2 + m_packet.GetLength() + result.GetLength() > MaxSize) {
+			Send();
+		}
+		m_packet.Write(result.GetRawBuffer(), result.GetLength());
+		++m_count;
+	}
+
+	void Send()
+	{
+		if (m_count == 0) {
+			return;
+		}
+		m_packet.Seek(HeaderSize - 2);
+		m_packet.WriteUInt16(m_count);
+		DebugSend(Kad2SearchRes, m_ip, m_port);
+		CKademlia::GetUDPListener()->SendPacket(
+			m_packet, KADEMLIA2_SEARCH_RES, m_ip, m_port, m_senderKey, nullptr);
+		m_packet.SetLength(HeaderSize);
+		m_count = 0;
+	}
+
+private:
+	// As eMule: protocol and opcode included, before compression and obfuscation. A single larger
+	// result still goes out, alone.
+	static constexpr uint64_t MaxSize = 1420;
+	// Our Kad ID, the target and the number of results.
+	static constexpr size_t HeaderSize = 16 + 16 + 2;
+
+	CMemFile m_packet;
+	uint16_t m_count = 0;
+	const uint32_t m_ip;
+	const uint16_t m_port;
+	const CKadUDPKey &m_senderKey;
+};
+
+} // namespace
+
 CIndexed::CIndexed()
 : CIndexed(thePrefs::GetConfigDir(), CKademlia::GetPrefs()->GetKadID())
 {
@@ -1048,10 +1105,7 @@ void CIndexed::SendValidKeywordResult(const CUInt128 &keyID,
 	KeyHashMap::iterator itKeyHash = m_Keyword_map.find(keyID);
 	if (itKeyHash != m_Keyword_map.end()) {
 		currKeyHash = itKeyHash->second;
-		CMemFile packetdata(1024 * 50);
-		packetdata.WriteUInt128(Kademlia::CKademlia::GetPrefs()->GetKadID());
-		packetdata.WriteUInt128(keyID);
-		packetdata.WriteUInt16(50);
+		CSearchAnswer answer(keyID, ip, port, senderKey);
 		const uint16_t maxResults = 300;
 		int count = 0 - startPosition;
 		uint64_t matchBudget = Kademlia::CKeyEntry::SEARCH_BUDGET;
@@ -1092,24 +1146,11 @@ void CIndexed::SendValidKeywordResult(const CUInt128 &keyID,
 									dbgResultsUntrusted++;
 								}
 #endif
-								packetdata.WriteUInt128(
-									currName->m_uSourceID);
+								CMemFile result;
+								result.WriteUInt128(currName->m_uSourceID);
 								currName->WriteTagListWithPublishInfo(
-									&packetdata);
-								if (count % 50 == 0) {
-									DebugSend(Kad2SearchRes, ip, port);
-									CKademlia::GetUDPListener()
-										->SendPacket(packetdata,
-											KADEMLIA2_SEARCH_RES,
-											ip,
-											port,
-											senderKey,
-											NULL);
-									// Reset the packet, keeping
-									// the header (Kad id, key
-									// id, entry count).
-									packetdata.SetLength(16 + 16 + 2);
-								}
+									&result);
+								answer.Add(result);
 							}
 						} else {
 							itSource = currKeyHash->m_Source_map.end();
@@ -1134,16 +1175,7 @@ void CIndexed::SendValidKeywordResult(const CUInt128 &keyID,
 				dbgResultsTrusted % dbgResultsUntrusted);
 #endif
 
-		if (count > 0) {
-			uint16_t countLeft = (uint16_t)count % 50;
-			if (countLeft) {
-				packetdata.Seek(16 + 16);
-				packetdata.WriteUInt16(countLeft);
-				DebugSend(Kad2SearchRes, ip, port);
-				CKademlia::GetUDPListener()->SendPacket(
-					packetdata, KADEMLIA2_SEARCH_RES, ip, port, senderKey, NULL);
-			}
-		}
+		answer.Send();
 	}
 	Clean();
 }
@@ -1162,10 +1194,7 @@ void CIndexed::SendValidSourceResult(const CUInt128 &keyID,
 	SrcHashMap::iterator itSrcHash = m_Sources_map.find(keyID);
 	if (itSrcHash != m_Sources_map.end()) {
 		currSrcHash = itSrcHash->second;
-		CMemFile packetdata(1024 * 50);
-		packetdata.WriteUInt128(Kademlia::CKademlia::GetPrefs()->GetKadID());
-		packetdata.WriteUInt128(keyID);
-		packetdata.WriteUInt16(50);
+		CSearchAnswer answer(keyID, ip, port, senderKey);
 		uint16_t maxResults = 300;
 		int count = 0 - startPosition;
 
@@ -1180,21 +1209,11 @@ void CIndexed::SendValidSourceResult(const CUInt128 &keyID,
 				} else if (count < maxResults) {
 					if (!fileSize || !currName->m_uSize ||
 						currName->m_uSize == fileSize) {
-						packetdata.WriteUInt128(currName->m_uSourceID);
-						currName->WriteTagList(&packetdata);
+						CMemFile result;
+						result.WriteUInt128(currName->m_uSourceID);
+						currName->WriteTagList(&result);
+						answer.Add(result);
 						count++;
-						if (count % 50 == 0) {
-							DebugSend(Kad2SearchRes, ip, port);
-							CKademlia::GetUDPListener()->SendPacket(packetdata,
-								KADEMLIA2_SEARCH_RES,
-								ip,
-								port,
-								senderKey,
-								NULL);
-							// Reset the packet, keeping the header (Kad id, key
-							// id, number of entries)
-							packetdata.SetLength(16 + 16 + 2);
-						}
 					}
 				} else {
 					break;
@@ -1202,16 +1221,7 @@ void CIndexed::SendValidSourceResult(const CUInt128 &keyID,
 			}
 		}
 
-		if (count > 0) {
-			uint16_t countLeft = (uint16_t)count % 50;
-			if (countLeft) {
-				packetdata.Seek(16 + 16);
-				packetdata.WriteUInt16(countLeft);
-				DebugSend(Kad2SearchRes, ip, port);
-				CKademlia::GetUDPListener()->SendPacket(
-					packetdata, KADEMLIA2_SEARCH_RES, ip, port, senderKey, NULL);
-			}
-		}
+		answer.Send();
 	}
 	Clean();
 }
@@ -1226,10 +1236,7 @@ void CIndexed::SendValidNoteResult(
 	SrcHashMap::iterator itNote = m_Notes_map.find(keyID);
 	if (itNote != m_Notes_map.end()) {
 		currNoteHash = itNote->second;
-		CMemFile packetdata(1024 * 50);
-		packetdata.WriteUInt128(Kademlia::CKademlia::GetPrefs()->GetKadID());
-		packetdata.WriteUInt128(keyID);
-		packetdata.WriteUInt16(50);
+		CSearchAnswer answer(keyID, ip, port, senderKey);
 		uint16_t maxResults = 150;
 		uint16_t count = 0;
 
@@ -1242,21 +1249,11 @@ void CIndexed::SendValidNoteResult(
 				if (count < maxResults) {
 					if (!fileSize || !currName->m_uSize ||
 						fileSize == currName->m_uSize) {
-						packetdata.WriteUInt128(currName->m_uSourceID);
-						currName->WriteTagList(&packetdata);
+						CMemFile result;
+						result.WriteUInt128(currName->m_uSourceID);
+						currName->WriteTagList(&result);
+						answer.Add(result);
 						count++;
-						if (count % 50 == 0) {
-							DebugSend(Kad2SearchRes, ip, port);
-							CKademlia::GetUDPListener()->SendPacket(packetdata,
-								KADEMLIA2_SEARCH_RES,
-								ip,
-								port,
-								senderKey,
-								NULL);
-							// Reset the packet, keeping the header (Kad id, key
-							// id, number of entries)
-							packetdata.SetLength(16 + 16 + 2);
-						}
 					}
 				} else {
 					break;
@@ -1264,14 +1261,7 @@ void CIndexed::SendValidNoteResult(
 			}
 		}
 
-		uint16_t countLeft = count % 50;
-		if (countLeft) {
-			packetdata.Seek(16 + 16);
-			packetdata.WriteUInt16(countLeft);
-			DebugSend(Kad2SearchRes, ip, port);
-			CKademlia::GetUDPListener()->SendPacket(
-				packetdata, KADEMLIA2_SEARCH_RES, ip, port, senderKey, NULL);
-		}
+		answer.Send();
 	}
 	Clean();
 }
