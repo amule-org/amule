@@ -80,7 +80,7 @@
 #include <CoreFoundation/CoreFoundation.h>
 #endif
 
-// A vector: a deque allocates about 600 bytes per keyword however few files it holds.
+// A vector: libstdc++ gives each deque about 600 bytes even when empty, and a keyword holds few files.
 typedef std::vector<CKnownFile *> KnownFileArray;
 
 // m_pathIndex key canonicalization. macOS hands the same filename to different subsystems

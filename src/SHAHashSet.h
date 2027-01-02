@@ -297,7 +297,7 @@ private:
 	// The owner's file name for log lines, or empty without an owner.
 	wxString OwnerName() const;
 	EAICHStatus m_eStatus;
-	// A vector: a deque allocates about 600 bytes even when empty, and most files have no untrusted hash.
+	// A vector: libstdc++ gives an empty deque about 600 bytes, and most files have no untrusted hash.
 	std::vector<CAICHUntrustedHash> m_aUntrustedHashs;
 
 	//! @a key is a signing key, stored as given.
