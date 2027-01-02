@@ -273,7 +273,7 @@ CPath::CPath(const wxString &filename)
 #ifdef __WINDOWS__
 		// Magic fails on Windows where we always work with wide char file names.
 		m_filesystem = DeepCopy(filename);
-		m_printable = m_filesystem;
+		m_printable.clear();
 #else
 		fn = filename.utf8_str();
 		m_filesystem = wxConvFile.cMB2WC(fn);
@@ -283,8 +283,9 @@ CPath::CPath(const wxString &filename)
 #endif
 	}
 
+	Squash();
 	wxASSERT(m_filesystem.Length());
-	wxASSERT(m_printable.Length());
+	wxASSERT(Printable().Length());
 }
 
 CPath::CPath(const CPath &other)
@@ -335,7 +336,7 @@ bool CPath::operator<(const CPath &other) const
 bool CPath::IsOk() const
 {
 	// Something is very wrong if one of the two is empty.
-	return m_printable.Length() && m_filesystem.Length();
+	return Printable().Length() && m_filesystem.Length();
 }
 
 bool CPath::FileExists() const
@@ -409,7 +410,7 @@ wxString CPath::GetPrintable() const
 {
 	// Copy as c-strings to ensure that the CPath objects can safely
 	// be passed across threads (avoiding wxString ref. counting).
-	return DeepCopy(m_printable);
+	return DeepCopy(Printable());
 }
 
 wxString CPath::GetExt() const
@@ -420,8 +421,9 @@ wxString CPath::GetExt() const
 CPath CPath::GetPath() const
 {
 	CPath path;
-	::DoSplitPath(m_printable, &path.m_printable, NULL);
+	::DoSplitPath(Printable(), &path.m_printable, NULL);
 	::DoSplitPath(m_filesystem, &path.m_filesystem, NULL);
+	path.Squash();
 
 	return path;
 }
@@ -429,8 +431,9 @@ CPath CPath::GetPath() const
 CPath CPath::GetFullName() const
 {
 	CPath path;
-	::DoSplitPath(m_printable, NULL, &path.m_printable);
+	::DoSplitPath(Printable(), NULL, &path.m_printable);
 	::DoSplitPath(m_filesystem, NULL, &path.m_filesystem);
+	path.Squash();
 
 	return path;
 }
@@ -608,8 +611,9 @@ CPath CPath::JoinPaths(const CPath &other) const
 
 	CPath joinedPath;
 	// DeepCopy shouldn't be needed, as JoinPaths results in the creation of a new string.
-	joinedPath.m_printable = ::JoinPaths(m_printable, other.m_printable);
+	joinedPath.m_printable = ::JoinPaths(Printable(), other.Printable());
 	joinedPath.m_filesystem = ::JoinPaths(m_filesystem, other.m_filesystem);
+	joinedPath.Squash();
 
 	return joinedPath;
 }
@@ -617,8 +621,9 @@ CPath CPath::JoinPaths(const CPath &other) const
 CPath CPath::Cleanup(bool keepSpaces, bool isFAT32) const
 {
 	CPath result;
-	result.m_printable = ::DoCleanup(m_printable, keepSpaces, isFAT32);
+	result.m_printable = ::DoCleanup(Printable(), keepSpaces, isFAT32);
 	result.m_filesystem = ::DoCleanup(m_filesystem, keepSpaces, isFAT32);
+	result.Squash();
 
 	return result;
 }
@@ -628,8 +633,9 @@ CPath CPath::AddPostfix(const wxString &postfix) const
 	wxASSERT(postfix.IsAscii());
 
 	CPath result;
-	result.m_printable = ::DoAddPostfix(m_printable, postfix);
+	result.m_printable = ::DoAddPostfix(Printable(), postfix);
 	result.m_filesystem = ::DoAddPostfix(m_filesystem, postfix);
+	result.Squash();
 
 	return result;
 }
@@ -646,10 +652,14 @@ CPath CPath::AppendExt(const wxString &ext) const
 
 	CPath result(*this);
 	if (ext[0] == '.') {
-		result.m_printable << ext;
+		if (!result.m_printable.empty()) {
+			result.m_printable << ext;
+		}
 		result.m_filesystem << ext;
 	} else {
-		result.m_printable << "." << ext;
+		if (!result.m_printable.empty()) {
+			result.m_printable << "." << ext;
+		}
 		result.m_filesystem << "." << ext;
 	}
 
@@ -659,8 +669,9 @@ CPath CPath::AppendExt(const wxString &ext) const
 CPath CPath::RemoveExt() const
 {
 	CPath result;
-	result.m_printable = DoRemoveExt(m_printable);
+	result.m_printable = DoRemoveExt(Printable());
 	result.m_filesystem = DoRemoveExt(m_filesystem);
+	result.Squash();
 
 	return result;
 }
