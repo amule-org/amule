@@ -2156,20 +2156,27 @@ void CPreferences::SaveCats()
 
 		uint32 maxcat = m_CatList.size();
 		for (uint32 i = 1; i < maxcat; i++) {
-			cfg->SetPath(CFormat("/Cat#%i") % i);
-
-			cfg->Write("Title", m_CatList[i]->title);
-			cfg->Write("Incoming", CPath::ToUniv(m_CatList[i]->path));
-			cfg->Write("Comment", m_CatList[i]->comment);
-			cfg->Write("Color", wxString(CFormat("%u") % m_CatList[i]->color));
-			cfg->Write("Priority", (int)m_CatList[i]->prio);
+			WriteCat(i);
 		}
 		// remove deleted cats from config
 		while (cfg->DeleteGroup(CFormat("/Cat#%i") % maxcat++)) {
 		}
 
 		cfg->Flush();
+		m_savedCatCount = static_cast<long>(m_CatList.size()) - 1;
 	}
+}
+
+void CPreferences::WriteCat(uint32 index)
+{
+	wxConfigBase *cfg = wxConfigBase::Get();
+	cfg->SetPath(CFormat("/Cat#%i") % index);
+
+	cfg->Write("Title", m_CatList[index]->title);
+	cfg->Write("Incoming", CPath::ToUniv(m_CatList[index]->path));
+	cfg->Write("Comment", m_CatList[index]->comment);
+	cfg->Write("Color", wxString(CFormat("%u") % m_CatList[index]->color));
+	cfg->Write("Priority", (int)m_CatList[index]->prio);
 }
 
 void CPreferences::SavePathMappings()
@@ -2491,6 +2498,8 @@ void CPreferences::RemoveCat(size_t index)
 		delete *it;
 
 		m_CatList.erase(it);
+		// The categories after it moved down one number, which the config does not know yet.
+		m_savedCatCount = -1;
 
 		// Remove the category directory from shares, unless something else shares it. Scheduled,
 		// not inline: this is reached from the EC_OP_DELETE_CATEGORY handler as well as the GUI,
@@ -2586,7 +2595,24 @@ bool CPreferences::UpdateCategory(uint32 cat,
 	category->color = color;
 	category->prio = prio;
 
-	SaveCats();
+	// Only this category's group when the config holds the others already, as it does after a
+	// first SaveCats(): writing every group made each change cost as much as the whole list,
+	// and a burst of new categories cost the square of it. A new category is the one past them.
+	const long count = static_cast<long>(m_CatList.size()) - 1;
+	const bool isNewest = static_cast<long>(cat) == count;
+	if (m_savedCatCount >= 0 &&
+		(count == m_savedCatCount || (count == m_savedCatCount + 1 && isNewest))) {
+		wxConfigBase *cfg = wxConfigBase::Get();
+		cfg->Write("/eMule/AllcatType", (int)s_allcatFilter);
+		cfg->Write("/General/Count", count);
+		if (cat != 0) {
+			WriteCat(cat);
+		}
+		cfg->Flush();
+		m_savedCatCount = count;
+	} else {
+		SaveCats();
+	}
 	return ret;
 }
 
