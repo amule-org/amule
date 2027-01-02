@@ -139,10 +139,11 @@ def wait_served(proc, ec, expected):
 
 
 def leave(proc, ec, buddies):
-    before = buddy_counters(ec)['SERVING_ENDED']
+    before = buddy_counters(ec)
     for buddy in buddies:
         buddy.sock.close()
-    wait_counter(proc, ec, 'SERVING_ENDED', before + len(buddies))
+    wait_counter(proc, ec, 'SERVING_ENDED', before['SERVING_ENDED'] + len(buddies))
+    assert buddy_counters(ec)['SERVING_TIMED_OUT'] == before['SERVING_TIMED_OUT'], 'a buddy that left timed out'
 
 
 def check_slots_fill(proc, ec, udp_port, peer_port):
