@@ -8608,6 +8608,10 @@ msgid "Connection attempt to %s (%s:%i) timed out."
 msgstr "Próba połączenia z %s (%s:%i) przedawniła się."
 
 #: src/ServerConnect.cpp
+msgid "Asking the server to test your TCP port again."
+msgstr ""
+
+#: src/ServerConnect.cpp
 msgid "Received late result of DNS lookup, discarding."
 msgstr "Otrzymano późny wynik wyszukiwania DNS, odrzucanie."
 
@@ -8841,6 +8845,10 @@ msgstr "OSTRZEŻENIE: %s (%s) - %s"
 #, c-format
 msgid "Server %s (%s) rejected our login (no client ID assigned). Disconnecting."
 msgstr "Serwer %s (%s) odrzucił nasze logowanie (nie przydzielono ID klienta). Rozłączanie."
+
+#: src/ServerSocket.cpp
+msgid "The server still cannot reach your TCP port."
+msgstr ""
 
 #: src/ServerSocket.cpp
 #, c-format

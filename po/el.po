@@ -8589,6 +8589,10 @@ msgid "Connection attempt to %s (%s:%i) timed out."
 msgstr "Η απόπειρα σύνδεσης στο %s (%s:%i) ξεπέρασε το χρονικό όριο."
 
 #: src/ServerConnect.cpp
+msgid "Asking the server to test your TCP port again."
+msgstr ""
+
+#: src/ServerConnect.cpp
 msgid "Received late result of DNS lookup, discarding."
 msgstr "Λήφθηκε καθυστερημένο αποτέλεσμα αναζήτησης DNS, απορρίπτεται."
 
@@ -8820,6 +8824,10 @@ msgstr "ΠΡΟΕΙΔΟΠΟΙΗΣΗ: %s (%s) - %s"
 #, c-format
 msgid "Server %s (%s) rejected our login (no client ID assigned). Disconnecting."
 msgstr "Ο διακομιστής %s (%s) απέρριψε τη σύνδεσή μας (δεν ανατέθηκε ID πελάτη). Αποσύνδεση."
+
+#: src/ServerSocket.cpp
+msgid "The server still cannot reach your TCP port."
+msgstr ""
 
 #: src/ServerSocket.cpp
 #, c-format

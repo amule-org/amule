@@ -8490,6 +8490,10 @@ msgid "Connection attempt to %s (%s:%i) timed out."
 msgstr "Poging tot verbinden met %s (%s:%i) gaf time-out."
 
 #: src/ServerConnect.cpp
+msgid "Asking the server to test your TCP port again."
+msgstr ""
+
+#: src/ServerConnect.cpp
 msgid "Received late result of DNS lookup, discarding."
 msgstr "Te laat resultaat van DNS-lookup ontvangen, wordt genegeerd."
 
@@ -8717,6 +8721,10 @@ msgstr "WAARSCHUWING: %s (%s) - %s"
 #, c-format
 msgid "Server %s (%s) rejected our login (no client ID assigned). Disconnecting."
 msgstr "Server %s (%s) heeft de aanmelding geweigerd (geen client-ID toegewezen). Verbinding wordt verbroken."
+
+#: src/ServerSocket.cpp
+msgid "The server still cannot reach your TCP port."
+msgstr ""
 
 #: src/ServerSocket.cpp
 #, c-format

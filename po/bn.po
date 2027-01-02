@@ -8519,6 +8519,10 @@ msgid "Connection attempt to %s (%s:%i) timed out."
 msgstr "%s (%s:%i) এর সাথে সংযোগের চেষ্টা টাইমআউট হয়েছে।"
 
 #: src/ServerConnect.cpp
+msgid "Asking the server to test your TCP port again."
+msgstr ""
+
+#: src/ServerConnect.cpp
 msgid "Received late result of DNS lookup, discarding."
 msgstr "DNS লুকআপের বিলম্বিত ফলাফল প্রাপ্ত হয়েছে, বাতিল করা হচ্ছে।"
 
@@ -8746,6 +8750,10 @@ msgstr "সতর্কতা: %s (%s) - %s"
 #, c-format
 msgid "Server %s (%s) rejected our login (no client ID assigned). Disconnecting."
 msgstr "সার্ভার %s (%s) আমাদের লগইন প্রত্যাখ্যান করেছে (কোনো ক্লায়েন্ট ID বরাদ্দ করা হয়নি)। সংযোগ বিচ্ছিন্ন করা হচ্ছে।"
+
+#: src/ServerSocket.cpp
+msgid "The server still cannot reach your TCP port."
+msgstr ""
 
 #: src/ServerSocket.cpp
 #, c-format
