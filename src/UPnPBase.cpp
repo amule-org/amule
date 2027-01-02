@@ -1109,7 +1109,11 @@ bool CUPnPControlPoint::AddPortMappings(const std::vector<CUPnPPortMapping> &upn
 		if (mapping.getEnabled() == "1") {
 			m_ActivePortMappingsMap[mapping.getKey()] = mapping;
 			// Send every mapping, even after one fails.
-			ok = PrivateAddPortMapping(mapping) && ok;
+			const bool mapped = PrivateAddPortMapping(mapping);
+			if (mapped && mapping.getProtocol() == "TCP") {
+				++m_tcpPortMappings;
+			}
+			ok = mapped && ok;
 		}
 	}
 
@@ -2050,8 +2054,11 @@ void CUPnPControlPoint::Subscribe(CUPnPService &service)
 			m_ServiceMap[service.GetAbsEventSubURL()] = &service;
 			if (!UPnP::IsIPv6FirewallService(service.GetServiceType())) {
 				for (const auto &entry : m_ActivePortMappingsMap) {
-					service.Execute(
-						"AddPortMapping", AddPortMappingArguments(entry.second));
+					if (service.Execute("AddPortMapping",
+						    AddPortMappingArguments(entry.second)) &&
+						entry.second.getProtocol() == "TCP") {
+						++m_tcpPortMappings;
+					}
 				}
 			} else {
 				// Requests recorded before this service registered are replayed here: this is

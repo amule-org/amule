@@ -31,6 +31,8 @@
 #include <common/ClientVersion.h>
 #include <common/EventIDs.h>
 
+#include "kademlia/kademlia/Kademlia.h"
+
 #include "SearchList.h"      // Needed for CSearchList
 #include "ServerUDPSocket.h" // Needed for CServerUDPSocket
 #include "SharedFileList.h"  // Needed for CSharedFileList
@@ -251,6 +253,16 @@ void CServerConnect::StopConnectionTry()
 	}
 }
 
+static CServerPortRecheck::SEvidence OpenPortEvidence()
+{
+	CServerPortRecheck::SEvidence evidence;
+	// In LAN mode Kad calls us open without a test.
+	evidence.kadOpen = Kademlia::CKademlia::IsConnected() && !Kademlia::CKademlia::IsRunningInLANMode() &&
+			   !Kademlia::CKademlia::IsFirewalled();
+	evidence.mappings = theApp->TCPPortMappings();
+	return evidence;
+}
+
 void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 {
 	if (connecting == false) {
@@ -396,6 +408,7 @@ void CServerConnect::ConnectionEstablished(CServerSocket *sender)
 		AddLogLineC(wxString("        Edonkey  : ") << EDONKEYVERSION);
 #endif
 		theStats::AddUpOverheadServer(packet->GetPacketSize());
+		sender->m_portRecheck.Login(OpenPortEvidence(), ::GetTickCount64());
 		SendPacket(packet, true, sender);
 	} else if (sender->GetConnectionState() == CS_CONNECTED) {
 		theStats::AddReconnect();
@@ -1083,7 +1096,60 @@ bool CServerConnect::AwaitingTestFromIP(uint32 dwIP)
 		++it;
 	}
 
-	return false;
+	return connected && connectedsocket && connectedsocket->GetServerIP() == dwIP &&
+	       connectedsocket->m_portRecheck.IsPending(::GetTickCount64());
+}
+
+bool CServerConnect::MayRecheckPort()
+{
+	if (!connected || !connectedsocket || !IsLowID() ||
+		!(connectedsocket->cur_server->GetTCPFlags() & SRV_TCPFLG_FIREWALL_RECHECK)) {
+		return false;
+	}
+	// The server tests the address it sees, which may be a proxy's. An IP that ends in .0 reads as a
+	// LowID, so it cannot be a HighID.
+	const uint32 publicIP = theApp->GetPublicIP(true);
+	return !thePrefs::GetProxyData()->m_proxyEnable && (publicIP == 0 || !::IsLowID(publicIP));
+}
+
+void CServerConnect::SendPortRecheck()
+{
+	AddLogLineN(_("Asking the server to test your TCP port again."));
+	CMemFile data(2);
+	data.WriteUInt16(thePrefs::GetPort());
+	CPacket *packet = new CPacket(data, OP_EDONKEYPROT, OP_RECHECKFIREWALL);
+	theStats::AddUpOverheadServer(packet->GetPacketSize());
+	connectedsocket->m_portRecheck.Ask(OpenPortEvidence(), ::GetTickCount64());
+	SendPacket(packet, true, connectedsocket);
+}
+
+void CServerConnect::ProcessPortRecheck()
+{
+	if (!connected || !connectedsocket) {
+		return;
+	}
+	const uint64 now = ::GetTickCount64();
+	if (connectedsocket->m_portRecheck.IsLoginDue(now)) {
+		ConnectToAnyServer();
+	} else if (connectedsocket->m_portRecheck.IsDue(OpenPortEvidence(), MayRecheckPort(), now)) {
+		SendPortRecheck();
+	}
+}
+
+bool CServerConnect::RecheckPortInsteadOfLogin()
+{
+	if (!MayRecheckPort()) {
+		return false;
+	}
+	const uint64 now = ::GetTickCount64();
+	if (!connectedsocket->m_portRecheck.IsPending(now)) {
+		if (!connectedsocket->m_portRecheck.IsAnswerable(now)) {
+			return false;
+		}
+		SendPortRecheck();
+	}
+	connectedsocket->m_portRecheck.LoginIfSilent();
+	return true;
 }
 
 bool CServerConnect::IsConnectedObfuscated() const

@@ -2917,6 +2917,7 @@ void CamuleApp::OnCoreTimer(CTimerEvent &WXUNUSED(evt))
 		if (serverconnect->IsConnecting()) {
 			serverconnect->CheckForTimeout();
 		}
+		serverconnect->ProcessPortRecheck();
 		listensocket->UpdateConnectionsStatus();
 
 #ifdef ENABLE_VERSION_CHECK
@@ -4237,6 +4238,15 @@ void CamuleApp::StopKad()
 		// in the main timer.
 		ShowConnectionState();
 	}
+}
+
+unsigned int CamuleApp::TCPPortMappings() const
+{
+#ifdef ENABLE_UPNP
+	return m_upnp ? m_upnp->TCPPortMappings() : 0;
+#else
+	return 0;
+#endif
 }
 
 bool CamuleApp::UPnPDiscoveryPending() const

@@ -619,6 +619,12 @@ void CIPFilter::StartPendingNetworks()
 	if (theApp->UPnPDiscoveryPending()) {
 		return;
 	}
+	if (m_connectToAnyServerWhenReady && theApp->serverconnect->RecheckPortInsteadOfLogin()) {
+		m_connectToAnyServerWhenReady = false;
+		if (!m_startKADWhenReady) {
+			return;
+		}
+	}
 	AddLogLineC(_("Connecting"));
 	if (m_connectToAnyServerWhenReady) {
 		m_connectToAnyServerWhenReady = false;
