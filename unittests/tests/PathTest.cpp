@@ -472,6 +472,63 @@ TEST(CPath, Extensions)
 	ASSERT_EQUALS(Norm("/home/amule.zod"), initial.RemoveAllExt().AppendExt(".zod"));
 }
 
+namespace
+{
+//! The display form of the paths that each function rebuilds next to the file system form. Each
+//! expected value is the display form of a CPath built from the wanted string, so it does not
+//! depend on how the platform normalises a name for display.
+void CheckDisplayForms(const wxString &dirName, const wxString &baseName)
+{
+	const wxString dir = "/tmp/" + dirName;
+	const wxString file = baseName + ".avi";
+	const CPath path(dir + "/" + file);
+
+	ASSERT_EQUALS(CPath(dir).GetPrintable(), path.GetPath().GetPrintable());
+	ASSERT_EQUALS(CPath(file).GetPrintable(), path.GetFullName().GetPrintable());
+	ASSERT_EQUALS(path.GetPrintable() + ".new", path.AppendExt("new").GetPrintable());
+	ASSERT_EQUALS(path.GetPrintable() + ".new", path.AppendExt(".new").GetPrintable());
+	ASSERT_EQUALS(CPath(dir + "/" + baseName).GetPrintable(), path.RemoveExt().GetPrintable());
+	ASSERT_EQUALS(
+		CPath(dir + "/" + baseName + "_1.avi").GetPrintable(), path.AddPostfix("_1").GetPrintable());
+	ASSERT_EQUALS(CPath(file).GetPrintable(), CPath(file).Cleanup(true, false).GetPrintable());
+	ASSERT_EQUALS(path.GetPrintable(), CPath(dir).JoinPaths(CPath(file)).GetPrintable());
+}
+} // namespace
+
+TEST(CPath, DisplayFormsOfEqualNames)
+{
+	// The display form equals the file system form, so the CPath keeps only one of them.
+	CheckDisplayForms("dir", "movie");
+	// A name a locale may display differently, as macOS does with a precomposed letter.
+	CheckDisplayForms(wxString::FromUTF8("d\xC3\xB6r"), wxString::FromUTF8("M\xC3\xB6t"));
+}
+
+#ifndef __WXMSW__
+TEST(CPath, DisplayFormsOfDifferentNames)
+{
+	// With Latin-1 as the file system encoding, U+00C3 U+00B6 are the bytes of the UTF-8 for U+00F6:
+	// the CPath shows that letter and hands the system the name as typed.
+	struct ConvGuard
+	{
+		wxMBConv *saved = wxConvFileName;
+		ConvGuard() { wxConvFileName = &wxConvISO8859_1; }
+		~ConvGuard() { wxConvFileName = saved; }
+	} guard;
+
+	wxString name = "M";
+	name += wxChar(0xC3);
+	name += wxChar(0xB6);
+	name += "t";
+	const CPath probe("/tmp/" + name);
+	// Skip it where the two forms are the same, so that it cannot pass without using both.
+	if (probe.GetRaw() == probe.GetPrintable()) {
+		return;
+	}
+
+	CheckDisplayForms(name, name);
+}
+#endif
+
 TEST(CPath, TruncatePath)
 {
 	const CPath testPath = Norm("/home/amule/truncate");
